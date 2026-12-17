@@ -331,3 +331,16 @@ fn papel_se_guarda_y_deshace() {
     }
     assert_eq!(l.hojas[0].impresion, antes);
 }
+#[test]
+fn encabezado_y_pie() {
+    let (mut l, mut e) = vacio();
+    pon(&mut e, &mut l, &[("A1", "x")]);
+    e.poner_zona(&mut l, 0, false, "Pérez & hijos", false).unwrap();
+    e.poner_zona(&mut l, 0, true, "12 uvas", true).unwrap();
+    let i = abrir(&e.bytes(&l).unwrap()).0.hojas[0].impresion.clone();
+    assert_eq!(i.zona(false), ("Pérez & hijos".into(), false, false));
+    assert_eq!(i.zona(true), ("12 uvas".into(), true, false));
+    assert!(e.poner_zona(&mut l, 0, true, &"a".repeat(300), true).is_err());
+    let raro = crate::Impresion { pie: "&L&\"Arial,Bold\"&12Hola&R&D".into(), ..i };
+    assert_eq!(raro.zona(true), ("Hola".into(), false, true));
+}

@@ -1125,18 +1125,8 @@ impl Editor {
     /// Cambia el papel o los márgenes de la sección del cursor.
     pub fn pagina(&mut self, sel: Seleccion, que: ooxml::papel::Pagina) -> R<Seleccion> {
         use ooxml::papel::{Pagina, MARGENES, PAPELES};
-        self.paso(sel, false, |e| {
-            let c = e.arbol.raiz.camino(sel.1.p).ok_or("no se encuentra el párrafo")?;
-            let cuerpo = e.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
-            let (id, desde) = (cuerpo.id, c.get(1).copied().unwrap_or(0));
-            // Manda la primera definición que haya desde ahí; la última es la del documento.
-            let fin = |h: &Hijo| matches!(h, Hijo::E(x) if x.es("sectPr") || x.es("p") && x.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()));
-            let (i, n, mut x) = match cuerpo.hijos.iter().enumerate().skip(desde).find(|h| fin(h.1)) {
-                Some((i, Hijo::E(x))) => (i, 1, x.clone()),
-                _ => (cuerpo.hijos.len(), 0, e.e("sectPr", &[])),
-            };
+        self.en_seccion(sel, |e, s| {
             let (tam, mar) = (e.e("pgSz", &[("w", "11906"), ("h", "16838")]), e.e("pgMar", &[("top", "1440"), ("right", "1440"), ("bottom", "1440"), ("left", "1440"), ("header", "720"), ("footer", "720"), ("gutter", "0")]));
-            let s = if x.es("sectPr") { Some(&mut x) } else { x.hijo_mut("pPr").and_then(|q| q.hijo_mut("sectPr")) }.ok_or("sección no válida")?;
             for (k, tras) in [(tam, &["headerReference", "footerReference", "footnotePr", "endnotePr", "type"][..]), (mar, &["pgSz"])] {
                 if s.hijo(k.local()).is_none() {
                     let i = s.hijos.iter().rposition(|h| matches!(h, Hijo::E(y) if tras.contains(&y.local()))).map_or(0, |i| i + 1);
@@ -1166,6 +1156,73 @@ impl Editor {
                 }
                 _ => return Err("eso es solo para hojas de cálculo".into()),
             }
+            Ok(())
+        })
+    }
+    /// Texto del encabezado o del pie en un párrafo, si lleva número de página y si tiene algo más que eso.
+    pub fn zona(&self, p: u32, pie: bool) -> (String, bool, bool) {
+        let Some(s) = self.doc.secciones.get(self.seccion_de(p)) else { return Default::default() };
+        let Some(z) = &(if pie { &s.pies } else { &s.cabeceras })[0] else { return Default::default() };
+        let (mut t, mut num, mut mas) = (String::new(), false, z.len() > 1);
+        for b in z.iter() {
+            let Bloque::Parrafo(p) = b else {
+                mas = true;
+                continue;
+            };
+            for x in &p.trozos {
+                match &x.cont {
+                    Cont::NumPagina => num = true,
+                    Cont::Texto(s) => t.push_str(s),
+                    Cont::Tab => t.push(' '),
+                    _ => mas = true,
+                }
+            }
+            t.push(' ');
+        }
+        (t.trim().to_string(), num, mas)
+    }
+    /// Pone un encabezado o un pie nuevos en la sección del cursor.
+    pub fn poner_zona(&mut self, sel: Seleccion, pie: bool, texto: &str, numero: bool) -> R<Seleccion> {
+        let (raiz, nombre, tipo) = if pie { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
+        let dir = self.parte.rsplit_once('/').map_or("word", |d| d.0).to_string();
+        let n = (1..).find(|n| !self.q.existe(&format!("{dir}/{nombre}{n}.xml"))).unwrap_or(1);
+        let ancho = self.doc.secciones.get(self.seccion_de(sel.1.p)).map_or(451., |s| s.ancho - s.margen[1] - s.margen[3]);
+        let texto = ooxml::arbol::escapar(&texto.chars().filter(|c| !c.is_control()).take(1000).collect::<String>());
+        let campo = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        let t = format!("<w:r><w:t xml:space=\"preserve\">{texto}</w:t></w:r>");
+        let (prop, dentro) = match (texto.is_empty(), numero) {
+            (false, true) => (format!("<w:tabs><w:tab w:val=\"right\" w:pos=\"{}\"/></w:tabs>", (ancho * 20.) as i32), format!("{t}<w:r><w:tab/></w:r>{campo}")),
+            (false, false) => ("<w:jc w:val=\"center\"/>".into(), t),
+            (true, true) => ("<w:jc w:val=\"center\"/>".into(), campo.into()),
+            (true, false) => Default::default(),
+        };
+        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{raiz} xmlns:w=\"{W}\"><w:p><w:pPr>{prop}</w:pPr>{dentro}</w:p></w:{raiz}>");
+        self.q.renovar();
+        let parte = self.parte.clone();
+        let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{tipo}+xml");
+        let rel = ooxml::partes::anadir_parte(&mut self.q, &parte, &format!("{dir}/{nombre}{n}.xml"), x.into_bytes(), tipo, &mime).map_err(err)?;
+        self.en_seccion(sel, |e, s| {
+            let cual = format!("{tipo}Reference");
+            s.hijos.retain(|h| !matches!(h, Hijo::E(x) if x.es(&cual) && matches!(x.atr("type").as_deref(), None | Some("default"))));
+            let x = e.xml(&format!("<w:{cual} xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{rel}\"/>"));
+            s.hijos.insert(0, Hijo::E(x));
+            Ok(())
+        })
+    }
+    /// Cambia las propiedades de la sección del cursor.
+    fn en_seccion(&mut self, sel: Seleccion, f: impl FnOnce(&mut Self, &mut Elem) -> R<()>) -> R<Seleccion> {
+        self.paso(sel, false, |e| {
+            let c = e.arbol.raiz.camino(sel.1.p).ok_or("no se encuentra el párrafo")?;
+            let cuerpo = e.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
+            let (id, desde) = (cuerpo.id, c.get(1).copied().unwrap_or(0));
+            // Manda la primera definición que haya desde ahí; la última es la del documento.
+            let fin = |h: &Hijo| matches!(h, Hijo::E(x) if x.es("sectPr") || x.es("p") && x.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()));
+            let (i, n, mut x) = match cuerpo.hijos.iter().enumerate().skip(desde).find(|h| fin(h.1)) {
+                Some((i, Hijo::E(x))) => (i, 1, x.clone()),
+                _ => (cuerpo.hijos.len(), 0, e.e("sectPr", &[])),
+            };
+            let s = if x.es("sectPr") { Some(&mut x) } else { x.hijo_mut("pPr").and_then(|q| q.hijo_mut("sectPr")) }.ok_or("sección no válida")?;
+            f(e, s)?;
             e.sust(id, i, n, vec![Hijo::E(x)]);
             Ok(sel)
         })

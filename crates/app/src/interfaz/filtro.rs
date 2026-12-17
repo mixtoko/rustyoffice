@@ -3,6 +3,7 @@ use super::*;
 use ::hoja::{filtro::Opcion, Rango};
 
 pub(super) struct Panel {
+    pestana: u64,
     pub hoja: usize,
     pub col: u32,
     pub campo: Campo,
@@ -47,7 +48,7 @@ impl App {
         let Some(v) = self.vista_hoja() else { return };
         let (hoja, Some(h)) = (v.idx, v.hoja()) else { return };
         let (opciones, faltan) = v.libro.opciones_filtro(&h, col);
-        self.filtro = Some(Panel { hoja, col, campo: Campo::nuevo(""), sitio, opciones, faltan, desde: 0 });
+        self.filtro = Some(Panel { pestana: self.pestanas[self.actual].id, hoja, col, campo: Campo::nuevo(""), sitio, opciones, faltan, desde: 0 });
     }
     pub(super) fn marcar_filtro(&mut self, cual: Option<usize>) {
         let Some(p) = &mut self.filtro else { return };
@@ -66,7 +67,8 @@ impl App {
         }
     }
     pub(super) fn aceptar_filtro(&mut self) {
-        let Some(p) = self.filtro.take() else { return };
+        let aqui = self.pestanas.get(self.actual).map(|p| p.id);
+        let Some(p) = self.filtro.take().filter(|p| Some(p.pestana) == aqui) else { return };
         let mut ver: Vec<bool> = p.opciones.iter().map(|o| o.visible).collect();
         if !p.campo.texto.trim().is_empty() {
             // Con una búsqueda escrita, se queda lo encontrado.
@@ -87,7 +89,8 @@ impl App {
         self.editar(|e, w| e.filtrar_columna(&mut w.libro, p.hoja, p.col, v));
     }
     pub(super) fn ordenar_filtro(&mut self, desc: bool) {
-        let Some(p) = self.filtro.take() else { return };
+        let aqui = self.pestanas.get(self.actual).map(|p| p.id);
+        let Some(p) = self.filtro.take().filter(|p| Some(p.pestana) == aqui) else { return };
         let Some(r) = self.vista_hoja().and_then(|v| v.hoja()).and_then(|h| h.filtro.as_ref().map(|g| g.rango)) else { return };
         let z = Rango { f0: r.f0 + 1, ..r };
         self.editar(|e, v| e.ordenar(&mut v.libro, p.hoja, z, p.col, desc));
@@ -155,13 +158,7 @@ impl App {
                 o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
             }
             let q = [x + 10., y + 4., 14., 14.];
-            o.push(Orden::Rect { x: q[0], y: q[1], w: 14., h: 14., color: if si { t.acento } else { t.campo } });
-            o.extend(dibujo::marco(q[0], q[1], 14., 14., 1., if si { t.acento } else { t.tenue }));
-            if si {
-                for (a, b) in [((3., 7.), (6., 10.)), ((6., 10.), (11., 4.))] {
-                    o.push(Orden::Linea { x0: q[0] + a.0, y0: q[1] + a.1, x1: q[0] + b.0, y1: q[1] + b.1, grosor: 1.6, color: 0xFFFFFF, patron: dibujo::Patron::Continuo });
-                }
-            }
+            self.pintar_marca(o, q, si, t);
             self.recortado(o, &s, x + 32., y + 11., ANCHO - 48., TAM, t.texto);
             self.zonas.push((c, Accion::FiltroMarca(i)));
             y += 22.;

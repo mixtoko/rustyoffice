@@ -251,6 +251,10 @@ impl VistaWord {
 
     // ---------- Formato de lo elegido ----------
 
+    pub(crate) fn zona(&self, pie: bool) -> Option<(String, bool, bool)> {
+        let e = self.edita.as_ref()?;
+        Some(e.ed.zona(self.seleccion().ok()?.1.p, pie))
+    }
     /// Sección en la que está el cursor.
     pub(crate) fn seccion(&self) -> Option<&documento::Seccion> {
         let e = self.edita.as_ref()?;

@@ -297,3 +297,22 @@ fn papel_por_secciones() {
     }
     assert_eq!(m(&e, 0), (612., 792., 72.));
 }
+#[test]
+fn encabezado_y_pie_nuevos() {
+    let mut e = con("<w:p><w:r><w:t>uno</w:t></w:r></w:p>");
+    let i = e.inicio();
+    assert_eq!(e.zona(i.p, true), (String::new(), false, false));
+    e.poner_zona((i, i), false, "Informe <2026> & más", false).unwrap();
+    e.poner_zona((i, i), true, "Pie", true).unwrap();
+    let otro = Editor::nuevo(e.bytes().unwrap()).unwrap();
+    for e in [&e, &otro] {
+        let p = e.inicio().p;
+        assert_eq!(e.zona(p, false), ("Informe <2026> & más".into(), false, false));
+        assert_eq!(e.zona(p, true), ("Pie".into(), true, false));
+    }
+    e.poner_zona((i, i), true, "", false).unwrap();
+    assert_eq!(e.zona(i.p, true), (String::new(), false, false));
+    e.deshacer(false).unwrap();
+    assert_eq!(e.zona(i.p, true).0, "Pie");
+    e.bytes().unwrap();
+}
