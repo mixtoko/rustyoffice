@@ -78,6 +78,9 @@ pub(crate) fn contorno_de_trazo(c: &[(Vec<(f32, f32)>, bool)], grosor: f32, p: P
         Patron::Puntos => vec![grosor, grosor],
         Patron::Rayas => vec![grosor * 4., grosor * 3.],
     };
+    // Con tantas rayas no se distinguirían, y trazarlas una a una no acabaría nunca.
+    let largo: f64 = c.iter().flat_map(|(v, _)| v.windows(2)).map(|w| ((w[1].0 - w[0].0) as f64).hypot((w[1].1 - w[0].1) as f64)).filter(|x| x.is_finite()).sum();
+    let rayas = if largo > 10_000. * rayas.iter().sum::<f32>() as f64 { vec![] } else { rayas };
     let mut s = Stroke::new(grosor);
     s.join(Join::Miter).cap(Cap::Butt).dash(&rayas, 0.);
     let mut fuera: Vec<Command> = vec![];
