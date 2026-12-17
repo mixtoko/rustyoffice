@@ -1365,6 +1365,31 @@ impl Editor {
             e.cerca(cur, destino)
         })
     }
+    /// Va a la celda siguiente o a la anterior. Tras la última se añade una fila.
+    pub fn otra_celda(&mut self, cur: Sitio, d: i32) -> R<Seleccion> {
+        let celda = |p: u32| {
+            let c = self.arbol.raiz.camino(p)?;
+            let k = (0..c.len()).rev().find(|k| self.arbol.raiz.en(&c[..*k]).is_some_and(|x| x.es("tc")))?;
+            Some(c[..k].to_vec())
+        };
+        let mia = celda(cur.p).ok_or("el cursor no está en una tabla")?;
+        let tabla = &mia[..mia.len() - 2];
+        let mut p = cur.p;
+        while let Some(q) = self.vecino(p, d) {
+            p = q;
+            match celda(p) {
+                Some(c) if c == mia => {}
+                // De una tabla de dentro no se cuenta.
+                Some(c) if c.starts_with(&mia) => {}
+                Some(c) if c.starts_with(tabla) => {
+                    let fin = Sitio { p, i: self.largo(p) };
+                    return Ok((Sitio { p, i: 0 }, fin));
+                }
+                _ => break,
+            }
+        }
+        if d > 0 { self.tabla(cur, false, false) } else { Ok((cur, cur)) }
+    }
     pub fn quitar_tabla(&mut self, cur: Sitio) -> R<Seleccion> {
         self.paso((cur, cur), false, |e| {
             let fuera = "el cursor no está en una tabla";

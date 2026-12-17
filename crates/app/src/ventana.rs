@@ -143,6 +143,14 @@ impl Marco {
                     em(Evento::Guardar(id, d.save_file()));
                 });
             }
+            Some(Orden2::Imagen(id)) => {
+                let em = self.emisor.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title("Insertar imagen").add_filter("Imágenes", &["png", "jpg", "jpeg", "gif", "bmp"]).pick_file() {
+                        em(Evento::Imagen(id, r))
+                    }
+                });
+            }
             Some(Orden2::Salir) => e.exit(),
             None => {}
         }

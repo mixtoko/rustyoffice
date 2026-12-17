@@ -17,6 +17,8 @@ pub(super) enum Lista {
     Opciones(Vec<Opcion>),
     /// Colores de letra o de relleno.
     Paleta(bool),
+    /// Tamaño de una tabla nueva.
+    Rejilla,
 }
 #[derive(Clone, Debug)]
 pub(super) struct Menu {
@@ -55,6 +57,8 @@ pub(super) enum Icono {
     Letra(Option<u32>),
     Vinetas,
     Numeros,
+    Sangria(bool),
+    Interlinea,
 }
 fn linea(o: &mut Vec<Orden>, a: (f32, f32), b: (f32, f32), g: f32, color: u32) {
     o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: g, color, patron: Patron::Continuo });
@@ -81,6 +85,23 @@ impl App {
                 for (n, k) in [("1", -5.), ("2", 0.), ("3", 5.)] {
                     linea(o, (x - 1., y + k), (x + 7., y + k), 1.4, color);
                     self.rotulo(o, n, x - 5., y + k, 8., color, true);
+                }
+            }
+            Icono::Sangria(mas) => {
+                linea(o, (x - 7., y - 6.), (x + 7., y - 6.), 1.4, color);
+                linea(o, (x, y - 2.), (x + 7., y - 2.), 1.4, color);
+                linea(o, (x, y + 2.), (x + 7., y + 2.), 1.4, color);
+                linea(o, (x - 7., y + 6.), (x + 7., y + 6.), 1.4, color);
+                let (a, b) = if mas { (-7., -3.) } else { (-3., -7.) };
+                o.push(Orden::Poligono { puntos: vec![(x + a, y - 3.), (x + b, y), (x + a, y + 3.)], color });
+            }
+            Icono::Interlinea => {
+                for k in [-5., 0., 5.] {
+                    linea(o, (x - 1., y + k), (x + 7., y + k), 1.4, color);
+                }
+                linea(o, (x - 5., y - 4.), (x - 5., y + 4.), 1.2, color);
+                for s in [-1., 1.] {
+                    o.push(Orden::Poligono { puntos: vec![(x - 7.5, y + s * 3.), (x - 2.5, y + s * 3.), (x - 5., y + s * 7.)], color });
                 }
             }
             Icono::Deshacer | Icono::Rehacer => {
@@ -123,6 +144,7 @@ impl App {
             Icono::Letra(c) => {
                 self.rotulo(o, "A", x, y - 2.5, 15., color, true);
                 o.push(Orden::Rect { x: x - 8., y: y + 5., w: 16., h: 3.5, color: c.unwrap_or(color) });
+                o.extend(c.map(|_| dibujo::marco(x - 8., y + 5., 16., 3.5, 0.5, t.linea)).into_iter().flatten());
             }
         }
     }
@@ -161,7 +183,7 @@ impl App {
         v.push(L(e.fuente.clone(), 120., Accion::MenuFuentes));
         v.extend([
             T("−", false, Accion::Tam(-1)),
-            L(format!("{}", (e.tam * 10.).round() / 10.).replace('.', ","), 44., Accion::MenuTam),
+            L(if e.tam > 0. { format!("{}", (e.tam * 10.).round() / 10.).replace('.', ",") } else { String::new() }, 44., Accion::MenuTam),
             T("+", false, Accion::Tam(1)),
             Raya,
             T("N", e.negrita, Accion::Negrita),
@@ -175,7 +197,7 @@ impl App {
         }
         v.extend([Raya, I(Icono::Izquierda, e.alin == 0, Accion::AlinH(0)), I(Icono::Centro, e.alin == 1, Accion::AlinH(1)), I(Icono::Derecha, e.alin == 2, Accion::AlinH(2))]);
         if e.parrafo.is_some() {
-            v.extend([I(Icono::Justificar, e.alin == 3, Accion::AlinH(3)), Raya, I(Icono::Vinetas, e.lista == 1, Accion::ListaTexto(false)), I(Icono::Numeros, e.lista == 2, Accion::ListaTexto(true))]);
+            v.extend([I(Icono::Justificar, e.alin == 3, Accion::AlinH(3)), Raya, I(Icono::Vinetas, e.lista == 1, Accion::ListaTexto(false)), I(Icono::Numeros, e.lista == 2, Accion::ListaTexto(true)), I(Icono::Sangria(false), false, Accion::Sangria(-1)), I(Icono::Sangria(true), false, Accion::Sangria(1)), I(Icono::Interlinea, false, Accion::MenuInterlinea), Raya, L("Insertar".into(), 78., Accion::MenuInsertar)]);
         } else {
             v.extend([
                 I(Icono::Ajustar, e.ajustar, Accion::AjustarTexto),
@@ -253,8 +275,9 @@ impl App {
     }
     /// Abre el menú de un botón, justo debajo.
     pub(super) fn desplegar(&mut self, a: Accion) {
-        let Some(c) = self.zonas.iter().find(|z| z.1 == a).map(|z| z.0) else { return };
-        let (x, y) = (c[0], c[1] + c[3] + 1.);
+        let Some(c) = self.zonas.iter().find(|z| z.1 == a).map(|z| z.0).or((a == Accion::MenuTabla).then_some([0.; 4])) else { return };
+        let (x, y) = if a == Accion::MenuTabla { self.pos_menu } else { (c[0], c[1] + c[3] + 1.) };
+        self.pos_menu = (x, y);
         let hay = matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_)));
         let v = match a {
             Accion::MenuArchivo => {
@@ -278,6 +301,18 @@ impl App {
                 Some(Vista::Word(v)) => v.estilos().into_iter().enumerate().map(|(i, s)| op(s, "", Accion::Estilo(i as u8))).collect(),
                 _ => return,
             },
+            Accion::MenuInterlinea => super::word::INTERLINEAS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Accion::Interlinea(i as u8))).collect(),
+            Accion::MenuInsertar => {
+                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
+                if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
+                    v.extend(super::word::opciones_tabla());
+                }
+                v
+            }
+            Accion::MenuTabla => {
+                self.menu = Some(Menu { x, y, que: Lista::Rejilla, cual: None });
+                return;
+            }
             Accion::MenuColor(relleno) => {
                 self.menu = Some(Menu { x, y, que: Lista::Paleta(relleno), cual: None });
                 return;
@@ -331,6 +366,30 @@ impl App {
                         yy += FILA;
                     }
                 }
+            }
+            Lista::Rejilla => {
+                let c = [m.x.min(aw - 196.).max(2.), m.y, 192., 214.];
+                marco(o, c);
+                let mut tam = (0, 0);
+                for f in 0..8u8 {
+                    for k in 0..8u8 {
+                        let q = [c[0] + 8. + k as f32 * 22., c[1] + 30. + f as f32 * 22., 22., 22.];
+                        if dentro(q, self.raton.0, self.raton.1) {
+                            tam = (f + 1, k + 1);
+                        }
+                        self.zonas.push((q, Accion::Tabla(f + 1, k + 1)));
+                    }
+                }
+                for f in 0..8u8 {
+                    for k in 0..8u8 {
+                        let (x, y) = (c[0] + 9. + k as f32 * 22., c[1] + 31. + f as f32 * 22.);
+                        let si = f < tam.0 && k < tam.1;
+                        o.push(Orden::Rect { x, y, w: 19., h: 19., color: if si { t.cabecera_activa } else { t.campo } });
+                        o.extend(dibujo::marco(x, y, 19., 19., 1., if si { t.acento } else { t.linea }));
+                    }
+                }
+                let s = if tam.0 > 0 { format!("{} filas × {} columnas", tam.0, tam.1) } else { "Tamaño de la tabla".into() };
+                self.rotulo(o, &s, c[0] + 10., c[1] + 16., TAM, t.texto, false);
             }
             Lista::Paleta(relleno) => {
                 let c = [m.x.min(aw - 238.).max(2.), m.y, 234., 4. * 22. + FILA + 18.];
@@ -474,6 +533,7 @@ pub(crate) struct Aspecto {
     pub negrita: bool,
     pub cursiva: bool,
     pub subrayado: bool,
+    pub tachado: bool,
     pub color: Option<u32>,
     pub relleno: Option<u32>,
     /// 0 izquierda, 1 centro, 2 derecha, 3 justificado.
@@ -517,6 +577,10 @@ fn ayuda(a: Accion) -> &'static str {
         Accion::MenuEstilos => "Estilo del párrafo",
         Accion::ListaTexto(false) => "Lista con viñetas",
         Accion::ListaTexto(true) => "Lista numerada",
+        Accion::Sangria(-1) => "Menos sangría",
+        Accion::Sangria(_) => "Más sangría",
+        Accion::MenuInterlinea => "Espacio entre líneas",
+        Accion::MenuInsertar => "Insertar tabla, imagen o salto",
         _ => "",
     }
 }
