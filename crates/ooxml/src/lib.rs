@@ -1,4 +1,5 @@
 //! Base común: paquete ZIP de OOXML, relaciones, XML, tema, formatos de número y gráficos.
+pub mod arbol;
 pub mod formato;
 pub mod grafico;
 pub mod tema;
@@ -7,8 +8,9 @@ pub mod xml;
 use std::collections::HashMap;
 use std::fmt;
 use std::fs::File;
-use std::io::{BufReader, Read, Seek, SeekFrom};
-use std::path::Path;
+use std::io::{BufReader, Cursor, Read, Seek, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use xml::{Lector, Nodo};
 
 const MAX_PARTE: u64 = 512 << 20;
@@ -77,29 +79,49 @@ pub struct Relacion {
 }
 pub type Relaciones = HashMap<String, Relacion>;
 
+trait Fuente: Read + Seek + Send {}
+impl<T: Read + Seek + Send> Fuente for T {}
+
+/// Partes cambiadas o nuevas: nombre tal como se escribe y contenido; sin contenido, borrada.
+pub type Cambios = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
+
 pub struct Paquete {
-    zip: zip::ZipArchive<BufReader<File>>,
+    zip: Option<zip::ZipArchive<Box<dyn Fuente>>>,
     indice: HashMap<String, usize>,
     max_parte: u64,
     queda: u64,
+    pub cambios: Cambios,
 }
 
 impl Paquete {
     pub fn abrir(p: &Path) -> Result<Paquete, Error> {
-        let mut f = File::open(p).map_err(|e| {
+        let f = File::open(p).map_err(|e| {
             Error::Io(match e.kind() {
                 std::io::ErrorKind::NotFound => "no existe".into(),
                 std::io::ErrorKind::PermissionDenied => "no tienes permiso".into(),
                 _ => e.to_string(),
             })
         })?;
+        Self::de(Box::new(BufReader::new(f)))
+    }
+    /// Sobre una copia en memoria: no depende de lo que le pase después al archivo.
+    pub fn de_bytes(b: Vec<u8>) -> Result<Paquete, Error> {
+        Self::de(Box::new(Cursor::new(b)))
+    }
+    /// Documento nuevo, hecho solo de partes en memoria.
+    pub fn nuevo(partes: &[(&str, &str)]) -> Paquete {
+        let mut q = Paquete { zip: None, indice: HashMap::new(), max_parte: MAX_PARTE, queda: u64::MAX, cambios: Default::default() };
+        partes.iter().for_each(|(n, b)| q.poner(n, b.as_bytes().to_vec()));
+        q
+    }
+    fn de(mut f: Box<dyn Fuente>) -> Result<Paquete, Error> {
         let mut m = [0u8; 8];
         let n = f.read(&mut m).map_err(|e| Error::Io(e.to_string()))?;
         if n == 8 && m == [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1] {
             return Err(Error::Protegido);
         }
-        f.seek(SeekFrom::Start(0)).map_err(|e| Error::Io(e.to_string()))?;
-        let mut zip = zip::ZipArchive::new(BufReader::new(f))
+        f.rewind().map_err(|e| Error::Io(e.to_string()))?;
+        let mut zip = zip::ZipArchive::new(f)
             .map_err(|_| Error::Danado("no es un documento de Office".into()))?;
         let mut indice = HashMap::new();
         let mut total = 0u64;
@@ -117,15 +139,64 @@ impl Paquete {
             return Err(Error::Grande);
         }
         // Cada parte se lee una vez, o alguna más: muchas hojas sobre la misma parte no valen.
-        Ok(Paquete { zip, indice, max_parte: MAX_PARTE, queda: total * 2 + (16 << 20) })
+        Ok(Paquete { zip: Some(zip), indice, max_parte: MAX_PARTE, queda: total * 2 + (16 << 20), cambios: Default::default() })
     }
 
     pub fn existe(&self, n: &str) -> bool {
-        self.indice.contains_key(&normal(n))
+        match self.cambios.get(&normal(n)) {
+            Some(c) => c.1.is_some(),
+            None => self.indice.contains_key(&normal(n)),
+        }
+    }
+    pub fn poner(&mut self, n: &str, b: Vec<u8>) {
+        self.cambios.insert(normal(n), (n.trim_start_matches('/').into(), Some(Arc::new(b))));
+    }
+    pub fn borrar(&mut self, n: &str) {
+        self.cambios.insert(normal(n), (n.into(), None));
+    }
+    /// Vuelve a permitir leer todo el paquete: cada edición relee partes.
+    pub fn renovar(&mut self) {
+        self.queda = MAX_TOTAL * 2;
+    }
+    /// Escribe el paquete: lo no cambiado se copia tal cual, sin recomprimir.
+    pub fn escribir(&mut self) -> Result<Vec<u8>, Error> {
+        let mal = |e: &dyn fmt::Display| Error::Io(e.to_string());
+        let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
+        let mut escritas = std::collections::HashSet::new();
+        if let Some(a) = &mut self.zip {
+            for i in 0..a.len() {
+                let e = a.by_index_raw(i).map_err(|e| mal(&e))?;
+                let k = e.name().map(|n| normal(&n)).unwrap_or_default();
+                match self.cambios.get(&k) {
+                    None => z.raw_copy_file(e).map_err(|e| mal(&e))?,
+                    Some((_, None)) => {}
+                    Some((_, Some(b))) => {
+                        let n = e.name().map(|n| n.to_string()).unwrap_or_default();
+                        drop(e);
+                        // Un nombre repetido en el ZIP se escribe una sola vez.
+                        if escritas.insert(k) {
+                            z.start_file(n, op).map_err(|e| mal(&e))?;
+                            z.write_all(b).map_err(|e| mal(&e))?;
+                        }
+                    }
+                }
+            }
+        }
+        // `[Content_Types].xml` empieza por un carácter que ordena antes que las letras.
+        for (k, (n, b)) in &self.cambios {
+            if let Some(b) = b.as_ref().filter(|_| !escritas.contains(k) && !self.indice.contains_key(k)) {
+                z.start_file(n.as_str(), op).map_err(|e| mal(&e))?;
+                z.write_all(b).map_err(|e| mal(&e))?;
+            }
+        }
+        Ok(z.finish().map_err(|e| mal(&e))?.into_inner())
     }
 
     pub fn nombres(&self) -> impl Iterator<Item = &str> {
-        self.indice.keys().map(|s| s.as_str())
+        let quitada = |k: &String| self.cambios.get(k).is_some_and(|c| c.1.is_none());
+        let nuevas = self.cambios.iter().filter(|(k, c)| c.1.is_some() && !self.indice.contains_key(*k)).map(|(k, _)| k);
+        self.indice.keys().filter(move |k| !quitada(k)).chain(nuevas).map(|s| s.as_str())
     }
 
     pub fn con_parte<T>(
@@ -133,11 +204,16 @@ impl Paquete {
         n: &str,
         f: impl FnOnce(&mut dyn Read) -> Result<T, Error>,
     ) -> Result<T, Error> {
+        if let Some((_, b)) = self.cambios.get(&normal(n)) {
+            let b = b.clone().ok_or_else(|| Error::Danado(format!("falta {n}")))?;
+            return f(&mut &b[..]);
+        }
         let i = *self
             .indice
             .get(&normal(n))
             .ok_or_else(|| Error::Danado(format!("falta {n}")))?;
-        let e = self.zip.by_index(i).map_err(|e| Error::Danado(e.to_string()))?;
+        let zip = self.zip.as_mut().ok_or_else(|| Error::Danado(format!("falta {n}")))?;
+        let e = zip.by_index(i).map_err(|e| Error::Danado(e.to_string()))?;
         if e.size() > self.max_parte {
             return Err(Error::Grande);
         }
@@ -204,6 +280,40 @@ impl Paquete {
     }
 }
 
+/// Cambia el archivo de una vez: o queda entero el nuevo, o sigue el que había.
+pub fn guardar_atomico(destino: &Path, b: &[u8]) -> Result<(), Error> {
+    let io = |e: std::io::Error| {
+        Error::Io(match e.kind() {
+            std::io::ErrorKind::PermissionDenied => "no tienes permiso para escribir en esa carpeta".into(),
+            std::io::ErrorKind::StorageFull => "no queda espacio en el disco".into(),
+            _ => e.to_string(),
+        })
+    };
+    // Un enlace simbólico se sigue, no se sustituye.
+    let destino: PathBuf = destino.canonicalize().unwrap_or_else(|_| destino.to_path_buf());
+    let previo = std::fs::metadata(&destino).ok();
+    if previo.as_ref().is_some_and(|m| m.permissions().readonly()) {
+        return Err(Error::Io("el archivo es de solo lectura".into()));
+    }
+    let nombre = destino.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = destino.with_file_name(format!(".{}.oficina-{}", nombre.chars().take(60).collect::<String>(), std::process::id()));
+    let r = (|| {
+        let mut f = File::create(&tmp)?;
+        f.write_all(b)?;
+        if let Some(m) = &previo {
+            // En discos de red puede no estar permitido.
+            let _ = f.set_permissions(m.permissions());
+        }
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, &destino)
+    })();
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r.map_err(io)
+}
+
 fn normal(n: &str) -> String {
     n.trim_start_matches('/').replace('\\', "/").to_ascii_lowercase()
 }
@@ -246,6 +356,28 @@ mod pruebas {
         z.start_file("xl/A.xml", zip::write::SimpleFileOptions::default()).unwrap();
         z.write_all(&vec![b' '; 100_000]).unwrap();
         z.finish().unwrap().into_inner()
+    }
+    #[test]
+    fn cambia_y_guarda() {
+        let mut q = Paquete::de_bytes(zip1()).unwrap();
+        let antes: Vec<String> = { let mut v: Vec<_> = q.nombres().map(String::from).collect(); v.sort(); v };
+        q.poner("nueva/Parte.xml", b"<a/>".to_vec());
+        let b = q.escribir().unwrap();
+        let p = tmp("guardado", b"viejo");
+        guardar_atomico(&p, &b).unwrap();
+        let mut r = Paquete::abrir(&p).unwrap();
+        assert_eq!(r.parte("nueva/parte.xml").unwrap(), b"<a/>");
+        for n in &antes {
+            assert_eq!(r.parte(n).unwrap(), q.parte(n).unwrap());
+        }
+        q.borrar(&antes[0]);
+        assert!(!q.existe(&antes[0]) && q.parte(&antes[0]).is_err());
+        let r = Paquete::de_bytes(q.escribir().unwrap()).unwrap();
+        assert!(!r.existe(&antes[0]) && r.existe("nueva/parte.xml"));
+        std::fs::remove_file(p).unwrap();
+        let mut n = Paquete::nuevo(&[("[Content_Types].xml", "<T/>"), ("a.xml", "<a/>")]);
+        assert_eq!(Paquete::de_bytes(n.escribir().unwrap()).unwrap().parte("a.xml").unwrap(), b"<a/>");
+        assert!(guardar_atomico(Path::new("/no/existe/x"), b"").is_err());
     }
     #[test]
     fn resuelve_rutas_relativas_y_absolutas() {
