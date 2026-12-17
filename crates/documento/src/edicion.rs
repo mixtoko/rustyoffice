@@ -8,7 +8,7 @@ type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
     e.to_string()
 }
-const MAX_PASOS: usize = 500;
+pub(crate) const MAX_PASOS: usize = 500;
 
 /// Posición en un párrafo, en bytes de `Parrafo::logico`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -72,10 +72,14 @@ pub struct Editor {
     /// Párrafos editables, en orden.
     ids: Vec<u32>,
     orden: HashMap<u32, usize>,
+    /// Hay controles con su valor en otra parte, o con un texto de relleno.
+    enlazados: bool,
     curso: Vec<Sust>,
     hechos: Vec<Paso>,
     deshechos: Vec<Paso>,
     sig: u64,
+    /// Estado en el que queda el documento al deshacerlo todo.
+    base: u64,
     guardado: u64,
     tocados: HashSet<u32>,
     /// Lo cambiado desde la última lectura.
@@ -161,8 +165,155 @@ fn quitar(e: &mut Elem, id: u32) -> bool {
     }
     true
 }
+// Un campo (fecha, referencia, índice…) guarda su último resultado, que se pierde al actualizarlo.
+// Lo que se escribe en sus bordes va fuera.
+#[derive(Default)]
+struct Campo {
+    /// Marcas de principio y de final, si están en el párrafo.
+    ini: Option<u32>,
+    fin: Option<u32>,
+    simple: bool,
+    dentro: HashSet<u32>,
+    /// Marcas e instrucciones.
+    marcas: Vec<u32>,
+}
+/// Campos de un párrafo, sin contar los que van dentro de otros.
+fn campos(p: &Elem) -> Vec<Campo> {
+    struct Est {
+        v: Vec<Campo>,
+        hondo: u32,
+        vistos: HashSet<u32>,
+    }
+    fn mirar(e: &Elem, z: &mut Est) {
+        for x in e.elems().filter(|x| !matches!(x.local(), "txbxContent" | "pPr" | "rPr")) {
+            match x.local() {
+                "fldSimple" if z.hondo == 0 => {
+                    let mut c = Campo { ini: Some(x.id), fin: Some(x.id), simple: true, ..Default::default() };
+                    x.recorrer(&mut |y| {
+                        c.dentro.insert(y.id);
+                    });
+                    z.v.push(c);
+                    continue;
+                }
+                "fldChar" => match x.atr("fldCharType").as_deref() {
+                    Some("begin") => {
+                        if z.hondo == 0 {
+                            z.v.push(Campo { ini: Some(x.id), ..Default::default() });
+                        }
+                        z.hondo += 1;
+                    }
+                    Some("end") => {
+                        if z.hondo == 0 {
+                            // Empezó en otro párrafo.
+                            z.v.push(Campo { dentro: z.vistos.clone(), ..Default::default() });
+                        }
+                        z.hondo = z.hondo.saturating_sub(1);
+                        if let Some(c) = z.v.last_mut().filter(|_| z.hondo == 0) {
+                            c.fin = Some(x.id);
+                            c.marcas.push(x.id);
+                        }
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+            z.vistos.insert(x.id);
+            if z.hondo > 0 {
+                if let Some(c) = z.v.last_mut() {
+                    c.dentro.insert(x.id);
+                    if matches!(x.local(), "fldChar" | "instrText" | "delInstrText") {
+                        c.marcas.push(x.id);
+                    }
+                }
+            }
+            mirar(x, z);
+        }
+    }
+    let mut z = Est { v: vec![], hondo: 0, vistos: HashSet::new() };
+    mirar(p, &mut z);
+    z.v
+}
+/// Si la posición está justo en el borde de un campo, dónde cortar para quedar fuera de él.
+fn borde(p: &Elem, f: &[Fuente], i: u32) -> Option<(Vec<usize>, Corte)> {
+    let v = campos(p);
+    if v.is_empty() {
+        return None;
+    }
+    let en = |x: Option<(u32, Fuente)>| x.and_then(|x| v.iter().position(|c| c.dentro.contains(&x.1.id)));
+    let izq = tramos(f).find(|(a, x)| i > *a && i <= a + x.largo);
+    if izq.is_some_and(|(a, x)| i < a + x.largo) {
+        return None;
+    }
+    let (ci, cd) = (en(izq), en(tramos(f).find(|(a, x)| *a == i && x.largo > 0)));
+    if ci == cd {
+        return None;
+    }
+    if let Some(c) = ci.map(|c| &v[c]).filter(|c| c.fin.is_some()) {
+        return Some((p.camino(c.fin?)?, Corte::Tras));
+    }
+    let c = cd.map(|c| &v[c])?;
+    Some((p.camino(c.ini?)?, Corte::Antes))
+}
+/// Abre hueco en un punto, partiendo la tirada si hace falta. Devuelve el padre y el sitio.
+fn separar(a: &mut Arbol, p: &mut Elem, c: &[usize], m: Corte) -> Option<(Vec<usize>, usize)> {
+    let r = c.len() - 1;
+    if !p.en(&c[..r])?.es("r") {
+        return Some((c[..r].to_vec(), c[r] + matches!(m, Corte::Tras) as usize));
+    }
+    let padre = c[..r - 1].to_vec();
+    let e = p.en_mut(&c[..r])?;
+    let n = cortar(a, e, &c[r..], m);
+    let sobra = hueco(e);
+    let x = p.en_mut(&padre)?;
+    let mut k = c[r - 1];
+    if sobra {
+        x.hijos.remove(k);
+    } else {
+        k += 1;
+    }
+    if !hueco(&n) {
+        x.hijos.insert(k, Hijo::E(n));
+    }
+    Some((padre, k))
+}
+/// Camino hasta la alternativa (`AlternateContent`) en la que está un elemento.
+fn alternativa(p: &Elem, id: u32) -> Option<(Vec<usize>, usize)> {
+    let c = p.camino(id)?;
+    let n = (0..c.len()).find(|n| p.en(&c[..*n]).is_some_and(|e| e.es("AlternateContent")))?;
+    Some((c[..n].to_vec(), c[n]))
+}
+/// Deja solo la versión que se ve: cambiar una y no la otra enseñaría cosas distintas en cada programa.
+fn abrir_alternativa(p: &mut Elem, id: u32) {
+    let Some((c, rama)) = alternativa(p, id) else { return };
+    let Some((k, padre)) = c.split_last() else { return };
+    let Some(x) = p.en_mut(padre) else { return };
+    let Some(Hijo::E(e)) = x.hijos.get_mut(*k) else { return };
+    let Some(Hijo::E(r)) = e.hijos.get_mut(rama) else { return };
+    let v = std::mem::take(&mut r.hijos);
+    x.hijos.splice(*k..*k + 1, v);
+}
+/// Lo mismo, si la posición cae en mitad de un texto con alternativas.
+fn abrir_en(p: &mut Elem, f: &[Fuente], i: u32) {
+    if let Some((_, x)) = tramos(f).find(|(a, x)| x.id != 0 && x.texto && i > *a && i < a + x.largo) {
+        abrir_alternativa(p, x.id);
+    }
+}
 fn borrar_en(p: &mut Elem, f: &[Fuente], a: u32, b: u32) {
     let rpr = formato_en(p, f, a + 1);
+    // Sin resultado, el campo entero se va.
+    let mut marcas = vec![];
+    for c in campos(p).into_iter().filter(|c| !c.simple && c.ini.is_some() && c.fin.is_some()) {
+        let mut v = tramos(f).filter(|(_, x)| x.largo > 0 && c.dentro.contains(&x.id)).peekable();
+        if v.peek().is_some() && v.all(|(i, x)| i >= a && i + x.largo <= b) {
+            marcas.extend(c.marcas);
+        }
+    }
+    for (_, x) in tramos(f).filter(|(i, x)| x.id != 0 && a.max(*i) < b.min(i + x.largo)) {
+        // Los dibujos se quitan con sus dos versiones; un texto, o lo que venga de la de repuesto, se abre.
+        if x.texto || alternativa(p, x.id).is_some_and(|(c, k)| p.en(&c).and_then(|e| e.hijos.get(k)).is_some_and(|h| matches!(h, Hijo::E(e) if e.es("Fallback")))) {
+            abrir_alternativa(p, x.id);
+        }
+    }
     for (ini, x) in tramos(f) {
         let fin = ini + x.largo;
         let (d, h) = (a.max(ini), b.min(fin));
@@ -179,6 +330,9 @@ fn borrar_en(p: &mut Elem, f: &[Fuente], a: u32, b: u32) {
             }
         }
     }
+    marcas.into_iter().for_each(|m| {
+        quitar(p, m);
+    });
     if a == 0 && b >= largo(f) {
         poner_marca(p, rpr);
     }
@@ -285,6 +439,7 @@ fn punto(p: &Elem, f: &[Fuente], i: u32) -> Option<(Vec<usize>, Corte)> {
 }
 /// Separa las tiradas para que una posición quede justo entre dos.
 fn aislar(a: &mut Arbol, p: &mut Elem, f: &mut Vec<Fuente>, i: u32) {
+    abrir_en(p, f, i);
     let Some((c, m)) = punto(p, f, i) else { return };
     if let Corte::Dentro(b) = m {
         let k = tramos(f).position(|(x, y)| i > x && i < x + y.largo).unwrap_or(0);
@@ -340,6 +495,21 @@ fn girar(t: &mut Elem, tumbado: bool) {
     }
 }
 
+/// Control cuyo contenido volvería a su valor anterior al abrirlo.
+fn suelto(pr: &Elem) -> bool {
+    pr.elems().any(|x| matches!(x.local(), "dataBinding" | "showingPlcHdr"))
+}
+fn soltar(pr: &mut Elem) {
+    pr.hijos.retain(|h| !matches!(h, Hijo::E(x) if matches!(x.local(), "dataBinding" | "showingPlcHdr")));
+}
+fn textos(e: &Elem, o: &mut String) {
+    if matches!(e.local(), "t" | "tab" | "br" | "drawing" | "p") {
+        o.push_str(e.local());
+        o.push_str(&if e.es("t") { e.texto() } else { String::new() });
+    }
+    e.elems().for_each(|x| textos(x, o));
+}
+
 impl Editor {
     pub fn nuevo(b: Vec<u8>) -> R<Editor> {
         Self::de_paquete(Paquete::de_bytes(b).map_err(err)?)
@@ -371,15 +541,18 @@ impl Editor {
             doc: Documento::default(),
             ids: vec![],
             orden: HashMap::new(),
+            enlazados: false,
             curso: vec![],
             hechos: vec![],
             deshechos: vec![],
             sig: 1,
+            base: 0,
             guardado: 0,
             tocados: HashSet::new(),
             pend: Pendiente { todo: true, parrafos: vec![] },
             cambio: Cambio::Todo,
         };
+        e.arbol.raiz.recorrer(&mut |x| e.enlazados |= x.es("sdtPr") && suelto(x));
         e.releer()?;
         if e.ids.is_empty() {
             return Err("no hay texto que editar".into());
@@ -488,11 +661,11 @@ impl Editor {
         if k(s.0) <= k(s.1) { s } else { (s.1, s.0) }
     }
     pub fn cambiado(&self) -> bool {
-        self.hechos.last().map_or(0, |p| p.id) != self.guardado
+        self.hechos.last().map_or(self.base, |p| p.id) != self.guardado
     }
     pub fn marcar_guardado(&mut self) {
         self.cerrar_grupo();
-        self.guardado = self.hechos.last().map_or(0, |p| p.id);
+        self.guardado = self.hechos.last().map_or(self.base, |p| p.id);
     }
     pub fn cerrar_grupo(&mut self) {
         if let Some(p) = self.hechos.last_mut() {
@@ -520,9 +693,55 @@ impl Editor {
         Some(Sust { padre: s.padre, i: s.i, n, nuevos: viejos })
     }
     fn sust(&mut self, padre: u32, i: usize, n: usize, nuevos: Vec<Hijo>) {
-        if let Some(c) = self.aplicar(Sust { padre, i, n, nuevos }) {
-            self.curso.push(c);
+        let Some(c) = self.aplicar(Sust { padre, i, n, nuevos }) else { return };
+        let mas = if self.enlazados { self.soltar_controles(&c) } else { vec![] };
+        self.curso.push(c);
+        for (sdt, k, pr) in mas {
+            let x = self.aplicar(Sust { padre: sdt, i: k, n: 1, nuevos: vec![Hijo::E(pr)] });
+            self.curso.extend(x);
         }
+    }
+    /// Un control con otro texto deja de estar enlazado a su valor guardado aparte.
+    fn soltar_controles(&mut self, c: &Sust) -> Vec<(u32, usize, Elem)> {
+        let junto = |v: &[Hijo]| {
+            let mut o = String::new();
+            v.iter().for_each(|h| if let Hijo::E(e) = h { textos(e, &mut o) });
+            o
+        };
+        let viejo = |id: u32| c.nuevos.iter().find_map(|h| if let Hijo::E(e) = h { e.buscar(id) } else { None });
+        let Some(p) = self.arbol.raiz.buscar_mut(c.padre) else { return vec![] };
+        let ahora = &mut p.hijos[c.i..c.i + c.n];
+        if junto(&c.nuevos) == junto(ahora) {
+            return vec![];
+        }
+        for h in ahora {
+            let Hijo::E(e) = h else { continue };
+            e.recorrer_mut(&mut |x| {
+                if x.es("sdt") && x.hijo("sdtPr").is_some_and(suelto) {
+                    let t = |x: &Elem| {
+                        let mut o = String::new();
+                        textos(x, &mut o);
+                        o
+                    };
+                    if viejo(x.id).is_none_or(|v| t(v) != t(x)) {
+                        if let Some(pr) = x.hijo_mut("sdtPr") {
+                            soltar(pr);
+                        }
+                    }
+                }
+            });
+        }
+        let Some(camino) = self.arbol.raiz.camino(c.padre) else { return vec![] };
+        (0..=camino.len())
+            .filter_map(|n| self.arbol.raiz.en(&camino[..n]).filter(|x| x.es("sdt")))
+            .filter_map(|x| {
+                let k = x.hijos.iter().position(|h| matches!(h, Hijo::E(p) if p.es("sdtPr") && suelto(p)))?;
+                let Hijo::E(pr) = &x.hijos[k] else { return None };
+                let mut pr = pr.clone();
+                soltar(&mut pr);
+                Some((x.id, k, pr))
+            })
+            .collect()
     }
     fn deshacer_curso(&mut self) {
         while let Some(s) = self.curso.pop() {
@@ -554,7 +773,7 @@ impl Editor {
                 self.hechos.push(Paso { id: self.sig, cambios, antes: sel, despues: d, abierto: teclea });
                 self.sig += 1;
                 if self.hechos.len() > MAX_PASOS {
-                    self.hechos.remove(0);
+                    self.base = self.hechos.remove(0).id;
                 }
                 Ok(d)
             }
@@ -641,7 +860,9 @@ impl Editor {
         if s.is_empty() {
             return;
         }
-        let texto = |x: &Fuente| x.texto && x.id != 0;
+        abrir_en(p, f, i);
+        let borde = borde(p, f, i);
+        let texto = |x: &Fuente| x.texto && x.id != 0 && alternativa(p, x.id).is_none();
         let izq = tramos(f).find(|(a, x)| i > *a && i <= a + x.largo);
         let der = tramos(f).find(|(a, x)| *a == i && x.largo > 0);
         let en_borde = izq.is_some_and(|(a, x)| i == a + x.largo);
@@ -649,6 +870,9 @@ impl Editor {
         let sale = izq.is_some_and(|(_, x)| en_borde && x.id != 0 && en_enlace(p, x.id)) && !der.is_some_and(|(_, x)| x.id != 0 && en_enlace(p, x.id));
         let especial = como.is_some() || s.contains(['\t', '\n', '\u{c}']);
         let destino = izq.filter(|(_, x)| texto(x) && !sale).or(der.filter(|(_, x)| texto(x) && (sale || izq.is_none_or(|y| y.1.id == 0)) && !(i == 0 && en_enlace(p, x.id))));
+        // Tras un campo, siempre fuera; delante, en el texto anterior si lo hay.
+        let tras = borde.as_ref().is_some_and(|b| matches!(b.1, Corte::Tras));
+        let destino = if tras || borde.is_some() && destino.is_some_and(|d| izq.is_none_or(|y| y.1.id != d.1.id)) { None } else { destino };
         if let Some((a, x)) = destino.filter(|_| !especial) {
             if let Some(t) = p.buscar_mut(x.id) {
                 let mut v = t.texto();
@@ -659,6 +883,14 @@ impl Editor {
         }
         let rpr = if sale { None } else { formato_en(p, f, como.unwrap_or(i)) };
         let nueva = self.tirada(s, rpr.as_ref());
+        if let Some((c, m)) = borde {
+            if let Some((d, k)) = separar(&mut self.arbol, p, &c, m) {
+                if let Some(x) = p.en_mut(&d) {
+                    x.hijos.insert(k, Hijo::E(nueva));
+                }
+            }
+            return;
+        }
         if sale {
             // Justo detrás del enlace, que cuelga del párrafo.
             let k = izq.and_then(|(_, x)| p.camino(x.id)).map_or(p.hijos.len(), |c| c[0] + 1);
@@ -691,7 +923,16 @@ impl Editor {
             return self.insertar_en(p, f, a, s);
         }
         let x = tramos(f).find(|(i, x)| a >= *i && a < i + x.largo && x.texto && x.id != 0);
-        match x.filter(|_| !s.contains(['\t', '\n', '\u{c}']) && !s.is_empty()) {
+        // Cambiar un campo entero, o salirse de él, se escribe aparte.
+        let aparte = x.is_some_and(|(_, x)| {
+            alternativa(p, x.id).is_some()
+                || campos(p).iter().find(|c| c.dentro.contains(&x.id)).is_some_and(|c| {
+                    let v = || tramos(f).filter(|(_, y)| y.largo > 0 && c.dentro.contains(&y.id));
+                    let (d, h) = (v().map(|y| y.0).min().unwrap_or(0), v().map(|y| y.0 + y.1.largo).max().unwrap_or(0));
+                    b > h || a == d && b == h
+                })
+        });
+        match x.filter(|_| !aparte && !s.contains(['\t', '\n', '\u{c}']) && !s.is_empty()) {
             Some((i, x)) => {
                 let fin = i + x.largo;
                 borrar_en(p, f, fin.max(a), b.max(fin));
@@ -710,9 +951,10 @@ impl Editor {
     }
     /// Parte un párrafo suelto en dos.
     fn partir_en(&mut self, p: &mut Elem, f: &[Fuente], i: u32) -> Elem {
+        abrir_en(p, f, i);
         let rpr = formato_en(p, f, i);
         let fin = i >= largo(f);
-        let mut d = match punto(p, f, i).filter(|_| i > 0 && !fin) {
+        let mut d = match borde(p, f, i).or_else(|| punto(p, f, i)).filter(|_| i > 0 && !fin) {
             Some((c, m)) => cortar(&mut self.arbol, p, &c, m),
             None => {
                 let k = if i == 0 { tras_ppr(p) } else { p.hijos.len() };
