@@ -1,4 +1,5 @@
-"""Compara las celdas visibles con LibreOffice. Enmascara el contenido: solo enseña su forma."""
+"""Compara las celdas visibles con LibreOffice. Enmascara el contenido: solo enseña su forma.
+Con RECALCULAR=1 LibreOffice calcula de nuevo todas las fórmulas."""
 import sys,os,csv,subprocess,tempfile,glob,html.parser,re,collections
 csv.field_size_limit(10**9)
 BIN=sys.argv[1]; tot=dif=0
@@ -31,6 +32,9 @@ def tablas(p):
         o.append([[g.get((f,c),'').strip() for c in range(C)] for f in range(F)])
     return o
 with tempfile.TemporaryDirectory() as t:
+    if os.environ.get('RECALCULAR'):
+        os.makedirs(t+'/perfil/user')
+        open(t+'/perfil/user/registrymodifications.xcu','w').write('<?xml version="1.0" encoding="UTF-8"?><oor:items xmlns:oor="http://openoffice.org/2001/registry" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><item oor:path="/org.openoffice.Office.Calc/Formula/Load"><prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>0</value></prop></item></oor:items>')
     for k,p in enumerate(sys.argv[2:]):
         a,b=f'{t}/a{k}',f'{t}/b{k}'; os.makedirs(a); os.makedirs(b)
         r=subprocess.run([BIN,p,a],capture_output=True,text=True); print(f'#{k}',r.stderr.strip())
