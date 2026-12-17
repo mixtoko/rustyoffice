@@ -115,8 +115,12 @@ pub struct Pestana {
     cerrada: Arc<AtomicBool>,
     /// Fecha y tamaño del archivo al leerlo.
     sello: Option<Sello>,
+    /// El de una versión posterior que no se pudo leer.
+    ilegible: Option<Sello>,
     /// Se relee, y aún se ve la versión anterior.
     recargando: bool,
+    /// Sello de esa versión.
+    anterior: Option<Sello>,
     /// Cambios de una hoja de cálculo. Se crea con la primera edición.
     editor: Option<::hoja::edicion::Editor>,
     celda: Option<hoja::EditaCelda>,
@@ -308,6 +312,8 @@ pub struct App {
     soltando: bool,
     pase: Option<laminas::Pase>,
     ver_notas: bool,
+    /// El diálogo de guardar que está abierto es para un PDF.
+    pide_pdf: bool,
     primera_hoja: usize,
     resumen: Option<((u64, usize, ::hoja::Rango), Option<String>)>,
     /// Escala a la que está preparada la interfaz.
@@ -460,6 +466,7 @@ impl App {
             soltando: false,
             pase: None,
             ver_notas: false,
+            pide_pdf: false,
             primera_hoja: 0,
             resumen: None,
             e: 1.,
@@ -505,6 +512,8 @@ impl App {
             cerrada: cerrada.clone(),
             sello: sello(&ruta),
             recargando: false,
+            anterior: None,
+            ilegible: None,
             editor: None,
             celda: None,
             pdf: false,
@@ -516,7 +525,7 @@ impl App {
     pub fn comprobar(&mut self) {
         let Some(p) = self.pestanas.get_mut(self.actual).filter(|p| !p.leyendo) else { return };
         let s = sello(&p.ruta);
-        if s.is_some() && s != p.sello {
+        if s.is_some() && s != p.sello && s != p.ilegible && p.conversion.is_none() {
             if p.cambiado() || p.celda.is_some() {
                 p.nota = Some("Otro programa ha cambiado el archivo: aquí siguen tus cambios".into());
                 return;
@@ -530,9 +539,12 @@ impl App {
             p.nota = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
             return;
         }
-        (p.editor, p.celda, self.interno) = (None, None, None);
+        // Lo que se esté convirtiendo es de la versión anterior.
+        let cancela = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
+        (p.celda, self.interno) = (None, None);
         p.cerrada = Arc::new(AtomicBool::new(false));
-        (p.id, p.leyendo, p.sello, p.nota) = (self.sig, true, sello(&p.ruta), None);
+        p.anterior = p.sello;
+        (p.id, p.leyendo, p.sello, p.nota) = (self.sig, true, sello(&p.ruta), cancela.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
         p.recargando = matches!(p.vista, Vista::Hoja(_) | Vista::Word(_));
         self.sig += 1;
         let (id, ruta, cerrada) = (p.id, p.ruta.clone(), p.cerrada.clone());
@@ -600,7 +612,9 @@ impl App {
             }
             Evento::Libro(id, l) => {
                 let Some(i) = de(&mut self.pestanas, id) else { return None };
-                self.pestanas[i].recargando = false;
+                if std::mem::take(&mut self.pestanas[i].recargando) {
+                    self.pestanas[i].editor = None;
+                }
                 match &mut self.pestanas[i].vista {
                     Vista::Hoja(v) => v.actualizar(l),
                     v => *v = Vista::Hoja(Box::new(VistaHoja::nueva(l))),
@@ -633,7 +647,8 @@ impl App {
                 let p = &mut self.pestanas[i];
                 p.leyendo = false;
                 if std::mem::take(&mut p.recargando) {
-                    // Quizá se está guardando ahora mismo: se queda lo que había.
+                    // Quizá se está guardando ahora mismo: se queda lo que había, sin dar por leído lo nuevo.
+                    (p.ilegible, p.sello) = (p.sello, p.anterior);
                     p.nota = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
                     return None;
                 }
@@ -657,6 +672,7 @@ impl App {
                     Some(r) => self.guardar_en(id, r),
                     None => {
                         self.tras = Tras::Nada;
+                        self.pide_pdf = false;
                         None
                     }
                 }
@@ -1601,7 +1617,9 @@ impl App {
         }
         if let Some(a) = a {
             self.menu = None;
-            self.pregunta = None;
+            if self.pregunta.is_some() {
+                return self.responder(a);
+            }
             if veces == 2 {
                 if let Accion::Hoja(i) = a {
                     return self.hacer(Accion::RenombrarHoja(i));
@@ -1789,8 +1807,7 @@ impl App {
                 Tecla::Esc => Some(Accion::Cancelado),
                 _ => None,
             }?;
-            self.pregunta = None;
-            return self.hacer(a);
+            return self.responder(a);
         }
         if self.menu.is_some() {
             let a = self.tecla_menu(k)?;

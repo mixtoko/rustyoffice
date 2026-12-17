@@ -10,6 +10,8 @@ pub enum Tras {
     Salir,
 }
 pub(super) struct Pregunta {
+    /// Pestaña de la que se pregunta.
+    pub de: Option<u64>,
     pub texto: String,
     pub detalle: String,
     pub botones: Vec<(&'static str, Accion)>,
@@ -54,6 +56,8 @@ impl App {
             cerrada: Arc::new(AtomicBool::new(false)),
             sello: None,
             recargando: false,
+            anterior: None,
+            ilegible: None,
             editor: None,
             celda: None,
             pdf: false,
@@ -67,8 +71,21 @@ impl App {
         }
     }
 
+    /// Hace lo respondido, sobre la pestaña de la que se preguntaba aunque ahora se vea otra.
+    pub(super) fn responder(&mut self, a: Accion) -> Option<Orden2> {
+        let p = self.pregunta.take()?;
+        if let Some(id) = p.de.filter(|_| a != Accion::Cancelado) {
+            let i = self.pestanas.iter().position(|p| p.id == id)?;
+            if i != self.actual {
+                self.elegir(i);
+            }
+        }
+        self.hacer(a)
+    }
     pub(super) fn guardar(&mut self, tras: Tras) -> Option<Orden2> {
-        self.confirmar_celda(0, 0);
+        if !self.confirmar_celda(0, 0) {
+            return None;
+        }
         self.tras = tras;
         let p = self.pestanas.get(self.actual)?;
         if p.ruta.as_os_str().is_empty() {
@@ -81,6 +98,7 @@ impl App {
         if sello(&p.ruta) != p.sello {
             let texto = if p.ruta.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
             self.pregunta = Some(Pregunta {
+                de: Some(p.id),
                 texto: texto.into(),
                 detalle: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
                 botones: vec![("Sobrescribir", Accion::Sobrescribir), ("Guardar como…", Accion::GuardarComo), ("Cancelar", Accion::Cancelado)],
@@ -90,7 +108,10 @@ impl App {
         self.escribir_en(p.ruta.clone())
     }
     pub(super) fn guardar_como(&mut self) -> Option<Orden2> {
-        self.confirmar_celda(0, 0);
+        if !self.confirmar_celda(0, 0) {
+            return None;
+        }
+        self.pide_pdf = false;
         let p = self.pestanas.get(self.actual)?;
         if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) || p.leyendo {
             return None;
@@ -107,6 +128,17 @@ impl App {
         let i = self.pestanas.iter().position(|p| p.id == id)?;
         if i != self.actual {
             self.elegir(i);
+        }
+        let es_pdf = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
+        if std::mem::take(&mut self.pide_pdf) && !es_pdf {
+            let mut n = ruta.into_os_string();
+            n.push(".pdf");
+            let ruta = PathBuf::from(n);
+            if ruta.exists() {
+                self.anotar(format!("No se ha exportado: ya existe {}", ruta.file_name().unwrap_or_default().to_string_lossy()));
+                return None;
+            }
+            return self.exportar_pdf(ruta);
         }
         let p = &self.pestanas[i];
         let ext = ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
@@ -206,8 +238,12 @@ impl App {
     }
     /// Cierra la pestaña, preguntando si tiene cambios.
     pub(super) fn pedir_cerrar(&mut self, i: usize) {
-        if i == self.actual {
-            self.confirmar_celda(0, 0);
+        // Una celda a medias que no vale se queda a la vista para corregirla.
+        if self.pestanas.get(i).is_some_and(|p| p.celda.is_some()) {
+            self.elegir(i);
+            if !self.confirmar_celda(0, 0) {
+                return;
+            }
         }
         if self.pestanas.get(i).is_some_and(|p| p.cambiado()) {
             self.elegir(i);
@@ -217,12 +253,18 @@ impl App {
         }
     }
     fn preguntar_guardar(&mut self, no: Accion, si: Accion) {
-        let t = self.pestanas.get(self.actual).map(|p| p.titulo.clone()).unwrap_or_default();
-        self.pregunta = Some(Pregunta { texto: format!("¿Guardar los cambios de «{t}»?"), detalle: "Si no los guardas, se pierden.".into(), botones: vec![("Guardar", si), ("No guardar", no), ("Cancelar", Accion::Cancelado)] });
+        let Some(p) = self.pestanas.get(self.actual) else { return };
+        let t = p.titulo.clone();
+        self.pregunta = Some(Pregunta { de: Some(p.id), texto: format!("¿Guardar los cambios de «{t}»?"), detalle: "Si no los guardas, se pierden.".into(), botones: vec![("Guardar", si), ("No guardar", no), ("Cancelar", Accion::Cancelado)] });
     }
     /// Sale si no queda nada sin guardar; si queda, lo enseña y pregunta.
     pub fn salir(&mut self) -> Option<Orden2> {
-        self.confirmar_celda(0, 0);
+        while let Some(i) = self.pestanas.iter().position(|p| p.celda.is_some()) {
+            self.elegir(i);
+            if !self.confirmar_celda(0, 0) {
+                return None;
+            }
+        }
         match self.pestanas.iter().position(|p| p.cambiado()) {
             None => Some(Orden2::Salir),
             Some(i) => {
