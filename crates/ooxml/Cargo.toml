@@ -1,0 +1,7 @@
+[package]
+name="ooxml"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+zip.workspace=true
+memchr="2"
