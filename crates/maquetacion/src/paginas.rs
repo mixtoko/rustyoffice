@@ -32,6 +32,33 @@ struct Pag {
     excl: Vec<Excluida>,
 }
 
+/// Estado al empezar el primer bloque de una página: desde aquí se puede seguir componiendo.
+#[derive(Clone)]
+pub(crate) struct Hito {
+    sec: usize,
+    bloque: usize,
+    /// Páginas abiertas, contando la actual.
+    pags: usize,
+    pag: Pag,
+    y: f32,
+    y_max: f32,
+    techo: f32,
+    suelo: f32,
+    col: usize,
+    vacia: bool,
+}
+impl Hito {
+    /// Si a partir de aquí todo sale igual que desde el otro.
+    fn igual(&self, o: &Hito) -> bool {
+        let a = |h: &Hito| (h.sec, h.bloque, h.pags, h.y.to_bits(), h.y_max.to_bits(), h.techo.to_bits(), h.suelo.to_bits(), h.col, h.vacia);
+        let p = |h: &Hito| (h.pag.sec, h.pag.num, h.pag.primera, h.pag.cuerpo.ord.len(), h.pag.cuerpo.textos.len());
+        let t = |(x, y): (&crate::TextoPag, &crate::TextoPag)| (x.x.to_bits(), x.y.to_bits(), x.sale) == (y.x.to_bits(), y.y.to_bits(), y.sale) && x.forma.texto == y.forma.texto;
+        a(self) == a(o) && p(self) == p(o) && self.pag.cuerpo.textos.iter().zip(&o.pag.cuerpo.textos).all(t)
+    }
+}
+/// Bloques siguientes que un título mira para no quedarse solo.
+const CADENA: usize = 8;
+
 const SEPARA_NOTAS: f32 = 10.;
 const MAX_PAGINAS: usize = 20_000;
 const PRIMERAS: usize = 3;
@@ -58,6 +85,11 @@ pub(crate) struct Motor<'a> {
     altos: HashMap<(usize, usize, bool), f32>,
     prof: usize,
     pub en_celda: bool,
+    /// Solo se apuntan si se va a editar.
+    pub hitos: Option<Vec<Hito>>,
+    /// Al recomponer: qué sección y bloque cambian, y los hitos de antes.
+    busca: Option<((usize, usize), Vec<Hito>)>,
+    hallado: Option<usize>,
 }
 
 /// Cajas respecto a las que se colocan los objetos flotantes.
@@ -109,6 +141,9 @@ impl<'a> Motor<'a> {
             altos: HashMap::new(),
             prof: 0,
             en_celda: false,
+            hitos: None,
+            busca: None,
+            hallado: None,
         }
     }
 
@@ -715,10 +750,37 @@ impl<'a> Motor<'a> {
         self.vacia = false;
     }
 
+    /// Apunta un hito si este es el primer bloque de la página. `true` si ya se puede parar.
+    fn apuntar(&mut self, bloque: usize) -> bool {
+        let Some(v) = &self.hitos else { return false };
+        let n = self.pags.len();
+        if v.last().is_some_and(|h| h.pags == n) || !self.resto_notas.is_empty() || self.limite.is_some() {
+            return false;
+        }
+        let Some(p) = self.pags.last().filter(|p| p.notas.is_empty() && p.excl.is_empty() && p.detras.ord.is_empty() && p.delante.ord.is_empty()) else { return false };
+        let h = Hito { sec: self.sec, bloque, pags: n, pag: p.clone(), y: self.y, y_max: self.y_max, techo: self.techo, suelo: self.suelo, col: self.col, vacia: self.vacia };
+        if let Some(((sec, tocado), viejos)) = &self.busca {
+            // El bloque anterior y el siguiente influyen en espacios y bordes.
+            if self.sec > *sec || bloque > tocado + 1 {
+                self.hallado = viejos.binary_search_by_key(&n, |v| v.pags).ok().filter(|i| viejos[*i].igual(&h));
+                if self.hallado.is_some() {
+                    return true;
+                }
+            }
+        }
+        self.hitos.as_mut().expect("hay hitos").push(h);
+        false
+    }
     fn cuerpo(&mut self, b: &'a [Bloque]) {
-        let mut ant: Option<&Parrafo> = None;
-        for (i, x) in b.iter().enumerate() {
-            if self.pags.len() >= MAX_PAGINAS {
+        self.cuerpo_desde(b, 0, false);
+    }
+    fn cuerpo_desde(&mut self, b: &'a [Bloque], desde: usize, apunta: bool) {
+        let mut ant: Option<&Parrafo> = match desde.checked_sub(1).map(|i| &b[i]) {
+            Some(Bloque::Parrafo(p)) => Some(p),
+            _ => None,
+        };
+        for (i, x) in b.iter().enumerate().skip(desde) {
+            if self.pags.len() >= MAX_PAGINAS || apunta && self.apuntar(i) {
                 return;
             }
             match x {
@@ -758,7 +820,7 @@ impl<'a> Motor<'a> {
         }
         let equilibra = s.columnas > 1 && self.doc.secciones.get(i + 1).is_some_and(|q| q.inicio == Inicio::Continua);
         if !equilibra {
-            self.cuerpo(&s.bloques);
+            self.cuerpo_desde(&s.bloques, 0, true);
             return;
         }
         // Columnas igualadas: se busca la menor altura en la que cabe todo.
@@ -794,9 +856,64 @@ impl<'a> Motor<'a> {
         self.limite = None;
     }
 
-    pub fn todo(mut self, avance: &mut dyn FnMut(Vec<Pagina>)) -> (Vec<Pagina>, bool) {
+    /// Recompone solo las páginas a las que afecta el cambio de un párrafo. Si no se puede
+    /// aprovechar lo demás, devuelve `false` sin tocar nada.
+    pub fn retocar(mut self, sec: usize, bloque: usize, paginas: &mut [Pagina], hitos: &mut Vec<Hito>) -> bool {
+        // Un párrafo nuevo puede cambiar lo que deciden los títulos de antes.
+        let Some(k) = hitos.iter().rposition(|h| h.sec == sec && h.bloque + CADENA <= bloque || h.sec == sec && h.bloque == 0) else { return false };
+        let h = hitos[k].clone();
+        let s = &self.doc.secciones[sec];
+        let base = h.pags - 1;
+        // Las de antes no se usan: solo cuentan para numerar.
+        self.pags = vec![Pag::default(); base];
+        self.pags.push(h.pag);
+        self.sec = sec;
+        (self.y, self.y_max, self.techo, self.suelo, self.col, self.vacia) = (h.y, h.y_max, h.techo, h.suelo, h.col, h.vacia);
+        self.num_pagina = numero(self.pag().num, &s.num_formato);
+        // Altos de cabecera y pie, que hacen falta para colocar las notas.
+        self.alto_zona(false);
+        self.alto_zona(true);
+        self.en_cuerpo = true;
+        let viejos = std::mem::take(hitos);
+        self.hitos = Some(viejos[..k].to_vec());
+        self.busca = Some(((sec, bloque), viejos));
+        self.cuerpo_desde(&s.bloques, h.bloque, true);
+        for i in sec + 1..self.doc.secciones.len() {
+            if self.hallado.is_some() {
+                break;
+            }
+            self.seccion(i);
+        }
+        let viejos = self.busca.take().map(|b| b.1).unwrap_or_default();
+        // Se llega a un hito que no ha cambiado, o al final con las mismas páginas.
+        let fin = match self.hallado {
+            Some(j) => viejos[j].pags - 1,
+            None => self.pags.len(),
+        };
+        let entero = self.hallado.is_some() || fin == paginas.len() && self.resto_notas.is_empty() && !self.doc.notas.iter().any(|n| n.final_);
+        if self.usa_total || !entero {
+            *hitos = viejos;
+            return false;
+        }
+        self.total = paginas.len();
+        let nuevas: Vec<Pag> = self.pags.drain(base..fin).collect();
+        for (i, p) in nuevas.into_iter().enumerate() {
+            paginas[base + i] = self.cerrar(p, false);
+        }
+        *hitos = self.hitos.take().unwrap_or_default();
+        if let Some(j) = self.hallado {
+            hitos.extend(viejos.into_iter().skip(j));
+        }
+        true
+    }
+
+    pub fn todo(self, avance: &mut dyn FnMut(Vec<Pagina>)) -> (Vec<Pagina>, bool) {
+        let (p, u, _) = self.todo_con(avance);
+        (p, u)
+    }
+    pub fn todo_con(mut self, avance: &mut dyn FnMut(Vec<Pagina>)) -> (Vec<Pagina>, bool, Vec<Hito>) {
         if self.doc.secciones.is_empty() {
-            return (vec![], false);
+            return (vec![], false, vec![]);
         }
         self.en_cuerpo = true;
         let mut avisado = false;
@@ -825,7 +942,8 @@ impl<'a> Motor<'a> {
         self.total = self.pags.len();
         let pags = std::mem::take(&mut self.pags);
         let usa = self.usa_total;
-        (pags.into_iter().map(|p| self.cerrar(p, false)).collect(), usa)
+        let hitos = self.hitos.take().unwrap_or_default();
+        (pags.into_iter().map(|p| self.cerrar(p, false)).collect(), usa, hitos)
     }
 
     /// Junta las capas de una página y añade cabecera, pie y notas.

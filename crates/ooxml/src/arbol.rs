@@ -52,6 +52,10 @@ pub fn insertar(padre: &mut Elem, e: Elem, orden: &[&str]) {
 }
 
 impl Elem {
+    /// El mismo elemento sin contenido.
+    pub fn sin_hijos(&self) -> Elem {
+        Elem { id: self.id, nombre: self.nombre.clone(), attrs: self.attrs.clone(), hijos: vec![] }
+    }
     pub fn local(&self) -> &str {
         self.nombre.rsplit(':').next().unwrap_or("")
     }
