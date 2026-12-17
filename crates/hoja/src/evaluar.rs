@@ -1119,7 +1119,7 @@ impl<'a> Ctx<'a> {
                                 return Err(VALOR);
                             }
                             // Ni los otros subtotales ni las filas escondidas por un filtro.
-                            if (todas || h.filtro.is_some_and(|g| y >= g.f0 && y <= g.f1)) && h.alto.tam(y) == 0. || c.formula && h.formula(y, c.col as u32).is_some_and(|t| t.to_ascii_uppercase().contains("SUBTOTAL(")) {
+                            if (todas || h.filtro.as_ref().is_some_and(|g| y >= g.rango.f0 && y <= g.rango.f1)) && h.alto.tam(y) == 0. || c.formula && h.formula(y, c.col as u32).is_some_and(|t| t.to_ascii_uppercase().contains("SUBTOTAL(")) {
                                 continue;
                             }
                             match valor(self.libro, h, c) {

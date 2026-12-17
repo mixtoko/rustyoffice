@@ -13,6 +13,7 @@ pub mod edicion;
 mod edicion_pruebas;
 mod estilizar;
 mod estructura;
+pub mod filtro;
 pub mod nuevo;
 pub mod trozos;
 pub use estilizar::Estilizar;
@@ -274,7 +275,9 @@ pub struct Hoja {
     pub cuadricula: bool,
     pub zoom: f32,
     pub color_pestana: Option<Color>,
-    pub filtro: Option<Rango>,
+    pub filtro: Option<filtro::Filtro>,
+    /// Alto que tenían las filas escondidas.
+    pub(crate) altos_previos: std::collections::BTreeMap<u32, f32>,
     /// Filas y columnas con algo que enseñar.
     pub usadas: (u32, u32),
     pub protegida: bool,
@@ -314,6 +317,7 @@ impl Default for Hoja {
             zoom: 1.,
             color_pestana: None,
             filtro: None,
+            altos_previos: Default::default(),
             usadas: (0, 0),
             protegida: false,
             impresion: Impresion::default(),

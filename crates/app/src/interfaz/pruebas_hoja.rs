@@ -276,3 +276,28 @@ fn csv_se_guarda_y_se_convierte() {
     assert_eq!(std::fs::read_to_string(dir.join("b.csv")).unwrap(), "\u{feff}nombre;n\r\neva;0012\r\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+#[test]
+fn filtro_de_una_columna() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    for s in ["tipo", "rojo", "azul", "rojo", "verde"] {
+        b.intro(s);
+    }
+    b.ir("A3");
+    let vis = |b: &Banco| { let v = b.hoja(); (0..5).filter(|f| v.libro.hojas[0].alto.tam(*f) > 0.).collect::<Vec<u32>>() };
+    b.app.tecla(Tecla::Letra('l'), Mods { ctrl: true, mayus: true, ..Default::default() }, None);
+    b.accion(Accion::MenuFiltro(0));
+    b.accion(Accion::FiltroMarca(Some(1)));
+    b.accion(Accion::FiltroAceptar);
+    assert_eq!(vis(&b), [0, 2, 4]);
+    // Escribir en el buscador y aceptar deja solo lo encontrado.
+    b.accion(Accion::MenuFiltro(0));
+    b.accion(Accion::FiltroMarca(None));
+    for c in "ver".chars() {
+        b.tecla(Tecla::Letra(c), false);
+    }
+    b.tecla(Tecla::Intro, false);
+    assert_eq!(vis(&b), [0, 4]);
+    b.app.tecla(Tecla::Letra('l'), Mods { ctrl: true, mayus: true, ..Default::default() }, None);
+    assert_eq!(vis(&b).len(), 5);
+}

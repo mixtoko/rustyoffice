@@ -477,6 +477,9 @@ impl Editor {
         if h.matrices.iter().any(|r| (r.f0, r.c0) != (r.f1, r.c1) && corta(r)) {
             return otra("Cortaría una fórmula matricial");
         }
+        if !filas && h.filtro.as_ref().is_some_and(|g| !g.criterios.is_empty() && corta(&g.rango)) {
+            return Err("Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro".into());
+        }
         for t in &h.tablas {
             let r = &t.rango;
             let mal = if filas {

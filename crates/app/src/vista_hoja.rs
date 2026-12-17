@@ -40,6 +40,8 @@ pub struct VistaHoja {
     editado: bool,
     /// Se pinta para papel: sin selección, sin cuadrícula y sin prisa.
     papel: bool,
+    /// Botones de filtro a la vista, con su columna.
+    pub botones: Vec<(Caja, u32)>,
 }
 mod papel;
 type Efectos = HashMap<(u32, u32), Option<hoja::condicional::Efecto>>;
@@ -92,7 +94,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![] };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -324,6 +326,7 @@ impl VistaHoja {
         self.area = area;
         self.e = e;
         self.incompleto = false;
+        self.botones.clear();
         if self.efectos.len() > 100_000 {
             self.efectos.clear();
         }
@@ -591,6 +594,27 @@ impl VistaHoja {
         }
         if papel {
             return;
+        }
+        if let Some(g) = h.filtro.as_ref().filter(|g| g.rango.f0 >= vis.f0 && g.rango.f0 <= vis.f1) {
+            for c in g.rango.c0.max(vis.c0)..=g.rango.c1.min(vis.c1) {
+                let b = caja(&en_comb(g.rango.f0, c).unwrap_or(Rango::una(g.rango.f0, c)));
+                let k = (16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.);
+                if k < 7. || h.ancho.tam(c) == 0. {
+                    continue;
+                }
+                let q = [b[0] + b[2] - k - 2., b[1] + b[3] - k - 2., k, k];
+                let activo = g.criterios.contains_key(&c);
+                o.push(Orden::Rect { x: q[0], y: q[1], w: k, h: k, color: if activo { t.acento } else { 0xF3F4F6 } });
+                o.extend(marco(q[0], q[1], k, k, px, if activo { t.acento } else { 0x9AA0A6 }));
+                let (x, y, u) = (q[0] + k / 2., q[1] + k / 2., k * 0.24);
+                // Flecha, o embudo si la columna está filtrada.
+                let puntos = if activo { vec![(x - u, y - u), (x + u, y - u), (x + u * 0.3, y + u * 0.1), (x + u * 0.3, y + u * 1.2), (x - u * 0.3, y + u * 0.9), (x - u * 0.3, y + u * 0.1)] } else { vec![(x - u, y - u * 0.5), (x + u, y - u * 0.5), (x, y + u * 0.7)] };
+                o.push(Orden::Poligono { puntos, color: if activo { 0xFFFFFF } else { 0x4B5058 } });
+                let [cx, cy, cw, ch] = self.cuerpo();
+                if q[0] >= cx && q[1] >= cy && q[0] + k <= cx + cw && q[1] + k <= cy + ch {
+                    self.botones.push((q, c));
+                }
+            }
         }
         // Selección.
         let s = &self.est[self.idx];
