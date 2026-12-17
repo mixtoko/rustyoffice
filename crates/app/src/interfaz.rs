@@ -1903,7 +1903,7 @@ mod pruebas {
         for (d, va) in [("https://example.com/a", true), ("mailto:a@b.c", true), ("file:///etc/passwd", false), ("javascript:alert(1)", false), ("../otro.docx", false), ("HTTP://x", true)] {
             let mut b = Banco::nuevo();
             b.abrir("a.csv", b"x");
-            let texto = maquetacion::TextoPag { x: 0., y: 0., w: 300., h: 300., tam: 10., forma: f.formar(&cara, "x"), tras: maquetacion::Tras::Parrafo };
+            let texto = maquetacion::TextoPag { x: 0., y: 0., w: 300., h: 300., tam: 10., forma: f.formar(&cara, "x"), tras: maquetacion::Tras::Parrafo, sale: Default::default() };
             let p = Pagina { ancho: 300., alto: 300., textos: vec![texto], enlaces: vec![maquetacion::EnlacePag { caja: [0., 0., 300., 300.], destino: d.into() }], ..Default::default() };
             b.app.pestanas[0].vista = Vista::Word(Box::new(VistaWord::nueva(vec![p])));
             b.pintar();

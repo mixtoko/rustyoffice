@@ -16,7 +16,7 @@ fn main() {
         };
         let abre = t.elapsed();
         let mut e = Editor::nuevo(b, p.ends_with(".csv")).unwrap();
-        let mut pasa = |que: &str, l: &mut Libro, e: &mut Editor, r: Result<(), String>| {
+        let pasa = |que: &str, l: &mut Libro, e: &mut Editor, r: Result<(), String>| {
             let t = std::time::Instant::now();
             match r.and_then(|_| e.bytes(l)) {
                 Ok(b) => {
