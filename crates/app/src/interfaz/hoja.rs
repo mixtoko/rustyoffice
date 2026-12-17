@@ -677,6 +677,7 @@ impl App {
             tam: fu.tam,
             negrita: fu.negrita,
             cursiva: fu.cursiva,
+            tachado: fu.tachado,
             subrayado: fu.subrayado,
             color: fu.color,
             relleno: e.relleno,
@@ -696,8 +697,15 @@ impl App {
     }
     pub(super) fn menu_contenido(&mut self, x: f32, y: f32) {
         let mut v = vec![op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar)];
-        if matches!(self.vista(), Some(Vista::Word(_))) {
-            v.extend([raya(), op("Seleccionar todo", "Ctrl+E", Accion::Todo)]);
+        if let Some(Vista::Word(vw)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            if !vw.en_seleccion(x, y) {
+                vw.pulsar(x, y, false, 1);
+            }
+            let _ = self.preparar_word();
+            v.extend([op("Pegar sin formato", "Ctrl+Mayús+V", Accion::PegarValores), raya(), op("Seleccionar todo", "Ctrl+A", Accion::Todo), op("Quitar formato", "", Accion::QuitarFormato), op("Tachado", "Ctrl+5", Accion::Tachado)]);
+            if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
+                v.extend(super::word::opciones_tabla());
+            }
             return self.abrir_menu(x, y, v);
         }
         let Some(vh) = self.vista_hoja() else { return };

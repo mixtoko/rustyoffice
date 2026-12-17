@@ -4,7 +4,7 @@ pub mod graficos;
 pub mod lienzo;
 
 pub use fuentes::{Cara, Forma, Fuentes};
-pub use lienzo::{Lienzo, Pintor};
+pub use lienzo::{medir_imagen, Lienzo, Pintor};
 pub use ooxml::tema::Color;
 use std::sync::Arc;
 

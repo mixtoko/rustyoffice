@@ -107,7 +107,7 @@ Abre documentos de Word (.docx) y Excel (.xlsx, .csv).
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z`, separadas por `|`.
+/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), separadas por `|`.
 fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
@@ -129,8 +129,8 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
                 app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
             }),
             ("k", _) => {
-                let ctrl = v.starts_with('^');
-                let t = match v.trim_start_matches('^') {
+                let (ctrl, mayus) = (v.contains('^'), v.contains('+'));
+                let t = match v.trim_start_matches(['^', '+']) {
                     "Intro" => Tecla::Intro,
                     "Tab" => Tecla::Tab,
                     "Esc" => Tecla::Esc,
@@ -145,7 +145,7 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
                     "Supr" => Tecla::Supr,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
                 };
-                app.tecla(t, Mods { ctrl, ..n }, None);
+                app.tecla(t, Mods { ctrl, mayus, ..n }, None);
             }
             _ => {}
         }

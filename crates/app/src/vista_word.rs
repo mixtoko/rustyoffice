@@ -1,4 +1,5 @@
 //! Vista de un documento de Word: hojas separadas con desplazamiento continuo.
+mod edicion;
 use crate::{Caja, Tema};
 use dibujo::{Lienzo, Orden, Pintor};
 use maquetacion::{Pagina, TextoPag, Tras};
@@ -28,6 +29,9 @@ pub struct VistaWord {
     pub cual: usize,
     /// Zoom puesto por el usuario: no se vuelve a ajustar al ancho.
     tocado: bool,
+    edita: Option<Box<edicion::Edita>>,
+    /// Por qué no se puede editar.
+    pub no_editable: Option<String>,
 }
 
 impl VistaWord {
@@ -36,7 +40,12 @@ impl VistaWord {
         v.actualizar(p);
         v
     }
+    /// Páginas de una lectura nueva del archivo.
     pub fn actualizar(&mut self, p: Vec<Pagina>) {
+        (self.edita, self.no_editable) = (None, None);
+        self.poner_paginas(p);
+    }
+    fn poner_paginas(&mut self, p: Vec<Pagina>) {
         self.tope.clear();
         let mut y = 0f64;
         for g in &p {
@@ -48,23 +57,6 @@ impl VistaWord {
         self.paginas = p;
         self.sel = None;
         self.hallazgos.clear();
-    }
-    pub fn editable(&self) -> Result<(), String> {
-        Err("Los documentos de Word todavía no se editan".into())
-    }
-    pub fn cambiado(&self) -> bool {
-        false
-    }
-    pub fn marcar_guardado(&mut self) {}
-    pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
-        Err("sin cambios".into())
-    }
-    pub fn estilos(&self) -> Vec<String> {
-        vec![]
-    }
-    pub fn rebuscar(&mut self, _: &str) {}
-    pub(crate) fn aspecto(&self) -> crate::interfaz::Aspecto {
-        crate::interfaz::Aspecto { parrafo: Some("Normal".into()), ..Default::default() }
     }
     fn k(&self) -> f32 {
         self.zoom * PPP
@@ -152,6 +144,7 @@ impl VistaWord {
         l.rect(ax * e, ay * e, aw * e, ah * e, t.mesa);
         let k = self.k();
         let mut i = self.pagina_en(self.y);
+        let cursor = self.cursor();
         while i < self.paginas.len() {
             let (x, y) = self.origen(i);
             if y > ay + ah {
@@ -166,7 +159,7 @@ impl VistaWord {
             p.pintar(l, &g.ordenes, k * e, dx, dy);
             let mut velos = vec![];
             let mut marca = |t: &TextoPag, a: usize, b: usize, color, alfa| {
-                let (xa, xb) = (t.forma.x_de(a) * t.tam, if b >= t.forma.texto.len() { t.w.max(t.forma.ancho * t.tam) } else { t.forma.x_de(b) * t.tam });
+                let (xa, xb) = (edicion::x_de(t, a), edicion::x_de(t, b));
                 velos.push(Orden::Velo { x: t.x + xa, y: t.y, w: (xb - xa).max(0.), h: t.h, color, alfa });
             };
             let n = self.hallazgos.partition_point(|h| h.0 < i);
@@ -186,6 +179,10 @@ impl VistaWord {
                         marca(t2, ini, fin, t.acento, 0.3);
                     }
                 }
+            }
+            if let Some((_, c)) = cursor.filter(|c| c.0 == i) {
+                let g = (1.5 / k).max(1. / (k * e));
+                velos.push(Orden::Rect { x: c[0] - g / 2., y: c[1], w: g, h: c[3], color: 0x1F2328 });
             }
             p.pintar(l, &velos, k * e, dx, dy);
             l.sacar_recorte();
@@ -207,22 +204,35 @@ impl VistaWord {
         let (ox, oy) = self.origen(i);
         Some((i, (x - ox) / self.k(), (y - oy) / self.k()))
     }
+    fn byte_en(&self, t: &TextoPag, x: f32) -> usize {
+        if t.sale.fijo {
+            return (x > t.x + t.w / 2.) as usize * t.forma.texto.len().max(1);
+        }
+        if x >= t.x + t.w { t.forma.texto.len() } else { t.forma.byte_en((x - t.x) / t.tam.max(0.1)) }
+    }
     fn posicion(&self, x: f32, y: f32) -> Option<Pos> {
+        self.posicion_con(x, y, false)
+    }
+    fn posicion_editable(&self, x: f32, y: f32) -> Option<Pos> {
+        self.posicion_con(x, y, true)
+    }
+    fn posicion_con(&self, x: f32, y: f32, editable: bool) -> Option<Pos> {
         let (pag, x, y) = self.en_pagina(x, y)?;
         let lejos = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
         let (txt, t) = self.paginas[pag]
             .textos
             .iter()
             .enumerate()
+            .filter(|t| !editable || t.1.sale.p != 0)
             .min_by(|(_, a), (_, b)| {
                 let d = |t: &TextoPag| lejos(y, t.y, t.h) * 100. + lejos(x, t.x, t.w);
                 d(a).total_cmp(&d(b))
             })?;
-        let byte = if x >= t.x + t.w { t.forma.texto.len() } else { t.forma.byte_en((x - t.x) / t.tam.max(0.1)) };
-        Some(Pos { pag, txt, byte })
+        Some(Pos { pag, txt, byte: self.byte_en(t, x) })
     }
     pub fn pulsar(&mut self, x: f32, y: f32, ampliar: bool, veces: u32) {
         let Some(p) = self.posicion(x, y) else { return };
+        self.cursor_movido();
         self.sel = Some(match (ampliar, self.sel) {
             (true, Some((a, _))) => (a, p),
             _ => (p, p),
@@ -263,6 +273,13 @@ impl VistaWord {
         if let (Some(p), Some(s)) = (self.posicion(x, y), &mut self.sel) {
             s.1 = p;
         }
+    }
+    pub fn con_cursor(&self) -> bool {
+        self.sel.is_some()
+    }
+    /// Si el punto cae en lo que ya está elegido.
+    pub fn en_seleccion(&self, x: f32, y: f32) -> bool {
+        self.orden_sel().zip(self.posicion(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b)
     }
     pub fn hay_seleccion(&self) -> bool {
         self.orden_sel().is_some()
@@ -306,6 +323,18 @@ impl VistaWord {
     // ---------- Búsqueda ----------
 
     pub fn buscar(&mut self, que: &str) {
+        self.hallar(que);
+        let aqui = self.pagina_en(self.y);
+        self.cual = self.hallazgos.iter().position(|h| h.0 >= aqui).unwrap_or(0);
+        self.mostrar();
+    }
+    /// Busca otra vez tras un cambio, sin mover la vista.
+    pub fn rebuscar(&mut self, que: &str) {
+        let antes = self.cual;
+        self.hallar(que);
+        self.cual = antes.min(self.hallazgos.len().saturating_sub(1));
+    }
+    fn hallar(&mut self, que: &str) {
         self.hallazgos.clear();
         self.cual = 0;
         let aguja: Vec<char> = que.chars().flat_map(char::to_lowercase).collect();
@@ -341,9 +370,6 @@ impl VistaWord {
                 k += aguja.len();
             }
         }
-        let aqui = self.pagina_en(self.y);
-        self.cual = self.hallazgos.iter().position(|h| h.0 >= aqui).unwrap_or(0);
-        self.mostrar();
     }
     pub fn siguiente(&mut self, d: i32) {
         let n = self.hallazgos.len() as i32;
