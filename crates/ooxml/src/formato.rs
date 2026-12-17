@@ -355,15 +355,22 @@ pub fn general(v: f64, max: usize) -> String {
     let a = v.abs();
     let signo = if v < 0. { "-" } else { "" };
     let ent = if a < 1. { 1 } else { a.log10().floor() as usize + 1 };
+    // En una celda cuentan los huecos; en la barra de fórmulas, las cifras significativas.
+    let barra = max >= 15;
     if ent > max || a < 1e-9 {
-        let s = format!("{:.*e}", max.saturating_sub(6).min(5), a);
+        let s = format!("{:.*e}", if barra { 14 } else { max.saturating_sub(6).min(5) }, a);
         let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
         let m = if m.contains('.') { m.trim_end_matches('0').trim_end_matches('.') } else { m };
         let e: i32 = e.parse().unwrap_or(0);
         let g = if e < 0 { '-' } else { '+' };
         return format!("{signo}{}E{g}{:02}", m.replace('.', ","), e.abs());
     }
-    let (e, f) = redondear(v, max.saturating_sub(ent).min(9));
+    let dec = if barra {
+        (max as i32 - 1 - a.log10().floor() as i32).clamp(0, 24) as usize
+    } else {
+        max.saturating_sub(ent).min(9)
+    };
+    let (e, f) = redondear(v, dec);
     let f = f.trim_end_matches('0');
     let e = if e.is_empty() { "0" } else { &e };
     if f.is_empty() {
@@ -448,13 +455,18 @@ impl Formato {
     }
 
     pub fn numero(&self, v: f64, f1904: bool) -> Formateado {
-        let n = self.s.len();
+        // La sección de texto no cuenta para los números.
+        let mut n = self.s.len().min(3);
+        if n > 1 && n == self.s.len() && self.s[n - 1].p.contains(&P::Texto) {
+            n -= 1;
+        }
         if n == 0 {
             return Formateado { texto: general(v, 11), ..Default::default() };
         }
-        let con = self.s.iter().any(|s| s.cond.is_some());
+        let solo_neg = |c: &Option<(&str, f64)>| matches!(c, Some((op, x)) if *op == "<" && *x <= 0. || matches!(*op, "<=" | "=") && *x < 0.);
+        let con = self.s[..n].iter().any(|s| s.cond.is_some());
         let (i, abs) = if con {
-            let i = self.s.iter().take(3).position(|s| match s.cond {
+            let i = self.s[..n].iter().position(|s| match s.cond {
                 Some((op, x)) => match op {
                     "<" => v < x,
                     ">" => v > x,
@@ -466,7 +478,10 @@ impl Formato {
                 None => true,
             });
             match i {
-                Some(i) => (i, i > 0),
+                Some(i) => {
+                    let tras_pos = i == 1 && self.s[1].cond.is_none() && matches!(self.s[0].cond, Some((">" | ">=", x)) if x == 0.);
+                    (i, solo_neg(&self.s[i].cond) || tras_pos)
+                }
                 None => return Formateado { texto: "########".into(), ..Default::default() },
             }
         } else if v < 0. && n >= 2 {
@@ -479,7 +494,7 @@ impl Formato {
         let s = &self.s[i];
         let mut o = Formateado { color: s.color, ..Default::default() };
         if s.p.iter().any(es_fecha) {
-            s.fecha(v, f1904, &mut o);
+            s.fecha(v, f1904, &mut o, !abs);
         } else if s.p.iter().any(|p| *p == P::Barra) && s.p.iter().any(|p| matches!(p, P::Dig(_))) {
             s.fraccion(v, &mut o, !abs);
         } else {
@@ -518,7 +533,7 @@ impl Seccion {
         let (ent, dec) = redondear(a, nd);
         let cero = ent.is_empty() && dec.bytes().all(|b| b == b'0');
         let hay_dig = ne + nd > 0;
-        if signo && v < 0. && (!cero && hay_dig || self.p.contains(&P::General)) {
+        if signo && v < 0. && (!cero && hay_dig || self.p.contains(&P::General) || self.p.contains(&P::Texto)) {
             o.texto.push('-');
         }
         let ent = ent.as_bytes();
@@ -603,10 +618,18 @@ impl Seccion {
             dentro = d;
         }
         let nd = self.p[b..].iter().filter(|p| matches!(p, P::Dig(_))).count();
-        let fijo = self.p[b + 1..].iter().find_map(|p| match p {
-            P::Lit(l) => l.trim().parse::<u64>().ok(),
-            _ => None,
-        });
+        // Denominador fijo, y dónde empieza lo que va detrás de la fracción.
+        let mut fijo = None;
+        let mut tras = self.p.iter().rposition(|p| matches!(p, P::Dig(_))).map_or(b, |i| i.max(b)) + 1;
+        let mut resto = "";
+        if nd == 0 {
+            if let Some((i, P::Lit(l))) = self.p.iter().enumerate().skip(b + 1).find(|(_, p)| matches!(p, P::Lit(l) if !l.trim().is_empty())) {
+                let t = l.trim_start();
+                let k = t.bytes().take_while(u8::is_ascii_digit).count();
+                fijo = t[..k].parse::<u64>().ok();
+                (tras, resto) = (i + 1, &t[k..]);
+            }
+        }
         let a = v.abs();
         let con_ent = grupos > 1;
         let mut ent = if con_ent { a.floor() } else { 0. };
@@ -630,8 +653,13 @@ impl Seccion {
             ent += 1.;
             num = 0.;
         }
-        if signo && v < 0. {
+        if signo && v < 0. && (ent > 0. || num > 0.) {
             o.texto.push('-');
+        }
+        for p in self.p.iter().take_while(|p| !matches!(p, P::Dig(_) | P::Barra)) {
+            if let P::Lit(l) = p {
+                o.texto.push_str(l);
+            }
         }
         if con_ent && num == 0. {
             o.texto.push_str(&format!("{ent:.0}"));
@@ -640,15 +668,23 @@ impl Seccion {
         } else {
             o.texto.push_str(&format!("{num:.0}/{den}"));
         }
+        o.texto.push_str(resto);
+        for p in self.p.iter().skip(tras) {
+            match p {
+                P::Lit(l) => o.texto.push_str(l),
+                P::Relleno(c) => o.relleno = Some((o.texto.len(), *c)),
+                _ => {}
+            }
+        }
     }
 
-    fn fecha(&self, v: f64, f1904: bool, o: &mut Formateado) {
+    fn fecha(&self, v: f64, f1904: bool, o: &mut Formateado, signo: bool) {
         let total = self.p.iter().any(|p| matches!(p, P::TotH(_) | P::TotM(_) | P::TotS(_)));
         if !(0. ..2958466.).contains(&v) && !total || v.abs() > 1e9 {
             o.texto = "########".into();
             return;
         }
-        if v < 0. {
+        if signo && v < 0. {
             o.texto.push('-');
         }
         let sub = self.p.iter().find_map(|p| if let P::SubSeg(n) = p { Some((*n).min(3)) } else { None });
@@ -743,6 +779,26 @@ mod pruebas {
         assert_eq!(Formato::analizar("0;0;0;\"<\"@\">\"").texto("a").texto, "<a>");
         let c = formatear(3., integrado(44).unwrap(), false);
         assert_eq!((c.texto.as_str(), c.relleno), (" 3,00 € ", Some((1, ' '))));
+    }
+    #[test]
+    fn signos() {
+        assert_eq!(t(-1234.56, "#,##0.00 \"€\";@"), "-1.234,56 €");
+        assert_eq!(t(-5., "0.00;@"), "-5,00");
+        assert_eq!(t(-5., "@"), "-5");
+        assert_eq!(t(-5., "0;(0);0;@"), "(5)");
+        assert_eq!(t(0., "0.0;-0.0;@"), "0,0");
+        assert_eq!(t(-0.0625, "[h]:mm;-[h]:mm"), "-1:30");
+        assert_eq!(t(-0.0625, "[h]:mm"), "-1:30");
+        assert_eq!(t(-0.06, "[<0]-0.00;0.00"), "-0,06");
+        assert_eq!(t(-5., "[>=1000]0,\"K\";0"), "-5");
+        assert_eq!(t(-5., "[>=0]0;(0)"), "(5)");
+        assert_eq!(Formato::analizar("0.00;@").texto("a").texto, "a");
+        assert_eq!(t(1.25, "# ?/?\" kg\""), "1 1/4 kg");
+        assert_eq!(t(-0.5, "\"x \"# ?/8"), "-x 4/8");
+        assert_eq!(general(0.123456789012, 15), "0,123456789012");
+        assert_eq!(general(0.1 + 0.2, 15), "0,3");
+        assert_eq!(general(1234567.891, 15), "1234567,891");
+        assert_eq!(general(123456789012345678., 15), "1,23456789012346E+17");
     }
     #[test]
     fn fechas() {

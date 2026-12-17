@@ -315,7 +315,8 @@ impl Hoja {
         match &self.formulas[i].2 {
             Formula::Propia(t) => Some(t.to_string()),
             Formula::Compartida(si) => {
-                let (bf, bc, t) = self.bases.get(si)?;
+                // Excel no admite más de 8.192 caracteres: copiarla a miles de celdas agotaría el tiempo.
+                let (bf, bc, t) = self.bases.get(si).filter(|b| b.2.len() <= 4 * 8192)?;
                 Some(funciones::desplazar(t, f as i64 - *bf as i64, c as i64 - *bc as i64))
             }
         }
@@ -421,7 +422,7 @@ impl Libro {
     /// Contenido para la barra de fórmulas.
     pub fn editable(&self, h: &Hoja, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
-            return format!("={}", funciones::a_espanol(&x));
+            return if x.len() > 4 * 8192 { "=…".into() } else { format!("={}", funciones::a_espanol(&x)) };
         }
         match h.celda(f, c) {
             Some(x) if x.tipo == Tipo::Num => {
