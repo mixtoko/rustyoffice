@@ -301,3 +301,28 @@ fn filtro_de_una_columna() {
     b.app.tecla(Tecla::Letra('l'), Mods { ctrl: true, mayus: true, ..Default::default() }, None);
     assert_eq!(vis(&b).len(), 5);
 }
+#[test]
+fn ordenar_una_columna_pregunta() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    for (c, v) in [("A1", ["nombre", "b", "a"]), ("B1", ["nota", "1", "2"])] {
+        b.ir(c);
+        v.iter().for_each(|s| b.intro(s));
+    }
+    let ab = |b: &Banco| ["A1", "B1", "A2", "B2", "A3", "B3"].map(|c| b.valor(c)).join(" ");
+    let antes = ab(&b);
+    let elegir = |b: &mut Banco| {
+        b.ir("A1");
+        if let Some(v) = b.app.vista_hoja() {
+            v.elegir(::hoja::Rango { f0: 0, c0: 0, f1: 2, c1: 0 });
+        }
+    };
+    elegir(&mut b);
+    b.app.hacer(Accion::Ordenar(false));
+    assert!(b.app.pregunta.is_some());
+    b.tecla(Tecla::Esc, false);
+    assert_eq!(ab(&b), antes);
+    b.app.hacer(Accion::Ordenar(false));
+    b.tecla(Tecla::Intro, false);
+    assert_eq!(ab(&b), "nombre nota a 2 b 1");
+}

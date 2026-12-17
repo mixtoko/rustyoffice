@@ -344,3 +344,93 @@ fn encabezado_y_pie() {
     let raro = crate::Impresion { pie: "&L&\"Arial,Bold\"&12Hola&R&D".into(), ..i };
     assert_eq!(raro.zona(true), ("Hola".into(), false, true));
 }
+fn columna(l: &Libro, c: &str, n: u32) -> Vec<String> {
+    (1..=n).map(|f| ve(l, 0, &format!("{c}{f}"))).collect()
+}
+#[test]
+fn lo_escondido_por_el_filtro_no_se_toca() {
+    let hacer = || {
+        let (mut l, mut e) = vacio();
+        let v = [("A1", "tipo"), ("B1", "n"), ("C1", "doble"), ("A2", "rojo"), ("A3", "azul"), ("A4", "rojo"), ("A5", "verde"), ("B2", "3"), ("B3", "2"), ("B4", "1"), ("B5", "4"), ("C2", "=B2*2"), ("C3", "=B3*2"), ("C4", "=B4*2"), ("C5", "=B5*2"), ("A6", "fin")];
+        pon(&mut e, &mut l, &v);
+        e.filtrar(&mut l, 0, Some(r("A1:C5"))).unwrap();
+        e.filtrar_columna(&mut l, 0, 0, Some(vec!["rojo".into(), "verde".into()])).unwrap();
+        (l, e)
+    };
+    let (mut l, mut e) = hacer();
+    e.borrar(&mut l, 0, r("B2:B5")).unwrap();
+    assert_eq!(columna(&l, "B", 5), ["n", "", "2", "", ""]);
+    e.deshacer(&mut l, false);
+    // Copiar trae solo lo visible, con las fórmulas en su nueva fila.
+    let c = Editor::copiar(&l, 0, r("A2:C5"), String::new(), false);
+    e.pegar(&mut l, 0, r("A10"), &c, false).unwrap();
+    assert_eq!((columna(&l, "A", 13)[9..].to_vec(), f(&l, 0, "C11"), ve(&l, 0, "C11")), (vec!["rojo".into(), "rojo".into(), "verde".into(), "".into()], "B11*2".into(), "2".into()));
+    e.estilo(&mut l, 0, r("A2:A5"), &|_, _| vec![Estilizar::Negrita(true)]).unwrap();
+    let negrita = |l: &Libro, f: u32| l.estilos.fuente(l.estilos.estilo(l.hojas[0].estilo(f, 0))).negrita;
+    assert_eq!((negrita(&l, 1), negrita(&l, 2), negrita(&l, 3)), (true, false, true));
+    e.ordenar(&mut l, 0, r("A2:C5"), 1, false).unwrap();
+    assert_eq!(columna(&l, "B", 5), ["n", "1", "2", "3", "4"]);
+    let (mut l, mut e) = hacer();
+    e.marcar_guardado();
+    e.quitar_filas(&mut l, 0, 1, 4).unwrap();
+    assert_eq!(columna(&l, "A", 4), ["tipo", "azul", "fin", ""]);
+    e.deshacer(&mut l, false);
+    assert_eq!(columna(&l, "A", 6), ["tipo", "rojo", "azul", "rojo", "verde", "fin"]);
+    assert!(!e.cambiado());
+    e.rellenar(&mut l, 0, r("B2"), r("B2:B5")).unwrap();
+    assert_eq!(columna(&l, "B", 5), ["n", "3", "2", "3", "3"]);
+}
+#[test]
+fn hoja_nombrada_con_entidades_o_minusculas() {
+    let mut l0 = vacio();
+    l0.1.renombrar(&mut l0.0, 0, "Año").unwrap();
+    let i = l0.1.hoja_nueva(&mut l0.0, 0).unwrap();
+    pon(&mut l0.1, &mut l0.0, &[("A5", "50")]);
+    l0.1.escribir(&mut l0.0, i, vec![(0, 0, "=Año!A5".into())]).unwrap();
+    let b = l0.1.bytes(&l0.0).unwrap();
+    for otro in ["A&#241;o!A5", "año!A5"] {
+        let mut q = Paquete::de_bytes(b.clone()).unwrap();
+        let p = q.nombres().find(|n| n.contains("sheet2")).unwrap().to_string();
+        let s = String::from_utf8(q.parte(&p).unwrap()).unwrap();
+        assert!(s.contains("Año!A5"), "{s}");
+        q.poner(&p, s.replace("Año!A5", otro).into_bytes());
+        let (mut l, mut e) = abrir(&q.escribir().unwrap());
+        e.insertar(&mut l, 0, Eje2::Filas, 0, 1).unwrap();
+        assert_eq!((f(&l, i, "A1").to_lowercase(), ve(&l, i, "A1")), ("año!a6".into(), "50".into()), "{otro}");
+    }
+}
+#[test]
+fn mover_celdas_lleva_nombres_y_reglas() {
+    let mut q = crate::nuevo::plantilla("H");
+    let p = q.nombres().find(|n| n.ends_with("workbook.xml")).unwrap().to_string();
+    let s = String::from_utf8(q.parte(&p).unwrap()).unwrap();
+    q.poner(&p, s.replace("</sheets>", "</sheets><definedNames><definedName name=\"Total\">H!$A$3</definedName></definedNames>").into_bytes());
+    let h = q.nombres().find(|n| n.contains("sheet1.xml") && !n.contains("rels")).unwrap().to_string();
+    let s = String::from_utf8(q.parte(&h).unwrap()).unwrap();
+    let cf = "<conditionalFormatting sqref=\"C1:C5\"><cfRule type=\"expression\" priority=\"1\"><formula>$A$3&gt;1</formula></cfRule></conditionalFormatting>";
+    let s = if s.contains("<pageMargins") { s.replace("<pageMargins", &format!("{cf}<pageMargins")) } else { s.replace("</worksheet>", &format!("{cf}</worksheet>")) };
+    q.poner(&h, s.into_bytes());
+    let (mut l, mut e) = abrir(&q.escribir().unwrap());
+    pon(&mut e, &mut l, &[("A3", "30"), ("B1", "=Total*2"), ("B2", "=A3+1")]);
+    assert_eq!(ve(&l, 0, "B1"), "60");
+    let c = Editor::copiar(&l, 0, r("A3"), String::new(), true);
+    e.pegar(&mut l, 0, r("A10"), &c, false).unwrap();
+    assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "B2"), l.nombres[0].formula.as_str()), ("60".into(), "31".into(), "H!$A$10"));
+    pon(&mut e, &mut l, &[("A10", "5")]);
+    assert_eq!(ve(&l, 0, "B1"), "10");
+    let x = String::from_utf8(Paquete::de_bytes(e.bytes(&l).unwrap()).unwrap().parte(&h).unwrap()).unwrap();
+    assert!(x.contains("<formula>$A$10&gt;1"), "{x}");
+    e.deshacer(&mut l, false);
+    e.deshacer(&mut l, false);
+    assert_eq!((ve(&l, 0, "A3"), l.nombres[0].formula.as_str()), ("30".into(), "H!$A$3"));
+}
+#[test]
+fn matriz_dinamica_conserva_su_marca() {
+    let mut q = crate::nuevo::plantilla("H");
+    let h = q.nombres().find(|n| n.contains("sheet1.xml") && !n.contains("rels")).unwrap().to_string();
+    q.poner(&h, b"<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"C1\" cm=\"1\"><f t=\"array\" ref=\"C1:C2\">_xlfn.UNIQUE(A1:A2)</f><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"C2\"><v>2</v></c></row></sheetData></worksheet>".to_vec());
+    let (mut l, mut e) = abrir(&q.escribir().unwrap());
+    pon(&mut e, &mut l, &[("A2", "7")]);
+    let x = String::from_utf8(Paquete::de_bytes(e.bytes(&l).unwrap()).unwrap().parte(&h).unwrap()).unwrap();
+    assert!(x.contains("cm=\"1\"") && x.contains("t=\"array\" ref=\"C1:C2\""), "{x}");
+}

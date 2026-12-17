@@ -86,6 +86,16 @@ pub struct Opcion {
     pub visible: bool,
 }
 
+impl crate::Hoja {
+    /// Fila escondida por el filtro, no a mano.
+    pub fn filtrada(&self, f: u32) -> bool {
+        self.filtro.as_ref().is_some_and(|g| !g.criterios.is_empty() && f > g.rango.f0 && f <= g.rango.f1) && self.alto.tam(f) == 0.
+    }
+    pub fn hay_filtradas(&self, f0: u32, f1: u32) -> bool {
+        let Some(g) = self.filtro.as_ref().filter(|g| !g.criterios.is_empty()) else { return false };
+        (f0.max(g.rango.f0)..=f1.min(g.rango.f1)).any(|f| self.filtrada(f))
+    }
+}
 impl Libro {
     fn texto_filtro(&self, h: &Hoja, f: u32, c: u32) -> String {
         self.visible(h, f, c)

@@ -76,7 +76,7 @@ impl App {
         v.marcas.clear();
         if let Some((id, c, hoja)) = self.interno.as_ref().map(|c| (c.0, &c.1, c.2)) {
             if id == p.id && hoja == v.idx {
-                v.marcas.push((c.rango, acento));
+                v.marcas.push((c.marca, acento));
             }
         }
         if let Some((_, a, b)) = p.celda.as_ref().and_then(|c| c.punta) {
@@ -495,7 +495,7 @@ impl App {
                 }
                 let (eje, en) = (if filas { Eje2::Filas } else { Eje2::Columnas }, if d == 2 { en + n } else { en });
                 self.interno = None;
-                self.editar(|e, v| e.insertar(&mut v.libro, hoja, eje, en, n as i64 * d.signum() as i64));
+                self.editar(|e, v| if filas && d < 0 { e.quitar_filas(&mut v.libro, hoja, en, n) } else { e.insertar(&mut v.libro, hoja, eje, en, n as i64 * d.signum() as i64) });
             }
             Accion::Ocultar(filas, oculta) => {
                 self.editar(|e, v| {
@@ -512,7 +512,23 @@ impl App {
             Accion::Ordenar(desc) => {
                 // Con una sola celda, el bloque de datos que la rodea.
                 let uno = (r.f0, r.c0) == (r.f1, r.c1);
-                let z = if uno { bloque(&h, f, c) } else { r };
+                let t = bloque(&h, f, c);
+                let z = if uno { t } else { r };
+                // Ordenar solo algunas columnas descasa las filas de una tabla.
+                let dentro = r.f0 <= t.f1 && r.f1 >= t.f0;
+                if !uno && dentro && (r.c0 > t.c0 || r.c1 < t.c1) {
+                    self.pregunta = Some(archivo::Pregunta {
+                        de: Some(self.pestanas[self.actual].id),
+                        texto: "Hay datos al lado de lo seleccionado".into(),
+                        detalle: "Si ordenas solo la selección, sus filas dejarán de casar con el resto.".into(),
+                        botones: vec![("Ordenar toda la tabla", Accion::OrdenarYa(desc, true)), ("Solo la selección", Accion::OrdenarYa(desc, false)), ("Cancelar", Accion::Cancelado)],
+                    });
+                    return None;
+                }
+                self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
+            }
+            Accion::OrdenarYa(desc, tabla) => {
+                let z = if tabla { bloque(&h, f, c) } else { r };
                 self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
             }
             Accion::Pagina(q) => {
