@@ -1,0 +1,1091 @@
+//! Vista de un libro de Excel: solo se prepara lo que se ve.
+use crate::texto::{componer, Tramo};
+use crate::{dentro, Caja, Tema};
+use dibujo::{marco, Fuentes, Lienzo, Orden, Patron, Pintor};
+use hoja::estilos::{AlinH, AlinV, Lado, Trazo};
+use hoja::{letras, Ancla, Celda, Contenido, Eje, Hoja, Intensidad, Libro, Punto, Rango, Tipo, MAX_COLS, MAX_FILAS};
+use ooxml::tema::mezclar;
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
+struct Estado {
+    /// Desplazamiento de la zona móvil, en píxeles de hoja.
+    x: f64,
+    y: f64,
+    ancla: (u32, u32),
+    cur: (u32, u32),
+    zoom: f32,
+}
+pub struct VistaHoja {
+    pub libro: Libro,
+    pub idx: usize,
+    est: Vec<Estado>,
+    pub hallazgos: Vec<(u32, u32)>,
+    pub cual: usize,
+    area: Caja,
+    e: f32,
+    graficos: Option<(usize, usize, f32, f32, Vec<Orden>)>,
+}
+type Tramos = Vec<(u32, f64, f64)>;
+
+/// Filas o columnas visibles: índice, posición y tamaño en píxeles de hoja.
+fn visibles(e: &Eje, desde: f64, largo: f64, tope: u32) -> Tramos {
+    let mut v = vec![];
+    if largo <= 0. {
+        return v;
+    }
+    let mut i = e.indice(desde, tope);
+    while i < tope && v.len() < 5000 {
+        let p = e.pos(i);
+        if p >= desde + largo {
+            break;
+        }
+        let t = e.tam(i);
+        if t > 0. {
+            v.push((i, p, t));
+            i += 1;
+        } else {
+            // Salta de una vez los tramos ocultos.
+            let j = e.indice(p, tope);
+            if j <= i {
+                i += 1;
+                if e.tam(i.min(tope - 1)) == 0. && e.pos(tope) <= p {
+                    break;
+                }
+            } else {
+                i = j;
+            }
+        }
+    }
+    v
+}
+
+struct Geo {
+    cab: (f32, f32),
+    fijas: (u32, u32),
+    /// Tamaño en pantalla de la zona inmovilizada.
+    fijo: (f32, f32),
+    z: f32,
+}
+
+impl VistaHoja {
+    pub fn nueva(libro: Libro) -> Self {
+        let est = libro.hojas.iter().map(|h| Estado { x: 0., y: 0., ancla: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) }).collect();
+        let mut idx = libro.activa.min(libro.hojas.len().saturating_sub(1));
+        if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
+            idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
+        }
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None };
+        for i in 0..v.est.len() {
+            v.empezar(i);
+        }
+        v
+    }
+    /// Coloca la hoja donde se guardó, si sus datos ya están.
+    fn empezar(&mut self, i: usize) {
+        let h = &self.libro.hojas[i];
+        if !h.cargada {
+            return;
+        }
+        let (f, c) = h.origen;
+        let (mut y, mut x) = (h.alto.pos(f) - h.alto.pos(h.fijas.0), h.ancho.pos(c) - h.ancho.pos(h.fijas.1));
+        // Nunca se abre en una zona vacía.
+        if f > h.usadas.0 || c > h.usadas.1 {
+            (x, y) = (0., 0.);
+        }
+        let s = &mut self.est[i];
+        s.x = x.max(0.);
+        s.y = y.max(0.);
+        s.zoom = h.zoom.clamp(0.25, 4.);
+        let cur = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
+        s.ancla = cur;
+        s.cur = cur;
+    }
+    /// Cambia a una versión más completa del mismo libro.
+    pub fn actualizar(&mut self, l: Libro) {
+        let antes: Vec<bool> = self.libro.hojas.iter().map(|h| h.cargada).collect();
+        if l.hojas.len() != self.est.len() {
+            *self = Self::nueva(l);
+            return;
+        }
+        self.libro = l;
+        for (i, a) in antes.into_iter().enumerate() {
+            if !a {
+                self.empezar(i);
+            }
+        }
+        self.graficos = None;
+    }
+    pub fn hoja(&self) -> Option<Arc<Hoja>> {
+        self.libro.hojas.get(self.idx).cloned()
+    }
+    pub fn ir_a_hoja(&mut self, i: usize) {
+        if i < self.libro.hojas.len() {
+            self.idx = i;
+            self.graficos = None;
+        }
+    }
+    pub fn hoja_vecina(&mut self, d: i32) {
+        let n = self.libro.hojas.len() as i32;
+        let mut i = self.idx as i32 + d;
+        while i >= 0 && i < n {
+            if !self.libro.hojas[i as usize].oculta {
+                return self.ir_a_hoja(i as usize);
+            }
+            i += d;
+        }
+    }
+    pub fn zoom(&self) -> f32 {
+        self.est.get(self.idx).map_or(1., |e| e.zoom)
+    }
+    pub fn poner_zoom(&mut self, z: f32) {
+        if let Some(e) = self.est.get_mut(self.idx) {
+            e.zoom = z.clamp(0.25, 4.);
+        }
+        self.limitar();
+    }
+
+    fn geo(&self, h: &Hoja) -> Geo {
+        let z = self.zoom();
+        let cifras = (h.alto.indice(self.est[self.idx].y + self.area[3] as f64 / z as f64 + h.alto.pos(h.fijas.0), MAX_FILAS) + 1).to_string().len().max(3);
+        let cab = ((cifras as f32 * 7.5 + 12.) * z.max(0.7), 20. * z.max(0.7));
+        let mut fijas = h.fijas;
+        let mut fijo = ((h.ancho.pos(fijas.1) * z as f64) as f32, (h.alto.pos(fijas.0) * z as f64) as f32);
+        // Una inmovilización que llena la ventana impediría ver el resto.
+        if fijo.0 > (self.area[2] - cab.0) * 0.8 {
+            (fijas.1, fijo.0) = (0, 0.);
+        }
+        if fijo.1 > (self.area[3] - cab.1) * 0.8 {
+            (fijas.0, fijo.1) = (0, 0.);
+        }
+        Geo { cab, fijas, fijo, z }
+    }
+
+    /// Posición, parte visible y total, en píxeles de hoja.
+    pub fn barra(&self, vertical: bool) -> (f64, f64, f64) {
+        let Some(h) = self.hoja() else { return (0., 1., 1.) };
+        let g = self.geo(&h);
+        let s = &self.est[self.idx];
+        let (eje, pos, fija, usado, tope, largo) = if vertical {
+            (&h.alto, s.y, g.fijas.0, h.usadas.0, MAX_FILAS, self.area[3] - g.cab.1 - g.fijo.1)
+        } else {
+            (&h.ancho, s.x, g.fijas.1, h.usadas.1, MAX_COLS, self.area[2] - g.cab.0 - g.fijo.0)
+        };
+        let vis = (largo / g.z).max(1.) as f64;
+        let ini = eje.pos(fija);
+        let mut fin = eje.pos(usado.min(tope));
+        for o in &h.objetos {
+            let (_, b) = extremos(o.ancla, &h, vertical);
+            fin = fin.max(b);
+        }
+        let hoja_entera = (eje.pos(tope) - ini).max(vis);
+        let total = (fin - ini + vis * 0.6).max(pos + vis).min(hoja_entera);
+        (pos, vis, total.max(vis))
+    }
+    pub fn ir(&mut self, vertical: bool, p: f64) {
+        let (_, vis, total) = self.barra(vertical);
+        let p = p.clamp(0., (total - vis).max(0.));
+        if let Some(s) = self.est.get_mut(self.idx) {
+            if vertical {
+                s.y = p
+            } else {
+                s.x = p
+            }
+        }
+    }
+    pub fn desplazar(&mut self, dx: f64, dy: f64) {
+        let z = self.zoom() as f64;
+        let (x, y) = self.est.get(self.idx).map_or((0., 0.), |s| (s.x, s.y));
+        self.ir(false, x + dx / z);
+        self.ir(true, y + dy / z);
+    }
+    fn limitar(&mut self) {
+        self.desplazar(0., 0.);
+    }
+
+    pub fn pintar(&mut self, l: &mut Lienzo, p: &mut Pintor, f: &mut Fuentes, area: Caja, e: f32, t: &Tema) {
+        self.area = area;
+        self.e = e;
+        let Some(h) = self.hoja() else { return };
+        let g = self.geo(&h);
+        let z = g.z as f64;
+        let s = self.est[self.idx].clone();
+        let mut o: Vec<Orden> = vec![];
+        let [ax, ay, aw, ah] = area;
+        o.push(Orden::Recorte { x: ax, y: ay, w: aw, h: ah });
+        o.push(Orden::Rect { x: ax, y: ay, w: aw, h: ah, color: 0xFFFFFF });
+        let (ox, oy) = (ax + g.cab.0, ay + g.cab.1);
+        let (pf, pc) = (h.alto.pos(g.fijas.0), h.ancho.pos(g.fijas.1));
+        let resto = (aw - g.cab.0 - g.fijo.0, ah - g.cab.1 - g.fijo.1);
+        let ff = visibles(&h.alto, 0., g.fijo.1 as f64 / z, g.fijas.0);
+        let fc = visibles(&h.ancho, 0., g.fijo.0 as f64 / z, g.fijas.1);
+        let mf = visibles(&h.alto, pf + s.y, resto.1 as f64 / z, MAX_FILAS);
+        let mc = visibles(&h.ancho, pc + s.x, resto.0 as f64 / z, MAX_COLS);
+        // Origen en pantalla de la posición 0 de la hoja, para cada zona.
+        let red = |v: f64| ((v * e as f64).round() / e as f64) as f32;
+        let y_de = |fija: bool, p: f64| red(oy as f64 + if fija { p * z } else { g.fijo.1 as f64 + (p - pf - s.y) * z });
+        let x_de = |fija: bool, p: f64| red(ox as f64 + if fija { p * z } else { g.fijo.0 as f64 + (p - pc - s.x) * z });
+        for (vf, vc, kf, kc) in [(&mf, &mc, false, false), (&ff, &mc, true, false), (&mf, &fc, false, true), (&ff, &fc, true, true)] {
+            if vf.is_empty() || vc.is_empty() {
+                continue;
+            }
+            let zona = [
+                ox + if kc { 0. } else { g.fijo.0 },
+                oy + if kf { 0. } else { g.fijo.1 },
+                if kc { g.fijo.0 } else { resto.0 },
+                if kf { g.fijo.1 } else { resto.1 },
+            ];
+            o.push(Orden::Recorte { x: zona[0], y: zona[1], w: zona[2], h: zona[3] });
+            self.zona(&h, vf, vc, &|p| x_de(kc, p), &|p| y_de(kf, p), g.z, f, &mut o, t);
+            o.push(Orden::FinRecorte);
+        }
+        // Separación de la zona inmovilizada.
+        if g.fijo.0 > 0. {
+            let x = ox + g.fijo.0;
+            o.push(Orden::Rect { x: x - 1. / e, y: ay, w: 1. / e, h: ah, color: 0x9AA0A6 });
+        }
+        if g.fijo.1 > 0. {
+            let y = oy + g.fijo.1;
+            o.push(Orden::Rect { x: ax, y: y - 1. / e, w: aw, h: 1. / e, color: 0x9AA0A6 });
+        }
+        self.cabeceras(&g, &s, [&ff, &mf], [&fc, &mc], &x_de, &y_de, f, &mut o, t);
+        o.push(Orden::FinRecorte);
+        p.pintar(l, &o, e, 0., 0.);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn cabeceras(&self, g: &Geo, s: &Estado, vf: [&Tramos; 2], vc: [&Tramos; 2], x_de: &dyn Fn(bool, f64) -> f32, y_de: &dyn Fn(bool, f64) -> f32, f: &mut Fuentes, o: &mut Vec<Orden>, t: &Tema) {
+        let [ax, ay, aw, ah] = self.area;
+        let (cw, ch) = g.cab;
+        let px = 1. / self.e;
+        let r = rango(s);
+        let cara = f.buscar("Carlito", false, false);
+        let tam = 13. * g.z.max(0.7);
+        o.push(Orden::Rect { x: ax, y: ay, w: aw, h: ch, color: t.barra });
+        o.push(Orden::Rect { x: ax, y: ay, w: cw, h: ah, color: t.barra });
+        let mut una = |o: &mut Vec<Orden>, c: Caja, texto: String, marcada: bool, columna: bool| {
+            let [x, y, w, h] = c;
+            if marcada {
+                o.push(Orden::Rect { x, y, w, h, color: t.cabecera_activa });
+            }
+            let forma = f.formar(&cara, &texto);
+            let an = forma.ancho * tam;
+            if an <= w + 2. && h > tam * 0.6 {
+                let base = y + h / 2. + cara.altura_x * tam * 0.65;
+                o.push(Orden::Texto { x: x + (w - an) / 2., y: base, tam, color: t.texto, forma, giro: 0. });
+            }
+            o.push(if columna {
+                Orden::Rect { x: x + w - px, y, w: px, h, color: t.linea }
+            } else {
+                Orden::Rect { x, y: y + h - px, w, h: px, color: t.linea }
+            });
+        };
+        for k in [0, 1] {
+            let fija = k == 0;
+            let (x, w) = if fija { (ax + cw, g.fijo.0) } else { (ax + cw + g.fijo.0, aw - cw - g.fijo.0) };
+            o.push(Orden::Recorte { x, y: ay, w, h: ch });
+            for (c, p, q) in vc[k] {
+                let (a, b) = (x_de(fija, *p), x_de(fija, p + q));
+                una(o, [a, ay, b - a, ch], letras(*c), *c >= r.c0 && *c <= r.c1, true);
+            }
+            o.push(Orden::FinRecorte);
+            let (y, h) = if fija { (ay + ch, g.fijo.1) } else { (ay + ch + g.fijo.1, ah - ch - g.fijo.1) };
+            o.push(Orden::Recorte { x: ax, y, w: cw, h });
+            for (n, p, q) in vf[k] {
+                let (a, b) = (y_de(fija, *p), y_de(fija, p + q));
+                una(o, [ax, a, cw, b - a], (n + 1).to_string(), *n >= r.f0 && *n <= r.f1, false);
+            }
+            o.push(Orden::FinRecorte);
+        }
+        o.push(Orden::Rect { x: ax, y: ay + ch - px, w: aw, h: px, color: t.linea });
+        o.push(Orden::Rect { x: ax + cw - px, y: ay, w: px, h: ah, color: t.linea });
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn zona(&mut self, h: &Arc<Hoja>, vf: &Tramos, vc: &Tramos, xd: &dyn Fn(f64) -> f32, yd: &dyn Fn(f64) -> f32, z: f32, f: &mut Fuentes, o: &mut Vec<Orden>, t: &Tema) {
+        let px = 1. / self.e;
+        let vis = Rango { f0: vf[0].0, c0: vc[0].0, f1: vf[vf.len() - 1].0, c1: vc[vc.len() - 1].0 };
+        let caja = |r: &Rango| {
+            let (x0, y0) = (xd(h.ancho.pos(r.c0)), yd(h.alto.pos(r.f0)));
+            [x0, y0, xd(h.ancho.pos(r.c1 + 1)) - x0, yd(h.alto.pos(r.f1 + 1)) - y0]
+        };
+        let (x0, y0) = (xd(vc[0].1), yd(vf[0].1));
+        let (x1, y1) = (xd(vc[vc.len() - 1].1 + vc[vc.len() - 1].2), yd(vf[vf.len() - 1].1 + vf[vf.len() - 1].2));
+        if h.cuadricula {
+            for (_, p, q) in vf {
+                o.push(Orden::Rect { x: x0, y: yd(p + q) - px, w: x1 - x0, h: px, color: 0xE1E1E1 });
+            }
+            for (_, p, q) in vc {
+                o.push(Orden::Rect { x: xd(p + q) - px, y: y0, w: px, h: y1 - y0, color: 0xE1E1E1 });
+            }
+        }
+        let comb: Vec<Rango> =
+            h.combinadas.iter().filter(|r| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0).copied().collect();
+        let en_comb = |f, c| comb.iter().find(|r| r.contiene(f, c)).copied();
+        let l = self.libro.clone();
+        let efecto = |f: u32, c: u32| if h.condicional.is_empty() { None } else { hoja::condicional::efecto(&l, h, f, c) };
+        // Fondos.
+        let pinta_fondo = |fi: u32, c: u32, b: Caja, o: &mut Vec<Orden>, forzar: bool| {
+            let ef = efecto(fi, c);
+            let color = ef
+                .as_ref()
+                .and_then(|e| e.dif.relleno)
+                .or(l.estilos.estilo(h.estilo(fi, c)).relleno)
+                .or_else(|| tabla(h, fi, c).and_then(|t| t.fondo));
+            if let Some(color) = color.or(forzar.then_some(0xFFFFFF)) {
+                o.push(Orden::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
+            }
+            if let Some((k, color)) = ef.and_then(|e| e.barra) {
+                let w = (b[2] - 4. * px) * k.clamp(0., 1.);
+                o.push(Orden::Rect { x: b[0] + px, y: b[1] + px, w, h: b[3] - 3. * px, color });
+            }
+        };
+        for (fi, p, q) in vf {
+            let (y, y2) = (yd(*p), yd(p + q));
+            for (c, p, q) in vc {
+                if comb.is_empty() || en_comb(*fi, *c).is_none() {
+                    let x = xd(*p);
+                    pinta_fondo(*fi, *c, [x, y, xd(p + q) - x, y2 - y], o, false);
+                }
+            }
+        }
+        for r in &comb {
+            let mut b = caja(r);
+            if h.cuadricula {
+                b[2] -= px;
+                b[3] -= px;
+            }
+            pinta_fondo(r.f0, r.c0, b, o, true);
+        }
+        // Textos. También los de celdas vecinas fuera de la vista que se desbordan hacia ella.
+        for (fi, p, q) in vf {
+            let (y, y2) = (yd(*p), yd(p + q));
+            let v = h.fila(*fi);
+            let lleno = |x: &&Celda| x.tipo != Tipo::Vacia;
+            let a = v.partition_point(|x| (x.col as u32) < vis.c0);
+            let b = v.partition_point(|x| x.col as u32 <= vis.c1);
+            let izq = v[..a].iter().rev().find(lleno);
+            let der = v[b..].iter().find(lleno);
+            let mut dentro: Vec<&Celda> = izq.into_iter().chain(v[a..b].iter().filter(lleno)).chain(der).collect();
+            dentro.retain(|x| en_comb(*fi, x.col as u32).is_none());
+            for x in &dentro {
+                let c = x.col as u32;
+                let w = h.ancho.tam(c);
+                if w <= 0. {
+                    continue;
+                }
+                let p = h.ancho.pos(c);
+                let (bx, bx2) = (xd(p), xd(p + w));
+                let i = v.partition_point(|y| (y.col as u32) < c);
+                let sig = v[i + 1..].iter().find(lleno).map_or(f32::INFINITY, |n| xd(h.ancho.pos(n.col as u32)));
+                let ant = v[..i].iter().rev().find(lleno).map_or(f32::NEG_INFINITY, |n| xd(h.ancho.pos(n.col as u32 + 1)));
+                self.celda(h, *fi, x, [bx, y, bx2 - bx, y2 - y], (ant, sig), z, efecto(*fi, c), f, o);
+            }
+        }
+        for r in &comb {
+            if let Some(x) = h.celda(r.f0, r.c0).filter(|x| x.tipo != Tipo::Vacia) {
+                let b = caja(r);
+                self.celda(h, r.f0, x, b, (b[0], b[0] + b[2]), z, efecto(r.f0, r.c0), f, o);
+            }
+        }
+        // Bordes.
+        for (fi, p, q) in vf {
+            let (y, y2) = (yd(*p), yd(p + q));
+            for (c, p, q) in vc {
+                let e = l.estilos.estilo(h.estilo(*fi, *c));
+                let ef = efecto(*fi, *c).and_then(|e| e.dif.borde);
+                let b = ef.as_ref().unwrap_or_else(|| l.estilos.borde(e));
+                let tb = tabla(h, *fi, *c).filter(|t| t.lineas.is_some());
+                if tb.is_none() && b.izq.is_none() && b.der.is_none() && b.arr.is_none() && b.aba.is_none() && b.diag.is_none() {
+                    continue;
+                }
+                let (x, x2) = (xd(*p), xd(p + q));
+                let m = if comb.is_empty() { None } else { en_comb(*fi, *c) };
+                let borde = |k: bool| m.is_none() || k;
+                let (x, x2, y, y2) = (x - px / 2., x2 - px / 2., y - px / 2., y2 - px / 2.);
+                if let Some(c) = tb.and_then(|t| t.lineas) {
+                    trazo(o, &Some((Trazo::Fino, c)), (x, y), (x2, y), px);
+                    trazo(o, &Some((Trazo::Fino, c)), (x, y2), (x2, y2), px);
+                }
+                if borde(m.is_some_and(|m| m.c0 == *c)) {
+                    trazo(o, &b.izq, (x, y), (x, y2), px);
+                }
+                if borde(m.is_some_and(|m| m.c1 == *c)) {
+                    trazo(o, &b.der, (x2, y), (x2, y2), px);
+                }
+                if borde(m.is_some_and(|m| m.f0 == *fi)) {
+                    trazo(o, &b.arr, (x, y), (x2, y), px);
+                }
+                if borde(m.is_some_and(|m| m.f1 == *fi)) {
+                    trazo(o, &b.aba, (x, y2), (x2, y2), px);
+                }
+                if m.is_none() && b.diag_baja {
+                    trazo(o, &b.diag, (x, y), (x2, y2), px);
+                }
+                if m.is_none() && b.diag_sube {
+                    trazo(o, &b.diag, (x, y2), (x2, y), px);
+                }
+            }
+        }
+        // Resultados de la búsqueda.
+        let a = self.hallazgos.partition_point(|x| x.0 < vis.f0);
+        let b = self.hallazgos.partition_point(|x| x.0 <= vis.f1);
+        for (i, (fi, c)) in self.hallazgos[a..b].iter().enumerate().filter(|(_, x)| x.1 >= vis.c0 && x.1 <= vis.c1) {
+            let b = caja(&en_comb(*fi, *c).unwrap_or(Rango { f0: *fi, c0: *c, f1: *fi, c1: *c }));
+            let color = if a + i == self.cual { 0xFF8C00 } else { 0xFFE000 };
+            o.push(Orden::Velo { x: b[0], y: b[1], w: b[2], h: b[3], color, alfa: 0.3 });
+            o.extend(marco(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
+        }
+        // Objetos.
+        for (i, ob) in h.objetos.iter().enumerate() {
+            let ((a, b), (c, d)) = (extremos(ob.ancla, h, false), extremos(ob.ancla, h, true));
+            let (x, y) = (xd(a), yd(c));
+            let (w, hh) = (xd(b) - x, yd(d) - y);
+            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 1. || hh < 1. {
+                continue;
+            }
+            self.objeto(i, &ob.contenido, [x, y, w, hh], z, f, o);
+        }
+        // Selección.
+        let s = &self.est[self.idx];
+        let r = self.ampliar(h, rango(s));
+        if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
+            let b = caja(&r);
+            if r.f0 != r.f1 || r.c0 != r.c1 {
+                o.push(Orden::Velo { x: b[0], y: b[1], w: b[2], h: b[3], color: t.acento, alfa: 0.14 });
+            }
+            o.extend(marco(b[0] - px, b[1] - px, b[2] + px, b[3] + px, 2., t.acento));
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn celda(&self, h: &Hoja, fi: u32, c: &Celda, b: Caja, lim: (f32, f32), z: f32, ef: Option<hoja::condicional::Efecto>, f: &mut Fuentes, o: &mut Vec<Orden>) {
+        let l = &self.libro;
+        let est = l.estilos.estilo(c.estilo);
+        let fu = l.estilos.fuente(est);
+        let tc = l.texto(h, c);
+        let mut texto = tc.formateado.texto;
+        if texto.is_empty() {
+            return;
+        }
+        let dif = ef.map(|e| e.dif);
+        let tab = tabla(h, fi, c.col as u32);
+        let color = tc.formateado.color.or(dif.as_ref().and_then(|d| d.color)).or(fu.color.filter(|c| *c != 0 || tab.is_none())).or(tab.as_ref().and_then(|t| t.letra)).unwrap_or(0);
+        let pt = |p: f32| p * 96. / 72. * z;
+        let negrita = dif.as_ref().and_then(|d| d.negrita).unwrap_or(fu.negrita || tab.is_some_and(|t| t.negrita));
+        let cursiva = dif.as_ref().and_then(|d| d.cursiva).unwrap_or(fu.cursiva);
+        let cara = f.buscar(&fu.nombre, negrita, cursiva);
+        let mut base = Tramo {
+            texto: String::new(),
+            cara,
+            tam: pt(fu.tam),
+            color,
+            subrayado: fu.subrayado || dif.as_ref().is_some_and(|d| d.subrayado),
+            tachado: fu.tachado || dif.as_ref().is_some_and(|d| d.tachado),
+            sube: 0.,
+        };
+        if fu.posicion != 0 {
+            base.tam *= 0.65;
+            base.sube = if fu.posicion > 0 { 0.5 } else { -0.2 };
+        }
+        let pad = 2.5 * z;
+        let sangria = est.sangria as f32 * 9. * z;
+        let ancho = (b[2] - 2. * pad - sangria).max(1.);
+        let alin = match est.h {
+            AlinH::General if est.giro != 0 && tc.numero.is_none() => AlinH::Izquierda,
+            AlinH::General => tc.alin,
+            a => a,
+        };
+        if tc.numero.is_some() && est.giro == 0 {
+            let fmt = l.estilos.formato(c.estilo);
+            if f.ancho(&base.cara, &texto) * base.tam > ancho + pad && !est.reducir {
+                // Un número no se desborda: se redondea o se avisa con almohadillas.
+                let v = tc.numero.unwrap_or(0.);
+                let corto = fmt.es_general().then(|| (1..15).rev().map(|n| ooxml::formato::general(v, n)).find(|s| f.ancho(&base.cara, s) * base.tam <= ancho + pad)).flatten();
+                texto = corto.unwrap_or_else(|| {
+                    let u = f.ancho(&base.cara, "#") * base.tam;
+                    "#".repeat(((ancho + pad) / u.max(0.1)).floor().clamp(1., 400.) as usize)
+                });
+            } else if let Some((i, ch)) = tc.formateado.relleno.filter(|r| texto.is_char_boundary(r.0)) {
+                // Formato contable: símbolo a un lado y cifra al otro.
+                let (a, d) = texto.split_at(i);
+                let (fa, fd) = (f.formar(&base.cara, a), f.formar(&base.cara, d));
+                let y = self.base_linea(est.v, b, &base);
+                let x = b[0] + pad;
+                let xd = b[0] + b[2] - pad - fd.ancho * base.tam;
+                let hueco = xd - x - fa.ancho * base.tam;
+                let w = f.ancho(&base.cara, &ch.to_string()) * base.tam;
+                if ch != ' ' && w > 0. && hueco > w {
+                    let r = f.formar(&base.cara, &ch.to_string().repeat((hueco / w).min(400.) as usize));
+                    o.push(Orden::Texto { x: x + fa.ancho * base.tam, y, tam: base.tam, color, forma: r, giro: 0. });
+                }
+                o.push(Orden::Texto { x, y, tam: base.tam, color, forma: fa, giro: 0. });
+                o.push(Orden::Texto { x: xd, y, tam: base.tam, color, forma: fd, giro: 0. });
+                return;
+            }
+        }
+        let mut tramos = vec![];
+        match l.ricos(c).filter(|_| texto == l.crudo(h, c)) {
+            Some(r) => {
+                let ini = r.first().map_or(0, |x| x.ini);
+                if let Some(s) = texto.get(..ini).filter(|s| !s.is_empty()) {
+                    tramos.push(Tramo { texto: s.into(), ..base.clone() });
+                }
+                for (i, x) in r.iter().enumerate() {
+                    let fin = r.get(i + 1).map_or(texto.len(), |y| y.ini);
+                    let Some(s) = texto.get(x.ini..fin).filter(|s| !s.is_empty()) else { continue };
+                    let q = &x.fuente;
+                    if q.tam <= 0. {
+                        tramos.push(Tramo { texto: s.into(), ..base.clone() });
+                        continue;
+                    }
+                    let mut tam = pt(q.tam);
+                    let mut sube = 0.;
+                    if q.posicion != 0 {
+                        tam *= 0.65;
+                        sube = if q.posicion > 0 { 0.5 } else { -0.2 };
+                    }
+                    tramos.push(Tramo {
+                        texto: s.into(),
+                        cara: f.buscar(&q.nombre, q.negrita, q.cursiva),
+                        tam,
+                        color: q.color.unwrap_or(color),
+                        subrayado: q.subrayado,
+                        tachado: q.tachado,
+                        sube,
+                    });
+                }
+            }
+            None => tramos.push(Tramo { texto, ..base.clone() }),
+        }
+        if est.giro == 255 {
+            let s: String = tramos.iter().flat_map(|t| t.texto.chars()).filter(|c| *c != '\n').take(500).collect();
+            let paso = base.cara.alto() * base.tam;
+            let total = paso * s.chars().count() as f32;
+            let mut y = match est.v {
+                AlinV::Arriba => b[1] + pad,
+                AlinV::Centro => b[1] + (b[3] - total) / 2.,
+                AlinV::Abajo => b[1] + b[3] - total - pad,
+            }
+            .max(b[1]);
+            o.push(Orden::Recorte { x: b[0], y: b[1], w: b[2], h: b[3] });
+            for ch in s.chars() {
+                let forma = f.formar(&base.cara, &ch.to_string());
+                o.push(Orden::Texto { x: b[0] + (b[2] - forma.ancho * base.tam) / 2., y: y + base.cara.ascenso * base.tam, tam: base.tam, color, forma, giro: 0. });
+                y += paso;
+            }
+            o.push(Orden::FinRecorte);
+            return;
+        }
+        if est.giro != 0 {
+            self.girado(est.giro as f32, alin, est.v, &tramos, &base, b, pad, f, o);
+            return;
+        }
+        let ajusta = tc.numero.is_none() && (est.ajustar || alin == AlinH::Justificar);
+        let mut ls = componer(&tramos, ajusta.then_some(ancho), f);
+        let mas = |ls: &[crate::texto::Linea]| ls.iter().map(|l| l.ancho).fold(0f32, f32::max);
+        if est.reducir && !ajusta && mas(&ls) > ancho {
+            let k = (ancho / mas(&ls)).max(0.1);
+            tramos.iter_mut().for_each(|t| t.tam *= k);
+            ls = componer(&tramos, None, f);
+        }
+        let (mut bx, mut bw) = (b[0], b[2]);
+        if alin == AlinH::CentroSeleccion {
+            // Se centra en las celdas vacías siguientes con la misma alineación.
+            let mut k = c.col as u32 + 1;
+            while k < MAX_COLS && h.celda(fi, k).is_some_and(|x| x.tipo == Tipo::Vacia && l.estilos.estilo(x.estilo).h == AlinH::CentroSeleccion) {
+                bw += (h.ancho.tam(k) as f32) * z;
+                k += 1;
+            }
+            bx = b[0];
+        }
+        let total: f32 = ls.iter().map(|l| l.alto()).sum();
+        let w = mas(&ls);
+        let mut y = match est.v {
+            AlinV::Arriba => b[1] + 0.5 * z,
+            AlinV::Centro => b[1] + (b[3] - total) / 2.,
+            AlinV::Abajo => b[1] + b[3] - total - 0.5 * z,
+        };
+        if ajusta || ls.len() > 1 {
+            y = y.max(b[1]);
+        }
+        let sale = w > bw - pad || total > b[3];
+        if sale {
+            let (a, d) = if ajusta || tc.numero.is_some() { (b[0], b[0] + b[2]) } else { (lim.0.max(-1e5).min(b[0]), lim.1.min(1e5).max(b[0] + b[2])) };
+            let (a, d) = match alin {
+                AlinH::Derecha => (a, b[0] + b[2]),
+                AlinH::Centro | AlinH::CentroSeleccion => (a, d),
+                _ => (b[0], d),
+            };
+            o.push(Orden::Recorte { x: a, y: b[1], w: d - a, h: b[3] });
+        }
+        for n in &ls {
+            let x = match alin {
+                AlinH::Derecha => bx + bw - pad - sangria - n.ancho,
+                AlinH::Centro | AlinH::CentroSeleccion => bx + (bw - n.ancho) / 2.,
+                _ => bx + pad + sangria,
+            };
+            n.pintar(&tramos, x, y + n.asc, o);
+            y += n.alto();
+        }
+        if sale {
+            o.push(Orden::FinRecorte);
+        }
+    }
+
+    fn base_linea(&self, v: AlinV, b: Caja, t: &Tramo) -> f32 {
+        let (a, d) = ((t.cara.ascenso + t.cara.entrelinea) * t.tam, t.cara.descenso * t.tam);
+        match v {
+            AlinV::Arriba => b[1] + a,
+            AlinV::Centro => b[1] + (b[3] - a - d) / 2. + a,
+            AlinV::Abajo => b[1] + b[3] - d - 0.5,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn girado(&self, giro: f32, alin: AlinH, v: AlinV, tramos: &[Tramo], base: &Tramo, b: Caja, pad: f32, f: &mut Fuentes, o: &mut Vec<Orden>) {
+        let s: String = tramos.iter().map(|t| t.texto.as_str()).collect::<String>().replace(['\n', '\r'], " ");
+        let forma = f.formar(&base.cara, &s);
+        let (w, asc, desc) = (forma.ancho * base.tam, base.cara.ascenso * base.tam, base.cara.descenso * base.tam);
+        let h = asc + desc;
+        let (sn, cs) = giro.to_radians().sin_cos();
+        let (bw, bh) = (w * cs.abs() + h * sn.abs(), w * sn.abs() + h * cs.abs());
+        let cx = match alin {
+            AlinH::Derecha => b[0] + b[2] - pad - bw / 2.,
+            AlinH::Centro | AlinH::CentroSeleccion => b[0] + b[2] / 2.,
+            _ => b[0] + pad + bw / 2.,
+        };
+        let cy = match v {
+            AlinV::Arriba => b[1] + pad + bh / 2.,
+            AlinV::Centro => b[1] + b[3] / 2.,
+            AlinV::Abajo => b[1] + b[3] - pad - bh / 2.,
+        };
+        let (px, py) = (-w / 2., asc - h / 2.);
+        let recto = giro.abs() == 90.;
+        if recto || bh > b[3] {
+            o.push(Orden::Recorte { x: if recto { b[0] } else { b[0] - bw }, y: b[1], w: if recto { b[2] } else { b[2] + 2. * bw }, h: b[3] });
+        }
+        o.push(Orden::Texto { x: cx + px * cs + py * sn, y: cy - px * sn + py * cs, tam: base.tam, color: base.color, forma, giro });
+        if recto || bh > b[3] {
+            o.push(Orden::FinRecorte);
+        }
+    }
+
+    fn objeto(&mut self, i: usize, c: &Contenido, b: Caja, z: f32, f: &mut Fuentes, o: &mut Vec<Orden>) {
+        let [x, y, w, h] = b;
+        match c {
+            Contenido::Imagen(d) => o.push(Orden::Imagen { x, y, w, h, datos: d.clone(), recorte: [0.; 4] }),
+            Contenido::Grafico(g) => {
+                // Se prepara a tamaño natural y se escala con el zoom.
+                let k = (self.idx, i, w, h);
+                if self.graficos.as_ref().is_none_or(|g| (g.0, g.1, g.2, g.3) != k) {
+                    let v = dibujo::graficos::dibujar(g, 0., 0., w, h, f);
+                    self.graficos = Some((k.0, k.1, k.2, k.3, v));
+                }
+                if let Some(g) = &self.graficos {
+                    let mut v = g.4.clone();
+                    v.iter_mut().for_each(|q| maquetacion::mover(q, x, y));
+                    o.extend(v);
+                }
+            }
+            Contenido::Forma { texto, relleno, borde, color } => {
+                if let Some(c) = relleno {
+                    o.push(Orden::Rect { x, y, w, h, color: *c });
+                }
+                if let Some(c) = borde {
+                    o.extend(marco(x, y, w, h, z, *c));
+                }
+                let cara = f.buscar("Carlito", false, false);
+                let t = [Tramo { texto: texto.clone(), cara, tam: 14.6 * z, color: *color, subrayado: false, tachado: false, sube: 0. }];
+                let ls = componer(&t, Some((w - 12. * z).max(1.)), f);
+                o.push(Orden::Recorte { x, y, w, h });
+                let mut yy = y + 5. * z;
+                for l in ls {
+                    l.pintar(&t, x + 6. * z, yy + l.asc, o);
+                    yy += l.alto();
+                }
+                o.push(Orden::FinRecorte);
+            }
+            Contenido::Otro(n) => dibujo::hueco(o, f, x, y, w, h, n),
+        }
+    }
+
+    // ---------- Selección ----------
+
+    fn ampliar(&self, h: &Hoja, mut r: Rango) -> Rango {
+        if h.combinadas.is_empty() || r.f1 - r.f0 == MAX_FILAS - 1 || r.c1 - r.c0 == MAX_COLS - 1 {
+            return r;
+        }
+        for _ in 0..20 {
+            let a = r;
+            for m in &h.combinadas {
+                if m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0 {
+                    r = Rango { f0: r.f0.min(m.f0), c0: r.c0.min(m.c0), f1: r.f1.max(m.f1), c1: r.c1.max(m.c1) };
+                }
+            }
+            if a == r {
+                break;
+            }
+        }
+        r
+    }
+    pub fn seleccion(&self) -> Option<(Rango, (u32, u32))> {
+        let h = self.hoja()?;
+        let s = self.est.get(self.idx)?;
+        Some((self.ampliar(&h, rango(s)), s.ancla))
+    }
+
+    /// Celda bajo el ratón. `None` en el eje indica la cabecera.
+    fn donde(&self, x: f32, y: f32) -> Option<(Option<u32>, Option<u32>)> {
+        let h = self.hoja()?;
+        let g = self.geo(&h);
+        let s = &self.est[self.idx];
+        let z = g.z as f64;
+        let eje = |p: f32, cab: f32, fijo: f32, fijas: u32, e: &Eje, d: f64, max: u32| {
+            if p < cab {
+                return None;
+            }
+            let q = p - cab;
+            let v = if q < fijo { q as f64 / z } else { e.pos(fijas) + d + (q - fijo) as f64 / z };
+            Some(e.indice(v, max))
+        };
+        Some((
+            eje(y - self.area[1], g.cab.1, g.fijo.1, g.fijas.0, &h.alto, s.y, MAX_FILAS),
+            eje(x - self.area[0], g.cab.0, g.fijo.0, g.fijas.1, &h.ancho, s.x, MAX_COLS),
+        ))
+    }
+    pub fn pulsar(&mut self, x: f32, y: f32, ampliar: bool) {
+        let Some(d) = self.donde(x, y) else { return };
+        let s = &mut self.est[self.idx];
+        let (a, b) = match d {
+            (None, None) => ((0, 0), (MAX_FILAS - 1, MAX_COLS - 1)),
+            (None, Some(c)) => ((0, c), (MAX_FILAS - 1, c)),
+            (Some(f), None) => ((f, 0), (f, MAX_COLS - 1)),
+            (Some(f), Some(c)) => ((f, c), (f, c)),
+        };
+        if !ampliar {
+            s.ancla = a;
+        }
+        s.cur = b;
+    }
+    pub fn arrastrar(&mut self, x: f32, y: f32) {
+        let a = self.area;
+        // Fuera del borde, la hoja se desplaza.
+        let fuera = |p: f32, i: f32, t: f32| if p < i { p - i } else if p > i + t { p - i - t } else { 0. };
+        let (dx, dy) = (fuera(x, a[0], a[2]), fuera(y, a[1], a[3]));
+        if dx != 0. || dy != 0. {
+            self.desplazar(dx as f64 * 0.6, dy as f64 * 0.6);
+        }
+        let Some(h) = self.hoja() else { return };
+        let cab = self.geo(&h).cab;
+        let (x, y) = (x.clamp(a[0] + cab.0, a[0] + a[2] - 2.), y.clamp(a[1] + cab.1, a[1] + a[3] - 2.));
+        if let Some((Some(f), Some(c))) = self.donde(x, y) {
+            let s = &mut self.est[self.idx];
+            if s.cur.0 != MAX_FILAS - 1 || s.ancla.0 != 0 {
+                s.cur.0 = f;
+            }
+            if s.cur.1 != MAX_COLS - 1 || s.ancla.1 != 0 {
+                s.cur.1 = c;
+            }
+            if s.cur.0 == MAX_FILAS - 1 && s.ancla.0 == 0 {
+                s.cur.1 = c;
+            } else if s.cur.1 == MAX_COLS - 1 && s.ancla.1 == 0 {
+                s.cur.0 = f;
+            }
+        }
+    }
+    pub fn enlace_en(&self, x: f32, y: f32) -> Option<String> {
+        if !dentro(self.area, x, y) {
+            return None;
+        }
+        let (f, c) = self.donde(x, y)?;
+        let h = self.hoja()?;
+        let (mut f, mut c) = (f?, c?);
+        if let Some(r) = h.combinada(f, c) {
+            (f, c) = (r.f0, r.c0);
+        }
+        h.enlace(f, c).map(str::to_string)
+    }
+    pub fn ir_a_celda(&mut self, f: u32, c: u32) {
+        if let Some(s) = self.est.get_mut(self.idx) {
+            s.ancla = (f.min(MAX_FILAS - 1), c.min(MAX_COLS - 1));
+            s.cur = s.ancla;
+        }
+        self.enfocar();
+    }
+    /// Sigue un enlace interno del tipo `#Hoja!A1`.
+    pub fn ir_a_referencia(&mut self, r: &str) {
+        let r = r.trim_start_matches('#');
+        if let Some((n, _)) = r.rsplit_once('!') {
+            let n = n.trim_matches('\'').replace("''", "'");
+            match self.libro.hojas.iter().position(|h| h.nombre.eq_ignore_ascii_case(&n)) {
+                Some(i) => self.ir_a_hoja(i),
+                None => return,
+            }
+        }
+        if let Some(r) = Rango::leer(r) {
+            self.ir_a_celda(r.f0, r.c0);
+        }
+    }
+    /// Desplaza lo justo para que se vea el extremo móvil de la selección.
+    fn enfocar(&mut self) {
+        let Some(h) = self.hoja() else { return };
+        let g = self.geo(&h);
+        let (f, c) = self.est[self.idx].cur;
+        let z = g.z as f64;
+        let ver = |e: &Eje, i: u32, fijas: u32, d: f64, vis: f64| {
+            if i < fijas {
+                return d;
+            }
+            let a = e.pos(i) - e.pos(fijas);
+            let b = a + e.tam(i);
+            if a < d {
+                a
+            } else if b > d + vis {
+                (b - vis).min(a)
+            } else {
+                d
+            }
+        };
+        let s = &mut self.est[self.idx];
+        if f < MAX_FILAS - 1 || s.ancla.0 != 0 {
+            s.y = ver(&h.alto, f, g.fijas.0, s.y, ((self.area[3] - g.cab.1 - g.fijo.1 - 14.) as f64 / z).max(1.));
+        }
+        if c < MAX_COLS - 1 || s.ancla.1 != 0 {
+            s.x = ver(&h.ancho, c, g.fijas.1, s.x, ((self.area[2] - g.cab.0 - g.fijo.0 - 14.) as f64 / z).max(1.));
+        }
+    }
+    pub fn mover(&mut self, df: i64, dc: i64, ampliar: bool, salto: bool) {
+        let Some(h) = self.hoja() else { return };
+        let (f, c) = self.est[self.idx].cur;
+        let lleno = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo != Tipo::Vacia);
+        let paso = |i: u32, d: i64, max: u32, e: &Eje| {
+            let mut n = i as i64 + d;
+            let s = d.signum();
+            while n > 0 && n < max as i64 - 1 && e.tam(n as u32) == 0. {
+                n += s;
+            }
+            let n = n.clamp(0, max as i64 - 1) as u32;
+            if e.tam(n) == 0. { i } else { n }
+        };
+        // Como Excel: salta al borde del bloque de datos.
+        let borde = |i: u32, d: i64, max: u32, hay: &dyn Fn(u32) -> bool, usado: u32| {
+            let s = d.signum();
+            let mut n = i as i64;
+            let dentro = |n: i64| n >= 0 && n < max as i64;
+            if dentro(n + s) && hay(n as u32) && hay((n + s) as u32) {
+                while dentro(n + s) && hay((n + s) as u32) {
+                    n += s;
+                }
+                return n as u32;
+            }
+            n += s;
+            while dentro(n) && !hay(n as u32) {
+                if s > 0 && n > usado as i64 {
+                    return max - 1;
+                }
+                n += s;
+            }
+            n.clamp(0, max as i64 - 1) as u32
+        };
+        // Al salir de una combinada se avanza desde su borde.
+        let m = h.combinada(f, c).filter(|_| !ampliar);
+        let (bf, bc) = m.map_or((f, c), |m| (if df > 0 { m.f1 } else { m.f0 }, if dc > 0 { m.c1 } else { m.c0 }));
+        let (mut nf, mut nc) = (f, c);
+        if df != 0 {
+            nf = if salto { borde(f, df, MAX_FILAS, &|k| lleno(k, c), h.usadas.0) } else { paso(bf, df, MAX_FILAS, &h.alto) };
+        }
+        if dc != 0 {
+            nc = if salto { borde(c, dc, MAX_COLS, &|k| lleno(f, k), h.usadas.1) } else { paso(bc, dc, MAX_COLS, &h.ancho) };
+        }
+        self.poner_cursor(nf, nc, ampliar);
+    }
+    pub fn poner_cursor(&mut self, f: u32, c: u32, ampliar: bool) {
+        let s = &mut self.est[self.idx];
+        s.cur = (f, c);
+        if !ampliar {
+            s.ancla = s.cur;
+        }
+        self.enfocar();
+    }
+    pub fn pagina(&mut self, d: i64, ampliar: bool) {
+        let Some(h) = self.hoja() else { return };
+        let (_, vis, _) = self.barra(true);
+        let (f, c) = self.est[self.idx].cur;
+        let p = (h.alto.pos(f) + d as f64 * vis * 0.9).max(0.);
+        self.desplazar(0., d as f64 * vis * 0.9 * self.zoom() as f64);
+        self.poner_cursor(h.alto.indice(p, MAX_FILAS), c, ampliar);
+    }
+    pub fn inicio(&mut self, todo: bool, ampliar: bool) {
+        let f = if todo { 0 } else { self.est[self.idx].cur.0 };
+        self.poner_cursor(f, 0, ampliar);
+    }
+    pub fn fin(&mut self, ampliar: bool) {
+        let Some(h) = self.hoja() else { return };
+        self.poner_cursor(h.usadas.0.saturating_sub(1), h.usadas.1.saturating_sub(1), ampliar);
+    }
+    pub fn todo(&mut self) {
+        let s = &mut self.est[self.idx];
+        s.ancla = (0, 0);
+        s.cur = (MAX_FILAS - 1, MAX_COLS - 1);
+    }
+
+    /// Texto separado por tabuladores, como lo copia Excel.
+    pub fn copiar(&self) -> String {
+        const MAX: usize = 64 << 20;
+        let (Some(h), Some((r, _))) = (self.hoja(), self.seleccion()) else { return String::new() };
+        let una = r.f0 == r.f1 && r.c0 == r.c1 || self.hoja().and_then(|h| h.combinada(r.f0, r.c0)) == Some(r);
+        if una {
+            return self.libro.visible(&h, r.f0, r.c0);
+        }
+        let (f1, c1) = (r.f1.min(h.usadas.0.saturating_sub(1)), r.c1.min(h.usadas.1.saturating_sub(1)));
+        let mut s = String::new();
+        for f in r.f0..=f1.max(r.f0) {
+            if f > f1 || s.len() > MAX {
+                break;
+            }
+            // Las filas escondidas por un filtro no se copian.
+            if h.filtro.is_some() && h.alto.tam(f) == 0. {
+                continue;
+            }
+            let mut c = r.c0;
+            for x in h.fila(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
+                while c < x.col as u32 {
+                    s.push('\t');
+                    c += 1;
+                }
+                let t = self.libro.texto(&h, x).formateado.texto.replace('\u{2007}', " ");
+                if t.contains(['\t', '\n', '"']) {
+                    s.push('"');
+                    s += &t.replace('"', "\"\"");
+                    s.push('"');
+                } else {
+                    s += &t;
+                }
+            }
+            while c < c1 {
+                s.push('\t');
+                c += 1;
+            }
+            s.push('\n');
+        }
+        s
+    }
+    /// Suma, media y recuento de la selección.
+    pub fn resumen(&self) -> Option<String> {
+        let (h, (r, _)) = (self.hoja()?, self.seleccion()?);
+        if r.f0 == r.f1 && r.c0 == r.c1 || h.combinada(r.f0, r.c0) == Some(r) {
+            return None;
+        }
+        let (mut n, mut k, mut s) = (0u64, 0u64, 0f64);
+        for (_, c) in h.en_rango(r) {
+            n += (c.tipo != Tipo::Vacia) as u64;
+            if let Some(v) = self.libro.numero(c) {
+                k += 1;
+                s += v;
+            }
+        }
+        let g = |v| ooxml::formato::general(v, 11);
+        match (n, k) {
+            (0, _) => None,
+            (n, 0) => Some(format!("Recuento: {n}")),
+            _ => Some(format!("Promedio: {}    Recuento: {n}    Suma: {}", g(s / k as f64), g(s))),
+        }
+    }
+
+    pub fn buscar(&mut self, que: &str) {
+        self.hallazgos = self.hoja().map(|h| self.libro.buscar(&h, que)).unwrap_or_default();
+        let cur = self.est.get(self.idx).map_or((0, 0), |s| s.cur);
+        self.cual = self.hallazgos.partition_point(|x| *x < cur);
+        if self.cual >= self.hallazgos.len() {
+            self.cual = 0;
+        }
+        self.mostrar();
+    }
+    pub fn siguiente(&mut self, d: i32) {
+        let n = self.hallazgos.len() as i32;
+        if n > 0 {
+            self.cual = (self.cual as i32 + d).rem_euclid(n) as usize;
+            self.mostrar();
+        }
+    }
+    fn mostrar(&mut self) {
+        if let Some((f, c)) = self.hallazgos.get(self.cual).copied() {
+            self.ir_a_celda(f, c);
+        }
+    }
+}
+
+fn rango(s: &Estado) -> Rango {
+    Rango { f0: s.ancla.0.min(s.cur.0), c0: s.ancla.1.min(s.cur.1), f1: s.ancla.0.max(s.cur.0), c1: s.ancla.1.max(s.cur.1) }
+}
+
+/// Inicio y fin de un objeto en un eje, en píxeles de hoja.
+fn extremos(a: Ancla, h: &Hoja, vertical: bool) -> (f64, f64) {
+    let p = |p: &Punto| {
+        let (e, i, d) = if vertical { (&h.alto, p.fila, p.dy) } else { (&h.ancho, p.col, p.dx) };
+        e.pos(i) + d.clamp(0., e.tam(i))
+    };
+    match &a {
+        Ancla::Dos(a, b) => (p(a), p(b)),
+        Ancla::Una(a, w, al) => (p(a), p(a) + if vertical { *al } else { *w }),
+    }
+}
+
+fn trazo(o: &mut Vec<Orden>, l: &Lado, a: (f32, f32), b: (f32, f32), px: f32) {
+    let Some((t, color)) = l else { return };
+    let (g, patron) = match t {
+        Trazo::Fino | Trazo::Doble => (1., Patron::Continuo),
+        Trazo::Medio => (2., Patron::Continuo),
+        Trazo::Grueso => (3., Patron::Continuo),
+        Trazo::Puntos => (1., Patron::Puntos),
+        Trazo::Rayas => (1., Patron::Rayas),
+    };
+    let grosor = f32::max(g, px);
+    let mut pon = |d: f32| {
+        let (dx, dy) = if a.0 == b.0 { (d, 0.) } else { (0., d) };
+        o.push(Orden::Linea { x0: a.0 + dx, y0: a.1 + dy, x1: b.0 + dx, y1: b.1 + dy, grosor, color: *color, patron });
+    };
+    if *t == Trazo::Doble {
+        pon(-1.);
+        pon(1.);
+    } else {
+        pon(0.);
+    }
+}
+
+struct AspectoTabla {
+    fondo: Option<u32>,
+    letra: Option<u32>,
+    negrita: bool,
+    lineas: Option<u32>,
+}
+/// Aspecto aproximado de los estilos de tabla integrados.
+fn tabla(h: &Hoja, f: u32, c: u32) -> Option<AspectoTabla> {
+    let t = h.tablas.iter().find(|t| t.rango.contiene(f, c))?;
+    let (i, color) = t.estilo?;
+    let cab = t.cabecera && f == t.rango.f0;
+    let tot = t.totales && f == t.rango.f1;
+    let franja = t.franjas && !cab && !tot && (f - t.rango.f0 - t.cabecera as u32) % 2 == 0;
+    let claro = |k| Some(mezclar(color, 0xFFFFFF, k));
+    Some(match i {
+        Intensidad::Clara => AspectoTabla {
+            fondo: franja.then(|| claro(0.8)).flatten(),
+            letra: None,
+            negrita: cab || tot,
+            lineas: (cab || tot).then_some(color),
+        },
+        Intensidad::Media => AspectoTabla {
+            fondo: if cab { Some(color) } else if franja { claro(0.8) } else { None },
+            letra: cab.then_some(0xFFFFFF),
+            negrita: cab || tot,
+            lineas: claro(0.6),
+        },
+        Intensidad::Oscura => AspectoTabla {
+            fondo: if cab { Some(mezclar(color, 0, 0.6)) } else if franja { Some(mezclar(color, 0, 0.25)) } else { Some(color) },
+            letra: Some(0xFFFFFF),
+            negrita: cab || tot,
+            lineas: None,
+        },
+    })
+}
