@@ -166,3 +166,28 @@ fn editar_uno_abierto_y_guardarlo() {
     assert!(b.app.pregunta.is_some());
     std::fs::remove_file(p).unwrap();
 }
+#[test]
+fn exporta_a_pdf() {
+    let dir = std::env::temp_dir().join(format!("oficina-pdf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut b = Banco::doc();
+    b.teclea("Hola");
+    b.app.hacer(Accion::Nuevo);
+    b.pintar();
+    // Una hoja vacía no da un PDF en blanco.
+    for (i, bien) in [(0, true), (1, false)] {
+        b.app.actual = i;
+        let id = b.app.pestanas[i].id;
+        assert!(matches!(b.app.pedir_pdf(), Some(Orden2::GuardarComo { pdf: true, .. })));
+        let ruta = dir.join(format!("{i}.pdf"));
+        b.app.evento(Evento::Guardar(id, Some(ruta.clone())));
+        let t = std::time::Instant::now();
+        while b.app.pestanas[i].conversion.is_some() {
+            assert!(t.elapsed().as_secs() < 20);
+            b.esperar_evento();
+        }
+        assert_eq!(std::fs::read(&ruta).is_ok_and(|x| x.starts_with(b"%PDF-")), bien, "{:?}", b.app.pestanas[i].nota);
+    }
+    assert!(b.app.pestanas[0].cambiado(), "exportar no es guardar");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

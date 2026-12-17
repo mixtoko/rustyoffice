@@ -38,7 +38,10 @@ pub struct VistaHoja {
     pub relleno: Option<Rango>,
     /// Los gráficos guardan sus datos aparte: tras editar se rehacen con los de las celdas.
     editado: bool,
+    /// Se pinta para papel: sin selección, sin cuadrícula y sin prisa.
+    papel: bool,
 }
+mod papel;
 type Efectos = HashMap<(u32, u32), Option<hoja::condicional::Efecto>>;
 type Tramos = Vec<(u32, f64, f64)>;
 
@@ -89,7 +92,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -429,7 +432,9 @@ impl VistaHoja {
         };
         let (x0, y0) = (xd(vc[0].1), yd(vf[0].1));
         let (x1, y1) = (xd(vc[vc.len() - 1].1 + vc[vc.len() - 1].2), yd(vf[vf.len() - 1].1 + vf[vf.len() - 1].2));
-        if h.cuadricula {
+        let papel = self.papel;
+        let cuadricula = if papel { h.impresion.cuadricula } else { h.cuadricula };
+        if cuadricula {
             for (_, p, q) in vf {
                 o.push(Orden::Rect { x: x0, y: yd(p + q) - px, w: x1 - x0, h: px, color: 0xE1E1E1 });
             }
@@ -452,7 +457,7 @@ impl VistaHoja {
             if let Some(e) = hechos.borrow().get(&(f, c)) {
                 return e.clone();
             }
-            if inicio.elapsed() > Duration::from_millis(25) {
+            if !papel && inicio.elapsed() > Duration::from_millis(25) {
                 falta.set(true);
                 return None;
             }
@@ -487,7 +492,7 @@ impl VistaHoja {
         }
         for r in &comb {
             let mut b = caja(r);
-            if h.cuadricula {
+            if cuadricula {
                 b[2] -= px;
                 b[3] -= px;
             }
@@ -583,6 +588,9 @@ impl VistaHoja {
                 continue;
             }
             self.objeto(i, &ob.contenido, [x, y, w, hh], z, f, o);
+        }
+        if papel {
+            return;
         }
         // Selección.
         let s = &self.est[self.idx];
@@ -828,7 +836,7 @@ impl VistaHoja {
                 // Se prepara a tamaño natural y se escala con el zoom.
                 let k = (self.idx, i, w, h);
                 if self.graficos.as_ref().is_none_or(|g| (g.0, g.1, g.2, g.3) != k) {
-                    let v = if self.editado { dibujo::graficos::dibujar(&self.libro.grafico_al_dia(g, self.idx), 0., 0., w, h, f) } else { dibujo::graficos::dibujar(g, 0., 0., w, h, f) };
+                    let v = if self.editado || Libro::sin_copia(g) { dibujo::graficos::dibujar(&self.libro.grafico_al_dia(g, self.idx), 0., 0., w, h, f) } else { dibujo::graficos::dibujar(g, 0., 0., w, h, f) };
                     self.graficos = Some((k.0, k.1, k.2, k.3, v));
                 }
                 if let Some(g) = &self.graficos {

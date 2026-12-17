@@ -2,6 +2,7 @@
 mod archivo;
 mod barra;
 mod hoja;
+mod papel;
 mod word;
 use crate::campo::Campo;
 use crate::vista_hoja::VistaHoja;
@@ -26,6 +27,8 @@ pub enum Evento {
     Listo(u64, Vec<String>),
     Fallo(u64, String),
     Convertido(u64, Result<PathBuf, String>),
+    /// PDF hecho aquí, si quedó cortado, y si es para imprimir.
+    Pdf(u64, Result<(PathBuf, bool), String>, bool),
     /// Respuesta del diálogo de guardar.
     Guardar(u64, Option<PathBuf>),
     Imagen(u64, PathBuf),
@@ -111,6 +114,8 @@ pub struct Pestana {
     /// Cambios de una hoja de cálculo. Se crea con la primera edición.
     editor: Option<::hoja::edicion::Editor>,
     celda: Option<hoja::EditaCelda>,
+    /// La conversión en marcha es propia y no de LibreOffice.
+    pdf: bool,
 }
 type Sello = (std::time::SystemTime, u64);
 fn sello(p: &Path) -> Option<Sello> {
@@ -450,6 +455,7 @@ impl App {
             recargando: false,
             editor: None,
             celda: None,
+            pdf: false,
         });
         self.elegir(self.pestanas.len() - 1);
         self.lanzar(id, ruta, cerrada);
@@ -589,6 +595,7 @@ impl App {
                     Err(e) => Some(format!("Ver con LibreOffice: {e}")),
                 };
             }
+            Evento::Pdf(id, r, imprime) => self.pdf_hecho(id, r, imprime),
             Evento::Guardar(id, r) => {
                 return match r {
                     Some(r) => self.guardar_en(id, r),
@@ -768,14 +775,14 @@ impl App {
         x += self.boton(o, "Archivo ▾", x, y, h, Accion::MenuArchivo, t) + 2.;
         x += self.boton(o, "Abrir", x, y, h, Accion::Abrir, t) + 2.;
         if let Some(p) = self.pestanas.get(self.actual) {
-            let (conv, nota) = (p.conversion.is_some(), p.nota.clone());
+            let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             if matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) {
                 x += self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
             }
             if conv {
-                x += self.boton(o, "Cancelar conversión", x, y, h, Accion::Cancelar, t) + 8.;
-                self.rotulo(o, "Convirtiendo con LibreOffice…", x, y + h / 2., TAM, t.tenue, false);
+                x += self.boton(o, "Cancelar", x, y, h, Accion::Cancelar, t) + 8.;
+                self.rotulo(o, if pdf { "Preparando el PDF…" } else { "Convirtiendo con LibreOffice…" }, x, y + h / 2., TAM, t.tenue, false);
             } else {
                 x += self.boton(o, "Ver con LibreOffice", x, y, h, Accion::Libreoffice, t) + 8.;
                 if let Some(s) = nota {
@@ -1176,7 +1183,7 @@ impl App {
         let Some(base) = libreoffice::cache() else { return };
         // Con cambios sin guardar se convierte una copia de lo que se ve.
         let ruta = if p.cambiado() || p.ruta.as_os_str().is_empty() {
-            match p.copia_temporal(&base) {
+            match p.copia_temporal() {
                 Ok(r) => r,
                 Err(e) => {
                     p.nota = Some(format!("Ver con LibreOffice: {e}"));
@@ -1187,7 +1194,7 @@ impl App {
             p.ruta.clone()
         };
         let c = Arc::new(AtomicBool::new(false));
-        p.conversion = Some(c.clone());
+        (p.conversion, p.pdf) = (Some(c.clone()), false);
         let (id, em) = (p.id, self.emisor.clone());
         std::thread::spawn(move || em(Evento::Convertido(id, libreoffice::convertir(&ruta, &base, &c))));
     }
@@ -1853,6 +1860,10 @@ mod pruebas {
                 self.app.evento(e);
             }
             self.pintar();
+        }
+        pub fn esperar_evento(&mut self) {
+            let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+            self.app.evento(e);
         }
         pub fn pintar(&mut self) {
             self.app.pintar(&mut self.px, 900, 600, 1.);
