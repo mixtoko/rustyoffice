@@ -49,6 +49,23 @@ impl VistaWord {
         self.sel = None;
         self.hallazgos.clear();
     }
+    pub fn editable(&self) -> Result<(), String> {
+        Err("Los documentos de Word todavía no se editan".into())
+    }
+    pub fn cambiado(&self) -> bool {
+        false
+    }
+    pub fn marcar_guardado(&mut self) {}
+    pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
+        Err("sin cambios".into())
+    }
+    pub fn estilos(&self) -> Vec<String> {
+        vec![]
+    }
+    pub fn rebuscar(&mut self, _: &str) {}
+    pub(crate) fn aspecto(&self) -> crate::interfaz::Aspecto {
+        crate::interfaz::Aspecto { parrafo: Some("Normal".into()), ..Default::default() }
+    }
     fn k(&self) -> f32 {
         self.zoom * PPP
     }

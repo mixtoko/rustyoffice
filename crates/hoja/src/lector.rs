@@ -781,7 +781,9 @@ impl Libro {
             let mut h = (*l.hojas[i]).clone();
             q.renovar();
             let lec = Lectura { e: &l.estilos, f1904: l.f1904, textos: l.textos.clone(), rels: q.relaciones(parte) };
-            match lec.hoja(q, parte, &mut h) {
+            let r = lec.hoja(q, parte, &mut h);
+            h.incompleta = r.is_err();
+            match r {
                 Ok(()) => {}
                 Err(Error::Grande) => h.avisos.push("hoja demasiado grande: se muestra incompleta".into()),
                 Err(e) => h.avisos.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),

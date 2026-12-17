@@ -1,5 +1,6 @@
 //! Oficina: visor rápido de documentos de Word y Excel.
 mod arrastre;
+mod campo;
 mod instancia;
 mod interfaz;
 mod libreoffice;
@@ -105,6 +106,52 @@ Abre documentos de Word (.docx) y Excel (.xlsx, .csv).
             dibuja la ventana en una imagen sin abrirla
   --ayuda   muestra esto";
 
+/// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
+/// `t:texto`, `k:Tecla` o `k:^z`, separadas por `|`.
+fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
+    use interfaz::{Mods, Tecla};
+    let n = Mods::default();
+    for p in g.split('|') {
+        let Some((k, v)) = p.split_once(':') else { continue };
+        let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
+        pintar(app);
+        match (k.trim(), xy) {
+            ("c" | "d", Some((x, y))) => {
+                app.mover(x, y);
+                app.pulsar(x, y, n, if k.trim() == "d" { 2 } else { 1 });
+                app.soltar(x, y);
+            }
+            ("r", Some((x, y))) => app.pulsar_derecho(x, y),
+            ("m", Some((x, y))) => {
+                app.mover(x, y);
+            }
+            ("t", _) => v.chars().for_each(|c| {
+                app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
+            }),
+            ("k", _) => {
+                let ctrl = v.starts_with('^');
+                let t = match v.trim_start_matches('^') {
+                    "Intro" => Tecla::Intro,
+                    "Tab" => Tecla::Tab,
+                    "Esc" => Tecla::Esc,
+                    "F2" => Tecla::F2,
+                    "Izq" => Tecla::Izq,
+                    "Der" => Tecla::Der,
+                    "Arr" => Tecla::Arr,
+                    "Aba" => Tecla::Aba,
+                    "Inicio" => Tecla::Inicio,
+                    "Fin" => Tecla::Fin,
+                    "Borrar" => Tecla::Borrar,
+                    "Supr" => Tecla::Supr,
+                    o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
+                };
+                app.tecla(t, Mods { ctrl, ..n }, None);
+            }
+            _ => {}
+        }
+    }
+}
+
 fn captura(a: &[String]) -> Result<(), String> {
     let (archivo, salida) = (a.first().ok_or(AYUDA)?, a.get(1).ok_or(AYUDA)?);
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
@@ -117,16 +164,23 @@ fn captura(a: &[String]) -> Result<(), String> {
         let _ = tx.lock().map(|t| t.send(e));
     });
     let mut app = App::nueva(em, a.iter().any(|x| x == "--oscuro"));
-    app.abrir(archivo.into());
+    match archivo.as_str() {
+        "+xlsx" => app.nuevo_libro(),
+        "+docx" => app.nuevo_documento(),
+        _ => app.abrir(archivo.into()),
+    }
     while app.leyendo() {
-        app.evento(rx.recv().map_err(|e| e.to_string())?);
+        let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
     let mut px = vec![0u32; w * h];
     let e = num("--escala").unwrap_or(1.);
     app.pintar(&mut px, w, h, e);
     app.preparar(num("--hoja").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--baja").unwrap_or(0.) as f64, op("--buscar"));
     while app.leyendo() {
-        app.evento(rx.recv().map_err(|e| e.to_string())?);
+        let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
+    }
+    if let Some(g) = op("--guion") {
+        guion(&mut app, g, &mut |a| a.pintar(&mut px, w, h, e));
     }
     let t = std::time::Instant::now();
     app.pintar(&mut px, w, h, e);
