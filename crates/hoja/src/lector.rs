@@ -1,0 +1,828 @@
+use crate::estilos::Estilos;
+use crate::*;
+use ooxml::xml::{Ev, Lector, Nodo};
+use ooxml::{Paquete, Relaciones};
+use std::path::Path;
+
+const EMU: f64 = 9525.;
+const MAX_TEXTOS: usize = u32::MAX as usize;
+
+fn rango_grande() -> Error {
+    Error::Grande
+}
+
+/// Deshace los escapes `_x000D_` de Excel.
+fn escapes(s: &mut String) {
+    if !s.contains("_x") {
+        return;
+    }
+    let mut o = String::with_capacity(s.len());
+    let mut r = s.as_str();
+    while let Some(i) = r.find("_x") {
+        o.push_str(&r[..i]);
+        let h = r.get(i + 2..i + 6).filter(|_| r.as_bytes().get(i + 6) == Some(&b'_'));
+        match h.and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32) {
+            Some(c) => {
+                if c != '\r' {
+                    o.push(c);
+                }
+                r = &r[i + 7..];
+            }
+            None => {
+                o.push_str("_x");
+                r = &r[i + 2..];
+            }
+        }
+    }
+    o.push_str(r);
+    *s = o;
+}
+
+/// Texto de `si` o `is`, con sus tramos si tiene formato propio. Ignora la guía fonética.
+fn leer_si<R: std::io::Read>(l: &mut Lector<R>, e: &Estilos) -> Result<(String, Vec<Tramo>), Error> {
+    let (mut t, mut v) = (String::new(), vec![]);
+    let mut fuente = None;
+    loop {
+        match l.sig()? {
+            Ev::Abre => match l.nombre() {
+                b"t" => {
+                    let x = l.texto_hasta_cierre()?;
+                    if let Some(f) = fuente.take() {
+                        v.push(Tramo { ini: t.len(), fuente: f });
+                    }
+                    t.push_str(&x);
+                }
+                b"r" => {
+                    let n = l.nodo()?;
+                    let f = n.hijo("rPr").map(|r| e.leer_fuente(r));
+                    if f.is_some() || !v.is_empty() {
+                        // Sin formato propio se usa el de la celda: se marca con tamaño 0.
+                        let f = f.unwrap_or(Fuente { tam: 0., ..Default::default() });
+                        if v.is_empty() && !t.is_empty() {
+                            v.push(Tramo { ini: 0, fuente: Fuente { tam: 0., ..Default::default() } });
+                        }
+                        v.push(Tramo { ini: t.len(), fuente: f });
+                    }
+                    if let Some(x) = n.hijo("t") {
+                        t.push_str(&x.texto);
+                    }
+                }
+                _ => {
+                    l.texto_hasta_cierre()?;
+                }
+            },
+            Ev::Cierra => break,
+            Ev::Fin => return Err(Error::Danado("textos incompletos".into())),
+            Ev::Texto => {}
+        }
+    }
+    if v.is_empty() {
+        escapes(&mut t);
+    }
+    Ok((t, v))
+}
+
+fn leer_textos(p: &mut Paquete, parte: &str, e: &Estilos) -> Result<Textos, Error> {
+    p.con_parte(parte, |r| {
+        let mut l = Lector::nuevo(r)?;
+        let mut t = Textos::default();
+        loop {
+            match l.sig()? {
+                Ev::Abre if l.nombre() == b"si" => {
+                    let (s, v) = leer_si(&mut l, e)?;
+                    if t.arena.len() + s.len() > MAX_TEXTOS {
+                        return Err(rango_grande());
+                    }
+                    t.arena.push_str(&s);
+                    if !v.is_empty() {
+                        t.ricos.insert(t.fin.len() as u32, v);
+                    }
+                    t.fin.push(t.arena.len() as u32);
+                }
+                Ev::Fin => break,
+                _ => {}
+            }
+        }
+        t.arena.shrink_to_fit();
+        t.fin.shrink_to_fit();
+        Ok(t)
+    })
+}
+
+fn num(b: &[u8]) -> Option<f64> {
+    let b = b.trim_ascii();
+    if !b.is_empty() && b.len() <= 15 && b.iter().all(|c| c.is_ascii_digit()) {
+        return Some(b.iter().fold(0u64, |a, c| a * 10 + (c - b'0') as u64) as f64);
+    }
+    std::str::from_utf8(b).ok()?.parse::<f64>().ok().filter(|x| x.is_finite())
+}
+
+fn fecha_iso(t: &str, f1904: bool) -> Option<f64> {
+    let (d, h) = t.split_once('T').unwrap_or((t, ""));
+    let mut p = d.split('-').map(|x| x.parse::<i64>());
+    let (y, m, dia) = (p.next()?.ok()?, p.next()?.ok()?, p.next()?.ok()?);
+    if !(1..=12).contains(&m) || !(1..=31).contains(&dia) || !(1900..=9999).contains(&y) {
+        return None;
+    }
+    let (y2, m2) = if m <= 2 { (y - 1, m + 9) } else { (y, m - 3) };
+    let era = y2.div_euclid(400);
+    let yoe = y2.rem_euclid(400);
+    let dias = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * m2 + 2) / 5 + dia - 1 - 719468;
+    let mut s = dias + if f1904 { 24107 } else { 25569 };
+    if !f1904 && s < 61 {
+        s -= 1;
+    }
+    let mut k = 0.;
+    for (x, u) in h.trim_end_matches('Z').split(':').zip([3600., 60., 1.]) {
+        k += x.parse::<f64>().unwrap_or(0.) * u;
+    }
+    Some(s as f64 + k / 86400.)
+}
+
+struct Lectura<'a> {
+    e: &'a Estilos,
+    f1904: bool,
+    n_textos: usize,
+    rels: Relaciones,
+}
+
+impl Lectura<'_> {
+    fn celdas(&self, l: &mut Lector<&mut dyn std::io::Read>, h: &mut Hoja, altos: &mut Vec<(u32, u32, f32)>) -> Result<(), Error> {
+        let mut f: Option<u32> = None;
+        let mut en_orden = true;
+        let mut valor: Vec<u8> = vec![];
+        let mut sin_valor = 0usize;
+        loop {
+            match l.sig()? {
+                Ev::Abre if l.nombre() == b"row" => {
+                    let n = match l.atr_num::<u32>("r") {
+                        Some(r) if r >= 1 => r - 1,
+                        _ => f.map_or(0, |f| f + 1),
+                    };
+                    if f.is_some_and(|a| n <= a) {
+                        en_orden = false;
+                    }
+                    f = Some(n);
+                    let si = |b: Option<&[u8]>| matches!(b, Some(b"1" | b"true"));
+                    let estilo = si(l.atr_b(b"customFormat")).then(|| l.atr_num::<u16>("s")).flatten();
+                    let oculta = si(l.atr_b(b"hidden"));
+                    let ht = l.atr_num::<f32>("ht").filter(|x| x.is_finite());
+                    let fila = Fila { num: n, ini: h.celdas.len() as u32, estilo };
+                    let valida = n < MAX_FILAS;
+                    let mut col = 0u32;
+                    let mut auto = 0f32;
+                    if valida {
+                        h.filas.push(fila);
+                    }
+                    loop {
+                        match l.sig()? {
+                            Ev::Abre if l.nombre() == b"c" => {
+                                let c = l
+                                    .atr_b(b"r")
+                                    .and_then(|r| std::str::from_utf8(r).ok())
+                                    .and_then(referencia)
+                                    .map_or(col, |r| r.1);
+                                let estilo = l.atr_num::<u16>("s").unwrap_or(0);
+                                let mut t = [0u8; 9];
+                                let tb = l.atr_b(b"t").unwrap_or(b"n");
+                                let nt = tb.len().min(9);
+                                t[..nt].copy_from_slice(&tb[..nt]);
+                                valor.clear();
+                                let mut tiene_v = false;
+                                let mut formula = None;
+                                let mut propio: Option<String> = None;
+                                loop {
+                                    match l.sig()? {
+                                        Ev::Abre => match l.nombre() {
+                                            b"v" => {
+                                                tiene_v = true;
+                                                loop {
+                                                    match l.sig()? {
+                                                        Ev::Texto => valor.extend_from_slice(l.texto().as_bytes()),
+                                                        Ev::Cierra => break,
+                                                        Ev::Abre => {
+                                                            l.texto_hasta_cierre()?;
+                                                        }
+                                                        Ev::Fin => return Err(Error::Danado("celda incompleta".into())),
+                                                    }
+                                                }
+                                            }
+                                            b"f" => {
+                                                let si = l.atr_num::<u32>("si").filter(|_| l.atr_b(b"t") == Some(b"shared"));
+                                                let x = l.texto_hasta_cierre()?;
+                                                formula = match si {
+                                                    Some(i) => {
+                                                        if !x.is_empty() {
+                                                            h.bases.insert(i, (n, c as u16, x.into()));
+                                                        }
+                                                        Some(Formula::Compartida(i))
+                                                    }
+                                                    None if x.is_empty() => None,
+                                                    None => Some(Formula::Propia(x.into())),
+                                                };
+                                            }
+                                            b"is" => propio = Some(leer_si(l, self.e)?.0),
+                                            _ => {
+                                                l.texto_hasta_cierre()?;
+                                            }
+                                        },
+                                        Ev::Cierra => break,
+                                        Ev::Fin => return Err(Error::Danado("celda incompleta".into())),
+                                        Ev::Texto => {}
+                                    }
+                                }
+                                if !valida || c >= MAX_COLS {
+                                    continue;
+                                }
+                                if c < col {
+                                    en_orden = false;
+                                }
+                                col = c + 1;
+                                let es = std::str::from_utf8(&valor).unwrap_or("").trim();
+                                let tipo_txt = &t[..nt];
+                                let pon = |h: &mut Hoja, s: &str| -> Result<(Tipo, u64), Error> {
+                                    let a = h.textos.len();
+                                    let s = if s.len() >= 1 << 24 { "(texto demasiado largo)" } else { s };
+                                    h.textos.push_str(s);
+                                    Ok((Tipo::Propio, (a as u64) << 24 | s.len() as u64))
+                                };
+                                let (tipo, dato) = if let Some(x) = &propio {
+                                    pon(h, x)?
+                                } else if !tiene_v || valor.is_empty() && tipo_txt != b"str" {
+                                    match &formula {
+                                        Some(fo) => {
+                                            sin_valor += 1;
+                                            let x = match fo {
+                                                Formula::Propia(x) => x.to_string(),
+                                                Formula::Compartida(i) => h
+                                                    .bases
+                                                    .get(i)
+                                                    .map(|b| funciones::desplazar(&b.2, n as i64 - b.0 as i64, c as i64 - b.1 as i64))
+                                                    .unwrap_or_default(),
+                                            };
+                                            pon(h, &format!("={}", funciones::a_espanol(&x)))?
+                                        }
+                                        None => (Tipo::Vacia, 0),
+                                    }
+                                } else {
+                                    match tipo_txt {
+                                        b"s" => match es.parse::<usize>() {
+                                            Ok(i) if i < self.n_textos => (Tipo::Compartido, i as u64),
+                                            _ => (Tipo::Vacia, 0),
+                                        },
+                                        b"str" | b"inlineStr" => {
+                                            let mut x = String::from_utf8_lossy(&valor).into_owned();
+                                            escapes(&mut x);
+                                            pon(h, &x)?
+                                        }
+                                        b"b" => (Tipo::Logico, (es == "1" || es == "true") as u64),
+                                        b"e" => (
+                                            Tipo::Error,
+                                            ERRORES.iter().position(|x| x.0 == es).unwrap_or(99) as u64,
+                                        ),
+                                        b"d" => match fecha_iso(es, self.f1904) {
+                                            Some(x) => (Tipo::Num, x.to_bits()),
+                                            None => pon(h, es)?,
+                                        },
+                                        _ => match num(&valor) {
+                                            Some(x) => (Tipo::Num, x.to_bits()),
+                                            None => pon(h, es)?,
+                                        },
+                                    }
+                                };
+                                let con_formula = formula.is_some();
+                                if let Some(x) = formula {
+                                    h.formulas.push((n, c as u16, x));
+                                }
+                                if tipo == Tipo::Vacia && estilo == 0 && !con_formula {
+                                    continue;
+                                }
+                                if h.celdas.len() >= u32::MAX as usize {
+                                    return Err(Error::Grande);
+                                }
+                                let celda = Celda { dato, col: c as u16, estilo, tipo, formula: con_formula };
+                                if tipo != Tipo::Vacia {
+                                    h.usadas = (h.usadas.0.max(n + 1), h.usadas.1.max(c + 1));
+                                    if ht.is_none() {
+                                        auto = auto.max(self.alto_auto(h, &celda));
+                                    }
+                                }
+                                h.celdas.push(celda);
+                            }
+                            Ev::Abre => {
+                                l.texto_hasta_cierre()?;
+                            }
+                            Ev::Cierra => break,
+                            Ev::Fin => return Err(Error::Danado("fila incompleta".into())),
+                            Ev::Texto => {}
+                        }
+                    }
+                    if valida {
+                        let t = if oculta { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.alto.defecto as f32).then_some(auto)) };
+                        if let Some(t) = t {
+                            altos.push((n, n + 1, t));
+                        }
+                    }
+                }
+                Ev::Abre => {
+                    l.texto_hasta_cierre()?;
+                }
+                Ev::Cierra => break,
+                Ev::Fin => return Err(Error::Danado("hoja incompleta".into())),
+                Ev::Texto => {}
+            }
+        }
+        if !en_orden {
+            reordenar(h);
+        }
+        if sin_valor > 0 {
+            h.avisos.push(format!("{sin_valor} fórmulas sin resultado guardado: se muestra la fórmula"));
+        }
+        h.celdas.shrink_to_fit();
+        h.filas.shrink_to_fit();
+        h.formulas.shrink_to_fit();
+        h.textos.shrink_to_fit();
+        Ok(())
+    }
+
+    /// Alto aproximado cuando el archivo no lo guarda.
+    fn alto_auto(&self, h: &Hoja, c: &Celda) -> f32 {
+        let e = self.e.estilo(c.estilo);
+        let t = self.e.fuente(e).tam;
+        let linea = t * 96. / 72. * 1.25 + 1.7;
+        if !e.ajustar || c.tipo != Tipo::Propio {
+            return if t > 11. { linea } else { 0. };
+        }
+        let (a, n) = ((c.dato >> 24) as usize, (c.dato & 0xFF_FFFF) as usize);
+        let cab = (h.ancho.tam(c.col as u32) as f32 / (t * 0.68)).max(1.);
+        let s = h.textos.get(a..a + n).unwrap_or("");
+        let lineas: f32 = s.lines().map(|l| (l.chars().count() as f32 / cab).ceil().max(1.)).sum();
+        (lineas * linea).min(546.)
+    }
+
+    fn hoja(&self, p: &mut Paquete, parte: &str, h: &mut Hoja) -> Result<(), Error> {
+        let mut dibujo = None;
+        let mut tablas = vec![];
+        p.con_parte(parte, |r| {
+            let mut l = Lector::nuevo(r)?;
+            let mut altos = vec![];
+            let mut def_ancho = 64f64;
+            let mut dentro = false;
+            loop {
+                match l.sig()? {
+                    Ev::Fin => break,
+                    Ev::Abre if !dentro => dentro = true,
+                    Ev::Abre => {
+                        let nombre = l.nombre().to_vec();
+                        if nombre == b"sheetData" {
+                            self.celdas(&mut l, h, &mut altos)?;
+                            continue;
+                        }
+                        if !matches!(
+                            &nombre[..],
+                            b"sheetPr" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
+                                | b"conditionalFormatting" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
+                                | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
+                        ) {
+                            l.texto_hasta_cierre()?;
+                            continue;
+                        }
+                        let n = l.nodo()?;
+                        match &nombre[..] {
+                            b"sheetPr" => h.color_pestana = n.hijo("tabColor").and_then(|c| self.e.color(c)),
+                            b"sheetViews" => {
+                                let Some(v) = n.hijo("sheetView") else { continue };
+                                h.cuadricula = v.atr("showGridLines") != Some("0");
+                                h.zoom = v.num::<f32>("zoomScale").unwrap_or(100.).clamp(10., 400.) / 100.;
+                                if let Some(o) = v.atr("topLeftCell").and_then(referencia) {
+                                    h.origen = o;
+                                }
+                                if let Some(q) = v.hijo("pane").filter(|q| q.atr("state").is_some_and(|s| s.starts_with("frozen"))) {
+                                    let k = |a: &str| q.num::<f64>(a).unwrap_or(0.).clamp(0., 1000.) as u32;
+                                    h.fijas = (k("ySplit"), k("xSplit"));
+                                    if let Some(o) = q.atr("topLeftCell").and_then(referencia) {
+                                        h.origen = o;
+                                    }
+                                }
+                                if v.atr("rightToLeft") == Some("1") {
+                                    h.avisos.push("hoja de derecha a izquierda mostrada al revés".into());
+                                }
+                            }
+                            b"sheetFormatPr" => {
+                                if let Some(x) = n.num::<f64>("defaultRowHeight").filter(|x| *x > 0. && *x < 410.) {
+                                    h.alto = Eje::nuevo(x * 96. / 72., vec![]);
+                                }
+                                if n.atr("zeroHeight") == Some("1") {
+                                    h.alto = Eje::nuevo(0., vec![]);
+                                }
+                                if let Some(x) = n.num::<f64>("defaultColWidth").filter(|x| *x >= 0. && *x < 256.) {
+                                    def_ancho = (x * 7.).round();
+                                } else if let Some(x) = n.num::<f64>("baseColWidth").filter(|x| *x >= 0. && *x < 256.) {
+                                    def_ancho = ((x * 7. + 5.) / 8.).ceil() * 8.;
+                                }
+                                h.ancho = Eje::nuevo(def_ancho, vec![]);
+                            }
+                            b"cols" => {
+                                let mut v = vec![];
+                                for c in n.todos("col") {
+                                    let (Some(a), Some(b)) = (c.num::<u32>("min"), c.num::<u32>("max")) else { continue };
+                                    if a == 0 || b < a || a > MAX_COLS {
+                                        continue;
+                                    }
+                                    let b = b.min(MAX_COLS);
+                                    let oculta = c.atr("hidden") == Some("1");
+                                    let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(def_ancho as f32, |w| (w * 7.).round());
+                                    v.push((a - 1, b, if oculta { 0. } else { w.clamp(0., 1790.) }));
+                                    if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {
+                                        h.estilos_col.push((a - 1, b - 1, s));
+                                    }
+                                }
+                                h.ancho = Eje::nuevo(def_ancho, v);
+                            }
+                            b"mergeCells" => {
+                                h.combinadas = n.todos("mergeCell").filter_map(|m| Rango::leer(m.atr("ref")?)).collect();
+                            }
+                            b"hyperlinks" => {
+                                for x in n.todos("hyperlink") {
+                                    let Some(rango) = x.atr("ref").and_then(Rango::leer) else { continue };
+                                    let fuera = x.rel("id").and_then(|i| self.rels.get(i)).map(|r| r.destino.clone());
+                                    let destino = match (fuera, x.atr("location")) {
+                                        (Some(d), Some(loc)) => format!("{d}#{loc}"),
+                                        (Some(d), None) => d,
+                                        (None, Some(loc)) => format!("#{loc}"),
+                                        _ => continue,
+                                    };
+                                    h.enlaces.push(Enlace { rango, destino });
+                                }
+                            }
+                            b"conditionalFormatting" => {
+                                let v = condicional::leer(&n, &|c| self.e.color(c), &mut h.avisos);
+                                h.condicional.extend(v);
+                            }
+                            b"autoFilter" => h.filtro = n.atr("ref").and_then(Rango::leer),
+                            b"drawing" => dibujo = n.rel("id").map(String::from),
+                            b"tableParts" => tablas = n.todos("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),
+                            b"extLst" => {
+                                if n.buscar("sparklineGroup").is_some() {
+                                    h.avisos.push("minigráficos no visibles".into());
+                                }
+                                let mut otras = false;
+                                n.recorrer(&mut |x| otras |= x.es("cfRule") && x.atr("type").is_some_and(|t| t != "dataBar"));
+                                if otras {
+                                    h.avisos.push("regla de formato condicional no compatible".into());
+                                }
+                            }
+                            b"oleObjects" | b"controls" => h.avisos.push("controles u objetos incrustados no visibles".into()),
+                            _ => {}
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            h.alto = Eje::nuevo(h.alto.defecto, altos);
+            Ok(())
+        })?;
+        condicional::ordenar(&mut h.condicional);
+        if self.rels.values().any(|r| r.tipo == "comments" || r.tipo == "threadedComment") {
+            h.avisos.push("comentarios no visibles".into());
+        }
+        if self.rels.values().any(|r| r.tipo == "pivotTable") {
+            h.avisos.push("tabla dinámica mostrada con sus últimos valores".into());
+        }
+        for t in tablas {
+            let Some(r) = self.rels.get(&t) else { continue };
+            if let Some(t) = p.xml(&r.destino).ok().and_then(|n| tabla(&n, &self.e.tema)) {
+                h.tablas.push(t);
+            }
+        }
+        if let Some(r) = dibujo.and_then(|d| self.rels.get(&d)) {
+            if dibujos(p, &r.destino, &self.e.tema, h).is_err() {
+                h.avisos.push("no se pudieron leer las imágenes y gráficos".into());
+            }
+        }
+        for o in &h.objetos {
+            let q = match &o.ancla {
+                Ancla::Dos(_, b) => *b,
+                Ancla::Una(a, w, al) => Punto {
+                    col: h.ancho.indice(h.ancho.pos(a.col) + a.dx + w, MAX_COLS),
+                    fila: h.alto.indice(h.alto.pos(a.fila) + a.dy + al, MAX_FILAS),
+                    ..*a
+                },
+            };
+            h.usadas = (h.usadas.0.max(q.fila + 1), h.usadas.1.max(q.col + 1));
+        }
+        h.avisos.sort();
+        h.avisos.dedup();
+        Ok(())
+    }
+}
+
+fn reordenar(h: &mut Hoja) {
+    let mut v: Vec<(Fila, Vec<Celda>)> = (0..h.filas.len()).map(|i| (h.filas[i], h.rango_fila(i).to_vec())).collect();
+    v.sort_by_key(|x| x.0.num);
+    h.filas.clear();
+    h.celdas.clear();
+    let mut i = 0;
+    while i < v.len() {
+        let (mut f, mut c) = (v[i].0, std::mem::take(&mut v[i].1));
+        i += 1;
+        while i < v.len() && v[i].0.num == f.num {
+            c.append(&mut v[i].1);
+            i += 1;
+        }
+        c.sort_by_key(|x| x.col);
+        c.dedup_by_key(|x| x.col);
+        f.ini = h.celdas.len() as u32;
+        h.filas.push(f);
+        h.celdas.append(&mut c);
+    }
+    h.formulas.sort_by_key(|x| (x.0, x.1));
+}
+
+fn tabla(n: &Nodo, t: &ooxml::tema::Tema) -> Option<Tabla> {
+    let estilo = n.hijo("tableStyleInfo");
+    let color = estilo.and_then(|e| e.atr("name")).and_then(|s| {
+        let s = s.strip_prefix("TableStyle")?;
+        let (i, k) = if let Some(k) = s.strip_prefix("Light") {
+            (Intensidad::Clara, k)
+        } else if let Some(k) = s.strip_prefix("Medium") {
+            (Intensidad::Media, k)
+        } else {
+            (Intensidad::Oscura, s.strip_prefix("Dark")?)
+        };
+        let k: usize = k.parse().ok()?;
+        let a = k.checked_sub(1)? % 7;
+        Some((i, if a == 0 { t.colores[0] } else { t.colores[3 + a] }))
+    });
+    Some(Tabla {
+        rango: Rango::leer(n.atr("ref")?)?,
+        cabecera: n.atr("headerRowCount") != Some("0"),
+        totales: n.num::<u32>("totalsRowCount").unwrap_or(0) > 0,
+        franjas: estilo.is_some_and(|e| e.atr("showRowStripes") == Some("1")),
+        estilo: color,
+    })
+}
+
+fn dibujos(p: &mut Paquete, parte: &str, tema: &ooxml::tema::Tema, h: &mut Hoja) -> Result<(), Error> {
+    let n = p.xml(parte)?;
+    let rels = p.relaciones(parte);
+    let mut cache: std::collections::HashMap<String, Arc<Vec<u8>>> = Default::default();
+    for a in n.hijos.iter().take(5000) {
+        let punto = |k: &str| {
+            let q = a.hijo(k)?;
+            let v = |k: &str| q.hijo(k)?.texto.trim().parse::<f64>().ok().filter(|x| x.is_finite());
+            Some(Punto {
+                col: v("col")?.clamp(0., MAX_COLS as f64 - 1.) as u32,
+                dx: v("colOff").unwrap_or(0.) / EMU,
+                fila: v("row")?.clamp(0., MAX_FILAS as f64 - 1.) as u32,
+                dy: v("rowOff").unwrap_or(0.) / EMU,
+            })
+        };
+        let medida = |k: &str, x: &str| a.hijo(k).and_then(|e| e.num::<f64>(x)).unwrap_or(0.).clamp(0., 1e9) / EMU;
+        let ancla = match &*a.nombre {
+            "twoCellAnchor" => match (punto("from"), punto("to")) {
+                (Some(x), Some(y)) => Ancla::Dos(x, y),
+                _ => continue,
+            },
+            "oneCellAnchor" => match punto("from") {
+                Some(x) => Ancla::Una(x, medida("ext", "cx"), medida("ext", "cy")),
+                None => continue,
+            },
+            "absoluteAnchor" => Ancla::Una(
+                Punto { dx: medida("pos", "x"), dy: medida("pos", "y"), ..Default::default() },
+                medida("ext", "cx"),
+                medida("ext", "cy"),
+            ),
+            _ => continue,
+        };
+        let contenido = if let Some(x) = a.hijo("pic") {
+            match x.buscar("blip").and_then(|b| b.rel("embed")).and_then(|i| rels.get(i)) {
+                Some(r) if !r.externa => {
+                    let d = match cache.get(&r.destino) {
+                        Some(d) => Some(d.clone()),
+                        None => p.parte(&r.destino).ok().map(|b| {
+                            let b = Arc::new(b);
+                            cache.insert(r.destino.clone(), b.clone());
+                            b
+                        }),
+                    };
+                    d.map_or(Contenido::Otro("Imagen dañada".into()), Contenido::Imagen)
+                }
+                _ => Contenido::Otro("Imagen externa".into()),
+            }
+        } else if let Some(x) = a.hijo("graphicFrame") {
+            let g = x.buscar("chart").and_then(|c| c.rel("id")).and_then(|i| rels.get(i));
+            match g.and_then(|r| p.xml(&r.destino).ok()) {
+                Some(g) => {
+                    let g = ooxml::grafico::leer(&g, tema);
+                    h.avisos.extend(g.avisos.iter().cloned());
+                    Contenido::Grafico(g.into())
+                }
+                None => Contenido::Otro("Objeto no compatible".into()),
+            }
+        } else if let Some(x) = a.hijo("sp") {
+            let sp = x.hijo("spPr");
+            let relleno = sp.and_then(|s| s.hijo("solidFill")).and_then(|f| tema.color_dml(f));
+            let sin = sp.is_some_and(|s| s.hijo("noFill").is_some());
+            Contenido::Forma {
+                texto: x.hijo("txBody").map(ooxml::grafico::texto_dml).unwrap_or_default(),
+                relleno: relleno.or_else(|| (!sin).then(|| x.ruta(&["style", "fillRef"]).and_then(|f| tema.color_dml(f))).flatten()),
+                borde: sp.and_then(|s| s.ruta(&["ln", "solidFill"])).and_then(|f| tema.color_dml(f)),
+                color: x
+                    .hijo("txBody")
+                    .and_then(|t| t.buscar("solidFill"))
+                    .and_then(|f| tema.color_dml(f))
+                    .or_else(|| x.ruta(&["style", "fontRef"]).and_then(|f| tema.color_dml(f)))
+                    .unwrap_or(0),
+            }
+        } else if a.hijo("cxnSp").is_some() {
+            continue;
+        } else if a.hijo("grpSp").is_some() {
+            Contenido::Otro("Grupo de formas".into())
+        } else {
+            Contenido::Otro("Objeto no compatible".into())
+        };
+        if let Contenido::Otro(t) = &contenido {
+            h.avisos.push(format!("{} no visible", t.to_lowercase()));
+        }
+        h.objetos.push(Objeto { ancla, contenido });
+    }
+    Ok(())
+}
+
+impl Libro {
+    /// Lee el libro. `avance` recibe una copia (barata) cuando ya se puede enseñar la hoja activa.
+    pub fn abrir(p: &Path, avance: &mut dyn FnMut(&Libro)) -> Result<Libro, Error> {
+        let mut q = Paquete::abrir(p)?;
+        let parte = q.principal()?;
+        let n = q.xml(&parte)?;
+        if !n.es("workbook") {
+            return Err(Error::Danado("no es un libro de Excel".into()));
+        }
+        let rels = q.relaciones(&parte);
+        let tema = q.tema(&rels);
+        let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
+        let mut l = Libro {
+            f1904: n.hijo("workbookPr").is_some_and(|w| matches!(w.atr("date1904"), Some("1" | "true"))),
+            ..Default::default()
+        };
+        let e = match de("styles").map(|s| q.xml(&s)) {
+            Some(Ok(x)) => Estilos::leer(&x, tema),
+            Some(Err(_)) => {
+                l.avisos.push("no se pudieron leer los estilos".into());
+                Estilos::basico(tema)
+            }
+            None => Estilos::basico(tema),
+        };
+        if e.desconocidos > 0 {
+            l.avisos.push("formato de número no reconocido".into());
+        }
+        if let Some(s) = de("sharedStrings") {
+            match leer_textos(&mut q, &s, &e) {
+                Ok(t) => l.textos = Arc::new(t),
+                Err(Error::Grande) => return Err(Error::Grande),
+                Err(_) => l.avisos.push("no se pudieron leer todos los textos".into()),
+            }
+        }
+        l.estilos = Arc::new(e);
+        if q.nombres().any(|n| n.ends_with("vbaproject.bin")) {
+            l.avisos.push("las macros no se ejecutan".into());
+        }
+        let mut partes = vec![];
+        for s in n.hijo("sheets").map(|s| s.hijos.as_slice()).unwrap_or(&[]) {
+            let Some(r) = s.rel("id").and_then(|i| rels.get(i)) else { continue };
+            l.hojas.push(Arc::new(Hoja {
+                nombre: s.atr("name").unwrap_or("Hoja").into(),
+                oculta: matches!(s.atr("state"), Some("hidden" | "veryHidden")),
+                ..Default::default()
+            }));
+            partes.push(r.destino.clone());
+        }
+        if partes.is_empty() {
+            return Err(Error::Danado("el libro no tiene hojas".into()));
+        }
+        l.activa = n.ruta(&["bookViews", "workbookView"]).and_then(|v| v.num("activeTab")).unwrap_or(0);
+        if l.hojas.get(l.activa).is_none_or(|h| h.oculta) {
+            l.activa = l.hojas.iter().position(|h| !h.oculta).unwrap_or(0);
+        }
+        let mut orden: Vec<usize> = (0..partes.len()).collect();
+        orden.swap(0, l.activa);
+        for (k, i) in orden.into_iter().enumerate() {
+            let parte = &partes[i];
+            let mut h = (*l.hojas[i]).clone();
+            let lec = Lectura { e: &l.estilos, f1904: l.f1904, n_textos: l.textos.fin.len(), rels: q.relaciones(parte) };
+            match lec.hoja(&mut q, parte, &mut h) {
+                Ok(()) => {}
+                Err(Error::Grande) => h.avisos.push("hoja demasiado grande: se muestra incompleta".into()),
+                Err(e) => h.avisos.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
+            }
+            h.cargada = true;
+            l.hojas[i] = Arc::new(h);
+            if k == 0 && partes.len() > 1 {
+                avance(&l);
+            }
+        }
+        Ok(l)
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::io::Write;
+
+    fn libro(hoja: &str, extra: &[(&str, &str)], wb: &str) -> Libro {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        let p = std::env::temp_dir().join(format!("oficina-hoja-{}-{}.xlsx", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
+        let t = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let mut pon = |n: &str, s: &str| {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(s.as_bytes()).unwrap();
+        };
+        pon("_rels/.rels", &format!("<Relationships><Relationship Id='a' Type='{t}/officeDocument' Target='/xl/workbook.xml'/></Relationships>"));
+        pon("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id='h' Type='{t}/worksheet' Target='worksheets/h.xml'/><Relationship Id='s' Type='{t}/styles' Target='/xl/styles.xml'/><Relationship Id='t' Type='{t}/sharedStrings' Target='s.xml'/></Relationships>"));
+        pon("xl/workbook.xml", &format!("<workbook>{wb}<sheets><sheet name='Uno' r:id='h'/></sheets></workbook>"));
+        pon("xl/worksheets/h.xml", &format!("<worksheet>{hoja}</worksheet>"));
+        for (n, s) in extra {
+            pon(n, s);
+        }
+        z.finish().unwrap();
+        let l = Libro::abrir(&p, &mut |_| {}).unwrap();
+        std::fs::remove_file(p).unwrap();
+        l
+    }
+    const ESTILOS: &str = "<styleSheet><numFmts><numFmt numFmtId='170' formatCode='0.0'/></numFmts><fonts><font/><font><b/><sz val='20'/></font></fonts><fills><fill/><fill><patternFill patternType='solid'><fgColor rgb='FFFF0000'/></patternFill></fill></fills><cellXfs><xf/><xf numFmtId='14' fillId='1'/><xf numFmtId='170' fontId='1'/></cellXfs><dxfs><dxf><fill><patternFill><bgColor rgb='FF00FF00'/></patternFill></fill></dxf></dxfs></styleSheet>";
+
+    #[test]
+    fn celdas_sin_referencia() {
+        let l = libro("<sheetData><row><c><v>1</v></c><c><v>2</v></c></row><row><c t='inlineStr'><is><t>x</t></is></c></row></sheetData>", &[], "");
+        let h = &l.hojas[0];
+        assert_eq!((l.visible(h, 0, 1), l.visible(h, 1, 0)), ("2".into(), "x".into()));
+    }
+    #[test]
+    fn hoja_dispersa_no_agota_memoria() {
+        let l = libro("<cols><col min='1' max='16384' width='10' style='1'/></cols><sheetData><row r='1048576'><c r='XFD1048576'><v>7</v></c></row></sheetData>", &[("xl/styles.xml", ESTILOS)], "");
+        let h = &l.hojas[0];
+        assert_eq!(h.num_celdas(), 1);
+        assert_eq!(l.visible(h, 1_048_575, 16_383), "7");
+        assert_eq!(h.estilo(5, 5), 1);
+        assert_eq!(h.ancho.tam(9), 70.);
+    }
+    #[test]
+    fn desorden_y_repetidas() {
+        let l = libro("<sheetData><row r='3'><c r='B3'><v>3</v></c><c r='A3'><v>1</v></c></row><row r='1'><c r='A1'><v>9</v></c></row></sheetData>", &[], "");
+        let h = &l.hojas[0];
+        assert_eq!((l.visible(h, 0, 0), l.visible(h, 2, 0), l.visible(h, 2, 1)), ("9".into(), "1".into(), "3".into()));
+    }
+    #[test]
+    fn estilos_textos_fechas() {
+        let l = libro(
+            "<sheetData><row r='1'><c r='A1' s='1'><v>0</v></c><c r='B1' t='s'><v>1</v></c><c r='C1' t='b'><v>1</v></c><c r='D1' t='e'><v>#N/A</v></c><c r='E1' s='2'><v>2.25</v></c></row></sheetData>",
+            &[("xl/styles.xml", ESTILOS), ("xl/s.xml", "<sst><si><t>a</t></si><si><r><t>ne</t></r><r><rPr><b/></rPr><t>gro</t></r><rPh><t>no</t></rPh></si></sst>")],
+            "<workbookPr date1904='1'/>",
+        );
+        let h = &l.hojas[0];
+        let v: Vec<_> = (0..5).map(|c| l.visible(h, 0, c)).collect();
+        assert_eq!(v, ["01/01/1904", "negro", "VERDADERO", "#N/D", "2,3"]);
+        assert_eq!(l.ricos(h.celda(0, 1).unwrap()).unwrap()[1].ini, 2);
+        assert_eq!(l.estilos.estilo(1).relleno, Some(0xFF0000));
+        assert!(h.alto.tam(0) > 30.);
+    }
+    #[test]
+    fn formulas() {
+        let l = libro("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c></row></sheetData>", &[], "");
+        let h = &l.hojas[0];
+        assert_eq!(l.editable(h, 1, 0), "=SUMA(B2;$C$1)");
+        assert_eq!(l.visible(h, 1, 1), "=1,5+A1");
+        assert_eq!(h.avisos.len(), 1);
+    }
+    #[test]
+    fn condicional_y_combinadas() {
+        let cf = "<conditionalFormatting sqref='A1:A4'><cfRule type='cellIs' operator='greaterThan' dxfId='0' priority='1'><formula>2</formula></cfRule></conditionalFormatting>\
+        <conditionalFormatting sqref='B1:B4'><cfRule type='expression' dxfId='0' priority='2'><formula>AND($A1&lt;3,MOD(ROW(),2)=0)</formula></cfRule></conditionalFormatting>\
+        <conditionalFormatting sqref='C1:C4'><cfRule type='colorScale' priority='3'><colorScale><cfvo type='min'/><cfvo type='max'/><color rgb='FF000000'/><color rgb='FFFFFFFF'/></colorScale></cfRule></conditionalFormatting>\
+        <conditionalFormatting sqref='D1'><cfRule type='iconSet' priority='4'/></conditionalFormatting>";
+        let filas: String = (1..=4).map(|i| format!("<row r='{i}'><c r='A{i}'><v>{i}</v></c><c r='C{i}'><v>{i}</v></c></row>")).collect();
+        let l = libro(&format!("<sheetData>{filas}</sheetData><mergeCells><mergeCell ref='E1:F2'/></mergeCells>{cf}"), &[("xl/styles.xml", ESTILOS)], "");
+        let h = &l.hojas[0];
+        let r = |f, c| condicional::efecto(&l, h, f, c).and_then(|e| e.dif.relleno);
+        assert_eq!((0..4).map(|f| r(f, 0)).collect::<Vec<_>>(), [None, None, Some(0xFF00), Some(0xFF00)]);
+        assert_eq!((0..4).map(|f| r(f, 1)).collect::<Vec<_>>(), [None, Some(0xFF00), None, None]);
+        assert_eq!((r(0, 2), r(3, 2)), (Some(0), Some(0xFFFFFF)));
+        assert_eq!(h.combinada(1, 5), Rango::leer("E1:F2"));
+        assert_eq!(h.avisos, ["iconos de formato condicional no visibles"]);
+    }
+    #[test]
+    fn iso() {
+        assert_eq!(fecha_iso("2023-03-15T12:00:00", false), Some(45000.5));
+        assert_eq!(fecha_iso("1900-01-01", false), Some(1.));
+    }
+    #[test]
+    fn escapes_de_excel() {
+        let mut s = "a_x000D__x000A_b_x1".to_string();
+        escapes(&mut s);
+        assert_eq!(s, "a\nb_x1");
+    }
+}
