@@ -163,7 +163,7 @@ impl VistaWord {
             l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
             l.meter_recorte(dx, dy, w * e, h * e);
             p.pintar(l, &g.ordenes, k * e, dx, dy);
-            let mut velos = vec![];
+            let mut velos: Vec<Orden> = g.comentarios.iter().map(|c| Orden::Velo { x: c.caja[0], y: c.caja[1], w: c.caja[2], h: c.caja[3], color: 0xFFC400, alfa: 0.25 }).collect();
             let mut marca = |t: &TextoPag, a: usize, b: usize, color, alfa| {
                 let (xa, xb) = (edicion::x_de(t, a), edicion::x_de(t, b));
                 velos.push(Orden::Velo { x: t.x + xa, y: t.y, w: (xb - xa).max(0.), h: t.h, color, alfa });
@@ -317,6 +317,10 @@ impl VistaWord {
             }
         }
         s
+    }
+    pub fn comentario_en(&self, x: f32, y: f32) -> Option<String> {
+        let (i, x, y) = self.en_pagina(x, y)?;
+        self.paginas[i].comentarios.iter().find(|e| crate::dentro(e.caja, x, y)).map(|e| e.destino.to_string())
     }
     pub fn enlace_en(&self, x: f32, y: f32) -> Option<String> {
         let (i, x, y) = self.en_pagina(x, y)?;

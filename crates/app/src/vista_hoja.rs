@@ -595,6 +595,11 @@ impl VistaHoja {
         if papel {
             return;
         }
+        for (p, _) in h.comentarios.range((vis.f0, 0)..=(vis.f1, u32::MAX)).filter(|x| x.0.1 >= vis.c0 && x.0.1 <= vis.c1) {
+            let b = caja(&en_comb(p.0, p.1).unwrap_or(Rango::una(p.0, p.1)));
+            let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
+            o.push(Orden::Poligono { puntos: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
+        }
         if let Some(g) = h.filtro.as_ref().filter(|g| g.rango.f0 >= vis.f0 && g.rango.f0 <= vis.f1) {
             for c in g.rango.c0.max(vis.c0)..=g.rango.c1.min(vis.c1) {
                 let b = caja(&en_comb(g.rango.f0, c).unwrap_or(Rango::una(g.rango.f0, c)));
@@ -974,6 +979,12 @@ impl VistaHoja {
                 s.cur.0 = f;
             }
         }
+    }
+    pub fn comentario_en(&self, x: f32, y: f32) -> Option<String> {
+        let h = self.hoja().filter(|h| !h.comentarios.is_empty())?;
+        let (Some(f), Some(c)) = self.donde(x, y)? else { return None };
+        let p = h.combinada(f, c).map_or((f, c), |r| (r.f0, r.c0));
+        h.comentarios.get(&p).cloned()
     }
     pub fn enlace_en(&self, x: f32, y: f32) -> Option<String> {
         if !dentro(self.area, x, y) {

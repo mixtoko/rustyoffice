@@ -101,7 +101,7 @@ pub enum Cambio {
 fn depende(e: &Elem) -> bool {
     matches!(
         e.local(),
-        "fldChar" | "instrText" | "fldSimple" | "footnoteReference" | "endnoteReference" | "footnoteRef" | "endnoteRef" | "drawing" | "pict" | "object" | "sectPr" | "AlternateContent" | "sdt" | "oMath" | "oMathPara" | "del" | "moveFrom"
+        "fldChar" | "instrText" | "fldSimple" | "footnoteReference" | "endnoteReference" | "footnoteRef" | "endnoteRef" | "drawing" | "pict" | "object" | "sectPr" | "AlternateContent" | "sdt" | "oMath" | "oMathPara" | "del" | "moveFrom" | "commentRangeStart" | "commentRangeEnd"
     ) || e.elems().any(depende)
 }
 

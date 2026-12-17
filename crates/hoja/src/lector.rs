@@ -390,6 +390,43 @@ impl Lectura<'_> {
         }
     }
 
+    fn comentarios(&self, p: &mut Paquete, h: &mut Hoja) {
+        let mut hilos: std::collections::BTreeMap<(u32, u32), String> = Default::default();
+        let recortar = |s: &str| s.trim().chars().take(4000).collect::<String>();
+        for r in self.rels.values().filter(|r| r.tipo == "comments") {
+            let Ok(n) = p.xml(&r.destino) else { continue };
+            let autores: Vec<&str> = n.hijo("authors").iter().flat_map(|a| a.todos("author")).map(|a| a.texto.trim()).collect();
+            for c in n.hijo("commentList").iter().flat_map(|l| l.todos("comment")).take(100_000) {
+                let Some(q) = c.atr("ref").and_then(referencia) else { continue };
+                let mut t = String::new();
+                c.recorrer(&mut |x| if x.es("t") { t.push_str(&x.texto) });
+                let autor = c.num::<usize>("authorId").and_then(|i| autores.get(i)).copied().unwrap_or("");
+                // Excel suele repetir el autor al principio del texto.
+                if !autor.is_empty() && !t.trim_start().starts_with(autor) && !autor.starts_with("tc=") {
+                    t = format!("{autor}:\n{t}");
+                }
+                h.comentarios.insert(q, recortar(&t));
+            }
+        }
+        // Los comentarios modernos traen además una copia antigua con un texto de relleno.
+        let personas: std::collections::HashMap<String, String> = match self.rels.values().any(|r| r.tipo == "threadedComment") {
+            true => p.xml("xl/persons/person.xml").ok().iter().flat_map(|n| n.todos("person")).filter_map(|x| Some((x.atr("id")?.to_string(), x.atr("displayName")?.to_string()))).collect(),
+            false => Default::default(),
+        };
+        for r in self.rels.values().filter(|r| r.tipo == "threadedComment") {
+            let Ok(n) = p.xml(&r.destino) else { continue };
+            for c in n.todos("threadedComment").take(100_000) {
+                let (Some(q), Some(t)) = (c.atr("ref").and_then(referencia), c.hijo("text")) else { continue };
+                let quien = c.atr("personId").and_then(|i| personas.get(i)).map(|n| format!("{n}:\n")).unwrap_or_default();
+                let e = hilos.entry(q).or_default();
+                if !e.is_empty() {
+                    e.push_str("\n\n");
+                }
+                e.push_str(&format!("{quien}{}", recortar(&t.texto)));
+            }
+        }
+        h.comentarios.extend(hilos);
+    }
     fn hoja(&self, p: &mut Paquete, parte: &str, h: &mut Hoja) -> Result<(), Error> {
         let mut dibujo = None;
         let mut tablas = vec![];
@@ -559,9 +596,7 @@ impl Lectura<'_> {
             Ok(())
         })?;
         condicional::ordenar(&mut h.condicional);
-        if self.rels.values().any(|r| r.tipo == "comments" || r.tipo == "threadedComment") {
-            h.avisos.push("comentarios no visibles".into());
-        }
+        self.comentarios(p, h);
         if self.rels.values().any(|r| r.tipo == "pivotTable") {
             h.avisos.push("tabla dinámica mostrada con sus últimos valores".into());
             for r in self.rels.values().filter(|r| r.tipo == "pivotTable") {

@@ -267,6 +267,8 @@ pub struct Hoja {
     pub combinadas: Vec<Rango>,
     pub condicional: Vec<condicional::Regla>,
     pub enlaces: Vec<Enlace>,
+    /// Comentarios por celda, en orden.
+    pub comentarios: std::collections::BTreeMap<(u32, u32), String>,
     pub objetos: Vec<Objeto>,
     pub tablas: Vec<Tabla>,
     /// Filas y columnas inmovilizadas.
@@ -309,6 +311,7 @@ impl Default for Hoja {
             combinadas: vec![],
             condicional: vec![],
             enlaces: vec![],
+            comentarios: Default::default(),
             objetos: vec![],
             tablas: vec![],
             fijas: (0, 0),

@@ -530,10 +530,11 @@ impl Motor<'_> {
             if a.prop.tachado {
                 raya(base - a.sube - a.tam * 0.26, Patron::Continuo);
             }
-            if let Some(d) = a.prop.enlace.as_ref().filter(|_| w > 0.) {
-                match l.d.enlaces.last_mut() {
+            for (d, v) in [(&a.prop.enlace, &mut l.d.enlaces), (&a.prop.comentario, &mut l.d.comentarios)] {
+                let Some(d) = d.as_ref().filter(|_| w > 0.) else { continue };
+                match v.last_mut() {
                     Some(e) if e.destino == *d && (e.caja[0] + e.caja[2] - x).abs() < 1. => e.caja[2] = x + w - e.caja[0],
-                    _ => l.d.enlaces.push(EnlacePag { caja: [x, 0., w, alto], destino: d.clone() }),
+                    _ => v.push(EnlacePag { caja: [x, 0., w, alto], destino: d.clone() }),
                 }
             }
         }

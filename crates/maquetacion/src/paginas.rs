@@ -989,7 +989,7 @@ impl<'a> Motor<'a> {
         d.meter(p.delante, 0., 0.);
         d.ord.shrink_to_fit();
         d.textos.shrink_to_fit();
-        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces }
+        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios }
     }
 
     /// Cabecera o pie. Sus objetos flotantes se colocan respecto a la hoja, en `fondo`.

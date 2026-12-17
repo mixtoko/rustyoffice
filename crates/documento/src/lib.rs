@@ -38,6 +38,8 @@ pub struct PropC {
     pub oculto: bool,
     pub espaciado: f32,
     pub enlace: Option<Arc<str>>,
+    /// Comentarios que abarcan este texto, con su autor.
+    pub comentario: Option<Arc<str>>,
 }
 impl Default for PropC {
     fn default() -> Self {
@@ -57,6 +59,7 @@ impl Default for PropC {
             oculto: false,
             espaciado: 0.,
             enlace: None,
+            comentario: None,
         }
     }
 }

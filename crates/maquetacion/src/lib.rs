@@ -58,6 +58,8 @@ pub struct Pagina {
     pub ordenes: Vec<Orden>,
     pub textos: Vec<TextoPag>,
     pub enlaces: Vec<EnlacePag>,
+    /// Texto comentado; el destino es el comentario.
+    pub comentarios: Vec<EnlacePag>,
 }
 impl Pagina {
     pub fn texto(&self) -> String {
@@ -80,6 +82,7 @@ pub(crate) struct Dibujado {
     pub ord: Vec<Orden>,
     pub textos: Vec<TextoPag>,
     pub enlaces: Vec<EnlacePag>,
+    pub comentarios: Vec<EnlacePag>,
 }
 
 pub fn mover(o: &mut Orden, dx: f32, dy: f32) {
@@ -114,13 +117,14 @@ impl Dibujado {
             t.x += dx;
             t.y += dy;
         });
-        d.enlaces.iter_mut().for_each(|e| {
+        d.enlaces.iter_mut().chain(&mut d.comentarios).for_each(|e| {
             e.caja[0] += dx;
             e.caja[1] += dy;
         });
         self.ord.append(&mut d.ord);
         self.textos.append(&mut d.textos);
         self.enlaces.append(&mut d.enlaces);
+        self.comentarios.append(&mut d.comentarios);
     }
 }
 
