@@ -9,6 +9,7 @@ documento.workspace=true
 hoja.workspace=true
 maquetacion.workspace=true
 pdf.workspace=true
+presentacion.workspace=true
 winit={version="0.30",default-features=false,features=["wayland","wayland-dlopen","x11","rwh_06"]}
 softbuffer="0.4"
 smithay-clipboard="0.7"

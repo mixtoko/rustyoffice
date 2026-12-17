@@ -11,6 +11,7 @@ dibujo={path="crates/dibujo"}
 documento={path="crates/documento"}
 maquetacion={path="crates/maquetacion"}
 pdf={path="crates/pdf"}
+presentacion={path="crates/presentacion"}
 zip={version="9",default-features=false,features=["deflate"]}
 [profile.release]
 lto="fat"

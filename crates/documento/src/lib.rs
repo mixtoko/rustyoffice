@@ -395,7 +395,7 @@ pub struct Documento {
 }
 
 pub use lector::Imagenes;
-pub use numeracion::numero;
+pub use numeracion::{numero, simbolo};
 
 /// Recorre todos los párrafos de unos bloques, también dentro de tablas y cajas.
 pub fn parrafos<'a>(b: &'a [Bloque], f: &mut dyn FnMut(&'a Parrafo)) {

@@ -2,6 +2,7 @@
 mod archivo;
 mod barra;
 mod hoja;
+mod laminas;
 mod papel;
 mod word;
 use crate::campo::Campo;
@@ -23,6 +24,7 @@ pub enum Evento {
     Abrir(Vec<PathBuf>),
     Libro(u64, Libro),
     Word(u64, Vec<Pagina>),
+    Laminas(u64, presentacion::Presentacion),
     /// Lectura terminada, con sus avisos.
     Listo(u64, Vec<String>),
     Fallo(u64, String),
@@ -49,6 +51,8 @@ pub enum Orden2 {
     GuardarComo { id: u64, nombre: String, carpeta: Option<PathBuf>, pdf: bool },
     /// Elegir una imagen para la pestaña.
     Imagen(u64),
+    /// Entrar o salir de la pantalla completa.
+    Completa(bool),
     Salir,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -149,6 +153,9 @@ enum Accion {
     GuardarComo,
     GuardarY(Tras),
     NoGuardar(Tras),
+    Presentar,
+    PresentarAqui,
+    Notas,
     Sobrescribir,
     Cancelado,
     ExportarPdf,
@@ -277,6 +284,8 @@ pub struct App {
     destino: Option<String>,
     ver_avisos: bool,
     soltando: bool,
+    pase: Option<laminas::Pase>,
+    ver_notas: bool,
     primera_hoja: usize,
     resumen: Option<((u64, usize, ::hoja::Rango), Option<String>)>,
     /// Escala a la que está preparada la interfaz.
@@ -295,6 +304,7 @@ pub enum Clase {
     Hoja,
     Csv,
     Word,
+    Diapositivas,
     Ajena,
     Desconocida,
 }
@@ -303,6 +313,7 @@ pub fn clase(p: &Path) -> Clase {
     match ext.as_str() {
         "xlsx" | "xlsm" | "xltx" | "xltm" => return Clase::Hoja,
         "docx" | "docm" | "dotx" | "dotm" => return Clase::Word,
+        "pptx" | "pptm" | "ppsx" | "ppsm" | "potx" | "potm" => return Clase::Diapositivas,
         "csv" | "tsv" => return Clase::Csv,
         _ => {}
     }
@@ -314,9 +325,12 @@ pub fn clase(p: &Path) -> Clase {
         if q.existe("word/document.xml") {
             return Clase::Word;
         }
+        if q.existe("ppt/presentation.xml") {
+            return Clase::Diapositivas;
+        }
     }
     match ext.as_str() {
-        "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "pptx" | "pptm" | "ppsx" | "ppsm" | "potx" | "ppt" | "pps"
+        "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "ppt" | "pps"
         | "rtf" | "fodt" | "fods" | "fodp" => Clase::Ajena,
         _ => Clase::Desconocida,
     }
@@ -370,6 +384,17 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
             emisor(Evento::Word(id, p));
             Ok(Some(avisos))
         }
+        Clase::Diapositivas => {
+            let mut f = Fuentes::default();
+            let mut p = presentacion::abrir(ruta, &mut f, &mut |p| emisor(Evento::Word(id, p))).map_err(e)?;
+            if p.paginas.is_empty() {
+                return Err("La presentación no tiene diapositivas.".into());
+            }
+            let mut avisos = std::mem::take(&mut p.avisos);
+            poner_fuentes(&mut avisos, &f);
+            emisor(Evento::Laminas(id, p));
+            Ok(Some(avisos))
+        }
         Clase::Ajena => Ok(None),
         Clase::Desconocida => Err("Este tipo de archivo no se puede abrir.".into()),
     }
@@ -408,6 +433,8 @@ impl App {
             destino: None,
             ver_avisos: false,
             soltando: false,
+            pase: None,
+            ver_notas: false,
             primera_hoja: 0,
             resumen: None,
             e: 1.,
@@ -563,6 +590,10 @@ impl App {
                     v => *v = Vista::Word(Box::new(VistaWord::nueva(p))),
                 }
             }
+            Evento::Laminas(id, p) => {
+                let i = de(&mut self.pestanas, id)?;
+                self.poner_laminas(i, p);
+            }
             Evento::Listo(id, a) => {
                 let Some(i) = de(&mut self.pestanas, id) else { return None };
                 let mut vistos = std::collections::HashSet::new();
@@ -628,9 +659,15 @@ impl App {
         self.zonas.clear();
         let mut l = Lienzo::nuevo(px, w, h);
         self.escritos.clear();
+        if self.pase.is_some() {
+            if self.pintar_pase(&mut l, w, h, e) {
+                return;
+            }
+            self.pase = None;
+        }
         let mut y = ALTO_PEST + ALTO_BARRA;
         let es_hoja = matches!(self.vista(), Some(Vista::Hoja(_)));
-        let con_formato = es_hoja || matches!(self.vista(), Some(Vista::Word(_)));
+        let con_formato = es_hoja || matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none());
         if con_formato {
             y += barra::ALTO_FORMATO;
         }
@@ -655,6 +692,7 @@ impl App {
         let mut o = vec![];
         self.sobre_hoja(&mut o, t);
         self.centro(&mut o, t);
+        self.pintar_notas(&mut o, t);
         self.barras(&mut o, t);
         self.arriba(&mut o, aw, t);
         if con_formato {
@@ -776,8 +814,9 @@ impl App {
         x += self.boton(o, "Abrir", x, y, h, Accion::Abrir, t) + 2.;
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
+            let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
             if matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) {
-                x += self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) + 2.;
+                x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
             }
             if conv {
@@ -837,7 +876,7 @@ impl App {
         let [x, y, w, h] = self.contenido;
         let (cx, cy) = (x + w / 2., y + h / 2.);
         let (titulo, detalle, ver) = match self.vista() {
-            None => ("Abre un Word o un Excel".to_string(), "Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo".to_string(), false),
+            None => ("Abre un Word, un Excel o un PowerPoint".to_string(), "Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo".to_string(), false),
             Some(Vista::Cargando) => ("Abriendo…".into(), String::new(), false),
             Some(Vista::Error(e)) => ("No se ha podido abrir".into(), e.clone(), false),
             Some(Vista::Ajena(e)) => ("Sin vista propia".into(), e.clone(), true),
@@ -921,6 +960,10 @@ impl App {
             if matches!(self.vista(), Some(Vista::Word(_))) {
                 der -= self.ancho("Ajustar", TAM, false) + 20.;
                 self.boton(o, "Ajustar", der, y + 1., ALTO_PIE - 2., Accion::Ajustar, t);
+                if self.notas_actuales().is_some() {
+                    der -= self.ancho("Notas", TAM, false) + 20.;
+                    self.boton(o, "Notas", der, y + 1., ALTO_PIE - 2., Accion::Notas, t);
+                }
             }
         }
         let Some(p) = self.pestanas.get(self.actual) else { return };
@@ -940,7 +983,7 @@ impl App {
         }
         der -= 10.;
         let word = match self.vista() {
-            Some(Vista::Word(v)) => Some(format!("Página {} de {}", v.pagina_actual() + 1, v.paginas.len())),
+            Some(Vista::Word(v)) => Some(format!("{} {} de {}", if v.laminas.is_some() { "Diapositiva" } else { "Página" }, v.pagina_actual() + 1, v.paginas.len())),
             _ => None,
         };
         if let Some(s) = word {
@@ -1260,6 +1303,9 @@ impl App {
             Accion::Cancelado => self.tras = Tras::Nada,
             Accion::ExportarPdf => return self.pedir_pdf(),
             Accion::Imprimir => self.imprimir(),
+            Accion::Presentar => return self.presentar(false),
+            Accion::PresentarAqui => return self.presentar(true),
+            Accion::Notas => self.ver_notas = !self.ver_notas,
             Accion::MenuArchivo
             | Accion::MenuEstilos
             | Accion::MenuFuentes
@@ -1329,6 +1375,9 @@ impl App {
 
     /// Devuelve si hay que volver a dibujar y qué cursor toca.
     pub fn mover(&mut self, x: f32, y: f32) -> (bool, Cursor) {
+        if self.pase.is_some() {
+            return (false, Cursor::Flecha);
+        }
         let antes = self.zona(self.raton.0, self.raton.1);
         self.raton = (x, y);
         let ahora = self.zona(x, y);
@@ -1414,6 +1463,9 @@ impl App {
         }
     }
     pub fn pulsar(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2> {
+        if self.pase.is_some() {
+            return self.mover_pase(1);
+        }
         self.raton = (x, y);
         self.pulsado = (x, y);
         let a = self.zona(x, y);
@@ -1540,6 +1592,10 @@ impl App {
         }
     }
     pub fn pulsar_derecho(&mut self, x: f32, y: f32) {
+        if self.pase.is_some() {
+            self.mover_pase(-1);
+            return;
+        }
         self.raton = (x, y);
         if self.pregunta.is_some() || !self.confirmar_celda(0, 0) {
             return;
@@ -1560,6 +1616,16 @@ impl App {
         }
     }
     pub fn rueda(&mut self, dx: f64, dy: f64, m: Mods) {
+        if self.pase.is_some() {
+            if dy != 0. {
+                // Con la rueda no se sale.
+                let fin = self.pase.as_ref().is_some_and(|p| p.al_final());
+                if dy < 0. || !fin {
+                    self.mover_pase(dy.signum() as i32);
+                }
+            }
+            return;
+        }
         if self.pregunta.is_some() || self.menu.is_some() {
             return;
         }
@@ -1612,6 +1678,9 @@ impl App {
     }
 
     pub fn tecla(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+        if self.pase.is_some() {
+            return self.tecla_pase(k);
+        }
         if let Some(p) = &self.pregunta {
             let a = match k {
                 Tecla::Intro => p.botones.first().map(|b| b.1),
@@ -1670,6 +1739,9 @@ impl App {
         }
         if self.editando() {
             return self.tecla_celda(k, m, texto);
+        }
+        if k == Tecla::F5 && self.es_presentacion() {
+            return self.presentar(m.mayus);
         }
         if k == Tecla::F5 {
             self.recargar();
@@ -1777,6 +1849,10 @@ impl App {
                 _ => {}
             },
             Some(Vista::Word(v)) => match k {
+                Tecla::RePag | Tecla::AvPag if v.laminas.is_some() => {
+                    let i = v.pagina_actual();
+                    v.ir_a_pagina(if k == Tecla::AvPag { i + 1 } else { i.saturating_sub(1) });
+                }
                 Tecla::Arr => v.desplazar(0., -50.),
                 Tecla::Aba => v.desplazar(0., 50.),
                 Tecla::Izq => v.desplazar(-50., 0.),
@@ -1918,7 +1994,7 @@ mod pruebas {
         b.abrir("a.docx", b"PK\x03\x04roto");
         assert!(matches!(b.app.vista(), Some(Vista::Error(_))));
         b.abrir("b.csv", b"a;b\n");
-        b.abrir("c.pptx", b"x");
+        b.abrir("c.odp", b"x");
         assert!(matches!(b.app.vista(), Some(Vista::Ajena(_))));
         b.abrir("d.zzz", b"x");
         b.app.abrir("/no/existe.xlsx".into());

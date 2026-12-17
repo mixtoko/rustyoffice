@@ -95,6 +95,10 @@ impl App {
         if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) || p.leyendo {
             return None;
         }
+        if self.es_presentacion() {
+            return self.pedir_pdf();
+        }
+        let p = &self.pestanas[self.actual];
         let (nombre, carpeta) = sugerencia(p);
         Some(Orden2::GuardarComo { id: p.id, nombre, carpeta, pdf: false })
     }

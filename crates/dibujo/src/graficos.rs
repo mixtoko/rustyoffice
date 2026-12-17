@@ -138,12 +138,29 @@ fn apilar(g: &Grupo, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
 }
 
 pub fn dibujar(g: &Grafico, x: f32, y: f32, w: f32, h: f32, f: &mut Fuentes) -> Vec<Orden> {
+    let mut o = dibujar_gris(g, x, y, w, h, f);
+    if let Some(c) = g.texto {
+        for q in &mut o {
+            if let Orden::Texto { color, .. } = q {
+                if *color == GRIS {
+                    *color = c;
+                }
+            }
+        }
+    }
+    o
+}
+fn dibujar_gris(g: &Grafico, x: f32, y: f32, w: f32, h: f32, f: &mut Fuentes) -> Vec<Orden> {
     let (c, n) = (f.buscar("Carlito", false, false), f.buscar("Carlito", true, false));
     let t = (w.min(h) / 22.).clamp(7., 12.);
     let mut d = D { o: vec![], f, c, n, t };
     d.o.push(Orden::Recorte { x, y, w: w + 1., h: h + 1. });
-    d.o.push(Orden::Rect { x, y, w, h, color: 0xFFFFFF });
-    d.o.extend(crate::marco(x, y, w, h, 1., REJA));
+    if !g.transparente {
+        d.o.push(Orden::Rect { x, y, w, h, color: 0xFFFFFF });
+    }
+    if !g.transparente {
+        d.o.extend(crate::marco(x, y, w, h, 1., REJA));
+    }
     let m = t * 0.8;
     let mut a = Area { x: x + m, y: y + m, w: w - 2. * m, h: h - 2. * m };
     let unico = g.grupos.len() == 1 && g.grupos[0].series.len() == 1;

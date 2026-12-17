@@ -99,7 +99,8 @@ fn tema_del_sistema() -> Option<bool> {
 }
 
 const AYUDA: &str = "Uso: oficina [archivo...]
-Abre documentos de Word (.docx) y Excel (.xlsx, .csv).
+Abre y edita documentos de Word (.docx) y Excel (.xlsx, .csv), y enseña
+presentaciones de PowerPoint (.pptx).
 
   --captura ARCHIVO SALIDA.png [--tam ANxAL] [--escala E] [--zoom Z] [--hoja N]
             [--baja PX] [--buscar TEXTO] [--oscuro]
@@ -145,6 +146,9 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
                     "Fin" => Tecla::Fin,
                     "Borrar" => Tecla::Borrar,
                     "Supr" => Tecla::Supr,
+                    "F5" => Tecla::F5,
+                    "AvPag" => Tecla::AvPag,
+                    "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
                 };
                 app.tecla(t, Mods { ctrl, mayus, ..n }, None);

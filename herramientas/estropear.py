@@ -45,10 +45,12 @@ def uno(i):
     r=random.Random(f'{SEM}-{i}'); f=r.choice(F); q=f'{D}/{i}{os.path.splitext(f)[1]}'
     open(q,'wb').write(mutar(f,r))
     try:
-        x=subprocess.run([B,'--captura',q,f'{D}/{i}.png','--baja',str(r.choice([0,500,50000])),'--zoom',r.choice(['1','0.3','3'])],capture_output=True,text=True,timeout=20,preexec_fn=lim)
+        # Con PDF=1 se prueba la exportación en vez del dibujo.
+        o=['--pdf',q,f'{D}/{i}.png'] if os.environ.get('PDF') else ['--captura',q,f'{D}/{i}.png','--baja',str(r.choice([0,500,50000])),'--zoom',r.choice(['1','0.3','3'])]
+        x=subprocess.run([B,*o],capture_output=True,text=True,timeout=20,preexec_fn=lim)
         e=x.stderr
         m=re.search(r"panicked at ([^\n]+)\n([^\n]*)",e)
-        res=('PANICO '+m[1]+' '+m[2][:90]) if m else (f'SALIDA {x.returncode} {e[-200:]}' if x.returncode else ('error' if 'error:' in x.stdout else 'ok'))
+        res=('PANICO '+m[1]+' '+m[2][:90]) if m else ('error' if x.returncode==1 and e.startswith('oficina: ') and os.environ.get('PDF') else f'SALIDA {x.returncode} {e[-200:]}' if x.returncode else ('error' if 'error:' in x.stdout else 'ok'))
     except subprocess.TimeoutExpired: res='COLGADO'
     if os.path.exists(f'{D}/{i}.png'): os.unlink(f'{D}/{i}.png')
     if res in('ok','error'): os.unlink(q)
