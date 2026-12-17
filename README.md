@@ -1,36 +1,51 @@
 # Oficina
 
-Visor rápido de Word y Excel para Linux, escrito en Rust. Primera fase de una suite propia: de momento **solo lee**, nunca modifica los archivos.
+Suite ofimática ligera para Linux, escrita en Rust: abre y edita Word y Excel, enseña PowerPoint y exporta a PDF. Arranca en décimas de segundo y, parada, no gasta CPU.
 
-## Uso
-`./instalar.sh` instala en `~/.local` sin root (`--quitar` lo desinstala). No cambia los programas predeterminados: aparece en "Abrir con".
+## Instalar
+`./instalar.sh` la pone en `~/.local` sin root, y también la actualiza (`--quitar` la desinstala). No cambia los programas predeterminados: aparece en "Abrir con".
 
+## Qué hace
+| | Ver | Editar |
+|---|---|---|
+| Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional, comentarios, filtros | valores, 149 funciones con recálculo, formato, filas y columnas, hojas, combinar, inmovilizar, ordenar, filtrar, rellenar |
+| Word (`.docx`, `.docm`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página |
+| PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
+
+Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor de PDF.
+
+**Guardar no pierde nada.** Lo que Oficina no entiende se conserva tal cual. Antes de sustituir el archivo se comprueba la copia nueva volviéndola a leer, y se cambia de una vez. Si otro programa modificó el archivo mientras tanto, pregunta.
+
+## Atajos
 | Atajo | Acción |
 |---|---|
 | Ctrl+O, arrastrar o `oficina archivo...` | Abrir (siempre en la misma ventana) |
-| Ctrl+F, Intro, Mayús+Intro, Esc | Buscar, siguiente, anterior, cerrar |
-| Ctrl+C, Ctrl+A | Copiar, seleccionar todo |
+| Ctrl+S, Ctrl+Mayús+S, Ctrl+P | Guardar, guardar como, imprimir |
+| Ctrl+Z, Ctrl+Y | Deshacer, rehacer |
+| Ctrl+F, Ctrl+H | Buscar, reemplazar |
+| Ctrl+N o B, Ctrl+K o I, Ctrl+U, Ctrl+5 | Negrita, cursiva, subrayado, tachado |
 | Ctrl+rueda, Ctrl + / - / 0 | Zoom |
-| F5 | Volver a leer el archivo (también se relee solo si ha cambiado al volver a la ventana) |
+| F5 | Volver a leer el archivo; en PowerPoint, presentar (Mayús+F5 desde aquí, Esc sale) |
 | Ctrl+Tab, Ctrl+W, Ctrl+Q | Cambiar pestaña, cerrarla, salir |
-| Ctrl+AvPág / RePág, Ctrl+flechas | Cambiar de hoja, saltar por los datos (Excel) |
-
-"Ver con LibreOffice" convierte una copia a PDF, con las macros desactivadas, y la abre en el visor de PDF. Es la salida para lo que no se vea bien y para `.doc`, `.xls`, `.odt`, `.ods` y `.pptx`, que aún no tienen vista propia.
+| F2, Alt+=, Ctrl+Mayús+L | Excel: editar celda, autosuma, filtro |
+| Ctrl+AvPág / RePág, Ctrl+flechas | Excel: cambiar de hoja, saltar por los datos |
 
 ## Qué no hace
-Lo que falta se avisa abajo a la derecha, en "Avisos".
-- No edita, no imprime y no abre archivos con contraseña.
-- **Fuentes:** incluye equivalentes de Calibri y Cambria. Las demás que falten se sustituyen, y entonces los cortes de línea y de página no coinciden con Word.
-- **Excel:** enseña los resultados guardados, no recalcula. Si una fórmula no trae resultado, calcula las funciones habituales; ante la duda (matriciales, otras hojas, columnas enteras) enseña la fórmula. Sin minigráficos, flechas, controles, iconos condicionales, comentarios, tablas dinámicas interactivas ni gráficos 3D, combinados con eje secundario o de tendencia.
-- **Word:** sin ecuaciones con formato, SmartArt, comentarios, WordArt ni formas antiguas sin texto. El control de cambios se ve como aceptado. Las imágenes EMF y WMF salen como un recuadro.
-- **Escritorio:** pensado para Wayland. En X11 copiar necesita `xclip`, y no se puede pegar en el buscador.
+Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver con LibreOffice" es la salida para eso y para `.doc`, `.xls`, `.ppt`, `.odt`, `.ods` y `.odp`.
+- No abre archivos con contraseña ni ejecuta macros (las conserva).
+- **Fuentes:** incluye equivalentes de Calibri y Cambria. Las demás que falten se sustituyen, y entonces los cortes de línea y de página no coinciden con Office.
+- **Excel:** no se editan hojas protegidas, tablas dinámicas, cabeceras de tablas ni fórmulas matriciales de varias celdas. Los filtros de las tablas y los especiales (por color, por condición) se respetan, pero no se cambian. Sin minigráficos ni iconos condicionales; los gráficos 3D salen en plano.
+- **Word:** los encabezados, pies y notas se ven pero no se editan. Sin ecuaciones con formato ni SmartArt. El control de cambios se ve como aceptado.
+- **PowerPoint:** sin animaciones, transiciones ni sombras.
+- **Escritorio:** pensado para Wayland. En X11 copiar necesita `xclip` y no se puede pegar.
 
 ## Piezas
-`ooxml` (ZIP, XML, temas, formatos) → `hoja` (Excel) y `documento` (Word) → `maquetacion` (páginas) → `dibujo` (CPU) → `app` (ventana).
+`ooxml` (ZIP, XML, temas, formatos) → `hoja`, `documento` y `presentacion` → `maquetacion` (páginas) → `dibujo` (CPU, sin GPU) y `pdf` → `app` (ventana).
 
 ## Comprobaciones
-- `cargo test`
-- `oficina --captura archivo salida.png` dibuja sin ventana.
+- `cargo test --workspace`
+- `oficina --captura archivo salida.png [--guion …]` dibuja sin ventana y pulsa teclas; `oficina --pdf entrada salida.pdf` exporta.
 - `herramientas/medir.sh` mide arranque, memoria y CPU en un compositor invisible (necesita weston).
-- `herramientas/comparar_hojas.py` y `comparar_word.py` comparan con LibreOffice y solo enseñan recuentos.
-- `herramientas/estropear.py` abre miles de archivos corruptos.
+- `herramientas/comparar_*.py` comparan con LibreOffice y solo enseñan recuentos.
+- `herramientas/estropear.py` abre miles de archivos corruptos (`PDF=1` los exporta).
+- `cargo run --release --example retocar -p maquetacion -- *.docx` comprueba que escribir recompone las páginas igual que desde cero.

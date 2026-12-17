@@ -29,7 +29,8 @@ install -Dm644 -t "$D/oficina/licencias" crates/dibujo/fuentes/LICENCIA-*
 # Ruta completa: ~/.local/bin puede no estar en el PATH del escritorio.
 TIPOS=$(sed -n 's/^MimeType=//p' instalacion/oficina.desktop | tr ';' ' ')
 declare -A ANTES
-if command -v xdg-mime >/dev/null && [ ! -f "$APP" ]; then
+# También al actualizar: puede haber tipos de archivo nuevos.
+if command -v xdg-mime >/dev/null; then
   for t in $TIPOS; do ANTES[$t]=$(xdg-mime query default "$t"); done
 fi
 sed "s|^Exec=oficina|Exec=\"$BIN\"|" instalacion/oficina.desktop > "$APP"

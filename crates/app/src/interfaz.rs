@@ -292,6 +292,8 @@ pub struct App {
     buscando: Option<Arc<AtomicBool>>,
     /// Dirección del enlace bajo el ratón.
     destino: Option<String>,
+    /// Comentario bajo el ratón, y dónde enseñarlo.
+    comentario: Option<(String, f32, f32)>,
     ver_avisos: bool,
     soltando: bool,
     pase: Option<laminas::Pase>,
@@ -442,6 +444,7 @@ impl App {
             num_busca: 0,
             buscando: None,
             destino: None,
+            comentario: None,
             ver_avisos: false,
             soltando: false,
             pase: None,
@@ -735,6 +738,7 @@ impl App {
             o.extend(dibujo::marco(0., y, aw, ah - y, 3., t.acento));
             self.rotulo(&mut o, "Suelta para abrir", aw / 2., y + (ah - y) / 2., 20., t.texto, true);
         }
+        self.pintar_comentario(&mut o, aw, ah, t);
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
@@ -1131,6 +1135,41 @@ impl App {
         }
     }
 
+    /// Texto en líneas que no pasan de un ancho.
+    fn lineas(&mut self, s: &str, w: f32, tam: f32, max: usize) -> Vec<String> {
+        let mut v = vec![];
+        for p in s.split('\n') {
+            let mut l = String::new();
+            for q in p.split(' ') {
+                let con = if l.is_empty() { q.to_string() } else { format!("{l} {q}") };
+                if !l.is_empty() && self.ancho(&con, tam, false) > w {
+                    v.push(std::mem::replace(&mut l, q.to_string()));
+                } else {
+                    l = con;
+                }
+                if v.len() >= max {
+                    v.push("…".into());
+                    return v;
+                }
+            }
+            v.push(l);
+        }
+        v
+    }
+    fn pintar_comentario(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
+        let Some((s, x, y)) = self.comentario.clone().filter(|_| self.menu.is_none() && self.filtro.is_none() && self.pregunta.is_none() && self.arrastre == Arrastre::No) else { return };
+        let v = self.lineas(&s, 300f32.min(aw - 40.), TAM, 18);
+        let w = v.iter().map(|l| self.ancho(l, TAM, false)).fold(0f32, f32::max).min(aw - 30.) + 20.;
+        let h = v.len() as f32 * 18. + 14.;
+        let x = (x + 14.).min(aw - w - 4.).max(2.);
+        let y = if y + 18. + h < ah { y + 18. } else { (y - h - 8.).max(2.) };
+        o.push(Orden::Velo { x: x + 2., y: y + 3., w, h, color: 0, alfa: 0.18 });
+        o.push(Orden::Rect { x, y, w, h, color: if self.oscuro { t.barra } else { 0xFFF8DC } });
+        o.extend(dibujo::marco(x, y, w, h, 1., if self.oscuro { t.linea } else { 0xD8C77A }));
+        for (i, l) in v.iter().enumerate() {
+            self.recortado(o, l, x + 10., y + 16. + i as f32 * 18., w - 14., TAM, t.texto);
+        }
+    }
     fn lista_avisos(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(p) = self.pestanas.get(self.actual) else { return };
         let mut v: Vec<String> = p.avisos.iter().take(14).cloned().collect();
@@ -1465,8 +1504,18 @@ impl App {
             // Sin controles ni marcas de dirección, que pueden disfrazarlo.
             d.chars().filter(|c| !c.is_control() && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}')).take(500).collect::<String>()
         });
-        let cambia = destino != self.destino;
+        let nota = match self.vista() {
+            _ if ahora.is_some() || !dentro(self.contenido, x, y) => None,
+            Some(Vista::Hoja(v)) => v.comentario_en(x, y),
+            Some(Vista::Word(v)) => v.comentario_en(x, y),
+            _ => None,
+        };
+        let cambia = destino != self.destino || nota != self.comentario.as_ref().map(|c| c.0.clone());
         self.destino = destino;
+        // Se queda donde apareció mientras sea el mismo.
+        if nota != self.comentario.as_ref().map(|c| c.0.clone()) {
+            self.comentario = nota.map(|n| (n, x, y));
+        }
         (antes != ahora || cambia, c)
     }
     fn enlace_en(&self, x: f32, y: f32) -> Option<String> {

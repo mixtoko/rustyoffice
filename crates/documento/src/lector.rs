@@ -75,6 +75,9 @@ struct Lec<'a> {
     cuenta_notas: [i64; 2],
     formato_notas: [String; 2],
     marca_nota: Option<String>,
+    comentarios: HashMap<String, String>,
+    /// Los que abarcan lo que se lee.
+    abiertos: Vec<String>,
     imagenes: Imagenes,
     avisos: BTreeSet<String>,
     prof: usize,
@@ -270,6 +273,8 @@ impl Lec<'_> {
         for x in &n.hijos {
             match &*x.nombre {
                 "r" => self.tirada(x, base, enlace, v),
+                "commentRangeStart" => self.abiertos.extend(x.atr("id").filter(|i| self.comentarios.contains_key(*i)).map(String::from)),
+                "commentRangeEnd" => self.abiertos.retain(|i| Some(i.as_str()) != x.atr("id")),
                 "hyperlink" => {
                     let d: Option<Arc<str>> = x
                         .rel("id")
@@ -328,6 +333,10 @@ impl Lec<'_> {
                 self.e.caracter(&mut c, s);
             }
             self.e.aplicar_c(&mut c, r);
+        }
+        if !self.abiertos.is_empty() {
+            let t: Vec<&str> = self.abiertos.iter().filter_map(|i| self.comentarios.get(i)).map(String::as_str).collect();
+            c.comentario = Some(t.join("\n\n").into());
         }
         c.enlace = enlace.cloned().or_else(|| self.campos.iter().rev().find_map(|k| k.enlace.clone()));
         let c = Arc::new(c);
@@ -1162,8 +1171,18 @@ impl Documento {
                 }
             }
         }
-        if de("comments").and_then(|c| q.xml(&c).ok()).is_some_and(|c| !c.hijos.is_empty()) {
-            avisos.insert("comentarios no visibles".into());
+        let mut comentarios = HashMap::new();
+        for c in de("comments").and_then(|c| q.xml(&c).ok()).iter().flat_map(|c| c.todos("comment")) {
+            let mut t = c.atr("author").map(|a| format!("{}:", a.trim())).unwrap_or_default();
+            c.recorrer(&mut |n| match &*n.nombre {
+                "p" => t.push('\n'),
+                "t" => t.push_str(&n.texto),
+                "tab" | "br" => t.push(' '),
+                _ => {}
+            });
+            if let Some(id) = c.atr("id").filter(|_| comentarios.len() < 20_000) {
+                comentarios.insert(id.to_string(), t.trim().chars().take(4000).collect());
+            }
         }
         if q.nombres().any(|n| n.ends_with("vbaproject.bin")) {
             avisos.insert("las macros no se ejecutan".into());
@@ -1190,6 +1209,8 @@ impl Documento {
             cuenta_notas: [0; 2],
             formato_notas: [fmt("footnotePr", "decimal"), fmt("endnotePr", "lowerRoman")],
             marca_nota: None,
+            comentarios,
+            abiertos: vec![],
             imagenes: std::mem::take(imagenes),
             avisos,
             prof: 0,
@@ -1275,6 +1296,13 @@ mod pruebas {
       <w:style w:type='paragraph' w:styleId='U'><w:basedOn w:val='T'/><w:rPr><w:b w:val='0'/></w:rPr></w:style>\
       <w:style w:type='paragraph' w:styleId='C1'><w:basedOn w:val='C2'/></w:style><w:style w:type='paragraph' w:styleId='C2'><w:basedOn w:val='C1'/><w:rPr><w:i/></w:rPr></w:style></s>";
 
+    #[test]
+    fn comentarios_con_autor() {
+        let c = "<w:p><w:r><w:t>a</w:t></w:r><w:commentRangeStart w:id='3'/><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r><w:commentRangeEnd w:id='3'/><w:r><w:t>d</w:t></w:r></w:p>";
+        let d = doc(c, &[("comments", "c.xml", "<w:comments><w:comment w:id='3' w:author='Ana'><w:p><w:r><w:t>Ojo</w:t></w:r></w:p></w:comment></w:comments>")]);
+        let v: Vec<Option<&str>> = (0..2).flat_map(|i| &par(&d, i).trozos).map(|t| t.prop.comentario.as_deref()).collect();
+        assert_eq!(v, [None, Some("Ana:\nOjo"), Some("Ana:\nOjo"), None]);
+    }
     #[test]
     fn herencia_y_ciclos() {
         let d = doc(
