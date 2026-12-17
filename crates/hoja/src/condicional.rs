@@ -1,6 +1,7 @@
 //! Formato condicional.
 use crate::estilos::Diferencial;
-use crate::evaluar::{comparar, compilar, hoy, valor_celda, Ctx, Expr, Valor};
+use crate::analizar::Expr;
+use crate::evaluar::{comparar, compilar, hoy, valor_celda, Ctx, Valor};
 use crate::{Hoja, Libro, Rango, Tipo};
 use ooxml::tema::{mezclar, Color};
 use ooxml::xml::Nodo;
@@ -153,6 +154,10 @@ pub fn ordenar(v: &mut [Regla]) {
 }
 
 impl Regla {
+    /// Los datos han cambiado: lo resumido ya no vale.
+    pub(crate) fn olvidar(&mut self) {
+        self.resumen = Default::default();
+    }
     fn resumen(&self, l: &Libro, h: &Hoja) -> &Resumen {
         self.resumen.get_or_init(|| {
             let mut r = Resumen::default();
@@ -202,7 +207,7 @@ pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
             r.rangos.iter().map(|g| g.f0).min().unwrap_or(0),
             r.rangos.iter().map(|g| g.c0).min().unwrap_or(0),
         );
-        let x = Ctx { libro: l, hoja: h, celda: (f, c), base, cuenta: Default::default() };
+        let x = Ctx::nuevo(l, h, (f, c), base);
         let v = valor_celda(l, h, f, c);
         let num = if let Valor::Num(n) = v { Some(n) } else { None };
         let cumple = match &r.clase {
@@ -245,7 +250,7 @@ pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
                 };
                 vacia == *b
             }
-            Clase::Errores(b) => (v == Valor::Error) == *b,
+            Clase::Errores(b) => v.es_error() == *b,
             Clase::Duplicados(b) => {
                 clave(&v).is_some_and(|k| (r.resumen(l, h).repetidos.get(&k).copied().unwrap_or(0) > 1) == *b)
             }

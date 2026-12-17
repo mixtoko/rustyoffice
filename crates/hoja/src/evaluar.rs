@@ -1,16 +1,21 @@
-//! Evaluador mínimo para las reglas de formato condicional con fórmula.
-use crate::funciones::{fichas, ref_a1, Ficha};
+//! Cálculo de fórmulas. Ante la duda no da resultado: nunca uno inventado.
+pub use crate::analizar::compilar;
+use crate::analizar::{caja, da_ref, Esq, Expr, Refe};
+use crate::entrada;
 use crate::{Hoja, Libro, Rango, Tipo, MAX_COLS, MAX_FILAS};
+use ooxml::formato::{fecha, serie};
 use std::cell::Cell;
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::cmp::Ordering;
 
 /// Lo más largo que admite Excel en una celda.
 const MAX_TEXTO: usize = 32_767;
-const MAX_FORMULA: usize = 8_192;
 /// Posiciones en la lista de errores de `lib.rs`.
-const DIV0: u64 = 1;
-const VALOR: u64 = 2;
-const NUM: u64 = 5;
+pub const DIV0: u8 = 1;
+pub const VALOR: u8 = 2;
+pub const REF: u8 = 3;
+pub const NOMBRE: u8 = 4;
+pub const NUM: u8 = 5;
+pub const ND: u8 = 6;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Valor {
@@ -18,185 +23,9 @@ pub enum Valor {
     Txt(String),
     Log(bool),
     Vacio,
-    Error,
+    Error(u8),
 }
-
-#[derive(Clone, Debug)]
-struct Ref {
-    c: u32,
-    cf: bool,
-    f: u32,
-    ff: bool,
-}
-#[derive(Clone, Debug)]
-pub enum Expr {
-    V(Valor),
-    R(u32, bool, u32, bool),
-    Rango((u32, bool, u32, bool), (u32, bool, u32, bool)),
-    Neg(Box<Expr>),
-    Pct(Box<Expr>),
-    Bin(String, Box<Expr>, Box<Expr>),
-    F(String, Vec<Expr>),
-}
-
-struct Analizador {
-    v: Vec<Ficha>,
-    i: usize,
-    prof: usize,
-    ops: usize,
-}
-
-const FUNCIONES: &[&str] = &[
-    "AND", "OR", "NOT", "IF", "ROW", "COLUMN", "MOD", "ISBLANK", "ISNUMBER", "ISTEXT", "ISERROR", "LEN", "ABS",
-    "SUM", "MAX", "MIN", "AVERAGE", "COUNTIF", "COUNTA", "COUNT", "INT", "LEFT", "RIGHT", "TRUE", "FALSE",
-    "UPPER", "LOWER", "TRIM", "SEARCH", "FIND", "ROUND", "TODAY", "WEEKDAY", "IFERROR", "EXACT", "ISEVEN", "ISODD",
-    "ISOWEEKNUM", "WEEKNUM", "YEAR", "MONTH", "DAY", "PRODUCT",
-];
-
-impl Analizador {
-    fn op(&self) -> Option<&str> {
-        match self.v.get(self.i) {
-            Some(Ficha::Op(o)) => Some(o),
-            _ => None,
-        }
-    }
-    fn toma(&mut self, o: &str) -> Option<()> {
-        (self.op() == Some(o)).then(|| self.i += 1)
-    }
-    fn nivel(&mut self, n: usize) -> Option<Expr> {
-        const N: [&[&str]; 5] = [&["=", "<>", "<", ">", "<=", ">="], &["&"], &["+", "-"], &["*", "/"], &["^"]];
-        if n == N.len() {
-            return self.unario();
-        }
-        let mut a = self.nivel(n + 1)?;
-        while let Some(o) = self.op().filter(|o| N[n].contains(o)).map(String::from) {
-            self.i += 1;
-            // Cada operador encadenado es un nivel más al evaluar.
-            self.ops += 1;
-            if self.ops > 1000 {
-                return None;
-            }
-            a = Expr::Bin(o, a.into(), self.nivel(n + 1)?.into());
-        }
-        Some(a)
-    }
-    fn unario(&mut self) -> Option<Expr> {
-        self.prof += 1;
-        if self.prof > 60 {
-            return None;
-        }
-        let r = if self.toma("-").is_some() {
-            Expr::Neg(self.unario()?.into())
-        } else if self.toma("+").is_some() {
-            self.unario()?
-        } else {
-            let mut a = self.atomo()?;
-            while self.toma("%").is_some() {
-                a = Expr::Pct(a.into());
-            }
-            a
-        };
-        self.prof -= 1;
-        Some(r)
-    }
-    fn atomo(&mut self) -> Option<Expr> {
-        let f = self.v.get(self.i)?.clone();
-        self.i += 1;
-        Some(match f {
-            Ficha::Num(n) => Expr::V(Valor::Num(n.parse().ok()?)),
-            Ficha::Cadena(s) => Expr::V(Valor::Txt(s.get(1..s.len().max(2) - 1)?.replace("\"\"", "\""))),
-            // Se vería otro error distinto del escrito.
-            Ficha::Error(_) => return None,
-            Ficha::Op(o) if o == "(" => {
-                let e = self.nivel(0)?;
-                self.toma(")")?;
-                e
-            }
-            Ficha::Op(_) => return None,
-            Ficha::Ident(t) => {
-                if self.toma("(").is_some() {
-                    let n = t.to_ascii_uppercase();
-                    if !FUNCIONES.contains(&n.as_str()) {
-                        return None;
-                    }
-                    let mut a = vec![];
-                    if self.toma(")").is_none() {
-                        loop {
-                            a.push(self.nivel(0)?);
-                            if self.toma(",").is_none() {
-                                break;
-                            }
-                        }
-                        self.toma(")")?;
-                    }
-                    return Some(Expr::F(n, a));
-                }
-                match t.to_ascii_uppercase().as_str() {
-                    "TRUE" => return Some(Expr::V(Valor::Log(true))),
-                    "FALSE" => return Some(Expr::V(Valor::Log(false))),
-                    _ => {}
-                }
-                let a = ref_a1(&t)?;
-                if self.toma(":").is_some() {
-                    let Some(Ficha::Ident(b)) = self.v.get(self.i) else { return None };
-                    let b = ref_a1(b)?;
-                    self.i += 1;
-                    Expr::Rango(a, b)
-                } else {
-                    Expr::R(a.0, a.1, a.2, a.3)
-                }
-            }
-        })
-    }
-}
-
-/// Número de argumentos admitido y cuántos de los primeros pueden ser rangos.
-fn firma(n: &str) -> (usize, usize, usize) {
-    match n {
-        "TRUE" | "FALSE" | "TODAY" => (0, 0, 0),
-        "AND" | "OR" | "SUM" | "MAX" | "MIN" | "AVERAGE" | "COUNTA" | "COUNT" | "PRODUCT" => (1, 255, 255),
-        "ROW" | "COLUMN" => (0, 1, 1),
-        "COUNTIF" => (2, 2, 1),
-        "IF" => (2, 3, 0),
-        "MOD" | "ROUND" | "IFERROR" | "EXACT" => (2, 2, 0),
-        "SEARCH" | "FIND" => (2, 3, 0),
-        "LEFT" | "RIGHT" | "WEEKDAY" | "WEEKNUM" => (1, 2, 0),
-        _ => (1, 1, 0),
-    }
-}
-/// Un rango donde va un solo valor es una fórmula matricial: no se sabe calcular.
-fn valida(e: &Expr) -> bool {
-    match e {
-        Expr::V(_) | Expr::R(..) => true,
-        Expr::Rango(..) => false,
-        Expr::Neg(a) | Expr::Pct(a) => valida(a),
-        Expr::Bin(_, a, b) => valida(a) && valida(b),
-        Expr::F(n, a) => {
-            let (min, max, rangos) = firma(n);
-            let solo_ref = matches!(n.as_str(), "ROW" | "COLUMN" | "COUNTIF");
-            (min..=max).contains(&a.len())
-                && a.iter().enumerate().all(|(i, x)| match x {
-                    Expr::Rango(..) => i < rangos,
-                    Expr::R(..) => true,
-                    _ => !(solo_ref && i == 0) && valida(x),
-                })
-        }
-    }
-}
-
-/// `None` si usa algo que no se sabe evaluar.
-pub fn compilar(f: &str) -> Option<Expr> {
-    if f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
-        return None;
-    }
-    let v = fichas(f.trim_start_matches('='))
-        .into_iter()
-        .filter(|x| !matches!(x, Ficha::Op(o) if o.trim().is_empty()))
-        .collect();
-    let mut a = Analizador { v, i: 0, prof: 0, ops: 0 };
-    let e = a.nivel(0)?;
-    (a.i == a.v.len() && valida(&e)).then_some(e)
-}
+use Valor::*;
 
 /// Contexto: celda evaluada y celda para la que se escribió la fórmula.
 pub struct Ctx<'a> {
@@ -205,27 +34,30 @@ pub struct Ctx<'a> {
     pub celda: (u32, u32),
     pub base: (u32, u32),
     pub cuenta: Cuenta,
+    pub(crate) pendientes: Option<&'a crate::recalculo::Mapas>,
 }
-/// Lo gastado en un cálculo y lo que salió de él.
+/// Lo gastado en un cálculo.
 #[derive(Default)]
 pub struct Cuenta {
-    celdas: Cell<u64>,
+    pub(crate) celdas: Cell<u64>,
     /// El resultado no es de fiar: hay que enseñar la fórmula.
     dudoso: Cell<bool>,
-    error: Cell<u64>,
+    prof: Cell<u32>,
+    /// Celda sin calcular todavía que hacía falta.
+    pub(crate) falta: Cell<Option<(usize, u32, u32)>>,
 }
 const MAX_CELDAS: u64 = 5_000_000;
 
 pub fn valor_celda(l: &Libro, h: &Hoja, f: u32, c: u32) -> Valor {
-    match h.celda(f, c) {
-        None => Valor::Vacio,
-        Some(x) => match x.tipo {
-            Tipo::Vacia => Valor::Vacio,
-            Tipo::Num => Valor::Num(f64::from_bits(x.dato)),
-            Tipo::Logico => Valor::Log(x.dato != 0),
-            Tipo::Error => Valor::Error,
-            _ => Valor::Txt(l.crudo(h, x).into()),
-        },
+    h.celda(f, c).map_or(Vacio, |x| valor(l, h, x))
+}
+fn valor(l: &Libro, h: &Hoja, x: &crate::Celda) -> Valor {
+    match x.tipo {
+        Tipo::Vacia => Vacio,
+        Tipo::Num => Num(f64::from_bits(x.dato)),
+        Tipo::Logico => Log(x.dato != 0),
+        Tipo::Error => Error(x.dato.min(99) as u8),
+        _ => Txt(l.crudo(h, x).into()),
     }
 }
 
@@ -238,49 +70,69 @@ fn numero(t: &str) -> Option<f64> {
 impl Valor {
     pub fn num(&self) -> Option<f64> {
         match self {
-            Valor::Num(n) => Some(*n),
-            Valor::Log(b) => Some(*b as u8 as f64),
-            Valor::Vacio => Some(0.),
-            Valor::Txt(t) => numero(t),
-            Valor::Error => None,
+            Num(n) => Some(*n),
+            Log(b) => Some(*b as u8 as f64),
+            Vacio => Some(0.),
+            Txt(t) => numero(t),
+            Error(_) => None,
         }
     }
-    fn txt(&self) -> String {
+    pub(crate) fn txt(&self) -> String {
         match self {
-            Valor::Num(n) => ooxml::formato::general(*n, 15),
-            Valor::Txt(t) => t.clone(),
-            Valor::Log(b) => if *b { "VERDADERO" } else { "FALSO" }.into(),
+            Num(n) => ooxml::formato::general(*n, 15),
+            Txt(t) => t.clone(),
+            Log(b) => if *b { "VERDADERO" } else { "FALSO" }.into(),
             _ => String::new(),
         }
     }
     pub fn verdad(&self) -> bool {
         match self {
-            Valor::Log(b) => *b,
-            Valor::Num(n) => *n != 0.,
+            Log(b) => *b,
+            Num(n) => *n != 0.,
             _ => false,
         }
     }
+    pub fn es_error(&self) -> bool {
+        matches!(self, Error(_))
+    }
 }
 
-pub fn comparar(a: &Valor, b: &Valor) -> Option<std::cmp::Ordering> {
-    use Valor::*;
+/// Orden del diccionario: las tildes no cuentan y la eñe va tras la ene.
+fn alfabetico(s: &str) -> impl Iterator<Item = (char, bool)> + '_ {
+    s.chars().map(|c| match c {
+        'á' | 'à' | 'ä' | 'â' | 'ã' => ('a', false),
+        'é' | 'è' | 'ë' | 'ê' => ('e', false),
+        'í' | 'ì' | 'ï' | 'î' => ('i', false),
+        'ó' | 'ò' | 'ö' | 'ô' | 'õ' => ('o', false),
+        'ú' | 'ù' | 'ü' | 'û' => ('u', false),
+        'ç' => ('c', false),
+        'ñ' => ('n', true),
+        c => (c, false),
+    })
+}
+pub fn comparar(a: &Valor, b: &Valor) -> Option<Ordering> {
     let orden = |v: &Valor| match v {
         Num(_) | Vacio => 0,
         Txt(_) => 1,
         Log(_) => 2,
-        Error => 3,
+        Error(_) => 3,
     };
     match (a, b) {
-        (Error, _) | (_, Error) => None,
+        (Error(_), _) | (_, Error(_)) => None,
         (Vacio, Txt(t)) => Some("".cmp(t.as_str())),
         (Txt(t), Vacio) => Some(t.as_str().cmp("")),
-        (Txt(x), Txt(y)) => Some(x.to_lowercase().cmp(&y.to_lowercase())),
+        (Vacio, Log(y)) => Some(false.cmp(y)),
+        (Log(x), Vacio) => Some(x.cmp(&false)),
+        (Txt(x), Txt(y)) => {
+            let (x, y) = (x.to_lowercase(), y.to_lowercase());
+            Some(if x.is_ascii() && y.is_ascii() { x.cmp(&y) } else { alfabetico(&x).cmp(alfabetico(&y)).then_with(|| x.cmp(&y)) })
+        }
         (Log(x), Log(y)) => Some(x.cmp(y)),
         _ if orden(a) == orden(b) => {
             // Excel compara con 15 cifras: 0,1+0,2 es igual a 0,3.
             let (x, y) = (a.num()?, b.num()?);
             if (x - y).abs() <= 4. * f64::EPSILON * x.abs().max(y.abs()) {
-                return Some(std::cmp::Ordering::Equal);
+                return Some(Ordering::Equal);
             }
             x.partial_cmp(&y)
         }
@@ -288,402 +140,71 @@ pub fn comparar(a: &Valor, b: &Valor) -> Option<std::cmp::Ordering> {
     }
 }
 
-impl Ctx<'_> {
-    fn ubicar(&self, r: &(u32, bool, u32, bool)) -> Option<(u32, u32)> {
-        let r = Ref { c: r.0, cf: r.1, f: r.2, ff: r.3 };
-        let m = |x: u32, fijo: bool, a: u32, b: u32, max: u32| {
-            let y = if fijo { x as i64 } else { x as i64 + a as i64 - b as i64 };
-            (0..max as i64).contains(&y).then_some(y as u32)
+type R = Result<Valor, u8>;
+struct Mat {
+    f: usize,
+    c: usize,
+    v: Vec<Valor>,
+}
+impl Mat {
+    /// Con repetición de las filas o columnas únicas.
+    fn en(&self, f: usize, c: usize) -> Valor {
+        let (f, c) = (if self.f == 1 { 0 } else { f }, if self.c == 1 { 0 } else { c });
+        if f >= self.f || c >= self.c { Error(ND) } else { self.v[f * self.c + c].clone() }
+    }
+}
+
+/// Redondeo de Excel: 1,005 se guarda como 1,00499… y cuenta como 1,005.
+fn red(x: f64) -> f64 {
+    (x * (1. + 4. * f64::EPSILON)).round()
+}
+fn redondear(x: f64, d: f64, modo: i8) -> f64 {
+    let k = 10f64.powi(d.trunc().abs().min(300.) as i32);
+    let g = |x: f64| match modo {
+        0 => red(x),
+        1 => (x * (1. - 4. * f64::EPSILON)).abs().ceil() * x.signum(),
+        _ => (x * (1. + 4. * f64::EPSILON)).trunc(),
+    };
+    let r = if d < 0. { g(x / k) * k } else { g(x * k) / k };
+    if r.is_finite() { r } else { x }
+}
+
+/// Condición de CONTAR.SI y compañía.
+struct Criterio {
+    op: &'static str,
+    val: Valor,
+    patron: Vec<char>,
+}
+impl Criterio {
+    fn cumple(&self, x: &Valor) -> bool {
+        let igual = || match (&self.val, x) {
+            // Sin valor: «=» busca vacías y «<>» las que tienen algo.
+            (Vacio, x) => *x == Vacio || self.op == "" && *x == Txt(String::new()),
+            (Txt(_), Txt(t)) => encaja(&t.to_lowercase().chars().collect::<Vec<_>>(), &self.patron),
+            // Un texto con forma de número también cuenta como ese número.
+            (Num(n), Txt(t)) => entrada::numero(t, 0., false).is_some_and(|y| y.0 == *n),
+            (v, x) => std::mem::discriminant(v) == std::mem::discriminant(x) && (v == x || comparar(v, x) == Some(Ordering::Equal)),
         };
-        Some((
-            m(r.f, r.ff, self.celda.0, self.base.0, MAX_FILAS)?,
-            m(r.c, r.cf, self.celda.1, self.base.1, MAX_COLS)?,
-        ))
-    }
-    fn rango(&self, e: &Expr) -> Option<Rango> {
-        let (a, b) = match e {
-            Expr::R(c, cf, f, ff) => {
-                let p = self.ubicar(&(*c, *cf, *f, *ff))?;
-                (p, p)
-            }
-            Expr::Rango(a, b) => (self.ubicar(a)?, self.ubicar(b)?),
-            _ => return None,
-        };
-        Some(Rango { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) })
-    }
-    /// Valores de los argumentos, y si están escritos en la propia fórmula.
-    fn valores(&self, a: &[Expr]) -> Vec<(Valor, bool)> {
-        let mut v = vec![];
-        for e in a {
-            let Some(r) = self.rango(e) else {
-                v.push((self.eval(e), true));
-                continue;
-            };
-            for (f, c) in self.hoja.en_rango(r) {
-                if !self.gastar(1) {
-                    return v;
+        match self.op {
+            "" | "=" => igual(),
+            "<>" => !igual(),
+            op => {
+                if std::mem::discriminant(x) != std::mem::discriminant(&self.val) {
+                    return false;
                 }
-                v.push((self.celda_en(f, c.col as u32), false));
-            }
-        }
-        v
-    }
-    fn gastar(&self, n: u64) -> bool {
-        let c = &self.cuenta;
-        c.celdas.set(c.celdas.get() + n);
-        if c.celdas.get() > MAX_CELDAS {
-            c.dudoso.set(true);
-        }
-        !c.dudoso.get()
-    }
-    fn error(&self, e: u64) -> Valor {
-        self.cuenta.error.set(e);
-        Valor::Error
-    }
-    fn celda_en(&self, f: u32, c: u32) -> Valor {
-        let v = valor_celda(self.libro, self.hoja, f, c);
-        if v == Valor::Error {
-            self.cuenta.error.set(self.hoja.celda(f, c).map_or(VALOR, |x| x.dato));
-        }
-        v
-    }
-    fn num(&self, v: &Valor) -> Option<f64> {
-        let n = v.num();
-        if let (None, Valor::Txt(t)) = (n, v) {
-            // «1,5» o «3/4/2024» son números para Excel según el idioma.
-            if t.bytes().any(|b| b.is_ascii_digit()) {
-                self.cuenta.dudoso.set(true);
-            }
-            self.error(VALOR);
-        }
-        n
-    }
-    fn txt(&self, t: String) -> Valor {
-        if t.len() > MAX_TEXTO && t.chars().count() > MAX_TEXTO {
-            return self.error(VALOR);
-        }
-        self.gastar(t.len() as u64 / 16);
-        Valor::Txt(t)
-    }
-    /// Números de una lista de argumentos; el primer error manda.
-    fn nums(&self, a: &[Expr]) -> Result<Vec<f64>, Valor> {
-        let mut r = vec![];
-        for (x, directo) in self.valores(a) {
-            match x {
-                Valor::Error => return Err(x),
-                Valor::Num(n) => r.push(n),
-                _ if directo => r.push(self.num(&x).ok_or(Valor::Error)?),
-                _ => {}
-            }
-        }
-        Ok(r)
-    }
-    /// Resultado, o nada si no es de fiar.
-    fn calcular(&self, e: &Expr) -> Option<Valor> {
-        let v = self.eval(e);
-        (!self.cuenta.dudoso.get()).then_some(v)
-    }
-    pub fn eval(&self, e: &Expr) -> Valor {
-        use Valor::*;
-        match e {
-            Expr::V(v) => v.clone(),
-            Expr::R(c, cf, f, ff) => match self.ubicar(&(*c, *cf, *f, *ff)) {
-                Some((f, c)) => self.celda_en(f, c),
-                None => self.error(3),
-            },
-            Expr::Rango(..) => Error,
-            Expr::Neg(a) => self.num(&self.eval(a)).map_or(Error, |x| Num(-x)),
-            Expr::Pct(a) => self.num(&self.eval(a)).map_or(Error, |x| Num(x / 100.)),
-            Expr::Bin(o, a, b) => {
-                let (a, b) = (self.eval(a), self.eval(b));
-                if o == "&" {
-                    return if a == Error || b == Error { Error } else { self.txt(a.txt() + &b.txt()) };
-                }
-                if matches!(o.as_str(), "+" | "-" | "*" | "/" | "^") {
-                    let (Some(x), Some(y)) = (self.num(&a), self.num(&b)) else { return Error };
-                    if o == "/" && y == 0. {
-                        return self.error(DIV0);
-                    }
-                    let r = match o.as_str() {
-                        "+" => x + y,
-                        "-" => x - y,
-                        "*" => x * y,
-                        "/" => x / y,
-                        _ => x.powf(y),
-                    };
-                    return if r.is_finite() { Num(r) } else { self.error(NUM) };
-                }
-                use std::cmp::Ordering::*;
-                match comparar(&a, &b) {
-                    None => Error,
-                    Some(c) => Log(match o.as_str() {
-                        "=" => c == Equal,
-                        "<>" => c != Equal,
-                        "<" => c == Less,
-                        ">" => c == Greater,
-                        "<=" => c != Greater,
-                        _ => c != Less,
-                    }),
-                }
-            }
-            Expr::F(n, a) => self.funcion(n, a),
-        }
-    }
-    fn funcion(&self, n: &str, a: &[Expr]) -> Valor {
-        use Valor::*;
-        // Cada argumento se evalúa una sola vez: si no, el coste se dobla en cada nivel.
-        let examina = matches!(n, "IF" | "IFERROR" | "COUNTIF" | "ROW" | "COLUMN") || firma(n).1 > 3;
-        let hechos: Vec<Valor> = if examina { vec![] } else { a.iter().map(|e| self.eval(e)).collect() };
-        // Un error en cualquier argumento es el resultado, salvo en las que lo examinan.
-        if !n.starts_with("IS") || matches!(n, "ISEVEN" | "ISODD" | "ISOWEEKNUM") {
-            if let Some(e) = hechos.iter().find(|x| **x == Error) {
-                return e.clone();
-            }
-        }
-        let v = |i: usize| match hechos.get(i) {
-            Some(x) => x.clone(),
-            None => a.get(i).map_or(Vacio, |e| self.eval(e)),
-        };
-        let num = |i: usize| self.num(&v(i));
-        let o = |x: Option<f64>| match x {
-            None => Error,
-            Some(x) if x.is_finite() => Num(x),
-            _ => self.error(NUM),
-        };
-        match n {
-            "TRUE" => Log(true),
-            "FALSE" => Log(false),
-            "AND" | "OR" => {
-                let mut x = vec![];
-                for (y, directo) in self.valores(a) {
-                    match y {
-                        Error => return Error,
-                        Vacio => {}
-                        Txt(_) if !directo => {}
-                        Txt(_) => return self.error(VALOR),
-                        y => x.push(y.verdad()),
-                    }
-                }
-                match n {
-                    _ if x.is_empty() => self.error(VALOR),
-                    "AND" => Log(x.iter().all(|y| *y)),
-                    _ => Log(x.iter().any(|y| *y)),
-                }
-            }
-            "NOT" => match v(0) {
-                Error => Error,
-                Txt(_) => self.error(VALOR),
-                x => Log(!x.verdad()),
-            },
-            "IF" => match v(0) {
-                Error => Error,
-                Txt(_) => self.error(VALOR),
-                x if x.verdad() => v(1),
-                _ if a.len() > 2 => v(2),
-                _ => Log(false),
-            },
-            "IFERROR" => match v(0) {
-                Error => v(1),
-                x => x,
-            },
-            "ROW" => Num(a.first().map_or(Some(self.celda.0), |e| self.rango(e).map(|r| r.f0)).map_or(0., |x| x as f64 + 1.)),
-            "COLUMN" => Num(a.first().map_or(Some(self.celda.1), |e| self.rango(e).map(|r| r.c0)).map_or(0., |x| x as f64 + 1.)),
-            "MOD" => match (num(0), num(1)) {
-                (Some(x), Some(y)) if y != 0. => Num(x - y * (x / y).floor()),
-                (Some(_), Some(_)) => self.error(DIV0),
-                _ => Error,
-            },
-            "ISBLANK" => Log(v(0) == Vacio),
-            "ISNUMBER" => Log(matches!(v(0), Num(_))),
-            "ISTEXT" => Log(matches!(v(0), Txt(_))),
-            "ISERROR" => Log(v(0) == Error),
-            "ISEVEN" => num(0).map_or(Error, |x| Log(x.trunc() % 2. == 0.)),
-            "ISODD" => num(0).map_or(Error, |x| Log(x.trunc() % 2. != 0.)),
-            "LEN" => Num(v(0).txt().chars().count() as f64),
-            "UPPER" => self.txt(v(0).txt().to_uppercase()),
-            "LOWER" => self.txt(v(0).txt().to_lowercase()),
-            "TRIM" => self.txt(v(0).txt().split(' ').filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ")),
-            "EXACT" => Log(v(0).txt() == v(1).txt()),
-            "LEFT" | "RIGHT" => {
-                let t: Vec<char> = v(0).txt().chars().collect();
-                let k = if a.len() > 1 { num(1) } else { Some(1.) };
-                let Some(k) = k else { return Error };
-                if k < 0. {
-                    return self.error(VALOR);
-                }
-                let k = (k as usize).min(t.len());
-                Txt(if n == "LEFT" { t[..k].iter().collect() } else { t[t.len() - k..].iter().collect() })
-            }
-            "SEARCH" | "FIND" => {
-                let (mut x, mut y) = (v(0).txt(), v(1).txt());
-                if n == "SEARCH" {
-                    x = x.to_lowercase();
-                    y = y.to_lowercase();
-                }
-                // SEARCH admite comodines, que no se saben tratar aquí.
-                if n == "SEARCH" && x.contains(['*', '?', '~']) {
-                    self.cuenta.dudoso.set(true);
-                    return Error;
-                }
-                let desde = if a.len() > 2 { num(2) } else { Some(1.) };
-                let Some(desde) = desde else { return Error };
-                let largo = y.chars().count();
-                if desde < 1. || desde as usize > largo + 1 {
-                    return self.error(VALOR);
-                }
-                let salto = y.char_indices().nth(desde as usize - 1).map_or(y.len(), |c| c.0);
-                match y[salto..].find(&x) {
-                    Some(i) => Num(y[..salto + i].chars().count() as f64 + 1.),
-                    None => self.error(VALOR),
-                }
-            }
-            "ABS" => o(num(0).map(f64::abs)),
-            "INT" => o(num(0).map(f64::floor)),
-            "ROUND" => {
-                let (Some(x), Some(d)) = (num(0), num(1)) else { return Error };
-                let k = 10f64.powi(d.trunc().abs().min(15.) as i32);
-                // 1,005 se guarda como 1,00499…: Excel redondea sobre 15 cifras.
-                let red = |x: f64| (x * (1. + 4. * f64::EPSILON)).round();
-                o(Some(if d < 0. { red(x / k) * k } else { red(x * k) / k }))
-            }
-            "COUNT" => Num(self.valores(a).iter().filter(|(x, d)| matches!(x, Num(_)) || *d && *x != Vacio && x.num().is_some()).count() as f64),
-            "COUNTA" => Num(self.valores(a).iter().filter(|x| x.0 != Vacio).count() as f64),
-            "SUM" | "MAX" | "MIN" | "AVERAGE" | "PRODUCT" => {
-                let x = match self.nums(a) {
-                    Ok(x) => x,
-                    Err(e) => return e,
-                };
-                match n {
-                    "SUM" => o(Some(x.iter().sum())),
-                    "MAX" => Num(x.into_iter().reduce(f64::max).unwrap_or(0.)),
-                    "MIN" => Num(x.into_iter().reduce(f64::min).unwrap_or(0.)),
-                    "PRODUCT" => o(Some(if x.is_empty() { 0. } else { x.iter().product() })),
-                    _ if x.is_empty() => self.error(DIV0),
-                    _ => o(Some(x.iter().sum::<f64>() / x.len() as f64)),
-                }
-            }
-            "COUNTIF" => {
-                let crit = v(1);
-                let (op, val) = match &crit {
-                    Txt(t) => {
-                        let op = ["<=", ">=", "<>", "<", ">", "="].into_iter().find(|o| t.starts_with(o));
-                        let r = &t[op.map_or(0, |o| o.len())..];
-                        (op.unwrap_or("="), numero(r).map_or(Txt(r.into()), Num))
-                    }
-                    x => ("=", x.clone()),
-                };
-                let raro = match &val {
-                    // Vacíos, lógicos, errores, fechas y decimales con coma tienen reglas propias.
-                    Txt(t) => {
-                        let parece = t.contains(|c: char| c.is_ascii_digit()) && t.chars().all(|c| c.is_ascii_digit() || " ,./:-%€$".contains(c));
-                        t.is_empty() || t.starts_with('#') || parece || matches!(t.to_lowercase().as_str(), "true" | "false" | "verdadero" | "falso")
-                    }
-                    Num(_) => false,
-                    Log(_) => false,
-                    _ => true,
-                };
-                let comodin = matches!(&val, Txt(t) if t.contains(['*', '?', '~']));
-                if raro || comodin && !matches!(op, "=" | "<>") {
-                    self.cuenta.dudoso.set(true);
-                    return Error;
-                }
-                let patron: Vec<char> = if let Txt(t) = &val { t.to_lowercase().chars().collect() } else { vec![] };
-                let Some(g) = self.rango(&a[0]) else { return self.error(3) };
-                let todos: Vec<Valor> = self.valores(&a[..1]).into_iter().map(|x| x.0).collect();
-                if op == "<>" {
-                    // Cuenta también las celdas vacías, que no están en la lista.
-                    let total = (g.f1 - g.f0 + 1) as u64 * (g.c1 - g.c0 + 1) as u64;
-                    let iguales = todos.iter().filter(|x| coincide(x, &val, &patron)).count() as u64;
-                    return Num((total - iguales) as f64);
-                }
-                if op == "=" {
-                    return Num(todos.iter().filter(|x| coincide(x, &val, &patron)).count() as f64);
-                }
-                let cuenta = todos.iter().filter(|x| {
-                    use std::cmp::Ordering::*;
-                    if std::mem::discriminant(*x) != std::mem::discriminant(&val) {
-                        return false;
-                    }
-                    match comparar(x, &val) {
-                        None => false,
-                        Some(c) => match op {
-                            "<" => c == Less,
-                            ">" => c == Greater,
-                            "<=" => c != Greater,
-                            _ => c != Less,
-                        },
-                    }
-                });
-                Num(cuenta.count() as f64)
-            }
-            "TODAY" => Num(hoy(self.libro.f1904)),
-            "YEAR" | "MONTH" | "DAY" | "WEEKDAY" | "WEEKNUM" | "ISOWEEKNUM" if num(0).is_some_and(|x| !(0. ..2_958_466.).contains(&x)) => self.error(NUM),
-            "YEAR" | "MONTH" | "DAY" => num(0).map_or(Error, |x| {
-                let z = ooxml::formato::fecha(x.clamp(0., 3e6) as i64, self.libro.f1904);
-                Num(match n {
-                    "YEAR" => z.0 as f64,
-                    "MONTH" => z.1 as f64,
-                    _ => z.2 as f64,
-                })
-            }),
-            "ISOWEEKNUM" | "WEEKNUM" => {
-                let Some(x) = num(0) else { return Error };
-                let tipo = if n == "ISOWEEKNUM" {
-                    21
-                } else if a.len() > 1 {
-                    num(1).unwrap_or(0.) as i64
-                } else {
-                    1
-                };
-                let d = x.clamp(0., 3e6) as i64;
-                let fe = |d: i64| ooxml::formato::fecha(d, self.libro.f1904);
-                // Días transcurridos del año de esa fecha.
-                let del_anio = |d: i64| (1..=366).find(|k| fe(d - k).0 != fe(d).0).unwrap_or(1) - 1;
-                match tipo {
-                    21 => {
-                        let jueves = d - (fe(d).3 as i64 + 6) % 7 + 3;
-                        Num((del_anio(jueves) / 7 + 1) as f64)
-                    }
-                    1 | 2 | 11..=17 => {
-                        let ini = match tipo {
-                            1 => 0,
-                            2 => 1,
-                            t => (t - 10) % 7,
-                        };
-                        let k = del_anio(d);
-                        let s = (fe(d - k).3 as i64 - ini).rem_euclid(7);
-                        Num(((k + s) / 7 + 1) as f64)
-                    }
-                    _ => self.error(NUM),
-                }
-            }
-            "WEEKDAY" => {
-                let Some(x) = num(0) else { return Error };
-                let s = ooxml::formato::fecha(x.clamp(0., 3e6) as i64, self.libro.f1904).3 as f64;
-                let tipo = if a.len() > 1 { num(1) } else { Some(1.) };
-                let Some(tipo) = tipo else { return Error };
-                Num(match tipo as i64 {
-                    1 => s + 1.,
-                    2 => (s + 6.) % 7. + 1.,
-                    3 => (s + 6.) % 7.,
-                    // 11 es lunes = 1; 17, domingo = 1.
-                    t @ 11..=17 => (s - (t - 10) as f64).rem_euclid(7.) + 1.,
-                    _ => return self.error(NUM),
+                comparar(x, &self.val).is_some_and(|c| match op {
+                    "<" => c == Ordering::Less,
+                    ">" => c == Ordering::Greater,
+                    "<=" => c != Ordering::Greater,
+                    _ => c != Ordering::Less,
                 })
             }
-            _ => Error,
         }
     }
 }
 
-/// Igualdad de CONTAR.SI, con `*`, `?` y `~`. `patron` es `val` en minúsculas.
-fn coincide(x: &Valor, val: &Valor, patron: &[char]) -> bool {
-    let Valor::Txt(t) = x else { return x == val };
-    if !matches!(val, Valor::Txt(_)) {
-        // Un texto con forma de número también cuenta como ese número.
-        return matches!(val, Valor::Num(n) if numero(t) == Some(*n));
-    }
-    let t: Vec<char> = t.to_lowercase().chars().collect();
+/// Comodines `*`, `?` y `~`, con los dos textos en minúsculas.
+fn encaja(t: &[char], patron: &[char]) -> bool {
     let (mut i, mut j) = (0, 0);
     let mut vuelta: Option<(usize, usize)> = None;
     loop {
@@ -713,238 +234,1577 @@ fn coincide(x: &Valor, val: &Valor, patron: &[char]) -> bool {
     }
 }
 
-fn refs<'a>(e: &'a Expr, v: &mut Vec<&'a Expr>) {
-    match e {
-        Expr::R(..) | Expr::Rango(..) => v.push(e),
-        Expr::Neg(a) | Expr::Pct(a) => refs(a, v),
-        Expr::Bin(_, a, b) => {
-            refs(a, v);
-            refs(b, v);
+impl<'a> Ctx<'a> {
+    pub fn nuevo(libro: &'a Libro, hoja: &'a Hoja, celda: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
+        Ctx { libro, hoja, celda, base, cuenta: Default::default(), pendientes: None }
+    }
+    fn ubicar(&self, r: &Esq) -> Option<(u32, u32)> {
+        let m = |x: u32, fijo: bool, a: u32, b: u32, max: u32| {
+            let y = if fijo { x as i64 } else { x as i64 + a as i64 - b as i64 };
+            (0..max as i64).contains(&y).then_some(y as u32)
+        };
+        Some((m(r.2, r.3, self.celda.0, self.base.0, MAX_FILAS)?, m(r.0, r.1, self.celda.1, self.base.1, MAX_COLS)?))
+    }
+    fn refe(&self, r: &Refe) -> Result<(&'a Hoja, Rango), u8> {
+        let h = match &r.hoja {
+            None => self.hoja,
+            Some(n) if n.eq_ignore_ascii_case(&self.hoja.nombre) => self.hoja,
+            Some(n) => {
+                let h = self.libro.indice_hoja(n).ok_or(REF)?;
+                let h = &*self.libro.hojas[h];
+                if !h.cargada {
+                    self.dudar();
+                }
+                h
+            }
+        };
+        let (a, b) = (self.ubicar(&r.a).ok_or(REF)?, self.ubicar(&r.b).ok_or(REF)?);
+        Ok((h, caja(&(a.1, true, a.0, true), &(b.1, true, b.0, true))))
+    }
+    fn dudar(&self) {
+        self.cuenta.dudoso.set(true);
+    }
+    /// Celdas a las que se refiere la expresión, si es una referencia.
+    fn rango(&self, e: &Expr) -> Option<Result<(&'a Hoja, Rango), u8>> {
+        match e {
+            Expr::R(r) => Some(self.refe(r)),
+            Expr::Nombre(n) => {
+                let i = self.libro.hojas.iter().position(|h| h.nombre == self.hoja.nombre).unwrap_or(0);
+                if let Some((h, r)) = self.libro.ref_tabla(n, i, self.celda) {
+                    return Some(Ok((if h == i { self.hoja } else { &self.libro.hojas[h] }, r)));
+                }
+                let d = self.libro.nombre(n, i)?;
+                let e = crate::analizar::analizar(&d.formula)?;
+                (matches!(e, Expr::R(_)) || da_ref(&e)).then(|| self.abs().rango_de(&e)).flatten()
+            }
+            Expr::F(n, a) if da_ref(e) => {
+                let r = self.prof(|| self.f_ref(n, a)).unwrap_or(Some(Err(VALOR)));
+                // Adónde lleva DESREF solo se sabe ahora: puede estar sin calcular.
+                if let (Some(Ok((h, g))), Some(p)) = (&r, self.pendientes) {
+                    let i = self.libro.hojas.iter().position(|x| std::ptr::eq(&**x, *h)).unwrap_or(0);
+                    if let Some((f, c)) = p.alguna(i, g) {
+                        self.cuenta.falta.set(Some((i, f, c)));
+                        self.dudar();
+                    }
+                }
+                r
+            }
+            _ => None,
         }
-        Expr::F(_, a) => a.iter().for_each(|x| refs(x, v)),
-        Expr::V(_) => {}
     }
-}
-
-/// Celdas por columna, para saber rápido si hay alguna dentro de un rango.
-#[derive(Default)]
-struct Mapa(BTreeMap<u32, BTreeSet<u32>>);
-impl Mapa {
-    fn meter(&mut self, (f, c): (u32, u32)) {
-        self.0.entry(c).or_default().insert(f);
+    /// Para nombres definidos: sus referencias no se desplazan.
+    fn abs(&self) -> Ctx<'a> {
+        let mut c = Ctx::nuevo(self.libro, self.hoja, self.celda, self.celda);
+        c.pendientes = self.pendientes;
+        c.cuenta.prof.set(self.cuenta.prof.get() + 1);
+        c
     }
-    fn quitar(&mut self, (f, c): (u32, u32)) {
-        if let Some(s) = self.0.get_mut(&c) {
-            s.remove(&f);
-            if s.is_empty() {
-                self.0.remove(&c);
+    fn rango_de(&self, e: &Expr) -> Option<Result<(&'a Hoja, Rango), u8>> {
+        if self.cuenta.prof.get() > 16 {
+            return None;
+        }
+        self.rango(e)
+    }
+    /// Evita la recursión sin fin de nombres que se llaman entre sí.
+    fn prof<T>(&self, f: impl FnOnce() -> T) -> Option<T> {
+        let p = self.cuenta.prof.get();
+        if p > 200 {
+            self.dudar();
+            return None;
+        }
+        self.cuenta.prof.set(p + 1);
+        let r = f();
+        self.cuenta.prof.set(p);
+        Some(r)
+    }
+    fn f_ref(&self, n: &str, a: &[Expr]) -> Option<Result<(&'a Hoja, Rango), u8>> {
+        let num = |i: usize, d: f64| match a.get(i) {
+            None => Ok(d),
+            Some(e) => self.numero(&self.eval(e)).map(f64::trunc),
+        };
+        macro_rules! ok {
+            ($e:expr) => {
+                match $e {
+                    Ok(x) => x,
+                    Err(e) => return Some(Err(e)),
+                }
+            };
+        }
+        if n == "INDIRECT" {
+            if a.len() > 1 && !self.eval(&a[1]).verdad() {
+                return None;
+            }
+            let t = self.eval(&a[0]);
+            if let Error(e) = t {
+                return Some(Err(e));
+            }
+            return match crate::analizar::analizar(&t.txt()) {
+                Some(e @ (Expr::R(_) | Expr::Nombre(_))) => Some(self.abs().rango_de(&e).unwrap_or(Err(REF))),
+                _ => Some(Err(REF)),
+            };
+        }
+        let (h, g) = ok!(self.rango(&a[0])?);
+        let (filas, cols) = (g.f1 - g.f0 + 1, g.c1 - g.c0 + 1);
+        if n == "INDEX" {
+            let (mut f, mut c) = (ok!(num(1, 0.)), ok!(num(2, 0.)));
+            if filas == 1 && a.len() == 2 {
+                (f, c) = (0., f);
+            }
+            if a.len() > 3 && ok!(num(3, 1.)) != 1. || f < 0. || c < 0. || f > filas as f64 || c > cols as f64 {
+                return Some(Err(REF));
+            }
+            let (f, c) = (f as u32, c as u32);
+            let (f0, f1) = if f == 0 { (g.f0, g.f1) } else { (g.f0 + f - 1, g.f0 + f - 1) };
+            let (c0, c1) = if c == 0 { (g.c0, g.c1) } else { (g.c0 + c - 1, g.c0 + c - 1) };
+            return Some(Ok((h, Rango { f0, c0, f1, c1 })));
+        }
+        let vacio = |i: usize| matches!(a.get(i), None | Some(Expr::V(Vacio)));
+        let (df, dc) = (ok!(num(1, 0.)), ok!(num(2, 0.)));
+        let al = if vacio(3) { filas as f64 } else { ok!(num(3, 0.)) };
+        let an = if vacio(4) { cols as f64 } else { ok!(num(4, 0.)) };
+        if al == 0. || an == 0. {
+            return Some(Err(REF));
+        }
+        let lado = |ini: u32, d: f64, t: f64, max: u32| {
+            let p = ini as f64 + d;
+            let (x, y) = if t > 0. { (p, p + t - 1.) } else { (p + t + 1., p) };
+            (x >= 0. && y < max as f64).then_some((x as u32, y as u32))
+        };
+        let (Some(f), Some(c)) = (lado(g.f0, df, al, MAX_FILAS), lado(g.c0, dc, an, MAX_COLS)) else { return Some(Err(REF)) };
+        Some(Ok((h, Rango { f0: f.0, c0: c.0, f1: f.1, c1: c.1 })))
+    }
+    /// Valores de los argumentos, y si están escritos en la propia fórmula.
+    fn valores(&self, a: &[Expr]) -> Vec<(Valor, bool)> {
+        let mut v = vec![];
+        for e in a {
+            match self.rango(e) {
+                None => match e {
+                    Expr::Matriz(m) => v.extend(m.iter().flatten().map(|x| (x.clone(), false))),
+                    _ => v.push((self.eval(e), true)),
+                },
+                Some(Err(x)) => v.push((Error(x), true)),
+                Some(Ok((h, r))) => {
+                    for (_, c) in h.en_rango(r) {
+                        if !self.gastar(1) {
+                            return v;
+                        }
+                        v.push((valor(self.libro, h, c), false));
+                    }
+                }
             }
         }
+        v
     }
-    fn alguna(&self, g: &Rango) -> Option<(u32, u32)> {
-        self.0.range(g.c0..=g.c1).find_map(|(c, s)| s.range(g.f0..=g.f1).next().map(|f| (*f, *c)))
+    fn gastar(&self, n: u64) -> bool {
+        let c = &self.cuenta;
+        c.celdas.set(c.celdas.get() + n);
+        if c.celdas.get() > MAX_CELDAS {
+            self.dudar();
+        }
+        !c.dudoso.get()
     }
-}
-
-/// Calcula las fórmulas sin resultado guardado que se sepan evaluar, cada una después de las que
-/// necesita. Devuelve cuántas quedan sin hacer.
-pub fn completar(l: &Libro, h: &mut Hoja, sin: &[(u32, u16)]) -> usize {
-    const MAX_FORMULAS: usize = 200_000;
-    /// Para toda la hoja: celdas leídas y texto nuevo.
-    const MAX_TRABAJO: u64 = 100_000_000;
-    const MAX_NUEVO: usize = 64 << 20;
-    let total = sin.len();
-    if total > MAX_FORMULAS {
-        return total;
+    fn numero(&self, v: &Valor) -> Result<f64, u8> {
+        match v {
+            Error(e) => Err(*e),
+            Txt(t) => self.de_texto(t).ok_or(VALOR),
+            v => v.num().ok_or(VALOR),
+        }
     }
-    // `malas` son las que no se pueden calcular; lo que dependa de ellas, tampoco.
-    let (mut pend, mut malas) = (Mapa::default(), Mapa::default());
-    let (mut num_malas, mut escrito) = (0, 0);
-    let mut exprs: BTreeMap<(u32, u32), Expr> = BTreeMap::new();
-    for (f, c) in sin {
-        let k = (*f, *c as u32);
-        let t = if escrito > MAX_NUEVO { None } else { h.formula(k.0, k.1) };
-        escrito += t.as_ref().map_or(0, |t| t.len());
-        match t.and_then(|t| compilar(&t)) {
+    /// «1,5» o «3/4/2024» son números en español.
+    fn de_texto(&self, t: &str) -> Option<f64> {
+        if let Some((v, _)) = entrada::numero(t, hoy(self.libro.f1904), self.libro.f1904) {
+            return Some(v);
+        }
+        // Con punto decimal depende del idioma de quien lo escribió.
+        if numero(t).is_some() {
+            self.dudar();
+        }
+        None
+    }
+    fn texto(&self, t: String) -> Valor {
+        if t.len() > MAX_TEXTO && t.chars().count() > MAX_TEXTO {
+            return Error(VALOR);
+        }
+        self.gastar(t.len() as u64 / 16);
+        Txt(t)
+    }
+    /// Números de una lista de argumentos; el primer error manda.
+    fn nums(&self, a: &[Expr]) -> Result<Vec<f64>, u8> {
+        let mut r = vec![];
+        for (x, directo) in self.valores(a) {
+            match x {
+                Error(e) => return Err(e),
+                Num(n) => r.push(n),
+                _ if directo => r.push(self.numero(&x)?),
+                _ => {}
+            }
+        }
+        Ok(r)
+    }
+    /// Resultado, o nada si no es de fiar.
+    pub fn calcular(&self, e: &Expr) -> Option<Valor> {
+        let v = self.eval(e);
+        (!self.cuenta.dudoso.get()).then_some(v)
+    }
+    pub fn eval(&self, e: &Expr) -> Valor {
+        match e {
+            Expr::V(v) => v.clone(),
+            Expr::Neg(a) => self.numero(&self.eval(a)).map_or_else(Error, |x| Num(-x)),
+            Expr::Pct(a) => self.numero(&self.eval(a)).map_or_else(Error, |x| Num(x / 100.)),
+            Expr::Bin(o, a, b) => self.binaria(o, &self.eval(a), &self.eval(b)),
+            Expr::Matriz(m) => m[0][0].clone(),
+            Expr::F(n, a) if !da_ref(e) => self.prof(|| self.funcion(n, a)).unwrap_or(Error(VALOR)),
+            _ => match self.rango(e) {
+                Some(Ok((h, r))) if r.f0 == r.f1 && r.c0 == r.c1 => valor_celda(self.libro, h, r.f0, r.c0),
+                Some(Ok(_)) => {
+                    self.dudar();
+                    Error(VALOR)
+                }
+                Some(Err(e)) => Error(e),
+                None => self.nombre(e),
+            },
+        }
+    }
+    /// Nombre definido que no es una referencia.
+    fn nombre(&self, e: &Expr) -> Valor {
+        let Expr::Nombre(n) = e else {
+            self.dudar();
+            return Error(VALOR);
+        };
+        let i = self.libro.hojas.iter().position(|h| h.nombre == self.hoja.nombre).unwrap_or(0);
+        if n.contains('[') {
+            self.dudar();
+        }
+        let Some(d) = self.libro.nombre(n, i) else { return Error(NOMBRE) };
+        let x = self.abs();
+        match compilar(&d.formula).filter(|_| x.cuenta.prof.get() < 16) {
             Some(e) => {
-                exprs.insert(k, e);
-                pend.meter(k);
+                let v = x.eval(&e);
+                if x.cuenta.dudoso.get() {
+                    self.dudar();
+                }
+                self.gastar(x.cuenta.celdas.get());
+                v
             }
             None => {
-                malas.meter(k);
-                num_malas += 1;
+                self.dudar();
+                Error(VALOR)
             }
         }
     }
-    let mut trabajo = 0;
-    let textos = h.textos.len();
-    let orden: Vec<(u32, u32)> = exprs.keys().copied().collect();
-    let mut en_pila: HashSet<(u32, u32)> = HashSet::new();
-    for inicio in orden {
-        let mut pila = vec![inicio];
-        while let Some(&celda) = pila.last() {
-            let Some(e) = exprs.get(&celda) else {
-                pila.pop();
-                continue;
+    fn binaria(&self, o: &str, a: &Valor, b: &Valor) -> Valor {
+        if let (Error(e), _) | (_, Error(e)) = (a, b) {
+            return Error(*e);
+        }
+        if o == "&" {
+            return self.texto(a.txt() + &b.txt());
+        }
+        if matches!(o, "+" | "-" | "*" | "/" | "^") {
+            let (x, y) = match (self.numero(a), self.numero(b)) {
+                (Ok(x), Ok(y)) => (x, y),
+                (Err(e), _) | (_, Err(e)) => return Error(e),
             };
-            en_pila.insert(celda);
-            let x = Ctx { libro: l, hoja: h, celda, base: celda, cuenta: Default::default() };
-            let mut v = vec![];
-            refs(e, &mut v);
-            let v: Vec<Rango> = v.into_iter().filter_map(|r| x.rango(r)).collect();
-            trabajo += v.len() as u64;
-            let agotado = trabajo > MAX_TRABAJO || x.hoja.textos.len() - textos > MAX_NUEVO;
-            let mut mala = agotado || v.iter().any(|g| malas.alguna(g).is_some());
-            if !mala {
-                if let Some(k) = v.iter().find_map(|g| pend.alguna(g)) {
-                    if !en_pila.contains(&k) {
-                        pila.push(k);
-                        continue;
+            if o == "/" && y == 0. {
+                return Error(DIV0);
+            }
+            let r = match o {
+                "+" | "-" => {
+                    let r = if o == "+" { x + y } else { x - y };
+                    // Como Excel, un resto que es solo ruido de redondeo vale cero.
+                    if r.abs() < x.abs().max(y.abs()) * 1e-15 { 0. } else { r }
+                }
+                "*" => x * y,
+                "/" => x / y,
+                _ if x == 0. && y == 0. => return Error(NUM),
+                _ if x == 0. && y < 0. => return Error(DIV0),
+                _ => x.powf(y),
+            };
+            return if r.is_finite() { Num(r) } else { Error(NUM) };
+        }
+        match comparar(a, b) {
+            None => Error(VALOR),
+            Some(c) => Log(match o {
+                "=" => c == Ordering::Equal,
+                "<>" => c != Ordering::Equal,
+                "<" => c == Ordering::Less,
+                ">" => c == Ordering::Greater,
+                "<=" => c != Ordering::Greater,
+                _ => c != Ordering::Less,
+            }),
+        }
+    }
+    /// Valor de una expresión con rangos, elemento a elemento.
+    fn matriz(&self, e: &Expr) -> Result<Mat, u8> {
+        const MAX: u64 = 2_000_000;
+        if let Some(r) = self.rango(e) {
+            let (h, mut r) = r?;
+            // Columnas enteras: basta hasta donde hay datos en algún sitio.
+            if r.f1 - r.f0 == MAX_FILAS - 1 {
+                r.f1 = self.libro.hojas.iter().map(|h| h.usadas.0).max().unwrap_or(1).max(self.hoja.usadas.0).max(1) - 1;
+            }
+            let (f, c) = ((r.f1 - r.f0 + 1) as usize, (r.c1 - r.c0 + 1) as usize);
+            if (f * c) as u64 > MAX || !self.gastar((f * c) as u64) {
+                self.dudar();
+                return Err(VALOR);
+            }
+            let mut v = vec![Vacio; f * c];
+            for (y, x) in h.en_rango(r) {
+                v[(y - r.f0) as usize * c + (x.col as u32 - r.c0) as usize] = valor(self.libro, h, x);
+            }
+            return Ok(Mat { f, c, v });
+        }
+        let aplicar = |v: &[Mat], g: &dyn Fn(&[Valor]) -> Valor| {
+            let (f, c) = (v.iter().map(|m| m.f).max().unwrap_or(1), v.iter().map(|m| m.c).max().unwrap_or(1));
+            if (f * c) as u64 > MAX || !self.gastar((f * c) as u64) {
+                self.dudar();
+                return Err(VALOR);
+            }
+            let mut r = Vec::with_capacity(f * c);
+            for y in 0..f {
+                for x in 0..c {
+                    r.push(g(&v.iter().map(|m| m.en(y, x)).collect::<Vec<_>>()));
+                }
+            }
+            Ok(Mat { f, c, v: r })
+        };
+        let num = |v: &Valor, k: f64| self.numero(v).map_or_else(Error, |x| Num(x * k));
+        self.prof(|| match e {
+            Expr::Matriz(m) => Ok(Mat { f: m.len(), c: m[0].len(), v: m.iter().flatten().cloned().collect() }),
+            Expr::Neg(a) => aplicar(&[self.matriz(a)?], &|v| num(&v[0], -1.)),
+            Expr::Pct(a) => aplicar(&[self.matriz(a)?], &|v| num(&v[0], 0.01)),
+            Expr::Bin(o, a, b) => aplicar(&[self.matriz(a)?, self.matriz(b)?], &|v| self.binaria(o, &v[0], &v[1])),
+            Expr::F(n, a) if crate::analizar::firma(n).is_some_and(|f| f.2 == 'e') && !a.is_empty() && !matches!(n.as_str(), "IF" | "IFS" | "SWITCH" | "CHOOSE") => {
+                let m = a.iter().map(|e| self.matriz(e)).collect::<Result<Vec<_>, _>>()?;
+                aplicar(&m, &|v| self.escalar(n, v))
+            }
+            Expr::F(n, a) if n == "IF" => {
+                let m = a.iter().map(|e| self.matriz(e)).collect::<Result<Vec<_>, _>>()?;
+                aplicar(&m, &|v| match &v[0] {
+                    Error(e) => Error(*e),
+                    x if x.verdad() => v[1].clone(),
+                    _ => v.get(2).cloned().unwrap_or(Log(false)),
+                })
+            }
+            e => Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }),
+        })
+        .unwrap_or(Err(VALOR))
+    }
+    fn criterio(&self, v: &Valor) -> Result<Criterio, u8> {
+        let (op, val) = match v {
+            Error(e) => return Err(*e),
+            Vacio => ("=", Num(0.)),
+            Txt(t) => {
+                let op = ["<=", ">=", "<>", "<", ">", "="].into_iter().find(|o| t.starts_with(o)).unwrap_or("");
+                let r = &t[op.len()..];
+                let val = match r.to_lowercase().as_str() {
+                    "" => Vacio,
+                    "true" | "verdadero" => Log(true),
+                    "false" | "falso" => Log(false),
+                    l => match crate::ERRORES.iter().position(|e| e.1.eq_ignore_ascii_case(l) || e.0.eq_ignore_ascii_case(l)) {
+                        Some(i) => Error(i as u8),
+                        None => self.de_texto(r).map_or(Txt(r.into()), Num),
+                    },
+                };
+                (op, val)
+            }
+            v => ("=", v.clone()),
+        };
+        let patron: Vec<char> = if let Txt(t) = &val { t.to_lowercase().chars().collect() } else { vec![] };
+        if !matches!(op, "" | "=" | "<>") && (patron.iter().any(|c| matches!(c, '*' | '?' | '~')) || val == Vacio) {
+            self.dudar();
+        }
+        Ok(Criterio { op, val, patron })
+    }
+    /// Posiciones (fila, columna) dentro del primer rango que cumplen todos los criterios.
+    fn cumplen(&self, pares: &[Expr]) -> Result<Vec<(u32, u32)>, u8> {
+        let mut quedan: Option<Vec<(u32, u32)>> = None;
+        let mut forma = None;
+        for p in pares.chunks(2) {
+            let [r, c] = p else { return Err(VALOR) };
+            let (h, g) = self.rango(r).ok_or(VALOR)??;
+            let c = self.criterio(&self.eval(c))?;
+            let t = (g.f1 - g.f0, g.c1 - g.c0);
+            if *forma.get_or_insert(t) != t {
+                return Err(VALOR);
+            }
+            let vacias = c.cumple(&Vacio);
+            quedan = Some(match quedan {
+                // Solo se recorren las celdas con algo, salvo que el criterio acepte vacías.
+                None if !vacias => {
+                    let mut v = vec![];
+                    for (f, x) in h.en_rango(g) {
+                        if !self.gastar(1) {
+                            return Err(VALOR);
+                        }
+                        if c.cumple(&valor(self.libro, h, x)) {
+                            v.push((f - g.f0, x.col as u32 - g.c0));
+                        }
                     }
-                    // Referencia circular.
-                    mala = true;
+                    v
+                }
+                q => {
+                    let q = match q {
+                        Some(q) => q,
+                        None => {
+                            // Más allá de lo usado en cualquier hoja no hay nada que sumar.
+                            let tope = self.libro.hojas.iter().map(|h| h.usadas.0).max().unwrap_or(0).max(self.hoja.usadas.0);
+                            let n = (t.0 + 1).min(if t.0 == MAX_FILAS - 1 { tope } else { u32::MAX });
+                            if !self.gastar(n as u64 * (t.1 + 1) as u64) {
+                                return Err(VALOR);
+                            }
+                            (0..n).flat_map(|f| (0..=t.1).map(move |c| (f, c))).collect()
+                        }
+                    };
+                    self.gastar(q.len() as u64);
+                    q.into_iter().filter(|(f, x)| c.cumple(&valor_celda(self.libro, h, g.f0 + f, g.c0 + x))).collect()
+                }
+            });
+        }
+        Ok(quedan.unwrap_or_default())
+    }
+    /// SUMAR.SI y familia: `n` es SUM, AVERAGE, MAX, MIN o COUNT.
+    fn condicional(&self, n: &str, que: Option<&Expr>, pares: &[Expr]) -> R {
+        if n == "COUNT" {
+            // Contar vacías en una columna entera no necesita recorrerla.
+            if let [r, c] = pares {
+                let (h, g) = self.rango(r).ok_or(VALOR)??;
+                let c = self.criterio(&self.eval(c))?;
+                let (mut si, mut vistas) = (0u64, 0u64);
+                for (_, x) in h.en_rango(g) {
+                    if !self.gastar(1) {
+                        return Err(VALOR);
+                    }
+                    vistas += 1;
+                    si += c.cumple(&valor(self.libro, h, x)) as u64;
+                }
+                let total = (g.f1 - g.f0 + 1) as u64 * (g.c1 - g.c0 + 1) as u64;
+                return Ok(Num((si + if c.cumple(&Vacio) { total - vistas } else { 0 }) as f64));
+            }
+            return Ok(Num(self.cumplen(pares)?.len() as f64));
+        }
+        let (h, g) = self.rango(que.unwrap_or(&pares[0])).ok_or(VALOR)??;
+        let mut v = vec![];
+        for (f, c) in self.cumplen(pares)? {
+            match valor_celda(self.libro, h, g.f0.saturating_add(f), g.c0.saturating_add(c)) {
+                Num(x) => v.push(x),
+                Error(e) => return Err(e),
+                _ => {}
+            }
+        }
+        self.agregar(n, &v)
+    }
+    fn agregar(&self, n: &str, v: &[f64]) -> R {
+        let k = v.len() as f64;
+        let suma = || suma(v);
+        let r = match n {
+            "SUM" => suma(),
+            "COUNT" => k,
+            "MAX" => v.iter().copied().reduce(f64::max).unwrap_or(0.),
+            "MIN" => v.iter().copied().reduce(f64::min).unwrap_or(0.),
+            "PRODUCT" => if v.is_empty() { 0. } else { v.iter().product() },
+            "SUMSQ" => v.iter().map(|x| x * x).sum(),
+            "AVERAGE" if v.is_empty() => return Err(DIV0),
+            "AVERAGE" => suma() / k,
+            "MEDIAN" | "MODE" if v.is_empty() => return Err(if n == "MODE" { ND } else { NUM }),
+            "MEDIAN" => percentil(v, 0.5),
+            "MODE" => {
+                let mut m: std::collections::HashMap<u64, usize> = Default::default();
+                v.iter().for_each(|x| *m.entry(x.to_bits()).or_default() += 1);
+                let max = m.values().copied().max().unwrap_or(0);
+                if max < 2 {
+                    return Err(ND);
+                }
+                v.iter().copied().find(|x| m[&x.to_bits()] == max).unwrap_or(0.)
+            }
+            _ => {
+                let pob = n.ends_with('P');
+                let d = if pob { k } else { k - 1. };
+                if d < 1. {
+                    return Err(DIV0);
+                }
+                let m = suma() / k;
+                let s = v.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / d;
+                if n.starts_with("STDEV") { s.sqrt() } else { s }
+            }
+        };
+        if r.is_finite() { Ok(Num(r)) } else { Err(NUM) }
+    }
+    /// Dónde está `x` en la lista. `modo`: 0 exacto, 1 el mayor que no pasa, -1 el menor que no baja.
+    fn situar(&self, x: &Valor, v: &[Valor], modo: i32, comodines: bool) -> Result<usize, u8> {
+        if let Error(e) = x {
+            return Err(*e);
+        }
+        self.gastar(v.len() as u64);
+        let x = if *x == Vacio { &Num(0.) } else { x };
+        let mismo = |y: &Valor| std::mem::discriminant(x) == std::mem::discriminant(y);
+        if modo == 0 {
+            if let (Txt(t), true) = (x, comodines) {
+                if t.contains(['*', '?', '~']) {
+                    let p: Vec<char> = t.to_lowercase().chars().collect();
+                    return v.iter().position(|y| matches!(y, Txt(u) if encaja(&u.to_lowercase().chars().collect::<Vec<_>>(), &p))).ok_or(ND);
                 }
             }
-            // Las referencias de fórmulas normales ya son absolutas: no se desplazan.
-            let res = if mala { None } else { x.calcular(e) };
-            trabajo += x.cuenta.celdas.get();
-            let error = x.cuenta.error.get();
-            pila.pop();
-            en_pila.remove(&celda);
-            exprs.remove(&celda);
-            pend.quitar(celda);
-            match res {
-                Some(v) => guardar(h, celda, v, error),
-                None => {
-                    malas.meter(celda);
-                    num_malas += 1;
+            return v.iter().position(|y| mismo(y) && comparar(x, y) == Some(Ordering::Equal)).ok_or(ND);
+        }
+        let quiero = if modo > 0 { Ordering::Less } else { Ordering::Greater };
+        let mut mejor = None;
+        let mut previo: Option<&Valor> = None;
+        for (i, y) in v.iter().enumerate().filter(|(_, y)| mismo(y)) {
+            // Excel busca por mitades: sin orden, su resultado no se puede predecir.
+            if previo.is_some_and(|p| comparar(p, y) == Some(quiero.reverse())) {
+                self.dudar();
+            }
+            previo = Some(y);
+            match comparar(y, x) {
+                Some(o) if o == quiero => mejor = Some(i),
+                Some(Ordering::Equal) if modo > 0 => mejor = Some(i),
+                Some(Ordering::Equal) => {
+                    mejor = Some(i);
+                    break;
                 }
+                _ => break,
+            }
+        }
+        mejor.ok_or(ND)
+    }
+    /// Fila o columna de un rango como lista, recortada a lo usado.
+    fn lista(&self, h: &Hoja, r: Rango) -> Result<Vec<Valor>, u8> {
+        let vertical = r.c0 == r.c1;
+        if !vertical && r.f0 != r.f1 {
+            return Err(ND);
+        }
+        let n = if vertical { r.f1 - r.f0 + 1 } else { r.c1 - r.c0 + 1 };
+        let tope = if vertical { h.usadas.0.saturating_sub(r.f0) } else { h.usadas.1.saturating_sub(r.c0) };
+        let mut v = vec![Vacio; n.min(tope) as usize];
+        self.gastar(v.len() as u64);
+        for (f, c) in h.en_rango(r) {
+            let i = if vertical { f - r.f0 } else { c.col as u32 - r.c0 } as usize;
+            if i < v.len() {
+                v[i] = valor(self.libro, h, c);
+            }
+        }
+        Ok(v)
+    }
+    fn busqueda(&self, n: &str, a: &[Expr]) -> R {
+        let opc = |i: usize, d: Valor| a.get(i).map_or(d, |e| self.eval(e));
+        let x = self.eval(&a[0]);
+        if let Error(e) = x {
+            return Err(e);
+        }
+        let (h, g) = self.rango(&a[1]).unwrap_or_else(|| {
+            self.dudar();
+            Err(VALOR)
+        })?;
+        let celda = |h: &Hoja, f: u32, c: u32| match valor_celda(self.libro, h, f, c) {
+            Vacio => Num(0.),
+            v => v,
+        };
+        match n {
+            "VLOOKUP" | "HLOOKUP" => {
+                let k = self.numero(&self.eval(&a[2]))?.trunc();
+                let aprox = match opc(3, Log(true)) {
+                    Error(e) => return Err(e),
+                    v => v.verdad(),
+                };
+                let v = n == "VLOOKUP";
+                let max = if v { g.c1 - g.c0 } else { g.f1 - g.f0 } + 1;
+                if k < 1. {
+                    return Err(VALOR);
+                }
+                if k > max as f64 {
+                    return Err(REF);
+                }
+                let cab = if v { Rango { c1: g.c0, ..g } } else { Rango { f1: g.f0, ..g } };
+                let i = self.situar(&x, &self.lista(h, cab)?, aprox as i32, true)? as u32;
+                let k = k as u32 - 1;
+                Ok(if v { celda(h, g.f0 + i, g.c0 + k) } else { celda(h, g.f0 + k, g.c0 + i) })
+            }
+            "MATCH" => {
+                let m = self.numero(&opc(2, Num(1.)))?;
+                Ok(Num(self.situar(&x, &self.lista(h, g)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true)? as f64 + 1.))
+            }
+            "LOOKUP" => {
+                // Con una tabla, se busca en el lado largo y se devuelve el último.
+                let (busca, da) = if a.len() > 2 {
+                    let r = self.rango(&a[2]).ok_or(VALOR)??;
+                    (g, r)
+                } else if g.c1 - g.c0 > g.f1 - g.f0 {
+                    (Rango { f1: g.f0, ..g }, (h, Rango { f0: g.f1, ..g }))
+                } else {
+                    (Rango { c1: g.c0, ..g }, (h, Rango { c0: g.c1, ..g }))
+                };
+                let i = self.situar(&x, &self.lista(h, busca)?, 1, false)? as u32;
+                let r = da.1;
+                let (f, c) = if r.c0 == r.c1 { (r.f0 + i, r.c0) } else { (r.f0, r.c0 + i) };
+                Ok(celda(da.0, f, c))
+            }
+            _ => {
+                let es_x = n == "XLOOKUP";
+                let modo = self.numero(&opc(if es_x { 4 } else { 2 }, Num(0.)))? as i32;
+                let orden = self.numero(&opc(if es_x { 5 } else { 3 }, Num(1.)))? as i32;
+                let mut v = self.lista(h, g)?;
+                if orden < 0 {
+                    v.reverse();
+                }
+                let hallado = match modo {
+                    0 => self.situar(&x, &v, 0, false),
+                    2 => self.situar(&x, &v, 0, true),
+                    m => {
+                        // No hace falta que esté ordenado: se elige el más cercano.
+                        let lado = if m < 0 { Ordering::Less } else { Ordering::Greater };
+                        let mut mejor: Option<usize> = None;
+                        for (i, y) in v.iter().enumerate() {
+                            if std::mem::discriminant(&x) != std::mem::discriminant(y) {
+                                continue;
+                            }
+                            let c = comparar(y, &x);
+                            if c == Some(Ordering::Equal) {
+                                mejor = Some(i);
+                                break;
+                            }
+                            if c == Some(lado) && mejor.is_none_or(|j| comparar(y, &v[j]) == Some(lado.reverse())) {
+                                mejor = Some(i);
+                            }
+                        }
+                        mejor.ok_or(ND)
+                    }
+                };
+                let i = match hallado {
+                    Ok(i) => if orden < 0 { v.len() - 1 - i } else { i },
+                    Err(ND) if es_x && a.len() > 3 && !matches!(a[3], Expr::V(Vacio)) => return Ok(self.eval(&a[3])),
+                    Err(e) => return Err(e),
+                } as u32;
+                if !es_x {
+                    return Ok(Num(i as f64 + 1.));
+                }
+                let (h2, r) = self.rango(&a[2]).ok_or(VALOR)??;
+                let vertical = g.c0 == g.c1;
+                // Devolver varias celdas a la vez necesita desbordar.
+                if if vertical { r.c0 != r.c1 || r.f1 - r.f0 != g.f1 - g.f0 } else { r.f0 != r.f1 || r.c1 - r.c0 != g.c1 - g.c0 } {
+                    self.dudar();
+                    return Err(VALOR);
+                }
+                Ok(if vertical { celda(h2, r.f0 + i, r.c0) } else { celda(h2, r.f0, r.c0 + i) })
             }
         }
     }
-    num_malas
+    fn funcion(&self, n: &str, a: &[Expr]) -> Valor {
+        match self.especial(n, a) {
+            Some(r) => r.unwrap_or_else(Error),
+            None => self.escalar(n, &a.iter().map(|e| self.eval(e)).collect::<Vec<_>>()),
+        }
+    }
+    /// Funciones con rangos, o que no siempre evalúan todos sus argumentos.
+    fn especial(&self, n: &str, a: &[Expr]) -> Option<R> {
+        let v = |i: usize| a.get(i).map_or(Vacio, |e| self.eval(e));
+        let num = |i: usize| self.numero(&v(i));
+        let cond = |x: Valor| match x {
+            Error(e) => Err(e),
+            Txt(t) => match t.to_lowercase().as_str() {
+                "verdadero" | "true" => Ok(true),
+                "falso" | "false" => Ok(false),
+                _ => Err(VALOR),
+            },
+            x => Ok(x.verdad()),
+        };
+        let lleno = |x: Valor| if x == Vacio { Num(0.) } else { x };
+        let tam = |r: Option<Result<(&Hoja, Rango), u8>>, filas: bool| {
+            let (_, r) = r.ok_or(VALOR)??;
+            Ok::<_, u8>(Num(if filas { r.f1 - r.f0 } else { r.c1 - r.c0 } as f64 + 1.))
+        };
+        let r = (|| -> R {
+            Ok(match n {
+                "AND" | "OR" | "XOR" => {
+                    let mut x = vec![];
+                    for (y, directo) in self.valores(a) {
+                        match y {
+                            Vacio => {}
+                            Txt(_) if !directo => {}
+                            y => x.push(cond(y)?),
+                        }
+                    }
+                    if x.is_empty() {
+                        return Err(VALOR);
+                    }
+                    Log(match n {
+                        "AND" => x.iter().all(|y| *y),
+                        "OR" => x.iter().any(|y| *y),
+                        _ => x.iter().filter(|y| **y).count() % 2 == 1,
+                    })
+                }
+                "IF" => {
+                    if cond(v(0))? {
+                        lleno(v(1))
+                    } else if a.len() > 2 {
+                        lleno(v(2))
+                    } else {
+                        Log(false)
+                    }
+                }
+                "IFS" => {
+                    for p in a.chunks(2) {
+                        if p.len() == 2 && cond(self.eval(&p[0]))? {
+                            return Ok(lleno(self.eval(&p[1])));
+                        }
+                    }
+                    return Err(ND);
+                }
+                "SWITCH" => {
+                    let x = v(0);
+                    if let Error(e) = x {
+                        return Err(e);
+                    }
+                    let mut i = 1;
+                    while i + 1 < a.len() {
+                        if comparar(&x, &v(i)) == Some(Ordering::Equal) {
+                            return Ok(lleno(v(i + 1)));
+                        }
+                        i += 2;
+                    }
+                    if i < a.len() { lleno(v(i)) } else { return Err(ND) }
+                }
+                "IFERROR" => match v(0) {
+                    Error(_) => lleno(v(1)),
+                    x => lleno(x),
+                },
+                "IFNA" => match v(0) {
+                    Error(ND) => lleno(v(1)),
+                    x => lleno(x),
+                },
+                "CHOOSE" => {
+                    let i = num(0)?.trunc();
+                    if i < 1. || i >= a.len() as f64 {
+                        return Err(VALOR);
+                    }
+                    lleno(v(i as usize))
+                }
+                "ROW" | "COLUMN" => {
+                    let p = match a.first() {
+                        None => self.celda,
+                        Some(e) => {
+                            let r = self.rango(e).ok_or(VALOR)??.1;
+                            (r.f0, r.c0)
+                        }
+                    };
+                    Num(if n == "ROW" { p.0 } else { p.1 } as f64 + 1.)
+                }
+                "ROWS" => tam(self.rango(&a[0]), true)?,
+                "COLUMNS" => tam(self.rango(&a[0]), false)?,
+                "ISFORMULA" => {
+                    let (h, r) = self.rango(&a[0]).ok_or(VALOR)??;
+                    Log(h.celda(r.f0, r.c0).is_some_and(|c| c.formula))
+                }
+                "COUNT" => Num(self.valores(a).iter().filter(|(x, d)| matches!(x, Num(_)) || *d && *x != Vacio && !x.es_error() && self.numero(x).is_ok()).count() as f64),
+                "COUNTA" => Num(self.valores(a).iter().filter(|x| x.0 != Vacio).count() as f64),
+                "COUNTBLANK" => {
+                    let (h, r) = self.rango(&a[0]).ok_or(VALOR)??;
+                    let llenas = h.en_rango(r).filter(|(_, c)| valor(self.libro, h, c) != Vacio && valor(self.libro, h, c) != Txt(String::new())).count();
+                    Num((r.f1 - r.f0 + 1) as f64 * (r.c1 - r.c0 + 1) as f64 - llenas as f64)
+                }
+                "SUM" | "MAX" | "MIN" | "AVERAGE" | "PRODUCT" | "SUMSQ" | "MEDIAN" => return self.agregar(n, &self.nums(a)?),
+                "MODE" | "MODE.SNGL" => return self.agregar("MODE", &self.nums(a)?),
+                "STDEV" | "STDEV.S" | "STDEV.P" | "STDEVP" | "VAR" | "VAR.S" | "VAR.P" | "VARP" => return self.agregar(n, &self.nums(a)?),
+                "GCD" | "LCM" => {
+                    let v = self.nums(a)?;
+                    if v.iter().any(|x| !(0. ..9e15).contains(x)) {
+                        return Err(NUM);
+                    }
+                    let mcd = |mut a: f64, mut b: f64| {
+                        while b > 0. {
+                            (a, b) = (b, a % b);
+                        }
+                        a
+                    };
+                    let r = v.into_iter().map(f64::trunc).reduce(|a, b| if n == "GCD" { mcd(a, b) } else if a * b == 0. { 0. } else { a / mcd(a, b) * b });
+                    Num(r.unwrap_or(0.))
+                }
+                "LARGE" | "SMALL" | "PERCENTILE" | "PERCENTILE.INC" | "QUARTILE" | "QUARTILE.INC" => {
+                    let mut x = self.nums(&a[..1])?;
+                    let k = num(1)?;
+                    if x.is_empty() {
+                        return Err(NUM);
+                    }
+                    if n.starts_with(['P', 'Q']) {
+                        let p = if n.starts_with('Q') { k.trunc() / 4. } else { k };
+                        if !(0. ..=1.).contains(&p) {
+                            return Err(NUM);
+                        }
+                        return Ok(Num(percentil(&x, p)));
+                    }
+                    let k = k.ceil();
+                    if k < 1. || k > x.len() as f64 {
+                        return Err(NUM);
+                    }
+                    x.sort_by(f64::total_cmp);
+                    Num(if n == "SMALL" { x[k as usize - 1] } else { x[x.len() - k as usize] })
+                }
+                "RANK" | "RANK.EQ" => {
+                    let (x, l) = (num(0)?, self.nums(&a[1..2])?);
+                    let asc = a.len() > 2 && num(2)? != 0.;
+                    if !l.contains(&x) {
+                        return Err(ND);
+                    }
+                    Num(l.iter().filter(|y| if asc { **y < x } else { **y > x }).count() as f64 + 1.)
+                }
+                "CORREL" | "SLOPE" | "INTERCEPT" | "FORECAST" => {
+                    let k = (n == "FORECAST") as usize;
+                    let (p, q) = (self.matriz(&a[k])?, self.matriz(&a[k + 1])?);
+                    if p.v.len() != q.v.len() {
+                        return Err(ND);
+                    }
+                    let mut v = vec![];
+                    for par in p.v.iter().zip(&q.v) {
+                        match par {
+                            (Error(e), _) | (_, Error(e)) => return Err(*e),
+                            (Num(y), Num(x)) => v.push((*x, *y)),
+                            _ => {}
+                        }
+                    }
+                    let k = v.len() as f64;
+                    let (mx, my) = (v.iter().map(|p| p.0).sum::<f64>() / k, v.iter().map(|p| p.1).sum::<f64>() / k);
+                    let s = |f: &dyn Fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>();
+                    let (xy, xx, yy) = (s(&|p| (p.0 - mx) * (p.1 - my)), s(&|p| (p.0 - mx).powi(2)), s(&|p| (p.1 - my).powi(2)));
+                    if v.len() < 2 || xx == 0. || n == "CORREL" && yy == 0. {
+                        return Err(DIV0);
+                    }
+                    Num(match n {
+                        "CORREL" => xy / (xx * yy).sqrt(),
+                        "SLOPE" => xy / xx,
+                        "INTERCEPT" => my - xy / xx * mx,
+                        _ => my + xy / xx * (num(0)? - mx),
+                    })
+                }
+                "COUNTIF" | "COUNTIFS" => return self.condicional("COUNT", None, a),
+                "SUMIF" => return self.condicional("SUM", a.get(2), &a[..2]),
+                "AVERAGEIF" => return self.condicional("AVERAGE", a.get(2), &a[..2]),
+                "SUMIFS" | "AVERAGEIFS" | "MAXIFS" | "MINIFS" => {
+                    if a.len() % 2 == 0 {
+                        return Err(VALOR);
+                    }
+                    let t = |e: &Expr| self.rango(e).ok_or(VALOR)?.map(|r| (r.1.f1 - r.1.f0, r.1.c1 - r.1.c0));
+                    if t(&a[0])? != t(&a[1])? {
+                        return Err(VALOR);
+                    }
+                    return self.condicional(&n[..n.len() - 3], Some(&a[0]), &a[1..]);
+                }
+                "SUMPRODUCT" => {
+                    let m = a.iter().map(|e| self.matriz(e)).collect::<Result<Vec<_>, _>>()?;
+                    if m.iter().any(|x| (x.f, x.c) != (m[0].f, m[0].c)) {
+                        return Err(VALOR);
+                    }
+                    let mut s = vec![];
+                    for i in 0..m[0].v.len() {
+                        let mut p = 1.;
+                        for x in &m {
+                            match &x.v[i] {
+                                Error(e) => return Err(*e),
+                                Num(y) => p *= y,
+                                _ => p = 0.,
+                            }
+                        }
+                        s.push(p);
+                    }
+                    Num(suma(&s))
+                }
+                "SUBTOTAL" => {
+                    let k = num(0)? as i64;
+                    let (k, todas) = if k > 100 { (k - 100, true) } else { (k, false) };
+                    let f = ["AVERAGE", "COUNT", "COUNTA", "MAX", "MIN", "PRODUCT", "STDEV.S", "STDEV.P", "SUM", "VAR.S", "VAR.P"];
+                    let f = *usize::try_from(k - 1).ok().and_then(|k| f.get(k)).ok_or(VALOR)?;
+                    let (mut v, mut n) = (vec![], 0);
+                    for e in &a[1..] {
+                        let (h, r) = self.rango(e).ok_or(VALOR)??;
+                        for (y, c) in h.en_rango(r) {
+                            if !self.gastar(1) {
+                                return Err(VALOR);
+                            }
+                            // Ni los otros subtotales ni las filas escondidas por un filtro.
+                            if (todas || h.filtro.is_some_and(|g| y >= g.f0 && y <= g.f1)) && h.alto.tam(y) == 0. || c.formula && h.formula(y, c.col as u32).is_some_and(|t| t.to_ascii_uppercase().contains("SUBTOTAL(")) {
+                                continue;
+                            }
+                            match valor(self.libro, h, c) {
+                                Num(x) => {
+                                    v.push(x);
+                                    n += 1;
+                                }
+                                Error(e) if !f.starts_with("COUNT") => return Err(e),
+                                Vacio => {}
+                                _ => n += 1,
+                            }
+                        }
+                    }
+                    if f == "COUNTA" {
+                        return Ok(Num(n as f64));
+                    }
+                    return self.agregar(f, &v);
+                }
+                "VLOOKUP" | "HLOOKUP" | "MATCH" | "LOOKUP" | "XLOOKUP" | "XMATCH" => return self.busqueda(n, a),
+                "CONCAT" | "TEXTJOIN" => {
+                    let junto = n == "TEXTJOIN";
+                    let (sep, omite) = if junto { (v(0), cond(v(1))?) } else { (Vacio, false) };
+                    if let Error(e) = sep {
+                        return Err(e);
+                    }
+                    let mut p = vec![];
+                    for e in &a[if junto { 2 } else { 0 }..] {
+                        for x in self.matriz(e)?.v {
+                            match x {
+                                Error(e) => return Err(e),
+                                x => {
+                                    let t = x.txt();
+                                    if !(omite && t.is_empty()) {
+                                        p.push(t);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    self.texto(p.join(&sep.txt()))
+                }
+                "NETWORKDAYS" | "WORKDAY" => {
+                    let (ini, b) = (num(0)?.floor(), num(1)?.trunc());
+                    let fiestas: std::collections::HashSet<i64> = if a.len() > 2 { self.nums(&a[2..])?.iter().map(|x| x.floor() as i64).collect() } else { Default::default() };
+                    let labor = |d: i64| !matches!(fecha(d, self.libro.f1904).3, 0 | 6) && !fiestas.contains(&d);
+                    let ini = ini as i64;
+                    if !(0..2_958_466).contains(&ini) {
+                        return Err(NUM);
+                    }
+                    if n == "NETWORKDAYS" {
+                        let fin = b.clamp(0., 2_958_465.) as i64;
+                        let (x, y, s) = if fin >= ini { (ini, fin, 1.) } else { (fin, ini, -1.) };
+                        return Ok(Num((x..=y).filter(|d| labor(*d)).count() as f64 * s));
+                    }
+                    let (mut d, mut quedan) = (ini, b.abs());
+                    while quedan > 0. {
+                        d += b.signum() as i64;
+                        if !(0..2_958_466).contains(&d) {
+                            return Err(NUM);
+                        }
+                        quedan -= labor(d) as u8 as f64;
+                    }
+                    Num(d as f64)
+                }
+                "NPV" => {
+                    let r = num(0)?;
+                    if r == -1. {
+                        return Err(DIV0);
+                    }
+                    Num(self.nums(&a[1..])?.iter().enumerate().map(|(i, x)| x / (1. + r).powi(i as i32 + 1)).sum())
+                }
+                "IRR" => {
+                    let v = self.nums(&a[..1])?;
+                    if !v.iter().any(|x| *x > 0.) || !v.iter().any(|x| *x < 0.) {
+                        return Err(NUM);
+                    }
+                    let f = |r: f64| v.iter().enumerate().map(|(i, x)| x / (1. + r).powi(i as i32)).sum::<f64>();
+                    Num(raiz(&f, if a.len() > 1 { num(1)? } else { 0.1 })?)
+                }
+                _ => return Err(u8::MAX),
+            })
+        })();
+        (r != Err(u8::MAX)).then_some(r)
+    }
+    /// Funciones de valores sueltos.
+    fn escalar(&self, n: &str, v: &[Valor]) -> Valor {
+        self.escalar_r(n, v).unwrap_or_else(Error)
+    }
+    fn escalar_r(&self, n: &str, v: &[Valor]) -> R {
+        let x0 = v.first().cloned().unwrap_or(Vacio);
+        match n {
+            "ISBLANK" => return Ok(Log(x0 == Vacio)),
+            "ISNUMBER" => return Ok(Log(matches!(x0, Num(_)))),
+            "ISTEXT" => return Ok(Log(matches!(x0, Txt(_)))),
+            "ISNONTEXT" => return Ok(Log(!matches!(x0, Txt(_)))),
+            "ISLOGICAL" => return Ok(Log(matches!(x0, Log(_)))),
+            "ISERROR" => return Ok(Log(x0.es_error())),
+            "ISERR" => return Ok(Log(x0.es_error() && x0 != Error(ND))),
+            "ISNA" => return Ok(Log(x0 == Error(ND))),
+            "ERROR.TYPE" => {
+                return match x0 {
+                    Error(e) if e < 7 => Ok(Num(e as f64 + 1.)),
+                    _ => Err(ND),
+                }
+            }
+            _ => {}
+        }
+        // Un error en cualquier argumento es el resultado.
+        if let Some(Error(e)) = v.iter().find(|x| x.es_error()) {
+            return Err(*e);
+        }
+        let num = |i: usize| self.numero(v.get(i).unwrap_or(&Vacio));
+        // Omitido o vacío: el valor por defecto.
+        let opc = |i: usize, d: f64| if v.len() > i { num(i) } else { Ok(d) };
+        let txt = |i: usize| v.get(i).map(Valor::txt).unwrap_or_default();
+        let f1904 = self.libro.f1904;
+        let o = |x: f64| if x.is_finite() { Ok(Num(x)) } else { Err(NUM) };
+        let dia = |i: usize| num(i).and_then(|x| if (0. ..2_958_466.).contains(&x) { Ok(x.floor() as i64) } else { Err(NUM) });
+        let mes_mas = |d: i64, m: f64, ultimo: bool| {
+            let (y, mm, dd, _) = fecha(d, f1904);
+            let k = y * 12 + mm as i64 - 1 + m.trunc() as i64;
+            let (y, mm) = (k.div_euclid(12), k.rem_euclid(12) as u32 + 1);
+            (0..4).find_map(|r| serie(y, mm, if ultimo { 31 } else { dd } - r, f1904)).ok_or(NUM)
+        };
+        match n {
+            "TRUE" => Ok(Log(true)),
+            "FALSE" => Ok(Log(false)),
+            "NA" => Err(ND),
+            "NOT" => match &x0 {
+                Txt(_) => Err(VALOR),
+                x => Ok(Log(!x.verdad())),
+            },
+            "N" => Ok(match x0 {
+                Txt(_) => Num(0.),
+                x => Num(x.num().unwrap_or(0.)),
+            }),
+            "T" => Ok(if let Txt(_) = x0 { x0 } else { Txt(String::new()) }),
+            "MOD" => {
+                let (x, y) = (num(0)?, num(1)?);
+                if y == 0. { Err(DIV0) } else { o(x - y * (x / y).floor()) }
+            }
+            "QUOTIENT" => {
+                let (x, y) = (num(0)?, num(1)?);
+                if y == 0. { Err(DIV0) } else { o((x / y).trunc()) }
+            }
+            "ISEVEN" => Ok(Log(num(0)?.trunc() % 2. == 0.)),
+            "ISODD" => Ok(Log(num(0)?.trunc() % 2. != 0.)),
+            "LEN" => Ok(Num(txt(0).encode_utf16().count() as f64)),
+            "UPPER" => Ok(self.texto(txt(0).to_uppercase())),
+            "LOWER" => Ok(self.texto(txt(0).to_lowercase())),
+            "PROPER" => {
+                let mut s = String::new();
+                let mut dentro = false;
+                for c in txt(0).chars() {
+                    if dentro { s.extend(c.to_lowercase()) } else { s.extend(c.to_uppercase()) }
+                    dentro = c.is_alphabetic();
+                }
+                Ok(self.texto(s))
+            }
+            "TRIM" => Ok(self.texto(txt(0).split(' ').filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" "))),
+            "CLEAN" => Ok(Txt(txt(0).chars().filter(|c| *c as u32 >= 32).collect())),
+            "EXACT" => Ok(Log(txt(0) == txt(1))),
+            "LEFT" | "RIGHT" => {
+                let t: Vec<char> = txt(0).chars().collect();
+                let k = opc(1, 1.)?;
+                if k < 0. {
+                    return Err(VALOR);
+                }
+                let k = (k as usize).min(t.len());
+                Ok(Txt(if n == "LEFT" { t[..k].iter().collect() } else { t[t.len() - k..].iter().collect() }))
+            }
+            "MID" => {
+                let (i, k) = (num(1)?, num(2)?);
+                if i < 1. || k < 0. {
+                    return Err(VALOR);
+                }
+                Ok(Txt(txt(0).chars().skip(i as usize - 1).take(k as usize).collect()))
+            }
+            "REPLACE" => {
+                let t: Vec<char> = txt(0).chars().collect();
+                let (i, k) = (num(1)?, num(2)?);
+                if i < 1. || k < 0. {
+                    return Err(VALOR);
+                }
+                let i = (i as usize - 1).min(t.len());
+                let j = i.saturating_add(k as usize).min(t.len());
+                Ok(self.texto(t[..i].iter().collect::<String>() + &txt(3) + &t[j..].iter().collect::<String>()))
+            }
+            "SUBSTITUTE" => {
+                let (t, a, b) = (txt(0), txt(1), txt(2));
+                if a.is_empty() {
+                    return Ok(Txt(t));
+                }
+                if t.matches(&a).count().saturating_mul(b.len()) > 4 * MAX_TEXTO {
+                    return Err(VALOR);
+                }
+                if v.len() < 4 {
+                    return Ok(self.texto(t.replace(&a, &b)));
+                }
+                let k = num(3)?;
+                if k < 1. {
+                    return Err(VALOR);
+                }
+                let i = t.match_indices(&a).nth(k as usize - 1).map(|x| x.0);
+                Ok(self.texto(i.map_or(t.clone(), |i| format!("{}{b}{}", &t[..i], &t[i + a.len()..]))))
+            }
+            "CONCATENATE" => Ok(self.texto(v.iter().map(Valor::txt).collect())),
+            "REPT" => {
+                let (t, k) = (txt(0), num(1)?);
+                if k < 0. || k * t.len() as f64 > 4. * MAX_TEXTO as f64 {
+                    return Err(VALOR);
+                }
+                Ok(self.texto(t.repeat(k as usize)))
+            }
+            "CHAR" => match num(0)? as i64 {
+                x @ 1..=255 => Ok(Txt(crate::csv::decodificar_byte(x as u8).to_string())),
+                _ => Err(VALOR),
+            },
+            "CODE" => txt(0).chars().next().map(|c| Num(crate::csv::codificar_char(c).unwrap_or(63) as f64)).ok_or(VALOR),
+            "SEARCH" | "FIND" => {
+                let (mut x, mut y) = (txt(0), txt(1));
+                if n == "SEARCH" {
+                    x = x.to_lowercase();
+                    y = y.to_lowercase();
+                }
+                let desde = opc(2, 1.)?;
+                let y: Vec<char> = y.chars().collect();
+                if desde < 1. || desde as usize > y.len() + 1 {
+                    return Err(VALOR);
+                }
+                let d = desde as usize - 1;
+                let x: Vec<char> = x.chars().collect();
+                if n == "SEARCH" && x.iter().any(|c| matches!(c, '*' | '?' | '~')) {
+                    let mut p = x.clone();
+                    p.push('*');
+                    if y.len() > 2000 {
+                        self.dudar();
+                    }
+                    return (d..=y.len()).find(|i| encaja(&y[*i..], &p)).map(|i| Num(i as f64 + 1.)).ok_or(VALOR);
+                }
+                if x.is_empty() {
+                    return Ok(Num(desde.trunc()));
+                }
+                y[d..].windows(x.len()).position(|w| *w == x[..]).map(|i| Num((d + i + 1) as f64)).ok_or(VALOR)
+            }
+            "VALUE" => match &x0 {
+                Txt(t) => self.de_texto(t).map(Num).ok_or(VALOR),
+                x => Ok(Num(x.num().unwrap_or(0.))),
+            },
+            "TEXT" => {
+                let x = match &x0 {
+                    Txt(t) => match self.de_texto(t) {
+                        Some(x) => x,
+                        None => return Ok(x0),
+                    },
+                    x => x.num().unwrap_or(0.),
+                };
+                let f = ooxml::formato::Formato::analizar(&formato_escrito(&txt(1)));
+                if f.desconocido {
+                    self.dudar();
+                }
+                Ok(self.texto(f.numero(x, f1904).texto.replace('\u{2007}', " ")))
+            }
+            "FIXED" => {
+                let (x, d) = (num(0)?, opc(1, 2.)?.trunc());
+                if d > 100. {
+                    return Err(VALOR);
+                }
+                let miles = !v.get(2).is_some_and(Valor::verdad);
+                let dec = "0".repeat(d.max(0.) as usize);
+                let f = format!("{}{}{dec}", if miles { "#,##0" } else { "0" }, if d > 0. { "." } else { "" });
+                Ok(Txt(ooxml::formato::formatear(redondear(x, d, 0), &f, f1904).texto))
+            }
+            "ADDRESS" => {
+                let (f, c, t) = (num(0)?.trunc(), num(1)?.trunc(), opc(2, 1.)? as i64);
+                if !(1. ..=MAX_FILAS as f64).contains(&f) || !(1. ..=MAX_COLS as f64).contains(&c) || v.len() > 3 && !matches!(v[3], Vacio) && !v[3].verdad() {
+                    return Err(VALOR);
+                }
+                let (a, b) = match t {
+                    1 => ("$", "$"),
+                    2 => ("", "$"),
+                    3 => ("$", ""),
+                    4 => ("", ""),
+                    _ => return Err(VALOR),
+                };
+                let h = if v.len() > 4 { crate::funciones::citar_hoja(&txt(4)) + "!" } else { String::new() };
+                Ok(Txt(format!("{h}{a}{}{b}{f}", crate::letras(c as u32 - 1))))
+            }
+            "HYPERLINK" => Ok(v.get(1).cloned().unwrap_or(x0)),
+            "ABS" => o(num(0)?.abs()),
+            "SIGN" => {
+                let x = num(0)?;
+                o(if x == 0. { 0. } else { x.signum() })
+            }
+            "INT" => o(num(0)?.floor()),
+            "TRUNC" => o(redondear(num(0)?, opc(1, 0.)?, -1)),
+            "ROUND" => o(redondear(num(0)?, num(1)?, 0)),
+            "ROUNDUP" => o(redondear(num(0)?, num(1)?, 1)),
+            "ROUNDDOWN" => o(redondear(num(0)?, num(1)?, -1)),
+            "MROUND" => {
+                let (x, m) = (num(0)?, num(1)?);
+                if m == 0. {
+                    return o(0.);
+                }
+                if x * m < 0. { Err(NUM) } else { o(red(x / m) * m) }
+            }
+            "CEILING" | "FLOOR" | "CEILING.MATH" | "FLOOR.MATH" => {
+                let x = num(0)?;
+                let m = if v.len() > 1 { num(1)? } else { 1. };
+                if m == 0. {
+                    return if n == "FLOOR" && x != 0. { Err(DIV0) } else { o(0.) };
+                }
+                if !n.ends_with("MATH") && x > 0. && m < 0. {
+                    return Err(NUM);
+                }
+                let k = x / m.abs();
+                let k = if (k - k.round()).abs() < 1e-12 * k.abs().max(1.) { k.round() } else { k };
+                let sube = n.starts_with('C') != (x < 0. && (m < 0. && !n.ends_with("MATH") || n.ends_with("MATH") && opc(2, 0.)? != 0.));
+                o(if sube { k.ceil() } else { k.floor() } * m.abs())
+            }
+            "EVEN" | "ODD" => {
+                let x = num(0)?;
+                let a = x.abs().ceil();
+                let par = n == "EVEN";
+                let a = if (a % 2. == 0.) == par { a } else { a + 1. };
+                o(if x < 0. { -a } else { a })
+            }
+            "SQRT" => o(num(0)?.sqrt()),
+            "EXP" => o(num(0)?.exp()),
+            "LN" | "LOG10" | "LOG" => {
+                let (x, b) = (num(0)?, if n == "LOG" { opc(1, 10.)? } else { 10. });
+                if x <= 0. || b <= 0. {
+                    return Err(NUM);
+                }
+                if b == 1. {
+                    return Err(DIV0);
+                }
+                o(if n == "LN" { x.ln() } else if b == 10. { x.log10() } else { x.ln() / b.ln() })
+            }
+            "POWER" => Ok(self.binaria("^", &Num(num(0)?), &Num(num(1)?))),
+            "PI" => Ok(Num(std::f64::consts::PI)),
+            "SIN" => o(num(0)?.sin()),
+            "COS" => o(num(0)?.cos()),
+            "TAN" => o(num(0)?.tan()),
+            "ASIN" => o(num(0)?.asin()),
+            "ACOS" => o(num(0)?.acos()),
+            "ATAN" => o(num(0)?.atan()),
+            "ATAN2" => {
+                let (x, y) = (num(0)?, num(1)?);
+                if x == 0. && y == 0. { Err(DIV0) } else { o(y.atan2(x)) }
+            }
+            "RADIANS" => o(num(0)?.to_radians()),
+            "DEGREES" => o(num(0)?.to_degrees()),
+            "FACT" => {
+                let x = num(0)?.trunc();
+                if !(0. ..=170.).contains(&x) { Err(NUM) } else { o((1..=x as u32).map(f64::from).product()) }
+            }
+            "COMBIN" => {
+                let (x, k) = (num(0)?.trunc(), num(1)?.trunc());
+                if k < 0. || x < k || x > 1e6 {
+                    return Err(NUM);
+                }
+                let k = k.min(x - k);
+                o((1..=k as u64).fold(1., |a, i| a * (x - k + i as f64) / i as f64).round())
+            }
+            "RAND" => Ok(Num(azar())),
+            "RANDBETWEEN" => {
+                let (a, b) = (num(0)?.ceil(), num(1)?.floor());
+                if a > b { Err(NUM) } else { o(a + (azar() * (b - a + 1.)).floor()) }
+            }
+            "TODAY" => Ok(Num(hoy(f1904))),
+            "NOW" => Ok(Num(ahora(f1904))),
+            "DATE" => {
+                let (y, m, d) = (num(0)?.trunc(), num(1)?.trunc(), num(2)?.trunc());
+                let y = if (0. ..1900.).contains(&y) { y + 1900. } else { y };
+                if !(1900. ..=9999.).contains(&y) || m.abs() > 1e6 || d.abs() > 1e7 {
+                    return Err(NUM);
+                }
+                let k = y as i64 * 12 + m as i64 - 1;
+                let s = serie(k.div_euclid(12), k.rem_euclid(12) as u32 + 1, 1, f1904).ok_or(NUM)? + d - 1.;
+                if (0. ..2_958_466.).contains(&s) { o(s) } else { Err(NUM) }
+            }
+            "DATEVALUE" => match &x0 {
+                Txt(t) => self.de_texto(t).map(|x| Num(x.floor())).ok_or(VALOR),
+                _ => Err(VALOR),
+            },
+            "TIMEVALUE" => match &x0 {
+                Txt(t) => self.de_texto(t).map(|x| Num(x.fract())).ok_or(VALOR),
+                _ => Err(VALOR),
+            },
+            "TIME" => {
+                let s = num(0)?.trunc() * 3600. + num(1)?.trunc() * 60. + num(2)?.trunc();
+                if s < 0. { Err(NUM) } else { o((s / 86400.).fract()) }
+            }
+            "YEAR" => Ok(Num(fecha(dia(0)?, f1904).0 as f64)),
+            "MONTH" => Ok(Num(fecha(dia(0)?, f1904).1 as f64)),
+            "DAY" => Ok(Num(fecha(dia(0)?, f1904).2 as f64)),
+            "HOUR" | "MINUTE" | "SECOND" => {
+                let x = num(0)?;
+                if x < 0. {
+                    return Err(NUM);
+                }
+                let s = (x.fract() * 86400.).round() as i64 % 86400;
+                Ok(Num(match n {
+                    "HOUR" => s / 3600,
+                    "MINUTE" => s / 60 % 60,
+                    _ => s % 60,
+                } as f64))
+            }
+            "EDATE" => o(mes_mas(dia(0)?, num(1)?, false)?),
+            "EOMONTH" => o(mes_mas(dia(0)?, num(1)?, true)?),
+            "DAYS" => o(num(0)?.floor() - num(1)?.floor()),
+            "DAYS360" | "YEARFRAC" => {
+                let (mut a, mut b) = (dia(0)?, dia(1)?);
+                let base = if n == "YEARFRAC" { opc(2, 0.)? as i64 } else if v.len() > 2 && v[2].verdad() { 4 } else { 0 };
+                if n == "YEARFRAC" && a > b {
+                    (a, b) = (b, a);
+                }
+                let (p, q) = (fecha(a, f1904), fecha(b, f1904));
+                let dias = match base {
+                    0 | 4 => {
+                        let fin_feb = |d: i64, x: &(i64, u32, u32, usize)| x.1 == 2 && fecha(d + 1, f1904).1 == 3;
+                        let (mut d1, mut d2) = (p.2 as i64, q.2 as i64);
+                        if base == 4 {
+                            (d1, d2) = (d1.min(30), d2.min(30));
+                        } else {
+                            if n == "YEARFRAC" && fin_feb(a, &p) && fin_feb(b, &q) {
+                                d2 = 30;
+                            }
+                            if d1 == 31 || fin_feb(a, &p) {
+                                d1 = 30;
+                            }
+                            if d2 == 31 && d1 >= 30 {
+                                d2 = 30;
+                            }
+                            if d2 == 31 && n == "DAYS360" {
+                                d2 = 31;
+                            }
+                        }
+                        (q.0 - p.0) * 360 + (q.1 as i64 - p.1 as i64) * 30 + d2 - d1
+                    }
+                    1..=3 => b - a,
+                    _ => return Err(NUM),
+                } as f64;
+                if n == "DAYS360" {
+                    return Ok(Num(dias));
+                }
+                let anio = match base {
+                    0 | 2 | 4 => 360.,
+                    3 => 365.,
+                    _ => {
+                        // Media de los años que toca.
+                        let bis = |y: i64| y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+                        if q.0 - p.0 > 1 || q.0 != p.0 && (q.1, q.2) > (p.1, p.2) {
+                            (p.0..=q.0).map(|y| 365. + bis(y) as u8 as f64).sum::<f64>() / (q.0 - p.0 + 1) as f64
+                        } else {
+                            let f29 = (p.0..=q.0).any(|y| bis(y) && serie(y, 2, 29, f1904).is_some_and(|s| (a..=b).contains(&(s as i64))));
+                            365. + (p.0 == q.0 && bis(p.0) || f29) as u8 as f64
+                        }
+                    }
+                };
+                Ok(Num(dias / anio))
+            }
+            "DATEDIF" => {
+                let (a, b) = (dia(0)?, dia(1)?);
+                if a > b {
+                    return Err(NUM);
+                }
+                let (p, q) = (fecha(a, f1904), fecha(b, f1904));
+                let meses = (q.0 - p.0) * 12 + q.1 as i64 - p.1 as i64 - (q.2 < p.2) as i64;
+                Ok(Num(match txt(2).to_ascii_uppercase().as_str() {
+                    "D" => (b - a) as f64,
+                    "M" => meses as f64,
+                    "Y" => meses.div_euclid(12) as f64,
+                    "YM" => meses.rem_euclid(12) as f64,
+                    "MD" | "YD" => {
+                        self.dudar();
+                        0.
+                    }
+                    _ => return Err(NUM),
+                }))
+            }
+            "ISOWEEKNUM" | "WEEKNUM" => {
+                let d = dia(0)?;
+                let tipo = if n == "ISOWEEKNUM" { 21 } else { opc(1, 1.)? as i64 };
+                // Días transcurridos del año de esa fecha.
+                let del_anio = |d: i64| (1..=366).find(|k| fecha(d - k, f1904).0 != fecha(d, f1904).0).unwrap_or(1) - 1;
+                match tipo {
+                    21 => {
+                        let jueves = d - (fecha(d, f1904).3 as i64 + 6) % 7 + 3;
+                        Ok(Num((del_anio(jueves) / 7 + 1) as f64))
+                    }
+                    1 | 2 | 11..=17 => {
+                        let ini = match tipo {
+                            1 => 0,
+                            2 => 1,
+                            t => (t - 10) % 7,
+                        };
+                        let k = del_anio(d);
+                        let s = (fecha(d - k, f1904).3 as i64 - ini).rem_euclid(7);
+                        Ok(Num(((k + s) / 7 + 1) as f64))
+                    }
+                    _ => Err(NUM),
+                }
+            }
+            "WEEKDAY" => {
+                let s = fecha(dia(0)?, f1904).3 as f64;
+                Ok(Num(match opc(1, 1.)? as i64 {
+                    1 => s + 1.,
+                    2 => (s + 6.) % 7. + 1.,
+                    3 => (s + 6.) % 7.,
+                    // 11 es lunes = 1; 17, domingo = 1.
+                    t @ 11..=17 => (s - (t - 10) as f64).rem_euclid(7.) + 1.,
+                    _ => return Err(NUM),
+                }))
+            }
+            "EFFECT" | "NOMINAL" => {
+                let (r, k) = (num(0)?, num(1)?.trunc());
+                if r <= 0. || k < 1. {
+                    return Err(NUM);
+                }
+                o(if n == "EFFECT" { (1. + r / k).powf(k) - 1. } else { ((1. + r).powf(1. / k) - 1.) * k })
+            }
+            "PMT" | "FV" | "PV" | "NPER" => {
+                let (r, b, c) = (num(0)?, num(1)?, num(2)?);
+                let (d, t) = (opc(3, 0.)?, if opc(4, 0.)? != 0. { 1. } else { 0. });
+                o(match n {
+                    "PMT" if b == 0. => return Err(NUM),
+                    "PMT" => cuota(r, b, c, d, t),
+                    "FV" => futuro(r, b, c, d, t),
+                    "PV" if r == 0. => -(d + c * b),
+                    "PV" => {
+                        let k = (1. + r).powf(b);
+                        -(d + c * (1. + r * t) * (k - 1.) / r) / k
+                    }
+                    _ if r == 0. => if b == 0. { return Err(NUM) } else { -(c + d) / b },
+                    _ => {
+                        let z = b * (1. + r * t) / r;
+                        let q = (z - d) / (c + z);
+                        if q <= 0. {
+                            return Err(NUM);
+                        }
+                        q.ln() / (1. + r).ln()
+                    }
+                })
+            }
+            "IPMT" | "PPMT" => {
+                let (r, k, np, pv) = (num(0)?, num(1)?, num(2)?, num(3)?);
+                let (fv, t) = (opc(4, 0.)?, if opc(5, 0.)? != 0. { 1. } else { 0. });
+                if k < 1. || k > np {
+                    return Err(NUM);
+                }
+                let c = cuota(r, np, pv, fv, t);
+                let i = if k == 1. && t == 1. { 0. } else { futuro(r, k - 1., c, pv, t) * r / if t == 1. { 1. + r } else { 1. } };
+                o(if n == "IPMT" { i } else { c - i })
+            }
+            "RATE" => {
+                let (np, c, pv) = (num(0)?, num(1)?, num(2)?);
+                let (fv, t) = (opc(3, 0.)?, if opc(4, 0.)? != 0. { 1. } else { 0. });
+                // futuro(r, np, c, pv) da el saldo con signo contrario.
+                o(raiz(&|r| futuro(r, np, c, pv, t) - fv, opc(5, 0.1)?)?)
+            }
+            _ => {
+                self.dudar();
+                Err(NOMBRE)
+            }
+        }
+    }
 }
 
-fn guardar(h: &mut Hoja, (f, c): (u32, u32), v: Valor, error: u64) {
-    let (tipo, dato) = match v {
-        Valor::Num(n) => (Tipo::Num, n.to_bits()),
-        Valor::Vacio => (Tipo::Num, 0f64.to_bits()),
-        Valor::Log(b) => (Tipo::Logico, b as u64),
-        Valor::Error => (Tipo::Error, if error == 0 { VALOR } else { error }),
-        Valor::Txt(t) => {
-            let a = h.textos.len();
-            h.textos.push_str(&t);
-            (Tipo::Propio, (a as u64) << 24 | (t.len() as u64).min(0xFF_FFFF))
+/// Suma compensada: 0,1 diez veces da 1.
+fn suma(v: &[f64]) -> f64 {
+    let (mut s, mut c) = (0f64, 0f64);
+    for x in v {
+        let t = s + x;
+        c += if s.abs() >= x.abs() { (s - t) + x } else { (x - t) + s };
+        s = t;
+    }
+    if c.is_finite() { s + c } else { s }
+}
+fn percentil(v: &[f64], p: f64) -> f64 {
+    let mut v = v.to_vec();
+    v.sort_by(f64::total_cmp);
+    let k = p * (v.len() - 1) as f64;
+    let i = k.floor() as usize;
+    v[i] + (v[(i + 1).min(v.len() - 1)] - v[i]) * k.fract()
+}
+fn cuota(r: f64, n: f64, pv: f64, fv: f64, t: f64) -> f64 {
+    if r == 0. {
+        return -(pv + fv) / n;
+    }
+    let k = (1. + r).powf(n);
+    -(pv * k + fv) * r / ((1. + r * t) * (k - 1.))
+}
+fn futuro(r: f64, n: f64, c: f64, pv: f64, t: f64) -> f64 {
+    if r == 0. {
+        return -(pv + c * n);
+    }
+    let k = (1. + r).powf(n);
+    -(pv * k + c * (1. + r * t) * (k - 1.) / r)
+}
+/// Raíz por Newton y, si se escapa, por bisección.
+fn raiz(f: &dyn Fn(f64) -> f64, x0: f64) -> Result<f64, u8> {
+    let mut x = x0;
+    for _ in 0..60 {
+        let y = f(x);
+        let d = (f(x + 1e-6) - f(x - 1e-6)) / 2e-6;
+        let n = x - y / d;
+        if !n.is_finite() || n <= -1. {
+            break;
         }
+        if (n - x).abs() < 1e-12 {
+            return Ok(n);
+        }
+        x = n;
+    }
+    let mut a = -0.99;
+    let mut fa = f(a);
+    let mut b = a;
+    while b < 100. {
+        b += 0.05 * (1. + b.abs());
+        let fb = f(b);
+        if fa.is_finite() && fb.is_finite() && fa * fb <= 0. {
+            for _ in 0..200 {
+                let m = (a + b) / 2.;
+                let fm = f(m);
+                if fa * fm <= 0. { b = m } else { (a, fa) = (m, fm) }
+            }
+            return Ok((a + b) / 2.);
+        }
+        (a, fa) = (b, fb);
+    }
+    Err(NUM)
+}
+/// El formato de TEXTO se escribe en el idioma de quien lo hizo: «dd/mm/aaaa», «#.##0,00».
+fn formato_escrito(f: &str) -> String {
+    let sin: String = {
+        let mut q = false;
+        f.chars().map(|c| {
+            q ^= c == '"';
+            if q { ' ' } else { c }
+        }).collect()
     };
-    if let Ok(i) = h.filas.binary_search_by_key(&f, |x| x.num) {
-        let fin = h.filas.get(i + 1).map_or(h.celdas.len(), |x| x.ini as usize);
-        let ini = h.filas[i].ini as usize;
-        if let Ok(k) = h.celdas[ini..fin].binary_search_by_key(&c, |x| x.col as u32) {
-            let x = &mut h.celdas[ini + k];
-            (x.tipo, x.dato) = (tipo, dato);
-        }
-    }
+    let baja = sin.to_lowercase();
+    let anio = baja.contains("aa") && !baja.contains('y');
+    let cifra = |c: Option<char>| matches!(c, Some('0' | '#' | '?'));
+    let ultimo = sin.rfind([',', '.']).filter(|i| cifra(sin[i + 1..].chars().next()));
+    let es = ultimo.is_some_and(|i| {
+        let tras = sin[i + 1..].chars().take_while(|c| cifra(Some(*c))).count();
+        let coma = sin.as_bytes()[i] == b',';
+        // Tres cifras tras el separador con «#» delante son millares.
+        let miles = tras == 3 && sin[..i].ends_with('#') && sin[i + 1..].starts_with('#');
+        coma != miles
+    });
+    let mut q = false;
+    f.chars()
+        .map(|c| {
+            q ^= c == '"';
+            match c {
+                _ if q => c,
+                'a' | 'A' if anio => 'y',
+                ',' if es => '.',
+                '.' if es => ',',
+                c => c,
+            }
+        })
+        .collect()
 }
-
+fn azar() -> f64 {
+    use std::hash::{BuildHasher, Hasher};
+    let h = std::collections::hash_map::RandomState::new().build_hasher().finish();
+    (h >> 11) as f64 / (1u64 << 53) as f64
+}
+/// Segundos de la hora local.
+fn local() -> i64 {
+    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    s + ooxml::desfase_local(s)
+}
+pub fn ahora(f1904: bool) -> f64 {
+    local() as f64 / 86400. + if f1904 { 24107. } else { 25569. }
+}
 pub fn hoy(f1904: bool) -> f64 {
-    let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
-    (s / 86400) as f64 + if f1904 { 24107. } else { 25569. }
+    ahora(f1904).floor()
 }
 
 #[cfg(test)]
-mod pruebas {
-    use super::*;
-    use crate::{Celda, Fila};
-
-    /// Hoja con una columna A de valores y lo que se calcule en la B.
-    fn hoja(v: &[Valor]) -> Hoja {
-        let mut h = Hoja::default();
-        for (i, x) in v.iter().enumerate() {
-            h.filas.push(Fila { num: i as u32, ini: h.celdas.len() as u32, estilo: None });
-            h.celdas.push(Celda { col: 0, estilo: 0, tipo: Tipo::Vacia, dato: 0, formula: false });
-            if *x != Valor::Vacio {
-                guardar(&mut h, (i as u32, 0), x.clone(), DIV0);
-            }
-        }
-        h
-    }
-    fn calc(h: &Hoja, f: &str) -> Option<Valor> {
-        let l = Libro::default();
-        Ctx { libro: &l, hoja: h, celda: (9, 9), base: (9, 9), cuenta: Default::default() }.calcular(&compilar(f)?)
-    }
-    #[test]
-    fn errores_y_textos() {
-        use Valor::*;
-        let h = hoja(&[Num(1.), Error, Txt("pan de molde".into()), Txt("Pan".into()), Vacio, Txt("5".into()), Txt("1,5".into())]);
-        let c = |f: &str| calc(&h, f);
-        let n = |x: f64| Some(Num(x));
-        assert_eq!(c("SUM(A1,A2)"), Some(Error));
-        assert_eq!(c("IFERROR(SUM(A1:A2),7)"), n(7.));
-        assert_eq!(c("SUM(A1,\"3\",TRUE)"), n(5.));
-        assert_eq!(c("SUM(A1,A6)"), n(1.));
-        assert_eq!(c("SUM(A1:A3*2)"), None);
-        assert_eq!(c("IF(A1:A3>0,1,2)"), None);
-        assert_eq!(c("A7+1"), None);
-        assert_eq!((c("0.1+0.2=0.3"), c("1=1.0000001")), (Some(Log(true)), Some(Log(false))));
-        assert_eq!(c("\"nan\"+1"), Some(Error));
-        assert_eq!(c("COUNTIF(A1:A7,\"*pan*\")"), n(2.));
-        assert_eq!(c("COUNTIF(A1:A7,\"p?n\")"), n(1.));
-        assert_eq!(c("COUNTIF(A1:A7,\"<>pan\")"), n(6.));
-        assert_eq!(c("COUNTIF(A1:A7,5)"), n(1.));
-        assert_eq!(c("FIND(\" \",A3,5)"), n(7.));
-        assert_eq!(c("FIND(\"z\",A3)"), Some(Error));
-        assert_eq!(c("LEFT(A3,-1)"), Some(Error));
-        assert_eq!(c("COUNT(A1:A7)"), n(1.));
-        assert_eq!(c("COUNTA(A1:A7)"), n(6.));
-        assert_eq!(c("AND(A1,A3:A4)"), Some(Log(true)));
-        assert_eq!((c("WEEKDAY(45000,11)"), c("WEEKDAY(45000,2)"), c("WEEKDAY(45000)"), c("WEEKDAY(45000,17)")), (n(3.), n(3.), n(4.), n(4.)));
-        assert_eq!((c("ROUND(1.005,2)"), c("ROUND(-2.5,0)"), c("ROUND(1250,-2)")), (n(1.01), n(-3.), n(1300.)));
-        assert_eq!((c("ABS()"), c("MOD(1,2,3)"), c("YEAR(-1)")), (None, None, Some(Error)));
-    }
-    #[test]
-    fn rango_largo() {
-        let h = hoja(&vec![Valor::Num(1.); 150_000]);
-        assert_eq!(calc(&h, "SUM(A1:A150000)"), Some(Valor::Num(150_000.)));
-    }
-    #[test]
-    fn hostiles() {
-        let h = hoja(&[Valor::Num(1.)]);
-        assert!(compilar(&format!("1{}", "+1".repeat(2_000_000))).is_none());
-        assert!(compilar(&format!("1{}", "+1".repeat(3000))).is_none());
-        assert_eq!(calc(&h, &format!("1{}", "+1".repeat(900))), Some(Valor::Num(901.)));
-        let f = format!("{}1{}", "ABS(".repeat(50), ")".repeat(50));
-        assert_eq!(calc(&h, &f), Some(Valor::Num(1.)));
-        let t = Instante::now();
-        assert_eq!(calc(&h, &format!("{}1{}", "ISERROR(".repeat(50), ")".repeat(50))), Some(Valor::Log(false)));
-        assert!(t.elapsed().as_secs() < 2);
-    }
-    use std::time::Instant as Instante;
-
-    fn con_formulas(n: u32, f: impl Fn(u32) -> String) -> (Hoja, Vec<(u32, u16)>) {
-        let mut h = hoja(&vec![Valor::Num(1.); n as usize]);
-        h.celdas = (0..n).flat_map(|_| [Celda { col: 0, estilo: 0, tipo: Tipo::Num, dato: 1f64.to_bits(), formula: false }, Celda { col: 1, estilo: 0, tipo: Tipo::Vacia, dato: 0, formula: false }]).collect();
-        h.filas.iter_mut().enumerate().for_each(|(i, x)| x.ini = i as u32 * 2);
-        h.formulas = (0..n).map(|i| (i, 1, crate::Formula::Propia(f(i).into()))).collect();
-        (h, (0..n).map(|i| (i, 1)).collect())
-    }
-    #[test]
-    fn cadenas_ciclos_y_texto_que_crece() {
-        let l = Libro::default();
-        let t = Instante::now();
-        let (mut h, sin) = con_formulas(30_000, |i| if i == 0 { "A1".into() } else { format!("B{}+A{}", i, i + 1) });
-        assert_eq!(completar(&l, &mut h, &sin), 0);
-        assert_eq!(valor_celda(&l, &h, 29_999, 1), Valor::Num(30_000.));
-        // Al revés: cada una necesita la siguiente.
-        let (mut h, sin) = con_formulas(30_000, |i| if i == 29_999 { "1".into() } else { format!("B{}+1", i + 2) });
-        assert_eq!(completar(&l, &mut h, &sin), 0);
-        assert_eq!(valor_celda(&l, &h, 0, 1), Valor::Num(30_000.));
-        assert!(t.elapsed().as_secs() < 5);
-        let (mut h, sin) = con_formulas(4, |i| ["B2", "B1", "A1", "B1+1"][i as usize].into());
-        assert_eq!(completar(&l, &mut h, &sin), 3);
-        let (mut h, sin) = con_formulas(40, |i| if i == 0 { "\"ab\"".into() } else { format!("B{i}&B{i}") });
-        completar(&l, &mut h, &sin);
-        assert!(h.textos.len() < 100_000);
-        assert_eq!(valor_celda(&l, &h, 39, 1), Valor::Error);
-    }
-}
+#[path = "evaluar_pruebas.rs"]
+mod pruebas;

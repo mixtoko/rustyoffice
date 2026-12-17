@@ -1,10 +1,22 @@
 //! Modelo compacto de un libro de Excel, solo lectura.
+pub mod analizar;
 pub mod condicional;
 pub mod csv;
+pub mod entrada;
 pub mod estilos;
 pub mod evaluar;
 pub mod funciones;
 mod lector;
+pub mod recalculo;
+pub mod edicion;
+#[cfg(test)]
+mod edicion_pruebas;
+mod estilizar;
+mod estructura;
+pub mod nuevo;
+pub mod trozos;
+pub use estilizar::Estilizar;
+pub mod volcar;
 
 use estilos::{AlinH, Estilos, Fuente};
 use ooxml::formato::{general, Formateado};
@@ -61,6 +73,14 @@ impl Rango {
         let (a, b) = s.split_once(':').unwrap_or((s, s));
         let (a, b) = (referencia(a)?, referencia(b)?);
         Some(Rango { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) })
+    }
+    /// `B2:C5`, o `B2` si es una sola celda.
+    pub fn a1(&self) -> String {
+        let a = format!("{}{}", letras(self.c0), self.f0 + 1);
+        if (self.f0, self.c0) == (self.f1, self.c1) { a } else { format!("{a}:{}{}", letras(self.c1), self.f1 + 1) }
+    }
+    pub fn una(f: u32, c: u32) -> Rango {
+        Rango { f0: f, c0: c, f1: f, c1: c }
     }
     pub fn lista(s: &str) -> Vec<Rango> {
         s.split_whitespace().filter_map(Rango::leer).collect()
@@ -124,6 +144,20 @@ impl Eje {
         }
         e.tramos.shrink_to_fit();
         e
+    }
+    /// Tramos con tamaño propio: inicio, fin excluido y tamaño.
+    pub fn lista(&self) -> impl Iterator<Item = (u32, u32, f32)> + '_ {
+        self.tramos.iter().map(|t| (t.0, t.1, t.2))
+    }
+    /// Cambia el tamaño desde `a` hasta `b`, incluidos.
+    pub fn poner(&mut self, a: u32, b: u32, s: f32) {
+        let mut v = vec![(a, b + 1, s)];
+        for (x, y, t) in self.lista() {
+            v.push((x, y.min(a), t));
+            v.push((x.max(b + 1), y, t));
+        }
+        v.retain(|t| t.0 < t.1);
+        *self = Eje::nuevo(self.defecto, v);
     }
     pub fn pos(&self, i: u32) -> f64 {
         let k = self.tramos.partition_point(|t| t.0 <= i);
@@ -195,6 +229,8 @@ pub struct Objeto {
 
 #[derive(Clone, Debug)]
 pub struct Tabla {
+    pub nombre: String,
+    pub columnas: Vec<String>,
     pub rango: Rango,
     pub cabecera: bool,
     pub totales: bool,
@@ -216,11 +252,16 @@ pub struct Hoja {
     pub(crate) filas: Vec<Fila>,
     pub(crate) celdas: Vec<Celda>,
     pub(crate) textos: String,
-    pub(crate) sin_valor: Vec<(u32, u16)>,
+    /// Fórmulas que no se saben calcular: enseñan su texto.
+    pub(crate) sin_valor: std::collections::BTreeSet<(u32, u32)>,
+    /// Fórmulas que llenan varias celdas a la vez.
+    pub(crate) matrices: Vec<Rango>,
     pub(crate) formulas: Vec<(u32, u16, Formula)>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) estilos_col: Vec<(u32, u32, u16)>,
     pub alto: Eje,
+    /// Filas a las que el usuario dio un alto.
+    pub(crate) altos_fijos: Vec<u32>,
     pub ancho: Eje,
     pub combinadas: Vec<Rango>,
     pub condicional: Vec<condicional::Regla>,
@@ -236,6 +277,9 @@ pub struct Hoja {
     pub filtro: Option<Rango>,
     /// Filas y columnas con algo que enseñar.
     pub usadas: (u32, u32),
+    pub protegida: bool,
+    /// Sitio de las tablas dinámicas.
+    pub(crate) dinamicas: Vec<Rango>,
     pub avisos: Vec<String>,
 }
 
@@ -248,11 +292,13 @@ impl Default for Hoja {
             filas: vec![],
             celdas: vec![],
             textos: String::new(),
-            sin_valor: vec![],
+            sin_valor: Default::default(),
+            matrices: vec![],
             formulas: vec![],
             bases: Default::default(),
             estilos_col: vec![],
             alto: Eje::nuevo(20., vec![]),
+            altos_fijos: vec![],
             ancho: Eje::nuevo(64., vec![]),
             combinadas: vec![],
             condicional: vec![],
@@ -266,6 +312,8 @@ impl Default for Hoja {
             color_pestana: None,
             filtro: None,
             usadas: (0, 0),
+            protegida: false,
+            dinamicas: vec![],
             avisos: vec![],
         }
     }
@@ -350,9 +398,18 @@ impl Textos {
     }
 }
 
+/// Nombre definido, de todo el libro o de una hoja.
+#[derive(Clone, Debug)]
+pub struct Nombre {
+    pub nombre: String,
+    pub hoja: Option<usize>,
+    pub formula: String,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Libro {
     pub hojas: Vec<Arc<Hoja>>,
+    pub nombres: Arc<Vec<Nombre>>,
     pub activa: usize,
     pub textos: Arc<Textos>,
     pub estilos: Arc<Estilos>,
@@ -380,6 +437,75 @@ const ERRORES: [(&str, &str); 9] = [
 ];
 
 impl Libro {
+    pub fn indice_hoja(&self, n: &str) -> Option<usize> {
+        self.hojas.iter().position(|h| h.nombre == n).or_else(|| {
+            let n = n.to_lowercase();
+            self.hojas.iter().position(|h| h.nombre.to_lowercase() == n)
+        })
+    }
+    /// Nombre definido visto desde una hoja: los suyos tapan a los del libro.
+    pub fn nombre(&self, n: &str, hoja: usize) -> Option<&Nombre> {
+        let n = n.to_lowercase();
+        let v = || self.nombres.iter().filter(|x| x.nombre.to_lowercase() == n);
+        v().find(|x| x.hoja == Some(hoja)).or_else(|| v().find(|x| x.hoja.is_none()))
+    }
+    /// `Tabla1[Columna]`, `Tabla1[[#This Row],[Columna]]` y similares.
+    pub(crate) fn ref_tabla(&self, t: &str, hoja: usize, celda: (u32, u32)) -> Option<(usize, Rango)> {
+        let (n, resto) = t.split_once('[').map_or((t, ""), |(a, b)| (a, b));
+        let dentro = |h: usize, x: &Tabla| if n.is_empty() { h == hoja && x.rango.contiene(celda.0, celda.1) } else { x.nombre.eq_ignore_ascii_case(n) };
+        let (h, x) = self.hojas.iter().enumerate().find_map(|(i, h)| h.tablas.iter().find(|x| dentro(i, x)).map(|x| (i, x)))?;
+        let cuerpo = resto.strip_suffix(']').unwrap_or(resto);
+        let mut partes = vec![];
+        if cuerpo.starts_with('[') {
+            let mut a = String::new();
+            let (mut p, mut esc) = (0, false);
+            for c in cuerpo.chars() {
+                match c {
+                    _ if esc => {
+                        a.push(c);
+                        esc = false;
+                    }
+                    '\'' if p > 0 => esc = true,
+                    '[' => p += 1,
+                    ']' => {
+                        p -= 1;
+                        partes.push(std::mem::take(&mut a));
+                    }
+                    ':' if p == 0 => partes.push(":".into()),
+                    ',' | ' ' if p == 0 => {}
+                    c => a.push(c),
+                }
+            }
+        } else if !cuerpo.is_empty() {
+            partes.push(cuerpo.replace('\'', ""));
+        }
+        let mut r = x.rango;
+        let (cab, tot) = (x.cabecera as u32, x.totales as u32);
+        let (datos0, datos1) = (r.f0 + cab, (r.f1 + 1).checked_sub(tot + 1)?);
+        let mut filas: Option<(u32, u32)> = None;
+        let mut cols: Option<(u32, u32)> = None;
+        for p in &partes {
+            let f = match p.to_lowercase().as_str() {
+                ":" => continue,
+                "#this row" => (datos0..=datos1).contains(&celda.0).then_some((celda.0, celda.0))?,
+                "#all" => (r.f0, r.f1),
+                "#data" => (datos0, datos1),
+                "#headers" => (cab > 0).then_some((r.f0, r.f0))?,
+                "#totals" => (tot > 0).then_some((r.f1, r.f1))?,
+                _ => {
+                    let c = r.c0 + x.columnas.iter().position(|y| y.to_lowercase() == p.to_lowercase())? as u32;
+                    cols = Some(cols.map_or((c, c), |k| (k.0.min(c), k.1.max(c))));
+                    continue;
+                }
+            };
+            filas = Some(filas.map_or(f, |k| (k.0.min(f.0), k.1.max(f.1))));
+        }
+        (r.f0, r.f1) = filas.unwrap_or((datos0, datos1));
+        if let Some(c) = cols {
+            (r.c0, r.c1) = c;
+        }
+        (r.f0 <= r.f1).then_some((h, r))
+    }
     pub fn crudo<'a>(&'a self, h: &'a Hoja, c: &Celda) -> &'a str {
         match c.tipo {
             Tipo::Compartido => self.textos.get(c.dato as usize),
@@ -480,6 +606,11 @@ mod pruebas {
         let e = Eje::nuevo(10., vec![(2, 4, 20.), (6, 7, 0.)]);
         assert_eq!([0, 2, 3, 4, 6, 7, 8].map(|i| e.pos(i)), [0., 20., 40., 60., 80., 80., 90.]);
         assert_eq!((e.tam(1), e.tam(3), e.tam(6)), (10., 20., 0.));
+        let mut p = e.clone();
+        p.poner(3, 6, 5.);
+        assert_eq!(p.lista().collect::<Vec<_>>(), [(2, 3, 20.), (3, 7, 5.)]);
+        p.poner(5, 5, 1.);
+        assert_eq!(p.lista().collect::<Vec<_>>(), [(2, 3, 20.), (3, 5, 5.), (5, 6, 1.), (6, 7, 5.)]);
         assert_eq!((e.indice(0., 100), e.indice(45., 100), e.indice(80., 100)), (0, 3, 7));
     }
 }

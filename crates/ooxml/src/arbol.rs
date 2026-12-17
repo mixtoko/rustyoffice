@@ -53,6 +53,10 @@ impl Elem {
     pub fn es(&self, n: &str) -> bool {
         self.local() == n
     }
+    /// Prefijo con el que se declaró aquí un espacio de nombres.
+    pub fn nombre_espacio(&self, uri: &str) -> Option<String> {
+        self.lista().into_iter().find(|a| a.1 == uri).and_then(|a| a.0.strip_prefix("xmlns:").map(String::from))
+    }
     pub fn elems(&self) -> impl DoubleEndedIterator<Item = &Elem> {
         self.hijos.iter().filter_map(|h| if let Hijo::E(e) = h { Some(e) } else { None })
     }

@@ -48,6 +48,7 @@ pub struct Formato {
     s: Vec<Seccion>,
     /// El código tiene algo que no se entiende: se usa General.
     pub desconocido: bool,
+    codigo: Box<str>,
 }
 
 /// Formatos integrados, con las variantes españolas.
@@ -391,6 +392,24 @@ const MONTHS: [&str; 12] = [
 ];
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+/// Número de serie de una fecha válida.
+pub fn serie(y: i64, m: u32, d: u32, f1904: bool) -> Option<f64> {
+    let bisiesto = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+    let dias = [31, if bisiesto || y == 1900 && !f1904 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if !(1900..=9999).contains(&y) || !(1..=12).contains(&m) || d == 0 || d > dias[m as usize - 1] {
+        return None;
+    }
+    if y == 1900 && m == 2 && d == 29 {
+        return Some(60.);
+    }
+    let (y2, m2) = if m <= 2 { (y - 1, m as i64 + 9) } else { (y, m as i64 - 3) };
+    let (era, yoe) = (y2.div_euclid(400), y2.rem_euclid(400));
+    let n = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * m2 + 2) / 5 + d as i64 - 1 - 719468;
+    // Excel cree que 1900 fue bisiesto.
+    let s = n + if f1904 { 24107 } else if n + 25569 < 61 { 25568 } else { 25569 };
+    (s >= 0).then_some(s as f64)
+}
+
 /// (año, mes, día, día de la semana con 0 = domingo)
 pub fn fecha(serie: i64, f1904: bool) -> (i64, u32, u32, usize) {
     if !f1904 && serie == 60 {
@@ -422,8 +441,8 @@ impl Formato {
     pub fn analizar(c: &str) -> Formato {
         let c = if c.is_empty() { "General" } else { c };
         match partir(c).iter().take(4).map(|s| seccion(s)).collect::<Option<Vec<_>>>() {
-            Some(s) => Formato { s, desconocido: false },
-            None => Formato { s: vec![seccion("General").unwrap_or_default()], desconocido: true },
+            Some(s) => Formato { s, desconocido: false, codigo: c.into() },
+            None => Formato { s: vec![seccion("General").unwrap_or_default()], desconocido: true, codigo: c.into() },
         }
     }
 
@@ -431,6 +450,20 @@ impl Formato {
         self.s.first().is_some_and(|s| s.p.iter().any(es_fecha))
     }
 
+    /// `@`: lo escrito es siempre texto.
+    pub fn es_texto(&self) -> bool {
+        self.codigo.trim() == "@"
+    }
+    pub fn es_porcentaje(&self) -> bool {
+        let mut q = false;
+        self.codigo.chars().any(|c| {
+            q ^= c == '"';
+            c == '%' && !q
+        })
+    }
+    pub fn codigo(&self) -> &str {
+        &self.codigo
+    }
     pub fn es_general(&self) -> bool {
         self.s.len() == 1 && self.s[0].p == [P::General]
     }
