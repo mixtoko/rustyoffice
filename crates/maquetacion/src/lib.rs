@@ -102,6 +102,7 @@ pub fn mover(o: &mut Orden, dx: f32, dy: f32) {
             p.0 += dx;
             p.1 += dy;
         }),
+        Orden::Figura(g) => g.transformar(&|p| (p.0 + dx, p.1 + dy)),
         Orden::FinRecorte => {}
     }
 }

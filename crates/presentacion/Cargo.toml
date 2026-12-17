@@ -1,0 +1,9 @@
+[package]
+name="presentacion"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+ooxml.workspace=true
+dibujo.workspace=true
+documento.workspace=true
+maquetacion.workspace=true

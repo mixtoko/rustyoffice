@@ -282,7 +282,9 @@ impl App {
         let v = match a {
             Accion::MenuArchivo => {
                 let mut v = vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Abrir…", "Ctrl+O", Accion::Abrir)];
-                if hay {
+                if self.es_presentacion() {
+                    v.extend([raya(), op("Presentar", "F5", Accion::Presentar)]);
+                } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
                 }
                 if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {

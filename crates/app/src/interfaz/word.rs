@@ -177,6 +177,9 @@ impl App {
     }
     pub(super) fn tecla_word(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
         let Some(Vista::Word(v)) = self.vista() else { return false };
+        if v.laminas.is_some() {
+            return false;
+        }
         // Sin cursor, las teclas mueven la página.
         if !v.con_cursor() {
             return false;

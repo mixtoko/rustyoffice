@@ -1,8 +1,11 @@
 //! Órdenes de dibujo, fuentes, pintado por CPU y gráficos. No conoce la ventana.
+pub mod figura;
 pub mod fuentes;
+pub mod geometria;
 pub mod graficos;
 pub mod lienzo;
 
+pub use figura::{Figura, Pintura, Trazo};
 pub use fuentes::{Cara, Forma, Fuentes};
 pub use lienzo::{medir_imagen, Lienzo, Pintor};
 pub use ooxml::tema::Color;
@@ -22,6 +25,7 @@ pub enum Orden {
     Velo { x: f32, y: f32, w: f32, h: f32, color: Color, alfa: f32 },
     Linea { x0: f32, y0: f32, x1: f32, y1: f32, grosor: f32, color: Color, patron: Patron },
     Poligono { puntos: Vec<(f32, f32)>, color: Color },
+    Figura(Box<Figura>),
     /// `y` es la línea base. `giro` en grados, contrario a las agujas del reloj.
     Texto { x: f32, y: f32, tam: f32, color: Color, forma: Arc<Forma>, giro: f32 },
     /// `recorte`: fracciones izquierda, arriba, derecha y abajo.
