@@ -32,6 +32,12 @@ pub struct VistaHoja {
     efectos: Efectos,
     /// Falta formato condicional por calcular: hay que volver a pintar.
     pub incompleto: bool,
+    /// Rangos marcados con una raya: lo copiado y la referencia que se escribe.
+    pub marcas: Vec<(Rango, u32)>,
+    /// Hasta dónde llegaría el relleno mientras se arrastra.
+    pub relleno: Option<Rango>,
+    /// Los gráficos guardan sus datos aparte: tras editar se rehacen con los de las celdas.
+    editado: bool,
 }
 type Efectos = HashMap<(u32, u32), Option<hoja::condicional::Efecto>>;
 type Tramos = Vec<(u32, f64, f64)>;
@@ -83,7 +89,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -117,6 +123,8 @@ impl VistaHoja {
             return;
         }
         self.libro = l;
+        self.editado = false;
+        self.marcas.clear();
         self.efectos.clear();
         for (i, a) in antes.into_iter().enumerate() {
             if !a {
@@ -124,6 +132,102 @@ impl VistaHoja {
             }
         }
         self.graficos = None;
+    }
+    /// Nombres de las hojas, para `tras_editar`.
+    pub fn nombres(&self) -> Vec<String> {
+        self.libro.hojas.iter().map(|h| h.nombre.clone()).collect()
+    }
+    /// Pone al día lo que depende del contenido del libro.
+    pub fn tras_editar(&mut self, antes: &[String]) {
+        self.editado = true;
+        self.efectos.clear();
+        self.graficos = None;
+        let ahora = self.nombres();
+        if ahora.len() != antes.len() {
+            let nuevo = |h: &Arc<Hoja>| Estado { x: 0., y: 0., ancla: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) };
+            self.est = self.libro.hojas.iter().map(|h| antes.iter().position(|n| *n == h.nombre).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| nuevo(h))).collect();
+            let i = antes.get(self.idx).and_then(|n| ahora.iter().position(|x| x == n)).unwrap_or(self.idx);
+            self.idx = i.min(ahora.len().saturating_sub(1));
+        }
+        if self.hoja().is_some_and(|h| h.oculta) {
+            self.idx = self.libro.hojas.iter().position(|h| !h.oculta).unwrap_or(0);
+        }
+        self.limitar();
+    }
+    /// Sitio en pantalla de un rango. Puede quedar fuera de la vista.
+    pub fn caja(&self, r: Rango) -> Caja {
+        let Some(h) = self.hoja() else { return [0.; 4] };
+        let (g, s) = (self.geo(&h), &self.est[self.idx]);
+        let z = g.z as f64;
+        let eje = |e: &Eje, a: u32, b: u32, ini: f32, fijas: u32, fijo: f32, d: f64| {
+            let p = e.pos(a);
+            let x = if a < fijas { ini as f64 + p * z } else { (ini + fijo) as f64 + (p - e.pos(fijas) - d) * z };
+            (x as f32, ((e.pos(b + 1) - p) * z) as f32)
+        };
+        let (x, w) = eje(&h.ancho, r.c0, r.c1, self.area[0] + g.cab.0, g.fijas.1, g.fijo.0, s.x);
+        let (y, a) = eje(&h.alto, r.f0, r.f1, self.area[1] + g.cab.1, g.fijas.0, g.fijo.1, s.y);
+        [x, y, w, a]
+    }
+    /// Zona de celdas, sin las cabeceras.
+    pub fn cuerpo(&self) -> Caja {
+        let Some(h) = self.hoja() else { return self.area };
+        let c = self.geo(&h).cab;
+        [self.area[0] + c.0, self.area[1] + c.1, self.area[2] - c.0, self.area[3] - c.1]
+    }
+    /// Columna (o fila) cuyo borde final está bajo el ratón, en las cabeceras.
+    pub fn borde_en(&self, x: f32, y: f32) -> Option<(bool, u32)> {
+        let c = self.cuerpo();
+        if !dentro(self.area, x, y) {
+            return None;
+        }
+        let (filas, p) = if y < c[1] && x > c[0] {
+            (false, x)
+        } else if x < c[0] && y > c[1] {
+            (true, y)
+        } else {
+            return None;
+        };
+        for d in [-4., 4.] {
+            let q = if filas { self.donde(x, y + d) } else { self.donde(x + d, y) };
+            let Some(i) = q.and_then(|q| if filas { q.0 } else { q.1 }) else { continue };
+            let b = self.caja(if filas { Rango { f0: i, c0: 0, f1: i, c1: 0 } } else { Rango { f0: 0, c0: i, f1: 0, c1: i } });
+            let fin = if filas { b[1] + b[3] } else { b[0] + b[2] };
+            if (fin - p).abs() <= 4. {
+                return Some((filas, i));
+            }
+        }
+        None
+    }
+    pub fn en_tirador(&self, x: f32, y: f32) -> bool {
+        let Some((r, _)) = self.seleccion() else { return false };
+        if r.f1 - r.f0 == MAX_FILAS - 1 || r.c1 - r.c0 == MAX_COLS - 1 {
+            return false;
+        }
+        let (b, c) = (self.caja(r), self.cuerpo());
+        dentro(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
+    }
+    /// Ancho justo para lo que hay en una columna, en píxeles de hoja.
+    pub fn ancho_justo(&self, c: u32, f: &mut Fuentes) -> f32 {
+        let Some(h) = self.hoja() else { return 64. };
+        let (mut w, l) = (0f32, &self.libro);
+        for (fi, x) in h.en_rango(Rango { f0: 0, c0: c, f1: MAX_FILAS - 1, c1: c }).filter(|x| x.1.tipo != Tipo::Vacia).take(20_000) {
+            if h.combinada(fi, c).is_some_and(|m| m.c1 > m.c0) {
+                continue;
+            }
+            let e = l.estilos.estilo(x.estilo);
+            let fu = l.estilos.fuente(e);
+            let cara = f.buscar(&fu.nombre, fu.negrita, fu.cursiva);
+            let t = l.texto(&h, x).formateado.texto;
+            let a = t.lines().take(50).map(|s| f.ancho(&cara, s)).fold(0f32, f32::max);
+            w = w.max(a * fu.tam * 96. / 72. + 7. + e.sangria as f32 * 9.);
+        }
+        if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
+    }
+    pub fn elegir(&mut self, r: Rango) {
+        if let Some(s) = self.est.get_mut(self.idx) {
+            s.ancla = (r.f0, r.c0);
+            s.cur = (r.f1, r.c1);
+        }
     }
     pub fn hoja(&self) -> Option<Arc<Hoja>> {
         self.libro.hojas.get(self.idx).cloned()
@@ -489,6 +593,17 @@ impl VistaHoja {
                 o.push(Orden::Velo { x: b[0], y: b[1], w: b[2], h: b[3], color: t.acento, alfa: 0.14 });
             }
             o.extend(marco(b[0] - px, b[1] - px, b[2] + px, b[3] + px, 2., t.acento));
+            o.push(Orden::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
+            o.push(Orden::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.acento });
+        }
+        for (r, color) in self.marcas.iter().copied().chain(self.relleno.map(|r| (r, t.acento))) {
+            if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
+                let b = caja(&r);
+                let (x, y, x2, y2) = (b[0], b[1], b[0] + b[2] - px, b[1] + b[3] - px);
+                for (a, b) in [((x, y), (x2, y)), ((x, y2), (x2, y2)), ((x, y), (x, y2)), ((x2, y), (x2, y2))] {
+                    o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: 2., color, patron: Patron::Rayas });
+                }
+            }
         }
     }
 
@@ -713,7 +828,7 @@ impl VistaHoja {
                 // Se prepara a tamaño natural y se escala con el zoom.
                 let k = (self.idx, i, w, h);
                 if self.graficos.as_ref().is_none_or(|g| (g.0, g.1, g.2, g.3) != k) {
-                    let v = dibujo::graficos::dibujar(g, 0., 0., w, h, f);
+                    let v = if self.editado { dibujo::graficos::dibujar(&self.libro.grafico_al_dia(g, self.idx), 0., 0., w, h, f) } else { dibujo::graficos::dibujar(g, 0., 0., w, h, f) };
                     self.graficos = Some((k.0, k.1, k.2, k.3, v));
                 }
                 if let Some(g) = &self.graficos {
@@ -770,7 +885,7 @@ impl VistaHoja {
     }
 
     /// Celda bajo el ratón. `None` en el eje indica la cabecera.
-    fn donde(&self, x: f32, y: f32) -> Option<(Option<u32>, Option<u32>)> {
+    pub fn donde(&self, x: f32, y: f32) -> Option<(Option<u32>, Option<u32>)> {
         let h = self.hoja()?;
         let g = self.geo(&h);
         let s = &self.est[self.idx];
@@ -862,7 +977,7 @@ impl VistaHoja {
         }
     }
     /// Desplaza lo justo para que se vea el extremo móvil de la selección.
-    fn enfocar(&mut self) {
+    pub fn enfocar(&mut self) {
         let Some(h) = self.hoja() else { return };
         let g = self.geo(&h);
         let (f, c) = self.est[self.idx].cur;

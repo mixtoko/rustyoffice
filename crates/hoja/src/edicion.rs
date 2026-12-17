@@ -78,8 +78,9 @@ pub struct Copiado {
     pub texto: String,
     pub cortar: bool,
     hoja: usize,
-    rango: Rango,
-    celdas: Vec<(u32, u32, u16, Contenido)>,
+    pub rango: Rango,
+    /// Posición, estilo, contenido y el resultado si es una fórmula.
+    celdas: Vec<(u32, u32, u16, Contenido, Valor)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -416,7 +417,7 @@ impl Editor {
     // ---------- Copiar, pegar y rellenar ----------
 
     pub fn copiar(l: &Libro, i: usize, r: Rango, texto: String, cortar: bool) -> Copiado {
-        let celdas = l.hojas[i].en_rango(r).take(MAX_CELDAS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.estilo, Self::contenido(l, i, f, c.col as u32))).collect();
+        let celdas = l.hojas[i].en_rango(r).take(MAX_CELDAS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.estilo, Self::contenido(l, i, f, c.col as u32), crate::evaluar::valor_celda(l, &l.hojas[i], f, c.col as u32))).collect();
         Copiado { texto, cortar, hoja: i, rango: r, celdas }
     }
     /// Pega lo copiado con fórmulas y formatos. Devuelve las celdas escritas.
@@ -440,22 +441,21 @@ impl Editor {
             return Err("No cabe en la hoja".into());
         }
         let dest = Rango { f0: en.f0, c0: en.c0, f1: fin.0 as u32, c1: fin.1 as u32 };
-        let de: HashMap<(u32, u32), (u16, &Contenido)> = que.celdas.iter().map(|c| ((c.0, c.1), (c.2, &c.3))).collect();
+        let de: HashMap<(u32, u32), (u16, &Contenido, &Valor)> = que.celdas.iter().map(|c| ((c.0, c.1), (c.2, &c.3, &c.4))).collect();
         let mut v = Vec::with_capacity(total as usize);
         for f in dest.f0..=dest.f1 {
             for c in dest.c0..=dest.c1 {
                 let k = ((f - dest.f0) % al, (c - dest.c0) % an);
-                let (e, x) = match de.get(&k) {
-                    Some((e, x)) => (*e, (*x).clone()),
-                    None => (0, Contenido::vacio()),
+                let (e, mut x, valor) = match de.get(&k) {
+                    Some((e, x, v)) => (*e, (*x).clone(), (*v).clone()),
+                    None => (0, Contenido::vacio(), Valor::Vacio),
                 };
-                let mut x = x;
                 if !que.cortar {
                     let (df, dc) = (f as i64 - (o.f0 + k.0) as i64, c as i64 - (o.c0 + k.1) as i64);
                     x.formula = x.formula.map(|t| funciones::desplazar(&t, df, dc));
                 }
                 if valores && x.formula.is_some() {
-                    x = Contenido::de(crate::evaluar::valor_celda(l, &l.hojas[que.hoja], o.f0 + k.0, o.c0 + k.1));
+                    x = Contenido::de(valor);
                 }
                 v.push((f, c, Some(x), (!valores).then_some(e)));
             }

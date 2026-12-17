@@ -19,7 +19,7 @@ pub use estilizar::Estilizar;
 pub mod volcar;
 
 use estilos::{AlinH, Estilos, Fuente};
-use ooxml::formato::{general, Formateado};
+use ooxml::formato::{general, Formateado, Formato};
 use ooxml::grafico::Grafico;
 use ooxml::tema::Color;
 pub use ooxml::Error;
@@ -278,6 +278,8 @@ pub struct Hoja {
     /// Filas y columnas con algo que enseñar.
     pub usadas: (u32, u32),
     pub protegida: bool,
+    /// No se pudo leer entera: no se deja editar.
+    pub incompleta: bool,
     /// Sitio de las tablas dinámicas.
     pub(crate) dinamicas: Vec<Rango>,
     pub avisos: Vec<String>,
@@ -313,6 +315,7 @@ impl Default for Hoja {
             filtro: None,
             usadas: (0, 0),
             protegida: false,
+            incompleta: false,
             dinamicas: vec![],
             avisos: vec![],
         }
@@ -414,6 +417,8 @@ pub struct Libro {
     pub textos: Arc<Textos>,
     pub estilos: Arc<Estilos>,
     pub f1904: bool,
+    /// Viene de un CSV: todo es texto tal cual.
+    pub csv: bool,
     pub avisos: Vec<String>,
 }
 
@@ -437,6 +442,37 @@ const ERRORES: [(&str, &str); 9] = [
 ];
 
 impl Libro {
+    /// El gráfico con los valores que tienen ahora sus celdas.
+    pub fn grafico_al_dia(&self, g: &Grafico, hoja: usize) -> Grafico {
+        let leer = |r: &Option<String>| {
+            let r = r.as_deref()?;
+            let h = match r.rsplit_once('!') {
+                Some((n, _)) => self.indice_hoja(&analizar::nombre_hoja(&format!("{n}!")))?,
+                None => hoja,
+            };
+            let r = Rango::leer(r)?;
+            let n = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
+            (n <= 20_000).then(|| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>())
+        };
+        let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.hojas[h].celda(f, c).and_then(|x| self.numero(x)));
+        let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.hojas[h], f, c)).collect::<Vec<_>>();
+        let mut g = g.clone();
+        for s in g.grupos.iter_mut().flat_map(|g| &mut g.series) {
+            if let Some(v) = leer(&s.refs[0]) {
+                s.nombre = txt(v).join(" ");
+            }
+            if let Some(v) = leer(&s.refs[1]) {
+                if !s.xs.is_empty() {
+                    s.xs = num(v.clone()).enumerate().map(|(i, x)| x.unwrap_or(i as f64 + 1.)).collect();
+                }
+                s.categorias = txt(v);
+            }
+            if let Some(v) = leer(&s.refs[2]) {
+                s.valores = num(v).collect();
+            }
+        }
+        g
+    }
     pub fn indice_hoja(&self, n: &str) -> Option<usize> {
         self.hojas.iter().position(|h| h.nombre == n).or_else(|| {
             let n = n.to_lowercase();
@@ -562,6 +598,45 @@ impl Libro {
             }
             Some(x) => self.texto(h, x).formateado.texto,
             None => String::new(),
+        }
+    }
+    /// Como `editable`, pero escribirlo tal cual en la celda la deja igual.
+    pub fn para_editar(&self, h: &Hoja, f: u32, c: u32) -> String {
+        if let Some(x) = h.formula(f, c) {
+            return format!("={}", funciones::a_espanol(&x));
+        }
+        let Some(x) = h.celda(f, c) else { return String::new() };
+        let fm = self.estilos.formato(x.estilo);
+        match x.tipo {
+            Tipo::Num => {
+                let v = f64::from_bits(x.dato);
+                if fm.es_fecha() && v >= 0. {
+                    let hora = v.fract() != 0.;
+                    let seg = (v * 86400.).round() as i64 % 60 != 0;
+                    let k = match (v >= 1., hora, seg) {
+                        (true, false, _) => "dd/mm/yyyy",
+                        (true, true, false) => "dd/mm/yyyy h:mm",
+                        (true, true, true) => "dd/mm/yyyy h:mm:ss",
+                        (false, _, false) => "h:mm",
+                        (false, _, true) => "h:mm:ss",
+                    };
+                    Formato::analizar(k).numero(v, self.f1904).texto
+                } else if fm.es_porcentaje() {
+                    format!("{}%", general(v * 100., 15))
+                } else {
+                    general(v, 15)
+                }
+            }
+            Tipo::Compartido | Tipo::Propio => {
+                let t = self.crudo(h, x);
+                let s = t.trim();
+                let parece = t.starts_with(['=', '\''])
+                    || matches!(s.to_lowercase().as_str(), "verdadero" | "falso")
+                    || ERRORES.iter().any(|e| e.1.eq_ignore_ascii_case(s))
+                    || entrada::numero(s, 45_000., self.f1904).is_some();
+                if parece && !fm.es_texto() && !self.csv { format!("'{t}") } else { t.to_string() }
+            }
+            _ => self.texto(h, x).formateado.texto,
         }
     }
     /// Texto visible con los huecos de alineación convertidos en espacios normales.

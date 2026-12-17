@@ -1,0 +1,319 @@
+//! Crear, guardar y cerrar sin perder nada por el camino.
+use super::*;
+use ::hoja::edicion::Editor;
+
+/// Lo que falta por hacer cuando acabe de guardarse.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Tras {
+    Nada,
+    Cerrar,
+    Salir,
+}
+pub(super) struct Pregunta {
+    pub texto: String,
+    pub detalle: String,
+    pub botones: Vec<(&'static str, Accion)>,
+}
+
+/// Nombre sugerido y carpeta para el diálogo de guardar.
+fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
+    let dir = p.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+    let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
+    let ext = p.ruta.extension().map(|e| e.to_string_lossy().to_lowercase());
+    let ext = match (&p.vista, ext.as_deref()) {
+        (Vista::Hoja(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv"))) | (Vista::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
+        (Vista::Word(_), _) => "docx".into(),
+        _ => "xlsx".into(),
+    };
+    (format!("{base}.{ext}"), dir)
+}
+
+impl App {
+    pub fn nuevo_libro(&mut self) {
+        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Libro {n}"))).unwrap_or(1);
+        let mut q = ::hoja::nuevo::plantilla("Hoja1");
+        let l = Libro::de_paquete(&mut q, &mut |_| {});
+        let (Ok(l), Ok(e)) = (l, Editor::de_paquete(q)) else { return };
+        self.anadir_nueva(format!("Libro {n}"), Vista::Hoja(Box::new(VistaHoja::nueva(l))));
+        if let Some(p) = self.pestanas.last_mut() {
+            p.editor = Some(e);
+        }
+    }
+    pub(super) fn anadir_nueva(&mut self, titulo: String, vista: Vista) {
+        let id = self.sig;
+        self.sig += 1;
+        self.pestanas.push(Pestana {
+            id,
+            titulo,
+            ruta: PathBuf::new(),
+            vista,
+            avisos: vec![],
+            leyendo: false,
+            conversion: None,
+            nota: None,
+            cerrada: Arc::new(AtomicBool::new(false)),
+            sello: None,
+            recargando: false,
+            editor: None,
+            celda: None,
+        });
+        self.elegir(self.pestanas.len() - 1);
+    }
+    /// Nota en la barra de la pestaña actual.
+    pub(super) fn anotar(&mut self, s: impl Into<String>) {
+        if let Some(p) = self.pestanas.get_mut(self.actual) {
+            p.nota = Some(s.into());
+        }
+    }
+
+    pub(super) fn guardar(&mut self, tras: Tras) -> Option<Orden2> {
+        self.confirmar_celda(0, 0);
+        self.tras = tras;
+        let p = self.pestanas.get(self.actual)?;
+        if p.ruta.as_os_str().is_empty() {
+            return self.guardar_como();
+        }
+        if !p.cambiado() {
+            self.anotar("No hay cambios que guardar");
+            return self.despues();
+        }
+        if sello(&p.ruta) != p.sello {
+            let texto = if p.ruta.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
+            self.pregunta = Some(Pregunta {
+                texto: texto.into(),
+                detalle: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
+                botones: vec![("Sobrescribir", Accion::Sobrescribir), ("Guardar como…", Accion::GuardarComo), ("Cancelar", Accion::Cancelado)],
+            });
+            return None;
+        }
+        self.escribir_en(p.ruta.clone())
+    }
+    pub(super) fn guardar_como(&mut self) -> Option<Orden2> {
+        self.confirmar_celda(0, 0);
+        let p = self.pestanas.get(self.actual)?;
+        if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) || p.leyendo {
+            return None;
+        }
+        let (nombre, carpeta) = sugerencia(p);
+        Some(Orden2::GuardarComo { id: p.id, nombre, carpeta, pdf: false })
+    }
+    /// Respuesta del diálogo de guardar.
+    pub(super) fn guardar_en(&mut self, id: u64, ruta: PathBuf) -> Option<Orden2> {
+        let i = self.pestanas.iter().position(|p| p.id == id)?;
+        if i != self.actual {
+            self.elegir(i);
+        }
+        let p = &self.pestanas[i];
+        let ext = ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if ext == "pdf" {
+            return self.exportar_pdf(ruta);
+        }
+        let propia = p.ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let hoja = matches!(p.vista, Vista::Hoja(_));
+        let validas: &[&str] = match (hoja, propia.as_str()) {
+            // Un libro con macros solo puede guardarse como tal.
+            (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
+            (true, _) => &["xlsx", "csv"],
+            (false, _) => &["docx"],
+        };
+        let mut ruta = ruta;
+        if ext.is_empty() || ext != propia && !validas.contains(&ext.as_str()) {
+            let e = if propia.is_empty() { validas[0].to_string() } else { propia.clone() };
+            let mut n = ruta.into_os_string();
+            n.push(format!(".{e}"));
+            ruta = n.into();
+            if ruta.exists() {
+                self.anotar(format!("No se ha guardado: ya existe {}", ruta.file_name().unwrap_or_default().to_string_lossy()));
+                self.tras = Tras::Nada;
+                return None;
+            }
+        }
+        let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
+        if self.pestanas.iter().enumerate().any(|(j, p)| j != i && real(&p.ruta) == real(&ruta)) {
+            self.anotar("No se ha guardado: ese archivo está abierto en otra pestaña");
+            self.tras = Tras::Nada;
+            return None;
+        }
+        self.escribir_en(ruta)
+    }
+    fn escribir_en(&mut self, ruta: PathBuf) -> Option<Orden2> {
+        let ext = ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let tras = std::mem::replace(&mut self.tras, Tras::Nada);
+        if !self.poder_editar() {
+            return None;
+        }
+        let p = self.pestanas.get_mut(self.actual)?;
+        let r = (|| -> Result<bool, String> {
+            let b = match &mut p.vista {
+                Vista::Hoja(v) => {
+                    let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
+                    if ext == "csv" && !e.es_csv() {
+                        // Una copia: el libro abierto sigue siendo el que era.
+                        let b = ::hoja::csv::exportar(&v.libro, v.idx);
+                        ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
+                        return Ok(false);
+                    }
+                    if ext != "csv" && ext != "tsv" && e.es_csv() {
+                        let antes = v.nombres();
+                        e.a_excel(&mut v.libro)?;
+                        v.tras_editar(&antes);
+                    }
+                    e.bytes(&v.libro)?
+                }
+                Vista::Word(v) => v.bytes()?,
+                _ => return Err("no hay nada que guardar".into()),
+            };
+            ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
+            Ok(true)
+        })();
+        let nombre = ruta.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match r {
+            Ok(true) => {
+                p.sello = sello(&ruta);
+                p.ruta = ruta;
+                p.titulo = nombre;
+                p.nota = Some("Guardado".into());
+                p.marcar_guardado();
+                self.resumen = None;
+                self.tras = tras;
+                self.despues()
+            }
+            Ok(false) => {
+                p.nota = Some(format!("Copia de esta hoja guardada en {nombre}"));
+                None
+            }
+            Err(e) => {
+                p.nota = Some(format!("No se ha guardado: {e}"));
+                None
+            }
+        }
+    }
+    /// Sigue con lo que se estaba haciendo antes de guardar.
+    fn despues(&mut self) -> Option<Orden2> {
+        match std::mem::replace(&mut self.tras, Tras::Nada) {
+            Tras::Nada => None,
+            Tras::Cerrar => {
+                self.cerrar(self.actual);
+                None
+            }
+            Tras::Salir => self.salir(),
+        }
+    }
+    /// Cierra la pestaña, preguntando si tiene cambios.
+    pub(super) fn pedir_cerrar(&mut self, i: usize) {
+        if i == self.actual {
+            self.confirmar_celda(0, 0);
+        }
+        if self.pestanas.get(i).is_some_and(|p| p.cambiado()) {
+            self.elegir(i);
+            self.preguntar_guardar(Accion::NoGuardar(Tras::Cerrar), Accion::GuardarY(Tras::Cerrar));
+        } else {
+            self.cerrar(i);
+        }
+    }
+    fn preguntar_guardar(&mut self, no: Accion, si: Accion) {
+        let t = self.pestanas.get(self.actual).map(|p| p.titulo.clone()).unwrap_or_default();
+        self.pregunta = Some(Pregunta { texto: format!("¿Guardar los cambios de «{t}»?"), detalle: "Si no los guardas, se pierden.".into(), botones: vec![("Guardar", si), ("No guardar", no), ("Cancelar", Accion::Cancelado)] });
+    }
+    /// Sale si no queda nada sin guardar; si queda, lo enseña y pregunta.
+    pub fn salir(&mut self) -> Option<Orden2> {
+        self.confirmar_celda(0, 0);
+        match self.pestanas.iter().position(|p| p.cambiado()) {
+            None => Some(Orden2::Salir),
+            Some(i) => {
+                self.elegir(i);
+                self.preguntar_guardar(Accion::NoGuardar(Tras::Salir), Accion::GuardarY(Tras::Salir));
+                None
+            }
+        }
+    }
+    pub(super) fn no_guardar(&mut self, t: Tras) -> Option<Orden2> {
+        self.cerrar(self.actual);
+        if t == Tras::Salir { self.salir() } else { None }
+    }
+    pub(super) fn sobrescribir(&mut self) -> Option<Orden2> {
+        let r = self.pestanas.get(self.actual)?.ruta.clone();
+        self.escribir_en(r)
+    }
+    /// Prepara la edición de la pestaña actual. Si no se puede, explica por qué.
+    pub(super) fn poder_editar(&mut self) -> bool {
+        let Some(p) = self.pestanas.get_mut(self.actual) else { return false };
+        if p.leyendo {
+            p.nota = Some("Espera a que termine de leerse para editar".into());
+            return false;
+        }
+        match &p.vista {
+            Vista::Hoja(v) => {
+                if p.editor.is_some() {
+                    return true;
+                }
+                if v.libro.hojas.iter().any(|h| h.incompleta) || v.libro.avisos.iter().any(|a| a.contains("cortado") || a.contains("no se pudieron leer")) {
+                    p.nota = Some("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
+                    return false;
+                }
+                // Lo leído y lo que se va a editar tienen que ser lo mismo.
+                let antes = sello(&p.ruta);
+                let b = std::fs::read(&p.ruta);
+                if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
+                    self.anotar("El archivo ha cambiado: se vuelve a leer");
+                    self.recargar();
+                    return false;
+                }
+                let csv = clase(&p.ruta) == Clase::Csv;
+                match b.map_err(|e| e.to_string()).and_then(|b| Editor::nuevo(b, csv).map_err(|e| e.to_string())) {
+                    Ok(e) => p.editor = Some(e),
+                    Err(e) => {
+                        p.nota = Some(format!("No se puede editar: {e}"));
+                        return false;
+                    }
+                }
+                true
+            }
+            Vista::Word(v) => match v.editable() {
+                Ok(()) => true,
+                Err(e) => {
+                    p.nota = Some(e);
+                    false
+                }
+            },
+            _ => false,
+        }
+    }
+}
+impl Pestana {
+    /// El contenido actual, listo para escribir en un archivo del mismo tipo.
+    pub(super) fn bytes(&mut self) -> Result<Vec<u8>, String> {
+        match (&mut self.vista, &mut self.editor) {
+            (Vista::Hoja(v), Some(e)) => e.bytes(&v.libro),
+            (Vista::Word(v), _) => v.bytes(),
+            _ => Err("no hay cambios".into()),
+        }
+    }
+    /// Copia de lo que se ve, con los cambios sin guardar.
+    pub(super) fn copia_temporal(&mut self, base: &Path) -> Result<PathBuf, String> {
+        use std::os::unix::fs::DirBuilderExt;
+        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+        let b = self.bytes()?;
+        let d = base.join("pdf").join(format!("copia-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&d).map_err(|e| e.to_string())?;
+        let r = d.join(sugerencia(self).0.replace('/', "-"));
+        std::fs::write(&r, b).map_err(|e| e.to_string())?;
+        Ok(r)
+    }
+    pub(super) fn cambiado(&self) -> bool {
+        match &self.vista {
+            Vista::Word(v) => v.cambiado(),
+            _ => self.editor.as_ref().is_some_and(|e| e.cambiado()),
+        }
+    }
+    fn marcar_guardado(&mut self) {
+        match &mut self.vista {
+            Vista::Word(v) => v.marcar_guardado(),
+            _ => {
+                if let Some(e) = &mut self.editor {
+                    e.marcar_guardado()
+                }
+            }
+        }
+    }
+}
