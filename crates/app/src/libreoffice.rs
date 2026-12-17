@@ -19,6 +19,16 @@ fn carpeta(p: &Path) -> std::io::Result<()> {
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p)
 }
 
+/// Carpeta propia y privada para un archivo temporal. Se borra al cabo de un día.
+pub fn carpeta_nueva() -> std::io::Result<PathBuf> {
+    static N: AtomicU32 = AtomicU32::new(0);
+    let base = cache().ok_or_else(|| std::io::Error::other("no hay carpeta de caché"))?;
+    let d = base.join("pdf").join(format!("copia-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
+    let _ = std::fs::remove_dir_all(&d);
+    carpeta(&d)?;
+    Ok(d)
+}
+
 /// Borra conversiones de hace más de un día.
 pub fn limpiar(base: &Path) {
     let Ok(d) = std::fs::read_dir(base.join("pdf")) else { return };

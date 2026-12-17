@@ -233,11 +233,4 @@ impl App {
             v.siguiente_al_cursor();
         }
     }
-    pub(super) fn pedir_pdf(&mut self) -> Option<Orden2> {
-        None
-    }
-    pub(super) fn exportar_pdf(&mut self, _ruta: PathBuf) -> Option<Orden2> {
-        None
-    }
-    pub(super) fn imprimir(&mut self) {}
 }

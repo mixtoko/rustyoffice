@@ -56,6 +56,7 @@ impl App {
             recargando: false,
             editor: None,
             celda: None,
+            pdf: false,
         });
         self.elegir(self.pestanas.len() - 1);
     }
@@ -290,12 +291,9 @@ impl Pestana {
         }
     }
     /// Copia de lo que se ve, con los cambios sin guardar.
-    pub(super) fn copia_temporal(&mut self, base: &Path) -> Result<PathBuf, String> {
-        use std::os::unix::fs::DirBuilderExt;
-        static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    pub(super) fn copia_temporal(&mut self) -> Result<PathBuf, String> {
         let b = self.bytes()?;
-        let d = base.join("pdf").join(format!("copia-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
-        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&d).map_err(|e| e.to_string())?;
+        let d = libreoffice::carpeta_nueva().map_err(|e| e.to_string())?;
         let r = d.join(sugerencia(self).0.replace('/', "-"));
         std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)

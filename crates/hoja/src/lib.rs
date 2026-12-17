@@ -278,6 +278,7 @@ pub struct Hoja {
     /// Filas y columnas con algo que enseñar.
     pub usadas: (u32, u32),
     pub protegida: bool,
+    pub impresion: Impresion,
     /// No se pudo leer entera: no se deja editar.
     pub incompleta: bool,
     /// Sitio de las tablas dinámicas.
@@ -315,6 +316,7 @@ impl Default for Hoja {
             filtro: None,
             usadas: (0, 0),
             protegida: false,
+            impresion: Impresion::default(),
             incompleta: false,
             dinamicas: vec![],
             avisos: vec![],
@@ -409,6 +411,53 @@ pub struct Nombre {
     pub formula: String,
 }
 
+/// Cómo se reparte una hoja en papel. Medidas en puntos.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Impresion {
+    /// Ancho y alto del papel, ya girado.
+    pub papel: (f32, f32),
+    /// Izquierda, derecha, arriba, abajo, cabecera y pie.
+    pub margen: [f32; 6],
+    pub escala: f32,
+    /// Páginas de ancho y de alto en las que debe caber; cero es sin límite.
+    pub ajustar: Option<(u32, u32)>,
+    pub cuadricula: bool,
+    pub centrada: (bool, bool),
+    /// Texto de cabecera y de pie, con los códigos de Excel.
+    pub cabecera: String,
+    pub pie: String,
+    /// Saltos puestos a mano: la fila o columna empieza página.
+    pub saltos: (Vec<u32>, Vec<u32>),
+}
+impl Default for Impresion {
+    fn default() -> Self {
+        Impresion { papel: (595.3, 841.9), margen: [50.4, 50.4, 54., 54., 21.6, 21.6], escala: 1., ajustar: None, cuadricula: false, centrada: (false, false), cabecera: String::new(), pie: String::new(), saltos: (vec![], vec![]) }
+    }
+}
+impl Libro {
+    /// Zonas que se imprimen y filas que se repiten en cada página.
+    pub fn zona_impresa(&self, i: usize) -> (Vec<Rango>, Option<(u32, u32)>) {
+        let nombre = |n: &str| self.nombres.iter().find(|x| x.hoja == Some(i) && x.nombre.eq_ignore_ascii_case(n)).map(|x| x.formula.as_str());
+        let zonas = nombre("_xlnm.Print_Area").map(|s| partes(s).filter_map(Rango::leer).collect()).unwrap_or_default();
+        let filas = nombre("_xlnm.Print_Titles").and_then(|s| {
+            partes(s).find_map(|p| {
+                let (a, b) = p.rsplit('!').next()?.split_once(':')?;
+                let f = |x: &str| x.replace('$', "").parse::<u32>().ok().filter(|x| *x > 0 && *x <= MAX_FILAS).map(|x| x - 1);
+                Some((f(a)?, f(b)?)).filter(|x| x.0 <= x.1)
+            })
+        });
+        (zonas, filas)
+    }
+}
+/// Separa por comas, salvo dentro de un nombre de hoja entre comillas.
+fn partes(s: &str) -> impl Iterator<Item = &str> {
+    let mut dentro = false;
+    s.split(move |c| {
+        dentro ^= c == '\'';
+        c == ',' && !dentro
+    })
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct Libro {
     pub hojas: Vec<Arc<Hoja>>,
@@ -443,6 +492,10 @@ const ERRORES: [(&str, &str); 9] = [
 
 impl Libro {
     /// El gráfico con los valores que tienen ahora sus celdas.
+    /// Algunos programas guardan los gráficos sin copia de sus datos.
+    pub fn sin_copia(g: &Grafico) -> bool {
+        g.grupos.iter().flat_map(|g| &g.series).any(|s| s.valores.is_empty() && s.refs[2].is_some())
+    }
     pub fn grafico_al_dia(&self, g: &Grafico, hoja: usize) -> Grafico {
         let leer = |r: &Option<String>| {
             let r = r.as_deref()?;
@@ -457,12 +510,15 @@ impl Libro {
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.hojas[h].celda(f, c).and_then(|x| self.numero(x)));
         let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.hojas[h], f, c)).collect::<Vec<_>>();
         let mut g = g.clone();
-        for s in g.grupos.iter_mut().flat_map(|g| &mut g.series) {
+        for (puntos, s) in g.grupos.iter_mut().flat_map(|g| {
+            let puntos = g.tipo == ooxml::grafico::Tipo::Dispersion;
+            g.series.iter_mut().map(move |s| (puntos, s))
+        }) {
             if let Some(v) = leer(&s.refs[0]) {
                 s.nombre = txt(v).join(" ");
             }
             if let Some(v) = leer(&s.refs[1]) {
-                if !s.xs.is_empty() {
+                if puntos || !s.xs.is_empty() {
                     s.xs = num(v.clone()).enumerate().map(|(i, x)| x.unwrap_or(i as f64 + 1.)).collect();
                 }
                 s.categorias = txt(v);
