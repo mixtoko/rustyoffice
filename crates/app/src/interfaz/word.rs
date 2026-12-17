@@ -77,7 +77,7 @@ impl App {
             }
         }
     }
-    fn editar_word(&mut self, op: impl FnOnce(&mut Editor, Seleccion) -> Result<Seleccion, String>) {
+    pub(super) fn editar_word(&mut self, op: impl FnOnce(&mut Editor, Seleccion) -> Result<Seleccion, String>) {
         self.en_word(|v, f| v.editar(f, op));
     }
     pub(super) fn orden_word(&mut self, a: Accion) -> Option<Orden2> {

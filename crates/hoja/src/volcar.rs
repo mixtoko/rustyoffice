@@ -370,7 +370,7 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
 }
 
 fn papel(a: &mut Arbol, pre: &str, p: &crate::Impresion) {
-    for n in ["sheetPr", "printOptions", "pageMargins", "pageSetup"] {
+    for n in ["sheetPr", "printOptions", "pageMargins", "pageSetup", "headerFooter"] {
         if a.raiz.hijo(n).is_none() {
             let e = a.nuevo(&format!("{pre}{n}"));
             insertar(&mut a.raiz, e, ORDEN);
@@ -397,6 +397,19 @@ fn papel(a: &mut Arbol, pre: &str, p: &crate::Impresion) {
     if let Some(e) = a.raiz.hijo_mut("pageMargins") {
         for (i, k) in ["left", "right", "top", "bottom", "header", "footer"].iter().enumerate() {
             e.poner_atr(k, &format!("{:.4}", p.margen[i] / 72.));
+        }
+    }
+    let zonas = [("oddHeader", &p.cabecera), ("oddFooter", &p.pie)].map(|(n, s)| {
+        let mut x = a.nuevo(&format!("{pre}{n}"));
+        x.poner_texto(s);
+        x
+    });
+    if let Some(e) = a.raiz.hijo_mut("headerFooter") {
+        for (i, x) in zonas.into_iter().enumerate() {
+            e.quitar(x.local());
+            if !x.texto().is_empty() {
+                e.hijos.insert(i.min(e.hijos.len()), Hijo::E(x));
+            }
         }
     }
     if let Some(e) = a.raiz.hijo_mut("pageSetup") {

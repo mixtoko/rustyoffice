@@ -436,6 +436,33 @@ pub struct Impresion {
     /// Saltos puestos a mano: la fila o columna empieza página.
     pub saltos: (Vec<u32>, Vec<u32>),
 }
+impl Impresion {
+    /// Texto del encabezado o del pie, si lleva número de página y si tiene algo más que eso.
+    pub fn zona(&self, pie: bool) -> (String, bool, bool) {
+        let (mut t, mut num, mut mas) = (String::new(), false, false);
+        let mut c = (if pie { &self.pie } else { &self.cabecera }).chars().peekable();
+        while let Some(x) = c.next() {
+            if x != '&' {
+                t.push(x);
+                continue;
+            }
+            match c.next() {
+                Some('&') => t.push('&'),
+                Some('P') => num = true,
+                Some('L' | 'C' | 'R') => t.push(' '),
+                Some(d) => {
+                    mas = true;
+                    if d == '"' {
+                        c.by_ref().find(|x| *x == '"');
+                    }
+                    while d.is_ascii_digit() && c.next_if(char::is_ascii_digit).is_some() {}
+                }
+                None => {}
+            }
+        }
+        (t.trim().to_string(), num, mas)
+    }
+}
 impl Default for Impresion {
     fn default() -> Self {
         Impresion { papel: (595.3, 841.9), margen: [50.4, 50.4, 54., 54., 21.6, 21.6], escala: 1., ajustar: None, cuadricula: false, centrada: (false, false), cabecera: String::new(), pie: String::new(), saltos: (vec![], vec![]) }
