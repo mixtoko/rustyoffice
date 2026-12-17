@@ -147,6 +147,166 @@ pub fn a_espanol(f: &str) -> String {
     o
 }
 
+/// Lo que escribe el usuario, pasado al inglés del archivo.
+pub fn a_ingles(f: &str) -> Result<String, String> {
+    let mut t = String::with_capacity(f.len());
+    let c: Vec<char> = f.trim().trim_start_matches('=').chars().collect();
+    let (mut q, mut llaves, mut corchetes) = (None, 0, 0);
+    let mut i = 0;
+    // Primero la puntuación; los nombres, después.
+    while i < c.len() {
+        let x = c[i];
+        if let Some(y) = q {
+            if x == y {
+                q = None;
+            }
+            t.push(x);
+            i += 1;
+            continue;
+        }
+        if corchetes > 0 {
+            corchetes += (x == '[') as i32 - (x == ']') as i32;
+            t.push(x);
+            i += 1;
+            continue;
+        }
+        if x == '#' {
+            let resto: String = c[i..].iter().take(20).collect::<String>().to_uppercase();
+            if let Some(e) = crate::ERRORES.iter().find(|e| resto.starts_with(e.1) || resto.starts_with(e.0)) {
+                t.push_str(e.0);
+                i += if resto.starts_with(e.1) { e.1 } else { e.0 }.chars().count();
+                continue;
+            }
+        }
+        match x {
+            '"' | '\'' => {
+                q = Some(x);
+                t.push(x);
+            }
+            '{' => {
+                llaves += 1;
+                t.push(x);
+            }
+            '}' => {
+                llaves -= 1;
+                t.push(x);
+            }
+            '[' => {
+                corchetes = 1;
+                t.push(x);
+            }
+            '\\' if llaves > 0 => t.push(','),
+            ';' => t.push(if llaves > 0 { ';' } else { ',' }),
+            ',' => {
+                // Decimal solo si lo de antes es un número suelto: «SUMA(A1,5)» no lo es.
+                let cifras = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+                let previo = t[..t.len() - cifras].chars().next_back();
+                let suelto = !previo.is_some_and(|p| p.is_alphanumeric() || matches!(p, '$' | '_' | '.' | ':'));
+                let sigue = c.get(i + 1).is_some_and(|d| d.is_ascii_digit());
+                t.push(if suelto && sigue { '.' } else { ',' });
+            }
+            '“' | '”' => t.push('"'),
+            '\n' | '\t' | '\r' => t.push(' '),
+            x => t.push(x),
+        }
+        i += 1;
+    }
+    if q.is_some() {
+        return Err("falta cerrar unas comillas".into());
+    }
+    let v = fichas(&t);
+    let mut o = String::new();
+    for (i, x) in v.iter().enumerate() {
+        match x {
+            Ficha::Ident(n) => {
+                let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
+                let u = n.to_uppercase();
+                if func {
+                    // Con o sin tilde: ÍNDICE también vale.
+                    let s = sin_tildes(&u);
+                    let en = NOMBRES.split('|').filter_map(|p| p.split_once(' ')).find(|p| p.1 == u || sin_tildes(p.1) == s).map(|p| p.0);
+                    let en = en.map_or(u.clone(), String::from);
+                    if crate::analizar::firma(&en).is_none() && !NOMBRES.split('|').any(|p| p.split(' ').next() == Some(&en)) && !en.starts_with("_XLFN.") {
+                        return Err(format!("no existe la función {u}"));
+                    }
+                    if matches!(en.as_str(), "FILTER" | "SORT" | "SORTBY" | "UNIQUE" | "SEQUENCE" | "LET" | "LAMBDA" | "TRANSPOSE" | "FREQUENCY" | "TREND") {
+                        return Err(format!("{u} todavía no se puede escribir en Oficina"));
+                    }
+                    if matches!(en.as_str(), "IFS" | "SWITCH" | "CONCAT" | "TEXTJOIN" | "XLOOKUP" | "XMATCH" | "MAXIFS" | "MINIFS" | "IFNA" | "XOR" | "DAYS" | "ISOWEEKNUM" | "ISFORMULA" | "CEILING.MATH" | "FLOOR.MATH" | "STDEV.S" | "STDEV.P" | "VAR.S" | "VAR.P" | "MODE.SNGL" | "RANK.EQ" | "PERCENTILE.INC" | "QUARTILE.INC") {
+                        o.push_str("_xlfn.");
+                    }
+                    o.push_str(&en);
+                } else if u == "VERDADERO" || u == "FALSO" {
+                    o.push_str(if u == "FALSO" { "FALSE" } else { "TRUE" });
+                } else if crate::analizar::leer_ref(&v, i).is_some() || ref_a1(n).is_some() {
+                    o.push_str(&u);
+                } else if i > 0 && crate::analizar::leer_ref(&v, i.saturating_sub(2)).is_some_and(|r| r.2 == 3) {
+                    o.push_str(&u);
+                } else {
+                    o.push_str(n);
+                }
+            }
+            Ficha::Cadena(t) | Ficha::Num(t) | Ficha::Error(t) | Ficha::Op(t) => o.push_str(t),
+        }
+    }
+    // Los paréntesis que faltan al final se cierran solos, como en Excel.
+    let abiertos = fichas(&o).iter().fold(0i32, |n, x| match x {
+        Ficha::Op(p) if p == "(" => n + 1,
+        Ficha::Op(p) if p == ")" => n - 1,
+        _ => n,
+    });
+    if (1..60).contains(&abiertos) {
+        o.push_str(&")".repeat(abiertos as usize));
+    }
+    let e = crate::analizar::analizar(&o).ok_or("la fórmula no está bien escrita")?;
+    argumentos(&e)?;
+    Ok(o)
+}
+/// Excel da por dañado un archivo con un número imposible de argumentos.
+fn argumentos(e: &crate::analizar::Expr) -> Result<(), String> {
+    use crate::analizar::Expr::*;
+    match e {
+        Neg(a) | Pct(a) => argumentos(a),
+        Bin(_, a, b) => argumentos(a).and(argumentos(b)),
+        F(n, a) => {
+            if let Some((min, max, _)) = crate::analizar::firma(n) {
+                if !(min..=max).contains(&a.len()) {
+                    return Err(format!("{} tiene {} argumentos", nombre(n), if a.len() < min { "pocos" } else { "demasiados" }));
+                }
+            }
+            a.iter().try_for_each(argumentos)
+        }
+        _ => Ok(()),
+    }
+}
+fn sin_tildes(s: &str) -> String {
+    s.chars()
+        .map(|c| match c {
+            'Á' => 'A',
+            'É' => 'E',
+            'Í' => 'I',
+            'Ó' => 'O',
+            'Ú' => 'U',
+            c => c,
+        })
+        .collect()
+}
+/// Formato que conviene al resultado de una fórmula, si es una fecha o una hora.
+pub(crate) fn da_fecha(f: &str) -> Option<&'static str> {
+    let n = f.split('(').next().unwrap_or("").to_ascii_uppercase();
+    match n.as_str() {
+        "TODAY" | "DATE" | "EDATE" | "EOMONTH" | "WORKDAY" | "DATEVALUE" => Some("dd/mm/yyyy"),
+        "NOW" => Some("dd/mm/yyyy h:mm"),
+        "TIME" | "TIMEVALUE" => Some("h:mm"),
+        _ => None,
+    }
+}
+/// Nombre de hoja listo para una fórmula, con comillas si las necesita.
+pub fn citar_hoja(n: &str) -> String {
+    let simple = n.chars().all(|c| c.is_alphanumeric() || c == '_') && n.chars().next().is_some_and(|c| c.is_alphabetic()) && ref_a1(n).is_none() && crate::analizar::col_a1(n).is_none();
+    if simple { n.into() } else { format!("'{}'", n.replace('\'', "''")) }
+}
+
 /// Referencia A1 con sus marcas `$`: (columna, fija, fila, fija), desde cero.
 pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
     let cf = t.starts_with('$');

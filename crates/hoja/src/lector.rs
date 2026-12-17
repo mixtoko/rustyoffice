@@ -178,6 +178,7 @@ impl Lectura<'_> {
                     let si = |b: Option<&[u8]>| matches!(b, Some(b"1" | b"true"));
                     let estilo = si(l.atr_b(b"customFormat")).then(|| l.atr_num::<u16>("s")).flatten();
                     let oculta = si(l.atr_b(b"hidden"));
+                    let alto_fijo = si(l.atr_b(b"customHeight"));
                     let ht = l.atr_num::<f32>("ht").filter(|x| x.is_finite());
                     let fila = Fila { num: n, ini: h.celdas.len() as u32, estilo };
                     let valida = n < MAX_FILAS;
@@ -220,6 +221,10 @@ impl Lectura<'_> {
                                                 }
                                             }
                                             b"f" => {
+                                                if matches!(l.atr_b(b"t"), Some(b"array" | b"dataTable")) {
+                                                    let r = l.atr_b(b"ref").and_then(|r| std::str::from_utf8(r).ok()).and_then(Rango::leer);
+                                                    h.matrices.extend(r.filter(|_| h.matrices.len() < 100_000));
+                                                }
                                                 let si = l.atr_num::<u32>("si").filter(|_| l.atr_b(b"t") == Some(b"shared"));
                                                 let x = l.texto_hasta_cierre()?;
                                                 formula = match si {
@@ -263,7 +268,7 @@ impl Lectura<'_> {
                                 } else if !tiene_v || valor.is_empty() && tipo_txt != b"str" {
                                     match &formula {
                                         Some(fo) => {
-                                            h.sin_valor.push((n, c as u16));
+                                            h.sin_valor.insert((n, c));
                                             let x = match fo {
                                                 Formula::Propia(x) => x.to_string(),
                                                 Formula::Compartida(i) => h
@@ -329,6 +334,9 @@ impl Lectura<'_> {
                             Ev::Texto => {}
                         }
                     }
+                    if valida && ht.is_some() && alto_fijo {
+                        h.altos_fijos.push(n);
+                    }
                     if valida {
                         let t = if oculta { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.alto.defecto as f32).then_some(auto)) };
                         if ht.is_none() && !oculta && auto > 0. {
@@ -350,20 +358,8 @@ impl Lectura<'_> {
         Ok(())
     }
 
-    /// Alto aproximado cuando el archivo no lo guarda.
     fn alto_auto(&self, h: &Hoja, c: &Celda, ancho: f64) -> f32 {
-        let e = self.e.estilo(c.estilo);
-        let t = self.e.fuente(e).tam;
-        let linea = t * 96. / 72. * 1.25 + 1.7;
-        let (a, n) = ((c.dato >> 24) as usize, (c.dato & 0xFF_FFFF) as usize);
-        let s = match c.tipo {
-            Tipo::Propio if e.ajustar => h.textos.get(a..a + n).unwrap_or(""),
-            Tipo::Compartido if e.ajustar => self.textos.get(c.dato as usize),
-            _ => return if t > 11. { linea } else { 0. },
-        };
-        let cab = (ancho as f32 / (t * 0.68)).max(1.);
-        let lineas: f32 = s.lines().map(|l| l.chars().count() as f32).map(|n| if n * t * 0.6 <= ancho as f32 { 1. } else { (n / cab).ceil() }).sum();
-        (lineas * linea).min(546.)
+        alto_auto(self.e, &self.textos, h, c, ancho)
     }
 
     /// Las combinadas aparecen después de las celdas: se rehacen las filas que las contienen.
@@ -411,7 +407,7 @@ impl Lectura<'_> {
                         }
                         if !matches!(
                             &nombre[..],
-                            b"sheetPr" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
+                            b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
                                 | b"conditionalFormatting" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
                         ) {
@@ -421,6 +417,7 @@ impl Lectura<'_> {
                         let n = l.nodo()?;
                         match &nombre[..] {
                             b"sheetPr" => h.color_pestana = n.hijo("tabColor").and_then(|c| self.e.color(c)),
+                            b"sheetProtection" => h.protegida = matches!(n.atr("sheet"), Some("1" | "true")),
                             b"sheetViews" => {
                                 let Some(v) = n.hijo("sheetView") else { continue };
                                 h.cuadricula = v.atr("showGridLines") != Some("0");
@@ -523,6 +520,11 @@ impl Lectura<'_> {
         }
         if self.rels.values().any(|r| r.tipo == "pivotTable") {
             h.avisos.push("tabla dinámica mostrada con sus últimos valores".into());
+            for r in self.rels.values().filter(|r| r.tipo == "pivotTable") {
+                // Si no se sabe dónde está, se protege la hoja entera.
+                let g = p.xml(&r.destino).ok().and_then(|n| Rango::leer(n.hijo("location")?.atr("ref")?));
+                h.dinamicas.push(g.unwrap_or(Rango { f0: 0, c0: 0, f1: MAX_FILAS - 1, c1: MAX_COLS - 1 }));
+            }
         }
         for t in tablas {
             let Some(r) = self.rels.get(&t) else { continue };
@@ -550,6 +552,29 @@ impl Lectura<'_> {
         h.avisos.dedup();
         Ok(())
     }
+}
+
+/// Alto aproximado de una fila para que quepa esa celda. Cero si le vale el de siempre.
+pub(crate) fn alto_auto(estilos: &Estilos, textos: &Textos, h: &Hoja, c: &Celda, ancho: f64) -> f32 {
+    let e = estilos.estilo(c.estilo);
+    let t = estilos.fuente(e).tam;
+    let linea = t * 96. / 72. * 1.25 + 1.7;
+    let (a, n) = ((c.dato >> 24) as usize, (c.dato & 0xFF_FFFF) as usize);
+    let s = match c.tipo {
+        Tipo::Propio if e.ajustar => h.textos.get(a..a + n).unwrap_or(""),
+        Tipo::Compartido if e.ajustar => textos.get(c.dato as usize),
+        _ => return if t > 11. { linea } else { 0. },
+    };
+    let cab = (ancho as f32 / (t * 0.68)).max(1.);
+    let lineas: f32 = s.lines().map(|l| l.chars().count() as f32).map(|n| if n * t * 0.6 <= ancho as f32 { 1. } else { (n / cab).ceil() }).sum();
+    (lineas * linea).min(546.)
+}
+
+/// Partes de las hojas, en el orden del libro.
+pub(crate) fn partes(q: &mut Paquete, libro: &str) -> Result<Vec<String>, Error> {
+    let rels = q.relaciones(libro);
+    let n = q.xml(libro)?;
+    Ok(n.hijo("sheets").map(|s| s.hijos.iter().filter_map(|s| Some(rels.get(s.rel("id")?)?.destino.clone())).collect()).unwrap_or_default())
 }
 
 fn reordenar(h: &mut Hoja) {
@@ -590,6 +615,8 @@ fn tabla(n: &Nodo, t: &ooxml::tema::Tema) -> Option<Tabla> {
         Some((i, if a == 0 { t.colores[0] } else { t.colores[3 + a] }))
     });
     Some(Tabla {
+        nombre: n.atr("displayName").or(n.atr("name")).unwrap_or("").into(),
+        columnas: n.hijo("tableColumns").map(|c| c.todos("tableColumn").map(|c| c.atr("name").unwrap_or("").replace("_x000a_", "\n")).collect()).unwrap_or_default(),
         rango: Rango::leer(n.atr("ref")?)?,
         cabecera: n.atr("headerRowCount") != Some("0"),
         totales: n.num::<u32>("totalsRowCount").unwrap_or(0) > 0,
@@ -689,7 +716,9 @@ fn dibujos(p: &mut Paquete, parte: &str, tema: &ooxml::tema::Tema, h: &mut Hoja)
 impl Libro {
     /// Lee el libro. `avance` recibe una copia (barata) cuando ya se puede enseñar la hoja activa.
     pub fn abrir(p: &Path, avance: &mut dyn FnMut(&Libro)) -> Result<Libro, Error> {
-        let mut q = Paquete::abrir(p)?;
+        Self::de_paquete(&mut Paquete::abrir(p)?, avance)
+    }
+    pub fn de_paquete(q: &mut Paquete, avance: &mut dyn FnMut(&Libro)) -> Result<Libro, Error> {
         let parte = q.principal()?;
         let n = q.xml(&parte)?;
         if !n.es("workbook") {
@@ -714,7 +743,7 @@ impl Libro {
             l.avisos.push("formato de número no reconocido".into());
         }
         if let Some(s) = de("sharedStrings") {
-            match leer_textos(&mut q, &s, &e) {
+            match leer_textos(q, &s, &e) {
                 Ok(t) => l.textos = Arc::new(t),
                 Err(Error::Grande) => return Err(Error::Grande),
                 Err(_) => l.avisos.push("no se pudieron leer todos los textos".into()),
@@ -734,6 +763,10 @@ impl Libro {
             }));
             partes.push(r.destino.clone());
         }
+        let nombres = n.hijo("definedNames").map(|d| d.todos("definedName").filter_map(|d| {
+            Some(Nombre { nombre: d.atr("name")?.into(), hoja: d.num("localSheetId"), formula: d.texto.trim().into() })
+        }).collect());
+        l.nombres = Arc::new(nombres.unwrap_or_default());
         if partes.is_empty() {
             return Err(Error::Danado("el libro no tiene hojas".into()));
         }
@@ -746,26 +779,32 @@ impl Libro {
         for (k, i) in orden.into_iter().enumerate() {
             let parte = &partes[i];
             let mut h = (*l.hojas[i]).clone();
+            q.renovar();
             let lec = Lectura { e: &l.estilos, f1904: l.f1904, textos: l.textos.clone(), rels: q.relaciones(parte) };
-            match lec.hoja(&mut q, parte, &mut h) {
+            match lec.hoja(q, parte, &mut h) {
                 Ok(()) => {}
                 Err(Error::Grande) => h.avisos.push("hoja demasiado grande: se muestra incompleta".into()),
                 Err(e) => h.avisos.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
-            }
-            let sin = std::mem::take(&mut h.sin_valor);
-            if !sin.is_empty() {
-                let quedan = evaluar::completar(&l, &mut h, &sin);
-                if sin.len() > quedan {
-                    h.avisos.push(format!("{} fórmulas sin resultado guardado, calculadas al abrir", sin.len() - quedan));
-                }
-                if quedan > 0 {
-                    h.avisos.push(format!("{quedan} fórmulas sin resultado guardado: se muestra la fórmula"));
-                }
             }
             h.cargada = true;
             l.hojas[i] = Arc::new(h);
             if k == 0 && partes.len() > 1 {
                 avance(&l);
+            }
+        }
+        let sin: Vec<_> = l.hojas.iter().enumerate().flat_map(|(i, h)| h.sin_valor.iter().map(move |p| (i, p.0, p.1))).collect();
+        if !sin.is_empty() {
+            let antes: Vec<usize> = l.hojas.iter().map(|h| h.sin_valor.len()).collect();
+            recalculo::completar(&mut l, &sin);
+            for (h, n) in l.hojas.iter_mut().zip(antes).filter(|x| x.1 > 0) {
+                let quedan = h.sin_valor.len();
+                let h = Arc::make_mut(h);
+                if n > quedan {
+                    h.avisos.push(format!("{} fórmulas sin resultado guardado, calculadas al abrir", n - quedan));
+                }
+                if quedan > 0 {
+                    h.avisos.push(format!("{quedan} fórmulas sin resultado guardado: se muestra la fórmula"));
+                }
             }
         }
         Ok(l)
@@ -845,12 +884,12 @@ mod pruebas {
     }
     #[test]
     fn formulas() {
-        let l = libro("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c><c r='C2'><f>B2*2</f></c><c r='D2'><f>VLOOKUP(1,A1,1)</f></c><c r='E2'><f>E2+1</f></c></row></sheetData>", &[], "");
+        let l = libro("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c><c r='C2'><f>B2*2</f></c><c r='D2'><f>DSUM(1,A1,1)</f></c><c r='E2'><f>E2+1</f></c></row></sheetData>", &[], "");
         let h = &l.hojas[0];
         assert_eq!(l.editable(h, 1, 0), "=SUMA(B2;$C$1)");
         assert_eq!(l.visible(h, 1, 1), "4,5");
         assert_eq!(l.visible(h, 1, 2), "9");
-        assert_eq!(l.visible(h, 1, 3), "=BUSCARV(1;A1;1)");
+        assert_eq!(l.visible(h, 1, 3), "=BDSUMA(1;A1;1)");
         assert_eq!(l.visible(h, 1, 4), "=E2+1");
         assert_eq!(h.avisos.len(), 2);
     }
