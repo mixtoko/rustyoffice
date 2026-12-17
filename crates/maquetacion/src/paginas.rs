@@ -1,0 +1,942 @@
+//! Colocación en páginas: columnas, notas, objetos flotantes, cabeceras y pies.
+use crate::parrafo::{Atomo, Linea, Salto, Tipo};
+use crate::tabla::lado;
+use crate::{Dibujado, Pagina, Tras};
+use dibujo::{Fuentes, Orden, Patron};
+use documento::*;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+/// Trozo indivisible de una pila de contenido.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Pieza {
+    pub alto: f32,
+    pub d: Dibujado,
+    pub notas: Vec<usize>,
+}
+#[derive(Clone, Copy)]
+struct Excluida {
+    caja: [f32; 4],
+    toda: bool,
+}
+#[derive(Clone, Default)]
+struct Pag {
+    sec: usize,
+    num: i64,
+    primera: bool,
+    cuerpo: Dibujado,
+    detras: Dibujado,
+    delante: Dibujado,
+    notas: Vec<Pieza>,
+    alto_notas: f32,
+    excl: Vec<Excluida>,
+}
+
+const SEPARA_NOTAS: f32 = 10.;
+const MAX_PAGINAS: usize = 20_000;
+const PRIMERAS: usize = 3;
+
+pub(crate) struct Motor<'a> {
+    pub doc: &'a Documento,
+    pub f: &'a mut Fuentes,
+    pub num_pagina: String,
+    pub total: usize,
+    pub usa_total: bool,
+    pub en_cuerpo: bool,
+    pags: Vec<Pag>,
+    sec: usize,
+    /// Límites verticales del texto en la página y la columna actuales.
+    techo: f32,
+    suelo: f32,
+    y: f32,
+    col: usize,
+    /// Aún no se ha puesto nada en la columna.
+    vacia: bool,
+    y_max: f32,
+    limite: Option<f32>,
+    resto_notas: Vec<Pieza>,
+    altos: HashMap<(usize, usize, bool), f32>,
+    prof: usize,
+}
+
+/// Cajas respecto a las que se colocan los objetos flotantes.
+struct Marco {
+    pagina: [f32; 4],
+    margen: [f32; 4],
+    columna: (f32, f32),
+    parrafo: f32,
+}
+
+fn ubicar(o: &Objeto, a: &Ancla, m: &Marco) -> (f32, f32) {
+    let eje = |r: Respecto, d: Donde, pag: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32| {
+        let (ini, tam) = match r {
+            Respecto::Pagina => pag,
+            Respecto::Margen => mar,
+            Respecto::Texto => tex,
+        };
+        match d {
+            Donde::Desplazado(x) => ini + x,
+            Donde::Alineado(k) => ini + (tam - t) * k,
+        }
+    };
+    let (p, g) = (m.pagina, m.margen);
+    (
+        eje(a.h.0, a.h.1, (p[0], p[2]), (g[0], g[2]), m.columna, o.ancho),
+        eje(a.v.0, a.v.1, (p[1], p[3]), (g[1], g[3]), (m.parrafo, 0.), o.alto),
+    )
+}
+
+impl<'a> Motor<'a> {
+    pub fn nuevo(doc: &'a Documento, f: &'a mut Fuentes, total: Option<usize>) -> Motor<'a> {
+        Motor {
+            doc,
+            f,
+            num_pagina: "1".into(),
+            total: total.unwrap_or(1),
+            usa_total: false,
+            en_cuerpo: false,
+            pags: vec![],
+            sec: 0,
+            techo: 0.,
+            suelo: 0.,
+            y: 0.,
+            col: 0,
+            vacia: true,
+            y_max: 0.,
+            limite: None,
+            resto_notas: vec![],
+            altos: HashMap::new(),
+            prof: 0,
+        }
+    }
+
+    fn s(&self) -> &'a Seccion {
+        &self.doc.secciones[self.sec]
+    }
+    fn ancho_col(&self) -> f32 {
+        let s = self.s();
+        let w = s.ancho - s.margen[1] - s.margen[3];
+        ((w - s.entre_columnas * (s.columnas - 1) as f32) / s.columnas as f32).max(10.)
+    }
+    fn x_col(&self) -> f32 {
+        self.s().margen[3] + self.col as f32 * (self.ancho_col() + self.s().entre_columnas)
+    }
+    fn pag(&mut self) -> &mut Pag {
+        self.pags.last_mut().expect("siempre hay una página abierta")
+    }
+    fn fondo(&self) -> f32 {
+        let p = self.pags.last().expect("siempre hay una página abierta");
+        let n = if p.alto_notas > 0. { p.alto_notas + SEPARA_NOTAS } else { 0. };
+        let b = self.suelo - n;
+        self.limite.map_or(b, |l| b.min(l))
+    }
+
+    fn zona(&self, pie: bool, p: &Pag) -> Option<Arc<Vec<Bloque>>> {
+        let s = &self.doc.secciones[p.sec];
+        let z = if pie { &s.pies } else { &s.cabeceras };
+        let i = if s.primera_distinta && p.primera {
+            1
+        } else if self.doc.pares_impares && p.num % 2 == 0 {
+            2
+        } else {
+            0
+        };
+        z[i].clone()
+    }
+    fn alto_zona(&mut self, pie: bool) -> f32 {
+        let p = self.pags.last().cloned().unwrap_or_default();
+        let Some(z) = self.zona(pie, &p) else { return 0. };
+        let k = (Arc::as_ptr(&z) as usize, p.sec, pie);
+        if let Some(h) = self.altos.get(&k) {
+            return *h;
+        }
+        let s = &self.doc.secciones[p.sec];
+        let h = self.apilar(&z, s.ancho - s.margen[1] - s.margen[3]).iter().map(|p| p.alto).sum();
+        self.altos.insert(k, h);
+        h
+    }
+
+    fn nueva_pagina(&mut self) {
+        let (num, primera) = match self.pags.last() {
+            None => (self.s().num_inicial.unwrap_or(1), true),
+            Some(p) if p.sec != self.sec => (self.s().num_inicial.unwrap_or(p.num + 1), true),
+            Some(p) => (p.num + 1, false),
+        };
+        self.pags.push(Pag { sec: self.sec, num, primera, ..Default::default() });
+        self.num_pagina = numero(num, &self.s().num_formato);
+        let en = std::mem::replace(&mut self.en_cuerpo, false);
+        let (hc, hp) = (self.alto_zona(false), self.alto_zona(true));
+        self.en_cuerpo = en;
+        let s = self.s();
+        self.techo = if hc > 0. { s.margen[0].max(s.dist_cabecera + hc) } else { s.margen[0] };
+        self.suelo = s.alto - if hp > 0. { s.margen[2].max(s.dist_pie + hp) } else { s.margen[2] };
+        if self.suelo - self.techo < 30. {
+            // Cabecera desmesurada: el texto manda.
+            self.techo = s.margen[0].min(s.alto * 0.4);
+            self.suelo = s.alto - s.margen[2].min(s.alto * 0.4);
+        }
+        self.y = self.techo;
+        self.y_max = self.techo;
+        self.col = 0;
+        self.vacia = true;
+        self.limite = None;
+        let resto = std::mem::take(&mut self.resto_notas);
+        self.poner_notas(resto);
+    }
+
+    fn siguiente_columna(&mut self) {
+        self.y_max = self.y_max.max(self.y);
+        if self.col + 1 < self.s().columnas {
+            self.col += 1;
+            self.y = self.techo;
+            self.vacia = true;
+        } else {
+            self.nueva_pagina();
+        }
+    }
+
+    fn poner_notas(&mut self, v: Vec<Pieza>) {
+        for p in v {
+            let cabe = self.pag().alto_notas + p.alto <= (self.suelo - self.techo) * 0.8;
+            if self.resto_notas.is_empty() && (cabe || self.pag().notas.is_empty()) {
+                let g = self.pag();
+                g.alto_notas += p.alto;
+                g.notas.push(p);
+            } else {
+                self.resto_notas.push(p);
+            }
+        }
+    }
+    fn medir_notas(&mut self, v: &[usize]) -> Vec<Pieza> {
+        let s = self.s();
+        let w = s.ancho - s.margen[1] - s.margen[3];
+        v.iter()
+            .filter_map(|i| self.doc.notas.get(*i))
+            .filter(|n| !n.final_)
+            .flat_map(|n| self.apilar(&n.bloques, w))
+            .collect()
+    }
+
+    // ---------- Pilas sin paginar: celdas, cajas, cabeceras y notas ----------
+
+    pub(crate) fn apilar(&mut self, b: &[Bloque], w: f32) -> Vec<Pieza> {
+        self.prof += 1;
+        let mut v: Vec<Pieza> = vec![];
+        if self.prof < 60 {
+            let en = std::mem::replace(&mut self.en_cuerpo, false);
+            let mut ant: Option<&Parrafo> = None;
+            for (i, x) in b.iter().enumerate() {
+                match x {
+                    Bloque::Parrafo(p) => {
+                        let sig = b.get(i + 1);
+                        // Word exige un párrafo vacío tras una tabla al final de una celda: no se ve.
+                        let sobra = i + 1 == b.len() && i > 0 && p.trozos.is_empty() && matches!(b[i - 1], Bloque::Tabla(_));
+                        if !sobra {
+                            self.apilar_parrafo(p, ant, sig, w, &mut v);
+                        }
+                        ant = Some(p);
+                    }
+                    Bloque::Tabla(t) => {
+                        let mut t = self.medir_tabla(t, w);
+                        let mut bordes = vec![];
+                        let n = t.filas.len();
+                        for i in 0..n {
+                            let mut z = Pieza { alto: t.filas[i].alto, ..Default::default() };
+                            let mut notas = vec![];
+                            self.pintar_fila(&mut t, i, &mut z.d, &mut bordes, &mut notas, 0., false);
+                            z.d.ord.append(&mut bordes);
+                            z.notas = notas;
+                            v.push(z);
+                        }
+                        ant = None;
+                    }
+                }
+            }
+            self.en_cuerpo = en;
+        }
+        self.prof -= 1;
+        v
+    }
+
+    fn apilar_parrafo(&mut self, p: &Parrafo, ant: Option<&Parrafo>, sig: Option<&Bloque>, w: f32, v: &mut Vec<Pieza>) {
+        let (antes, despues) = espacios(p, ant, sig);
+        let mut at = self.atomos(p);
+        let mut i = 0;
+        let mut ls: Vec<Linea> = vec![];
+        loop {
+            let (l, j) = if at.is_empty() { (self.linea_vacia(p), 1) } else { self.linea(p, &mut at, i, 0., w, w) };
+            ls.push(l);
+            i = j;
+            if i >= at.len() {
+                break;
+            }
+        }
+        let n = ls.len();
+        let (su, sd) = bordes_visibles(p, ant, sig);
+        for (k, l) in ls.into_iter().enumerate() {
+            let (a, d) = (if k == 0 { antes } else { 0. }, if k + 1 == n { despues } else { 0. });
+            let mut z = Pieza { alto: a + l.alto + d, notas: l.notas, ..Default::default() };
+            adornos(p, &mut z.d.ord, 0., a, w, l.alto, k == 0 && su, k + 1 == n && sd);
+            z.d.meter(l.d, 0., a);
+            for o in &l.flotantes {
+                let Some(an) = &o.ancla else { continue };
+                let dib = self.objeto(&o.dibujo, o.ancho, o.alto);
+                if an.ajuste == Ajuste::Ninguno {
+                    let m = Marco { pagina: [0., 0., w, 0.], margen: [0., 0., w, 0.], columna: (0., w), parrafo: a };
+                    let (x, y) = ubicar(o, an, &m);
+                    if an.detras {
+                        let resto = std::mem::take(&mut z.d);
+                        z.d.meter(dib, x, y);
+                        z.d.meter(resto, 0., 0.);
+                    } else {
+                        z.d.meter(dib, x, y);
+                    }
+                } else {
+                    // En una celda, el objeto ocupa su propio sitio.
+                    let x = match an.h.1 {
+                        Donde::Alineado(k) => (w - o.ancho) * k,
+                        Donde::Desplazado(x) => x.clamp(0., (w - o.ancho).max(0.)),
+                    };
+                    let mut q = Pieza { alto: o.alto + 4., ..Default::default() };
+                    q.d.meter(dib, x, 2.);
+                    v.push(q);
+                }
+            }
+            v.push(z);
+        }
+    }
+
+    fn linea_vacia(&mut self, p: &Parrafo) -> Linea {
+        let alto = self.alto_vacio(p);
+        let mut l = Linea { alto, ..Default::default() };
+        let c = self.cara_de(&p.fin);
+        let forma = self.f.formar(&c, "");
+        l.d.textos.push(crate::TextoPag { x: p.prop.izq, y: 0., w: 0., h: alto, tam: p.fin.tam, forma, tras: Tras::Parrafo });
+        l
+    }
+
+    pub(crate) fn objeto(&mut self, d: &Dibujo, w: f32, h: f32) -> Dibujado {
+        let mut r = Dibujado::default();
+        self.prof += 1;
+        match d {
+            _ if self.prof > 60 => {}
+            Dibujo::Imagen { datos, recorte } => {
+                r.ord.push(Orden::Imagen { x: 0., y: 0., w, h, datos: datos.clone(), recorte: *recorte })
+            }
+            Dibujo::Grafico(g) => r.ord = dibujo::graficos::dibujar(g, 0., 0., w, h, self.f),
+            Dibujo::Hueco(s) => dibujo::hueco(&mut r.ord, self.f, 0., 0., w, h, s),
+            Dibujo::Linea { grosor, color, sube } => {
+                let (y0, y1) = if *sube { (h, 0.) } else { (0., h) };
+                r.ord.push(Orden::Linea { x0: 0., y0, x1: w, y1, grosor: *grosor, color: *color, patron: Patron::Continuo });
+            }
+            Dibujo::Grupo(v) => {
+                for (c, x) in v {
+                    let q = self.objeto(x, c[2], c[3]);
+                    r.meter(q, c[0], c[1]);
+                }
+            }
+            Dibujo::Caja { bloques, fondo, borde, margen, vertical, elipse } => {
+                if *elipse {
+                    let p = |k: f32| {
+                        (0..48)
+                            .map(|i| {
+                                let t = i as f32 / 48. * std::f32::consts::TAU;
+                                (w / 2. + (w / 2. - k) * t.cos(), h / 2. + (h / 2. - k) * t.sin())
+                            })
+                            .collect::<Vec<_>>()
+                    };
+                    if let Some((_, c)) = borde {
+                        r.ord.push(Orden::Poligono { puntos: p(0.), color: *c });
+                    }
+                    if fondo.is_some() || borde.is_some() {
+                        r.ord.push(Orden::Poligono { puntos: p(borde.map_or(0., |b| b.0)), color: fondo.unwrap_or(0xFFFFFF) });
+                    }
+                } else {
+                    if let Some(c) = fondo {
+                        r.ord.push(Orden::Rect { x: 0., y: 0., w, h, color: *c });
+                    }
+                    if let Some((g, c)) = borde {
+                        r.ord.extend(dibujo::marco(0., 0., w, h, *g, *c));
+                    }
+                }
+                let ps = self.apilar(bloques, (w - margen[1] - margen[3]).max(4.));
+                let alto: f32 = ps.iter().map(|p| p.alto).sum();
+                let libre = (h - margen[0] - margen[2] - alto).max(0.);
+                let mut y = margen[0]
+                    + match vertical {
+                        Vertical::Arriba => 0.,
+                        Vertical::Centro => libre / 2.,
+                        Vertical::Abajo => libre,
+                    };
+                for p in ps {
+                    r.meter(p.d, margen[3], y);
+                    y += p.alto;
+                }
+            }
+        }
+        self.prof -= 1;
+        r
+    }
+
+    // ---------- Cuerpo ----------
+
+    /// Primer hueco libre desde `y`: (y, x0, x1) respecto a la columna.
+    fn franja(&self, mut y: f32, alto: f32) -> (f32, f32, f32) {
+        let (cx, w) = (self.x_col(), self.ancho_col());
+        let excl = &self.pags.last().expect("hay página").excl;
+        for _ in 0..200 {
+            let (mut a, mut b) = (0f32, w);
+            let mut baja: Option<f32> = None;
+            for e in excl {
+                let c = e.caja;
+                if c[1] >= y + alto || c[1] + c[3] <= y + 0.01 || c[0] >= cx + b || c[0] + c[2] <= cx + a {
+                    continue;
+                }
+                let fin = c[1] + c[3];
+                let (izq, der) = (c[0] - cx - a, cx + b - c[0] - c[2]);
+                if e.toda || izq.max(der) < 40. {
+                    baja = Some(baja.map_or(fin, |v| v.max(fin)));
+                } else if izq >= der {
+                    b = c[0] - cx;
+                } else {
+                    a = c[0] + c[2] - cx;
+                }
+            }
+            match baja {
+                Some(f) if f > y => y = f,
+                _ => return (y, a, b),
+            }
+        }
+        (y, 0., w)
+    }
+
+    /// Coloca los objetos flotantes del párrafo que empieza en `y`.
+    fn flotantes(&mut self, at: &[Atomo], y: f32) {
+        for a in at {
+            let Tipo::Objeto(o) = &a.tipo else { continue };
+            let Some(an) = &o.ancla else { continue };
+            let s = self.s();
+            let (x_col, w_col) = (self.x_col(), self.ancho_col());
+            let m = Marco {
+                pagina: [0., 0., s.ancho, s.alto],
+                margen: [s.margen[3], s.margen[0], s.ancho - s.margen[1] - s.margen[3], s.alto - s.margen[0] - s.margen[2]],
+                columna: (x_col, w_col),
+                parrafo: y,
+            };
+            let (x, mut y) = ubicar(o, an, &m);
+            // No se deja salir de la hoja por abajo.
+            if y + o.alto > s.alto {
+                y = (s.alto - o.alto).max(0.);
+            }
+            let d = self.objeto(&o.dibujo, o.ancho, o.alto);
+            let g = self.pag();
+            if an.detras { &mut g.detras } else { &mut g.delante }.meter(d, x, y);
+            if an.ajuste != Ajuste::Ninguno {
+                let k = an.distancia;
+                g.excl.push(Excluida {
+                    caja: [x - k[3], y - k[0], o.ancho + k[1] + k[3], o.alto + k[0] + k[2]],
+                    toda: an.ajuste == Ajuste::ArribaAbajo,
+                });
+            }
+        }
+    }
+
+    fn parrafo(&mut self, p: &'a Parrafo, ant: Option<&'a Parrafo>, resto: &'a [Bloque]) {
+        let sig = resto.first();
+        if p.prop.salto_antes && !self.vacia {
+            self.nueva_pagina();
+        }
+        let (mut antes, despues) = espacios(p, ant, sig);
+        let mut at = self.atomos(p);
+        if p.prop.con_siguiente && !self.vacia {
+            let h = self.alto_cadena(p, resto) + antes;
+            if self.y + h > self.fondo() && h < (self.suelo - self.techo) * 0.9 {
+                self.siguiente_columna();
+            }
+        }
+        if self.vacia && self.pags.len() > 1 && self.col == 0 && !self.pag().primera {
+            antes = 0.;
+        }
+        let hay_flotantes = at.iter().any(|a| matches!(&a.tipo, Tipo::Objeto(o) if o.ancla.is_some()));
+        if hay_flotantes {
+            // Si el párrafo no cabe aquí, sus objetos se van con él.
+            if !self.vacia && self.y + antes + self.alto_vacio(p) > self.fondo() {
+                self.siguiente_columna();
+                antes = 0.;
+            }
+            self.flotantes(&at, self.y + antes);
+        }
+        let (su, sd) = bordes_visibles(p, ant, sig);
+        let w = self.ancho_col();
+        let mut i = 0;
+        let mut comienzo = true;
+        let mut y = self.y + antes;
+        loop {
+            // Con objetos alrededor, línea a línea; sin ellos, el párrafo entero de una vez.
+            let libre = !self.pag().excl.iter().any(|e| e.caja[1] + e.caja[3] > y);
+            let mut ls: Vec<(Linea, f32, usize)> = vec![];
+            if at.is_empty() {
+                let l = self.linea_vacia(p);
+                let (yy, ..) = self.franja(y, l.alto);
+                ls.push((l, yy, 1));
+            } else if libre {
+                let mut k = i;
+                let mut yy = y;
+                let tope = self.s().alto;
+                loop {
+                    let (l, j) = self.linea(p, &mut at, k, 0., w, w);
+                    let h = l.alto;
+                    let corta = l.salto.is_some();
+                    ls.push((l, yy, j));
+                    yy += h;
+                    k = j;
+                    // Unas líneas de más bastan para decidir viudas.
+                    if k >= at.len() || corta || yy > tope + 3. * h {
+                        break;
+                    }
+                }
+            } else {
+                let mut k = i;
+                let mut yy = y;
+                let guia = self.alto_vacio(p);
+                loop {
+                    let (y2, a, b) = self.franja(yy, guia);
+                    let (l, j) = self.linea(p, &mut at, k, a, b, w);
+                    let h = l.alto;
+                    let corta = l.salto.is_some();
+                    ls.push((l, y2, j));
+                    yy = y2 + h;
+                    k = j;
+                    if k >= at.len() || corta || yy > self.suelo + 3. * h {
+                        break;
+                    }
+                }
+            }
+            let completo = ls.last().is_some_and(|l| l.2 >= at.len().max(1) || l.0.salto.is_some());
+            let total = ls.len();
+            // Cuántas caben, contando las notas que arrastran.
+            let mut n = 0;
+            let mut notas: Vec<Pieza> = vec![];
+            let mut alto_notas = 0.;
+            for (l, yy, _) in &ls {
+                let nuevas = if l.notas.is_empty() { vec![] } else { self.medir_notas(&l.notas) };
+                let mut h: f32 = nuevas.iter().map(|q| q.alto).sum();
+                if h > 0. && alto_notas == 0. && self.pag().alto_notas == 0. {
+                    h += SEPARA_NOTAS;
+                }
+                // Una nota enorme puede seguir en la página siguiente.
+                let cuenta = h.min((self.suelo - self.techo) * 0.5);
+                if yy + l.alto > self.fondo() - alto_notas - cuenta + 0.1 {
+                    break;
+                }
+                alto_notas += cuenta;
+                notas.extend(nuevas);
+                n += 1;
+            }
+            if n < total || !completo {
+                if p.prop.lineas_juntas && comienzo && !self.vacia && completo {
+                    n = 0;
+                }
+                if p.prop.viudas && n > 0 {
+                    if completo && total - n == 1 && n > 1 {
+                        n -= 1;
+                    }
+                    if comienzo && n == 1 && total > 1 && !self.vacia {
+                        n = 0;
+                    }
+                }
+                if n == 0 && self.vacia {
+                    n = 1;
+                }
+                notas = (0..n).flat_map(|k| ls[k].0.notas.clone()).collect::<Vec<_>>().pipe(|v| self.medir_notas(&v));
+            }
+            let fin_parrafo = completo && n == total && ls.last().is_some_and(|l| l.2 >= at.len());
+            if n > 0 {
+                let (y0, y1) = (ls[0].1, ls[n - 1].1 + ls[n - 1].0.alto);
+                let x = self.x_col();
+                let mut ord = vec![];
+                adornos(p, &mut ord, x, y0, w, y1 - y0, comienzo && su, fin_parrafo && sd);
+                let g = self.pag();
+                g.cuerpo.ord.append(&mut ord);
+                i = ls[n - 1].2;
+                let salto = ls[n - 1].0.salto;
+                for (l, yy, _) in ls.into_iter().take(n) {
+                    g.cuerpo.meter(l.d, x, yy);
+                }
+                self.poner_notas(notas);
+                self.y = y1;
+                self.vacia = false;
+                comienzo = false;
+                if i >= at.len() {
+                    self.y += despues;
+                    self.y_max = self.y_max.max(self.y);
+                    match salto {
+                        Some(Salto::Pagina) => self.nueva_pagina(),
+                        Some(Salto::Columna) => self.siguiente_columna(),
+                        None => {}
+                    }
+                    return;
+                }
+                match salto {
+                    Some(Salto::Pagina) => {
+                        self.nueva_pagina();
+                        y = self.y;
+                        continue;
+                    }
+                    Some(Salto::Columna) => {
+                        self.siguiente_columna();
+                        y = self.y;
+                        continue;
+                    }
+                    None => {}
+                }
+            }
+            if self.pags.len() >= MAX_PAGINAS {
+                return;
+            }
+            self.siguiente_columna();
+            y = self.y;
+        }
+    }
+
+    /// Altura de un título y de lo que debe ir pegado a él.
+    fn alto_cadena(&mut self, p: &Parrafo, resto: &[Bloque]) -> f32 {
+        let w = self.ancho_col();
+        let mut h = 0.;
+        let mut actual = p;
+        for (k, b) in std::iter::once(None).chain(resto.iter().map(Some)).take(8).enumerate() {
+            match b {
+                Some(Bloque::Tabla(t)) => {
+                    let mut t = t.clone();
+                    t.filas.truncate(1);
+                    return h + self.medir_tabla(&t, w).filas.first().map_or(0., |f| f.alto.min(60.));
+                }
+                Some(Bloque::Parrafo(q)) => actual = q,
+                None => {}
+            }
+            let mut v = vec![];
+            self.apilar_parrafo(actual, None, None, w, &mut v);
+            if k > 0 && !actual.prop.con_siguiente {
+                return h + v.iter().take(2).map(|z| z.alto).sum::<f32>();
+            }
+            h += v.iter().map(|z| z.alto).sum::<f32>();
+        }
+        h
+    }
+
+    fn tabla(&mut self, t: &Tabla) {
+        let w = self.ancho_col();
+        let mut t = self.medir_tabla(t, w);
+        let (y, ..) = self.franja(self.y, t.filas.first().map_or(10., |f| f.alto));
+        self.y = y;
+        let cab = t.filas.iter().take_while(|f| f.cabecera).count();
+        let cab = if cab < t.filas.len() { cab } else { 0 };
+        let alto_cab: f32 = t.filas[..cab].iter().map(|f| f.alto).sum();
+        let repite = cab > 0 && alto_cab < (self.suelo - self.techo) * 0.5;
+        let mut bordes: Vec<Orden> = vec![];
+        let mut i = 0;
+        // Vuelta de seguridad: cada página nueva coloca al menos algo.
+        while i < t.filas.len() {
+            let hueco = self.fondo() - self.y;
+            let mut alto = t.filas[i].alto;
+            if i < cab {
+                // La cabecera no se queda sola al pie.
+                alto = alto_cab + t.filas.get(cab).map_or(0., |f| f.alto.min(40.));
+            }
+            if alto <= hueco + 0.1 {
+                self.fila(&mut t, i, &mut bordes, i < cab && repite);
+                i += 1;
+                continue;
+            }
+            let obligado = self.vacia;
+            if i >= cab || obligado {
+                if let Some(parte) = Motor::partir_fila(&mut t.filas[i], hueco, obligado) {
+                    t.filas.insert(i, parte);
+                    self.fila(&mut t, i, &mut bordes, false);
+                    t.filas.remove(i);
+                } else if obligado {
+                    self.fila(&mut t, i, &mut bordes, i < cab && repite);
+                    i += 1;
+                    if i >= t.filas.len() {
+                        break;
+                    }
+                }
+            }
+            self.pag().cuerpo.ord.append(&mut bordes);
+            if self.pags.len() >= MAX_PAGINAS {
+                return;
+            }
+            self.siguiente_columna();
+            if repite && i >= cab {
+                for k in 0..cab {
+                    self.fila(&mut t, k, &mut bordes, true);
+                }
+                self.vacia = true;
+            }
+        }
+        self.pag().cuerpo.ord.append(&mut bordes);
+        self.y_max = self.y_max.max(self.y);
+    }
+
+    fn fila(&mut self, t: &mut crate::tabla::TablaM, i: usize, bordes: &mut Vec<Orden>, repetir: bool) {
+        let mut d = Dibujado::default();
+        let (mut b, mut notas) = (vec![], vec![]);
+        self.pintar_fila(t, i, &mut d, &mut b, &mut notas, 0., repetir);
+        let (x, y) = (self.x_col(), self.y);
+        b.iter_mut().for_each(|o| crate::mover(o, x, y));
+        bordes.append(&mut b);
+        self.pag().cuerpo.meter(d, x, y);
+        if !notas.is_empty() {
+            let v = self.medir_notas(&notas);
+            self.poner_notas(v);
+        }
+        self.y += t.filas[i].alto;
+        self.vacia = false;
+    }
+
+    fn cuerpo(&mut self, b: &'a [Bloque]) {
+        let mut ant: Option<&Parrafo> = None;
+        for (i, x) in b.iter().enumerate() {
+            if self.pags.len() >= MAX_PAGINAS {
+                return;
+            }
+            match x {
+                Bloque::Parrafo(p) => {
+                    self.parrafo(p, ant, &b[i + 1..]);
+                    ant = Some(p);
+                }
+                Bloque::Tabla(t) => {
+                    self.tabla(t);
+                    ant = None;
+                }
+            }
+        }
+    }
+
+    fn seccion(&mut self, i: usize) {
+        let s = &self.doc.secciones[i];
+        let ant = self.pags.last().map(|p| &self.doc.secciones[p.sec]);
+        let sigue = s.inicio == Inicio::Continua && ant.is_some_and(|a| a.ancho == s.ancho && a.alto == s.alto);
+        self.sec = i;
+        if sigue {
+            // Sigue en la misma página, debajo de lo anterior.
+            self.y = self.y.max(self.y_max);
+            self.techo = self.y;
+            self.y_max = self.y;
+            self.col = 0;
+            if let Some(n) = s.num_inicial.filter(|_| self.vacia) {
+                self.pag().num = n;
+            }
+        } else {
+            self.nueva_pagina();
+            let n = self.pag().num;
+            if s.num_inicial.is_none() && self.pags.len() > 1 && (s.inicio == Inicio::Par && n % 2 != 0 || s.inicio == Inicio::Impar && n % 2 == 0) {
+                self.nueva_pagina();
+                self.pag().primera = true;
+            }
+        }
+        let equilibra = s.columnas > 1 && self.doc.secciones.get(i + 1).is_some_and(|q| q.inicio == Inicio::Continua);
+        if !equilibra {
+            self.cuerpo(&s.bloques);
+            return;
+        }
+        // Columnas igualadas: se busca la menor altura en la que cabe todo.
+        let foto = (self.pags.len(), self.pags.last().cloned(), self.y, self.techo, self.suelo, self.vacia);
+        let volver = |m: &mut Self| {
+            m.pags.truncate(foto.0);
+            if let (Some(u), Some(f)) = (m.pags.last_mut(), &foto.1) {
+                *u = f.clone();
+            }
+            (m.y, m.techo, m.suelo, m.vacia, m.col, m.y_max) = (foto.2, foto.3, foto.4, foto.5, 0, foto.2);
+            m.limite = None;
+            m.resto_notas.clear();
+        };
+        self.cuerpo(&s.bloques);
+        if self.pags.len() > foto.0 {
+            return;
+        }
+        let (mut a, mut b) = (foto.2, self.fondo());
+        for _ in 0..9 {
+            volver(self);
+            let m = (a + b) / 2.;
+            self.limite = Some(m);
+            self.cuerpo(&s.bloques);
+            if self.pags.len() > foto.0 || self.y_max > m + 20. {
+                a = m;
+            } else {
+                b = m;
+            }
+        }
+        volver(self);
+        self.limite = Some(b);
+        self.cuerpo(&s.bloques);
+        self.limite = None;
+    }
+
+    pub fn todo(mut self, avance: &mut dyn FnMut(Vec<Pagina>)) -> (Vec<Pagina>, bool) {
+        if self.doc.secciones.is_empty() {
+            return (vec![], false);
+        }
+        self.en_cuerpo = true;
+        let mut avisado = false;
+        for i in 0..self.doc.secciones.len() {
+            self.seccion(i);
+            if !avisado && self.pags.len() > PRIMERAS {
+                avisado = true;
+                let v = self.pags[..PRIMERAS].to_vec();
+                let v = v.into_iter().map(|p| self.cerrar(p, true)).collect();
+                avance(v);
+            }
+        }
+        let finales: Vec<&Nota> = self.doc.notas.iter().filter(|n| n.final_).collect();
+        if !finales.is_empty() {
+            self.y += 8.;
+            let (x, y) = (self.x_col(), self.y);
+            self.pag().cuerpo.ord.push(Orden::Linea { x0: x, y0: y, x1: x + 144., y1: y, grosor: 0.5, color: 0, patron: Patron::Continuo });
+            self.y += 6.;
+            for n in finales {
+                self.cuerpo(&n.bloques);
+            }
+        }
+        while !self.resto_notas.is_empty() && self.pags.len() < MAX_PAGINAS {
+            self.nueva_pagina();
+        }
+        self.total = self.pags.len();
+        let pags = std::mem::take(&mut self.pags);
+        let usa = self.usa_total;
+        (pags.into_iter().map(|p| self.cerrar(p, false)).collect(), usa)
+    }
+
+    /// Junta las capas de una página y añade cabecera, pie y notas.
+    fn cerrar(&mut self, p: Pag, provisional: bool) -> Pagina {
+        self.en_cuerpo = false;
+        let s = &self.doc.secciones[p.sec];
+        self.num_pagina = numero(p.num, &s.num_formato);
+        let w = s.ancho - s.margen[1] - s.margen[3];
+        let mut d = Dibujado::default();
+        let (mut sobre, mut textos) = (Dibujado::default(), Dibujado::default());
+        for pie in [false, true] {
+            let Some(z) = self.zona(pie, &p) else { continue };
+            if provisional && z.is_empty() {
+                continue;
+            }
+            let (capa, alto) = self.zona_pintada(&z, s, pie, w, &mut d);
+            let y = if pie { s.alto - s.dist_pie - alto } else { s.dist_cabecera };
+            textos.meter(capa, s.margen[3], y);
+        }
+        d.meter(textos, 0., 0.);
+        d.meter(p.detras, 0., 0.);
+        // Margen vertical de la sección: solo para páginas sueltas, como portadas.
+        let mut baja = 0.;
+        if s.vertical != Vertical::Arriba && p.notas.is_empty() && p.delante.ord.is_empty() {
+            let fin = p.cuerpo.textos.iter().map(|t| t.y + t.h).fold(0f32, f32::max);
+            let libre = (s.alto - s.margen[2] - fin).max(0.);
+            baja = if s.vertical == Vertical::Centro { libre / 2. } else { libre };
+        }
+        d.meter(p.cuerpo, 0., baja);
+        if !p.notas.is_empty() {
+            let hp = self.zona(true, &Pag { sec: p.sec, num: p.num, primera: p.primera, ..Default::default() })
+                .map_or(0., |z| self.altos.get(&(Arc::as_ptr(&z) as usize, p.sec, true)).copied().unwrap_or(0.));
+            let suelo = s.alto - if hp > 0. { s.margen[2].max(s.dist_pie + hp) } else { s.margen[2] };
+            let x = s.margen[3];
+            let mut y = suelo - p.alto_notas;
+            d.ord.push(Orden::Linea { x0: x, y0: y - 5., x1: x + 144f32.min(w), y1: y - 5., grosor: 0.5, color: 0, patron: Patron::Continuo });
+            for n in p.notas {
+                sobre.meter(n.d, x, y);
+                y += n.alto;
+            }
+            d.meter(sobre, 0., 0.);
+        }
+        d.meter(p.delante, 0., 0.);
+        d.ord.shrink_to_fit();
+        d.textos.shrink_to_fit();
+        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces }
+    }
+
+    /// Cabecera o pie. Sus objetos flotantes se colocan respecto a la hoja, en `fondo`.
+    fn zona_pintada(&mut self, z: &[Bloque], s: &Seccion, pie: bool, w: f32, fondo: &mut Dibujado) -> (Dibujado, f32) {
+        let mut limpio = z.to_vec();
+        let mut flot: Vec<(usize, Arc<Objeto>)> = vec![];
+        for (i, b) in limpio.iter_mut().enumerate() {
+            let Bloque::Parrafo(p) = b else { continue };
+            p.trozos.retain(|t| match &t.cont {
+                Cont::Objeto(o) if o.ancla.is_some() => {
+                    flot.push((i, o.clone()));
+                    false
+                }
+                _ => true,
+            });
+        }
+        let mut d = Dibujado::default();
+        let mut y = 0.;
+        let mut inicios = vec![];
+        for (i, _) in limpio.iter().enumerate() {
+            inicios.push(y);
+            y += self.apilar(&limpio[i..i + 1], w).iter().map(|p| p.alto).sum::<f32>();
+        }
+        let mut yy = 0.;
+        for p in self.apilar(&limpio, w) {
+            d.meter(p.d, 0., yy);
+            yy += p.alto;
+        }
+        let base = if pie { s.alto - s.dist_pie - yy } else { s.dist_cabecera };
+        for (i, o) in flot {
+            let Some(a) = &o.ancla else { continue };
+            let m = Marco {
+                pagina: [0., 0., s.ancho, s.alto],
+                margen: [s.margen[3], s.margen[0], w, s.alto - s.margen[0] - s.margen[2]],
+                columna: (s.margen[3], w),
+                parrafo: base + inicios[i],
+            };
+            let (x, y) = ubicar(&o, a, &m);
+            let q = self.objeto(&o.dibujo, o.ancho, o.alto);
+            fondo.meter(q, x, y);
+        }
+        (d, yy)
+    }
+}
+
+trait Pipe: Sized {
+    fn pipe<R>(self, f: impl FnOnce(Self) -> R) -> R {
+        f(self)
+    }
+}
+impl<T> Pipe for Vec<T> {}
+
+fn espacios(p: &Parrafo, ant: Option<&Parrafo>, sig: Option<&Bloque>) -> (f32, f32) {
+    let igual = |q: &Parrafo| p.prop.contextual && q.prop.estilo == p.prop.estilo;
+    let antes = if ant.is_some_and(igual) { 0. } else { p.prop.antes };
+    let despues = match sig {
+        Some(Bloque::Parrafo(q)) if igual(q) => 0.,
+        _ => p.prop.despues,
+    };
+    (antes, despues)
+}
+
+/// Los párrafos seguidos con los mismos bordes forman un solo recuadro.
+fn bordes_visibles(p: &Parrafo, ant: Option<&Parrafo>, sig: Option<&Bloque>) -> (bool, bool) {
+    let igual = |q: &Parrafo| q.prop.bordes == p.prop.bordes && q.prop.izq == p.prop.izq;
+    (!ant.is_some_and(igual), !matches!(sig, Some(Bloque::Parrafo(q)) if igual(q)))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn adornos(p: &Parrafo, o: &mut Vec<Orden>, x: f32, y: f32, w: f32, h: f32, arriba: bool, abajo: bool) {
+    let pr = &p.prop;
+    if pr.fondo.is_none() && pr.bordes.iter().all(Option::is_none) {
+        return;
+    }
+    let e = |i: usize| pr.bordes[i].map_or(0., |b| b.espacio);
+    let (x0, x1) = (x + pr.izq + pr.primera.min(0.) - e(3), x + w - pr.der + e(1));
+    let (y0, y1) = (y - if arriba { e(0) } else { 0. }, y + h + if abajo { e(2) } else { 0. });
+    if let Some(color) = pr.fondo {
+        o.push(Orden::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });
+    }
+    if arriba {
+        lado(o, &pr.bordes[0], x0, y0, x1, y0);
+    }
+    if abajo {
+        lado(o, &pr.bordes[2], x0, y1, x1, y1);
+    }
+    lado(o, &pr.bordes[1], x1, y0, x1, y1);
+    lado(o, &pr.bordes[3], x0, y0, x0, y1);
+}
