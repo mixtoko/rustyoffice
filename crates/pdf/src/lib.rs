@@ -412,6 +412,8 @@ impl Estado {
         if directo {
             let dec = lector()?.into_decoder().ok()?;
             let espacio = match dec.original_color_type() {
+                // Un JPEG de imprenta (CMYK) se enseña como RGB, pero dentro no lo es.
+                _ if !matches!(componentes_jpeg(d), Some(1 | 3)) => None,
                 C::Rgb8 => Some("DeviceRGB"),
                 C::L8 => Some("DeviceGray"),
                 _ => None,
@@ -441,8 +443,33 @@ impl Estado {
     }
 }
 
+/// Canales de color de un JPEG, según su cabecera.
+fn componentes_jpeg(d: &[u8]) -> Option<u8> {
+    let mut i = 2;
+    loop {
+        while *d.get(i)? != 0xFF {
+            i += 1;
+        }
+        let m = *d.get(i + 1)?;
+        if m == 0xFF || m == 0 || m == 1 || (0xD0..=0xD8).contains(&m) {
+            i += if m == 0xFF { 1 } else { 2 };
+            continue;
+        }
+        if (0xC0..=0xCF).contains(&m) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
+            return d.get(i + 9).copied();
+        }
+        i += 2 + u16::from_be_bytes([*d.get(i + 2)?, *d.get(i + 3)?]) as usize;
+    }
+}
+
 #[cfg(test)]
 mod pruebas {
+    #[test]
+    fn canales_de_jpeg() {
+        let j = |m: u8, n: u8| [&[0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, m, 0, 11, 8, 0, 1, 0, 1, n][..]].concat();
+        assert_eq!([j(0xC0, 4), j(0xC2, 3), j(0xC4, 1)].map(|d| componentes_jpeg(&d)), [Some(4), Some(3), None]);
+        assert_eq!(componentes_jpeg(b"\xFF\xD8\xFF"), None);
+    }
     use super::*;
     #[test]
     fn numeros() {
