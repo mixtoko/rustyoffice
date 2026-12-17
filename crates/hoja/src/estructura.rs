@@ -88,7 +88,13 @@ pub(crate) fn corregir(f: &str, propia: bool, hoja: &str, op: &Op) -> Option<Str
         }
         let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
         let (es, donde) = prefijo.take().map_or((propia, o.len()), |p| p);
-        if let (Some((a, b, n)), true) = (leer_ref(&v, i).filter(|_| !func), es) {
+        if let Some((a, b, n)) = leer_ref(&v, i).filter(|_| !func) {
+            if !es {
+                // De otra hoja: se copia entera, también su segunda esquina.
+                v[i..i + n].iter().for_each(|x| o.push_str(&sale(x)));
+                i += n;
+                continue;
+            }
             let r = crate::analizar::caja(&a, &b);
             match op {
                 Op::Renombrar(_) => {}
@@ -742,6 +748,7 @@ mod pruebas {
         assert_eq!(r("'hoja 1'!A1+A1", Op::Renombrar("a'b".into())).unwrap(), "'a''b'!A1+A1");
         assert_eq!(r("SUM('Hoja 1'!A1:B2)+A1", Op::Quitar).unwrap(), "SUM(#REF!)+A1");
         assert_eq!(r("Otra!A1", Op::Quitar), None);
+        assert_eq!(fila("SUM(Otra!$A$5:$A$9,A5:A9)", 1, 1), "SUM(Otra!$A$5:$A$9,A6:A10)");
         assert_eq!(mover_refs("A1+SUM(A1:A2)+SUM(A1:A3)", true, "x", Rango { f0: 0, c0: 0, f1: 1, c1: 0 }, 5, 1).unwrap(), "B6+SUM(B6:B7)+SUM(A1:A3)");
     }
 }

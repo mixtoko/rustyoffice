@@ -332,7 +332,25 @@ pub fn desplazar(f: &str, df: i64, dc: i64) -> String {
         let y = if fijo { x as i64 } else { x as i64 + d };
         (0..max as i64).contains(&y).then_some(y as u32)
     };
+    let mut saltar = 0;
     for (i, x) in v.iter().enumerate() {
+        if i < saltar {
+            continue;
+        }
+        // Columnas o filas enteras: `A:B` y `1:3`.
+        let suelta = |x: &Ficha| matches!(x, Ficha::Ident(t) if ref_a1(t).is_none()) || matches!(x, Ficha::Num(_));
+        if let Some((a, b, 3)) = crate::analizar::leer_ref(&v, i).filter(|r| r.2 == 3 && suelta(x) && suelta(&v[i + 2])) {
+            let d = |b: bool| if b { "$" } else { "" };
+            let cols = matches!(x, Ficha::Ident(t) if t.trim_start_matches('$').starts_with(|c: char| c.is_ascii_alphabetic()));
+            let par = if cols { (mover(a.0, dc, a.1, MAX_COLS), mover(b.0, dc, b.1, MAX_COLS)) } else { (mover(a.2, df, a.3, MAX_FILAS), mover(b.2, df, b.3, MAX_FILAS)) };
+            o.push_str(&match par {
+                (Some(x), Some(y)) if cols => format!("{}{}:{}{}", d(a.1), letras(x), d(b.1), letras(y)),
+                (Some(x), Some(y)) => format!("{}{}:{}{}", d(a.3), x + 1, d(b.3), y + 1),
+                _ => "#REF!".into(),
+            });
+            saltar = i + 3;
+            continue;
+        }
         match x {
             Ficha::Ident(t) => {
                 let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
@@ -374,6 +392,8 @@ mod pruebas {
     }
     #[test]
     fn mueve() {
+        assert_eq!(desplazar("SUM(A:$B)+SUM(1:$2)+SUM(Otra!C:C)+LOG10(A1)", 1, 1), "SUM(B:$B)+SUM(2:$2)+SUM(Otra!D:D)+LOG10(B2)");
+        assert_eq!(desplazar("SUM(A:A)", 0, -1), "SUM(#REF!)");
         assert_eq!(desplazar("A1+$B$2+C$3*LOG10(D4)", 1, 2), "C2+$B$2+E$3*LOG10(F5)");
         assert_eq!(desplazar("A1&\"A1\"&'A1'!B1", -1, 0), "#REF!&\"A1\"&'A1'!#REF!");
         assert_eq!(desplazar("SUM(A1:A3)", 1, 0), "SUM(A2:A4)");
