@@ -409,6 +409,7 @@ impl Lectura<'_> {
                             &nombre[..],
                             b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
                                 | b"conditionalFormatting" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
+                                | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
                         ) {
                             l.texto_hasta_cierre()?;
@@ -416,7 +417,47 @@ impl Lectura<'_> {
                         }
                         let n = l.nodo()?;
                         match &nombre[..] {
-                            b"sheetPr" => h.color_pestana = n.hijo("tabColor").and_then(|c| self.e.color(c)),
+                            b"sheetPr" => {
+                                h.color_pestana = n.hijo("tabColor").and_then(|c| self.e.color(c));
+                                if n.hijo("pageSetUpPr").and_then(|p| p.atr("fitToPage")).is_some_and(|f| f == "1" || f == "true") {
+                                    h.impresion.ajustar = Some((1, 1));
+                                }
+                            }
+                            b"pageMargins" => {
+                                for (i, k) in ["left", "right", "top", "bottom", "header", "footer"].iter().enumerate() {
+                                    if let Some(x) = n.num::<f32>(k).filter(|x| (0.0..10.).contains(x)) {
+                                        h.impresion.margen[i] = x * 72.;
+                                    }
+                                }
+                            }
+                            b"printOptions" => {
+                                let si = |k: &str| matches!(n.atr(k), Some("1" | "true"));
+                                h.impresion.cuadricula = si("gridLines");
+                                h.impresion.centrada = (si("horizontalCentered"), si("verticalCentered"));
+                            }
+                            b"pageSetup" => {
+                                // Números de papel de Windows; lo demás, A4.
+                                let (a, b) = match n.num::<u32>("paperSize") {
+                                    Some(1 | 2) => (612., 792.),
+                                    Some(5) => (612., 1008.),
+                                    Some(8) => (841.9, 1190.6),
+                                    Some(11) => (419.5, 595.3),
+                                    _ => (595.3, 841.9),
+                                };
+                                h.impresion.papel = if n.atr("orientation") == Some("landscape") { (b, a) } else { (a, b) };
+                                h.impresion.escala = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
+                                if let Some(x) = &mut h.impresion.ajustar {
+                                    *x = (n.num("fitToWidth").unwrap_or(1), n.num("fitToHeight").unwrap_or(1));
+                                }
+                            }
+                            b"headerFooter" => {
+                                let t = |k: &str| n.hijo(k).map(|x| x.texto.to_string()).unwrap_or_default();
+                                (h.impresion.cabecera, h.impresion.pie) = (t("oddHeader"), t("oddFooter"));
+                            }
+                            b"rowBreaks" | b"colBreaks" => {
+                                let v = n.todos("brk").filter(|b| b.atr("man") == Some("1")).filter_map(|b| b.num("id")).take(5000).collect();
+                                *(if nombre == b"rowBreaks" { &mut h.impresion.saltos.0 } else { &mut h.impresion.saltos.1 }) = v;
+                            }
                             b"sheetProtection" => h.protegida = matches!(n.atr("sheet"), Some("1" | "true")),
                             b"sheetViews" => {
                                 let Some(v) = n.hijo("sheetView") else { continue };

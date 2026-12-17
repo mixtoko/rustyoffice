@@ -104,6 +104,8 @@ Abre documentos de Word (.docx) y Excel (.xlsx, .csv).
   --captura ARCHIVO SALIDA.png [--tam ANxAL] [--escala E] [--zoom Z] [--hoja N]
             [--baja PX] [--buscar TEXTO] [--oscuro]
             dibuja la ventana en una imagen sin abrirla
+  --pdf ARCHIVO SALIDA.pdf
+            pasa un documento a PDF sin abrir la ventana
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
@@ -150,6 +152,35 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
             _ => {}
         }
     }
+}
+
+fn a_pdf(a: &[String]) -> Result<(), String> {
+    let (archivo, salida) = (a.first().ok_or(AYUDA)?, a.get(1).ok_or(AYUDA)?);
+    let salida = std::path::absolute(salida).map_err(|e| e.to_string())?;
+    let (tx, rx) = std::sync::mpsc::channel();
+    let tx = std::sync::Mutex::new(tx);
+    let em: Emisor = Arc::new(move |e| {
+        let _ = tx.lock().map(|t| t.send(e));
+    });
+    let mut app = App::nueva(em, false);
+    app.abrir(archivo.into());
+    let mut pedido = false;
+    loop {
+        while app.leyendo() {
+            let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
+        }
+        if pedido {
+            break;
+        }
+        match &app.pestanas[0].vista {
+            interfaz::Vista::Error(e) => return Err(e.clone()),
+            interfaz::Vista::Ajena(e) => return Err(e.clone()),
+            _ => {}
+        }
+        app.exportar(salida.clone());
+        pedido = true;
+    }
+    app.resultado()
 }
 
 fn captura(a: &[String]) -> Result<(), String> {
@@ -213,6 +244,7 @@ fn main() {
             Ok(())
         }
         Some("--captura") => captura(&texto[1..]),
+        Some("--pdf") => a_pdf(&texto[1..]),
         _ => {
             let aqui = std::env::current_dir().unwrap_or_default();
             let v: Vec<PathBuf> = a.iter().filter(|s| *s != "--").map(|s| aqui.join(s)).collect();
