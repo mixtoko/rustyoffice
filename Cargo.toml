@@ -18,3 +18,12 @@ panic="unwind"
 strip=true
 [profile.dev]
 opt-level=1
+
+[profile.fuzz]
+inherits="release"
+lto=false
+codegen-units=16
+debug-assertions=true
+overflow-checks=true
+debug=1
+strip=false
