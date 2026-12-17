@@ -202,3 +202,33 @@ fn paginas_imposibles() {
     d.secciones[0].cabeceras[0] = Some(Arc::new((0..50).map(|_| Bloque::Parrafo(par("cab"))).collect()));
     assert!(haz(&d).len() < 200);
 }
+#[test]
+fn retocar_es_como_componerlo_todo() {
+    let mut v: Vec<Bloque> = (0..120)
+        .map(|i| {
+            let mut p = par(&format!("{i} {}", "palabra ".repeat(i % 40)));
+            p.prop.con_siguiente = i % 7 == 0;
+            Bloque::Parrafo(p)
+        })
+        .collect();
+    v.insert(50, Bloque::Tabla(tabla((0..9).map(|_| Fila { celdas: vec![celda(vec![Bloque::Parrafo(par("x"))])], ..Default::default() }).collect())));
+    let mut d = doc(v);
+    let mut f = Fuentes::default();
+    let (mut p, mut h) = maquetar_editable(&d, &mut f);
+    assert!(p.len() > 4);
+    let mut rapidas = 0;
+    for b in [0, 3, 30, 49, 51, 70, 119, 120] {
+        for n in [1, 9, 60, 2] {
+            d.secciones[0].bloques[b] = Bloque::Parrafo(par(&"cambio ".repeat(n)));
+            let bien = retocar(&d, &mut f, 0, b, &mut p, &mut h);
+            let (q, g) = maquetar_editable(&d, &mut f);
+            if bien {
+                rapidas += 1;
+                assert_eq!(format!("{p:?}"), format!("{q:?}"), "bloque {b}, {n}");
+            } else {
+                (p, h) = (q, g);
+            }
+        }
+    }
+    assert!(rapidas > 10, "{rapidas}");
+}

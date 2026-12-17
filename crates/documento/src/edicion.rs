@@ -78,6 +78,31 @@ pub struct Editor {
     sig: u64,
     guardado: u64,
     tocados: HashSet<u32>,
+    /// Lo cambiado desde la última lectura.
+    pend: Pendiente,
+    /// Lo cambiado desde la última vez que se preguntó.
+    cambio: Cambio,
+}
+/// Párrafos sustituidos (antes y después) desde la última lectura, si no hay más cambios.
+#[derive(Default)]
+struct Pendiente {
+    todo: bool,
+    parrafos: Vec<(Elem, Elem)>,
+}
+/// Qué parte del documento hay que volver a componer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Cambio {
+    Nada,
+    /// Un solo párrafo del cuerpo: sección y bloque.
+    Parrafo(usize, usize),
+    Todo,
+}
+/// Lo que depende de lo que hay antes en el documento, o influye en lo de después.
+fn depende(e: &Elem) -> bool {
+    matches!(
+        e.local(),
+        "fldChar" | "instrText" | "fldSimple" | "footnoteReference" | "endnoteReference" | "footnoteRef" | "endnoteRef" | "drawing" | "pict" | "object" | "sectPr" | "AlternateContent" | "sdt" | "oMath" | "oMathPara" | "del" | "moveFrom"
+    ) || e.elems().any(depende)
 }
 
 const ORDEN_R: &[&str] = &[
@@ -332,6 +357,8 @@ impl Editor {
             sig: 1,
             guardado: 0,
             tocados: HashSet::new(),
+            pend: Pendiente { todo: true, parrafos: vec![] },
+            cambio: Cambio::Todo,
         };
         e.releer()?;
         if e.ids.is_empty() {
@@ -339,8 +366,54 @@ impl Editor {
         }
         Ok(e)
     }
+    /// Qué ha cambiado desde la última llamada.
+    pub fn tomar_cambio(&mut self) -> Cambio {
+        std::mem::replace(&mut self.cambio, Cambio::Nada)
+    }
+    /// Relee un solo párrafo si no influye en el resto. Al teclear, lo normal.
+    fn releer_parrafo(&mut self, viejo: &Elem, nuevo: &Elem) -> Option<(usize, usize)> {
+        let pp = |e: &Elem| e.hijo("pPr").map(|p| format!("{:?}", p.a_nodo()));
+        if depende(viejo) || depende(nuevo) || pp(viejo) != pp(nuevo) {
+            return None;
+        }
+        let (s, b) = self.doc.secciones.iter().enumerate().find_map(|(i, s)| Some((i, s.bloques.iter().position(|b| matches!(b, Bloque::Parrafo(p) if p.id == nuevo.id))?)))?;
+        let mut raiz = self.arbol.raiz.sin_hijos();
+        let mut cuerpo = self.arbol.raiz.hijo("body")?.sin_hijos();
+        cuerpo.hijos = vec![Hijo::E(viejo.clone()), Hijo::E(nuevo.clone())];
+        raiz.hijos.push(Hijo::E(cuerpo));
+        let mut d = Documento::leer(&mut self.q, &self.parte, &raiz.a_nodo(), &mut self.imagenes).ok()?;
+        let mut v = std::mem::take(&mut d.secciones.first_mut()?.bloques).into_iter();
+        let (Some(Bloque::Parrafo(mut a)), Some(Bloque::Parrafo(mut n)), None) = (v.next(), v.next(), v.next()) else { return None };
+        let Bloque::Parrafo(actual) = &mut self.doc.secciones[s].bloques[b] else { return None };
+        // Solo vale si leído a solas sale lo mismo que leído en su sitio.
+        a.marca = actual.marca.clone();
+        if format!("{a:?}") != format!("{actual:?}") {
+            return None;
+        }
+        n.marca = actual.marca.take();
+        *actual = n;
+        Some((s, b))
+    }
     fn releer(&mut self) -> R<()> {
         self.q.renovar();
+        let p = std::mem::take(&mut self.pend);
+        if !p.todo && p.parrafos.is_empty() {
+            return Ok(());
+        }
+        if let (false, [(a, n)]) = (p.todo, &p.parrafos[..]) {
+            if let Some((s, b)) = self.releer_parrafo(a, n) {
+                // En las pruebas, el atajo tiene que dar lo mismo que leerlo todo.
+                #[cfg(debug_assertions)]
+                {
+                    let d = Documento::leer(&mut self.q, &self.parte, &self.arbol.raiz.a_nodo(), &mut self.imagenes).map_err(err)?;
+                    assert!(format!("{:?}", d.secciones) == format!("{:?}", self.doc.secciones), "lectura rápida distinta");
+                }
+                let c = Cambio::Parrafo(s, b);
+                self.cambio = if self.cambio == Cambio::Nada || self.cambio == c { c } else { Cambio::Todo };
+                return Ok(());
+            }
+        }
+        self.cambio = Cambio::Todo;
         let n = self.arbol.raiz.a_nodo();
         self.doc = Documento::leer(&mut self.q, &self.parte, &n, &mut self.imagenes).map_err(err)?;
         self.ids.clear();
@@ -415,7 +488,15 @@ impl Editor {
     fn aplicar(&mut self, s: Sust) -> Option<Sust> {
         let p = self.arbol.raiz.buscar_mut(s.padre)?;
         let n = s.nuevos.len();
+        let nuevo = match &s.nuevos[..] {
+            [Hijo::E(e)] if e.es("p") => Some(e.clone()),
+            _ => None,
+        };
         let viejos: Vec<Hijo> = p.hijos.splice(s.i..s.i + s.n, s.nuevos).collect();
+        match (&viejos[..], nuevo) {
+            ([Hijo::E(v)], Some(n)) if v.id == n.id => self.pend.parrafos.push((v.clone(), n)),
+            _ => self.pend.todo = true,
+        }
         Some(Sust { padre: s.padre, i: s.i, n, nuevos: viejos })
     }
     fn sust(&mut self, padre: u32, i: usize, n: usize, nuevos: Vec<Hijo>) {
@@ -1169,6 +1250,7 @@ impl Editor {
         let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{nombre}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{}</w:rPr></w:style>", e.2, e.3);
         let x = a.de_texto(&s);
         a.raiz.hijos.push(Hijo::E(x));
+        self.pend.todo = true;
         self.q.poner(&parte, a.escribir());
         Ok(id)
     }
@@ -1228,6 +1310,7 @@ impl Editor {
         let empieza = if numerada { "<w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"1\"/></w:lvlOverride>" } else { "" };
         let x = a.de_texto(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{n}\"><w:abstractNumId w:val=\"{elegida}\"/>{empieza}</w:num>"));
         insertar(&mut a.raiz, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
+        self.pend.todo = true;
         self.q.poner(&parte, a.escribir());
         Ok(n)
     }

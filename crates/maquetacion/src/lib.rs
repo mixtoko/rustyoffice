@@ -148,5 +148,26 @@ pub fn maquetar_con(d: &Documento, f: &mut Fuentes, avance: &mut dyn FnMut(Vec<P
     p
 }
 
+/// Sitios desde los que se puede recomponer sin empezar por el principio.
+#[derive(Default)]
+pub struct Hitos(Vec<paginas::Hito>);
+
+/// Como `maquetar`, pero prepara lo necesario para `retocar`.
+pub fn maquetar_editable(d: &Documento, f: &mut Fuentes) -> (Vec<Pagina>, Hitos) {
+    let mut m = paginas::Motor::nuevo(d, f, None);
+    m.hitos = Some(vec![]);
+    let (p, usa_total, h) = m.todo_con(&mut |_| {});
+    if usa_total {
+        let n = p.len();
+        return (paginas::Motor::nuevo(d, f, Some(n)).todo(&mut |_| {}).0, Hitos::default());
+    }
+    (p, Hitos(h))
+}
+/// Pone al día las páginas tras cambiar un solo párrafo del cuerpo. Si hay que componerlo
+/// todo otra vez devuelve `false`, y las páginas siguen como estaban.
+pub fn retocar(d: &Documento, f: &mut Fuentes, sec: usize, bloque: usize, p: &mut [Pagina], h: &mut Hitos) -> bool {
+    paginas::Motor::nuevo(d, f, None).retocar(sec, bloque, p, &mut h.0)
+}
+
 #[cfg(test)]
 mod pruebas;
