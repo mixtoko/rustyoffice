@@ -61,7 +61,7 @@ pub(crate) struct Dibujado {
     pub enlaces: Vec<EnlacePag>,
 }
 
-pub(crate) fn mover(o: &mut Orden, dx: f32, dy: f32) {
+pub fn mover(o: &mut Orden, dx: f32, dy: f32) {
     match o {
         Orden::Rect { x, y, .. }
         | Orden::Velo { x, y, .. }

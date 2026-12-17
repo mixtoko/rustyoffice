@@ -75,12 +75,20 @@ pub fn texto_dml(n: &Nodo) -> String {
     parrafos.join("\n")
 }
 
+/// Nombre literal o el guardado de la celda a la que se refiere.
+fn nombre(t: &Nodo) -> String {
+    match t.hijo("v") {
+        Some(v) => v.texto.to_string(),
+        None => puntos(t).into_iter().flatten().collect::<Vec<_>>().join(" "),
+    }
+}
+
 fn titulo(n: Option<&Nodo>) -> Option<String> {
     let t = n?.hijo("tx")?;
     let s = if t.hijo("rich").is_some() {
         texto_dml(t)
     } else {
-        puntos(t).into_iter().flatten().collect::<Vec<_>>().join(" ")
+        nombre(t)
     };
     (!s.trim().is_empty()).then(|| s.trim().to_string())
 }
@@ -213,7 +221,7 @@ pub fn leer(n: &Nodo, tema: &Tema) -> Grafico {
             };
             let cat = s.hijo("cat").map(puntos).unwrap_or_default();
             series.push(Serie {
-                nombre: s.hijo("tx").map(puntos).unwrap_or_default().into_iter().flatten().collect::<Vec<_>>().join(" "),
+                nombre: s.hijo("tx").map(nombre).unwrap_or_default(),
                 color,
                 colores_punto: s
                     .todos("dPt")

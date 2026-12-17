@@ -142,12 +142,12 @@ fn fecha_iso(t: &str, f1904: bool) -> Option<f64> {
 struct Lectura<'a> {
     e: &'a Estilos,
     f1904: bool,
-    n_textos: usize,
+    textos: Arc<Textos>,
     rels: Relaciones,
 }
 
 impl Lectura<'_> {
-    fn celdas(&self, l: &mut Lector<&mut dyn std::io::Read>, h: &mut Hoja, altos: &mut Vec<(u32, u32, f32)>) -> Result<(), Error> {
+    fn celdas(&self, l: &mut Lector<&mut dyn std::io::Read>, h: &mut Hoja, altos: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>) -> Result<(), Error> {
         let mut f: Option<u32> = None;
         let mut en_orden = true;
         let mut valor: Vec<u8> = vec![];
@@ -266,7 +266,7 @@ impl Lectura<'_> {
                                 } else {
                                     match tipo_txt {
                                         b"s" => match es.parse::<usize>() {
-                                            Ok(i) if i < self.n_textos => (Tipo::Compartido, i as u64),
+                                            Ok(i) if i < self.textos.fin.len() => (Tipo::Compartido, i as u64),
                                             _ => (Tipo::Vacia, 0),
                                         },
                                         b"str" | b"inlineStr" => {
@@ -303,7 +303,7 @@ impl Lectura<'_> {
                                 if tipo != Tipo::Vacia {
                                     h.usadas = (h.usadas.0.max(n + 1), h.usadas.1.max(c + 1));
                                     if ht.is_none() {
-                                        auto = auto.max(self.alto_auto(h, &celda));
+                                        auto = auto.max(self.alto_auto(h, &celda, h.ancho.tam(c)));
                                     }
                                 }
                                 h.celdas.push(celda);
@@ -318,6 +318,9 @@ impl Lectura<'_> {
                     }
                     if valida {
                         let t = if oculta { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.alto.defecto as f32).then_some(auto)) };
+                        if ht.is_none() && !oculta && auto > 0. {
+                            autos.push(n);
+                        }
                         if let Some(t) = t {
                             altos.push((n, n + 1, t));
                         }
@@ -342,18 +345,44 @@ impl Lectura<'_> {
     }
 
     /// Alto aproximado cuando el archivo no lo guarda.
-    fn alto_auto(&self, h: &Hoja, c: &Celda) -> f32 {
+    fn alto_auto(&self, h: &Hoja, c: &Celda, ancho: f64) -> f32 {
         let e = self.e.estilo(c.estilo);
         let t = self.e.fuente(e).tam;
         let linea = t * 96. / 72. * 1.25 + 1.7;
-        if !e.ajustar || c.tipo != Tipo::Propio {
-            return if t > 11. { linea } else { 0. };
-        }
         let (a, n) = ((c.dato >> 24) as usize, (c.dato & 0xFF_FFFF) as usize);
-        let cab = (h.ancho.tam(c.col as u32) as f32 / (t * 0.68)).max(1.);
-        let s = h.textos.get(a..a + n).unwrap_or("");
-        let lineas: f32 = s.lines().map(|l| (l.chars().count() as f32 / cab).ceil().max(1.)).sum();
+        let s = match c.tipo {
+            Tipo::Propio if e.ajustar => h.textos.get(a..a + n).unwrap_or(""),
+            Tipo::Compartido if e.ajustar => self.textos.get(c.dato as usize),
+            _ => return if t > 11. { linea } else { 0. },
+        };
+        let cab = (ancho as f32 / (t * 0.68)).max(1.);
+        let lineas: f32 = s.lines().map(|l| l.chars().count() as f32).map(|n| if n * t * 0.6 <= ancho as f32 { 1. } else { (n / cab).ceil() }).sum();
         (lineas * linea).min(546.)
+    }
+
+    /// Las combinadas aparecen después de las celdas: se rehacen las filas que las contienen.
+    fn altos_combinadas(&self, h: &Hoja, altos: &mut [(u32, u32, f32)], autos: &[u32]) {
+        let mut filas: std::collections::BTreeMap<u32, Vec<Rango>> = Default::default();
+        for r in &h.combinadas {
+            for f in r.f0..=r.f1.min(r.f0 + 1000) {
+                if autos.binary_search(&f).is_ok() {
+                    filas.entry(f).or_default().push(*r);
+                }
+            }
+        }
+        for x in altos.iter_mut() {
+            let Some(v) = filas.get(&x.0) else { continue };
+            let alto = h.fila(x.0).iter().filter(|c| c.tipo != Tipo::Vacia).map(|c| {
+                let col = c.col as u32;
+                match v.iter().find(|r| r.contiene(x.0, col)) {
+                    // Si abarca varias filas, el texto se reparte entre ellas.
+                    Some(r) if r.f1 > r.f0 => 0.,
+                    Some(r) => self.alto_auto(h, c, h.ancho.pos(r.c1 + 1) - h.ancho.pos(r.c0)),
+                    None => self.alto_auto(h, c, h.ancho.tam(col)),
+                }
+            });
+            x.2 = alto.fold(h.alto.defecto as f32, f32::max);
+        }
     }
 
     fn hoja(&self, p: &mut Paquete, parte: &str, h: &mut Hoja) -> Result<(), Error> {
@@ -361,7 +390,7 @@ impl Lectura<'_> {
         let mut tablas = vec![];
         p.con_parte(parte, |r| {
             let mut l = Lector::nuevo(r)?;
-            let mut altos = vec![];
+            let (mut altos, mut autos) = (vec![], vec![]);
             let mut def_ancho = 64f64;
             let mut dentro = false;
             loop {
@@ -371,7 +400,7 @@ impl Lectura<'_> {
                     Ev::Abre => {
                         let nombre = l.nombre().to_vec();
                         if nombre == b"sheetData" {
-                            self.celdas(&mut l, h, &mut altos)?;
+                            self.celdas(&mut l, h, &mut altos, &mut autos)?;
                             continue;
                         }
                         if !matches!(
@@ -474,6 +503,10 @@ impl Lectura<'_> {
                     }
                     _ => {}
                 }
+            }
+            if !h.combinadas.is_empty() && !autos.is_empty() {
+                autos.sort_unstable();
+                self.altos_combinadas(h, &mut altos, &autos);
             }
             h.alto = Eje::nuevo(h.alto.defecto, altos);
             Ok(())
@@ -706,7 +739,7 @@ impl Libro {
         for (k, i) in orden.into_iter().enumerate() {
             let parte = &partes[i];
             let mut h = (*l.hojas[i]).clone();
-            let lec = Lectura { e: &l.estilos, f1904: l.f1904, n_textos: l.textos.fin.len(), rels: q.relaciones(parte) };
+            let lec = Lectura { e: &l.estilos, f1904: l.f1904, textos: l.textos.clone(), rels: q.relaciones(parte) };
             match lec.hoja(&mut q, parte, &mut h) {
                 Ok(()) => {}
                 Err(Error::Grande) => h.avisos.push("hoja demasiado grande: se muestra incompleta".into()),
