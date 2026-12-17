@@ -2,6 +2,7 @@
 mod archivo;
 mod barra;
 mod filtro;
+mod zona;
 mod hoja;
 mod laminas;
 mod papel;
@@ -213,6 +214,11 @@ enum Accion {
     FiltroMarca(Option<usize>),
     FiltroOrdenar(bool),
     FiltroAceptar,
+    /// Encabezado, o pie, de las páginas.
+    AbrirZona(bool),
+    ZonaNumero,
+    /// Cierra el panel, aceptando o no.
+    Zona(bool),
     FiltroCerrar,
     Inmovilizar,
     Suma,
@@ -238,6 +244,7 @@ enum Accion {
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
+    Zona,
     Celda,
     Formula,
     Busca,
@@ -280,6 +287,7 @@ pub struct App {
     nombre_hoja: Option<(usize, Campo)>,
     menu: Option<barra::Menu>,
     filtro: Option<filtro::Panel>,
+    zona_papel: Option<zona::PanelZona>,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -436,6 +444,7 @@ impl App {
             nombre_hoja: None,
             menu: None,
             filtro: None,
+            zona_papel: None,
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -743,6 +752,7 @@ impl App {
         self.pintar_comentario(&mut o, aw, ah, t);
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
+        self.pintar_zona(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -1159,7 +1169,7 @@ impl App {
         v
     }
     fn pintar_comentario(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some((s, x, y)) = self.comentario.clone().filter(|_| self.menu.is_none() && self.filtro.is_none() && self.pregunta.is_none() && self.arrastre == Arrastre::No) else { return };
+        let Some((s, x, y)) = self.comentario.clone().filter(|_| self.menu.is_none() && self.filtro.is_none() && self.zona_papel.is_none() && self.pregunta.is_none() && self.arrastre == Arrastre::No) else { return };
         let v = self.lineas(&s, 300f32.min(aw - 40.), TAM, 18);
         let w = v.iter().map(|l| self.ancho(l, TAM, false)).fold(0f32, f32::max).min(aw - 30.) + 20.;
         let h = v.len() as f32 * 18. + 14.;
@@ -1302,6 +1312,9 @@ impl App {
         }
         match a {
             Accion::Filtro => self.alternar_filtro(),
+            Accion::AbrirZona(pie) => self.abrir_zona(pie),
+            Accion::ZonaNumero => self.marcar_numero(),
+            Accion::Zona(si) => self.cerrar_zona(si),
             Accion::MenuFiltro(c) => {
                 if self.confirmar_celda(0, 0) {
                     self.abrir_filtro(c)
@@ -1426,6 +1439,7 @@ impl App {
             Cual::Busca => self.busca.as_mut(),
             Cual::Reemplazo => self.reemplazo.as_mut(),
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
+            Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
         }
     }
@@ -1705,7 +1719,7 @@ impl App {
             }
             return;
         }
-        if self.pregunta.is_some() || self.menu.is_some() {
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() {
             return;
         }
         if let Some(p) = &mut self.filtro {
@@ -1736,7 +1750,9 @@ impl App {
         if self.menu.is_some() || self.pregunta.is_some() {
             return;
         }
-        if let Some(p) = &mut self.filtro {
+        if let Some(p) = &mut self.zona_papel {
+            p.campo.insertar(&linea());
+        } else if let Some(p) = &mut self.filtro {
             p.campo.insertar(&linea());
             p.desde = 0;
         } else if let Some((_, c)) = &mut self.nombre_hoja {
@@ -1779,6 +1795,9 @@ impl App {
         if self.menu.is_some() {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
+        }
+        if self.zona_papel.is_some() {
+            return self.tecla_zona(k, m, texto);
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);

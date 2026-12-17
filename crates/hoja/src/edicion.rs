@@ -839,6 +839,25 @@ impl Editor {
         }
         Ok(())
     }
+    /// Cambia el encabezado o el pie que sale en papel.
+    pub fn poner_zona(&mut self, l: &mut Libro, i: usize, pie: bool, texto: &str, numero: bool) -> R<()> {
+        let t = texto.chars().filter(|c| !c.is_control()).collect::<String>().replace('&', "&&");
+        let z = match (t.is_empty(), numero) {
+            (false, true) => format!("&L{t}&R&P"),
+            (false, false) => format!("&C{t}"),
+            (true, true) => "&C&P".into(),
+            (true, false) => String::new(),
+        };
+        if z.encode_utf16().count() > 255 {
+            return Err("Excel no admite más de 255 caracteres ahí".into());
+        }
+        self.entero(l, (i, Rango::una(0, 0)), |s, l| {
+            let p = &mut Arc::make_mut(&mut l.hojas[i]).impresion;
+            *(if pie { &mut p.pie } else { &mut p.cabecera }) = z;
+            s.k[i].impresion = true;
+            Ok(())
+        })
+    }
     /// Cambia cómo sale la hoja en papel.
     pub fn pagina(&mut self, l: &mut Libro, i: usize, que: ooxml::papel::Pagina) -> R<()> {
         use ooxml::papel::{Pagina, MARGENES, PAPELES};
