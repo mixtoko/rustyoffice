@@ -312,3 +312,22 @@ fn comentarios_antiguos_y_modernos() {
     let v: Vec<(&(u32, u32), &str)> = l.hojas[0].comentarios.iter().map(|c| (c.0, c.1.as_str())).collect();
     assert_eq!(v, [(&(1, 1), "Ana:\nMira"), (&(2, 2), "Eva:\nHola\n\nAdiós")]);
 }
+#[test]
+fn papel_se_guarda_y_deshace() {
+    use ooxml::papel::Pagina;
+    let (mut l, mut e) = vacio();
+    pon(&mut e, &mut l, &[("A1", "x")]);
+    let antes = l.hojas[0].impresion.clone();
+    for p in [Pagina::Papel(1), Pagina::Girada(true), Pagina::Margenes(2), Pagina::Ajustar(Some((1, 0))), Pagina::Cuadricula(true)] {
+        e.pagina(&mut l, 0, p).unwrap();
+    }
+    let i = abrir(&e.bytes(&l).unwrap()).0.hojas[0].impresion.clone();
+    assert_eq!((i.papel.0.round(), i.papel.1.round(), i.ajustar, i.cuadricula), (1191., 842., Some((1, 0)), true));
+    assert_eq!(ooxml::papel::margenes([i.margen[2], i.margen[1], i.margen[3], i.margen[0]]), Some(2));
+    e.pagina(&mut l, 0, Pagina::Ajustar(None)).unwrap();
+    assert_eq!(abrir(&e.bytes(&l).unwrap()).0.hojas[0].impresion.ajustar, None);
+    for _ in 0..6 {
+        e.deshacer(&mut l, false).unwrap();
+    }
+    assert_eq!(l.hojas[0].impresion, antes);
+}

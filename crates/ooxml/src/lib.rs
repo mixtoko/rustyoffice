@@ -4,6 +4,7 @@ pub mod partes;
 pub mod formato;
 pub mod grafico;
 pub mod tema;
+pub mod papel;
 pub mod xml;
 
 use std::collections::HashMap;

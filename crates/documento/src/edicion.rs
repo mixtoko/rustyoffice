@@ -320,6 +320,26 @@ fn tras_ppr(p: &Elem) -> usize {
     p.hijos.iter().position(|h| matches!(h, Hijo::E(e) if e.es("pPr"))).map_or(0, |i| i + 1)
 }
 
+fn medida(t: &Elem, k: &str) -> f64 {
+    t.atr(k).and_then(|v| v.parse().ok()).unwrap_or(0.)
+}
+fn apaisado(t: &Elem) -> bool {
+    medida(t, "w") > medida(t, "h")
+}
+/// Pone el papel de pie o tumbado.
+fn girar(t: &mut Elem, tumbado: bool) {
+    let p = t.prefijo().to_string();
+    if apaisado(t) != tumbado {
+        let (w, h) = (t.atr("w").unwrap_or_default(), t.atr("h").unwrap_or_default());
+        t.poner_atr(&format!("{p}:w"), &h);
+        t.poner_atr(&format!("{p}:h"), &w);
+    }
+    t.quitar_atr("orient");
+    if tumbado {
+        t.poner_atr(&format!("{p}:orient"), "landscape");
+    }
+}
+
 impl Editor {
     pub fn nuevo(b: Vec<u8>) -> R<Editor> {
         Self::de_paquete(Paquete::de_bytes(b).map_err(err)?)
@@ -1095,6 +1115,60 @@ impl Editor {
             self.poner_parrafo(pp, i, e);
         }
         Ok(())
+    }
+    /// Sección en la que está un párrafo.
+    pub fn seccion_de(&self, p: u32) -> usize {
+        let Some(k) = self.arbol.raiz.camino(p).and_then(|c| Some((*c.first()?, *c.get(1)?))) else { return 0 };
+        let Some(Hijo::E(b)) = self.arbol.raiz.hijos.get(k.0) else { return 0 };
+        b.hijos[..k.1.min(b.hijos.len())].iter().filter(|h| matches!(h, Hijo::E(e) if e.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()))).count()
+    }
+    /// Cambia el papel o los márgenes de la sección del cursor.
+    pub fn pagina(&mut self, sel: Seleccion, que: ooxml::papel::Pagina) -> R<Seleccion> {
+        use ooxml::papel::{Pagina, MARGENES, PAPELES};
+        self.paso(sel, false, |e| {
+            let c = e.arbol.raiz.camino(sel.1.p).ok_or("no se encuentra el párrafo")?;
+            let cuerpo = e.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
+            let (id, desde) = (cuerpo.id, c.get(1).copied().unwrap_or(0));
+            // Manda la primera definición que haya desde ahí; la última es la del documento.
+            let fin = |h: &Hijo| matches!(h, Hijo::E(x) if x.es("sectPr") || x.es("p") && x.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()));
+            let (i, n, mut x) = match cuerpo.hijos.iter().enumerate().skip(desde).find(|h| fin(h.1)) {
+                Some((i, Hijo::E(x))) => (i, 1, x.clone()),
+                _ => (cuerpo.hijos.len(), 0, e.e("sectPr", &[])),
+            };
+            let (tam, mar) = (e.e("pgSz", &[("w", "11906"), ("h", "16838")]), e.e("pgMar", &[("top", "1440"), ("right", "1440"), ("bottom", "1440"), ("left", "1440"), ("header", "720"), ("footer", "720"), ("gutter", "0")]));
+            let s = if x.es("sectPr") { Some(&mut x) } else { x.hijo_mut("pPr").and_then(|q| q.hijo_mut("sectPr")) }.ok_or("sección no válida")?;
+            for (k, tras) in [(tam, &["headerReference", "footerReference", "footnotePr", "endnotePr", "type"][..]), (mar, &["pgSz"])] {
+                if s.hijo(k.local()).is_none() {
+                    let i = s.hijos.iter().rposition(|h| matches!(h, Hijo::E(y) if tras.contains(&y.local()))).map_or(0, |i| i + 1);
+                    s.hijos.insert(i, Hijo::E(k));
+                }
+            }
+            match que {
+                Pagina::Girada(g) => {
+                    let t = s.hijo_mut("pgSz").ok_or("sección no válida")?;
+                    girar(t, g);
+                }
+                Pagina::Papel(n) => {
+                    let t = s.hijo_mut("pgSz").ok_or("sección no válida")?;
+                    let g = apaisado(t);
+                    let p = PAPELES[n as usize % PAPELES.len()];
+                    t.quitar_atr("code");
+                    t.poner_atr(&format!("{}:w", t.prefijo()), &p.1.to_string());
+                    t.poner_atr(&format!("{}:h", t.prefijo()), &p.2.to_string());
+                    girar(t, g);
+                }
+                Pagina::Margenes(n) => {
+                    let t = s.hijo_mut("pgMar").ok_or("sección no válida")?;
+                    let p = MARGENES[n as usize % MARGENES.len()];
+                    for (k, v) in [("top", p.1), ("bottom", p.1), ("left", p.2), ("right", p.2)] {
+                        t.poner_atr(&format!("{}:{k}", t.prefijo()), &v.to_string());
+                    }
+                }
+                _ => return Err("eso es solo para hojas de cálculo".into()),
+            }
+            e.sust(id, i, n, vec![Hijo::E(x)]);
+            Ok(sel)
+        })
     }
     pub fn formatear(&mut self, sel: Seleccion, v: &[FormatoC]) -> R<Seleccion> {
         self.paso(sel, false, |e| e.dar_formato(sel, v).map(|_| sel))

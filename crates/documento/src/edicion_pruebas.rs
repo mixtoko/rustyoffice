@@ -274,3 +274,26 @@ fn azar() {
         assert_eq!(&textos(&e), hist.last().unwrap());
     }
 }
+#[test]
+fn papel_por_secciones() {
+    use ooxml::papel::Pagina;
+    let mut e = con("<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\" w:code=\"1\"/></w:sectPr></w:pPr><w:r><w:t>uno</w:t></w:r></w:p><w:p><w:r><w:t>dos</w:t></w:r></w:p>");
+    let s = e.final_();
+    assert_eq!(e.seccion_de(e.inicio().p), 0);
+    assert_eq!(e.seccion_de(s.p), 1);
+    e.pagina((s, s), Pagina::Papel(0)).unwrap();
+    e.pagina((s, s), Pagina::Girada(true)).unwrap();
+    e.pagina((s, s), Pagina::Margenes(1)).unwrap();
+    let m = |e: &Editor, i: usize| { let s = &e.doc.secciones[i]; (s.ancho.round(), s.alto.round(), s.margen[0]) };
+    assert_eq!(m(&e, 0), (612., 792., 72.));
+    assert_eq!(m(&e, 1), (842., 595., 36.));
+    let i = e.inicio();
+    e.pagina((i, i), Pagina::Papel(2)).unwrap();
+    assert_eq!(m(&e, 0), (420., 595., 72.));
+    let otro = Editor::nuevo(e.bytes().unwrap()).unwrap();
+    assert_eq!((m(&otro, 0), m(&otro, 1)), (m(&e, 0), m(&e, 1)));
+    for _ in 0..4 {
+        e.deshacer(false).unwrap();
+    }
+    assert_eq!(m(&e, 0), (612., 792., 72.));
+}

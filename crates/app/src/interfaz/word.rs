@@ -150,6 +150,7 @@ impl App {
                 });
             }
             Accion::Borrar => self.editar_word(|e, s| if s.0 == s.1 { e.borrar_junto(s.1, 1, false) } else { e.borrar(s) }),
+            Accion::Pagina(q) => self.editar_word(|e, s| e.pagina(s, q)),
             Accion::SaltoPagina => self.editar_word(|e, s| e.escribir(s, "\u{c}", &[])),
             Accion::Tabla(f, c) => self.editar_word(|e, s| e.insertar_tabla(s, f as usize, c as usize)),
             Accion::CeldasTabla(columna, quita) => self.editar_word(|e, s| e.tabla(s.1, columna, quita)),
