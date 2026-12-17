@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Oficina
+GenericName=Visor de documentos
+Comment=Ver archivos de Word y Excel al instante
+Exec=oficina %F
+Icon=oficina
+Terminal=false
+Categories=Office;Viewer;
+Keywords=word;excel;docx;xlsx;csv;documento;hoja;
+StartupWMClass=oficina
+StartupNotify=true
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.wordprocessingml.template;application/vnd.ms-word.document.macroEnabled.12;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.openxmlformats-officedocument.spreadsheetml.template;application/vnd.ms-excel.sheet.macroEnabled.12;text/csv;application/msword;application/vnd.ms-excel;application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;

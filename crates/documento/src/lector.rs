@@ -197,6 +197,7 @@ impl Lec<'_> {
     fn contenido(&mut self, n: &Nodo, base: &PropC, enlace: Option<&Arc<str>>, v: &mut Vec<Trozo>) {
         self.prof += 1;
         if self.prof > MAX_ANIDADO {
+            self.avisar("contenido demasiado anidado, no visible");
             self.prof -= 1;
             return;
         }
@@ -468,7 +469,9 @@ impl Lec<'_> {
         let (ox, oy) = par(x, "chOff", "x", "y");
         let (cw, ch) = par(x, "chExt", "cx", "cy");
         let (ex, ey) = (if cw > 0. { w / cw } else { 1. }, if ch > 0. { h / ch } else { 1. });
-        if self.prof <= MAX_ANIDADO {
+        if self.prof > MAX_ANIDADO {
+            self.avisar("contenido demasiado anidado, no visible");
+        } else {
             for s in &n.hijos {
                 let xf = match &*s.nombre {
                     "wsp" | "pic" | "sp" => s.ruta(&["spPr", "xfrm"]),
