@@ -34,14 +34,14 @@ impl App {
     pub(super) fn preparar_word(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Word(v) = &mut p.vista else { return Err("no es un documento".into()) };
+        if p.leyendo {
+            return Err("Espera a que termine de leerse para editar".into());
+        }
         if v.con_editor() {
             return Ok(());
         }
         if let Some(e) = &v.no_editable {
             return Err(e.clone());
-        }
-        if p.leyendo {
-            return Err("Espera a que termine de leerse para editar".into());
         }
         let antes = sello(&p.ruta);
         let b = std::fs::read(&p.ruta);

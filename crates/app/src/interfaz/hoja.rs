@@ -407,7 +407,7 @@ impl App {
         self.marcar();
     }
     pub(super) fn deshacer_hoja(&mut self, rehacer: bool) {
-        let Some(p) = self.pestanas.get_mut(self.actual) else { return };
+        let Some(p) = self.pestanas.get_mut(self.actual).filter(|p| !p.leyendo) else { return };
         let (Vista::Hoja(v), Some(e)) = (&mut p.vista, &mut p.editor) else { return };
         let antes = v.nombres();
         let Some((hoja, r)) = e.deshacer(&mut v.libro, rehacer) else { return };

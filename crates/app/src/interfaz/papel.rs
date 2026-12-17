@@ -17,6 +17,7 @@ impl App {
         }
         let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
         let carpeta = p.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+        self.pide_pdf = true;
         Some(Orden2::GuardarComo { id: p.id, nombre: format!("{base}.pdf"), carpeta, pdf: true })
     }
     /// Hace el PDF en la ruta dada, o en la caché para imprimirlo desde el visor.
