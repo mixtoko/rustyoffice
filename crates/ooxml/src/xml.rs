@@ -8,6 +8,8 @@ use std::ops::Range;
 const BLOQUE: usize = 64 * 1024;
 const MAX_FICHA: usize = 64 << 20;
 pub const MAX_PROFUNDIDAD: usize = 256;
+/// Elementos y atributos que se guardan en árboles por cada parte (unos 600 MB).
+const MAX_NODOS: usize = 6_000_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ev {
@@ -28,6 +30,7 @@ pub struct Lector<R> {
     cdata: bool,
     cierre_pendiente: bool,
     profundidad: usize,
+    nodos: usize,
 }
 
 pub fn local(n: &[u8]) -> &[u8] {
@@ -90,6 +93,7 @@ impl<R: Read> Lector<R> {
             cdata: false,
             cierre_pendiente: false,
             profundidad: 0,
+            nodos: 0,
         };
         l.leer_mas()?;
         match l.buf.get(..2) {
@@ -336,6 +340,10 @@ impl<R: Read> Lector<R> {
             hijos: Vec::new(),
             texto: String::new(),
         };
+        self.nodos += 1 + n.atributos.len();
+        if self.nodos > MAX_NODOS {
+            return Err(Error::Grande);
+        }
         loop {
             match self.sig()? {
                 Ev::Abre => n.hijos.push(self.nodo()?),

@@ -49,17 +49,20 @@ impl std::error::Error for Error {}
 
 const MARCA_GRANDE: &str = "oficina: parte demasiado grande";
 
-struct Limitado<R> {
+struct Limitado<'a, R> {
     r: R,
     queda: u64,
+    /// Lo que queda para todo el archivo.
+    total: &'a mut u64,
 }
-impl<R: Read> Read for Limitado<R> {
+impl<R: Read> Read for Limitado<'_, R> {
     fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
         let n = self.r.read(b)?;
         self.queda = self
             .queda
             .checked_sub(n as u64)
             .ok_or_else(|| std::io::Error::other(MARCA_GRANDE))?;
+        *self.total = self.total.checked_sub(n as u64).ok_or_else(|| std::io::Error::other(MARCA_GRANDE))?;
         Ok(n)
     }
 }
@@ -78,6 +81,7 @@ pub struct Paquete {
     zip: zip::ZipArchive<BufReader<File>>,
     indice: HashMap<String, usize>,
     max_parte: u64,
+    queda: u64,
 }
 
 impl Paquete {
@@ -112,7 +116,8 @@ impl Paquete {
         if total > MAX_TOTAL {
             return Err(Error::Grande);
         }
-        Ok(Paquete { zip, indice, max_parte: MAX_PARTE })
+        // Cada parte se lee una vez, o alguna más: muchas hojas sobre la misma parte no valen.
+        Ok(Paquete { zip, indice, max_parte: MAX_PARTE, queda: total * 2 + (16 << 20) })
     }
 
     pub fn existe(&self, n: &str) -> bool {
@@ -136,7 +141,7 @@ impl Paquete {
         if e.size() > self.max_parte {
             return Err(Error::Grande);
         }
-        f(&mut Limitado { r: e, queda: self.max_parte })
+        f(&mut Limitado { r: e, queda: self.max_parte, total: &mut self.queda })
     }
 
     pub fn parte(&mut self, n: &str) -> Result<Vec<u8>, Error> {

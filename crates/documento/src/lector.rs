@@ -21,6 +21,43 @@ struct Campo {
     resultado: bool,
     tipo: TipoCampo,
     enlace: Option<Arc<str>>,
+    /// Lo que enseña una casilla o un desplegable de formulario.
+    control: Option<String>,
+}
+
+/// Estilo de una forma VML: `width:10pt;height:5pt`.
+struct EstiloVml<'a>(HashMap<&'a str, &'a str>);
+impl<'a> EstiloVml<'a> {
+    fn de(n: &'a Nodo) -> Self {
+        EstiloVml(n.atr("style").unwrap_or("").split(';').filter_map(|p| p.split_once(':')).map(|(a, b)| (a.trim(), b.trim())).collect())
+    }
+    fn es(&self, k: &str, v: &str) -> bool {
+        self.0.get(k) == Some(&v)
+    }
+    /// Número y unidad.
+    fn partes(&self, k: &str) -> Option<(f32, &'a str)> {
+        let v = self.0.get(k)?;
+        let i = v.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(v.len());
+        Some((v[..i].trim().parse().ok().filter(|x: &f32| x.is_finite())?, &v[i..]))
+    }
+    /// En puntos.
+    fn medida(&self, k: &str) -> Option<f32> {
+        let (x, u) = self.partes(k)?;
+        let k = match u {
+            "in" => 72.,
+            "cm" => 28.3465,
+            "mm" => 2.83465,
+            "px" => 0.75,
+            _ => 1.,
+        };
+        Some((x * k).clamp(-4000., 4000.))
+    }
+}
+/// Pareja de números `a,b`.
+fn pareja(n: &Nodo, k: &str) -> Option<(f32, f32)> {
+    let (a, b) = n.atr(k)?.split_once(',')?;
+    let f = |s: &str| s.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse::<f32>().ok().filter(|x| x.is_finite());
+    Some((f(a)?, f(b)?))
 }
 
 struct Lec<'a> {
@@ -40,6 +77,8 @@ struct Lec<'a> {
     avisos: BTreeSet<String>,
     prof: usize,
     en_nota: bool,
+    /// Dentro de texto borrado: solo cuentan los límites de los campos.
+    borrado: bool,
 }
 
 fn emu(n: &Nodo, k: &str) -> f32 {
@@ -191,6 +230,17 @@ impl Lec<'_> {
         });
         let mut trozos = vec![];
         self.contenido(n, &base, None, &mut trozos);
+        // Un campo que no se cierra ocultaría el resto del documento.
+        if let Some(i) = self.campos.iter().position(|k| !k.resultado || k.tipo != TipoCampo::Otro) {
+            let k = self.campos.drain(i..).next();
+            self.avisar("campo sin cerrar: puede faltar o sobrar texto");
+            let c = Arc::new(base.clone());
+            match k.map_or(TipoCampo::Otro, |k| tipo_campo(&k.instr)) {
+                TipoCampo::Pagina => poner(&mut trozos, &c, Cont::NumPagina),
+                TipoCampo::Paginas => poner(&mut trozos, &c, Cont::NumPaginas),
+                TipoCampo::Otro => {}
+            }
+        }
         Parrafo { prop: p, trozos, fin: fin.into(), marca }
     }
 
@@ -217,7 +267,18 @@ impl Lec<'_> {
                     self.avisar("control de cambios mostrado como aceptado");
                     self.contenido(x, base, enlace, v);
                 }
-                "del" | "moveFrom" => self.avisar("control de cambios mostrado como aceptado"),
+                "del" | "moveFrom" => {
+                    self.avisar("control de cambios mostrado como aceptado");
+                    let mut r = vec![];
+                    x.recorrer(&mut |y| {
+                        if y.es("r") {
+                            r.push(y);
+                        }
+                    });
+                    let (antes, c) = (std::mem::replace(&mut self.borrado, true), Arc::new(base.clone()));
+                    r.into_iter().for_each(|y| self.piezas(y, &c, v));
+                    self.borrado = antes;
+                }
                 "sdt" => {
                     if let Some(c) = x.hijo("sdtContent") {
                         self.contenido(c, base, enlace, v);
@@ -262,7 +323,7 @@ impl Lec<'_> {
             match &*x.nombre {
                 "fldChar" => match x.atr("fldCharType") {
                     Some("begin") if self.campos.len() < 100 => {
-                        self.campos.push(Campo { instr: String::new(), resultado: false, tipo: TipoCampo::Otro, enlace: None })
+                        self.campos.push(Campo { instr: String::new(), resultado: false, tipo: TipoCampo::Otro, enlace: None, control: x.hijo("ffData").and_then(control) })
                     }
                     Some("separate") => {
                         if let Some(k) = self.campos.last_mut() {
@@ -275,22 +336,28 @@ impl Lec<'_> {
                         if let Some(k) = self.campos.pop() {
                             let dentro = self.campos.iter().all(|k| k.resultado && k.tipo == TipoCampo::Otro);
                             match tipo_campo(&k.instr) {
+                                _ if self.borrado || c.oculto => {}
                                 TipoCampo::Pagina if dentro => poner(v, c, Cont::NumPagina),
                                 TipoCampo::Paginas if dentro => poner(v, c, Cont::NumPaginas),
+                                TipoCampo::Otro if dentro => {
+                                    if let Some(t) = k.control {
+                                        poner(v, c, Cont::Texto(t));
+                                    }
+                                }
                                 _ => {}
                             }
                         }
                     }
                     _ => {}
                 },
-                "instrText" => {
+                "instrText" | "delInstrText" => {
                     if let Some(k) = self.campos.last_mut().filter(|k| !k.resultado && k.instr.len() < 10_000) {
                         k.instr.push_str(&x.texto);
                     }
                 }
                 // Dentro de las instrucciones de un campo, o del resultado de uno que se recalcula.
                 _ if self.campos.iter().any(|k| !k.resultado || k.tipo != TipoCampo::Otro) => {}
-                _ if c.oculto => {}
+                _ if c.oculto || self.borrado => {}
                 "t" => poner(v, c, Cont::Texto(x.texto.clone())),
                 "tab" | "ptab" => poner(v, c, Cont::Tab),
                 "br" => {
@@ -571,71 +638,40 @@ impl Lec<'_> {
 
     /// Dibujos antiguos (VML).
     fn vml(&mut self, n: &Nodo) -> Option<Objeto> {
-        let mut forma = None;
-        n.recorrer(&mut |x| {
-            if forma.is_none() && matches!(&*x.nombre, "shape" | "rect" | "roundrect" | "oval" | "line") {
-                forma = Some(x);
-            }
-        });
-        let s = forma?;
-        let estilo: HashMap<&str, &str> = s.atr("style").unwrap_or("").split(';').filter_map(|p| p.split_once(':')).map(|(a, b)| (a.trim(), b.trim())).collect();
-        let medida = |k: &str| {
-            let v = estilo.get(k)?;
-            let i = v.find(|c: char| c.is_ascii_alphabetic()).unwrap_or(v.len());
-            let x: f32 = v[..i].trim().parse().ok().filter(|x: &f32| x.is_finite())?;
-            Some((x * match &v[i..] {
-                "in" => 72.,
-                "cm" => 28.3465,
-                "mm" => 2.83465,
-                "px" => 0.75,
-                _ => 1.,
-            }).clamp(-4000., 4000.))
-        };
-        let (w, h) = (medida("width").unwrap_or(0.).max(0.), medida("height").unwrap_or(0.).max(0.));
-        let dibujo = if let Some(id) = s.hijo("imagedata").and_then(|i| i.rel("id")) {
-            self.imagen(id)
-        } else if let Some(t) = s.buscar("txbxContent") {
-            let campos = std::mem::take(&mut self.campos);
-            let bloques = self.bloques(t, &[]);
-            self.campos = campos;
-            let no = |k: &str| matches!(s.atr(k), Some("f" | "false"));
-            let col = |k: &str, d| s.atr(k).and_then(|c| ooxml::tema::hex(c.split(' ').next()?)).unwrap_or(d);
-            Dibujo::Caja {
-                bloques,
-                fondo: (!no("filled")).then(|| col("fillcolor", 0xFFFFFF)),
-                borde: (!no("stroked")).then(|| (0.75, col("strokecolor", 0))),
-                margen: [3.6, 7.2, 3.6, 7.2],
-                vertical: Vertical::Arriba,
-                elipse: false,
-            }
-        } else if let Some(t) = s.hijo("textpath").and_then(|t| t.atr("string")) {
-            self.avisar("marca de agua o WordArt no visible");
-            let _ = t;
+        let es = |x: &Nodo| matches!(&*x.nombre, "shape" | "rect" | "roundrect" | "oval" | "line" | "group");
+        let s = n.hijos.iter().find(|x| es(x)).or_else(|| {
+            let mut r = None;
+            n.recorrer(&mut |x| {
+                if r.is_none() && es(x) {
+                    r = Some(x);
+                }
+            });
+            r
+        })?;
+        let estilo = EstiloVml::de(s);
+        if estilo.es("visibility", "hidden") {
             return None;
-        } else if n.es("object") {
-            self.avisar("objeto incrustado no visible");
-            Dibujo::Hueco("Objeto incrustado".into())
-        } else if s.atr("hr").is_some() {
+        }
+        if s.atr("hr").is_some() {
             return Some(Objeto { ancho: 450., alto: 2., ancla: None, dibujo: Dibujo::Linea { grosor: 1., color: 0xA0A0A0, sube: false } });
-        } else {
-            self.avisar("forma antigua no visible");
-            return None;
-        };
+        }
+        let (w, h) = (estilo.medida("width").unwrap_or(0.).max(0.), estilo.medida("height").unwrap_or(0.).max(0.));
+        let dibujo = if s.es("group") { self.grupo_vml(s, w, h) } else { self.forma_vml(s, n.es("object"))? };
         if w <= 0. || h <= 0. {
             return None;
         }
-        let ancla = (estilo.get("position") == Some(&"absolute")).then(|| {
+        let ancla = estilo.es("position", "absolute").then(|| {
             let eje = |p: &str, rel: &str, d: &str| {
-                let r = match estilo.get(rel).copied() {
+                let r = match estilo.0.get(rel).copied() {
                     Some("page") => Respecto::Pagina,
                     Some("margin") => Respecto::Margen,
                     _ => Respecto::Texto,
                 };
-                let x = match estilo.get(p).copied() {
+                let x = match estilo.0.get(p).copied() {
                     Some("center") => Donde::Alineado(0.5),
                     Some("right" | "bottom") => Donde::Alineado(1.),
                     Some("left" | "top") => Donde::Alineado(0.),
-                    _ => Donde::Desplazado(medida(d).unwrap_or(0.)),
+                    _ => Donde::Desplazado(estilo.medida(d).unwrap_or(0.)),
                 };
                 (r, x)
             };
@@ -647,11 +683,76 @@ impl Lec<'_> {
                     Some("topAndBottom") => Ajuste::ArribaAbajo,
                     _ => Ajuste::Ninguno,
                 },
-                detras: estilo.get("z-index").is_some_and(|z| z.starts_with('-')),
+                detras: estilo.0.get("z-index").is_some_and(|z| z.starts_with('-')),
                 distancia: [0., 9., 0., 9.],
             }
         });
         Some(Objeto { ancho: w, alto: h, ancla, dibujo })
+    }
+
+    /// Contenido de una forma VML, sin su tamaño.
+    fn forma_vml(&mut self, s: &Nodo, incrustado: bool) -> Option<Dibujo> {
+        let no = |k: &str| matches!(s.atr(k), Some("f" | "false"));
+        let col = |k: &str, d| s.atr(k).and_then(|c| ooxml::tema::hex(c.split(' ').next()?)).unwrap_or(d);
+        if let Some(id) = s.hijo("imagedata").and_then(|i| i.rel("id")) {
+            return Some(self.imagen(id));
+        }
+        if let Some(t) = s.buscar("txbxContent") {
+            let campos = std::mem::take(&mut self.campos);
+            let bloques = self.bloques(t, &[]);
+            self.campos = campos;
+            return Some(Dibujo::Caja {
+                bloques,
+                fondo: (!no("filled")).then(|| col("fillcolor", 0xFFFFFF)),
+                borde: (!no("stroked")).then(|| (0.75, col("strokecolor", 0))),
+                margen: [3.6, 7.2, 3.6, 7.2],
+                vertical: Vertical::Arriba,
+                elipse: s.es("oval"),
+            });
+        }
+        if s.hijo("textpath").is_some_and(|t| t.atr("string").is_some()) {
+            self.avisar("marca de agua o WordArt no visible");
+            return None;
+        }
+        if incrustado {
+            self.avisar("objeto incrustado no visible");
+            return Some(Dibujo::Hueco("Objeto incrustado".into()));
+        }
+        self.avisar("forma antigua no visible");
+        None
+    }
+
+    /// Las formas de un grupo van en las unidades de `coordsize`, no en puntos.
+    fn grupo_vml(&mut self, g: &Nodo, w: f32, h: f32) -> Dibujo {
+        let mut v = vec![];
+        self.prof += 1;
+        if self.prof > MAX_ANIDADO {
+            self.avisar("contenido demasiado anidado, no visible");
+        } else {
+            let (cw, ch) = pareja(g, "coordsize").filter(|c| c.0 > 0. && c.1 > 0.).unwrap_or((1000., 1000.));
+            let (ox, oy) = pareja(g, "coordorigin").unwrap_or((0., 0.));
+            let (ex, ey) = (w / cw, h / ch);
+            for s in &g.hijos {
+                let e = EstiloVml::de(s);
+                let m = |k: &str| e.partes(k).map_or(0., |p| p.0);
+                let l = |x: f32| if x.is_finite() { x.clamp(-4000., 4000.) } else { 0. };
+                let c = [l((m("left") - ox) * ex), l((m("top") - oy) * ey), l(m("width") * ex), l(m("height") * ey)];
+                let d = match &*s.nombre {
+                    "group" => Some(self.grupo_vml(s, c[2], c[3])),
+                    "shape" | "rect" | "roundrect" | "oval" => self.forma_vml(s, false),
+                    "line" => {
+                        self.avisar("forma antigua no visible");
+                        None
+                    }
+                    _ => None,
+                };
+                if let Some(d) = d.filter(|_| c[2] > 0. && c[3] > 0.) {
+                    v.push((c, d));
+                }
+            }
+        }
+        self.prof -= 1;
+        Dibujo::Grupo(v)
     }
 
     fn tabla(&mut self, n: &Nodo) -> Option<Tabla> {
@@ -966,6 +1067,19 @@ fn colorear(b: &mut [Bloque], c: Color) {
     }
 }
 
+/// Valor de una casilla o un desplegable; los campos de texto ya traen el suyo.
+fn control(f: &Nodo) -> Option<String> {
+    let num = |n: &Nodo, k: &str| n.hijo(k).and_then(|x| x.num::<usize>("val"));
+    if let Some(k) = f.hijo("checkBox") {
+        let si = k.hijo("checked").or(k.hijo("default")).is_some_and(|x| x.activo());
+        return Some(if si { "☒" } else { "☐" }.into());
+    }
+    let d = f.hijo("ddList")?;
+    let i = num(d, "result").or(num(d, "default")).unwrap_or(0);
+    let t = d.todos("listEntry").nth(i)?.atr("val")?.to_string();
+    Some(t)
+}
+
 fn poner(v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont) {
     if let Cont::Texto(s) = &c {
         if s.is_empty() {
@@ -1060,6 +1174,7 @@ impl Documento {
             avisos,
             prof: 0,
             en_nota: false,
+            borrado: false,
         };
         let mut d = Documento {
             pares_impares: aj.as_ref().and_then(|a| a.hijo("evenAndOddHeaders")).is_some_and(|x| x.activo()),
@@ -1161,6 +1276,41 @@ mod pruebas {
         assert_eq!(p.texto(), "abhoy");
         assert!(matches!(p.trozos.last().unwrap().cont, Cont::NumPagina));
         assert_eq!(d.avisos, ["control de cambios mostrado como aceptado"]);
+    }
+    #[test]
+    fn campo_sin_cerrar_no_oculta() {
+        let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType='{t}'/></w:r>");
+        let pag = format!("{}<w:r><w:instrText>PAGE</w:instrText></w:r>{}<w:r><w:t>7</w:t></w:r>", fc("begin"), fc("separate"));
+        let d = doc(&format!("<w:p>{pag}<w:del>{}</w:del></w:p><w:p><w:r><w:t>sigue</w:t></w:r></w:p>", fc("end")), &[]);
+        assert_eq!(par(&d, 1).texto(), "sigue");
+        let d = doc(&format!("<w:p>{pag}</w:p><w:p><w:r><w:t>sigue</w:t></w:r></w:p>"), &[]);
+        assert!(matches!(par(&d, 0).trozos[0].cont, Cont::NumPagina));
+        assert_eq!((par(&d, 1).texto(), d.avisos.len()), ("sigue".into(), 1));
+        // Un campo normal puede ocupar varios párrafos, como un índice.
+        let d = doc(&format!("<w:p>{}<w:r><w:instrText>TOC</w:instrText></w:r>{}<w:r><w:t>uno</w:t></w:r></w:p><w:p><w:r><w:t>dos</w:t></w:r>{}</w:p>", fc("begin"), fc("separate"), fc("end")), &[]);
+        assert_eq!((par(&d, 0).texto(), par(&d, 1).texto(), d.avisos.len()), ("uno".into(), "dos".into(), 0));
+    }
+    #[test]
+    fn formularios() {
+        let campo = |ff: &str, i: &str| format!("<w:r><w:fldChar w:fldCharType='begin'><w:ffData>{ff}</w:ffData></w:fldChar></w:r><w:r><w:instrText>{i}</w:instrText></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>");
+        let d = doc(
+            &format!(
+                "<w:p>{}{}{}</w:p>",
+                campo("<w:checkBox><w:default w:val='0'/><w:checked/></w:checkBox>", "FORMCHECKBOX"),
+                campo("<w:checkBox><w:default w:val='0'/></w:checkBox>", "FORMCHECKBOX"),
+                campo("<w:ddList><w:result w:val='1'/><w:listEntry w:val='A'/><w:listEntry w:val='B'/></w:ddList>", "FORMDROPDOWN")
+            ),
+            &[],
+        );
+        assert_eq!(par(&d, 0).texto(), "☒☐B");
+    }
+    #[test]
+    fn grupo_antiguo() {
+        let caja = |l: u32, t: &str| format!("<v:shape style='position:absolute;left:{l};top:0;width:2880;height:720'><v:textbox><w:txbxContent><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape>");
+        let d = doc(&format!("<w:p><w:r><w:pict><v:group style='width:288pt;height:36pt' coordsize='5760,720'>{}{}</v:group></w:pict></w:r></w:p>", caja(0, "uno"), caja(2880, "dos")), &[]);
+        let Cont::Objeto(o) = &par(&d, 0).trozos[0].cont else { panic!() };
+        let Dibujo::Grupo(v) = &o.dibujo else { panic!() };
+        assert_eq!((o.ancho, o.alto, v[0].0, v[1].0), (288., 36., [0., 0., 144., 36.], [144., 0., 144., 36.]));
     }
     #[test]
     fn alternativa_no_duplica() {
