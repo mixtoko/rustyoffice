@@ -1,6 +1,7 @@
 //! Estado de la aplicación y su interfaz, sin depender de la ventana.
 mod archivo;
 mod barra;
+mod filtro;
 mod hoja;
 mod laminas;
 mod papel;
@@ -206,6 +207,13 @@ enum Accion {
     Columnas(i8),
     Ocultar(bool, bool),
     Ordenar(bool),
+    /// Pone o quita el filtro.
+    Filtro,
+    MenuFiltro(u32),
+    FiltroMarca(Option<usize>),
+    FiltroOrdenar(bool),
+    FiltroAceptar,
+    FiltroCerrar,
     Inmovilizar,
     Suma,
     NuevaHoja,
@@ -233,6 +241,7 @@ enum Cual {
     Busca,
     Reemplazo,
     NombreHoja,
+    Filtro,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -268,6 +277,7 @@ pub struct App {
     escritos: Vec<(Cual, barra::Escrito)>,
     nombre_hoja: Option<(usize, Campo)>,
     menu: Option<barra::Menu>,
+    filtro: Option<filtro::Panel>,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -421,6 +431,7 @@ impl App {
             escritos: vec![],
             nombre_hoja: None,
             menu: None,
+            filtro: None,
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -690,6 +701,7 @@ impl App {
             self.pestanas[self.actual].vista = Vista::Error("No se puede mostrar este archivo.".into());
         }
         let mut o = vec![];
+        self.botones_filtro();
         self.sobre_hoja(&mut o, t);
         self.centro(&mut o, t);
         self.pintar_notas(&mut o, t);
@@ -724,6 +736,7 @@ impl App {
             self.rotulo(&mut o, "Suelta para abrir", aw / 2., y + (ah - y) / 2., 20., t.texto, true);
         }
         self.pintar_ayuda(&mut o, aw, t);
+        self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -1243,7 +1256,20 @@ impl App {
     }
 
     fn hacer(&mut self, a: Accion) -> Option<Orden2> {
+        if !matches!(a, Accion::FiltroMarca(_) | Accion::FiltroOrdenar(_) | Accion::FiltroAceptar) {
+            self.filtro = None;
+        }
         match a {
+            Accion::Filtro => self.alternar_filtro(),
+            Accion::MenuFiltro(c) => {
+                if self.confirmar_celda(0, 0) {
+                    self.abrir_filtro(c)
+                }
+            }
+            Accion::FiltroMarca(i) => self.marcar_filtro(i),
+            Accion::FiltroOrdenar(d) => self.ordenar_filtro(d),
+            Accion::FiltroAceptar => self.aceptar_filtro(),
+            Accion::FiltroCerrar => {}
             Accion::Pestana(i) => self.elegir(i),
             Accion::Cerrar(i) => self.pedir_cerrar(i),
             Accion::CerrarActual => self.pedir_cerrar(self.actual),
@@ -1357,6 +1383,7 @@ impl App {
             Cual::Celda | Cual::Formula => self.pestanas.get_mut(self.actual)?.celda.as_mut().map(|c| &mut c.campo),
             Cual::Busca => self.busca.as_mut(),
             Cual::Reemplazo => self.reemplazo.as_mut(),
+            Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
         }
     }
@@ -1629,6 +1656,10 @@ impl App {
         if self.pregunta.is_some() || self.menu.is_some() {
             return;
         }
+        if let Some(p) = &mut self.filtro {
+            p.rodar(dy);
+            return;
+        }
         if m.ctrl {
             if dy != 0. {
                 self.zoom(if dy < 0. { 1 } else { -1 });
@@ -1653,7 +1684,10 @@ impl App {
         if self.menu.is_some() || self.pregunta.is_some() {
             return;
         }
-        if let Some((_, c)) = &mut self.nombre_hoja {
+        if let Some(p) = &mut self.filtro {
+            p.campo.insertar(&linea());
+            p.desde = 0;
+        } else if let Some((_, c)) = &mut self.nombre_hoja {
             c.insertar(&linea());
         } else if self.editando() {
             self.escribir_en_celda(&s.replace('\r', ""));
@@ -1694,6 +1728,9 @@ impl App {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
         }
+        if self.filtro.is_some() {
+            return self.tecla_filtro(k, m, texto);
+        }
         if let Some((_, c)) = &mut self.nombre_hoja {
             match k {
                 Tecla::Intro | Tecla::Tab => self.confirmar_nombre(),
@@ -1715,6 +1752,7 @@ impl App {
                 Tecla::Letra('q') => return self.salir(),
                 Tecla::Letra('w') if self.pestanas.is_empty() => return Some(Orden2::Salir),
                 Tecla::Letra('w') => Accion::CerrarActual,
+                Tecla::Letra('l') if m.mayus && matches!(self.vista(), Some(Vista::Hoja(_))) => Accion::Filtro,
                 Tecla::Letra('f') => Accion::Buscar,
                 Tecla::Letra('h' | 'l') => {
                     self.hacer(Accion::Buscar);

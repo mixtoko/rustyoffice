@@ -36,7 +36,7 @@ impl App {
         }
     }
     /// Ejecuta un cambio en el libro y pone al día lo que se ve.
-    fn editar<T>(&mut self, f: impl FnOnce(&mut Editor, &mut VistaHoja) -> Result<T, String>) -> Option<T> {
+    pub(super) fn editar<T>(&mut self, f: impl FnOnce(&mut Editor, &mut VistaHoja) -> Result<T, String>) -> Option<T> {
         if !self.poder_editar() {
             return None;
         }
@@ -83,7 +83,7 @@ impl App {
             v.marcas.push((Rango { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) }, 0xE8710A));
         }
     }
-    fn activa(&mut self) -> Option<(usize, Rango, (u32, u32))> {
+    pub(super) fn activa(&mut self) -> Option<(usize, Rango, (u32, u32))> {
         let v = self.vista_hoja()?;
         let (r, a) = v.seleccion()?;
         // La celda de una combinada es su esquina.
@@ -718,6 +718,7 @@ impl App {
         if !r.contiene(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_FILAS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
             vh.pulsar(x, y, false);
         }
+        let filtrada = vh.hoja().is_some_and(|h| h.filtro.is_some());
         let fijas = vh.hoja().is_some_and(|h| h.fijas != (0, 0));
         v.extend([op("Pegar solo valores", "Ctrl+Mayús+V", Accion::PegarValores), op("Borrar contenido", "Supr", Accion::Borrar), op("Quitar formato", "", Accion::QuitarFormato), raya()]);
         if c.is_some() || f.is_some() && c.is_none() {
@@ -736,6 +737,7 @@ impl App {
         v.extend([
             op("Ordenar de menor a mayor", "", Accion::Ordenar(false)),
             op("Ordenar de mayor a menor", "", Accion::Ordenar(true)),
+            op(if filtrada { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Accion::Filtro),
             op("Combinar o separar celdas", "", Accion::Combinar),
             op("Alinear arriba", "", Accion::AlinV(0)),
             op("Centrar en vertical", "", Accion::AlinV(1)),
@@ -847,15 +849,16 @@ fn fijar(t: &str, cur: usize) -> Option<(String, usize, usize)> {
     Some((format!("{}{n}{}", &t[..a], &t[b..]), a, a + n.len()))
 }
 /// Bloque de celdas con datos alrededor de una, sin su cabecera si la parece tener.
-fn bloque(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
+pub(super) fn bloque_entero(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
     let mut r = Rango::una(f, c);
     let hay = |r: Rango| h.en_rango(r).any(|x| x.1.tipo != Tipo::Vacia);
+    // Las filas de una vez: mirar una columna cuesta tanto como filas haya.
     loop {
         let a = r;
-        if r.f0 > 0 && hay(Rango { f0: r.f0 - 1, f1: r.f0 - 1, ..r }) {
+        while r.f0 > 0 && hay(Rango { f0: r.f0 - 1, f1: r.f0 - 1, ..r }) {
             r.f0 -= 1;
         }
-        if r.f1 + 1 < MAX_FILAS && hay(Rango { f0: r.f1 + 1, f1: r.f1 + 1, ..r }) {
+        while r.f1 + 1 < MAX_FILAS && hay(Rango { f0: r.f1 + 1, f1: r.f1 + 1, ..r }) {
             r.f1 += 1;
         }
         if r.c0 > 0 && hay(Rango { c0: r.c0 - 1, c1: r.c0 - 1, ..r }) {
@@ -868,6 +871,11 @@ fn bloque(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
             break;
         }
     }
+    r
+}
+/// Lo mismo sin la fila de títulos.
+fn bloque(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
+    let r = bloque_entero(h, f, c);
     let tipo = |f: u32, c: u32| h.celda(f, c).map_or(Tipo::Vacia, |x| x.tipo);
     let texto = |t: Tipo| matches!(t, Tipo::Compartido | Tipo::Propio);
     let cabecera = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| texto(tipo(r.f0, c))) && (r.c0..=r.c1).any(|c| !texto(tipo(r.f0 + 1, c)));
