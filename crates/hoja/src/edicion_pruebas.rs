@@ -300,3 +300,15 @@ fn al_azar() {
         assert_eq!(todo(&guardado(&mut e, &l)), fin);
     }
 }
+#[test]
+fn comentarios_antiguos_y_modernos() {
+    let mut q = crate::nuevo::plantilla("H");
+    let rel = |t: &str| format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{t}");
+    q.poner("xl/worksheets/_rels/sheet1.xml.rels", format!("<Relationships><Relationship Id='a' Type='{}' Target='../c.xml'/><Relationship Id='b' Type='{}' Target='../t.xml'/></Relationships>", rel("comments"), rel("threadedComment")).into_bytes());
+    q.poner("xl/c.xml", "<comments><authors><author>Ana</author></authors><commentList><comment ref='B2' authorId='0'><text><r><t>Mira</t></r></text></comment><comment ref='C3' authorId='0'><text><t>relleno</t></text></comment></commentList></comments>".into());
+    q.poner("xl/t.xml", "<ThreadedComments><threadedComment ref='C3' personId='1'><text>Hola</text></threadedComment><threadedComment ref='C3'><text>Adiós</text></threadedComment></ThreadedComments>".into());
+    q.poner("xl/persons/person.xml", "<personList><person id='1' displayName='Eva'/></personList>".into());
+    let (l, _) = abrir(&q.escribir().unwrap());
+    let v: Vec<(&(u32, u32), &str)> = l.hojas[0].comentarios.iter().map(|c| (c.0, c.1.as_str())).collect();
+    assert_eq!(v, [(&(1, 1), "Ana:\nMira"), (&(2, 2), "Eva:\nHola\n\nAdiós")]);
+}
