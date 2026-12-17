@@ -40,27 +40,34 @@ fn separador(s: &str) -> u8 {
     }
     let cuenta = |c: u8| {
         let mut q = false;
-        let (mut v, mut n) = (vec![], 0usize);
+        let (mut v, mut n, mut largo) = (vec![], 0usize, 0);
         for b in s.bytes().take(64 * 1024) {
+            largo += !matches!(b, b'\n' | b'\r') as usize;
             match b {
                 b'"' => q = !q,
                 b'\n' if !q => {
-                    v.push(n);
-                    n = 0;
+                    if largo > 0 {
+                        v.push(n);
+                    }
+                    (n, largo) = (0, 0);
                 }
                 x if x == c && !q => n += 1,
                 _ => {}
             }
         }
-        if v.is_empty() || n > 0 {
+        if v.is_empty() || largo > 0 && s.len() <= 64 * 1024 {
             v.push(n);
         }
         v.truncate(20);
         let min = *v.iter().min().unwrap_or(&0);
-        (min, v.iter().sum::<usize>())
+        (min, v.iter().sum::<usize>(), v.iter().all(|x| *x == min))
     };
+    // Con coma decimal hay tantas comas como cifras: un `;` constante manda.
+    if matches!(cuenta(b';'), (1.., _, true)) {
+        return b';';
+    }
     *[b';', b'\t', b',', b'|'].iter().max_by_key(|c| {
-        let (m, t) = cuenta(**c);
+        let (m, t, _) = cuenta(**c);
         (m, t, **c == b';')
     }).unwrap_or(&b',')
 }
@@ -171,6 +178,15 @@ mod pruebas {
     use super::*;
     fn v(l: &Libro, f: u32, c: u32) -> String {
         l.visible(&l.hojas[0], f, c)
+    }
+    #[test]
+    fn coma_decimal() {
+        assert_eq!(separador("1,5;2,5;3,5\n4,5;5,5;6,5\n"), b';');
+        assert_eq!(separador("1,5;2,5;3,5"), b';');
+        assert_eq!(separador("a,b,c\n\"x;y\",2,3\n"), b',');
+        assert_eq!(separador("a;b\n\n1;2\n"), b';');
+        assert_eq!(separador(&"1,25;2,25;3\n".repeat(20_000)), b';');
+        assert_eq!(separador("a\tb\n1,2\t3\n"), b'\t');
     }
     #[test]
     fn separadores_y_comillas() {

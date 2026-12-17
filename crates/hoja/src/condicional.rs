@@ -202,7 +202,7 @@ pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
             r.rangos.iter().map(|g| g.f0).min().unwrap_or(0),
             r.rangos.iter().map(|g| g.c0).min().unwrap_or(0),
         );
-        let x = Ctx { libro: l, hoja: h, celda: (f, c), base };
+        let x = Ctx { libro: l, hoja: h, celda: (f, c), base, cuenta: Default::default() };
         let v = valor_celda(l, h, f, c);
         let num = if let Valor::Num(n) = v { Some(n) } else { None };
         let cumple = match &r.clase {
