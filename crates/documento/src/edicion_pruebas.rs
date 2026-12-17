@@ -1,0 +1,276 @@
+use crate::edicion::*;
+use crate::*;
+use ooxml::Paquete;
+
+fn con(cuerpo: &str) -> Editor {
+    let mut q = crate::nuevo::plantilla();
+    q.poner("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{cuerpo}<w:sectPr/></w:body></w:document>").into_bytes());
+    Editor::nuevo(q.escribir().unwrap()).unwrap()
+}
+fn textos(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    for s in &e.doc.secciones {
+        parrafos(&s.bloques, &mut |p| v.push(p.logico()));
+    }
+    v
+}
+fn xml(e: &mut Editor) -> String {
+    let b = e.bytes().unwrap();
+    String::from_utf8(Paquete::de_bytes(b).unwrap().parte("word/document.xml").unwrap().to_vec()).unwrap()
+}
+fn en(e: &Editor, p: usize, i: u32) -> Sitio {
+    let mut s = e.inicio();
+    for _ in 0..p {
+        s.p = e.vecino(s.p, 1).unwrap();
+    }
+    Sitio { i, ..s }
+}
+fn p(s: &str) -> String {
+    format!("<w:p><w:r><w:t>{s}</w:t></w:r></w:p>")
+}
+
+#[test]
+fn escribir_borrar_y_deshacer() {
+    let mut e = Editor::en_blanco();
+    let mut s = (e.inicio(), e.inicio());
+    for c in ["H", "o", "l", "a", " ", "ñ"] {
+        s = e.escribir(s, c, &[]).unwrap();
+    }
+    assert_eq!(textos(&e), ["Hola ñ"]);
+    s = e.partir(s).unwrap();
+    s = e.escribir(s, "a\tb\nc", &[]).unwrap();
+    assert_eq!(textos(&e), ["Hola ñ", "a\tb\nc"]);
+    s = e.borrar_junto(s.1, -1, false).unwrap();
+    s = e.borrar_junto(s.1, -1, false).unwrap();
+    assert_eq!(textos(&e)[1], "a\tb");
+    s = e.borrar_junto(Sitio { i: 0, ..s.1 }, -1, false).unwrap();
+    assert_eq!(textos(&e), ["Hola ña\tb"]);
+    assert_eq!(s.1.i, 7);
+    let x = xml(&mut e);
+    assert!(x.contains("<w:tab/>") && x.contains("xml:space") == x.contains("Hola ñ<") && e.cambiado());
+    while e.deshacer(false).is_some() {}
+    assert_eq!(textos(&e), [""]);
+    assert!(!e.cambiado());
+    while e.deshacer(true).is_some() {}
+    assert_eq!(textos(&e), ["Hola ña\tb"]);
+    // Las seis primeras letras son un solo paso.
+    let mut n = 0;
+    while e.deshacer(false).is_some() {
+        n += 1;
+    }
+    assert!(n <= 6, "{n}");
+}
+
+#[test]
+fn formato_parte_tiradas() {
+    let mut e = con(&p("uno dos tres"));
+    let s = (en(&e, 0, 4), en(&e, 0, 7));
+    e.formatear(s, &[FormatoC::Negrita(true), FormatoC::Color(Some(0xFF0000)), FormatoC::Tam(20.)]).unwrap();
+    assert_eq!(textos(&e), ["uno dos tres"]);
+    let q = e.parrafo(s.0.p).unwrap();
+    let v: Vec<_> = q.trozos.iter().map(|t| (matches!(&t.cont, Cont::Texto(x) if x == "dos"), t.prop.negrita, t.prop.tam)).collect();
+    assert_eq!(v, [(false, false, 11.), (true, true, 20.), (false, false, 11.)]);
+    // Lo que se escribe detrás hereda, y quitarlo no deja rastro en el resto.
+    let t = e.escribir((s.1, s.1), "X", &[]).unwrap();
+    assert!(e.parrafo(s.0.p).unwrap().trozos.iter().any(|t| matches!(&t.cont, Cont::Texto(x) if x == "dosX")));
+    e.escribir(t, "Y", &[FormatoC::Negrita(false)]).unwrap();
+    assert!(e.parrafo(s.0.p).unwrap().trozos.iter().any(|t| matches!(&t.cont, Cont::Texto(x) if x == "Y") && !t.prop.negrita));
+    xml(&mut e);
+}
+
+#[test]
+fn no_se_pierde_nada() {
+    let raro = "<w:p w:rsidR=\"00AA\"><w:pPr><w:jc w:val=\"center\"/><w:cosaRara w:val=\"7\"/></w:pPr><w:bookmarkStart w:id=\"1\" w:name=\"aqui\"/><w:r><w:t>antes </w:t></w:r><w:hyperlink r:id=\"rId9\"><w:r><w:t>enlace</w:t></w:r></w:hyperlink><w:bookmarkEnd w:id=\"1\"/><w:r><w:t> después</w:t></w:r></w:p>";
+    let mut e = con(raro);
+    // Al final de un enlace se escribe fuera.
+    e.escribir((en(&e, 0, 12), en(&e, 0, 12)), "!", &[]).unwrap();
+    let x = xml(&mut e);
+    assert!(x.contains("cosaRara") && x.contains("aqui") && x.contains("00AA") && x.contains("<w:t>enlace</w:t>"), "{x}");
+    assert_eq!(textos(&e), ["antes enlace! después"]);
+    let s = e.partir((en(&e, 0, 8), en(&e, 0, 8))).unwrap();
+    assert_eq!(textos(&e), ["antes en", "lace! después"]);
+    assert_eq!(s.1, en(&e, 1, 0));
+    let x = xml(&mut e);
+    assert_eq!(x.matches("w:hyperlink r:id").count(), 2);
+    assert_eq!(x.matches("bookmarkStart").count(), 1);
+    e.borrar((en(&e, 0, 6), en(&e, 1, 4))).unwrap();
+    assert_eq!(textos(&e), ["antes ! después"]);
+    assert!(!xml(&mut e).contains("hyperlink"));
+}
+
+#[test]
+fn secciones_y_tablas() {
+    let t = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"100\"/><w:gridCol w:w=\"100\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+    let mut e = con(&format!("<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>primera</w:t></w:r></w:p>{}{t}{}", p("medio"), p("fin")));
+    assert_eq!(e.doc.secciones.len(), 2);
+    e.partir((en(&e, 0, 3), en(&e, 0, 3))).unwrap();
+    assert_eq!((e.doc.secciones.len(), textos(&e)[..2].join("|")), (2, "pri|mera".into()));
+    // Borrar cruzando la tabla entera se la lleva; entre celdas solo vacía.
+    let (a, b) = (en(&e, 3, 0), en(&e, 4, 1));
+    e.borrar((a, b)).unwrap();
+    assert_eq!(textos(&e), ["pri", "mera", "medio", "", "", "fin"]);
+    e.deshacer(false);
+    let c = en(&e, 3, 1);
+    e.tabla(c, false, false).unwrap();
+    e.tabla(c, true, false).unwrap();
+    assert_eq!(textos(&e), ["pri", "mera", "medio", "a", "", "b", "", "", "", "fin"]);
+    e.tabla(c, true, true).unwrap();
+    e.tabla(en(&e, 4, 0), false, true).unwrap();
+    assert_eq!(textos(&e).len(), 6);
+    xml(&mut e);
+    // Retroceso detrás de una tabla no la rompe.
+    let f = en(&e, 5, 0);
+    assert_eq!(e.borrar_junto(f, -1, false).unwrap().1, f);
+    e.borrar((en(&e, 2, 2), f)).unwrap();
+    assert_eq!(textos(&e), ["pri", "mera", "mefin"]);
+    xml(&mut e);
+}
+
+#[test]
+fn listas_estilos_y_tablas_nuevas() {
+    let mut e = Editor::en_blanco();
+    let s = (e.inicio(), e.inicio());
+    let s = e.escribir(s, "Título", &[]).unwrap();
+    let k = e.estilos().into_iter().find(|x| x.1 == "Título 1").unwrap().0;
+    let s = e.parrafos_con(s, &FormatoP::Estilo(k)).unwrap();
+    assert_eq!(e.parrafo(s.1.p).unwrap().fin.tam, 18.);
+    let s = e.partir(s).unwrap();
+    assert_eq!(e.parrafo(s.1.p).unwrap().fin.tam, 11.);
+    let s = e.escribir(s, "uno", &[]).unwrap();
+    let s = e.parrafos_con(s, &FormatoP::Lista(Some(true))).unwrap();
+    let s = e.partir(s).unwrap();
+    let s = e.escribir(s, "dos", &[]).unwrap();
+    assert_eq!(e.parrafo(s.1.p).unwrap().marca.as_ref().unwrap().texto, "2.");
+    let s = e.parrafos_con(s, &FormatoP::Nivel(1)).unwrap();
+    assert_eq!(e.parrafo(s.1.p).unwrap().marca.as_ref().unwrap().texto, "a.");
+    let s = e.partir(s).unwrap();
+    let s = e.partir(s).unwrap();
+    assert!(e.parrafo(s.1.p).unwrap().marca.is_none());
+    let s = e.parrafos_con(s, &FormatoP::Alin(Alin::Centro)).unwrap();
+    let s = e.insertar_tabla(s, 2, 3).unwrap();
+    assert!(e.en_tabla(s.1.p));
+    let s = e.escribir(s, "celda", &[]).unwrap();
+    let s = e.insertar_imagen(s, b"\x89PNG\r\n\x1a\nnada".to_vec(), "png", 100, 50).unwrap();
+    assert_eq!(e.logico(s.1.p), "celda\u{1}");
+    let b = e.bytes().unwrap();
+    let mut f = Editor::nuevo(b).unwrap();
+    assert_eq!(textos(&f), textos(&e));
+    assert!(f.estilos().iter().any(|x| x.1 == "Título 1" && !x.0.starts_with('+')));
+    f.quitar_tabla(en(&f, 5, 0)).unwrap();
+    xml(&mut f);
+}
+
+#[test]
+fn pegar_y_reemplazar() {
+    let mut e = con(&format!("{}{}", p("Casa casa"), p("otra <w:b/>").replace("<w:b/>", "CASA")));
+    let s = e.pegar_texto((en(&e, 0, 4), en(&e, 0, 4)), "1\r\n2\n3").unwrap();
+    assert_eq!(textos(&e), ["Casa1", "2", "3 casa", "otra CASA"]);
+    assert_eq!(s.1, en(&e, 2, 1));
+    let (n, _) = e.reemplazar("casa", "piso", None, s).unwrap();
+    assert_eq!((n, textos(&e).join("|")), (3, "piso1|2|3 piso|otra piso".into()));
+    let r = e.copiar((en(&e, 0, 4), en(&e, 2, 1))).unwrap();
+    let s = e.pegar((en(&e, 3, 5), en(&e, 3, 5)), &r).unwrap();
+    assert_eq!(textos(&e).join("|"), "piso1|2|3 piso|otra 1|2|3piso");
+    assert_eq!(s.1, en(&e, 5, 1));
+    let r = e.copiar((en(&e, 0, 0), en(&e, 0, 2))).unwrap();
+    let s = e.pegar((en(&e, 4, 1), en(&e, 4, 1)), &r).unwrap();
+    assert_eq!((textos(&e)[4].as_str(), s.1.i), ("2pi", 3));
+    xml(&mut e);
+}
+
+#[test]
+fn saltos_de_palabra() {
+    assert_eq!(saltar("hola mundo", 10, -1, true), 5);
+    assert_eq!(saltar("hola mundo", 0, 1, true), 5);
+    assert_eq!(saltar("e\u{301}a", 0, 1, false), 3);
+    assert_eq!(saltar("ae\u{301}", 4, -1, false), 1);
+    assert_eq!(buscar_en("ÁRBOL árbol", "árbol"), [(0, 6), (7, 13)]);
+}
+
+/// Ediciones al azar: el texto sale como en un modelo simple, se puede deshacer todo y se guarda bien.
+#[test]
+fn azar() {
+    let trozos = ["<w:r><w:t>hola </w:t></w:r>", "<w:hyperlink r:id=\"x\"><w:r><w:rPr><w:b/></w:rPr><w:t>enlace ñ</w:t></w:r></w:hyperlink>", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/></w:r>", "<w:ins w:id=\"1\"><w:r><w:t>nuevo</w:t></w:r></w:ins>", "<w:sdt><w:sdtPr><w:id w:val=\"5\"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt>", "<w:r><w:t></w:t></w:r>"];
+    for semilla in 1..200u64 {
+        let mut x = semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut r = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n.max(1) as u64) as usize
+        };
+        let cuerpo: String = (0..4).map(|_| format!("<w:p>{}</w:p>", (0..r(5)).map(|_| trozos[r(6)]).collect::<String>())).collect();
+        let mut e = con(&cuerpo);
+        let inicial = textos(&e);
+        let mut hist = vec![];
+        for _ in 0..40 {
+            let t = textos(&e);
+            let mut sitio = || {
+                let p = r(t.len());
+                let c: Vec<usize> = t[p].char_indices().map(|c| c.0).chain([t[p].len()]).collect();
+                (p, c[r(c.len())])
+            };
+            let (mut a, mut b) = (sitio(), sitio());
+            if b < a {
+                std::mem::swap(&mut a, &mut b);
+            }
+            let s = (en(&e, a.0, a.1 as u32), en(&e, b.0, b.1 as u32));
+            let mut quiero = t.clone();
+            let nuevo = ["Z", "q w", "t\tu", "ñ\n"][r(4)];
+            let cola = quiero[b.0][b.1..].to_string();
+            quiero[a.0].truncate(a.1);
+            quiero.drain(a.0 + 1..=b.0);
+            let op = r(6);
+            let d = match op {
+                0 => {
+                    quiero[a.0] += &cola;
+                    e.borrar(s)
+                }
+                1 => {
+                    quiero.insert(a.0 + 1, cola);
+                    e.partir(s)
+                }
+                2 => {
+                    quiero = t.clone();
+                    e.formatear(s, &[FormatoC::Cursiva(true)])
+                }
+                3 => {
+                    let z = &mut quiero[a.0];
+                    *z += "uno";
+                    quiero.insert(a.0 + 1, format!("dos{cola}"));
+                    e.pegar_texto(s, "uno\ndos")
+                }
+                4 => {
+                    quiero = t.clone();
+                    let c = e.copiar(s).unwrap();
+                    let v: Vec<String> = if a.0 == b.0 { vec![t[a.0][a.1..b.1].into()] } else { (a.0..=b.0).map(|k| if k == a.0 { t[k][a.1..].into() } else if k == b.0 { t[k][..b.1].into() } else { t[k].clone() }).collect() };
+                    let w = &mut quiero[a.0];
+                    let resto = w.split_off(a.1);
+                    let n = v.len();
+                    *w += &v[0];
+                    for (k, l) in v.into_iter().enumerate().skip(1) {
+                        quiero.insert(a.0 + k, l);
+                    }
+                    quiero[a.0 + n - 1] += &resto;
+                    e.pegar((s.0, s.0), &c)
+                }
+                _ => {
+                    quiero[a.0] += &format!("{nuevo}{cola}");
+                    e.escribir(s, nuevo, if op == 5 { &[] } else { &[FormatoC::Negrita(true)] })
+                }
+            };
+            let d = d.unwrap_or_else(|m| panic!("{semilla} op {op}: {m}"));
+            assert_eq!(textos(&e), quiero, "semilla {semilla} op {op} {a:?} {b:?}");
+            assert!(e.existe(d.1));
+            hist.push(quiero);
+            if r(8) == 0 {
+                e.bytes().unwrap();
+            }
+        }
+        e.bytes().unwrap();
+        while e.deshacer(false).is_some() {}
+        assert_eq!(textos(&e), inicial, "semilla {semilla}");
+        while e.deshacer(true).is_some() {}
+        assert_eq!(&textos(&e), hist.last().unwrap());
+    }
+}

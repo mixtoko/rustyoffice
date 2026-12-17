@@ -7,6 +7,8 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 const EMU: f32 = 12700.;
+/// Imágenes ya leídas, por parte.
+pub type Imagenes = HashMap<String, Option<Arc<Vec<u8>>>>;
 const MAX_ANIDADO: usize = 40;
 
 #[derive(PartialEq)]
@@ -73,12 +75,14 @@ struct Lec<'a> {
     cuenta_notas: [i64; 2],
     formato_notas: [String; 2],
     marca_nota: Option<String>,
-    imagenes: HashMap<String, Option<Arc<Vec<u8>>>>,
+    imagenes: Imagenes,
     avisos: BTreeSet<String>,
     prof: usize,
     en_nota: bool,
     /// Dentro de texto borrado: solo cuentan los límites de los campos.
     borrado: bool,
+    /// Del párrafo que se lee.
+    fuentes: Vec<Fuente>,
 }
 
 fn emu(n: &Nodo, k: &str) -> f32 {
@@ -178,10 +182,19 @@ impl Lec<'_> {
         }
         let mut s = String::new();
         texto(n, &mut s);
-        poner(v, prop, Cont::Texto(s));
+        self.pon(v, prop, Cont::Texto(s), 0, false);
     }
 
+    /// Añade contenido y apunta de qué elemento sale.
+    fn pon(&mut self, v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont, id: u32, texto: bool) {
+        let largo = c.largo() as u32;
+        if largo > 0 {
+            self.fuentes.push(Fuente { id, largo, texto });
+        }
+        poner(v, p, c);
+    }
     fn parrafo(&mut self, n: &Nodo, est: &[&Nodo]) -> Parrafo {
+        let antes = std::mem::take(&mut self.fuentes);
         let vacio = Nodo::default();
         let pp = n.hijo("pPr").unwrap_or(&vacio);
         let id = pp.hijo("pStyle").and_then(|s| s.atr("val"));
@@ -236,12 +249,15 @@ impl Lec<'_> {
             self.avisar("campo sin cerrar: puede faltar o sobrar texto");
             let c = Arc::new(base.clone());
             match k.map_or(TipoCampo::Otro, |k| tipo_campo(&k.instr)) {
-                TipoCampo::Pagina => poner(&mut trozos, &c, Cont::NumPagina),
-                TipoCampo::Paginas => poner(&mut trozos, &c, Cont::NumPaginas),
+                TipoCampo::Pagina => self.pon(&mut trozos, &c, Cont::NumPagina, 0, false),
+                TipoCampo::Paginas => self.pon(&mut trozos, &c, Cont::NumPaginas, 0, false),
                 TipoCampo::Otro => {}
             }
         }
-        Parrafo { prop: p, trozos, fin: fin.into(), marca }
+        let fuentes = std::mem::replace(&mut self.fuentes, antes);
+        // Solo hacen falta para editar.
+        let fuentes = if n.id == 0 { vec![] } else { fuentes };
+        Parrafo { prop: p, trozos, fin: fin.into(), marca, id: n.id, fuentes }
     }
 
     fn contenido(&mut self, n: &Nodo, base: &PropC, enlace: Option<&Arc<str>>, v: &mut Vec<Trozo>) {
@@ -294,7 +310,7 @@ impl Lec<'_> {
                             if let Some(r) = x.buscar("rPr") {
                                 self.e.aplicar_c(&mut c, r);
                             }
-                            poner(v, &c.into(), if t == TipoCampo::Pagina { Cont::NumPagina } else { Cont::NumPaginas });
+                            self.pon(v, &c.into(), if t == TipoCampo::Pagina { Cont::NumPagina } else { Cont::NumPaginas }, 0, false);
                         }
                     }
                 }
@@ -337,11 +353,11 @@ impl Lec<'_> {
                             let dentro = self.campos.iter().all(|k| k.resultado && k.tipo == TipoCampo::Otro);
                             match tipo_campo(&k.instr) {
                                 _ if self.borrado || c.oculto => {}
-                                TipoCampo::Pagina if dentro => poner(v, c, Cont::NumPagina),
-                                TipoCampo::Paginas if dentro => poner(v, c, Cont::NumPaginas),
+                                TipoCampo::Pagina if dentro => self.pon(v, c, Cont::NumPagina, 0, false),
+                                TipoCampo::Paginas if dentro => self.pon(v, c, Cont::NumPaginas, 0, false),
                                 TipoCampo::Otro if dentro => {
                                     if let Some(t) = k.control {
-                                        poner(v, c, Cont::Texto(t));
+                                        self.pon(v, c, Cont::Texto(t), 0, false);
                                     }
                                 }
                                 _ => {}
@@ -358,40 +374,40 @@ impl Lec<'_> {
                 // Dentro de las instrucciones de un campo, o del resultado de uno que se recalcula.
                 _ if self.campos.iter().any(|k| !k.resultado || k.tipo != TipoCampo::Otro) => {}
                 _ if c.oculto || self.borrado => {}
-                "t" => poner(v, c, Cont::Texto(x.texto.clone())),
-                "tab" | "ptab" => poner(v, c, Cont::Tab),
+                "t" => self.pon(v, c, Cont::Texto(x.texto.clone()), x.id, true),
+                "tab" | "ptab" => self.pon(v, c, Cont::Tab, x.id, false),
                 "br" => {
                     let k = match x.atr("type") {
                         Some("page") => Cont::SaltoPagina,
                         Some("column") => Cont::SaltoColumna,
                         _ => Cont::SaltoLinea,
                     };
-                    poner(v, c, k)
+                    self.pon(v, c, k, x.id, false)
                 }
-                "cr" => poner(v, c, Cont::SaltoLinea),
-                "noBreakHyphen" => poner(v, c, Cont::Texto("\u{2011}".into())),
+                "cr" => self.pon(v, c, Cont::SaltoLinea, x.id, false),
+                "noBreakHyphen" => self.pon(v, c, Cont::Texto("\u{2011}".into()), x.id, false),
                 "softHyphen" => {}
                 "sym" => {
                     let k = x.atr("char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32);
                     if let Some(k) = k {
                         let k = if (k as u32) < 0x100 { char::from_u32(0xF000 + k as u32).unwrap_or(k) } else { k };
-                        poner(v, c, Cont::Texto(simbolo(k).into()));
+                        self.pon(v, c, Cont::Texto(simbolo(k).into()), x.id, false);
                     }
                 }
                 "footnoteReference" | "endnoteReference" => {
                     if let Some(i) = x.atr("id") {
-                        self.nota(x.es("endnoteReference"), i.to_string(), c, v, matches!(x.atr("customMarkFollows"), Some("1" | "true" | "on")));
+                        self.nota(x.es("endnoteReference"), i.to_string(), c, v, matches!(x.atr("customMarkFollows"), Some("1" | "true" | "on")), x.id);
                     }
                 }
                 "footnoteRef" | "endnoteRef" => {
                     if let Some(m) = self.marca_nota.clone() {
-                        poner(v, c, Cont::Texto(m));
+                        self.pon(v, c, Cont::Texto(m), 0, false);
                     }
                 }
                 "drawing" => {
                     for a in &x.hijos {
                         if let Some(o) = self.dibujo(a) {
-                            poner(v, c, Cont::Objeto(o.into()));
+                            self.pon(v, c, Cont::Objeto(o.into()), x.id, false);
                         }
                     }
                 }
@@ -403,7 +419,7 @@ impl Lec<'_> {
                 }
                 "pict" | "object" => {
                     if let Some(o) = self.vml(x) {
-                        poner(v, c, Cont::Objeto(o.into()));
+                        self.pon(v, c, Cont::Objeto(o.into()), x.id, false);
                     }
                 }
                 "ruby" => {
@@ -416,7 +432,7 @@ impl Lec<'_> {
         }
     }
 
-    fn nota(&mut self, fin: bool, id: String, c: &Arc<PropC>, v: &mut Vec<Trozo>, marca_propia: bool) {
+    fn nota(&mut self, fin: bool, id: String, c: &Arc<PropC>, v: &mut Vec<Trozo>, marca_propia: bool, nodo: u32) {
         if self.en_nota {
             return;
         }
@@ -438,7 +454,7 @@ impl Lec<'_> {
         self.campos = campos;
         self.rels = rels;
         self.notas.push(Nota { marca, bloques, final_: fin });
-        poner(v, c, Cont::Nota(self.notas.len() - 1));
+        self.pon(v, c, Cont::Nota(self.notas.len() - 1), nodo, false);
     }
 
     fn imagen(&mut self, id: &str) -> Dibujo {
@@ -1115,8 +1131,12 @@ impl Documento {
         let mut q = Paquete::abrir(p)?;
         let parte = q.principal()?;
         let n = q.xml(&parte)?;
+        Self::leer(&mut q, &parte, &n, &mut HashMap::new())
+    }
+    /// Lee el documento a partir de su contenido ya analizado. Las imágenes se reutilizan.
+    pub fn leer(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes) -> Result<Documento, Error> {
         let cuerpo = n.hijo("body").filter(|_| n.es("document")).ok_or_else(|| Error::Danado("no es un documento de Word".into()))?;
-        let rels = q.relaciones(&parte);
+        let rels = q.relaciones(parte);
         let tema = q.tema(&rels);
         let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
         let mut avisos = BTreeSet::new();
@@ -1128,13 +1148,13 @@ impl Documento {
             }
             x.ok()
         };
-        let est = leer(&mut q, "styles", "los estilos");
-        let num = leer(&mut q, "numbering", "las listas");
-        let aj = leer(&mut q, "settings", "los ajustes");
+        let est = leer(q, "styles", "los estilos");
+        let num = leer(q, "numbering", "las listas");
+        let aj = leer(q, "settings", "los ajustes");
         let mut origen = HashMap::new();
         let mut rels_notas = [HashMap::new(), HashMap::new()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
-            let Some(x) = leer(&mut q, t, "las notas") else { continue };
+            let Some(x) = leer(q, t, "las notas") else { continue };
             rels_notas[i] = de(t).map(|p| q.relaciones(&p)).unwrap_or_default();
             for k in x.hijos {
                 if let Some(id) = k.atr("id").filter(|_| k.atr("type").is_none_or(|t| t == "normal")) {
@@ -1159,7 +1179,7 @@ impl Documento {
                 .to_string()
         };
         let mut l = Lec {
-            q: &mut q,
+            q,
             e,
             n: num,
             rels,
@@ -1170,11 +1190,12 @@ impl Documento {
             cuenta_notas: [0; 2],
             formato_notas: [fmt("footnotePr", "decimal"), fmt("endnotePr", "lowerRoman")],
             marca_nota: None,
-            imagenes: HashMap::new(),
+            imagenes: std::mem::take(imagenes),
             avisos,
             prof: 0,
             en_nota: false,
             borrado: false,
+            fuentes: vec![],
         };
         let mut d = Documento {
             pares_impares: aj.as_ref().and_then(|a| a.hijo("evenAndOddHeaders")).is_some_and(|x| x.activo()),
@@ -1208,6 +1229,7 @@ impl Documento {
             s.bloques = bloques;
             d.secciones.push(s);
         }
+        *imagenes = l.imagenes;
         d.notas = l.notas;
         d.avisos = l.avisos.into_iter().collect();
         Ok(d)

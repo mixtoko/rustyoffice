@@ -267,7 +267,7 @@ impl<'a> Motor<'a> {
         let mut i = 0;
         let mut ls: Vec<Linea> = vec![];
         loop {
-            let (l, j) = if at.is_empty() { (self.linea_vacia(p), 1) } else { self.linea(p, &mut at, i, 0., w, w) };
+            let (l, j) = if at.is_empty() { (self.linea_vacia(p, w), 1) } else { self.linea(p, &mut at, i, 0., w, w) };
             ls.push(l);
             i = j;
             if i >= at.len() {
@@ -309,12 +309,21 @@ impl<'a> Motor<'a> {
         }
     }
 
-    fn linea_vacia(&mut self, p: &Parrafo) -> Linea {
+    fn linea_vacia(&mut self, p: &Parrafo, w: f32) -> Linea {
         let alto = self.alto_vacio(p);
         let mut l = Linea { alto, ..Default::default() };
         let c = self.cara_de(&p.fin);
         let forma = self.f.formar(&c, "");
-        l.d.textos.push(crate::TextoPag { x: p.prop.izq, y: 0., w: 0., h: alto, tam: p.fin.tam, forma, tras: Tras::Parrafo });
+        let ini = p.prop.izq + p.prop.primera;
+        let libre = (w - p.prop.der - ini).max(0.);
+        let x = ini
+            + match p.prop.alin {
+                Alin::Centro => libre / 2.,
+                Alin::Derecha => libre,
+                _ => 0.,
+            };
+        let sale = crate::Sale { p: p.id, ini: 0, fijo: false };
+        l.d.textos.push(crate::TextoPag { x, y: 0., w: 0., h: alto, tam: p.fin.tam, forma, tras: Tras::Parrafo, sale });
         l
     }
 
@@ -484,7 +493,7 @@ impl<'a> Motor<'a> {
             let libre = !self.pag().excl.iter().any(|e| e.caja[1] + e.caja[3] > y);
             let mut ls: Vec<(Linea, f32, usize)> = vec![];
             if at.is_empty() {
-                let l = self.linea_vacia(p);
+                let l = self.linea_vacia(p, w);
                 let (yy, ..) = self.franja(y, l.alto);
                 ls.push((l, yy, 1));
             } else if libre {

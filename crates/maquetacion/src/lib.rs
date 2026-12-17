@@ -24,6 +24,27 @@ pub struct TextoPag {
     pub tam: f32,
     pub forma: Arc<Forma>,
     pub tras: Tras,
+    pub sale: Sale,
+}
+/// Sitio del párrafo editable del que sale un texto.
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub struct Sale {
+    /// Identificador del párrafo, o cero si no se edita.
+    pub p: u32,
+    /// Posición en `Parrafo::logico`.
+    pub ini: u32,
+    /// Vale por un solo carácter, sea lo que sea lo que enseña.
+    pub fijo: bool,
+}
+impl TextoPag {
+    /// Posición en el párrafo de un byte de lo que se ve.
+    pub fn sitio(&self, byte: usize) -> u32 {
+        self.sale.ini + if self.sale.fijo { (byte > 0) as u32 } else { byte as u32 }
+    }
+    /// Última posición que abarca.
+    pub fn hasta(&self) -> u32 {
+        self.sale.ini + if self.sale.fijo { 1 } else { self.forma.texto.len() as u32 }
+    }
 }
 #[derive(Clone, Debug)]
 pub struct EnlacePag {
@@ -100,6 +121,16 @@ impl Dibujado {
         self.textos.append(&mut d.textos);
         self.enlaces.append(&mut d.enlaces);
     }
+}
+
+/// Sube solo las letras que ocupan lo mismo en mayúscula, para no mover las posiciones.
+pub(crate) fn mayusculas(s: &str) -> String {
+    s.chars()
+        .map(|c| {
+            let mut m = c.to_uppercase();
+            m.next().filter(|x| m.next().is_none() && x.len_utf8() == c.len_utf8()).unwrap_or(c)
+        })
+        .collect()
 }
 
 pub fn maquetar(d: &Documento, f: &mut Fuentes) -> Vec<Pagina> {

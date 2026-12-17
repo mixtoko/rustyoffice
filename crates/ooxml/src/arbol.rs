@@ -43,6 +43,14 @@ pub fn escapar(s: &str) -> String {
     o
 }
 
+/// Mete un hijo donde toca según `orden`.
+pub fn insertar(padre: &mut Elem, e: Elem, orden: &[&str]) {
+    let k = |n: &str| orden.iter().position(|x| *x == n).unwrap_or(orden.len());
+    let mio = k(e.local());
+    let i = padre.hijos.iter().rposition(|h| matches!(h, Hijo::E(x) if k(x.local()) <= mio)).map_or(0, |i| i + 1);
+    padre.hijos.insert(i, Hijo::E(e));
+}
+
 impl Elem {
     pub fn local(&self) -> &str {
         self.nombre.rsplit(':').next().unwrap_or("")
