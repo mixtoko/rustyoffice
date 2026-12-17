@@ -708,7 +708,7 @@ fn dibujos(p: &mut Paquete, parte: &str, tema: &ooxml::tema::Tema, h: &mut Hoja)
     let n = p.xml(parte)?;
     let rels = p.relaciones(parte);
     let mut cache: std::collections::HashMap<String, Arc<Vec<u8>>> = Default::default();
-    for a in n.hijos.iter().take(5000) {
+    for (i, a) in n.hijos.iter().take(5000).enumerate() {
         let punto = |k: &str| {
             let q = a.hijo(k)?;
             let v = |k: &str| q.hijo(k)?.texto.trim().parse::<f64>().ok().filter(|x| x.is_finite());
@@ -787,7 +787,7 @@ fn dibujos(p: &mut Paquete, parte: &str, tema: &ooxml::tema::Tema, h: &mut Hoja)
         if let Contenido::Otro(t) = &contenido {
             h.avisos.push(format!("{} no visible", t.to_lowercase()));
         }
-        h.objetos.push(Objeto { ancla, contenido });
+        h.objetos.push(Objeto { ancla, contenido, n: i });
     }
     Ok(())
 }

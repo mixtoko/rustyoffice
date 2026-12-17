@@ -174,6 +174,9 @@ enum Accion {
     MenuTam,
     MenuColor(bool),
     MenuBordes,
+    MenuGrafico,
+    Grafico(u8),
+    QuitarObjeto,
     MenuFormato,
     CerrarMenu,
     // Edición.
@@ -266,6 +269,8 @@ enum Arrastre {
     /// Borde de una cabecera.
     Borde { filas: bool, i: u32 },
     Relleno(::hoja::Rango),
+    /// Una imagen o un gráfico, entero o por su esquina.
+    Objeto { i: usize, tam: bool },
     /// Se señala un rango para una fórmula.
     Punta,
     Campo(Cual),
@@ -1410,6 +1415,7 @@ impl App {
             | Accion::MenuTam
             | Accion::MenuColor(_)
             | Accion::MenuBordes
+            | Accion::MenuGrafico
             | Accion::MenuFormato
             | Accion::MenuInterlinea
             | Accion::MenuInsertar
@@ -1510,6 +1516,13 @@ impl App {
                 }
                 return (true, Cursor::Cruz);
             }
+            Arrastre::Objeto { i, tam } => {
+                let d = (x - self.pulsado.0, y - self.pulsado.1);
+                if let Some(v) = self.vista_hoja() {
+                    v.fantasma = v.arrastrar_objeto(i, tam, d).map(|c| c.0);
+                }
+                return (true, if tam { Cursor::Cruz } else { Cursor::Mano });
+            }
             Arrastre::Borde { filas, .. } => return (true, if filas { Cursor::Alto } else { Cursor::Ancho }),
             Arrastre::No => {}
         }
@@ -1522,6 +1535,8 @@ impl App {
                 Some(Vista::Hoja(v)) => {
                     if let Some((filas, _)) = v.borde_en(x, y) {
                         if filas { Cursor::Alto } else { Cursor::Ancho }
+                    } else if let Some((_, tam)) = v.objeto_en(x, y) {
+                        if tam { Cursor::Cruz } else { Cursor::Flecha }
                     } else if v.en_tirador(x, y) {
                         Cursor::Cruz
                     } else if v.enlace_en(x, y).is_some() {
@@ -1665,6 +1680,15 @@ impl App {
         let a = std::mem::replace(&mut self.arrastre, Arrastre::No);
         match a {
             Arrastre::Borde { filas, i } => self.soltar_borde(filas, i, x, y),
+            Arrastre::Objeto { i, tam } => {
+                let d = (x - self.pulsado.0, y - self.pulsado.1);
+                if let Some(v) = self.vista_hoja() {
+                    v.fantasma = None;
+                }
+                if d.0.abs() >= 4. || d.1.abs() >= 4. {
+                    self.mover_objeto(i, tam, d);
+                }
+            }
             Arrastre::Relleno(de) => {
                 let r = self.destino_relleno(de, x, y);
                 if let Some(v) = self.vista_hoja() {

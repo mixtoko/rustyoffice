@@ -7,6 +7,7 @@ pub mod estilos;
 pub mod evaluar;
 pub mod funciones;
 mod lector;
+pub mod objetos;
 pub mod recalculo;
 pub mod edicion;
 #[cfg(test)]
@@ -226,6 +227,8 @@ pub enum Ancla {
 pub struct Objeto {
     pub ancla: Ancla,
     pub contenido: Contenido,
+    /// Qué hijo del dibujo es.
+    pub(crate) n: usize,
 }
 
 #[derive(Clone, Debug)]

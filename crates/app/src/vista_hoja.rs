@@ -27,7 +27,8 @@ pub struct VistaHoja {
     pub cual: usize,
     area: Caja,
     e: f32,
-    graficos: Option<(usize, usize, f32, f32, Vec<Orden>)>,
+    /// Gráficos ya preparados, por hoja, número y tamaño.
+    graficos: HashMap<(usize, usize), (f32, f32, Vec<Orden>)>,
     /// Formato condicional ya calculado de la hoja actual.
     efectos: Efectos,
     /// Falta formato condicional por calcular: hay que volver a pintar.
@@ -42,7 +43,15 @@ pub struct VistaHoja {
     papel: bool,
     /// Botones de filtro a la vista, con su columna.
     pub botones: Vec<(Caja, u32)>,
+    /// Imágenes y gráficos a la vista.
+    cajas: Vec<(Caja, usize)>,
+    /// El que está elegido.
+    pub elegido: Option<usize>,
+    /// Dónde quedaría al soltarlo.
+    pub fantasma: Option<Caja>,
 }
+/// Lado del tirador de tamaño de un objeto.
+const TIRADOR: f32 = 9.;
 mod papel;
 type Efectos = HashMap<(u32, u32), Option<hoja::condicional::Efecto>>;
 type Tramos = Vec<(u32, f64, f64)>;
@@ -94,7 +103,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![] };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], cajas: vec![], elegido: None, fantasma: None };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -129,6 +138,7 @@ impl VistaHoja {
         }
         self.libro = l;
         self.editado = false;
+        self.elegido = None;
         self.marcas.clear();
         self.efectos.clear();
         for (i, a) in antes.into_iter().enumerate() {
@@ -136,7 +146,7 @@ impl VistaHoja {
                 self.empezar(i);
             }
         }
-        self.graficos = None;
+        self.graficos.clear();
     }
     /// Nombres de las hojas, para `tras_editar`.
     pub fn nombres(&self) -> Vec<String> {
@@ -145,8 +155,9 @@ impl VistaHoja {
     /// Pone al día lo que depende del contenido del libro.
     pub fn tras_editar(&mut self, antes: &[String]) {
         self.editado = true;
+        self.elegido = None;
         self.efectos.clear();
-        self.graficos = None;
+        self.graficos.clear();
         let ahora = self.nombres();
         if ahora.len() != antes.len() {
             let nuevo = |h: &Arc<Hoja>| Estado { x: 0., y: 0., ancla: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) };
@@ -211,6 +222,44 @@ impl VistaHoja {
         let (b, c) = (self.caja(r), self.cuerpo());
         dentro(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
     }
+    /// Objeto bajo el ratón, y si es por su tirador de tamaño.
+    pub fn objeto_en(&self, x: f32, y: f32) -> Option<(usize, bool)> {
+        if !dentro(self.cuerpo(), x, y) {
+            return None;
+        }
+        let tira = |c: &Caja| (x - c[0] - c[2]).abs() <= TIRADOR / 2. + 2. && (y - c[1] - c[3]).abs() <= TIRADOR / 2. + 2.;
+        if let Some((_, i)) = self.cajas.iter().find(|c| self.elegido == Some(c.1) && tira(&c.0)) {
+            return Some((*i, true));
+        }
+        self.cajas.iter().rev().find(|c| dentro(c.0, x, y)).map(|c| (c.1, false))
+    }
+    /// Mientras se arrastra: dónde quedaría, en pantalla y en píxeles de hoja.
+    pub fn arrastrar_objeto(&self, i: usize, tam: bool, d: (f32, f32)) -> Option<(Caja, [f64; 4])> {
+        let h = self.hoja()?;
+        let c = self.cajas.iter().find(|c| c.1 == i)?.0;
+        let z = self.geo(&h).z;
+        let mut r = hoja::objetos::caja(&h, &h.objetos.get(i)?.ancla);
+        let k = if tam { 2 } else { 0 };
+        let min = if tam { 24. } else { 0. };
+        let (x, y) = ((r[k] + (d.0 / z) as f64).max(min), (r[k + 1] + (d.1 / z) as f64).max(min));
+        let (dx, dy) = (((x - r[k]) as f32) * z, ((y - r[k + 1]) as f32) * z);
+        (r[k], r[k + 1]) = (x, y);
+        Some((if tam { [c[0], c[1], c[2] + dx, c[3] + dy] } else { [c[0] + dx, c[1] + dy, c[2], c[3]] }, r))
+    }
+    /// Se desplaza lo justo para que se vea el objeto.
+    pub fn ver_objeto(&mut self, i: usize) {
+        let Some(h) = self.hoja() else { return };
+        let Some(o) = h.objetos.get(i) else { return };
+        let c = hoja::objetos::caja(&h, &o.ancla);
+        let fijas = self.geo(&h).fijas;
+        for (vertical, a, largo, ini) in [(false, c[0], c[2], h.ancho.pos(fijas.1)), (true, c[1], c[3], h.alto.pos(fijas.0))] {
+            let (pos, vis, _) = self.barra(vertical);
+            let a = a - ini;
+            if a < pos || a + largo > pos + vis {
+                self.ir(vertical, (a + largo + 24. - vis).min(a - 12.).max(0.));
+            }
+        }
+    }
     /// Ancho justo para lo que hay en una columna, en píxeles de hoja.
     pub fn ancho_justo(&self, c: u32, f: &mut Fuentes) -> f32 {
         let Some(h) = self.hoja() else { return 64. };
@@ -240,8 +289,9 @@ impl VistaHoja {
     pub fn ir_a_hoja(&mut self, i: usize) {
         if i < self.libro.hojas.len() {
             self.idx = i;
+            self.elegido = None;
             self.efectos.clear();
-            self.graficos = None;
+            self.graficos.clear();
         }
     }
     pub fn hoja_vecina(&mut self, d: i32) {
@@ -327,6 +377,7 @@ impl VistaHoja {
         self.e = e;
         self.incompleto = false;
         self.botones.clear();
+        self.cajas.clear();
         if self.efectos.len() > 100_000 {
             self.efectos.clear();
         }
@@ -591,9 +642,21 @@ impl VistaHoja {
                 continue;
             }
             self.objeto(i, &ob.contenido, [x, y, w, hh], z, f, o);
+            if !papel {
+                self.cajas.push(([x, y, w, hh], i));
+                if self.elegido == Some(i) {
+                    o.extend(marco(x - 1., y - 1., w + 2., hh + 2., 2., t.acento));
+                    o.push(Orden::Rect { x: x + w - TIRADOR / 2. - 1., y: y + hh - TIRADOR / 2. - 1., w: TIRADOR + 2., h: TIRADOR + 2., color: 0xFFFFFF });
+                    o.push(Orden::Rect { x: x + w - TIRADOR / 2., y: y + hh - TIRADOR / 2., w: TIRADOR, h: TIRADOR, color: t.acento });
+                }
+            }
         }
         if papel {
             return;
+        }
+        if let Some([x, y, w, hh]) = self.fantasma {
+            o.push(Orden::Velo { x, y, w, h: hh, color: t.acento, alfa: 0.12 });
+            o.extend(marco(x, y, w, hh, 1.5, t.acento));
         }
         for (p, _) in h.comentarios.range((vis.f0, 0)..=(vis.f1, u32::MAX)).filter(|x| x.0.1 >= vis.c0 && x.0.1 <= vis.c1) {
             let b = caja(&en_comb(p.0, p.1).unwrap_or(Rango::una(p.0, p.1)));
@@ -863,13 +926,16 @@ impl VistaHoja {
             Contenido::Imagen(d) => o.push(Orden::Imagen { x, y, w, h, datos: d.clone(), recorte: [0.; 4] }),
             Contenido::Grafico(g) => {
                 // Se prepara a tamaño natural y se escala con el zoom.
-                let k = (self.idx, i, w, h);
-                if self.graficos.as_ref().is_none_or(|g| (g.0, g.1, g.2, g.3) != k) {
+                let k = (self.idx, i);
+                if self.graficos.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
                     let v = if self.editado || Libro::sin_copia(g) { dibujo::graficos::dibujar(&self.libro.grafico_al_dia(g, self.idx), 0., 0., w, h, f) } else { dibujo::graficos::dibujar(g, 0., 0., w, h, f) };
-                    self.graficos = Some((k.0, k.1, k.2, k.3, v));
+                    if self.graficos.len() > 60 {
+                        self.graficos.clear();
+                    }
+                    self.graficos.insert(k, (w, h, v));
                 }
-                if let Some(g) = &self.graficos {
-                    let mut v = g.4.clone();
+                if let Some(g) = self.graficos.get(&k) {
+                    let mut v = g.2.clone();
                     v.iter_mut().for_each(|q| maquetacion::mover(q, x, y));
                     o.extend(v);
                 }
@@ -941,6 +1007,7 @@ impl VistaHoja {
         ))
     }
     pub fn pulsar(&mut self, x: f32, y: f32, ampliar: bool) {
+        self.elegido = None;
         let Some(d) = self.donde(x, y) else { return };
         let s = &mut self.est[self.idx];
         let (a, b) = match d {
