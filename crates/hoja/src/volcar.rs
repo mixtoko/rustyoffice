@@ -20,10 +20,11 @@ pub struct Cambios {
     pub cols: Vec<(u32, u32, Option<f32>, Option<u16>)>,
     pub combinadas: bool,
     pub fijas: bool,
+    pub filtro: bool,
 }
 impl Cambios {
     pub fn vacio(&self) -> bool {
-        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas
+        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas && !self.filtro
     }
 }
 
@@ -103,6 +104,9 @@ fn fila(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, k: &Cambios, ant
     if let Some((alto, estilo)) = cambia {
         if let Some((a, propio)) = alto {
             v.push(("hidden", (*a == 0.).then(|| "1".into())));
+            // Al esconder una fila se apunta su alto, para cuando vuelva.
+            let a = if *a > 0. { a } else { h.altos_previos.get(&f).unwrap_or(a) };
+            let propio = &(*propio && (*a == 0. || h.altos_fijos.binary_search(&f).is_ok()));
             if *a > 0. {
                 v.push(("ht", Some(((*a * 72. / 96. * 100.).round() / 100.).to_string())));
                 v.push(("customHeight", propio.then(|| "1".into())));
@@ -341,6 +345,13 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
                         x.poner_atr("ref", &r.a1());
                         e.hijos.push(Hijo::E(x));
                     }
+                    insertar(&mut a.raiz, e, ORDEN);
+                }
+            }
+            if k.filtro {
+                let e = h.filtro.as_ref().map(|g| g.escribir(a, pre));
+                a.raiz.quitar("autoFilter");
+                if let Some(e) = e {
                     insertar(&mut a.raiz, e, ORDEN);
                 }
             }

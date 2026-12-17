@@ -339,6 +339,9 @@ impl Lectura<'_> {
                     }
                     if valida {
                         let t = if oculta { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.alto.defecto as f32).then_some(auto)) };
+                        if let Some(x) = ht.filter(|_| oculta) {
+                            h.altos_previos.insert(n, (x * 96. / 72.).clamp(1., 546.));
+                        }
                         if ht.is_none() && !oculta && auto > 0. {
                             autos.push(n);
                         }
@@ -528,7 +531,7 @@ impl Lectura<'_> {
                                 let v = condicional::leer(&n, &|c| self.e.color(c), &mut h.avisos);
                                 h.condicional.extend(v);
                             }
-                            b"autoFilter" => h.filtro = n.atr("ref").and_then(Rango::leer),
+                            b"autoFilter" => h.filtro = crate::filtro::Filtro::leer(&n),
                             b"drawing" => dibujo = n.rel("id").map(String::from),
                             b"tableParts" => tablas = n.todos("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),
                             b"extLst" => {
