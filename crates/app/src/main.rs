@@ -125,9 +125,16 @@ fn captura(a: &[String]) -> Result<(), String> {
     let e = num("--escala").unwrap_or(1.);
     app.pintar(&mut px, w, h, e);
     app.preparar(num("--hoja").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--baja").unwrap_or(0.) as f64, op("--buscar"));
+    while app.leyendo() {
+        app.evento(rx.recv().map_err(|e| e.to_string())?);
+    }
     let t = std::time::Instant::now();
     app.pintar(&mut px, w, h, e);
     let t1 = t.elapsed();
+    while app.incompleto() {
+        app.pintar(&mut px, w, h, e);
+    }
+    let t = std::time::Instant::now() - t1;
     app.pintar(&mut px, w, h, e);
     println!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
     let p = &app.pestanas[0];

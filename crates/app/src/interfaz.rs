@@ -18,6 +18,8 @@ pub enum Evento {
     Listo(u64, Vec<String>),
     Fallo(u64, String),
     Convertido(u64, Result<PathBuf, String>),
+    /// Resultado de la búsqueda número tal.
+    Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
     Arrastrando(bool),
 }
@@ -47,6 +49,7 @@ pub enum Tecla {
     Borrar,
     Tab,
     F3,
+    F5,
     Letra(char),
 }
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -81,6 +84,15 @@ pub struct Pestana {
     conversion: Option<Arc<AtomicBool>>,
     nota: Option<String>,
     cerrada: Arc<AtomicBool>,
+    /// Fecha y tamaño del archivo al leerlo.
+    sello: Option<Sello>,
+    /// Se relee, y aún se ve la versión anterior.
+    recargando: bool,
+}
+type Sello = (std::time::SystemTime, u64);
+fn sello(p: &Path) -> Option<Sello> {
+    let m = std::fs::metadata(p).ok()?;
+    Some((m.modified().ok()?, m.len()))
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Accion {
@@ -121,6 +133,11 @@ pub struct App {
     arrastre: Arrastre,
     pulsado: (f32, f32),
     busca: Option<String>,
+    /// Número de la última búsqueda, y la que sigue en marcha en otro hilo.
+    num_busca: u64,
+    buscando: Option<Arc<AtomicBool>>,
+    /// Dirección del enlace bajo el ratón.
+    destino: Option<String>,
     ver_avisos: bool,
     soltando: bool,
     primera_hoja: usize,
@@ -237,6 +254,9 @@ impl App {
             arrastre: Arrastre::No,
             pulsado: (0., 0.),
             busca: None,
+            num_busca: 0,
+            buscando: None,
+            destino: None,
             ver_avisos: false,
             soltando: false,
             primera_hoja: 0,
@@ -251,7 +271,11 @@ impl App {
         self.pestanas.get(self.actual).map_or("Oficina".into(), |p| format!("{} - Oficina", p.titulo))
     }
     pub fn leyendo(&self) -> bool {
-        self.pestanas.iter().any(|p| p.leyendo || p.conversion.is_some())
+        self.buscando.is_some() || self.pestanas.iter().any(|p| p.leyendo || p.conversion.is_some())
+    }
+    /// Falta algo por dibujar: hay que volver a pintar en cuanto se pueda.
+    pub fn incompleto(&self) -> bool {
+        matches!(self.vista(), Some(Vista::Hoja(v)) if v.incompleto)
     }
 
     pub fn abrir(&mut self, ruta: PathBuf) {
@@ -261,7 +285,8 @@ impl App {
             if matches!(self.pestanas[i].vista, Vista::Error(_)) {
                 self.cerrar(i);
             } else {
-                return self.elegir(i);
+                self.elegir(i);
+                return self.comprobar();
             }
         }
         let id = self.sig;
@@ -277,8 +302,30 @@ impl App {
             conversion: None,
             nota: None,
             cerrada: cerrada.clone(),
+            sello: sello(&ruta),
+            recargando: false,
         });
         self.elegir(self.pestanas.len() - 1);
+        self.lanzar(id, ruta, cerrada);
+    }
+    /// Relee la pestaña actual si el archivo ha cambiado.
+    pub fn comprobar(&mut self) {
+        let Some(p) = self.pestanas.get(self.actual).filter(|p| !p.leyendo) else { return };
+        let s = sello(&p.ruta);
+        if s.is_some() && s != p.sello {
+            self.recargar();
+        }
+    }
+    fn recargar(&mut self) {
+        let Some(p) = self.pestanas.get_mut(self.actual).filter(|p| !p.leyendo) else { return };
+        p.cerrada = Arc::new(AtomicBool::new(false));
+        (p.id, p.leyendo, p.sello, p.nota) = (self.sig, true, sello(&p.ruta), None);
+        p.recargando = matches!(p.vista, Vista::Hoja(_) | Vista::Word(_));
+        self.sig += 1;
+        let (id, ruta, cerrada) = (p.id, p.ruta.clone(), p.cerrada.clone());
+        self.lanzar(id, ruta, cerrada);
+    }
+    fn lanzar(&mut self, id: u64, ruta: PathBuf, cerrada: Arc<AtomicBool>) {
         let em = self.emisor.clone();
         let hilo = move || {
             // Un archivo raro nunca debe tumbar la aplicación.
@@ -302,6 +349,7 @@ impl App {
         self.actual = i.min(self.pestanas.len().saturating_sub(1));
         self.ver_avisos = false;
         self.primera_hoja = 0;
+        self.destino = None;
         if self.busca.is_some() {
             self.rebuscar();
         }
@@ -333,6 +381,7 @@ impl App {
             }
             Evento::Libro(id, l) => {
                 let Some(i) = de(&mut self.pestanas, id) else { return };
+                self.pestanas[i].recargando = false;
                 match &mut self.pestanas[i].vista {
                     Vista::Hoja(v) => v.actualizar(l),
                     v => *v = Vista::Hoja(Box::new(VistaHoja::nueva(l))),
@@ -341,6 +390,7 @@ impl App {
             }
             Evento::Word(id, p) => {
                 let Some(i) = de(&mut self.pestanas, id) else { return };
+                self.pestanas[i].recargando = false;
                 match &mut self.pestanas[i].vista {
                     Vista::Word(v) => v.actualizar(p),
                     v => *v = Vista::Word(Box::new(VistaWord::nueva(p))),
@@ -359,6 +409,11 @@ impl App {
                 let Some(i) = de(&mut self.pestanas, id) else { return };
                 let p = &mut self.pestanas[i];
                 p.leyendo = false;
+                if std::mem::take(&mut p.recargando) {
+                    // Quizá se está guardando ahora mismo: se queda lo que había.
+                    p.nota = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
+                    return;
+                }
                 p.vista = if e.is_empty() { Vista::Ajena("Oficina todavía no tiene vista propia para este formato.".into()) } else { Vista::Error(e) };
             }
             Evento::Convertido(id, r) => {
@@ -372,6 +427,13 @@ impl App {
                     },
                     Err(e) => Some(format!("Ver con LibreOffice: {e}")),
                 };
+            }
+            Evento::Hallado(n, r) => {
+                if n == self.num_busca && self.buscando.take().is_some() {
+                    if let Some(Vista::Hoja(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+                        v.poner_hallazgos(r);
+                    }
+                }
             }
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
@@ -421,6 +483,14 @@ impl App {
         }
         if self.ver_avisos {
             self.lista_avisos(&mut o, aw, ah, t);
+        }
+        if let Some(d) = self.destino.clone() {
+            // A la vista antes de pulsar: el texto de un enlace puede decir otra cosa.
+            let w = (self.ancho(&d, TAM, false) + 20.).min(aw - 20.).max(20.);
+            let c = [0., ah - pie - ANCHO_DESP - 26., w, 26.];
+            o.push(Orden::Rect { x: c[0], y: c[1], w, h: c[3], color: t.barra });
+            o.extend(dibujo::marco(c[0], c[1], w, c[3], 1., t.linea));
+            self.recortado(&mut o, &d, 10., c[1] + 13., w - 20., TAM, t.texto);
         }
         if self.soltando {
             o.push(Orden::Velo { x: 0., y, w: aw, h: ah - y, color: t.acento, alfa: 0.25 });
@@ -749,7 +819,7 @@ impl App {
             Some(Vista::Word(v)) => (v.hallazgos.len(), v.cual),
             _ => (0, 0),
         };
-        let r = if s.is_empty() { String::new() } else if n == 0 { "Sin resultados".into() } else { format!("{} de {n}", c + 1) };
+        let r = if s.is_empty() { String::new() } else if self.buscando.is_some() { "Buscando…".into() } else if n == 0 { "Sin resultados".into() } else { format!("{} de {n}", c + 1) };
         self.rotulo(o, &r, campo[0] + campo[2] + 8., m, 13., t.tenue, false);
         let mut bx = x + w - 84.;
         for (s, a) in [("‹", Accion::Siguiente(-1)), ("›", Accion::Siguiente(1)), ("×", Accion::CerrarBusqueda)] {
@@ -782,7 +852,29 @@ impl App {
     // ---------- Entrada ----------
 
     fn rebuscar(&mut self) {
+        self.num_busca += 1;
+        if let Some(b) = self.buscando.take() {
+            b.store(true, Relaxed);
+        }
         let Some(s) = self.busca.clone() else { return };
+        // En una hoja enorme, buscar a cada tecla congelaría la ventana.
+        if let Some(Vista::Hoja(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            if let Some(h) = v.hoja().filter(|h| !s.is_empty() && h.num_celdas() > 50_000) {
+                v.hallazgos.clear();
+                let parar = Arc::new(AtomicBool::new(false));
+                let (l, em, n, p) = (v.libro.clone(), self.emisor.clone(), self.num_busca, parar.clone());
+                let hilo = move || {
+                    let r = l.buscar_con(&h, &s, &p);
+                    if !p.load(Relaxed) {
+                        em(Evento::Hallado(n, r));
+                    }
+                };
+                if std::thread::Builder::new().spawn(hilo).is_ok() {
+                    self.buscando = Some(parar);
+                }
+                return;
+            }
+        }
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.buscar(&s),
             Some(Vista::Word(v)) => v.buscar(&s),
@@ -791,6 +883,7 @@ impl App {
     }
     fn cerrar_busqueda(&mut self) {
         self.busca = None;
+        self.rebuscar();
         for p in &mut self.pestanas {
             match &mut p.vista {
                 Vista::Hoja(v) => v.hallazgos.clear(),
@@ -907,7 +1000,20 @@ impl App {
                 _ => Cursor::Flecha,
             }
         };
-        (antes != ahora, c)
+        let destino = (c == Cursor::Mano).then(|| self.enlace_en(x, y)).flatten().map(|d| {
+            // Sin controles ni marcas de dirección, que pueden disfrazarlo.
+            d.chars().filter(|c| !c.is_control() && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}')).take(500).collect::<String>()
+        });
+        let cambia = destino != self.destino;
+        self.destino = destino;
+        (antes != ahora || cambia, c)
+    }
+    fn enlace_en(&self, x: f32, y: f32) -> Option<String> {
+        match self.vista()? {
+            Vista::Hoja(v) => v.enlace_en(x, y),
+            Vista::Word(v) => v.enlace_en(x, y),
+            _ => None,
+        }
     }
     fn mover_barra(&mut self, vertical: bool, agarre: f32) {
         let (Some((c, _, g)), Some((_, v, t))) = (self.tirador(vertical), self.barra(vertical)) else { return };
@@ -997,6 +1103,8 @@ impl App {
             Some(Vista::Word(v)) => v.desplazar(dx, dy),
             _ => {}
         }
+        let (x, y) = self.raton;
+        self.mover(x, y);
     }
     pub fn pegar(&mut self, s: &str) {
         if let Some(b) = &mut self.busca {
@@ -1006,6 +1114,10 @@ impl App {
     }
 
     pub fn tecla(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+        if k == Tecla::F5 {
+            self.recargar();
+            return None;
+        }
         if m.ctrl {
             match k {
                 Tecla::Letra('o') => return Some(Orden2::Dialogo),
@@ -1245,10 +1357,40 @@ mod pruebas {
             let texto = maquetacion::TextoPag { x: 0., y: 0., w: 300., h: 300., tam: 10., forma: f.formar(&cara, "x"), tras: maquetacion::Tras::Parrafo };
             let p = Pagina { ancho: 300., alto: 300., textos: vec![texto], enlaces: vec![maquetacion::EnlacePag { caja: [0., 0., 300., 300.], destino: d.into() }], ..Default::default() };
             b.app.pestanas[0].vista = Vista::Word(Box::new(VistaWord::nueva(vec![p])));
+            b.pintar();
+            b.app.mover(440., 200.);
+            assert_eq!(b.app.destino.as_deref(), Some(d));
             let r = b.clic(440., 200.);
             assert_eq!(r, va.then(|| Orden2::Fuera(d.into())), "{d}");
             assert_eq!(b.app.pestanas[0].nota.is_some(), !va);
         }
+    }
+    #[test]
+    fn recarga_y_busqueda_en_otro_hilo() {
+        let mut b = Banco::nuevo();
+        let p = std::env::temp_dir().join(format!("oficina-ui-recarga-{}.csv", std::process::id()));
+        std::fs::write(&p, "viejo\n").unwrap();
+        b.app.abrir(p.clone());
+        b.esperar();
+        b.app.comprobar();
+        assert!(!b.app.leyendo(), "sin cambios no se relee");
+        std::fs::write(&p, format!("nuevo\n{}aguja\n", "x\n".repeat(60_000))).unwrap();
+        b.app.abrir(p.clone());
+        assert!(b.app.leyendo() && b.app.pestanas.len() == 1);
+        b.esperar();
+        assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("nuevo".into())));
+        b.tecla(Tecla::Letra('f'), true);
+        for c in "aguja".chars() {
+            b.tecla(Tecla::Letra(c), false);
+        }
+        assert!(b.app.buscando.is_some());
+        b.esperar();
+        assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("aguja".into())));
+        // Si deja de poder leerse se conserva lo que había.
+        std::fs::remove_file(&p).unwrap();
+        b.tecla(Tecla::F5, false);
+        b.esperar();
+        assert!(matches!(b.app.vista(), Some(Vista::Hoja(_))) && b.app.pestanas[0].nota.is_some());
     }
     #[test]
     fn barra_y_tamanos_minimos() {

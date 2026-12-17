@@ -445,12 +445,17 @@ impl Libro {
             .unwrap_or_default()
     }
     pub fn buscar(&self, h: &Hoja, aguja: &str) -> Vec<(u32, u32)> {
+        self.buscar_con(h, aguja, &Default::default())
+    }
+    /// Se interrumpe en cuanto `parar` es cierto.
+    pub fn buscar_con(&self, h: &Hoja, aguja: &str, parar: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
         let a = aguja.to_lowercase();
         if a.is_empty() {
             return vec![];
         }
         let todo = Rango { f0: 0, c0: 0, f1: MAX_FILAS, c1: MAX_COLS };
         h.en_rango(todo)
+            .take_while(|_| !parar.load(std::sync::atomic::Ordering::Relaxed))
             .filter(|(_, c)| c.tipo != Tipo::Vacia)
             .filter(|(_, c)| self.texto(h, c).formateado.texto.to_lowercase().contains(&a))
             .map(|(f, c)| (f, c.col as u32))

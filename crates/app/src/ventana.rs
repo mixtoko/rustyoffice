@@ -75,6 +75,9 @@ impl Marco {
         self.app.pintar(&mut b, z.width as usize, z.height as usize, w.scale_factor() as f32);
         w.pre_present_notify();
         let _ = b.present();
+        if self.app.incompleto() {
+            w.request_redraw();
+        }
         let t = self.app.titulo();
         if t != self.titulo {
             w.set_title(&t);
@@ -204,6 +207,10 @@ impl ApplicationHandler<Evento> for Marco {
         let escala = self.ventana.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
         match ev {
             WindowEvent::CloseRequested => e.exit(),
+            WindowEvent::Focused(true) => {
+                self.app.comprobar();
+                self.repintar();
+            }
             WindowEvent::RedrawRequested => self.dibujar(),
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.repintar(),
             WindowEvent::DroppedFile(p) => {
@@ -285,6 +292,7 @@ impl ApplicationHandler<Evento> for Marco {
                         NamedKey::Backspace => Tecla::Borrar,
                         NamedKey::Tab => Tecla::Tab,
                         NamedKey::F3 => Tecla::F3,
+                        NamedKey::F5 => Tecla::F5,
                         NamedKey::Space => Tecla::Letra(' '),
                         _ => return,
                     },

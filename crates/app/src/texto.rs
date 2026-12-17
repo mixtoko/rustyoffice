@@ -66,8 +66,10 @@ impl Linea {
 }
 
 /// Reparte en líneas. Sin `ancho`, los saltos de línea no cuentan.
-pub fn componer(t: &[Tramo], ancho: Option<f32>, f: &mut Fuentes) -> Vec<Linea> {
+/// Deja de repartir al pasar de `tope` de alto: lo demás no se vería.
+pub fn componer(t: &[Tramo], ancho: Option<f32>, tope: f32, f: &mut Fuentes) -> Vec<Linea> {
     const MAX: usize = 2000;
+    let mut alto = 0f32;
     let mut v = vec![Linea::default()];
     let mut x = 0.;
     for (k, r) in t.iter().enumerate() {
@@ -82,35 +84,46 @@ pub fn componer(t: &[Tramo], ancho: Option<f32>, f: &mut Fuentes) -> Vec<Linea> 
             continue;
         };
         for (i, parrafo) in r.texto.split('\n').enumerate() {
-            if v.len() > MAX {
+            if v.len() > MAX || alto > tope {
                 break;
             }
             if i > 0 {
-                v.last_mut().expect("hay línea").medir(t, k);
+                let u = v.last_mut().expect("hay línea");
+                u.medir(t, k);
+                alto += u.alto();
                 v.push(Linea::default());
                 x = 0.;
             }
             for pal in parrafo.trim_end_matches('\r').split_inclusive(|c| c == ' ' || c == '-') {
                 let mut resto = pal;
-                while !resto.is_empty() && v.len() <= MAX {
-                    let forma = f.formar(&r.cara, resto);
+                // Una palabra enorme se mira a trozos, siempre más largos que una línea.
+                let trozo = ((w / r.tam.max(0.1)) as usize * 4 + 8).clamp(16, 1000);
+                while !resto.is_empty() && v.len() <= MAX && alto <= tope {
+                    let corte = resto.char_indices().nth(trozo).map_or(resto.len(), |c| c.0);
+                    let (todo, cola) = (resto, &resto[corte..]);
+                    let resto_t = &todo[..corte];
+                    let forma = f.formar(&r.cara, resto_t);
                     let a = forma.ancho * r.tam;
-                    let sin = if resto.ends_with(' ') { f.ancho(&r.cara, resto.trim_end()) * r.tam } else { a };
+                    let sin = if resto_t.ends_with(' ') { f.ancho(&r.cara, resto_t.trim_end()) * r.tam } else { a };
                     let mut pon = |x: &mut f32, forma: Arc<Forma>, a| {
                         v.last_mut().expect("hay línea").piezas.push(Pieza { x: *x, ancho: a, tramo: k, forma });
                         *x += a;
                     };
                     if x + sin <= w + 0.01 {
                         pon(&mut x, forma, a);
-                        break;
+                        resto = cola;
+                        continue;
                     }
                     if x > 0. {
-                        v.last_mut().expect("hay línea").medir(t, k);
+                        let u = v.last_mut().expect("hay línea");
+                        u.medir(t, k);
+                        alto += u.alto();
                         v.push(Linea::default());
                         x = 0.;
                         continue;
                     }
                     let mut b = forma.byte_en((w / r.tam - 0.3).max(0.));
+                    b = b.min(resto_t.len());
                     while b > 0 && !resto.is_char_boundary(b) {
                         b -= 1;
                     }
@@ -125,4 +138,32 @@ pub fn componer(t: &[Tramo], ancho: Option<f32>, f: &mut Fuentes) -> Vec<Linea> 
     }
     v.last_mut().expect("hay línea").medir(t, t.len().saturating_sub(1));
     v
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    fn tramo(s: &str, f: &mut Fuentes) -> Vec<Tramo> {
+        vec![Tramo { texto: s.into(), cara: f.buscar("Carlito", false, false), tam: 15., color: 0, subrayado: false, tachado: false, sube: 0. }]
+    }
+    #[test]
+    fn palabra_enorme() {
+        let mut f = Fuentes::default();
+        let t = tramo(&"QUJDRE".repeat(5000), &mut f);
+        let i = std::time::Instant::now();
+        let v = componer(&t, Some(80.), 30., &mut f);
+        assert!((2..5).contains(&v.len()) && v.iter().all(|l| l.ancho <= 80.1));
+        let v = componer(&t, Some(80.), f32::INFINITY, &mut f);
+        assert!(v.len() > 1000 && v.iter().all(|l| l.ancho <= 80.1));
+        assert!(i.elapsed().as_secs() < 5);
+    }
+    #[test]
+    fn no_pierde_letras() {
+        let mut f = Fuentes::default();
+        let s = format!("iii {} fin\nñandú-{}", "i".repeat(300), "ñ".repeat(90));
+        let t = tramo(&s, &mut f);
+        let v = componer(&t, Some(60.), f32::INFINITY, &mut f);
+        let u: String = v.iter().flat_map(|l| l.piezas.iter().map(|p| p.forma.texto.to_string())).collect();
+        assert_eq!(u, s.replace('\n', ""));
+    }
 }
