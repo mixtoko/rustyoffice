@@ -84,6 +84,8 @@ fn celda(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, c: u32, que: u8
         Tipo::Compartido => ("s", v(&x.dato.to_string())),
         Tipo::Propio => ("inlineStr", format!("<{pre}is><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}is>", texto_celda(l.crudo(h, x)))),
     };
+    // Una fórmula que sigue igual conserva sus marcas, como la de las matrices dinámicas.
+    let resto = antes.filter(|_| x.formula && que & CONTENIDO == 0).map(|t| con_atributos(t.attrs, &[("r", None), ("s", None), ("t", None), ("vm", None)])).unwrap_or_default();
     let _ = write!(o, "<{pre}c r=\"{}{}\"", letras(c), f + 1);
     if let Some(s) = estilo {
         let _ = write!(o, " s=\"{s}\"");
@@ -91,6 +93,7 @@ fn celda(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, c: u32, que: u8
     if !tipo.is_empty() {
         let _ = write!(o, " t=\"{tipo}\"");
     }
+    o.push_str(&resto);
     if formula.is_empty() && valor.is_empty() {
         o.push_str("/>");
     } else {

@@ -329,7 +329,8 @@ impl Editor {
         self.volcar(l)?;
         let nombre = l.hojas[i].nombre.clone();
         let q = &mut self.paquete;
-        let nombra = |s: &str| s.contains(&*escapar(&nombre)) || s.contains(&*nombre) || s.contains(&*escapar(&nombre.replace('\'', "''")));
+        // El nombre puede venir con otras mayúsculas o con las letras como `&#241;`: ante la duda, se mira.
+        let nombra = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escapar(&nombre)) || s.contains(&*nombre);
         for (j, parte) in self.partes.iter().enumerate() {
             let propia = j == i;
             if propia && matches!(op, Op::Quitar) {
@@ -355,6 +356,77 @@ impl Editor {
             r?;
             q.poner(parte, n.into_bytes());
         }
+        self.operar_partes(i, &nombre, op)
+    }
+    /// ¿Hay algo aparte de las celdas que use lo que se va a mover? Nombres, gráficos, validaciones y formato condicional.
+    pub(crate) fn lo_usan(&mut self, l: &Libro, i: usize, op: &Op) -> R<bool> {
+        let nombre = l.hojas[i].nombre.clone();
+        let toca = |f: &str, propia| corregir(f, propia, &nombre, op).is_some();
+        if l.nombres.iter().any(|n| toca(&n.formula, false)) {
+            return Ok(true);
+        }
+        for (j, h) in l.hojas.iter().enumerate() {
+            for o in &h.objetos {
+                let crate::Contenido::Grafico(g) = &o.contenido else { continue };
+                if g.grupos.iter().flat_map(|g| &g.series).flat_map(|s| &s.refs).flatten().any(|r| toca(r, j == i)) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(self.llevar_marcos(i, &nombre, op, false)?)
+    }
+    /// Validaciones y formato condicional de todas las hojas. Devuelve si algo cambia.
+    fn llevar_marcos(&mut self, i: usize, nombre: &str, op: &Op, poner: bool) -> R<bool> {
+        let mut cambia = false;
+        for (j, parte) in self.partes.iter().enumerate() {
+            let s = texto(&self.paquete.parte(parte).map_err(err)?).map_err(err)?;
+            if !s.contains("conditionalFormatting") && !s.contains("dataValidation") {
+                continue;
+            }
+            let mut este = false;
+            let (n, r) = alrededor(
+                &s,
+                |a, _| {
+                    let ver = |a: &Arbol| {
+                        let mut o = String::new();
+                        a.raiz.escribir(&mut o);
+                        o
+                    };
+                    let antes = ver(a);
+                    let r = corregir_arbol(&mut a.raiz, j == i, nombre, op);
+                    este = ver(a) != antes;
+                    Ok(r)
+                },
+                |f, _| Ok(f.to_string()),
+            )
+            .map_err(err)?;
+            r?;
+            cambia |= este;
+            if este && poner {
+                self.paquete.poner(parte, n.into_bytes());
+            }
+        }
+        Ok(cambia)
+    }
+    /// Termina de mover unas celdas: lo que las usa sin ser una celda. `l` ya tiene las celdas en su sitio.
+    pub(crate) fn llevar(&mut self, l: &mut Libro, i: usize, op: &Op, dest: Rango) -> R<()> {
+        self.volcar(l)?;
+        let nombre = l.hojas[i].nombre.clone();
+        self.llevar_marcos(i, &nombre, op, true)?;
+        self.operar_partes(i, &nombre, op)?;
+        self.releer(l)?;
+        let g = crate::recalculo::Grafo::nuevo(l);
+        let mut inicio: Vec<Pos> = l.hojas[i].en_rango(dest).map(|(f, c)| (i, f, c.col as u32)).collect();
+        if let Op::Llevar { de, .. } = op {
+            inicio.extend((de.f0..=de.f1).flat_map(|f| (de.c0..=de.c1).map(move |c| (i, f, c))).take(100_000));
+        }
+        let que = g.afectadas(l, &inicio);
+        self.recalcular(l, &que.into_iter().collect::<Vec<_>>(), &mut vec![]);
+        Ok(())
+    }
+    fn operar_partes(&mut self, i: usize, nombre: &str, op: &Op) -> R<()> {
+        let q = &mut self.paquete;
+        let nombra = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escapar(nombre)) || s.contains(nombre);
         // Nombres definidos, gráficos, tablas y orígenes de tablas dinámicas.
         let partes: Vec<String> = q.nombres().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/tables/") || n.starts_with("xl/pivotcache/pivotcachedefinition")) || *n == self.parte_libro.to_lowercase()).map(String::from).collect();
         let tablas = colgadas(q, &self.partes[i], "table");
@@ -365,9 +437,9 @@ impl Editor {
                 continue;
             }
             let mut a = Arbol::leer(&b).map_err(err)?;
-            corregir_arbol(&mut a.raiz, suya, &nombre, op)?;
+            corregir_arbol(&mut a.raiz, suya, nombre, op)?;
             a.raiz.recorrer_mut(&mut |e| {
-                if e.es("worksheetSource") && e.atr("sheet").is_some_and(|s| s.eq_ignore_ascii_case(&nombre)) {
+                if e.es("worksheetSource") && e.atr("sheet").is_some_and(|s| s.eq_ignore_ascii_case(nombre)) {
                     match op {
                         Op::Renombrar(n) => e.poner_atr("sheet", n),
                         _ => {
@@ -383,7 +455,7 @@ impl Editor {
         if let Op::Mover { eje, .. } = op {
             for p in colgadas(q, &self.partes[i], "comments").into_iter().chain(colgadas(q, &self.partes[i], "threadedComment")) {
                 let mut a = Arbol::leer(&q.parte(&p).map_err(err)?).map_err(err)?;
-                corregir_arbol(&mut a.raiz, true, &nombre, op)?;
+                corregir_arbol(&mut a.raiz, true, nombre, op)?;
                 q.poner(&p, a.escribir());
             }
             let filas = *eje == Eje2::Filas;
@@ -443,6 +515,28 @@ impl Editor {
         self.calcular = true;
         *l = n;
         Ok(())
+    }
+    /// Elimina las filas que se ven de un tramo. Con un filtro puesto, las escondidas se quedan.
+    pub fn quitar_filas(&mut self, l: &mut Libro, i: usize, f0: u32, n: u32) -> R<()> {
+        let h = l.hojas[i].clone();
+        if !h.hay_filtradas(f0, f0 + n - 1) {
+            return self.insertar(l, i, Eje2::Filas, f0, -(n as i64));
+        }
+        let mut v: Vec<(u32, u32)> = vec![];
+        for f in (f0..f0 + n).filter(|f| !h.filtrada(*f)) {
+            match v.last_mut() {
+                Some(t) if t.0 + t.1 == f => t.1 += 1,
+                _ => v.push((f, 1)),
+            }
+        }
+        if v.len() > 50 {
+            return Err("Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro".into());
+        }
+        let (Some(a), Some(b)) = (v.first().copied(), v.last().copied()) else { return Ok(()) };
+        self.entero(l, (i, Rango { f0: a.0, c0: 0, f1: b.0 + b.1 - 1, c1: MAX_COLS - 1 }), |s, l| {
+            // Todo junto es un solo paso.
+            s.sin_apuntar(|s| v.iter().rev().try_for_each(|(f, n)| s.insertar(l, i, Eje2::Filas, *f, -(*n as i64))))
+        })
     }
     /// Inserta (`n` positivo) o elimina filas o columnas.
     pub fn insertar(&mut self, l: &mut Libro, i: usize, eje: Eje2, en: u32, n: i64) -> R<()> {

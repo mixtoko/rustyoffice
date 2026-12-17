@@ -212,6 +212,8 @@ enum Accion {
     Columnas(i8),
     Ocultar(bool, bool),
     Ordenar(bool),
+    /// Ya respondido: toda la tabla o solo lo elegido.
+    OrdenarYa(bool, bool),
     /// Pone o quita el filtro.
     Filtro,
     MenuFiltro(u32),
