@@ -22,10 +22,12 @@ pub struct Cambios {
     pub fijas: bool,
     pub filtro: bool,
     pub impresion: bool,
+    /// Relación con su dibujo, si es nuevo.
+    pub dibujo: Option<String>,
 }
 impl Cambios {
     pub fn vacio(&self) -> bool {
-        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas && !self.filtro && !self.impresion
+        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas && !self.filtro && !self.impresion && self.dibujo.is_none()
     }
 }
 
@@ -361,6 +363,10 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
             }
             if k.fijas {
                 fijar(a, pre, h.fijas);
+            }
+            if let Some(d) = &k.dibujo {
+                let e = a.de_texto(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));
+                insertar(&mut a.raiz, e, ORDEN);
             }
             if k.impresion {
                 papel(a, pre, &h.impresion);
