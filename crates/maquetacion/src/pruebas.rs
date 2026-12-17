@@ -1,0 +1,166 @@
+use super::*;
+use documento::*;
+
+fn par(t: &str) -> Parrafo {
+    let prop = Arc::new(PropC { fuente: "Carlito".into(), tam: 12., ..Default::default() });
+    let mut p = Parrafo { fin: prop.clone(), ..Default::default() };
+    if !t.is_empty() {
+        p.trozos.push(Trozo { prop, cont: Cont::Texto(t.into()) });
+    }
+    p
+}
+fn con(p: &mut Parrafo, c: Cont) {
+    let prop = p.fin.clone();
+    p.trozos.push(Trozo { prop, cont: c });
+}
+fn doc(b: Vec<Bloque>) -> Documento {
+    Documento {
+        secciones: vec![Seccion { ancho: 300., alto: 200., margen: [20.; 4], bloques: b, ..Default::default() }],
+        tab_defecto: 36.,
+        ..Default::default()
+    }
+}
+fn haz(d: &Documento) -> Vec<Pagina> {
+    maquetar(d, &mut Fuentes::default())
+}
+fn junto(p: &[Pagina]) -> String {
+    p.iter().map(|p| p.texto()).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+fn celda(b: Vec<Bloque>) -> Celda {
+    Celda { columnas: 1, union: UnionV::No, bloques: b, fondo: None, bordes: [None; 4], margen: [0.; 4], vertical: Vertical::Arriba, ancho: None }
+}
+fn tabla(filas: Vec<Fila>) -> Tabla {
+    Tabla { rejilla: vec![], filas, alin: Alin::Izquierda, sangria: 0., ancho: AnchoT::Auto, fija: false }
+}
+
+#[test]
+fn todo_el_texto_aparece() {
+    let t: String = (0..800).map(|i| format!("palabra{i} ")).collect();
+    let p = haz(&doc(vec![Bloque::Parrafo(par(&t)), Bloque::Parrafo(par("fin"))]));
+    assert!(p.len() > 3);
+    assert_eq!(junto(&p), format!("{t}fin"));
+    for g in &p {
+        assert!(g.textos.iter().all(|t| t.y + t.h <= 180.5 && t.y >= 19.9 && t.x >= 19.9));
+    }
+}
+#[test]
+fn palabra_larga_se_parte() {
+    let t = "x".repeat(3000);
+    let p = haz(&doc(vec![Bloque::Parrafo(par(&t))]));
+    assert_eq!(p.iter().map(|p| p.texto()).collect::<String>().trim(), t);
+    assert!(p.iter().flat_map(|p| &p.textos).all(|t| t.x + t.w <= 281.));
+}
+#[test]
+fn justificado_llega_al_margen() {
+    let mut q = par(&"una frase cualquiera ".repeat(20));
+    q.prop.alin = Alin::Justificado;
+    let p = haz(&doc(vec![Bloque::Parrafo(q)]));
+    let y0 = p[0].textos[0].y;
+    let fin = p[0].textos.iter().filter(|t| t.y == y0 && &*t.forma.texto != " ").map(|t| t.x + t.w).fold(0., f32::max);
+    assert!((fin - 280.).abs() < 0.1, "{fin}");
+}
+#[test]
+fn salto_y_numero_de_pagina() {
+    let mut a = par("uno");
+    con(&mut a, Cont::SaltoPagina);
+    let mut d = doc(vec![Bloque::Parrafo(a), Bloque::Parrafo(par("dos"))]);
+    let mut pie = par("Página ");
+    con(&mut pie, Cont::NumPagina);
+    con(&mut pie, Cont::Texto(" de ".into()));
+    con(&mut pie, Cont::NumPaginas);
+    d.secciones[0].pies[0] = Some(Arc::new(vec![Bloque::Parrafo(pie)]));
+    let p = haz(&d);
+    assert_eq!(p.len(), 2);
+    assert!(p[0].texto().contains("Página 1 de 2") && p[1].texto().contains("Página 2 de 2"));
+    assert!(p[1].texto().contains("dos"));
+}
+#[test]
+fn total_en_el_cuerpo() {
+    let mut a = par("total ");
+    con(&mut a, Cont::NumPaginas);
+    con(&mut a, Cont::SaltoPagina);
+    con(&mut a, Cont::Texto("b".into()));
+    assert!(haz(&doc(vec![Bloque::Parrafo(a)]))[0].texto().contains("total 2"));
+}
+#[test]
+fn fila_mayor_que_la_pagina() {
+    let t: String = (0..400).map(|i| format!("w{i} ")).collect();
+    let cab = Fila { celdas: vec![celda(vec![Bloque::Parrafo(par("CAB"))]), celda(vec![])], cabecera: true, ..Default::default() };
+    let f = |no_partir| Fila {
+        celdas: vec![celda(vec![Bloque::Parrafo(par(&t))]), celda(vec![Bloque::Parrafo(par("corta"))])],
+        no_partir,
+        ..Default::default()
+    };
+    for np in [false, true] {
+        let p = haz(&doc(vec![Bloque::Parrafo(par("antes")), Bloque::Tabla(tabla(vec![cab.clone(), f(np)])), Bloque::Parrafo(par("despues"))]));
+        assert!(p.len() > 2 && p.len() < 60, "{}", p.len());
+        let s = junto(&p);
+        assert!((0..400).all(|i| s.contains(&format!("w{i} "))) && s.ends_with("despues"));
+        assert!(s.matches("CAB").count() >= p.len() - 1);
+    }
+}
+#[test]
+fn objeto_gigante_y_flotante() {
+    let o = |ancla| {
+        Cont::Objeto(Arc::new(Objeto { ancho: 100., alto: 900., ancla, dibujo: Dibujo::Hueco("x".into()) }))
+    };
+    let mut a = par("");
+    con(&mut a, o(None));
+    assert!(haz(&doc(vec![Bloque::Parrafo(a), Bloque::Parrafo(par("b"))])).len() == 2);
+    for ajuste in [Ajuste::Cuadrado, Ajuste::ArribaAbajo, Ajuste::Ninguno] {
+        let an = Ancla { h: (Respecto::Texto, Donde::Alineado(1.)), v: (Respecto::Texto, Donde::Desplazado(0.)), ajuste, detras: false, distancia: [0.; 4] };
+        let mut a = par(&"texto alrededor ".repeat(30));
+        con(&mut a, o(Some(an)));
+        let p = haz(&doc(vec![Bloque::Parrafo(a), Bloque::Parrafo(par("fin"))]));
+        assert!(p.len() < 10 && junto(&p).ends_with("fin"));
+        if ajuste == Ajuste::Cuadrado {
+            assert!(p[0].textos.iter().all(|t| t.x + t.w <= 181.), "el texto se aparta");
+        }
+    }
+}
+#[test]
+fn notas_al_pie() {
+    let mut a = par("texto");
+    con(&mut a, Cont::Nota(0));
+    let mut d = doc(vec![Bloque::Parrafo(a)]);
+    d.notas.push(Nota { marca: "1".into(), bloques: vec![Bloque::Parrafo(par("la nota"))], final_: false });
+    let p = haz(&d);
+    let t = p[0].textos.iter().find(|t| &*t.forma.texto == "nota").unwrap();
+    assert!((t.y + t.h - 180.).abs() < 0.5);
+    d.notas[0].bloques = (0..60).map(|i| Bloque::Parrafo(par(&format!("n{i}")))).collect();
+    let s = junto(&haz(&d));
+    assert!((0..60).all(|i| s.contains(&format!("n{i}"))));
+}
+#[test]
+fn columnas_igualadas() {
+    let mut d = doc((0..10).map(|i| Bloque::Parrafo(par(&format!("l{i}")))).collect());
+    d.secciones[0].columnas = 2;
+    d.secciones[0].entre_columnas = 20.;
+    let mut s = d.secciones[0].clone();
+    (s.columnas, s.inicio, s.bloques) = (1, Inicio::Continua, vec![Bloque::Parrafo(par("final"))]);
+    d.secciones.push(s);
+    let p = haz(&d);
+    assert_eq!(p.len(), 1);
+    let de = |x: &str| p[0].textos.iter().find(|t| &*t.forma.texto == x).unwrap();
+    assert!(de("l4").x < 100. && de("l5").x > 100. && de("final").y > de("l4").y);
+}
+#[test]
+fn tabuladores() {
+    let mut a = par("a");
+    con(&mut a, Cont::Tab);
+    con(&mut a, Cont::Texto("99".into()));
+    a.prop.tabs.push(Tabulador { pos: 260., tipo: Alin::Derecha, decimal: false, lider: Some('.') });
+    let p = haz(&doc(vec![Bloque::Parrafo(a)]));
+    let t = p[0].textos.last().unwrap();
+    assert!((t.x + t.w - 280.).abs() < 0.1);
+    assert!(p[0].ordenes.iter().any(|o| matches!(o, Orden::Texto { forma, .. } if forma.texto.starts_with("..."))));
+}
+#[test]
+fn paginas_imposibles() {
+    let mut d = doc(vec![Bloque::Parrafo(par("hola que tal")), Bloque::Tabla(tabla(vec![Fila { celdas: (0..60).map(|_| celda(vec![Bloque::Parrafo(par("abc"))])).collect(), ..Default::default() }]))]);
+    d.secciones[0].ancho = 36.;
+    d.secciones[0].alto = 36.;
+    d.secciones[0].margen = [3.; 4];
+    d.secciones[0].cabeceras[0] = Some(Arc::new((0..50).map(|_| Bloque::Parrafo(par("cab"))).collect()));
+    assert!(haz(&d).len() < 200);
+}
