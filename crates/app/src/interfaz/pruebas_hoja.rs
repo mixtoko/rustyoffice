@@ -326,3 +326,42 @@ fn ordenar_una_columna_pregunta() {
     b.tecla(Tecla::Intro, false);
     assert_eq!(ab(&b), "nombre nota a 2 b 1");
 }
+#[test]
+fn grafico_se_crea_se_mueve_y_se_quita() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    for (c, v) in [("A1", ["mes", "ene", "feb"]), ("B1", ["luz", "3", "5"])] {
+        b.ir(c);
+        v.iter().for_each(|s| b.intro(s));
+    }
+    b.ir("B2");
+    b.app.hacer(Accion::MenuGrafico);
+    b.pintar();
+    b.accion(Accion::Grafico(0));
+    let caja = |b: &mut Banco| {
+        let h = b.app.vista_hoja().unwrap().hoja().unwrap();
+        h.objetos.first().map(|o| ::hoja::objetos::caja(&h, &o.ancla).map(|x| x.round()))
+    };
+    let a = caja(&mut b).unwrap();
+    let v = b.app.vista_hoja().unwrap();
+    assert_eq!(v.elegido, Some(0));
+    let (c, _) = v.arrastrar_objeto(0, false, (0., 0.)).unwrap();
+    let (x, y) = (c[0] + 60., c[1] + 60.);
+    b.app.pulsar(x, y, Mods::default(), 1);
+    b.app.mover(x + 40., y + 30.);
+    b.app.soltar(x + 40., y + 30.);
+    assert_eq!(caja(&mut b).unwrap(), [a[0] + 40., a[1] + 30., a[2], a[3]]);
+    b.pintar();
+    // Por la esquina cambia de tamaño.
+    let (x, y) = (c[0] + c[2] + 40., c[1] + c[3] + 30.);
+    b.app.pulsar(x, y, Mods::default(), 1);
+    b.app.soltar(x - 100., y - 50.);
+    assert_eq!(caja(&mut b).unwrap(), [a[0] + 40., a[1] + 30., a[2] - 100., a[3] - 50.]);
+    b.tecla(Tecla::Der, false);
+    assert_eq!(caja(&mut b).unwrap()[0], a[0] + 48.);
+    b.tecla(Tecla::Supr, false);
+    assert!(caja(&mut b).is_none());
+    assert_eq!(b.valor("B2"), "3");
+    b.app.hacer(Accion::Deshacer);
+    assert!(caja(&mut b).is_some());
+}

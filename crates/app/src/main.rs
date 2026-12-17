@@ -103,8 +103,9 @@ Abre y edita documentos de Word (.docx) y Excel (.xlsx, .csv), y enseña
 presentaciones de PowerPoint (.pptx).
 
   --captura ARCHIVO SALIDA.png [--tam ANxAL] [--escala E] [--zoom Z] [--hoja N]
-            [--baja PX] [--buscar TEXTO] [--oscuro]
+            [--baja PX] [--buscar TEXTO] [--oscuro] [--guion PASOS]
             dibuja la ventana en una imagen sin abrirla
+            (ARCHIVO puede ser +xlsx o +docx, uno nuevo)
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
   --ayuda   muestra esto";

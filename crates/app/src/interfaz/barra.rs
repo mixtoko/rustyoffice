@@ -59,6 +59,7 @@ pub(super) enum Icono {
     Numeros,
     Sangria(bool),
     Interlinea,
+    Grafico,
 }
 fn linea(o: &mut Vec<Orden>, a: (f32, f32), b: (f32, f32), g: f32, color: u32) {
     o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: g, color, patron: Patron::Continuo });
@@ -73,6 +74,12 @@ impl App {
             Icono::Centro => filas([(-7., 7.), (-4., 4.), (-7., 7.), (-3., 3.)]),
             Icono::Derecha => filas([(-7., 7.), (-2., 7.), (-7., 7.), (0., 7.)]),
             Icono::Justificar => filas([(-7., 7.); 4]),
+            Icono::Grafico => {
+                linea(o, (x - 7., y + 6.5), (x + 7., y + 6.5), 1.4, color);
+                for (a, al, c) in [(-5.5, 6., color), (-1.5, 11., t.acento), (2.5, 8., color)] {
+                    o.push(Orden::Rect { x: x + a, y: y + 5. - al, w: 3., h: al, color: c });
+                }
+            }
             Icono::Vinetas => {
                 filas([(-2., 7.), (-2., -2.), (-2., 7.), (-2., 7.)]);
                 o.truncate(o.len() - 4);
@@ -212,6 +219,7 @@ impl App {
                 T("Σ", false, Accion::Suma),
                 T("A↓Z", false, Accion::Ordenar(false)),
                 T("Z↓A", false, Accion::Ordenar(true)),
+                I(Icono::Grafico, false, Accion::MenuGrafico),
             ]);
         }
         for b in v {
@@ -276,7 +284,7 @@ impl App {
     /// Abre el menú de un botón, justo debajo.
     pub(super) fn desplegar(&mut self, a: Accion) {
         // Estos salen de otro menú, en su mismo sitio.
-        let sigue = matches!(a, Accion::MenuTabla | Accion::MenuPagina);
+        let sigue = matches!(a, Accion::MenuTabla | Accion::MenuPagina | Accion::MenuGrafico);
         let Some(c) = self.zonas.iter().find(|z| z.1 == a).map(|z| z.0).or(sigue.then_some([0.; 4])) else { return };
         let (x, y) = if sigue { self.pos_menu } else { (c[0], c[1] + c[3] + 1.) };
         self.pos_menu = (x, y);
@@ -301,6 +309,7 @@ impl App {
             Accion::MenuTam => super::hoja::TAMANOS.iter().enumerate().map(|(i, f)| op(f.to_string(), "", Accion::PonerTam(i as u8))).collect(),
             Accion::MenuFormato => super::hoja::FORMATOS.iter().enumerate().map(|(i, f)| op(f.0, "", Accion::Formato(i as u8))).collect(),
             Accion::MenuBordes => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Accion::Bordes(i as u8))).collect(),
+            Accion::MenuGrafico => ::hoja::objetos::GRAFICOS.iter().enumerate().map(|(i, s)| op(*s, "", Accion::Grafico(i as u8))).collect(),
             Accion::MenuEstilos => match self.vista() {
                 Some(Vista::Word(v)) => v.estilos().into_iter().enumerate().map(|(i, s)| op(s, "", Accion::Estilo(i as u8))).collect(),
                 _ => return,
@@ -596,6 +605,7 @@ fn ayuda(a: Accion) -> &'static str {
         Accion::MenuColor(false) => "Color de la letra",
         Accion::MenuColor(true) => "Color de fondo",
         Accion::MenuBordes => "Bordes",
+        Accion::MenuGrafico => "Insertar gráfico",
         Accion::AlinH(0) => "Alinear a la izquierda",
         Accion::AlinH(1) => "Centrar",
         Accion::AlinH(2) => "Alinear a la derecha",

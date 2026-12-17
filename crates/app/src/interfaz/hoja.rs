@@ -293,6 +293,10 @@ impl App {
             }
             return Some(Arrastre::Borde { filas, i });
         }
+        if let Some((i, tam)) = v.objeto_en(x, y) {
+            v.elegido = Some(i);
+            return Some(Arrastre::Objeto { i, tam });
+        }
         if v.en_tirador(x, y) {
             let r = v.seleccion()?.0;
             if veces == 2 {
@@ -302,6 +306,14 @@ impl App {
             return Some(Arrastre::Relleno(r));
         }
         None
+    }
+    pub(super) fn mover_objeto(&mut self, i: usize, tam: bool, d: (f32, f32)) {
+        let Some((hoja, ..)) = self.activa() else { return };
+        let Some((_, c)) = self.vista_hoja().and_then(|v| v.arrastrar_objeto(i, tam, d)) else { return };
+        self.editar(|e, v| e.mover_objeto(&mut v.libro, hoja, i, c));
+        if let Some(v) = self.vista_hoja() {
+            v.elegido = Some(i);
+        }
     }
     /// Doble clic en un borde: el tamaño justo para el contenido.
     fn ajustar_tamano(&mut self, filas: bool, i: u32) {
@@ -527,6 +539,18 @@ impl App {
                 }
                 self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
             }
+            Accion::Grafico(tipo) => {
+                // Con una sola celda, todos los datos de alrededor.
+                let z = if (r.f0, r.c0) == (r.f1, r.c1) { bloque_entero(&h, f, c) } else { r };
+                let i = self.editar(|e, v| e.insertar_grafico(&mut v.libro, hoja, z, tipo as usize))?;
+                let v = self.vista_hoja()?;
+                v.ver_objeto(i);
+                v.elegido = Some(i);
+            }
+            Accion::QuitarObjeto => {
+                let i = self.vista_hoja()?.elegido?;
+                self.editar(|e, v| e.quitar_objeto(&mut v.libro, hoja, i));
+            }
             Accion::OrdenarYa(desc, tabla) => {
                 let z = if tabla { bloque(&h, f, c) } else { r };
                 self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
@@ -567,6 +591,31 @@ impl App {
     /// Teclas propias de una hoja. Devuelve si era una de ellas.
     pub(super) fn tecla_hoja(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
         let Some((hoja, r, (_, c))) = self.activa() else { return false };
+        if let Some(i) = self.vista_hoja().and_then(|v| v.elegido) {
+            let d = match k {
+                Tecla::Supr | Tecla::Borrar => {
+                    self.orden_hoja(Accion::QuitarObjeto);
+                    return true;
+                }
+                Tecla::Izq => Some((-8., 0.)),
+                Tecla::Der => Some((8., 0.)),
+                Tecla::Arr => Some((0., -8.)),
+                Tecla::Aba => Some((0., 8.)),
+                _ => None,
+            };
+            if let Some(d) = d.filter(|_| !m.ctrl) {
+                self.mover_objeto(i, m.mayus, d);
+                return true;
+            }
+            if !m.ctrl {
+                if let Some(v) = self.vista_hoja() {
+                    v.elegido = None;
+                }
+                if k == Tecla::Esc {
+                    return true;
+                }
+            }
+        }
         match k {
             Tecla::F2 => {
                 self.empezar_celda(None);
@@ -731,6 +780,10 @@ impl App {
             return self.abrir_menu(x, y, v);
         }
         let Some(vh) = self.vista_hoja() else { return };
+        if let Some((i, _)) = vh.objeto_en(x, y) {
+            vh.elegido = Some(i);
+            return self.abrir_menu(x, y, vec![op("Eliminar", "Supr", Accion::QuitarObjeto)]);
+        }
         let Some((f, c)) = vh.donde(x, y) else { return };
         let Some((r, _)) = vh.seleccion() else { return };
         // Fuera de lo elegido, se elige lo pulsado.
@@ -757,6 +810,7 @@ impl App {
             op("Ordenar de menor a mayor", "", Accion::Ordenar(false)),
             op("Ordenar de mayor a menor", "", Accion::Ordenar(true)),
             op(if filtrada { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Accion::Filtro),
+            op("Insertar gráfico…", "", Accion::MenuGrafico),
             op("Combinar o separar celdas", "", Accion::Combinar),
             op("Alinear arriba", "", Accion::AlinV(0)),
             op("Centrar en vertical", "", Accion::AlinV(1)),

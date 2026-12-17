@@ -66,7 +66,7 @@ pub struct Editor {
 /// Memoria máxima para deshacer.
 const MAX_PESO: usize = 256 << 20;
 pub const MAX_CELDAS: u64 = 1_000_000;
-type R<T> = Result<T, String>;
+pub(crate) type R<T> = Result<T, String>;
 pub(crate) fn err(e: Error) -> String {
     e.to_string()
 }
