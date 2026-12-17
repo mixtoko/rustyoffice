@@ -427,7 +427,12 @@ impl<'a> Motor<'a> {
                 parrafo: y,
             };
             let (x, mut y) = ubicar(o, an, &m);
-            // No se deja salir de la hoja por abajo.
+            // No se deja salir de la hoja por abajo. Si va con el texto y lo aparta, tampoco del
+            // margen, como LibreOffice: taparía el pie.
+            let cuerpo = self.suelo - self.techo;
+            if an.v.0 == Respecto::Texto && an.ajuste != Ajuste::Ninguno && o.alto <= cuerpo {
+                y = y.min(self.suelo - o.alto);
+            }
             if y + o.alto > s.alto {
                 y = (s.alto - o.alto).max(0.);
             }

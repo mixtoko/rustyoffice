@@ -119,6 +119,27 @@ fn objeto_gigante_y_flotante() {
     }
 }
 #[test]
+fn flotante_no_tapa_el_pie() {
+    let caja = |ajuste| {
+        let an = Ancla { h: (Respecto::Texto, Donde::Desplazado(0.)), v: (Respecto::Texto, Donde::Desplazado(100.)), ajuste, detras: false, distancia: [0.; 4] };
+        let mut a = par("a");
+        con(&mut a, Cont::Objeto(Arc::new(Objeto { ancho: 50., alto: 100., ancla: Some(an), dibujo: Dibujo::Hueco("IMG".into()) })));
+        let d = doc(vec![Bloque::Parrafo(a)]);
+        let s = &d.secciones[0];
+        let suelo = s.alto - s.margen[2];
+        let p = haz(&d);
+        let y = p[0].ordenes.iter().filter_map(|o| match o {
+            Orden::Rect { y, h, .. } => Some(y + h),
+            _ => None,
+        });
+        (y.fold(0f32, f32::max), suelo)
+    };
+    let (y, suelo) = caja(Ajuste::ArribaAbajo);
+    assert!(y > 0. && y <= suelo + 0.5, "{y} {suelo}");
+    let (y, suelo) = caja(Ajuste::Ninguno);
+    assert!(y > suelo, "sin ajuste se respeta la posición: {y} {suelo}");
+}
+#[test]
 fn notas_al_pie() {
     let mut a = par("texto");
     con(&mut a, Cont::Nota(0));
