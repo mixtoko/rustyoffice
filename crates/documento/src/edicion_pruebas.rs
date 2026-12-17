@@ -316,3 +316,94 @@ fn encabezado_y_pie_nuevos() {
     assert_eq!(e.zona(i.p, true).0, "Pie");
     e.bytes().unwrap();
 }
+#[test]
+fn junto_a_un_campo_se_escribe_fuera() {
+    let campo = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let uno = "<w:r><w:fldChar w:fldCharType=\"begin\"/><w:instrText> DATE </w:instrText><w:fldChar w:fldCharType=\"separate\"/><w:t>hoy</w:t><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let simple = "<w:fldSimple w:instr=\"DATE\"><w:r><w:t>hoy</w:t></w:r></w:fldSimple>";
+    for (k, c) in [campo, uno, simple].iter().enumerate() {
+        for (antes, tras) in [("", ""), ("<w:r><w:t>A</w:t></w:r>", "<w:r><w:t>B</w:t></w:r>"), ("<w:r><w:tab/></w:r>", "")] {
+            for s in ["x", "x\ty"] {
+                let mut e = con(&format!("<w:p>{antes}{c}{tras}</w:p>"));
+                let p = e.inicio().p;
+                let n = if antes.is_empty() { 0 } else { 1 };
+                let en = |i| (Sitio { p, i }, Sitio { p, i });
+                e.escribir(en(n + 3), s, &[]).unwrap();
+                e.escribir(en(n), s, &[]).unwrap();
+                let a = match n { 0 => "", _ if antes.contains("tab") => "\t", _ => "A" };
+                let b = if tras.is_empty() { "" } else { "B" };
+                assert_eq!(e.logico(p), format!("{a}{s}hoy{s}{b}"), "{k} {antes}");
+                // Sin el campo tiene que quedar todo lo demás.
+                let x = xml(&mut e);
+                let (ini, fin) = if k == 2 { ("<w:fldSimple", "</w:fldSimple>") } else { ("<w:fldChar w:fldCharType=\"begin\"/>", "<w:fldChar w:fldCharType=\"end\"/>") };
+                let dentro = &x[x.find(ini).unwrap()..x.find(fin).unwrap()];
+                assert!(!dentro.contains(">x"), "{k} {dentro}");
+                // Se puede partir justo ahí y deshacer todo.
+                e.escribir(en(n + s.len() as u32 + 3), "", &[]).unwrap();
+                while e.puede().0 {
+                    e.deshacer(false);
+                }
+                assert_eq!(e.logico(p), format!("{a}hoy{b}"));
+            }
+        }
+        let mut e = con(&format!("<w:p><w:r><w:t>A</w:t></w:r>{c}<w:r><w:t>B</w:t></w:r></w:p>"));
+        let p = e.inicio().p;
+        let s = e.escribir((Sitio { p, i: 1 }, Sitio { p, i: 4 }), "ayer", &[]).unwrap();
+        assert_eq!(e.logico(p), "AayerB");
+        assert!(!xml(&mut e).contains("DATE"), "{k}");
+        e.partir(s).unwrap();
+        e.deshacer(false);
+        e.deshacer(false);
+        e.borrar((Sitio { p, i: 0 }, Sitio { p, i: 5 })).unwrap();
+        assert!(!xml(&mut e).contains("fld"), "{k}");
+        e.deshacer(false);
+        e.partir((Sitio { p, i: 4 }, Sitio { p, i: 4 })).unwrap();
+        let x = xml(&mut e);
+        assert!(x.find("B</w:t>").unwrap() > x.rfind("<w:p>").unwrap() && (k == 2 || x.rfind("\"end\"").unwrap() < x.rfind("<w:p>").unwrap()), "{x}");
+    }
+}
+#[test]
+fn junto_a_un_emoji_de_word() {
+    let ac = "<w:r><mc:AlternateContent xmlns:mc=\"m\"><mc:Choice Requires=\"w16se\"><w16se:symEx xmlns:w16se=\"s\"/></mc:Choice><mc:Fallback><w:t>😀</w:t></mc:Fallback></mc:AlternateContent></w:r>";
+    let mut e = con(&format!("<w:p>{ac}</w:p>"));
+    let f = e.final_();
+    e.escribir((f, f), " yo", &[]).unwrap();
+    let i = e.inicio();
+    e.escribir((i, i), "y ", &[]).unwrap();
+    assert_eq!(e.logico(i.p), "y 😀 yo");
+    let x = xml(&mut e);
+    assert!(x.contains("<w:t>😀</w:t></mc:Fallback>") && x.contains("symEx"), "{x}");
+    e.borrar((Sitio { p: i.p, i: 2 }, Sitio { p: i.p, i: 6 })).unwrap();
+    assert_eq!(e.logico(i.p), "y  yo");
+    assert!(!xml(&mut e).contains("AlternateContent"));
+}
+#[test]
+fn control_enlazado_se_suelta() {
+    let pr = "<w:sdtPr><w:alias w:val=\"T\"/><w:showingPlcHdr/><w:dataBinding w:xpath=\"x\"/></w:sdtPr>";
+    let mut e = con(&format!("<w:sdt>{pr}<w:sdtContent><w:p><w:r><w:t>viejo</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:sdt>{pr}<w:sdtContent><w:r><w:t>otro</w:t></w:r></w:sdtContent></w:sdt><w:r><w:t>fuera</w:t></w:r></w:p>"));
+    let (a, b) = (e.inicio(), e.final_());
+    e.escribir((b, b), "x", &[]).unwrap();
+    assert_eq!(xml(&mut e).matches("dataBinding").count(), 2);
+    e.escribir((a, a), "x", &[]).unwrap();
+    assert_eq!(xml(&mut e).matches("dataBinding").count(), 1);
+    let d = Sitio { p: b.p, i: 2 };
+    e.escribir((d, d), "x", &[]).unwrap();
+    let x = xml(&mut e);
+    assert!(!x.contains("dataBinding") && !x.contains("showingPlcHdr") && x.contains("alias"));
+    while e.puede().0 {
+        e.deshacer(false);
+    }
+    assert_eq!(xml(&mut e).matches("dataBinding").count(), 2);
+}
+#[test]
+fn deshacer_hasta_el_tope_sigue_cambiado() {
+    let mut e = con("<w:p/>");
+    for _ in 0..MAX_PASOS + 5 {
+        let f = e.final_();
+        e.partir((f, f)).unwrap();
+    }
+    while e.puede().0 {
+        e.deshacer(false);
+    }
+    assert!(e.cambiado());
+}
