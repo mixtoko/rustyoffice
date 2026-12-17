@@ -39,6 +39,7 @@ const FUNCIONES: &[&str] = &[
     "AND", "OR", "NOT", "IF", "ROW", "COLUMN", "MOD", "ISBLANK", "ISNUMBER", "ISTEXT", "ISERROR", "LEN", "ABS",
     "SUM", "MAX", "MIN", "AVERAGE", "COUNTIF", "COUNTA", "COUNT", "INT", "LEFT", "RIGHT", "TRUE", "FALSE",
     "UPPER", "LOWER", "TRIM", "SEARCH", "FIND", "ROUND", "TODAY", "WEEKDAY", "IFERROR", "EXACT", "ISEVEN", "ISODD",
+    "ISOWEEKNUM", "WEEKNUM", "YEAR", "MONTH", "DAY", "PRODUCT",
 ];
 
 impl Analizador {
@@ -398,6 +399,36 @@ impl Ctx<'_> {
                 Num(cuenta.count() as f64)
             }
             "TODAY" => Num(hoy(self.libro.f1904)),
+            "PRODUCT" => Num(nums().iter().product()),
+            "YEAR" | "MONTH" | "DAY" => num(0).map_or(Error, |x| {
+                let z = ooxml::formato::fecha(x.clamp(0., 3e6) as i64, self.libro.f1904);
+                Num(match n {
+                    "YEAR" => z.0 as f64,
+                    "MONTH" => z.1 as f64,
+                    _ => z.2 as f64,
+                })
+            }),
+            "ISOWEEKNUM" | "WEEKNUM" => {
+                let Some(x) = num(0) else { return Error };
+                let tipo = if n == "ISOWEEKNUM" { 21 } else { num(1).filter(|_| a.len() > 1).unwrap_or(1.) as i64 };
+                let d = x.clamp(0., 3e6) as i64;
+                let fe = |d: i64| ooxml::formato::fecha(d, self.libro.f1904);
+                // Días transcurridos del año de esa fecha.
+                let del_anio = |d: i64| (1..=366).find(|k| fe(d - k).0 != fe(d).0).unwrap_or(1) - 1;
+                match tipo {
+                    21 => {
+                        let jueves = d - (fe(d).3 as i64 + 6) % 7 + 3;
+                        Num((del_anio(jueves) / 7 + 1) as f64)
+                    }
+                    1 | 2 | 11 | 17 => {
+                        let ini = if tipo == 2 || tipo == 11 { 1 } else { 0 };
+                        let k = del_anio(d);
+                        let s = (fe(d - k).3 as i64 - ini).rem_euclid(7);
+                        Num(((k + s) / 7 + 1) as f64)
+                    }
+                    _ => Error,
+                }
+            }
             "WEEKDAY" => {
                 let Some(x) = num(0) else { return Error };
                 let s = ooxml::formato::fecha(x.clamp(0., 3e6) as i64, self.libro.f1904).3 as f64;
@@ -408,6 +439,71 @@ impl Ctx<'_> {
                 })
             }
             _ => Error,
+        }
+    }
+}
+
+fn refs(e: &Expr, v: &mut Vec<Expr>) {
+    match e {
+        Expr::R(..) | Expr::Rango(..) => v.push(e.clone()),
+        Expr::Neg(a) | Expr::Pct(a) => refs(a, v),
+        Expr::Bin(_, a, b) => {
+            refs(a, v);
+            refs(b, v);
+        }
+        Expr::F(_, a) => a.iter().for_each(|x| refs(x, v)),
+        Expr::V(_) => {}
+    }
+}
+
+/// Calcula las fórmulas sin resultado guardado que se sepan evaluar. Devuelve cuántas quedan sin hacer.
+pub fn completar(l: &Libro, h: &mut Hoja, sin: &[(u32, u16)]) -> usize {
+    let mut pend: std::collections::BTreeMap<(u32, u32), Option<Expr>> = sin
+        .iter()
+        .map(|(f, c)| ((*f, *c as u32), h.formula(*f, *c as u32).and_then(|t| compilar(&t))))
+        .collect();
+    if pend.len() > 20_000 {
+        return pend.len();
+    }
+    loop {
+        let mut hechas = vec![];
+        for (celda, e) in &pend {
+            let Some(e) = e else { continue };
+            let x = Ctx { libro: l, hoja: h, celda: *celda, base: *celda };
+            let mut v = vec![];
+            refs(e, &mut v);
+            let lista = v.iter().all(|r| match x.rango(r) {
+                Some(g) => !pend.range((g.f0, 0)..=(g.f1, u32::MAX)).any(|(k, _)| g.contiene(k.0, k.1)),
+                None => true,
+            });
+            // Las referencias de fórmulas normales ya son absolutas: no se desplazan.
+            if lista {
+                hechas.push((*celda, x.eval(e)));
+            }
+        }
+        if hechas.is_empty() {
+            return pend.len();
+        }
+        for ((f, c), v) in hechas {
+            pend.remove(&(f, c));
+            let (tipo, dato) = match v {
+                Valor::Num(n) => (Tipo::Num, n.to_bits()),
+                Valor::Vacio => (Tipo::Num, 0f64.to_bits()),
+                Valor::Log(b) => (Tipo::Logico, b as u64),
+                Valor::Error => (Tipo::Error, 2),
+                Valor::Txt(t) => {
+                    let a = h.textos.len();
+                    h.textos.push_str(&t);
+                    (Tipo::Propio, (a as u64) << 24 | (t.len() as u64).min(0xFF_FFFF))
+                }
+            };
+            if let Ok(i) = h.filas.binary_search_by_key(&f, |x| x.num) {
+                let fin = h.filas.get(i + 1).map_or(h.celdas.len(), |x| x.ini as usize);
+                let ini = h.filas[i].ini as usize;
+                if let Some(x) = h.celdas[ini..fin].iter_mut().find(|x| x.col as u32 == c) {
+                    (x.tipo, x.dato) = (tipo, dato);
+                }
+            }
         }
     }
 }

@@ -151,8 +151,7 @@ impl Lectura<'_> {
         let mut f: Option<u32> = None;
         let mut en_orden = true;
         let mut valor: Vec<u8> = vec![];
-        let mut sin_valor = 0usize;
-        loop {
+                loop {
             match l.sig()? {
                 Ev::Abre if l.nombre() == b"row" => {
                     let n = match l.atr_num::<u32>("r") {
@@ -251,7 +250,7 @@ impl Lectura<'_> {
                                 } else if !tiene_v || valor.is_empty() && tipo_txt != b"str" {
                                     match &formula {
                                         Some(fo) => {
-                                            sin_valor += 1;
+                                            h.sin_valor.push((n, c as u16));
                                             let x = match fo {
                                                 Formula::Propia(x) => x.to_string(),
                                                 Formula::Compartida(i) => h
@@ -334,9 +333,6 @@ impl Lectura<'_> {
         }
         if !en_orden {
             reordenar(h);
-        }
-        if sin_valor > 0 {
-            h.avisos.push(format!("{sin_valor} fórmulas sin resultado guardado: se muestra la fórmula"));
         }
         h.celdas.shrink_to_fit();
         h.filas.shrink_to_fit();
@@ -716,6 +712,16 @@ impl Libro {
                 Err(Error::Grande) => h.avisos.push("hoja demasiado grande: se muestra incompleta".into()),
                 Err(e) => h.avisos.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
             }
+            let sin = std::mem::take(&mut h.sin_valor);
+            if !sin.is_empty() {
+                let quedan = evaluar::completar(&l, &mut h, &sin);
+                if sin.len() > quedan {
+                    h.avisos.push(format!("{} fórmulas sin resultado guardado, calculadas al abrir", sin.len() - quedan));
+                }
+                if quedan > 0 {
+                    h.avisos.push(format!("{quedan} fórmulas sin resultado guardado: se muestra la fórmula"));
+                }
+            }
             h.cargada = true;
             l.hojas[i] = Arc::new(h);
             if k == 0 && partes.len() > 1 {
@@ -792,11 +798,14 @@ mod pruebas {
     }
     #[test]
     fn formulas() {
-        let l = libro("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c></row></sheetData>", &[], "");
+        let l = libro("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c><c r='C2'><f>B2*2</f></c><c r='D2'><f>VLOOKUP(1,A1,1)</f></c><c r='E2'><f>E2+1</f></c></row></sheetData>", &[], "");
         let h = &l.hojas[0];
         assert_eq!(l.editable(h, 1, 0), "=SUMA(B2;$C$1)");
-        assert_eq!(l.visible(h, 1, 1), "=1,5+A1");
-        assert_eq!(h.avisos.len(), 1);
+        assert_eq!(l.visible(h, 1, 1), "4,5");
+        assert_eq!(l.visible(h, 1, 2), "9");
+        assert_eq!(l.visible(h, 1, 3), "=BUSCARV(1;A1;1)");
+        assert_eq!(l.visible(h, 1, 4), "=E2+1");
+        assert_eq!(h.avisos.len(), 2);
     }
     #[test]
     fn condicional_y_combinadas() {
