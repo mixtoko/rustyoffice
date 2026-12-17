@@ -1132,3 +1132,139 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use std::sync::mpsc::{channel, Receiver};
+    use std::sync::Mutex;
+
+    struct Banco {
+        app: App,
+        rx: Receiver<Evento>,
+        px: Vec<u32>,
+    }
+    impl Banco {
+        fn nuevo() -> Banco {
+            let (tx, rx) = channel();
+            let tx = Mutex::new(tx);
+            Banco { app: App::nueva(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false), rx, px: vec![0; 900 * 600] }
+        }
+        fn abrir(&mut self, nombre: &str, datos: &[u8]) {
+            static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+            let p = std::env::temp_dir().join(format!("oficina-ui-{}-{}-{nombre}", std::process::id(), N.fetch_add(1, Relaxed)));
+            std::fs::write(&p, datos).unwrap();
+            self.app.abrir(p.clone());
+            self.esperar();
+            std::fs::remove_file(p).unwrap();
+        }
+        fn esperar(&mut self) {
+            while self.app.leyendo() {
+                let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+                self.app.evento(e);
+            }
+            self.pintar();
+        }
+        fn pintar(&mut self) {
+            self.app.pintar(&mut self.px, 900, 600, 1.);
+        }
+        fn clic(&mut self, x: f32, y: f32) -> Option<Orden2> {
+            self.pintar();
+            self.app.mover(x, y);
+            let a = self.app.pulsar(x, y, Mods::default(), 1);
+            let b = self.app.soltar(x, y);
+            self.pintar();
+            a.or(b)
+        }
+        fn accion(&mut self, a: Accion) -> Option<Orden2> {
+            self.pintar();
+            let c = self.app.zonas.iter().find(|z| z.1 == a).unwrap_or_else(|| panic!("{a:?} no está en pantalla")).0;
+            self.clic(c[0] + c[2] / 2., c[1] + c[3] / 2.)
+        }
+        fn tecla(&mut self, k: Tecla, ctrl: bool) -> Option<Orden2> {
+            let t = if let Tecla::Letra(c) = k { c.to_string() } else { String::new() };
+            let r = self.app.tecla(k, Mods { ctrl, ..Default::default() }, Some(&t));
+            self.pintar();
+            r
+        }
+    }
+    const CTRL_C: (Tecla, bool) = (Tecla::Letra('c'), true);
+
+    #[test]
+    fn hoja_teclado_busqueda_y_copia() {
+        let mut b = Banco::nuevo();
+        b.abrir("a.csv", "nombre;total\nuno;1,5\ndos;2\n\"con \"\"tab\"\"\";3\n".as_bytes());
+        b.tecla(Tecla::Letra('a'), true);
+        assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("nombre\ttotal\nuno\t1,5\ndos\t2\n\"con \"\"tab\"\"\"\t3\n".into())));
+        b.tecla(Tecla::Inicio, true);
+        b.tecla(Tecla::Aba, true);
+        assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("con \"tab\"".into())));
+        b.tecla(Tecla::Letra('f'), true);
+        for c in "DOS".chars() {
+            b.tecla(Tecla::Letra(c), false);
+        }
+        assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("dos".into())));
+        b.tecla(Tecla::Esc, false);
+        // Columna entera desde su cabecera.
+        let Some(Vista::Hoja(v)) = b.app.vista() else { panic!() };
+        let x = v.seleccion().map(|_| 34.5 + 64. + 20.).unwrap();
+        b.clic(x, ALTO_PEST + ALTO_BARRA + ALTO_FORMULA + 8.);
+        assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("total\n1,5\n2\n3\n".into())));
+    }
+    #[test]
+    fn pestanas_y_errores() {
+        let mut b = Banco::nuevo();
+        assert_eq!(b.accion(Accion::Abrir), Some(Orden2::Dialogo));
+        b.abrir("a.docx", b"PK\x03\x04roto");
+        assert!(matches!(b.app.vista(), Some(Vista::Error(_))));
+        b.abrir("b.csv", b"a;b\n");
+        b.abrir("c.pptx", b"x");
+        assert!(matches!(b.app.vista(), Some(Vista::Ajena(_))));
+        b.abrir("d.zzz", b"x");
+        b.app.abrir("/no/existe.xlsx".into());
+        b.esperar();
+        let Some(Vista::Error(e)) = b.app.vista() else { panic!() };
+        assert!(e.contains("no existe"));
+        assert_eq!(b.app.pestanas.len(), 5);
+        b.accion(Accion::Pestana(1));
+        assert!(matches!(b.app.vista(), Some(Vista::Hoja(_))));
+        b.accion(Accion::Cerrar(0));
+        assert!(matches!(b.app.vista(), Some(Vista::Hoja(_))), "sigue en la misma pestaña");
+        for _ in 0..4 {
+            assert_eq!(b.tecla(Tecla::Letra('w'), true), None);
+        }
+        assert_eq!(b.tecla(Tecla::Letra('w'), true), Some(Orden2::Salir));
+    }
+    #[test]
+    fn enlaces_solo_web_y_correo() {
+        let mut f = Fuentes::default();
+        let cara = f.buscar("Carlito", false, false);
+        for (d, va) in [("https://example.com/a", true), ("mailto:a@b.c", true), ("file:///etc/passwd", false), ("javascript:alert(1)", false), ("../otro.docx", false), ("HTTP://x", true)] {
+            let mut b = Banco::nuevo();
+            b.abrir("a.csv", b"x");
+            let texto = maquetacion::TextoPag { x: 0., y: 0., w: 300., h: 300., tam: 10., forma: f.formar(&cara, "x"), tras: maquetacion::Tras::Parrafo };
+            let p = Pagina { ancho: 300., alto: 300., textos: vec![texto], enlaces: vec![maquetacion::EnlacePag { caja: [0., 0., 300., 300.], destino: d.into() }], ..Default::default() };
+            b.app.pestanas[0].vista = Vista::Word(Box::new(VistaWord::nueva(vec![p])));
+            let r = b.clic(440., 200.);
+            assert_eq!(r, va.then(|| Orden2::Fuera(d.into())), "{d}");
+            assert_eq!(b.app.pestanas[0].nota.is_some(), !va);
+        }
+    }
+    #[test]
+    fn barra_y_tamanos_minimos() {
+        let mut b = Banco::nuevo();
+        b.abrir("a.csv", "x\n".repeat(5000).as_bytes());
+        let c = b.app.zonas.iter().find(|z| z.1 == Accion::Barra(true)).unwrap().0;
+        b.app.pulsar(c[0] + 5., c[1] + 2., Mods::default(), 1);
+        b.app.mover(c[0] + 5., 9999.);
+        let (p, v, t) = b.app.barra(true).unwrap();
+        assert!((p + v - t).abs() < 1.);
+        b.app.soltar(0., 0.);
+        for (w, h) in [(1, 1), (40, 900), (900, 40), (200, 200)] {
+            let mut px = vec![0; w * h];
+            b.app.ver_avisos = true;
+            b.app.busca = Some("x".into());
+            b.app.pintar(&mut px, w, h, 2.);
+        }
+    }
+}
