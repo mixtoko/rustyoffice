@@ -148,8 +148,21 @@ struct Lectura<'a> {
 
 impl Lectura<'_> {
     fn celdas(&self, l: &mut Lector<&mut dyn std::io::Read>, h: &mut Hoja, altos: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>) -> Result<(), Error> {
-        let mut f: Option<u32> = None;
         let mut en_orden = true;
+        let r = self.celdas_sin_ordenar(l, h, altos, autos, &mut en_orden);
+        // También con error: lo leído hasta entonces se enseña.
+        if !en_orden {
+            reordenar(h);
+        }
+        h.celdas.shrink_to_fit();
+        h.filas.shrink_to_fit();
+        h.formulas.shrink_to_fit();
+        h.textos.shrink_to_fit();
+        r
+    }
+
+    fn celdas_sin_ordenar(&self, l: &mut Lector<&mut dyn std::io::Read>, h: &mut Hoja, altos: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>, en_orden: &mut bool) -> Result<(), Error> {
+        let mut f: Option<u32> = None;
         let mut valor: Vec<u8> = vec![];
                 loop {
             match l.sig()? {
@@ -159,7 +172,7 @@ impl Lectura<'_> {
                         _ => f.map_or(0, |f| f + 1),
                     };
                     if f.is_some_and(|a| n <= a) {
-                        en_orden = false;
+                        *en_orden = false;
                     }
                     f = Some(n);
                     let si = |b: Option<&[u8]>| matches!(b, Some(b"1" | b"true"));
@@ -234,7 +247,7 @@ impl Lectura<'_> {
                                     continue;
                                 }
                                 if c < col {
-                                    en_orden = false;
+                                    *en_orden = false;
                                 }
                                 col = c + 1;
                                 let es = std::str::from_utf8(&valor).unwrap_or("").trim();
@@ -334,13 +347,6 @@ impl Lectura<'_> {
                 Ev::Texto => {}
             }
         }
-        if !en_orden {
-            reordenar(h);
-        }
-        h.celdas.shrink_to_fit();
-        h.filas.shrink_to_fit();
-        h.formulas.shrink_to_fit();
-        h.textos.shrink_to_fit();
         Ok(())
     }
 
@@ -814,6 +820,13 @@ mod pruebas {
         let l = libro("<sheetData><row r='3'><c r='B3'><v>3</v></c><c r='A3'><v>1</v></c></row><row r='1'><c r='A1'><v>9</v></c></row></sheetData>", &[], "");
         let h = &l.hojas[0];
         assert_eq!((l.visible(h, 0, 0), l.visible(h, 2, 0), l.visible(h, 2, 1)), ("9".into(), "1".into(), "3".into()));
+    }
+    #[test]
+    fn cortada_y_desordenada() {
+        let l = libro("<sheetData><row r='2'><c r='C2'><v>3</v></c><c r='A2'><v>1</v></c></row><row r='1'><c r='A1'><v>9</v></c></row><row r='5'><c", &[], "");
+        let h = &l.hojas[0];
+        assert_eq!((l.visible(h, 0, 0), l.visible(h, 1, 0), l.visible(h, 1, 2)), ("9".into(), "1".into(), "3".into()));
+        assert!(h.avisos[0].contains("dañada"));
     }
     #[test]
     fn estilos_textos_fechas() {
