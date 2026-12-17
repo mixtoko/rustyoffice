@@ -172,7 +172,7 @@ pub fn leer(s: String, nombre: String) -> Libro {
     let mut e = Estilos::basico(Default::default());
     e.anadir(Estilo::default());
     e.anadir(Estilo { h: AlinH::Derecha, ..Default::default() });
-    Libro { hojas: vec![Arc::new(h)], estilos: Arc::new(e), ..Default::default() }
+    Libro { hojas: vec![Arc::new(h)], estilos: Arc::new(e), csv: true, ..Default::default() }
 }
 
 /// Dónde acaba el campo que empieza en `i`, sin el separador ni el salto de línea.
@@ -315,6 +315,30 @@ impl Origen {
             }
         }
     }
+}
+
+/// Una hoja como CSV, con lo que se ve en cada celda.
+pub fn exportar(l: &Libro, i: usize) -> Vec<u8> {
+    let h = &l.hojas[i];
+    let mut s = String::from("\u{feff}");
+    for f in 0..h.usadas.0 {
+        let fila = h.fila(f);
+        let n = fila.iter().filter(|c| c.tipo != Tipo::Vacia).map(|c| c.col as u32 + 1).max().unwrap_or(0);
+        for c in 0..n {
+            if c > 0 {
+                s.push(';');
+            }
+            let t = l.visible(h, f, c);
+            let t = t.trim();
+            if t.contains([';', '"', '\n', '\r']) {
+                s += &format!("\"{}\"", t.replace('"', "\"\""));
+            } else {
+                s += t;
+            }
+        }
+        s += "\r\n";
+    }
+    s.into_bytes()
 }
 
 pub fn abrir(p: &Path) -> Result<Libro, Error> {

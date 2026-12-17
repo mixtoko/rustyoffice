@@ -291,6 +291,19 @@ fn sin_tildes(s: &str) -> String {
         })
         .collect()
 }
+/// Nombres en español de las funciones que empiezan así, para completar mientras se escribe.
+pub fn que_empiezan(p: &str) -> Vec<String> {
+    let p = sin_tildes(&p.to_uppercase());
+    let mut v: Vec<String> = NOMBRES
+        .split('|')
+        .filter_map(|x| x.split_once(' '))
+        .filter(|x| sin_tildes(x.1).starts_with(&p) && crate::analizar::firma(x.0).is_some())
+        .map(|x| x.1.to_string())
+        .collect();
+    v.sort_by_key(|x| (x.len(), x.clone()));
+    v.truncate(8);
+    v
+}
 /// Formato que conviene al resultado de una fórmula, si es una fecha o una hora.
 pub(crate) fn da_fecha(f: &str) -> Option<&'static str> {
     let n = f.split('(').next().unwrap_or("").to_ascii_uppercase();

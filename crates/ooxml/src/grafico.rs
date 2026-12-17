@@ -29,6 +29,8 @@ pub struct Serie {
     pub valores: Vec<Option<f64>>,
     pub etiquetas: bool,
     pub linea: bool,
+    /// Celdas de donde salen el nombre, las categorías y los valores.
+    pub refs: [Option<String>; 3],
 }
 #[derive(Debug, Clone)]
 pub struct Grupo {
@@ -239,6 +241,11 @@ pub fn leer(n: &Nodo, tema: &Tema) -> Grafico {
                 valores: s.hijo("val").or(s.hijo("yVal")).map(numeros).unwrap_or_default(),
                 etiquetas: etiq_grupo || etiq(s),
                 linea: sp.and_then(|p| p.ruta(&["ln", "noFill"])).is_none(),
+                refs: [&["tx", "tx"], &["cat", "xVal"], &["val", "yVal"]].map(|k| {
+                    let e = s.hijo(k[0]).or(s.hijo(k[1]))?;
+                    let r = e.hijo("strRef").or(e.hijo("numRef"))?;
+                    r.hijo("f").map(|f| f.texto.trim().to_string())
+                }),
             });
         }
         if series.iter().all(|s| s.valores.is_empty()) {

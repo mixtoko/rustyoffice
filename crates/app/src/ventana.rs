@@ -125,6 +125,24 @@ impl Marco {
             Some(Orden2::Fuera(d)) => {
                 let _ = crate::libreoffice::abrir_fuera(std::ffi::OsStr::new(&d));
             }
+            Some(Orden2::GuardarComo { id, nombre, carpeta, pdf }) => {
+                let em = self.emisor.clone();
+                std::thread::spawn(move || {
+                    let mut d = rfd::FileDialog::new().set_title(if pdf { "Exportar a PDF" } else { "Guardar como" }).set_file_name(&nombre);
+                    let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
+                    d = match ext.as_str() {
+                        "pdf" => d.add_filter("PDF", &["pdf"]),
+                        "docx" => d.add_filter("Documento de Word", &["docx"]),
+                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
+                        "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
+                        e => d.add_filter("Mismo formato", &[e]),
+                    };
+                    if let Some(c) = carpeta {
+                        d = d.set_directory(c);
+                    }
+                    em(Evento::Guardar(id, d.save_file()));
+                });
+            }
             Some(Orden2::Salir) => e.exit(),
             None => {}
         }
@@ -180,7 +198,7 @@ impl ApplicationHandler<Evento> for Marco {
         }
         self.repintar();
     }
-    fn user_event(&mut self, _: &ActiveEventLoop, ev: Evento) {
+    fn user_event(&mut self, e: &ActiveEventLoop, ev: Evento) {
         if matches!(&ev, Evento::Abrir(_)) {
             if let Some((w, _)) = &self.ventana {
                 w.focus_window();
@@ -189,8 +207,8 @@ impl ApplicationHandler<Evento> for Marco {
                 }
             }
         }
-        self.app.evento(ev);
-        self.repintar();
+        let o = self.app.evento(ev);
+        self.cumplir(e, o);
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
         self.app.pestanas.clear();
@@ -206,7 +224,10 @@ impl ApplicationHandler<Evento> for Marco {
     fn window_event(&mut self, e: &ActiveEventLoop, _: WindowId, ev: WindowEvent) {
         let escala = self.ventana.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
         match ev {
-            WindowEvent::CloseRequested => e.exit(),
+            WindowEvent::CloseRequested => {
+                let o = self.app.salir();
+                self.cumplir(e, o);
+            }
             WindowEvent::Focused(true) => {
                 self.app.comprobar();
                 self.repintar();
@@ -229,6 +250,9 @@ impl ApplicationHandler<Evento> for Marco {
                     Cursor::Mano => CursorIcon::Pointer,
                     Cursor::Texto => CursorIcon::Text,
                     Cursor::Celda => CursorIcon::Cell,
+                    Cursor::Ancho => CursorIcon::ColResize,
+                    Cursor::Alto => CursorIcon::RowResize,
+                    Cursor::Cruz => CursorIcon::Crosshair,
                 };
                 if c != self.cursor {
                     self.cursor = c;
@@ -265,6 +289,10 @@ impl ApplicationHandler<Evento> for Marco {
                         self.app.pulsar_medio(x, y);
                         self.repintar();
                     }
+                    (MouseButton::Right, ElementState::Pressed) => {
+                        self.app.pulsar_derecho(x, y);
+                        self.repintar();
+                    }
                     _ => {}
                 }
             }
@@ -290,7 +318,10 @@ impl ApplicationHandler<Evento> for Marco {
                         NamedKey::Enter => Tecla::Intro,
                         NamedKey::Escape => Tecla::Esc,
                         NamedKey::Backspace => Tecla::Borrar,
+                        NamedKey::Delete => Tecla::Supr,
                         NamedKey::Tab => Tecla::Tab,
+                        NamedKey::F2 => Tecla::F2,
+                        NamedKey::F4 => Tecla::F4,
                         NamedKey::F3 => Tecla::F3,
                         NamedKey::F5 => Tecla::F5,
                         NamedKey::Space => Tecla::Letra(' '),
@@ -302,7 +333,12 @@ impl ApplicationHandler<Evento> for Marco {
                     },
                     _ => return,
                 };
-                let o = self.app.tecla(k, self.mods, event.text.as_deref());
+                let numerico = event.physical_key == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::NumpadDecimal);
+                let texto = match event.text.as_deref() {
+                    Some(".") if numerico && self.app.coma_decimal() => Some(","),
+                    t => t,
+                };
+                let o = self.app.tecla(k, self.mods, texto);
                 self.cumplir(e, o);
             }
             _ => {}
