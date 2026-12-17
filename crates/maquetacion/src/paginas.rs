@@ -57,6 +57,7 @@ pub(crate) struct Motor<'a> {
     resto_notas: Vec<Pieza>,
     altos: HashMap<(usize, usize, bool), f32>,
     prof: usize,
+    pub en_celda: bool,
 }
 
 /// Cajas respecto a las que se colocan los objetos flotantes.
@@ -107,6 +108,7 @@ impl<'a> Motor<'a> {
             resto_notas: vec![],
             altos: HashMap::new(),
             prof: 0,
+            en_celda: false,
         }
     }
 
@@ -221,6 +223,7 @@ impl<'a> Motor<'a> {
 
     pub(crate) fn apilar(&mut self, b: &[Bloque], w: f32) -> Vec<Pieza> {
         self.prof += 1;
+        let celda = std::mem::take(&mut self.en_celda);
         let mut v: Vec<Pieza> = vec![];
         if self.prof < 60 {
             let en = std::mem::replace(&mut self.en_cuerpo, false);
@@ -230,7 +233,7 @@ impl<'a> Motor<'a> {
                     Bloque::Parrafo(p) => {
                         let sig = b.get(i + 1);
                         // Word exige un párrafo vacío tras una tabla al final de una celda: no se ve.
-                        let sobra = i + 1 == b.len() && i > 0 && p.trozos.is_empty() && matches!(b[i - 1], Bloque::Tabla(_));
+                        let sobra = celda && i + 1 == b.len() && i > 0 && p.trozos.is_empty() && matches!(b[i - 1], Bloque::Tabla(_));
                         if !sobra {
                             self.apilar_parrafo(p, ant, sig, w, &mut v);
                         }
