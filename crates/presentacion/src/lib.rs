@@ -349,7 +349,7 @@ impl Lamina<'_, '_> {
                     let par = |k: &str, a: &str, b: &str, d: (f32, f32)| x.hijo(k).map_or(d, |q| (emu(q, a), emu(q, b)));
                     let (ox, oy) = par("chOff", "x", "y", (0., 0.));
                     let (cw, ch) = par("chExt", "cx", "cy", (g.w, g.h));
-                    let p = Paso { ox, oy, ex: if cw > 0. { g.w / cw } else { 1. }, ey: if ch > 0. { g.h / ch } else { 1. }, x: g.x, y: g.y };
+                    let p = Paso { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y };
                     // El relleno del grupo se lo dan sus formas con `grpFill`; es raro y se deja pasar.
                     let mut d = Lote::default();
                     self.arbol(s, rels, p, marcadores, prof + 1, &mut d);

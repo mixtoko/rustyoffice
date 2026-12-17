@@ -380,16 +380,21 @@ fn trocear(s: &str, k: usize, l: &Letra, ancho: f32, f: &mut Fuentes, o: &mut Ve
         let corta = pal.ends_with([' ', '-', '\u{200b}']);
         let mut ini = 0;
         // Más largas que una línea, o escritas sin espacios: se parten por letras.
-        let larga = pal.len() > 12 && f.ancho(&l.cara, pal.trim_end()) * l.tam > ancho;
-        let mut acum = 0.;
+        let larga = pal.len() > 12 && (pal.len() > 2000 || f.ancho(&l.cara, pal.trim_end()) * l.tam > ancho);
+        // Sin medir todavía, o lo que ocupa hasta aquí.
+        let mut acum: Option<f32> = None;
         for (i, c) in pal.char_indices() {
             if i > ini && (oriental(c) || larga) {
                 if larga {
-                    acum = if acum == 0. { f.ancho(&l.cara, &pal[ini..i]) * l.tam } else { acum + f.ancho(&l.cara, c.encode_utf8(&mut [0; 4])) * l.tam };
+                    acum = Some(match acum {
+                        None => f.ancho(&l.cara, &pal[ini..i]) * l.tam,
+                        Some(a) => a + f.ancho(&l.cara, c.encode_utf8(&mut [0; 4])) * l.tam,
+                    });
                 }
-                if !larga || acum + l.tam > ancho {
+                // Lo que no ocupa nada (miles de acentos seguidos) también se parte.
+                if !larga || acum.unwrap_or(0.) + l.tam > ancho || i - ini > 2000 {
                     pon(&pal[ini..i], true, f);
-                    (ini, acum) = (i, 0.);
+                    (ini, acum) = (i, None);
                 }
             }
         }
