@@ -28,6 +28,7 @@ pub enum Evento {
     Convertido(u64, Result<PathBuf, String>),
     /// Respuesta del diálogo de guardar.
     Guardar(u64, Option<PathBuf>),
+    Imagen(u64, PathBuf),
     /// Resultado de la búsqueda número tal.
     Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
@@ -43,6 +44,8 @@ pub enum Orden2 {
     Pegar,
     Fuera(String),
     GuardarComo { id: u64, nombre: String, carpeta: Option<PathBuf>, pdf: bool },
+    /// Elegir una imagen para la pestaña.
+    Imagen(u64),
     Salir,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -199,6 +202,17 @@ enum Accion {
     // Solo Word.
     Estilo(u8),
     ListaTexto(bool),
+    Sangria(i8),
+    MenuInterlinea,
+    Interlinea(u8),
+    MenuInsertar,
+    MenuTabla,
+    Tabla(u8, u8),
+    /// Filas o columnas; insertar detrás o quitar.
+    CeldasTabla(bool, bool),
+    QuitarTabla,
+    Imagen,
+    SaltoPagina,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -247,6 +261,9 @@ pub struct App {
     ayuda: Option<(&'static str, f32, f32)>,
     /// Lo copiado aquí: pestaña de origen, celdas y hoja.
     interno: Option<(u64, ::hoja::edicion::Copiado, usize)>,
+    copia: Option<word::Copia>,
+    /// Dónde se abrió el último menú.
+    pos_menu: (f32, f32),
     solo_valores: bool,
     /// Número de la última búsqueda, y la que sigue en marcha en otro hilo.
     num_busca: u64,
@@ -378,6 +395,8 @@ impl App {
             tras: Tras::Nada,
             ayuda: None,
             interno: None,
+            copia: None,
+            pos_menu: (0., 0.),
             solo_valores: false,
             num_busca: 0,
             buscando: None,
@@ -579,6 +598,7 @@ impl App {
                     }
                 }
             }
+            Evento::Imagen(id, r) => self.poner_imagen(id, r),
             Evento::Hallado(n, r) => {
                 if n == self.num_busca && self.buscando.take().is_some() {
                     if let Some(Vista::Hoja(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
@@ -1239,7 +1259,10 @@ impl App {
             | Accion::MenuTam
             | Accion::MenuColor(_)
             | Accion::MenuBordes
-            | Accion::MenuFormato => self.desplegar(a),
+            | Accion::MenuFormato
+            | Accion::MenuInterlinea
+            | Accion::MenuInsertar
+            | Accion::MenuTabla => self.desplegar(a),
             Accion::CerrarMenu => self.menu = None,
             Accion::Reemplazo => {
                 if self.reemplazo.take().is_none() {
@@ -1459,6 +1482,9 @@ impl App {
                 Some(Vista::Word(v)) => v.pulsar(x, y, m.mayus, veces),
                 _ => return None,
             }
+            if matches!(self.vista(), Some(Vista::Word(_))) {
+                let _ = self.preparar_word();
+            }
             self.arrastre = Arrastre::Seleccion;
         }
         None
@@ -1568,7 +1594,7 @@ impl App {
         } else {
             match self.vista() {
                 Some(Vista::Hoja(_)) => self.pegar_hoja(s, valores),
-                Some(Vista::Word(_)) => self.pegar_word(s),
+                Some(Vista::Word(_)) => self.pegar_word(s, valores),
                 _ => {}
             }
         }
@@ -1793,6 +1819,8 @@ impl App {
 
 #[cfg(test)]
 mod pruebas_hoja;
+#[cfg(test)]
+mod pruebas_word;
 
 #[cfg(test)]
 mod pruebas {

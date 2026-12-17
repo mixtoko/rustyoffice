@@ -290,6 +290,19 @@ pub struct Pintor {
 pub fn imagen_compatible(b: &[u8]) -> bool {
     image::guess_format(b).is_ok_and(|f| f.reading_enabled())
 }
+/// Ancho, alto y extensión de una imagen que Word sabe abrir.
+pub fn medir_imagen(b: &[u8]) -> Option<(u32, u32, &'static str)> {
+    use image::ImageFormat::*;
+    let e = match image::guess_format(b).ok()? {
+        Png => "png",
+        Jpeg => "jpg",
+        Gif => "gif",
+        Bmp => "bmp",
+        _ => return None,
+    };
+    let (w, h) = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()?;
+    Some((w, h, e))
+}
 
 pub fn medidas_imagen(b: &[u8]) -> Option<(u32, u32)> {
     image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()

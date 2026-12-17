@@ -269,10 +269,10 @@ impl App {
                 }
                 true
             }
-            Vista::Word(v) => match v.editable() {
+            Vista::Word(_) => match self.preparar_word() {
                 Ok(()) => true,
                 Err(e) => {
-                    p.nota = Some(e);
+                    self.anotar(e);
                     false
                 }
             },

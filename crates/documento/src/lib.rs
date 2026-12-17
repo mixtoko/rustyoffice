@@ -119,7 +119,7 @@ pub struct PropP {
     pub tabs: Vec<Tabulador>,
     pub bordes: Bordes,
     pub fondo: Option<Color>,
-    pub(crate) num: Option<(i64, usize)>,
+    pub num: Option<(i64, usize)>,
 }
 impl Default for PropP {
     fn default() -> Self {
