@@ -14,6 +14,10 @@ struct Pos {
     txt: usize,
     byte: usize,
 }
+pub struct Laminas {
+    pub ocultas: Vec<bool>,
+    pub notas: Vec<String>,
+}
 #[derive(Default)]
 pub struct VistaWord {
     pub paginas: Vec<Pagina>,
@@ -30,6 +34,8 @@ pub struct VistaWord {
     /// Zoom puesto por el usuario: no se vuelve a ajustar al ancho.
     tocado: bool,
     edita: Option<Box<edicion::Edita>>,
+    /// Si es una presentación, lo que no está en las páginas.
+    pub laminas: Option<Laminas>,
     /// Por qué no se puede editar.
     pub no_editable: Option<String>,
 }

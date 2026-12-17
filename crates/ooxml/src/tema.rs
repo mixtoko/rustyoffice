@@ -84,38 +84,73 @@ impl Tema {
         self.colores.get(i).map(|c| tintar(*c, tinte))
     }
 
-    /// Primer color directo dentro de `n` (por ejemplo `solidFill`).
+    /// Primer color directo dentro de `n` (por ejemplo `solidFill`), mezclado con blanco si es translúcido.
     pub fn color_dml(&self, n: &Nodo) -> Option<Color> {
+        let (c, a) = self.color_alfa(n, None)?;
+        Some(if a < 1. { mezclar(0xFFFFFF, c, a) } else { c })
+    }
+    /// Color y opacidad. `ph` es el color que sustituye a `phClr` en los estilos del tema.
+    pub fn color_alfa(&self, n: &Nodo, ph: Option<Color>) -> Option<(Color, f64)> {
         let c = n.hijos.iter().find(|h| h.nombre.ends_with("Clr"))?;
+        let pct = |k: &str| c.num::<f64>(k).unwrap_or(0.) / 100_000.;
         let mut v = match &*c.nombre {
             "srgbClr" => hex(c.atr("val")?)?,
-            "sysClr" => c.atr("lastClr").and_then(hex).unwrap_or(0),
+            "sysClr" => c.atr("lastClr").and_then(hex).unwrap_or(if c.atr("val") == Some("window") { 0xFFFFFF } else { 0 }),
+            "schemeClr" if c.atr("val") == Some("phClr") => ph?,
             "schemeClr" => self.por_nombre(c.atr("val")?)?,
-            "prstClr" => match c.atr("val")? {
-                "white" => 0xFFFFFF,
-                "red" => 0xFF0000,
-                "green" => 0x008000,
-                "blue" => 0x0000FF,
-                "yellow" => 0xFFFF00,
-                "gray" | "grey" => 0x808080,
-                _ => 0,
-            },
+            "prstClr" => prefijado(c.atr("val")?),
+            "scrgbClr" => {
+                let f = |x: f64| ((if x <= 0.0031308 { x * 12.92 } else { 1.055 * x.powf(1. / 2.4) - 0.055 }).clamp(0., 1.) * 255.).round() as u32;
+                f(pct("r")) << 16 | f(pct("g")) << 8 | f(pct("b"))
+            }
+            "hslClr" => de_hsl(c.num::<f64>("hue").unwrap_or(0.) / 21_600_000., pct("sat"), pct("lum")),
             _ => return None,
         };
+        let mut alfa = 1.;
         for m in &c.hijos {
             let k = m.num::<f64>("val").unwrap_or(100000.) / 100000.;
             let (h, s, l) = a_hsl(v);
             v = match &*m.nombre {
                 "lumMod" => de_hsl(h, s, l * k),
                 "lumOff" => de_hsl(h, s, l + k),
+                "lum" => de_hsl(h, s, k),
+                "satMod" => de_hsl(h, (s * k).clamp(0., 1.), l),
+                "satOff" => de_hsl(h, (s + k).clamp(0., 1.), l),
+                "hueOff" => de_hsl(h + k / 216., s, l),
                 "tint" => mezclar(0xFFFFFF, v, k),
                 "shade" => mezclar(0, v, k),
-                "alpha" => mezclar(0xFFFFFF, v, k),
+                "gray" => de_hsl(h, 0., l),
+                "inv" => !v & 0xFFFFFF,
+                "alpha" => {
+                    alfa = k.clamp(0., 1.);
+                    v
+                }
+                "alphaMod" => {
+                    alfa = (alfa * k).clamp(0., 1.);
+                    v
+                }
+                "alphaOff" => {
+                    alfa = (alfa + k).clamp(0., 1.);
+                    v
+                }
                 _ => v,
             };
         }
-        Some(v)
+        Some((v, alfa))
     }
+}
+
+/// Los nombres de color que se usan de verdad.
+fn prefijado(n: &str) -> Color {
+    const T: [(&str, Color); 46] = [
+        ("white", 0xFFFFFF), ("red", 0xFF0000), ("green", 0x008000), ("blue", 0x0000FF), ("yellow", 0xFFFF00), ("gray", 0x808080), ("grey", 0x808080), ("orange", 0xFFA500),
+        ("purple", 0x800080), ("cyan", 0x00FFFF), ("aqua", 0x00FFFF), ("magenta", 0xFF00FF), ("fuchsia", 0xFF00FF), ("lime", 0x00FF00), ("navy", 0x000080), ("teal", 0x008080),
+        ("maroon", 0x800000), ("olive", 0x808000), ("silver", 0xC0C0C0), ("pink", 0xFFC0CB), ("brown", 0xA52A2A), ("gold", 0xFFD700), ("beige", 0xF5F5DC), ("coral", 0xFF7F50),
+        ("crimson", 0xDC143C), ("indigo", 0x4B0082), ("violet", 0xEE82EE), ("tomato", 0xFF6347), ("turquoise", 0x40E0D0), ("salmon", 0xFA8072), ("khaki", 0xF0E68C), ("lavender", 0xE6E6FA),
+        ("ivory", 0xFFFFF0), ("tan", 0xD2B48C), ("steelBlue", 0x4682B4), ("skyBlue", 0x87CEEB), ("royalBlue", 0x4169E1), ("dkGray", 0xA9A9A9), ("ltGray", 0xD3D3D3), ("lightGray", 0xD3D3D3),
+        ("darkGray", 0xA9A9A9), ("darkRed", 0x8B0000), ("darkBlue", 0x00008B), ("darkGreen", 0x006400), ("forestGreen", 0x228B22), ("whiteSmoke", 0xF5F5F5),
+    ];
+    T.iter().find(|t| t.0 == n).map_or(0, |t| t.1)
 }
 
 /// `k` = 1 devuelve `b`; 0 devuelve `a`.

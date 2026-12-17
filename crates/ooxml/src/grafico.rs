@@ -57,6 +57,12 @@ pub struct Grafico {
     pub max: Option<f64>,
     pub colores: Vec<Color>,
     pub avisos: Vec<String>,
+    /// No pinta su fondo blanco.
+    pub transparente: bool,
+    /// Color de las letras, si se ha elegido.
+    pub texto: Option<Color>,
+    /// Cuerpo de las letras, en puntos.
+    pub tam: Option<f32>,
 }
 
 pub fn texto_dml(n: &Nodo) -> String {
@@ -142,6 +148,11 @@ fn color_de(sp: Option<&Nodo>, t: &Tema) -> Option<Color> {
 
 pub fn leer(n: &Nodo, tema: &Tema) -> Grafico {
     let mut g = Grafico { colores: tema.colores[4..10].to_vec(), ..Default::default() };
+    g.transparente = n.hijo("spPr").is_some_and(|s| s.hijo("noFill").is_some());
+    if let Some(r) = n.hijo("txPr").and_then(|t| t.buscar("defRPr")) {
+        g.texto = r.hijo("solidFill").and_then(|f| tema.color_dml(f));
+        g.tam = r.num::<f32>("sz").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(4., 60.));
+    }
     let Some(c) = n.hijo("chart") else {
         g.avisos.push("gráfico de un tipo no compatible".into());
         return g;

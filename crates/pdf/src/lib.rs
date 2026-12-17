@@ -1,6 +1,6 @@
 //! Escribe páginas ya compuestas en un PDF con texto que se puede buscar y copiar.
 mod tipos;
-use dibujo::{Orden, Patron};
+use dibujo::{Figura, Orden, Patron, Pintura};
 use maquetacion::Pagina;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
@@ -76,6 +76,9 @@ struct Estado {
     imagenes: HashMap<ClaveImagen, Option<(usize, bool)>>,
 }
 
+fn rgb(c: u32) -> String {
+    [c >> 16, c >> 8, c].map(|x| format!("{:.3}", (x & 255) as f32 / 255.)).join(" ").replace(".000", "")
+}
 /// Texto para el diccionario de información.
 fn cadena(s: &str) -> String {
     let h: String = s.encode_utf16().map(|u| format!("{u:04X}")).collect();
@@ -117,7 +120,7 @@ impl Estado {
         let mut col: (Option<u32>, Option<u32>) = (None, None);
         let mut pila = vec![];
         let (mut letras, mut velos, mut dibujos): (BTreeMap<String, usize>, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
-        let rgb = |c: u32| [c >> 16, c >> 8, c].map(|x| n(((x & 255) as f32 / 255. * 1000.).round() / 1000.)).join(" ");
+        let mut sombras: Vec<usize> = vec![];
         fn relleno(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32, v: String) {
             if col.0 != Some(c) {
                 let _ = writeln!(s, "{v} rg");
@@ -189,6 +192,7 @@ impl Estado {
                     let _ = writeln!(s, "q {recorta}{} 0 0 {} {} {} cm /I{id} Do Q", n(q[2]), n(q[3]), n(q[0]), n(q[1]));
                 }
                 Orden::Imagen { .. } => {}
+                Orden::Figura(g) => self.figura(&mut s, g, h, &mut velos, &mut dibujos, &mut sombras),
                 Orden::Recorte { x, y, w, h: a } => {
                     pila.push(col);
                     let _ = writeln!(s, "q {} {} {} {} re W n", n(*x), n(h - y - a), n(w.max(0.)), n(a.max(0.)));
@@ -212,11 +216,129 @@ impl Estado {
         }
         let f: String = letras.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = velos.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
+        let sh: String = sombras.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = dibujos.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
         self.w.objeto(&format!(
-            "<</Type/Page/Parent {raiz} 0 R/MediaBox[0 0 {} {}]/Contents {contenido} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>>>/Annots[{enlaces}]>>",
+            "<</Type/Page/Parent {raiz} 0 R/MediaBox[0 0 {} {}]/Contents {contenido} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{enlaces}]>>",
             n(p.ancho), n(h)
         ))
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn figura(&mut self, s: &mut String, g: &Figura, h: f32, velos: &mut BTreeMap<u32, f32>, dibujos: &mut BTreeMap<usize, ()>, sombras: &mut Vec<usize>) {
+        let camino = |s: &mut String| {
+            for (v, cierra) in &g.contornos {
+                for (i, q) in v.iter().enumerate() {
+                    let _ = write!(s, "{} {} {} ", n(q.0), n(h - q.1), if i == 0 { "m" } else { "l" });
+                }
+                if *cierra {
+                    s.push_str("h ");
+                }
+            }
+        };
+        let mut velo = |s: &mut String, a: f32| {
+            let k = (a.clamp(0., 1.) * 100.).round() as u32;
+            if k < 100 {
+                velos.insert(k, k as f32 / 100.);
+                let _ = write!(s, "/V{k} gs ");
+            }
+        };
+        if g.contornos.iter().all(|c| c.0.len() < 2) {
+            return;
+        }
+        match &g.relleno {
+            None => {}
+            Some(Pintura::Liso(c, a)) => {
+                s.push_str("q ");
+                velo(s, *a);
+                let _ = write!(s, "{} rg ", rgb(*c));
+                camino(s);
+                s.push_str("f* Q\n");
+            }
+            Some(p @ (Pintura::Lineal { paradas, .. } | Pintura::Radial { paradas, .. })) if !paradas.is_empty() => {
+                s.push_str("q ");
+                camino(s);
+                s.push_str("W* n ");
+                // Si la opacidad cambia, una banda con la suya por cada trozo.
+                let igual = paradas.iter().all(|q| q.2 == paradas[0].2);
+                let bandas = if igual { 1 } else { 32 };
+                for i in 0..bandas {
+                    let (t0, t1) = (i as f32 / bandas as f32, (i + 1) as f32 / bandas as f32);
+                    let v: Vec<_> = if igual { paradas.clone() } else { [(0., t0), (1., t1)].map(|(k, t)| { let (c, a) = dibujo::figura::en_parada(paradas, t); (k, c, a) }).to_vec() };
+                    let funcion = self.funcion(&v);
+                    let (tipo, sitio) = match p {
+                        Pintura::Lineal { a, b, .. } => {
+                            let e = |t: f32| format!("{} {}", n(a.0 + (b.0 - a.0) * t), n(h - a.1 - (b.1 - a.1) * t));
+                            (2, format!("{} {}", e(t0), e(t1)))
+                        }
+                        Pintura::Radial { centro, radio, .. } => {
+                            let c = format!("{} {}", n(centro.0), n(h - centro.1));
+                            (3, format!("{c} {} {c} {}", n(radio * t0), n(radio * t1)))
+                        }
+                        _ => continue,
+                    };
+                    let o = self.w.objeto(&format!("<</ShadingType {tipo}/ColorSpace/DeviceRGB/Coords[{sitio}]/Function {funcion}/Extend[{} {}]>>", i == 0 && tipo == 2 || igual, i + 1 == bandas));
+                    sombras.push(o);
+                    s.push_str("q ");
+                    velo(s, (v[0].2 + v[v.len() - 1].2) / 2.);
+                    let _ = write!(s, "/S{o} sh Q ");
+                }
+                s.push_str("Q\n");
+            }
+            Some(Pintura::Imagen { datos, recorte, m, alfa }) => {
+                let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
+                let r = recorte.map(|v| v.clamp(0., 0.99));
+                if let Some((id, entera)) = self.imagen(datos, r, w, a) {
+                    dibujos.insert(id, ());
+                    // Con recorte, el cuadrado unidad es solo una parte de la imagen completa.
+                    let (kx, ky) = if entera { (1. / (1. - r[0] - r[2]).max(0.01), 1. / (1. - r[1] - r[3]).max(0.01)) } else { (1., 1.) };
+                    let (ox, oy) = if entera { (-r[0] * kx, -r[1] * ky) } else { (0., 0.) };
+                    let e = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
+                    let (o, x, y) = (e(ox, oy + ky), e(ox + kx, oy + ky), e(ox, oy));
+                    s.push_str("q ");
+                    velo(s, *alfa);
+                    camino(s);
+                    let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
+                }
+            }
+            Some(_) => {}
+        }
+        if let Some(t) = &g.trazo {
+            s.push_str("q ");
+            velo(s, t.alfa);
+            let g2 = t.grosor.max(0.25);
+            let raya = match t.patron {
+                Patron::Continuo => String::new(),
+                Patron::Puntos => format!("[{}] 0 d ", n(g2)),
+                Patron::Rayas => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
+            };
+            let _ = write!(s, "{} RG {} w {raya}", rgb(t.color), n(g2));
+            camino(s);
+            s.push_str("S Q\n");
+        }
+    }
+    /// Función de color de un degradado.
+    fn funcion(&mut self, v: &[dibujo::figura::Parada]) -> String {
+        let una = |a: u32, b: u32| format!("<</FunctionType 2/Domain[0 1]/N 1/C0[{}]/C1[{}]>>", rgb(a), rgb(b));
+        if v.len() < 2 {
+            return una(v[0].1, v[0].1);
+        }
+        let mut v = v.to_vec();
+        if v[0].0 > 0. {
+            v.insert(0, (0., v[0].1, v[0].2));
+        }
+        let u = v[v.len() - 1];
+        if u.0 < 1. {
+            v.push((1., u.1, u.2));
+        }
+        // Los límites han de crecer.
+        for i in 1..v.len() {
+            v[i].0 = v[i].0.max(v[i - 1].0 + 0.01);
+        }
+        let f = v[v.len() - 1].0;
+        v.iter_mut().for_each(|p| p.0 /= f);
+        let trozos: String = v.windows(2).map(|p| una(p[0].1, p[1].1)).collect();
+        let lim: String = v[1..v.len() - 1].iter().map(|p| format!("{:.4} ", p.0)).collect();
+        format!("<</FunctionType 3/Domain[0 1]/Functions[{trozos}]/Bounds[{lim}]/Encode[{}]>>", "0 1 ".repeat(v.len() - 1))
     }
     fn texto(&mut self, s: &mut String, letras: &mut BTreeMap<String, usize>, (x, y): (f32, f32), tam: f32, forma: &dibujo::Forma, giro: f32) {
         if tam <= 0. || forma.glifos.is_empty() {

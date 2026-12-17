@@ -1,5 +1,5 @@
 //! Pintado por CPU sobre píxeles 0x00RRGGBB.
-use crate::{Cara, Color, Orden, Patron};
+use crate::{Cara, Color, Figura, Orden, Patron, Pintura};
 use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::Arc;
@@ -149,40 +149,72 @@ impl<'a> Lienzo<'a> {
     }
     /// Relleno con bordes suaves: 4 barridos por píxel y cobertura horizontal exacta.
     pub fn poligono(&mut self, p: &[(f32, f32)], color: Color) {
-        if p.len() < 3 || p.iter().any(|q| !q.0.is_finite() || !q.1.is_finite()) {
-            return;
-        }
+        self.cubrir(&[p], false, |_, _, d, a| *d = mezcla(*d, color, a));
+    }
+    /// Recorre los píxeles cubiertos. Con `no_cero`, lo que se solapa no hace hueco.
+    fn cubrir(&mut self, c: &[&[(f32, f32)]], no_cero: bool, mut pon: impl FnMut(i32, i32, &mut u32, u32)) {
         const S: i32 = 4;
         let r = self.recorte;
         let (mut y0, mut y1) = (f32::MAX, f32::MIN);
-        for q in p {
-            y0 = y0.min(q.1);
-            y1 = y1.max(q.1);
+        // Lados que cruzan alguna fila: arriba, abajo, x de arriba, pendiente y sentido.
+        let mut lados: Vec<(f32, f32, f32, f32, i32)> = vec![];
+        for p in c {
+            if p.len() < 3 {
+                continue;
+            }
+            for i in 0..p.len() {
+                let (a, b) = (p[i], p[(i + 1) % p.len()]);
+                if ![a.0, a.1, b.0, b.1].iter().all(|v| v.is_finite()) {
+                    return;
+                }
+                if a.1 == b.1 {
+                    continue;
+                }
+                let (u, v, s) = if a.1 < b.1 { (a, b, 1) } else { (b, a, -1) };
+                lados.push((u.1, v.1, u.0, (v.0 - u.0) / (v.1 - u.1), s));
+                y0 = y0.min(u.1);
+                y1 = y1.max(v.1);
+            }
         }
         let y0 = (y0.floor().max(r.y0 as f32)) as i32;
         let y1 = (y1.ceil().min(r.y1 as f32)) as i32;
         if r.vacia() || y0 >= y1 {
             return;
         }
+        lados.sort_by(|a, b| a.0.total_cmp(&b.0));
         let n = (r.x1 - r.x0) as usize;
         let mut cob = vec![0f32; n + 1];
-        let mut xs: Vec<f32> = vec![];
+        let mut xs: Vec<(f32, i32)> = vec![];
+        let (mut activos, mut sig): (Vec<usize>, usize) = (vec![], 0);
         for y in y0..y1 {
+            while sig < lados.len() && lados[sig].0 < (y + 1) as f32 {
+                activos.push(sig);
+                sig += 1;
+            }
+            activos.retain(|i| lados[*i].1 > y as f32);
+            if activos.is_empty() {
+                continue;
+            }
             cob.fill(0.);
             let (mut mn, mut mx) = (n, 0);
             for s in 0..S {
                 let yy = y as f32 + (s as f32 + 0.5) / S as f32;
                 xs.clear();
-                for i in 0..p.len() {
-                    let (a, b) = (p[i], p[(i + 1) % p.len()]);
-                    if (a.1 <= yy) != (b.1 <= yy) {
-                        xs.push(a.0 + (yy - a.1) * (b.0 - a.0) / (b.1 - a.1));
+                xs.extend(activos.iter().map(|i| &lados[*i]).filter(|l| l.0 <= yy && l.1 > yy).map(|l| (l.2 + (yy - l.0) * l.3, l.4)));
+                xs.sort_by(|a, b| a.0.total_cmp(&b.0));
+                let (mut vueltas, mut desde) = (0, 0f32);
+                for (x, s) in &xs {
+                    let antes = vueltas != 0;
+                    vueltas = if no_cero { vueltas + s } else { 1 - vueltas };
+                    if !antes {
+                        desde = *x;
+                        continue;
                     }
-                }
-                xs.sort_by(f32::total_cmp);
-                for k in xs.chunks_exact(2) {
-                    let a = (k[0] - r.x0 as f32).clamp(0., n as f32);
-                    let b = (k[1] - r.x0 as f32).clamp(0., n as f32);
+                    if vueltas != 0 {
+                        continue;
+                    }
+                    let a = (desde - r.x0 as f32).clamp(0., n as f32);
+                    let b = (x - r.x0 as f32).clamp(0., n as f32);
                     if b <= a {
                         continue;
                     }
@@ -201,10 +233,10 @@ impl<'a> Lienzo<'a> {
             if mn < mx {
                 let x0 = r.x0;
                 let f = self.fila(y, x0 + mn as i32, x0 + mx.min(n) as i32);
-                for (d, c) in f.iter_mut().zip(&cob[mn..]) {
+                for (k, (d, c)) in f.iter_mut().zip(&cob[mn..]).enumerate() {
                     let a = (c * 255. / S as f32).min(255.) as u32;
                     if a > 0 {
-                        *d = mezcla(*d, color, a);
+                        pon(x0 + (mn + k) as i32, y, d, a);
                     }
                 }
             }
@@ -304,6 +336,32 @@ pub fn medir_imagen(b: &[u8]) -> Option<(u32, u32, &'static str)> {
     Some((w, h, e))
 }
 
+/// Cambia los colores según la claridad de cada punto.
+pub fn recolorear(b: &[u8], tabla: &[Color; 256]) -> Option<Vec<u8>> {
+    let (w, h) = medidas_imagen(b)?;
+    if w as u64 * h as u64 > MAX_PIXELES {
+        return None;
+    }
+    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
+    let mut lim = image::Limits::default();
+    lim.max_alloc = Some(512 << 20);
+    l.limits(lim);
+    let mut im = l.decode().ok()?;
+    // Es para fondos y adornos: más detalle no se nota y cuesta memoria.
+    if w > 1920 || h > 1920 {
+        im = im.thumbnail(1920, 1920);
+    }
+    let mut p = im.into_rgba8();
+    for q in p.pixels_mut() {
+        let y = (q[0] as u32 * 54 + q[1] as u32 * 183 + q[2] as u32 * 19) >> 8;
+        let c = tabla[y.min(255) as usize];
+        (q[0], q[1], q[2]) = ((c >> 16) as u8, (c >> 8) as u8, c as u8);
+    }
+    let mut o = vec![];
+    p.write_to(&mut Cursor::new(&mut o), image::ImageFormat::Png).ok()?;
+    Some(o)
+}
+
 pub fn medidas_imagen(b: &[u8]) -> Option<(u32, u32)> {
     image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()
 }
@@ -350,6 +408,7 @@ impl Pintor {
                     let p: Vec<_> = puntos.iter().map(|p| (p.0 * e + dx, p.1 * e + dy)).collect();
                     l.poligono(&p, *color)
                 }
+                Orden::Figura(g) => self.figura(l, g, e, dx, dy),
                 Orden::Texto { x, y, tam, color, forma, giro } => {
                     let (x, y, t) = (x * e + dx, y * e + dy, tam * e);
                     let fuera = *giro == 0.
@@ -446,11 +505,89 @@ impl Pintor {
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn imagen(&mut self, l: &mut Lienzo, d: &Arc<Vec<u8>>, x: i32, y: i32, w: i32, h: i32, r: [f32; 4]) {
-        let visible = l.recorte.cortar(Caja { x0: x, y0: y, x1: x.saturating_add(w), y1: y.saturating_add(h) });
-        if visible.vacia() || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELES as i64 {
-            return;
+    fn figura(&mut self, l: &mut Lienzo, g: &Figura, e: f32, dx: f32, dy: f32) {
+        let mut g2;
+        let g = if (e, dx, dy) == (1., 0., 0.) {
+            g
+        } else {
+            g2 = g.clone();
+            g2.transformar(&|p| (p.0 * e + dx, p.1 * e + dy));
+            if let Some(Pintura::Radial { radio, .. }) = &mut g2.relleno {
+                *radio *= e;
+            }
+            &g2
+        };
+        let c: Vec<&[(f32, f32)]> = g.contornos.iter().map(|c| &c.0[..]).collect();
+        let op = |a: f32| (a.clamp(0., 1.) * 256.) as u32;
+        // Los degradados se miran en una tabla de 256 colores.
+        let tabla = |v: &[crate::figura::Parada]| -> Vec<(u32, u32)> {
+            (0..256).map(|i| { let (c, a) = crate::figura::en_parada(v, i as f32 / 255.); (c, op(a)) }).collect()
+        };
+        match &g.relleno {
+            None => {}
+            Some(Pintura::Liso(color, alfa)) => {
+                let k = op(*alfa);
+                l.cubrir(&c, false, |_, _, d, a| *d = mezcla(*d, *color, a * k >> 8));
+            }
+            Some(Pintura::Lineal { a, b, paradas }) => {
+                let t = tabla(paradas);
+                let (vx, vy) = (b.0 - a.0, b.1 - a.1);
+                let q = 255. / (vx * vx + vy * vy).max(1e-6);
+                l.cubrir(&c, false, |x, y, d, cob| {
+                    let k = ((x as f32 + 0.5 - a.0) * vx + (y as f32 + 0.5 - a.1) * vy) * q;
+                    let (c, a) = t[k.clamp(0., 255.) as usize];
+                    *d = mezcla(*d, c, cob * a >> 8);
+                });
+            }
+            Some(Pintura::Radial { centro, radio, paradas }) => {
+                let t = tabla(paradas);
+                let q = 255. / radio.max(1e-3);
+                l.cubrir(&c, false, |x, y, d, cob| {
+                    let k = (x as f32 + 0.5 - centro.0).hypot(y as f32 + 0.5 - centro.1) * q;
+                    let (c, a) = t[k.clamp(0., 255.) as usize];
+                    *d = mezcla(*d, c, cob * a >> 8);
+                });
+            }
+            Some(Pintura::Imagen { datos, recorte, m, alfa }) => {
+                let (w, h) = (red(m[0].hypot(m[1])).max(1), red(m[2].hypot(m[3])).max(1));
+                let det = m[0] * m[3] - m[1] * m[2];
+                if det == 0. {
+                    return;
+                }
+                let k = op(*alfa);
+                let im = self.preparar(datos, w, h, *recorte);
+                l.cubrir(&c, false, |x, y, d, cob| {
+                    let Some(im) = im else {
+                        *d = mezcla(*d, 0xE8E8E8, cob);
+                        return;
+                    };
+                    let (px, py) = (x as f32 + 0.5 - m[4], y as f32 + 0.5 - m[5]);
+                    let u = (px * m[3] - py * m[2]) / det;
+                    let v = (py * m[0] - px * m[1]) / det;
+                    if !(-0.02..=1.02).contains(&u) || !(-0.02..=1.02).contains(&v) {
+                        return;
+                    }
+                    let (i, j) = (((u * im.w as f32) as i32).clamp(0, im.w - 1), ((v * im.h as f32) as i32).clamp(0, im.h - 1));
+                    let s = im.px[(j * im.w + i) as usize];
+                    let a = if im.opaca { 255 } else { s >> 24 };
+                    *d = mezcla(*d, s & 0xFFFFFF, (cob * a / 255) * k >> 8);
+                });
+            }
+        }
+        if let Some(t) = &g.trazo {
+            let k = op(t.alfa);
+            // Lo más fino se aclara en vez de adelgazar.
+            let g2 = t.grosor.max(1.);
+            let v = crate::figura::contorno_de_trazo(&g.contornos, g2, t.patron);
+            let c: Vec<&[(f32, f32)]> = v.iter().map(|c| &c[..]).collect();
+            l.cubrir(&c, true, |_, _, d, a| *d = mezcla(*d, t.color, a * k >> 8));
+        }
+    }
+
+    /// La imagen a su tamaño en pantalla, de la caché si está.
+    fn preparar(&mut self, d: &Arc<Vec<u8>>, w: i32, h: i32, r: [f32; 4]) -> Option<&Escalada> {
+        if w <= 0 || h <= 0 || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELES as i64 {
+            return None;
         }
         self.uso += 1;
         let k = (Arc::as_ptr(d) as usize, d.len(), w, h, r.map(f32::to_bits));
@@ -472,11 +609,21 @@ impl Pintor {
             }
             self.imagenes.insert(k, n);
         }
-        match self.imagenes.get_mut(&k) {
-            Some(Some(i)) => {
-                i.uso = self.uso;
-                l.mapa_bits(i, x, y);
-            }
+        let uso = self.uso;
+        self.imagenes.get_mut(&k)?.as_mut().map(|i| {
+            i.uso = uso;
+            &*i
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn imagen(&mut self, l: &mut Lienzo, d: &Arc<Vec<u8>>, x: i32, y: i32, w: i32, h: i32, r: [f32; 4]) {
+        let visible = l.recorte.cortar(Caja { x0: x, y0: y, x1: x.saturating_add(w), y1: y.saturating_add(h) });
+        if visible.vacia() || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELES as i64 {
+            return;
+        }
+        match self.preparar(d, w, h, r) {
+            Some(i) => l.mapa_bits(i, x, y),
             _ => {
                 l.rect(x as f32, y as f32, w as f32, h as f32, 0xE8E8E8);
                 l.linea((x as f32, y as f32), ((x + w) as f32, (y + h) as f32), 1., 0xB0B0B0, Patron::Continuo);

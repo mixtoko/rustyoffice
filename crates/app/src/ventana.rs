@@ -105,7 +105,7 @@ impl Marco {
                 std::thread::spawn(move || {
                     let d = rfd::FileDialog::new()
                         .set_title("Abrir")
-                        .add_filter("Documentos", &["xlsx", "xlsm", "xltx", "docx", "docm", "dotx", "csv", "tsv", "xls", "doc", "ods", "odt", "pptx", "ppt", "odp", "rtf"])
+                        .add_filter("Documentos", &["xlsx", "xlsm", "xltx", "docx", "docm", "dotx", "pptx", "pptm", "ppsx", "csv", "tsv", "xls", "doc", "ods", "odt", "ppt", "odp", "rtf"])
                         .add_filter("Todos los archivos", &["*"])
                         .pick_files();
                     if let Some(v) = d {
@@ -150,6 +150,11 @@ impl Marco {
                         em(Evento::Imagen(id, r))
                     }
                 });
+            }
+            Some(Orden2::Completa(b)) => {
+                if let Some((w, _)) = &self.ventana {
+                    w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
+                }
             }
             Some(Orden2::Salir) => e.exit(),
             None => {}
