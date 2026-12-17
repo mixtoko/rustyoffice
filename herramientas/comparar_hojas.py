@@ -2,7 +2,9 @@
 Con RECALCULAR=1 LibreOffice calcula de nuevo todas las fórmulas."""
 import sys,os,csv,subprocess,tempfile,glob,html.parser,re,collections
 csv.field_size_limit(10**9)
-BIN=sys.argv[1]; tot=dif=0
+BIN=sys.argv[1]
+if os.path.basename(BIN)!='volcar': sys.exit('BINARIO debe ser target/release/examples/volcar')
+tot=dif=0
 def forma(s): return re.sub(r'[^\W\d_]','a',re.sub(r'\d','9',s))[:40]
 def lee(p):
     with open(p,encoding='utf-8',newline='') as f: return [[c.strip() for c in r] for r in csv.reader(f)]
