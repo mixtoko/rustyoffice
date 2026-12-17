@@ -4,7 +4,7 @@ use super::*;
 impl Banco {
     fn doc() -> Banco {
         let mut b = Banco::nuevo();
-        b.accion(Accion::NuevoWord);
+        b.app.hacer(Accion::NuevoWord);
         b
     }
     fn vw(&self) -> &VistaWord {
@@ -214,4 +214,107 @@ fn presenta_y_vuelve() {
     assert!(!b.app.pestanas[0].cambiado());
     b.accion(Accion::Notas);
     assert!(b.app.notas_actuales().is_some());
+}
+fn docx(t: &str) -> Vec<u8> {
+    let mut e = documento::edicion::Editor::en_blanco();
+    let i = e.inicio();
+    e.escribir((i, i), t, &[]).unwrap();
+    e.bytes().unwrap()
+}
+struct Carpeta(PathBuf);
+impl Carpeta {
+    fn nueva(n: &str) -> Carpeta {
+        let d = std::env::temp_dir().join(format!("oficina-{n}-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        Carpeta(d)
+    }
+    fn con(&self, n: &str, b: &[u8]) -> PathBuf {
+        let r = self.0.join(n);
+        std::fs::write(&r, b).unwrap();
+        r
+    }
+}
+impl Drop for Carpeta {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+impl Banco {
+    fn abierto(&mut self, r: &Path) {
+        self.app.abrir(r.to_path_buf());
+        self.esperar();
+        let c = self.app.contenido;
+        self.clic(c[0] + c[2] / 2., c[1] + 200.);
+    }
+}
+#[test]
+fn la_pregunta_es_de_su_pestana() {
+    let d = Carpeta::nueva("pregunta");
+    let (pa, pb) = (d.con("a.docx", &docx("AAA")), d.con("b.docx", &docx("BBB")));
+    let mut b = Banco::nuevo();
+    for r in [&pa, &pb] {
+        b.abierto(r);
+        b.teclea("x");
+    }
+    b.app.pedir_cerrar(0);
+    b.app.evento(Evento::Abrir(vec![pb]));
+    assert_eq!(b.app.actual, 1);
+    b.pintar();
+    b.accion(Accion::NoGuardar(Tras::Cerrar));
+    assert_eq!(b.app.pestanas.iter().map(|p| (p.titulo.as_str(), p.cambiado())).collect::<Vec<_>>(), [("b.docx", true)]);
+}
+#[test]
+fn recarga_sin_perder_lo_escrito() {
+    let d = Carpeta::nueva("recarga");
+    let r = d.con("r.docx", &docx("uno"));
+    let mut b = Banco::nuevo();
+    b.abierto(&r);
+    d.con("r.docx", &docx("dos, de otro programa"));
+    b.app.comprobar();
+    assert!(b.app.leyendo());
+    b.teclea("x");
+    assert!(!b.app.pestanas[0].cambiado() && b.app.pestanas[0].nota.as_ref().unwrap().contains("Espera"));
+    b.esperar();
+    assert!(b.texto().contains("dos, de otro"));
+    // La versión nueva no se puede leer: no se pisa sin preguntar.
+    let c = b.app.contenido;
+    b.clic(c[0] + c[2] / 2., c[1] + 200.);
+    d.con("r.docx", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 con clave");
+    b.app.comprobar();
+    b.esperar();
+    b.app.comprobar();
+    assert!(!b.app.leyendo(), "no se reintenta sin parar");
+    b.teclea("x");
+    assert!(b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
+    b.con(Tecla::Letra('s'), true, false);
+    assert!(b.app.pregunta.as_ref().unwrap().texto.contains("Otro programa"));
+    assert!(std::fs::read(&r).unwrap().ends_with(b"con clave"));
+}
+#[test]
+fn pdf_y_recarga() {
+    let d = Carpeta::nueva("pdf-recarga");
+    let r = d.con("c.docx", &docx("uno"));
+    let mut b = Banco::nuevo();
+    b.abierto(&r);
+    b.app.exportar(d.0.join("c.pdf"));
+    b.con(Tecla::F5, false, false);
+    assert!(b.app.leyendo() && b.app.pestanas[0].conversion.is_none());
+    b.esperar();
+    // Un nombre sin extensión es de PDF, no de Word.
+    let Some(Orden2::GuardarComo { id, .. }) = b.app.hacer(Accion::ExportarPdf) else { panic!() };
+    b.app.evento(Evento::Guardar(id, Some(d.0.join("salida"))));
+    assert_eq!(b.app.pestanas[0].ruta, r);
+    assert!(b.app.pestanas[0].conversion.is_some() && !d.0.join("salida.docx").exists());
+}
+#[test]
+fn celda_a_medias_no_se_pierde() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    b.teclea("=SUMA(");
+    assert_eq!(b.app.salir(), None);
+    b.app.pedir_cerrar(0);
+    assert!(b.app.pestanas.len() == 1 && b.app.editando());
+    b.app.hacer(Accion::NuevoWord);
+    assert_eq!(b.app.salir(), None);
+    assert!(b.app.editando(), "vuelve a la celda");
 }
