@@ -339,6 +339,7 @@ impl<R: Read> Lector<R> {
                 .collect(),
             hijos: Vec::new(),
             texto: String::new(),
+            id: 0,
         };
         self.nodos += 1 + n.atributos.len();
         if self.nodos > MAX_NODOS {
@@ -377,9 +378,14 @@ pub struct Nodo {
     atributos: Vec<(Box<str>, Box<str>)>,
     pub hijos: Vec<Nodo>,
     pub texto: String,
+    /// Del elemento editable del que sale, o cero.
+    pub id: u32,
 }
 
 impl Nodo {
+    pub(crate) fn con(nombre: &[u8], atributos: Vec<(Box<str>, Box<str>)>, hijos: Vec<Nodo>, texto: String, id: u32) -> Nodo {
+        Nodo { nombre: String::from_utf8_lossy(nombre).into(), atributos, hijos, texto, id }
+    }
     pub fn leer(b: &[u8]) -> Result<Nodo, Error> {
         let mut l = Lector::nuevo(b)?;
         loop {
