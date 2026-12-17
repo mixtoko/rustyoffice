@@ -2,7 +2,7 @@
 use super::*;
 use crate::interfaz::{Aspecto, Tecla};
 use dibujo::Fuentes;
-use documento::edicion::{Editor, FormatoC, Recorte, Seleccion, Sitio};
+use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
 
 /// Lo necesario para editar. Existe desde que se pone el cursor.
@@ -13,6 +13,7 @@ pub(super) struct Edita {
     pendiente: Vec<FormatoC>,
     /// Columna que se mantiene al subir y bajar.
     columna: Option<f32>,
+    hitos: maquetacion::Hitos,
 }
 
 /// Distancia del principio del texto a un byte.
@@ -29,7 +30,8 @@ pub(super) fn x_de(t: &TextoPag, b: usize) -> f32 {
 impl VistaWord {
     /// Se puede editar. Las páginas son las mismas, y ahora cada texto sabe de dónde sale.
     pub fn poner_editor(&mut self, mut ed: Editor, f: &mut Fuentes) {
-        let p = maquetacion::maquetar(&ed.doc, f);
+        let (p, hitos) = maquetacion::maquetar_editable(&ed.doc, f);
+        ed.tomar_cambio();
         let iguales = p.len() == self.paginas.len() && p.iter().zip(&self.paginas).all(|(a, b)| a.textos.len() == b.textos.len());
         let sel = self.sel.filter(|_| iguales);
         let hallazgos = std::mem::take(&mut self.hallazgos);
@@ -39,7 +41,7 @@ impl VistaWord {
         }
         let estilos = ed.estilos();
         self.sel = sel;
-        self.edita = Some(Box::new(Edita { ed, estilos, pendiente: vec![], columna: None }));
+        self.edita = Some(Box::new(Edita { ed, estilos, pendiente: vec![], columna: None, hitos }));
     }
     pub fn con_editor(&self) -> bool {
         self.edita.is_some()
@@ -164,11 +166,18 @@ impl VistaWord {
         Ok(())
     }
     fn rehacer(&mut self, f: &mut Fuentes, s: Seleccion) {
-        if let Some(e) = &self.edita {
-            let p = maquetacion::maquetar(&e.ed.doc, f);
-            self.poner_paginas(p);
-            self.poner_sel(s);
+        let Some(e) = &mut self.edita else { return };
+        let mut p = std::mem::take(&mut self.paginas);
+        let hecho = match e.ed.tomar_cambio() {
+            Cambio::Nada => true,
+            Cambio::Parrafo(i, b) => maquetacion::retocar(&e.ed.doc, f, i, b, &mut p, &mut e.hitos),
+            Cambio::Todo => false,
+        };
+        if !hecho {
+            (p, e.hitos) = maquetacion::maquetar_editable(&e.ed.doc, f);
         }
+        self.poner_paginas(p);
+        self.poner_sel(s);
     }
     pub fn escribir(&mut self, f: &mut Fuentes, s: &str) -> Result<(), String> {
         let v = self.edita.as_mut().map(|e| std::mem::take(&mut e.pendiente)).unwrap_or_default();
