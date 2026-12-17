@@ -14,6 +14,8 @@ refrescar() {
 if [ "${1:-}" = --quitar ]; then
   rm -f "$BIN" "$APP" "$ICONO"
   rm -rf "$D/oficina"
+  # Aquí quedan los PDF convertidos con LibreOffice, que pueden ser de documentos privados.
+  rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/oficina"
   refrescar
   echo "Oficina desinstalada."
   exit

@@ -276,7 +276,14 @@ pub fn comparar(a: &Valor, b: &Valor) -> Option<std::cmp::Ordering> {
         (Txt(t), Vacio) => Some(t.as_str().cmp("")),
         (Txt(x), Txt(y)) => Some(x.to_lowercase().cmp(&y.to_lowercase())),
         (Log(x), Log(y)) => Some(x.cmp(y)),
-        _ if orden(a) == orden(b) => a.num()?.partial_cmp(&b.num()?),
+        _ if orden(a) == orden(b) => {
+            // Excel compara con 15 cifras: 0,1+0,2 es igual a 0,3.
+            let (x, y) = (a.num()?, b.num()?);
+            if (x - y).abs() <= 4. * f64::EPSILON * x.abs().max(y.abs()) {
+                return Some(std::cmp::Ordering::Equal);
+            }
+            x.partial_cmp(&y)
+        }
         _ => Some(orden(a).cmp(&orden(b))),
     }
 }
@@ -879,6 +886,7 @@ mod pruebas {
         assert_eq!(c("SUM(A1:A3*2)"), None);
         assert_eq!(c("IF(A1:A3>0,1,2)"), None);
         assert_eq!(c("A7+1"), None);
+        assert_eq!((c("0.1+0.2=0.3"), c("1=1.0000001")), (Some(Log(true)), Some(Log(false))));
         assert_eq!(c("\"nan\"+1"), Some(Error));
         assert_eq!(c("COUNTIF(A1:A7,\"*pan*\")"), n(2.));
         assert_eq!(c("COUNTIF(A1:A7,\"p?n\")"), n(1.));

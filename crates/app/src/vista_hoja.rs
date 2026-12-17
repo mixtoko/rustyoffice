@@ -1,4 +1,7 @@
 //! Vista de un libro de Excel: solo se prepara lo que se ve.
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
 use crate::texto::{componer, Tramo};
 use crate::{dentro, Caja, Tema};
 use dibujo::{marco, Fuentes, Lienzo, Orden, Patron, Pintor};
@@ -25,7 +28,12 @@ pub struct VistaHoja {
     area: Caja,
     e: f32,
     graficos: Option<(usize, usize, f32, f32, Vec<Orden>)>,
+    /// Formato condicional ya calculado de la hoja actual.
+    efectos: Efectos,
+    /// Falta formato condicional por calcular: hay que volver a pintar.
+    pub incompleto: bool,
 }
+type Efectos = HashMap<(u32, u32), Option<hoja::condicional::Efecto>>;
 type Tramos = Vec<(u32, f64, f64)>;
 
 /// Filas o columnas visibles: índice, posición y tamaño en píxeles de hoja.
@@ -75,7 +83,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: None, efectos: Default::default(), incompleto: false };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -109,6 +117,7 @@ impl VistaHoja {
             return;
         }
         self.libro = l;
+        self.efectos.clear();
         for (i, a) in antes.into_iter().enumerate() {
             if !a {
                 self.empezar(i);
@@ -122,6 +131,7 @@ impl VistaHoja {
     pub fn ir_a_hoja(&mut self, i: usize) {
         if i < self.libro.hojas.len() {
             self.idx = i;
+            self.efectos.clear();
             self.graficos = None;
         }
     }
@@ -206,6 +216,10 @@ impl VistaHoja {
     pub fn pintar(&mut self, l: &mut Lienzo, p: &mut Pintor, f: &mut Fuentes, area: Caja, e: f32, t: &Tema) {
         self.area = area;
         self.e = e;
+        self.incompleto = false;
+        if self.efectos.len() > 100_000 {
+            self.efectos.clear();
+        }
         let Some(h) = self.hoja() else { return };
         let g = self.geo(&h);
         let z = g.z as f64;
@@ -323,7 +337,25 @@ impl VistaHoja {
             h.combinadas.iter().filter(|r| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0).copied().collect();
         let en_comb = |f, c| comb.iter().find(|r| r.contiene(f, c)).copied();
         let l = self.libro.clone();
-        let efecto = |f: u32, c: u32| if h.condicional.is_empty() { None } else { hoja::condicional::efecto(&l, h, f, c) };
+        // Una regla puede mirar miles de celdas: se guarda lo calculado, y lo que no da tiempo
+        // a calcular en este fotograma se deja para el siguiente.
+        let (hechos, falta) = (RefCell::new(std::mem::take(&mut self.efectos)), Cell::new(false));
+        let inicio = Instant::now();
+        let efecto = |f: u32, c: u32| {
+            if h.condicional.is_empty() {
+                return None;
+            }
+            if let Some(e) = hechos.borrow().get(&(f, c)) {
+                return e.clone();
+            }
+            if inicio.elapsed() > Duration::from_millis(25) {
+                falta.set(true);
+                return None;
+            }
+            let e = hoja::condicional::efecto(&l, h, f, c);
+            hechos.borrow_mut().insert((f, c), e.clone());
+            e
+        };
         // Fondos.
         let pinta_fondo = |fi: u32, c: u32, b: Caja, o: &mut Vec<Orden>, forzar: bool| {
             let ef = efecto(fi, c);
@@ -427,6 +459,8 @@ impl VistaHoja {
                 }
             }
         }
+        self.efectos = hechos.into_inner();
+        self.incompleto |= falta.get();
         // Resultados de la búsqueda.
         let a = self.hallazgos.partition_point(|x| x.0 < vis.f0);
         let b = self.hallazgos.partition_point(|x| x.0 <= vis.f1);
@@ -582,12 +616,12 @@ impl VistaHoja {
             return;
         }
         let ajusta = tc.numero.is_none() && (est.ajustar || alin == AlinH::Justificar);
-        let mut ls = componer(&tramos, ajusta.then_some(ancho), f);
+        let mut ls = componer(&tramos, ajusta.then_some(ancho), b[3], f);
         let mas = |ls: &[crate::texto::Linea]| ls.iter().map(|l| l.ancho).fold(0f32, f32::max);
         if est.reducir && !ajusta && mas(&ls) > ancho {
             let k = (ancho / mas(&ls)).max(0.1);
             tramos.iter_mut().for_each(|t| t.tam *= k);
-            ls = componer(&tramos, None, f);
+            ls = componer(&tramos, None, b[3], f);
         }
         let (mut bx, mut bw) = (b[0], b[2]);
         if alin == AlinH::CentroSeleccion {
@@ -697,7 +731,7 @@ impl VistaHoja {
                 }
                 let cara = f.buscar("Carlito", false, false);
                 let t = [Tramo { texto: texto.clone(), cara, tam: 14.6 * z, color: *color, subrayado: false, tachado: false, sube: 0. }];
-                let ls = componer(&t, Some((w - 12. * z).max(1.)), f);
+                let ls = componer(&t, Some((w - 12. * z).max(1.)), h, f);
                 o.push(Orden::Recorte { x, y, w, h });
                 let mut yy = y + 5. * z;
                 for l in ls {
@@ -994,7 +1028,11 @@ impl VistaHoja {
     }
 
     pub fn buscar(&mut self, que: &str) {
-        self.hallazgos = self.hoja().map(|h| self.libro.buscar(&h, que)).unwrap_or_default();
+        let v = self.hoja().map(|h| self.libro.buscar(&h, que)).unwrap_or_default();
+        self.poner_hallazgos(v);
+    }
+    pub fn poner_hallazgos(&mut self, v: Vec<(u32, u32)>) {
+        self.hallazgos = v;
         let cur = self.est.get(self.idx).map_or((0, 0), |s| s.cur);
         self.cual = self.hallazgos.partition_point(|x| *x < cur);
         if self.cual >= self.hallazgos.len() {

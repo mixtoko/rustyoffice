@@ -11,6 +11,7 @@ Visor rápido de Word y Excel para Linux, escrito en Rust. Primera fase de una s
 | Ctrl+F, Intro, Mayús+Intro, Esc | Buscar, siguiente, anterior, cerrar |
 | Ctrl+C, Ctrl+A | Copiar, seleccionar todo |
 | Ctrl+rueda, Ctrl + / - / 0 | Zoom |
+| F5 | Volver a leer el archivo (también se relee solo si ha cambiado al volver a la ventana) |
 | Ctrl+Tab, Ctrl+W, Ctrl+Q | Cambiar pestaña, cerrarla, salir |
 | Ctrl+AvPág / RePág, Ctrl+flechas | Cambiar de hoja, saltar por los datos (Excel) |
 
@@ -20,8 +21,8 @@ Visor rápido de Word y Excel para Linux, escrito en Rust. Primera fase de una s
 Lo que falta se avisa abajo a la derecha, en "Avisos".
 - No edita, no imprime y no abre archivos con contraseña.
 - **Fuentes:** incluye equivalentes de Calibri y Cambria. Las demás que falten se sustituyen, y entonces los cortes de línea y de página no coinciden con Word.
-- **Excel:** enseña los resultados guardados, no recalcula. Si una fórmula no trae resultado, calcula las funciones habituales o enseña la fórmula. Sin minigráficos, iconos condicionales, comentarios, tablas dinámicas interactivas ni gráficos 3D, combinados con eje secundario o de tendencia.
-- **Word:** sin ecuaciones con formato, SmartArt, comentarios ni WordArt. El control de cambios se ve como aceptado. Las imágenes EMF y WMF salen como un recuadro.
+- **Excel:** enseña los resultados guardados, no recalcula. Si una fórmula no trae resultado, calcula las funciones habituales; ante la duda (matriciales, otras hojas, columnas enteras) enseña la fórmula. Sin minigráficos, flechas, controles, iconos condicionales, comentarios, tablas dinámicas interactivas ni gráficos 3D, combinados con eje secundario o de tendencia.
+- **Word:** sin ecuaciones con formato, SmartArt, comentarios, WordArt ni formas antiguas sin texto. El control de cambios se ve como aceptado. Las imágenes EMF y WMF salen como un recuadro.
 - **Escritorio:** pensado para Wayland. En X11 copiar necesita `xclip`, y no se puede pegar en el buscador.
 
 ## Piezas
