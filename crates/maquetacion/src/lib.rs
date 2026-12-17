@@ -1,0 +1,120 @@
+//! Reparte un documento de Word en páginas. Medidas en puntos.
+mod paginas;
+mod parrafo;
+mod tabla;
+
+use dibujo::{Forma, Fuentes, Orden};
+use documento::Documento;
+use std::sync::Arc;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Tras {
+    Nada,
+    Tab,
+    Linea,
+    Parrafo,
+}
+/// Texto colocado: sirve para buscar, seleccionar y copiar.
+#[derive(Clone, Debug)]
+pub struct TextoPag {
+    pub x: f32,
+    pub y: f32,
+    pub w: f32,
+    pub h: f32,
+    pub tam: f32,
+    pub forma: Arc<Forma>,
+    pub tras: Tras,
+}
+#[derive(Clone, Debug)]
+pub struct EnlacePag {
+    pub caja: [f32; 4],
+    pub destino: Arc<str>,
+}
+#[derive(Clone, Debug, Default)]
+pub struct Pagina {
+    pub ancho: f32,
+    pub alto: f32,
+    pub ordenes: Vec<Orden>,
+    pub textos: Vec<TextoPag>,
+    pub enlaces: Vec<EnlacePag>,
+}
+impl Pagina {
+    pub fn texto(&self) -> String {
+        let mut s = String::new();
+        for t in &self.textos {
+            s.push_str(&t.forma.texto);
+            match t.tras {
+                Tras::Nada => {}
+                Tras::Tab => s.push('\t'),
+                Tras::Linea | Tras::Parrafo => s.push('\n'),
+            }
+        }
+        s
+    }
+}
+
+/// Contenido con coordenadas relativas a su esquina.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Dibujado {
+    pub ord: Vec<Orden>,
+    pub textos: Vec<TextoPag>,
+    pub enlaces: Vec<EnlacePag>,
+}
+
+pub(crate) fn mover(o: &mut Orden, dx: f32, dy: f32) {
+    match o {
+        Orden::Rect { x, y, .. }
+        | Orden::Velo { x, y, .. }
+        | Orden::Texto { x, y, .. }
+        | Orden::Imagen { x, y, .. }
+        | Orden::Recorte { x, y, .. } => {
+            *x += dx;
+            *y += dy;
+        }
+        Orden::Linea { x0, y0, x1, y1, .. } => {
+            *x0 += dx;
+            *x1 += dx;
+            *y0 += dy;
+            *y1 += dy;
+        }
+        Orden::Poligono { puntos, .. } => puntos.iter_mut().for_each(|p| {
+            p.0 += dx;
+            p.1 += dy;
+        }),
+        Orden::FinRecorte => {}
+    }
+}
+
+impl Dibujado {
+    pub fn meter(&mut self, mut d: Dibujado, dx: f32, dy: f32) {
+        d.ord.iter_mut().for_each(|o| mover(o, dx, dy));
+        d.textos.iter_mut().for_each(|t| {
+            t.x += dx;
+            t.y += dy;
+        });
+        d.enlaces.iter_mut().for_each(|e| {
+            e.caja[0] += dx;
+            e.caja[1] += dy;
+        });
+        self.ord.append(&mut d.ord);
+        self.textos.append(&mut d.textos);
+        self.enlaces.append(&mut d.enlaces);
+    }
+}
+
+pub fn maquetar(d: &Documento, f: &mut Fuentes) -> Vec<Pagina> {
+    maquetar_con(d, f, &mut |_| {})
+}
+
+/// `avance` recibe las primeras páginas en cuanto están, sin cabeceras, para enseñar algo pronto.
+pub fn maquetar_con(d: &Documento, f: &mut Fuentes, avance: &mut dyn FnMut(Vec<Pagina>)) -> Vec<Pagina> {
+    let (p, usa_total) = paginas::Motor::nuevo(d, f, None).todo(avance);
+    if usa_total {
+        let n = p.len();
+        return paginas::Motor::nuevo(d, f, Some(n)).todo(&mut |_| {}).0;
+    }
+    p
+}
+
+#[cfg(test)]
+mod pruebas;

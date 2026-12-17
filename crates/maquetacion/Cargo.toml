@@ -3,6 +3,5 @@ name="maquetacion"
 version.workspace=true
 edition.workspace=true
 [dependencies]
-ooxml.workspace=true
 dibujo.workspace=true
 documento.workspace=true
