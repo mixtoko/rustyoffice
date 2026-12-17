@@ -1,6 +1,6 @@
 //! De un párrafo a líneas.
 use crate::paginas::Motor;
-use crate::{Dibujado, EnlacePag, TextoPag, Tras};
+use crate::{mayusculas, Dibujado, EnlacePag, Sale, TextoPag, Tras};
 use dibujo::{Cara, Forma, Orden, Patron};
 use documento::*;
 use std::sync::Arc;
@@ -30,6 +30,7 @@ pub(crate) struct Atomo {
     pub nota: Option<usize>,
     /// Desplazamiento al dibujar (marcas de lista a la derecha).
     pub desv: f32,
+    pub sale: Sale,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Salto {
@@ -73,7 +74,7 @@ impl Motor<'_> {
         self.f.buscar(&c.fuente, c.negrita, c.cursiva)
     }
 
-    fn texto(&mut self, s: &str, prop: &Arc<PropC>, v: &mut Vec<Atomo>) {
+    fn texto(&mut self, s: &str, prop: &Arc<PropC>, sale: Sale, v: &mut Vec<Atomo>) {
         let cara = self.cara_de(prop);
         let mut tam = prop.tam;
         let mut sube = prop.elevacion;
@@ -83,7 +84,7 @@ impl Motor<'_> {
         }
         let mayus;
         let s = if prop.mayusculas {
-            mayus = s.to_uppercase();
+            mayus = mayusculas(s);
             &mayus
         } else {
             s
@@ -119,19 +120,21 @@ impl Motor<'_> {
                 while k < t.len() {
                     let min = t[k..].chars().next().is_some_and(char::is_lowercase);
                     let n = t[k..].char_indices().find(|(_, c)| c.is_lowercase() != min).map_or(t.len() - k, |x| x.0);
-                    let u = t[k..k + n].to_uppercase();
+                    let u = mayusculas(&t[k..k + n]);
+                    let s = Sale { ini: sale.ini + if sale.fijo { 0 } else { (a + k) as u32 }, ..sale };
                     k += n;
                     let tt = if min { tam * 0.8 } else { tam };
-                    self.poner_texto(&u, false, corte && k >= t.len(), prop, &cara, tt, sube, v);
+                    self.poner_texto(&u, false, corte && k >= t.len(), prop, &cara, tt, sube, s, v);
                 }
             } else {
-                self.poner_texto(t, es, corte, prop, &cara, tam, sube, v);
+                let s = Sale { ini: sale.ini + if sale.fijo { 0 } else { a as u32 }, ..sale };
+                self.poner_texto(t, es, corte, prop, &cara, tam, sube, s, v);
             }
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn poner_texto(&mut self, t: &str, es: bool, corte: bool, prop: &Arc<PropC>, cara: &Arc<Cara>, tam: f32, sube: f32, v: &mut Vec<Atomo>) {
+    fn poner_texto(&mut self, t: &str, es: bool, corte: bool, prop: &Arc<PropC>, cara: &Arc<Cara>, tam: f32, sube: f32, sale: Sale, v: &mut Vec<Atomo>) {
         let f = self.f.formar(cara, t);
         let f = espaciar(&f, prop.espaciado / tam);
         v.push(Atomo {
@@ -144,6 +147,7 @@ impl Motor<'_> {
             sube,
             nota: None,
             desv: 0.,
+            sale,
         });
     }
 
@@ -159,10 +163,11 @@ impl Motor<'_> {
             sube: 0.,
             nota: None,
             desv: 0.,
+            sale: Sale::default(),
         };
         if let Some(m) = &p.marca {
             let n = v.len();
-            self.texto(&m.texto, &m.prop, &mut v);
+            self.texto(&m.texto, &m.prop, Sale::default(), &mut v);
             let an: f32 = v[n..].iter().map(|a| a.ancho).sum();
             let k = match m.alin {
                 Alin::Derecha => 1.,
@@ -186,18 +191,22 @@ impl Motor<'_> {
             if m.tab {
                 v.push(suelto(Tipo::Tab, &m.prop, cara, false));
             } else if m.espacio {
-                self.texto(" ", &m.prop, &mut v);
+                self.texto(" ", &m.prop, Sale::default(), &mut v);
             }
         }
+        let mut pos = 0;
         for t in &p.trozos {
+            let sale = Sale { p: p.id, ini: pos, fijo: !matches!(t.cont, Cont::Texto(_)) };
+            pos += t.cont.largo() as u32;
+            let desde = v.len();
             let cara = |s: &mut Self| s.cara_de(&t.prop);
             match &t.cont {
                 Cont::Texto(s) => {
                     // Tabuladores y saltos sueltos dentro del texto cuentan como espacios.
                     if s.contains(['\n', '\r', '\t']) {
-                        self.texto(&s.replace(['\n', '\r', '\t'], " "), &t.prop, &mut v)
+                        self.texto(&s.replace(['\n', '\r', '\t'], " "), &t.prop, sale, &mut v)
                     } else {
-                        self.texto(s, &t.prop, &mut v)
+                        self.texto(s, &t.prop, sale, &mut v)
                     }
                 }
                 Cont::Tab => {
@@ -218,12 +227,12 @@ impl Motor<'_> {
                 }
                 Cont::NumPagina => {
                     let s = self.num_pagina.clone();
-                    self.texto(&s, &t.prop, &mut v)
+                    self.texto(&s, &t.prop, sale, &mut v)
                 }
                 Cont::NumPaginas => {
                     self.usa_total |= self.en_cuerpo;
                     let s = self.total.to_string();
-                    self.texto(&s, &t.prop, &mut v)
+                    self.texto(&s, &t.prop, sale, &mut v)
                 }
                 Cont::Nota(i) => {
                     let mut q = (*t.prop).clone();
@@ -235,7 +244,7 @@ impl Motor<'_> {
                         let c = cara(self);
                         v.push(suelto(Tipo::Ancla, &q, c, false));
                     } else {
-                        self.texto(&s, &q, &mut v);
+                        self.texto(&s, &q, sale, &mut v);
                     }
                     if let Some(a) = v.get_mut(n) {
                         a.nota = Some(*i);
@@ -253,6 +262,19 @@ impl Motor<'_> {
                     v.push(a);
                 }
             }
+            for a in &mut v[desde..] {
+                if sale.fijo {
+                    a.sale = sale;
+                }
+            }
+        }
+        // Un sitio para el cursor en una lista sin texto o tras un salto de línea final.
+        let salto = matches!(p.trozos.last(), Some(Trozo { cont: Cont::SaltoLinea, .. }));
+        if salto || p.trozos.is_empty() && !v.is_empty() {
+            let c = self.cara_de(&p.fin);
+            let mut a = suelto(Tipo::Ancla, &p.fin, c, false);
+            a.sale = Sale { p: p.id, ini: pos, fijo: false };
+            v.push(a);
         }
         v
     }
@@ -353,12 +375,12 @@ impl Motor<'_> {
                     }
                     if b > 0 && b < t.len() {
                         let base = v[j].clone();
-                        let mut mitad = |s: &str| {
+                        let mut mitad = |s: &str, desde: usize| {
                             let f = self.f.formar(&base.cara, s);
                             let f = espaciar(&f, base.prop.espaciado / base.tam);
-                            Atomo { ancho: f.ancho * base.tam, tipo: Tipo::Texto(f), corte: true, ..base.clone() }
+                            Atomo { ancho: f.ancho * base.tam, tipo: Tipo::Texto(f), corte: true, sale: Sale { ini: base.sale.ini + if base.sale.fijo { 0 } else { desde as u32 }, ..base.sale }, ..base.clone() }
                         };
-                        let (m, mut n) = (mitad(&t[..b]), mitad(&t[b..]));
+                        let (m, mut n) = (mitad(&t[..b], 0), mitad(&t[b..], b));
                         n.corte = base.corte;
                         n.nota = None;
                         v[j] = m;
@@ -434,6 +456,10 @@ impl Motor<'_> {
         };
         let mut l = Linea { alto, salto, ..Default::default() };
         let mut corre = mueve;
+        let nada = {
+            let c = self.cara_de(&p.fin);
+            self.f.formar(&c, "")
+        };
         for (k, (a, x)) in at.iter().zip(&pos).enumerate() {
             let x = x + corre + a.desv;
             let mut w = a.ancho;
@@ -448,6 +474,8 @@ impl Motor<'_> {
             if let Some(c) = a.prop.fondo.filter(|_| w > 0. && k < util.max(1)) {
                 l.d.ord.push(Orden::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
+            // Lo que no es texto también ocupa un sitio, para el cursor y para copiar.
+            let vacio = |l: &mut Linea, w: f32, tras| l.d.textos.push(TextoPag { x, y: 0., w, h: alto, tam: a.tam, forma: nada.clone(), tras, sale: a.sale });
             match &a.tipo {
                 Tipo::Texto(f) | Tipo::Espacio(f) => {
                     if k >= util && matches!(a.tipo, Tipo::Espacio(_)) {
@@ -463,19 +491,19 @@ impl Motor<'_> {
                             giro: 0.,
                         });
                     }
-                    l.d.textos.push(TextoPag { x, y: 0., w, h: alto, tam: a.tam, forma: f.clone(), tras: Tras::Nada });
+                    l.d.textos.push(TextoPag { x, y: 0., w, h: alto, tam: a.tam, forma: f.clone(), tras: Tras::Nada, sale: a.sale });
                 }
                 Tipo::Objeto(o) if o.ancla.is_none() => {
                     let d = self.objeto(&o.dibujo, o.ancho, o.alto);
                     l.d.meter(d, x, base - o.alto - a.prop.elevacion);
+                    vacio(&mut l, w, Tras::Nada);
                 }
-                Tipo::Objeto(o) => l.flotantes.push(o.clone()),
-                Tipo::Tab => {
-                    if let Some(t) = l.d.textos.last_mut() {
-                        t.tras = Tras::Tab;
-                    }
+                Tipo::Objeto(o) => {
+                    l.flotantes.push(o.clone());
+                    vacio(&mut l, 0., Tras::Nada);
                 }
-                _ => {}
+                Tipo::Tab => vacio(&mut l, w, Tras::Tab),
+                Tipo::Ancla | Tipo::SaltoLinea | Tipo::SaltoPagina | Tipo::SaltoColumna => vacio(&mut l, 0., Tras::Nada),
             }
             if k >= util && util > 0 {
                 continue;

@@ -373,7 +373,7 @@ mod pruebas {
         let mut p = Pagina { ancho: 200., alto: 100., ..Default::default() };
         for (i, (s, tras)) in [("Hola", Tras::Nada), (" ", Tras::Nada), ("MUN", Tras::Nada), ("do", Tras::Parrafo), ("fin", Tras::Parrafo)].iter().enumerate() {
             let forma = f.formar(&c, s);
-            p.textos.push(TextoPag { x: 20. * i as f32, y: 10., w: forma.ancho * 10., h: 12., tam: 10., forma: Arc::clone(&forma), tras: *tras });
+            p.textos.push(TextoPag { x: 20. * i as f32, y: 10., w: forma.ancho * 10., h: 12., tam: 10., forma: Arc::clone(&forma), tras: *tras, sale: Default::default() });
         }
         let mut v = VistaWord::nueva(vec![p.clone(), p]);
         v.area = [0., 0., 600., 400.];

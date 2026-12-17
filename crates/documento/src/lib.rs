@@ -1,7 +1,11 @@
 //! Modelo de un documento de Word con todas las propiedades ya resueltas. Medidas en puntos.
 mod estilos;
 mod lector;
+pub mod edicion;
 mod numeracion;
+pub mod nuevo;
+#[cfg(test)]
+mod edicion_pruebas;
 
 pub use ooxml::grafico::Grafico;
 pub use ooxml::tema::Color;
@@ -175,8 +179,40 @@ pub struct Parrafo {
     /// Propiedades de la marca de párrafo: dan la altura si está vacío.
     pub fin: Arc<PropC>,
     pub marca: Option<Marca>,
+    /// Elemento del que sale, o cero si no se puede editar.
+    pub id: u32,
+    /// De dónde sale cada parte de `logico()`, en orden y sin huecos.
+    pub fuentes: Vec<Fuente>,
+}
+/// Trozo del texto de un párrafo.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fuente {
+    /// Elemento del que sale, o cero si no se puede cambiar.
+    pub id: u32,
+    pub largo: u32,
+    /// Es texto tal cual, y no un elemento que vale por un carácter.
+    pub texto: bool,
+}
+impl Cont {
+    /// Lo que ocupa en `Parrafo::logico`.
+    pub fn largo(&self) -> usize {
+        if let Cont::Texto(s) = self { s.len() } else { 1 }
+    }
 }
 impl Parrafo {
+    /// Todo el contenido: lo que no es texto ocupa un carácter de control.
+    pub fn logico(&self) -> String {
+        self.trozos
+            .iter()
+            .map(|t| match &t.cont {
+                Cont::Texto(s) => s.as_str(),
+                Cont::Tab => "\t",
+                Cont::SaltoLinea => "\n",
+                Cont::SaltoPagina => "\u{c}",
+                _ => "\u{1}",
+            })
+            .collect()
+    }
     pub fn texto(&self) -> String {
         self.trozos
             .iter()
@@ -358,6 +394,7 @@ pub struct Documento {
     pub avisos: Vec<String>,
 }
 
+pub use lector::Imagenes;
 pub use numeracion::numero;
 
 /// Recorre todos los párrafos de unos bloques, también dentro de tablas y cajas.
