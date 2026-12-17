@@ -1,6 +1,8 @@
 """Compara páginas y palabras con LibreOffice. No enseña el contenido, solo recuentos."""
 import sys,os,subprocess,tempfile,re,collections,shutil
-BIN=sys.argv[1]; SAL=os.environ.get('SALIDA')
+BIN=sys.argv[1]
+if os.path.basename(BIN)!='pintar': sys.exit('BINARIO debe ser target/release/examples/pintar')
+SAL=os.environ.get('SALIDA')
 pal=lambda s:collections.Counter(re.findall(r'\w+',s.replace('\u00ad','').lower()))
 with tempfile.TemporaryDirectory() as t:
     for k,p in enumerate(sys.argv[2:]):
