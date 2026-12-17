@@ -78,7 +78,9 @@ pub struct Copiado {
     pub texto: String,
     pub cortar: bool,
     hoja: usize,
-    pub rango: Rango,
+    rango: Rango,
+    /// Lo que se copió, para señalarlo.
+    pub marca: Rango,
     /// Posición, estilo, contenido y el resultado si es una fórmula.
     celdas: Vec<(u32, u32, u16, Contenido, Valor)>,
 }
@@ -162,6 +164,13 @@ impl Editor {
                 Err(e)
             }
         }
+    }
+    /// Hace varias operaciones sin dejar un paso por cada una.
+    pub(crate) fn sin_apuntar<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> T {
+        let (hechos, id) = (std::mem::take(&mut self.hechos), self.id);
+        let r = f(self);
+        (self.hechos, self.id) = (hechos, id);
+        r
     }
     /// Deshace o rehace. Devuelve dónde mirar.
     pub fn deshacer(&mut self, l: &mut Libro, rehacer: bool) -> Option<(usize, Rango)> {
@@ -401,7 +410,8 @@ impl Editor {
         Ok(())
     }
     pub fn borrar(&mut self, l: &mut Libro, i: usize, r: Rango) -> R<()> {
-        let v: Vec<_> = l.hojas[i].en_rango(r).filter(|(_, c)| c.tipo != Tipo::Vacia || c.formula).map(|(f, c)| (f, c.col as u32, Some(Contenido::vacio()), None)).collect();
+        let h = &l.hojas[i];
+        let v: Vec<_> = h.en_rango(r).filter(|(f, c)| (c.tipo != Tipo::Vacia || c.formula) && !h.filtrada(*f)).map(|(f, c)| (f, c.col as u32, Some(Contenido::vacio()), None)).collect();
         self.cambiar(l, i, v, r)
     }
     pub(crate) fn contenido(l: &Libro, i: usize, f: u32, c: u32) -> Contenido {
@@ -417,8 +427,25 @@ impl Editor {
     // ---------- Copiar, pegar y rellenar ----------
 
     pub fn copiar(l: &Libro, i: usize, r: Rango, texto: String, cortar: bool) -> Copiado {
+        let h = &l.hojas[i];
+        if !cortar && h.hay_filtradas(r.f0, r.f1) {
+            // Solo lo que se ve, junto.
+            let vista: HashMap<u32, u32> = (r.f0..=r.f1.min(h.usadas.0)).filter(|f| !h.filtrada(*f)).zip(0..).collect();
+            let celdas = h
+                .en_rango(r)
+                .filter_map(|(f, c)| Some((f, *vista.get(&f)?, c)))
+                .take(MAX_CELDAS as usize)
+                .map(|(f, k, c)| {
+                    let mut x = Self::contenido(l, i, f, c.col as u32);
+                    x.formula = x.formula.map(|t| funciones::desplazar(&t, (r.f0 + k) as i64 - f as i64, 0));
+                    (k, c.col as u32 - r.c0, c.estilo, x, crate::evaluar::valor_celda(l, h, f, c.col as u32))
+                })
+                .collect();
+            let n = (vista.len() as u32).max(1);
+            return Copiado { texto, cortar, hoja: i, rango: Rango { f1: r.f0 + n - 1, ..r }, marca: r, celdas };
+        }
         let celdas = l.hojas[i].en_rango(r).take(MAX_CELDAS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.estilo, Self::contenido(l, i, f, c.col as u32), crate::evaluar::valor_celda(l, &l.hojas[i], f, c.col as u32))).collect();
-        Copiado { texto, cortar, hoja: i, rango: r, celdas }
+        Copiado { texto, cortar, hoja: i, rango: r, marca: r, celdas }
     }
     /// Pega lo copiado con fórmulas y formatos. Devuelve las celdas escritas.
     pub fn pegar(&mut self, l: &mut Libro, i: usize, en: Rango, que: &Copiado, valores: bool) -> R<Rango> {
@@ -498,6 +525,19 @@ impl Editor {
         let origen: Vec<_> = l.hojas[que.hoja].en_rango(o).filter(|(f, c)| !(que.hoja == i && dest.contiene(*f, c.col as u32))).map(|(f, c)| (f, c.col as u32, Some(Contenido::vacio()), Some(0))).collect();
         todo.push((que.hoja, origen));
         todo.push((i, v));
+        let op = crate::estructura::Op::Llevar { de: o, df, dc };
+        if (df, dc) != (0, 0) || que.hoja != i {
+            if self.lo_usan(l, que.hoja, &op)? {
+                if que.hoja != i {
+                    return Err("Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja".into());
+                }
+                self.entero(l, (i, dest), |s, l| {
+                    s.cambiar_sin_apuntar(l, todo)?;
+                    s.llevar(l, i, &op, dest)
+                })?;
+                return Ok(dest);
+            }
+        }
         let fotos = self.cambiar_sin_apuntar(l, todo)?;
         // Una celda puede salir dos veces: vale su primera foto.
         let mut vistas = std::collections::HashSet::new();
@@ -563,7 +603,10 @@ impl Editor {
                     }
                 }
                 let (f, q) = pos(k);
-                v.push((f, q, Some(c), Some(o.1)));
+                // Lo que esconde el filtro no se toca.
+                if !l.hojas[i].filtrada(f) {
+                    v.push((f, q, Some(c), Some(o.1)));
+                }
             }
         }
         self.cambiar(l, i, v, hasta)
@@ -575,7 +618,9 @@ impl Editor {
             return Err("No se puede ordenar con celdas combinadas".into());
         }
         let r = Rango { f1: r.f1.min(h.usadas.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.usadas.1.max(1) - 1).max(r.c0), ..r };
-        let mut filas: Vec<(u32, Valor)> = (r.f0..=r.f1).map(|f| (f, crate::evaluar::valor_celda(l, h, f, col))).collect();
+        // Con un filtro se ordena lo que se ve.
+        let sitios: Vec<u32> = (r.f0..=r.f1).filter(|f| !h.filtrada(*f)).collect();
+        let mut filas: Vec<(u32, Valor)> = sitios.iter().copied().map(|f| (f, crate::evaluar::valor_celda(l, h, f, col))).collect();
         let vacia = |v: &Valor| *v == Valor::Vacio;
         filas.sort_by(|a, b| {
             use std::cmp::Ordering::*;
@@ -594,7 +639,7 @@ impl Editor {
             if descendente { o.reverse() } else { o }
         });
         let mut v = vec![];
-        for (f, (de, _)) in (r.f0..).zip(&filas) {
+        for (f, (de, _)) in sitios.into_iter().zip(&filas) {
             if f == *de {
                 continue;
             }
@@ -667,7 +712,7 @@ impl Editor {
                 return Err("Son demasiadas celdas de una vez".into());
             }
             let mut v = vec![];
-            for f in r.f0..=r.f1 {
+            for f in (r.f0..=r.f1).filter(|f| !h.filtrada(*f)) {
                 for c in r.c0..=r.c1 {
                     v.push((f, c, None, Some(nuevo(self, l, h.estilo(f, c), f, c)?)));
                 }
@@ -723,7 +768,7 @@ impl Editor {
                         }
                     }
                 }
-                for f in r.f0..=r.f1 {
+                for f in (r.f0..=r.f1).filter(|f| !h.filtrada(*f)) {
                     let base = h.filas.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| h.filas[k].estilo).unwrap_or(0);
                     let e = nuevo(s, l, base, f, MAX_COLS - 1)?;
                     let hm = Arc::make_mut(&mut l.hojas[i]);
