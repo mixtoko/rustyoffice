@@ -119,6 +119,23 @@ fn objeto_gigante_y_flotante() {
     }
 }
 #[test]
+fn union_vertical_entre_paginas() {
+    for (filas, de) in [(6, 0), (40, 0), (3, 1)] {
+        let mut v = vec![];
+        for i in 0..filas {
+            let mut a = celda(if i == de { (0..90).map(|k| Bloque::Parrafo(par(&format!("u{k}")))).collect() } else { vec![Bloque::Parrafo(par(""))] });
+            a.union = if i < de { UnionV::No } else if i == de { UnionV::Inicio } else { UnionV::Sigue };
+            v.push(Fila { celdas: vec![a, celda(vec![Bloque::Parrafo(par(&format!("f{i}")))])], ..Default::default() });
+        }
+        let p = haz(&doc(vec![Bloque::Tabla(tabla(v)), Bloque::Parrafo(par("fin"))]));
+        let s = junto(&p);
+        assert!((0..90).all(|k| s.contains(&format!("u{k}"))) && (0..filas).all(|k| s.contains(&format!("f{k}"))), "{s}");
+        for g in &p {
+            assert!(g.textos.iter().all(|t| t.y + t.h <= g.alto), "nada fuera de la hoja");
+        }
+    }
+}
+#[test]
 fn flotante_no_tapa_el_pie() {
     let caja = |ajuste| {
         let an = Ancla { h: (Respecto::Texto, Donde::Desplazado(0.)), v: (Respecto::Texto, Donde::Desplazado(100.)), ajuste, detras: false, distancia: [0.; 4] };

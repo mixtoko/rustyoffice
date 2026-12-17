@@ -652,6 +652,9 @@ impl<'a> Motor<'a> {
                 alto = alto_cab + t.filas.get(cab).map_or(0., |f| f.alto.min(40.));
             }
             if alto <= hueco + 0.1 {
+                if i >= cab {
+                    Motor::repartir_uniones(&mut t, i, hueco);
+                }
                 self.fila(&mut t, i, &mut bordes, i < cab && repite);
                 i += 1;
                 continue;
@@ -662,6 +665,7 @@ impl<'a> Motor<'a> {
                     t.filas.insert(i, parte);
                     self.fila(&mut t, i, &mut bordes, false);
                     t.filas.remove(i);
+                    Motor::ajustar_uniones(&mut t, i);
                 } else if obligado {
                     self.fila(&mut t, i, &mut bordes, i < cab && repite);
                     i += 1;
