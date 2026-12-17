@@ -1,0 +1,15 @@
+[package]
+name="app"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+ooxml.workspace=true
+dibujo.workspace=true
+documento.workspace=true
+hoja.workspace=true
+maquetacion.workspace=true
+winit={version="0.30",default-features=false,features=["wayland","wayland-dlopen","x11","rwh_06"]}
+softbuffer="0.4"
+smithay-clipboard="0.7"
+rfd={version="0.18",default-features=false,features=["xdg-portal"]}
+image={version="0.25",default-features=false,features=["png"]}

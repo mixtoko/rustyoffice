@@ -1,0 +1,8 @@
+[package]
+name="documento"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+ooxml.workspace=true
+[dev-dependencies]
+zip.workspace=true
