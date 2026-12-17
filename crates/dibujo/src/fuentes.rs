@@ -1,0 +1,391 @@
+//! Búsqueda de fuentes y conversión de texto en glifos.
+use fontconfig::{Fontconfig, Pattern, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use std::collections::{BTreeSet, HashMap};
+use std::ffi::CString;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, OnceLock};
+use swash::shape::{Direction, ShapeContext};
+use swash::text::{Codepoint, Script};
+use swash::{CacheKey, FontRef};
+
+enum Datos {
+    Fijos(&'static [u8]),
+    Mapa(memmap2::Mmap),
+}
+pub struct Cara {
+    datos: Datos,
+    desplazamiento: u32,
+    cache: CacheKey,
+    pub clave: u64,
+    pub familia: String,
+    /// La familia no tiene negrita o cursiva propia: se simula.
+    pub negrita_falsa: bool,
+    pub cursiva_falsa: bool,
+    pub peso: Option<f32>,
+    /// Proporciones respecto al cuerpo.
+    pub ascenso: f32,
+    pub descenso: f32,
+    pub entrelinea: f32,
+    pub altura_x: f32,
+}
+impl std::fmt::Debug for Cara {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        write!(f, "Cara({})", self.familia)
+    }
+}
+impl Cara {
+    fn nueva(datos: Datos, indice: usize, familia: String, negrita: bool, cursiva: bool) -> Option<Cara> {
+        static CLAVE: AtomicU64 = AtomicU64::new(1);
+        let b: &[u8] = match &datos {
+            Datos::Fijos(b) => b,
+            Datos::Mapa(m) => m,
+        };
+        let f = FontRef::from_index(b, indice)?;
+        let m = f.metrics(&[]);
+        let em = m.units_per_em as f32;
+        if em <= 0. {
+            return None;
+        }
+        let at = f.attributes();
+        let eje = f.variations().find(|v| v.tag() == swash::tag_from_bytes(b"wght"));
+        let peso = eje.map(|v| if negrita { 700f32 } else { 400. }.clamp(v.min_value(), v.max_value()));
+        let (desplazamiento, cache) = (f.offset, f.key);
+        Some(Cara {
+            desplazamiento,
+            cache,
+            clave: CLAVE.fetch_add(1, Ordering::Relaxed),
+            familia,
+            negrita_falsa: negrita && peso.is_none() && at.weight().0 < 600,
+            cursiva_falsa: cursiva && at.style() == swash::Style::Normal,
+            peso,
+            ascenso: m.ascent / em,
+            descenso: m.descent / em,
+            entrelinea: m.leading / em,
+            altura_x: if m.x_height > 0. { m.x_height / em } else { 0.5 },
+            datos,
+        })
+    }
+    pub fn fuente(&self) -> FontRef<'_> {
+        let data: &[u8] = match &self.datos {
+            Datos::Fijos(b) => b,
+            Datos::Mapa(m) => m,
+        };
+        FontRef { data, offset: self.desplazamiento, key: self.cache }
+    }
+    fn tiene(&self, c: char) -> bool {
+        self.fuente().charmap().map(c) != 0
+    }
+    pub fn variaciones(&self) -> impl Iterator<Item = (&'static str, f32)> {
+        self.peso.map(|p| ("wght", p)).into_iter()
+    }
+    pub fn alto(&self) -> f32 {
+        self.ascenso + self.descenso + self.entrelinea
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Glifo {
+    pub id: u16,
+    /// Posición y avance en cuerpos (multiplicar por el tamaño).
+    pub x: f32,
+    pub y: f32,
+    pub avance: f32,
+    /// Byte del texto del que procede.
+    pub byte: u32,
+    pub cara: u8,
+}
+#[derive(Debug)]
+pub struct Forma {
+    pub texto: Box<str>,
+    pub caras: Vec<Arc<Cara>>,
+    pub glifos: Vec<Glifo>,
+    pub ancho: f32,
+}
+impl Forma {
+    /// Distancia desde el inicio hasta el byte `b`, en cuerpos.
+    pub fn x_de(&self, b: usize) -> f32 {
+        self.glifos.iter().filter(|g| (g.byte as usize) < b).map(|g| g.avance).sum()
+    }
+    /// Byte más cercano a la distancia `x`, en cuerpos.
+    pub fn byte_en(&self, x: f32) -> usize {
+        let mut a = 0.;
+        for g in &self.glifos {
+            if a + g.avance / 2. > x {
+                return g.byte as usize;
+            }
+            a += g.avance;
+        }
+        self.texto.len()
+    }
+}
+
+macro_rules! incluida {
+    ($f:literal) => {
+        include_bytes!(concat!("../fuentes/", $f)) as &'static [u8]
+    };
+}
+
+type ClaveCara = (String, bool, bool);
+
+pub struct Fuentes {
+    fc: OnceLock<Option<Fontconfig>>,
+    caras: HashMap<ClaveCara, Arc<Cara>>,
+    reserva: HashMap<(u32, bool), Option<Arc<Cara>>>,
+    cx: ShapeContext,
+    formas: HashMap<u64, HashMap<Box<str>, Arc<Forma>>>,
+    num_formas: usize,
+    /// Fuentes pedidas que no están, con la que se usa en su lugar.
+    pub sustituidas: BTreeSet<(String, String)>,
+}
+
+impl Default for Fuentes {
+    fn default() -> Self {
+        Fuentes {
+            fc: OnceLock::new(),
+            caras: HashMap::new(),
+            reserva: HashMap::new(),
+            cx: ShapeContext::with_max_entries(16),
+            formas: HashMap::new(),
+            num_formas: 0,
+            sustituidas: BTreeSet::new(),
+        }
+    }
+}
+
+fn abrir(p: &str) -> Option<Datos> {
+    let f = std::fs::File::open(p).ok()?;
+    // SAFETY: fuentes instaladas, abiertas solo en lectura; no se modifican en uso normal.
+    unsafe { memmap2::Mmap::map(&f) }.ok().map(Datos::Mapa)
+}
+
+impl Fuentes {
+    fn incluida(n: &str, b: bool, i: bool) -> Option<(&'static [u8], &'static str)> {
+        Some(match n {
+            "carlito" | "calibri" | "calibri light" => (
+                match (b, i) {
+                    (false, false) => incluida!("Carlito-Regular.ttf"),
+                    (true, false) => incluida!("Carlito-Bold.ttf"),
+                    (false, true) => incluida!("Carlito-Italic.ttf"),
+                    _ => incluida!("Carlito-BoldItalic.ttf"),
+                },
+                "Carlito",
+            ),
+            "caladea" | "cambria" => (
+                match (b, i) {
+                    (false, false) => incluida!("Caladea-Regular.ttf"),
+                    (true, false) => incluida!("Caladea-Bold.ttf"),
+                    (false, true) => incluida!("Caladea-Italic.ttf"),
+                    _ => incluida!("Caladea-BoldItalic.ttf"),
+                },
+                "Caladea",
+            ),
+            _ => return None,
+        })
+    }
+
+    fn fc(&self) -> Option<&Fontconfig> {
+        self.fc.get_or_init(Fontconfig::new).as_ref()
+    }
+
+    fn sistema(&self, n: &str, b: bool, i: bool) -> Option<(Arc<Cara>, bool)> {
+        let fc = self.fc()?;
+        let mut p = Pattern::new(fc);
+        p.add_string(FC_FAMILY, &CString::new(n).ok()?);
+        p.add_integer(FC_WEIGHT, if b { 200 } else { 80 });
+        p.add_integer(FC_SLANT, if i { 100 } else { 0 });
+        let m = p.font_match();
+        let fam = m.get_string(FC_FAMILY)?.to_string();
+        let exacta = fam.eq_ignore_ascii_case(n);
+        let cara = Cara::nueva(abrir(m.filename()?)?, (m.face_index().unwrap_or(0) & 0xFFFF) as usize, fam, b, i)?;
+        Some((Arc::new(cara), exacta))
+    }
+
+    /// La fuente pedida o la mejor sustituta.
+    pub fn buscar(&mut self, nombre: &str, negrita: bool, cursiva: bool) -> Arc<Cara> {
+        let k = (nombre.to_lowercase(), negrita, cursiva);
+        if let Some(c) = self.caras.get(&k) {
+            return c.clone();
+        }
+        let n = k.0.trim();
+        let fija = |n: &str| {
+            let (d, fam) = Self::incluida(n, negrita, cursiva)?;
+            Cara::nueva(Datos::Fijos(d), 0, fam.into(), negrita, cursiva).map(Arc::new)
+        };
+        let cara = fija(n).or_else(|| {
+            // Equivalentes razonables para fuentes modernas de Office que aquí no existen.
+            let parecida = match n {
+                "aptos" | "aptos narrow" | "aptos display" | "segoe ui" | "candara" | "corbel" => Some("carlito"),
+                "garamond" | "book antiqua" | "palatino linotype" | "georgia" | "constantia" => Some("caladea"),
+                "helvetica neue" | "helvetica neue light" | "helvetica" | "verdana" | "tahoma" => Some("liberation sans"),
+                _ => None,
+            };
+            let r = self.sistema(nombre, negrita, cursiva);
+            let c = match (r, parecida) {
+                (Some((c, true)), _) => return Some(c),
+                (r, Some(p)) => fija(p).or_else(|| self.sistema(p, negrita, cursiva).map(|x| x.0)).or(r.map(|x| x.0)),
+                (Some((c, _)), None) => Some(c),
+                _ => None,
+            }?;
+            // Arial, Times y Courier tienen equivalentes con las mismas medidas.
+            let igual = matches!(n, "arial" | "times new roman" | "courier new") && c.familia.starts_with("Liberation");
+            if !igual {
+                self.sustituidas.insert((nombre.to_string(), c.familia.clone()));
+            }
+            Some(c)
+        });
+        let cara = cara.or_else(|| fija("carlito")).expect("la fuente incluida es válida");
+        self.caras.insert(k, cara.clone());
+        cara
+    }
+
+    /// Otra fuente del sistema que tenga el carácter.
+    fn reserva(&mut self, c: char, negrita: bool) -> Option<Arc<Cara>> {
+        let k = (c as u32, negrita);
+        if let Some(r) = self.reserva.get(&k) {
+            return r.clone();
+        }
+        let ya = self.reserva.values().flatten().find(|f| f.tiene(c)).cloned();
+        let r = ya.or_else(|| {
+            let fc = self.fc()?;
+            let mut p = Pattern::new(fc);
+            p.add_string(FC_FAMILY, c"sans-serif");
+            p.add_integer(FC_WEIGHT, if negrita { 200 } else { 80 });
+            p.font_match();
+            let s = fontconfig::sort_fonts(&p, true);
+            let r = s.iter().take(400).find_map(|m| {
+                let d = abrir(m.filename()?)?;
+                let i = (m.face_index().unwrap_or(0) & 0xFFFF) as usize;
+                let cara = Cara::nueva(d, i, m.get_string(FC_FAMILY)?.into(), negrita, false)?;
+                cara.tiene(c).then(|| Arc::new(cara))
+            });
+            r
+        });
+        if self.reserva.len() > 4096 {
+            self.reserva.clear();
+        }
+        self.reserva.insert(k, r.clone());
+        r
+    }
+
+    pub fn formar(&mut self, cara: &Arc<Cara>, texto: &str) -> Arc<Forma> {
+        if let Some(f) = self.formas.get(&cara.clave).and_then(|m| m.get(texto)) {
+            return f.clone();
+        }
+        let f = Arc::new(self.formar_nuevo(cara, texto));
+        if texto.len() <= 64 {
+            if self.num_formas > 20_000 {
+                self.formas.clear();
+                self.num_formas = 0;
+            }
+            self.num_formas += 1;
+            self.formas.entry(cara.clave).or_default().insert(texto.into(), f.clone());
+        }
+        f
+    }
+
+    fn formar_nuevo(&mut self, cara: &Arc<Cara>, texto: &str) -> Forma {
+        let mut caras = vec![cara.clone()];
+        // Tramos con la misma fuente y escritura.
+        let mut tramos: Vec<(usize, usize, usize, Script)> = vec![];
+        for (i, c) in texto.char_indices() {
+            let fin = i + c.len_utf8();
+            let comun = c.is_whitespace() || c.is_control() || matches!(c, '\u{200b}'..='\u{200f}' | '\u{fe00}'..='\u{fe0f}');
+            let s = c.script();
+            let s = if matches!(s, Script::Common | Script::Inherited | Script::Unknown) { None } else { Some(s) };
+            if let Some(u) = tramos.last_mut() {
+                if comun || (caras[u.2].tiene(c) && s.is_none_or(|s| s == u.3)) && (u.2 == 0 || !cara.tiene(c)) {
+                    u.1 = fin;
+                    continue;
+                }
+            }
+            let k = if comun || cara.tiene(c) {
+                0
+            } else if let Some(k) = caras.iter().position(|x| x.tiene(c)) {
+                k
+            } else {
+                match self.reserva(c, cara.negrita_falsa || cara.peso == Some(700.)) {
+                    Some(r) if caras.len() < 255 => {
+                        caras.push(r);
+                        caras.len() - 1
+                    }
+                    _ => 0,
+                }
+            };
+            tramos.push((i, fin, k, s.unwrap_or(Script::Latin)));
+        }
+        let mut glifos: Vec<Glifo> = Vec::with_capacity(texto.len());
+        let mut x = 0.;
+        for (a, b, k, s) in tramos {
+            let f = caras[k].clone();
+            let rtl = matches!(s, Script::Arabic | Script::Hebrew | Script::Syriac | Script::Thaana);
+            let mut sh = self
+                .cx
+                .builder(f.fuente())
+                .script(s)
+                .direction(if rtl { Direction::RightToLeft } else { Direction::LeftToRight })
+                .size(1.)
+                .variations(f.variaciones())
+                .build();
+            sh.add_str(&texto[a..b]);
+            let ini = glifos.len();
+            sh.shape_with(|g| {
+                for q in g.glyphs {
+                    glifos.push(Glifo {
+                        id: q.id,
+                        x: q.x,
+                        y: q.y,
+                        avance: q.advance,
+                        byte: a as u32 + g.source.start,
+                        cara: k as u8,
+                    });
+                }
+            });
+            if rtl {
+                glifos[ini..].reverse();
+            }
+            for g in &mut glifos[ini..] {
+                g.x += x;
+                x += g.avance;
+            }
+        }
+        Forma { texto: texto.into(), caras, glifos, ancho: x }
+    }
+
+    pub fn ancho(&mut self, cara: &Arc<Cara>, texto: &str) -> f32 {
+        self.formar(cara, texto).ancho
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    #[test]
+    fn calibri_es_carlito() {
+        let mut f = Fuentes::default();
+        let c = f.buscar("Calibri", true, false);
+        assert_eq!((c.familia.as_str(), c.negrita_falsa), ("Carlito", false));
+        assert!(f.sustituidas.is_empty());
+        // Ancho de una cifra en Calibri: 1038/2048.
+        let r = f.buscar("calibri", false, false);
+        assert!((f.ancho(&r, "0000") - 4. * 1038. / 2048.).abs() < 0.002);
+    }
+    #[test]
+    fn posiciones() {
+        let mut f = Fuentes::default();
+        let c = f.buscar("Carlito", false, false);
+        let g = f.formar(&c, "añb");
+        assert_eq!(g.byte_en(0.), 0);
+        assert_eq!(g.byte_en(99.), 4);
+        assert!((g.x_de(4) - g.ancho).abs() < 1e-4);
+        assert!(Arc::ptr_eq(&g, &f.formar(&c, "añb")));
+        for t in ["", "\n", "日本", "שלום", "😀", "\u{301}", "\0"] {
+            f.formar(&c, t);
+        }
+    }
+    #[test]
+    fn fuente_inexistente() {
+        let mut f = Fuentes::default();
+        f.buscar("Fuente Que No Existe", false, true);
+        assert_eq!(f.sustituidas.len(), 1);
+    }
+}
