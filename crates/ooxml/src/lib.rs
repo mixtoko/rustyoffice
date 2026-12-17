@@ -108,6 +108,15 @@ impl Paquete {
     pub fn de_bytes(b: Vec<u8>) -> Result<Paquete, Error> {
         Self::de(Box::new(Cursor::new(b)))
     }
+    pub fn de_compartido(b: Arc<Vec<u8>>) -> Result<Paquete, Error> {
+        struct B(Arc<Vec<u8>>);
+        impl AsRef<[u8]> for B {
+            fn as_ref(&self) -> &[u8] {
+                &self.0
+            }
+        }
+        Self::de(Box::new(Cursor::new(B(b))))
+    }
     /// Documento nuevo, hecho solo de partes en memoria.
     pub fn nuevo(partes: &[(&str, &str)]) -> Paquete {
         let mut q = Paquete { zip: None, indice: HashMap::new(), max_parte: MAX_PARTE, queda: u64::MAX, cambios: Default::default() };
@@ -277,6 +286,15 @@ impl Paquete {
             .and_then(|r| self.xml(&r.destino).ok())
             .map(|n| tema::Tema::leer(&n))
             .unwrap_or_default()
+    }
+}
+
+/// Segundos que hay que sumar a la hora universal para tener la local.
+pub fn desfase_local(s: i64) -> i64 {
+    // SAFETY: `tm` es una estructura simple que `localtime_r` rellena.
+    unsafe {
+        let mut t: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&s, &mut t).is_null() { 0 } else { t.tm_gmtoff }
     }
 }
 
