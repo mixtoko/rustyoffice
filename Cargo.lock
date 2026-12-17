@@ -64,11 +64,14 @@ dependencies = [
  "documento",
  "hoja",
  "image",
+ "libc",
  "maquetacion",
  "ooxml",
  "rfd",
  "smithay-clipboard",
  "softbuffer",
+ "wayland-backend",
+ "wayland-client",
  "winit",
 ]
 
