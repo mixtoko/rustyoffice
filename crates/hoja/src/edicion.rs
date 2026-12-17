@@ -839,6 +839,35 @@ impl Editor {
         }
         Ok(())
     }
+    /// Cambia cómo sale la hoja en papel.
+    pub fn pagina(&mut self, l: &mut Libro, i: usize, que: ooxml::papel::Pagina) -> R<()> {
+        use ooxml::papel::{Pagina, MARGENES, PAPELES};
+        self.entero(l, (i, Rango::una(0, 0)), |s, l| {
+            let p = &mut Arc::make_mut(&mut l.hojas[i]).impresion;
+            let girada = |p: &crate::Impresion| p.papel.0 > p.papel.1;
+            match que {
+                Pagina::Girada(g) if g != girada(p) => p.papel = (p.papel.1, p.papel.0),
+                Pagina::Girada(_) => {}
+                Pagina::Papel(n) => {
+                    let k = PAPELES[n as usize % PAPELES.len()];
+                    let (a, b) = (k.1 as f32 / 20., k.2 as f32 / 20.);
+                    p.papel = if girada(p) { (b, a) } else { (a, b) };
+                }
+                Pagina::Margenes(n) => {
+                    let k = MARGENES[n as usize % MARGENES.len()];
+                    let (v, h) = (k.1 as f32 / 20., k.2 as f32 / 20.);
+                    p.margen[..4].copy_from_slice(&[h, h, v, v]);
+                }
+                Pagina::Ajustar(a) => {
+                    p.ajustar = a;
+                    p.escala = 1.;
+                }
+                Pagina::Cuadricula(c) => p.cuadricula = c,
+            }
+            s.k[i].impresion = true;
+            Ok(())
+        })
+    }
     /// Inmoviliza lo que queda por encima y a la izquierda de esa celda, o lo suelta.
     pub fn inmovilizar(&mut self, l: &mut Libro, i: usize, f: u32, c: u32) -> R<()> {
         self.tabla_estilos()?;

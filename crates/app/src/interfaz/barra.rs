@@ -275,8 +275,10 @@ impl App {
     }
     /// Abre el menú de un botón, justo debajo.
     pub(super) fn desplegar(&mut self, a: Accion) {
-        let Some(c) = self.zonas.iter().find(|z| z.1 == a).map(|z| z.0).or((a == Accion::MenuTabla).then_some([0.; 4])) else { return };
-        let (x, y) = if a == Accion::MenuTabla { self.pos_menu } else { (c[0], c[1] + c[3] + 1.) };
+        // Estos salen de otro menú, en su mismo sitio.
+        let sigue = matches!(a, Accion::MenuTabla | Accion::MenuPagina);
+        let Some(c) = self.zonas.iter().find(|z| z.1 == a).map(|z| z.0).or(sigue.then_some([0.; 4])) else { return };
+        let (x, y) = if sigue { self.pos_menu } else { (c[0], c[1] + c[3] + 1.) };
         self.pos_menu = (x, y);
         let hay = matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_)));
         let v = match a {
@@ -288,7 +290,7 @@ impl App {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
                 }
                 if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
-                    v.extend([op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
+                    v.extend([op("Configurar página…", "", Accion::MenuPagina), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 }
                 if !self.pestanas.is_empty() {
                     v.extend([raya(), op("Ver con LibreOffice", "", Accion::Libreoffice), op("Cerrar", "Ctrl+W", Accion::CerrarActual)]);
@@ -311,6 +313,7 @@ impl App {
                 }
                 v
             }
+            Accion::MenuPagina => self.opciones_pagina(),
             Accion::MenuTabla => {
                 self.menu = Some(Menu { x, y, que: Lista::Rejilla, cual: None });
                 return;
@@ -322,6 +325,40 @@ impl App {
             _ => return,
         };
         self.abrir_menu(x, y, v);
+    }
+    fn opciones_pagina(&mut self) -> Vec<Opcion> {
+        use ooxml::papel::{self, Pagina, MARGENES, PAPELES};
+        if matches!(self.vista(), Some(Vista::Word(_))) {
+            if let Err(e) = self.preparar_word() {
+                self.anotar(e);
+                return vec![];
+            }
+        }
+        let (w, h, m, excel) = match self.vista() {
+            Some(Vista::Hoja(v)) => {
+                let Some(h) = v.hoja() else { return vec![] };
+                let (p, m) = (h.impresion.papel, h.impresion.margen);
+                (p.0, p.1, [m[2], m[1], m[3], m[0]], Some((h.impresion.ajustar, h.impresion.escala, h.impresion.cuadricula)))
+            }
+            Some(Vista::Word(v)) => {
+                let Some(s) = v.seccion() else { return vec![] };
+                (s.ancho, s.alto, s.margen, None)
+            }
+            _ => return vec![],
+        };
+        let o = |si: bool, t: &str, p: Pagina| op(format!("{}{t}", if si { "✓ " } else { "     " }), "", Accion::Pagina(p));
+        let mut v = vec![o(w <= h, "Vertical", Pagina::Girada(false)), o(w > h, "Horizontal", Pagina::Girada(true)), raya()];
+        v.extend(PAPELES.iter().enumerate().map(|(i, p)| o(papel::papel(w, h) == Some(i as u8), p.0, Pagina::Papel(i as u8))));
+        v.push(raya());
+        v.extend(MARGENES.iter().enumerate().map(|(i, p)| o(papel::margenes(m) == Some(i as u8), p.0, Pagina::Margenes(i as u8))));
+        if let Some((a, e, c)) = excel {
+            v.push(raya());
+            for (t, x) in [("Tamaño real", None), ("Ajustar las columnas a una página", Some((1, 0))), ("Ajustar la hoja a una página", Some((1, 1)))] {
+                v.push(o(a == x && (x.is_some() || e == 1.), t, Pagina::Ajustar(x)));
+            }
+            v.extend([raya(), o(c, "Imprimir las líneas de la cuadrícula", Pagina::Cuadricula(!c))]);
+        }
+        v
     }
     pub(super) fn pintar_menu(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(m) = self.menu.clone() else { return };

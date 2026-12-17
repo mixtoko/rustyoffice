@@ -251,6 +251,12 @@ impl VistaWord {
 
     // ---------- Formato de lo elegido ----------
 
+    /// Sección en la que está el cursor.
+    pub(crate) fn seccion(&self) -> Option<&documento::Seccion> {
+        let e = self.edita.as_ref()?;
+        let p = self.seleccion().ok()?.1.p;
+        e.ed.doc.secciones.get(e.ed.seccion_de(p))
+    }
     fn prop<T>(&self, f: impl FnOnce(&documento::Parrafo, &PropC) -> T) -> Option<T> {
         let e = self.edita.as_ref()?;
         let (a, b) = e.ed.ordenada(self.seleccion().ok()?);

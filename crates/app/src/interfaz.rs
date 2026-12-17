@@ -227,6 +227,8 @@ enum Accion {
     Interlinea(u8),
     MenuInsertar,
     MenuTabla,
+    MenuPagina,
+    Pagina(ooxml::papel::Pagina),
     Tabla(u8, u8),
     /// Filas o columnas; insertar detrás o quitar.
     CeldasTabla(bool, bool),
@@ -1380,6 +1382,7 @@ impl App {
             | Accion::MenuFormato
             | Accion::MenuInterlinea
             | Accion::MenuInsertar
+            | Accion::MenuPagina
             | Accion::MenuTabla => self.desplegar(a),
             Accion::CerrarMenu => self.menu = None,
             Accion::Reemplazo => {

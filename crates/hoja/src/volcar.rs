@@ -21,10 +21,11 @@ pub struct Cambios {
     pub combinadas: bool,
     pub fijas: bool,
     pub filtro: bool,
+    pub impresion: bool,
 }
 impl Cambios {
     pub fn vacio(&self) -> bool {
-        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas && !self.filtro
+        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas && !self.filtro && !self.impresion
     }
 }
 
@@ -358,6 +359,9 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
             if k.fijas {
                 fijar(a, pre, h.fijas);
             }
+            if k.impresion {
+                papel(a, pre, &h.impresion);
+            }
             Ok(())
         },
         |f, pre| if k.celdas.is_empty() && k.filas.is_empty() { Ok(f.to_string()) } else { filas(f, l, h, pre, &k) },
@@ -365,6 +369,54 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
     Ok(r.0)
 }
 
+fn papel(a: &mut Arbol, pre: &str, p: &crate::Impresion) {
+    for n in ["sheetPr", "printOptions", "pageMargins", "pageSetup"] {
+        if a.raiz.hijo(n).is_none() {
+            let e = a.nuevo(&format!("{pre}{n}"));
+            insertar(&mut a.raiz, e, ORDEN);
+        }
+    }
+    let ajuste = a.nuevo(&format!("{pre}pageSetUpPr"));
+    if let Some(e) = a.raiz.hijo_mut("sheetPr") {
+        if e.hijo("pageSetUpPr").is_none() && p.ajustar.is_some() {
+            e.hijos.push(Hijo::E(ajuste));
+        }
+        if let Some(x) = e.hijo_mut("pageSetUpPr") {
+            x.quitar_atr("fitToPage");
+            if p.ajustar.is_some() {
+                x.poner_atr("fitToPage", "1");
+            }
+        }
+    }
+    if let Some(e) = a.raiz.hijo_mut("printOptions") {
+        e.quitar_atr("gridLines");
+        if p.cuadricula {
+            e.poner_atr("gridLines", "1");
+        }
+    }
+    if let Some(e) = a.raiz.hijo_mut("pageMargins") {
+        for (i, k) in ["left", "right", "top", "bottom", "header", "footer"].iter().enumerate() {
+            e.poner_atr(k, &format!("{:.4}", p.margen[i] / 72.));
+        }
+    }
+    if let Some(e) = a.raiz.hijo_mut("pageSetup") {
+        // Los ajustes de la impresora mandarían sobre los de aquí.
+        ["id", "fitToWidth", "fitToHeight", "scale"].iter().for_each(|k| e.quitar_atr(k));
+        // Un papel que no está en la lista se queda como venía.
+        if let Some(n) = ooxml::papel::papel(p.papel.0, p.papel.1) {
+            e.poner_atr("paperSize", &ooxml::papel::PAPELES[n as usize].3.to_string());
+        }
+        e.poner_atr("orientation", if p.papel.0 > p.papel.1 { "landscape" } else { "portrait" });
+        match p.ajustar {
+            Some((w, h)) => {
+                e.poner_atr("fitToWidth", &w.to_string());
+                e.poner_atr("fitToHeight", &h.to_string());
+            }
+            None if p.escala != 1. => e.poner_atr("scale", &((p.escala * 100.).round() as u32).to_string()),
+            None => {}
+        }
+    }
+}
 fn fijar(a: &mut Arbol, pre: &str, (f, c): (u32, u32)) {
     if a.raiz.hijo("sheetViews").is_none() {
         let e = a.de_texto(&format!("<{pre}sheetViews><{pre}sheetView workbookViewId=\"0\"/></{pre}sheetViews>"));

@@ -515,6 +515,9 @@ impl App {
                 let z = if uno { bloque(&h, f, c) } else { r };
                 self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
             }
+            Accion::Pagina(q) => {
+                self.editar(|e, v| e.pagina(&mut v.libro, hoja, q));
+            }
             Accion::Inmovilizar => {
                 let (f, c) = if h.fijas != (0, 0) { (0, 0) } else if (f, c) == (0, 0) { (1, 0) } else { (f, c) };
                 self.editar(|e, v| e.inmovilizar(&mut v.libro, hoja, f, c));
