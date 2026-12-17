@@ -312,7 +312,7 @@ impl Lec<'_> {
                 }
                 "footnoteReference" | "endnoteReference" => {
                     if let Some(i) = x.atr("id") {
-                        self.nota(x.es("endnoteReference"), i.to_string(), c, v, x.atr("customMarkFollows").is_some());
+                        self.nota(x.es("endnoteReference"), i.to_string(), c, v, matches!(x.atr("customMarkFollows"), Some("1" | "true" | "on")));
                     }
                 }
                 "footnoteRef" | "endnoteRef" => {
@@ -1175,7 +1175,7 @@ mod pruebas {
     #[test]
     fn notas_secciones_tablas() {
         let d = doc(
-            "<w:p><w:pPr><w:sectPr><w:pgSz w:w='10000' w:h='8000'/></w:sectPr></w:pPr><w:r><w:t>a</w:t></w:r><w:r><w:footnoteReference w:id='3'/></w:r></w:p>\
+            "<w:p><w:pPr><w:sectPr><w:pgSz w:w='10000' w:h='8000'/></w:sectPr></w:pPr><w:r><w:t>a</w:t></w:r><w:r><w:footnoteReference w:customMarkFollows='0' w:id='3'/></w:r></w:p>\
              <w:tbl><w:tblPr><w:tblBorders><w:top w:val='single' w:sz='8'/><w:insideV w:val='single'/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w='1000'/><w:gridCol w:w='2000'/></w:tblGrid>\
              <w:tr><w:tc><w:tcPr><w:vMerge w:val='restart'/><w:shd w:val='clear' w:fill='FF0000'/></w:tcPr><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl><w:sectPr/>",
             &[("footnotes", "f.xml", "<f><w:footnote w:id='-1' w:type='separator'/><w:footnote w:id='3'><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t> nota</w:t></w:r></w:p></w:footnote></f>")],

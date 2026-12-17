@@ -116,6 +116,7 @@ impl Motor<'_> {
                 let piezas = if k.union == UnionV::Sigue {
                     vec![]
                 } else {
+                    self.en_celda = true;
                     self.apilar(&k.bloques, (w - k.margen[1] - k.margen[3]).max(4.))
                 };
                 let alto = piezas.iter().map(|p| p.alto).sum::<f32>() + k.margen[0] + k.margen[2];

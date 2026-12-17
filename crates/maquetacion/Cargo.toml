@@ -5,3 +5,5 @@ edition.workspace=true
 [dependencies]
 dibujo.workspace=true
 documento.workspace=true
+[dev-dependencies]
+image={version="0.25",default-features=false,features=["png"]}

@@ -315,7 +315,7 @@ impl Motor<'_> {
                     break;
                 }
                 Tipo::Tab => {
-                    let (hasta, lider) = self.tabulador(pr, v, j, x, der, ancho_col);
+                    let (hasta, lider) = self.tabulador(pr, v, j, x, der);
                     if hasta > der + 0.5 && j > i && x > izq + 1. && corte.is_some() {
                         // No cabe: pasa a la línea siguiente.
                         break;
@@ -424,6 +424,12 @@ impl Motor<'_> {
         let (alto, base) = match pr.interlinea {
             // Las imágenes no se recortan por un interlineado fijo.
             Interlinea::Exacto(e) if hay_objeto && asc > e => (asc + desc, asc),
+            // El interlineado múltiple solo agranda el texto, no la imagen.
+            Interlinea::Multiple(m) if hay_objeto => {
+                let c = self.cara_de(&p.fin);
+                let extra = (c.alto() * p.fin.tam * (m - 1.)).max(0.);
+                (asc + desc + extra, asc + extra)
+            }
             _ => altura(&pr.interlinea, asc, desc),
         };
         let mut l = Linea { alto, salto, ..Default::default() };
@@ -537,7 +543,7 @@ impl Motor<'_> {
         (l, j)
     }
 
-    fn tabulador(&self, p: &PropP, v: &[Atomo], j: usize, x: f32, der: f32, ancho: f32) -> (f32, Option<char>) {
+    fn tabulador(&self, p: &PropP, v: &[Atomo], j: usize, x: f32, der: f32) -> (f32, Option<char>) {
         let francesa = (p.primera < 0. && x < p.izq - 0.5).then_some(p.izq);
         let t = p.tabs.iter().find(|t| t.pos > x + 0.5);
         if let Some(i) = francesa.filter(|i| t.is_none_or(|t| t.pos > *i)) {
@@ -547,8 +553,8 @@ impl Motor<'_> {
             let d = self.doc.tab_defecto.max(1.);
             return (((x + 0.5) / d).floor() * d + d, None);
         };
-        // Los índices suelen poner el tabulador un poco más allá del margen.
-        let pos = if t.pos > der && t.pos < ancho + 40. && t.tipo != Alin::Izquierda { der.max(x) } else { t.pos };
+        // Algunos índices ponen el tabulador más allá del margen: se trae dentro para que el número se vea.
+        let pos = if t.pos > der && t.tipo != Alin::Izquierda { der.max(x) } else { t.pos };
         if t.tipo == Alin::Izquierda && !t.decimal {
             return (pos, t.lider);
         }
