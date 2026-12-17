@@ -13,3 +13,9 @@ softbuffer="0.4"
 smithay-clipboard="0.7"
 rfd={version="0.18",default-features=false,features=["xdg-portal"]}
 image={version="0.25",default-features=false,features=["png"]}
+libc="0.2"
+wayland-client="0.31"
+wayland-backend={version="0.3",features=["client_system"]}
+[[bin]]
+name="oficina"
+path="src/main.rs"
