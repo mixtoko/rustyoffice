@@ -671,6 +671,7 @@ fn dibujos(p: &mut Paquete, parte: &str, tema: &ooxml::tema::Tema, h: &mut Hoja)
                     .unwrap_or(0),
             }
         } else if a.hijo("cxnSp").is_some() {
+            h.avisos.push("flechas y líneas no visibles".into());
             continue;
         } else if a.hijo("grpSp").is_some() {
             Contenido::Otro("Grupo de formas".into())

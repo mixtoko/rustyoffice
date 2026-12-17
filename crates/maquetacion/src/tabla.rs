@@ -180,6 +180,61 @@ impl Motor<'_> {
         TablaM { x, filas }
     }
 
+    /// Reparte el contenido de las uniones verticales que empiezan en la fila `i`: lo que no cabe en
+    /// `hueco` pasa a la primera fila de la página siguiente.
+    pub(crate) fn repartir_uniones(t: &mut TablaM, i: usize, hueco: f32) {
+        for j in 0..t.filas[i].celdas.len() {
+            let (x, abarca, alto) = (t.filas[i].celdas[j].x, t.filas[i].celdas[j].abarca, t.filas[i].celdas[j].alto);
+            if abarca < 2 || t.filas[i].exacto {
+                continue;
+            }
+            let fin = (i + abarca).min(t.filas.len());
+            let mut n = i;
+            let mut hay = 0f32;
+            while n < fin && (n == i || hay + t.filas[n].alto <= hueco + 0.1) {
+                hay += t.filas[n].alto;
+                n += 1;
+            }
+            let Some(k) = t.filas.get(n).filter(|_| n < fin).and_then(|f| f.celdas.iter().position(|q| (q.x - x).abs() < 0.5)) else { continue };
+            let c = &mut t.filas[i].celdas[j];
+            c.abarca = n - i;
+            if alto <= hay + 0.1 {
+                continue;
+            }
+            let m = c.margen[0] + c.margen[2];
+            let mut usado = m;
+            let mut caben = 0;
+            while caben < c.piezas.len() && usado + c.piezas[caben].alto <= hay + 0.1 {
+                usado += c.piezas[caben].alto;
+                caben += 1;
+            }
+            let cola = c.piezas.split_off(caben);
+            (c.alto, c.vertical) = (usado, Vertical::Arriba);
+            let margen = c.margen;
+            let alto = cola.iter().map(|p| p.alto).sum::<f32>() + m;
+            let q = &mut t.filas[n].celdas[k];
+            (q.piezas, q.alto, q.margen, q.vertical) = (cola, alto, margen, Vertical::Arriba);
+            (q.union, q.abarca) = (UnionV::Inicio, fin - n);
+            Self::crecer(t, n, k);
+        }
+    }
+    pub(crate) fn ajustar_uniones(t: &mut TablaM, i: usize) {
+        for j in 0..t.filas[i].celdas.len() {
+            if t.filas[i].celdas[j].abarca > 1 {
+                Self::crecer(t, i, j);
+            }
+        }
+    }
+    /// La última fila de una unión crece si su contenido no cabe.
+    fn crecer(t: &mut TablaM, i: usize, j: usize) {
+        let c = &t.filas[i].celdas[j];
+        let fin = (i + c.abarca).min(t.filas.len());
+        let falta = c.alto - t.filas[i..fin].iter().map(|f| f.alto).sum::<f32>();
+        if falta > 0. && !t.filas[fin - 1].exacto {
+            t.filas[fin - 1].alto += falta;
+        }
+    }
+
     /// Dibuja la fila `i`. Los bordes van aparte para quedar por encima de los fondos.
     pub(crate) fn pintar_fila(&mut self, t: &mut TablaM, i: usize, d: &mut Dibujado, bordes: &mut Vec<Orden>, notas: &mut Vec<usize>, y: f32, repetir: bool) {
         let altos: Vec<f32> = t.filas[i..].iter().take(1000).map(|f| f.alto).collect();
@@ -220,7 +275,9 @@ impl Motor<'_> {
 
     /// Separa lo que cabe en `hueco`. La fila original queda con el resto. `None` si no cabe nada.
     pub(crate) fn partir_fila(f: &mut FilaM, hueco: f32, obligado: bool) -> Option<FilaM> {
-        if f.exacto || f.no_partir && !obligado {
+        // Con una unión que sigue más abajo solo se parte si no hay otro remedio.
+        let une = f.celdas.iter().any(|c| c.abarca > 1 && !c.piezas.is_empty());
+        if f.exacto || (f.no_partir || une) && !obligado {
             return None;
         }
         let mut cabe = vec![];
@@ -264,8 +321,10 @@ impl Motor<'_> {
             c.alto = c.piezas.iter().map(|p| p.alto).sum::<f32>() + m;
             c.vertical = Vertical::Arriba;
             c.bordes[0] = c.bordes[0].or(c.bordes[2]);
-            c.abarca = 1;
-            resto = resto.max(c.alto);
+            // Lo que queda de una unión dispone también de las filas siguientes.
+            if c.abarca == 1 {
+                resto = resto.max(c.alto);
+            }
         }
         f.alto = resto.max(2.);
         Some(parte)
