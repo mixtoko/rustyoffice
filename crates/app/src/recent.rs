@@ -1,70 +1,70 @@
 //! Recent documents, shared by all components.
 //! One line per document, newest first: seconds, tab and path.
-use crate::plataforma;
+use crate::platform;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-pub const MAXIMO: usize = 50;
+pub const MAX: usize = 50;
 /// Anything larger than this is not a recent-files list.
-const TOPE: u64 = 1 << 20;
+const MAX_SIZE: u64 = 1 << 20;
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct Reciente {
-    pub ruta: PathBuf,
+pub struct Recent {
+    pub path: PathBuf,
     /// Seconds since 1970.
-    pub cuando: u64,
+    pub when_text: u64,
 }
 
-pub fn archivo() -> Option<PathBuf> {
-    plataforma::base_estado().map(|d| crate::componente::carpeta(&d).join("recientes"))
+pub fn file() -> Option<PathBuf> {
+    platform::state_base_dir().map(|d| crate::component::folder(&d).join("recientes"))
 }
 
-fn ahora() -> u64 {
+fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-fn analizar(b: &[u8]) -> Vec<Reciente> {
-    let mut v: Vec<Reciente> = vec![];
+fn parse(b: &[u8]) -> Vec<Recent> {
+    let mut v: Vec<Recent> = vec![];
     for l in b.split(|c| *c == b'\n') {
         let Some(i) = l.iter().position(|c| *c == b'\t') else { continue };
-        let Some(cuando) = std::str::from_utf8(&l[..i]).ok().and_then(|s| s.parse().ok()) else { continue };
-        let Some(ruta) = plataforma::ruta_de_bytes(&l[i + 1..]) else { continue };
-        if ruta.is_absolute() && !v.iter().any(|r| r.ruta == ruta) {
-            v.push(Reciente { ruta, cuando });
+        let Some(when_text) = std::str::from_utf8(&l[..i]).ok().and_then(|s| s.parse().ok()) else { continue };
+        let Some(path) = platform::path_from_bytes(&l[i + 1..]) else { continue };
+        if path.is_absolute() && !v.iter().any(|r| r.path == path) {
+            v.push(Recent { path, when_text });
         }
-        if v.len() == MAXIMO {
+        if v.len() == MAX {
             break;
         }
     }
     v
 }
-fn componer(v: &[Reciente]) -> Vec<u8> {
+fn compose(v: &[Recent]) -> Vec<u8> {
     let mut b = vec![];
-    for r in v.iter().take(MAXIMO) {
-        let Some(ruta) = plataforma::bytes_de_ruta(&r.ruta) else { continue };
-        b.extend(r.cuando.to_string().bytes());
+    for r in v.iter().take(MAX) {
+        let Some(path) = platform::path_to_bytes(&r.path) else { continue };
+        b.extend(r.when_text.to_string().bytes());
         b.push(b'\t');
-        b.extend(ruta.iter());
+        b.extend(path.iter());
         b.push(b'\n');
     }
     b
 }
 
-fn leer_de(p: &Path) -> Vec<Reciente> {
+fn read_from(p: &Path) -> Vec<Recent> {
     use std::io::Read;
     let mut b = vec![];
-    match std::fs::File::open(p).map(|f| f.take(TOPE).read_to_end(&mut b)) {
-        Ok(Ok(_)) => analizar(&b),
+    match std::fs::File::open(p).map(|f| f.take(MAX_SIZE).read_to_end(&mut b)) {
+        Ok(Ok(_)) => parse(&b),
         _ => vec![],
     }
 }
-pub fn leer() -> Vec<Reciente> {
-    archivo().map(|p| leer_de(&p)).unwrap_or_default()
+pub fn read() -> Vec<Recent> {
+    file().map(|p| read_from(&p)).unwrap_or_default()
 }
 
 /// Changes the list with the lock held, so two windows do not step on each other.
-fn cambiar(p: &Path, f: impl FnOnce(&mut Vec<Reciente>)) -> std::io::Result<()> {
+fn change(p: &Path, f: impl FnOnce(&mut Vec<Recent>)) -> std::io::Result<()> {
     let dir = p.parent().ok_or(std::io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(dir)?;
     let c = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".cerrojo"))?;
@@ -76,44 +76,44 @@ fn cambiar(p: &Path, f: impl FnOnce(&mut Vec<Reciente>)) -> std::io::Result<()> 
         }
         std::thread::sleep(Duration::from_millis(10));
     }
-    let mut v = leer_de(p);
-    let antes = v.clone();
+    let mut v = read_from(p);
+    let before = v.clone();
     f(&mut v);
-    v.truncate(MAXIMO);
-    if v != antes {
-        ooxml::guardar_atomico(p, &componer(&v)).map_err(|e| std::io::Error::other(e.to_string()))?;
+    v.truncate(MAX);
+    if v != before {
+        ooxml::save_atomic(p, &compose(&v)).map_err(|e| std::io::Error::other(e.to_string()))?;
     }
     Ok(())
 }
-fn poner(v: &mut Vec<Reciente>, ruta: &Path, cuando: u64) {
-    v.retain(|r| r.ruta != ruta);
-    v.insert(0, Reciente { ruta: ruta.to_path_buf(), cuando });
+fn set(v: &mut Vec<Recent>, path: &Path, when_text: u64) {
+    v.retain(|r| r.path != path);
+    v.insert(0, Recent { path: path.to_path_buf(), when_text });
 }
 
 /// Puts the document first. In another thread: it never delays anything.
-pub fn apuntar(ruta: &Path) {
+pub fn record(path: &Path) {
     // A line break would break the list; relative paths do not say where the file is.
     // Only with a real window: not for screenshots, PDF export or tests.
-    if !crate::EN_ESCRITORIO.load(Relaxed) || !ruta.is_absolute() || ruta.as_os_str().as_encoded_bytes().contains(&b'\n') {
+    if !crate::IN_DESKTOP_SESSION.load(Relaxed) || !path.is_absolute() || path.as_os_str().as_encoded_bytes().contains(&b'\n') {
         return;
     }
-    let (Some(p), ruta) = (archivo(), ruta.to_path_buf()) else { return };
+    let (Some(p), path) = (file(), path.to_path_buf()) else { return };
     std::thread::spawn(move || {
-        let _ = cambiar(&p, |v| poner(v, &ruta, ahora()));
+        let _ = change(&p, |v| set(v, &path, now()));
     });
 }
 /// Removes one from the list.
-pub fn quitar(ruta: &Path) {
-    if let Some(p) = archivo() {
-        let _ = cambiar(&p, |v| v.retain(|r| r.ruta != ruta));
+pub fn remove(path: &Path) {
+    if let Some(p) = file() {
+        let _ = change(&p, |v| v.retain(|r| r.path != path));
     }
 }
 
-const MESES: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
+const MONTHS_ES: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
 /// Civil date (year, month 1-12, day) for a number of days since 1970.
-fn civil(dias: i64) -> (i64, u32, u32) {
+fn civil(days: i64) -> (i64, u32, u32) {
     // Howard Hinnant's algorithm.
-    let z = dias + 719468;
+    let z = days + 719468;
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;
     let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
@@ -124,27 +124,27 @@ fn civil(dias: i64) -> (i64, u32, u32) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 /// «hoy, 14:05», «ayer, 9:30», «3 dic» or «3 dic 2025», in local time.
-pub fn fecha(cuando: u64, ahora: u64, desfase: impl Fn(i64) -> i64) -> String {
-    let (c, a) = (cuando as i64, ahora as i64);
-    let (lc, la) = (c + desfase(c), a + desfase(a));
+pub fn date(when_text: u64, now: u64, offset: impl Fn(i64) -> i64) -> String {
+    let (c, a) = (when_text as i64, now as i64);
+    let (lc, la) = (c + offset(c), a + offset(a));
     let (dc, da) = (lc.div_euclid(86400), la.div_euclid(86400));
     let s = lc.rem_euclid(86400);
-    let hora = format!("{}:{:02}", s / 3600, s % 3600 / 60);
+    let time = format!("{}:{:02}", s / 3600, s % 3600 / 60);
     let (y, m, d) = civil(dc);
     match da - dc {
-        0 => trf!("hoy, {}", hora),
-        1 => trf!("ayer, {}", hora),
-        _ if civil(da).0 == y => format!("{d} {}", crate::idioma::tr(MESES[m as usize - 1])),
-        _ => format!("{d} {} {y}", crate::idioma::tr(MESES[m as usize - 1])),
+        0 => trf!("hoy, {}", time),
+        1 => trf!("ayer, {}", time),
+        _ if civil(da).0 == y => format!("{d} {}", crate::lang::tr(MONTHS_ES[m as usize - 1])),
+        _ => format!("{d} {} {y}", crate::lang::tr(MONTHS_ES[m as usize - 1])),
     }
 }
-pub fn fecha_local(cuando: u64) -> String {
-    fecha(cuando, ahora(), ooxml::desfase_local)
+pub fn local_date(when_text: u64) -> String {
+    date(when_text, now(), ooxml::local_utc_offset)
 }
 /// Folder to show, with `~` instead of the home folder.
-pub fn carpeta(ruta: &Path) -> String {
-    let d = ruta.parent().unwrap_or(Path::new("/"));
-    if let Some(c) = plataforma::casa() {
+pub fn folder(path: &Path) -> String {
+    let d = path.parent().unwrap_or(Path::new("/"));
+    if let Some(c) = platform::home_dir() {
         if let Ok(r) = d.strip_prefix(&c) {
             return if r.as_os_str().is_empty() { "~".into() } else { Path::new("~").join(r).display().to_string() };
         }
@@ -153,7 +153,7 @@ pub fn carpeta(ruta: &Path) -> String {
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     /// An absolute path on any system (on Windows it needs a drive).
     fn abs(s: &str) -> PathBuf {
@@ -165,66 +165,66 @@ mod pruebas {
         d.join("oficina/recientes")
     }
     #[test]
-    fn lista_sin_repetidos_y_con_tope() {
+    fn list_without_duplicates_and_capped() {
         let p = temporal("tope");
         for i in 0..60 {
-            cambiar(&p, |v| poner(v, &abs(&format!("/d/{}.docx", i % 55)), i)).unwrap();
+            change(&p, |v| set(v, &abs(&format!("/d/{}.docx", i % 55)), i)).unwrap();
         }
-        cambiar(&p, |v| poner(v, &abs("/d/3.docx"), 99)).unwrap();
-        let v = leer_de(&p);
-        assert_eq!(v.len(), MAXIMO);
-        assert_eq!(v[0], Reciente { ruta: abs("/d/3.docx"), cuando: 99 });
-        assert_eq!(v[1].ruta, abs("/d/4.docx"));
-        assert_eq!(v.iter().filter(|r| r.ruta == abs("/d/3.docx")).count(), 1);
-        cambiar(&p, |v| v.retain(|r| r.ruta != abs("/d/3.docx"))).unwrap();
-        assert_eq!(leer_de(&p).len(), MAXIMO - 1);
+        change(&p, |v| set(v, &abs("/d/3.docx"), 99)).unwrap();
+        let v = read_from(&p);
+        assert_eq!(v.len(), MAX);
+        assert_eq!(v[0], Recent { path: abs("/d/3.docx"), when_text: 99 });
+        assert_eq!(v[1].path, abs("/d/4.docx"));
+        assert_eq!(v.iter().filter(|r| r.path == abs("/d/3.docx")).count(), 1);
+        change(&p, |v| v.retain(|r| r.path != abs("/d/3.docx"))).unwrap();
+        assert_eq!(read_from(&p).len(), MAX - 1);
         std::fs::remove_dir_all(p.parent().unwrap().parent().unwrap()).unwrap();
     }
     #[cfg(unix)]
     #[test]
-    fn rutas_raras_y_basura() {
+    fn odd_paths_and_garbage() {
         use std::os::unix::ffi::OsStrExt;
-        let raro = PathBuf::from(std::ffi::OsStr::from_bytes(b"/a b/\xff\tx.xlsx"));
-        let b = componer(&[Reciente { ruta: raro.clone(), cuando: 5 }]);
-        assert_eq!(analizar(&b), vec![Reciente { ruta: raro, cuando: 5 }]);
+        let unusual = PathBuf::from(std::ffi::OsStr::from_bytes(b"/a b/\xff\tx.xlsx"));
+        let b = compose(&[Recent { path: unusual.clone(), when_text: 5 }]);
+        assert_eq!(parse(&b), vec![Recent { path: unusual, when_text: 5 }]);
         // Broken, relative or undated lines are skipped.
-        assert_eq!(analizar(b"basura\nx\t/a.docx\n7\trelativa.docx\n\xff\xfe\n8\t/b.docx").len(), 1);
-        assert!(analizar(&[0xFF; 3000]).is_empty());
-        assert!(leer_de(Path::new("/no/existe")).is_empty());
+        assert_eq!(parse(b"basura\nx\t/a.docx\n7\trelativa.docx\n\xff\xfe\n8\t/b.docx").len(), 1);
+        assert!(parse(&[0xFF; 3000]).is_empty());
+        assert!(read_from(Path::new("/no/existe")).is_empty());
     }
     #[test]
-    fn varios_a_la_vez() {
+    fn several_at_once() {
         let p = temporal("hilos");
         let h: Vec<_> = (0..8)
             .map(|i| {
                 let p = p.clone();
-                std::thread::spawn(move || cambiar(&p, |v| poner(v, &abs(&format!("/h/{i}.xlsx")), i)).unwrap())
+                std::thread::spawn(move || change(&p, |v| set(v, &abs(&format!("/h/{i}.xlsx")), i)).unwrap())
             })
             .collect();
         h.into_iter().for_each(|h| h.join().unwrap());
-        assert_eq!(leer_de(&p).len(), 8, "el cerrojo evita perder ninguno");
+        assert_eq!(read_from(&p).len(), 8, "el cerrojo evita perder ninguno");
         std::fs::remove_dir_all(p.parent().unwrap().parent().unwrap()).unwrap();
     }
     #[test]
-    fn fechas() {
+    fn dates() {
         let utc = |_: i64| 0;
         // 18-12-2026 12:00 UTC.
-        let hoy: u64 = 1797595200;
-        assert_eq!(civil((hoy / 86400) as i64), (2026, 12, 18));
+        let today: u64 = 1797595200;
+        assert_eq!(civil((today / 86400) as i64), (2026, 12, 18));
         assert_eq!(civil(0), (1970, 1, 1));
-        assert_eq!(fecha(hoy - 3600, hoy, utc), "hoy, 11:00");
-        assert_eq!(fecha(hoy - 86400 + 65, hoy, utc), "ayer, 12:01");
-        assert_eq!(fecha(hoy - 86400 * 5, hoy, utc), "13 dic");
-        assert_eq!(fecha(hoy - 86400 * 365, hoy, utc), "18 dic 2025");
+        assert_eq!(date(today - 3600, today, utc), "hoy, 11:00");
+        assert_eq!(date(today - 86400 + 65, today, utc), "ayer, 12:01");
+        assert_eq!(date(today - 86400 * 5, today, utc), "13 dic");
+        assert_eq!(date(today - 86400 * 365, today, utc), "18 dic 2025");
         // The offset changes the day: at 23:30 UTC it is already tomorrow in Madrid.
-        assert_eq!(fecha(hoy + 41400, hoy + 41400, |_| 3600), "hoy, 0:30");
-        assert_eq!(fecha(hoy, hoy + 41400, |_| 3600), "ayer, 13:00");
+        assert_eq!(date(today + 41400, today + 41400, |_| 3600), "hoy, 0:30");
+        assert_eq!(date(today, today + 41400, |_| 3600), "ayer, 13:00");
     }
     #[test]
-    fn carpeta_con_casa() {
-        let casa = plataforma::casa().unwrap();
-        assert_eq!(carpeta(&casa.join("Documentos").join("a.docx")), Path::new("~").join("Documentos").display().to_string());
-        assert_eq!(carpeta(&casa.join("a.docx")), "~");
-        assert_eq!(carpeta(&abs("/srv/x/a.docx")), abs("/srv/x").display().to_string());
+    fn folder_with_home() {
+        let home_dir = platform::home_dir().unwrap();
+        assert_eq!(folder(&home_dir.join("Documentos").join("a.docx")), Path::new("~").join("Documentos").display().to_string());
+        assert_eq!(folder(&home_dir.join("a.docx")), "~");
+        assert_eq!(folder(&abs("/srv/x/a.docx")), abs("/srv/x").display().to_string());
     }
 }

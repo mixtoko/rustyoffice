@@ -1,202 +1,202 @@
 //! Layout and structure in RustyWriter: the styles panel (F11), the navigator (Ctrl+F5),
 //! floating objects and shapes, and the small dialogs they need.
 use super::*;
-use crate::vista_word::ObjetoVisto;
-use documento::edicion::{Editor, Seleccion};
+use crate::word_view::ObjectView;
+use document::edit::{Editor, Selection};
 
-mod dialogo;
-mod estilos;
-mod navegador;
-mod objetos;
-mod pagina;
-pub(super) mod parrafo_mas;
-mod tablas;
+mod dialog;
+mod styles;
+mod navigator;
+mod objects;
+mod page;
+pub(super) mod paragraph_extra;
+mod tables;
 #[cfg(test)]
-mod pruebas;
+mod tests;
 #[cfg(test)]
-mod pruebas_pagina;
+mod page_tests;
 
 /// Width of the side panels.
-const ANCHO_PANEL: f32 = 260.;
-const FILA: f32 = 24.;
+const PANEL_WIDTH: f32 = 260.;
+const ROW_H: f32 = 24.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Am {
-    Nada,
-    MenuVer,
-    Navegador,
-    Estilos,
+    Nothing,
+    ViewMenu,
+    Navigator,
+    Styles,
     // Styles panel.
-    Aplicar(u16),
-    Modificar(u16),
-    Borrar(u16),
-    NuevoEstilo,
-    Otros,
+    Apply(u16),
+    Modify(u16),
+    Backspace(u16),
+    NewStyle,
+    Others,
     // Navigator.
-    Ir(u32),
-    Plegar(u8),
-    Capitulo(bool),
+    GoTo(u32),
+    Collapse(u8),
+    Chapter(bool),
     // Objects.
-    MenuAjuste,
-    Envolver(u8),
-    Girar(bool),
-    Tam,
-    Recortar,
-    Borde,
-    Relleno,
-    Alternativo,
-    TextoForma,
-    BorrarObjeto,
-    MenuFormas,
-    Forma(u8),
+    WrapMenu,
+    Wrap(u8),
+    Rotate(bool),
+    Size,
+    Crop,
+    Border,
+    Fill,
+    AltText,
+    ShapeText,
+    DeleteObject,
+    ShapesMenu,
+    Shape(u8),
     // Tables.
-    TablaAntes(bool),
-    Combinar,
-    Dividir,
-    MenuCeldas,
-    Celdas(u8, u8),
-    Ordenar,
-    TablaTexto,
-    TextoTabla,
+    TableBefore(bool),
+    Merge,
+    Divide,
+    CellsMenu,
+    Cells(u8, u8),
+    Sort,
+    TableToText,
+    TextToTable,
     // Page.
-    Columnas(u8),
-    MenuColorPagina,
-    ColorPagina(u8),
-    LineaColumnas,
-    ParesImpares,
-    PaginaDe,
-    FormatoPagina,
-    BordesPagina,
-    MarcaAgua,
-    Tabulaciones,
+    Columns(u8),
+    PageColorMenu,
+    PageColor(u8),
+    ColumnLine,
+    EvenOdd,
+    PageXOfY,
+    PageFormat,
+    PageBorders,
+    Watermark,
+    TabStops,
     /// Restart the list at 1, go on from the previous one, or ask where to start.
-    ReiniciarLista,
-    SeguirLista,
-    EmpezarLista,
-    Leyenda,
-    IndiceIlustraciones,
+    RestartList,
+    ContinueList,
+    StartList,
+    Legend,
+    FiguresIndex,
     // Dialog.
-    Foco(u8),
-    Cambiar(u8, i8),
-    Aceptar,
-    Cancelar,
+    Focus(u8),
+    Change(u8, i8),
+    Accept,
+    Cancel,
 }
 
 #[derive(Default)]
-pub(super) struct Maqueta {
-    estilos: Option<estilos::Panel>,
-    nav: Option<navegador::Nav>,
-    dialogo: Option<dialogo::Dialogo>,
-    objeto: Option<objetos::Elegido>,
-    tirar: Option<objetos::Tirar>,
-    columna: Option<tablas::Columna>,
+pub(super) struct WriterLayout {
+    styles: Option<styles::Panel>,
+    nav: Option<navigator::Nav>,
+    dialog: Option<dialog::Dialog>,
+    object: Option<objects::Selected>,
+    drag_obj: Option<objects::ObjectDrag>,
+    column: Option<tables::Column>,
 }
 
 impl App {
-    fn vw_maq(&mut self) -> Option<&mut VistaWord> {
-        match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Word(v)) if v.laminas.is_none() => Some(v),
+    fn vw_layout(&mut self) -> Option<&mut WordView> {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => Some(v),
             _ => None,
         }
     }
-    fn es_word_maq(&self) -> bool {
-        matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none())
+    fn is_word_layout(&self) -> bool {
+        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
     }
-    fn pestana_maq(&self) -> u64 {
-        self.pestanas.get(self.actual).map_or(0, |p| p.id)
+    fn layout_tab(&self) -> u64 {
+        self.tabs.get(self.current).map_or(0, |p| p.id)
     }
 
     /// Before laying out the window: the side panels take their room from the document.
-    pub(super) fn reservar_maq(&mut self) {
-        if !self.es_word_maq() {
+    pub(super) fn reserve_layout(&mut self) {
+        if !self.is_word_layout() {
             return;
         }
-        let c = &mut self.contenido;
-        if self.maq.nav.is_some() && c[2] > ANCHO_PANEL + 200. {
-            c[0] += ANCHO_PANEL;
-            c[2] -= ANCHO_PANEL;
+        let c = &mut self.content;
+        if self.writer_layout.nav.is_some() && c[2] > PANEL_WIDTH + 200. {
+            c[0] += PANEL_WIDTH;
+            c[2] -= PANEL_WIDTH;
         }
-        if self.maq.estilos.is_some() && c[2] > ANCHO_PANEL + 200. {
-            c[2] -= ANCHO_PANEL;
+        if self.writer_layout.styles.is_some() && c[2] > PANEL_WIDTH + 200. {
+            c[2] -= PANEL_WIDTH;
         }
     }
-    /// Box of a side panel (`derecha` is the styles one).
-    fn caja_panel(&self, derecha: bool, ah: f32) -> Caja {
-        let c = self.contenido;
-        let alto = (ah - ALTO_PIE - c[1]).max(1.);
-        if derecha { [c[0] + c[2] + ANCHO_DESP, c[1], ANCHO_PANEL, alto] } else { [0., c[1], ANCHO_PANEL, alto] }
+    /// Box of a side panel (`right_side` is the styles one).
+    fn panel_box(&self, right_side: bool, ah: f32) -> Rect {
+        let c = self.content;
+        let height = (ah - FOOTER_HEIGHT - c[1]).max(1.);
+        if right_side { [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, height] } else { [0., c[1], PANEL_WIDTH, height] }
     }
-    pub(super) fn pintar_maq(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        if !self.es_word_maq() {
-            self.maq.objeto = None;
+    pub(super) fn paint_layout(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        if !self.is_word_layout() {
+            self.writer_layout.object = None;
             return;
         }
-        self.pintar_objeto(o, t);
-        self.pintar_columna(o, t);
-        if self.maq.nav.is_some() && self.contenido[0] > 0. {
-            self.pintar_nav(o, self.caja_panel(false, ah), t);
+        self.paint_object(o, t);
+        self.paint_column(o, t);
+        if self.writer_layout.nav.is_some() && self.content[0] > 0. {
+            self.paint_nav(o, self.panel_box(false, ah), t);
         }
-        if self.maq.estilos.is_some() && self.contenido[0] + self.contenido[2] + ANCHO_DESP < aw - 1. {
-            self.pintar_estilos(o, self.caja_panel(true, ah), t);
+        if self.writer_layout.styles.is_some() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
+            self.paint_styles(o, self.panel_box(true, ah), t);
         }
-        self.pintar_dlg_maq(o, aw, ah, t);
+        self.paint_layout_dialog(o, aw, ah, t);
     }
     /// Header of a side panel, with its close button.
-    fn cabecera_panel(&mut self, o: &mut Vec<Orden>, c: Caja, titulo: &str, cerrar: Am, t: &Tema) {
-        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.barra });
-        let borde = if c[0] > 0. { c[0] } else { c[0] + c[2] - 1. / self.e };
-        o.push(Orden::Rect { x: borde, y: c[1], w: 1. / self.e, h: c[3], color: t.linea });
-        self.zonas.push((c, Accion::Maq(Am::Nada)));
-        self.rotulo(o, titulo, c[0] + 12., c[1] + 16., TAM, t.texto, false);
+    fn panel_header(&mut self, o: &mut Vec<Command>, c: Rect, title: &str, close: Am, t: &Theme) {
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
+        let border = if c[0] > 0. { c[0] } else { c[0] + c[2] - 1. / self.e };
+        o.push(Command::Rect { x: border, y: c[1], w: 1. / self.e, h: c[3], color: t.line });
+        self.areas.push((c, Action::WriterLayout(Am::Nothing)));
+        self.label(o, title, c[0] + 12., c[1] + 16., SIZE, t.text, false);
         let q = [c[0] + c[2] - 28., c[1] + 5., 22., 22.];
-        if dentro(q, self.raton.0, self.raton.1) {
-            o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.linea });
+        if inside(q, self.mouse.0, self.mouse.1) {
+            o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
         }
-        Self::aspa(o, q[0] + 11., q[1] + 11., 4., t.tenue);
-        self.zonas.push((q, Accion::Maq(cerrar)));
+        Self::cross(o, q[0] + 11., q[1] + 11., 4., t.muted);
+        self.areas.push((q, Action::WriterLayout(close)));
     }
 
-    pub(super) fn orden_maq(&mut self, a: Am) -> Option<Orden2> {
+    pub(super) fn writer_layout_cmd(&mut self, a: Am) -> Option<WindowCommand> {
         match a {
-            Am::Nada => {}
-            Am::MenuVer => {
-                let c = self.zonas.iter().find(|z| z.1 == Accion::Maq(Am::MenuVer)).map(|z| z.0).unwrap_or([self.pos_menu.0, self.pos_menu.1, 0., 0.]);
-                self.pos_menu = (c[0], c[1] + c[3] + 1.);
-                let marca = |si: bool, s: &str| format!("{}{s}", if si { "✓ " } else { "     " });
-                let v = vec![op(marca(self.maq.nav.is_some(), "Navegador"), "Ctrl+F5", Accion::Maq(Am::Navegador)), op(marca(self.maq.estilos.is_some(), "Estilos"), "F11", Accion::Maq(Am::Estilos))];
-                self.abrir_menu(self.pos_menu.0, self.pos_menu.1, v);
+            Am::Nothing => {}
+            Am::ViewMenu => {
+                let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
+                self.menu_pos = (c[0], c[1] + c[3] + 1.);
+                let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
+                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles))];
+                self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
             }
-            Am::Navegador => self.alternar_nav(),
-            Am::Estilos => self.alternar_estilos(),
-            Am::Aplicar(_) | Am::Modificar(_) | Am::Borrar(_) | Am::NuevoEstilo | Am::Otros => self.orden_estilos(a),
-            Am::Ir(_) | Am::Plegar(_) | Am::Capitulo(_) => self.orden_nav(a),
-            Am::Foco(_) | Am::Cambiar(..) | Am::Aceptar | Am::Cancelar => self.orden_dialogo(a),
-            Am::TablaAntes(_) | Am::Combinar | Am::Dividir | Am::MenuCeldas | Am::Celdas(..) | Am::Ordenar | Am::TablaTexto | Am::TextoTabla => self.orden_tabla_maq(a),
-            Am::Columnas(_) | Am::MenuColorPagina | Am::ColorPagina(_) | Am::LineaColumnas | Am::ParesImpares | Am::PaginaDe | Am::FormatoPagina | Am::BordesPagina | Am::MarcaAgua => self.orden_pagina_maq(a),
-            Am::Tabulaciones => self.dialogo_tabuladores(),
-            Am::ReiniciarLista | Am::SeguirLista | Am::EmpezarLista => self.orden_lista(a),
-            Am::Leyenda | Am::IndiceIlustraciones => self.dialogo_leyenda(a == Am::IndiceIlustraciones),
-            _ => self.orden_objeto(a),
+            Am::Navigator => self.toggle_nav(),
+            Am::Styles => self.toggle_styles(),
+            Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
+            Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
+            Am::Focus(_) | Am::Change(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
+            Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
+            Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
+            Am::TabStops => self.tabs_dialog(),
+            Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
+            Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
+            _ => self.object_cmd(a),
         }
         None
     }
     /// Keys for the panels, the dialog and the chosen object. `Some` if they were theirs.
-    pub(super) fn tecla_maq(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
-        if self.maq.dialogo.is_some() {
-            return Some(self.tecla_dlg_maq(k, m, texto));
+    pub(super) fn layout_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
+        if self.writer_layout.dialog.is_some() {
+            return Some(self.layout_dialog_key(k, m, text));
         }
-        if !self.es_word_maq() {
+        if !self.is_word_layout() {
             return None;
         }
         match k {
-            Tecla::F11 if !m.mayus => self.alternar_estilos(),
-            Tecla::F5 if m.ctrl => self.alternar_nav(),
-            Tecla::Supr | Tecla::Borrar if self.objeto_elegido() => self.orden_objeto(Am::BorrarObjeto),
-            Tecla::Esc if self.objeto_elegido() => self.maq.objeto = None,
+            Key::F11 if !m.shift => self.toggle_styles(),
+            Key::F5 if m.ctrl => self.toggle_nav(),
+            Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
+            Key::Esc if self.object_selected() => self.writer_layout.object = None,
             _ => {
                 // Typing goes back to the text.
                 if !m.ctrl {
-                    self.maq.objeto = None;
+                    self.writer_layout.object = None;
                 }
                 return None;
             }
@@ -204,58 +204,58 @@ impl App {
         Some(None)
     }
     /// The wheel over a side panel moves its list.
-    pub(super) fn rueda_maq(&mut self, dy: f64) -> bool {
-        if !self.es_word_maq() || self.maq.dialogo.is_some() {
-            return self.maq.dialogo.is_some();
+    pub(super) fn layout_wheel(&mut self, dy: f64) -> bool {
+        if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
+            return self.writer_layout.dialog.is_some();
         }
-        let (x, y) = self.raton;
+        let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
-        let alto = self.contenido[1] + self.contenido[3] + 200.;
-        if self.maq.nav.is_some() && dentro(self.caja_panel(false, alto), x, y) && self.contenido[0] > 0. {
-            if let Some(p) = &mut self.maq.nav {
-                p.desde = (p.desde as i32 + n).max(0) as usize;
+        let height = self.content[1] + self.content[3] + 200.;
+        if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] > 0. {
+            if let Some(p) = &mut self.writer_layout.nav {
+                p.from = (p.from as i32 + n).max(0) as usize;
             }
             return true;
         }
-        if self.maq.estilos.is_some() && dentro(self.caja_panel(true, alto), x, y) {
-            if let Some(p) = &mut self.maq.estilos {
-                p.desde = (p.desde as i32 + n).max(0) as usize;
+        if self.writer_layout.styles.is_some() && inside(self.panel_box(true, height), x, y) {
+            if let Some(p) = &mut self.writer_layout.styles {
+                p.from = (p.from as i32 + n).max(0) as usize;
             }
             return true;
         }
         false
     }
-    pub(super) fn pegar_maq(&mut self, s: &str) -> bool {
-        let Some(d) = &mut self.maq.dialogo else { return false };
-        d.pegar(s);
+    pub(super) fn paste_layout(&mut self, s: &str) -> bool {
+        let Some(d) = &mut self.writer_layout.dialog else { return false };
+        d.paste(s);
         true
     }
     /// The whole layout made in another thread is ready.
-    pub(super) fn maqueta_lista(&mut self, id: u64) {
-        if let Some(p) = self.pestanas.iter_mut().find(|p| p.id == id) {
-            if let Vista::Word(v) = &mut p.vista {
-                v.recibir_fondo();
+    pub(super) fn layout_ready(&mut self, id: u64) {
+        if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
+            if let View::Word(v) = &mut p.view {
+                v.receive_background();
             }
         }
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
-    fn editar_en_fondo(&mut self, op: impl FnOnce(&mut Editor, Seleccion) -> Result<Seleccion, String>) -> bool {
-        if let Err(e) = self.preparar_word() {
-            self.anotar(e);
+    fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
+        if let Err(e) = self.prepare_word() {
+            self.notify(e);
             return false;
         }
-        let em = self.emisor.clone();
-        let Some(p) = self.pestanas.get_mut(self.actual) else { return false };
+        let em = self.sender.clone();
+        let Some(p) = self.tabs.get_mut(self.current) else { return false };
         let id = p.id;
-        let Vista::Word(v) = &mut p.vista else { return false };
-        match v.editar_fondo(&mut self.fuentes, op, move || em(Evento::Maqueta(id))) {
+        let View::Word(v) = &mut p.view else { return false };
+        match v.edit_background(&mut self.fonts, op, move || em(Event::WriterLayout(id))) {
             Ok(()) => {
-                v.renovar_estilos();
-                p.nota = None;
+                v.refresh_styles();
+                p.note = None;
                 true
             }
             Err(e) => {
-                p.nota = Some(e);
+                p.note = Some(e);
                 false
             }
         }
@@ -269,6 +269,6 @@ fn cm(v: f32) -> String {
     let s = s.trim_end_matches('0').trim_end_matches(['.', ',']);
     s.replace('.', ",")
 }
-fn numero(s: &str) -> Option<f32> {
+fn number(s: &str) -> Option<f32> {
     s.trim().replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite())
 }

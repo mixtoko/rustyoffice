@@ -1,297 +1,297 @@
-use super::pruebas::Banco;
+use super::tests::Bench;
 use super::*;
 
-impl Banco {
-    fn doc() -> Banco {
-        let mut b = Banco::nuevo();
-        b.app.hacer(Accion::NuevoWord);
+impl Bench {
+    fn doc() -> Bench {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
         b
     }
-    fn vw(&self) -> &VistaWord {
-        let Some(Vista::Word(v)) = self.app.vista() else { panic!("no es un documento") };
+    fn vw(&self) -> &WordView {
+        let Some(View::Word(v)) = self.app.view() else { panic!("no es un documento") };
         v
     }
-    fn teclea(&mut self, s: &str) {
+    fn typed(&mut self, s: &str) {
         for c in s.chars() {
             let t = c.to_string();
             let k = match c {
-                '\n' => Tecla::Intro,
-                '\t' => Tecla::Tab,
-                c => Tecla::Letra(c.to_lowercase().next().unwrap()),
+                '\n' => Key::Enter,
+                '\t' => Key::Tab,
+                c => Key::Char(c.to_lowercase().next().unwrap()),
             };
-            self.app.tecla(k, Mods::default(), Some(&t));
+            self.app.key(k, Mods::default(), Some(&t));
         }
-        self.pintar();
+        self.paint();
     }
-    fn con(&mut self, k: Tecla, ctrl: bool, mayus: bool) -> Option<Orden2> {
-        let r = self.app.tecla(k, Mods { ctrl, mayus, alt: false }, None);
-        self.pintar();
+    fn key_with(&mut self, k: Key, ctrl: bool, shift: bool) -> Option<WindowCommand> {
+        let r = self.app.key(k, Mods { ctrl, shift, alt: false }, None);
+        self.paint();
         r
     }
-    fn texto(&mut self) -> String {
-        self.app.hacer(Accion::Todo);
-        self.vw().copiar()
+    fn text(&mut self) -> String {
+        self.app.make(Action::All);
+        self.vw().copy()
     }
-    fn guardado(&mut self) -> documento::Documento {
-        let b = self.app.pestanas[self.app.actual].bytes().unwrap();
+    fn saved(&mut self) -> document::Document {
+        let b = self.app.tabs[self.app.current].bytes().unwrap();
         let p = std::env::temp_dir().join(format!("oficina-w-{}-{:p}.docx", std::process::id(), &b));
         std::fs::write(&p, b).unwrap();
-        let d = documento::Documento::abrir(&p).unwrap();
+        let d = document::Document::open(&p).unwrap();
         std::fs::remove_file(p).unwrap();
         d
     }
 }
 
 #[test]
-fn escribir_moverse_y_borrar() {
-    let mut b = Banco::doc();
-    assert!(!b.app.pestanas[0].cambiado());
-    b.teclea("Hola mundo\nSegunda línea");
-    assert!(b.app.titulo().starts_with('•'));
-    b.con(Tecla::Arr, false, false);
-    b.con(Tecla::Inicio, false, false);
-    b.teclea("¡");
-    b.con(Tecla::Fin, false, false);
-    b.teclea("!");
-    assert_eq!(b.texto(), "¡Hola mundo!\nSegunda línea");
-    b.con(Tecla::Inicio, true, false);
-    b.con(Tecla::Der, true, false);
-    b.con(Tecla::Der, false, false);
-    b.con(Tecla::Supr, true, false);
-    assert_eq!(b.texto(), "¡Hmundo!\nSegunda línea");
-    b.con(Tecla::Letra('z'), true, false);
-    assert_eq!(b.texto(), "¡Hola mundo!\nSegunda línea");
+fn type_move_and_delete() {
+    let mut b = Bench::doc();
+    assert!(!b.app.tabs[0].is_modified());
+    b.typed("Hola mundo\nSegunda línea");
+    assert!(b.app.title().starts_with('•'));
+    b.key_with(Key::Up, false, false);
+    b.key_with(Key::Home, false, false);
+    b.typed("¡");
+    b.key_with(Key::End, false, false);
+    b.typed("!");
+    assert_eq!(b.text(), "¡Hola mundo!\nSegunda línea");
+    b.key_with(Key::Home, true, false);
+    b.key_with(Key::Right, true, false);
+    b.key_with(Key::Right, false, false);
+    b.key_with(Key::Delete, true, false);
+    assert_eq!(b.text(), "¡Hmundo!\nSegunda línea");
+    b.key_with(Key::Char('z'), true, false);
+    assert_eq!(b.text(), "¡Hola mundo!\nSegunda línea");
     // With Shift it selects, and whatever is typed replaces it.
-    b.con(Tecla::Inicio, true, false);
-    b.con(Tecla::Fin, false, true);
-    b.teclea("X");
-    assert_eq!(b.texto(), "X\nSegunda línea");
-    b.con(Tecla::Fin, true, false);
-    b.con(Tecla::Izq, true, true);
-    let Some(Orden2::Copiar(s)) = b.con(Tecla::Letra('x'), true, false) else { panic!() };
+    b.key_with(Key::Home, true, false);
+    b.key_with(Key::End, false, true);
+    b.typed("X");
+    assert_eq!(b.text(), "X\nSegunda línea");
+    b.key_with(Key::End, true, false);
+    b.key_with(Key::Left, true, true);
+    let Some(WindowCommand::Copy(s)) = b.key_with(Key::Char('x'), true, false) else { panic!() };
     assert_eq!(s, "línea");
-    b.con(Tecla::Inicio, true, false);
-    b.app.pegar(&s);
-    assert_eq!(b.texto(), "líneaX\nSegunda ");
+    b.key_with(Key::Home, true, false);
+    b.app.paste(&s);
+    assert_eq!(b.text(), "líneaX\nSegunda ");
 }
 
 #[test]
-fn formato_y_listas() {
-    let mut b = Banco::doc();
-    b.accion(Accion::Negrita);
-    b.teclea("Fuerte");
-    b.accion(Accion::Negrita);
-    b.teclea(" normal\n");
-    b.accion(Accion::ListaTexto(true));
-    b.teclea("uno\ndos\n\tnivel");
-    let a = b.vw().aspecto();
-    assert_eq!((a.lista, a.negrita), (2, false));
-    let d = b.guardado();
+fn format_and_lists() {
+    let mut b = Bench::doc();
+    b.action(Action::Bold);
+    b.typed("Fuerte");
+    b.action(Action::Bold);
+    b.typed(" normal\n");
+    b.action(Action::ListText(true));
+    b.typed("uno\ndos\n\tnivel");
+    let a = b.vw().appearance();
+    assert_eq!((a.list, a.bold), (2, false));
+    let d = b.saved();
     let mut v = vec![];
-    documento::parrafos(&d.secciones[0].bloques, &mut |p| v.push((p.marca.as_ref().map(|m| m.texto.clone()).unwrap_or_default(), p.logico(), p.trozos[0].prop.negrita)));
+    document::paragraphs(&d.sections[0].blocks, &mut |p| v.push((p.mark.as_ref().map(|m| m.text.clone()).unwrap_or_default(), p.logical(), p.chunks[0].prop.bold)));
     assert_eq!(v[0], (String::new(), "Fuerte normal".into(), true));
     assert_eq!(v[1..].iter().map(|x| format!("{}{}", x.0, x.1)).collect::<Vec<_>>(), ["1.uno", "2.dos", "a.nivel"]);
     // The heading style appears in the menu even if the document does not have it.
-    b.con(Tecla::Inicio, true, false);
-    b.accion(Accion::MenuEstilos);
-    b.accion(Accion::Estilo(1));
-    assert_eq!(b.vw().aspecto().parrafo.as_deref(), Some("Título 1"));
-    assert_eq!(b.vw().aspecto().tam, 18.);
-    b.accion(Accion::AlinH(1));
-    assert_eq!(b.vw().aspecto().alin, 1);
-    b.accion(Accion::Deshacer);
-    b.accion(Accion::Deshacer);
-    assert_eq!(b.vw().aspecto().tam, 11.);
+    b.key_with(Key::Home, true, false);
+    b.action(Action::StylesMenu);
+    b.action(Action::Style(1));
+    assert_eq!(b.vw().appearance().paragraph.as_deref(), Some("Título 1"));
+    assert_eq!(b.vw().appearance().size, 18.);
+    b.action(Action::HAlign(1));
+    assert_eq!(b.vw().appearance().align, 1);
+    b.action(Action::Undo);
+    b.action(Action::Undo);
+    assert_eq!(b.vw().appearance().size, 11.);
 }
 
 #[test]
-fn tablas_imagen_y_reemplazo() {
-    let mut b = Banco::doc();
-    b.teclea("antes\n");
-    b.accion(Accion::MenuInsertar);
-    b.accion(Accion::MenuTabla);
-    b.accion(Accion::Tabla(2, 2));
-    b.teclea("a\tb\tc\td\te");
-    assert_eq!(b.texto(), "antes\na\nb\nc\nd\ne\n\n");
-    b.con(Tecla::Inicio, true, false);
-    b.con(Tecla::Aba, false, false);
-    b.con(Tecla::Aba, false, false);
-    b.teclea("!");
-    assert!(b.vw().en_tabla() && b.texto().contains("!"));
+fn tables_image_and_replace() {
+    let mut b = Bench::doc();
+    b.typed("antes\n");
+    b.action(Action::InsertMenu);
+    b.action(Action::TableMenu);
+    b.action(Action::Table(2, 2));
+    b.typed("a\tb\tc\td\te");
+    assert_eq!(b.text(), "antes\na\nb\nc\nd\ne\n\n");
+    b.key_with(Key::Home, true, false);
+    b.key_with(Key::Down, false, false);
+    b.key_with(Key::Down, false, false);
+    b.typed("!");
+    assert!(b.vw().in_table() && b.text().contains("!"));
     let mut png = vec![];
     image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
     let r = std::env::temp_dir().join(format!("oficina-im-{}.png", std::process::id()));
     std::fs::write(&r, png).unwrap();
-    b.con(Tecla::Fin, true, false);
-    let Some(Orden2::Imagen(id)) = b.app.hacer(Accion::Imagen) else { panic!() };
-    b.app.evento(Evento::Imagen(id, r.clone()));
-    b.teclea("pie antes");
+    b.key_with(Key::End, true, false);
+    let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!() };
+    b.app.handle_event(Event::Image(id, r.clone()));
+    b.typed("pie antes");
     std::fs::remove_file(r).unwrap();
     let mut im = 0;
-    documento::parrafos(&b.guardado().secciones[0].bloques, &mut |p| im += p.trozos.iter().filter(|t| matches!(t.cont, documento::Cont::Objeto(_))).count());
+    document::paragraphs(&b.saved().sections[0].blocks, &mut |p| im += p.chunks.iter().filter(|t| matches!(t.content, document::RunContent::Object(_))).count());
     assert_eq!(im, 1);
-    b.con(Tecla::Letra('h'), true, false);
-    b.teclea("antes\tluego");
-    b.accion(Accion::Reemplazar(false));
-    assert_eq!(b.vw().hallazgos.len(), 1);
-    b.accion(Accion::Reemplazar(true));
-    let t = b.texto();
+    b.key_with(Key::Char('h'), true, false);
+    b.typed("antes\tluego");
+    b.action(Action::Replace(false));
+    assert_eq!(b.vw().matches.len(), 1);
+    b.action(Action::Replace(true));
+    let t = b.text();
     assert!(t.starts_with("luego\n") && t.ends_with("pie luego"), "{t:?}");
 }
 
 #[test]
-fn editar_uno_abierto_y_guardarlo() {
-    let datos = documento::edicion::Editor::en_blanco().bytes().unwrap();
+fn edit_an_open_one_and_save_it() {
+    let data = document::edit::Editor::blank().bytes().unwrap();
     let p = std::env::temp_dir().join(format!("oficina-ab-{}.docx", std::process::id()));
-    std::fs::write(&p, &datos).unwrap();
-    let mut b = Banco::nuevo();
-    b.app.abrir(p.clone());
-    b.esperar();
+    std::fs::write(&p, &data).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
     // Without a cursor, keys do not type anything.
-    b.teclea("no");
-    assert!(!b.app.pestanas[0].cambiado());
-    let c = b.app.contenido;
-    b.clic(c[0] + c[2] / 2., c[1] + 200.);
-    b.teclea("Sí, guardado");
-    assert!(b.app.pestanas[0].cambiado());
-    b.con(Tecla::Letra('s'), true, false);
-    assert!(!b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
-    assert_eq!(documento::Documento::abrir(&p).unwrap().secciones.len(), 1);
-    let mut f = documento::edicion::Editor::nuevo(std::fs::read(&p).unwrap()).unwrap();
-    assert_eq!(f.logico(f.inicio().p), "Sí, guardado");
+    b.typed("no");
+    assert!(!b.app.tabs[0].is_modified());
+    let c = b.app.content;
+    b.click(c[0] + c[2] / 2., c[1] + 200.);
+    b.typed("Sí, guardado");
+    assert!(b.app.tabs[0].is_modified());
+    b.key_with(Key::Char('s'), true, false);
+    assert!(!b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
+    assert_eq!(document::Document::open(&p).unwrap().sections.len(), 1);
+    let mut f = document::edit::Editor::new(std::fs::read(&p).unwrap()).unwrap();
+    assert_eq!(f.logical(f.start().p), "Sí, guardado");
     f.bytes().unwrap();
     // Closing with changes asks first.
-    b.teclea("!");
-    b.con(Tecla::Letra('w'), true, false);
-    assert!(b.app.pregunta.is_some());
+    b.typed("!");
+    b.key_with(Key::Char('w'), true, false);
+    assert!(b.app.prompt.is_some());
     std::fs::remove_file(p).unwrap();
 }
 #[test]
-fn exporta_a_pdf() {
+fn exports_to_pdf() {
     let dir = std::env::temp_dir().join(format!("oficina-pdf-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let mut b = Banco::doc();
-    b.teclea("Hola");
-    b.app.hacer(Accion::Nuevo);
-    b.pintar();
+    let mut b = Bench::doc();
+    b.typed("Hola");
+    b.app.make(Action::New);
+    b.paint();
     // An empty sheet does not produce a blank PDF.
-    for (i, bien) in [(0, true), (1, false)] {
-        b.app.actual = i;
-        let id = b.app.pestanas[i].id;
-        assert!(matches!(b.app.elegir_pdf(), Some(Orden2::GuardarComo { pdf: true, .. })));
-        let ruta = dir.join(format!("{i}.pdf"));
-        b.app.evento(Evento::Guardar(id, Some(ruta.clone())));
+    for (i, ok) in [(0, true), (1, false)] {
+        b.app.current = i;
+        let id = b.app.tabs[i].id;
+        assert!(matches!(b.app.choose_pdf(), Some(WindowCommand::SaveAs { pdf: true, .. })));
+        let path = dir.join(format!("{i}.pdf"));
+        b.app.handle_event(Event::Save(id, Some(path.clone())));
         let t = std::time::Instant::now();
-        while b.app.pestanas[i].conversion.is_some() {
+        while b.app.tabs[i].conversion.is_some() {
             assert!(t.elapsed().as_secs() < 20);
-            b.esperar_evento();
+            b.wait_event();
         }
-        assert_eq!(std::fs::read(&ruta).is_ok_and(|x| x.starts_with(b"%PDF-")), bien, "{:?}", b.app.pestanas[i].nota);
+        assert_eq!(std::fs::read(&path).is_ok_and(|x| x.starts_with(b"%PDF-")), ok, "{:?}", b.app.tabs[i].note);
     }
-    assert!(b.app.pestanas[0].cambiado(), "exportar no es guardar");
+    assert!(b.app.tabs[0].is_modified(), "exportar no es guardar");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 fn docx(t: &str) -> Vec<u8> {
-    let mut e = documento::edicion::Editor::en_blanco();
-    let i = e.inicio();
-    e.escribir((i, i), t, &[]).unwrap();
+    let mut e = document::edit::Editor::blank();
+    let i = e.start();
+    e.write((i, i), t, &[]).unwrap();
     e.bytes().unwrap()
 }
-struct Carpeta(PathBuf);
-impl Carpeta {
-    fn nueva(n: &str) -> Carpeta {
+struct Folder(PathBuf);
+impl Folder {
+    fn fresh(n: &str) -> Folder {
         let d = std::env::temp_dir().join(format!("oficina-{n}-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        Carpeta(d)
+        Folder(d)
     }
-    fn con(&self, n: &str, b: &[u8]) -> PathBuf {
+    fn file_with(&self, n: &str, b: &[u8]) -> PathBuf {
         let r = self.0.join(n);
         std::fs::write(&r, b).unwrap();
         r
     }
 }
-impl Drop for Carpeta {
+impl Drop for Folder {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
-impl Banco {
-    fn abierto(&mut self, r: &Path) {
-        self.app.abrir(r.to_path_buf());
-        self.esperar();
-        let c = self.app.contenido;
-        self.clic(c[0] + c[2] / 2., c[1] + 200.);
+impl Bench {
+    fn opened(&mut self, r: &Path) {
+        self.app.open(r.to_path_buf());
+        self.wait();
+        let c = self.app.content;
+        self.click(c[0] + c[2] / 2., c[1] + 200.);
     }
 }
 #[test]
-fn la_pregunta_es_de_su_pestana() {
-    let d = Carpeta::nueva("pregunta");
-    let (pa, pb) = (d.con("a.docx", &docx("AAA")), d.con("b.docx", &docx("BBB")));
-    let mut b = Banco::nuevo();
+fn prompt_belongs_to_its_tab() {
+    let d = Folder::fresh("pregunta");
+    let (pa, pb) = (d.file_with("a.docx", &docx("AAA")), d.file_with("b.docx", &docx("BBB")));
+    let mut b = Bench::new();
     for r in [&pa, &pb] {
-        b.abierto(r);
-        b.teclea("x");
+        b.opened(r);
+        b.typed("x");
     }
-    b.app.pedir_cerrar(0);
-    b.app.evento(Evento::Abrir(vec![pb]));
-    assert_eq!(b.app.actual, 1);
-    b.pintar();
-    b.accion(Accion::NoGuardar(Tras::Cerrar));
-    assert_eq!(b.app.pestanas.iter().map(|p| (p.titulo.as_str(), p.cambiado())).collect::<Vec<_>>(), [("b.docx", true)]);
+    b.app.request_close(0);
+    b.app.handle_event(Event::Open(vec![pb]));
+    assert_eq!(b.app.current, 1);
+    b.paint();
+    b.action(Action::DontSave(After::Close));
+    assert_eq!(b.app.tabs.iter().map(|p| (p.title.as_str(), p.is_modified())).collect::<Vec<_>>(), [("b.docx", true)]);
 }
 #[test]
-fn recarga_sin_perder_lo_escrito() {
-    let d = Carpeta::nueva("recarga");
-    let r = d.con("r.docx", &docx("uno"));
-    let mut b = Banco::nuevo();
-    b.abierto(&r);
-    d.con("r.docx", &docx("dos, de otro programa"));
-    b.app.comprobar();
-    assert!(b.app.leyendo());
-    b.teclea("x");
-    assert!(!b.app.pestanas[0].cambiado() && b.app.pestanas[0].nota.as_ref().unwrap().contains("Espera"));
-    b.esperar();
-    assert!(b.texto().contains("dos, de otro"));
+fn reload_without_losing_typed_text() {
+    let d = Folder::fresh("recarga");
+    let r = d.file_with("r.docx", &docx("uno"));
+    let mut b = Bench::new();
+    b.opened(&r);
+    d.file_with("r.docx", &docx("dos, de otro programa"));
+    b.app.check();
+    assert!(b.app.is_loading());
+    b.typed("x");
+    assert!(!b.app.tabs[0].is_modified() && b.app.tabs[0].note.as_ref().unwrap().contains("Espera"));
+    b.wait();
+    assert!(b.text().contains("dos, de otro"));
     // The new version cannot be read: it is not overwritten without asking.
-    let c = b.app.contenido;
-    b.clic(c[0] + c[2] / 2., c[1] + 200.);
-    d.con("r.docx", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 con clave");
-    b.app.comprobar();
-    b.esperar();
-    b.app.comprobar();
-    assert!(!b.app.leyendo(), "no se reintenta sin parar");
-    b.teclea("x");
-    assert!(b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
-    b.con(Tecla::Letra('s'), true, false);
-    assert!(b.app.pregunta.as_ref().unwrap().texto.contains("Otro programa"));
+    let c = b.app.content;
+    b.click(c[0] + c[2] / 2., c[1] + 200.);
+    d.file_with("r.docx", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 con clave");
+    b.app.check();
+    b.wait();
+    b.app.check();
+    assert!(!b.app.is_loading(), "no se reintenta sin parar");
+    b.typed("x");
+    assert!(b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
+    b.key_with(Key::Char('s'), true, false);
+    assert!(b.app.prompt.as_ref().unwrap().text.contains("Otro programa"));
     assert!(std::fs::read(&r).unwrap().ends_with(b"con clave"));
 }
 #[test]
-fn pdf_y_recarga() {
-    let d = Carpeta::nueva("pdf-recarga");
-    let r = d.con("c.docx", &docx("uno"));
-    let mut b = Banco::nuevo();
-    b.abierto(&r);
-    b.app.exportar(d.0.join("c.pdf"));
-    b.con(Tecla::F5, false, false);
-    assert!(b.app.leyendo() && b.app.pestanas[0].conversion.is_none());
-    b.esperar();
+fn pdf_and_reload() {
+    let d = Folder::fresh("pdf-recarga");
+    let r = d.file_with("c.docx", &docx("uno"));
+    let mut b = Bench::new();
+    b.opened(&r);
+    b.app.export(d.0.join("c.pdf"));
+    b.key_with(Key::F5, false, false);
+    assert!(b.app.is_loading() && b.app.tabs[0].conversion.is_none());
+    b.wait();
     // A name without an extension is a PDF name, not a Word one.
-    b.app.hacer(Accion::ExportarPdf);
-    let Some(Orden2::GuardarComo { id, .. }) = b.con(Tecla::Intro, false, false) else { panic!() };
-    b.app.evento(Evento::Guardar(id, Some(d.0.join("salida"))));
-    assert_eq!(b.app.pestanas[0].ruta, r);
-    assert!(b.app.pestanas[0].conversion.is_some() && !d.0.join("salida.docx").exists());
+    b.app.make(Action::ExportPdf);
+    let Some(WindowCommand::SaveAs { id, .. }) = b.key_with(Key::Enter, false, false) else { panic!() };
+    b.app.handle_event(Event::Save(id, Some(d.0.join("salida"))));
+    assert_eq!(b.app.tabs[0].path, r);
+    assert!(b.app.tabs[0].conversion.is_some() && !d.0.join("salida.docx").exists());
 }
 #[test]
-fn celda_a_medias_no_se_pierde() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
-    b.teclea("=SUMA(");
-    assert_eq!(b.app.salir(), None);
-    b.app.pedir_cerrar(0);
-    assert!(b.app.pestanas.len() == 1 && b.app.editando());
-    b.app.hacer(Accion::NuevoWord);
-    assert_eq!(b.app.salir(), None);
-    assert!(b.app.editando(), "vuelve a la celda");
+fn half_typed_cell_is_not_lost() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.typed("=SUMA(");
+    assert_eq!(b.app.quit(), None);
+    b.app.request_close(0);
+    assert!(b.app.tabs.len() == 1 && b.app.is_editing());
+    b.app.make(Action::NewDocument);
+    assert_eq!(b.app.quit(), None);
+    assert!(b.app.is_editing(), "vuelve a la celda");
 }

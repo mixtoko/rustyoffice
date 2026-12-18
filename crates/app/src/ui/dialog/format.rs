@@ -1,165 +1,165 @@
 //! Format Cells (Ctrl+1): numbers, alignment, font, borders, fill and protection.
 use super::*;
-use ::hoja::estilos::{AlinH, AlinV};
-use ::hoja::{Estilizar, LadoBorde, Rango};
-use ooxml::formato::Formato as Codigo;
+use ::spreadsheet::styles::{HAlign, VAlign};
+use ::spreadsheet::{Restyle, BorderSide, Range};
+use ooxml::format::Format as Code;
 
-const PAGINAS: [&str; 6] = ["Números", "Alineación", "Fuente", "Bordes", "Relleno", "Protección"];
-const CATEGORIAS: [&str; 11] = ["General", "Número", "Moneda", "Contabilidad", "Fecha", "Hora", "Porcentaje", "Fracción", "Científico", "Texto", "Personalizado"];
-const NEGATIVOS: [&str; 4] = ["-1.234,10", "-1.234,10 en rojo", "(1.234,10)", "(1.234,10) en rojo"];
-const MONEDAS: [&str; 4] = ["€", "$", "£", "Sin símbolo"];
-const FECHAS: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d \"de\" mmmm \"de\" yyyy", "dddd, d \"de\" mmmm \"de\" yyyy", "yyyy-mm-dd", "dd/mm/yyyy h:mm"];
-const FECHAS_US: [&str; 10] = ["m/d/yyyy", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "dddd, mmmm d, yyyy", "yyyy-mm-dd", "m/d/yyyy h:mm"];
-const FECHAS_GB: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy hh:mm"];
+const PAGES: [&str; 6] = ["Números", "Alineación", "Fuente", "Bordes", "Relleno", "Protección"];
+const CATEGORIES: [&str; 11] = ["General", "Número", "Moneda", "Contabilidad", "Fecha", "Hora", "Porcentaje", "Fracción", "Científico", "Texto", "Personalizado"];
+const NEGATIVES: [&str; 4] = ["-1.234,10", "-1.234,10 en rojo", "(1.234,10)", "(1.234,10) en rojo"];
+const CURRENCIES: [&str; 4] = ["€", "$", "£", "Sin símbolo"];
+const DATES: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d \"de\" mmmm \"de\" yyyy", "dddd, d \"de\" mmmm \"de\" yyyy", "yyyy-mm-dd", "dd/mm/yyyy h:mm"];
+const DATES_US: [&str; 10] = ["m/d/yyyy", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "dddd, mmmm d, yyyy", "yyyy-mm-dd", "m/d/yyyy h:mm"];
+const DATES_GB: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy hh:mm"];
 /// Date formats as the locale writes them.
-fn fechas() -> &'static [&'static str; 10] {
-    match ::ooxml::regional::actual().regional {
-        ::ooxml::regional::Regional::EnUs => &FECHAS_US,
-        ::ooxml::regional::Regional::EnGb => &FECHAS_GB,
-        _ => &FECHAS,
+fn dates() -> &'static [&'static str; 10] {
+    match ::ooxml::regional::current().regional {
+        ::ooxml::regional::Regional::EnUs => &DATES_US,
+        ::ooxml::regional::Regional::EnGb => &DATES_GB,
+        _ => &DATES,
     }
 }
-const HORAS: [&str; 8] = ["h:mm", "h:mm:ss", "hh:mm", "h:mm AM/PM", "h:mm:ss AM/PM", "[h]:mm:ss", "mm:ss", "mm:ss.0"];
-const FRACCIONES: [&str; 9] = ["# ?/?", "# ??/??", "# ???/???", "# ?/2", "# ?/4", "# ?/8", "# ??/16", "# ?/10", "# ??/100"];
-const HORIZONTAL: [(&str, AlinH); 7] = [
-    ("General", AlinH::General),
-    ("Izquierda", AlinH::Izquierda),
-    ("Centro", AlinH::Centro),
-    ("Derecha", AlinH::Derecha),
-    ("Rellenar", AlinH::Rellenar),
-    ("Justificar", AlinH::Justificar),
-    ("Centrar en la selección", AlinH::CentroSeleccion),
+const HOURS: [&str; 8] = ["h:mm", "h:mm:ss", "hh:mm", "h:mm AM/PM", "h:mm:ss AM/PM", "[h]:mm:ss", "mm:ss", "mm:ss.0"];
+const FRACTIONS: [&str; 9] = ["# ?/?", "# ??/??", "# ???/???", "# ?/2", "# ?/4", "# ?/8", "# ??/16", "# ?/10", "# ??/100"];
+const HORIZONTAL: [(&str, HAlign); 7] = [
+    ("General", HAlign::General),
+    ("Izquierda", HAlign::Left),
+    ("Centro", HAlign::Center),
+    ("Derecha", HAlign::Right),
+    ("Rellenar", HAlign::Fill),
+    ("Justificar", HAlign::Justify),
+    ("Centrar en la selección", HAlign::CenterContinuous),
 ];
-const VERTICAL: [(&str, AlinV); 3] = [("Arriba", AlinV::Arriba), ("Centro", AlinV::Centro), ("Abajo", AlinV::Abajo)];
-const TRAZOS: [(&str, Trazo); 6] = [("Fino", Trazo::Fino), ("Medio", Trazo::Medio), ("Grueso", Trazo::Grueso), ("Doble", Trazo::Doble), ("Puntos", Trazo::Puntos), ("Rayas", Trazo::Rayas)];
-const LADOS: [&str; 8] = ["Izquierda", "Derecha", "Arriba", "Abajo", "Diagonal ↘", "Diagonal ↗", "Interior horizontal", "Interior vertical"];
-const POSICIONES: [&str; 3] = ["Normal", "Superíndice", "Subíndice"];
+const VERTICAL: [(&str, VAlign); 3] = [("Arriba", VAlign::Top), ("Centro", VAlign::Center), ("Abajo", VAlign::Bottom)];
+const STROKES: [(&str, Stroke); 6] = [("Fino", Stroke::Thin), ("Medio", Stroke::Medium), ("Grueso", Stroke::Thick), ("Doble", Stroke::Double), ("Puntos", Stroke::Points), ("Rayas", Stroke::Dashed)];
+const SIDES: [&str; 8] = ["Izquierda", "Derecha", "Arriba", "Abajo", "Diagonal ↘", "Diagonal ↗", "Interior horizontal", "Interior vertical"];
+const POSITIONS: [&str; 3] = ["Normal", "Superíndice", "Subíndice"];
 
 // Fields.
-const DECIMALES: u8 = 1;
-const CODIGO: u8 = 2;
-const SANGRIA: u8 = 3;
-const GIRO: u8 = 4;
-const TAMANO: u8 = 5;
+const DECIMALS: u8 = 1;
+const CODE: u8 = 2;
+const INDENT: u8 = 3;
+const ROTATION: u8 = 4;
+const SIZE: u8 = 5;
 
 /// Everything the dialog lets you choose. Compared with how it was so only what was touched changes.
 #[derive(Clone, PartialEq)]
-struct Valores {
-    categoria: usize,
-    miles: bool,
-    negativos: usize,
-    moneda: usize,
-    fecha: usize,
-    hora: usize,
-    fraccion: usize,
-    alin_h: usize,
-    alin_v: usize,
-    ajustar: bool,
-    reducir: bool,
-    apilado: bool,
-    fuente: usize,
-    negrita: bool,
-    cursiva: bool,
-    subrayado: bool,
-    tachado: bool,
-    posicion: usize,
+struct Values {
+    category: usize,
+    thousands: bool,
+    negatives: usize,
+    currency: usize,
+    date: usize,
+    time: usize,
+    fraction: usize,
+    h_align: usize,
+    v_align: usize,
+    wrap_text: bool,
+    shrink: bool,
+    grouping: bool,
+    font: usize,
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    strike: bool,
+    position: usize,
     color: Option<u32>,
-    lados: [Option<(Trazo, u32)>; 8],
-    relleno: Option<u32>,
-    bloqueada: bool,
-    oculta: bool,
+    sides: [Option<(Stroke, u32)>; 8],
+    fill: Option<u32>,
+    locked: bool,
+    hidden: bool,
 }
 
-pub(in super::super) struct Formato {
-    hoja: usize,
-    rango: Rango,
-    pagina: usize,
-    v: Valores,
-    antes: Valores,
+pub(in super::super) struct Format {
+    sheet: usize,
+    range: Range,
+    page: usize,
+    v: Values,
+    before: Values,
     /// Fields as they were on opening.
-    campos0: Vec<(u8, String)>,
-    tocados: [bool; 8],
-    trazo: usize,
-    color_borde: u32,
-    fuentes: Vec<String>,
-    codigo0: String,
+    fields0: Vec<(u8, String)>,
+    touched: [bool; 8],
+    stroke: usize,
+    border_color: u32,
+    fonts: Vec<String>,
+    code0: String,
     /// Cell value for the preview.
-    valor: Option<f64>,
-    texto: String,
+    value: Option<f64>,
+    text: String,
     f1904: bool,
 }
 
 /// Format code with those options.
-fn generar(v: &Valores, dec: usize, propio: &str) -> String {
+fn generate(v: &Values, dec: usize, own: &str) -> String {
     let d = if dec > 0 { format!(".{}", "0".repeat(dec.min(15))) } else { String::new() };
-    let num = format!("{}{d}", if v.miles { "#,##0" } else { "0" });
-    let negativos = |p: &str| match v.negativos {
+    let num = format!("{}{d}", if v.thousands { "#,##0" } else { "0" });
+    let negatives = |p: &str| match v.negatives {
         1 => format!("{p};[Red]\\-{p}"),
         2 => format!("{p}_);\\({p}\\)"),
         3 => format!("{p}_);[Red]\\({p}\\)"),
         _ => p.to_string(),
     };
-    match v.categoria {
-        1 => negativos(&num),
+    match v.category {
+        1 => negatives(&num),
         2 => {
             let p = format!("#,##0{d}");
-            let p = match v.moneda {
+            let p = match v.currency {
                 0 => format!("{p}\\ \"€\""),
                 1 => format!("\"$\"{p}"),
                 2 => format!("\"£\"{p}"),
                 _ => p,
             };
-            if v.negativos % 2 == 1 { format!("{p};[Red]\\-{p}") } else { p }
+            if v.negatives % 2 == 1 { format!("{p};[Red]\\-{p}") } else { p }
         }
         3 => {
             let q = "?".repeat(dec.min(15));
-            let (a, b) = match v.moneda {
+            let (a, b) = match v.currency {
                 0 => ("", "\\ \"€\""),
                 1 => ("\"$\"", ""),
                 2 => ("\"£\"", ""),
                 _ => ("", ""),
             };
-            let cero = if dec > 0 { format!("\"-\"{q}") } else { "\"-\"".into() };
-            format!("_-{a}* #,##0{d}{b}_-;\\-{a}* #,##0{d}{b}_-;_-{a}* {cero}{b}_-;_-@_-")
+            let zero = if dec > 0 { format!("\"-\"{q}") } else { "\"-\"".into() };
+            format!("_-{a}* #,##0{d}{b}_-;\\-{a}* #,##0{d}{b}_-;_-{a}* {zero}{b}_-;_-@_-")
         }
-        4 => fechas()[v.fecha % FECHAS.len()].into(),
-        5 => HORAS[v.hora % HORAS.len()].into(),
+        4 => dates()[v.date % DATES.len()].into(),
+        5 => HOURS[v.time % HOURS.len()].into(),
         6 => format!("0{d}%"),
-        7 => FRACCIONES[v.fraccion % FRACCIONES.len()].into(),
+        7 => FRACTIONS[v.fraction % FRACTIONS.len()].into(),
         8 => format!("0{d}E+00"),
         9 => "@".into(),
-        10 => propio.to_string(),
+        10 => own.to_string(),
         _ => "General".into(),
     }
 }
 
 /// Recognises a code among the ones the dialog can build. Returns the options and the decimals.
-fn reconocer(codigo: &str, base: &Valores) -> Option<(Valores, usize)> {
+fn recognise(code: &str, base: &Values) -> Option<(Values, usize)> {
     let mut v = base.clone();
     for cat in 0..10 {
-        v.categoria = cat;
-        let (decs, otros): (std::ops::RangeInclusive<usize>, usize) = match cat {
+        v.category = cat;
+        let (decs, other_ones): (std::ops::RangeInclusive<usize>, usize) = match cat {
             1 => (0..=10, 8),
             2 => (0..=10, 8),
             3 => (0..=10, 4),
-            4 => (0..=0, FECHAS.len()),
-            5 => (0..=0, HORAS.len()),
+            4 => (0..=0, DATES.len()),
+            5 => (0..=0, HOURS.len()),
             6 | 8 => (0..=10, 1),
-            7 => (0..=0, FRACCIONES.len()),
+            7 => (0..=0, FRACTIONS.len()),
             _ => (0..=0, 1),
         };
         for d in decs {
-            for k in 0..otros {
+            for k in 0..other_ones {
                 match cat {
-                    1 => (v.miles, v.negativos) = (k / 4 == 1, k % 4),
-                    2 => (v.moneda, v.negativos) = (k / 2, k % 2),
-                    3 => v.moneda = k,
-                    4 => v.fecha = k,
-                    5 => v.hora = k,
-                    7 => v.fraccion = k,
+                    1 => (v.thousands, v.negatives) = (k / 4 == 1, k % 4),
+                    2 => (v.currency, v.negatives) = (k / 2, k % 2),
+                    3 => v.currency = k,
+                    4 => v.date = k,
+                    5 => v.time = k,
+                    7 => v.fraction = k,
                     _ => {}
                 }
-                if generar(&v, d, "").eq_ignore_ascii_case(codigo) {
+                if generate(&v, d, "").eq_ignore_ascii_case(code) {
                     return Some((v, d));
                 }
             }
@@ -168,135 +168,135 @@ fn reconocer(codigo: &str, base: &Valores) -> Option<(Valores, usize)> {
     None
 }
 
-impl Formato {
-    fn codigo(&self, c: &HashMap<u8, Campo>) -> String {
-        let dec = c.get(&DECIMALES).and_then(|x| numero(&x.texto)).unwrap_or(0.).clamp(0., 15.) as usize;
-        generar(&self.v, dec, c.get(&CODIGO).map_or("", |x| x.texto.as_str()))
+impl Format {
+    fn code(&self, c: &HashMap<u8, TextField>) -> String {
+        let dec = c.get(&DECIMALS).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as usize;
+        generate(&self.v, dec, c.get(&CODE).map_or("", |x| x.text.as_str()))
     }
-    fn muestra(&self, c: &HashMap<u8, Campo>, texto: Option<String>) -> Box<Muestra> {
+    fn sample(&self, c: &HashMap<u8, TextField>, text: Option<String>) -> Box<Preview> {
         let v = &self.v;
-        let tam = c.get(&TAMANO).and_then(|x| numero(&x.texto)).unwrap_or(11.).clamp(1., 409.) as f32;
-        Box::new(Muestra {
-            ancho: 300.,
-            alto: 64.,
-            texto: texto.unwrap_or_else(|| if self.texto.is_empty() { "AaBbYyZz".into() } else { self.texto.clone() }),
-            fuente: self.fuentes.get(v.fuente).cloned().unwrap_or_default(),
-            tam,
-            negrita: v.negrita,
-            cursiva: v.cursiva,
-            subrayado: v.subrayado,
-            tachado: v.tachado,
+        let size = c.get(&SIZE).and_then(|x| number(&x.text)).unwrap_or(11.).clamp(1., 409.) as f32;
+        Box::new(Preview {
+            width: 300.,
+            height: 64.,
+            text: text.unwrap_or_else(|| if self.text.is_empty() { "AaBbYyZz".into() } else { self.text.clone() }),
+            font: self.fonts.get(v.font).cloned().unwrap_or_default(),
+            size,
+            bold: v.bold,
+            italic: v.italic,
+            underline: v.underline,
+            strike: v.strike,
             color: v.color,
-            relleno: v.relleno,
-            alin: match HORIZONTAL[v.alin_h % 7].1 {
-                AlinH::Centro | AlinH::CentroSeleccion => 1,
-                AlinH::Derecha => 2,
+            fill: v.fill,
+            align: match HORIZONTAL[v.h_align % 7].1 {
+                HAlign::Center | HAlign::CenterContinuous => 1,
+                HAlign::Right => 2,
                 _ => 0,
             },
-            bordes: [v.lados[0], v.lados[1], v.lados[2], v.lados[3], v.lados[4], v.lados[5]],
-            interior: [v.lados[6], v.lados[7]],
+            borders: [v.sides[0], v.sides[1], v.sides[2], v.sides[3], v.sides[4], v.sides[5]],
+            interior: [v.sides[6], v.sides[7]],
         })
     }
     fn multiple(&self) -> bool {
-        (self.rango.f0, self.rango.c0) != (self.rango.f1, self.rango.c1)
+        (self.range.f0, self.range.c0) != (self.range.f1, self.range.c1)
     }
-    fn vista_previa(&self, c: &HashMap<u8, Campo>) -> String {
-        let k = Codigo::analizar(&self.codigo(c));
-        let v = match (self.valor, self.v.categoria) {
+    fn preview(&self, c: &HashMap<u8, TextField>) -> String {
+        let k = Code::parse(&self.code(c));
+        let v = match (self.value, self.v.category) {
             (Some(x), _) => x,
-            (None, 4 | 5) => ::hoja::evaluar::hoy(self.f1904) + 0.5625,
+            (None, 4 | 5) => ::spreadsheet::eval::today(self.f1904) + 0.5625,
             (None, 7) => 1.25,
             (None, 6) => 0.1234,
-            (None, _) if !self.texto.is_empty() => return k.texto(&self.texto).texto,
+            (None, _) if !self.text.is_empty() => return k.text(&self.text).text,
             _ => -1234.5678,
         };
-        k.numero(v, self.f1904).texto
+        k.number(v, self.f1904).text
     }
-    fn filas_de(&self, c: &HashMap<u8, Campo>) -> Vec<Vec<Control>> {
+    fn rows_of(&self, c: &HashMap<u8, TextField>) -> Vec<Vec<Control>> {
         let v = &self.v;
-        let mut f = vec![vec![Control::Pestanas { id: 0, opciones: PAGINAS.to_vec(), elegida: self.pagina }]];
-        let rot = |s: &str| Control::Rotulo(s.into());
-        let caja = |id: u8, s: &str, si: bool| Control::Casilla { id, texto: s.into(), si };
-        let lista = |id: u8, ancho: f32, v: &[&str], e: usize| Control::Desplegable { id, ancho, opciones: v.iter().map(|s| s.to_string()).collect(), elegida: e };
-        match self.pagina {
+        let mut f = vec![vec![Control::Tabs { id: 0, options: PAGES.to_vec(), selected: self.page }]];
+        let rot = |s: &str| Control::Label(s.into());
+        let bbox = |id: u8, s: &str, on: bool| Control::Checkbox { id, text: s.into(), on };
+        let list = |id: u8, width: f32, v: &[&str], e: usize| Control::Dropdown { id, width, options: v.iter().map(|s| s.to_string()).collect(), selected: e };
+        match self.page {
             0 => {
-                let mut der: Vec<Vec<Control>> = vec![];
-                let dec = || vec![rot("Decimales"), Control::Campo { id: DECIMALES, ancho: 60. }];
-                match v.categoria {
+                let mut right: Vec<Vec<Control>> = vec![];
+                let dec = || vec![rot("Decimales"), Control::TextField { id: DECIMALS, width: 60. }];
+                match v.category {
                     1 => {
-                        der.push(dec());
-                        der.push(vec![caja(11, "Separador de miles", v.miles)]);
-                        der.push(vec![rot("Negativos"), lista(12, 170., &NEGATIVOS, v.negativos)]);
+                        right.push(dec());
+                        right.push(vec![bbox(11, "Separador de miles", v.thousands)]);
+                        right.push(vec![rot("Negativos"), list(12, 170., &NEGATIVES, v.negatives)]);
                     }
                     2 => {
-                        der.push(dec());
-                        der.push(vec![rot("Símbolo"), lista(13, 120., &MONEDAS, v.moneda)]);
-                        der.push(vec![caja(11, "Negativos en rojo", v.negativos % 2 == 1)]);
+                        right.push(dec());
+                        right.push(vec![rot("Símbolo"), list(13, 120., &CURRENCIES, v.currency)]);
+                        right.push(vec![bbox(11, "Negativos en rojo", v.negatives % 2 == 1)]);
                     }
                     3 => {
-                        der.push(dec());
-                        der.push(vec![rot("Símbolo"), lista(13, 120., &MONEDAS, v.moneda)]);
+                        right.push(dec());
+                        right.push(vec![rot("Símbolo"), list(13, 120., &CURRENCIES, v.currency)]);
                     }
                     4 | 5 | 7 => {
-                        let (id, lv, e): (u8, &[&str], usize) = match v.categoria {
-                            4 => (14, fechas(), v.fecha),
-                            5 => (15, &HORAS, v.hora),
-                            _ => (16, &FRACCIONES, v.fraccion),
+                        let (id, lv, e): (u8, &[&str], usize) = match v.category {
+                            4 => (14, dates(), v.date),
+                            5 => (15, &HOURS, v.time),
+                            _ => (16, &FRACTIONS, v.fraction),
                         };
-                        let x = if v.categoria == 7 { 1.25 } else { self.valor.filter(|x| *x >= 0.).unwrap_or_else(|| ::hoja::evaluar::hoy(self.f1904) + 0.5625) };
-                        let ops = lv.iter().map(|k| Codigo::analizar(k).numero(x, self.f1904).texto).collect();
-                        der.push(vec![Control::Lista { id, ancho: 300., filas: 7, opciones: ops, elegida: e }]);
+                        let x = if v.category == 7 { 1.25 } else { self.value.filter(|x| *x >= 0.).unwrap_or_else(|| ::spreadsheet::eval::today(self.f1904) + 0.5625) };
+                        let ops = lv.iter().map(|k| Code::parse(k).number(x, self.f1904).text).collect();
+                        right.push(vec![Control::List { id, width: 300., rows: 7, options: ops, selected: e }]);
                     }
-                    6 | 8 => der.push(dec()),
+                    6 | 8 => right.push(dec()),
                     10 => {
-                        der.push(vec![rot("Código")]);
-                        der.push(vec![Control::Campo { id: CODIGO, ancho: 300. }]);
+                        right.push(vec![rot("Código")]);
+                        right.push(vec![Control::TextField { id: CODE, width: 300. }]);
                     }
                     _ => {}
                 }
-                let previa = self.vista_previa(c);
-                der.insert(0, vec![Control::Muestra(Box::new(Muestra { ancho: 340., alto: 44., texto: previa, fuente: "Carlito".into(), tam: 11., alin: 2, ..Default::default() }))]);
-                f.push(vec![Control::Lista { id: 10, ancho: 160., filas: 11, opciones: CATEGORIAS.iter().map(|s| s.to_string()).collect(), elegida: v.categoria }, Control::Columna(340., der)]);
-                if v.categoria != 10 {
-                    f.push(vec![Control::Tenue(trf!("Código: {}", self.codigo(c)))]);
+                let preview = self.preview(c);
+                right.insert(0, vec![Control::Preview(Box::new(Preview { width: 340., height: 44., text: preview, font: "Carlito".into(), size: 11., align: 2, ..Default::default() }))]);
+                f.push(vec![Control::List { id: 10, width: 160., rows: 11, options: CATEGORIES.iter().map(|s| s.to_string()).collect(), selected: v.category }, Control::Column(340., right)]);
+                if v.category != 10 {
+                    f.push(vec![Control::Muted(trf!("Código: {}", self.code(c)))]);
                 }
             }
             1 => {
-                f.push(vec![rot("Horizontal"), lista(20, 210., &HORIZONTAL.map(|x| x.0), v.alin_h), rot("Sangría"), Control::Campo { id: SANGRIA, ancho: 50. }]);
-                f.push(vec![rot("Vertical    "), lista(21, 210., &VERTICAL.map(|x| x.0), v.alin_v)]);
-                f.push(vec![caja(22, "Ajustar texto", v.ajustar), caja(23, "Reducir hasta ajustar", v.reducir)]);
-                f.push(vec![rot("Girar (grados, de -90 a 90)"), Control::Campo { id: GIRO, ancho: 60. }, caja(24, "Texto apilado", v.apilado)]);
-                f.push(vec![Control::Muestra(self.muestra(c, None))]);
+                f.push(vec![rot("Horizontal"), list(20, 210., &HORIZONTAL.map(|x| x.0), v.h_align), rot("Sangría"), Control::TextField { id: INDENT, width: 50. }]);
+                f.push(vec![rot("Vertical    "), list(21, 210., &VERTICAL.map(|x| x.0), v.v_align)]);
+                f.push(vec![bbox(22, "Ajustar texto", v.wrap_text), bbox(23, "Reducir hasta ajustar", v.shrink)]);
+                f.push(vec![rot("Girar (grados, de -90 a 90)"), Control::TextField { id: ROTATION, width: 60. }, bbox(24, "Texto apilado", v.grouping)]);
+                f.push(vec![Control::Preview(self.sample(c, None))]);
             }
             2 => {
-                let nombres: Vec<&str> = self.fuentes.iter().map(|s| s.as_str()).collect();
-                f.push(vec![rot("Fuente"), lista(30, 220., &nombres, v.fuente), rot("Tamaño"), Control::Campo { id: TAMANO, ancho: 60. }]);
-                f.push(vec![caja(31, "Negrita", v.negrita), caja(32, "Cursiva", v.cursiva), caja(33, "Subrayado", v.subrayado), caja(34, "Tachado", v.tachado)]);
-                f.push(vec![rot("Posición"), lista(35, 150., &POSICIONES, v.posicion), rot("Color"), Control::Color { id: 36, color: v.color }]);
-                f.push(vec![Control::Muestra(self.muestra(c, None))]);
+                let names: Vec<&str> = self.fonts.iter().map(|s| s.as_str()).collect();
+                f.push(vec![rot("Fuente"), list(30, 220., &names, v.font), rot("Tamaño"), Control::TextField { id: SIZE, width: 60. }]);
+                f.push(vec![bbox(31, "Negrita", v.bold), bbox(32, "Cursiva", v.italic), bbox(33, "Subrayado", v.underline), bbox(34, "Tachado", v.strike)]);
+                f.push(vec![rot("Posición"), list(35, 150., &POSITIONS, v.position), rot("Color"), Control::Color { id: 36, color: v.color }]);
+                f.push(vec![Control::Preview(self.sample(c, None))]);
             }
             3 => {
-                let mut b = vec![Control::Boton { id: 50, texto: "Ninguno".into() }, Control::Boton { id: 51, texto: "Contorno".into() }];
+                let mut b = vec![Control::Button { id: 50, text: "Ninguno".into() }, Control::Button { id: 51, text: "Contorno".into() }];
                 if self.multiple() {
-                    b.push(Control::Boton { id: 52, texto: "Interior".into() });
+                    b.push(Control::Button { id: 52, text: "Interior".into() });
                 }
-                b.push(Control::Boton { id: 53, texto: "Todos".into() });
+                b.push(Control::Button { id: 53, text: "Todos".into() });
                 f.push(b);
                 let n = if self.multiple() { 8 } else { 6 };
-                for par in (0..n).collect::<Vec<_>>().chunks(2) {
-                    f.push(par.iter().map(|i| caja(40 + *i as u8, LADOS[*i], v.lados[*i].is_some())).collect());
+                for para in (0..n).collect::<Vec<_>>().chunks(2) {
+                    f.push(para.iter().map(|i| bbox(40 + *i as u8, SIDES[*i], v.sides[*i].is_some())).collect());
                 }
-                f.push(vec![rot("Línea"), lista(48, 130., &TRAZOS.map(|x| x.0), self.trazo), rot("Color"), Control::Color { id: 49, color: Some(self.color_borde) }]);
-                f.push(vec![Control::Muestra(self.muestra(c, Some(String::new())))]);
+                f.push(vec![rot("Línea"), list(48, 130., &STROKES.map(|x| x.0), self.stroke), rot("Color"), Control::Color { id: 49, color: Some(self.border_color) }]);
+                f.push(vec![Control::Preview(self.sample(c, Some(String::new())))]);
             }
             4 => {
-                f.push(vec![rot("Color de fondo"), Control::Color { id: 60, color: v.relleno }]);
-                f.push(vec![Control::Muestra(self.muestra(c, None))]);
+                f.push(vec![rot("Color de fondo"), Control::Color { id: 60, color: v.fill }]);
+                f.push(vec![Control::Preview(self.sample(c, None))]);
             }
             _ => {
-                f.push(vec![caja(70, "Bloqueada", v.bloqueada)]);
-                f.push(vec![caja(71, "Ocultar la fórmula", v.oculta)]);
-                f.push(vec![Control::Tenue("Solo tiene efecto cuando la hoja está protegida.".into())]);
+                f.push(vec![bbox(70, "Bloqueada", v.locked)]);
+                f.push(vec![bbox(71, "Ocultar la fórmula", v.hidden)]);
+                f.push(vec![Control::Muted("Solo tiene efecto cuando la hoja está protegida.".into())]);
             }
         }
         f
@@ -305,321 +305,321 @@ impl Formato {
 
 impl App {
     /// Opens the dialog with the format of the active cell.
-    pub(in super::super) fn abrir_formato(&mut self) {
-        if !self.poder_editar() || !self.confirmar_celda(0, 0) {
+    pub(in super::super) fn open_format(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((hoja, rango, (f, c))) = self.activa() else { return };
-        let Some(vh) = self.vista_hoja() else { return };
-        let Some(h) = vh.hoja() else { return };
-        let l = &vh.libro;
-        let est = l.estilos.estilo(h.estilo(f, c)).clone();
-        let fu = l.estilos.fuente(&est).clone();
-        let b = l.estilos.borde(&est).clone();
-        let codigo0 = l.estilos.formato(h.estilo(f, c)).codigo_local().to_string();
+        let Some((sheet, range, (f, c))) = self.active() else { return };
+        let Some(vh) = self.sheet_view() else { return };
+        let Some(h) = vh.sheet() else { return };
+        let l = &vh.workbook;
+        let est = l.styles.style(h.style(f, c)).clone();
+        let fu = l.styles.font(&est).clone();
+        let b = l.styles.border(&est).clone();
+        let code0 = l.styles.format(h.style(f, c)).local_code().to_string();
         // A file without a styles part has no code at all: that is General.
-        let codigo0 = if codigo0.trim().is_empty() { "General".to_string() } else { codigo0 };
-        let (valor, texto) = match h.celda(f, c) {
-            Some(x) if x.tipo == ::hoja::Tipo::Num => (l.numero(x), String::new()),
-            Some(x) if matches!(x.tipo, ::hoja::Tipo::Compartido | ::hoja::Tipo::Propio) => (None, l.crudo(&h, x).chars().take(60).collect()),
+        let code0 = if code0.trim().is_empty() { "General".to_string() } else { code0 };
+        let (value, text) = match h.cell(f, c) {
+            Some(x) if x.kind == ::spreadsheet::Kind::Num => (l.number(x), String::new()),
+            Some(x) if matches!(x.kind, ::spreadsheet::Kind::SharedStr | ::spreadsheet::Kind::Inline) => (None, l.raw(&h, x).chars().take(60).collect()),
             _ => (None, String::new()),
         };
-        let mut fuentes: Vec<String> = super::super::hoja::FUENTES.iter().map(|s| s.to_string()).collect();
-        if !fuentes.contains(&fu.nombre) {
-            fuentes.insert(0, fu.nombre.clone());
+        let mut fonts: Vec<String> = super::super::sheet::FONTS.iter().map(|s| s.to_string()).collect();
+        if !fonts.contains(&fu.name) {
+            fonts.insert(0, fu.name.clone());
         }
-        let multiple = (rango.f0, rango.c0) != (rango.f1, rango.c1);
-        let mut v = Valores {
-            categoria: 0,
-            miles: true,
-            negativos: 0,
-            moneda: 0,
-            fecha: 0,
-            hora: 0,
-            fraccion: 0,
-            alin_h: HORIZONTAL.iter().position(|x| x.1 == est.h).unwrap_or(0),
-            alin_v: VERTICAL.iter().position(|x| x.1 == est.v).unwrap_or(2),
-            ajustar: est.ajustar,
-            reducir: est.reducir,
-            apilado: est.giro == 255,
-            fuente: fuentes.iter().position(|x| *x == fu.nombre).unwrap_or(0),
-            negrita: fu.negrita,
-            cursiva: fu.cursiva,
-            subrayado: fu.subrayado,
-            tachado: fu.tachado,
-            posicion: match fu.posicion {
+        let multiple = (range.f0, range.c0) != (range.f1, range.c1);
+        let mut v = Values {
+            category: 0,
+            thousands: true,
+            negatives: 0,
+            currency: 0,
+            date: 0,
+            time: 0,
+            fraction: 0,
+            h_align: HORIZONTAL.iter().position(|x| x.1 == est.h).unwrap_or(0),
+            v_align: VERTICAL.iter().position(|x| x.1 == est.v).unwrap_or(2),
+            wrap_text: est.wrap_text,
+            shrink: est.shrink,
+            grouping: est.rotation == 255,
+            font: fonts.iter().position(|x| *x == fu.name).unwrap_or(0),
+            bold: fu.bold,
+            italic: fu.italic,
+            underline: fu.underline,
+            strike: fu.strike,
+            position: match fu.position {
                 1 => 1,
                 -1 => 2,
                 _ => 0,
             },
             color: fu.color,
-            lados: [b.izq, b.der, b.arr, b.aba, b.diag.filter(|_| b.diag_baja), b.diag.filter(|_| b.diag_sube), None, None],
-            relleno: est.relleno,
-            bloqueada: !est.libre,
-            oculta: est.oculta,
+            sides: [b.left, b.right, b.up, b.bottom, b.diag.filter(|_| b.diag_down), b.diag.filter(|_| b.diag_up), None, None],
+            fill: est.fill,
+            locked: !est.unlocked,
+            hidden: est.hidden,
         };
         if multiple {
             // The inner ones, as the active cell sees them along its bottom and right edges.
-            v.lados[6] = b.aba;
-            v.lados[7] = b.der;
+            v.sides[6] = b.bottom;
+            v.sides[7] = b.right;
         }
         let mut dec = 2;
-        match reconocer(&codigo0, &v) {
+        match recognise(&code0, &v) {
             Some((x, d)) => {
                 v = x;
-                dec = d.max(if v.categoria == 0 { 2 } else { 0 });
+                dec = d.max(if v.category == 0 { 2 } else { 0 });
             }
-            None => v.categoria = 10,
+            None => v.category = 10,
         }
-        let giro = if est.giro == 255 { 0 } else { est.giro };
-        let campos = vec![
-            (DECIMALES, dec.to_string()),
-            (CODIGO, codigo0.clone()),
-            (SANGRIA, est.sangria.to_string()),
-            (GIRO, giro.to_string()),
-            (TAMANO, format!("{}", fu.tam).replace('.', ",")),
+        let rotation = if est.rotation == 255 { 0 } else { est.rotation };
+        let fields = vec![
+            (DECIMALS, dec.to_string()),
+            (CODE, code0.clone()),
+            (INDENT, est.indent.to_string()),
+            (ROTATION, rotation.to_string()),
+            (SIZE, format!("{}", fu.size).replace('.', ",")),
         ];
-        let trazo = v.lados.iter().flatten().next().map_or(0, |x| TRAZOS.iter().position(|t| t.1 == x.0).unwrap_or(0));
-        let color_borde = v.lados.iter().flatten().next().map_or(0, |x| x.1);
-        let fmt = Formato { hoja, rango, pagina: 0, antes: v.clone(), v, campos0: campos.clone(), tocados: [false; 8], trazo, color_borde, fuentes, codigo0, valor, texto, f1904: l.f1904 };
-        self.abrir_dialogo(Box::new(fmt), campos, 10);
+        let stroke = v.sides.iter().flatten().next().map_or(0, |x| STROKES.iter().position(|t| t.1 == x.0).unwrap_or(0));
+        let border_color = v.sides.iter().flatten().next().map_or(0, |x| x.1);
+        let fmt = Format { sheet, range, page: 0, before: v.clone(), v, fields0: fields.clone(), touched: [false; 8], stroke, border_color, fonts, code0, value, text, f1904: l.f1904 };
+        self.open_dialog(Box::new(fmt), fields, 10);
     }
 }
 
-impl Contenido for Formato {
-    fn titulo(&self) -> String {
+impl Content for Format {
+    fn title(&self) -> String {
         "Formato de celdas".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         560.
     }
-    fn filas(&self, d: &Dialogo) -> Vec<Vec<Control>> {
-        self.filas_de(&d.campos)
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        self.rows_of(&d.fields)
     }
-    fn tocar(&mut self, _: &mut App, d: &mut Dialogo, a: Act) {
-        let (antes_cat, cat, codigo) = self.cambiar(d, a);
-        if cat != antes_cat {
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+        let (old_cat, cat, code) = self.change(d, a);
+        if cat != old_cat {
             if cat == 10 {
                 // What was there, to adjust it.
-                d.poner(CODIGO, &codigo);
+                d.set(CODE, &code);
             }
-            if matches!(cat, 1 | 2 | 3 | 6 | 8) && d.texto(DECIMALES).trim().is_empty() {
-                d.poner(DECIMALES, "2");
+            if matches!(cat, 1 | 2 | 3 | 6 | 8) && d.text(DECIMALS).trim().is_empty() {
+                d.set(DECIMALS, "2");
             }
         }
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
-        aceptar(app, self, d)
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        accept(app, self, d)
     }
 }
-impl Formato {
+impl Format {
 /// Returns the old and new category, and the code that was there.
-fn cambiar(&mut self, d: &mut Dialogo, a: Act) -> (usize, usize, String) {
+fn change(&mut self, d: &mut Dialog, a: Act) -> (usize, usize, String) {
     let f = self;
-    let antes_cat = f.v.categoria;
-    let codigo = f.codigo(&d.campos);
+    let old_cat = f.v.category;
+    let code = f.code(&d.fields);
     let v = &mut f.v;
     match a {
-        Act::Elegir(0, i) => f.pagina = i as usize % PAGINAS.len(),
-        Act::Elegir(10, i) => v.categoria = i as usize % CATEGORIAS.len(),
-        Act::Marcar(11) if v.categoria == 2 => v.negativos = if v.negativos % 2 == 1 { 0 } else { 1 },
-        Act::Marcar(11) => v.miles = !v.miles,
-        Act::Elegir(12, i) => v.negativos = i as usize,
-        Act::Elegir(13, i) => v.moneda = i as usize,
-        Act::Elegir(14, i) => v.fecha = i as usize,
-        Act::Elegir(15, i) => v.hora = i as usize,
-        Act::Elegir(16, i) => v.fraccion = i as usize,
-        Act::Elegir(20, i) => v.alin_h = i as usize % HORIZONTAL.len(),
-        Act::Elegir(21, i) => v.alin_v = i as usize % VERTICAL.len(),
-        Act::Marcar(22) => v.ajustar = !v.ajustar,
-        Act::Marcar(23) => v.reducir = !v.reducir,
-        Act::Marcar(24) => v.apilado = !v.apilado,
-        Act::Elegir(30, i) => v.fuente = i as usize,
-        Act::Marcar(31) => v.negrita = !v.negrita,
-        Act::Marcar(32) => v.cursiva = !v.cursiva,
-        Act::Marcar(33) => v.subrayado = !v.subrayado,
-        Act::Marcar(34) => v.tachado = !v.tachado,
-        Act::Elegir(35, i) => v.posicion = i as usize % 3,
+        Act::Choose(0, i) => f.page = i as usize % PAGES.len(),
+        Act::Choose(10, i) => v.category = i as usize % CATEGORIES.len(),
+        Act::Toggle(11) if v.category == 2 => v.negatives = if v.negatives % 2 == 1 { 0 } else { 1 },
+        Act::Toggle(11) => v.thousands = !v.thousands,
+        Act::Choose(12, i) => v.negatives = i as usize,
+        Act::Choose(13, i) => v.currency = i as usize,
+        Act::Choose(14, i) => v.date = i as usize,
+        Act::Choose(15, i) => v.time = i as usize,
+        Act::Choose(16, i) => v.fraction = i as usize,
+        Act::Choose(20, i) => v.h_align = i as usize % HORIZONTAL.len(),
+        Act::Choose(21, i) => v.v_align = i as usize % VERTICAL.len(),
+        Act::Toggle(22) => v.wrap_text = !v.wrap_text,
+        Act::Toggle(23) => v.shrink = !v.shrink,
+        Act::Toggle(24) => v.grouping = !v.grouping,
+        Act::Choose(30, i) => v.font = i as usize,
+        Act::Toggle(31) => v.bold = !v.bold,
+        Act::Toggle(32) => v.italic = !v.italic,
+        Act::Toggle(33) => v.underline = !v.underline,
+        Act::Toggle(34) => v.strike = !v.strike,
+        Act::Choose(35, i) => v.position = i as usize % 3,
         Act::Color(36, c) => v.color = c,
-        Act::Marcar(k @ 40..=47) => {
+        Act::Toggle(k @ 40..=47) => {
             let i = (k - 40) as usize;
-            v.lados[i] = if v.lados[i].is_some() { None } else { Some((TRAZOS[f.trazo].1, f.color_borde)) };
-            f.tocados[i] = true;
+            v.sides[i] = if v.sides[i].is_some() { None } else { Some((STROKES[f.stroke].1, f.border_color)) };
+            f.touched[i] = true;
         }
-        Act::Elegir(48, _) | Act::Color(49, Some(_)) => {
-            if let Act::Elegir(_, i) = a {
-                f.trazo = i as usize % TRAZOS.len();
+        Act::Choose(48, _) | Act::Color(49, Some(_)) => {
+            if let Act::Choose(_, i) = a {
+                f.stroke = i as usize % STROKES.len();
             }
             if let Act::Color(_, Some(c)) = a {
-                f.color_borde = c;
+                f.border_color = c;
             }
             // Lines that are set take the new stroke and colour.
-            let t = (TRAZOS[f.trazo].1, f.color_borde);
-            for (i, l) in v.lados.iter_mut().enumerate() {
+            let t = (STROKES[f.stroke].1, f.border_color);
+            for (i, l) in v.sides.iter_mut().enumerate() {
                 if l.is_some() {
                     *l = Some(t);
-                    f.tocados[i] = true;
+                    f.touched[i] = true;
                 }
             }
         }
-        Act::Boton(k @ 50..=53) => {
-            let t = Some((TRAZOS[f.trazo].1, f.color_borde));
-            let multiple = (f.rango.f0, f.rango.c0) != (f.rango.f1, f.rango.c1);
+        Act::Button(k @ 50..=53) => {
+            let t = Some((STROKES[f.stroke].1, f.border_color));
+            let multiple = (f.range.f0, f.range.c0) != (f.range.f1, f.range.c1);
             for i in 0..8 {
                 let interior = i >= 6;
                 if interior && !multiple {
                     continue;
                 }
-                let poner = match k {
+                let set = match k {
                     50 => Some(false),
                     51 => (i < 4).then_some(true),
                     52 => interior.then_some(true),
                     _ => (i < 4 || interior).then_some(true),
                 };
-                if let Some(p) = poner {
-                    v.lados[i] = if p { t } else { None };
-                    f.tocados[i] = true;
+                if let Some(p) = set {
+                    v.sides[i] = if p { t } else { None };
+                    f.touched[i] = true;
                 }
             }
         }
-        Act::Color(60, c) => v.relleno = c,
-        Act::Marcar(70) => v.bloqueada = !v.bloqueada,
-        Act::Marcar(71) => v.oculta = !v.oculta,
+        Act::Color(60, c) => v.fill = c,
+        Act::Toggle(70) => v.locked = !v.locked,
+        Act::Toggle(71) => v.hidden = !v.hidden,
         _ => {}
     }
-    (antes_cat, f.v.categoria, codigo)
+    (old_cat, f.v.category, code)
 }
 }
 
-fn aceptar(app: &mut App, f: &Formato, d: &Dialogo) -> Result<(), String> {
-    let (v, a) = (&f.v, &f.antes);
-    let mut x: Vec<Estilizar> = vec![];
-    let campo = |id: u8| d.texto(id).trim().to_string();
-    let cambiado = |id: u8| f.campos0.iter().find(|c| c.0 == id).is_none_or(|c| c.1.trim() != campo(id));
-    let codigo = f.codigo(&d.campos);
-    if v.categoria == 10 && codigo.trim().is_empty() {
+fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
+    let (v, a) = (&f.v, &f.before);
+    let mut x: Vec<Restyle> = vec![];
+    let field = |id: u8| d.text(id).trim().to_string();
+    let is_modified = |id: u8| f.fields0.iter().find(|c| c.0 == id).is_none_or(|c| c.1.trim() != field(id));
+    let code = f.code(&d.fields);
+    if v.category == 10 && code.trim().is_empty() {
         return Err("Escribe un código de formato".into());
     }
-    if Codigo::analizar(&codigo).desconocido {
+    if Code::parse(&code).unknown {
         return Err("Ese código de formato no se entiende".into());
     }
-    if codigo != f.codigo0 && (v.categoria != a.categoria || cambiado(DECIMALES) || cambiado(CODIGO) || v != a) {
-        x.push(Estilizar::Formato(codigo));
+    if code != f.code0 && (v.category != a.category || is_modified(DECIMALS) || is_modified(CODE) || v != a) {
+        x.push(Restyle::Format(code));
     }
-    if v.alin_h != a.alin_h {
-        x.push(Estilizar::AlinH(HORIZONTAL[v.alin_h % 7].1));
+    if v.h_align != a.h_align {
+        x.push(Restyle::HAlign(HORIZONTAL[v.h_align % 7].1));
     }
-    if v.alin_v != a.alin_v {
-        x.push(Estilizar::AlinV(VERTICAL[v.alin_v % 3].1));
+    if v.v_align != a.v_align {
+        x.push(Restyle::VAlign(VERTICAL[v.v_align % 3].1));
     }
-    if cambiado(SANGRIA) {
-        let n = numero(&campo(SANGRIA)).filter(|n| (0. ..=250.).contains(n)).ok_or("La sangría va de 0 a 250")?;
-        x.push(Estilizar::Sangria(n as u32));
+    if is_modified(INDENT) {
+        let n = number(&field(INDENT)).filter(|n| (0. ..=250.).contains(n)).ok_or("La sangría va de 0 a 250")?;
+        x.push(Restyle::Indent(n as u32));
     }
-    if v.ajustar != a.ajustar {
-        x.push(Estilizar::Ajustar(v.ajustar));
+    if v.wrap_text != a.wrap_text {
+        x.push(Restyle::Fit(v.wrap_text));
     }
-    if v.reducir != a.reducir {
-        x.push(Estilizar::Reducir(v.reducir));
+    if v.shrink != a.shrink {
+        x.push(Restyle::Shrink(v.shrink));
     }
-    if v.apilado != a.apilado || cambiado(GIRO) {
-        let g = numero(&campo(GIRO)).filter(|n| (-90. ..=90.).contains(n)).ok_or("El giro va de -90 a 90 grados")?;
-        x.push(Estilizar::Giro(if v.apilado { 255 } else { g.round() as i16 }));
+    if v.grouping != a.grouping || is_modified(ROTATION) {
+        let g = number(&field(ROTATION)).filter(|n| (-90. ..=90.).contains(n)).ok_or("El giro va de -90 a 90 grados")?;
+        x.push(Restyle::Rotation(if v.grouping { 255 } else { g.round() as i16 }));
     }
-    if v.fuente != a.fuente {
-        x.push(Estilizar::Fuente(f.fuentes[v.fuente % f.fuentes.len()].clone()));
+    if v.font != a.font {
+        x.push(Restyle::Font(f.fonts[v.font % f.fonts.len()].clone()));
     }
-    if cambiado(TAMANO) {
-        let t = numero(&campo(TAMANO)).filter(|n| (1. ..=409.).contains(n)).ok_or("El tamaño va de 1 a 409 puntos")?;
-        x.push(Estilizar::Tam(t as f32));
+    if is_modified(SIZE) {
+        let t = number(&field(SIZE)).filter(|n| (1. ..=409.).contains(n)).ok_or("El tamaño va de 1 a 409 puntos")?;
+        x.push(Restyle::Size(t as f32));
     }
-    for (s, b, k) in [(v.negrita, a.negrita, Estilizar::Negrita as fn(bool) -> Estilizar), (v.cursiva, a.cursiva, Estilizar::Cursiva), (v.subrayado, a.subrayado, Estilizar::Subrayado), (v.tachado, a.tachado, Estilizar::Tachado)] {
+    for (s, b, k) in [(v.bold, a.bold, Restyle::Bold as fn(bool) -> Restyle), (v.italic, a.italic, Restyle::Italic), (v.underline, a.underline, Restyle::Underline), (v.strike, a.strike, Restyle::Strike)] {
         if s != b {
             x.push(k(s));
         }
     }
-    if v.posicion != a.posicion {
-        x.push(Estilizar::Posicion([0, 1, -1][v.posicion % 3]));
+    if v.position != a.position {
+        x.push(Restyle::Position([0, 1, -1][v.position % 3]));
     }
     if v.color != a.color {
-        x.push(Estilizar::Color(v.color));
+        x.push(Restyle::Color(v.color));
     }
-    if v.relleno != a.relleno {
-        x.push(Estilizar::Relleno(v.relleno));
+    if v.fill != a.fill {
+        x.push(Restyle::Fill(v.fill));
     }
-    if v.bloqueada != a.bloqueada {
-        x.push(Estilizar::Bloqueada(v.bloqueada));
+    if v.locked != a.locked {
+        x.push(Restyle::Locked(v.locked));
     }
-    if v.oculta != a.oculta {
-        x.push(Estilizar::OcultarFormula(v.oculta));
+    if v.hidden != a.hidden {
+        x.push(Restyle::HideFormula(v.hidden));
     }
-    let (r, lados, tocados) = (f.rango, v.lados, f.tocados);
-    if x.is_empty() && !tocados.contains(&true) {
+    let (r, sides, touched) = (f.range, v.sides, f.touched);
+    if x.is_empty() && !touched.contains(&true) {
         return Ok(());
     }
-    let que = move |fi: u32, c: u32| {
+    let what = move |fi: u32, c: u32| {
         let mut y = x.clone();
         // Each side of the cell is the outline one or the inner one, depending on where it is.
-        let lado = |borde: bool, ext: usize, int: usize| if borde { tocados[ext].then_some(lados[ext]) } else { tocados[int].then_some(lados[int]) };
+        let side = |border: bool, ext: usize, int: usize| if border { touched[ext].then_some(sides[ext]) } else { touched[int].then_some(sides[int]) };
         for (l, k) in [
-            (LadoBorde::Izq, lado(c == r.c0, 0, 7)),
-            (LadoBorde::Der, lado(c == r.c1, 1, 7)),
-            (LadoBorde::Arr, lado(fi == r.f0, 2, 6)),
-            (LadoBorde::Aba, lado(fi == r.f1, 3, 6)),
-            (LadoBorde::DiagBaja, tocados[4].then_some(lados[4])),
-            (LadoBorde::DiagSube, tocados[5].then_some(lados[5])),
+            (BorderSide::Left, side(c == r.c0, 0, 7)),
+            (BorderSide::Right, side(c == r.c1, 1, 7)),
+            (BorderSide::Up, side(fi == r.f0, 2, 6)),
+            (BorderSide::Down, side(fi == r.f1, 3, 6)),
+            (BorderSide::DiagDown, touched[4].then_some(sides[4])),
+            (BorderSide::DiagUp, touched[5].then_some(sides[5])),
         ] {
             if let Some(k) = k {
-                y.push(Estilizar::Borde(l, k));
+                y.push(Restyle::Border(l, k));
             }
         }
         y
     };
-    let hoja = f.hoja;
-    app.editar(|e, w| e.estilo(&mut w.libro, hoja, r, &que)).ok_or_else(|| app.pestanas.get(app.actual).and_then(|p| p.nota.clone()).unwrap_or_else(|| "No se ha podido aplicar".into()))?;
+    let sheet = f.sheet;
+    app.edit(|e, w| e.style(&mut w.workbook, sheet, r, &what)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido aplicar".into()))?;
     Ok(())
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn codigos_que_se_reconocen() {
-        let base = Valores {
-            categoria: 0,
-            miles: false,
-            negativos: 0,
-            moneda: 0,
-            fecha: 0,
-            hora: 0,
-            fraccion: 0,
-            alin_h: 0,
-            alin_v: 2,
-            ajustar: false,
-            reducir: false,
-            apilado: false,
-            fuente: 0,
-            negrita: false,
-            cursiva: false,
-            subrayado: false,
-            tachado: false,
-            posicion: 0,
+    fn recognised_codes() {
+        let base = Values {
+            category: 0,
+            thousands: false,
+            negatives: 0,
+            currency: 0,
+            date: 0,
+            time: 0,
+            fraction: 0,
+            h_align: 0,
+            v_align: 2,
+            wrap_text: false,
+            shrink: false,
+            grouping: false,
+            font: 0,
+            bold: false,
+            italic: false,
+            underline: false,
+            strike: false,
+            position: 0,
             color: None,
-            lados: [None; 8],
-            relleno: None,
-            bloqueada: true,
-            oculta: false,
+            sides: [None; 8],
+            fill: None,
+            locked: true,
+            hidden: false,
         };
         // The ones from the format bar come with their category.
         for (k, cat) in [("General", 0), ("#,##0.00", 1), ("#,##0", 1), ("#,##0.00\\ \"€\"", 2), ("0.00%", 6), ("dd/mm/yyyy", 4), ("h:mm", 5), ("@", 9), ("0.00E+00", 8), ("# ?/?", 7)] {
-            assert_eq!(reconocer(k, &base).map(|x| x.0.categoria), Some(cat), "{k}");
+            assert_eq!(recognise(k, &base).map(|x| x.0.category), Some(cat), "{k}");
         }
-        let c = super::super::super::hoja::FORMATOS[4].1;
-        let (v, d) = reconocer(c, &base).unwrap();
-        assert_eq!((v.categoria, d, v.moneda), (3, 2, 0));
-        assert!(reconocer("0.0\" kg\"", &base).is_none());
+        let c = super::super::super::sheet::FORMATS[4].1;
+        let (v, d) = recognise(c, &base).unwrap();
+        assert_eq!((v.category, d, v.currency), (3, 2, 0));
+        assert!(recognise("0.0\" kg\"", &base).is_none());
         let mut v = base.clone();
-        (v.categoria, v.miles, v.negativos) = (1, true, 1);
-        assert_eq!(generar(&v, 1, ""), "#,##0.0;[Red]\\-#,##0.0");
+        (v.category, v.thousands, v.negatives) = (1, true, 1);
+        assert_eq!(generate(&v, 1, ""), "#,##0.0;[Red]\\-#,##0.0");
     }
 }

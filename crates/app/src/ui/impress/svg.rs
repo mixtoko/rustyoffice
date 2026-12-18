@@ -1,14 +1,14 @@
 //! One laid-out page as SVG, for RustyDraw's export. Text stays text (with the font name, not
 //! the glyphs), images go inside as data URIs, and fills, gradients, strokes and clips are kept.
-use dibujo::figura::{Figura, Pintura};
-use dibujo::{Orden, Patron};
-use maquetacion::Pagina;
+use render::figure::{Figure, Paint};
+use render::{Command, Dash};
+use layout::Page;
 use std::fmt::Write;
 
 fn color(c: u32) -> String {
     format!("#{:06X}", c & 0xFFFFFF)
 }
-fn esc(s: &str) -> String {
+fn xml_escape(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
         match c {
@@ -28,11 +28,11 @@ fn n(v: f32) -> String {
     let s = format!("{v:.2}");
     s.trim_end_matches('0').trim_end_matches('.').to_string()
 }
-fn guion(p: Patron, g: f32) -> String {
+fn dash_attr(p: Dash, g: f32) -> String {
     match p {
-        Patron::Continuo => String::new(),
-        Patron::Puntos => format!(" stroke-dasharray=\"{} {}\"", n(g), n(g * 2.)),
-        Patron::Rayas => format!(" stroke-dasharray=\"{} {}\"", n(g * 4.), n(g * 3.)),
+        Dash::Solid => String::new(),
+        Dash::Points => format!(" stroke-dasharray=\"{} {}\"", n(g), n(g * 2.)),
+        Dash::Dashed => format!(" stroke-dasharray=\"{} {}\"", n(g * 4.), n(g * 3.)),
     }
 }
 pub(super) fn base64(b: &[u8]) -> String {
@@ -59,13 +59,13 @@ fn mime(b: &[u8]) -> &'static str {
         _ => "application/octet-stream",
     }
 }
-fn ruta(f: &Figura) -> String {
+fn path(f: &Figure) -> String {
     let mut d = String::new();
-    for (c, cerrado) in &f.contornos {
+    for (c, closed) in &f.contours {
         for (k, p) in c.iter().enumerate() {
             let _ = write!(d, "{}{} {} ", if k == 0 { "M" } else { "L" }, n(p.0), n(p.1));
         }
-        if *cerrado {
+        if *closed {
             d.push_str("Z ");
         }
     }
@@ -73,85 +73,85 @@ fn ruta(f: &Figura) -> String {
 }
 
 /// The page as an SVG document, sized in points.
-pub(super) fn de_pagina(p: &Pagina) -> String {
+pub(super) fn from_page(p: &Page) -> String {
     let mut s = String::new();
     let _ = write!(
         s,
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{w}pt\" height=\"{h}pt\" viewBox=\"0 0 {w} {h}\">\n",
-        w = n(p.ancho),
-        h = n(p.alto)
+        w = n(p.width),
+        h = n(p.height)
     );
     let mut defs = 0usize;
-    let mut abiertos = 0usize;
+    let mut open = 0usize;
     let mut id = || {
         defs += 1;
         format!("d{defs}")
     };
-    for o in &p.ordenes {
+    for o in &p.commands {
         match o {
-            Orden::Rect { x, y, w, h, color: c } => {
+            Command::Rect { x, y, w, h, color: c } => {
                 let _ = writeln!(s, "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\"/>", n(*x), n(*y), n(*w), n(*h), color(*c));
             }
-            Orden::Velo { x, y, w, h, color: c, alfa } => {
-                let _ = writeln!(s, "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\" fill-opacity=\"{}\"/>", n(*x), n(*y), n(*w), n(*h), color(*c), n(*alfa));
+            Command::Overlay { x, y, w, h, color: c, alpha } => {
+                let _ = writeln!(s, "<rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" fill=\"{}\" fill-opacity=\"{}\"/>", n(*x), n(*y), n(*w), n(*h), color(*c), n(*alpha));
             }
-            Orden::Linea { x0, y0, x1, y1, grosor, color: c, patron } => {
-                let _ = writeln!(s, "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{}\" stroke-width=\"{}\"{}/>", n(*x0), n(*y0), n(*x1), n(*y1), color(*c), n(*grosor), guion(*patron, *grosor));
+            Command::Line { x0, y0, x1, y1, thickness, color: c, dash } => {
+                let _ = writeln!(s, "<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"{}\" stroke-width=\"{}\"{}/>", n(*x0), n(*y0), n(*x1), n(*y1), color(*c), n(*thickness), dash_attr(*dash, *thickness));
             }
-            Orden::Poligono { puntos, color: c } => {
-                let v: Vec<String> = puntos.iter().map(|p| format!("{},{}", n(p.0), n(p.1))).collect();
+            Command::Polygon { points, color: c } => {
+                let v: Vec<String> = points.iter().map(|p| format!("{},{}", n(p.0), n(p.1))).collect();
                 let _ = writeln!(s, "<polygon points=\"{}\" fill=\"{}\"/>", v.join(" "), color(*c));
             }
-            Orden::Figura(f) => {
-                let relleno = match &f.relleno {
+            Command::Figure(f) => {
+                let fill = match &f.fill {
                     None => "none".to_string(),
-                    Some(Pintura::Liso(c, a)) => format!("{}\" fill-opacity=\"{}", color(*c), n(*a)),
-                    Some(Pintura::Lineal { a, b, paradas }) => {
+                    Some(Paint::Solid(c, a)) => format!("{}\" fill-opacity=\"{}", color(*c), n(*a)),
+                    Some(Paint::Linear { a, b, stops }) => {
                         let i = id();
                         let _ = write!(s, "<defs><linearGradient id=\"{i}\" gradientUnits=\"userSpaceOnUse\" x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\">", n(a.0), n(a.1), n(b.0), n(b.1));
-                        for (t, c, al) in paradas {
+                        for (t, c, al) in stops {
                             let _ = write!(s, "<stop offset=\"{}\" stop-color=\"{}\" stop-opacity=\"{}\"/>", n(*t), color(*c), n(*al));
                         }
                         s.push_str("</linearGradient></defs>\n");
                         format!("url(#{i})")
                     }
-                    Some(Pintura::Radial { centro, radio, paradas }) => {
+                    Some(Paint::Radial { center, radio, stops }) => {
                         let i = id();
-                        let _ = write!(s, "<defs><radialGradient id=\"{i}\" gradientUnits=\"userSpaceOnUse\" cx=\"{}\" cy=\"{}\" r=\"{}\">", n(centro.0), n(centro.1), n(*radio));
-                        for (t, c, al) in paradas {
+                        let _ = write!(s, "<defs><radialGradient id=\"{i}\" gradientUnits=\"userSpaceOnUse\" cx=\"{}\" cy=\"{}\" r=\"{}\">", n(center.0), n(center.1), n(*radio));
+                        for (t, c, al) in stops {
                             let _ = write!(s, "<stop offset=\"{}\" stop-color=\"{}\" stop-opacity=\"{}\"/>", n(*t), color(*c), n(*al));
                         }
                         s.push_str("</radialGradient></defs>\n");
                         format!("url(#{i})")
                     }
-                    Some(Pintura::Imagen { datos, m, alfa, .. }) => {
+                    Some(Paint::Image { data, m, alpha, .. }) => {
                         // The image clipped by the outline.
                         let i = id();
-                        let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><path d=\"{}\"/></clipPath></defs>", ruta(f));
+                        let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><path d=\"{}\"/></clipPath></defs>", path(f));
                         let _ = writeln!(
                             s,
                             "<g clip-path=\"url(#{i})\"><image transform=\"matrix({} {} {} {} {} {})\" width=\"1\" height=\"1\" preserveAspectRatio=\"none\" opacity=\"{}\" xlink:href=\"data:{};base64,{}\"/></g>",
-                            n(m[0]), n(m[1]), n(m[2]), n(m[3]), n(m[4]), n(m[5]), n(*alfa), mime(datos), base64(datos)
+                            n(m[0]), n(m[1]), n(m[2]), n(m[3]), n(m[4]), n(m[5]), n(*alpha), mime(data), base64(data)
                         );
                         "none".to_string()
                     }
                 };
-                let trazo = match f.trazo {
-                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\"{}", color(t.color), n(t.alfa), n(t.grosor), guion(t.patron, t.grosor)),
+                let stroke = match f.stroke {
+                    Some(t) => format!(" stroke=\"{}\" stroke-opacity=\"{}\" stroke-width=\"{}\" stroke-linejoin=\"round\"{}", color(t.color), n(t.alpha), n(t.thickness), dash_attr(t.dash, t.thickness)),
                     None => String::new(),
                 };
-                let _ = writeln!(s, "<path d=\"{}\" fill=\"{relleno}\" fill-rule=\"evenodd\"{trazo}/>", ruta(f));
+                let _ = writeln!(s, "<path d=\"{}\" fill=\"{fill}\" fill-rule=\"evenodd\"{stroke}/>", path(f));
             }
-            Orden::Texto { x, y, tam, color: c, forma, giro } => {
-                let fam = forma.caras.first().map_or("sans-serif", |c| c.familia.as_str());
-                let rot = if *giro != 0. { format!(" transform=\"rotate({} {} {})\"", n(-giro), n(*x), n(*y)) } else { String::new() };
+            Command::Text { x, y, size, color: c, shape, rotation } => {
+                let family = shape.faces.first().map_or("sans-serif", |c| c.family.as_str());
+                let rot = if *rotation != 0. { format!(" transform=\"rotate({} {} {})\"", n(-rotation), n(*x), n(*y)) } else { String::new() };
                 let _ = writeln!(
                     s,
                     "<text x=\"{}\" y=\"{}\" font-family=\"{}\" font-size=\"{}\" fill=\"{}\" textLength=\"{}\" lengthAdjust=\"spacingAndGlyphs\" xml:space=\"preserve\"{rot}>{}</text>",
-                    n(*x), n(*y), esc(fam), n(*tam), color(*c), n(forma.ancho * tam), esc(&forma.texto)
+                    n(*x), n(*y), xml_escape(family), n(*size), color(*c), n(shape.width * size), xml_escape(&shape.text)
                 );
             }
-            Orden::Imagen { x, y, w, h, datos, recorte: r } => {
+            Command::Image { x, y, w, h, data, clip: r } => {
                 // The crop is the part of the picture that is left out on each side.
                 let (vw, vh) = ((1. - r[0] - r[2]).max(0.001), (1. - r[1] - r[3]).max(0.001));
                 let (iw, ih) = (w / vw, h / vh);
@@ -159,53 +159,53 @@ pub(super) fn de_pagina(p: &Pagina) -> String {
                 let _ = writeln!(
                     s,
                     "<defs><clipPath id=\"{i}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath></defs><image clip-path=\"url(#{i})\" x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\" preserveAspectRatio=\"none\" xlink:href=\"data:{};base64,{}\"/>",
-                    n(*x), n(*y), n(*w), n(*h), n(x - r[0] * iw), n(y - r[1] * ih), n(iw), n(ih), mime(datos), base64(datos)
+                    n(*x), n(*y), n(*w), n(*h), n(x - r[0] * iw), n(y - r[1] * ih), n(iw), n(ih), mime(data), base64(data)
                 );
             }
-            Orden::Recorte { x, y, w, h } => {
+            Command::Clip { x, y, w, h } => {
                 let i = id();
                 let _ = writeln!(s, "<defs><clipPath id=\"{i}\"><rect x=\"{}\" y=\"{}\" width=\"{}\" height=\"{}\"/></clipPath></defs><g clip-path=\"url(#{i})\">", n(*x), n(*y), n(*w), n(*h));
-                abiertos += 1;
+                open += 1;
             }
-            Orden::FinRecorte => {
-                if abiertos > 0 {
-                    abiertos -= 1;
+            Command::EndClip => {
+                if open > 0 {
+                    open -= 1;
                     s.push_str("</g>\n");
                 }
             }
         }
     }
-    s.push_str(&"</g>\n".repeat(abiertos));
+    s.push_str(&"</g>\n".repeat(open));
     s.push_str("</svg>\n");
     s
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     use std::sync::Arc;
     #[test]
-    fn base64_como_el_de_siempre() {
+    fn base64_as_usual() {
         assert_eq!(base64(b""), "");
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
     }
     #[test]
-    fn pagina_en_svg() {
-        let f = Figura { contornos: vec![(vec![(0., 0.), (10., 0.), (10., 5.)], true)], relleno: Some(Pintura::Liso(0xFF0000, 1.)), trazo: None };
-        let p = Pagina {
-            ancho: 100.,
-            alto: 50.,
-            ordenes: vec![
-                Orden::Recorte { x: 0., y: 0., w: 100., h: 50. },
-                Orden::Rect { x: 1., y: 2., w: 3., h: 4., color: 0x00FF00 },
-                Orden::Figura(Box::new(f)),
-                Orden::Imagen { x: 0., y: 0., w: 10., h: 10., datos: Arc::new(vec![0x89, b'P']), recorte: [0.; 4] },
+    fn page_as_svg() {
+        let f = Figure { contours: vec![(vec![(0., 0.), (10., 0.), (10., 5.)], true)], fill: Some(Paint::Solid(0xFF0000, 1.)), stroke: None };
+        let p = Page {
+            width: 100.,
+            height: 50.,
+            commands: vec![
+                Command::Clip { x: 0., y: 0., w: 100., h: 50. },
+                Command::Rect { x: 1., y: 2., w: 3., h: 4., color: 0x00FF00 },
+                Command::Figure(Box::new(f)),
+                Command::Image { x: 0., y: 0., w: 10., h: 10., data: Arc::new(vec![0x89, b'P']), clip: [0.; 4] },
             ],
             ..Default::default()
         };
-        let s = de_pagina(&p);
+        let s = from_page(&p);
         assert!(s.contains("viewBox=\"0 0 100 50\""));
         assert!(s.contains("<path d=\"M0 0 L10 0 L10 5 Z\" fill=\"#FF0000\""));
         assert!(s.contains("data:image/png;base64,iVA="));

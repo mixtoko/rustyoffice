@@ -1,9 +1,9 @@
 //! Fill handle helpers: the lists that continue (weekdays and months, in Spanish and English,
 //! full and short), which also serve as custom sort orders, and filling by copying.
-use crate::edicion::Editor;
-use crate::evaluar::Valor;
-use crate::edicion::MAX_CELDAS;
-use crate::{funciones, Libro, Rango};
+use crate::edit::Editor;
+use crate::eval::Value;
+use crate::edit::MAX_CELLS;
+use crate::{functions, Workbook, Range};
 
 /// Lists that the fill handle continues and that sorting can follow.
 pub const LISTS: &[&[&str]] = &[
@@ -75,9 +75,9 @@ impl Series {
 impl Editor {
     /// The fill handle dragged with Ctrl, as in Excel: what would be a series is copied (formulas
     /// with their relative references moved), and a single number counts up by one instead.
-    pub fn fill_copy(&mut self, l: &mut Libro, i: usize, from: Rango, to: Rango) -> Result<(), String> {
+    pub fn fill_copy(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range) -> Result<(), String> {
         let vertical = to.c0 == from.c0 && to.c1 == from.c1;
-        if (to.f1 - to.f0 + 1) as u64 * (to.c1 - to.c0 + 1) as u64 > MAX_CELDAS {
+        if (to.f1 - to.f0 + 1) as u64 * (to.c1 - to.c0 + 1) as u64 > MAX_CELLS {
             return Err("Son demasiadas celdas de una vez".into());
         }
         let (a0, a1, b0, b1) = if vertical { (from.f0, from.f1, to.f0, to.f1) } else { (from.c0, from.c1, to.c0, to.c1) };
@@ -88,21 +88,21 @@ impl Editor {
             for k in (b0..a0).chain(a1 + 1..=b1) {
                 let d = k as i64 - a0 as i64;
                 let s = pos(a0 + d.rem_euclid(n) as u32);
-                let mut c = Self::contenido(l, i, s.0, s.1);
+                let mut c = Self::content(l, i, s.0, s.1);
                 let m = d - d.rem_euclid(n);
-                if let (Valor::Num(x), None, 1) = (&c.valor, &c.formula, n) {
-                    c = crate::edicion::Contenido::de(Valor::Num(x + d as f64));
+                if let (Value::Num(x), None, 1) = (&c.value, &c.formula, n) {
+                    c = crate::edit::Content::from_value(Value::Num(x + d as f64));
                 } else if let Some(t) = &c.formula {
-                    c.formula = Some(if vertical { funciones::desplazar(t, m, 0) } else { funciones::desplazar(t, 0, m) });
-                    c.valor = Valor::Vacio;
+                    c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
+                    c.value = Value::Empty;
                 }
                 let (f, q) = pos(k);
-                if !l.hojas[i].filtrada(f) {
-                    v.push((f, q, Some(c), Some(l.hojas[i].estilo(s.0, s.1))));
+                if !l.sheets[i].filtered(f) {
+                    v.push((f, q, Some(c), Some(l.sheets[i].style(s.0, s.1))));
                 }
             }
         }
-        self.cambiar(l, i, v, to)
+        self.change(l, i, v, to)
     }
 }
 
@@ -127,29 +127,29 @@ mod tests {
 
 #[cfg(test)]
 mod fill_tests {
-    use crate::edicion::Editor;
-    use crate::{Libro, Rango};
-    use ooxml::Paquete;
+    use crate::edit::Editor;
+    use crate::{Workbook, Range};
+    use ooxml::Package;
 
     #[test]
     fn fill_handle_series_and_copies() {
-        let b = crate::nuevo::plantilla("Hoja1").escribir().unwrap();
-        let mut l = Libro::de_paquete(&mut Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
-        let mut e = Editor::nuevo(b, false).unwrap();
-        let r = |s: &str| Rango::leer(s).unwrap();
+        let b = crate::blank::template("Hoja1").write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        let r = |s: &str| Range::read(s).unwrap();
         let w = |s: &str, t: &str| (r(s).f0, r(s).c0, t.to_string());
-        e.escribir(&mut l, 0, vec![w("A1", "5"), w("B1", "Lunes"), w("C1", "ene"), w("C2", "mar"), w("D1", "=A1*2"), w("E1", "Mon")]).unwrap();
-        e.rellenar(&mut l, 0, r("A1"), r("A1:A3")).unwrap();
-        e.rellenar(&mut l, 0, r("B1"), r("B1:B8")).unwrap();
-        e.rellenar(&mut l, 0, r("C1:C2"), r("C1:C4")).unwrap();
-        e.rellenar(&mut l, 0, r("E1"), r("E1:G1")).unwrap();
-        let shown = |l: &Libro, s: &str| l.visible(&l.hojas[0], r(s).f0, r(s).c0);
+        e.write(&mut l, 0, vec![w("A1", "5"), w("B1", "Lunes"), w("C1", "ene"), w("C2", "mar"), w("D1", "=A1*2"), w("E1", "Mon")]).unwrap();
+        e.fill_in(&mut l, 0, r("A1"), r("A1:A3")).unwrap();
+        e.fill_in(&mut l, 0, r("B1"), r("B1:B8")).unwrap();
+        e.fill_in(&mut l, 0, r("C1:C2"), r("C1:C4")).unwrap();
+        e.fill_in(&mut l, 0, r("E1"), r("E1:G1")).unwrap();
+        let shown = |l: &Workbook, s: &str| l.visible(&l.sheets[0], r(s).f0, r(s).c0);
         assert_eq!([shown(&l, "A3"), shown(&l, "B2"), shown(&l, "B8"), shown(&l, "C4"), shown(&l, "G1")], ["5", "Martes", "Lunes", "jul", "Wed"]);
         // Ctrl: a single number counts, the rest is copied, formulas still relative.
         e.fill_copy(&mut l, 0, r("A1"), r("A1:A6")).unwrap();
         e.fill_copy(&mut l, 0, r("D1"), r("D1:D3")).unwrap();
         e.fill_copy(&mut l, 0, r("B1:B2"), r("B1:B5")).unwrap();
         assert_eq!([shown(&l, "A6"), shown(&l, "B5")], ["10", "Lunes"]);
-        assert_eq!(l.hojas[0].formula(2, 3).as_deref(), Some("A3*2"));
+        assert_eq!(l.sheets[0].formula(2, 3).as_deref(), Some("A3*2"));
     }
 }

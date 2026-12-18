@@ -1,438 +1,438 @@
 //! Keyboard dialogs (Tab, Enter, Esc): fields, check boxes, lists, colours and buttons.
 //! Each dialog, in its submodule, says which controls it shows and what it does when they are touched and on accepting.
 use super::*;
-use ::hoja::estilos::Trazo;
+use ::spreadsheet::styles::Stroke;
 use std::collections::HashMap;
 
-mod celda;
-mod condicional;
-mod datos;
-mod formato;
+mod cell;
+mod conditional;
+mod data;
+mod format;
 mod function_wizard;
 mod cell_styles;
-mod grafico;
-mod filtrar;
-mod imagen;
-mod nombres;
-mod paginas;
+mod chart;
+mod filter_values;
+mod image;
+mod names;
+mod pages;
 #[cfg(test)]
-pub(super) use nombres::Hace as HaceNombre;
-mod pegado;
-mod proteger;
-mod validacion;
+pub(super) use names::Cmd as NameOp;
+mod paste;
+mod protect;
+mod validation;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Act {
     /// A click that does nothing: the dialog covers what is behind it.
-    Nada,
-    Marcar(u8),
-    Elegir(u8, u16),
-    Desplegar(u8),
-    Paleta(u8),
+    Nothing,
+    Toggle(u8),
+    Choose(u8, u16),
+    DropDown(u8),
+    Palette(u8),
     Color(u8, Option<u32>),
-    Boton(u8),
-    Aceptar,
-    Cancelar,
+    Button(u8),
+    Accept,
+    Cancel,
     /// Opens a dialog from a menu.
-    Abrir(Abre),
+    Open(Open),
     /// The «Datos» menu of sheets.
-    MenuDatos,
+    DataMenu,
     /// The arrow of the validation list, and the value chosen from it.
-    Lista,
-    Valor(u16),
+    List,
+    Value(u16),
     /// A menu command that does not open a dialog.
-    Hacer(celda::Hace),
-    HacerHoja(datos::HaceHoja),
+    Do(cell::Cmd),
+    DoSheet(data::SheetOp),
     /// The Name Box.
-    Nombre(nombres::Hace),
+    Name(names::Cmd),
     /// RustyCalc tools of `calc_tools`.
     Calc(super::calc_tools::CalcAct),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Abre {
-    Formato,
-    Condicional,
-    NuevaCondicional,
-    Validacion,
-    Grafico,
-    Nota,
-    Enlace,
-    Serie,
-    Ordenar,
-    Duplicados,
-    Columnas,
-    MoverHoja(u16),
-    ColorHoja(u16),
-    MostrarHojas,
+pub(super) enum Open {
+    Format,
+    Conditional,
+    NewConditional,
+    Validation,
+    Chart,
+    Note,
+    Link,
+    Series,
+    Sort,
+    Duplicates,
+    Columns,
+    MoveSheet(u16),
+    SheetColor(u16),
+    ShowSheets,
     /// Protect or unprotect a sheet; `None` is the workbook structure.
-    Proteger(Option<u16>),
-    Desproteger(Option<u16>),
+    Protect(Option<u16>),
+    Unprotect(Option<u16>),
     /// Manage Names.
-    Nombres,
+    Names,
     /// Standard filter on a column; `u16::MAX` is the cursor's.
-    Estandar(u16),
+    Standard(u16),
     /// Scale, fit to pages and print titles of the sheet.
-    ImpresionHoja,
+    SheetPrint,
     FunctionWizard,
     NewCellStyle,
 }
 
 /// What a dialog draws, row by row.
 pub(super) enum Control {
-    Rotulo(String),
+    Label(String),
     /// Grey text that takes the rest of the row.
-    Tenue(String),
-    Campo { id: u8, ancho: f32 },
+    Muted(String),
+    TextField { id: u8, width: f32 },
     /// A field that shows dots instead of what is typed.
-    Clave { id: u8, ancho: f32 },
-    Casilla { id: u8, texto: String, si: bool },
-    Desplegable { id: u8, ancho: f32, opciones: Vec<String>, elegida: usize },
-    Lista { id: u8, ancho: f32, filas: usize, opciones: Vec<String>, elegida: usize },
+    Key { id: u8, width: f32 },
+    Checkbox { id: u8, text: String, on: bool },
+    Dropdown { id: u8, width: f32, options: Vec<String>, selected: usize },
+    List { id: u8, width: f32, rows: usize, options: Vec<String>, selected: usize },
     Color { id: u8, color: Option<u32> },
-    Boton { id: u8, texto: String },
-    Pestanas { id: u8, opciones: Vec<&'static str>, elegida: usize },
-    Muestra(Box<Muestra>),
+    Button { id: u8, text: String },
+    Tabs { id: u8, options: Vec<&'static str>, selected: usize },
+    Preview(Box<Preview>),
     /// Rows inside a column of that width, next to the rest.
-    Columna(f32, Vec<Vec<Control>>),
+    Column(f32, Vec<Vec<Control>>),
 }
 /// Preview of a cell with its format.
 #[derive(Clone, Default)]
-pub(super) struct Muestra {
-    pub ancho: f32,
-    pub alto: f32,
-    pub texto: String,
-    pub fuente: String,
-    pub tam: f32,
-    pub negrita: bool,
-    pub cursiva: bool,
-    pub subrayado: bool,
-    pub tachado: bool,
+pub(super) struct Preview {
+    pub width: f32,
+    pub height: f32,
+    pub text: String,
+    pub font: String,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
     pub color: Option<u32>,
-    pub relleno: Option<u32>,
+    pub fill: Option<u32>,
     /// 0 left, 1 centre, 2 right.
-    pub alin: u8,
+    pub align: u8,
     /// Left, right, top, bottom and the two diagonals.
-    pub bordes: [Option<(Trazo, u32)>; 6],
+    pub borders: [Option<(Stroke, u32)>; 6],
     /// Inner horizontal and vertical, when a range is shown.
-    pub interior: [Option<(Trazo, u32)>; 2],
+    pub interior: [Option<(Stroke, u32)>; 2],
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Tipo {
-    Campo,
-    Casilla,
-    Opciones,
-    Lista,
+enum Kind {
+    TextField,
+    Checkbox,
+    Options,
+    List,
     Color,
-    Boton,
-    Pestanas,
+    Button,
+    Tabs,
 }
 
 /// What is specific to each dialog.
-pub(super) trait Contenido {
-    fn titulo(&self) -> String;
-    fn ancho(&self) -> f32 {
+pub(super) trait Content {
+    fn title(&self) -> String;
+    fn width(&self) -> f32 {
         480.
     }
-    fn filas(&self, d: &Dialogo) -> Vec<Vec<Control>>;
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>>;
     /// Label of the accept button; without it, there is only «Cerrar».
-    fn boton(&self) -> Option<&'static str> {
+    fn button(&self) -> Option<&'static str> {
         Some("Aceptar")
     }
-    fn tocar(&mut self, _app: &mut App, _d: &mut Dialogo, _a: Act) {}
+    fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String>;
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
     /// When it is cancelled, before closing.
-    fn cancelar(&mut self, _app: &mut App, _d: &mut Dialogo) {}
+    fn cancel(&mut self, _app: &mut App, _d: &mut Dialog) {}
     /// What a dialog opened on top of this one returns when it is accepted.
-    fn recibir(&mut self, _app: &mut App, _d: &mut Dialogo, _x: Box<dyn std::any::Any>) {}
+    fn receive(&mut self, _app: &mut App, _d: &mut Dialog, _x: Box<dyn std::any::Any>) {}
 }
 /// Takes the place of the content while the dialog is lent to it.
-struct Vacio;
-impl Contenido for Vacio {
-    fn titulo(&self) -> String {
+struct Empty;
+impl Content for Empty {
+    fn title(&self) -> String {
         String::new()
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         vec![]
     }
-    fn aceptar(&mut self, _: &mut App, _: &mut Dialogo) -> Result<(), String> {
+    fn accept(&mut self, _: &mut App, _: &mut Dialog) -> Result<(), String> {
         Ok(())
     }
 }
 
-pub(super) struct Dialogo {
-    pestana: u64,
-    que: Box<dyn Contenido>,
-    pub campos: HashMap<u8, Campo>,
-    pub foco: u8,
-    pub paleta: Option<u8>,
-    desde: HashMap<u8, usize>,
-    pub nota: Option<String>,
+pub(super) struct Dialog {
+    tab: u64,
+    what: Box<dyn Content>,
+    pub fields: HashMap<u8, TextField>,
+    pub focus: u8,
+    pub palette: Option<u8>,
+    from: HashMap<u8, usize>,
+    pub note: Option<String>,
     /// Controls that take focus, in order, with the current choice and how many options they have.
-    orden: Vec<(u8, Tipo, usize, usize)>,
-    cajas: HashMap<u8, Caja>,
+    order: Vec<(u8, Kind, usize, usize)>,
+    bboxes: HashMap<u8, Rect>,
     /// Dialog that was left to open this one; it comes back when this one closes.
-    anterior: Option<Box<Dialogo>>,
+    previous: Option<Box<Dialog>>,
     /// Requested by a control: open another one on top.
-    pub siguiente: Option<Box<Dialogo>>,
-    pub cerrar: bool,
+    pub next: Option<Box<Dialog>>,
+    pub close: bool,
     /// For the dialog underneath, on accepting.
-    pub devolver: Option<Box<dyn std::any::Any>>,
+    pub returns: Option<Box<dyn std::any::Any>>,
     /// Only there for the one on top: if this one is cancelled, that one closes too.
-    pub solo_encima: bool,
+    pub only_on_top: bool,
 }
 
-pub(super) const COLORES: [u32; 40] = [
+pub(super) const COLORS: [u32; 40] = [
     0x000000, 0x404040, 0x7F7F7F, 0xA6A6A6, 0xD9D9D9, 0xF2F2F2, 0xFFFFFF, 0x1F3864, 0x833C0B, 0x385623, //
     0xC00000, 0xFF0000, 0xFFC000, 0xFFFF00, 0x92D050, 0x00B050, 0x00B0F0, 0x0070C0, 0x002060, 0x7030A0, //
     0xF4B6B6, 0xFAD7AC, 0xFFF2CC, 0xFFFFCC, 0xE2EFDA, 0xC6E0B4, 0xDDEBF7, 0xBDD7EE, 0xD9E1F2, 0xE4DFEC, //
     0xE06666, 0xF6B26B, 0xFFD966, 0xFFF176, 0xA9D08E, 0x63BE7B, 0x9BC2E6, 0x5B9BD5, 0x8EA9DB, 0xB4A7D6,
 ];
-const ALTO: f32 = 28.;
+const HEIGHT: f32 = 28.;
 
-impl Dialogo {
-    pub fn nuevo(pestana: u64, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) -> Dialogo {
-        let campos = campos.into_iter().map(|(i, s)| (i, Campo::nuevo(&s))).collect();
-        let mut d = Dialogo { pestana, que, campos, foco, paleta: None, desde: HashMap::new(), nota: None, orden: vec![], cajas: HashMap::new(), anterior: None, siguiente: None, cerrar: false, devolver: None, solo_encima: false };
-        if let Some(c) = d.campos.get_mut(&foco) {
-            c.todo();
+impl Dialog {
+    pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
+        let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
+        let mut d = Dialog { tab, what, fields, focus, palette: None, from: HashMap::new(), note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false };
+        if let Some(c) = d.fields.get_mut(&focus) {
+            c.all();
         }
         d
     }
     /// Another dialog on top of this one, from the same tab.
-    pub fn encima(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
-        self.siguiente = Some(Box::new(Dialogo::nuevo(self.pestana, que, campos, foco)));
+    pub fn over(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
+        self.next = Some(Box::new(Dialog::new(self.tab, what, fields, focus)));
     }
     /// Lends the dialog to its content.
-    fn con<T>(&mut self, f: impl FnOnce(&mut dyn Contenido, &mut Dialogo) -> T) -> T {
-        let mut q = std::mem::replace(&mut self.que, Box::new(Vacio));
+    fn with_content<T>(&mut self, f: impl FnOnce(&mut dyn Content, &mut Dialog) -> T) -> T {
+        let mut q = std::mem::replace(&mut self.what, Box::new(Empty));
         let r = f(&mut *q, self);
-        self.que = q;
+        self.what = q;
         r
     }
-    pub fn texto(&self, id: u8) -> &str {
-        self.campos.get(&id).map_or("", |c| c.texto.as_str())
+    pub fn text(&self, id: u8) -> &str {
+        self.fields.get(&id).map_or("", |c| c.text.as_str())
     }
-    pub fn poner(&mut self, id: u8, s: &str) {
-        self.campos.insert(id, Campo::nuevo(s));
+    pub fn set(&mut self, id: u8, s: &str) {
+        self.fields.insert(id, TextField::new(s));
     }
 }
 
 /// Number typed in a field, with a comma or a dot.
-pub(super) fn numero(s: &str) -> Option<f64> {
+pub(super) fn number(s: &str) -> Option<f64> {
     s.trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite())
 }
 
 impl App {
     /// Own entries of the cell menu.
-    pub(super) fn opciones_celda(&mut self, v: &mut Vec<barra::Opcion>) {
+    pub(super) fn cell_options(&mut self, v: &mut Vec<bar::Choice>) {
         // The rest is in the «Datos» menu: this one must not run off the screen.
-        v.push(raya());
-        self.opciones_nota(v);
-        v.push(raya());
+        v.push(rule());
+        self.note_options(v);
+        v.push(rule());
     }
     /// «Datos» menu of the bar: what works on ranges and whole sheets.
-    fn menu_datos(&mut self) {
-        let Some(c) = self.zonas.iter().find(|z| z.1 == Accion::Dialogo(Act::MenuDatos)).map(|z| z.0) else { return };
-        let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        let mut v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional)), op("Validación de datos…", "", abre(Abre::Validacion))];
-        self.opciones_datos(&mut v);
-        v.extend(self.entradas_datos());
-        self.abrir_menu(c[0], c[1] + c[3] + 1., v);
+    fn data_menu(&mut self) {
+        let Some(c) = self.areas.iter().find(|z| z.1 == Action::Dialog(Act::DataMenu)).map(|z| z.0) else { return };
+        let opener = |a: Open| Action::Dialog(Act::Open(a));
+        let mut v = vec![op("Formato de celdas…", "Ctrl+1", opener(Open::Format)), op("Formato condicional…", "", opener(Open::Conditional)), op("Nueva regla condicional…", "", opener(Open::NewConditional)), op("Validación de datos…", "", opener(Open::Validation))];
+        self.data_options(&mut v);
+        v.extend(self.data_entries());
+        self.open_menu(c[0], c[1] + c[3] + 1., v);
     }
-    pub(super) fn abrir_dialogo(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
-        let Some(p) = self.pestanas.get(self.actual) else { return };
+    pub(super) fn open_dialog(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
+        let Some(p) = self.tabs.get(self.current) else { return };
         self.menu = None;
-        self.dialogo = Some(Dialogo::nuevo(p.id, que, campos, foco));
+        self.dialog = Some(Dialog::new(p.id, what, fields, focus));
     }
     /// Closes the one on top; if it came from another, goes back to it with whatever it returns.
-    pub(super) fn cerrar_dialogo(&mut self) {
-        let Some(mut d) = self.dialogo.take() else { return };
-        if let Some(mut a) = d.anterior.take() {
-            let x = d.devolver.take();
-            let hubo = x.is_some();
+    pub(super) fn close_dialog(&mut self) {
+        let Some(mut d) = self.dialog.take() else { return };
+        if let Some(mut a) = d.previous.take() {
+            let x = d.returns.take();
+            let had = x.is_some();
             if let Some(x) = x {
-                a.con(|q, a| q.recibir(self, a, x));
+                a.with_content(|q, a| q.receive(self, a, x));
             }
-            let cerrar = a.cerrar || a.solo_encima && !hubo;
-            self.dialogo = Some(*a);
-            if cerrar {
-                self.cerrar_dialogo();
+            let close = a.close || a.only_on_top && !had;
+            self.dialog = Some(*a);
+            if close {
+                self.close_dialog();
             }
         }
     }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
-    fn aceptar_dialogo(&mut self) {
-        let Some(mut d) = self.dialogo.take() else { return };
-        let aqui = self.pestanas.get(self.actual).map(|p| p.id);
-        if aqui != Some(d.pestana) {
+    fn accept_dialog(&mut self) {
+        let Some(mut d) = self.dialog.take() else { return };
+        let here = self.tabs.get(self.current).map(|p| p.id);
+        if here != Some(d.tab) {
             return;
         }
-        d.nota = None;
-        let r = d.con(|q, d| q.aceptar(self, d));
+        d.note = None;
+        let r = d.with_content(|q, d| q.accept(self, d));
         match r {
             Ok(()) => {
-                self.dialogo = Some(d);
-                self.cerrar_dialogo();
+                self.dialog = Some(d);
+                self.close_dialog();
             }
             Err(e) => {
-                d.nota = Some(e);
-                self.dialogo = Some(d);
+                d.note = Some(e);
+                self.dialog = Some(d);
             }
         }
     }
-    pub(super) fn tocar_dialogo(&mut self, a: Act) {
+    pub(super) fn dialog_action(&mut self, a: Act) {
         match a {
-            Act::MenuDatos => return self.menu_datos(),
-            Act::Lista => return self.desplegar_lista(),
-            Act::Valor(k) => return self.elegir_de_lista(k),
-            Act::Hacer(h) => return self.hacer_celda(h),
-            Act::HacerHoja(h) => return self.hacer_hoja(h),
-            Act::Nombre(h) => return self.hacer_nombre(h),
+            Act::DataMenu => return self.data_menu(),
+            Act::List => return self.drop_down_list(),
+            Act::Value(k) => return self.choose_from_list(k),
+            Act::Do(h) => return self.cell_op(h),
+            Act::DoSheet(h) => return self.sheet_op(h),
+            Act::Name(h) => return self.name_op(h),
             Act::Calc(a) => return self.calc_act(a),
             _ => {}
         }
-        if let Act::Abrir(x) = a {
+        if let Act::Open(x) = a {
             match x {
-                Abre::Formato => self.abrir_formato(),
-                Abre::Condicional => self.abrir_condicional(false),
-                Abre::NuevaCondicional => self.abrir_condicional(true),
-                Abre::Validacion => self.abrir_validacion(),
-                Abre::Grafico => self.abrir_grafico(),
-                Abre::Nota => self.abrir_nota(),
-                Abre::Enlace => self.abrir_enlace(),
-                Abre::Proteger(i) => self.abrir_proteger(i, true),
-                Abre::Desproteger(i) => self.abrir_proteger(i, false),
-                Abre::Nombres => self.abrir_nombres(),
-                Abre::Estandar(c) => self.abrir_estandar(c),
-                Abre::ImpresionHoja => self.abrir_impresion_hoja(),
-                Abre::FunctionWizard => self.open_function_wizard(),
-                Abre::NewCellStyle => self.open_new_cell_style(),
-                x => self.abrir_datos(x),
+                Open::Format => self.open_format(),
+                Open::Conditional => self.open_conditional(false),
+                Open::NewConditional => self.open_conditional(true),
+                Open::Validation => self.open_validation(),
+                Open::Chart => self.open_chart(),
+                Open::Note => self.open_note(),
+                Open::Link => self.open_link(),
+                Open::Protect(i) => self.open_protect(i, true),
+                Open::Unprotect(i) => self.open_protect(i, false),
+                Open::Names => self.open_names(),
+                Open::Standard(c) => self.open_standard_filter(c),
+                Open::SheetPrint => self.open_sheet_print(),
+                Open::FunctionWizard => self.open_function_wizard(),
+                Open::NewCellStyle => self.open_new_cell_style(),
+                x => self.open_data(x),
             }
             return;
         }
-        let Some(mut d) = self.dialogo.take() else { return };
+        let Some(mut d) = self.dialog.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) | Act::Nombre(_) | Act::Calc(_) => {}
-            Act::Aceptar => {
-                self.dialogo = Some(d);
-                return self.aceptar_dialogo();
+            Act::Nothing | Act::Open(_) | Act::DataMenu | Act::List | Act::Value(_) | Act::Do(_) | Act::DoSheet(_) | Act::Name(_) | Act::Calc(_) => {}
+            Act::Accept => {
+                self.dialog = Some(d);
+                return self.accept_dialog();
             }
-            Act::Cancelar => {
-                if d.paleta.take().is_some() {
-                    self.dialogo = Some(d);
+            Act::Cancel => {
+                if d.palette.take().is_some() {
+                    self.dialog = Some(d);
                     return;
                 }
-                d.con(|q, d| q.cancelar(self, d));
-                self.dialogo = Some(d);
-                return self.cerrar_dialogo();
+                d.with_content(|q, d| q.cancel(self, d));
+                self.dialog = Some(d);
+                return self.close_dialog();
             }
-            Act::Paleta(i) => {
-                d.paleta = if d.paleta == Some(i) { None } else { Some(i) };
-                d.foco = i;
+            Act::Palette(i) => {
+                d.palette = if d.palette == Some(i) { None } else { Some(i) };
+                d.focus = i;
             }
-            Act::Desplegar(i) => {
-                d.foco = i;
-                let filas = d.que.filas(&d);
-                let ops = filas.iter().flatten().find_map(|c| match c {
-                    Control::Desplegable { id, opciones, .. } if *id == i => Some(opciones.clone()),
+            Act::DropDown(i) => {
+                d.focus = i;
+                let rows = d.what.rows(&d);
+                let ops = rows.iter().flatten().find_map(|c| match c {
+                    Control::Dropdown { id, options, .. } if *id == i => Some(options.clone()),
                     _ => None,
                 });
-                if let (Some(v), Some(c)) = (ops, d.cajas.get(&i).copied()) {
-                    let v = v.into_iter().enumerate().map(|(k, s)| op(s, "", Accion::Dialogo(Act::Elegir(i, k as u16)))).collect();
-                    self.dialogo = Some(d);
+                if let (Some(v), Some(c)) = (ops, d.bboxes.get(&i).copied()) {
+                    let v = v.into_iter().enumerate().map(|(k, s)| op(s, "", Action::Dialog(Act::Choose(i, k as u16)))).collect();
+                    self.dialog = Some(d);
                     let (x, y) = (c[0], c[1] + c[3] + 1.);
-                    self.abrir_menu(x, y, v);
+                    self.open_menu(x, y, v);
                     return;
                 }
             }
-            Act::Marcar(i) | Act::Elegir(i, _) | Act::Color(i, _) | Act::Boton(i) => {
-                d.foco = i;
-                d.paleta = None;
-                d.nota = None;
-                d.con(|q, d| q.tocar(self, d, a));
+            Act::Toggle(i) | Act::Choose(i, _) | Act::Color(i, _) | Act::Button(i) => {
+                d.focus = i;
+                d.palette = None;
+                d.note = None;
+                d.with_content(|q, d| q.touch(self, d, a));
             }
         }
-        if d.cerrar {
-            self.dialogo = Some(d);
-            return self.cerrar_dialogo();
+        if d.close {
+            self.dialog = Some(d);
+            return self.close_dialog();
         }
-        match d.siguiente.take() {
+        match d.next.take() {
             Some(mut s) => {
-                s.anterior = Some(Box::new(d));
-                self.dialogo = Some(*s);
+                s.previous = Some(Box::new(d));
+                self.dialog = Some(*s);
             }
-            None => self.dialogo = Some(d),
+            None => self.dialog = Some(d),
         }
     }
-    pub(super) fn tecla_dialogo(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
-        let d = self.dialogo.as_mut()?;
-        if d.paleta.is_some() {
-            if k == Tecla::Esc {
-                d.paleta = None;
+    pub(super) fn dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let d = self.dialog.as_mut()?;
+        if d.palette.is_some() {
+            if k == Key::Esc {
+                d.palette = None;
             }
             return None;
         }
-        let foco = d.orden.iter().find(|x| x.0 == d.foco).copied();
-        let tipo = foco.map(|x| x.1);
-        let elegir = |d: i64| foco.map(|(id, _, e, n)| Act::Elegir(id, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as u16));
+        let focus = d.order.iter().find(|x| x.0 == d.focus).copied();
+        let kind = focus.map(|x| x.1);
+        let choose = |d: i64| focus.map(|(id, _, e, n)| Act::Choose(id, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as u16));
         let a = match k {
-            Tecla::Esc => Some(Act::Cancelar),
-            Tecla::Tab if !d.orden.is_empty() => {
-                let n = d.orden.len() as i64;
-                let i = d.orden.iter().position(|x| x.0 == d.foco).map_or(-1, |i| i as i64);
-                let j = (i + if m.mayus { -1 } else { 1 }).rem_euclid(n) as usize;
-                d.foco = d.orden[j].0;
-                if let Some(c) = d.campos.get_mut(&d.foco).filter(|_| d.orden[j].1 == Tipo::Campo) {
-                    c.todo();
+            Key::Esc => Some(Act::Cancel),
+            Key::Tab if !d.order.is_empty() => {
+                let n = d.order.len() as i64;
+                let i = d.order.iter().position(|x| x.0 == d.focus).map_or(-1, |i| i as i64);
+                let j = (i + if m.shift { -1 } else { 1 }).rem_euclid(n) as usize;
+                d.focus = d.order[j].0;
+                if let Some(c) = d.fields.get_mut(&d.focus).filter(|_| d.order[j].1 == Kind::TextField) {
+                    c.all();
                 }
                 None
             }
-            Tecla::Intro if tipo == Some(Tipo::Boton) => foco.map(|f| Act::Boton(f.0)),
-            Tecla::Intro => Some(Act::Aceptar),
-            Tecla::Letra(' ') if !m.ctrl => match foco {
-                Some((id, Tipo::Casilla, ..)) => Some(Act::Marcar(id)),
-                Some((id, Tipo::Boton, ..)) => Some(Act::Boton(id)),
-                Some((id, Tipo::Color, ..)) => Some(Act::Paleta(id)),
-                Some((id, Tipo::Opciones, ..)) => Some(Act::Desplegar(id)),
-                Some((id, Tipo::Campo, ..)) => {
-                    d.campos.entry(id).or_default().tecla(k, m, texto);
+            Key::Enter if kind == Some(Kind::Button) => focus.map(|f| Act::Button(f.0)),
+            Key::Enter => Some(Act::Accept),
+            Key::Char(' ') if !m.ctrl => match focus {
+                Some((id, Kind::Checkbox, ..)) => Some(Act::Toggle(id)),
+                Some((id, Kind::Button, ..)) => Some(Act::Button(id)),
+                Some((id, Kind::Color, ..)) => Some(Act::Palette(id)),
+                Some((id, Kind::Options, ..)) => Some(Act::DropDown(id)),
+                Some((id, Kind::TextField, ..)) => {
+                    d.fields.entry(id).or_default().key(k, m, text);
                     None
                 }
                 _ => None,
             },
-            Tecla::Arr | Tecla::Aba if matches!(tipo, Some(Tipo::Opciones | Tipo::Lista)) => elegir(if k == Tecla::Arr { -1 } else { 1 }),
-            Tecla::Izq | Tecla::Der if tipo == Some(Tipo::Pestanas) => elegir(if k == Tecla::Izq { -1 } else { 1 }),
-            Tecla::Letra('v') if m.ctrl => return Some(Orden2::Pegar),
+            Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
+            Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                if let Some((id, Tipo::Campo, ..)) = foco {
-                    d.campos.entry(id).or_default().tecla(k, m, texto);
+                if let Some((id, Kind::TextField, ..)) = focus {
+                    d.fields.entry(id).or_default().key(k, m, text);
                 }
                 None
             }
         };
         if let Some(a) = a {
-            self.tocar_dialogo(a);
+            self.dialog_action(a);
         }
         None
     }
     /// Pastes into the field that has focus.
-    pub(super) fn pegar_dialogo(&mut self, s: &str) {
-        let Some(d) = self.dialogo.as_mut() else { return };
-        if d.orden.iter().any(|x| x.0 == d.foco && x.1 == Tipo::Campo) {
+    pub(super) fn paste_dialog(&mut self, s: &str) {
+        let Some(d) = self.dialog.as_mut() else { return };
+        if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
             let s: String = s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
-            d.campos.entry(d.foco).or_default().insertar(&s);
+            d.fields.entry(d.focus).or_default().insert(&s);
         }
     }
-    pub(super) fn rodar_dialogo(&mut self, dy: f64) {
-        let raton = self.raton;
-        let Some(d) = self.dialogo.as_mut() else { return };
-        let listas: Vec<u8> = d.orden.iter().filter(|x| x.1 == Tipo::Lista).map(|x| x.0).collect();
-        for id in listas {
-            if d.cajas.get(&id).is_some_and(|c| dentro(*c, raton.0, raton.1)) {
-                let v = d.desde.entry(id).or_default();
+    pub(super) fn dialog_wheel(&mut self, dy: f64) {
+        let mouse = self.mouse;
+        let Some(d) = self.dialog.as_mut() else { return };
+        let lists: Vec<u8> = d.order.iter().filter(|x| x.1 == Kind::List).map(|x| x.0).collect();
+        for id in lists {
+            if d.bboxes.get(&id).is_some_and(|c| inside(*c, mouse.0, mouse.1)) {
+                let v = d.from.entry(id).or_default();
                 *v = (*v as i64 + dy.signum() as i64 * 3).max(0) as usize;
             }
         }
@@ -440,304 +440,304 @@ impl App {
 
     // ---------- Drawing ----------
 
-    fn alto_control(c: &Control) -> f32 {
+    fn control_height(c: &Control) -> f32 {
         match c {
-            Control::Lista { filas, .. } => *filas as f32 * 22. + 4.,
-            Control::Muestra(m) => m.alto,
-            Control::Tenue(_) => 20.,
-            Control::Pestanas { .. } => 30.,
-            Control::Columna(_, v) => v.iter().map(Self::alto_fila).sum::<f32>() - 8.,
-            _ => ALTO,
+            Control::List { rows, .. } => *rows as f32 * 22. + 4.,
+            Control::Preview(m) => m.height,
+            Control::Muted(_) => 20.,
+            Control::Tabs { .. } => 30.,
+            Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
+            _ => HEIGHT,
         }
     }
-    fn alto_fila(f: &Vec<Control>) -> f32 {
-        f.iter().map(Self::alto_control).fold(0f32, f32::max) + 8.
+    fn row_height(f: &Vec<Control>) -> f32 {
+        f.iter().map(Self::control_height).fold(0f32, f32::max) + 8.
     }
-    pub(super) fn pintar_dialogo(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(mut d) = self.dialogo.take() else { return };
-        let filas = d.que.filas(&d);
-        let w = d.que.ancho().min(aw - 8.).max(200.);
-        let cuerpo: f32 = filas.iter().map(Self::alto_fila).sum();
-        let h = 46. + cuerpo + if d.nota.is_some() { 24. } else { 0. } + 50.;
+    pub(super) fn paint_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(mut d) = self.dialog.take() else { return };
+        let rows = d.what.rows(&d);
+        let w = d.what.width().min(aw - 8.).max(200.);
+        let body: f32 = rows.iter().map(Self::row_height).sum();
+        let h = 46. + body + if d.note.is_some() { 24. } else { 0. } + 50.;
         // Fixed top: it does not jump when the page changes.
         let (x, y) = (((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.));
-        self.zonas.push(([0., 0., aw, ah], Accion::Dialogo(Act::Nada)));
-        o.push(Orden::Velo { x: 0., y: 0., w: aw, h: ah, color: 0, alfa: 0.12 });
-        o.push(Orden::Velo { x: x + 2., y: y + 3., w, h, color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x, y, w, h, color: t.barra });
-        o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
-        self.rotulo(o, &d.que.titulo(), x + 16., y + 22., 16., t.texto, false);
-        d.orden.clear();
-        d.cajas.clear();
-        let yy = self.filas_dialogo(o, &mut d, filas, x + 16., y + 46., [x, w], t);
-        if let Some(n) = &d.nota {
-            self.recortado(o, n, x + 16., yy + 10., w - 32., TAM, 0xC0392B);
+        self.areas.push(([0., 0., aw, ah], Action::Dialog(Act::Nothing)));
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.12 });
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w, h, color: t.bar });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+        self.label(o, &d.what.title(), x + 16., y + 22., 16., t.text, false);
+        d.order.clear();
+        d.bboxes.clear();
+        let yy = self.dialog_rows(o, &mut d, rows, x + 16., y + 46., [x, w], t);
+        if let Some(n) = &d.note {
+            self.clipped(o, n, x + 16., yy + 10., w - 32., SIZE, 0xC0392B);
         }
         // Buttons at the bottom right: the first one is the accept button.
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
-        let botones: Vec<(&str, Act)> = match d.que.boton() {
-            Some(s) => vec![(s, Act::Aceptar), ("Cancelar", Act::Cancelar)],
-            None => vec![("Cerrar", Act::Cancelar)],
+        let buttons: Vec<(&str, Act)> = match d.what.button() {
+            Some(s) => vec![(s, Act::Accept), ("Cancelar", Act::Cancel)],
+            None => vec![("Cerrar", Act::Cancel)],
         };
-        for (i, (s, a)) in botones.iter().enumerate().rev() {
-            let bw = self.ancho(s, TAM, false) + 32.;
+        for (i, (s, a)) in buttons.iter().enumerate().rev() {
+            let bw = self.width(s, SIZE, false) + 32.;
             bx -= bw;
             let c = [bx, yb, bw, 30.];
-            let encima = dentro(c, self.raton.0, self.raton.1);
-            let color = if i == 0 { t.acento } else if encima { t.encima } else { t.campo };
-            o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
-            o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if encima { t.texto } else { t.linea }));
-            self.rotulo(o, s, bx + bw / 2., yb + 15., TAM, if i == 0 { 0xFFFFFF } else { t.texto }, true);
-            self.zonas.push((c, Accion::Dialogo(*a)));
+            let over = inside(c, self.mouse.0, self.mouse.1);
+            let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
+            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if over { t.text } else { t.line }));
+            self.label(o, s, bx + bw / 2., yb + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
+            self.areas.push((c, Action::Dialog(*a)));
             bx -= 8.;
         }
-        if let Some((id, c)) = d.paleta.and_then(|i| d.cajas.get(&i).map(|c| (i, *c))) {
-            self.zonas.push(([x, y, w, h], Accion::Dialogo(Act::Paleta(id))));
+        if let Some((id, c)) = d.palette.and_then(|i| d.bboxes.get(&i).map(|c| (i, *c))) {
+            self.areas.push(([x, y, w, h], Action::Dialog(Act::Palette(id))));
             let q = [c[0].min(x + w - 238.), c[1] + c[3] + 2., 234., 4. * 22. + 44.];
-            o.push(Orden::Velo { x: q[0] + 2., y: q[1] + 3., w: q[2], h: q[3], color: 0, alfa: 0.18 });
-            o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.barra });
-            o.extend(dibujo::marco(q[0], q[1], q[2], q[3], 1., t.linea));
-            self.boton(o, "Sin color", q[0] + 5., q[1] + 5., 26., Accion::Dialogo(Act::Color(id, None)), t);
-            for (i, k) in COLORES.iter().enumerate() {
+            o.push(Command::Overlay { x: q[0] + 2., y: q[1] + 3., w: q[2], h: q[3], color: 0, alpha: 0.18 });
+            o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.bar });
+            o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
+            self.button(o, "Sin color", q[0] + 5., q[1] + 5., 26., Action::Dialog(Act::Color(id, None)), t);
+            for (i, k) in COLORS.iter().enumerate() {
                 let s = [q[0] + 8. + (i % 10) as f32 * 22., q[1] + 36. + (i / 10) as f32 * 22., 19., 19.];
-                o.push(Orden::Rect { x: s[0], y: s[1], w: s[2], h: s[3], color: *k });
-                let encima = dentro(s, self.raton.0, self.raton.1);
-                o.extend(dibujo::marco(s[0], s[1], s[2], s[3], if encima { 2. } else { 1. }, if encima { t.acento } else { t.linea }));
-                self.zonas.push((s, Accion::Dialogo(Act::Color(id, Some(*k)))));
+                o.push(Command::Rect { x: s[0], y: s[1], w: s[2], h: s[3], color: *k });
+                let over = inside(s, self.mouse.0, self.mouse.1);
+                o.extend(render::frame(s[0], s[1], s[2], s[3], if over { 2. } else { 1. }, if over { t.accent } else { t.line }));
+                self.areas.push((s, Action::Dialog(Act::Color(id, Some(*k)))));
             }
         }
-        self.dialogo = Some(d);
+        self.dialog = Some(d);
     }
     /// Draws rows of controls from (x, y). Returns where they end.
-    fn filas_dialogo(&mut self, o: &mut Vec<Orden>, d: &mut Dialogo, filas: Vec<Vec<Control>>, x0: f32, mut yy: f32, marco: [f32; 2], t: &Tema) -> f32 {
-        for fila in filas {
-            let hf = Self::alto_fila(&fila);
+    fn dialog_rows(&mut self, o: &mut Vec<Command>, d: &mut Dialog, rows: Vec<Vec<Control>>, x0: f32, mut yy: f32, frame: [f32; 2], t: &Theme) -> f32 {
+        for row in rows {
+            let hf = Self::row_height(&row);
             let mut xx = x0;
-            for c in fila {
-                xx += self.control(o, d, c, xx, yy, marco, t);
+            for c in row {
+                xx += self.control(o, d, c, xx, yy, frame, t);
             }
             yy += hf;
         }
         yy
     }
     /// Draws one control and returns how far it advances to the right.
-    fn control(&mut self, o: &mut Vec<Orden>, d: &mut Dialogo, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Tema) -> f32 {
-        let ch = Self::alto_control(&c);
+    fn control(&mut self, o: &mut Vec<Command>, d: &mut Dialog, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Theme) -> f32 {
+        let ch = Self::control_height(&c);
         match c {
-            Control::Rotulo(s) => self.rotulo(o, &s, xx, yy + ch / 2., TAM, t.texto, false) + 8.,
-            Control::Tenue(s) => {
-                self.recortado(o, &s, xx, yy + 10., (x + w - xx - 16.).max(10.), 13., t.tenue);
+            Control::Label(s) => self.label(o, &s, xx, yy + ch / 2., SIZE, t.text, false) + 8.,
+            Control::Muted(s) => {
+                self.clipped(o, &s, xx, yy + 10., (x + w - xx - 16.).max(10.), 13., t.muted);
                 0.
             }
-            Control::Columna(a, v) => {
-                self.filas_dialogo(o, d, v, xx, yy, [x, w], t);
+            Control::Column(a, v) => {
+                self.dialog_rows(o, d, v, xx, yy, [x, w], t);
                 a
             }
-            Control::Campo { id, ancho } => {
-                let c = [xx, yy, ancho, ch];
-                let foco = d.foco == id;
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
-                let campo = d.campos.get(&id).cloned().unwrap_or_default();
-                let caja = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
-                if foco {
-                    let cara = self.fuentes.buscar("Carlito", false, false);
-                    let e = self.pintar_campo(o, &campo, caja, &cara, TAM, t.texto, t);
-                    self.escritos.push((Cual::Dialogo(id), e));
+            Control::TextField { id, width } => {
+                let c = [xx, yy, width, ch];
+                let focus = d.focus == id;
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                let field = d.fields.get(&id).cloned().unwrap_or_default();
+                let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
+                if focus {
+                    let face = self.fonts.find("Carlito", false, false);
+                    let e = self.paint_field(o, &field, bbox, &face, SIZE, t.text, t);
+                    self.drawn_fields.push((FieldId::Dialog(id), e));
                 } else {
-                    self.recortado_crudo(o, &campo.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
+                    self.raw_clipped(o, &field.text, bbox[0], c[1] + ch / 2., bbox[2], SIZE, t.text);
                 }
-                self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
-                d.orden.push((id, Tipo::Campo, 0, 0));
-                d.cajas.insert(id, c);
-                ancho + 8.
+                self.areas.push((c, Action::TextField(FieldId::Dialog(id))));
+                d.order.push((id, Kind::TextField, 0, 0));
+                d.bboxes.insert(id, c);
+                width + 8.
             }
-            Control::Clave { id, ancho } => {
-                let c = [xx, yy, ancho, ch];
-                let foco = d.foco == id;
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
-                let campo = d.campos.get(&id).cloned().unwrap_or_default();
+            Control::Key { id, width } => {
+                let c = [xx, yy, width, ch];
+                let focus = d.focus == id;
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                let field = d.fields.get(&id).cloned().unwrap_or_default();
                 // Dots, one per character; the cursor keeps its place among them.
-                let puntos = |i: usize| campo.texto.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
-                let oculto = Campo { texto: "•".repeat(campo.texto.chars().count()), cur: puntos(campo.cur), ancla: puntos(campo.ancla) };
-                let caja = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
-                if foco {
-                    let cara = self.fuentes.buscar("Carlito", false, false);
-                    // Not in `escritos`: a click places no cursor in the hidden text.
-                    self.pintar_campo(o, &oculto, caja, &cara, TAM, t.texto, t);
+                let points = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
+                let hidden = TextField { text: "•".repeat(field.text.chars().count()), cur: points(field.cur), anchor: points(field.anchor) };
+                let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
+                if focus {
+                    let face = self.fonts.find("Carlito", false, false);
+                    // Not in `drawn_fields`: a click places no cursor in the hidden text.
+                    self.paint_field(o, &hidden, bbox, &face, SIZE, t.text, t);
                 } else {
-                    self.recortado_crudo(o, &oculto.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
+                    self.raw_clipped(o, &hidden.text, bbox[0], c[1] + ch / 2., bbox[2], SIZE, t.text);
                 }
-                self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
-                d.orden.push((id, Tipo::Campo, 0, 0));
-                d.cajas.insert(id, c);
-                ancho + 8.
+                self.areas.push((c, Action::TextField(FieldId::Dialog(id))));
+                d.order.push((id, Kind::TextField, 0, 0));
+                d.bboxes.insert(id, c);
+                width + 8.
             }
-            Control::Casilla { id, texto, si } => {
+            Control::Checkbox { id, text, on } => {
                 let q = [xx, yy + (ch - 14.) / 2., 14., 14.];
-                self.pintar_marca(o, q, si, t);
-                let tw = self.rotulo(o, &texto, xx + 22., yy + ch / 2., TAM, t.texto, false);
+                self.paint_check(o, q, on, t);
+                let tw = self.label(o, &text, xx + 22., yy + ch / 2., SIZE, t.text, false);
                 let c = [xx - 3., yy + 2., tw + 28., ch - 4.];
-                if d.foco == id {
-                    o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., t.acento));
+                if d.focus == id {
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
                 }
-                self.zonas.push((c, Accion::Dialogo(Act::Marcar(id))));
-                d.orden.push((id, Tipo::Casilla, si as usize, 2));
-                d.cajas.insert(id, c);
+                self.areas.push((c, Action::Dialog(Act::Toggle(id))));
+                d.order.push((id, Kind::Checkbox, on as usize, 2));
+                d.bboxes.insert(id, c);
                 tw + 36.
             }
-            Control::Desplegable { id, ancho, opciones, elegida } => {
-                let c = [xx, yy, ancho, ch];
-                let encima = dentro(c, self.raton.0, self.raton.1);
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if encima { t.encima } else { t.campo } });
-                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if d.foco == id { t.acento } else { t.linea }));
-                let s = opciones.get(elegida).cloned().unwrap_or_default();
-                self.recortado(o, &s, xx + 8., yy + ch / 2., ancho - 28., TAM, t.texto);
-                flecha(o, xx + ancho - 12., yy + ch / 2., t.tenue);
-                self.zonas.push((c, Accion::Dialogo(Act::Desplegar(id))));
-                d.orden.push((id, Tipo::Opciones, elegida, opciones.len()));
-                d.cajas.insert(id, c);
-                ancho + 8.
+            Control::Dropdown { id, width, options, selected } => {
+                let c = [xx, yy, width, ch];
+                let over = inside(c, self.mouse.0, self.mouse.1);
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
+                let s = options.get(selected).cloned().unwrap_or_default();
+                self.clipped(o, &s, xx + 8., yy + ch / 2., width - 28., SIZE, t.text);
+                arrow(o, xx + width - 12., yy + ch / 2., t.muted);
+                self.areas.push((c, Action::Dialog(Act::DropDown(id))));
+                d.order.push((id, Kind::Options, selected, options.len()));
+                d.bboxes.insert(id, c);
+                width + 8.
             }
-            Control::Lista { id, ancho, filas, opciones, elegida } => {
-                let c = [xx, yy, ancho, ch];
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if d.foco == id { t.acento } else { t.linea }));
-                let n = opciones.len();
-                let max = n.saturating_sub(filas);
-                let mut desde = d.desde.get(&id).copied().unwrap_or(0).min(max);
-                if d.foco == id || !d.desde.contains_key(&id) {
-                    if elegida < desde {
-                        desde = elegida;
-                    } else if elegida >= desde + filas {
-                        desde = elegida + 1 - filas;
+            Control::List { id, width, rows, options, selected } => {
+                let c = [xx, yy, width, ch];
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
+                let n = options.len();
+                let max = n.saturating_sub(rows);
+                let mut from = d.from.get(&id).copied().unwrap_or(0).min(max);
+                if d.focus == id || !d.from.contains_key(&id) {
+                    if selected < from {
+                        from = selected;
+                    } else if selected >= from + rows {
+                        from = selected + 1 - rows;
                     }
                 }
-                d.desde.insert(id, desde);
-                for (k, s) in opciones.iter().enumerate().skip(desde).take(filas) {
-                    let q = [xx + 2., yy + 2. + (k - desde) as f32 * 22., ancho - 4., 22.];
-                    if k == elegida {
-                        o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.cabecera_activa });
-                    } else if dentro(q, self.raton.0, self.raton.1) {
-                        o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.encima });
+                d.from.insert(id, from);
+                for (k, s) in options.iter().enumerate().skip(from).take(rows) {
+                    let q = [xx + 2., yy + 2. + (k - from) as f32 * 22., width - 4., 22.];
+                    if k == selected {
+                        o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.active_header });
+                    } else if inside(q, self.mouse.0, self.mouse.1) {
+                        o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.over });
                     }
-                    self.recortado(o, s, q[0] + 6., q[1] + 11., q[2] - 14., TAM, t.texto);
-                    self.zonas.push((q, Accion::Dialogo(Act::Elegir(id, k as u16))));
+                    self.clipped(o, s, q[0] + 6., q[1] + 11., q[2] - 14., SIZE, t.text);
+                    self.areas.push((q, Action::Dialog(Act::Choose(id, k as u16))));
                 }
-                if n > filas {
-                    let g = (c[3] * filas as f32 / n as f32).max(12.);
-                    let p = (c[3] - g) * desde as f32 / max.max(1) as f32;
-                    o.push(Orden::Rect { x: c[0] + c[2] - 5., y: c[1] + p, w: 3., h: g, color: t.tenue });
+                if n > rows {
+                    let g = (c[3] * rows as f32 / n as f32).max(12.);
+                    let p = (c[3] - g) * from as f32 / max.max(1) as f32;
+                    o.push(Command::Rect { x: c[0] + c[2] - 5., y: c[1] + p, w: 3., h: g, color: t.muted });
                 }
-                d.orden.push((id, Tipo::Lista, elegida, n));
-                d.cajas.insert(id, c);
-                ancho + 8.
+                d.order.push((id, Kind::List, selected, n));
+                d.bboxes.insert(id, c);
+                width + 8.
             }
             Control::Color { id, color } => {
                 let c = [xx, yy, 64., ch];
-                let encima = dentro(c, self.raton.0, self.raton.1);
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if encima { t.encima } else { t.campo } });
-                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if d.foco == id { t.acento } else { t.linea }));
+                let over = inside(c, self.mouse.0, self.mouse.1);
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
                 let q = [xx + 6., yy + 6., 32., ch - 12.];
                 match color {
-                    Some(k) => o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: k }),
-                    None => o.push(Orden::Linea { x0: q[0], y0: q[1] + q[3], x1: q[0] + q[2], y1: q[1], grosor: 1.2, color: 0xD03030, patron: dibujo::Patron::Continuo }),
+                    Some(k) => o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: k }),
+                    None => o.push(Command::Line { x0: q[0], y0: q[1] + q[3], x1: q[0] + q[2], y1: q[1], thickness: 1.2, color: 0xD03030, dash: render::Dash::Solid }),
                 }
-                o.extend(dibujo::marco(q[0], q[1], q[2], q[3], 1., t.linea));
-                flecha(o, xx + 52., yy + ch / 2., t.tenue);
-                self.zonas.push((c, Accion::Dialogo(Act::Paleta(id))));
-                d.orden.push((id, Tipo::Color, 0, 0));
-                d.cajas.insert(id, c);
+                o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
+                arrow(o, xx + 52., yy + ch / 2., t.muted);
+                self.areas.push((c, Action::Dialog(Act::Palette(id))));
+                d.order.push((id, Kind::Color, 0, 0));
+                d.bboxes.insert(id, c);
                 72.
             }
-            Control::Boton { id, texto } => {
-                let bw = self.ancho(&texto, TAM, false) + 20.;
+            Control::Button { id, text } => {
+                let bw = self.width(&text, SIZE, false) + 20.;
                 let c = [xx, yy, bw, ch];
-                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if d.foco == id { t.acento } else { t.linea }));
-                self.boton(o, &texto, xx, yy, ch, Accion::Dialogo(Act::Boton(id)), t);
-                d.orden.push((id, Tipo::Boton, 0, 0));
-                d.cajas.insert(id, c);
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if d.focus == id { t.accent } else { t.line }));
+                self.button(o, &text, xx, yy, ch, Action::Dialog(Act::Button(id)), t);
+                d.order.push((id, Kind::Button, 0, 0));
+                d.bboxes.insert(id, c);
                 bw + 8.
             }
-            Control::Pestanas { id, opciones, elegida } => {
-                let n = opciones.len();
+            Control::Tabs { id, options, selected } => {
+                let n = options.len();
                 let mut px = xx;
-                for (k, s) in opciones.iter().enumerate() {
-                    let tw = self.ancho(s, TAM, false) + 22.;
+                for (k, s) in options.iter().enumerate() {
+                    let tw = self.width(s, SIZE, false) + 22.;
                     let c = [px, yy, tw, ch - 2.];
-                    if k == elegida {
-                        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-                        o.push(Orden::Rect { x: c[0], y: c[1] + c[3] - 2., w: c[2], h: 2., color: t.acento });
-                    } else if dentro(c, self.raton.0, self.raton.1) {
-                        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
+                    if k == selected {
+                        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                        o.push(Command::Rect { x: c[0], y: c[1] + c[3] - 2., w: c[2], h: 2., color: t.accent });
+                    } else if inside(c, self.mouse.0, self.mouse.1) {
+                        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
                     }
-                    self.rotulo(o, s, px + 11., yy + c[3] / 2., TAM, t.texto, false);
-                    self.zonas.push((c, Accion::Dialogo(Act::Elegir(id, k as u16))));
+                    self.label(o, s, px + 11., yy + c[3] / 2., SIZE, t.text, false);
+                    self.areas.push((c, Action::Dialog(Act::Choose(id, k as u16))));
                     px += tw;
                 }
-                o.push(Orden::Rect { x: x + 12., y: yy + ch - 1., w: w - 24., h: 1. / self.e, color: t.linea });
-                if d.foco == id {
-                    o.extend(dibujo::marco(xx - 2., yy, px - xx + 4., ch - 2., 1., t.acento));
+                o.push(Command::Rect { x: x + 12., y: yy + ch - 1., w: w - 24., h: 1. / self.e, color: t.line });
+                if d.focus == id {
+                    o.extend(render::frame(xx - 2., yy, px - xx + 4., ch - 2., 1., t.accent));
                 }
-                d.orden.push((id, Tipo::Pestanas, elegida, n));
+                d.order.push((id, Kind::Tabs, selected, n));
                 px - xx
             }
-            Control::Muestra(m) => {
-                self.pintar_muestra(o, [xx, yy, m.ancho, m.alto], &m, t);
-                m.ancho + 8.
+            Control::Preview(m) => {
+                self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);
+                m.width + 8.
             }
         }
     }
-    pub(super) fn pintar_muestra(&mut self, o: &mut Vec<Orden>, c: Caja, m: &Muestra, t: &Tema) {
-        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: m.relleno.unwrap_or(0xFFFFFF) });
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., t.linea));
+    pub(super) fn paint_preview(&mut self, o: &mut Vec<Command>, c: Rect, m: &Preview, t: &Theme) {
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: m.fill.unwrap_or(0xFFFFFF) });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         let (x0, y0, x1, y1) = (c[0] + 10., c[1] + 8., c[0] + c[2] - 10., c[1] + c[3] - 8.);
         let (xm, ym) = ((x0 + x1) / 2., (y0 + y1) / 2.);
-        let lados = [((x0, y0), (x0, y1)), ((x1, y0), (x1, y1)), ((x0, y0), (x1, y0)), ((x0, y1), (x1, y1)), ((x0, y0), (x1, y1)), ((x0, y1), (x1, y0)), ((x0, ym), (x1, ym)), ((xm, y0), (xm, y1))];
-        for (b, (a, z)) in m.bordes.iter().chain(&m.interior).zip(lados) {
+        let sides = [((x0, y0), (x0, y1)), ((x1, y0), (x1, y1)), ((x0, y0), (x1, y0)), ((x0, y1), (x1, y1)), ((x0, y0), (x1, y1)), ((x0, y1), (x1, y0)), ((x0, ym), (x1, ym)), ((xm, y0), (xm, y1))];
+        for (b, (a, z)) in m.borders.iter().chain(&m.interior).zip(sides) {
             let Some((k, color)) = b else { continue };
-            let (grosor, patron) = match k {
-                Trazo::Medio => (2., dibujo::Patron::Continuo),
-                Trazo::Grueso => (3., dibujo::Patron::Continuo),
-                Trazo::Puntos => (1., dibujo::Patron::Puntos),
-                Trazo::Rayas => (1., dibujo::Patron::Rayas),
-                _ => (1., dibujo::Patron::Continuo),
+            let (thickness, dash) = match k {
+                Stroke::Medium => (2., render::Dash::Solid),
+                Stroke::Thick => (3., render::Dash::Solid),
+                Stroke::Points => (1., render::Dash::Points),
+                Stroke::Dashed => (1., render::Dash::Dashed),
+                _ => (1., render::Dash::Solid),
             };
-            o.push(Orden::Linea { x0: a.0, y0: a.1, x1: z.0, y1: z.1, grosor, color: *color, patron });
-            if *k == Trazo::Doble {
+            o.push(Command::Line { x0: a.0, y0: a.1, x1: z.0, y1: z.1, thickness, color: *color, dash });
+            if *k == Stroke::Double {
                 let (dx, dy) = if a.0 == z.0 { (3., 0.) } else { (0., 3.) };
-                o.push(Orden::Linea { x0: a.0 + dx, y0: a.1 + dy, x1: z.0 + dx, y1: z.1 + dy, grosor: 1., color: *color, patron });
+                o.push(Command::Line { x0: a.0 + dx, y0: a.1 + dy, x1: z.0 + dx, y1: z.1 + dy, thickness: 1., color: *color, dash });
             }
         }
-        if m.texto.is_empty() {
+        if m.text.is_empty() {
             return;
         }
-        let cara = self.fuentes.buscar(if m.fuente.is_empty() { "Carlito" } else { &m.fuente }, m.negrita, m.cursiva);
-        let tam = (m.tam * 96. / 72.).clamp(6., (c[3] - 8.).max(6.));
-        let forma = self.fuentes.formar(&cara, &m.texto);
-        let tw = forma.ancho * tam;
-        let tx = match m.alin {
+        let face = self.fonts.find(if m.font.is_empty() { "Carlito" } else { &m.font }, m.bold, m.italic);
+        let size = (m.size * 96. / 72.).clamp(6., (c[3] - 8.).max(6.));
+        let shape = self.fonts.shape_text(&face, &m.text);
+        let tw = shape.width * size;
+        let tx = match m.align {
             1 => c[0] + (c[2] - tw) / 2.,
             2 => c[0] + c[2] - tw - 16.,
             _ => c[0] + 16.,
         };
-        let base = c[1] + c[3] / 2. + cara.altura_x * tam * 0.6;
+        let base = c[1] + c[3] / 2. + face.x_height * size * 0.6;
         let color = m.color.unwrap_or(0);
-        o.push(Orden::Recorte { x: c[0] + 2., y: c[1] + 2., w: c[2] - 4., h: c[3] - 4. });
-        o.push(Orden::Texto { x: tx, y: base, tam, color, forma, giro: 0. });
-        if m.subrayado {
-            o.push(Orden::Rect { x: tx, y: base + tam * 0.12, w: tw, h: (tam / 16.).max(1.), color });
+        o.push(Command::Clip { x: c[0] + 2., y: c[1] + 2., w: c[2] - 4., h: c[3] - 4. });
+        o.push(Command::Text { x: tx, y: base, size, color, shape, rotation: 0. });
+        if m.underline {
+            o.push(Command::Rect { x: tx, y: base + size * 0.12, w: tw, h: (size / 16.).max(1.), color });
         }
-        if m.tachado {
-            o.push(Orden::Rect { x: tx, y: base - cara.altura_x * tam * 0.5, w: tw, h: (tam / 16.).max(1.), color });
+        if m.strike {
+            o.push(Command::Rect { x: tx, y: base - face.x_height * size * 0.5, w: tw, h: (size / 16.).max(1.), color });
         }
-        o.push(Orden::FinRecorte);
+        o.push(Command::EndClip);
     }
 }
 
 /// Tip of a drop-down.
-fn flecha(o: &mut Vec<Orden>, x: f32, y: f32, color: u32) {
-    o.push(Orden::Poligono { puntos: vec![(x - 4., y - 2.), (x + 4., y - 2.), (x, y + 3.)], color });
+fn arrow(o: &mut Vec<Command>, x: f32, y: f32, color: u32) {
+    o.push(Command::Polygon { points: vec![(x - 4., y - 2.), (x + 4., y - 2.), (x, y + 3.)], color });
 }

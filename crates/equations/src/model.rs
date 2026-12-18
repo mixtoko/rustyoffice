@@ -3,171 +3,171 @@
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// Sequence of elements: what goes in an argument (`m:e`, `m:num`, …).
-pub type Fila = Vec<Elem>;
+pub type Row = Vec<Elem>;
 
 /// Letter style of a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub enum Letra {
+pub enum Char {
     /// Single letters italic and the rest upright, as Word does.
     #[default]
     Auto,
-    Recta,
-    Cursiva,
-    Negrita,
-    NegritaCursiva,
+    Upright,
+    Italic,
+    Bold,
+    BoldItalic,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub enum Familia {
+pub enum Family {
     #[default]
-    Romana,
-    Caligrafica,
+    Roman,
+    Script,
     Fraktur,
-    DobleTrazo,
-    Palo,
-    Fija,
+    DoubleStruck,
+    SansSerif,
+    Fixed,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub struct Estilo {
-    pub letra: Letra,
-    pub familia: Familia,
+pub struct Style {
+    pub letter: Char,
+    pub family: Family,
     /// Ordinary text inside the formula (`m:nor`, `"texto"`).
     pub normal: bool,
 }
-impl Estilo {
-    pub const RECTO: Estilo = Estilo { letra: Letra::Recta, familia: Familia::Romana, normal: false };
-    pub const TEXTO: Estilo = Estilo { letra: Letra::Recta, familia: Familia::Romana, normal: true };
+impl Style {
+    pub const UPRIGHT: Style = Style { letter: Char::Upright, family: Family::Roman, normal: false };
+    pub const TEXT: Style = Style { letter: Char::Upright, family: Family::Roman, normal: true };
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub enum TipoFrac {
+pub enum FracKind {
     #[default]
-    Barra,
+    Bar,
     /// a⁄b with the numerator at the top left.
-    Sesgada,
+    Skewed,
     /// a/b inline.
-    Lineal,
+    Linear,
     /// One above the other, without a bar (binomials).
-    SinBarra,
+    NoBar,
 }
 /// Where the limits of a sum or integral go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
-pub enum Limites {
+pub enum Limits {
     /// Above and below in display formulas, to the side in inline ones.
     #[default]
-    Debajo,
-    Lado,
+    Below,
+    Side,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum Elem {
-    Texto(String, Estilo),
-    Frac { num: Fila, den: Fila, tipo: TipoFrac },
+    Text(String, Style),
+    Frac { num: Row, den: Row, kind: FracKind },
     /// Subscript and superscript on the right.
-    Indices { base: Fila, sub: Option<Fila>, sup: Option<Fila> },
+    Indices { base: Row, sub: Option<Row>, sup: Option<Row> },
     /// Subscript and superscript on the left.
-    Previos { base: Fila, sub: Fila, sup: Fila },
-    Raiz { grado: Option<Fila>, base: Fila },
+    Previous { base: Row, sub: Row, sup: Row },
+    Root { degree: Option<Row>, base: Row },
     /// Sum, product, integral…: the operator, its limits and what it spans.
-    Nario { op: char, sub: Option<Fila>, sup: Option<Fila>, base: Fila, limites: Limites, crece: bool },
+    Nary { op: char, sub: Option<Row>, sup: Option<Row>, base: Row, limits: Limits, grows: bool },
     /// Parentheses and the like. Empty string: no delimiter on that side.
-    Delim { abre: String, cierra: String, sep: String, partes: Vec<Fila>, crece: bool },
-    Matriz(Vec<Vec<Fila>>),
+    Delim { opener: String, closes: String, sep: String, parts: Vec<Row>, grows: bool },
+    Matrix(Vec<Vec<Row>>),
     /// Equations stacked one above the other, aligned at the `&`.
-    Ecuaciones(Vec<Fila>),
-    Funcion { nombre: Fila, arg: Fila },
-    Acento { chr: char, base: Fila },
+    Equations(Vec<Row>),
+    Function { name: Row, arg: Row },
+    Accent { chr: char, base: Row },
     /// Bar above or below.
-    Barra { arriba: bool, base: Fila },
+    Bar { top: bool, base: Row },
     /// Brace or symbol that stretches across the width of the base (`m:groupChr`).
-    Llave { chr: char, arriba: bool, base: Fila },
+    Brace { chr: char, top: bool, base: Row },
     /// Something small centred below or above (`lim` with `n→∞`).
-    Limite { base: Fila, lim: Fila, abajo: bool },
-    Caja { base: Fila, borde: bool },
+    Limit { base: Row, lim: Row, bottom: bool },
+    Rect { base: Row, border: bool },
     /// Takes up its space but is not visible.
-    Fantasma(Fila),
+    Phantom(Row),
 }
 
 /// An equation of the document.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub struct Ecuacion {
-    pub raiz: Fila,
+pub struct Equation {
+    pub root: Row,
     /// Display formula (large), not set inside a line of text.
-    pub bloque: bool,
+    pub block: bool,
     /// Its own size in half points, if the document sets one.
-    pub medios_puntos: Option<u16>,
+    pub half_points: Option<u16>,
 }
-impl Ecuacion {
-    pub fn nueva(raiz: Fila, bloque: bool) -> Ecuacion {
-        Ecuacion { raiz, bloque, medios_puntos: None }
+impl Equation {
+    pub fn fresh(root: Row, block: bool) -> Equation {
+        Equation { root, block, half_points: None }
     }
     /// Digest of the content: two equal equations give the same value.
-    pub fn clave(&self) -> u64 {
+    pub fn key(&self) -> u64 {
         let mut h = DefaultHasher::new();
         self.hash(&mut h);
         h.finish()
     }
     /// Plain text, for copying and searching.
-    pub fn texto(&self) -> String {
+    pub fn text(&self) -> String {
         let mut s = String::new();
-        texto_de(&self.raiz, &mut s);
+        text_of(&self.root, &mut s);
         s
     }
 }
 
-fn texto_de(f: &Fila, s: &mut String) {
+fn text_of(f: &Row, s: &mut String) {
     for e in f {
         match e {
-            Elem::Texto(t, _) => s.push_str(t),
+            Elem::Text(t, _) => s.push_str(t),
             Elem::Frac { num, den, .. } => {
                 s.push('(');
-                texto_de(num, s);
+                text_of(num, s);
                 s.push_str(")/(");
-                texto_de(den, s);
+                text_of(den, s);
                 s.push(')');
             }
             Elem::Indices { base, sub, sup } => {
-                texto_de(base, s);
+                text_of(base, s);
                 if let Some(x) = sub {
                     s.push('_');
-                    texto_de(x, s);
+                    text_of(x, s);
                 }
                 if let Some(x) = sup {
                     s.push('^');
-                    texto_de(x, s);
+                    text_of(x, s);
                 }
             }
-            Elem::Previos { base, sub, sup } => {
-                texto_de(sub, s);
-                texto_de(sup, s);
-                texto_de(base, s);
+            Elem::Previous { base, sub, sup } => {
+                text_of(sub, s);
+                text_of(sup, s);
+                text_of(base, s);
             }
-            Elem::Raiz { grado, base } => {
+            Elem::Root { degree, base } => {
                 s.push('√');
-                if let Some(g) = grado {
-                    texto_de(g, s);
+                if let Some(g) = degree {
+                    text_of(g, s);
                 }
                 s.push('(');
-                texto_de(base, s);
+                text_of(base, s);
                 s.push(')');
             }
-            Elem::Nario { op, sub, sup, base, .. } => {
+            Elem::Nary { op, sub, sup, base, .. } => {
                 s.push(*op);
-                sub.iter().for_each(|x| texto_de(x, s));
-                sup.iter().for_each(|x| texto_de(x, s));
+                sub.iter().for_each(|x| text_of(x, s));
+                sup.iter().for_each(|x| text_of(x, s));
                 s.push(' ');
-                texto_de(base, s);
+                text_of(base, s);
             }
-            Elem::Delim { abre, cierra, sep, partes, .. } => {
-                s.push_str(abre);
-                for (i, p) in partes.iter().enumerate() {
+            Elem::Delim { opener, closes, sep, parts, .. } => {
+                s.push_str(opener);
+                for (i, p) in parts.iter().enumerate() {
                     if i > 0 {
                         s.push_str(sep);
                     }
-                    texto_de(p, s);
+                    text_of(p, s);
                 }
-                s.push_str(cierra);
+                s.push_str(closes);
             }
-            Elem::Matriz(m) => {
+            Elem::Matrix(m) => {
                 for (i, f) in m.iter().enumerate() {
                     if i > 0 {
                         s.push_str("; ");
@@ -176,41 +176,41 @@ fn texto_de(f: &Fila, s: &mut String) {
                         if j > 0 {
                             s.push(' ');
                         }
-                        texto_de(c, s);
+                        text_of(c, s);
                     }
                 }
             }
-            Elem::Ecuaciones(v) => {
+            Elem::Equations(v) => {
                 for (i, f) in v.iter().enumerate() {
                     if i > 0 {
                         s.push('\n');
                     }
-                    texto_de(f, s);
+                    text_of(f, s);
                 }
             }
-            Elem::Funcion { nombre, arg } => {
-                texto_de(nombre, s);
+            Elem::Function { name, arg } => {
+                text_of(name, s);
                 s.push(' ');
-                texto_de(arg, s);
+                text_of(arg, s);
             }
-            Elem::Acento { base, .. } | Elem::Barra { base, .. } | Elem::Llave { base, .. } | Elem::Caja { base, .. } | Elem::Fantasma(base) => texto_de(base, s),
-            Elem::Limite { base, lim, .. } => {
-                texto_de(base, s);
+            Elem::Accent { base, .. } | Elem::Bar { base, .. } | Elem::Brace { base, .. } | Elem::Rect { base, .. } | Elem::Phantom(base) => text_of(base, s),
+            Elem::Limit { base, lim, .. } => {
+                text_of(base, s);
                 s.push('_');
-                texto_de(lim, s);
+                text_of(lim, s);
             }
         }
     }
 }
 
 /// Merges consecutive texts with the same style.
-pub fn compactar(f: &mut Fila) {
-    let mut v: Fila = Vec::with_capacity(f.len());
+pub fn compact(f: &mut Row) {
+    let mut v: Row = Vec::with_capacity(f.len());
     for mut e in f.drain(..) {
-        hijos_mut(&mut e, &mut compactar);
+        children_mut(&mut e, &mut compact);
         match (v.last_mut(), &e) {
-            (Some(Elem::Texto(a, ea)), Elem::Texto(b, eb)) if ea == eb => a.push_str(b),
-            (_, Elem::Texto(t, _)) if t.is_empty() => {}
+            (Some(Elem::Text(a, ea)), Elem::Text(b, eb)) if ea == eb => a.push_str(b),
+            (_, Elem::Text(t, _)) if t.is_empty() => {}
             _ => v.push(e),
         }
     }
@@ -218,9 +218,9 @@ pub fn compactar(f: &mut Fila) {
 }
 
 /// Applies `g` to each child row of an element.
-pub fn hijos_mut(e: &mut Elem, g: &mut dyn FnMut(&mut Fila)) {
+pub fn children_mut(e: &mut Elem, g: &mut dyn FnMut(&mut Row)) {
     match e {
-        Elem::Texto(..) => {}
+        Elem::Text(..) => {}
         Elem::Frac { num, den, .. } => {
             g(num);
             g(den);
@@ -230,29 +230,29 @@ pub fn hijos_mut(e: &mut Elem, g: &mut dyn FnMut(&mut Fila)) {
             sub.iter_mut().for_each(&mut *g);
             sup.iter_mut().for_each(g);
         }
-        Elem::Previos { base, sub, sup } => {
+        Elem::Previous { base, sub, sup } => {
             g(base);
             g(sub);
             g(sup);
         }
-        Elem::Raiz { grado, base } => {
-            grado.iter_mut().for_each(&mut *g);
+        Elem::Root { degree, base } => {
+            degree.iter_mut().for_each(&mut *g);
             g(base);
         }
-        Elem::Nario { sub, sup, base, .. } => {
+        Elem::Nary { sub, sup, base, .. } => {
             sub.iter_mut().for_each(&mut *g);
             sup.iter_mut().for_each(&mut *g);
             g(base);
         }
-        Elem::Delim { partes, .. } => partes.iter_mut().for_each(g),
-        Elem::Matriz(m) => m.iter_mut().flatten().for_each(g),
-        Elem::Ecuaciones(v) => v.iter_mut().for_each(g),
-        Elem::Funcion { nombre, arg } => {
-            g(nombre);
+        Elem::Delim { parts, .. } => parts.iter_mut().for_each(g),
+        Elem::Matrix(m) => m.iter_mut().flatten().for_each(g),
+        Elem::Equations(v) => v.iter_mut().for_each(g),
+        Elem::Function { name, arg } => {
+            g(name);
             g(arg);
         }
-        Elem::Acento { base, .. } | Elem::Barra { base, .. } | Elem::Llave { base, .. } | Elem::Caja { base, .. } | Elem::Fantasma(base) => g(base),
-        Elem::Limite { base, lim, .. } => {
+        Elem::Accent { base, .. } | Elem::Bar { base, .. } | Elem::Brace { base, .. } | Elem::Rect { base, .. } | Elem::Phantom(base) => g(base),
+        Elem::Limit { base, lim, .. } => {
             g(base);
             g(lim);
         }

@@ -2,8 +2,8 @@
 //! category or search, fill in its arguments and see each one's value and the result live.
 //! Names and separators follow the engine locale; arguments and help, the interface language.
 use super::*;
-use ::hoja::catalogo::Funcion;
-use ::hoja::wizard;
+use ::spreadsheet::catalog::Function;
+use ::spreadsheet::wizard;
 use std::cell::RefCell;
 use std::sync::Mutex;
 
@@ -41,10 +41,10 @@ const MAX_RECENT: usize = 10;
 fn recent() -> Vec<&'static str> {
     RECENTLY_USED.lock().map(|v| v.clone()).unwrap_or_default()
 }
-fn remember(f: &'static Funcion) {
+fn remember(f: &'static Function) {
     if let Ok(mut v) = RECENTLY_USED.lock() {
-        v.retain(|x| *x != f.ingles);
-        v.insert(0, f.ingles);
+        v.retain(|x| *x != f.english);
+        v.insert(0, f.english);
         v.truncate(MAX_RECENT);
     }
 }
@@ -62,31 +62,31 @@ pub(in super::super) struct FunctionWizard {
     sheet: usize,
     cell: (u32, u32),
     /// The workbook as it was on opening, to compute without touching it (cheap: shared parts).
-    book: ::hoja::Libro,
+    book: ::spreadsheet::Workbook,
     category: usize,
-    chosen: Option<&'static Funcion>,
+    chosen: Option<&'static Function>,
     target: Target,
     /// Computed texts by formula, so that each frame does not compute again.
     cache: RefCell<Vec<(String, Result<String, String>)>>,
 }
 
 impl FunctionWizard {
-    fn functions(&self, d: &Dialogo) -> Vec<&'static Funcion> {
-        let search = d.texto(SEARCH);
+    fn functions(&self, d: &Dialog) -> Vec<&'static Function> {
+        let search = d.text(SEARCH);
         match self.category {
-            RECENT if search.trim().is_empty() => recent().into_iter().filter_map(::hoja::catalogo::por_ingles).collect(),
+            RECENT if search.trim().is_empty() => recent().into_iter().filter_map(::spreadsheet::catalog::by_en_name).collect(),
             RECENT | ALL => wizard::list(None, search),
             k => wizard::list(CATEGORIES.get(k - 2).map(|c| c.0), search),
         }
     }
     /// The chosen function if the list shows it, otherwise the first of the list.
-    fn current(&self, v: &[&'static Funcion]) -> Option<&'static Funcion> {
-        self.chosen.filter(|c| v.iter().any(|f| f.ingles == c.ingles)).or_else(|| v.first().copied())
+    fn current(&self, v: &[&'static Function]) -> Option<&'static Function> {
+        self.chosen.filter(|c| v.iter().any(|f| f.english == c.english)).or_else(|| v.first().copied())
     }
-    fn args(&self, d: &Dialogo, f: &Funcion) -> Vec<String> {
-        let filled = (0..MAX_ARGS).rev().find(|i| !d.texto(ARG + *i as u8).trim().is_empty()).map_or(0, |i| i + 1);
+    fn args(&self, d: &Dialog, f: &Function) -> Vec<String> {
+        let filled = (0..MAX_ARGS).rev().find(|i| !d.text(ARG + *i as u8).trim().is_empty()).map_or(0, |i| i + 1);
         let n = wizard::slots(f, filled, MAX_ARGS).max(filled);
-        (0..n).map(|i| d.texto(ARG + i as u8).to_string()).collect()
+        (0..n).map(|i| d.text(ARG + i as u8).to_string()).collect()
     }
     fn compute(&self, formula: &str) -> Result<String, String> {
         let mut c = self.cache.borrow_mut();
@@ -127,51 +127,51 @@ fn wrap(s: &str, n: usize, max: usize) -> Vec<String> {
     v
 }
 
-impl Contenido for FunctionWizard {
-    fn titulo(&self) -> String {
+impl Content for FunctionWizard {
+    fn title(&self) -> String {
         "Asistente de funciones".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         780.
     }
-    fn boton(&self) -> Option<&'static str> {
+    fn button(&self) -> Option<&'static str> {
         Some("Insertar")
     }
-    fn filas(&self, d: &Dialogo) -> Vec<Vec<Control>> {
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let v = self.functions(d);
         let f = self.current(&v);
         let mut cats = vec!["Todas".to_string(), "Usadas recientemente".to_string()];
         cats.extend(CATEGORIES.iter().map(|c| c.1.to_string()));
         let mut rows = vec![vec![
-            Control::Rotulo("Buscar".into()),
-            Control::Campo { id: SEARCH, ancho: 214. },
-            Control::Rotulo("Categoría".into()),
-            Control::Desplegable { id: CATEGORY, ancho: 250., opciones: cats, elegida: self.category },
+            Control::Label("Buscar".into()),
+            Control::TextField { id: SEARCH, width: 214. },
+            Control::Label("Categoría".into()),
+            Control::Dropdown { id: CATEGORY, width: 250., options: cats, selected: self.category },
         ]];
-        let names: Vec<String> = v.iter().map(|f| f.nombre().to_string()).collect();
-        let chosen = f.and_then(|f| v.iter().position(|x| x.ingles == f.ingles)).unwrap_or(0);
+        let names: Vec<String> = v.iter().map(|f| f.name().to_string()).collect();
+        let chosen = f.and_then(|f| v.iter().position(|x| x.english == f.english)).unwrap_or(0);
         let left = vec![if names.is_empty() {
-            vec![Control::Tenue("Ninguna función coincide".into())]
+            vec![Control::Muted("Ninguna función coincide".into())]
         } else {
-            vec![Control::Lista { id: LIST, ancho: 230., filas: LIST_ROWS, opciones: names, elegida: chosen }]
+            vec![Control::List { id: LIST, width: 230., rows: LIST_ROWS, options: names, selected: chosen }]
         }];
         let mut right: Vec<Vec<Control>> = vec![];
         let mut bottom: Vec<Vec<Control>> = vec![];
         if let Some(f) = f {
-            let english = crate::idioma::ingles();
+            let english = crate::lang::english();
             let args = self.args(d, f);
-            let syntax: Vec<String> = (0..wizard::slots(f, args.len(), MAX_ARGS).max(f.argumentos().len().min(2))).map(|i| wizard::arg_label(f, i, english)).collect();
-            let sep = format!("{} ", ::ooxml::regional::actual().separador);
-            let mut s = format!("{}({})", f.nombre(), syntax.join(&sep));
+            let syntax: Vec<String> = (0..wizard::slots(f, args.len(), MAX_ARGS).max(f.arguments().len().min(2))).map(|i| wizard::arg_label(f, i, english)).collect();
+            let sep = format!("{} ", ::ooxml::regional::current().separator);
+            let mut s = format!("{}({})", f.name(), syntax.join(&sep));
             if s.chars().count() > 70 {
                 s = s.chars().take(69).collect::<String>() + "…";
             }
-            right.push(vec![Control::Tenue(s)]);
-            for l in wrap(if english { f.ayuda_en } else { f.ayuda }, 72, 3) {
-                right.push(vec![Control::Tenue(l)]);
+            right.push(vec![Control::Muted(s)]);
+            for l in wrap(if english { f.help_at } else { f.help }, 72, 3) {
+                right.push(vec![Control::Muted(l)]);
             }
             // The window of argument rows follows the focus, with the next one always visible.
-            let focus = d.foco.checked_sub(ARG).map(|i| i as usize).filter(|i| *i < MAX_ARGS);
+            let focus = d.focus.checked_sub(ARG).map(|i| i as usize).filter(|i| *i < MAX_ARGS);
             let start = focus.map_or(0, |i| (i + 2).saturating_sub(ROWS)).min(args.len().saturating_sub(ROWS));
             for i in start..args.len().min(start + ROWS) {
                 let a = &args[i];
@@ -184,70 +184,70 @@ impl Contenido for FunctionWizard {
                     }
                 };
                 let label = wizard::arg_label(f, i, english);
-                right.push(vec![Control::Columna(150., vec![vec![Control::Tenue(label)]]), Control::Campo { id: ARG + i as u8, ancho: 200. }, Control::Tenue(value)]);
+                right.push(vec![Control::Column(150., vec![vec![Control::Muted(label)]]), Control::TextField { id: ARG + i as u8, width: 200. }, Control::Muted(value)]);
             }
             for _ in args.len().min(ROWS)..ROWS {
-                right.push(vec![Control::Tenue(String::new())]);
+                right.push(vec![Control::Muted(String::new())]);
             }
             let call = wizard::build_call(f, &args);
             let result = match self.compute(&call) {
                 Ok(x) => trf!("Resultado: {}", x),
                 Err(_) => "Resultado: no se puede calcular todavía".into(),
             };
-            bottom.push(vec![Control::Tenue(format!("={call}"))]);
-            bottom.push(vec![Control::Rotulo(result)]);
+            bottom.push(vec![Control::Muted(format!("={call}"))]);
+            bottom.push(vec![Control::Label(result)]);
         }
-        rows.push(vec![Control::Columna(242., left), Control::Columna(500., right)]);
+        rows.push(vec![Control::Column(242., left), Control::Column(500., right)]);
         rows.extend(bottom);
         rows
     }
-    fn tocar(&mut self, _: &mut App, d: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         match a {
-            Act::Elegir(CATEGORY, i) => {
+            Act::Choose(CATEGORY, i) => {
                 self.category = i as usize;
             }
-            Act::Elegir(LIST, k) => {
+            Act::Choose(LIST, k) => {
                 let v = self.functions(d);
                 let Some(f) = v.get(k as usize).copied() else { return };
-                if self.chosen.map(|c| c.ingles) != Some(f.ingles) {
+                if self.chosen.map(|c| c.english) != Some(f.english) {
                     self.chosen = Some(f);
                     for i in 0..MAX_ARGS {
-                        d.campos.remove(&(ARG + i as u8));
+                        d.fields.remove(&(ARG + i as u8));
                     }
                 }
             }
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let v = self.functions(d);
         let f = self.current(&v).ok_or("Elige una función")?;
         let args = self.args(d, f);
         // Enter on the search or the list goes to the arguments first when there are some to fill.
-        if d.foco < ARG && f.min > 0 && args.iter().all(|a| a.trim().is_empty()) {
+        if d.focus < ARG && f.min > 0 && args.iter().all(|a| a.trim().is_empty()) {
             self.chosen = Some(f);
-            d.foco = ARG;
+            d.focus = ARG;
             return Err("Escribe los argumentos y pulsa Intro".into());
         }
         let call = wizard::build_call(f, &args);
         remember(f);
         match self.target {
-            Target::Edit { from, to, equals } if app.editando() => {
-                let c = app.pestanas.get_mut(app.actual).and_then(|p| p.celda.as_mut()).ok_or("")?;
-                let (from, to) = (from.min(c.campo.texto.len()), to.min(c.campo.texto.len()));
-                if !c.campo.texto.is_char_boundary(from) || !c.campo.texto.is_char_boundary(to) {
+            Target::Edit { from, to, equals } if app.is_editing() => {
+                let c = app.tabs.get_mut(app.current).and_then(|p| p.cell.as_mut()).ok_or("")?;
+                let (from, to) = (from.min(c.field.text.len()), to.min(c.field.text.len()));
+                if !c.field.text.is_char_boundary(from) || !c.field.text.is_char_boundary(to) {
                     return Err("El texto de la celda ha cambiado".into());
                 }
                 let s = if equals { format!("={call}") } else { call };
-                c.campo.texto.replace_range(from..to, &s);
-                c.campo.poner(from + s.len(), false);
-                c.punta = None;
+                c.field.text.replace_range(from..to, &s);
+                c.field.set(from + s.len(), false);
+                c.arrowhead = None;
                 Ok(())
             }
             _ => {
                 let (sheet, (r, col)) = (self.sheet, self.cell);
                 let text = format!("={call}");
-                app.editar(|e, v| e.escribir(&mut v.libro, sheet, vec![(r, col, text)])).ok_or_else(|| condicional::nota(app))?;
+                app.edit(|e, v| e.write(&mut v.workbook, sheet, vec![(r, col, text)])).ok_or_else(|| conditional::note(app))?;
                 Ok(())
             }
         }
@@ -258,18 +258,18 @@ impl App {
     /// Opens the wizard on the active cell: with the function of the cell (or of what is
     /// being typed) when it is a single call, its arguments already filled in.
     pub(in super::super) fn open_function_wizard(&mut self) {
-        if !self.poder_editar() {
+        if !self.can_edit() {
             return;
         }
-        let editing = self.pestanas.get(self.actual).and_then(|p| p.celda.as_ref()).map(|c| (c.campo.texto.clone(), c.campo.rango(), c.hoja, c.pos));
-        let Some((sheet, _, cell)) = self.activa() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let Some(h) = v.hoja() else { return };
+        let editing = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).map(|c| (c.field.text.clone(), c.field.range(), c.sheet, c.pos));
+        let Some((sheet, _, cell)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
         let (sheet, cell) = editing.as_ref().map_or((sheet, cell), |e| (e.2, e.3));
-        if editing.is_none() && h.protegida && !v.libro.estilos.estilo(h.estilo(cell.0, cell.1)).libre {
-            return self.avisar("La hoja está protegida: esta celda no se puede cambiar");
+        if editing.is_none() && h.protected && !v.workbook.styles.style(h.style(cell.0, cell.1)).unlocked {
+            return self.warn("La hoja está protegida: esta celda no se puede cambiar");
         }
-        let book = v.libro.clone();
+        let book = v.workbook.clone();
         let (text, target) = match &editing {
             Some((t, (a, b), ..)) if t.starts_with('=') => {
                 if wizard::split_call(t).is_some() {
@@ -279,22 +279,22 @@ impl App {
                 }
             }
             Some((t, ..)) => (String::new(), Target::Edit { from: 0, to: t.len(), equals: true }),
-            None => (book.para_editar(&h, cell.0, cell.1), Target::Cell),
+            None => (book.edit_text(&h, cell.0, cell.1), Target::Cell),
         };
         let found = wizard::split_call(&text);
-        let mut campos = vec![(SEARCH, String::new())];
+        let mut fields = vec![(SEARCH, String::new())];
         let (chosen, category) = match &found {
             Some((f, args)) => {
-                campos.extend(args.iter().take(MAX_ARGS).enumerate().map(|(i, a)| (ARG + i as u8, a.clone())));
+                fields.extend(args.iter().take(MAX_ARGS).enumerate().map(|(i, a)| (ARG + i as u8, a.clone())));
                 (Some(*f), ALL)
             }
             None => (None, if recent().is_empty() { ALL } else { RECENT }),
         };
-        let foco = if found.is_some() { ARG } else { SEARCH };
+        let focus = if found.is_some() { ARG } else { SEARCH };
         let w = FunctionWizard { sheet, cell, book, category, chosen, target, cache: RefCell::new(vec![]) };
-        let Some(p) = self.pestanas.get(self.actual) else { return };
+        let Some(p) = self.tabs.get(self.current) else { return };
         self.menu = None;
-        self.dialogo = Some(Dialogo::nuevo(p.id, Box::new(w), campos, foco));
+        self.dialog = Some(Dialog::new(p.id, Box::new(w), fields, focus));
     }
 }
 

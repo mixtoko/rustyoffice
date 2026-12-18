@@ -5,32 +5,32 @@ use std::borrow::Cow;
 use std::io::Read;
 use std::ops::Range;
 
-const BLOQUE: usize = 64 * 1024;
-const MAX_FICHA: usize = 64 << 20;
-pub const MAX_PROFUNDIDAD: usize = 256;
+const BLOCK: usize = 64 * 1024;
+const MAX_TOKEN: usize = 64 << 20;
+pub const MAX_DEPTH: usize = 256;
 /// Elements and attributes kept in trees per part (about 600 MB).
-const MAX_NODOS: usize = 6_000_000;
+const MAX_NODES: usize = 6_000_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Ev {
-    Abre,
-    Cierra,
-    Texto,
-    Fin,
+    Open,
+    Close,
+    Text,
+    End,
 }
 
-/// Each `sig` invalidates the data of the previous event.
-pub struct Lector<R> {
+/// Each `next` invalidates the data of the previous event.
+pub struct Reader<R> {
     r: R,
     buf: Vec<u8>,
     pos: usize,
-    fin_datos: bool,
-    nombre: Range<usize>,
-    datos: Range<usize>,
+    eof: bool,
+    name: Range<usize>,
+    data: Range<usize>,
     cdata: bool,
-    cierre_pendiente: bool,
-    profundidad: usize,
-    nodos: usize,
+    pending_end: bool,
+    depth: usize,
+    nodes: usize,
 }
 
 pub fn local(n: &[u8]) -> &[u8] {
@@ -40,18 +40,18 @@ pub fn local(n: &[u8]) -> &[u8] {
     }
 }
 
-pub fn desescapar(b: &[u8]) -> Cow<'_, str> {
+pub fn unescape(b: &[u8]) -> Cow<'_, str> {
     let s = String::from_utf8_lossy(b);
     if memchr(b'&', b).is_none() {
         return s;
     }
     let mut o = String::with_capacity(s.len());
-    let mut resto: &str = &s;
-    while let Some(i) = resto.find('&') {
-        o.push_str(&resto[..i]);
-        resto = &resto[i..];
-        let fin = resto.bytes().take(12).position(|c| c == b';');
-        let c = fin.and_then(|f| match &resto[1..f] {
+    let mut rest: &str = &s;
+    while let Some(i) = rest.find('&') {
+        o.push_str(&rest[..i]);
+        rest = &rest[i..];
+        let end = rest.bytes().take(12).position(|c| c == b';');
+        let c = end.and_then(|f| match &rest[1..f] {
             "amp" => Some('&'),
             "lt" => Some('<'),
             "gt" => Some('>'),
@@ -66,39 +66,39 @@ pub fn desescapar(b: &[u8]) -> Cow<'_, str> {
                 char::from_u32(n)
             }
         });
-        match (c, fin) {
+        match (c, end) {
             (Some(c), Some(f)) => {
                 o.push(c);
-                resto = &resto[f + 1..];
+                rest = &rest[f + 1..];
             }
             _ => {
                 o.push('&');
-                resto = &resto[1..];
+                rest = &rest[1..];
             }
         }
     }
-    o.push_str(resto);
+    o.push_str(rest);
     Cow::Owned(o)
 }
 
-impl<R: Read> Lector<R> {
-    pub fn nuevo(r: R) -> Result<Self, Error> {
-        let mut l = Lector {
+impl<R: Read> Reader<R> {
+    pub fn new(r: R) -> Result<Self, Error> {
+        let mut l = Reader {
             r,
             buf: Vec::new(),
             pos: 0,
-            fin_datos: false,
-            nombre: 0..0,
-            datos: 0..0,
+            eof: false,
+            name: 0..0,
+            data: 0..0,
             cdata: false,
-            cierre_pendiente: false,
-            profundidad: 0,
-            nodos: 0,
+            pending_end: false,
+            depth: 0,
+            nodes: 0,
         };
-        l.leer_mas()?;
+        l.read_more()?;
         match l.buf.get(..2) {
-            Some([0xFF, 0xFE]) => l.de_utf16(u16::from_le_bytes)?,
-            Some([0xFE, 0xFF]) => l.de_utf16(u16::from_be_bytes)?,
+            Some([0xFF, 0xFE]) => l.from_utf16(u16::from_le_bytes)?,
+            Some([0xFE, 0xFF]) => l.from_utf16(u16::from_be_bytes)?,
             _ => {}
         }
         if l.buf.starts_with(&[0xEF, 0xBB, 0xBF]) {
@@ -107,11 +107,11 @@ impl<R: Read> Lector<R> {
         Ok(l)
     }
 
-    fn de_utf16(&mut self, f: fn([u8; 2]) -> u16) -> Result<(), Error> {
-        while !self.fin_datos {
-            self.leer_mas()?;
-            if self.buf.len() > MAX_FICHA {
-                return Err(Error::Grande);
+    fn from_utf16(&mut self, f: fn([u8; 2]) -> u16) -> Result<(), Error> {
+        while !self.eof {
+            self.read_more()?;
+            if self.buf.len() > MAX_TOKEN {
+                return Err(Error::Large);
             }
         }
         let u: Vec<u16> = self.buf[2..].chunks_exact(2).map(|c| f([c[0], c[1]])).collect();
@@ -120,59 +120,59 @@ impl<R: Read> Lector<R> {
     }
 
     /// Appends data at the end without moving what was already read.
-    fn leer_mas(&mut self) -> Result<(), Error> {
+    fn read_more(&mut self) -> Result<(), Error> {
         let n = self.buf.len();
-        if n - self.pos.min(n) > MAX_FICHA {
-            return Err(Error::Grande);
+        if n - self.pos.min(n) > MAX_TOKEN {
+            return Err(Error::Large);
         }
-        self.buf.resize(n + BLOQUE, 0);
-        let mut leido = 0;
-        while leido < BLOQUE {
-            match self.r.read(&mut self.buf[n + leido..]) {
+        self.buf.resize(n + BLOCK, 0);
+        let mut read = 0;
+        while read < BLOCK {
+            match self.r.read(&mut self.buf[n + read..]) {
                 Ok(0) => {
-                    self.fin_datos = true;
+                    self.eof = true;
                     break;
                 }
-                Ok(k) => leido += k,
+                Ok(k) => read += k,
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
                 Err(e) => {
                     self.buf.truncate(n);
-                    return Err(Error::de_io(e));
+                    return Err(Error::from_io(e));
                 }
             }
         }
-        self.buf.truncate(n + leido);
+        self.buf.truncate(n + read);
         Ok(())
     }
 
-    fn buscar(&mut self, desde: usize, aguja: &[u8]) -> Result<usize, Error> {
-        let mut d = desde;
+    fn find(&mut self, from: usize, needle: &[u8]) -> Result<usize, Error> {
+        let mut d = from;
         loop {
             if d <= self.buf.len() {
-                if let Some(i) = memmem::find(&self.buf[d..], aguja) {
+                if let Some(i) = memmem::find(&self.buf[d..], needle) {
                     return Ok(d + i);
                 }
             }
-            if self.fin_datos {
-                return Err(Error::Danado("XML incompleto".into()));
+            if self.eof {
+                return Err(Error::Corrupt("XML incompleto".into()));
             }
-            d = self.buf.len().saturating_sub(aguja.len()).max(desde);
-            self.leer_mas()?;
+            d = self.buf.len().saturating_sub(needle.len()).max(from);
+            self.read_more()?;
         }
     }
 
     /// Position of the `>` that closes the tag, without being fooled by quotes.
-    fn fin_etiqueta(&mut self) -> Result<usize, Error> {
+    fn tag_end(&mut self) -> Result<usize, Error> {
         let mut i = self.pos + 1;
-        let mut comilla = 0u8;
+        let mut quote = 0u8;
         loop {
             while i < self.buf.len() {
                 let c = self.buf[i];
-                if comilla != 0 {
-                    match memchr(comilla, &self.buf[i..]) {
+                if quote != 0 {
+                    match memchr(quote, &self.buf[i..]) {
                         Some(k) => {
                             i += k;
-                            comilla = 0;
+                            quote = 0;
                         }
                         None => {
                             i = self.buf.len();
@@ -180,303 +180,303 @@ impl<R: Read> Lector<R> {
                         }
                     }
                 } else if c == b'"' || c == b'\'' {
-                    comilla = c;
+                    quote = c;
                 } else if c == b'>' {
                     return Ok(i);
                 }
                 i += 1;
             }
-            if self.fin_datos {
-                return Err(Error::Danado("XML incompleto".into()));
+            if self.eof {
+                return Err(Error::Corrupt("XML incompleto".into()));
             }
-            self.leer_mas()?;
+            self.read_more()?;
         }
     }
 
-    pub fn sig(&mut self) -> Result<Ev, Error> {
-        if self.cierre_pendiente {
-            self.cierre_pendiente = false;
-            self.profundidad -= 1;
-            return Ok(Ev::Cierra);
+    pub fn next(&mut self) -> Result<Ev, Error> {
+        if self.pending_end {
+            self.pending_end = false;
+            self.depth -= 1;
+            return Ok(Ev::Close);
         }
         loop {
-            if self.pos >= BLOQUE {
+            if self.pos >= BLOCK {
                 let p = self.pos;
                 self.buf.copy_within(p.., 0);
                 self.buf.truncate(self.buf.len() - p);
                 self.pos = 0;
             }
-            while self.buf.len() - self.pos < 9 && !self.fin_datos {
-                self.leer_mas()?;
+            while self.buf.len() - self.pos < 9 && !self.eof {
+                self.read_more()?;
             }
             if self.pos >= self.buf.len() {
-                if self.profundidad > 0 {
-                    return Err(Error::Danado("XML incompleto".into()));
+                if self.depth > 0 {
+                    return Err(Error::Corrupt("XML incompleto".into()));
                 }
-                return Ok(Ev::Fin);
+                return Ok(Ev::End);
             }
             if self.buf[self.pos] != b'<' {
-                let ini = self.pos;
-                let mut d = ini;
-                let fin = loop {
+                let begin = self.pos;
+                let mut d = begin;
+                let end = loop {
                     if let Some(i) = memchr(b'<', &self.buf[d..]) {
                         break d + i;
                     }
-                    if self.fin_datos {
+                    if self.eof {
                         break self.buf.len();
                     }
                     d = self.buf.len();
-                    self.leer_mas()?;
+                    self.read_more()?;
                 };
-                self.pos = fin;
-                self.datos = ini..fin;
+                self.pos = end;
+                self.data = begin..end;
                 self.cdata = false;
-                return Ok(Ev::Texto);
+                return Ok(Ev::Text);
             }
             let r = &self.buf[self.pos..];
             if r.starts_with(b"<!--") {
-                self.pos = self.buscar(self.pos + 4, b"-->")? + 3;
+                self.pos = self.find(self.pos + 4, b"-->")? + 3;
             } else if r.starts_with(b"<![CDATA[") {
-                let ini = self.pos + 9;
-                let f = self.buscar(ini, b"]]>")?;
-                self.datos = ini..f;
+                let begin = self.pos + 9;
+                let f = self.find(begin, b"]]>")?;
+                self.data = begin..f;
                 self.cdata = true;
                 self.pos = f + 3;
-                return Ok(Ev::Texto);
+                return Ok(Ev::Text);
             } else if r.starts_with(b"<?") {
-                self.pos = self.buscar(self.pos + 2, b"?>")? + 2;
+                self.pos = self.find(self.pos + 2, b"?>")? + 2;
             } else if r.starts_with(b"<!") {
                 // OOXML forbids DOCTYPE: this avoids entity expansion.
-                return Err(Error::Danado("XML con DOCTYPE".into()));
+                return Err(Error::Corrupt("XML con DOCTYPE".into()));
             } else {
-                let f = self.fin_etiqueta()?;
-                let mut ini = self.pos + 1;
+                let f = self.tag_end()?;
+                let mut begin = self.pos + 1;
                 self.pos = f + 1;
-                let cierra = self.buf.get(ini) == Some(&b'/');
-                if cierra {
-                    ini += 1;
+                let closes = self.buf.get(begin) == Some(&b'/');
+                if closes {
+                    begin += 1;
                 }
-                let ini = ini.min(f);
-                let vacia = !cierra && f > ini && self.buf[f - 1] == b'/';
-                let fin = if vacia { f - 1 } else { f };
-                let fin_nombre = self.buf[ini..fin]
+                let begin = begin.min(f);
+                let is_blank = !closes && f > begin && self.buf[f - 1] == b'/';
+                let end = if is_blank { f - 1 } else { f };
+                let name_end = self.buf[begin..end]
                     .iter()
                     .position(|c| c.is_ascii_whitespace())
-                    .map_or(fin, |i| ini + i);
-                let l = local(&self.buf[ini..fin_nombre]).len();
-                self.nombre = fin_nombre - l..fin_nombre;
-                self.datos = fin_nombre..fin;
-                if cierra {
-                    if self.profundidad == 0 {
-                        return Err(Error::Danado("XML mal cerrado".into()));
+                    .map_or(end, |i| begin + i);
+                let l = local(&self.buf[begin..name_end]).len();
+                self.name = name_end - l..name_end;
+                self.data = name_end..end;
+                if closes {
+                    if self.depth == 0 {
+                        return Err(Error::Corrupt("XML mal cerrado".into()));
                     }
-                    self.profundidad -= 1;
-                    return Ok(Ev::Cierra);
+                    self.depth -= 1;
+                    return Ok(Ev::Close);
                 }
-                self.profundidad += 1;
-                if self.profundidad > MAX_PROFUNDIDAD {
-                    return Err(Error::Danado("XML demasiado profundo".into()));
+                self.depth += 1;
+                if self.depth > MAX_DEPTH {
+                    return Err(Error::Corrupt("XML demasiado profundo".into()));
                 }
-                self.cierre_pendiente = vacia;
-                return Ok(Ev::Abre);
+                self.pending_end = is_blank;
+                return Ok(Ev::Open);
             }
         }
     }
 
     /// Name without prefix.
-    pub fn nombre(&self) -> &[u8] {
-        &self.buf[self.nombre.clone()]
+    pub fn name(&self) -> &[u8] {
+        &self.buf[self.name.clone()]
     }
 
-    pub fn texto(&self) -> Cow<'_, str> {
-        let b = &self.buf[self.datos.clone()];
+    pub fn text(&self) -> Cow<'_, str> {
+        let b = &self.buf[self.data.clone()];
         if self.cdata {
             String::from_utf8_lossy(b)
         } else {
-            desescapar(b)
+            unescape(b)
         }
     }
 
-    pub fn atributos(&self) -> Atributos<'_> {
-        Atributos(&self.buf[self.datos.clone()])
+    pub fn attributes(&self) -> Attrs<'_> {
+        Attrs(&self.buf[self.data.clone()])
     }
 
     /// Unescaped raw value; for numbers and references.
-    pub fn atr_b(&self, n: &[u8]) -> Option<&[u8]> {
-        self.atributos().find(|(k, _)| *k == n).map(|(_, v)| v)
+    pub fn attr_bool(&self, n: &[u8]) -> Option<&[u8]> {
+        self.attributes().find(|(k, _)| *k == n).map(|(_, v)| v)
     }
 
-    pub fn atr(&self, n: &str) -> Option<Cow<'_, str>> {
-        self.atr_b(n.as_bytes()).map(desescapar)
+    pub fn attr(&self, n: &str) -> Option<Cow<'_, str>> {
+        self.attr_bool(n.as_bytes()).map(unescape)
     }
 
-    pub fn atr_num<T: std::str::FromStr>(&self, n: &str) -> Option<T> {
-        std::str::from_utf8(self.atr_b(n.as_bytes())?).ok()?.trim().parse().ok()
+    pub fn attr_num<T: std::str::FromStr>(&self, n: &str) -> Option<T> {
+        std::str::from_utf8(self.attr_bool(n.as_bytes())?).ok()?.trim().parse().ok()
     }
 
-    /// After an `Abre`, gathers the text up to its end tag.
-    pub fn texto_hasta_cierre(&mut self) -> Result<String, Error> {
+    /// After an `Open`, gathers the text up to its end tag.
+    pub fn text_until_end(&mut self) -> Result<String, Error> {
         let mut o = String::new();
         let mut p = 1;
         while p > 0 {
-            match self.sig()? {
-                Ev::Abre => p += 1,
-                Ev::Cierra => p -= 1,
-                Ev::Texto => o.push_str(&self.texto()),
-                Ev::Fin => return Err(Error::Danado("XML incompleto".into())),
+            match self.next()? {
+                Ev::Open => p += 1,
+                Ev::Close => p -= 1,
+                Ev::Text => o.push_str(&self.text()),
+                Ev::End => return Err(Error::Corrupt("XML incompleto".into())),
             }
         }
         Ok(o)
     }
 
-    /// After an `Abre`, builds the tree of that element.
-    pub fn nodo(&mut self) -> Result<Nodo, Error> {
-        let mut n = Nodo {
-            nombre: String::from_utf8_lossy(self.nombre()).into(),
-            atributos: self
-                .atributos()
-                .map(|(k, v)| (String::from_utf8_lossy(k).into(), desescapar(v).into()))
+    /// After an `Open`, builds the tree of that element.
+    pub fn node(&mut self) -> Result<Node, Error> {
+        let mut n = Node {
+            name: String::from_utf8_lossy(self.name()).into(),
+            attributes: self
+                .attributes()
+                .map(|(k, v)| (String::from_utf8_lossy(k).into(), unescape(v).into()))
                 .collect(),
-            hijos: Vec::new(),
-            texto: String::new(),
+            children: Vec::new(),
+            text: String::new(),
             id: 0,
         };
-        self.nodos += 1 + n.atributos.len();
-        if self.nodos > MAX_NODOS {
-            return Err(Error::Grande);
+        self.nodes += 1 + n.attributes.len();
+        if self.nodes > MAX_NODES {
+            return Err(Error::Large);
         }
         loop {
-            match self.sig()? {
-                Ev::Abre => n.hijos.push(self.nodo()?),
-                Ev::Cierra => return Ok(n),
-                Ev::Texto => n.texto.push_str(&self.texto()),
-                Ev::Fin => return Err(Error::Danado("XML incompleto".into())),
+            match self.next()? {
+                Ev::Open => n.children.push(self.node()?),
+                Ev::Close => return Ok(n),
+                Ev::Text => n.text.push_str(&self.text()),
+                Ev::End => return Err(Error::Corrupt("XML incompleto".into())),
             }
         }
     }
 }
 
-pub struct Atributos<'a>(&'a [u8]);
+pub struct Attrs<'a>(&'a [u8]);
 
-impl<'a> Iterator for Atributos<'a> {
+impl<'a> Iterator for Attrs<'a> {
     type Item = (&'a [u8], &'a [u8]);
     fn next(&mut self) -> Option<Self::Item> {
         let b = self.0;
-        let ini = b.iter().position(|c| !c.is_ascii_whitespace())?;
-        let b = &b[ini..];
+        let begin = b.iter().position(|c| !c.is_ascii_whitespace())?;
+        let b = &b[begin..];
         let ig = memchr(b'=', b)?;
         let q = ig + 1 + memchr2(b'"', b'\'', &b[ig + 1..])?;
-        let fin = q + 1 + memchr(b[q], &b[q + 1..])?;
-        self.0 = &b[fin + 1..];
-        Some((b[..ig].trim_ascii(), &b[q + 1..fin]))
+        let end = q + 1 + memchr(b[q], &b[q + 1..])?;
+        self.0 = &b[end + 1..];
+        Some((b[..ig].trim_ascii(), &b[q + 1..end]))
     }
 }
 
 #[derive(Debug, Clone, Default)]
-pub struct Nodo {
-    pub nombre: Box<str>,
-    atributos: Vec<(Box<str>, Box<str>)>,
-    pub hijos: Vec<Nodo>,
-    pub texto: String,
+pub struct Node {
+    pub name: Box<str>,
+    attributes: Vec<(Box<str>, Box<str>)>,
+    pub children: Vec<Node>,
+    pub text: String,
     /// Of the editable element it comes from, or zero.
     pub id: u32,
 }
 
-impl Nodo {
-    pub(crate) fn con(nombre: &[u8], atributos: Vec<(Box<str>, Box<str>)>, hijos: Vec<Nodo>, texto: String, id: u32) -> Nodo {
-        Nodo { nombre: String::from_utf8_lossy(nombre).into(), atributos, hijos, texto, id }
+impl Node {
+    pub(crate) fn from_parts(name: &[u8], attributes: Vec<(Box<str>, Box<str>)>, children: Vec<Node>, text: String, id: u32) -> Node {
+        Node { name: String::from_utf8_lossy(name).into(), attributes, children, text, id }
     }
-    pub fn leer(b: &[u8]) -> Result<Nodo, Error> {
-        let mut l = Lector::nuevo(b)?;
+    pub fn read(b: &[u8]) -> Result<Node, Error> {
+        let mut l = Reader::new(b)?;
         loop {
-            match l.sig()? {
-                Ev::Abre => return l.nodo(),
-                Ev::Fin => return Err(Error::Danado("XML vacío".into())),
+            match l.next()? {
+                Ev::Open => return l.node(),
+                Ev::End => return Err(Error::Corrupt("XML vacío".into())),
                 _ => {}
             }
         }
     }
-    pub fn es(&self, n: &str) -> bool {
-        &*self.nombre == n
+    pub fn is(&self, n: &str) -> bool {
+        &*self.name == n
     }
-    pub fn hijo(&self, n: &str) -> Option<&Nodo> {
-        self.hijos.iter().find(|h| h.es(n))
+    pub fn child(&self, n: &str) -> Option<&Node> {
+        self.children.iter().find(|h| h.is(n))
     }
-    pub fn todos<'a>(&'a self, n: &'a str) -> impl Iterator<Item = &'a Nodo> {
-        self.hijos.iter().filter(move |h| h.es(n))
+    pub fn all_items<'a>(&'a self, n: &'a str) -> impl Iterator<Item = &'a Node> {
+        self.children.iter().filter(move |h| h.is(n))
     }
-    pub fn ruta(&self, p: &[&str]) -> Option<&Nodo> {
-        p.iter().try_fold(self, |n, x| n.hijo(x))
+    pub fn path(&self, p: &[&str]) -> Option<&Node> {
+        p.iter().try_fold(self, |n, x| n.child(x))
     }
     /// First descendant with that name, in document order.
-    pub fn buscar(&self, n: &str) -> Option<&Nodo> {
-        self.hijos.iter().find_map(|h| if h.es(n) { Some(h) } else { h.buscar(n) })
+    pub fn find(&self, n: &str) -> Option<&Node> {
+        self.children.iter().find_map(|h| if h.is(n) { Some(h) } else { h.find(n) })
     }
-    pub fn recorrer<'a>(&'a self, f: &mut dyn FnMut(&'a Nodo)) {
+    pub fn walk<'a>(&'a self, f: &mut dyn FnMut(&'a Node)) {
         f(self);
-        self.hijos.iter().for_each(|h| h.recorrer(f));
+        self.children.iter().for_each(|h| h.walk(f));
     }
     /// Attribute by name, with or without prefix (`val` finds `w:val`).
-    pub fn atr(&self, n: &str) -> Option<&str> {
-        self.atributos
+    pub fn attr(&self, n: &str) -> Option<&str> {
+        self.attributes
             .iter()
             .find(|(k, _)| &**k == n)
-            .or_else(|| self.atributos.iter().find(|(k, _)| local(k.as_bytes()) == n.as_bytes()))
+            .or_else(|| self.attributes.iter().find(|(k, _)| local(k.as_bytes()) == n.as_bytes()))
             .map(|(_, v)| &**v)
     }
     /// Relationship id: only prefixed attributes (`r:id`, not `id`).
     pub fn rel(&self, n: &str) -> Option<&str> {
-        self.atributos
+        self.attributes
             .iter()
             .find(|(k, _)| k.contains(':') && local(k.as_bytes()) == n.as_bytes())
             .map(|(_, v)| &**v)
     }
     pub fn num<T: std::str::FromStr>(&self, n: &str) -> Option<T> {
-        self.atr(n)?.trim().parse().ok()
+        self.attr(n)?.trim().parse().ok()
     }
     /// OOXML-style boolean: an element present without `val` is true.
-    pub fn activo(&self) -> bool {
-        !matches!(self.atr("val"), Some("0" | "false" | "off" | "none"))
+    pub fn active(&self) -> bool {
+        !matches!(self.attr("val"), Some("0" | "false" | "off" | "none"))
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn lee_arbol_y_entidades() {
-        let n = Nodo::leer("<?xml version='1.0'?><a:x r:id='k' id='3'><b v=\"1 &gt; 0\"/>a&amp;&#241;<![CDATA[<z>]]></a:x>".as_bytes()).unwrap();
-        assert_eq!((&*n.nombre, n.rel("id"), n.atr("id")), ("x", Some("k"), Some("3")));
-        assert_eq!(n.hijo("b").unwrap().atr("v"), Some("1 > 0"));
-        assert_eq!(n.texto, "a&ñ<z>");
+    fn reads_tree_and_entities() {
+        let n = Node::read("<?xml version='1.0'?><a:x r:id='k' id='3'><b v=\"1 &gt; 0\"/>a&amp;&#241;<![CDATA[<z>]]></a:x>".as_bytes()).unwrap();
+        assert_eq!((&*n.name, n.rel("id"), n.attr("id")), ("x", Some("k"), Some("3")));
+        assert_eq!(n.child("b").unwrap().attr("v"), Some("1 > 0"));
+        assert_eq!(n.text, "a&ñ<z>");
     }
     #[test]
-    fn xml_profundo_da_error() {
+    fn deep_xml_errors() {
         let s = "<a>".repeat(5000);
-        assert!(Nodo::leer(s.as_bytes()).is_err());
+        assert!(Node::read(s.as_bytes()).is_err());
     }
     #[test]
-    fn rechaza_doctype_y_truncado() {
-        assert!(Nodo::leer(b"<!DOCTYPE a><a/>").is_err());
-        assert!(Nodo::leer(b"<a><b>").is_err());
-        assert!(Nodo::leer(b"<a b='").is_err());
-        assert!(Nodo::leer(b"").is_err());
+    fn rejects_doctype_and_truncated() {
+        assert!(Node::read(b"<!DOCTYPE a><a/>").is_err());
+        assert!(Node::read(b"<a><b>").is_err());
+        assert!(Node::read(b"<a b='").is_err());
+        assert!(Node::read(b"").is_err());
     }
     #[test]
     fn utf16() {
         let mut b = vec![0xFF, 0xFE];
         "<a>ñ</a>".encode_utf16().for_each(|u| b.extend(u.to_le_bytes()));
-        assert_eq!(Nodo::leer(&b).unwrap().texto, "ñ");
+        assert_eq!(Node::read(&b).unwrap().text, "ñ");
     }
     #[test]
-    fn etiquetas_entre_bloques() {
+    fn tags_across_chunks() {
         let mut s = String::from("<r>");
         for i in 0..20000 {
             s += &format!("<c v='{i}'>t{i}</c>");
         }
         s += "</r>";
-        let n = Nodo::leer(s.as_bytes()).unwrap();
-        assert_eq!(n.hijos.len(), 20000);
-        assert!(n.hijos.iter().enumerate().all(|(i, c)| c.num("v") == Some(i) && c.texto == format!("t{i}")));
+        let n = Node::read(s.as_bytes()).unwrap();
+        assert_eq!(n.children.len(), 20000);
+        assert!(n.children.iter().enumerate().all(|(i, c)| c.num("v") == Some(i) && c.text == format!("t{i}")));
     }
 }
