@@ -126,9 +126,17 @@ impl VistaWord {
     }
     /// Editable paragraph next to a point, and the top of its first line on that page.
     pub fn parrafo_en(&self, x: f32, y: f32) -> Option<(Sitio, f32)> {
-        let p = self.posicion_editable(x, y)?;
+        let (pag, px, py) = self.en_pagina(x, y)?;
+        let g = self.paginas.get(pag)?;
+        // Not the text inside shapes and text boxes.
+        let fuera = |t: &TextoPag| !g.objetos.iter().any(|o| dentro_caja(o.caja, t.x + t.w / 2., t.y + t.h / 2., 0.));
+        let lejos = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
+        let (txt, t) = g.textos.iter().enumerate().filter(|t| t.1.sale.p != 0 && fuera(t.1)).min_by(|(_, a), (_, b)| {
+            let d = |t: &TextoPag| lejos(py, t.y, t.h) * 100. + lejos(px, t.x, t.w);
+            d(a).total_cmp(&d(b))
+        })?;
+        let p = Pos { pag, txt, byte: self.byte_en(t, px) };
         let s = self.sitio(p)?;
-        let g = &self.paginas[p.pag];
         let arriba = g.textos.iter().filter(|t| t.sale.p == s.p).map(|t| t.y).fold(f32::MAX, f32::min);
         Some((s, arriba))
     }

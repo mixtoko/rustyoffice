@@ -30,7 +30,7 @@ impl App {
         self.maq.estilos = Some(Panel { desde: 0, lista: vec![], otros: false, pestana: 0 });
         self.renovar_estilos_panel();
     }
-    fn renovar_estilos_panel(&mut self) {
+    pub(super) fn renovar_estilos_panel(&mut self) {
         let id = self.pestana_maq();
         let mut l = self.vw_maq().and_then(|v| v.con_ed_mut(|e| e.lista_estilos())).unwrap_or_default();
         // In use first; paragraphs before characters, and then by name.
@@ -284,3 +284,11 @@ impl App {
         Ok(())
     }
 }
+
+#[cfg(test)]
+impl App {
+    pub(super) fn nombres_estilos(&self) -> Vec<(String, usize)> {
+        self.maq.estilos.iter().flat_map(|p| &p.lista).map(|x| (nombre_visible(&x.datos.nombre), x.usos)).collect()
+    }
+}
+

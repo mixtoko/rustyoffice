@@ -8,6 +8,8 @@ mod dialogo;
 mod estilos;
 mod navegador;
 mod objetos;
+#[cfg(test)]
+mod pruebas;
 
 /// Width of the side panels.
 const ANCHO_PANEL: f32 = 260.;

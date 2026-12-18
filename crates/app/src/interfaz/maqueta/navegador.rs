@@ -191,3 +191,11 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+impl App {
+    pub(super) fn textos_nav(&self) -> Vec<String> {
+        self.maq.nav.iter().flat_map(|n| &n.entradas).map(|e| e.texto.clone()).collect()
+    }
+}
+
