@@ -177,9 +177,9 @@ impl Validacion {
             Clase::Cualquiera => true,
             Clase::Lista => {
                 let t = match v {
-                    Valor::Num(n) => ooxml::formato::general(*n, 15).replace('.', ","),
+                    Valor::Num(n) => ooxml::formato::general(*n, 15),
                     Valor::Txt(t) => t.clone(),
-                    Valor::Log(b) => if *b { "VERDADERO" } else { "FALSO" }.into(),
+                    Valor::Log(b) => crate::logico(*b).into(),
                     _ => return false,
                 };
                 let ops = self.opciones(l, h);

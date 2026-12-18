@@ -12,6 +12,8 @@ mod escribir_ods;
 mod numeros;
 #[cfg(test)]
 mod pruebas;
+#[cfg(test)]
+mod pruebas_regional;
 
 /// ODS, OTS o FODS (ODF plano) a XLSX, en memoria.
 pub fn a_xlsx(odf: &[u8]) -> Resultado {

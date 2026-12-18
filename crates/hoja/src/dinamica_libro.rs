@@ -176,7 +176,8 @@ impl Editor {
                     }
                 }
             }
-            let nombre = (1..).map(|n| format!("TablaDinámica{n}")).find(|n| !s.nombres_dinamicas().contains(n)).unwrap_or_default();
+            let base = crate::rotulos::rotulo("TablaDinámica");
+            let nombre = (1..).map(|n| format!("{base}{n}")).find(|n| !s.nombres_dinamicas().contains(n)).unwrap_or_default();
             let (cache, id) = s.nueva_cache(l, d, &calc)?;
             let parte = libre(&s.paquete, "xl/pivotTables/pivotTable");
             let x = xml_tabla(&nombre, id, d, &campos(l, d), &calc, ubic);
@@ -465,7 +466,7 @@ fn raiz_tabla(e: &mut ooxml::arbol::Elem, d: &Definicion) {
     e.poner_atr("compact", "0");
     e.poner_atr("compactData", "0");
     e.quitar_atr("dataOnRows");
-    e.poner_atr("dataCaption", &e.atr("dataCaption").unwrap_or_else(|| "Valores".into()));
+    e.poner_atr("dataCaption", &e.atr("dataCaption").unwrap_or_else(|| crate::rotulos::rotulo("Valores").into()));
 }
 /// Pone un prefijo a las etiquetas de un trozo de XML hecho aquí.
 fn con_prefijo(x: &str, pre: &str) -> String {
@@ -550,7 +551,7 @@ fn campos_xml(d: &Definicion, nombres: &[String], calc: &Calculo) -> String {
     if !d.valores.is_empty() {
         let _ = write!(o, "<dataFields count=\"{}\">", d.valores.len());
         for (c, f) in &d.valores {
-            let nombre = format!("{} de {}", f.nombre().trim_end_matches('.'), nombres[*c]);
+            let nombre = crate::rotulos::de(f.nombre(), &nombres[*c]);
             let _ = write!(o, "<dataField name=\"{}\" fld=\"{c}\"", escapar(&nombre));
             if *f != Funcion::Suma {
                 let _ = write!(o, " subtotal=\"{}\"", f.xml());
@@ -566,8 +567,9 @@ fn xml_tabla(nombre: &str, cache: u32, d: &Definicion, nombres: &[String], calc:
     let mut o = String::from(CAB);
     let _ = write!(
         o,
-        "<pivotTableDefinition xmlns=\"{M}\" name=\"{}\" cacheId=\"{cache}\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"Valores\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" compactData=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\"",
-        escapar(nombre)
+        "<pivotTableDefinition xmlns=\"{M}\" name=\"{}\" cacheId=\"{cache}\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"{}\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" compactData=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\"",
+        escapar(nombre),
+        crate::rotulos::rotulo("Valores")
     );
     if !d.total_filas {
         o.push_str(" rowGrandTotals=\"0\"");

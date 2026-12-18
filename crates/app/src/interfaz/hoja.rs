@@ -29,6 +29,38 @@ pub(super) const FORMATOS: [(&str, &str); 10] = [
     ("Hora  14:30", "h:mm"),
     ("Texto", "@"),
 ];
+/// Code of the quick format `i`: currency and dates as the locale writes them.
+pub(super) fn formato_rapido(i: usize) -> &'static str {
+    use ::ooxml::regional::Regional::*;
+    let i = i % FORMATOS.len();
+    match (i, ::ooxml::regional::actual().regional) {
+        (3, EnUs) => "\"$\"#,##0.00",
+        (3, EnGb) => "\"£\"#,##0.00",
+        (4, EnUs) => "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)",
+        (4, EnGb) => "_-\"£\"* #,##0.00_-;\\-\"£\"* #,##0.00_-;_-\"£\"* \"-\"??_-;_-@_-",
+        (6, EnUs) => "m/d/yyyy",
+        (7, EnUs) => "mmmm d, yyyy",
+        (7, EnGb) => "d mmmm yyyy",
+        _ => FORMATOS[i].1,
+    }
+}
+/// Its name in the menu, with a sample drawn in the locale (the Spanish one is the table's).
+pub(super) fn rotulo_formato(i: usize) -> String {
+    let i = i % FORMATOS.len();
+    if !::ooxml::regional::actual().ingles {
+        return FORMATOS[i].0.to_string();
+    }
+    let nombre = if i == 3 { "Moneda" } else { FORMATOS[i].0.split("  ").next().unwrap_or("") };
+    let muestra = match i {
+        1..=4 => 1234.5,
+        5 => 0.125,
+        6 | 7 => 46373.,
+        8 => 14.5 / 24.,
+        _ => return crate::idioma::tr(nombre).to_string(),
+    };
+    let m = ::ooxml::formato::formatear(muestra, formato_rapido(i), false).texto;
+    format!("{}  {}", crate::idioma::tr(nombre), m.trim())
+}
 
 impl App {
     pub(super) fn vista_hoja(&mut self) -> Option<&mut VistaHoja> {
@@ -465,7 +497,7 @@ impl App {
             }
             Accion::AlinV(x) => Some(Estilizar::AlinV([AlinV::Arriba, AlinV::Centro, AlinV::Abajo][x as usize % 3])),
             Accion::AjustarTexto => Some(Estilizar::Ajustar(!est.ajustar)),
-            Accion::Formato(i) => Some(Estilizar::Formato(FORMATOS[i as usize % FORMATOS.len()].1.into())),
+            Accion::Formato(i) => Some(Estilizar::Formato(formato_rapido(i as usize).into())),
             Accion::Decimales(d) => Some(Estilizar::Decimales(d)),
             Accion::QuitarFormato => Some(Estilizar::Limpiar),
             _ => None,
@@ -640,9 +672,9 @@ impl App {
             Tecla::Letra(';' | ',') if m.ctrl => {
                 // La fecha de hoy.
                 let d = ::hoja::evaluar::hoy(false) as i64;
-                let (a, b, e, _) = ooxml::formato::fecha(d, false);
+                let hoy = ooxml::formato::formatear(d as f64, ooxml::regional::actual().fecha_corta, false).texto;
                 let f = r.f0;
-                self.editar(|ed, v| ed.escribir(&mut v.libro, hoja, vec![(f, c, format!("{e:02}/{b:02}/{a}"))]));
+                self.editar(|ed, v| ed.escribir(&mut v.libro, hoja, vec![(f, c, hoy)]));
             }
             Tecla::Intro | Tecla::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
             Tecla::Letra(x) if !m.ctrl && !m.alt => {
@@ -849,7 +881,8 @@ impl App {
         let num = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo == Tipo::Num);
         if (r.f0, r.c0) != (r.f1, r.c1) && r.f1 < MAX_FILAS - 1 && r.c1 < MAX_COLS - 1 {
             // Un total debajo de cada columna elegida.
-            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("=SUMA({})", Rango { c0: c, c1: c, ..r }.a1()))).collect();
+            let suma = suma_local();
+            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("={suma}({})", Rango { c0: c, c1: c, ..r }.a1()))).collect();
             self.editar(|e, v2| e.escribir(&mut v2.libro, hoja, v));
             return;
         }
@@ -862,7 +895,7 @@ impl App {
             b -= 1;
         }
         let t = if a < f { Rango { f0: a, c0: c, f1: f - 1, c1: c }.a1() } else if b < c { Rango { f0: f, c0: b, f1: f, c1: c - 1 }.a1() } else { String::new() };
-        if self.empezar_celda(Some(&format!("=SUMA({t})"))) {
+        if self.empezar_celda(Some(&format!("={}({t})", suma_local()))) {
             if let Some(e) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut()) {
                 let n = e.campo.texto.len() - 1;
                 e.campo.poner(n, false);
@@ -957,6 +990,10 @@ pub(super) fn cambiar(t: &str, de: &str, a: &str) -> String {
         }
     }
     o + &t[fin..]
+}
+/// SUM as the locale writes it, for AutoSum.
+fn suma_local() -> &'static str {
+    ::hoja::catalogo::por_ingles("SUM").map_or("SUM", |f| f.nombre())
 }
 #[cfg(test)]
 mod pruebas_texto {

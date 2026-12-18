@@ -2447,6 +2447,8 @@ mod pruebas_odf;
 mod pruebas_antiguos;
 #[cfg(test)]
 mod pruebas_idioma;
+#[cfg(test)]
+mod pruebas_regional;
 
 #[cfg(test)]
 mod pruebas {
