@@ -277,6 +277,14 @@ impl Editor {
     pub fn num(&self) -> usize {
         self.estado.diapos.len()
     }
+    pub fn version(&self, i: usize) -> u64 {
+        self.estado.diapos.get(i).map_or(0, |d| d.ver)
+    }
+    /// Final del texto de un cuerpo.
+    pub fn fin_texto(&mut self, i: usize, cuerpo: u32) -> PosT {
+        let l = self.largos(i, cuerpo);
+        PosT { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
+    }
     pub fn versiones(&self) -> Vec<u64> {
         self.estado.diapos.iter().map(|d| d.ver).collect()
     }
@@ -407,6 +415,19 @@ impl Editor {
                 Err(e)
             }
         }
+    }
+    /// Varios cambios que se deshacen de una vez.
+    pub fn agrupar<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        self.cerrar_grupo();
+        let n = self.hechos.len();
+        let r = f(self);
+        if self.hechos.len() > n + 1 {
+            let ultimo = self.hechos.last().map_or(0, |p| p.id);
+            self.hechos.truncate(n + 1);
+            self.hechos[n].id = ultimo;
+        }
+        self.cerrar_grupo();
+        r
     }
     pub fn cerrar_grupo(&mut self) {
         if let Some(p) = self.hechos.last_mut() {
@@ -824,24 +845,13 @@ impl Editor {
         let (cw, ch) = (aw * k, ah * k);
         let xf = xfrm_xml([(sw - cw) / 2., (sh - ch) / 2., cw, ch]);
         self.cargar(i)?;
-        self.hacer(None, |e| {
-            let rid = anadir_rel(&mut e.tocar(i)?.1, dir_de(&parte), "image", &media, false);
-            Ok(rid)
-        })
-        .and_then(|rid| {
-            // El paso de la relación y el de la imagen van juntos.
-            let n = self.hechos.len();
-            let r = self.meter(i, |p, a, r, n| {
+        // La relación y la imagen se deshacen juntas.
+        self.agrupar(|e| {
+            let rid = e.hacer(None, |e| Ok(anadir_rel(&mut e.tocar(i)?.1, dir_de(&parte), "image", &media, false)))?;
+            e.meter(i, |p, a, r, n| {
                 let xf = xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:"));
                 format!("<{p}:pic><{p}:nvPicPr><{p}:cNvPr id=\"{n}\" name=\"Imagen {n}\"/><{p}:cNvPicPr><{a}:picLocks noChangeAspect=\"1\"/></{p}:cNvPicPr><{p}:nvPr/></{p}:nvPicPr><{p}:blipFill><{a}:blip {r}:embed=\"{rid}\"/><{a}:stretch><{a}:fillRect/></{a}:stretch></{p}:blipFill><{p}:spPr>{xf}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom></{p}:spPr></{p}:pic>")
-            });
-            if r.is_ok() && self.hechos.len() == n + 1 {
-                let p = self.hechos.pop().expect("paso");
-                if let Some(u) = self.hechos.last_mut() {
-                    u.id = p.id;
-                }
-            }
-            r
+            })
         })
     }
     pub fn insertar_tabla(&mut self, i: usize, filas: usize, cols: usize) -> R<u32> {

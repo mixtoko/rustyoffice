@@ -25,6 +25,8 @@ fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
     let ext = match (&p.vista, ext.as_deref()) {
         (Vista::Hoja(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv"))) | (Vista::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
         (Vista::Word(_), _) => "docx".into(),
+        (Vista::Laminas(_), Some(e @ ("pptm" | "potx" | "potm" | "ppsx" | "ppsm"))) => e.to_string(),
+        (Vista::Laminas(_), _) => "pptx".into(),
         _ => "xlsx".into(),
     };
     (format!("{base}.{ext}"), dir)
@@ -113,11 +115,8 @@ impl App {
         }
         self.pide_pdf = false;
         let p = self.pestanas.get(self.actual)?;
-        if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) || p.leyendo {
+        if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_)) || p.leyendo {
             return None;
-        }
-        if self.es_presentacion() {
-            return self.pedir_pdf();
         }
         let p = &self.pestanas[self.actual];
         let (nombre, carpeta) = sugerencia(p);
@@ -147,7 +146,10 @@ impl App {
         }
         let propia = p.ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let hoja = matches!(p.vista, Vista::Hoja(_));
+        let laminas = matches!(p.vista, Vista::Laminas(_));
         let validas: &[&str] = match (hoja, propia.as_str()) {
+            (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if laminas => &[],
+            _ if laminas => &["pptx"],
             // Un libro con macros solo puede guardarse como tal.
             (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
             (true, _) => &["xlsx", "csv"],
@@ -198,6 +200,7 @@ impl App {
                     e.bytes(&v.libro)?
                 }
                 Vista::Word(v) => v.bytes()?,
+                Vista::Laminas(v) => v.bytes()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
             ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
@@ -323,6 +326,13 @@ impl App {
                     false
                 }
             },
+            Vista::Laminas(_) => match self.preparar_laminas() {
+                Ok(()) => true,
+                Err(e) => {
+                    self.anotar(e);
+                    false
+                }
+            },
             _ => false,
         }
     }
@@ -333,6 +343,7 @@ impl Pestana {
         match (&mut self.vista, &mut self.editor) {
             (Vista::Hoja(v), Some(e)) => e.bytes(&v.libro),
             (Vista::Word(v), _) => v.bytes(),
+            (Vista::Laminas(v), _) => v.bytes(),
             _ => Err("no hay cambios".into()),
         }
     }
@@ -347,12 +358,14 @@ impl Pestana {
     pub(super) fn cambiado(&self) -> bool {
         match &self.vista {
             Vista::Word(v) => v.cambiado(),
+            Vista::Laminas(v) => v.cambiado(),
             _ => self.editor.as_ref().is_some_and(|e| e.cambiado()),
         }
     }
     fn marcar_guardado(&mut self) {
         match &mut self.vista {
             Vista::Word(v) => v.marcar_guardado(),
+            Vista::Laminas(v) => v.marcar_guardado(),
             _ => {
                 if let Some(e) = &mut self.editor {
                     e.marcar_guardado()
