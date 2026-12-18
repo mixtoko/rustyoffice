@@ -202,6 +202,15 @@ impl Revisor {
             Veredicto::Mal
         }
     }
+    /// Para pruebas: un diccionario ya cargado para un código.
+    #[cfg(test)]
+    pub fn con_diccionario(&mut self, codigo: &str, d: Diccionario) {
+        self.alias.insert(codigo.into(), Some(codigo.into()));
+        self.dics.insert(codigo.into(), Estado::Listo(Corrector::nuevo(Arc::new(d))));
+        self.personal = Some(Personal::cargar(ruta_personal()));
+        self.personal_pedido = true;
+        self.version += 1;
+    }
     pub fn ignorar(&mut self, w: &str) {
         self.ignoradas.insert(w.to_string());
         self.version += 1;
@@ -234,6 +243,14 @@ impl Revisor {
         });
         Some(rx)
     }
+}
+
+/// Lo de antes del punto es una abreviatura o una inicial: no empieza frase.
+fn abreviatura(antes: &str) -> bool {
+    const LISTA: [&str; 30] = ["etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "art", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "ed", "vs", "cf", "pp", "c"];
+    let t = antes.trim_end_matches('.');
+    let w: String = t.chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
+    w.chars().count() == 1 || LISTA.contains(&w.to_lowercase().as_str())
 }
 
 /// Huella de lo que hay en una página: si no cambia, lo encontrado sigue valiendo.
@@ -371,6 +388,92 @@ impl VistaWord {
         let v = self.erratas.de_pagina(pag, g)?;
         v.iter().find(|e| e.a <= (p.txt, p.byte) && (p.txt, p.byte) <= e.b).map(|e| (pag, e.clone()))
     }
+    /// Para pruebas: punto de la pantalla en medio de la errata número `n` de la primera página.
+    #[cfg(test)]
+    pub fn punto_errata(&mut self, n: usize) -> Option<(f32, f32)> {
+        let g = self.paginas.first()?;
+        let e = self.erratas.de_pagina(0, g)?.get(n)?.clone();
+        let t = &self.paginas[0].textos[e.a.0];
+        let (ox, oy) = self.origen(0);
+        let x = t.x + edicion::x_de(t, e.a.1) + 2.;
+        Some((ox + x * self.k(), oy + (t.y + t.h / 2.) * self.k()))
+    }
+    /// Para pruebas: las palabras marcadas en la primera página.
+    #[cfg(test)]
+    pub fn marcadas(&mut self) -> Vec<String> {
+        let Some(g) = self.paginas.first() else { return vec![] };
+        self.erratas.de_pagina(0, g).map(|v| v.iter().map(|e| e.palabra.clone()).collect()).unwrap_or_default()
+    }
+    /// Corrige la palabra que acaba justo antes del cursor y del signo recién escrito:
+    /// «HOla» pasa a «Hola» y la primera de una frase va en mayúscula. Se deshace aparte.
+    pub fn autocorregir(&mut self, f: &mut Fuentes) -> Result<bool, String> {
+        let Some((_, b)) = self.sel.filter(|s| s.0 == s.1 && self.edita.is_some() && self.laminas.is_none()) else { return Ok(false) };
+        let Some(g) = self.paginas.get(b.pag) else { return Ok(false) };
+        let Some(t) = g.textos.get(b.txt).filter(|t| t.sale.p != 0 && !t.sale.fijo) else { return Ok(false) };
+        let p = t.sale.p;
+        // El párrafo hasta el cursor, en esta página, con dónde empieza cada texto.
+        let mut ini = b.txt;
+        while ini > 0 && g.textos[ini - 1].sale.p == p {
+            ini -= 1;
+        }
+        let mut s = String::new();
+        let mut trozos: Vec<(usize, usize)> = vec![];
+        for q in ini..=b.txt {
+            let x = &g.textos[q];
+            if x.sale.fijo {
+                s.push('\u{1}');
+                continue;
+            }
+            trozos.push((s.len(), q));
+            let fin = if q == b.txt { b.byte.min(x.forma.texto.len()) } else { x.forma.texto.len() };
+            s.push_str(x.forma.texto.get(..fin).unwrap_or(""));
+            match x.tras {
+                Tras::Tab => s.push('\t'),
+                Tras::Linea | Tras::Parrafo if q < b.txt => s.push('\n'),
+                _ => {}
+            }
+        }
+        let Some(sep) = s.pop() else { return Ok(false) };
+        if !(sep.is_whitespace() || ",.;:!?)»\"".contains(sep)) {
+            return Ok(false);
+        }
+        let fin = s.len();
+        let k = s.char_indices().rev().take_while(|c| c.1.is_alphabetic()).last().map_or(fin, |c| c.0);
+        let palabra = &s[k..fin];
+        // Sin cifras ni direcciones alrededor.
+        let trozo = &s[s[..k].rfind(char::is_whitespace).map_or(0, |i| i + 1)..];
+        if palabra.chars().count() < 2 || trozo.contains(['@', '/', ':', '_']) || trozo.chars().any(|c| c.is_numeric()) || trozo.contains("www.") {
+            return Ok(false);
+        }
+        let mut nueva: Vec<char> = palabra.chars().collect();
+        // Dos mayúsculas y al menos dos minúsculas: «PCs» o «CDs» se quedan.
+        if nueva.len() >= 4 && nueva[0].is_uppercase() && nueva[1].is_uppercase() && nueva[2..].iter().all(|c| c.is_lowercase()) {
+            nueva[1] = nueva[1].to_lowercase().next().unwrap_or(nueva[1]);
+        }
+        let antes = s[..k].trim_end_matches(|c: char| c.is_whitespace() || "¿¡\"«“'(-—".contains(c));
+        let inicio = antes.is_empty() && trozos.first().is_some_and(|x| g.textos[x.1].sale.ini == 0);
+        let tras_punto = antes.ends_with(['.', '!', '?', '…']) && !abreviatura(antes);
+        if (inicio || tras_punto) && nueva[0].is_lowercase() && nueva.iter().skip(1).all(|c| c.is_lowercase()) {
+            let m: Vec<char> = nueva[0].to_uppercase().collect();
+            nueva.splice(0..1, m);
+        }
+        let nueva: String = nueva.into_iter().collect();
+        if nueva == palabra {
+            return Ok(false);
+        }
+        let pos = |x: usize| {
+            let i = trozos.partition_point(|t| t.0 <= x).saturating_sub(1);
+            trozos.get(i).map(|t| Pos { pag: b.pag, txt: t.1, byte: x - t.0 })
+        };
+        let (Some(sa), Some(sb)) = (pos(k).and_then(|x| self.sitio(x)), pos(fin).and_then(|x| self.sitio(x))) else { return Ok(false) };
+        let d = nueva.len() as i64 - palabra.len() as i64;
+        self.editar(f, |ed, s| {
+            ed.escribir((sa, sb), &nueva, &[])?;
+            let c = documento::edicion::Sitio { p: s.1.p, i: (s.1.i as i64 + d).max(0) as u32 };
+            Ok((c, c))
+        })?;
+        Ok(true)
+    }
     /// La errata sigue donde estaba, con el mismo texto.
     fn sigue(&self, pag: usize, e: &Errata) -> bool {
         let Some(g) = self.paginas.get(pag) else { return false };
@@ -425,5 +528,132 @@ impl VistaWord {
             }
         }
         Ok(None)
+    }
+}
+
+#[cfg(test)]
+pub mod pruebas {
+    use super::*;
+
+    /// Diccionario pequeño de prueba, como si fuera el español.
+    pub fn diccionario() -> Diccionario {
+        let aff = "SET UTF-8\nTRY aeoinsrtlcdmpuh\nREP 1\nREP on ón\nSFX S Y 1\nSFX S 0 s [aeiou]\n";
+        let dic = "12\nhola\nmundo\ncamión\ncasa/S\nprueba/S\ntexto/S\nel\nla\nde\ncon\nuno\ndos\n";
+        Diccionario::de_textos(aff, dic).unwrap()
+    }
+    pub fn ruta_de_pruebas() -> std::path::PathBuf {
+        ruta_personal().unwrap()
+    }
+    pub fn revisor() -> Compartido {
+        let r = Revisor::compartido(None);
+        r.lock().unwrap().con_diccionario("es-ES", diccionario());
+        r
+    }
+    fn pagina(trozos: &[(&str, Tras, u16)]) -> Pagina {
+        let mut f = dibujo::Fuentes::default();
+        let c = f.buscar("Carlito", false, false);
+        let mut p = Pagina { ancho: 200., alto: 100., ..Default::default() };
+        let mut x = 0.;
+        for (s, tras, idioma) in trozos {
+            let forma = f.formar(&c, s);
+            let w = forma.ancho * 10.;
+            p.textos.push(TextoPag { x, y: 10., w, h: 12., tam: 10., forma, tras: *tras, sale: maquetacion::Sale { idioma: *idioma, ..Default::default() } });
+            x += w;
+        }
+        p
+    }
+    fn palabras(v: &[Errata]) -> Vec<&str> {
+        v.iter().map(|e| e.palabra.as_str()).collect()
+    }
+
+    #[test]
+    fn idiomas_trozos_y_sin_revision() {
+        let r = revisor();
+        let mut r = r.lock().unwrap();
+        let en = idioma::numero("en-US");
+        let es = idioma::numero("es-ES");
+        let g = pagina(&[
+            ("hola camion ", Tras::Nada, 0),
+            ("cam", Tras::Nada, es),
+            ("ionn", Tras::Nada, es),
+            (" mundo", Tras::Parrafo, 0),
+            // Sin diccionario de inglés: no se marca.
+            ("this is wrongg", Tras::Parrafo, en),
+            ("xyzzy", Tras::Nada, idioma::SIN_REVISION),
+            (" casas ONU 3er pepe@x.es", Tras::Parrafo, 0),
+        ]);
+        let (v, completa) = revisar_pagina(&g, &mut r, None);
+        assert!(completa);
+        assert_eq!(palabras(&v), ["camion", "camionn"]);
+        // La palabra partida en dos textos va del uno al otro.
+        assert_eq!((v[1].a, v[1].b), ((1, 0), (2, 4)));
+        assert_eq!(v[0].idioma, "es-ES");
+        // Con un idioma elegido para todo, el inglés también se mira con él.
+        let (v, _) = revisar_pagina(&g, &mut r, Some("es-ES"));
+        assert_eq!(palabras(&v), ["camion", "camionn", "this", "is", "wrongg"]);
+        // Sin diccionario para el elegido, nada.
+        let (v, _) = revisar_pagina(&g, &mut r, Some("zz-ZZ"));
+        assert!(v.is_empty());
+        r.activa = false;
+        assert!(revisar_pagina(&g, &mut r, None).0.is_empty());
+    }
+
+    #[test]
+    fn memoria_por_pagina_y_version() {
+        let r = revisor();
+        let mut e = Erratas { rev: Some(r.clone()), ..Default::default() };
+        let g = pagina(&[("hola holaa", Tras::Parrafo, 0)]);
+        assert_eq!(palabras(e.de_pagina(0, &g).unwrap()), ["holaa"]);
+        assert!(e.completa(0, &g));
+        // Ignorar cambia la versión: se vuelve a mirar y ya no sale.
+        r.lock().unwrap().ignorar("holaa");
+        assert!(e.de_pagina(0, &g).unwrap().is_empty());
+        // Otra página en el mismo sitio (otro texto) se mira de nuevo.
+        let g2 = pagina(&[("hola mundoo", Tras::Parrafo, 0)]);
+        assert_eq!(palabras(e.de_pagina(0, &g2).unwrap()), ["mundoo"]);
+        // Lo añadido en minúscula vale con mayúscula inicial.
+        let g3 = pagina(&[("Mundoo", Tras::Parrafo, 0)]);
+        r.lock().unwrap().ignorar("mundoo");
+        assert!(e.de_pagina(1, &g3).unwrap().is_empty());
+    }
+
+    #[test]
+    fn espera_al_diccionario_sin_guardar() {
+        // Un idioma que no existe en el sistema: no se marca ni se espera.
+        let r = Revisor::compartido(None);
+        let mut e = Erratas { rev: Some(r.clone()), idioma: Some("qq-QQ".into()), ..Default::default() };
+        let g = pagina(&[("holaa", Tras::Parrafo, 0)]);
+        assert!(e.de_pagina(0, &g).unwrap().is_empty());
+        assert!(!r.lock().unwrap().cargando());
+    }
+
+    #[test]
+    fn rendimiento_de_una_pagina() {
+        let (a, d) = (std::path::Path::new("/usr/share/hunspell/es_ES.aff"), std::path::Path::new("/usr/share/hunspell/es_ES.dic"));
+        if !a.exists() {
+            return;
+        }
+        let r = Revisor::compartido(None);
+        let t = Instant::now();
+        r.lock().unwrap().con_diccionario("es-ES", Diccionario::de_archivos(a, d).unwrap());
+        let carga = t.elapsed();
+        let frase = "El corrector ortográfico revisa el texto mientras escribes y subraya las palabras que no conoce. ";
+        let trozos: Vec<(&str, Tras, u16)> = (0..40).map(|i| (frase, if i % 4 == 3 { Tras::Parrafo } else { Tras::Nada }, 0)).collect();
+        let g = pagina(&trozos);
+        let mut e = Erratas { rev: Some(r.clone()), ..Default::default() };
+        let t = Instant::now();
+        assert!(e.de_pagina(0, &g).unwrap().is_empty());
+        let primera = t.elapsed();
+        let t = Instant::now();
+        e.de_pagina(0, &g);
+        let repetida = t.elapsed();
+        e.olvidar();
+        let t = Instant::now();
+        e.de_pagina(0, &g);
+        let memoria = t.elapsed();
+        let t = Instant::now();
+        let s = r.lock().unwrap().pedir_sugerencias("es-ES", "ortografico", 5).unwrap().recv().unwrap();
+        eprintln!("es_ES: carga {carga:?}; página de 640 palabras: {primera:?} la primera vez, {memoria:?} con lo ya visto, {repetida:?} sin cambios; sugerencias {:?} ({s:?})", t.elapsed());
+        assert_eq!(s.first().map(String::as_str), Some("ortográfico"));
     }
 }

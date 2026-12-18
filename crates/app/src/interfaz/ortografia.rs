@@ -58,7 +58,8 @@ pub(super) struct Ortografia {
 
 impl Ortografia {
     pub fn nueva(emisor: Emisor) -> Ortografia {
-        Ortografia { rev: Revisor::compartido(Some(emisor)), palabra: None, en_menu: None, panel: None, autocorreccion: true, idiomas: vec![] }
+        // En las pruebas de otras partes, lo tecleado debe quedar tal cual.
+        Ortografia { rev: Revisor::compartido(Some(emisor)), palabra: None, en_menu: None, panel: None, autocorreccion: !cfg!(test), idiomas: vec![] }
     }
 }
 
@@ -348,6 +349,17 @@ impl App {
         self.orto.en_menu = None;
         self.sugerir();
     }
+    /// Tras escribir un espacio o un signo: dos mayúsculas iniciales y principio de frase.
+    pub(super) fn autocorregir(&mut self, escrito: &str) {
+        let cierra = escrito.chars().last().is_some_and(|c| c.is_whitespace() || ",.;:!?)»\"".contains(c));
+        if !self.orto.autocorreccion || !cierra {
+            return;
+        }
+        let f = &mut self.fuentes;
+        if let Some(Vista::Word(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            let _ = v.autocorregir(f);
+        }
+    }
     pub(super) fn orto_panel_cerrado(&self) -> bool {
         self.orto.panel.is_none()
     }
@@ -459,3 +471,138 @@ impl App {
 const CARGANDO: &str = "Cargando el diccionario…";
 const TERMINADO: &str = "No quedan palabras por revisar.";
 const ROJO_TEXTO: u32 = 0xC42B1C;
+
+#[cfg(test)]
+mod pruebas {
+    use super::super::pruebas::Banco;
+    use super::*;
+
+    fn banco() -> Banco {
+        let mut b = Banco::nuevo();
+        b.app.orto.rev.lock().unwrap().con_diccionario("es-ES", crate::vista_word::ortografia::pruebas::diccionario());
+        b.app.hacer(Accion::NuevoWord);
+        b
+    }
+    fn vw(b: &mut Banco) -> &mut VistaWord {
+        match b.app.pestanas.get_mut(b.app.actual).map(|p| &mut p.vista) {
+            Some(Vista::Word(v)) => v,
+            _ => panic!("no es un documento"),
+        }
+    }
+    fn teclea(b: &mut Banco, s: &str) {
+        for c in s.chars() {
+            b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.pintar();
+    }
+    fn texto(b: &mut Banco) -> String {
+        b.app.hacer(Accion::Todo);
+        let s = vw(b).copiar();
+        vw(b).al_principio();
+        s
+    }
+
+    #[test]
+    fn menu_de_la_palabra_cambia_y_deshace() {
+        let mut b = banco();
+        teclea(&mut b, "hola camion mundo casaa");
+        // La última se está escribiendo, pero ya cuenta como desconocida.
+        assert_eq!(vw(&mut b).marcadas(), ["camion", "casaa"]);
+        let (x, y) = vw(&mut b).punto_errata(0).unwrap();
+        b.app.pulsar_derecho(x, y);
+        let Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) = &b.app.menu else { panic!("sin menú") };
+        assert_eq!(v[0].texto, "camión");
+        assert!(v.iter().any(|o| o.texto == "Ignorar todo") && v.iter().any(|o| o.texto == "Añadir al diccionario"));
+        b.accion(Accion::Orto(Oo::Cambiar(0)));
+        assert_eq!(texto(&mut b), "hola camión mundo casaa");
+        assert_eq!(vw(&mut b).marcadas(), ["casaa"]);
+        b.tecla(Tecla::Letra('z'), true);
+        assert_eq!(texto(&mut b), "hola camion mundo casaa");
+        // Fuera de una palabra marcada sale el menú de siempre.
+        b.pintar();
+        let c = b.app.contenido;
+        b.app.pulsar_derecho(c[0] + 5., c[1] + c[3] - 5.);
+        let Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) = &b.app.menu else { panic!("sin menú") };
+        assert_eq!(v[0].texto, "Cortar");
+    }
+
+    #[test]
+    fn ignorar_anadir_y_apagar() {
+        let mut b = banco();
+        teclea(&mut b, "xyzzy qwerty hola ");
+        assert_eq!(vw(&mut b).marcadas(), ["xyzzy", "qwerty"]);
+        let (x, y) = vw(&mut b).punto_errata(0).unwrap();
+        b.app.pulsar_derecho(x, y);
+        b.accion(Accion::Orto(Oo::IgnorarTodo));
+        assert_eq!(vw(&mut b).marcadas(), ["qwerty"]);
+        let (x, y) = vw(&mut b).punto_errata(0).unwrap();
+        b.app.pulsar_derecho(x, y);
+        b.accion(Accion::Orto(Oo::Anadir));
+        assert!(vw(&mut b).marcadas().is_empty());
+        let r = crate::vista_word::ortografia::pruebas::ruta_de_pruebas();
+        assert!(std::fs::read_to_string(&r).unwrap().lines().any(|l| l == "qwerty"));
+        let _ = std::fs::remove_dir_all(r.parent().unwrap());
+        // Apagar la revisión quita las marcas; el menú Herramientas lo dice.
+        teclea(&mut b, "zzzq ");
+        assert_eq!(vw(&mut b).marcadas(), ["zzzq"]);
+        b.accion(Accion::Orto(Oo::Herramientas));
+        b.accion(Accion::Orto(Oo::Activar));
+        assert!(vw(&mut b).marcadas().is_empty());
+        b.accion(Accion::Orto(Oo::Herramientas));
+        let Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) = &b.app.menu else { panic!("sin menú") };
+        assert!(v.iter().any(|o| o.texto.ends_with("Revisar al escribir") && !o.texto.starts_with('✓')));
+    }
+
+    #[test]
+    fn idioma_del_documento() {
+        let mut b = banco();
+        teclea(&mut b, "camion ");
+        assert_eq!(vw(&mut b).marcadas(), ["camion"]);
+        // Con un idioma sin diccionario no se marca nada.
+        vw(&mut b).erratas.idioma = Some("qq-QQ".into());
+        vw(&mut b).erratas.olvidar();
+        assert!(vw(&mut b).marcadas().is_empty());
+        b.app.orden_orto(Oo::Idioma(0));
+        assert_eq!(vw(&mut b).marcadas(), ["camion"]);
+        assert_eq!(nombre_idioma("es_ES"), "Español (España)");
+        assert_eq!(nombre_idioma("ca-ES-valencia"), "Catalán (España)");
+        assert_eq!(nombre_idioma("xx_YY"), "xx_YY");
+    }
+
+    #[test]
+    fn autocorreccion_minima() {
+        let mut b = banco();
+        b.app.orden_orto(Oo::Autocorreccion);
+        teclea(&mut b, "HOla mundo. que tal etc. y PCs ¿qué? ve a www.ejemplo.com. vale ");
+        assert_eq!(texto(&mut b), "Hola mundo. Que tal etc. y PCs ¿qué? Ve a www.ejemplo.com. Vale ");
+        // Se deshace aparte de lo escrito.
+        let mut b = banco();
+        b.app.orden_orto(Oo::Autocorreccion);
+        teclea(&mut b, "HOla ");
+        b.tecla(Tecla::Letra('z'), true);
+        assert_eq!(texto(&mut b), "HOla ");
+        let mut b = banco();
+        teclea(&mut b, "HOla. que ");
+        assert_eq!(texto(&mut b), "HOla. que ");
+    }
+
+    #[test]
+    fn panel_de_f7() {
+        let mut b = banco();
+        teclea(&mut b, "uno camion dos casaa uno");
+        vw(&mut b).al_principio();
+        b.tecla(Tecla::F7, false);
+        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("camion"));
+        // Lo elegido en el documento es la palabra.
+        assert_eq!(vw(&mut b).copiar(), "camion");
+        b.tecla(Tecla::Intro, false);
+        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("casaa"));
+        b.accion(Accion::Orto(Oo::Ignorar));
+        assert_eq!(b.app.orto.panel.as_ref().and_then(|p| p.mensaje), Some(TERMINADO));
+        assert_eq!(texto(&mut b), "uno camión dos casaa uno");
+        // Ignorar una vez no la quita del documento.
+        assert_eq!(vw(&mut b).marcadas(), ["casaa"]);
+        b.tecla(Tecla::Esc, false);
+        assert!(b.app.orto.panel.is_none());
+    }
+}
