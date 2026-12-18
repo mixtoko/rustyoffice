@@ -617,7 +617,12 @@ impl App {
         let (que, campos, marcas, alin, foco) = (d.que, d.campos.clone(), d.marcas.clone(), d.alin, d.foco);
         let marcadores = d.marcadores.clone();
         let varias = matches!(que, Que::Comentario | Que::Responder(_) | Que::EditarComentario(_));
-        let ancho = if que == Que::Especiales { 460f32 } else { 440. }.min(aw - 8.);
+        let ancho = match que {
+            Que::Especiales => 460f32,
+            Que::Parrafo => 520.,
+            _ => 440.,
+        }
+        .min(aw - 8.);
         let titulo = match que {
             Que::Comentario => "Nuevo comentario",
             Que::Responder(_) => "Responder al comentario",

@@ -52,6 +52,7 @@ fn texto_vivo(p: &Parrafo, desde: u32, hasta: u32) -> String {
         if a < b && !t.prop.cambio.as_ref().is_some_and(|c| c.tipo == TipoRev::Borrado) {
             match &t.cont {
                 Cont::Texto(x) => s.push_str(x.get((a - q) as usize..(b - q) as usize).unwrap_or("")),
+                Cont::Nota(_) | Cont::Objeto(_) => {}
                 _ => s.push(' '),
             }
         }
@@ -327,5 +328,17 @@ impl VistaWord {
     /// Página del cursor, contando desde 1.
     pub fn pagina_del_cursor(&self) -> usize {
         self.sel.map_or(self.pagina_actual(), |s| s.1.pag) + 1
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    #[test]
+    fn cuenta_palabras_y_letras() {
+        assert_eq!(contar("Hola, mundo  bonito"), Cuenta { palabras: 3, letras: 19 });
+        assert_eq!(contar(" — ¿y? "), Cuenta { palabras: 1, letras: 7 });
+        assert_eq!(contar(""), Cuenta::default());
+        assert_eq!(miles(1234567), "1.234.567");
     }
 }
