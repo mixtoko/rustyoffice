@@ -1,115 +1,115 @@
 //! RustyCalc with the English locale: what is typed and shown follows it.
-use super::pruebas::Banco;
+use super::tests::Bench;
 use super::*;
-use crate::idioma::{fijar, tomar_dibujados, Idioma};
-use super::comun::Op;
-use ::ooxml::regional::{fijar_en_hilo, Regional};
+use crate::lang::{set_global, take_drawn, Lang};
+use super::common::Op;
+use ::ooxml::regional::{set_for_thread, Regional};
 
 /// English interface and en-US engine on this thread, back to Spanish even if the test fails.
-struct EnIngles;
-impl EnIngles {
-    fn poner() -> EnIngles {
-        fijar(Idioma::En);
-        fijar_en_hilo(Some(Regional::EnUs));
-        EnIngles
+struct InEnglish;
+impl InEnglish {
+    fn set() -> InEnglish {
+        set_global(Lang::En);
+        set_for_thread(Some(Regional::EnUs));
+        InEnglish
     }
 }
-impl Drop for EnIngles {
+impl Drop for InEnglish {
     fn drop(&mut self) {
-        fijar(Idioma::Es);
-        fijar_en_hilo(None);
+        set_global(Lang::Es);
+        set_for_thread(None);
     }
 }
 
-fn escribir(b: &mut Banco, s: &str) {
+fn write(b: &mut Bench, s: &str) {
     for c in s.chars() {
         let t = c.to_string();
-        b.app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
+        b.app.key(Key::Char(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
     }
-    b.pintar();
+    b.paint();
 }
-fn intro(b: &mut Banco, s: &str) {
-    escribir(b, s);
-    b.tecla(Tecla::Intro, false);
+fn enter(b: &mut Bench, s: &str) {
+    write(b, s);
+    b.key(Key::Enter, false);
 }
-fn valor(b: &Banco, a1: &str) -> String {
-    let Some(Vista::Hoja(v)) = b.app.vista() else { panic!("no es una hoja") };
-    let (f, c) = ::hoja::referencia(a1).unwrap();
-    v.libro.visible(&v.hoja().unwrap(), f, c)
+fn value(b: &Bench, a1: &str) -> String {
+    let Some(View::Sheet(v)) = b.app.view() else { panic!("no es una hoja") };
+    let (f, c) = ::spreadsheet::cell_ref(a1).unwrap();
+    v.workbook.visible(&v.sheet().unwrap(), f, c)
 }
-fn ir(b: &mut Banco, a1: &str) {
-    b.pintar();
-    let Some(Vista::Hoja(v)) = b.app.vista() else { panic!("no es una hoja") };
-    let c = v.caja(::hoja::Rango::leer(a1).unwrap());
-    b.clic(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+fn go_to(b: &mut Bench, a1: &str) {
+    b.paint();
+    let Some(View::Sheet(v)) = b.app.view() else { panic!("no es una hoja") };
+    let c = v.bbox(::spreadsheet::Range::read(a1).unwrap());
+    b.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);
 }
-fn texto(b: &Banco) -> String {
-    b.app.pestanas[0].celda.as_ref().map(|c| c.campo.texto.clone()).unwrap_or_default()
+fn text(b: &Bench) -> String {
+    b.app.tabs[0].cell.as_ref().map(|c| c.field.text.clone()).unwrap_or_default()
 }
 
 #[test]
-fn se_escribe_y_se_ve_en_ingles() {
-    let _en = EnIngles::poner();
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn typed_and_shown_in_english() {
+    let _en = InEnglish::set();
+    let mut b = Bench::new();
+    b.action(Action::New);
     for s in ["1,234.5", "2.5", "12/31/2026", "50%", "$1,200", "true"] {
-        intro(&mut b, s);
+        enter(&mut b, s);
     }
-    assert_eq!((valor(&b, "A1"), valor(&b, "A2"), valor(&b, "A3"), valor(&b, "A4"), valor(&b, "A5"), valor(&b, "A6")), ("1,234.50".into(), "2.5".into(), "12/31/2026".into(), "50%".into(), "$1,200".into(), "TRUE".into()));
+    assert_eq!((value(&b, "A1"), value(&b, "A2"), value(&b, "A3"), value(&b, "A4"), value(&b, "A5"), value(&b, "A6")), ("1,234.50".into(), "2.5".into(), "12/31/2026".into(), "50%".into(), "$1,200".into(), "TRUE".into()));
     // Function list, completion and syntax with English names and `,`.
-    ir(&mut b, "B1");
-    escribir(&mut b, "=su");
-    assert_eq!(b.app.sugeridas()[..2], ["SUM", "SUMIF"]);
-    tomar_dibujados();
-    b.pintar();
-    let d = tomar_dibujados();
+    go_to(&mut b, "B1");
+    write(&mut b, "=su");
+    assert_eq!(b.app.suggested()[..2], ["SUM", "SUMIF"]);
+    take_drawn();
+    b.paint();
+    let d = take_drawn();
     assert!(d.iter().any(|x| x == "SUM") && d.iter().any(|x| x == "Adds all the numbers."), "{d:?}");
-    b.tecla(Tecla::Tab, false);
-    escribir(&mut b, "a1,");
-    assert_eq!(texto(&b), "=SUM(a1,");
-    tomar_dibujados();
-    b.pintar();
-    let d = tomar_dibujados();
+    b.key(Key::Tab, false);
+    write(&mut b, "a1,");
+    assert_eq!(text(&b), "=SUM(a1,");
+    take_drawn();
+    b.paint();
+    let d = take_drawn();
     assert!(d.iter().any(|x| x == "Adds all the numbers."), "the syntax of SUM is shown: {d:?}");
-    escribir(&mut b, "a2)*1.5");
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(valor(&b, "B1"), "1855.5");
+    write(&mut b, "a2)*1.5");
+    b.key(Key::Enter, false);
+    assert_eq!(value(&b, "B1"), "1855.5");
     // An error in the formula says so in English.
-    ir(&mut b, "C1");
-    intro(&mut b, "=suma(1)");
-    assert!(b.app.pestanas[0].nota.as_deref().is_some_and(|n| n.contains("there is no function called SUMA")), "{:?}", b.app.pestanas[0].nota);
-    b.tecla(Tecla::Esc, false);
+    go_to(&mut b, "C1");
+    enter(&mut b, "=suma(1)");
+    assert!(b.app.tabs[0].note.as_deref().is_some_and(|n| n.contains("there is no function called SUMA")), "{:?}", b.app.tabs[0].note);
+    b.key(Key::Esc, false);
     // Ctrl+; writes today as the locale writes dates.
-    ir(&mut b, "D1");
-    b.tecla(Tecla::Letra(';'), true);
-    let hoy = ooxml::formato::formatear(::hoja::evaluar::hoy(false).floor(), "m/d/yyyy", false).texto;
-    assert_eq!(valor(&b, "D1"), hoy);
+    go_to(&mut b, "D1");
+    b.key(Key::Char(';'), true);
+    let today = ooxml::format::format_value(::spreadsheet::eval::today(false).floor(), "m/d/yyyy", false).text;
+    assert_eq!(value(&b, "D1"), today);
     // The currency button and the quick formats use the locale's currency and dates.
-    ir(&mut b, "A1");
-    b.accion(Accion::Formato(3));
-    assert_eq!(valor(&b, "A1"), "$1,234.50");
-    assert_eq!((super::hoja::rotulo_formato(1), super::hoja::rotulo_formato(3), super::hoja::rotulo_formato(6)), ("Number  1,234.50".into(), "Currency  $1,234.50".into(), "Date  12/17/2026".into()));
+    go_to(&mut b, "A1");
+    b.action(Action::Format(3));
+    assert_eq!(value(&b, "A1"), "$1,234.50");
+    assert_eq!((super::sheet::format_label(1), super::sheet::format_label(3), super::sheet::format_label(6)), ("Number  1,234.50".into(), "Currency  $1,234.50".into(), "Date  12/17/2026".into()));
 }
 
 /// Preferences change the locale: the same cells and formulas are drawn the other way.
 #[test]
-fn preferencias_cambian_la_configuracion() {
-    let _en = EnIngles::poner();
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn preferences_change_settings() {
+    let _en = InEnglish::set();
+    let mut b = Bench::new();
+    b.action(Action::New);
     for s in ["1,234.5", "=SUM(A1,1.5)"] {
-        intro(&mut b, s);
+        enter(&mut b, s);
     }
-    b.app.hacer(Accion::Comun(Op::Preferencias));
-    b.pintar();
-    b.accion(Accion::Comun(Op::MenuRegional));
-    let barra::Lista::Opciones(v) = &b.app.menu.as_ref().expect("list of locales").que else { panic!() };
+    b.app.make(Action::Common(Op::Preferences));
+    b.paint();
+    b.action(Action::Common(Op::MenuRegional));
+    let bar::List::Options(v) = &b.app.menu.as_ref().expect("list of locales").what else { panic!() };
     assert_eq!(v.len(), 4);
-    b.accion(Accion::Comun(Op::Regional(1)));
-    b.accion(Accion::Comun(Op::PrefAceptar));
-    assert_eq!(::ooxml::regional::elegida(), Regional::EsEs);
-    assert_eq!((valor(&b, "A1"), valor(&b, "A2")), ("1.234,50".into(), "1236".into()));
-    ir(&mut b, "A2");
-    let Some(Vista::Hoja(v)) = b.app.vista() else { panic!() };
-    assert_eq!(v.libro.editable(&v.hoja().unwrap(), 1, 0), "=SUMA(A1;1,5)");
+    b.action(Action::Common(Op::Regional(1)));
+    b.action(Action::Common(Op::PrefsAccept));
+    assert_eq!(::ooxml::regional::selected(), Regional::EsEs);
+    assert_eq!((value(&b, "A1"), value(&b, "A2")), ("1.234,50".into(), "1236".into()));
+    go_to(&mut b, "A2");
+    let Some(View::Sheet(v)) = b.app.view() else { panic!() };
+    assert_eq!(v.workbook.editable(&v.sheet().unwrap(), 1, 0), "=SUMA(A1;1,5)");
 }

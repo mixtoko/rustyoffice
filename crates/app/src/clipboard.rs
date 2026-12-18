@@ -1,6 +1,6 @@
 //! Formatted clipboard on Wayland: reads the HTML other applications leave and, when copying from
 //! a document, offers HTML as well as text. Plain text still goes through smithay-clipboard.
-//! Uses the same connection with its own queue, like `arrastre`.
+//! Uses the same connection with its own queue, like `dnd`.
 use std::io::{Read, Write};
 use std::os::fd::AsFd;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -10,81 +10,81 @@ use wayland_client::protocol::{wl_data_device, wl_data_device::WlDataDevice, wl_
 use wayland_client::{event_created_child, Connection, Dispatch, Proxy, QueueHandle, WEnum};
 
 const HTML: &str = "text/html";
-const TEXTOS: [&str; 5] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
+const TEXTS: [&str; 5] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
 /// The most that is read from the clipboard.
 const MAX: u64 = 8 << 20;
 
-struct Comun {
+struct Common {
     cx: Connection,
-    cola: QueueHandle<Estado>,
-    gestor: WlDataDeviceManager,
+    queue: QueueHandle<State>,
+    manager: WlDataDeviceManager,
     disp: Mutex<Option<WlDataDevice>>,
     /// What is on the clipboard, if it carries HTML.
-    oferta: Mutex<Option<WlDataOffer>>,
+    offer: Mutex<Option<WlDataOffer>>,
     /// Serial of the last key or button press: it is needed to take ownership of the clipboard.
-    serie: Mutex<Option<u32>>,
-    fuente: Mutex<Option<WlDataSource>>,
+    series: Mutex<Option<u32>>,
+    font: Mutex<Option<WlDataSource>>,
 }
-static COMUN: OnceLock<Arc<Comun>> = OnceLock::new();
+static SHARED: OnceLock<Arc<Common>> = OnceLock::new();
 
-struct Estado {
-    c: Arc<Comun>,
-    teclado: Option<WlKeyboard>,
-    raton: Option<WlPointer>,
+struct State {
+    c: Arc<Common>,
+    keyboard: Option<WlKeyboard>,
+    mouse: Option<WlPointer>,
 }
-fn bloquear<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+fn lock_mutex<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Estado {
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for State {
     fn event(_: &mut Self, _: &wl_registry::WlRegistry, _: wl_registry::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
 }
-impl Dispatch<WlDataDeviceManager, ()> for Estado {
+impl Dispatch<WlDataDeviceManager, ()> for State {
     fn event(_: &mut Self, _: &WlDataDeviceManager, _: <WlDataDeviceManager as Proxy>::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {}
 }
-impl Dispatch<WlSeat, ()> for Estado {
+impl Dispatch<WlSeat, ()> for State {
     fn event(s: &mut Self, seat: &WlSeat, e: wl_seat::Event, _: &(), _: &Connection, q: &QueueHandle<Self>) {
         if let wl_seat::Event::Capabilities { capabilities: WEnum::Value(c) } = e {
-            if c.contains(wl_seat::Capability::Keyboard) && s.teclado.is_none() {
-                s.teclado = Some(seat.get_keyboard(q, ()));
+            if c.contains(wl_seat::Capability::Keyboard) && s.keyboard.is_none() {
+                s.keyboard = Some(seat.get_keyboard(q, ()));
             }
-            if c.contains(wl_seat::Capability::Pointer) && s.raton.is_none() {
-                s.raton = Some(seat.get_pointer(q, ()));
+            if c.contains(wl_seat::Capability::Pointer) && s.mouse.is_none() {
+                s.mouse = Some(seat.get_pointer(q, ()));
             }
         }
     }
 }
-impl Dispatch<WlKeyboard, ()> for Estado {
+impl Dispatch<WlKeyboard, ()> for State {
     fn event(s: &mut Self, _: &WlKeyboard, e: wl_keyboard::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         // The keymap descriptor closes itself when dropped.
         if let wl_keyboard::Event::Enter { serial, .. } | wl_keyboard::Event::Key { serial, .. } = e {
-            *bloquear(&s.c.serie) = Some(serial);
+            *lock_mutex(&s.c.series) = Some(serial);
         }
     }
 }
-impl Dispatch<WlPointer, ()> for Estado {
+impl Dispatch<WlPointer, ()> for State {
     fn event(s: &mut Self, _: &WlPointer, e: wl_pointer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         if let wl_pointer::Event::Button { serial, .. } = e {
-            *bloquear(&s.c.serie) = Some(serial);
+            *lock_mutex(&s.c.series) = Some(serial);
         }
     }
 }
-impl Dispatch<WlDataOffer, Mutex<bool>> for Estado {
+impl Dispatch<WlDataOffer, Mutex<bool>> for State {
     fn event(_: &mut Self, _: &WlDataOffer, e: wl_data_offer::Event, d: &Mutex<bool>, _: &Connection, _: &QueueHandle<Self>) {
         if let wl_data_offer::Event::Offer { mime_type } = e {
             if mime_type == HTML {
-                *bloquear(d) = true;
+                *lock_mutex(d) = true;
             }
         }
     }
 }
-impl Dispatch<WlDataDevice, ()> for Estado {
+impl Dispatch<WlDataDevice, ()> for State {
     fn event(s: &mut Self, _: &WlDataDevice, e: wl_data_device::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
         use wl_data_device::Event as E;
         match e {
             E::Selection { id } => {
-                let html = id.as_ref().is_some_and(|o| o.data::<Mutex<bool>>().is_some_and(|d| *bloquear(d)));
-                let nueva = match id {
+                let html = id.as_ref().is_some_and(|o| o.data::<Mutex<bool>>().is_some_and(|d| *lock_mutex(d)));
+                let fresh = match id {
                     Some(o) if html => Some(o),
                     Some(o) => {
                         o.destroy();
@@ -92,20 +92,20 @@ impl Dispatch<WlDataDevice, ()> for Estado {
                     }
                     None => None,
                 };
-                if let Some(v) = std::mem::replace(&mut *bloquear(&s.c.oferta), nueva) {
+                if let Some(v) = std::mem::replace(&mut *lock_mutex(&s.c.offer), fresh) {
                     v.destroy();
                 }
             }
-            // Drag and drop is handled by `arrastre`.
+            // Drag and drop is handled by `dnd`.
             E::Enter { id: Some(o), .. } => o.destroy(),
             _ => {}
         }
     }
-    event_created_child!(Estado, WlDataDevice, [
+    event_created_child!(State, WlDataDevice, [
         wl_data_device::EVT_DATA_OFFER_OPCODE => (WlDataOffer, Mutex::new(false)),
     ]);
 }
-impl Dispatch<WlDataSource, Arc<(String, String)>> for Estado {
+impl Dispatch<WlDataSource, Arc<(String, String)>> for State {
     fn event(s: &mut Self, f: &WlDataSource, e: wl_data_source::Event, d: &Arc<(String, String)>, _: &Connection, _: &QueueHandle<Self>) {
         match e {
             wl_data_source::Event::Send { mime_type, fd } => {
@@ -117,7 +117,7 @@ impl Dispatch<WlDataSource, Arc<(String, String)>> for Estado {
                 });
             }
             wl_data_source::Event::Cancelled => {
-                let mut g = bloquear(&s.c.fuente);
+                let mut g = lock_mutex(&s.c.font);
                 if g.as_ref() == Some(f) {
                     *g = None;
                 }
@@ -129,34 +129,34 @@ impl Dispatch<WlDataSource, Arc<(String, String)>> for Estado {
 }
 
 /// # Safety
-/// `pantalla` must be a valid `wl_display` until the process ends.
-pub unsafe fn escuchar(pantalla: *mut std::ffi::c_void) {
-    let b = wayland_backend::client::Backend::from_foreign_display(pantalla.cast());
+/// `screen` must be a valid `wl_display` until the process ends.
+pub unsafe fn listen(screen: *mut std::ffi::c_void) {
+    let b = wayland_backend::client::Backend::from_foreign_display(screen.cast());
     let cx = Connection::from_backend(b);
     std::thread::spawn(move || {
-        let Ok((g, mut cola)) = registry_queue_init::<Estado>(&cx) else { return };
-        let q = cola.handle();
-        let (Ok(gestor), Ok(seat)) = (g.bind::<WlDataDeviceManager, _, _>(&q, 1..=3, ()), g.bind::<WlSeat, _, _>(&q, 1..=5, ())) else { return };
-        let c = Arc::new(Comun { cx: cx.clone(), cola: q.clone(), gestor: gestor.clone(), disp: Mutex::new(None), oferta: Mutex::new(None), serie: Mutex::new(None), fuente: Mutex::new(None) });
-        *bloquear(&c.disp) = Some(gestor.get_data_device(&seat, &q, ()));
-        let _ = COMUN.set(c.clone());
-        let mut e = Estado { c, teclado: None, raton: None };
-        while cola.blocking_dispatch(&mut e).is_ok() {}
+        let Ok((g, mut queue)) = registry_queue_init::<State>(&cx) else { return };
+        let q = queue.handle();
+        let (Ok(manager), Ok(seat)) = (g.bind::<WlDataDeviceManager, _, _>(&q, 1..=3, ()), g.bind::<WlSeat, _, _>(&q, 1..=5, ())) else { return };
+        let c = Arc::new(Common { cx: cx.clone(), queue: q.clone(), manager: manager.clone(), disp: Mutex::new(None), offer: Mutex::new(None), series: Mutex::new(None), font: Mutex::new(None) });
+        *lock_mutex(&c.disp) = Some(manager.get_data_device(&seat, &q, ()));
+        let _ = SHARED.set(c.clone());
+        let mut e = State { c, keyboard: None, mouse: None };
+        while queue.blocking_dispatch(&mut e).is_ok() {}
     });
 }
 
 /// Takes ownership of the clipboard, offering text and HTML. Returns whether it could.
-pub fn copiar(texto: String, html: String) -> bool {
-    let Some(c) = COMUN.get() else { return false };
-    let Some(serie) = *bloquear(&c.serie) else { return false };
-    let disp = bloquear(&c.disp);
+pub fn copy(text: String, html: String) -> bool {
+    let Some(c) = SHARED.get() else { return false };
+    let Some(series) = *lock_mutex(&c.series) else { return false };
+    let disp = lock_mutex(&c.disp);
     let Some(d) = disp.as_ref() else { return false };
-    let f = c.gestor.create_data_source(&c.cola, Arc::new((texto, html)));
-    for t in TEXTOS.iter().chain([&HTML]) {
+    let f = c.manager.create_data_source(&c.queue, Arc::new((text, html)));
+    for t in TEXTS.iter().chain([&HTML]) {
         f.offer(t.to_string());
     }
-    d.set_selection(Some(&f), serie);
-    if let Some(v) = bloquear(&c.fuente).replace(f) {
+    d.set_selection(Some(&f), series);
+    if let Some(v) = lock_mutex(&c.font).replace(f) {
         v.destroy();
     }
     c.cx.flush().is_ok()
@@ -164,10 +164,10 @@ pub fn copiar(texto: String, html: String) -> bool {
 
 /// HTML of what is on the clipboard, if it carries any.
 pub fn html() -> Option<String> {
-    let c = COMUN.get()?;
+    let c = SHARED.get()?;
     let (r, w) = std::io::pipe().ok()?;
     {
-        let g = bloquear(&c.oferta);
+        let g = lock_mutex(&c.offer);
         let o = g.as_ref()?;
         o.receive(HTML.into(), w.as_fd());
     }
@@ -181,11 +181,11 @@ pub fn html() -> Option<String> {
         let _ = tx.send(v);
     });
     let v = rx.recv_timeout(Duration::from_millis(800)).ok()?;
-    decodificar(&v)
+    decode(&v)
 }
 
 /// Some browsers give it in UTF-16 with its byte order mark at the start.
-pub(crate) fn decodificar(v: &[u8]) -> Option<String> {
+pub(crate) fn decode(v: &[u8]) -> Option<String> {
     let s = match v {
         [0xFF, 0xFE, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()),
         [0xFE, 0xFF, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
@@ -197,14 +197,14 @@ pub(crate) fn decodificar(v: &[u8]) -> Option<String> {
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn utf16_y_utf8() {
+    fn utf16_and_utf8() {
         let mut v = vec![0xFF, 0xFE];
         v.extend("<b>ñ</b>".encode_utf16().flat_map(|u| u.to_le_bytes()));
-        assert_eq!(decodificar(&v).as_deref(), Some("<b>ñ</b>"));
-        assert_eq!(decodificar(b"\xEF\xBB\xBF<p>a</p>\0").as_deref(), Some("<p>a</p>"));
-        assert_eq!(decodificar(b"  "), None);
+        assert_eq!(decode(&v).as_deref(), Some("<b>ñ</b>"));
+        assert_eq!(decode(b"\xEF\xBB\xBF<p>a</p>\0").as_deref(), Some("<p>a</p>"));
+        assert_eq!(decode(b"  "), None);
     }
 }

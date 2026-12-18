@@ -4,22 +4,22 @@
 //! field and then each record only pastes pieces of text. So 500 letters take as long as it takes
 //! to write them, without parsing anything again.
 use crate::*;
-use ooxml::arbol::{escapar, insertar, Arbol, Elem, Hijo};
-use ooxml::Paquete;
+use ooxml::tree::{escape, insert, Tree, Elem, Child};
+use ooxml::Package;
 use std::path::{Path, PathBuf};
 
-pub const MAX_REGISTROS: usize = 100_000;
-pub const MAX_CAMPOS: usize = 256;
+pub const MAX_RECORDS: usize = 100_000;
+pub const MAX_FIELDS: usize = 256;
 /// Maximum size of the texts of a data table.
-const MAX_TEXTO: usize = 256 << 20;
+const MAX_TEXT: usize = 256 << 20;
 /// Maximum size of the generated document.
-const MAX_SALIDA: usize = 1 << 30;
+const MAX_OUTPUT: usize = 1 << 30;
 /// Markers in the template XML: private-use characters that do not appear in a normal document.
-const CAMPO: char = '\u{E000}';
-const FIN_CAMPO: char = '\u{E001}';
+const FIELD: char = '\u{E000}';
+const FIELD_END: char = '\u{E001}';
 const ID: char = '\u{E002}';
-const CUERPO: char = '\u{E003}';
-const RESERVADOS: [char; 4] = [CAMPO, FIN_CAMPO, ID, CUERPO];
+const BODY: char = '\u{E003}';
+const RESERVED: [char; 4] = [FIELD, FIELD_END, ID, BODY];
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -27,66 +27,66 @@ const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
 /// Data table: field names and one text per cell.
 #[derive(Clone, Debug, Default)]
-pub struct Datos {
-    pub campos: Vec<String>,
+pub struct Data {
+    pub fields: Vec<String>,
     /// All cells in a row, row by row: a single allocation even if there are thousands.
-    texto: String,
-    fin: Vec<u32>,
+    text: String,
+    end: Vec<u32>,
     /// Not everything fitted and it was cut.
-    pub cortado: bool,
+    pub cut: bool,
 }
 /// Name for comparing: Word changes the spaces of headers into underscores.
-pub fn clave(s: &str) -> String {
+pub fn key(s: &str) -> String {
     s.trim().chars().map(|c| if c.is_whitespace() { '_' } else { c }).flat_map(char::to_lowercase).collect()
 }
-impl Datos {
+impl Data {
     /// The first row with something gives the names; empty rows do not count.
-    pub fn nuevos(filas: impl IntoIterator<Item = Vec<String>>) -> Datos {
-        let mut d = Datos::default();
-        let mut filas = filas.into_iter().filter(|f| f.iter().any(|c| !c.trim().is_empty()));
-        let Some(cab) = filas.next() else { return d };
-        let n = cab.iter().rposition(|c| !c.trim().is_empty()).map_or(0, |i| i + 1).min(MAX_CAMPOS);
-        d.cortado = cab.len() > MAX_CAMPOS && cab[MAX_CAMPOS..].iter().any(|c| !c.trim().is_empty());
-        for (i, c) in cab.into_iter().take(n).enumerate() {
+    pub fn new_ones(rows: impl IntoIterator<Item = Vec<String>>) -> Data {
+        let mut d = Data::default();
+        let mut rows = rows.into_iter().filter(|f| f.iter().any(|c| !c.trim().is_empty()));
+        let Some(header) = rows.next() else { return d };
+        let n = header.iter().rposition(|c| !c.trim().is_empty()).map_or(0, |i| i + 1).min(MAX_FIELDS);
+        d.cut = header.len() > MAX_FIELDS && header[MAX_FIELDS..].iter().any(|c| !c.trim().is_empty());
+        for (i, c) in header.into_iter().take(n).enumerate() {
             let c: String = c.chars().filter(|c| !c.is_control()).collect::<String>().trim().chars().take(100).collect();
-            let mut nombre = if c.is_empty() { format!("Campo{}", i + 1) } else { c };
-            let base = nombre.clone();
+            let mut name = if c.is_empty() { format!("Campo{}", i + 1) } else { c };
+            let base = name.clone();
             let mut k = 2;
-            while d.campos.iter().any(|x| clave(x) == clave(&nombre)) {
-                nombre = format!("{base} {k}");
+            while d.fields.iter().any(|x| key(x) == key(&name)) {
+                name = format!("{base} {k}");
                 k += 1;
             }
-            d.campos.push(nombre);
+            d.fields.push(name);
         }
-        for f in filas {
-            if d.filas() >= MAX_REGISTROS || d.texto.len() > MAX_TEXTO {
-                d.cortado = true;
+        for f in rows {
+            if d.rows() >= MAX_RECORDS || d.text.len() > MAX_TEXT {
+                d.cut = true;
                 break;
             }
             let mut f = f.into_iter();
             for _ in 0..n {
                 let c = f.next().unwrap_or_default();
-                d.texto.push_str(&c);
-                d.fin.push(d.texto.len() as u32);
+                d.text.push_str(&c);
+                d.end.push(d.text.len() as u32);
             }
         }
         d
     }
-    pub fn filas(&self) -> usize {
-        if self.campos.is_empty() { 0 } else { self.fin.len() / self.campos.len() }
+    pub fn rows(&self) -> usize {
+        if self.fields.is_empty() { 0 } else { self.end.len() / self.fields.len() }
     }
-    pub fn celda(&self, f: usize, c: usize) -> &str {
-        let i = f * self.campos.len() + c;
-        if c >= self.campos.len() {
+    pub fn cell(&self, f: usize, c: usize) -> &str {
+        let i = f * self.fields.len() + c;
+        if c >= self.fields.len() {
             return "";
         }
-        let a = if i == 0 { 0 } else { self.fin.get(i - 1).copied().unwrap_or(0) as usize };
-        self.fin.get(i).and_then(|b| self.texto.get(a..*b as usize)).unwrap_or("")
+        let a = if i == 0 { 0 } else { self.end.get(i - 1).copied().unwrap_or(0) as usize };
+        self.end.get(i).and_then(|b| self.text.get(a..*b as usize)).unwrap_or("")
     }
     /// Column of a field by its name, ignoring case and treating spaces as underscores.
-    pub fn columna(&self, nombre: &str) -> Option<usize> {
-        let k = clave(nombre);
-        self.campos.iter().position(|c| clave(c) == k)
+    pub fn column(&self, name: &str) -> Option<usize> {
+        let k = key(name);
+        self.fields.iter().position(|c| key(c) == k)
     }
 }
 
@@ -94,25 +94,25 @@ impl Datos {
 
 /// Merge field, read from its instructions.
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct Campo {
-    pub nombre: String,
+pub struct Field {
+    pub name: String,
     /// Text before and after the value if it is not empty (`\b` and `\f`).
-    pub antes: String,
-    pub despues: String,
+    pub before: String,
+    pub after: String,
     /// `\* Upper`, `Lower`, `FirstCap` or `Caps`.
-    pub mayus: Mayus,
+    pub shift: Case,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
-pub enum Mayus {
+pub enum Case {
     #[default]
-    Igual,
-    Mayusculas,
-    Minusculas,
-    Primera,
-    Palabras,
+    Equals,
+    Upper,
+    Lowercase,
+    First,
+    Words,
 }
 /// Words of some field instructions: quotes group and `\"` is a quote.
-fn palabras(s: &str) -> Vec<String> {
+fn words(s: &str) -> Vec<String> {
     let mut v = vec![];
     let mut c = s.chars().peekable();
     while let Some(x) = c.next() {
@@ -142,30 +142,30 @@ fn palabras(s: &str) -> Vec<String> {
     }
     v
 }
-/// Reads `MERGEFIELD Nombre \b "Sr. " \* Upper`. `None` if it is another field.
-pub fn leer_campo(instr: &str) -> Option<Campo> {
-    let v = palabras(instr);
+/// Reads `MERGEFIELD Name \b "Sr. " \* Upper`. `None` if it is another field.
+pub fn parse_field(instr: &str) -> Option<Field> {
+    let v = words(instr);
     if !v.first()?.eq_ignore_ascii_case("MERGEFIELD") {
         return None;
     }
-    let nombre = v.get(1).filter(|n| !n.starts_with('\\'))?.trim().to_string();
-    if nombre.is_empty() {
+    let name = v.get(1).filter(|n| !n.starts_with('\\'))?.trim().to_string();
+    if name.is_empty() {
         return None;
     }
-    let mut c = Campo { nombre, ..Default::default() };
+    let mut c = Field { name, ..Default::default() };
     let mut i = 2;
     while i < v.len() {
-        let sig = v.get(i + 1).cloned().unwrap_or_default();
+        let next = v.get(i + 1).cloned().unwrap_or_default();
         match v[i].to_ascii_lowercase().as_str() {
-            "\\b" => c.antes = sig,
-            "\\f" => c.despues = sig,
+            "\\b" => c.before = next,
+            "\\f" => c.after = next,
             "\\*" => {
-                c.mayus = match sig.to_ascii_lowercase().as_str() {
-                    "upper" => Mayus::Mayusculas,
-                    "lower" => Mayus::Minusculas,
-                    "firstcap" => Mayus::Primera,
-                    "caps" => Mayus::Palabras,
-                    _ => c.mayus,
+                c.shift = match next.to_ascii_lowercase().as_str() {
+                    "upper" => Case::Upper,
+                    "lower" => Case::Lowercase,
+                    "firstcap" => Case::First,
+                    "caps" => Case::Words,
+                    _ => c.shift,
                 }
             }
             "\\@" | "\\#" => {}
@@ -179,109 +179,109 @@ pub fn leer_campo(instr: &str) -> Option<Campo> {
     Some(c)
 }
 /// Instructions for a new field, as Word writes them.
-pub fn instruccion(nombre: &str) -> String {
-    if nombre.chars().any(|c| c.is_whitespace() || c == '"' || c == '\\') {
-        format!(" MERGEFIELD \"{}\" ", nombre.replace('\\', "\\\\").replace('"', "\\\""))
+pub fn instruction(name: &str) -> String {
+    if name.chars().any(|c| c.is_whitespace() || c == '"' || c == '\\') {
+        format!(" MERGEFIELD \"{}\" ", name.replace('\\', "\\\\").replace('"', "\\\""))
     } else {
-        format!(" MERGEFIELD {nombre} ")
+        format!(" MERGEFIELD {name} ")
     }
 }
 /// What a field without data shows.
-pub fn rotulo(nombre: &str) -> String {
-    format!("«{nombre}»")
+pub fn label(name: &str) -> String {
+    format!("«{name}»")
 }
-impl Campo {
+impl Field {
     /// Text shown with the value of the cell.
-    pub fn valor(&self, v: &str) -> String {
+    pub fn value(&self, v: &str) -> String {
         if v.is_empty() {
             return String::new();
         }
-        let v = match self.mayus {
-            Mayus::Igual => v.to_string(),
-            Mayus::Mayusculas => v.to_uppercase(),
-            Mayus::Minusculas => v.to_lowercase(),
-            Mayus::Primera => {
+        let v = match self.shift {
+            Case::Equals => v.to_string(),
+            Case::Upper => v.to_uppercase(),
+            Case::Lowercase => v.to_lowercase(),
+            Case::First => {
                 let mut c = v.chars();
                 c.next().map(|p| p.to_uppercase().chain(c).collect()).unwrap_or_default()
             }
-            Mayus::Palabras => {
+            Case::Words => {
                 let mut o = String::with_capacity(v.len());
-                let mut nueva = true;
+                let mut fresh = true;
                 for c in v.chars() {
-                    if nueva && c.is_alphabetic() {
+                    if fresh && c.is_alphabetic() {
                         o.extend(c.to_uppercase());
                     } else {
                         o.push(c);
                     }
-                    nueva = c.is_whitespace() || c == '-';
+                    fresh = c.is_whitespace() || c == '-';
                 }
                 o
             }
         };
-        format!("{}{v}{}", self.antes, self.despues)
+        format!("{}{v}{}", self.before, self.after)
     }
-    /// Value of record `fila`; empty if the data does not have that field.
-    pub fn de(&self, d: &Datos, fila: usize) -> String {
-        d.columna(&self.nombre).map(|c| self.valor(d.celda(fila, c))).unwrap_or_default()
+    /// Value of record `row`; empty if the data does not have that field.
+    pub fn value_in(&self, d: &Data, row: usize) -> String {
+        d.column(&self.name).map(|c| self.value(d.cell(row, c))).unwrap_or_default()
     }
 }
 
-/// Merge field as shown: paragraph and the stretch of its text (`Parrafo::logico`) it takes.
+/// Merge field as shown: paragraph and the stretch of its text (`Paragraph::logical`) it takes.
 #[derive(Clone, Debug, PartialEq)]
-pub struct CampoVisto {
+pub struct FieldView {
     pub p: u32,
     pub a: u32,
     pub b: u32,
-    pub campo: Campo,
+    pub field: Field,
 }
 
 /// A field in the XML of a paragraph.
-pub(crate) struct CampoXml {
-    pub campo: Campo,
+pub(crate) struct XmlField {
+    pub field: Field,
     /// Element that starts it: the `fldSimple` or the run with the begin mark.
-    pub primero: u32,
+    pub first: u32,
     /// What has to be removed to replace it with its value, besides the first one.
-    pub resto: Vec<u32>,
+    pub rest: Vec<u32>,
     /// Texts of its result, what is shown.
-    pub textos: Vec<u32>,
+    pub texts: Vec<u32>,
     /// Format of the result.
     pub rpr: Option<Elem>,
 }
 /// Merge fields of a paragraph, in order. Those inside other fields do not count.
-pub(crate) fn campos_xml(p: &Elem) -> Vec<CampoXml> {
-    struct Abierto {
+pub(crate) fn xml_fields(p: &Elem) -> Vec<XmlField> {
+    struct Open {
         instr: String,
-        resultado: bool,
+        result: bool,
         /// Only the outer one, if it is a merge field.
-        xml: Option<CampoXml>,
+        xml: Option<XmlField>,
     }
     struct Est {
-        v: Vec<CampoXml>,
-        pila: Vec<Abierto>,
+        v: Vec<XmlField>,
+        stack: Vec<Open>,
     }
-    fn tirada(r: &Elem, z: &mut Est) {
-        let rpr = r.hijo("rPr");
-        if let Some(c) = z.pila.first_mut().and_then(|a| a.xml.as_mut()) {
-            if c.primero != r.id && !c.resto.contains(&r.id) {
-                c.resto.push(r.id);
+    fn run(r: &Elem, z: &mut Est) {
+        let rpr = r.child("rPr");
+        if let Some(c) = z.stack.first_mut().and_then(|a| a.xml.as_mut()) {
+            if c.first != r.id && !c.rest.contains(&r.id) {
+                c.rest.push(r.id);
             }
         }
         for y in r.elems() {
             match y.local() {
-                "fldChar" => match y.atr("fldCharType").as_deref() {
-                    Some("begin") if z.pila.len() < 20 => {
-                        let xml = z.pila.is_empty().then(|| CampoXml { campo: Campo::default(), primero: r.id, resto: vec![], textos: vec![], rpr: rpr.cloned() });
-                        z.pila.push(Abierto { instr: String::new(), resultado: false, xml });
+                "fldChar" => match y.attr("fldCharType").as_deref() {
+                    Some("begin") if z.stack.len() < 20 => {
+                        let xml = z.stack.is_empty().then(|| XmlField { field: Field::default(), first: r.id, rest: vec![], texts: vec![], rpr: rpr.cloned() });
+                        z.stack.push(Open { instr: String::new(), result: false, xml });
                     }
                     Some("separate") => {
-                        if let Some(a) = z.pila.last_mut() {
-                            a.resultado = true;
+                        if let Some(a) = z.stack.last_mut() {
+                            a.result = true;
                         }
                     }
                     Some("end") => {
-                        if let Some(a) = z.pila.pop() {
-                            if let (Some(mut x), Some(c)) = (a.xml, leer_campo(&a.instr)) {
-                                x.campo = c;
+                        if let Some(a) = z.stack.pop() {
+                            if let (Some(mut x), Some(c)) = (a.xml, parse_field(&a.instr)) {
+                                x.field = c;
                                 z.v.push(x);
                             }
                         }
@@ -289,70 +289,70 @@ pub(crate) fn campos_xml(p: &Elem) -> Vec<CampoXml> {
                     _ => {}
                 },
                 "instrText" => {
-                    if let Some(a) = z.pila.last_mut().filter(|a| !a.resultado && a.instr.len() < 10_000) {
-                        a.instr.push_str(&y.texto());
+                    if let Some(a) = z.stack.last_mut().filter(|a| !a.result && a.instr.len() < 10_000) {
+                        a.instr.push_str(&y.text());
                     }
                 }
-                "t" if z.pila.len() == 1 && z.pila[0].resultado => {
-                    if let Some(c) = z.pila[0].xml.as_mut() {
-                        if c.textos.is_empty() {
+                "t" if z.stack.len() == 1 && z.stack[0].result => {
+                    if let Some(c) = z.stack[0].xml.as_mut() {
+                        if c.texts.is_empty() {
                             c.rpr = rpr.cloned();
                         }
-                        c.textos.push(y.id);
+                        c.texts.push(y.id);
                     }
                 }
                 _ => {}
             }
         }
     }
-    fn mirar(e: &Elem, z: &mut Est) {
+    fn inspect(e: &Elem, z: &mut Est) {
         for x in e.elems() {
             match x.local() {
                 "pPr" | "rPr" | "txbxContent" | "drawing" | "pict" | "object" | "del" | "moveFrom" => {}
-                "fldSimple" if z.pila.is_empty() => {
-                    let Some(c) = x.atr("instr").and_then(|i| leer_campo(&i)) else {
-                        mirar(x, z);
+                "fldSimple" if z.stack.is_empty() => {
+                    let Some(c) = x.attr("instr").and_then(|i| parse_field(&i)) else {
+                        inspect(x, z);
                         continue;
                     };
-                    let mut k = CampoXml { campo: c, primero: x.id, resto: vec![], textos: vec![], rpr: None };
-                    x.recorrer(&mut |y| {
-                        if y.es("t") {
-                            k.textos.push(y.id)
+                    let mut k = XmlField { field: c, first: x.id, rest: vec![], texts: vec![], rpr: None };
+                    x.walk(&mut |y| {
+                        if y.is("t") {
+                            k.texts.push(y.id)
                         }
-                        if y.es("rPr") && k.rpr.is_none() {
+                        if y.is("rPr") && k.rpr.is_none() {
                             k.rpr = Some(y.clone())
                         }
                     });
                     z.v.push(k);
                 }
-                "r" => tirada(x, z),
-                _ => mirar(x, z),
+                "r" => run(x, z),
+                _ => inspect(x, z),
             }
         }
     }
-    let mut z = Est { v: vec![], pila: vec![] };
-    mirar(p, &mut z);
+    let mut z = Est { v: vec![], stack: vec![] };
+    inspect(p, &mut z);
     z.v
 }
 
-/// Replaces pieces of the text of a paragraph, in bytes of `logico`, with others. Sorted and not
+/// Replaces pieces of the text of a paragraph, in bytes of `logical`, with others. Sorted and not
 /// overlapping. Used for the preview: the resulting paragraph is not edited.
-pub fn sustituir(p: &Parrafo, cambios: &[(u32, u32, String)]) -> Parrafo {
-    let mut v: Vec<Trozo> = Vec::with_capacity(p.trozos.len() + cambios.len());
+pub fn substitute(p: &Paragraph, changes: &[(u32, u32, String)]) -> Paragraph {
+    let mut v: Vec<Run> = Vec::with_capacity(p.chunks.len() + changes.len());
     let (mut pos, mut k) = (0u32, 0usize);
-    for t in &p.trozos {
-        let (a, b) = (pos, pos + t.cont.largo() as u32);
+    for t in &p.chunks {
+        let (a, b) = (pos, pos + t.content.len() as u32);
         pos = b;
         let mut i = a;
         while i < b {
-            while k < cambios.len() && cambios[k].1 <= i {
+            while k < changes.len() && changes[k].1 <= i {
                 k += 1;
             }
-            let hasta = match cambios.get(k) {
+            let until = match changes.get(k) {
                 Some(c) if c.0 <= i => {
                     // Inside a field: its value goes once, with the format of its start.
                     if c.0 == i {
-                        valor(&mut v, &t.prop, &c.2);
+                        value(&mut v, &t.prop, &c.2);
                     }
                     i = c.1.min(b);
                     continue;
@@ -360,65 +360,65 @@ pub fn sustituir(p: &Parrafo, cambios: &[(u32, u32, String)]) -> Parrafo {
                 Some(c) => c.0.min(b),
                 None => b,
             };
-            match &t.cont {
-                Cont::Texto(s) => {
-                    if let Some(x) = s.get((i - a) as usize..(hasta - a) as usize).filter(|x| !x.is_empty()) {
-                        v.push(Trozo { prop: t.prop.clone(), cont: Cont::Texto(x.to_string()) });
+            match &t.content {
+                RunContent::Text(s) => {
+                    if let Some(x) = s.get((i - a) as usize..(until - a) as usize).filter(|x| !x.is_empty()) {
+                        v.push(Run { prop: t.prop.clone(), content: RunContent::Text(x.to_string()) });
                     }
                 }
                 _ => v.push(t.clone()),
             }
-            i = hasta;
+            i = until;
         }
     }
-    Parrafo { trozos: v, fuentes: vec![], ..p.clone() }
+    Paragraph { chunks: v, fonts: vec![], ..p.clone() }
 }
 
 /// A value as runs: line breaks and tabs inside a cell show too.
-fn valor(v: &mut Vec<Trozo>, prop: &Arc<PropC>, s: &str) {
+fn value(v: &mut Vec<Run>, prop: &Arc<PropC>, s: &str) {
     for (i, l) in s.split('\n').enumerate() {
         if i > 0 {
-            v.push(Trozo { prop: prop.clone(), cont: Cont::SaltoLinea });
+            v.push(Run { prop: prop.clone(), content: RunContent::LineBreak });
         }
         for (j, x) in l.split('\t').enumerate() {
             if j > 0 {
-                v.push(Trozo { prop: prop.clone(), cont: Cont::Tab });
+                v.push(Run { prop: prop.clone(), content: RunContent::Tab });
             }
             if !x.is_empty() {
-                v.push(Trozo { prop: prop.clone(), cont: Cont::Texto(x.replace('\r', "")) });
+                v.push(Run { prop: prop.clone(), content: RunContent::Text(x.replace('\r', "")) });
             }
         }
     }
 }
 /// Replaces the fields in the paragraphs of some blocks, tables and text boxes included.
-/// `cambios` is keyed by paragraph id, as in `sustituir`.
-pub fn sustituir_bloques(b: &mut [Bloque], cambios: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
-    fn dibujo(d: &mut Dibujo, c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
+/// `changes` is keyed by paragraph id, as in `substitute`.
+pub fn replace_blocks(b: &mut [Block], changes: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
+    fn drawing(d: &mut Drawing, c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
         match d {
-            Dibujo::Caja { bloques, .. } => sustituir_bloques(bloques, c),
-            Dibujo::Grupo(v) => v.iter_mut().for_each(|x| dibujo(&mut x.1, c)),
+            Drawing::Rect { blocks, .. } => replace_blocks(blocks, c),
+            Drawing::Group(v) => v.iter_mut().for_each(|x| drawing(&mut x.1, c)),
             _ => {}
         }
     }
     for x in b {
         match x {
-            Bloque::Parrafo(p) => {
-                if let Some(v) = c_de(cambios, p.id) {
-                    *p = sustituir(p, v);
+            Block::Paragraph(p) => {
+                if let Some(v) = c_of(changes, p.id) {
+                    *p = substitute(p, v);
                 }
-                for t in &mut p.trozos {
-                    if let Cont::Objeto(o) = &mut t.cont {
-                        if matches!(o.dibujo, Dibujo::Caja { .. } | Dibujo::Grupo(_)) {
-                            dibujo(&mut Arc::make_mut(o).dibujo, cambios);
+                for t in &mut p.chunks {
+                    if let RunContent::Object(o) = &mut t.content {
+                        if matches!(o.drawing, Drawing::Rect { .. } | Drawing::Group(_)) {
+                            drawing(&mut Arc::make_mut(o).drawing, changes);
                         }
                     }
                 }
             }
-            Bloque::Tabla(t) => t.filas.iter_mut().flat_map(|f| &mut f.celdas).for_each(|c| sustituir_bloques(&mut c.bloques, cambios)),
+            Block::Table(t) => t.rows.iter_mut().flat_map(|f| &mut f.cells).for_each(|c| replace_blocks(&mut c.blocks, changes)),
         }
     }
 }
-fn c_de(c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>, id: u32) -> Option<&[(u32, u32, String)]> {
+fn c_of(c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>, id: u32) -> Option<&[(u32, u32, String)]> {
     c.get(&id).map(|v| v.as_slice()).filter(|_| id != 0)
 }
 
@@ -426,15 +426,15 @@ fn c_de(c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>, id: u32) ->
 
 /// Data file linked to the document, saved as Word saves it.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Origen {
-    pub ruta: PathBuf,
+pub struct Origin {
+    pub path: PathBuf,
     /// Sheet, in a workbook.
-    pub hoja: Option<String>,
+    pub sheet: Option<String>,
 }
-fn ajustes(q: &mut Paquete, parte: &str) -> Option<String> {
-    q.relaciones(parte).into_values().find(|r| r.tipo == "settings" && !r.externa).map(|r| r.destino)
+fn settings(q: &mut Package, part: &str) -> Option<String> {
+    q.relationships(part).into_values().find(|r| r.kind == "settings" && !r.external).map(|r| r.target)
 }
-fn a_url(p: &Path) -> String {
+fn to_url(p: &Path) -> String {
     let mut o = String::from("file://");
     for b in p.to_string_lossy().bytes() {
         if b.is_ascii_alphanumeric() || b"/-_.~".contains(&b) {
@@ -445,7 +445,7 @@ fn a_url(p: &Path) -> String {
     }
     o
 }
-fn de_url(u: &str) -> Option<PathBuf> {
+fn from_url(u: &str) -> Option<PathBuf> {
     let s = u.strip_prefix("file://").unwrap_or(u);
     let s = s.strip_prefix("localhost").unwrap_or(s);
     let b = s.as_bytes();
@@ -468,82 +468,82 @@ fn de_url(u: &str) -> Option<PathBuf> {
     (!s.is_empty()).then(|| PathBuf::from(s))
 }
 /// The data source the document has saved, if it is a mail merge main document.
-pub fn leer_origen(q: &mut Paquete, parte: &str) -> Option<Origen> {
-    let s = ajustes(q, parte)?;
+pub fn read_source(q: &mut Package, part: &str) -> Option<Origin> {
+    let s = settings(q, part)?;
     let n = q.xml(&s).ok()?;
-    let m = n.hijo("mailMerge")?;
-    let val = |k: &str| m.hijo(k).and_then(|x| x.atr("val")).map(str::to_string);
-    let rel = m.hijo("dataSource").and_then(|d| d.rel("id")).and_then(|i| q.relaciones(&s).remove(i)).map(|r| r.destino);
-    let consulta = val("query").unwrap_or_default();
-    let conexion = val("connectString").unwrap_or_default();
-    let ruta = rel
-        .and_then(|r| de_url(&r))
-        .or_else(|| conexion.split(';').find_map(|x| x.trim().strip_prefix("Data Source=")).and_then(de_url))
-        .or_else(|| consulta.split_once(" FROM ").map(|x| x.1.trim().trim_matches('`')).filter(|x| !x.ends_with('$')).and_then(de_url))?;
-    // SELECT * FROM `Hoja1$`
-    let hoja = consulta.split_once('`').and_then(|x| x.1.split_once('`')).map(|x| x.0.trim_end_matches('$').to_string()).filter(|h| !h.is_empty());
-    Some(Origen { ruta, hoja })
+    let m = n.child("mailMerge")?;
+    let val = |k: &str| m.child(k).and_then(|x| x.attr("val")).map(str::to_string);
+    let rel = m.child("dataSource").and_then(|d| d.rel("id")).and_then(|i| q.relationships(&s).remove(i)).map(|r| r.target);
+    let query = val("query").unwrap_or_default();
+    let connection = val("connectString").unwrap_or_default();
+    let path = rel
+        .and_then(|r| from_url(&r))
+        .or_else(|| connection.split(';').find_map(|x| x.trim().strip_prefix("Data Source=")).and_then(from_url))
+        .or_else(|| query.split_once(" FROM ").map(|x| x.1.trim().trim_matches('`')).filter(|x| !x.ends_with('$')).and_then(from_url))?;
+    // SELECT * FROM `Sheet1$`
+    let sheet = query.split_once('`').and_then(|x| x.1.split_once('`')).map(|x| x.0.trim_end_matches('$').to_string()).filter(|h| !h.is_empty());
+    Some(Origin { path, sheet })
 }
 /// Order of the settings that can go before `mailMerge`.
-const ANTES_MAILMERGE: &[&str] = &[
+const BEFORE_MAILMERGE: &[&str] = &[
     "writeProtection", "view", "zoom", "removePersonalInformation", "removeDateAndTime", "doNotDisplayPageBoundaries", "displayBackgroundShape", "printPostScriptOverText",
     "printFractionalCharacterWidth", "printFormsData", "embedTrueTypeFonts", "embedSystemFonts", "saveSubsetFonts", "saveFormsData", "mirrorMargins", "alignBordersAndEdges",
     "bordersDoNotSurroundHeader", "bordersDoNotSurroundFooter", "gutterAtTop", "hideSpellingErrors", "hideGrammaticalErrors", "activeWritingStyle", "proofState", "formsDesign",
     "attachedTemplate", "linkStyles", "stylePaneFormatFilter", "stylePaneSortMethod", "documentType", "mailMerge",
 ];
 /// Saves or removes the data source in the document settings.
-pub fn poner_origen(q: &mut Paquete, parte: &str, o: Option<&Origen>) -> Result<(), Error> {
-    let s = match ajustes(q, parte) {
+pub fn set_source(q: &mut Package, part: &str, o: Option<&Origin>) -> Result<(), Error> {
+    let s = match settings(q, part) {
         Some(s) => s,
         None if o.is_none() => return Ok(()),
         None => {
-            let dir = parte.rsplit_once('/').map_or("word", |d| d.0);
+            let dir = part.rsplit_once('/').map_or("word", |d| d.0);
             let s = format!("{dir}/settings.xml");
             let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"{W}\" xmlns:r=\"{R}\"/>");
-            ooxml::partes::anadir_parte(q, parte, &s, x.into_bytes(), "settings", "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml")?;
+            ooxml::parts::add_part(q, part, &s, x.into_bytes(), "settings", "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml")?;
             s
         }
     };
-    let rels = ooxml::partes::rels_de(&s);
+    let rels = ooxml::parts::rels_path(&s);
     let mut id = None;
-    if q.existe(&rels) || o.is_some() {
-        if !q.existe(&rels) {
-            q.poner(&rels, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
+    if q.exists(&rels) || o.is_some() {
+        if !q.exists(&rels) {
+            q.set(&rels, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
         }
-        id = ooxml::partes::editar(q, &rels, |a| {
-            a.raiz.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.atr("Type").is_some_and(|t| t.ends_with("/mailMergeSource"))));
+        id = ooxml::parts::edit(q, &rels, |a| {
+            a.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| t.ends_with("/mailMergeSource"))));
             let Some(o) = o else { return Ok(None) };
-            let usados: Vec<String> = a.raiz.elems().filter_map(|e| e.atr("Id")).collect();
-            let id = (1..).map(|i| format!("rId{i}")).find(|i| !usados.contains(i)).unwrap_or_default();
-            let pre = a.raiz.prefijo().to_string();
-            let mut e = a.nuevo(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
-            e.poner_atr("Id", &id);
-            e.poner_atr("Type", &format!("{R}/mailMergeSource"));
-            e.poner_atr("Target", &a_url(&o.ruta));
-            e.poner_atr("TargetMode", "External");
-            a.raiz.hijos.push(Hijo::E(e));
+            let used: Vec<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+            let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
+            let pre = a.root.prefix().to_string();
+            let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
+            e.set_attr("Id", &id);
+            e.set_attr("Type", &format!("{R}/mailMergeSource"));
+            e.set_attr("Target", &to_url(&o.path));
+            e.set_attr("TargetMode", "External");
+            a.root.children.push(Child::E(e));
             Ok(Some(id))
         })?;
     }
-    ooxml::partes::editar(q, &s, |a| {
-        a.raiz.quitar("mailMerge");
+    ooxml::parts::edit(q, &s, |a| {
+        a.root.remove("mailMerge");
         let (Some(o), Some(id)) = (o, &id) else { return Ok(()) };
-        let csv = o.ruta.extension().is_some_and(|e| matches!(e.to_ascii_lowercase().to_str(), Some("csv" | "tsv" | "txt")));
-        let ruta = o.ruta.to_string_lossy();
-        let consulta = match (&o.hoja, csv) {
+        let csv = o.path.extension().is_some_and(|e| matches!(e.to_ascii_lowercase().to_str(), Some("csv" | "tsv" | "txt")));
+        let path = o.path.to_string_lossy();
+        let query = match (&o.sheet, csv) {
             (Some(h), false) => format!("SELECT * FROM `{h}$`"),
-            _ => format!("SELECT * FROM {ruta}"),
+            _ => format!("SELECT * FROM {path}"),
         };
-        let conexion = if csv { String::new() } else { format!("<w:connectString w:val=\"{}\"/>", escapar(&format!("Provider=Microsoft.ACE.OLEDB.12.0;User ID=Admin;Data Source={ruta};Mode=Read;Extended Properties=\"HDR=YES;IMEX=1;\";"))) };
+        let connection = if csv { String::new() } else { format!("<w:connectString w:val=\"{}\"/>", escape(&format!("Provider=Microsoft.ACE.OLEDB.12.0;User ID=Admin;Data Source={path};Mode=Read;Extended Properties=\"HDR=YES;IMEX=1;\";"))) };
         let x = format!(
-            "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{}\"/>{conexion}<w:query w:val=\"{}\"/><w:dataSource xmlns:r=\"{R}\" r:id=\"{id}\"/></w:mailMerge>",
+            "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{}\"/>{connection}<w:query w:val=\"{}\"/><w:dataSource xmlns:r=\"{R}\" r:id=\"{id}\"/></w:mailMerge>",
             if csv { "textFile" } else { "native" },
-            escapar(&consulta)
+            escape(&query)
         );
-        let pre = a.raiz.prefijo().to_string();
+        let pre = a.root.prefix().to_string();
         let x = if pre == "w" || pre.is_empty() { x } else { x.replace("<w:", &format!("<{pre}:")).replace(" w:", &format!(" {pre}:")) };
-        let e = a.de_texto(&x);
-        insertar(&mut a.raiz, e, ANTES_MAILMERGE);
+        let e = a.from_text(&x);
+        insert(&mut a.root, e, BEFORE_MAILMERGE);
         Ok(())
     })
 }
@@ -551,215 +551,215 @@ pub fn poner_origen(q: &mut Paquete, parte: &str, o: Option<&Origen>) -> Result<
 // ---------- Generate ----------
 
 #[derive(Clone, Debug)]
-enum Pieza {
+enum Piece {
     Xml(String),
-    Campo(usize),
+    Field(usize),
     /// Unique identifier of a drawing.
     Id,
 }
 /// Paragraph that only has fields: if they all come out empty, it is removed (as Word does with addresses).
 #[derive(Clone, Debug)]
-struct Bloque2 {
-    piezas: Vec<Pieza>,
-    opcional: Option<Vec<usize>>,
+struct Block2 {
+    pieces: Vec<Piece>,
+    optional: Option<Vec<usize>>,
 }
 /// Main document prepared to generate copies.
 #[derive(Clone, Debug)]
-pub struct Plantilla {
-    paquete: Arc<Vec<u8>>,
-    parte: String,
+pub struct Template {
+    package: Arc<Vec<u8>>,
+    part: String,
     pre: String,
     /// Fields that appear in the body, in the order of the markers.
-    pub campos: Vec<Campo>,
-    antes: String,
-    cuerpo: Vec<Bloque2>,
+    pub fields: Vec<Field>,
+    before: String,
+    body: Vec<Block2>,
     /// The last paragraph as is, and with the section break that separates one copy from the next.
-    fin: Vec<Bloque2>,
-    fin_salto: Vec<Bloque2>,
-    despues: String,
+    end: Vec<Block2>,
+    break_end: Vec<Block2>,
+    after: String,
 }
 /// Removes what cannot be repeated in each copy and puts markers in the drawing identifiers.
-fn limpiar(e: &mut Elem) {
-    e.hijos.retain(|h| {
-        !matches!(h, Hijo::E(x) if matches!(x.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "permStart" | "permEnd")
-            || x.es("r") && x.hijo("commentReference").is_some())
+fn clear(e: &mut Elem) {
+    e.children.retain(|h| {
+        !matches!(h, Child::E(x) if matches!(x.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "permStart" | "permEnd")
+            || x.is("r") && x.child("commentReference").is_some())
     });
-    e.quitar_atr("paraId");
-    e.quitar_atr("textId");
-    if e.es("docPr") {
-        e.poner_atr("id", &ID.to_string());
+    e.remove_attr("paraId");
+    e.remove_attr("textId");
+    if e.is("docPr") {
+        e.set_attr("id", &ID.to_string());
     }
-    e.elems_mut().for_each(limpiar);
+    e.elems_mut().for_each(clear);
 }
-/// Replaces the `id` element with `nuevo`, or removes it.
-fn cambiar(e: &mut Elem, id: u32, nuevo: &mut Option<Elem>) -> bool {
-    for i in 0..e.hijos.len() {
-        let Hijo::E(x) = &mut e.hijos[i] else { continue };
+/// Replaces the `id` element with `new`, or removes it.
+fn change(e: &mut Elem, id: u32, new: &mut Option<Elem>) -> bool {
+    for i in 0..e.children.len() {
+        let Child::E(x) = &mut e.children[i] else { continue };
         if x.id == id {
-            match nuevo.take() {
-                Some(n) => e.hijos[i] = Hijo::E(n),
+            match new.take() {
+                Some(n) => e.children[i] = Child::E(n),
                 None => {
-                    e.hijos.remove(i);
+                    e.children.remove(i);
                 }
             }
             return true;
         }
-        if cambiar(x, id, nuevo) {
+        if change(x, id, new) {
             return true;
         }
     }
     false
 }
 /// Puts a marker in place of each merge field of the paragraphs of `e`.
-fn marcar(e: &mut Elem, pre: &str, campos: &mut Vec<Campo>) {
-    if e.es("p") {
-        for c in campos_xml(e) {
+fn mark(e: &mut Elem, pre: &str, fields: &mut Vec<Field>) {
+    if e.is("p") {
+        for c in xml_fields(e) {
             let rpr = c.rpr.as_ref().map(|r| {
                 let mut s = String::new();
-                r.escribir(&mut s);
+                r.write(&mut s);
                 s
             });
-            let x = format!("<{pre}:r>{}<{pre}:t xml:space=\"preserve\">{CAMPO}{}{FIN_CAMPO}</{pre}:t></{pre}:r>", rpr.unwrap_or_default(), campos.len());
-            let Ok(a) = Arbol::leer(x.as_bytes()) else { continue };
-            campos.push(c.campo);
-            cambiar(e, c.primero, &mut Some(a.raiz));
-            for r in c.resto {
-                cambiar(e, r, &mut None);
+            let x = format!("<{pre}:r>{}<{pre}:t xml:space=\"preserve\">{FIELD}{}{FIELD_END}</{pre}:t></{pre}:r>", rpr.unwrap_or_default(), fields.len());
+            let Ok(a) = Tree::read(x.as_bytes()) else { continue };
+            fields.push(c.field);
+            change(e, c.first, &mut Some(a.root));
+            for r in c.rest {
+                change(e, r, &mut None);
             }
         }
     }
-    e.elems_mut().for_each(|x| marcar(x, pre, campos));
+    e.elems_mut().for_each(|x| mark(x, pre, fields));
 }
 /// XML pieces with their markers.
-fn piezas(s: &str) -> Vec<Pieza> {
+fn pieces(s: &str) -> Vec<Piece> {
     let mut v = vec![];
     let mut r = s;
-    while let Some(i) = r.find([CAMPO, ID]) {
-        v.push(Pieza::Xml(r[..i].to_string()));
+    while let Some(i) = r.find([FIELD, ID]) {
+        v.push(Piece::Xml(r[..i].to_string()));
         if r[i..].starts_with(ID) {
-            v.push(Pieza::Id);
+            v.push(Piece::Id);
             r = &r[i + ID.len_utf8()..];
             continue;
         }
-        let resto = &r[i + CAMPO.len_utf8()..];
-        let f = resto.find(FIN_CAMPO).unwrap_or(resto.len());
-        v.push(Pieza::Campo(resto[..f].parse().unwrap_or(usize::MAX)));
-        r = resto.get(f + FIN_CAMPO.len_utf8()..).unwrap_or("");
+        let rest = &r[i + FIELD.len_utf8()..];
+        let f = rest.find(FIELD_END).unwrap_or(rest.len());
+        v.push(Piece::Field(rest[..f].parse().unwrap_or(usize::MAX)));
+        r = rest.get(f + FIELD_END.len_utf8()..).unwrap_or("");
     }
-    v.push(Pieza::Xml(r.to_string()));
-    v.retain(|p| !matches!(p, Pieza::Xml(s) if s.is_empty()));
+    v.push(Piece::Xml(r.to_string()));
+    v.retain(|p| !matches!(p, Piece::Xml(s) if s.is_empty()));
     v
 }
 /// Paragraph with only fields and spaces, and the fields it has.
-fn solo_campos(p: &Elem) -> Option<Vec<usize>> {
-    if !p.es("p") {
+fn only_fields(p: &Elem) -> Option<Vec<usize>> {
+    if !p.is("p") {
         return None;
     }
     let mut t = String::new();
-    let mut otro = false;
-    p.recorrer(&mut |x| match x.local() {
-        "t" => t.push_str(&x.texto()),
-        "drawing" | "pict" | "object" | "tab" | "br" | "sym" | "fldChar" | "fldSimple" => otro = true,
+    let mut other = false;
+    p.walk(&mut |x| match x.local() {
+        "t" => t.push_str(&x.text()),
+        "drawing" | "pict" | "object" | "tab" | "br" | "sym" | "fldChar" | "fldSimple" => other = true,
         _ => {}
     });
-    let v: Vec<usize> = piezas(&t).iter().filter_map(|x| if let Pieza::Campo(k) = x { Some(*k) } else { None }).collect();
-    let resto: String = piezas(&t).iter().filter_map(|x| if let Pieza::Xml(s) = x { Some(s.as_str()) } else { None }).collect();
-    (!otro && !v.is_empty() && resto.trim().is_empty()).then_some(v)
+    let v: Vec<usize> = pieces(&t).iter().filter_map(|x| if let Piece::Field(k) = x { Some(*k) } else { None }).collect();
+    let rest: String = pieces(&t).iter().filter_map(|x| if let Piece::Xml(s) = x { Some(s.as_str()) } else { None }).collect();
+    (!other && !v.is_empty() && rest.trim().is_empty()).then_some(v)
 }
-fn bloque(e: &Elem, opcional: bool) -> Bloque2 {
+fn block(e: &Elem, optional: bool) -> Block2 {
     let mut s = String::new();
-    e.escribir(&mut s);
-    Bloque2 { piezas: piezas(&s), opcional: if opcional { solo_campos(e) } else { None } }
+    e.write(&mut s);
+    Block2 { pieces: pieces(&s), optional: if optional { only_fields(e) } else { None } }
 }
 
-impl Plantilla {
+impl Template {
     /// From a whole document.
-    pub fn de_docx(b: Vec<u8>) -> Result<Plantilla, String> {
+    pub fn from_docx(b: Vec<u8>) -> Result<Template, String> {
         let e = |e: Error| e.to_string();
-        let mut q = Paquete::de_bytes(b.clone()).map_err(e)?;
-        let parte = q.principal().map_err(e)?;
-        let a = Arbol::leer(&q.parte(&parte).map_err(e)?).map_err(e)?;
-        Self::nueva(b, &parte, &a)
+        let mut q = Package::from_bytes(b.clone()).map_err(e)?;
+        let part = q.primary().map_err(e)?;
+        let a = Tree::read(&q.part(&part).map_err(e)?).map_err(e)?;
+        Self::fresh(b, &part, &a)
     }
-    /// `paquete` is the whole document; `arbol`, its main part as it is now.
-    pub fn nueva(paquete: Vec<u8>, parte: &str, arbol: &Arbol) -> Result<Plantilla, String> {
-        let mut a = arbol.clone();
-        let pre = a.raiz.prefijo().to_string();
-        if pre.is_empty() || !a.raiz.es("document") {
+    /// `package` is the whole document; `tree`, its main part as it is now.
+    pub fn fresh(package: Vec<u8>, part: &str, tree: &Tree) -> Result<Template, String> {
+        let mut a = tree.clone();
+        let pre = a.root.prefix().to_string();
+        if pre.is_empty() || !a.root.is("document") {
             return Err("este documento usa una variante de formato que aquí no se puede combinar".into());
         }
-        let mut reservado = false;
-        a.raiz.recorrer(&mut |x| {
-            reservado |= x.hijos.iter().any(|h| matches!(h, Hijo::T(t) if t.contains(RESERVADOS)));
+        let mut reserved = false;
+        a.root.walk(&mut |x| {
+            reserved |= x.children.iter().any(|h| matches!(h, Child::T(t) if t.contains(RESERVED)));
         });
-        if reservado {
+        if reserved {
             return Err("el documento tiene caracteres de uso privado que no se pueden combinar".into());
         }
-        let cuerpo = a.raiz.hijo_mut("body").ok_or("el documento no tiene cuerpo")?;
-        limpiar(cuerpo);
-        let mut campos = vec![];
-        marcar(cuerpo, &pre, &mut campos);
-        let mut v: Vec<Elem> = std::mem::take(&mut cuerpo.hijos).into_iter().filter_map(|h| if let Hijo::E(e) = h { Some(e) } else { None }).collect();
-        let mut seccion = match v.last() {
-            Some(e) if e.es("sectPr") => v.pop(),
+        let body = a.root.child_mut("body").ok_or("el documento no tiene cuerpo")?;
+        clear(body);
+        let mut fields = vec![];
+        mark(body, &pre, &mut fields);
+        let mut v: Vec<Elem> = std::mem::take(&mut body.children).into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect();
+        let mut section = match v.last() {
+            Some(e) if e.is("sectPr") => v.pop(),
             _ => None,
         }
-        .unwrap_or_else(|| Arbol::leer(format!("<{pre}:sectPr/>").as_bytes()).map(|a| a.raiz).expect("XML propio"));
+        .unwrap_or_else(|| Tree::read(format!("<{pre}:sectPr/>").as_bytes()).map(|a| a.root).expect("XML propio"));
         // Each copy starts on a new page even if the document says otherwise.
-        let mut quitado = false;
+        let mut removed = false;
         for e in v.iter_mut() {
-            e.recorrer_mut(&mut |x| {
-                if !quitado && x.es("sectPr") {
-                    x.quitar("type");
-                    quitado = true;
+            e.walk_mut(&mut |x| {
+                if !removed && x.is("sectPr") {
+                    x.remove("type");
+                    removed = true;
                 }
             });
         }
-        if !quitado {
-            seccion.quitar("type");
+        if !removed {
+            section.remove("type");
         }
-        let ultimo = match v.last() {
-            Some(e) if e.es("p") && e.hijo("pPr").is_none_or(|p| p.hijo("sectPr").is_none()) => v.pop(),
+        let last = match v.last() {
+            Some(e) if e.is("p") && e.child("pPr").is_none_or(|p| p.child("sectPr").is_none()) => v.pop(),
             _ => None,
         };
-        let cuerpo: Vec<Bloque2> = v.iter().map(|e| bloque(e, true)).collect();
-        let (fin, fin_salto) = match ultimo {
+        let body: Vec<Block2> = v.iter().map(|e| block(e, true)).collect();
+        let (end, break_end) = match last {
             Some(p) => {
                 let mut s = p.clone();
-                let mut pp = match s.hijo("pPr") {
+                let mut pp = match s.child("pPr") {
                     Some(x) => x.clone(),
-                    None => Arbol::leer(format!("<{pre}:pPr/>").as_bytes()).map(|a| a.raiz).expect("XML propio"),
+                    None => Tree::read(format!("<{pre}:pPr/>").as_bytes()).map(|a| a.root).expect("XML propio"),
                 };
-                let k = pp.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("pPrChange"))).unwrap_or(pp.hijos.len());
-                pp.hijos.insert(k, Hijo::E(seccion.clone()));
-                s.quitar("pPr");
-                s.hijos.insert(0, Hijo::E(pp));
-                (vec![bloque(&p, true)], vec![bloque(&s, true)])
+                let k = pp.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPrChange"))).unwrap_or(pp.children.len());
+                pp.children.insert(k, Child::E(section.clone()));
+                s.remove("pPr");
+                s.children.insert(0, Child::E(pp));
+                (vec![block(&p, true)], vec![block(&s, true)])
             }
             None => {
                 let mut x = format!("<{pre}:p><{pre}:pPr>");
-                seccion.escribir(&mut x);
+                section.write(&mut x);
                 x += &format!("</{pre}:pPr></{pre}:p>");
-                (vec![], vec![Bloque2 { piezas: vec![Pieza::Xml(x)], opcional: None }])
+                (vec![], vec![Block2 { pieces: vec![Piece::Xml(x)], optional: None }])
             }
         };
-        let cuerpo_elem = a.raiz.hijo_mut("body").ok_or("el documento no tiene cuerpo")?;
-        cuerpo_elem.hijos = vec![Hijo::T(CUERPO.to_string().into()), Hijo::E(seccion)];
-        let todo = String::from_utf8(a.escribir()).map_err(|e| e.to_string())?;
-        let (antes, despues) = todo.split_once(CUERPO).ok_or("el documento no tiene cuerpo")?;
-        Ok(Plantilla { paquete: Arc::new(paquete), parte: parte.to_string(), pre, campos, antes: antes.into(), cuerpo, fin, fin_salto, despues: despues.into() })
+        let body_elem = a.root.child_mut("body").ok_or("el documento no tiene cuerpo")?;
+        body_elem.children = vec![Child::T(BODY.to_string().into()), Child::E(section)];
+        let all = String::from_utf8(a.write()).map_err(|e| e.to_string())?;
+        let (before, after) = all.split_once(BODY).ok_or("el documento no tiene cuerpo")?;
+        Ok(Template { package: Arc::new(package), part: part.to_string(), pre, fields, before: before.into(), body, end, break_end, after: after.into() })
     }
     /// Names of the fields it uses, without repeats.
-    pub fn nombres(&self) -> Vec<String> {
+    pub fn names(&self) -> Vec<String> {
         let mut v: Vec<String> = vec![];
-        for c in &self.campos {
-            if !v.iter().any(|x| clave(x) == clave(&c.nombre)) {
-                v.push(c.nombre.clone());
+        for c in &self.fields {
+            if !v.iter().any(|x| key(x) == key(&c.name)) {
+                v.push(c.name.clone());
             }
         }
         v
     }
-    fn valor_xml(&self, s: &str, o: &mut String) {
+    fn xml_value(&self, s: &str, o: &mut String) {
         let p = &self.pre;
         for (i, l) in s.split('\n').enumerate() {
             if i > 0 {
@@ -769,20 +769,20 @@ impl Plantilla {
                 if j > 0 {
                     *o += &format!("</{p}:t><{p}:tab/><{p}:t xml:space=\"preserve\">");
                 }
-                o.push_str(&escapar(&x.replace('\r', "")));
+                o.push_str(&escape(&x.replace('\r', "")));
             }
         }
     }
-    fn escribir(&self, v: &[Bloque2], valores: &[String], id: &mut u32, o: &mut String) {
+    fn write(&self, v: &[Block2], values: &[String], id: &mut u32, o: &mut String) {
         for b in v {
-            if b.opcional.as_ref().is_some_and(|k| k.iter().all(|k| valores.get(*k).is_none_or(|s| s.is_empty()))) {
+            if b.optional.as_ref().is_some_and(|k| k.iter().all(|k| values.get(*k).is_none_or(|s| s.is_empty()))) {
                 continue;
             }
-            for p in &b.piezas {
+            for p in &b.pieces {
                 match p {
-                    Pieza::Xml(s) => o.push_str(s),
-                    Pieza::Campo(k) => self.valor_xml(valores.get(*k).map_or("", String::as_str), o),
-                    Pieza::Id => {
+                    Piece::Xml(s) => o.push_str(s),
+                    Piece::Field(k) => self.xml_value(values.get(*k).map_or("", String::as_str), o),
+                    Piece::Id => {
                         *o += &id.to_string();
                         *id += 1;
                     }
@@ -791,43 +791,43 @@ impl Plantilla {
         }
     }
     /// XML of the body of the copies of some records.
-    fn documento(&self, d: &Datos, filas: &[usize], avance: &mut dyn FnMut(usize) -> bool) -> Result<String, String> {
-        if filas.is_empty() {
+    fn document(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<String, String> {
+        if rows.is_empty() {
             return Err("no hay registros elegidos".into());
         }
-        let cols: Vec<Option<usize>> = self.campos.iter().map(|c| d.columna(&c.nombre)).collect();
-        let mut o = String::with_capacity(self.antes.len() + self.despues.len() + 4096 * filas.len().min(10_000));
-        o.push_str(&self.antes);
+        let cols: Vec<Option<usize>> = self.fields.iter().map(|c| d.column(&c.name)).collect();
+        let mut o = String::with_capacity(self.before.len() + self.after.len() + 4096 * rows.len().min(10_000));
+        o.push_str(&self.before);
         let mut id = 100_000u32;
-        for (i, f) in filas.iter().enumerate() {
-            if !avance(i) {
+        for (i, f) in rows.iter().enumerate() {
+            if !advance(i) {
                 return Err("cancelado".into());
             }
-            let valores: Vec<String> = self.campos.iter().zip(&cols).map(|(c, k)| k.map(|k| c.valor(d.celda(*f, k))).unwrap_or_default()).collect();
-            self.escribir(&self.cuerpo, &valores, &mut id, &mut o);
-            self.escribir(if i + 1 < filas.len() { &self.fin_salto } else { &self.fin }, &valores, &mut id, &mut o);
-            if o.len() > MAX_SALIDA {
+            let values: Vec<String> = self.fields.iter().zip(&cols).map(|(c, k)| k.map(|k| c.value(d.cell(*f, k))).unwrap_or_default()).collect();
+            self.write(&self.body, &values, &mut id, &mut o);
+            self.write(if i + 1 < rows.len() { &self.break_end } else { &self.end }, &values, &mut id, &mut o);
+            if o.len() > MAX_OUTPUT {
                 return Err("el resultado sería demasiado grande: elige menos registros".into());
             }
         }
-        o.push_str(&self.despues);
+        o.push_str(&self.after);
         Ok(o)
     }
     /// A document with one copy per record, in the given order, separated by page breaks.
-    /// `avance` receives how many are done and returns `false` to cancel.
-    pub fn generar(&self, d: &Datos, filas: &[usize], avance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
-        let x = self.documento(d, filas, avance)?;
+    /// `advance` receives how many are done and returns `false` to cancel.
+    pub fn generate(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
+        let x = self.document(d, rows, advance)?;
         let e = |e: Error| e.to_string();
-        let mut q = Paquete::de_compartido(self.paquete.clone()).map_err(e)?;
-        q.poner(&self.parte, x.into_bytes());
+        let mut q = Package::from_shared(self.package.clone()).map_err(e)?;
+        q.set(&self.part, x.into_bytes());
         // The result is no longer a mail merge main document.
-        poner_origen(&mut q, &self.parte, None).map_err(e)?;
-        let b = q.escribir().map_err(e)?;
-        avance(filas.len());
+        set_source(&mut q, &self.part, None).map_err(e)?;
+        let b = q.write().map_err(e)?;
+        advance(rows.len());
         Ok(b)
     }
 }
 
 #[cfg(test)]
-#[path = "combinar_pruebas.rs"]
-mod pruebas;
+#[path = "merge_tests.rs"]
+mod tests;

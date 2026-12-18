@@ -12,23 +12,23 @@ use {
 };
 
 #[cfg(all(unix, not(target_os = "macos")))]
-struct Nada;
+struct Nothing;
 #[cfg(all(unix, not(target_os = "macos")))]
-impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Nada {
+impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Nothing {
     fn event(_: &mut Self, _: &wl_registry::WlRegistry, _: wl_registry::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
 }
 #[cfg(all(unix, not(target_os = "macos")))]
-wayland_client::delegate_noop!(Nada: ignore XdgActivationV1);
+wayland_client::delegate_noop!(Nothing: ignore XdgActivationV1);
 
 /// Prefix of the token among the paths that arrive through the socket: it is never an absolute path.
-pub const PREFIJO: &str = "+testigo:";
+pub const PREFIX: &str = "+testigo:";
 
 /// Splits off the token, if there is one, from the paths received.
-pub fn separar(v: Vec<std::path::PathBuf>) -> (Option<String>, Vec<std::path::PathBuf>) {
+pub fn split_apart(v: Vec<std::path::PathBuf>) -> (Option<String>, Vec<std::path::PathBuf>) {
     let mut t = None;
     let v = v
         .into_iter()
-        .filter(|p| match p.to_str().and_then(|s| s.strip_prefix(PREFIJO)) {
+        .filter(|p| match p.to_str().and_then(|s| s.strip_prefix(PREFIX)) {
             Some(s) => {
                 t = Some(s.to_string());
                 false
@@ -41,28 +41,28 @@ pub fn separar(v: Vec<std::path::PathBuf>) -> (Option<String>, Vec<std::path::Pa
 
 #[cfg(all(unix, not(target_os = "macos")))]
 /// # Safety
-/// `pantalla` and `superficie` are the window's live `wl_display` and `wl_surface`.
-pub unsafe fn activar(pantalla: *mut c_void, superficie: *mut c_void, testigo: String) -> Option<()> {
-    let cx = Connection::from_backend(Backend::from_foreign_display(pantalla.cast()));
-    let (g, mut cola) = registry_queue_init::<Nada>(&cx).ok()?;
-    let q = cola.handle();
+/// `screen` and `surface` are the window's live `wl_display` and `wl_surface`.
+pub unsafe fn activation(screen: *mut c_void, surface: *mut c_void, token: String) -> Option<()> {
+    let cx = Connection::from_backend(Backend::from_foreign_display(screen.cast()));
+    let (g, mut queue) = registry_queue_init::<Nothing>(&cx).ok()?;
+    let q = queue.handle();
     let a: XdgActivationV1 = g.bind(&q, 1..=1, ()).ok()?;
-    let id = ObjectId::from_ptr(WlSurface::interface(), superficie.cast()).ok()?;
+    let id = ObjectId::from_ptr(WlSurface::interface(), surface.cast()).ok()?;
     let s = WlSurface::from_id(&cx, id).ok()?;
-    a.activate(testigo, &s);
+    a.activate(token, &s);
     a.destroy();
-    cola.roundtrip(&mut Nada).ok()?;
+    queue.roundtrip(&mut Nothing).ok()?;
     Some(())
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     use std::path::PathBuf;
     #[test]
-    fn separa_el_testigo() {
+    fn splits_off_token() {
         let v = vec![PathBuf::from("/a.docx"), PathBuf::from("+testigo:abc_123"), PathBuf::from("/b.docx")];
-        assert_eq!(separar(v), (Some("abc_123".into()), vec![PathBuf::from("/a.docx"), "/b.docx".into()]));
-        assert_eq!(separar(vec![PathBuf::from("/+testigo:x")]).0, None);
+        assert_eq!(split_apart(v), (Some("abc_123".into()), vec![PathBuf::from("/a.docx"), "/b.docx".into()]));
+        assert_eq!(split_apart(vec![PathBuf::from("/+testigo:x")]).0, None);
     }
 }

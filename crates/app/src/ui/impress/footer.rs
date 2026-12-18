@@ -1,110 +1,110 @@
 //! Header and footer dialog (Insert > Header and Footer…): date, slide number and footer text,
 //! on the slide in view or on all, and not on title slides if asked.
-use super::super::dialogo::{Act, Contenido, Control, Dialogo};
+use super::super::dialog::{Act, Content, Control, Dialog};
 use super::*;
-use presentacion::edicion::{fecha_de_hoy, FechaPie, Pie};
+use presentation::edit::{today_date, FooterDate, Footer};
 
-const FECHA: u8 = 10;
+const DATE: u8 = 10;
 const AUTO: u8 = 11;
-const FIJA: u8 = 12;
-const NUMERO: u8 = 13;
+const FIXED: u8 = 12;
+const NUMBER: u8 = 13;
 const PIE: u8 = 14;
-const TEXTO: u8 = 15;
-const PORTADA: u8 = 16;
-const ESTA: u8 = 17;
+const TEXT: u8 = 15;
+const TITLE_SLIDE: u8 = 16;
+const THIS_ONE: u8 = 17;
 
-struct DialogoPie {
-    fecha: bool,
+struct FooterDialog {
+    date: bool,
     auto: bool,
-    numero: bool,
-    pie: bool,
-    sin_portada: bool,
+    number: bool,
+    footer: bool,
+    skip_title_slide: bool,
 }
 
 impl App {
-    pub(super) fn abrir_pie(&mut self) {
-        if let Err(e) = self.preparar_laminas() {
-            self.anotar(e);
+    pub(super) fn open_footer(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            self.notify(e);
             return;
         }
-        let Some(v) = self.laminas() else { return };
-        let i = v.actual;
+        let Some(v) = self.slides() else { return };
+        let i = v.current;
         let Some(e) = v.editor.as_mut() else { return };
-        let p = e.pie(i);
-        let portada = e.es_portada(i);
-        let fija = match &p.fecha {
-            Some(FechaPie::Fija(s)) => s.clone(),
-            _ => fecha_de_hoy(),
+        let p = e.footer(i);
+        let title_slide = e.is_title_slide(i);
+        let fixed_layout = match &p.date {
+            Some(FooterDate::Fixed(s)) => s.clone(),
+            _ => today_date(),
         };
-        let d = DialogoPie { fecha: p.fecha.is_some(), auto: !matches!(p.fecha, Some(FechaPie::Fija(_))), numero: p.numero, pie: p.texto.is_some(), sin_portada: !portada };
-        self.abrir_dialogo(Box::new(d), vec![(FIJA, fija), (TEXTO, p.texto.unwrap_or_default())], FECHA);
+        let d = FooterDialog { date: p.date.is_some(), auto: !matches!(p.date, Some(FooterDate::Fixed(_))), number: p.number, footer: p.text.is_some(), skip_title_slide: !title_slide };
+        self.open_dialog(Box::new(d), vec![(FIXED, fixed_layout), (TEXT, p.text.unwrap_or_default())], DATE);
     }
 }
 
-impl DialogoPie {
-    fn pie(&self, d: &Dialogo) -> Pie {
-        let fecha = self.fecha.then(|| if self.auto { FechaPie::Auto } else { FechaPie::Fija(d.texto(FIJA).to_string()) });
-        let texto = Some(d.texto(TEXTO).trim().to_string()).filter(|s| self.pie && !s.is_empty());
-        Pie { fecha, numero: self.numero, texto }
+impl FooterDialog {
+    fn footer(&self, d: &Dialog) -> Footer {
+        let date = self.date.then(|| if self.auto { FooterDate::Auto } else { FooterDate::Fixed(d.text(FIXED).to_string()) });
+        let text = Some(d.text(TEXT).trim().to_string()).filter(|s| self.footer && !s.is_empty());
+        Footer { date, number: self.number, text }
     }
     /// Puts it on the slide in view or on every slide.
-    fn poner(&self, app: &mut App, d: &Dialogo, todas: bool) -> Result<(), String> {
-        let p = self.pie(d);
-        let sin_portada = self.sin_portada;
-        app.en_laminas(|v, _| {
-            let lista: Vec<usize> = if todas { (0..v.num()).collect() } else { vec![v.actual] };
-            v.editor.as_mut().ok_or("no se puede editar")?.poner_pie(&lista, &p, sin_portada && todas)
+    fn set(&self, app: &mut App, d: &Dialog, every: bool) -> Result<(), String> {
+        let p = self.footer(d);
+        let skip_title_slide = self.skip_title_slide;
+        app.with_slides(|v, _| {
+            let list: Vec<usize> = if every { (0..v.num()).collect() } else { vec![v.current] };
+            v.editor.as_mut().ok_or("no se puede editar")?.set_footer(&list, &p, skip_title_slide && every)
         })
-        .ok_or_else(|| app.pestanas.get(app.actual).and_then(|p| p.nota.clone()).unwrap_or_default())
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }
 
-impl Contenido for DialogoPie {
-    fn titulo(&self) -> String {
+impl Content for FooterDialog {
+    fn title(&self) -> String {
         "Encabezado y pie de página".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         470.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let casilla = |id, s: &str, si| Control::Casilla { id, texto: s.into(), si };
-        let mut v = vec![vec![casilla(FECHA, "Fecha", self.fecha)]];
-        if self.fecha {
-            v.push(vec![Control::Rotulo("    ".into()), casilla(AUTO, "Se actualiza sola", self.auto)]);
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let checkbox = |id, s: &str, on| Control::Checkbox { id, text: s.into(), on };
+        let mut v = vec![vec![checkbox(DATE, "Fecha", self.date)]];
+        if self.date {
+            v.push(vec![Control::Label("    ".into()), checkbox(AUTO, "Se actualiza sola", self.auto)]);
             if !self.auto {
-                v.push(vec![Control::Rotulo("    ".into()), Control::Campo { id: FIJA, ancho: 260. }]);
+                v.push(vec![Control::Label("    ".into()), Control::TextField { id: FIXED, width: 260. }]);
             }
         }
-        v.push(vec![casilla(NUMERO, "Número de diapositiva", self.numero)]);
-        v.push(vec![casilla(PIE, "Pie de página", self.pie)]);
-        if self.pie {
-            v.push(vec![Control::Rotulo("    ".into()), Control::Campo { id: TEXTO, ancho: 360. }]);
+        v.push(vec![checkbox(NUMBER, "Número de diapositiva", self.number)]);
+        v.push(vec![checkbox(PIE, "Pie de página", self.footer)]);
+        if self.footer {
+            v.push(vec![Control::Label("    ".into()), Control::TextField { id: TEXT, width: 360. }]);
         }
-        v.push(vec![casilla(PORTADA, "No mostrar en la diapositiva de título", self.sin_portada)]);
-        v.push(vec![Control::Boton { id: ESTA, texto: "Aplicar solo a esta".into() }]);
+        v.push(vec![checkbox(TITLE_SLIDE, "No mostrar en la diapositiva de título", self.skip_title_slide)]);
+        v.push(vec![Control::Button { id: THIS_ONE, text: "Aplicar solo a esta".into() }]);
         v
     }
-    fn boton(&self) -> Option<&'static str> {
+    fn button(&self) -> Option<&'static str> {
         Some("Aplicar a todas")
     }
-    fn tocar(&mut self, app: &mut App, d: &mut Dialogo, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
-            Act::Marcar(FECHA) => self.fecha = !self.fecha,
-            Act::Marcar(AUTO) => self.auto = !self.auto,
-            Act::Marcar(NUMERO) => self.numero = !self.numero,
-            Act::Marcar(PIE) => {
-                self.pie = !self.pie;
-                d.foco = if self.pie { TEXTO } else { PIE };
+            Act::Toggle(DATE) => self.date = !self.date,
+            Act::Toggle(AUTO) => self.auto = !self.auto,
+            Act::Toggle(NUMBER) => self.number = !self.number,
+            Act::Toggle(PIE) => {
+                self.footer = !self.footer;
+                d.focus = if self.footer { TEXT } else { PIE };
             }
-            Act::Marcar(PORTADA) => self.sin_portada = !self.sin_portada,
-            Act::Boton(ESTA) => match self.poner(app, d, false) {
-                Ok(()) => d.cerrar = true,
-                Err(e) => d.nota = Some(e),
+            Act::Toggle(TITLE_SLIDE) => self.skip_title_slide = !self.skip_title_slide,
+            Act::Button(THIS_ONE) => match self.set(app, d, false) {
+                Ok(()) => d.close = true,
+                Err(e) => d.note = Some(e),
             },
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
-        self.poner(app, d, true)
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        self.set(app, d, true)
     }
 }

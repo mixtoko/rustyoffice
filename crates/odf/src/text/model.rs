@@ -8,12 +8,12 @@
 pub enum Sub {
     No,
     Simple,
-    Doble,
-    Grueso,
-    Puntos,
-    Rayas,
-    Onda,
-    Palabras,
+    Double,
+    Thick,
+    Points,
+    Dashed,
+    Wave,
+    Words,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Vert {
@@ -25,332 +25,332 @@ pub enum Vert {
 /// Character formatting. `None` means inherit.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PropC {
-    pub fuente: Option<String>,
-    pub fuente_asia: Option<String>,
-    pub fuente_cs: Option<String>,
-    pub tam: Option<f32>,
-    pub negrita: Option<bool>,
-    pub cursiva: Option<bool>,
-    pub subrayado: Option<Sub>,
+    pub font: Option<String>,
+    pub font_east_asia: Option<String>,
+    pub font_complex: Option<String>,
+    pub size: Option<f32>,
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: Option<Sub>,
     /// 0 no strikethrough, 1 single, 2 double.
-    pub tachado: Option<u8>,
+    pub strike: Option<u8>,
     pub vertical: Option<Vert>,
     /// `RRGGBB` or `auto`.
     pub color: Option<String>,
     /// Background colour of the text (highlight).
-    pub resaltado: Option<String>,
-    pub versalitas: Option<bool>,
-    pub mayusculas: Option<bool>,
-    pub oculto: Option<bool>,
-    pub espaciado: Option<f32>,
+    pub highlight: Option<String>,
+    pub small_caps: Option<bool>,
+    pub caps: Option<bool>,
+    pub hidden: Option<bool>,
+    pub char_spacing: Option<f32>,
     /// Horizontal scale in %.
-    pub escala: Option<u16>,
+    pub scale: Option<u16>,
     /// `es-ES`.
-    pub idioma: Option<String>,
-    pub contorno: Option<bool>,
-    pub sombra: Option<bool>,
+    pub lang: Option<String>,
+    pub shape_outline: Option<bool>,
+    pub shadow: Option<bool>,
 }
 impl PropC {
     /// Overlays what `o` defines.
-    pub fn encima(&mut self, o: &PropC) {
+    pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(fuente, fuente_asia, fuente_cs, tam, negrita, cursiva, subrayado, tachado, vertical, color, resaltado, versalitas, mayusculas, oculto, espaciado, escala, idioma, contorno, sombra);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, strike, vertical, color, highlight, small_caps, caps, hidden, char_spacing, scale, lang, shape_outline, shadow);
     }
-    pub fn vacio(&self) -> bool {
+    pub fn empty(&self) -> bool {
         *self == PropC::default()
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Alin {
-    Izq,
-    Centro,
-    Der,
+pub enum Align {
+    Left,
+    Center,
+    Right,
     Just,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Interl {
+pub enum LineRule {
     /// Multiple of single line spacing.
     Prop(f32),
-    Exacto(f32),
-    Minimo(f32),
+    Exact(f32),
+    AtLeast(f32),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum TipoTab {
-    Izq,
-    Centro,
-    Der,
+pub enum TabKind {
+    Left,
+    Center,
+    Right,
     Decimal,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Tab {
     pub pos: f32,
-    pub tipo: TipoTab,
-    pub relleno: Option<char>,
+    pub kind: TabKind,
+    pub fill: Option<char>,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum EstiloBorde {
+pub enum BorderStyle {
     Simple,
-    Doble,
-    Puntos,
-    Rayas,
+    Double,
+    Points,
+    Dashed,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Borde {
-    pub ancho: f32,
-    pub estilo: EstiloBorde,
+pub struct Border {
+    pub width: f32,
+    pub style: BorderStyle,
     pub color: String,
     /// Spacing from the text.
-    pub espacio: f32,
+    pub space: f32,
 }
 /// Top, bottom, left, right. `Some(None)` is an explicit "no border".
-pub type Bordes = [Option<Option<Borde>>; 4];
+pub type Borders = [Option<Option<Border>>; 4];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PropP {
-    pub alin: Option<Alin>,
-    pub izq: Option<f32>,
-    pub der: Option<f32>,
+    pub align: Option<Align>,
+    pub left: Option<f32>,
+    pub right: Option<f32>,
     /// First-line indent; negative is a hanging indent.
-    pub primera: Option<f32>,
-    pub antes: Option<f32>,
-    pub despues: Option<f32>,
-    pub interlineado: Option<Interl>,
+    pub first_line: Option<f32>,
+    pub before: Option<f32>,
+    pub after: Option<f32>,
+    pub line_spacing: Option<LineRule>,
     pub tabs: Option<Vec<Tab>>,
-    pub con_siguiente: Option<bool>,
-    pub juntas: Option<bool>,
-    pub viudas: Option<bool>,
-    pub salto_antes: Option<bool>,
-    pub fondo: Option<String>,
-    pub bordes: Option<Bordes>,
+    pub keep_next: Option<bool>,
+    pub keep_lines: Option<bool>,
+    pub widow_control: Option<bool>,
+    pub page_break_before: Option<bool>,
+    pub background: Option<String>,
+    pub borders: Option<Borders>,
     /// Outline level, 1 to 9.
-    pub esquema: Option<u8>,
-    pub dcha_izq: Option<bool>,
+    pub outline: Option<u8>,
+    pub rtl: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum TipoEstilo {
-    Parrafo,
-    Caracter,
+pub enum StyleKind {
+    Paragraph,
+    Character,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Estilo {
+pub struct Style {
     /// Internal name in the source format (`Heading_20_1`, `Heading1`…).
     pub id: String,
     /// Name the user sees.
-    pub nombre: String,
-    pub tipo: TipoEstilo,
-    pub padre: Option<String>,
-    pub siguiente: Option<String>,
+    pub name: String,
+    pub kind: StyleKind,
+    pub parent: Option<String>,
+    pub next: Option<String>,
     pub pp: PropP,
     pub pc: PropC,
     /// List and level set by the style (numbered headings).
-    pub lista: Option<(usize, u8)>,
+    pub list: Option<(usize, u8)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum FormatoNum {
+pub enum NumFormat {
     Decimal,
-    CeroDecimal,
-    LetraMin,
-    LetraMay,
-    RomanoMin,
-    RomanoMay,
-    Vineta,
-    Ninguno,
+    DecimalZero,
+    LowerLetter,
+    UpperLetter,
+    RomanLower,
+    RomanUpper,
+    Bullet,
+    Nothing,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Sigue {
+pub enum Continue {
     Tab,
-    Espacio,
-    Nada,
+    Space,
+    Nothing,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Nivel {
-    pub formato: FormatoNum,
+pub struct Level {
+    pub format: NumFormat,
     /// As in Word: `%1.%2.`; for bullets, the character.
-    pub texto: String,
-    pub inicio: u32,
-    pub izq: f32,
+    pub text: String,
+    pub start: u32,
+    pub left: f32,
     /// Hanging indent (positive).
-    pub sangria: f32,
+    pub indent: f32,
     pub tab: Option<f32>,
-    pub sigue: Sigue,
-    pub alin: Alin,
+    pub continues: Continue,
+    pub align: Align,
     pub pc: PropC,
 }
-impl Default for Nivel {
-    fn default() -> Nivel {
-        Nivel { formato: FormatoNum::Decimal, texto: "%1.".into(), inicio: 1, izq: 36., sangria: 18., tab: None, sigue: Sigue::Tab, alin: Alin::Izq, pc: PropC::default() }
+impl Default for Level {
+    fn default() -> Level {
+        Level { format: NumFormat::Decimal, text: "%1.".into(), start: 1, left: 36., indent: 18., tab: None, continues: Continue::Tab, align: Align::Left, pc: PropC::default() }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Lista {
+pub struct List {
     /// Name of the ODF list style, if it had one.
-    pub nombre: Option<String>,
-    pub niveles: Vec<Nivel>,
+    pub name: Option<String>,
+    pub levels: Vec<Level>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub struct EnLista {
-    pub lista: usize,
+pub struct ListRef {
+    pub list: usize,
     /// Numberings that continue the count share an instance.
-    pub instancia: u32,
-    pub nivel: u8,
+    pub instance: u32,
+    pub level: u8,
     /// Restarts the count here at this number.
-    pub reinicio: Option<u32>,
+    pub restart: Option<u32>,
     /// Paragraph inside the list but without a number (`list-header`).
-    pub sin_numero: bool,
+    pub unnumbered: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Salto {
-    Linea,
-    Pagina,
-    Columna,
+pub enum Break {
+    Line,
+    Page,
+    Column,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub enum Campo {
-    Pagina,
-    Paginas,
-    Fecha,
-    Hora,
-    Titulo,
-    Asunto,
-    Autor,
-    Archivo,
-    Palabras,
+pub enum Field {
+    Page,
+    Pages,
+    Date,
+    Hour,
+    Title,
+    Subject,
+    Author,
+    File,
+    Words,
     /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
-    Secuencia(String),
+    Sequence(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelH {
-    Pagina,
-    Margen,
-    Columna,
-    Caracter,
+    Page,
+    Margin,
+    Column,
+    Character,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelV {
-    Pagina,
-    Margen,
-    Parrafo,
-    Linea,
+    Page,
+    Margin,
+    Paragraph,
+    Line,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum AlinH {
-    Izq,
-    Centro,
-    Der,
+pub enum HAlign {
+    Left,
+    Center,
+    Right,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum AlinV {
-    Arriba,
-    Centro,
-    Abajo,
+pub enum VAlign {
+    Top,
+    Center,
+    Bottom,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Ajuste {
-    Cuadrado,
-    ArribaAbajo,
-    Detras,
-    Delante,
+pub enum Wrap {
+    Square,
+    TopAndBottom,
+    Behind,
+    InFront,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Ancla {
+pub struct Anchor {
     pub x: f32,
     pub y: f32,
     pub rel_h: RelH,
     pub rel_v: RelV,
-    pub alin_h: Option<AlinH>,
-    pub alin_v: Option<AlinV>,
-    pub ajuste: Ajuste,
+    pub h_align: Option<HAlign>,
+    pub v_align: Option<VAlign>,
+    pub fitting: Wrap,
     /// Spacing from the surrounding text.
-    pub margen: f32,
+    pub margin: f32,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Imagen {
-    /// Index into `Doc::medios`.
-    pub medio: usize,
-    pub ancho: f32,
-    pub alto: f32,
+pub struct Image {
+    /// Index into `Doc::media`.
+    pub middle: usize,
+    pub width: f32,
+    pub height: f32,
     /// `None` sits inline with the text.
-    pub ancla: Option<Ancla>,
-    pub descr: String,
+    pub anchor: Option<Anchor>,
+    pub description: String,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Cuadro {
-    pub ancho: f32,
-    pub alto: f32,
-    pub ancla: Option<Ancla>,
-    pub fondo: Option<String>,
-    pub borde: Option<Borde>,
-    pub bloques: Vec<Bloque>,
+pub struct TextBox {
+    pub width: f32,
+    pub height: f32,
+    pub anchor: Option<Anchor>,
+    pub background: Option<String>,
+    pub border: Option<Border>,
+    pub blocks: Vec<Block>,
 }
 /// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Rotulo {
-    pub texto: String,
-    pub fuente: String,
+pub struct Label {
+    pub text: String,
+    pub font: String,
     /// `RRGGBB`.
     pub color: String,
     /// 1 is opaque.
-    pub opacidad: f32,
+    pub opacity: f32,
     /// Degrees, anticlockwise.
-    pub giro: f32,
-    pub ancho: f32,
-    pub alto: f32,
-    pub ancla: Option<Ancla>,
+    pub rotation: f32,
+    pub width: f32,
+    pub height: f32,
+    pub anchor: Option<Anchor>,
     /// Made as the page watermark (Word's `PowerPlusWaterMarkObject`).
-    pub marca_agua: bool,
+    pub watermark: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum TipoCambio {
-    Insercion,
-    Borrado,
+pub enum ChangeKind {
+    Insertion,
+    Deleted,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ins {
-    Texto { t: String, estilo: Option<String>, pc: PropC },
+    Text { t: String, style: Option<String>, pc: PropC },
     Tab { pc: PropC },
-    Salto(Salto),
-    Campo { campo: Campo, texto: String, pc: PropC },
+    Break(Break),
+    Field { field: Field, text: String, pc: PropC },
     /// Target: address or `#bookmark`.
-    EnlaceIni(String),
-    EnlaceFin,
-    MarcaIni(String),
-    MarcaFin(String),
-    Nota { final_: bool, cuerpo: Vec<Bloque>, pc: PropC },
-    Imagen(Imagen),
-    Cuadro(Box<Cuadro>),
-    Rotulo(Box<Rotulo>),
-    /// Index into `Doc::comentarios`.
-    ComentIni(usize),
-    ComentFin(usize),
-    CambioIni { id: usize, tipo: TipoCambio, autor: String, fecha: String },
-    CambioFin(usize),
+    LinkStart(String),
+    LinkEnd,
+    BookmarkStart(String),
+    BookmarkEnd(String),
+    Note { final_: bool, body: Vec<Block>, pc: PropC },
+    Image(Image),
+    TextBox(Box<TextBox>),
+    Label(Box<Label>),
+    /// Index into `Doc::comments`.
+    CommentStart(usize),
+    CommentEnd(usize),
+    ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
+    ChangeEnd(usize),
     /// An equation (MathML in ODF, OMML in Word).
-    Formula(Box<ecuaciones::Ecuacion>),
+    Formula(Box<equations::Equation>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Parrafo {
-    pub estilo: Option<String>,
+pub struct Paragraph {
+    pub style: Option<String>,
     pub pp: PropP,
     /// Formatting of the end-of-paragraph mark.
     pub pc: PropC,
-    pub lista: Option<EnLista>,
+    pub list: Option<ListRef>,
     pub ins: Vec<Ins>,
 }
-impl Parrafo {
-    pub fn texto(&self) -> String {
+impl Paragraph {
+    pub fn text(&self) -> String {
         let mut o = String::new();
         for i in &self.ins {
             match i {
-                Ins::Texto { t, .. } => o.push_str(t),
+                Ins::Text { t, .. } => o.push_str(t),
                 Ins::Tab { .. } => o.push('\t'),
-                Ins::Salto(Salto::Linea) => o.push('\n'),
+                Ins::Break(Break::Line) => o.push('\n'),
                 _ => {}
             }
         }
@@ -358,30 +358,30 @@ impl Parrafo {
     }
 }
 
-impl Parrafo {
+impl Paragraph {
     /// The paragraph split at its page and column breaks, which in ODF go between paragraphs:
     /// break before, content and break after. Empty pieces are removed.
-    pub fn trozos(&self) -> Vec<(Option<Salto>, &[Ins], Option<Salto>)> {
-        let es = |i: &Ins| matches!(i, Ins::Salto(Salto::Pagina | Salto::Columna));
+    pub fn chunks(&self) -> Vec<(Option<Break>, &[Ins], Option<Break>)> {
+        let es = |i: &Ins| matches!(i, Ins::Break(Break::Page | Break::Column));
         if !self.ins.iter().any(es) {
             return vec![(None, &self.ins[..], None)];
         }
-        let mut v: Vec<(Option<Salto>, &[Ins], Option<Salto>)> = vec![];
-        let mut antes = None;
-        let mut ini = 0;
+        let mut v: Vec<(Option<Break>, &[Ins], Option<Break>)> = vec![];
+        let mut before = None;
+        let mut begin = 0;
         for (k, i) in self.ins.iter().enumerate() {
-            if let Ins::Salto(s @ (Salto::Pagina | Salto::Columna)) = i {
-                if k > ini {
-                    v.push((antes.take(), &self.ins[ini..k], None));
+            if let Ins::Break(s @ (Break::Page | Break::Column)) = i {
+                if k > begin {
+                    v.push((before.take(), &self.ins[begin..k], None));
                 }
-                antes = Some(*s);
-                ini = k + 1;
+                before = Some(*s);
+                begin = k + 1;
             }
         }
-        if ini < self.ins.len() {
-            v.push((antes.take(), &self.ins[ini..], None));
+        if begin < self.ins.len() {
+            v.push((before.take(), &self.ins[begin..], None));
         }
-        if let Some(s) = antes {
+        if let Some(s) = before {
             match v.last_mut() {
                 Some(u) => u.2 = Some(s),
                 None => v.push((None, &[], Some(s))),
@@ -394,172 +394,172 @@ impl Parrafo {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum VMerge {
     No,
-    Inicio,
-    Sigue,
+    Start,
+    Continue,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum VAlin {
-    Arriba,
-    Centro,
-    Abajo,
+pub enum CellVAlign {
+    Top,
+    Center,
+    Bottom,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Celda {
+pub struct Cell {
     pub span: u32,
     pub vmerge: VMerge,
-    pub fondo: Option<String>,
-    pub bordes: Bordes,
+    pub background: Option<String>,
+    pub borders: Borders,
     /// Top, bottom, left, right.
-    pub relleno: Option<[f32; 4]>,
-    pub valign: Option<VAlin>,
-    pub bloques: Vec<Bloque>,
+    pub fill: Option<[f32; 4]>,
+    pub valign: Option<CellVAlign>,
+    pub blocks: Vec<Block>,
 }
-impl Default for Celda {
-    fn default() -> Celda {
-        Celda { span: 1, vmerge: VMerge::No, fondo: None, bordes: Default::default(), relleno: None, valign: None, bloques: vec![] }
+impl Default for Cell {
+    fn default() -> Cell {
+        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, blocks: vec![] }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Fila {
+pub struct Row {
     /// Height and whether it is exact (otherwise, minimum).
-    pub alto: Option<(f32, bool)>,
-    pub cabecera: bool,
-    pub no_partir: bool,
-    pub celdas: Vec<Celda>,
+    pub height: Option<(f32, bool)>,
+    pub header: bool,
+    pub cant_split: bool,
+    pub cells: Vec<Cell>,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Tabla {
-    pub ancho: Option<f32>,
-    pub alin: Option<Alin>,
-    pub sangria: Option<f32>,
-    pub columnas: Vec<f32>,
-    pub filas: Vec<Fila>,
-    pub fondo: Option<String>,
+pub struct Table {
+    pub width: Option<f32>,
+    pub align: Option<Align>,
+    pub indent: Option<f32>,
+    pub columns: Vec<f32>,
+    pub rows: Vec<Row>,
+    pub background: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
-pub enum Bloque {
-    P(Parrafo),
-    T(Tabla),
+pub enum Block {
+    P(Paragraph),
+    T(Table),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Cabeceras {
-    pub normal: Option<Vec<Bloque>>,
+pub struct HeaderSet {
+    pub normal: Option<Vec<Block>>,
     /// `Some` if the first page is different (even if it is empty).
-    pub primera: Option<Vec<Bloque>>,
-    pub pares: Option<Vec<Bloque>>,
+    pub first_line: Option<Vec<Block>>,
+    pub even_pages: Option<Vec<Block>>,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Pagina {
-    pub ancho: f32,
-    pub alto: f32,
+pub struct Page {
+    pub width: f32,
+    pub height: f32,
     pub horizontal: bool,
     /// Top, right, bottom, left; as in Word: up to the body text.
-    pub margen: [f32; 4],
+    pub margin: [f32; 4],
     /// From the edge of the paper to the header and to the footer.
-    pub dist_cab: f32,
-    pub dist_pie: f32,
-    pub cab: Cabeceras,
-    pub pie: Cabeceras,
-    pub inicio_num: Option<u32>,
-    pub columnas: u32,
-    pub espacio_col: f32,
+    pub header_dist: f32,
+    pub footer_dist: f32,
+    pub header: HeaderSet,
+    pub footer: HeaderSet,
+    pub page_num_start: Option<u32>,
+    pub columns: u32,
+    pub column_gap: f32,
     /// A line between the columns.
-    pub linea_col: bool,
-    pub fondo: Option<String>,
+    pub col_separator: bool,
+    pub background: Option<String>,
     /// Page number format as Word names it (`lowerRoman`…); `None` is 1, 2, 3.
-    pub num_formato: Option<String>,
-    /// Page borders, top, bottom, left, right; `espacio` is the gap to the text.
-    pub bordes: [Option<Borde>; 4],
+    pub page_num_format: Option<String>,
+    /// Page borders, top, bottom, left, right; `space` is the gap to the text.
+    pub borders: [Option<Border>; 4],
 }
-impl Default for Pagina {
-    fn default() -> Pagina {
+impl Default for Page {
+    fn default() -> Page {
         // A4 with LibreOffice's margins.
-        Pagina {
-            ancho: 595.3,
-            alto: 841.9,
+        Page {
+            width: 595.3,
+            height: 841.9,
             horizontal: false,
-            margen: [56.7; 4],
-            dist_cab: 35.4,
-            dist_pie: 35.4,
-            cab: Default::default(),
-            pie: Default::default(),
-            inicio_num: None,
-            columnas: 1,
-            espacio_col: 36.,
-            linea_col: false,
-            fondo: None,
-            num_formato: None,
-            bordes: Default::default(),
+            margin: [56.7; 4],
+            header_dist: 35.4,
+            footer_dist: 35.4,
+            header: Default::default(),
+            footer: Default::default(),
+            page_num_start: None,
+            columns: 1,
+            column_gap: 36.,
+            col_separator: false,
+            background: None,
+            page_num_format: None,
+            borders: Default::default(),
         }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Seccion {
-    pub pagina: Pagina,
+pub struct Section {
+    pub page: Page,
     /// Continues on the same page as the previous one (only the columns change).
-    pub continua: bool,
-    pub bloques: Vec<Bloque>,
+    pub continuous: bool,
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Comentario {
-    pub autor: String,
-    pub iniciales: String,
-    pub fecha: String,
-    pub bloques: Vec<Bloque>,
+pub struct Comment {
+    pub author: String,
+    pub initials: String,
+    pub date: String,
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Doc {
-    pub estilos: Vec<Estilo>,
-    pub defecto_p: PropP,
-    pub defecto_c: PropC,
-    pub listas: Vec<Lista>,
-    pub secciones: Vec<Seccion>,
-    pub comentarios: Vec<Comentario>,
+    pub styles: Vec<Style>,
+    pub default_pp: PropP,
+    pub default_rp: PropC,
+    pub lists: Vec<List>,
+    pub sections: Vec<Section>,
+    pub comments: Vec<Comment>,
     /// Name (with extension) and contents.
-    pub medios: Vec<(String, Vec<u8>)>,
-    pub titulo: Option<String>,
-    pub autor: Option<String>,
-    pub tab_defecto: Option<f32>,
-    pub avisos: Vec<String>,
+    pub media: Vec<(String, Vec<u8>)>,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub default_tab: Option<f32>,
+    pub warnings: Vec<String>,
 }
 impl Doc {
-    pub fn avisar(&mut self, s: &str) {
-        if !self.avisos.iter().any(|a| a == s) {
-            self.avisos.push(s.to_string());
+    pub fn warn(&mut self, s: &str) {
+        if !self.warnings.iter().any(|a| a == s) {
+            self.warnings.push(s.to_string());
         }
     }
-    pub fn estilo(&self, id: &str) -> Option<&Estilo> {
-        self.estilos.iter().find(|e| e.id == id)
+    pub fn style(&self, id: &str) -> Option<&Style> {
+        self.styles.iter().find(|e| e.id == id)
     }
     /// Text of all the body paragraphs, to check conversions.
-    pub fn textos(&self) -> Vec<String> {
+    pub fn texts(&self) -> Vec<String> {
         let mut v = vec![];
-        for s in &self.secciones {
-            textos(&s.bloques, &mut v);
+        for s in &self.sections {
+            texts(&s.blocks, &mut v);
         }
         v
     }
 }
-fn textos(b: &[Bloque], v: &mut Vec<String>) {
+fn texts(b: &[Block], v: &mut Vec<String>) {
     for x in b {
         match x {
-            Bloque::P(p) => {
-                for (_, ins, _) in p.trozos() {
-                    v.push(Parrafo { ins: ins.to_vec(), ..Default::default() }.texto());
+            Block::P(p) => {
+                for (_, ins, _) in p.chunks() {
+                    v.push(Paragraph { ins: ins.to_vec(), ..Default::default() }.text());
                 }
             }
             // The contents of a cell merged with the one above are not visible.
-            Bloque::T(t) => t.filas.iter().flat_map(|f| &f.celdas).filter(|c| c.vmerge != VMerge::Sigue).for_each(|c| textos(&c.bloques, v)),
+            Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).filter(|c| c.vmerge != VMerge::Continue).for_each(|c| texts(&c.blocks, v)),
         }
     }
 }
 
 /// ODF length (`2.5cm`, `12pt`, `0.5in`…) in points.
-pub fn medida(s: &str) -> Option<f32> {
+pub fn length(s: &str) -> Option<f32> {
     let s = s.trim();
     let i = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
     let v: f32 = s[..i].trim().parse().ok()?;

@@ -1,444 +1,444 @@
 //! Mail merge: a panel to the right of a document to pick the data, insert fields, preview each
 //! record and generate the letters.
-mod hilos;
+mod threads;
 use super::*;
-use documento::combinar::{Datos, Origen};
-pub(crate) use hilos::dialogo;
+use document::merge::{Data, Origin};
+pub(crate) use threads::dialog;
 
-const ANCHO: f32 = 330.;
-const FILA: f32 = 22.;
+const WIDTH: f32 = 330.;
+const ROW_H: f32 = 22.;
 
 /// Panel commands.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Oc {
-    Nada,
-    Abrir,
-    Cerrar,
-    Elegir,
-    Hoja(i8),
-    Insertar(u16),
-    MenuFiltro,
-    FiltroCampo(u16),
-    Marcar(u32),
-    Todos(bool),
-    Previa,
-    Registro(i8),
-    Generar(Que),
-    MenuNombre,
-    NombreCampo(u16),
-    Cancelar,
+    Nothing,
+    Open,
+    Close,
+    Choose,
+    Sheet(i8),
+    Insert(u16),
+    FilterMenu,
+    FilterField(u16),
+    Toggle(u32),
+    All(bool),
+    Preview,
+    Record(i8),
+    Generate(What),
+    NameMenu,
+    FieldName(u16),
+    Cancel,
 }
 /// What to pick or generate.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Que {
-    Datos,
+pub enum What {
+    Data,
     /// A new, unsaved document.
-    Documento,
+    Document,
     Pdf,
     /// One PDF per record in a folder.
-    Carpeta,
+    Folder,
 }
 /// Dialog the window has to open.
 #[derive(Clone, PartialEq, Debug)]
-pub struct Pide {
+pub struct Request {
     pub id: u64,
-    pub que: Que,
-    pub nombre: String,
-    pub carpeta: Option<PathBuf>,
+    pub what: What,
+    pub name: String,
+    pub folder: Option<PathBuf>,
 }
-pub enum Mensaje {
-    Datos { pestana: u64, num: u64, r: Result<hilos::Cargado, String> },
-    Elegido(u64, Que, PathBuf),
-    Avance(u64, usize, usize),
-    Hecho(u64, Result<hilos::Hecho, String>),
+pub enum Message {
+    Data { tab: u64, num: u64, r: Result<threads::Loaded, String> },
+    Selected(u64, What, PathBuf),
+    Progress(u64, usize, usize),
+    Done(u64, Result<threads::Done, String>),
 }
 
-struct Trabajo {
-    parar: Arc<AtomicBool>,
-    hechos: usize,
+struct Job {
+    stop: Arc<AtomicBool>,
+    done: usize,
     total: usize,
-    que: Que,
+    what: What,
 }
 pub(super) struct Panel {
-    pestana: u64,
-    origen: Option<Origen>,
-    hojas: Vec<String>,
-    datos: Option<Arc<Datos>>,
+    tab: u64,
+    origin: Option<Origin>,
+    sheets: Vec<String>,
+    data: Option<Arc<Data>>,
     /// Data read in progress: only the latest one counts.
     num: u64,
-    cargando: bool,
-    marcados: Vec<bool>,
-    filtro_campo: usize,
-    pub filtro: Campo,
+    loading: bool,
+    marked: Vec<bool>,
+    filter_field: usize,
+    pub filter: TextField,
     /// Rows that pass the filter, and the ticked ones among them.
-    pasan: Vec<u32>,
-    elegidos: Vec<u32>,
-    desde: usize,
-    /// Index in `elegidos` of the previewed record.
-    registro: usize,
-    nombre_campo: usize,
-    trabajo: Option<Trabajo>,
-    nota: Option<String>,
-    lista: Caja,
+    passing: Vec<u32>,
+    selected: Vec<u32>,
+    from: usize,
+    /// Index in `selected` of the previewed record.
+    record: usize,
+    field_name: usize,
+    work: Option<Job>,
+    note: Option<String>,
+    list: Rect,
 }
 impl Panel {
-    fn nuevo(pestana: u64) -> Panel {
+    fn new(tab: u64) -> Panel {
         Panel {
-            pestana,
-            origen: None,
-            hojas: vec![],
-            datos: None,
+            tab,
+            origin: None,
+            sheets: vec![],
+            data: None,
             num: 0,
-            cargando: false,
-            marcados: vec![],
-            filtro_campo: 0,
-            filtro: Campo::default(),
-            pasan: vec![],
-            elegidos: vec![],
-            desde: 0,
-            registro: 0,
-            nombre_campo: 0,
-            trabajo: None,
-            nota: None,
-            lista: [0.; 4],
+            loading: false,
+            marked: vec![],
+            filter_field: 0,
+            filter: TextField::default(),
+            passing: vec![],
+            selected: vec![],
+            from: 0,
+            record: 0,
+            field_name: 0,
+            work: None,
+            note: None,
+            list: [0.; 4],
         }
     }
     /// Reapplies the filter and ticks. Only after a change, never while drawing.
-    fn refiltrar(&mut self) {
-        let Some(d) = &self.datos else { return };
-        let aguja = self.filtro.texto.trim().to_lowercase();
-        let c = self.filtro_campo.min(d.campos.len().saturating_sub(1));
-        self.pasan = (0..d.filas() as u32).filter(|f| aguja.is_empty() || d.celda(*f as usize, c).to_lowercase().contains(&aguja)).collect();
-        self.remarcar();
+    fn refilter(&mut self) {
+        let Some(d) = &self.data else { return };
+        let needle = self.filter.text.trim().to_lowercase();
+        let c = self.filter_field.min(d.fields.len().saturating_sub(1));
+        self.passing = (0..d.rows() as u32).filter(|f| needle.is_empty() || d.cell(*f as usize, c).to_lowercase().contains(&needle)).collect();
+        self.rehighlight();
     }
-    fn remarcar(&mut self) {
-        self.elegidos = self.pasan.iter().copied().filter(|f| self.marcados.get(*f as usize).copied().unwrap_or(false)).collect();
-        self.registro = self.registro.min(self.elegidos.len().saturating_sub(1));
-        self.desde = self.desde.min(self.pasan.len().saturating_sub(1));
+    fn rehighlight(&mut self) {
+        self.selected = self.passing.iter().copied().filter(|f| self.marked.get(*f as usize).copied().unwrap_or(false)).collect();
+        self.record = self.record.min(self.selected.len().saturating_sub(1));
+        self.from = self.from.min(self.passing.len().saturating_sub(1));
     }
     /// Row text in the list: its first non-empty values.
-    fn resumen(d: &Datos, f: usize) -> String {
-        let v: Vec<&str> = (0..d.campos.len()).map(|c| d.celda(f, c).trim()).filter(|s| !s.is_empty()).take(3).collect();
+    fn summary(d: &Data, f: usize) -> String {
+        let v: Vec<&str> = (0..d.fields.len()).map(|c| d.cell(f, c).trim()).filter(|s| !s.is_empty()).take(3).collect();
         let s = v.join(" · ").replace(['\n', '\t'], " ");
         if s.is_empty() { "(vacía)".into() } else { s }
     }
 }
-fn nombre(p: &Path) -> String {
+fn name(p: &Path) -> String {
     p.file_name().map_or_else(|| p.display().to_string(), |n| n.to_string_lossy().into_owned())
 }
 
 impl App {
-    fn combinar_aqui(&self) -> bool {
-        let Some(p) = &self.combinar else { return false };
-        self.pestanas.get(self.actual).is_some_and(|x| x.id == p.pestana && matches!(&x.vista, Vista::Word(v) if v.laminas.is_none()))
+    fn merge_here(&self) -> bool {
+        let Some(p) = &self.merge else { return false };
+        self.tabs.get(self.current).is_some_and(|x| x.id == p.tab && matches!(&x.view, View::Word(v) if v.slides.is_none()))
     }
     /// Width the panel takes to the right of the document.
-    pub(super) fn ancho_correspondencia(&self, aw: f32) -> f32 {
-        if self.combinar_aqui() { ANCHO.min(aw * 0.45).floor() } else { 0. }
+    pub(super) fn mail_merge_width(&self, aw: f32) -> f32 {
+        if self.merge_here() { WIDTH.min(aw * 0.45).floor() } else { 0. }
     }
     /// Something is being read or generated.
-    pub(super) fn combinando(&self) -> bool {
-        self.combinar.as_ref().is_some_and(|p| p.cargando || p.trabajo.is_some())
+    pub(super) fn combining(&self) -> bool {
+        self.merge.as_ref().is_some_and(|p| p.loading || p.work.is_some())
     }
-    fn vista_de_combinar(&mut self, id: u64) -> Option<&mut VistaWord> {
-        match self.pestanas.iter_mut().find(|p| p.id == id).map(|p| &mut p.vista) {
-            Some(Vista::Word(v)) => Some(v),
+    fn merge_view(&mut self, id: u64) -> Option<&mut WordView> {
+        match self.tabs.iter_mut().find(|p| p.id == id).map(|p| &mut p.view) {
+            Some(View::Word(v)) => Some(v),
             _ => None,
         }
     }
-    fn nota_combinar(&mut self, s: impl Into<String>) {
-        if let Some(p) = &mut self.combinar {
-            p.nota = Some(s.into());
+    fn merge_note(&mut self, s: impl Into<String>) {
+        if let Some(p) = &mut self.merge {
+            p.note = Some(s.into());
         }
     }
 
     /// Entry in the Tools menu, for text documents only.
-    pub(super) fn opciones_correspondencia(&self, marca: &dyn Fn(bool, &str) -> String) -> Vec<barra::Opcion> {
-        if !matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none()) {
+    pub(super) fn mail_merge_options(&self, mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
+        if !matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()) {
             return vec![];
         }
-        vec![raya(), op(marca(self.combinar_aqui(), "Combinar correspondencia…"), "", Accion::Correspondencia(Oc::Abrir))]
+        vec![rule(), op(mark(self.merge_here(), "Combinar correspondencia…"), "", Action::MailMerge(Oc::Open))]
     }
-    pub(super) fn orden_combinar(&mut self, o: Oc) -> Option<Orden2> {
+    pub(super) fn merge_cmd(&mut self, o: Oc) -> Option<WindowCommand> {
         match o {
-            Oc::Nada => {}
-            Oc::Abrir => return self.abrir_combinar(),
-            Oc::Cerrar => self.cerrar_combinar(),
-            Oc::Elegir => {
-                let id = self.combinar.as_ref()?.pestana;
-                let carpeta = self.combinar.as_ref()?.origen.as_ref().and_then(|o| o.ruta.parent().map(Path::to_path_buf));
-                return Some(Orden2::Combinar(Pide { id, que: Que::Datos, nombre: String::new(), carpeta }));
+            Oc::Nothing => {}
+            Oc::Open => return self.open_merge(),
+            Oc::Close => self.close_merge(),
+            Oc::Choose => {
+                let id = self.merge.as_ref()?.tab;
+                let folder = self.merge.as_ref()?.origin.as_ref().and_then(|o| o.path.parent().map(Path::to_path_buf));
+                return Some(WindowCommand::Merge(Request { id, what: What::Data, name: String::new(), folder }));
             }
-            Oc::Hoja(d) => {
-                let p = self.combinar.as_ref()?;
-                let o = p.origen.clone()?;
-                let n = p.hojas.len() as i32;
-                let i = p.hojas.iter().position(|h| Some(h) == o.hoja.as_ref()).unwrap_or(0) as i32;
+            Oc::Sheet(d) => {
+                let p = self.merge.as_ref()?;
+                let o = p.origin.clone()?;
+                let n = p.sheets.len() as i32;
+                let i = p.sheets.iter().position(|h| Some(h) == o.sheet.as_ref()).unwrap_or(0) as i32;
                 if n > 1 {
-                    let h = p.hojas[(i + d as i32).rem_euclid(n) as usize].clone();
-                    self.cargar_combinar(o.ruta, Some(h));
+                    let h = p.sheets[(i + d as i32).rem_euclid(n) as usize].clone();
+                    self.load_merge(o.path, Some(h));
                 }
             }
-            Oc::Insertar(i) => {
-                let n = self.combinar.as_ref()?.datos.as_ref()?.campos.get(i as usize)?.clone();
-                self.editar_word(|e, s| e.insertar_campo_combinar(s, &n));
+            Oc::Insert(i) => {
+                let n = self.merge.as_ref()?.data.as_ref()?.fields.get(i as usize)?.clone();
+                self.edit_word(|e, s| e.insert_merge_field(s, &n));
             }
-            Oc::MenuFiltro | Oc::MenuNombre => {
-                let d = self.combinar.as_ref()?.datos.clone()?;
-                let c = self.zonas.iter().find(|z| z.1 == Accion::Correspondencia(o)).map(|z| z.0)?;
-                let f = |i: usize| if o == Oc::MenuFiltro { Oc::FiltroCampo(i as u16) } else { Oc::NombreCampo(i as u16) };
-                let v = d.campos.iter().enumerate().take(200).map(|(i, c)| op(c.clone(), "", Accion::Correspondencia(f(i)))).collect();
-                self.abrir_menu(c[0], c[1] + c[3] + 1., v);
+            Oc::FilterMenu | Oc::NameMenu => {
+                let d = self.merge.as_ref()?.data.clone()?;
+                let c = self.areas.iter().find(|z| z.1 == Action::MailMerge(o)).map(|z| z.0)?;
+                let f = |i: usize| if o == Oc::FilterMenu { Oc::FilterField(i as u16) } else { Oc::FieldName(i as u16) };
+                let v = d.fields.iter().enumerate().take(200).map(|(i, c)| op(c.clone(), "", Action::MailMerge(f(i)))).collect();
+                self.open_menu(c[0], c[1] + c[3] + 1., v);
             }
-            Oc::FiltroCampo(i) => {
-                let p = self.combinar.as_mut()?;
-                p.filtro_campo = i as usize;
-                p.refiltrar();
-                self.foco = Some(Cual::Combinar);
-                self.al_cambiar_registros();
+            Oc::FilterField(i) => {
+                let p = self.merge.as_mut()?;
+                p.filter_field = i as usize;
+                p.refilter();
+                self.focus = Some(FieldId::Merge);
+                self.on_records_changed();
             }
-            Oc::NombreCampo(i) => self.combinar.as_mut()?.nombre_campo = i as usize,
-            Oc::Marcar(f) => {
-                let p = self.combinar.as_mut()?;
-                if let Some(m) = p.marcados.get_mut(f as usize) {
+            Oc::FieldName(i) => self.merge.as_mut()?.field_name = i as usize,
+            Oc::Toggle(f) => {
+                let p = self.merge.as_mut()?;
+                if let Some(m) = p.marked.get_mut(f as usize) {
                     *m = !*m;
                 }
-                p.remarcar();
-                self.al_cambiar_registros();
+                p.rehighlight();
+                self.on_records_changed();
             }
-            Oc::Todos(si) => {
-                let p = self.combinar.as_mut()?;
-                for f in p.pasan.clone() {
-                    p.marcados[f as usize] = si;
+            Oc::All(on) => {
+                let p = self.merge.as_mut()?;
+                for f in p.passing.clone() {
+                    p.marked[f as usize] = on;
                 }
-                p.remarcar();
-                self.al_cambiar_registros();
+                p.rehighlight();
+                self.on_records_changed();
             }
-            Oc::Previa => {
-                let id = self.combinar.as_ref()?.pestana;
-                if self.vista_de_combinar(id)?.fila_previa().is_some() {
-                    self.vista_de_combinar(id)?.salir_previa();
+            Oc::Preview => {
+                let id = self.merge.as_ref()?.tab;
+                if self.merge_view(id)?.preview_row().is_some() {
+                    self.merge_view(id)?.exit_preview();
                 } else {
-                    if let Err(e) = self.preparar_word() {
-                        self.nota_combinar(e);
+                    if let Err(e) = self.prepare_word() {
+                        self.merge_note(e);
                         return None;
                     }
-                    self.ver_registro_combinar();
+                    self.show_merge_record();
                 }
             }
-            Oc::Registro(d) => {
-                let p = self.combinar.as_mut()?;
-                let n = p.elegidos.len();
-                p.registro = (p.registro as i64 + d as i64).clamp(0, n.saturating_sub(1) as i64) as usize;
+            Oc::Record(d) => {
+                let p = self.merge.as_mut()?;
+                let n = p.selected.len();
+                p.record = (p.record as i64 + d as i64).clamp(0, n.saturating_sub(1) as i64) as usize;
                 // Keep it visible in the list.
-                if let Some(f) = p.elegidos.get(p.registro) {
-                    let k = p.pasan.partition_point(|x| x < f);
-                    let filas = (p.lista[3] / FILA).floor().max(1.) as usize;
-                    if k < p.desde || k >= p.desde + filas {
-                        p.desde = k.saturating_sub(filas / 2);
+                if let Some(f) = p.selected.get(p.record) {
+                    let k = p.passing.partition_point(|x| x < f);
+                    let rows = (p.list[3] / ROW_H).floor().max(1.) as usize;
+                    if k < p.from || k >= p.from + rows {
+                        p.from = k.saturating_sub(rows / 2);
                     }
                 }
-                self.al_cambiar_registros();
+                self.on_records_changed();
             }
-            Oc::Generar(q) => return self.pedir_combinar(q),
-            Oc::Cancelar => {
-                if let Some(t) = self.combinar.as_ref().and_then(|p| p.trabajo.as_ref()) {
-                    t.parar.store(true, Relaxed);
+            Oc::Generate(q) => return self.request_merge(q),
+            Oc::Cancel => {
+                if let Some(t) = self.merge.as_ref().and_then(|p| p.work.as_ref()) {
+                    t.stop.store(true, Relaxed);
                 }
             }
         }
         None
     }
-    fn abrir_combinar(&mut self) -> Option<Orden2> {
-        if !matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none()) {
-            self.anotar("Combinar correspondencia es para documentos de texto");
+    fn open_merge(&mut self) -> Option<WindowCommand> {
+        if !matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()) {
+            self.notify("Combinar correspondencia es para documentos de texto");
             return None;
         }
-        if let Err(e) = self.preparar_word() {
-            self.anotar(e);
+        if let Err(e) = self.prepare_word() {
+            self.notify(e);
             return None;
         }
-        let id = self.pestanas[self.actual].id;
-        if self.combinar.as_ref().is_some_and(|p| p.pestana == id) {
+        let id = self.tabs[self.current].id;
+        if self.merge.as_ref().is_some_and(|p| p.tab == id) {
             return None;
         }
-        self.cerrar_combinar();
-        let origen = self.vista_de_combinar(id)?.origen_combinar();
-        self.combinar = Some(Box::new(Panel::nuevo(id)));
-        let o = origen?;
-        if o.ruta.is_file() {
-            self.cargar_combinar(o.ruta, o.hoja);
+        self.close_merge();
+        let origin = self.merge_view(id)?.merge_source();
+        self.merge = Some(Box::new(Panel::new(id)));
+        let o = origin?;
+        if o.path.is_file() {
+            self.load_merge(o.path, o.sheet);
             return None;
         }
         // The document was linked to data that is gone: ask for it again.
-        self.nota_combinar(trf!("No se encuentra {}: elige dónde están los datos", nombre(&o.ruta)));
-        let carpeta = o.ruta.parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
-        Some(Orden2::Combinar(Pide { id, que: Que::Datos, nombre: String::new(), carpeta }))
+        self.merge_note(trf!("No se encuentra {}: elige dónde están los datos", name(&o.path)));
+        let folder = o.path.parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
+        Some(WindowCommand::Merge(Request { id, what: What::Data, name: String::new(), folder }))
     }
-    fn cerrar_combinar(&mut self) {
-        let Some(p) = self.combinar.take() else { return };
-        if let Some(t) = &p.trabajo {
-            t.parar.store(true, Relaxed);
+    fn close_merge(&mut self) {
+        let Some(p) = self.merge.take() else { return };
+        if let Some(t) = &p.work {
+            t.stop.store(true, Relaxed);
         }
-        if let Some(v) = self.vista_de_combinar(p.pestana) {
-            v.salir_previa();
+        if let Some(v) = self.merge_view(p.tab) {
+            v.exit_preview();
         }
-        if self.foco == Some(Cual::Combinar) {
-            self.foco = None;
+        if self.focus == Some(FieldId::Merge) {
+            self.focus = None;
         }
     }
-    fn cargar_combinar(&mut self, ruta: PathBuf, hoja: Option<String>) {
-        let em = self.emisor.clone();
-        let Some(p) = &mut self.combinar else { return };
+    fn load_merge(&mut self, path: PathBuf, sheet: Option<String>) {
+        let em = self.sender.clone();
+        let Some(p) = &mut self.merge else { return };
         p.num += 1;
-        (p.cargando, p.nota) = (true, None);
-        let (pestana, num) = (p.pestana, p.num);
-        let hilo = move || {
-            let r = catch_unwind(AssertUnwindSafe(|| hilos::cargar(&ruta, hoja.as_deref()))).unwrap_or_else(|_| Err("no se ha podido leer ese archivo".into()));
-            em(Evento::Combinar(Mensaje::Datos { pestana, num, r }));
+        (p.loading, p.note) = (true, None);
+        let (tab, num) = (p.tab, p.num);
+        let thread = move || {
+            let r = catch_unwind(AssertUnwindSafe(|| threads::load(&path, sheet.as_deref()))).unwrap_or_else(|_| Err("no se ha podido leer ese archivo".into()));
+            em(Event::Merge(Message::Data { tab, num, r }));
         };
-        if std::thread::Builder::new().stack_size(16 << 20).spawn(hilo).is_err() {
-            p.cargando = false;
+        if std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_err() {
+            p.loading = false;
         }
     }
     /// After the chosen records change, the preview stays on one of them.
-    fn al_cambiar_registros(&mut self) {
-        let Some(id) = self.combinar.as_ref().map(|p| p.pestana) else { return };
-        if self.vista_de_combinar(id).is_some_and(|v| v.fila_previa().is_some()) {
-            self.ver_registro_combinar();
+    fn on_records_changed(&mut self) {
+        let Some(id) = self.merge.as_ref().map(|p| p.tab) else { return };
+        if self.merge_view(id).is_some_and(|v| v.preview_row().is_some()) {
+            self.show_merge_record();
         }
     }
-    fn ver_registro_combinar(&mut self) {
-        let Some(p) = &self.combinar else { return };
-        let (id, d) = (p.pestana, p.datos.clone());
-        let fila = p.elegidos.get(p.registro).map(|f| *f as usize);
-        let r = match (d, fila) {
-            (Some(d), Some(f)) => match self.pestanas.iter_mut().find(|p| p.id == id).map(|p| &mut p.vista) {
-                Some(Vista::Word(v)) => v.poner_previa(&mut self.fuentes, &d, f),
+    fn show_merge_record(&mut self) {
+        let Some(p) = &self.merge else { return };
+        let (id, d) = (p.tab, p.data.clone());
+        let row = p.selected.get(p.record).map(|f| *f as usize);
+        let r = match (d, row) {
+            (Some(d), Some(f)) => match self.tabs.iter_mut().find(|p| p.id == id).map(|p| &mut p.view) {
+                Some(View::Word(v)) => v.set_preview(&mut self.fonts, &d, f),
                 _ => Ok(()),
             },
             (None, _) => Err("Primero elige los datos".to_string()),
             (_, None) => Err("No hay registros elegidos".to_string()),
         };
         if let Err(e) = r {
-            self.nota_combinar(e);
+            self.merge_note(e);
         }
     }
-    fn pedir_combinar(&mut self, q: Que) -> Option<Orden2> {
-        let p = self.combinar.as_ref()?;
-        if p.trabajo.is_some() {
+    fn request_merge(&mut self, q: What) -> Option<WindowCommand> {
+        let p = self.merge.as_ref()?;
+        if p.work.is_some() {
             return None;
         }
-        if p.datos.is_none() {
-            self.nota_combinar("Primero elige los datos");
+        if p.data.is_none() {
+            self.merge_note("Primero elige los datos");
             return None;
         }
-        if p.elegidos.is_empty() {
-            self.nota_combinar("No hay registros elegidos");
+        if p.selected.is_empty() {
+            self.merge_note("No hay registros elegidos");
             return None;
         }
-        let id = p.pestana;
-        let t = self.pestanas.iter().find(|x| x.id == id)?;
-        let base = t.titulo.rsplit_once('.').map_or(t.titulo.as_str(), |x| x.0).to_string();
-        let carpeta = t.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+        let id = p.tab;
+        let t = self.tabs.iter().find(|x| x.id == id)?;
+        let base = t.title.rsplit_once('.').map_or(t.title.as_str(), |x| x.0).to_string();
+        let folder = t.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
         match q {
-            Que::Documento => {
-                self.generar_combinar(q, None);
+            What::Document => {
+                self.generate_merge(q, None);
                 None
             }
-            Que::Pdf | Que::Carpeta => Some(Orden2::Combinar(Pide { id, que: q, nombre: format!("{base} combinado.pdf"), carpeta })),
-            Que::Datos => None,
+            What::Pdf | What::Folder => Some(WindowCommand::Merge(Request { id, what: q, name: format!("{base} combinado.pdf"), folder })),
+            What::Data => None,
         }
     }
-    fn generar_combinar(&mut self, q: Que, ruta: Option<PathBuf>) {
-        let Some(p) = &self.combinar else { return };
-        let (id, d, filas, campo) = (p.pestana, p.datos.clone(), p.elegidos.iter().map(|f| *f as usize).collect::<Vec<_>>(), p.nombre_campo);
+    fn generate_merge(&mut self, q: What, path: Option<PathBuf>) {
+        let Some(p) = &self.merge else { return };
+        let (id, d, rows, field) = (p.tab, p.data.clone(), p.selected.iter().map(|f| *f as usize).collect::<Vec<_>>(), p.field_name);
         let Some(d) = d else { return };
-        let titulo = self.pestanas.iter().find(|x| x.id == id).map(|x| x.titulo.rsplit_once('.').map_or(x.titulo.clone(), |t| t.0.to_string())).unwrap_or_default();
-        let plantilla = match self.vista_de_combinar(id).map(|v| v.plantilla_combinar()) {
+        let title = self.tabs.iter().find(|x| x.id == id).map(|x| x.title.rsplit_once('.').map_or(x.title.clone(), |t| t.0.to_string())).unwrap_or_default();
+        let template = match self.merge_view(id).map(|v| v.merge_template()) {
             Some(Ok(x)) => x,
-            Some(Err(e)) => return self.nota_combinar(trf!("No se puede combinar: {}", e)),
+            Some(Err(e)) => return self.merge_note(trf!("No se puede combinar: {}", e)),
             None => return,
         };
-        if plantilla.campos.is_empty() {
-            self.nota_combinar("Aviso: el documento no tiene campos, todas las copias serán iguales");
+        if template.fields.is_empty() {
+            self.merge_note("Aviso: el documento no tiene campos, todas las copias serán iguales");
         }
-        let destino = match (q, ruta) {
-            (Que::Documento, _) => hilos::Destino::Documento,
-            (Que::Pdf, Some(r)) => hilos::Destino::Pdf(r),
-            (Que::Carpeta, Some(r)) => hilos::Destino::Carpeta(r, d.campos.get(campo).cloned().unwrap_or_default()),
+        let target = match (q, path) {
+            (What::Document, _) => threads::Target::Document,
+            (What::Pdf, Some(r)) => threads::Target::Pdf(r),
+            (What::Folder, Some(r)) => threads::Target::Folder(r, d.fields.get(field).cloned().unwrap_or_default()),
             _ => return,
         };
-        let parar = Arc::new(AtomicBool::new(false));
-        let total = filas.len();
-        hilos::generar(id, plantilla, d, filas, destino, titulo, parar.clone(), self.emisor.clone());
-        if let Some(p) = &mut self.combinar {
-            p.trabajo = Some(Trabajo { parar, hechos: 0, total, que: q });
-            if !plantilla_vacia_avisada(&p.nota) {
-                p.nota = None;
+        let stop = Arc::new(AtomicBool::new(false));
+        let total = rows.len();
+        threads::generate(id, template, d, rows, target, title, stop.clone(), self.sender.clone());
+        if let Some(p) = &mut self.merge {
+            p.work = Some(Job { stop, done: 0, total, what: q });
+            if !empty_template_warned(&p.note) {
+                p.note = None;
             }
         }
     }
 
-    pub(super) fn evento_combinar(&mut self, m: Mensaje) -> Option<Orden2> {
+    pub(super) fn merge_event(&mut self, m: Message) -> Option<WindowCommand> {
         match m {
-            Mensaje::Datos { pestana, num, r } => {
-                let p = self.combinar.as_mut().filter(|p| p.pestana == pestana && p.num == num)?;
-                p.cargando = false;
+            Message::Data { tab, num, r } => {
+                let p = self.merge.as_mut().filter(|p| p.tab == tab && p.num == num)?;
+                p.loading = false;
                 match r {
                     Ok(c) => {
-                        p.marcados = vec![true; c.datos.filas()];
-                        (p.registro, p.desde, p.filtro_campo, p.nombre_campo) = (0, 0, 0, 0);
-                        p.filtro = Campo::default();
-                        p.nota = c.aviso.clone();
-                        p.hojas = c.hojas;
-                        p.datos = Some(c.datos);
-                        p.origen = Some(c.origen.clone());
-                        p.refiltrar();
+                        p.marked = vec![true; c.data.rows()];
+                        (p.record, p.from, p.filter_field, p.field_name) = (0, 0, 0, 0);
+                        p.filter = TextField::default();
+                        p.note = c.warning.clone();
+                        p.sheets = c.sheets;
+                        p.data = Some(c.data);
+                        p.origin = Some(c.origin.clone());
+                        p.refilter();
                         // Linked like Word does: reopening it finds the data again.
-                        let v = self.vista_de_combinar(pestana)?;
-                        let previa = v.fila_previa().is_some();
-                        v.salir_previa();
-                        if let Err(e) = v.poner_origen_combinar(Some(&c.origen)) {
-                            self.nota_combinar(trf!("No se ha podido enlazar: {}", e));
+                        let v = self.merge_view(tab)?;
+                        let preview = v.preview_row().is_some();
+                        v.exit_preview();
+                        if let Err(e) = v.set_merge_source(Some(&c.origin)) {
+                            self.merge_note(trf!("No se ha podido enlazar: {}", e));
                         }
-                        if previa {
-                            self.ver_registro_combinar();
+                        if preview {
+                            self.show_merge_record();
                         }
                     }
-                    Err(e) => p.nota = Some(e),
+                    Err(e) => p.note = Some(e),
                 }
             }
-            Mensaje::Elegido(id, q, ruta) => {
-                if self.combinar.as_ref().is_none_or(|p| p.pestana != id) {
+            Message::Selected(id, q, path) => {
+                if self.merge.as_ref().is_none_or(|p| p.tab != id) {
                     return None;
                 }
                 match q {
-                    Que::Datos => self.cargar_combinar(ruta, None),
-                    q => self.generar_combinar(q, Some(ruta)),
+                    What::Data => self.load_merge(path, None),
+                    q => self.generate_merge(q, Some(path)),
                 }
             }
-            Mensaje::Avance(id, n, total) => {
-                if let Some(t) = self.combinar.as_mut().filter(|p| p.pestana == id).and_then(|p| p.trabajo.as_mut()) {
-                    (t.hechos, t.total) = (n, total);
+            Message::Progress(id, n, total) => {
+                if let Some(t) = self.merge.as_mut().filter(|p| p.tab == id).and_then(|p| p.work.as_mut()) {
+                    (t.done, t.total) = (n, total);
                 }
             }
-            Mensaje::Hecho(id, r) => {
-                let que = self.combinar.as_mut().filter(|p| p.pestana == id).and_then(|p| p.trabajo.take()).map(|t| t.que);
+            Message::Done(id, r) => {
+                let what = self.merge.as_mut().filter(|p| p.tab == id).and_then(|p| p.work.take()).map(|t| t.what);
                 match r {
-                    Ok(hilos::Hecho::Documento(ed, n)) => {
-                        let k = (1..).find(|k| !self.pestanas.iter().any(|p| p.titulo == format!("Combinado {k}"))).unwrap_or(1);
-                        let mut v = VistaWord::nueva(vec![]);
-                        v.poner_editor(*ed, &mut self.fuentes);
-                        self.anadir_nueva(format!("Combinado {k}"), Vista::Word(Box::new(v)));
+                    Ok(threads::Done::Document(ed, n)) => {
+                        let k = (1..).find(|k| !self.tabs.iter().any(|p| p.title == format!("Combinado {k}"))).unwrap_or(1);
+                        let mut v = WordView::fresh(vec![]);
+                        v.set_editor(*ed, &mut self.fonts);
+                        self.add_tab(format!("Combinado {k}"), View::Word(Box::new(v)));
                         let s = if n == 1 { "1 copia".to_string() } else { format!("{n} copias") };
-                        self.anotar(trf!("Documento combinado con {}: guárdalo donde quieras", s));
-                        self.nota_combinar(trf!("Hecho: «Combinado {}», {}", k, s));
+                        self.notify(trf!("Documento combinado con {}: guárdalo donde quieras", s));
+                        self.merge_note(trf!("Hecho: «Combinado {}», {}", k, s));
                     }
-                    Ok(hilos::Hecho::Pdf(r, n)) => self.nota_combinar(trf!("PDF de {} páginas guardado en {}", n, nombre(&r))),
-                    Ok(hilos::Hecho::Carpeta(d, n)) => self.nota_combinar(trf!("{} PDF guardados en {}", n, nombre(&d))),
-                    Err(e) if e == "cancelado" => self.nota_combinar("Cancelado"),
-                    Err(e) => self.nota_combinar(format!("No se ha podido {}: {e}", if que == Some(Que::Documento) { "combinar" } else { "hacer el PDF" })),
+                    Ok(threads::Done::Pdf(r, n)) => self.merge_note(trf!("PDF de {} páginas guardado en {}", n, name(&r))),
+                    Ok(threads::Done::Folder(d, n)) => self.merge_note(trf!("{} PDF guardados en {}", n, name(&d))),
+                    Err(e) if e == "cancelado" => self.merge_note("Cancelado"),
+                    Err(e) => self.merge_note(format!("No se ha podido {}: {e}", if what == Some(What::Document) { "combinar" } else { "hacer el PDF" })),
                 }
             }
         }
@@ -447,252 +447,252 @@ impl App {
 
     // ---------- Input ----------
 
-    pub(super) fn tecla_combinar(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+    pub(super) fn merge_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         match k {
-            Tecla::Esc | Tecla::Intro | Tecla::Tab => self.foco = None,
-            Tecla::Letra('v') if m.ctrl => return Some(Orden2::Pegar),
+            Key::Esc | Key::Enter | Key::Tab => self.focus = None,
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                let p = self.combinar.as_mut()?;
-                let antes = p.filtro.texto.clone();
-                p.filtro.tecla(k, m, texto);
-                if p.filtro.texto != antes {
-                    p.desde = 0;
-                    p.refiltrar();
-                    self.al_cambiar_registros();
+                let p = self.merge.as_mut()?;
+                let before = p.filter.text.clone();
+                p.filter.key(k, m, text);
+                if p.filter.text != before {
+                    p.from = 0;
+                    p.refilter();
+                    self.on_records_changed();
                 }
             }
         }
         None
     }
     /// Pastes into the filter when it has focus.
-    pub(super) fn pegar_combinar(&mut self, s: &str) -> bool {
-        if self.foco != Some(Cual::Combinar) {
+    pub(super) fn paste_merge(&mut self, s: &str) -> bool {
+        if self.focus != Some(FieldId::Merge) {
             return false;
         }
-        if let Some(p) = &mut self.combinar {
-            p.filtro.insertar(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
-            p.refiltrar();
+        if let Some(p) = &mut self.merge {
+            p.filter.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
+            p.refilter();
         }
-        self.al_cambiar_registros();
+        self.on_records_changed();
         true
     }
     /// The wheel over the panel scrolls its list, not the document.
-    pub(super) fn rodar_combinar(&mut self, dy: f64) -> bool {
-        let (x, y) = self.raton;
-        if !self.combinar_aqui() {
+    pub(super) fn merge_wheel(&mut self, dy: f64) -> bool {
+        let (x, y) = self.mouse;
+        if !self.merge_here() {
             return false;
         }
-        let borde = self.contenido[0] + self.contenido[2] + ANCHO_DESP;
-        let Some(p) = self.combinar.as_mut() else { return false };
-        if dentro(p.lista, x, y) {
-            let filas = (p.lista[3] / FILA).floor().max(1.) as usize;
-            let max = p.pasan.len().saturating_sub(filas);
-            p.desde = (p.desde as i64 + dy.signum() as i64 * 3).clamp(0, max as i64) as usize;
+        let border = self.content[0] + self.content[2] + SCROLLBAR_WIDTH;
+        let Some(p) = self.merge.as_mut() else { return false };
+        if inside(p.list, x, y) {
+            let rows = (p.list[3] / ROW_H).floor().max(1.) as usize;
+            let max = p.passing.len().saturating_sub(rows);
+            p.from = (p.from as i64 + dy.signum() as i64 * 3).clamp(0, max as i64) as usize;
             return true;
         }
-        x >= borde && y >= self.contenido[1]
+        x >= border && y >= self.content[1]
     }
 
     // ---------- Drawing ----------
 
-    pub(super) fn pintar_combinar(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let w = self.ancho_correspondencia(aw);
-        let Some(p) = self.combinar.as_ref().filter(|_| w > 0.) else { return };
-        let y0 = self.contenido[1];
-        let (x0, alto) = (aw - w, (ah - ALTO_PIE - y0).max(0.));
+    pub(super) fn paint_merge(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let w = self.mail_merge_width(aw);
+        let Some(p) = self.merge.as_ref().filter(|_| w > 0.) else { return };
+        let y0 = self.content[1];
+        let (x0, height) = (aw - w, (ah - FOOTER_HEIGHT - y0).max(0.));
         // What is needed, copied out of the panel so drawing can borrow self.
-        let datos = p.datos.clone();
-        let (filtro, foco) = (p.filtro.clone(), self.foco == Some(Cual::Combinar));
-        let (cargando, nota, hojas, archivo) = (p.cargando, p.nota.clone(), p.hojas.len(), p.origen.as_ref().map(|o| (nombre(&o.ruta), o.hoja.clone().unwrap_or_default())));
-        let (n_pasan, n_elegidos, registro, desde) = (p.pasan.len(), p.elegidos.len(), p.registro, p.desde);
-        let trabajo = p.trabajo.as_ref().map(|t| (t.hechos, t.total, t.que));
-        let (filtro_campo, nombre_campo) = (p.filtro_campo, p.nombre_campo);
-        let previa = self.vista_de_combinar(self.combinar.as_ref().map_or(0, |p| p.pestana)).and_then(|v| v.fila_previa());
-        let fila_vista = self.combinar.as_ref().and_then(|p| p.elegidos.get(registro)).copied();
+        let data = p.data.clone();
+        let (filter, focus) = (p.filter.clone(), self.focus == Some(FieldId::Merge));
+        let (loading, note, sheets, file) = (p.loading, p.note.clone(), p.sheets.len(), p.origin.as_ref().map(|o| (name(&o.path), o.sheet.clone().unwrap_or_default())));
+        let (n_passing, n_selected, record, from) = (p.passing.len(), p.selected.len(), p.record, p.from);
+        let work = p.work.as_ref().map(|t| (t.done, t.total, t.what));
+        let (filter_field, field_name) = (p.filter_field, p.field_name);
+        let preview = self.merge_view(self.merge.as_ref().map_or(0, |p| p.tab)).and_then(|v| v.preview_row());
+        let shown_row = self.merge.as_ref().and_then(|p| p.selected.get(record)).copied();
 
-        o.push(Orden::Rect { x: x0, y: y0, w, h: alto, color: t.barra });
-        o.push(Orden::Rect { x: x0, y: y0, w: 1. / self.e, h: alto, color: t.linea });
-        self.zonas.push(([x0, y0, w, alto], Accion::Correspondencia(Oc::Nada)));
+        o.push(Command::Rect { x: x0, y: y0, w, h: height, color: t.bar });
+        o.push(Command::Rect { x: x0, y: y0, w: 1. / self.e, h: height, color: t.line });
+        self.areas.push(([x0, y0, w, height], Action::MailMerge(Oc::Nothing)));
         let (xi, wi) = (x0 + 12., w - 24.);
         let mut y = y0 + 6.;
-        self.rotulo(o, "Combinar correspondencia", xi, y + 12., 15., t.texto, false);
-        self.boton(o, "×", x0 + w - 32., y, 24., Accion::Correspondencia(Oc::Cerrar), t);
+        self.label(o, "Combinar correspondencia", xi, y + 12., 15., t.text, false);
+        self.button(o, "×", x0 + w - 32., y, 24., Action::MailMerge(Oc::Close), t);
         y += 30.;
-        let seccion = |s: &mut Self, o: &mut Vec<Orden>, txt: &str, y: f32| {
-            s.rotulo(o, txt, xi, y + 8., 12., t.tenue, false);
-            o.push(Orden::Rect { x: xi + s.ancho(txt, 12., false) + 6., y: y + 8., w: (wi - s.ancho(txt, 12., false) - 6.).max(0.), h: 1. / s.e, color: t.linea });
+        let section = |s: &mut Self, o: &mut Vec<Command>, txt: &str, y: f32| {
+            s.label(o, txt, xi, y + 8., 12., t.muted, false);
+            o.push(Command::Rect { x: xi + s.width(txt, 12., false) + 6., y: y + 8., w: (wi - s.width(txt, 12., false) - 6.).max(0.), h: 1. / s.e, color: t.line });
         };
         // Data.
-        seccion(self, o, "Datos", y);
+        section(self, o, "Datos", y);
         y += 20.;
-        let bw = self.boton(o, "Elegir…", xi, y, 26., Accion::Correspondencia(Oc::Elegir), t);
-        o.extend(dibujo::marco(xi, y, bw, 26., 1. / self.e, t.linea));
-        match &archivo {
-            Some((a, _)) => self.recortado(o, a, xi + bw + 8., y + 13., wi - bw - 8., TAM, t.texto),
-            None => self.recortado(o, "Excel, ODS o CSV", xi + bw + 8., y + 13., wi - bw - 8., TAM, t.tenue),
+        let bw = self.button(o, "Elegir…", xi, y, 26., Action::MailMerge(Oc::Choose), t);
+        o.extend(render::frame(xi, y, bw, 26., 1. / self.e, t.line));
+        match &file {
+            Some((a, _)) => self.clipped(o, a, xi + bw + 8., y + 13., wi - bw - 8., SIZE, t.text),
+            None => self.clipped(o, "Excel, ODS o CSV", xi + bw + 8., y + 13., wi - bw - 8., SIZE, t.muted),
         }
         y += 30.;
-        if hojas > 1 {
-            let h = archivo.as_ref().map(|a| a.1.clone()).unwrap_or_default();
-            let a = self.boton(o, "‹", xi, y, 24., Accion::Correspondencia(Oc::Hoja(-1)), t);
-            self.recortado(o, &trf!("Hoja: {}", h), xi + a + 4., y + 12., wi - 2. * a - 8., TAM, t.texto);
-            self.boton(o, "›", xi + wi - a, y, 24., Accion::Correspondencia(Oc::Hoja(1)), t);
+        if sheets > 1 {
+            let h = file.as_ref().map(|a| a.1.clone()).unwrap_or_default();
+            let a = self.button(o, "‹", xi, y, 24., Action::MailMerge(Oc::Sheet(-1)), t);
+            self.clipped(o, &trf!("Hoja: {}", h), xi + a + 4., y + 12., wi - 2. * a - 8., SIZE, t.text);
+            self.button(o, "›", xi + wi - a, y, 24., Action::MailMerge(Oc::Sheet(1)), t);
             y += 26.;
         }
-        let estado = match (&datos, cargando) {
+        let state = match (&data, loading) {
             (_, true) => "Leyendo los datos…".to_string(),
-            (Some(d), _) => format!("{} registros, {} elegidos", d.filas(), n_elegidos),
+            (Some(d), _) => format!("{} registros, {} elegidos", d.rows(), n_selected),
             (None, _) => "La primera fila da los nombres de los campos".to_string(),
         };
-        self.recortado(o, &estado, xi, y + 9., wi, 13., t.tenue);
+        self.clipped(o, &state, xi, y + 9., wi, 13., t.muted);
         y += 22.;
-        let Some(d) = datos.filter(|_| !cargando) else {
-            self.pie_combinar(o, nota, xi, wi, y0 + alto, t);
+        let Some(d) = data.filter(|_| !loading) else {
+            self.merge_footer(o, note, xi, wi, y0 + height, t);
             return;
         };
         // Fields: clicking one inserts it at the cursor.
-        seccion(self, o, "Campos (se ponen en el cursor)", y);
+        section(self, o, "Campos (se ponen en el cursor)", y);
         y += 20.;
         let mut x = xi;
-        let mut lineas = 1;
-        for (i, c) in d.campos.iter().enumerate() {
-            let s = documento::combinar::rotulo(c);
-            let cw = (self.ancho(&s, 13., false) + 12.).min(wi);
+        let mut lines = 1;
+        for (i, c) in d.fields.iter().enumerate() {
+            let s = document::merge::label(c);
+            let cw = (self.width(&s, 13., false) + 12.).min(wi);
             if x + cw > xi + wi && x > xi {
-                if lineas == 4 {
+                if lines == 4 {
                     break;
                 }
-                (x, y, lineas) = (xi, y + 24., lineas + 1);
+                (x, y, lines) = (xi, y + 24., lines + 1);
             }
-            let caja = [x, y, cw, 21.];
-            o.push(Orden::Rect { x, y, w: cw, h: 21., color: if dentro(caja, self.raton.0, self.raton.1) { t.encima } else { t.campo } });
-            o.extend(dibujo::marco(x, y, cw, 21., 1. / self.e, t.linea));
-            self.recortado(o, &s, x + 6., y + 10.5, cw - 10., 13., t.texto);
-            self.zonas.push((caja, Accion::Correspondencia(Oc::Insertar(i as u16))));
+            let bbox = [x, y, cw, 21.];
+            o.push(Command::Rect { x, y, w: cw, h: 21., color: if inside(bbox, self.mouse.0, self.mouse.1) { t.over } else { t.field } });
+            o.extend(render::frame(x, y, cw, 21., 1. / self.e, t.line));
+            self.clipped(o, &s, x + 6., y + 10.5, cw - 10., 13., t.text);
+            self.areas.push((bbox, Action::MailMerge(Oc::Insert(i as u16))));
             x += cw + 5.;
         }
         y += 30.;
         // Records, with their filter.
-        seccion(self, o, "Registros", y);
+        section(self, o, "Registros", y);
         y += 20.;
-        let campo = d.campos.get(filtro_campo).cloned().unwrap_or_default();
+        let field = d.fields.get(filter_field).cloned().unwrap_or_default();
         let lw = (wi * 0.4).floor();
         let c = [xi, y, lw, 24.];
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1. / self.e, t.linea));
-        self.recortado(o, &campo, xi + 6., y + 12., lw - 20., 13., t.texto);
-        self.rotulo(o, "▾", xi + lw - 12., y + 12., 11., t.tenue, false);
-        self.zonas.push((c, Accion::Correspondencia(Oc::MenuFiltro)));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
+        self.clipped(o, &field, xi + 6., y + 12., lw - 20., 13., t.text);
+        self.label(o, "▾", xi + lw - 12., y + 12., 11., t.muted, false);
+        self.areas.push((c, Action::MailMerge(Oc::FilterMenu)));
         let c = [xi + lw + 6., y, wi - lw - 6., 24.];
-        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
-        if filtro.texto.is_empty() && !foco {
-            self.rotulo(o, "Filtrar…", c[0] + 6., y + 12., 13., t.tenue, false);
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+        if filter.text.is_empty() && !focus {
+            self.label(o, "Filtrar…", c[0] + 6., y + 12., 13., t.muted, false);
         } else {
-            let cara = self.fuentes.buscar("Carlito", false, false);
+            let face = self.fonts.find("Carlito", false, false);
             let mut v = vec![];
-            let e = self.pintar_campo(&mut v, &filtro, [c[0] + 5., c[1] + 1., c[2] - 10., c[3] - 2.], &cara, 13., t.texto, t);
-            if !foco {
+            let e = self.paint_field(&mut v, &filter, [c[0] + 5., c[1] + 1., c[2] - 10., c[3] - 2.], &face, 13., t.text, t);
+            if !focus {
                 v.remove(v.len() - 2);
             }
             o.extend(v);
-            self.escritos.push((Cual::Combinar, e));
+            self.drawn_fields.push((FieldId::Merge, e));
         }
-        self.zonas.push((c, Accion::Campo(Cual::Combinar)));
+        self.areas.push((c, Action::TextField(FieldId::Merge)));
         y += 30.;
         // Fixed at the bottom: preview and generate.
-        let abajo = 150. + if trabajo.is_some() { 28. } else { 0. } + if nota.is_some() { 20. } else { 0. };
-        let fin_lista = (y0 + alto - abajo).max(y + 3. * FILA + 28.);
-        let filas = ((fin_lista - 28. - y) / FILA).floor().max(1.) as usize;
-        let lista = [xi, y, wi, filas as f32 * FILA];
-        o.push(Orden::Rect { x: lista[0], y: lista[1], w: lista[2], h: lista[3], color: t.campo });
-        o.extend(dibujo::marco(lista[0], lista[1], lista[2], lista[3], 1. / self.e, t.linea));
-        let ver: Vec<(u32, bool, String)> = {
-            let p = self.combinar.as_ref().expect("panel");
-            p.pasan.iter().skip(desde).take(filas).map(|f| (*f, p.marcados.get(*f as usize).copied().unwrap_or(false), Panel::resumen(&d, *f as usize))).collect()
+        let bottom = 150. + if work.is_some() { 28. } else { 0. } + if note.is_some() { 20. } else { 0. };
+        let list_end = (y0 + height - bottom).max(y + 3. * ROW_H + 28.);
+        let rows = ((list_end - 28. - y) / ROW_H).floor().max(1.) as usize;
+        let list = [xi, y, wi, rows as f32 * ROW_H];
+        o.push(Command::Rect { x: list[0], y: list[1], w: list[2], h: list[3], color: t.field });
+        o.extend(render::frame(list[0], list[1], list[2], list[3], 1. / self.e, t.line));
+        let show: Vec<(u32, bool, String)> = {
+            let p = self.merge.as_ref().expect("panel");
+            p.passing.iter().skip(from).take(rows).map(|f| (*f, p.marked.get(*f as usize).copied().unwrap_or(false), Panel::summary(&d, *f as usize))).collect()
         };
-        for (k, (f, si, s)) in ver.iter().enumerate() {
-            let fy = y + k as f32 * FILA;
-            let caja = [xi, fy, wi, FILA];
-            if previa.is_some() && fila_vista == Some(*f) {
-                o.push(Orden::Rect { x: xi + 1., y: fy, w: wi - 2., h: FILA, color: t.cabecera_activa });
-            } else if dentro(caja, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: xi + 1., y: fy, w: wi - 2., h: FILA, color: t.encima });
+        for (k, (f, on, s)) in show.iter().enumerate() {
+            let fy = y + k as f32 * ROW_H;
+            let bbox = [xi, fy, wi, ROW_H];
+            if preview.is_some() && shown_row == Some(*f) {
+                o.push(Command::Rect { x: xi + 1., y: fy, w: wi - 2., h: ROW_H, color: t.active_header });
+            } else if inside(bbox, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: xi + 1., y: fy, w: wi - 2., h: ROW_H, color: t.over });
             }
-            self.pintar_marca(o, [xi + 6., fy + 4., 14., 14.], *si, t);
+            self.paint_check(o, [xi + 6., fy + 4., 14., 14.], *on, t);
             let n = format!("{}", f + 1);
-            self.rotulo(o, &n, xi + 26., fy + 11., 12., t.tenue, false);
-            self.recortado(o, s, xi + 60., fy + 11., wi - 66., 13., t.texto);
-            self.zonas.push((caja, Accion::Correspondencia(Oc::Marcar(*f))));
+            self.label(o, &n, xi + 26., fy + 11., 12., t.muted, false);
+            self.clipped(o, s, xi + 60., fy + 11., wi - 66., 13., t.text);
+            self.areas.push((bbox, Action::MailMerge(Oc::Toggle(*f))));
         }
-        if n_pasan == 0 {
-            self.rotulo(o, "Ningún registro coincide", xi + 8., y + 11., 13., t.tenue, false);
+        if n_passing == 0 {
+            self.label(o, "Ningún registro coincide", xi + 8., y + 11., 13., t.muted, false);
         }
-        if let Some(p) = self.combinar.as_mut() {
-            p.lista = lista;
+        if let Some(p) = self.merge.as_mut() {
+            p.list = list;
         }
-        y += lista[3] + 3.;
-        let a = self.boton(o, "Todos", xi, y, 24., Accion::Correspondencia(Oc::Todos(true)), t);
-        self.boton(o, "Ninguno", xi + a + 4., y, 24., Accion::Correspondencia(Oc::Todos(false)), t);
-        if n_pasan > filas {
-            let s = format!("{}–{} de {}", desde + 1, (desde + filas).min(n_pasan), n_pasan);
-            let sw = self.ancho(&s, 12., false);
-            self.rotulo(o, &s, xi + wi - sw, y + 12., 12., t.tenue, false);
+        y += list[3] + 3.;
+        let a = self.button(o, "Todos", xi, y, 24., Action::MailMerge(Oc::All(true)), t);
+        self.button(o, "Ninguno", xi + a + 4., y, 24., Action::MailMerge(Oc::All(false)), t);
+        if n_passing > rows {
+            let s = format!("{}–{} de {}", from + 1, (from + rows).min(n_passing), n_passing);
+            let sw = self.width(&s, 12., false);
+            self.label(o, &s, xi + wi - sw, y + 12., 12., t.muted, false);
         }
-        y = fin_lista;
+        y = list_end;
         // Preview.
-        seccion(self, o, "Vista previa", y);
+        section(self, o, "Vista previa", y);
         y += 20.;
-        self.pintar_marca(o, [xi, y + 5., 14., 14.], previa.is_some(), t);
-        self.rotulo(o, "Ver con datos", xi + 20., y + 12., TAM, t.texto, false);
-        self.zonas.push(([xi - 4., y, 120., 24.], Accion::Correspondencia(Oc::Previa)));
-        if n_elegidos > 0 {
-            let s = format!("{} de {}", registro + 1, n_elegidos);
-            let sw = self.ancho(&s, TAM, false);
-            let b = self.boton(o, "›", xi + wi - 24., y, 24., Accion::Correspondencia(Oc::Registro(1)), t);
-            self.rotulo(o, &s, xi + wi - b - 6. - sw, y + 12., TAM, t.texto, false);
-            self.boton(o, "‹", xi + wi - b - 12. - sw - 24., y, 24., Accion::Correspondencia(Oc::Registro(-1)), t);
+        self.paint_check(o, [xi, y + 5., 14., 14.], preview.is_some(), t);
+        self.label(o, "Ver con datos", xi + 20., y + 12., SIZE, t.text, false);
+        self.areas.push(([xi - 4., y, 120., 24.], Action::MailMerge(Oc::Preview)));
+        if n_selected > 0 {
+            let s = format!("{} de {}", record + 1, n_selected);
+            let sw = self.width(&s, SIZE, false);
+            let b = self.button(o, "›", xi + wi - 24., y, 24., Action::MailMerge(Oc::Record(1)), t);
+            self.label(o, &s, xi + wi - b - 6. - sw, y + 12., SIZE, t.text, false);
+            self.button(o, "‹", xi + wi - b - 12. - sw - 24., y, 24., Action::MailMerge(Oc::Record(-1)), t);
         }
         y += 32.;
         // Generate.
-        seccion(self, o, "Generar", y);
+        section(self, o, "Generar", y);
         y += 20.;
         let mut x = xi;
-        for (s, q) in [("Documento", Que::Documento), ("PDF…", Que::Pdf), ("PDF por registro…", Que::Carpeta)] {
-            let bw = self.boton(o, s, x, y, 26., Accion::Correspondencia(Oc::Generar(q)), t);
-            o.extend(dibujo::marco(x, y, bw, 26., 1. / self.e, t.linea));
+        for (s, q) in [("Documento", What::Document), ("PDF…", What::Pdf), ("PDF por registro…", What::Folder)] {
+            let bw = self.button(o, s, x, y, 26., Action::MailMerge(Oc::Generate(q)), t);
+            o.extend(render::frame(x, y, bw, 26., 1. / self.e, t.line));
             x += bw + 5.;
         }
         y += 32.;
-        self.rotulo(o, "Nombre de cada PDF:", xi, y + 12., 13., t.tenue, false);
-        let nx = xi + self.ancho("Nombre de cada PDF:", 13., false) + 8.;
+        self.label(o, "Nombre de cada PDF:", xi, y + 12., 13., t.muted, false);
+        let nx = xi + self.width("Nombre de cada PDF:", 13., false) + 8.;
         let c = [nx, y, (xi + wi - nx).max(40.), 24.];
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1. / self.e, t.linea));
-        self.recortado(o, d.campos.get(nombre_campo).map_or("", |s| s.as_str()), c[0] + 6., y + 12., c[2] - 22., 13., t.texto);
-        self.rotulo(o, "▾", c[0] + c[2] - 12., y + 12., 11., t.tenue, false);
-        self.zonas.push((c, Accion::Correspondencia(Oc::MenuNombre)));
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
+        self.clipped(o, d.fields.get(field_name).map_or("", |s| s.as_str()), c[0] + 6., y + 12., c[2] - 22., 13., t.text);
+        self.label(o, "▾", c[0] + c[2] - 12., y + 12., 11., t.muted, false);
+        self.areas.push((c, Action::MailMerge(Oc::NameMenu)));
         y += 30.;
-        if let Some((h, total, _)) = trabajo {
-            let bw = self.ancho("Cancelar", TAM, false) + 20.;
+        if let Some((h, total, _)) = work {
+            let bw = self.width("Cancelar", SIZE, false) + 20.;
             let bx = [xi, y + 8., wi - bw - 8., 8.];
-            o.push(Orden::Rect { x: bx[0], y: bx[1], w: bx[2], h: bx[3], color: t.campo });
-            o.push(Orden::Rect { x: bx[0], y: bx[1], w: bx[2] * h as f32 / total.max(1) as f32, h: bx[3], color: t.acento });
-            o.extend(dibujo::marco(bx[0], bx[1], bx[2], bx[3], 1. / self.e, t.linea));
-            self.boton(o, "Cancelar", xi + wi - bw, y, 24., Accion::Correspondencia(Oc::Cancelar), t);
+            o.push(Command::Rect { x: bx[0], y: bx[1], w: bx[2], h: bx[3], color: t.field });
+            o.push(Command::Rect { x: bx[0], y: bx[1], w: bx[2] * h as f32 / total.max(1) as f32, h: bx[3], color: t.accent });
+            o.extend(render::frame(bx[0], bx[1], bx[2], bx[3], 1. / self.e, t.line));
+            self.button(o, "Cancelar", xi + wi - bw, y, 24., Action::MailMerge(Oc::Cancel), t);
             let s = if h >= total { "Componiendo las páginas…".to_string() } else { format!("{h} de {total}") };
-            self.recortado(o, &s, xi, y + 22., wi - bw, 12., t.tenue);
+            self.clipped(o, &s, xi, y + 22., wi - bw, 12., t.muted);
         }
-        self.pie_combinar(o, nota, xi, wi, y0 + alto, t);
+        self.merge_footer(o, note, xi, wi, y0 + height, t);
     }
-    fn pie_combinar(&mut self, o: &mut Vec<Orden>, nota: Option<String>, xi: f32, wi: f32, abajo: f32, t: &Tema) {
-        if let Some(n) = nota {
-            self.recortado(o, &n, xi, abajo - 12., wi, 13., t.texto);
+    fn merge_footer(&mut self, o: &mut Vec<Command>, note: Option<String>, xi: f32, wi: f32, bottom: f32, t: &Theme) {
+        if let Some(n) = note {
+            self.clipped(o, &n, xi, bottom - 12., wi, 13., t.text);
         }
     }
 }
-fn plantilla_vacia_avisada(n: &Option<String>) -> bool {
+fn empty_template_warned(n: &Option<String>) -> bool {
     n.as_deref().is_some_and(|n| n.starts_with("Aviso:"))
 }
 
 #[cfg(test)]
-#[path = "correspondencia_pruebas.rs"]
-mod pruebas;
+#[path = "mail_merge_tests.rs"]
+mod tests;
