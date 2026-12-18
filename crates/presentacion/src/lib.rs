@@ -49,9 +49,21 @@ pub struct FormaVista {
     pub marcador: Option<String>,
     /// Línea o conector: se agarra por los extremos.
     pub linea: bool,
+    /// Flipped horizontally and vertically: for a line, which corner is its start.
+    pub volteo: (bool, bool),
     pub texto: Option<TextoVista>,
     /// Texto de ejemplo de un marcador vacío, que no se guarda.
     pub pista: Vec<Orden>,
+    /// A table's cells, each with its own text.
+    pub celdas: Vec<CeldaVista>,
+}
+/// A table cell as drawn, for writing in it.
+#[derive(Clone, Debug, Default)]
+pub struct CeldaVista {
+    pub fila: usize,
+    pub col: usize,
+    pub caja: [f32; 4],
+    pub texto: TextoVista,
 }
 /// Texto de una forma: dónde quedó cada trozo, para el cursor.
 #[derive(Clone, Debug, Default)]
@@ -270,6 +282,8 @@ pub(crate) struct Lamina<'a, 'b> {
     /// Solo al editar: formas de la diapositiva y lo que deja apuntado la última dibujada.
     pub formas: Vec<FormaVista>,
     ultima: Option<(Sitio, Option<TextoVista>, Vec<Orden>)>,
+    /// Cells of the last table drawn while editing.
+    pub(crate) celdas: Vec<CeldaVista>,
 }
 
 /// Dónde va una forma.
@@ -457,6 +471,7 @@ impl Lamina<'_, '_> {
             let apunta = self.m.editar && marcadores && prof == 0;
             let (o0, h0, p0) = (o.ord.len(), o.hitos.len(), o.pars.len());
             self.ultima = None;
+            self.celdas.clear();
             self.una_forma(s, rels, paso, marcadores, prof, o);
             if apunta {
                 self.apuntar(s, o, (o0, h0, p0));
@@ -483,7 +498,8 @@ impl Lamina<'_, '_> {
         }
         o.hitos.truncate(h0);
         o.pars.truncate(p0);
-        self.formas.push(FormaVista { id: s.id, caja: [g.x, g.y, g.w, g.h], giro: g.giro, ordenes: (o0, o.ord.len()), marcador: marcador(s).map(|m| m.0.to_string()), linea, texto, pista });
+        let celdas = if s.es("graphicFrame") { std::mem::take(&mut self.celdas) } else { vec![] };
+        self.formas.push(FormaVista { id: s.id, caja: [g.x, g.y, g.w, g.h], giro: g.giro, ordenes: (o0, o.ord.len()), marcador: marcador(s).map(|m| m.0.to_string()), linea, volteo: (g.fh, g.fv), texto, pista, celdas });
     }
     fn una_forma(&mut self, s: &Nodo, rels: &Arc<Relaciones>, paso: Paso, marcadores: bool, prof: usize, o: &mut Lote) {
         {
@@ -759,8 +775,15 @@ impl Lamina<'_, '_> {
     }
 }
 
+/// Translates the interface strings this crate draws (the prompts below); the app sets it.
+pub static TRADUCIR: std::sync::OnceLock<fn(&'static str) -> &'static str> = std::sync::OnceLock::new();
+
 /// Lo que se enseña en un marcador vacío mientras se edita.
 fn texto_de_ejemplo(tipo: &str) -> Option<&'static str> {
+    let s = texto_de_ejemplo_es(tipo)?;
+    Some(TRADUCIR.get().map_or(s, |t| t(s)))
+}
+fn texto_de_ejemplo_es(tipo: &str) -> Option<&'static str> {
     Some(match tipo {
         "title" | "ctrTitle" => "Haga clic para añadir un título",
         "subTitle" => "Haga clic para añadir un subtítulo",
@@ -942,7 +965,7 @@ fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) -> Vec<Form
     let mapa = propio(Some(&p.nodo)).or_else(|| propio(diseno.as_ref().map(|d| &d.nodo))).or_else(|| patron.as_ref().and_then(|p| p.nodo.hijo("clrMap")).cloned());
     let tema_color = con_mapa(&base, mapa.as_ref());
     let blanco = tema_color.colores[1];
-    let mut l = Lamina { m, tema: tema_color, estilos: tema, patron: patron.clone(), diseno: diseno.clone(), rels: p.rels.clone(), numero, fondo: blanco, formas: vec![], ultima: None };
+    let mut l = Lamina { m, tema: tema_color, estilos: tema, patron: patron.clone(), diseno: diseno.clone(), rels: p.rels.clone(), numero, fondo: blanco, formas: vec![], ultima: None, celdas: vec![] };
     let mut o = Lote::default();
     let caja = [0., 0., pag.ancho, pag.alto];
     // Fondo: el de la diapositiva, el diseño o el patrón.

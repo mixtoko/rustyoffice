@@ -122,6 +122,10 @@ impl Editor {
     pub fn marcar_guardado(&mut self) {
         self.guardado = self.id;
     }
+    /// Queda con cambios sin guardar aunque no se haya editado (un libro recuperado).
+    pub fn sin_guardar(&mut self) {
+        self.guardado = u64::MAX;
+    }
     pub fn puede(&self) -> (bool, bool) {
         (!self.hechos.is_empty(), !self.deshechos.is_empty())
     }

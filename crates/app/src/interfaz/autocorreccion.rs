@@ -44,7 +44,7 @@ fn guardar_tabla(lengua: &str, t: &Tabla) -> Result<(), String> {
         std::fs::write(&tmp, t.a_texto()).map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, &p).map_err(|e| e.to_string())
     })();
-    r.map_err(|e| format!("no se ha podido guardar la tabla de reemplazo: {e}"))
+    r.map_err(|e| trf!("no se ha podido guardar la tabla de reemplazo: {}", e))
 }
 
 /// Applies a change to a text field; returns what undoes it.
@@ -155,7 +155,7 @@ impl App {
         let Some((id, r)) = self.orto.auto.sugerida.clone() else { return };
         let Some(p) = self.pestanas.get(self.actual).filter(|p| p.id == id) else { return };
         let Vista::Word(v) = &p.vista else { return };
-        let Some((x, y, h, tam)) = v.punto_cursor() else { return };
+        let Some((x, y, h, tam)) = v.punto_completado() else { return };
         let cara = self.fuentes.buscar("Carlito", false, true);
         let forma = self.fuentes.formar(&cara, &r);
         let w = forma.ancho * tam;
@@ -319,7 +319,7 @@ impl Contenido for DialogoAuto {
         if self.pagina == 0 {
             f.push(vec![Control::Casilla { id: ACTIVA, texto: "Autocorrección al escribir".into(), si: self.activa }]);
             for (i, (k, texto)) in ac::CLAVES.iter().enumerate() {
-                f.push(vec![Control::Casilla { id: CASILLAS + i as u8, texto: format!("     {texto}"), si: self.reglas.valor(k) }]);
+                f.push(vec![Control::Casilla { id: CASILLAS + i as u8, texto: format!("     {}", crate::idioma::tr(texto)), si: self.reglas.valor(k) }]);
             }
             f.push(vec![Control::Tenue("Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.".into())]);
             return f;

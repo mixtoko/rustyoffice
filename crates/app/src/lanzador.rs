@@ -1,5 +1,6 @@
 //! Ventana de RustyOffice sin archivos: documento nuevo, abrir y recientes.
 //! Lo que se elija se abre en su componente y el lanzador se cierra.
+use crate::apoyo;
 use crate::componente::{Componente, EDITORES};
 use crate::interfaz::{Cursor, Emisor, Evento, Mods, Orden2, Tecla};
 use crate::recientes::{self, Reciente};
@@ -16,9 +17,13 @@ const TAM: f32 = 14.;
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Boton {
     Nuevo(Componente),
+    Plantillas,
     Abrir,
     Fila(usize),
     Quitar(usize),
+    /// The donate link at the bottom of the panel.
+    Donar,
+    Aviso(apoyo::Pieza),
 }
 
 pub struct Lanzador {
@@ -39,6 +44,10 @@ pub struct Lanzador {
     soltando: bool,
     /// Lo que se entrega en cuanto llegue el testigo de activación.
     pendiente: Vec<(Componente, Vec<PathBuf>)>,
+    /// Donate link; `None` hides it.
+    donar: Option<&'static str>,
+    /// The donate banner of this session, at the bottom.
+    aviso: bool,
 }
 
 impl Lanzador {
@@ -64,6 +73,8 @@ impl Lanzador {
             nota: None,
             soltando: false,
             pendiente: vec![],
+            donar: apoyo::enlace(apoyo::DONAR),
+            aviso: apoyo::aviso_al_empezar(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -91,11 +102,23 @@ impl Lanzador {
         self.nota = None;
         match b {
             Boton::Nuevo(c) if !c.ficha().crea => {
-                self.nota = Some(format!("{} todavía no sabe crear documentos nuevos", c.nombre()));
+                self.nota = Some(trf!("{} todavía no sabe crear documentos nuevos", c.nombre()));
                 None
             }
             Boton::Nuevo(c) => self.entregar(vec![(c, vec![reparto::NUEVO.into()])]),
             Boton::Abrir => Some(Orden2::Dialogo),
+            // The gallery has a tab per component: it opens in a RustyWriter window.
+            Boton::Plantillas => self.entregar(vec![(Componente::Folio, vec![reparto::PLANTILLAS.into()])]),
+            Boton::Donar => self.donar.map(|u| Orden2::Fuera(u.into())),
+            Boton::Aviso(p) => {
+                self.aviso = false;
+                match p {
+                    apoyo::Pieza::Donar => return self.donar.map(|u| Orden2::Fuera(u.into())),
+                    apoyo::Pieza::NoMostrar => apoyo::no_volver_a_mostrar(),
+                    apoyo::Pieza::Cerrar => {}
+                }
+                None
+            }
             Boton::Fila(i) => {
                 self.elegida = Some(i);
                 let r = self.lista.get(i)?.ruta.clone();
@@ -103,7 +126,7 @@ impl Lanzador {
                     if let Some(e) = self.existe.get_mut(i) {
                         *e = false;
                     }
-                    self.nota = Some("Ese archivo ya no está en su sitio: quítalo de la lista con ×".into());
+                    self.nota = Some(crate::idioma::tr("Ese archivo ya no está en su sitio: quítalo de la lista con ×").into());
                     return None;
                 }
                 self.repartir(vec![r])
@@ -139,7 +162,14 @@ impl Lanzador {
 
     // ---------- Dibujo ----------
 
+    /// Interface string, in the interface language.
+    #[allow(clippy::too_many_arguments)]
     fn rotulo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, tam: f32, color: u32, negrita: bool) -> f32 {
+        self.rotulo_crudo(o, crate::idioma::tr(s), x, y, tam, color, negrita)
+    }
+    /// File names, folders and dates: drawn as they are.
+    #[allow(clippy::too_many_arguments)]
+    fn rotulo_crudo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, tam: f32, color: u32, negrita: bool) -> f32 {
         let c = self.fuentes.buscar("Carlito", negrita, false);
         let forma = self.fuentes.formar(&c, s);
         let w = forma.ancho * tam;
@@ -148,15 +178,16 @@ impl Lanzador {
     }
     fn ancho(&mut self, s: &str, tam: f32) -> f32 {
         let c = self.fuentes.buscar("Carlito", false, false);
-        self.fuentes.ancho(&c, s) * tam
+        self.fuentes.ancho(&c, crate::idioma::tr(s)) * tam
     }
-    /// Texto que no pasa de `w`, cortado con puntos suspensivos.
+    /// Texto que no pasa de `w`, cortado con puntos suspensivos. Never translated: names and paths.
+    #[allow(clippy::too_many_arguments)]
     fn recortado(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, tam: f32, color: u32, negrita: bool) {
         let s: String = s.chars().take(300).map(|c| if c.is_control() { ' ' } else { c }).collect();
         let c = self.fuentes.buscar("Carlito", negrita, false);
         let f = self.fuentes.formar(&c, &s);
         if f.ancho * tam <= w {
-            self.rotulo(o, &s, x, y, tam, color, negrita);
+            self.rotulo_crudo(o, &s, x, y, tam, color, negrita);
             return;
         }
         let mut b = f.byte_en(((w - tam * 0.8) / tam).max(0.)).min(s.len());
@@ -164,7 +195,7 @@ impl Lanzador {
             b -= 1;
         }
         let s = format!("{}…", s[..b].trim_end());
-        self.rotulo(o, &s, x, y, tam, color, negrita);
+        self.rotulo_crudo(o, &s, x, y, tam, color, negrita);
     }
 
     fn panel(&mut self, o: &mut Vec<Orden>, ah: f32, t: &Tema) {
@@ -173,7 +204,7 @@ impl Lanzador {
         icono(o, Componente::Oficina, 22., 18., 30.);
         self.rotulo(o, Componente::Oficina.nombre(), 62., 33., 22., t.texto, true);
         let mut y = 74.;
-        let botones: Vec<(Boton, &str, &str)> = EDITORES.iter().map(|c| (Boton::Nuevo(*c), c.ficha().nuevo, "")).chain([(Boton::Abrir, "Abrir…", "Ctrl+O")]).collect();
+        let botones: Vec<(Boton, &str, &str)> = EDITORES.iter().map(|c| (Boton::Nuevo(*c), c.ficha().nuevo, "")).chain([(Boton::Plantillas, "Desde plantilla…", ""), (Boton::Abrir, "Abrir…", "Ctrl+O")]).collect();
         for (b, s, atajo) in botones {
             if b == Boton::Abrir {
                 o.push(Orden::Rect { x: 20., y: y + 6., w: PANEL - 40., h: 1., color: t.linea });
@@ -185,6 +216,7 @@ impl Lanzador {
             }
             match b {
                 Boton::Nuevo(k) => icono(o, k, 22., y + 9., 24.),
+                Boton::Plantillas => icono(o, Componente::Oficina, 22., y + 9., 24.),
                 _ => carpeta(o, 22., y + 9., 24., t.tenue),
             }
             let apagado = matches!(b, Boton::Nuevo(k) if !k.ficha().crea);
@@ -196,6 +228,24 @@ impl Lanzador {
             self.zonas.push((c, b));
             y += 44.;
         }
+        self.pie(o, ah, t);
+    }
+    /// Version and, if there is one, the donate link: small, at the bottom, never in the way.
+    fn pie(&mut self, o: &mut Vec<Orden>, ah: f32, t: &Tema) {
+        let y = ah - 22.;
+        let v = trf!("Versión {}", apoyo::VERSION);
+        self.rotulo(o, &v, 22., y, 12.5, t.tenue, false);
+        let Some(_) = self.donar else { return };
+        let w = self.ancho(apoyo::ROTULO, 12.5);
+        let x = PANEL - 22. - w;
+        let c = [x - 4., y - 11., w + 8., 22.];
+        let encima = dentro(c, self.raton.0, self.raton.1);
+        let color = if encima { t.acento } else { t.tenue };
+        self.rotulo(o, apoyo::ROTULO, x, y, 12.5, color, false);
+        if encima {
+            o.push(Orden::Rect { x, y: y + 7., w, h: 1., color });
+        }
+        self.zonas.push((c, Boton::Donar));
     }
 
     fn lista(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
@@ -236,12 +286,13 @@ impl Lanzador {
                 o.push(Orden::Velo { x: x0 + 20., y: y + 10., w: 30., h: 30., color: t.campo, alfa: 0.6 });
             }
             let fecha = recientes::fecha_local(r.cuando);
-            let wf = self.ancho(&fecha, 12.5);
+            let cara = self.fuentes.buscar("Carlito", false, false);
+            let wf = self.fuentes.ancho(&cara, &fecha) * 12.5;
             let derecha = x0 + w - 24.;
             let nombre = r.ruta.file_name().map_or_else(|| r.ruta.display().to_string(), |n| n.to_string_lossy().into_owned());
             let hueco = (derecha - wf - 16. - (x0 + 62.)).max(10.);
             self.recortado(o, &nombre, x0 + 62., y + 18., hueco, 15., if esta { t.texto } else { t.tenue }, false);
-            let donde = if esta { recientes::carpeta(&r.ruta) } else { format!("No está · {}", recientes::carpeta(&r.ruta)) };
+            let donde = if esta { recientes::carpeta(&r.ruta) } else { trf!("No está · {}", recientes::carpeta(&r.ruta)) };
             self.recortado(o, &donde, x0 + 62., y + 36., hueco, 12.5, t.tenue, false);
             if encima || self.elegida == Some(i) {
                 // Para quitarlo de la lista.
@@ -253,7 +304,7 @@ impl Lanzador {
                 self.zonas.push((c, Boton::Fila(i)));
                 self.zonas.push((q, Boton::Quitar(i)));
             } else {
-                self.rotulo(o, &fecha, derecha - wf, y + 26., 12.5, t.tenue, false);
+                self.rotulo_crudo(o, &fecha, derecha - wf, y + 26., 12.5, t.tenue, false);
                 self.zonas.push((c, Boton::Fila(i)));
             }
         }
@@ -296,6 +347,12 @@ fn icono(o: &mut Vec<Orden>, c: Componente, x: f32, y: f32, s: f32) {
             o.push(Orden::Poligono { puntos: vec![(x + 52. * k, y + 40. * k), (x + 52. * k, y + 76. * k), (x + 82. * k, y + 58. * k)], color: 0xFFFFFF });
             raya(o, 60., 96., 8., 16., ficha.color);
             r(o, 40., 110., 48., 8., ficha.color);
+        }
+        Componente::Trazo => {
+            r(o, 10., 10., 108., 108., ficha.color);
+            o.push(Orden::Poligono { puntos: redondo(x + 26. * k, y + 26. * k, 44. * k, 44. * k, 22. * k), color: 0xFFFFFF });
+            o.push(Orden::Poligono { puntos: vec![(x + 82. * k, y + 50. * k), (x + 106. * k, y + 94. * k), (x + 58. * k, y + 94. * k)], color: 0xFFFFFF });
+            raya(o, 24., 92., 40., 8., 0xFFFFFF);
         }
         Componente::Oficina => {
             r(o, 48., 4., 70., 88., Componente::Proyector.ficha().color);
@@ -362,8 +419,15 @@ impl crate::ventana::Pantalla for Lanzador {
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.zonas.clear();
         let mut o = vec![];
+        // The banner takes the bottom: the rest is laid out as in a shorter window.
+        let aviso = if self.aviso && self.donar.is_some() { apoyo::alto(&mut self.fuentes, aw) } else { 0. };
+        let ah = ah - aviso;
         self.panel(&mut o, ah, t);
         self.lista(&mut o, aw, ah, t);
+        if aviso > 0. {
+            let z = apoyo::pintar(&mut o, &mut self.fuentes, 0., ah, aw, self.raton, t);
+            self.zonas.extend(z.into_iter().map(|(c, p)| (c, Boton::Aviso(p))));
+        }
         if let Some(n) = self.nota.clone() {
             o.push(Orden::Rect { x: PANEL, y: ah - 34., w: aw - PANEL, h: 34., color: t.aviso });
             self.recortado(&mut o, &n, PANEL + 20., ah - 17., aw - PANEL - 40., TAM, t.texto, false);
@@ -522,6 +586,10 @@ mod pruebas {
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
         assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Proyector, vec![PathBuf::from(reparto::NUEVO)])));
+        let (x, y) = centro(&l, Boton::Plantillas);
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
+        assert_eq!(l.con_testigo(), Some(Orden2::Salir));
+        assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Folio, vec![PathBuf::from(reparto::PLANTILLAS)])));
         let (x, y) = centro(&l, Boton::Abrir);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Dialogo));
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));
@@ -571,6 +639,48 @@ mod pruebas {
         assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![p.clone()])));
         std::fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn enlace_de_apoyo_solo_si_hay_direccion() {
+        let (mut l, _rx) = lanzador(vec![]);
+        pintar(&mut l);
+        let (x, y) = centro(&l, Boton::Donar);
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Fuera(apoyo::DONAR.into())));
+        assert!(l.nota.is_none() && l.pendiente.is_empty(), "nothing else happens");
+        // Emptied constant: no link, and its place does nothing.
+        l.donar = apoyo::enlace("");
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| z.1 == Boton::Donar));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
+    }
+    #[test]
+    fn aviso_de_donativo() {
+        let (mut l, _rx) = lanzador(vec![]);
+        // Off unless the desktop start asks for it.
+        assert!(!l.aviso);
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| matches!(z.1, Boton::Aviso(_))));
+        l.aviso = true;
+        pintar(&mut l);
+        // The banner pushes the panel up: the donate link stays above it.
+        let banner = l.zonas.iter().find(|z| z.1 == Boton::Aviso(apoyo::Pieza::Cerrar)).unwrap().0;
+        let enlace = l.zonas.iter().find(|z| z.1 == Boton::Donar).unwrap().0;
+        assert!(enlace[1] + enlace[3] <= banner[1]);
+        let (x, y) = centro(&l, Boton::Aviso(apoyo::Pieza::Donar));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Fuera(apoyo::DONAR.into())));
+        assert!(!l.aviso, "donating hides it for the session");
+        l.aviso = true;
+        pintar(&mut l);
+        let (x, y) = centro(&l, Boton::Aviso(apoyo::Pieza::Cerrar));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
+        assert!(!l.aviso);
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| matches!(z.1, Boton::Aviso(_))));
+        // Without a link, no banner even if asked for.
+        l.aviso = true;
+        l.donar = apoyo::enlace("");
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| matches!(z.1, Boton::Aviso(_)) || z.1 == Boton::Donar));
     }
     #[test]
     fn lista_larga_se_desplaza() {

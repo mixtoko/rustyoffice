@@ -248,7 +248,7 @@ impl Formato {
                 der.insert(0, vec![Control::Muestra(Box::new(Muestra { ancho: 340., alto: 44., texto: previa, fuente: "Carlito".into(), tam: 11., alin: 2, ..Default::default() }))]);
                 f.push(vec![Control::Lista { id: 10, ancho: 160., filas: 11, opciones: CATEGORIAS.iter().map(|s| s.to_string()).collect(), elegida: v.categoria }, Control::Columna(340., der)]);
                 if v.categoria != 10 {
-                    f.push(vec![Control::Tenue(format!("Código: {}", self.codigo(c)))]);
+                    f.push(vec![Control::Tenue(trf!("Código: {}", self.codigo(c)))]);
                 }
             }
             1 => {

@@ -53,7 +53,7 @@ fn nombres_columnas(l: &::hoja::Libro, h: &Hoja, r: Rango, encabezado: bool) -> 
         .take(MAX_COLUMNAS)
         .map(|c| {
             let t = if encabezado { l.visible(h, r.f0, c) } else { String::new() };
-            if t.trim().is_empty() { format!("Columna {}", letras(c)) } else { t.chars().take(30).collect() }
+            if t.trim().is_empty() { trf!("Columna {}", letras(c)) } else { t.chars().take(30).collect() }
         })
         .collect()
 }
@@ -122,7 +122,7 @@ impl App {
             HaceHoja::Area(si) => {
                 let r = si.then_some(r);
                 if self.editar(|e, v| e.area_impresion(&mut v.libro, hoja, r)).is_some() {
-                    self.anotar(if si { format!("Área de impresión: {}", r.map(|r| r.a1()).unwrap_or_default()) } else { "Sin área de impresión: se imprime toda la hoja".into() });
+                    self.anotar(if si { trf!("Área de impresión: {}", r.map(|r| r.a1()).unwrap_or_default()) } else { "Sin área de impresión: se imprime toda la hoja".into() });
                 }
             }
         }
@@ -275,7 +275,7 @@ struct Ordenar {
 }
 impl Contenido for Ordenar {
     fn titulo(&self) -> String {
-        format!("Ordenar {}", self.rango.a1())
+        trf!("Ordenar {}", self.rango.a1())
     }
     fn ancho(&self) -> f32 {
         460.
@@ -336,7 +336,7 @@ struct Duplicados {
 }
 impl Contenido for Duplicados {
     fn titulo(&self) -> String {
-        format!("Quitar duplicados de {}", self.rango.a1())
+        trf!("Quitar duplicados de {}", self.rango.a1())
     }
     fn ancho(&self) -> f32 {
         460.
@@ -376,7 +376,7 @@ impl Contenido for Duplicados {
         app.anotar(match n {
             0 => "No había filas repetidas".to_string(),
             1 => "Quitada 1 fila repetida".to_string(),
-            n => format!("Quitadas {n} filas repetidas"),
+            n => trf!("Quitadas {} filas repetidas", n),
         });
         Ok(())
     }
@@ -441,7 +441,7 @@ struct MoverHoja {
 }
 impl Contenido for MoverHoja {
     fn titulo(&self) -> String {
-        format!("Mover o copiar «{}»", self.nombres.get(self.hoja).cloned().unwrap_or_default())
+        trf!("Mover o copiar «{}»", self.nombres.get(self.hoja).cloned().unwrap_or_default())
     }
     fn ancho(&self) -> f32 {
         380.
@@ -497,7 +497,7 @@ struct ColorHoja {
 }
 impl Contenido for ColorHoja {
     fn titulo(&self) -> String {
-        format!("Color de la pestaña «{}»", self.nombre)
+        trf!("Color de la pestaña «{}»", self.nombre)
     }
     fn ancho(&self) -> f32 {
         340.

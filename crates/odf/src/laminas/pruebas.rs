@@ -4,7 +4,7 @@ use dibujo::Fuentes;
 use std::path::PathBuf;
 
 /// ODP hecho por LibreOffice a partir de `pruebas/hacer_pptx.py`.
-fn fijo(n: &str) -> Vec<u8> {
+pub(super) fn fijo(n: &str) -> Vec<u8> {
     std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pruebas").join(n)).unwrap()
 }
 
@@ -16,7 +16,7 @@ fn temporal(n: &str, b: &[u8]) -> PathBuf {
     p
 }
 
-fn abrir(b: &[u8], n: &str) -> presentacion::Presentacion {
+pub(super) fn abrir(b: &[u8], n: &str) -> presentacion::Presentacion {
     // Para mirarlo a mano: ODF_VOLCAR=carpeta cargo test.
     if let Ok(d) = std::env::var("ODF_VOLCAR") {
         let _ = std::fs::write(PathBuf::from(d).join(n), b);
@@ -63,7 +63,7 @@ fn pptx_a_odp_y_vuelta() {
 }
 
 /// Un ODP con los elementos nativos de LibreOffice (rect, elipse, polígono, camino...).
-fn odp_nativo() -> Vec<u8> {
+pub(super) fn odp_nativo() -> Vec<u8> {
     use std::io::{Read, Write};
     let mut png = vec![];
     zip::ZipArchive::new(std::io::Cursor::new(fijo("laminas.pptx"))).unwrap().by_name("ppt/media/a.png").unwrap().read_to_end(&mut png).unwrap();
@@ -123,7 +123,7 @@ fn odp_nativo() -> Vec<u8> {
 fn modelo_odp(b: &[u8]) -> Pres {
     leer_odp::leer(&mut Zip::de(b).unwrap()).unwrap()
 }
-fn modelo_pptx(b: &[u8]) -> Pres {
+pub(super) fn modelo_pptx(b: &[u8]) -> Pres {
     leer_pptx::leer(&mut Zip::de(b).unwrap()).unwrap()
 }
 
@@ -257,7 +257,7 @@ fn medir() {
 }
 
 /// Rehace un zip cambiando el texto de sus XML.
-fn retocar(b: &[u8], f: &dyn Fn(&str, String) -> String) -> Vec<u8> {
+pub(super) fn retocar(b: &[u8], f: &dyn Fn(&str, String) -> String) -> Vec<u8> {
     use std::io::{Read, Write};
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
@@ -317,7 +317,7 @@ fn entradas_rotas_no_revientan() {
 }
 
 /// Cambia cada valor de atributo que empieza por cifra o signo por `d`.
-fn regex_simple(s: &str, d: &str) -> String {
+pub(super) fn regex_simple(s: &str, d: &str) -> String {
     let mut o = String::with_capacity(s.len());
     let mut resto = s;
     while let Some(i) = resto.find("=\"") {

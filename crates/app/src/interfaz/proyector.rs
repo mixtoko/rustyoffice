@@ -8,8 +8,14 @@ use presentacion::FormaVista;
 use std::collections::HashMap;
 
 mod ortografia;
+mod clasificador;
+mod mas;
 mod pintar;
 mod raton;
+mod svg;
+mod trazo;
+pub(super) use trazo::{archivo_dibujo, Dibujo, OpD};
+pub(super) use mas::Modo;
 
 /// Órdenes propias de las presentaciones.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -34,14 +40,38 @@ pub(super) enum Op {
     TransicionTodas,
     /// Pulsar en las notas sin estar escribiendo en ellas.
     Notas,
+    /// Slideshow and presenter console.
+    Pase(super::laminas::Mando),
+    MenuAnimacion,
+    /// Entrance or exit effect from `EFECTOS`, or removing it.
+    Efecto(u8, bool),
+    Agrupar,
+    Desagrupar,
+    /// Turns the chosen shapes, in degrees.
+    Girar(i16),
+    MenuDiseno,
+    /// Another layout for the slide in view.
+    Diseno(u8),
+    MenuVer,
+    /// Normal view, slide sorter or master.
+    Modo(u8),
+    /// Table rows and columns: above, below, remove row; left, right, remove column.
+    Tabla(u8),
+    ExportarPng,
+    /// Drawing tools (RustyDraw), also usable on slides.
+    Dibujo(OpD),
 }
 pub(super) fn ayuda_op(o: Op) -> &'static str {
     match o {
         Op::MenuNueva => "Diapositiva nueva (Ctrl+M)",
         Op::MenuInsertar => "Insertar cuadro de texto, imagen, forma o tabla",
-        Op::MenuOrden => "Traer al frente o enviar al fondo",
+        Op::MenuOrden => "Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear",
         Op::MenuTransicion => "Transición al llegar a esta diapositiva",
         Op::MenuContorno => "Color del contorno",
+        Op::MenuAnimacion => "Efecto de entrada o salida de lo elegido",
+        Op::MenuDiseno => "Diseño de esta diapositiva",
+        Op::MenuVer => "Normal, clasificador de diapositivas, patrón y zoom",
+        Op::Dibujo(d) => trazo::ayuda(d),
         _ => "",
     }
 }
@@ -115,6 +145,14 @@ pub(super) enum Gesto {
     Texto,
     /// Llevando una miniatura a otro sitio.
     Mini { de: usize, a: usize, movida: bool },
+    /// Turning a shape by its handle: angle before and now.
+    Girar { id: u32, g0: f32, g: f32, mayus: bool },
+    /// Drawing a new shape or line with a tool, from one corner (or end) to the other.
+    Crear { desde: (f32, f32), hasta: (f32, f32) },
+    /// Drawing a freehand line.
+    Libre { puntos: Vec<(f32, f32)> },
+    /// Moving end `k` (0 start, 1 end) of a line.
+    Extremo { id: u32, k: u8, otro: (f32, f32), punto: (f32, f32) },
 }
 /// Dónde quedó cada cosa en el último dibujo.
 #[derive(Clone, Copy, Debug, Default)]
@@ -156,6 +194,9 @@ pub struct VistaLaminas {
     pub(super) sin_notas: bool,
     /// Unknown words of each slide.
     pub erratas: crate::vista_word::ortografia::Erratas,
+    pub(super) extra: mas::Extra,
+    /// Drawing mode (RustyDraw): tools, grid and zoom. `None` for presentations.
+    pub(super) dib: Option<Box<Dibujo>>,
 }
 
 impl VistaLaminas {
@@ -183,6 +224,8 @@ impl VistaLaminas {
             foco_panel: false,
             sin_notas: false,
             erratas: Default::default(),
+            extra: mas::Extra::default(),
+            dib: None,
         }
     }
     pub fn nueva(e: Editor) -> VistaLaminas {
@@ -235,6 +278,10 @@ impl VistaLaminas {
             self.notas_vistas = Some((i, s.clone()));
         }
         s
+    }
+    /// Title of a slide, if it can be read.
+    pub(super) fn titulo(&mut self, i: usize) -> String {
+        self.editor.as_mut().map(|e| e.titulo(i)).unwrap_or_default()
     }
     /// La página de una diapositiva para miniaturas, presentar o exportar.
     pub(super) fn pagina(&mut self, i: usize, f: &mut Fuentes) -> Option<Arc<Pagina>> {
@@ -294,7 +341,9 @@ impl VistaLaminas {
         };
         let h = self.hoja.as_ref();
         self.sel.retain(|id| h.is_some_and(|h| h.formas.iter().any(|f| f.id == *id)));
-        if self.texto.as_ref().is_some_and(|t| h.is_none_or(|h| !h.formas.iter().any(|f| f.id == t.forma && f.texto.is_some()))) {
+        // In a table, the cell has to be there still.
+        let vale = |f: &FormaVista, t: &EnTexto| if f.celdas.is_empty() { f.texto.is_some() } else { f.celdas.iter().any(|c| c.texto.cuerpo == t.cuerpo) };
+        if self.texto.as_ref().is_some_and(|t| h.is_none_or(|h| !h.formas.iter().any(|f| f.id == t.forma && vale(f, t)))) {
             self.texto = None;
         }
     }
@@ -398,7 +447,8 @@ impl VistaLaminas {
             None => self.sel.clone(),
         };
         let Some(f) = ids.first().and_then(|id| self.forma(*id)) else { return a };
-        let Some(tv) = &f.texto else { return a };
+        let tv = if self.texto.is_some() { self.tv_actual() } else { f.texto.as_ref() };
+        let Some(tv) = tv else { return a };
         let (p, letra) = match &self.texto {
             Some(t) => {
                 let (d, _) = t.rango();
@@ -431,7 +481,11 @@ impl VistaLaminas {
     }
     /// Párrafos del tramo con su nivel y su viñeta, para cambiarlos.
     fn parrafos_de(&self, id: u32) -> (usize, usize, Vec<(usize, u8)>) {
-        let Some(tv) = self.forma(id).and_then(|f| f.texto.as_ref()) else { return (0, 0, vec![]) };
+        let tv = match &self.texto {
+            Some(t) if t.forma == id => self.tv_de(id, t.cuerpo),
+            _ => self.forma(id).and_then(|f| f.texto.as_ref()),
+        };
+        let Some(tv) = tv else { return (0, 0, vec![]) };
         let (a, b) = match &self.texto {
             Some(t) if t.forma == id => {
                 let (d, h) = t.rango();
@@ -446,18 +500,19 @@ impl VistaLaminas {
 
 impl App {
     pub fn nueva_presentacion(&mut self) {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Presentación {n}"))).unwrap_or(1);
-        self.anadir_nueva(format!("Presentación {n}"), Vista::Laminas(Box::new(VistaLaminas::nueva(Editor::en_blanco()))));
+        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Presentación {}", n))).unwrap_or(1);
+        self.anadir_nueva(trf!("Presentación {}", n), Vista::Laminas(Box::new(VistaLaminas::nueva(Editor::en_blanco()))));
     }
     pub(super) fn poner_laminas(&mut self, i: usize, p: presentacion::Presentacion) {
         let Some(t) = self.pestanas.get_mut(i) else { return };
         t.recargando = false;
-        let actual = match &t.vista {
-            Vista::Laminas(v) => v.actual,
-            _ => 0,
+        let (actual, dib) = match &mut t.vista {
+            Vista::Laminas(v) => (v.actual, v.dib.take()),
+            _ => (0, None),
         };
         let mut v = VistaLaminas::de_leida(p);
         v.actual = actual.min(v.num().saturating_sub(1));
+        v.poner_dibujo(dib.or_else(|| trazo::es_dibujo(&t.ruta).then(Box::default)));
         t.vista = Vista::Laminas(Box::new(v));
     }
     pub(super) fn laminas(&mut self) -> Option<&mut VistaLaminas> {
@@ -499,7 +554,7 @@ impl App {
                 Ok(())
             }
             Err(e) => {
-                let e = format!("No se puede editar: {e}");
+                let e = trf!("No se puede editar: {}", e);
                 v.no_editable = Some(e.clone());
                 Err(e)
             }
@@ -576,12 +631,18 @@ impl App {
             let mut cambiadas = vec![];
             e.agrupar(|e| {
                 for id in &ids {
-                    let Some(tv) = v.hoja.as_ref().and_then(|h| h.formas.iter().find(|f| f.id == *id)).and_then(|f| f.texto.as_ref()) else { continue };
+                    let f0 = v.hoja.as_ref().and_then(|h| h.formas.iter().find(|f| f.id == *id));
+                    // In a table cell, the cell's own body.
+                    let cuerpo = match (&t, f0.and_then(|f| f.texto.as_ref())) {
+                        (Some(t), _) if t.forma == *id => t.cuerpo,
+                        (_, Some(tv)) => tv.cuerpo,
+                        _ => continue,
+                    };
                     let (a, b) = match &t {
                         Some(t) => t.rango(),
-                        None => (PosT::default(), e.fin_texto(i, tv.cuerpo)),
+                        None => (PosT::default(), e.fin_texto(i, cuerpo)),
                     };
-                    let c = e.formatear(i, *id, tv.cuerpo, a, b, &x)?;
+                    let c = e.formatear(i, *id, cuerpo, a, b, &x)?;
                     cambiadas.push((*id, c));
                 }
                 Ok(())
@@ -602,9 +663,12 @@ impl App {
             let datos: Vec<(u32, u32, usize, usize, Vec<(usize, u8)>)> = ids
                 .iter()
                 .filter_map(|id| {
-                    let tv = v.forma(*id)?.texto.as_ref()?;
+                    let cuerpo = match &v.texto {
+                        Some(t) if t.forma == *id => t.cuerpo,
+                        _ => v.forma(*id)?.texto.as_ref()?.cuerpo,
+                    };
                     let (a, b, act) = v.parrafos_de(*id);
-                    Some((*id, tv.cuerpo, a, b, act))
+                    Some((*id, cuerpo, a, b, act))
                 })
                 .collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
@@ -640,7 +704,20 @@ impl App {
             self.nueva_presentacion();
             return None;
         }
+        if o == Op::Dibujo(OpD::Nuevo) {
+            self.nuevo_dibujo();
+            return None;
+        }
+        if let Op::Pase(_) = o {
+            return self.op_pase(o);
+        }
         self.laminas()?;
+        if o == Op::ExportarPng {
+            return self.pedir_imagen(false);
+        }
+        if self.op_mas(o) {
+            return None;
+        }
         match o {
             Op::NuevaPresentacion => {}
             Op::MenuNueva => {
@@ -656,7 +733,24 @@ impl App {
                 v.extend(FORMAS.iter().enumerate().map(|(k, f)| op(f.0, "", Accion::Proyector(Op::Forma(k as u8)))));
                 self.menu_op(o, v);
             }
-            Op::MenuOrden => self.menu_op(o, vec![op("Traer al frente", "", Accion::Proyector(Op::Frente(true))), op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false))), raya(), op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas))]),
+            Op::MenuOrden => self.menu_op(
+                o,
+                vec![
+                    op("Traer al frente", "", Accion::Proyector(Op::Frente(true))),
+                    op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false))),
+                    raya(),
+                    op("Agrupar", "", Accion::Proyector(Op::Agrupar)),
+                    op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)),
+                    raya(),
+                    op("Girar 90° a la derecha", "", Accion::Proyector(Op::Girar(90))),
+                    op("Girar 90° a la izquierda", "", Accion::Proyector(Op::Girar(-90))),
+                    op("Voltear horizontalmente", "", Accion::Proyector(Op::Dibujo(OpD::Voltear(true)))),
+                    op("Voltear verticalmente", "", Accion::Proyector(Op::Dibujo(OpD::Voltear(false)))),
+                    op("Alinear y distribuir…", "", Accion::Proyector(Op::Dibujo(OpD::MenuAlinear))),
+                    raya(),
+                    op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas)),
+                ],
+            ),
             Op::MenuContorno => {
                 let v = CONTORNOS.iter().map(|(n, c)| op(*n, "", Accion::Proyector(Op::Contorno(*c)))).collect();
                 self.menu_op(o, v);
@@ -666,7 +760,7 @@ impl App {
                     let i = v.actual;
                     v.transicion(i).tipo
                 });
-                let mut v: Vec<barra::Opcion> = TIPOS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{n}", if actual == Some(*tp) { "✓ " } else { "     " }), "", Accion::Proyector(Op::Transicion(k as u8)))).collect();
+                let mut v: Vec<barra::Opcion> = TIPOS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{}", if actual == Some(*tp) { "✓ " } else { "     " }, crate::idioma::tr(n)), "", Accion::Proyector(Op::Transicion(k as u8)))).collect();
                 v.extend([raya(), op("Aplicar a todas", "", Accion::Proyector(Op::TransicionTodas))]);
                 self.menu_op(o, v);
             }
@@ -765,6 +859,8 @@ impl App {
                 });
             }
             Op::Notas => self.empezar_notas(),
+            Op::Dibujo(d) => return self.op_dibujo(d),
+            _ => {}
         }
         None
     }
@@ -891,7 +987,7 @@ impl App {
         match r {
             Ok(r) => {
                 // Lo que va al portapapeles del sistema sirve también para reconocerlo al pegar.
-                let s = if r.texto.is_empty() { format!("[{} formas]", cajas.len()) } else { r.texto.clone() };
+                let s = if r.texto.is_empty() { trf!("[{} formas]", cajas.len()) } else { r.texto.clone() };
                 v.recorte = Some(r);
                 if cortar {
                     self.op_proyector(Op::BorrarFormas);
@@ -962,11 +1058,17 @@ impl App {
                     Ok(())
                 });
             }
-            Err(e) => self.anotar(format!("No se ha insertado: {e}")),
+            Err(e) => self.anotar(trf!("No se ha insertado: {}", e)),
         }
     }
     /// Menú del botón derecho sobre la presentación.
     pub(super) fn menu_laminas(&mut self, x: f32, y: f32) {
+        if self.menu_modo(x, y).is_some() {
+            return;
+        }
+        if self.es_dibujo_actual() {
+            return self.menu_dibujo(x, y);
+        }
         if dentro(self.laminas().map_or([0.; 4], |v| v.sitio.lienzo), x, y) {
             if let Err(e) = self.preparar_laminas() {
                 self.anotar(e);
@@ -993,12 +1095,22 @@ impl App {
                         v.dejar_texto();
                         v.sel = vec![id];
                     }
-                    o.extend([op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar), raya(), op("Traer al frente", "", Accion::Proyector(Op::Frente(true))), op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false))), op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas))]);
+                    let celda = v.celda_en(id, sx, sy).map(|c| (c.fila, c.col));
+                    v.extra.celda_menu = celda;
+                    let varias = v.sel.len() > 1;
+                    o.extend([op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar), raya()]);
+                    if celda.is_some() {
+                        o.extend(self.opciones_tabla());
+                        o.push(raya());
+                    }
+                    o.extend([op("Traer al frente", "", Accion::Proyector(Op::Frente(true))), op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false)))]);
+                    o.push(if varias { op("Agrupar", "", Accion::Proyector(Op::Agrupar)) } else { op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)) });
+                    o.extend([op("Animación…", "", Accion::Proyector(Op::MenuAnimacion)), op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas))]);
                 }
                 None => {
                     v.dejar_texto();
                     v.sel.clear();
-                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Diapositiva nueva", "Ctrl+M", Accion::Proyector(Op::MenuNueva)), op("Transición…", "", Accion::Proyector(Op::MenuTransicion)), raya(), op("Presentar desde el principio", "F5", Accion::Presentar), op("Presentar desde aquí", "Mayús+F5", Accion::PresentarAqui)]);
+                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Diapositiva nueva", "Ctrl+M", Accion::Proyector(Op::MenuNueva)), op("Diseño…", "", Accion::Proyector(Op::MenuDiseno)), op("Transición…", "", Accion::Proyector(Op::MenuTransicion)), op("Exportar como imagen PNG…", "", Accion::Proyector(Op::ExportarPng)), raya(), op("Presentar desde el principio", "F5", Accion::Presentar), op("Presentar desde aquí", "Mayús+F5", Accion::PresentarAqui)]);
                 }
             }
         }
@@ -1035,3 +1147,6 @@ fn tipo_de(k: u8) -> Tipo {
 #[cfg(test)]
 #[path = "pruebas_proyector.rs"]
 mod pruebas;
+#[cfg(test)]
+#[path = "pruebas_dibujo.rs"]
+mod pruebas_dibujo;

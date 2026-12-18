@@ -212,6 +212,7 @@ impl App {
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
         let mut v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional)), op("Validación de datos…", "", abre(Abre::Validacion))];
         self.opciones_datos(&mut v);
+        v.extend(self.entradas_datos());
         self.abrir_menu(c[0], c[1] + c[3] + 1., v);
     }
     pub(super) fn abrir_dialogo(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
@@ -510,7 +511,7 @@ impl App {
                     let e = self.pintar_campo(o, &campo, caja, &cara, TAM, t.texto, t);
                     self.escritos.push((Cual::Dialogo(id), e));
                 } else {
-                    self.recortado(o, &campo.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
+                    self.recortado_crudo(o, &campo.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
                 }
                 self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
                 d.orden.push((id, Tipo::Campo, 0, 0));
