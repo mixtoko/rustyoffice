@@ -1,4 +1,4 @@
-//! Colores del tema y colores DrawingML.
+//! Theme colours and DrawingML colours.
 use crate::xml::Nodo;
 
 /// 0xRRGGBB
@@ -58,7 +58,7 @@ impl Tema {
         t
     }
 
-    /// Nombres de DrawingML y de Word.
+    /// DrawingML and Word names.
     pub fn por_nombre(&self, n: &str) -> Option<Color> {
         let i = match n {
             "tx1" | "text1" | "dark1" => 0,
@@ -72,7 +72,7 @@ impl Tema {
         Some(self.colores[i])
     }
 
-    /// Índice de Excel, donde claro y oscuro van intercambiados.
+    /// Excel index, where light and dark are swapped.
     pub fn por_indice(&self, i: usize, tinte: f64) -> Option<Color> {
         let i = match i {
             0 => 1,
@@ -84,12 +84,12 @@ impl Tema {
         self.colores.get(i).map(|c| tintar(*c, tinte))
     }
 
-    /// Primer color directo dentro de `n` (por ejemplo `solidFill`), mezclado con blanco si es translúcido.
+    /// First direct colour inside `n` (for example `solidFill`), blended with white if translucent.
     pub fn color_dml(&self, n: &Nodo) -> Option<Color> {
         let (c, a) = self.color_alfa(n, None)?;
         Some(if a < 1. { mezclar(0xFFFFFF, c, a) } else { c })
     }
-    /// Color y opacidad. `ph` es el color que sustituye a `phClr` en los estilos del tema.
+    /// Colour and opacity. `ph` is the colour that replaces `phClr` in the theme styles.
     pub fn color_alfa(&self, n: &Nodo, ph: Option<Color>) -> Option<(Color, f64)> {
         let c = n.hijos.iter().find(|h| h.nombre.ends_with("Clr"))?;
         let pct = |k: &str| c.num::<f64>(k).unwrap_or(0.) / 100_000.;
@@ -140,7 +140,7 @@ impl Tema {
     }
 }
 
-/// Los nombres de color que se usan de verdad.
+/// The colour names actually in use.
 fn prefijado(n: &str) -> Color {
     const T: [(&str, Color); 46] = [
         ("white", 0xFFFFFF), ("red", 0xFF0000), ("green", 0x008000), ("blue", 0x0000FF), ("yellow", 0xFFFF00), ("gray", 0x808080), ("grey", 0x808080), ("orange", 0xFFA500),

@@ -1,11 +1,11 @@
-//! Crea los archivos de prueba del banco de medidas (`herramientas/banco.sh`).
-//! Todo sale de aquí, deterministas: nunca documentos del usuario.
-//! Uso: `cargo run --release --example banco_archivos -p ooxml -- CARPETA`
+//! Creates the test files for the benchmark suite (`herramientas/banco.sh`).
+//! Everything comes from here, deterministically: never the user's documents.
+//! Usage: `cargo run --release --example banco_archivos -p ooxml -- CARPETA`
 use std::fmt::Write as _;
 use std::io::Write;
 use std::path::Path;
 
-/// Cámbiala si cambia lo que se genera: el banco regenera la caché.
+/// Change it if what is generated changes: the benchmark then regenerates its cache.
 const VERSION: &str = "2";
 
 const PALABRAS: &[&str] = &[
@@ -15,7 +15,7 @@ const PALABRAS: &[&str] = &[
     "nuevo", "anterior", "siguiente", "importante", "general", "datos", "tabla", "gráfico", "página", "capítulo", "sección",
 ];
 
-/// Generador pseudoaleatorio sencillo: mismas salidas en cada máquina.
+/// Simple pseudo-random generator: the same output on every machine.
 struct Azar(u64);
 impl Azar {
     fn sig(&mut self) -> u64 {
@@ -45,7 +45,7 @@ fn zip<S: AsRef<str>>(ruta: &Path, partes: &[(S, Vec<u8>)]) {
     let mut z = zip::ZipWriter::new(std::io::BufWriter::new(f));
     let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
     for (n, b) in partes {
-        // Las imágenes ya van comprimidas, como en los archivos de Office.
+        // Images are stored already compressed, as in Office files.
         let n = n.as_ref();
         let op = if n.ends_with(".jpeg") { op.compression_method(zip::CompressionMethod::Stored) } else { op };
         z.start_file(n, op).expect("parte");
@@ -78,7 +78,7 @@ fn tipos(defecto: &[(&str, &str)], partes: &[(String, &str)]) -> Vec<u8> {
     s.into_bytes()
 }
 
-/// Columna de Excel a partir de cero: 0 → A, 26 → AA.
+/// Excel column from a zero-based index: 0 → A, 26 → AA.
 fn columna(mut c: usize) -> String {
     let mut s = Vec::new();
     loop {
@@ -92,7 +92,7 @@ fn columna(mut c: usize) -> String {
     String::from_utf8(s).unwrap_or_default()
 }
 
-/// Filas por columnas, con cabecera en negrita, textos compartidos, números, fechas y una fórmula por fila.
+/// Rows by columns, with a bold header, shared strings, numbers, dates and one formula per row.
 fn xlsx(ruta: &Path, filas: usize, cols: usize) {
     let mut az = Azar(7);
     let mut compartidas: Vec<String> = (0..cols).map(|c| format!("Columna {}", c + 1)).collect();
@@ -177,7 +177,7 @@ fn csv(ruta: &Path, filas: usize, cols: usize) {
     std::fs::write(ruta, s).expect("csv");
 }
 
-/// Párrafos de texto corrido con títulos cada pocos párrafos y alguna palabra en negrita.
+/// Paragraphs of running text with headings every few paragraphs and the odd word in bold.
 fn docx(ruta: &Path, parrafos: usize) {
     let mut az = Azar(3);
     let mut d = String::with_capacity(parrafos * 800);
@@ -203,7 +203,7 @@ fn docx(ruta: &Path, parrafos: usize) {
     );
 }
 
-/// Foto sintética: degradados y ruido, para que el JPEG pese como una foto de verdad.
+/// Synthetic photo: gradients and noise, so the JPEG weighs as much as a real photo.
 fn foto(semilla: u64, w: u32, h: u32) -> Vec<u8> {
     let mut az = Azar(semilla);
     let (r0, g0, b0) = (az.hasta(200) as f32, az.hasta(200) as f32, az.hasta(200) as f32);
@@ -218,7 +218,7 @@ fn foto(semilla: u64, w: u32, h: u32) -> Vec<u8> {
     o
 }
 
-/// Diapositivas con título, viñetas y, si `fotos`, una imagen cada una.
+/// Slides with a title, bullets and, if `fotos`, one image each.
 fn pptx(ruta: &Path, n: usize, fotos: bool) {
     let mut az = Azar(5);
     let mut partes: Vec<(String, Vec<u8>)> = vec![];

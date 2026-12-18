@@ -1,4 +1,4 @@
-//! Formatos de número y fecha de Excel, presentados según la configuración regional.
+//! Excel number and date formats, displayed according to the locale.
 use crate::regional::{actual, Convenciones};
 use crate::tema::Color;
 
@@ -6,7 +6,7 @@ use crate::tema::Color;
 pub struct Formateado {
     pub texto: String,
     pub color: Option<Color>,
-    /// Posición (en bytes) y carácter que rellena el ancho sobrante (`*x`).
+    /// Position (in bytes) and character that fills the leftover width (`*x`).
     pub relleno: Option<(usize, char)>,
 }
 
@@ -48,14 +48,14 @@ struct Seccion {
 #[derive(Clone, Debug, Default)]
 pub struct Formato {
     s: Vec<Seccion>,
-    /// El código tiene algo que no se entiende: se usa General.
+    /// The code has something that is not understood: General is used.
     pub desconocido: bool,
     codigo: Box<str>,
     /// Built-in id drawn as the locale writes it (short date, currency…), or 0.
     sistema: u8,
 }
 
-/// Formatos integrados, con las variantes españolas.
+/// Built-in formats, with the Spanish variants.
 pub fn integrado(id: u32) -> Option<&'static str> {
     Some(match id {
         0 => "General",
@@ -287,7 +287,7 @@ fn seccion(t: &str) -> Option<Seccion> {
         }
         i += n;
     }
-    // `m` son minutos tras una hora o antes de los segundos.
+    // `m` means minutes after an hour or before seconds.
     let idx: Vec<usize> = (0..s.p.len()).filter(|i| es_fecha(&s.p[*i])).collect();
     for (k, i) in idx.iter().enumerate() {
         if let P::Mes(n) = s.p[*i] {
@@ -312,7 +312,7 @@ fn ultimo_fecha(p: &[P]) -> Option<&P> {
     p.iter().rev().find(|x| es_fecha(x))
 }
 
-/// Dígitos decimales redondeados al alza en el medio, como Excel (15 cifras significativas).
+/// Decimal digits rounded half up, as Excel does (15 significant digits).
 fn redondear(v: f64, dec: usize) -> (String, String) {
     let s = format!("{:.14e}", v.abs());
     let (m, e) = s.split_once('e').unwrap_or((&s, "0"));
@@ -354,7 +354,7 @@ fn redondear(v: f64, dec: usize) -> (String, String) {
     (a.trim_start_matches('0').to_string(), b.to_string())
 }
 
-/// Formato General con un máximo de cifras.
+/// General format with a maximum number of digits.
 pub fn general(v: f64, max: usize) -> String {
     if !v.is_finite() {
         return "#¡NUM!".into();
@@ -366,7 +366,7 @@ pub fn general(v: f64, max: usize) -> String {
     let a = v.abs();
     let signo = if v < 0. { "-" } else { "" };
     let ent = if a < 1. { 1 } else { a.log10().floor() as usize + 1 };
-    // En una celda cuentan los huecos; en la barra de fórmulas, las cifras significativas.
+    // In a cell the available space counts; in the formula bar, the significant digits.
     let barra = max >= 15;
     if ent > max || a < 1e-9 {
         let s = format!("{:.*e}", if barra { 14 } else { max.saturating_sub(6).min(5) }, a);
@@ -392,7 +392,7 @@ pub fn general(v: f64, max: usize) -> String {
 }
 
 
-/// Número de serie de una fecha válida.
+/// Serial number of a valid date.
 pub fn serie(y: i64, m: u32, d: u32, f1904: bool) -> Option<f64> {
     let bisiesto = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
     let dias = [31, if bisiesto || y == 1900 && !f1904 { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -405,17 +405,17 @@ pub fn serie(y: i64, m: u32, d: u32, f1904: bool) -> Option<f64> {
     let (y2, m2) = if m <= 2 { (y - 1, m as i64 + 9) } else { (y, m as i64 - 3) };
     let (era, yoe) = (y2.div_euclid(400), y2.rem_euclid(400));
     let n = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * m2 + 2) / 5 + d as i64 - 1 - 719468;
-    // Excel cree que 1900 fue bisiesto.
+    // Excel believes 1900 was a leap year.
     let s = n + if f1904 { 24107 } else if n + 25569 < 61 { 25568 } else { 25569 };
     (s >= 0).then_some(s as f64)
 }
 
-/// (año, mes, día, día de la semana con 0 = domingo)
+/// (year, month, day, weekday with 0 = Sunday)
 pub fn fecha(serie: i64, f1904: bool) -> (i64, u32, u32, usize) {
     if !f1904 && serie == 60 {
         return (1900, 2, 29, 3);
     }
-    // Días desde 1970-01-01
+    // Days since 1970-01-01
     let d = if f1904 {
         serie - 24107
     } else if serie < 60 {
@@ -432,7 +432,7 @@ pub fn fecha(serie: i64, f1904: bool) -> (i64, u32, u32, usize) {
     let dia = (doy - (153 * mp + 2) / 5 + 1) as u32;
     let mes = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     let anio = yoe + era * 400 + (mes <= 2) as i64;
-    // Excel arrastra el error de 1900 también al día de la semana.
+    // Excel carries the 1900 bug over to the weekday too.
     let sem = if f1904 { (serie + 5).rem_euclid(7) } else { (serie + 6).rem_euclid(7) };
     (anio, mes, dia, sem as usize)
 }
@@ -475,7 +475,7 @@ impl Formato {
         self.s.first().is_some_and(|s| s.p.iter().any(es_fecha))
     }
 
-    /// `@`: lo escrito es siempre texto.
+    /// `@`: whatever is typed is always text.
     pub fn es_texto(&self) -> bool {
         self.codigo.trim() == "@"
     }
@@ -519,7 +519,7 @@ impl Formato {
         if let Some(f) = self.local() {
             return f.numero(v, f1904);
         }
-        // La sección de texto no cuenta para los números.
+        // The text section does not count for numbers.
         let mut n = self.s.len().min(3);
         if n > 1 && n == self.s.len() && self.s[n - 1].p.contains(&P::Texto) {
             n -= 1;
@@ -568,7 +568,7 @@ impl Formato {
     }
 }
 
-/// Espacio del ancho de una cifra, para `?`.
+/// Space as wide as a digit, for `?`.
 const HUECO: char = '\u{2007}';
 
 impl Seccion {
@@ -683,7 +683,7 @@ impl Seccion {
             dentro = d;
         }
         let nd = self.p[b..].iter().filter(|p| matches!(p, P::Dig(_))).count();
-        // Denominador fijo, y dónde empieza lo que va detrás de la fracción.
+        // Fixed denominator, and where whatever follows the fraction starts.
         let mut fijo = None;
         let mut tras = self.p.iter().rposition(|p| matches!(p, P::Dig(_))).map_or(b, |i| i.max(b)) + 1;
         let mut resto = "";
