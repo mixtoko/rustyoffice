@@ -51,7 +51,7 @@ pub(super) enum Acc {
 
 pub(super) enum Panel {
     Dinamica(super::dinamica::PanelDinamica),
-    Subtotales(super::esquema::PanelSubtotales),
+    Subtotales(super::agrupar::PanelSubtotales),
     Csv(Box<super::importar::PanelCsv>),
     Objetivo(super::objetivo::PanelObjetivo),
 }

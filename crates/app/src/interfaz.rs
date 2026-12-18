@@ -3,7 +3,7 @@ mod archivo;
 mod barra;
 mod datos;
 mod dinamica;
-mod esquema;
+mod agrupar;
 mod importar;
 mod objetivo;
 mod filtro;
