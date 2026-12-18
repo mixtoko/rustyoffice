@@ -1254,6 +1254,8 @@ dependencies = [
  "dibujo",
  "documento",
  "ecuaciones",
+ "hoja",
+ "memchr",
  "ooxml",
  "presentacion",
  "zip",

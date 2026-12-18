@@ -77,12 +77,12 @@ pub struct Copiado {
     /// Lo mismo que se puso en el portapapeles.
     pub texto: String,
     pub cortar: bool,
-    hoja: usize,
-    rango: Rango,
+    pub(crate) hoja: usize,
+    pub(crate) rango: Rango,
     /// Lo que se copió, para señalarlo.
     pub marca: Rango,
     /// Posición, estilo, contenido y el resultado si es una fórmula.
-    celdas: Vec<(u32, u32, u16, Contenido, Valor)>,
+    pub(crate) celdas: Vec<(u32, u32, u16, Contenido, Valor)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -165,6 +165,12 @@ impl Editor {
             }
         }
     }
+    /// Deshace el último paso sin dejarlo para rehacer: lo que no debía hacerse.
+    pub fn anular(&mut self, l: &mut Libro) -> Option<(usize, Rango)> {
+        let r = self.deshacer(l, false);
+        self.deshechos.pop();
+        r
+    }
     /// Hace varias operaciones sin dejar un paso por cada una.
     pub(crate) fn sin_apuntar<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> T {
         let (hechos, id) = (std::mem::take(&mut self.hechos), self.id);
@@ -214,7 +220,7 @@ impl Editor {
     }
 
     /// Cambia contenidos y estilos, calcula lo que dependa y lo apunta como un solo paso.
-    fn cambiar(&mut self, l: &mut Libro, i: usize, v: Vec<(u32, u32, Option<Contenido>, Option<u16>)>, foco: Rango) -> R<()> {
+    pub(crate) fn cambiar(&mut self, l: &mut Libro, i: usize, v: Vec<(u32, u32, Option<Contenido>, Option<u16>)>, foco: Rango) -> R<()> {
         let fotos = self.cambiar_sin_apuntar(l, vec![(i, v)])?;
         if !fotos.is_empty() {
             self.apuntar(Que::Celdas(fotos), (i, foco));
@@ -661,7 +667,7 @@ impl Editor {
 
     // ---------- Formato ----------
 
-    fn tabla_estilos(&mut self) -> R<&mut Hojas> {
+    pub(crate) fn tabla_estilos(&mut self) -> R<&mut Hojas> {
         if self.csv.is_some() {
             return Err("Un CSV no guarda formatos: guárdalo como Excel para dárselos".into());
         }
@@ -824,7 +830,7 @@ impl Editor {
         })
     }
     /// Si el texto ya no cabe, la fila crece, salvo que el usuario le diera un alto.
-    fn altos(&mut self, l: &mut Libro, i: usize, mut filas: Vec<u32>) {
+    pub(crate) fn altos(&mut self, l: &mut Libro, i: usize, mut filas: Vec<u32>) {
         filas.sort_unstable();
         filas.dedup();
         for f in filas {
