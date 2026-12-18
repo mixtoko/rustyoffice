@@ -443,6 +443,9 @@ impl App {
         if !self.confirmar_celda(0, 0) {
             return None;
         }
+        if a == Accion::Imagen {
+            return self.pedir_imagen_hoja();
+        }
         let (hoja, r, (f, c)) = self.activa()?;
         let v = self.vista_hoja()?;
         let nombres = v.nombres();

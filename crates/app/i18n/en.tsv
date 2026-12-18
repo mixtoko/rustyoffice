@@ -1557,3 +1557,7 @@ Salto de página antes de esta fila	Page break before this row
 por ejemplo, 1:2	for example, 1:2
 por ejemplo, A:B	for example, A:B
 vacío: las que hagan falta	empty: as many as needed
+Insertar imagen…	Insert Image…
+Esa imagen no es PNG, JPEG, GIF ni BMP	That image is not PNG, JPEG, GIF or BMP
+La imagen está vacía	The image is empty
+Un CSV no guarda imágenes: guárdalo como Excel	A CSV does not keep images: save it as Excel

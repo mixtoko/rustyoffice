@@ -694,3 +694,25 @@ fn saltos_de_pagina() {
     assert!((m.hojas[0].ancho.tam(2) - 120.).abs() < 2.);
     assert_eq!(ver(&m, 0, "A30"), "29");
 }
+
+#[test]
+fn imagen_insertada_pasa_por_ods() {
+    let mut q = hoja::nuevo::plantilla("H");
+    let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+    let mut e = hoja::edicion::Editor::de_paquete(q).unwrap();
+    let png = b"\x89PNG\r\n\x1a\nfalso".to_vec();
+    e.insertar_imagen(&mut l, 0, (3, 2), png.clone(), "png", (100, 50)).unwrap();
+    let o = de_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let x = a_xlsx(&o.bytes).unwrap().bytes;
+    let m = libro(&x);
+    let ob = &m.hojas[0].objetos;
+    assert_eq!(ob.len(), 1);
+    assert!(matches!(&ob[0].contenido, hoja::Contenido::Imagen(b) if **b == png));
+    // ODS places pictures by position on the sheet: the same place, maybe said otherwise.
+    let h = &m.hojas[0];
+    let c = hoja::objetos::caja(h, &ob[0].ancla);
+    // Still on cell C4 (the default row height is not exactly the same in ODS).
+    let dentro = |x: f64, e: &hoja::Eje, k: u32| x >= e.pos(k) - 1. && x < e.pos(k + 1);
+    assert!(dentro(c[0], &h.ancho, 2) && dentro(c[1], &h.alto, 3) && (c[2] - 100.).abs() < 2., "{c:?}");
+}

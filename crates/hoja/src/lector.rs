@@ -759,11 +759,8 @@ fn dibujos(p: &mut Paquete, parte: &str, tema: &ooxml::tema::Tema, h: &mut Hoja)
                 Some(x) => Ancla::Una(x, medida("ext", "cx"), medida("ext", "cy")),
                 None => continue,
             },
-            "absoluteAnchor" => Ancla::Una(
-                Punto { dx: medida("pos", "x"), dy: medida("pos", "y"), ..Default::default() },
-                medida("ext", "cx"),
-                medida("ext", "cy"),
-            ),
+            // A position on the sheet: as the cell it falls in, so it is drawn there.
+            "absoluteAnchor" => Ancla::Una(crate::objetos::punto(h, medida("pos", "x"), medida("pos", "y")), medida("ext", "cx"), medida("ext", "cy")),
             _ => continue,
         };
         let contenido = if let Some(x) = a.hijo("pic") {

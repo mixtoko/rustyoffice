@@ -834,6 +834,7 @@ impl App {
                 }
             }
             Evento::Imagen(id, r) if self.pestanas.iter().any(|p| p.id == id && matches!(p.vista, Vista::Laminas(_))) => self.imagen_laminas(id, r),
+            Evento::Imagen(id, r) if self.pestanas.iter().any(|p| p.id == id && matches!(p.vista, Vista::Hoja(_))) => self.poner_imagen_hoja(id, r),
             Evento::Imagen(id, r) => self.poner_imagen(id, r),
             Evento::Hallado(n, r) => {
                 if n == self.num_busca && self.buscando.take().is_some() {

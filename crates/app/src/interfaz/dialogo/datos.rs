@@ -97,6 +97,7 @@ impl App {
             op("Texto en columnas…", "", abre(Abre::Columnas)),
             op("Filtro estándar…", "", abre(Abre::Estandar(u16::MAX))),
             op("Gestionar nombres…", "Ctrl+F3", abre(Abre::Nombres)),
+            op("Insertar imagen…", "", Accion::Imagen),
             raya(),
             op("Definir área de impresión", "", hace(HaceHoja::Area(true))),
         ]);
