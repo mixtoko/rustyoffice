@@ -35,7 +35,7 @@ Las capturas están en inglés; la interfaz sale en español si el sistema está
 | **RustyDraw** | dibujos y diagramas | `.odg` (también abre `.otg` y `.fodg`) |
 | **RustyOffice** | lanzador | documento nuevo, abrir y recientes |
 
-Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los textos y hojas de OpenDocument (`.odt`, `.ods`) están en camino; lo que no se pueda traducir se abre con LibreOffice, si está instalado.
+Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="El lanzador de RustyOffice con los archivos recientes"></p>
 
@@ -111,6 +111,8 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 <summary>Todo lo que hace hoy RustyCalc</summary>
 
 - 317 funciones con recálculo.
+- Sigue una configuración regional (en-US, en-GB, es-ES): nombres de función, separador de argumentos, decimales, fechas, moneda y valores lógicos se escriben y se ven con sus convenciones, con la ayuda de las funciones en inglés o en español al autocompletar. Los archivos no cambian: una fórmula escrita en inglés se abre en español y al revés. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
+- Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
 - Validación de datos con listas desplegables.
@@ -227,8 +229,8 @@ En Windows y macOS, `cargo build --release -p app` deja el programa en `target/r
 ## Estado y planes
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
 - Los archivos con contraseña no se abren. Las macros se conservan al guardar, pero nunca se ejecutan.
-- Los textos y hojas de OpenDocument (`.odt`, `.ods`) están en camino.
-- Los formatos de número y los nombres de las funciones siguen por ahora las convenciones españolas en cualquier idioma (coma decimal, `SUMA` en vez de `SUM`); las inglesas están en camino.
+- OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
+- RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US. Aún no hay Asistente de funciones: las funciones se escriben con autocompletado y ayuda.
 - En X11 todavía no se puede pegar (Wayland es el objetivo principal).
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 

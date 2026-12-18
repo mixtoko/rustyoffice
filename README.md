@@ -33,7 +33,7 @@
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument text and spreadsheets (`.odt`, `.ods`) are being built; whatever cannot be translated opens through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -109,6 +109,8 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 <summary>Everything RustyCalc does today</summary>
 
 - 317 functions with recalculation.
+- Follows a locale (en-US, en-GB, es-ES): function names, argument separator, decimals, dates, currency and booleans are typed and shown in its conventions, with English or Spanish function help in autocompletion. Files do not change with it: a formula typed in English opens in Spanish and vice versa. Tools > Preferences > Locale chooses it; by default it follows the interface language and the system.
+- Pivot tables, subtotals and new sheets get labels in the locale's language ("Sum of", "Grand Total", "Sheet1"); CSV uses its separator and decimal point.
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Conditional formatting with colour scales, icon sets and data bars, and sparklines.
 - Data validation with drop-down lists.
@@ -225,8 +227,8 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
 - Password-protected files do not open. Macros are kept when saving, but never run.
-- OpenDocument text and spreadsheets (`.odt`, `.ods`) are still being built.
-- Number formats and formula function names follow Spanish conventions in every language for now (decimal comma, `SUMA` instead of `SUM`); English conventions are on the way.
+- OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
+- RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US. There is no Function Wizard yet: functions are typed with autocompletion and help.
 - On X11, pasting is not available yet (Wayland is the main target).
 - Windows and macOS builds are new and less tested than Linux.
 
