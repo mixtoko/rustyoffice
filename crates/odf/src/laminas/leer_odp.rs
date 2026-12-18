@@ -23,6 +23,8 @@ struct Odp<'a, 'b> {
     fuentes: HashMap<&'a str, String>,
     pies: HashMap<&'a str, String>,
     zip: RefCell<&'a mut Zip<'b>>,
+    /// `draw:id` o `xml:id` de ODF a un número, para que los conectores nombren sus formas.
+    ids: RefCell<HashMap<String, u32>>,
 }
 
 /// Lo que hereda el texto de su forma.
@@ -39,8 +41,13 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
     let contenido = dom::leer(&z.leer("content.xml").ok_or("falta content.xml")?)?;
     let estilos = z.leer("styles.xml").and_then(|b| dom::leer(&b).ok()).unwrap_or_default();
     let meta = z.leer("meta.xml").and_then(|b| dom::leer(&b).ok());
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), comunes: HashMap::new(), defecto: HashMap::new(), listas: HashMap::new(), objetos: HashMap::new(), fuentes: HashMap::new(), pies: HashMap::new(), zip: RefCell::new(z) };
-    for (raiz, amb) in [(&estilos, 1u8), (&contenido, 0u8)] {
+    leer_arboles(&contenido, &estilos, meta.as_ref(), z)
+}
+
+/// Lo mismo desde los árboles ya leídos. En un ODF plano son todos el mismo (`office:document`).
+pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), comunes: HashMap::new(), defecto: HashMap::new(), listas: HashMap::new(), objetos: HashMap::new(), fuentes: HashMap::new(), pies: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()) };
+    for (raiz, amb) in [(estilos, 1u8), (contenido, 0u8)] {
         for f in raiz.todos("office:font-face-decls").flat_map(|d| d.todos("style:font-face")) {
             if let (Some(n), Some(fam)) = (f.atr("style:name"), f.atr("svg:font-family")) {
                 o.fuentes.insert(n, sin_comillas(fam));
@@ -72,26 +79,30 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
             }
         }
     }
-    let pres_el = contenido.ruta(&["office:body", "office:presentation"]).ok_or("no es una presentación")?;
+    // Un dibujo (ODG) es lo mismo sin marcadores, notas ni transiciones.
+    let pres_el = contenido.ruta(&["office:body", "office:presentation"]).or_else(|| contenido.ruta(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     for d in pres_el.todos("presentation:footer-decl") {
         if let Some(n) = d.atr("presentation:name") {
             o.pies.insert(n, d.texto());
         }
     }
     let mut p = Pres::default();
-    if let Some(m) = meta.as_ref().and_then(|m| m.hijo("office:meta")) {
+    if let Some(m) = meta.and_then(|m| m.hijo("office:meta")) {
         p.titulo = m.hijo("dc:title").map(|t| t.texto()).filter(|t| !t.is_empty());
         p.autor = m.hijo("dc:creator").or(m.hijo("meta:initial-creator")).map(|t| t.texto()).filter(|t| !t.is_empty());
     }
     // Patrones.
     let paginas_maestras: Vec<&El> = estilos.ruta(&["office:master-styles"]).into_iter().flat_map(|m| m.todos("style:master-page")).collect();
+    let mut tamanos = vec![];
     for m in &paginas_maestras {
+        let mut t = (0, 0);
+        if let Some(pl) = m.atr("style:page-layout-name").and_then(|n| estilos.ruta(&["office:automatic-styles"])?.todos("style:page-layout").find(|l| l.atr("style:name") == Some(n))) {
+            let pp = pl.hijo("style:page-layout-properties");
+            t = (pp.and_then(|x| medida(x.atr("fo:page-width")?)).unwrap_or(0), pp.and_then(|x| medida(x.atr("fo:page-height")?)).unwrap_or(0));
+        }
+        tamanos.push(t);
         if p.ancho == 0 {
-            if let Some(pl) = m.atr("style:page-layout-name").and_then(|n| estilos.ruta(&["office:automatic-styles"])?.todos("style:page-layout").find(|l| l.atr("style:name") == Some(n))) {
-                let pp = pl.hijo("style:page-layout-properties");
-                p.ancho = pp.and_then(|x| medida(x.atr("fo:page-width")?)).unwrap_or(0);
-                p.alto = pp.and_then(|x| medida(x.atr("fo:page-height")?)).unwrap_or(0);
-            }
+            (p.ancho, p.alto) = t;
         }
         let pat = o.patron(m, &mut p);
         p.patrones.push(pat);
@@ -103,7 +114,11 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
     if p.ancho <= 0 || p.alto <= 0 {
         (p.ancho, p.alto) = (10_080_000, 5_670_000);
     }
+    let (ancho0, alto0) = (p.ancho, p.alto);
     (p.ancho, p.alto) = (p.ancho.clamp(914_400, 51_206_400), p.alto.clamp(914_400, 51_206_400));
+    if (ancho0, alto0) != (p.ancho, p.alto) {
+        p.avisos.insert("el tamaño de la página no cabe en el motor y se ha ajustado".into());
+    }
     let nombres_pat: Vec<&str> = paginas_maestras.iter().map(|m| m.atr("style:name").unwrap_or("")).collect();
     for (i, pg) in pres_el.todos("draw:page").enumerate() {
         if i >= 5000 {
@@ -111,6 +126,9 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
             break;
         }
         let patron = pg.atr("draw:master-page-name").and_then(|n| nombres_pat.iter().position(|x| *x == n)).unwrap_or(0);
+        if tamanos.get(patron).is_some_and(|t| *t != (0, 0) && *t != (ancho0, alto0)) {
+            p.avisos.insert("las páginas con otro tamaño usan el de la primera".into());
+        }
         let mut l = Lamina { patron, nombre: pg.atr("draw:name").filter(|n| !es_nombre_auto(n)).map(String::from), con_patron: true, ..Default::default() };
         if let Some(e) = pg.atr("draw:style-name").and_then(|n| o.auto_c.get(&("drawing-page", n))) {
             let dp = e.hijo("style:drawing-page-properties");
@@ -167,6 +185,7 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
         let pat = p.patrones.get(patron).cloned().unwrap_or_default();
         let mut formas = vec![];
         o.formas(pg, Ambito::Contenido, &mut p, &mut formas, 0);
+        resolver_enlaces(&mut formas);
         for f in &mut formas {
             super::modelo::reducir(f, &pat);
         }
@@ -185,6 +204,50 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
         p.laminas.push(Lamina { con_patron: true, ..Default::default() });
     }
     Ok(p)
+}
+
+/// Extremo de un conector pegado a una forma sin decir a qué punto.
+const SIN_PUNTO: u32 = u32::MAX;
+
+/// Da punto de conexión a los extremos que no lo tienen (el lado más cercano de la forma) y quita
+/// los que apuntan a una forma que no está en la página.
+fn resolver_enlaces(formas: &mut [Forma]) {
+    fn cajas(v: &[Forma], m: &mut HashMap<u32, Caja>) {
+        for f in v {
+            if let Some(i) = f.id {
+                m.insert(i, f.caja);
+            }
+            if let Tipo::Grupo(h) = &f.tipo {
+                cajas(h, m);
+            }
+        }
+    }
+    fn sigue(v: &mut [Forma], m: &HashMap<u32, Caja>) {
+        for f in v {
+            if let Tipo::Grupo(h) = &mut f.tipo {
+                sigue(h, m);
+            }
+            let Some(en) = f.enlace else { continue };
+            let (a, b) = f.caja.extremos();
+            let arreglar = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
+                let (id, idx) = l?;
+                let c = m.get(&id)?;
+                if idx != SIN_PUNTO {
+                    return Some((id, idx));
+                }
+                let d = |k: u32| c.conexion(k).map_or(f64::MAX, |q| (q.0 - p.0).powi(2) + (q.1 - p.1).powi(2));
+                Some((id, (0..4).min_by(|x, y| d(*x).total_cmp(&d(*y))).unwrap_or(0)))
+            };
+            let nuevo = Enlace { ini: arreglar(en.ini, a), fin: arreglar(en.fin, b) };
+            f.enlace = (nuevo.ini.is_some() || nuevo.fin.is_some()).then_some(nuevo);
+        }
+    }
+    if !formas.iter().any(|f| f.enlace.is_some() || matches!(f.tipo, Tipo::Grupo(_))) {
+        return;
+    }
+    let mut m = HashMap::new();
+    cajas(formas, &mut m);
+    sigue(formas, &m);
 }
 
 /// LibreOffice llama `pageN` a las diapositivas sin nombre.
@@ -272,7 +335,18 @@ fn prop<'x>(c: &[&'x El], tipo: &str, k: &str) -> Option<&'x str> {
     })
 }
 
+/// `draw:id` o `xml:id` de una forma.
+fn id_odf(e: &El) -> Option<&str> {
+    e.atr("draw:id").or(e.atr("xml:id")).filter(|i| !i.is_empty())
+}
+
 impl<'a, 'b> Odp<'a, 'b> {
+    /// Número de un id de ODF (el mismo para quien lo define y quien lo nombra).
+    fn id(&self, s: &str) -> u32 {
+        let mut m = self.ids.borrow_mut();
+        let n = m.len() as u32 + 1;
+        *m.entry(s.to_string()).or_insert(n)
+    }
     fn estilo(&self, fam: &str, n: &str, amb: Ambito) -> Option<&'a El> {
         let auto = if amb == Ambito::Contenido { &self.auto_c } else { &self.auto_e };
         auto.get(&(fam, n)).or_else(|| self.comunes.get(&(fam, n))).copied()
@@ -464,6 +538,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     let mut f = Forma::nueva(Tipo::Grupo(vec![]));
                     f.nombre = e.atr("draw:name").unwrap_or("").into();
+                    f.id = id_odf(e).map(|i| self.id(i));
                     f.caja = caja_de(&hijos);
                     f.tipo = Tipo::Grupo(hijos);
                     o.push(f);
@@ -503,6 +578,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let propia: Vec<&El> = if marcador.is_some() && amb == Ambito::Contenido { est.and_then(|n| auto.get(&(fam, n)).copied()).into_iter().collect() } else { cadena.clone() };
         let mut f = Forma::nueva(Tipo::Geom { prst: "rect".into(), aj: vec![] });
         f.nombre = e.atr("draw:name").unwrap_or("").into();
+        f.id = id_odf(e).map(|i| self.id(i));
         f.marcador = marcador;
         f.descripcion = e.hijo("svg:desc").or(e.hijo("svg:title")).map(|d| d.texto()).filter(|d| !d.is_empty());
         f.relleno = self.relleno(&propia, "style:graphic-properties", p);
@@ -596,6 +672,23 @@ impl<'a, 'b> Odp<'a, 'b> {
                 };
                 f.tipo = Tipo::Conector(prst.into());
                 f.relleno = None;
+                if e.es("draw:connector") {
+                    // Punto de conexión de ODF (0 arriba, 1 derecha, 2 abajo, 3 izquierda) al de OOXML
+                    // (0 arriba, 1 izquierda, 2 abajo, 3 derecha). Sin punto propio, se elige luego el
+                    // lado más cercano (`SIN_PUNTO`).
+                    let lado = |forma: &str, punto: &str| {
+                        let id = self.id(e.atr(forma)?);
+                        let idx = match e.atr(punto).and_then(|v| v.trim().parse::<u32>().ok()) {
+                            Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
+                            _ => SIN_PUNTO,
+                        };
+                        Some((id, idx))
+                    };
+                    let en = Enlace { ini: lado("draw:start-shape", "draw:start-glue-point"), fin: lado("draw:end-shape", "draw:end-glue-point") };
+                    if en.ini.is_some() || en.fin.is_some() {
+                        f.enlace = Some(en);
+                    }
+                }
             }
             "draw:polygon" | "draw:polyline" | "draw:path" => {
                 con_texto(&mut f, e);
