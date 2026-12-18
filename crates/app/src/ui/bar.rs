@@ -332,6 +332,7 @@ impl App {
                     v.extend([op("Configurar página…", "", Action::PageMenu), op("Encabezado…", "", Action::OpenHeaderFooter(false)), op("Pie y número de página…", "", Action::OpenHeaderFooter(true)), op("Exportar a PDF…", "", Action::ExportPdf), op("Imprimir…", "Ctrl+P", Action::Print)]);
                 }
                 v.extend(self.tools_file_menu());
+                v.extend(self.password_menu());
                 if !self.tabs.is_empty() {
                     v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
                 }

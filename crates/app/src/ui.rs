@@ -29,6 +29,7 @@ mod autocorrect;
 mod writer_layout;
 mod spelling;
 mod paper;
+mod password;
 mod impress;
 pub(crate) mod suite;
 mod word;
@@ -183,6 +184,8 @@ pub struct Tab {
     /// Document properties once edited (the engines do not keep them), and whether that
     /// edit is still unsaved.
     props: Option<Box<(ooxml::properties::Properties, bool)>>,
+    /// The document has a password: it is never saved in the clear (see `crate::encrypted`).
+    password: Option<crate::encrypted::Protection>,
 }
 type Stamp = (std::time::SystemTime, u64);
 fn stamp(p: &Path) -> Option<Stamp> {
@@ -327,6 +330,8 @@ enum Action {
     Spell(spelling::Oo),
     /// Preferences, recovery and templates.
     Common(common::Op),
+    /// Passwords of protected files.
+    Password(password::Op),
     WriterLayout(writer_layout::Am),
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -439,6 +444,7 @@ pub struct App {
     common: common::Common,
     writer_layout: writer_layout::WriterLayout,
     herr: tools::Tools,
+    password: password::State,
 }
 
 const TAB_HEIGHT: f32 = 34.;
@@ -621,6 +627,7 @@ impl App {
             common: Default::default(),
             writer_layout: Default::default(),
             herr: Default::default(),
+            password: Default::default(),
         }
     }
     fn theme(&self) -> &'static Theme {
@@ -676,6 +683,7 @@ impl App {
             cell: None,
             pdf: false,
             props: None,
+            password: None,
         });
         self.choose(self.tabs.len() - 1);
         self.launch(id, path, closed);
@@ -700,7 +708,11 @@ impl App {
         }
         // Whatever is being converted belongs to the previous version.
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
-        (p.cell, self.internal, p.props) = (None, None, None);
+        (p.cell, self.internal) = (None, None);
+        // Those of a protected file come with its decryption (`password_read`): kept until then.
+        if p.password.is_none() {
+            p.props = None;
+        }
         p.closed = Arc::new(AtomicBool::new(false));
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (self.next, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
@@ -747,6 +759,7 @@ impl App {
             return;
         }
         let p = self.tabs.remove(i);
+        self.password_closed(&p);
         self.forget_copy(p.id);
         p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
@@ -797,6 +810,7 @@ impl App {
                 let mut seen = std::collections::HashSet::new();
                 self.tabs[i].warnings = a.into_iter().filter(|x| seen.insert(x.clone())).collect();
                 self.tabs[i].is_loading = false;
+                self.password_read(i);
                 let p = &mut self.tabs[i];
                 if let (View::Sheet(v), None) = (&mut p.view, &p.editor) {
                     v.build_graph = true;
@@ -816,6 +830,10 @@ impl App {
                     p.note = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
                     return None;
                 }
+                if self.password_failed(i, &e) {
+                    return None;
+                }
+                let p = &mut self.tabs[i];
                 if e.is_empty() {
                     crate::recent::record(&p.path);
                 }
@@ -844,6 +862,7 @@ impl App {
                 return match r {
                     Some(r) => self.save_to(id, r),
                     None => {
+                        self.password_cancelled(id);
                         self.following = After::Nothing;
                         self.wants_pdf = false;
                         None
@@ -1178,6 +1197,7 @@ impl App {
             Some(View::Foreign(e)) => ("Sin vista propia".into(), e.clone(), true),
             _ => return,
         };
+        let title = if self.password_button().is_some() { "Protegido con contraseña".into() } else { title };
         self.label(o, &title, cx, cy - 20., 22., t.text, true);
         for (i, l) in detail.lines().take(5).enumerate() {
             self.label(o, l, cx, cy + 10. + i as f32 * 20., 15., t.muted, true);
@@ -1185,6 +1205,7 @@ impl App {
         if show {
             v = vec![("Ver con LibreOffice", Action::Libreoffice)];
         }
+        v.extend(self.password_button());
         let widths: Vec<f32> = v.iter().map(|b| self.width(b.0, SIZE, false) + 20.).collect();
         let mut x = cx - (widths.iter().sum::<f32>() + 8. * (v.len().max(1) - 1) as f32) / 2.;
         for ((s, a), w) in v.iter().zip(widths) {
@@ -1577,6 +1598,9 @@ impl App {
     }
     fn convert(&mut self) {
         self.confirm_cell(0, 0);
+        if self.password_blocks_conversion() {
+            return;
+        }
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| p.conversion.is_none()) else { return };
         p.note = None;
         if libreoffice::program().is_none() {
@@ -1674,6 +1698,7 @@ impl App {
             Action::Bar(_) | Action::TextField(_) => {}
             Action::Spell(o) => return self.spell_cmd(o),
             Action::Common(o) => return self.common_op(o),
+            Action::Password(o) => return self.password_action(o),
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {

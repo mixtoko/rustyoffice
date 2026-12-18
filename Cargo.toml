@@ -19,6 +19,7 @@ binary={path="crates/binary"}
 equations={path="crates/equations"}
 spellcheck={path="crates/spellcheck"}
 search={path="crates/search"}
+encryption={path="crates/encryption"}
 zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
 [profile.release]
 lto="fat"

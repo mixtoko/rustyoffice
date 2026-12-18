@@ -338,6 +338,9 @@ impl App {
             return None;
         }
         let id = p.tab;
+        if matches!(q, What::Pdf | What::Folder) && self.password_asks_merge(id, q) {
+            return None;
+        }
         let t = self.tabs.iter().find(|x| x.id == id)?;
         let base = t.title.rsplit_once('.').map_or(t.title.as_str(), |x| x.0).to_string();
         let folder = t.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
@@ -431,6 +434,7 @@ impl App {
                         let mut v = WordView::fresh(vec![]);
                         v.set_editor(*ed, &mut self.fonts);
                         self.add_tab(format!("Combinado {k}"), View::Word(Box::new(v)));
+                        self.password_inherit(id);
                         let s = if n == 1 { "1 copia".to_string() } else { format!("{n} copias") };
                         self.notify(trf!("Documento combinado con {}: guárdalo donde quieras", s));
                         self.merge_note(trf!("Hecho: «Combinado {}», {}", k, s));

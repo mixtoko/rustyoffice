@@ -147,6 +147,9 @@ impl App {
         self.open_print(super::print::Mode::Print);
     }
     pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) {
+        if let (true, Ok((f, _))) = (prints, &r) {
+            self.password_printed(id, f);
+        }
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         p.conversion = None;
         p.note = Some(match r {
