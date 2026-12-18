@@ -19,10 +19,10 @@ Es un solo programa: `folio`, `abaco` y `proyector` son enlaces a `oficina` (o `
 | | Ver | Editar |
 |---|---|---|
 | Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional con iconos y barras, minigráficos, comentarios, filtros, listas desplegables | valores, 149 funciones con recálculo, formato de celdas (números, alineación, fuente, bordes, relleno, protección), formato condicional, validación de datos, comentarios, hipervínculos, pegado especial, filas y columnas, hojas (ocultar, mover, copiar, color, proteger), combinar, inmovilizar, ordenar por varias columnas, filtrar, rellenar series, quitar duplicados, texto en columnas, área de impresión, crear, editar, mover y quitar gráficos, configurar página |
-| Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7) y autocorrección |
+| Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7), autocorrección y combinar correspondencia (datos de Excel, ODS o CSV; vista previa; documento nuevo, PDF o un PDF por registro) |
 | PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
 
-Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor de PDF.
+Todo lo anterior se imprime con su propio diálogo (impresora de CUPS, copias, intervalo como "1-3, 5", doble cara, papel, orientación, 1, 2 o 4 páginas por hoja y vista previa; en Excel la selección, la hoja o el libro; en PowerPoint con notas o 3 y 6 por página) o, sin impresoras, desde el visor de PDF. También se exporta a PDF con texto buscable, marcadores (títulos, hojas o diapositivas), enlaces activos también al índice, comentarios como notas, título, autor y asunto, e imágenes sin pérdidas o en JPEG a 300 o 150 ppp.
 
 **Guardar no pierde nada.** Lo que Oficina no entiende se conserva tal cual. Antes de sustituir el archivo se comprueba la copia nueva volviéndola a leer, y se cambia de una vez. Si otro programa modificó el archivo mientras tanto, pregunta.
 
@@ -31,7 +31,7 @@ Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor
 |---|---|
 | Ctrl+O, arrastrar o `oficina archivo...` | Abrir (en la ventana de su componente) |
 | Ctrl+Mayús+N | Documento nuevo del componente (Ctrl+N es negrita) |
-| Ctrl+S, Ctrl+Mayús+S, Ctrl+P | Guardar, guardar como, imprimir |
+| Ctrl+S, Ctrl+Mayús+S, Ctrl+P | Guardar, guardar como, imprimir (en el diálogo: flechas, Tab, espacio, Intro y Esc) |
 | Ctrl+Z, Ctrl+Y | Deshacer, rehacer |
 | Ctrl+F, Ctrl+H | Buscar, reemplazar |
 | Ctrl+N o B, Ctrl+K o I, Ctrl+U, Ctrl+5 | Negrita, cursiva, subrayado, tachado |
@@ -67,3 +67,8 @@ Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver 
 - `herramientas/comparar_*.py` comparan con LibreOffice y solo enseñan recuentos.
 - `herramientas/estropear.py` abre miles de archivos corruptos (`PDF=1` los exporta).
 - `cargo run --release --example retocar -p maquetacion -- *.docx` comprueba que escribir recompone las páginas igual que desde cero.
+
+## Apoyar el proyecto
+Si RustyOffice te ahorra tiempo, puedes apoyarlo en Ko-fi.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)

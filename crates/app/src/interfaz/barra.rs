@@ -322,7 +322,7 @@ impl App {
             },
             Accion::MenuInterlinea => super::word::INTERLINEAS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Accion::Interlinea(i as u8))).collect(),
             Accion::MenuInsertar => {
-                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
+                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Ecuación…", "", Accion::Ecuacion), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
                 v.extend(self.insertar_folio());
                 if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                     v.extend(super::word::opciones_tabla());

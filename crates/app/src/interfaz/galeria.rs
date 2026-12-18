@@ -55,6 +55,24 @@ impl App {
         let propias = plantillas::del_usuario();
         self.comun.dialogo = Some(Dialogo::Plantillas(Galeria { grupo, pestanas: propio.is_none(), propias, desde: 0., max: 0. }));
     }
+    /// The gallery with every component's templates (asked for by the launcher). One of another
+    /// component goes to its own window.
+    pub(super) fn abrir_plantillas_todas(&mut self) {
+        self.abrir_plantillas(None);
+        if let Some(Dialogo::Plantillas(g)) = &mut self.comun.dialogo {
+            g.pestanas = true;
+        }
+    }
+    /// Whether a template of this kind is created in another component's window.
+    fn de_otro(&self, t: Tipo) -> bool {
+        let propio = match self.suite.componente {
+            Componente::Folio => Tipo::Folio,
+            Componente::Abaco => Tipo::Abaco,
+            Componente::Proyector => Tipo::Proyector,
+            Componente::Oficina => return false,
+        };
+        t != propio
+    }
     pub(super) fn elegir_plantilla(&mut self, o: Op) -> Option<Orden2> {
         let Some(Dialogo::Plantillas(g)) = &mut self.comun.dialogo else { return None };
         match o {
@@ -67,6 +85,20 @@ impl App {
                 let p = INTEGRADAS.get(i as usize)?;
                 self.cerrar_comun();
                 let b = plantillas::integrada(p.boceto, &crate::ajustes::actuales());
+                if self.de_otro(p.tipo) {
+                    // Handed over as a template file: the other window makes an untitled document of it.
+                    let r = (|| {
+                        let (b, ext) = plantillas::a_plantilla(b, p.tipo.ext())?;
+                        let r = libreoffice::carpeta_nueva().map_err(|e| e.to_string())?.join(format!("{}.{ext}", p.nombre));
+                        crate::ajustes::escribir_atomico(&r, &b).map_err(|e| e.to_string())?;
+                        Ok::<_, String>(r)
+                    })();
+                    match r {
+                        Ok(r) => self.abrir(r),
+                        Err(e) => self.anotar(format!("No se ha creado el documento: {e}")),
+                    }
+                    return None;
+                }
                 let titulo = self.titulo_libre(p.nombre);
                 let r = self.pestana_de_bytes(titulo, p.tipo.ext(), b);
                 if let Err(e) = r {
@@ -76,7 +108,8 @@ impl App {
             Op::Propia(i) => {
                 let r = g.propias.get(i as usize)?.ruta.clone();
                 self.cerrar_comun();
-                self.desde_plantilla(&r);
+                // Through `abrir`: one of another component goes to its window.
+                self.abrir(r);
             }
             _ => {}
         }
@@ -168,7 +201,7 @@ impl App {
         let (w, h) = (480., 196.);
         let (x, y) = self.marco_dialogo(o, aw, ah, w, h, "Guardar como plantilla", t);
         self.rotulo(o, "Nombre", x + 22., y + 69., TAM, t.texto, false);
-        self.campo_dialogo(o, &campo, [x + 96., y + 56., w - 118., 26.], t);
+        self.pintar_campo_comun(o, &campo, [x + 96., y + 56., w - 118., 26.], t);
         let donde = plantillas::carpeta().map(|d| format!("Se guarda en {}", d.display())).unwrap_or_default();
         self.recortado(o, &donde, x + 22., y + 104., w - 44., 12.5, t.tenue);
         let mut bx = x + w - 20.;
@@ -476,6 +509,36 @@ mod pruebas {
         assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Integrada(carta))));
         b.tecla(Tecla::Esc, false);
         assert!(b.app.comun.dialogo.is_none());
+    }
+
+    #[test]
+    fn desde_el_lanzador_cada_una_a_su_ventana() {
+        let mut b = Banco::nuevo();
+        b.app.suite.componente = Componente::Folio;
+        b.app.abrir(crate::reparto::PLANTILLAS.into());
+        b.pintar();
+        assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Grupo(1))), "con una pestaña por componente");
+        // A RustyWriter one stays here.
+        let carta = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Carta).unwrap() as u8;
+        b.accion(Accion::Comun(Op::Integrada(carta)));
+        assert_eq!(b.app.pestanas.len(), 1);
+        // A RustyCalc one goes to its window as a template file.
+        b.app.abrir(crate::reparto::PLANTILLAS.into());
+        b.pintar();
+        b.accion(Accion::Comun(Op::Grupo(1)));
+        let factura = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Factura).unwrap() as u8;
+        b.accion(Accion::Comun(Op::Integrada(factura)));
+        assert_eq!(b.app.pestanas.len(), 1);
+        let pasado = (0..200).find_map(|_| {
+            let v = crate::reparto::PASADOS.lock().unwrap().iter().find(|(c, v)| *c == Componente::Abaco && v.iter().any(|r| r.ends_with("Factura.xltx"))).map(|x| x.1[0].clone());
+            v.or_else(|| {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                None
+            })
+        });
+        let r = pasado.expect("la factura va a RustyCalc");
+        assert!(plantillas::es_plantilla(&r) && r.is_file());
+        std::fs::remove_dir_all(r.parent().unwrap()).ok();
     }
 
     #[test]

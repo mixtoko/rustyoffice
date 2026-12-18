@@ -35,6 +35,8 @@ impl App {
     pub(super) fn preparar_word(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Word(v) = &mut p.vista else { return Err("no es un documento".into()) };
+        // Edits apply to the real document, not to the mail merge preview.
+        v.salir_previa();
         if p.leyendo {
             return Err("Espera a que termine de leerse para editar".into());
         }

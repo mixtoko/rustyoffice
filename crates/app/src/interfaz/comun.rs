@@ -219,7 +219,7 @@ impl App {
         w
     }
     /// Campo de texto de una línea de un diálogo.
-    pub(super) fn campo_dialogo(&mut self, o: &mut Vec<Orden>, c: &Campo, caja: Caja, t: &Tema) {
+    pub(super) fn pintar_campo_comun(&mut self, o: &mut Vec<Orden>, c: &Campo, caja: Caja, t: &Tema) {
         o.push(Orden::Rect { x: caja[0], y: caja[1], w: caja[2], h: caja[3], color: t.campo });
         o.extend(dibujo::marco(caja[0], caja[1], caja[2], caja[3], 1., t.acento));
         let cara = self.fuentes.buscar("Carlito", false, false);
