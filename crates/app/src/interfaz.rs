@@ -1,5 +1,6 @@
 //! Estado de la aplicación y su interfaz, sin depender de la ventana.
 mod archivo;
+mod ayuda;
 mod barra;
 mod filtro;
 mod folio;
@@ -274,6 +275,7 @@ enum Accion {
     MenuRecientes(bool),
     Reciente(u8),
     Orto(ortografia::Oo),
+    Ayuda(ayuda::Ay),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -355,6 +357,9 @@ pub struct App {
     e: f32,
     folio: folio::Folio,
     pub suite: suite::Suite,
+    /// Donate banner of this session, and the donate link (`None`: no donate entries).
+    aviso: bool,
+    donar: Option<&'static str>,
     orto: ortografia::Ortografia,
 }
 
@@ -525,6 +530,8 @@ impl App {
             e: 1.,
             folio: folio::Folio::default(),
             suite: Default::default(),
+            aviso: crate::apoyo::aviso_al_empezar(),
+            donar: crate::apoyo::enlace(crate::apoyo::DONAR),
             orto,
         }
     }
@@ -791,6 +798,7 @@ impl App {
         if es_hoja {
             y += ALTO_FORMULA;
         }
+        y += self.alto_aviso(aw);
         let pie = if self.pestanas.is_empty() { 0. } else { ALTO_PIE };
         self.contenido = [0., y, (aw - ANCHO_DESP).max(1.), (ah - y - pie - ANCHO_DESP).max(1.)];
         l.rect(0., y * e, w as f32, (ah - y) * e, t.mesa);
@@ -825,6 +833,7 @@ impl App {
         if es_hoja {
             self.formula(&mut o, aw, t);
         }
+        self.pintar_aviso(&mut o, aw, t);
         if pie > 0. {
             self.pie(&mut o, aw, ah, t);
         }
@@ -938,6 +947,7 @@ impl App {
         }
         let y = ALTO_PEST + 4.;
         let h = ALTO_BARRA - 8.;
+        let fin = aw - self.reserva_ayuda();
         let mut x = 6.;
         x += self.boton(o, "Archivo ▾", x, y, h, Accion::MenuArchivo, t) + 2.;
         x += self.boton(o, "Abrir", x, y, h, Accion::Abrir, t) + 2.;
@@ -962,15 +972,16 @@ impl App {
             } else {
                 x += self.boton(o, "Ver con LibreOffice", x, y, h, Accion::Libreoffice, t) + 8.;
                 if let Some(s) = nota {
-                    self.recortado(o, &s, x, y + h / 2., (aw - x - 130.).max(0.), TAM, t.tenue);
+                    self.recortado(o, &s, x, y + h / 2., (fin - x - 130.).max(0.), TAM, t.tenue);
                 }
             }
         }
         let s = if self.oscuro { "Tema claro" } else { "Tema oscuro" };
         let w = self.ancho(s, TAM, false) + 20.;
-        if aw - w - 6. > x {
-            self.boton(o, s, aw - w - 6., y, h, Accion::Tema, t);
+        if fin - w - 6. > x {
+            self.boton(o, s, fin - w - 6., y, h, Accion::Tema, t);
         }
+        self.botones_ayuda(o, fin, x, y, h, t);
         o.push(Orden::Rect { x: 0., y: ALTO_PEST + ALTO_BARRA - 1. / self.e, w: aw, h: 1. / self.e, color: t.linea });
     }
 
@@ -1483,6 +1494,7 @@ impl App {
             Accion::CerrarBusqueda => self.cerrar_busqueda(),
             Accion::Barra(_) | Accion::Campo(_) => {}
             Accion::Orto(o) => return self.orden_orto(o),
+            Accion::Ayuda(a) => return self.orden_ayuda(a),
             Accion::Completar(i) => {
                 if let Some(f) = self.sugeridas().get(i as usize).cloned() {
                     self.completar(&f);

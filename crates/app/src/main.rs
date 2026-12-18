@@ -1,5 +1,6 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
 mod activar;
+mod apoyo;
 mod arrastre;
 mod portapapeles;
 mod campo;
@@ -85,16 +86,21 @@ fn ajuste_tema() -> Option<PathBuf> {
 }
 fn guardar_tema(oscuro: bool) {
     if let Some(p) = ajuste_tema() {
+        // The file also keeps other settings (the donate banner): only this line changes.
+        let viejo = std::fs::read_to_string(&p).unwrap_or_default();
         let _ = p.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(p, if oscuro { "oscuro\n" } else { "claro\n" });
+        let _ = std::fs::write(p, apoyo::cambiar_ajuste(&viejo, |l| l == "oscuro" || l == "claro", if oscuro { "oscuro" } else { "claro" }));
     }
 }
+/// Reads the settings file once at startup: the theme, and whether the donate banner shows.
 fn tema_guardado() -> Option<bool> {
-    match std::fs::read_to_string(ajuste_tema()?).ok()?.trim() {
+    let t = ajuste_tema().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    apoyo::leer_ajustes(&t);
+    t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
         _ => None,
-    }
+    })
 }
 /// Pregunta al escritorio si prefiere el tema oscuro.
 fn tema_del_sistema() -> Option<bool> {
@@ -121,10 +127,11 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
   --nuevo   empieza con un documento en blanco
   --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
-            [--guion PASOS]
+            [--guion PASOS] [--aviso]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
             +xlsx, +docx o +pptx, uno nuevo, o - para ninguno; con --componente
-            rustyoffice, el lanzador)
+            rustyoffice, el lanzador; --aviso enseña el aviso de donativos
+            del arranque)
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
   --escritorio C PROGRAMA
@@ -259,6 +266,8 @@ fn captura(a: &[String]) -> Result<(), String> {
     });
     let oscuro = a.iter().any(|x| x == "--oscuro");
     let e = num("--escala").unwrap_or(1.);
+    // Off by default, so screenshots and click coordinates stay the same.
+    apoyo::mostrar_al_empezar(a.iter().any(|x| x == "--aviso"));
     if lanzador {
         use ventana::Pantalla;
         let t = std::time::Instant::now();
