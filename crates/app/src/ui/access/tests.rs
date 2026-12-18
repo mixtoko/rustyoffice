@@ -126,6 +126,13 @@ fn calc_announces_the_active_cell() {
     let cell = t.state().focus().unwrap();
     assert_eq!(label(&cell), "B1");
     assert_ne!(cell.id(), before, "a new focus, which the reader announces");
+    // Buttons that show only a symbol or a value are told by what they do.
+    let mut all = vec![];
+    every(t.state().root(), &mut all);
+    let names: Vec<String> = all.iter().filter(|n| n.role() == Role::Button).map(label).collect();
+    assert!(names.iter().any(|n| n == "Insertar hoja"), "{names:?}");
+    assert!(names.iter().any(|n| n == "Cuadro de nombre: B1"), "{names:?}");
+    assert!(!names.iter().any(|n| n == "+" || n == "−"), "{names:?}");
 }
 
 #[test]
