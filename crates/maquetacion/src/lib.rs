@@ -247,6 +247,16 @@ pub fn retocar(d: &Documento, f: &mut Fuentes, sec: usize, bloque: usize, p: &mu
     paginas::Motor::nuevo(d, f, None).retocar(sec, bloque, p, &mut h.0)
 }
 
+/// Like `retocar`, after the paragraph at `bloque` was cut in two (Enter): the blocks after it
+/// moved one place, so the milestones after it are moved too before looking for one that
+/// did not change.
+pub fn retocar_partido(d: &Documento, f: &mut Fuentes, sec: usize, bloque: usize, p: &mut [Pagina], h: &mut Hitos) -> bool {
+    for x in &mut h.0 {
+        x.mover(sec, bloque, 1);
+    }
+    paginas::Motor::nuevo(d, f, None).retocar(sec, bloque + 1, p, &mut h.0)
+}
+
 /// The pages from `desde` (at most `n`) laid out at once from the closest milestone, as an
 /// approximation while the whole document is laid out again in another thread.
 pub fn vistazo(d: &Documento, f: &mut Fuentes, desde: usize, n: usize, h: &Hitos) -> Option<(usize, Vec<Pagina>)> {
