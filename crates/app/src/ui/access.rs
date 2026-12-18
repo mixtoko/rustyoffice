@@ -50,11 +50,11 @@ fn note(f: impl FnOnce(&mut Notes)) {
     }
 }
 /// A frame starts: what the last one noted is forgotten.
-pub(super) fn begin(aw: f32, ah: f32, e: f32) {
+pub(crate) fn begin(aw: f32, ah: f32, e: f32) {
     note(|n| *n = Notes { size: (aw, ah, e), ..Default::default() });
 }
 /// Interface text drawn at `x` (left) and `y` (centre).
-pub(super) fn text(s: &str, x: f32, y: f32, w: f32, size: f32, seq: usize) {
+pub(crate) fn text(s: &str, x: f32, y: f32, w: f32, size: f32, seq: usize) {
     if s.trim().is_empty() {
         return;
     }
@@ -151,6 +151,68 @@ fn tree_info() -> TreeInfo {
     t.toolkit_name = Some("RustyOffice".into());
     t.toolkit_version = Some(env!("CARGO_PKG_VERSION").into());
     t
+}
+
+thread_local! {
+    /// What the nodes of the last `simple_tree` stand for.
+    static SIMPLE: RefCell<HashMap<NodeId, Rect>> = RefCell::default();
+}
+/// The tree of a simple screen (the launcher): its buttons, named by the text drawn in them or
+/// by `fallback`, and its other texts. `focus` is the index of the area with the keyboard.
+pub(crate) fn simple_tree(title: &str, areas: &[(Rect, String)], focus: Option<usize>) -> TreeUpdate {
+    let notes = NOTES.with(|n| std::mem::take(&mut *n.borrow_mut()));
+    let mut b = Builder::new();
+    let mut used = HashSet::new();
+    let mut items: Vec<(Rect, NodeId)> = vec![];
+    let mut targets = HashMap::new();
+    let mut focus_id = ROOT;
+    for (k, (r, fallback)) in areas.iter().enumerate() {
+        // Texts inside it, but not inside a smaller area that is also inside it (a row's ×).
+        let inner: Vec<usize> = (0..notes.texts.len())
+            .filter(|&t| {
+                let (x, y) = centre(notes.texts[t].rect);
+                crate::inside(*r, x, y) && !areas.iter().any(|(q, _)| q != r && q[2] * q[3] < r[2] * r[3] && crate::inside(*q, x, y))
+            })
+            .collect();
+        let name = plain(&inner.iter().map(|&t| notes.texts[t].s.as_str()).collect::<Vec<_>>().join(" "));
+        let name = if name.is_empty() { plain(fallback) } else { name };
+        if name.is_empty() {
+            continue;
+        }
+        used.extend(inner);
+        let mut n = Node::new(Role::Button);
+        n.set_label(name);
+        n.set_bounds(bounds(*r));
+        n.add_action(Ax::Click);
+        let id = b.id(("simple", k));
+        targets.insert(id, *r);
+        if focus == Some(k) {
+            focus_id = id;
+        }
+        items.push((*r, b.add(id, n)));
+    }
+    for (t, d) in notes.texts.iter().enumerate() {
+        if !used.contains(&t) {
+            let mut n = Node::new(Role::Label);
+            n.set_value(plain(&d.s));
+            n.set_bounds(bounds(d.rect));
+            let id = b.id(("label", &d.s, d.rect[0] as i32, d.rect[1] as i32));
+            items.push((d.rect, b.add(id, n)));
+        }
+    }
+    items.sort_by(|p, q| ((p.0[1] / 8.) as i32, p.0[0]).partial_cmp(&((q.0[1] / 8.) as i32, q.0[0])).unwrap_or(std::cmp::Ordering::Equal));
+    let mut root = Node::new(Role::Window);
+    root.set_label(title);
+    root.set_transform(Affine::scale(notes.size.2.max(0.1) as f64));
+    root.set_children(items.iter().map(|x| x.1).collect::<Vec<_>>());
+    b.add(ROOT, root);
+    SIMPLE.with(|s| *s.borrow_mut() = targets);
+    TreeUpdate { nodes: b.nodes, tree: Some(tree_info()), tree_id: TreeId::ROOT, focus: focus_id }
+}
+/// Where to click for a request on a node of the last `simple_tree`.
+pub(crate) fn simple_target(r: &ActionRequest) -> Option<(f32, f32)> {
+    matches!(r.action, Ax::Click | Ax::Focus).then_some(())?;
+    SIMPLE.with(|s| s.borrow().get(&r.target_node).map(|c| centre(*c)))
 }
 
 /// Areas that are not controls: the backdrops of dialogs and menus, the scroll bars.
