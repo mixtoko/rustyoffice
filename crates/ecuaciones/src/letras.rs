@@ -1,7 +1,7 @@
-//! Letras matemáticas de Unicode (cursiva, negrita, caligráfica…) y clase de cada signo.
+//! Unicode mathematical letters (italic, bold, calligraphic…) and the class of each symbol.
 use crate::modelo::{Familia, Letra};
 
-/// Clase de átomo, como en TeX: decide el espacio entre vecinos.
+/// Atom class, as in TeX: it decides the spacing between neighbours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Clase {
     Ord,
@@ -26,11 +26,11 @@ pub fn clase(c: char) -> Clase {
     }
 }
 
-/// Signos que pueden ser operador n-ario (`m:nary`).
+/// Symbols that can be an n-ary operator (`m:nary`).
 pub fn es_nario(c: char) -> bool {
     clase(c) == Clase::Op
 }
-/// Integrales: sus límites van al lado.
+/// Integrals: their limits go to the side.
 pub fn es_integral(c: char) -> bool {
     matches!(c, '∫' | '∬' | '∭' | '∮' | '∯' | '∰' | '∱' | '∲' | '∳' | '⨌')
 }
@@ -38,7 +38,7 @@ pub fn es_integral(c: char) -> bool {
 const MAY: u32 = 0;
 const MIN: u32 = 26;
 
-/// Inicio del bloque de letras latinas para cada estilo: (negrita, cursiva, familia).
+/// Start of the Latin letter block for each style: (bold, italic, family).
 fn bloque_latino(negrita: bool, cursiva: bool, f: Familia) -> Option<u32> {
     Some(match (f, negrita, cursiva) {
         (Familia::Romana, true, false) => 0x1D400,
@@ -57,7 +57,7 @@ fn bloque_latino(negrita: bool, cursiva: bool, f: Familia) -> Option<u32> {
         _ => return None,
     })
 }
-/// Huecos de los bloques: letras que ya existían antes en Unicode.
+/// Holes in the blocks: letters that already existed earlier in Unicode.
 const HUECOS: [(u32, char); 24] = [
     (0x1D455, 'ℎ'),
     (0x1D49D, 'ℬ'),
@@ -105,7 +105,7 @@ fn bloque_cifras(negrita: bool, f: Familia) -> Option<u32> {
     })
 }
 
-/// Negrita y cursiva efectivas de un carácter.
+/// Effective bold and italic of a character.
 pub fn forma(c: char, l: Letra) -> (bool, bool) {
     match l {
         Letra::Auto => (false, c.is_ascii_alphabetic() || ('α'..='ω').contains(&c) || matches!(c, 'ϑ' | 'ϕ' | 'ϖ' | 'ϵ' | 'ϱ' | 'ϰ' | 'ı' | 'ȷ')),
@@ -116,7 +116,7 @@ pub fn forma(c: char, l: Letra) -> (bool, bool) {
     }
 }
 
-/// El carácter que se dibuja para una letra con ese estilo.
+/// The character drawn for a letter with that style.
 pub fn estilizar(c: char, l: Letra, f: Familia) -> char {
     let (b, i) = forma(c, l);
     if !b && !i && f == Familia::Romana {
@@ -146,7 +146,7 @@ pub fn estilizar(c: char, l: Letra, f: Familia) -> char {
     char::from_u32(r).unwrap_or(c)
 }
 
-/// Lo contrario de `estilizar`: la letra corriente, negrita, cursiva y familia.
+/// The opposite of `estilizar`: the plain letter, bold, italic and family.
 pub fn desestilizar(c: char) -> Option<(char, bool, bool, Familia)> {
     let mut u = c as u32;
     if let Some((k, _)) = HUECOS.iter().find(|(_, h)| *h == c) {
@@ -185,7 +185,7 @@ pub fn desestilizar(c: char) -> Option<(char, bool, bool, Familia)> {
     }
 }
 
-/// Los signos de texto que en una fórmula tienen otro carácter propio.
+/// The text symbols that have a character of their own in a formula.
 pub fn signo(c: char) -> char {
     match c {
         '-' => '−',
