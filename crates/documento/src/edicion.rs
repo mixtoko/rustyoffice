@@ -1532,11 +1532,13 @@ impl Editor {
     /// Cambia cada aparición de un texto. Con `solo`, la que empieza ahí.
     pub fn reemplazar(&mut self, de: &str, a: &str, solo: Option<Sitio>, sel: Seleccion) -> R<(usize, Seleccion)> {
         let mut n = 0;
+        let patron = busqueda::Patron::nuevo(de, self.busqueda).map_err(|_| "la expresión regular no es válida")?;
         let s = self.paso(sel, false, |e| {
             let mut fin = sel;
             for p in solo.map_or_else(|| e.ids.clone(), |s| vec![s.p]) {
                 let t = e.logico(p);
-                let mut v = buscar_con(&t, de, e.busqueda);
+                // Each place with its own replacement: `$1` and `&` differ from one to the next.
+                let mut v = patron.reemplazos(&t, a);
                 if let Some(s) = solo {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -1546,7 +1548,7 @@ impl Editor {
                 let f = e.fuentes(p);
                 let (pp, i, mut x) = e.donde(p)?;
                 // De atrás adelante: las posiciones anteriores siguen valiendo.
-                for (d, h) in v.iter().rev() {
+                for (d, h, a) in v.iter().rev() {
                     if a.is_empty() && e.doc.registrar {
                         e.tachar_en(&mut x, &mut f.clone(), *d as u32, *h as u32);
                     } else if a.is_empty() {
@@ -1557,7 +1559,8 @@ impl Editor {
                     n += 1;
                 }
                 if let Some(s) = solo {
-                    let q = Sitio { i: s.i + a.len() as u32, ..s };
+                    let largo = v.first().map_or(0, |x| x.2.len());
+                    let q = Sitio { i: s.i + largo as u32, ..s };
                     fin = (q, q);
                 }
                 e.poner_parrafo(pp, i, x);
@@ -2330,39 +2333,11 @@ pub fn saltar(t: &str, i: usize, d: i32, palabra: bool) -> usize {
 pub fn buscar_en(t: &str, que: &str) -> Vec<(usize, usize)> {
     buscar_con(t, que, Busqueda::default())
 }
-/// Cómo se busca: distinguiendo mayúsculas, o solo palabras completas.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Busqueda {
-    pub mayusculas: bool,
-    pub palabra: bool,
-}
+/// Cómo se busca: distinguiendo mayúsculas, solo palabras completas o con expresiones regulares.
+pub use busqueda::Opciones as Busqueda;
 /// Letra o cifra: lo que une una palabra.
-pub fn de_palabra(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
-}
+pub use busqueda::de_palabra;
+/// Byte ranges of `que` in `t`. A regular expression that is not valid finds nothing.
 pub fn buscar_con(t: &str, que: &str, o: Busqueda) -> Vec<(usize, usize)> {
-    let baja = |c: char| -> Vec<char> { if o.mayusculas { vec![c] } else { c.to_lowercase().collect() } };
-    let aguja: Vec<char> = que.chars().flat_map(baja).collect();
-    if aguja.is_empty() {
-        return vec![];
-    }
-    let v: Vec<(char, usize, usize)> = t
-        .char_indices()
-        .flat_map(|(i, c)| {
-            let x = if c == '\u{a0}' { ' ' } else { c };
-            baja(x).into_iter().map(move |m| (m, i, i + c.len_utf8()))
-        })
-        .collect();
-    let (mut r, mut i) = (vec![], 0);
-    let borde = |k: Option<&(char, usize, usize)>| k.is_none_or(|k| !de_palabra(k.0));
-    while i + aguja.len() <= v.len() {
-        let suelta = !o.palabra || (borde(i.checked_sub(1).and_then(|k| v.get(k))) && borde(v.get(i + aguja.len())));
-        if suelta && aguja.iter().zip(&v[i..]).all(|(a, b)| *a == b.0) {
-            r.push((v[i].1, v[i + aguja.len() - 1].2));
-            i += aguja.len();
-        } else {
-            i += 1;
-        }
-    }
-    r
+    busqueda::Patron::nuevo(que, o).map(|p| p.hallar(t)).unwrap_or_default()
 }
