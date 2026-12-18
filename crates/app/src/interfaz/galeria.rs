@@ -42,7 +42,8 @@ impl App {
             Componente::Folio => Some(Tipo::Folio),
             Componente::Abaco => Some(Tipo::Abaco),
             Componente::Proyector => Some(Tipo::Proyector),
-            Componente::Oficina => None,
+            // No drawing templates yet: every kind, each to its own window.
+            Componente::Oficina | Componente::Trazo => None,
         };
         let actual = match self.vista() {
             Some(Vista::Hoja(_)) => Tipo::Abaco,
@@ -70,6 +71,7 @@ impl App {
             Componente::Abaco => Tipo::Abaco,
             Componente::Proyector => Tipo::Proyector,
             Componente::Oficina => return false,
+            Componente::Trazo => return true,
         };
         t != propio
     }

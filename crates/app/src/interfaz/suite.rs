@@ -49,13 +49,14 @@ impl App {
             Componente::Folio => self.nuevo_documento(),
             Componente::Abaco => self.nuevo_libro(),
             Componente::Proyector => self.nueva_presentacion(),
+            Componente::Trazo => self.nuevo_dibujo(),
             Componente::Oficina => {}
         }
     }
     /// Lo primero del menú de archivo.
     pub(super) fn opciones_nuevo(&self) -> Vec<barra::Opcion> {
         match self.suite.componente {
-            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Nueva presentación", "", Accion::Proyector(super::proyector::Op::NuevaPresentacion)), op("Abrir…", "Ctrl+O", Accion::Abrir)],
+            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Nueva presentación", "", Accion::Proyector(super::proyector::Op::NuevaPresentacion)), op("Nuevo dibujo", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Nuevo))), op("Abrir…", "Ctrl+O", Accion::Abrir)],
             c => vec![op(c.ficha().nuevo, "Ctrl+Mayús+N", Accion::NuevoPropio), op("Abrir…", "Ctrl+O", Accion::Abrir), op("Recientes", "›", Accion::MenuRecientes(false))],
         }
     }
@@ -70,6 +71,7 @@ impl App {
             Componente::Folio => "un texto",
             Componente::Abaco => "una hoja de cálculo",
             Componente::Proyector => "una presentación",
+            Componente::Trazo => "un dibujo",
         };
         let mut v = vec![("Abrir archivo", Accion::Abrir)];
         if c.ficha().crea {

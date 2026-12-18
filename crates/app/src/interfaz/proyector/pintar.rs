@@ -44,6 +44,7 @@ impl VistaLaminas {
         let mut o = vec![];
         self.capa(&mut o, t);
         self.insignias(&mut o, f, t);
+        self.capa_dibujo(&mut o, t);
         pintor.pintar(l, &o, e, 0., 0.);
         l.sacar_recorte();
     }
@@ -171,6 +172,15 @@ impl VistaLaminas {
             if !self.sel.contains(&fv.id) && !escribe {
                 continue;
             }
+            if fv.linea && !escribe {
+                // A line is taken by its ends.
+                for (px, py) in self.extremos_pantalla(fv) {
+                    let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
+                    o.push(Orden::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.acento });
+                    o.push(Orden::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
+                }
+                continue;
+            }
             let [x, y, w, h] = fv.caja;
             let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.a_pantalla(Some(fv), (p.0 + d.0, p.1 + d.1))).collect();
             let patron = if escribe { Patron::Rayas } else { Patron::Continuo };
@@ -250,7 +260,7 @@ impl VistaLaminas {
     }
     /// Handle to turn a shape, above its top side. Tables do not turn.
     pub(in crate::interfaz) fn asa_giro(&self, fv: &FormaVista) -> Option<(f32, f32)> {
-        if !fv.celdas.is_empty() || self.texto.is_some() {
+        if !fv.celdas.is_empty() || fv.linea || self.texto.is_some() {
             return None;
         }
         let [x, y, w, _] = fv.caja;

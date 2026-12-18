@@ -1381,3 +1381,72 @@ Diapositiva {} de {} · pantalla blanca	Slide {} of {} · white screen
 Diapositiva {} de {} · clic {} de {}	Slide {} of {} · click {} of {}
 Exportada la diapositiva {} a {}	Slide {} exported to {}
 No se ha exportado: {}	Not exported: {}
+# RustyDraw
+RustyDraw	RustyDraw
+Dibujo	Drawing
+Dibujos	Drawings
+Dibujo {}	Drawing {}
+Nuevo dibujo	New Drawing
+un dibujo	a drawing
+Hacer dibujos, esquemas y diagramas	Make drawings, sketches and diagrams
+Dibujo ODF	ODF Drawing
+Imagen PNG	PNG Image
+Imagen SVG	SVG Image
+Imagen PNG (esta página)	PNG Image (this page)
+Imagen SVG (esta página)	SVG Image (this page)
+Exportada la página {} a {}	Page {} exported to {}
+Exportar la página como PNG…	Export Page as PNG…
+Exportar la página como SVG…	Export Page as SVG…
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg	flat OpenDocument is not written: use Save As to choose .odt, .ods, .odp or .odg
+Página nueva	New Page
+Duplicar página	Duplicate Page
+Eliminar página	Delete Page
+Ver la página entera	Entire Page
+Elegir y mover (Esc)	Select and move (Esc)
+Conector: une dos formas y las sigue al moverlas	Connector: joins two shapes and follows them when they move
+Línea a mano alzada	Freeform Line
+Formas	Shapes
+Formas básicas	Basic Shapes
+Trazo	Style
+Estilo de la línea	Line Style
+Grosor de la línea	Line Width
+Puntas	Arrows
+Puntas de flecha	Arrowheads
+Sin puntas	No Arrows
+Flecha al final	Arrow at End
+Flecha al principio	Arrow at Start
+Flechas en los dos extremos	Arrows at Both Ends
+Flecha abierta al final	Open Arrow at End
+Flecha fina al final	Thin Arrow at End
+Círculo al final	Circle at End
+Rombo al final	Diamond at End
+Voltear horizontalmente	Flip Horizontally
+Voltear verticalmente	Flip Vertically
+Alinear	Align
+Alinear…	Align…
+Alinear y distribuir	Align and Distribute
+Alinear y distribuir…	Align and Distribute…
+Distribuir en horizontal	Distribute Horizontally
+Distribuir en vertical	Distribute Vertically
+Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear	Bring to front or send to back, group, rotate, flip and align
+Ajustar a la rejilla	Snap to Grid
+Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Snap to grid (and rotation, in 15 degree steps)
+Elige antes una forma	Select a shape first
+Para distribuir hacen falta tres formas o más	Distributing needs three shapes or more
+Triángulo	Triangle
+Triángulo rectángulo	Right Triangle
+Rombo	Diamond
+Paralelogramo	Parallelogram
+Trapecio	Trapezoid
+Pentágono	Pentagon
+Hexágono	Hexagon
+Octágono	Octagon
+Estrella	Star
+Flecha a la derecha	Right Arrow
+Flecha a la izquierda	Left Arrow
+Flecha arriba	Up Arrow
+Flecha abajo	Down Arrow
+Corazón	Heart
+Nube	Cloud
+Cubo	Cube
+Cilindro	Cylinder

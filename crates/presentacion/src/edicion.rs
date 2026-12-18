@@ -13,6 +13,9 @@ use ooxml::{resolver, Paquete, Relacion, Relaciones};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+mod trazo;
+pub use trazo::{Union, GUIONES, PUNTAS};
+
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {
     e.to_string()
@@ -660,6 +663,8 @@ impl Editor {
                 }
                 *Self::forma_mut(&mut x.0, *id)? = f;
             }
+            // Connectors glued to what moved follow it.
+            trazo::reconectar(&mut x.0);
             Ok(())
         })
     }
@@ -670,6 +675,7 @@ impl Editor {
             let quitadas = crate::animacion::ids_de(t, ids);
             t.hijos.retain(|h| !matches!(h, Hijo::E(f) if ids.contains(&f.id)));
             crate::animacion::podar(&mut x.0.raiz, &quitadas);
+            trazo::reconectar(&mut x.0);
             Ok(())
         })
     }

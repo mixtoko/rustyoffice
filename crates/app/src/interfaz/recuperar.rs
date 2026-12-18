@@ -43,6 +43,7 @@ fn ext_copia(p: &Pestana) -> String {
         Vista::Word(_) => "docx",
         Vista::Hoja(_) if p.editor.as_ref().is_some_and(|e| e.es_csv()) => "csv",
         Vista::Hoja(_) if matches!(e.as_str(), "xlsm" | "xltx" | "xltm") => &e,
+        Vista::Laminas(v) if v.es_dibujo() => "odg",
         Vista::Laminas(_) if matches!(e.as_str(), "pptm" | "potx" | "potm" | "ppsx" | "ppsm") => &e,
         Vista::Laminas(_) => "pptx",
         _ => "xlsx",
@@ -77,10 +78,12 @@ impl App {
             crate::componente::Componente::Folio => Some(crate::plantillas::Tipo::Folio),
             crate::componente::Componente::Abaco => Some(crate::plantillas::Tipo::Abaco),
             crate::componente::Componente::Proyector => Some(crate::plantillas::Tipo::Proyector),
-            crate::componente::Componente::Oficina => None,
+            crate::componente::Componente::Oficina | crate::componente::Componente::Trazo => None,
         };
+        // A drawing's copy is its PPTX tagged `odg`: only RustyDraw and the launcher offer it.
+        let dibujo = self.suite.componente == crate::componente::Componente::Trazo;
         let tipo = |e: &str| if e == "csv" { Some(crate::plantillas::Tipo::Abaco) } else { crate::plantillas::Tipo::de_ext(e) };
-        let h: Vec<Huerfana> = a.huerfanas().into_iter().filter(|h| propio.is_none() || tipo(&h.info.ext) == propio).collect();
+        let h: Vec<Huerfana> = a.huerfanas().into_iter().filter(|h| if dibujo { h.info.ext == "odg" } else { propio.is_none() || tipo(&h.info.ext) == propio }).collect();
         self.comun.recup.almacen = Some(a);
         if !h.is_empty() {
             self.comun.dialogo = Some(Dialogo::Recuperar(h));

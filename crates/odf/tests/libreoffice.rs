@@ -82,3 +82,80 @@ fn libreoffice_lee_lo_que_se_escribe() {
     assert_eq!(lineas(&txt[4]), a, "ida y vuelta");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Un ODG de dos páginas con texto, formas, una línea con flecha y un conector pegado a dos formas.
+fn dibujo_de_prueba() -> Vec<u8> {
+    use std::io::Write;
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3""#;
+    let estilos = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {ns}><office:styles><draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/></office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0cm" fo:margin-bottom="0cm" fo:margin-left="0cm" fo:margin-right="0cm" fo:page-width="29.7cm" fo:page-height="21cm" style:print-orientation="landscape"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Maestra" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#
+    );
+    let contenido = format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?><office:document-content {ns}><office:automatic-styles>
+<style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#ffcc00" draw:stroke="solid" svg:stroke-color="#000000"/></style:style>
+<style:style style:name="gr2" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#cc0000" svg:stroke-width="0.1cm" draw:marker-end="Arrow" draw:marker-end-width="0.4cm"/></style:style>
+</office:automatic-styles><office:body><office:drawing>
+<draw:page draw:name="Uno" draw:master-page-name="Maestra">
+<draw:rect draw:id="a" draw:style-name="gr1" svg:x="2cm" svg:y="2cm" svg:width="6cm" svg:height="3cm"><text:p>Primera pagina rectangulo</text:p></draw:rect>
+<draw:ellipse draw:id="b" draw:style-name="gr1" svg:x="14cm" svg:y="8cm" svg:width="5cm" svg:height="3cm"><text:p>Elipse giratoria</text:p></draw:ellipse>
+<draw:connector draw:style-name="gr2" draw:type="standard" draw:start-shape="a" draw:start-glue-point="2" draw:end-shape="b" draw:end-glue-point="3" svg:x1="5cm" svg:y1="5cm" svg:x2="14cm" svg:y2="9.5cm"/>
+<draw:line draw:style-name="gr2" svg:x1="2cm" svg:y1="15cm" svg:x2="12cm" svg:y2="17cm"/>
+</draw:page>
+<draw:page draw:name="Dos" draw:master-page-name="Maestra">
+<draw:polygon draw:style-name="gr1" svg:x="3cm" svg:y="3cm" svg:width="4cm" svg:height="4cm" svg:viewBox="0 0 4000 4000" draw:points="0,4000 2000,0 4000,4000"><text:p>Segunda pagina triangulo</text:p></draw:polygon>
+</draw:page>
+</office:drawing></office:body></office:document-content>"##
+    );
+    let manifiesto = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.graphics"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let o = zip::write::SimpleFileOptions::default();
+    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.graphics"[..]), ("content.xml", contenido.as_bytes()), ("styles.xml", estilos.as_bytes()), ("META-INF/manifest.xml", manifiesto.as_bytes())] {
+        w.start_file(n, o).unwrap();
+        w.write_all(b).unwrap();
+    }
+    w.finish().unwrap().into_inner()
+}
+
+/// LibreOffice Draw abre el ODG que se escribe (el de partida y el que sale de ida y vuelta por
+/// PPTX), con las dos páginas y su texto. Hay que pedirlo: `cargo test -p odf -- --ignored libreoffice`.
+#[test]
+#[ignore]
+fn libreoffice_abre_el_dibujo() {
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lo-dibujo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let origen = dibujo_de_prueba();
+    // El de LibreOffice como referencia y el que escribe `de_pptx_dibujo` tras pasar por PPTX.
+    let pptx = odf::laminas::a_pptx(&origen).unwrap();
+    let propio = odf::laminas::de_pptx_dibujo(&pptx.bytes).unwrap();
+    assert!(propio.avisos.is_empty(), "{:?}", propio.avisos);
+    let (a, b) = (dir.join("origen.odg"), dir.join("propio.odg"));
+    std::fs::write(&a, &origen).unwrap();
+    std::fs::write(&b, &propio.bytes).unwrap();
+    let pdfs = convertir(&dir, "pdf", &[&a, &b]);
+    let hay_pdftotext = Command::new("pdftotext").arg("-v").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok();
+    if !hay_pdftotext {
+        eprintln!("sin pdftotext: solo se comprueba que el PDF existe");
+    }
+    for (pdf, n) in pdfs.iter().zip(["origen", "propio"]) {
+        assert!(pdf.exists(), "{n}: LibreOffice no ha hecho el PDF");
+        if !hay_pdftotext {
+            continue;
+        }
+        let t = Command::new("pdftotext").arg(pdf).arg("-").output().unwrap();
+        let t = String::from_utf8_lossy(&t.stdout).to_string();
+        // El texto se parte en líneas según el ancho de la forma: se compara sin saltos.
+        let mut paginas: Vec<String> = t.split('\u{c}').map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
+        if paginas.last().is_some_and(|p| p.is_empty()) {
+            paginas.pop();
+        }
+        assert_eq!(paginas.len(), 2, "{n}: {t:?}");
+        assert!(paginas[0].contains("Primera pagina rectangulo") && paginas[0].contains("Elipse giratoria"), "{n}: {t:?}");
+        assert!(paginas[1].contains("Segunda pagina triangulo"), "{n}: {t:?}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

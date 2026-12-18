@@ -1,5 +1,5 @@
 //! More of the slide editor: zoom, the animation, layout and view menus, groups, rotation,
-//! table rows and columns, find and replace, and exporting a slide as PNG.
+//! table rows and columns, find and replace, and exporting a slide or page as PNG or SVG.
 use super::*;
 use presentacion::animacion::{Animo, EFECTOS};
 use presentacion::edicion::{Hallazgo, Tabla};
@@ -23,6 +23,8 @@ pub(in crate::interfaz) struct Extra {
     pub zoom: Option<f32>,
     /// Scroll of a zoomed slide, in screen points.
     pub desp: (f32, f32),
+    /// Scale that fits the slide in its area, from the last placing.
+    pub ajuste: f32,
     pub modo: Modo,
     pub hallazgos: Vec<Hallazgo>,
     pub cual: usize,
@@ -53,6 +55,25 @@ impl VistaLaminas {
             self.extra.desp = (0., 0.);
         }
     }
+    /// Zoom that keeps the point under the mouse (if it is over the slide) where it is.
+    pub(in crate::interfaz) fn poner_zoom_en(&mut self, z: f32, raton: (f32, f32)) {
+        let kfit = self.extra.ajuste;
+        if kfit <= 0. {
+            return self.poner_zoom(z);
+        }
+        // Several steps may come before the next paint: place the slide as it is now.
+        self.colocar(kfit);
+        let s = self.sitio;
+        self.poner_zoom(z);
+        let l = s.lienzo;
+        if self.extra.zoom.is_some() && dentro(l, raton.0, raton.1) {
+            let p = ((raton.0 - s.ox) / s.k.max(0.01), (raton.1 - s.oy) / s.k.max(0.01));
+            let k = kfit * self.zoom();
+            // `colocar` puts the slide at margin minus scroll: the scroll that leaves `p` there.
+            self.extra.desp = (l[0] + 20. - (raton.0 - p.0 * k), l[1] + 18. - (raton.1 - p.1 * k));
+        }
+        self.colocar(kfit);
+    }
     /// Scrolls a slide bigger than its area. Returns false if it fits.
     pub(in crate::interfaz) fn rodar_zoom(&mut self, dx: f32, dy: f32) -> bool {
         let (sw, sh) = self.medidas();
@@ -70,6 +91,7 @@ impl VistaLaminas {
     pub(super) fn colocar(&mut self, k: f32) {
         let (sw, sh) = self.medidas();
         let z = self.zoom();
+        self.extra.ajuste = k;
         let s = &mut self.sitio;
         s.k = (k * z).max(0.01);
         let l = s.lienzo;
@@ -159,9 +181,19 @@ impl App {
             Op::Desagrupar => {
                 self.en_laminas(|v, _| {
                     v.dejar_texto();
-                    let id = *v.sel.first().ok_or("elige un grupo")?;
-                    let ids = v.editor.as_mut().ok_or("no se puede editar")?.desagrupar(v.actual, id)?;
-                    v.sel = ids;
+                    if v.sel.is_empty() {
+                        return Err("elige un grupo".into());
+                    }
+                    let (i, grupos) = (v.actual, v.sel.clone());
+                    let mut sueltas = vec![];
+                    // Every selected group, as one step to undo.
+                    v.editor.as_mut().ok_or("no se puede editar")?.agrupar(|e| {
+                        for id in &grupos {
+                            sueltas.extend(e.desagrupar(i, *id)?);
+                        }
+                        Ok(())
+                    })?;
+                    v.sel = sueltas;
                     Ok(())
                 });
             }
@@ -389,27 +421,34 @@ impl App {
         }
     }
 
-    // ---------- PNG ----------
+    // ---------- PNG and SVG ----------
 
-    /// The save dialog for the slide in view as an image.
-    pub(super) fn pedir_png(&mut self) -> Option<Orden2> {
+    /// The save dialog for the slide or page in view as an image.
+    pub(super) fn pedir_imagen(&mut self, svg: bool) -> Option<Orden2> {
         let p = self.pestanas.get(self.actual)?;
         let Vista::Laminas(v) = &p.vista else { return None };
         let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
         let carpeta = p.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        Some(Orden2::GuardarComo { id: p.id, nombre: format!("{base}-{}.png", v.actual + 1), carpeta, pdf: false })
+        Some(Orden2::GuardarComo { id: p.id, nombre: format!("{base}-{}.{}", v.actual + 1, if svg { "svg" } else { "png" }), carpeta, pdf: false })
     }
-    /// Draws the slide in view and writes it, through a temporary file.
-    pub(in crate::interfaz) fn exportar_png(&mut self, ruta: PathBuf) -> Option<Orden2> {
+    /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
+    /// A copy: the document stays as it was.
+    pub(in crate::interfaz) fn exportar_imagen(&mut self, ruta: PathBuf) -> Option<Orden2> {
+        let svg = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
         let fuentes = &mut self.fuentes;
         let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return None };
-        let i = v.actual;
+        let (i, dibujo) = (v.actual, v.es_dibujo());
+        let nombre = ruta.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let (sw, sh) = v.medidas();
         let Some(p) = v.pagina(i, fuentes) else { return None };
-        let h = ((ANCHO_PNG as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
-        let m = Mapa::de(&p, ANCHO_PNG, h, 0xFFFFFF, &mut self.pintor);
-        match guardar_png(&m, &ruta) {
-            Ok(()) => self.anotar(trf!("Exportada la diapositiva {} a {}", i + 1, ruta.file_name().unwrap_or_default().to_string_lossy())),
+        let r = if svg {
+            ooxml::guardar_atomico(&ruta, super::svg::de_pagina(&p).as_bytes()).map_err(|e| e.to_string())
+        } else {
+            let h = ((ANCHO_PNG as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
+            guardar_png(&Mapa::de(&p, ANCHO_PNG, h, 0xFFFFFF, &mut self.pintor), &ruta)
+        };
+        match r {
+            Ok(()) => self.anotar(if dibujo { trf!("Exportada la página {} a {}", i + 1, nombre) } else { trf!("Exportada la diapositiva {} a {}", i + 1, nombre) }),
             Err(e) => self.anotar(trf!("No se ha exportado: {}", e)),
         }
         None

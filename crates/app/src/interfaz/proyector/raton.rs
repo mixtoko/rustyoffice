@@ -38,7 +38,8 @@ impl VistaLaminas {
         if self.sel.len() != 1 || self.texto.is_some() {
             return None;
         }
-        let f = self.forma(self.sel[0])?;
+        // Lines are moved by their ends, not by a box.
+        let f = self.forma(self.sel[0]).filter(|f| !f.linea)?;
         if self.asa_giro(f).is_some_and(|p| (p.0 - x).abs() <= 7. && (p.1 - y).abs() <= 7.) {
             return Some((f.id, ASA_GIRO));
         }
@@ -51,6 +52,12 @@ impl VistaLaminas {
         }
         if !dentro(self.sitio.lienzo, x, y) {
             return Cursor::Flecha;
+        }
+        if self.herramienta().is_some() {
+            return Cursor::Cruz;
+        }
+        if self.agarre_en(x, y).is_some() {
+            return Cursor::Cruz;
         }
         if let Some((_, a)) = self.asa_en(x, y) {
             return if a == ASA_GIRO { Cursor::Mano } else if a % 4 == 1 { Cursor::Alto } else if a % 4 == 3 { Cursor::Ancho } else { Cursor::Cruz };
@@ -97,6 +104,14 @@ impl VistaLaminas {
 }
 /// Si un punto cae en la forma, contando su giro.
 fn encima(f: &FormaVista, sx: f32, sy: f32, tol: f32) -> bool {
+    if f.linea {
+        // Near the segment, not anywhere in its box.
+        let [a, b] = super::trazo::extremos(f);
+        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+        let l2 = dx * dx + dy * dy;
+        let t = if l2 > 0. { (((sx - a.0) * dx + (sy - a.1) * dy) / l2).clamp(0., 1.) } else { 0. };
+        return (sx - a.0 - t * dx).hypot(sy - a.1 - t * dy) <= tol * 1.5;
+    }
     let (x, y) = if f.giro != 0. { girar((sx, sy), f, -f.giro) } else { (sx, sy) };
     let [a, b, w, h] = f.caja;
     let t = if f.linea { tol * 1.5 } else { tol };
@@ -255,6 +270,14 @@ impl App {
             }
             v.dejar_texto();
         }
+        if v.herramienta().is_some() {
+            self.pulsar_herramienta(sx, sy);
+            return None;
+        }
+        if let Some(g) = v.agarre_en(x, y) {
+            v.gesto = g;
+            return None;
+        }
         if let Some((id, asa)) = v.asa_en(x, y) {
             if asa == ASA_GIRO {
                 let g = v.forma(id).map_or(0., |f| f.giro);
@@ -319,11 +342,12 @@ impl App {
                 let d = if quieto { (0., 0.) } else { (sx - desde.0, sy - desde.1) };
                 // Con Mayús, solo en horizontal o en vertical.
                 let d = if mayus { if d.0.abs() > d.1.abs() { (d.0, 0.) } else { (0., d.1) } } else { d };
+                let d = v.ajustar_delta(v.sel.first().and_then(|id| v.forma(*id)).map(|f| f.caja), d);
                 v.gesto = Gesto::Mover { desde, d, mayus, escribir };
                 Cursor::Mano
             }
             Gesto::Tam { id, asa, caja0, desde, mayus, .. } => {
-                let caja = redimensionar(caja0, asa, (sx - desde.0, sy - desde.1), mayus);
+                let caja = v.ajustar_caja(redimensionar(caja0, asa, (sx - desde.0, sy - desde.1), mayus), asa);
                 v.gesto = Gesto::Tam { id, asa, caja0, caja, desde, mayus };
                 Cursor::Cruz
             }
@@ -351,9 +375,11 @@ impl App {
                     let (cx, cy) = (fx + fw / 2., fy + fh / 2.);
                     // Clockwise from straight up, as PowerPoint counts it.
                     let mut g = (sx - cx).atan2(cy - sy).to_degrees().rem_euclid(360.);
-                    let paso = if mayus { 15. } else { 1. };
+                    // Shift, or the grid of a drawing, turns in steps of 15 degrees.
+                    let quince = mayus || v.rejilla();
+                    let paso = if quince { 15. } else { 1. };
                     g = (g / paso).round() * paso;
-                    if !mayus {
+                    if !quince {
                         // Square angles hold a little.
                         let r = (g / 90.).round() * 90.;
                         if (g - r).abs() <= 3. {
@@ -365,6 +391,7 @@ impl App {
                 Cursor::Mano
             }
             Gesto::Nada => Cursor::Flecha,
+            Gesto::Crear { .. } | Gesto::Libre { .. } | Gesto::Extremo { .. } => self.arrastrar_dibujo(sx, sy),
         };
         (true, c)
     }
@@ -402,17 +429,18 @@ impl App {
                     Ok(())
                 });
             }
+            g @ (Gesto::Crear { .. } | Gesto::Libre { .. } | Gesto::Extremo { .. }) => self.soltar_dibujo(g),
             _ => {}
         }
         None
     }
-    pub(in crate::interfaz) fn rueda_laminas(&mut self, dy: f64) {
+    pub(in crate::interfaz) fn rueda_laminas(&mut self, dx: f64, dy: f64) {
         if self.rueda_modo(dy).is_some() {
             return;
         }
         let (x, y) = self.raton;
         let Some((v, _)) = self.vista_laminas() else { return };
-        if dentro(v.sitio.lienzo, x, y) && v.rodar_zoom(0., dy as f32) {
+        if dentro(v.sitio.lienzo, x, y) && v.rodar_zoom(dx as f32, dy as f32) {
             return;
         }
         if dentro(v.sitio.panel, x, y) {
