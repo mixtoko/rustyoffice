@@ -1,0 +1,295 @@
+//! The trees are read back with `accesskit_consumer`, the library the adapters use, so what is
+//! checked here is what Orca, NVDA or VoiceOver would get.
+use super::super::tests::Bench;
+use super::*;
+use accesskit_consumer::{NodeRef, Tree};
+
+fn tree(b: &mut Bench) -> Tree {
+    crate::a11y::set_on(true);
+    b.paint();
+    Tree::new(b.app.access_tree(), true)
+}
+fn find<'a>(n: NodeRef<'a>, f: &dyn Fn(&NodeRef) -> bool) -> Option<NodeRef<'a>> {
+    if f(&n) {
+        return Some(n);
+    }
+    n.children().find_map(|c| find(c, f))
+}
+fn every<'a>(n: NodeRef<'a>, v: &mut Vec<NodeRef<'a>>) {
+    v.push(n);
+    n.children().for_each(|c| every(c, v));
+}
+fn label(n: &NodeRef) -> String {
+    n.label().unwrap_or_default()
+}
+fn type_text(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        let k = if c == '\n' { Key::Enter } else { Key::Char(c.to_lowercase().next().unwrap_or(c)) };
+        b.app.key(k, Mods::default(), Some(&c.to_string()));
+    }
+    b.paint();
+}
+fn shift() -> Mods {
+    Mods { shift: true, ..Default::default() }
+}
+
+#[test]
+fn nothing_is_noted_while_no_reader_listens() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    crate::a11y::set_on(false);
+    b.paint();
+    assert_eq!(NOTES.with(|n| n.borrow().texts.len()), 0);
+    crate::a11y::set_on(true);
+    b.paint();
+    assert!(NOTES.with(|n| n.borrow().texts.len()) > 5);
+    crate::a11y::set_on(false);
+}
+
+#[test]
+fn window_bars_and_toggles() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    let t = tree(&mut b);
+    let s = t.state();
+    let root = s.root();
+    assert_eq!(root.role(), Role::Window);
+    assert!(label(&root).contains("RustyOffice") || !label(&root).is_empty());
+    let tabs = find(root, &|n| n.role() == Role::TabList).expect("tabs");
+    let tab = tabs.children().find(|n| n.role() == Role::Tab).expect("a tab");
+    assert!(tab.is_selected() == Some(true));
+    let file = find(root, &|n| n.role() == Role::Button && label(n) == "Archivo").expect("Archivo");
+    assert!(file.has_popup().is_some(), "it opens a menu");
+    assert_eq!(file.filtered_parent(&|_| accesskit_consumer::FilterResult::Include).map(|p| p.role()), Some(Role::Toolbar));
+    let bold = find(root, &|n| label(n).starts_with("Negrita")).expect("bold has its tooltip as name");
+    assert_eq!(bold.toggled(), Some(Toggled::False));
+    // The document has the focus, as editable text.
+    let f = s.focus().expect("focus");
+    assert_eq!(f.role(), Role::MultilineTextInput);
+}
+
+#[test]
+fn writer_lines_cursor_and_words() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    type_text(&mut b, "Hola mundo\nSegunda línea");
+    let t = tree(&mut b);
+    let s = t.state();
+    let doc = s.focus().expect("focus");
+    assert_eq!(doc.role(), Role::MultilineTextInput);
+    assert!(doc.supports_text_ranges());
+    let text = doc.document_range().text();
+    assert!(text.starts_with("Hola mundo\nSegunda línea"), "{text:?}");
+    // The cursor: at the end of the second line, nothing selected.
+    let sel = doc.data().text_selection().expect("cursor");
+    assert_eq!(sel.anchor, sel.focus);
+    let run = s.node_by_tree_local_id(sel.focus.node, TreeId::ROOT).expect("run");
+    assert_eq!(run.value().as_deref(), Some("Segunda línea\n"));
+    assert_eq!(sel.focus.character_index, "Segunda línea".chars().count());
+    let range = doc.document_range();
+    let start = range.start();
+    assert_eq!(start.inner_node().data().word_starts(), &[0, 5]);
+    // Paragraphs group the lines.
+    assert_eq!(doc.children().filter(|n| n.role() == Role::Paragraph).count(), 2);
+    // Moving the cursor moves the selection in the tree.
+    b.app.key(Key::Home, Mods::default(), None);
+    let t = tree(&mut b);
+    let sel = t.state().focus().unwrap().data().text_selection().unwrap();
+    assert_eq!(sel.focus.character_index, 0);
+    // Selecting a word.
+    b.app.key(Key::Right, shift(), None);
+    b.app.key(Key::Right, shift(), None);
+    let t = tree(&mut b);
+    let f = t.state().focus().unwrap();
+    assert_eq!(f.text_selection().unwrap().text(), "Se");
+}
+
+#[test]
+fn calc_announces_the_active_cell() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    type_text(&mut b, "=1+2\n");
+    b.app.key(Key::Up, Mods::default(), None);
+    let t = tree(&mut b);
+    let s = t.state();
+    let cell = s.focus().expect("focus");
+    assert_eq!(cell.role(), Role::Cell);
+    assert_eq!(label(&cell), "A1");
+    assert_eq!(cell.value().as_deref(), Some("3"));
+    assert!(cell.description().unwrap_or_default().contains("=1+2"));
+    let grid = cell.parent().expect("grid");
+    assert_eq!(grid.role(), Role::Grid);
+    assert!(!label(&grid).is_empty(), "the sheet name");
+    let before = cell.id();
+    b.app.key(Key::Right, Mods::default(), None);
+    let t = tree(&mut b);
+    let cell = t.state().focus().unwrap();
+    assert_eq!(label(&cell), "B1");
+    assert_ne!(cell.id(), before, "a new focus, which the reader announces");
+}
+
+#[test]
+fn impress_slide_and_shape() {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    let t = tree(&mut b);
+    let f = t.state().focus().expect("focus");
+    assert!(label(&f).starts_with("Diapositiva 1 de 1"), "{}", label(&f));
+    // Click the title placeholder: it is selected and named.
+    let r = b.app.slides().unwrap().access_slide().rect;
+    b.click(r[0] + r[2] / 2., r[1] + r[3] * 0.3);
+    let t = tree(&mut b);
+    let f = t.state().focus().expect("focus");
+    assert!(f.is_selected() == Some(true), "{:?} {}", f.role(), label(&f));
+    assert!(!label(&f).is_empty());
+    assert!(label(&f.parent().unwrap()).starts_with("Diapositiva 1 de 1"));
+}
+
+#[test]
+fn menus_from_the_keyboard() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    b.app.key(Key::F10, Mods::default(), None);
+    let t = tree(&mut b);
+    let s = t.state();
+    let f = s.focus().expect("focus");
+    assert!(matches!(f.role(), Role::MenuItem | Role::MenuItemCheckBox));
+    assert_eq!(f.parent().map(|p| p.role()), Some(Role::Menu));
+    let first = label(&f);
+    b.app.key(Key::Down, Mods::default(), None);
+    let t = tree(&mut b);
+    let f = t.state().focus().unwrap();
+    assert_ne!(label(&f), first);
+    // Entries tell their shortcut.
+    let mut v = vec![];
+    every(t.state().root(), &mut v);
+    assert!(v.iter().any(|n| n.data().keyboard_shortcut() == Some("Ctrl+S") || n.data().keyboard_shortcut() == Some("Ctrl+O")));
+    b.app.key(Key::Esc, Mods::default(), None);
+    let t = tree(&mut b);
+    assert_eq!(t.state().focus().unwrap().role(), Role::MultilineTextInput);
+}
+
+#[test]
+fn dialogs_fields_and_tab() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.make(Action::Dialog(dialog::Act::Open(dialog::Open::Format)));
+    let t = tree(&mut b);
+    let s = t.state();
+    let d = find(s.root(), &|n| n.role() == Role::Dialog).expect("dialog");
+    assert!(d.is_modal());
+    assert!(!label(&d).is_empty());
+    let f = s.focus().expect("focus");
+    assert!(f.is_descendant_of(&d), "the focus is in the dialog: {:?} {}", f.role(), label(&f));
+    let first = f.id();
+    b.app.key(Key::Tab, Mods::default(), None);
+    let t = tree(&mut b);
+    let f = t.state().focus().unwrap();
+    assert_ne!(f.id(), first, "Tab moves the focus");
+    let mut v = vec![];
+    every(t.state().root(), &mut v);
+    assert!(v.iter().any(|n| n.role() == Role::Button && label(n) == "Cancelar"));
+    b.app.key(Key::Esc, Mods::default(), None);
+    let t = tree(&mut b);
+    assert!(find(t.state().root(), &|n| n.role() == Role::Dialog).is_none());
+}
+
+#[test]
+fn passwords_are_never_told() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    type_text(&mut b, "x");
+    let Some(WindowCommand::SaveAs { id, .. }) = b.app.make(Action::Password(password::Op::SaveAs)) else { panic!("save as") };
+    let path = std::env::temp_dir().join(format!("oficina-a11y-{}.docx", std::process::id()));
+    b.app.handle_event(Event::Save(id, Some(path)));
+    assert!(b.app.dialog.is_some());
+    // A frame first, as the window always draws one: it lays out the dialog's fields.
+    b.paint();
+    type_text(&mut b, "secreto");
+    let t = tree(&mut b);
+    let mut v = vec![];
+    every(t.state().root(), &mut v);
+    let p: Vec<String> = v.iter().filter(|n| n.role() == Role::PasswordInput).map(|n| n.value().unwrap_or_default()).collect();
+    assert_eq!(p, ["•••••••", ""], "both fields, the first one typed in");
+    assert!(v.iter().all(|n| !n.value().unwrap_or_default().contains("secreto") && !label(n).contains("secreto")));
+    b.app.key(Key::Esc, Mods::default(), None);
+}
+
+#[test]
+fn f6_goes_round_the_bars() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    b.app.key(Key::F6, Mods::default(), None);
+    let t = tree(&mut b);
+    assert_eq!(t.state().focus().unwrap().role(), Role::Tab);
+    b.app.key(Key::F6, Mods::default(), None);
+    let t = tree(&mut b);
+    let f = t.state().focus().unwrap();
+    assert_eq!(label(&f), "Archivo");
+    // The keyboard's button is outlined in the picture.
+    assert!(matches!(b.app.access.pane, Some((Pane::Top, Action::FileMenu))));
+    b.app.key(Key::Right, Mods::default(), None);
+    let t = tree(&mut b);
+    assert_eq!(label(&t.state().focus().unwrap()), "Abrir");
+    b.app.key(Key::Left, Mods::default(), None);
+    b.app.key(Key::Enter, Mods::default(), None);
+    let t = tree(&mut b);
+    assert_eq!(t.state().focus().unwrap().parent().map(|p| p.role()), Some(Role::Menu));
+    b.app.key(Key::Esc, Mods::default(), None);
+    assert!(b.app.access.pane.is_some(), "back on its button");
+    b.app.key(Key::Esc, Mods::default(), None);
+    let t = tree(&mut b);
+    assert_eq!(t.state().focus().unwrap().role(), Role::MultilineTextInput);
+    // Shift+F6 goes backwards: the status bar first.
+    b.app.key(Key::F6, shift(), None);
+    assert!(matches!(b.app.access.pane, Some((Pane::Footer, _))), "{:?}", b.app.access.pane);
+    b.app.key(Key::F6, Mods { ctrl: true, ..Default::default() }, None);
+    assert!(b.app.access.pane.is_none());
+}
+
+#[test]
+fn context_menu_from_the_keyboard() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.key(Key::F10, shift(), None);
+    let t = tree(&mut b);
+    let f = t.state().focus().unwrap();
+    assert_eq!(f.parent().map(|p| p.role()), Some(Role::Menu));
+    b.key(Key::Esc, false);
+    b.app.key(Key::ContextMenu, Mods::default(), None);
+    assert!(b.app.menu.as_ref().is_some_and(|m| m.which.is_some()));
+}
+
+#[test]
+fn a_reader_can_press_buttons_and_hears_notices() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    type_text(&mut b, "texto");
+    b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+    let t = tree(&mut b);
+    let bold = find(t.state().root(), &|n| label(n).starts_with("Negrita")).unwrap().id();
+    let (node, _) = t.state().locate_node(bold).unwrap();
+    b.app.access_action(ActionRequest { action: Ax::Click, target_tree: TreeId::ROOT, target_node: node, data: None });
+    let t = tree(&mut b);
+    let bold = find(t.state().root(), &|n| label(n).starts_with("Negrita")).unwrap();
+    assert_eq!(bold.toggled(), Some(Toggled::True));
+    b.app.notify("Guardado");
+    let t = tree(&mut b);
+    let n = find(t.state().root(), &|n| n.role() == Role::Status && label(n) == "Guardado").expect("live status");
+    assert_eq!(n.live(), Live::Polite);
+}
+
+#[test]
+fn text_fields_take_values() {
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    type_text(&mut b, "uno dos uno");
+    b.app.key(Key::Char('f'), Mods { ctrl: true, ..Default::default() }, None);
+    let t = tree(&mut b);
+    let f = t.state().focus().expect("focus");
+    assert_eq!(f.role(), Role::SearchInput);
+    let (node, _) = t.state().locate_node(f.id()).unwrap();
+    b.app.access_action(ActionRequest { action: Ax::SetValue, target_tree: TreeId::ROOT, target_node: node, data: Some(ActionData::Value("uno".into())) });
+    let t = tree(&mut b);
+    assert_eq!(t.state().focus().unwrap().value().as_deref(), Some("uno"));
+}

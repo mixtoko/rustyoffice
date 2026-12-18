@@ -183,6 +183,7 @@ impl App {
         if over {
             self.help = Some((help(a), x, c[1] + c[3]));
         }
+        super::access::pressed(c, active);
         self.areas.push((c, a));
         c
     }
@@ -599,6 +600,7 @@ impl App {
         }
         o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
         o.push(Command::EndClip);
+        super::access::field(bbox, &c.text);
         DrawnField { bbox, dx, y0, step, size, face: face.clone() }
     }
     /// Position in the text under the mouse.
@@ -649,7 +651,7 @@ pub(crate) struct Appearance {
     pub can: (bool, bool),
 }
 
-fn help(a: Action) -> &'static str {
+pub(super) fn help(a: Action) -> &'static str {
     match a {
         Action::Undo => "Deshacer (Ctrl+Z)",
         Action::Redo => "Rehacer (Ctrl+Y)",
