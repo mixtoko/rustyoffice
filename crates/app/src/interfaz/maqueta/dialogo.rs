@@ -59,7 +59,8 @@ pub(super) fn elige_color(c: Option<u32>) -> Valor {
 /// The colour chosen in a list made by `elige_color`; `antes` if it is the one it had.
 pub(super) fn color_elegido(v: &Valor, antes: Option<u32>) -> Option<u32> {
     match v {
-        Valor::Elige(i, _) => COLORES.get(*i).map_or(antes, |x| x.1),
+        // The one it had, if not in the list, is written as #RRGGBB.
+        Valor::Elige(i, l) => COLORES.get(*i).map_or_else(|| l.get(*i).and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).or(antes), |x| x.1),
         _ => antes,
     }
 }
@@ -182,11 +183,14 @@ impl App {
                 Valor::Texto(k) | Valor::Lineas(k) => {
                     o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
                     o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
-                    let mut k = k.clone();
-                    if !foco {
-                        k.ancla = k.cur;
+                    if foco {
+                        let _ = self.pintar_campo(o, k, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, TAM, t.texto, t);
+                    } else {
+                        // Without the cursor: only the focused one has it.
+                        for (j, l) in k.texto.split('\n').take((c[3] / 20.).max(1.) as usize).enumerate() {
+                            self.recortado(o, l, c[0] + 6., c[1] + 14. + j as f32 * 20., c[2] - 12., TAM, t.texto);
+                        }
                     }
-                    let _ = self.pintar_campo(o, &k, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, TAM, t.texto, t);
                     self.zonas.push((c, Accion::Maq(Am::Foco(i as u8))));
                 }
                 Valor::Si(b) => {

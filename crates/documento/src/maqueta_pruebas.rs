@@ -187,12 +187,12 @@ fn objetos_tamano_ajuste_y_sitio() {
 fn formas_y_cuadros_nuevos() {
     let mut e = con(&p("texto"));
     let s = (en(&e, 0, 5), en(&e, 0, 5));
-    let f = FormaNueva { tipo: TipoForma::Redondeado, relleno: Some(0x00FF00), contorno: Some((1., 0)), texto: "dentro".into(), ancho: 120., alto: 60. };
+    let f = FormaNueva { tipo: TipoForma::Redondeado, relleno: Some(0x00FF00), contorno: Some((1., 0)), texto: "dentro".into(), ancho: 120., alto: 60., x: Some(100.), y: 10. };
     let s = e.insertar_forma(s, &f).unwrap();
     let o = objeto(&e, 0);
     assert!(matches!(&o.dibujo, Dibujo::Figura { geometria, fondo: Some(0x00FF00), .. } if &**geometria == "roundRect"));
     assert!(textos(&e).contains(&"dentro".to_string()));
-    let c = FormaNueva { tipo: TipoForma::Cuadro, relleno: Some(0xFFFFFF), contorno: Some((0.75, 0)), texto: "a\nb".into(), ancho: 100., alto: 50. };
+    let c = FormaNueva { tipo: TipoForma::Cuadro, relleno: Some(0xFFFFFF), contorno: Some((0.75, 0)), texto: "a\nb".into(), ancho: 100., alto: 50., x: None, y: 0. };
     e.insertar_forma(s, &c).unwrap();
     assert!(matches!(&objeto(&e, 1).dibujo, Dibujo::Caja { .. }));
     let id = e.objeto_en(Sitio { p: s.0.p, i: 5 }).unwrap();
@@ -242,7 +242,7 @@ fn objetos_borrar_mover_y_texto() {
     assert!(objetos(&e).is_empty());
     e.deshacer(false).unwrap();
     assert_eq!(objetos(&e).len(), 1);
-    let f = FormaNueva { tipo: TipoForma::Cuadro, relleno: None, contorno: None, texto: "a\nb".into(), ancho: 50., alto: 50. };
+    let f = FormaNueva { tipo: TipoForma::Cuadro, relleno: None, contorno: None, texto: "a\nb".into(), ancho: 50., alto: 50., x: None, y: 0. };
     e.insertar_forma(s, &f).unwrap();
     let c = e.objeto_en(en(&e, 0, 0)).unwrap();
     assert_eq!(e.texto_forma(c).as_deref(), Some("a\nb"));
