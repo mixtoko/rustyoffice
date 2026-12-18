@@ -1768,7 +1768,10 @@ impl App {
             }
             Some(Accion::Hoja(i)) => {
                 self.hacer(Accion::Hoja(i));
-                self.abrir_menu(x, y, vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja), raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
+                let mut v = vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja)];
+                self.opciones_hoja(i, &mut v);
+                v.extend([raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
+                self.abrir_menu(x, y, v);
             }
             None if dentro(self.contenido, x, y) => self.menu_contenido(x, y),
             _ => {}
