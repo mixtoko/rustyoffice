@@ -1,6 +1,6 @@
 //! ODT ↔ DOCX.
 //!
-//! Los dos formatos se leen a un modelo neutro (`modelo`) y se escriben desde él.
+//! Both formats are read into a neutral model (`modelo`) and written from it.
 mod docx_escribir;
 mod docx_leer;
 mod dom;
@@ -15,14 +15,14 @@ mod pruebas_pagina;
 use crate::{Convertido, Resultado};
 pub(crate) use odt_leer::{base64, extension};
 
-/// ODT (o su plantilla, o un `.fodt`) a DOCX, en memoria.
+/// ODT (or its template, or a `.fodt`) to DOCX, in memory.
 pub fn a_docx(odf: &[u8]) -> Resultado {
     let doc = odt_leer::leer(odf)?;
     let bytes = docx_escribir::escribir(&doc)?;
     Ok(Convertido { bytes, avisos: doc.avisos })
 }
 
-/// DOCX a ODT, en memoria. Se comprueba releyendo el resultado: si se perdiera texto, falla.
+/// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn de_docx(ooxml: &[u8]) -> Resultado {
     let doc = docx_leer::leer(ooxml)?;
     let bytes = odt_escribir::escribir(&doc)?;
@@ -33,7 +33,7 @@ pub fn de_docx(ooxml: &[u8]) -> Resultado {
     Ok(Convertido { bytes, avisos: doc.avisos })
 }
 
-/// Empaqueta las partes. `mimetype` va siempre la primera y sin comprimir, como pide ODF.
+/// Packs the parts. `mimetype` always goes first and uncompressed, as ODF requires.
 fn zip(partes: Vec<(String, Vec<u8>)>, comprimir: bool) -> Result<Vec<u8>, String> {
     use std::io::Write;
     use zip::write::SimpleFileOptions;
