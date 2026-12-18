@@ -549,10 +549,12 @@ impl App {
                 let foco = d.foco == id;
                 o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
                 o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
-                let campo = d.campos.get(&id).cloned().unwrap_or_default();
-                // Dots, one per character; the cursor keeps its place among them.
-                let puntos = |i: usize| campo.texto.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
-                let oculto = Campo { texto: "•".repeat(campo.texto.chars().count()), cur: puntos(campo.cur), ancla: puntos(campo.ancla) };
+                // Dots, one per character; the cursor keeps its place among them. The text is
+                // not copied: it is a password.
+                let oculto = d.campos.get(&id).map_or_else(Campo::default, |campo| {
+                    let puntos = |i: usize| campo.texto.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
+                    Campo { texto: "•".repeat(campo.texto.chars().count()), cur: puntos(campo.cur), ancla: puntos(campo.ancla) }
+                });
                 let caja = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
                 if foco {
                     let cara = self.fuentes.buscar("Carlito", false, false);

@@ -20,10 +20,14 @@
 | 7 | File > Save with Password... (Save As, then password and confirmation, as LibreOffice) | Done |
 | 8 | File > Remove Password (saves the file again in the clear) | Done |
 | 9 | Old OpenOffice 1.x/2.x ODF/SXW encryption (Blowfish-CFB, SHA-1 start key, PBKDF2 1024) | Done, tested with synthetic files only (no real sample at hand) |
-| 10 | No plain-text leaks: no recovery copies of protected documents, "View with LibreOffice" refused for them, passwords only in memory and wiped | Done |
+| 10 | No plain-text leaks: the protection lives in the tab and is cleared only by Remove Password, so a protected document is never saved in the clear (a format without encryption is an error); no recovery copies; "View with LibreOffice" refused; a copy as text, web page, CSV, PDF or image is asked about first; PDFs made for the viewer are deleted with the tab or on exit; passwords only in memory, in zeroized buffers | Done |
+| 10b | Hostile files: no clear entries next to encrypted ones in ODF, bounded PBKDF2/Argon2 work (one Argon2 key per file, at most 10 passes and 256 MiB), plain sizes reserved before inflating, no "stored entry" shortcut without a checksum | Done |
 | 11 | Legacy binaries with a password to open: `.doc`, `.xls`, `.ppt` (RC4, RC4 CryptoAPI, XOR obfuscation in `.xls`) | Missing: needs per-record decryption inside the `binario` readers (FILEPASS in BIFF8, the table stream of Word, CryptSession10Container in PowerPoint) |
 | 12 | "Password to modify" (ODF `loext:modify-passwd`/`modify-passwd`, OOXML `w:writeProtection`, `fileSharing`) | Missing: RustyOffice opens such files read-write without asking |
-| 13 | Encrypted recovery copies (LibreOffice encrypts its autorecovery copy with the document's key) | Missing: protected documents simply get no recovery copy |
+| 13 | Encrypted recovery copies and autosave (LibreOffice encrypts its autorecovery copy with the document's key) | Missing: protected documents get no recovery copy and are not autosaved |
+| 13b | Agile files without a `dataIntegrity` HMAC, and Standard encryption (which has none) | Agile without it opens with a warning; Standard opens silently, as in LibreOffice and Office |
+| 13c | Text the operating system or the allocator may keep: the dialog field reserves room so typing does not move it, but the clipboard, input methods and freed copies made by the text engine are outside RustyOffice's control | Partial |
+| 13d | A protected document merged by mail merge or exported from the print dialog to a chosen file | Not asked about: these produce new documents at a path the user chose |
 | 14 | Caching the decrypted package per tab | Missing: the first edit of an encrypted spreadsheet or document decrypts the file again (the same cost as opening it) |
 | 15 | OpenPGP-encrypted ODF (LibreOffice "Encrypt with GPG key"), Office extensible encryption and certificate key encryptors | Not planned (rare); reported as "uses an encryption RustyOffice does not know (...)" |
 | 16 | Interoperability with Microsoft Office itself | Unverified here: what RustyOffice writes opens in LibreOffice 26.8 and decrypts with msoffcrypto-tool (an independent implementation of Office's format); the `\x06DataSpaces` storage Office expects is written |

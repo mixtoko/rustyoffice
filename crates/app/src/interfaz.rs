@@ -181,6 +181,8 @@ pub struct Pestana {
     /// Document properties once edited (the engines do not keep them), and whether that
     /// edit is still unsaved.
     props: Option<Box<(ooxml::propiedades::Propiedades, bool)>>,
+    /// The document has a password: it is never saved in the clear (see `crate::encrypted`).
+    password: Option<crate::encrypted::Protection>,
 }
 type Sello = (std::time::SystemTime, u64);
 fn sello(p: &Path) -> Option<Sello> {
@@ -677,6 +679,7 @@ impl App {
             celda: None,
             pdf: false,
             props: None,
+            password: None,
         });
         self.elegir(self.pestanas.len() - 1);
         self.lanzar(id, ruta, cerrada);
@@ -748,7 +751,7 @@ impl App {
             return;
         }
         let p = self.pestanas.remove(i);
-        crate::encrypted::forget(&p.ruta);
+        self.password_closed(&p);
         self.olvidar_copia(p.id);
         p.cerrada.store(true, Relaxed);
         if let Some(c) = &p.conversion {
@@ -799,6 +802,7 @@ impl App {
                 let mut vistos = std::collections::HashSet::new();
                 self.pestanas[i].avisos = a.into_iter().filter(|x| vistos.insert(x.clone())).collect();
                 self.pestanas[i].leyendo = false;
+                self.password_read(i);
                 let p = &mut self.pestanas[i];
                 if let (Vista::Hoja(v), None) = (&mut p.vista, &p.editor) {
                     v.preparar_grafo = true;

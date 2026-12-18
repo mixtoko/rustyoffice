@@ -147,6 +147,9 @@ impl App {
         self.abrir_imprimir(super::imprimir::Modo::Imprimir);
     }
     pub(super) fn pdf_hecho(&mut self, id: u64, r: Result<(PathBuf, bool), String>, imprime: bool) {
+        if let (true, Ok((f, _))) = (imprime, &r) {
+            self.password_printed(id, f);
+        }
         let Some(p) = self.pestanas.iter_mut().find(|p| p.id == id) else { return };
         p.conversion = None;
         p.nota = Some(match r {
