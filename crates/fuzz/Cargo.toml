@@ -1,0 +1,20 @@
+[package]
+name="fuzz"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+publish=false
+description="Bounded randomized fuzzer for the parsers of untrusted files (stable Rust, no cargo-fuzz)"
+
+[dependencies]
+ooxml.workspace=true
+odf.workspace=true
+binary.workspace=true
+encryption.workspace=true
+spreadsheet.workspace=true
+document.workspace=true
+presentation.workspace=true
+layout.workspace=true
+render.workspace=true
+zip.workspace=true

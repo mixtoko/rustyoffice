@@ -592,6 +592,19 @@ pub fn encrypt(plain: &[u8], password: &str, scheme: Scheme) -> Result<Vec<u8>> 
     Ok(out)
 }
 
+/// Like `encrypt`, with `iterations` PBKDF2 rounds (per entry) or Argon2id `(passes, KiB,
+/// lanes)` (whole package) instead of LibreOffice's: cheap files for the fuzzer and the tests.
+/// Never for files a user keeps.
+#[doc(hidden)]
+pub fn encrypt_with_cost(plain: &[u8], password: &str, scheme: Scheme, iterations: u32, argon: (u32, u32, u32)) -> Result<Vec<u8>> {
+    let (out, key) = match scheme {
+        Scheme::PerEntry => encrypt_per_entry(plain, password, iterations)?,
+        Scheme::WholePackage => encrypt_whole(plain, password, argon)?,
+    };
+    verify(&out, password, key)?;
+    Ok(out)
+}
+
 fn verify(out: &[u8], password: &str, key: Secret) -> Result<()> {
     let keys = Keys { fixed: Some(key), ..Keys::new(password) };
     decrypt_with(out, &keys).map(|_| ()).map_err(|_| damaged("the encrypted package does not open"))

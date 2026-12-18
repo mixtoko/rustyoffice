@@ -244,6 +244,13 @@ pub fn encrypt(package: &[u8], password: &str) -> Result<Vec<u8>> {
     encrypt_with(package, password, SPIN)
 }
 
+/// Like `encrypt`, with `spin` rounds instead of Office's 100,000: cheap files for the fuzzer
+/// and the tests. Never for files a user keeps.
+#[doc(hidden)]
+pub fn encrypt_with_spin(package: &[u8], password: &str, spin: u32) -> Result<Vec<u8>> {
+    encrypt_with(package, password, spin)
+}
+
 fn encrypt_with(package: &[u8], password: &str, spin: u32) -> Result<Vec<u8>> {
     let hash = Hash::Sha512;
     let (key_bytes, block) = (32, 16);
