@@ -26,7 +26,7 @@ fn cada(m: u32) -> String {
     match m {
         0 => "Nunca".into(),
         1 => "Cada minuto".into(),
-        m => format!("Cada {m} minutos"),
+        m => trf!("Cada {} minutos", m),
     }
 }
 fn tam_texto(t: f32) -> String {

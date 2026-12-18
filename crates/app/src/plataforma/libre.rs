@@ -23,10 +23,6 @@ pub fn base_estado() -> Option<PathBuf> {
 pub fn base_cache() -> Option<PathBuf> {
     xdg("XDG_CACHE_HOME", ".cache")
 }
-/// The language comes from LANG and friends only.
-pub fn idioma() -> Option<String> {
-    None
-}
 /// The user's home, shown as `~`.
 pub fn casa() -> Option<PathBuf> {
     std::env::var_os("HOME").map(PathBuf::from).filter(|c| c.is_absolute() && c != Path::new("/"))
@@ -85,7 +81,7 @@ pub fn abrir_fuera(que: &std::ffi::OsStr) -> Result<(), String> {
         .stderr(Stdio::null())
         .process_group(0)
         .spawn()
-        .map_err(|e| format!("no se pudo abrir: {e}"))?;
+        .map_err(|e| trf!("no se pudo abrir: {}", e))?;
     std::thread::spawn(move || h.wait());
     Ok(())
 }

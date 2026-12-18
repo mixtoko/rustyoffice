@@ -121,10 +121,10 @@ impl App {
         let v = p.lista();
         let (campo, desde, faltan) = (p.campo.clone(), p.desde.min(v.len().saturating_sub(FILAS)), p.faltan);
         let todos = !v.is_empty() && v.iter().all(|i| p.opciones[*i].visible);
-        let ver: Vec<(Option<usize>, String, bool)> = std::iter::once((None, if campo.texto.is_empty() { "(Todos)".to_string() } else { "(Todo lo encontrado)".into() }, todos))
+        let ver: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::idioma::tr(if campo.texto.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), todos))
             .chain(v.iter().skip(desde).take(FILAS).map(|i| {
                 let x = &p.opciones[*i];
-                (Some(*i), if x.texto.is_empty() { "(Vacías)".into() } else { x.texto.replace('\n', " ") }, x.visible)
+                (Some(*i), if x.texto.is_empty() { crate::idioma::tr("(Vacías)").into() } else { x.texto.replace('\n', " ") }, x.visible)
             }))
             .collect();
         let alto = 8. + 2. * 26. + 8. + 34. + (FILAS + 1) as f32 * 22. + if faltan { 22. } else { 0. } + 40.;
@@ -159,7 +159,7 @@ impl App {
             }
             let q = [x + 10., y + 4., 14., 14.];
             self.pintar_marca(o, q, si, t);
-            self.recortado(o, &s, x + 32., y + 11., ANCHO - 48., TAM, t.texto);
+            self.recortado_crudo(o, &s, x + 32., y + 11., ANCHO - 48., TAM, t.texto);
             self.zonas.push((c, Accion::FiltroMarca(i)));
             y += 22.;
         }

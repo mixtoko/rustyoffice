@@ -70,7 +70,7 @@ pub fn convertir(archivo: &Path, base: &Path, cancelar: &AtomicBool) -> Result<P
 
 fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &AtomicBool, tiempo: Duration, macros: bool) -> Result<PathBuf, String> {
     static N: AtomicU32 = AtomicU32::new(0);
-    let e = |x: std::io::Error| format!("no se pudo preparar la conversión: {x}");
+    let e = |x: std::io::Error| trf!("no se pudo preparar la conversión: {}", x);
     // Un perfil solo admite una conversión a la vez.
     let _turno = TURNO.lock().unwrap_or_else(|e| e.into_inner());
     if cancelar.load(Relaxed) {
@@ -100,7 +100,7 @@ fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &Atomic
             .stderr(Stdio::null()),
     )
     .spawn()
-        .map_err(|e| format!("no se pudo iniciar LibreOffice: {e}"))?;
+        .map_err(|e| trf!("no se pudo iniciar LibreOffice: {}", e))?;
     let t = Instant::now();
     let fin = loop {
         match h.try_wait() {

@@ -132,10 +132,10 @@ pub fn fecha(cuando: u64, ahora: u64, desfase: impl Fn(i64) -> i64) -> String {
     let hora = format!("{}:{:02}", s / 3600, s % 3600 / 60);
     let (y, m, d) = civil(dc);
     match da - dc {
-        0 => format!("hoy, {hora}"),
-        1 => format!("ayer, {hora}"),
-        _ if civil(da).0 == y => format!("{d} {}", MESES[m as usize - 1]),
-        _ => format!("{d} {} {y}", MESES[m as usize - 1]),
+        0 => trf!("hoy, {}", hora),
+        1 => trf!("ayer, {}", hora),
+        _ if civil(da).0 == y => format!("{d} {}", crate::idioma::tr(MESES[m as usize - 1])),
+        _ => format!("{d} {} {y}", crate::idioma::tr(MESES[m as usize - 1])),
     }
 }
 pub fn fecha_local(cuando: u64) -> String {

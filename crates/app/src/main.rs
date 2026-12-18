@@ -1,6 +1,8 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
 // On Windows it is a window program: no console opens with it.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+#[macro_use]
+mod idioma;
 mod activar;
 mod ajustes;
 mod apoyo;
@@ -465,6 +467,7 @@ fn escuchar(p: instancia::Papel, em: Emisor) {
 fn main() {
     let inicio = std::time::Instant::now();
     plataforma::al_empezar();
+    let _ = presentacion::TRADUCIR.set(idioma::tr);
     let mut a = std::env::args_os();
     let programa = a.next().map(|s| plataforma::nombre_programa(&s)).unwrap_or_default();
     let a: Vec<OsString> = a.filter(|s| !plataforma::ajeno(s)).collect();
