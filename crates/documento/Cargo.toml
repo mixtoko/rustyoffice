@@ -4,5 +4,6 @@ version.workspace=true
 edition.workspace=true
 [dependencies]
 ooxml.workspace=true
+ecuaciones.workspace=true
 [dev-dependencies]
 zip.workspace=true

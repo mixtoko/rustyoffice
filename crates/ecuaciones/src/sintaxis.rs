@@ -170,6 +170,10 @@ const NARIOS: &[(&str, char)] = &[
     ("llint", '∯'),
     ("lllint", '∰'),
 ];
+/// Whether a word is a function name that is set upright (LibreOffice writes them as plain runs).
+pub fn es_funcion(t: &str) -> bool {
+    FUNCIONES.contains(&t) || matches!(t, "lim" | "max" | "min" | "det" | "sup" | "inf" | "arg" | "deg" | "gcd" | "mod" | "lim inf" | "lim sup")
+}
 pub const FUNCIONES: &[&str] = &[
     "sin", "cos", "tan", "cot", "sinh", "cosh", "tanh", "coth", "arcsin", "arccos", "arctan", "arccot", "arsinh", "arcosh", "artanh", "arcoth", "ln", "log", "exp", "sen", "tg", "lg",
 ];

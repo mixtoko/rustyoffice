@@ -77,6 +77,8 @@ struct Caja {
     simple: bool,
     /// Posición de los `&` de alineación.
     marcas: Vec<f32>,
+    /// Starts with an opening delimiter: no space after a function name.
+    abre: bool,
     ord: Vec<Orden>,
 }
 impl Caja {
@@ -212,6 +214,7 @@ impl M<'_> {
             acento: self.m.acento(g).map(|a| a * s),
             simple: true,
             marcas: vec![],
+            abre: false,
             ord: vec![Orden::Texto { x: 0., y: 0., tam, color: self.color, forma, giro: 0. }],
         }
     }
@@ -241,6 +244,7 @@ impl M<'_> {
             acento: ultimo.filter(|_| uno).and_then(|g| self.m.acento(g.id)).map(|a| a * s),
             simple: t.chars().count() == 1,
             marcas: vec![],
+            abre: false,
             ord: vec![Orden::Texto { x: 0., y: 0., tam, color: self.color, forma, giro: 0. }],
         }
     }
@@ -391,7 +395,7 @@ impl M<'_> {
                 Atomo::Pegado => pegado = true,
                 Atomo::Marca => r.marcas.push(r.w),
                 Atomo::Caja(c, b) => {
-                    if let Some(p) = ant.filter(|_| !std::mem::take(&mut pegado)) {
+                    if let Some(p) = ant.filter(|p| !std::mem::take(&mut pegado) && !(*p == Clase::Op && b.abre)) {
                         let s = espacio(p, c);
                         if s > 0 || s < 0 && e.grande() {
                             r.w += s.unsigned_abs() as f32 * mu;
@@ -433,6 +437,12 @@ impl M<'_> {
         if est.normal {
             let c = self.tirada(t, e);
             v.push(Atomo::Caja(Clase::Ord, c));
+            return;
+        }
+        // An upright function name is an operator: thin space before its argument.
+        if est.letra == Letra::Recta && crate::sintaxis::es_funcion(t) {
+            let c = self.tirada(t, e);
+            v.push(Atomo::Caja(Clase::Op, c));
             return;
         }
         let cs: Vec<char> = t.chars().collect();
@@ -819,6 +829,7 @@ impl M<'_> {
         }
         let z = signo(cierra, self);
         poner(&mut r, z, vacio);
+        r.abre = !abre.is_empty();
         r
     }
     fn matriz(&mut self, m: &[Vec<Fila>], e: Est) -> Caja {

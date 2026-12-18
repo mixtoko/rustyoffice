@@ -200,6 +200,10 @@ impl Lec {
                 _ => {}
             }
         }
+        // Function names without a style of their own are upright, as LibreOffice and Word show them.
+        if e.letra == Letra::Auto && !e.normal && crate::sintaxis::es_funcion(&t) {
+            e.letra = Letra::Recta;
+        }
         if !t.is_empty() {
             v.push(Elem::Texto(t, e));
         }
