@@ -25,6 +25,9 @@ struct Odp<'a, 'b> {
     zip: RefCell<&'a mut Zip<'b>>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
     ids: RefCell<HashMap<String, u32>>,
+    /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
+    /// that build a text paragraph by paragraph; one page at a time.
+    paras: RefCell<HashMap<String, (u32, u32)>>,
 }
 
 /// What the text inherits from its shape.
@@ -46,7 +49,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()) };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()) };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -198,14 +201,16 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 l.transition = Some(t);
             }
         }
-        let (animaciones, approx) = super::animations::from_odp(pg, &|s| o.id(s));
+        let master_def = p.masters.get(master).cloned().unwrap_or_default();
+        let mut shapes = vec![];
+        o.paras.borrow_mut().clear();
+        o.shapes(pg, Scope::Content, &mut p, &mut shapes, 0);
+        // After the shapes: effects can name their paragraphs.
+        let (animaciones, approx) = super::animations::from_odp(pg, &|s| o.id(s), &|s| o.paras.borrow().get(s).copied());
         l.animations = animaciones;
         if approx {
             p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
-        let master_def = p.masters.get(master).cloned().unwrap_or_default();
-        let mut shapes = vec![];
-        o.shapes(pg, Scope::Content, &mut p, &mut shapes, 0);
         resolve_links(&mut shapes);
         for f in &mut shapes {
             super::model::shrink(f, &master_def);
@@ -364,7 +369,35 @@ fn id_odf(e: &El) -> Option<&str> {
     e.attr("draw:id").or(e.attr("xml:id")).filter(|i| !i.is_empty())
 }
 
+/// Paragraphs of a shape's text in order, with their `xml:id` or `text:id` (nested shapes and
+/// tables are not its text).
+fn text_paragraphs<'e>(e: &'e El, o: &mut Vec<Option<&'e str>>, depth: usize) {
+    if depth > 12 || o.len() > 10_000 {
+        return;
+    }
+    for c in e.elems() {
+        match c.n.as_str() {
+            "text:p" | "text:h" => o.push(c.attr("xml:id").or(c.attr("text:id")).filter(|i| !i.is_empty())),
+            "draw:text-box" | "text:list" | "text:list-item" | "text:list-header" => text_paragraphs(c, o, depth + 1),
+            _ => {}
+        }
+    }
+}
+
 impl<'a, 'b> Odp<'a, 'b> {
+    /// Remembers the named paragraphs of a shape; such a shape gets a number if it had none.
+    fn paragraph_ids(&self, e: &El, f: &mut Shape) {
+        let mut v = vec![];
+        text_paragraphs(e, &mut v, 0);
+        let Some(first) = v.iter().flatten().next() else { return };
+        let id = *f.id.get_or_insert_with(|| self.id(&format!("\u{1}{first}")));
+        let mut m = self.paras.borrow_mut();
+        for (k, p) in v.iter().enumerate() {
+            if let Some(p) = p {
+                m.insert(p.to_string(), (id, k as u32));
+            }
+        }
+    }
     /// Number of an ODF id (the same for whoever defines it and whoever names it).
     fn id(&self, s: &str) -> u32 {
         let mut m = self.ids.borrow_mut();
@@ -608,6 +641,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push(("layer".into(), l.chars().take(200).collect()));
         }
         f.id = id_odf(e).map(|i| self.id(i));
+        self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
         f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
         f.fill = self.fill(&custom, "style:graphic-properties", p);

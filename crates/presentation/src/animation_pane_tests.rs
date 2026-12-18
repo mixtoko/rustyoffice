@@ -237,3 +237,24 @@ fn sample() {
     e.set_animation_timing(0, 4, 500, Some(1500)).unwrap();
     std::fs::write(out, e.bytes().unwrap()).unwrap();
 }
+
+/// Writes a presentation with a text built paragraph by paragraph and an effect started by a
+/// click on a button to `$SAMPLE_PPTX`, for checks with LibreOffice.
+#[test]
+#[ignore]
+fn sample_builds() {
+    let Ok(out) = std::env::var("SAMPLE_PPTX") else { return };
+    let mut e = crate::edit::Editor::blank();
+    let k = e.new_slide(Some(0), 1).unwrap();
+    let o = crate::edit::OutlineSlide { title: Some("Builds".into()), body: Some(vec![(0, "One".into()), (1, "One a".into()), (0, "Two".into())]) };
+    e.set_outline(k, &o, false).unwrap();
+    let body = e.outline_shapes(k).1.unwrap();
+    e.set_effect(k, &[body], Some((Effect::Fade, false))).unwrap();
+    e.set_text_build(k, 0, Some(1)).unwrap();
+    let star = e.insert_shape(k, 0, [500., 300., 80., 60.]).unwrap();
+    let button = e.insert_shape(k, 0, [500., 400., 80., 40.]).unwrap();
+    e.set_effect(k, &[star], Some((Effect::Zoom, false))).unwrap();
+    let n = e.animation_list(k).len();
+    e.set_animation_trigger(k, n - 1, Some(button)).unwrap();
+    std::fs::write(out, e.bytes().unwrap()).unwrap();
+}
