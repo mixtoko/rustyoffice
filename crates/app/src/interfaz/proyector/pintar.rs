@@ -448,6 +448,7 @@ impl App {
                     (c, a)
                 }
                 T(s, activo, a) => {
+                    let s = super::super::barra::letra_de_formato(s, a);
                     let w = (self.ancho(s, TAM, false) + 14.).max(26.);
                     let c = self.casilla(o, x, w, activo, a, t);
                     if matches!(a, Accion::Negrita | Accion::Cursiva) {
@@ -466,7 +467,11 @@ impl App {
                 L(s, w, a) => {
                     let c = self.casilla(o, x, w, false, a, t);
                     o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1. / self.e, t.linea));
-                    self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    if super::super::barra::de_documento(Some(a)) {
+                        self.recortado_crudo(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    } else {
+                        self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    }
                     let fx = x + w - 9.;
                     for (a0, b0) in [((fx - 3., m - 1.5), (fx, m + 1.5)), ((fx, m + 1.5), (fx + 3., m - 1.5))] {
                         o.push(Orden::Linea { x0: a0.0, y0: a0.1, x1: b0.0, y1: b0.1, grosor: 1.3, color: t.tenue, patron: Patron::Continuo });

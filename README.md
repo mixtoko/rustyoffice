@@ -34,10 +34,11 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 - Everything exports to PDF with searchable text, and prints through your PDF viewer.
 - **All three:** recovery copies of unsaved work (offered back after a crash) and optional autosave; templates (File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template); Tools > Preferences (your name, recovery interval, theme, spell checker language, units, default font).
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), duplex on the long or short edge, orientation, paper size, 1, 2 or 4 pages per sheet, and a live preview. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages or handouts with 3 or 6 slides per page. Without CUPS or printers, it opens the PDF in your viewer.
+- **Interface in English or Spanish:** it follows the system language (Spanish if it is Spanish, English otherwise). To choose, set `RUSTYOFFICE_LANG=en` or `es`, or add `idioma_interfaz=en` or `es` to `~/.config/rustyoffice/ajustes` (the preferences file). Document text is never translated.
 - **Export as PDF:** searchable text, with options for page range, lossless or JPEG images at 300 or 150 dpi, bookmarks from headings, sheets or slides, active links (web and table of contents jumps), comments as PDF notes, and title, author and subject.
 
 ## In progress
-An English interface, and Windows and macOS packages.
+Windows and macOS packages.
 
 ## Install (Linux, from source)
 You need a recent stable Rust toolchain.
