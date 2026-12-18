@@ -565,8 +565,15 @@ impl Section {
     }
 }
 
+/// Longest Excel code converted: Excel takes 255 characters, and some steps of the parser
+/// look ahead through the rest of the code (seconds for a megabyte-long one).
+const MAX_CODE: usize = 1024;
+
 /// Value kind of an Excel code (to choose the `office:value-type`).
 pub fn class(code: &str) -> Class {
+    if code.len() > MAX_CODE {
+        return Class::Number;
+    }
     let s = split(code);
     parse_section(s.first().map_or("", |s| s.as_str())).class()
 }
@@ -575,7 +582,8 @@ pub fn class(code: &str) -> Class {
 /// named `name`. `None` if it is the general one.
 pub fn to_odf(name: &str, code: &str) -> Option<String> {
     let code = code.trim();
-    if code.is_empty() || code.eq_ignore_ascii_case("general") {
+    // Longer than Excel allows: written as the general format.
+    if code.is_empty() || code.eq_ignore_ascii_case("general") || code.len() > MAX_CODE {
         return None;
     }
     let mut secs: Vec<Section> = split(code).iter().map(|s| parse_section(s)).collect();
@@ -760,6 +768,16 @@ mod tests {
         let m = "<number:currency-style style:name='NP0'><number:number number:decimal-places='2' number:min-integer-digits='1' number:grouping='true'/><number:text> </number:text><number:currency-symbol number:language='es' number:country='ES'>€</number:currency-symbol></number:currency-style>\
             <number:currency-style style:name='N'><style:text-properties fo:color='#ff0000'/><number:text>-</number:text><number:number number:decimal-places='2' number:min-integer-digits='1' number:grouping='true'/><number:text> </number:text><number:currency-symbol number:language='es' number:country='ES'>€</number:currency-symbol><style:map style:condition='value()&gt;=0' style:apply-style-name='NP0'/></number:currency-style>";
         assert_eq!(ida(m), "#,##0.00 [$€-C0A];[Red]-#,##0.00 [$€-C0A]");
+    }
+    /// Found by the fuzzer: a format code of a megabyte took seconds to convert.
+    #[test]
+    fn huge_codes_are_general() {
+        let code = "M0 0L1 1".repeat(125_000);
+        let t = std::time::Instant::now();
+        assert_eq!(to_odf("N", &code), None);
+        assert!(matches!(class(&code), Class::Number));
+        assert!(t.elapsed().as_secs_f64() < 0.5, "{:?}", t.elapsed());
+        assert!(to_odf("N", &"0".repeat(MAX_CODE)).is_some());
     }
     #[test]
     fn excel_to_odf_and_back() {
