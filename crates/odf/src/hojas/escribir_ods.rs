@@ -2125,54 +2125,88 @@ fn base_datos(i: usize, hoja: &str, r: (u32, u32, u32, u32), a: &Nodo) -> String
         "<table:database-range table:name=\"__Anonymous_Sheet_DB__{i}\" table:target-range-address=\"{}\" table:display-filter-buttons=\"true\"",
         escapado(&dir_rango(hoja, &r))
     );
-    let mut conds = String::new();
-    let mut n = 0;
+    // Each column is a list of alternatives (OR), each a list of conditions (AND).
+    let mut columnas: Vec<Vec<Vec<String>>> = vec![];
+    let cond = |k: u32, op: &str, v: &str, extra: &str| {
+        let numero = v.parse::<f64>().is_ok();
+        format!(
+            "<table:filter-condition table:field-number=\"{k}\" table:value=\"{}\" table:operator=\"{}\"{}{extra}",
+            escapado(v),
+            escapado(op),
+            if numero { " table:data-type=\"number\"" } else { "" }
+        )
+    };
     for c in a.todos("filterColumn") {
         let Some(k) = c.num::<u32>("colId") else { continue };
         if let Some(f) = c.hijo("filters") {
             let vals: Vec<&str> = f.todos("filter").filter_map(|x| x.atr("val")).collect();
-            if vals.is_empty() {
-                continue;
+            let blanco = matches!(f.atr("blank"), Some("1" | "true"));
+            // Blank cells go in the set as an empty value, as LibreOffice does.
+            if vals.is_empty() && blanco {
+                columnas.push(vec![vec![cond(k, "empty", "", "/>")]]);
+            } else if !vals.is_empty() {
+                let mut x = cond(k, "=", vals[0], ">");
+                for v in vals.iter().chain(blanco.then_some(&"")) {
+                    x.push_str(&format!("<table:filter-set-item table:value=\"{}\"/>", escapado(v)));
+                }
+                x.push_str("</table:filter-condition>");
+                columnas.push(vec![vec![x]]);
             }
-            conds.push_str(&format!("<table:filter-condition table:field-number=\"{k}\" table:value=\"{}\" table:operator=\"=\">", escapado(vals[0])));
-            for v in &vals {
-                conds.push_str(&format!("<table:filter-set-item table:value=\"{}\"/>", escapado(v)));
-            }
-            conds.push_str("</table:filter-condition>");
-            n += 1;
         } else if let Some(cf) = c.hijo("customFilters") {
+            let mut v = vec![];
             for x in cf.todos("customFilter") {
-                let v = x.atr("val").unwrap_or("");
+                let t = x.atr("val").unwrap_or("");
                 let (op, val) = match x.atr("operator").unwrap_or("equal") {
-                    "notEqual" if v.starts_with('*') && v.ends_with('*') && v.len() > 1 => ("!contains", v.trim_matches('*').to_string()),
-                    "equal" if v.starts_with('*') && v.ends_with('*') && v.len() > 1 => ("contains", v.trim_matches('*').to_string()),
-                    "equal" if v.ends_with('*') => ("begins", v.trim_end_matches('*').to_string()),
-                    "equal" if v.starts_with('*') => ("ends", v.trim_start_matches('*').to_string()),
-                    "equal" => ("=", v.to_string()),
-                    "notEqual" => ("!=", v.to_string()),
-                    "lessThan" => ("<", v.to_string()),
-                    "lessThanOrEqual" => ("<=", v.to_string()),
-                    "greaterThan" => (">", v.to_string()),
-                    "greaterThanOrEqual" => (">=", v.to_string()),
+                    "notEqual" if t.is_empty() => ("!empty", String::new()),
+                    "equal" if t.is_empty() => ("empty", String::new()),
+                    "notEqual" if t.starts_with('*') && t.ends_with('*') && t.len() > 1 => ("does-not-contain", t.trim_matches('*').to_string()),
+                    "equal" if t.starts_with('*') && t.ends_with('*') && t.len() > 1 => ("contains", t.trim_matches('*').to_string()),
+                    "notEqual" if t.ends_with('*') && !t[..t.len() - 1].contains(['*', '?']) => ("does-not-begin-with", t.trim_end_matches('*').to_string()),
+                    "notEqual" if t.starts_with('*') && !t[1..].contains(['*', '?']) => ("does-not-end-with", t.trim_start_matches('*').to_string()),
+                    "equal" if t.ends_with('*') => ("begins-with", t.trim_end_matches('*').to_string()),
+                    "equal" if t.starts_with('*') => ("ends-with", t.trim_start_matches('*').to_string()),
+                    "equal" => ("=", t.to_string()),
+                    "notEqual" => ("!=", t.to_string()),
+                    "lessThan" => ("<", t.to_string()),
+                    "lessThanOrEqual" => ("<=", t.to_string()),
+                    "greaterThan" => (">", t.to_string()),
+                    "greaterThanOrEqual" => (">=", t.to_string()),
                     _ => continue,
                 };
-                let numero = val.parse::<f64>().is_ok();
-                conds.push_str(&format!(
-                    "<table:filter-condition table:field-number=\"{k}\" table:value=\"{}\" table:operator=\"{}\"{}/>",
-                    escapado(&val),
-                    escapado(op),
-                    if numero { " table:data-type=\"number\"" } else { "" }
-                ));
-                n += 1;
+                v.push(cond(k, op, &val, "/>"));
+            }
+            match (v.len(), matches!(cf.atr("and"), Some("1" | "true"))) {
+                (0, _) => {}
+                (_, true) | (1, _) => columnas.push(vec![v]),
+                _ => columnas.push(v.into_iter().map(|x| vec![x]).collect()),
+            }
+        } else if let Some(t) = c.hijo("top10") {
+            let op = match (matches!(t.atr("top"), Some("0" | "false")), matches!(t.atr("percent"), Some("1" | "true"))) {
+                (false, false) => "top values",
+                (true, false) => "bottom values",
+                (false, true) => "top percent",
+                (true, true) => "bottom percent",
+            };
+            if let Some(n) = t.atr("val") {
+                columnas.push(vec![vec![cond(k, op, n, "/>")]]);
             }
         }
     }
-    if n == 0 {
+    if columnas.is_empty() {
         o.push_str("/>");
         return o;
     }
-    let y = if n > 1 { ("<table:filter-and>", "</table:filter-and>") } else { ("", "") };
-    o.push_str(&format!("><table:filter>{}{conds}{}</table:filter></table:database-range>", y.0, y.1));
+    // AND across columns, as OR of ANDs (ODF has no other way to put an OR inside).
+    let mut ramas: Vec<Vec<String>> = vec![vec![]];
+    for c in &columnas {
+        ramas = ramas.iter().flat_map(|r| c.iter().map(move |a| r.iter().chain(a).cloned().collect())).take(64).collect();
+    }
+    let y = |r: &[String]| if r.len() > 1 { format!("<table:filter-and>{}</table:filter-and>", r.concat()) } else { r.concat() };
+    let f = match ramas.as_slice() {
+        [una] => y(una),
+        _ => format!("<table:filter-or>{}</table:filter-or>", ramas.iter().map(|r| y(r)).collect::<String>()),
+    };
+    o.push_str(&format!("><table:filter>{f}</table:filter></table:database-range>"));
     o
 }
 

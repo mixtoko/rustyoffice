@@ -2526,32 +2526,67 @@ fn condicion_xml(v: &str, primera: &str) -> Option<(String, String)> {
 }
 
 /// `table:filter` de una base de datos a columnas de `autoFilter`.
+///
+/// The filter is a tree of `filter-and` and `filter-or`; Excel has AND across columns and, in
+/// one column, a list of values, two conditions joined by AND or OR, or the top N. The tree
+/// is flattened to OR of ANDs: what every branch has is ANDed, and if the branches differ by
+/// one condition each on the same column, that column is an OR.
 fn filtro_xml(f: &Nodo, c0: u32) -> String {
-    let mut conds = vec![];
-    f.recorrer(&mut |n| {
-        if n.es("filter-condition") {
-            conds.push(n);
-        }
-    });
-    let mut por_col: Vec<(u32, Vec<&Nodo>)> = vec![];
-    for c in conds {
-        let Some(k) = c.num::<u32>("field-number") else { continue };
-        match por_col.iter_mut().find(|x| x.0 == k) {
-            Some(x) => x.1.push(c),
-            None => por_col.push((k, vec![c])),
+    let _ = c0;
+    let ramas = ramas(f, 0);
+    let clave = |c: &Nodo| ["operator", "value", "data-type"].iter().map(|k| c.atr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.todos("filter-set-item").filter_map(|i| i.atr("value")).collect::<Vec<_>>().join("\u{1}");
+    // What each branch has of each column, and the different ones per column.
+    let mut cols: Vec<u32> = ramas.iter().flatten().filter_map(|c| c.num::<u32>("field-number")).collect();
+    cols.sort_unstable();
+    cols.dedup();
+    let partes: Vec<Vec<(Vec<String>, Vec<&Nodo>)>> = cols
+        .iter()
+        .map(|k| {
+            let mut v: Vec<(Vec<String>, Vec<&Nodo>)> = vec![];
+            for r in &ramas {
+                let cs: Vec<&Nodo> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
+                let mut ks: Vec<String> = cs.iter().map(|c| clave(c)).collect();
+                ks.sort();
+                if !v.iter().any(|x| x.0 == ks) {
+                    v.push((ks, cs));
+                }
+            }
+            v
+        })
+        .collect();
+    // The tree is AND across columns when the branches are every combination of them.
+    let producto = partes.iter().try_fold(1usize, |n, p| n.checked_mul(p.len()));
+    let mut por_col: Vec<(u32, bool, Vec<&Nodo>)> = vec![];
+    for (k, p) in cols.iter().zip(&partes) {
+        match p.as_slice() {
+            [una] => por_col.push((*k, true, una.1.clone())),
+            v if producto == Some(ramas.len()) && v.iter().all(|x| x.1.len() == 1) => por_col.push((*k, false, v.iter().map(|x| x.1[0]).collect())),
+            // Not something Excel can say: all its conditions ANDed, as before.
+            v => {
+                let mut todas: Vec<&Nodo> = vec![];
+                for c in v.iter().flat_map(|x| x.1.iter().copied()) {
+                    if !todas.iter().any(|x| clave(x) == clave(c)) {
+                        todas.push(c);
+                    }
+                }
+                por_col.push((*k, true, todas));
+            }
         }
     }
-    let _ = c0;
     let mut o = String::new();
-    for (k, cs) in por_col {
+    for (k, y, cs) in por_col {
         let op = cs[0].atr("operator").unwrap_or("=");
         let conjunto: Vec<&str> = cs[0].todos("filter-set-item").filter_map(|i| i.atr("value")).collect();
-        if op == "=" && (!conjunto.is_empty() || cs.len() > 1) {
+        let vacio = |c: &&Nodo| c.atr("operator") == Some("empty");
+        // A list of values: a set, or equal conditions joined by OR.
+        let lista = !conjunto.is_empty() || (cs.len() > 1 && !y && cs.iter().all(|c| matches!(c.atr("operator").unwrap_or("="), "=" | "empty") && !c.atr("value").unwrap_or("").contains(['*', '?'])));
+        if op == "=" && lista || (cs.len() > 1 && !y && cs.iter().any(vacio) && lista) {
             let mut vals: Vec<&str> = conjunto;
             if vals.is_empty() {
-                vals = cs.iter().filter_map(|c| c.atr("value")).collect();
+                vals = cs.iter().filter(|c| !vacio(c)).filter_map(|c| c.atr("value")).collect();
             }
-            o.push_str(&format!("<filterColumn colId=\"{k}\"><filters>"));
+            let blanco = if cs.iter().any(vacio) || vals.contains(&"") { " blank=\"1\"" } else { "" };
+            o.push_str(&format!("<filterColumn colId=\"{k}\"><filters{blanco}>"));
             for v in vals {
                 if v.is_empty() {
                     continue;
@@ -2560,6 +2595,20 @@ fn filtro_xml(f: &Nodo, c0: u32) -> String {
             }
             o.push_str("</filters></filterColumn>");
             continue;
+        }
+        if cs.len() == 1 {
+            let n = cs[0].atr("value").and_then(|v| v.trim().parse::<f64>().ok()).filter(|n| *n > 0.);
+            let top = match op.to_ascii_lowercase().as_str() {
+                "top values" => Some(""),
+                "bottom values" => Some(" top=\"0\""),
+                "top percent" => Some(" percent=\"1\""),
+                "bottom percent" => Some(" top=\"0\" percent=\"1\""),
+                _ => None,
+            };
+            if let (Some(t), Some(n)) = (top, n) {
+                o.push_str(&format!("<filterColumn colId=\"{k}\"><top10{t} val=\"{n}\"/></filterColumn>"));
+                continue;
+            }
         }
         let mut cf = String::new();
         for c in cs.iter().take(2) {
@@ -2571,22 +2620,52 @@ fn filtro_xml(f: &Nodo, c0: u32) -> String {
                 ">" => ("greaterThan", v.to_string()),
                 "<=" => ("lessThanOrEqual", v.to_string()),
                 ">=" => ("greaterThanOrEqual", v.to_string()),
+                // ODF's names, and the short ones older versions of this program wrote.
                 "contains" => ("equal", format!("*{v}*")),
-                "!contains" => ("notEqual", format!("*{v}*")),
-                "begins" => ("equal", format!("{v}*")),
-                "!begins" => ("notEqual", format!("{v}*")),
-                "ends" => ("equal", format!("*{v}")),
-                "!ends" => ("notEqual", format!("*{v}")),
+                "does-not-contain" | "!contains" => ("notEqual", format!("*{v}*")),
+                "begins-with" | "begins" => ("equal", format!("{v}*")),
+                "does-not-begin-with" | "!begins" => ("notEqual", format!("{v}*")),
+                "ends-with" | "ends" => ("equal", format!("*{v}")),
+                "does-not-end-with" | "!ends" => ("notEqual", format!("*{v}")),
+                "empty" => ("equal", String::new()),
+                "!empty" => ("notEqual", String::new()),
                 _ => continue,
             };
             cf.push_str(&format!("<customFilter operator=\"{op}\" val=\"{}\"/>", escapado(&val)));
         }
         if !cf.is_empty() {
-            let y = if cs.len() > 1 { " and=\"1\"" } else { "" };
+            let y = if cs.len() > 1 && y { " and=\"1\"" } else { "" };
             o.push_str(&format!("<filterColumn colId=\"{k}\"><customFilters{y}>{cf}</customFilters></filterColumn>"));
         }
     }
     o
+}
+
+/// A filter tree as OR of ANDs of conditions. Bounded: past 64 branches, it stops expanding.
+fn ramas(n: &Nodo, prof: u32) -> Vec<Vec<&Nodo>> {
+    const MAX: usize = 64;
+    if n.es("filter-condition") {
+        return vec![vec![n]];
+    }
+    if prof > 16 {
+        return vec![];
+    }
+    let hijos = n.hijos.iter().filter(|h| h.es("filter-condition") || h.es("filter-and") || h.es("filter-or"));
+    if n.es("filter-or") {
+        let mut v: Vec<Vec<&Nodo>> = hijos.flat_map(|h| ramas(h, prof + 1)).collect();
+        v.truncate(MAX);
+        return v;
+    }
+    // `filter` and `filter-and`.
+    let mut v: Vec<Vec<&Nodo>> = vec![vec![]];
+    for h in hijos {
+        let r = ramas(h, prof + 1);
+        if r.is_empty() {
+            continue;
+        }
+        v = v.iter().flat_map(|a| r.iter().map(move |b| a.iter().chain(b).copied().collect())).take(MAX).collect();
+    }
+    v
 }
 
 /// Validación de ODF a `dataValidation`.
