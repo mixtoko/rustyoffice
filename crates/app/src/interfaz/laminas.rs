@@ -1,22 +1,38 @@
-//! Presentaciones a pantalla completa, con las transiciones mezclando dos imágenes ya dibujadas.
+//! Full-screen slideshow. Transitions and fade-in entrances blend two already drawn images.
 use super::proyector::{Mapa, VistaLaminas};
 use super::*;
+use presentacion::animacion::Pasos;
 use presentacion::transicion::{Dir, Tipo, Transicion};
+use std::collections::HashMap;
 use std::time::Instant;
+
+/// Length of a fade-in entrance.
+const FUNDIDO_MS: u32 = 500;
 
 /// Presentación en marcha.
 pub(super) struct Pase {
     pestana: u64,
     /// Las que se enseñan, sin las ocultas.
     orden: Vec<usize>,
-    i: usize,
-    /// Transición en curso: de qué posición del orden viene.
+    pub(super) i: usize,
+    /// Click steps already shown on the current slide.
+    pub(super) clic: usize,
+    /// Entrance animations of the last slide that had them, with each shape's order range.
+    anim: Option<Anim>,
     paso: Option<Paso>,
 }
+struct Anim {
+    k: usize,
+    pagina: Pagina,
+    rangos: HashMap<u32, (usize, usize)>,
+    pasos: Pasos,
+}
+/// A blend in progress: from (slide, clicks shown) to (slide, clicks shown); `None` is black.
 struct Paso {
-    de: usize,
+    de: Option<(usize, usize)>,
+    a: (usize, usize),
     t: Transicion,
-    /// Las dos imágenes y cuándo empezó, al pintar la primera vez.
+    /// Both images and the start time, made on the first paint.
     mapas: Option<(Mapa, Mapa, Instant)>,
 }
 
@@ -41,6 +57,10 @@ impl App {
     }
     /// Empieza por la primera o por la que se ve.
     pub(super) fn presentar(&mut self, desde_aqui: bool) -> Option<Orden2> {
+        // Entrance animations need the slide trees; without them the show still runs.
+        if self.es_presentacion() {
+            let _ = self.preparar_laminas();
+        }
         let p = self.pestanas.get_mut(self.actual)?;
         let (id, leyendo) = (p.id, p.leyendo);
         let Vista::Laminas(v) = &mut p.vista else { return None };
@@ -54,7 +74,7 @@ impl App {
         }
         let i = if desde_aqui { orden.iter().position(|i| *i >= v.actual).unwrap_or(0) } else { 0 };
         (self.menu, self.destino, self.ayuda) = (None, None, None);
-        self.pase = Some(Pase { pestana: id, orden, i, paso: None });
+        self.pase = Some(Pase { pestana: id, orden, i, clic: 0, anim: None, paso: None });
         Some(Orden2::Completa(true))
     }
     pub(super) fn acabar_pase(&mut self) -> Option<Orden2> {
@@ -72,22 +92,74 @@ impl App {
             _ => None,
         }
     }
+    /// Number of click steps of slide `k`, reading its animations if needed.
+    pub(super) fn pasos_pase(&mut self, k: usize) -> usize {
+        if let Some(a) = self.pase.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k) {
+            return a.pasos.len();
+        }
+        let id = match self.pase.as_ref() {
+            Some(p) => p.pestana,
+            None => return 0,
+        };
+        let f = &mut self.fuentes;
+        let Some(Vista::Laminas(v)) = self.pestanas.iter_mut().find(|x| x.id == id).map(|p| &mut p.vista) else { return 0 };
+        let Some(e) = v.editor.as_mut() else { return 0 };
+        let pasos = e.entradas(k);
+        if pasos.is_empty() {
+            return 0;
+        }
+        let Ok((pagina, formas)) = e.dibujar(k, f) else { return 0 };
+        let rangos = formas.iter().map(|f| (f.id, f.ordenes)).collect();
+        let n = pasos.len();
+        if let Some(p) = self.pase.as_mut() {
+            p.anim = Some(Anim { k, pagina, rangos, pasos });
+        }
+        n
+    }
     pub(super) fn mover_pase(&mut self, d: i32) -> Option<Orden2> {
         let p = self.pase.as_ref()?;
-        let n = p.i as i64 + d as i64;
+        let (i, clic) = (p.i, p.clic);
+        let actual = p.orden.get(i).copied();
+        if let Some(k) = actual {
+            let n = self.pasos_pase(k);
+            let p = self.pase.as_mut()?;
+            if d > 0 && clic < n {
+                // Next entrance on the same slide.
+                let fundido = p.anim.as_ref().is_some_and(|a| a.pasos[clic].iter().any(|x| x.1));
+                p.clic += 1;
+                let t = Transicion { tipo: Tipo::Desvanecer, dir: Dir::Izq, ms: FUNDIDO_MS };
+                p.paso = fundido.then_some(Paso { de: Some((k, clic)), a: (k, clic + 1), t, mapas: None });
+                return None;
+            }
+            if d < 0 && clic > 0 {
+                (p.clic, p.paso) = (clic - 1, None);
+                return None;
+            }
+        }
+        let p = self.pase.as_ref()?;
+        let n = i as i64 + d as i64;
         // Tras la última hay una pantalla en negro, y después se sale.
         if n > p.orden.len() as i64 {
             return self.acabar_pase();
         }
-        let (de, a) = (p.i, n.max(0) as usize);
+        let a = n.max(0) as usize;
         // Solo al avanzar, como en PowerPoint.
         let t = match p.orden.get(a).copied() {
-            Some(k) if d > 0 && de < p.orden.len() => self.vista_pase().map(|v| v.transicion(k)),
+            Some(k) if d > 0 && i < p.orden.len() => self.vista_pase().map(|v| v.transicion(k)),
             _ => None,
         };
+        // Going back shows the previous slide complete.
+        let clic_a = match self.pase.as_ref()?.orden.get(a).copied() {
+            Some(k) if d < 0 => self.pasos_pase(k),
+            _ => 0,
+        };
         let p = self.pase.as_mut()?;
-        p.i = a;
-        p.paso = t.filter(|t| t.tipo != Tipo::Ninguna && t.ms > 0).map(|t| Paso { de, t, mapas: None });
+        let de = actual.map(|k| (k, clic));
+        (p.i, p.clic) = (a, clic_a);
+        p.paso = match p.orden.get(a) {
+            Some(&k) => t.filter(|t| t.tipo != Tipo::Ninguna && t.ms > 0).map(|t| Paso { de, a: (k, 0), t, mapas: None }),
+            None => None,
+        };
         None
     }
     pub(super) fn tecla_pase(&mut self, k: Tecla) -> Option<Orden2> {
@@ -97,22 +169,33 @@ impl App {
             Tecla::Izq | Tecla::Arr | Tecla::RePag | Tecla::Borrar | Tecla::Letra('p') => return self.mover_pase(-1),
             Tecla::Inicio => {
                 let p = self.pase.as_mut()?;
-                (p.i, p.paso) = (0, None);
+                (p.i, p.clic, p.paso) = (0, 0, None);
             }
             Tecla::Fin => {
                 let p = self.pase.as_mut()?;
-                (p.i, p.paso) = (p.orden.len() - 1, None);
+                (p.i, p.clic, p.paso) = (p.orden.len() - 1, 0, None);
             }
             _ => {}
         }
         None
     }
-    /// Una diapositiva del pase dibujada a pantalla completa.
-    fn mapa_pase(&mut self, k: usize, w: usize, h: usize) -> Option<Mapa> {
+    /// Slide `k` with `clic` entrance steps shown: shapes still to come are left out.
+    pub(super) fn pagina_pase(&mut self, k: usize, clic: usize) -> Option<Arc<Pagina>> {
+        let animada = self.pase.as_ref().and_then(|p| p.anim.as_ref()).is_some_and(|a| a.k == k);
+        if animada {
+            let a = self.pase.as_ref()?.anim.as_ref()?;
+            let fuera: Vec<(usize, usize)> = a.pasos.iter().skip(clic).flatten().filter_map(|(id, _)| a.rangos.get(id).copied()).collect();
+            let ordenes = a.pagina.ordenes.iter().enumerate().filter(|(n, _)| !fuera.iter().any(|r| r.0 <= *n && *n < r.1)).map(|x| x.1.clone()).collect();
+            return Some(Arc::new(Pagina { ancho: a.pagina.ancho, alto: a.pagina.alto, ordenes, ..Default::default() }));
+        }
         let id = self.pase.as_ref()?.pestana;
         let f = &mut self.fuentes;
         let Vista::Laminas(v) = &mut self.pestanas.iter_mut().find(|x| x.id == id)?.vista else { return None };
-        let g = v.pagina(k, f)?;
+        v.pagina(k, f)
+    }
+    /// Una diapositiva del pase dibujada a pantalla completa.
+    fn mapa_pase(&mut self, k: usize, clic: usize, w: usize, h: usize) -> Option<Mapa> {
+        let g = self.pagina_pase(k, clic)?;
         Some(Mapa::de(&g, w, h, 0, &mut self.pintor))
     }
     /// Pinta la diapositiva en marcha. Falso si ya no se puede.
@@ -121,16 +204,16 @@ impl App {
             return false;
         }
         let Some(p) = &self.pase else { return false };
-        let actual = p.orden.get(p.i).copied();
-        let de = p.paso.as_ref().map(|x| p.orden.get(x.de).copied());
-        // Transición: las dos imágenes se preparan una vez y luego solo se mezclan.
-        if let (Some(de), Some(a)) = (de, actual) {
-            if self.pase.as_ref().is_some_and(|p| p.paso.as_ref().is_some_and(|x| x.mapas.is_none())) {
+        let (actual, clic) = (p.orden.get(p.i).copied(), p.clic);
+        let paso = p.paso.as_ref().map(|x| (x.de, x.a, x.mapas.is_none()));
+        // Las dos imágenes se preparan una vez y luego solo se mezclan.
+        if let Some((de, a, nuevo)) = paso {
+            if nuevo {
                 let m0 = match de {
-                    Some(k) => self.mapa_pase(k, w, h),
+                    Some((k, c)) => self.mapa_pase(k, c, w, h),
                     None => Some(Mapa { w, h, px: vec![0; w * h] }),
                 };
-                let m1 = self.mapa_pase(a, w, h);
+                let m1 = self.mapa_pase(a.0, a.1, w, h);
                 let x = self.pase.as_mut().and_then(|p| p.paso.as_mut());
                 match (m0, m1, x) {
                     (Some(m0), Some(m1), Some(x)) => x.mapas = Some((m0, m1, Instant::now())),
@@ -160,14 +243,8 @@ impl App {
         l.rect(0., 0., wf, hf, 0);
         match actual {
             Some(k) => {
-                let id = self.pase.as_ref().map_or(0, |p| p.pestana);
-                let f = &mut self.fuentes;
-                let g = match self.pestanas.iter_mut().find(|x| x.id == id).map(|p| &mut p.vista) {
-                    Some(Vista::Laminas(v)) => v.pagina(k, f),
-                    _ => None,
-                };
                 // El archivo ha cambiado y ahora es más corto.
-                let Some(g) = g else { return false };
+                let Some(g) = self.pagina_pase(k, clic) else { return false };
                 let s = (wf / g.ancho).min(hf / g.alto);
                 let (x, y) = (((wf - g.ancho * s) / 2.).round(), ((hf - g.alto * s) / 2.).round());
                 l.meter_recorte(x, y, g.ancho * s, g.alto * s);
