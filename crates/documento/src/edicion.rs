@@ -91,6 +91,8 @@ pub struct Editor {
     grupos: HashMap<u32, u32>,
     /// Autor de los cambios registrados.
     pub autor: String,
+    /// Opciones de buscar y reemplazar.
+    pub busqueda: Busqueda,
     /// Siguiente identificador de cambio o comentario; 0 si aún no se ha buscado.
     sig_rev: u64,
     /// Prefijo de los elementos de Word.
@@ -119,6 +121,8 @@ pub struct Editor {
 #[derive(Default)]
 struct Pendiente {
     todo: bool,
+    /// Solo ha cambiado el texto o el estado de algún comentario.
+    comentarios: bool,
     parrafos: Vec<(Elem, Elem)>,
 }
 /// Qué parte del documento hay que volver a componer.
@@ -127,6 +131,8 @@ pub enum Cambio {
     Nada,
     /// Un solo párrafo del cuerpo: sección y bloque.
     Parrafo(usize, usize),
+    /// Solo los comentarios, que no mueven el texto.
+    Comentarios,
     Todo,
 }
 /// Lo que depende de lo que hay antes en el documento, o influye en lo de después.
@@ -590,6 +596,7 @@ impl Editor {
             otras: vec![],
             grupos: HashMap::new(),
             autor: autor_del_sistema(),
+            busqueda: Busqueda::default(),
             sig_rev: 0,
             pre,
             imagenes: Default::default(),
@@ -604,7 +611,7 @@ impl Editor {
             base: 0,
             guardado: 0,
             tocados: HashSet::new(),
-            pend: Pendiente { todo: true, parrafos: vec![] },
+            pend: Pendiente { todo: true, ..Default::default() },
             cambio: Cambio::Todo,
         };
         e.arbol.raiz.recorrer(&mut |x| e.enlazados |= x.es("sdtPr") && suelto(x));
@@ -616,6 +623,10 @@ impl Editor {
         Ok(e)
     }
     /// Qué ha cambiado desde la última llamada.
+    /// La próxima vez hay que componerlo todo: ha cambiado cómo se enseña.
+    pub fn forzar_todo(&mut self) {
+        self.cambio = Cambio::Todo;
+    }
     pub fn tomar_cambio(&mut self) -> Cambio {
         std::mem::replace(&mut self.cambio, Cambio::Nada)
     }
@@ -702,9 +713,20 @@ impl Editor {
         self.q.renovar();
         let p = std::mem::take(&mut self.pend);
         if !p.todo && p.parrafos.is_empty() {
+            if p.comentarios {
+                // El texto no se mueve: basta con leer otra vez los comentarios.
+                let x = self.partes_leidas();
+                self.doc.comentarios = Documento::comentarios_con(&mut self.q, &self.parte, &x);
+                #[cfg(debug_assertions)]
+                {
+                    let d = Documento::leer_con(&mut self.q, &self.parte, &self.arbol.raiz.a_nodo(), &mut self.imagenes, &x).map_err(err)?;
+                    assert!(d.comentarios == self.doc.comentarios, "comentarios distintos");
+                }
+                self.cambio = if matches!(self.cambio, Cambio::Nada | Cambio::Comentarios) { Cambio::Comentarios } else { Cambio::Todo };
+            }
             return Ok(());
         }
-        if let (false, [(a, n)]) = (p.todo, &p.parrafos[..]) {
+        if let (false, false, [(a, n)]) = (p.todo, p.comentarios, &p.parrafos[..]) {
             if let Some((s, b)) = self.releer_parrafo(a, n) {
                 // En las pruebas, el atajo tiene que dar lo mismo que leerlo todo.
                 #[cfg(debug_assertions)]
@@ -818,6 +840,7 @@ impl Editor {
     // ---------- Cambios que se pueden deshacer ----------
 
     fn aplicar(&mut self, s: Sust) -> Option<Sust> {
+        let comentario = self.parte_de_id(s.padre).is_some_and(|i| self.otras[i].nombre.contains("comments"));
         let p = self.elem_mut(s.padre)?;
         let n = s.nuevos.len();
         let nuevo = match &s.nuevos[..] {
@@ -826,6 +849,7 @@ impl Editor {
         };
         let viejos: Vec<Hijo> = p.hijos.splice(s.i..s.i + s.n, s.nuevos).collect();
         match (&viejos[..], nuevo) {
+            _ if comentario => self.pend.comentarios = true,
             ([Hijo::E(v)], Some(n)) if v.id == n.id => self.pend.parrafos.push((v.clone(), n)),
             _ => self.pend.todo = true,
         }
@@ -1427,7 +1451,7 @@ impl Editor {
             let mut fin = sel;
             for p in solo.map_or_else(|| e.ids.clone(), |s| vec![s.p]) {
                 let t = e.logico(p);
-                let mut v = buscar_en(&t, de);
+                let mut v = buscar_con(&t, de, e.busqueda);
                 if let Some(s) = solo {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -2192,7 +2216,21 @@ pub fn saltar(t: &str, i: usize, d: i32, palabra: bool) -> usize {
 }
 /// Apariciones de un texto sin distinguir mayúsculas, sin solaparse.
 pub fn buscar_en(t: &str, que: &str) -> Vec<(usize, usize)> {
-    let aguja: Vec<char> = que.chars().flat_map(char::to_lowercase).collect();
+    buscar_con(t, que, Busqueda::default())
+}
+/// Cómo se busca: distinguiendo mayúsculas, o solo palabras completas.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Busqueda {
+    pub mayusculas: bool,
+    pub palabra: bool,
+}
+/// Letra o cifra: lo que une una palabra.
+pub fn de_palabra(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+pub fn buscar_con(t: &str, que: &str, o: Busqueda) -> Vec<(usize, usize)> {
+    let baja = |c: char| -> Vec<char> { if o.mayusculas { vec![c] } else { c.to_lowercase().collect() } };
+    let aguja: Vec<char> = que.chars().flat_map(baja).collect();
     if aguja.is_empty() {
         return vec![];
     }
@@ -2200,12 +2238,14 @@ pub fn buscar_en(t: &str, que: &str) -> Vec<(usize, usize)> {
         .char_indices()
         .flat_map(|(i, c)| {
             let x = if c == '\u{a0}' { ' ' } else { c };
-            x.to_lowercase().map(move |m| (m, i, i + c.len_utf8()))
+            baja(x).into_iter().map(move |m| (m, i, i + c.len_utf8()))
         })
         .collect();
     let (mut r, mut i) = (vec![], 0);
+    let borde = |k: Option<&(char, usize, usize)>| k.is_none_or(|k| !de_palabra(k.0));
     while i + aguja.len() <= v.len() {
-        if aguja.iter().zip(&v[i..]).all(|(a, b)| *a == b.0) {
+        let suelta = !o.palabra || (borde(i.checked_sub(1).and_then(|k| v.get(k))) && borde(v.get(i + aguja.len())));
+        if suelta && aguja.iter().zip(&v[i..]).all(|(a, b)| *a == b.0) {
             r.push((v[i].1, v[i + aguja.len() - 1].2));
             i += aguja.len();
         } else {

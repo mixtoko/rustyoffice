@@ -11,12 +11,18 @@ pub(super) fn meter_en(a: &mut Arbol, p: &mut Elem, f: &mut Vec<Fuente>, i: u32,
     aislar(a, p, f, i);
     let izq = tramos(f).filter(|(x, y)| y.id != 0 && x + y.largo == i && y.largo > 0).last().and_then(|(_, y)| camino(p, y.id));
     let der = tramos(f).find(|(x, y)| y.id != 0 && *x == i && y.largo > 0).and_then(|(_, y)| camino(p, y.id));
-    let (padre, k) = match (izq, der) {
+    let tras = izq.is_some();
+    let (mut padre, mut k) = match (izq, der) {
         (Some(c), _) => (c[..c.len() - 2].to_vec(), c[c.len() - 2] + 1),
         (_, Some(c)) => (c[..c.len() - 2].to_vec(), c[c.len() - 2]),
         _ if i == 0 => (vec![], tras_ppr(p)),
         _ => (vec![], p.hijos.len()),
     };
+    // Nada nuevo dentro de lo borrado: se sale del envoltorio.
+    while p.en(&padre).is_some_and(|x| matches!(x.local(), "del" | "moveFrom")) {
+        let Some(u) = padre.pop() else { break };
+        k = if tras { u + 1 } else { u };
+    }
     if let Some(x) = p.en_mut(&padre) {
         for (n, e) in nuevos.into_iter().enumerate() {
             x.hijos.insert(k + n, Hijo::E(e));

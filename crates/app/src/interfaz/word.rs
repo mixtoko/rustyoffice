@@ -60,7 +60,7 @@ impl App {
         r.map_err(|e| format!("No se puede editar: {e}"))
     }
     /// Cambia el documento actual y enseña el fallo si lo hay.
-    fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
+    pub(super) fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
         let r = self.preparar_word();
         let p = self.pestanas.get_mut(self.actual)?;
         let Vista::Word(v) = &mut p.vista else { return None };
