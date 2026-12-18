@@ -1,16 +1,16 @@
-//! Reparte las hojas en páginas, para imprimir o exportar.
+//! Splits the sheets into pages, for printing or exporting.
 use super::*;
 use maquetacion::{EnlacePag, Pagina};
 
-/// Más no tiene sentido en papel, y evita llenar la memoria.
+/// More makes no sense on paper, and this avoids filling up memory.
 const MAX_PAGINAS: usize = 3000;
 
-/// Corta un eje en trozos que quepan, respetando los saltos puestos a mano.
+/// Cuts an axis into pieces that fit, respecting manual page breaks.
 fn cortes(e: &Eje, a: u32, b: u32, cabe: f64, saltos: &[u32]) -> Vec<(u32, u32)> {
     let mut v = vec![];
     let mut ini = a;
     while ini <= b && v.len() < MAX_PAGINAS {
-        // Lo oculto no empieza página.
+        // Hidden rows or columns do not start a page.
         let p = e.pos(ini);
         let mut fin = if e.pos(b + 1) - p <= cabe + 0.5 { b + 1 } else { e.indice(p + cabe + 0.5, b + 1).max(ini + 1).min(b + 1) };
         if let Some(s) = saltos.iter().filter(|s| **s > ini && **s < fin).min() {
@@ -25,7 +25,7 @@ fn cortes(e: &Eje, a: u32, b: u32, cabe: f64, saltos: &[u32]) -> Vec<(u32, u32)>
 }
 
 
-/// Los tres trozos de una cabecera o un pie, con los códigos ya cambiados.
+/// The three parts of a header or footer, with the codes already replaced.
 fn cabecera(s: &str, pag: usize, total: usize, hoja: &str, archivo: &str) -> [String; 3] {
     let mut v: [String; 3] = Default::default();
     let mut k = 1;
@@ -44,7 +44,7 @@ fn cabecera(s: &str, pag: usize, total: usize, hoja: &str, archivo: &str) -> [St
             Some('A') => v[k] += hoja,
             Some('F') => v[k] += archivo,
             Some('&') => v[k].push('&'),
-            // Fuente entre comillas, color y tamaño: se ignoran.
+            // Quoted font, colour and size: they are ignored.
             Some('"') => while it.next().is_some_and(|c| c != '"') {},
             Some('K') => {
                 it.nth(5);
@@ -59,13 +59,13 @@ fn cabecera(s: &str, pag: usize, total: usize, hoja: &str, archivo: &str) -> [St
 }
 
 impl VistaHoja {
-    /// Páginas de las hojas pedidas. Devuelve además si se ha cortado por larga.
+    /// Pages of the requested sheets. Also returns whether it was cut short for being too long.
     /// `solo` replaces the print area of the first sheet (printing the selection); also returns each sheet's first page.
     #[allow(clippy::too_many_arguments)]
     pub fn paginas_con(libro: Libro, editado: bool, hojas: &[usize], archivo: &str, f: &mut Fuentes, cancelar: &std::sync::atomic::AtomicBool, mut solo: Option<Rango>) -> (Vec<Pagina>, bool, Vec<(usize, usize)>) {
         let mut v = VistaHoja::nueva(libro);
         (v.papel, v.editado) = (true, editado);
-        // Línea fina de tres cuartos de punto.
+        // Thin line of three quarters of a point.
         v.e = 96. / 72.;
         let mut todas = vec![];
         let mut primeras = vec![];
@@ -93,7 +93,7 @@ impl VistaHoja {
             zonas.push(r);
         }
         let util = ((im.papel.0 - im.margen[0] - im.margen[1]).max(50.), (im.papel.1 - im.margen[2] - im.margen[3]).max(50.));
-        // Alto de las filas de título, en píxeles de hoja.
+        // Height of the title rows, in sheet pixels.
         let alto_titulo = |r: &Rango| titulos.filter(|t| t.0 < r.f1).map_or(0., |t| h.alto.pos(t.1 + 1) - h.alto.pos(t.0));
         let ancho_titulo = |r: &Rango| titulos_c.filter(|t| t.0 < r.c1).map_or(0., |t| h.ancho.pos(t.1 + 1) - h.ancho.pos(t.0));
         let reparto = |r: &Rango, k: f32| {
@@ -104,7 +104,7 @@ impl VistaHoja {
         };
         let mut k = im.escala;
         if let Some((an, al)) = im.ajustar {
-            // La mayor escala, hasta el tamaño natural, con la que cabe en esas páginas.
+            // The largest scale, up to natural size, at which it fits in those pages.
             let cabe = |k: f32| zonas.iter().all(|r| {
                 let (f, c) = reparto(r, k);
                 (an == 0 || c.len() <= an as usize) && (al == 0 || f.len() <= al as usize)
@@ -125,7 +125,7 @@ impl VistaHoja {
                     let t = titulos.filter(|t| t.1 < *f0);
                     let tc = titulos_c.filter(|t| t.1 < *c0);
                     let p = self.en_papel(&h, Rango { f0: *f0, c0: *c0, f1: *f1, c1: *c1 }, (t, tc), k * 0.75, f);
-                    // Las que quedarían en blanco no se gastan.
+                    // Pages that would be blank are not used.
                     if p.ordenes.iter().any(|o| !matches!(o, Orden::Recorte { .. } | Orden::FinRecorte)) {
                         todas.push(p);
                     }
@@ -151,7 +151,7 @@ impl VistaHoja {
             }
         }
     }
-    /// Hasta donde hay algo que enseñar, contando lo que se sale de su celda.
+    /// Up to where there is something to show, counting what spills out of its cell.
     fn con_contenido(&self, h: &Arc<Hoja>, f: &mut Fuentes) -> Option<Rango> {
         let (mut fi, mut co): (Option<u32>, Option<u32>) = (None, None);
         let mut hasta = |a: u32, b: u32| (fi, co) = (fi.max(Some(a)), co.max(Some(b)));
@@ -212,7 +212,7 @@ impl VistaHoja {
             for (desde, hasta, y) in titulos.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]) {
                 let (p0, p1) = (h.alto.pos(desde), h.alto.pos(hasta + 1));
                 let mut ini = p0;
-                // De una fila muy baja caben miles: `visibles` da como mucho 5000 cada vez.
+                // Thousands of very short rows fit: `visibles` gives at most 5000 at a time.
                 while ini < p1 {
                     let vf = visibles(&h.alto, ini, p1 - ini, hasta + 1);
                     let Some(u) = vf.last().copied() else { break };
