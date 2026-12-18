@@ -27,6 +27,9 @@ pub(crate) struct FilaM {
 pub(crate) struct TablaM {
     pub x: f32,
     pub filas: Vec<FilaM>,
+    /// Column edges from `x`, to change their widths, and the first paragraph of the table.
+    pub bordes: Vec<f32>,
+    pub p: u32,
 }
 
 pub(crate) fn lado(o: &mut Vec<Orden>, l: &Option<Lado>, x0: f32, y0: f32, x1: f32, y1: f32) {
@@ -177,7 +180,12 @@ impl Motor<'_> {
                 }
             }
         }
-        TablaM { x, filas }
+        let bordes = std::iter::once(0.).chain(an.iter().scan(0., |a, w| {
+            *a += w;
+            Some(*a)
+        })).collect();
+        let p = t.filas.first().and_then(|f| f.celdas.first()).and_then(|c| c.bloques.first()).map_or(0, |b| if let Bloque::Parrafo(p) = b { p.id } else { 0 });
+        TablaM { x, filas, bordes, p }
     }
 
     /// Reparte el contenido de las uniones verticales que empiezan en la fila `i`: lo que no cabe en
@@ -242,7 +250,9 @@ impl Motor<'_> {
         let h = f.alto;
         for c in &mut f.celdas {
             let x = t.x + c.x;
-            if let Some(color) = c.fondo {
+            // A merge down takes the shading of its first cell, over all its rows.
+            if let Some(color) = c.fondo.filter(|_| c.union != UnionV::Sigue) {
+                let h = if c.abarca > 1 { altos.iter().take(c.abarca).sum() } else { h };
                 d.ord.push(Orden::Rect { x, y, w: c.w, h, color });
             }
             lado(bordes, &c.bordes[0], x, y, x + c.w, y);

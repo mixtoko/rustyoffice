@@ -325,7 +325,7 @@ pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: 
                     if n == idioma::SIN_REVISION {
                         continue;
                     }
-                    let codigo = nombres.entry(n).or_insert_with(|| elegido.map(Arc::from).or(idioma::nombre(n)).unwrap_or_else(|| IDIOMA_DEFECTO.into()));
+                    let codigo = nombres.entry(n).or_insert_with(|| elegido.map(Arc::from).or(idioma::nombre(n)).unwrap_or_else(|| crate::ajustes::idioma().into()));
                     match r.mirar(codigo, &tira[a..b]) {
                         Veredicto::Mal => w.push((a, b, codigo.clone())),
                         Veredicto::Espera => entera = false,
