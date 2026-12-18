@@ -191,3 +191,36 @@ fn page_dialog_names_and_resizes_the_page() {
     assert!(!slide(&mut b).contains("Planta baja"));
     assert!(vd(&mut b).medidas().0 > vd(&mut b).medidas().1);
 }
+
+#[test]
+fn layers_dialog_hides_locks_and_moves_shapes() {
+    use super::super::dialogo::Act;
+    let mut b = drawing();
+    let (r1, r2) = two_boxes(&mut b);
+    vd(&mut b).sel = vec![r1];
+    b.app.hacer(cmd(DrawCmd::LayersDialog));
+    b.app.dialogo.as_mut().expect("dialog open").poner(10, "Bocetos");
+    b.app.tocar_dialogo(Act::Boton(11));
+    b.app.dialogo.as_mut().unwrap().poner(10, "Bocetos");
+    b.app.tocar_dialogo(Act::Boton(11));
+    assert!(b.app.dialogo.as_ref().unwrap().nota.is_some(), "no two layers with one name");
+    // Move the first box to the new layer: one step, and the dialog closes.
+    b.app.tocar_dialogo(Act::Boton(23));
+    assert!(b.app.dialogo.is_none());
+    assert!(slide(&mut b).contains("layer=\"Bocetos\""), "{}", slide(&mut b));
+    b.pintar();
+    let n = vd(&mut b).formas().len();
+    // Hide it: the box is neither drawn nor chosen.
+    b.app.hacer(cmd(DrawCmd::LayersDialog));
+    b.app.tocar_dialogo(Act::Marcar(20));
+    b.app.tocar_dialogo(Act::Aceptar);
+    b.pintar();
+    assert_eq!(vd(&mut b).formas().len(), n - 1);
+    assert!(vd(&mut b).formas().iter().all(|f| f.id != r1));
+    b.app.hacer(Accion::Todo);
+    assert_eq!(vd(&mut b).sel, vec![r2]);
+    // Undo shows it again.
+    b.app.hacer(Accion::Deshacer);
+    b.pintar();
+    assert_eq!(vd(&mut b).formas().len(), n);
+}

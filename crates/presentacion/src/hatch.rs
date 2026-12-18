@@ -19,7 +19,7 @@ const MAX_LINES: usize = 4000;
 /// The hatch of a `pattFill` preset, exact if the shape carries it (`urn:rustyoffice:odf`).
 pub(crate) fn of_pattern(prst: &str, color: Color, shape: &Nodo) -> Option<Hatch> {
     let (mut angle, mut distance, mut lines) = preset(prst)?;
-    let exact = shape.hijos.first().and_then(|n| n.hijo("nvPr")).and_then(|n| n.hijo("extLst")).and_then(|l| l.todos("ext").find(|e| e.atr("uri") == Some("urn:rustyoffice:odf"))).and_then(|e| e.hijo("odf")).and_then(|o| o.atr("hatch"));
+    let exact = crate::layers::odf_ext(shape).and_then(|o| o.atr("hatch"));
     if let Some(v) = exact {
         let mut it = v.split_whitespace();
         if let (Some(a), Some(d), Some(l)) = (it.next().and_then(|x| x.parse::<f32>().ok()), it.next().and_then(|x| x.parse::<f32>().ok()), it.next().and_then(|x| x.parse::<u8>().ok())) {

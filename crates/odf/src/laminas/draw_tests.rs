@@ -84,6 +84,7 @@ fn editor_changes_reach_the_odg() {
     e.poner_nombre_pagina(0, "Planta").unwrap();
     e.poner_capas(vec![Layer { name: "Cotas".into(), visible: true, printable: false, locked: true }]).unwrap();
     e.poner_estilo_relleno(0, &ids[..1], FillStyle::Gradient(3)).unwrap();
+    e.poner_capa(0, &ids[..1], Some("Cotas")).unwrap();
     e.poner_estilo_relleno(0, &ids[1..2], FillStyle::Hatch("cross")).unwrap();
     e.poner_estilo_relleno(0, &ids[2..], FillStyle::Transparency(50)).unwrap();
     let back = de_pptx_dibujo(&e.bytes().unwrap()).unwrap().bytes;
@@ -93,4 +94,5 @@ fn editor_changes_reach_the_odg() {
     assert!(styles.contains("<draw:layer draw:name=\"Cotas\" draw:display=\"screen\" draw:protected=\"true\"/>"), "{styles}");
     assert!(styles.contains("draw:style=\"radial\"") && styles.contains("<draw:hatch "), "{styles}");
     assert!(content.contains("draw:opacity=\"50%\""), "{content}");
+    assert_eq!(content.matches("draw:layer=\"Cotas\"").count(), 1, "{content}");
 }
