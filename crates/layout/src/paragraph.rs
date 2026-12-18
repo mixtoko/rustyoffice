@@ -157,6 +157,12 @@ impl Engine<'_> {
     }
 
     pub(crate) fn atoms(&mut self, p: &Paragraph) -> Vec<Atom> {
+        self.atoms_upto(p, usize::MAX).0
+    }
+
+    /// The atoms of the first `max` bytes of text of `p`, and whether they are all of them.
+    pub(crate) fn atoms_upto(&mut self, p: &Paragraph, max: usize) -> (Vec<Atom>, bool) {
+        let mut complete = true;
         let mut v = vec![];
         let loose = |kind, prop: &Arc<PropC>, face: Arc<Face>, cut| Atom {
             kind,
@@ -201,6 +207,10 @@ impl Engine<'_> {
         }
         let mut pos = 0;
         for t in &p.chunks {
+            if pos as usize >= max {
+                complete = false;
+                break;
+            }
             let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), lang: t.prop.lang };
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
@@ -211,6 +221,13 @@ impl Engine<'_> {
             let face = |s: &mut Self| s.face_of(&t.prop);
             match &t.content {
                 RunContent::Text(s) => {
+                    let room = max - source.begin as usize;
+                    let s = if s.len() > room {
+                        complete = false;
+                        &s[..s.floor_char_boundary(room)]
+                    } else {
+                        &s[..]
+                    };
                     // Tabs and stray breaks inside the text count as spaces.
                     if s.contains(['\n', '\r', '\t']) {
                         self.text(&s.replace(['\n', '\r', '\t'], " "), &t.prop, source, &mut v)
@@ -287,13 +304,13 @@ impl Engine<'_> {
         }
         // A place for the cursor in a list with no text or after a final line break.
         let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
-        if brk || p.chunks.is_empty() && !v.is_empty() {
+        if complete && (brk || p.chunks.is_empty() && !v.is_empty()) {
             let c = self.face_of(&p.end);
             let mut a = loose(Kind::Anchor, &p.end, c, false);
             a.source = SourcePos { p: p.id, begin: pos, ..Default::default() };
             v.push(a);
         }
-        v
+        (v, complete)
     }
 
     /// Natural height: ascent and descent.

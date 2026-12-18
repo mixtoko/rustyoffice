@@ -330,18 +330,28 @@ impl<'a> Engine<'a> {
     /// Lines of `p` until they pass `room` in height.
     fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, room: f32, v: &mut Vec<Piece>) {
         let (before, after) = spaces(p, ant, next);
-        let mut at = self.atoms(p);
-        let mut i = 0;
+        // With a limit, the text is taken in growing pieces: only what reaches it is shaped.
+        let mut budget = if room.is_finite() { 16 << 10 } else { usize::MAX };
         let mut ls: Vec<Line> = vec![];
-        let mut height = before;
         loop {
-            let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, 0., w, w) };
-            height += l.height;
-            ls.push(l);
-            i = j;
-            if i >= at.len() || height > room {
+            let (mut at, complete) = self.atoms_upto(p, budget);
+            let mut i = 0;
+            let mut height = before;
+            ls.clear();
+            loop {
+                let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, 0., w, w) };
+                height += l.height;
+                ls.push(l);
+                i = j;
+                if i >= at.len() || height > room {
+                    break;
+                }
+            }
+            // The lines are those of the whole text if more atoms than the next one were left.
+            if complete || i + 1 < at.len() {
                 break;
             }
+            budget = budget.saturating_mul(4);
         }
         let n = ls.len();
         let (su, sd) = visible_borders(p, ant, next);
