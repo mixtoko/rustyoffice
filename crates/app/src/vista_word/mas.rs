@@ -90,6 +90,23 @@ impl Cuentas {
                     self.total = None;
                 }
             }
+            // The first half keeps the paragraph's id; the second is new.
+            Cambio::Partido(s, b) => {
+                let bl = d.secciones.get(s).map(|x| &x.bloques[..]).unwrap_or_default();
+                let (Some(Bloque::Parrafo(p)), Some(Bloque::Parrafo(q))) = (bl.get(b), bl.get(b + 1)) else {
+                    self.total = None;
+                    return;
+                };
+                let (a, n) = (cuenta_parrafo(p), cuenta_parrafo(q));
+                match (&mut self.total, self.por.insert(p.id, a)) {
+                    (Some(t), Some(vieja)) if self.por.insert(q.id, n).is_none() => {
+                        *t -= vieja;
+                        *t += a;
+                        *t += n;
+                    }
+                    _ => self.total = None,
+                }
+            }
             Cambio::Todo => self.total = None,
         }
     }
