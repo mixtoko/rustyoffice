@@ -2,6 +2,7 @@
 pub mod analizar;
 pub use ooxml::clave;
 pub mod proteccion;
+pub mod nombres;
 pub mod catalogo;
 pub mod condicional;
 pub mod reglas;

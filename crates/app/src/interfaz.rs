@@ -340,6 +340,8 @@ enum Cual {
     Folio(u8),
     Notas,
     Dialogo(u8),
+    /// The Name Box, left of the formula bar.
+    Caja,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -1126,7 +1128,7 @@ impl App {
             format!("{}{}:{}{}", ::hoja::letras(r.c0), r.f0 + 1, ::hoja::letras(r.c1), r.f1 + 1)
         };
         let s = v.libro.editable(&h, f, c);
-        self.recortado_crudo(o, &nombre, 10., y + ALTO_FORMULA / 2., 110., TAM, t.texto);
+        self.pintar_caja(o, &nombre, y, t);
         o.push(Orden::Rect { x: 126., y: y + 4., w: 1. / self.e, h: ALTO_FORMULA - 8., color: t.linea });
         let c = [136., y + 1., (aw - 146.).max(10.), ALTO_FORMULA - 3.];
         self.zonas.push(([130., y, aw - 130., ALTO_FORMULA], Accion::Campo(Cual::Formula)));
@@ -1728,6 +1730,7 @@ impl App {
             Cual::Folio(i) => self.campo_folio(i),
             Cual::Notas => self.laminas()?.notas_campo.as_mut(),
             Cual::Dialogo(i) => self.dialogo.as_mut().map(|d| d.campos.entry(i).or_default()),
+            Cual::Caja => self.datos.caja.as_mut(),
         }
     }
     /// Pone el cursor de un campo donde está el ratón.
@@ -2118,7 +2121,7 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) || self.pegar_combinar(s) || self.pegar_maq(s) {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) || self.pegar_combinar(s) || self.pegar_maq(s) || self.pegar_caja(s) {
             return;
         }
         if let Some(c) = self.campo_comun() {
@@ -2201,6 +2204,9 @@ impl App {
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);
+        }
+        if let Some(r) = self.tecla_caja(k, m, texto) {
+            return r;
         }
         if let Some((_, c)) = &mut self.nombre_hoja {
             match k {

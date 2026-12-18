@@ -93,6 +93,7 @@ impl App {
             op("Rellenar serie…", "", abre(Abre::Serie)),
             op("Quitar duplicados…", "", abre(Abre::Duplicados)),
             op("Texto en columnas…", "", abre(Abre::Columnas)),
+            op("Gestionar nombres…", "Ctrl+F3", abre(Abre::Nombres)),
             raya(),
             op("Definir área de impresión", "", hace(HaceHoja::Area(true))),
         ]);

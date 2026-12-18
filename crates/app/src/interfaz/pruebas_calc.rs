@@ -2,6 +2,7 @@
 use super::dialogo::{Abre, Act};
 use super::pruebas::Banco;
 use super::*;
+use ::hoja::Rango;
 
 fn escribir(b: &mut Banco, s: &str) {
     for c in s.chars() {
@@ -65,4 +66,70 @@ fn proteger_estructura_sin_contrasena() {
     // Without a password it is removed at once.
     abrir(&mut b, Abre::Desproteger(None));
     assert!(b.app.dialogo.is_none() && !libro(&b).estructura);
+}
+
+fn seleccion(b: &Banco) -> Rango {
+    let Some(Vista::Hoja(v)) = b.app.vista() else { panic!("not a sheet") };
+    v.seleccion().unwrap().0
+}
+/// Clicks the Name Box and types into it.
+fn caja(b: &mut Banco, s: &str) {
+    b.pintar();
+    b.app.tocar_dialogo(Act::Nombre(super::dialogo::HaceNombre::Caja));
+    assert_eq!(b.app.foco, Some(Cual::Caja));
+    escribir(b, s);
+    b.tecla(Tecla::Intro, false);
+    b.pintar();
+}
+
+#[test]
+fn cuadro_de_nombres() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    // A reference goes there.
+    caja(&mut b, "c3:d5");
+    assert_eq!(seleccion(&b), Rango::leer("C3:D5").unwrap());
+    // A new name is defined for the selection, and then shown in the box.
+    caja(&mut b, "Zona");
+    assert_eq!(libro(&b).nombre("Zona", 0).map(|n| n.formula.as_str()), Some("Hoja1!$C$3:$D$5"));
+    caja(&mut b, "a1");
+    assert_eq!(seleccion(&b), Rango::una(0, 0));
+    caja(&mut b, "zona");
+    assert_eq!(seleccion(&b), Rango::leer("C3:D5").unwrap());
+    // Something that is neither says so and changes nothing.
+    caja(&mut b, "1x");
+    assert_eq!(seleccion(&b), Rango::leer("C3:D5").unwrap());
+    assert_eq!(libro(&b).nombres.len(), 1);
+    // Typed in a formula, the name gives its value.
+    caja(&mut b, "a1");
+    escribir(&mut b, "=SUMA(Zona)+1");
+    b.tecla(Tecla::Intro, false);
+    assert_eq!(libro(&b).visible(hoja(&b), 0, 0), "1");
+}
+
+#[test]
+fn gestionar_nombres() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    b.app.tecla(Tecla::F3, Mods { ctrl: true, ..Default::default() }, None);
+    b.pintar();
+    assert!(b.app.dialogo.is_some());
+    // Name first; what it refers to is the selection already.
+    escribir(&mut b, "Tasa");
+    b.app.tocar_dialogo(Act::Boton(20));
+    assert_eq!(libro(&b).nombre("Tasa", 0).map(|n| n.formula.as_str()), Some("Hoja1!$A$1"));
+    // Change its scope to the sheet.
+    b.app.tocar_dialogo(Act::Elegir(10, 0));
+    b.app.tocar_dialogo(Act::Elegir(3, 1));
+    b.app.tocar_dialogo(Act::Boton(21));
+    let n = libro(&b).nombres.iter().find(|n| n.nombre == "Tasa").cloned();
+    assert_eq!(n.map(|n| n.hoja), Some(Some(0)));
+    // A name already there cannot be added again.
+    b.app.tocar_dialogo(Act::Boton(20));
+    assert!(b.app.dialogo.as_ref().is_some_and(|d| d.nota.is_some()));
+    b.app.tocar_dialogo(Act::Elegir(10, 0));
+    b.app.tocar_dialogo(Act::Boton(22));
+    assert!(libro(&b).nombres.is_empty());
+    b.tecla(Tecla::Esc, false);
+    assert!(b.app.dialogo.is_none());
 }

@@ -9,6 +9,8 @@ mod condicional;
 mod datos;
 mod formato;
 mod grafico;
+mod nombres;
+pub(super) use nombres::Hace as HaceNombre;
 mod pegado;
 mod proteger;
 mod validacion;
@@ -35,6 +37,8 @@ pub(super) enum Act {
     /// Una orden de menú que no abre diálogo.
     Hacer(celda::Hace),
     HacerHoja(datos::HaceHoja),
+    /// The Name Box.
+    Nombre(nombres::Hace),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Abre {
@@ -55,6 +59,8 @@ pub(super) enum Abre {
     /// Protect or unprotect a sheet; `None` is the workbook structure.
     Proteger(Option<u16>),
     Desproteger(Option<u16>),
+    /// Manage Names.
+    Nombres,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -269,6 +275,7 @@ impl App {
             Act::Valor(k) => return self.elegir_de_lista(k),
             Act::Hacer(h) => return self.hacer_celda(h),
             Act::HacerHoja(h) => return self.hacer_hoja(h),
+            Act::Nombre(h) => return self.hacer_nombre(h),
             _ => {}
         }
         if let Act::Abrir(x) = a {
@@ -282,13 +289,14 @@ impl App {
                 Abre::Enlace => self.abrir_enlace(),
                 Abre::Proteger(i) => self.abrir_proteger(i, true),
                 Abre::Desproteger(i) => self.abrir_proteger(i, false),
+                Abre::Nombres => self.abrir_nombres(),
                 x => self.abrir_datos(x),
             }
             return;
         }
         let Some(mut d) = self.dialogo.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) => {}
+            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) | Act::Nombre(_) => {}
             Act::Aceptar => {
                 self.dialogo = Some(d);
                 return self.aceptar_dialogo();
