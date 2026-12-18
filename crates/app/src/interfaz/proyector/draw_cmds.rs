@@ -22,12 +22,15 @@ pub(in crate::interfaz) enum DrawCmd {
     PageDialog,
     /// Layers: shown, printed, locked; moving shapes to one.
     LayersDialog,
+    /// The line tool, drawing a dimension line.
+    MeasureTool,
 }
 
 pub(super) fn help(c: DrawCmd) -> &'static str {
     match c {
         DrawCmd::ConnectorMenu => "Tipo de conector: estándar, recto o curvo",
         DrawCmd::FillMenu => "Estilo de relleno: degradado, trama o transparencia",
+        DrawCmd::MeasureTool => "Línea de cota: mide lo que va de un punto a otro",
         _ => "",
     }
 }
@@ -109,8 +112,24 @@ impl App {
             DrawCmd::Fill(k) => self.set_fill(k, ids),
             DrawCmd::PageDialog => self.open_page_dialog(),
             DrawCmd::LayersDialog => self.open_layers_dialog(),
+            DrawCmd::MeasureTool => {
+                self.op_dibujo(OpD::Herr(HERRAMIENTAS.iter().position(|h| *h == Herr::Linea).unwrap_or(0) as u8));
+                self.laminas()?.dib.as_mut()?.measure = true;
+            }
         }
         None
+    }
+}
+
+/// Toolbar icon of the dimension line tool: a line with arrows and a tick at each end.
+pub(super) fn measure_icon(o: &mut Vec<Orden>, x: f32, y: f32, c: u32) {
+    let l = |o: &mut Vec<Orden>, a: (f32, f32), b: (f32, f32)| o.push(Orden::Linea { x0: x + a.0, y0: y + a.1, x1: x + b.0, y1: b.1 + y, grosor: 1.2, color: c, patron: Patron::Continuo });
+    l(o, (-7., -5.), (-7., 5.));
+    l(o, (7., -5.), (7., 5.));
+    l(o, (-6., 0.), (6., 0.));
+    for s in [-1f32, 1.] {
+        l(o, (6. * s, 0.), (3.5 * s, -2.5));
+        l(o, (6. * s, 0.), (3.5 * s, 2.5));
     }
 }
 

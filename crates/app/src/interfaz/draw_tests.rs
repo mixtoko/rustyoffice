@@ -224,3 +224,22 @@ fn layers_dialog_hides_locks_and_moves_shapes() {
     b.pintar();
     assert_eq!(vd(&mut b).formas().len(), n);
 }
+
+#[test]
+fn dimension_line_tool() {
+    let mut b = drawing();
+    b.accion(cmd(DrawCmd::MeasureTool));
+    assert!(vd(&mut b).herramienta().is_some());
+    drag(&mut b, (100., 300.), (100. + 72. / 2.54 * 5., 300.));
+    let s = slide(&mut b);
+    assert!(s.contains("measure=\"1\"") && s.matches("type=\"triangle\"").count() == 2, "{s}");
+    b.pintar();
+    let mut f = dibujo::Fuentes::default();
+    let p = vd(&mut b).pagina(0, &mut f).unwrap();
+    assert!(p.ordenes.iter().any(|o| matches!(o, Orden::Texto { forma, .. } if &*forma.texto == "5,00 cm")));
+    // One per pick, like the other tools; then the line tool draws plain lines again.
+    assert!(vd(&mut b).herramienta().is_none());
+    tool(&mut b, 1);
+    drag(&mut b, (100., 400.), (300., 400.));
+    assert_eq!(slide(&mut b).matches("measure=\"1\"").count(), 1);
+}

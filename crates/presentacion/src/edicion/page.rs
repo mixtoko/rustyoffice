@@ -168,6 +168,29 @@ impl Editor {
         let ext = nv.hijo("nvPr")?.hijo("extLst")?.elems().find(|e| e.es("ext") && e.atr("uri").as_deref() == Some(ODF_URI))?;
         ext.hijo("odf")?.atr("layer").filter(|l| !l.is_empty())
     }
+    /// A dimension line from `a` to `b`, in points: arrows at both ends, its length drawn along
+    /// it, on the `measurelines` layer as in LibreOffice. One undo step.
+    pub fn insertar_cota(&mut self, i: usize, a: (f32, f32), b: (f32, f32)) -> R<u32> {
+        self.agrupar(|e| {
+            let id = e.insertar_linea(i, a, b, ["triangle", "triangle"], [None, None])?;
+            e.hacer(None, |e| {
+                let x = e.tocar(i)?;
+                let pp = x.0.raiz.prefijo().to_string();
+                let mut f = Self::forma_mut(&mut x.0, id)?.clone();
+                f.recorrer_mut(&mut |c| {
+                    if c.es("cNvPr") {
+                        c.poner_atr("name", "Cota");
+                    }
+                });
+                let o = odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
+                o.poner_atr("measure", "1");
+                o.poner_atr("layer", "measurelines");
+                *Self::forma_mut(&mut x.0, id)? = f;
+                Ok(())
+            })?;
+            Ok(id)
+        })
+    }
     /// Moves shapes to a layer (`None`: the default one).
     pub fn poner_capa(&mut self, i: usize, ids: &[u32], capa: Option<&str>) -> R<()> {
         if ids.is_empty() {
@@ -276,5 +299,21 @@ mod tests {
         e.deshacer(false);
         e.deshacer(false);
         assert_eq!(e.dibujar(0, &mut f).unwrap().1.len(), 2);
+    }
+
+    #[test]
+    fn dimension_lines_show_their_length() {
+        let mut e = Editor::dibujo_en_blanco();
+        let id = e.insertar_cota(0, (100., 100.), (100. + 72. / 2.54 * 4., 100.)).unwrap();
+        let x = String::from_utf8(e.xml(0).unwrap().0.escribir()).unwrap();
+        assert!(x.contains("name=\"Cota\"") && x.contains("measure=\"1\" layer=\"measurelines\""), "{x}");
+        let p = e.pagina(0, &mut dibujo::Fuentes::default()).unwrap();
+        assert!(p.ordenes.iter().any(|o| matches!(o, Orden::Texto { forma, .. } if &*forma.texto == "4,00 cm")));
+        // Moving an end changes the length.
+        e.poner_extremos(0, id, (100., 100.), (100., 100. + 72. / 2.54 * 2.5), [None, None]).unwrap();
+        let p = e.pagina(0, &mut dibujo::Fuentes::default()).unwrap();
+        assert!(p.ordenes.iter().any(|o| matches!(o, Orden::Texto { forma, giro, .. } if &*forma.texto == "2,50 cm" && (giro - 90.).abs() < 0.1)));
+        assert!(e.deshacer(false) && e.deshacer(false));
+        assert!(!e.deshacer(false), "one step to insert it");
     }
 }

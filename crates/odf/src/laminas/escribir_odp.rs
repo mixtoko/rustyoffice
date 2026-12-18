@@ -875,7 +875,9 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
             let ((x1, y1), (x2, y2)) = f.caja.extremos();
             let p = |v: f64| cm(v.round() as Emu);
             let pegado = f.enlace.is_some_and(|e| [e.ini, e.fin].iter().flatten().any(|x| ctx.vivos.contains(&x.0)));
+            let medida = super::extras::get(&f.extras, "measure").is_some();
             let (etiqueta, tipo) = match prst.as_str() {
+                _ if medida => ("draw:measure", ""),
                 "line" if !pegado => ("draw:line", ""),
                 "line" => ("draw:connector", " draw:type=\"line\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),
@@ -894,10 +896,9 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
                 }
             }
             let _ = write!(o, "<{etiqueta}{nombre} draw:style-name=\"{est}\"{capa}{tipo}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">", p(x1), p(y1), p(x2), p(y2));
-            if let Some(t) = &f.texto {
-                parrafos(o, &t.parrafos, ctx, false, &[]);
-            } else {
-                o.push_str("<text:p/>");
+            match &f.texto {
+                Some(t) if !medida => parrafos(o, &t.parrafos, ctx, false, &[]),
+                _ => o.push_str("<text:p/>"),
             }
             let _ = write!(o, "{descr}</{etiqueta}>");
         }

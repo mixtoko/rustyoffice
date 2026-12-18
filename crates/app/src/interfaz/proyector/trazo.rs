@@ -97,6 +97,8 @@ pub(in crate::interfaz) struct Dibujo {
     pub forma_lib: Option<(&'static str, &'static str)>,
     /// Group of the library shown last.
     pub grupo_formas: u8,
+    /// The line tool draws dimension lines.
+    pub measure: bool,
 }
 
 /// File menu of a drawing, after the new and open entries.
@@ -394,6 +396,7 @@ impl App {
                 v.dejar_texto();
                 let dib = v.dib.as_mut()?;
                 dib.herr = HERRAMIENTAS.get(k as usize).copied().unwrap_or_default();
+                dib.measure = false;
             }
             OpD::MenuFormas => {
                 let grupo = self.laminas().and_then(|v| v.dib.as_ref().map(|d| d.grupo_formas)).unwrap_or(0);
@@ -511,6 +514,7 @@ impl App {
         let herr = v.herramienta().unwrap_or_default();
         let forma_lib = v.dib.as_ref().and_then(|d| d.forma_lib);
         let conector = v.dib.as_ref().map(|d| d.conector).unwrap_or_default();
+        let measure = v.dib.as_ref().is_some_and(|d| d.measure);
         match g {
             Gesto::Crear { desde, hasta } => {
                 let corto = (hasta.0 - desde.0).hypot(hasta.1 - desde.1) * k < 4.;
@@ -541,6 +545,7 @@ impl App {
                     let i = v.actual;
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
                     let id = match herr {
+                        Herr::Linea if measure => e.insertar_cota(i, a, b)?,
                         Herr::Linea => e.insertar_linea(i, a, b, ["none", "none"], [None, None])?,
                         Herr::Flecha => e.insertar_linea(i, a, b, ["none", "triangle"], uniones)?,
                         Herr::Conector => e.insertar_conector(i, a, b, ["none", "triangle"], uniones, conector)?,
@@ -564,6 +569,7 @@ impl App {
                     // Like Draw: one shape per tool pick.
                     if let Some(d) = v.dib.as_mut() {
                         d.herr = Herr::Elegir;
+                        d.measure = false;
                     }
                     if texto {
                         v.asegurar(fuentes);
@@ -667,6 +673,7 @@ impl App {
         let e = v.aspecto();
         let (herr, rejilla) = v.dib.as_ref().map_or((Herr::Elegir, false), |d| (d.herr, d.rejilla));
         let conector = v.dib.as_ref().map(|d| d.conector).unwrap_or_default();
+        let measure = v.dib.as_ref().is_some_and(|d| d.measure);
         let m = y + alto / 2.;
         enum B {
             I(Icono, Accion),
@@ -682,6 +689,9 @@ impl App {
         // The connector tool's kind menu, right after it.
         let k = 1 + v.iter().position(|b| matches!(b, H(Herr::Conector))).unwrap_or(v.len() - 1);
         v.insert(k, D("v", false, od(OpD::Tool(draw_cmds::DrawCmd::ConnectorMenu))));
+        // The dimension line tool, after the arrow.
+        let k = 1 + v.iter().position(|b| matches!(b, H(Herr::Flecha))).unwrap_or(v.len() - 1);
+        v.insert(k, D("cota", measure && herr == Herr::Linea, od(OpD::Tool(draw_cmds::DrawCmd::MeasureTool))));
         v.extend([
             L("Formas".into(), 74., od(OpD::MenuFormas)),
             D("img", false, Accion::Imagen),
@@ -725,7 +735,7 @@ impl App {
                 H(h) => {
                     let k = HERRAMIENTAS.iter().position(|x| *x == h).unwrap_or(0) as u8;
                     let a = od(OpD::Herr(k));
-                    let c = self.casilla(o, x, 28., herr == h, a, t);
+                    let c = self.casilla(o, x, 28., herr == h && !(measure && h == Herr::Linea), a, t);
                     if h == Herr::Conector {
                         draw_cmds::connector_icon(o, conector, c[0] + 14., m, t.texto);
                     } else {
@@ -753,6 +763,7 @@ impl App {
                             o.extend(dibujo::marco(cx - 6., cy - 7., 12., 10., 1.6, t.texto));
                             o.push(Orden::Rect { x: cx - 7., y: cy + 5., w: 14., h: 3., color: 0x2F6FB3 });
                         }
+                        "cota" => draw_cmds::measure_icon(o, cx, cy, t.texto),
                         "v" => {
                             for (a0, b0) in [((cx - 3., m - 1.5), (cx, m + 1.5)), ((cx, m + 1.5), (cx + 3., m - 1.5))] {
                                 o.push(Orden::Linea { x0: a0.0, y0: a0.1, x1: b0.0, y1: b0.1, grosor: 1.3, color: t.tenue, patron: Patron::Continuo });
