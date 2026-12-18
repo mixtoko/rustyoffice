@@ -4,6 +4,9 @@ use crate::interfaz::{Aspecto, Tecla};
 use dibujo::Fuentes;
 use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
+mod maqueta;
+pub use maqueta::{BordeColumna, CambiosNav, ObjetoVisto};
+pub(super) mod combinar;
 
 mod ecuacion;
 
@@ -16,6 +19,8 @@ pub(super) struct Edita {
     /// Columna que se mantiene al subir y bajar.
     columna: Option<f32>,
     hitos: maquetacion::Hitos,
+    /// Layout in another thread and changes for the navigator.
+    fondo: maqueta::Fondo,
 }
 
 /// Distancia del principio del texto a un byte.
@@ -43,7 +48,7 @@ impl VistaWord {
         }
         let estilos = ed.estilos();
         self.sel = sel;
-        self.edita = Some(Box::new(Edita { ed, estilos, pendiente: vec![], columna: None, hitos }));
+        self.edita = Some(Box::new(Edita { ed, estilos, pendiente: vec![], columna: None, hitos, fondo: Default::default() }));
     }
     pub fn con_editor(&self) -> bool {
         self.edita.is_some()
@@ -58,6 +63,15 @@ impl VistaWord {
     pub fn marcar_guardado(&mut self) {
         if let Some(e) = &mut self.edita {
             e.ed.marcar_guardado()
+        }
+    }
+    /// Estado del documento, para saber si ha cambiado desde la última copia.
+    pub fn version(&self) -> Option<u64> {
+        self.edita.as_ref().map(|e| e.ed.version())
+    }
+    pub fn sin_guardar(&mut self) {
+        if let Some(e) = &mut self.edita {
+            e.ed.sin_guardar()
         }
     }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
@@ -182,6 +196,7 @@ impl VistaWord {
         let Some(e) = &mut self.edita else { return };
         let mut p = std::mem::take(&mut self.paginas);
         let c = e.ed.tomar_cambio();
+        e.fondo.cambio(c);
         self.cuenta.cambio(c, &e.ed.doc);
         let hecho = match c {
             Cambio::Nada => true,

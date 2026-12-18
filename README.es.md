@@ -19,7 +19,7 @@ Es un solo programa: `folio`, `abaco` y `proyector` son enlaces a `oficina` (o `
 | | Ver | Editar |
 |---|---|---|
 | Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional con iconos y barras, minigráficos, comentarios, filtros, listas desplegables | valores, 149 funciones con recálculo, formato de celdas (números, alineación, fuente, bordes, relleno, protección), formato condicional, validación de datos, comentarios, hipervínculos, pegado especial, filas y columnas, hojas (ocultar, mover, copiar, color, proteger), combinar, inmovilizar, ordenar por varias columnas, filtrar, rellenar series, quitar duplicados, texto en columnas, área de impresión, crear, editar, mover y quitar gráficos, configurar página |
-| Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7) y autocorrección |
+| Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos (panel con F11: aplicar, crear, modificar, borrar), letra y párrafo, listas, tablas (filas y columnas, combinar y dividir, bordes, sombreado, cabecera repetida, ordenar, anchos arrastrando, texto en tabla y al revés), imágenes y formas (elegir, mover, tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto), navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, y capítulos que suben y bajan, columnas y color de página, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7), autocorrección y combinar correspondencia (datos de Excel, ODS o CSV; vista previa; documento nuevo, PDF o un PDF por registro) |
 | PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
 
 Todo lo anterior se imprime con su propio diálogo (impresora de CUPS, copias, intervalo como "1-3, 5", doble cara, papel, orientación, 1, 2 o 4 páginas por hoja y vista previa; en Excel la selección, la hoja o el libro; en PowerPoint con notas o 3 y 6 por página) o, sin impresoras, desde el visor de PDF. También se exporta a PDF con texto buscable, marcadores (títulos, hojas o diapositivas), enlaces activos también al índice, comentarios como notas, título, autor y asunto, e imágenes sin pérdidas o en JPEG a 300 o 150 ppp.
@@ -43,6 +43,8 @@ Todo lo anterior se imprime con su propio diálogo (impresora de CUPS, copias, i
 | Ctrl+Alt+C, Ctrl+Alt+K, Ctrl+clic | Excel: comentario, hipervínculo, abrir el enlace |
 | Ctrl+AvPág / RePág, Ctrl+flechas | Excel: cambiar de hoja, saltar por los datos |
 | F7 | Word: revisar la ortografía palabra por palabra |
+| F11, Ctrl+F5 | Word: panel de estilos, navegador |
+| Supr, Esc | Word: borrar o soltar la imagen o forma elegida |
 
 ## Qué no hace
 Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver con LibreOffice" es la salida para eso y para `.doc`, `.xls`, `.ppt`, `.ods` y `.odp`.
@@ -64,6 +66,12 @@ Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver 
 - `oficina --captura archivo salida.png [--componente C] [--guion …]` dibuja sin ventana y pulsa teclas (`-` es sin archivo; `--componente oficina`, el lanzador); `oficina --pdf entrada salida.pdf` exporta.
 - `ODF_MEDIR=carpeta cargo test --release -p odf -- --ignored --nocapture medir` mide cuánto cuesta pasar de ODP a PPTX y al revés (la carpeta, con lo que hace `crates/odf/pruebas/hacer_pptx.py --grande 50`).
 - `herramientas/medir.sh BINARIO [--componente C] archivo...` mide arranque, memoria y CPU en un compositor invisible (necesita weston; `-` es sin archivo).
+- **Antes de cada fusión**, `herramientas/banco.sh --compare`: compila, crea en `target/banco` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, pulsaciones en RustyWriter y RustyCalc, PDF, memoria, CPU en reposo y tamaño del binario. Lo que empeore más de un 10 % respecto a `herramientas/linea_base.txt` sale en rojo y el script termina con 1. Con la máquina cargada, mejor `--against BINARIO_ANTERIOR`, que mide los dos por turnos. `--save` rehace la línea base; `--quick`, solo lo pequeño y sin ventana.
 - `herramientas/comparar_*.py` comparan con LibreOffice y solo enseñan recuentos.
 - `herramientas/estropear.py` abre miles de archivos corruptos (`PDF=1` los exporta).
 - `cargo run --release --example retocar -p maquetacion -- *.docx` comprueba que escribir recompone las páginas igual que desde cero.
+
+## Apoyar el proyecto
+Si RustyOffice te ahorra tiempo, puedes apoyarlo en Ko-fi.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)

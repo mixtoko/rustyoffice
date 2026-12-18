@@ -1,5 +1,6 @@
 //! Ventana de RustyOffice sin archivos: documento nuevo, abrir y recientes.
 //! Lo que se elija se abre en su componente y el lanzador se cierra.
+use crate::apoyo;
 use crate::componente::{Componente, EDITORES};
 use crate::interfaz::{Cursor, Emisor, Evento, Mods, Orden2, Tecla};
 use crate::recientes::{self, Reciente};
@@ -16,9 +17,13 @@ const TAM: f32 = 14.;
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Boton {
     Nuevo(Componente),
+    Plantillas,
     Abrir,
     Fila(usize),
     Quitar(usize),
+    /// The donate link at the bottom of the panel.
+    Donar,
+    Aviso(apoyo::Pieza),
 }
 
 pub struct Lanzador {
@@ -39,6 +44,10 @@ pub struct Lanzador {
     soltando: bool,
     /// Lo que se entrega en cuanto llegue el testigo de activación.
     pendiente: Vec<(Componente, Vec<PathBuf>)>,
+    /// Donate link; `None` hides it.
+    donar: Option<&'static str>,
+    /// The donate banner of this session, at the bottom.
+    aviso: bool,
 }
 
 impl Lanzador {
@@ -64,6 +73,8 @@ impl Lanzador {
             nota: None,
             soltando: false,
             pendiente: vec![],
+            donar: apoyo::enlace(apoyo::DONAR),
+            aviso: apoyo::aviso_al_empezar(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -96,6 +107,18 @@ impl Lanzador {
             }
             Boton::Nuevo(c) => self.entregar(vec![(c, vec![reparto::NUEVO.into()])]),
             Boton::Abrir => Some(Orden2::Dialogo),
+            // The gallery has a tab per component: it opens in a RustyWriter window.
+            Boton::Plantillas => self.entregar(vec![(Componente::Folio, vec![reparto::PLANTILLAS.into()])]),
+            Boton::Donar => self.donar.map(|u| Orden2::Fuera(u.into())),
+            Boton::Aviso(p) => {
+                self.aviso = false;
+                match p {
+                    apoyo::Pieza::Donar => return self.donar.map(|u| Orden2::Fuera(u.into())),
+                    apoyo::Pieza::NoMostrar => apoyo::no_volver_a_mostrar(),
+                    apoyo::Pieza::Cerrar => {}
+                }
+                None
+            }
             Boton::Fila(i) => {
                 self.elegida = Some(i);
                 let r = self.lista.get(i)?.ruta.clone();
@@ -173,7 +196,7 @@ impl Lanzador {
         icono(o, Componente::Oficina, 22., 18., 30.);
         self.rotulo(o, Componente::Oficina.nombre(), 62., 33., 22., t.texto, true);
         let mut y = 74.;
-        let botones: Vec<(Boton, &str, &str)> = EDITORES.iter().map(|c| (Boton::Nuevo(*c), c.ficha().nuevo, "")).chain([(Boton::Abrir, "Abrir…", "Ctrl+O")]).collect();
+        let botones: Vec<(Boton, &str, &str)> = EDITORES.iter().map(|c| (Boton::Nuevo(*c), c.ficha().nuevo, "")).chain([(Boton::Plantillas, "Desde plantilla…", ""), (Boton::Abrir, "Abrir…", "Ctrl+O")]).collect();
         for (b, s, atajo) in botones {
             if b == Boton::Abrir {
                 o.push(Orden::Rect { x: 20., y: y + 6., w: PANEL - 40., h: 1., color: t.linea });
@@ -185,6 +208,7 @@ impl Lanzador {
             }
             match b {
                 Boton::Nuevo(k) => icono(o, k, 22., y + 9., 24.),
+                Boton::Plantillas => icono(o, Componente::Oficina, 22., y + 9., 24.),
                 _ => carpeta(o, 22., y + 9., 24., t.tenue),
             }
             let apagado = matches!(b, Boton::Nuevo(k) if !k.ficha().crea);
@@ -196,6 +220,24 @@ impl Lanzador {
             self.zonas.push((c, b));
             y += 44.;
         }
+        self.pie(o, ah, t);
+    }
+    /// Version and, if there is one, the donate link: small, at the bottom, never in the way.
+    fn pie(&mut self, o: &mut Vec<Orden>, ah: f32, t: &Tema) {
+        let y = ah - 22.;
+        let v = format!("Versión {}", apoyo::VERSION);
+        self.rotulo(o, &v, 22., y, 12.5, t.tenue, false);
+        let Some(_) = self.donar else { return };
+        let w = self.ancho(apoyo::ROTULO, 12.5);
+        let x = PANEL - 22. - w;
+        let c = [x - 4., y - 11., w + 8., 22.];
+        let encima = dentro(c, self.raton.0, self.raton.1);
+        let color = if encima { t.acento } else { t.tenue };
+        self.rotulo(o, apoyo::ROTULO, x, y, 12.5, color, false);
+        if encima {
+            o.push(Orden::Rect { x, y: y + 7., w, h: 1., color });
+        }
+        self.zonas.push((c, Boton::Donar));
     }
 
     fn lista(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
@@ -362,8 +404,15 @@ impl crate::ventana::Pantalla for Lanzador {
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.zonas.clear();
         let mut o = vec![];
+        // The banner takes the bottom: the rest is laid out as in a shorter window.
+        let aviso = if self.aviso && self.donar.is_some() { apoyo::alto(&mut self.fuentes, aw) } else { 0. };
+        let ah = ah - aviso;
         self.panel(&mut o, ah, t);
         self.lista(&mut o, aw, ah, t);
+        if aviso > 0. {
+            let z = apoyo::pintar(&mut o, &mut self.fuentes, 0., ah, aw, self.raton, t);
+            self.zonas.extend(z.into_iter().map(|(c, p)| (c, Boton::Aviso(p))));
+        }
         if let Some(n) = self.nota.clone() {
             o.push(Orden::Rect { x: PANEL, y: ah - 34., w: aw - PANEL, h: 34., color: t.aviso });
             self.recortado(&mut o, &n, PANEL + 20., ah - 17., aw - PANEL - 40., TAM, t.texto, false);
@@ -522,6 +571,10 @@ mod pruebas {
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
         assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Proyector, vec![PathBuf::from(reparto::NUEVO)])));
+        let (x, y) = centro(&l, Boton::Plantillas);
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
+        assert_eq!(l.con_testigo(), Some(Orden2::Salir));
+        assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Folio, vec![PathBuf::from(reparto::PLANTILLAS)])));
         let (x, y) = centro(&l, Boton::Abrir);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Dialogo));
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));
@@ -571,6 +624,48 @@ mod pruebas {
         assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![p.clone()])));
         std::fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn enlace_de_apoyo_solo_si_hay_direccion() {
+        let (mut l, _rx) = lanzador(vec![]);
+        pintar(&mut l);
+        let (x, y) = centro(&l, Boton::Donar);
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Fuera(apoyo::DONAR.into())));
+        assert!(l.nota.is_none() && l.pendiente.is_empty(), "nothing else happens");
+        // Emptied constant: no link, and its place does nothing.
+        l.donar = apoyo::enlace("");
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| z.1 == Boton::Donar));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
+    }
+    #[test]
+    fn aviso_de_donativo() {
+        let (mut l, _rx) = lanzador(vec![]);
+        // Off unless the desktop start asks for it.
+        assert!(!l.aviso);
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| matches!(z.1, Boton::Aviso(_))));
+        l.aviso = true;
+        pintar(&mut l);
+        // The banner pushes the panel up: the donate link stays above it.
+        let banner = l.zonas.iter().find(|z| z.1 == Boton::Aviso(apoyo::Pieza::Cerrar)).unwrap().0;
+        let enlace = l.zonas.iter().find(|z| z.1 == Boton::Donar).unwrap().0;
+        assert!(enlace[1] + enlace[3] <= banner[1]);
+        let (x, y) = centro(&l, Boton::Aviso(apoyo::Pieza::Donar));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Fuera(apoyo::DONAR.into())));
+        assert!(!l.aviso, "donating hides it for the session");
+        l.aviso = true;
+        pintar(&mut l);
+        let (x, y) = centro(&l, Boton::Aviso(apoyo::Pieza::Cerrar));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
+        assert!(!l.aviso);
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| matches!(z.1, Boton::Aviso(_))));
+        // Without a link, no banner even if asked for.
+        l.aviso = true;
+        l.donar = apoyo::enlace("");
+        pintar(&mut l);
+        assert!(!l.zonas.iter().any(|z| matches!(z.1, Boton::Aviso(_)) || z.1 == Boton::Donar));
     }
     #[test]
     fn lista_larga_se_desplaza() {

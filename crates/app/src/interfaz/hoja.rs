@@ -769,6 +769,7 @@ impl App {
         let fijas = vh.hoja().is_some_and(|h| h.fijas != (0, 0));
         v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Accion::PegarValores), op("Borrar contenido", "Supr", Accion::Borrar), op("Formato de celdas…", "Ctrl+1", Accion::Dialogo(super::dialogo::Act::Abrir(super::dialogo::Abre::Formato))), op("Quitar formato", "", Accion::QuitarFormato)]);
         self.opciones_celda(&mut v);
+        v.extend(self.opciones_dinamica());
         if c.is_some() || f.is_some() && c.is_none() {
             if f.is_some() {
                 v.extend([op("Insertar filas encima", "", Accion::Filas(1)), op("Insertar filas debajo", "", Accion::Filas(2)), op("Eliminar filas", "", Accion::Filas(-1))]);

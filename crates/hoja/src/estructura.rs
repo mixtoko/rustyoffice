@@ -9,6 +9,7 @@ use crate::{letras, referencia, Libro, Rango, MAX_COLS, MAX_FILAS};
 use ooxml::arbol::{escapar, Arbol, Elem, Hijo};
 use ooxml::{Error, Paquete};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 type R<T> = Result<T, String>;
 
@@ -20,6 +21,19 @@ pub(crate) enum Op {
     Quitar,
     /// Traslada las referencias que caben enteras en el rango.
     Llevar { de: Rango, df: i64, dc: i64 },
+    /// Inserts one row before each of these rows, in one pass: the same as one insertion
+    /// per position from the bottom up. Sorted; a repeated position inserts that many rows.
+    Filas(Vec<u32>),
+}
+impl Op {
+    /// Moves rows or columns of its own sheet.
+    fn mueve(&self) -> bool {
+        matches!(self, Op::Mover { .. } | Op::Filas(_))
+    }
+}
+/// Where row `x` ends up after inserting a row before each of `v`.
+fn tras_filas(v: &[u32], x: u32) -> u32 {
+    x.saturating_add(v.partition_point(|p| *p <= x) as u32).min(MAX_FILAS - 1)
 }
 
 /// Dónde queda un tramo tras insertar o quitar. `None` si desaparece.
@@ -49,6 +63,9 @@ pub(crate) fn mover_rango(r: Rango, op: &Op) -> Option<Rango> {
     match op {
         Op::Mover { eje: Eje2::Filas, en, n } => tramo(r.f0, r.f1, *en, *n, MAX_FILAS).map(|(f0, f1)| Rango { f0, f1, ..r }),
         Op::Mover { en, n, .. } => tramo(r.c0, r.c1, *en, *n, MAX_COLS).map(|(c0, c1)| Rango { c0, c1, ..r }),
+        // A whole column stays whole.
+        Op::Filas(_) if r.f0 == 0 && r.f1 == MAX_FILAS - 1 => Some(r),
+        Op::Filas(v) => Some(Rango { f0: tras_filas(v, r.f0), f1: tras_filas(v, r.f1), ..r }),
         Op::Llevar { de, df, dc } if r.f0 >= de.f0 && r.f1 <= de.f1 && r.c0 >= de.c0 && r.c1 <= de.c1 => {
             let m = |x: u32, d: i64| (x as i64 + d) as u32;
             Some(Rango { f0: m(r.f0, *df), f1: m(r.f1, *df), c0: m(r.c0, *dc), c1: m(r.c1, *dc) })
@@ -158,7 +175,7 @@ pub(crate) fn mover_refs(f: &str, propia: bool, hoja: &str, de: Rango, df: i64, 
 use ooxml::partes::{editar, rels_de};
 pub(crate) use ooxml::partes::anadir_parte;
 /// Quita la parte, su tipo y las relaciones que la nombran desde `desde`.
-fn quitar_parte(q: &mut Paquete, desde: &str, parte: &str) -> Result<(), Error> {
+pub(crate) fn quitar_parte(q: &mut Paquete, desde: &str, parte: &str) -> Result<(), Error> {
     q.borrar(parte);
     let dir = desde.rsplit_once('/').map_or("", |d| d.0).to_string();
     editar(q, &rels_de(desde), |a| {
@@ -171,7 +188,7 @@ fn quitar_parte(q: &mut Paquete, desde: &str, parte: &str) -> Result<(), Error> 
     })
 }
 
-const LIBRO: &[&str] = &[
+pub(crate) const LIBRO: &[&str] = &[
     "fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups", "externalReferences", "definedNames", "calcPr",
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
@@ -212,7 +229,7 @@ fn corregir_arbol(e: &mut Elem, propia: bool, hoja: &str, op: &Op) -> Result<(),
             e.poner_atr("location", &n);
         }
     }
-    if propia && matches!(op, Op::Mover { .. }) {
+    if propia && op.mueve() {
         if e.es("sqref") {
             let v: Vec<String> = Rango::lista(&e.texto()).into_iter().filter_map(|r| mover_rango(r, op)).map(|r| r.a1()).collect();
             e.poner_texto(&v.join(" "));
@@ -240,6 +257,12 @@ fn corregir_arbol(e: &mut Elem, propia: bool, hoja: &str, op: &Op) -> Result<(),
                 }
             }
         }
+        if let (Op::Filas(v), true) = (op, e.es("rowBreaks")) {
+            for b in e.elems_mut() {
+                let Some(i) = b.atr("id").and_then(|i| i.parse::<u32>().ok()) else { continue };
+                b.poner_atr("id", &tras_filas(v, i).to_string());
+            }
+        }
     }
     for h in e.elems_mut() {
         corregir_arbol(h, propia, hoja, op)?;
@@ -265,7 +288,7 @@ fn corregir_arbol(e: &mut Elem, propia: bool, hoja: &str, op: &Op) -> Result<(),
 fn corregir_filas(s: &str, pre: &str, l: &Libro, i: usize, propia: bool, hoja: &str, op: &Op) -> Result<String, Error> {
     let h = &l.hojas[i];
     let mut o = String::with_capacity(s.len() + s.len() / 8);
-    let mueve = propia && matches!(op, Op::Mover { .. });
+    let mueve = propia && op.mueve();
     let mut f_ant: Option<u32> = None;
     for fila in hijos(s)? {
         let f = fila.atr("r").and_then(|r| r.parse::<u32>().ok()).map_or(f_ant.map_or(0, |f| f + 1), |r| r.saturating_sub(1));
@@ -308,7 +331,7 @@ fn corregir_f(c: &Trozo, pre: &str, _: &Libro, h: &crate::Hoja, p: (u32, u32), p
         };
         let nueva = corregir(&t, propia, hoja, op).unwrap_or(t);
         let mut a = if compartida { con_atributos(e.attrs, &[("t", None), ("si", None), ("ref", None)]) } else { e.attrs.to_string() };
-        if propia && matches!(op, Op::Mover { .. }) {
+        if propia && op.mueve() {
             if let Some(r) = e.atr("ref").filter(|_| !compartida).and_then(Rango::leer).and_then(|r| mover_rango(r, op)) {
                 a = con_atributos(&a, &[("ref", Some(r.a1()))]);
             }
@@ -340,7 +363,7 @@ impl Editor {
             if !propia && !nombra(&s) {
                 continue;
             }
-            let toca_filas = matches!(op, Op::Mover { .. }) && propia || nombra(&s);
+            let toca_filas = op.mueve() && propia || nombra(&s);
             let (n, r) = alrededor(
                 &s,
                 |a, pre| {
@@ -452,7 +475,11 @@ impl Editor {
             });
             q.poner(&p, a.escribir());
         }
-        if let Op::Mover { eje, .. } = op {
+        if op.mueve() {
+            let eje = match op {
+                Op::Mover { eje, .. } => eje,
+                _ => &Eje2::Filas,
+            };
             for p in colgadas(q, &self.partes[i], "comments").into_iter().chain(colgadas(q, &self.partes[i], "threadedComment")) {
                 let mut a = Arbol::leer(&q.parte(&p).map_err(err)?).map_err(err)?;
                 corregir_arbol(&mut a.raiz, true, nombre, op)?;
@@ -463,7 +490,10 @@ impl Editor {
                 let r = if filas { Rango { f0: x, f1: x, c0: 0, c1: 0 } } else { Rango { f0: 0, f1: 0, c0: x, c1: x } };
                 mover_rango(r, op).map(|r| if filas { r.f0 } else { r.c0 })
             };
-            let Op::Mover { en, .. } = op else { return Ok(()) };
+            let en = match op {
+                Op::Mover { en, .. } => en,
+                _ => &0,
+            };
             for p in colgadas(q, &self.partes[i], "drawing") {
                 let mut a = Arbol::leer(&q.parte(&p).map_err(err)?).map_err(err)?;
                 a.raiz.recorrer_mut(&mut |e| {
@@ -619,6 +649,57 @@ impl Editor {
             Ok(())
         })
     }
+    /// Inserts one row before each row of `pos` (sorted) in a single pass over the book:
+    /// the same result as one insertion per position, from the bottom up. For callers that
+    /// already keep their own undo step.
+    pub(crate) fn insertar_filas_en(&mut self, l: &mut Libro, i: usize, pos: Vec<u32>) -> R<()> {
+        if self.es_csv() {
+            return Err("En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel".into());
+        }
+        let (Some(&primera), k) = (pos.first(), pos.len() as u64) else { return Ok(()) };
+        let h = l.hojas[i].clone();
+        if h.protegida {
+            return Err("La hoja está protegida".into());
+        }
+        if k > 100_000 || h.usadas.0.max(primera) as u64 + k > MAX_FILAS as u64 {
+            return Err("No cabe en la hoja".into());
+        }
+        let otra = |que: &str| Err(format!("{que}: esta operación no se puede hacer aquí"));
+        if h.dinamicas.iter().any(|r| r.f1 >= primera) {
+            return otra("Movería una tabla dinámica");
+        }
+        if h.matrices.iter().any(|r| (r.f0, r.c0) != (r.f1, r.c1) && pos.iter().any(|p| *p > r.f0 && *p <= r.f1)) {
+            return otra("Cortaría una fórmula matricial");
+        }
+        if self.paquete.relaciones(&self.partes[i]).values().any(|r| matches!(r.tipo.as_str(), "control" | "oleObject" | "ctrlProp" | "queryTable")) {
+            return otra("La hoja tiene controles u objetos incrustados");
+        }
+        let op = Op::Filas(pos);
+        // Formulas that look at positions get a new result, and so does whatever uses them.
+        let mut inicio: Vec<Pos> = vec![];
+        for (j, h) in l.hojas.iter().enumerate() {
+            for (f, c, _) in &h.formulas {
+                let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();
+                if ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"].iter().any(|x| t.contains(x)) {
+                    inicio.push((j, *f, *c as u32));
+                }
+            }
+        }
+        let mut que: BTreeSet<Pos> = inicio.iter().copied().collect();
+        if !inicio.is_empty() {
+            let g = self.grafo.take().unwrap_or_else(|| crate::recalculo::Grafo::nuevo(l));
+            que.extend(g.afectadas(l, &inicio));
+        }
+        self.operar(l, i, &op)?;
+        self.releer(l)?;
+        let que: Vec<Pos> = que
+            .into_iter()
+            .filter_map(|(j, f, c)| if j == i { mover_rango(Rango::una(f, c), &op).map(|r| (j, r.f0, r.c0)) } else { Some((j, f, c)) })
+            .filter(|p| l.hojas[p.0].celda(p.1, p.2).is_some_and(|c| c.formula))
+            .collect();
+        self.recalcular(l, &que, &mut vec![]);
+        Ok(())
+    }
     pub(crate) fn nombre_valido(&self, l: &Libro, i: Option<usize>, n: &str) -> R<()> {
         if n.trim().is_empty() || n.chars().count() > 31 {
             return Err("El nombre de la hoja debe tener entre 1 y 31 caracteres".into());
@@ -692,7 +773,14 @@ impl Editor {
                 v.insert((tras + 1).min(v.len()), e);
             })?;
             s.renumerar(tras + 1, 1)?;
-            s.releer(l)
+            if tras + 1 < l.hojas.len() {
+                return s.releer(l);
+            }
+            // Al final no se mueve nada: basta con añadirla, sin volver a leer todo el libro.
+            l.hojas.push(Arc::new(crate::Hoja { nombre: nombre.clone(), cargada: true, ..Default::default() }));
+            s.partes.push(parte);
+            s.k.push(Cambios::default());
+            Ok(())
         })?;
         Ok(tras + 1)
     }
@@ -812,5 +900,20 @@ mod pruebas {
         assert_eq!(r("Otra!A1", Op::Quitar), None);
         assert_eq!(fila("SUM(Otra!$A$5:$A$9,A5:A9)", 1, 1), "SUM(Otra!$A$5:$A$9,A6:A10)");
         assert_eq!(mover_refs("A1+SUM(A1:A2)+SUM(A1:A3)", true, "x", Rango { f0: 0, c0: 0, f1: 1, c1: 0 }, 5, 1).unwrap(), "B6+SUM(B6:B7)+SUM(A1:A3)");
+    }
+    #[test]
+    fn filas_de_una_vez_como_una_a_una() {
+        // One pass must give what one insertion per position gives, from the bottom up.
+        let pos = vec![1, 3, 3, 7, 12];
+        for f in ["A1+A2+$B$4+C8:D13", "SUM(A2:A12)+SUM($A$4:A7)+A13", "SUM(A:A)+SUM(2:9)+Otra!A5", "'Hoja 1'!A12*A3"] {
+            let mut uno = f.to_string();
+            for &p in pos.iter().rev() {
+                uno = fila(&uno, p, 1);
+            }
+            let junto = corregir(f, true, "Hoja 1", &Op::Filas(pos.clone())).unwrap_or_else(|| f.into());
+            assert_eq!(junto, uno, "{f}");
+        }
+        assert_eq!(tras_filas(&pos, 0), 0);
+        assert_eq!((tras_filas(&pos, 2), tras_filas(&pos, 3)), (3, 6));
     }
 }
