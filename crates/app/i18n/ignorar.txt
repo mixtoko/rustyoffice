@@ -212,6 +212,11 @@ heading 1
 heading 2
 ☐ Urgente     ☐ Para revisar     ☐ Responder     ☐ Para su información
 echo 'no system default destination'
+Caladea
+Liberation Sans
+Liberation Serif
+al menos
+at least
 d mmmm yyyy
 mmmm d, yyyy
 dd/mm/yyyy hh:mm

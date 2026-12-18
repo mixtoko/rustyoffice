@@ -544,6 +544,23 @@ impl<'a> Lector<'a> {
             if let Some(c) = x.hijo("style:columns") {
                 p.columnas = c.atr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.espacio_col = c.atr("fo:column-gap").and_then(medida).unwrap_or(p.espacio_col);
+                p.linea_col = c.hijo("style:column-sep").is_some_and(|l| l.atr("style:style") != Some("none") && l.atr("style:width").and_then(medida).is_none_or(|w| w > 0.));
+            }
+            p.num_formato = match x.atr("style:num-format") {
+                Some("i") => Some("lowerRoman".into()),
+                Some("I") => Some("upperRoman".into()),
+                Some("a") => Some("lowerLetter".into()),
+                Some("A") => Some("upperLetter".into()),
+                _ => None,
+            };
+            // Border and padding are inside the margin: Word counts them in it.
+            if let Some(b) = bordes_de(x) {
+                for (k, i) in [(0, 0), (1, 2), (2, 3), (3, 1)] {
+                    if let Some(Some(l)) = &b[k] {
+                        mg[i] += l.espacio + l.ancho;
+                        p.bordes[k] = Some(l.clone());
+                    }
+                }
             }
             p.fondo = x.atr("fo:background-color").and_then(hex);
             p.inicio_num = None;
@@ -731,6 +748,11 @@ impl<'a> Lector<'a> {
                 let mut v = vec![];
                 self.en_linea(c, &Ctx::default(), &mut v, &mut true);
                 self.sueltos.extend(v);
+                vec![]
+            }
+            "draw:custom-shape" if es_rotulo(c) => {
+                let r = self.rotulo(c);
+                self.sueltos.push(Ins::Rotulo(Box::new(r)));
                 vec![]
             }
             "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:g" | "draw:polygon" | "draw:path" | "draw:connector" | "draw:polyline" => {
@@ -940,6 +962,7 @@ impl<'a> Lector<'a> {
                     self.elemento(y, ctx, o, esp);
                 }
             }
+            "draw:custom-shape" if es_rotulo(x) => o.push(Ins::Rotulo(Box::new(self.rotulo(x)))),
             "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:g" | "draw:polygon" | "draw:path" | "draw:connector" | "draw:polyline" | "draw:circle" | "draw:measure" => {
                 self.doc.avisar("Las formas de dibujo no se ven.");
             }
@@ -1017,6 +1040,10 @@ impl<'a> Lector<'a> {
             "text:initial-creator" | "text:author-name" | "text:creator" => campo(o, Campo::Autor, x, ctx),
             "text:file-name" => campo(o, Campo::Archivo, x, ctx),
             "text:word-count" => campo(o, Campo::Palabras, x, ctx),
+            "text:sequence" => match x.atr("text:name").and_then(super::docx_leer::nombre_secuencia) {
+                Some(n) => campo(o, Campo::Secuencia(n), x, ctx),
+                None => self.en_linea(x, ctx, o, esp),
+            },
             "text:ruby" => {
                 if let Some(b) = x.hijo("text:ruby-base") {
                     self.en_linea(b, ctx, o, esp);
@@ -1050,17 +1077,16 @@ impl<'a> Lector<'a> {
 
     // ---------- Marcos ----------
 
-    fn marco(&mut self, f: &'a E) -> Option<Ins> {
+    /// Where a frame or shape goes, from its anchor and its graphic style.
+    fn ancla_de(&self, f: &'a E) -> Option<Ancla> {
         let ancla_t = f.atr("text:anchor-type").unwrap_or("paragraph");
         let g = f.atr("draw:style-name").and_then(|s| self.estilo_e("graphic", s));
         let gp = g.and_then(|g| g.hijo("style:graphic-properties"));
         let ga = |k: &str| gp.and_then(|p| p.atr(k));
-        let tb = f.hijo("draw:text-box");
-        let ancho = f.atr("svg:width").or(f.atr("fo:min-width")).or(tb.and_then(|t| t.atr("fo:min-width"))).and_then(medida).unwrap_or(72.).clamp(1., 5000.);
-        let alto = f.atr("svg:height").or(f.atr("fo:min-height")).or(tb.and_then(|t| t.atr("fo:min-height"))).and_then(medida).unwrap_or(36.).clamp(1., 5000.);
-        let ancla = if ancla_t == "as-char" {
-            None
-        } else {
+        if ancla_t == "as-char" {
+            return None;
+        }
+        {
             let pagina = ancla_t == "page";
             let rel_h = match ga("style:horizontal-rel") {
                 Some("page" | "page-start-margin" | "page-end-margin") => RelH::Pagina,
@@ -1098,7 +1124,59 @@ impl<'a> Lector<'a> {
             };
             let margen = ["fo:margin-left", "fo:margin-right", "fo:margin-top", "fo:margin-bottom"].iter().filter_map(|k| ga(k).and_then(medida)).fold(0f32, f32::max);
             Some(Ancla { x: f.atr("svg:x").and_then(medida).unwrap_or(0.), y: f.atr("svg:y").and_then(medida).unwrap_or(0.), rel_h, rel_v, alin_h, alin_v, ajuste, margen })
-        };
+        }
+    }
+
+    /// Fontwork text (LibreOffice's watermark).
+    fn rotulo(&self, f: &'a E) -> Rotulo {
+        let g = f.atr("draw:style-name").and_then(|s| self.estilo_e("graphic", s));
+        let gp = g.and_then(|g| g.hijo("style:graphic-properties"));
+        let ga = |k: &str| gp.and_then(|p| p.atr(k));
+        let texto: String = f.hijos("text:p").map(|p| p.texto()).collect::<Vec<_>>().join(" ").chars().filter(|c| !c.is_control()).take(500).collect();
+        // The font: in the text style of the shape or of its paragraph.
+        let fuente = [f.atr("draw:text-style-name"), f.hijo("text:p").and_then(|p| p.atr("text:style-name"))]
+            .into_iter()
+            .flatten()
+            .filter_map(|n| self.estilo_e("paragraph", n))
+            .filter_map(|e| e.hijo("style:text-properties"))
+            .find_map(|t| t.atr("style:font-name").map(|n| self.fuente(n)).or(t.atr("fo:font-family").map(|f| f.trim_matches(['\'', '"']).to_string())))
+            .unwrap_or_else(|| "Liberation Sans".into());
+        let color = ga("draw:fill-color").and_then(hex).unwrap_or_else(|| "C0C0C0".into());
+        let opacidad = ga("draw:opacity").and_then(|o| o.trim_end_matches('%').parse::<f32>().ok()).filter(|o| o.is_finite()).map_or(1., |o| (o / 100.).clamp(0., 1.));
+        let ancho = f.atr("svg:width").and_then(medida).unwrap_or(200.).clamp(1., 5000.);
+        let alto = f.atr("svg:height").and_then(medida).unwrap_or(50.).clamp(1., 5000.);
+        let mut ancla = self.ancla_de(f);
+        let mut giro = 0.;
+        if let Some(t) = f.atr("draw:transform") {
+            let num = |k: &str| t.split(k).nth(1).and_then(|r| r.trim_start().strip_prefix('(')).and_then(|r| r.split(')').next());
+            let rad = num("rotate").and_then(|r| r.trim().parse::<f32>().ok()).filter(|r| r.is_finite()).unwrap_or(0.);
+            giro = rad.to_degrees();
+            if giro > 180. {
+                giro -= 360.;
+            }
+            // Without alignment the place is in the translation, of the turned box.
+            if let (Some(a), Some(tr)) = (ancla.as_mut(), num("translate")) {
+                let v: Vec<f32> = tr.split_whitespace().filter_map(medida).collect();
+                if let [tx, ty] = v[..] {
+                    let (sn, cs) = rad.sin_cos();
+                    let (cx, cy) = (ancho / 2., alto / 2.);
+                    a.x = tx - cx + (cx * cs + cy * sn);
+                    a.y = ty - cy + (-cx * sn + cy * cs);
+                }
+            }
+        }
+        let marca_agua = f.atr("draw:name").is_some_and(|n| n.starts_with("PowerPlusWaterMarkObject"));
+        Rotulo { texto, fuente, color, opacidad, giro, ancho, alto, ancla, marca_agua }
+    }
+
+    fn marco(&mut self, f: &'a E) -> Option<Ins> {
+        let g = f.atr("draw:style-name").and_then(|s| self.estilo_e("graphic", s));
+        let gp = g.and_then(|g| g.hijo("style:graphic-properties"));
+        let ga = |k: &str| gp.and_then(|p| p.atr(k));
+        let tb = f.hijo("draw:text-box");
+        let ancho = f.atr("svg:width").or(f.atr("fo:min-width")).or(tb.and_then(|t| t.atr("fo:min-width"))).and_then(medida).unwrap_or(72.).clamp(1., 5000.);
+        let alto = f.atr("svg:height").or(f.atr("fo:min-height")).or(tb.and_then(|t| t.atr("fo:min-height"))).and_then(medida).unwrap_or(36.).clamp(1., 5000.);
+        let ancla = self.ancla_de(f);
         let descr = f.hijo("svg:desc").or(f.hijo("svg:title")).map(|d| d.texto()).unwrap_or_default();
         if let Some(t) = tb {
             let en = self.en_estilos;
@@ -1453,4 +1531,9 @@ pub fn base64(s: &str) -> Option<Vec<u8>> {
         }
     }
     Some(o)
+}
+
+/// A custom shape that is fontwork text (watermarks).
+fn es_rotulo(e: &E) -> bool {
+    e.hijo("draw:enhanced-geometry").is_some_and(|g| g.atr("draw:type").is_some_and(|t| t.starts_with("fontwork")) || g.atr("draw:text-path") == Some("true"))
 }
