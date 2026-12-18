@@ -99,6 +99,8 @@ pub(in crate::interfaz) struct Dibujo {
     pub grupo_formas: u8,
     /// The line tool draws dimension lines.
     pub measure: bool,
+    /// Shapes waiting for the save dialog to be exported as an image.
+    pub export_sel: Vec<u32>,
 }
 
 /// File menu of a drawing, after the new and open entries.
@@ -111,6 +113,8 @@ pub(in crate::interfaz) fn archivo_dibujo() -> Vec<barra::Opcion> {
         op("Exportar a PDF…", "", Accion::ExportarPdf),
         op("Exportar la página como PNG…", "", od(OpD::Exportar(false))),
         op("Exportar la página como SVG…", "", od(OpD::Exportar(true))),
+        op("Exportar la selección como PNG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(false)))),
+        op("Exportar la selección como SVG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(true)))),
         op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))),
         op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))),
         op("Imprimir…", "Ctrl+P", Accion::Imprimir),
@@ -460,7 +464,12 @@ impl App {
                     v.ir(i)
                 });
             }
-            OpD::Exportar(svg) => return self.pedir_imagen(svg),
+            OpD::Exportar(svg) => {
+                if let Some(d) = self.laminas().and_then(|v| v.dib.as_mut()) {
+                    d.export_sel.clear();
+                }
+                return self.pedir_imagen(svg);
+            }
             OpD::Tool(c) => return self.draw_cmd(c),
         }
         None
@@ -882,6 +891,8 @@ pub(in crate::interfaz) fn simplificar(v: &[(f32, f32)], tol: f32) -> Vec<(f32, 
     v.iter().zip(guardar).filter(|x| x.1).map(|x| *x.0).collect()
 }
 
+#[path = "draw_export.rs"]
+mod draw_export;
 #[path = "draw_layers.rs"]
 mod draw_layers;
 #[path = "draw_page.rs"]

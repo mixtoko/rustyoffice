@@ -243,3 +243,32 @@ fn dimension_line_tool() {
     drag(&mut b, (100., 400.), (300., 400.));
     assert_eq!(slide(&mut b).matches("measure=\"1\"").count(), 1);
 }
+
+#[test]
+fn export_the_selection_cropped() {
+    let mut b = drawing();
+    let (r1, _) = two_boxes(&mut b);
+    let d = std::env::temp_dir().join(format!("rustyoffice-draw-sel-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let id = b.app.pestanas[0].id;
+    // Nothing chosen: says so and asks nothing.
+    vd(&mut b).sel.clear();
+    assert!(b.app.op_dibujo(OpD::Tool(DrawCmd::ExportSelection(false))).is_none());
+    vd(&mut b).sel = vec![r1];
+    let Some(Orden2::GuardarComo { nombre, .. }) = b.app.op_dibujo(OpD::Tool(DrawCmd::ExportSelection(false))) else { panic!("asks where") };
+    assert!(nombre.ends_with("-seleccion.png"), "{nombre}");
+    b.app.guardar_en(id, d.join("a.png"));
+    let im = image::load_from_memory(&std::fs::read(d.join("a.png")).unwrap()).unwrap();
+    // The first box is 150 x 100 points; 300 dpi with a small margin.
+    let k = 300. / 72.;
+    assert_eq!((im.width(), im.height()), (((150. + 12.) * k as f32).round() as u32, ((100. + 12.) * k as f32).round() as u32));
+    b.app.op_dibujo(OpD::Tool(DrawCmd::ExportSelection(true)));
+    b.app.guardar_en(id, d.join("a.svg"));
+    let svg = std::fs::read_to_string(d.join("a.svg")).unwrap();
+    assert!(svg.contains("width=\"162") || svg.contains("162pt") || svg.contains("viewBox=\"0 0 162"), "{}", &svg[..svg.len().min(300)]);
+    // The page export after it is the whole page again.
+    b.app.op_dibujo(OpD::Exportar(false));
+    b.app.guardar_en(id, d.join("b.png"));
+    assert_eq!(image::load_from_memory(&std::fs::read(d.join("b.png")).unwrap()).unwrap().width(), 1920);
+    std::fs::remove_dir_all(&d).unwrap();
+}
