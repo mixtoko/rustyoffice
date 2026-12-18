@@ -333,12 +333,15 @@ impl App {
             }
             Mas::MenuCampos => {
                 let primera = matches!(self.vista(), Some(Vista::Word(v)) if v.seccion().is_some_and(|s| s.primera_distinta));
+                let pares = matches!(self.vista(), Some(Vista::Word(v)) if v.documento().is_some_and(|d| d.pares_impares));
                 vec![
                     op("Número de página", "", f(Mas::Campo(0))),
                     op("Total de páginas", "", f(Mas::Campo(1))),
                     op("Fecha", "", f(Mas::Campo(2))),
+                    op("Página X de Y", "", Accion::Maq(super::maqueta::Am::PaginaDe)),
                     raya(),
                     op(format!("{}{}", if primera { "✓ " } else { "     " }, crate::idioma::tr("Primera página distinta")), "", f(Mas::PrimeraDistinta)),
+                    op(format!("{}{}", if pares { "✓ " } else { "     " }, crate::idioma::tr("Pares e impares distintos")), "", Accion::Maq(super::maqueta::Am::ParesImpares)),
                 ]
             }
             Mas::MenuColumnas => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Mas::Columnas(n)))).collect(),

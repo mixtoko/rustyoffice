@@ -1028,7 +1028,9 @@ impl<'a> Motor<'a> {
         if let Some(color) = self.doc.fondo.filter(|c| *c != 0xFFFFFF) {
             d.ord.push(Orden::Rect { x: 0., y: 0., w: s.ancho, h: s.alto, color });
         }
-        bordes_pagina(&mut d.ord, s);
+        // Like Word and LibreOffice, the border goes round the header and the footer too.
+        let zonas = [false, true].map(|pie| self.zona(pie, &p).is_some_and(|z| !z.is_empty()));
+        bordes_pagina(&mut d.ord, s, zonas);
         if s.linea_columnas && s.columnas > 1 {
             lineas_columnas(&mut d.ord, s, &p.cuerpo.textos);
         }
@@ -1119,13 +1121,15 @@ impl<'a> Motor<'a> {
 }
 
 /// Page borders, measured from the edge of the paper or from the text.
-fn bordes_pagina(o: &mut Vec<Orden>, s: &Seccion) {
+fn bordes_pagina(o: &mut Vec<Orden>, s: &Seccion, [cabecera, pie]: [bool; 2]) {
     if s.bordes.iter().all(Option::is_none) {
         return;
     }
     let e = |i: usize| s.bordes[i].map_or(0., |b| b.espacio + b.grosor / 2.);
     let (x0, y0, x1, y1) = if s.bordes_texto {
-        (s.margen[3] - e(3), s.margen[0] - e(0), s.ancho - s.margen[1] + e(1), s.alto - s.margen[2] + e(2))
+        let arriba = if cabecera { s.margen[0].min(s.dist_cabecera) } else { s.margen[0] };
+        let abajo = if pie { s.margen[2].min(s.dist_pie) } else { s.margen[2] };
+        (s.margen[3] - e(3), arriba - e(0), s.ancho - s.margen[1] + e(1), s.alto - abajo + e(2))
     } else {
         (e(3), e(0), s.ancho - e(1), s.alto - e(2))
     };
