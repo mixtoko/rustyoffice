@@ -382,6 +382,22 @@ impl<'a> Motor<'a> {
                     r.meter(q, c[0], c[1]);
                 }
             }
+            Dibujo::Figura { geometria, fondo, borde, dentro } => {
+                let p = documento::geometria::contorno(geometria, w, h);
+                if let Some(c) = fondo {
+                    r.ord.push(Orden::Poligono { puntos: p.clone(), color: *c });
+                }
+                if let Some(d) = dentro {
+                    let q = self.objeto(d, w, h);
+                    r.meter(q, 0., 0.);
+                }
+                if let Some((g, c)) = borde {
+                    for k in 0..p.len() {
+                        let (a, b) = (p[k], p[(k + 1) % p.len()]);
+                        r.ord.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: *g, color: *c, patron: Patron::Continuo });
+                    }
+                }
+            }
             Dibujo::Caja { bloques, fondo, borde, margen, vertical, elipse } => {
                 if *elipse {
                     let p = |k: f32| {
