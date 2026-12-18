@@ -5,3 +5,6 @@ edition.workspace=true
 [dependencies]
 ooxml.workspace=true
 zip.workspace=true
+[dev-dependencies]
+presentacion.workspace=true
+dibujo.workspace=true
