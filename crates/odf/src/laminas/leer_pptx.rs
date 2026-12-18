@@ -492,8 +492,11 @@ impl<'z, 'b> Lector<'z, 'b> {
                 let r = bf.hijo("srcRect");
                 let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
                 f.tipo = Tipo::Imagen { medio: m, recorte: [v("l"), v("t"), v("r"), v("b")] };
-                if nv.hijo("nvPr").is_some_and(|n| n.hijo("videoFile").is_some() || n.hijo("audioFile").is_some() || n.buscar("media").is_some()) {
-                    self.p.avisos.insert("los vídeos y sonidos se quedan en su imagen fija".into());
+                if let Some((ids, video)) = nv.hijo("nvPr").and_then(super::media::pptx_ids) {
+                    f.clip = ids.iter().find_map(|i| self.medio(&parte.rels, i)).map(|medio| super::media::Clip { medio, video });
+                    if f.clip.is_none() {
+                        self.p.avisos.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
+                    }
                 }
                 if f.marcador.is_some_and(|m| m.clase == Clase::Imagen) {
                     f.marcador = None;

@@ -157,6 +157,35 @@ impl App {
         o.push(Orden::Velo { x: 20., y: th - 64., w, h: 40., color: 0, alfa: 0.7 });
         self.rotulo(o, &s, 36., th - 44., 18., 0xFFFFFF, false);
     }
+    /// Clips of the slide shown and their place on screen (centre and size).
+    fn clips_shown(&mut self) -> Vec<(presentacion::edicion::MediaClip, f32, f32, f32, f32)> {
+        let Some(p) = self.pase.as_ref() else { return vec![] };
+        let (Some(k), (tw, th)) = (p.orden.get(p.i).copied(), p.tam) else { return vec![] };
+        let Some(v) = self.vista_pase() else { return vec![] };
+        let (sw, sh) = v.medidas();
+        let s = (tw / sw.max(1.)).min(th / sh.max(1.));
+        let (ox, oy) = ((tw - sw * s) / 2., (th - sh * s) / 2.);
+        v.clips(k).iter().map(|c| (c.clone(), ox + (c.caja[0] + c.caja[2] / 2.) * s, oy + (c.caja[1] + c.caja[3] / 2.) * s, c.caja[2] * s, c.caja[3] * s)).collect()
+    }
+    /// The play marks over the clips in the show.
+    pub(super) fn media_overlay(&mut self, o: &mut Vec<Orden>) {
+        for (c, x, y, w, h) in self.clips_shown() {
+            crate::interfaz::proyector::media_view::play_mark(o, x, y, crate::interfaz::proyector::media_view::mark_radius(w, h), c.video);
+        }
+    }
+    /// A click on a clip in the show plays it with the system's player instead of going on.
+    pub(super) fn media_click(&mut self, x: f32, y: f32) -> Option<Option<Orden2>> {
+        let (c, ..) = self.clips_shown().into_iter().find(|(_, cx, cy, w, h)| (x - cx).abs() <= w / 2. && (y - cy).abs() <= h / 2.)?;
+        let v = self.vista_pase()?;
+        let r = v.editor.as_mut().and_then(|e| e.media_bytes(&c.part)).ok_or_else(|| "no se puede leer el vídeo o sonido".to_string()).and_then(|b| crate::interfaz::proyector::media_view::media_file(&c.part, &b));
+        Some(match r {
+            Ok(f) => Some(Orden2::Fuera(f)),
+            Err(e) => {
+                self.anotar(e);
+                None
+            }
+        })
+    }
     /// In a preview, whether its slide has played all its effects (and so the show ends).
     pub(super) fn preview_over(&mut self) -> bool {
         let Some(p) = self.pase.as_ref().filter(|p| p.extra.preview) else { return false };

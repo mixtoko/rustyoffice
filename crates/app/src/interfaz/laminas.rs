@@ -424,6 +424,9 @@ impl App {
             }
             return m.and_then(|m| self.mando_pase(m));
         }
+        if let Some(o) = self.media_click(x, y) {
+            return o;
+        }
         self.mover_pase(1)
     }
     pub(super) fn derecho_pase(&mut self, x: f32, y: f32) {
@@ -719,6 +722,7 @@ impl App {
             }
         }
         self.rehearsal_overlay(&mut o, th);
+        self.media_overlay(&mut o);
         if laser && raton.0 >= 0. && menu.is_none() {
             let (x, y) = raton;
             o.push(Orden::Velo { x: x - 9., y: y - 9., w: 18., h: 18., color: LASER, alfa: 0.25 });

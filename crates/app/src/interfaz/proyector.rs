@@ -14,6 +14,7 @@ mod extra;
 mod show_settings;
 mod outline;
 mod notes_page;
+pub(super) mod media_view;
 mod mas;
 mod patron;
 mod pie;
