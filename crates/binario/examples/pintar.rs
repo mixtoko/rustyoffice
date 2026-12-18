@@ -5,6 +5,9 @@ fn main() {
     let a: Vec<String> = std::env::args().collect();
     let b = std::fs::read(&a[1]).expect("no se pudo leer");
     let t = Instant::now();
+    if binario::tipo(&b) == Some(binario::Tipo::Presentacion) {
+        return presentacion(&a, &b, t);
+    }
     let c = match binario::doc::a_docx(&b) {
         Ok(c) => c,
         Err(e) => {
@@ -29,6 +32,37 @@ fn main() {
     let t2 = t.elapsed();
     println!("{} páginas, traducir {t0:.1?}, lectura {t1:.1?}, total {t2:.1?}", p.len());
     c.avisos.iter().chain(&d.avisos).for_each(|a| println!("  aviso: {a}"));
+    pintar(&a, &p);
+}
+
+/// Traduce un .ppt y pinta sus diapositivas.
+fn presentacion(a: &[String], b: &[u8], t: Instant) {
+    let c = match binario::ppt::a_pptx(b) {
+        Ok(c) => c,
+        Err(e) => {
+            println!("ERROR {e}");
+            std::process::exit(1)
+        }
+    };
+    let t0 = t.elapsed();
+    let mut q = ooxml::Paquete::de_bytes(c.bytes).unwrap();
+    let mut f = dibujo::Fuentes::default();
+    let p = match presentacion::leer(&mut q, &mut f, &mut |_| {}) {
+        Ok(p) => p,
+        Err(e) => {
+            println!("ERROR {e}");
+            std::process::exit(1)
+        }
+    };
+    println!("{} diapositivas, traducir {t0:.1?}, total {:.1?}", p.paginas.len(), t.elapsed());
+    c.avisos.iter().chain(&p.avisos).for_each(|a| println!("  aviso: {a}"));
+    for (i, n) in p.notas.iter().enumerate().filter(|n| !n.1.is_empty()) {
+        println!("  notas {}: {} caracteres", i + 1, n.chars().count());
+    }
+    pintar(a, &p.paginas);
+}
+
+fn pintar(a: &[String], p: &[maquetacion::Pagina]) {
     let Some(dir) = a.get(2) else { return };
     let e: f32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(1.);
     let mut pintor = dibujo::Pintor::default();

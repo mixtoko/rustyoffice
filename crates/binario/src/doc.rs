@@ -3,7 +3,7 @@
 //! El texto sale de la tabla de piezas (CLX); las propiedades, de las páginas FKP de carácter y
 //! párrafo, de la hoja de estilos y de las listas. Todo se lee una vez y se escribe un DOCX
 //! mínimo que entienden `documento` y `maquetacion`.
-mod imagen;
+pub(crate) mod imagen;
 mod prop;
 mod salida;
 

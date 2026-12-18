@@ -17,11 +17,6 @@ pub fn esc(o: &mut String, t: &str) {
         }
     }
 }
-pub fn escapado(t: &str) -> String {
-    let mut o = String::with_capacity(t.len());
-    esc(&mut o, t);
-    o
-}
 
 /// Número con la forma más corta que vuelve al mismo valor, sin cientos de ceros.
 pub fn num(o: &mut String, v: f64) {
@@ -88,6 +83,8 @@ mod pruebas {
             o.push(' ');
         }
         assert_eq!(o, "1 -2.5 1E20 1.5E-7 0.1 ");
-        assert_eq!(escapado("a<b&\u{1}c\""), "a&lt;b&amp;c&quot;");
+        let mut e = String::new();
+        esc(&mut e, "a<b&\u{1}c\"");
+        assert_eq!(e, "a&lt;b&amp;c&quot;");
     }
 }

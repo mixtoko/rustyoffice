@@ -48,7 +48,7 @@ pub fn tipo(b: &[u8]) -> Option<Tipo> {
         return Some(if doc::cifrado(&w) { Tipo::Cifrado } else { Tipo::Texto });
     }
     if c.buscar("PowerPoint Document").is_some() {
-        return Some(Tipo::Presentacion);
+        return Some(if ppt::cifrado(&c) { Tipo::Cifrado } else { Tipo::Presentacion });
     }
     None
 }
