@@ -9,9 +9,11 @@ pub use cambios::ahora;
 mod esquema;
 mod estilos_doc;
 mod objetos;
+mod tablas_maq;
 pub use esquema::{Entrada, TipoEntrada};
 pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
 pub use objetos::{Envoltura, FormaNueva, InfoObjeto, TipoForma};
+pub use tablas_maq::{BordesCelda, PropCeldas};
 
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
