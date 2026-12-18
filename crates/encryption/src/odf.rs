@@ -1,0 +1,746 @@
+//! OpenDocument package encryption (ODF 1.2-1.4, section 3.8 of part 2 of the standard, plus
+//! LibreOffice's whole-package variant).
+//!
+//! Two layouts exist:
+//! - Per entry: every file of the package (except `mimetype` and the manifest) is deflated,
+//!   then encrypted on its own, and `META-INF/manifest.xml` describes how in an
+//!   `encryption-data` element: AES-256-CBC (or Blowfish-CFB in OpenOffice 1 and 2), a key
+//!   from PBKDF2-HMAC-SHA1 over a SHA-1 or SHA-256 start key, and a checksum of the first
+//!   kilobyte to tell a wrong password.
+//! - Whole package (recent LibreOffice): the plain package as one `encrypted-package` entry,
+//!   AES-256-GCM with an Argon2id key.
+//!
+//! Decryption returns the plain package for the ODF readers; encryption turns a plain package
+//! into either layout.
+use crate::primitives::{base64_decode, base64_encode, random, Aes, Hash, Secret};
+use crate::{xml, Error, Result, MAX_SIZE};
+use std::io::{Cursor, Read, Write};
+use zeroize::Zeroizing;
+use zip::write::SimpleFileOptions;
+use zip::CompressionMethod;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Scheme {
+    /// Each entry with AES-256-CBC and PBKDF2: what ODF 1.2 and 1.3 define and every
+    /// LibreOffice and OpenOffice since 2011 reads.
+    #[default]
+    PerEntry,
+    /// The whole package in one entry, AES-256-GCM with Argon2id (LibreOffice 24.2 and later).
+    WholePackage,
+}
+
+pub struct Decrypted {
+    pub bytes: Vec<u8>,
+    /// How it was encrypted, to encrypt it the same way when saving.
+    pub scheme: Scheme,
+}
+
+const MANIFEST: &str = "META-INF/manifest.xml";
+const WHOLE: &str = "encrypted-package";
+const MAX_ENTRIES: usize = 20_000;
+const MAX_MANIFEST: u64 = 16 << 20;
+/// Bounds on what a file may ask the key derivation to do.
+const MAX_ITERATIONS: u32 = 10_000_000;
+const MAX_ARGON_MEMORY_KIB: u32 = 1 << 20;
+const MAX_ARGON_PASSES: u32 = 64;
+/// What LibreOffice writes.
+const PBKDF2_ITERATIONS: u32 = 100_000;
+const ARGON: (u32, u32, u32) = (3, 65_536, 4);
+
+const AES256_CBC: &str = "http://www.w3.org/2001/04/xmlenc#aes256-cbc";
+const AES256_GCM: &str = "http://www.w3.org/2009/xmlenc11#aes256-gcm";
+const SHA256: &str = "http://www.w3.org/2000/09/xmldsig#sha256";
+const SHA256_1K: &str = "urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256-1k";
+const ARGON2ID: &str = "urn:org:documentfoundation:names:experimental:office:manifest:argon2id";
+
+fn damaged(what: &str) -> Error {
+    Error::Damaged(what.into())
+}
+
+fn archive(b: &[u8]) -> Result<zip::ZipArchive<Cursor<&[u8]>>> {
+    let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| damaged("not a ZIP package"))?;
+    if z.len() > MAX_ENTRIES {
+        return Err(damaged("too many entries"));
+    }
+    Ok(z)
+}
+
+fn read_entry<R: Read + std::io::Seek>(z: &mut zip::ZipArchive<R>, name: &str, max: u64) -> Option<Vec<u8>> {
+    let f = z.by_name(name).ok()?;
+    if f.size() > max {
+        return None;
+    }
+    let mut v = Vec::with_capacity(f.size() as usize);
+    f.take(max).read_to_end(&mut v).ok()?;
+    Some(v)
+}
+
+/// Whether an OpenDocument package has encrypted entries. Only the manifest is read.
+pub fn is_encrypted(b: &[u8]) -> bool {
+    let Ok(mut z) = archive(b) else { return false };
+    if z.index_for_name(WHOLE).is_some() {
+        return true;
+    }
+    read_entry(&mut z, MANIFEST, MAX_MANIFEST).is_some_and(|m| memchr_str(&m, b"encryption-data"))
+}
+
+fn memchr_str(h: &[u8], n: &[u8]) -> bool {
+    h.windows(n.len()).any(|w| w == n)
+}
+
+/// How one entry is encrypted, from its `manifest:file-entry`.
+#[derive(Debug, Default, Clone)]
+struct EntryCrypto {
+    path: String,
+    size: Option<u64>,
+    checksum_type: Option<String>,
+    checksum: Option<Vec<u8>>,
+    algorithm: String,
+    iv: Vec<u8>,
+    start_key: Option<String>,
+    derivation: String,
+    iterations: u32,
+    salt: Vec<u8>,
+    key_size: usize,
+    argon: (u32, u32, u32),
+}
+
+struct Manifest {
+    entries: Vec<EntryCrypto>,
+    /// Byte ranges of the `encryption-data` elements, to remove them.
+    spans: Vec<(usize, usize)>,
+}
+
+fn parse_manifest(text: &str) -> Result<Manifest> {
+    let mut entries = vec![];
+    let mut spans = vec![];
+    let mut current: Option<EntryCrypto> = None;
+    let mut data_start = None;
+    let num = |t: &xml::Tag, n: &str| t.get(n).and_then(|v| v.trim().parse::<u64>().ok());
+    for t in xml::tags(text) {
+        match (t.name, t.closing) {
+            ("file-entry", false) => {
+                let e = EntryCrypto { path: t.get("full-path").unwrap_or("").to_string(), size: num(&t, "size"), ..Default::default() };
+                current = if t.empty { None } else { Some(e) };
+            }
+            ("file-entry", true) => current = None,
+            ("encryption-data", false) => {
+                if let Some(e) = current.as_mut() {
+                    e.checksum_type = t.get("checksum-type").map(String::from);
+                    e.checksum = t.get("checksum").and_then(base64_decode);
+                    e.algorithm = "Blowfish CFB".into();
+                    e.derivation = "PBKDF2".into();
+                    data_start = Some(t.span.0);
+                }
+            }
+            ("encryption-data", true) => {
+                if let (Some(e), Some(s)) = (current.as_ref(), data_start.take()) {
+                    spans.push((s, t.span.1));
+                    entries.push(e.clone());
+                }
+            }
+            ("algorithm", false) => {
+                if let Some(e) = current.as_mut() {
+                    e.algorithm = t.get("algorithm-name").unwrap_or("").to_string();
+                    e.iv = t.get("initialisation-vector").and_then(base64_decode).unwrap_or_default();
+                }
+            }
+            ("start-key-generation", false) => {
+                if let Some(e) = current.as_mut() {
+                    e.start_key = t.get("start-key-generation-name").map(String::from);
+                }
+            }
+            ("key-derivation", false) => {
+                if let Some(e) = current.as_mut() {
+                    e.derivation = t.get("key-derivation-name").unwrap_or("").to_string();
+                    e.iterations = num(&t, "iteration-count").unwrap_or(0).min(u32::MAX as u64) as u32;
+                    e.salt = t.get("salt").and_then(base64_decode).unwrap_or_default();
+                    e.key_size = num(&t, "key-size").unwrap_or(16).min(64) as usize;
+                    let a = |n: &str| num(&t, n).unwrap_or(0).min(u32::MAX as u64) as u32;
+                    e.argon = (a("argon2-iterations"), a("argon2-memory"), a("argon2-lanes"));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(Manifest { entries, spans })
+}
+
+fn start_key(e: &EntryCrypto, password: &[u8]) -> Result<Secret> {
+    match e.start_key.as_deref() {
+        None | Some("SHA1") | Some("http://www.w3.org/2000/09/xmldsig#sha1") => Ok(Hash::Sha1.digest(&[password])),
+        Some(SHA256) | Some("http://www.w3.org/2001/04/xmlenc#sha256") | Some("urn:oasis:names:tc:opendocument:xmlns:manifest:1.0#sha256") => {
+            Ok(Hash::Sha256.digest(&[password]))
+        }
+        Some(o) => Err(Error::Unsupported(format!("start key {o}"))),
+    }
+}
+
+fn derive_key(e: &EntryCrypto, start: &[u8]) -> Result<Secret> {
+    if e.salt.is_empty() || e.key_size < 16 {
+        return Err(damaged("key derivation"));
+    }
+    let mut key = Zeroizing::new(vec![0u8; e.key_size]);
+    if e.derivation == "PBKDF2" || e.derivation.ends_with("#pbkdf2") {
+        if e.iterations == 0 || e.iterations > MAX_ITERATIONS {
+            return Err(damaged("iteration count"));
+        }
+        pbkdf2::pbkdf2_hmac::<sha1::Sha1>(start, &e.salt, e.iterations, &mut key);
+    } else if e.derivation.ends_with("argon2id") {
+        let (t, m, p) = e.argon;
+        if t == 0 || t > MAX_ARGON_PASSES || m > MAX_ARGON_MEMORY_KIB || p == 0 || p > 255 {
+            return Err(damaged("Argon2 parameters"));
+        }
+        let params = argon2::Params::new(m, t, p, Some(e.key_size)).map_err(|_| damaged("Argon2 parameters"))?;
+        argon2::Argon2::new(argon2::Algorithm::Argon2id, argon2::Version::V0x13, params)
+            .hash_password_into(start, &e.salt, &mut key)
+            .map_err(|_| damaged("Argon2"))?;
+    } else {
+        return Err(Error::Unsupported(format!("key derivation {}", e.derivation)));
+    }
+    Ok(key)
+}
+
+/// Decrypts one entry's bytes to its compressed plain bytes. `None`: wrong key (for GCM).
+fn decipher(e: &EntryCrypto, key: &[u8], data: &[u8]) -> Result<Option<Vec<u8>>> {
+    let a = e.algorithm.as_str();
+    if a.ends_with("-cbc") && a.contains("#aes") {
+        if e.iv.len() != 16 || data.len() % 16 != 0 {
+            return Err(damaged("AES-CBC data"));
+        }
+        let mut v = data.to_vec();
+        Aes::new(key)?.cbc_decrypt(&e.iv, &mut v);
+        // W3C padding: only the last byte counts.
+        let pad = *v.last().unwrap_or(&0) as usize;
+        if pad == 0 || pad > 16 || pad > v.len() {
+            return Ok(None);
+        }
+        v.truncate(v.len() - pad);
+        return Ok(Some(v));
+    }
+    if a.ends_with("-gcm") && a.contains("#aes") {
+        use aes_gcm::aead::{Aead, KeyInit};
+        // XML Encryption 1.1: the nonce goes in front of the cipher text (and the tag after it).
+        if data.len() < 28 {
+            return Err(damaged("AES-GCM data"));
+        }
+        let (nonce, data) = data.split_at(12);
+        let nonce = aes_gcm::Nonce::<aes_gcm::aead::consts::U12>::try_from(nonce).map_err(|_| damaged("AES-GCM nonce"))?;
+        let r = match key.len() {
+            32 => aes_gcm::Aes256Gcm::new_from_slice(key).map_err(|_| damaged("key"))?.decrypt(&nonce, data),
+            16 => aes_gcm::Aes128Gcm::new_from_slice(key).map_err(|_| damaged("key"))?.decrypt(&nonce, data),
+            n => return Err(Error::Unsupported(format!("AES-GCM key of {n} bytes"))),
+        };
+        return Ok(r.ok());
+    }
+    if a == "Blowfish CFB" || a.ends_with("#blowfish") {
+        use blowfish::cipher::KeyInit;
+        if e.iv.len() != 8 {
+            return Err(damaged("Blowfish IV"));
+        }
+        let c = <blowfish::Blowfish>::new_from_slice(key).map_err(|_| damaged("Blowfish key"))?;
+        Ok(Some(blowfish_cfb(&c, &e.iv, data, false)))
+    } else {
+        Err(Error::Unsupported(format!("algorithm {a}")))
+    }
+}
+
+/// Blowfish in 64-bit CFB, as OpenOffice's `rtl_Cipher_ModeStream` does.
+fn blowfish_cfb(c: &blowfish::Blowfish, iv: &[u8], data: &[u8], encrypt: bool) -> Vec<u8> {
+    use blowfish::cipher::{Array, BlockCipherEncrypt};
+    let mut reg: Array<u8, _> = Array::default();
+    reg.copy_from_slice(&iv[..8]);
+    let mut out = Vec::with_capacity(data.len());
+    for chunk in data.chunks(8) {
+        let mut k = reg.clone();
+        c.encrypt_block(&mut k);
+        let start = out.len();
+        out.extend(chunk.iter().zip(k.iter()).map(|(x, k)| x ^ k));
+        let cipher = if encrypt { &out[start..] } else { chunk };
+        reg[..cipher.len()].copy_from_slice(cipher);
+    }
+    out
+}
+
+/// Raw deflate, bounded by the size the manifest gives (or the global limit).
+fn inflate(data: &[u8], size: Option<u64>) -> Option<Vec<u8>> {
+    let max = size.unwrap_or(MAX_SIZE as u64).min(MAX_SIZE as u64);
+    let mut v = Vec::with_capacity(size.unwrap_or(0).min(64 << 20) as usize);
+    flate2::read::DeflateDecoder::new(data).take(max + 1).read_to_end(&mut v).ok()?;
+    if v.len() as u64 > max || size.is_some_and(|s| s != v.len() as u64) {
+        return None;
+    }
+    Some(v)
+}
+
+fn checksum_ok(e: &EntryCrypto, compressed: &[u8]) -> Result<bool> {
+    let Some(want) = &e.checksum else { return Ok(true) };
+    let t = e.checksum_type.as_deref().unwrap_or("SHA1/1K");
+    let lower = t.to_ascii_lowercase();
+    let hash = if lower.contains("sha256") { Hash::Sha256 } else if lower.contains("sha1") { Hash::Sha1 } else { return Err(Error::Unsupported(format!("checksum {t}"))) };
+    let part = if lower.ends_with("1k") { &compressed[..compressed.len().min(1024)] } else { compressed };
+    Ok(hash.digest(&[part])[..] == want[..])
+}
+
+/// Decrypts one entry: plain (inflated) bytes, or `WrongPassword`.
+fn open_entry(e: &EntryCrypto, password: &str, data: &[u8]) -> Result<Vec<u8>> {
+    let mut last = Error::WrongPassword;
+    // OpenOffice hashed the password as UTF-8; very old files may have used Windows-1252.
+    let latin1: Option<Zeroizing<Vec<u8>>> = (!password.is_ascii() && password.chars().all(|c| (c as u32) < 256)).then(|| Zeroizing::new(password.chars().map(|c| c as u8).collect()));
+    for pw in std::iter::once(password.as_bytes()).chain(latin1.as_deref().map(|v| &v[..])) {
+        let key = derive_key(e, &start_key(e, pw)?)?;
+        let Some(compressed) = decipher(e, &key, data)? else { continue };
+        if !checksum_ok(e, &compressed)? {
+            continue;
+        }
+        if let Some(v) = inflate(&compressed, e.size) {
+            return Ok(v);
+        }
+        // Stored without compression (some writers do it for images).
+        if e.size.is_none_or(|s| s == compressed.len() as u64) {
+            return Ok(compressed);
+        }
+        // Right checksum but nothing to inflate: broken, not a wrong password.
+        last = damaged("entry does not inflate");
+    }
+    Err(last)
+}
+
+/// The plain package of an encrypted OpenDocument file.
+pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
+    let mut z = archive(b)?;
+    let manifest = read_entry(&mut z, MANIFEST, MAX_MANIFEST).ok_or_else(|| damaged("no manifest"))?;
+    let text = String::from_utf8_lossy(&manifest).into_owned();
+    let m = parse_manifest(&text)?;
+    if m.entries.is_empty() {
+        return Err(damaged("no encrypted entries"));
+    }
+    if let Some(e) = m.entries.iter().find(|e| e.path == WHOLE) {
+        let data = read_entry(&mut z, WHOLE, MAX_SIZE as u64).ok_or_else(|| damaged("encrypted-package"))?;
+        let inner = open_entry(e, password, &data)?;
+        // What is inside must be a package itself.
+        archive(&inner)?;
+        return Ok(Decrypted { bytes: inner, scheme: Scheme::WholePackage });
+    }
+
+    // Read every encrypted entry, then derive and decrypt them in parallel: each one has its own
+    // salt, and PBKDF2 is the slow part.
+    let mut work = vec![];
+    for e in &m.entries {
+        let data = read_entry(&mut z, &e.path, MAX_SIZE as u64).ok_or_else(|| damaged("missing entry"))?;
+        work.push((e, data));
+    }
+    // A wrong password fails on the first (smallest) entry before trying the rest.
+    work.sort_by_key(|w| w.1.len());
+    let first = open_entry(work[0].0, password, &work[0].1)?;
+    let mut plain: Vec<(String, Vec<u8>)> = vec![(work[0].0.path.clone(), first)];
+    let total = std::sync::atomic::AtomicUsize::new(plain[0].1.len());
+    let results: Vec<Result<Vec<u8>>> = std::thread::scope(|s| {
+        let handles: Vec<_> = work[1..]
+            .iter()
+            .map(|(e, d)| {
+                let total = &total;
+                s.spawn(move || {
+                    let v = open_entry(e, password, d)?;
+                    if total.fetch_add(v.len(), std::sync::atomic::Ordering::Relaxed) + v.len() > MAX_SIZE {
+                        return Err(damaged("too large"));
+                    }
+                    Ok(v)
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(damaged("decryption thread")))).collect()
+    });
+    for ((e, _), r) in work[1..].iter().zip(results) {
+        plain.push((e.path.clone(), r?));
+    }
+
+    // The manifest without its encryption-data elements.
+    let mut clean = String::with_capacity(text.len());
+    let mut at = 0;
+    for (s, e) in &m.spans {
+        clean.push_str(&text[at..*s]);
+        at = *e;
+    }
+    clean.push_str(&text[at..]);
+
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(b.len() * 2)));
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated).compression_level(Some(1));
+    let ioerr = |_| damaged("writing the plain package");
+    if let Some(mt) = read_entry(&mut z, "mimetype", 1024) {
+        w.start_file("mimetype", stored).map_err(ioerr)?;
+        w.write_all(&mt).map_err(|_| damaged("mimetype"))?;
+    }
+    for i in 0..z.len() {
+        let f = z.by_index(i).map_err(|_| damaged("entry"))?;
+        let name = f.name().map(|n| n.to_string()).unwrap_or_default();
+        if name == "mimetype" || name == MANIFEST {
+            continue;
+        }
+        if let Some(p) = plain.iter_mut().find(|p| p.0 == name) {
+            drop(f);
+            w.start_file(name.as_str(), deflated).map_err(ioerr)?;
+            w.write_all(&std::mem::take(&mut p.1)).map_err(|_| damaged("entry"))?;
+        } else {
+            w.raw_copy_file(f).map_err(ioerr)?;
+        }
+    }
+    w.start_file(MANIFEST, deflated).map_err(ioerr)?;
+    w.write_all(clean.as_bytes()).map_err(|_| damaged("manifest"))?;
+    let bytes = w.finish().map_err(ioerr)?.into_inner();
+    Ok(Decrypted { bytes, scheme: Scheme::PerEntry })
+}
+
+fn deflate(data: &[u8]) -> Result<Vec<u8>> {
+    let mut e = flate2::write::DeflateEncoder::new(Vec::with_capacity(data.len() / 2), flate2::Compression::new(6));
+    e.write_all(data).map_err(|_| damaged("deflate"))?;
+    e.finish().map_err(|_| damaged("deflate"))
+}
+
+fn aes_cbc_encrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>> {
+    // W3C padding written as PKCS#7, which every reader accepts.
+    let pad = 16 - data.len() % 16;
+    let mut v = data.to_vec();
+    v.resize(data.len() + pad, pad as u8);
+    Aes::new(key)?.cbc_encrypt(iv, &mut v);
+    Ok(v)
+}
+
+fn aes_gcm_encrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>> {
+    use aes_gcm::aead::{Aead, KeyInit};
+    let nonce = aes_gcm::Nonce::<aes_gcm::aead::consts::U12>::try_from(iv).map_err(|_| damaged("nonce"))?;
+    let sealed = aes_gcm::Aes256Gcm::new_from_slice(key).map_err(|_| damaged("key"))?.encrypt(&nonce, data).map_err(|_| damaged("AES-GCM"))?;
+    // The nonce in front, as XML Encryption 1.1 (and LibreOffice) expect.
+    let mut v = iv.to_vec();
+    v.extend_from_slice(&sealed);
+    Ok(v)
+}
+
+/// Encrypts a plain OpenDocument package with `password`.
+pub fn encrypt(plain: &[u8], password: &str, scheme: Scheme) -> Result<Vec<u8>> {
+    match scheme {
+        Scheme::PerEntry => encrypt_per_entry(plain, password, PBKDF2_ITERATIONS),
+        Scheme::WholePackage => encrypt_whole(plain, password, ARGON),
+    }
+}
+
+fn mimetype_of(z: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<String> {
+    let m = read_entry(z, "mimetype", 1024).ok_or_else(|| damaged("no mimetype"))?;
+    String::from_utf8(m).map(|s| s.trim().to_string()).map_err(|_| damaged("mimetype"))
+}
+
+fn encrypt_whole(plain: &[u8], password: &str, (t, m, p): (u32, u32, u32)) -> Result<Vec<u8>> {
+    let mut z = archive(plain)?;
+    let mime = mimetype_of(&mut z)?;
+    let salt = random(16)?;
+    let iv = random(12)?;
+    let e = EntryCrypto { start_key: Some(SHA256.into()), derivation: ARGON2ID.into(), salt: salt.clone(), key_size: 32, argon: (t, m, p), ..Default::default() };
+    let key = derive_key(&e, &start_key(&e, password.as_bytes())?)?;
+    let data = aes_gcm_encrypt(&key, &iv, &deflate(plain)?)?;
+    let manifest = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.4" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0">
+ <manifest:file-entry manifest:full-path="{WHOLE}" manifest:media-type="{}" manifest:size="{}">
+  <manifest:encryption-data>
+   <manifest:algorithm manifest:algorithm-name="{AES256_GCM}" manifest:initialisation-vector="{}"/>
+   <manifest:start-key-generation manifest:start-key-generation-name="http://www.w3.org/2001/04/xmlenc#sha256" manifest:key-size="32"/>
+   <manifest:key-derivation manifest:key-derivation-name="{ARGON2ID}" loext:argon2-iterations="{t}" loext:argon2-memory="{m}" loext:argon2-lanes="{p}" manifest:salt="{}" manifest:key-size="32"/>
+  </manifest:encryption-data>
+ </manifest:file-entry>
+</manifest:manifest>
+"#,
+        xml::escape(&mime),
+        plain.len(),
+        base64_encode(&iv),
+        base64_encode(&salt)
+    );
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(data.len() + 4096)));
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    let ioerr = |_| damaged("writing the package");
+    w.start_file("mimetype", stored).map_err(ioerr)?;
+    w.write_all(mime.as_bytes()).map_err(|_| damaged("write"))?;
+    w.start_file(WHOLE, stored).map_err(ioerr)?;
+    w.write_all(&data).map_err(|_| damaged("write"))?;
+    w.start_file(MANIFEST, SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)).map_err(ioerr)?;
+    w.write_all(manifest.as_bytes()).map_err(|_| damaged("write"))?;
+    Ok(w.finish().map_err(ioerr)?.into_inner())
+}
+
+/// A start tag without one attribute (by local name), to write it again with a new value.
+fn without_attr(tag: &str, name: &str) -> String {
+    let mut out = tag.to_string();
+    for q in ['"', '\''] {
+        for prefix in [format!(":{name}={q}"), format!(" {name}={q}")] {
+            if let Some(i) = out.find(&prefix) {
+                let start = out[..i + 1].rfind(char::is_whitespace).unwrap_or(i);
+                let value = i + prefix.len();
+                if let Some(end) = out[value..].find(q) {
+                    out.replace_range(start..value + end + 1, "");
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The preview image would show the first page in clear: LibreOffice leaves it out of
+/// encrypted files, and so does this.
+fn thumbnail(name: &str) -> bool {
+    name.starts_with("Thumbnails/")
+}
+
+fn encrypt_per_entry(plain: &[u8], password: &str, iterations: u32) -> Result<Vec<u8>> {
+    let mut z = archive(plain)?;
+    let mime = mimetype_of(&mut z)?;
+    let manifest = read_entry(&mut z, MANIFEST, MAX_MANIFEST).ok_or_else(|| damaged("no manifest"))?;
+    let manifest = String::from_utf8_lossy(&manifest).into_owned();
+    if memchr_str(manifest.as_bytes(), b"encryption-data") {
+        return Err(damaged("already encrypted"));
+    }
+    // Entries to encrypt: every file but the two that must stay readable.
+    let mut entries: Vec<(String, Vec<u8>)> = vec![];
+    for i in 0..z.len() {
+        let mut f = z.by_index(i).map_err(|_| damaged("entry"))?;
+        let name = f.name().map(|n| n.to_string()).unwrap_or_default();
+        if f.is_dir() || name == "mimetype" || name == MANIFEST || thumbnail(&name) {
+            continue;
+        }
+        let mut v = Vec::with_capacity(f.size().min(MAX_SIZE as u64) as usize);
+        (&mut f).take(MAX_SIZE as u64).read_to_end(&mut v).map_err(|_| damaged("entry"))?;
+        entries.push((name, v));
+    }
+    let start = Hash::Sha256.digest(&[password.as_bytes()]);
+    struct Sealed {
+        name: String,
+        size: usize,
+        data: Vec<u8>,
+        checksum: Vec<u8>,
+        iv: Vec<u8>,
+        salt: Vec<u8>,
+    }
+    let sealed: Vec<Result<Sealed>> = std::thread::scope(|s| {
+        let handles: Vec<_> = entries
+            .iter()
+            .map(|(name, data)| {
+                let start = &start;
+                s.spawn(move || {
+                    let size = data.len();
+                    let compressed = deflate(data)?;
+                    let checksum = Hash::Sha256.digest(&[&compressed[..compressed.len().min(1024)]]).to_vec();
+                    let (salt, iv) = (random(16)?, random(16)?);
+                    let mut key = Zeroizing::new(vec![0u8; 32]);
+                    pbkdf2::pbkdf2_hmac::<sha1::Sha1>(start, &salt, iterations, &mut key);
+                    let data = aes_cbc_encrypt(&key, &iv, &compressed)?;
+                    Ok(Sealed { name: name.clone(), size, data, checksum, iv, salt })
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(damaged("encryption thread")))).collect()
+    });
+    let sealed = sealed.into_iter().collect::<Result<Vec<Sealed>>>()?;
+
+    // The manifest: each encrypted entry gets its size and its encryption-data.
+    let encryption_data = |s: &Sealed| {
+        format!(
+            "\n  <manifest:encryption-data manifest:checksum-type=\"{SHA256_1K}\" manifest:checksum=\"{}\">\n   <manifest:algorithm manifest:algorithm-name=\"{AES256_CBC}\" manifest:initialisation-vector=\"{}\"/>\n   <manifest:start-key-generation manifest:start-key-generation-name=\"{SHA256}\" manifest:key-size=\"32\"/>\n   <manifest:key-derivation manifest:key-derivation-name=\"PBKDF2\" manifest:key-size=\"32\" manifest:iteration-count=\"{iterations}\" manifest:salt=\"{}\"/>\n  </manifest:encryption-data>\n ",
+            base64_encode(&s.checksum),
+            base64_encode(&s.iv),
+            base64_encode(&s.salt)
+        )
+    };
+    let mut out_manifest = String::with_capacity(manifest.len() + sealed.len() * 700);
+    let mut at = 0;
+    let mut listed = vec![false; sealed.len()];
+    let mut root_end = None;
+    for t in xml::tags(&manifest) {
+        if t.name == "manifest" && t.closing {
+            root_end = Some(t.span.0);
+        }
+        if t.name != "file-entry" || t.closing {
+            continue;
+        }
+        if t.empty && t.get("full-path").is_some_and(thumbnail) {
+            out_manifest.push_str(&manifest[at..t.span.0]);
+            at = t.span.1;
+            continue;
+        }
+        let Some(k) = sealed.iter().position(|s| Some(s.name.as_str()) == t.get("full-path")) else { continue };
+        listed[k] = true;
+        let tag = &manifest[t.span.0..t.span.1];
+        let open = without_attr(tag.trim_end_matches('>').trim_end_matches('/').trim_end(), "size");
+        out_manifest.push_str(&manifest[at..t.span.0]);
+        out_manifest.push_str(&format!("{open} manifest:size=\"{}\">{}", sealed[k].size, encryption_data(&sealed[k])));
+        // An entry written as a start tag keeps its own end tag; an empty one gets one here.
+        if t.empty {
+            out_manifest.push_str("</manifest:file-entry>");
+        }
+        at = t.span.1;
+    }
+    let tail_start = root_end.filter(|r| *r >= at).unwrap_or(manifest.len());
+    out_manifest.push_str(&manifest[at..tail_start]);
+    // Entries the manifest did not list: LibreOffice wants every encrypted file described.
+    for (_, s) in sealed.iter().enumerate().filter(|(k, _)| !listed[*k]) {
+        out_manifest.push_str(&format!(" <manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"\" manifest:size=\"{}\">{}</manifest:file-entry>\n", xml::escape(&s.name), s.size, encryption_data(s)));
+    }
+    out_manifest.push_str(&manifest[tail_start..]);
+
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(plain.len() + 8192)));
+    let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+    let ioerr = |_| damaged("writing the package");
+    w.start_file("mimetype", stored).map_err(ioerr)?;
+    w.write_all(mime.as_bytes()).map_err(|_| damaged("write"))?;
+    for i in 0..z.len() {
+        let f = z.by_index(i).map_err(|_| damaged("entry"))?;
+        let name = f.name().map(|n| n.to_string()).unwrap_or_default();
+        if name == "mimetype" || name == MANIFEST || thumbnail(&name) {
+            continue;
+        }
+        match sealed.iter().find(|s| s.name == name) {
+            Some(s) => {
+                drop(f);
+                w.start_file(name.as_str(), stored).map_err(ioerr)?;
+                w.write_all(&s.data).map_err(|_| damaged("write"))?;
+            }
+            None => w.raw_copy_file(f).map_err(ioerr)?,
+        }
+    }
+    w.start_file(MANIFEST, SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)).map_err(ioerr)?;
+    w.write_all(out_manifest.as_bytes()).map_err(|_| damaged("write"))?;
+    Ok(w.finish().map_err(ioerr)?.into_inner())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn plain_package() -> Vec<u8> {
+        let mut w = zip::ZipWriter::new(Cursor::new(vec![]));
+        let st = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        let de = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        w.start_file("mimetype", st).unwrap();
+        w.write_all(b"application/vnd.oasis.opendocument.text").unwrap();
+        let content = format!("<office:document-content>{}</office:document-content>", "Hello secret world. ".repeat(200));
+        for (n, d) in [("content.xml", content.as_bytes()), ("styles.xml", b"<office:document-styles/>"), ("Thumbnails/thumbnail.png", b"\x89PNG fake"), ("Pictures/a.png", &[0u8; 3000][..])] {
+            w.start_file(n, de).unwrap();
+            w.write_all(d).unwrap();
+        }
+        w.add_directory("Configurations2/", de).unwrap();
+        w.start_file(MANIFEST, de).unwrap();
+        w.write_all(
+            br#"<?xml version="1.0" encoding="UTF-8"?>
+<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">
+ <manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.text"/>
+ <manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>
+ <manifest:file-entry manifest:full-path="Thumbnails/thumbnail.png" manifest:media-type="image/png"/>
+ <manifest:file-entry manifest:full-path="Pictures/a.png" manifest:media-type="image/png" manifest:size="1"></manifest:file-entry>
+</manifest:manifest>"#,
+        )
+        .unwrap();
+        w.finish().unwrap().into_inner()
+    }
+
+    fn entry(b: &[u8], name: &str) -> Option<Vec<u8>> {
+        read_entry(&mut archive(b).unwrap(), name, 1 << 30)
+    }
+
+    #[test]
+    fn per_entry_round_trip() {
+        let plain = plain_package();
+        assert!(!is_encrypted(&plain));
+        let enc = encrypt_per_entry(&plain, "pässwörd", 1000).unwrap();
+        assert!(is_encrypted(&enc));
+        // Readable from outside: the type, and nothing of the content.
+        assert_eq!(entry(&enc, "mimetype").unwrap(), b"application/vnd.oasis.opendocument.text");
+        assert!(!enc.windows(12).any(|w| w == b"Hello secret"));
+        assert!(entry(&enc, "Thumbnails/thumbnail.png").is_none());
+        let m = String::from_utf8(entry(&enc, MANIFEST).unwrap()).unwrap();
+        assert!(!m.contains("Thumbnails"), "{m}");
+        // Every file described once, including the one the manifest forgot (styles.xml).
+        assert_eq!(m.matches("<manifest:encryption-data").count(), 3, "{m}");
+        assert_eq!(m.matches("manifest:size=").count(), 3, "{m}");
+        let d = decrypt(&enc, "pässwörd").unwrap();
+        assert_eq!(d.scheme, Scheme::PerEntry);
+        for n in ["content.xml", "styles.xml", "Pictures/a.png"] {
+            assert_eq!(entry(&d.bytes, n), entry(&plain, n), "{n}");
+        }
+        assert!(!is_encrypted(&d.bytes));
+        assert_eq!(decrypt(&enc, "passwörd").err(), Some(Error::WrongPassword));
+    }
+
+    #[test]
+    fn whole_package_round_trip() {
+        let plain = plain_package();
+        let enc = encrypt_whole(&plain, "secret", (1, 64, 1)).unwrap();
+        assert!(is_encrypted(&enc));
+        let d = decrypt(&enc, "secret").unwrap();
+        assert_eq!(d.scheme, Scheme::WholePackage);
+        assert_eq!(d.bytes, plain);
+        assert_eq!(decrypt(&enc, "Secret").err(), Some(Error::WrongPassword));
+    }
+
+    #[test]
+    fn blowfish_cfb_matches_openssl() {
+        // openssl enc -bf-cfb -K 000102030405060708090a0b0c0d0e0f -iv 0707070707070707
+        use blowfish::cipher::KeyInit;
+        let key: Vec<u8> = (0..16).collect();
+        let c = <blowfish::Blowfish>::new_from_slice(&key).unwrap();
+        let p = b"OpenOffice Blowfish CFB8 check 123";
+        let ct = blowfish_cfb(&c, &[7; 8], p, true);
+        assert_eq!(base64_encode(&ct[..6]), base64_encode(&[0xdf, 0x1a, 0xdc, 0x79, 0xff, 0xf9]));
+        assert_eq!(ct[ct.len() - 2..], [0x0b, 0x9d]);
+        assert_eq!(blowfish_cfb(&c, &[7; 8], &ct, false), p);
+    }
+
+    #[test]
+    fn old_openoffice_blowfish_entry() {
+        // What OpenOffice 1 and 2 wrote: SHA-1 start key, PBKDF2 with 1024 rounds, a 16-byte
+        // key, Blowfish CFB and a SHA-1 checksum of the first kilobyte.
+        use blowfish::cipher::KeyInit;
+        let content = "<office:document-content>Viejo</office:document-content>".repeat(50);
+        let compressed = deflate(content.as_bytes()).unwrap();
+        let (salt, iv) = ([1u8; 16], [2u8; 8]);
+        let mut key = [0u8; 16];
+        pbkdf2::pbkdf2_hmac::<sha1::Sha1>(&Hash::Sha1.digest(&[b"old"]), &salt, 1024, &mut key);
+        let data = blowfish_cfb(&<blowfish::Blowfish>::new_from_slice(&key).unwrap(), &iv, &compressed, true);
+        let checksum = Hash::Sha1.digest(&[&compressed[..compressed.len().min(1024)]]);
+        let mut w = zip::ZipWriter::new(Cursor::new(vec![]));
+        let st = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
+        w.start_file("mimetype", st).unwrap();
+        w.write_all(b"application/vnd.sun.xml.writer").unwrap();
+        w.start_file("content.xml", st).unwrap();
+        w.write_all(&data).unwrap();
+        w.start_file(MANIFEST, st).unwrap();
+        w.write_all(format!(r#"<manifest:manifest xmlns:manifest="http://openoffice.org/2001/manifest"><manifest:file-entry manifest:media-type="text/xml" manifest:full-path="content.xml" manifest:size="{}"><manifest:encryption-data manifest:checksum-type="SHA1/1K" manifest:checksum="{}"><manifest:algorithm manifest:algorithm-name="Blowfish CFB" manifest:initialisation-vector="{}"/><manifest:key-derivation manifest:key-derivation-name="PBKDF2" manifest:iteration-count="1024" manifest:salt="{}"/></manifest:encryption-data></manifest:file-entry></manifest:manifest>"#,
+            content.len(), base64_encode(&checksum), base64_encode(&iv), base64_encode(&salt)).as_bytes()).unwrap();
+        let f = w.finish().unwrap().into_inner();
+        assert!(is_encrypted(&f));
+        let d = decrypt(&f, "old").unwrap();
+        assert_eq!(entry(&d.bytes, "content.xml").unwrap(), content.as_bytes());
+        assert_eq!(decrypt(&f, "new").err(), Some(Error::WrongPassword));
+    }
+
+    #[test]
+    fn broken_packages_do_not_panic() {
+        let enc = encrypt_per_entry(&plain_package(), "x", 10).unwrap();
+        let mut seed = 99u32;
+        for _ in 0..300 {
+            let mut g = enc.clone();
+            for _ in 0..3 {
+                seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+                let i = seed as usize % g.len();
+                g[i] ^= (seed >> 16) as u8 | 1;
+            }
+            let _ = is_encrypted(&g);
+            let _ = decrypt(&g, "x");
+        }
+        // A manifest asking for absurd work is refused before doing it.
+        let m = String::from_utf8(entry(&enc, MANIFEST).unwrap()).unwrap();
+        let e = parse_manifest(&m.replace("iteration-count=\"10\"", "iteration-count=\"4000000000\"")).unwrap();
+        assert!(matches!(derive_key(&e.entries[0], b"k"), Err(Error::Damaged(_))));
+        let mut a = e.entries[0].clone();
+        a.derivation = ARGON2ID.into();
+        a.argon = (3, u32::MAX, 4);
+        assert!(matches!(derive_key(&a, b"k"), Err(Error::Damaged(_))));
+    }
+}

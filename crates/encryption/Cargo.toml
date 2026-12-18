@@ -1,0 +1,22 @@
+[package]
+name="encryption"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+# Password-protected documents (MS-OFFCRYPTO and ODF package encryption). RustCrypto crates:
+# pure Rust, MIT/Apache, no default features.
+[dependencies]
+binario.workspace=true
+zip.workspace=true
+flate2={version="1.1",default-features=false,features=["zlib-rs"]}
+aes={version="0.9",default-features=false,features=["zeroize"]}
+blowfish={version="0.10",default-features=false,features=["zeroize"]}
+aes-gcm={version="0.11",default-features=false,features=["aes","alloc","zeroize"]}
+sha1={version="0.11",default-features=false}
+sha2={version="0.11",default-features=false}
+hmac={version="0.13",default-features=false}
+pbkdf2={version="0.13",default-features=false,features=["hmac"]}
+argon2={version="0.6",default-features=false,features=["alloc","zeroize"]}
+getrandom={version="0.4",default-features=false}
+zeroize={version="1",default-features=false,features=["alloc"]}
