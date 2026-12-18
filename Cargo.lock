@@ -384,6 +384,7 @@ dependencies = [
 name = "documento"
 version = "0.1.0"
 dependencies = [
+ "ecuaciones",
  "ooxml",
  "zip",
 ]
@@ -451,6 +452,7 @@ name = "ecuaciones"
 version = "0.1.0"
 dependencies = [
  "dibujo",
+ "image",
  "ooxml",
  "swash",
 ]
