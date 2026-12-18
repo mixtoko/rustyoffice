@@ -547,8 +547,32 @@ impl DocxWriter<'_> {
             match b {
                 Block::P(p) => self.paragraph(p, o, rels, None),
                 Block::T(t) => self.table(t, o, rels),
+                Block::Index(x) => self.alphabetical_index(x, o, rels),
             }
         }
+    }
+
+    /// The `INDEX` field around its last result: it starts in the first paragraph and ends in
+    /// the last one.
+    fn alphabetical_index(&mut self, x: &Index, o: &mut String, rels: &mut Rels) {
+        let instr = if x.letters { " INDEX \\h &quot;A&quot; \\e &quot;, &quot; " } else { " INDEX \\e &quot;, &quot; " };
+        self.prefix = Some(format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{instr}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>"));
+        let mut b = String::new();
+        self.blocks(&x.blocks, &mut b, rels);
+        let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+        match self.prefix.take() {
+            // With nothing inside, the whole field goes in one paragraph.
+            Some(p) => {
+                let _ = write!(b, "<w:p>{p}{end}</w:p>");
+            }
+            None => match b.rfind("</w:p>") {
+                Some(k) => b.insert_str(k, end),
+                None => {
+                    let _ = write!(b, "<w:p>{end}</w:p>");
+                }
+            },
+        }
+        o.push_str(&b);
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String, rels: &mut Rels, sect: Option<&str>) {
@@ -589,6 +613,13 @@ impl DocxWriter<'_> {
                     };
                     self.run(o, "", x);
                 }
+                Ins::Field { field: Field::IndexEntry { main, sub }, pc, .. } => {
+                    let r = rpr(pc, None);
+                    let instr = xml_escape(&ooxml::word_fields::xe_instruction(main, sub));
+                    self.run(o, &r, "<w:fldChar w:fldCharType=\"begin\"/>");
+                    self.run(o, &r, &format!("<w:instrText xml:space=\"preserve\"> {instr} </w:instrText>"));
+                    self.run(o, &r, "<w:fldChar w:fldCharType=\"end\"/>");
+                }
                 Ins::Field { field, text, pc } => {
                     let seq;
                     let instr = match field {
@@ -605,6 +636,7 @@ impl DocxWriter<'_> {
                         Field::Author => " AUTHOR ",
                         Field::File => " FILENAME ",
                         Field::Words => " NUMWORDS ",
+                        Field::IndexEntry { .. } => unreachable!(),
                     };
                     let r = rpr(pc, None);
                     let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\">");

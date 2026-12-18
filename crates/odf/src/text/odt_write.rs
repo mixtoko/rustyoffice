@@ -649,7 +649,7 @@ impl OdtWriter<'_> {
         for b in bs {
             let en = match b {
                 Block::P(p) => p.list.as_ref().filter(|l| l.list < self.d.lists.len()),
-                Block::T(_) => None,
+                Block::T(_) | Block::Index(_) => None,
             };
             let Some(l) = en else {
                 close(o, &mut items, 0);
@@ -657,12 +657,13 @@ impl OdtWriter<'_> {
                 match b {
                     Block::P(p) => self.paragraph(p, o),
                     Block::T(t) => self.table(t, o),
+                    Block::Index(x) => self.alphabetical_index(x, o),
                 }
                 continue;
             };
             let p = match b {
                 Block::P(p) => p,
-                Block::T(_) => unreachable!(),
+                Block::T(_) | Block::Index(_) => unreachable!(),
             };
             if open_call != Some((l.list, l.instance)) {
                 close(o, &mut items, 0);
@@ -820,6 +821,13 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(_) => {}
+                Ins::Field { field: Field::IndexEntry { main, sub }, .. } => {
+                    if sub.is_empty() {
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"/>", xml_escape(main));
+                    } else {
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"/>", xml_escape(sub), xml_escape(main));
+                    }
+                }
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -837,6 +845,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
+                        Field::IndexEntry { .. } => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -1129,6 +1138,24 @@ impl OdtWriter<'_> {
         o.push_str("</draw:enhanced-geometry></draw:custom-shape>");
     }
 
+    /// An alphabetical index with its last result; LibreOffice rebuilds it from the source.
+    fn alphabetical_index(&mut self, x: &Index, o: &mut String) {
+        self.next_section += 1;
+        let n = self.next_section;
+        let _ = write!(
+            o,
+            "<text:alphabetical-index text:name=\"Índice alfabético{n}\"><text:alphabetical-index-source text:alphabetic-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"><text:index-title-template text:style-name=\"Standard\"/>",
+            x.letters
+        );
+        o.push_str("<text:alphabetical-index-entry-template text:outline-level=\"separator\" text:style-name=\"Standard\"><text:index-entry-text/></text:alphabetical-index-entry-template>");
+        for level in 1..=3 {
+            let _ = write!(o, "<text:alphabetical-index-entry-template text:outline-level=\"{level}\" text:style-name=\"Standard\"><text:index-entry-text/><text:index-entry-span>, </text:index-entry-span><text:index-entry-page-number/></text:alphabetical-index-entry-template>");
+        }
+        o.push_str("</text:alphabetical-index-source><text:index-body>");
+        self.blocks(&x.blocks, o);
+        o.push_str("</text:index-body></text:alphabetical-index>");
+    }
+
     fn table(&mut self, t: &Table, o: &mut String) {
         let n = self.next_table;
         self.next_table += 1;
@@ -1267,6 +1294,7 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
                 o.push(Block::P(p));
             }
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),
+            Block::Index(x) => flatten(&x.blocks, o),
         }
     }
 }
