@@ -38,6 +38,15 @@ impl Target {
     pub fn from_name(n: &str) -> Option<Target> {
         ALL.into_iter().find(|t| t.name() == n)
     }
+    /// Seconds after which an input counts as a hang. Encrypted files may legitimately ask for
+    /// up to ten million rounds of key derivation (the limit of [MS-OFFCRYPTO], and the cap of
+    /// the ODF reader), which takes several seconds: only well beyond that is it a hang.
+    pub fn hang_secs(self) -> u64 {
+        match self {
+            Target::Encryption => 30,
+            _ => 5,
+        }
+    }
     pub fn seeds(self) -> Vec<Vec<u8>> {
         match self {
             Target::Svg => seeds::svg(),

@@ -24,6 +24,8 @@ static PEAK: AtomicUsize = AtomicUsize::new(0);
 /// Bytes the heap may hold; 0 is no limit.
 static LIMIT: AtomicUsize = AtomicUsize::new(0);
 static OVER: AtomicBool = AtomicBool::new(false);
+/// An input whose heap goes beyond this is reported (and kept) as heavy.
+const HEAVY: usize = 256 << 20;
 
 extern "C" {
     fn write(fd: i32, buf: *const std::ffi::c_void, count: usize) -> isize;
@@ -117,12 +119,12 @@ struct Options {
     check_seeds: bool,
 }
 
-const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS] [--mem-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary";
+const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption)] [--mem-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary";
 
 fn options() -> Result<Options, String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let target = a.first().and_then(|t| Target::from_name(t)).ok_or(USAGE)?;
-    let mut o = Options { target, seconds: 60, seed: None, iterations: None, work: PathBuf::from("target/fuzz"), hang: 5, mem_mb: 2048, child: false, replay: vec![], check_seeds: false };
+    let mut o = Options { target, seconds: 60, seed: None, iterations: None, work: PathBuf::from("target/fuzz"), hang: target.hang_secs(), mem_mb: 2048, child: false, replay: vec![], check_seeds: false };
     let mut i = 1;
     let num = |i: usize| a.get(i).and_then(|v| v.parse::<u64>().ok()).ok_or(format!("{} needs a number\n{USAGE}", a[i - 1]));
     while i < a.len() {
@@ -222,12 +224,12 @@ fn replay(o: &Options) -> ExitCode {
         let b = if p.extension().is_some_and(|e| e == "current") && b.len() >= 8 { b[8..].to_vec() } else { b };
         *PANIC.lock().unwrap_or_else(|e| e.into_inner()) = None;
         let t = Instant::now();
-        LIVE.store(0, Relaxed);
-        PEAK.store(0, Relaxed);
+        PEAK.store(LIVE.load(Relaxed), Relaxed);
+        let base = LIVE.load(Relaxed);
         let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| r.run(o.target, &b)));
         let took = t.elapsed();
         match res {
-            Ok(ok) => println!("{}: {} in {took:.1?}, peak heap {} MB", p.display(), if ok { "read" } else { "rejected" }, PEAK.load(Relaxed) >> 20),
+            Ok(ok) => println!("{}: {} in {took:.1?}, peak heap {} MB", p.display(), if ok { "read" } else { "rejected" }, (PEAK.load(Relaxed) - base) >> 20),
             Err(_) => {
                 bad = true;
                 let m = PANIC.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
@@ -318,6 +320,8 @@ fn child(o: &Options) -> ExitCode {
     let start = Instant::now();
     let deadline = start + Duration::from_secs(o.seconds);
     let (mut accepted, mut panics) = (0u64, 0u64);
+    // Heap of the heaviest input so far, and of the whole run.
+    let (mut heaviest, mut peak) = (HEAVY, 0usize);
     let mut last = Instant::now();
     let mut it = 0u64;
     let write_stats = |it: u64, accepted: u64, panics: u64, secs: f64| {
@@ -335,10 +339,20 @@ fn child(o: &Options) -> ExitCode {
         let base = LIVE.load(Relaxed);
         // The limit counts what this input allocates, on top of what is already held.
         LIMIT.store(base + (o.mem_mb << 20), Relaxed);
+        PEAK.store(base, Relaxed);
         BEGAN.store(STARTED.get().map_or(1, |s| s.elapsed().as_nanos() as u64).max(1), Relaxed);
         let runner = &mut f.runner;
         let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runner.run(o.target, &input)));
         BEGAN.store(0, Relaxed);
+        let used = PEAK.load(Relaxed).saturating_sub(base);
+        peak = peak.max(PEAK.load(Relaxed));
+        if used > heaviest {
+            // Not a failure, but a small input that needs this much is worth a look.
+            heaviest = used;
+            let saved = o.work.join(format!("{name}-heavy.bin"));
+            let _ = std::fs::write(&saved, &input);
+            println!("fuzz: HEAVY target={name} seed={seed} iteration={it}: {} MB of heap for {} KB of input; input {}", used >> 20, input.len() >> 10, saved.display());
+        }
         match res {
             Ok(true) => {
                 accepted += 1;
@@ -363,13 +377,13 @@ fn child(o: &Options) -> ExitCode {
         if last.elapsed() > Duration::from_secs(30) {
             last = Instant::now();
             let s = start.elapsed().as_secs_f64();
-            println!("fuzz: {name} {it} inputs in {s:.0}s ({:.0}/s), {accepted} read, {panics} panics, pool {}, peak heap {} MB", it as f64 / s, f.pool_len(), PEAK.load(Relaxed) >> 20);
+            println!("fuzz: {name} {it} inputs in {s:.0}s ({:.0}/s), {accepted} read, {panics} panics, pool {}, peak heap {} MB", it as f64 / s, f.pool_len(), peak >> 20);
             write_stats(it, accepted, panics, s);
         }
     }
     let s = start.elapsed().as_secs_f64();
     write_stats(it, accepted, panics, s);
-    println!("fuzz: DONE target={name} seed={seed} inputs={it} seconds={s:.0} read={accepted} panics={panics} peak heap {} MB", PEAK.load(Relaxed) >> 20);
+    println!("fuzz: DONE target={name} seed={seed} inputs={it} seconds={s:.0} read={accepted} panics={panics} peak heap {} MB", peak >> 20);
     let _ = std::fs::remove_file(&current);
     ExitCode::SUCCESS
 }

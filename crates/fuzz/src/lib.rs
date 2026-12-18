@@ -94,22 +94,22 @@ mod tests {
     }
     #[test]
     fn encryption() {
-        quick(Target::Encryption, 200);
+        quick(Target::Encryption, 300);
     }
     #[test]
     fn slides() {
-        quick(Target::Slides, 60);
+        quick(Target::Slides, 200);
     }
     #[test]
     fn sheets() {
-        quick(Target::Sheets, 150);
+        quick(Target::Sheets, 300);
     }
     #[test]
     fn docx() {
-        quick(Target::Docx, 60);
+        quick(Target::Docx, 200);
     }
     #[test]
     fn binary() {
-        quick(Target::Binary, 60);
+        quick(Target::Binary, 200);
     }
 }
