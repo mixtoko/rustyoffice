@@ -287,10 +287,11 @@ impl App {
         let mut v: Vec<barra::Opcion> = vec![];
         for salida in [false, true] {
             let pre = if salida { "Salida" } else { "Entrada" };
-            v.extend(EFECTOS.iter().enumerate().map(|(k, (n, _))| op(format!("{pre}: {n}"), "", Accion::Proyector(Op::Efecto(k as u8, salida)))));
+            v.extend(EFECTOS.iter().enumerate().map(|(k, (n, _))| op(format!("{}: {}", crate::idioma::tr(pre), crate::idioma::tr(n)), "", Accion::Proyector(Op::Efecto(k as u8, salida)))));
             v.push(raya());
         }
-        if tiene(false) || tiene(true) {
+        v.extend(super::patron::opciones_enfasis(!actual.iter().any(|a| ids.contains(&a.0))));
+        if tiene(false) || tiene(true) || actual.iter().any(|a| ids.contains(&a.0)) {
             v.push(op("Quitar animación", "", Accion::Proyector(Op::Efecto(QUITAR, false))));
         } else {
             v.pop();

@@ -228,3 +228,45 @@ fn encabezado_y_pie_de_pagina() {
     b.app.hacer(Accion::Proyector(Op::Patron(OpP::Pie)));
     assert!(b.app.dialogo.is_none());
 }
+
+#[test]
+fn enfasis_trayectoria_y_con_la_anterior() {
+    use presentacion::animacion::{Efecto, Inicio};
+    let mut b = presentacion();
+    // Something written in the title, so that the shape draws.
+    let id = vl(&mut b).formas().iter().find(|f| f.marcador.as_deref() == Some("ctrTitle")).unwrap().id;
+    let f = vl(&mut b).forma(id).unwrap().clone();
+    let c = vl(&mut b).a_pantalla(Some(&f), (f.caja[0] + f.caja[2] / 2., f.caja[1] + f.caja[3] / 2.));
+    b.clic(c.0, c.1);
+    for ch in "Hola".chars() {
+        b.app.tecla(Tecla::Letra(ch.to_ascii_lowercase()), Mods::default(), Some(&ch.to_string()));
+    }
+    tecla(&mut b, Tecla::Esc);
+    b.pintar();
+    vl(&mut b).sel = vec![id];
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Enfasis(0))));
+    vl(&mut b).sel = vec![id];
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Enfasis(2))));
+    b.app.hacer(Accion::Proyector(Op::MenuAnimacion));
+    assert!(b.app.menu.is_some());
+    b.app.menu = None;
+    vl(&mut b).sel = vec![id];
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Inicio(2))));
+    let p = vl(&mut b).editor.as_mut().unwrap().efectos(0);
+    assert_eq!(p.len(), 1, "{p:?}");
+    assert_eq!(p[0].iter().map(|a| (a.efecto, a.inicio)).collect::<Vec<_>>(), [(Efecto::Pulso, Inicio::Clic), (Efecto::Trayecto(250, 0), Inicio::TrasAnterior)]);
+    // In the show, the click plays both and then the shape stays moved.
+    assert_eq!(b.app.tecla(Tecla::F5, Mods::default(), None), Some(Orden2::Completa(true)));
+    assert_eq!(b.app.pasos_pase(0), 1);
+    let x = |b: &mut Banco, c: usize| {
+        let p = b.app.pagina_pase(0, c).unwrap();
+        p.ordenes.iter().find_map(|o| if let dibujo::Orden::Texto { x, .. } = o { Some(*x) } else { None }).unwrap()
+    };
+    let (antes, despues) = (x(&mut b, 0), x(&mut b, 1));
+    assert!(despues > antes + 100., "{antes} -> {despues}");
+    b.app.tecla(Tecla::Der, Mods::default(), None);
+    assert!(b.app.animando());
+    let mut px = vec![0u32; 640 * 360];
+    let mut l = Lienzo::nuevo(&mut px, 640, 360);
+    assert!(b.app.pintar_pase(&mut l, 640, 360, 1.));
+}

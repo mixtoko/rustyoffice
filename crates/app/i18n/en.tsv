@@ -1518,3 +1518,19 @@ Aplicar solo a esta	Apply to This Slide Only
 No mostrar en la diapositiva de título	Don't show on title slide
 Número de diapositiva	Slide number
 Se actualiza sola	Update automatically
+# RustyImpress: animation effects
+Empezar al hacer clic	Start on Click
+Empezar con la anterior	Start With Previous
+Empezar después de la anterior	Start After Previous
+Énfasis	Emphasis
+Aparecer	Appear
+Desvanecer	Fade
+Volar	Fly In
+Barrido	Wipe
+Zoom	Zoom
+Pulso	Pulse
+Girar	Spin
+Trayectoria a la derecha	Motion Path: Right
+Trayectoria a la izquierda	Motion Path: Left
+Trayectoria hacia abajo	Motion Path: Down
+Trayectoria hacia arriba	Motion Path: Up
