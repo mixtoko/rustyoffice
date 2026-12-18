@@ -745,9 +745,8 @@ impl Lec<'_> {
                 elipse: s.es("oval"),
             });
         }
-        if s.hijo("textpath").is_some_and(|t| t.atr("string").is_some()) {
-            self.avisar("marca de agua o WordArt no visible");
-            return None;
+        if let Some(t) = s.hijo("textpath").filter(|t| t.atr("string").is_some()) {
+            return Some(Dibujo::Rotulo(Arc::new(rotulo_vml(s, t))));
         }
         if incrustado {
             self.avisar("objeto incrustado no visible");
@@ -1032,9 +1031,16 @@ impl Lec<'_> {
         if let Some(c) = n.hijo("cols") {
             s.columnas = c.num::<usize>("num").unwrap_or(1).clamp(1, 12);
             s.entre_columnas = twips(c, "space").unwrap_or(36.).clamp(0., 200.);
+            s.linea_columnas = matches!(c.atr("sep"), Some("1" | "true" | "on"));
             if c.hijo("col").is_some() && matches!(c.atr("equalWidth"), Some("0" | "false")) {
                 self.avisar("columnas de distinto ancho mostradas iguales");
             }
+        }
+        if let Some(b) = n.hijo("pgBorders") {
+            for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
+                s.bordes[i] = crate::estilos::lado(b.hijo(k), &self.e.tema).flatten();
+            }
+            s.bordes_texto = b.atr("offsetFrom") != Some("page");
         }
         s.primera_distinta = n.hijo("titlePg").is_some_and(|t| t.activo());
         if let Some(p) = n.hijo("pgNumType") {
@@ -1088,6 +1094,53 @@ impl Lec<'_> {
         }
         s
     }
+}
+
+/// A VML text path (`v:textpath`): Word's watermarks and old WordArt.
+fn rotulo_vml(s: &Nodo, t: &Nodo) -> Rotulo {
+    let estilo = EstiloVml::de(s);
+    let texto: String = t.atr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
+    let fuente = EstiloVml::de(t).0.get("font-family").map(|f| f.trim_matches(['"', '\'', ' '])).filter(|f| !f.is_empty()).unwrap_or("Calibri").to_string();
+    let color = s.atr("fillcolor").and_then(color_vml).unwrap_or(0xC0C0C0);
+    let opacidad = s.hijo("fill").and_then(|f| f.atr("opacity")).and_then(fraccion_vml).unwrap_or(1.).clamp(0., 1.);
+    let giro = estilo.0.get("rotation").and_then(|r| r.trim_end_matches("fd").parse::<f32>().ok()).filter(|g| g.is_finite()).unwrap_or(0.);
+    let marca_agua = s.atr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject")) || estilo.es("mso-position-horizontal", "center") && estilo.es("mso-position-vertical", "center");
+    Rotulo { texto, fuente: fuente.into(), color, opacidad, giro: { let g = (-giro).rem_euclid(360.); if g > 180. { g - 360. } else { g } }, marca_agua }
+}
+/// VML colour: `#RGB`, `#RRGGBB` or one of the names Word writes.
+fn color_vml(c: &str) -> Option<Color> {
+    let c = c.split_whitespace().next()?;
+    if let Some(h) = c.strip_prefix('#') {
+        return match h.len() {
+            3 => u32::from_str_radix(&h.chars().flat_map(|c| [c, c]).collect::<String>(), 16).ok(),
+            _ => ooxml::tema::hex(h),
+        };
+    }
+    Some(match c.to_ascii_lowercase().as_str() {
+        "silver" => 0xC0C0C0,
+        "gray" | "grey" => 0x808080,
+        "black" => 0,
+        "white" => 0xFFFFFF,
+        "red" => 0xFF0000,
+        "blue" => 0x0000FF,
+        "green" => 0x008000,
+        "yellow" => 0xFFFF00,
+        "maroon" => 0x800000,
+        "navy" => 0x000080,
+        _ => return None,
+    })
+}
+/// VML fraction: `.5`, `50%` or `32768f` (in 65536ths).
+fn fraccion_vml(v: &str) -> Option<f32> {
+    let v = v.trim();
+    let x = if let Some(p) = v.strip_suffix('%') {
+        p.parse::<f32>().ok()? / 100.
+    } else if let Some(f) = v.strip_suffix('f') {
+        f.parse::<f32>().ok()? / 65536.
+    } else {
+        v.parse::<f32>().ok()?
+    };
+    x.is_finite().then_some(x)
 }
 
 fn colorear(b: &mut [Bloque], c: Color) {
