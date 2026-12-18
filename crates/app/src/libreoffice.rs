@@ -192,6 +192,8 @@ mod tests {
                 .args(["--headless", "--norestore"])
                 .arg(d.join("m.odt"))
                 .env("RUSTYOFFICE_SENTINEL", &token)
+                // Killed below, LibreOffice leaves its lu*.tmp folders behind: keep them in `d`.
+                .env("TMPDIR", &d)
                 .process_group(0)
                 .spawn()
                 .unwrap();
