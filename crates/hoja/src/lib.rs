@@ -3,6 +3,8 @@ pub mod analizar;
 pub mod condicional;
 pub mod csv;
 pub mod dinamica;
+mod dinamica_libro;
+pub use dinamica_libro::Destino;
 pub mod entrada;
 pub mod estilos;
 pub mod evaluar;
@@ -292,6 +294,8 @@ pub struct Hoja {
     pub incompleta: bool,
     /// Sitio de las tablas dinámicas.
     pub(crate) dinamicas: Vec<Rango>,
+    /// Parte de cada tabla dinámica, en el mismo orden.
+    pub(crate) partes_dinamicas: Vec<String>,
     pub avisos: Vec<String>,
 }
 
@@ -330,6 +334,7 @@ impl Default for Hoja {
             impresion: Impresion::default(),
             incompleta: false,
             dinamicas: vec![],
+            partes_dinamicas: vec![],
             avisos: vec![],
         }
     }
