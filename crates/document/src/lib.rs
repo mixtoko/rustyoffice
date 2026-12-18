@@ -10,6 +10,9 @@ pub mod blank;
 pub mod export;
 pub mod rtf;
 pub mod html;
+pub mod fields;
+pub mod watermark;
+pub mod typography;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
@@ -167,6 +170,12 @@ pub struct PropP {
     pub num: Option<(i64, usize)>,
     /// Outline level (0 is that of the main headings), for the table of contents.
     pub outline: Option<u8>,
+    /// This paragraph is the frame of a drop cap for the next one.
+    pub drop_cap: Option<typography::DropCap>,
+    /// `w:suppressAutoHyphens`: never hyphenated.
+    pub no_hyphenation: bool,
+    /// `w:suppressLineNumbers`: its lines are not numbered.
+    pub no_line_numbers: bool,
 }
 impl Default for PropP {
     fn default() -> Self {
@@ -189,6 +198,9 @@ impl Default for PropP {
             background: None,
             num: None,
             outline: None,
+            drop_cap: None,
+            no_hyphenation: false,
+            no_line_numbers: false,
         }
     }
 }
@@ -206,6 +218,8 @@ pub enum RunContent {
     Note(usize),
     Object(Arc<Object>),
     Equation(Arc<equations::Equation>),
+    /// Date, time, author, title… worked out when it is laid out.
+    Field(Arc<fields::Field>),
 }
 #[derive(Clone, Debug)]
 pub struct Run {
@@ -384,6 +398,8 @@ pub enum Drawing {
     /// Text stretched to the box and turned `rotation` degrees anticlockwise: watermarks and WordArt.
     Label(Arc<Label>),
     Stub(String),
+    /// Washed out, as Word's picture watermark (VML `gain`, DrawingML `a:lum`).
+    Washout(Box<Drawing>),
 }
 
 /// Text drawn as a shape: a watermark or WordArt.
@@ -440,6 +456,9 @@ pub struct Section {
     pub text_borders: bool,
     /// A line between the columns.
     pub column_line: bool,
+    /// Widths and gaps of unequal columns; empty if they are equal.
+    pub column_widths: Vec<(f32, f32)>,
+    pub line_numbers: Option<typography::LineNumbers>,
     pub blocks: Vec<Block>,
 }
 impl Default for Section {
@@ -462,6 +481,8 @@ impl Default for Section {
             borders: [None; 4],
             text_borders: false,
             column_line: false,
+            column_widths: vec![],
+            line_numbers: None,
             blocks: vec![],
         }
     }
@@ -482,6 +503,10 @@ pub struct Document {
     pub track_changes: bool,
     /// Colour of the pages (`w:background`).
     pub background: Option<Color>,
+    /// Automatic hyphenation (`w:autoHyphenation`).
+    pub hyphenation: bool,
+    /// Title, author… and file name, for the fields that show them.
+    pub field_data: fields::FieldData,
 }
 impl Document {
     /// Text of some comments to show it on hover.
@@ -540,3 +565,5 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
         }
     }
 }
+#[cfg(test)]
+mod tests_typography;

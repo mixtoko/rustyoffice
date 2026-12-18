@@ -760,6 +760,7 @@ dependencies = [
  "document",
  "image",
  "render",
+ "spellcheck",
 ]
 
 [[package]]

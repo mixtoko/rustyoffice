@@ -314,6 +314,9 @@ impl DocxWriter<'_> {
     fn settings(&self) -> String {
         let mut o = format!("{X}<w:settings {NAMESPACES}>");
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
+        if self.d.hyphenation {
+            o.push_str("<w:autoHyphenation/>");
+        }
         if self.even_pages {
             o.push_str("<w:evenAndOddHeaders/>");
         }
@@ -429,10 +432,12 @@ impl DocxWriter<'_> {
         b(&mut o, "keepNext", p.keep_next);
         b(&mut o, "keepLines", p.keep_lines);
         b(&mut o, "pageBreakBefore", p.page_break_before);
+        o.push_str(&super::typography::docx_frame(p));
         b(&mut o, "widowControl", p.widow_control);
         if let Some((n, l)) = num {
             let _ = write!(o, "<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>");
         }
+        o.push_str(super::typography::docx_line_numbers(p));
         if let Some(bs) = &p.borders {
             o.push_str("<w:pBdr>");
             for (i, n) in [(0, "top"), (2, "left"), (1, "bottom"), (3, "right")] {
@@ -467,6 +472,7 @@ impl DocxWriter<'_> {
                 o.push_str("</w:tabs>");
             }
         }
+        o.push_str(super::typography::docx_hyphens(p));
         b(&mut o, "bidi", p.rtl);
         if p.before.is_some() || p.after.is_some() || p.line_spacing.is_some() {
             o.push_str("<w:spacing");
@@ -546,6 +552,10 @@ impl DocxWriter<'_> {
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String, rels: &mut Rels, sect: Option<&str>) {
+        if let Some((frame, rest)) = super::typography::split_drop_cap(p) {
+            self.paragraph(&frame, o, rels, None);
+            return self.paragraph(&rest, o, rels, sect);
+        }
         let (num, ind) = match &p.list {
             Some(l) if l.unnumbered => (None, self.d.lists.get(l.list).and_then(|x| x.levels.get(l.level as usize)).map(|n| n.left)),
             Some(l) if (l.level as usize) < 9 && l.list < self.d.lists.len() => (Some((self.num(l), l.level)), None),
@@ -726,7 +736,7 @@ impl DocxWriter<'_> {
         let Some(rid) = self.middle(im.middle, rels) else { return String::new() };
         let (cx, cy) = (emu(im.width), emu(im.height));
         let n = self.docpr;
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Imagen {n}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&im.description));
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"Imagen {n}\" descr=\"{}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{rid}\">{}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>", xml_escape(&im.description), super::typography::DML_WASHOUT.filter(|_| im.washout).unwrap_or(""));
         self.drawing(cx, cy, im.anchor.as_ref(), &format!("Imagen {n}"), &im.description, &g)
     }
 
@@ -1016,6 +1026,7 @@ impl DocxWriter<'_> {
             }
             o.push_str("</w:pgBorders>");
         }
+        o.push_str(&super::typography::docx_ln_num_type(self.d));
         if p.page_num_start.is_some() || p.page_num_format.is_some() {
             o.push_str("<w:pgNumType");
             if let Some(f) = &p.page_num_format {
@@ -1026,7 +1037,9 @@ impl DocxWriter<'_> {
             }
             o.push_str("/>");
         }
-        if p.columns > 1 {
+        if let Some(c) = super::typography::docx_cols(p) {
+            o.push_str(&c);
+        } else if p.columns > 1 {
             let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", p.columns, tw(p.column_gap), if p.col_separator { " w:sep=\"1\"" } else { "" });
         }
         if p.header.first_line.is_some() || p.footer.first_line.is_some() {

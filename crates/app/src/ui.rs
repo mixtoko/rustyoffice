@@ -532,7 +532,8 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
         }
         Class::Word => {
             let (mut q, conv) = crate::formats::package(path)?;
-            let d = document::Document::from_package(&mut q).map_err(e)?;
+            let mut d = document::Document::from_package(&mut q).map_err(e)?;
+            d.field_data.path = Some(path.to_string_lossy().into());
             let mut f = Fonts::default();
             let p = layout::layout_with(&d, &mut f, &mut |p| sender(Event::Word(id, p)));
             let mut warnings = conv;

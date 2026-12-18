@@ -201,6 +201,10 @@ impl App {
                     Some(View::Word(v)) => (v.cursor_page(), v.pages.len()),
                     _ => (1, 1),
                 };
+                if let Some(k) = super::writer_layout::MORE_FIELDS.get((c as usize).wrapping_sub(3)) {
+                    self.insert_more_field(k.1);
+                    return None;
+                }
                 let c = [NewField::Page, NewField::Pages, NewField::Date][c as usize % 3];
                 self.edit_word(|e, s| e.insert_field(s, c, page_idx, total));
             }
@@ -305,15 +309,19 @@ impl App {
             Extra::FieldsMenu => {
                 let first_line = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.title_page));
                 let even_pages = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.even_and_odd_headers));
-                vec![
+                let mut v = vec![
                     op("Número de página", "", f(Extra::TextField(0))),
                     op("Total de páginas", "", f(Extra::TextField(1))),
                     op("Fecha", "", f(Extra::TextField(2))),
+                ];
+                v.extend(super::writer_layout::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Extra::TextField(i as u8 + 3)))));
+                v.extend([
                     op("Página X de Y", "", Action::WriterLayout(super::writer_layout::Am::PageXOfY)),
                     rule(),
                     op(format!("{}{}", if first_line { "✓ " } else { "     " }, crate::lang::tr("Primera página distinta")), "", f(Extra::DifferentFirst)),
                     op(format!("{}{}", if even_pages { "✓ " } else { "     " }, crate::lang::tr("Pares e impares distintos")), "", Action::WriterLayout(super::writer_layout::Am::EvenOdd)),
-                ]
+                ]);
+                v
             }
             Extra::ColumnsMenu => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Extra::Columns(n)))).collect(),
             _ => return,
@@ -344,6 +352,7 @@ impl App {
             rule(),
             op("Párrafo…", "", f(Extra::Paragraph)),
             op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)),
+            op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
         ]
     }
     /// What RustyWriter adds to the right-click menu.

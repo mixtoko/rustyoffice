@@ -101,6 +101,9 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let end = body.child("w:sectPr");
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
     l.doc.sections.push(s);
+    for s in &mut l.doc.sections {
+        super::typography::join_drop_caps(&mut s.blocks);
+    }
     Ok(l.doc)
 }
 
@@ -121,6 +124,7 @@ impl L {
         if let Some(s) = self.of_kind("settings").and_then(|p| self.xml(&p)) {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
+            super::typography::docx_settings(&s, &mut self.doc);
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
             self.numbering(&n);
@@ -429,6 +433,7 @@ impl L {
     fn section(&mut self, s: Option<&E>, blocks: Vec<Block>, headers: &mut [Option<String>; 6]) -> Section {
         let Some(s) = s else { return Section { page: Page::default(), continuous: false, blocks } };
         let mut p = self.basic_page(s);
+        super::typography::docx_section(s, &mut p, &mut self.doc);
         if val(s, "w:vAlign").is_some_and(|v| v != "top") {
             self.doc.warn("La alineación vertical de la página no se guarda en ODT.");
         }
@@ -834,7 +839,8 @@ impl L {
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
             let rid = b.attr("r:embed")?;
             let middle = self.middle(rid)?;
-            return Some(Ins::Image(Image { middle, width, height, anchor, description }));
+            let washout = super::typography::dml_washout(b);
+            return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
         }
         if let Some(w) = gd.child("wps:wsp") {
             if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]) {
@@ -882,7 +888,7 @@ impl L {
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
-        Some(Ins::Image(Image { middle, width, height, anchor: None, description: String::new() }))
+        Some(Ins::Image(super::typography::vml_picture(shape, style, Image { middle, width, height, anchor: None, description: String::new(), washout: false })))
     }
 
     // ---------- Tables ----------
@@ -1124,7 +1130,7 @@ fn field_kind(instr: &str) -> Option<Field> {
     Some(match p.as_str() {
         "PAGE" => Field::Page,
         "NUMPAGES" | "SECTIONPAGES" => Field::Pages,
-        "DATE" | "CREATEDATE" | "SAVEDATE" | "PRINTDATE" => Field::Date,
+        "DATE" => Field::Date,
         "TIME" => Field::Hour,
         "TITLE" => Field::Title,
         "SUBJECT" => Field::Subject,
@@ -1251,7 +1257,7 @@ pub fn para_props_of(p: &E) -> PropP {
                 r.borders = Some([b[0].clone(), b[1].clone(), b[2].clone(), b[3].clone()]);
             }
             "w:outlineLvl" => r.outline = x.attr("w:val").and_then(|v| v.parse::<u8>().ok()).filter(|v| *v < 9).map(|v| v + 1),
-            _ => {}
+            _ => super::typography::docx_paragraph(x, &mut r),
         }
     }
     r

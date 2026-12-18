@@ -351,7 +351,7 @@ impl Editor {
         };
         self.insert_field_xml(sel, &instr, &res)
     }
-    fn insert_field_xml(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
+    pub(super) fn insert_field_xml(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
             e.reread()?;

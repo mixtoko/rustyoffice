@@ -1,5 +1,6 @@
 //! Splits a Word document into pages. Measurements in points.
 mod formula;
+mod hyphenation;
 mod pages;
 mod paragraph;
 mod table;
@@ -267,3 +268,5 @@ pub fn preview(d: &Document, f: &mut Fonts, from: usize, n: usize, h: &Checkpoin
 mod tests;
 #[cfg(test)]
 mod layout_object_tests;
+#[cfg(test)]
+mod tests_typography;
