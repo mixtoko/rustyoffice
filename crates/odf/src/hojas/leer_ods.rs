@@ -76,6 +76,8 @@ enum Parte {
 #[derive(Default, Clone)]
 struct Vista {
     fijas: (u32, u32),
+    /// Split window in pixels: height of the top panes and width of the left ones.
+    division: (u32, u32),
     origen: (u32, u32),
     cursor: (u32, u32),
     zoom: Option<u32>,
@@ -723,6 +725,8 @@ impl Ods {
             let cols = if hm == 2 { n("HorizontalSplitPosition").min(1000) } else { 0 };
             let filas = if vm == 2 { n("VerticalSplitPosition").min(1000) } else { 0 };
             x.fijas = (filas, cols);
+            // Mode 1 is a split window at a position in pixels.
+            x.division = (if vm == 1 { n("VerticalSplitPosition").min(20_000) } else { 0 }, if hm == 1 { n("HorizontalSplitPosition").min(20_000) } else { 0 });
             let (izq, der) = (n("PositionLeft"), n("PositionRight"));
             let (arr, aba) = (n("PositionTop"), n("PositionBottom"));
             x.origen = (if filas > 0 { aba.max(filas) } else { arr }, if cols > 0 { der.max(cols) } else { izq }.min(MAX_COLS - 1));
@@ -1988,6 +1992,22 @@ impl Ods {
             o.push_str(" topLeftCell=\"");
             celda(&mut o, v.origen.0.max(f), v.origen.1.max(c));
             o.push_str(&format!("\" activePane=\"{panel}\" state=\"frozen\"/>"));
+        }
+        if v.fijas == (0, 0) && v.division != (0, 0) {
+            let (f, c) = v.division;
+            panel = match (f > 0, c > 0) {
+                (true, true) => "bottomRight",
+                (true, false) => "bottomLeft",
+                _ => "topRight",
+            };
+            o.push_str("<pane");
+            if c > 0 {
+                o.push_str(&format!(" xSplit=\"{}\"", c * 15));
+            }
+            if f > 0 {
+                o.push_str(&format!(" ySplit=\"{}\"", f * 15));
+            }
+            o.push_str(&format!(" activePane=\"{panel}\" state=\"split\"/>"));
         }
         let mut cur = String::new();
         celda(&mut cur, v.cursor.0, v.cursor.1);

@@ -988,6 +988,7 @@ impl Editor {
         self.entero(l, (i, Rango::una(f, c)), |s, l| {
             let h = Arc::make_mut(&mut l.hojas[i]);
             h.fijas = if h.fijas != (0, 0) { (0, 0) } else { (f, c) };
+            h.division = (0., 0.);
             s.k[i].fijas = true;
             Ok(())
         })

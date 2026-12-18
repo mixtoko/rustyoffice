@@ -168,7 +168,7 @@ impl App {
             "nombres" => Abre::Nombres,
             "filtro-estandar" => Abre::Estandar(u16::MAX),
             "impresion-hoja" => Abre::ImpresionHoja,
-            _ => return None,
+            _ => return self.calc_order(s),
         };
         self.tocar_dialogo(Act::Abrir(a));
         None

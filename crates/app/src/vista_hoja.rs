@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 mod adornos;
 pub mod ortografia;
+mod split;
 
 #[derive(Clone, Debug)]
 struct Estado {
@@ -21,6 +22,9 @@ struct Estado {
     ancla: (u32, u32),
     cur: (u32, u32),
     zoom: f32,
+    /// Scroll of the left and top panes of a split window, in sheet pixels.
+    sx: f64,
+    sy: f64,
 }
 pub struct VistaHoja {
     pub libro: Libro,
@@ -60,6 +64,8 @@ pub struct VistaHoja {
     pub preparar_grafo: bool,
     /// Spelling of the visible text cells.
     pub orto: ortografia::ErratasHoja,
+    /// Split position while its line is being dragged, before it is applied.
+    pub division_tmp: Option<(f32, f32)>,
 }
 /// Side of an object's resize handle.
 const TIRADOR: f32 = 9.;
@@ -109,16 +115,21 @@ struct Geo {
     z: f32,
     /// Outline margin beside the row headers and above the column headers.
     margen: (f32, f32),
+    /// Sheet position where the left and top panes start: 0 when frozen, their own
+    /// scroll in a split window.
+    ini: (f64, f64),
+    /// Rows and columns the top and left panes can show: the frozen ones, or all.
+    tope: (u32, u32),
 }
 
 impl VistaHoja {
     pub fn nueva(libro: Libro) -> Self {
-        let est = libro.hojas.iter().map(|h| Estado { x: 0., y: 0., ancla: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) }).collect();
+        let est = libro.hojas.iter().map(|h| Estado { x: 0., y: 0., ancla: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
         let mut idx = libro.activa.min(libro.hojas.len().saturating_sub(1));
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None, grafo: None, preparar_grafo: false, orto: Default::default() };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None, grafo: None, preparar_grafo: false, orto: Default::default(), division_tmp: None };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -176,7 +187,7 @@ impl VistaHoja {
         self.graficos.clear();
         let ahora = self.nombres();
         if ahora.len() != antes.len() {
-            let nuevo = |h: &Arc<Hoja>| Estado { x: 0., y: 0., ancla: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) };
+            let nuevo = |h: &Arc<Hoja>| Estado { x: 0., y: 0., ancla: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
             self.est = self.libro.hojas.iter().map(|h| antes.iter().position(|n| *n == h.nombre).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| nuevo(h))).collect();
             let i = antes.get(self.idx).and_then(|n| ahora.iter().position(|x| x == n)).unwrap_or(self.idx);
             self.idx = i.min(ahora.len().saturating_sub(1));
@@ -344,7 +355,9 @@ impl VistaHoja {
         if fijo.1 > (self.area[3] - cab.1) * 0.8 {
             (fijas.0, fijo.1) = (0, 0.);
         }
-        Geo { cab, fijas, fijo, z, margen }
+        let mut g = Geo { cab, fijas, fijo, z, margen, ini: (0., 0.), tope: fijas };
+        self.split_geo(h, &mut g);
+        g
     }
 
     /// Position, visible part and total, in sheet pixels.
@@ -413,14 +426,14 @@ impl VistaHoja {
         let (ox, oy) = (ax + g.cab.0, ay + g.cab.1);
         let (pf, pc) = (h.alto.pos(g.fijas.0), h.ancho.pos(g.fijas.1));
         let resto = (aw - g.cab.0 - g.fijo.0, ah - g.cab.1 - g.fijo.1);
-        let ff = visibles(&h.alto, 0., g.fijo.1 as f64 / z, g.fijas.0);
-        let fc = visibles(&h.ancho, 0., g.fijo.0 as f64 / z, g.fijas.1);
+        let ff = visibles(&h.alto, g.ini.1, g.fijo.1 as f64 / z, g.tope.0);
+        let fc = visibles(&h.ancho, g.ini.0, g.fijo.0 as f64 / z, g.tope.1);
         let mf = visibles(&h.alto, pf + s.y, resto.1 as f64 / z, MAX_FILAS);
         let mc = visibles(&h.ancho, pc + s.x, resto.0 as f64 / z, MAX_COLS);
         // On-screen origin of the sheet's position 0, for each area.
         let red = |v: f64| ((v * e as f64).round() / e as f64) as f32;
-        let y_de = |fija: bool, p: f64| red(oy as f64 + if fija { p * z } else { g.fijo.1 as f64 + (p - pf - s.y) * z });
-        let x_de = |fija: bool, p: f64| red(ox as f64 + if fija { p * z } else { g.fijo.0 as f64 + (p - pc - s.x) * z });
+        let y_de = |fija: bool, p: f64| red(oy as f64 + if fija { (p - g.ini.1) * z } else { g.fijo.1 as f64 + (p - pf - s.y) * z });
+        let x_de = |fija: bool, p: f64| red(ox as f64 + if fija { (p - g.ini.0) * z } else { g.fijo.0 as f64 + (p - pc - s.x) * z });
         for (vf, vc, kf, kc) in [(&mf, &mc, false, false), (&ff, &mc, true, false), (&mf, &fc, false, true), (&ff, &fc, true, true)] {
             if vf.is_empty() || vc.is_empty() {
                 continue;
@@ -435,7 +448,8 @@ impl VistaHoja {
             self.zona(&h, vf, vc, &|p| x_de(kc, p), &|p| y_de(kf, p), g.z, f, &mut o, t);
             o.push(Orden::FinRecorte);
         }
-        // Separator of the frozen area.
+        // Separator of the frozen area, or the bars of a split window.
+        self.paint_split_bars(&g, &mut o);
         if g.fijo.0 > 0. {
             let x = ox + g.fijo.0;
             o.push(Orden::Rect { x: x - 1. / e, y: ay, w: 1. / e, h: ah, color: 0x9AA0A6 });
@@ -1034,17 +1048,17 @@ impl VistaHoja {
         let g = self.geo(&h);
         let s = &self.est[self.idx];
         let z = g.z as f64;
-        let eje = |p: f32, cab: f32, fijo: f32, fijas: u32, e: &Eje, d: f64, max: u32| {
+        let eje = |p: f32, cab: f32, fijo: f32, fijas: u32, e: &Eje, d: f64, max: u32, ini: f64| {
             if p < cab {
                 return None;
             }
             let q = p - cab;
-            let v = if q < fijo { q as f64 / z } else { e.pos(fijas) + d + (q - fijo) as f64 / z };
+            let v = if q < fijo { ini + q as f64 / z } else { e.pos(fijas) + d + (q - fijo) as f64 / z };
             Some(e.indice(v, max))
         };
         Some((
-            eje(y - self.area[1], g.cab.1, g.fijo.1, g.fijas.0, &h.alto, s.y, MAX_FILAS),
-            eje(x - self.area[0], g.cab.0, g.fijo.0, g.fijas.1, &h.ancho, s.x, MAX_COLS),
+            eje(y - self.area[1], g.cab.1, g.fijo.1, g.fijas.0, &h.alto, s.y, MAX_FILAS, g.ini.1),
+            eje(x - self.area[0], g.cab.0, g.fijo.0, g.fijas.1, &h.ancho, s.x, MAX_COLS, g.ini.0),
         ))
     }
     pub fn pulsar(&mut self, x: f32, y: f32, ampliar: bool) {

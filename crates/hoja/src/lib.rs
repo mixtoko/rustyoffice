@@ -7,6 +7,7 @@ pub mod paginas;
 pub mod catalogo;
 pub mod wizard;
 pub mod autoinput;
+pub mod split;
 pub mod condicional;
 pub mod reglas;
 pub mod rotulos;
@@ -305,6 +306,8 @@ pub struct Hoja {
     pub tablas: Vec<Tabla>,
     /// Frozen rows and columns.
     pub fijas: (u32, u32),
+    /// Split window: height of the top panes and width of the left ones, in sheet pixels.
+    pub division: (f32, f32),
     pub origen: (u32, u32),
     pub cuadricula: bool,
     pub zoom: f32,
@@ -357,6 +360,7 @@ impl Default for Hoja {
             objetos: vec![],
             tablas: vec![],
             fijas: (0, 0),
+            division: (0., 0.),
             origen: (0, 0),
             cuadricula: true,
             zoom: 1.,

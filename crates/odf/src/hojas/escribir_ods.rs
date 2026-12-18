@@ -1052,6 +1052,8 @@ impl Xlsx {
         let (mut fijas, mut origen) = ((0u32, 0u32), (0u32, 0u32));
         let mut zoom = 100;
         let mut rejilla = true;
+        // Split window, in pixels (the pane keeps twips).
+        let mut division = (0u32, 0u32);
         if let Some(v) = v {
             if let Some(c) = v.hijo("selection").and_then(|s| s.atr("activeCell")).and_then(pos) {
                 cursor = c;
@@ -1068,14 +1070,18 @@ impl Xlsx {
                     origen = o;
                 }
             }
+            if let Some(p) = v.hijo("pane").filter(|p| p.atr("state").is_none_or(|s| s == "split")) {
+                let k = |a: &str| (p.num::<f64>(a).unwrap_or(0.) / 15.).clamp(0., 20_000.).round() as u32;
+                division = (k("ySplit"), k("xSplit"));
+            }
         }
         item(&mut o, "CursorPositionX", "int", &cursor.1.to_string());
         item(&mut o, "CursorPositionY", "int", &cursor.0.to_string());
-        let (hm, vm) = (if fijas.1 > 0 { 2 } else { 0 }, if fijas.0 > 0 { 2 } else { 0 });
+        let (hm, vm) = (if fijas.1 > 0 { 2 } else if division.1 > 0 { 1 } else { 0 }, if fijas.0 > 0 { 2 } else if division.0 > 0 { 1 } else { 0 });
         item(&mut o, "HorizontalSplitMode", "short", &hm.to_string());
         item(&mut o, "VerticalSplitMode", "short", &vm.to_string());
-        item(&mut o, "HorizontalSplitPosition", "int", &fijas.1.to_string());
-        item(&mut o, "VerticalSplitPosition", "int", &fijas.0.to_string());
+        item(&mut o, "HorizontalSplitPosition", "int", &if hm == 1 { division.1 } else { fijas.1 }.to_string());
+        item(&mut o, "VerticalSplitPosition", "int", &if vm == 1 { division.0 } else { fijas.0 }.to_string());
         let activa = match (fijas.0 > 0, fijas.1 > 0) {
             (true, true) => 3,
             (true, false) => 2,

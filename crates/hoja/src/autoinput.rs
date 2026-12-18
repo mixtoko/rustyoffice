@@ -5,9 +5,9 @@
 use crate::{Libro, Rango, Tipo, MAX_FILAS};
 
 /// Rows looked at above and below the row being typed.
-pub const RADIUS: u32 = 10_000;
+pub const RADIUS: u32 = 3_000;
 /// Distinct texts kept per column.
-pub const MAX_ENTRIES: usize = 4_000;
+pub const MAX_ENTRIES: usize = 2_000;
 /// Longer texts are not proposed: they are not typed twice by hand.
 const MAX_LEN: usize = 255;
 

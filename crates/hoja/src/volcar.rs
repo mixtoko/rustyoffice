@@ -368,6 +368,7 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
             }
             if k.fijas {
                 fijar(a, pre, h.fijas);
+                crate::split::write_pane(a, pre, h);
             }
             if let Some(d) = &k.dibujo {
                 let e = a.de_texto(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));

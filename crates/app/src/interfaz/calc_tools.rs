@@ -15,6 +15,8 @@ fn autoinput_preference() -> bool {
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum CalcAct {
     ToggleAutoInput,
+    /// Window > Split, or remove the split.
+    Split,
 }
 
 /// State of these tools that lives with the window.
@@ -48,7 +50,29 @@ impl App {
     pub(super) fn calc_act(&mut self, a: CalcAct) {
         match a {
             CalcAct::ToggleAutoInput => self.toggle_autoinput(),
+            CalcAct::Split => self.split_window(),
         }
+    }
+    /// «Split window» or «Remove split», for the menus.
+    pub(super) fn split_menu_entry(&self) -> barra::Opcion {
+        let split = matches!(self.vista(), Some(Vista::Hoja(v)) if v.is_split());
+        barra::op(if split { "Quitar la división" } else { "Dividir ventana" }, "", Accion::Dialogo(Act::Calc(CalcAct::Split)))
+    }
+    /// Splits the window at the cell cursor, or removes the split.
+    fn split_window(&mut self) {
+        let Some((sheet, ..)) = self.activa() else { return };
+        let Some(v) = self.vista_hoja() else { return };
+        let d = if v.is_split() { (0., 0.) } else { v.split_here() };
+        v.prepare_split(d);
+        self.editar(|e, v| e.split(&mut v.libro, sheet, d));
+    }
+    /// A split bar dropped at (x, y).
+    pub(super) fn release_split(&mut self, rows: bool, x: f32, y: f32) {
+        let Some((sheet, ..)) = self.activa() else { return };
+        let Some(v) = self.vista_hoja() else { return };
+        let d = v.split_drag(rows, x, y);
+        v.prepare_split(d);
+        self.editar(|e, v| e.split(&mut v.libro, sheet, d));
     }
     /// Entries of the Tools menu for sheets.
     pub(super) fn calc_tools_entries(&self, marca: &dyn Fn(bool, &str) -> String) -> Vec<barra::Opcion> {
@@ -56,7 +80,12 @@ impl App {
             return vec![];
         }
         let on = self.calc.autoinput.unwrap_or_else(autoinput_preference);
-        vec![raya(), barra::op(marca(on, "Entrada automática"), "", Accion::Dialogo(Act::Calc(CalcAct::ToggleAutoInput)))]
+        let split = matches!(self.vista(), Some(Vista::Hoja(v)) if v.is_split());
+        vec![
+            raya(),
+            barra::op(marca(on, "Entrada automática"), "", Accion::Dialogo(Act::Calc(CalcAct::ToggleAutoInput))),
+            barra::op(marca(split, "Dividir ventana"), "", Accion::Dialogo(Act::Calc(CalcAct::Split))),
+        ]
     }
     pub(super) fn autoinput_on(&mut self) -> bool {
         *self.calc.autoinput.get_or_insert_with(autoinput_preference)
@@ -94,6 +123,15 @@ impl App {
         c.campo.texto = full;
         c.campo.ancla = typed;
         c.campo.cur = c.campo.texto.len();
+    }
+    /// Named orders of these tools for `--guion` (`o:split`, `o:function-wizard`).
+    pub(super) fn calc_order(&mut self, s: &str) -> Option<Orden2> {
+        match s.trim() {
+            "split" => self.calc_act(CalcAct::Split),
+            "function-wizard" => self.open_function_wizard(),
+            _ => {}
+        }
+        None
     }
     /// Spreadsheet shortcuts that also work while a cell is being typed. Returns whether
     /// the key was one of them.
@@ -224,5 +262,52 @@ mod tests {
         b.app.calc_act(CalcAct::ToggleAutoInput);
         type_text(&mut b, "p");
         assert_eq!(edit(&b), Some(("p".into(), String::new())));
+    }
+
+    fn view(b: &mut Banco) -> &mut crate::vista_hoja::VistaHoja {
+        let Some(Vista::Hoja(v)) = b.app.pestanas.get_mut(b.app.actual).map(|p| &mut p.vista) else { panic!() };
+        v
+    }
+
+    #[test]
+    fn split_window_drag_and_remove() {
+        let mut b = Banco::nuevo();
+        b.accion(Accion::Nuevo);
+        go(&mut b, 6, 2);
+        b.app.calc_act(CalcAct::Split);
+        b.pintar();
+        let (l, i) = book(&b);
+        let d = l.hojas[i].division;
+        assert!(d.0 > 0. && d.1 > 0., "{d:?}");
+        assert!(view(&mut b).is_split());
+        // The bar between top and bottom is found on screen and dragged lower.
+        let area = b.app.contenido;
+        let x = area[0] + area[2] / 2.;
+        // The first row that grabs it is 4 px above its middle.
+        let y = (area[1] as i32..(area[1] + area[3]) as i32).map(|y| y as f32).find(|y| view(&mut b).split_at(x, *y) == Some(true)).expect("bar on screen") + 4.;
+        b.app.mover(x, y);
+        b.app.pulsar(x, y, Mods::default(), 1);
+        b.app.mover(x, y + 40.);
+        b.app.soltar(x, y + 40.);
+        b.pintar();
+        let (l, i) = book(&b);
+        assert!((l.hojas[i].division.0 - (d.0 + 40.)).abs() <= 1., "{:?}", l.hojas[i].division);
+        // The wheel over the top pane scrolls only that pane.
+        let before = view(&mut b).seleccion();
+        b.app.mover(x, area[1] + 30.);
+        b.app.rueda(0., 60., Mods::default());
+        assert_eq!(view(&mut b).seleccion(), before);
+        // Dropped at the top edge, that bar goes away; the command removes the rest.
+        let y = (area[1] as i32..(area[1] + area[3]) as i32).map(|y| y as f32).find(|y| view(&mut b).split_at(x, *y) == Some(true)).unwrap();
+        b.app.mover(x, y);
+        b.app.pulsar(x, y, Mods::default(), 1);
+        b.app.mover(x, area[1] + 2.);
+        b.app.soltar(x, area[1] + 2.);
+        let (l, i) = book(&b);
+        assert_eq!(l.hojas[i].division.0, 0.);
+        b.app.calc_act(CalcAct::Split);
+        let (l, i) = book(&b);
+        assert_eq!(l.hojas[i].division, (0., 0.));
+        assert!(!view(&mut b).is_split());
     }
 }
