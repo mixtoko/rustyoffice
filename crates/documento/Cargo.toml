@@ -7,5 +7,6 @@ repository.workspace=true
 [dependencies]
 ooxml.workspace=true
 ecuaciones.workspace=true
+busqueda.workspace=true
 [dev-dependencies]
 zip.workspace=true

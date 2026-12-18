@@ -6,5 +6,6 @@ license.workspace=true
 repository.workspace=true
 [dependencies]
 ooxml.workspace=true
+busqueda.workspace=true
 [dev-dependencies]
 zip.workspace=true

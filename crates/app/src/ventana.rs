@@ -416,8 +416,10 @@ impl<P: Pantalla> Marco<P> {
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::idioma::tr("PDF"), &["pdf"]),
-                        "docx" => d.add_filter(crate::idioma::tr("Documento de Word"), &["docx"]).add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Texto sin formato"), &["txt"]).add_filter(crate::idioma::tr("Página web"), &["html"]),
-                        "odt" => d.add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Documento de Word"), &["docx"]),
+                        "docx" => d.add_filter(crate::idioma::tr("Documento de Word"), &["docx"]).add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Texto sin formato"), &["txt"]).add_filter(crate::idioma::tr("Página web"), &["html"]).add_filter(crate::idioma::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "odt" => d.add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Documento de Word"), &["docx"]).add_filter(crate::idioma::tr("Texto sin formato"), &["txt"]).add_filter(crate::idioma::tr("Página web"), &["html"]).add_filter(crate::idioma::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "pptx" => d.add_filter(crate::idioma::tr("Presentación de PowerPoint"), &["pptx"]).add_filter(crate::idioma::tr("Presentación ODF"), &["odp"]),
+                        "odp" => d.add_filter(crate::idioma::tr("Presentación ODF"), &["odp"]).add_filter(crate::idioma::tr("Presentación de PowerPoint"), &["pptx"]),
                         "xlsx" => d.add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
                         "ods" => d.add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
                         "csv" => d.add_filter(crate::idioma::tr("CSV"), &["csv"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]),
@@ -708,6 +710,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                         NamedKey::F3 => Tecla::F3,
                         NamedKey::F5 => Tecla::F5,
                         NamedKey::F7 => Tecla::F7,
+                        NamedKey::F10 => Tecla::F10,
                         NamedKey::F11 => Tecla::F11,
                         NamedKey::Space => Tecla::Letra(' '),
                         _ => return,

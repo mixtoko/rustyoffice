@@ -183,16 +183,19 @@ impl VistaWord {
         let s = self.seleccion().ok().filter(|s| s.0 != s.1)?;
         Some(self.editor()?.html_de(s))
     }
-    /// El documento como texto (`txt`) o como página web (`html`); `None` con otra extensión.
+    /// El documento como texto (`txt`), como página web (`html`) o en RTF; `None` con otra extensión.
     pub fn exportar(&self, ext: &str, titulo: &str) -> Option<Result<Vec<u8>, String>> {
-        let html = match ext {
-            "txt" => false,
-            "html" | "htm" => true,
-            _ => return None,
-        };
+        if !matches!(ext, "txt" | "html" | "htm" | "rtf") {
+            return None;
+        }
         let Some(e) = self.editor() else { return Some(Err("el documento no se puede leer para exportarlo".into())) };
         let t = titulo.rsplit_once('.').map_or(titulo, |x| x.0);
-        Some(Ok(if html { documento::exportar::html(&e.doc, t) } else { documento::exportar::texto_plano(&e.doc) }.into_bytes()))
+        Some(Ok(match ext {
+            "txt" => documento::exportar::texto_plano(&e.doc),
+            "rtf" => documento::rtf::rtf(&e.doc),
+            _ => documento::exportar::html(&e.doc, t),
+        }
+        .into_bytes()))
     }
 
     // ---------- Recuento ----------

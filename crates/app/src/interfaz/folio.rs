@@ -34,7 +34,6 @@ pub(super) enum Mas {
     QuitarEnlace,
     Parrafo,
     Especiales,
-    Caracter(u16),
     SaltoColumna,
     SaltoSeccion,
     Columnas(u8),
@@ -42,8 +41,6 @@ pub(super) enum Mas {
     IrMarcador(u16),
     /// Referencia a un marcador: su texto o su página.
     Referencia(u16, bool),
-    /// Opciones de búsqueda: mayúsculas (0) o palabra completa (1).
-    Buscar(u8),
     Alinear(u8),
     Marca(u8),
     Aceptar,
@@ -58,7 +55,6 @@ enum Que {
     EditarComentario(usize),
     Enlace,
     Parrafo,
-    Especiales,
     Marcadores,
 }
 
@@ -105,16 +101,6 @@ pub(super) const ESPECIALES: &[(char, &str)] = &[
     ('\u{a0}', "espacio de no separación duro"), ('\u{2011}', "guion de no separación"), ('\u{ad}', "guion opcional"), ('\u{2009}', "espacio fino"), ('\u{200b}', "espacio de ancho cero"), ('@', "arroba"), ('#', "almohadilla"),
 ];
 
-/// Las letras que coinciden con lo buscado.
-fn especiales(busca: &str) -> Vec<u16> {
-    let b = busca.trim().to_lowercase();
-    (0..ESPECIALES.len() as u16)
-        .filter(|i| {
-            let (c, n) = ESPECIALES[*i as usize];
-            b.is_empty() || n.contains(&b) || c.to_string() == b
-        })
-        .collect()
-}
 fn cm(pt: f32) -> String {
     let v = (pt / 28.3465 * 100.).round() / 100.;
     format!("{v}").replace('.', ",")
@@ -226,13 +212,8 @@ impl App {
             Mas::Enlace => self.abrir_dialogo_folio(Que::Enlace),
             Mas::QuitarEnlace => self.editar_word(|e, s| e.quitar_enlace(s)),
             Mas::Parrafo => self.abrir_dialogo_folio(Que::Parrafo),
-            Mas::Especiales => self.abrir_dialogo_folio(Que::Especiales),
-            Mas::Caracter(i) => {
-                if let Some((c, _)) = ESPECIALES.get(i as usize) {
-                    let s = c.to_string();
-                    self.en_word(|v, f| v.escribir(f, &s));
-                }
-            }
+            // The same panel in every app.
+            Mas::Especiales => self.abrir_especiales(),
             Mas::SaltoColumna => self.editar_word(|e, s| e.salto_columna(s)),
             Mas::SaltoSeccion => self.editar_word(|e, s| e.salto_seccion(s)),
             Mas::Columnas(n) => self.editar_word(|e, s| e.columnas(s, n)),
@@ -253,16 +234,6 @@ impl App {
                     None
                 };
                 self.editar_word(|e, s| e.insertar_referencia(s, &n, pag));
-            }
-            Mas::Buscar(i) => {
-                if let Some(v) = self.vista_texto() {
-                    if i == 0 {
-                        v.busqueda.mayusculas = !v.busqueda.mayusculas;
-                    } else {
-                        v.busqueda.palabra = !v.busqueda.palabra;
-                    }
-                }
-                self.rebuscar();
             }
             Mas::Alinear(i) => {
                 if let Some(d) = &mut self.folio.dialogo {
@@ -363,7 +334,7 @@ impl App {
             op("Comentario…", "Ctrl+Alt+C", f(Mas::Comentar)),
             op("Nota al pie", "Ctrl+Alt+F", f(Mas::Nota(false))),
             op("Nota al final", "Ctrl+Alt+D", f(Mas::Nota(true))),
-            op("Hipervínculo…", "", f(Mas::Enlace)),
+            op("Hipervínculo…", "Ctrl+Alt+K", f(Mas::Enlace)),
             op("Marcador y referencia…", "", f(Mas::Marcadores)),
             op("Índice", "", f(Mas::Indice)),
             op("Leyenda…", "", Accion::Maq(super::maqueta::Am::Leyenda)),
@@ -441,7 +412,7 @@ impl App {
         let Some(Vista::Word(v)) = self.vista() else { return };
         let Some(e) = v.editor() else { return };
         let s = v.seleccion_actual();
-        if s.is_none() && !matches!(que, Que::Especiales | Que::Marcadores) {
+        if s.is_none() && !matches!(que, Que::Marcadores) {
             return self.anotar("Pon el cursor en el texto del documento");
         }
         let mut d = Dialogo { pestana: id, que, campos: vec![], marcas: vec![], alin: 0, foco: 0, fondo: None, marcadores: vec![] };
@@ -489,7 +460,6 @@ impl App {
                 ];
                 d.fondo = x.fondo;
             }
-            Que::Especiales => d.campos.push(("Buscar", Campo::default())),
             Que::Marcadores => {
                 d.marcadores = e.marcadores().into_iter().map(|m| m.0).take(200).collect();
                 d.campos.push(("Nombre", Campo::default()));
@@ -570,7 +540,6 @@ impl App {
                 };
                 self.editar_word(|e, s| e.parrafos_con(s, &FormatoP::Datos(x)));
             }
-            Que::Especiales => {}
             Que::Marcadores => {
                 let n = texto(0);
                 if !n.trim().is_empty() {
@@ -590,12 +559,6 @@ impl App {
             Tecla::Intro if varias && m.mayus => {
                 if let Some(c) = d.campos.get_mut(d.foco) {
                     c.1.insertar("\n");
-                }
-            }
-            Tecla::Intro if d.que == Que::Especiales => {
-                let v = especiales(&d.campos[0].1.texto);
-                if let Some(i) = v.first() {
-                    return self.hacer_folio(Mas::Caracter(*i));
                 }
             }
             Tecla::Intro => self.aceptar_dialogo_folio(),
@@ -637,8 +600,7 @@ impl App {
         let marcadores = d.marcadores.clone();
         let varias = matches!(que, Que::Comentario | Que::Responder(_) | Que::EditarComentario(_));
         let ancho = match que {
-            Que::Especiales => 460f32,
-            Que::Parrafo => 520.,
+            Que::Parrafo => 520f32,
             _ => 440.,
         }
         .min(aw - 8.);
@@ -648,17 +610,12 @@ impl App {
             Que::EditarComentario(_) => "Editar el comentario",
             Que::Enlace => "Hipervínculo",
             Que::Parrafo => "Párrafo",
-            Que::Especiales => "Caracteres especiales",
             Que::Marcadores => "Marcadores y referencias",
         };
-        let lista = especiales(campos.first().map_or("", |c| c.1.texto.as_str()));
-        let por_fila = 12usize;
-        let filas_esp = lista.len().div_ceil(por_fila).min(9);
         let alto = 44.
             + campos.len() as f32 * if varias { 110. } else { 34. }
             + if que == Que::Parrafo { 34. } else { 0. }
             + marcas.len() as f32 * 24.
-            + if que == Que::Especiales { filas_esp as f32 * 34. + 26. } else { 0. }
             + if que == Que::Marcadores { marcadores.len().min(8) as f32 * 28. + if marcadores.is_empty() { 0. } else { 24. } } else { 0. }
             + 44.;
         let (x, y) = (((aw - ancho) / 2.).max(2.), ((ah - alto) / 3.).max(2.));
@@ -709,34 +666,6 @@ impl App {
             self.zonas.push(([x + 8., yy, 300., 22.], Accion::Folio(Mas::Marca(i as u8))));
             yy += 24.;
         }
-        if que == Que::Especiales {
-            let lado = ((ancho - 24.) / por_fila as f32).floor();
-            let cara_texto = self.fuentes.buscar("DejaVu Sans", false, false);
-            let mut nombre = None;
-            for (k, i) in lista.iter().take(por_fila * 9).enumerate() {
-                let (c, n) = ESPECIALES[*i as usize];
-                let caja = [x + 12. + (k % por_fila) as f32 * lado, yy + (k / por_fila) as f32 * 34., lado - 2., 32.];
-                let encima = dentro(caja, self.raton.0, self.raton.1);
-                if encima {
-                    nombre = Some(n);
-                }
-                o.push(Orden::Rect { x: caja[0], y: caja[1], w: caja[2], h: caja[3], color: if encima { t.encima } else { t.campo } });
-                o.extend(dibujo::marco(caja[0], caja[1], caja[2], caja[3], 1., t.linea));
-                let ver = match c {
-                    '\u{a0}' => "⍽".to_string(),
-                    '\u{2011}' | '\u{ad}' => "-".to_string(),
-                    '\u{2009}' | '\u{200b}' => "|".to_string(),
-                    c => c.to_string(),
-                };
-                let forma = self.fuentes.formar(&cara_texto, &ver);
-                o.push(Orden::Texto { x: caja[0] + (caja[2] - forma.ancho * 17.) / 2., y: caja[1] + 22., tam: 17., color: t.texto, forma, giro: 0. });
-                self.zonas.push((caja, Accion::Folio(Mas::Caracter(*i))));
-            }
-            yy += filas_esp as f32 * 34.;
-            let pista = nombre.map_or_else(|| if lista.is_empty() { "No hay ninguno con ese nombre".to_string() } else { "Pulsa uno para escribirlo".to_string() }, |n| n.to_string());
-            self.rotulo(o, &pista, x + 12., yy + 12., 13., t.tenue, false);
-            yy += 26.;
-        }
         if que == Que::Marcadores && !marcadores.is_empty() {
             self.rotulo(o, "Marcadores del documento", x + 12., yy + 10., 13., t.tenue, false);
             yy += 24.;
@@ -750,10 +679,6 @@ impl App {
             }
         }
         let yb = y + alto - 38.;
-        if que == Que::Especiales {
-            self.boton(o, "Cerrar", x + 8., yb, 30., Accion::Folio(Mas::Cerrar), t);
-            return;
-        }
         let si = match que {
             Que::Marcadores => "Añadir marcador",
             Que::Enlace => "Aceptar",
@@ -914,32 +839,6 @@ impl App {
 
     // ---------- Búsqueda y barra de abajo ----------
 
-    /// Botones de opciones del cuadro de buscar, a la izquierda de `x`. Devuelve lo que ocupan.
-    pub(super) fn opciones_busqueda(&mut self, o: &mut Vec<Orden>, x: f32, y: f32, t: &Tema) -> f32 {
-        let Some(Vista::Word(v)) = self.vista() else { return 0. };
-        if v.laminas.is_some() {
-            return 0.;
-        }
-        let b = v.busqueda;
-        let mut bx = x;
-        for (i, (s, si, ayuda)) in [("Aa", b.mayusculas, "Distinguir mayúsculas"), ("«ab»", b.palabra, "Solo palabras completas")].into_iter().enumerate() {
-            let w = self.ancho(s, 13., false) + 12.;
-            let c = [bx, y, w, 26.];
-            if si {
-                o.push(Orden::Rect { x: c[0], y: c[1], w, h: 26., color: t.encima });
-                o.extend(dibujo::marco(c[0], c[1], w, 26., 1., t.acento));
-            } else if dentro(c, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: c[0], y: c[1], w, h: 26., color: t.encima });
-            }
-            if dentro(c, self.raton.0, self.raton.1) {
-                self.ayuda = Some((ayuda, self.raton.0, self.raton.1));
-            }
-            self.rotulo(o, s, bx + 6., y + 13., 13., t.texto, false);
-            self.zonas.push((c, Accion::Folio(Mas::Buscar(i as u8))));
-            bx += w + 2.;
-        }
-        bx - x
-    }
     /// Se va a pegar en un documento con formato: vale la pena leer el HTML del portapapeles.
     pub fn quiere_html(&self) -> bool {
         self.es_folio() && !self.solo_valores && self.folio.dialogo.is_none() && self.busca.is_none() && self.menu.is_none()

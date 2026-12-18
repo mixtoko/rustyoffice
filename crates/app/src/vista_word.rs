@@ -364,43 +364,36 @@ impl VistaWord {
     fn hallar(&mut self, que: &str) {
         self.hallazgos.clear();
         self.cual = 0;
-        let o = self.busqueda;
-        let baja = |c: char| -> Vec<char> { if o.mayusculas { vec![c] } else { c.to_lowercase().collect() } };
-        let aguja: Vec<char> = que.chars().flat_map(baja).collect();
-        if aguja.is_empty() {
+        let Ok(patron) = busqueda::Patron::nuevo(que, self.busqueda) else { return };
+        if patron.vacio() {
             return;
         }
-        let suelta = |v: &[(char, usize, usize, usize)], k: usize, n: usize| {
-            let borde = |c: Option<&(char, usize, usize, usize)>| c.is_none_or(|c| !documento::edicion::de_palabra(c.0));
-            !o.palabra || borde(k.checked_sub(1).and_then(|k| v.get(k))) && borde(v.get(k + n))
-        };
         for (i, p) in self.paginas.iter().enumerate() {
-            // Cada carácter en minúscula con el sitio del que procede.
-            let mut v: Vec<(char, usize, usize, usize)> = vec![];
+            // The page as one text, with where each character comes from.
+            let (mut s, mut sitio) = (String::new(), vec![]);
             for (q, t) in p.textos.iter().enumerate() {
                 for (b, c) in t.forma.texto.char_indices() {
-                    let c = if c == '\u{a0}' { ' ' } else { c };
-                    v.extend(baja(c).into_iter().map(|m| (m, q, b, b + c.len_utf8())));
+                    sitio.push((s.len(), q, b, b + c.len_utf8()));
+                    s.push(c);
                 }
                 if t.tras != Tras::Nada {
-                    v.push(('\n', q, usize::MAX, 0));
+                    sitio.push((s.len(), q, usize::MAX, 0));
+                    s.push('\n');
                 }
             }
-            let mut k = 0;
-            while k + aguja.len() <= v.len() && self.hallazgos.len() < 100_000 {
-                if !aguja.iter().zip(&v[k..]).all(|(a, b)| *a == b.0) || !suelta(&v, k, aguja.len()) {
-                    k += 1;
-                    continue;
-                }
+            let queda = busqueda::MAX_HALLAZGOS.saturating_sub(self.hallazgos.len());
+            for (a, b) in patron.hallar_hasta(&s, queda) {
+                let (k0, k1) = (sitio.partition_point(|x| x.0 < a), sitio.partition_point(|x| x.0 < b));
                 let mut r: Vec<(usize, usize, usize)> = vec![];
-                for (_, q, a, b) in &v[k..k + aguja.len()] {
+                for (_, q, a, b) in sitio[k0..k1].iter().filter(|x| x.2 != usize::MAX) {
                     match r.last_mut() {
                         Some(u) if u.0 == *q => u.2 = u.2.max(*b),
                         _ => r.push((*q, *a, *b)),
                     }
                 }
-                self.hallazgos.push((i, r));
-                k += aguja.len();
+                if !r.is_empty() {
+                    self.hallazgos.push((i, r));
+                }
             }
         }
     }

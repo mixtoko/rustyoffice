@@ -14,6 +14,7 @@ pub(super) struct Pref {
     auto: bool,
     /// 0 light, 1 dark, 2 the desktop's.
     tema: u8,
+    contraste: bool,
     idioma: String,
     /// Installed dictionaries, as `es-ES`.
     idiomas: Vec<String>,
@@ -64,6 +65,7 @@ impl App {
             minutos: a.minutos(),
             auto: a.guardar_auto(),
             tema,
+            contraste: super::herramientas::contraste::alto(),
             idioma,
             idiomas,
             pulgadas: a.unidades() == ajustes::Unidades::Pulgadas,
@@ -111,6 +113,7 @@ impl App {
             Op::PrefRevisar => p.revisar = !p.revisar,
             Op::PrefAutocorreccion => p.autocorreccion = !p.autocorreccion,
             Op::PrefTema(t) => p.tema = t.min(2),
+            Op::PrefContraste => p.contraste = !p.contraste,
             Op::PrefPulgadas(s) => p.pulgadas = s,
             Op::Minutos(i) => p.minutos = MINUTOS.get(i as usize).copied().unwrap_or(p.minutos),
             Op::Idioma(i) => p.idioma = p.idiomas.get(i as usize).cloned().unwrap_or_default(),
@@ -143,7 +146,13 @@ impl App {
                 Some(r) => a.poner(crate::regional::CLAVE, r.convenciones().codigo),
                 None => a.quitar(crate::regional::CLAVE),
             }
+            if p.contraste {
+                a.poner(super::herramientas::contraste::CLAVE, "alto");
+            } else {
+                a.quitar(super::herramientas::contraste::CLAVE);
+            }
         });
+        super::herramientas::contraste::poner(p.contraste);
         // Spreadsheets are drawn with it from the next frame; files do not change.
         let ahora = match p.regional {
             Some(r) => r,
@@ -192,8 +201,9 @@ impl App {
         let Some(Dialogo::Preferencias(p)) = &self.comun.dialogo else { return };
         let (nombre, minutos, auto, tema, idioma, pulgadas, fuente, tam, revisar, autoc, regional) =
             (p.nombre.clone(), p.minutos, p.auto, p.tema, p.idioma.clone(), p.pulgadas, p.fuente.clone(), p.tam, p.revisar, p.autocorreccion, p.regional);
+        let contraste = p.contraste;
         const FILA: f32 = 36.;
-        let (w, h) = (600., 56. + 10.2 * FILA + 66.);
+        let (w, h) = (600., 56. + 11. * FILA + 66.);
         let (x, y) = self.marco_dialogo(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 210.);
         let fila = |i: f32| y + 56. + i * FILA;
@@ -214,21 +224,22 @@ impl App {
         for (i, s) in ["Claro", "Oscuro", "Del sistema"].iter().enumerate() {
             xr += self.redonda(o, s, xr, fila(3.4), tema == i as u8, Accion::Comun(Op::PrefTema(i as u8)), t) + 8.;
         }
+        self.marca_dialogo(o, "Alto contraste", xc, fila(4.2), contraste, Accion::Comun(Op::PrefContraste), t);
         // Spell checker.
-        etiqueta(self, o, "Idioma del corrector", 4.4);
-        self.desplegable(o, &ortografia::nombre_idioma(&idioma), xc, fila(4.4), 220., Accion::Comun(Op::MenuIdioma), t);
-        self.marca_dialogo(o, "Revisar la ortografía al escribir", xc, fila(5.4), revisar, Accion::Comun(Op::PrefRevisar), t);
-        self.marca_dialogo(o, "Autocorrección al escribir", xc, fila(6.2), autoc, Accion::Comun(Op::PrefAutocorreccion), t);
+        etiqueta(self, o, "Idioma del corrector", 5.2);
+        self.desplegable(o, &ortografia::nombre_idioma(&idioma), xc, fila(5.2), 220., Accion::Comun(Op::MenuIdioma), t);
+        self.marca_dialogo(o, "Revisar la ortografía al escribir", xc, fila(6.2), revisar, Accion::Comun(Op::PrefRevisar), t);
+        self.marca_dialogo(o, "Autocorrección al escribir", xc, fila(7.), autoc, Accion::Comun(Op::PrefAutocorreccion), t);
         // Units and new documents.
-        etiqueta(self, o, "Unidades", 7.2);
-        let w1 = self.redonda(o, "Centímetros", xc, fila(7.2), !pulgadas, Accion::Comun(Op::PrefPulgadas(false)), t);
-        self.redonda(o, "Pulgadas", xc + w1 + 8., fila(7.2), pulgadas, Accion::Comun(Op::PrefPulgadas(true)), t);
-        etiqueta(self, o, "Letra de los nuevos", 8.2);
-        self.desplegable(o, &fuente, xc, fila(8.2), 190., Accion::Comun(Op::MenuFuente), t);
-        self.desplegable(o, &tam_texto(tam), xc + 198., fila(8.2), 70., Accion::Comun(Op::MenuTam), t);
+        etiqueta(self, o, "Unidades", 8.);
+        let w1 = self.redonda(o, "Centímetros", xc, fila(8.), !pulgadas, Accion::Comun(Op::PrefPulgadas(false)), t);
+        self.redonda(o, "Pulgadas", xc + w1 + 8., fila(8.), pulgadas, Accion::Comun(Op::PrefPulgadas(true)), t);
+        etiqueta(self, o, "Letra de los nuevos", 9.);
+        self.desplegable(o, &fuente, xc, fila(9.), 190., Accion::Comun(Op::MenuFuente), t);
+        self.desplegable(o, &tam_texto(tam), xc + 198., fila(9.), 70., Accion::Comun(Op::MenuTam), t);
         // Numbers, dates and function names in spreadsheets.
-        etiqueta(self, o, "Configuración regional", 9.2);
-        self.desplegable(o, &regional_texto(regional), xc, fila(9.2), 300., Accion::Comun(Op::MenuRegional), t);
+        etiqueta(self, o, "Configuración regional", 10.);
+        self.desplegable(o, &regional_texto(regional), xc, fila(10.), 300., Accion::Comun(Op::MenuRegional), t);
         let yb = y + h - 46.;
         let mut bx = x + w - 20.;
         for (s, a, principal) in [("Cancelar", Op::Cerrar, false), ("Aceptar", Op::PrefAceptar, true)] {
@@ -283,5 +294,11 @@ mod pruebas {
         b.accion(Accion::Comun(Op::PrefAceptar));
         assert!(b.app.comun.dialogo.is_none());
         assert!(b.app.oscuro, "el tema se aplica al aceptar");
+        // High contrast: ticked, accepted, painted with it.
+        b.app.hacer(Accion::Comun(Op::Preferencias));
+        b.pintar();
+        b.accion(Accion::Comun(Op::PrefContraste));
+        b.accion(Accion::Comun(Op::PrefAceptar));
+        assert_eq!((b.app.tema().fondo, b.app.tema().texto), (0x000000, 0xFFFFFF));
     }
 }

@@ -6,6 +6,7 @@ pub mod formato;
 pub mod grafico;
 pub mod tema;
 pub mod papel;
+pub mod propiedades;
 pub mod regional;
 pub mod xml;
 

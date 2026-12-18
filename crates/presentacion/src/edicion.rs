@@ -1060,6 +1060,37 @@ impl Editor {
     pub fn parrafos(&mut self, i: usize, forma: u32, cuerpo: u32, desde: usize, hasta: usize, f: FormatoP, actual: &[(usize, u8)]) -> R<u32> {
         self.texto(i, forma, cuerpo, false, |a, t, p| escritura::parrafos_con(a, t, desde, hasta, f, actual, p)).map(|r| r.0)
     }
+    /// Puts a web link on a stretch of text (`None` takes it away), with its relationship,
+    /// as one step to undo.
+    pub fn enlazar(&mut self, i: usize, forma: u32, cuerpo: u32, desde: PosT, hasta: PosT, destino: Option<&str>) -> R<u32> {
+        let parte = self.estado.diapos.get(i).ok_or("no existe esa diapositiva")?.parte.clone();
+        self.cargar(i)?;
+        self.hacer(None, |e| {
+            let x = e.tocar(i)?;
+            let f = match destino {
+                Some(d) => {
+                    let id = anadir_rel(&mut x.1, dir_de(&parte), "hyperlink", d, true);
+                    let r = prefijo(&mut x.0.raiz, RNS, "r");
+                    FormatoT::Enlace(Some((format!("{r}:id"), id)))
+                }
+                None => FormatoT::Enlace(None),
+            };
+            let c = Self::cuerpo(&mut x.0, forma, cuerpo)?;
+            con_cuerpo(&mut x.0, c, |a, t, p| escritura::formatear(a, t, desde, hasta, &f, p)).ok_or("el texto ya no está")?;
+            Ok(c)
+        })
+    }
+    /// The web address linked at a place of a body.
+    pub fn enlace_en(&mut self, i: usize, cuerpo: u32, pos: PosT) -> Option<String> {
+        self.tramo_enlace(i, cuerpo, pos).map(|x| x.0)
+    }
+    /// The web address linked at a place of a body, and the stretch it covers.
+    pub fn tramo_enlace(&mut self, i: usize, cuerpo: u32, pos: PosT) -> Option<(String, PosT, PosT)> {
+        let parte = self.estado.diapos.get(i)?.parte.clone();
+        let x = self.xml(i).ok()?;
+        let (id, a, b) = escritura::enlace_en(x.0.raiz.buscar(cuerpo)?, pos)?;
+        lista_rels(&x.1, dir_de(&parte)).into_iter().find(|r| r.0 == id).filter(|r| r.1.externa).map(|r| (r.1.destino, a, b))
+    }
     /// Texto entre dos posiciones de un cuerpo.
     pub fn texto_entre(&mut self, i: usize, cuerpo: u32, desde: PosT, hasta: PosT) -> String {
         self.xml(i).ok().and_then(|x| x.0.raiz.buscar(cuerpo)).map_or(String::new(), |t| escritura::texto_entre(t, desde, hasta))

@@ -371,9 +371,10 @@ impl App {
         if self.preparar_laminas().is_err() {
             return;
         }
+        let patron = self.patron_de(s);
         let Some(v) = self.laminas() else { return };
         let Some(e) = v.editor.as_mut() else { return };
-        v.extra.hallazgos = e.buscar(s, false);
+        v.extra.hallazgos = patron.map(|p| e.buscar_patron(&p)).unwrap_or_default();
         // The first one from the slide in view on.
         let i = v.actual;
         v.extra.cual = v.extra.hallazgos.iter().position(|h| h.diapo >= i).unwrap_or(0);
@@ -381,9 +382,10 @@ impl App {
     }
     /// After a change: the results again, without moving.
     pub(in crate::interfaz) fn rebuscar_laminas(&mut self, s: &str) {
+        let patron = self.patron_de(s);
         let Some(v) = self.laminas() else { return };
         let Some(e) = v.editor.as_mut() else { return };
-        v.extra.hallazgos = e.buscar(s, false);
+        v.extra.hallazgos = patron.map(|p| e.buscar_patron(&p)).unwrap_or_default();
         v.extra.cual = v.extra.cual.min(v.extra.hallazgos.len().saturating_sub(1));
     }
     pub(in crate::interfaz) fn siguiente_laminas(&mut self, d: i32) {
@@ -424,9 +426,10 @@ impl App {
         if h.is_empty() {
             return;
         }
+        let Some(patron) = self.patron_de(&s) else { return };
         let Some(n) = self.en_laminas(|v, _| {
             v.dejar_texto();
-            v.editor.as_mut().ok_or("no se puede editar")?.reemplazar(&h, por)
+            v.editor.as_mut().ok_or("no se puede editar")?.reemplazar_patron(&h, &patron, por)
         }) else {
             return;
         };

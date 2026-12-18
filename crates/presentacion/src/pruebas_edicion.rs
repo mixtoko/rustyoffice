@@ -165,6 +165,31 @@ fn texto_con_formato_y_vinetas() {
 }
 
 #[test]
+fn enlaces_se_ponen_leen_y_quitan() {
+    let mut e = Editor::en_blanco();
+    let (f, c) = titulo(&mut e, 0);
+    let (c, _) = e.escribir(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
+    let (a, b) = (PosT { p: 0, i: 4 }, PosT { p: 0, i: 10 });
+    let c = e.enlazar(0, f, c, a, b, Some("https://example.org/a?b=1&c=2")).unwrap();
+    assert_eq!(e.enlace_en(0, c, PosT { p: 0, i: 6 }).as_deref(), Some("https://example.org/a?b=1&c=2"));
+    assert_eq!(e.enlace_en(0, c, PosT { p: 0, i: 2 }), None);
+    assert_eq!(e.tramo_enlace(0, c, PosT { p: 0, i: 10 }).map(|x| (x.1, x.2)), Some((a, b)), "at its end too");
+    let bytes = e.bytes().unwrap();
+    let rels = parte(&bytes, "ppt/slides/_rels/slide1.xml.rels");
+    assert!(rels.contains("TargetMode=\"External\"") && rels.contains("relationships/hyperlink"), "{rels}");
+    let p = releer(bytes);
+    assert_eq!(p.paginas[0].enlaces.len(), 1);
+    assert_eq!(&*p.paginas[0].enlaces[0].destino, "https://example.org/a?b=1&c=2");
+    // One step to undo, and taking it away.
+    assert!(e.deshacer(false));
+    assert_eq!(e.enlace_en(0, c, PosT { p: 0, i: 6 }), None);
+    assert!(e.deshacer(true));
+    e.enlazar(0, f, c, a, b, None).unwrap();
+    assert_eq!(e.enlace_en(0, c, PosT { p: 0, i: 6 }), None);
+    assert!(releer(e.bytes().unwrap()).paginas[0].enlaces.is_empty());
+}
+
+#[test]
 fn imagen_y_tabla() {
     let mut e = Editor::en_blanco();
     // PNG de 1×1.

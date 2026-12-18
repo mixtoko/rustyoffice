@@ -36,28 +36,10 @@ fn poner_rot(xf: &mut Elem, grados: f32) {
         xf.poner_atr("rot", &r.to_string());
     }
 }
-/// Lower case, character by character: the same number of characters as the original.
-fn minusculas(s: &str) -> Vec<char> {
-    s.chars().map(|c| c.to_lowercase().next().unwrap_or(c)).collect()
-}
 /// Byte ranges of `aguja` in `pajar`.
+#[cfg(test)]
 fn coincidencias(pajar: &str, aguja: &str, mayus: bool) -> Vec<(usize, usize)> {
-    if aguja.is_empty() {
-        return vec![];
-    }
-    let bytes: Vec<usize> = pajar.char_indices().map(|c| c.0).chain(std::iter::once(pajar.len())).collect();
-    let (p, a): (Vec<char>, Vec<char>) = if mayus { (pajar.chars().collect(), aguja.chars().collect()) } else { (minusculas(pajar), minusculas(aguja)) };
-    let mut v = vec![];
-    let mut k = 0;
-    while k + a.len() <= p.len() {
-        if p[k..k + a.len()] == a[..] {
-            v.push((bytes[k], bytes[k + a.len()]));
-            k += a.len();
-        } else {
-            k += 1;
-        }
-    }
-    v
+    busqueda::Patron::nuevo(aguja, busqueda::Opciones { mayusculas: mayus, ..Default::default() }).map(|p| p.hallar(pajar)).unwrap_or_default()
 }
 /// Placeholders that play the same part in different layouts.
 fn familia(t: &str) -> &str {
@@ -319,8 +301,15 @@ impl Editor {
     }
     /// Text matching `que` in every slide, in order: shapes and table cells.
     pub fn buscar(&mut self, que: &str, mayus: bool) -> Vec<Hallazgo> {
+        match busqueda::Patron::nuevo(que, busqueda::Opciones { mayusculas: mayus, ..Default::default() }) {
+            Ok(p) if !que.contains('\n') => self.buscar_patron(&p),
+            _ => vec![],
+        }
+    }
+    /// The same with every option: whole words, regular expressions.
+    pub fn buscar_patron(&mut self, patron: &busqueda::Patron) -> Vec<Hallazgo> {
         let mut v = vec![];
-        if que.is_empty() || que.contains('\n') {
+        if patron.vacio() {
             return v;
         }
         for d in 0..self.num() {
@@ -339,7 +328,7 @@ impl Editor {
                 }
                 for tx in cuerpos {
                     for (p, par) in tx.elems().filter(|e| e.es("p")).enumerate() {
-                        for (a, b) in coincidencias(&escritura::logico(par), que, mayus) {
+                        for (a, b) in patron.hallar_hasta(&escritura::logico(par), MAX_HALLAZGOS) {
                             v.push(Hallazgo { diapo: d, forma: f.id, cuerpo: tx.id, desde: PosT { p, i: a }, hasta: PosT { p, i: b } });
                             if v.len() >= MAX_HALLAZGOS {
                                 return v;
@@ -353,10 +342,25 @@ impl Editor {
     }
     /// Replaces found text, last first so that the earlier places stay valid. Returns how many.
     pub fn reemplazar(&mut self, h: &[Hallazgo], por: &str) -> R<usize> {
-        let mut v = h.to_vec();
-        v.sort_by(|a, b| (b.diapo, b.cuerpo, b.desde.p, b.desde.i).cmp(&(a.diapo, a.cuerpo, a.desde.p, a.desde.i)));
+        let v: Vec<(Hallazgo, String)> = h.iter().map(|x| (x.clone(), por.to_string())).collect();
+        self.reemplazar_cada(v)
+    }
+    /// The same with what the pattern makes of `por` at each place (`$1`, `&`).
+    pub fn reemplazar_patron(&mut self, h: &[Hallazgo], patron: &busqueda::Patron, por: &str) -> R<usize> {
+        let v: Vec<(Hallazgo, String)> = h
+            .iter()
+            .map(|x| {
+                let t = self.logico(x.diapo, x.cuerpo, x.desde.p);
+                (x.clone(), patron.sustituto(&t, (x.desde.i, x.hasta.i), por))
+            })
+            .collect();
+        self.reemplazar_cada(v)
+    }
+    fn reemplazar_cada(&mut self, mut v: Vec<(Hallazgo, String)>) -> R<usize> {
+        // From the last to the first, so earlier places stay where they were.
+        v.sort_by_key(|(a, _)| std::cmp::Reverse((a.diapo, a.cuerpo, a.desde.p, a.desde.i)));
         self.agrupar(|e| {
-            for x in &v {
+            for (x, por) in &v {
                 e.escribir(x.diapo, x.forma, x.cuerpo, x.desde, x.hasta, por, &[])?;
                 e.cerrar_grupo();
             }
@@ -479,5 +483,13 @@ mod pruebas {
         // One undo brings everything back.
         e.deshacer(false);
         assert_eq!(e.buscar("gato", false).len(), 3);
+        // A regular expression with a group in the replacement, and whole words.
+        let p = busqueda::Patron::nuevo("(g)ato", busqueda::Opciones { regex: true, palabra: true, ..Default::default() }).unwrap();
+        let h = e.buscar_patron(&p);
+        assert_eq!(h.len(), 3);
+        assert_eq!(e.reemplazar_patron(&h, &p, "$1ata").unwrap(), 3);
+        assert_eq!(e.buscar("gata", false).len(), 3);
+        // "GATO" keeps its capital G.
+        assert_eq!(e.buscar("Gata", true).len(), 2);
     }
 }

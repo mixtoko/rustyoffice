@@ -250,7 +250,9 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
             }),
             ("k", _) => {
                 let (ctrl, mayus) = (v.contains('^'), v.contains('+'));
-                let t = match v.trim_start_matches(['^', '+']) {
+                // `!` before the key: with Alt.
+                let alt = v.starts_with('!') || v.starts_with("^!") || v.starts_with("+!");
+                let t = match v.trim_start_matches(['^', '+', '!']) {
                     "Intro" => Tecla::Intro,
                     "Tab" => Tecla::Tab,
                     "Esc" => Tecla::Esc,
@@ -265,12 +267,13 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     "Supr" => Tecla::Supr,
                     "F5" => Tecla::F5,
                     "F7" => Tecla::F7,
+                    "F10" => Tecla::F10,
                     "F11" => Tecla::F11,
                     "AvPag" => Tecla::AvPag,
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
                 };
-                match app.tecla(t, Mods { ctrl, mayus, ..n }, None) {
+                match app.tecla(t, Mods { ctrl, mayus, alt }, None) {
                     Some(interfaz::Orden2::Copiar(s)) => pp = s,
                     Some(interfaz::Orden2::Pegar) => app.pegar(&pp),
                     Some(interfaz::Orden2::Testigo) => {

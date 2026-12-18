@@ -5,7 +5,7 @@ use crate::componente::{Componente, EDITORES};
 use crate::interfaz::{Cursor, Emisor, Evento, Mods, Orden2, Tecla};
 use crate::recientes::{self, Reciente};
 use crate::reparto;
-use crate::{dentro, Caja, Tema, CLARO, OSCURO};
+use crate::{dentro, Caja, Tema};
 use dibujo::{Fuentes, Lienzo, Orden, Pintor};
 use std::path::PathBuf;
 
@@ -78,7 +78,7 @@ impl Lanzador {
         }
     }
     fn tema(&self) -> &'static Tema {
-        if self.oscuro { &OSCURO } else { &CLARO }
+        crate::interfaz::tema_de(self.oscuro)
     }
     fn existe(&self, i: usize) -> bool {
         self.existe.get(i).copied().unwrap_or(true)

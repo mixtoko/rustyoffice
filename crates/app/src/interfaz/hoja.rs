@@ -848,6 +848,7 @@ impl App {
         if matches!(self.vista(), Some(Vista::Laminas(_))) {
             return self.reemplazar_laminas(&a, todo);
         }
+        let Some(patron) = self.patron() else { return };
         let Some(v) = self.vista_hoja() else { return };
         let Some(h) = v.hoja() else { return };
         let hoja = v.idx;
@@ -857,7 +858,7 @@ impl App {
             .into_iter()
             .filter_map(|(f, c)| {
                 let t = v.libro.para_editar(&h, f, c);
-                let n = cambiar(&t, &de, &a);
+                let n = patron.reemplazar(&t, &a).0;
                 (n != t).then_some((f, c, n))
             })
             .collect();
@@ -977,6 +978,7 @@ fn bloque(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
     Rango { f0: r.f0 + cabecera as u32, ..r }
 }
 /// Cambia sin distinguir mayúsculas, como busca el cuadro.
+#[cfg(test)]
 pub(super) fn cambiar(t: &str, de: &str, a: &str) -> String {
     let aguja: Vec<char> = de.chars().flat_map(char::to_lowercase).collect();
     // Cada carácter en minúscula con el trozo del que sale.
