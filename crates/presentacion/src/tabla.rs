@@ -179,8 +179,13 @@ impl Lamina<'_, '_> {
                 let h = Herencia { listas, cuerpos: vec![&cuerpo], color: color.map(|c| (n, c)), negrita };
                 let caja = [xs[k.c], ys[k.f], xs[k.cf] - xs[k.c], ys[k.ff] - ys[k.f]];
                 let antes = std::mem::replace(&mut self.rels, rels.clone());
+                let (h0, p0) = (o.hitos.len(), o.pars.len());
                 let usa = self.texto(tx, &h, caja, o, pinta);
                 self.rels = antes;
+                if pinta && self.m.editar {
+                    let texto = crate::TextoVista { cuerpo: tx.id, caja, hitos: o.hitos.drain(h0..).collect(), parrafos: o.pars.drain(p0..).collect() };
+                    self.celdas.push(crate::CeldaVista { fila: k.f, col: k.c, caja, texto });
+                }
                 if !pinta {
                     let hay: f32 = altos[k.f..k.ff].iter().sum();
                     altos[k.ff - 1] += (usa - hay).max(0.);
