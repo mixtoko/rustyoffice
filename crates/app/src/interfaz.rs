@@ -5,6 +5,7 @@ mod filtro;
 mod zona;
 mod hoja;
 mod laminas;
+mod ortografia;
 mod papel;
 mod word;
 use crate::campo::Campo;
@@ -40,6 +41,8 @@ pub enum Evento {
     Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
     Arrastrando(bool),
+    /// Diccionario cargado o sugerencias listas.
+    Ortografia,
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -76,6 +79,7 @@ pub enum Tecla {
     F3,
     F4,
     F5,
+    F7,
     Letra(char),
 }
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -250,6 +254,7 @@ enum Accion {
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    Orto(ortografia::Oo),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -325,6 +330,7 @@ pub struct App {
     resumen: Option<((u64, usize, ::hoja::Rango), Option<String>)>,
     /// Escala a la que está preparada la interfaz.
     e: f32,
+    orto: ortografia::Ortografia,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -437,6 +443,7 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
 
 impl App {
     pub fn nueva(emisor: Emisor, oscuro: bool) -> App {
+        let orto = ortografia::Ortografia::nueva(emisor.clone());
         App {
             pestanas: vec![],
             actual: 0,
@@ -477,6 +484,7 @@ impl App {
             primera_hoja: 0,
             resumen: None,
             e: 1.,
+            orto,
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -694,6 +702,7 @@ impl App {
             }
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
+            Evento::Ortografia => self.ortografia_lista(),
         }
         None
     }
@@ -702,6 +711,7 @@ impl App {
 
     pub fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         self.e = e;
+        self.enganchar_ortografia();
         let t = self.tema();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.zonas.clear();
@@ -776,6 +786,7 @@ impl App {
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
+        self.pintar_orto(&mut o, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -870,6 +881,9 @@ impl App {
             if matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
+                if !laminas && !matches!(self.vista(), Some(Vista::Hoja(_))) {
+                    x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
+                }
             }
             if conv {
                 x += self.boton(o, "Cancelar", x, y, h, Accion::Cancelar, t) + 8.;
@@ -1388,6 +1402,7 @@ impl App {
             Accion::Siguiente(d) => self.siguiente(d),
             Accion::CerrarBusqueda => self.cerrar_busqueda(),
             Accion::Barra(_) | Accion::Campo(_) => {}
+            Accion::Orto(o) => return self.orden_orto(o),
             Accion::Completar(i) => {
                 if let Some(f) = self.sugeridas().get(i as usize).cloned() {
                     self.completar(&f);
@@ -1748,7 +1763,11 @@ impl App {
                 self.hacer(Accion::Hoja(i));
                 self.abrir_menu(x, y, vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja), raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
             }
-            None if dentro(self.contenido, x, y) => self.menu_contenido(x, y),
+            None if dentro(self.contenido, x, y) => {
+                if !self.menu_palabra(x, y) {
+                    self.menu_contenido(x, y)
+                }
+            }
             _ => {}
         }
     }
@@ -1897,6 +1916,12 @@ impl App {
         }
         if k == Tecla::F5 {
             self.recargar();
+            return None;
+        }
+        if k == Tecla::F7 && self.orto_panel_cerrado() {
+            return self.hacer(Accion::Orto(ortografia::Oo::Revisar));
+        }
+        if self.tecla_orto(k) {
             return None;
         }
         if self.busca.is_some() {

@@ -148,6 +148,7 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
                     "Borrar" => Tecla::Borrar,
                     "Supr" => Tecla::Supr,
                     "F5" => Tecla::F5,
+                    "F7" => Tecla::F7,
                     "AvPag" => Tecla::AvPag,
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
@@ -215,8 +216,27 @@ fn captura(a: &[String]) -> Result<(), String> {
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
+    // Los diccionarios de ortografía se cargan en otro hilo al dibujar.
+    let esperar = |app: &mut App, px: &mut Vec<u32>| -> Result<(), String> {
+        app.pintar(px, w, h, e);
+        while app.revisando() {
+            let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
+            app.pintar(px, w, h, e);
+        }
+        Ok(())
+    };
+    esperar(&mut app, &mut px)?;
     if let Some(g) = op("--guion") {
-        guion(&mut app, g, &mut |a| a.pintar(&mut px, w, h, e));
+        guion(&mut app, g, &mut |a| {
+            while let Ok(ev) = rx.try_recv() {
+                a.evento(ev);
+            }
+            a.pintar(&mut px, w, h, e)
+        });
+        esperar(&mut app, &mut px)?;
+        while let Ok(ev) = rx.try_recv() {
+            app.evento(ev);
+        }
     }
     let t = std::time::Instant::now();
     app.pintar(&mut px, w, h, e);
@@ -227,6 +247,9 @@ fn captura(a: &[String]) -> Result<(), String> {
     let t = std::time::Instant::now() - t1;
     app.pintar(&mut px, w, h, e);
     println!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
+    if let Some(s) = app.informe_ortografia() {
+        println!("ortografía: {s}");
+    }
     let p = &app.pestanas[0];
     match &p.vista {
         interfaz::Vista::Error(e) => println!("error: {e}"),
