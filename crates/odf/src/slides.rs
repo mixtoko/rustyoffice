@@ -179,7 +179,8 @@ impl<'b> Zip<'b> {
         if e.encrypted() || e.size() > MAX_XML.max(self.remaining.min(1 << 30)) {
             return None;
         }
-        let mut v = Vec::with_capacity(e.size().min(64 << 20) as usize);
+        // The declared size is the file's word: beyond a little, room is made as bytes come.
+        let mut v = Vec::with_capacity(e.size().min(1 << 20) as usize);
         let lim = MAX_XML.min(self.remaining);
         e.take(lim + 1).read_to_end(&mut v).ok()?;
         if v.len() as u64 > lim {
