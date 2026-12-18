@@ -423,12 +423,20 @@ impl Estado {
         // Byte de inicio de cada glifo, ordenado, para hallar el siguiente sin recorrerlos todos.
         let mut inicios: Vec<u32> = forma.glifos.iter().map(|g| g.byte).collect();
         inicios.sort_unstable();
+        // Font of the previous glyph: almost always the same one.
+        let mut ultima = (u64::MAX, 0);
         for (i, g) in forma.glifos.iter().enumerate() {
             let cara = &forma.caras[g.cara as usize];
-            let k = *self.por_clave.entry(cara.clave).or_insert_with(|| {
-                self.fuentes.push(Fuente::nueva(cara, &mut self.w));
-                self.fuentes.len() - 1
-            });
+            let k = if ultima.0 == cara.clave {
+                ultima.1
+            } else {
+                let k = *self.por_clave.entry(cara.clave).or_insert_with(|| {
+                    self.fuentes.push(Fuente::nueva(cara, &mut self.w));
+                    self.fuentes.len() - 1
+                });
+                ultima = (cara.clave, k);
+                k
+            };
             // Lo que abarca hasta el siguiente glifo de otro carácter.
             let a = g.byte as usize;
             let repetido = i > 0 && forma.glifos[i - 1].byte == g.byte;

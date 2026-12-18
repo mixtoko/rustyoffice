@@ -19,7 +19,10 @@ pub struct Fuente {
     cara: Arc<Cara>,
     clase: Clase,
     usados: BTreeMap<u16, String>,
-    anchos: HashMap<u16, f32>,
+    /// Glyphs that already have their text in `usados`: asked once per letter.
+    con_texto: Vec<bool>,
+    /// Advance per glyph; negative until looked up.
+    anchos: Vec<f32>,
     /// Objetos reservados: uno por grupo.
     pub objetos: Vec<usize>,
 }
@@ -50,7 +53,7 @@ impl Fuente {
         let tt = [b"glyf", b"loca", b"head", b"hhea", b"hmtx", b"maxp"].iter().all(|t| tabla(&f, t).is_some());
         let clase = if tt && tabla(&f, b"fvar").is_none() && DE_COLOR.iter().all(|t| tabla(&f, t).is_none()) { Clase::TrueType } else { Clase::Dibujada { orden: vec![], codigos: HashMap::new() } };
         let objetos = if matches!(clase, Clase::TrueType) { vec![w.reservar()] } else { vec![] };
-        Fuente { cara: c.clone(), clase, usados: BTreeMap::new(), anchos: HashMap::new(), objetos }
+        Fuente { cara: c.clone(), clase, usados: BTreeMap::new(), con_texto: vec![], anchos: vec![], objetos }
     }
     pub fn dibujada(&self) -> bool {
         matches!(self.clase, Clase::Dibujada { .. })
@@ -60,9 +63,18 @@ impl Fuente {
     }
     /// Apunta que se usa un glifo. Devuelve su grupo y su código en hexadecimal.
     pub fn usar(&mut self, g: u16, texto: &str, w: &mut Escritor) -> (usize, Hex) {
-        let t = self.usados.entry(g).or_default();
-        if t.is_empty() {
-            t.push_str(texto);
+        let i = g as usize;
+        if !self.con_texto.get(i).copied().unwrap_or(false) {
+            let t = self.usados.entry(g).or_default();
+            if t.is_empty() {
+                t.push_str(texto);
+            }
+            if !t.is_empty() {
+                if self.con_texto.len() <= i {
+                    self.con_texto.resize(i + 1, false);
+                }
+                self.con_texto[i] = true;
+            }
         }
         match &mut self.clase {
             Clase::TrueType => (0, Hex::de(g as u32, 4)),
@@ -80,13 +92,21 @@ impl Fuente {
     }
     /// Avance en cuerpos.
     pub fn ancho(&mut self, g: u16) -> f32 {
+        let i = g as usize;
+        if let Some(a) = self.anchos.get(i).filter(|a| **a >= 0.) {
+            return *a;
+        }
         let c = &self.cara;
-        *self.anchos.entry(g).or_insert_with(|| {
-            let f = c.fuente();
-            let coords: Vec<_> = f.variations().normalized_coords(c.variaciones()).collect();
-            let m = f.glyph_metrics(&coords);
-            (m.advance_width(g) / f.metrics(&[]).units_per_em.max(1) as f32 * 1000.).round() / 1000.
-        })
+        let f = c.fuente();
+        let coords: Vec<_> = f.variations().normalized_coords(c.variaciones()).collect();
+        let m = f.glyph_metrics(&coords);
+        let a = (m.advance_width(g) / f.metrics(&[]).units_per_em.max(1) as f32 * 1000.).round() / 1000.;
+        if self.anchos.len() <= i {
+            self.anchos.resize(i + 1, -1.);
+        }
+        // A negative advance (odd fonts) is just recomputed each time, with the same result.
+        self.anchos[i] = a;
+        a
     }
     pub fn escribir(&mut self, w: &mut Escritor) {
         match &self.clase {
