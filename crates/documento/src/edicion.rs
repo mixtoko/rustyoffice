@@ -3,6 +3,7 @@ use crate::*;
 use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
 use ooxml::Paquete;
 use std::collections::{HashMap, HashSet};
+mod combinar;
 
 mod cambios;
 mod comentarios;
@@ -12,6 +13,15 @@ mod notas;
 mod parrafo;
 mod portapapeles;
 pub use cambios::ahora;
+mod esquema;
+mod estilos_doc;
+mod objetos;
+mod pagina_maq;
+mod tablas_maq;
+pub use esquema::{Entrada, TipoEntrada};
+pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
+pub use objetos::{Envoltura, FormaNueva, InfoObjeto, TipoForma};
+pub use tablas_maq::{BordesCelda, PropCeldas};
 pub use enlaces::{destino_valido, nombre_marcador, CampoNuevo};
 pub use parrafo::DatosParrafo;
 
@@ -138,6 +148,10 @@ pub enum Cambio {
 }
 /// Lo que depende de lo que hay antes en el documento, o influye en lo de después.
 fn depende(e: &Elem) -> bool {
+    // Un campo de combinación enseña siempre lo mismo.
+    if e.es("fldSimple") && e.atr("instr").is_some_and(|i| crate::combinar::leer_campo(&i).is_some()) {
+        return e.elems().any(depende);
+    }
     matches!(
         e.local(),
         "fldChar" | "instrText" | "fldSimple" | "footnoteReference" | "endnoteReference" | "footnoteRef" | "endnoteRef" | "drawing" | "pict" | "object" | "sectPr" | "AlternateContent" | "sdt" | "oMath" | "oMathPara" | "commentRangeStart" | "commentRangeEnd"
@@ -828,6 +842,14 @@ impl Editor {
     pub fn marcar_guardado(&mut self) {
         self.cerrar_grupo();
         self.guardado = self.hechos.last().map_or(self.base, |p| p.id);
+    }
+    /// Número del estado actual: cambia con cada edición, también al teclear seguido.
+    pub fn version(&self) -> u64 {
+        self.hechos.last().map_or(self.base, |p| p.id)
+    }
+    /// Queda con cambios sin guardar aunque no se haya editado (un documento recuperado).
+    pub fn sin_guardar(&mut self) {
+        self.guardado = u64::MAX;
     }
     pub fn cerrar_grupo(&mut self) {
         if let Some(p) = self.hechos.last_mut() {
@@ -1848,21 +1870,19 @@ impl Editor {
     fn estilo_id(&mut self, k: &str) -> R<String> {
         let Some(n) = k.strip_prefix('+') else { return Ok(k.to_string()) };
         let e = ESTILOS.iter().find(|e| e.0 == n).ok_or("no existe ese estilo")?;
-        let vacia = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"{W}\"/>");
-        let (parte, mut a) = self.leer_parte("styles", "styles", &vacia)?;
+        // En el árbol de estilos, para que se deshaga con el resto.
+        let i = self.parte_estilos()?;
+        let a = &self.otras[i].arbol;
         let base = a.raiz.elems().find(|s| s.es("style") && s.atr("type").as_deref() == Some("paragraph") && s.atr("default").is_some_and(|d| d == "1" || d == "true")).and_then(|s| s.atr("styleId"));
         let base = base.map_or(String::new(), |b| format!("<w:basedOn w:val=\"{0}\"/><w:next w:val=\"{0}\"/>", ooxml::arbol::escapar(&b)));
         let usado = |a: &Arbol, id: &str| a.raiz.elems().any(|s| s.atr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)));
         let mut id = format!("Of{}", n.replace(' ', ""));
-        while usado(&a, &id) {
+        while usado(a, &id) {
             id.push('x');
         }
         let nombre = if n.starts_with("heading") { n.to_string() } else { format!("{}{}", n[..1].to_uppercase(), &n[1..]) };
         let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{nombre}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{}</w:rPr></w:style>", e.2, e.3);
-        let x = a.de_texto(&s);
-        a.raiz.hijos.push(Hijo::E(x));
-        self.pend.todo = true;
-        self.q.poner(&parte, a.escribir());
+        self.meter_estilo(&s)?;
         Ok(id)
     }
     fn siguiente_estilo(&mut self, id: &str) -> Option<String> {

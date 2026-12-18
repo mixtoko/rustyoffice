@@ -507,6 +507,7 @@ impl Motor<'_> {
                 Tipo::Objeto(o) if o.ancla.is_none() => {
                     let d = self.objeto(&o.dibujo, o.ancho, o.alto);
                     l.d.meter(d, x, base - o.alto - a.prop.elevacion);
+                    l.d.objetos.push(crate::ObjetoPag { caja: [x, base - o.alto - a.prop.elevacion, o.ancho, o.alto], sale: a.sale, flotante: false });
                     vacio(&mut l, w, Tras::Nada);
                 }
                 Tipo::Ecuacion(e) => {

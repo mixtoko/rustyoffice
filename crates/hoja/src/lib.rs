@@ -12,6 +12,11 @@ pub mod pegado;
 pub mod pestanas;
 pub mod datos;
 pub mod csv;
+pub mod dinamica;
+pub mod esquema;
+pub mod objetivo;
+mod dinamica_libro;
+pub use dinamica_libro::Destino;
 pub mod entrada;
 pub mod estilos;
 pub mod evaluar;
@@ -306,6 +311,10 @@ pub struct Hoja {
     pub incompleta: bool,
     /// Sitio de las tablas dinámicas.
     pub(crate) dinamicas: Vec<Rango>,
+    /// Parte de cada tabla dinámica, en el mismo orden.
+    pub(crate) partes_dinamicas: Vec<String>,
+    /// Grouped rows and columns.
+    pub esquema: esquema::Esquema,
     pub avisos: Vec<String>,
 }
 
@@ -347,6 +356,8 @@ impl Default for Hoja {
             impresion: Impresion::default(),
             incompleta: false,
             dinamicas: vec![],
+            partes_dinamicas: vec![],
+            esquema: Default::default(),
             avisos: vec![],
         }
     }

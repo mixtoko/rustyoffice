@@ -294,12 +294,16 @@ impl App {
         let v = match a {
             Accion::MenuArchivo => {
                 let mut v = self.opciones_nuevo();
+                v.insert(1, op("Nuevo desde plantilla…", "", Accion::Comun(super::comun::Op::Plantillas)));
                 if self.es_dibujo_actual() {
                     v.extend(super::proyector::archivo_dibujo());
                 } else if self.es_presentacion() {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
+                }
+                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
+                    v.push(op("Guardar como plantilla…", "", Accion::Comun(super::comun::Op::GuardarPlantilla)));
                 }
                 if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
                     v.extend([op("Configurar página…", "", Accion::MenuPagina), op("Encabezado…", "", Accion::AbrirZona(false)), op("Pie y número de página…", "", Accion::AbrirZona(true)), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
@@ -322,6 +326,9 @@ impl App {
             Accion::MenuInsertar => {
                 let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Ecuación…", "", Accion::Ecuacion), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
                 v.extend(self.insertar_folio());
+                if matches!(self.vista(), Some(Vista::Word(_))) {
+                    v.extend(self.opciones_insertar_maq());
+                }
                 if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                     v.extend(super::word::opciones_tabla());
                 }
@@ -365,6 +372,7 @@ impl App {
         v.extend(PAPELES.iter().enumerate().map(|(i, p)| o(papel::papel(w, h) == Some(i as u8), p.0, Pagina::Papel(i as u8))));
         v.push(raya());
         v.extend(MARGENES.iter().enumerate().map(|(i, p)| o(papel::margenes(m) == Some(i as u8), p.0, Pagina::Margenes(i as u8))));
+        v.extend(self.opciones_pagina_maq());
         if let Some((a, e, c)) = excel {
             v.push(raya());
             for (t, x) in [("Tamaño real", None), ("Ajustar las columnas a una página", Some((1, 0))), ("Ajustar la hoja a una página", Some((1, 1)))] {

@@ -235,7 +235,7 @@ fn redondear(v: f32) -> f32 {
 }
 
 impl VistaLaminas {
-    pub(super) fn poner_dibujo(&mut self, d: Option<Box<Dibujo>>) {
+    pub(in crate::interfaz) fn poner_dibujo(&mut self, d: Option<Box<Dibujo>>) {
         self.sin_notas |= d.is_some();
         self.dib = d;
     }
