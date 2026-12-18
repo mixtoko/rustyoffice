@@ -1,6 +1,7 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
 mod activar;
 mod arrastre;
+mod portapapeles;
 mod campo;
 mod componente;
 mod formatos;
@@ -122,7 +123,7 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
             [--guion PASOS]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
-            +xlsx o +docx, uno nuevo, o - para ninguno; con --componente
+            +xlsx, +docx o +pptx, uno nuevo, o - para ninguno; con --componente
             rustyoffice, el lanzador)
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
@@ -133,7 +134,8 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), separadas por `|`.
+/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), separadas por `|`; `s:x,y` es clic con Mayús
+/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús).
 fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
@@ -151,14 +153,20 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                 }
             }
             ("r", Some((x, y))) => app.pulsar_derecho(x, y),
-            // Drag: `a:x0,y0,x1,y1`.
-            ("a", _) => {
-                let v: Vec<f32> = v.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+            ("s", Some((x, y))) => {
+                app.mover(x, y);
+                app.pulsar(x, y, Mods { mayus: true, ..n }, 1);
+                app.soltar(x, y);
+            }
+            ("a" | "A", _) => {
+                let v: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
                 if let [x0, y0, x1, y1] = v[..] {
                     app.mover(x0, y0);
-                    app.pulsar(x0, y0, n, 1);
-                    app.mover(x1, y1);
-                    pintar(app);
+                    app.pulsar(x0, y0, Mods { mayus: k.trim() == "A", ..n }, 1);
+                    for i in 1..=8 {
+                        let t = i as f32 / 8.;
+                        app.mover(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+                    }
                     app.soltar(x1, y1);
                 }
             }
@@ -273,6 +281,7 @@ fn captura(a: &[String]) -> Result<(), String> {
     match archivo.as_str() {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
+        "+pptx" => app.nueva_presentacion(),
         "-" => {}
         _ => app.abrir(archivo.into()),
     }
