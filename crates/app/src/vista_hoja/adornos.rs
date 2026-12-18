@@ -1,4 +1,4 @@
-//! Iconos del formato condicional y minigráficos, dibujados dentro de su celda.
+//! Conditional formatting icons and sparklines, drawn inside their cell.
 use crate::Caja;
 use dibujo::{Orden, Patron};
 use hoja::minigraficos::{Clase, Grupo, Minigrafico};
@@ -17,7 +17,7 @@ fn circulo(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, color: u32) {
     });
     o.push(Orden::Poligono { puntos: puntos.collect(), color });
 }
-/// Quesito: la fracción `k` de un círculo, desde arriba y en el sentido del reloj.
+/// Pie wedge: the fraction `k` of a circle, from the top and clockwise.
 fn quesito(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, k: f32, color: u32) {
     let n = (24. * k).ceil().max(1.) as usize;
     let mut v = vec![(cx, cy)];
@@ -27,7 +27,7 @@ fn quesito(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, k: f32, color: u32) {
     }
     o.push(Orden::Poligono { puntos: v, color });
 }
-/// Flecha que apunta hacia `grados` (0 arriba, 90 derecha, 180 abajo).
+/// Arrow pointing towards `grados` (0 up, 90 right, 180 down).
 fn flecha(o: &mut Vec<Orden>, cx: f32, cy: f32, s: f32, grados: f32, color: u32) {
     let forma = [(0., -0.5), (0.45, -0.02), (0.17, -0.02), (0.17, 0.5), (-0.17, 0.5), (-0.17, -0.02), (-0.45, -0.02)];
     let (sn, cs) = grados.to_radians().sin_cos();
@@ -37,7 +37,7 @@ fn flecha(o: &mut Vec<Orden>, cx: f32, cy: f32, s: f32, grados: f32, color: u32)
 fn raya(o: &mut Vec<Orden>, a: (f32, f32), b: (f32, f32), grosor: f32, color: u32) {
     o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor, color, patron: Patron::Continuo });
 }
-/// Aspa, exclamación o marca de verificación, en blanco o en su color.
+/// Cross, exclamation mark or check mark, in white or in its colour.
 fn simbolo(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, cual: u8, color: u32) {
     let g = (r * 0.32).max(1.);
     match cual {
@@ -56,7 +56,7 @@ fn simbolo(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, cual: u8, color: u32) {
     }
 }
 
-/// Icono `i` (0 el del valor más bajo) del conjunto `k` de `hoja::reglas::ICONOS`.
+/// Icon `i` (0 is the one for the lowest value) of set `k` of `hoja::reglas::ICONOS`.
 pub fn icono(o: &mut Vec<Orden>, k: u8, i: u8, b: Caja, px: f32) {
     let Some((nombre, n)) = hoja::reglas::ICONOS.get(k as usize).copied() else { return };
     let s = (b[3] - 4. * px).min(b[2] - 4. * px).min(16. * px * 1.25).max(0.);
@@ -107,7 +107,7 @@ pub fn icono(o: &mut Vec<Orden>, k: u8, i: u8, b: Caja, px: f32) {
         }
         "3Symbols2" => simbolo(o, cx, cy, r, i, tres[i as usize]),
         "4Rating" | "5Rating" => {
-            // Cuatro barras de cobertura; se llenan según el valor.
+            // Four signal bars; they fill up according to the value.
             let llenas = if n == 4 { i + 1 } else { i };
             let w = s / 4.;
             for k in 0..4u8 {
@@ -127,7 +127,7 @@ pub fn icono(o: &mut Vec<Orden>, k: u8, i: u8, b: Caja, px: f32) {
     }
 }
 
-/// Dibuja el minigráfico en la caja de su celda.
+/// Draws the sparkline in its cell's box.
 pub fn minigrafico(o: &mut Vec<Orden>, l: &Libro, actual: usize, m: &Minigrafico, b: Caja, px: f32, z: f32) {
     let v = m.valores(l, actual);
     let g: &Grupo = &m.grupo;
@@ -158,7 +158,7 @@ pub fn minigrafico(o: &mut Vec<Orden>, l: &Libro, actual: usize, m: &Minigrafico
     };
     let ultimo = v.iter().rposition(|x| x.is_some());
     let primero = v.iter().position(|x| x.is_some());
-    // Color propio de los puntos señalados.
+    // Own colour of the highlighted points.
     let marca = |i: usize, x: f64| -> Option<u32> {
         (Some(i) == ultimo).then_some(g.ultimo).flatten()
             .or((Some(i) == primero).then_some(g.primero).flatten())

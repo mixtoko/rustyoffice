@@ -1,5 +1,5 @@
-//! Trae al frente una ventana ya abierta con el testigo de quien pidió el archivo
-//! (xdg-activation). winit no lo ofrece: en Wayland su `focus_window` no hace nada.
+//! Brings an already open window to the front with the token of whoever asked for the file
+//! (xdg-activation). winit does not offer it: on Wayland its `focus_window` does nothing.
 // Wayland only exists on Linux and the BSDs; elsewhere only the token handling remains.
 #[cfg(all(unix, not(target_os = "macos")))]
 use {
@@ -20,10 +20,10 @@ impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Nada {
 #[cfg(all(unix, not(target_os = "macos")))]
 wayland_client::delegate_noop!(Nada: ignore XdgActivationV1);
 
-/// Prefijo del testigo entre las rutas que llegan por el socket: nunca es una ruta absoluta.
+/// Prefix of the token among the paths that arrive through the socket: it is never an absolute path.
 pub const PREFIJO: &str = "+testigo:";
 
-/// Separa el testigo, si lo hay, de las rutas recibidas.
+/// Splits off the token, if there is one, from the paths received.
 pub fn separar(v: Vec<std::path::PathBuf>) -> (Option<String>, Vec<std::path::PathBuf>) {
     let mut t = None;
     let v = v
@@ -41,7 +41,7 @@ pub fn separar(v: Vec<std::path::PathBuf>) -> (Option<String>, Vec<std::path::Pa
 
 #[cfg(all(unix, not(target_os = "macos")))]
 /// # Safety
-/// `pantalla` y `superficie` son el `wl_display` y el `wl_surface` vivos de la ventana.
+/// `pantalla` and `superficie` are the window's live `wl_display` and `wl_surface`.
 pub unsafe fn activar(pantalla: *mut c_void, superficie: *mut c_void, testigo: String) -> Option<()> {
     let cx = Connection::from_backend(Backend::from_foreign_display(pantalla.cast()));
     let (g, mut cola) = registry_queue_init::<Nada>(&cx).ok()?;

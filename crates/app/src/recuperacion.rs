@@ -1,13 +1,13 @@
-//! Copias de recuperación: lo que no se ha guardado se copia cada pocos minutos en
-//! `$XDG_STATE_HOME/oficina/recuperacion/` para no perderlo si la aplicación se cierra mal.
+//! Recovery copies: what has not been saved is copied every few minutes to
+//! `$XDG_STATE_HOME/oficina/recuperacion/` so it is not lost if the application closes badly.
 //!
-//! Cada proceso escribe solo lo suyo: `sesion-PID` (con la hora de arranque del proceso, para no
-//! confundirlo con otro que reutilice el PID), y por documento `PID-ID.ext` (la copia) y `PID-ID.info`
-//! (de dónde sale). Al cerrar bien no queda nada. Lo que quede de un proceso que ya no existe es de
-//! una sesión que se cerró mal, y se ofrece al arrancar.
+//! Each process writes only its own files: `sesion-PID` (with the process start time, so it is not
+//! mistaken for another one that reuses the PID), and per document `PID-ID.ext` (the copy) and `PID-ID.info`
+//! (where it comes from). A clean exit leaves nothing behind. Whatever is left from a process that no
+//! longer exists belongs to a session that closed badly, and is offered on startup.
 //!
-//! Todo lo que toca el disco va por un hilo propio, en orden: escribir, a disco y renombrar no frena
-//! la interfaz, y un borrado nunca adelanta a una escritura anterior.
+//! Everything that touches the disk goes through a thread of its own, in order: writing, flushing and
+//! renaming do not slow down the interface, and a deletion never overtakes an earlier write.
 use crate::ajustes::{escribir_atomico, Ajustes};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -16,21 +16,21 @@ use std::sync::mpsc::{channel, Sender};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-/// Una copia más grande no se ofrece: no es nuestra o está rota.
+/// A larger copy is not offered: it is not ours or it is broken.
 const MAX_COPIA: u64 = 512 << 20;
 const MAX_ENTRADAS: usize = 2000;
 
-/// De dónde sale una copia.
+/// Where a copy comes from.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Info {
-    /// Archivo original; vacía si el documento no tenía nombre.
+    /// Original file; empty if the document had no name.
     pub ruta: PathBuf,
     pub titulo: String,
-    /// Extensión de la copia, que dice cómo leerla.
+    /// Extension of the copy, which says how to read it.
     pub ext: String,
-    /// Segundos desde 1970 en que se hizo la copia.
+    /// Seconds since 1970 when the copy was made.
     pub fecha: u64,
-    /// Fecha y tamaño del original cuando se leyó, para no pisar cambios de otro programa.
+    /// Date and size of the original when it was read, so changes from another program are not overwritten.
     pub sello: Option<(SystemTime, u64)>,
 }
 impl Info {
@@ -74,7 +74,7 @@ impl Info {
     }
 }
 
-/// Copia de otra sesión, que se cerró mal.
+/// Copy from another session, which closed badly.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Huerfana {
     pub copia: PathBuf,
@@ -93,7 +93,7 @@ pub struct Almacen {
     pub dir: PathBuf,
     pid: u32,
     inicio: u64,
-    /// Documentos con copia, por su número de pestaña.
+    /// Documents with a copy, by their tab number.
     vivas: HashSet<u64>,
     sesion: bool,
     obrero: Option<Sender<Trabajo>>,
@@ -101,10 +101,10 @@ pub struct Almacen {
     cerrado: Arc<AtomicBool>,
 }
 
-/// Momento de arranque del proceso (en tics desde que arrancó el sistema).
+/// Start time of the process (in ticks since the system booted).
 fn arranque(pid: u32) -> Option<u64> {
     let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
-    // El nombre va entre paréntesis y puede llevar espacios: se cuenta desde el último.
+    // The name is in parentheses and may contain spaces: count from the last one.
     s[s.rfind(')')? + 1..].split_whitespace().nth(19)?.parse().ok()
 }
 pub fn ahora() -> u64 {
@@ -116,7 +116,7 @@ impl Almacen {
         let pid = std::process::id();
         Self::con_pid(dir, pid, arranque(pid).unwrap_or(0))
     }
-    /// Con otro proceso, para simular en las pruebas una sesión que se cerró mal.
+    /// With another process, to simulate in tests a session that closed badly.
     pub fn con_pid(dir: PathBuf, pid: u32, inicio: u64) -> Almacen {
         Almacen { dir, pid, inicio, vivas: HashSet::new(), sesion: false, obrero: None, cerrado: Default::default() }
     }
@@ -126,7 +126,7 @@ impl Almacen {
     fn mandar(&mut self, t: Trabajo) {
         if self.obrero.is_none() {
             let (tx, rx) = channel::<Trabajo>();
-            // Si no se puede crear el hilo, se hace aquí mismo.
+            // If the thread cannot be created, it is done right here.
             let h = std::thread::Builder::new().name("recuperacion".into()).stack_size(256 << 10).spawn(move || rx.into_iter().for_each(|t| t()));
             if h.is_err() {
                 return t();
@@ -137,7 +137,7 @@ impl Almacen {
             (e.0)();
         }
     }
-    /// Espera a que el disco esté al día, como mucho `max`.
+    /// Waits for the disk to be up to date, at most `max`.
     pub fn esperar(&mut self, max: Duration) {
         let (tx, rx) = channel();
         self.mandar(Box::new(move || {
@@ -154,7 +154,7 @@ impl Almacen {
     pub fn tiene(&self, id: u64) -> bool {
         self.vivas.contains(&id)
     }
-    /// Copia de un documento. Sustituye a la anterior del mismo.
+    /// Copy of a document. It replaces the previous one of the same document.
     pub fn guardar(&mut self, id: u64, info: Info, b: Vec<u8>) {
         let sesion = (!self.sesion).then(|| (self.ficha_sesion(), format!("pid={}\ninicio={}\n", self.pid, self.inicio)));
         self.sesion = true;
@@ -169,13 +169,13 @@ impl Almacen {
             if let Some((r, s)) = sesion {
                 let _ = escribir_atomico(&r, s.as_bytes());
             }
-            // La ficha va después: una copia sin ficha no se ofrece.
+            // The info file goes afterwards: a copy without an info file is not offered.
             if escribir_atomico(&copia, &b).is_ok() {
                 let _ = escribir_atomico(&ficha, texto.as_bytes());
             }
         }));
     }
-    /// Quita la copia de un documento guardado o cerrado sin guardar.
+    /// Removes the copy of a document that was saved or closed without saving.
     pub fn borrar(&mut self, id: u64) {
         if !self.vivas.remove(&id) {
             return;
@@ -185,7 +185,7 @@ impl Almacen {
         let sesion = self.vivas.is_empty().then(|| self.ficha_sesion());
         self.sesion &= sesion.is_none();
         self.mandar(Box::new(move || {
-            // Primero la ficha: si algo se corta a medias, lo que queda ya no se ofrece.
+            // The info file first: if something is cut off halfway, what is left is no longer offered.
             let _ = std::fs::remove_file(ficha);
             borrar_con(&dir, &pre);
             if let Some(s) = sesion {
@@ -193,7 +193,7 @@ impl Almacen {
             }
         }));
     }
-    /// Cierre normal: no queda nada de esta sesión. Espera a que esté hecho.
+    /// Normal exit: nothing of this session is left. Waits until it is done.
     pub fn terminar(&mut self) {
         if !self.sesion && self.vivas.is_empty() {
             // Deletions may still be queued (the last copy was just removed): they must reach the
@@ -223,7 +223,7 @@ impl Almacen {
         self.cerrado = Default::default();
     }
 
-    /// Copias de sesiones que ya no están en marcha. Sin copias solo se lee un directorio vacío.
+    /// Copies from sessions that are no longer running. Without copies, only an empty directory is read.
     pub fn huerfanas(&self) -> Vec<Huerfana> {
         let Ok(d) = std::fs::read_dir(&self.dir) else { return vec![] };
         let nombres: Vec<String> = d.flatten().take(MAX_ENTRADAS).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
@@ -255,21 +255,21 @@ impl Almacen {
         let inicio = Ajustes::analizar(&s).valor("inicio").and_then(|v| v.parse::<u64>().ok());
         match (arranque(pid), inicio) {
             (Some(a), Some(i)) => a == i,
-            // Sin /proc no se sabe: se mira si el proceso existe.
+            // Without /proc it cannot be known: check whether the process exists.
             (None, _) if Path::new("/proc/self").exists() => false,
             _ => crate::plataforma::proceso_vivo(pid),
         }
     }
-    /// Se queda con la copia de otra sesión: nadie más la ofrecerá. Devuelve su contenido.
+    /// Takes over the copy from another session: nobody else will offer it. Returns its content.
     pub fn adoptar(&mut self, h: &Huerfana, id: u64) -> Result<Vec<u8>, String> {
         let mia = self.nombre(id, &h.info.ext);
         std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
-        // Renombrar es atómico: si otra ventana se la ha llevado antes, falla.
+        // Renaming is atomic: if another window took it first, it fails.
         std::fs::rename(&h.copia, &mia).map_err(|_| "otra ventana ya la ha recuperado".to_string())?;
         let _ = std::fs::remove_file(h.ficha());
         self.limpiar_sesion(h.pid);
         let b = std::fs::read(&mia).map_err(|e| e.to_string())?;
-        // Sigue protegida hasta que se guarde, como cualquier otra.
+        // It stays protected until saved, like any other.
         let sesion = (!self.sesion).then(|| (self.ficha_sesion(), format!("pid={}\ninicio={}\n", self.pid, self.inicio)));
         self.sesion = true;
         self.vivas.insert(id);
@@ -282,7 +282,7 @@ impl Almacen {
         }));
         Ok(b)
     }
-    /// Lee una copia sin quedársela (para guardarla en otra parte).
+    /// Reads a copy without taking it over (to save it elsewhere).
     pub fn leer(h: &Huerfana) -> Result<Vec<u8>, String> {
         std::fs::read(&h.copia).map_err(|e| e.to_string())
     }
@@ -291,7 +291,7 @@ impl Almacen {
         let _ = std::fs::remove_file(&h.copia);
         self.limpiar_sesion(h.pid);
     }
-    /// Quita lo que quede de una sesión muerta si ya no tiene copias que ofrecer.
+    /// Removes what is left of a dead session if it has no more copies to offer.
     fn limpiar_sesion(&self, pid: u32) {
         let pre = format!("{pid}-");
         let quedan = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().any(|e| {
@@ -306,7 +306,7 @@ impl Almacen {
     }
 }
 
-/// Borra los archivos de la carpeta que empiezan así (copias y temporales a medias).
+/// Deletes the files in the folder that start like this (copies and half-written temporaries).
 fn borrar_con(dir: &Path, pre: &str) {
     for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
         let n = e.file_name();
@@ -327,7 +327,7 @@ mod pruebas {
         let _ = std::fs::remove_dir_all(&d);
         d
     }
-    /// PID de un proceso que ya ha terminado.
+    /// PID of a process that has already ended.
     #[cfg(target_os = "linux")]
     fn pid_muerto() -> u32 {
         let mut h = std::process::Command::new("true").spawn().unwrap();
@@ -343,7 +343,7 @@ mod pruebas {
     fn ficha_de_ida_y_vuelta() {
         let i = info("/home/x/Documentos/carta=1.docx", "docx");
         assert_eq!(Info::analizar(&i.texto()), Some(i));
-        // Un nombre con saltos de línea o bytes que no son UTF-8.
+        // A name with line breaks or bytes that are not UTF-8.
         #[cfg(unix)]
         {
             use std::os::unix::ffi::OsStringExt;
@@ -405,7 +405,7 @@ mod pruebas {
         let pid = std::process::id();
         assert_eq!(std::fs::read(d.join(format!("{pid}-1.docx"))).unwrap(), b"uno bis");
         assert!(d.join(format!("sesion-{pid}")).exists());
-        // Las propias no son huérfanas: esta sesión sigue viva.
+        // Our own are not orphans: this session is still alive.
         assert!(Almacen::nuevo(d.clone()).huerfanas().is_empty());
         a.borrar(1);
         a.esperar(Duration::from_secs(5));
@@ -421,19 +421,19 @@ mod pruebas {
     #[test]
     fn cierre_inesperado() {
         let d = carpeta("cierre");
-        // Una sesión que se corta sin terminar: su proceso ya no existe.
+        // A session cut off without finishing: its process no longer exists.
         let muerto = pid_muerto();
         let mut vieja = Almacen::con_pid(d.clone(), muerto, 1);
         vieja.guardar(7, info("/x/carta.docx", "docx"), b"contenido".to_vec());
         vieja.guardar(8, info("", "xlsx"), b"libro".to_vec());
         vieja.esperar(Duration::from_secs(5));
         drop(vieja);
-        // Restos a medias de la escritura cortada: no se ofrecen.
+        // Half-written leftovers from the interrupted write: they are not offered.
         std::fs::write(d.join(format!("{muerto}-9.docx")), b"sin ficha").unwrap();
         std::fs::write(d.join(format!(".{muerto}-9.docx.{muerto}.tmp")), b"a medias").unwrap();
-        // Una sesión viva de otra ventana: tampoco.
+        // A live session of another window: not offered either.
         let mut viva = Almacen::con_pid(d.clone(), std::process::id(), arranque(std::process::id()).unwrap());
-        viva.pid = 1; // init siempre existe...
+        viva.pid = 1; // init always exists...
         viva.inicio = arranque(1).unwrap_or(0);
         viva.guardar(1, info("/x/otra.docx", "docx"), b"viva".to_vec());
         viva.esperar(Duration::from_secs(5));
@@ -444,7 +444,7 @@ mod pruebas {
         let carta = h.iter().find(|h| h.info.ext == "docx").unwrap();
         assert_eq!(carta.info.ruta, PathBuf::from("/x/carta.docx"));
         assert_eq!(carta.info.sello, info("", "docx").sello);
-        // Recuperar: se la queda esta sesión, protegida igual.
+        // Recover: this session takes it over, protected the same way.
         assert_eq!(nueva.adoptar(carta, 3).unwrap(), b"contenido");
         assert!(nueva.adoptar(carta, 4).is_err(), "solo una vez");
         let libro = nueva.huerfanas();
@@ -454,7 +454,7 @@ mod pruebas {
         nueva.esperar(Duration::from_secs(5));
         let pid = std::process::id();
         assert!(d.join(format!("{pid}-3.docx")).exists() && d.join(format!("{pid}-3.info")).exists());
-        // De la sesión muerta no queda nada.
+        // Nothing is left of the dead session.
         let restos: Vec<String> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.contains(&muerto.to_string())).collect();
         assert!(restos.is_empty(), "{restos:?}");
         nueva.terminar();
@@ -466,7 +466,7 @@ mod pruebas {
     #[test]
     fn pid_reutilizado() {
         let d = carpeta("reuso");
-        // El PID existe, pero es otro proceso: arrancó en otro momento.
+        // The PID exists, but it is another process: it started at another time.
         let mut a = Almacen::con_pid(d.clone(), 1, 12345);
         a.guardar(1, info("/x/a.docx", "docx"), b"x".to_vec());
         a.esperar(Duration::from_secs(5));

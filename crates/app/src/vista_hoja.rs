@@ -1,4 +1,4 @@
-//! Vista de un libro de Excel: solo se prepara lo que se ve.
+//! View of an Excel workbook: only what is visible is prepared.
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
@@ -15,7 +15,7 @@ pub mod ortografia;
 
 #[derive(Clone, Debug)]
 struct Estado {
-    /// Desplazamiento de la zona móvil, en píxeles de hoja.
+    /// Scroll offset of the scrolling area, in sheet pixels.
     x: f64,
     y: f64,
     ancla: (u32, u32),
@@ -30,29 +30,29 @@ pub struct VistaHoja {
     pub cual: usize,
     area: Caja,
     e: f32,
-    /// Gráficos ya preparados, por hoja, número y tamaño.
+    /// Charts already prepared, by sheet, number and size.
     graficos: HashMap<(usize, usize), (f32, f32, Vec<Orden>)>,
-    /// Formato condicional ya calculado de la hoja actual.
+    /// Conditional formatting already computed for the current sheet.
     efectos: Efectos,
-    /// Falta formato condicional por calcular: hay que volver a pintar.
+    /// Some conditional formatting is still to be computed: a repaint is needed.
     pub incompleto: bool,
-    /// Rangos marcados con una raya: lo copiado y la referencia que se escribe.
+    /// Ranges marked with a dashed outline: what was copied and the reference being typed.
     pub marcas: Vec<(Rango, u32)>,
-    /// Hasta dónde llegaría el relleno mientras se arrastra.
+    /// How far the fill would reach while dragging.
     pub relleno: Option<Rango>,
-    /// Los gráficos guardan sus datos aparte: tras editar se rehacen con los de las celdas.
+    /// Charts keep their data separately: after an edit they are rebuilt from the cells' data.
     editado: bool,
-    /// Se pinta para papel: sin selección, sin cuadrícula y sin prisa.
+    /// Painted for paper: no selection, no grid and no hurry.
     papel: bool,
-    /// Botones de filtro a la vista, con su columna.
+    /// Filter buttons in view, with their column.
     pub botones: Vec<(Caja, u32)>,
     /// Outline buttons in view.
     pub botones_esquema: Vec<(Caja, BotonEsquema)>,
-    /// Imágenes y gráficos a la vista.
+    /// Images and charts in view.
     cajas: Vec<(Caja, usize)>,
-    /// El que está elegido.
+    /// The selected one.
     pub elegido: Option<usize>,
-    /// Dónde quedaría al soltarlo.
+    /// Where it would land when released.
     pub fantasma: Option<Caja>,
     /// Dependency graph built in the background once read, for the editor.
     pub grafo: Option<hoja::recalculo::GrafoEnCurso>,
@@ -61,7 +61,7 @@ pub struct VistaHoja {
     /// Spelling of the visible text cells.
     pub orto: ortografia::ErratasHoja,
 }
-/// Lado del tirador de tamaño de un objeto.
+/// Side of an object's resize handle.
 const TIRADOR: f32 = 9.;
 mod papel;
 mod esquema;
@@ -69,7 +69,7 @@ pub use esquema::BotonEsquema;
 type Efectos = HashMap<(u32, u32), Option<hoja::condicional::Efecto>>;
 type Tramos = Vec<(u32, f64, f64)>;
 
-/// Filas o columnas visibles: índice, posición y tamaño en píxeles de hoja.
+/// Visible rows or columns: index, position and size in sheet pixels.
 fn visibles(e: &Eje, desde: f64, largo: f64, tope: u32) -> Tramos {
     let mut v = vec![];
     if largo <= 0. {
@@ -86,7 +86,7 @@ fn visibles(e: &Eje, desde: f64, largo: f64, tope: u32) -> Tramos {
             v.push((i, p, t));
             i += 1;
         } else {
-            // Salta de una vez los tramos ocultos.
+            // Skips hidden runs in one go.
             let j = e.indice(p, tope);
             if j <= i {
                 i += 1;
@@ -104,7 +104,7 @@ fn visibles(e: &Eje, desde: f64, largo: f64, tope: u32) -> Tramos {
 struct Geo {
     cab: (f32, f32),
     fijas: (u32, u32),
-    /// Tamaño en pantalla de la zona inmovilizada.
+    /// On-screen size of the frozen area.
     fijo: (f32, f32),
     z: f32,
     /// Outline margin beside the row headers and above the column headers.
@@ -124,7 +124,7 @@ impl VistaHoja {
         }
         v
     }
-    /// Coloca la hoja donde se guardó, si sus datos ya están.
+    /// Positions the sheet where it was saved, if its data is already there.
     fn empezar(&mut self, i: usize) {
         let h = &self.libro.hojas[i];
         if !h.cargada {
@@ -132,7 +132,7 @@ impl VistaHoja {
         }
         let (f, c) = h.origen;
         let (mut y, mut x) = (h.alto.pos(f) - h.alto.pos(h.fijas.0), h.ancho.pos(c) - h.ancho.pos(h.fijas.1));
-        // Nunca se abre en una zona vacía.
+        // It never opens on an empty area.
         if f > h.usadas.0 || c > h.usadas.1 {
             (x, y) = (0., 0.);
         }
@@ -144,7 +144,7 @@ impl VistaHoja {
         s.ancla = cur;
         s.cur = cur;
     }
-    /// Cambia a una versión más completa del mismo libro.
+    /// Switches to a more complete version of the same workbook.
     pub fn actualizar(&mut self, l: Libro) {
         let antes: Vec<bool> = self.libro.hojas.iter().map(|h| h.cargada).collect();
         if l.hojas.len() != self.est.len() {
@@ -164,11 +164,11 @@ impl VistaHoja {
         }
         self.graficos.clear();
     }
-    /// Nombres de las hojas, para `tras_editar`.
+    /// Sheet names, for `tras_editar`.
     pub fn nombres(&self) -> Vec<String> {
         self.libro.hojas.iter().map(|h| h.nombre.clone()).collect()
     }
-    /// Pone al día lo que depende del contenido del libro.
+    /// Updates whatever depends on the workbook's content.
     pub fn tras_editar(&mut self, antes: &[String]) {
         self.editado = true;
         self.elegido = None;
@@ -186,7 +186,7 @@ impl VistaHoja {
         }
         self.limitar();
     }
-    /// Sitio en pantalla de un rango. Puede quedar fuera de la vista.
+    /// On-screen place of a range. It may be outside the view.
     pub fn caja(&self, r: Rango) -> Caja {
         let Some(h) = self.hoja() else { return [0.; 4] };
         let (g, s) = (self.geo(&h), &self.est[self.idx]);
@@ -200,13 +200,13 @@ impl VistaHoja {
         let (y, a) = eje(&h.alto, r.f0, r.f1, self.area[1] + g.cab.1, g.fijas.0, g.fijo.1, s.y);
         [x, y, w, a]
     }
-    /// Zona de celdas, sin las cabeceras.
+    /// Cell area, without the headers.
     pub fn cuerpo(&self) -> Caja {
         let Some(h) = self.hoja() else { return self.area };
         let c = self.geo(&h).cab;
         [self.area[0] + c.0, self.area[1] + c.1, self.area[2] - c.0, self.area[3] - c.1]
     }
-    /// Columna (o fila) cuyo borde final está bajo el ratón, en las cabeceras.
+    /// Column (or row) whose end edge is under the mouse, in the headers.
     pub fn borde_en(&self, x: f32, y: f32) -> Option<(bool, u32)> {
         let c = self.cuerpo();
         if !dentro(self.area, x, y) {
@@ -238,7 +238,7 @@ impl VistaHoja {
         let (b, c) = (self.caja(r), self.cuerpo());
         dentro(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
     }
-    /// Objeto bajo el ratón, y si es por su tirador de tamaño.
+    /// Object under the mouse, and whether it is by its resize handle.
     pub fn objeto_en(&self, x: f32, y: f32) -> Option<(usize, bool)> {
         if !dentro(self.cuerpo(), x, y) {
             return None;
@@ -249,7 +249,7 @@ impl VistaHoja {
         }
         self.cajas.iter().rev().find(|c| dentro(c.0, x, y)).map(|c| (c.1, false))
     }
-    /// Mientras se arrastra: dónde quedaría, en pantalla y en píxeles de hoja.
+    /// While dragging: where it would land, on screen and in sheet pixels.
     pub fn arrastrar_objeto(&self, i: usize, tam: bool, d: (f32, f32)) -> Option<(Caja, [f64; 4])> {
         let h = self.hoja()?;
         let c = self.cajas.iter().find(|c| c.1 == i)?.0;
@@ -262,7 +262,7 @@ impl VistaHoja {
         (r[k], r[k + 1]) = (x, y);
         Some((if tam { [c[0], c[1], c[2] + dx, c[3] + dy] } else { [c[0] + dx, c[1] + dy, c[2], c[3]] }, r))
     }
-    /// Se desplaza lo justo para que se vea el objeto.
+    /// Scrolls just enough for the object to be visible.
     pub fn ver_objeto(&mut self, i: usize) {
         let Some(h) = self.hoja() else { return };
         let Some(o) = h.objetos.get(i) else { return };
@@ -276,7 +276,7 @@ impl VistaHoja {
             }
         }
     }
-    /// Ancho justo para lo que hay en una columna, en píxeles de hoja.
+    /// Width that just fits the contents of a column, in sheet pixels.
     pub fn ancho_justo(&self, c: u32, f: &mut Fuentes) -> f32 {
         let Some(h) = self.hoja() else { return 64. };
         let (mut w, l) = (0f32, &self.libro);
@@ -337,7 +337,7 @@ impl VistaHoja {
         let cab = ((cifras as f32 * 7.5 + 12.) * z.max(0.7) + margen.0, 20. * z.max(0.7) + margen.1);
         let mut fijas = h.fijas;
         let mut fijo = ((h.ancho.pos(fijas.1) * z as f64) as f32, (h.alto.pos(fijas.0) * z as f64) as f32);
-        // Una inmovilización que llena la ventana impediría ver el resto.
+        // Frozen panes that fill the window would make the rest impossible to see.
         if fijo.0 > (self.area[2] - cab.0) * 0.8 {
             (fijas.1, fijo.0) = (0, 0.);
         }
@@ -347,7 +347,7 @@ impl VistaHoja {
         Geo { cab, fijas, fijo, z, margen }
     }
 
-    /// Posición, parte visible y total, en píxeles de hoja.
+    /// Position, visible part and total, in sheet pixels.
     pub fn barra(&self, vertical: bool) -> (f64, f64, f64) {
         let Some(h) = self.hoja() else { return (0., 1., 1.) };
         let g = self.geo(&h);
@@ -417,7 +417,7 @@ impl VistaHoja {
         let fc = visibles(&h.ancho, 0., g.fijo.0 as f64 / z, g.fijas.1);
         let mf = visibles(&h.alto, pf + s.y, resto.1 as f64 / z, MAX_FILAS);
         let mc = visibles(&h.ancho, pc + s.x, resto.0 as f64 / z, MAX_COLS);
-        // Origen en pantalla de la posición 0 de la hoja, para cada zona.
+        // On-screen origin of the sheet's position 0, for each area.
         let red = |v: f64| ((v * e as f64).round() / e as f64) as f32;
         let y_de = |fija: bool, p: f64| red(oy as f64 + if fija { p * z } else { g.fijo.1 as f64 + (p - pf - s.y) * z });
         let x_de = |fija: bool, p: f64| red(ox as f64 + if fija { p * z } else { g.fijo.0 as f64 + (p - pc - s.x) * z });
@@ -435,7 +435,7 @@ impl VistaHoja {
             self.zona(&h, vf, vc, &|p| x_de(kc, p), &|p| y_de(kf, p), g.z, f, &mut o, t);
             o.push(Orden::FinRecorte);
         }
-        // Separación de la zona inmovilizada.
+        // Separator of the frozen area.
         if g.fijo.0 > 0. {
             let x = ox + g.fijo.0;
             o.push(Orden::Rect { x: x - 1. / e, y: ay, w: 1. / e, h: ah, color: 0x9AA0A6 });
@@ -524,8 +524,8 @@ impl VistaHoja {
         let en_comb = |f, c| comb.iter().find(|r| r.contiene(f, c)).copied();
         let l = self.libro.clone();
         let idx = self.idx;
-        // Una regla puede mirar miles de celdas: se guarda lo calculado, y lo que no da tiempo
-        // a calcular en este fotograma se deja para el siguiente.
+        // A rule may look at thousands of cells: what is computed is kept, and what there is no time
+        // to compute in this frame is left for the next one.
         let (hechos, falta) = (RefCell::new(std::mem::take(&mut self.efectos)), Cell::new(false));
         let inicio = Instant::now();
         let efecto = |f: u32, c: u32| {
@@ -543,7 +543,7 @@ impl VistaHoja {
             hechos.borrow_mut().insert((f, c), e.clone());
             e
         };
-        // Fondos.
+        // Backgrounds.
         let pinta_fondo = |fi: u32, c: u32, b: Caja, o: &mut Vec<Orden>, forzar: bool| {
             let ef = efecto(fi, c);
             let color = ef
@@ -582,7 +582,7 @@ impl VistaHoja {
             }
             pinta_fondo(r.f0, r.c0, b, o, true);
         }
-        // Textos. También los de celdas vecinas fuera de la vista que se desbordan hacia ella.
+        // Texts. Also those of neighbouring cells outside the view that overflow into it.
         for (fi, p, q) in vf {
             let (y, y2) = (yd(*p), yd(p + q));
             let v = h.fila(*fi);
@@ -613,7 +613,7 @@ impl VistaHoja {
                 self.celda(h, r.f0, x, b, (b[0], b[0] + b[2]), z, efecto(r.f0, r.c0), f, o);
             }
         }
-        // Bordes.
+        // Borders.
         for (fi, p, q) in vf {
             let (y, y2) = (yd(*p), yd(p + q));
             for (c, p, q) in vc {
@@ -654,7 +654,7 @@ impl VistaHoja {
         }
         self.efectos = hechos.into_inner();
         self.incompleto |= falta.get();
-        // Resultados de la búsqueda.
+        // Search results.
         let a = self.hallazgos.partition_point(|x| x.0 < vis.f0);
         let b = self.hallazgos.partition_point(|x| x.0 <= vis.f1);
         for (i, (fi, c)) in self.hallazgos[a..b].iter().enumerate().filter(|(_, x)| x.1 >= vis.c0 && x.1 <= vis.c1) {
@@ -663,7 +663,7 @@ impl VistaHoja {
             o.push(Orden::Velo { x: b[0], y: b[1], w: b[2], h: b[3], color, alfa: 0.3 });
             o.extend(marco(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
         }
-        // Objetos.
+        // Objects.
         for (i, ob) in h.objetos.iter().enumerate() {
             let ((a, b), (c, d)) = (extremos(ob.ancla, h, false), extremos(ob.ancla, h, true));
             let (x, y) = (xd(a), yd(c));
@@ -705,7 +705,7 @@ impl VistaHoja {
                 o.push(Orden::Rect { x: q[0], y: q[1], w: k, h: k, color: if activo { t.acento } else { 0xF3F4F6 } });
                 o.extend(marco(q[0], q[1], k, k, px, if activo { t.acento } else { 0x9AA0A6 }));
                 let (x, y, u) = (q[0] + k / 2., q[1] + k / 2., k * 0.24);
-                // Flecha, o embudo si la columna está filtrada.
+                // Arrow, or funnel if the column is filtered.
                 let puntos = if activo { vec![(x - u, y - u), (x + u, y - u), (x + u * 0.3, y + u * 0.1), (x + u * 0.3, y + u * 1.2), (x - u * 0.3, y + u * 0.9), (x - u * 0.3, y + u * 0.1)] } else { vec![(x - u, y - u * 0.5), (x + u, y - u * 0.5), (x, y + u * 0.7)] };
                 o.push(Orden::Poligono { puntos, color: if activo { 0xFFFFFF } else { 0x4B5058 } });
                 let [cx, cy, cw, ch] = self.cuerpo();
@@ -714,7 +714,7 @@ impl VistaHoja {
                 }
             }
         }
-        // Selección.
+        // Selection.
         let s = &self.est[self.idx];
         let r = self.ampliar(h, rango(s));
         if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
@@ -781,7 +781,7 @@ impl VistaHoja {
         if tc.numero.is_some() && est.giro == 0 {
             let fmt = l.estilos.formato(c.estilo);
             if f.ancho(&base.cara, &texto) * base.tam > ancho + pad && !est.reducir {
-                // Un número no se desborda: se redondea o se avisa con almohadillas.
+                // A number does not overflow: it is rounded or shown as hash marks.
                 let v = tc.numero.unwrap_or(0.);
                 let corto = fmt.es_general().then(|| (1..15).rev().map(|n| ooxml::formato::general(v, n)).find(|s| f.ancho(&base.cara, s) * base.tam <= ancho + pad)).flatten();
                 texto = corto.unwrap_or_else(|| {
@@ -789,7 +789,7 @@ impl VistaHoja {
                     "#".repeat(((ancho + pad) / u.max(0.1)).floor().clamp(1., 400.) as usize)
                 });
             } else if let Some((i, ch)) = tc.formateado.relleno.filter(|r| texto.is_char_boundary(r.0)) {
-                // Formato contable: símbolo a un lado y cifra al otro.
+                // Accounting format: symbol on one side and figure on the other.
                 let (a, d) = texto.split_at(i);
                 let (fa, fd) = (f.formar(&base.cara, a), f.formar(&base.cara, d));
                 let y = self.base_linea(est.v, b, &base);
@@ -873,7 +873,7 @@ impl VistaHoja {
         }
         let (mut bx, mut bw) = (b[0], b[2]);
         if alin == AlinH::CentroSeleccion {
-            // Se centra en las celdas vacías siguientes con la misma alineación.
+            // Centred across the following empty cells with the same alignment.
             let mut k = c.col as u32 + 1;
             while k < MAX_COLS && h.celda(fi, k).is_some_and(|x| x.tipo == Tipo::Vacia && l.estilos.estilo(x.estilo).h == AlinH::CentroSeleccion) {
                 bw += (h.ancho.tam(k) as f32) * z;
@@ -966,7 +966,7 @@ impl VistaHoja {
         match c {
             Contenido::Imagen(d) => o.push(Orden::Imagen { x, y, w, h, datos: d.clone(), recorte: [0.; 4] }),
             Contenido::Grafico(g) => {
-                // Se prepara a tamaño natural y se escala con el zoom.
+                // Prepared at natural size and scaled with the zoom.
                 let k = (self.idx, i);
                 if self.graficos.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
                     let v = if self.editado || Libro::sin_copia(g) { dibujo::graficos::dibujar(&self.libro.grafico_al_dia(g, self.idx), 0., 0., w, h, f) } else { dibujo::graficos::dibujar(g, 0., 0., w, h, f) };
@@ -1003,7 +1003,7 @@ impl VistaHoja {
         }
     }
 
-    // ---------- Selección ----------
+    // ---------- Selection ----------
 
     fn ampliar(&self, h: &Hoja, mut r: Rango) -> Rango {
         if h.combinadas.is_empty() || r.f1 - r.f0 == MAX_FILAS - 1 || r.c1 - r.c0 == MAX_COLS - 1 {
@@ -1028,7 +1028,7 @@ impl VistaHoja {
         Some((self.ampliar(&h, rango(s)), s.ancla))
     }
 
-    /// Celda bajo el ratón. `None` en el eje indica la cabecera.
+    /// Cell under the mouse. `None` on an axis means the header.
     pub fn donde(&self, x: f32, y: f32) -> Option<(Option<u32>, Option<u32>)> {
         let h = self.hoja()?;
         let g = self.geo(&h);
@@ -1064,7 +1064,7 @@ impl VistaHoja {
     }
     pub fn arrastrar(&mut self, x: f32, y: f32) {
         let a = self.area;
-        // Fuera del borde, la hoja se desplaza.
+        // Past the edge, the sheet scrolls.
         let fuera = |p: f32, i: f32, t: f32| if p < i { p - i } else if p > i + t { p - i - t } else { 0. };
         let (dx, dy) = (fuera(x, a[0], a[2]), fuera(y, a[1], a[3]));
         if dx != 0. || dy != 0. {
@@ -1113,7 +1113,7 @@ impl VistaHoja {
         }
         self.enfocar();
     }
-    /// Sigue un enlace interno del tipo `#Hoja!A1`.
+    /// Follows an internal link of the form `#Hoja!A1`.
     pub fn ir_a_referencia(&mut self, r: &str) {
         let r = r.trim_start_matches('#');
         if let Some((n, _)) = r.rsplit_once('!') {
@@ -1127,7 +1127,7 @@ impl VistaHoja {
             self.ir_a_celda(r.f0, r.c0);
         }
     }
-    /// Desplaza lo justo para que se vea el extremo móvil de la selección.
+    /// Scrolls just enough for the moving end of the selection to be visible.
     pub fn enfocar(&mut self) {
         let Some(h) = self.hoja() else { return };
         let g = self.geo(&h);
@@ -1168,7 +1168,7 @@ impl VistaHoja {
             let n = n.clamp(0, max as i64 - 1) as u32;
             if e.tam(n) == 0. { i } else { n }
         };
-        // Como Excel: salta al borde del bloque de datos.
+        // Like Excel: jumps to the edge of the data block.
         let borde = |i: u32, d: i64, max: u32, hay: &dyn Fn(u32) -> bool, usado: u32| {
             let s = d.signum();
             let mut n = i as i64;
@@ -1188,7 +1188,7 @@ impl VistaHoja {
             }
             n.clamp(0, max as i64 - 1) as u32
         };
-        // Al salir de una combinada se avanza desde su borde.
+        // When leaving a merged cell, movement starts from its edge.
         let m = h.combinada(f, c).filter(|_| !ampliar);
         let (bf, bc) = m.map_or((f, c), |m| (if df > 0 { m.f1 } else { m.f0 }, if dc > 0 { m.c1 } else { m.c0 }));
         let (mut nf, mut nc) = (f, c);
@@ -1230,7 +1230,7 @@ impl VistaHoja {
         s.cur = (MAX_FILAS - 1, MAX_COLS - 1);
     }
 
-    /// Texto separado por tabuladores, como lo copia Excel.
+    /// Tab-separated text, as Excel copies it.
     pub fn copiar(&self) -> String {
         const MAX: usize = 64 << 20;
         let (Some(h), Some((r, _))) = (self.hoja(), self.seleccion()) else { return String::new() };
@@ -1244,7 +1244,7 @@ impl VistaHoja {
             if f > f1 || s.len() > MAX {
                 break;
             }
-            // Las filas escondidas por un filtro no se copian.
+            // Rows hidden by a filter are not copied.
             if h.filtro.is_some() && h.alto.tam(f) == 0. {
                 continue;
             }
@@ -1271,7 +1271,7 @@ impl VistaHoja {
         }
         s
     }
-    /// Suma, media y recuento de la selección.
+    /// Sum, average and count of the selection.
     pub fn resumen(&self) -> Option<String> {
         let (h, (r, _)) = (self.hoja()?, self.seleccion()?);
         if r.f0 == r.f1 && r.c0 == r.c1 || h.combinada(r.f0, r.c0) == Some(r) {
@@ -1325,7 +1325,7 @@ fn rango(s: &Estado) -> Rango {
     Rango { f0: s.ancla.0.min(s.cur.0), c0: s.ancla.1.min(s.cur.1), f1: s.ancla.0.max(s.cur.0), c1: s.ancla.1.max(s.cur.1) }
 }
 
-/// Inicio y fin de un objeto en un eje, en píxeles de hoja.
+/// Start and end of an object on an axis, in sheet pixels.
 fn extremos(a: Ancla, h: &Hoja, vertical: bool) -> (f64, f64) {
     let p = |p: &Punto| {
         let (e, i, d) = if vertical { (&h.alto, p.fila, p.dy) } else { (&h.ancho, p.col, p.dx) };
@@ -1365,7 +1365,7 @@ struct AspectoTabla {
     negrita: bool,
     lineas: Option<u32>,
 }
-/// Aspecto aproximado de los estilos de tabla integrados.
+/// Approximate look of the built-in table styles.
 fn tabla(h: &Hoja, f: u32, c: u32) -> Option<AspectoTabla> {
     let t = h.tablas.iter().find(|t| t.rango.contiene(f, c))?;
     let (i, color) = t.estilo?;

@@ -1,18 +1,18 @@
-//! Documentos recientes, compartidos por todos los componentes.
-//! Una línea por documento, del más nuevo al más viejo: segundos, tabulador y ruta.
+//! Recent documents, shared by all components.
+//! One line per document, newest first: seconds, tab and path.
 use crate::plataforma;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const MAXIMO: usize = 50;
-/// Más que esto no es una lista de recientes.
+/// Anything larger than this is not a recent-files list.
 const TOPE: u64 = 1 << 20;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reciente {
     pub ruta: PathBuf,
-    /// Segundos desde 1970.
+    /// Seconds since 1970.
     pub cuando: u64,
 }
 
@@ -63,12 +63,12 @@ pub fn leer() -> Vec<Reciente> {
     archivo().map(|p| leer_de(&p)).unwrap_or_default()
 }
 
-/// Cambia la lista con el cerrojo puesto, para que dos ventanas no se pisen.
+/// Changes the list with the lock held, so two windows do not step on each other.
 fn cambiar(p: &Path, f: impl FnOnce(&mut Vec<Reciente>)) -> std::io::Result<()> {
     let dir = p.parent().ok_or(std::io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(dir)?;
     let c = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".cerrojo"))?;
-    // Sin esperar para siempre: si otro lo retiene, se sigue sin él.
+    // Without waiting forever: if someone else holds it, carry on without it.
     for _ in 0..50 {
         // flock(LOCK_EX | LOCK_NB) on Unix, LockFileEx on Windows.
         if c.try_lock().is_ok() {
@@ -90,10 +90,10 @@ fn poner(v: &mut Vec<Reciente>, ruta: &Path, cuando: u64) {
     v.insert(0, Reciente { ruta: ruta.to_path_buf(), cuando });
 }
 
-/// Pone el documento el primero. En otro hilo: nunca retrasa nada.
+/// Puts the document first. In another thread: it never delays anything.
 pub fn apuntar(ruta: &Path) {
-    // Un salto de línea rompería la lista; las rutas relativas no dicen dónde está.
-    // Solo con una ventana de verdad: ni capturas, ni PDF, ni pruebas.
+    // A line break would break the list; relative paths do not say where the file is.
+    // Only with a real window: not for screenshots, PDF export or tests.
     if !crate::EN_ESCRITORIO.load(Relaxed) || !ruta.is_absolute() || ruta.as_os_str().as_encoded_bytes().contains(&b'\n') {
         return;
     }
@@ -102,7 +102,7 @@ pub fn apuntar(ruta: &Path) {
         let _ = cambiar(&p, |v| poner(v, &ruta, ahora()));
     });
 }
-/// Quita uno de la lista.
+/// Removes one from the list.
 pub fn quitar(ruta: &Path) {
     if let Some(p) = archivo() {
         let _ = cambiar(&p, |v| v.retain(|r| r.ruta != ruta));
@@ -110,9 +110,9 @@ pub fn quitar(ruta: &Path) {
 }
 
 const MESES: [&str; 12] = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic"];
-/// Día civil (año, mes 1-12, día) de unos días desde 1970.
+/// Civil date (year, month 1-12, day) for a number of days since 1970.
 fn civil(dias: i64) -> (i64, u32, u32) {
-    // Algoritmo de Howard Hinnant.
+    // Howard Hinnant's algorithm.
     let z = dias + 719468;
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;
@@ -123,7 +123,7 @@ fn civil(dias: i64) -> (i64, u32, u32) {
     let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
-/// «hoy, 14:05», «ayer, 9:30», «3 dic» o «3 dic 2025», en hora local.
+/// «hoy, 14:05», «ayer, 9:30», «3 dic» or «3 dic 2025», in local time.
 pub fn fecha(cuando: u64, ahora: u64, desfase: impl Fn(i64) -> i64) -> String {
     let (c, a) = (cuando as i64, ahora as i64);
     let (lc, la) = (c + desfase(c), a + desfase(a));
@@ -141,7 +141,7 @@ pub fn fecha(cuando: u64, ahora: u64, desfase: impl Fn(i64) -> i64) -> String {
 pub fn fecha_local(cuando: u64) -> String {
     fecha(cuando, ahora(), ooxml::desfase_local)
 }
-/// Carpeta para enseñar, con `~` en vez de la casa.
+/// Folder to show, with `~` instead of the home folder.
 pub fn carpeta(ruta: &Path) -> String {
     let d = ruta.parent().unwrap_or(Path::new("/"));
     if let Some(c) = plataforma::casa() {
@@ -187,7 +187,7 @@ mod pruebas {
         let raro = PathBuf::from(std::ffi::OsStr::from_bytes(b"/a b/\xff\tx.xlsx"));
         let b = componer(&[Reciente { ruta: raro.clone(), cuando: 5 }]);
         assert_eq!(analizar(&b), vec![Reciente { ruta: raro, cuando: 5 }]);
-        // Líneas rotas, relativas o sin fecha se saltan.
+        // Broken, relative or undated lines are skipped.
         assert_eq!(analizar(b"basura\nx\t/a.docx\n7\trelativa.docx\n\xff\xfe\n8\t/b.docx").len(), 1);
         assert!(analizar(&[0xFF; 3000]).is_empty());
         assert!(leer_de(Path::new("/no/existe")).is_empty());
@@ -216,7 +216,7 @@ mod pruebas {
         assert_eq!(fecha(hoy - 86400 + 65, hoy, utc), "ayer, 12:01");
         assert_eq!(fecha(hoy - 86400 * 5, hoy, utc), "13 dic");
         assert_eq!(fecha(hoy - 86400 * 365, hoy, utc), "18 dic 2025");
-        // El desfase cambia el día: a las 23:30 UTC en Madrid ya es mañana.
+        // The offset changes the day: at 23:30 UTC it is already tomorrow in Madrid.
         assert_eq!(fecha(hoy + 41400, hoy + 41400, |_| 3600), "hoy, 0:30");
         assert_eq!(fecha(hoy, hoy + 41400, |_| 3600), "ayer, 13:00");
     }

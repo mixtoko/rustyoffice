@@ -1,4 +1,4 @@
-//! Estado de la aplicación y su interfaz, sin depender de la ventana.
+//! State of the application and its interface, independent of the window.
 mod archivo;
 mod ayuda;
 mod barra;
@@ -56,27 +56,27 @@ pub enum Evento {
     Libro(u64, Libro),
     Word(u64, Vec<Pagina>),
     Laminas(u64, presentacion::Presentacion),
-    /// Lectura terminada, con sus avisos.
+    /// Reading finished, with its warnings.
     Listo(u64, Vec<String>),
     Fallo(u64, String),
     Convertido(u64, Result<PathBuf, String>),
-    /// PDF hecho aquí, si quedó cortado, y si es para imprimir.
+    /// PDF made here, whether it was cut short, and whether it is for printing.
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
-    /// Respuesta del diálogo de guardar.
+    /// Answer from the save dialog.
     Guardar(u64, Option<PathBuf>),
     Imagen(u64, PathBuf),
-    /// Resultado de la búsqueda número tal.
+    /// Result of search number so-and-so.
     Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
     Arrastrando(bool),
     Combinar(correspondencia::Mensaje),
     /// Printers, print preview and print jobs.
     Imprenta(imprimir::Aviso),
-    /// Qué recientes siguen en su sitio, para el lanzador.
+    /// Which recent files are still in place, for the launcher.
     Existen(Vec<bool>),
-    /// Testigo de xdg-activation de quien pidió abrir algo aquí.
+    /// xdg-activation token of whoever asked to open something here.
     Activar(String),
-    /// Diccionario cargado o sugerencias listas.
+    /// Dictionary loaded or suggestions ready.
     Ortografia,
     /// Time for the recovery copy (or autosave).
     Recuperar,
@@ -85,7 +85,7 @@ pub enum Evento {
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
-/// Lo que la ventana debe hacer tras una entrada.
+/// What the window must do after an input.
 #[derive(Debug, PartialEq)]
 pub enum Orden2 {
     Dialogo,
@@ -93,14 +93,14 @@ pub enum Orden2 {
     Pegar,
     Fuera(String),
     GuardarComo { id: u64, nombre: String, carpeta: Option<PathBuf>, pdf: bool },
-    /// Elegir una imagen para la pestaña.
+    /// Choose an image for the tab.
     Imagen(u64),
-    /// Entrar o salir de la pantalla completa.
+    /// Enter or leave full screen.
     Completa(bool),
     /// Mail merge dialog.
     Combinar(correspondencia::Pide),
     Salir,
-    /// Pedir un testigo de activación para la ventana que se va a abrir.
+    /// Ask for an activation token for the window that is about to open.
     Testigo,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -148,7 +148,7 @@ pub enum Cursor {
 pub enum Vista {
     Cargando,
     Error(String),
-    /// Formato sin vista propia.
+    /// Format without a view of its own.
     Ajena(String),
     Hoja(Box<VistaHoja>),
     Word(Box<VistaWord>),
@@ -164,18 +164,18 @@ pub struct Pestana {
     conversion: Option<Arc<AtomicBool>>,
     nota: Option<String>,
     cerrada: Arc<AtomicBool>,
-    /// Fecha y tamaño del archivo al leerlo.
+    /// Date and size of the file when it was read.
     sello: Option<Sello>,
-    /// El de una versión posterior que no se pudo leer.
+    /// That of a later version that could not be read.
     ilegible: Option<Sello>,
-    /// Se relee, y aún se ve la versión anterior.
+    /// It is being read again, and the previous version is still shown.
     recargando: bool,
-    /// Sello de esa versión.
+    /// Stamp of that version.
     anterior: Option<Sello>,
-    /// Cambios de una hoja de cálculo. Se crea con la primera edición.
+    /// Changes to a spreadsheet. Created with the first edit.
     editor: Option<::hoja::edicion::Editor>,
     celda: Option<hoja::EditaCelda>,
-    /// La conversión en marcha es propia y no de LibreOffice.
+    /// The conversion in progress is our own, not LibreOffice's.
     pdf: bool,
     /// Document properties once edited (the engines do not keep them), and whether that
     /// edit is still unsaved.
@@ -203,10 +203,10 @@ enum Accion {
     Siguiente(i32),
     CerrarBusqueda,
     Barra(bool),
-    /// Campo de texto en pantalla.
+    /// Text field on screen.
     Campo(Cual),
     Completar(u8),
-    // Archivo.
+    // File.
     Nuevo,
     NuevoWord,
     Guardar,
@@ -221,7 +221,7 @@ enum Accion {
     ExportarPdf,
     Imprimir,
     CerrarActual,
-    // Menús.
+    // Menus.
     MenuArchivo,
     MenuEstilos,
     MenuFuentes,
@@ -233,7 +233,7 @@ enum Accion {
     QuitarObjeto,
     MenuFormato,
     CerrarMenu,
-    // Edición.
+    // Editing.
     Deshacer,
     Rehacer,
     Copiar,
@@ -241,9 +241,9 @@ enum Accion {
     Pegar,
     PegarValores,
     Todo,
-    /// Enseña o quita la línea de reemplazar.
+    /// Shows or hides the replace line.
     Reemplazo,
-    /// Uno o todos.
+    /// One or all.
     Reemplazar(bool),
     Negrita,
     Cursiva,
@@ -252,35 +252,35 @@ enum Accion {
     Tam(i32),
     PonerTam(u8),
     Fuente(u8),
-    /// Letra o relleno.
+    /// Font or fill.
     Color(bool, Option<u32>),
     AlinH(u8),
     AlinV(u8),
     QuitarFormato,
-    // Solo hojas.
+    // Spreadsheets only.
     AjustarTexto,
     Formato(u8),
     Decimales(i32),
     Bordes(u8),
     Combinar,
     Borrar,
-    /// Insertar antes (1), después (2) o quitar (-1).
+    /// Insert before (1), after (2) or remove (-1).
     Filas(i8),
     Columnas(i8),
     Ocultar(bool, bool),
     Ordenar(bool),
-    /// Ya respondido: toda la tabla o solo lo elegido.
+    /// Already answered: the whole table or only the selection.
     OrdenarYa(bool, bool),
-    /// Pone o quita el filtro.
+    /// Turns the filter on or off.
     Filtro,
     MenuFiltro(u32),
     FiltroMarca(Option<usize>),
     FiltroOrdenar(bool),
     FiltroAceptar,
-    /// Encabezado, o pie, de las páginas.
+    /// Header, or footer, of the pages.
     AbrirZona(bool),
     ZonaNumero,
-    /// Cierra el panel, aceptando o no.
+    /// Closes the panel, accepting or not.
     Zona(bool),
     FiltroCerrar,
     Inmovilizar,
@@ -288,7 +288,7 @@ enum Accion {
     NuevaHoja,
     QuitarHoja(usize),
     RenombrarHoja(usize),
-    // Solo Word.
+    // Word only.
     Estilo(u8),
     ListaTexto(bool),
     Sangria(i8),
@@ -301,7 +301,7 @@ enum Accion {
     /// In the print or export dialog.
     Impresion(imprimir::Pulsa),
     Tabla(u8, u8),
-    /// Filas o columnas; insertar detrás o quitar.
+    /// Rows or columns; insert after or remove.
     CeldasTabla(bool, bool),
     QuitarTabla,
     Imagen,
@@ -311,14 +311,14 @@ enum Accion {
     CerrarEcuacion(bool),
     TrozoEcuacion(u8),
     Correspondencia(correspondencia::Oc),
-    /// Lo que añade Folio: revisar, comentarios, notas, índice, enlaces…
+    /// What RustyWriter adds: review, comments, notes, table of contents, links…
     Folio(folio::Mas),
     Proyector(proyector::Op),
-    /// Controles de los diálogos.
+    /// Dialog controls.
     Dialogo(dialogo::Act),
-    // Componentes.
+    // Components.
     NuevoPropio,
-    /// Desde el botón de la ventana vacía, o desde el menú.
+    /// From the button of the empty window, or from the menu.
     MenuRecientes(bool),
     Reciente(u8),
     Orto(ortografia::Oo),
@@ -326,7 +326,7 @@ enum Accion {
     Comun(comun::Op),
     Maq(maqueta::Am),
     Ayuda(ayuda::Ay),
-    /// Menú Datos de Ábaco y sus paneles.
+    /// RustyCalc's Data menu and its panels.
     Datos(datos::Acc),
     /// Tools shared by every app (find options and results…).
     Herr(herramientas::Hr),
@@ -346,7 +346,7 @@ enum Cual {
     /// Fields of the print dialog.
     Impresion(u8),
     Datos(u8),
-    /// Campo de un diálogo de Folio.
+    /// Field of a RustyWriter dialog.
     Folio(u8),
     Notas,
     Dialogo(u8),
@@ -358,12 +358,12 @@ enum Arrastre {
     No,
     Seleccion,
     Barra { vertical: bool, agarre: f32 },
-    /// Borde de una cabecera.
+    /// Edge of a header.
     Borde { filas: bool, i: u32 },
     Relleno(::hoja::Rango),
-    /// Una imagen o un gráfico, entero o por su esquina.
+    /// An image or a chart, whole or by its corner.
     Objeto { i: usize, tam: bool },
-    /// Se señala un rango para una fórmula.
+    /// A range is being pointed at for a formula.
     Punta,
     Campo(Cual),
     /// Moving or resizing an object of a document.
@@ -384,12 +384,12 @@ pub struct App {
     raton: (f32, f32),
     arrastre: Arrastre,
     pulsado: (f32, f32),
-    /// Con Ctrl: en las hojas, solo así se abre un enlace.
+    /// With Ctrl: in spreadsheets, this is the only way to open a link.
     pulsado_ctrl: bool,
     busca: Option<Campo>,
-    /// Texto de sustitución, si se está reemplazando.
+    /// Replacement text, if replacing.
     reemplazo: Option<Campo>,
-    /// Quién recibe lo que se teclea con el cuadro de búsqueda abierto.
+    /// Who receives what is typed while the find box is open.
     foco: Option<Cual>,
     escritos: Vec<(Cual, barra::Escrito)>,
     nombre_hoja: Option<(usize, Campo)>,
@@ -403,29 +403,29 @@ pub struct App {
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
-    /// Lo copiado aquí: pestaña de origen, celdas y hoja.
+    /// What was copied here: source tab, cells and sheet.
     interno: Option<(u64, ::hoja::edicion::Copiado, usize)>,
     copia: Option<word::Copia>,
-    /// Dónde se abrió el último menú.
+    /// Where the last menu was opened.
     pos_menu: (f32, f32),
     solo_valores: bool,
-    /// Número de la última búsqueda, y la que sigue en marcha en otro hilo.
+    /// Number of the last search, and the one still running in another thread.
     num_busca: u64,
     buscando: Option<Arc<AtomicBool>>,
-    /// Dirección del enlace bajo el ratón.
+    /// Address of the link under the mouse.
     destino: Option<String>,
-    /// Comentario bajo el ratón, y dónde enseñarlo.
+    /// Comment under the mouse, and where to show it.
     comentario: Option<(String, f32, f32)>,
     ver_avisos: bool,
     soltando: bool,
     pase: Option<laminas::Pase>,
     imp: imprimir::Estado,
     ver_notas: bool,
-    /// El diálogo de guardar que está abierto es para un PDF.
+    /// The open save dialog is for a PDF.
     pide_pdf: bool,
     primera_hoja: usize,
     resumen: Option<((u64, usize, ::hoja::Rango), Option<String>)>,
-    /// Escala a la que está preparada la interfaz.
+    /// Scale the interface is prepared for.
     e: f32,
     folio: folio::Folio,
     pub suite: suite::Suite,
@@ -470,7 +470,7 @@ pub fn clase(p: &Path) -> Clase {
             odf::Tipo::Presentacion | odf::Tipo::Dibujo => Clase::Diapositivas,
         };
     }
-    // Con otra extensión manda el contenido: hay .xls y .doc que por dentro son modernos.
+    // With another extension the content decides: some .xls and .doc files are modern inside.
     if let Ok(q) = ooxml::Paquete::abrir(p) {
         if q.existe("xl/workbook.xml") {
             return Clase::Hoja;
@@ -629,7 +629,7 @@ impl App {
     pub fn leyendo(&self) -> bool {
         self.buscando.is_some() || self.combinando() || self.pestanas.iter().any(|p| p.leyendo || p.conversion.is_some())
     }
-    /// Falta algo por dibujar: hay que volver a pintar en cuanto se pueda.
+    /// Something is still left to draw: repaint as soon as possible.
     pub fn incompleto(&self) -> bool {
         matches!(self.vista(), Some(Vista::Hoja(v)) if v.incompleto) || self.animando()
     }
@@ -676,7 +676,7 @@ impl App {
         self.elegir(self.pestanas.len() - 1);
         self.lanzar(id, ruta, cerrada);
     }
-    /// Relee la pestaña actual si el archivo ha cambiado.
+    /// Reads the current tab again if the file has changed.
     pub fn comprobar(&mut self) {
         let Some(p) = self.pestanas.get_mut(self.actual).filter(|p| !p.leyendo) else { return };
         let s = sello(&p.ruta);
@@ -694,7 +694,7 @@ impl App {
             p.nota = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
             return;
         }
-        // Lo que se esté convirtiendo es de la versión anterior.
+        // Whatever is being converted belongs to the previous version.
         let cancela = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.celda, self.interno, p.props) = (None, None, None);
         p.cerrada = Arc::new(AtomicBool::new(false));
@@ -708,7 +708,7 @@ impl App {
     fn lanzar(&mut self, id: u64, ruta: PathBuf, cerrada: Arc<AtomicBool>) {
         let em = self.emisor.clone();
         let hilo = move || {
-            // Un archivo raro nunca debe tumbar la aplicación.
+            // A strange file must never bring the application down.
             let r = catch_unwind(AssertUnwindSafe(|| leer(id, &ruta, &em, &cerrada)));
             em(match r {
                 Ok(Ok(Some(a))) => Evento::Listo(id, a),
@@ -716,7 +716,7 @@ impl App {
                 Ok(Err(e)) => Evento::Fallo(id, e),
                 Err(_) => Evento::Fallo(id, "El archivo tiene algo que RustyOffice no sabe leer.".into()),
             });
-            // Devuelve al sistema la memoria usada solo durante la lectura.
+            // Gives back to the system the memory used only while reading.
             crate::plataforma::soltar_memoria();
         };
         let creado = std::thread::Builder::new().stack_size(64 << 20).spawn(hilo);
@@ -807,7 +807,7 @@ impl App {
                 let p = &mut self.pestanas[i];
                 p.leyendo = false;
                 if std::mem::take(&mut p.recargando) {
-                    // Quizá se está guardando ahora mismo: se queda lo que había, sin dar por leído lo nuevo.
+                    // It may be being saved right now: keep what was there, without taking the new one as read.
                     (p.ilegible, p.sello) = (p.sello, p.anterior);
                     p.nota = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
                     return None;
@@ -901,7 +901,7 @@ impl App {
         self.reservar_maq();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.mesa);
         let area = self.contenido;
-        // Un fallo al dibujar solo afecta a su pestaña.
+        // A drawing failure only affects its own tab.
         let r = catch_unwind(AssertUnwindSafe(|| match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.pintar(&mut l, &mut self.pintor, &mut self.fuentes, area, e, t),
             Some(Vista::Word(v)) => v.pintar(&mut l, &mut self.pintor, area, e, t),
@@ -946,7 +946,7 @@ impl App {
             self.lista_avisos(&mut o, aw, ah, t);
         }
         if let Some(d) = self.destino.clone() {
-            // A la vista antes de pulsar: el texto de un enlace puede decir otra cosa.
+            // Shown before clicking: the text of a link may say something else.
             let w = (self.ancho_crudo(&d, TAM, false) + 20.).min(aw - 20.).max(20.);
             let c = [0., ah - pie - ANCHO_DESP - 26., w, 26.];
             o.push(Orden::Rect { x: c[0], y: c[1], w, h: c[3], color: t.barra });
@@ -1007,7 +1007,7 @@ impl App {
         o.push(Orden::Texto { x, y: y + c.altura_x * tam * 0.62, tam, color, forma, giro: 0. });
         w
     }
-    /// Texto recortado con puntos suspensivos. `y` es el centro.
+    /// Text cut short with an ellipsis. `y` is the centre.
     #[allow(clippy::too_many_arguments)]
     fn recortado(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, tam: f32, color: u32) {
         self.recortado_crudo(o, crate::idioma::tr(s), x, y, w, tam, color);
@@ -1158,7 +1158,7 @@ impl App {
         o.push(Orden::Rect { x: 0., y: y + ALTO_FORMULA - 1. / self.e, w: aw, h: 1. / self.e, color: t.linea });
     }
 
-    /// Mensajes cuando no hay documento que enseñar.
+    /// Messages when there is no document to show.
     fn centro(&mut self, o: &mut Vec<Orden>, t: &Tema) {
         let [x, y, w, h] = self.contenido;
         let (cx, cy) = (x + w / 2., y + h / 2.);
@@ -1197,7 +1197,7 @@ impl App {
             _ => None,
         }
     }
-    /// Tirador de la barra: carril, inicio y largo.
+    /// Scrollbar thumb: track, start and length.
     fn tirador(&self, vertical: bool) -> Option<(Caja, f32, f32)> {
         let (p, v, t) = self.barra(vertical)?;
         if t <= v + 0.5 {
@@ -1302,7 +1302,7 @@ impl App {
                 self.rotulo(o, &s, der, m, TAM, t.texto, false);
             }
         }
-        // Pestañas de hojas.
+        // Sheet tabs.
         let Some(Vista::Hoja(v)) = self.vista() else { return };
         let idx = v.idx;
         let hojas: Vec<(usize, String, Option<u32>)> =
@@ -1369,7 +1369,7 @@ impl App {
         let (x, y, h) = (aw - w - 24., y + 8., if cambia.is_some() { 72. } else { 38. });
         o.push(Orden::Rect { x, y, w, h, color: t.barra });
         o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
-        // El cuadro tapa lo que hay debajo.
+        // The box covers what is underneath.
         self.zonas.push(([x, y, w, h], Accion::Campo(Cual::Busca)));
         // Right of the fields: options, the count and five buttons.
         let derecha = 258.;
@@ -1390,7 +1390,7 @@ impl App {
                 let mut v = vec![];
                 let e = self.pintar_campo(&mut v, &k, dentro, &cara, TAM, t.texto, t);
                 if !foco {
-                    // Sin la raya del cursor, que es lo último antes de cerrar el recorte.
+                    // Without the cursor bar, which is the last thing before the clip is closed.
                     v.remove(v.len() - 2);
                 }
                 o.extend(v);
@@ -1424,7 +1424,7 @@ impl App {
         self.pintar_resultados(o, x, y + h + 4., w, t);
     }
 
-    /// Texto en líneas que no pasan de un ancho.
+    /// Text in lines no wider than a given width.
     fn lineas(&mut self, s: &str, w: f32, tam: f32, max: usize) -> Vec<String> {
         let mut v = vec![];
         for p in s.split('\n') {
@@ -1488,7 +1488,7 @@ impl App {
         let Some(s) = self.busca.as_ref().map(|b| b.texto.clone()) else { return };
         self.pasar_opciones();
         let patron = self.patron_de(&s);
-        // En una hoja enorme, buscar a cada tecla congelaría la ventana.
+        // In a huge sheet, searching on every key would freeze the window.
         if let Some(Vista::Hoja(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             let Some(patron) = patron.clone() else {
                 v.hallazgos.clear();
@@ -1517,7 +1517,7 @@ impl App {
             _ => {}
         }
     }
-    /// Tras un cambio, los resultados se ponen al día sin mover la vista.
+    /// After a change, the results are brought up to date without moving the view.
     fn rebuscar_aqui(&mut self) {
         let Some(s) = self.busca.as_ref().map(|b| b.texto.clone()) else { return };
         self.pasar_opciones();
@@ -1580,7 +1580,7 @@ impl App {
             return;
         }
         let Some(base) = libreoffice::cache() else { return };
-        // Con cambios sin guardar se convierte una copia de lo que se ve.
+        // With unsaved changes, a copy of what is shown is converted.
         let ruta = if p.cambiado() || p.ruta.as_os_str().is_empty() {
             match p.copia_temporal() {
                 Ok(r) => r,
@@ -1747,7 +1747,7 @@ impl App {
         }
         None
     }
-    /// Campo que se está escribiendo.
+    /// Field being typed in.
     fn campo(&mut self, c: Cual) -> Option<&mut Campo> {
         match c {
             Cual::Celda | Cual::Formula => self.pestanas.get_mut(self.actual)?.celda.as_mut().map(|c| &mut c.campo),
@@ -1767,7 +1767,7 @@ impl App {
             Cual::Caja => self.datos.caja.as_mut(),
         }
     }
-    /// Pone el cursor de un campo donde está el ratón.
+    /// Puts a field's cursor where the mouse is.
     fn apuntar(&mut self, cual: Cual, x: f32, y: f32, ampliar: bool) {
         let Some(e) = self.escritos.iter().find(|e| e.0 == cual).map(|e| e.1.clone()) else { return };
         let Some(c) = self.campo(cual).map(|c| c.clone()) else { return };
@@ -1780,7 +1780,7 @@ impl App {
         self.zonas.iter().rev().find(|z| dentro(z.0, x, y)).map(|z| z.1)
     }
 
-    /// Devuelve si hay que volver a dibujar y qué cursor toca.
+    /// Returns whether a redraw is needed and which cursor applies.
     pub fn mover(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         if self.pase.is_some() {
             return self.mover_pase_ventana(x, y);
@@ -1858,7 +1858,7 @@ impl App {
             }
         };
         let destino = (c == Cursor::Mano).then(|| self.enlace_en(x, y)).flatten().map(|d| {
-            // Sin controles ni marcas de dirección, que pueden disfrazarlo.
+            // Without control characters or direction marks, which can disguise it.
             d.chars().filter(|c| !c.is_control() && !matches!(c, '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2060}'..='\u{2069}')).take(500).collect::<String>()
         });
         let nota = match self.vista() {
@@ -1869,7 +1869,7 @@ impl App {
         };
         let cambia = destino != self.destino || nota != self.comentario.as_ref().map(|c| c.0.clone());
         self.destino = destino;
-        // Se queda donde apareció mientras sea el mismo.
+        // It stays where it appeared as long as it is the same one.
         if nota != self.comentario.as_ref().map(|c| c.0.clone()) {
             self.comentario = nota.map(|n| (n, x, y));
         }
@@ -2052,7 +2052,7 @@ impl App {
             Some(Vista::Word(v)) if !v.hay_seleccion() || v.editor().is_some() => v.enlace_en(x, y)?,
             _ => return None,
         };
-        // En un documento que se edita, el clic pone el cursor: los enlaces se abren con Ctrl.
+        // In a document being edited, a click places the cursor: links open with Ctrl.
         if matches!(self.vista(), Some(Vista::Word(v)) if v.editor().is_some()) && !std::mem::take(&mut self.folio.ctrl) {
             return None;
         }
@@ -2060,7 +2060,7 @@ impl App {
             self.ir_a_marcador(m);
             return None;
         }
-        // Solo web y correo: nunca archivos ni programas.
+        // Only web and mail: never files or programs.
         if ooxml::enlace_seguro(&d) {
             return Some(Orden2::Fuera(d));
         }
@@ -2194,7 +2194,7 @@ impl App {
             }
         }
     }
-    /// En una hoja, la coma del teclado numérico es la decimal.
+    /// In a spreadsheet, the numeric keypad's comma is the decimal separator.
     pub fn coma_decimal(&self) -> bool {
         self.foco.is_none() && matches!(self.vista(), Some(Vista::Hoja(v)) if !v.libro.csv)
     }
@@ -2266,11 +2266,11 @@ impl App {
         if let Some(r) = self.tecla_maq(k, m, texto) {
             return r;
         }
-        // Lo que vale siempre.
+        // What always applies.
         if m.ctrl {
             let a = match k {
                 Tecla::Letra('o') => Accion::Abrir,
-                // Ctrl+N es negrita: el documento nuevo va con Mayús.
+                // Ctrl+N is bold: the new document goes with Shift.
                 Tecla::Letra('n') if m.mayus => Accion::NuevoPropio,
                 Tecla::Letra('s' | 'g') if m.mayus => Accion::GuardarComo,
                 Tecla::Letra('s' | 'g') => Accion::Guardar,
@@ -2346,7 +2346,7 @@ impl App {
                     let c = self.campo(f)?;
                     let s = c.elegido().to_string();
                     if s.is_empty() {
-                        // Sin nada elegido se copia lo encontrado.
+                        // With nothing selected, what was found is copied.
                         return if k == Tecla::Letra('c') { self.hacer(Accion::Copiar) } else { None };
                     }
                     if k == Tecla::Letra('x') {
@@ -2450,7 +2450,7 @@ impl App {
             self.rebuscar();
         }
     }
-    /// Solo para capturas y pruebas.
+    /// Only for screenshots and tests.
     pub fn preparar(&mut self, hoja: Option<usize>, zoom: Option<f32>, baja: f64, buscar: Option<&str>) {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => {
@@ -2577,7 +2577,7 @@ mod pruebas {
         }
         assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("dos".into())));
         b.tecla(Tecla::Esc, false);
-        // Columna entera desde su cabecera.
+        // Whole column from its header.
         let Some(Vista::Hoja(v)) = b.app.vista() else { panic!() };
         let x = v.seleccion().map(|_| 34.5 + 64. + 20.).unwrap();
         b.clic(x, ALTO_PEST + ALTO_BARRA + barra::ALTO_FORMATO + ALTO_FORMULA + 8.);
@@ -2646,7 +2646,7 @@ mod pruebas {
         assert!(b.app.buscando.is_some());
         b.esperar();
         assert_eq!(b.tecla(CTRL_C.0, true), Some(Orden2::Copiar("aguja".into())));
-        // Si deja de poder leerse se conserva lo que había.
+        // If it can no longer be read, what was there is kept.
         std::fs::remove_file(&p).unwrap();
         b.tecla(Tecla::F5, false);
         b.esperar();

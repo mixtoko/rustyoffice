@@ -1,4 +1,4 @@
-//! Texto con varios formatos en una o más líneas, para celdas e interfaz.
+//! Text with several formats on one or more lines, for cells and the interface.
 use dibujo::{Cara, Forma, Fuentes, Orden, Patron};
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ pub struct Tramo {
     pub color: u32,
     pub subrayado: bool,
     pub tachado: bool,
-    /// Fracción del cuerpo que sube la base.
+    /// Fraction of the font size by which the baseline is raised.
     pub sube: f32,
 }
 #[derive(Clone, Debug)]
@@ -69,8 +69,8 @@ impl Linea {
     }
 }
 
-/// Reparte en líneas. Sin `ancho`, los saltos de línea no cuentan.
-/// Deja de repartir al pasar de `tope` de alto: lo demás no se vería.
+/// Splits into lines. Without `ancho`, line breaks do not count.
+/// Stops splitting once it goes past `tope` in height: the rest would not be seen.
 pub fn componer(t: &[Tramo], ancho: Option<f32>, tope: f32, f: &mut Fuentes) -> Vec<Linea> {
     const MAX: usize = 2000;
     let mut alto = 0f32;
@@ -100,7 +100,7 @@ pub fn componer(t: &[Tramo], ancho: Option<f32>, tope: f32, f: &mut Fuentes) -> 
             }
             for pal in parrafo.trim_end_matches('\r').split_inclusive(|c| c == ' ' || c == '-') {
                 let mut resto = pal;
-                // Una palabra enorme se mira a trozos, siempre más largos que una línea.
+                // A huge word is measured in pieces, always longer than a line.
                 let trozo = ((w / r.tam.max(0.1)) as usize * 4 + 8).clamp(16, 1000);
                 while !resto.is_empty() && v.len() <= MAX && alto <= tope {
                     let corte = resto.char_indices().nth(trozo).map_or(resto.len(), |c| c.0);
