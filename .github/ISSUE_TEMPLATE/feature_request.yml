@@ -1,0 +1,11 @@
+name: Feature request / Propuesta
+description: Something RustyOffice should do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: What do you need? / ¿Qué necesitas?
+      description: What you want to do and how you do it today (for example, in LibreOffice or Microsoft Office).
+    validations:
+      required: true

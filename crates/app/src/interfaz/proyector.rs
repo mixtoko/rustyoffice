@@ -475,12 +475,13 @@ impl App {
             return Err(e.clone());
         }
         let antes = sello(&p.ruta);
-        let b = std::fs::read(&p.ruta);
+        // ODP is edited through its in-memory PPTX translation, as when it was read.
+        let b = crate::formatos::leer(&p.ruta).map(|x| x.0);
         if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
             self.recargar();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
         }
-        let r = b.map_err(|e| e.to_string()).and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b))).unwrap_or_else(|_| Err("tiene algo que Oficina no sabe cambiar".into())));
+        let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
         match r {
             Ok(e) => {
                 // Si lo leído no cuadra con el editor, todo se dibuja desde el editor.
