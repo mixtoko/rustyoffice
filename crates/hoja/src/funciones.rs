@@ -1,16 +1,16 @@
 //! Traducción de fórmulas al español y desplazamiento de referencias.
 use crate::{letras, MAX_COLS, MAX_FILAS};
 
-const NOMBRES: &str = "SUM SUMA|AVERAGE PROMEDIO|COUNT CONTAR|COUNTA CONTARA|COUNTBLANK CONTAR.BLANCO|COUNTIF CONTAR.SI|COUNTIFS CONTAR.SI.CONJUNTO|SUMIF SUMAR.SI|SUMIFS SUMAR.SI.CONJUNTO|AVERAGEIF PROMEDIO.SI|AVERAGEIFS PROMEDIO.SI.CONJUNTO|IF SI|IFS SI.CONJUNTO|IFERROR SI.ERROR|IFNA SI.ND|AND Y|OR O|NOT NO|XOR XO|TRUE VERDADERO|FALSE FALSO|SWITCH CAMBIAR|VLOOKUP BUSCARV|HLOOKUP BUSCARH|XLOOKUP BUSCARX|XMATCH COINCIDIRX|LOOKUP BUSCAR|INDEX INDICE|MATCH COINCIDIR|OFFSET DESREF|INDIRECT INDIRECTO|CHOOSE ELEGIR|ROW FILA|ROWS FILAS|COLUMN COLUMNA|COLUMNS COLUMNAS|ADDRESS DIRECCION|HYPERLINK HIPERVINCULO|TRANSPOSE TRANSPONER|FILTER FILTRAR|SORT ORDENAR|SORTBY ORDENARPOR|UNIQUE UNICOS|SEQUENCE SECUENCIA|ROUND REDONDEAR|ROUNDUP REDONDEAR.MAS|ROUNDDOWN REDONDEAR.MENOS|MROUND REDOND.MULT|INT ENTERO|TRUNC TRUNCAR|MOD RESIDUO|QUOTIENT COCIENTE|POWER POTENCIA|SQRT RAIZ|PRODUCT PRODUCTO|SUMPRODUCT SUMAPRODUCTO|SUBTOTAL SUBTOTALES|AGGREGATE AGREGAR|CEILING MULTIPLO.SUPERIOR|FLOOR MULTIPLO.INFERIOR|RAND ALEATORIO|RANDBETWEEN ALEATORIO.ENTRE|SIGN SIGNO|EVEN REDONDEA.PAR|ODD REDONDEA.IMPAR|FACT FACT|GCD M.C.D|LCM M.C.M|SIN SENO|ASIN ASENO|RADIANS RADIANES|DEGREES GRADOS|LARGE K.ESIMO.MAYOR|SMALL K.ESIMO.MENOR|RANK JERARQUIA|RANK.EQ JERARQUIA.EQV|MEDIAN MEDIANA|MODE MODA|STDEV DESVEST|STDEV.S DESVEST.M|STDEV.P DESVEST.P|VAR.S VAR.S|PERCENTILE PERCENTIL|QUARTILE CUARTIL|MAXIFS MAX.SI.CONJUNTO|MINIFS MIN.SI.CONJUNTO|CORREL COEF.DE.CORREL|FREQUENCY FRECUENCIA|FORECAST PRONOSTICO|TREND TENDENCIA|SLOPE PENDIENTE|INTERCEPT INTERSECCION.EJE|DATE FECHA|DATEVALUE FECHANUMERO|DAY DIA|DAYS DIAS|MONTH MES|YEAR AÑO|TODAY HOY|NOW AHORA|HOUR HORA|MINUTE MINUTO|SECOND SEGUNDO|TIME NSHORA|TIMEVALUE HORANUMERO|WEEKDAY DIASEM|WEEKNUM NUM.DE.SEMANA|ISOWEEKNUM ISO.NUM.DE.SEMANA|EDATE FECHA.MES|EOMONTH FIN.MES|NETWORKDAYS DIAS.LAB|WORKDAY DIA.LAB|DATEDIF SIFECHA|YEARFRAC FRAC.AÑO|LEFT IZQUIERDA|RIGHT DERECHA|MID EXTRAE|LEN LARGO|FIND ENCONTRAR|SEARCH HALLAR|REPLACE REEMPLAZAR|SUBSTITUTE SUSTITUIR|UPPER MAYUSC|LOWER MINUSC|PROPER NOMPROPIO|TRIM ESPACIOS|CLEAN LIMPIAR|CONCATENATE CONCATENAR|CONCAT CONCAT|TEXTJOIN UNIRCADENAS|TEXT TEXTO|VALUE VALOR|REPT REPETIR|CHAR CARACTER|CODE CODIGO|EXACT IGUAL|FIXED DECIMAL|DOLLAR MONEDA|ISBLANK ESBLANCO|ISERROR ESERROR|ISERR ESERR|ISNA ESNOD|ISNUMBER ESNUMERO|ISTEXT ESTEXTO|ISNONTEXT ESNOTEXTO|ISLOGICAL ESLOGICO|ISREF ESREF|ISFORMULA ESFORMULA|ISEVEN ES.PAR|ISODD ES.IMPAR|NA NOD|TYPE TIPO|CELL CELDA|PMT PAGO|IPMT PAGOINT|PPMT PAGOPRIN|FV VF|PV VA|NPER NPER|RATE TASA|NPV VNA|IRR TIR|XNPV VNA.NO.PER|XIRR TIR.NO.PER|EFFECT INT.EFECTIVO|CONVERT CONVERTIR|DSUM BDSUMA|DCOUNT BDCONTAR|GETPIVOTDATA IMPORTARDATOSDINAMICOS|LET LET|LAMBDA LAMBDA";
+use crate::catalogo::{por_espanol, por_ingles, sin_tildes};
 
+/// Nombre en español de una función del archivo.
 fn nombre(n: &str) -> String {
-    let n = n.trim_start_matches("_xlfn.").trim_start_matches("_xlws.").trim_start_matches("_xlfn.");
+    let mut n = n;
+    while let Some(r) = n.strip_prefix("_xlfn.").or(n.strip_prefix("_xlws.")) {
+        n = r;
+    }
     let u = n.to_ascii_uppercase();
-    NOMBRES
-        .split('|')
-        .filter_map(|p| p.split_once(' '))
-        .find(|p| p.0 == u)
-        .map_or(u.clone(), |p| p.1.to_string())
+    por_ingles(&u).map_or(u, |f| f.espanol.to_string())
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -222,20 +222,20 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
                 let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
                 let u = n.to_uppercase();
                 if func {
-                    // Con o sin tilde: ÍNDICE también vale.
-                    let s = sin_tildes(&u);
-                    let en = NOMBRES.split('|').filter_map(|p| p.split_once(' ')).find(|p| p.1 == u || sin_tildes(p.1) == s).map(|p| p.0);
-                    let en = en.map_or(u.clone(), String::from);
-                    if crate::analizar::firma(&en).is_none() && !NOMBRES.split('|').any(|p| p.split(' ').next() == Some(&en)) && !en.starts_with("_XLFN.") {
+                    // Con o sin tilde: ÍNDICE también vale; y también el nombre en inglés.
+                    let f = por_espanol(&u).or_else(|| por_ingles(&sin_prefijo(&u)));
+                    let Some(f) = f else {
+                        if u.starts_with("_XLFN.") {
+                            o.push_str(n);
+                            continue;
+                        }
                         return Err(format!("no existe la función {u}"));
-                    }
-                    if matches!(en.as_str(), "FILTER" | "SORT" | "SORTBY" | "UNIQUE" | "SEQUENCE" | "LET" | "LAMBDA" | "TRANSPOSE" | "FREQUENCY" | "TREND") {
+                    };
+                    if !f.calculable() && f.ingles == "LAMBDA" {
                         return Err(format!("{u} todavía no se puede escribir en Oficina"));
                     }
-                    if matches!(en.as_str(), "IFS" | "SWITCH" | "CONCAT" | "TEXTJOIN" | "XLOOKUP" | "XMATCH" | "MAXIFS" | "MINIFS" | "IFNA" | "XOR" | "DAYS" | "ISOWEEKNUM" | "ISFORMULA" | "CEILING.MATH" | "FLOOR.MATH" | "STDEV.S" | "STDEV.P" | "VAR.S" | "VAR.P" | "MODE.SNGL" | "RANK.EQ" | "PERCENTILE.INC" | "QUARTILE.INC") {
-                        o.push_str("_xlfn.");
-                    }
-                    o.push_str(&en);
+                    o.push_str(f.prefijo);
+                    o.push_str(f.ingles);
                 } else if u == "VERDADERO" || u == "FALSO" {
                     o.push_str(if u == "FALSO" { "FALSE" } else { "TRUE" });
                 } else if crate::analizar::leer_ref(&v, i).is_some() || ref_a1(n).is_some() {
@@ -279,27 +279,17 @@ fn argumentos(e: &crate::analizar::Expr) -> Result<(), String> {
         _ => Ok(()),
     }
 }
-fn sin_tildes(s: &str) -> String {
-    s.chars()
-        .map(|c| match c {
-            'Á' => 'A',
-            'É' => 'E',
-            'Í' => 'I',
-            'Ó' => 'O',
-            'Ú' => 'U',
-            c => c,
-        })
-        .collect()
+fn sin_prefijo(n: &str) -> String {
+    let mut n = n;
+    while let Some(r) = n.strip_prefix("_XLFN.").or(n.strip_prefix("_XLWS.")) {
+        n = r;
+    }
+    n.to_string()
 }
 /// Nombres en español de las funciones que empiezan así, para completar mientras se escribe.
 pub fn que_empiezan(p: &str) -> Vec<String> {
-    let p = sin_tildes(&p.to_uppercase());
-    let mut v: Vec<String> = NOMBRES
-        .split('|')
-        .filter_map(|x| x.split_once(' '))
-        .filter(|x| sin_tildes(x.1).starts_with(&p) && crate::analizar::firma(x.0).is_some())
-        .map(|x| x.1.to_string())
-        .collect();
+    let p = sin_tildes(p);
+    let mut v: Vec<String> = crate::catalogo::todas().iter().filter(|f| f.calculable() && sin_tildes(f.espanol).starts_with(&p)).map(|f| f.espanol.to_string()).collect();
     v.sort_by_key(|x| (x.len(), x.clone()));
     v.truncate(8);
     v
