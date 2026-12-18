@@ -18,6 +18,8 @@ pub(super) enum Op {
     Remove,
     /// The answer to «this format has no password»: save the copy in the clear anyway.
     SavePlain,
+    /// The same for the PDFs of a mail merge.
+    MergePlain,
 }
 
 /// Passwords waiting for a save, and what protected documents leave behind.
@@ -32,6 +34,9 @@ pub(super) struct State {
     plain: Option<(u64, PathBuf, bool)>,
     /// That copy was confirmed: the next answer for the tab goes on.
     confirmed: Option<u64>,
+    /// Mail merge to PDF of a protected document, waiting for the answer, and once confirmed.
+    merge: Option<(u64, super::mail_merge::What)>,
+    merge_confirmed: Option<u64>,
     /// PDFs of protected documents made for the viewer, in the cache: removed with their tab
     /// (by its file) or when the application ends (`password_exit`, or the next start).
     printed: Vec<(PathBuf, PathBuf)>,
@@ -173,6 +178,13 @@ impl App {
                 r
             }
             Op::Remove => self.remove_password(),
+            Op::MergePlain => {
+                let (id, q) = self.password.merge.take()?;
+                self.password.merge_confirmed = Some(id);
+                let r = self.make(Action::MailMerge(super::mail_merge::Oc::Generate(q)));
+                self.password.merge_confirmed = None;
+                r
+            }
             Op::SavePlain => {
                 let (id, path, pdf) = self.password.plain.take()?;
                 self.password.confirmed = Some(id);
@@ -304,6 +316,29 @@ impl App {
         }
         self.notify(crate::encrypted::NO_TEMPLATE);
         true
+    }
+    /// Mail merge of a protected document to PDF (one file, or one per record): the PDFs
+    /// carry no password, so it is asked first. `true`: asked, nothing to do yet.
+    pub(super) fn password_asks_merge(&mut self, id: u64, q: super::mail_merge::What) -> bool {
+        if self.password.merge_confirmed == Some(id) || self.tabs.iter().find(|p| p.id == id).is_none_or(|p| p.password.is_none()) {
+            return false;
+        }
+        self.password.merge = Some((id, q));
+        self.prompt = Some(Question {
+            de: Some(id),
+            text: "Los PDF combinados quedarán sin contraseña".into(),
+            detail: "Ese formato no se puede cifrar: cualquiera podrá leerlos.".into(),
+            buttons: vec![("Hacer los PDF sin contraseña", Action::Password(Op::MergePlain)), ("Cancelar", Action::Cancelled)],
+        });
+        true
+    }
+    /// The document made by a mail merge of a protected one keeps its password: it is saved
+    /// encrypted and gets no recovery copy in the clear. It is the last tab.
+    pub(super) fn password_inherit(&mut self, from: u64) {
+        let Some(k) = self.tabs.iter().find(|p| p.id == from).and_then(|p| p.password.clone()) else { return };
+        if let Some(t) = self.tabs.last_mut() {
+            t.password = Some(k);
+        }
     }
     /// The Save As dialog was cancelled.
     pub(super) fn password_cancelled(&mut self, id: u64) {
@@ -664,6 +699,39 @@ mod tests {
         crate::encrypted::mark_protected_copy(&marked.join("x.pdf"));
         crate::libreoffice::clear(&cache);
         assert!(!marked.exists() && fresh.exists());
+        done(&d);
+    }
+
+    #[test]
+    fn mail_merge_of_a_protected_document() {
+        use super::super::mail_merge::{Message, Oc, What};
+        let d = folder("merge");
+        let p = d.join("carta.odt");
+        std::fs::write(&p, eodf::encrypt(&odt("Hola"), "buena", eodf::Scheme::PerEntry).unwrap()).unwrap();
+        let data = d.join("gente.csv");
+        std::fs::write(&data, "Nombre\nAna\nEva\n").unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        type_in(&mut b, "buena");
+        enter(&mut b);
+        b.wait();
+        b.action(Action::Spell(super::super::spelling::Oo::Tools));
+        b.action(Action::MailMerge(Oc::Open));
+        let id = b.app.tabs[0].id;
+        b.app.handle_event(Event::Merge(Message::Selected(id, What::Data, data.clone())));
+        b.wait();
+        // PDFs carry no password: asked first, and nothing is chosen until confirmed.
+        assert_eq!(b.action(Action::MailMerge(Oc::Generate(What::Pdf))), None);
+        assert!(b.app.prompt.is_some());
+        assert!(matches!(b.app.reply(Action::Password(Op::MergePlain)), Some(WindowCommand::Merge(_))));
+        assert!(b.app.prompt.is_none());
+        // The merged document keeps the password: no plain recovery copy, saved encrypted.
+        b.action(Action::MailMerge(Oc::Generate(What::Document)));
+        b.wait();
+        assert_eq!(b.app.tabs.len(), 2);
+        assert!(b.app.tabs[1].password.is_some());
+        b.app.close(1);
+        b.app.close(0);
         done(&d);
     }
 }
