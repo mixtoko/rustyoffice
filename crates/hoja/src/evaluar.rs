@@ -19,6 +19,9 @@ pub const ND: u8 = 6;
 
 #[path = "evaluar_mas.rs"]
 mod mas;
+#[path = "evaluar_cache.rs"]
+mod cache;
+pub use cache::Cache;
 pub use mas::{CALC, SPILL};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +46,8 @@ pub struct Ctx<'a> {
     vars: RefCell<Vec<(String, mas::Ligado<'a>)>>,
     /// Fórmula matricial: los rangos dentro de operaciones se calculan elemento a elemento.
     pub(crate) matricial: bool,
+    /// Índices de las tablas en que se busca, durante un recálculo.
+    pub(crate) cache: Option<&'a Cache>,
 }
 /// Lo gastado en un cálculo.
 #[derive(Default)]
@@ -245,7 +250,7 @@ fn encaja(t: &[char], patron: &[char]) -> bool {
 
 impl<'a> Ctx<'a> {
     pub fn nuevo(libro: &'a Libro, hoja: &'a Hoja, celda: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
-        Ctx { libro, hoja, celda, base, cuenta: Default::default(), pendientes: None, vars: Default::default(), matricial: false }
+        Ctx { libro, hoja, celda, base, cuenta: Default::default(), pendientes: None, vars: Default::default(), matricial: false, cache: None }
     }
     fn ubicar(&self, r: &Esq) -> Option<(u32, u32)> {
         let m = |x: u32, fijo: bool, a: u32, b: u32, max: u32| {
@@ -714,6 +719,9 @@ impl<'a> Ctx<'a> {
             if let [r, c] = pares {
                 let (h, g) = self.rango(r).ok_or(VALOR)??;
                 let c = self.criterio(&self.eval(c))?;
+                if let Some(x) = self.condicional_rapido("COUNT", None, r, &c) {
+                    return x;
+                }
                 let (mut si, mut vistas) = (0u64, 0u64);
                 for (_, x) in h.en_rango(g) {
                     if !self.gastar(1) {
@@ -726,6 +734,11 @@ impl<'a> Ctx<'a> {
                 return Ok(Num((si + if c.cumple(&Vacio) { total - vistas } else { 0 }) as f64));
             }
             return Ok(Num(self.cumplen(pares)?.len() as f64));
+        }
+        if let [r, c] = pares {
+            if let Some(x) = self.condicional_rapido(n, que, r, &self.criterio(&self.eval(c))?) {
+                return x;
+            }
         }
         let (h, g) = self.rango(que.unwrap_or(&pares[0])).ok_or(VALOR)??;
         let mut v = vec![];
@@ -860,13 +873,13 @@ impl<'a> Ctx<'a> {
                     return Err(REF);
                 }
                 let cab = if v { Rango { c1: g.c0, ..g } } else { Rango { f1: g.f0, ..g } };
-                let i = self.situar(&x, &self.lista(h, cab)?, aprox as i32, true)? as u32;
+                let i = self.situar_en(&x, &*self.lista_guardada(h, cab)?, aprox as i32, true, false)? as u32;
                 let k = k as u32 - 1;
                 Ok(if v { celda(h, g.f0 + i, g.c0 + k) } else { celda(h, g.f0 + k, g.c0 + i) })
             }
             "MATCH" => {
                 let m = self.numero(&opc(2, Num(1.)))?;
-                Ok(Num(self.situar(&x, &self.lista(h, g)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true)? as f64 + 1.))
+                Ok(Num(self.situar_en(&x, &*self.lista_guardada(h, g)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true, false)? as f64 + 1.))
             }
             "LOOKUP" => {
                 // Con una tabla, se busca en el lado largo y se devuelve el último.
@@ -878,7 +891,7 @@ impl<'a> Ctx<'a> {
                 } else {
                     (Rango { c1: g.c0, ..g }, (h, Rango { c0: g.c1, ..g }))
                 };
-                let i = self.situar(&x, &self.lista(h, busca)?, 1, false)? as u32;
+                let i = self.situar_en(&x, &*self.lista_guardada(h, busca)?, 1, false, false)? as u32;
                 let r = da.1;
                 let (f, c) = if r.c0 == r.c1 { (r.f0 + i, r.c0) } else { (r.f0, r.c0 + i) };
                 Ok(celda(da.0, f, c))
@@ -887,14 +900,14 @@ impl<'a> Ctx<'a> {
                 let es_x = n == "XLOOKUP";
                 let modo = self.numero(&opc(if es_x { 4 } else { 2 }, Num(0.)))? as i32;
                 let orden = self.numero(&opc(if es_x { 5 } else { 3 }, Num(1.)))? as i32;
-                let mut v = self.lista(h, g)?;
-                if orden < 0 {
-                    v.reverse();
-                }
+                let l = self.lista_guardada(h, g)?;
                 let hallado = match modo {
-                    0 => self.situar(&x, &v, 0, false),
-                    2 => self.situar(&x, &v, 0, true),
+                    0 | 2 => self.situar_en(&x, &l, 0, modo == 2, orden < 0),
                     m => {
+                        let mut v = l.v.clone();
+                        if orden < 0 {
+                            v.reverse();
+                        }
                         // No hace falta que esté ordenado: se elige el más cercano.
                         let lado = if m < 0 { Ordering::Less } else { Ordering::Greater };
                         let mut mejor: Option<usize> = None;
@@ -911,11 +924,11 @@ impl<'a> Ctx<'a> {
                                 mejor = Some(i);
                             }
                         }
-                        mejor.ok_or(ND)
+                        mejor.ok_or(ND).map(|i| if orden < 0 { v.len() - 1 - i } else { i })
                     }
                 };
                 let i = match hallado {
-                    Ok(i) => if orden < 0 { v.len() - 1 - i } else { i },
+                    Ok(i) => i,
                     Err(ND) if es_x && a.len() > 3 && !matches!(a[3], Expr::V(Vacio)) => return Ok(self.eval(&a[3])),
                     Err(e) => return Err(e),
                 } as u32;

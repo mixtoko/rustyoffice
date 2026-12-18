@@ -146,6 +146,7 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
     }
     let mut trabajo = 0;
     let mut nuevo = 0;
+    let cache = crate::evaluar::Cache::default();
     let orden: Vec<Pos> = nodos.keys().copied().collect();
     let mut en_pila: HashSet<Pos> = HashSet::new();
     for inicio in orden {
@@ -172,6 +173,7 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
             if let Some(e) = n.e.as_ref().filter(|_| !mala) {
                 let mut x = Ctx::nuevo(l, &l.hojas[p.0], (p.1, p.2), (p.1, p.2));
                 x.pendientes = Some(&pend);
+                x.cache = Some(&cache);
                 res = x.calcular(e);
                 trabajo += x.cuenta.celdas.get();
                 if let Some(k) = x.cuenta.falta.get().filter(|k| !en_pila.contains(k)) {
@@ -183,6 +185,7 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
             en_pila.remove(&p);
             nodos.remove(&p);
             pend.quitar(p);
+            cache.invalidar(p);
             let h = &l.hojas[p.0];
             match res {
                 Some(v) => {

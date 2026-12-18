@@ -434,3 +434,19 @@ fn matriz_dinamica_conserva_su_marca() {
     let x = String::from_utf8(Paquete::de_bytes(e.bytes(&l).unwrap()).unwrap().parte(&h).unwrap()).unwrap();
     assert!(x.contains("cm=\"1\"") && x.contains("t=\"array\" ref=\"C1:C2\""), "{x}");
 }
+#[test]
+fn busquedas_con_indices_al_dia() {
+    let (mut l, mut e) = vacio();
+    pon(&mut e, &mut l, &[("A1", "3"), ("A2", "pera"), ("A3", "=A1*3"), ("A4", "Pera"), ("A5", "7")]);
+    pon(&mut e, &mut l, &[("B1", "=COINCIDIR(9;A1:A5;0)"), ("B2", "=CONTAR.SI(A1:A5;\"pera\")"), ("B3", "=SUMAR.SI(A1:A5;9;A1:A5)"), ("B4", "=BUSCARV(7;A1:A5;1;FALSO)"), ("B5", "=COINCIDIR(5;A1:A5)")]);
+    let v = |l: &Libro| ["B1", "B2", "B3", "B4", "B5"].map(|c| ve(l, 0, c));
+    assert_eq!(v(&l), ["3", "2", "9", "7", "1"]);
+    // Cambia una celda que es a la vez dato y fórmula de la tabla: todo se recalcula con ella.
+    pon(&mut e, &mut l, &[("A1", "4")]);
+    assert_eq!(v(&l), ["#N/D", "2", "0", "7", "1"]);
+    pon(&mut e, &mut l, &[("A2", "12")]);
+    assert_eq!(v(&l), ["#N/D", "1", "0", "7", "1"]);
+    e.deshacer(&mut l, false);
+    e.deshacer(&mut l, false);
+    assert_eq!(v(&l), ["3", "2", "9", "7", "1"]);
+}
