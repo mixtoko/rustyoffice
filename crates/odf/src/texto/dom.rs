@@ -1,8 +1,8 @@
-//! Árbol XML con contenido mixto y prefijos de siempre, para leer ODF y DOCX.
+//! XML tree with mixed content and the usual prefixes, for reading ODF and DOCX.
 //!
-//! El ODF mezcla texto y elementos dentro de un párrafo (`a <text:s/>b`), así que hace falta el
-//! orden exacto de los hijos. Los prefijos se cambian a los habituales (`text:`, `w:`…) según el
-//! espacio de nombres declarado, para no depender de cómo los llamó quien escribió el archivo.
+//! ODF mixes text and elements inside a paragraph (`a <text:s/>b`), so the exact order of the
+//! children is needed. Prefixes are changed to the usual ones (`text:`, `w:`…) according to the
+//! declared namespace, so we do not depend on what the file's author called them.
 use ooxml::xml::desescapar;
 
 const MAX_PROFUNDIDAD: usize = 256;
@@ -10,7 +10,7 @@ const MAX_NODOS: usize = 8_000_000;
 
 #[derive(Debug, Default, Clone)]
 pub struct E {
-    /// Con el prefijo normalizado.
+    /// With the normalised prefix.
     pub n: String,
     pub a: Vec<(String, String)>,
     pub h: Vec<H>,
@@ -74,11 +74,11 @@ impl E {
     pub fn ruta(&self, p: &[&str]) -> Option<&E> {
         p.iter().try_fold(self, |e, n| e.hijo(n))
     }
-    /// Primer descendiente con ese nombre.
+    /// First descendant with that name.
     pub fn buscar(&self, n: &str) -> Option<&E> {
         self.elems().find_map(|e| if e.n == n { Some(e) } else { e.buscar(n) })
     }
-    /// Todo el texto de dentro, seguido.
+    /// All the text inside, concatenated.
     pub fn texto(&self) -> String {
         let mut o = String::new();
         self.texto_en(&mut o);
@@ -94,13 +94,13 @@ impl E {
     }
 }
 
-/// Lee un XML entero. Sin DOCTYPE (evita entidades expansivas), con límites de profundidad y tamaño.
+/// Reads a whole XML document. No DOCTYPE (avoids expanding entities), with depth and size limits.
 pub fn leer(b: &[u8]) -> Result<E, String> {
     let mal = |s: &str| format!("XML dañado: {s}");
     let s = String::from_utf8_lossy(b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b));
     let s: &str = &s;
-    // Prefijo del archivo → prefijo normal. Las declaraciones casi siempre están en la raíz,
-    // así que basta una tabla para todo el archivo.
+    // File prefix → normal prefix. The declarations are almost always on the root,
+    // so one table for the whole file is enough.
     let mut mapa: Vec<(String, String)> = vec![];
     let mut pila: Vec<E> = vec![];
     let mut nodos = 0usize;
@@ -183,7 +183,7 @@ pub fn leer(b: &[u8]) -> Result<E, String> {
         }
         let normal = |n: &str, elem: bool| -> String {
             let (p, l) = n.split_once(':').unwrap_or(("", n));
-            // Un atributo sin prefijo no tiene espacio de nombres.
+            // An unprefixed attribute has no namespace.
             if p.is_empty() && !elem {
                 return n.to_string();
             }
@@ -225,7 +225,7 @@ fn atributos(mut r: &str) -> Vec<(String, String)> {
     v
 }
 
-/// Escapa texto y atributos.
+/// Escapes text and attributes.
 pub fn esc(s: &str) -> String {
     ooxml::arbol::escapar(s)
 }

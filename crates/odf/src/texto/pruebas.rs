@@ -1,10 +1,10 @@
-//! Pruebas de ODT ↔ DOCX con documentos hechos aquí.
+//! ODT ↔ DOCX tests with documents built here.
 use super::*;
 use documento::{Bloque as B, Cont, Documento};
 
 const ESP: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:meta="urn:oasis:names:tc:opendocument:xmlns:meta:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0""#;
 
-/// PNG de 1×1.
+/// 1×1 PNG.
 const PNG: &[u8] = &[
     0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 ];
@@ -48,7 +48,7 @@ fn rico() -> Vec<u8> {
     odt("", &autos, cuerpo, MAESTRAS)
 }
 
-/// Cada parte XML se lee y ningún elemento repite atributo.
+/// Every XML part parses and no element repeats an attribute.
 pub fn bien_formado(b: &[u8]) {
     let mut q = ooxml::Paquete::de_bytes(b.to_vec()).unwrap();
     let nombres: Vec<String> = q.nombres().map(String::from).collect();
@@ -90,7 +90,7 @@ fn odt_a_docx_lo_habitual() {
     for s in ["uno", "uno.a", "dos", "tres", "otra vez uno", "cab", "alta", "c3b", "Página apaisada", "en columnas", "dentro del cuadro"] {
         assert!(t.iter().any(|x| x == s), "falta {s}: {t:?}");
     }
-    // Dos páginas distintas y una sección en columnas.
+    // Two different pages and a section in columns.
     assert!(d.secciones.len() >= 3, "{}", d.secciones.len());
     let s0 = &d.secciones[0];
     assert!((s0.ancho - 595.3).abs() < 1., "{}", s0.ancho);
@@ -99,7 +99,7 @@ fn odt_a_docx_lo_habitual() {
     assert_eq!(ap.num_inicial, Some(5));
     assert!(d.secciones.iter().any(|s| s.columnas == 2));
     assert_eq!(d.notas.len(), 1);
-    // Formato de carácter.
+    // Character formatting.
     let mut negrita = false;
     let mut sup = false;
     let mut enlace = false;
@@ -121,7 +121,7 @@ fn odt_a_docx_lo_habitual() {
         });
     }
     assert!(negrita && sup && enlace, "{negrita} {sup} {enlace}");
-    // Listas: numeración que sigue y que vuelve a empezar.
+    // Lists: numbering that continues and that starts over.
     let mut marcas = vec![];
     for s in &d.secciones {
         documento::parrafos(&s.bloques, &mut |p| {
@@ -133,7 +133,7 @@ fn odt_a_docx_lo_habitual() {
     let m = |t: &str| marcas.iter().find(|x| x.0 == t).map(|x| x.1.clone()).unwrap_or_default();
     assert_eq!((m("uno"), m("dos"), m("tres"), m("otra vez uno")), ("1.".into(), "2.".into(), "3.".into(), "1.".into()), "{marcas:?}");
     assert_eq!(m("uno.a"), "◦");
-    // Tabla con combinadas y cabecera.
+    // Table with merged cells and a header.
     let tabla = d.secciones.iter().flat_map(|s| &s.bloques).find_map(|b| if let B::Tabla(t) = b { Some(t) } else { None }).unwrap();
     assert_eq!(tabla.filas.len(), 3);
     assert!(tabla.filas[0].cabecera);
@@ -141,7 +141,7 @@ fn odt_a_docx_lo_habitual() {
     assert!(tabla.filas[0].celdas[0].fondo.is_some());
     assert_eq!(tabla.rejilla.len(), 3);
     assert!((tabla.rejilla[0] - 113.4).abs() < 1.);
-    // Imágenes: una en línea y otra anclada.
+    // Images: one inline and one anchored.
     let mut objetos = vec![];
     for s in &d.secciones {
         documento::parrafos(&s.bloques, &mut |p| {
@@ -164,11 +164,11 @@ fn ida_y_vuelta_odt_docx_odt() {
     bien_formado(&odt2);
     let vuelta = odt_leer::leer(&odt2).unwrap();
     assert_eq!(original.textos(), vuelta.textos());
-    // Y otra vez: estable.
+    // And again: stable.
     let docx2 = a_docx(&odt2).unwrap().bytes;
     let d = abrir_docx(&docx2);
     assert_eq!(textos_doc(&d), textos_doc(&abrir_docx(&docx)));
-    // El formato básico sobrevive.
+    // Basic formatting survives.
     let busca = |doc: &modelo::Doc, que: &str| -> Option<modelo::PropC> {
         let mut r = None;
         for s in &doc.secciones {
@@ -196,7 +196,7 @@ fn ida_y_vuelta_odt_docx_odt() {
 
 #[test]
 fn docx_a_odt_y_vuelta() {
-    // Un documento de Word hecho por el editor propio.
+    // A Word document made by our own editor.
     let mut e = documento::edicion::Editor::en_blanco();
     let s = e.inicio();
     let s = e.escribir((s, s), "Primero  con dos espacios\tY tab", &[]).unwrap();
@@ -244,13 +244,13 @@ fn entradas_rotas_no_tumban() {
         assert!(a_docx(b).is_err());
         assert!(de_docx(b).is_err());
     }
-    // Profundidad excesiva y repeticiones enormes.
+    // Excessive depth and huge repetitions.
     let hondo = format!("<text:p>{}x{}</text:p>", "<text:span>".repeat(300), "</text:span>".repeat(300));
     assert!(a_docx(&odt("", "", &hondo, MAESTRAS)).is_err());
     let enorme = r#"<table:table><table:table-column table:number-columns-repeated="1000000000"/><table:table-row table:number-rows-repeated="1000000000"><table:table-cell table:number-columns-repeated="1000000000"/></table:table-row></table:table>"#;
     let c = a_docx(&odt("", "", enorme, MAESTRAS));
     assert!(c.is_ok());
-    // Cortes en cualquier punto del archivo.
+    // Truncations at any point of the file.
     let bueno = rico();
     for n in (0..bueno.len()).step_by(997) {
         let _ = a_docx(&bueno[..n]);
@@ -276,7 +276,7 @@ fn tabulaciones_desde_el_margen() {
         d.secciones.iter().flat_map(|s| &s.bloques).filter_map(|b| if let modelo::Bloque::P(p) = b { p.pp.tabs.clone() } else { None }).flatten().map(|t| t.pos).collect()
     };
     let a = tab(&odt_leer::leer(&o).unwrap());
-    // 2 cm de tabulación más 1 cm de sangría del párrafo.
+    // 2 cm of tab plus 1 cm of paragraph indent.
     assert!(a.iter().any(|p| (p - 85.04).abs() < 0.1), "{a:?}");
     let vuelta = odt_leer::leer(&de_docx(&docx).unwrap().bytes).unwrap();
     let b = tab(&vuelta);
@@ -302,7 +302,7 @@ fn textos_iguales_en_la_vuelta() {
 
 #[test]
 fn campo_tras_texto_igual() {
-    // Como escribe LibreOffice los números de página en DOCX.
+    // How LibreOffice writes page numbers in DOCX.
     let pie = r#"<w:p><w:r><w:t xml:space="preserve">Página </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
     let mut e = documento::edicion::Editor::en_blanco();
     let _ = e.inicio();
