@@ -1,0 +1,19 @@
+# cargo-deny: dependencias con fallos de seguridad conocidos, licencias y orígenes.
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+# Compatibles con la MPL-2.0 del proyecto.
+allow = ["MIT", "Apache-2.0", "MPL-2.0", "Zlib", "Unicode-3.0", "ISC", "BSD-3-Clause", "BSD-2-Clause"]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+# Solo crates.io: nada de dependencias sacadas de repositorios git sueltos.
+unknown-registry = "deny"
+unknown-git = "deny"

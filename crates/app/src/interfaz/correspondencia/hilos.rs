@@ -38,13 +38,11 @@ pub(super) fn cargar(ruta: &Path, hoja: Option<&str>) -> Result<Cargado, String>
     let libro = if matches!(ext.as_str(), "csv" | "tsv" | "txt") {
         ::hoja::csv::abrir(ruta).map_err(e)?
     } else {
-        let b = std::fs::read(ruta).map_err(|x| format!("No se puede leer {}: {x}", nombre(ruta)))?;
-        let b = match odf::tipo(&b) {
-            Some(odf::Tipo::Hoja) => odf::hojas::a_xlsx(&b)?.bytes,
-            Some(_) => return Err("Ese archivo no es una hoja de cálculo".into()),
-            None => b,
-        };
-        let mut q = ooxml::Paquete::de_bytes(b).map_err(e)?;
+        // ODS goes through the same in-memory translation as opening it.
+        if crate::formatos::odf(ruta).is_some_and(|t| t != odf::Tipo::Hoja) {
+            return Err("Ese archivo no es una hoja de cálculo".into());
+        }
+        let mut q = crate::formatos::paquete(ruta).map_err(|x| format!("No se puede leer {}: {}", nombre(ruta), x.trim_start_matches(crate::formatos::AJENA)))?.0;
         if !q.existe("xl/workbook.xml") {
             return Err("Ese archivo no es una hoja de cálculo".into());
         }

@@ -31,7 +31,7 @@ fn panel_previa_y_generar() {
     }
     b.pintar();
     // Menu, then the panel without data.
-    b.accion(c(Oc::Menu));
+    b.accion(Accion::Orto(ortografia::Oo::Herramientas));
     assert_eq!(b.accion(c(Oc::Abrir)), None);
     let id = b.app.pestanas[0].id;
     assert_eq!(b.accion(c(Oc::Elegir)), Some(Orden2::Combinar(Pide { id, que: Que::Datos, nombre: String::new(), carpeta: None })));
@@ -103,7 +103,7 @@ fn panel_previa_y_generar() {
     let mut b2 = Banco::nuevo();
     b2.app.abrir(doc.clone());
     b2.esperar();
-    b2.accion(c(Oc::Menu));
+    b2.accion(Accion::Orto(ortografia::Oo::Herramientas));
     assert_eq!(b2.accion(c(Oc::Abrir)), None);
     b2.esperar();
     assert_eq!(b2.app.combinar.as_ref().unwrap().elegidos.len(), 3);
@@ -111,7 +111,7 @@ fn panel_previa_y_generar() {
     let mut b3 = Banco::nuevo();
     b3.app.abrir(doc);
     b3.esperar();
-    b3.accion(c(Oc::Menu));
+    b3.accion(Accion::Orto(ortografia::Oo::Herramientas));
     assert!(matches!(b3.accion(c(Oc::Abrir)), Some(Orden2::Combinar(Pide { que: Que::Datos, carpeta: Some(_), .. }))));
     assert!(b3.app.combinar.as_ref().unwrap().nota.as_ref().unwrap().contains("gente.csv"));
     let _ = std::fs::remove_dir_all(dir);

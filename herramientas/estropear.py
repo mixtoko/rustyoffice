@@ -50,7 +50,7 @@ def uno(i):
         x=subprocess.run([B,*o],capture_output=True,text=True,timeout=20,preexec_fn=lim)
         e=x.stderr
         m=re.search(r"panicked at ([^\n]+)\n([^\n]*)",e)
-        res=('PANICO '+m[1]+' '+m[2][:90]) if m else ('error' if x.returncode==1 and e.startswith('oficina: ') and os.environ.get('PDF') else f'SALIDA {x.returncode} {e[-200:]}' if x.returncode else ('error' if 'error:' in x.stdout else 'ok'))
+        res=('PANICO '+m[1]+' '+m[2][:90]) if m else ('error' if x.returncode==1 and e.startswith('rustyoffice: ') and os.environ.get('PDF') else f'SALIDA {x.returncode} {e[-200:]}' if x.returncode else ('error' if 'error:' in x.stdout else 'ok'))
     except subprocess.TimeoutExpired: res='COLGADO'
     if os.path.exists(f'{D}/{i}.png'): os.unlink(f'{D}/{i}.png')
     if res in('ok','error'): os.unlink(q)

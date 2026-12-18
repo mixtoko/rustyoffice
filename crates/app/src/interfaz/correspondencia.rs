@@ -12,8 +12,6 @@ const FILA: f32 = 22.;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Oc {
     Nada,
-    /// Tools menu.
-    Menu,
     Abrir,
     Cerrar,
     Elegir,
@@ -130,40 +128,42 @@ fn nombre(p: &Path) -> String {
 }
 
 impl App {
-    fn panel_aqui(&self) -> bool {
+    fn combinar_aqui(&self) -> bool {
         let Some(p) = &self.combinar else { return false };
         self.pestanas.get(self.actual).is_some_and(|x| x.id == p.pestana && matches!(&x.vista, Vista::Word(v) if v.laminas.is_none()))
     }
     /// Width the panel takes to the right of the document.
     pub(super) fn ancho_correspondencia(&self, aw: f32) -> f32 {
-        if self.panel_aqui() { ANCHO.min(aw * 0.45).floor() } else { 0. }
+        if self.combinar_aqui() { ANCHO.min(aw * 0.45).floor() } else { 0. }
     }
     /// Something is being read or generated.
     pub(super) fn combinando(&self) -> bool {
         self.combinar.as_ref().is_some_and(|p| p.cargando || p.trabajo.is_some())
     }
-    fn vista_word_de(&mut self, id: u64) -> Option<&mut VistaWord> {
+    fn vista_de_combinar(&mut self, id: u64) -> Option<&mut VistaWord> {
         match self.pestanas.iter_mut().find(|p| p.id == id).map(|p| &mut p.vista) {
             Some(Vista::Word(v)) => Some(v),
             _ => None,
         }
     }
-    fn nota_panel(&mut self, s: impl Into<String>) {
+    fn nota_combinar(&mut self, s: impl Into<String>) {
         if let Some(p) = &mut self.combinar {
             p.nota = Some(s.into());
         }
     }
 
+    /// Entry in the Tools menu, for text documents only.
+    pub(super) fn opciones_correspondencia(&self, marca: &dyn Fn(bool, &str) -> String) -> Vec<barra::Opcion> {
+        if !matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none()) {
+            return vec![];
+        }
+        vec![raya(), op(marca(self.combinar_aqui(), "Combinar correspondencia…"), "", Accion::Correspondencia(Oc::Abrir))]
+    }
     pub(super) fn orden_combinar(&mut self, o: Oc) -> Option<Orden2> {
         match o {
             Oc::Nada => {}
-            Oc::Menu => {
-                let c = self.zonas.iter().find(|z| z.1 == Accion::Correspondencia(Oc::Menu)).map(|z| z.0).unwrap_or([self.pos_menu.0, self.pos_menu.1, 0., 0.]);
-                self.pos_menu = (c[0], c[1] + c[3] + 1.);
-                self.abrir_menu(self.pos_menu.0, self.pos_menu.1, vec![op("Combinar correspondencia…", "", Accion::Correspondencia(Oc::Abrir))]);
-            }
-            Oc::Abrir => return self.abrir_panel(),
-            Oc::Cerrar => self.cerrar_panel(),
+            Oc::Abrir => return self.abrir_combinar(),
+            Oc::Cerrar => self.cerrar_combinar(),
             Oc::Elegir => {
                 let id = self.combinar.as_ref()?.pestana;
                 let carpeta = self.combinar.as_ref()?.origen.as_ref().and_then(|o| o.ruta.parent().map(Path::to_path_buf));
@@ -176,7 +176,7 @@ impl App {
                 let i = p.hojas.iter().position(|h| Some(h) == o.hoja.as_ref()).unwrap_or(0) as i32;
                 if n > 1 {
                     let h = p.hojas[(i + d as i32).rem_euclid(n) as usize].clone();
-                    self.cargar_datos(o.ruta, Some(h));
+                    self.cargar_combinar(o.ruta, Some(h));
                 }
             }
             Oc::Insertar(i) => {
@@ -216,14 +216,14 @@ impl App {
             }
             Oc::Previa => {
                 let id = self.combinar.as_ref()?.pestana;
-                if self.vista_word_de(id)?.fila_previa().is_some() {
-                    self.vista_word_de(id)?.salir_previa();
+                if self.vista_de_combinar(id)?.fila_previa().is_some() {
+                    self.vista_de_combinar(id)?.salir_previa();
                 } else {
                     if let Err(e) = self.preparar_word() {
-                        self.nota_panel(e);
+                        self.nota_combinar(e);
                         return None;
                     }
-                    self.ver_registro();
+                    self.ver_registro_combinar();
                 }
             }
             Oc::Registro(d) => {
@@ -240,7 +240,7 @@ impl App {
                 }
                 self.al_cambiar_registros();
             }
-            Oc::Generar(q) => return self.pedir_generar(q),
+            Oc::Generar(q) => return self.pedir_combinar(q),
             Oc::Cancelar => {
                 if let Some(t) = self.combinar.as_ref().and_then(|p| p.trabajo.as_ref()) {
                     t.parar.store(true, Relaxed);
@@ -249,7 +249,7 @@ impl App {
         }
         None
     }
-    fn abrir_panel(&mut self) -> Option<Orden2> {
+    fn abrir_combinar(&mut self) -> Option<Orden2> {
         if !matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none()) {
             self.anotar("Combinar correspondencia es para documentos de texto");
             return None;
@@ -262,32 +262,32 @@ impl App {
         if self.combinar.as_ref().is_some_and(|p| p.pestana == id) {
             return None;
         }
-        self.cerrar_panel();
-        let origen = self.vista_word_de(id)?.origen_combinar();
+        self.cerrar_combinar();
+        let origen = self.vista_de_combinar(id)?.origen_combinar();
         self.combinar = Some(Box::new(Panel::nuevo(id)));
         let o = origen?;
         if o.ruta.is_file() {
-            self.cargar_datos(o.ruta, o.hoja);
+            self.cargar_combinar(o.ruta, o.hoja);
             return None;
         }
         // The document was linked to data that is gone: ask for it again.
-        self.nota_panel(format!("No se encuentra {}: elige dónde están los datos", nombre(&o.ruta)));
+        self.nota_combinar(format!("No se encuentra {}: elige dónde están los datos", nombre(&o.ruta)));
         let carpeta = o.ruta.parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
         Some(Orden2::Combinar(Pide { id, que: Que::Datos, nombre: String::new(), carpeta }))
     }
-    fn cerrar_panel(&mut self) {
+    fn cerrar_combinar(&mut self) {
         let Some(p) = self.combinar.take() else { return };
         if let Some(t) = &p.trabajo {
             t.parar.store(true, Relaxed);
         }
-        if let Some(v) = self.vista_word_de(p.pestana) {
+        if let Some(v) = self.vista_de_combinar(p.pestana) {
             v.salir_previa();
         }
         if self.foco == Some(Cual::Combinar) {
             self.foco = None;
         }
     }
-    fn cargar_datos(&mut self, ruta: PathBuf, hoja: Option<String>) {
+    fn cargar_combinar(&mut self, ruta: PathBuf, hoja: Option<String>) {
         let em = self.emisor.clone();
         let Some(p) = &mut self.combinar else { return };
         p.num += 1;
@@ -304,11 +304,11 @@ impl App {
     /// After the chosen records change, the preview stays on one of them.
     fn al_cambiar_registros(&mut self) {
         let Some(id) = self.combinar.as_ref().map(|p| p.pestana) else { return };
-        if self.vista_word_de(id).is_some_and(|v| v.fila_previa().is_some()) {
-            self.ver_registro();
+        if self.vista_de_combinar(id).is_some_and(|v| v.fila_previa().is_some()) {
+            self.ver_registro_combinar();
         }
     }
-    fn ver_registro(&mut self) {
+    fn ver_registro_combinar(&mut self) {
         let Some(p) = &self.combinar else { return };
         let (id, d) = (p.pestana, p.datos.clone());
         let fila = p.elegidos.get(p.registro).map(|f| *f as usize);
@@ -321,20 +321,20 @@ impl App {
             (_, None) => Err("No hay registros elegidos".to_string()),
         };
         if let Err(e) = r {
-            self.nota_panel(e);
+            self.nota_combinar(e);
         }
     }
-    fn pedir_generar(&mut self, q: Que) -> Option<Orden2> {
+    fn pedir_combinar(&mut self, q: Que) -> Option<Orden2> {
         let p = self.combinar.as_ref()?;
         if p.trabajo.is_some() {
             return None;
         }
         if p.datos.is_none() {
-            self.nota_panel("Primero elige los datos");
+            self.nota_combinar("Primero elige los datos");
             return None;
         }
         if p.elegidos.is_empty() {
-            self.nota_panel("No hay registros elegidos");
+            self.nota_combinar("No hay registros elegidos");
             return None;
         }
         let id = p.pestana;
@@ -343,25 +343,25 @@ impl App {
         let carpeta = t.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
         match q {
             Que::Documento => {
-                self.generar(q, None);
+                self.generar_combinar(q, None);
                 None
             }
             Que::Pdf | Que::Carpeta => Some(Orden2::Combinar(Pide { id, que: q, nombre: format!("{base} combinado.pdf"), carpeta })),
             Que::Datos => None,
         }
     }
-    fn generar(&mut self, q: Que, ruta: Option<PathBuf>) {
+    fn generar_combinar(&mut self, q: Que, ruta: Option<PathBuf>) {
         let Some(p) = &self.combinar else { return };
         let (id, d, filas, campo) = (p.pestana, p.datos.clone(), p.elegidos.iter().map(|f| *f as usize).collect::<Vec<_>>(), p.nombre_campo);
         let Some(d) = d else { return };
         let titulo = self.pestanas.iter().find(|x| x.id == id).map(|x| x.titulo.rsplit_once('.').map_or(x.titulo.clone(), |t| t.0.to_string())).unwrap_or_default();
-        let plantilla = match self.vista_word_de(id).map(|v| v.plantilla_combinar()) {
+        let plantilla = match self.vista_de_combinar(id).map(|v| v.plantilla_combinar()) {
             Some(Ok(x)) => x,
-            Some(Err(e)) => return self.nota_panel(format!("No se puede combinar: {e}")),
+            Some(Err(e)) => return self.nota_combinar(format!("No se puede combinar: {e}")),
             None => return,
         };
         if plantilla.campos.is_empty() {
-            self.nota_panel("Aviso: el documento no tiene campos, todas las copias serán iguales");
+            self.nota_combinar("Aviso: el documento no tiene campos, todas las copias serán iguales");
         }
         let destino = match (q, ruta) {
             (Que::Documento, _) => hilos::Destino::Documento,
@@ -396,14 +396,14 @@ impl App {
                         p.origen = Some(c.origen.clone());
                         p.refiltrar();
                         // Linked like Word does: reopening it finds the data again.
-                        let v = self.vista_word_de(pestana)?;
+                        let v = self.vista_de_combinar(pestana)?;
                         let previa = v.fila_previa().is_some();
                         v.salir_previa();
                         if let Err(e) = v.poner_origen_combinar(Some(&c.origen)) {
-                            self.nota_panel(format!("No se ha podido enlazar: {e}"));
+                            self.nota_combinar(format!("No se ha podido enlazar: {e}"));
                         }
                         if previa {
-                            self.ver_registro();
+                            self.ver_registro_combinar();
                         }
                     }
                     Err(e) => p.nota = Some(e),
@@ -414,8 +414,8 @@ impl App {
                     return None;
                 }
                 match q {
-                    Que::Datos => self.cargar_datos(ruta, None),
-                    q => self.generar(q, Some(ruta)),
+                    Que::Datos => self.cargar_combinar(ruta, None),
+                    q => self.generar_combinar(q, Some(ruta)),
                 }
             }
             Mensaje::Avance(id, n, total) => {
@@ -433,12 +433,12 @@ impl App {
                         self.anadir_nueva(format!("Combinado {k}"), Vista::Word(Box::new(v)));
                         let s = if n == 1 { "1 copia".to_string() } else { format!("{n} copias") };
                         self.anotar(format!("Documento combinado con {s}: guárdalo donde quieras"));
-                        self.nota_panel(format!("Hecho: «Combinado {k}», {s}"));
+                        self.nota_combinar(format!("Hecho: «Combinado {k}», {s}"));
                     }
-                    Ok(hilos::Hecho::Pdf(r, n)) => self.nota_panel(format!("PDF de {n} páginas guardado en {}", nombre(&r))),
-                    Ok(hilos::Hecho::Carpeta(d, n)) => self.nota_panel(format!("{n} PDF guardados en {}", nombre(&d))),
-                    Err(e) if e == "cancelado" => self.nota_panel("Cancelado"),
-                    Err(e) => self.nota_panel(format!("No se ha podido {}: {e}", if que == Some(Que::Documento) { "combinar" } else { "hacer el PDF" })),
+                    Ok(hilos::Hecho::Pdf(r, n)) => self.nota_combinar(format!("PDF de {n} páginas guardado en {}", nombre(&r))),
+                    Ok(hilos::Hecho::Carpeta(d, n)) => self.nota_combinar(format!("{n} PDF guardados en {}", nombre(&d))),
+                    Err(e) if e == "cancelado" => self.nota_combinar("Cancelado"),
+                    Err(e) => self.nota_combinar(format!("No se ha podido {}: {e}", if que == Some(Que::Documento) { "combinar" } else { "hacer el PDF" })),
                 }
             }
         }
@@ -479,7 +479,7 @@ impl App {
     /// The wheel over the panel scrolls its list, not the document.
     pub(super) fn rodar_combinar(&mut self, dy: f64) -> bool {
         let (x, y) = self.raton;
-        if !self.panel_aqui() {
+        if !self.combinar_aqui() {
             return false;
         }
         let borde = self.contenido[0] + self.contenido[2] + ANCHO_DESP;
@@ -507,7 +507,7 @@ impl App {
         let (n_pasan, n_elegidos, registro, desde) = (p.pasan.len(), p.elegidos.len(), p.registro, p.desde);
         let trabajo = p.trabajo.as_ref().map(|t| (t.hechos, t.total, t.que));
         let (filtro_campo, nombre_campo) = (p.filtro_campo, p.nombre_campo);
-        let previa = self.vista_word_de(self.combinar.as_ref().map_or(0, |p| p.pestana)).and_then(|v| v.fila_previa());
+        let previa = self.vista_de_combinar(self.combinar.as_ref().map_or(0, |p| p.pestana)).and_then(|v| v.fila_previa());
         let fila_vista = self.combinar.as_ref().and_then(|p| p.elegidos.get(registro)).copied();
 
         o.push(Orden::Rect { x: x0, y: y0, w, h: alto, color: t.barra });
@@ -547,7 +547,7 @@ impl App {
         self.recortado(o, &estado, xi, y + 9., wi, 13., t.tenue);
         y += 22.;
         let Some(d) = datos.filter(|_| !cargando) else {
-            self.pie_panel(o, nota, xi, wi, y0 + alto, t);
+            self.pie_combinar(o, nota, xi, wi, y0 + alto, t);
             return;
         };
         // Fields: clicking one inserts it at the cursor.
@@ -681,9 +681,9 @@ impl App {
             let s = if h >= total { "Componiendo las páginas…".to_string() } else { format!("{h} de {total}") };
             self.recortado(o, &s, xi, y + 22., wi - bw, 12., t.tenue);
         }
-        self.pie_panel(o, nota, xi, wi, y0 + alto, t);
+        self.pie_combinar(o, nota, xi, wi, y0 + alto, t);
     }
-    fn pie_panel(&mut self, o: &mut Vec<Orden>, nota: Option<String>, xi: f32, wi: f32, abajo: f32, t: &Tema) {
+    fn pie_combinar(&mut self, o: &mut Vec<Orden>, nota: Option<String>, xi: f32, wi: f32, abajo: f32, t: &Tema) {
         if let Some(n) = nota {
             self.recortado(o, &n, xi, abajo - 12., wi, 13., t.texto);
         }
