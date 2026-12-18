@@ -156,6 +156,7 @@ impl Rtf<'_> {
                 Cont::SaltoColumna if !en_tabla => self.o.push_str("\\column "),
                 Cont::NumPagina => self.o.push_str("{\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}"),
                 Cont::NumPaginas => self.o.push_str("{\\field{\\*\\fldinst NUMPAGES}{\\fldrslt 1}}"),
+                Cont::Field(f) => self.trozo(&t.prop, &f.value(&self.d.field_data, crate::idioma::nombre(t.prop.idioma).as_deref().unwrap_or("es-ES"))),
                 // Notes inside notes or too deep are left out.
                 Cont::Nota(i) if nivel == 0 => {
                     if let Some(n) = self.d.notas.get(*i) {

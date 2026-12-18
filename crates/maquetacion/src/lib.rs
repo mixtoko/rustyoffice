@@ -1,5 +1,6 @@
 //! Splits a Word document into pages. Measurements in points.
 mod formula;
+mod hyphenation;
 mod paginas;
 mod parrafo;
 mod tabla;
@@ -267,3 +268,5 @@ pub fn vistazo(d: &Documento, f: &mut Fuentes, desde: usize, n: usize, h: &Hitos
 mod pruebas;
 #[cfg(test)]
 mod pruebas_maqueta;
+#[cfg(test)]
+mod tests_typography;

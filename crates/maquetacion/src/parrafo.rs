@@ -17,6 +17,8 @@ pub(crate) enum Tipo {
     SaltoColumna,
     /// No size: it only carries the note or the floating object.
     Ancla,
+    /// The hyphen of a word split by hyphenation: drawn only if it ends the line.
+    Guion(Arc<Forma>),
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Atomo {
@@ -45,9 +47,11 @@ pub(crate) struct Linea {
     pub notas: Vec<usize>,
     pub salto: Option<Salto>,
     pub flotantes: Vec<Arc<Objeto>>,
+    /// Baseline, from the top of the line.
+    pub base: f32,
 }
 
-fn espaciar(f: &Arc<Forma>, e: f32) -> Arc<Forma> {
+pub(crate) fn espaciar(f: &Arc<Forma>, e: f32) -> Arc<Forma> {
     if e == 0. {
         return f.clone();
     }
@@ -270,6 +274,10 @@ impl Motor<'_> {
                     let c = cara(self);
                     v.push(crate::formula::atomo(self, e, &t.prop, c));
                 }
+                Cont::Field(c) => {
+                    let s = c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.idioma));
+                    self.texto(&s, &t.prop, sale, &mut v)
+                }
             }
             for a in &mut v[desde..] {
                 if sale.fijo {
@@ -362,10 +370,33 @@ impl Motor<'_> {
                     tras_tab = j;
                     continue;
                 }
+                Tipo::Guion(_) => {
+                    // Left by an earlier layout: it only counts if the line ends here.
+                    pos.push(x);
+                    j += 1;
+                    if v.get(j).is_some_and(|n| x + n.ancho <= der + 0.05) {
+                        corte = Some(j);
+                        continue;
+                    }
+                    x += v[j - 1].ancho;
+                    break;
+                }
                 _ => {}
             }
             let colgado = matches!(a.tipo, Tipo::Espacio(_));
             if x + a.ancho > der + 0.05 && !colgado && a.ancho > 0. {
+                // The word that starts here does not fit: part of it, with a hyphen.
+                if (corte == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation {
+                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], der - x) {
+                        pos.push(x);
+                        pos.push(x + m.ancho);
+                        v[j] = m;
+                        v.insert(j + 1, g);
+                        v.insert(j + 2, n);
+                        j += 2;
+                        break;
+                    }
+                }
                 if let Some(c) = corte.filter(|c| *c > i) {
                     j = c;
                     pos.truncate(c - i);
@@ -464,7 +495,7 @@ impl Motor<'_> {
             }
             _ => altura(&pr.interlinea, asc, desc),
         };
-        let mut l = Linea { alto, salto, ..Default::default() };
+        let mut l = Linea { alto, salto, base, ..Default::default() };
         let mut corre = mueve;
         let mut cambiada = false;
         let nada = {
@@ -476,6 +507,9 @@ impl Motor<'_> {
             let mut w = a.ancho;
             if matches!(a.tipo, Tipo::Tab) {
                 w = pos.get(k + 1).map_or(0., |s| s - pos[k]);
+            }
+            if matches!(a.tipo, Tipo::Guion(_)) && k + 1 < at.len() {
+                w = 0.;
             }
             if extra > 0. && k < util && k + i >= tras_tab && matches!(a.tipo, Tipo::Espacio(_)) {
                 w += extra;
@@ -519,6 +553,12 @@ impl Motor<'_> {
                     vacio(&mut l, 0., Tras::Nada);
                 }
                 Tipo::Tab => vacio(&mut l, w, Tras::Tab),
+                Tipo::Guion(f) => {
+                    if k + 1 == at.len() {
+                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo)));
+                        l.d.ord.push(Orden::Texto { x, y: base - a.sube, tam: a.tam, color, forma: f.clone(), giro: 0. });
+                    }
+                }
                 Tipo::Ancla | Tipo::SaltoLinea | Tipo::SaltoPagina | Tipo::SaltoColumna => vacio(&mut l, 0., Tras::Nada),
             }
             if k >= util && util > 0 {

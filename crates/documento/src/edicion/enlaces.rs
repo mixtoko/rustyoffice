@@ -351,7 +351,7 @@ impl Editor {
         };
         self.meter_campo(sel, &instr, &res)
     }
-    fn meter_campo(&mut self, sel: Seleccion, instr: &str, res: &str) -> R<Seleccion> {
+    pub(super) fn meter_campo(&mut self, sel: Seleccion, instr: &str, res: &str) -> R<Seleccion> {
         self.paso(sel, false, |e| {
             let a = e.borrar_sel(sel)?;
             e.releer()?;

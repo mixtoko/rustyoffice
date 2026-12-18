@@ -318,9 +318,9 @@ fn encabezado_y_pie_nuevos() {
 }
 #[test]
 fn junto_a_un_campo_se_escribe_fuera() {
-    let campo = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
-    let uno = "<w:r><w:fldChar w:fldCharType=\"begin\"/><w:instrText> DATE </w:instrText><w:fldChar w:fldCharType=\"separate\"/><w:t>hoy</w:t><w:fldChar w:fldCharType=\"end\"/></w:r>";
-    let simple = "<w:fldSimple w:instr=\"DATE\"><w:r><w:t>hoy</w:t></w:r></w:fldSimple>";
+    let campo = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> SAVEDATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let uno = "<w:r><w:fldChar w:fldCharType=\"begin\"/><w:instrText> SAVEDATE </w:instrText><w:fldChar w:fldCharType=\"separate\"/><w:t>hoy</w:t><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let simple = "<w:fldSimple w:instr=\"SAVEDATE\"><w:r><w:t>hoy</w:t></w:r></w:fldSimple>";
     for (k, c) in [campo, uno, simple].iter().enumerate() {
         for (antes, tras) in [("", ""), ("<w:r><w:t>A</w:t></w:r>", "<w:r><w:t>B</w:t></w:r>"), ("<w:r><w:tab/></w:r>", "")] {
             for s in ["x", "x\ty"] {
