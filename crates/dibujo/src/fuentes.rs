@@ -1,8 +1,8 @@
 //! Búsqueda de fuentes y conversión de texto en glifos.
 #[cfg(not(all(unix, not(target_os = "macos"))))]
-use crate::catalogo::{self as fontconfig, Fontconfig, Pattern, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use crate::catalogo::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 #[cfg(all(unix, not(target_os = "macos")))]
-use fontconfig::{Fontconfig, Pattern, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use fontconfig::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -201,19 +201,28 @@ struct Candidata {
     indice: usize,
     familia: Option<String>,
 }
+/// Asks `sort_fonts` to drop fonts that add no coverage (see `candidatas`).
+#[cfg(all(unix, not(target_os = "macos")))]
+const RECORTAR: UnicodeCoverage = UnicodeCoverage::NoTrim;
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+const RECORTAR: UnicodeCoverage = UnicodeCoverage::Trim;
 /// System fonts sorted by closeness to sans-serif, as fontconfig gives them; computed once.
 fn candidatas(negrita: bool) -> &'static [Candidata] {
     static C: [OnceLock<Vec<Candidata>>; 2] = [OnceLock::new(), OnceLock::new()];
     C[negrita as usize].get_or_init(|| {
         let Some(fc) = fc() else { return vec![] };
-        let mut p = Pattern::new(fc);
-        p.add_string(FC_FAMILY, c"sans-serif");
-        p.add_integer(FC_WEIGHT, if negrita { 200 } else { 80 });
-        p.font_match();
-        let s = fontconfig::sort_fonts(&p, true);
+        let Ok(mut p) = Pattern::new(fc) else { return vec![] };
+        if p.add_string(FC_FAMILY, c"sans-serif").is_err() || p.add_integer(FC_WEIGHT, if negrita { 200 } else { 80 }).is_err() {
+            return vec![];
+        }
+        // sort_fonts does the substitutions fontconfig needs before sorting. The trimmed list
+        // (fonts that add coverage) is what we want, but fontconfig 0.11 passes the enum's
+        // discriminant as FcBool, so `NoTrim` (1) is the one that trims. `recorte_invertido`
+        // fails if a later release fixes that.
+        let Ok(s) = p.sort_fonts(RECORTAR) else { return vec![] };
         s.iter()
             .take(400)
-            .map(|m| Candidata { ruta: m.filename().map(String::from), indice: (m.face_index().unwrap_or(0) & 0xFFFF) as usize, familia: m.get_string(FC_FAMILY).map(String::from) })
+            .map(|m| Candidata { ruta: m.filename().ok().map(String::from), indice: (m.face_index().unwrap_or(0) & 0xFFFF) as usize, familia: m.get_string(FC_FAMILY).ok().map(String::from) })
             .collect()
     })
 }
@@ -251,14 +260,14 @@ impl Fuentes {
 
     fn sistema(&self, n: &str, b: bool, i: bool) -> Option<(Arc<Cara>, bool)> {
         let fc = fc()?;
-        let mut p = Pattern::new(fc);
-        p.add_string(FC_FAMILY, &CString::new(n).ok()?);
-        p.add_integer(FC_WEIGHT, if b { 200 } else { 80 });
-        p.add_integer(FC_SLANT, if i { 100 } else { 0 });
-        let m = p.font_match();
-        let fam = m.get_string(FC_FAMILY)?.to_string();
+        let mut p = Pattern::new(fc).ok()?;
+        p.add_string(FC_FAMILY, &CString::new(n).ok()?).ok()?;
+        p.add_integer(FC_WEIGHT, if b { 200 } else { 80 }).ok()?;
+        p.add_integer(FC_SLANT, if i { 100 } else { 0 }).ok()?;
+        let m = p.font_match().ok()?;
+        let fam = m.get_string(FC_FAMILY).ok()?.to_string();
         let exacta = fam.eq_ignore_ascii_case(n);
-        let cara = Cara::nueva(abrir(m.filename()?)?, (m.face_index().unwrap_or(0) & 0xFFFF) as usize, fam, b, i)?;
+        let cara = Cara::nueva(abrir(m.filename().ok()?)?, (m.face_index().unwrap_or(0) & 0xFFFF) as usize, fam, b, i)?;
         Some((Arc::new(cara), exacta))
     }
 
@@ -308,10 +317,10 @@ impl Fuentes {
         }
         // The family is checked before opening anything: a substitute is not wanted here.
         let igual = {
-            let mut p = Pattern::new(fc()?);
-            p.add_string(FC_FAMILY, &CString::new(nombre).ok()?);
-            let m = p.font_match();
-            let si = m.get_string(FC_FAMILY).is_some_and(|f| f.eq_ignore_ascii_case(nombre));
+            let mut p = Pattern::new(fc()?).ok()?;
+            p.add_string(FC_FAMILY, &CString::new(nombre).ok()?).ok()?;
+            let m = p.font_match().ok()?;
+            let si = m.get_string(FC_FAMILY).is_ok_and(|f| f.eq_ignore_ascii_case(nombre));
             si
         };
         if !igual {
@@ -562,4 +571,19 @@ mod pruebas {
         f.buscar("Fuente Que No Existe", false, true);
         assert_eq!(f.sustituidas.len(), 1);
     }
+    /// fontconfig 0.11 inverts `UnicodeCoverage` (see `candidatas`): the "NoTrim" list must be
+    /// the shorter one. If this fails, a fixed fontconfig is in use and `RECORTAR` must be `Trim`.
+    #[cfg(all(unix, not(target_os = "macos")))]
+    #[test]
+    fn recorte_invertido() {
+        let Some(fc) = super::fc() else { return };
+        let contar = |r| {
+            let mut p = super::Pattern::new(fc).unwrap();
+            p.add_string(super::FC_FAMILY, c"sans-serif").unwrap();
+            p.sort_fonts(r).map(|s| s.iter().count()).unwrap_or(0)
+        };
+        let (recortada, completa) = (contar(super::UnicodeCoverage::NoTrim), contar(super::UnicodeCoverage::Trim));
+        assert!(recortada <= completa, "NoTrim gave {recortada} fonts and Trim {completa}");
+    }
+
 }
