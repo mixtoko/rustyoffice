@@ -5,6 +5,8 @@ use dibujo::Fuentes;
 use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
 
+mod ecuacion;
+
 /// Lo necesario para editar. Existe desde que se pone el cursor.
 pub(super) struct Edita {
     pub(super) ed: Editor,

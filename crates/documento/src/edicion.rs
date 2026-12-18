@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 mod cambios;
 mod comentarios;
 mod enlaces;
+mod formulas;
 mod notas;
 mod parrafo;
 mod portapapeles;
