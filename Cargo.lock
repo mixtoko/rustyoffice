@@ -641,6 +641,7 @@ dependencies = [
  "flate2",
  "getrandom",
  "hmac",
+ "odf",
  "pbkdf2",
  "sha1",
  "sha2",

@@ -20,3 +20,6 @@ pbkdf2={version="0.13",default-features=false,features=["hmac"]}
 argon2={version="0.6",default-features=false,features=["alloc","zeroize"]}
 getrandom={version="0.4",default-features=false}
 zeroize={version="1",default-features=false,features=["alloc"]}
+[dev-dependencies]
+# The ODF writer of the suite, to check LibreOffice opens what RustyOffice encrypts.
+odf.workspace=true

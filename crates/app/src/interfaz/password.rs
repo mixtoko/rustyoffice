@@ -208,6 +208,17 @@ impl App {
         let k = self.password.pending.iter().position(|p| p.0 == id)?;
         Some(self.password.pending.remove(k).1)
     }
+    /// «Ver con LibreOffice» converts in the background through a file in the cache: a
+    /// protected document would leave a copy in the clear there, so it is not done.
+    pub(super) fn password_blocks_conversion(&mut self) -> bool {
+        let Some(p) = self.pestanas.get(self.actual) else { return false };
+        let locked = matches!(&p.vista, Vista::Error(e) if e == NEEDS_TEXT || e == crate::encrypted::WRONG_TEXT);
+        if !locked && !crate::encrypted::is_protected(&p.ruta) {
+            return false;
+        }
+        self.anotar("Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente");
+        true
+    }
     /// Saves the file again in place, without its password.
     fn remove_password(&mut self) -> Option<Orden2> {
         // Prepared for editing while the password is still known: it reads the file again.
@@ -339,6 +350,8 @@ mod tests {
         enter(&mut b);
         b.esperar();
         assert!(matches!(b.app.vista(), Some(Vista::Word(_))));
+        b.app.hacer(Accion::Libreoffice);
+        assert!(b.app.pestanas[0].nota.as_deref().is_some_and(|n| n.contains("LibreOffice")), "{:?}", b.app.pestanas[0].nota);
         b.app.hacer(Accion::Password(Op::Remove));
         let f = std::fs::read(&p).unwrap();
         assert!(f.starts_with(b"PK"), "{:?}", b.app.pestanas[0].nota);
