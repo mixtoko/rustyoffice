@@ -8,9 +8,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Page Format dialog per section (paper, orientation, margins, page numbering, vertical alignment), different odd and even headers, "Page X of Y", page borders, a line between columns and text watermarks.
 - Line spacing modes, keep lines together, page break before, a Tabs dialog with leaders, and numbering restart, continue or start at N.
 - Captions with SEQ fields and a table of figures.
+
+### RustyCalc
+- Sheet and workbook protection with passwords (Excel SHA-512 and LibreOffice SHA-256 hashes, never stored in clear) and per-sheet permissions.
+- Name Box and Manage Names; Standard Filter and top/bottom N filters; sheet printing scale, fit to pages, repeated columns and manual page breaks; images anchored to cells.
+
 ### RustyImpress
 - Editable masters and layouts (View > Master), slide backgrounds, theme colours and fonts, header and footer with date, slide number and footer text.
 - Emphasis animations, motion paths, animation start options, timed slide advance; export every slide as PNG.
+
+### Every app
+- Find and replace with regular expressions, whole words and match case, and Find All; File > Properties; special characters with search; hyperlinks in Impress and Draw (Ctrl+Alt+K everywhere).
+- RTF export from RustyWriter and SVG export of a slide; keyboard access to menus (F10, Alt+letter) and high contrast themes.
 
 ### Command line
 - English options and help: `--help`, `--version`, `--new`, `--templates`, `--component`; release builds report their full version.
