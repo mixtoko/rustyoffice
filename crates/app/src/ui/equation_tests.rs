@@ -3,7 +3,8 @@ use super::*;
 
 fn equations(b: &mut Bench) -> Vec<String> {
     let bytes = b.app.tabs[b.app.current].bytes().unwrap();
-    let p = std::env::temp_dir().join(format!("oficina-ec-{}-{:p}.docx", std::process::id(), &bytes));
+    let tmp = testdir::TempDir::new("equations");
+    let p = tmp.join("equations.docx");
     std::fs::write(&p, bytes).unwrap();
     let d = document::Document::open(&p).unwrap();
     std::fs::remove_file(p).unwrap();

@@ -2568,7 +2568,7 @@ mod tests {
         }
         pub fn open(&mut self, name: &str, data: &[u8]) {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
-            let p = std::env::temp_dir().join(format!("oficina-ui-{}-{}-{name}", std::process::id(), N.fetch_add(1, Relaxed)));
+            let p = testdir::shared_file(&format!("ui-{}-{name}", N.fetch_add(1, Relaxed)));
             std::fs::write(&p, data).unwrap();
             self.app.open(p.clone());
             self.wait();
@@ -2676,7 +2676,8 @@ mod tests {
     #[test]
     fn reload_and_search_in_another_thread() {
         let mut b = Bench::new();
-        let p = std::env::temp_dir().join(format!("oficina-ui-recarga-{}.csv", std::process::id()));
+        let tmp = testdir::TempDir::new("ui-reload");
+        let p = tmp.join("reload.csv");
         std::fs::write(&p, "viejo\n").unwrap();
         b.app.open(p.clone());
         b.wait();

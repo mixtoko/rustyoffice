@@ -248,7 +248,7 @@ fn dimension_line_tool() {
 fn export_the_selection_cropped() {
     let mut b = drawing();
     let (r1, _) = two_boxes(&mut b);
-    let d = std::env::temp_dir().join(format!("rustyoffice-draw-sel-{}", std::process::id()));
+    let d = testdir::TempDir::new("draw-selection");
     std::fs::create_dir_all(&d).unwrap();
     let id = b.app.tabs[0].id;
     // Nothing chosen: says so and asks nothing.
@@ -307,7 +307,8 @@ fn moving_snaps_to_other_shapes_with_guides() {
 #[test]
 fn svg_files_come_in_as_editable_shapes() {
     let mut b = drawing();
-    let r = std::env::temp_dir().join(format!("rustyoffice-draw-{}.svg", std::process::id()));
+    let tmp = testdir::TempDir::new("draw-svg");
+    let r = tmp.join("shapes.svg");
     std::fs::write(&r, br##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"><rect width="1000" height="1000" fill="#336699"/><circle cx="3500" cy="500" r="500" fill="none" stroke="red"/><text>t</text></svg>"##).unwrap();
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::Image(t)) = b.app.make(Action::Image) else { panic!("asks for a file") };

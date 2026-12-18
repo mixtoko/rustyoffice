@@ -5,7 +5,7 @@ use super::*;
 use std::time::{Duration, Instant};
 
 fn dir(n: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-imp-{}-{n}", std::process::id()));
+    let d = testdir::shared_file(&format!("print-{n}"));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -284,7 +284,8 @@ fn measure_export() {
 
         let outline = t.elapsed();
         let Some(WindowCommand::SaveAs { id, .. }) = key(&mut b, Key::Enter, false, None) else { panic!() };
-        let output = std::env::temp_dir().join(format!("oficina-medir-{}.pdf", std::process::id()));
+        let tmp = testdir::TempDir::new("print-measure");
+        let output = tmp.join("measure.pdf");
         let t = Instant::now();
         b.app.handle_event(Event::Save(id, Some(output.clone())));
         until(&mut b, |a| a.tabs[0].conversion.is_none());

@@ -551,7 +551,8 @@ mod tests {
 
     #[test]
     fn presentations_from_template_and_their_copy() {
-        let d = std::env::temp_dir().join(format!("oficina-ui-recup-laminas-{}", std::process::id()));
+        let tmp = testdir::TempDir::new("gallery-recovery");
+        let d = tmp.to_path_buf();
         let _ = std::fs::remove_dir_all(&d);
         let mut b = Bench::new();
         b.app.start_recovery_with(crate::recovery::Store::new(d.clone()));
@@ -581,7 +582,7 @@ mod tests {
 
     #[test]
     fn opening_a_template_creates_a_new_document() {
-        let d = std::env::temp_dir().join(format!("oficina-ui-plantilla-{}", std::process::id()));
+        let d = testdir::TempDir::new("gallery-template");
         std::fs::create_dir_all(&d).unwrap();
         let (pl, ext) = templates::to_template(templates::builtin(Sketch::Report, &Default::default()), "docx").unwrap();
         let r = d.join(format!("Mi informe.{ext}"));

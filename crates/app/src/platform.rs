@@ -92,7 +92,8 @@ mod tests {
     #[test]
     fn instance_round_trip() {
         use std::io::{Read, Write};
-        let s = std::env::temp_dir().join(format!("rustyoffice-plataforma-{}.sock", std::process::id()));
+        let tmp = testdir::TempDir::new("platform");
+        let s = tmp.join("test.sock");
         let _ = std::fs::remove_file(&s);
         let l = bind(&s).unwrap();
         let h = std::thread::spawn(move || {

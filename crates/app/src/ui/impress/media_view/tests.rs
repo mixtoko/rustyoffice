@@ -26,7 +26,8 @@ fn with_sound_at(target: &str) -> Vec<u8> {
 fn a_click_on_a_clip_in_the_show_plays_it() {
     let mut b = Bench::new();
     // The file stays while the test runs: the editor reads it again.
-    let p = std::env::temp_dir().join(format!("oficina-ui-{}-sonido.pptx", std::process::id()));
+    let tmp = testdir::TempDir::new("media-view");
+    let p = tmp.join("sound.pptx");
     std::fs::write(&p, with_sound()).unwrap();
     b.app.open(p.clone());
     b.wait();
