@@ -11,9 +11,11 @@ use std::time::{Duration, Instant};
 
 #[path = "show_effects.rs"]
 mod effects;
+#[path = "show_extra.rs"]
+mod extra;
+#[path = "transitions.rs"]
+mod transitions;
 
-/// Length of a shape effect.
-const EFFECT_MS: u32 = 500;
 /// The pointer hides after this long without moving.
 pub(super) const CURSOR_IDLE: Duration = Duration::from_secs(3);
 /// Right-click menu of the show, in logical pixels.
@@ -81,6 +83,10 @@ pub(super) struct SlideShow {
     /// Since when the current step is shown, and after how long it goes on by itself.
     arrival: Option<((usize, usize), Instant, Option<Duration>)>,
     change: bool,
+    /// Show position whose first effects already started by themselves.
+    auto_hecho: Option<usize>,
+    /// Preview, settings and rehearsal of the show.
+    extra: extra::ShowExtra,
 }
 struct Anim {
     k: usize,
@@ -207,11 +213,15 @@ impl App {
             size: (0., 0.),
             arrival: None,
             change: false,
+            auto_hecho: None,
+            extra: Default::default(),
         });
+        self.setup_show(from_here);
         Some(WindowCommand::Fullscreen(true))
     }
     pub(super) fn end_show(&mut self) -> Option<WindowCommand> {
         let p = self.show.take()?;
+        self.finish_rehearsal(&p);
         let i = *p.order.get(p.i.min(p.order.len() - 1))?;
         if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == p.tab).map(|p| &mut p.view) {
             let _ = v.go_to(i);
@@ -268,10 +278,12 @@ impl App {
                 p.click += 1;
                 let moving: Vec<Animation> = effects.iter().filter(|a| a.effect.emphasis() || matches!(a.effect, Effect::FlyIn(_) | Effect::Wipe(_) | Effect::Zoom)).copied().collect();
                 let fades = effects.iter().any(|a| a.effect == Effect::Fade);
-                // Paths and turns take longer; waits for the previous effect add up.
-                let len = if effects.iter().any(|a| matches!(a.effect, Effect::Rotate | Effect::MotionPath(..))) { EFFECT_MS * 3 } else { EFFECT_MS };
-                let t = Transition { kind: Kind::Fade, dir: Direction::Left, ms: len * effects::phases(&effects) };
-                p.step = (fades || !moving.is_empty()).then_some(Step { de: Some((k, click)), a: (k, click + 1), t, shapes: if moving.is_empty() { vec![] } else { effects }, maps: None });
+                // Each effect plays at its own delay and for its own length, as the file says.
+                let len = effects::len(&effects).max(1);
+                let together = effects.iter().all(|a| a.ini_ms == 0);
+                let t = Transition { kind: Kind::Fade, dir: Direction::Left, ms: len };
+                let solo_fundido = moving.is_empty() && together;
+                p.step = (fades || !solo_fundido).then_some(Step { de: Some((k, click)), a: (k, click + 1), t, shapes: if solo_fundido { vec![] } else { effects }, maps: None });
                 return None;
             }
             if d < 0 && click > 0 {
@@ -280,7 +292,11 @@ impl App {
             }
         }
         let p = self.show.as_ref()?;
-        let n = i as i64 + d as i64;
+        let mut n = i as i64 + d as i64;
+        // Looping: after the last slide comes the first again.
+        if d > 0 && p.extra.looping && n >= p.order.len() as i64 {
+            n = 0;
+        }
         // After the last one there is a black screen, and then the show exits.
         if n > p.order.len() as i64 {
             return self.end_show();
@@ -410,6 +426,9 @@ impl App {
             }
             return m.and_then(|m| self.show_cmd(m));
         }
+        if let Some(o) = self.media_click(x, y) {
+            return o;
+        }
         self.move_show(1)
     }
     pub(super) fn show_right_click(&mut self, x: f32, y: f32) {
@@ -448,7 +467,7 @@ impl App {
         let clock = p.with_console().then(|| p.console.next_tick(now));
         let cursor = (!self.show_cursor_hidden() && p.menu.is_none() && (p.separate || !p.console.visible)).then(|| p.moved_at + CURSOR_IDLE);
         let only = p.arrival.and_then(|(_, t, d)| Some(t + d?));
-        [clock, cursor, only].into_iter().flatten().min()
+        [clock, cursor, only, p.extra.next_tick()].into_iter().flatten().min()
     }
     /// The screens are to be swapped; asks once.
     pub(super) fn take_show_change(&mut self) -> bool {
@@ -494,10 +513,25 @@ impl App {
     }
     /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
     fn auto_advance(&mut self) {
+        self.rehearsal_tick();
         let Some(p) = self.show.as_ref() else { return };
         let (pos, k) = ((p.i, p.click), p.order.get(p.i).copied());
+        // The first effects of a slide can start by themselves when it comes in (once).
+        if let Some(k) = k.filter(|_| pos.1 == 0 && p.step.is_none() && p.auto_hecho != Some(pos.0)) {
+            self.show_steps(k);
+            let p = self.show.as_mut().expect("show");
+            p.auto_hecho = Some(pos.0);
+            if p.anim.as_ref().filter(|a| a.k == k).and_then(|a| a.steps.first()?.first()).is_some_and(|x| x.start != animation::Start::Click) {
+                self.move_show(1);
+                return;
+            }
+        }
+        let Some(p) = self.show.as_ref() else { return };
         if p.arrival.is_none_or(|l| l.0 != pos) {
-            let d = k.and_then(|k| self.show_view()?.editor.as_mut()?.advance(k)).map(|ms| Duration::from_millis(ms as u64));
+            let d = match self.show.as_ref().and_then(|p| p.extra.wait()) {
+                Some(d) => d,
+                None => k.and_then(|k| self.show_view()?.editor.as_mut()?.advance(k)).map(|ms| Duration::from_millis(ms as u64)),
+            };
             if let Some(p) = self.show.as_mut() {
                 p.arrival = Some((pos, Instant::now(), d));
             }
@@ -505,6 +539,9 @@ impl App {
         }
         let still = p.step.is_none() && p.screen.is_none() && p.menu.is_none();
         if still && p.arrival.is_some_and(|(_, t, d)| d.is_some_and(|d| t.elapsed() >= d)) {
+            if self.preview_over() {
+                return;
+            }
             self.move_show(1);
         }
     }
@@ -593,7 +630,7 @@ impl App {
         let s = (wf / pw).min(hf / ph);
         let (x0, y0) = (((wf - pw * s) / 2.).round(), ((hf - ph * s) / 2.).round());
         l.push_clip(x0, y0, pw * s, ph * s);
-        let n = effects::phases(shapes);
+        let n = t.ms;
         // Shapes emphasised in this click, drawn once with all their effects.
         let mut finished: Vec<u32> = vec![];
         for f in shapes {
@@ -686,6 +723,8 @@ impl App {
                 self.show_menu_box(&mut o, lx, ly, MENU_WIDTH, &list, mouse);
             }
         }
+        self.rehearsal_overlay(&mut o, th);
+        self.media_overlay(&mut o);
         if laser && mouse.0 >= 0. && menu.is_none() {
             let (x, y) = mouse;
             o.push(Command::Overlay { x: x - 9., y: y - 9., w: 18., h: 18., color: LASER, alpha: 0.25 });
@@ -796,6 +835,9 @@ impl App {
 
 /// One frame of the transition, with `k` from 0 to 1.
 pub(super) fn frame(l: &mut Canvas, m0: &Map, m1: &Map, t: &Transition, k: f32) {
+    if transitions::frame(l, m0, m1, t, k) {
+        return;
+    }
     let (w, h) = (m0.w as f32, m0.h as f32);
     // What comes in moves towards `dir`: it comes from the opposite side.
     let (ux, uy) = match t.dir {
@@ -834,6 +876,7 @@ pub(super) fn frame(l: &mut Canvas, m0: &Map, m1: &Map, t: &Transition, k: f32) 
             l.dump(0, 0, m1.w, m1.h, &m1.px);
             l.pop_clip();
         }
+        _ => {}
     }
 }
 

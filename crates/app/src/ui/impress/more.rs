@@ -14,6 +14,10 @@ pub(in crate::ui) enum Mode {
     Sorter,
     /// The masters and their layouts, edited like slides.
     Master,
+    /// Titles and main text of every slide as editable lines.
+    Outline,
+    /// The slide and its notes on a page.
+    NotesPage,
 }
 
 /// State of the features in this module, kept together so the view stays small.
@@ -41,6 +45,8 @@ pub(in crate::ui) struct Extra {
     pub background_image: bool,
     /// The next PNG export writes every slide.
     pub png_all: bool,
+    pub outline: super::outline::OutlineView,
+    pub media: super::media_view::MediaCache,
 }
 
 /// Largest zoom, over fit to window.
@@ -240,6 +246,8 @@ impl App {
                     op(mark(Mode::Normal, "Normal"), "", Action::Impress(Op::Mode(0))),
                     op(mark(Mode::Sorter, "Clasificador de diapositivas"), "", Action::Impress(Op::Mode(1))),
                     op(mark(Mode::Master, "Patrón de diapositivas"), "", Action::Impress(Op::Mode(2))),
+                    op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
+                    op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
                     rule(),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
                     op("Alejar", "Ctrl+−", Action::Zoom(-1)),
@@ -248,8 +256,8 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::Mode(m) => {
-                let mode = [Mode::Normal, Mode::Sorter, Mode::Master][m as usize % 3];
-                if mode == Mode::Master {
+                let mode = [Mode::Normal, Mode::Sorter, Mode::Master, Mode::Outline, Mode::NotesPage][m as usize % 5];
+                if matches!(mode, Mode::Master | Mode::Outline) {
                     if let Err(e) = self.prepare_slides() {
                         self.notify(e);
                         return true;
@@ -282,8 +290,10 @@ impl App {
         let ids = self.affected();
         let current: Vec<(u32, usize, bool)> = self.slides().map(|v| v.visible_effects().to_vec()).unwrap_or_default();
         let has = |s: bool| ids.first().and_then(|id| current.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
+        let panel = op("Panel de animación…", "", Action::Impress(Op::Extra(super::OpX::AnimationPane)));
         if ids.is_empty() {
-            self.notify("Elige antes una forma para animarla");
+            // Without a shape chosen there is only the list of the slide's effects.
+            self.menu_op(Op::AnimationMenu, vec![panel]);
             return;
         }
         let mut v: Vec<bar::Choice> = vec![];
@@ -298,6 +308,7 @@ impl App {
         } else {
             v.pop();
         }
+        v.extend([rule(), panel]);
         self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.

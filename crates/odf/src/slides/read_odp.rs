@@ -198,8 +198,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 l.transition = Some(t);
             }
         }
-        if pg.all_items("anim:par").any(|a| a.find("anim:animate").is_some() || a.find("anim:set").is_some() || a.find("anim:transitionFilter").is_some_and(|_| a.elems().count() > 1)) {
-            p.warnings.insert("las animaciones de los objetos no se conservan".into());
+        let (animaciones, approx) = super::animations::from_odp(pg, &|s| o.id(s));
+        l.animations = animaciones;
+        if approx {
+            p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
         let master_def = p.masters.get(master).cloned().unwrap_or_default();
         let mut shapes = vec![];
@@ -222,6 +224,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     if p.slides.is_empty() {
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
+    let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
+    p.show = super::show::from_odp(pres_el, &names);
     Ok(p)
 }
 
@@ -635,6 +639,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                         p.warnings.insert("los gráficos y objetos incrustados se convierten en imágenes".into());
                     }
                     let m = p.middle(&h);
+                    // A video or sound: LibreOffice's plugin next to its poster frame.
+                    if let Some(c) = e.child("draw:plugin").and_then(|x| x.attr("xlink:href")).and_then(|h| internal_part(h, &self.zip.borrow().names)) {
+                        let middle = p.middle(&c);
+                        f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext) });
+                    }
                     let clip = prop(&string, "style:graphic-properties", "fo:clip").and_then(|c| self.clip(c, &h)).unwrap_or([0.; 4]);
                     f.kind = Kind::Image { middle: m, clip };
                     if placeholder.is_none() {
