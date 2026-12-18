@@ -1,7 +1,7 @@
 name: Seguridad
 on:
   push:
-    branches: [main]
+    branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
   pull_request:
   schedule:
     - cron: '17 6 * * 1'

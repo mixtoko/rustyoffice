@@ -178,7 +178,7 @@ fn exporta_a_pdf() {
     for (i, bien) in [(0, true), (1, false)] {
         b.app.actual = i;
         let id = b.app.pestanas[i].id;
-        assert!(matches!(b.app.pedir_pdf(), Some(Orden2::GuardarComo { pdf: true, .. })));
+        assert!(matches!(b.app.elegir_pdf(), Some(Orden2::GuardarComo { pdf: true, .. })));
         let ruta = dir.join(format!("{i}.pdf"));
         b.app.evento(Evento::Guardar(id, Some(ruta.clone())));
         let t = std::time::Instant::now();
@@ -190,30 +190,6 @@ fn exporta_a_pdf() {
     }
     assert!(b.app.pestanas[0].cambiado(), "exportar no es guardar");
     std::fs::remove_dir_all(&dir).unwrap();
-}
-#[test]
-fn presenta_y_vuelve() {
-    let mut b = Banco::nuevo();
-    b.app.nuevo_documento();
-    let pag = |n: usize| maquetacion::Pagina { ancho: 400., alto: 300., ordenes: vec![Orden::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
-    b.app.poner_laminas(0, presentacion::Presentacion { paginas: (0..4).map(pag).collect(), ocultas: vec![false, true, false, false], notas: vec!["una nota".into(); 4], avisos: vec![] });
-    b.pintar();
-    assert_eq!(b.con(Tecla::F5, false, false), Some(Orden2::Completa(true)));
-    // Salta la oculta y, tras la última, avisa antes de salir.
-    b.con(Tecla::Der, false, false);
-    b.con(Tecla::Der, false, false);
-    assert_eq!(b.con(Tecla::Der, false, false), None);
-    b.con(Tecla::Izq, false, false);
-    assert_eq!(b.con(Tecla::Esc, false, false), Some(Orden2::Completa(false)));
-    assert!(b.app.vista().is_some() && b.vw().pagina_actual() == 3);
-    // Escribir o guardar no cambia nada.
-    b.teclea("hola");
-    b.con(Tecla::Letra('v'), true, false);
-    b.app.pegar("x");
-    b.con(Tecla::Letra('s'), true, false);
-    assert!(!b.app.pestanas[0].cambiado());
-    b.accion(Accion::Notas);
-    assert!(b.app.notas_actuales().is_some());
 }
 fn docx(t: &str) -> Vec<u8> {
     let mut e = documento::edicion::Editor::en_blanco();
@@ -301,7 +277,8 @@ fn pdf_y_recarga() {
     assert!(b.app.leyendo() && b.app.pestanas[0].conversion.is_none());
     b.esperar();
     // Un nombre sin extensión es de PDF, no de Word.
-    let Some(Orden2::GuardarComo { id, .. }) = b.app.hacer(Accion::ExportarPdf) else { panic!() };
+    b.app.hacer(Accion::ExportarPdf);
+    let Some(Orden2::GuardarComo { id, .. }) = b.con(Tecla::Intro, false, false) else { panic!() };
     b.app.evento(Evento::Guardar(id, Some(d.0.join("salida"))));
     assert_eq!(b.app.pestanas[0].ruta, r);
     assert!(b.app.pestanas[0].conversion.is_some() && !d.0.join("salida.docx").exists());

@@ -1,5 +1,7 @@
 //! Escribe páginas ya compuestas en un PDF con texto que se puede buscar y copiar.
+mod opciones;
 mod tipos;
+pub use opciones::{Calidad, Imagenes, Marcador, Nota, Opciones};
 use dibujo::{Figura, Orden, Patron, Pintura};
 use maquetacion::Pagina;
 use std::collections::{BTreeMap, HashMap};
@@ -11,12 +13,53 @@ use tipos::Fuente;
 
 /// Número corto para el PDF.
 fn n(x: f32) -> String {
+    let mut s = String::new();
+    cifra(&mut s, x);
+    s
+}
+/// Escribe el número con dos decimales como mucho y sin ceros de sobra, sin pasar por `format!`:
+/// es lo que más se repite al exportar.
+fn cifra(s: &mut String, x: f32) {
     if !x.is_finite() {
-        return "0".into();
+        s.push('0');
+        return;
     }
-    let s = format!("{:.2}", x.clamp(-1e6, 1e6));
-    let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" || s.is_empty() { "0".into() } else { s.into() }
+    // Un f32 por 100 cabe exacto en un f64: se redondea igual que `{:.2}`, con empates a par.
+    let c = (x.clamp(-1e6, 1e6) as f64 * 100.).round_ties_even() as i64;
+    if c < 0 {
+        s.push('-');
+    }
+    let (e, d) = (c.unsigned_abs() / 100, c.unsigned_abs() % 100);
+    let mut b = [0u8; 24];
+    let mut i = b.len();
+    if d != 0 {
+        let (d1, d2) = (d / 10, d % 10);
+        if d2 != 0 {
+            i -= 1;
+            b[i] = b'0' + d2 as u8;
+        }
+        i -= 2;
+        b[i] = b'.';
+        b[i + 1] = b'0' + d1 as u8;
+    }
+    let mut e = e;
+    loop {
+        i -= 1;
+        b[i] = b'0' + (e % 10) as u8;
+        e /= 10;
+        if e == 0 {
+            break;
+        }
+    }
+    // Solo cifras, punto y signo: siempre es UTF-8.
+    s.push_str(std::str::from_utf8(&b[i..]).unwrap_or("0"));
+}
+/// Varios números, cada uno seguido de un espacio.
+fn cifras(s: &mut String, v: &[f32]) {
+    for x in v {
+        cifra(s, *x);
+        s.push(' ');
+    }
 }
 fn comprimido(b: &[u8]) -> Vec<u8> {
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
@@ -55,7 +98,8 @@ impl Escritor {
     fn flujo(&mut self, dic: &str, b: &[u8]) -> usize {
         self.flujo_hecho(&format!("{dic}/Filter/FlateDecode"), &comprimido(b))
     }
-    fn imagen_rgba(&mut self, w: u32, h: u32, d: &[u8]) -> usize {
+    /// Con `calidad`, el color va en JPEG; la transparencia, siempre sin pérdidas.
+    fn imagen_rgba(&mut self, w: u32, h: u32, d: &[u8], calidad: Option<u8>) -> usize {
         let opaca = d.chunks_exact(4).all(|p| p[3] == 255);
         let mut dic = format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8");
         if !opaca {
@@ -64,20 +108,43 @@ impl Escritor {
             let _ = write!(dic, "/SMask {m} 0 R");
         }
         let c: Vec<u8> = d.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        if let Some(q) = calidad {
+            let mut j = vec![];
+            let e = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, q.clamp(1, 100));
+            if image::ImageEncoder::write_image(e, &c, w, h, image::ExtendedColorType::Rgb8).is_ok() {
+                return self.flujo_hecho(&format!("{dic}/ColorSpace/DeviceRGB/Filter/DCTDecode"), &j);
+            }
+        }
         self.flujo(&format!("{dic}/ColorSpace/DeviceRGB"), &c)
     }
 }
 
 type ClaveImagen = (usize, [u32; 4], u32, u32);
-struct Estado {
+struct Estado<'a> {
     w: Escritor,
+    op: &'a Opciones,
+    /// Objeto y alto de cada página, reservados de antemano para los saltos internos.
+    paginas: Vec<(usize, f32)>,
     fuentes: Vec<Fuente>,
     por_clave: HashMap<u64, usize>,
     imagenes: HashMap<ClaveImagen, Option<(usize, bool)>>,
 }
 
 fn rgb(c: u32) -> String {
-    [c >> 16, c >> 8, c].map(|x| format!("{:.3}", (x & 255) as f32 / 255.)).join(" ").replace(".000", "")
+    let mut s = String::new();
+    rgb_en(&mut s, c);
+    s
+}
+/// Los tres componentes de 0 a 1, de una tabla: solo hay 256 valores posibles.
+fn rgb_en(s: &mut String, c: u32) {
+    static TABLA: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let t = TABLA.get_or_init(|| (0..256).map(|x| format!("{:.3}", x as f32 / 255.).replace(".000", "")).collect());
+    for (i, x) in [c >> 16, c >> 8, c].into_iter().enumerate() {
+        if i > 0 {
+            s.push(' ');
+        }
+        s.push_str(&t[(x & 255) as usize]);
+    }
 }
 /// Texto para el diccionario de información.
 fn cadena(s: &str) -> String {
@@ -87,22 +154,32 @@ fn cadena(s: &str) -> String {
 
 /// `None` si se cancela.
 pub fn crear(pags: &[Pagina], titulo: &str, cancelar: &AtomicBool) -> Option<Vec<u8>> {
-    let mut e = Estado { w: Escritor { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), sitios: vec![] }, fuentes: vec![], por_clave: HashMap::new(), imagenes: HashMap::new() };
+    crear_con(pags, &Opciones::con_titulo(titulo), cancelar)
+}
+
+/// Como `crear`, con marcadores, metadatos y lo demás que se elija.
+pub fn crear_con(pags: &[Pagina], op: &Opciones, cancelar: &AtomicBool) -> Option<Vec<u8>> {
+    let w = Escritor { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), sitios: vec![] };
+    let mut e = Estado { w, op, paginas: vec![], fuentes: vec![], por_clave: HashMap::new(), imagenes: HashMap::new() };
     let catalogo = e.w.reservar();
     let raiz = e.w.reservar();
-    let mut hijas = vec![];
-    for p in pags {
+    e.paginas = pags.iter().map(|p| (e.w.reservar(), p.alto)).collect();
+    for (i, p) in pags.iter().enumerate() {
         if cancelar.load(Relaxed) {
             return None;
         }
-        hijas.push(e.pagina(p, raiz));
+        e.pagina(p, i, raiz);
     }
-    let Estado { mut w, mut fuentes, .. } = e;
+    let Estado { mut w, mut fuentes, paginas, .. } = e;
     fuentes.iter_mut().for_each(|f| f.escribir(&mut w));
-    let lista: String = hijas.iter().map(|h| format!("{h} 0 R ")).collect();
-    w.poner(raiz, &format!("<</Type/Pages/Count {}/Kids[{lista}]>>", hijas.len()));
-    w.poner(catalogo, &format!("<</Type/Catalog/Pages {raiz} 0 R/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
-    let info = w.objeto(&format!("<</Title {}/Producer(Oficina)>>", cadena(titulo)));
+    let lista: String = paginas.iter().map(|h| format!("{} 0 R ", h.0)).collect();
+    w.poner(raiz, &format!("<</Type/Pages/Count {}/Kids[{lista}]>>", paginas.len()));
+    let indice = match opciones::esquema(&mut w, &op.marcadores, &paginas) {
+        Some(i) => format!("/Outlines {i} 0 R/PageMode/UseOutlines"),
+        None => String::new(),
+    };
+    w.poner(catalogo, &format!("<</Type/Catalog/Pages {raiz} 0 R{indice}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
+    let info = w.objeto(&opciones::info(op));
     let fin = w.o.len();
     let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.sitios.len() + 1);
     for s in &w.sitios {
@@ -112,8 +189,8 @@ pub fn crear(pags: &[Pagina], titulo: &str, cancelar: &AtomicBool) -> Option<Vec
     Some(w.o)
 }
 
-impl Estado {
-    fn pagina(&mut self, p: &Pagina, raiz: usize) -> usize {
+impl Estado<'_> {
+    fn pagina(&mut self, p: &Pagina, num: usize, raiz: usize) {
         let h = p.alto;
         let mut s = String::new();
         // Color de relleno y de trazo en curso, y los de fuera de cada recorte.
@@ -121,31 +198,38 @@ impl Estado {
         let mut pila = vec![];
         let (mut letras, mut velos, mut dibujos): (BTreeMap<String, usize>, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
         let mut sombras: Vec<usize> = vec![];
-        fn relleno(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32, v: String) {
+        fn relleno(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
             if col.0 != Some(c) {
-                let _ = writeln!(s, "{v} rg");
+                rgb_en(s, c);
+                s.push_str(" rg\n");
                 col.0 = Some(c);
             }
         }
-        fn trazo(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32, v: String) {
+        fn trazo(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
             if col.1 != Some(c) {
-                let _ = writeln!(s, "{v} RG");
+                rgb_en(s, c);
+                s.push_str(" RG\n");
                 col.1 = Some(c);
             }
         }
         for o in &p.ordenes {
             match o {
                 Orden::Rect { x, y, w, h: a, color } => {
-                    relleno(&mut s, &mut col, *color, rgb(*color));
-                    let _ = writeln!(s, "{} {} {} {} re f", n(*x), n(h - y - a), n(*w), n(*a));
+                    relleno(&mut s, &mut col, *color);
+                    cifras(&mut s, &[*x, h - y - a, *w, *a]);
+                    s.push_str("re f\n");
                 }
                 Orden::Velo { x, y, w, h: a, color, alfa } => {
                     let k = (alfa.clamp(0., 1.) * 100.).round() as u32;
                     velos.insert(k, k as f32 / 100.);
-                    let _ = writeln!(s, "q /V{k} gs {} rg {} {} {} {} re f Q", rgb(*color), n(*x), n(h - y - a), n(*w), n(*a));
+                    let _ = write!(s, "q /V{k} gs ");
+                    rgb_en(&mut s, *color);
+                    s.push_str(" rg ");
+                    cifras(&mut s, &[*x, h - y - a, *w, *a]);
+                    s.push_str("re f Q\n");
                 }
                 Orden::Linea { x0, y0, x1, y1, grosor, color, patron } => {
-                    trazo(&mut s, &mut col, *color, rgb(*color));
+                    trazo(&mut s, &mut col, *color);
                     let g = grosor.max(0.25);
                     let raya = match patron {
                         Patron::Continuo => None,
@@ -153,25 +237,33 @@ impl Estado {
                         Patron::Rayas => Some(g * 3.),
                     };
                     if let Some(r) = raya {
-                        let _ = write!(s, "[{}] 0 d ", n(r));
+                        s.push('[');
+                        cifra(&mut s, r);
+                        s.push_str("] 0 d ");
                     }
-                    let _ = writeln!(s, "{} w {} {} m {} {} l S", n(g), n(*x0), n(h - y0), n(*x1), n(h - y1));
+                    cifra(&mut s, g);
+                    s.push_str(" w ");
+                    cifras(&mut s, &[*x0, h - y0]);
+                    s.push_str("m ");
+                    cifras(&mut s, &[*x1, h - y1]);
+                    s.push_str("l S\n");
                     if raya.is_some() {
                         s += "[] 0 d\n";
                     }
                 }
                 Orden::Poligono { puntos, color } if puntos.len() > 2 => {
-                    relleno(&mut s, &mut col, *color, rgb(*color));
+                    relleno(&mut s, &mut col, *color);
                     for (i, q) in puntos.iter().enumerate() {
-                        let _ = write!(s, "{} {} {} ", n(q.0), n(h - q.1), if i == 0 { "m" } else { "l" });
+                        cifras(&mut s, &[q.0, h - q.1]);
+                        s.push_str(if i == 0 { "m " } else { "l " });
                     }
                     s += "h f\n";
                 }
                 Orden::Poligono { .. } => {}
                 Orden::Texto { x, y, tam, color, forma, giro } => {
-                    relleno(&mut s, &mut col, *color, rgb(*color));
+                    relleno(&mut s, &mut col, *color);
                     if forma.caras.iter().any(|c| c.negrita_falsa) {
-                        trazo(&mut s, &mut col, *color, rgb(*color));
+                        trazo(&mut s, &mut col, *color);
                     }
                     self.texto(&mut s, &mut letras, (*x, h - y), *tam, forma, *giro);
                 }
@@ -195,7 +287,9 @@ impl Estado {
                 Orden::Figura(g) => self.figura(&mut s, g, h, &mut velos, &mut dibujos, &mut sombras),
                 Orden::Recorte { x, y, w, h: a } => {
                     pila.push(col);
-                    let _ = writeln!(s, "q {} {} {} {} re W n", n(*x), n(h - y - a), n(w.max(0.)), n(a.max(0.)));
+                    s.push_str("q ");
+                    cifras(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
+                    s.push_str("re W n\n");
                 }
                 Orden::FinRecorte => {
                     if let Some(c) = pila.pop() {
@@ -208,27 +302,39 @@ impl Estado {
         pila.iter().for_each(|_| s += "Q\n");
         let contenido = self.w.flujo("", s.as_bytes());
         let mut enlaces = String::new();
-        for l in p.enlaces.iter().filter(|l| ooxml::enlace_seguro(&l.destino)) {
+        for l in p.enlaces.iter().filter(|_| self.op.enlaces) {
             let [x, y, w, a] = l.caja;
-            // La dirección solo lleva los caracteres que admite.
-            let d: String = l.destino.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
-            let _ = write!(enlaces, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]/A<</S/URI/URI({d})>>>>", n(x), n(h - y - a), n(x + w), n(h - y));
+            let accion = if ooxml::enlace_seguro(&l.destino) {
+                // La dirección solo lleva los caracteres que admite.
+                let d: String = l.destino.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+                format!("/A<</S/URI/URI({d})>>")
+            } else {
+                match self.op.destinos.get(&*l.destino).and_then(|d| opciones::destino(&self.paginas, d.0, d.1)) {
+                    Some(d) => format!("/Dest{d}"),
+                    None => continue,
+                }
+            };
+            let _ = write!(enlaces, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]{accion}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+        }
+        for c in self.op.notas.iter().filter(|c| c.pagina == num).take(500) {
+            enlaces += &opciones::nota(c.caja, &c.texto, h);
         }
         let f: String = letras.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = velos.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
         let sh: String = sombras.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = dibujos.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
-        self.w.objeto(&format!(
+        self.w.poner(self.paginas[num].0, &format!(
             "<</Type/Page/Parent {raiz} 0 R/MediaBox[0 0 {} {}]/Contents {contenido} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{enlaces}]>>",
             n(p.ancho), n(h)
-        ))
+        ));
     }
     #[allow(clippy::too_many_arguments)]
     fn figura(&mut self, s: &mut String, g: &Figura, h: f32, velos: &mut BTreeMap<u32, f32>, dibujos: &mut BTreeMap<usize, ()>, sombras: &mut Vec<usize>) {
         let camino = |s: &mut String| {
             for (v, cierra) in &g.contornos {
                 for (i, q) in v.iter().enumerate() {
-                    let _ = write!(s, "{} {} {} ", n(q.0), n(h - q.1), if i == 0 { "m" } else { "l" });
+                    cifras(s, &[q.0, h - q.1]);
+                    s.push_str(if i == 0 { "m " } else { "l " });
                 }
                 if *cierra {
                     s.push_str("h ");
@@ -348,16 +454,27 @@ impl Estado {
         s.push_str("BT ");
         // Fuente, grupo, altura y avance esperado de la tirada abierta.
         let mut abierta: Option<(usize, usize, f32, f32)> = None;
+        // Byte de inicio de cada glifo, ordenado, para hallar el siguiente sin recorrerlos todos.
+        let mut inicios: Vec<u32> = forma.glifos.iter().map(|g| g.byte).collect();
+        inicios.sort_unstable();
+        // Font of the previous glyph: almost always the same one.
+        let mut ultima = (u64::MAX, 0);
         for (i, g) in forma.glifos.iter().enumerate() {
             let cara = &forma.caras[g.cara as usize];
-            let k = *self.por_clave.entry(cara.clave).or_insert_with(|| {
-                self.fuentes.push(Fuente::nueva(cara, &mut self.w));
-                self.fuentes.len() - 1
-            });
+            let k = if ultima.0 == cara.clave {
+                ultima.1
+            } else {
+                let k = *self.por_clave.entry(cara.clave).or_insert_with(|| {
+                    self.fuentes.push(Fuente::nueva(cara, &mut self.w));
+                    self.fuentes.len() - 1
+                });
+                ultima = (cara.clave, k);
+                k
+            };
             // Lo que abarca hasta el siguiente glifo de otro carácter.
             let a = g.byte as usize;
             let repetido = i > 0 && forma.glifos[i - 1].byte == g.byte;
-            let b = forma.glifos.iter().map(|o| o.byte as usize).filter(|o| *o > a).min().unwrap_or(forma.texto.len());
+            let b = inicios.get(inicios.partition_point(|o| *o <= g.byte)).map_or(forma.texto.len(), |o| *o as usize);
             let t = if repetido { "" } else { forma.texto.get(a..b).unwrap_or("") };
             let fu = &mut self.fuentes[k];
             let (grupo, codigo) = fu.usar(g.id, t, &mut self.w);
@@ -366,23 +483,46 @@ impl Estado {
                 Some((f, q, alto, fin)) if (*f, *q) == (k, grupo) && *alto == g.y => {
                     let d = ((*fin - g.x) * 1000.).round();
                     if d != 0. {
-                        let _ = write!(s, ">{}<", n(d));
+                        s.push('>');
+                        cifra(s, d);
+                        s.push('<');
                     }
-                    s.push_str(&codigo);
+                    s.push_str(codigo.como_str());
                     *fin = g.x + ancho - if d == 0. { g.x - *fin } else { 0. };
                 }
                 _ => {
                     if abierta.is_some() {
                         s.push_str(">]TJ ");
                     }
-                    let nombre = format!("F{k}x{grupo}");
-                    letras.insert(nombre.clone(), fu.objetos[grupo]);
+                    let ini = s.len();
+                    let _ = write!(s, "/F{k}x{grupo}");
+                    if !letras.contains_key(&s[ini + 1..]) {
+                        letras.insert(s[ini + 1..].to_string(), fu.objetos[grupo]);
+                    }
                     let c = fu.cara();
                     let inclina = if c.cursiva_falsa { 12f32.to_radians().tan() } else { 0. };
                     let (px, py) = (x + (g.x * cs - g.y * sn) * tam, y + (g.x * sn + g.y * cs) * tam);
-                    let m = |v: f32| if giro == 0. { n(v) } else { format!("{v:.5}") };
-                    let gordo = if c.negrita_falsa && !fu.dibujada() { format!("2 Tr {} w", n(tam / 25.)) } else { "0 Tr".into() };
-                    let _ = write!(s, "/{nombre} {} Tf {gordo} {} {} {} {} {} {} Tm [<{codigo}", n(tam), m(cs), m(sn), m(cs * inclina - sn), m(sn * inclina + cs), n(px), n(py));
+                    s.push(' ');
+                    cifra(s, tam);
+                    s.push_str(" Tf ");
+                    if c.negrita_falsa && !fu.dibujada() {
+                        s.push_str("2 Tr ");
+                        cifra(s, tam / 25.);
+                        s.push_str(" w ");
+                    } else {
+                        s.push_str("0 Tr ");
+                    }
+                    for v in [cs, sn, cs * inclina - sn, sn * inclina + cs] {
+                        if giro == 0. {
+                            cifra(s, v);
+                        } else {
+                            let _ = write!(s, "{v:.5}");
+                        }
+                        s.push(' ');
+                    }
+                    cifras(s, &[px, py]);
+                    s.push_str("Tm [<");
+                    s.push_str(codigo.como_str());
                     abierta = Some((k, grupo, g.y, g.x + ancho));
                 }
             }
@@ -391,13 +531,17 @@ impl Estado {
     }
     /// Objeto de la imagen, y si va entera.
     fn imagen(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
-        let directo = d.starts_with(&[0xFF, 0xD8]);
-        // Más de 300 puntos por pulgada no se nota.
-        let (pw, ph) = ((w / 72. * 300.).clamp(1., 6000.) as u32, (h / 72. * 300.).clamp(1., 6000.) as u32);
-        let k = if directo { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
+        let jpeg = d.starts_with(&[0xFF, 0xD8]);
+        let ppp = self.op.imagenes.ppp.clamp(36, 1200) as f32;
+        let (pw, ph) = ((w / 72. * ppp).clamp(1., 6000.) as u32, (h / 72. * ppp).clamp(1., 6000.) as u32);
+        let tal_cual = jpeg && self.op.imagenes.calidad == Calidad::SinPerdidas;
+        let k = if tal_cual { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
         if let Some(i) = self.imagenes.get(&k) {
             return *i;
         }
+        // Una JPEG que no sobra no se vuelve a comprimir: perdería calidad sin ganar nada.
+        let cabe = || dibujo::lienzo::medidas_imagen(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
+        let directo = tal_cual || jpeg && cabe();
         let i = self.imagen_nueva(d, r, pw, ph, directo);
         self.imagenes.insert(k, i);
         i
@@ -427,9 +571,13 @@ impl Estado {
         lim.max_alloc = Some(512 << 20);
         l.limits(lim);
         let im = l.decode().ok()?;
+        let calidad = match self.op.imagenes.calidad {
+            Calidad::Jpeg(q) => Some(q),
+            Calidad::SinPerdidas => None,
+        };
         if directo {
             let p = im.into_rgba8();
-            return Some((self.w.imagen_rgba(iw, ih, &p), true));
+            return Some((self.w.imagen_rgba(iw, ih, &p, calidad), true));
         }
         let c = |v: f32, n: u32| (v * n as f32) as u32;
         let (x, y) = (c(r[0], iw), c(r[1], ih));
@@ -439,7 +587,7 @@ impl Estado {
             im = im.thumbnail_exact(pw, ph);
         }
         let p = im.into_rgba8();
-        Some((self.w.imagen_rgba(p.width(), p.height(), &p), false))
+        Some((self.w.imagen_rgba(p.width(), p.height(), &p, calidad), false))
     }
 }
 
@@ -463,6 +611,8 @@ fn componentes_jpeg(d: &[u8]) -> Option<u8> {
 }
 
 #[cfg(test)]
+mod pruebas_opciones;
+#[cfg(test)]
 mod pruebas {
     #[test]
     fn canales_de_jpeg() {
@@ -474,6 +624,33 @@ mod pruebas {
     #[test]
     fn numeros() {
         assert_eq!([n(1.), n(-0.001), n(2.5), n(f32::NAN), n(100.)], ["1", "0", "2.5", "0", "100"]);
+        // Igual que con `format!`, que era como se hacía: empates, signos, límites y valores al azar.
+        let antes = |x: f32| {
+            if !x.is_finite() {
+                return "0".to_string();
+            }
+            let s = format!("{:.2}", x.clamp(-1e6, 1e6));
+            let s = s.trim_end_matches('0').trim_end_matches('.');
+            if s == "-0" || s.is_empty() { "0".into() } else { s.to_string() }
+        };
+        let mut v: Vec<f32> = (-5000..5000).map(|i| i as f32 / 1000.).collect();
+        v.extend((-4000..4000).map(|i| i as f32 / 800.));
+        v.extend([0.125, -0.125, 0.375, 0.005, -0.005, 1e6, -1e6, 2e7, -2e7, 999999.99, 0.0049, -0.0049, f32::MIN_POSITIVE, f32::INFINITY]);
+        let mut a = 0x12345678u32;
+        for _ in 0..200_000 {
+            a ^= a << 13;
+            a ^= a >> 17;
+            a ^= a << 5;
+            v.push(f32::from_bits(a));
+            v.push((a % 2_000_000_000) as f32 / 1000. - 1e6);
+        }
+        for x in v {
+            assert_eq!(n(x), antes(x), "{x:e}");
+        }
+        for c in [0, 0xFFFFFF, 0x123456, 0x808080, 0x010203] {
+            let antes = [c >> 16, c >> 8, c].map(|x| format!("{:.3}", (x & 255) as f32 / 255.)).join(" ").replace(".000", "");
+            assert_eq!(rgb(c), antes);
+        }
     }
     #[test]
     fn estructura_valida() {

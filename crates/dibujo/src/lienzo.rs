@@ -32,6 +32,8 @@ pub struct Lienzo<'a> {
     pub alto: usize,
     recorte: Caja,
     pila: Vec<Caja>,
+    /// Reused between shapes of the same frame.
+    cob: Vec<f32>,
 }
 
 #[inline]
@@ -51,7 +53,7 @@ impl<'a> Lienzo<'a> {
     pub fn nuevo(px: &'a mut [u32], ancho: usize, alto: usize) -> Lienzo<'a> {
         assert!(px.len() >= ancho * alto);
         let recorte = Caja { x0: 0, y0: 0, x1: ancho as i32, y1: alto as i32 };
-        Lienzo { px, ancho, alto, recorte, pila: vec![] }
+        Lienzo { px, ancho, alto, recorte, pila: vec![], cob: vec![] }
     }
     fn fila(&mut self, y: i32, x0: i32, x1: i32) -> &mut [u32] {
         let b = y as usize * self.ancho;
@@ -84,6 +86,31 @@ impl<'a> Lienzo<'a> {
         for y in c.y0..c.y1 {
             for p in self.fila(y, c.x0, c.x1) {
                 *p = mezcla(*p, color, a);
+            }
+        }
+    }
+    /// Copia una imagen ya dibujada de `w`×`h` puntos con su esquina en (x, y).
+    pub fn volcar(&mut self, x: i32, y: i32, w: usize, h: usize, src: &[u32]) {
+        self.mezclar(x, y, w, h, src, 1.);
+    }
+    /// Lo mismo, encima de lo que hay con opacidad `alfa`: así se funden dos imágenes.
+    pub fn mezclar(&mut self, x: i32, y: i32, w: usize, h: usize, src: &[u32], alfa: f32) {
+        if src.len() < w * h || w > i32::MAX as usize || h > i32::MAX as usize {
+            return;
+        }
+        let c = self.recorte.cortar(Caja { x0: x, y0: y, x1: x.saturating_add(w as i32), y1: y.saturating_add(h as i32) });
+        if c.vacia() || alfa <= 0. {
+            return;
+        }
+        let a = (alfa.min(1.) * 255.) as u32;
+        for yy in c.y0..c.y1 {
+            let o = (yy - y) as usize * w + (c.x0 - x) as usize;
+            let s = &src[o..o + (c.x1 - c.x0) as usize];
+            let d = self.fila(yy, c.x0, c.x1);
+            if a >= 255 {
+                d.copy_from_slice(s);
+            } else {
+                d.iter_mut().zip(s).for_each(|(d, s)| *d = mezcla(*d, *s, a));
             }
         }
     }
@@ -183,7 +210,11 @@ impl<'a> Lienzo<'a> {
         }
         lados.sort_by(|a, b| a.0.total_cmp(&b.0));
         let n = (r.x1 - r.x0) as usize;
-        let mut cob = vec![0f32; n + 1];
+        // Coverage of one row, as wide as the clip: only the touched stretch is cleared after
+        // each row, not the whole width (small shapes on a wide window cost a lot otherwise).
+        let mut cob = std::mem::take(&mut self.cob);
+        cob.clear();
+        cob.resize(n + 1, 0.);
         let mut xs: Vec<(f32, i32)> = vec![];
         let (mut activos, mut sig): (Vec<usize>, usize) = (vec![], 0);
         for y in y0..y1 {
@@ -195,7 +226,6 @@ impl<'a> Lienzo<'a> {
             if activos.is_empty() {
                 continue;
             }
-            cob.fill(0.);
             let (mut mn, mut mx) = (n, 0);
             for s in 0..S {
                 let yy = y as f32 + (s as f32 + 0.5) / S as f32;
@@ -239,8 +269,11 @@ impl<'a> Lienzo<'a> {
                         pon(x0 + (mn + k) as i32, y, d, a);
                     }
                 }
+                // Every write of this row falls inside mn..mx.
+                cob[mn..mx].fill(0.);
             }
         }
+        self.cob = cob;
     }
     fn mascara(&mut self, g: &Mapa, m: &[u8], x: i32, y: i32, color: Color) {
         let c = self.recorte.cortar(Caja { x0: x, y0: y, x1: x + g.w, y1: y + g.h });
@@ -360,6 +393,30 @@ pub fn recolorear(b: &[u8], tabla: &[Color; 256]) -> Option<Vec<u8>> {
     let mut o = vec![];
     p.write_to(&mut Cursor::new(&mut o), image::ImageFormat::Png).ok()?;
     Some(o)
+}
+
+/// Image turned a quarter of a turn, as JPEG if it was one (photos) and PNG otherwise.
+pub fn girar_imagen(b: &[u8], derecha: bool) -> Option<(Vec<u8>, &'static str)> {
+    let (w, h) = medidas_imagen(b)?;
+    if w as u64 * h as u64 > MAX_PIXELES {
+        return None;
+    }
+    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
+    let jpeg = l.format() == Some(image::ImageFormat::Jpeg);
+    let mut lim = image::Limits::default();
+    lim.max_alloc = Some(512 << 20);
+    l.limits(lim);
+    let im = l.decode().ok()?;
+    let im = if derecha { im.rotate90() } else { im.rotate270() };
+    let mut o = vec![];
+    if jpeg {
+        let im = image::DynamicImage::ImageRgb8(im.into_rgb8());
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut Cursor::new(&mut o), 92).encode_image(&im).ok()?;
+        Some((o, "jpeg"))
+    } else {
+        im.write_to(&mut Cursor::new(&mut o), image::ImageFormat::Png).ok()?;
+        Some((o, "png"))
+    }
 }
 
 pub fn medidas_imagen(b: &[u8]) -> Option<(u32, u32)> {
@@ -654,6 +711,19 @@ mod pruebas {
         assert_eq!((px[22], px[44], px[55]), (9, 9, 0));
     }
     #[test]
+    fn volcar_y_mezclar() {
+        let mut px = vec![0u32; 100];
+        let mut l = Lienzo::nuevo(&mut px, 10, 10);
+        let src = vec![0xFF00FF; 16];
+        // Medio fuera: solo lo que cae dentro.
+        l.volcar(8, 8, 4, 4, &src);
+        l.mezclar(0, 0, 4, 4, &src, 0.5);
+        l.volcar(0, 0, 4, 4, &src[..3]);
+        assert_eq!(px.iter().filter(|p| **p == 0xFF00FF).count(), 4);
+        assert_eq!(px[99], 0xFF00FF);
+        assert!(px[0] > 0x700070 && px[0] < 0x900090 && px[0] & 0xFF00 == 0, "{:X}", px[0]);
+    }
+    #[test]
     fn poligono_suave() {
         let mut px = vec![0u32; 100];
         Lienzo::nuevo(&mut px, 10, 10).poligono(&[(1.5, 1.), (4., 1.), (4., 4.), (1.5, 4.)], 0xFFFFFF);
@@ -689,5 +759,18 @@ mod pruebas {
         let im = |d: Vec<u8>| Orden::Imagen { x: 0., y: 0., w: 10., h: 10., datos: Arc::new(d), recorte: [0.; 4] };
         p.pintar(&mut l, &[im(png), im(vec![1, 2, 3])], 2., 40., 0.);
         assert!(px[45 + 500] != 0xFFFFFF);
+    }
+}
+
+#[cfg(test)]
+mod pruebas_girar {
+    #[test]
+    fn girar_cambia_ancho_y_alto() {
+        let im = image::RgbImage::from_fn(30, 10, |x, _| image::Rgb([x as u8 * 8, 0, 0]));
+        let mut b = vec![];
+        image::DynamicImage::ImageRgb8(im).write_to(&mut std::io::Cursor::new(&mut b), image::ImageFormat::Png).unwrap();
+        let (g, ext) = super::girar_imagen(&b, true).unwrap();
+        assert_eq!((super::medidas_imagen(&g), ext), (Some((10, 30)), "png"));
+        assert!(super::girar_imagen(b"nada", false).is_none());
     }
 }

@@ -34,6 +34,22 @@ pub(super) fn op(texto: impl Into<String>, atajo: &'static str, orden: Accion) -
 pub(super) fn raya() -> Opcion {
     Opcion::default()
 }
+/// Menus and boxes whose text comes from the document (style and font names): not translated.
+pub(super) fn de_documento(a: Option<Accion>) -> bool {
+    matches!(a, Some(Accion::Estilo(_) | Accion::Fuente(_) | Accion::MenuEstilos | Accion::MenuFuentes))
+}
+/// N, K, S on the bold, italic and underline buttons are B, I, U in English.
+pub(super) fn letra_de_formato(s: &'static str, a: Accion) -> &'static str {
+    if !crate::idioma::ingles() {
+        return s;
+    }
+    match a {
+        Accion::Negrita => "B",
+        Accion::Cursiva => "I",
+        Accion::Subrayado => "U",
+        _ => s,
+    }
+}
 
 const COLORES: [u32; 40] = [
     0x000000, 0x404040, 0x7F7F7F, 0xA6A6A6, 0xD9D9D9, 0xF2F2F2, 0xFFFFFF, 0x1F3864, 0x833C0B, 0x385623, //
@@ -67,7 +83,7 @@ fn linea(o: &mut Vec<Orden>, a: (f32, f32), b: (f32, f32), g: f32, color: u32) {
 
 impl App {
     /// Dibujo centrado en (x, y), de unos 16 píxeles.
-    fn icono(&mut self, o: &mut Vec<Orden>, i: Icono, x: f32, y: f32, color: u32, t: &Tema) {
+    pub(super) fn icono(&mut self, o: &mut Vec<Orden>, i: Icono, x: f32, y: f32, color: u32, t: &Tema) {
         let mut filas = |v: [(f32, f32); 4]| v.iter().enumerate().for_each(|(k, (a, b))| linea(o, (x + a, y - 6. + k as f32 * 4.), (x + b, y - 6. + k as f32 * 4.), 1.4, color));
         match i {
             Icono::Izquierda => filas([(-7., 7.), (-7., 2.), (-7., 7.), (-7., 0.)]),
@@ -156,7 +172,7 @@ impl App {
         }
     }
     #[allow(clippy::too_many_arguments)]
-    fn casilla(&mut self, o: &mut Vec<Orden>, x: f32, w: f32, activo: bool, a: Accion, t: &Tema) -> Caja {
+    pub(super) fn casilla(&mut self, o: &mut Vec<Orden>, x: f32, w: f32, activo: bool, a: Accion, t: &Tema) -> Caja {
         let c = [x, ALTO_PEST + ALTO_BARRA + 4., w, ALTO_FORMATO - 8.];
         let encima = dentro(c, self.raton.0, self.raton.1);
         if activo || encima {
@@ -204,14 +220,14 @@ impl App {
         }
         v.extend([Raya, I(Icono::Izquierda, e.alin == 0, Accion::AlinH(0)), I(Icono::Centro, e.alin == 1, Accion::AlinH(1)), I(Icono::Derecha, e.alin == 2, Accion::AlinH(2))]);
         if e.parrafo.is_some() {
-            v.extend([I(Icono::Justificar, e.alin == 3, Accion::AlinH(3)), Raya, I(Icono::Vinetas, e.lista == 1, Accion::ListaTexto(false)), I(Icono::Numeros, e.lista == 2, Accion::ListaTexto(true)), I(Icono::Sangria(false), false, Accion::Sangria(-1)), I(Icono::Sangria(true), false, Accion::Sangria(1)), I(Icono::Interlinea, false, Accion::MenuInterlinea), Raya, L("Insertar".into(), 78., Accion::MenuInsertar)]);
+            v.extend([I(Icono::Justificar, e.alin == 3, Accion::AlinH(3)), Raya, I(Icono::Vinetas, e.lista == 1, Accion::ListaTexto(false)), I(Icono::Numeros, e.lista == 2, Accion::ListaTexto(true)), I(Icono::Sangria(false), false, Accion::Sangria(-1)), I(Icono::Sangria(true), false, Accion::Sangria(1)), I(Icono::Interlinea, false, Accion::MenuInterlinea), Raya, L("Insertar".into(), 78., Accion::MenuInsertar), L("Revisar".into(), 78., Accion::Folio(super::folio::Mas::MenuRevisar))]);
         } else {
             v.extend([
                 I(Icono::Ajustar, e.ajustar, Accion::AjustarTexto),
                 I(Icono::Combinar, e.combinada, Accion::Combinar),
                 Raya,
                 L(e.formato.clone(), 104., Accion::MenuFormato),
-                T("€", false, Accion::Formato(3)),
+                T(::ooxml::regional::actual().moneda, false, Accion::Formato(3)),
                 T("%", false, Accion::Formato(5)),
                 T(",0−", false, Accion::Decimales(-1)),
                 T(",0+", false, Accion::Decimales(1)),
@@ -238,6 +254,7 @@ impl App {
                     x += 29.;
                 }
                 T(s, activo, a) => {
+                    let s = letra_de_formato(s, a);
                     let w = (self.ancho(s, TAM, false) + 14.).max(26.);
                     let c = self.casilla(o, x, w, activo, a, t);
                     match a {
@@ -258,7 +275,11 @@ impl App {
                 L(s, w, a) => {
                     let c = self.casilla(o, x, w, false, a, t);
                     o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1. / self.e, t.linea));
-                    self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    if de_documento(Some(a)) {
+                        self.recortado_crudo(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    } else {
+                        self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    }
                     let fx = x + w - 9.;
                     linea(o, (fx - 3., m - 1.5), (fx, m + 1.5), 1.3, t.tenue);
                     linea(o, (fx, m + 1.5), (fx + 3., m - 1.5), 1.3, t.tenue);
@@ -280,6 +301,8 @@ impl App {
 
     pub(super) fn abrir_menu(&mut self, x: f32, y: f32, v: Vec<Opcion>) {
         self.menu = Some(Menu { x, y, que: Lista::Opciones(v), cual: None });
+        // Lo que se despliega desde él sale en su mismo sitio.
+        self.pos_menu = (x, y);
     }
     /// Abre el menú de un botón, justo debajo.
     pub(super) fn desplegar(&mut self, a: Accion) {
@@ -292,10 +315,16 @@ impl App {
         let v = match a {
             Accion::MenuArchivo => {
                 let mut v = self.opciones_nuevo();
-                if self.es_presentacion() {
-                    v.extend([raya(), op("Presentar", "F5", Accion::Presentar)]);
+                v.insert(1, op("Nuevo desde plantilla…", "", Accion::Comun(super::comun::Op::Plantillas)));
+                if self.es_dibujo_actual() {
+                    v.extend(super::proyector::archivo_dibujo());
+                } else if self.es_presentacion() {
+                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
+                }
+                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
+                    v.push(op("Guardar como plantilla…", "", Accion::Comun(super::comun::Op::GuardarPlantilla)));
                 }
                 if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
                     v.extend([op("Configurar página…", "", Accion::MenuPagina), op("Encabezado…", "", Accion::AbrirZona(false)), op("Pie y número de página…", "", Accion::AbrirZona(true)), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
@@ -307,7 +336,7 @@ impl App {
             }
             Accion::MenuFuentes => super::hoja::FUENTES.iter().enumerate().map(|(i, f)| op(*f, "", Accion::Fuente(i as u8))).collect(),
             Accion::MenuTam => super::hoja::TAMANOS.iter().enumerate().map(|(i, f)| op(f.to_string(), "", Accion::PonerTam(i as u8))).collect(),
-            Accion::MenuFormato => super::hoja::FORMATOS.iter().enumerate().map(|(i, f)| op(f.0, "", Accion::Formato(i as u8))).collect(),
+            Accion::MenuFormato => (0..super::hoja::FORMATOS.len()).map(|i| op(super::hoja::rotulo_formato(i), "", Accion::Formato(i as u8))).collect(),
             Accion::MenuBordes => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Accion::Bordes(i as u8))).collect(),
             Accion::MenuGrafico => ::hoja::objetos::GRAFICOS.iter().enumerate().map(|(i, s)| op(*s, "", Accion::Grafico(i as u8))).collect(),
             Accion::MenuEstilos => match self.vista() {
@@ -316,7 +345,11 @@ impl App {
             },
             Accion::MenuInterlinea => super::word::INTERLINEAS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Accion::Interlinea(i as u8))).collect(),
             Accion::MenuInsertar => {
-                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
+                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Ecuación…", "", Accion::Ecuacion), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
+                v.extend(self.insertar_folio());
+                if matches!(self.vista(), Some(Vista::Word(_))) {
+                    v.extend(self.opciones_insertar_maq());
+                }
                 if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                     v.extend(super::word::opciones_tabla());
                 }
@@ -355,11 +388,12 @@ impl App {
             }
             _ => return vec![],
         };
-        let o = |si: bool, t: &str, p: Pagina| op(format!("{}{t}", if si { "✓ " } else { "     " }), "", Accion::Pagina(p));
-        let mut v = vec![o(w <= h, "Vertical", Pagina::Girada(false)), o(w > h, "Horizontal", Pagina::Girada(true)), raya()];
+        let o = |si: bool, t: &str, p: Pagina| op(format!("{}{}", if si { "✓ " } else { "     " }, crate::idioma::tr(t)), "", Accion::Pagina(p));
+        let mut v = vec![o(w <= h, crate::idioma::trc("papel", "Vertical"), Pagina::Girada(false)), o(w > h, crate::idioma::trc("papel", "Horizontal"), Pagina::Girada(true)), raya()];
         v.extend(PAPELES.iter().enumerate().map(|(i, p)| o(papel::papel(w, h) == Some(i as u8), p.0, Pagina::Papel(i as u8))));
         v.push(raya());
         v.extend(MARGENES.iter().enumerate().map(|(i, p)| o(papel::margenes(m) == Some(i as u8), p.0, Pagina::Margenes(i as u8))));
+        v.extend(self.opciones_pagina_maq());
         if let Some((a, e, c)) = excel {
             v.push(raya());
             for (t, x) in [("Tamaño real", None), ("Ajustar las columnas a una página", Some((1, 0))), ("Ajustar la hoja a una página", Some((1, 1)))] {
@@ -383,7 +417,8 @@ impl App {
                 let mut w = 120f32;
                 for x in &v {
                     let a = if x.atajo.is_empty() { 0. } else { self.ancho(x.atajo, 13., false) + 24. };
-                    w = w.max(self.ancho(&x.texto, TAM, false) + a + 32.);
+                    let tw = if de_documento(x.orden) { self.ancho_crudo(&x.texto, TAM, false) } else { self.ancho(&x.texto, TAM, false) };
+                    w = w.max(tw + a + 32.);
                 }
                 let alto = |x: &Opcion| if x.orden.is_some() { FILA } else { 9. };
                 let h: f32 = v.iter().map(alto).sum::<f32>() + 8.;
@@ -405,7 +440,11 @@ impl App {
                         if dentro(c, self.raton.0, self.raton.1) || m.cual == Some(k * por + i) {
                             o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
                         }
-                        self.rotulo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);
+                        if de_documento(q.orden) {
+                            self.rotulo_crudo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);
+                        } else {
+                            self.rotulo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);
+                        }
                         if !q.atajo.is_empty() {
                             let a = self.ancho(q.atajo, 13., false);
                             self.rotulo(o, q.atajo, x + w - a - 12., yy + FILA / 2., 13., t.tenue, false);
@@ -436,7 +475,7 @@ impl App {
                         o.extend(dibujo::marco(x, y, 19., 19., 1., if si { t.acento } else { t.linea }));
                     }
                 }
-                let s = if tam.0 > 0 { format!("{} filas × {} columnas", tam.0, tam.1) } else { "Tamaño de la tabla".into() };
+                let s = if tam.0 > 0 { trf!("{} filas × {} columnas", tam.0, tam.1) } else { "Tamaño de la tabla".into() };
                 self.rotulo(o, &s, c[0] + 10., c[1] + 16., TAM, t.texto, false);
             }
             Lista::Paleta(relleno) => {
@@ -566,11 +605,11 @@ impl App {
 #[derive(Clone)]
 pub(super) struct Escrito {
     pub caja: Caja,
-    dx: f32,
-    y0: f32,
-    paso: f32,
-    tam: f32,
-    cara: Arc<Cara>,
+    pub dx: f32,
+    pub y0: f32,
+    pub paso: f32,
+    pub tam: f32,
+    pub cara: Arc<Cara>,
 }
 
 /// Formato de lo seleccionado, para la barra.
@@ -613,6 +652,7 @@ fn ayuda(a: Accion) -> &'static str {
         Accion::AjustarTexto => "Ajustar el texto a la celda",
         Accion::Combinar => "Combinar o separar celdas",
         Accion::MenuFormato => "Formato de número",
+        Accion::Formato(3) if ::ooxml::regional::actual().moneda != "€" => "Moneda",
         Accion::Formato(3) => "Euros",
         Accion::Formato(5) => "Porcentaje",
         Accion::Decimales(1) => "Más decimales",

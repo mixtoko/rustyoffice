@@ -1,6 +1,6 @@
 //! De un párrafo a líneas.
 use crate::paginas::Motor;
-use crate::{mayusculas, Dibujado, EnlacePag, Sale, TextoPag, Tras};
+use crate::{color_autor, mayusculas, Dibujado, EnlacePag, Globo, Sale, TextoPag, Tras};
 use dibujo::{Cara, Forma, Orden, Patron};
 use documento::*;
 use std::sync::Arc;
@@ -11,6 +11,7 @@ pub(crate) enum Tipo {
     Espacio(Arc<Forma>),
     Tab,
     Objeto(Arc<Objeto>),
+    Ecuacion(Arc<ecuaciones::Dibujada>),
     SaltoLinea,
     SaltoPagina,
     SaltoColumna,
@@ -196,8 +197,12 @@ impl Motor<'_> {
         }
         let mut pos = 0;
         for t in &p.trozos {
-            let sale = Sale { p: p.id, ini: pos, fijo: !matches!(t.cont, Cont::Texto(_)) };
+            let sale = Sale { p: p.id, ini: pos, fijo: !matches!(t.cont, Cont::Texto(_)), idioma: t.prop.idioma };
             pos += t.cont.largo() as u32;
+            // Como aceptados: lo borrado no se ve, pero sigue ocupando su sitio en el párrafo.
+            if !self.doc.ver_cambios && t.prop.cambio.as_ref().is_some_and(|c| c.tipo == TipoRev::Borrado) {
+                continue;
+            }
             let desde = v.len();
             let cara = |s: &mut Self| s.cara_de(&t.prop);
             match &t.cont {
@@ -261,6 +266,10 @@ impl Motor<'_> {
                     }
                     v.push(a);
                 }
+                Cont::Ecuacion(e) => {
+                    let c = cara(self);
+                    v.push(crate::formula::atomo(self, e, &t.prop, c));
+                }
             }
             for a in &mut v[desde..] {
                 if sale.fijo {
@@ -273,7 +282,7 @@ impl Motor<'_> {
         if salto || p.trozos.is_empty() && !v.is_empty() {
             let c = self.cara_de(&p.fin);
             let mut a = suelto(Tipo::Ancla, &p.fin, c, false);
-            a.sale = Sale { p: p.id, ini: pos, fijo: false };
+            a.sale = Sale { p: p.id, ini: pos, ..Default::default() };
             v.push(a);
         }
         v
@@ -283,6 +292,7 @@ impl Motor<'_> {
     fn metricas(a: &Atomo) -> (f32, f32) {
         match &a.tipo {
             Tipo::Objeto(o) if o.ancla.is_none() => (o.alto, 0.),
+            Tipo::Ecuacion(e) => (e.alto, e.prof),
             Tipo::Objeto(_) | Tipo::Ancla => (0., 0.),
             _ => {
                 let t = a.prop.tam;
@@ -456,6 +466,7 @@ impl Motor<'_> {
         };
         let mut l = Linea { alto, salto, ..Default::default() };
         let mut corre = mueve;
+        let mut cambiada = false;
         let nada = {
             let c = self.cara_de(&p.fin);
             self.f.formar(&c, "")
@@ -486,7 +497,7 @@ impl Motor<'_> {
                             x,
                             y: base - a.sube,
                             tam: a.tam,
-                            color: a.prop.color.unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo))),
+                            color: self.color_cambio(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo))),
                             forma: f.clone(),
                             giro: 0.,
                         });
@@ -496,6 +507,11 @@ impl Motor<'_> {
                 Tipo::Objeto(o) if o.ancla.is_none() => {
                     let d = self.objeto(&o.dibujo, o.ancho, o.alto);
                     l.d.meter(d, x, base - o.alto - a.prop.elevacion);
+                    l.d.objetos.push(crate::ObjetoPag { caja: [x, base - o.alto - a.prop.elevacion, o.ancho, o.alto], sale: a.sale, flotante: false });
+                    vacio(&mut l, w, Tras::Nada);
+                }
+                Tipo::Ecuacion(e) => {
+                    crate::formula::dibujar(&mut l.d, e, x, base);
                     vacio(&mut l, w, Tras::Nada);
                 }
                 Tipo::Objeto(o) => {
@@ -508,7 +524,9 @@ impl Motor<'_> {
             if k >= util && util > 0 {
                 continue;
             }
-            let color = a.prop.color.unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo)));
+            let rev = self.color_cambio(a);
+            cambiada |= a.prop.cambio.is_some() && self.doc.ver_cambios;
+            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo)));
             let g = (a.prop.tam / 16.).max(0.5);
             let mut raya = |y: f32, patron| {
                 if w > 0. {
@@ -527,14 +545,30 @@ impl Motor<'_> {
                     raya(y + g * 2., pt);
                 }
             }
-            if a.prop.tachado {
+            let tipo = a.prop.cambio.as_ref().filter(|_| rev.is_some()).map(|c| c.tipo);
+            if tipo == Some(TipoRev::Insertado) && a.prop.subrayado.is_none() {
+                raya(base + a.prop.tam * 0.12, Patron::Continuo);
+            }
+            if a.prop.tachado || tipo == Some(TipoRev::Borrado) {
                 raya(base - a.sube - a.tam * 0.26, Patron::Continuo);
             }
-            for (d, v) in [(&a.prop.enlace, &mut l.d.enlaces), (&a.prop.comentario, &mut l.d.comentarios)] {
-                let Some(d) = d.as_ref().filter(|_| w > 0.) else { continue };
-                match v.last_mut() {
+            if let Some(d) = a.prop.enlace.as_ref().filter(|_| w > 0.) {
+                match l.d.enlaces.last_mut() {
                     Some(e) if e.destino == *d && (e.caja[0] + e.caja[2] - x).abs() < 1. => e.caja[2] = x + w - e.caja[0],
-                    _ => v.push(EnlacePag { caja: [x, 0., w, alto], destino: d.clone() }),
+                    _ => l.d.enlaces.push(EnlacePag { caja: [x, 0., w, alto], destino: d.clone() }),
+                }
+            }
+            if let Some(d) = a.prop.comentario.as_ref().filter(|_| w > 0.) {
+                match l.d.comentarios.last_mut() {
+                    Some(e) if e.destino == *d && (e.caja[0] + e.caja[2] - x).abs() < 1. => e.caja[2] = x + w - e.caja[0],
+                    _ => {
+                        l.d.comentarios.push(EnlacePag { caja: [x, 0., w, alto], destino: d.clone() });
+                        for i in d.split(' ').filter_map(|i| i.parse::<usize>().ok()) {
+                            if let Some(c) = self.doc.comentarios.get(i).filter(|_| !l.d.globos.iter().any(|g| g.comentario == i)) {
+                                l.d.globos.push(Globo { x, y: 0., h: alto, comentario: i, datos: Arc::new(c.clone()) });
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -560,6 +594,10 @@ impl Motor<'_> {
                 });
             }
         }
+        if cambiada || p.cambio_marca.is_some() && self.doc.ver_cambios && ultima {
+            // Barra en el margen, como en LibreOffice.
+            l.d.ord.push(Orden::Linea { x0: -10., y0: 0., x1: -10., y1: alto, grosor: 1., color: 0x404040, patron: Patron::Continuo });
+        }
         if let Some(t) = l.d.textos.last_mut() {
             t.tras = if ultima {
                 Tras::Parrafo
@@ -570,6 +608,12 @@ impl Motor<'_> {
             };
         }
         (l, j)
+    }
+
+    /// Color del autor de un cambio, si se enseñan.
+    fn color_cambio(&self, a: &Atomo) -> Option<u32> {
+        let c = a.prop.cambio.as_ref().filter(|c| c.tipo != TipoRev::Formato && self.doc.ver_cambios)?;
+        Some(color_autor(&c.autor))
     }
 
     fn tabulador(&self, p: &PropP, v: &[Atomo], j: usize, x: f32, der: f32) -> (f32, Option<char>) {

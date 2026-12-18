@@ -5,6 +5,7 @@ pub mod formato;
 pub mod grafico;
 pub mod tema;
 pub mod papel;
+pub mod regional;
 pub mod xml;
 
 use std::collections::HashMap;
@@ -292,12 +293,36 @@ impl Paquete {
 }
 
 /// Segundos que hay que sumar a la hora universal para tener la local.
+#[cfg(unix)]
 pub fn desfase_local(s: i64) -> i64 {
     // SAFETY: `tm` es una estructura simple que `localtime_r` rellena.
     unsafe {
         let mut t: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&s, &mut t).is_null() { 0 } else { t.tm_gmtoff }
+        if libc::localtime_r(&s, &mut t).is_null() { 0 } else { t.tm_gmtoff as i64 }
     }
+}
+/// Windows no da el desfase: se calcula con la hora local de ese instante.
+#[cfg(windows)]
+pub fn desfase_local(s: i64) -> i64 {
+    // SAFETY: `tm` es una estructura simple que `localtime_s` rellena.
+    let t = unsafe {
+        let mut t: libc::tm = std::mem::zeroed();
+        if libc::localtime_s(&mut t, &s) != 0 {
+            return 0;
+        }
+        t
+    };
+    let dias = dias_desde_1970(t.tm_year as i64 + 1900, t.tm_mon as i64 + 1, t.tm_mday as i64);
+    dias * 86400 + t.tm_hour as i64 * 3600 + t.tm_min as i64 * 60 + t.tm_sec as i64 - s
+}
+/// Días desde el 1-1-1970 de una fecha (mes de 1 a 12). Algoritmo de Howard Hinnant.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+fn dias_desde_1970(a: i64, m: i64, d: i64) -> i64 {
+    let a = a - i64::from(m <= 2);
+    let era = a.div_euclid(400);
+    let ya = a - era * 400;
+    let dia = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    era * 146097 + ya * 365 + ya / 4 - ya / 100 + dia - 719468
 }
 
 /// Cambia el archivo de una vez: o queda entero el nuevo, o sigue el que había.
@@ -316,7 +341,10 @@ pub fn guardar_atomico(destino: &Path, b: &[u8]) -> Result<(), Error> {
         return Err(Error::Io("el archivo es de solo lectura".into()));
     }
     let nombre = destino.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = destino.with_file_name(format!(".{}.oficina-{}", nombre.chars().take(60).collect::<String>(), std::process::id()));
+    // Process and call number: two threads saving the same file must not share the temporary one.
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = destino.with_file_name(format!(".{}.oficina-{}-{n}", nombre.chars().take(60).collect::<String>(), std::process::id()));
     let r = (|| {
         let mut f = File::create(&tmp)?;
         f.write_all(b)?;
@@ -365,6 +393,15 @@ pub fn enlace_seguro(u: &str) -> bool {
 mod pruebas {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn dias_de_una_fecha() {
+        assert_eq!(dias_desde_1970(1970, 1, 1), 0);
+        assert_eq!(dias_desde_1970(2000, 3, 1), 11017);
+        assert_eq!(dias_desde_1970(2026, 12, 18), 20805);
+        assert_eq!(dias_desde_1970(1969, 12, 31), -1);
+        // El desfase de la hora local nunca pasa de un día.
+        assert!(desfase_local(1_766_000_000).abs() <= 14 * 3600);
+    }
 
     fn tmp(n: &str, b: &[u8]) -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("oficina-ooxml-{}-{n}", std::process::id()));

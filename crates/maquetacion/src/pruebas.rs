@@ -161,7 +161,7 @@ fn notas_al_pie() {
     let mut a = par("texto");
     con(&mut a, Cont::Nota(0));
     let mut d = doc(vec![Bloque::Parrafo(a)]);
-    d.notas.push(Nota { marca: "1".into(), bloques: vec![Bloque::Parrafo(par("la nota"))], final_: false });
+    d.notas.push(Nota { marca: "1".into(), bloques: vec![Bloque::Parrafo(par("la nota"))], final_: false, id: "1".into() });
     let p = haz(&d);
     let t = p[0].textos.iter().find(|t| &*t.forma.texto == "nota").unwrap();
     assert!((t.y + t.h - 180.).abs() < 0.5);
@@ -231,4 +231,26 @@ fn retocar_es_como_componerlo_todo() {
         }
     }
     assert!(rapidas > 10, "{rapidas}");
+}
+#[test]
+fn retocar_partido_es_como_componerlo_todo() {
+    let v: Vec<Bloque> = (0..120).map(|i| Bloque::Parrafo(par(&format!("{i} {}", "palabra ".repeat(i % 40))))).collect();
+    let mut d = doc(v);
+    let mut f = Fuentes::default();
+    let (mut p, mut h) = maquetar_editable(&d, &mut f);
+    let mut rapidas = 0;
+    for b in [0, 3, 30, 49, 70, 118, 121] {
+        // Enter in the middle of block `b`: two halves where there was one.
+        d.secciones[0].bloques[b] = Bloque::Parrafo(par("primera mitad"));
+        d.secciones[0].bloques.insert(b + 1, Bloque::Parrafo(par(&"segunda ".repeat(b % 30 + 1))));
+        let bien = crate::retocar_partido(&d, &mut f, 0, b, &mut p, &mut h);
+        let (q, g) = maquetar_editable(&d, &mut f);
+        if bien {
+            rapidas += 1;
+            assert_eq!(format!("{p:?}"), format!("{q:?}"), "bloque {b}");
+        } else {
+            (p, h) = (q, g);
+        }
+    }
+    assert!(rapidas > 3, "{rapidas}");
 }
