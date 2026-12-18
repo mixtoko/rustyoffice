@@ -256,7 +256,7 @@ mod tests {
 
     #[test]
     fn remembers_by_file_and_forgets() {
-        let d = std::env::temp_dir().join(format!("rustyoffice-encrypted-{}", std::process::id()));
+        let d = testdir::TempDir::new("encrypted");
         std::fs::create_dir_all(&d).unwrap();
         let a = d.join("a.docx");
         std::fs::write(&a, b"x").unwrap();
@@ -282,7 +282,7 @@ mod tests {
 
     #[test]
     fn sealing_and_opening() {
-        let d = std::env::temp_dir().join(format!("rustyoffice-sealing-{}", std::process::id()));
+        let d = testdir::TempDir::new("sealing");
         std::fs::create_dir_all(&d).unwrap();
         let mut q = ooxml::Package::new(&[]);
         q.set("[Content_Types].xml", b"<Types/>".to_vec());

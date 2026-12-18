@@ -632,7 +632,8 @@ mod tests {
     }
     #[test]
     fn opens_existing_in_its_component() {
-        let p = std::env::temp_dir().join(format!("oficina-lanzador-{}.ods", std::process::id()));
+        let tmp = testdir::TempDir::new("launcher");
+        let p = tmp.join("book.ods");
         std::fs::write(&p, b"x").unwrap();
         let (mut l, _rx) = launcher(vec![Recent { path: p.clone(), when_text: 1 }]);
         assert_eq!(l.key(Key::Enter, Mods::default(), None), Some(WindowCommand::ActivationToken));

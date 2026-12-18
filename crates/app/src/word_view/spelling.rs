@@ -105,10 +105,11 @@ pub struct SpellService {
 
 /// Tests never touch the real configuration.
 fn personal_dict_path() -> Option<std::path::PathBuf> {
-    if cfg!(test) {
-        return Some(std::env::temp_dir().join(format!("oficina-pruebas-{}/diccionario.txt", std::process::id())));
-    }
-    Personal::default_path()
+    #[cfg(test)]
+    let path = Some(testdir::shared().join("personal-dictionary.txt"));
+    #[cfg(not(test))]
+    let path = Personal::default_path();
+    path
 }
 
 fn sugg_key(lang: &str, w: &str) -> String {

@@ -119,7 +119,8 @@ mod tests {
     }
     fn images_in_writer(b: &mut Bench) -> usize {
         let bytes = b.app.tabs[b.app.current].bytes().unwrap();
-        let p = std::env::temp_dir().join(format!("rustyoffice-clip-{}.docx", std::process::id()));
+        let tmp = testdir::TempDir::new("clipboard");
+        let p = tmp.join("clip.docx");
         std::fs::write(&p, bytes).unwrap();
         let d = document::Document::open(&p).unwrap();
         std::fs::remove_file(p).unwrap();

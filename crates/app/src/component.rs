@@ -299,7 +299,8 @@ mod tests {
     #[test]
     fn content_decides() {
         // An Excel workbook named as a .doc goes to the spreadsheets.
-        let p = std::env::temp_dir().join(format!("oficina-componente-{}.doc", std::process::id()));
+        let tmp = testdir::TempDir::new("component");
+        let p = tmp.join("book.doc");
         let mut q = ::spreadsheet::blank::template("Hoja1");
         std::fs::write(&p, q.write().unwrap()).unwrap();
         assert_eq!(Component::from_path(&p), Some(Component::Calc));
@@ -325,7 +326,7 @@ mod tests {
     }
     #[test]
     fn old_folder_is_renamed() {
-        let base = std::env::temp_dir().join(format!("oficina-carpeta-{}", std::process::id()));
+        let base = testdir::TempDir::new("old-folder");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("oficina")).unwrap();
         std::fs::write(base.join("oficina/recientes"), "1\t/a.docx\n").unwrap();
@@ -341,7 +342,7 @@ mod tests {
     }
     #[test]
     fn old_file_name_is_renamed() {
-        let base = std::env::temp_dir().join(format!("rustyoffice-renamed-{}", std::process::id()));
+        let base = testdir::TempDir::new("renamed");
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(&base).unwrap();
         std::fs::write(base.join("recientes"), "1\t/a.docx\n").unwrap();

@@ -271,7 +271,7 @@ mod tests {
 
     #[test]
     fn read_and_write() {
-        let d = std::env::temp_dir().join(format!("oficina-ajustes-{}", std::process::id()));
+        let d = testdir::TempDir::new("settings");
         let r = d.join("sub/ajustes");
         // Without a file, the factory defaults.
         let a = Settings::read(&r);
