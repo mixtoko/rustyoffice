@@ -71,7 +71,7 @@ impl Opciones {
 
 /// Diccionario de información.
 pub(crate) fn info(op: &Opciones) -> String {
-    let mut s = format!("<</Title {}/Producer(Oficina)", cadena(&op.titulo));
+    let mut s = format!("<</Title {}/Producer(RustyOffice)", cadena(&op.titulo));
     for (k, v) in [("Author", &op.autor), ("Subject", &op.asunto)] {
         if !v.trim().is_empty() {
             let _ = write!(s, "/{k} {}", cadena(v.trim()));

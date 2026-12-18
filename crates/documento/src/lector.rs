@@ -1137,10 +1137,13 @@ fn enlace_campo(i: &str) -> Option<Arc<str>> {
 
 impl Documento {
     pub fn abrir(p: &Path) -> Result<Documento, Error> {
-        let mut q = Paquete::abrir(p)?;
+        Self::de_paquete(&mut Paquete::abrir(p)?)
+    }
+    /// Lee el documento de un paquete ya abierto (por ejemplo, uno traducido en memoria).
+    pub fn de_paquete(q: &mut Paquete) -> Result<Documento, Error> {
         let parte = q.principal()?;
         let n = q.xml(&parte)?;
-        Self::leer(&mut q, &parte, &n, &mut HashMap::new())
+        Self::leer(q, &parte, &n, &mut HashMap::new())
     }
     /// Lee el documento a partir de su contenido ya analizado. Las imágenes se reutilizan.
     pub fn leer(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes) -> Result<Documento, Error> {
