@@ -9,7 +9,7 @@ use std::fmt::Write;
 const MAX_SHOWS: usize = 200;
 
 /// Which slides a show presents.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ShowRange {
     #[default]
     All,

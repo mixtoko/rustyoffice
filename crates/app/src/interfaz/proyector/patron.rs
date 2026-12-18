@@ -33,7 +33,7 @@ pub(in crate::interfaz) enum OpP {
     Inicio(u8),
 }
 /// The menus at the end of the toolbar, in order, which go into "»" when the window is narrow.
-pub(super) const MENUS_FIN: [(&str, Op); 5] = [("Organizar", Op::MenuOrden), ("Diseño", Op::MenuDiseno), ("Animación", Op::MenuAnimacion), ("Transición", Op::MenuTransicion), ("Ver", Op::MenuVer)];
+pub(super) const MENUS_FIN: [(&str, Op); 6] = [("Organizar", Op::MenuOrden), ("Diseño", Op::MenuDiseno), ("Animación", Op::MenuAnimacion), ("Transición", Op::MenuTransicion), ("Presentación", Op::Extra(super::OpX::MenuShow)), ("Ver", Op::MenuVer)];
 pub(super) fn ayuda(o: OpP) -> &'static str {
     match o {
         OpP::MenuFondo => "Fondo de la diapositiva",

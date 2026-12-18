@@ -214,10 +214,12 @@ impl App {
             auto_hecho: None,
             extra: Default::default(),
         });
+        self.setup_show(desde_aqui);
         Some(Orden2::Completa(true))
     }
     pub(super) fn acabar_pase(&mut self) -> Option<Orden2> {
         let p = self.pase.take()?;
+        self.finish_rehearsal(&p);
         let i = *p.orden.get(p.i.min(p.orden.len() - 1))?;
         if let Some(Vista::Laminas(v)) = self.pestanas.iter_mut().find(|x| x.id == p.pestana).map(|p| &mut p.vista) {
             let _ = v.ir(i);
@@ -288,7 +290,11 @@ impl App {
             }
         }
         let p = self.pase.as_ref()?;
-        let n = i as i64 + d as i64;
+        let mut n = i as i64 + d as i64;
+        // Looping: after the last slide comes the first again.
+        if d > 0 && p.extra.looping && n >= p.orden.len() as i64 {
+            n = 0;
+        }
         // After the last one there is a black screen, and then the show exits.
         if n > p.orden.len() as i64 {
             return self.acabar_pase();
@@ -456,7 +462,7 @@ impl App {
         let reloj = p.con_consola().then(|| p.consola.proximo_tic(ahora));
         let cursor = (!self.cursor_oculto_pase() && p.menu.is_none() && (p.aparte || !p.consola.visible)).then(|| p.movido + CURSOR_QUIETO);
         let solo = p.llegada.and_then(|(_, t, d)| Some(t + d?));
-        [reloj, cursor, solo].into_iter().flatten().min()
+        [reloj, cursor, solo, p.extra.next_tick()].into_iter().flatten().min()
     }
     /// The screens are to be swapped; asks once.
     pub(super) fn tomar_cambio_pase(&mut self) -> bool {
@@ -502,6 +508,7 @@ impl App {
     }
     /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
     fn avanzar_solo(&mut self) {
+        self.rehearsal_tick();
         let Some(p) = self.pase.as_ref() else { return };
         let (pos, k) = ((p.i, p.clic), p.orden.get(p.i).copied());
         // The first effects of a slide can start by themselves when it comes in (once).
@@ -517,7 +524,7 @@ impl App {
         let Some(p) = self.pase.as_ref() else { return };
         if p.llegada.is_none_or(|l| l.0 != pos) {
             let d = match self.pase.as_ref().and_then(|p| p.extra.espera()) {
-                Some(d) => Some(d),
+                Some(d) => d,
                 None => k.and_then(|k| self.vista_pase()?.editor.as_mut()?.avance(k)).map(|ms| Duration::from_millis(ms as u64)),
             };
             if let Some(p) = self.pase.as_mut() {
@@ -711,6 +718,7 @@ impl App {
                 self.caja_menu_pase(&mut o, lx, ly, ANCHO_MENU, &lista, raton);
             }
         }
+        self.rehearsal_overlay(&mut o, th);
         if laser && raton.0 >= 0. && menu.is_none() {
             let (x, y) = raton;
             o.push(Orden::Velo { x: x - 9., y: y - 9., w: 18., h: 18., color: LASER, alfa: 0.25 });

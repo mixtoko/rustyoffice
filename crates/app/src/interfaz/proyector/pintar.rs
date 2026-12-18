@@ -457,6 +457,7 @@ impl App {
             L("Diseño".into(), 72., p(Op::MenuDiseno)),
             L("Animación".into(), 94., p(Op::MenuAnimacion)),
             L("Transición".into(), 94., p(Op::MenuTransicion)),
+            L("Presentación".into(), 108., p(Op::Extra(super::OpX::MenuShow))),
             L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::MenuVer)),
         ];
         // The menus at the end that do not fit go into a "»" menu.
