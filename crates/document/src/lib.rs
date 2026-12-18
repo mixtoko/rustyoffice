@@ -1,542 +1,542 @@
 //! Model of a Word document with all properties already resolved. Measurements in points.
-mod estilos;
+mod styles;
 mod formulas;
-pub mod combinar;
-pub mod idioma;
-mod lector;
-pub mod edicion;
-mod numeracion;
-pub mod nuevo;
-pub mod exportar;
+pub mod merge;
+pub mod lang;
+mod reader;
+pub mod edit;
+mod numbering;
+pub mod blank;
+pub mod export;
 pub mod rtf;
 pub mod html;
 #[cfg(test)]
-mod edicion_pruebas;
+mod edit_tests;
 #[cfg(test)]
-mod maqueta_pruebas;
+mod layout_tests;
 #[cfg(test)]
-mod disposicion_pruebas;
+mod page_setup_tests;
 
-pub use ecuaciones;
-pub use ooxml::grafico::Grafico;
-pub use ooxml::tema::Color;
+pub use equations;
+pub use ooxml::chart::Chart;
+pub use ooxml::theme::Color;
 pub use ooxml::Error;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Subrayado {
+pub enum Underline {
     Simple,
-    Doble,
-    Puntos,
-    Rayas,
+    Double,
+    Points,
+    Dashed,
 }
 /// Character properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropC {
-    pub fuente: Arc<str>,
-    pub tam: f32,
-    pub negrita: bool,
-    pub cursiva: bool,
-    pub subrayado: Option<Subrayado>,
-    pub tachado: bool,
+    pub font: Arc<str>,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: Option<Underline>,
+    pub strike: bool,
     pub color: Option<Color>,
-    pub fondo: Option<Color>,
+    pub background: Option<Color>,
     /// 1 superscript, -1 subscript.
-    pub posicion: i8,
-    pub elevacion: f32,
-    pub mayusculas: bool,
-    pub versalitas: bool,
-    pub oculto: bool,
-    pub espaciado: f32,
-    pub enlace: Option<Arc<str>>,
-    /// Comments that span this text: their positions in `Documento::comentarios`, separated by spaces.
-    pub comentario: Option<Arc<str>>,
+    pub position: i8,
+    pub raise: f32,
+    pub caps: bool,
+    pub small_caps: bool,
+    pub hidden: bool,
+    pub char_spacing: f32,
+    pub link: Option<Arc<str>>,
+    /// Comments that span this text: their positions in `Document::comments`, separated by spaces.
+    pub comment: Option<Arc<str>>,
     /// Tracked change it is part of.
-    pub cambio: Option<Arc<Revision>>,
-    /// Language for spell checking: see `idioma`.
-    pub idioma: u16,
+    pub change: Option<Arc<Revision>>,
+    /// Language for spell checking: see `lang`.
+    pub lang: u16,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TipoRev {
-    Insertado,
-    Borrado,
-    Formato,
+pub enum RevisionKind {
+    Inserted,
+    Deleted,
+    Format,
 }
 /// Tracked change: who and when.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Revision {
-    pub tipo: TipoRev,
-    pub autor: Arc<str>,
-    pub fecha: Arc<str>,
+    pub kind: RevisionKind,
+    pub author: Arc<str>,
+    pub date: Arc<str>,
 }
 /// Comment with its text already read.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Comentario {
+pub struct Comment {
     pub id: String,
-    pub autor: String,
-    pub iniciales: String,
-    pub fecha: String,
-    pub texto: String,
+    pub author: String,
+    pub initials: String,
+    pub date: String,
+    pub text: String,
     /// Position of the comment it replies to.
-    pub padre: Option<usize>,
-    pub resuelto: bool,
+    pub parent: Option<usize>,
+    pub resolved: bool,
 }
 impl Default for PropC {
     fn default() -> Self {
         PropC {
-            fuente: "Times New Roman".into(),
-            tam: 10.,
-            negrita: false,
-            cursiva: false,
-            subrayado: None,
-            tachado: false,
+            font: "Times New Roman".into(),
+            size: 10.,
+            bold: false,
+            italic: false,
+            underline: None,
+            strike: false,
             color: None,
-            fondo: None,
-            posicion: 0,
-            elevacion: 0.,
-            mayusculas: false,
-            versalitas: false,
-            oculto: false,
-            espaciado: 0.,
-            enlace: None,
-            comentario: None,
-            cambio: None,
-            idioma: idioma::SIN_INDICAR,
+            background: None,
+            position: 0,
+            raise: 0.,
+            caps: false,
+            small_caps: false,
+            hidden: false,
+            char_spacing: 0.,
+            link: None,
+            comment: None,
+            change: None,
+            lang: lang::UNSPECIFIED,
         }
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
-pub enum Alin {
+pub enum Align {
     #[default]
-    Izquierda,
-    Centro,
-    Derecha,
-    Justificado,
+    Left,
+    Center,
+    Right,
+    Justified,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Interlinea {
+pub enum LineRule {
     /// Multiple of the natural height.
     Multiple(f32),
-    Minimo(f32),
-    Exacto(f32),
+    AtLeast(f32),
+    Exact(f32),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Lado {
-    pub grosor: f32,
+pub struct Side {
+    pub thickness: f32,
     pub color: Color,
-    pub estilo: TipoLado,
-    pub espacio: f32,
+    pub style: BorderStyle,
+    pub space: f32,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum TipoLado {
+pub enum BorderStyle {
     Simple,
-    Doble,
-    Puntos,
-    Rayas,
+    Double,
+    Points,
+    Dashed,
 }
 /// Top, right, bottom, left.
-pub type Bordes = [Option<Lado>; 4];
+pub type Borders = [Option<Side>; 4];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Tabulador {
+pub struct TabStop {
     pub pos: f32,
-    pub tipo: Alin,
+    pub kind: Align,
     pub decimal: bool,
-    pub lider: Option<char>,
+    pub leader: Option<char>,
 }
 /// Paragraph properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropP {
-    pub estilo: String,
-    pub alin: Alin,
-    pub izq: f32,
-    pub der: f32,
+    pub style: String,
+    pub align: Align,
+    pub left: f32,
+    pub right: f32,
     /// First line indent; negative if it is hanging.
-    pub primera: f32,
-    pub antes: f32,
-    pub despues: f32,
+    pub first_line: f32,
+    pub before: f32,
+    pub after: f32,
     pub contextual: bool,
-    pub interlinea: Interlinea,
-    pub con_siguiente: bool,
-    pub lineas_juntas: bool,
-    pub salto_antes: bool,
-    pub viudas: bool,
-    pub tabs: Vec<Tabulador>,
-    pub bordes: Bordes,
-    pub fondo: Option<Color>,
+    pub line_spacing: LineRule,
+    pub keep_next: bool,
+    pub keep_lines: bool,
+    pub page_break_before: bool,
+    pub widow_control: bool,
+    pub tabs: Vec<TabStop>,
+    pub borders: Borders,
+    pub background: Option<Color>,
     pub num: Option<(i64, usize)>,
     /// Outline level (0 is that of the main headings), for the table of contents.
-    pub esquema: Option<u8>,
+    pub outline: Option<u8>,
 }
 impl Default for PropP {
     fn default() -> Self {
         PropP {
-            estilo: String::new(),
-            alin: Alin::Izquierda,
-            izq: 0.,
-            der: 0.,
-            primera: 0.,
-            antes: 0.,
-            despues: 0.,
+            style: String::new(),
+            align: Align::Left,
+            left: 0.,
+            right: 0.,
+            first_line: 0.,
+            before: 0.,
+            after: 0.,
             contextual: false,
-            interlinea: Interlinea::Multiple(1.),
-            con_siguiente: false,
-            lineas_juntas: false,
-            salto_antes: false,
-            viudas: true,
+            line_spacing: LineRule::Multiple(1.),
+            keep_next: false,
+            keep_lines: false,
+            page_break_before: false,
+            widow_control: true,
             tabs: vec![],
-            bordes: [None; 4],
-            fondo: None,
+            borders: [None; 4],
+            background: None,
             num: None,
-            esquema: None,
+            outline: None,
         }
     }
 }
 
 #[derive(Clone, Debug)]
-pub enum Cont {
-    Texto(String),
+pub enum RunContent {
+    Text(String),
     Tab,
-    SaltoLinea,
-    SaltoPagina,
-    SaltoColumna,
-    NumPagina,
-    NumPaginas,
-    /// Note reference: index in `Documento::notas`.
-    Nota(usize),
-    Objeto(Arc<Objeto>),
-    Ecuacion(Arc<ecuaciones::Ecuacion>),
+    LineBreak,
+    PageBreak,
+    ColumnBreak,
+    PageNum,
+    PageCount,
+    /// Note reference: index in `Document::notes`.
+    Note(usize),
+    Object(Arc<Object>),
+    Equation(Arc<equations::Equation>),
 }
 #[derive(Clone, Debug)]
-pub struct Trozo {
+pub struct Run {
     pub prop: Arc<PropC>,
-    pub cont: Cont,
+    pub content: RunContent,
 }
 #[derive(Clone, Debug)]
-pub struct Marca {
-    pub texto: String,
+pub struct Mark {
+    pub text: String,
     pub prop: Arc<PropC>,
-    pub alin: Alin,
+    pub align: Align,
     /// After the marker: tab, or space, or nothing.
     pub tab: bool,
-    pub espacio: bool,
+    pub space: bool,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Parrafo {
+pub struct Paragraph {
     pub prop: PropP,
-    pub trozos: Vec<Trozo>,
+    pub chunks: Vec<Run>,
     /// Properties of the paragraph mark: they give the height if it is empty.
-    pub fin: Arc<PropC>,
-    pub marca: Option<Marca>,
+    pub end: Arc<PropC>,
+    pub mark: Option<Mark>,
     /// Element it comes from, or zero if it cannot be edited.
     pub id: u32,
-    /// Where each part of `logico()` comes from, in order and without gaps.
-    pub fuentes: Vec<Fuente>,
+    /// Where each part of `logical()` comes from, in order and without gaps.
+    pub fonts: Vec<Font>,
     /// The paragraph mark is a tracked change.
-    pub cambio_marca: Option<Arc<Revision>>,
+    pub mark_revision: Option<Arc<Revision>>,
 }
 /// Piece of the text of a paragraph.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Fuente {
+pub struct Font {
     /// Element it comes from, or zero if it cannot be changed.
     pub id: u32,
-    pub largo: u32,
+    pub len: u32,
     /// It is literal text, and not an element that counts as one character.
-    pub texto: bool,
+    pub text: bool,
     /// Text deleted with track changes: it is shown, but it is not typed into.
-    pub borrado: bool,
+    pub deleted: bool,
 }
-impl Cont {
-    /// What it takes in `Parrafo::logico`.
-    pub fn largo(&self) -> usize {
-        if let Cont::Texto(s) = self { s.len() } else { 1 }
+impl RunContent {
+    /// What it takes in `Paragraph::logical`.
+    pub fn len(&self) -> usize {
+        if let RunContent::Text(s) = self { s.len() } else { 1 }
     }
 }
-impl Parrafo {
+impl Paragraph {
     /// All the content: what is not text takes one control character.
-    pub fn logico(&self) -> String {
-        self.trozos
+    pub fn logical(&self) -> String {
+        self.chunks
             .iter()
-            .map(|t| match &t.cont {
-                Cont::Texto(s) => s.as_str(),
-                Cont::Tab => "\t",
-                Cont::SaltoLinea => "\n",
-                Cont::SaltoPagina => "\u{c}",
+            .map(|t| match &t.content {
+                RunContent::Text(s) => s.as_str(),
+                RunContent::Tab => "\t",
+                RunContent::LineBreak => "\n",
+                RunContent::PageBreak => "\u{c}",
                 _ => "\u{1}",
             })
             .collect()
     }
-    pub fn texto(&self) -> String {
-        self.trozos
+    pub fn text(&self) -> String {
+        self.chunks
             .iter()
-            .map(|t| match &t.cont {
-                Cont::Texto(s) => s.as_str(),
-                Cont::Tab => "\t",
-                Cont::SaltoLinea => "\n",
+            .map(|t| match &t.content {
+                RunContent::Text(s) => s.as_str(),
+                RunContent::Tab => "\t",
+                RunContent::LineBreak => "\n",
                 _ => "",
             })
             .collect()
     }
 }
 #[derive(Clone, Debug)]
-pub enum Bloque {
-    Parrafo(Parrafo),
-    Tabla(Tabla),
+pub enum Block {
+    Paragraph(Paragraph),
+    Table(Table),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum Vertical {
     #[default]
-    Arriba,
-    Centro,
-    Abajo,
+    Top,
+    Center,
+    Bottom,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum UnionV {
     No,
-    Inicio,
-    Sigue,
+    Start,
+    Continue,
 }
 #[derive(Clone, Debug)]
-pub struct Celda {
-    pub columnas: usize,
+pub struct Cell {
+    pub columns: usize,
     pub union: UnionV,
-    pub bloques: Vec<Bloque>,
-    pub fondo: Option<Color>,
-    pub bordes: Bordes,
+    pub blocks: Vec<Block>,
+    pub background: Option<Color>,
+    pub borders: Borders,
     /// Top, right, bottom, left.
-    pub margen: [f32; 4],
+    pub margin: [f32; 4],
     pub vertical: Vertical,
-    pub ancho: Option<f32>,
+    pub width: Option<f32>,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Fila {
+pub struct Row {
     /// Grid columns skipped at the start.
-    pub antes: usize,
-    pub celdas: Vec<Celda>,
-    pub alto: f32,
-    pub exacto: bool,
-    pub cabecera: bool,
-    pub no_partir: bool,
+    pub before: usize,
+    pub cells: Vec<Cell>,
+    pub height: f32,
+    pub exact: bool,
+    pub header: bool,
+    pub cant_split: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum AnchoT {
+pub enum TableWidth {
     Auto,
-    Puntos(f32),
-    Fraccion(f32),
+    Points(f32),
+    Fraction(f32),
 }
 #[derive(Clone, Debug)]
-pub struct Tabla {
-    pub rejilla: Vec<f32>,
-    pub filas: Vec<Fila>,
-    pub alin: Alin,
-    pub sangria: f32,
-    pub ancho: AnchoT,
-    pub fija: bool,
+pub struct Table {
+    pub grid: Vec<f32>,
+    pub rows: Vec<Row>,
+    pub align: Align,
+    pub indent: f32,
+    pub width: TableWidth,
+    pub fixed_layout: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Respecto {
-    Pagina,
-    Margen,
+pub enum RelativeTo {
+    Page,
+    Margin,
     /// Column horizontally, paragraph vertically.
-    Texto,
+    Text,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Donde {
-    Desplazado(f32),
+pub enum Place {
+    Offset(f32),
     /// 0 start, 0.5 centre, 1 end.
-    Alineado(f32),
+    Aligned(f32),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Ajuste {
+pub enum Wrap {
     /// The text is not pushed aside.
-    Ninguno,
-    Cuadrado,
-    ArribaAbajo,
+    Nothing,
+    Square,
+    TopAndBottom,
 }
 #[derive(Clone, Debug)]
-pub struct Ancla {
-    pub h: (Respecto, Donde),
-    pub v: (Respecto, Donde),
-    pub ajuste: Ajuste,
-    pub detras: bool,
+pub struct Anchor {
+    pub h: (RelativeTo, Place),
+    pub v: (RelativeTo, Place),
+    pub fitting: Wrap,
+    pub behind: bool,
     /// Top, right, bottom, left.
-    pub distancia: [f32; 4],
+    pub distance: [f32; 4],
 }
 #[derive(Clone, Debug)]
-pub struct Objeto {
-    pub ancho: f32,
-    pub alto: f32,
+pub struct Object {
+    pub width: f32,
+    pub height: f32,
     /// `None` if it goes in the line of text.
-    pub ancla: Option<Ancla>,
-    pub dibujo: Dibujo,
+    pub anchor: Option<Anchor>,
+    pub drawing: Drawing,
 }
 #[derive(Clone, Debug)]
-pub enum Dibujo {
-    Imagen { datos: Arc<Vec<u8>>, recorte: [f32; 4] },
-    Grafico(Box<Grafico>),
-    Caja { bloques: Vec<Bloque>, fondo: Option<Color>, borde: Option<(f32, Color)>, margen: [f32; 4], vertical: Vertical, elipse: bool },
-    Linea { grosor: f32, color: Color, sube: bool },
+pub enum Drawing {
+    Image { data: Arc<Vec<u8>>, clip: [f32; 4] },
+    Chart(Box<Chart>),
+    Rect { blocks: Vec<Block>, background: Option<Color>, border: Option<(f32, Color)>, margin: [f32; 4], vertical: Vertical, ellipse: bool },
+    Line { thickness: f32, color: Color, rise: bool },
     /// Pieces with their position (x, y, width, height) inside the group.
-    Grupo(Vec<([f32; 4], Dibujo)>),
+    Group(Vec<([f32; 4], Drawing)>),
     /// Shape with its outline (the DrawingML `prst`) and, on top, what it carries: text or image.
-    Figura { geometria: Arc<str>, fondo: Option<Color>, borde: Option<(f32, Color)>, dentro: Option<Box<Dibujo>> },
-    /// Text stretched to the box and turned `giro` degrees anticlockwise: watermarks and WordArt.
-    Rotulo(Arc<Rotulo>),
-    Hueco(String),
+    Figure { geometry: Arc<str>, background: Option<Color>, border: Option<(f32, Color)>, inside: Option<Box<Drawing>> },
+    /// Text stretched to the box and turned `rotation` degrees anticlockwise: watermarks and WordArt.
+    Label(Arc<Label>),
+    Stub(String),
 }
 
 /// Text drawn as a shape: a watermark or WordArt.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Rotulo {
-    pub texto: String,
-    pub fuente: Arc<str>,
+pub struct Label {
+    pub text: String,
+    pub font: Arc<str>,
     pub color: Color,
     /// 1 is opaque.
-    pub opacidad: f32,
+    pub opacity: f32,
     /// Degrees, anticlockwise.
-    pub giro: f32,
+    pub rotation: f32,
     /// Made by Word or LibreOffice as the page watermark.
-    pub marca_agua: bool,
+    pub watermark: bool,
 }
 #[derive(Clone, Debug)]
-pub struct Nota {
-    pub marca: String,
-    pub bloques: Vec<Bloque>,
+pub struct Note {
+    pub mark: String,
+    pub blocks: Vec<Block>,
     /// Goes at the end of the document and not at the foot of the page.
     pub final_: bool,
     /// Identifier in its part.
     pub id: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Inicio {
-    Continua,
-    Pagina,
-    Par,
-    Impar,
+pub enum Start {
+    Continuous,
+    Page,
+    ParaProps,
+    OddPage,
 }
-pub type Zona = Option<Arc<Vec<Bloque>>>;
+pub type Story = Option<Arc<Vec<Block>>>;
 #[derive(Clone, Debug)]
-pub struct Seccion {
-    pub inicio: Inicio,
-    pub ancho: f32,
-    pub alto: f32,
+pub struct Section {
+    pub start: Start,
+    pub width: f32,
+    pub height: f32,
     /// Top, right, bottom, left.
-    pub margen: [f32; 4],
-    pub dist_cabecera: f32,
-    pub dist_pie: f32,
-    pub columnas: usize,
-    pub entre_columnas: f32,
+    pub margin: [f32; 4],
+    pub header_dist: f32,
+    pub footer_dist: f32,
+    pub columns: usize,
+    pub column_gap: f32,
     /// Default, first page, even pages.
-    pub cabeceras: [Zona; 3],
-    pub pies: [Zona; 3],
-    pub primera_distinta: bool,
-    pub num_inicial: Option<i64>,
-    pub num_formato: String,
+    pub headers: [Story; 3],
+    pub footers: [Story; 3],
+    pub title_page: bool,
+    pub page_num_start: Option<i64>,
+    pub page_num_format: String,
     pub vertical: Vertical,
     /// Page borders: top, right, bottom, left.
-    pub bordes: Bordes,
-    /// The borders' distance (`Lado::espacio`) counts from the text and not from the edge.
-    pub bordes_texto: bool,
+    pub borders: Borders,
+    /// The borders' distance (`Side::space`) counts from the text and not from the edge.
+    pub text_borders: bool,
     /// A line between the columns.
-    pub linea_columnas: bool,
-    pub bloques: Vec<Bloque>,
+    pub column_line: bool,
+    pub blocks: Vec<Block>,
 }
-impl Default for Seccion {
+impl Default for Section {
     fn default() -> Self {
-        Seccion {
-            inicio: Inicio::Pagina,
-            ancho: 595.3,
-            alto: 841.9,
-            margen: [72.; 4],
-            dist_cabecera: 36.,
-            dist_pie: 36.,
-            columnas: 1,
-            entre_columnas: 36.,
-            cabeceras: [None, None, None],
-            pies: [None, None, None],
-            primera_distinta: false,
-            num_inicial: None,
-            num_formato: "decimal".into(),
-            vertical: Vertical::Arriba,
-            bordes: [None; 4],
-            bordes_texto: false,
-            linea_columnas: false,
-            bloques: vec![],
+        Section {
+            start: Start::Page,
+            width: 595.3,
+            height: 841.9,
+            margin: [72.; 4],
+            header_dist: 36.,
+            footer_dist: 36.,
+            columns: 1,
+            column_gap: 36.,
+            headers: [None, None, None],
+            footers: [None, None, None],
+            title_page: false,
+            page_num_start: None,
+            page_num_format: "decimal".into(),
+            vertical: Vertical::Top,
+            borders: [None; 4],
+            text_borders: false,
+            column_line: false,
+            blocks: vec![],
         }
     }
 }
 #[derive(Clone, Debug, Default)]
-pub struct Documento {
-    pub secciones: Vec<Seccion>,
-    pub notas: Vec<Nota>,
-    pub pares_impares: bool,
-    pub tab_defecto: f32,
-    pub avisos: Vec<String>,
-    pub comentarios: Vec<Comentario>,
+pub struct Document {
+    pub sections: Vec<Section>,
+    pub notes: Vec<Note>,
+    pub even_and_odd_headers: bool,
+    pub default_tab: f32,
+    pub warnings: Vec<String>,
+    pub comments: Vec<Comment>,
     /// There are tracked changes.
-    pub hay_cambios: bool,
+    pub has_changes: bool,
     /// Changes are shown (inserted underlined, deleted struck through); otherwise, as accepted.
-    pub ver_cambios: bool,
+    pub show_changes: bool,
     /// What is typed is recorded as a change.
-    pub registrar: bool,
+    pub track_changes: bool,
     /// Colour of the pages (`w:background`).
-    pub fondo: Option<Color>,
+    pub background: Option<Color>,
 }
-impl Documento {
+impl Document {
     /// Text of some comments to show it on hover.
-    pub fn texto_comentarios(&self, ids: &str) -> String {
+    pub fn comments_text(&self, ids: &str) -> String {
         let v: Vec<String> = ids
             .split(' ')
-            .filter_map(|i| self.comentarios.get(i.parse::<usize>().ok()?))
-            .map(|c| if c.autor.is_empty() { c.texto.clone() } else { format!("{}: {}", c.autor, c.texto) })
+            .filter_map(|i| self.comments.get(i.parse::<usize>().ok()?))
+            .map(|c| if c.author.is_empty() { c.text.clone() } else { format!("{}: {}", c.author, c.text) })
             .collect();
         v.join("\n\n")
     }
 }
 
-pub use lector::{Imagenes, Partes};
-pub use numeracion::{numero, simbolo};
+pub use reader::{Images, Parts};
+pub use numbering::{number, symbol};
 
 /// Walks all the paragraphs of the document: body, notes, headers and footers.
-pub fn todos_los_parrafos<'a>(d: &'a Documento, f: &mut dyn FnMut(&'a Parrafo)) {
-    for s in &d.secciones {
-        parrafos(&s.bloques, f);
+pub fn all_paragraphs<'a>(d: &'a Document, f: &mut dyn FnMut(&'a Paragraph)) {
+    for s in &d.sections {
+        paragraphs(&s.blocks, f);
     }
-    for n in &d.notas {
-        parrafos(&n.bloques, f);
+    for n in &d.notes {
+        paragraphs(&n.blocks, f);
     }
-    let mut vistas = std::collections::HashSet::new();
-    for s in &d.secciones {
-        for z in s.cabeceras.iter().chain(&s.pies).flatten() {
-            if vistas.insert(Arc::as_ptr(z)) {
-                parrafos(z, f);
+    let mut views = std::collections::HashSet::new();
+    for s in &d.sections {
+        for z in s.headers.iter().chain(&s.footers).flatten() {
+            if views.insert(Arc::as_ptr(z)) {
+                paragraphs(z, f);
             }
         }
     }
 }
 
 /// Walks all the paragraphs of some blocks, also inside tables and boxes.
-pub fn parrafos<'a>(b: &'a [Bloque], f: &mut dyn FnMut(&'a Parrafo)) {
-    fn dibujo<'a>(d: &'a Dibujo, f: &mut dyn FnMut(&'a Parrafo)) {
+pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
+    fn drawing<'a>(d: &'a Drawing, f: &mut dyn FnMut(&'a Paragraph)) {
         match d {
-            Dibujo::Caja { bloques, .. } => parrafos(bloques, f),
-            Dibujo::Grupo(v) => v.iter().for_each(|x| dibujo(&x.1, f)),
-            Dibujo::Figura { dentro: Some(d), .. } => dibujo(d, f),
+            Drawing::Rect { blocks, .. } => paragraphs(blocks, f),
+            Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
+            Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
             _ => {}
         }
     }
     for x in b {
         match x {
-            Bloque::Parrafo(p) => {
+            Block::Paragraph(p) => {
                 f(p);
-                for t in &p.trozos {
-                    if let Cont::Objeto(o) = &t.cont {
-                        dibujo(&o.dibujo, f);
+                for t in &p.chunks {
+                    if let RunContent::Object(o) = &t.content {
+                        drawing(&o.drawing, f);
                     }
                 }
             }
-            Bloque::Tabla(t) => t.filas.iter().flat_map(|f| &f.celdas).for_each(|c| parrafos(&c.bloques, f)),
+            Block::Table(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| paragraphs(&c.blocks, f)),
         }
     }
 }

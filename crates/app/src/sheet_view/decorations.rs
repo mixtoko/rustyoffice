@@ -1,126 +1,126 @@
 //! Conditional formatting icons and sparklines, drawn inside their cell.
-use crate::Caja;
-use dibujo::{Orden, Patron};
-use hoja::minigraficos::{Clase, Grupo, Minigrafico};
-use hoja::Libro;
+use crate::Rect;
+use render::{Command, Dash};
+use spreadsheet::sparklines::{Class, Group, Sparkline};
+use spreadsheet::Workbook;
 
-const ROJO: u32 = 0xD63A2F;
-const AMARILLO: u32 = 0xF0B323;
-const VERDE: u32 = 0x3DA34B;
-const GRIS: u32 = 0x8C8C8C;
-const NEGRO: u32 = 0x262626;
+const RED: u32 = 0xD63A2F;
+const YELLOW: u32 = 0xF0B323;
+const GREEN: u32 = 0x3DA34B;
+const GRAY: u32 = 0x8C8C8C;
+const BLACK: u32 = 0x262626;
 
-fn circulo(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, color: u32) {
-    let puntos = (0..20).map(|i| {
+fn circle(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, color: u32) {
+    let points = (0..20).map(|i| {
         let a = i as f32 * std::f32::consts::TAU / 20.;
         (cx + r * a.cos(), cy + r * a.sin())
     });
-    o.push(Orden::Poligono { puntos: puntos.collect(), color });
+    o.push(Command::Polygon { points: points.collect(), color });
 }
 /// Pie wedge: the fraction `k` of a circle, from the top and clockwise.
-fn quesito(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, k: f32, color: u32) {
+fn pie_wedge(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, k: f32, color: u32) {
     let n = (24. * k).ceil().max(1.) as usize;
     let mut v = vec![(cx, cy)];
     for i in 0..=n {
         let a = -std::f32::consts::FRAC_PI_2 + std::f32::consts::TAU * k * i as f32 / n as f32;
         v.push((cx + r * a.cos(), cy + r * a.sin()));
     }
-    o.push(Orden::Poligono { puntos: v, color });
+    o.push(Command::Polygon { points: v, color });
 }
-/// Arrow pointing towards `grados` (0 up, 90 right, 180 down).
-fn flecha(o: &mut Vec<Orden>, cx: f32, cy: f32, s: f32, grados: f32, color: u32) {
-    let forma = [(0., -0.5), (0.45, -0.02), (0.17, -0.02), (0.17, 0.5), (-0.17, 0.5), (-0.17, -0.02), (-0.45, -0.02)];
-    let (sn, cs) = grados.to_radians().sin_cos();
-    let puntos = forma.iter().map(|(x, y)| (cx + (x * cs - y * sn) * s, cy + (x * sn + y * cs) * s)).collect();
-    o.push(Orden::Poligono { puntos, color });
+/// Arrow pointing towards `degrees` (0 up, 90 right, 180 down).
+fn arrow(o: &mut Vec<Command>, cx: f32, cy: f32, s: f32, degrees: f32, color: u32) {
+    let shape = [(0., -0.5), (0.45, -0.02), (0.17, -0.02), (0.17, 0.5), (-0.17, 0.5), (-0.17, -0.02), (-0.45, -0.02)];
+    let (sn, cs) = degrees.to_radians().sin_cos();
+    let points = shape.iter().map(|(x, y)| (cx + (x * cs - y * sn) * s, cy + (x * sn + y * cs) * s)).collect();
+    o.push(Command::Polygon { points, color });
 }
-fn raya(o: &mut Vec<Orden>, a: (f32, f32), b: (f32, f32), grosor: f32, color: u32) {
-    o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor, color, patron: Patron::Continuo });
+fn rule(o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), thickness: f32, color: u32) {
+    o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness, color, dash: Dash::Solid });
 }
 /// Cross, exclamation mark or check mark, in white or in its colour.
-fn simbolo(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, cual: u8, color: u32) {
+fn symbol(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, which: u8, color: u32) {
     let g = (r * 0.32).max(1.);
-    match cual {
+    match which {
         0 => {
-            raya(o, (cx - r * 0.45, cy - r * 0.45), (cx + r * 0.45, cy + r * 0.45), g, color);
-            raya(o, (cx - r * 0.45, cy + r * 0.45), (cx + r * 0.45, cy - r * 0.45), g, color);
+            rule(o, (cx - r * 0.45, cy - r * 0.45), (cx + r * 0.45, cy + r * 0.45), g, color);
+            rule(o, (cx - r * 0.45, cy + r * 0.45), (cx + r * 0.45, cy - r * 0.45), g, color);
         }
         1 => {
-            raya(o, (cx, cy - r * 0.6), (cx, cy + r * 0.15), g, color);
-            o.push(Orden::Rect { x: cx - g / 2., y: cy + r * 0.38, w: g, h: g, color });
+            rule(o, (cx, cy - r * 0.6), (cx, cy + r * 0.15), g, color);
+            o.push(Command::Rect { x: cx - g / 2., y: cy + r * 0.38, w: g, h: g, color });
         }
         _ => {
-            raya(o, (cx - r * 0.5, cy), (cx - r * 0.12, cy + r * 0.4), g, color);
-            raya(o, (cx - r * 0.12, cy + r * 0.4), (cx + r * 0.55, cy - r * 0.45), g, color);
+            rule(o, (cx - r * 0.5, cy), (cx - r * 0.12, cy + r * 0.4), g, color);
+            rule(o, (cx - r * 0.12, cy + r * 0.4), (cx + r * 0.55, cy - r * 0.45), g, color);
         }
     }
 }
 
-/// Icon `i` (0 is the one for the lowest value) of set `k` of `hoja::reglas::ICONOS`.
-pub fn icono(o: &mut Vec<Orden>, k: u8, i: u8, b: Caja, px: f32) {
-    let Some((nombre, n)) = hoja::reglas::ICONOS.get(k as usize).copied() else { return };
+/// Icon `i` (0 is the one for the lowest value) of set `k` of `spreadsheet::rules::ICONS`.
+pub fn icon(o: &mut Vec<Command>, k: u8, i: u8, b: Rect, px: f32) {
+    let Some((name, n)) = spreadsheet::rules::ICONS.get(k as usize).copied() else { return };
     let s = (b[3] - 4. * px).min(b[2] - 4. * px).min(16. * px * 1.25).max(0.);
     if s < 4. * px {
         return;
     }
     let (cx, cy, r) = (b[0] + 2. * px + s / 2., b[1] + b[3] / 2., s / 2.);
     let i = i.min(n - 1);
-    let tres = [ROJO, AMARILLO, VERDE];
-    match nombre {
+    let three = [RED, YELLOW, GREEN];
+    match name {
         "3Arrows" | "3ArrowsGray" | "4Arrows" | "4ArrowsGray" | "5Arrows" | "5ArrowsGray" => {
-            let angulos: &[f32] = match n {
+            let angles: &[f32] = match n {
                 3 => &[180., 90., 0.],
                 4 => &[180., 135., 45., 0.],
                 _ => &[180., 135., 90., 45., 0.],
             };
-            let color = if nombre.ends_with("Gray") {
-                GRIS
+            let color = if name.ends_with("Gray") {
+                GRAY
             } else if i == 0 {
-                ROJO
+                RED
             } else if i == n - 1 {
-                VERDE
+                GREEN
             } else {
-                AMARILLO
+                YELLOW
             };
-            flecha(o, cx, cy, s, angulos[i as usize], color);
+            arrow(o, cx, cy, s, angles[i as usize], color);
         }
         "3Flags" => {
-            let c = tres[i as usize];
-            o.push(Orden::Rect { x: cx - r * 0.6, y: cy - r * 0.8, w: (r * 0.15).max(px), h: r * 1.6, color: NEGRO });
-            o.push(Orden::Poligono { puntos: vec![(cx - r * 0.45, cy - r * 0.8), (cx + r * 0.7, cy - r * 0.4), (cx - r * 0.45, cy)], color: c });
+            let c = three[i as usize];
+            o.push(Command::Rect { x: cx - r * 0.6, y: cy - r * 0.8, w: (r * 0.15).max(px), h: r * 1.6, color: BLACK });
+            o.push(Command::Polygon { points: vec![(cx - r * 0.45, cy - r * 0.8), (cx + r * 0.7, cy - r * 0.4), (cx - r * 0.45, cy)], color: c });
         }
         "3TrafficLights2" => {
-            o.push(Orden::Rect { x: cx - r, y: cy - r, w: s, h: s, color: NEGRO });
-            circulo(o, cx, cy, r * 0.72, tres[i as usize]);
+            o.push(Command::Rect { x: cx - r, y: cy - r, w: s, h: s, color: BLACK });
+            circle(o, cx, cy, r * 0.72, three[i as usize]);
         }
-        "3TrafficLights1" => circulo(o, cx, cy, r * 0.9, tres[i as usize]),
-        "4TrafficLights" => circulo(o, cx, cy, r * 0.9, [NEGRO, ROJO, AMARILLO, VERDE][i as usize]),
-        "4RedToBlack" => circulo(o, cx, cy, r * 0.9, [NEGRO, GRIS, 0xF4A6A6, ROJO][i as usize]),
+        "3TrafficLights1" => circle(o, cx, cy, r * 0.9, three[i as usize]),
+        "4TrafficLights" => circle(o, cx, cy, r * 0.9, [BLACK, RED, YELLOW, GREEN][i as usize]),
+        "4RedToBlack" => circle(o, cx, cy, r * 0.9, [BLACK, GRAY, 0xF4A6A6, RED][i as usize]),
         "3Signs" => match i {
-            0 => o.push(Orden::Poligono { puntos: vec![(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], color: ROJO }),
-            1 => o.push(Orden::Poligono { puntos: vec![(cx, cy - r * 0.9), (cx + r, cy + r * 0.8), (cx - r, cy + r * 0.8)], color: AMARILLO }),
-            _ => circulo(o, cx, cy, r * 0.9, VERDE),
+            0 => o.push(Command::Polygon { points: vec![(cx, cy - r), (cx + r, cy), (cx, cy + r), (cx - r, cy)], color: RED }),
+            1 => o.push(Command::Polygon { points: vec![(cx, cy - r * 0.9), (cx + r, cy + r * 0.8), (cx - r, cy + r * 0.8)], color: YELLOW }),
+            _ => circle(o, cx, cy, r * 0.9, GREEN),
         },
         "3Symbols" => {
-            circulo(o, cx, cy, r * 0.95, tres[i as usize]);
-            simbolo(o, cx, cy, r * 0.8, i, 0xFFFFFF);
+            circle(o, cx, cy, r * 0.95, three[i as usize]);
+            symbol(o, cx, cy, r * 0.8, i, 0xFFFFFF);
         }
-        "3Symbols2" => simbolo(o, cx, cy, r, i, tres[i as usize]),
+        "3Symbols2" => symbol(o, cx, cy, r, i, three[i as usize]),
         "4Rating" | "5Rating" => {
             // Four signal bars; they fill up according to the value.
-            let llenas = if n == 4 { i + 1 } else { i };
+            let filled = if n == 4 { i + 1 } else { i };
             let w = s / 4.;
             for k in 0..4u8 {
                 let h = s * (k as f32 + 1.) / 4.;
-                let color = if k < llenas { 0x2F6EBA } else { 0xC9D6E8 };
-                o.push(Orden::Rect { x: cx - r + k as f32 * w, y: cy + r - h, w: w - px, h, color });
+                let color = if k < filled { 0x2F6EBA } else { 0xC9D6E8 };
+                o.push(Command::Rect { x: cx - r + k as f32 * w, y: cy + r - h, w: w - px, h, color });
             }
         }
         "5Quarters" => {
-            circulo(o, cx, cy, r * 0.9, NEGRO);
-            circulo(o, cx, cy, r * 0.9 - px.max(1.), 0xFFFFFF);
+            circle(o, cx, cy, r * 0.9, BLACK);
+            circle(o, cx, cy, r * 0.9 - px.max(1.), 0xFFFFFF);
             if i > 0 {
-                quesito(o, cx, cy, r * 0.9, i as f32 / 4., NEGRO);
+                pie_wedge(o, cx, cy, r * 0.9, i as f32 / 4., BLACK);
             }
         }
         _ => {}
@@ -128,9 +128,9 @@ pub fn icono(o: &mut Vec<Orden>, k: u8, i: u8, b: Caja, px: f32) {
 }
 
 /// Draws the sparkline in its cell's box.
-pub fn minigrafico(o: &mut Vec<Orden>, l: &Libro, actual: usize, m: &Minigrafico, b: Caja, px: f32, z: f32) {
-    let v = m.valores(l, actual);
-    let g: &Grupo = &m.grupo;
+pub fn sparkline(o: &mut Vec<Command>, l: &Workbook, current: usize, m: &Sparkline, b: Rect, px: f32, z: f32) {
+    let v = m.values(l, current);
+    let g: &Group = &m.group;
     let p = 3. * px;
     let (x0, y0, w, h) = (b[0] + p, b[1] + p, b[2] - 2. * p, b[3] - 2. * p);
     if v.is_empty() || w < 4. * px || h < 4. * px {
@@ -141,8 +141,8 @@ pub fn minigrafico(o: &mut Vec<Orden>, l: &Libro, actual: usize, m: &Minigrafico
         return;
     }
     let (mut lo, mut hi) = nums.iter().fold((f64::MAX, f64::MIN), |a, x| (a.0.min(*x), a.1.max(*x)));
-    let (alto, bajo) = (hi, lo);
-    if g.clase == Clase::Columna {
+    let (height, low) = (hi, lo);
+    if g.class == Class::Column {
         lo = lo.min(0.);
         hi = hi.max(0.);
     }
@@ -156,69 +156,69 @@ pub fn minigrafico(o: &mut Vec<Orden>, l: &Libro, actual: usize, m: &Minigrafico
             y0 + h / 2.
         }
     };
-    let ultimo = v.iter().rposition(|x| x.is_some());
-    let primero = v.iter().position(|x| x.is_some());
+    let last = v.iter().rposition(|x| x.is_some());
+    let first = v.iter().position(|x| x.is_some());
     // Own colour of the highlighted points.
-    let marca = |i: usize, x: f64| -> Option<u32> {
-        (Some(i) == ultimo).then_some(g.ultimo).flatten()
-            .or((Some(i) == primero).then_some(g.primero).flatten())
-            .or((x == alto).then_some(g.alto).flatten())
-            .or((x == bajo).then_some(g.bajo).flatten())
-            .or((x < 0.).then_some(g.negativo).flatten())
+    let mark = |i: usize, x: f64| -> Option<u32> {
+        (Some(i) == last).then_some(g.last).flatten()
+            .or((Some(i) == first).then_some(g.first).flatten())
+            .or((x == height).then_some(g.height).flatten())
+            .or((x == low).then_some(g.low).flatten())
+            .or((x < 0.).then_some(g.negative).flatten())
     };
-    o.push(Orden::Recorte { x: b[0], y: b[1], w: b[2], h: b[3] });
-    match g.clase {
-        Clase::Linea => {
-            if let Some(e) = g.eje.filter(|_| lo < 0. && hi > 0.) {
-                o.push(Orden::Rect { x: x0, y: y(0.), w, h: px, color: e });
+    o.push(Command::Clip { x: b[0], y: b[1], w: b[2], h: b[3] });
+    match g.class {
+        Class::Line => {
+            if let Some(e) = g.axis.filter(|_| lo < 0. && hi > 0.) {
+                o.push(Command::Rect { x: x0, y: y(0.), w, h: px, color: e });
             }
-            let paso = if n > 1 { w / (n - 1) as f32 } else { 0. };
-            let px_ = |i: usize| x0 + i as f32 * paso + if n == 1 { w / 2. } else { 0. };
-            let grosor = (g.grosor * 96. / 72. * z).max(px);
-            let mut antes: Option<(f32, f32)> = None;
+            let step = if n > 1 { w / (n - 1) as f32 } else { 0. };
+            let px_ = |i: usize| x0 + i as f32 * step + if n == 1 { w / 2. } else { 0. };
+            let thickness = (g.thickness * 96. / 72. * z).max(px);
+            let mut before: Option<(f32, f32)> = None;
             for (i, x) in v.iter().enumerate() {
                 match x {
                     Some(x) => {
                         let q = (px_(i), y(*x));
-                        if let Some(a) = antes {
-                            raya(o, a, q, grosor, g.serie);
+                        if let Some(a) = before {
+                            rule(o, a, q, thickness, g.series);
                         }
-                        antes = Some(q);
+                        before = Some(q);
                     }
-                    None => antes = None,
+                    None => before = None,
                 }
             }
             let t = (2.5 * px * z.max(1.)).max(2. * px);
             for (i, x) in v.iter().enumerate() {
                 let Some(x) = x else { continue };
-                if let Some(c) = marca(i, *x).or(g.marcadores) {
-                    o.push(Orden::Rect { x: px_(i) - t, y: y(*x) - t, w: 2. * t, h: 2. * t, color: c });
+                if let Some(c) = mark(i, *x).or(g.bookmarks) {
+                    o.push(Command::Rect { x: px_(i) - t, y: y(*x) - t, w: 2. * t, h: 2. * t, color: c });
                 }
             }
         }
-        Clase::Columna | Clase::Ganancia => {
-            let ancho = w / n as f32;
-            let barra = (ancho * 0.8).max(px);
-            let cero = if g.clase == Clase::Ganancia { y0 + h / 2. } else { y(0.) };
+        Class::Column | Class::WinLoss => {
+            let width = w / n as f32;
+            let bar = (width * 0.8).max(px);
+            let zero = if g.class == Class::WinLoss { y0 + h / 2. } else { y(0.) };
             for (i, x) in v.iter().enumerate() {
                 let Some(x) = *x else { continue };
-                let (a, z) = if g.clase == Clase::Ganancia {
+                let (a, z) = if g.class == Class::WinLoss {
                     match x.partial_cmp(&0.) {
-                        Some(std::cmp::Ordering::Greater) => (y0, cero),
-                        Some(std::cmp::Ordering::Less) => (cero, y0 + h),
+                        Some(std::cmp::Ordering::Greater) => (y0, zero),
+                        Some(std::cmp::Ordering::Less) => (zero, y0 + h),
                         _ => continue,
                     }
                 } else {
                     let t = y(x);
-                    (t.min(cero), t.max(cero).max(t.min(cero) + px))
+                    (t.min(zero), t.max(zero).max(t.min(zero) + px))
                 };
-                let color = marca(i, x).unwrap_or(g.serie);
-                o.push(Orden::Rect { x: x0 + i as f32 * ancho + (ancho - barra) / 2., y: a, w: barra, h: z - a, color });
+                let color = mark(i, x).unwrap_or(g.series);
+                o.push(Command::Rect { x: x0 + i as f32 * width + (width - bar) / 2., y: a, w: bar, h: z - a, color });
             }
-            if let Some(e) = g.eje {
-                o.push(Orden::Rect { x: x0, y: cero, w, h: px, color: e });
+            if let Some(e) = g.axis {
+                o.push(Command::Rect { x: x0, y: zero, w, h: px, color: e });
             }
         }
     }
-    o.push(Orden::FinRecorte);
+    o.push(Command::EndClip);
 }

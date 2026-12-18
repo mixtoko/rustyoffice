@@ -1,126 +1,126 @@
 //! Legacy .xls, .doc and .ppt: opened through translation, saved only in the modern format.
-use super::pruebas::Banco;
+use super::tests::Bench;
 use super::*;
 
-const XLS: &[u8] = include_bytes!("../../../binario/pruebas/variado.xls");
-const DOC: &[u8] = include_bytes!("../../../binario/pruebas/variado.doc");
-const PPT: &[u8] = include_bytes!("../../../binario/pruebas/variado.ppt");
+const XLS: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.xls");
+const DOC: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.doc");
+const PPT: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.ppt");
 
-fn carpeta(n: &str) -> PathBuf {
+fn folder(n: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("oficina-antiguos-{n}-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d
 }
 
-/// Opens `datos` saved as `nombre` and waits until it is read.
-fn abrir(d: &Path, nombre: &str, datos: &[u8]) -> (Banco, PathBuf) {
-    let p = d.join(nombre);
-    std::fs::write(&p, datos).unwrap();
-    let mut b = Banco::nuevo();
-    b.app.abrir(p.clone());
-    b.esperar();
+/// Opens `data` saved as `name` and waits until it is read.
+fn open(d: &Path, name: &str, data: &[u8]) -> (Bench, PathBuf) {
+    let p = d.join(name);
+    std::fs::write(&p, data).unwrap();
+    let mut b = Bench::new();
+    b.app.open(p.clone());
+    b.wait();
     (b, p)
 }
 
 /// Save goes through Save as, with the modern extension proposed; then saves there.
-fn guardar_como_moderno(b: &mut Banco, original: &Path, esperado: &str) -> PathBuf {
-    let id = b.app.pestanas[0].id;
-    let Some(Orden2::GuardarComo { nombre, .. }) = b.accion(Accion::Guardar) else { panic!("{:?}", b.app.pestanas[0].nota) };
-    assert_eq!(nombre, esperado);
+fn save_as_modern(b: &mut Bench, original: &Path, expected: &str) -> PathBuf {
+    let id = b.app.tabs[0].id;
+    let Some(WindowCommand::SaveAs { name, .. }) = b.action(Action::Save) else { panic!("{:?}", b.app.tabs[0].note) };
+    assert_eq!(name, expected);
     // Typing the old extension does not write the old format.
-    let destino = original.with_file_name(format!("copia.{}", original.extension().unwrap().to_string_lossy()));
-    b.app.evento(Evento::Guardar(id, Some(destino.clone())));
-    assert!(!destino.exists());
-    let nuevo = PathBuf::from(format!("{}.{}", destino.display(), esperado.rsplit('.').next().unwrap()));
-    assert_eq!(b.app.pestanas[0].ruta, nuevo, "{:?}", b.app.pestanas[0].nota);
-    nuevo
+    let target = original.with_file_name(format!("copia.{}", original.extension().unwrap().to_string_lossy()));
+    b.app.handle_event(Event::Save(id, Some(target.clone())));
+    assert!(!target.exists());
+    let new = PathBuf::from(format!("{}.{}", target.display(), expected.rsplit('.').next().unwrap()));
+    assert_eq!(b.app.tabs[0].path, new, "{:?}", b.app.tabs[0].note);
+    new
 }
 
 /// What the translation could not carry over is told in the tab.
-fn avisos_en_la_pestana(b: &Banco, avisos: Vec<String>) {
-    for a in avisos {
-        assert!(b.app.pestanas[0].avisos.contains(&a), "{a}");
+fn warnings_in_tab(b: &Bench, warnings: Vec<String>) {
+    for a in warnings {
+        assert!(b.app.tabs[0].warnings.contains(&a), "{a}");
     }
 }
 
 #[test]
-fn xls_se_edita_y_se_guarda_como_xlsx() {
-    let d = carpeta("xls");
-    let (mut b, p) = abrir(&d, "variado.xls", XLS);
-    assert_eq!(clase(&p), Clase::Hoja);
-    assert!(matches!(b.app.vista(), Some(Vista::Hoja(_))), "{:?}", b.app.pestanas[0].nota);
-    avisos_en_la_pestana(&b, binario::xls::a_xlsx(XLS).unwrap().avisos);
+fn xls_is_edited_and_saved_as_xlsx() {
+    let d = folder("xls");
+    let (mut b, p) = open(&d, "variado.xls", XLS);
+    assert_eq!(class(&p), Class::Sheet);
+    assert!(matches!(b.app.view(), Some(View::Sheet(_))), "{:?}", b.app.tabs[0].note);
+    warnings_in_tab(&b, binary::xls::to_xlsx(XLS).unwrap().warnings);
     // A new value in an empty cell far away.
-    let Vista::Hoja(v) = &mut b.app.pestanas[0].vista else { panic!() };
-    v.ir_a_celda(98, 25);
+    let View::Sheet(v) = &mut b.app.tabs[0].view else { panic!() };
+    v.go_to_cell(98, 25);
     for c in "1234".chars() {
-        b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
     }
-    b.tecla(Tecla::Intro, false);
-    assert!(b.app.pestanas[0].cambiado());
-    let nuevo = guardar_como_moderno(&mut b, &p, "variado.xlsx");
+    b.key(Key::Enter, false);
+    assert!(b.app.tabs[0].is_modified());
+    let new = save_as_modern(&mut b, &p, "variado.xlsx");
     assert_eq!(std::fs::read(&p).unwrap(), XLS, "the original is untouched");
-    let l = ::hoja::Libro::abrir(&nuevo, &mut |_| {}).unwrap();
-    let h = &l.hojas[0];
+    let l = ::spreadsheet::Workbook::open(&new, &mut |_| {}).unwrap();
+    let h = &l.sheets[0];
     assert_eq!(l.visible(h, 98, 25), "1234");
     std::fs::remove_dir_all(&d).unwrap();
 }
 
 #[test]
-fn doc_se_edita_y_se_guarda_como_docx() {
-    let d = carpeta("doc");
-    let (mut b, p) = abrir(&d, "variado.doc", DOC);
-    assert_eq!(clase(&p), Clase::Word);
-    let Some(Vista::Word(v)) = b.app.vista() else { panic!("{:?}", b.app.pestanas[0].nota) };
-    assert!(v.laminas.is_none());
-    avisos_en_la_pestana(&b, binario::doc::a_docx(DOC).unwrap().avisos);
-    let c = b.app.contenido;
-    b.clic(c[0] + c[2] / 2., c[1] + 150.);
-    b.app.tecla(Tecla::Letra('x'), Mods::default(), Some("añadido"));
-    b.pintar();
-    assert!(b.app.pestanas[0].cambiado());
-    let nuevo = guardar_como_moderno(&mut b, &p, "variado.docx");
-    let doc = documento::Documento::abrir(&nuevo).unwrap();
-    let mut todo = String::new();
-    for s in &doc.secciones {
-        documento::parrafos(&s.bloques, &mut |p| todo.push_str(&p.texto()));
+fn doc_is_edited_and_saved_as_docx() {
+    let d = folder("doc");
+    let (mut b, p) = open(&d, "variado.doc", DOC);
+    assert_eq!(class(&p), Class::Word);
+    let Some(View::Word(v)) = b.app.view() else { panic!("{:?}", b.app.tabs[0].note) };
+    assert!(v.slides.is_none());
+    warnings_in_tab(&b, binary::doc::to_docx(DOC).unwrap().warnings);
+    let c = b.app.content;
+    b.click(c[0] + c[2] / 2., c[1] + 150.);
+    b.app.key(Key::Char('x'), Mods::default(), Some("añadido"));
+    b.paint();
+    assert!(b.app.tabs[0].is_modified());
+    let new = save_as_modern(&mut b, &p, "variado.docx");
+    let doc = document::Document::open(&new).unwrap();
+    let mut all = String::new();
+    for s in &doc.sections {
+        document::paragraphs(&s.blocks, &mut |p| all.push_str(&p.text()));
     }
-    assert!(todo.contains("añadido"));
+    assert!(all.contains("añadido"));
     assert_eq!(std::fs::read(&p).unwrap(), DOC, "the original is untouched");
     std::fs::remove_dir_all(&d).unwrap();
 }
 
 #[test]
-fn ppt_se_ve() {
-    let d = carpeta("ppt");
-    let (b, p) = abrir(&d, "variado.ppt", PPT);
-    assert_eq!(clase(&p), Clase::Diapositivas);
-    assert!(b.app.es_presentacion(), "{:?}", b.app.pestanas[0].nota);
-    avisos_en_la_pestana(&b, binario::ppt::a_pptx(PPT).unwrap().avisos);
+fn ppt_renders() {
+    let d = folder("ppt");
+    let (b, p) = open(&d, "variado.ppt", PPT);
+    assert_eq!(class(&p), Class::Presentations);
+    assert!(b.app.is_presentation(), "{:?}", b.app.tabs[0].note);
+    warnings_in_tab(&b, binary::ppt::to_pptx(PPT).unwrap().warnings);
     std::fs::remove_dir_all(&d).unwrap();
 }
 
 #[test]
-fn cifrado_dice_que_tiene_contrasena() {
+fn encrypted_says_it_has_a_password() {
     // Set fEncrypted in the FIB of the WordDocument stream (it starts on a sector, with 0xA5EC).
     let mut b = DOC.to_vec();
     let i = (512..b.len()).step_by(512).find(|&i| b[i..].starts_with(&[0xEC, 0xA5])).unwrap();
     b[i + 0x0B] |= 1;
-    let d = carpeta("cifrado");
-    let (banco, _) = abrir(&d, "secreto.doc", &b);
-    let Some(Vista::Error(e)) = banco.app.vista() else { panic!("expected an error view") };
+    let d = folder("cifrado");
+    let (bench, _) = open(&d, "secreto.doc", &b);
+    let Some(View::Error(e)) = bench.app.view() else { panic!("expected an error view") };
     assert!(e.contains("contraseña"), "{e}");
     std::fs::remove_dir_all(&d).unwrap();
 }
 
 #[test]
-fn traduccion_fallida_se_ve_fuera() {
+fn failed_conversion_opens_externally() {
     // A compound file that is none of the three: LibreOffice may still know it.
     let mut b = XLS.to_vec();
     let n = b.windows(16).position(|w| w == "W\0o\0r\0k\0b\0o\0o\0k\0".as_bytes()).unwrap();
     b[n] = b'X';
-    let d = carpeta("rara");
-    let (banco, _) = abrir(&d, "raro.xls", &b);
-    assert!(matches!(banco.app.vista(), Some(Vista::Ajena(_))));
+    let d = folder("rara");
+    let (bench, _) = open(&d, "raro.xls", &b);
+    assert!(matches!(bench.app.view(), Some(View::Foreign(_))));
     std::fs::remove_dir_all(&d).unwrap();
 }

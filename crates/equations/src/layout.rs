@@ -1,26 +1,26 @@
 //! TeX-style math layout with the measurements of the MATH table: script sizes, axis,
 //! heights and depths, and spacing between atoms by class.
-use crate::fuente::{fuente, k, Mat, Parte};
-use crate::letras::{clase, estilizar, signo, Clase};
-use crate::modelo::*;
-use dibujo::fuentes::Glifo;
-use dibujo::{Color, Forma, Fuentes, Orden};
+use crate::font::{font, k, Mat, Part};
+use crate::letters::{class, stylize, symbol, Class};
+use crate::model::*;
+use render::fonts::Glyph;
+use render::{Color, Shape, Fonts, Command};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 /// An equation ready to draw: origin on the baseline, `y` downwards.
 #[derive(Debug, Clone, Default)]
-pub struct Dibujada {
-    pub ancho: f32,
+pub struct Drawn {
+    pub width: f32,
     /// Above the baseline.
-    pub alto: f32,
+    pub height: f32,
     /// Below.
-    pub prof: f32,
-    pub ordenes: Vec<Orden>,
+    pub depth: f32,
+    pub commands: Vec<Command>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Nivel {
+enum Level {
     D,
     T,
     S,
@@ -29,118 +29,118 @@ enum Nivel {
 /// TeX style: size and whether it is cramped (superscripts are not raised as much).
 #[derive(Clone, Copy, Debug)]
 struct Est {
-    n: Nivel,
-    apretado: bool,
+    n: Level,
+    cramped: bool,
 }
 impl Est {
-    fn indice(self) -> Nivel {
+    fn index(self) -> Level {
         match self.n {
-            Nivel::D | Nivel::T => Nivel::S,
-            _ => Nivel::SS,
+            Level::D | Level::T => Level::S,
+            _ => Level::SS,
         }
     }
     fn sup(self) -> Est {
-        Est { n: self.indice(), ..self }
+        Est { n: self.index(), ..self }
     }
     fn sub(self) -> Est {
-        Est { n: self.indice(), apretado: true }
+        Est { n: self.index(), cramped: true }
     }
     fn num(self) -> Est {
         let n = match self.n {
-            Nivel::D => Nivel::T,
-            Nivel::T => Nivel::S,
-            _ => Nivel::SS,
+            Level::D => Level::T,
+            Level::T => Level::S,
+            _ => Level::SS,
         };
         Est { n, ..self }
     }
     fn den(self) -> Est {
-        Est { apretado: true, ..self.num() }
+        Est { cramped: true, ..self.num() }
     }
-    fn apretar(self) -> Est {
-        Est { apretado: true, ..self }
+    fn tighten(self) -> Est {
+        Est { cramped: true, ..self }
     }
-    fn grande(self) -> bool {
-        matches!(self.n, Nivel::D | Nivel::T)
+    fn large(self) -> bool {
+        matches!(self.n, Level::D | Level::T)
     }
 }
 
 #[derive(Clone, Debug, Default)]
-struct Caja {
+struct Rect {
     w: f32,
     h: f32,
     d: f32,
     /// Italic correction of the last glyph.
     ic: f32,
     /// Where an accent goes, if it is a single glyph that says so.
-    acento: Option<f32>,
+    accent: Option<f32>,
     /// A single character: scripts do not look at its height.
     simple: bool,
     /// Position of the `&` alignment marks.
-    marcas: Vec<f32>,
+    marks: Vec<f32>,
     /// Starts with an opening delimiter: no space after a function name.
-    abre: bool,
-    ord: Vec<Orden>,
+    opener: bool,
+    cmds: Vec<Command>,
 }
-impl Caja {
-    fn meter(&mut self, mut o: Caja, dx: f32, dy: f32) {
-        for x in &mut o.ord {
-            mover(x, dx, dy);
+impl Rect {
+    fn put(&mut self, mut o: Rect, dx: f32, dy: f32) {
+        for x in &mut o.cmds {
+            move_to(x, dx, dy);
         }
-        self.ord.append(&mut o.ord);
+        self.cmds.append(&mut o.cmds);
     }
 }
-fn mover(o: &mut Orden, dx: f32, dy: f32) {
+fn move_to(o: &mut Command, dx: f32, dy: f32) {
     match o {
-        Orden::Rect { x, y, .. } | Orden::Velo { x, y, .. } | Orden::Texto { x, y, .. } | Orden::Imagen { x, y, .. } | Orden::Recorte { x, y, .. } => {
+        Command::Rect { x, y, .. } | Command::Overlay { x, y, .. } | Command::Text { x, y, .. } | Command::Image { x, y, .. } | Command::Clip { x, y, .. } => {
             *x += dx;
             *y += dy;
         }
-        Orden::Linea { x0, y0, x1, y1, .. } => {
+        Command::Line { x0, y0, x1, y1, .. } => {
             *x0 += dx;
             *x1 += dx;
             *y0 += dy;
             *y1 += dy;
         }
-        Orden::Poligono { puntos, .. } => puntos.iter_mut().for_each(|p| {
+        Command::Polygon { points, .. } => points.iter_mut().for_each(|p| {
             p.0 += dx;
             p.1 += dy;
         }),
-        Orden::Figura(g) => g.transformar(&|p| (p.0 + dx, p.1 + dy)),
-        Orden::FinRecorte => {}
+        Command::Figure(g) => g.transform(&|p| (p.0 + dx, p.1 + dy)),
+        Command::EndClip => {}
     }
 }
 
 #[derive(Debug)]
-enum Atomo {
-    Caja(Clase, Caja),
+enum Atom {
+    Rect(Class, Rect),
     /// Fixed space that does not count for the class rules.
-    Hueco(f32),
+    Stub(f32),
     /// No space between what comes before and what comes after.
-    Pegado,
+    Tight,
     /// Alignment point (`&`).
-    Marca,
+    Mark,
 }
 
 struct M<'a> {
-    f: &'a mut Fuentes,
+    f: &'a mut Fonts,
     m: &'a Mat,
-    tam: f32,
+    size: f32,
     color: Color,
-    prof: usize,
+    depth: usize,
 }
 
-const MAX_PROF: usize = 40;
+const MAX_DEPTH: usize = 40;
 
 /// Space between classes, in 1/18 em (3 thin, 4 medium, 5 thick); negative only at large size.
-fn espacio(a: Clase, b: Clase) -> i8 {
-    use Clase::*;
-    let fila = match a {
+fn space(a: Class, b: Class) -> i8 {
+    use Class::*;
+    let row = match a {
         Ord => [0, 3, -4, -5, 0, 0, 0, -3],
         Op => [3, 3, 0, -5, 0, 0, 0, -3],
         Bin => [-4, -4, 0, 0, -4, 0, 0, -4],
         Rel => [-5, -5, 0, 0, -5, 0, 0, -5],
-        Abre => [0; 8],
-        Cierra => [0, 3, -4, -5, 0, 0, 0, -3],
+        Open => [0; 8],
+        Close => [0, 3, -4, -5, 0, 0, 0, -3],
         Punt => [-3, -3, 0, -3, -3, -3, -3, -3],
         Interior => [-3, 3, -4, -5, -3, 0, -3, -3],
     };
@@ -149,16 +149,16 @@ fn espacio(a: Clase, b: Clase) -> i8 {
         Op => 1,
         Bin => 2,
         Rel => 3,
-        Abre => 4,
-        Cierra => 5,
+        Open => 4,
+        Close => 5,
         Punt => 6,
         Interior => 7,
     };
-    fila[i]
+    row[i]
 }
 
 /// Accents in their combining character form, which is the one that has an attachment in the MATH table.
-fn combinante(c: char) -> char {
+fn merger(c: char) -> char {
     match c {
         '^' | 'ˆ' => '\u{302}',
         '~' | '˜' => '\u{303}',
@@ -177,227 +177,227 @@ fn combinante(c: char) -> char {
 }
 
 impl M<'_> {
-    fn tam(&self, e: Est) -> f32 {
+    fn size(&self, e: Est) -> f32 {
         match e.n {
-            Nivel::D | Nivel::T => self.tam,
-            Nivel::S => self.tam * self.m.k(k::ESCALA_INDICE).clamp(30., 100.) / 100.,
-            Nivel::SS => self.tam * self.m.k(k::ESCALA_INDICE2).clamp(25., 100.) / 100.,
+            Level::D | Level::T => self.size,
+            Level::S => self.size * self.m.k(k::SCRIPT_SCALE).clamp(30., 100.) / 100.,
+            Level::SS => self.size * self.m.k(k::SCRIPT_SCRIPT_SCALE).clamp(25., 100.) / 100.,
         }
     }
     /// From font units to points.
     fn u(&self, e: Est) -> f32 {
-        self.tam(e) / self.m.upem
+        self.size(e) / self.m.upem
     }
     fn c(&self, i: usize, e: Est) -> f32 {
         self.m.k(i) * self.u(e)
     }
-    fn eje(&self, e: Est) -> f32 {
-        self.c(k::EJE, e)
+    fn axis(&self, e: Est) -> f32 {
+        self.c(k::AXIS, e)
     }
 
     /// A single glyph, by its number.
-    fn glifo(&mut self, g: u16, texto: &str, tam: f32) -> Caja {
-        let s = tam / self.m.upem;
-        let av = self.m.avance(g);
-        let [_, y0, _, y1] = self.m.caja(g);
-        let forma = Arc::new(Forma {
-            texto: texto.into(),
-            caras: vec![self.m.cara.clone()],
-            glifos: vec![Glifo { id: g, x: 0., y: 0., avance: av / self.m.upem, byte: 0, cara: 0 }],
-            ancho: av / self.m.upem,
+    fn glyph(&mut self, g: u16, text: &str, size: f32) -> Rect {
+        let s = size / self.m.upem;
+        let av = self.m.advance(g);
+        let [_, y0, _, y1] = self.m.bbox(g);
+        let shape = Arc::new(Shape {
+            text: text.into(),
+            faces: vec![self.m.face.clone()],
+            glyphs: vec![Glyph { id: g, x: 0., y: 0., advance: av / self.m.upem, byte: 0, face: 0 }],
+            width: av / self.m.upem,
         });
-        Caja {
+        Rect {
             w: av * s,
             h: y1 * s,
             d: -y0 * s,
-            ic: self.m.italico(g) * s,
-            acento: self.m.acento(g).map(|a| a * s),
+            ic: self.m.italic_correction(g) * s,
+            accent: self.m.accent(g).map(|a| a * s),
             simple: true,
-            marcas: vec![],
-            abre: false,
-            ord: vec![Orden::Texto { x: 0., y: 0., tam, color: self.color, forma, giro: 0. }],
+            marks: vec![],
+            opener: false,
+            cmds: vec![Command::Text { x: 0., y: 0., size, color: self.color, shape, rotation: 0. }],
         }
     }
     /// Text shaped with the math font (and others for what it lacks).
-    fn tirada(&mut self, t: &str, e: Est) -> Caja {
-        let tam = self.tam(e);
-        let s = tam / self.m.upem;
-        let forma = self.f.formar(&self.m.cara, t);
+    fn run(&mut self, t: &str, e: Est) -> Rect {
+        let size = self.size(e);
+        let s = size / self.m.upem;
+        let shape = self.f.shape_text(&self.m.face, t);
         let (mut h, mut d) = (0f32, 0f32);
-        for g in &forma.glifos {
-            if g.cara == 0 {
-                let [_, y0, _, y1] = self.m.caja(g.id);
-                h = h.max(y1 * s + g.y * tam);
-                d = d.max(-y0 * s - g.y * tam);
-            } else if let Some(c) = forma.caras.get(g.cara as usize) {
-                h = h.max(c.ascenso * 0.75 * tam);
-                d = d.max(c.descenso * 0.5 * tam);
+        for g in &shape.glyphs {
+            if g.face == 0 {
+                let [_, y0, _, y1] = self.m.bbox(g.id);
+                h = h.max(y1 * s + g.y * size);
+                d = d.max(-y0 * s - g.y * size);
+            } else if let Some(c) = shape.faces.get(g.face as usize) {
+                h = h.max(c.ascent * 0.75 * size);
+                d = d.max(c.descent * 0.5 * size);
             }
         }
-        let ultimo = forma.glifos.last().filter(|g| g.cara == 0);
-        let uno = forma.glifos.len() == 1 && ultimo.is_some();
-        Caja {
-            w: forma.ancho * tam,
+        let last = shape.glyphs.last().filter(|g| g.face == 0);
+        let one = shape.glyphs.len() == 1 && last.is_some();
+        Rect {
+            w: shape.width * size,
             h,
             d,
-            ic: ultimo.map_or(0., |g| self.m.italico(g.id) * s),
-            acento: ultimo.filter(|_| uno).and_then(|g| self.m.acento(g.id)).map(|a| a * s),
+            ic: last.map_or(0., |g| self.m.italic_correction(g.id) * s),
+            accent: last.filter(|_| one).and_then(|g| self.m.accent(g.id)).map(|a| a * s),
             simple: t.chars().count() == 1,
-            marcas: vec![],
-            abre: false,
-            ord: vec![Orden::Texto { x: 0., y: 0., tam, color: self.color, forma, giro: 0. }],
+            marks: vec![],
+            opener: false,
+            cmds: vec![Command::Text { x: 0., y: 0., size, color: self.color, shape, rotation: 0. }],
         }
     }
 
-    /// A delimiter or operator at least as tall as `alto`.
-    fn vertical(&mut self, c: char, alto: f32, e: Est) -> (Caja, bool) {
-        let tam = self.tam(e);
-        let g = self.m.glifo(c);
+    /// A delimiter or operator at least as tall as `height`.
+    fn vertical(&mut self, c: char, height: f32, e: Est) -> (Rect, bool) {
+        let size = self.size(e);
+        let g = self.m.glyph(c);
         if g == 0 {
-            return (self.tirada(&c.to_string(), e), false);
+            return (self.run(&c.to_string(), e), false);
         }
         let t = c.to_string();
-        let base = self.glifo(g, &t, tam);
-        if base.h + base.d >= alto - 0.01 {
+        let base = self.glyph(g, &t, size);
+        if base.h + base.d >= height - 0.01 {
             return (base, false);
         }
-        let s = tam / self.m.upem;
+        let s = size / self.m.upem;
         let Some(con) = self.m.vertical(g).cloned() else {
             // No variants: the whole glyph is scaled up.
-            let k = (alto / (base.h + base.d).max(0.1)).clamp(1., 5.);
-            return (self.glifo(g, &t, tam * k), true);
+            let k = (height / (base.h + base.d).max(0.1)).clamp(1., 5.);
+            return (self.glyph(g, &t, size * k), true);
         };
-        for (v, a) in &con.variantes {
-            if *a as f32 * s >= alto {
-                return (self.glifo(*v, &t, tam), true);
+        for (v, a) in &con.variants {
+            if *a as f32 * s >= height {
+                return (self.glyph(*v, &t, size), true);
             }
         }
-        if !con.montaje.is_empty() {
-            return (self.montar(&con.montaje, alto / s, &t, tam, true), true);
+        if !con.montage.is_empty() {
+            return (self.assemble(&con.montage, height / s, &t, size, true), true);
         }
-        let v = con.variantes.last().map_or(g, |x| x.0);
-        (self.glifo(v, &t, tam), true)
+        let v = con.variants.last().map_or(g, |x| x.0);
+        (self.glyph(v, &t, size), true)
     }
-    /// A symbol at least as wide as `ancho`.
-    fn horizontal(&mut self, c: char, ancho: f32, e: Est) -> Caja {
-        let tam = self.tam(e);
-        let g = self.m.glifo(c);
+    /// A symbol at least as wide as `width`.
+    fn horizontal(&mut self, c: char, width: f32, e: Est) -> Rect {
+        let size = self.size(e);
+        let g = self.m.glyph(c);
         if g == 0 {
-            return self.tirada(&c.to_string(), e);
+            return self.run(&c.to_string(), e);
         }
         let t = c.to_string();
-        let s = tam / self.m.upem;
-        let base = self.glifo(g, &t, tam);
-        if base.w >= ancho {
+        let s = size / self.m.upem;
+        let base = self.glyph(g, &t, size);
+        if base.w >= width {
             return base;
         }
         let Some(con) = self.m.horizontal(g).cloned() else { return base };
-        for (v, a) in &con.variantes {
-            if *a as f32 * s >= ancho {
-                return self.glifo(*v, &t, tam);
+        for (v, a) in &con.variants {
+            if *a as f32 * s >= width {
+                return self.glyph(*v, &t, size);
             }
         }
-        if !con.montaje.is_empty() {
-            return self.montar(&con.montaje, ancho / s, &t, tam, false);
+        if !con.montage.is_empty() {
+            return self.assemble(&con.montage, width / s, &t, size, false);
         }
-        let v = con.variantes.last().map_or(g, |x| x.0);
-        self.glifo(v, &t, tam)
+        let v = con.variants.last().map_or(g, |x| x.0);
+        self.glyph(v, &t, size)
     }
     /// Joins parts until it measures `obj` (in font units).
-    fn montar(&mut self, partes: &[Parte], obj: f32, texto: &str, tam: f32, vertical: bool) -> Caja {
-        let min = self.m.solape as f32;
-        let mut lista: Vec<Parte> = vec![];
-        let hay_ext = partes.iter().any(|p| p.extensor);
+    fn assemble(&mut self, parts: &[Part], obj: f32, text: &str, size: f32, vertical: bool) -> Rect {
+        let min = self.m.overlap as f32;
+        let mut list: Vec<Part> = vec![];
+        let has_ext = parts.iter().any(|p| p.extensor);
         for rep in 0..=200 {
-            lista.clear();
-            for p in partes {
+            list.clear();
+            for p in parts {
                 let n = if p.extensor { rep } else { 1 };
-                lista.extend(std::iter::repeat_n(*p, n));
+                list.extend(std::iter::repeat_n(*p, n));
             }
-            let suma: f32 = lista.iter().map(|p| p.avance as f32).sum();
-            let n = lista.len().max(1) as f32;
-            if suma - (n - 1.) * min >= obj || !hay_ext {
+            let sum: f32 = list.iter().map(|p| p.advance as f32).sum();
+            let n = list.len().max(1) as f32;
+            if sum - (n - 1.) * min >= obj || !has_ext {
                 break;
             }
         }
-        if lista.is_empty() {
-            lista.extend(partes.iter().copied());
+        if list.is_empty() {
+            list.extend(parts.iter().copied());
         }
-        let suma: f32 = lista.iter().map(|p| p.avance as f32).sum();
-        let n = lista.len();
-        let max_solape = lista.windows(2).map(|w| w[0].fin.min(w[1].ini) as f32).fold(f32::INFINITY, f32::min);
-        let solape = if n > 1 { ((suma - obj) / (n - 1) as f32).clamp(min, max_solape.max(min)) } else { 0. };
-        let s = tam / self.m.upem;
-        let mut c = Caja::default();
+        let sum: f32 = list.iter().map(|p| p.advance as f32).sum();
+        let n = list.len();
+        let max_overlap = list.windows(2).map(|w| w[0].end.min(w[1].begin) as f32).fold(f32::INFINITY, f32::min);
+        let overlap = if n > 1 { ((sum - obj) / (n - 1) as f32).clamp(min, max_overlap.max(min)) } else { 0. };
+        let s = size / self.m.upem;
+        let mut c = Rect::default();
         let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
         let mut pos = 0.;
         let mut w = 0f32;
-        for (i, p) in lista.iter().enumerate() {
-            let mut g = self.glifo(p.glifo, if i == 0 { texto } else { "" }, tam);
-            let [x0, y0, x1, y1] = self.m.caja(p.glifo);
+        for (i, p) in list.iter().enumerate() {
+            let mut g = self.glyph(p.glyph, if i == 0 { text } else { "" }, size);
+            let [x0, y0, x1, y1] = self.m.bbox(p.glyph);
             if vertical {
                 lo = lo.min(pos + y0);
                 hi = hi.max(pos + y1);
                 w = w.max(g.w);
-                c.meter(std::mem::take(&mut g), 0., -pos * s);
+                c.put(std::mem::take(&mut g), 0., -pos * s);
             } else {
                 lo = lo.min(pos + x0);
                 hi = hi.max(pos + x1);
                 c.h = c.h.max(g.h);
                 c.d = c.d.max(g.d);
-                c.meter(std::mem::take(&mut g), pos * s, 0.);
+                c.put(std::mem::take(&mut g), pos * s, 0.);
             }
-            pos += p.avance as f32 - solape;
+            pos += p.advance as f32 - overlap;
         }
         if vertical {
             c.w = w;
             c.h = hi * s;
             c.d = -lo * s;
         } else {
-            c.w = (pos + solape).max(hi) * s;
+            c.w = (pos + overlap).max(hi) * s;
         }
         c
     }
 
     /// A sequence already turned into atoms, with its spacing.
-    fn hilera(&mut self, mut v: Vec<Atomo>, e: Est) -> Caja {
+    fn hlist(&mut self, mut v: Vec<Atom>, e: Est) -> Rect {
         // A binary operator with nothing on its left, or before a relation, is ordinary.
         let mut prev: Option<usize> = None;
         for i in 0..v.len() {
-            let Atomo::Caja(c, _) = &v[i] else { continue };
+            let Atom::Rect(c, _) = &v[i] else { continue };
             let c = *c;
-            let pc = prev.and_then(|p| if let Atomo::Caja(x, _) = &v[p] { Some(*x) } else { None });
-            if c == Clase::Bin && pc.is_none_or(|p| matches!(p, Clase::Bin | Clase::Op | Clase::Rel | Clase::Abre | Clase::Punt)) {
-                if let Atomo::Caja(x, _) = &mut v[i] {
-                    *x = Clase::Ord;
+            let pc = prev.and_then(|p| if let Atom::Rect(x, _) = &v[p] { Some(*x) } else { None });
+            if c == Class::Bin && pc.is_none_or(|p| matches!(p, Class::Bin | Class::Op | Class::Rel | Class::Open | Class::Punt)) {
+                if let Atom::Rect(x, _) = &mut v[i] {
+                    *x = Class::Ord;
                 }
             }
-            if matches!(c, Clase::Rel | Clase::Cierra | Clase::Punt) && pc == Some(Clase::Bin) {
-                if let Some(Atomo::Caja(x, _)) = prev.map(|p| &mut v[p]) {
-                    *x = Clase::Ord;
+            if matches!(c, Class::Rel | Class::Close | Class::Punt) && pc == Some(Class::Bin) {
+                if let Some(Atom::Rect(x, _)) = prev.map(|p| &mut v[p]) {
+                    *x = Class::Ord;
                 }
             }
             prev = Some(i);
         }
-        if let Some(Atomo::Caja(x, _)) = prev.map(|p| &mut v[p]) {
-            if *x == Clase::Bin {
-                *x = Clase::Ord;
+        if let Some(Atom::Rect(x, _)) = prev.map(|p| &mut v[p]) {
+            if *x == Class::Bin {
+                *x = Class::Ord;
             }
         }
-        let mu = self.tam(e) / 18.;
-        let mut r = Caja::default();
-        let mut ant: Option<Clase> = None;
-        let solo = v.len() == 1;
-        let mut pegado = false;
+        let mu = self.size(e) / 18.;
+        let mut r = Rect::default();
+        let mut ant: Option<Class> = None;
+        let only = v.len() == 1;
+        let mut paste = false;
         for a in v {
             match a {
-                Atomo::Hueco(w) => r.w += w,
-                Atomo::Pegado => pegado = true,
-                Atomo::Marca => r.marcas.push(r.w),
-                Atomo::Caja(c, b) => {
-                    if let Some(p) = ant.filter(|p| !std::mem::take(&mut pegado) && !(*p == Clase::Op && b.abre)) {
-                        let s = espacio(p, c);
-                        if s > 0 || s < 0 && e.grande() {
+                Atom::Stub(w) => r.w += w,
+                Atom::Tight => paste = true,
+                Atom::Mark => r.marks.push(r.w),
+                Atom::Rect(c, b) => {
+                    if let Some(p) = ant.filter(|p| !std::mem::take(&mut paste) && !(*p == Class::Op && b.opener)) {
+                        let s = space(p, c);
+                        if s > 0 || s < 0 && e.large() {
                             r.w += s.unsigned_abs() as f32 * mu;
                         }
                     }
@@ -405,44 +405,44 @@ impl M<'_> {
                     r.h = r.h.max(b.h);
                     r.d = r.d.max(b.d);
                     r.ic = b.ic;
-                    if solo {
-                        r.acento = b.acento.map(|a| a + r.w);
+                    if only {
+                        r.accent = b.accent.map(|a| a + r.w);
                         r.simple = b.simple;
                     }
                     let x = r.w;
                     r.w += b.w;
-                    r.meter(b, x, 0.);
+                    r.put(b, x, 0.);
                 }
             }
         }
         r
     }
-    fn fila(&mut self, f: &Fila, e: Est) -> Caja {
-        let a = self.atomos(f, e);
-        self.hilera(a, e)
+    fn row(&mut self, f: &Row, e: Est) -> Rect {
+        let a = self.atoms(f, e);
+        self.hlist(a, e)
     }
-    fn atomos(&mut self, f: &Fila, e: Est) -> Vec<Atomo> {
+    fn atoms(&mut self, f: &Row, e: Est) -> Vec<Atom> {
         let mut v = vec![];
-        self.prof += 1;
-        if self.prof <= MAX_PROF {
+        self.depth += 1;
+        if self.depth <= MAX_DEPTH {
             for x in f {
                 self.elem(x, e, &mut v);
             }
         }
-        self.prof -= 1;
+        self.depth -= 1;
         v
     }
 
-    fn texto(&mut self, t: &str, est: Estilo, e: Est, v: &mut Vec<Atomo>) {
+    fn text(&mut self, t: &str, est: Style, e: Est, v: &mut Vec<Atom>) {
         if est.normal {
-            let c = self.tirada(t, e);
-            v.push(Atomo::Caja(Clase::Ord, c));
+            let c = self.run(t, e);
+            v.push(Atom::Rect(Class::Ord, c));
             return;
         }
         // An upright function name is an operator: thin space before its argument.
-        if est.letra == Letra::Recta && crate::sintaxis::es_funcion(t) {
-            let c = self.tirada(t, e);
-            v.push(Atomo::Caja(Clase::Op, c));
+        if est.letter == Char::Upright && crate::syntax::is_function(t) {
+            let c = self.run(t, e);
+            v.push(Atom::Rect(Class::Op, c));
             return;
         }
         let cs: Vec<char> = t.chars().collect();
@@ -450,230 +450,230 @@ impl M<'_> {
         while i < cs.len() {
             let c = cs[i];
             if c == '&' {
-                v.push(Atomo::Marca);
+                v.push(Atom::Mark);
                 i += 1;
                 continue;
             }
             if c == ' ' || c == '\u{2009}' || c == '\u{a0}' {
-                v.push(Atomo::Hueco(self.tam(e) * if c == '\u{2009}' { 1. / 6. } else { 0.25 }));
+                v.push(Atom::Stub(self.size(e) * if c == '\u{2009}' { 1. / 6. } else { 0.25 }));
                 i += 1;
                 continue;
             }
-            let mut k = clase(c);
+            let mut k = class(c);
             // A comma between digits is a decimal comma.
             if c == ',' && i > 0 && cs[i - 1].is_ascii_digit() && cs.get(i + 1).is_some_and(char::is_ascii_digit) {
-                k = Clase::Ord;
+                k = Class::Ord;
             }
             let mut j = i + 1;
-            if k == Clase::Ord {
-                while j < cs.len() && clase(cs[j]) == Clase::Ord && !matches!(cs[j], ' ' | '\u{2009}' | '\u{a0}' | '&') || j < cs.len() && cs[j] == ',' && cs[j - 1].is_ascii_digit() && cs.get(j + 1).is_some_and(char::is_ascii_digit) {
+            if k == Class::Ord {
+                while j < cs.len() && class(cs[j]) == Class::Ord && !matches!(cs[j], ' ' | '\u{2009}' | '\u{a0}' | '&') || j < cs.len() && cs[j] == ',' && cs[j - 1].is_ascii_digit() && cs.get(j + 1).is_some_and(char::is_ascii_digit) {
                     j += 1;
                 }
             }
-            let s: String = cs[i..j].iter().map(|c| estilizar(signo(*c), est.letra, est.familia)).collect();
-            let caja = if k == Clase::Op && e.n == Nivel::D { self.grande(s.chars().next().unwrap_or('∑'), e) } else { self.tirada(&s, e) };
-            v.push(Atomo::Caja(k, caja));
+            let s: String = cs[i..j].iter().map(|c| stylize(symbol(*c), est.letter, est.family)).collect();
+            let bbox = if k == Class::Op && e.n == Level::D { self.large(s.chars().next().unwrap_or('∑'), e) } else { self.run(&s, e) };
+            v.push(Atom::Rect(k, bbox));
             i = j;
         }
     }
     /// Large operator of a display formula, centred on the axis.
-    fn grande(&mut self, c: char, e: Est) -> Caja {
-        let min = if e.n == Nivel::D { self.c(k::OPERADOR_GRANDE_MIN, e) } else { 0. };
+    fn large(&mut self, c: char, e: Est) -> Rect {
+        let min = if e.n == Level::D { self.c(k::DISPLAY_OP_MIN, e) } else { 0. };
         let (mut b, _) = self.vertical(c, min, e);
         {
-            let sube = (b.h - b.d) / 2. - self.eje(e);
-            for o in &mut b.ord {
-                mover(o, 0., sube);
+            let rise = (b.h - b.d) / 2. - self.axis(e);
+            for o in &mut b.cmds {
+                move_to(o, 0., rise);
             }
-            b.h -= sube;
-            b.d += sube;
+            b.h -= rise;
+            b.d += rise;
         }
         b.simple = false;
         b
     }
-    fn elem(&mut self, x: &Elem, e: Est, v: &mut Vec<Atomo>) {
+    fn elem(&mut self, x: &Elem, e: Est, v: &mut Vec<Atom>) {
         match x {
-            Elem::Texto(t, est) => self.texto(t, *est, e, v),
-            Elem::Frac { num, den, tipo } => {
-                if *tipo == TipoFrac::Lineal {
-                    let a = self.fila(num, e);
-                    v.push(Atomo::Caja(Clase::Ord, a));
-                    let b = self.tirada("/", e);
-                    v.push(Atomo::Caja(Clase::Ord, b));
-                    let c = self.fila(den, e);
-                    v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Text(t, est) => self.text(t, *est, e, v),
+            Elem::Frac { num, den, kind } => {
+                if *kind == FracKind::Linear {
+                    let a = self.row(num, e);
+                    v.push(Atom::Rect(Class::Ord, a));
+                    let b = self.run("/", e);
+                    v.push(Atom::Rect(Class::Ord, b));
+                    let c = self.row(den, e);
+                    v.push(Atom::Rect(Class::Ord, c));
                     return;
                 }
-                let c = self.fraccion(num, den, *tipo, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+                let c = self.fraction(num, den, *kind, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
             Elem::Indices { base, sub, sup } => {
-                let mut a = self.atomos(base, e);
+                let mut a = self.atoms(base, e);
                 let (k, b) = match (a.len(), a.pop()) {
-                    (1, Some(Atomo::Caja(k, b))) => (k, b),
+                    (1, Some(Atom::Rect(k, b))) => (k, b),
                     (_, x) => {
                         a.extend(x);
-                        let mut b = self.hilera(a, e);
+                        let mut b = self.hlist(a, e);
                         b.simple = false;
-                        (Clase::Ord, b)
+                        (Class::Ord, b)
                     }
                 };
                 let c = self.indices(b, sub.as_ref(), sup.as_ref(), e, false);
-                v.push(Atomo::Caja(k, c));
+                v.push(Atom::Rect(k, c));
             }
-            Elem::Previos { base, sub, sup } => {
-                let c = self.previos(base, sub, sup, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Previous { base, sub, sup } => {
+                let c = self.previous(base, sub, sup, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Raiz { grado, base } => {
-                let c = self.raiz(grado.as_ref(), base, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Root { degree, base } => {
+                let c = self.root(degree.as_ref(), base, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Nario { op, sub, sup, base, limites, .. } => {
-                let o = self.grande(*op, e);
-                let debajo = *limites == Limites::Debajo && e.n == Nivel::D;
-                let c = if debajo { self.limites(o, sub.as_ref(), sup.as_ref(), e) } else { self.indices(o, sub.as_ref(), sup.as_ref(), e, true) };
-                v.push(Atomo::Caja(Clase::Op, c));
-                v.extend(self.atomos(base, e));
+            Elem::Nary { op, sub, sup, base, limits, .. } => {
+                let o = self.large(*op, e);
+                let below = *limits == Limits::Below && e.n == Level::D;
+                let c = if below { self.limits(o, sub.as_ref(), sup.as_ref(), e) } else { self.indices(o, sub.as_ref(), sup.as_ref(), e, true) };
+                v.push(Atom::Rect(Class::Op, c));
+                v.extend(self.atoms(base, e));
             }
-            Elem::Delim { abre, cierra, sep, partes, crece } => {
-                let c = self.delim(abre, cierra, sep, partes, *crece, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Delim { opener, closes, sep, parts, grows } => {
+                let c = self.delim(opener, closes, sep, parts, *grows, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Matriz(m) => {
-                let c = self.matriz(m, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Matrix(m) => {
+                let c = self.matrix(m, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Ecuaciones(f) => {
-                let c = self.ecuaciones(f, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Equations(f) => {
+                let c = self.equations(f, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Funcion { nombre, arg } => {
-                let n = self.fila(nombre, e);
-                v.push(Atomo::Caja(Clase::Op, n));
-                let a = self.atomos(arg, e);
+            Elem::Function { name, arg } => {
+                let n = self.row(name, e);
+                v.push(Atom::Rect(Class::Op, n));
+                let a = self.atoms(arg, e);
                 // `sen(x)` goes tight; `sen x`, with a thin space.
                 if matches!(arg.first(), Some(Elem::Delim { .. })) {
-                    v.push(Atomo::Pegado);
+                    v.push(Atom::Tight);
                 }
                 v.extend(a);
             }
-            Elem::Acento { chr, base } => {
-                let c = self.acento(*chr, base, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Accent { chr, base } => {
+                let c = self.accent(*chr, base, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Barra { arriba, base } => {
-                let b = self.fila(base, e.apretar());
-                let c = self.barra(b, *arriba, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Bar { top, base } => {
+                let b = self.row(base, e.tighten());
+                let c = self.bar(b, *top, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Llave { chr, arriba, base } => {
-                let c = self.llave(*chr, *arriba, base, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Brace { chr, top, base } => {
+                let c = self.brace(*chr, *top, base, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Limite { base, lim, abajo } => {
-                let b = self.fila(base, e);
-                let (sub, sup) = if *abajo { (Some(lim), None) } else { (None, Some(lim)) };
-                let c = self.limites(b, sub, sup, e);
-                v.push(Atomo::Caja(Clase::Ord, c));
+            Elem::Limit { base, lim, bottom } => {
+                let b = self.row(base, e);
+                let (sub, sup) = if *bottom { (Some(lim), None) } else { (None, Some(lim)) };
+                let c = self.limits(b, sub, sup, e);
+                v.push(Atom::Rect(Class::Ord, c));
             }
-            Elem::Caja { base, borde } => {
-                let mut b = self.fila(base, e);
-                if *borde {
-                    let p = self.tam(e) * 0.15;
-                    let g = self.c(k::RAYA_FRACCION, e).max(0.3);
-                    let mut c = Caja { w: b.w + 2. * p, h: b.h + p, d: b.d + p, ..Default::default() };
+            Elem::Rect { base, border } => {
+                let mut b = self.row(base, e);
+                if *border {
+                    let p = self.size(e) * 0.15;
+                    let g = self.c(k::FRACTION_RULE, e).max(0.3);
+                    let mut c = Rect { w: b.w + 2. * p, h: b.h + p, d: b.d + p, ..Default::default() };
                     let (x0, y0, x1, y1) = (g / 2., -(b.h + p) + g / 2., b.w + 2. * p - g / 2., b.d + p - g / 2.);
-                    c.ord.extend(dibujo::marco(x0, y0, x1 - x0, y1 - y0, g, self.color));
-                    c.meter(std::mem::take(&mut b), p, 0.);
+                    c.cmds.extend(render::frame(x0, y0, x1 - x0, y1 - y0, g, self.color));
+                    c.put(std::mem::take(&mut b), p, 0.);
                     b = c;
                 }
-                v.push(Atomo::Caja(Clase::Ord, b));
+                v.push(Atom::Rect(Class::Ord, b));
             }
-            Elem::Fantasma(base) => {
-                let mut b = self.fila(base, e);
-                b.ord.clear();
-                v.push(Atomo::Caja(Clase::Ord, b));
+            Elem::Phantom(base) => {
+                let mut b = self.row(base, e);
+                b.cmds.clear();
+                v.push(Atom::Rect(Class::Ord, b));
             }
         }
     }
 
-    fn fraccion(&mut self, num: &Fila, den: &Fila, tipo: TipoFrac, e: Est) -> Caja {
-        let d_ = e.n == Nivel::D;
-        let n = self.fila(num, e.num());
-        let d = self.fila(den, e.den());
-        let eje = self.eje(e);
-        if tipo == TipoFrac::Sesgada {
-            let hg = self.c(k::SESGADA_HUECO_H, e);
-            let vg = self.c(k::SESGADA_HUECO_V, e);
-            let (raya, _) = self.vertical('⁄', 0., e);
-            let sube = eje + vg / 2. + n.d;
-            let baja = d.h - eje + vg / 2.;
-            let mut c = Caja { w: n.w + hg + d.w, h: (sube + n.h).max(raya.h), d: (baja + d.d).max(raya.d), ..Default::default() };
-            let rw = raya.w;
-            c.meter(n.clone(), 0., -sube);
-            c.meter(raya, n.w + (hg - rw) / 2., 0.);
-            c.meter(d, n.w + hg, baja);
+    fn fraction(&mut self, num: &Row, den: &Row, kind: FracKind, e: Est) -> Rect {
+        let d_ = e.n == Level::D;
+        let n = self.row(num, e.num());
+        let d = self.row(den, e.den());
+        let axis = self.axis(e);
+        if kind == FracKind::Skewed {
+            let hg = self.c(k::SKEWED_GAP_H, e);
+            let vg = self.c(k::SKEWED_GAP_V, e);
+            let (rule, _) = self.vertical('⁄', 0., e);
+            let rise = axis + vg / 2. + n.d;
+            let down = d.h - axis + vg / 2.;
+            let mut c = Rect { w: n.w + hg + d.w, h: (rise + n.h).max(rule.h), d: (down + d.d).max(rule.d), ..Default::default() };
+            let rw = rule.w;
+            c.put(n.clone(), 0., -rise);
+            c.put(rule, n.w + (hg - rw) / 2., 0.);
+            c.put(d, n.w + hg, down);
             return c;
         }
-        let (mut sube, mut baja);
-        let mut raya = 0.;
-        if tipo == TipoFrac::Barra {
-            raya = self.c(k::RAYA_FRACCION, e).max(0.25);
-            sube = self.c(if d_ { k::NUM_SUBE_D } else { k::NUM_SUBE }, e);
-            baja = self.c(if d_ { k::DEN_BAJA_D } else { k::DEN_BAJA }, e);
-            let gn = self.c(if d_ { k::NUM_HUECO_D } else { k::NUM_HUECO }, e);
-            let gd = self.c(if d_ { k::DEN_HUECO_D } else { k::DEN_HUECO }, e);
-            sube = sube.max(eje + raya / 2. + gn + n.d);
-            baja = baja.max(gd + raya / 2. - eje + d.h);
+        let (mut rise, mut down);
+        let mut rule = 0.;
+        if kind == FracKind::Bar {
+            rule = self.c(k::FRACTION_RULE, e).max(0.25);
+            rise = self.c(if d_ { k::NUM_SHIFT_UP_D } else { k::NUM_SHIFT_UP }, e);
+            down = self.c(if d_ { k::DEN_SHIFT_DOWN_D } else { k::DEN_SHIFT_DOWN }, e);
+            let gn = self.c(if d_ { k::NUM_GAP_D } else { k::NUM_GAP }, e);
+            let gd = self.c(if d_ { k::DEN_GAP_D } else { k::DEN_GAP }, e);
+            rise = rise.max(axis + rule / 2. + gn + n.d);
+            down = down.max(gd + rule / 2. - axis + d.h);
         } else {
-            sube = self.c(if d_ { k::PILA_ARRIBA_D } else { k::PILA_ARRIBA }, e);
-            baja = self.c(if d_ { k::PILA_ABAJO_D } else { k::PILA_ABAJO }, e);
-            let g = self.c(if d_ { k::PILA_HUECO_D } else { k::PILA_HUECO }, e);
-            let hay = (sube - n.d) - (d.h - baja);
-            if hay < g {
-                sube += (g - hay) / 2.;
-                baja += (g - hay) / 2.;
+            rise = self.c(if d_ { k::STACK_TOP_D } else { k::STACK_TOP }, e);
+            down = self.c(if d_ { k::STACK_BOTTOM_D } else { k::STACK_BOTTOM }, e);
+            let g = self.c(if d_ { k::STACK_GAP_D } else { k::STACK_GAP }, e);
+            let any = (rise - n.d) - (d.h - down);
+            if any < g {
+                rise += (g - any) / 2.;
+                down += (g - any) / 2.;
             }
         }
-        let margen = self.tam(e) * 0.1;
-        let w = n.w.max(d.w) + 2. * margen;
-        let mut c = Caja { w, h: sube + n.h, d: baja + d.d, ..Default::default() };
-        if raya > 0. {
-            c.ord.push(Orden::Rect { x: margen * 0.6, y: -(eje + raya / 2.), w: w - 1.2 * margen, h: raya, color: self.color });
+        let margin = self.size(e) * 0.1;
+        let w = n.w.max(d.w) + 2. * margin;
+        let mut c = Rect { w, h: rise + n.h, d: down + d.d, ..Default::default() };
+        if rule > 0. {
+            c.cmds.push(Command::Rect { x: margin * 0.6, y: -(axis + rule / 2.), w: w - 1.2 * margin, h: rule, color: self.color });
         }
         let (nw, dw) = (n.w, d.w);
-        c.meter(n, (w - nw) / 2., -sube);
-        c.meter(d, (w - dw) / 2., baja);
+        c.put(n, (w - nw) / 2., -rise);
+        c.put(d, (w - dw) / 2., down);
         c
     }
 
     /// Scripts to the right of `b`. `op`: the base is a large operator.
-    fn indices(&mut self, b: Caja, sub: Option<&Fila>, sup: Option<&Fila>, e: Est, op: bool) -> Caja {
+    fn indices(&mut self, b: Rect, sub: Option<&Row>, sup: Option<&Row>, e: Est, op: bool) -> Rect {
         if sub.is_none() && sup.is_none() {
             return b;
         }
-        let sp = sup.map(|f| self.fila(f, e.sup()));
-        let sb = sub.map(|f| self.fila(f, e.sub()));
+        let sp = sup.map(|f| self.row(f, e.sup()));
+        let sb = sub.map(|f| self.row(f, e.sub()));
         let (mut u, mut v) = (0f32, 0f32);
         if let Some(p) = &sp {
-            u = self.c(if e.apretado { k::SUP_SUBE_APRETADO } else { k::SUP_SUBE }, e).max(p.d + self.c(k::SUP_FONDO_MIN, e));
+            u = self.c(if e.cramped { k::SUP_SHIFT_UP_CRAMPED } else { k::SUP_SHIFT_UP }, e).max(p.d + self.c(k::SUP_BOTTOM_MIN, e));
             if !b.simple {
-                u = u.max(b.h - self.c(k::SUP_CAIDA_MAX, e.sup()));
+                u = u.max(b.h - self.c(k::SUP_DROP_MAX, e.sup()));
             }
         }
         if let Some(s) = &sb {
-            v = self.c(k::SUB_BAJA, e).max(s.h - self.c(k::SUB_TOPE_MAX, e));
+            v = self.c(k::SUB_SHIFT_DOWN, e).max(s.h - self.c(k::SUB_TOP_MAX, e));
             if !b.simple {
-                v = v.max(b.d + self.c(k::SUB_CAIDA_MIN, e.sub()));
+                v = v.max(b.d + self.c(k::SUB_DROP_MIN, e.sub()));
             }
         }
         if let (Some(p), Some(s)) = (&sp, &sb) {
-            let hueco = (u - p.d) - (s.h - v);
-            let min = self.c(k::SUBSUP_HUECO_MIN, e);
-            if hueco < min {
-                v += min - hueco;
-                let k = self.c(k::SUP_FONDO_MAX_CON_SUB, e) - (u - p.d);
+            let stub = (u - p.d) - (s.h - v);
+            let min = self.c(k::SUBSUP_GAP_MIN, e);
+            if stub < min {
+                v += min - stub;
+                let k = self.c(k::SUP_BOTTOM_MAX_WITH_SUB, e) - (u - p.d);
                 if k > 0. {
                     u += k;
                     v -= k;
@@ -681,343 +681,343 @@ impl M<'_> {
             }
         }
         let (xp, xs) = if op { (b.w, b.w - b.ic) } else { (b.w + b.ic, b.w) };
-        let tras = self.c(k::ESPACIO_TRAS_INDICE, e);
-        let mut c = Caja { w: b.w, h: b.h, d: b.d, ..Default::default() };
+        let following = self.c(k::SPACE_AFTER_SCRIPT, e);
+        let mut c = Rect { w: b.w, h: b.h, d: b.d, ..Default::default() };
         if let Some(p) = sp {
             c.w = c.w.max(xp + p.w);
             c.h = c.h.max(u + p.h);
-            c.meter(p, xp, -u);
+            c.put(p, xp, -u);
         }
         if let Some(s) = sb {
             c.w = c.w.max(xs + s.w);
             c.d = c.d.max(v + s.d);
-            c.meter(s, xs, v);
+            c.put(s, xs, v);
         }
-        c.w += tras;
-        c.meter(b, 0., 0.);
+        c.w += following;
+        c.put(b, 0., 0.);
         c
     }
-    fn previos(&mut self, base: &Fila, sub: &Fila, sup: &Fila, e: Est) -> Caja {
-        let b = self.fila(base, e);
-        let p = self.fila(sup, e.sup());
-        let s = self.fila(sub, e.sub());
-        let u = self.c(if e.apretado { k::SUP_SUBE_APRETADO } else { k::SUP_SUBE }, e).max(p.d + self.c(k::SUP_FONDO_MIN, e));
-        let mut v = self.c(k::SUB_BAJA, e).max(s.h - self.c(k::SUB_TOPE_MAX, e));
-        let hueco = (u - p.d) - (s.h - v);
-        let min = self.c(k::SUBSUP_HUECO_MIN, e);
-        if hueco < min && !sup.is_empty() && !sub.is_empty() {
-            v += min - hueco;
+    fn previous(&mut self, base: &Row, sub: &Row, sup: &Row, e: Est) -> Rect {
+        let b = self.row(base, e);
+        let p = self.row(sup, e.sup());
+        let s = self.row(sub, e.sub());
+        let u = self.c(if e.cramped { k::SUP_SHIFT_UP_CRAMPED } else { k::SUP_SHIFT_UP }, e).max(p.d + self.c(k::SUP_BOTTOM_MIN, e));
+        let mut v = self.c(k::SUB_SHIFT_DOWN, e).max(s.h - self.c(k::SUB_TOP_MAX, e));
+        let stub = (u - p.d) - (s.h - v);
+        let min = self.c(k::SUBSUP_GAP_MIN, e);
+        if stub < min && !sup.is_empty() && !sub.is_empty() {
+            v += min - stub;
         }
-        let ancho = p.w.max(s.w) + self.c(k::ESPACIO_TRAS_INDICE, e);
-        let mut c = Caja { w: ancho + b.w, h: b.h.max(u + p.h), d: b.d.max(v + s.d), ..Default::default() };
+        let width = p.w.max(s.w) + self.c(k::SPACE_AFTER_SCRIPT, e);
+        let mut c = Rect { w: width + b.w, h: b.h.max(u + p.h), d: b.d.max(v + s.d), ..Default::default() };
         let (pw, sw) = (p.w, s.w);
-        c.meter(p, ancho - pw, -u);
-        c.meter(s, ancho - sw, v);
-        c.meter(b, ancho, 0.);
+        c.put(p, width - pw, -u);
+        c.put(s, width - sw, v);
+        c.put(b, width, 0.);
         c
     }
     /// Limits above and below, centred.
-    fn limites(&mut self, b: Caja, sub: Option<&Fila>, sup: Option<&Fila>, e: Est) -> Caja {
-        let sp = sup.map(|f| self.fila(f, e.sup()));
-        let sb = sub.map(|f| self.fila(f, e.sub()));
+    fn limits(&mut self, b: Rect, sub: Option<&Row>, sup: Option<&Row>, e: Est) -> Rect {
+        let sp = sup.map(|f| self.row(f, e.sup()));
+        let sb = sub.map(|f| self.row(f, e.sub()));
         let w = b.w.max(sp.as_ref().map_or(0., |x| x.w)).max(sb.as_ref().map_or(0., |x| x.w));
-        let mut c = Caja { w, h: b.h, d: b.d, ..Default::default() };
+        let mut c = Rect { w, h: b.h, d: b.d, ..Default::default() };
         let ic = b.ic;
         if let Some(p) = sp {
-            let u = b.h + self.c(k::LIM_ARRIBA_SUBE, e).max(self.c(k::LIM_ARRIBA_HUECO, e) + p.d);
+            let u = b.h + self.c(k::UPPER_LIMIT_RISE, e).max(self.c(k::UPPER_LIMIT_GAP, e) + p.d);
             c.h = u + p.h;
             let pw = p.w;
-            c.meter(p, (w - pw) / 2. + ic / 2., -u);
+            c.put(p, (w - pw) / 2. + ic / 2., -u);
         }
         if let Some(s) = sb {
-            let v = b.d + self.c(k::LIM_ABAJO_BAJA, e).max(self.c(k::LIM_ABAJO_HUECO, e) + s.h);
+            let v = b.d + self.c(k::LOWER_LIMIT_DROP, e).max(self.c(k::LOWER_LIMIT_GAP, e) + s.h);
             c.d = v + s.d;
             let sw = s.w;
-            c.meter(s, (w - sw) / 2. - ic / 2., v);
+            c.put(s, (w - sw) / 2. - ic / 2., v);
         }
         let bw = b.w;
-        c.meter(b, (w - bw) / 2., 0.);
+        c.put(b, (w - bw) / 2., 0.);
         c
     }
-    fn raiz(&mut self, grado: Option<&Fila>, base: &Fila, e: Est) -> Caja {
-        let b = self.fila(base, e.apretar());
-        let raya = self.c(k::RAIZ_RAYA, e).max(0.25);
-        let mut hueco = self.c(if e.n == Nivel::D { k::RAIZ_HUECO_D } else { k::RAIZ_HUECO }, e);
-        let extra = self.c(k::RAIZ_EXTRA, e);
-        let obj = b.h + b.d + hueco + raya;
+    fn root(&mut self, degree: Option<&Row>, base: &Row, e: Est) -> Rect {
+        let b = self.row(base, e.tighten());
+        let rule = self.c(k::RADICAL_RULE, e).max(0.25);
+        let mut stub = self.c(if e.n == Level::D { k::RADICAL_GAP_D } else { k::RADICAL_GAP }, e);
+        let extra = self.c(k::RADICAL_EXTRA, e);
+        let obj = b.h + b.d + stub + rule;
         let (mut r, _) = self.vertical('√', obj, e);
-        let alto = r.h + r.d;
-        if alto > obj {
-            hueco += (alto - obj) / 2.;
+        let height = r.h + r.d;
+        if height > obj {
+            stub += (height - obj) / 2.;
         }
-        let tope = b.h + hueco + raya;
+        let cap = b.h + stub + rule;
         // The symbol is raised until its tip touches the bar.
-        let sube = tope - r.h;
-        for o in &mut r.ord {
-            mover(o, 0., -sube);
+        let rise = cap - r.h;
+        for o in &mut r.cmds {
+            move_to(o, 0., -rise);
         }
-        let fondo = alto - tope;
+        let background = height - cap;
         let mut x = 0.;
-        let mut c = Caja::default();
-        if let Some(g) = grado.filter(|g| !g.is_empty()) {
-            let dg = self.fila(g, Est { n: Nivel::SS, apretado: true });
-            let antes = self.c(k::RAIZ_ANTES_GRADO, e);
-            let tras = self.c(k::RAIZ_TRAS_GRADO, e);
-            let sube_g = self.m.k(k::RAIZ_SUBE_GRADO) / 100. * alto - fondo;
-            c.h = c.h.max(sube_g + dg.h);
+        let mut c = Rect::default();
+        if let Some(g) = degree.filter(|g| !g.is_empty()) {
+            let dg = self.row(g, Est { n: Level::SS, cramped: true });
+            let before = self.c(k::RADICAL_KERN_BEFORE_DEGREE, e);
+            let following = self.c(k::RADICAL_KERN_AFTER_DEGREE, e);
+            let degree_rise = self.m.k(k::RADICAL_DEGREE_RISE) / 100. * height - background;
+            c.h = c.h.max(degree_rise + dg.h);
             let w = dg.w;
-            c.meter(dg, antes, -sube_g);
-            x = (antes + w + tras).max(0.);
+            c.put(dg, before, -degree_rise);
+            x = (before + w + following).max(0.);
         }
         let rw = r.w;
-        c.meter(r, x, 0.);
+        c.put(r, x, 0.);
         x += rw;
-        c.ord.push(Orden::Rect { x: x - raya * 0.1, y: -tope, w: b.w + raya * 0.1, h: raya, color: self.color });
+        c.cmds.push(Command::Rect { x: x - rule * 0.1, y: -cap, w: b.w + rule * 0.1, h: rule, color: self.color });
         c.w = x + b.w;
-        c.h = c.h.max(tope + extra);
-        c.d = b.d.max(fondo);
-        c.meter(b, x, 0.);
+        c.h = c.h.max(cap + extra);
+        c.d = b.d.max(background);
+        c.put(b, x, 0.);
         c
     }
-    fn delim(&mut self, abre: &str, cierra: &str, sep: &str, partes: &[Fila], crece: bool, e: Est) -> Caja {
-        let cajas: Vec<Caja> = partes.iter().map(|p| self.fila(p, e)).collect();
-        let (h, d) = cajas.iter().fold((0f32, 0f32), |a, c| (a.0.max(c.h), a.1.max(c.d)));
-        let eje = self.eje(e);
-        let obj = if crece {
-            let delta = (h - eje).max(d + eje);
-            (2. * delta * 0.901).max(2. * delta - 0.5 * self.tam(e))
+    fn delim(&mut self, opener: &str, closes: &str, sep: &str, parts: &[Row], grows: bool, e: Est) -> Rect {
+        let bboxes: Vec<Rect> = parts.iter().map(|p| self.row(p, e)).collect();
+        let (h, d) = bboxes.iter().fold((0f32, 0f32), |a, c| (a.0.max(c.h), a.1.max(c.d)));
+        let axis = self.axis(e);
+        let obj = if grows {
+            let delta = (h - axis).max(d + axis);
+            (2. * delta * 0.901).max(2. * delta - 0.5 * self.size(e))
         } else {
             0.
         };
-        let signo = |s: &str, m: &mut Self| -> Option<Caja> {
+        let symbol = |s: &str, m: &mut Self| -> Option<Rect> {
             let c = s.chars().next()?;
-            let (mut g, crecido) = m.vertical(c, obj, e);
-            if crecido {
-                let baja = (g.h - g.d) / 2. - eje;
-                for o in &mut g.ord {
-                    mover(o, 0., baja);
+            let (mut g, grown) = m.vertical(c, obj, e);
+            if grown {
+                let down = (g.h - g.d) / 2. - axis;
+                for o in &mut g.cmds {
+                    move_to(o, 0., down);
                 }
-                g.h -= baja;
-                g.d += baja;
+                g.h -= down;
+                g.d += down;
             }
             Some(g)
         };
-        let mut r = Caja::default();
-        let vacio = self.tam(e) * 0.12;
-        let poner = |r: &mut Caja, g: Option<Caja>, w_vacio: f32| match g {
+        let mut r = Rect::default();
+        let empty = self.size(e) * 0.12;
+        let set = |r: &mut Rect, g: Option<Rect>, empty_w: f32| match g {
             Some(g) => {
                 r.h = r.h.max(g.h);
                 r.d = r.d.max(g.d);
                 let x = r.w;
                 r.w += g.w;
-                r.meter(g, x, 0.);
+                r.put(g, x, 0.);
             }
-            None => r.w += w_vacio,
+            None => r.w += empty_w,
         };
-        let a = signo(abre, self);
-        poner(&mut r, a, vacio);
-        let n = cajas.len();
-        for (i, c) in cajas.into_iter().enumerate() {
+        let a = symbol(opener, self);
+        set(&mut r, a, empty);
+        let n = bboxes.len();
+        for (i, c) in bboxes.into_iter().enumerate() {
             if i > 0 {
-                let s = signo(sep, self);
-                poner(&mut r, s, 0.);
+                let s = symbol(sep, self);
+                set(&mut r, s, 0.);
             }
-            poner(&mut r, Some(c), 0.);
+            set(&mut r, Some(c), 0.);
         }
         if n == 0 {
-            r.w += vacio;
+            r.w += empty;
         }
-        let z = signo(cierra, self);
-        poner(&mut r, z, vacio);
-        r.abre = !abre.is_empty();
+        let z = symbol(closes, self);
+        set(&mut r, z, empty);
+        r.opener = !opener.is_empty();
         r
     }
-    fn matriz(&mut self, m: &[Vec<Fila>], e: Est) -> Caja {
-        let est = if e.n == Nivel::D { Est { n: Nivel::T, ..e } } else { e };
-        let celdas: Vec<Vec<Caja>> = m.iter().take(200).map(|f| f.iter().take(100).map(|c| self.fila(c, est)).collect()).collect();
-        let t = self.tam(e);
-        let cols = celdas.iter().map(Vec::len).max().unwrap_or(0);
-        let mut anchos = vec![0f32; cols];
-        for f in &celdas {
+    fn matrix(&mut self, m: &[Vec<Row>], e: Est) -> Rect {
+        let est = if e.n == Level::D { Est { n: Level::T, ..e } } else { e };
+        let cells: Vec<Vec<Rect>> = m.iter().take(200).map(|f| f.iter().take(100).map(|c| self.row(c, est)).collect()).collect();
+        let t = self.size(e);
+        let cols = cells.iter().map(Vec::len).max().unwrap_or(0);
+        let mut widths = vec![0f32; cols];
+        for f in &cells {
             for (i, c) in f.iter().enumerate() {
-                anchos[i] = anchos[i].max(c.w);
+                widths[i] = widths[i].max(c.w);
             }
         }
-        let filas: Vec<(f32, f32)> = celdas.iter().map(|f| f.iter().fold((0.7 * t, 0.3 * t), |a, c| (a.0.max(c.h), a.1.max(c.d)))).collect();
-        let entre_f = 0.2 * t;
-        let entre_c = 0.8 * t;
-        let alto: f32 = filas.iter().map(|f| f.0 + f.1).sum::<f32>() + entre_f * filas.len().saturating_sub(1) as f32;
-        let ancho: f32 = anchos.iter().sum::<f32>() + entre_c * cols.saturating_sub(1) as f32;
-        let eje = self.eje(e);
-        let arriba = alto / 2. + eje;
-        let mut r = Caja { w: ancho, h: arriba, d: alto - arriba, ..Default::default() };
-        let mut y = -arriba;
-        for (f, (fh, fd)) in celdas.into_iter().zip(&filas) {
+        let rows: Vec<(f32, f32)> = cells.iter().map(|f| f.iter().fold((0.7 * t, 0.3 * t), |a, c| (a.0.max(c.h), a.1.max(c.d)))).collect();
+        let row_gap = 0.2 * t;
+        let col_gap = 0.8 * t;
+        let height: f32 = rows.iter().map(|f| f.0 + f.1).sum::<f32>() + row_gap * rows.len().saturating_sub(1) as f32;
+        let width: f32 = widths.iter().sum::<f32>() + col_gap * cols.saturating_sub(1) as f32;
+        let axis = self.axis(e);
+        let top = height / 2. + axis;
+        let mut r = Rect { w: width, h: top, d: height - top, ..Default::default() };
+        let mut y = -top;
+        for (f, (fh, fd)) in cells.into_iter().zip(&rows) {
             y += fh;
             let mut x = 0.;
             for (i, c) in f.into_iter().enumerate() {
                 let w = c.w;
-                r.meter(c, x + (anchos[i] - w) / 2., y);
-                x += anchos[i] + entre_c;
+                r.put(c, x + (widths[i] - w) / 2., y);
+                x += widths[i] + col_gap;
             }
-            y += fd + entre_f;
+            y += fd + row_gap;
         }
         r
     }
-    fn ecuaciones(&mut self, v: &[Fila], e: Est) -> Caja {
+    fn equations(&mut self, v: &[Row], e: Est) -> Rect {
         // Rows are aligned at their first `&`; those without one are centred.
-        let filas: Vec<Caja> = v.iter().take(500).map(|f| self.fila(f, e)).collect();
-        let izq = filas.iter().filter_map(|c| c.marcas.first().copied()).fold(0f32, f32::max);
-        let der = filas.iter().filter_map(|c| c.marcas.first().map(|m| c.w - m)).fold(0f32, f32::max);
-        let ancho = filas.iter().map(|c| c.w).fold(izq + der, f32::max);
-        let t = self.tam(e);
-        let entre = 0.25 * t;
-        let medidas: Vec<(f32, f32)> = filas.iter().map(|c| (c.h.max(0.75 * t), c.d.max(0.3 * t))).collect();
-        let alto: f32 = medidas.iter().map(|f| f.0 + f.1).sum::<f32>() + entre * medidas.len().saturating_sub(1) as f32;
-        let arriba = alto / 2. + self.eje(e);
-        let mut r = Caja { w: ancho, h: arriba, d: alto - arriba, ..Default::default() };
-        let mut y = -arriba;
-        for (c, (fh, fd)) in filas.into_iter().zip(&medidas) {
+        let rows: Vec<Rect> = v.iter().take(500).map(|f| self.row(f, e)).collect();
+        let left = rows.iter().filter_map(|c| c.marks.first().copied()).fold(0f32, f32::max);
+        let right = rows.iter().filter_map(|c| c.marks.first().map(|m| c.w - m)).fold(0f32, f32::max);
+        let width = rows.iter().map(|c| c.w).fold(left + right, f32::max);
+        let t = self.size(e);
+        let between = 0.25 * t;
+        let sizes: Vec<(f32, f32)> = rows.iter().map(|c| (c.h.max(0.75 * t), c.d.max(0.3 * t))).collect();
+        let height: f32 = sizes.iter().map(|f| f.0 + f.1).sum::<f32>() + between * sizes.len().saturating_sub(1) as f32;
+        let top = height / 2. + self.axis(e);
+        let mut r = Rect { w: width, h: top, d: height - top, ..Default::default() };
+        let mut y = -top;
+        for (c, (fh, fd)) in rows.into_iter().zip(&sizes) {
             y += fh;
-            let x = match c.marcas.first() {
-                Some(m) => izq - m,
-                None => (ancho - c.w) / 2.,
+            let x = match c.marks.first() {
+                Some(m) => left - m,
+                None => (width - c.w) / 2.,
             };
-            r.meter(c, x, y);
-            y += fd + entre;
+            r.put(c, x, y);
+            y += fd + between;
         }
         r
     }
-    fn acento(&mut self, chr: char, base: &Fila, e: Est) -> Caja {
-        let b = self.fila(base, e.apretar());
-        let c = combinante(chr);
-        let g = self.m.glifo(c);
+    fn accent(&mut self, chr: char, base: &Row, e: Est) -> Rect {
+        let b = self.row(base, e.tighten());
+        let c = merger(chr);
+        let g = self.m.glyph(c);
         if g == 0 {
             // Without the accent in the font: a bar, which is the most common.
-            return self.barra(b, true, e);
+            return self.bar(b, true, e);
         }
         let s = self.u(e);
-        let ancho_glifo = {
-            let [x0, _, x1, _] = self.m.caja(g);
+        let glyph_width = {
+            let [x0, _, x1, _] = self.m.bbox(g);
             (x1 - x0) * s
         };
-        let mut a = if b.w > ancho_glifo * 1.4 && !b.simple { self.horizontal(c, b.w, e) } else { self.glifo(g, &c.to_string(), self.tam(e)) };
+        let mut a = if b.w > glyph_width * 1.4 && !b.simple { self.horizontal(c, b.w, e) } else { self.glyph(g, &c.to_string(), self.size(e)) };
         // The accent sits where the font says; otherwise, at the centre.
-        let id = match a.ord.first() {
-            Some(Orden::Texto { forma, .. }) => forma.glifos.first().map_or(g, |x| x.id),
+        let id = match a.cmds.first() {
+            Some(Command::Text { shape, .. }) => shape.glyphs.first().map_or(g, |x| x.id),
             _ => g,
         };
-        let [x0, _, x1, y1] = self.m.caja(id);
-        let punto_a = self.m.acento(id).map_or((x0 + x1) / 2. * s, |v| v * s);
-        let punto_a = if a.ord.len() > 1 { a.w / 2. } else { punto_a };
-        let punto_b = b.acento.unwrap_or(b.w / 2. + if b.simple { b.ic / 2. } else { 0. });
-        let sube = (b.h - self.c(k::ALTO_BASE_ACENTO, e)).max(0.);
-        let alto = if a.ord.len() > 1 { a.h } else { y1 * s };
-        let mut r = Caja { w: b.w, h: b.h.max(sube + alto), d: b.d, ic: b.ic, simple: false, ..Default::default() };
-        for o in &mut a.ord {
-            mover(o, punto_b - punto_a, -sube);
+        let [x0, _, x1, y1] = self.m.bbox(id);
+        let accent_x = self.m.accent(id).map_or((x0 + x1) / 2. * s, |v| v * s);
+        let accent_x = if a.cmds.len() > 1 { a.w / 2. } else { accent_x };
+        let base_accent_x = b.accent.unwrap_or(b.w / 2. + if b.simple { b.ic / 2. } else { 0. });
+        let rise = (b.h - self.c(k::ACCENT_BASE_HEIGHT, e)).max(0.);
+        let height = if a.cmds.len() > 1 { a.h } else { y1 * s };
+        let mut r = Rect { w: b.w, h: b.h.max(rise + height), d: b.d, ic: b.ic, simple: false, ..Default::default() };
+        for o in &mut a.cmds {
+            move_to(o, base_accent_x - accent_x, -rise);
         }
-        r.ord.append(&mut a.ord);
-        r.meter(b, 0., 0.);
+        r.cmds.append(&mut a.cmds);
+        r.put(b, 0., 0.);
         r
     }
-    fn barra(&mut self, b: Caja, arriba: bool, e: Est) -> Caja {
-        let mut c = Caja { w: b.w, h: b.h, d: b.d, ic: b.ic, ..Default::default() };
-        if arriba {
-            let hueco = self.c(k::SOBRE_HUECO, e);
-            let g = self.c(k::SOBRE_RAYA, e).max(0.25);
-            c.ord.push(Orden::Rect { x: 0., y: -(b.h + hueco + g), w: b.w, h: g, color: self.color });
-            c.h = b.h + hueco + g + self.c(k::SOBRE_EXTRA, e);
+    fn bar(&mut self, b: Rect, top: bool, e: Est) -> Rect {
+        let mut c = Rect { w: b.w, h: b.h, d: b.d, ic: b.ic, ..Default::default() };
+        if top {
+            let stub = self.c(k::OVERBAR_GAP, e);
+            let g = self.c(k::OVERBAR_RULE, e).max(0.25);
+            c.cmds.push(Command::Rect { x: 0., y: -(b.h + stub + g), w: b.w, h: g, color: self.color });
+            c.h = b.h + stub + g + self.c(k::OVERBAR_EXTRA, e);
         } else {
-            let hueco = self.c(k::BAJO_HUECO, e);
-            let g = self.c(k::BAJO_RAYA, e).max(0.25);
-            c.ord.push(Orden::Rect { x: 0., y: b.d + hueco, w: b.w, h: g, color: self.color });
-            c.d = b.d + hueco + g + self.c(k::BAJO_EXTRA, e);
+            let stub = self.c(k::UNDERBAR_GAP, e);
+            let g = self.c(k::UNDERBAR_RULE, e).max(0.25);
+            c.cmds.push(Command::Rect { x: 0., y: b.d + stub, w: b.w, h: g, color: self.color });
+            c.d = b.d + stub + g + self.c(k::UNDERBAR_EXTRA, e);
         }
-        c.meter(b, 0., 0.);
+        c.put(b, 0., 0.);
         c
     }
-    fn llave(&mut self, chr: char, arriba: bool, base: &Fila, e: Est) -> Caja {
-        let b = self.fila(base, e);
+    fn brace(&mut self, chr: char, top: bool, base: &Row, e: Est) -> Rect {
+        let b = self.row(base, e);
         let l = self.horizontal(chr, b.w, e);
-        let hueco = self.tam(e) * 0.1;
-        let mut c = Caja { w: b.w.max(l.w), h: b.h, d: b.d, ..Default::default() };
+        let stub = self.size(e) * 0.1;
+        let mut c = Rect { w: b.w.max(l.w), h: b.h, d: b.d, ..Default::default() };
         let (bw, lw) = (b.w, l.w);
         let w = c.w;
-        if arriba {
-            let y = b.h + hueco + l.d;
+        if top {
+            let y = b.h + stub + l.d;
             c.h = y + l.h;
-            c.meter(l, (w - lw) / 2., -y);
+            c.put(l, (w - lw) / 2., -y);
         } else {
-            let y = b.d + hueco + l.h;
+            let y = b.d + stub + l.h;
             c.d = y + l.d;
-            c.meter(l, (w - lw) / 2., y);
+            c.put(l, (w - lw) / 2., y);
         }
-        c.meter(b, (w - bw) / 2., 0.);
+        c.put(b, (w - bw) / 2., 0.);
         c
     }
 }
 
-type Clave = (u64, u32, u32, bool);
-static HECHAS: Mutex<Option<HashMap<Clave, Arc<Dibujada>>>> = Mutex::new(None);
+type Key = (u64, u32, u32, bool);
+static CACHE: Mutex<Option<HashMap<Key, Arc<Drawn>>>> = Mutex::new(None);
 
-/// Lays out an equation with `tam`-point text. The result is cached: it is only redone if it changes.
-pub fn maquetar(ec: &Ecuacion, tam: f32, color: Color, f: &mut Fuentes) -> Arc<Dibujada> {
-    let tam = match ec.medios_puntos {
+/// Lays out an equation with `size`-point text. The result is cached: it is only redone if it changes.
+pub fn layout(ec: &Equation, size: f32, color: Color, f: &mut Fonts) -> Arc<Drawn> {
+    let size = match ec.half_points {
         Some(m) => m as f32 / 2.,
-        None => tam,
+        None => size,
     }
     .clamp(1., 400.);
-    let clave = (ec.clave(), tam.to_bits(), color, ec.bloque);
-    if let Some(d) = HECHAS.lock().ok().and_then(|m| m.as_ref()?.get(&clave).cloned()) {
+    let key = (ec.key(), size.to_bits(), color, ec.block);
+    if let Some(d) = CACHE.lock().ok().and_then(|m| m.as_ref()?.get(&key).cloned()) {
         return d;
     }
-    let m = fuente(f);
-    let mut mq = M { f, m: &m, tam, color, prof: 0 };
-    let e = Est { n: if ec.bloque { Nivel::D } else { Nivel::T }, apretado: false };
-    let c = mq.fila(&ec.raiz, e);
-    let d = Arc::new(Dibujada { ancho: c.w.max(0.), alto: c.h.max(0.), prof: c.d.max(0.), ordenes: c.ord });
-    if let Ok(mut g) = HECHAS.lock() {
+    let m = font(f);
+    let mut mq = M { f, m: &m, size, color, depth: 0 };
+    let e = Est { n: if ec.block { Level::D } else { Level::T }, cramped: false };
+    let c = mq.row(&ec.root, e);
+    let d = Arc::new(Drawn { width: c.w.max(0.), height: c.h.max(0.), depth: c.d.max(0.), commands: c.cmds });
+    if let Ok(mut g) = CACHE.lock() {
         let m = g.get_or_insert_with(HashMap::new);
         if m.len() > 5000 {
             m.clear();
         }
-        m.insert(clave, d.clone());
+        m.insert(key, d.clone());
     }
     d
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    use crate::sintaxis;
+    use crate::syntax;
 
-    fn hacer(s: &str, bloque: bool) -> Arc<Dibujada> {
-        let mut f = Fuentes::default();
-        maquetar(&Ecuacion::nueva(sintaxis::leer(s), bloque), 12., 0, &mut f)
+    fn make(s: &str, block: bool) -> Arc<Drawn> {
+        let mut f = Fonts::default();
+        layout(&Equation::fresh(syntax::read(s), block), 12., 0, &mut f)
     }
     #[test]
-    fn medidas_razonables() {
-        let x = hacer("x", false);
-        assert!(x.ancho > 3. && x.ancho < 12., "{x:?}");
-        let fr = hacer("{a} over {b}", false);
-        assert!(fr.alto > x.alto && fr.prof > x.prof);
+    fn sane_metrics() {
+        let x = make("x", false);
+        assert!(x.width > 3. && x.width < 12., "{x:?}");
+        let fr = make("{a} over {b}", false);
+        assert!(fr.height > x.height && fr.depth > x.depth);
         // In display mode, larger.
-        let fd = hacer("{a} over {b}", true);
-        assert!(fd.alto > fr.alto);
-        let s = hacer("sum from{i=1} to{n} i", true);
-        assert!(s.alto > 15. && s.prof > 8., "{} {}", s.alto, s.prof);
-        let p = hacer("left( {a} over {b} right)", true);
-        assert!(p.alto >= fd.alto, "{} {}", p.alto, fd.alto);
-        let r = hacer("sqrt{x^2 + 1}", false);
-        assert!(r.alto > x.alto);
+        let fd = make("{a} over {b}", true);
+        assert!(fd.height > fr.height);
+        let s = make("sum from{i=1} to{n} i", true);
+        assert!(s.height > 15. && s.depth > 8., "{} {}", s.height, s.depth);
+        let p = make("left( {a} over {b} right)", true);
+        assert!(p.height >= fd.height, "{} {}", p.height, fd.height);
+        let r = make("sqrt{x^2 + 1}", false);
+        assert!(r.height > x.height);
         // Space around the equals sign.
-        let a = hacer("a=b", false);
-        let b = hacer("ab", false);
-        assert!(a.ancho > b.ancho + 3.);
+        let a = make("a=b", false);
+        let b = make("ab", false);
+        assert!(a.width > b.width + 3.);
     }
     #[test]
-    fn todo_lo_que_se_lee_se_dibuja() {
+    fn everything_read_is_drawn() {
         for s in [
             "matrix{a # b ## c # d}",
             "stack{x &= 1 # y + 2 &= 3}",
@@ -1033,25 +1033,25 @@ mod pruebas {
             "\"texto\" bold x font sans y setR phantom{q}",
             "sin x + cos(x) + func max {a, b}",
         ] {
-            let d = hacer(s, true);
-            assert!(d.ancho > 0. && !d.ordenes.is_empty(), "{s}");
-            assert!(d.ordenes.iter().all(|o| match o {
-                Orden::Texto { x, y, .. } => x.is_finite() && y.is_finite(),
-                Orden::Rect { x, y, w, h, .. } => x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite(),
+            let d = make(s, true);
+            assert!(d.width > 0. && !d.commands.is_empty(), "{s}");
+            assert!(d.commands.iter().all(|o| match o {
+                Command::Text { x, y, .. } => x.is_finite() && y.is_finite(),
+                Command::Rect { x, y, w, h, .. } => x.is_finite() && y.is_finite() && w.is_finite() && h.is_finite(),
                 _ => true,
             }), "{s}");
         }
     }
     #[test]
-    fn la_cache_devuelve_lo_mismo() {
-        let a = hacer("x^2 + y^2", false);
-        let b = hacer("x^2 + y^2", false);
+    fn cache_returns_the_same() {
+        let a = make("x^2 + y^2", false);
+        let b = make("x^2 + y^2", false);
         assert!(Arc::ptr_eq(&a, &b));
     }
     #[test]
-    fn crece_lo_que_hace_falta() {
+    fn grows_as_needed() {
         // A parenthesis around a tall matrix is assembled from parts.
-        let d = hacer("left( matrix{1 ## 2 ## 3 ## 4 ## 5 ## 6} right)", true);
-        assert!(d.alto + d.prof > 60., "{} {}", d.alto, d.prof);
+        let d = make("left( matrix{1 ## 2 ## 3 ## 4 ## 5 ## 6} right)", true);
+        assert!(d.height + d.depth > 60., "{} {}", d.height, d.depth);
     }
 }

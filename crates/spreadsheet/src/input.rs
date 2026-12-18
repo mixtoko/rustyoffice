@@ -1,25 +1,25 @@
 //! What a person types into a cell, according to the locale:
 //! `1.234,5` and `31/12/2026` in es-ES, `1,234.5` and `12/31/2026` in en-US.
-use ooxml::formato::serie;
-use ooxml::regional::{actual, Convenciones};
+use ooxml::format::series;
+use ooxml::regional::{current, Conventions};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub enum Clase {
-    Numero,
+pub enum Class {
+    Number,
     /// With its number of decimals.
-    Porcentaje(u8),
+    Percent(u8),
     /// Decimals and the symbol typed.
-    Moneda(u8, char),
-    Miles(u8),
-    Fecha,
+    Currency(u8, char),
+    Thousands(u8),
+    Date,
     /// Day and month, without a year.
-    DiaMes,
-    MesAnio,
-    Hora(bool),
-    FechaHora,
+    DayMonth,
+    MonthYear,
+    Hour(bool),
+    DateTime,
 }
 
-fn decimal(t: &str, cv: &Convenciones) -> Option<(f64, bool, u8)> {
+fn decimal(t: &str, cv: &Conventions) -> Option<(f64, bool, u8)> {
     let (neg, t) = match t.strip_prefix(['-', '+']) {
         Some(r) => (t.starts_with('-'), r.trim_start()),
         None => (false, t),
@@ -28,45 +28,45 @@ fn decimal(t: &str, cv: &Convenciones) -> Option<(f64, bool, u8)> {
         Some(i) => (&t[..i], Some(&t[i + 1..])),
         None => (t, None),
     };
-    let (ent, dec) = m.split_once(cv.decimal).unwrap_or((m, ""));
-    if ent.is_empty() && dec.is_empty() || !dec.bytes().all(|b| b.is_ascii_digit()) {
+    let (int_part, dec) = m.split_once(cv.decimal).unwrap_or((m, ""));
+    if int_part.is_empty() && dec.is_empty() || !dec.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let miles = ent.contains(cv.miles);
-    let ent = if miles {
-        let g: Vec<&str> = ent.split(cv.miles).collect();
+    let thousands = int_part.contains(cv.thousands);
+    let int_part = if thousands {
+        let g: Vec<&str> = int_part.split(cv.thousands).collect();
         if g[0].is_empty() || g[0].len() > 3 || g[1..].iter().any(|x| x.len() != 3) {
             return None;
         }
         g.concat()
     } else {
-        ent.into()
+        int_part.into()
     };
-    if !ent.bytes().all(|b| b.is_ascii_digit()) {
+    if !int_part.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let e: i32 = match e {
         Some(e) => {
             let d = e.strip_prefix(['+', '-']).unwrap_or(e);
-            if miles || d.is_empty() || d.len() > 3 || !d.bytes().all(|b| b.is_ascii_digit()) {
+            if thousands || d.is_empty() || d.len() > 3 || !d.bytes().all(|b| b.is_ascii_digit()) {
                 return None;
             }
             e.parse().ok()?
         }
         None => 0,
     };
-    let v: f64 = format!("{}.{}e{e}", if ent.is_empty() { "0" } else { &ent }, if dec.is_empty() { "0" } else { dec }).parse().ok()?;
-    v.is_finite().then_some((if neg { -v } else { v }, miles, dec.len().min(9) as u8))
+    let v: f64 = format!("{}.{}e{e}", if int_part.is_empty() { "0" } else { &int_part }, if dec.is_empty() { "0" } else { dec }).parse().ok()?;
+    v.is_finite().then_some((if neg { -v } else { v }, thousands, dec.len().min(9) as u8))
 }
 
-fn mes(t: &str, cv: &Convenciones) -> Option<u32> {
+fn month(t: &str, cv: &Conventions) -> Option<u32> {
     let t = t.trim_end_matches(['.', ',']).to_lowercase();
-    if t == "set" && !cv.ingles {
+    if t == "set" && !cv.english {
         return Some(9);
     }
-    cv.meses.iter().map(|m| m.to_lowercase()).position(|m| m == t || t.chars().count() >= 3 && t.chars().count() <= 4 && m.starts_with(&t)).map(|i| i as u32 + 1)
+    cv.months.iter().map(|m| m.to_lowercase()).position(|m| m == t || t.chars().count() >= 3 && t.chars().count() <= 4 && m.starts_with(&t)).map(|i| i as u32 + 1)
 }
-fn anio(t: &str) -> Option<i64> {
+fn year(t: &str) -> Option<i64> {
     let n: i64 = t.parse().ok()?;
     match t.len() {
         1 | 2 => Some(if n < 30 { 2000 + n } else { 1900 + n }),
@@ -74,39 +74,39 @@ fn anio(t: &str) -> Option<i64> {
         _ => None,
     }
 }
-fn fecha(t: &str, hoy: f64, f1904: bool, cv: &Convenciones) -> Option<(f64, Clase)> {
+fn date(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option<(f64, Class)> {
     let t = t.trim();
     let sep = ['/', '-'].into_iter().find(|s| t.contains(*s)).or_else(|| t.contains(' ').then_some(' '))?;
     let p: Vec<&str> = t.split(sep).map(|x| x.trim().trim_end_matches(',')).filter(|x| *x != "de" && !x.is_empty()).collect();
     let num = |t: &str| (t.len() <= 2 && !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())).then(|| t.parse::<u32>().ok()).flatten();
-    let m = |t: &str| num(t).filter(|n| (1..=12).contains(n)).or_else(|| mes(t, cv));
+    let m = |t: &str| num(t).filter(|n| (1..=12).contains(n)).or_else(|| month(t, cv));
     // With numbers only the locale says which is the day; a month name says it itself.
-    let dia_primero = |a: &str, b: &str| if mes(a, cv).is_some() { false } else if mes(b, cv).is_some() { true } else { cv.dia_primero };
+    let day_first = |a: &str, b: &str| if month(a, cv).is_some() { false } else if month(b, cv).is_some() { true } else { cv.day_first };
     match p[..] {
-        [y, b, c] if y.len() == 4 && sep == '-' => Some((serie(anio(y)?, num(b)?, num(c)?, f1904)?, Clase::Fecha)),
-        [d, b, y] if dia_primero(d, b) => Some((serie(anio(y)?, m(b)?, num(d)?, f1904)?, Clase::Fecha)),
-        [b, d, y] => Some((serie(anio(y)?, m(b)?, num(d)?, f1904)?, Clase::Fecha)),
+        [y, b, c] if y.len() == 4 && sep == '-' => Some((series(year(y)?, num(b)?, num(c)?, f1904)?, Class::Date)),
+        [d, b, y] if day_first(d, b) => Some((series(year(y)?, m(b)?, num(d)?, f1904)?, Class::Date)),
+        [b, d, y] => Some((series(year(y)?, m(b)?, num(d)?, f1904)?, Class::Date)),
         // «3/4» is a date; «3 4» is not.
-        [a, b] if sep != ' ' || mes(b, cv).is_some() || mes(a, cv).is_some() => {
-            let (dd, mm) = if dia_primero(a, b) { (a, b) } else { (b, a) };
+        [a, b] if sep != ' ' || month(b, cv).is_some() || month(a, cv).is_some() => {
+            let (dd, mm) = if day_first(a, b) { (a, b) } else { (b, a) };
             if let (Some(d), Some(me)) = (num(dd), m(mm)) {
-                let y = ooxml::formato::fecha(hoy as i64, f1904).0;
-                if let Some(s) = serie(y, me, d, f1904) {
-                    return Some((s, Clase::DiaMes));
+                let y = ooxml::format::date(today as i64, f1904).0;
+                if let Some(s) = series(y, me, d, f1904) {
+                    return Some((s, Class::DayMonth));
                 }
             }
             // Month and year: «ene-2025», «Jan 2025».
             let (me, y) = if a.len() == 4 { (b, a) } else { (a, b) };
             (y.len() == 4).then_some(())?;
-            Some((serie(anio(y)?, m(me)?, 1, f1904)?, Clase::MesAnio))
+            Some((series(year(y)?, m(me)?, 1, f1904)?, Class::MonthYear))
         }
         _ => None,
     }
 }
-fn hora(t: &str) -> Option<(f64, bool)> {
+fn time(t: &str) -> Option<(f64, bool)> {
     let t = t.trim();
     // «2:30 PM», «2:30pm».
-    let (t, tarde) = match t.len().checked_sub(2).and_then(|i| t.get(i..)).map(str::to_ascii_lowercase).as_deref() {
+    let (t, late) = match t.len().checked_sub(2).and_then(|i| t.get(i..)).map(str::to_ascii_lowercase).as_deref() {
         Some("am") => (t[..t.len() - 2].trim_end(), Some(false)),
         Some("pm") => (t[..t.len() - 2].trim_end(), Some(true)),
         _ => (t, None),
@@ -119,7 +119,7 @@ fn hora(t: &str) -> Option<(f64, bool)> {
     if n[1] >= 60. || n.get(2).is_some_and(|s| *s >= 60.) {
         return None;
     }
-    let h = match tarde {
+    let h = match late {
         Some(_) if !(1. ..=12.).contains(&n[0]) => return None,
         Some(pm) => n[0] % 12. + if pm { 12. } else { 0. },
         None => n[0],
@@ -128,63 +128,63 @@ fn hora(t: &str) -> Option<(f64, bool)> {
 }
 
 /// Number that the text represents, and how to show it, according to the locale.
-pub fn numero(t: &str, hoy: f64, f1904: bool) -> Option<(f64, Clase)> {
-    numero_con(t, hoy, f1904, actual())
+pub fn number(t: &str, today: f64, f1904: bool) -> Option<(f64, Class)> {
+    number_with(t, today, f1904, current())
 }
-/// [`numero`] with those conventions.
-pub fn numero_con(t: &str, hoy: f64, f1904: bool, cv: &Convenciones) -> Option<(f64, Clase)> {
+/// [`number`] with those conventions.
+pub fn number_with(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option<(f64, Class)> {
     let t = t.trim();
     if t.is_empty() || t.len() > 60 || !t.bytes().any(|b| b.is_ascii_digit()) {
         return None;
     }
     if let Some(r) = t.strip_prefix('(').and_then(|r| r.strip_suffix(')')) {
-        return numero_con(r, hoy, f1904, cv).filter(|x| x.0 >= 0. && !matches!(x.1, Clase::Fecha)).map(|x| (-x.0, x.1));
+        return number_with(r, today, f1904, cv).filter(|x| x.0 >= 0. && !matches!(x.1, Class::Date)).map(|x| (-x.0, x.1));
     }
     if let Some(r) = t.strip_suffix('%') {
         let (v, _, d) = decimal(r.trim_end(), cv)?;
-        return Some((v / 100., Clase::Porcentaje(d)));
+        return Some((v / 100., Class::Percent(d)));
     }
     // The locale's currency, and the euro and the dollar anywhere: «5 €», «$1,200», «-$3», «$-3».
-    for s in [cv.moneda.chars().next().unwrap_or('€'), '€', '$'] {
+    for s in [cv.currency.chars().next().unwrap_or('€'), '€', '$'] {
         let (neg, r) = match t.strip_prefix('-') {
             Some(r) if r.trim_start().starts_with(s) => (true, r.trim_start()),
             _ => (false, t),
         };
         if let Some(r) = r.strip_suffix(s).or(r.strip_prefix(s)) {
             let (v, _, d) = decimal(r.trim(), cv)?;
-            return Some((if neg { -v } else { v }, Clase::Moneda(if d > 0 { 2 } else { 0 }, s)));
+            return Some((if neg { -v } else { v }, Class::Currency(if d > 0 { 2 } else { 0 }, s)));
         }
     }
-    if let Some((v, miles, d)) = decimal(t, cv) {
-        return Some((v, if miles { Clase::Miles(if d > 0 { 2 } else { 0 }) } else { Clase::Numero }));
+    if let Some((v, thousands, d)) = decimal(t, cv) {
+        return Some((v, if thousands { Class::Thousands(if d > 0 { 2 } else { 0 }) } else { Class::Number }));
     }
-    if let Some((v, s)) = hora(t) {
-        return Some((v, Clase::Hora(s)));
+    if let Some((v, s)) = time(t) {
+        return Some((v, Class::Hour(s)));
     }
     // The time goes last: «1/1/2025 12:00», «Jan 1, 2025 2:30 PM».
-    let mut cortes = t.rmatch_indices(' ').map(|(i, _)| i);
+    let mut cuts = t.rmatch_indices(' ').map(|(i, _)| i);
     for _ in 0..2 {
-        let Some(i) = cortes.next() else { break };
-        if let (Some((d, _)), Some((h, _))) = (fecha(&t[..i], hoy, f1904, cv), hora(&t[i + 1..]).filter(|h| h.0 < 1.)) {
-            return Some((d + h, Clase::FechaHora));
+        let Some(i) = cuts.next() else { break };
+        if let (Some((d, _)), Some((h, _))) = (date(&t[..i], today, f1904, cv), time(&t[i + 1..]).filter(|h| h.0 < 1.)) {
+            return Some((d + h, Class::DateTime));
         }
     }
-    fecha(t, hoy, f1904, cv)
+    date(t, today, f1904, cv)
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
     fn lee() {
-        use Clase::*;
-        let n = |t: &str| numero(t, 46000., false);
-        assert_eq!(n("1.234,50"), Some((1234.5, Miles(2))));
-        assert_eq!((n("-3,5"), n("1e3"), n("12,5 %")), (Some((-3.5, Numero)), Some((1000., Numero)), Some((0.125, Porcentaje(1)))));
-        assert_eq!((n("5 €"), n("(3)")), (Some((5., Moneda(0, '€'))), Some((-3., Numero))));
-        assert_eq!((n("31/12/2025"), n("2025-12-31"), n("31 de diciembre de 2025")), (Some((46022., Fecha)), Some((46022., Fecha)), Some((46022., Fecha))));
-        assert_eq!((n("1/2"), n("ene-2025")), (Some((45689., DiaMes)), Some((45658., MesAnio))));
-        assert_eq!((n("10:30"), n("1/1/2025 12:00")), (Some((0.4375, Hora(false))), Some((45658.5, FechaHora))));
+        use Class::*;
+        let n = |t: &str| number(t, 46000., false);
+        assert_eq!(n("1.234,50"), Some((1234.5, Thousands(2))));
+        assert_eq!((n("-3,5"), n("1e3"), n("12,5 %")), (Some((-3.5, Number)), Some((1000., Number)), Some((0.125, Percent(1)))));
+        assert_eq!((n("5 €"), n("(3)")), (Some((5., Currency(0, '€'))), Some((-3., Number))));
+        assert_eq!((n("31/12/2025"), n("2025-12-31"), n("31 de diciembre de 2025")), (Some((46022., Date)), Some((46022., Date)), Some((46022., Date))));
+        assert_eq!((n("1/2"), n("ene-2025")), (Some((45689., DayMonth)), Some((45658., MonthYear))));
+        assert_eq!((n("10:30"), n("1/1/2025 12:00")), (Some((0.4375, Hour(false))), Some((45658.5, DateTime))));
         for t in ["1.5", "12.34,5", "31/2/2025", "a1", "3 4", "1,2,3", "nan", "10:75", "1-2-3-4", "", "%", "2.2024x"] {
             assert_eq!(n(t), None, "{t}");
         }
