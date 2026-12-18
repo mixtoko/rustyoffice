@@ -1,5 +1,6 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
 mod activar;
+mod ajustes;
 mod apoyo;
 mod arrastre;
 mod portapapeles;
@@ -10,7 +11,9 @@ mod instancia;
 mod interfaz;
 mod lanzador;
 mod libreoffice;
+mod plantillas;
 mod recientes;
+mod recuperacion;
 mod reparto;
 mod texto;
 mod ventana;
@@ -125,6 +128,8 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
             rustywriter, rustycalc, rustyimpress o rustyoffice, en vez del
             nombre del programa
   --nuevo   empieza con un documento en blanco
+  --plantillas
+            empieza con la galería de plantillas
   --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
             [--guion PASOS] [--aviso]
@@ -142,7 +147,8 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
 /// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`; `s:x,y` es clic con Mayús
-/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús).
+/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús). `o:plantillas`, `o:preferencias` or
+/// `o:guardar-plantilla` open the common dialogs.
 fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
@@ -162,6 +168,9 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                 }
             }
             ("r", Some((x, y))) => app.pulsar_derecho(x, y),
+            ("o", _) => {
+                app.orden(v);
+            }
             ("s", Some((x, y))) => {
                 app.mover(x, y);
                 app.pulsar(x, y, Mods { mayus: true, ..n }, 1);
@@ -295,6 +304,9 @@ fn captura(a: &[String]) -> Result<(), String> {
     }
     let mut app = App::nueva(em, oscuro);
     app.suite.componente = c;
+    if a.iter().any(|x| x == "--recuperar") {
+        app.iniciar_recuperacion();
+    }
     match archivo.as_str() {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
@@ -366,11 +378,13 @@ fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result
     let mut c = Componente::de_programa(programa);
     let aqui = std::env::current_dir().unwrap_or_default();
     let (mut v, mut nuevo, mut opciones) = (vec![], false, true);
+    let mut plantillas = false;
     let mut a = a.into_iter();
     while let Some(s) = a.next() {
         match s.to_str().filter(|_| opciones) {
             Some("--") => opciones = false,
             Some("--nuevo") => nuevo = true,
+            Some("--plantillas") => plantillas = true,
             Some("--componente") => {
                 let n = a.next().unwrap_or_default();
                 c = Componente::de_id(&n.to_string_lossy()).ok_or(format!("no hay ningún componente {}", n.to_string_lossy()))?;
@@ -396,11 +410,14 @@ fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result
     }
     let dados = !v.is_empty();
     let mut v = reparto::quedarse(c, v);
-    if dados && v.is_empty() && !nuevo {
+    if dados && v.is_empty() && !nuevo && !plantillas {
         return Ok(());
     }
     if nuevo {
         v.push(reparto::NUEVO.into());
+    }
+    if plantillas {
+        v.push(reparto::PLANTILLAS.into());
     }
     let papel = instancia::ruta(c).map_or(instancia::Papel::Suelta, |r| instancia::papel(&r, &v));
     let socket = principal(&papel, c);

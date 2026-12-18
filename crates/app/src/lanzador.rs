@@ -17,6 +17,7 @@ const TAM: f32 = 14.;
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Boton {
     Nuevo(Componente),
+    Plantillas,
     Abrir,
     Fila(usize),
     Quitar(usize),
@@ -106,6 +107,8 @@ impl Lanzador {
             }
             Boton::Nuevo(c) => self.entregar(vec![(c, vec![reparto::NUEVO.into()])]),
             Boton::Abrir => Some(Orden2::Dialogo),
+            // The gallery has a tab per component: it opens in a RustyWriter window.
+            Boton::Plantillas => self.entregar(vec![(Componente::Folio, vec![reparto::PLANTILLAS.into()])]),
             Boton::Donar => self.donar.map(|u| Orden2::Fuera(u.into())),
             Boton::Aviso(p) => {
                 self.aviso = false;
@@ -193,7 +196,7 @@ impl Lanzador {
         icono(o, Componente::Oficina, 22., 18., 30.);
         self.rotulo(o, Componente::Oficina.nombre(), 62., 33., 22., t.texto, true);
         let mut y = 74.;
-        let botones: Vec<(Boton, &str, &str)> = EDITORES.iter().map(|c| (Boton::Nuevo(*c), c.ficha().nuevo, "")).chain([(Boton::Abrir, "Abrir…", "Ctrl+O")]).collect();
+        let botones: Vec<(Boton, &str, &str)> = EDITORES.iter().map(|c| (Boton::Nuevo(*c), c.ficha().nuevo, "")).chain([(Boton::Plantillas, "Desde plantilla…", ""), (Boton::Abrir, "Abrir…", "Ctrl+O")]).collect();
         for (b, s, atajo) in botones {
             if b == Boton::Abrir {
                 o.push(Orden::Rect { x: 20., y: y + 6., w: PANEL - 40., h: 1., color: t.linea });
@@ -205,6 +208,7 @@ impl Lanzador {
             }
             match b {
                 Boton::Nuevo(k) => icono(o, k, 22., y + 9., 24.),
+                Boton::Plantillas => icono(o, Componente::Oficina, 22., y + 9., 24.),
                 _ => carpeta(o, 22., y + 9., 24., t.tenue),
             }
             let apagado = matches!(b, Boton::Nuevo(k) if !k.ficha().crea);
@@ -567,6 +571,10 @@ mod pruebas {
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
         assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Proyector, vec![PathBuf::from(reparto::NUEVO)])));
+        let (x, y) = centro(&l, Boton::Plantillas);
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
+        assert_eq!(l.con_testigo(), Some(Orden2::Salir));
+        assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Folio, vec![PathBuf::from(reparto::PLANTILLAS)])));
         let (x, y) = centro(&l, Boton::Abrir);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Dialogo));
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));

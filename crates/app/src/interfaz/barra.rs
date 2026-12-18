@@ -294,10 +294,14 @@ impl App {
         let v = match a {
             Accion::MenuArchivo => {
                 let mut v = self.opciones_nuevo();
+                v.insert(1, op("Nuevo desde plantilla…", "", Accion::Comun(super::comun::Op::Plantillas)));
                 if self.es_presentacion() {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
+                }
+                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
+                    v.push(op("Guardar como plantilla…", "", Accion::Comun(super::comun::Op::GuardarPlantilla)));
                 }
                 if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
                     v.extend([op("Configurar página…", "", Accion::MenuPagina), op("Encabezado…", "", Accion::AbrirZona(false)), op("Pie y número de página…", "", Accion::AbrirZona(true)), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
