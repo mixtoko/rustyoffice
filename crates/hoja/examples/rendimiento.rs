@@ -37,6 +37,10 @@ fn libro() -> Vec<u8> {
 
 fn main() {
     let b = libro();
+    // `rendimiento ARCHIVO.xlsx` guarda además el libro, para medir la aplicación con él.
+    if let Some(r) = std::env::args().nth(1) {
+        std::fs::write(&r, &b).unwrap();
+    }
     let mut l = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let todas: Vec<_> = (0..FILAS).flat_map(|f| (5..15).map(move |c| (0, f, c))).collect();
     // Una vez para calentar; luego la buena.
