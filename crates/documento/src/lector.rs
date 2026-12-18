@@ -566,7 +566,7 @@ impl Lec<'_> {
             None => vec![],
         };
         // Las formas que no son un rectángulo ni una elipse llevan su contorno aparte.
-        if crate::geometria::conocida(geo) {
+        if !matches!(geo, "rect" | "ellipse" | "") {
             let caja = Dibujo::Caja { bloques, fondo: None, borde: None, margen, vertical: vertical_caja(cuerpo), elipse: false };
             return Dibujo::Figura { geometria: geo.into(), fondo, borde: color.map(|c| (grosor, c)), dentro: Some(Box::new(caja)) };
         }

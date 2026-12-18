@@ -386,18 +386,28 @@ impl<'a> Motor<'a> {
                 }
             }
             Dibujo::Figura { geometria, fondo, borde, dentro } => {
-                let p = documento::geometria::contorno(geometria, w, h);
-                if let Some(c) = fondo {
-                    r.ord.push(Orden::Poligono { puntos: p.clone(), color: *c });
+                let v = dibujo::geometria::prefijada(geometria, &|_| None, w, h).or_else(|| dibujo::geometria::prefijada("rect", &|_| None, w, h)).unwrap_or_default();
+                let figuras: Vec<dibujo::Figura> = v
+                    .into_iter()
+                    .map(|t| dibujo::Figura {
+                        relleno: fondo.filter(|_| t.relleno).map(|c| dibujo::Pintura::Liso(c, 1.)),
+                        trazo: borde.filter(|_| t.linea).map(|(g, c)| dibujo::Trazo { grosor: g, color: c, alfa: 1., patron: Patron::Continuo }),
+                        contornos: t.contornos,
+                    })
+                    .collect();
+                // Fill first, then what goes inside, then the outline on top.
+                for f in &figuras {
+                    if f.relleno.is_some() {
+                        r.ord.push(Orden::Figura(dibujo::Figura { trazo: None, ..f.clone() }.into()));
+                    }
                 }
                 if let Some(d) = dentro {
                     let q = self.objeto(d, w, h);
                     r.meter(q, 0., 0.);
                 }
-                if let Some((g, c)) = borde {
-                    for k in 0..p.len() {
-                        let (a, b) = (p[k], p[(k + 1) % p.len()]);
-                        r.ord.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: *g, color: *c, patron: Patron::Continuo });
+                for f in figuras {
+                    if f.trazo.is_some() {
+                        r.ord.push(Orden::Figura(dibujo::Figura { relleno: None, ..f }.into()));
                     }
                 }
             }
