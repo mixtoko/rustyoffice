@@ -2,6 +2,10 @@
 mod archivo;
 mod ayuda;
 mod barra;
+mod comun;
+mod galeria;
+mod preferencias;
+mod recuperar;
 mod compaginar;
 mod dialogo;
 mod esquema;
@@ -68,6 +72,8 @@ pub enum Evento {
     Activar(String),
     /// Diccionario cargado o sugerencias listas.
     Ortografia,
+    /// Time for the recovery copy (or autosave).
+    Recuperar,
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -302,6 +308,8 @@ enum Accion {
     MenuRecientes(bool),
     Reciente(u8),
     Orto(ortografia::Oo),
+    /// Preferences, recovery and templates.
+    Comun(comun::Op),
     Ayuda(ayuda::Ay),
     /// Menú Datos de Ábaco y sus paneles.
     Datos(datos::Acc),
@@ -316,6 +324,7 @@ enum Cual {
     Reemplazo,
     NombreHoja,
     Filtro,
+    Comun,
     Combinar,
     /// Fields of the print dialog.
     Impresion(u8),
@@ -403,6 +412,7 @@ pub struct App {
     aviso: bool,
     donar: Option<&'static str>,
     orto: ortografia::Ortografia,
+    comun: comun::Comun,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -581,6 +591,7 @@ impl App {
             aviso: crate::apoyo::aviso_al_empezar(),
             donar: crate::apoyo::enlace(crate::apoyo::DONAR),
             orto,
+            comun: Default::default(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -601,6 +612,9 @@ impl App {
     pub fn abrir(&mut self, ruta: PathBuf) {
         if self.desviar(&ruta) || self.abrir_csv(&ruta) {
             return;
+        }
+        if crate::plantillas::es_plantilla(&ruta) {
+            return self.desde_plantilla(&ruta);
         }
         let ruta = std::path::absolute(&ruta).unwrap_or(ruta);
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
@@ -704,6 +718,7 @@ impl App {
             return;
         }
         let p = self.pestanas.remove(i);
+        self.olvidar_copia(p.id);
         p.cerrada.store(true, Relaxed);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
@@ -818,6 +833,7 @@ impl App {
             Evento::Imprenta(a) => self.aviso_imprimir(a),
             Evento::Existen(_) | Evento::Activar(_) => {}
             Evento::Ortografia => self.ortografia_lista(),
+            Evento::Recuperar => self.recuperacion_tick(),
         }
         None
     }
@@ -919,6 +935,7 @@ impl App {
         self.pintar_dialogo_folio(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
         self.pintar_dialogo(&mut o, aw, ah, t);
+        self.pintar_comun(&mut o, aw, ah, t);
         self.pintar_imprimir(&mut o, aw, ah, t);
         self.pintar_datos(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
@@ -1010,6 +1027,7 @@ impl App {
         let mut x = 6.;
         x += self.boton(o, "Archivo ▾", x, y, h, Accion::MenuArchivo, t) + 2.;
         x += self.boton(o, "Abrir", x, y, h, Accion::Abrir, t) + 2.;
+        x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
@@ -1022,9 +1040,6 @@ impl App {
             if otra {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
-                if !laminas && !matches!(self.vista(), Some(Vista::Hoja(_))) {
-                    x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
-                }
             }
             if es_hoja {
                 x += self.boton(o, "Datos ▾", x, y, h, Accion::Dialogo(dialogo::Act::MenuDatos), t) + 2.;
@@ -1566,6 +1581,7 @@ impl App {
             Accion::CerrarBusqueda => self.cerrar_busqueda(),
             Accion::Barra(_) | Accion::Campo(_) => {}
             Accion::Orto(o) => return self.orden_orto(o),
+            Accion::Comun(o) => return self.hacer_comun(o),
             Accion::Ayuda(a) => return self.orden_ayuda(a),
             Accion::Completar(i) => {
                 if let Some(f) = self.sugeridas().get(i as usize).cloned() {
@@ -1655,6 +1671,7 @@ impl App {
             Cual::Ecuacion => self.ecuacion.as_mut().map(|p| &mut p.campo),
             Cual::Datos(i) => self.campo_datos(i),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
+            Cual::Comun => self.campo_comun(),
             Cual::Folio(i) => self.campo_folio(i),
             Cual::Notas => self.laminas()?.notas_campo.as_mut(),
             Cual::Dialogo(i) => self.dialogo.as_mut().map(|d| d.campos.entry(i).or_default()),
@@ -2001,7 +2018,7 @@ impl App {
         if self.imp.dialogo.is_some() {
             return self.rueda_imprimir(dy);
         }
-        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.ecuacion.is_some() || self.folio.dialogo.is_some() {
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.ecuacion.is_some() || self.folio.dialogo.is_some() || self.rueda_comun(dy) {
             return;
         }
         if self.datos.abierto() {
@@ -2042,7 +2059,9 @@ impl App {
         if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) || self.pegar_combinar(s) {
             return;
         }
-        if let Some(p) = &mut self.ecuacion {
+        if let Some(c) = self.campo_comun() {
+            c.insertar(&linea());
+        } else if let Some(p) = &mut self.ecuacion {
             p.campo.insertar(&linea());
         } else if self.dialogo.is_some() {
             self.pegar_dialogo(s);
@@ -2096,6 +2115,9 @@ impl App {
         }
         if self.imp.dialogo.is_some() {
             return self.tecla_imprimir(k, m, texto);
+        }
+        if let Some(r) = self.tecla_comun(k, m, texto) {
+            return r;
         }
         if self.dialogo.is_some() {
             return self.tecla_dialogo(k, m, texto);

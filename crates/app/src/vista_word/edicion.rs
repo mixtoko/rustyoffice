@@ -61,6 +61,15 @@ impl VistaWord {
             e.ed.marcar_guardado()
         }
     }
+    /// Estado del documento, para saber si ha cambiado desde la última copia.
+    pub fn version(&self) -> Option<u64> {
+        self.edita.as_ref().map(|e| e.ed.version())
+    }
+    pub fn sin_guardar(&mut self) {
+        if let Some(e) = &mut self.edita {
+            e.ed.sin_guardar()
+        }
+    }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
         self.edita.as_mut().ok_or("sin cambios")?.ed.bytes()
     }
