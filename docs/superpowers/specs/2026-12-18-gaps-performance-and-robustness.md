@@ -98,7 +98,17 @@ code pages outside the section.
   the fake `lp` added two per run).
 - `recent::tests::several_at_once` lost writes when eight threads synced to a busy disk for
   longer than the 0.5 s lock wait; tests now wait longer (the app keeps 0.5 s).
-- Fuzzing of the newest readers of untrusted input: see `docs/fuzzing.md`.
+- The app tests also wrote outside the temporary folder: an empty `copy-*` folder per test
+  process in `~/.cache/rustyoffice/pdf` (447 there by the end of the day, from every agent)
+  and clips in `$XDG_RUNTIME_DIR/rustyoffice-media`. Under `cfg(test)` both go to testdir's
+  shared folder. The app removes the old ones itself after a day.
+- Fuzzing of the newest readers of untrusted input (`crates/fuzz`, `docs/fuzzing.md`): six
+  targets, 20 to 60 minutes each, 23 bugs fixed with a regression test each (overflows on
+  absurd ids, coordinates and dates; ZIP and `.doc` sizes that allocated hundreds of MB from a
+  1 KB file; huge names and texts that took seconds to minutes in fontconfig, the number
+  format parser and the header layout). Left as they are: encryption work factors up to the
+  spec's limit (seconds per password by design), headers drawn again on each of 20,000 pages
+  (15 s, 3.6 GB; needs cached headers) and 650 MB peak for a 4 MB SVG.
 
 ## Remaining gaps
 
