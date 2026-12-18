@@ -264,3 +264,87 @@ fn objetos(e: &Editor) -> Vec<Arc<Objeto>> {
     }
     v
 }
+
+fn tabla_xml(filas: &[&[&str]]) -> String {
+    let n = filas[0].len();
+    let mut s = format!("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/></w:tblPr><w:tblGrid>{}</w:tblGrid>", "<w:gridCol w:w=\"2000\"/>".repeat(n));
+    for f in filas {
+        s.push_str("<w:tr>");
+        for c in *f {
+            s.push_str(&format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr><w:p><w:r><w:t>{c}</w:t></w:r></w:p></w:tc>"));
+        }
+        s.push_str("</w:tr>");
+    }
+    s + "</w:tbl>"
+}
+/// Texts of the table, row by row.
+fn rejilla(e: &Editor) -> Vec<Vec<String>> {
+    let mut v = vec![];
+    for s in &e.doc.secciones {
+        for b in &s.bloques {
+            if let Bloque::Tabla(t) = b {
+                for f in &t.filas {
+                    v.push(f.celdas.iter().map(|c| c.bloques.iter().map(|b| if let Bloque::Parrafo(p) = b { p.texto() } else { String::new() }).collect::<Vec<_>>().join("/")).collect());
+                }
+            }
+        }
+    }
+    v
+}
+
+#[test]
+fn tablas_antes_combinar_y_dividir() {
+    let mut e = con(&format!("{}{}", tabla_xml(&[&["a", "b"], &["c", "d"]]), p("fin")));
+    let c = en(&e, 3, 0);
+    e.tabla_antes(c, false).unwrap();
+    assert_eq!(rejilla(&e), [["a", "b"], ["", ""], ["c", "d"]]);
+    let c = en(&e, 0, 0);
+    e.tabla_antes(c, true).unwrap();
+    assert_eq!(rejilla(&e)[0], ["", "a", "b"]);
+    // a and b in one cell.
+    let (a, b) = (en(&e, 1, 0), en(&e, 2, 0));
+    e.combinar_celdas((a, b)).unwrap();
+    assert_eq!(rejilla(&e)[0], ["", "a/b"]);
+    assert_eq!(e.doc.secciones[0].bloques.iter().find_map(|b| if let Bloque::Tabla(t) = b { Some(t.filas[0].celdas[1].columnas) } else { None }), Some(2));
+    let a = en(&e, 1, 0);
+    e.dividir_celda(a).unwrap();
+    assert_eq!(rejilla(&e)[0], ["", "a/b", ""]);
+    // Down a column: the empty cell of the middle row and c.
+    let (x, y) = (en(&e, 5, 0), en(&e, 8, 0));
+    assert_eq!(e.parrafo(y.p).unwrap().texto(), "c");
+    e.combinar_celdas((x, y)).unwrap();
+    assert_eq!(rejilla(&e)[1][1], "/c");
+    assert!(e.combinar_celdas((en(&e, 0, 0), en(&e, 9, 0))).is_err(), "not a row or a column");
+    let (r, _) = releido(&mut e, "word/document.xml");
+    assert_eq!(rejilla(&r), rejilla(&e));
+    while e.deshacer(false).is_some() {}
+    assert_eq!(rejilla(&e), [["a", "b"], ["c", "d"]]);
+}
+
+#[test]
+fn tablas_propiedades_ordenar_y_convertir() {
+    let mut e = con(&format!("{}{}", tabla_xml(&[&["Nombre", "Edad"], &["Luis", "30"], &["Ana", "4"], &["Eva", "12"]]), p("fin")));
+    let c = en(&e, 1, 0);
+    e.ordenar_tabla(c, 1, false, true).unwrap();
+    assert_eq!(rejilla(&e).iter().map(|f| f[0].as_str()).collect::<Vec<_>>(), ["Nombre", "Ana", "Eva", "Luis"]);
+    e.ordenar_tabla(c, 0, true, true).unwrap();
+    assert_eq!(rejilla(&e).iter().map(|f| f[0].as_str()).collect::<Vec<_>>(), ["Nombre", "Luis", "Eva", "Ana"]);
+    let (a, b) = (en(&e, 0, 0), en(&e, 1, 0));
+    let p = PropCeldas { sombreado: Some(Some(0xFFE699)), vertical: Some(Vertical::Centro), bordes: Some(BordesCelda::Exterior), cabecera: Some(true), no_partir: Some(true) };
+    e.propiedades_celdas((a, b), &p).unwrap();
+    let t = e.doc.secciones[0].bloques.iter().find_map(|b| if let Bloque::Tabla(t) = b { Some(t.clone()) } else { None }).unwrap();
+    assert_eq!((t.filas[0].celdas[0].fondo, t.filas[0].celdas[1].vertical), (Some(0xFFE699), Vertical::Centro));
+    assert!(t.filas[0].cabecera);
+    let (r, x) = releido(&mut e, "word/document.xml");
+    assert!(x.contains("w:tblHeader") && x.contains("w:cantSplit") && x.contains("w:vAlign"));
+    assert_eq!(rejilla(&r), rejilla(&e));
+    // Table to text and back.
+    let c = en(&e, 0, 0);
+    e.tabla_a_texto(c).unwrap();
+    assert_eq!(textos(&e)[..2], ["Nombre\tEdad", "Luis\t30"]);
+    let (a, b) = (en(&e, 0, 0), en(&e, 3, 0));
+    e.texto_a_tabla((a, b)).unwrap();
+    assert_eq!(rejilla(&e), [["Nombre", "Edad"], ["Luis", "30"], ["Eva", "12"], ["Ana", "4"]]);
+    let (r, _) = releido(&mut e, "word/document.xml");
+    assert_eq!(rejilla(&r), rejilla(&e));
+}
