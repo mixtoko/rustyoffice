@@ -233,6 +233,8 @@ struct Hoja {
     filtradas: bool,
     /// Posición vertical (en puntos) del inicio de cada tramo de filas, para anclar imágenes.
     alturas: Vec<(u32, f64)>,
+    /// Rows and columns that start a page by hand (`fo:break-before="page"`).
+    saltos: (Vec<u32>, Vec<u32>),
 }
 
 /// Atributos de una celda, con cadenas que se reutilizan.
@@ -1177,8 +1179,11 @@ impl Ods {
             return;
         }
         let fin = ini.saturating_add(rep).min(MAX_COLS);
-        let ancho = estilo
-            .and_then(|e| self.estilo("table-column", &e).and_then(|n| n.hijo("table-column-properties")).and_then(|p| p.atr("column-width")).and_then(puntos));
+        let props = estilo.as_ref().and_then(|e| self.estilo("table-column", e)).and_then(|n| n.hijo("table-column-properties"));
+        if props.is_some_and(|p| p.atr("break-before") == Some("page")) && h.saltos.1.len() < 2000 {
+            h.saltos.1.extend((ini.max(1)..fin).take(2000));
+        }
+        let ancho = props.and_then(|p| p.atr("column-width")).and_then(puntos);
         let xf = defecto.map_or(0, |d| self.xf(&d));
         h.cols.push(Col { ini, fin, ancho, oculta, xf });
     }
@@ -1203,6 +1208,10 @@ impl Ods {
         if let Some(p) = estilo.and_then(|e| self.estilo("table-row", &e)).and_then(|n| n.hijo("table-row-properties")) {
             fmt.alto = p.atr("row-height").and_then(puntos).filter(|a| *a >= 0. && *a < 1600.);
             fmt.fijo = p.atr("use-optimal-row-height") == Some("false");
+            if p.atr("break-before") == Some("page") && h.saltos.0.len() < 2000 {
+                let rep = rep.min(MAX_FILAS.saturating_sub(st.fila));
+                h.saltos.0.extend((st.fila.max(1)..st.fila + rep).take(2000));
+            }
         }
         let defecto_alto = self.tamano_defecto.max(1.) * 1.28;
         if !fmt.fijo && fmt.alto.is_some_and(|a| (a - defecto_alto).abs() < 0.6) {
@@ -2155,6 +2164,16 @@ impl Ods {
                 o.push_str(&format!("<oddFooter>{}</oddFooter>", escapado(&p.pie)));
             }
             o.push_str("</headerFooter>");
+        }
+        for (n, v, max) in [("rowBreaks", &h.saltos.0, MAX_COLS - 1), ("colBreaks", &h.saltos.1, MAX_FILAS - 1)] {
+            if !v.is_empty() {
+                let v = &v[..v.len().min(1026)];
+                o.push_str(&format!("<{n} count=\"{0}\" manualBreakCount=\"{0}\">", v.len()));
+                for i in v {
+                    o.push_str(&format!("<brk id=\"{i}\" max=\"{max}\" man=\"1\"/>"));
+                }
+                o.push_str(&format!("</{n}>"));
+            }
         }
         o
     }

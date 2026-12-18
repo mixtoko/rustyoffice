@@ -515,7 +515,7 @@ impl Lectura<'_> {
                                 (h.impresion.cabecera, h.impresion.pie) = (t("oddHeader"), t("oddFooter"));
                             }
                             b"rowBreaks" | b"colBreaks" => {
-                                let v = n.todos("brk").filter(|b| b.atr("man") == Some("1")).filter_map(|b| b.num("id")).take(5000).collect();
+                                let v = n.todos("brk").filter(|b| matches!(b.atr("man"), Some("1" | "true"))).filter_map(|b| b.num("id")).take(5000).collect();
                                 *(if nombre == b"rowBreaks" { &mut h.impresion.saltos.0 } else { &mut h.impresion.saltos.1 }) = v;
                             }
                             b"sheetProtection" => {

@@ -671,3 +671,26 @@ fn filtros_con_condiciones() {
     assert_eq!(m.hojas[0].filtro, antes);
     assert_eq!(vistas(&m), [3]);
 }
+
+#[test]
+fn saltos_de_pagina() {
+    let mut q = hoja::nuevo::plantilla("H");
+    let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+    let mut e = hoja::edicion::Editor::de_paquete(q).unwrap();
+    e.escribir(&mut l, 0, (0..30).map(|f| (f, 0, f.to_string())).collect()).unwrap();
+    e.ancho(&mut l, 0, 2, 2, 120.).unwrap();
+    // A row with data, an empty one past the data, and two columns.
+    for (filas, n) in [(true, 10), (true, 40), (false, 2), (false, 5)] {
+        e.salto_pagina(&mut l, 0, filas, n, true).unwrap();
+    }
+    e.titulos_impresion(&mut l, 0, Some((0, 0)), Some((0, 1))).unwrap();
+    let o = de_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let c = String::from_utf8(Paquete::de_bytes(o.bytes.clone()).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(c.contains("fo:break-before=\"page\""), "{c}");
+    let m = libro(&a_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(m.hojas[0].impresion.saltos, (vec![10, 40], vec![2, 5]));
+    assert_eq!((m.zona_impresa(0).1, m.columnas_impresas(0)), (Some((0, 0)), Some((0, 1))));
+    assert!((m.hojas[0].ancho.tam(2) - 120.).abs() < 2.);
+    assert_eq!(ver(&m, 0, "A30"), "29");
+}
