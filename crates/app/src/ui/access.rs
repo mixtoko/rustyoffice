@@ -219,10 +219,12 @@ pub(crate) fn simple_target(r: &ActionRequest) -> Option<(f32, f32)> {
 fn ignored(a: Action) -> bool {
     matches!(a, Action::Bar(_) | Action::CloseMenu) || format!("{a:?}").contains("Nothing")
 }
-/// What a button is called when it has no text: its tooltip, or what it does.
-fn unnamed(a: Action) -> &'static str {
+/// What a button is called: its tooltip, or what it does when it shows only a symbol.
+fn tooltip(a: Action) -> &'static str {
     match a {
         Action::Impress(op) => super::impress::op_help(op),
+        Action::NewSheet => "Insertar hoja",
+        Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Rect" => "Cuadro de nombre",
         Action::Close(_) => "Cerrar",
         Action::CloseSearch => "Cerrar la búsqueda",
         Action::Next(1) => "Siguiente",
@@ -232,9 +234,24 @@ fn unnamed(a: Action) -> &'static str {
         Action::Fit => "Ajustar a la ventana",
         Action::ScrollSheetTabs(d) if d < 0 => "Hojas anteriores",
         Action::ScrollSheetTabs(_) => "Hojas siguientes",
-        Action::Color(_, None) => "Automático",
         a => super::bar::help(a),
     }
+}
+/// A text that says nothing by itself: «+», «%», «N», «,0−».
+fn symbolic(s: &str) -> bool {
+    s.chars().count() <= 1 || !s.chars().any(char::is_alphabetic) && !s.chars().all(|c| c.is_ascii_digit())
+}
+/// The text left of a control on its row, or just above it: what names it.
+fn label_for(notes: &Notes, texts: &[usize], r: Rect) -> Option<usize> {
+    let left = texts.iter().copied().filter(|&t| {
+        let d = notes.texts[t].rect;
+        let y = d[1] + d[3] / 2.;
+        y >= r[1] && y <= r[1] + r[3] && d[0] + d[2] <= r[0] + 2. && d[0] + d[2] > r[0] - 260.
+    }).max_by(|p, q| (notes.texts[*p].rect[0]).total_cmp(&notes.texts[*q].rect[0]));
+    left.or_else(|| texts.iter().copied().filter(|&t| {
+        let d = notes.texts[t].rect;
+        d[1] + d[3] <= r[1] + 2. && d[1] + d[3] > r[1] - 30. && d[0] < r[0] + r[2] && d[0] + d[2] > r[0]
+    }).last())
 }
 /// Buttons that stay pressed while what they do is on.
 fn toggles(a: Action) -> bool {
@@ -445,9 +462,13 @@ impl App {
                         n.set_role(Role::CheckBox);
                         n.set_toggled(Toggled::from(c.value != 0));
                     }
-                    (dialog::Ctl::Combo, _) => {
-                        n.set_role(Role::ComboBox);
-                        n.set_has_popup(HasPopup::Listbox);
+                    (dialog::Ctl::Combo | dialog::Ctl::Color, _) => {
+                        n.set_role(if c.kind == dialog::Ctl::Combo { Role::ComboBox } else { Role::Button });
+                        n.set_has_popup(if c.kind == dialog::Ctl::Combo { HasPopup::Listbox } else { HasPopup::Dialog });
+                        if let Some(t) = label_for(notes, &l.texts, r) {
+                            let current = n.label().unwrap_or_default().to_string();
+                            n.set_label(if current.is_empty() { plain(&notes.texts[t].s) } else { format!("{}: {current}", plain(&notes.texts[t].s)) });
+                        }
                     }
                     (dialog::Ctl::List, Action::Dialog(dialog::Act::Choose(_, o))) => {
                         n.set_role(Role::ListBoxOption);
@@ -605,8 +626,15 @@ impl App {
             let (x, y) = centre(notes.texts[t].rect);
             crate::inside(r, x, y)
         }).collect();
-        let name = plain(&inner.iter().map(|&t| notes.texts[t].s.as_str()).collect::<Vec<_>>().join(" "));
-        let name = if name.is_empty() { plain(crate::lang::tr(unnamed(a))) } else { name };
+        let text = plain(&inner.iter().map(|&t| notes.texts[t].s.as_str()).collect::<Vec<_>>().join(" "));
+        let tip = plain(crate::lang::tr(tooltip(a)));
+        // The tooltip says what it is; a text that is not a symbol says what it holds (the
+        // font, the size, the cell in the Name Box).
+        let name = match (tip.is_empty(), text.is_empty() || symbolic(&text) || text == tip) {
+            (true, _) => text,
+            (false, true) => tip,
+            (false, false) => format!("{tip}: {text}"),
+        };
         let name = match a {
             Action::Color(_, Some(k)) | Action::Dialog(dialog::Act::Color(_, Some(k))) => format!("#{k:06X}"),
             Action::Table(f, c) => format!("{f} × {c}"),
@@ -676,30 +704,21 @@ impl App {
         } else {
             (field.text.clone(), field.cur, field.anchor)
         };
-        // Its name: the text just left of it on the same row, or just above it.
-        let left = texts.iter().copied().filter(|&t| {
-            let d = notes.texts[t].rect;
-            let y = d[1] + d[3] / 2.;
-            y >= r[1] && y <= r[1] + r[3] && d[0] + d[2] <= r[0] + 2. && d[0] + d[2] > r[0] - 260.
-        }).max_by(|p, q| (notes.texts[*p].rect[0]).total_cmp(&notes.texts[*q].rect[0]));
-        let above = || texts.iter().copied().filter(|&t| {
-            let d = notes.texts[t].rect;
-            d[1] + d[3] <= r[1] + 2. && d[1] + d[3] > r[1] - 30. && d[0] < r[0] + r[2] && d[0] + d[2] > r[0]
-        }).last();
-        let name = left.or_else(above).map(|t| plain(&notes.texts[t].s)).filter(|s| !s.is_empty()).unwrap_or_else(|| {
-            crate::lang::tr(match f {
-                FieldId::Search => "Buscar",
-                FieldId::ReplaceField => "Reemplazar por",
-                FieldId::Formula => "Barra de fórmulas",
-                FieldId::Cell => "Celda",
-                FieldId::Rect => "Cuadro de nombre",
-                FieldId::SheetName => "Nombre de la hoja",
-                FieldId::Notes => "Notas",
-                FieldId::Equation => "Ecuación",
-                _ => "Campo de texto",
-            })
-            .to_string()
-        });
+        // Its name: fixed for the window's own fields; in dialogs, the text left of it on the
+        // same row, or just above it.
+        let fixed = match f {
+            FieldId::Search => "Buscar",
+            FieldId::ReplaceField => "Reemplazar por",
+            FieldId::Formula => "Barra de fórmulas",
+            FieldId::Cell => "Celda",
+            FieldId::Rect => "Cuadro de nombre",
+            FieldId::SheetName => "Nombre de la hoja",
+            FieldId::Notes => "Notas",
+            FieldId::Equation => "Ecuación",
+            _ => "",
+        };
+        let near = || label_for(notes, texts, r).map(|t| plain(&notes.texts[t].s)).filter(|s| !s.is_empty());
+        let name = if fixed.is_empty() { near().unwrap_or_else(|| crate::lang::tr("Campo de texto").to_string()) } else { crate::lang::tr(fixed).to_string() };
         let role = if password {
             Role::PasswordInput
         } else if f == FieldId::Search {
