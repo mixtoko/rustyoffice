@@ -80,7 +80,7 @@ fn libreoffice_opens_what_we_encrypt() {
         jobs.push(format!(r#"{{"in":"{p}","out":"{p}.txt","filter":"{filter}","load":"clave ñ"}}"#));
         jobs.push(format!(r#"{{"in":"{p}","out":"{p}.bad","filter":"{filter}","load":"wrong"}}"#));
     }
-    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../herramientas/lo_password.py");
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/lo_password.py");
     let out = std::process::Command::new("timeout")
         .args(["300", "python3", script, &dir.join("profile").display().to_string(), &format!("[{}]", jobs.join(","))])
         .output()
