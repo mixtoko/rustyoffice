@@ -214,9 +214,10 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
                     Some(d) if d < 700 => "fast",
                     _ => "medium",
                 };
-                let _ = write!(dp, " presentation:transition-speed=\"{vel}\" smil:type=\"{tipo}\" smil:subtype=\"{sub}\"{}", if reves { " smil:direction=\"reverse\"" } else { "" });
+                let sub = if sub.is_empty() { String::new() } else { format!(" smil:subtype=\"{sub}\"") };
+                let _ = write!(dp, " presentation:transition-speed=\"{vel}\" smil:type=\"{tipo}\"{sub}{}", if reves { " smil:direction=\"reverse\"" } else { "" });
                 let dur = t.dur_ms.unwrap_or(750) as f64 / 1000.;
-                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{tipo}\" smil:subtype=\"{sub}\"{}/></anim:par>", if reves { " smil:direction=\"reverse\"" } else { "" });
+                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{tipo}\"{sub}{}/></anim:par>", if reves { " smil:direction=\"reverse\"" } else { "" });
             }
         }
         if !dibujo {

@@ -1168,7 +1168,7 @@ impl App {
 }
 
 fn tipo_de(k: u8) -> Tipo {
-    [Tipo::Ninguna, Tipo::Desvanecer, Tipo::Empujar, Tipo::Barrido, Tipo::Cubrir][k as usize % 5]
+    TIPOS[k as usize % TIPOS.len()].0
 }
 
 #[cfg(test)]
