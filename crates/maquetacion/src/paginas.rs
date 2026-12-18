@@ -90,6 +90,8 @@ pub(crate) struct Motor<'a> {
     /// Al recomponer: qué sección y bloque cambian, y los hitos de antes.
     busca: Option<((usize, usize), Vec<Hito>)>,
     hallado: Option<usize>,
+    /// Stops the body once this many pages are open (a quick look at a few pages).
+    hasta: usize,
 }
 
 /// Cajas respecto a las que se colocan los objetos flotantes.
@@ -144,6 +146,7 @@ impl<'a> Motor<'a> {
             hitos: None,
             busca: None,
             hallado: None,
+            hasta: MAX_PAGINAS,
         }
     }
 
@@ -797,7 +800,7 @@ impl<'a> Motor<'a> {
             _ => None,
         };
         for (i, x) in b.iter().enumerate().skip(desde) {
-            if self.pags.len() >= MAX_PAGINAS || apunta && self.apuntar(i) {
+            if self.pags.len() >= self.hasta || apunta && self.apuntar(i) {
                 return;
             }
             match x {
@@ -922,6 +925,37 @@ impl<'a> Motor<'a> {
             hitos.extend(viejos.into_iter().skip(j));
         }
         true
+    }
+
+    /// Lays out only `n` pages from page `desde`, starting at the closest earlier milestone.
+    /// They are an approximation (numbers and fields that count pages may be off), to show
+    /// the visible pages at once while the whole document is laid out elsewhere.
+    pub fn vistazo(mut self, desde: usize, n: usize, hitos: &[Hito]) -> Option<(usize, Vec<Pagina>)> {
+        let h = hitos.iter().rfind(|h| h.pags <= desde + 1)?.clone();
+        let sec = h.sec;
+        let s = self.doc.secciones.get(sec)?;
+        let base = h.pags - 1;
+        self.pags = vec![Pag::default(); base];
+        self.pags.push(h.pag);
+        self.sec = sec;
+        (self.y, self.y_max, self.techo, self.suelo, self.col, self.vacia) = (h.y, h.y_max, h.techo, h.suelo, h.col, h.vacia);
+        self.num_pagina = numero(self.pag().num, &s.num_formato);
+        self.alto_zona(false);
+        self.alto_zona(true);
+        self.en_cuerpo = true;
+        // One more page, so that the last one shown is complete.
+        self.hasta = (desde + n + 1).min(MAX_PAGINAS);
+        self.cuerpo_desde(&s.bloques, h.bloque.min(s.bloques.len()), false);
+        for i in sec + 1..self.doc.secciones.len() {
+            if self.pags.len() >= self.hasta {
+                break;
+            }
+            self.seccion(i);
+        }
+        self.total = self.total.max(self.pags.len());
+        let fin = self.pags.len().min(desde + n).max(desde);
+        let v: Vec<Pag> = self.pags.drain(desde.min(self.pags.len())..fin.min(self.pags.len())).collect();
+        Some((desde, v.into_iter().map(|p| self.cerrar(p, true)).collect()))
     }
 
     pub fn todo(self, avance: &mut dyn FnMut(Vec<Pagina>)) -> (Vec<Pagina>, bool) {
