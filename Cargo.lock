@@ -54,22 +54,22 @@ dependencies = [
 name = "app"
 version = "0.1.0"
 dependencies = [
- "binario",
- "busqueda",
- "dibujo",
- "documento",
- "hoja",
+ "binary",
+ "document",
  "image",
+ "layout",
  "libc",
- "maquetacion",
  "odf",
  "ooxml",
- "ortografia",
  "pdf",
- "presentacion",
+ "presentation",
+ "render",
  "rfd",
+ "search",
  "smithay-clipboard",
  "softbuffer",
+ "spellcheck",
+ "spreadsheet",
  "sys-locale",
  "wayland-backend",
  "wayland-client",
@@ -96,17 +96,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
-name = "binario"
+name = "binary"
 version = "0.1.0"
 dependencies = [
- "dibujo",
- "documento",
- "hoja",
+ "document",
  "image",
- "maquetacion",
+ "layout",
  "odf",
  "ooxml",
- "presentacion",
+ "presentation",
+ "render",
+ "spreadsheet",
  "zip",
 ]
 
@@ -145,10 +145,6 @@ name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
-
-[[package]]
-name = "busqueda"
-version = "0.1.0"
 
 [[package]]
 name = "bytemuck"
@@ -351,17 +347,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
-name = "dibujo"
-version = "0.1.0"
-dependencies = [
- "fontconfig",
- "image",
- "memmap2",
- "ooxml",
- "swash",
-]
-
-[[package]]
 name = "dispatch"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -389,12 +374,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "documento"
+name = "document"
 version = "0.1.0"
 dependencies = [
- "busqueda",
- "ecuaciones",
+ "equations",
  "ooxml",
+ "search",
  "zip",
 ]
 
@@ -457,12 +442,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edf234dd1594d6dd434a8fb8cada51ddbbc593e40e4a01556a0b31c62da2775b"
 
 [[package]]
-name = "ecuaciones"
+name = "equations"
 version = "0.1.0"
 dependencies = [
- "dibujo",
  "image",
  "ooxml",
+ "render",
  "swash",
 ]
 
@@ -652,15 +637,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 
 [[package]]
-name = "hoja"
-version = "0.1.0"
-dependencies = [
- "busqueda",
- "ooxml",
- "zip",
-]
-
-[[package]]
 name = "image"
 version = "0.25.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -778,6 +754,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "layout"
+version = "0.1.0"
+dependencies = [
+ "document",
+ "image",
+ "render",
+ "spellcheck",
+]
+
+[[package]]
 name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -828,16 +814,6 @@ name = "log"
 version = "0.4.35"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
-
-[[package]]
-name = "maquetacion"
-version = "0.1.0"
-dependencies = [
- "dibujo",
- "documento",
- "image",
- "ortografia",
-]
 
 [[package]]
 name = "memchr"
@@ -1254,13 +1230,13 @@ dependencies = [
 name = "odf"
 version = "0.1.0"
 dependencies = [
- "dibujo",
- "documento",
- "ecuaciones",
- "hoja",
+ "document",
+ "equations",
  "memchr",
  "ooxml",
- "presentacion",
+ "presentation",
+ "render",
+ "spreadsheet",
  "zip",
 ]
 
@@ -1291,22 +1267,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "ortografia"
-version = "0.1.0"
-dependencies = [
- "spellbook",
-]
-
-[[package]]
 name = "pdf"
 version = "0.1.0"
 dependencies = [
- "dibujo",
- "documento",
+ "document",
  "flate2",
  "image",
- "maquetacion",
+ "layout",
  "ooxml",
+ "render",
  "swash",
 ]
 
@@ -1388,14 +1357,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
 
 [[package]]
-name = "presentacion"
+name = "presentation"
 version = "0.1.0"
 dependencies = [
- "busqueda",
- "dibujo",
- "documento",
- "maquetacion",
+ "document",
+ "layout",
  "ooxml",
+ "render",
+ "search",
 ]
 
 [[package]]
@@ -1500,6 +1469,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "render"
+version = "0.1.0"
+dependencies = [
+ "fontconfig",
+ "image",
+ "memmap2",
+ "ooxml",
+ "swash",
+]
+
+[[package]]
 name = "rfd"
 version = "0.18.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1570,6 +1550,10 @@ name = "scoped-tls"
 version = "1.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e1cf6437eb19a8f4a6cc0f7dca544973b0b78843adbfeb3683d1a94a0024a294"
+
+[[package]]
+name = "search"
+version = "0.1.0"
 
 [[package]]
 name = "semver"
@@ -1770,6 +1754,22 @@ checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
 dependencies = [
  "foldhash",
  "hashbrown",
+]
+
+[[package]]
+name = "spellcheck"
+version = "0.1.0"
+dependencies = [
+ "spellbook",
+]
+
+[[package]]
+name = "spreadsheet"
+version = "0.1.0"
+dependencies = [
+ "ooxml",
+ "search",
+ "zip",
 ]
 
 [[package]]

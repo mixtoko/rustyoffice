@@ -3,288 +3,288 @@
 //! The Name Box shows the address of the selection, or its name if it has one. Typing a
 //! reference or a name there goes to it; typing a new name defines it for the selection.
 use super::*;
-use ::hoja::nombres;
+use ::spreadsheet::names;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(in super::super) enum Hace {
+pub(in super::super) enum Cmd {
     /// Click on the box: start typing in it.
-    Caja,
+    Rect,
     /// The arrow: the list of names.
     Menu,
     /// Go to a name of that list.
-    Ir(u16),
+    GoTo(u16),
 }
 /// Names compared with the selection on every frame, at most.
-const MAX_COMPARAR: usize = 200;
-const ANCHO_CAJA: f32 = 126.;
+const MAX_COMPARE: usize = 200;
+const BOX_WIDTH: f32 = 126.;
 
-const NOMBRE: u8 = 1;
+const NAME: u8 = 1;
 const REF: u8 = 2;
-const AMBITO: u8 = 3;
-const LISTA: u8 = 10;
-const ANADIR: u8 = 20;
-const CAMBIAR: u8 = 21;
-const QUITAR: u8 = 22;
+const SCOPE: u8 = 3;
+const LIST: u8 = 10;
+const ADD: u8 = 20;
+const CHANGE: u8 = 21;
+const REMOVE: u8 = 22;
 
 impl App {
-    pub(in super::super) fn hacer_nombre(&mut self, a: Hace) {
+    pub(in super::super) fn name_op(&mut self, a: Cmd) {
         match a {
-            Hace::Caja => {
-                if !self.confirmar_celda(0, 0) {
+            Cmd::Rect => {
+                if !self.confirm_cell(0, 0) {
                     return;
                 }
-                let t = self.texto_caja().unwrap_or_default();
-                let mut c = Campo::nuevo(&t);
-                c.todo();
-                self.datos.caja = Some(c);
-                self.foco = Some(Cual::Caja);
+                let t = self.box_text().unwrap_or_default();
+                let mut c = TextField::new(&t);
+                c.all();
+                self.data.bbox = Some(c);
+                self.focus = Some(FieldId::Rect);
             }
-            Hace::Menu => {
-                let Some(v) = self.vista_hoja() else { return };
-                let lista: Vec<String> = nombres::visibles(&v.libro).iter().filter(|n| nombres::rango_de(&v.libro, &n.formula, n.hoja.unwrap_or(v.idx)).is_some()).map(|n| n.nombre.clone()).take(60).collect();
-                let mut o: Vec<barra::Opcion> = lista.into_iter().enumerate().map(|(i, n)| op(n, "", Accion::Dialogo(Act::Nombre(Hace::Ir(i as u16))))).collect();
+            Cmd::Menu => {
+                let Some(v) = self.sheet_view() else { return };
+                let list: Vec<String> = names::visible(&v.workbook).iter().filter(|n| names::range_of(&v.workbook, &n.formula, n.sheet.unwrap_or(v.idx)).is_some()).map(|n| n.name.clone()).take(60).collect();
+                let mut o: Vec<bar::Choice> = list.into_iter().enumerate().map(|(i, n)| op(n, "", Action::Dialog(Act::Name(Cmd::GoTo(i as u16))))).collect();
                 if o.is_empty() {
-                    o.push(op("(no hay nombres)", "", Accion::Cancelado));
+                    o.push(op("(no hay nombres)", "", Action::Cancelled));
                 }
-                o.extend([raya(), op("Gestionar nombres…", "Ctrl+F3", Accion::Dialogo(Act::Abrir(Abre::Nombres)))]);
-                let y = ALTO_PEST + ALTO_BARRA + barra::ALTO_FORMATO + ALTO_FORMULA;
-                self.abrir_menu(0., y, o);
+                o.extend([rule(), op("Gestionar nombres…", "Ctrl+F3", Action::Dialog(Act::Open(Open::Names)))]);
+                let y = TAB_HEIGHT + BAR_HEIGHT + bar::FORMAT_BAR_HEIGHT + FORMULA_HEIGHT;
+                self.open_menu(0., y, o);
             }
-            Hace::Ir(i) => {
-                let Some(v) = self.vista_hoja() else { return };
-                let n = nombres::visibles(&v.libro).iter().filter(|n| nombres::rango_de(&v.libro, &n.formula, n.hoja.unwrap_or(v.idx)).is_some()).nth(i as usize).map(|n| n.nombre.clone());
+            Cmd::GoTo(i) => {
+                let Some(v) = self.sheet_view() else { return };
+                let n = names::visible(&v.workbook).iter().filter(|n| names::range_of(&v.workbook, &n.formula, n.sheet.unwrap_or(v.idx)).is_some()).nth(i as usize).map(|n| n.name.clone());
                 if let Some(n) = n {
-                    let r = self.ir_o_definir(&n);
-                    self.anotar(r.unwrap_or_else(|e| e));
+                    let r = self.go_or_define(&n);
+                    self.notify(r.unwrap_or_else(|e| e));
                 }
             }
         }
     }
     /// The address of the selection, or the name that stands for exactly it.
-    fn texto_caja(&self) -> Option<String> {
-        let Some(Vista::Hoja(v)) = self.vista() else { return None };
-        let (r, _) = v.seleccion()?;
-        let l = &v.libro;
-        if l.nombres.len() <= MAX_COMPARAR {
+    fn box_text(&self) -> Option<String> {
+        let Some(View::Sheet(v)) = self.view() else { return None };
+        let (r, _) = v.selection()?;
+        let l = &v.workbook;
+        if l.names.len() <= MAX_COMPARE {
             // Cheap enough for every frame: no sorting, no name lookups.
-            let propio = |n: &&::hoja::Nombre| !n.nombre.starts_with('_') && n.hoja.is_none_or(|h| h == v.idx);
-            if let Some(n) = l.nombres.iter().filter(propio).find(|n| nombres::rango_de_referencia(l, &n.formula, v.idx) == Some((v.idx, r))) {
-                return Some(n.nombre.clone());
+            let own = |n: &&::spreadsheet::Name| !n.name.starts_with('_') && n.sheet.is_none_or(|h| h == v.idx);
+            if let Some(n) = l.names.iter().filter(own).find(|n| names::range_of_ref(l, &n.formula, v.idx) == Some((v.idx, r))) {
+                return Some(n.name.clone());
             }
         }
         None
     }
-    /// Paints the Name Box: the field while typing, otherwise `celda` or the name.
-    pub(in super::super) fn pintar_caja(&mut self, o: &mut Vec<Orden>, celda: &str, y: f32, t: &Tema) {
-        if self.datos.caja.is_some() && self.foco != Some(Cual::Caja) {
-            self.datos.caja = None;
+    /// Paints the Name Box: the field while typing, otherwise `cell` or the name.
+    pub(in super::super) fn paint_box(&mut self, o: &mut Vec<Command>, cell: &str, y: f32, t: &Theme) {
+        if self.data.bbox.is_some() && self.focus != Some(FieldId::Rect) {
+            self.data.bbox = None;
         }
-        let h = ALTO_FORMULA;
-        let flecha_x = ANCHO_CAJA - 18.;
-        match self.datos.caja.clone() {
+        let h = FORMULA_HEIGHT;
+        let arrow_x = BOX_WIDTH - 18.;
+        match self.data.bbox.clone() {
             Some(c) => {
-                let caja = [4., y + 2., flecha_x - 6., h - 4.];
-                o.push(Orden::Rect { x: caja[0], y: caja[1], w: caja[2], h: caja[3], color: t.campo });
-                o.extend(dibujo::marco(caja[0], caja[1], caja[2], caja[3], 1., t.acento));
-                let cara = self.fuentes.buscar("Carlito", false, false);
-                let e = self.pintar_campo(o, &c, [caja[0] + 4., caja[1], caja[2] - 8., caja[3]], &cara, TAM, t.texto, t);
-                self.escritos.push((Cual::Caja, e));
-                self.zonas.push((caja, Accion::Campo(Cual::Caja)));
+                let bbox = [4., y + 2., arrow_x - 6., h - 4.];
+                o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
+                o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., t.accent));
+                let face = self.fonts.find("Carlito", false, false);
+                let e = self.paint_field(o, &c, [bbox[0] + 4., bbox[1], bbox[2] - 8., bbox[3]], &face, SIZE, t.text, t);
+                self.drawn_fields.push((FieldId::Rect, e));
+                self.areas.push((bbox, Action::TextField(FieldId::Rect)));
             }
             None => {
-                let s = self.texto_caja().unwrap_or_else(|| celda.to_string());
-                self.recortado_crudo(o, &s, 10., y + h / 2., flecha_x - 14., TAM, t.texto);
-                self.zonas.push(([0., y, flecha_x, h], Accion::Dialogo(Act::Nombre(Hace::Caja))));
+                let s = self.box_text().unwrap_or_else(|| cell.to_string());
+                self.raw_clipped(o, &s, 10., y + h / 2., arrow_x - 14., SIZE, t.text);
+                self.areas.push(([0., y, arrow_x, h], Action::Dialog(Act::Name(Cmd::Rect))));
             }
         }
-        flecha(o, flecha_x + 6., y + h / 2., t.tenue);
-        self.zonas.push(([flecha_x, y, 18., h], Accion::Dialogo(Act::Nombre(Hace::Menu))));
+        arrow(o, arrow_x + 6., y + h / 2., t.muted);
+        self.areas.push(([arrow_x, y, 18., h], Action::Dialog(Act::Name(Cmd::Menu))));
     }
     /// Keys while the Name Box has the focus; `None` if it does not.
     /// Also Ctrl+F3, which opens Manage Names.
-    pub(in super::super) fn tecla_caja(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
-        if self.foco != Some(Cual::Caja) {
-            if k == Tecla::F3 && m.ctrl && self.dialogo.is_none() && matches!(self.vista(), Some(Vista::Hoja(_))) {
-                self.abrir_nombres();
+    pub(in super::super) fn box_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
+        if self.focus != Some(FieldId::Rect) {
+            if k == Key::F3 && m.ctrl && self.dialog.is_none() && matches!(self.view(), Some(View::Sheet(_))) {
+                self.open_names();
                 return Some(None);
             }
             return None;
         }
-        let c = self.datos.caja.as_mut()?;
+        let c = self.data.bbox.as_mut()?;
         match k {
-            Tecla::Intro => {
-                let t = c.texto.clone();
-                self.datos.caja = None;
-                self.foco = None;
-                match self.ir_o_definir(&t) {
-                    Ok(s) if !s.is_empty() => self.anotar(s),
+            Key::Enter => {
+                let t = c.text.clone();
+                self.data.bbox = None;
+                self.focus = None;
+                match self.go_or_define(&t) {
+                    Ok(s) if !s.is_empty() => self.notify(s),
                     Ok(_) => {}
-                    Err(e) => self.anotar(e),
+                    Err(e) => self.notify(e),
                 }
             }
-            Tecla::Esc | Tecla::Tab => {
-                self.datos.caja = None;
-                self.foco = None;
+            Key::Esc | Key::Tab => {
+                self.data.bbox = None;
+                self.focus = None;
             }
-            Tecla::Letra('v') if m.ctrl => return Some(Some(Orden2::Pegar)),
-            Tecla::Letra('c') if m.ctrl => return Some(Some(Orden2::Copiar(c.elegido().to_string()))),
+            Key::Char('v') if m.ctrl => return Some(Some(WindowCommand::Paste)),
+            Key::Char('c') if m.ctrl => return Some(Some(WindowCommand::Copy(c.selected().to_string()))),
             _ => {
-                c.tecla(k, m, texto);
+                c.key(k, m, text);
             }
         }
         Some(None)
     }
-    pub(in super::super) fn pegar_caja(&mut self, s: &str) -> bool {
-        match (self.foco, &mut self.datos.caja) {
-            (Some(Cual::Caja), Some(c)) => {
-                c.insertar(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(255).collect::<String>());
+    pub(in super::super) fn paste_box(&mut self, s: &str) -> bool {
+        match (self.focus, &mut self.data.bbox) {
+            (Some(FieldId::Rect), Some(c)) => {
+                c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(255).collect::<String>());
                 true
             }
             _ => false,
         }
     }
     /// Goes to a name or reference; a new valid name is defined for the selection.
-    fn ir_o_definir(&mut self, texto: &str) -> Result<String, String> {
-        let t = texto.trim();
-        let v = self.vista_hoja().ok_or("")?;
+    fn go_or_define(&mut self, text: &str) -> Result<String, String> {
+        let t = text.trim();
+        let v = self.sheet_view().ok_or("")?;
         if t.is_empty() {
             return Ok(String::new());
         }
-        if let Some((h, r)) = nombres::rango_de(&v.libro, t, v.idx) {
-            if v.libro.hojas.get(h).is_some_and(|h| h.oculta) {
+        if let Some((h, r)) = names::range_of(&v.workbook, t, v.idx) {
+            if v.workbook.sheets.get(h).is_some_and(|h| h.hidden) {
                 return Err("Está en una hoja oculta".into());
             }
             if h != v.idx {
-                v.ir_a_hoja(h);
+                v.go_to_sheet(h);
             }
-            v.ir_a_celda(r.f0, r.c0);
-            v.elegir(r);
+            v.go_to_cell(r.f0, r.c0);
+            v.choose(r);
             return Ok(String::new());
         }
-        if v.libro.nombre(t, v.idx).is_some() {
+        if v.workbook.name(t, v.idx).is_some() {
             return Err(trf!("«{}» no se refiere a un rango", t));
         }
-        nombres::valido(t).map_err(|_| trf!("«{}» no es una referencia ni un nombre válido", t))?;
-        let (i, r, _) = self.activa().ok_or("")?;
-        let v = self.vista_hoja().ok_or("")?;
-        let referencia = nombres::referencia_absoluta(&v.libro, i, r);
-        self.editar(|e, v| e.definir_nombre(&mut v.libro, None, t, None, &referencia)).ok_or_else(|| condicional::nota(self))?;
-        Ok(trf!("Nombre «{}» definido para {}", t, referencia))
+        names::valid(t).map_err(|_| trf!("«{}» no es una referencia ni un nombre válido", t))?;
+        let (i, r, _) = self.active().ok_or("")?;
+        let v = self.sheet_view().ok_or("")?;
+        let cell_ref = names::absolute_ref(&v.workbook, i, r);
+        self.edit(|e, v| e.define_name(&mut v.workbook, None, t, None, &cell_ref)).ok_or_else(|| conditional::note(self))?;
+        Ok(trf!("Nombre «{}» definido para {}", t, cell_ref))
     }
     /// Opens Manage Names, ready to define one for the selection.
-    pub(in super::super) fn abrir_nombres(&mut self) {
-        if !self.confirmar_celda(0, 0) {
+    pub(in super::super) fn open_names(&mut self) {
+        if !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((i, r, _)) = self.activa() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let referencia = format!("={}", nombres::referencia_absoluta(&v.libro, i, r));
-        let mut g = Gestor { lista: vec![], elegida: usize::MAX, ambito: 0, hojas: v.libro.hojas.iter().map(|h| h.nombre.clone()).collect() };
-        g.releer(&v.libro);
-        self.abrir_dialogo(Box::new(g), vec![(NOMBRE, String::new()), (REF, referencia)], NOMBRE);
+        let Some((i, r, _)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let cell_ref = format!("={}", names::absolute_ref(&v.workbook, i, r));
+        let mut g = Manager { list: vec![], selected: usize::MAX, scope: 0, sheets: v.workbook.sheets.iter().map(|h| h.name.clone()).collect() };
+        g.reread(&v.workbook);
+        self.open_dialog(Box::new(g), vec![(NAME, String::new()), (REF, cell_ref)], NAME);
     }
 }
 
 /// Manage Names: the list, and the name, reference and scope being edited.
-struct Gestor {
+struct Manager {
     /// Name, scope and what it refers to, in Spanish.
-    lista: Vec<(String, Option<usize>, String)>,
-    elegida: usize,
+    list: Vec<(String, Option<usize>, String)>,
+    selected: usize,
     /// 0 is the workbook; k is sheet k - 1.
-    ambito: usize,
-    hojas: Vec<String>,
+    scope: usize,
+    sheets: Vec<String>,
 }
-impl Gestor {
-    fn releer(&mut self, l: &::hoja::Libro) {
-        self.lista = nombres::visibles(l).iter().map(|n| (n.nombre.clone(), n.hoja, format!("={}", ::hoja::funciones::a_espanol(&n.formula)))).collect();
+impl Manager {
+    fn reread(&mut self, l: &::spreadsheet::Workbook) {
+        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, format!("={}", ::spreadsheet::functions::to_spanish(&n.formula)))).collect();
     }
-    fn ambito(&self, h: Option<usize>) -> String {
+    fn scope(&self, h: Option<usize>) -> String {
         match h {
-            None => crate::idioma::tr("Libro").to_string(),
-            Some(h) => self.hojas.get(h).cloned().unwrap_or_default(),
+            None => crate::lang::tr("Libro").to_string(),
+            Some(h) => self.sheets.get(h).cloned().unwrap_or_default(),
         }
     }
-    fn hacer(&mut self, app: &mut App, d: &mut Dialogo, b: u8) -> Result<(), String> {
-        let (nombre, referencia) = (d.texto(NOMBRE).trim().to_string(), d.texto(REF).to_string());
-        let hoja = self.ambito.checked_sub(1);
-        let antes = self.lista.get(self.elegida).map(|x| (x.0.clone(), x.1));
+    fn make(&mut self, app: &mut App, d: &mut Dialog, b: u8) -> Result<(), String> {
+        let (name, cell_ref) = (d.text(NAME).trim().to_string(), d.text(REF).to_string());
+        let sheet = self.scope.checked_sub(1);
+        let before = self.list.get(self.selected).map(|x| (x.0.clone(), x.1));
         let r = match b {
-            ANADIR => app.editar(|e, v| e.definir_nombre(&mut v.libro, None, &nombre, hoja, &referencia)),
-            CAMBIAR => {
-                let (n, h) = antes.clone().ok_or("Elige en la lista el nombre que quieres cambiar")?;
-                app.editar(|e, v| e.definir_nombre(&mut v.libro, Some((&n, h)), &nombre, hoja, &referencia))
+            ADD => app.edit(|e, v| e.define_name(&mut v.workbook, None, &name, sheet, &cell_ref)),
+            CHANGE => {
+                let (n, h) = before.clone().ok_or("Elige en la lista el nombre que quieres cambiar")?;
+                app.edit(|e, v| e.define_name(&mut v.workbook, Some((&n, h)), &name, sheet, &cell_ref))
             }
             _ => {
-                let (n, h) = antes.clone().ok_or("Elige en la lista el nombre que quieres eliminar")?;
-                app.editar(|e, v| e.quitar_nombre(&mut v.libro, &n, h))
+                let (n, h) = before.clone().ok_or("Elige en la lista el nombre que quieres eliminar")?;
+                app.edit(|e, v| e.remove_name(&mut v.workbook, &n, h))
             }
         };
-        r.ok_or_else(|| condicional::nota(app))?;
-        if let Some(v) = app.vista_hoja() {
-            self.releer(&v.libro);
+        r.ok_or_else(|| conditional::note(app))?;
+        if let Some(v) = app.sheet_view() {
+            self.reread(&v.workbook);
         }
-        self.elegida = match b {
-            QUITAR => {
-                d.poner(NOMBRE, "");
+        self.selected = match b {
+            REMOVE => {
+                d.set(NAME, "");
                 usize::MAX
             }
-            _ => self.lista.iter().position(|x| x.0.eq_ignore_ascii_case(&nombre) && x.1 == hoja).unwrap_or(usize::MAX),
+            _ => self.list.iter().position(|x| x.0.eq_ignore_ascii_case(&name) && x.1 == sheet).unwrap_or(usize::MAX),
         };
         Ok(())
     }
 }
-impl Contenido for Gestor {
-    fn titulo(&self) -> String {
+impl Content for Manager {
+    fn title(&self) -> String {
         "Gestionar nombres".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         620.
     }
-    fn boton(&self) -> Option<&'static str> {
+    fn button(&self) -> Option<&'static str> {
         None
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let opciones: Vec<String> = if self.lista.is_empty() {
-            vec![crate::idioma::tr("(no hay nombres)").to_string()]
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let options: Vec<String> = if self.list.is_empty() {
+            vec![crate::lang::tr("(no hay nombres)").to_string()]
         } else {
-            self.lista.iter().map(|(n, h, r)| format!("{n}   ·   {}   ·   {r}", self.ambito(*h))).collect()
+            self.list.iter().map(|(n, h, r)| format!("{n}   ·   {}   ·   {r}", self.scope(*h))).collect()
         };
-        let mut ambitos = vec![crate::idioma::tr("Libro").to_string()];
-        ambitos.extend(self.hojas.iter().cloned());
-        let rot = |s: &str| vec![Control::Rotulo(s.into())];
+        let mut scopes = vec![crate::lang::tr("Libro").to_string()];
+        scopes.extend(self.sheets.iter().cloned());
+        let rot = |s: &str| vec![Control::Label(s.into())];
         vec![
-            vec![Control::Lista { id: LISTA, ancho: 580., filas: 7, opciones, elegida: self.elegida.min(self.lista.len()) }],
+            vec![Control::List { id: LIST, width: 580., rows: 7, options, selected: self.selected.min(self.list.len()) }],
             vec![
-                Control::Columna(110., vec![rot("Nombre"), rot("Se refiere a"), rot("Ámbito")]),
-                Control::Columna(
+                Control::Column(110., vec![rot("Nombre"), rot("Se refiere a"), rot("Ámbito")]),
+                Control::Column(
                     470.,
                     vec![
-                        vec![Control::Campo { id: NOMBRE, ancho: 300. }],
-                        vec![Control::Campo { id: REF, ancho: 460. }],
-                        vec![Control::Desplegable { id: AMBITO, ancho: 220., opciones: ambitos, elegida: self.ambito }],
+                        vec![Control::TextField { id: NAME, width: 300. }],
+                        vec![Control::TextField { id: REF, width: 460. }],
+                        vec![Control::Dropdown { id: SCOPE, width: 220., options: scopes, selected: self.scope }],
                     ],
                 ),
             ],
-            vec![Control::Boton { id: ANADIR, texto: "Añadir".into() }, Control::Boton { id: CAMBIAR, texto: "Cambiar".into() }, Control::Boton { id: QUITAR, texto: "Eliminar".into() }],
+            vec![Control::Button { id: ADD, text: "Añadir".into() }, Control::Button { id: CHANGE, text: "Cambiar".into() }, Control::Button { id: REMOVE, text: "Eliminar".into() }],
         ]
     }
-    fn tocar(&mut self, app: &mut App, d: &mut Dialogo, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         match a {
-            Act::Elegir(LISTA, i) if (i as usize) < self.lista.len() => {
-                self.elegida = i as usize;
-                let (n, h, r) = self.lista[i as usize].clone();
-                d.poner(NOMBRE, &n);
-                d.poner(REF, &r);
-                self.ambito = h.map_or(0, |h| h + 1);
+            Act::Choose(LIST, i) if (i as usize) < self.list.len() => {
+                self.selected = i as usize;
+                let (n, h, r) = self.list[i as usize].clone();
+                d.set(NAME, &n);
+                d.set(REF, &r);
+                self.scope = h.map_or(0, |h| h + 1);
             }
-            Act::Elegir(AMBITO, i) => self.ambito = (i as usize).min(self.hojas.len()),
-            Act::Boton(b @ (ANADIR | CAMBIAR | QUITAR)) => {
-                d.nota = self.hacer(app, d, b).err();
+            Act::Choose(SCOPE, i) => self.scope = (i as usize).min(self.sheets.len()),
+            Act::Button(b @ (ADD | CHANGE | REMOVE)) => {
+                d.note = self.make(app, d, b).err();
             }
             _ => {}
         }
     }
-    fn aceptar(&mut self, _: &mut App, _: &mut Dialogo) -> Result<(), String> {
+    fn accept(&mut self, _: &mut App, _: &mut Dialog) -> Result<(), String> {
         Ok(())
     }
 }

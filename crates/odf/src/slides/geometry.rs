@@ -1,10 +1,10 @@
 //! Outlines: ODF `draw:enhanced-geometry` to paths and back, and arcs to curves.
-use super::modelo::{Camino, Cmd};
+use super::model::{Path, Cmd};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
 /// LibreOffice native shapes that have an equivalent OOXML preset with no adjust values.
-pub const NATIVAS: &[(&str, &str)] = &[
+pub const NATIVE: &[(&str, &str)] = &[
     ("rectangle", "rect"),
     ("ellipse", "ellipse"),
     ("circle", "ellipse"),
@@ -34,20 +34,20 @@ pub const NATIVAS: &[(&str, &str)] = &[
 ];
 
 /// The shapes LibreOffice draws by itself, which need no path.
-pub fn nativa_de(prst: &str) -> Option<&'static str> {
-    NATIVAS.iter().find(|n| n.1 == prst && n.0 != "circle").map(|n| n.0)
+pub fn native_shape(prst: &str) -> Option<&'static str> {
+    NATIVE.iter().find(|n| n.1 == prst && n.0 != "circle").map(|n| n.0)
 }
 
 /// Names of the adjust values of an OOXML preset, in order.
-pub fn nombres_ajustes(prst: &str, n: usize) -> Vec<String> {
-    let fijos: &[&str] = match prst {
+pub fn adjust_names(prst: &str, n: usize) -> Vec<String> {
+    let fixed: &[&str] = match prst {
         "star5" | "star7" => &["adj", "hf", "vf"],
         "star6" | "star10" => &["adj", "hf"],
         "hexagon" => &["adj", "vf"],
         _ => &[],
     };
     (0..n)
-        .map(|i| match fijos.get(i) {
+        .map(|i| match fixed.get(i) {
             Some(f) => f.to_string(),
             None if n == 1 => "adj".into(),
             None => format!("adj{}", i + 1),
@@ -56,17 +56,17 @@ pub fn nombres_ajustes(prst: &str, n: usize) -> Vec<String> {
 }
 
 /// `draw:equation` expressions and path coordinates.
-pub struct Calculo<'a> {
+pub struct Calc<'a> {
     pub vars: HashMap<&'static str, f64>,
-    pub ecuaciones: HashMap<&'a str, &'a str>,
-    pub ajustes: Vec<f64>,
-    hechas: HashMap<&'a str, f64>,
-    prof: usize,
+    pub equations: HashMap<&'a str, &'a str>,
+    pub settings: Vec<f64>,
+    finished: HashMap<&'a str, f64>,
+    depth: usize,
 }
 
-impl<'a> Calculo<'a> {
-    pub fn nuevo(vista: [f64; 4], logico: (f64, f64), ecuaciones: HashMap<&'a str, &'a str>, ajustes: Vec<f64>) -> Calculo<'a> {
-        let [l, t, w, h] = vista;
+impl<'a> Calc<'a> {
+    pub fn new(view: [f64; 4], logical: (f64, f64), equations: HashMap<&'a str, &'a str>, settings: Vec<f64>) -> Calc<'a> {
+        let [l, t, w, h] = view;
         let mut vars = HashMap::new();
         vars.insert("left", l);
         vars.insert("top", t);
@@ -78,41 +78,41 @@ impl<'a> Calculo<'a> {
         vars.insert("ystretch", 0.);
         vars.insert("hasstroke", 1.);
         vars.insert("hasfill", 1.);
-        vars.insert("logwidth", logico.0);
-        vars.insert("logheight", logico.1);
+        vars.insert("logwidth", logical.0);
+        vars.insert("logheight", logical.1);
         vars.insert("pi", PI);
-        Calculo { vars, ecuaciones, ajustes, hechas: HashMap::new(), prof: 0 }
+        Calc { vars, equations, settings, finished: HashMap::new(), depth: 0 }
     }
 
     /// Value of a path parameter: number, `?f3`, `$0` or name.
-    pub fn valor(&mut self, s: &str) -> f64 {
+    pub fn value(&mut self, s: &str) -> f64 {
         if let Ok(v) = s.parse::<f64>() {
             return v;
         }
         if let Some(n) = s.strip_prefix('?') {
-            return self.ecuacion(n);
+            return self.equation(n);
         }
         if let Some(n) = s.strip_prefix('$') {
-            return n.parse::<usize>().ok().and_then(|i| self.ajustes.get(i).copied()).unwrap_or(0.);
+            return n.parse::<usize>().ok().and_then(|i| self.settings.get(i).copied()).unwrap_or(0.);
         }
         self.vars.get(s).copied().unwrap_or(0.)
     }
 
-    fn ecuacion(&mut self, n: &str) -> f64 {
-        if let Some(v) = self.hechas.get(n) {
+    fn equation(&mut self, n: &str) -> f64 {
+        if let Some(v) = self.finished.get(n) {
             return *v;
         }
-        let Some((k, f)) = self.ecuaciones.get_key_value(n).map(|(k, f)| (*k, *f)) else { return 0. };
+        let Some((k, f)) = self.equations.get_key_value(n).map(|(k, f)| (*k, *f)) else { return 0. };
         // An equation that refers to itself cannot hang the conversion.
-        if self.prof > 64 {
+        if self.depth > 64 {
             return 0.;
         }
-        self.prof += 1;
+        self.depth += 1;
         let mut p = Expr { s: f.as_bytes(), i: 0, c: self };
-        let v = p.suma();
-        self.prof -= 1;
+        let v = p.sum();
+        self.depth -= 1;
         let v = if v.is_finite() { v } else { 0. };
-        self.hechas.insert(k, v);
+        self.finished.insert(k, v);
         v
     }
 }
@@ -120,88 +120,88 @@ impl<'a> Calculo<'a> {
 struct Expr<'s, 'c, 'a> {
     s: &'s [u8],
     i: usize,
-    c: &'c mut Calculo<'a>,
+    c: &'c mut Calc<'a>,
 }
 impl Expr<'_, '_, '_> {
-    fn blancos(&mut self) {
+    fn skip_ws(&mut self) {
         while self.s.get(self.i).is_some_and(|c| c.is_ascii_whitespace()) {
             self.i += 1;
         }
     }
-    fn mira(&mut self) -> Option<u8> {
-        self.blancos();
+    fn scan(&mut self) -> Option<u8> {
+        self.skip_ws();
         self.s.get(self.i).copied()
     }
-    fn suma(&mut self) -> f64 {
-        let mut v = self.producto();
-        while let Some(c @ (b'+' | b'-')) = self.mira() {
+    fn sum(&mut self) -> f64 {
+        let mut v = self.product();
+        while let Some(c @ (b'+' | b'-')) = self.scan() {
             self.i += 1;
-            let w = self.producto();
+            let w = self.product();
             v = if c == b'+' { v + w } else { v - w };
         }
         v
     }
-    fn producto(&mut self) -> f64 {
-        let mut v = self.unario();
-        while let Some(c @ (b'*' | b'/')) = self.mira() {
+    fn product(&mut self) -> f64 {
+        let mut v = self.unary();
+        while let Some(c @ (b'*' | b'/')) = self.scan() {
             self.i += 1;
-            let w = self.unario();
+            let w = self.unary();
             v = if c == b'*' { v * w } else if w != 0. { v / w } else { 0. };
         }
         v
     }
-    fn unario(&mut self) -> f64 {
-        match self.mira() {
+    fn unary(&mut self) -> f64 {
+        match self.scan() {
             Some(b'-') => {
                 self.i += 1;
-                -self.unario()
+                -self.unary()
             }
             Some(b'+') => {
                 self.i += 1;
-                self.unario()
+                self.unary()
             }
-            _ => self.primario(),
+            _ => self.primary(),
         }
     }
-    fn primario(&mut self) -> f64 {
-        match self.mira() {
+    fn primary(&mut self) -> f64 {
+        match self.scan() {
             None => 0.,
             Some(b'(') => {
                 self.i += 1;
-                let v = self.suma();
-                if self.mira() == Some(b')') {
+                let v = self.sum();
+                if self.scan() == Some(b')') {
                     self.i += 1;
                 }
                 v
             }
             Some(c) if c.is_ascii_digit() || c == b'.' => {
-                let ini = self.i;
+                let begin = self.i;
                 while self.s.get(self.i).is_some_and(|c| c.is_ascii_digit() || *c == b'.' || *c == b'e' || *c == b'E') {
                     self.i += 1;
                 }
-                std::str::from_utf8(&self.s[ini..self.i]).ok().and_then(|x| x.parse().ok()).unwrap_or(0.)
+                std::str::from_utf8(&self.s[begin..self.i]).ok().and_then(|x| x.parse().ok()).unwrap_or(0.)
             }
             Some(b'?' | b'$') => {
-                let ini = self.i;
+                let begin = self.i;
                 self.i += 1;
                 while self.s.get(self.i).is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_') {
                     self.i += 1;
                 }
-                let t = String::from_utf8_lossy(&self.s[ini..self.i]).into_owned();
-                self.c.valor(&t)
+                let t = String::from_utf8_lossy(&self.s[begin..self.i]).into_owned();
+                self.c.value(&t)
             }
             Some(c) if c.is_ascii_alphabetic() => {
-                let ini = self.i;
+                let begin = self.i;
                 while self.s.get(self.i).is_some_and(|c| c.is_ascii_alphanumeric()) {
                     self.i += 1;
                 }
-                let n = String::from_utf8_lossy(&self.s[ini..self.i]).into_owned();
-                if self.mira() == Some(b'(') {
+                let n = String::from_utf8_lossy(&self.s[begin..self.i]).into_owned();
+                if self.scan() == Some(b'(') {
                     self.i += 1;
                     let mut a = vec![];
                     loop {
-                        a.push(self.suma());
-                        match self.mira() {
+                        a.push(self.sum());
+                        match self.scan() {
                             Some(b',') => self.i += 1,
                             Some(b')') => {
                                 self.i += 1;
@@ -246,13 +246,13 @@ impl Expr<'_, '_, '_> {
 }
 
 /// Curves of an elliptical arc; angles in radians, in screen orientation (y pointing down).
-pub fn arco(cx: f64, cy: f64, rx: f64, ry: f64, a0: f64, barrido: f64, o: &mut Vec<Cmd>) {
-    let n = ((barrido.abs() / (PI / 2.)).ceil() as usize).clamp(1, 16);
-    let paso = barrido / n as f64;
-    let k = 4. / 3. * (paso / 4.).tan();
+pub fn arc(cx: f64, cy: f64, rx: f64, ry: f64, a0: f64, sweep: f64, o: &mut Vec<Cmd>) {
+    let n = ((sweep.abs() / (PI / 2.)).ceil() as usize).clamp(1, 16);
+    let step = sweep / n as f64;
+    let k = 4. / 3. * (step / 4.).tan();
     let mut a = a0;
     for _ in 0..n {
-        let b = a + paso;
+        let b = a + step;
         let (s0, c0) = a.sin_cos();
         let (s1, c1) = b.sin_cos();
         o.push(Cmd::C([
@@ -268,81 +268,81 @@ pub fn arco(cx: f64, cy: f64, rx: f64, ry: f64, a0: f64, barrido: f64, o: &mut V
 }
 
 /// Angle of a point seen from the centre of an ellipse.
-fn angulo(cx: f64, cy: f64, rx: f64, ry: f64, x: f64, y: f64) -> f64 {
+fn angle(cx: f64, cy: f64, rx: f64, ry: f64, x: f64, y: f64) -> f64 {
     ((y - cy) / ry.max(1e-9)).atan2((x - cx) / rx.max(1e-9))
 }
 
-/// Evaluates `draw:enhanced-path` and returns the paths in the space of `vista`.
-pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
-    let fichas: Vec<&str> = ruta.split(|ch: char| ch.is_ascii_whitespace() || ch == ',').filter(|t| !t.is_empty()).collect();
-    let mut caminos = vec![];
-    let mut actual = Camino { w, h, cmds: vec![], relleno: true, linea: true };
+/// Evaluates `draw:enhanced-path` and returns the paths in the space of `view`.
+pub fn odf_path(path: &str, c: &mut Calc, w: f64, h: f64) -> Vec<Path> {
+    let tokens: Vec<&str> = path.split(|ch: char| ch.is_ascii_whitespace() || ch == ',').filter(|t| !t.is_empty()).collect();
+    let mut paths = vec![];
+    let mut current = Path { w, h, cmds: vec![], fill: true, line: true };
     let mut i = 0;
-    let mut orden = 'M';
+    let mut order = 'M';
     let mut pos = (0., 0.);
-    let mut inicio = (0., 0.);
-    let es_orden = |t: &str| t.len() == 1 && t.as_bytes()[0].is_ascii_alphabetic();
-    let num = |c: &mut Calculo, i: &mut usize| -> Option<f64> {
-        let t = fichas.get(*i).filter(|t| !es_orden(t))?;
+    let mut start = (0., 0.);
+    let is_command = |t: &str| t.len() == 1 && t.as_bytes()[0].is_ascii_alphabetic();
+    let num = |c: &mut Calc, i: &mut usize| -> Option<f64> {
+        let t = tokens.get(*i).filter(|t| !is_command(t))?;
         *i += 1;
-        Some(c.valor(t))
+        Some(c.value(t))
     };
-    let mut vueltas = 0usize;
-    while i < fichas.len() {
-        vueltas += 1;
-        if vueltas > 200_000 || actual.cmds.len() > 50_000 {
+    let mut turns = 0usize;
+    while i < tokens.len() {
+        turns += 1;
+        if turns > 200_000 || current.cmds.len() > 50_000 {
             break;
         }
-        if es_orden(fichas[i]) {
-            orden = fichas[i].chars().next().unwrap_or('M');
+        if is_command(tokens[i]) {
+            order = tokens[i].chars().next().unwrap_or('M');
             i += 1;
-            match orden {
+            match order {
                 'Z' => {
-                    actual.cmds.push(Cmd::Z);
-                    pos = inicio;
+                    current.cmds.push(Cmd::Z);
+                    pos = start;
                     continue;
                 }
                 'N' => {
-                    if !actual.cmds.is_empty() {
-                        caminos.push(std::mem::replace(&mut actual, Camino { w, h, cmds: vec![], relleno: true, linea: true }));
+                    if !current.cmds.is_empty() {
+                        paths.push(std::mem::replace(&mut current, Path { w, h, cmds: vec![], fill: true, line: true }));
                     }
                     continue;
                 }
                 'F' => {
-                    actual.relleno = false;
+                    current.fill = false;
                     continue;
                 }
                 'S' => {
-                    actual.linea = false;
+                    current.line = false;
                     continue;
                 }
                 _ => {}
             }
         }
-        let antes = i;
-        match orden {
+        let before = i;
+        match order {
             'M' => {
                 let (Some(x), Some(y)) = (num(c, &mut i), num(c, &mut i)) else { break };
-                actual.cmds.push(Cmd::M(x, y));
+                current.cmds.push(Cmd::M(x, y));
                 pos = (x, y);
-                inicio = pos;
-                orden = 'L';
+                start = pos;
+                order = 'L';
             }
             'L' => {
                 let (Some(x), Some(y)) = (num(c, &mut i), num(c, &mut i)) else { break };
-                actual.cmds.push(Cmd::L(x, y));
+                current.cmds.push(Cmd::L(x, y));
                 pos = (x, y);
             }
             'C' => {
                 let v: Vec<f64> = (0..6).filter_map(|_| num(c, &mut i)).collect();
                 let [a, b, d, e, x, y] = v[..] else { break };
-                actual.cmds.push(Cmd::C([a, b, d, e, x, y]));
+                current.cmds.push(Cmd::C([a, b, d, e, x, y]));
                 pos = (x, y);
             }
             'Q' => {
                 let v: Vec<f64> = (0..4).filter_map(|_| num(c, &mut i)).collect();
                 let [a, b, x, y] = v[..] else { break };
-                actual.cmds.push(Cmd::Q([a, b, x, y]));
+                current.cmds.push(Cmd::Q([a, b, x, y]));
                 pos = (x, y);
             }
             'T' | 'U' => {
@@ -355,13 +355,13 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                     b -= 2. * PI;
                 }
                 let p0 = (x + rx * a0.cos(), y + ry * a0.sin());
-                if orden == 'U' || actual.cmds.is_empty() {
-                    actual.cmds.push(Cmd::M(p0.0, p0.1));
-                    inicio = p0;
+                if order == 'U' || current.cmds.is_empty() {
+                    current.cmds.push(Cmd::M(p0.0, p0.1));
+                    start = p0;
                 } else {
-                    actual.cmds.push(Cmd::L(p0.0, p0.1));
+                    current.cmds.push(Cmd::L(p0.0, p0.1));
                 }
-                arco(x, y, rx, ry, a0, if b == 0. { -2. * PI } else { b }, &mut actual.cmds);
+                arc(x, y, rx, ry, a0, if b == 0. { -2. * PI } else { b }, &mut current.cmds);
                 pos = (x + rx * a1.cos(), y + ry * a1.sin());
             }
             'A' | 'B' | 'W' | 'V' => {
@@ -369,10 +369,10 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                 let v: Vec<f64> = (0..8).filter_map(|_| num(c, &mut i)).collect();
                 let [x1, y1, x2, y2, x3, y3, x4, y4] = v[..] else { break };
                 let (cx, cy, rx, ry) = ((x1 + x2) / 2., (y1 + y2) / 2., (x2 - x1).abs() / 2., (y2 - y1).abs() / 2.);
-                let a0 = angulo(cx, cy, rx, ry, x3, y3);
-                let a1 = angulo(cx, cy, rx, ry, x4, y4);
+                let a0 = angle(cx, cy, rx, ry, x3, y3);
+                let a1 = angle(cx, cy, rx, ry, x4, y4);
                 let mut b = a1 - a0;
-                if matches!(orden, 'A' | 'B') {
+                if matches!(order, 'A' | 'B') {
                     if b >= 0. {
                         b -= 2. * PI;
                     }
@@ -380,13 +380,13 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                     b += 2. * PI;
                 }
                 let p0 = (cx + rx * a0.cos(), cy + ry * a0.sin());
-                if matches!(orden, 'B' | 'V') || actual.cmds.is_empty() {
-                    actual.cmds.push(Cmd::M(p0.0, p0.1));
-                    inicio = p0;
+                if matches!(order, 'B' | 'V') || current.cmds.is_empty() {
+                    current.cmds.push(Cmd::M(p0.0, p0.1));
+                    start = p0;
                 } else {
-                    actual.cmds.push(Cmd::L(p0.0, p0.1));
+                    current.cmds.push(Cmd::L(p0.0, p0.1));
                 }
-                arco(cx, cy, rx, ry, a0, b, &mut actual.cmds);
+                arc(cx, cy, rx, ry, a0, b, &mut current.cmds);
                 pos = (cx + rx * a1.cos(), cy + ry * a1.sin());
             }
             'X' | 'Y' => {
@@ -394,14 +394,14 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                 let (Some(x), Some(y)) = (num(c, &mut i), num(c, &mut i)) else { break };
                 let k = 0.5523;
                 let (dx, dy) = (x - pos.0, y - pos.1);
-                let cmd = if orden == 'X' {
+                let cmd = if order == 'X' {
                     Cmd::C([pos.0 + dx * k, pos.1, x, y - dy * k, x, y])
                 } else {
                     Cmd::C([pos.0, pos.1 + dy * k, x - dx * k, y, x, y])
                 };
-                actual.cmds.push(cmd);
+                current.cmds.push(cmd);
                 pos = (x, y);
-                orden = if orden == 'X' { 'Y' } else { 'X' };
+                order = if order == 'X' { 'Y' } else { 'X' };
             }
             'G' => {
                 // OOXML arcTo: radii, start angle and sweep in degrees.
@@ -409,25 +409,25 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                 let [rx, ry, a0, b] = v[..] else { break };
                 let (a0, b) = (a0.to_radians(), b.to_radians());
                 let (cx, cy) = (pos.0 - rx * a0.cos(), pos.1 - ry * a0.sin());
-                arco(cx, cy, rx, ry, a0, b, &mut actual.cmds);
+                arc(cx, cy, rx, ry, a0, b, &mut current.cmds);
                 pos = (cx + rx * (a0 + b).cos(), cy + ry * (a0 + b).sin());
             }
             _ => {
                 i += 1;
             }
         }
-        if i == antes {
+        if i == before {
             i += 1;
         }
     }
-    if !actual.cmds.is_empty() {
-        caminos.push(actual);
+    if !current.cmds.is_empty() {
+        paths.push(current);
     }
-    caminos
+    paths
 }
 
 /// ODF path (`draw:enhanced-path` without equations) for a model path.
-pub fn ruta_odf(c: &Camino, sx: f64, sy: f64) -> String {
+pub fn odf_path_str(c: &Path, sx: f64, sy: f64) -> String {
     use std::fmt::Write;
     let mut o = String::new();
     let r = |v: f64| v.round() as i64;
@@ -440,10 +440,10 @@ pub fn ruta_odf(c: &Camino, sx: f64, sy: f64) -> String {
             Cmd::Z => write!(o, "Z "),
         };
     }
-    if !c.relleno {
+    if !c.fill {
         o.push_str("F ");
     }
-    if !c.linea {
+    if !c.line {
         o.push_str("S ");
     }
     o.push('N');
@@ -451,12 +451,12 @@ pub fn ruta_odf(c: &Camino, sx: f64, sy: f64) -> String {
 }
 
 /// ODF SVG path (`svg:d`) for polygons and paths: only M, L, C, Q, Z and their lower-case forms, H and V.
-pub fn camino_svg(d: &str, w: f64, h: f64) -> Camino {
+pub fn svg_path(d: &str, w: f64, h: f64) -> Path {
     let mut cmds = vec![];
     let b = d.as_bytes();
     let mut i = 0;
-    let mut orden = b'M';
-    let (mut pos, mut ini) = ((0., 0.), (0., 0.));
+    let mut order = b'M';
+    let (mut pos, mut begin) = ((0., 0.), (0., 0.));
     let num = |i: &mut usize| -> Option<f64> {
         while b.get(*i).is_some_and(|c| c.is_ascii_whitespace() || *c == b',') {
             *i += 1;
@@ -465,12 +465,12 @@ pub fn camino_svg(d: &str, w: f64, h: f64) -> Camino {
         if b.get(*i).is_some_and(|c| *c == b'-' || *c == b'+') {
             *i += 1;
         }
-        let mut punto = false;
+        let mut point = false;
         while let Some(c) = b.get(*i) {
             if c.is_ascii_digit() {
                 *i += 1;
-            } else if *c == b'.' && !punto {
-                punto = true;
+            } else if *c == b'.' && !point {
+                point = true;
                 *i += 1;
             } else if (*c == b'e' || *c == b'E') && *i > s {
                 *i += 1;
@@ -483,33 +483,33 @@ pub fn camino_svg(d: &str, w: f64, h: f64) -> Camino {
         }
         std::str::from_utf8(&b[s..*i]).ok()?.parse().ok()
     };
-    let mut vueltas = 0;
-    while i < b.len() && vueltas < 500_000 {
-        vueltas += 1;
+    let mut turns = 0;
+    while i < b.len() && turns < 500_000 {
+        turns += 1;
         while b.get(i).is_some_and(|c| c.is_ascii_whitespace() || *c == b',') {
             i += 1;
         }
         let Some(&c) = b.get(i) else { break };
         if c.is_ascii_alphabetic() {
-            orden = c;
+            order = c;
             i += 1;
-            if matches!(orden, b'Z' | b'z') {
+            if matches!(order, b'Z' | b'z') {
                 cmds.push(Cmd::Z);
-                pos = ini;
+                pos = begin;
                 continue;
             }
         }
-        let rel = orden.is_ascii_lowercase();
+        let rel = order.is_ascii_lowercase();
         let (ox, oy) = if rel { pos } else { (0., 0.) };
-        let antes = i;
-        match orden.to_ascii_uppercase() {
+        let before = i;
+        match order.to_ascii_uppercase() {
             b'M' | b'L' => {
                 let (Some(x), Some(y)) = (num(&mut i), num(&mut i)) else { break };
                 let p = (ox + x, oy + y);
-                if orden.eq_ignore_ascii_case(&b'M') {
+                if order.eq_ignore_ascii_case(&b'M') {
                     cmds.push(Cmd::M(p.0, p.1));
-                    ini = p;
-                    orden = if rel { b'l' } else { b'L' };
+                    begin = p;
+                    order = if rel { b'l' } else { b'L' };
                 } else {
                     cmds.push(Cmd::L(p.0, p.1));
                 }
@@ -541,39 +541,39 @@ pub fn camino_svg(d: &str, w: f64, h: f64) -> Camino {
                 i += 1;
             }
         }
-        if i == antes {
+        if i == before {
             i += 1;
         }
     }
-    Camino { w, h, cmds, relleno: true, linea: true }
+    Path { w, h, cmds, fill: true, line: true }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn ecuaciones_y_camino() {
+    fn equations_and_path() {
         let mut e = HashMap::new();
         e.insert("f0", "width / 2");
         e.insert("f1", "?f0 + $0 * 2");
         e.insert("f2", "max(?f2, 3)");
-        let mut c = Calculo::nuevo([0., 0., 100., 50.], (10., 5.), e, vec![5.]);
-        assert_eq!(c.valor("?f1"), 60.);
-        assert_eq!(c.valor("?f2"), 3., "una ecuación recursiva no cuelga");
-        let v = camino_odf("M 0 0 L ?f0 0 100 50 Z N M 0 0 L 1 1 F N", &mut c, 100., 50.);
+        let mut c = Calc::new([0., 0., 100., 50.], (10., 5.), e, vec![5.]);
+        assert_eq!(c.value("?f1"), 60.);
+        assert_eq!(c.value("?f2"), 3., "una ecuación recursiva no cuelga");
+        let v = odf_path("M 0 0 L ?f0 0 100 50 Z N M 0 0 L 1 1 F N", &mut c, 100., 50.);
         assert_eq!(v.len(), 2);
         assert_eq!(v[0].cmds, vec![Cmd::M(0., 0.), Cmd::L(50., 0.), Cmd::L(100., 50.), Cmd::Z]);
-        assert!(!v[1].relleno && v[1].linea);
+        assert!(!v[1].fill && v[1].line);
         // Whole ellipse with one arc through its bounding box.
-        let v = camino_odf("U 50 25 50 25 0 360 Z N", &mut c, 100., 50.);
-        let fin = match v[0].cmds.iter().rev().nth(1) {
+        let v = odf_path("U 50 25 50 25 0 360 Z N", &mut c, 100., 50.);
+        let end = match v[0].cmds.iter().rev().nth(1) {
             Some(Cmd::C(p)) => (p[4], p[5]),
             _ => panic!(),
         };
-        assert!((fin.0 - 100.).abs() < 1e-6 && (fin.1 - 25.).abs() < 1e-6, "{fin:?}");
-        let s = camino_svg("M10 20l5 5h10v-5z", 100., 100.);
+        assert!((end.0 - 100.).abs() < 1e-6 && (end.1 - 25.).abs() < 1e-6, "{end:?}");
+        let s = svg_path("M10 20l5 5h10v-5z", 100., 100.);
         assert_eq!(s.cmds, vec![Cmd::M(10., 20.), Cmd::L(15., 25.), Cmd::L(25., 25.), Cmd::L(25., 20.), Cmd::Z]);
-        assert_eq!(nombres_ajustes("star5", 3), ["adj", "hf", "vf"]);
-        assert_eq!(nombres_ajustes("rightArrow", 2), ["adj1", "adj2"]);
+        assert_eq!(adjust_names("star5", 3), ["adj", "hf", "vf"]);
+        assert_eq!(adjust_names("rightArrow", 2), ["adj1", "adj2"]);
     }
 }

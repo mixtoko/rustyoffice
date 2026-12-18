@@ -1,4 +1,4 @@
-//! Where hyphenation patterns (`hyph_*.dic`) and thesauri (`th_*.idx` + `.dat`) are looked for:
+//! Where hyphenation patterns (`hyph_*.dict`) and thesauri (`th_*.idx` + `.dat`) are looked for:
 //! the spell checker's folders plus the usual system folders for them and LibreOffice's own
 //! dictionary extensions.
 use std::path::{Path, PathBuf};
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 pub fn folders() -> Vec<PathBuf> {
     // Tests give their own folders and nothing else.
     if std::env::var_os("OFICINA_DICCIONARIOS").is_some() {
-        return crate::carpetas();
+        return crate::dirs();
     }
     let mut v = vec![];
     let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
@@ -16,7 +16,7 @@ pub fn folders() -> Vec<PathBuf> {
         v.push(d.join("mythes"));
     }
     v.extend(["/usr/share/hyphen", "/usr/share/mythes", "/usr/local/share/hyphen", "/usr/local/share/mythes"].map(PathBuf::from));
-    v.extend(crate::carpetas());
+    v.extend(crate::dirs());
     // LibreOffice installed by the distribution or from its own packages keeps one folder per
     // language (`dict-es`) with patterns and thesaurus.
     for base in ["/usr/lib/libreoffice/share/extensions", "/usr/lib64/libreoffice/share/extensions", "/opt/libreoffice/share/extensions"] {
@@ -36,7 +36,7 @@ pub fn find(prefix: &str, language: &str, ext: &str) -> Vec<PathBuf> {
     find_in(&folders(), prefix, language, ext)
 }
 pub fn find_in(folders: &[PathBuf], prefix: &str, language: &str, ext: &str) -> Vec<PathBuf> {
-    let n = crate::normalizar(language);
+    let n = crate::normalize(language);
     let lang = n.split('_').next().unwrap_or("").to_string();
     if lang.is_empty() || !lang.chars().all(|c| c.is_ascii_alphabetic()) || n.len() > 20 {
         return vec![];
@@ -51,7 +51,7 @@ pub fn find_in(folders: &[PathBuf], prefix: &str, language: &str, ext: &str) -> 
             let Some(stem) = name.strip_prefix(prefix).and_then(|x| x.strip_suffix(ext)) else { continue };
             // `th_es_ES_v2`: the version suffix is not part of the language.
             let code = stem.strip_suffix("_v2").unwrap_or(stem);
-            let code = crate::normalizar(code);
+            let code = crate::normalize(code);
             let rank = if code == n {
                 0
             } else if code == main {
@@ -72,13 +72,13 @@ pub fn find_in(folders: &[PathBuf], prefix: &str, language: &str, ext: &str) -> 
 
 /// Reads a dictionary file with the size limit of the spell checker.
 pub(crate) fn read(p: &Path) -> Result<Vec<u8>, String> {
-    crate::leer(p)
+    crate::read(p)
 }
 
 /// Text in the given encoding (the first line of these files), as UTF-8.
 pub(crate) fn decode(b: Vec<u8>, encoding: &str) -> String {
-    let b = crate::sin_bom(b);
+    let b = crate::strip_bom(b);
     // `ISO8859-1`, `ISO-8859-15`, `UTF-8`…: an encoding that is not known is read as UTF-8.
-    let known = crate::texto(vec![], encoding.trim()).is_ok();
-    crate::texto(b, if known { encoding.trim() } else { "UTF-8" }).unwrap_or_default()
+    let known = crate::text(vec![], encoding.trim()).is_ok();
+    crate::text(b, if known { encoding.trim() } else { "UTF-8" }).unwrap_or_default()
 }

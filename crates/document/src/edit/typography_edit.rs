@@ -47,30 +47,30 @@ fn twips(v: f32) -> String {
 impl Editor {
     /// The frame paragraph of the drop cap of paragraph `p` (`p` itself if it is one).
     pub fn drop_cap_frame(&self, p: u32) -> Option<u32> {
-        if self.parrafo(p)?.prop.drop_cap.is_some() {
+        if self.paragraph(p)?.prop.drop_cap.is_some() {
             return Some(p);
         }
-        let prev = self.vecino(p, -1)?;
-        self.parrafo(prev)?.prop.drop_cap?;
-        let (a, i, _) = self.donde(prev).ok()?;
-        let (b, k, _) = self.donde(p).ok()?;
+        let prev = self.neighbor(p, -1)?;
+        self.paragraph(prev)?.prop.drop_cap?;
+        let (a, i, _) = self.place(prev).ok()?;
+        let (b, k, _) = self.place(p).ok()?;
         (a == b && i + 1 == k).then_some(prev)
     }
     /// The drop cap of the paragraph at `p`, as the dialog shows it.
     pub fn drop_cap_at(&self, p: u32) -> Option<DropCapSettings> {
         let f = self.drop_cap_frame(p)?;
-        let x = self.parrafo(f)?;
+        let x = self.paragraph(f)?;
         let d = x.prop.drop_cap?;
-        Some(DropCapSettings { lines: d.lines, letters: x.texto().chars().count().clamp(1, 255) as u8, distance: d.distance })
+        Some(DropCapSettings { lines: d.lines, letters: x.text().chars().count().clamp(1, 255) as u8, distance: d.distance })
     }
 
     /// Puts a drop cap on the paragraph at the cursor, changes it, or (`None`) takes it away.
-    pub fn set_drop_cap(&mut self, sel: Seleccion, d: Option<DropCapSettings>) -> R<Seleccion> {
+    pub fn set_drop_cap(&mut self, sel: Selection, d: Option<DropCapSettings>) -> R<Selection> {
         let p = sel.1.p;
-        if !self.en_cuerpo(p) || self.en_tabla(p) {
+        if !self.in_body(p) || self.in_table(p) {
             return Err("la letra capital va en un párrafo del texto, fuera de tablas".into());
         }
-        if self.doc.registrar {
+        if self.doc.track_changes {
             return Err("desactiva el control de cambios para poner o quitar la letra capital".into());
         }
         let frame = self.drop_cap_frame(p);
@@ -79,50 +79,50 @@ impl Editor {
         }
         // The paragraph the letter belongs to.
         let target = match frame {
-            Some(f) if f == p => self.vecino(p, 1).ok_or("la letra capital no tiene párrafo")?,
+            Some(f) if f == p => self.neighbor(p, 1).ok_or("la letra capital no tiene párrafo")?,
             _ => p,
         };
-        self.paso(sel, false, |e| {
+        self.step(sel, false, |e| {
             let mut cursor = sel.1;
-            let (padre, mut k, mut x) = e.donde(target)?;
+            let (parent, mut k, mut x) = e.place(target)?;
             // Out with the old frame: its letters go back to the start of the paragraph.
             if let Some(f) = frame {
-                let (_, _, fx) = e.donde(f)?;
-                let ff = e.fuentes(target);
-                let rpr = formato_en(&x, &ff, 0);
-                let mut runs: Vec<Hijo> = vec![];
-                for h in fx.hijos.iter() {
-                    let Hijo::E(r) = h else { continue };
-                    if r.es("pPr") {
+                let (_, _, fx) = e.place(f)?;
+                let ff = e.fonts(target);
+                let rpr = format_at(&x, &ff, 0);
+                let mut runs: Vec<Child> = vec![];
+                for h in fx.children.iter() {
+                    let Child::E(r) = h else { continue };
+                    if r.is("pPr") {
                         continue;
                     }
                     let mut r = r.clone();
-                    if r.es("r") {
-                        r.quitar("rPr");
+                    if r.is("r") {
+                        r.remove("rPr");
                         if let Some(q) = &rpr {
-                            r.hijos.insert(0, Hijo::E(e.arbol.copia(q)));
+                            r.children.insert(0, Child::E(e.tree.copy(q)));
                         }
                     }
-                    runs.push(Hijo::E(r));
+                    runs.push(Child::E(r));
                 }
-                let n = e.largo(f);
-                let at = tras_ppr(&x);
-                x.hijos.splice(at..at, runs);
+                let n = e.len(f);
+                let at = after_ppr(&x);
+                x.children.splice(at..at, runs);
                 if cursor.p == target {
                     cursor.i += n;
                 } else if cursor.p == f {
-                    cursor = Sitio { p: target, i: cursor.i.min(n) };
+                    cursor = TextPos { p: target, i: cursor.i.min(n) };
                 }
                 k -= 1;
-                e.tocados.insert(x.id);
-                e.sust(padre, k, 2, vec![Hijo::E(x.clone())]);
-                e.releer()?;
+                e.touched.insert(x.id);
+                e.subst(parent, k, 2, vec![Child::E(x.clone())]);
+                e.reread()?;
             }
             let Some(d) = d else { return Ok((cursor, cursor)) };
             // The first letters of the paragraph go into a new frame paragraph before it.
-            let logico = e.logico(target);
+            let logical = e.logical(target);
             let mut b = 0;
-            for (n, (i, c)) in logico.char_indices().enumerate() {
+            for (n, (i, c)) in logical.char_indices().enumerate() {
                 if n >= d.letters.max(1) as usize || c.is_control() || c == ' ' && n > 0 {
                     break;
                 }
@@ -131,95 +131,95 @@ impl Editor {
             if b == 0 {
                 return Err("el párrafo no empieza por texto".into());
             }
-            let letras = logico[..b].to_string();
-            let f = e.fuentes(target);
-            let (padre, k, mut x) = e.donde(target)?;
-            let mut rpr = formato_en(&x, &f, 0).unwrap_or_else(|| e.e("rPr", &[]));
-            let body = e.parrafo(target).and_then(|p| p.trozos.first().map(|t| t.prop.tam)).unwrap_or(11.);
+            let letters = logical[..b].to_string();
+            let f = e.fonts(target);
+            let (parent, k, mut x) = e.place(target)?;
+            let mut rpr = format_at(&x, &f, 0).unwrap_or_else(|| e.e("rPr", &[]));
+            let body = e.paragraph(target).and_then(|p| p.chunks.first().map(|t| t.prop.size)).unwrap_or(11.);
             let lines = d.lines.clamp(2, 10);
             // Like Word: a size that spans the lines, on a frame with exact line height.
             let line = body * 1.17;
             let size = ((lines - 1) as f32 * line / 0.7 + body).clamp(4., 800.);
-            rpr.quitar("sz");
-            rpr.quitar("szCs");
-            rpr.quitar("position");
+            rpr.remove("sz");
+            rpr.remove("szCs");
+            rpr.remove("position");
             let hp = ((size * 2.).round() as i64).to_string();
             for n in ["sz", "szCs"] {
                 let s = e.e(n, &[("val", &hp)]);
-                insertar(&mut rpr, s, ORDEN_R);
+                insert(&mut rpr, s, R_ORDER);
             }
-            let run = e.tirada(&letras, Some(&rpr));
-            let pstyle = x.hijo("pPr").and_then(|q| q.hijo("pStyle")).cloned();
+            let run = e.run(&letters, Some(&rpr));
+            let pstyle = x.child("pPr").and_then(|q| q.child("pStyle")).cloned();
             let mut frame = e.xml(&format!(
                 "<w:p><w:pPr><w:keepNext/><w:framePr w:dropCap=\"drop\" w:lines=\"{lines}\" w:hSpace=\"{}\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/><w:textAlignment w:val=\"baseline\"/></w:pPr></w:p>",
                 twips(d.distance.clamp(0., 200.)),
                 twips(lines as f32 * line)
             ));
-            if let (Some(s), Some(q)) = (pstyle, frame.hijo_mut("pPr")) {
-                q.hijos.insert(0, Hijo::E(s));
+            if let (Some(s), Some(q)) = (pstyle, frame.child_mut("pPr")) {
+                q.children.insert(0, Child::E(s));
             }
-            frame.hijos.push(Hijo::E(run));
-            borrar_en(&mut x, &f, 0, b as u32);
+            frame.children.push(Child::E(run));
+            delete_in(&mut x, &f, 0, b as u32);
             if cursor.p == target {
                 cursor.i = cursor.i.saturating_sub(b as u32);
             }
-            e.tocados.insert(x.id);
-            e.sust(padre, k, 1, vec![Hijo::E(frame), Hijo::E(x)]);
+            e.touched.insert(x.id);
+            e.subst(parent, k, 1, vec![Child::E(frame), Child::E(x)]);
             Ok((cursor, cursor))
         })
     }
 
     /// Automatic hyphenation of the whole document (`w:autoHyphenation`).
-    pub fn set_hyphenation(&mut self, sel: Seleccion, on: bool) -> R<Seleccion> {
+    pub fn set_hyphenation(&mut self, sel: Selection, on: bool) -> R<Selection> {
         let i = self.settings_part()?;
-        self.paso(sel, false, |e| {
-            let r = &e.otras[i].arbol.raiz;
+        self.step(sel, false, |e| {
+            let r = &e.others[i].tree.root;
             let id = r.id;
-            if let Some(k) = r.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("autoHyphenation"))) {
-                e.sust(id, k, 1, vec![]);
+            if let Some(k) = r.children.iter().position(|h| matches!(h, Child::E(x) if x.is("autoHyphenation"))) {
+                e.subst(id, k, 1, vec![]);
             }
             if on {
-                let r = &e.otras[i].arbol.raiz;
-                let k = r.hijos.iter().rposition(|h| matches!(h, Hijo::E(x) if BEFORE_HYPHENATION.contains(&x.local()))).map_or(0, |k| k + 1);
+                let r = &e.others[i].tree.root;
+                let k = r.children.iter().rposition(|h| matches!(h, Child::E(x) if BEFORE_HYPHENATION.contains(&x.local()))).map_or(0, |k| k + 1);
                 let x = e.e("autoHyphenation", &[]);
-                e.sust(id, k, 0, vec![Hijo::E(x)]);
+                e.subst(id, k, 0, vec![Child::E(x)]);
             }
             Ok(sel)
         })
     }
 
     /// Whether the chosen paragraphs may be hyphenated (`w:suppressAutoHyphens`).
-    pub fn set_paragraph_hyphenation(&mut self, sel: Seleccion, on: bool) -> R<Seleccion> {
-        let v = self.abarca(self.ordenada(sel));
+    pub fn set_paragraph_hyphenation(&mut self, sel: Selection, on: bool) -> R<Selection> {
+        let v = self.spans(self.normalized(sel));
         if v.is_empty() {
             return Err("pon el cursor en un párrafo".into());
         }
-        self.paso(sel, false, |e| {
+        self.step(sel, false, |e| {
             for p in v {
-                let (pp, i, mut x) = e.donde(p)?;
-                if x.hijo("pPr").is_none() {
+                let (pp, i, mut x) = e.place(p)?;
+                if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
-                    x.hijos.insert(0, Hijo::E(q));
+                    x.children.insert(0, Child::E(q));
                 }
                 let s = (!on).then(|| e.e("suppressAutoHyphens", &[]));
                 // A style that forbids it needs an explicit "no" to allow it.
-                let estilo = e.parrafo(p).map(|q| q.prop.no_hyphenation).unwrap_or(false);
-                let s = s.or_else(|| estilo.then(|| e.e("suppressAutoHyphens", &[("val", "0")])));
-                let Some(q) = x.hijo_mut("pPr") else { continue };
-                q.quitar("suppressAutoHyphens");
+                let style = e.paragraph(p).map(|q| q.prop.no_hyphenation).unwrap_or(false);
+                let s = s.or_else(|| style.then(|| e.e("suppressAutoHyphens", &[("val", "0")])));
+                let Some(q) = x.child_mut("pPr") else { continue };
+                q.remove("suppressAutoHyphens");
                 if let Some(s) = s {
-                    insertar(q, s, ORDEN_P);
+                    insert(q, s, PPR_ORDER);
                 }
-                e.poner_parrafo(pp, i, x);
+                e.set_paragraph(pp, i, x);
             }
             Ok(sel)
         })
     }
 
     /// Line numbers in the section of the cursor; `None` takes them away.
-    pub fn set_line_numbers(&mut self, sel: Seleccion, l: Option<LineNumbers>) -> R<Seleccion> {
-        self.en_seccion(sel, |e, s| {
-            s.quitar("lnNumType");
+    pub fn set_line_numbers(&mut self, sel: Selection, l: Option<LineNumbers>) -> R<Selection> {
+        self.in_section(sel, |e, s| {
+            s.remove("lnNumType");
             let Some(l) = l else { return Ok(()) };
             let restart = match l.restart {
                 LineRestart::Page => "newPage",
@@ -231,45 +231,45 @@ impl Editor {
             let mut x = e.e("lnNumType", &[("countBy", &count), ("restart", restart)]);
             if l.start > 1 {
                 let p = e.pre.clone();
-                x.poner_atr(&format!("{p}:start"), &start);
+                x.set_attr(&format!("{p}:start"), &start);
             }
             if l.distance > 0. {
                 let p = e.pre.clone();
-                x.poner_atr(&format!("{p}:distance"), &twips(l.distance.min(200.)));
+                x.set_attr(&format!("{p}:distance"), &twips(l.distance.min(200.)));
             }
-            insertar(s, x, SECTPR);
+            insert(s, x, SECTPR);
             Ok(())
         })
     }
 
     /// Whether the paragraphs chosen get line numbers (`w:suppressLineNumbers`).
-    pub fn set_paragraph_line_numbers(&mut self, sel: Seleccion, on: bool) -> R<Seleccion> {
-        let v = self.abarca(self.ordenada(sel));
-        self.paso(sel, false, |e| {
+    pub fn set_paragraph_line_numbers(&mut self, sel: Selection, on: bool) -> R<Selection> {
+        let v = self.spans(self.normalized(sel));
+        self.step(sel, false, |e| {
             for p in v {
-                let (pp, i, mut x) = e.donde(p)?;
-                if x.hijo("pPr").is_none() {
+                let (pp, i, mut x) = e.place(p)?;
+                if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
-                    x.hijos.insert(0, Hijo::E(q));
+                    x.children.insert(0, Child::E(q));
                 }
                 let s = (!on).then(|| e.e("suppressLineNumbers", &[]));
-                let Some(q) = x.hijo_mut("pPr") else { continue };
-                q.quitar("suppressLineNumbers");
+                let Some(q) = x.child_mut("pPr") else { continue };
+                q.remove("suppressLineNumbers");
                 if let Some(s) = s {
-                    insertar(q, s, ORDEN_P);
+                    insert(q, s, PPR_ORDER);
                 }
-                e.poner_parrafo(pp, i, x);
+                e.set_paragraph(pp, i, x);
             }
             Ok(sel)
         })
     }
 
     /// A field at the cursor, with its value of now as the saved result.
-    pub fn insert_field(&mut self, sel: Seleccion, k: FieldKind, page: usize, pages: usize) -> R<Seleccion> {
-        let lang = crate::idioma::nombre(self.parrafo(sel.1.p).and_then(|p| p.trozos.first()).map_or(0, |t| t.prop.idioma)).map(|s| s.to_string()).unwrap_or_else(|| "es-ES".into());
+    pub fn insert_field_of_kind(&mut self, sel: Selection, k: FieldKind, page: usize, pages: usize) -> R<Selection> {
+        let lang = crate::lang::name(self.paragraph(sel.1.p).and_then(|p| p.chunks.first()).map_or(0, |t| t.prop.lang)).map(|s| s.to_string()).unwrap_or_else(|| "es-ES".into());
         let instr = match k {
-            FieldKind::Page => return self.insertar_campo(sel, CampoNuevo::Pagina, page, pages),
-            FieldKind::Pages => return self.insertar_campo(sel, CampoNuevo::Paginas, page, pages),
+            FieldKind::Page => return self.insert_field(sel, NewField::Page, page, pages),
+            FieldKind::Pages => return self.insert_field(sel, NewField::Pages, page, pages),
             FieldKind::Date => "DATE \\@ \"dd/MM/yyyy\"",
             FieldKind::Time => "TIME \\@ \"H:mm\"",
             FieldKind::Author => "AUTHOR",
@@ -281,12 +281,12 @@ impl Editor {
         let field = crate::fields::Field { kind, cached: String::new(), case: None };
         let res = field.value(&self.doc.field_data, &lang);
         let res = if res.is_empty() { " ".to_string() } else { res };
-        self.meter_campo(sel, &format!(" {instr} "), &res)
+        self.insert_field_xml(sel, &format!(" {instr} "), &res)
     }
 
     /// The word at a place, with where it starts and ends, for the thesaurus.
-    pub fn word_at(&self, s: Sitio) -> Option<(Seleccion, String)> {
-        let t = self.logico(s.p);
+    pub fn word_at(&self, s: TextPos) -> Option<(Selection, String)> {
+        let t = self.logical(s.p);
         let i = (s.i as usize).min(t.len());
         let es = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’' | '-');
         let a = t[..i].char_indices().rev().take_while(|(_, c)| es(*c)).last().map_or(i, |x| x.0);
@@ -296,19 +296,6 @@ impl Editor {
             return None;
         }
         let a = a + t[a..b].find(w.as_str()).unwrap_or(0);
-        Some(((Sitio { p: s.p, i: a as u32 }, Sitio { p: s.p, i: (a + w.len()) as u32 }), w))
-    }
-
-    fn settings_part(&mut self) -> R<usize> {
-        let vacia = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"{W}\"/>");
-        let p = match self.parte_de("settings") {
-            Some(p) => p,
-            None => self.leer_parte("settings", "settings", &vacia)?.0,
-        };
-        let i = self.cargar_parte(&p).ok_or("no se pueden leer los ajustes")?;
-        if self.otras[i].arbol.raiz.prefijo() != self.pre {
-            return Err("el documento usa una variante de formato que no se puede ampliar".into());
-        }
-        Ok(i)
+        Some(((TextPos { p: s.p, i: a as u32 }, TextPos { p: s.p, i: (a + w.len()) as u32 }), w))
     }
 }

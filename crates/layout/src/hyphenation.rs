@@ -2,43 +2,43 @@
 //! is split at the last hyphenation point that leaves room for the hyphen.
 //!
 //! Only the word that overflows each line is looked at, and only in the paragraphs being laid
-//! out again; the points of each word are cached by `ortografia::hyphen`.
-use crate::paginas::Motor;
-use crate::parrafo::{espaciar, Atomo, Tipo};
-use crate::Sale;
+//! out again; the points of each word are cached by `spellcheck::hyphen`.
+use crate::pages::Engine;
+use crate::paragraph::{letter_space, Atom, Kind};
+use crate::SourcePos;
 use std::sync::Arc;
 
 /// Language code of a text (`es-ES`): its own, or the default one.
-pub(crate) fn language(idioma: u16) -> Arc<str> {
-    documento::idioma::nombre(idioma).unwrap_or_else(ortografia::hyphen::default_language)
+pub(crate) fn language(lang: u16) -> Arc<str> {
+    document::lang::name(lang).unwrap_or_else(spellcheck::hyphen::default_language)
 }
 
-impl Motor<'_> {
+impl Engine<'_> {
     /// Splits a text atom into the part that fits in `room` points with its hyphen, the hyphen
     /// and the rest. `None` if the word has no hyphenation point that fits.
-    pub(crate) fn hyphenate_atom(&mut self, a: &Atomo, room: f32) -> Option<[Atomo; 3]> {
-        let Tipo::Texto(f) = &a.tipo else { return None };
-        if a.sale.fijo || a.prop.idioma == documento::idioma::SIN_REVISION || room <= 0. {
+    pub(crate) fn hyphenate_atom(&mut self, a: &Atom, room: f32) -> Option<[Atom; 3]> {
+        let Kind::Text(f) = &a.kind else { return None };
+        if a.source.fixed || a.prop.lang == document::lang::NO_PROOFING || room <= 0. {
             return None;
         }
-        let text = f.texto.to_string();
-        let points = ortografia::hyphen::hyphenate(&language(a.prop.idioma), &text);
+        let text = f.text.to_string();
+        let points = spellcheck::hyphen::hyphenate(&language(a.prop.lang), &text);
         if points.is_empty() {
             return None;
         }
-        let hyphen = self.f.formar(&a.cara, "-");
-        let hw = hyphen.ancho * a.tam;
-        let b = points.iter().rev().map(|p| *p as usize).find(|&b| b < text.len() && text.is_char_boundary(b) && f.x_de(b) * a.tam + hw <= room)?;
+        let hyphen = self.f.shape_text(&a.face, "-");
+        let hw = hyphen.width * a.size;
+        let b = points.iter().rev().map(|p| *p as usize).find(|&b| b < text.len() && text.is_char_boundary(b) && f.x_of(b) * a.size + hw <= room)?;
         let part = |m: &mut Self, s: &str, from: usize| {
-            let f = m.f.formar(&a.cara, s);
-            let f = espaciar(&f, a.prop.espaciado / a.tam);
-            Atomo { ancho: f.ancho * a.tam, tipo: Tipo::Texto(f), sale: Sale { ini: a.sale.ini + from as u32, ..a.sale }, ..a.clone() }
+            let f = m.f.shape_text(&a.face, s);
+            let f = letter_space(&f, a.prop.char_spacing / a.size);
+            Atom { width: f.width * a.size, kind: Kind::Text(f), source: SourcePos { begin: a.source.begin + from as u32, ..a.source }, ..a.clone() }
         };
         let mut first = part(self, &text[..b], 0);
-        first.corte = false;
+        first.cut = false;
         let mut rest = part(self, &text[b..], b);
-        rest.nota = None;
-        let mark = Atomo { ancho: hw, tipo: Tipo::Guion(hyphen), corte: true, nota: None, sale: Sale { ini: a.sale.ini + b as u32, ..a.sale }, ..a.clone() };
+        rest.note = None;
+        let mark = Atom { width: hw, kind: Kind::Hyphen(hyphen), cut: true, note: None, source: SourcePos { begin: a.source.begin + b as u32, ..a.source }, ..a.clone() };
         Some([first, mark, rest])
     }
 }

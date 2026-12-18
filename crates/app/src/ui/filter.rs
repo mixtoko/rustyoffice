@@ -1,187 +1,187 @@
 //! Filter panel of a column: list of values with check boxes and a search box.
 use super::*;
-use ::hoja::{filtro::Opcion, Rango};
+use ::spreadsheet::{filter::Choice, Range};
 
 pub(super) struct Panel {
-    pestana: u64,
-    pub hoja: usize,
+    tab: u64,
+    pub sheet: usize,
     pub col: u32,
-    pub campo: Campo,
-    sitio: (f32, f32),
-    opciones: Vec<Opcion>,
-    faltan: bool,
+    pub field: TextField,
+    position: (f32, f32),
+    options: Vec<Choice>,
+    missing: bool,
     /// First visible line.
-    pub desde: usize,
+    pub from: usize,
 }
-const ANCHO: f32 = 270.;
-const FILAS: usize = 10;
+const WIDTH: f32 = 270.;
+const ROWS: usize = 10;
 
 impl Panel {
     /// The ones that match the search.
-    fn lista(&self) -> Vec<usize> {
-        let q = self.campo.texto.trim().to_lowercase();
-        self.opciones.iter().enumerate().filter(|(_, o)| q.is_empty() || o.texto.to_lowercase().contains(&q)).map(|(i, _)| i).collect()
+    fn list(&self) -> Vec<usize> {
+        let q = self.field.text.trim().to_lowercase();
+        self.options.iter().enumerate().filter(|(_, o)| q.is_empty() || o.text.to_lowercase().contains(&q)).map(|(i, _)| i).collect()
     }
-    pub fn rodar(&mut self, d: f64) {
-        let max = self.lista().len().saturating_sub(FILAS) as i64;
-        self.desde = (self.desde as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
+    pub fn scroll(&mut self, d: f64) {
+        let max = self.list().len().saturating_sub(ROWS) as i64;
+        self.from = (self.from as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
     }
 }
 
 impl App {
     /// Sets or removes the filter on the data around the cursor.
-    pub(super) fn alternar_filtro(&mut self) {
-        let Some((hoja, r, (f, c))) = self.activa() else { return };
-        let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
-        let z = match (&h.filtro, (r.f0, r.c0) == (r.f1, r.c1)) {
+    pub(super) fn toggle_filter(&mut self) {
+        let Some((sheet, r, (f, c))) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let z = match (&h.filter, (r.f0, r.c0) == (r.f1, r.c1)) {
             (Some(_), _) => None,
-            (None, true) => Some(hoja::bloque_entero(&h, f, c)),
-            (None, false) => Some(Rango { f1: r.f1.min(h.usadas.0.max(1) - 1), c1: r.c1.min(h.usadas.1.max(1) - 1), ..r }),
+            (None, true) => Some(sheet::whole_block(&h, f, c)),
+            (None, false) => Some(Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r }),
         };
-        self.editar(|e, v| e.filtrar(&mut v.libro, hoja, z));
+        self.edit(|e, v| e.filter_values(&mut v.workbook, sheet, z));
     }
-    pub(super) fn abrir_filtro(&mut self, col: u32) {
-        if !self.poder_editar() {
+    pub(super) fn open_filter(&mut self, col: u32) {
+        if !self.can_edit() {
             return;
         }
-        let sitio = self.zonas.iter().find(|z| z.1 == Accion::MenuFiltro(col)).map_or(self.raton, |z| (z.0[0], z.0[1] + z.0[3] + 2.));
-        let Some(v) = self.vista_hoja() else { return };
-        let (hoja, Some(h)) = (v.idx, v.hoja()) else { return };
-        let (opciones, faltan) = v.libro.opciones_filtro(&h, col);
-        self.filtro = Some(Panel { pestana: self.pestanas[self.actual].id, hoja, col, campo: Campo::nuevo(""), sitio, opciones, faltan, desde: 0 });
+        let position = self.areas.iter().find(|z| z.1 == Action::FilterMenu(col)).map_or(self.mouse, |z| (z.0[0], z.0[1] + z.0[3] + 2.));
+        let Some(v) = self.sheet_view() else { return };
+        let (sheet, Some(h)) = (v.idx, v.sheet()) else { return };
+        let (options, missing) = v.workbook.filter_options(&h, col);
+        self.filter = Some(Panel { tab: self.tabs[self.current].id, sheet, col, field: TextField::new(""), position, options, missing, from: 0 });
     }
-    pub(super) fn marcar_filtro(&mut self, cual: Option<usize>) {
-        let Some(p) = &mut self.filtro else { return };
-        match cual {
+    pub(super) fn mark_filter(&mut self, which: Option<usize>) {
+        let Some(p) = &mut self.filter else { return };
+        match which {
             Some(i) => {
-                if let Some(o) = p.opciones.get_mut(i) {
+                if let Some(o) = p.options.get_mut(i) {
                     o.visible = !o.visible;
                 }
             }
             None => {
                 // All the ones in the list, or none if they all already were.
-                let v = p.lista();
-                let si = !v.iter().all(|i| p.opciones[*i].visible);
-                v.iter().for_each(|i| p.opciones[*i].visible = si);
+                let v = p.list();
+                let on = !v.iter().all(|i| p.options[*i].visible);
+                v.iter().for_each(|i| p.options[*i].visible = on);
             }
         }
     }
-    pub(super) fn aceptar_filtro(&mut self) {
-        let aqui = self.pestanas.get(self.actual).map(|p| p.id);
-        let Some(p) = self.filtro.take().filter(|p| Some(p.pestana) == aqui) else { return };
-        let mut ver: Vec<bool> = p.opciones.iter().map(|o| o.visible).collect();
-        if !p.campo.texto.trim().is_empty() {
+    pub(super) fn accept_filter(&mut self) {
+        let here = self.tabs.get(self.current).map(|p| p.id);
+        let Some(p) = self.filter.take().filter(|p| Some(p.tab) == here) else { return };
+        let mut show: Vec<bool> = p.options.iter().map(|o| o.visible).collect();
+        if !p.field.text.trim().is_empty() {
             // With a search typed, what was found is kept.
-            let v: std::collections::HashSet<usize> = p.lista().into_iter().collect();
-            ver.iter_mut().enumerate().for_each(|(i, x)| *x &= v.contains(&i));
+            let v: std::collections::HashSet<usize> = p.list().into_iter().collect();
+            show.iter_mut().enumerate().for_each(|(i, x)| *x &= v.contains(&i));
         }
-        if !ver.contains(&true) {
-            self.anotar("No queda ningún valor elegido");
-            self.filtro = Some(p);
+        if !show.contains(&true) {
+            self.notify("No queda ningún valor elegido");
+            self.filter = Some(p);
             return;
         }
-        if p.faltan && ver.contains(&false) && p.campo.texto.trim().is_empty() {
-            self.anotar("Hay más de 10.000 valores distintos: busca los que quieras dejar");
-            self.filtro = Some(p);
+        if p.missing && show.contains(&false) && p.field.text.trim().is_empty() {
+            self.notify("Hay más de 10.000 valores distintos: busca los que quieras dejar");
+            self.filter = Some(p);
             return;
         }
-        let v = ver.contains(&false).then(|| p.opciones.iter().zip(&ver).filter(|x| *x.1).map(|x| x.0.texto.clone()).collect());
-        self.editar(|e, w| e.filtrar_columna(&mut w.libro, p.hoja, p.col, v));
+        let v = show.contains(&false).then(|| p.options.iter().zip(&show).filter(|x| *x.1).map(|x| x.0.text.clone()).collect());
+        self.edit(|e, w| e.filter_column(&mut w.workbook, p.sheet, p.col, v));
     }
-    pub(super) fn ordenar_filtro(&mut self, desc: bool) {
-        let aqui = self.pestanas.get(self.actual).map(|p| p.id);
-        let Some(p) = self.filtro.take().filter(|p| Some(p.pestana) == aqui) else { return };
-        let Some(r) = self.vista_hoja().and_then(|v| v.hoja()).and_then(|h| h.filtro.as_ref().map(|g| g.rango)) else { return };
-        let z = Rango { f0: r.f0 + 1, ..r };
-        self.editar(|e, v| e.ordenar(&mut v.libro, p.hoja, z, p.col, desc));
+    pub(super) fn sort_filter(&mut self, desc: bool) {
+        let here = self.tabs.get(self.current).map(|p| p.id);
+        let Some(p) = self.filter.take().filter(|p| Some(p.tab) == here) else { return };
+        let Some(r) = self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.filter.as_ref().map(|g| g.range)) else { return };
+        let z = Range { f0: r.f0 + 1, ..r };
+        self.edit(|e, v| e.sort(&mut v.workbook, p.sheet, z, p.col, desc));
     }
-    pub(super) fn tecla_filtro(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
-        let p = self.filtro.as_mut()?;
+    pub(super) fn filter_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let p = self.filter.as_mut()?;
         match k {
-            Tecla::Esc => self.filtro = None,
-            Tecla::Intro => self.aceptar_filtro(),
-            Tecla::Aba => p.rodar(1.),
-            Tecla::Arr => p.rodar(-1.),
-            Tecla::Letra('v') if m.ctrl => return Some(Orden2::Pegar),
+            Key::Esc => self.filter = None,
+            Key::Enter => self.accept_filter(),
+            Key::Down => p.scroll(1.),
+            Key::Up => p.scroll(-1.),
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                p.campo.tecla(k, m, texto);
-                p.desde = 0;
+                p.field.key(k, m, text);
+                p.from = 0;
             }
         }
         None
     }
     /// Buttons of the filtered headers.
-    pub(super) fn botones_filtro(&mut self) {
-        let Some(Vista::Hoja(v)) = self.vista() else { return };
-        let b = v.botones.clone();
-        self.zonas.extend(b.into_iter().map(|(c, col)| (c, Accion::MenuFiltro(col))));
+    pub(super) fn filter_buttons(&mut self) {
+        let Some(View::Sheet(v)) = self.view() else { return };
+        let b = v.buttons.clone();
+        self.areas.extend(b.into_iter().map(|(c, col)| (c, Action::FilterMenu(col))));
     }
-    pub(super) fn pintar_filtro(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(p) = &self.filtro else { return };
-        let v = p.lista();
-        let (campo, desde, faltan) = (p.campo.clone(), p.desde.min(v.len().saturating_sub(FILAS)), p.faltan);
-        let estandar = Accion::Dialogo(dialogo::Act::Abrir(dialogo::Abre::Estandar(p.col.min(u16::MAX as u32 - 1) as u16)));
-        let todos = !v.is_empty() && v.iter().all(|i| p.opciones[*i].visible);
-        let ver: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::idioma::tr(if campo.texto.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), todos))
-            .chain(v.iter().skip(desde).take(FILAS).map(|i| {
-                let x = &p.opciones[*i];
-                (Some(*i), if x.texto.is_empty() { crate::idioma::tr("(Vacías)").into() } else { x.texto.replace('\n', " ") }, x.visible)
+    pub(super) fn paint_filter(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(p) = &self.filter else { return };
+        let v = p.list();
+        let (field, from, missing) = (p.field.clone(), p.from.min(v.len().saturating_sub(ROWS)), p.missing);
+        let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.col.min(u16::MAX as u32 - 1) as u16)));
+        let all_items = !v.is_empty() && v.iter().all(|i| p.options[*i].visible);
+        let show: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::lang::tr(if field.text.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), all_items))
+            .chain(v.iter().skip(from).take(ROWS).map(|i| {
+                let x = &p.options[*i];
+                (Some(*i), if x.text.is_empty() { crate::lang::tr("(Vacías)").into() } else { x.text.replace('\n', " ") }, x.visible)
             }))
             .collect();
-        let alto = 8. + 3. * 26. + 8. + 34. + (FILAS + 1) as f32 * 22. + if faltan { 22. } else { 0. } + 40.;
-        let (x, mut y) = (p.sitio.0.min(aw - ANCHO - 4.).max(2.), p.sitio.1.min(ah - alto - 4.).max(2.));
-        self.zonas.push(([0., 0., aw, ah], Accion::FiltroCerrar));
-        o.push(Orden::Velo { x: x + 2., y: y + 3., w: ANCHO, h: alto, color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x, y, w: ANCHO, h: alto, color: t.barra });
-        o.extend(dibujo::marco(x, y, ANCHO, alto, 1., t.linea));
-        self.zonas.push(([x, y, ANCHO, alto], Accion::Campo(Cual::Filtro)));
+        let height = 8. + 3. * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
+        self.areas.push(([0., 0., aw, ah], Action::FilterClose));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w: WIDTH, h: height, color: t.bar });
+        o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
+        self.areas.push(([x, y, WIDTH, height], Action::TextField(FieldId::Filter)));
         y += 4.;
         for (s, d) in [("Ordenar de menor a mayor", false), ("Ordenar de mayor a menor", true)] {
-            self.boton(o, s, x + 4., y, 26., Accion::FiltroOrdenar(d), t);
+            self.button(o, s, x + 4., y, 26., Action::FilterSort(d), t);
             y += 26.;
         }
-        self.boton(o, "Filtro estándar…", x + 4., y, 26., estandar, t);
+        self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
         y += 26.;
-        o.push(Orden::Rect { x: x + 8., y: y + 3., w: ANCHO - 16., h: 1. / self.e, color: t.linea });
+        o.push(Command::Rect { x: x + 8., y: y + 3., w: WIDTH - 16., h: 1. / self.e, color: t.line });
         y += 8.;
-        let c = [x + 8., y, ANCHO - 16., 26.];
-        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., t.acento));
-        if campo.texto.is_empty() {
-            self.rotulo(o, "Buscar", c[0] + 8., c[1] + 13., TAM, t.tenue, false);
+        let c = [x + 8., y, WIDTH - 16., 26.];
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
+        if field.text.is_empty() {
+            self.label(o, "Buscar", c[0] + 8., c[1] + 13., SIZE, t.muted, false);
         }
-        let cara = self.fuentes.buscar("Carlito", false, false);
-        let e = self.pintar_campo(o, &campo, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, TAM, t.texto, t);
-        self.escritos.push((Cual::Filtro, e));
-        self.zonas.push((c, Accion::Campo(Cual::Filtro)));
+        let face = self.fonts.find("Carlito", false, false);
+        let e = self.paint_field(o, &field, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, SIZE, t.text, t);
+        self.drawn_fields.push((FieldId::Filter, e));
+        self.areas.push((c, Action::TextField(FieldId::Filter)));
         y += 32.;
-        for (i, s, si) in ver {
-            let c = [x + 4., y, ANCHO - 16., 22.];
-            if dentro(c, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
+        for (i, s, on) in show {
+            let c = [x + 4., y, WIDTH - 16., 22.];
+            if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
             }
             let q = [x + 10., y + 4., 14., 14.];
-            self.pintar_marca(o, q, si, t);
-            self.recortado_crudo(o, &s, x + 32., y + 11., ANCHO - 48., TAM, t.texto);
-            self.zonas.push((c, Accion::FiltroMarca(i)));
+            self.paint_check(o, q, on, t);
+            self.raw_clipped(o, &s, x + 32., y + 11., WIDTH - 48., SIZE, t.text);
+            self.areas.push((c, Action::FilterMark(i)));
             y += 22.;
         }
-        if v.len() > FILAS {
-            let (y0, h) = (y - FILAS as f32 * 22., FILAS as f32 * 22.);
-            let g = (h * FILAS as f32 / v.len() as f32).max(14.);
-            let k = desde as f32 / (v.len() - FILAS) as f32;
-            o.push(Orden::Rect { x: x + ANCHO - 8., y: y0 + (h - g) * k, w: 4., h: g, color: t.tenue });
+        if v.len() > ROWS {
+            let (y0, h) = (y - ROWS as f32 * 22., ROWS as f32 * 22.);
+            let g = (h * ROWS as f32 / v.len() as f32).max(14.);
+            let k = from as f32 / (v.len() - ROWS) as f32;
+            o.push(Command::Rect { x: x + WIDTH - 8., y: y0 + (h - g) * k, w: 4., h: g, color: t.muted });
         }
-        y = p_fin(y, FILAS + 1, v.len() + 1);
-        if faltan {
-            self.rotulo(o, "Solo se enseñan los 10.000 primeros", x + 10., y + 11., 13., t.tenue, false);
+        y = p_end(y, ROWS + 1, v.len() + 1);
+        if missing {
+            self.label(o, "Solo se enseñan los 10.000 primeros", x + 10., y + 11., 13., t.muted, false);
             y += 22.;
         }
-        let w = self.boton(o, "Aceptar", x + 8., y + 5., 28., Accion::FiltroAceptar, t);
-        self.boton(o, "Cancelar", x + 14. + w, y + 5., 28., Accion::FiltroCerrar, t);
+        let w = self.button(o, "Aceptar", x + 8., y + 5., 28., Action::FilterAccept, t);
+        self.button(o, "Cancelar", x + 14. + w, y + 5., 28., Action::FilterClose, t);
     }
 }
 /// The panel keeps the same size even if the list is short.
-fn p_fin(y: f32, filas: usize, hay: usize) -> f32 {
-    y + filas.saturating_sub(hay) as f32 * 22.
+fn p_end(y: f32, rows: usize, any: usize) -> f32 {
+    y + rows.saturating_sub(any) as f32 * 22.
 }

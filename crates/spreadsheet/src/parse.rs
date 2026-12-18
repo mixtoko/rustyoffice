@@ -1,41 +1,41 @@
 //! From formula text (in English, as in the file) to an expression.
-use crate::evaluar::Valor;
-use crate::funciones::{fichas, ref_a1, Ficha};
-use crate::{Libro, Rango, MAX_COLS, MAX_FILAS};
+use crate::eval::Value;
+use crate::functions::{tokens, ref_a1, Token};
+use crate::{Workbook, Range, MAX_COLS, MAX_ROWS};
 
 const MAX_FORMULA: usize = 8_192;
 
 /// Corner of a reference: column, absolute, row, absolute.
-pub(crate) type Esq = (u32, bool, u32, bool);
+pub(crate) type Corner = (u32, bool, u32, bool);
 #[derive(Clone, Debug, PartialEq)]
-pub struct Refe {
+pub struct CellRef {
     /// Name of the sheet; without it, the formula's own sheet.
-    pub(crate) hoja: Option<Box<str>>,
-    pub(crate) a: Esq,
-    pub(crate) b: Esq,
+    pub(crate) sheet: Option<Box<str>>,
+    pub(crate) a: Corner,
+    pub(crate) b: Corner,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Expr {
-    V(Valor),
-    R(Refe),
+    V(Value),
+    R(CellRef),
     /// Defined name or table reference.
-    Nombre(String),
+    Name(String),
     Neg(Box<Expr>),
     Pct(Box<Expr>),
     Bin(String, Box<Expr>, Box<Expr>),
     F(String, Vec<Expr>),
-    Matriz(Vec<Vec<Valor>>),
+    Matrix(Vec<Vec<Value>>),
 }
 
-/// Minimum, maximum and kind of arguments (see `catalogo`).
-pub(crate) fn firma(n: &str) -> Option<(usize, usize, char)> {
-    crate::catalogo::por_ingles(n).map(|f| (f.min, f.max, f.tipo))
+/// Minimum, maximum and kind of arguments (see `catalog`).
+pub(crate) fn signature(n: &str) -> Option<(usize, usize, char)> {
+    crate::catalog::by_en_name(n).map(|f| (f.min, f.max, f.kind))
 }
 
-struct Analizador {
-    v: Vec<Ficha>,
+struct Parser {
+    v: Vec<Token>,
     i: usize,
-    prof: usize,
+    depth: usize,
     ops: usize,
 }
 
@@ -45,18 +45,18 @@ pub(crate) fn col_a1(t: &str) -> Option<(u32, bool)> {
     if r.is_empty() || r.len() > 3 || !r.bytes().all(|b| b.is_ascii_alphabetic()) {
         return None;
     }
-    Some((crate::referencia(&format!("{r}1"))?.1, r.len() != t.len()))
+    Some((crate::cell_ref(&format!("{r}1"))?.1, r.len() != t.len()))
 }
-pub(crate) fn fila_a1(t: &str) -> Option<(u32, bool)> {
+pub(crate) fn a1_row(t: &str) -> Option<(u32, bool)> {
     let r = t.strip_prefix('$').unwrap_or(t);
     if r.is_empty() || r.len() > 7 || !r.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     let n: u32 = r.parse().ok()?;
-    (1..=MAX_FILAS).contains(&n).then_some((n - 1, r.len() != t.len()))
+    (1..=MAX_ROWS).contains(&n).then_some((n - 1, r.len() != t.len()))
 }
 /// Removes the quotes and the `!` from a sheet name.
-pub(crate) fn nombre_hoja(t: &str) -> String {
+pub(crate) fn sheet_name(t: &str) -> String {
     let t = t.strip_suffix('!').unwrap_or(t);
     match t.strip_prefix('\'').and_then(|t| t.strip_suffix('\'')) {
         Some(t) => t.replace("''", "'"),
@@ -64,17 +64,17 @@ pub(crate) fn nombre_hoja(t: &str) -> String {
     }
 }
 
-fn texto(f: &Ficha) -> Option<&str> {
+fn text(f: &Token) -> Option<&str> {
     match f {
-        Ficha::Ident(t) | Ficha::Num(t) => Some(t),
+        Token::Ident(t) | Token::Num(t) => Some(t),
         _ => None,
     }
 }
 /// Reference that starts at token `i`, and how many tokens it takes (not counting the sheet).
-pub(crate) fn leer_ref(v: &[Ficha], i: usize) -> Option<(Esq, Esq, usize)> {
-    let a = texto(v.get(i)?)?;
-    let dos = v.get(i + 1) == Some(&Ficha::Op(":".into()));
-    let b = v.get(i + 2).and_then(texto).filter(|_| dos);
+pub(crate) fn read_ref(v: &[Token], i: usize) -> Option<(Corner, Corner, usize)> {
+    let a = text(v.get(i)?)?;
+    let two = v.get(i + 1) == Some(&Token::Op(":".into()));
+    let b = v.get(i + 2).and_then(text).filter(|_| two);
     if let Some(p) = ref_a1(a) {
         return Some(match b.and_then(ref_a1) {
             Some(q) => (p, q, 3),
@@ -83,13 +83,13 @@ pub(crate) fn leer_ref(v: &[Ficha], i: usize) -> Option<(Esq, Esq, usize)> {
     }
     let b = b?;
     if let (Some(p), Some(q)) = (col_a1(a), col_a1(b)) {
-        return Some(((p.0, p.1, 0, true), (q.0, q.1, MAX_FILAS - 1, true), 3));
+        return Some(((p.0, p.1, 0, true), (q.0, q.1, MAX_ROWS - 1, true), 3));
     }
-    let (p, q) = (fila_a1(a)?, fila_a1(b)?);
+    let (p, q) = (a1_row(a)?, a1_row(b)?);
     Some(((0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1), 3))
 }
 
-fn sin_prefijo(n: &str) -> String {
+fn unprefixed(n: &str) -> String {
     let mut n = n;
     while let Some(r) = n.strip_prefix("_xlfn.").or(n.strip_prefix("_xlws.")) {
         n = r;
@@ -97,22 +97,22 @@ fn sin_prefijo(n: &str) -> String {
     n.to_ascii_uppercase()
 }
 
-impl Analizador {
+impl Parser {
     fn op(&self) -> Option<&str> {
         match self.v.get(self.i) {
-            Some(Ficha::Op(o)) => Some(o),
+            Some(Token::Op(o)) => Some(o),
             _ => None,
         }
     }
-    fn toma(&mut self, o: &str) -> Option<()> {
+    fn takes(&mut self, o: &str) -> Option<()> {
         (self.op() == Some(o)).then(|| self.i += 1)
     }
-    fn nivel(&mut self, n: usize) -> Option<Expr> {
+    fn level(&mut self, n: usize) -> Option<Expr> {
         const N: [&[&str]; 5] = [&["=", "<>", "<", ">", "<=", ">="], &["&"], &["+", "-"], &["*", "/"], &["^"]];
         if n == N.len() {
-            return self.unario();
+            return self.unary();
         }
-        let mut a = self.nivel(n + 1)?;
+        let mut a = self.level(n + 1)?;
         while let Some(o) = self.op().filter(|o| N[n].contains(o)).map(String::from) {
             self.i += 1;
             // Each chained operator is one more level when evaluating.
@@ -120,134 +120,134 @@ impl Analizador {
             if self.ops > 1000 {
                 return None;
             }
-            a = Expr::Bin(o, a.into(), self.nivel(n + 1)?.into());
+            a = Expr::Bin(o, a.into(), self.level(n + 1)?.into());
         }
         Some(a)
     }
-    fn unario(&mut self) -> Option<Expr> {
-        self.prof += 1;
-        if self.prof > 64 {
+    fn unary(&mut self) -> Option<Expr> {
+        self.depth += 1;
+        if self.depth > 64 {
             return None;
         }
-        let r = if self.toma("-").is_some() {
-            Expr::Neg(self.unario()?.into())
-        } else if self.toma("+").is_some() {
-            self.unario()?
+        let r = if self.takes("-").is_some() {
+            Expr::Neg(self.unary()?.into())
+        } else if self.takes("+").is_some() {
+            self.unary()?
         } else {
-            let mut a = self.atomo()?;
-            while self.toma("%").is_some() {
+            let mut a = self.atom()?;
+            while self.takes("%").is_some() {
                 a = Expr::Pct(a.into());
             }
             a
         };
-        self.prof -= 1;
+        self.depth -= 1;
         Some(r)
     }
-    fn constante(&mut self) -> Option<Valor> {
-        let neg = self.toma("-").is_some();
+    fn constant(&mut self) -> Option<Value> {
+        let neg = self.takes("-").is_some();
         let v = match self.v.get(self.i)? {
-            Ficha::Num(n) => Valor::Num(n.parse::<f64>().ok()? * if neg { -1. } else { 1. }),
+            Token::Num(n) => Value::Num(n.parse::<f64>().ok()? * if neg { -1. } else { 1. }),
             _ if neg => return None,
-            Ficha::Cadena(s) => cadena(s)?,
-            Ficha::Ident(t) if t.eq_ignore_ascii_case("TRUE") => Valor::Log(true),
-            Ficha::Ident(t) if t.eq_ignore_ascii_case("FALSE") => Valor::Log(false),
+            Token::Str(s) => string(s)?,
+            Token::Ident(t) if t.eq_ignore_ascii_case("TRUE") => Value::Log(true),
+            Token::Ident(t) if t.eq_ignore_ascii_case("FALSE") => Value::Log(false),
             _ => return None,
         };
         self.i += 1;
         Some(v)
     }
-    fn atomo(&mut self) -> Option<Expr> {
-        if let Some((a, b, n)) = leer_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Ficha::Op("(".into()))) {
+    fn atom(&mut self) -> Option<Expr> {
+        if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("(".into()))) {
             self.i += n;
-            return Some(Expr::R(Refe { hoja: None, a, b }));
+            return Some(Expr::R(CellRef { sheet: None, a, b }));
         }
         let f = self.v.get(self.i)?.clone();
         self.i += 1;
         Some(match f {
-            Ficha::Num(n) => Expr::V(Valor::Num(n.parse().ok()?)),
-            Ficha::Cadena(s) => Expr::V(cadena(&s)?),
-            Ficha::Error(e) => {
+            Token::Num(n) => Expr::V(Value::Num(n.parse().ok()?)),
+            Token::Str(s) => Expr::V(string(&s)?),
+            Token::Error(e) => {
                 let e = e.to_ascii_uppercase();
-                Expr::V(Valor::Error(crate::ERRORES.iter().position(|x| x.0 == e)? as u8))
+                Expr::V(Value::Error(crate::ERRORS.iter().position(|x| x.0 == e)? as u8))
             }
-            Ficha::Op(o) if o == "(" => {
-                let e = self.nivel(0)?;
-                self.toma(")")?;
+            Token::Op(o) if o == "(" => {
+                let e = self.level(0)?;
+                self.takes(")")?;
                 e
             }
-            Ficha::Op(o) if o == "{" => {
+            Token::Op(o) if o == "{" => {
                 let mut m = vec![vec![]];
                 loop {
-                    let c = self.constante()?;
+                    let c = self.constant()?;
                     m.last_mut()?.push(c);
-                    if self.toma(",").is_some() {
+                    if self.takes(",").is_some() {
                         continue;
                     }
-                    if self.toma(";").is_none() {
+                    if self.takes(";").is_none() {
                         break;
                     }
                     m.push(vec![]);
                 }
-                self.toma("}")?;
+                self.takes("}")?;
                 let n = m[0].len();
                 if m.iter().any(|f| f.len() != n) {
                     return None;
                 }
-                Expr::Matriz(m)
+                Expr::Matrix(m)
             }
-            Ficha::Op(_) => return None,
-            Ficha::Ident(t) if t.ends_with('!') => {
+            Token::Op(_) => return None,
+            Token::Ident(t) if t.ends_with('!') => {
                 // Another workbook, or several sheets at once.
                 if t.contains(['[', ':']) {
                     return None;
                 }
-                if matches!(self.v.get(self.i), Some(Ficha::Error(_))) {
+                if matches!(self.v.get(self.i), Some(Token::Error(_))) {
                     self.i += 1;
-                    return Some(Expr::V(Valor::Error(crate::evaluar::REF)));
+                    return Some(Expr::V(Value::Error(crate::eval::REF)));
                 }
-                let (a, b, n) = leer_ref(&self.v, self.i)?;
+                let (a, b, n) = read_ref(&self.v, self.i)?;
                 self.i += n;
-                Expr::R(Refe { hoja: Some(nombre_hoja(&t).into()), a, b })
+                Expr::R(CellRef { sheet: Some(sheet_name(&t).into()), a, b })
             }
-            Ficha::Ident(t) => {
-                if self.toma("(").is_some() {
+            Token::Ident(t) => {
+                if self.takes("(").is_some() {
                     let mut a = vec![];
-                    if self.toma(")").is_none() {
+                    if self.takes(")").is_none() {
                         loop {
                             // An empty argument counts: SI(A1;;3).
-                            a.push(if matches!(self.op(), Some("," | ")")) { Expr::V(Valor::Vacio) } else { self.nivel(0)? });
-                            if self.toma(",").is_none() {
+                            a.push(if matches!(self.op(), Some("," | ")")) { Expr::V(Value::Empty) } else { self.level(0)? });
+                            if self.takes(",").is_none() {
                                 break;
                             }
                         }
-                        self.toma(")")?;
+                        self.takes(")")?;
                     }
-                    return Some(Expr::F(sin_prefijo(&t), a));
+                    return Some(Expr::F(unprefixed(&t), a));
                 }
                 match t.to_ascii_uppercase().as_str() {
-                    "TRUE" => Expr::V(Valor::Log(true)),
-                    "FALSE" => Expr::V(Valor::Log(false)),
-                    _ => Expr::Nombre(t),
+                    "TRUE" => Expr::V(Value::Log(true)),
+                    "FALSE" => Expr::V(Value::Log(false)),
+                    _ => Expr::Name(t),
                 }
             }
         })
     }
 }
-fn cadena(s: &str) -> Option<Valor> {
-    (s.len() > 1 && s.ends_with('"')).then(|| Valor::Txt(s[1..s.len() - 1].replace("\"\"", "\"")))
+fn string(s: &str) -> Option<Value> {
+    (s.len() > 1 && s.ends_with('"')).then(|| Value::Txt(s[1..s.len() - 1].replace("\"\"", "\"")))
 }
 
 /// Only the grammar: it may contain functions that cannot be computed.
-pub fn analizar(f: &str) -> Option<Expr> {
+pub fn parse(f: &str) -> Option<Expr> {
     if f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
         return None;
     }
-    let v = fichas(f.trim_start_matches('='))
+    let v = tokens(f.trim_start_matches('='))
         .into_iter()
-        .filter(|x| !matches!(x, Ficha::Op(o) if o.trim().is_empty()))
+        .filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty()))
         .collect();
-    let mut a = Analizador { v, i: 0, prof: 0, ops: 0 };
-    let e = a.nivel(0)?;
+    let mut a = Parser { v, i: 0, depth: 0, ops: 0 };
+    let e = a.level(0)?;
     (a.i == a.v.len()).then_some(e)
 }
 
@@ -256,31 +256,31 @@ pub(crate) fn da_ref(e: &Expr) -> bool {
     matches!(e, Expr::F(n, _) if matches!(n.as_str(), "INDEX" | "OFFSET" | "INDIRECT"))
 }
 /// A range where a single value goes is an array formula: it cannot be computed.
-fn valida(e: &Expr, matriz: bool) -> bool {
+fn valid(e: &Expr, matrix: bool) -> bool {
     match e {
-        Expr::V(_) | Expr::Nombre(_) => true,
-        Expr::R(r) => matriz || r.a == r.b,
-        Expr::Matriz(_) => matriz,
-        Expr::Neg(a) | Expr::Pct(a) => valida(a, matriz),
-        Expr::Bin(_, a, b) => valida(a, matriz) && valida(b, matriz),
+        Expr::V(_) | Expr::Name(_) => true,
+        Expr::R(r) => matrix || r.a == r.b,
+        Expr::Matrix(_) => matrix,
+        Expr::Neg(a) | Expr::Pct(a) => valid(a, matrix),
+        Expr::Bin(_, a, b) => valid(a, matrix) && valid(b, matrix),
         Expr::F(n, a) => {
-            let Some((min, max, tipo)) = firma(n).filter(|f| f.2 != 'x') else { return false };
-            let solo_ref = matches!(n.as_str(), "ROW" | "COLUMN" | "ISFORMULA" | "COUNTBLANK" | "OFFSET");
-            let pares = matches!(n.as_str(), "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MAXIFS" | "MINIFS");
+            let Some((min, max, kind)) = signature(n).filter(|f| f.2 != 'x') else { return false };
+            let only_ref = matches!(n.as_str(), "ROW" | "COLUMN" | "ISFORMULA" | "COUNTBLANK" | "OFFSET");
+            let even_pages = matches!(n.as_str(), "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MAXIFS" | "MINIFS");
             (min..=max).contains(&a.len())
                 && a.iter().enumerate().all(|(i, x)| {
-                    let rango = match tipo {
+                    let range = match kind {
                         'r' | 'm' => true,
                         'e' => false,
                         d => i < d.to_digit(10).unwrap_or(0) as usize,
                     };
-                    let es_ref = matches!(x, Expr::R(_) | Expr::Nombre(_)) || da_ref(x);
-                    if (solo_ref && i == 0 || pares && i == 0) && !es_ref {
+                    let is_ref = matches!(x, Expr::R(_) | Expr::Name(_)) || da_ref(x);
+                    if (only_ref && i == 0 || even_pages && i == 0) && !is_ref {
                         return false;
                     }
                     match x {
-                        Expr::R(_) | Expr::Matriz(_) if rango => true,
-                        _ => valida(x, tipo == 'm' || matriz),
+                        Expr::R(_) | Expr::Matrix(_) if range => true,
+                        _ => valid(x, kind == 'm' || matrix),
                     }
                 })
         }
@@ -288,42 +288,42 @@ fn valida(e: &Expr, matriz: bool) -> bool {
 }
 
 /// `None` if it uses something that cannot be computed.
-pub fn compilar(f: &str) -> Option<Expr> {
-    analizar(f).filter(|e| valida(e, false))
+pub fn compile(f: &str) -> Option<Expr> {
+    parse(f).filter(|e| valid(e, false))
 }
 /// For an array formula ({=…} in Excel), where ranges operate cell by cell.
-pub fn compilar_matriz(f: &str) -> Option<Expr> {
-    analizar(f).filter(|e| valida(e, true))
+pub fn compile_array(f: &str) -> Option<Expr> {
+    parse(f).filter(|e| valid(e, true))
 }
 
 /// Cells a formula depends on, even if it cannot be computed.
 #[derive(Default, Debug, PartialEq)]
 pub struct Deps {
-    pub(crate) rangos: Vec<(usize, Esq, Esq)>,
+    pub(crate) ranges: Vec<(usize, Corner, Corner)>,
     /// Uses something that changes from one row to another without being a relative reference.
-    pub(crate) fila: bool,
+    pub(crate) row: bool,
     /// Cannot be known: it depends on any change.
-    pub siempre: bool,
+    pub always: bool,
 }
-pub(crate) fn caja(a: &Esq, b: &Esq) -> Rango {
-    Rango { f0: a.2.min(b.2), c0: a.0.min(b.0), f1: a.2.max(b.2), c1: a.0.max(b.0) }
+pub(crate) fn bbox(a: &Corner, b: &Corner) -> Range {
+    Range { f0: a.2.min(b.2), c0: a.0.min(b.0), f1: a.2.max(b.2), c1: a.0.max(b.0) }
 }
 /// Token of a simple formula, borrowed from its text.
 #[derive(Clone, Copy, PartialEq)]
-enum Pieza<'a> {
+enum Piece<'a> {
     Ident(&'a str),
     Num(&'a str),
     Op(u8),
 }
 /// The tokens of a formula made only of references on its own sheet, numbers, operators and
 /// functions, without allocating; `None` for anything else (text, names, other sheets...).
-/// Tokens follow `funciones::fichas`, so `dependencias` finds the same.
-fn piezas(f: &str) -> Option<Vec<Pieza<'_>>> {
+/// Tokens follow `functions::tokens`, so `deps` finds the same.
+fn pieces(f: &str) -> Option<Vec<Piece<'_>>> {
     let b = f.as_bytes();
     let mut v = Vec::with_capacity(8);
     let mut i = 0;
     while i < b.len() {
-        let ini = i;
+        let begin = i;
         let x = b[i];
         if x.is_ascii_digit() || x == b'.' && b.get(i + 1).is_some_and(|d| d.is_ascii_digit()) {
             while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
@@ -338,7 +338,7 @@ fn piezas(f: &str) -> Option<Vec<Pieza<'_>>> {
                     }
                 }
             }
-            v.push(Pieza::Num(&f[ini..i]));
+            v.push(Piece::Num(&f[begin..i]));
         } else if x.is_ascii_alphabetic() || matches!(x, b'_' | b'$' | b'\\') {
             while i < b.len() && (b[i].is_ascii_alphanumeric() || matches!(b[i], b'_' | b'$' | b'.' | b'\\')) {
                 i += 1;
@@ -346,11 +346,11 @@ fn piezas(f: &str) -> Option<Vec<Pieza<'_>>> {
             if matches!(b.get(i), Some(b'[' | b'!')) {
                 return None;
             }
-            v.push(Pieza::Ident(&f[ini..i]));
+            v.push(Piece::Ident(&f[begin..i]));
         } else if x.is_ascii() && !matches!(x, b'"' | b'\'' | b'#' | b'[' | b']' | b'{' | b'}' | b'!' | b'@') && !x.is_ascii_alphanumeric() {
             i += 1;
             if !x.is_ascii_whitespace() {
-                v.push(Pieza::Op(x));
+                v.push(Piece::Op(x));
             }
         } else {
             return None;
@@ -358,120 +358,120 @@ fn piezas(f: &str) -> Option<Vec<Pieza<'_>>> {
     }
     Some(v)
 }
-/// `dependencias` for simple formulas, which are most of them, at a fraction of the cost.
-fn dependencias_simples(hoja: usize, f: &str, d: &mut Deps) -> Option<()> {
-    let v = piezas(f)?;
-    fn texto<'a>(p: Option<&Pieza<'a>>) -> Option<&'a str> {
+/// `deps` for simple formulas, which are most of them, at a fraction of the cost.
+fn simple_deps(sheet: usize, f: &str, d: &mut Deps) -> Option<()> {
+    let v = pieces(f)?;
+    fn text<'a>(p: Option<&Piece<'a>>) -> Option<&'a str> {
         match p {
-            Some(Pieza::Ident(t) | Pieza::Num(t)) => Some(t),
+            Some(Piece::Ident(t) | Piece::Num(t)) => Some(t),
             _ => None,
         }
     }
-    let mut rangos = vec![];
+    let mut ranges = vec![];
     let mut i = 0;
     while i < v.len() {
-        if let Pieza::Ident(t) = v[i] {
-            if v.get(i + 1) == Some(&Pieza::Op(b'(')) {
-                if matches!(sin_prefijo(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA") {
+        if let Piece::Ident(t) = v[i] {
+            if v.get(i + 1) == Some(&Piece::Op(b'(')) {
+                if matches!(unprefixed(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA") {
                     return None;
                 }
                 i += 1;
                 continue;
             }
         }
-        let Some(a) = texto(v.get(i)) else {
+        let Some(a) = text(v.get(i)) else {
             i += 1;
             continue;
         };
-        let b = texto(v.get(i + 2)).filter(|_| v.get(i + 1) == Some(&Pieza::Op(b':')));
+        let b = text(v.get(i + 2)).filter(|_| v.get(i + 1) == Some(&Piece::Op(b':')));
         if let Some(p) = ref_a1(a) {
             match b.and_then(ref_a1) {
-                Some(q) => (rangos.push((hoja, p, q)), i += 3),
-                None => (rangos.push((hoja, p, p)), i += 1),
+                Some(q) => (ranges.push((sheet, p, q)), i += 3),
+                None => (ranges.push((sheet, p, p)), i += 1),
             };
         } else if let Some((p, q)) = b.and_then(|b| Some((col_a1(a)?, col_a1(b)?))) {
-            rangos.push((hoja, (p.0, p.1, 0, true), (q.0, q.1, MAX_FILAS - 1, true)));
+            ranges.push((sheet, (p.0, p.1, 0, true), (q.0, q.1, MAX_ROWS - 1, true)));
             i += 3;
-        } else if let Some((p, q)) = b.and_then(|b| Some((fila_a1(a)?, fila_a1(b)?))) {
-            rangos.push((hoja, (0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1)));
+        } else if let Some((p, q)) = b.and_then(|b| Some((a1_row(a)?, a1_row(b)?))) {
+            ranges.push((sheet, (0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1)));
             i += 3;
-        } else if matches!(v[i], Pieza::Num(_)) {
+        } else if matches!(v[i], Piece::Num(_)) {
             i += 1;
         } else {
             // A name, TRUE, a table...: the full analysis knows.
             return None;
         }
     }
-    d.rangos.extend(rangos);
+    d.ranges.extend(ranges);
     Some(())
 }
 
-pub fn dependencias(l: &Libro, hoja: usize, celda: (u32, u32), f: &str, prof: usize, d: &mut Deps) {
-    if dependencias_simples(hoja, f, d).is_none() {
-        dependencias_todas(l, hoja, celda, f, prof, d);
+pub fn deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize, d: &mut Deps) {
+    if simple_deps(sheet, f, d).is_none() {
+        all_deps(l, sheet, cell, f, depth, d);
     }
 }
-fn dependencias_todas(l: &Libro, hoja: usize, celda: (u32, u32), f: &str, prof: usize, d: &mut Deps) {
-    let v: Vec<Ficha> = fichas(f).into_iter().filter(|x| !matches!(x, Ficha::Op(o) if o.trim().is_empty())).collect();
+fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize, d: &mut Deps) {
+    let v: Vec<Token> = tokens(f).into_iter().filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty())).collect();
     let mut i = 0;
-    let mut en = Some(hoja);
+    let mut en = Some(sheet);
     while i < v.len() {
-        let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
-        if let Ficha::Ident(t) = &v[i] {
+        let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+        if let Token::Ident(t) = &v[i] {
             if t.ends_with('!') {
-                let n = nombre_hoja(t);
-                d.siempre |= i > 0 && v[i - 1] == Ficha::Op(":".into()) || n.contains(':');
-                en = l.indice_hoja(&n);
+                let n = sheet_name(t);
+                d.always |= i > 0 && v[i - 1] == Token::Op(":".into()) || n.contains(':');
+                en = l.sheet_index(&n);
                 i += 1;
                 continue;
             }
             if func {
-                d.siempre |= matches!(sin_prefijo(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA");
+                d.always |= matches!(unprefixed(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA");
                 i += 1;
                 continue;
             }
         }
-        if let Some((a, b, n)) = leer_ref(&v, i) {
+        if let Some((a, b, n)) = read_ref(&v, i) {
             if let Some(h) = en {
-                d.rangos.push((h, a, b));
+                d.ranges.push((h, a, b));
             }
             i += n;
         } else {
-            if let Ficha::Ident(t) = &v[i] {
-                if let Some((h, r)) = l.ref_tabla(t, hoja, celda) {
-                    d.rangos.push((h, (r.c0, true, r.f0, true), (r.c1, true, r.f1, true)));
-                    d.fila |= t.contains("This Row");
+            if let Token::Ident(t) = &v[i] {
+                if let Some((h, r)) = l.table_ref(t, sheet, cell) {
+                    d.ranges.push((h, (r.c0, true, r.f0, true), (r.c1, true, r.f1, true)));
+                    d.row |= t.contains("This Row");
                 } else if t.contains('[') {
-                    d.siempre = true;
-                } else if let Some(n) = l.nombre(t, hoja).filter(|_| prof < 8) {
-                    dependencias(l, hoja, celda, &n.formula, prof + 1, d);
+                    d.always = true;
+                } else if let Some(n) = l.name(t, sheet).filter(|_| depth < 8) {
+                    deps(l, sheet, cell, &n.formula, depth + 1, d);
                 }
             }
             i += 1;
         }
-        en = Some(hoja);
+        en = Some(sheet);
     }
 }
 
 #[cfg(test)]
-mod pruebas_dependencias {
+mod dependency_tests {
     use super::*;
     #[test]
-    fn simples_como_todas() {
-        let l = Libro::default();
-        let casos = [
+    fn simple_match_full() {
+        let l = Workbook::default();
+        let cases = [
             "A1*2+1", "SUM(A1:B5)", "$A$1+B$2*$C3", "SUM(A:A)", "SUM($B:C)", "SUM(1:3)", "SUM($2:$2)", "A1:B2:C3", "1.5E+3+A1", ".5*B2",
             "ROUND(A1, 2)", "IF(A1<=3,B1,C1)", "A1 : B2", "_xlfn.STDEV.S(A1:A9)", "LOG10(A1)", "-A1%", "MAX( A1 , B2 )", "A1^2&B1", "IV1+XFD3",
             "SUM(A1:A3)+1:2", "A1:", ":A1", "",
         ];
-        for f in casos {
+        for f in cases {
             let (mut a, mut b) = (Deps::default(), Deps::default());
-            assert!(dependencias_simples(0, f, &mut a).is_some(), "{f}");
-            dependencias_todas(&l, 0, (0, 0), f, 0, &mut b);
-            assert_eq!((a.rangos, a.fila, a.siempre), (b.rangos, b.fila, b.siempre), "{f}");
+            assert!(simple_deps(0, f, &mut a).is_some(), "{f}");
+            all_deps(&l, 0, (0, 0), f, 0, &mut b);
+            assert_eq!((a.ranges, a.row, a.always), (b.ranges, b.row, b.always), "{f}");
         }
         for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "ZZZZ1", "A0", "A"] {
-            assert!(dependencias_simples(0, f, &mut Deps::default()).is_none(), "{f}");
+            assert!(simple_deps(0, f, &mut Deps::default()).is_none(), "{f}");
         }
     }
 }

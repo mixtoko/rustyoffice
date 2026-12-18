@@ -16,41 +16,41 @@ pub struct PictureWatermark {
 impl Editor {
     /// Puts a picture as the watermark of the whole document (taking away any other); `None`
     /// takes away the watermark, whichever it is.
-    pub fn set_picture_watermark(&mut self, sel: Seleccion, pic: Option<PictureWatermark>) -> R<Seleccion> {
+    pub fn set_picture_watermark(&mut self, sel: Selection, pic: Option<PictureWatermark>) -> R<Selection> {
         // Any watermark goes away first; a header is made if there is none.
-        self.marca_agua(sel, None)?;
+        self.watermark(sel, None)?;
         let Some(pic) = pic else { return Ok(sel) };
         let mut new = None;
-        if self.doc.secciones.first().is_some_and(|s| s.cabeceras[0].is_none()) {
-            new = Some(self.zona_vacia(false)?);
+        if self.doc.sections.first().is_some_and(|s| s.headers[0].is_none()) {
+            new = Some(self.empty_story(false)?);
         }
-        let first = self.primera_seccion();
+        let first = self.first_section();
         if let Some(rel) = &new {
-            self.en_seccion((first, first), |e, s| {
+            self.in_section((first, first), |e, s| {
                 let x = e.xml(&format!("<w:headerReference xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" w:type=\"default\" r:id=\"{rel}\"/>"));
-                s.hijos.insert(0, Hijo::E(x));
+                s.children.insert(0, Child::E(x));
                 Ok(())
             })?;
         }
-        let parts = self.partes_cabecera();
+        let parts = self.header_parts();
         // As big as fits the text area, keeping its shape.
-        let s = self.doc.secciones.first();
-        let (aw, ah) = s.map_or((451., 648.), |s| (s.ancho - s.margen[1] - s.margen[3], s.alto - s.margen[0] - s.margen[2]));
+        let s = self.doc.sections.first();
+        let (aw, ah) = s.map_or((451., 648.), |s| (s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]));
         let (pw, ph) = (pic.width.max(1) as f32, pic.height.max(1) as f32);
         let k = (aw.max(36.) / pw).min(ah.max(36.) / ph);
         let (w, h) = (pw * k, ph * k);
         let mime = if pic.ext == "jpg" { "image/jpeg".to_string() } else { format!("image/{}", pic.ext) };
         let mut rels = vec![];
-        self.q.renovar();
+        self.q.refresh();
         for &i in &parts {
-            let from = self.otras[i].nombre.clone();
+            let from = self.others[i].name.clone();
             let dir = from.rsplit_once('/').map_or("word", |d| d.0).to_string();
-            let n = (1..).find(|n| !self.q.existe(&format!("{dir}/media/watermark{n}.{}", pic.ext))).unwrap_or(1);
-            let rel = ooxml::partes::anadir_parte(&mut self.q, &from, &format!("{dir}/media/watermark{n}.{}", pic.ext), pic.bytes.clone(), "image", &mime).map_err(err)?;
+            let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/watermark{n}.{}", pic.ext))).unwrap_or(1);
+            let rel = ooxml::parts::add_part(&mut self.q, &from, &format!("{dir}/media/watermark{n}.{}", pic.ext), pic.bytes.clone(), "image", &mime).map_err(err)?;
             rels.push((i, rel));
         }
         let wash = if pic.washout { " gain=\"19661f\" blacklevel=\"22938f\"" } else { "" };
-        self.paso(sel, false, |e| {
+        self.step(sel, false, |e| {
             for (n, (k, rel)) in rels.into_iter().enumerate() {
                 let run = e.xml(&format!(
                     "<w:r><w:rPr><w:noProof/></w:rPr><w:pict xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">\
@@ -59,24 +59,24 @@ impl Editor {
                     n + 1,
                     3049 + n
                 ));
-                let root = &e.otras[k].arbol.raiz;
+                let root = &e.others[k].tree.root;
                 let id = root.id;
-                let p = root.elems().find(|x| x.es("p")).map(|p| (p.id, p.hijos.iter().position(|h| matches!(h, Hijo::E(x) if !x.es("pPr"))).unwrap_or(p.hijos.len())));
+                let p = root.elems().find(|x| x.is("p")).map(|p| (p.id, p.children.iter().position(|h| matches!(h, Child::E(x) if !x.is("pPr"))).unwrap_or(p.children.len())));
                 match p {
-                    Some((id, i)) => e.sust(id, i, 0, vec![Hijo::E(run)]),
+                    Some((id, i)) => e.subst(id, i, 0, vec![Child::E(run)]),
                     None => {
                         let mut p = e.e("p", &[]);
-                        p.hijos.push(Hijo::E(run));
-                        e.sust(id, 0, 0, vec![Hijo::E(p)]);
+                        p.children.push(Child::E(run));
+                        e.subst(id, 0, 0, vec![Child::E(p)]);
                     }
                 }
             }
             Ok(sel)
         })?;
         // One step to undo, with the removal and the new header.
-        self.juntar_pasos();
+        self.merge_undo_steps();
         if new.is_some() {
-            self.juntar_pasos();
+            self.merge_undo_steps();
         }
         Ok(sel)
     }
@@ -84,14 +84,14 @@ impl Editor {
     /// Whether the document has a picture watermark, and if it is washed out.
     pub fn picture_watermark(&self) -> Option<bool> {
         let mut r = None;
-        for s in &self.doc.secciones {
-            for z in s.cabeceras.iter().flatten() {
-                parrafos(z, &mut |p| {
-                    for t in &p.trozos {
-                        if let Cont::Objeto(o) = &t.cont {
-                            match &o.dibujo {
-                                Dibujo::Washout(_) if o.ancla.as_ref().is_some_and(|a| a.detras) => r = r.or(Some(true)),
-                                Dibujo::Imagen { .. } if o.ancla.as_ref().is_some_and(|a| a.detras) => r = r.or(Some(false)),
+        for s in &self.doc.sections {
+            for z in s.headers.iter().flatten() {
+                paragraphs(z, &mut |p| {
+                    for t in &p.chunks {
+                        if let RunContent::Object(o) = &t.content {
+                            match &o.drawing {
+                                Drawing::Washout(_) if o.anchor.as_ref().is_some_and(|a| a.behind) => r = r.or(Some(true)),
+                                Drawing::Image { .. } if o.anchor.as_ref().is_some_and(|a| a.behind) => r = r.or(Some(false)),
                                 _ => {}
                             }
                         }

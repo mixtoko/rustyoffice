@@ -1,53 +1,53 @@
 //! A small form: text and number fields, boxes to tick and lists to go through.
 use super::*;
-use documento::edicion::TipoForma;
+use document::edit::ShapeKind;
 
-pub(super) enum Valor {
-    Texto(Campo),
+pub(super) enum Value {
+    Text(TextField),
     /// Text that may have several lines (Shift+Enter).
-    Lineas(Campo),
-    Si(bool),
-    Elige(usize, Vec<String>),
+    Lines(TextField),
+    Check(bool),
+    Choose(usize, Vec<String>),
 }
 /// What the dialog is for.
-pub(super) enum Para {
-    NuevoEstilo,
-    ModEstilo(String, bool),
-    Alternativo(u32),
-    Tam(u32, f32),
-    Recorte(u32),
-    Borde(u32),
-    Relleno(u32),
-    TextoForma(u32),
-    Forma(TipoForma),
-    Ordenar,
-    Pagina(Box<documento::edicion::DatosPagina>),
+pub(super) enum Target {
+    NewStyle,
+    ModifyStyle(String, bool),
+    AltText(u32),
+    Size(u32, f32),
+    Clip(u32),
+    Border(u32),
+    Fill(u32),
+    ShapeText(u32),
+    Shape(ShapeKind),
+    Sort,
+    Page(Box<document::edit::PageSetup>),
     /// The tab stops the paragraph had.
-    Tabulaciones(Vec<documento::Tabulador>),
-    EmpezarLista,
+    TabStops(Vec<document::TabStop>),
+    StartList,
     /// A caption, or (true) the table of figures.
-    Leyenda(bool),
-    BordesPagina,
-    MarcaAgua,
+    Legend(bool),
+    PageBorders,
+    Watermark,
     DropCap,
     LineNumbering,
     /// Where the word is, and the synonyms offered.
-    Thesaurus(documento::edicion::Seleccion, Vec<String>),
+    Thesaurus(document::edit::Selection, Vec<String>),
     PictureWatermark,
 }
-pub(super) struct Dialogo {
-    pub titulo: String,
-    pub campos: Vec<(String, Valor)>,
-    pub foco: usize,
-    pub para: Para,
+pub(super) struct Dialog {
+    pub title: String,
+    pub fields: Vec<(String, Value)>,
+    pub focus: usize,
+    pub para: Target,
     pub error: Option<String>,
-    pub pestana: u64,
+    pub tab: u64,
 }
 
-const ANCHO: f32 = 460.;
-const FILA_D: f32 = 30.;
+const WIDTH: f32 = 460.;
+const DIALOG_ROW_H: f32 = 30.;
 /// Colours to choose from, with their names.
-pub(super) const COLORES: [(&str, Option<u32>); 10] = [
+pub(super) const COLORS: [(&str, Option<u32>); 10] = [
     ("Sin color", None),
     ("Negro", Some(0x000000)),
     ("Gris", Some(0x808080)),
@@ -59,208 +59,208 @@ pub(super) const COLORES: [(&str, Option<u32>); 10] = [
     ("Amarillo", Some(0xFFE699)),
     ("Naranja", Some(0xED7D31)),
 ];
-pub(super) fn elige_color(c: Option<u32>) -> Valor {
-    let mut v: Vec<String> = COLORES.iter().map(|x| x.0.to_string()).collect();
-    let i = match COLORES.iter().position(|x| x.1 == c) {
+pub(super) fn pick_color(c: Option<u32>) -> Value {
+    let mut v: Vec<String> = COLORS.iter().map(|x| x.0.to_string()).collect();
+    let i = match COLORS.iter().position(|x| x.1 == c) {
         Some(i) => i,
         None => {
             v.push(format!("#{:06X}", c.unwrap_or(0)));
             v.len() - 1
         }
     };
-    Valor::Elige(i, v)
+    Value::Choose(i, v)
 }
-/// The colour chosen in a list made by `elige_color`; `antes` if it is the one it had.
-pub(super) fn color_elegido(v: &Valor, antes: Option<u32>) -> Option<u32> {
+/// The colour chosen in a list made by `pick_color`; `before` if it is the one it had.
+pub(super) fn chosen_color(v: &Value, before: Option<u32>) -> Option<u32> {
     match v {
         // The one it had, if not in the list, is written as #RRGGBB.
-        Valor::Elige(i, l) => COLORES.get(*i).map_or_else(|| l.get(*i).and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).or(antes), |x| x.1),
-        _ => antes,
+        Value::Choose(i, l) => COLORS.get(*i).map_or_else(|| l.get(*i).and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).or(before), |x| x.1),
+        _ => before,
     }
 }
 
-impl Dialogo {
-    pub fn nuevo(titulo: &str, para: Para, campos: Vec<(&str, Valor)>, pestana: u64) -> Dialogo {
-        let mut d = Dialogo { titulo: titulo.into(), campos: campos.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), foco: 0, para, error: None, pestana };
-        if let Some((_, Valor::Texto(c) | Valor::Lineas(c))) = d.campos.first_mut() {
-            c.todo();
+impl Dialog {
+    pub fn new(title: &str, para: Target, fields: Vec<(&str, Value)>, tab: u64) -> Dialog {
+        let mut d = Dialog { title: title.into(), fields: fields.into_iter().map(|(a, b)| (a.to_string(), b)).collect(), focus: 0, para, error: None, tab };
+        if let Some((_, Value::Text(c) | Value::Lines(c))) = d.fields.first_mut() {
+            c.all();
         }
         d
     }
-    pub fn texto(&self, i: usize) -> String {
-        match self.campos.get(i).map(|c| &c.1) {
-            Some(Valor::Texto(c) | Valor::Lineas(c)) => c.texto.clone(),
+    pub fn text(&self, i: usize) -> String {
+        match self.fields.get(i).map(|c| &c.1) {
+            Some(Value::Text(c) | Value::Lines(c)) => c.text.clone(),
             _ => String::new(),
         }
     }
-    pub fn si(&self, i: usize) -> bool {
-        matches!(self.campos.get(i).map(|c| &c.1), Some(Valor::Si(true)))
+    pub fn is_checked(&self, i: usize) -> bool {
+        matches!(self.fields.get(i).map(|c| &c.1), Some(Value::Check(true)))
     }
-    pub fn elegido(&self, i: usize) -> usize {
-        match self.campos.get(i).map(|c| &c.1) {
-            Some(Valor::Elige(k, _)) => *k,
+    pub fn selected(&self, i: usize) -> usize {
+        match self.fields.get(i).map(|c| &c.1) {
+            Some(Value::Choose(k, _)) => *k,
             _ => 0,
         }
     }
-    pub fn pegar(&mut self, s: &str) {
-        match self.campos.get_mut(self.foco).map(|c| &mut c.1) {
-            Some(Valor::Texto(c)) => c.insertar(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
-            Some(Valor::Lineas(c)) => c.insertar(&s.replace('\r', "").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect::<String>()),
+    pub fn paste(&mut self, s: &str) {
+        match self.fields.get_mut(self.focus).map(|c| &mut c.1) {
+            Some(Value::Text(c)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
+            Some(Value::Lines(c)) => c.insert(&s.replace('\r', "").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect::<String>()),
             _ => {}
         }
     }
-    fn cambiar(&mut self, i: usize, d: i8) {
-        match self.campos.get_mut(i).map(|c| &mut c.1) {
-            Some(Valor::Si(b)) => *b = !*b,
-            Some(Valor::Elige(k, v)) if !v.is_empty() => *k = (*k as i64 + d as i64).rem_euclid(v.len() as i64) as usize,
+    fn change(&mut self, i: usize, d: i8) {
+        match self.fields.get_mut(i).map(|c| &mut c.1) {
+            Some(Value::Check(b)) => *b = !*b,
+            Some(Value::Choose(k, v)) if !v.is_empty() => *k = (*k as i64 + d as i64).rem_euclid(v.len() as i64) as usize,
             _ => {}
         }
     }
 }
 
 impl App {
-    pub(super) fn abrir_dlg_maq(&mut self, d: Dialogo) {
+    pub(super) fn open_layout_dialog(&mut self, d: Dialog) {
         self.menu = None;
-        self.maq.dialogo = Some(d);
+        self.writer_layout.dialog = Some(d);
     }
-    pub(in crate::interfaz) fn orden_dialogo(&mut self, a: Am) {
-        let Some(d) = &mut self.maq.dialogo else { return };
+    pub(in crate::ui) fn dialog_cmd(&mut self, a: Am) {
+        let Some(d) = &mut self.writer_layout.dialog else { return };
         match a {
-            Am::Foco(i) => {
-                d.foco = i as usize;
-                if let Some((_, Valor::Elige(..) | Valor::Si(_))) = d.campos.get(i as usize) {
-                    d.cambiar(i as usize, 1);
+            Am::Focus(i) => {
+                d.focus = i as usize;
+                if let Some((_, Value::Choose(..) | Value::Check(_))) = d.fields.get(i as usize) {
+                    d.change(i as usize, 1);
                 }
             }
-            Am::Cambiar(i, k) => {
-                d.foco = i as usize;
-                d.cambiar(i as usize, k);
+            Am::Change(i, k) => {
+                d.focus = i as usize;
+                d.change(i as usize, k);
             }
-            Am::Cancelar => self.maq.dialogo = None,
-            Am::Aceptar => self.aceptar_dlg_maq(),
+            Am::Cancel => self.writer_layout.dialog = None,
+            Am::Accept => self.accept_layout_dialog(),
             _ => {}
         }
     }
-    pub(in crate::interfaz) fn tecla_dlg_maq(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
-        let d = self.maq.dialogo.as_mut()?;
-        let n = d.campos.len().max(1);
+    pub(in crate::ui) fn layout_dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let d = self.writer_layout.dialog.as_mut()?;
+        let n = d.fields.len().max(1);
         match k {
-            Tecla::Esc => self.maq.dialogo = None,
-            Tecla::Intro if m.mayus && matches!(d.campos.get(d.foco), Some((_, Valor::Lineas(_)))) => {
-                if let Some((_, Valor::Lineas(c))) = d.campos.get_mut(d.foco) {
-                    c.insertar("\n");
+            Key::Esc => self.writer_layout.dialog = None,
+            Key::Enter if m.shift && matches!(d.fields.get(d.focus), Some((_, Value::Lines(_)))) => {
+                if let Some((_, Value::Lines(c))) = d.fields.get_mut(d.focus) {
+                    c.insert("\n");
                 }
             }
-            Tecla::Intro => self.aceptar_dlg_maq(),
-            Tecla::Tab => {
-                d.foco = (d.foco + if m.mayus { n - 1 } else { 1 }) % n;
-                if let Some((_, Valor::Texto(c) | Valor::Lineas(c))) = d.campos.get_mut(d.foco) {
-                    c.todo();
+            Key::Enter => self.accept_layout_dialog(),
+            Key::Tab => {
+                d.focus = (d.focus + if m.shift { n - 1 } else { 1 }) % n;
+                if let Some((_, Value::Text(c) | Value::Lines(c))) = d.fields.get_mut(d.focus) {
+                    c.all();
                 }
             }
-            Tecla::Letra('v') if m.ctrl => return Some(Orden2::Pegar),
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                let i = d.foco;
-                match d.campos.get_mut(i).map(|c| &mut c.1) {
-                    Some(Valor::Texto(c) | Valor::Lineas(c)) => {
-                        c.tecla(k, m, texto);
+                let i = d.focus;
+                match d.fields.get_mut(i).map(|c| &mut c.1) {
+                    Some(Value::Text(c) | Value::Lines(c)) => {
+                        c.key(k, m, text);
                     }
-                    Some(Valor::Elige(..)) if matches!(k, Tecla::Izq | Tecla::Der | Tecla::Arr | Tecla::Aba) => d.cambiar(i, if matches!(k, Tecla::Izq | Tecla::Arr) { -1 } else { 1 }),
-                    Some(Valor::Si(_)) if k == Tecla::Letra(' ') => d.cambiar(i, 1),
+                    Some(Value::Choose(..)) if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down) => d.change(i, if matches!(k, Key::Left | Key::Up) { -1 } else { 1 }),
+                    Some(Value::Check(_)) if k == Key::Char(' ') => d.change(i, 1),
                     _ => {}
                 }
             }
         }
         None
     }
-    pub(in crate::interfaz) fn pintar_dlg_maq(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(d) = self.maq.dialogo.take() else { return };
-        let alto_campos: f32 = d.campos.iter().map(|c| if matches!(c.1, Valor::Lineas(_)) { FILA_D * 3. } else { FILA_D }).sum();
-        let alto = 52. + alto_campos + if d.error.is_some() { 24. } else { 0. } + 46.;
-        let (x, y) = (((aw - ANCHO) / 2.).max(2.), ((ah - alto) / 3.).max(2.));
+    pub(in crate::ui) fn paint_layout_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(d) = self.writer_layout.dialog.take() else { return };
+        let fields_height: f32 = d.fields.iter().map(|c| if matches!(c.1, Value::Lines(_)) { DIALOG_ROW_H * 3. } else { DIALOG_ROW_H }).sum();
+        let height = 52. + fields_height + if d.error.is_some() { 24. } else { 0. } + 46.;
+        let (x, y) = (((aw - WIDTH) / 2.).max(2.), ((ah - height) / 3.).max(2.));
         // Nothing else can be touched while it is open.
-        self.zonas.push(([0., 0., aw, ah], Accion::Maq(Am::Nada)));
-        o.push(Orden::Velo { x: x + 2., y: y + 3., w: ANCHO, h: alto, color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x, y, w: ANCHO, h: alto, color: t.barra });
-        o.extend(dibujo::marco(x, y, ANCHO, alto, 1., t.linea));
-        self.rotulo(o, &d.titulo, x + 14., y + 20., TAM + 1., t.texto, false);
+        self.areas.push(([0., 0., aw, ah], Action::WriterLayout(Am::Nothing)));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w: WIDTH, h: height, color: t.bar });
+        o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
+        self.label(o, &d.title, x + 14., y + 20., SIZE + 1., t.text, false);
         let mut yy = y + 44.;
         let cx = x + 190.;
-        let cw = ANCHO - 190. - 14.;
-        let cara = self.fuentes.buscar("Carlito", false, false);
-        for (i, (etiqueta, v)) in d.campos.iter().enumerate() {
-            let h = if matches!(v, Valor::Lineas(_)) { FILA_D * 3. } else { FILA_D };
-            self.recortado(o, etiqueta, x + 14., yy + 14., 170., TAM, t.texto);
-            let foco = i == d.foco;
+        let cw = WIDTH - 190. - 14.;
+        let face = self.fonts.find("Carlito", false, false);
+        for (i, (tag, v)) in d.fields.iter().enumerate() {
+            let h = if matches!(v, Value::Lines(_)) { DIALOG_ROW_H * 3. } else { DIALOG_ROW_H };
+            self.clipped(o, tag, x + 14., yy + 14., 170., SIZE, t.text);
+            let focus = i == d.focus;
             let c = [cx, yy + 2., cw, h - 6.];
             match v {
-                Valor::Texto(k) | Valor::Lineas(k) => {
-                    o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-                    o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
-                    if foco {
-                        let _ = self.pintar_campo(o, k, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, TAM, t.texto, t);
+                Value::Text(k) | Value::Lines(k) => {
+                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                    if focus {
+                        let _ = self.paint_field(o, k, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, SIZE, t.text, t);
                     } else {
                         // Without the cursor: only the focused one has it.
-                        for (j, l) in k.texto.split('\n').take((c[3] / 20.).max(1.) as usize).enumerate() {
-                            self.recortado(o, l, c[0] + 6., c[1] + 14. + j as f32 * 20., c[2] - 12., TAM, t.texto);
+                        for (j, l) in k.text.split('\n').take((c[3] / 20.).max(1.) as usize).enumerate() {
+                            self.clipped(o, l, c[0] + 6., c[1] + 14. + j as f32 * 20., c[2] - 12., SIZE, t.text);
                         }
                     }
-                    self.zonas.push((c, Accion::Maq(Am::Foco(i as u8))));
+                    self.areas.push((c, Action::WriterLayout(Am::Focus(i as u8))));
                 }
-                Valor::Si(b) => {
+                Value::Check(b) => {
                     let q = [c[0], c[1] + (c[3] - 16.) / 2., 16., 16.];
-                    self.pintar_marca(o, q, *b, t);
-                    if foco {
-                        o.extend(dibujo::marco(q[0] - 2., q[1] - 2., 20., 20., 1., t.acento));
+                    self.paint_check(o, q, *b, t);
+                    if focus {
+                        o.extend(render::frame(q[0] - 2., q[1] - 2., 20., 20., 1., t.accent));
                     }
-                    self.zonas.push(([c[0], c[1], 40., c[3]], Accion::Maq(Am::Foco(i as u8))));
+                    self.areas.push(([c[0], c[1], 40., c[3]], Action::WriterLayout(Am::Focus(i as u8))));
                 }
-                Valor::Elige(k, lista) => {
-                    o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-                    o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
-                    let s = lista.get(*k).cloned().unwrap_or_default();
-                    self.recortado(o, &s, c[0] + 24., c[1] + c[3] / 2., c[2] - 48., TAM, t.texto);
-                    for (lado, dx, sig) in [(0, 0., -1i8), (1, c[2] - 22., 1)] {
+                Value::Choose(k, list) => {
+                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                    let s = list.get(*k).cloned().unwrap_or_default();
+                    self.clipped(o, &s, c[0] + 24., c[1] + c[3] / 2., c[2] - 48., SIZE, t.text);
+                    for (side, dx, next) in [(0, 0., -1i8), (1, c[2] - 22., 1)] {
                         let b = [c[0] + dx, c[1], 22., c[3]];
-                        if dentro(b, self.raton.0, self.raton.1) {
-                            o.push(Orden::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.encima });
+                        if inside(b, self.mouse.0, self.mouse.1) {
+                            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.over });
                         }
-                        self.rotulo(o, if lado == 0 { "‹" } else { "›" }, b[0] + 11., b[1] + b[3] / 2., TAM + 2., t.tenue, true);
-                        self.zonas.push((b, Accion::Maq(Am::Cambiar(i as u8, sig))));
+                        self.label(o, if side == 0 { "‹" } else { "›" }, b[0] + 11., b[1] + b[3] / 2., SIZE + 2., t.muted, true);
+                        self.areas.push((b, Action::WriterLayout(Am::Change(i as u8, next))));
                     }
-                    self.zonas.push(([c[0] + 22., c[1], c[2] - 44., c[3]], Accion::Maq(Am::Foco(i as u8))));
+                    self.areas.push(([c[0] + 22., c[1], c[2] - 44., c[3]], Action::WriterLayout(Am::Focus(i as u8))));
                 }
             }
             yy += h;
         }
         if let Some(e) = &d.error {
-            self.recortado(o, e, x + 14., yy + 12., ANCHO - 28., TAM, 0xC42B1C);
+            self.clipped(o, e, x + 14., yy + 12., WIDTH - 28., SIZE, 0xC42B1C);
             yy += 24.;
         }
-        let w = self.ancho("Cancelar", TAM, false) + 20.;
-        self.boton(o, "Cancelar", x + ANCHO - w - 14., yy + 10., 28., Accion::Maq(Am::Cancelar), t);
-        let w2 = self.ancho("Aceptar", TAM, false) + 20.;
-        self.boton(o, "Aceptar", x + ANCHO - w - w2 - 20., yy + 10., 28., Accion::Maq(Am::Aceptar), t);
-        self.maq.dialogo = Some(d);
+        let w = self.width("Cancelar", SIZE, false) + 20.;
+        self.button(o, "Cancelar", x + WIDTH - w - 14., yy + 10., 28., Action::WriterLayout(Am::Cancel), t);
+        let w2 = self.width("Aceptar", SIZE, false) + 20.;
+        self.button(o, "Aceptar", x + WIDTH - w - w2 - 20., yy + 10., 28., Action::WriterLayout(Am::Accept), t);
+        self.writer_layout.dialog = Some(d);
     }
     /// Does what the dialog is for; if something is wrong it stays open with the reason.
-    fn aceptar_dlg_maq(&mut self) {
-        let Some(d) = self.maq.dialogo.take() else { return };
-        if d.pestana != self.pestana_maq() {
+    fn accept_layout_dialog(&mut self) {
+        let Some(d) = self.writer_layout.dialog.take() else { return };
+        if d.tab != self.layout_tab() {
             return;
         }
         let r = match &d.para {
-            Para::NuevoEstilo | Para::ModEstilo(..) => self.aceptar_estilo(&d),
-            Para::Ordenar => self.aceptar_tabla(&d),
-            Para::Pagina(_) | Para::BordesPagina | Para::MarcaAgua => self.aceptar_pagina(&d),
-            Para::Tabulaciones(_) => self.aceptar_tabuladores(&d),
-            Para::EmpezarLista => self.aceptar_empezar_lista(&d),
-            Para::Leyenda(indice) => self.aceptar_leyenda(&d, *indice),
-            Para::DropCap | Para::LineNumbering | Para::Thesaurus(..) | Para::PictureWatermark => self.accept_typography(&d),
-            _ => self.aceptar_objeto(&d),
+            Target::NewStyle | Target::ModifyStyle(..) => self.accept_style(&d),
+            Target::Sort => self.accept_table(&d),
+            Target::Page(_) | Target::PageBorders | Target::Watermark => self.accept_page(&d),
+            Target::TabStops(_) => self.accept_tab_stops(&d),
+            Target::StartList => self.accept_start_list(&d),
+            Target::Legend(index) => self.accept_caption(&d, *index),
+            Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
+            _ => self.accept_object(&d),
         };
         if let Err(e) = r {
-            self.maq.dialogo = Some(Dialogo { error: Some(e), ..d });
+            self.writer_layout.dialog = Some(Dialog { error: Some(e), ..d });
         }
     }
 }

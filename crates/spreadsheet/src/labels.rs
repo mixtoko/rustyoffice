@@ -2,8 +2,8 @@
 //! names), in the locale's language: they stay in the file, as in Excel and LibreOffice.
 
 /// The text in English when the locale is English; the Spanish one otherwise.
-pub fn rotulo(es: &'static str) -> &'static str {
-    if !ooxml::regional::actual().ingles {
+pub fn label(es: &'static str) -> &'static str {
+    if !ooxml::regional::current().english {
         return es;
     }
     match es {
@@ -30,8 +30,8 @@ pub fn rotulo(es: &'static str) -> &'static str {
         x => x,
     }
 }
-/// `Suma de Ventas` or `Sum of Ventas`.
-pub fn de(funcion: &'static str, campo: &str) -> String {
-    let f = rotulo(funcion).trim_end_matches('.');
-    if ooxml::regional::actual().ingles { format!("{f} of {campo}") } else { format!("{f} de {campo}") }
+/// `Sum label_for Ventas` or `Sum of Ventas`.
+pub fn label_for(function: &'static str, field: &str) -> String {
+    let f = label(function).trim_end_matches('.');
+    if ooxml::regional::current().english { format!("{f} of {field}") } else { format!("{f} de {field}") }
 }

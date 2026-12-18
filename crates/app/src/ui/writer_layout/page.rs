@@ -1,221 +1,221 @@
 //! Page layout options of RustyWriter: the page dialog, columns and their line, page borders,
 //! page colour, watermark, and odd and even headers.
-use super::dialogo::{color_elegido, elige_color, Dialogo, Para, Valor, COLORES};
+use super::dialog::{chosen_color, pick_color, Dialog, Target, Value, COLORS};
 use super::*;
-use documento::edicion::{CampoNuevo, DatosPagina, MarcaAgua, FORMATOS_NUMERO};
-use documento::{Lado, TipoLado, Vertical};
+use document::edit::{NewField, PageSetup, Watermark, NUMBER_FORMATS};
+use document::{Side, BorderStyle, Vertical};
 
-const COLUMNAS: [&str; 3] = ["Una columna", "Dos columnas", "Tres columnas"];
+const COLUMNS: [&str; 3] = ["Una columna", "Dos columnas", "Tres columnas"];
 /// Paper sizes offered in the page dialog; the last one is whatever was typed.
-const PERSONALIZADO: &str = "Personalizado";
+const CUSTOM: &str = "Personalizado";
 const VERTICAL: [&str; 3] = ["Arriba", "Centro", "Abajo"];
-const ESTILOS_BORDE: [(&str, TipoLado); 4] = [("Continuo", TipoLado::Simple), ("Doble", TipoLado::Doble), ("Puntos", TipoLado::Puntos), ("Rayas", TipoLado::Rayas)];
-const FUENTES_MARCA: [&str; 4] = ["Carlito", "Caladea", "Liberation Sans", "Liberation Serif"];
+const BORDER_STYLES: [(&str, BorderStyle); 4] = [("Continuo", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
+const WATERMARK_FONTS: [&str; 4] = ["Carlito", "Caladea", "Liberation Sans", "Liberation Serif"];
 
-fn texto(s: String) -> Valor {
-    Valor::Texto(Campo::nuevo(&s))
+fn text(s: String) -> Value {
+    Value::Text(TextField::new(&s))
 }
-fn elige(i: usize, v: &[&str]) -> Valor {
-    Valor::Elige(i, v.iter().map(|s| s.to_string()).collect())
+fn choose(i: usize, v: &[&str]) -> Value {
+    Value::Choose(i, v.iter().map(|s| s.to_string()).collect())
 }
 
 impl App {
     /// Options added to the page menu of a document.
-    pub(in crate::interfaz) fn opciones_pagina_maq(&self) -> Vec<barra::Opcion> {
-        let Some(Vista::Word(v)) = self.vista() else { return vec![] };
-        let n = v.seccion().map_or(1, |s| s.columnas);
-        let linea = v.seccion().is_some_and(|s| s.linea_columnas);
-        let mut o = vec![raya(), op("     Formato de página…", "", Accion::Maq(Am::FormatoPagina))];
-        o.push(raya());
-        o.extend(COLUMNAS.iter().enumerate().map(|(i, t)| op(format!("{}{t}", if n == i + 1 { "✓ " } else { "     " }), "", Accion::Maq(Am::Columnas(i as u8 + 1)))));
+    pub(in crate::ui) fn layout_page_options(&self) -> Vec<bar::Choice> {
+        let Some(View::Word(v)) = self.view() else { return vec![] };
+        let n = v.section().map_or(1, |s| s.columns);
+        let line = v.section().is_some_and(|s| s.column_line);
+        let mut o = vec![rule(), op("     Formato de página…", "", Action::WriterLayout(Am::PageFormat))];
+        o.push(rule());
+        o.extend(COLUMNS.iter().enumerate().map(|(i, t)| op(format!("{}{t}", if n == i + 1 { "✓ " } else { "     " }), "", Action::WriterLayout(Am::Columns(i as u8 + 1)))));
         if n > 1 {
-            o.push(op(format!("{}{}", if linea { "✓ " } else { "     " }, crate::idioma::tr("Línea entre columnas")), "", Accion::Maq(Am::LineaColumnas)));
+            o.push(op(format!("{}{}", if line { "✓ " } else { "     " }, crate::lang::tr("Línea entre columnas")), "", Action::WriterLayout(Am::ColumnLine)));
         }
         o.extend([
-            raya(),
-            op("     Bordes de página…", "", Accion::Maq(Am::BordesPagina)),
-            op("     Color de página ▸", "", Accion::Maq(Am::MenuColorPagina)),
-            op("     Marca de agua…", "", Accion::Maq(Am::MarcaAgua)),
-            op("     Marca de agua con imagen…", "", Accion::Maq(Am::PictureWatermark)),
+            rule(),
+            op("     Bordes de página…", "", Action::WriterLayout(Am::PageBorders)),
+            op("     Color de página ▸", "", Action::WriterLayout(Am::PageColorMenu)),
+            op("     Marca de agua…", "", Action::WriterLayout(Am::Watermark)),
+            op("     Marca de agua con imagen…", "", Action::WriterLayout(Am::PictureWatermark)),
         ]);
         o
     }
-    pub(super) fn orden_pagina_maq(&mut self, a: Am) {
+    pub(super) fn layout_page_cmd(&mut self, a: Am) {
         match a {
-            Am::Columnas(n) => self.editar_word(|e, s| e.columnas_seccion(s, n)),
-            Am::MenuColorPagina => {
-                let actual = match self.vista() {
-                    Some(Vista::Word(v)) => v.con_ed(|e| e.doc.fondo).flatten(),
+            Am::Columns(n) => self.edit_word(|e, s| e.section_columns(s, n)),
+            Am::PageColorMenu => {
+                let current = match self.view() {
+                    Some(View::Word(v)) => v.with_editor(|e| e.doc.background).flatten(),
                     _ => None,
                 };
-                let v = COLORES.iter().enumerate().filter(|c| c.1 .1 != Some(0x000000)).map(|(i, c)| op(format!("{}{}", if c.1 == actual { "✓ " } else { "     " }, c.0), "", Accion::Maq(Am::ColorPagina(i as u8)))).collect();
-                self.abrir_menu(self.raton.0, self.raton.1, v);
+                let v = COLORS.iter().enumerate().filter(|c| c.1 .1 != Some(0x000000)).map(|(i, c)| op(format!("{}{}", if c.1 == current { "✓ " } else { "     " }, c.0), "", Action::WriterLayout(Am::PageColor(i as u8)))).collect();
+                self.open_menu(self.mouse.0, self.mouse.1, v);
             }
-            Am::ColorPagina(i) => {
-                let c = COLORES.get(i as usize).and_then(|c| c.1);
-                self.editar_word(|e, s| e.color_pagina(s, c));
+            Am::PageColor(i) => {
+                let c = COLORS.get(i as usize).and_then(|c| c.1);
+                self.edit_word(|e, s| e.page_color(s, c));
             }
-            Am::LineaColumnas => {
-                let si = matches!(self.vista(), Some(Vista::Word(v)) if v.seccion().is_some_and(|s| s.linea_columnas));
-                self.editar_word(|e, s| e.linea_columnas(s, !si));
+            Am::ColumnLine => {
+                let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.column_line));
+                self.edit_word(|e, s| e.column_line(s, !on));
             }
-            Am::ParesImpares => {
-                let si = matches!(self.vista(), Some(Vista::Word(v)) if v.documento().is_some_and(|d| d.pares_impares));
-                self.editar_en_fondo(|e, s| e.pares_impares(s, !si));
+            Am::EvenOdd => {
+                let on = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.even_and_odd_headers));
+                self.edit_in_background(|e, s| e.even_and_odd_headers(s, !on));
             }
-            Am::PaginaDe => self.pagina_x_de_y(),
-            Am::FormatoPagina => self.dialogo_pagina(),
-            Am::BordesPagina => self.dialogo_bordes_pagina(),
-            Am::MarcaAgua => self.dialogo_marca_agua(),
+            Am::PageXOfY => self.page_x_of_y(),
+            Am::PageFormat => self.page_dialog(),
+            Am::PageBorders => self.page_borders_dialog(),
+            Am::Watermark => self.watermark_dialog(),
             _ => {}
         }
     }
 
     /// «Página 3 de 7» at the cursor, with live fields.
-    fn pagina_x_de_y(&mut self) {
-        if let Err(e) = self.preparar_word() {
-            return self.anotar(e);
+    fn page_x_of_y(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
         }
-        let (pagina, total) = match self.vista() {
-            Some(Vista::Word(v)) => (v.pagina_actual() + 1, v.paginas.len()),
+        let (page, total) = match self.view() {
+            Some(View::Word(v)) => (v.current_page() + 1, v.pages.len()),
             _ => return,
         };
-        let (a, b) = (crate::idioma::tr("Página "), crate::idioma::tr(" de "));
-        self.editar_word(|e, s| {
-            let s = e.escribir(s, a, &[])?;
-            let s = e.insertar_campo(s, CampoNuevo::Pagina, pagina, total)?;
-            let s = e.escribir(s, b, &[])?;
-            let s = e.insertar_campo(s, CampoNuevo::Paginas, pagina, total)?;
+        let (a, b) = (crate::lang::tr("Página "), crate::lang::tr(" de "));
+        self.edit_word(|e, s| {
+            let s = e.write(s, a, &[])?;
+            let s = e.insert_field(s, NewField::Page, page, total)?;
+            let s = e.write(s, b, &[])?;
+            let s = e.insert_field(s, NewField::Pages, page, total)?;
             for _ in 0..3 {
-                e.juntar_pasos();
+                e.merge_undo_steps();
             }
             Ok(s)
         });
     }
 
-    fn seccion_actual(&mut self) -> Option<documento::Seccion> {
-        if let Err(e) = self.preparar_word() {
-            self.anotar(e);
+    pub(super) fn current_section(&mut self) -> Option<document::Section> {
+        if let Err(e) = self.prepare_word() {
+            self.notify(e);
             return None;
         }
-        match self.vista() {
-            Some(Vista::Word(v)) => v.seccion().cloned().map(|mut s| {
-                s.bloques.clear();
+        match self.view() {
+            Some(View::Word(v)) => v.section().cloned().map(|mut s| {
+                s.blocks.clear();
                 s
             }),
             _ => None,
         }
     }
 
-    fn dialogo_pagina(&mut self) {
-        use ooxml::papel::{papel, PAPELES};
-        let Some(s) = self.seccion_actual() else { return };
-        let d = DatosPagina::de(&s);
-        let mut papeles: Vec<&str> = PAPELES.iter().map(|p| p.0).collect();
-        papeles.push(PERSONALIZADO);
-        let p = papel(d.ancho, d.alto).map_or(papeles.len() - 1, |i| i as usize);
-        let fmt = FORMATOS_NUMERO.iter().position(|f| f.1 == d.num_formato).unwrap_or(0);
-        let fmts: Vec<&str> = FORMATOS_NUMERO.iter().map(|f| f.0).collect();
+    fn page_dialog(&mut self) {
+        use ooxml::paper::{paper, PAPERS};
+        let Some(s) = self.current_section() else { return };
+        let d = PageSetup::from_section(&s);
+        let mut papers: Vec<&str> = PAPERS.iter().map(|p| p.0).collect();
+        papers.push(CUSTOM);
+        let p = paper(d.width, d.height).map_or(papers.len() - 1, |i| i as usize);
+        let fmt = NUMBER_FORMATS.iter().position(|f| f.1 == d.page_num_format).unwrap_or(0);
+        let fmts: Vec<&str> = NUMBER_FORMATS.iter().map(|f| f.0).collect();
         let vertical = match d.vertical {
-            Vertical::Arriba => 0,
-            Vertical::Centro => 1,
-            Vertical::Abajo => 2,
+            Vertical::Top => 0,
+            Vertical::Center => 1,
+            Vertical::Bottom => 2,
         };
-        let campos = vec![
-            ("Papel", elige(p, &papeles)),
-            ("Ancho (cm)", texto(cm(d.ancho))),
-            ("Alto (cm)", texto(cm(d.alto))),
-            ("Orientación", Valor::Elige((d.ancho > d.alto) as usize, vec![crate::idioma::trc("papel", "Vertical").to_string(), crate::idioma::trc("papel", "Horizontal").to_string()])),
-            ("Margen superior (cm)", texto(cm(d.margen[0]))),
-            ("Margen inferior (cm)", texto(cm(d.margen[2]))),
-            ("Margen izquierdo (cm)", texto(cm(d.margen[3]))),
-            ("Margen derecho (cm)", texto(cm(d.margen[1]))),
-            ("Encabezado desde el borde (cm)", texto(cm(d.dist_cabecera))),
-            ("Pie desde el borde (cm)", texto(cm(d.dist_pie))),
-            ("Números de página", elige(fmt, &fmts)),
-            ("Empezar en (vacío: seguir)", texto(d.num_inicial.map(|n| n.to_string()).unwrap_or_default())),
-            ("Alineación vertical", elige(vertical, &VERTICAL)),
+        let fields = vec![
+            ("Papel", choose(p, &papers)),
+            ("Ancho (cm)", text(cm(d.width))),
+            ("Alto (cm)", text(cm(d.height))),
+            ("Orientación", Value::Choose((d.width > d.height) as usize, vec![crate::lang::trc("papel", "Vertical").to_string(), crate::lang::trc("papel", "Horizontal").to_string()])),
+            ("Margen superior (cm)", text(cm(d.margin[0]))),
+            ("Margen inferior (cm)", text(cm(d.margin[2]))),
+            ("Margen izquierdo (cm)", text(cm(d.margin[3]))),
+            ("Margen derecho (cm)", text(cm(d.margin[1]))),
+            ("Encabezado desde el borde (cm)", text(cm(d.header_dist))),
+            ("Pie desde el borde (cm)", text(cm(d.footer_dist))),
+            ("Números de página", choose(fmt, &fmts)),
+            ("Empezar en (vacío: seguir)", text(d.page_num_start.map(|n| n.to_string()).unwrap_or_default())),
+            ("Alineación vertical", choose(vertical, &VERTICAL)),
         ];
-        let pestana = self.pestana_maq();
-        self.abrir_dlg_maq(Dialogo::nuevo("Formato de página", Para::Pagina(Box::new(d)), campos, pestana));
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Formato de página", Target::Page(Box::new(d)), fields, tab));
     }
 
-    fn dialogo_bordes_pagina(&mut self) {
-        let Some(s) = self.seccion_actual() else { return };
-        let l = s.bordes.iter().flatten().next().copied();
-        let estilos: Vec<&str> = ESTILOS_BORDE.iter().map(|e| e.0).collect();
-        let estilo = l.and_then(|l| ESTILOS_BORDE.iter().position(|e| e.1 == l.estilo)).unwrap_or(0);
-        let campos = vec![
-            ("Con borde", Valor::Si(l.is_some() || s.bordes.iter().all(Option::is_none))),
-            ("Estilo", elige(estilo, &estilos)),
-            ("Color", elige_color(Some(l.map_or(0, |l| l.color)))),
-            ("Grosor (pt)", texto(format!("{}", l.map_or(0.75, |l| l.grosor)).replace('.', ","))),
-            ("Distancia al texto (pt)", texto(format!("{}", l.map_or(12., |l| l.espacio).round()))),
+    fn page_borders_dialog(&mut self) {
+        let Some(s) = self.current_section() else { return };
+        let l = s.borders.iter().flatten().next().copied();
+        let styles: Vec<&str> = BORDER_STYLES.iter().map(|e| e.0).collect();
+        let style = l.and_then(|l| BORDER_STYLES.iter().position(|e| e.1 == l.style)).unwrap_or(0);
+        let fields = vec![
+            ("Con borde", Value::Check(l.is_some() || s.borders.iter().all(Option::is_none))),
+            ("Estilo", choose(style, &styles)),
+            ("Color", pick_color(Some(l.map_or(0, |l| l.color)))),
+            ("Grosor (pt)", text(format!("{}", l.map_or(0.75, |l| l.thickness)).replace('.', ","))),
+            ("Distancia al texto (pt)", text(format!("{}", l.map_or(12., |l| l.space).round()))),
         ];
-        let pestana = self.pestana_maq();
-        self.abrir_dlg_maq(Dialogo::nuevo("Bordes de página", Para::BordesPagina, campos, pestana));
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Bordes de página", Target::PageBorders, fields, tab));
     }
 
-    fn dialogo_marca_agua(&mut self) {
-        if let Err(e) = self.preparar_word() {
-            return self.anotar(e);
+    fn watermark_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
         }
-        let m = match self.vista() {
-            Some(Vista::Word(v)) => v.editor().and_then(|e| e.marca_agua_actual()),
+        let m = match self.view() {
+            Some(View::Word(v)) => v.editor().and_then(|e| e.current_watermark()),
             _ => return,
         };
-        let fuente = m.as_ref().and_then(|m| FUENTES_MARCA.iter().position(|f| *f == m.fuente)).unwrap_or(0);
-        let campos = vec![
-            ("Texto (vacío: sin marca)", texto(m.as_ref().map_or_else(|| crate::idioma::tr("BORRADOR").to_string(), |m| m.texto.clone()))),
-            ("Fuente", elige(fuente, &FUENTES_MARCA)),
-            ("Color", elige_color(Some(m.as_ref().map_or(0xC0C0C0, |m| m.color)))),
-            ("Transparencia (%)", texto(format!("{}", ((1. - m.as_ref().map_or(0.5, |m| m.opacidad)) * 100.).round()))),
-            ("Diagonal", Valor::Si(m.as_ref().is_none_or(|m| m.diagonal))),
+        let font = m.as_ref().and_then(|m| WATERMARK_FONTS.iter().position(|f| *f == m.font)).unwrap_or(0);
+        let fields = vec![
+            ("Texto (vacío: sin marca)", text(m.as_ref().map_or_else(|| crate::lang::tr("BORRADOR").to_string(), |m| m.text.clone()))),
+            ("Fuente", choose(font, &WATERMARK_FONTS)),
+            ("Color", pick_color(Some(m.as_ref().map_or(0xC0C0C0, |m| m.color)))),
+            ("Transparencia (%)", text(format!("{}", ((1. - m.as_ref().map_or(0.5, |m| m.opacity)) * 100.).round()))),
+            ("Diagonal", Value::Check(m.as_ref().is_none_or(|m| m.diagonal))),
         ];
-        let pestana = self.pestana_maq();
-        self.abrir_dlg_maq(Dialogo::nuevo("Marca de agua", Para::MarcaAgua, campos, pestana));
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Marca de agua", Target::Watermark, fields, tab));
     }
 
     /// Accepts the page, borders or watermark dialog.
-    pub(super) fn aceptar_pagina(&mut self, d: &Dialogo) -> Result<(), String> {
-        let num = |i: usize, que: &str| numero(&d.texto(i)).ok_or(trf!("{}: escribe un número", crate::idioma::tr(que)));
+    pub(super) fn accept_page(&mut self, d: &Dialog) -> Result<(), String> {
+        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
         match &d.para {
-            Para::Pagina(antes) => {
-                use ooxml::papel::PAPELES;
-                let mut p = (**antes).clone();
+            Target::Page(before) => {
+                use ooxml::paper::PAPERS;
+                let mut p = (**before).clone();
                 let (w, h) = (num(1, "Ancho")? * CM, num(2, "Alto")? * CM);
                 // A paper from the list wins unless the sizes were typed.
-                let tecleado = (w - antes.ancho).abs() > 0.5 || (h - antes.alto).abs() > 0.5;
-                (p.ancho, p.alto) = match PAPELES.get(d.elegido(0)) {
-                    Some(x) if !tecleado => (x.1 as f32 / 20., x.2 as f32 / 20.),
+                let typed = (w - before.width).abs() > 0.5 || (h - before.height).abs() > 0.5;
+                (p.width, p.height) = match PAPERS.get(d.selected(0)) {
+                    Some(x) if !typed => (x.1 as f32 / 20., x.2 as f32 / 20.),
                     _ => (w, h),
                 };
-                let apaisado = d.elegido(3) == 1;
-                if (p.ancho > p.alto) != apaisado {
-                    (p.ancho, p.alto) = (p.alto, p.ancho);
+                let landscape = d.selected(3) == 1;
+                if (p.width > p.height) != landscape {
+                    (p.width, p.height) = (p.height, p.width);
                 }
-                for (k, (i, que)) in [(4, "Margen superior"), (7, "Margen derecho"), (5, "Margen inferior"), (6, "Margen izquierdo")].into_iter().enumerate() {
-                    p.margen[k] = num(i, que)? * CM;
+                for (k, (i, what)) in [(4, "Margen superior"), (7, "Margen derecho"), (5, "Margen inferior"), (6, "Margen izquierdo")].into_iter().enumerate() {
+                    p.margin[k] = num(i, what)? * CM;
                 }
-                p.dist_cabecera = num(8, "Encabezado")? * CM;
-                p.dist_pie = num(9, "Pie")? * CM;
-                p.num_formato = FORMATOS_NUMERO[d.elegido(10).min(FORMATOS_NUMERO.len() - 1)].1.to_string();
-                p.num_inicial = match d.texto(11).trim() {
+                p.header_dist = num(8, "Encabezado")? * CM;
+                p.footer_dist = num(9, "Pie")? * CM;
+                p.page_num_format = NUMBER_FORMATS[d.selected(10).min(NUMBER_FORMATS.len() - 1)].1.to_string();
+                p.page_num_start = match d.text(11).trim() {
                     "" => None,
                     t => Some(t.parse::<i64>().ok().filter(|n| (0..=99_999).contains(n)).ok_or("El número de la primera página va de 0 a 99999")?),
                 };
-                p.vertical = [Vertical::Arriba, Vertical::Centro, Vertical::Abajo][d.elegido(12).min(2)];
-                if p == **antes {
+                p.vertical = [Vertical::Top, Vertical::Center, Vertical::Bottom][d.selected(12).min(2)];
+                if p == **before {
                     return Ok(());
                 }
-                if self.editar_en_fondo(|e, s| e.formato_pagina(s, &p)) {
+                if self.edit_in_background(|e, s| e.page_format(s, &p)) {
                     Ok(())
                 } else {
-                    Err(self.nota_actual().unwrap_or_else(|| "No se pudo cambiar la página".into()))
+                    Err(self.current_note().unwrap_or_else(|| "No se pudo cambiar la página".into()))
                 }
             }
-            Para::BordesPagina => {
-                let l = if d.si(0) {
+            Target::PageBorders => {
+                let l = if d.is_checked(0) {
                     let g = num(3, "Grosor")?;
                     if !(0.25..=12.).contains(&g) {
                         return Err("El grosor va de 0,25 a 12 puntos".into());
@@ -224,16 +224,16 @@ impl App {
                     if !(0. ..=31.).contains(&e) {
                         return Err("La distancia va de 0 a 31 puntos".into());
                     }
-                    let estilo = ESTILOS_BORDE[d.elegido(1).min(ESTILOS_BORDE.len() - 1)].1;
-                    Some(Lado { grosor: g, color: color_elegido(&d.campos[2].1, Some(0)).unwrap_or(0), estilo, espacio: e })
+                    let style = BORDER_STYLES[d.selected(1).min(BORDER_STYLES.len() - 1)].1;
+                    Some(Side { thickness: g, color: chosen_color(&d.fields[2].1, Some(0)).unwrap_or(0), style, space: e })
                 } else {
                     None
                 };
-                self.editar_en_fondo(|e, s| e.bordes_pagina(s, l));
+                self.edit_in_background(|e, s| e.page_borders(s, l));
                 Ok(())
             }
-            Para::MarcaAgua => {
-                let t = d.texto(0).trim().to_string();
+            Target::Watermark => {
+                let t = d.text(0).trim().to_string();
                 let m = if t.is_empty() {
                     None
                 } else {
@@ -241,16 +241,16 @@ impl App {
                     if !(0. ..=100.).contains(&tr) {
                         return Err("La transparencia va de 0 a 100".into());
                     }
-                    Some(MarcaAgua { texto: t, fuente: FUENTES_MARCA[d.elegido(1).min(FUENTES_MARCA.len() - 1)].into(), color: color_elegido(&d.campos[2].1, Some(0xC0C0C0)).unwrap_or(0xC0C0C0), opacidad: 1. - tr / 100., diagonal: d.si(4) })
+                    Some(Watermark { text: t, font: WATERMARK_FONTS[d.selected(1).min(WATERMARK_FONTS.len() - 1)].into(), color: chosen_color(&d.fields[2].1, Some(0xC0C0C0)).unwrap_or(0xC0C0C0), opacity: 1. - tr / 100., diagonal: d.is_checked(4) })
                 };
-                self.editar_en_fondo(|e, s| e.marca_agua(s, m.as_ref()));
+                self.edit_in_background(|e, s| e.watermark(s, m.as_ref()));
                 Ok(())
             }
             _ => Ok(()),
         }
     }
 
-    fn nota_actual(&self) -> Option<String> {
-        self.pestanas.get(self.actual).and_then(|p| p.nota.clone())
+    fn current_note(&self) -> Option<String> {
+        self.tabs.get(self.current).and_then(|p| p.note.clone())
     }
 }

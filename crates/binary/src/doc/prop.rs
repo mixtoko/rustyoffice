@@ -1,5 +1,5 @@
 //! Word 97 properties in sprm form (modifiers): character, paragraph, table and section.
-use crate::lectura::{u16_, u32_};
+use crate::reading::{u16_, u32_};
 
 /// Walks the sprms of a grpprl: code and operand. Stops at the first one that does not fit.
 pub fn sprms(g: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
@@ -56,102 +56,102 @@ fn ico(i: u8) -> Option<u32> {
 /// Value of a property that toggles on and off (bold…): 0x80 means "same as the style" and
 /// 0x81 "the opposite of the style".
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub enum Conmuta {
+pub enum Toggle {
     #[default]
-    Nada,
-    Si,
+    Nothing,
+    Yes,
     No,
-    Contrario,
+    Invert,
 }
-impl Conmuta {
-    fn de(v: u8) -> Conmuta {
+impl Toggle {
+    fn from_byte(v: u8) -> Toggle {
         match v {
-            0 => Conmuta::No,
-            1 => Conmuta::Si,
-            0x81 => Conmuta::Contrario,
-            _ => Conmuta::Nada,
+            0 => Toggle::No,
+            1 => Toggle::Yes,
+            0x81 => Toggle::Invert,
+            _ => Toggle::Nothing,
         }
     }
     /// Effective value over the style's one.
-    pub fn sobre(self, base: bool) -> bool {
+    pub fn overlay(self, base: bool) -> bool {
         match self {
-            Conmuta::Nada => base,
-            Conmuta::Si => true,
-            Conmuta::No => false,
-            Conmuta::Contrario => !base,
+            Toggle::Nothing => base,
+            Toggle::Yes => true,
+            Toggle::No => false,
+            Toggle::Invert => !base,
         }
     }
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Car {
+pub struct CharProps {
     /// Bold, italic, strikethrough, double strikethrough, caps, small caps, hidden, outline.
-    pub conm: [Conmuta; 8],
-    pub subrayado: Option<u8>,
+    pub toggles: [Toggle; 8],
+    pub underline: Option<u8>,
     /// Colour: `Some(None)` is automatic.
     pub color: Option<Option<u32>>,
     /// In half points.
-    pub tam: Option<u16>,
+    pub size: Option<u16>,
     pub pos: Option<u8>,
-    pub fuente: Option<u16>,
-    pub estilo: Option<u16>,
-    pub resaltado: Option<u8>,
-    pub fondo: Option<Option<u32>>,
+    pub font: Option<u16>,
+    pub style: Option<u16>,
+    pub highlight: Option<u8>,
+    pub background: Option<Option<u32>>,
     /// Special character (note, image, field...).
-    pub especial: bool,
-    pub imagen: Option<u32>,
+    pub special: bool,
+    pub image: Option<u32>,
     pub ole: bool,
-    pub simbolo: Option<(u16, u16)>,
-    pub borrado: bool,
-    pub espaciado: Option<i16>,
+    pub symbol: Option<(u16, u16)>,
+    pub deleted: bool,
+    pub char_spacing: Option<i16>,
 }
-pub const NEGRITA: usize = 0;
-pub const CURSIVA: usize = 1;
-pub const TACHADO: usize = 2;
-pub const DOBLE: usize = 3;
-pub const MAYUS: usize = 4;
-pub const VERSALITAS: usize = 5;
-pub const OCULTO: usize = 6;
+pub const BOLD: usize = 0;
+pub const ITALIC: usize = 1;
+pub const STRIKE: usize = 2;
+pub const DOUBLE: usize = 3;
+pub const CAPS: usize = 4;
+pub const SMALL_CAPS: usize = 5;
+pub const HIDDEN: usize = 6;
 
-impl Car {
-    pub fn aplicar(&mut self, g: &[u8]) {
+impl CharProps {
+    pub fn apply(&mut self, g: &[u8]) {
         for (s, d) in sprms(g) {
             let b = d.first().copied().unwrap_or(0);
             let w = u16_(d, 0);
             match s {
-                0x0835 => self.conm[NEGRITA] = Conmuta::de(b),
-                0x0836 => self.conm[CURSIVA] = Conmuta::de(b),
-                0x0837 => self.conm[TACHADO] = Conmuta::de(b),
-                0x2A53 => self.conm[DOBLE] = Conmuta::de(b),
-                0x083B => self.conm[MAYUS] = Conmuta::de(b),
-                0x083A => self.conm[VERSALITAS] = Conmuta::de(b),
-                0x083C => self.conm[OCULTO] = Conmuta::de(b),
-                0x0838 => self.conm[7] = Conmuta::de(b),
-                0x2A3E => self.subrayado = Some(b),
+                0x0835 => self.toggles[BOLD] = Toggle::from_byte(b),
+                0x0836 => self.toggles[ITALIC] = Toggle::from_byte(b),
+                0x0837 => self.toggles[STRIKE] = Toggle::from_byte(b),
+                0x2A53 => self.toggles[DOUBLE] = Toggle::from_byte(b),
+                0x083B => self.toggles[CAPS] = Toggle::from_byte(b),
+                0x083A => self.toggles[SMALL_CAPS] = Toggle::from_byte(b),
+                0x083C => self.toggles[HIDDEN] = Toggle::from_byte(b),
+                0x0838 => self.toggles[7] = Toggle::from_byte(b),
+                0x2A3E => self.underline = Some(b),
                 0x2A42 => self.color = Some(ico(b)),
                 0x6870 => self.color = Some(colorref(d)),
-                0x4A43 => self.tam = Some(w),
+                0x4A43 => self.size = Some(w),
                 0x2A48 => self.pos = Some(b),
-                0x4A4F => self.fuente = Some(w),
-                0x4A30 => self.estilo = Some(w),
-                0x2A0C => self.resaltado = Some(b),
+                0x4A4F => self.font = Some(w),
+                0x4A30 => self.style = Some(w),
+                0x2A0C => self.highlight = Some(b),
                 0x4866 => {
                     // Shd80: background in bits 5-9 and pattern in bits 10-15.
-                    let fondo = ico(((w >> 5) & 0x1F) as u8);
-                    let delante = ico((w & 0x1F) as u8);
-                    self.fondo = Some(if w >> 10 == 1 { delante } else { fondo });
+                    let background = ico(((w >> 5) & 0x1F) as u8);
+                    let in_front = ico((w & 0x1F) as u8);
+                    self.background = Some(if w >> 10 == 1 { in_front } else { background });
                 }
                 0xCA71 => {
                     let d = d.get(1..).unwrap_or(&[]);
-                    let trama = u16_(d, 8);
-                    self.fondo = Some(if trama == 1 { colorref(d) } else { colorref(d.get(4..).unwrap_or(&[])) });
+                    let pattern = u16_(d, 8);
+                    self.background = Some(if pattern == 1 { colorref(d) } else { colorref(d.get(4..).unwrap_or(&[])) });
                 }
-                0x0855 => self.especial = b != 0,
-                0x6A03 => self.imagen = Some(u32_(d, 0)),
+                0x0855 => self.special = b != 0,
+                0x6A03 => self.image = Some(u32_(d, 0)),
                 0x080A => self.ole = b != 0,
-                0x6A09 => self.simbolo = Some((u16_(d, 0), u16_(d, 2))),
-                0x0800 => self.borrado = b != 0,
-                0x8840 => self.espaciado = Some(w as i16),
+                0x6A09 => self.symbol = Some((u16_(d, 0), u16_(d, 2))),
+                0x0800 => self.deleted = b != 0,
+                0x8840 => self.char_spacing = Some(w as i16),
                 _ => {}
             }
         }
@@ -160,119 +160,119 @@ impl Car {
 
 /// Border: width in eighths of a point, type, colour and spacing in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Borde {
-    pub grosor: u8,
-    pub tipo: u8,
+pub struct Border {
+    pub thickness: u8,
+    pub kind: u8,
     pub color: Option<u32>,
-    pub espacio: u8,
+    pub space: u8,
 }
-pub fn brc80(d: &[u8]) -> Borde {
+pub fn brc80(d: &[u8]) -> Border {
     let d = &[d, &[0; 4]].concat()[..4];
     if d == [0xFF; 4] {
-        return Borde::default();
+        return Border::default();
     }
-    Borde { grosor: d[0], tipo: d[1], color: ico(d[2]), espacio: d[3] & 0x1F }
+    Border { thickness: d[0], kind: d[1], color: ico(d[2]), space: d[3] & 0x1F }
 }
-pub fn brc(d: &[u8]) -> Borde {
+pub fn brc(d: &[u8]) -> Border {
     let d = &[d, &[0; 8]].concat()[..8];
-    Borde { grosor: d[4], tipo: d[5], color: colorref(d), espacio: d[6] & 0x1F }
+    Border { thickness: d[4], kind: d[5], color: colorref(d), space: d[6] & 0x1F }
 }
 
 #[derive(Clone, Debug, Default)]
 pub struct Tab {
     pub pos: i16,
-    pub tipo: u8,
-    pub relleno: u8,
+    pub kind: u8,
+    pub fill: u8,
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Par {
-    pub estilo: u16,
-    pub alineacion: Option<u8>,
-    pub junto_siguiente: bool,
-    pub lineas_juntas: bool,
-    pub salto_antes: bool,
-    pub viudas: Option<bool>,
-    pub nivel_lista: Option<u8>,
-    pub lista: Option<u16>,
-    pub izquierda: Option<i16>,
-    pub derecha: Option<i16>,
-    pub primera: Option<i16>,
+pub struct ParaProps {
+    pub style: u16,
+    pub alignment: Option<u8>,
+    pub keep_next: bool,
+    pub keep_lines: bool,
+    pub page_break_before: bool,
+    pub widow_control: Option<bool>,
+    pub list_level: Option<u8>,
+    pub list: Option<u16>,
+    pub left: Option<i16>,
+    pub right_side: Option<i16>,
+    pub first_line: Option<i16>,
     /// Line spacing: value and whether it is a multiple (240 = single).
-    pub linea: Option<(i16, bool)>,
-    pub antes: Option<u16>,
-    pub despues: Option<u16>,
-    pub en_tabla: bool,
-    pub fin_fila: bool,
-    pub profundidad: Option<u32>,
-    pub celda_interior: bool,
-    pub fila_interior: bool,
-    pub nivel_esquema: Option<u8>,
-    pub tabs_fuera: Vec<i16>,
+    pub line: Option<(i16, bool)>,
+    pub before: Option<u16>,
+    pub after: Option<u16>,
+    pub in_table: bool,
+    pub row_end: bool,
+    pub depth: Option<u32>,
+    pub inner_cell: bool,
+    pub inner_row: bool,
+    pub outline_level: Option<u8>,
+    pub tabs_removed: Vec<i16>,
     pub tabs: Vec<Tab>,
-    pub bordes: [Option<Borde>; 5],
-    pub fondo: Option<Option<u32>>,
+    pub borders: [Option<Border>; 5],
+    pub background: Option<Option<u32>>,
     /// What it says about the table row, in the last paragraph of each row.
-    pub fila: Option<Fila>,
+    pub row: Option<Row>,
 }
 
-fn tabs(p: &mut Par, d: &[u8]) {
+fn tabs(p: &mut ParaProps, d: &[u8]) {
     let mut i = 1;
     let del = d.get(i).copied().unwrap_or(0) as usize;
     i += 1;
     for k in 0..del {
-        p.tabs_fuera.push(u16_(d, i + 2 * k) as i16);
+        p.tabs_removed.push(u16_(d, i + 2 * k) as i16);
     }
     i += 2 * del;
     let add = d.get(i).copied().unwrap_or(0) as usize;
     i += 1;
     for k in 0..add {
         let t = d.get(i + 2 * add + k).copied().unwrap_or(0);
-        p.tabs.push(Tab { pos: u16_(d, i + 2 * k) as i16, tipo: t & 7, relleno: (t >> 3) & 7 });
+        p.tabs.push(Tab { pos: u16_(d, i + 2 * k) as i16, kind: t & 7, fill: (t >> 3) & 7 });
     }
 }
 
-impl Par {
-    pub fn aplicar(&mut self, g: &[u8]) {
+impl ParaProps {
+    pub fn apply(&mut self, g: &[u8]) {
         for (s, d) in sprms(g) {
             let b = d.first().copied().unwrap_or(0);
             let w = u16_(d, 0);
             match s {
-                0x4600 => self.estilo = w,
-                0x2403 | 0x2461 => self.alineacion = Some(b),
-                0x2405 => self.lineas_juntas = b != 0,
-                0x2406 => self.junto_siguiente = b != 0,
-                0x2407 => self.salto_antes = b != 0,
-                0x2431 => self.viudas = Some(b != 0),
-                0x260A => self.nivel_lista = Some(b),
-                0x460B => self.lista = Some(w),
-                0x840F | 0x845E => self.izquierda = Some(w as i16),
-                0x840E | 0x845D => self.derecha = Some(w as i16),
-                0x8411 | 0x8460 => self.primera = Some(w as i16),
-                0x6412 => self.linea = Some((w as i16, u16_(d, 2) == 1)),
-                0xA413 => self.antes = Some(w),
-                0xA414 => self.despues = Some(w),
-                0x2416 => self.en_tabla = b != 0,
-                0x2417 => self.fin_fila = b != 0,
-                0x6649 => self.profundidad = Some(u32_(d, 0)),
-                0x244B => self.celda_interior = b != 0,
-                0x244C => self.fila_interior = b != 0,
-                0x2640 => self.nivel_esquema = Some(b),
+                0x4600 => self.style = w,
+                0x2403 | 0x2461 => self.alignment = Some(b),
+                0x2405 => self.keep_lines = b != 0,
+                0x2406 => self.keep_next = b != 0,
+                0x2407 => self.page_break_before = b != 0,
+                0x2431 => self.widow_control = Some(b != 0),
+                0x260A => self.list_level = Some(b),
+                0x460B => self.list = Some(w),
+                0x840F | 0x845E => self.left = Some(w as i16),
+                0x840E | 0x845D => self.right_side = Some(w as i16),
+                0x8411 | 0x8460 => self.first_line = Some(w as i16),
+                0x6412 => self.line = Some((w as i16, u16_(d, 2) == 1)),
+                0xA413 => self.before = Some(w),
+                0xA414 => self.after = Some(w),
+                0x2416 => self.in_table = b != 0,
+                0x2417 => self.row_end = b != 0,
+                0x6649 => self.depth = Some(u32_(d, 0)),
+                0x244B => self.inner_cell = b != 0,
+                0x244C => self.inner_row = b != 0,
+                0x2640 => self.outline_level = Some(b),
                 0xC60D | 0xC615 => tabs(self, d),
-                0x6424..=0x6427 => self.bordes[[0, 3, 2, 1][(s - 0x6424) as usize]] = Some(brc80(d)),
-                0x6428 => self.bordes[4] = Some(brc80(d)),
-                0xC64E..=0xC651 => self.bordes[[0, 3, 2, 1][(s - 0xC64E) as usize]] = Some(brc(&d[1..])),
-                0xC652 => self.bordes[4] = Some(brc(&d[1..])),
+                0x6424..=0x6427 => self.borders[[0, 3, 2, 1][(s - 0x6424) as usize]] = Some(brc80(d)),
+                0x6428 => self.borders[4] = Some(brc80(d)),
+                0xC64E..=0xC651 => self.borders[[0, 3, 2, 1][(s - 0xC64E) as usize]] = Some(brc(&d[1..])),
+                0xC652 => self.borders[4] = Some(brc(&d[1..])),
                 0x442D => {
-                    let fondo = ico(((w >> 5) & 0x1F) as u8);
-                    let delante = ico((w & 0x1F) as u8);
-                    self.fondo = Some(if w >> 10 == 1 { delante } else { fondo });
+                    let background = ico(((w >> 5) & 0x1F) as u8);
+                    let in_front = ico((w & 0x1F) as u8);
+                    self.background = Some(if w >> 10 == 1 { in_front } else { background });
                 }
                 0xC64D => {
                     let d = &d[1..];
-                    self.fondo = Some(if u16_(d, 8) == 1 { colorref(d) } else { colorref(d.get(4..).unwrap_or(&[])) });
+                    self.background = Some(if u16_(d, 8) == 1 { colorref(d) } else { colorref(d.get(4..).unwrap_or(&[])) });
                 }
-                s if s >> 10 & 7 == 5 => self.fila.get_or_insert_with(Default::default).aplicar(s, d),
+                s if s >> 10 & 7 == 5 => self.row.get_or_insert_with(Default::default).apply(s, d),
                 _ => {}
             }
         }
@@ -280,86 +280,86 @@ impl Par {
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Celda {
+pub struct Cell {
     pub fusion_h: u8,
     pub fusion_v: u8,
     pub vertical: u8,
     /// Top, left, bottom, right.
-    pub bordes: [Option<Borde>; 4],
-    pub fondo: Option<u32>,
+    pub borders: [Option<Border>; 4],
+    pub background: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default)]
-pub struct Fila {
-    pub bordes_celda: Vec<i16>,
-    pub celdas: Vec<Celda>,
-    pub alto: Option<i16>,
-    pub cabecera: bool,
-    pub no_partir: bool,
-    pub alineacion: Option<u8>,
-    pub margen: Option<i16>,
+pub struct Row {
+    pub cell_borders: Vec<i16>,
+    pub cells: Vec<Cell>,
+    pub height: Option<i16>,
+    pub header: bool,
+    pub cant_split: bool,
+    pub alignment: Option<u8>,
+    pub margin: Option<i16>,
     /// Top, left, bottom, right, inside horizontal and vertical.
-    pub bordes: [Option<Borde>; 6],
+    pub borders: [Option<Border>; 6],
 }
 
-impl Fila {
-    fn aplicar(&mut self, s: u16, d: &[u8]) {
+impl Row {
+    fn apply(&mut self, s: u16, d: &[u8]) {
         let w = u16_(d, 0);
         match s {
             0xD608 => {
                 // Operand: size (2 bytes), number of cells, their borders and their TC80s.
                 let d = d.get(2..).unwrap_or(&[]);
                 let n = d.first().copied().unwrap_or(0) as usize;
-                self.bordes_celda = (0..=n).map(|k| u16_(d, 1 + 2 * k) as i16).collect();
+                self.cell_borders = (0..=n).map(|k| u16_(d, 1 + 2 * k) as i16).collect();
                 let tc = 1 + 2 * (n + 1);
-                self.celdas = (0..n)
+                self.cells = (0..n)
                     .map(|k| {
                         let t = d.get(tc + 20 * k..tc + 20 * k + 20);
                         match t {
                             Some(t) => {
                                 let g = u16_(t, 0);
-                                Celda {
+                                Cell {
                                     fusion_h: (g & 3) as u8,
                                     fusion_v: ((g >> 5) & 3) as u8,
                                     vertical: ((g >> 7) & 3) as u8,
-                                    bordes: [Some(brc80(&t[4..8])), Some(brc80(&t[8..12])), Some(brc80(&t[12..16])), Some(brc80(&t[16..20]))],
-                                    fondo: None,
+                                    borders: [Some(brc80(&t[4..8])), Some(brc80(&t[8..12])), Some(brc80(&t[12..16])), Some(brc80(&t[16..20]))],
+                                    background: None,
                                 }
                             }
-                            None => Celda::default(),
+                            None => Cell::default(),
                         }
                     })
                     .collect();
             }
-            0x9407 => self.alto = Some(w as i16),
-            0x3404 => self.cabecera = d.first() == Some(&1),
-            0x3403 => self.no_partir = d.first() == Some(&1),
-            0x5400 | 0x548A => self.alineacion = Some(w as u8),
-            0x9602 => self.margen = Some(w as i16),
+            0x9407 => self.height = Some(w as i16),
+            0x3404 => self.header = d.first() == Some(&1),
+            0x3403 => self.cant_split = d.first() == Some(&1),
+            0x5400 | 0x548A => self.alignment = Some(w as u8),
+            0x9602 => self.margin = Some(w as i16),
             0xD605 => {
                 for k in 0..6 {
-                    self.bordes[k] = d.get(1 + 4 * k..5 + 4 * k).map(brc80);
+                    self.borders[k] = d.get(1 + 4 * k..5 + 4 * k).map(brc80);
                 }
             }
             0xD613 => {
                 for k in 0..6 {
-                    self.bordes[k] = d.get(1 + 8 * k..9 + 8 * k).map(brc);
+                    self.borders[k] = d.get(1 + 8 * k..9 + 8 * k).map(brc);
                 }
             }
             0xD609 => {
                 let n = d.first().copied().unwrap_or(0) as usize / 2;
-                for k in 0..n.min(self.celdas.len()) {
+                for k in 0..n.min(self.cells.len()) {
                     let v = u16_(d, 1 + 2 * k);
-                    let fondo = ico(((v >> 5) & 0x1F) as u8);
-                    let delante = ico((v & 0x1F) as u8);
-                    self.celdas[k].fondo = if v >> 10 == 1 { delante } else { fondo };
+                    let background = ico(((v >> 5) & 0x1F) as u8);
+                    let in_front = ico((v & 0x1F) as u8);
+                    self.cells[k].background = if v >> 10 == 1 { in_front } else { background };
                 }
             }
             0xD612 => {
                 let n = d.first().copied().unwrap_or(0) as usize / 10;
-                for k in 0..n.min(self.celdas.len()) {
+                for k in 0..n.min(self.cells.len()) {
                     let x = &d[1 + 10 * k..];
-                    self.celdas[k].fondo = if u16_(x, 8) == 1 { colorref(x) } else { colorref(x.get(4..).unwrap_or(&[])) };
+                    self.cells[k].background = if u16_(x, 8) == 1 { colorref(x) } else { colorref(x.get(4..).unwrap_or(&[])) };
                 }
             }
             _ => {}
@@ -369,90 +369,90 @@ impl Fila {
 
 #[derive(Clone, Debug)]
 pub struct Sec {
-    pub ancho: u16,
-    pub alto: u16,
+    pub width: u16,
+    pub height: u16,
     /// Top, right, bottom, left (twips).
-    pub margen: [i32; 4],
-    pub cabecera: u16,
-    pub pie: u16,
-    pub columnas: u16,
-    pub entre: u16,
-    pub salto: u8,
+    pub margin: [i32; 4],
+    pub header: u16,
+    pub footer: u16,
+    pub columns: u16,
+    pub between: u16,
+    pub brk: u8,
     pub horizontal: bool,
-    pub primera: bool,
-    pub num_formato: u8,
-    pub num_inicio: Option<u16>,
+    pub first_line: bool,
+    pub page_num_format: u8,
+    pub page_num_start: Option<u16>,
     pub vertical: u8,
 }
 impl Default for Sec {
     fn default() -> Self {
         Sec {
-            ancho: 12240,
-            alto: 15840,
-            margen: [1440, 1800, 1440, 1800],
-            cabecera: 720,
-            pie: 720,
-            columnas: 1,
-            entre: 720,
-            salto: 2,
+            width: 12240,
+            height: 15840,
+            margin: [1440, 1800, 1440, 1800],
+            header: 720,
+            footer: 720,
+            columns: 1,
+            between: 720,
+            brk: 2,
             horizontal: false,
-            primera: false,
-            num_formato: 0,
-            num_inicio: None,
+            first_line: false,
+            page_num_format: 0,
+            page_num_start: None,
             vertical: 0,
         }
     }
 }
 impl Sec {
-    pub fn aplicar(&mut self, g: &[u8]) {
-        let mut reinicia = false;
-        let mut inicio = None;
+    pub fn apply(&mut self, g: &[u8]) {
+        let mut restarts = false;
+        let mut start = None;
         for (s, d) in sprms(g) {
             let w = u16_(d, 0);
             let b = d.first().copied().unwrap_or(0);
             match s {
-                0xB01F => self.ancho = w,
-                0xB020 => self.alto = w,
-                0x9023 => self.margen[0] = w as i16 as i32,
-                0xB022 => self.margen[1] = w as i32,
-                0x9024 => self.margen[2] = w as i16 as i32,
-                0xB021 => self.margen[3] = w as i32,
-                0xB017 => self.cabecera = w,
-                0xB018 => self.pie = w,
-                0x500B => self.columnas = w.saturating_add(1),
-                0x900C => self.entre = w,
-                0x3009 => self.salto = b,
+                0xB01F => self.width = w,
+                0xB020 => self.height = w,
+                0x9023 => self.margin[0] = w as i16 as i32,
+                0xB022 => self.margin[1] = w as i32,
+                0x9024 => self.margin[2] = w as i16 as i32,
+                0xB021 => self.margin[3] = w as i32,
+                0xB017 => self.header = w,
+                0xB018 => self.footer = w,
+                0x500B => self.columns = w.saturating_add(1),
+                0x900C => self.between = w,
+                0x3009 => self.brk = b,
                 0x301D => self.horizontal = b == 2,
-                0x300A => self.primera = b != 0,
-                0x300E => self.num_formato = b,
-                0x3011 => reinicia = b != 0,
-                0x501C => inicio = Some(w),
+                0x300A => self.first_line = b != 0,
+                0x300E => self.page_num_format = b,
+                0x3011 => restarts = b != 0,
+                0x501C => start = Some(w),
                 0x301A => self.vertical = b,
                 _ => {}
             }
         }
-        if reinicia {
-            self.num_inicio = Some(inicio.unwrap_or(1));
+        if restarts {
+            self.page_num_start = Some(start.unwrap_or(1));
         }
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn sprms_y_propiedades() {
+    fn sprms_and_properties() {
         // Bold, size 24 half points, red colour via COLORREF.
         let g = [0x35, 0x08, 1, 0x43, 0x4A, 24, 0, 0x70, 0x68, 0xFF, 0, 0, 0];
-        let mut c = Car::default();
-        c.aplicar(&g);
-        assert_eq!(c.conm[NEGRITA], Conmuta::Si);
-        assert_eq!(c.tam, Some(24));
+        let mut c = CharProps::default();
+        c.apply(&g);
+        assert_eq!(c.toggles[BOLD], Toggle::Yes);
+        assert_eq!(c.size, Some(24));
         assert_eq!(c.color, Some(Some(0xFF0000)));
         // A truncated sprm does not read out of bounds.
         assert_eq!(sprms(&g[..g.len() - 1]).count(), 2);
-        let mut p = Par::default();
-        p.aplicar(&[0x03, 0x24, 1, 0x13, 0xA4, 0xF0, 0x00]);
-        assert_eq!((p.alineacion, p.antes), (Some(1), Some(240)));
+        let mut p = ParaProps::default();
+        p.apply(&[0x03, 0x24, 1, 0x13, 0xA4, 0xF0, 0x00]);
+        assert_eq!((p.alignment, p.before), (Some(1), Some(240)));
     }
 }

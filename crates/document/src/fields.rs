@@ -80,7 +80,7 @@ impl Field {
             LiveField::Date { picture, time } => {
                 let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_secs()) as i64;
                 let p = picture.clone().unwrap_or_else(|| default_picture(language, *time).to_string());
-                format_date(secs + ooxml::desfase_local(secs), &p, language)
+                format_date(secs + ooxml::local_utc_offset(secs), &p, language)
             }
             LiveField::Author => or_cached(&d.author),
             LiveField::Title => or_cached(&d.title),

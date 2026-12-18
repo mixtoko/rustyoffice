@@ -1,61 +1,61 @@
 //! Paste Special (Ctrl+Shift+V): what to paste, with which operation and whether to transpose.
 use super::*;
-use ::hoja::edicion::Copiado;
-use ::hoja::pegado::{Especial, Operacion, Pegar};
+use ::spreadsheet::edit::Clipboard;
+use ::spreadsheet::paste::{Special, Operation, Paste};
 
-const QUE: [(&str, Pegar); 5] = [("Todo", Pegar::Todo), ("Solo valores", Pegar::Valores), ("Valores y formatos", Pegar::ValoresFormatos), ("Fórmulas, sin formatos", Pegar::Formulas), ("Solo formatos", Pegar::Formatos)];
-const OPERACIONES: [(&str, Operacion); 5] = [("Ninguna", Operacion::Ninguna), ("Sumar", Operacion::Sumar), ("Restar", Operacion::Restar), ("Multiplicar", Operacion::Multiplicar), ("Dividir", Operacion::Dividir)];
+const PASTE_WHAT: [(&str, Paste); 5] = [("Todo", Paste::All), ("Solo valores", Paste::Values), ("Valores y formatos", Paste::ValuesFormats), ("Fórmulas, sin formatos", Paste::Formulas), ("Solo formatos", Paste::Formats)];
+const OPERATIONS: [(&str, Operation); 5] = [("Ninguna", Operation::Nothing), ("Sumar", Operation::Add), ("Restar", Operation::Subtract), ("Multiplicar", Operation::Multiply), ("Dividir", Operation::Divide)];
 
-struct PegadoEspecial {
-    copiado: Copiado,
-    que: usize,
-    operacion: usize,
-    transponer: bool,
-    saltar: bool,
+struct PasteSpecial {
+    clipboard: Clipboard,
+    what: usize,
+    operation: usize,
+    transpose: bool,
+    skip: bool,
 }
 
 impl App {
     /// What was copied in Oficina is pasted choosing how; anything from outside, as plain text.
-    pub(in super::super) fn abrir_pegado(&mut self, c: Copiado) {
-        if c.cortar {
-            return self.avisar("Lo cortado solo se pega entero: cópialo para el pegado especial");
+    pub(in super::super) fn open_paste_special(&mut self, c: Clipboard) {
+        if c.cut {
+            return self.warn("Lo cortado solo se pega entero: cópialo para el pegado especial");
         }
-        let d = PegadoEspecial { copiado: c, que: 1, operacion: 0, transponer: false, saltar: false };
-        self.abrir_dialogo(Box::new(d), vec![], 10);
+        let d = PasteSpecial { clipboard: c, what: 1, operation: 0, transpose: false, skip: false };
+        self.open_dialog(Box::new(d), vec![], 10);
     }
 }
 
-impl Contenido for PegadoEspecial {
-    fn titulo(&self) -> String {
+impl Content for PasteSpecial {
+    fn title(&self) -> String {
         "Pegado especial".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         440.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let lista = |id, v: &[&str], e| Control::Lista { id, ancho: 190., filas: 5, opciones: v.iter().map(|s| s.to_string()).collect(), elegida: e };
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let list = |id, v: &[&str], e| Control::List { id, width: 190., rows: 5, options: v.iter().map(|s| s.to_string()).collect(), selected: e };
         vec![
-            vec![Control::Rotulo("Pegar".into()), Control::Rotulo(" ".repeat(34)), Control::Rotulo("Operación".into())],
-            vec![lista(10, &QUE.map(|x| x.0), self.que), lista(11, &OPERACIONES.map(|x| x.0), self.operacion)],
-            vec![Control::Casilla { id: 12, texto: "Saltar las celdas vacías".into(), si: self.saltar }, Control::Casilla { id: 13, texto: "Trasponer".into(), si: self.transponer }],
+            vec![Control::Label("Pegar".into()), Control::Label(" ".repeat(34)), Control::Label("Operación".into())],
+            vec![list(10, &PASTE_WHAT.map(|x| x.0), self.what), list(11, &OPERATIONS.map(|x| x.0), self.operation)],
+            vec![Control::Checkbox { id: 12, text: "Saltar las celdas vacías".into(), on: self.skip }, Control::Checkbox { id: 13, text: "Trasponer".into(), on: self.transpose }],
         ]
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Elegir(10, i) => self.que = i as usize % QUE.len(),
-            Act::Elegir(11, i) => self.operacion = i as usize % OPERACIONES.len(),
-            Act::Marcar(12) => self.saltar = !self.saltar,
-            Act::Marcar(13) => self.transponer = !self.transponer,
+            Act::Choose(10, i) => self.what = i as usize % PASTE_WHAT.len(),
+            Act::Choose(11, i) => self.operation = i as usize % OPERATIONS.len(),
+            Act::Toggle(12) => self.skip = !self.skip,
+            Act::Toggle(13) => self.transpose = !self.transpose,
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
-        let Some((hoja, r, _)) = app.activa() else { return Ok(()) };
-        let p = Especial { que: QUE[self.que].1, operacion: OPERACIONES[self.operacion].1, transponer: self.transponer, saltar_vacias: self.saltar };
-        let c = &self.copiado;
-        let hecho = app.editar(|e, v| e.pegar_especial(&mut v.libro, hoja, r, c, p)).ok_or_else(|| condicional::nota(app))?;
-        if let Some(v) = app.vista_hoja() {
-            v.elegir(hecho);
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        let Some((sheet, r, _)) = app.active() else { return Ok(()) };
+        let p = Special { what: PASTE_WHAT[self.what].1, operation: OPERATIONS[self.operation].1, transpose: self.transpose, skip_blanks: self.skip };
+        let c = &self.clipboard;
+        let done = app.edit(|e, v| e.paste_special(&mut v.workbook, sheet, r, c, p)).ok_or_else(|| conditional::note(app))?;
+        if let Some(v) = app.sheet_view() {
+            v.choose(done);
         }
         Ok(())
     }
