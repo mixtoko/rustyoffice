@@ -1,419 +1,419 @@
 //! Data validation: what can be typed into a cell, and the drop-down list.
-use crate::edicion::{err, Editor, R};
-use crate::evaluar::{comparar, compilar, Ctx, Valor};
-use crate::volcar::{alrededor, insertar, ORDEN};
-use crate::{Hoja, Libro, Rango, Tipo};
-use ooxml::arbol::{escapar, Elem, Hijo};
-use ooxml::xml::Nodo;
+use crate::edit::{err, Editor, R};
+use crate::eval::{compare, compile, Ctx, Value};
+use crate::dump::{around, insert, ORDER};
+use crate::{Sheet, Workbook, Range, Kind};
+use ooxml::tree::{escape, Elem, Child};
+use ooxml::xml::Node;
 use std::cmp::Ordering;
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
-pub enum Clase {
+pub enum Class {
     #[default]
-    Cualquiera,
-    Entero,
+    Any,
+    Whole,
     Decimal,
-    Lista,
-    Fecha,
-    Hora,
-    Longitud,
-    Propia,
+    List,
+    Date,
+    Hour,
+    TextLength,
+    Own,
 }
-impl Clase {
+impl Class {
     fn xml(self) -> &'static str {
         match self {
-            Clase::Cualquiera => "none",
-            Clase::Entero => "whole",
-            Clase::Decimal => "decimal",
-            Clase::Lista => "list",
-            Clase::Fecha => "date",
-            Clase::Hora => "time",
-            Clase::Longitud => "textLength",
-            Clase::Propia => "custom",
+            Class::Any => "none",
+            Class::Whole => "whole",
+            Class::Decimal => "decimal",
+            Class::List => "list",
+            Class::Date => "date",
+            Class::Hour => "time",
+            Class::TextLength => "textLength",
+            Class::Own => "custom",
         }
     }
-    fn de(s: &str) -> Clase {
+    fn from_name(s: &str) -> Class {
         match s {
-            "whole" => Clase::Entero,
-            "decimal" => Clase::Decimal,
-            "list" => Clase::Lista,
-            "date" => Clase::Fecha,
-            "time" => Clase::Hora,
-            "textLength" => Clase::Longitud,
-            "custom" => Clase::Propia,
-            _ => Clase::Cualquiera,
+            "whole" => Class::Whole,
+            "decimal" => Class::Decimal,
+            "list" => Class::List,
+            "date" => Class::Date,
+            "time" => Class::Hour,
+            "textLength" => Class::TextLength,
+            "custom" => Class::Own,
+            _ => Class::Any,
         }
     }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
-pub enum Aviso {
+pub enum Warning {
     /// Does not let it be typed.
     #[default]
-    Detener,
+    Stop,
     /// Asks whether to go on.
-    Advertir,
+    Warn,
     /// Only informs.
-    Informar,
+    Inform,
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct Validacion {
-    pub rangos: Vec<Rango>,
-    pub clase: Clase,
+pub struct Validation {
+    pub ranges: Vec<Range>,
+    pub class: Class,
     /// Operator as in the XML (`between`, `greaterThan`…).
-    pub operador: String,
+    pub operator: String,
     /// Formulas in English, as in the file.
     pub f1: String,
     pub f2: String,
-    pub en_blanco: bool,
+    pub blank: bool,
     /// Arrow to drop down the list.
-    pub desplegable: bool,
-    pub entrada: Option<(String, String)>,
+    pub dropdown: bool,
+    pub input: Option<(String, String)>,
     pub error: Option<(String, String)>,
-    pub aviso: Aviso,
+    pub warning: Warning,
     /// Number in the file, to copy it as it is if it does not change.
-    pub orden: Option<u32>,
+    pub order: Option<u32>,
 }
 
-const MAX_LISTA: usize = 10_000;
+const MAX_LIST: usize = 10_000;
 
 /// Reads a `dataValidations` block.
-pub fn leer(n: &Nodo) -> Vec<Validacion> {
+pub fn read(n: &Node) -> Vec<Validation> {
     let mut v = vec![];
-    for (k, d) in n.todos("dataValidation").enumerate() {
-        let rangos = Rango::lista(d.atr("sqref").or_else(|| d.hijo("sqref").map(|s| s.texto.as_str())).unwrap_or(""));
-        if rangos.is_empty() {
+    for (k, d) in n.all_items("dataValidation").enumerate() {
+        let ranges = Range::list(d.attr("sqref").or_else(|| d.child("sqref").map(|s| s.text.as_str())).unwrap_or(""));
+        if ranges.is_empty() {
             continue;
         }
-        let si = |a: &str| d.atr(a).is_some_and(|x| x == "1" || x == "true");
-        let t = |a: &str| d.atr(a).unwrap_or("").to_string();
-        let f = |a: &str| d.hijo(a).map(|x| x.texto.trim().to_string()).unwrap_or_default();
-        v.push(Validacion {
-            rangos,
-            clase: Clase::de(d.atr("type").unwrap_or("none")),
-            operador: d.atr("operator").unwrap_or("between").into(),
+        let on = |a: &str| d.attr(a).is_some_and(|x| x == "1" || x == "true");
+        let t = |a: &str| d.attr(a).unwrap_or("").to_string();
+        let f = |a: &str| d.child(a).map(|x| x.text.trim().to_string()).unwrap_or_default();
+        v.push(Validation {
+            ranges,
+            class: Class::from_name(d.attr("type").unwrap_or("none")),
+            operator: d.attr("operator").unwrap_or("between").into(),
             f1: f("formula1"),
             f2: f("formula2"),
-            en_blanco: si("allowBlank"),
+            blank: on("allowBlank"),
             // The opposite of what the name says: 1 hides the arrow.
-            desplegable: !si("showDropDown"),
-            entrada: si("showInputMessage").then(|| (t("promptTitle"), t("prompt"))).filter(|x| !x.0.is_empty() || !x.1.is_empty()),
-            error: si("showErrorMessage").then(|| (t("errorTitle"), t("error"))),
-            aviso: match d.atr("errorStyle") {
-                Some("warning") => Aviso::Advertir,
-                Some("information") => Aviso::Informar,
-                _ => Aviso::Detener,
+            dropdown: !on("showDropDown"),
+            input: on("showInputMessage").then(|| (t("promptTitle"), t("prompt"))).filter(|x| !x.0.is_empty() || !x.1.is_empty()),
+            error: on("showErrorMessage").then(|| (t("errorTitle"), t("error"))),
+            warning: match d.attr("errorStyle") {
+                Some("warning") => Warning::Warn,
+                Some("information") => Warning::Inform,
+                _ => Warning::Stop,
             },
-            orden: Some(k as u32),
+            order: Some(k as u32),
         });
     }
     v
 }
 
-impl Validacion {
+impl Validation {
     fn xml(&self, pre: &str) -> String {
-        let mut a = format!(" type=\"{}\"", self.clase.xml());
-        if self.clase != Clase::Lista && self.clase != Clase::Propia && self.clase != Clase::Cualquiera && self.operador != "between" {
-            a += &format!(" operator=\"{}\"", escapar(&self.operador));
+        let mut a = format!(" type=\"{}\"", self.class.xml());
+        if self.class != Class::List && self.class != Class::Own && self.class != Class::Any && self.operator != "between" {
+            a += &format!(" operator=\"{}\"", escape(&self.operator));
         }
-        if !matches!(self.aviso, Aviso::Detener) {
-            a += if self.aviso == Aviso::Advertir { " errorStyle=\"warning\"" } else { " errorStyle=\"information\"" };
+        if !matches!(self.warning, Warning::Stop) {
+            a += if self.warning == Warning::Warn { " errorStyle=\"warning\"" } else { " errorStyle=\"information\"" };
         }
-        if self.en_blanco {
+        if self.blank {
             a += " allowBlank=\"1\"";
         }
-        if self.clase == Clase::Lista && !self.desplegable {
+        if self.class == Class::List && !self.dropdown {
             a += " showDropDown=\"1\"";
         }
-        if let Some((t, m)) = &self.entrada {
-            a += &format!(" showInputMessage=\"1\" promptTitle=\"{}\" prompt=\"{}\"", escapar(t), escapar(m));
+        if let Some((t, m)) = &self.input {
+            a += &format!(" showInputMessage=\"1\" promptTitle=\"{}\" prompt=\"{}\"", escape(t), escape(m));
         }
-        if self.clase != Clase::Cualquiera {
+        if self.class != Class::Any {
             a += " showErrorMessage=\"1\"";
         }
         if let Some((t, m)) = &self.error {
-            a += &format!(" errorTitle=\"{}\" error=\"{}\"", escapar(t), escapar(m));
+            a += &format!(" errorTitle=\"{}\" error=\"{}\"", escape(t), escape(m));
         }
-        a += &format!(" sqref=\"{}\"", self.rangos.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
-        let mut dentro = String::new();
-        if self.clase != Clase::Cualquiera && !self.f1.is_empty() {
-            dentro += &format!("<{pre}formula1>{}</{pre}formula1>", escapar(&self.f1));
-            if matches!(self.operador.as_str(), "between" | "notBetween") && !matches!(self.clase, Clase::Lista | Clase::Propia) {
-                dentro += &format!("<{pre}formula2>{}</{pre}formula2>", escapar(&self.f2));
+        a += &format!(" sqref=\"{}\"", self.ranges.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
+        let mut inside = String::new();
+        if self.class != Class::Any && !self.f1.is_empty() {
+            inside += &format!("<{pre}formula1>{}</{pre}formula1>", escape(&self.f1));
+            if matches!(self.operator.as_str(), "between" | "notBetween") && !matches!(self.class, Class::List | Class::Own) {
+                inside += &format!("<{pre}formula2>{}</{pre}formula2>", escape(&self.f2));
             }
         }
-        if dentro.is_empty() {
+        if inside.is_empty() {
             format!("<{pre}dataValidation{a}/>")
         } else {
-            format!("<{pre}dataValidation{a}>{dentro}</{pre}dataValidation>")
+            format!("<{pre}dataValidation{a}>{inside}</{pre}dataValidation>")
         }
     }
-    fn ancla(&self) -> (u32, u32) {
-        (self.rangos.iter().map(|g| g.f0).min().unwrap_or(0), self.rangos.iter().map(|g| g.c0).min().unwrap_or(0))
+    fn anchor(&self) -> (u32, u32) {
+        (self.ranges.iter().map(|g| g.f0).min().unwrap_or(0), self.ranges.iter().map(|g| g.c0).min().unwrap_or(0))
     }
     /// Values of the list: the ones written between quotes or those of a range.
-    pub fn opciones(&self, l: &Libro, h: &Hoja) -> Vec<String> {
-        if self.clase != Clase::Lista {
+    pub fn options(&self, l: &Workbook, h: &Sheet) -> Vec<String> {
+        if self.class != Class::List {
             return vec![];
         }
         let f = self.f1.trim();
         if let Some(t) = f.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
-            return t.replace("\"\"", "\"").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(MAX_LISTA).collect();
+            return t.replace("\"\"", "\"").split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).take(MAX_LIST).collect();
         }
-        let Some((hoja, r)) = referencia(l, h, f, 0) else { return vec![] };
-        hoja.en_rango(r).filter(|(_, c)| c.tipo != Tipo::Vacia).map(|(_, c)| l.texto(hoja, c).formateado.texto).filter(|s| !s.is_empty()).take(MAX_LISTA).collect()
+        let Some((sheet, r)) = cell_ref(l, h, f, 0) else { return vec![] };
+        sheet.in_range(r).filter(|(_, c)| c.kind != Kind::Blank).map(|(_, c)| l.text(sheet, c).formatted.text).filter(|s| !s.is_empty()).take(MAX_LIST).collect()
     }
     /// Is that value valid in that cell?
-    pub fn cumple(&self, l: &Libro, h: &Hoja, (f, c): (u32, u32), v: &Valor) -> bool {
-        let vacio = matches!(v, Valor::Vacio) || matches!(v, Valor::Txt(t) if t.is_empty());
-        if vacio {
+    pub fn matches(&self, l: &Workbook, h: &Sheet, (f, c): (u32, u32), v: &Value) -> bool {
+        let empty = matches!(v, Value::Empty) || matches!(v, Value::Txt(t) if t.is_empty());
+        if empty {
             return true;
         }
-        let x = Ctx::nuevo(l, h, (f, c), self.ancla());
-        let eval = |s: &str| compilar(s).map(|e| x.eval(&e));
-        match self.clase {
-            Clase::Cualquiera => true,
-            Clase::Lista => {
+        let x = Ctx::new(l, h, (f, c), self.anchor());
+        let eval = |s: &str| compile(s).map(|e| x.eval(&e));
+        match self.class {
+            Class::Any => true,
+            Class::List => {
                 let t = match v {
-                    Valor::Num(n) => ooxml::formato::general(*n, 15),
-                    Valor::Txt(t) => t.clone(),
-                    Valor::Log(b) => crate::logico(*b).into(),
+                    Value::Num(n) => ooxml::format::general(*n, 15),
+                    Value::Txt(t) => t.clone(),
+                    Value::Log(b) => crate::logical(*b).into(),
                     _ => return false,
                 };
-                let ops = self.opciones(l, h);
-                let n = v.num().filter(|_| matches!(v, Valor::Num(_)));
-                ops.iter().any(|o| o.eq_ignore_ascii_case(&t) || n.is_some_and(|n| crate::entrada::numero(o, 0., l.f1904).is_some_and(|x| x.0 == n)))
+                let ops = self.options(l, h);
+                let n = v.num().filter(|_| matches!(v, Value::Num(_)));
+                ops.iter().any(|o| o.eq_ignore_ascii_case(&t) || n.is_some_and(|n| crate::input::number(o, 0., l.f1904).is_some_and(|x| x.0 == n)))
             }
-            Clase::Propia => eval(&self.f1).is_some_and(|r| r.verdad()),
+            Class::Own => eval(&self.f1).is_some_and(|r| r.as_bool()),
             _ => {
-                let y = match (self.clase, v) {
-                    (Clase::Longitud, Valor::Num(n)) => ooxml::formato::general(*n, 15).chars().count() as f64,
-                    (Clase::Longitud, Valor::Txt(t)) => t.chars().count() as f64,
-                    (Clase::Longitud, Valor::Log(b)) => if *b { 9. } else { 5. },
-                    (_, Valor::Num(n)) => *n,
+                let y = match (self.class, v) {
+                    (Class::TextLength, Value::Num(n)) => ooxml::format::general(*n, 15).chars().count() as f64,
+                    (Class::TextLength, Value::Txt(t)) => t.chars().count() as f64,
+                    (Class::TextLength, Value::Log(b)) => if *b { 9. } else { 5. },
+                    (_, Value::Num(n)) => *n,
                     _ => return false,
                 };
-                if self.clase == Clase::Entero && y.fract() != 0. {
+                if self.class == Class::Whole && y.fract() != 0. {
                     return false;
                 }
-                if self.clase == Clase::Hora && !(0. ..1.).contains(&y) {
+                if self.class == Class::Hour && !(0. ..1.).contains(&y) {
                     return false;
                 }
                 let (Some(a), b) = (eval(&self.f1), eval(&self.f2)) else { return false };
-                let y = Valor::Num(y);
-                let ca = comparar(&y, &a);
-                let entre = |b: Option<Valor>| ca.is_some_and(|o| o != Ordering::Less) && b.as_ref().and_then(|b| comparar(&y, b)).is_some_and(|o| o != Ordering::Greater);
-                match self.operador.as_str() {
+                let y = Value::Num(y);
+                let ca = compare(&y, &a);
+                let between = |b: Option<Value>| ca.is_some_and(|o| o != Ordering::Less) && b.as_ref().and_then(|b| compare(&y, b)).is_some_and(|o| o != Ordering::Greater);
+                match self.operator.as_str() {
                     "equal" => ca == Some(Ordering::Equal),
                     "notEqual" => ca.is_some_and(|o| o != Ordering::Equal),
                     "greaterThan" => ca == Some(Ordering::Greater),
                     "lessThan" => ca == Some(Ordering::Less),
                     "greaterThanOrEqual" => matches!(ca, Some(Ordering::Greater | Ordering::Equal)),
                     "lessThanOrEqual" => matches!(ca, Some(Ordering::Less | Ordering::Equal)),
-                    "notBetween" => !entre(b),
-                    _ => entre(b),
+                    "notBetween" => !between(b),
+                    _ => between(b),
                 }
             }
         }
     }
 }
 
-/// Range the text refers to: `A1:A5`, `Hoja2!$A$1:$A$9` or a defined name.
-fn referencia<'a>(l: &'a Libro, h: &'a Hoja, f: &str, prof: u8) -> Option<(&'a Hoja, Rango)> {
+/// Range the text refers to: `A1:A5`, `Sheet2!$A$1:$A$9` or a defined name.
+fn cell_ref<'a>(l: &'a Workbook, h: &'a Sheet, f: &str, depth: u8) -> Option<(&'a Sheet, Range)> {
     let f = f.trim().trim_start_matches('=');
-    let (hoja, r) = match f.rsplit_once('!') {
+    let (sheet, r) = match f.rsplit_once('!') {
         Some((n, r)) => (Some(n.trim_matches('\'').replace("''", "'")), r),
         None => (None, f),
     };
     let r = r.replace('$', "");
-    if let Some(g) = Rango::leer(&r) {
-        let h = match hoja {
-            Some(n) => &*l.hojas[l.indice_hoja(&n)?],
+    if let Some(g) = Range::read(&r) {
+        let h = match sheet {
+            Some(n) => &*l.sheets[l.sheet_index(&n)?],
             None => h,
         };
         return Some((h, g));
     }
     // A defined name, at most twice in a row.
-    let n = l.nombres.iter().find(|n| n.nombre.eq_ignore_ascii_case(f))?;
-    (prof < 2).then(|| referencia(l, h, &n.formula, prof + 1)).flatten()
+    let n = l.names.iter().find(|n| n.name.eq_ignore_ascii_case(f))?;
+    (depth < 2).then(|| cell_ref(l, h, &n.formula, depth + 1)).flatten()
 }
 
 /// What is left of `a` after removing `b`, as rectangles.
-pub fn restar(a: Rango, b: Rango) -> Vec<Rango> {
+pub fn subtract(a: Range, b: Range) -> Vec<Range> {
     if b.f0 > a.f1 || b.f1 < a.f0 || b.c0 > a.c1 || b.c1 < a.c0 {
         return vec![a];
     }
     let mut v = vec![];
     if b.f0 > a.f0 {
-        v.push(Rango { f1: b.f0 - 1, ..a });
+        v.push(Range { f1: b.f0 - 1, ..a });
     }
     if b.f1 < a.f1 {
-        v.push(Rango { f0: b.f1 + 1, ..a });
+        v.push(Range { f0: b.f1 + 1, ..a });
     }
     let (f0, f1) = (a.f0.max(b.f0), a.f1.min(b.f1));
     if b.c0 > a.c0 {
-        v.push(Rango { f0, f1, c0: a.c0, c1: b.c0 - 1 });
+        v.push(Range { f0, f1, c0: a.c0, c1: b.c0 - 1 });
     }
     if b.c1 < a.c1 {
-        v.push(Rango { f0, f1, c0: b.c1 + 1, c1: a.c1 });
+        v.push(Range { f0, f1, c0: b.c1 + 1, c1: a.c1 });
     }
     v
 }
 
-impl Hoja {
+impl Sheet {
     /// The validation of a cell.
-    pub fn validacion(&self, f: u32, c: u32) -> Option<&Validacion> {
-        self.validaciones.iter().find(|v| v.rangos.iter().any(|r| r.contiene(f, c)))
+    pub fn validation(&self, f: u32, c: u32) -> Option<&Validation> {
+        self.validations.iter().find(|v| v.ranges.iter().any(|r| r.contains(f, c)))
     }
 }
 
 impl Editor {
     /// Sets (or removes, without `v`) the validation of a range, taking the range away from the existing ones.
-    pub fn validar(&mut self, l: &mut Libro, i: usize, r: Rango, v: Option<Validacion>) -> R<()> {
-        if i >= l.hojas.len() {
+    pub fn validate(&mut self, l: &mut Workbook, i: usize, r: Range, v: Option<Validation>) -> R<()> {
+        if i >= l.sheets.len() {
             return Err("No existe esa hoja".into());
         }
-        if l.hojas[i].protegida {
+        if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }
-        let mut lista: Vec<Validacion> = vec![];
-        for x in &l.hojas[i].validaciones {
-            let rangos: Vec<Rango> = x.rangos.iter().flat_map(|g| restar(*g, r)).collect();
-            if rangos.is_empty() {
+        let mut list: Vec<Validation> = vec![];
+        for x in &l.sheets[i].validations {
+            let ranges: Vec<Range> = x.ranges.iter().flat_map(|g| subtract(*g, r)).collect();
+            if ranges.is_empty() {
                 continue;
             }
             let mut y = x.clone();
-            y.rangos = rangos;
-            lista.push(y);
+            y.ranges = ranges;
+            list.push(y);
         }
-        if lista.iter().map(|x| x.rangos.len()).sum::<usize>() > 10_000 {
+        if list.iter().map(|x| x.ranges.len()).sum::<usize>() > 10_000 {
             return Err("Son demasiados trozos de validación".into());
         }
         if let Some(mut v) = v {
-            v.rangos = vec![r];
-            v.orden = None;
-            lista.push(v);
+            v.ranges = vec![r];
+            v.order = None;
+            list.push(v);
         }
-        self.entero(l, (i, r), |s, l| {
-            s.volcar(l)?;
-            let parte = s.partes[i].clone();
-            let x = crate::trozos::texto(&s.paquete.parte(&parte).map_err(err)?).map_err(err)?;
-            let (n, nodo) = alrededor(
+        self.whole(l, (i, r), |s, l| {
+            s.dump(l)?;
+            let part = s.parts[i].clone();
+            let x = crate::chunks::text(&s.package.part(&part).map_err(err)?).map_err(err)?;
+            let (n, node) = around(
                 &x,
                 |a, pre| {
-                    let viejas: Vec<Elem> = a.raiz.hijo("dataValidations").map(|d| d.elems().filter(|e| e.es("dataValidation")).cloned().collect()).unwrap_or_default();
-                    let bloque = a.raiz.hijo("dataValidations").map(|b| b.sin_hijos());
-                    a.raiz.quitar("dataValidations");
-                    if lista.is_empty() {
+                    let old: Vec<Elem> = a.root.child("dataValidations").map(|d| d.elems().filter(|e| e.is("dataValidation")).cloned().collect()).unwrap_or_default();
+                    let block = a.root.child("dataValidations").map(|b| b.childless());
+                    a.root.remove("dataValidations");
+                    if list.is_empty() {
                         return Ok(None);
                     }
-                    let mut b = match bloque {
-                        Some(b) => a.copia(&b),
-                        None => a.nuevo(&format!("{pre}dataValidations")),
+                    let mut b = match block {
+                        Some(b) => a.copy(&b),
+                        None => a.new(&format!("{pre}dataValidations")),
                     };
-                    for v in &lista {
-                        let e = match v.orden.and_then(|o| viejas.get(o as usize)) {
+                    for v in &list {
+                        let e = match v.order.and_then(|o| old.get(o as usize)) {
                             Some(e) => {
-                                let mut e = a.copia(e);
+                                let mut e = a.copy(e);
                                 // The range can be in an attribute or, in Excel 2010, in a child element.
-                                e.quitar("sqref");
-                                e.poner_atr("sqref", &v.rangos.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
+                                e.remove("sqref");
+                                e.set_attr("sqref", &v.ranges.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
                                 e
                             }
-                            None => a.de_texto(&v.xml(pre)),
+                            None => a.from_text(&v.xml(pre)),
                         };
-                        b.hijos.push(Hijo::E(e));
+                        b.children.push(Child::E(e));
                     }
-                    b.poner_atr("count", &lista.len().to_string());
-                    let nodo = b.a_nodo();
-                    insertar(&mut a.raiz, b, ORDEN);
-                    Ok(Some(nodo))
+                    b.set_attr("count", &list.len().to_string());
+                    let node = b.to_node();
+                    insert(&mut a.root, b, ORDER);
+                    Ok(Some(node))
                 },
                 |f, _| Ok(f.to_string()),
             )
             .map_err(err)?;
-            s.paquete.poner(&parte, n.into_bytes());
-            Arc::make_mut(&mut l.hojas[i]).validaciones = nodo.map(|n| leer(&n)).unwrap_or_default();
+            s.package.set(&part, n.into_bytes());
+            Arc::make_mut(&mut l.sheets[i]).validations = node.map(|n| read(&n)).unwrap_or_default();
             Ok(())
         })
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
 
-    fn libro(extra: &str) -> (Editor, Libro) {
-        let mut q = crate::nuevo::plantilla("Hoja1");
-        let s = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
-        let filas: String = ["uno", "dos", "tres"].iter().enumerate().map(|(i, t)| format!("<row r=\"{}\"><c r=\"E{}\" t=\"inlineStr\"><is><t>{t}</t></is></c></row>", i + 1, i + 1)).collect();
-        let s = s.replace("<sheetData/>", &format!("<sheetData>{filas}</sheetData>{extra}"));
-        q.poner("xl/worksheets/sheet1.xml", s.into_bytes());
-        let l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
-        (Editor::de_paquete(q).unwrap(), l)
+    fn workbook(extra: &str) -> (Editor, Workbook) {
+        let mut q = crate::blank::template("Hoja1");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let rows: String = ["uno", "dos", "tres"].iter().enumerate().map(|(i, t)| format!("<row r=\"{}\"><c r=\"E{}\" t=\"inlineStr\"><is><t>{t}</t></is></c></row>", i + 1, i + 1)).collect();
+        let s = s.replace("<sheetData/>", &format!("<sheetData>{rows}</sheetData>{extra}"));
+        q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (Editor::from_package(q).unwrap(), l)
     }
-    fn releer(e: &mut Editor, l: &Libro) -> Libro {
+    fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
         let b = e.bytes(l).unwrap();
-        let mut q = ooxml::Paquete::de_bytes(b).unwrap();
-        Libro::de_paquete(&mut q, &mut |_| {}).unwrap()
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        Workbook::from_package(&mut q, &mut |_| {}).unwrap()
     }
 
     #[test]
-    fn restar_rangos() {
-        let r = |s| Rango::leer(s).unwrap();
-        assert_eq!(restar(r("A1:C3"), r("B2")), vec![r("A1:C1"), r("A3:C3"), r("A2"), r("C2")]);
-        assert_eq!(restar(r("A1:A3"), r("A1:A3")), vec![]);
-        assert_eq!(restar(r("A1:A3"), r("C1")), vec![r("A1:A3")]);
+    fn subtract_ranges() {
+        let r = |s| Range::read(s).unwrap();
+        assert_eq!(subtract(r("A1:C3"), r("B2")), vec![r("A1:C1"), r("A3:C3"), r("A2"), r("C2")]);
+        assert_eq!(subtract(r("A1:A3"), r("A1:A3")), vec![]);
+        assert_eq!(subtract(r("A1:A3"), r("C1")), vec![r("A1:A3")]);
     }
 
     #[test]
-    fn listas_numeros_y_guardado() {
+    fn lists_numbers_and_saving() {
         let dv = "<dataValidations count=\"1\"><dataValidation type=\"whole\" operator=\"between\" allowBlank=\"1\" showErrorMessage=\"1\" errorTitle=\"Ojo\" error=\"De 1 a 10\" sqref=\"A1:A5\"><formula1>1</formula1><formula2>10</formula2></dataValidation></dataValidations>";
-        let (mut e, mut l) = libro(dv);
-        let h = l.hojas[0].clone();
-        let v = h.validacion(2, 0).unwrap();
-        assert_eq!((v.clase, v.error.clone()), (Clase::Entero, Some(("Ojo".into(), "De 1 a 10".into()))));
-        assert!(v.cumple(&l, &h, (2, 0), &Valor::Num(3.)));
-        assert!(!v.cumple(&l, &h, (2, 0), &Valor::Num(3.5)));
-        assert!(!v.cumple(&l, &h, (2, 0), &Valor::Num(11.)));
-        assert!(!v.cumple(&l, &h, (2, 0), &Valor::Txt("x".into())));
+        let (mut e, mut l) = workbook(dv);
+        let h = l.sheets[0].clone();
+        let v = h.validation(2, 0).unwrap();
+        assert_eq!((v.class, v.error.clone()), (Class::Whole, Some(("Ojo".into(), "De 1 a 10".into()))));
+        assert!(v.matches(&l, &h, (2, 0), &Value::Num(3.)));
+        assert!(!v.matches(&l, &h, (2, 0), &Value::Num(3.5)));
+        assert!(!v.matches(&l, &h, (2, 0), &Value::Num(11.)));
+        assert!(!v.matches(&l, &h, (2, 0), &Value::Txt("x".into())));
         // A list from a range in B2, which splits the one in A in two.
-        let lista = Validacion { clase: Clase::Lista, f1: "$E$1:$E$3".into(), desplegable: true, entrada: Some(("Elige".into(), "Uno de la lista".into())), ..Default::default() };
-        e.validar(&mut l, 0, Rango::leer("A3:B3").unwrap(), Some(lista)).unwrap();
-        let h = l.hojas[0].clone();
-        assert_eq!(h.validaciones.len(), 2);
-        assert_eq!(h.validacion(2, 0).unwrap().clase, Clase::Lista);
-        assert_eq!(h.validacion(3, 0).unwrap().clase, Clase::Entero);
-        let x = h.validacion(2, 1).unwrap();
-        assert_eq!(x.opciones(&l, &h), ["uno", "dos", "tres"]);
-        assert!(x.cumple(&l, &h, (2, 1), &Valor::Txt("DOS".into())));
-        assert!(!x.cumple(&l, &h, (2, 1), &Valor::Txt("cuatro".into())));
-        let r = releer(&mut e, &l);
-        let h = &r.hojas[0];
-        assert_eq!(h.validaciones.len(), 2);
-        assert_eq!(h.validacion(4, 0).unwrap().error.as_ref().unwrap().1, "De 1 a 10");
-        assert_eq!(h.validacion(2, 1).unwrap().entrada.as_ref().unwrap().0, "Elige");
+        let list = Validation { class: Class::List, f1: "$E$1:$E$3".into(), dropdown: true, input: Some(("Elige".into(), "Uno de la lista".into())), ..Default::default() };
+        e.validate(&mut l, 0, Range::read("A3:B3").unwrap(), Some(list)).unwrap();
+        let h = l.sheets[0].clone();
+        assert_eq!(h.validations.len(), 2);
+        assert_eq!(h.validation(2, 0).unwrap().class, Class::List);
+        assert_eq!(h.validation(3, 0).unwrap().class, Class::Whole);
+        let x = h.validation(2, 1).unwrap();
+        assert_eq!(x.options(&l, &h), ["uno", "dos", "tres"]);
+        assert!(x.matches(&l, &h, (2, 1), &Value::Txt("DOS".into())));
+        assert!(!x.matches(&l, &h, (2, 1), &Value::Txt("cuatro".into())));
+        let r = reread(&mut e, &l);
+        let h = &r.sheets[0];
+        assert_eq!(h.validations.len(), 2);
+        assert_eq!(h.validation(4, 0).unwrap().error.as_ref().unwrap().1, "De 1 a 10");
+        assert_eq!(h.validation(2, 1).unwrap().input.as_ref().unwrap().0, "Elige");
         // Remove it and undo.
-        e.validar(&mut l, 0, Rango::leer("A1:Z100").unwrap(), None).unwrap();
-        assert!(l.hojas[0].validaciones.is_empty());
-        assert!(releer(&mut e, &l).hojas[0].validaciones.is_empty());
-        e.deshacer(&mut l, false).unwrap();
-        assert_eq!(l.hojas[0].validaciones.len(), 2);
-        assert_eq!(releer(&mut e, &l).hojas[0].validaciones.len(), 2);
+        e.validate(&mut l, 0, Range::read("A1:Z100").unwrap(), None).unwrap();
+        assert!(l.sheets[0].validations.is_empty());
+        assert!(reread(&mut e, &l).sheets[0].validations.is_empty());
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[0].validations.len(), 2);
+        assert_eq!(reread(&mut e, &l).sheets[0].validations.len(), 2);
     }
 
     #[test]
-    fn listas_escritas_y_longitud() {
-        let (_, l) = libro("");
-        let h = &l.hojas[0];
-        let v = Validacion { clase: Clase::Lista, f1: "\"sí,no, quizá\"".into(), ..Default::default() };
-        assert_eq!(v.opciones(&l, h), ["sí", "no", "quizá"]);
-        let n = Validacion { clase: Clase::Longitud, operador: "lessThanOrEqual".into(), f1: "3".into(), ..Default::default() };
-        assert!(n.cumple(&l, h, (0, 0), &Valor::Txt("abc".into())));
-        assert!(!n.cumple(&l, h, (0, 0), &Valor::Txt("abcd".into())));
-        let p = Validacion { clase: Clase::Propia, f1: "A1>2".into(), ..Default::default() };
-        assert!(!p.cumple(&l, h, (0, 0), &Valor::Num(5.)));
+    fn typed_lists_and_length() {
+        let (_, l) = workbook("");
+        let h = &l.sheets[0];
+        let v = Validation { class: Class::List, f1: "\"sí,no, quizá\"".into(), ..Default::default() };
+        assert_eq!(v.options(&l, h), ["sí", "no", "quizá"]);
+        let n = Validation { class: Class::TextLength, operator: "lessThanOrEqual".into(), f1: "3".into(), ..Default::default() };
+        assert!(n.matches(&l, h, (0, 0), &Value::Txt("abc".into())));
+        assert!(!n.matches(&l, h, (0, 0), &Value::Txt("abcd".into())));
+        let p = Validation { class: Class::Own, f1: "A1>2".into(), ..Default::default() };
+        assert!(!p.matches(&l, h, (0, 0), &Value::Num(5.)));
     }
 }

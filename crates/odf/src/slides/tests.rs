@@ -1,11 +1,11 @@
 use super::*;
-use super::modelo::*;
-use dibujo::Fuentes;
+use super::model::*;
+use render::Fonts;
 use std::path::PathBuf;
 
-/// ODP made by LibreOffice from `pruebas/hacer_pptx.py`.
-pub(super) fn fijo(n: &str) -> Vec<u8> {
-    std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pruebas").join(n)).unwrap()
+/// ODP made by LibreOffice from `tests/fixtures/make_pptx.py`.
+pub(super) fn fixed(n: &str) -> Vec<u8> {
+    std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(n)).unwrap()
 }
 
 fn temporal(n: &str, b: &[u8]) -> PathBuf {
@@ -16,59 +16,59 @@ fn temporal(n: &str, b: &[u8]) -> PathBuf {
     p
 }
 
-pub(super) fn abrir(b: &[u8], n: &str) -> presentacion::Presentacion {
+pub(super) fn open(b: &[u8], n: &str) -> presentation::Presentation {
     // To inspect it by hand: ODF_VOLCAR=folder cargo test.
     if let Ok(d) = std::env::var("ODF_VOLCAR") {
         let _ = std::fs::write(PathBuf::from(d).join(n), b);
     }
     let p = temporal(n, b);
-    let r = presentacion::abrir(&p, &mut Fuentes::default(), &mut |_| {}).unwrap();
+    let r = presentation::open(&p, &mut Fonts::default(), &mut |_| {}).unwrap();
     let _ = std::fs::remove_file(p);
     r
 }
 
 #[test]
-fn odp_de_libreoffice_a_pptx() {
-    let c = a_pptx(&fijo("laminas.odp")).unwrap();
-    let p = abrir(&c.bytes, "a.pptx");
-    assert_eq!(p.paginas.len(), 6, "{:?}", c.avisos);
-    let textos: Vec<String> = p.paginas.iter().map(|g| g.texto()).collect();
-    for (i, t) in textos.iter().enumerate() {
+fn libreoffice_odp_to_pptx() {
+    let c = to_pptx(&fixed("slides.odp")).unwrap();
+    let p = open(&c.bytes, "a.pptx");
+    assert_eq!(p.pages.len(), 6, "{:?}", c.warnings);
+    let texts: Vec<String> = p.pages.iter().map(|g| g.text()).collect();
+    for (i, t) in texts.iter().enumerate() {
         eprintln!("--- {i}\n{t}");
     }
-    assert!(textos[0].contains("Presentación de prueba") && textos[0].contains("ñandú"));
-    assert!(textos[1].contains("Segundo nivel") && textos[1].contains("negrita"));
-    assert_eq!(p.ocultas, [false, false, false, true, false, false]);
-    assert_eq!(p.notas[1], "Notas del orador uno");
-    eprintln!("{:?} {:?}", c.avisos, p.avisos);
+    assert!(texts[0].contains("Presentación de prueba") && texts[0].contains("ñandú"));
+    assert!(texts[1].contains("Segundo nivel") && texts[1].contains("negrita"));
+    assert_eq!(p.hidden_items, [false, false, false, true, false, false]);
+    assert_eq!(p.notes[1], "Notas del orador uno");
+    eprintln!("{:?} {:?}", c.warnings, p.warnings);
 }
 
 #[test]
-fn pptx_a_odp_y_vuelta() {
-    let orig = fijo("laminas.pptx");
-    let c = de_pptx(&orig).unwrap();
-    eprintln!("avisos: {:?}", c.avisos);
+fn pptx_to_odp_and_back() {
+    let orig = fixed("slides.pptx");
+    let c = from_pptx(&orig).unwrap();
+    eprintln!("avisos: {:?}", c.warnings);
     if let Ok(d) = std::env::var("ODF_VOLCAR") {
         let _ = std::fs::write(PathBuf::from(d).join("b.odp"), &c.bytes);
     }
-    let vuelta = a_pptx(&c.bytes).unwrap();
-    let a = abrir(&orig, "orig.pptx");
-    let b = abrir(&vuelta.bytes, "vuelta.pptx");
-    assert_eq!(a.paginas.len(), b.paginas.len());
-    for (x, y) in a.paginas.iter().zip(&b.paginas) {
-        assert_eq!(x.texto(), y.texto());
+    let roundtrip = to_pptx(&c.bytes).unwrap();
+    let a = open(&orig, "orig.pptx");
+    let b = open(&roundtrip.bytes, "vuelta.pptx");
+    assert_eq!(a.pages.len(), b.pages.len());
+    for (x, y) in a.pages.iter().zip(&b.pages) {
+        assert_eq!(x.text(), y.text());
     }
-    assert_eq!(a.ocultas, b.ocultas);
-    assert_eq!(a.notas, b.notas);
+    assert_eq!(a.hidden_items, b.hidden_items);
+    assert_eq!(a.notes, b.notes);
 }
 
 /// An ODP with LibreOffice's native elements (rect, ellipse, polygon, path...).
-pub(super) fn odp_nativo() -> Vec<u8> {
+pub(super) fn native_odp() -> Vec<u8> {
     use std::io::{Read, Write};
     let mut png = vec![];
-    zip::ZipArchive::new(std::io::Cursor::new(fijo("laminas.pptx"))).unwrap().by_name("ppt/media/a.png").unwrap().read_to_end(&mut png).unwrap();
+    zip::ZipArchive::new(std::io::Cursor::new(fixed("slides.pptx"))).unwrap().by_name("ppt/media/a.png").unwrap().read_to_end(&mut png).unwrap();
     let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" office:version="1.3""#;
-    let estilos = format!(
+    let styles = format!(
         r##"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {ns}><office:styles>
 <draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>
 <style:style style:name="Fondo-title" style:family="presentation"><style:graphic-properties draw:fill="none" draw:stroke="none"/><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="40pt" fo:color="#202020"/></style:style>
@@ -81,7 +81,7 @@ pub(super) fn odp_nativo() -> Vec<u8> {
 <draw:frame presentation:style-name="Fondo-outline1" presentation:class="outline" svg:x="1cm" svg:y="3.5cm" svg:width="26cm" svg:height="11cm"><draw:text-box/></draw:frame>
 </style:master-page></office:master-styles></office:document-styles>"##
     );
-    let contenido = format!(
+    let content = format!(
         r##"<?xml version="1.0" encoding="UTF-8"?><office:document-content {ns}><office:automatic-styles>
 <style:style style:name="dp1" style:family="drawing-page"><style:drawing-page-properties presentation:transition-speed="slow" smil:type="barWipe" smil:subtype="topToBottom"/></style:style>
 <style:style style:name="dp2" style:family="drawing-page"><style:drawing-page-properties presentation:visibility="hidden"/></style:style>
@@ -113,84 +113,84 @@ pub(super) fn odp_nativo() -> Vec<u8> {
     );
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
     let o = zip::write::SimpleFileOptions::default();
-    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.presentation"[..]), ("content.xml", contenido.as_bytes()), ("styles.xml", estilos.as_bytes()), ("Pictures/p.png", &png)] {
+    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.presentation"[..]), ("content.xml", content.as_bytes()), ("styles.xml", styles.as_bytes()), ("Pictures/p.png", &png)] {
         w.start_file(n, o).unwrap();
         w.write_all(b).unwrap();
     }
     w.finish().unwrap().into_inner()
 }
 
-fn modelo_odp(b: &[u8]) -> Pres {
-    leer_odp::leer(&mut Zip::de(b).unwrap()).unwrap()
+fn odp_model(b: &[u8]) -> Pres {
+    read_odp::read(&mut Zip::from_bytes(b).unwrap()).unwrap()
 }
-pub(super) fn modelo_pptx(b: &[u8]) -> Pres {
-    leer_pptx::leer(&mut Zip::de(b).unwrap()).unwrap()
+pub(super) fn pptx_model(b: &[u8]) -> Pres {
+    read_pptx::read(&mut Zip::from_bytes(b).unwrap()).unwrap()
 }
 
 #[test]
-fn odp_nativo_a_pptx() {
-    let odp = odp_nativo();
+fn native_odp_to_pptx() {
+    let odp = native_odp();
     if let Ok(d) = std::env::var("ODF_VOLCAR") {
         let _ = std::fs::write(PathBuf::from(d).join("nativo.odp"), &odp);
     }
-    let m = modelo_odp(&odp);
-    assert_eq!((m.ancho, m.alto), (10_080_000, 5_670_000));
-    let c = a_pptx(&odp).unwrap();
-    eprintln!("avisos: {:?}", c.avisos);
-    let p = abrir(&c.bytes, "nativo.pptx");
-    assert_eq!(p.paginas.len(), 3);
-    let t: Vec<String> = p.paginas.iter().map(|g| g.texto()).collect();
+    let m = odp_model(&odp);
+    assert_eq!((m.width, m.height), (10_080_000, 5_670_000));
+    let c = to_pptx(&odp).unwrap();
+    eprintln!("avisos: {:?}", c.warnings);
+    let p = open(&c.bytes, "nativo.pptx");
+    assert_eq!(p.pages.len(), 3);
+    let t: Vec<String> = p.pages.iter().map(|g| g.text()).collect();
     assert!(t[0].contains("Título nativo") && t[0].contains("Uno verde") && t[0].contains("Dos"), "{}", t[0]);
     for s in ["Caja", "Rombo", "A1", "B1", "Unida"] {
         assert!(t[1].contains(s), "{s}: {}", t[1]);
     }
-    assert_eq!(p.ocultas, [false, false, true]);
-    assert_eq!(p.notas[2], "Nota nativa");
+    assert_eq!(p.hidden_items, [false, false, true]);
+    assert_eq!(p.notes[2], "Nota nativa");
     // Positions and sizes: those of the ODP, also when reading the PPTX back.
-    let v = modelo_pptx(&c.bytes);
-    let caja = |m: &Pres, n: &str| m.laminas[1].formas.iter().find(|f| f.nombre == n).map(|f| f.caja).unwrap();
+    let v = pptx_model(&c.bytes);
+    let bbox = |m: &Pres, n: &str| m.slides[1].shapes.iter().find(|f| f.name == n).map(|f| f.bbox).unwrap();
     for m in [&m, &v] {
-        let k = caja(m, "Caja");
+        let k = bbox(m, "Caja");
         assert_eq!((k.x, k.y, k.w, k.h), (720_000, 1_080_000, 1_440_000, 720_000));
     }
-    let tipos: Vec<String> = v.laminas[1].formas.iter().map(|f| match &f.tipo {
-        Tipo::Geom { prst, .. } => prst.clone(),
-        Tipo::Caminos(_) => "camino".into(),
-        Tipo::Imagen { .. } => "imagen".into(),
-        Tipo::Tabla(_) => "tabla".into(),
-        Tipo::Grupo(h) => format!("grupo{}", h.len()),
-        Tipo::Conector(c) => c.clone(),
+    let kinds: Vec<String> = v.slides[1].shapes.iter().map(|f| match &f.kind {
+        Kind::Geom { prst, .. } => prst.clone(),
+        Kind::Custom(_) => "camino".into(),
+        Kind::Image { .. } => "imagen".into(),
+        Kind::Table(_) => "tabla".into(),
+        Kind::Group(h) => format!("grupo{}", h.len()),
+        Kind::Connector(c) => c.clone(),
     }).collect();
-    assert_eq!(tipos, ["rect", "ellipse", "camino", "camino", "line", "diamond", "imagen", "tabla", "grupo2"]);
-    let linea = v.laminas[1].formas[4].linea.clone().unwrap();
-    assert_eq!(linea.fin, Some(Punta::Triangulo));
-    assert_eq!(linea.color.unwrap().rgb, 0x008000);
-    let tr = v.laminas[0].transicion.clone().unwrap();
-    assert_eq!((tr.nombre.as_str(), tr.dur_ms), ("wipe", Some(1000)));
+    assert_eq!(kinds, ["rect", "ellipse", "camino", "camino", "line", "diamond", "imagen", "tabla", "grupo2"]);
+    let line = v.slides[1].shapes[4].line.clone().unwrap();
+    assert_eq!(line.end, Some(ArrowHead::Triangle));
+    assert_eq!(line.color.unwrap().rgb, 0x008000);
+    let tr = v.slides[0].transition.clone().unwrap();
+    assert_eq!((tr.name.as_str(), tr.dur_ms), ("wipe", Some(1000)));
     // And back to ODP without losing text.
-    let odp2 = de_pptx(&c.bytes).unwrap();
-    let p2 = abrir(&a_pptx(&odp2.bytes).unwrap().bytes, "nativo2.pptx");
-    let t2: Vec<String> = p2.paginas.iter().map(|g| g.texto()).collect();
+    let odp2 = from_pptx(&c.bytes).unwrap();
+    let p2 = open(&to_pptx(&odp2.bytes).unwrap().bytes, "nativo2.pptx");
+    let t2: Vec<String> = p2.pages.iter().map(|g| g.text()).collect();
     assert_eq!(t, t2);
-    assert_eq!(p2.notas, p.notas);
-    assert_eq!(p2.ocultas, p.ocultas);
-    let k = caja(&modelo_odp(&odp2.bytes), "Caja");
+    assert_eq!(p2.notes, p.notes);
+    assert_eq!(p2.hidden_items, p.hidden_items);
+    let k = bbox(&odp_model(&odp2.bytes), "Caja");
     assert_eq!((k.x, k.y, k.w, k.h), (720_000, 1_080_000, 1_440_000, 720_000));
 }
 
 /// Text pages of the PDF LibreOffice produces from an ODP; `None` if it is not installed.
 fn libreoffice(odp: &[u8], n: &str) -> Option<Vec<String>> {
     use std::process::{Command, Stdio};
-    let hay = |p: &str| Command::new("which").arg(p).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
-    if !hay("soffice") || !hay("pdftotext") || !hay("timeout") {
+    let any = |p: &str| Command::new("which").arg(p).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if !any("soffice") || !any("pdftotext") || !any("timeout") {
         eprintln!("sin soffice o pdftotext: no se comprueba con LibreOffice");
         return None;
     }
     let f = temporal(n, odp);
     let d = f.parent().unwrap().to_path_buf();
-    let perfil = d.join("perfil-lo");
+    let profile = d.join("perfil-lo");
     let ok = Command::new("timeout")
-        .args(["120", "soffice", &format!("-env:UserInstallation=file://{}", perfil.display()), "--headless", "--convert-to", "pdf", "--outdir"])
+        .args(["120", "soffice", &format!("-env:UserInstallation=file://{}", profile.display()), "--headless", "--convert-to", "pdf", "--outdir"])
         .arg(&d)
         .arg(&f)
         .stdout(Stdio::null())
@@ -212,22 +212,22 @@ fn libreoffice(odp: &[u8], n: &str) -> Option<Vec<String>> {
 }
 
 /// Words, without bullets or list numbers.
-fn palabras(s: &str) -> Vec<String> {
+fn words(s: &str) -> Vec<String> {
     s.split_whitespace().filter(|w| w.chars().any(|c| c.is_alphabetic())).map(|w| w.trim_start_matches(|c: char| !c.is_alphanumeric()).to_string()).collect()
 }
 
 #[test]
-fn libreoffice_abre_el_odp() {
-    for (n, orig) in [("de_pptx.odp", fijo("laminas.pptx")), ("nativo.odp", de_pptx(&a_pptx(&odp_nativo()).unwrap().bytes).unwrap().bytes)] {
-        let odp = if n == "de_pptx.odp" { de_pptx(&orig).unwrap().bytes } else { orig.clone() };
-        let Some(paginas) = libreoffice(&odp, n) else { return };
+fn libreoffice_opens_odp() {
+    for (n, orig) in [("de_pptx.odp", fixed("slides.pptx")), ("nativo.odp", from_pptx(&to_pptx(&native_odp()).unwrap().bytes).unwrap().bytes)] {
+        let odp = if n == "de_pptx.odp" { from_pptx(&orig).unwrap().bytes } else { orig.clone() };
+        let Some(pages) = libreoffice(&odp, n) else { return };
         // The PDF does not include the hidden slides.
-        let p = abrir(&a_pptx(&odp).unwrap().bytes, "lo.pptx");
-        let visibles: Vec<String> = p.paginas.iter().zip(&p.ocultas).filter(|x| !*x.1).map(|x| x.0.texto()).collect();
-        assert_eq!(paginas.len(), visibles.len(), "{n}");
-        for (lo, nuestro) in paginas.iter().zip(&visibles) {
-            let mut a = palabras(lo);
-            let mut b = palabras(nuestro);
+        let p = open(&to_pptx(&odp).unwrap().bytes, "lo.pptx");
+        let visible: Vec<String> = p.pages.iter().zip(&p.hidden_items).filter(|x| !*x.1).map(|x| x.0.text()).collect();
+        assert_eq!(pages.len(), visible.len(), "{n}");
+        for (lo, ours) in pages.iter().zip(&visible) {
+            let mut a = words(lo);
+            let mut b = words(ours);
             a.sort();
             b.sort();
             assert_eq!(a, b, "{n}");
@@ -236,28 +236,28 @@ fn libreoffice_abre_el_odp() {
 }
 
 /// Measures with large presentations from `ODF_MEDIR` (grande.odp and grande.pptx, from `hacer_pptx.py --grande 50`):
-/// `ODF_MEDIR=folder cargo test --release -p odf -- --ignored --nocapture medir`.
+/// `ODF_MEDIR=folder cargo test --release -p odf -- --ignored --nocapture measure`.
 #[test]
 #[ignore]
-fn medir() {
+fn measure() {
     let d = PathBuf::from(std::env::var("ODF_MEDIR").unwrap());
     let odp = std::fs::read(d.join("grande.odp")).unwrap();
     let pptx = std::fs::read(d.join("grande.pptx")).unwrap();
     let t = std::time::Instant::now();
-    let a = a_pptx(&odp).unwrap();
+    let a = to_pptx(&odp).unwrap();
     let t_a = t.elapsed();
     let t = std::time::Instant::now();
-    let b = de_pptx(&pptx).unwrap();
+    let b = from_pptx(&pptx).unwrap();
     let t_b = t.elapsed();
     let f = temporal("medir.pptx", &a.bytes);
     let t = std::time::Instant::now();
-    let p = presentacion::abrir(&f, &mut Fuentes::default(), &mut |_| {}).unwrap();
-    let t_abrir = t.elapsed();
-    eprintln!("ODP {} KB -> PPTX {} KB en {:?}; PPTX {} KB -> ODP {} KB en {:?}; abrir el PPTX ({} diapositivas): {:?}", odp.len() / 1024, a.bytes.len() / 1024, t_a, pptx.len() / 1024, b.bytes.len() / 1024, t_b, p.paginas.len(), t_abrir);
+    let p = presentation::open(&f, &mut Fonts::default(), &mut |_| {}).unwrap();
+    let t_open = t.elapsed();
+    eprintln!("ODP {} KB -> PPTX {} KB en {:?}; PPTX {} KB -> ODP {} KB en {:?}; abrir el PPTX ({} diapositivas): {:?}", odp.len() / 1024, a.bytes.len() / 1024, t_a, pptx.len() / 1024, b.bytes.len() / 1024, t_b, p.pages.len(), t_open);
 }
 
 /// Rebuilds a zip changing the text of its XML parts.
-pub(super) fn retocar(b: &[u8], f: &dyn Fn(&str, String) -> String) -> Vec<u8> {
+pub(super) fn relayout(b: &[u8], f: &dyn Fn(&str, String) -> String) -> Vec<u8> {
     use std::io::{Read, Write};
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
@@ -276,26 +276,26 @@ pub(super) fn retocar(b: &[u8], f: &dyn Fn(&str, String) -> String) -> Vec<u8> {
 }
 
 #[test]
-fn entradas_rotas_no_revientan() {
-    assert!(a_pptx(b"").is_err() && de_pptx(b"basura").is_err());
-    let odps = [odp_nativo(), fijo("laminas.odp")];
-    let pptxs = [fijo("laminas.pptx"), a_pptx(&odp_nativo()).unwrap().bytes];
+fn broken_inputs_do_not_crash() {
+    assert!(to_pptx(b"").is_err() && from_pptx(b"basura").is_err());
+    let odps = [native_odp(), fixed("slides.odp")];
+    let pptxs = [fixed("slides.pptx"), to_pptx(&native_odp()).unwrap().bytes];
     // Nonsensical numbers in every numeric attribute.
-    let disparates = ["99999999999999cm", "-1e308cm", "NaN", "1e400", "-99999999999999999999", "0", "inf"];
+    let absurd_values = ["99999999999999cm", "-1e308cm", "NaN", "1e400", "-99999999999999999999", "0", "inf"];
     let num = regex_simple;
-    for d in disparates {
+    for d in absurd_values {
         for b in &odps {
-            let r = retocar(b, &|_, s| num(&s, d));
-            let _ = a_pptx(&r);
+            let r = relayout(b, &|_, s| num(&s, d));
+            let _ = to_pptx(&r);
         }
         for b in &pptxs {
-            let r = retocar(b, &|_, s| num(&s, d));
-            let _ = de_pptx(&r);
+            let r = relayout(b, &|_, s| num(&s, d));
+            let _ = from_pptx(&r);
         }
     }
     // Truncations: each XML cut at several places.
     for k in 1..12 {
-        let cortar = |_: &str, s: String| {
+        let cut = |_: &str, s: String| {
             let mut c = s.len() * k / 12;
             while !s.is_char_boundary(c) {
                 c -= 1;
@@ -303,35 +303,35 @@ fn entradas_rotas_no_revientan() {
             s[..c].to_string()
         };
         for b in &odps {
-            let _ = a_pptx(&retocar(b, &cortar));
+            let _ = to_pptx(&relayout(b, &cut));
         }
         for b in &pptxs {
-            let _ = de_pptx(&retocar(b, &cortar));
+            let _ = from_pptx(&relayout(b, &cut));
         }
     }
     // References to parts that do not exist and relationships in a loop.
-    let r = retocar(&pptxs[0], &|_, s| s.replace("slideLayout1.xml", "noexiste.xml").replace("../media/a.png", "../slides/slide1.xml"));
-    let _ = de_pptx(&r);
-    let r = retocar(&odps[0], &|_, s| s.replace("Pictures/p.png", "../../etc/passwd").replace("draw:master-page-name=\"Fondo\"", "draw:master-page-name=\"Nada\""));
-    let _ = a_pptx(&r);
+    let r = relayout(&pptxs[0], &|_, s| s.replace("slideLayout1.xml", "noexiste.xml").replace("../media/a.png", "../slides/slide1.xml"));
+    let _ = from_pptx(&r);
+    let r = relayout(&odps[0], &|_, s| s.replace("Pictures/p.png", "../../etc/passwd").replace("draw:master-page-name=\"Fondo\"", "draw:master-page-name=\"Nada\""));
+    let _ = to_pptx(&r);
 }
 
 /// Replaces every attribute value that starts with a digit or sign with `d`.
 pub(super) fn regex_simple(s: &str, d: &str) -> String {
     let mut o = String::with_capacity(s.len());
-    let mut resto = s;
-    while let Some(i) = resto.find("=\"") {
-        o.push_str(&resto[..i + 2]);
-        resto = &resto[i + 2..];
-        let fin = resto.find('"').unwrap_or(resto.len());
-        let v = &resto[..fin];
+    let mut rest = s;
+    while let Some(i) = rest.find("=\"") {
+        o.push_str(&rest[..i + 2]);
+        rest = &rest[i + 2..];
+        let end = rest.find('"').unwrap_or(rest.len());
+        let v = &rest[..end];
         if v.starts_with(|c: char| c.is_ascii_digit() || c == '-') && !v.contains(' ') {
             o.push_str(d);
         } else {
             o.push_str(v);
         }
-        resto = &resto[fin..];
+        rest = &rest[end..];
     }
-    o.push_str(resto);
+    o.push_str(rest);
     o
 }

@@ -1,169 +1,169 @@
 //! Paragraph options beyond the paragraph dialog: line spacing as text, and tab stops.
-use documento::Interlinea;
+use document::LineRule;
 
 /// Line spacing as the paragraph dialog shows it: «1,5», «14 pt» (exact) or «mín 14 pt».
-pub(in crate::interfaz) fn texto_interlinea(i: Interlinea) -> String {
+pub(in crate::ui) fn line_spacing_text(i: LineRule) -> String {
     let n = |v: f32| format!("{}", (v * 100.).round() / 100.).replace('.', ",");
     match i {
-        Interlinea::Multiple(m) => n(m),
-        Interlinea::Exacto(p) => format!("{} pt", n(p)),
-        Interlinea::Minimo(p) => format!("{} {} pt", crate::idioma::tr("mín"), n(p)),
+        LineRule::Multiple(m) => n(m),
+        LineRule::Exact(p) => format!("{} pt", n(p)),
+        LineRule::AtLeast(p) => format!("{} {} pt", crate::lang::tr("mín"), n(p)),
     }
 }
 
-/// Reads what [`texto_interlinea`] writes; also «≥ 14 pt» and «al menos 14 pt».
-pub(in crate::interfaz) fn leer_interlinea(s: &str) -> Option<Interlinea> {
+/// Reads what [`line_spacing_text`] writes; also «≥ 14 pt» and «al menos 14 pt».
+pub(in crate::ui) fn read_line_spacing(s: &str) -> Option<LineRule> {
     let s = s.trim().to_lowercase();
-    let minimo_es = ["mín", "min", "≥", ">=", "al menos", "at least", crate::idioma::tr("mín")];
-    let (minimo, resto) = match minimo_es.iter().find(|p| s.starts_with(*p)) {
+    let min_words = ["mín", "min", "≥", ">=", "al menos", "at least", crate::lang::tr("mín")];
+    let (minimum, rest) = match min_words.iter().find(|p| s.starts_with(*p)) {
         Some(p) => (true, s[p.len()..].trim()),
         None => (false, s.as_str()),
     };
-    let (pt, num) = match resto.strip_suffix("pt") {
+    let (pt, num) = match rest.strip_suffix("pt") {
         Some(r) => (true, r.trim()),
-        None => (minimo, resto),
+        None => (minimum, rest),
     };
     let v = num.replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite() && *v > 0.)?;
-    Some(match (pt, minimo) {
-        (false, _) => Interlinea::Multiple(v.clamp(0.5, 10.)),
-        (true, false) => Interlinea::Exacto(v.clamp(1., 1500.)),
-        (true, true) => Interlinea::Minimo(v.clamp(1., 1500.)),
+    Some(match (pt, minimum) {
+        (false, _) => LineRule::Multiple(v.clamp(0.5, 10.)),
+        (true, false) => LineRule::Exact(v.clamp(1., 1500.)),
+        (true, true) => LineRule::AtLeast(v.clamp(1., 1500.)),
     })
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
 
     #[test]
-    fn interlineado_como_texto() {
-        for i in [Interlinea::Multiple(1.15), Interlinea::Exacto(14.), Interlinea::Minimo(12.5)] {
-            assert_eq!(leer_interlinea(&texto_interlinea(i)), Some(i));
+    fn line_spacing_as_text() {
+        for i in [LineRule::Multiple(1.15), LineRule::Exact(14.), LineRule::AtLeast(12.5)] {
+            assert_eq!(read_line_spacing(&line_spacing_text(i)), Some(i));
         }
-        assert_eq!(leer_interlinea("2"), Some(Interlinea::Multiple(2.)));
-        assert_eq!(leer_interlinea("≥ 18pt"), Some(Interlinea::Minimo(18.)));
-        assert_eq!(leer_interlinea("al menos 18"), Some(Interlinea::Minimo(18.)));
-        assert_eq!(leer_interlinea("abc"), None);
-        assert_eq!(leer_interlinea("-3"), None);
+        assert_eq!(read_line_spacing("2"), Some(LineRule::Multiple(2.)));
+        assert_eq!(read_line_spacing("≥ 18pt"), Some(LineRule::AtLeast(18.)));
+        assert_eq!(read_line_spacing("al menos 18"), Some(LineRule::AtLeast(18.)));
+        assert_eq!(read_line_spacing("abc"), None);
+        assert_eq!(read_line_spacing("-3"), None);
     }
 }
 
-use super::dialogo::{Dialogo, Para, Valor};
+use super::dialog::{Dialog, Target, Value};
 use super::*;
-use documento::{Alin, Tabulador};
+use document::{Align, TabStop};
 
-const ALINEAR: [&str; 4] = ["Izquierda", "Centro", "Derecha", "Decimal"];
-const RELLENOS: [(&str, Option<char>); 4] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
+const ALIGNMENTS: [&str; 4] = ["Izquierda", "Centro", "Derecha", "Decimal"];
+const FILLS: [(&str, Option<char>); 4] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
 
 /// List options for the context menu, when the paragraph at the cursor is in a numbered list.
-pub(in crate::interfaz) fn opciones_lista(e: &documento::edicion::Editor, s: documento::edicion::Seleccion) -> Vec<crate::interfaz::barra::Opcion> {
-    let numerada = e.parrafo(s.1.p).is_some_and(|p| p.prop.num.is_some_and(|n| n.0 > 0) && p.marca.as_ref().is_some_and(|m| m.texto.chars().any(|c| c.is_alphanumeric())));
-    if !numerada {
+pub(in crate::ui) fn list_options(e: &document::edit::Editor, s: document::edit::Selection) -> Vec<crate::ui::bar::Choice> {
+    let numbered = e.paragraph(s.1.p).is_some_and(|p| p.prop.num.is_some_and(|n| n.0 > 0) && p.mark.as_ref().is_some_and(|m| m.text.chars().any(|c| c.is_alphanumeric())));
+    if !numbered {
         return vec![];
     }
-    let op = crate::interfaz::barra::op;
+    let op = crate::ui::bar::op;
     vec![
-        op("Reiniciar la numeración", "", Accion::Maq(Am::ReiniciarLista)),
-        op("Seguir la numeración anterior", "", Accion::Maq(Am::SeguirLista)),
-        op("Empezar la numeración en…", "", Accion::Maq(Am::EmpezarLista)),
+        op("Reiniciar la numeración", "", Action::WriterLayout(Am::RestartList)),
+        op("Seguir la numeración anterior", "", Action::WriterLayout(Am::ContinueList)),
+        op("Empezar la numeración en…", "", Action::WriterLayout(Am::StartList)),
     ]
 }
 
 impl App {
-    pub(super) fn orden_lista(&mut self, a: Am) {
+    pub(super) fn list_cmd(&mut self, a: Am) {
         match a {
-            Am::ReiniciarLista => self.editar_word(|e, s| e.reiniciar_lista(s, Some(1))),
-            Am::SeguirLista => self.editar_word(|e, s| e.reiniciar_lista(s, None)),
+            Am::RestartList => self.edit_word(|e, s| e.restart_list(s, Some(1))),
+            Am::ContinueList => self.edit_word(|e, s| e.restart_list(s, None)),
             _ => {
-                let pestana = self.pestana_maq();
-                let d = Dialogo::nuevo("Empezar la numeración en", Para::EmpezarLista, vec![("Número", Valor::Texto(Campo::nuevo("1")))], pestana);
-                self.abrir_dlg_maq(d);
+                let tab = self.layout_tab();
+                let d = Dialog::new("Empezar la numeración en", Target::StartList, vec![("Número", Value::Text(TextField::new("1")))], tab);
+                self.open_layout_dialog(d);
             }
         }
     }
-    pub(super) fn aceptar_empezar_lista(&mut self, d: &Dialogo) -> Result<(), String> {
-        let n = d.texto(0).trim().parse::<u32>().ok().filter(|n| *n <= 99_999).ok_or("El número va de 0 a 99999")?;
-        self.editar_word(|e, s| e.reiniciar_lista(s, Some(n)));
+    pub(super) fn accept_start_list(&mut self, d: &Dialog) -> Result<(), String> {
+        let n = d.text(0).trim().parse::<u32>().ok().filter(|n| *n <= 99_999).ok_or("El número va de 0 a 99999")?;
+        self.edit_word(|e, s| e.restart_list(s, Some(n)));
         Ok(())
     }
 
     /// The tab stops dialog of the paragraph at the cursor: adds or changes one stop.
-    pub(super) fn dialogo_tabuladores(&mut self) {
-        if let Err(e) = self.preparar_word() {
-            return self.anotar(e);
+    pub(super) fn tabs_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
         }
-        let tabs = match self.vista() {
-            Some(Vista::Word(v)) => v.seleccion_actual().and_then(|s| v.editor().and_then(|e| e.parrafo(s.1.p)).map(|p| p.prop.tabs.clone())),
+        let tabs = match self.view() {
+            Some(View::Word(v)) => v.current_selection().and_then(|s| v.editor().and_then(|e| e.paragraph(s.1.p)).map(|p| p.prop.tabs.clone())),
             _ => None,
         };
-        let Some(tabs) = tabs else { return self.anotar("Pon el cursor en el texto del documento") };
-        let hay = if tabs.is_empty() { crate::idioma::tr("ninguna").to_string() } else { tabs.iter().map(|t| format!("{} cm", cm(t.pos))).collect::<Vec<_>>().join(" · ") };
-        let campos = vec![
-            ("Posición (cm)", Valor::Texto(Campo::nuevo(""))),
-            ("Alineación", Valor::Elige(0, ALINEAR.iter().map(|s| s.to_string()).collect())),
-            ("Relleno", Valor::Elige(0, RELLENOS.iter().map(|s| s.0.to_string()).collect())),
-            ("Quitar las que hay", Valor::Si(false)),
+        let Some(tabs) = tabs else { return self.notify("Pon el cursor en el texto del documento") };
+        let any = if tabs.is_empty() { crate::lang::tr("ninguna").to_string() } else { tabs.iter().map(|t| format!("{} cm", cm(t.pos))).collect::<Vec<_>>().join(" · ") };
+        let fields = vec![
+            ("Posición (cm)", Value::Text(TextField::new(""))),
+            ("Alineación", Value::Choose(0, ALIGNMENTS.iter().map(|s| s.to_string()).collect())),
+            ("Relleno", Value::Choose(0, FILLS.iter().map(|s| s.0.to_string()).collect())),
+            ("Quitar las que hay", Value::Check(false)),
         ];
-        let pestana = self.pestana_maq();
-        let mut d = Dialogo::nuevo("Tabulaciones", Para::Tabulaciones(tabs), campos, pestana);
-        d.titulo = format!("{} ({}: {hay})", crate::idioma::tr("Tabulaciones"), crate::idioma::tr("hay"));
-        self.abrir_dlg_maq(d);
+        let tab = self.layout_tab();
+        let mut d = Dialog::new("Tabulaciones", Target::TabStops(tabs), fields, tab);
+        d.title = format!("{} ({}: {any})", crate::lang::tr("Tabulaciones"), crate::lang::tr("hay"));
+        self.open_layout_dialog(d);
     }
 
-    pub(super) fn aceptar_tabuladores(&mut self, d: &Dialogo) -> Result<(), String> {
-        let Para::Tabulaciones(antes) = &d.para else { return Ok(()) };
-        let mut v = if d.si(3) { vec![] } else { antes.clone() };
-        let pos = d.texto(0);
+    pub(super) fn accept_tab_stops(&mut self, d: &Dialog) -> Result<(), String> {
+        let Target::TabStops(before) = &d.para else { return Ok(()) };
+        let mut v = if d.is_checked(3) { vec![] } else { before.clone() };
+        let pos = d.text(0);
         if !pos.trim().is_empty() {
-            let p = numero(&pos).filter(|p| (0. ..=50.).contains(p)).ok_or("La posición va de 0 a 50 cm")? * CM;
-            let k = d.elegido(1).min(3);
-            let t = Tabulador { pos: p, tipo: [Alin::Izquierda, Alin::Centro, Alin::Derecha, Alin::Derecha][k], decimal: k == 3, lider: RELLENOS[d.elegido(2).min(3)].1 };
+            let p = number(&pos).filter(|p| (0. ..=50.).contains(p)).ok_or("La posición va de 0 a 50 cm")? * CM;
+            let k = d.selected(1).min(3);
+            let t = TabStop { pos: p, kind: [Align::Left, Align::Center, Align::Right, Align::Right][k], decimal: k == 3, leader: FILLS[d.selected(2).min(3)].1 };
             v.retain(|x| (x.pos - p).abs() >= 0.5);
             v.push(t);
-        } else if !d.si(3) {
+        } else if !d.is_checked(3) {
             return Err("Escribe la posición de la tabulación".into());
         }
-        self.editar_word(|e, s| e.tabuladores(s, &v));
+        self.edit_word(|e, s| e.tab_stops(s, &v));
         Ok(())
     }
 }
 
 /// Caption labels, as LibreOffice and Word offer them.
-const ETIQUETAS: [&str; 4] = ["Ilustración", "Tabla", "Ecuación", "Dibujo"];
+const CAPTION_LABELS: [&str; 4] = ["Ilustración", "Tabla", "Ecuación", "Dibujo"];
 
 impl App {
     /// The caption dialog, or the table of figures one.
-    pub(super) fn dialogo_leyenda(&mut self, indice: bool) {
-        if let Err(e) = self.preparar_word() {
-            return self.anotar(e);
+    pub(super) fn caption_dialog(&mut self, index: bool) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
         }
-        let mut campos = vec![("Etiqueta", Valor::Elige(0, ETIQUETAS.iter().map(|s| s.to_string()).collect()))];
-        if !indice {
-            campos.push(("Texto", Valor::Texto(Campo::nuevo(""))));
+        let mut fields = vec![("Etiqueta", Value::Choose(0, CAPTION_LABELS.iter().map(|s| s.to_string()).collect()))];
+        if !index {
+            fields.push(("Texto", Value::Text(TextField::new(""))));
         }
-        let pestana = self.pestana_maq();
-        let mut d = Dialogo::nuevo(if indice { "Índice de ilustraciones" } else { "Leyenda" }, Para::Leyenda(indice), campos, pestana);
-        d.foco = if indice { 0 } else { 1 };
-        self.abrir_dlg_maq(d);
+        let tab = self.layout_tab();
+        let mut d = Dialog::new(if index { "Índice de ilustraciones" } else { "Leyenda" }, Target::Legend(index), fields, tab);
+        d.focus = if index { 0 } else { 1 };
+        self.open_layout_dialog(d);
     }
 
-    pub(super) fn aceptar_leyenda(&mut self, d: &Dialogo, indice: bool) -> Result<(), String> {
-        let etiqueta = crate::idioma::tr(ETIQUETAS[d.elegido(0).min(ETIQUETAS.len() - 1)]).to_string();
-        if !indice {
-            let texto = d.texto(1);
-            self.editar_word(|e, s| e.insertar_leyenda(s, &etiqueta, &texto));
+    pub(super) fn accept_caption(&mut self, d: &Dialog, index: bool) -> Result<(), String> {
+        let tag = crate::lang::tr(CAPTION_LABELS[d.selected(0).min(CAPTION_LABELS.len() - 1)]).to_string();
+        if !index {
+            let text = d.text(1);
+            self.edit_word(|e, s| e.insert_caption(s, &tag, &text));
             return Ok(());
         }
-        let titulo = crate::idioma::tr("Índice de ilustraciones").to_string();
-        self.en_word(|v, f| {
-            let mapa = v.paginas_de_parrafos();
-            v.editar(f, |e, s| e.insertar_tabla_ilustraciones(s, &etiqueta, &titulo, &|p| mapa.get(&p).copied()))?;
+        let title = crate::lang::tr("Índice de ilustraciones").to_string();
+        self.in_word(|v, f| {
+            let mapping = v.paragraph_pages();
+            v.edit(f, |e, s| e.insert_table_of_figures(s, &tag, &title, &|p| mapping.get(&p).copied()))?;
             // With the table in, pages move: update it with the pages as they are now.
-            let mapa = v.paginas_de_parrafos();
-            let antes = v.editor().map(|e| e.contador_pasos());
-            v.editar(f, |e, s| e.insertar_tabla_ilustraciones(s, &etiqueta, &titulo, &|p| mapa.get(&p).copied()))?;
-            if let Some(e) = v.editor_mut().filter(|e| Some(e.contador_pasos()) != antes) {
-                e.juntar_pasos();
+            let mapping = v.paragraph_pages();
+            let before = v.editor().map(|e| e.undo_step_count());
+            v.edit(f, |e, s| e.insert_table_of_figures(s, &tag, &title, &|p| mapping.get(&p).copied()))?;
+            if let Some(e) = v.editor_mut().filter(|e| Some(e.undo_step_count()) != before) {
+                e.merge_undo_steps();
             }
             Ok(())
         });

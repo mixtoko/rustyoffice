@@ -1,17 +1,17 @@
 //! Defined names: create, change and delete them, with workbook or sheet scope.
-use crate::edicion::{Editor, R};
-use crate::funciones::{citar_hoja, fichas, Ficha};
-use crate::recalculo::{Grafo, Pos};
-use crate::{letras, Libro, Nombre, Rango};
-use ooxml::arbol::{Elem, Hijo};
+use crate::edit::{Editor, R};
+use crate::functions::{quote_sheet, tokens, Token};
+use crate::recalc::{Graph, Pos};
+use crate::{letters, Workbook, Name, Range};
+use ooxml::tree::{Elem, Child};
 use std::sync::Arc;
 
 /// Excel's own names (print area, titles…) start like this; they are not shown in the manager.
-const PROPIOS: &str = "_xlnm.";
+const OWN: &str = "_xlnm.";
 
 /// Whether `n` can be a defined name: a letter, `_` or `\` first, then letters, digits, `_`, `.`
 /// and `\`; never something that reads as a cell (`A1`, `R1C1`) nor a logical value.
-pub fn valido(n: &str) -> R<()> {
+pub fn valid(n: &str) -> R<()> {
     let mut c = n.chars();
     let Some(p) = c.next() else { return Err("Escribe un nombre".into()) };
     if n.chars().count() > 255 {
@@ -26,266 +26,266 @@ pub fn valido(n: &str) -> R<()> {
         let s = s.strip_prefix('C').map_or(s, |r| r.trim_start_matches(|x: char| x.is_ascii_digit()));
         s.is_empty()
     };
-    if crate::referencia(&m).is_some() || r1c1(&m) || ["TRUE", "FALSE", "VERDADERO", "FALSO"].contains(&m.as_str()) {
+    if crate::cell_ref(&m).is_some() || r1c1(&m) || ["TRUE", "FALSE", "VERDADERO", "FALSO"].contains(&m.as_str()) {
         return Err("Ese nombre se confunde con una celda o un valor".into());
     }
-    if m.starts_with(&PROPIOS.to_uppercase()) {
+    if m.starts_with(&OWN.to_uppercase()) {
         return Err("Ese nombre está reservado".into());
     }
     Ok(())
 }
 
 /// Names a person defined, for the manager: not Excel's own nor hidden ones.
-pub fn visibles(l: &Libro) -> Vec<&Nombre> {
-    let mut v: Vec<&Nombre> = l.nombres.iter().filter(|n| !n.nombre.starts_with(PROPIOS) && !n.nombre.starts_with("_xlfn.")).collect();
-    v.sort_by_cached_key(|n| (n.nombre.to_lowercase(), n.hoja));
+pub fn visible(l: &Workbook) -> Vec<&Name> {
+    let mut v: Vec<&Name> = l.names.iter().filter(|n| !n.name.starts_with(OWN) && !n.name.starts_with("_xlfn.")).collect();
+    v.sort_by_cached_key(|n| (n.name.to_lowercase(), n.sheet));
     v
 }
 
-/// `Hoja1!$A$1:$B$3`: an absolute reference to the range, for a new name.
-pub fn referencia_absoluta(l: &Libro, hoja: usize, r: Rango) -> String {
-    let a = |f: u32, c: u32| format!("${}${}", letras(c), f + 1);
-    let h = l.hojas.get(hoja).map(|h| citar_hoja(&h.nombre)).unwrap_or_default();
+/// `Sheet1!$A$1:$B$3`: an absolute reference to the range, for a new name.
+pub fn absolute_ref(l: &Workbook, sheet: usize, r: Range) -> String {
+    let a = |f: u32, c: u32| format!("${}${}", letters(c), f + 1);
+    let h = l.sheets.get(sheet).map(|h| quote_sheet(&h.name)).unwrap_or_default();
     if (r.f0, r.c0) == (r.f1, r.c1) { format!("{h}!{}", a(r.f0, r.c0)) } else { format!("{h}!{}:{}", a(r.f0, r.c0), a(r.f1, r.c1)) }
 }
 
-/// The sheet and range a name or reference stands for, seen from sheet `hoja`.
-pub fn rango_de(l: &Libro, texto: &str, hoja: usize) -> Option<(usize, Rango)> {
-    let t = texto.trim().trim_start_matches('=');
-    match l.nombre(t, hoja) {
-        Some(n) => rango_de_referencia(l, &n.formula, hoja),
-        None => rango_de_referencia(l, t, hoja),
+/// The sheet and range a name or reference stands for, seen from sheet `spreadsheet`.
+pub fn range_of(l: &Workbook, text: &str, sheet: usize) -> Option<(usize, Range)> {
+    let t = text.trim().trim_start_matches('=');
+    match l.name(t, sheet) {
+        Some(n) => range_of_ref(l, &n.formula, sheet),
+        None => range_of_ref(l, t, sheet),
     }
 }
 
-/// Like [`rango_de`], for a reference only: names are not looked up.
-pub fn rango_de_referencia(l: &Libro, texto: &str, hoja: usize) -> Option<(usize, Rango)> {
-    let t = texto.trim().trim_start_matches('=');
+/// Like [`range_of`], for a reference only: names are not looked up.
+pub fn range_of_ref(l: &Workbook, text: &str, sheet: usize) -> Option<(usize, Range)> {
+    let t = text.trim().trim_start_matches('=');
     let h = match t.rsplit_once('!') {
         Some((n, _)) => {
             let n = n.trim_matches('\'').replace("''", "'");
-            l.indice_hoja(&n)?
+            l.sheet_index(&n)?
         }
-        None => hoja,
+        None => sheet,
     };
     let r = t.rsplit('!').next()?;
     // Whole columns and rows too.
     let col = |s: &str| s.replace('$', "").chars().all(|c| c.is_ascii_alphabetic()) && !s.is_empty();
-    let fila = |s: &str| s.replace('$', "").chars().all(|c| c.is_ascii_digit()) && !s.is_empty();
+    let row = |s: &str| s.replace('$', "").chars().all(|c| c.is_ascii_digit()) && !s.is_empty();
     if let Some((a, b)) = r.split_once(':') {
         if col(a) && col(b) {
-            let (x, y) = (crate::referencia(&format!("{}1", a.replace('$', "")))?.1, crate::referencia(&format!("{}1", b.replace('$', "")))?.1);
-            return Some((h, Rango { f0: 0, c0: x.min(y), f1: crate::MAX_FILAS - 1, c1: x.max(y) }));
+            let (x, y) = (crate::cell_ref(&format!("{}1", a.replace('$', "")))?.1, crate::cell_ref(&format!("{}1", b.replace('$', "")))?.1);
+            return Some((h, Range { f0: 0, c0: x.min(y), f1: crate::MAX_ROWS - 1, c1: x.max(y) }));
         }
-        if fila(a) && fila(b) {
-            let (x, y) = (crate::referencia(&format!("A{}", a.replace('$', "")))?.0, crate::referencia(&format!("A{}", b.replace('$', "")))?.0);
-            return Some((h, Rango { f0: x.min(y), c0: 0, f1: x.max(y), c1: crate::MAX_COLS - 1 }));
+        if row(a) && row(b) {
+            let (x, y) = (crate::cell_ref(&format!("A{}", a.replace('$', "")))?.0, crate::cell_ref(&format!("A{}", b.replace('$', "")))?.0);
+            return Some((h, Range { f0: x.min(y), c0: 0, f1: x.max(y), c1: crate::MAX_COLS - 1 }));
         }
     }
-    Some((h, Rango::leer(r)?))
+    Some((h, Range::read(r)?))
 }
 
 impl Editor {
-    /// Defines a name, or changes `antes` (name and scope) into it. `referencia` is what the
+    /// Defines a name, or changes `before` (name and scope) into it. `cell_ref` is what the
     /// user wrote, in Spanish, with or without `=`.
-    pub fn definir_nombre(&mut self, l: &mut Libro, antes: Option<(&str, Option<usize>)>, nombre: &str, hoja: Option<usize>, referencia: &str) -> R<()> {
-        if self.es_csv() {
+    pub fn define_name(&mut self, l: &mut Workbook, before: Option<(&str, Option<usize>)>, name: &str, sheet: Option<usize>, cell_ref: &str) -> R<()> {
+        if self.is_csv() {
             return Err("Un CSV no guarda nombres: guárdalo como Excel".into());
         }
-        let nombre = nombre.trim();
-        valido(nombre)?;
-        if hoja.is_some_and(|h| h >= l.hojas.len()) {
+        let name = name.trim();
+        valid(name)?;
+        if sheet.is_some_and(|h| h >= l.sheets.len()) {
             return Err("No existe esa hoja".into());
         }
-        let r = referencia.trim().trim_start_matches('=').trim();
+        let r = cell_ref.trim().trim_start_matches('=').trim();
         if r.is_empty() {
             return Err("Escribe a qué se refiere el nombre".into());
         }
-        let formula = crate::funciones::a_ingles(r)?;
-        let mismo = |n: &Nombre, (x, h): (&str, Option<usize>)| n.hoja == h && n.nombre.to_lowercase() == x.to_lowercase();
-        if l.nombres.iter().any(|n| mismo(n, (nombre, hoja)) && antes.is_none_or(|a| !mismo(n, a))) {
+        let formula = crate::functions::to_english(r)?;
+        let same = |n: &Name, (x, h): (&str, Option<usize>)| n.sheet == h && n.name.to_lowercase() == x.to_lowercase();
+        if l.names.iter().any(|n| same(n, (name, sheet)) && before.is_none_or(|a| !same(n, a))) {
             return Err("Ya hay un nombre así en ese ámbito".into());
         }
-        if antes.is_some_and(|a| !l.nombres.iter().any(|n| mismo(n, a))) {
+        if before.is_some_and(|a| !l.names.iter().any(|n| same(n, a))) {
             return Err("Ese nombre ya no existe".into());
         }
-        let viejo = antes.map(|a| a.0.to_string());
-        let nuevo = Nombre { nombre: nombre.into(), hoja, formula };
-        let antes = antes.map(|(n, h)| (n.to_string(), h));
-        self.entero(l, (l.activa, Rango::una(0, 0)), |s, l| {
-            s.escribir_nombres(l, antes.as_ref(), Some(&nuevo))?;
-            s.recalcular_nombres(l, &[Some(nombre), viejo.as_deref()]);
+        let old = before.map(|a| a.0.to_string());
+        let new = Name { name: name.into(), sheet, formula };
+        let before = before.map(|(n, h)| (n.to_string(), h));
+        self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
+            s.write_names(l, before.as_ref(), Some(&new))?;
+            s.recompute_names(l, &[Some(name), old.as_deref()]);
             Ok(())
         })
     }
 
-    pub fn quitar_nombre(&mut self, l: &mut Libro, nombre: &str, hoja: Option<usize>) -> R<()> {
-        if !l.nombres.iter().any(|n| n.hoja == hoja && n.nombre.eq_ignore_ascii_case(nombre)) {
+    pub fn remove_name(&mut self, l: &mut Workbook, name: &str, sheet: Option<usize>) -> R<()> {
+        if !l.names.iter().any(|n| n.sheet == sheet && n.name.eq_ignore_ascii_case(name)) {
             return Err("Ese nombre ya no existe".into());
         }
-        let antes = (nombre.to_string(), hoja);
-        self.entero(l, (l.activa, Rango::una(0, 0)), |s, l| {
-            s.escribir_nombres(l, Some(&antes), None)?;
-            s.recalcular_nombres(l, &[Some(nombre)]);
+        let before = (name.to_string(), sheet);
+        self.whole(l, (l.active, Range::single(0, 0)), |s, l| {
+            s.write_names(l, Some(&before), None)?;
+            s.recompute_names(l, &[Some(name)]);
             Ok(())
         })
     }
 
-    /// Takes `antes` out of the workbook and puts `nuevo` in, in the XML and in the model.
-    pub(crate) fn escribir_nombres(&mut self, l: &mut Libro, antes: Option<&(String, Option<usize>)>, nuevo: Option<&Nombre>) -> R<()> {
-        let es = |e: &Elem, (n, h): &(String, Option<usize>)| e.atr("name").is_some_and(|x| x.to_lowercase() == n.to_lowercase()) && e.atr("localSheetId").and_then(|x| x.trim().parse::<usize>().ok()) == *h;
-        self.libro_xml(|a| {
-            let pre = match a.raiz.prefijo() {
+    /// Takes `before` out of the workbook and puts `new` in, in the XML and in the model.
+    pub(crate) fn write_names(&mut self, l: &mut Workbook, before: Option<&(String, Option<usize>)>, new: Option<&Name>) -> R<()> {
+        let es = |e: &Elem, (n, h): &(String, Option<usize>)| e.attr("name").is_some_and(|x| x.to_lowercase() == n.to_lowercase()) && e.attr("localSheetId").and_then(|x| x.trim().parse::<usize>().ok()) == *h;
+        self.workbook_xml(|a| {
+            let pre = match a.root.prefix() {
                 "" => String::new(),
                 p => format!("{p}:"),
             };
-            let e = nuevo.map(|n| {
-                let mut e = a.nuevo(&format!("{pre}definedName"));
-                e.poner_atr("name", &n.nombre);
-                if let Some(h) = n.hoja {
-                    e.poner_atr("localSheetId", &h.to_string());
+            let e = new.map(|n| {
+                let mut e = a.new(&format!("{pre}definedName"));
+                e.set_attr("name", &n.name);
+                if let Some(h) = n.sheet {
+                    e.set_attr("localSheetId", &h.to_string());
                 }
-                e.poner_texto(&n.formula);
+                e.set_text(&n.formula);
                 e
             });
-            if a.raiz.hijo("definedNames").is_none() {
+            if a.root.child("definedNames").is_none() {
                 if e.is_none() {
                     return;
                 }
-                let d = a.nuevo(&format!("{pre}definedNames"));
-                crate::volcar::insertar(&mut a.raiz, d, crate::pestanas::LIBRO);
+                let d = a.new(&format!("{pre}definedNames"));
+                crate::dump::insert(&mut a.root, d, crate::tabs::WORKBOOK);
             }
-            let Some(d) = a.raiz.hijo_mut("definedNames") else { return };
+            let Some(d) = a.root.child_mut("definedNames") else { return };
             // In place, so the order and other attributes (comment, hidden) stay.
-            let k = antes.and_then(|x| d.hijos.iter().position(|h| matches!(h, Hijo::E(y) if es(y, x))));
+            let k = before.and_then(|x| d.children.iter().position(|h| matches!(h, Child::E(y) if es(y, x))));
             match (k, e) {
                 (Some(k), Some(e)) => {
-                    if let Hijo::E(y) = &mut d.hijos[k] {
-                        let n = nuevo.map(|n| n.nombre.clone()).unwrap_or_default();
-                        y.poner_atr("name", &n);
-                        match e.atr("localSheetId") {
-                            Some(h) => y.poner_atr("localSheetId", &h),
-                            None => y.quitar_atr("localSheetId"),
+                    if let Child::E(y) = &mut d.children[k] {
+                        let n = new.map(|n| n.name.clone()).unwrap_or_default();
+                        y.set_attr("name", &n);
+                        match e.attr("localSheetId") {
+                            Some(h) => y.set_attr("localSheetId", &h),
+                            None => y.remove_attr("localSheetId"),
                         }
-                        y.poner_texto(&e.texto());
+                        y.set_text(&e.text());
                     }
                 }
                 (Some(k), None) => {
-                    d.hijos.remove(k);
+                    d.children.remove(k);
                 }
-                (None, Some(e)) => d.hijos.push(Hijo::E(e)),
+                (None, Some(e)) => d.children.push(Child::E(e)),
                 (None, None) => {}
             }
             if d.elems().next().is_none() {
-                a.raiz.quitar("definedNames");
+                a.root.remove("definedNames");
             }
         })?;
-        let v = Arc::make_mut(&mut l.nombres);
-        if let Some((n, h)) = antes {
-            v.retain(|x| !(x.hoja == *h && x.nombre.to_lowercase() == n.to_lowercase()));
+        let v = Arc::make_mut(&mut l.names);
+        if let Some((n, h)) = before {
+            v.retain(|x| !(x.sheet == *h && x.name.to_lowercase() == n.to_lowercase()));
         }
-        v.extend(nuevo.cloned());
+        v.extend(new.cloned());
         Ok(())
     }
 
     /// Formulas that use these names get their result again, and so does whatever uses them.
-    fn recalcular_nombres(&mut self, l: &mut Libro, nombres: &[Option<&str>]) {
-        let buscados: Vec<String> = nombres.iter().flatten().map(|n| n.to_lowercase()).collect();
-        let mut usan: Vec<Pos> = vec![];
-        for (i, h) in l.hojas.iter().enumerate() {
+    fn recompute_names(&mut self, l: &mut Workbook, names: &[Option<&str>]) {
+        let searched: Vec<String> = names.iter().flatten().map(|n| n.to_lowercase()).collect();
+        let mut users: Vec<Pos> = vec![];
+        for (i, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
                 let Some(t) = h.formula(*f, *c as u32) else { continue };
                 // Cheap test first: most formulas do not even contain the text.
                 let m = t.to_lowercase();
-                if buscados.iter().any(|b| m.contains(b.as_str())) && fichas(&t).iter().any(|x| matches!(x, Ficha::Ident(s) if buscados.contains(&s.to_lowercase()))) {
-                    usan.push((i, *f, *c as u32));
+                if searched.iter().any(|b| m.contains(b.as_str())) && tokens(&t).iter().any(|x| matches!(x, Token::Ident(s) if searched.contains(&s.to_lowercase()))) {
+                    users.push((i, *f, *c as u32));
                 }
             }
         }
         // Names feed the graph: it is built again for the new definitions.
-        self.olvidar_grafo();
-        if usan.is_empty() {
+        self.forget_graph();
+        if users.is_empty() {
             return;
         }
-        let g = Grafo::nuevo(l);
-        let mut que = g.afectadas(l, &usan);
-        que.extend(usan);
-        que.sort_unstable();
-        que.dedup();
-        self.grafo = Some(g);
-        self.recalcular(l, &que, &mut vec![]);
+        let g = Graph::new(l);
+        let mut what = g.affected(l, &users);
+        what.extend(users);
+        what.sort_unstable();
+        what.dedup();
+        self.graph = Some(g);
+        self.recompute(l, &what, &mut vec![]);
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    use crate::edicion::Editor;
+    use crate::edit::Editor;
 
-    fn libro() -> (Libro, Editor) {
-        let mut q = crate::nuevo::plantilla("Hoja1");
-        let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
-        let mut e = Editor::de_paquete(q).unwrap();
-        e.hoja_nueva(&mut l, 0).unwrap();
-        e.escribir(&mut l, 0, vec![(0, 0, "2".into()), (1, 0, "3".into()), (0, 1, "=Tasa*10".into()), (1, 1, "=B1+1".into())]).unwrap();
+    fn workbook() -> (Workbook, Editor) {
+        let mut q = crate::blank::template("Hoja1");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.add_sheet(&mut l, 0).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "2".into()), (1, 0, "3".into()), (0, 1, "=Tasa*10".into()), (1, 1, "=B1+1".into())]).unwrap();
         (l, e)
     }
-    fn releer(e: &mut Editor, l: &Libro) -> Libro {
-        let mut q = ooxml::Paquete::de_bytes(e.bytes(l).unwrap()).unwrap();
-        Libro::de_paquete(&mut q, &mut |_| {}).unwrap()
+    fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        Workbook::from_package(&mut q, &mut |_| {}).unwrap()
     }
-    fn ver(l: &Libro, a1: &str) -> String {
-        let (f, c) = crate::referencia(a1).unwrap();
-        l.visible(&l.hojas[0], f, c)
+    fn show(l: &Workbook, a1: &str) -> String {
+        let (f, c) = crate::cell_ref(a1).unwrap();
+        l.visible(&l.sheets[0], f, c)
     }
 
     #[test]
-    fn nombres_validos() {
+    fn valid_names() {
         for n in ["Tasa", "_x", "Ventas.2024", "Año", "\\raro"] {
-            assert!(valido(n).is_ok(), "{n}");
+            assert!(valid(n).is_ok(), "{n}");
         }
         for n in ["", "A1", "xfd3", "R1C1", "R", "c", "1a", "a b", "Verdadero", "_xlnm.Print_Area", "a-b"] {
-            assert!(valido(n).is_err(), "{n}");
+            assert!(valid(n).is_err(), "{n}");
         }
     }
 
     #[test]
-    fn definir_cambiar_y_quitar() {
-        let (mut l, mut e) = libro();
-        assert_eq!(ver(&l, "B1"), "#¿NOMBRE?");
-        e.definir_nombre(&mut l, None, "Tasa", None, "=Hoja1!$A$1").unwrap();
-        assert_eq!((ver(&l, "B1"), ver(&l, "B2")), ("20".into(), "21".into()));
+    fn define_change_and_remove() {
+        let (mut l, mut e) = workbook();
+        assert_eq!(show(&l, "B1"), "#¿NOMBRE?");
+        e.define_name(&mut l, None, "Tasa", None, "=Hoja1!$A$1").unwrap();
+        assert_eq!((show(&l, "B1"), show(&l, "B2")), ("20".into(), "21".into()));
         // A cell of the new range now feeds the formula.
-        e.escribir(&mut l, 0, vec![(0, 0, "5".into())]).unwrap();
-        assert_eq!(ver(&l, "B1"), "50");
-        assert!(e.definir_nombre(&mut l, None, "tasa", None, "1").is_err(), "same name, same scope");
+        e.write(&mut l, 0, vec![(0, 0, "5".into())]).unwrap();
+        assert_eq!(show(&l, "B1"), "50");
+        assert!(e.define_name(&mut l, None, "tasa", None, "1").is_err(), "same name, same scope");
         // Change what it refers to, and its name.
-        e.definir_nombre(&mut l, Some(("Tasa", None)), "Tasa", None, "Hoja1!$A$2").unwrap();
-        assert_eq!(ver(&l, "B1"), "30");
-        let r = releer(&mut e, &l);
-        assert_eq!(visibles(&r).iter().map(|n| (n.nombre.as_str(), n.formula.as_str())).collect::<Vec<_>>(), [("Tasa", "Hoja1!$A$2")]);
+        e.define_name(&mut l, Some(("Tasa", None)), "Tasa", None, "Hoja1!$A$2").unwrap();
+        assert_eq!(show(&l, "B1"), "30");
+        let r = reread(&mut e, &l);
+        assert_eq!(visible(&r).iter().map(|n| (n.name.as_str(), n.formula.as_str())).collect::<Vec<_>>(), [("Tasa", "Hoja1!$A$2")]);
         // A sheet-scoped one hides the workbook one on its sheet.
-        e.definir_nombre(&mut l, None, "Tasa", Some(0), "SUMA(1;2)").unwrap();
-        assert_eq!(ver(&l, "B1"), "30");
-        assert_eq!(releer(&mut e, &l).nombre("Tasa", 0).map(|n| n.formula.clone()), Some("SUM(1,2)".into()));
-        e.quitar_nombre(&mut l, "Tasa", Some(0)).unwrap();
-        e.quitar_nombre(&mut l, "Tasa", None).unwrap();
-        assert_eq!(ver(&l, "B1"), "#¿NOMBRE?");
-        assert!(visibles(&releer(&mut e, &l)).is_empty());
+        e.define_name(&mut l, None, "Tasa", Some(0), "SUMA(1;2)").unwrap();
+        assert_eq!(show(&l, "B1"), "30");
+        assert_eq!(reread(&mut e, &l).name("Tasa", 0).map(|n| n.formula.clone()), Some("SUM(1,2)".into()));
+        e.remove_name(&mut l, "Tasa", Some(0)).unwrap();
+        e.remove_name(&mut l, "Tasa", None).unwrap();
+        assert_eq!(show(&l, "B1"), "#¿NOMBRE?");
+        assert!(visible(&reread(&mut e, &l)).is_empty());
         // Undo brings it back with its values.
-        e.deshacer(&mut l, false).unwrap();
-        assert_eq!(ver(&l, "B1"), "30");
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(show(&l, "B1"), "30");
     }
 
     #[test]
-    fn rangos_de_nombres_y_referencias() {
-        let (mut l, mut e) = libro();
-        e.definir_nombre(&mut l, None, "Zona", None, "'Hoja2'!$B$2:$C$4").unwrap();
-        assert_eq!(rango_de(&l, "Zona", 0), Some((1, Rango::leer("B2:C4").unwrap())));
-        assert_eq!(rango_de(&l, "b3", 0), Some((0, Rango::leer("B3").unwrap())));
-        assert_eq!(rango_de(&l, "Hoja2!A1:A2", 0), Some((1, Rango::leer("A1:A2").unwrap())));
-        assert_eq!(rango_de(&l, "C:D", 0).map(|x| x.1.f1), Some(crate::MAX_FILAS - 1));
-        assert_eq!(rango_de(&l, "nada", 0), None);
-        assert_eq!(referencia_absoluta(&l, 1, Rango::leer("B2:C4").unwrap()), "Hoja2!$B$2:$C$4");
+    fn ranges_of_names_and_references() {
+        let (mut l, mut e) = workbook();
+        e.define_name(&mut l, None, "Zona", None, "'Hoja2'!$B$2:$C$4").unwrap();
+        assert_eq!(range_of(&l, "Zona", 0), Some((1, Range::read("B2:C4").unwrap())));
+        assert_eq!(range_of(&l, "b3", 0), Some((0, Range::read("B3").unwrap())));
+        assert_eq!(range_of(&l, "Hoja2!A1:A2", 0), Some((1, Range::read("A1:A2").unwrap())));
+        assert_eq!(range_of(&l, "C:D", 0).map(|x| x.1.f1), Some(crate::MAX_ROWS - 1));
+        assert_eq!(range_of(&l, "nada", 0), None);
+        assert_eq!(absolute_ref(&l, 1, Range::read("B2:C4").unwrap()), "Hoja2!$B$2:$C$4");
     }
 }

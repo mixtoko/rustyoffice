@@ -1,119 +1,119 @@
-use ooxml::formato::Formato;
-use ooxml::tema::{hex, mezclar, tintar, Color, Tema};
-use ooxml::xml::Nodo;
+use ooxml::format::Format;
+use ooxml::theme::{hex, mix, tint, Color, Theme};
+use ooxml::xml::Node;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
-pub enum AlinH {
+pub enum HAlign {
     #[default]
     General,
-    Izquierda,
-    Centro,
-    Derecha,
-    Rellenar,
-    Justificar,
-    CentroSeleccion,
+    Left,
+    Center,
+    Right,
+    Fill,
+    Justify,
+    CenterContinuous,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
-pub enum AlinV {
-    Arriba,
-    Centro,
+pub enum VAlign {
+    Top,
+    Center,
     #[default]
-    Abajo,
+    Bottom,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Fuente {
-    pub nombre: String,
+pub struct Font {
+    pub name: String,
     /// In points.
-    pub tam: f32,
-    pub negrita: bool,
-    pub cursiva: bool,
-    pub subrayado: bool,
-    pub tachado: bool,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
     pub color: Option<Color>,
     /// 1 superscript, -1 subscript.
-    pub posicion: i8,
+    pub position: i8,
 }
-impl Default for Fuente {
+impl Default for Font {
     fn default() -> Self {
-        Fuente {
-            nombre: "Calibri".into(),
-            tam: 11.,
-            negrita: false,
-            cursiva: false,
-            subrayado: false,
-            tachado: false,
+        Font {
+            name: "Calibri".into(),
+            size: 11.,
+            bold: false,
+            italic: false,
+            underline: false,
+            strike: false,
             color: None,
-            posicion: 0,
+            position: 0,
         }
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Trazo {
-    Fino,
-    Medio,
-    Grueso,
-    Doble,
-    Puntos,
-    Rayas,
+pub enum Stroke {
+    Thin,
+    Medium,
+    Thick,
+    Double,
+    Points,
+    Dashed,
 }
-pub type Lado = Option<(Trazo, Color)>;
+pub type Side = Option<(Stroke, Color)>;
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Borde {
-    pub izq: Lado,
-    pub der: Lado,
-    pub arr: Lado,
-    pub aba: Lado,
+pub struct Border {
+    pub left: Side,
+    pub right: Side,
+    pub up: Side,
+    pub bottom: Side,
     /// Diagonal: down and up.
-    pub diag: Lado,
-    pub diag_baja: bool,
-    pub diag_sube: bool,
+    pub diag: Side,
+    pub diag_down: bool,
+    pub diag_up: bool,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Estilo {
-    pub fuente: u32,
-    pub relleno: Option<Color>,
-    pub borde: u32,
-    pub formato: u32,
-    pub h: AlinH,
-    pub v: AlinV,
-    pub ajustar: bool,
-    pub reducir: bool,
-    pub sangria: u32,
+pub struct Style {
+    pub font: u32,
+    pub fill: Option<Color>,
+    pub border: u32,
+    pub format: u32,
+    pub h: HAlign,
+    pub v: VAlign,
+    pub wrap_text: bool,
+    pub shrink: bool,
+    pub indent: u32,
     /// Degrees, 255 for stacked text.
-    pub giro: i16,
+    pub rotation: i16,
     /// Can be changed even when the sheet is protected.
-    pub libre: bool,
+    pub unlocked: bool,
     /// With the sheet protected the formula is not shown.
-    pub oculta: bool,
+    pub hidden: bool,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Diferencial {
-    pub relleno: Option<Color>,
+pub struct Dxf {
+    pub fill: Option<Color>,
     pub color: Option<Color>,
-    pub negrita: Option<bool>,
-    pub cursiva: Option<bool>,
-    pub subrayado: bool,
-    pub tachado: bool,
-    pub borde: Option<Borde>,
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: bool,
+    pub strike: bool,
+    pub border: Option<Border>,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Estilos {
-    pub tema: Tema,
-    pub fuentes: Vec<Fuente>,
-    pub bordes: Vec<Borde>,
-    formatos: Vec<Formato>,
-    estilos: Vec<Estilo>,
-    pub dif: Vec<Diferencial>,
-    pub indexados: Vec<Color>,
-    pub desconocidos: usize,
-    vacio: Estilo,
-    fuente0: Fuente,
-    borde0: Borde,
-    general: Formato,
+pub struct Styles {
+    pub theme: Theme,
+    pub fonts: Vec<Font>,
+    pub borders: Vec<Border>,
+    formats: Vec<Format>,
+    styles: Vec<Style>,
+    pub dxf: Vec<Dxf>,
+    pub indexed: Vec<Color>,
+    pub unknown: usize,
+    empty: Style,
+    font0: Font,
+    border0: Border,
+    general: Format,
 }
 
-const PALETA: [Color; 64] = [
+const PALETTE: [Color; 64] = [
     0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF, 0x000000, 0xFFFFFF,
     0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF, 0x800000, 0x008000, 0x000080, 0x808000,
     0x800080, 0x008080, 0xC0C0C0, 0x808080, 0x9999FF, 0x993366, 0xFFFFCC, 0xCCFFFF, 0x660066, 0xFF8080,
@@ -123,74 +123,74 @@ const PALETA: [Color; 64] = [
     0x993300, 0x993366, 0x333399, 0x333333,
 ];
 
-impl Estilos {
-    pub fn basico(tema: Tema) -> Estilos {
-        Estilos { tema, indexados: PALETA.to_vec(), ..Default::default() }
+impl Styles {
+    pub fn basic(theme: Theme) -> Styles {
+        Styles { theme, indexed: PALETTE.to_vec(), ..Default::default() }
     }
-    pub fn estilo(&self, i: u16) -> &Estilo {
-        self.estilos.get(i as usize).unwrap_or(&self.vacio)
+    pub fn style(&self, i: u16) -> &Style {
+        self.styles.get(i as usize).unwrap_or(&self.empty)
     }
-    pub fn fuente(&self, e: &Estilo) -> &Fuente {
-        self.fuentes.get(e.fuente as usize).unwrap_or(&self.fuente0)
+    pub fn font(&self, e: &Style) -> &Font {
+        self.fonts.get(e.font as usize).unwrap_or(&self.font0)
     }
-    pub fn borde(&self, e: &Estilo) -> &Borde {
-        self.bordes.get(e.borde as usize).unwrap_or(&self.borde0)
+    pub fn border(&self, e: &Style) -> &Border {
+        self.borders.get(e.border as usize).unwrap_or(&self.border0)
     }
-    pub fn formato(&self, i: u16) -> &Formato {
-        self.formatos.get(self.estilo(i).formato as usize).unwrap_or(&self.general)
+    pub fn format(&self, i: u16) -> &Format {
+        self.formats.get(self.style(i).format as usize).unwrap_or(&self.general)
     }
-    pub fn anadir(&mut self, e: Estilo) {
-        self.estilos.push(e);
+    pub fn add(&mut self, e: Style) {
+        self.styles.push(e);
     }
-    pub fn color(&self, n: &Nodo) -> Option<Color> {
+    pub fn color(&self, n: &Node) -> Option<Color> {
         let t = n.num::<f64>("tint").unwrap_or(0.);
-        if let Some(h) = n.atr("rgb").and_then(hex) {
-            return Some(tintar(h, t));
+        if let Some(h) = n.attr("rgb").and_then(hex) {
+            return Some(tint(h, t));
         }
         if let Some(i) = n.num::<usize>("theme") {
-            return self.tema.por_indice(i, t);
+            return self.theme.by_index(i, t);
         }
-        n.num::<usize>("indexed").and_then(|i| self.indexados.get(i).copied())
+        n.num::<usize>("indexed").and_then(|i| self.indexed.get(i).copied())
     }
-    pub fn leer_fuente(&self, n: &Nodo) -> Fuente {
-        let on = |k: &str| n.hijo(k).is_some_and(|x| x.activo());
-        Fuente {
-            nombre: n
-                .hijo("name")
-                .or(n.hijo("rFont"))
-                .and_then(|x| x.atr("val"))
+    pub fn read_font(&self, n: &Node) -> Font {
+        let on = |k: &str| n.child(k).is_some_and(|x| x.active());
+        Font {
+            name: n
+                .child("name")
+                .or(n.child("rFont"))
+                .and_then(|x| x.attr("val"))
                 .unwrap_or("Calibri")
                 .into(),
-            tam: n
-                .hijo("sz")
+            size: n
+                .child("sz")
                 .and_then(|x| x.num::<f32>("val"))
                 .filter(|t| t.is_finite())
                 .unwrap_or(11.)
                 .clamp(1., 409.),
-            negrita: on("b"),
-            cursiva: on("i"),
-            subrayado: on("u"),
-            tachado: on("strike"),
-            color: n.hijo("color").and_then(|c| self.color(c)),
-            posicion: match n.hijo("vertAlign").and_then(|x| x.atr("val")) {
+            bold: on("b"),
+            italic: on("i"),
+            underline: on("u"),
+            strike: on("strike"),
+            color: n.child("color").and_then(|c| self.color(c)),
+            position: match n.child("vertAlign").and_then(|x| x.attr("val")) {
                 Some("superscript") => 1,
                 Some("subscript") => -1,
                 _ => 0,
             },
         }
     }
-    fn relleno(&self, n: &Nodo, dif: bool) -> Option<Color> {
-        if let Some(g) = n.hijo("gradientFill") {
-            let mut c = g.todos("stop").filter_map(|s| self.color(s.hijo("color")?));
+    fn fill(&self, n: &Node, dxf: bool) -> Option<Color> {
+        if let Some(g) = n.child("gradientFill") {
+            let mut c = g.all_items("stop").filter_map(|s| self.color(s.child("color")?));
             let a = c.next()?;
-            return Some(c.next().map_or(a, |b| mezclar(a, b, 0.5)));
+            return Some(c.next().map_or(a, |b| mix(a, b, 0.5)));
         }
-        let p = n.hijo("patternFill")?;
-        let fg = p.hijo("fgColor").and_then(|c| self.color(c));
-        let bg = p.hijo("bgColor").and_then(|c| self.color(c));
-        let k = match p.atr("patternType") {
+        let p = n.child("patternFill")?;
+        let fg = p.child("fgColor").and_then(|c| self.color(c));
+        let bg = p.child("bgColor").and_then(|c| self.color(c));
+        let k = match p.attr("patternType") {
             // In differential formats the useful color is the background one.
-            None | Some("solid") if dif => return bg.or(fg),
+            None | Some("solid") if dxf => return bg.or(fg),
             None | Some("none") => return None,
             Some("solid") => return Some(fg.unwrap_or(0)),
             Some("gray125") => 0.125,
@@ -200,110 +200,110 @@ impl Estilos {
             Some(x) if x.starts_with("light") => 0.25,
             _ => 0.5,
         };
-        Some(mezclar(bg.unwrap_or(0xFFFFFF), fg.unwrap_or(0), k))
+        Some(mix(bg.unwrap_or(0xFFFFFF), fg.unwrap_or(0), k))
     }
-    fn leer_borde(&self, n: &Nodo) -> Borde {
+    fn read_border(&self, n: &Node) -> Border {
         let l = |k: &str, k2: &str| {
-            let x = n.hijo(k).or(n.hijo(k2))?;
-            let t = match x.atr("style")? {
+            let x = n.child(k).or(n.child(k2))?;
+            let t = match x.attr("style")? {
                 "none" => return None,
-                "medium" => Trazo::Medio,
-                "thick" => Trazo::Grueso,
-                "double" => Trazo::Doble,
-                "dotted" | "hair" => Trazo::Puntos,
-                s if s.to_ascii_lowercase().contains("dash") => Trazo::Rayas,
-                _ => Trazo::Fino,
+                "medium" => Stroke::Medium,
+                "thick" => Stroke::Thick,
+                "double" => Stroke::Double,
+                "dotted" | "hair" => Stroke::Points,
+                s if s.to_ascii_lowercase().contains("dash") => Stroke::Dashed,
+                _ => Stroke::Thin,
             };
-            Some((t, x.hijo("color").and_then(|c| self.color(c)).unwrap_or(0)))
+            Some((t, x.child("color").and_then(|c| self.color(c)).unwrap_or(0)))
         };
-        let on = |k: &str| matches!(n.atr(k), Some("1" | "true"));
-        Borde {
-            izq: l("left", "start"),
-            der: l("right", "end"),
-            arr: l("top", "top"),
-            aba: l("bottom", "bottom"),
+        let on = |k: &str| matches!(n.attr(k), Some("1" | "true"));
+        Border {
+            left: l("left", "start"),
+            right: l("right", "end"),
+            up: l("top", "top"),
+            bottom: l("bottom", "bottom"),
             diag: l("diagonal", "diagonal"),
-            diag_baja: on("diagonalDown"),
-            diag_sube: on("diagonalUp"),
+            diag_down: on("diagonalDown"),
+            diag_up: on("diagonalUp"),
         }
     }
-    pub fn leer(n: &Nodo, tema: Tema) -> Estilos {
-        let mut e = Estilos::basico(tema);
-        if let Some(c) = n.ruta(&["colors", "indexedColors"]) {
-            for (i, x) in c.todos("rgbColor").enumerate().take(64) {
-                if let Some(h) = x.atr("rgb").and_then(hex) {
-                    e.indexados[i] = h;
+    pub fn read(n: &Node, theme: Theme) -> Styles {
+        let mut e = Styles::basic(theme);
+        if let Some(c) = n.path(&["colors", "indexedColors"]) {
+            for (i, x) in c.all_items("rgbColor").enumerate().take(64) {
+                if let Some(h) = x.attr("rgb").and_then(hex) {
+                    e.indexed[i] = h;
                 }
             }
         }
-        let lista = |k: &str| n.hijo(k).map(|x| x.hijos.as_slice()).unwrap_or(&[]);
-        e.fuentes = lista("fonts").iter().map(|f| e.leer_fuente(f)).collect();
-        e.bordes = lista("borders").iter().map(|b| e.leer_borde(b)).collect();
-        let rellenos: Vec<_> = lista("fills").iter().map(|f| e.relleno(f, false)).collect();
-        let propios: HashMap<u32, &str> = lista("numFmts")
+        let list = |k: &str| n.child(k).map(|x| x.children.as_slice()).unwrap_or(&[]);
+        e.fonts = list("fonts").iter().map(|f| e.read_font(f)).collect();
+        e.borders = list("borders").iter().map(|b| e.read_border(b)).collect();
+        let fills: Vec<_> = list("fills").iter().map(|f| e.fill(f, false)).collect();
+        let own_items: HashMap<u32, &str> = list("numFmts")
             .iter()
-            .filter_map(|f| Some((f.num("numFmtId")?, f.atr("formatCode")?)))
+            .filter_map(|f| Some((f.num("numFmtId")?, f.attr("formatCode")?)))
             .collect();
-        let mut vistos: HashMap<u32, u32> = HashMap::new();
-        for x in lista("cellXfs").iter().take(65536) {
+        let mut seen: HashMap<u32, u32> = HashMap::new();
+        for x in list("cellXfs").iter().take(65536) {
             let id = x.num::<u32>("numFmtId").unwrap_or(0);
-            let formato = *vistos.entry(id).or_insert_with(|| {
-                let f = match propios.get(&id) {
-                    Some(c) => Formato::analizar(c),
-                    None => Formato::integrado(id),
+            let format = *seen.entry(id).or_insert_with(|| {
+                let f = match own_items.get(&id) {
+                    Some(c) => Format::parse(c),
+                    None => Format::builtin(id),
                 };
-                e.desconocidos += f.desconocido as usize;
-                e.formatos.push(f);
-                e.formatos.len() as u32 - 1
+                e.unknown += f.unknown as usize;
+                e.formats.push(f);
+                e.formats.len() as u32 - 1
             });
-            let a = x.hijo("alignment");
-            let at = |k: &str| a.and_then(|a| a.atr(k));
-            let si = |k: &str| matches!(at(k), Some("1" | "true"));
-            let giro = a.and_then(|a| a.num::<i16>("textRotation")).unwrap_or(0);
-            e.estilos.push(Estilo {
-                fuente: x.num("fontId").unwrap_or(0),
-                relleno: x.num::<usize>("fillId").and_then(|i| rellenos.get(i).copied().flatten()),
-                borde: x.num("borderId").unwrap_or(0),
-                formato,
+            let a = x.child("alignment");
+            let at = |k: &str| a.and_then(|a| a.attr(k));
+            let is_set = |k: &str| matches!(at(k), Some("1" | "true"));
+            let rotation = a.and_then(|a| a.num::<i16>("textRotation")).unwrap_or(0);
+            e.styles.push(Style {
+                font: x.num("fontId").unwrap_or(0),
+                fill: x.num::<usize>("fillId").and_then(|i| fills.get(i).copied().flatten()),
+                border: x.num("borderId").unwrap_or(0),
+                format,
                 h: match at("horizontal") {
-                    Some("left") => AlinH::Izquierda,
-                    Some("center") | Some("distributed") => AlinH::Centro,
-                    Some("right") => AlinH::Derecha,
-                    Some("fill") => AlinH::Rellenar,
-                    Some("justify") => AlinH::Justificar,
-                    Some("centerContinuous") => AlinH::CentroSeleccion,
-                    _ => AlinH::General,
+                    Some("left") => HAlign::Left,
+                    Some("center") | Some("distributed") => HAlign::Center,
+                    Some("right") => HAlign::Right,
+                    Some("fill") => HAlign::Fill,
+                    Some("justify") => HAlign::Justify,
+                    Some("centerContinuous") => HAlign::CenterContinuous,
+                    _ => HAlign::General,
                 },
                 v: match at("vertical") {
-                    Some("top") | Some("justify") => AlinV::Arriba,
-                    Some("center") | Some("distributed") => AlinV::Centro,
-                    _ => AlinV::Abajo,
+                    Some("top") | Some("justify") => VAlign::Top,
+                    Some("center") | Some("distributed") => VAlign::Center,
+                    _ => VAlign::Bottom,
                 },
-                ajustar: si("wrapText") || at("horizontal") == Some("justify"),
-                reducir: si("shrinkToFit"),
-                sangria: a.and_then(|a| a.num("indent")).unwrap_or(0).min(250),
-                libre: x.hijo("protection").is_some_and(|p| matches!(p.atr("locked"), Some("0" | "false"))),
-                oculta: x.hijo("protection").is_some_and(|p| matches!(p.atr("hidden"), Some("1" | "true"))),
-                giro: match giro {
-                    91..=180 => 90 - giro,
-                    0..=90 | 255 => giro,
+                wrap_text: is_set("wrapText") || at("horizontal") == Some("justify"),
+                shrink: is_set("shrinkToFit"),
+                indent: a.and_then(|a| a.num("indent")).unwrap_or(0).min(250),
+                unlocked: x.child("protection").is_some_and(|p| matches!(p.attr("locked"), Some("0" | "false"))),
+                hidden: x.child("protection").is_some_and(|p| matches!(p.attr("hidden"), Some("1" | "true"))),
+                rotation: match rotation {
+                    91..=180 => 90 - rotation,
+                    0..=90 | 255 => rotation,
                     _ => 0,
                 },
             });
         }
-        e.dif = lista("dxfs")
+        e.dxf = list("dxfs")
             .iter()
             .map(|d| {
-                let f = d.hijo("font");
-                let on = |k: &str| f.and_then(|f| f.hijo(k)).map(|x| x.activo());
-                Diferencial {
-                    relleno: d.hijo("fill").and_then(|x| e.relleno(x, true)),
-                    color: f.and_then(|f| f.hijo("color")).and_then(|c| e.color(c)),
-                    negrita: on("b"),
-                    cursiva: on("i"),
-                    subrayado: on("u") == Some(true),
-                    tachado: on("strike") == Some(true),
-                    borde: d.hijo("border").map(|b| e.leer_borde(b)),
+                let f = d.child("font");
+                let on = |k: &str| f.and_then(|f| f.child(k)).map(|x| x.active());
+                Dxf {
+                    fill: d.child("fill").and_then(|x| e.fill(x, true)),
+                    color: f.and_then(|f| f.child("color")).and_then(|c| e.color(c)),
+                    bold: on("b"),
+                    italic: on("i"),
+                    underline: on("u") == Some(true),
+                    strike: on("strike") == Some(true),
+                    border: d.child("border").map(|b| e.read_border(b)),
                 }
             })
             .collect();

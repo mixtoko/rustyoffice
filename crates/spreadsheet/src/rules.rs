@@ -1,65 +1,65 @@
 //! Create, change and remove conditional formatting rules.
 //! Rules that are not touched are copied as they are from the XML; new ones are written here.
-use crate::condicional::{self, Regla};
-use crate::edicion::{err, Editor, R};
-use crate::volcar::{alrededor, insertar, ORDEN};
-use crate::{letras, Libro, Rango};
-use ooxml::arbol::{escapar, Elem, Hijo};
-use ooxml::tema::Color;
-use ooxml::xml::Nodo;
+use crate::conditional::{self, CfRule};
+use crate::edit::{err, Editor, R};
+use crate::dump::{around, insert, ORDER};
+use crate::{letters, Workbook, Range};
+use ooxml::tree::{escape, Elem, Child};
+use ooxml::theme::Color;
+use ooxml::xml::Node;
 use std::sync::Arc;
 
 /// What a rule says, in the form in which it is edited.
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct Definicion {
+pub struct Definition {
     /// Type in the XML: `cellIs`, `expression`, `containsText`, `top10`, `colorScale`, `iconSet`…
-    pub tipo: String,
+    pub kind: String,
     /// Operator of `cellIs`, or the period of `timePeriod`.
-    pub operador: String,
+    pub operator: String,
     pub formulas: Vec<String>,
-    pub texto: String,
+    pub text: String,
     /// How many, in top and bottom rules.
-    pub rango: f64,
+    pub range: f64,
     pub pct: bool,
-    pub abajo: bool,
+    pub bottom: bool,
     /// In above/below average rules.
-    pub encima: bool,
-    pub igual: bool,
+    pub over: bool,
+    pub same: bool,
     /// Colors of the scale (two or three) or of the bar (one).
-    pub colores: Vec<Color>,
+    pub colors: Vec<Color>,
     /// Name of the icon set, like `3TrafficLights1`.
-    pub iconos: String,
-    pub invertir: bool,
-    pub solo_icono: bool,
-    pub parar: bool,
+    pub icons: String,
+    pub reverse: bool,
+    pub icon_only: bool,
+    pub stop: bool,
 }
 
 /// Format of a rule: what goes into the `dxf`.
 #[derive(Clone, Debug, PartialEq, Default)]
-pub struct Formato {
-    pub relleno: Option<Color>,
+pub struct Format {
+    pub fill: Option<Color>,
     pub color: Option<Color>,
-    pub negrita: bool,
-    pub cursiva: bool,
-    pub subrayado: bool,
-    pub tachado: bool,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
 }
 
 /// A rule of the new list.
 #[derive(Clone, Debug)]
-pub struct ReglaNueva {
-    pub rangos: Vec<Rango>,
-    pub de: De,
+pub struct NewRule {
+    pub ranges: Vec<Range>,
+    pub source: RuleSource,
 }
 #[derive(Clone, Debug)]
-pub enum De {
+pub enum RuleSource {
     /// The existing one, by its order number in the file.
-    Igual(u32),
-    Nueva(Definicion, Option<Formato>),
+    Equals(u32),
+    New(Definition, Option<Format>),
 }
 
 /// Icon sets Excel understands without extensions, with their number of icons.
-pub const ICONOS: [(&str, u8); 17] = [
+pub const ICONS: [(&str, u8); 17] = [
     ("3Arrows", 3),
     ("3ArrowsGray", 3),
     ("3Flags", 3),
@@ -78,8 +78,8 @@ pub const ICONOS: [(&str, u8); 17] = [
     ("5Rating", 5),
     ("5Quarters", 5),
 ];
-pub fn iconos_de(nombre: &str) -> u8 {
-    ICONOS.iter().find(|x| x.0 == nombre).map_or(match nombre.as_bytes().first() {
+pub fn icons_of(name: &str) -> u8 {
+    ICONS.iter().find(|x| x.0 == name).map_or(match name.as_bytes().first() {
         Some(b'4') => 4,
         Some(b'5') => 5,
         _ => 3,
@@ -90,46 +90,46 @@ fn rgb(c: Color) -> String {
     format!("FF{:06X}", c & 0xFFFFFF)
 }
 
-impl Definicion {
+impl Definition {
     /// Reads the rule so it can be edited.
-    pub(crate) fn leer(r: &Nodo, color: &dyn Fn(&Nodo) -> Option<Color>) -> Definicion {
-        let si = |k: &str, d: bool| r.atr(k).map_or(d, |x| x == "1" || x == "true");
-        let tipo = r.atr("type").unwrap_or("").to_string();
-        let mut d = Definicion {
-            operador: r.atr("operator").or(r.atr("timePeriod")).unwrap_or("").into(),
-            formulas: r.todos("formula").map(|f| f.texto.trim().to_string()).collect(),
-            texto: r.atr("text").unwrap_or("").into(),
-            rango: r.num("rank").unwrap_or(10.),
-            pct: si("percent", false),
-            abajo: si("bottom", false),
-            encima: si("aboveAverage", true),
-            igual: si("equalAverage", false),
-            parar: si("stopIfTrue", false),
+    pub(crate) fn read(r: &Node, color: &dyn Fn(&Node) -> Option<Color>) -> Definition {
+        let on = |k: &str, d: bool| r.attr(k).map_or(d, |x| x == "1" || x == "true");
+        let kind = r.attr("type").unwrap_or("").to_string();
+        let mut d = Definition {
+            operator: r.attr("operator").or(r.attr("timePeriod")).unwrap_or("").into(),
+            formulas: r.all_items("formula").map(|f| f.text.trim().to_string()).collect(),
+            text: r.attr("text").unwrap_or("").into(),
+            range: r.num("rank").unwrap_or(10.),
+            pct: on("percent", false),
+            bottom: on("bottom", false),
+            over: on("aboveAverage", true),
+            same: on("equalAverage", false),
+            stop: on("stopIfTrue", false),
             ..Default::default()
         };
-        match tipo.as_str() {
+        match kind.as_str() {
             "colorScale" | "dataBar" => {
-                if let Some(e) = r.hijo(&tipo) {
-                    d.colores = e.todos("color").filter_map(color).collect();
+                if let Some(e) = r.child(&kind) {
+                    d.colors = e.all_items("color").filter_map(color).collect();
                 }
             }
             "iconSet" => {
-                if let Some(e) = r.hijo("iconSet") {
-                    d.iconos = e.atr("iconSet").unwrap_or("3TrafficLights1").into();
-                    d.invertir = e.atr("reverse").is_some_and(|x| x == "1" || x == "true");
-                    d.solo_icono = e.atr("showValue").is_some_and(|x| x == "0" || x == "false");
+                if let Some(e) = r.child("iconSet") {
+                    d.icons = e.attr("iconSet").unwrap_or("3TrafficLights1").into();
+                    d.reverse = e.attr("reverse").is_some_and(|x| x == "1" || x == "true");
+                    d.icon_only = e.attr("showValue").is_some_and(|x| x == "0" || x == "false");
                 }
             }
             _ => {}
         }
-        d.tipo = tipo;
+        d.kind = kind;
         d
     }
     /// Equivalent formula that Excel also writes, with the top-left cell.
-    fn formula_propia(&self, (f, c): (u32, u32)) -> Option<String> {
-        let a = format!("{}{}", letras(c), f + 1);
-        let t = format!("\"{}\"", self.texto.replace('"', "\"\""));
-        Some(match self.tipo.as_str() {
+    fn own_formula(&self, (f, c): (u32, u32)) -> Option<String> {
+        let a = format!("{}{}", letters(c), f + 1);
+        let t = format!("\"{}\"", self.text.replace('"', "\"\""));
+        Some(match self.kind.as_str() {
             "containsText" => format!("NOT(ISERROR(SEARCH({t},{a})))"),
             "notContainsText" => format!("ISERROR(SEARCH({t},{a}))"),
             "beginsWith" => format!("LEFT({a},LEN({t}))={t}"),
@@ -138,7 +138,7 @@ impl Definicion {
             "notContainsBlanks" => format!("LEN(TRIM({a}))>0"),
             "containsErrors" => format!("ISERROR({a})"),
             "notContainsErrors" => format!("NOT(ISERROR({a}))"),
-            "timePeriod" => match self.operador.as_str() {
+            "timePeriod" => match self.operator.as_str() {
                 "today" => format!("FLOOR({a},1)=TODAY()"),
                 "yesterday" => format!("FLOOR({a},1)=TODAY()-1"),
                 "tomorrow" => format!("FLOOR({a},1)=TODAY()+1"),
@@ -155,330 +155,330 @@ impl Definicion {
         })
     }
     /// The rule in XML, with its priority and its format.
-    pub fn xml(&self, pre: &str, dxf: Option<usize>, prioridad: usize, ancla: (u32, u32)) -> String {
-        let mut a = format!(" type=\"{}\"", escapar(&self.tipo));
-        let con_formato = !matches!(self.tipo.as_str(), "colorScale" | "dataBar" | "iconSet");
-        if let (Some(d), true) = (dxf, con_formato) {
+    pub fn xml(&self, pre: &str, dxf: Option<usize>, priority: usize, anchor: (u32, u32)) -> String {
+        let mut a = format!(" type=\"{}\"", escape(&self.kind));
+        let with_format = !matches!(self.kind.as_str(), "colorScale" | "dataBar" | "iconSet");
+        if let (Some(d), true) = (dxf, with_format) {
             a += &format!(" dxfId=\"{d}\"");
         }
-        a += &format!(" priority=\"{prioridad}\"");
-        if self.parar && con_formato {
+        a += &format!(" priority=\"{priority}\"");
+        if self.stop && with_format {
             a += " stopIfTrue=\"1\"";
         }
-        let mut dentro = String::new();
-        let formula = |s: &str| format!("<{pre}formula>{}</{pre}formula>", escapar(s.trim_start_matches('=')));
-        match self.tipo.as_str() {
+        let mut inside = String::new();
+        let formula = |s: &str| format!("<{pre}formula>{}</{pre}formula>", escape(s.trim_start_matches('=')));
+        match self.kind.as_str() {
             "cellIs" => {
-                a += &format!(" operator=\"{}\"", escapar(&self.operador));
-                let n = if matches!(self.operador.as_str(), "between" | "notBetween") { 2 } else { 1 };
+                a += &format!(" operator=\"{}\"", escape(&self.operator));
+                let n = if matches!(self.operator.as_str(), "between" | "notBetween") { 2 } else { 1 };
                 for f in self.formulas.iter().take(n) {
-                    dentro += &formula(f);
+                    inside += &formula(f);
                 }
             }
-            "expression" => dentro += &formula(self.formulas.first().map_or("FALSE", |s| s.as_str())),
+            "expression" => inside += &formula(self.formulas.first().map_or("FALSE", |s| s.as_str())),
             "containsText" | "notContainsText" | "beginsWith" | "endsWith" => {
-                let op = match self.tipo.as_str() {
+                let op = match self.kind.as_str() {
                     "containsText" => "containsText",
                     "notContainsText" => "notContains",
                     "beginsWith" => "beginsWith",
                     _ => "endsWith",
                 };
-                a += &format!(" operator=\"{op}\" text=\"{}\"", escapar(&self.texto));
+                a += &format!(" operator=\"{op}\" text=\"{}\"", escape(&self.text));
             }
-            "timePeriod" => a += &format!(" timePeriod=\"{}\"", escapar(&self.operador)),
+            "timePeriod" => a += &format!(" timePeriod=\"{}\"", escape(&self.operator)),
             "top10" => {
-                a += &format!(" rank=\"{}\"", self.rango.clamp(1., 1000.) as u32);
+                a += &format!(" rank=\"{}\"", self.range.clamp(1., 1000.) as u32);
                 if self.pct {
                     a += " percent=\"1\"";
                 }
-                if self.abajo {
+                if self.bottom {
                     a += " bottom=\"1\"";
                 }
             }
             "aboveAverage" => {
-                if !self.encima {
+                if !self.over {
                     a += " aboveAverage=\"0\"";
                 }
-                if self.igual {
+                if self.same {
                     a += " equalAverage=\"1\"";
                 }
             }
             "colorScale" => {
-                let c = &self.colores;
+                let c = &self.colors;
                 let cfvo = if c.len() >= 3 { "<@cfvo type=\"min\"/><@cfvo type=\"percentile\" val=\"50\"/><@cfvo type=\"max\"/>" } else { "<@cfvo type=\"min\"/><@cfvo type=\"max\"/>" };
-                let colores: String = c.iter().take(3).map(|k| format!("<@color rgb=\"{}\"/>", rgb(*k))).collect();
-                dentro += &format!("<@colorScale>{cfvo}{colores}</@colorScale>").replace('@', pre);
+                let colors: String = c.iter().take(3).map(|k| format!("<@color rgb=\"{}\"/>", rgb(*k))).collect();
+                inside += &format!("<@colorScale>{cfvo}{colors}</@colorScale>").replace('@', pre);
             }
             "dataBar" => {
-                let k = self.colores.first().copied().unwrap_or(0x638EC6);
-                dentro += &format!("<@dataBar><@cfvo type=\"min\"/><@cfvo type=\"max\"/><@color rgb=\"{}\"/></@dataBar>", rgb(k)).replace('@', pre);
+                let k = self.colors.first().copied().unwrap_or(0x638EC6);
+                inside += &format!("<@dataBar><@cfvo type=\"min\"/><@cfvo type=\"max\"/><@color rgb=\"{}\"/></@dataBar>", rgb(k)).replace('@', pre);
             }
             "iconSet" => {
-                let n = iconos_de(&self.iconos) as u32;
-                let mut e = format!("<{pre}iconSet iconSet=\"{}\"", escapar(&self.iconos));
-                if self.invertir {
+                let n = icons_of(&self.icons) as u32;
+                let mut e = format!("<{pre}iconSet iconSet=\"{}\"", escape(&self.icons));
+                if self.reverse {
                     e += " reverse=\"1\"";
                 }
-                if self.solo_icono {
+                if self.icon_only {
                     e += " showValue=\"0\"";
                 }
                 e += ">";
                 for i in 0..n {
                     e += &format!("<{pre}cfvo type=\"percent\" val=\"{}\"/>", i * 100 / n);
                 }
-                dentro += &format!("{e}</{pre}iconSet>");
+                inside += &format!("{e}</{pre}iconSet>");
             }
             _ => {}
         }
-        if let Some(f) = self.formula_propia(ancla) {
-            dentro += &formula(&f);
+        if let Some(f) = self.own_formula(anchor) {
+            inside += &formula(&f);
         }
-        if dentro.is_empty() {
+        if inside.is_empty() {
             format!("<{pre}cfRule{a}/>")
         } else {
-            format!("<{pre}cfRule{a}>{dentro}</{pre}cfRule>")
+            format!("<{pre}cfRule{a}>{inside}</{pre}cfRule>")
         }
     }
 }
 
 /// Identifier of the twin rule in the Excel 2010 extension, if it has one.
-fn gemela(e: &Elem) -> Option<String> {
+fn twin(e: &Elem) -> Option<String> {
     let mut id = None;
-    e.recorrer(&mut |x| {
-        if x.es("id") && id.is_none() {
-            id = Some(x.texto().trim().to_string());
+    e.walk(&mut |x| {
+        if x.is("id") && id.is_none() {
+            id = Some(x.text().trim().to_string());
         }
     });
     id.filter(|s| !s.is_empty())
 }
 
-fn sqref(v: &[Rango]) -> String {
+fn sqref(v: &[Range]) -> String {
     v.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ")
 }
 
 impl Editor {
     /// Changes the whole list of rules of a sheet; undone in one step.
-    pub fn condicional(&mut self, l: &mut Libro, i: usize, nuevas: Vec<ReglaNueva>) -> R<()> {
-        if i >= l.hojas.len() {
+    pub fn conditional(&mut self, l: &mut Workbook, i: usize, new_items: Vec<NewRule>) -> R<()> {
+        if i >= l.sheets.len() {
             return Err("No existe esa hoja".into());
         }
-        if l.hojas[i].protegida {
+        if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }
-        if nuevas.len() > 10_000 || nuevas.iter().any(|r| r.rangos.is_empty() || r.rangos.len() > 1000) {
+        if new_items.len() > 10_000 || new_items.iter().any(|r| r.ranges.is_empty() || r.ranges.len() > 1000) {
             return Err("Rango no válido".into());
         }
-        let foco = (i, nuevas.first().and_then(|r| r.rangos.first().copied()).unwrap_or(Rango::una(0, 0)));
-        self.entero(l, foco, |s, l| {
-            s.volcar(l)?;
+        let focus = (i, new_items.first().and_then(|r| r.ranges.first().copied()).unwrap_or(Range::single(0, 0)));
+        self.whole(l, focus, |s, l| {
+            s.dump(l)?;
             // Formats first, since they change styles.xml.
-            let mut dxf = vec![None; nuevas.len()];
-            for (k, r) in nuevas.iter().enumerate() {
-                if let De::Nueva(_, Some(f)) = &r.de {
+            let mut dxf = vec![None; new_items.len()];
+            for (k, r) in new_items.iter().enumerate() {
+                if let RuleSource::New(_, Some(f)) = &r.source {
                     dxf[k] = Some(s.dxf(l, f)?);
                 }
             }
-            let parte = s.partes[i].clone();
-            let x = crate::trozos::texto(&s.paquete.parte(&parte).map_err(err)?).map_err(err)?;
-            let (n, nodos) = alrededor(
+            let part = s.parts[i].clone();
+            let x = crate::chunks::text(&s.package.part(&part).map_err(err)?).map_err(err)?;
+            let (n, nodes) = around(
                 &x,
                 |a, pre| {
-                    let mut viejas: Vec<(Elem, Elem, Vec<Rango>)> = vec![];
-                    for b in a.raiz.elems().filter(|e| e.es("conditionalFormatting")) {
-                        let rangos = Rango::lista(&b.atr("sqref").unwrap_or_default());
-                        for r in b.elems().filter(|e| e.es("cfRule")) {
-                            viejas.push((r.clone(), b.sin_hijos(), rangos.clone()));
+                    let mut old: Vec<(Elem, Elem, Vec<Range>)> = vec![];
+                    for b in a.root.elems().filter(|e| e.is("conditionalFormatting")) {
+                        let ranges = Range::list(&b.attr("sqref").unwrap_or_default());
+                        for r in b.elems().filter(|e| e.is("cfRule")) {
+                            old.push((r.clone(), b.childless(), ranges.clone()));
                         }
                     }
-                    a.raiz.quitar("conditionalFormatting");
-                    let mut usadas = vec![false; viejas.len()];
-                    let mut bloques: Vec<(Vec<Rango>, Option<Elem>, Vec<Elem>)> = vec![];
-                    let mut cambian: Vec<(String, String)> = vec![];
-                    for (k, r) in nuevas.iter().enumerate() {
-                        let ancla = (r.rangos.iter().map(|g| g.f0).min().unwrap_or(0), r.rangos.iter().map(|g| g.c0).min().unwrap_or(0));
-                        let (mut e, attrs) = match &r.de {
-                            De::Igual(o) => {
-                                let Some(v) = viejas.get(*o as usize) else { continue };
-                                usadas[*o as usize] = true;
-                                if v.2 != r.rangos {
-                                    if let Some(g) = gemela(&v.0) {
-                                        cambian.push((g, sqref(&r.rangos)));
+                    a.root.remove("conditionalFormatting");
+                    let mut used = vec![false; old.len()];
+                    let mut blocks: Vec<(Vec<Range>, Option<Elem>, Vec<Elem>)> = vec![];
+                    let mut changing: Vec<(String, String)> = vec![];
+                    for (k, r) in new_items.iter().enumerate() {
+                        let anchor = (r.ranges.iter().map(|g| g.f0).min().unwrap_or(0), r.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
+                        let (mut e, attrs) = match &r.source {
+                            RuleSource::Equals(o) => {
+                                let Some(v) = old.get(*o as usize) else { continue };
+                                used[*o as usize] = true;
+                                if v.2 != r.ranges {
+                                    if let Some(g) = twin(&v.0) {
+                                        changing.push((g, sqref(&r.ranges)));
                                     }
                                 }
-                                (a.copia(&v.0), (v.2 == r.rangos).then(|| v.1.clone()))
+                                (a.copy(&v.0), (v.2 == r.ranges).then(|| v.1.clone()))
                             }
-                            De::Nueva(d, _) => (a.de_texto(&d.xml(pre, dxf[k], k + 1, ancla)), None),
+                            RuleSource::New(d, _) => (a.from_text(&d.xml(pre, dxf[k], k + 1, anchor)), None),
                         };
-                        e.poner_atr("priority", &(k + 1).to_string());
-                        match bloques.last_mut() {
-                            Some(b) if b.0 == r.rangos => b.2.push(e),
-                            _ => bloques.push((r.rangos.clone(), attrs, vec![e])),
+                        e.set_attr("priority", &(k + 1).to_string());
+                        match blocks.last_mut() {
+                            Some(b) if b.0 == r.ranges => b.2.push(e),
+                            _ => blocks.push((r.ranges.clone(), attrs, vec![e])),
                         }
                     }
-                    let mut nodos = vec![];
-                    for (rangos, attrs, reglas) in bloques {
+                    let mut nodes = vec![];
+                    for (ranges, attrs, rules) in blocks {
                         // The previous block, if it is the same range, with whatever it had.
                         let mut b = match attrs {
-                            Some(t) => a.copia(&t),
+                            Some(t) => a.copy(&t),
                             None => {
-                                let mut b = a.nuevo(&format!("{pre}conditionalFormatting"));
-                                b.poner_atr("sqref", &sqref(&rangos));
+                                let mut b = a.new(&format!("{pre}conditionalFormatting"));
+                                b.set_attr("sqref", &sqref(&ranges));
                                 b
                             }
                         };
-                        b.hijos = reglas.into_iter().map(Hijo::E).collect();
-                        nodos.push(b.a_nodo());
-                        insertar(&mut a.raiz, b, ORDEN);
+                        b.children = rules.into_iter().map(Child::E).collect();
+                        nodes.push(b.to_node());
+                        insert(&mut a.root, b, ORDER);
                     }
                     // The twins of the rules that go away are not needed; those of the ones that move are moved.
-                    let fuera: Vec<String> = viejas.iter().zip(&usadas).filter(|x| !*x.1).filter_map(|x| gemela(&x.0.0)).collect();
-                    if !fuera.is_empty() || !cambian.is_empty() {
-                        if let Some(ext) = a.raiz.hijo_mut("extLst") {
-                            gemelas(ext, &fuera, &cambian);
+                    let outside: Vec<String> = old.iter().zip(&used).filter(|x| !*x.1).filter_map(|x| twin(&x.0.0)).collect();
+                    if !outside.is_empty() || !changing.is_empty() {
+                        if let Some(ext) = a.root.child_mut("extLst") {
+                            twins(ext, &outside, &changing);
                         }
                     }
-                    Ok(nodos)
+                    Ok(nodes)
                 },
                 |f, _| Ok(f.to_string()),
             )
             .map_err(err)?;
-            s.paquete.poner(&parte, n.into_bytes());
-            let est = l.estilos.clone();
-            let mut orden = 0;
-            let mut v: Vec<Regla> = vec![];
-            for b in &nodos {
-                v.extend(condicional::leer(b, &|c| est.color(c), &mut vec![], &mut orden));
+            s.package.set(&part, n.into_bytes());
+            let est = l.styles.clone();
+            let mut order = 0;
+            let mut v: Vec<CfRule> = vec![];
+            for b in &nodes {
+                v.extend(conditional::read(b, &|c| est.color(c), &mut vec![], &mut order));
             }
-            condicional::ordenar(&mut v);
-            Arc::make_mut(&mut l.hojas[i]).condicional = v;
+            conditional::sort(&mut v);
+            Arc::make_mut(&mut l.sheets[i]).conditional = v;
             Ok(())
         })
     }
     /// Format of a rule in the `dxfs` list. Returns its number.
-    fn dxf(&mut self, l: &mut Libro, f: &Formato) -> R<usize> {
-        let t = self.tabla_estilos()?;
+    fn dxf(&mut self, l: &mut Workbook, f: &Format) -> R<usize> {
+        let t = self.table_styles()?;
         let n = t.dxf(f)?;
-        if t.cambiado {
-            t.cambiado = false;
-            let (p, b) = (t.parte.clone(), t.arbol.escribir());
-            l.estilos = Arc::new(crate::estilos::Estilos::leer(&t.arbol.raiz.a_nodo(), l.estilos.tema.clone()));
-            self.paquete.poner(&p, b);
+        if t.is_modified {
+            t.is_modified = false;
+            let (p, b) = (t.part.clone(), t.tree.write());
+            l.styles = Arc::new(crate::styles::Styles::read(&t.tree.root.to_node(), l.styles.theme.clone()));
+            self.package.set(&p, b);
         }
         Ok(n)
     }
 }
 
 /// Removes the twin rules of the deleted ones and moves those of the ones that change range.
-fn gemelas(ext: &mut Elem, fuera: &[String], cambian: &[(String, String)]) {
+fn twins(ext: &mut Elem, outside: &[String], changing: &[(String, String)]) {
     for e in ext.elems_mut() {
-        for lista in e.elems_mut().filter(|x| x.es("conditionalFormattings")) {
-            for cf in lista.elems_mut() {
-                let ids: Vec<String> = cf.elems().filter(|r| r.es("cfRule")).filter_map(|r| r.atr("id")).collect();
-                cf.hijos.retain(|h| !matches!(h, Hijo::E(r) if r.es("cfRule") && r.atr("id").is_some_and(|i| fuera.contains(&i))));
-                if let [solo] = &ids[..] {
-                    if let Some((_, s)) = cambian.iter().find(|c| &c.0 == solo) {
-                        if let Some(q) = cf.hijo_mut("sqref") {
-                            q.poner_texto(s);
+        for list in e.elems_mut().filter(|x| x.is("conditionalFormattings")) {
+            for cf in list.elems_mut() {
+                let ids: Vec<String> = cf.elems().filter(|r| r.is("cfRule")).filter_map(|r| r.attr("id")).collect();
+                cf.children.retain(|h| !matches!(h, Child::E(r) if r.is("cfRule") && r.attr("id").is_some_and(|i| outside.contains(&i))));
+                if let [only] = &ids[..] {
+                    if let Some((_, s)) = changing.iter().find(|c| &c.0 == only) {
+                        if let Some(q) = cf.child_mut("sqref") {
+                            q.set_text(s);
                         }
                     }
                 }
             }
-            lista.hijos.retain(|h| !matches!(h, Hijo::E(cf) if cf.es("conditionalFormatting") && cf.hijo("cfRule").is_none()));
+            list.children.retain(|h| !matches!(h, Child::E(cf) if cf.is("conditionalFormatting") && cf.child("cfRule").is_none()));
         }
-        e.hijos.retain(|h| !matches!(h, Hijo::E(l) if l.es("conditionalFormattings") && l.elems().next().is_none()));
+        e.children.retain(|h| !matches!(h, Child::E(l) if l.is("conditionalFormattings") && l.elems().next().is_none()));
     }
-    ext.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("ext") && e.elems().next().is_none()));
+    ext.children.retain(|h| !matches!(h, Child::E(e) if e.is("ext") && e.elems().next().is_none()));
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    use crate::edicion::Editor;
+    use crate::edit::Editor;
 
-    fn libro(cf: &str) -> (Editor, Libro) {
-        let mut q = crate::nuevo::plantilla("Hoja1");
-        let s = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
-        let filas: String = (1..=6).map(|f| format!("<row r=\"{f}\"><c r=\"A{f}\"><v>{}</v></c></row>", f * 10)).collect();
-        let s = s.replace("<sheetData/>", &format!("<sheetData>{filas}</sheetData>{cf}"));
-        q.poner("xl/worksheets/sheet1.xml", s.into_bytes());
-        let l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
-        (Editor::de_paquete(q).unwrap(), l)
+    fn workbook(cf: &str) -> (Editor, Workbook) {
+        let mut q = crate::blank::template("Hoja1");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let rows: String = (1..=6).map(|f| format!("<row r=\"{f}\"><c r=\"A{f}\"><v>{}</v></c></row>", f * 10)).collect();
+        let s = s.replace("<sheetData/>", &format!("<sheetData>{rows}</sheetData>{cf}"));
+        q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        (Editor::from_package(q).unwrap(), l)
     }
-    fn releer(e: &mut Editor, l: &Libro) -> Libro {
+    fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
         let b = e.bytes(l).unwrap();
-        let mut q = ooxml::Paquete::de_bytes(b).unwrap();
-        Libro::de_paquete(&mut q, &mut |_| {}).unwrap()
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        Workbook::from_package(&mut q, &mut |_| {}).unwrap()
     }
-    fn relleno(l: &Libro, f: u32) -> Option<Color> {
-        condicional::efecto(l, &l.hojas[0], f, 0).and_then(|e| e.dif.relleno)
+    fn fill(l: &Workbook, f: u32) -> Option<Color> {
+        conditional::effect(l, &l.sheets[0], f, 0).and_then(|e| e.dxf.fill)
     }
 
     #[test]
-    fn crear_cambiar_y_quitar() {
+    fn create_change_and_remove() {
         let ext = "<extLst><ext uri=\"{78C0D931-6437-407d-A8EE-F0AAD7539E65}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:conditionalFormattings><x14:conditionalFormatting xmlns:xm=\"http://schemas.microsoft.com/office/excel/2006/main\"><x14:cfRule type=\"dataBar\" id=\"{AAA}\"><x14:dataBar/></x14:cfRule><xm:sqref>A1:A6</xm:sqref></x14:conditionalFormatting></x14:conditionalFormattings></ext></extLst>";
         let cf = format!("<conditionalFormatting sqref=\"A1:A6\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{{AAA}}</x14:id></ext></extLst></cfRule></conditionalFormatting>{ext}");
-        let (mut e, mut l) = libro(&cf);
-        assert_eq!(l.hojas[0].condicional.len(), 1);
+        let (mut e, mut l) = workbook(&cf);
+        assert_eq!(l.sheets[0].conditional.len(), 1);
         // A value rule with its own format is added, in front of the bar.
-        let d = Definicion { tipo: "cellIs".into(), operador: "greaterThan".into(), formulas: vec!["30".into()], ..Default::default() };
-        let f = Formato { relleno: Some(0xFFC7CE), color: Some(0x9C0006), ..Default::default() };
-        let v = vec![ReglaNueva { rangos: vec![Rango::leer("A1:A6").unwrap()], de: De::Nueva(d.clone(), Some(f)) }, ReglaNueva { rangos: vec![Rango::leer("A1:A6").unwrap()], de: De::Igual(0) }];
-        e.condicional(&mut l, 0, v).unwrap();
-        assert_eq!(l.hojas[0].condicional.len(), 2);
-        assert_eq!(relleno(&l, 3), Some(0xFFC7CE));
-        assert_eq!(relleno(&l, 1), None);
-        let r = releer(&mut e, &l);
-        assert_eq!(r.hojas[0].condicional.len(), 2);
-        assert_eq!(relleno(&r, 5), Some(0xFFC7CE));
-        let leida = &r.hojas[0].condicional[0].def;
-        assert_eq!((&leida.tipo, &leida.operador, &leida.formulas), (&d.tipo, &d.operador, &d.formulas));
+        let d = Definition { kind: "cellIs".into(), operator: "greaterThan".into(), formulas: vec!["30".into()], ..Default::default() };
+        let f = Format { fill: Some(0xFFC7CE), color: Some(0x9C0006), ..Default::default() };
+        let v = vec![NewRule { ranges: vec![Range::read("A1:A6").unwrap()], source: RuleSource::New(d.clone(), Some(f)) }, NewRule { ranges: vec![Range::read("A1:A6").unwrap()], source: RuleSource::Equals(0) }];
+        e.conditional(&mut l, 0, v).unwrap();
+        assert_eq!(l.sheets[0].conditional.len(), 2);
+        assert_eq!(fill(&l, 3), Some(0xFFC7CE));
+        assert_eq!(fill(&l, 1), None);
+        let r = reread(&mut e, &l);
+        assert_eq!(r.sheets[0].conditional.len(), 2);
+        assert_eq!(fill(&r, 5), Some(0xFFC7CE));
+        let read_back = &r.sheets[0].conditional[0].def;
+        assert_eq!((&read_back.kind, &read_back.operator, &read_back.formulas), (&d.kind, &d.operator, &d.formulas));
         // Removing the bar also removes its twin from the extension.
-        let o = l.hojas[0].condicional[0].orden;
-        e.condicional(&mut l, 0, vec![ReglaNueva { rangos: vec![Rango::leer("A3:A5").unwrap()], de: De::Igual(o) }]).unwrap();
+        let o = l.sheets[0].conditional[0].order;
+        e.conditional(&mut l, 0, vec![NewRule { ranges: vec![Range::read("A3:A5").unwrap()], source: RuleSource::Equals(o) }]).unwrap();
         let b = e.bytes(&l).unwrap();
-        let mut q = ooxml::Paquete::de_bytes(b).unwrap();
-        let s = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
         assert!(!s.contains("{AAA}") && !s.contains("x14:conditionalFormattings"), "{s}");
         assert!(s.contains("sqref=\"A3:A5\""));
-        let r = releer(&mut e, &l);
-        assert_eq!(relleno(&r, 3), Some(0xFFC7CE));
-        assert_eq!(relleno(&r, 5), None);
+        let r = reread(&mut e, &l);
+        assert_eq!(fill(&r, 3), Some(0xFFC7CE));
+        assert_eq!(fill(&r, 5), None);
         // And it is undone.
-        e.deshacer(&mut l, false).unwrap();
-        e.deshacer(&mut l, false).unwrap();
-        assert_eq!(l.hojas[0].condicional.len(), 1);
-        let r = releer(&mut e, &l);
-        assert_eq!(r.hojas[0].condicional.len(), 1);
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[0].conditional.len(), 1);
+        let r = reread(&mut e, &l);
+        assert_eq!(r.sheets[0].conditional.len(), 1);
     }
 
     #[test]
-    fn todas_las_clases_se_escriben_y_se_leen() {
-        let (mut e, mut l) = libro("");
-        let def = |tipo: &str| Definicion { tipo: tipo.into(), ..Default::default() };
+    fn every_kind_writes_and_reads() {
+        let (mut e, mut l) = workbook("");
+        let def = |kind: &str| Definition { kind: kind.into(), ..Default::default() };
         let v = vec![
-            Definicion { operador: "between".into(), formulas: vec!["1".into(), "20".into()], ..def("cellIs") },
-            Definicion { formulas: vec!["MOD(A1,20)=0".into()], ..def("expression") },
-            Definicion { texto: "4".into(), ..def("containsText") },
-            Definicion { operador: "today".into(), ..def("timePeriod") },
+            Definition { operator: "between".into(), formulas: vec!["1".into(), "20".into()], ..def("cellIs") },
+            Definition { formulas: vec!["MOD(A1,20)=0".into()], ..def("expression") },
+            Definition { text: "4".into(), ..def("containsText") },
+            Definition { operator: "today".into(), ..def("timePeriod") },
             def("duplicateValues"),
-            Definicion { rango: 2., abajo: true, ..def("top10") },
-            Definicion { encima: true, ..def("aboveAverage") },
-            Definicion { colores: vec![0xF8696B, 0xFFEB84, 0x63BE7B], ..def("colorScale") },
-            Definicion { colores: vec![0x638EC6], ..def("dataBar") },
-            Definicion { iconos: "3Arrows".into(), ..def("iconSet") },
+            Definition { range: 2., bottom: true, ..def("top10") },
+            Definition { over: true, ..def("aboveAverage") },
+            Definition { colors: vec![0xF8696B, 0xFFEB84, 0x63BE7B], ..def("colorScale") },
+            Definition { colors: vec![0x638EC6], ..def("dataBar") },
+            Definition { icons: "3Arrows".into(), ..def("iconSet") },
         ];
         let n = v.len();
-        let r: Vec<ReglaNueva> = v.into_iter().map(|d| ReglaNueva { rangos: vec![Rango::leer("A1:A6").unwrap()], de: De::Nueva(d, Some(Formato { negrita: true, ..Default::default() })) }).collect();
-        e.condicional(&mut l, 0, r).unwrap();
-        let r = releer(&mut e, &l);
-        assert_eq!(r.hojas[0].condicional.len(), n);
-        assert!(r.hojas[0].avisos.is_empty(), "{:?}", r.hojas[0].avisos);
+        let r: Vec<NewRule> = v.into_iter().map(|d| NewRule { ranges: vec![Range::read("A1:A6").unwrap()], source: RuleSource::New(d, Some(Format { bold: true, ..Default::default() })) }).collect();
+        e.conditional(&mut l, 0, r).unwrap();
+        let r = reread(&mut e, &l);
+        assert_eq!(r.sheets[0].conditional.len(), n);
+        assert!(r.sheets[0].warnings.is_empty(), "{:?}", r.sheets[0].warnings);
         // 10 is between 1 and 20.
-        let ef = condicional::efecto(&r, &r.hojas[0], 0, 0).unwrap();
-        assert_eq!(ef.dif.negrita, Some(true));
-        assert!(ef.barra.is_some());
+        let ef = conditional::effect(&r, &r.sheets[0], 0, 0).unwrap();
+        assert_eq!(ef.dxf.bold, Some(true));
+        assert!(ef.bar.is_some());
         // The highest one gets the up arrow.
-        assert_eq!(condicional::efecto(&r, &r.hojas[0], 5, 0).unwrap().icono.map(|i| i.1), Some(2));
-        assert_eq!(condicional::efecto(&r, &r.hojas[0], 0, 0).unwrap().icono.map(|i| i.1), Some(0));
+        assert_eq!(conditional::effect(&r, &r.sheets[0], 5, 0).unwrap().icon.map(|i| i.1), Some(2));
+        assert_eq!(conditional::effect(&r, &r.sheets[0], 0, 0).unwrap().icon.map(|i| i.1), Some(0));
     }
 }

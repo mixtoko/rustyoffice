@@ -3,40 +3,40 @@
 //! It is untrusted data: limited size and depth, no scripts or styles.
 
 const MAX: usize = 4 << 20;
-const MAX_BLOQUES: usize = 20_000;
+const MAX_BLOCKS: usize = 20_000;
 
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct TrozoHtml {
-    pub texto: String,
-    pub negrita: bool,
-    pub cursiva: bool,
-    pub subrayado: bool,
-    pub tachado: bool,
-    pub enlace: Option<String>,
+pub struct HtmlRun {
+    pub text: String,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub link: Option<String>,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub enum BloqueHtml {
-    Parrafo {
+pub enum HtmlBlock {
+    Paragraph {
         /// Heading level: 0 is `h1`.
-        titulo: Option<u8>,
+        title: Option<u8>,
         /// Numbered or bulleted.
-        lista: Option<bool>,
-        trozos: Vec<TrozoHtml>,
+        list: Option<bool>,
+        chunks: Vec<HtmlRun>,
     },
     /// Rows of cells, each with its text.
-    Tabla(Vec<Vec<Vec<TrozoHtml>>>),
+    Table(Vec<Vec<Vec<HtmlRun>>>),
 }
 
 #[derive(Clone, Default)]
-struct Estilo {
-    negrita: bool,
-    cursiva: bool,
-    subrayado: bool,
-    tachado: bool,
-    enlace: Option<String>,
+struct Style {
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    strike: bool,
+    link: Option<String>,
 }
 
-fn entidad(s: &str) -> Option<char> {
+fn entity(s: &str) -> Option<char> {
     Some(match s {
         "amp" => '&',
         "lt" => '<',
@@ -71,13 +71,13 @@ fn entidad(s: &str) -> Option<char> {
         }
     })
 }
-fn desescapar(s: &str) -> String {
+fn unescape(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     let mut r = s;
     while let Some(i) = r.find('&') {
         o.push_str(&r[..i]);
         r = &r[i..];
-        match r[1..].find(';').filter(|f| *f <= 10).and_then(|f| entidad(&r[1..1 + f]).map(|c| (c, f))) {
+        match r[1..].find(';').filter(|f| *f <= 10).and_then(|f| entity(&r[1..1 + f]).map(|c| (c, f))) {
             Some((c, f)) => {
                 o.push(c);
                 r = &r[f + 2..];
@@ -92,30 +92,30 @@ fn desescapar(s: &str) -> String {
     o
 }
 /// Value of an attribute of a tag already in lower case.
-fn atributo(tag: &str, nombre: &str) -> Option<String> {
+fn attribute(tag: &str, name: &str) -> Option<String> {
     let l = tag.to_ascii_lowercase();
-    let mut desde = 0;
-    while let Some(i) = l[desde..].find(nombre).map(|i| i + desde) {
-        desde = i + nombre.len();
-        let antes = l[..i].chars().last();
-        if !antes.is_some_and(char::is_whitespace) {
+    let mut from = 0;
+    while let Some(i) = l[from..].find(name).map(|i| i + from) {
+        from = i + name.len();
+        let before = l[..i].chars().last();
+        if !before.is_some_and(char::is_whitespace) {
             continue;
         }
-        let resto = l[desde..].trim_start();
-        let Some(resto) = resto.strip_prefix('=') else { continue };
-        let resto = resto.trim_start();
-        let k = tag.len() - resto.len();
+        let rest = l[from..].trim_start();
+        let Some(rest) = rest.strip_prefix('=') else { continue };
+        let rest = rest.trim_start();
+        let k = tag.len() - rest.len();
         let original = &tag[k..];
         let v = match original.chars().next() {
             Some(q @ ('"' | '\'')) => original[1..].split(q).next().unwrap_or(""),
             _ => original.split(|c: char| c.is_whitespace() || c == '>').next().unwrap_or(""),
         };
-        return Some(desescapar(v));
+        return Some(unescape(v));
     }
     None
 }
 
-pub fn leer(html: &str) -> Vec<BloqueHtml> {
+pub fn read(html: &str) -> Vec<HtmlBlock> {
     let html = &html[..html.len().min(MAX)];
     let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
     // What is between the fragment markers, if there are any.
@@ -123,57 +123,57 @@ pub fn leer(html: &str) -> Vec<BloqueHtml> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Lector { v: vec![], actual: vec![], pila: vec![Estilo::default()], titulo: None, listas: vec![], tabla: None, celda: None, salta: 0 };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], table: None, cell: None, skip: 0 };
     let mut r = html;
-    while !r.is_empty() && l.v.len() < MAX_BLOQUES {
+    while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
             r = c.find("-->").map_or("", |f| &c[f + 3..]);
             continue;
         }
         let Some(i) = r.find('<') else {
-            l.texto(r);
+            l.text(r);
             break;
         };
-        l.texto(&r[..i]);
+        l.text(&r[..i]);
         r = &r[i..];
         let Some(f) = r.find('>') else { break };
         let tag = &r[1..f];
         r = &r[f + 1..];
-        let cierra = tag.starts_with('/');
-        let nombre: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+        let closes = tag.starts_with('/');
+        let name: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
         // Scripts and styles are not read.
-        if !cierra && matches!(nombre.as_str(), "script" | "style" | "head" | "title") {
-            let fin = format!("</{nombre}");
-            r = r.to_ascii_lowercase().find(&fin).map_or("", |k| {
-                let resto = &r[k..];
-                resto.find('>').map_or("", |g| &resto[g + 1..])
+        if !closes && matches!(name.as_str(), "script" | "style" | "head" | "title") {
+            let end = format!("</{name}");
+            r = r.to_ascii_lowercase().find(&end).map_or("", |k| {
+                let rest = &r[k..];
+                rest.find('>').map_or("", |g| &rest[g + 1..])
             });
             continue;
         }
-        l.etiqueta(&nombre, tag, cierra);
+        l.on_tag(&name, tag, closes);
     }
-    l.cerrar_parrafo();
+    l.close_paragraph();
     l.v
 }
 
-struct Lector {
-    v: Vec<BloqueHtml>,
-    actual: Vec<TrozoHtml>,
-    pila: Vec<Estilo>,
-    titulo: Option<u8>,
+struct Reader {
+    v: Vec<HtmlBlock>,
+    current: Vec<HtmlRun>,
+    stack: Vec<Style>,
+    title: Option<u8>,
     /// Open lists: numbered or not.
-    listas: Vec<bool>,
-    tabla: Option<Vec<Vec<Vec<TrozoHtml>>>>,
-    celda: Option<Vec<TrozoHtml>>,
-    salta: usize,
+    lists: Vec<bool>,
+    table: Option<Vec<Vec<Vec<HtmlRun>>>>,
+    cell: Option<Vec<HtmlRun>>,
+    skip: usize,
 }
-impl Lector {
-    fn texto(&mut self, s: &str) {
-        if s.is_empty() || self.salta > 0 {
+impl Reader {
+    fn text(&mut self, s: &str) {
+        if s.is_empty() || self.skip > 0 {
             return;
         }
         // HTML whitespace counts as one space.
-        let t = desescapar(s);
+        let t = unescape(s);
         let mut x = String::with_capacity(t.len());
         for c in t.chars() {
             if c.is_whitespace() && c != '\u{a0}' {
@@ -184,73 +184,73 @@ impl Lector {
                 x.push(if c == '\u{a0}' { ' ' } else { c });
             }
         }
-        let destino = if self.celda.is_some() { self.celda.as_mut() } else { Some(&mut self.actual) };
-        let Some(d) = destino else { return };
-        if d.is_empty() || d.last().is_some_and(|t| t.texto.ends_with(['\n', ' '])) {
+        let target = if self.cell.is_some() { self.cell.as_mut() } else { Some(&mut self.current) };
+        let Some(d) = target else { return };
+        if d.is_empty() || d.last().is_some_and(|t| t.text.ends_with(['\n', ' '])) {
             x = x.trim_start().to_string();
         }
         if x.is_empty() {
             return;
         }
-        let e = self.pila.last().cloned().unwrap_or_default();
-        let nuevo = TrozoHtml { texto: x, negrita: e.negrita, cursiva: e.cursiva, subrayado: e.subrayado, tachado: e.tachado, enlace: e.enlace };
+        let e = self.stack.last().cloned().unwrap_or_default();
+        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link };
         match d.last_mut() {
-            Some(u) if TrozoHtml { texto: String::new(), ..u.clone() } == TrozoHtml { texto: String::new(), ..nuevo.clone() } => u.texto.push_str(&nuevo.texto),
-            _ => d.push(nuevo),
+            Some(u) if HtmlRun { text: String::new(), ..u.clone() } == HtmlRun { text: String::new(), ..new.clone() } => u.text.push_str(&new.text),
+            _ => d.push(new),
         }
     }
-    fn cerrar_parrafo(&mut self) {
-        if let Some(u) = self.actual.last_mut() {
-            let t = u.texto.trim_end().to_string();
-            u.texto = t;
+    fn close_paragraph(&mut self) {
+        if let Some(u) = self.current.last_mut() {
+            let t = u.text.trim_end().to_string();
+            u.text = t;
         }
-        self.actual.retain(|t| !t.texto.is_empty());
-        if self.actual.is_empty() {
+        self.current.retain(|t| !t.text.is_empty());
+        if self.current.is_empty() {
             return;
         }
-        let trozos = std::mem::take(&mut self.actual);
-        self.v.push(BloqueHtml::Parrafo { titulo: self.titulo, lista: self.listas.last().copied().filter(|_| self.titulo.is_none()), trozos });
+        let chunks = std::mem::take(&mut self.current);
+        self.v.push(HtmlBlock::Paragraph { title: self.title, list: self.lists.last().copied().filter(|_| self.title.is_none()), chunks });
     }
-    fn etiqueta(&mut self, n: &str, tag: &str, cierra: bool) {
-        let bloque = matches!(n, "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "pre" | "section" | "article" | "header" | "footer" | "ul" | "ol" | "table" | "tr");
-        if bloque && self.celda.is_none() {
-            self.cerrar_parrafo();
+    fn on_tag(&mut self, n: &str, tag: &str, closes: bool) {
+        let block = matches!(n, "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "pre" | "section" | "article" | "header" | "footer" | "ul" | "ol" | "table" | "tr");
+        if block && self.cell.is_none() {
+            self.close_paragraph();
         }
         match n {
             "br" => {
-                let d = if self.celda.is_some() { self.celda.as_mut() } else { None };
+                let d = if self.cell.is_some() { self.cell.as_mut() } else { None };
                 match d {
-                    Some(c) => c.push(TrozoHtml { texto: " ".into(), ..Default::default() }),
-                    None => self.cerrar_parrafo(),
+                    Some(c) => c.push(HtmlRun { text: " ".into(), ..Default::default() }),
+                    None => self.close_paragraph(),
                 }
                 return;
             }
             "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
-                self.titulo = (!cierra).then(|| n[1..].parse::<u8>().unwrap_or(1).saturating_sub(1).min(2));
+                self.title = (!closes).then(|| n[1..].parse::<u8>().unwrap_or(1).saturating_sub(1).min(2));
                 return;
             }
             "ul" | "ol" => {
-                if cierra {
-                    self.listas.pop();
-                } else if self.listas.len() < 10 {
-                    self.listas.push(n == "ol");
+                if closes {
+                    self.lists.pop();
+                } else if self.lists.len() < 10 {
+                    self.lists.push(n == "ol");
                 }
                 return;
             }
             "table" => {
-                if cierra {
-                    if let Some(t) = self.tabla.take().filter(|t| !t.is_empty()) {
-                        self.v.push(BloqueHtml::Tabla(t));
+                if closes {
+                    if let Some(t) = self.table.take().filter(|t| !t.is_empty()) {
+                        self.v.push(HtmlBlock::Table(t));
                     }
-                } else if self.tabla.is_none() {
-                    self.tabla = Some(vec![]);
+                } else if self.table.is_none() {
+                    self.table = Some(vec![]);
                 } else {
                     // Tables inside tables: their text goes to the cell.
                 }
                 return;
             }
             "tr" => {
-                if let (false, Some(t)) = (cierra, self.tabla.as_mut()) {
+                if let (false, Some(t)) = (closes, self.table.as_mut()) {
                     if t.len() < 1000 {
                         t.push(vec![]);
                     }
@@ -258,21 +258,21 @@ impl Lector {
                 return;
             }
             "td" | "th" => {
-                if cierra {
-                    let c = self.celda.take().unwrap_or_default();
-                    if let Some(f) = self.tabla.as_mut().and_then(|t| t.last_mut()).filter(|f| f.len() < 64) {
+                if closes {
+                    let c = self.cell.take().unwrap_or_default();
+                    if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()).filter(|f| f.len() < 64) {
                         f.push(c);
                     }
-                    self.pila.truncate(1);
-                } else if self.tabla.is_some() {
-                    if self.tabla.as_ref().is_some_and(|t| t.is_empty()) {
-                        self.tabla.as_mut().map(|t| t.push(vec![]));
+                    self.stack.truncate(1);
+                } else if self.table.is_some() {
+                    if self.table.as_ref().is_some_and(|t| t.is_empty()) {
+                        self.table.as_mut().map(|t| t.push(vec![]));
                     }
-                    self.celda = Some(vec![]);
+                    self.cell = Some(vec![]);
                     if n == "th" {
-                        let mut e = self.pila.last().cloned().unwrap_or_default();
-                        e.negrita = true;
-                        self.pila.push(e);
+                        let mut e = self.stack.last().cloned().unwrap_or_default();
+                        e.bold = true;
+                        self.stack.push(e);
                     }
                 }
                 return;
@@ -280,75 +280,75 @@ impl Lector {
             "img" | "hr" | "meta" | "link" | "input" => return,
             _ => {}
         }
-        if bloque {
+        if block {
             return;
         }
-        if cierra {
-            if self.pila.len() > 1 {
-                self.pila.pop();
+        if closes {
+            if self.stack.len() > 1 {
+                self.stack.pop();
             }
             return;
         }
         // Format tags and `span` with a style.
-        let mut e = self.pila.last().cloned().unwrap_or_default();
+        let mut e = self.stack.last().cloned().unwrap_or_default();
         match n {
-            "b" | "strong" => e.negrita = true,
-            "i" | "em" | "cite" | "var" => e.cursiva = true,
-            "u" | "ins" => e.subrayado = true,
-            "s" | "strike" | "del" => e.tachado = true,
-            "a" => e.enlace = atributo(tag, "href").filter(|h| crate::edicion::destino_valido(h).is_some()),
+            "b" | "strong" => e.bold = true,
+            "i" | "em" | "cite" | "var" => e.italic = true,
+            "u" | "ins" => e.underline = true,
+            "s" | "strike" | "del" => e.strike = true,
+            "a" => e.link = attribute(tag, "href").filter(|h| crate::edit::is_valid_target(h).is_some()),
             _ => {}
         }
-        if let Some(st) = atributo(tag, "style") {
+        if let Some(st) = attribute(tag, "style") {
             let st = st.to_lowercase().replace(' ', "");
             if st.contains("font-weight:bold") || st.contains("font-weight:700") || st.contains("font-weight:600") || st.contains("font-weight:800") {
-                e.negrita = true;
+                e.bold = true;
             }
             if st.contains("font-weight:normal") || st.contains("font-weight:400") {
-                e.negrita = false;
+                e.bold = false;
             }
             if st.contains("font-style:italic") {
-                e.cursiva = true;
+                e.italic = true;
             }
             if st.contains("text-decoration:underline") || st.contains("text-decoration-line:underline") {
-                e.subrayado = true;
+                e.underline = true;
             }
             if st.contains("line-through") {
-                e.tachado = true;
+                e.strike = true;
             }
         }
         // What is not closed (or closed badly) must not grow without limit.
-        if self.pila.len() < 200 {
-            self.pila.push(e);
+        if self.stack.len() < 200 {
+            self.stack.push(e);
         }
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn lee_formato_titulos_listas_y_tablas() {
+    fn reads_format_headings_lists_and_tables() {
         let h = "<html><head><style>p{}</style></head><body><!--StartFragment--><h1>Título</h1><p>Hola <b>negrita</b> y <span style=\"font-style: italic\">cursiva</span> &amp; <a href=\"https://x.es\">enlace</a><a href=\"javascript:x\">malo</a></p>\
                  <ul><li>uno</li><li>dos</li></ul><ol><li>tres</li></ol><table><tr><th>A</th><td>B</td></tr><tr><td>C</td><td>D &lt;</td></tr></table><p>fin<br>línea</p><script>alert(1)</script><!--EndFragment--></body></html>";
-        let v = leer(h);
+        let v = read(h);
         assert_eq!(v.len(), 8, "{v:#?}");
-        assert!(matches!(&v[0], BloqueHtml::Parrafo { titulo: Some(0), .. }));
-        let BloqueHtml::Parrafo { trozos, .. } = &v[1] else { panic!() };
-        let t: Vec<(&str, bool, bool, Option<&str>)> = trozos.iter().map(|t| (t.texto.as_str(), t.negrita, t.cursiva, t.enlace.as_deref())).collect();
+        assert!(matches!(&v[0], HtmlBlock::Paragraph { title: Some(0), .. }));
+        let HtmlBlock::Paragraph { chunks, .. } = &v[1] else { panic!() };
+        let t: Vec<(&str, bool, bool, Option<&str>)> = chunks.iter().map(|t| (t.text.as_str(), t.bold, t.italic, t.link.as_deref())).collect();
         assert_eq!(t, [("Hola ", false, false, None), ("negrita", true, false, None), (" y ", false, false, None), ("cursiva", false, true, None), (" & ", false, false, None), ("enlace", false, false, Some("https://x.es")), ("malo", false, false, None)]);
-        assert!(matches!(&v[2], BloqueHtml::Parrafo { lista: Some(false), .. }));
-        assert!(matches!(&v[4], BloqueHtml::Parrafo { lista: Some(true), .. }));
-        let BloqueHtml::Tabla(t) = &v[5] else { panic!() };
+        assert!(matches!(&v[2], HtmlBlock::Paragraph { list: Some(false), .. }));
+        assert!(matches!(&v[4], HtmlBlock::Paragraph { list: Some(true), .. }));
+        let HtmlBlock::Table(t) = &v[5] else { panic!() };
         assert_eq!(t.len(), 2);
-        assert!(t[0][0][0].negrita && t[1][1][0].texto == "D <");
-        assert!(matches!(&v[6], BloqueHtml::Parrafo { trozos, .. } if trozos[0].texto == "fin"));
-        assert!(matches!(&v[7], BloqueHtml::Parrafo { trozos, .. } if trozos[0].texto == "línea"));
+        assert!(t[0][0][0].bold && t[1][1][0].text == "D <");
+        assert!(matches!(&v[6], HtmlBlock::Paragraph { chunks, .. } if chunks[0].text == "fin"));
+        assert!(matches!(&v[7], HtmlBlock::Paragraph { chunks, .. } if chunks[0].text == "línea"));
     }
     #[test]
-    fn entradas_rotas_no_fallan() {
+    fn broken_input_does_not_fail() {
         for h in ["<", "<b", "&#xFFFFFFFF;", "&#0;<p>a", "<table><td>x", "</b></b></i><p>", &"<b>".repeat(10_000), "<a href=>x</a>", "<p style=>x", "ñ<p>á&"] {
-            let _ = leer(h);
+            let _ = read(h);
         }
     }
 }

@@ -1,5 +1,5 @@
 //! Writer for OLE compound files ([MS-CFB], version 3, 512-byte sectors): the container of an
-//! encrypted OOXML package. Reading uses `binario::cfb`.
+//! encrypted OOXML package. Reading uses `binary::cfb`.
 //!
 //! Layout: FAT and DIFAT sectors first, then the mini FAT, the directory, the mini stream and
 //! the large streams, each one contiguous. Streams under 4096 bytes go to the mini stream, as
@@ -135,7 +135,7 @@ pub fn write(root: &[Node]) -> Vec<u8> {
 
     let mut out = vec![0u8; SECTOR];
     let h = &mut out;
-    h[..8].copy_from_slice(&binario::FIRMA);
+    h[..8].copy_from_slice(&binary::CFB_MAGIC);
     let put16 = |h: &mut Vec<u8>, i: usize, v: u16| h[i..i + 2].copy_from_slice(&v.to_le_bytes());
     let put32 = |h: &mut Vec<u8>, i: usize, v: u32| h[i..i + 4].copy_from_slice(&v.to_le_bytes());
     put16(h, 24, 0x3E);
@@ -206,7 +206,7 @@ pub fn write(root: &[Node]) -> Vec<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use binario::cfb::Cfb;
+    use binary::cfb::Cfb;
 
     #[test]
     fn written_files_read_back() {
@@ -219,14 +219,14 @@ mod tests {
             Node::Stream("Empty", b""),
         ]);
         assert_eq!(f.len() % 512, 0);
-        let c = Cfb::abrir(&f).unwrap();
-        assert_eq!(&c.flujo("EncryptionInfo").unwrap()[..], &small[..]);
-        assert_eq!(&c.flujo("EncryptedPackage").unwrap()[..], &big[..]);
-        assert_eq!(c.flujo("Empty").unwrap().len(), 0);
-        let ds = c.buscar("\u{6}DataSpaces").unwrap();
-        assert_eq!(&c.leer(c.buscar_en(ds, "Version").unwrap()).unwrap()[..], b"v1");
-        let ti = c.buscar_en(ds, "TransformInfo").unwrap();
-        assert_eq!(c.leer(c.buscar_en(ti, "\u{6}Primary").unwrap()).unwrap().len(), 200);
+        let c = Cfb::open(&f).unwrap();
+        assert_eq!(&c.stream("EncryptionInfo").unwrap()[..], &small[..]);
+        assert_eq!(&c.stream("EncryptedPackage").unwrap()[..], &big[..]);
+        assert_eq!(c.stream("Empty").unwrap().len(), 0);
+        let ds = c.find("\u{6}DataSpaces").unwrap();
+        assert_eq!(&c.read(c.find_in(ds, "Version").unwrap()).unwrap()[..], b"v1");
+        let ti = c.find_in(ds, "TransformInfo").unwrap();
+        assert_eq!(c.read(c.find_in(ti, "\u{6}Primary").unwrap()).unwrap().len(), 200);
     }
 
     #[test]
@@ -234,8 +234,8 @@ mod tests {
         // More than 109 FAT sectors: about 7 MB.
         let big = vec![0x5Au8; 8 << 20];
         let f = write(&[Node::Stream("EncryptedPackage", &big), Node::Stream("EncryptionInfo", b"x")]);
-        let c = Cfb::abrir(&f).unwrap();
-        assert!(c.flujo("EncryptedPackage").unwrap()[..] == big[..]);
-        assert_eq!(&c.flujo("EncryptionInfo").unwrap()[..], b"x");
+        let c = Cfb::open(&f).unwrap();
+        assert!(c.stream("EncryptedPackage").unwrap()[..] == big[..]);
+        assert_eq!(&c.stream("EncryptionInfo").unwrap()[..], b"x");
     }
 }

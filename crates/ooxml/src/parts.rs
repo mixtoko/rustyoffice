@@ -1,42 +1,42 @@
 //! Adding and changing parts of a package.
-use crate::arbol::{Arbol, Hijo};
-use crate::{Error, Paquete};
+use crate::tree::{Tree, Child};
+use crate::{Error, Package};
 use std::collections::BTreeSet;
 
-pub fn editar<T>(q: &mut Paquete, parte: &str, f: impl FnOnce(&mut Arbol) -> Result<T, Error>) -> Result<T, Error> {
-    let mut a = Arbol::leer(&q.parte(parte)?)?;
+pub fn edit<T>(q: &mut Package, part: &str, f: impl FnOnce(&mut Tree) -> Result<T, Error>) -> Result<T, Error> {
+    let mut a = Tree::read(&q.part(part)?)?;
     let r = f(&mut a)?;
-    q.poner(parte, a.escribir());
+    q.set(part, a.write());
     Ok(r)
 }
-pub fn rels_de(parte: &str) -> String {
-    let (d, n) = parte.rsplit_once('/').unwrap_or(("", parte));
+pub fn rels_path(part: &str) -> String {
+    let (d, n) = part.rsplit_once('/').unwrap_or(("", part));
     if d.is_empty() { format!("_rels/{n}.rels") } else { format!("{d}/_rels/{n}.rels") }
 }
 /// New part, with its content type and its relationship. Returns the relationship id.
-pub fn anadir_parte(q: &mut Paquete, desde: &str, parte: &str, b: Vec<u8>, tipo: &str, contenido: &str) -> Result<String, Error> {
-    q.poner(parte, b);
-    editar(q, "[Content_Types].xml", |a| {
-        let pre = a.raiz.prefijo().to_string();
-        let mut e = a.nuevo(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
-        e.poner_atr("PartName", &format!("/{parte}"));
-        e.poner_atr("ContentType", contenido);
-        a.raiz.hijos.push(Hijo::E(e));
+pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str, content: &str) -> Result<String, Error> {
+    q.set(part, b);
+    edit(q, "[Content_Types].xml", |a| {
+        let pre = a.root.prefix().to_string();
+        let mut e = a.new(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
+        e.set_attr("PartName", &format!("/{part}"));
+        e.set_attr("ContentType", content);
+        a.root.children.push(Child::E(e));
         Ok(())
     })?;
-    let r = rels_de(desde);
-    if !q.existe(&r) {
-        q.poner(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
+    let r = rels_path(from);
+    if !q.exists(&r) {
+        q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
     }
-    editar(q, &r, |a| {
-        let usados: BTreeSet<String> = a.raiz.elems().filter_map(|e| e.atr("Id")).collect();
-        let id = (1..).map(|i| format!("rId{i}")).find(|i| !usados.contains(i)).unwrap_or_default();
-        let pre = a.raiz.prefijo().to_string();
-        let mut e = a.nuevo(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
-        e.poner_atr("Id", &id);
-        e.poner_atr("Type", &format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{tipo}"));
-        e.poner_atr("Target", &format!("/{parte}"));
-        a.raiz.hijos.push(Hijo::E(e));
+    edit(q, &r, |a| {
+        let used: BTreeSet<String> = a.root.elems().filter_map(|e| e.attr("Id")).collect();
+        let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
+        let pre = a.root.prefix().to_string();
+        let mut e = a.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
+        e.set_attr("Id", &id);
+        e.set_attr("Type", &format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{kind}"));
+        e.set_attr("Target", &format!("/{part}"));
+        a.root.children.push(Child::E(e));
         Ok(id)
     })
 }

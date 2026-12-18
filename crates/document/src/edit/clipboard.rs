@@ -1,153 +1,153 @@
 //! Paste HTML from other applications and copy the selection as HTML.
 use super::*;
-use crate::html::{BloqueHtml, TrozoHtml};
+use crate::html::{HtmlBlock, HtmlRun};
 
 impl Editor {
     /// Heading style of the document for a level (0 is Heading 1), creating it if there is none.
-    fn estilo_titulo(&mut self, n: u8) -> Option<String> {
-        let nombre = format!("heading {}", n + 1);
-        let estilos = self.parte_de("styles").and_then(|p| self.q.xml(&p).ok());
-        if let Some(e) = &estilos {
-            let id = e.todos("style").find(|s| {
-                s.atr("type") == Some("paragraph") && (s.hijo("name").and_then(|x| x.atr("val")).is_some_and(|v| v.eq_ignore_ascii_case(&nombre)) || s.hijo("pPr").and_then(|p| p.hijo("outlineLvl")).and_then(|o| o.num::<u8>("val")) == Some(n))
+    fn heading_style(&mut self, n: u8) -> Option<String> {
+        let name = format!("heading {}", n + 1);
+        let styles = self.part_of("styles").and_then(|p| self.q.xml(&p).ok());
+        if let Some(e) = &styles {
+            let id = e.all_items("style").find(|s| {
+                s.attr("type") == Some("paragraph") && (s.child("name").and_then(|x| x.attr("val")).is_some_and(|v| v.eq_ignore_ascii_case(&name)) || s.child("pPr").and_then(|p| p.child("outlineLvl")).and_then(|o| o.num::<u8>("val")) == Some(n))
             });
-            if let Some(id) = id.and_then(|s| s.atr("styleId")) {
+            if let Some(id) = id.and_then(|s| s.attr("styleId")) {
                 return Some(id.to_string());
             }
         }
-        self.estilo_id(&format!("+{nombre}")).ok()
+        self.style_id(&format!("+{name}")).ok()
     }
-    fn tiradas_html(&mut self, v: &[TrozoHtml], base: Option<&Elem>) -> R<Vec<Hijo>> {
-        let mut o: Vec<Hijo> = vec![];
-        let mut enlace: Option<(String, Elem)> = None;
+    fn html_runs(&mut self, v: &[HtmlRun], base: Option<&Elem>) -> R<Vec<Child>> {
+        let mut o: Vec<Child> = vec![];
+        let mut link: Option<(String, Elem)> = None;
         for t in v {
-            let mut r = self.tirada(&t.texto.replace('\n', " "), base);
+            let mut r = self.run(&t.text.replace('\n', " "), base);
             let mut f = vec![];
-            for (si, x) in [(t.negrita, FormatoC::Negrita(true)), (t.cursiva, FormatoC::Cursiva(true)), (t.subrayado, FormatoC::Subrayado(true)), (t.tachado, FormatoC::Tachado(true))] {
-                if si {
+            for (on, x) in [(t.bold, CharFormat::Bold(true)), (t.italic, CharFormat::Italic(true)), (t.underline, CharFormat::Underline(true)), (t.strike, CharFormat::Strike(true))] {
+                if on {
                     f.push(x);
                 }
             }
-            if t.enlace.is_some() {
-                f.extend([FormatoC::Color(Some(0x0563C1)), FormatoC::Subrayado(true)]);
+            if t.link.is_some() {
+                f.extend([CharFormat::Color(Some(0x0563C1)), CharFormat::Underline(true)]);
             }
             if !f.is_empty() {
-                self.formatear_tirada(&mut r, &f);
+                self.format_run(&mut r, &f);
             }
-            if enlace.as_ref().map(|e| &e.0) != t.enlace.as_ref() {
-                if let Some((_, h)) = enlace.take() {
-                    o.push(Hijo::E(h));
+            if link.as_ref().map(|e| &e.0) != t.link.as_ref() {
+                if let Some((_, h)) = link.take() {
+                    o.push(Child::E(h));
                 }
-                if let Some(d) = &t.enlace {
-                    enlace = Some((d.clone(), self.elem_enlace_pub(d)?));
+                if let Some(d) = &t.link {
+                    link = Some((d.clone(), self.link_elem_pub(d)?));
                 }
             }
-            match &mut enlace {
-                Some((_, h)) => h.hijos.push(Hijo::E(r)),
-                None => o.push(Hijo::E(r)),
+            match &mut link {
+                Some((_, h)) => h.children.push(Child::E(r)),
+                None => o.push(Child::E(r)),
             }
         }
-        if let Some((_, h)) = enlace {
-            o.push(Hijo::E(h));
+        if let Some((_, h)) = link {
+            o.push(Child::E(h));
         }
         Ok(o)
     }
     /// Pastes HTML with its format: paragraphs, headings, lists and simple tables.
-    pub fn pegar_html(&mut self, sel: Seleccion, html: &str) -> R<Seleccion> {
-        let v = crate::html::leer(html);
+    pub fn paste_html(&mut self, sel: Selection, html: &str) -> R<Selection> {
+        let v = crate::html::read(html);
         if v.is_empty() {
             return Err("no hay nada que pegar".into());
         }
-        let (a, _) = self.ordenada(sel);
+        let (a, _) = self.normalized(sel);
         let base = {
-            let f = self.fuentes(a.p);
-            self.raiz(a.p).buscar(a.p).and_then(|p| formato_en(p, &f, a.i))
+            let f = self.fonts(a.p);
+            self.root(a.p).find(a.p).and_then(|p| format_at(p, &f, a.i))
         };
         // No bold or anything else coming from the place: the HTML sets that.
         let base = base.map(|mut b| {
-            b.hijos.retain(|h| !matches!(h, Hijo::E(x) if matches!(x.local(), "b" | "bCs" | "i" | "iCs" | "u" | "strike" | "dstrike" | "color" | "highlight" | "shd" | "rStyle" | "vertAlign")));
+            b.children.retain(|h| !matches!(h, Child::E(x) if matches!(x.local(), "b" | "bCs" | "i" | "iCs" | "u" | "strike" | "dstrike" | "color" | "highlight" | "shd" | "rStyle" | "vertAlign")));
             b
         });
-        let mut titulos: [Option<String>; 3] = Default::default();
-        let mut listas: [Option<i64>; 2] = [None, None];
+        let mut titles: [Option<String>; 3] = Default::default();
+        let mut lists: [Option<i64>; 2] = [None, None];
         let mut elems = vec![];
         for b in &v {
             match b {
-                BloqueHtml::Parrafo { titulo, lista, trozos } => {
+                HtmlBlock::Paragraph { title, list, chunks } => {
                     let mut p = self.e("p", &[]);
                     let mut q = self.e("pPr", &[]);
-                    if let Some(n) = titulo {
+                    if let Some(n) = title {
                         let k = *n.min(&2) as usize;
-                        if titulos[k].is_none() {
-                            titulos[k] = self.estilo_titulo(k as u8);
+                        if titles[k].is_none() {
+                            titles[k] = self.heading_style(k as u8);
                         }
-                        if let Some(id) = &titulos[k] {
+                        if let Some(id) = &titles[k] {
                             let s = self.e("pStyle", &[("val", id)]);
-                            q.hijos.push(Hijo::E(s));
+                            q.children.push(Child::E(s));
                         }
                     }
-                    if let Some(num) = lista {
+                    if let Some(num) = list {
                         let k = *num as usize;
-                        if listas[k].is_none() {
-                            listas[k] = self.lista(*num, None).ok();
+                        if lists[k].is_none() {
+                            lists[k] = self.list(*num, None).ok();
                         }
-                        if let Some(n) = listas[k] {
+                        if let Some(n) = lists[k] {
                             let x = self.xml(&format!("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr>"));
-                            insertar(&mut q, x, ORDEN_P);
+                            insert(&mut q, x, PPR_ORDER);
                         }
                     }
-                    p.hijos.push(Hijo::E(q));
-                    let r = self.tiradas_html(trozos, if titulo.is_some() { None } else { base.as_ref() })?;
-                    p.hijos.extend(r);
+                    p.children.push(Child::E(q));
+                    let r = self.html_runs(chunks, if title.is_some() { None } else { base.as_ref() })?;
+                    p.children.extend(r);
                     elems.push(p);
                 }
-                BloqueHtml::Tabla(filas) => {
-                    let cols = filas.iter().map(|f| f.len()).max().unwrap_or(1).clamp(1, 64);
-                    let ancho = self.doc.secciones.first().map_or(451., |s| s.ancho - s.margen[1] - s.margen[3]).max(72.);
-                    let w = (ancho * 20. / cols as f32) as i32;
-                    let lados: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
+                HtmlBlock::Table(rows) => {
+                    let cols = rows.iter().map(|f| f.len()).max().unwrap_or(1).clamp(1, 64);
+                    let width = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(72.);
+                    let w = (width * 20. / cols as f32) as i32;
+                    let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
                     let mut t = self.xml(&format!(
-                        "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{lados}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
+                        "<w:tbl><w:tblPr><w:tblW w:w=\"5000\" w:type=\"pct\"/><w:tblBorders>{sides}</w:tblBorders><w:tblLayout w:type=\"fixed\"/></w:tblPr><w:tblGrid>{}</w:tblGrid></w:tbl>",
                         format!("<w:gridCol w:w=\"{w}\"/>").repeat(cols)
                     ));
-                    for f in filas {
+                    for f in rows {
                         let mut tr = self.e("tr", &[]);
                         for k in 0..cols {
                             let mut tc = self.xml(&format!("<w:tc><w:tcPr><w:tcW w:w=\"{w}\" w:type=\"dxa\"/></w:tcPr><w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/></w:pPr></w:p></w:tc>"));
                             if let Some(c) = f.get(k) {
-                                let r = self.tiradas_html(c, base.as_ref())?;
-                                if let Some(p) = tc.elems_mut().find(|x| x.es("p")) {
-                                    p.hijos.extend(r);
+                                let r = self.html_runs(c, base.as_ref())?;
+                                if let Some(p) = tc.elems_mut().find(|x| x.is("p")) {
+                                    p.children.extend(r);
                                 }
                             }
-                            tr.hijos.push(Hijo::E(tc));
+                            tr.children.push(Child::E(tc));
                         }
-                        t.hijos.push(Hijo::E(tr));
+                        t.children.push(Child::E(tr));
                     }
                     elems.push(t);
                 }
             }
         }
         // It is pasted between paragraphs: before and after a table one is needed.
-        if elems.first().is_some_and(|e| e.es("tbl")) {
+        if elems.first().is_some_and(|e| e.is("tbl")) {
             let p = self.e("p", &[]);
             elems.insert(0, p);
         }
-        if elems.last().is_some_and(|e| e.es("tbl")) {
+        if elems.last().is_some_and(|e| e.is("tbl")) {
             let p = self.e("p", &[]);
             elems.push(p);
         }
-        self.pegar(sel, &Recorte(elems))
+        self.paste(sel, &Clip(elems))
     }
     /// The selection as HTML, to paste it with format in other applications.
-    pub fn html_de(&self, sel: Seleccion) -> String {
-        let (a, b) = self.ordenada(sel);
+    pub fn html_of(&self, sel: Selection) -> String {
+        let (a, b) = self.normalized(sel);
         let mut o = String::new();
-        for p in self.abarca((a, b)) {
-            let Some(par) = self.parrafo(p) else { continue };
+        for p in self.spans((a, b)) {
+            let Some(para) = self.paragraph(p) else { continue };
             let (d, h) = (if p == a.p { a.i as usize } else { 0 }, if p == b.p { b.i as usize } else { usize::MAX });
-            let x = crate::exportar::parrafo_html(par, d, h);
-            let et = match par.prop.esquema {
+            let x = crate::export::paragraph_html(para, d, h);
+            let et = match para.prop.outline {
                 Some(n) if n < 6 && (a.p != b.p) => format!("h{}", n + 1),
                 _ => "p".into(),
             };

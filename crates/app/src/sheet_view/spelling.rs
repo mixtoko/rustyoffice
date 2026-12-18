@@ -1,195 +1,195 @@
 //! Spelling in RustyCalc: only the text cells that are drawn, each distinct text checked
 //! once and remembered. A frame spends at most a few milliseconds on new texts; what
 //! does not fit is checked in the next frame, so scrolling never waits for it.
-use crate::texto::{Linea, Tramo};
-use crate::vista_word::ortografia::{idioma_defecto, ondulada, Compartido, Veredicto};
-use dibujo::Orden;
+use crate::text::{Line, Run};
+use crate::word_view::spelling::{default_lang, wavy, SharedStr, Verdict};
+use render::Command;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hash, Hasher};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-type Mezcla = BuildHasherDefault<::ortografia::Rapido>;
+type FastBuildHasher = BuildHasherDefault<::spellcheck::FastHasher>;
 /// Misspelled words of a text, as byte ranges.
-pub type Marcas = Arc<[(u32, u32)]>;
+pub type Marks = Arc<[(u32, u32)]>;
 /// Longest cell text that is checked as you look at it (F7 checks them all).
-const MAX_TEXTO: usize = 4000;
-const PRESUPUESTO: Duration = Duration::from_millis(4);
+const MAX_TEXT: usize = 4000;
+const BUDGET: Duration = Duration::from_millis(4);
 
 /// Underlined word in the last frame: its box on screen, cell and bytes.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Visto {
-    pub caja: [f32; 4],
-    pub fila: u32,
+pub struct SeenWord {
+    pub bbox: [f32; 4],
+    pub row: u32,
     pub col: u32,
     pub a: u32,
     pub b: u32,
 }
 
 #[derive(Default)]
-pub struct ErratasHoja {
+pub struct SheetMisspellings {
     /// The application's checker; without it nothing is checked.
-    pub rev: Option<Compartido>,
+    pub rev: Option<SharedStr>,
     /// Language chosen for the workbook; by default, the app's default.
-    pub idioma: Option<String>,
-    memo: RefCell<HashMap<u64, Marcas, Mezcla>>,
+    pub lang: Option<String>,
+    memo: RefCell<HashMap<u64, Marks, FastBuildHasher>>,
     /// Verdict of each word seen (true: unknown), so a new text only checks new words.
-    palabras: RefCell<HashMap<u64, bool, Mezcla>>,
+    words: RefCell<HashMap<u64, bool, FastBuildHasher>>,
     version: Cell<u64>,
     /// Checking on in this frame (read once per frame).
-    activa: Cell<bool>,
-    inicio: Cell<Option<Instant>>,
-    falta: Cell<bool>,
-    pub vistos: RefCell<Vec<Visto>>,
+    active: Cell<bool>,
+    start: Cell<Option<Instant>>,
+    is_missing: Cell<bool>,
+    pub seen: RefCell<Vec<SeenWord>>,
 }
 
-fn huella(s: &str) -> u64 {
-    let mut h = ::ortografia::Rapido::default();
+fn fingerprint(s: &str) -> u64 {
+    let mut h = ::spellcheck::FastHasher::default();
     s.hash(&mut h);
     h.finish()
 }
 
-impl ErratasHoja {
-    pub fn codigo(&self) -> String {
-        self.idioma.clone().unwrap_or_else(|| idioma_defecto().to_string())
+impl SheetMisspellings {
+    pub fn code(&self) -> String {
+        self.lang.clone().unwrap_or_else(|| default_lang().to_string())
     }
     /// Before a frame: notices dictionaries that arrived and words ignored or added.
-    pub fn empezar(&self) {
-        self.inicio.set(None);
-        self.falta.set(false);
-        self.vistos.borrow_mut().clear();
+    pub fn start(&self) {
+        self.start.set(None);
+        self.is_missing.set(false);
+        self.seen.borrow_mut().clear();
         let Some(r) = &self.rev else {
-            self.activa.set(false);
+            self.active.set(false);
             return;
         };
         let Ok(mut r) = r.lock() else { return };
-        r.recoger();
-        self.activa.set(r.activa);
-        self.al_dia(r.version);
+        r.collect();
+        self.active.set(r.active);
+        self.sync_version(r.version);
     }
     /// Words ignored or added, or checking turned on or off: forget what was seen.
-    fn al_dia(&self, version: u64) {
+    fn sync_version(&self, version: u64) {
         if version != self.version.get() {
             self.version.set(version);
-            self.olvidar();
+            self.forget();
         }
     }
     /// Some text was left for the next frame.
-    pub fn falta(&self) -> bool {
-        self.falta.get()
+    pub fn is_missing(&self) -> bool {
+        self.is_missing.get()
     }
-    pub fn olvidar(&self) {
+    pub fn forget(&self) {
         self.memo.borrow_mut().clear();
-        self.palabras.borrow_mut().clear();
+        self.words.borrow_mut().clear();
     }
     /// Misspelled words of a cell's text, if it was checked already or there is time.
-    pub fn marcas(&self, s: &str) -> Option<Marcas> {
-        if !self.activa.get() || s.len() > MAX_TEXTO || !s.chars().any(char::is_alphabetic) {
+    pub fn marks(&self, s: &str) -> Option<Marks> {
+        if !self.active.get() || s.len() > MAX_TEXT || !s.chars().any(char::is_alphabetic) {
             return None;
         }
-        let h = huella(s);
+        let h = fingerprint(s);
         if let Some(m) = self.memo.borrow().get(&h) {
             return (!m.is_empty()).then(|| m.clone());
         }
-        let t0 = match self.inicio.get() {
+        let t0 = match self.start.get() {
             Some(t) => t,
             None => {
                 let t = Instant::now();
-                self.inicio.set(Some(t));
+                self.start.set(Some(t));
                 t
             }
         };
-        if t0.elapsed() > PRESUPUESTO {
-            self.falta.set(true);
+        if t0.elapsed() > BUDGET {
+            self.is_missing.set(true);
             return None;
         }
-        let (m, completa) = self.revisar(s)?;
+        let (m, full) = self.check(s)?;
         let mut memo = self.memo.borrow_mut();
         if memo.len() > 100_000 {
             memo.clear();
         }
         // A dictionary still loading: try again when it arrives.
-        if completa {
+        if full {
             memo.insert(h, m.clone());
         }
         (!m.is_empty()).then_some(m)
     }
     /// Checks a text now, whatever the time. False if a dictionary is still loading.
-    pub fn revisar(&self, s: &str) -> Option<(Marcas, bool)> {
+    pub fn check(&self, s: &str) -> Option<(Marks, bool)> {
         let rev = self.rev.as_ref()?;
         let mut r = rev.lock().ok()?;
-        self.al_dia(r.version);
-        let defecto;
-        let codigo = match &self.idioma {
+        self.sync_version(r.version);
+        let default;
+        let code = match &self.lang {
             Some(s) => s.as_str(),
             None => {
-                defecto = idioma_defecto();
-                &*defecto
+                default = default_lang();
+                &*default
             }
         };
-        let mut vistas = self.palabras.borrow_mut();
-        if vistas.len() > 200_000 {
-            vistas.clear();
+        let mut views = self.words.borrow_mut();
+        if views.len() > 200_000 {
+            views.clear();
         }
         let mut v = vec![];
-        let mut completa = true;
-        for (a, b) in ::ortografia::palabras(s) {
+        let mut full = true;
+        for (a, b) in ::spellcheck::words(s) {
             let w = &s[a..b];
-            let h = huella(w);
-            let mal = match vistas.get(&h) {
+            let h = fingerprint(w);
+            let bad = match views.get(&h) {
                 Some(&m) => m,
-                None => match r.mirar(codigo, w) {
-                    Veredicto::Espera => {
-                        completa = false;
+                None => match r.inspect(code, w) {
+                    Verdict::Pending => {
+                        full = false;
                         false
                     }
-                    x => *vistas.entry(h).or_insert(x == Veredicto::Mal),
+                    x => *views.entry(h).or_insert(x == Verdict::Wrong),
                 },
             };
-            if mal {
+            if bad {
                 v.push((a as u32, b as u32));
             }
         }
-        Some((v.into(), completa))
+        Some((v.into(), full))
     }
 }
 
-/// Underlines the misspelled words of a cell drawn as `ls` (lines of `tramos`, whose texts
+/// Underlines the misspelled words of a cell drawn as `ls` (lines of `runs`, whose texts
 /// joined are the cell's text). `x0` and `bases` are where each line was drawn.
 #[allow(clippy::too_many_arguments)]
-pub fn subrayar(er: &ErratasHoja, m: &Marcas, ls: &[Linea], tramos: &[Tramo], sitios: &[(f32, f32)], celda: (u32, u32), px: f32, o: &mut Vec<Orden>) {
+pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs: &[Run], positions: &[(f32, f32)], cell: (u32, u32), px: f32, o: &mut Vec<Command>) {
     // Where each run starts in the cell's text, and where its next piece is.
-    let mut ini = Vec::with_capacity(tramos.len());
+    let mut begin = Vec::with_capacity(runs.len());
     let mut n = 0;
-    for t in tramos {
-        ini.push(n);
-        n += t.texto.len();
+    for t in runs {
+        begin.push(n);
+        n += t.text.len();
     }
-    let mut van: Vec<usize> = vec![0; tramos.len()];
-    for (l, &(x, base)) in ls.iter().zip(sitios) {
-        for (k, px0, forma) in l.trozos() {
-            let Some(t) = tramos.get(k) else { continue };
-            let s: &str = &forma.texto;
+    let mut van: Vec<usize> = vec![0; runs.len()];
+    for (l, &(x, base)) in ls.iter().zip(positions) {
+        for (k, px0, shape) in l.chunks() {
+            let Some(t) = runs.get(k) else { continue };
+            let s: &str = &shape.text;
             // Line breaks are not drawn: skip them to find the piece in its run.
             let mut i = van[k];
-            while i < t.texto.len() && !t.texto[i..].starts_with(s) {
-                i += t.texto[i..].chars().next().map_or(1, char::len_utf8);
+            while i < t.text.len() && !t.text[i..].starts_with(s) {
+                i += t.text[i..].chars().next().map_or(1, char::len_utf8);
             }
-            if i >= t.texto.len() && !s.is_empty() {
+            if i >= t.text.len() && !s.is_empty() {
                 return;
             }
             van[k] = i + s.len();
-            let (a0, a1) = (ini[k] + i, ini[k] + i + s.len());
+            let (a0, a1) = (begin[k] + i, begin[k] + i + s.len());
             for &(a, b) in m.iter() {
                 let (a, b) = (a as usize, b as usize);
                 let (lo, hi) = (a.max(a0), b.min(a1));
                 if lo >= hi {
                     continue;
                 }
-                let (xa, xb) = (x + px0 + forma.x_de(lo - a0) * t.tam, x + px0 + forma.x_de(hi - a0) * t.tam);
-                ondulada(o, xa, xb, base + t.tam * 0.16, px);
-                er.vistos.borrow_mut().push(Visto { caja: [xa, base - t.tam, xb - xa, t.tam * 1.3], fila: celda.0, col: celda.1, a: a as u32, b: b as u32 });
+                let (xa, xb) = (x + px0 + shape.x_of(lo - a0) * t.size, x + px0 + shape.x_of(hi - a0) * t.size);
+                wavy(o, xa, xb, base + t.size * 0.16, px);
+                er.seen.borrow_mut().push(SeenWord { bbox: [xa, base - t.size, xb - xa, t.size * 1.3], row: cell.0, col: cell.1, a: a as u32, b: b as u32 });
             }
         }
     }
