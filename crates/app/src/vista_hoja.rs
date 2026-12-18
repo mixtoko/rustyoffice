@@ -11,6 +11,7 @@ use ooxml::tema::mezclar;
 use std::sync::Arc;
 
 mod adornos;
+pub mod ortografia;
 
 #[derive(Clone, Debug)]
 struct Estado {
@@ -57,6 +58,8 @@ pub struct VistaHoja {
     pub grafo: Option<hoja::recalculo::GrafoEnCurso>,
     /// Read entirely: start that graph at the first frame (not when only exporting a PDF).
     pub preparar_grafo: bool,
+    /// Spelling of the visible text cells.
+    pub orto: ortografia::ErratasHoja,
 }
 /// Lado del tirador de tamaño de un objeto.
 const TIRADOR: f32 = 9.;
@@ -115,7 +118,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None, grafo: None, preparar_grafo: false };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None, grafo: None, preparar_grafo: false, orto: Default::default() };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -393,6 +396,7 @@ impl VistaHoja {
         self.area = area;
         self.e = e;
         self.incompleto = false;
+        self.orto.empezar();
         self.botones.clear();
         self.cajas.clear();
         if self.efectos.len() > 100_000 {
@@ -443,6 +447,7 @@ impl VistaHoja {
         self.cabeceras(&g, &s, [&ff, &mf], [&fc, &mc], &x_de, &y_de, f, &mut o, t);
         self.pintar_esquema(&h, &g, [&ff, &mf], [&fc, &mc], &x_de, &y_de, f, &mut o, t);
         o.push(Orden::FinRecorte);
+        self.incompleto |= self.orto.falta();
         p.pintar(l, &o, e, 0., 0.);
     }
 
@@ -896,6 +901,8 @@ impl VistaHoja {
             };
             o.push(Orden::Recorte { x: a, y: b[1], w: d - a, h: b[3] });
         }
+        let marcas = (!self.papel && !c.formula && matches!(c.tipo, Tipo::Compartido | Tipo::Propio)).then(|| self.orto.marcas(l.crudo(h, c))).flatten();
+        let mut sitios = vec![];
         for n in &ls {
             let x = match alin {
                 AlinH::Derecha => bx + bw - pad - sangria - n.ancho,
@@ -903,7 +910,13 @@ impl VistaHoja {
                 _ => bx + pad + sangria,
             };
             n.pintar(&tramos, x, y + n.asc, o);
+            if marcas.is_some() {
+                sitios.push((x, y + n.asc));
+            }
             y += n.alto();
+        }
+        if let Some(m) = marcas.filter(|_| tramos.iter().map(|t| t.texto.as_str()).collect::<String>() == l.crudo(h, c)) {
+            ortografia::subrayar(&self.orto, &m, &ls, &tramos, &sitios, (fi, c.col as u32), 1. / self.e, o);
         }
         if sale {
             o.push(Orden::FinRecorte);
@@ -1275,8 +1288,8 @@ impl VistaHoja {
         let g = |v| ooxml::formato::general(v, 11);
         match (n, k) {
             (0, _) => None,
-            (n, 0) => Some(format!("Recuento: {n}")),
-            _ => Some(format!("Promedio: {}    Recuento: {n}    Suma: {}", g(s / k as f64), g(s))),
+            (n, 0) => Some(trf!("Recuento: {}", n)),
+            _ => Some(trf!("Promedio: {}    Recuento: {}    Suma: {}", g(s / k as f64), n, g(s))),
         }
     }
 

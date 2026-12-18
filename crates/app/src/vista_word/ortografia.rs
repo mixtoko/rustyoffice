@@ -265,14 +265,6 @@ impl Revisor {
     }
 }
 
-/// Lo de antes del punto es una abreviatura o una inicial: no empieza frase.
-fn abreviatura(antes: &str) -> bool {
-    const LISTA: [&str; 30] = ["etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "art", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "ed", "vs", "cf", "pp", "c"];
-    let t = antes.trim_end_matches('.');
-    let w: String = t.chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
-    w.chars().count() == 1 || LISTA.contains(&w.to_lowercase().as_str())
-}
-
 /// Huella de lo que hay en una página: si no cambia, lo encontrado sigue valiendo.
 /// Se calcula en cada dibujo: mezcla rápida, sin SipHash.
 fn huella(g: &Pagina) -> u64 {
@@ -396,7 +388,7 @@ impl Erratas {
         }
         Some(())
     }
-    fn completa(&self, i: usize, g: &Pagina) -> bool {
+    pub fn completa(&self, i: usize, g: &Pagina) -> bool {
         self.paginas.get(i).and_then(|x| x.as_ref()).is_some_and(|x| x.0 == huella(g))
     }
     pub fn olvidar(&mut self) {
@@ -405,34 +397,67 @@ impl Erratas {
     }
 }
 
+/// Red wavy line from `x0` to `x1` on `y`; `px` is one screen pixel in the units drawn.
+pub fn ondulada(o: &mut Vec<Orden>, x0: f32, x1: f32, y: f32, px: f32) {
+    let (paso, alto, grosor) = (2. * px, 1.25 * px, px);
+    // A long word gets at most a few hundred peaks.
+    let paso = paso.max((x1 - x0) / 400.);
+    // One filled zigzag band per word: far cheaper to draw than a line per segment.
+    let mut arriba = vec![];
+    let mut p = x0;
+    let mut alta = false;
+    while p < x1 {
+        arriba.push((p, if alta { y - alto } else { y }));
+        alta = !alta;
+        p += paso;
+    }
+    arriba.push((x1, if alta { y - alto } else { y }));
+    let abajo: Vec<(f32, f32)> = arriba.iter().rev().map(|&(x, y)| (x, y + grosor)).collect();
+    arriba.extend(abajo);
+    o.push(Orden::Poligono { puntos: arriba, color: ROJO });
+}
+
 /// Subraya en rojo ondulado lo desconocido de una página. `cursor` es dónde se escribe:
 /// la palabra que acaba justo ahí aún se está tecleando y no se marca.
 pub(super) fn pintar(er: &mut Erratas, i: usize, g: &Pagina, cursor: Option<Pos>, k: f32, o: &mut Vec<Orden>) {
+    let fin = cursor.filter(|c| c.pag == i).map(|c| (c.txt, c.byte));
+    pintar_en(er, i, g, &|e| Some(e.b) == fin, k, o);
+}
+/// Same, for any page (slides too); `saltar` says which words are still being typed.
+pub fn pintar_en(er: &mut Erratas, i: usize, g: &Pagina, saltar: &dyn Fn(&Errata) -> bool, k: f32, o: &mut Vec<Orden>) {
     let Some(v) = er.de_pagina(i, g) else { return };
-    // Medidas en píxeles de pantalla, pasadas a puntos de la página.
-    let (paso, alto, grosor) = (2. / k, 1.25 / k, 1. / k);
     for x in v {
-        if cursor.is_some_and(|c| c.pag == i && (c.txt, c.byte) == x.b) {
+        if saltar(x) {
             continue;
         }
-        for q in x.a.0..=x.b.0.min(g.textos.len().saturating_sub(1)) {
+        for (q, x0, x1) in tramos_errata(g, x) {
             let t = &g.textos[q];
-            let ini = if q == x.a.0 { x.a.1 } else { 0 };
-            let fin = if q == x.b.0 { x.b.1 } else { t.forma.texto.len() };
-            let (x0, x1) = (t.x + edicion::x_de(t, ini), t.x + edicion::x_de(t, fin));
             // Bajo la línea base, que queda a un cuarto del cuerpo del borde inferior.
-            let y = t.y + t.h - t.tam * 0.1;
-            let mut p = x0;
-            let mut arriba = false;
-            while p < x1 {
-                let s = (p + paso).min(x1);
-                let (ya, yb) = if arriba { (y - alto, y) } else { (y, y - alto) };
-                o.push(Orden::Linea { x0: p, y0: ya, x1: s, y1: yb, grosor, color: ROJO, patron: dibujo::Patron::Continuo });
-                arriba = !arriba;
-                p = s;
-            }
+            ondulada(o, x0, x1, t.y + t.h - t.tam * 0.1, 1. / k);
         }
     }
+}
+/// Pieces of a misspelled word on its page: text, and where it starts and ends.
+pub fn tramos_errata(g: &Pagina, x: &Errata) -> Vec<(usize, f32, f32)> {
+    let mut v = vec![];
+    for q in x.a.0..=x.b.0.min(g.textos.len().saturating_sub(1)) {
+        let t = &g.textos[q];
+        let ini = if q == x.a.0 { x.a.1 } else { 0 };
+        let fin = if q == x.b.0 { x.b.1 } else { t.forma.texto.len() };
+        v.push((q, t.x + edicion::x_de(t, ini), t.x + edicion::x_de(t, fin)));
+    }
+    v
+}
+
+/// Text before the cursor, for AutoCorrect: from the start of the paragraph on this page.
+pub struct Antes {
+    pub texto: String,
+    /// The text really starts the paragraph.
+    pub inicio: bool,
+    /// Language of the text at the cursor, as `es-ES`.
+    pub idioma: String,
+    pag: usize,
+    trozos: Vec<(usize, usize)>,
 }
 
 impl VistaWord {
@@ -468,14 +493,12 @@ impl VistaWord {
         let Some(g) = self.paginas.first() else { return vec![] };
         self.erratas.de_pagina(0, g).map(|v| v.iter().map(|e| e.palabra.clone()).collect()).unwrap_or_default()
     }
-    /// Corrige la palabra que acaba justo antes del cursor y del signo recién escrito:
-    /// «HOla» pasa a «Hola» y la primera de una frase va en mayúscula. Se deshace aparte.
-    pub fn autocorregir(&mut self, f: &mut Fuentes) -> Result<bool, String> {
-        let Some((_, b)) = self.sel.filter(|s| s.0 == s.1 && self.edita.is_some() && self.laminas.is_none()) else { return Ok(false) };
-        let Some(g) = self.paginas.get(b.pag) else { return Ok(false) };
-        let Some(t) = g.textos.get(b.txt).filter(|t| t.sale.p != 0 && !t.sale.fijo) else { return Ok(false) };
+    /// The paragraph up to the cursor, if there is a cursor in editable text.
+    pub fn antes_del_cursor(&self) -> Option<Antes> {
+        let (_, b) = self.sel.filter(|s| s.0 == s.1 && self.edita.is_some() && self.laminas.is_none())?;
+        let g = self.paginas.get(b.pag)?;
+        let t = g.textos.get(b.txt).filter(|t| t.sale.p != 0 && !t.sale.fijo)?;
         let p = t.sale.p;
-        // El párrafo hasta el cursor, en esta página, con dónde empieza cada texto.
         let mut ini = b.txt;
         while ini > 0 && g.textos[ini - 1].sale.p == p {
             ini -= 1;
@@ -497,46 +520,74 @@ impl VistaWord {
                 _ => {}
             }
         }
-        let Some(sep) = s.pop() else { return Ok(false) };
-        if !(sep.is_whitespace() || ",.;:!?)»\"".contains(sep)) {
-            return Ok(false);
-        }
-        let fin = s.len();
-        let k = s.char_indices().rev().take_while(|c| c.1.is_alphabetic()).last().map_or(fin, |c| c.0);
-        let palabra = &s[k..fin];
-        // Sin cifras ni direcciones alrededor.
-        let trozo = &s[s[..k].rfind(char::is_whitespace).map_or(0, |i| i + 1)..];
-        if palabra.chars().count() < 2 || trozo.contains(['@', '/', ':', '_']) || trozo.chars().any(|c| c.is_numeric()) || trozo.contains("www.") {
-            return Ok(false);
-        }
-        let mut nueva: Vec<char> = palabra.chars().collect();
-        // Dos mayúsculas y al menos dos minúsculas: «PCs» o «CDs» se quedan.
-        if nueva.len() >= 4 && nueva[0].is_uppercase() && nueva[1].is_uppercase() && nueva[2..].iter().all(|c| c.is_lowercase()) {
-            nueva[1] = nueva[1].to_lowercase().next().unwrap_or(nueva[1]);
-        }
-        let antes = s[..k].trim_end_matches(|c: char| c.is_whitespace() || "¿¡\"«“'(-—".contains(c));
-        let inicio = antes.is_empty() && trozos.first().is_some_and(|x| g.textos[x.1].sale.ini == 0);
-        let tras_punto = antes.ends_with(['.', '!', '?', '…']) && !abreviatura(antes);
-        if (inicio || tras_punto) && nueva[0].is_lowercase() && nueva.iter().skip(1).all(|c| c.is_lowercase()) {
-            let m: Vec<char> = nueva[0].to_uppercase().collect();
-            nueva.splice(0..1, m);
-        }
-        let nueva: String = nueva.into_iter().collect();
-        if nueva == palabra {
+        let inicio = trozos.first().is_some_and(|x| g.textos[x.1].sale.ini == 0);
+        let n = t.sale.idioma;
+        let idioma = self.erratas.idioma.clone().or_else(|| (n != idioma::SIN_REVISION).then(|| idioma::nombre(n)).flatten().map(|x| x.to_string())).unwrap_or_else(|| IDIOMA_DEFECTO.into());
+        Some(Antes { texto: s, inicio, idioma, pag: b.pag, trozos })
+    }
+    /// Applies an AutoCorrect change as its own undo step; the cursor stays after what
+    /// was typed. Fields in the way (or anything odd) leave the text as it is.
+    pub fn aplicar_autocorreccion(&mut self, f: &mut Fuentes, a: &Antes, c: &::ortografia::autocorreccion::Cambio) -> Result<bool, String> {
+        use ::ortografia::autocorreccion::Estilo;
+        if a.texto.get(c.desde..c.hasta).is_none_or(|x| x.contains('\u{1}')) {
             return Ok(false);
         }
         let pos = |x: usize| {
-            let i = trozos.partition_point(|t| t.0 <= x).saturating_sub(1);
-            trozos.get(i).map(|t| Pos { pag: b.pag, txt: t.1, byte: x - t.0 })
+            let i = a.trozos.partition_point(|t| t.0 <= x).saturating_sub(1);
+            a.trozos.get(i).map(|t| Pos { pag: a.pag, txt: t.1, byte: x - t.0 })
         };
-        let (Some(sa), Some(sb)) = (pos(k).and_then(|x| self.sitio(x)), pos(fin).and_then(|x| self.sitio(x))) else { return Ok(false) };
-        let d = nueva.len() as i64 - palabra.len() as i64;
+        let (Some(sa), Some(sb)) = (pos(c.desde).and_then(|x| self.sitio(x)), pos(c.hasta).and_then(|x| self.sitio(x))) else { return Ok(false) };
+        if sa.p != sb.p {
+            return Ok(false);
+        }
+        let d = c.texto.len() as i64 - (c.hasta - c.desde) as i64;
+        let formato: Vec<documento::edicion::FormatoC> = match c.estilo {
+            Some(Estilo::Negrita) => vec![documento::edicion::FormatoC::Negrita(true)],
+            Some(Estilo::Subrayado) => vec![documento::edicion::FormatoC::Subrayado(true)],
+            None => vec![],
+        };
+        let (texto, enlace) = (c.texto.clone(), c.enlace.clone());
         self.editar(f, |ed, s| {
-            ed.escribir((sa, sb), &nueva, &[])?;
+            ed.cerrar_grupo();
+            match &enlace {
+                Some(u) => {
+                    ed.poner_enlace((sa, sb), u, "")?;
+                }
+                None => {
+                    ed.escribir((sa, sb), &texto, &formato)?;
+                }
+            }
+            // A pure insertion («dont» → «don't») would otherwise take the next keys with it.
+            ed.cerrar_grupo();
             let c = documento::edicion::Sitio { p: s.1.p, i: (s.1.i as i64 + d).max(0) as u32 };
             Ok((c, c))
         })?;
         Ok(true)
+    }
+    /// Pages laid out so far, for word completion.
+    pub fn paginas_hechas(&self) -> &[Pagina] {
+        &self.paginas
+    }
+    /// Where the cursor is on the screen: x, top, height and text size.
+    pub fn punto_completado(&self) -> Option<(f32, f32, f32, f32)> {
+        let (pag, c) = self.cursor()?;
+        let t = self.paginas.get(pag)?.textos.get(self.sel?.1.txt)?;
+        let (ox, oy) = self.origen(pag);
+        let k = self.k();
+        Some((ox + c[0] * k, oy + c[1] * k, c[3] * k, t.tam * k))
+    }
+    #[cfg(test)]
+    pub fn al_final(&mut self) {
+        if let Some(s) = self.edita.as_ref().map(|e| e.ed.final_()) {
+            self.poner_sel((s, s));
+        }
+    }
+    /// For tests: the document's main XML.
+    #[cfg(test)]
+    pub fn bytes_documento(&mut self) -> Vec<u8> {
+        let b = self.bytes().unwrap();
+        let mut q = ooxml::Paquete::de_bytes(b).unwrap();
+        q.parte("word/document.xml").unwrap()
     }
     /// La errata sigue donde estaba, con el mismo texto.
     fn sigue(&self, pag: usize, e: &Errata) -> bool {

@@ -31,6 +31,10 @@ impl Linea {
     pub fn alto(&self) -> f32 {
         self.asc + self.desc
     }
+    /// Pieces of the line in order: run, x from the line start, and shaped text.
+    pub fn trozos(&self) -> impl Iterator<Item = (usize, f32, &Arc<Forma>)> {
+        self.piezas.iter().map(|p| (p.tramo, p.x, &p.forma))
+    }
     pub fn pintar(&self, t: &[Tramo], x: f32, base: f32, o: &mut Vec<Orden>) {
         for p in &self.piezas {
             let t = &t[p.tramo];

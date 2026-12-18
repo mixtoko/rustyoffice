@@ -49,13 +49,14 @@ impl App {
             Componente::Folio => self.nuevo_documento(),
             Componente::Abaco => self.nuevo_libro(),
             Componente::Proyector => self.nueva_presentacion(),
+            Componente::Trazo => self.nuevo_dibujo(),
             Componente::Oficina => {}
         }
     }
     /// Lo primero del menú de archivo.
     pub(super) fn opciones_nuevo(&self) -> Vec<barra::Opcion> {
         match self.suite.componente {
-            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Nueva presentación", "", Accion::Proyector(super::proyector::Op::NuevaPresentacion)), op("Abrir…", "Ctrl+O", Accion::Abrir)],
+            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Nueva presentación", "", Accion::Proyector(super::proyector::Op::NuevaPresentacion)), op("Nuevo dibujo", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Nuevo))), op("Abrir…", "Ctrl+O", Accion::Abrir)],
             c => vec![op(c.ficha().nuevo, "Ctrl+Mayús+N", Accion::NuevoPropio), op("Abrir…", "Ctrl+O", Accion::Abrir), op("Recientes", "›", Accion::MenuRecientes(false))],
         }
     }
@@ -70,6 +71,7 @@ impl App {
             Componente::Folio => "un texto",
             Componente::Abaco => "una hoja de cálculo",
             Componente::Proyector => "una presentación",
+            Componente::Trazo => "un dibujo",
         };
         let mut v = vec![("Abrir archivo", Accion::Abrir)];
         if c.ficha().crea {
@@ -77,7 +79,7 @@ impl App {
         }
         v.push(("Recientes", Accion::MenuRecientes(true)));
         let detalle = if c.ficha().crea { "Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N" } else { "Pulsa Ctrl+O o arrastra aquí tus archivos" };
-        (format!("Abre {que}"), detalle.into(), v)
+        (trf!("Abre {}", crate::idioma::tr(que)), detalle.into(), v)
     }
     pub(super) fn orden_suite(&mut self, a: Accion) -> Option<Orden2> {
         match a {
@@ -164,7 +166,8 @@ mod pruebas {
         b.esperar();
         assert_eq!(b.app.titulo(), "carta.odt — RustyWriter");
         // El reparto va en otro hilo.
-        let pasado = || reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![PathBuf::from("/no/existe/cuentas-ajenas.xlsx")]));
+        // By name: on Windows the path gets a drive.
+        let pasado = || reparto::PASADOS.lock().unwrap().iter().any(|(c, v)| *c == Componente::Abaco && v.len() == 1 && v[0].ends_with("cuentas-ajenas.xlsx"));
         let t = std::time::Instant::now();
         while !pasado() && t.elapsed().as_secs() < 5 {
             std::thread::sleep(std::time::Duration::from_millis(5));

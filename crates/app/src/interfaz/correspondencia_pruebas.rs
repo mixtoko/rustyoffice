@@ -124,7 +124,9 @@ fn nombres_de_archivo() {
     std::fs::write(d.join("Ana.pdf"), b"x").unwrap();
     let mut u = Default::default();
     assert_eq!(hilos::archivo(&d, "Ana", 0, &mut u), d.join("Ana (2).pdf"));
-    assert_eq!(hilos::archivo(&d, "ana", 0, &mut u), d.join("ana.pdf"));
+    // Where case does not count (Windows, macOS), Ana.pdf must not be overwritten.
+    let distingue = !d.join("ANA.PDF").exists();
+    assert_eq!(hilos::archivo(&d, "ana", 0, &mut u), d.join(if distingue { "ana.pdf" } else { "ana (3).pdf" }));
     assert_eq!(hilos::archivo(&d, " ../a:b\n", 0, &mut u), d.join("a b.pdf"));
     assert_eq!(hilos::archivo(&d, "", 4, &mut u), d.join("Registro 5.pdf"));
     let _ = std::fs::remove_dir_all(d);

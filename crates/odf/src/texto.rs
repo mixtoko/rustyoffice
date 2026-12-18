@@ -11,6 +11,7 @@ mod odt_leer;
 #[cfg(test)]
 mod pruebas;
 use crate::{Convertido, Resultado};
+pub(crate) use odt_leer::{base64, extension};
 
 /// ODT (o su plantilla, o un `.fodt`) a DOCX, en memoria.
 pub fn a_docx(odf: &[u8]) -> Resultado {

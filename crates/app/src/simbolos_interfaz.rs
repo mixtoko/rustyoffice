@@ -109,6 +109,16 @@ fn interfaz_sin_fontconfig() {
         }
     }
     assert!(vistos > 50, "no source files found");
+    // The translations are interface text too.
+    for e in std::fs::read_dir(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("i18n")).into_iter().flatten().flatten() {
+        let nombre = e.file_name().to_string_lossy().to_string();
+        if nombre.ends_with(".tsv") {
+            let t = std::fs::read_to_string(e.path()).unwrap();
+            for c in t.chars().filter(|c| !c.is_ascii() && !invisible(*c) && !dibujo::fuentes::sin_reserva(*c)) {
+                malos.entry(c).or_default().insert(nombre.clone());
+            }
+        }
+    }
     let lista: Vec<String> = malos.iter().map(|(c, f)| format!("{c:?} U+{:04X} in {f:?}", *c as u32)).collect();
     assert!(lista.is_empty(), "characters the bundled fonts lack (add them to herramientas/simbolos.py or use another one):\n{}", lista.join("\n"));
 }

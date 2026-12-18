@@ -43,6 +43,7 @@ fn ext_copia(p: &Pestana) -> String {
         Vista::Word(_) => "docx",
         Vista::Hoja(_) if p.editor.as_ref().is_some_and(|e| e.es_csv()) => "csv",
         Vista::Hoja(_) if matches!(e.as_str(), "xlsm" | "xltx" | "xltm") => &e,
+        Vista::Laminas(v) if v.es_dibujo() => "odg",
         Vista::Laminas(_) if matches!(e.as_str(), "pptm" | "potx" | "potm" | "ppsx" | "ppsm") => &e,
         Vista::Laminas(_) => "pptx",
         _ => "xlsx",
@@ -55,11 +56,11 @@ fn cuando(s: u64) -> String {
     let (l, hoy) = (local(s), local(crate::recuperacion::ahora()));
     let hora = format!("{:02}:{:02}", l.rem_euclid(86_400) / 3600, l.rem_euclid(3600) / 60);
     match hoy.div_euclid(86_400) - l.div_euclid(86_400) {
-        0 => format!("de hoy a las {hora}"),
-        1 => format!("de ayer a las {hora}"),
+        0 => trf!("de hoy a las {}", hora),
+        1 => trf!("de ayer a las {}", hora),
         _ => {
             let (a, m, d) = crate::plantillas::civil(l.div_euclid(86_400));
-            format!("del {d}-{m}-{a} a las {hora}")
+            trf!("del {}-{}-{} a las {}", d, m, a, hora)
         }
     }
 }
@@ -77,10 +78,12 @@ impl App {
             crate::componente::Componente::Folio => Some(crate::plantillas::Tipo::Folio),
             crate::componente::Componente::Abaco => Some(crate::plantillas::Tipo::Abaco),
             crate::componente::Componente::Proyector => Some(crate::plantillas::Tipo::Proyector),
-            crate::componente::Componente::Oficina => None,
+            crate::componente::Componente::Oficina | crate::componente::Componente::Trazo => None,
         };
+        // A drawing's copy is its PPTX tagged `odg`: only RustyDraw and the launcher offer it.
+        let dibujo = self.suite.componente == crate::componente::Componente::Trazo;
         let tipo = |e: &str| if e == "csv" { Some(crate::plantillas::Tipo::Abaco) } else { crate::plantillas::Tipo::de_ext(e) };
-        let h: Vec<Huerfana> = a.huerfanas().into_iter().filter(|h| propio.is_none() || tipo(&h.info.ext) == propio).collect();
+        let h: Vec<Huerfana> = a.huerfanas().into_iter().filter(|h| if dibujo { h.info.ext == "odg" } else { propio.is_none() || tipo(&h.info.ext) == propio }).collect();
         self.comun.recup.almacen = Some(a);
         if !h.is_empty() {
             self.comun.dialogo = Some(Dialogo::Recuperar(h));
@@ -169,7 +172,7 @@ impl App {
         self.comun.recup.copiadas.insert(id, v.unwrap_or(0));
         match (b, self.comun.recup.almacen.as_mut()) {
             (Ok(b), Some(a)) => a.guardar(id, info, b),
-            (Err(e), _) => self.pestanas[i].nota = Some(format!("No se ha podido hacer la copia de recuperación: {e}")),
+            (Err(e), _) => self.pestanas[i].nota = Some(trf!("No se ha podido hacer la copia de recuperación: {}", e)),
             _ => {}
         }
     }
@@ -199,7 +202,7 @@ impl App {
                 match self.recuperar(h, otra) {
                     Ok(()) => (vec![i as usize], if otra { self.guardar_como() } else { None }),
                     Err(e) => {
-                        self.anotar(format!("No se ha recuperado «{}»: {e}", h.info.titulo));
+                        self.anotar(trf!("No se ha recuperado «{}»: {}", h.info.titulo, e));
                         (vec![], None)
                     }
                 }
@@ -279,7 +282,7 @@ impl App {
                 }
             }
         }
-        p.nota = Some(format!("Recuperado de la copia {}: revísalo y guárdalo", cuando(h.info.fecha)));
+        p.nota = Some(trf!("Recuperado de la copia {}: revísalo y guárdalo", cuando(h.info.fecha)));
         let v = version(p).unwrap_or(0);
         self.comun.recup.copiadas.insert(id, v);
         Ok(())
@@ -301,7 +304,7 @@ impl App {
         let w = 700f32.min(aw - 16.);
         let alto = 150. + filas.len() as f32 * FILA + if n > caben { 22. } else { 0. };
         let (x, y) = self.marco_dialogo(o, aw, ah, w, alto, "Recuperar documentos", t);
-        let aviso = format!("{} no se cerró bien. Tenías estos cambios sin guardar:", self.suite.componente.nombre());
+        let aviso = trf!("{} no se cerró bien. Tenías estos cambios sin guardar:", self.suite.componente.nombre());
         self.rotulo(o, &aviso, x + 20., y + 56., TAM, t.tenue, false);
         let negrita = self.fuentes.buscar("Carlito", true, false);
         for (i, (titulo, donde, fecha)) in filas.iter().enumerate() {
@@ -322,7 +325,7 @@ impl App {
             self.recortado(o, fecha, x + 20., y0 + 49., ancho, 12.5, t.tenue);
         }
         if n > caben {
-            self.rotulo(o, &format!("y {} más: aparecerán al recuperar o descartar estos", n - caben), x + 20., y + 72. + caben as f32 * FILA + 10., 13., t.tenue, false);
+            self.rotulo(o, &trf!("y {} más: aparecerán al recuperar o descartar estos", n - caben), x + 20., y + 72. + caben as f32 * FILA + 10., 13., t.tenue, false);
         }
         let yb = y + alto - 46.;
         let mut bx = x + w - 20.;

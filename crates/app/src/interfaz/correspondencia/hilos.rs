@@ -26,7 +26,7 @@ pub(super) enum Destino {
 
 /// Reads an Excel workbook, an ODS sheet or a CSV. With several sheets, the requested one or the first visible.
 pub(super) fn cargar(ruta: &Path, hoja: Option<&str>) -> Result<Cargado, String> {
-    let m = std::fs::metadata(ruta).map_err(|_| format!("No se encuentra {}", nombre(ruta)))?;
+    let m = std::fs::metadata(ruta).map_err(|_| trf!("No se encuentra {}", nombre(ruta)))?;
     if !m.is_file() {
         return Err("No es un archivo".into());
     }
@@ -55,9 +55,9 @@ pub(super) fn cargar(ruta: &Path, hoja: Option<&str>) -> Result<Cargado, String>
     let filas = (0..h.usadas.0).filter(|f| !h.fila(*f).is_empty()).map(|f| (0..cols).map(|c| libro.visible(h, f, c)).collect::<Vec<String>>());
     let datos = Datos::nuevos(filas);
     if datos.campos.is_empty() {
-        return Err(format!("{} no tiene datos", if visibles.len() > 1 { format!("La hoja {}", h.nombre) } else { nombre(ruta) }));
+        return Err(trf!("{} no tiene datos", if visibles.len() > 1 { format!("La hoja {}", h.nombre) } else { nombre(ruta) }));
     }
-    let aviso = datos.cortado.then(|| format!("Solo se usan los primeros {} registros", datos.filas()));
+    let aviso = datos.cortado.then(|| trf!("Solo se usan los primeros {} registros", datos.filas()));
     let csv = libro.csv;
     Ok(Cargado {
         origen: Origen { ruta: ruta.to_path_buf(), hoja: (!csv).then(|| h.nombre.clone()) },
@@ -140,8 +140,7 @@ pub(super) fn generar(id: u64, p: Plantilla, d: Arc<Datos>, filas: Vec<usize>, d
         }))
         .unwrap_or_else(|_| Err("hay algo en el documento que no se puede combinar".into()));
         em(Evento::Combinar(Mensaje::Hecho(id, r)));
-        // SAFETY: glibc function without preconditions.
-        unsafe { libc::malloc_trim(0) };
+        crate::plataforma::soltar_memoria();
     };
     if std::thread::Builder::new().stack_size(16 << 20).spawn(hilo).is_err() {
         em2(Evento::Combinar(Mensaje::Hecho(id, Err("no se ha podido empezar".into()))));

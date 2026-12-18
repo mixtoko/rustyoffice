@@ -84,7 +84,8 @@ fn imprime_con_las_opciones_elegidas() {
     };
     assert_eq!(total, 2);
     assert!(b.tecla(Tecla::Letra('p'), true).is_none());
-    hasta(&mut b, |a| a.imp.dialogo.as_ref().is_some_and(|d| d.impresoras.is_some() && !d.hechas.is_empty()));
+    // Both preview sheets: on a busy machine the second one may come later.
+    hasta(&mut b, |a| a.imp.dialogo.as_ref().is_some_and(|d| d.impresoras.is_some() && d.hechas.len() >= 2));
     // The default printer comes first, and the preview has one sheet per page.
     assert_eq!(dialogo(&b).impresoras.as_ref().unwrap().lista[0].nombre, "Laser");
     assert_eq!((dialogo(&b).hojas_papel(), dialogo(&b).hechas.len()), (2, 2));

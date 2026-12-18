@@ -34,6 +34,22 @@ pub(super) fn op(texto: impl Into<String>, atajo: &'static str, orden: Accion) -
 pub(super) fn raya() -> Opcion {
     Opcion::default()
 }
+/// Menus and boxes whose text comes from the document (style and font names): not translated.
+pub(super) fn de_documento(a: Option<Accion>) -> bool {
+    matches!(a, Some(Accion::Estilo(_) | Accion::Fuente(_) | Accion::MenuEstilos | Accion::MenuFuentes))
+}
+/// N, K, S on the bold, italic and underline buttons are B, I, U in English.
+pub(super) fn letra_de_formato(s: &'static str, a: Accion) -> &'static str {
+    if !crate::idioma::ingles() {
+        return s;
+    }
+    match a {
+        Accion::Negrita => "B",
+        Accion::Cursiva => "I",
+        Accion::Subrayado => "U",
+        _ => s,
+    }
+}
 
 const COLORES: [u32; 40] = [
     0x000000, 0x404040, 0x7F7F7F, 0xA6A6A6, 0xD9D9D9, 0xF2F2F2, 0xFFFFFF, 0x1F3864, 0x833C0B, 0x385623, //
@@ -238,6 +254,7 @@ impl App {
                     x += 29.;
                 }
                 T(s, activo, a) => {
+                    let s = letra_de_formato(s, a);
                     let w = (self.ancho(s, TAM, false) + 14.).max(26.);
                     let c = self.casilla(o, x, w, activo, a, t);
                     match a {
@@ -258,7 +275,11 @@ impl App {
                 L(s, w, a) => {
                     let c = self.casilla(o, x, w, false, a, t);
                     o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1. / self.e, t.linea));
-                    self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    if de_documento(Some(a)) {
+                        self.recortado_crudo(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    } else {
+                        self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    }
                     let fx = x + w - 9.;
                     linea(o, (fx - 3., m - 1.5), (fx, m + 1.5), 1.3, t.tenue);
                     linea(o, (fx, m + 1.5), (fx + 3., m - 1.5), 1.3, t.tenue);
@@ -295,8 +316,10 @@ impl App {
             Accion::MenuArchivo => {
                 let mut v = self.opciones_nuevo();
                 v.insert(1, op("Nuevo desde plantilla…", "", Accion::Comun(super::comun::Op::Plantillas)));
-                if self.es_presentacion() {
-                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
+                if self.es_dibujo_actual() {
+                    v.extend(super::proyector::archivo_dibujo());
+                } else if self.es_presentacion() {
+                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
                 }
@@ -365,8 +388,8 @@ impl App {
             }
             _ => return vec![],
         };
-        let o = |si: bool, t: &str, p: Pagina| op(format!("{}{t}", if si { "✓ " } else { "     " }), "", Accion::Pagina(p));
-        let mut v = vec![o(w <= h, "Vertical", Pagina::Girada(false)), o(w > h, "Horizontal", Pagina::Girada(true)), raya()];
+        let o = |si: bool, t: &str, p: Pagina| op(format!("{}{}", if si { "✓ " } else { "     " }, crate::idioma::tr(t)), "", Accion::Pagina(p));
+        let mut v = vec![o(w <= h, crate::idioma::trc("papel", "Vertical"), Pagina::Girada(false)), o(w > h, crate::idioma::trc("papel", "Horizontal"), Pagina::Girada(true)), raya()];
         v.extend(PAPELES.iter().enumerate().map(|(i, p)| o(papel::papel(w, h) == Some(i as u8), p.0, Pagina::Papel(i as u8))));
         v.push(raya());
         v.extend(MARGENES.iter().enumerate().map(|(i, p)| o(papel::margenes(m) == Some(i as u8), p.0, Pagina::Margenes(i as u8))));
@@ -394,7 +417,8 @@ impl App {
                 let mut w = 120f32;
                 for x in &v {
                     let a = if x.atajo.is_empty() { 0. } else { self.ancho(x.atajo, 13., false) + 24. };
-                    w = w.max(self.ancho(&x.texto, TAM, false) + a + 32.);
+                    let tw = if de_documento(x.orden) { self.ancho_crudo(&x.texto, TAM, false) } else { self.ancho(&x.texto, TAM, false) };
+                    w = w.max(tw + a + 32.);
                 }
                 let alto = |x: &Opcion| if x.orden.is_some() { FILA } else { 9. };
                 let h: f32 = v.iter().map(alto).sum::<f32>() + 8.;
@@ -416,7 +440,11 @@ impl App {
                         if dentro(c, self.raton.0, self.raton.1) || m.cual == Some(k * por + i) {
                             o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
                         }
-                        self.rotulo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);
+                        if de_documento(q.orden) {
+                            self.rotulo_crudo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);
+                        } else {
+                            self.rotulo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);
+                        }
                         if !q.atajo.is_empty() {
                             let a = self.ancho(q.atajo, 13., false);
                             self.rotulo(o, q.atajo, x + w - a - 12., yy + FILA / 2., 13., t.tenue, false);
@@ -447,7 +475,7 @@ impl App {
                         o.extend(dibujo::marco(x, y, 19., 19., 1., if si { t.acento } else { t.linea }));
                     }
                 }
-                let s = if tam.0 > 0 { format!("{} filas × {} columnas", tam.0, tam.1) } else { "Tamaño de la tabla".into() };
+                let s = if tam.0 > 0 { trf!("{} filas × {} columnas", tam.0, tam.1) } else { "Tamaño de la tabla".into() };
                 self.rotulo(o, &s, c[0] + 10., c[1] + 16., TAM, t.texto, false);
             }
             Lista::Paleta(relleno) => {
@@ -577,11 +605,11 @@ impl App {
 #[derive(Clone)]
 pub(super) struct Escrito {
     pub caja: Caja,
-    dx: f32,
-    y0: f32,
-    paso: f32,
-    tam: f32,
-    cara: Arc<Cara>,
+    pub dx: f32,
+    pub y0: f32,
+    pub paso: f32,
+    pub tam: f32,
+    pub cara: Arc<Cara>,
 }
 
 /// Formato de lo seleccionado, para la barra.

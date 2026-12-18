@@ -109,7 +109,7 @@ pub fn documento_en_blanco(a: &Ajustes) -> Paquete {
 }
 /// Blank RustyCalc workbook with the preferred font.
 pub fn libro_en_blanco(a: &Ajustes) -> Paquete {
-    let mut q = hoja::nuevo::plantilla("Hoja1");
+    let mut q = hoja::nuevo::plantilla(crate::idioma::tr("Hoja1"));
     let (f, t) = (a.fuente(), a.tam());
     if f != crate::ajustes::FUENTE_DEFECTO || t != crate::ajustes::TAM_DEFECTO {
         if let Ok(s) = q.parte("xl/styles.xml").map(|s| String::from_utf8_lossy(&s).into_owned()) {
@@ -124,7 +124,7 @@ pub fn libro_en_blanco(a: &Ajustes) -> Paquete {
 
 /// Carpeta de plantillas del usuario. No hace falta que exista.
 pub fn carpeta() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").filter(|h| !h.is_empty()).map(PathBuf::from)?;
+    let home = crate::plataforma::casa()?;
     let d = std::env::var_os("XDG_TEMPLATES_DIR").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| {
         let conf = crate::ajustes::dir_config()?.parent()?.join("user-dirs.dirs");
         let s = std::fs::read_to_string(conf).ok()?;
