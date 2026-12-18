@@ -2,6 +2,7 @@
 use crate::edicion::*;
 use crate::*;
 use ooxml::Paquete;
+use std::sync::Arc;
 
 pub(crate) const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 pub(crate) fn con(cuerpo: &str) -> Editor {
@@ -126,4 +127,101 @@ fn estilos_de_siempre_y_base() {
     e.parrafos_con(s, &FormatoP::Estilo(h.id.clone())).unwrap();
     assert_eq!(prop(&e, 0).1.tam, 30.);
     assert_eq!(prop(&e, 0).0.esquema, Some(1));
+}
+
+fn imagen(nombre: &str) -> String {
+    format!("<w:r><w:drawing><wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"><wp:extent cx=\"1270000\" cy=\"635000\"/><wp:docPr id=\"5\" name=\"{nombre}\"/><a:graphic xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"i\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdNo\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"635000\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>")
+}
+fn objeto(e: &Editor, k: usize) -> Arc<Objeto> {
+    let mut v = vec![];
+    for s in &e.doc.secciones {
+        parrafos(&s.bloques, &mut |p| {
+            for t in &p.trozos {
+                if let Cont::Objeto(o) = &t.cont {
+                    v.push(o.clone());
+                }
+            }
+        });
+    }
+    v.swap_remove(k)
+}
+
+#[test]
+fn objetos_tamano_ajuste_y_sitio() {
+    let mut e = con(&format!("<w:p><w:r><w:t xml:space=\"preserve\">uno </w:t></w:r>{}</w:p>{}", imagen("Foto"), p("dos")));
+    let s = (en(&e, 0, 0), en(&e, 0, 0));
+    let id = e.objeto_en(en(&e, 0, 4)).unwrap();
+    assert!(e.objeto_en(en(&e, 0, 2)).is_none());
+    let i = e.info_objeto(id).unwrap();
+    assert_eq!((i.ancho, i.alto, i.envoltura, i.imagen), (100., 50., Envoltura::EnLinea, true));
+    e.tam_objeto(s, id, 200., 100.).unwrap();
+    assert_eq!((objeto(&e, 0).ancho, objeto(&e, 0).alto), (200., 100.));
+    e.envolver(s, id, Envoltura::Cuadrado).unwrap();
+    let o = objeto(&e, 0);
+    assert!(o.ancla.as_ref().is_some_and(|a| a.ajuste == Ajuste::Cuadrado && !a.detras));
+    e.envolver(s, id, Envoltura::Detras).unwrap();
+    assert!(objeto(&e, 0).ancla.as_ref().is_some_and(|a| a.detras && a.ajuste == Ajuste::Ninguno));
+    e.mover_objeto(s, id, 150., 0, 20.).unwrap();
+    let a = objeto(&e, 0).ancla.clone().unwrap();
+    assert_eq!((a.h, a.v), ((Respecto::Pagina, Donde::Desplazado(150.)), (Respecto::Texto, Donde::Desplazado(20.))));
+    // To the other paragraph: it goes with it.
+    let otro = en(&e, 1, 0).p;
+    e.mover_objeto(s, id, 50., otro, 0.).unwrap();
+    assert!(e.parrafo(otro).unwrap().trozos.iter().any(|t| matches!(t.cont, Cont::Objeto(_))));
+    assert_eq!(textos(&e)[0], "uno ");
+    e.poner_alternativo(s, id, "Un gato").unwrap();
+    e.borde_objeto(s, id, Some((2., 0xFF0000))).unwrap();
+    e.recortar_objeto(s, id, [0.1, 0., 0.1, 0.]).unwrap();
+    let i = e.info_objeto(id).unwrap();
+    assert_eq!((i.alternativo.as_str(), i.borde, i.ancho.round()), ("Un gato", Some((2., 0xFF0000)), 160.));
+    e.envolver(s, id, Envoltura::EnLinea).unwrap();
+    assert!(objeto(&e, 0).ancla.is_none());
+    let (r, x) = releido(&mut e, "word/document.xml");
+    assert!(x.contains("descr=\"Un gato\"") && x.contains("srcRect") && !x.contains("wp:anchor"));
+    assert_eq!(textos(&r), textos(&e));
+    while e.deshacer(false).is_some() {}
+    assert_eq!(e.info_objeto(e.objeto_en(en(&e, 0, 4)).unwrap()).unwrap().ancho, 100.);
+}
+
+#[test]
+fn formas_y_cuadros_nuevos() {
+    let mut e = con(&p("texto"));
+    let s = (en(&e, 0, 5), en(&e, 0, 5));
+    let f = FormaNueva { tipo: TipoForma::Redondeado, relleno: Some(0x00FF00), contorno: Some((1., 0)), texto: "dentro".into(), ancho: 120., alto: 60. };
+    let s = e.insertar_forma(s, &f).unwrap();
+    let o = objeto(&e, 0);
+    assert!(matches!(&o.dibujo, Dibujo::Figura { geometria, fondo: Some(0x00FF00), .. } if &**geometria == "roundRect"));
+    assert!(textos(&e).contains(&"dentro".to_string()));
+    let c = FormaNueva { tipo: TipoForma::Cuadro, relleno: Some(0xFFFFFF), contorno: Some((0.75, 0)), texto: "a\nb".into(), ancho: 100., alto: 50. };
+    e.insertar_forma(s, &c).unwrap();
+    assert!(matches!(&objeto(&e, 1).dibujo, Dibujo::Caja { .. }));
+    let id = e.objeto_en(Sitio { p: s.0.p, i: 5 }).unwrap();
+    e.relleno_objeto(s, id, None).unwrap();
+    assert!(matches!(&objeto(&e, 0).dibujo, Dibujo::Figura { fondo: None, .. }));
+    let (r, x) = releido(&mut e, "word/document.xml");
+    assert!(x.contains("roundRect") && x.contains("wps:txbx"));
+    assert_eq!(textos(&r), textos(&e));
+}
+
+#[test]
+fn esquema_y_capitulos() {
+    let h = |n: u8, t: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let tabla = "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>celda</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+    let doc = format!("{}{}{}<w:p><w:bookmarkStart w:id=\"1\" w:name=\"aqui\"/><w:r><w:t>b</w:t></w:r><w:bookmarkEnd w:id=\"1\"/></w:p>{}{}{}{}", h(0, "Uno"), p("a"), h(1, "Uno.1"), tabla, h(0, "Dos"), p("c"), p("d"));
+    let mut e = con(&doc);
+    let v = e.esquema();
+    let t: Vec<_> = v.iter().map(|x| (x.tipo, x.texto.as_str())).collect();
+    assert_eq!(t, [(TipoEntrada::Titulo(0), "Uno"), (TipoEntrada::Titulo(1), "Uno.1"), (TipoEntrada::Marcador, "aqui"), (TipoEntrada::Tabla, "Tabla 1 (1×1): celda"), (TipoEntrada::Titulo(0), "Dos")]);
+    assert!(v.windows(2).all(|w| w[0].orden <= w[1].orden));
+    let s = (e.inicio(), e.inicio());
+    let dos = v[4].sitio.p;
+    e.mover_capitulo(s, dos, -1).unwrap();
+    assert_eq!(textos(&e), ["Dos", "c", "d", "Uno", "a", "Uno.1", "b", "celda"]);
+    assert!(e.mover_capitulo(s, dos, -1).is_err());
+    e.mover_capitulo(s, dos, 1).unwrap();
+    assert_eq!(textos(&e)[0], "Uno");
+    e.deshacer(false).unwrap();
+    assert_eq!(textos(&e)[0], "Dos");
+    let (r, _) = releido(&mut e, "word/document.xml");
+    assert_eq!(textos(&r), textos(&e));
 }
