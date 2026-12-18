@@ -541,7 +541,7 @@ impl Editor {
         n.activa = l.activa;
         self.partes = crate::lector::partes(&mut self.paquete, &self.parte_libro).map_err(err)?;
         self.k = vec![Cambios::default(); self.partes.len()];
-        self.grafo = None;
+        self.olvidar_grafo();
         self.calcular = true;
         *l = n;
         Ok(())
@@ -623,7 +623,7 @@ impl Editor {
         self.entero(l, (i, foco), |s, l| {
             // Lo que cambia de resultado: quien usaba lo quitado y quien mira posiciones.
             let mut que: BTreeSet<Pos> = BTreeSet::new();
-            let g = s.grafo.take().unwrap_or_else(|| crate::recalculo::Grafo::nuevo(l));
+            let g = s.tomar_grafo(l);
             let mut inicio: Vec<Pos> = vec![];
             if n < 0 {
                 inicio.extend(h.en_rango(foco).map(|(f, c)| (i, f, c.col as u32)));
@@ -687,7 +687,7 @@ impl Editor {
         }
         let mut que: BTreeSet<Pos> = inicio.iter().copied().collect();
         if !inicio.is_empty() {
-            let g = self.grafo.take().unwrap_or_else(|| crate::recalculo::Grafo::nuevo(l));
+            let g = self.tomar_grafo(l);
             que.extend(g.afectadas(l, &inicio));
         }
         self.operar(l, i, &op)?;

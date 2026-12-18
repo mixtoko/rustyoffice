@@ -23,6 +23,8 @@ mod plataforma;
 mod recientes;
 mod recuperacion;
 mod reparto;
+#[cfg(test)]
+mod simbolos_interfaz;
 mod texto;
 mod ventana;
 mod vista_hoja;
@@ -242,6 +244,10 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
         let max = lat.iter().copied().max().unwrap_or_default();
         println!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
+        // Every step, to find the slow one.
+        if std::env::var_os("GUION_PASOS").is_some() {
+            println!("each step (ms): {}", lat.iter().map(|d| format!("{:.2}", ms(*d))).collect::<Vec<_>>().join(" "));
+        }
     }
 }
 

@@ -135,6 +135,8 @@ struct Pendiente {
     /// Solo ha cambiado el texto o el estado de algún comentario.
     comentarios: bool,
     parrafos: Vec<(Elem, Elem)>,
+    /// A paragraph cut in two (Enter): before, and the two halves.
+    partidos: Vec<(Elem, Elem, Elem)>,
 }
 /// Qué parte del documento hay que volver a componer.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -142,6 +144,8 @@ pub enum Cambio {
     Nada,
     /// Un solo párrafo del cuerpo: sección y bloque.
     Parrafo(usize, usize),
+    /// A body paragraph (section and block) cut in two: it and the next block are new.
+    Partido(usize, usize),
     /// Solo los comentarios, que no mueven el texto.
     Comentarios,
     Todo,
@@ -670,6 +674,44 @@ impl Editor {
         self.doc.hay_cambios |= d.hay_cambios;
         Some((s, b))
     }
+    /// Reads only the two halves of a paragraph cut by Enter, if nothing else depends on them.
+    /// Reading the whole document again took most of the time of an Enter in a long one.
+    fn releer_partido(&mut self, viejo: &Elem, a: &Elem, b: &Elem) -> Option<(usize, usize)> {
+        let pp = |e: &Elem| e.hijo("pPr").map(|p| format!("{:?}", p.a_nodo()));
+        if depende(viejo) || depende(a) || depende(b) || pp(viejo) != pp(a) || self.grupos.get(&viejo.id) != Some(&0) {
+            return None;
+        }
+        let (s, k) = self.doc.secciones.iter().enumerate().find_map(|(i, s)| Some((i, s.bloques.iter().position(|b| matches!(b, Bloque::Parrafo(p) if p.id == viejo.id))?)))?;
+        let mut raiz = self.arbol.raiz.sin_hijos();
+        let mut cuerpo = self.arbol.raiz.hijo("body")?.sin_hijos();
+        cuerpo.hijos = vec![Hijo::E(viejo.clone()), Hijo::E(a.clone()), Hijo::E(b.clone())];
+        raiz.hijos.push(Hijo::E(cuerpo));
+        let mut d = Documento::leer(&mut self.q, &self.parte, &raiz.a_nodo(), &mut self.imagenes).ok()?;
+        let mut v = std::mem::take(&mut d.secciones.first_mut()?.bloques).into_iter();
+        let (Some(Bloque::Parrafo(mut v0)), Some(Bloque::Parrafo(pa)), Some(Bloque::Parrafo(pb)), None) = (v.next(), v.next(), v.next(), v.next()) else { return None };
+        let Bloque::Parrafo(actual) = &self.doc.secciones[s].bloques[k] else { return None };
+        // Lists count from what comes before: their marks need the whole document.
+        if actual.marca.is_some() || pa.marca.is_some() || pb.marca.is_some() || actual.prop.num.is_some() || pb.prop.num.is_some() {
+            return None;
+        }
+        // Only valid if read alone it comes out as read in its place.
+        v0.marca = None;
+        if format!("{v0:?}") != format!("{actual:?}") || self.grupos.contains_key(&pb.id) {
+            return None;
+        }
+        let (ida, idb) = (pa.id, pb.id);
+        let bl = &mut self.doc.secciones[s].bloques;
+        bl[k] = Bloque::Parrafo(pa);
+        bl.insert(k + 1, Bloque::Parrafo(pb));
+        self.doc.hay_cambios |= d.hay_cambios;
+        let i = *self.orden.get(&ida)?;
+        self.ids.insert(i + 1, idb);
+        self.grupos.insert(idb, 0);
+        for (j, p) in self.ids.iter().enumerate().skip(i + 1) {
+            self.orden.insert(*p, j);
+        }
+        Some((s, k))
+    }
     /// Notas, comentarios, encabezados y pies, para editarlos con el documento.
     fn cargar_partes(&mut self) {
         let rels = self.q.relaciones(&self.parte);
@@ -727,7 +769,7 @@ impl Editor {
     fn releer(&mut self) -> R<()> {
         self.q.renovar();
         let p = std::mem::take(&mut self.pend);
-        if !p.todo && p.parrafos.is_empty() {
+        if !p.todo && p.parrafos.is_empty() && p.partidos.is_empty() {
             if p.comentarios {
                 // El texto no se mueve: basta con leer otra vez los comentarios.
                 let x = self.partes_leidas();
@@ -741,7 +783,19 @@ impl Editor {
             }
             return Ok(());
         }
-        if let (false, false, [(a, n)]) = (p.todo, p.comentarios, &p.parrafos[..]) {
+        if let (false, false, [], [(v, a, b)]) = (p.todo, p.comentarios, &p.parrafos[..], &p.partidos[..]) {
+            if let Some((s, k)) = self.releer_partido(v, a, b) {
+                #[cfg(debug_assertions)]
+                {
+                    let x = self.partes_leidas();
+                    let d = Documento::leer_con(&mut self.q, &self.parte, &self.arbol.raiz.a_nodo(), &mut self.imagenes, &x).map_err(err)?;
+                    assert!(format!("{:?}", d.secciones) == format!("{:?}", self.doc.secciones), "lectura rápida distinta al partir");
+                }
+                self.cambio = if self.cambio == Cambio::Nada { Cambio::Partido(s, k) } else { Cambio::Todo };
+                return Ok(());
+            }
+        }
+        if let (false, false, [(a, n)], []) = (p.todo, p.comentarios, &p.parrafos[..], &p.partidos[..]) {
             if let Some((s, b)) = self.releer_parrafo(a, n) {
                 // En las pruebas, el atajo tiene que dar lo mismo que leerlo todo.
                 #[cfg(debug_assertions)]
@@ -870,10 +924,15 @@ impl Editor {
             [Hijo::E(e)] if e.es("p") => Some(e.clone()),
             _ => None,
         };
+        let mitades = match &s.nuevos[..] {
+            [Hijo::E(a), Hijo::E(b)] if a.es("p") && b.es("p") => Some((a.clone(), b.clone())),
+            _ => None,
+        };
         let viejos: Vec<Hijo> = p.hijos.splice(s.i..s.i + s.n, s.nuevos).collect();
-        match (&viejos[..], nuevo) {
+        match (&viejos[..], nuevo, mitades) {
             _ if comentario => self.pend.comentarios = true,
-            ([Hijo::E(v)], Some(n)) if v.id == n.id => self.pend.parrafos.push((v.clone(), n)),
+            ([Hijo::E(v)], Some(n), _) if v.id == n.id => self.pend.parrafos.push((v.clone(), n)),
+            ([Hijo::E(v)], _, Some((a, b))) if v.id == a.id => self.pend.partidos.push((v.clone(), a, b)),
             _ => self.pend.todo = true,
         }
         Some(Sust { padre: s.padre, i: s.i, n, nuevos: viejos })
