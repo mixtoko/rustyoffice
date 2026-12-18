@@ -844,6 +844,12 @@ fn delim(d: &str, abre: bool) -> String {
 
 /// Texto suelto, con palabras para los signos.
 fn texto_a(t: &str, e: Estilo, o: &mut Vec<String>) {
+    // An upright function name is the StarMath keyword itself, not `nitalic {s i n}`.
+    if e.letra == Letra::Recta && e.familia == Familia::Romana && !e.normal && FUNCIONES.contains(&t) {
+        // LibreOffice has no keyword for the Spanish names: `func` makes them upright there too.
+        o.push(if matches!(t, "sen" | "tg" | "lg") { format!("func {t}") } else { t.to_string() });
+        return;
+    }
     if e.normal {
         o.push(format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\"")));
         return;
@@ -1170,4 +1176,16 @@ pub fn normalizar(f: &mut Fila) {
         hijos_mut(e, &mut normalizar);
     }
     compactar(f);
+}
+
+#[cfg(test)]
+mod funciones_rectas {
+    use super::*;
+    #[test]
+    fn un_nombre_recto_se_escribe_como_funcion() {
+        let f = vec![Elem::Texto("sin".into(), Estilo { letra: Letra::Recta, ..Estilo::default() }), Elem::Texto("x".into(), Estilo::default())];
+        assert_eq!(escribir(&f), "sin x");
+        let f = vec![Elem::Texto("sen".into(), Estilo { letra: Letra::Recta, ..Estilo::default() })];
+        assert_eq!(escribir(&f), "func sen");
+    }
 }

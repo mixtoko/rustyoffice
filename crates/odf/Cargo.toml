@@ -9,6 +9,8 @@ ooxml.workspace=true
 zip.workspace=true
 # Para escribir en ODP el contorno de las formas prefijadas de PowerPoint.
 dibujo.workspace=true
+# Formulas: MathML of ODF to and from OMML of Word.
+ecuaciones.workspace=true
 [dev-dependencies]
 presentacion.workspace=true
 documento.workspace=true
