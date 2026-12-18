@@ -21,7 +21,7 @@ pub const MAX_WORD: usize = 80;
 /// Folders to look for dictionaries in, in order of preference.
 pub fn dirs() -> Vec<PathBuf> {
     // For tests: only the given folders.
-    if let Some(v) = std::env::var_os("OFICINA_DICCIONARIOS") {
+    if let Some(v) = std::env::var_os("RUSTYOFFICE_DICTIONARIES").or_else(|| std::env::var_os("OFICINA_DICCIONARIOS")) {
         return std::env::split_paths(&v).collect();
     }
     let mut v = vec![];

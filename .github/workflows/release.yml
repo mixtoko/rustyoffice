@@ -37,10 +37,10 @@ jobs:
           V: ${{ needs.packages.outputs.version }}
         run: |
           set -euo pipefail
-          herramientas/paquetes/manifiestos.sh "$V" dist "$RUNNER_TEMP/manifests"
+          tools/packaging/manifests.sh "$V" dist "$RUNNER_TEMP/manifests"
           tar -C "$RUNNER_TEMP" -czf dist/manifests.tar.gz manifests
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
-          herramientas/paquetes/notas.sh "$V" dist > "$RUNNER_TEMP/notes.md"
+          tools/packaging/notes.sh "$V" dist > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
           ls -l dist
       - name: Keep the packages (manual run)

@@ -6,10 +6,10 @@ string literals that look like interface text, skips tests and developer
 messages, and compares them with crates/app/i18n/en.tsv (Spanish<TAB>English).
 
 Usage:
-  herramientas/i18n_extraer.py            missing entries, ready to paste into en.tsv
-  herramientas/i18n_extraer.py --todas    every UI-looking literal found
-  herramientas/i18n_extraer.py --sobran   entries in en.tsv no source uses any more
-  herramientas/i18n_extraer.py --plantillas  format!() strings with Spanish text
+  tools/i18n_extract.py            missing entries, ready to paste into en.tsv
+  tools/i18n_extract.py --todas    every UI-looking literal found
+  tools/i18n_extract.py --sobran   entries in en.tsv no source uses any more
+  tools/i18n_extract.py --templates   format!() strings with Spanish text (--plantillas also works)
                                           (candidates for trf!)
 Exit status is always 0: the list is a to-do, not a failure.
 """
@@ -22,7 +22,7 @@ TABLA = os.path.join(RAIZ, 'crates/app/i18n/en.tsv')
 IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
-OTROS = ['crates/hoja/src/objetos.rs', 'crates/ooxml/src/papel.rs']
+OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
@@ -165,7 +165,7 @@ def parece_ui(s):
 
 # Files with no interface text: package metadata (English already) and OS bindings, whose
 # literals are registry keys, Objective-C selectors and folder names.
-SIN_INTERFAZ = ('crates/app/src/paquete.rs', 'crates/app/src/plataforma/')
+SIN_INTERFAZ = ('crates/app/src/package.rs', 'crates/app/src/platform/')
 
 
 def rs_de(rutas):
@@ -177,7 +177,7 @@ def rs_de(rutas):
         for d, _, fs in os.walk(r):
             for f in sorted(fs):
                 ruta = os.path.join(d, f)
-                if f.endswith('.rs') and not f.startswith('pruebas') and not os.path.relpath(ruta, RAIZ).startswith(SIN_INTERFAZ):
+                if f.endswith('.rs') and not (f == 'tests.rs' or f.endswith('_tests.rs')) and not os.path.relpath(ruta, RAIZ).startswith(SIN_INTERFAZ):
                     yield ruta
 
 
@@ -224,7 +224,7 @@ def leer_ignorar():
 def main():
     ui, plantillas = extraer()
     tabla, ignorar = leer_tabla(), leer_ignorar()
-    if '--plantillas' in sys.argv:
+    if '--templates' in sys.argv or '--plantillas' in sys.argv:
         for s, r in sorted(plantillas.items(), key=lambda x: (x[1], x[0])):
             print(f'{r}\t{s!r}')
         return

@@ -3,7 +3,7 @@
 Inventory of what RustyWriter already does in page layout, compared with what people use every
 day in LibreOffice Writer, and the prioritised list of what is missing. Every item must read and
 save in DOCX and ODT without losing anything (the ODT path goes through the neutral model in
-`crates/odf/src/texto/modelo.rs`) and look the same on screen and in `--pdf`.
+`crates/odf/src/text/model.rs`) and look the same on screen and in `--pdf`.
 
 ## Already there
 - Sections: page size and margins (presets from the Page menu), orientation, columns (1 to 3,

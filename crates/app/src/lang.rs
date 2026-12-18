@@ -1,9 +1,9 @@
 //! Interface language. The source strings are Spanish; English comes from
-//! `i18n/en.tsv` (Spanish<TAB>English), looked up when a string is drawn.
+//! `i18n/en.tsv` (`Spanish<TAB>English`), looked up when a string is drawn.
 //!
 //! Only interface chrome goes through [`tr`]: document text, cell values, file
-//! names and what the user types are drawn with the `_crudo` helpers instead.
-//! Strings built with `format!` use [`trf!`], which looks up the template.
+//! names and what the user types are drawn with the `raw_` helpers instead.
+//! Strings built with `format!` use `trf!`, which looks up the template.
 //!
 //! Choice, first match wins: `RUSTYOFFICE_LANG=en|es`, the `idioma_interfaz`
 //! key of the preferences file (`$XDG_CONFIG_HOME/rustyoffice/ajustes`, `en` or

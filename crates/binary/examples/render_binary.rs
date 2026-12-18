@@ -1,5 +1,5 @@
 //! Like `paint` in `layout`, but translating the .doc (or the .ppt) first. For
-//! `tools/comparar_word.py`, which requires the program to be called `paint`, link it under
+//! `tools/compare_word.py`, which requires the program to be called `paint`, link it under
 //! that name in another folder: `ln -s $PWD/target/release/examples/pintar_binario DIR/pintar`.
 use std::time::Instant;
 fn main() {

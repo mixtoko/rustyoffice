@@ -1,4 +1,4 @@
-//! .ppt made with LibreOffice from a hand-written PPTX (`tests/generar.py`): it is translated
+//! .ppt made with LibreOffice from a hand-written PPTX (`tests/fixtures/generate.py`): it is translated
 //! and what `presentation` shows is checked.
 use ooxml::Package;
 use std::io::Read;
@@ -62,7 +62,7 @@ fn broken_files() {
         s
     };
     let t = std::time::Instant::now();
-    let n: usize = std::env::var("BINARIO_ESTROPEAR").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
+    let n: usize = std::env::var("RUSTYOFFICE_CORRUPT_ITERS").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
     let mut read_count = 0;
     for k in 0..n {
         let mut b = MIXED.to_vec();
