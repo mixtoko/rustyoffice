@@ -120,9 +120,10 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Data validation with drop-down lists.
 - Charts: create, change the type, data, titles, legend and colours, move, resize.
 - Comments, hyperlinks and paste special.
-- Filters, multi-column sort, fill series, remove duplicates, text to columns.
-- Merge cells, freeze panes; insert, hide, move and copy rows, columns and sheets, tab colour, sheet protection.
-- Print area and page setup.
+- Filters (AutoFilter, Standard Filter with one or two conditions joined by AND or OR, largest or smallest N or N %), multi-column sort, fill series, remove duplicates, text to columns.
+- Name Box and Manage Names (Ctrl+F3) for named ranges with workbook or sheet scope.
+- Merge cells, freeze panes; insert, hide, move and copy rows, columns and sheets, tab colour. Protect a sheet or the workbook structure with an optional password and a choice of what stays allowed; Excel and LibreOffice passwords are understood and kept, never stored in clear.
+- Print area, page setup, actual size, scale or fit to N × M pages, rows and columns to repeat, manual page breaks. Insert Image anchored to a cell.
 - Data menu: pivot tables (create, change fields, refresh, fold), grouping with outline buttons and subtotals, CSV import with a preview and CSV save options, goal seek and descriptive statistics.
 </details>
 
@@ -174,6 +175,11 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Export as PDF:** searchable text, with options for page range, lossless or JPEG images at 300 or 150 dpi, bookmarks from headings, sheets or slides, active links (web and table of contents jumps), comments as PDF notes, and title, author and subject.
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), duplex on the long or short edge, orientation, paper size, 1, 2 or 4 pages per sheet, and a live preview. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages or handouts with 3 or 6 slides per page. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
+- **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
+- **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
+- **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
+- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
+- **Keyboard and accessibility:** F10 and Alt+letter open the menus, arrows move between them, the keyboard choice is outlined, and there are high contrast themes (light and dark).
 - **Preferences:** your name, recovery interval, theme, spell checker language, units, default font.
 - **Light and dark themes**, and an **interface in English or Spanish:** it follows the system language (Spanish if it is Spanish, English otherwise). To choose, set `RUSTYOFFICE_LANG=en` or `es`, or add `idioma_interfaz=en` or `es` to `~/.config/rustyoffice/ajustes` (the preferences file). Document text is never translated.
 
