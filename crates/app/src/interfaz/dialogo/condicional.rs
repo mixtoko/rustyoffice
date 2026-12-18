@@ -1,4 +1,4 @@
-//! Formato condicional: la lista de reglas de la hoja y el editor de cada una.
+//! Conditional formatting: the sheet's list of rules and the editor for each one.
 use super::*;
 use ::hoja::funciones::{a_espanol, a_ingles};
 use ::hoja::reglas::{De, Definicion, Formato as Dxf, ReglaNueva, ICONOS};
@@ -74,7 +74,7 @@ const ESTILOS: [(&str, Option<u32>, Option<u32>, bool); 7] = [
     ("Personalizado", None, None, false),
 ];
 
-// Campos.
+// Fields.
 const RANGO: u8 = 1;
 const V1: u8 = 2;
 const V2: u8 = 3;
@@ -99,7 +99,7 @@ fn tipo_de(d: &Definicion) -> usize {
     }
 }
 
-/// Valor de una comparación tal como lo escribe el usuario.
+/// Value of a comparison as the user types it.
 fn de_formula(f: &str) -> String {
     if let Ok(n) = f.trim().parse::<f64>() {
         return crate::regional::decimal(n.to_string());
@@ -109,7 +109,7 @@ fn de_formula(f: &str) -> String {
     }
     format!("={}", a_espanol(f))
 }
-/// Y al revés: número, texto entre comillas o fórmula en inglés.
+/// And the other way round: number, quoted text or formula in English.
 fn a_formula(s: &str) -> Result<String, String> {
     let t = s.trim();
     if t.is_empty() {
@@ -134,7 +134,7 @@ pub(super) fn texto_rangos(v: &[Rango]) -> String {
     v.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ")
 }
 
-/// Cómo se lee la regla en la lista.
+/// How the rule reads in the list.
 fn describir(d: &Definicion) -> String {
     let busca = |v: &[(&str, &str)], k: &str| v.iter().find(|x| x.1 == k).map_or(k.to_string(), |x| crate::idioma::tr(x.0).to_string());
     let f = |i: usize| d.formulas.get(i).map(|x| de_formula(x)).unwrap_or_default();
@@ -159,11 +159,11 @@ fn describir(d: &Definicion) -> String {
 #[derive(Clone)]
 struct Item {
     rangos: Vec<Rango>,
-    /// Número en el archivo, si es una de las que había.
+    /// Number in the file, if it is one of the rules that were already there.
     orden: Option<u32>,
     def: Definicion,
     formato: Option<Dxf>,
-    /// Ya no es como se leyó.
+    /// No longer as it was read.
     cambiada: bool,
 }
 
@@ -172,9 +172,9 @@ pub(in super::super) struct Gestor {
     items: Vec<Item>,
     elegida: usize,
     cambiado: bool,
-    /// Lo elegido al abrir, para las reglas nuevas.
+    /// What was selected on opening, for new rules.
     seleccion: Rango,
-    /// Abierto solo para crear una: se aplica en cuanto vuelve.
+    /// Opened only to create one: it is applied as soon as it returns.
     directo: bool,
 }
 
@@ -183,7 +183,7 @@ fn formato_de(d: &::hoja::estilos::Diferencial) -> Dxf {
 }
 
 impl App {
-    /// La lista de reglas de la hoja, con la primera que toca a la selección elegida.
+    /// The sheet's list of rules, with the first one that touches the selection chosen.
     pub(in super::super) fn abrir_condicional(&mut self, nueva: bool) {
         if !self.poder_editar() || !self.confirmar_celda(0, 0) {
             return;
@@ -282,7 +282,7 @@ impl Contenido for Gestor {
                 self.items[i] = item;
                 self.elegida = i;
             }
-            // Las nuevas, delante: mandan sobre las que había.
+            // New ones go first: they take precedence over the existing ones.
             _ => {
                 self.items.insert(0, item);
                 self.elegida = 0;
@@ -316,14 +316,14 @@ impl Contenido for Gestor {
     }
 }
 
-/// El motivo del último fallo, o uno general.
+/// The reason for the last failure, or a general one.
 pub(super) fn nota(app: &App) -> String {
     app.pestanas.get(app.actual).and_then(|p| p.nota.clone()).unwrap_or_else(|| "No se ha podido hacer".into())
 }
 
-/// Editor de una regla.
+/// Editor for one rule.
 struct Regla {
-    /// La que se edita; sin ella, es nueva.
+    /// The rule being edited; without it, the rule is new.
     indice: Option<usize>,
     orden: Option<u32>,
     tipo: usize,
@@ -336,7 +336,7 @@ struct Regla {
     parar: bool,
     estilo: usize,
     formato: Dxf,
-    /// Como estaba al abrir, para no reescribir la que no cambia.
+    /// As it was on opening, so a rule that does not change is not rewritten.
     inicial: Option<(Definicion, Option<Dxf>)>,
 }
 
@@ -402,7 +402,7 @@ impl Regla {
             (CUANTOS, crate::regional::decimal(d.rango.to_string())),
             (FORMULA, if r.tipo == 7 { f(0) } else { String::new() }),
         ];
-        // Lo que saldría sin tocar nada: si al aceptar es igual, se copia la original.
+        // What would come out without touching anything: if it is the same on accepting, the original is copied.
         let c: HashMap<u8, Campo> = campos.iter().map(|(k, s)| (*k, Campo::nuevo(s))).collect();
         r.inicial = r.definicion(&c).ok().map(|d| (d, r.con_formato()));
         if x.cambiada {

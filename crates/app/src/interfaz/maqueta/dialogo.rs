@@ -4,7 +4,7 @@ use documento::edicion::TipoForma;
 
 pub(super) enum Valor {
     Texto(Campo),
-    /// Text that may have several lines (Mayús+Intro).
+    /// Text that may have several lines (Shift+Enter).
     Lineas(Campo),
     Si(bool),
     Elige(usize, Vec<String>),

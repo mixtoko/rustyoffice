@@ -5,7 +5,7 @@ use super::imprenta::{Envio, Programas};
 use super::*;
 use std::collections::HashMap;
 
-/// Lo que hace falta para componer las páginas en otro hilo.
+/// What is needed to lay out the pages in another thread.
 pub(super) enum Origen {
     /// Ready pages and, for a workbook, each sheet's name and first page.
     Paginas(Arc<Vec<Pagina>>, Vec<(String, usize)>),
@@ -76,7 +76,7 @@ impl App {
             Vista::Laminas(v) => (Origen::Paginas(Arc::new(v.todas(&mut self.fuentes)), vec![]), Arc::new((0..v.num()).map(|i| v.notas_de(i)).collect())),
             Vista::Hoja(v) => {
                 let visibles = (0..v.libro.hojas.len()).filter(|i| !v.libro.hojas[*i].oculta).collect();
-                // Al imprimir, solo la hoja que se ve.
+                // When printing, only the sheet in view.
                 let hojas = if imprime { vec![v.idx] } else { visibles };
                 (Origen::Libro { libro: v.libro.clone(), editado: p.editor.is_some(), hojas, solo: None }, Arc::default())
             }
@@ -129,13 +129,13 @@ impl App {
         }
         None
     }
-    /// Para la línea de órdenes.
+    /// For the command line.
     pub fn exportar(&mut self, ruta: PathBuf) {
         if let Some(t) = self.trabajo_basico(Destino::Archivo(ruta)) {
             self.hacer_trabajo(t);
         }
     }
-    /// Fallo de la última exportación.
+    /// Failure of the last export.
     pub fn resultado(&self) -> Result<(), String> {
         match self.pestanas.first().and_then(|p| p.nota.as_deref()) {
             Some(n) if n.starts_with("PDF: ") => Err(n[5..].to_string()),

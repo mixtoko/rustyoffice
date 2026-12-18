@@ -1,28 +1,28 @@
-//! Recuperación automática: copia cada pocos minutos lo que no se ha guardado y, al arrancar
-//! tras un cierre inesperado, ofrece recuperarlo.
+//! Automatic recovery: every few minutes it copies what has not been saved and, on start-up
+//! after an unexpected shutdown, offers to recover it.
 //!
-//! El reloj solo se arma cuando hay cambios sin copiar: en reposo no despierta la CPU. La copia
-//! (pasar el documento a bytes) se hace en la interfaz, pero solo cuando el usuario lleva un rato
-//! sin tocar nada; escribirla en disco va en otro hilo.
+//! The timer is only armed when there are uncopied changes: at rest it does not wake the CPU. The copy
+//! (turning the document into bytes) is made in the interface, but only when the user has not
+//! touched anything for a while; writing it to disk happens in another thread.
 use super::comun::{Dialogo, Op};
 use super::*;
 use crate::recuperacion::{Almacen, Huerfana, Info};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-/// Sin tocar nada durante este rato, se puede copiar sin molestar.
+/// With nothing touched for this long, a copy can be made without getting in the way.
 const REPOSO: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 pub(crate) struct Recup {
-    /// Sin almacén no se copia nada (pruebas, `--captura`, `--pdf`).
+    /// Without a store nothing is copied (tests, `--captura`, `--pdf`).
     pub almacen: Option<Almacen>,
-    /// Versión copiada de cada pestaña.
+    /// Copied version of each tab.
     copiadas: HashMap<u64, u64>,
     armado: bool,
-    /// Último dibujo: hay alguien usando la aplicación.
+    /// Last drawing: someone is using the application.
     pub actividad: Option<Instant>,
-    /// Lo que tardó la última copia en pasarse a bytes.
+    /// How long the last copy took to turn into bytes.
     pub ultima: Option<Duration>,
 }
 
@@ -35,7 +35,7 @@ fn version(p: &Pestana) -> Option<u64> {
         _ => None,
     }
 }
-/// Extensión de la copia: dice cómo volver a leerla.
+/// Extension of the copy: it says how to read it back.
 fn ext_copia(p: &Pestana) -> String {
     let e = p.ruta.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
     let e = match &p.vista {
@@ -50,7 +50,7 @@ fn ext_copia(p: &Pestana) -> String {
     };
     e.to_string()
 }
-/// «hoy a las 10:32», «ayer a las…» o «el 17-12-2026 a las…».
+/// «hoy a las 10:32», «ayer a las…» or «el 17-12-2026 a las…».
 fn cuando(s: u64) -> String {
     let local = |s: u64| s as i64 + ooxml::desfase_local(s as i64);
     let (l, hoy) = (local(s), local(crate::recuperacion::ahora()));
@@ -66,7 +66,7 @@ fn cuando(s: u64) -> String {
 }
 
 impl App {
-    /// Activa las copias de recuperación y busca las de una sesión que se cerró mal.
+    /// Turns on recovery copies and looks for those of a session that ended badly.
     pub fn iniciar_recuperacion(&mut self) {
         if let Some(a) = Almacen::por_defecto() {
             self.iniciar_recuperacion_con(a);
@@ -89,7 +89,7 @@ impl App {
             self.comun.dialogo = Some(Dialogo::Recuperar(h));
         }
     }
-    /// Necesita copia nueva, o quitar la que tiene.
+    /// Needs a new copy, or removing the one it has.
     fn pendiente(&self, p: &Pestana) -> bool {
         let r = &self.comun.recup;
         let Some(a) = &r.almacen else { return false };
@@ -102,7 +102,7 @@ impl App {
             a.tiene(p.id)
         }
     }
-    /// Tras cada dibujo: si hay cambios sin copiar, arma el reloj.
+    /// After each drawing: if there are uncopied changes, arms the timer.
     pub(super) fn vigilar_recuperacion(&mut self) {
         let r = &mut self.comun.recup;
         if r.almacen.is_none() {
@@ -128,13 +128,13 @@ impl App {
         });
         self.comun.recup.armado = h.is_ok();
     }
-    /// Ha sonado el reloj: copia (o guarda) un documento, y sigue con el siguiente si hay más.
+    /// The timer went off: copies (or saves) one document, and moves on to the next if there are more.
     pub(super) fn recuperacion_tick(&mut self) {
         self.comun.recup.armado = false;
         if self.comun.recup.almacen.is_none() {
             return;
         }
-        // Con el usuario a mitad de algo, se espera a que pare.
+        // With the user in the middle of something, it waits for them to stop.
         let ocupado = self.pregunta.is_some() || self.menu.is_some() || self.arrastre != Arrastre::No;
         if ocupado || self.comun.recup.actividad.is_some_and(|t| t.elapsed() < REPOSO) {
             return self.armar(REPOSO);
@@ -142,7 +142,7 @@ impl App {
         let Some(i) = self.pestanas.iter().position(|p| self.pendiente(p)) else { return };
         self.copiar_pestana(i);
         if self.pestanas.iter().any(|p| self.pendiente(p)) {
-            // Lo que el usuario haya hecho mientras tanto va antes en la cola.
+            // Whatever the user did in the meantime goes first in the queue.
             self.armar(Duration::ZERO);
         }
     }
@@ -168,7 +168,7 @@ impl App {
         let b = p.bytes();
         self.comun.recup.ultima = Some(t.elapsed());
         let info = Info { ruta: p.ruta.clone(), titulo: p.titulo.clone(), ext: ext_copia(p), fecha: crate::recuperacion::ahora(), sello: p.sello };
-        // Si no se puede, se espera al próximo cambio: nunca en bucle.
+        // If it cannot, it waits for the next change: never in a loop.
         self.comun.recup.copiadas.insert(id, v.unwrap_or(0));
         match (b, self.comun.recup.almacen.as_mut()) {
             (Ok(b), Some(a)) => a.guardar(id, info, b),
@@ -176,7 +176,7 @@ impl App {
             _ => {}
         }
     }
-    /// El documento se ha guardado o cerrado: su copia sobra.
+    /// The document has been saved or closed: its copy is no longer needed.
     pub(super) fn olvidar_copia(&mut self, id: u64) {
         let r = &mut self.comun.recup;
         r.copiadas.remove(&id);
@@ -184,7 +184,7 @@ impl App {
             a.borrar(id);
         }
     }
-    /// Cierre normal: no queda ninguna copia.
+    /// Normal shutdown: no copy is left.
     pub(super) fn terminar_recuperacion(&mut self) {
         if let Some(a) = &mut self.comun.recup.almacen {
             a.terminar();
@@ -246,8 +246,8 @@ impl App {
         }
         orden
     }
-    /// Abre la copia como documento con cambios sin guardar, apuntando a su archivo original
-    /// (o sin nombre, para guardarla en otra parte).
+    /// Opens the copy as a document with unsaved changes, pointing at its original file
+    /// (or untitled, to save it elsewhere).
     fn recuperar(&mut self, h: &Huerfana, otra_parte: bool) -> Result<(), String> {
         let b = Almacen::leer(h)?;
         let titulo = if otra_parte || h.info.ruta.as_os_str().is_empty() {
@@ -257,7 +257,7 @@ impl App {
         };
         let id = self.pestana_de_bytes(titulo, &h.info.ext, b)?;
         let i = self.pestanas.iter().position(|p| p.id == id).ok_or("no se ha abierto")?;
-        // Desde ahora es de esta sesión: nadie más la ofrecerá, y sigue protegida hasta que se guarde.
+        // From now on it belongs to this session: nobody else will offer it, and it stays protected until it is saved.
         let r = self.comun.recup.almacen.as_mut().ok_or("sin carpeta de recuperación").and_then(|a| a.adoptar(h, id).map_err(|_| "otra ventana ya la ha recuperado"));
         if let Err(e) = r {
             self.cerrar(i);
@@ -266,7 +266,7 @@ impl App {
         let p = &mut self.pestanas[i];
         if !otra_parte && !h.info.ruta.as_os_str().is_empty() {
             p.ruta = h.info.ruta.clone();
-            // Si el original cambió después de la copia, guardar preguntará antes de pisarlo.
+            // If the original changed after the copy, saving will ask before overwriting it.
             p.sello = h.info.sello;
         }
         match &mut p.vista {
@@ -365,14 +365,14 @@ mod pruebas {
         b.app.iniciar_recuperacion_con(Almacen::nuevo(d.clone()));
         b.app.nuevo_documento();
         b.pintar();
-        // Sin cambios no hay nada que copiar ni reloj.
+        // Without changes there is nothing to copy and no timer.
         assert!(!b.app.comun.recup.armado);
         tic(&mut b);
         assert!(copias(&d).is_empty());
         b.app.tecla(Tecla::Letra('h'), Mods::default(), Some("hola"));
         b.pintar();
         assert!(b.app.comun.recup.armado, "un cambio arma el reloj");
-        // Con el usuario tecleando se espera.
+        // While the user is typing, it waits.
         b.app.evento(Evento::Recuperar);
         assert!(copias(&d).is_empty());
         tic(&mut b);
@@ -380,11 +380,11 @@ mod pruebas {
         let id = b.app.pestanas[0].id;
         assert_eq!(copias(&d), [format!("{pid}-{id}.docx"), format!("{pid}-{id}.info"), format!("sesion-{pid}")]);
         let antes = std::fs::metadata(d.join(format!("{pid}-{id}.docx"))).unwrap().modified().unwrap();
-        // Sin más cambios no se vuelve a copiar ni se arma.
+        // With no more changes it is neither copied again nor armed.
         b.pintar();
         assert!(!b.app.comun.recup.armado);
         assert!(b.app.comun.recup.ultima.is_some());
-        // Cerrar sin guardar la borra.
+        // Closing without saving deletes it.
         b.app.pedir_cerrar(0);
         b.app.hacer(Accion::NoGuardar(Tras::Cerrar));
         b.app.comun.recup.almacen.as_mut().unwrap().esperar(Duration::from_secs(5));
@@ -408,14 +408,14 @@ mod pruebas {
         tic(&mut b);
         tic(&mut b);
         assert_eq!(copias(&d).len(), 5, "{:?}", copias(&d));
-        // Guardar la hoja quita su copia.
+        // Saving the sheet removes its copy.
         let f = d.join("libro.xlsx");
         let id = b.app.pestanas[0].id;
         b.app.guardar_en(id, f.clone());
         assert!(!b.app.pestanas[0].cambiado());
         b.app.comun.recup.almacen.as_mut().unwrap().esperar(Duration::from_secs(5));
         assert_eq!(copias(&d).len(), 4, "{:?}", copias(&d));
-        // Salir con el documento descartado no deja nada de la sesión.
+        // Quitting with the document discarded leaves nothing from the session.
         b.app.elegir(1);
         b.app.hacer(Accion::NoGuardar(Tras::Salir));
         assert_eq!(b.app.salir(), Some(Orden2::Salir));
@@ -428,7 +428,7 @@ mod pruebas {
         let d = carpeta("recuperar");
         std::fs::create_dir_all(&d).unwrap();
         let original = d.join("carta.docx");
-        // Sesión que se corta sin cerrar: su proceso ya no existe.
+        // Session cut off without closing: its process no longer exists.
         let muerto = {
             let mut h = std::process::Command::new("true").spawn().unwrap();
             let p = h.id();
@@ -448,7 +448,7 @@ mod pruebas {
             b.pintar();
             tic(&mut b);
             tic(&mut b);
-            // Aquí la aplicación muere: no hay salir() ni cerrar().
+            // The application dies here: there is no `salir()` or `cerrar()`.
             std::mem::forget(b);
         }
         let guardado = std::fs::read(&original).unwrap();
@@ -457,7 +457,7 @@ mod pruebas {
         let Some(Dialogo::Recuperar(v)) = &b.app.comun.dialogo else { panic!("no se ofrece recuperar") };
         assert_eq!(v.len(), 2);
         b.pintar();
-        // El panel se ve, con sus botones.
+        // The panel is shown, with its buttons.
         assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Recuperar(1))));
         b.accion(Accion::Comun(Op::RecuperarTodo));
         assert!(b.app.comun.dialogo.is_none());
@@ -471,14 +471,14 @@ mod pruebas {
         assert!(todo.contains("y sin guardar"), "lleva lo no guardado: {todo}");
         let h = b.app.pestanas.iter().find(|p| matches!(p.vista, Vista::Hoja(_))).unwrap();
         assert!(h.ruta.as_os_str().is_empty() && h.cambiado());
-        // El original sigue como estaba hasta que se guarda.
+        // The original stays as it was until it is saved.
         assert_eq!(std::fs::read(&original).unwrap(), guardado);
         let i = b.app.pestanas.iter().position(|p| p.ruta == original).unwrap();
         b.app.elegir(i);
         assert_eq!(b.app.guardar(Tras::Nada), None);
         assert!(!b.app.pestanas[i].cambiado());
         assert_ne!(std::fs::read(&original).unwrap(), guardado);
-        // Nada de la sesión muerta.
+        // Nothing from the dead session.
         b.app.comun.recup.almacen.as_mut().unwrap().esperar(Duration::from_secs(5));
         assert!(!copias(&d).iter().any(|n| n.contains(&muerto.to_string())), "{:?}", copias(&d));
         assert!(Almacen::nuevo(d.clone()).huerfanas().is_empty());

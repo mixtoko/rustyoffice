@@ -1,12 +1,12 @@
-//! Comentarios e hipervínculos de una celda: menú, diálogos y notas siempre a la vista.
+//! Comments and hyperlinks of a cell: menu, dialogs and always-visible notes.
 use super::*;
 use ::hoja::{letras, Rango};
 
-/// Líneas del comentario: cada una, un campo.
+/// Comment lines: one field each.
 const LINEAS: u8 = 8;
 const MAX_NOTAS: usize = 40;
 
-/// Órdenes sueltas de los menús, sin diálogo.
+/// Standalone menu commands, with no dialog.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in super::super) enum Hace {
     BorrarNota,
@@ -31,7 +31,7 @@ fn nombre(c: (u32, u32)) -> String {
 }
 
 impl App {
-    /// Entradas del menú de una celda para su comentario y su enlace.
+    /// Entries of a cell's menu for its comment and its link.
     pub(super) fn opciones_nota(&mut self, v: &mut Vec<barra::Opcion>) {
         let Some((_, _, p)) = self.activa() else { return };
         let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
@@ -49,11 +49,11 @@ impl App {
             v.push(op("Insertar hipervínculo…", "Ctrl+Alt+K", abre(Abre::Enlace)));
         }
     }
-    /// Atajos de la hoja que abren diálogos.
+    /// Sheet shortcuts that open dialogs.
     pub(in super::super) fn atajo_hoja(&mut self, k: Tecla, m: Mods) -> bool {
         match k {
             Tecla::Letra('1') if m.ctrl && !m.alt => self.abrir_formato(),
-            // Ctrl+K es la cursiva, como en Calc y Excel en español.
+            // Ctrl+K is italic, as in Calc and Excel in Spanish.
             Tecla::Letra('k') if m.ctrl && m.alt => self.abrir_enlace(),
             Tecla::Letra('c') if m.ctrl && m.alt => self.abrir_nota(),
             _ => return false,
@@ -81,7 +81,7 @@ impl App {
             return self.avisar("La hoja está protegida");
         }
         let antes = h.comentarios.get(&p).cloned().unwrap_or_default();
-        // Lo que no quepa en las líneas va en la última.
+        // Whatever does not fit in the lines goes into the last one.
         let mut lineas: Vec<String> = antes.split('\n').map(String::from).collect();
         if lineas.len() > LINEAS as usize {
             let resto = lineas.split_off(LINEAS as usize - 1).join(" ");
@@ -106,13 +106,13 @@ impl App {
         let d = Vinculo { hoja, celda: p, habia: destino.is_some(), texto: texto.clone() };
         self.abrir_dialogo(Box::new(d), vec![(1, texto), (2, destino.unwrap_or_default())], 2);
     }
-    /// Las notas que se ven siempre, junto a su celda.
+    /// Notes that are always shown, next to their cell.
     pub(in super::super) fn pintar_comentarios_fijos(&mut self, o: &mut Vec<Orden>, t: &Tema) {
         let Some(v) = self.vista_hoja() else { return };
         let Some(h) = v.hoja().filter(|h| !h.notas_visibles.is_empty()) else { return };
         let cuerpo = v.cuerpo();
         let mut notas = vec![];
-        // Solo las de las celdas que se ven.
+        // Only those of the visible cells.
         for p in h.notas_visibles.iter().take(10_000) {
             let b = v.caja(h.combinada(p.0, p.1).unwrap_or(Rango::una(p.0, p.1)));
             if b[0] + b[2] < cuerpo[0] || b[1] + b[3] < cuerpo[1] || b[0] > cuerpo[0] + cuerpo[2] || b[1] > cuerpo[1] + cuerpo[3] {
@@ -206,7 +206,7 @@ impl Contenido for Vinculo {
     fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
         let destino = ::hoja::enlaces::destino_valido(d.texto(2))?;
         let t = d.texto(1).trim().to_string();
-        // Sin texto, la celda enseña la dirección.
+        // With no text, the cell shows the address.
         let texto = match (t.is_empty(), self.texto.is_empty()) {
             (true, true) => Some(destino.trim_start_matches("mailto:").to_string()),
             (false, _) if t != self.texto => Some(t),

@@ -1,4 +1,4 @@
-//! Panel para escribir el encabezado o el pie de página.
+//! Panel for typing the header or the footer.
 use super::*;
 
 const ANCHO: f32 = 380.;
@@ -8,7 +8,7 @@ pub(super) struct PanelZona {
     pie: bool,
     pub campo: Campo,
     numero: bool,
-    /// Lo que hay tiene algo que aquí no se puede conservar.
+    /// What is there has something that cannot be kept here.
     mas: bool,
 }
 
@@ -90,7 +90,7 @@ impl App {
         let w = self.boton(o, "Aceptar", x + 8., yb, 30., Accion::Zona(true), t);
         self.boton(o, "Cancelar", x + 14. + w, yb, 30., Accion::Zona(false), t);
     }
-    /// Casilla de marcar.
+    /// Check box.
     pub(super) fn pintar_marca(&self, o: &mut Vec<Orden>, q: Caja, si: bool, t: &Tema) {
         o.push(Orden::Rect { x: q[0], y: q[1], w: 14., h: 14., color: if si { t.acento } else { t.campo } });
         o.extend(dibujo::marco(q[0], q[1], 14., 14., 1., if si { t.acento } else { t.tenue }));

@@ -1,8 +1,8 @@
-//! Crear, guardar y cerrar sin perder nada por el camino.
+//! Create, save and close without losing anything along the way.
 use super::*;
 use ::hoja::edicion::Editor;
 
-/// Lo que falta por hacer cuando acabe de guardarse.
+/// What is left to do once saving finishes.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tras {
     Nada,
@@ -10,14 +10,14 @@ pub enum Tras {
     Salir,
 }
 pub(super) struct Pregunta {
-    /// Pestaña de la que se pregunta.
+    /// Tab the question is about.
     pub de: Option<u64>,
     pub texto: String,
     pub detalle: String,
     pub botones: Vec<(&'static str, Accion)>,
 }
 
-/// Nombre sugerido y carpeta para el diálogo de guardar.
+/// Suggested name and folder for the save dialog.
 fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
     let dir = p.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
     let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
@@ -71,14 +71,14 @@ impl App {
         });
         self.elegir(self.pestanas.len() - 1);
     }
-    /// Nota en la barra de la pestaña actual.
+    /// Note in the bar of the current tab.
     pub(super) fn anotar(&mut self, s: impl Into<String>) {
         if let Some(p) = self.pestanas.get_mut(self.actual) {
             p.nota = Some(s.into());
         }
     }
 
-    /// Hace lo respondido, sobre la pestaña de la que se preguntaba aunque ahora se vea otra.
+    /// Does what was answered, on the tab the question was about, even if another one is showing now.
     pub(super) fn responder(&mut self, a: Accion) -> Option<Orden2> {
         let p = self.pregunta.take()?;
         if let Some(id) = p.de.filter(|_| a != Accion::Cancelado) {
@@ -131,7 +131,7 @@ impl App {
         let (nombre, carpeta) = sugerencia(p);
         Some(Orden2::GuardarComo { id: p.id, nombre, carpeta, pdf: false })
     }
-    /// Respuesta del diálogo de guardar.
+    /// Answer from the save dialog.
     pub(super) fn guardar_en(&mut self, id: u64, ruta: PathBuf) -> Option<Orden2> {
         let i = self.pestanas.iter().position(|p| p.id == id)?;
         if i != self.actual {
@@ -163,7 +163,7 @@ impl App {
             (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if laminas => &[],
             _ if matches!(&p.vista, Vista::Laminas(v) if v.es_dibujo()) => crate::formatos::DE_DIBUJO,
             _ if laminas => crate::formatos::DE_LAMINAS,
-            // Un libro con macros solo puede guardarse como tal.
+            // A workbook with macros can only be saved as one.
             (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
             (true, _) => crate::formatos::DE_HOJA,
             (false, _) => crate::formatos::DE_TEXTO,
@@ -203,7 +203,7 @@ impl App {
                 Vista::Hoja(v) => {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
                     if ext == "csv" && !e.es_csv() {
-                        // Una copia: el libro abierto sigue siendo el que era.
+                        // A copy: the open workbook stays the one it was.
                         let b = super::importar::exportar(&v.libro, v.idx, &salida);
                         ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
                         return Ok(false);
@@ -216,7 +216,7 @@ impl App {
                     e.bytes(&v.libro)?
                 }
                 Vista::Word(v) => {
-                    // Texto o página web: una copia, y el documento sigue siendo el que era.
+                    // Text or web page: a copy, and the document stays the one it was.
                     if let Some(b) = v.exportar(&ext, &p.titulo) {
                         ooxml::guardar_atomico(&ruta, &b?).map_err(|e| e.to_string())?;
                         return Ok(false);
@@ -260,7 +260,7 @@ impl App {
             }
         }
     }
-    /// Sigue con lo que se estaba haciendo antes de guardar.
+    /// Carries on with what was being done before saving.
     fn despues(&mut self) -> Option<Orden2> {
         match std::mem::replace(&mut self.tras, Tras::Nada) {
             Tras::Nada => None,
@@ -271,9 +271,9 @@ impl App {
             Tras::Salir => self.salir(),
         }
     }
-    /// Cierra la pestaña, preguntando si tiene cambios.
+    /// Closes the tab, asking first if it has changes.
     pub(super) fn pedir_cerrar(&mut self, i: usize) {
-        // Una celda a medias que no vale se queda a la vista para corregirla.
+        // A half-typed cell that is not valid stays in view so it can be fixed.
         if self.pestanas.get(i).is_some_and(|p| p.celda.is_some()) {
             self.elegir(i);
             if !self.confirmar_celda(0, 0) {
@@ -292,7 +292,7 @@ impl App {
         let t = p.titulo.clone();
         self.pregunta = Some(Pregunta { de: Some(p.id), texto: trf!("¿Guardar los cambios de «{}»?", t), detalle: "Si no los guardas, se pierden.".into(), botones: vec![("Guardar", si), ("No guardar", no), ("Cancelar", Accion::Cancelado)] });
     }
-    /// Sale si no queda nada sin guardar; si queda, lo enseña y pregunta.
+    /// Quits if nothing is left unsaved; if something is, shows it and asks.
     pub fn salir(&mut self) -> Option<Orden2> {
         while let Some(i) = self.pestanas.iter().position(|p| p.celda.is_some()) {
             self.elegir(i);
@@ -320,7 +320,7 @@ impl App {
         let r = self.pestanas.get(self.actual)?.ruta.clone();
         self.escribir_en(r)
     }
-    /// Prepara la edición de la pestaña actual. Si no se puede, explica por qué.
+    /// Prepares the current tab for editing. If that is not possible, explains why.
     pub(super) fn poder_editar(&mut self) -> bool {
         let Some(p) = self.pestanas.get_mut(self.actual) else { return false };
         if p.leyendo {
@@ -336,7 +336,7 @@ impl App {
                     p.nota = Some("El archivo no se ha podido leer entero: no se edita para no estropearlo".into());
                     return false;
                 }
-                // Lo leído y lo que se va a editar tienen que ser lo mismo.
+                // What was read and what is going to be edited must be the same thing.
                 let antes = sello(&p.ruta);
                 let b = crate::formatos::leer(&p.ruta).map(|x| x.0);
                 if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
@@ -378,7 +378,7 @@ impl App {
     }
 }
 impl Pestana {
-    /// El contenido actual, listo para escribir en un archivo del mismo tipo.
+    /// The current content, ready to be written to a file of the same type.
     pub(super) fn bytes(&mut self) -> Result<Vec<u8>, String> {
         match (&mut self.vista, &mut self.editor) {
             (Vista::Hoja(v), Some(e)) => e.bytes(&v.libro),
@@ -387,11 +387,11 @@ impl Pestana {
             _ => Err("no hay cambios".into()),
         }
     }
-    /// Copia de lo que se ve, con los cambios sin guardar.
+    /// Copy of what is on screen, with the unsaved changes.
     pub(super) fn copia_temporal(&mut self) -> Result<PathBuf, String> {
         let b = self.bytes()?;
         let d = libreoffice::carpeta_nueva().map_err(|e| e.to_string())?;
-        // Lo que se tiene es OOXML: LibreOffice lo lee igual de bien sin traducirlo.
+        // What we have is OOXML: LibreOffice reads it just as well without translating it.
         let r = d.join(crate::formatos::en_ooxml(&sugerencia(self).0.replace('/', "-")));
         std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)

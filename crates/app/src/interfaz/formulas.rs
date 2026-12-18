@@ -1,20 +1,20 @@
-//! Ayuda al escribir fórmulas, en la celda y en la barra: lista de las funciones que
-//! empiezan por lo escrito y, dentro de los paréntesis, la sintaxis con el argumento
-//! que toca resaltado. Los datos salen de `hoja::catalogo`.
+//! Help while typing formulas, in the cell and in the bar: a list of the functions that
+//! start with what has been typed and, inside the parentheses, the syntax with the current
+//! argument highlighted. The data comes from `hoja::catalogo`.
 //! Names and separators follow the engine's locale; arguments and help, the interface language.
 use super::hoja::{palabra, EditaCelda};
 use super::*;
 use ::hoja::catalogo::{self, Funcion};
 
-/// Lo que recuerda la ayuda mientras se escribe una celda.
+/// What the help remembers while a cell is being typed.
 #[derive(Clone, Default)]
 pub(super) struct Ayuda {
-    /// Palabra para la que se eligió con las flechas, y cuál.
+    /// Word for which a choice was made with the arrows, and which one.
     palabra: String,
     elegida: usize,
-    /// Texto con el que se cerró la lista con Esc: no vuelve hasta que cambie.
+    /// Text for which the list was closed with Esc: it does not come back until it changes.
     cerrada: Option<String>,
-    /// Se escribe en la barra de fórmulas y no en la celda.
+    /// Typing happens in the formula bar and not in the cell.
     barra: bool,
 }
 
@@ -28,7 +28,7 @@ impl App {
     fn edita_mut(&mut self) -> Option<&mut EditaCelda> {
         self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut())
     }
-    /// Palabra que se puede completar, las funciones que empiezan por ella y la elegida.
+    /// Word that can be completed, the functions that start with it and the chosen one.
     fn candidatas(&self) -> Option<(Vec<&'static Funcion>, usize)> {
         let c = self.edita()?;
         let t = &c.campo.texto;
@@ -49,7 +49,7 @@ impl App {
         let i = if c.ayuda.palabra == p { c.ayuda.elegida.min(v.len() - 1) } else { 0 };
         Some((v, i))
     }
-    /// Funciones que empiezan por lo que se está escribiendo.
+    /// Functions that start with what is being typed.
     pub(super) fn sugeridas(&self) -> Vec<String> {
         self.candidatas().map_or(vec![], |(v, _)| v.iter().map(|f| f.nombre().to_string()).collect())
     }
@@ -60,13 +60,13 @@ impl App {
         c.campo.insertar(&format!("{f}("));
         self.marcar();
     }
-    /// Se pulsa en la celda o en la barra de fórmulas mientras se escribe.
+    /// A click on the cell or on the formula bar while typing.
     pub(super) fn escribir_en_barra(&mut self, barra: bool) {
         if let Some(c) = self.edita_mut() {
             c.ayuda.barra = barra;
         }
     }
-    /// Flechas, Tab, Intro y Esc cuando la lista está abierta. Devuelve si eran suyas.
+    /// Arrows, Tab, Enter and Esc while the list is open. Returns whether they were its own.
     pub(super) fn tecla_ayuda(&mut self, k: Tecla, m: Mods) -> bool {
         if m.ctrl || m.alt || (m.mayus && k != Tecla::Tab) {
             return false;
@@ -90,8 +90,8 @@ impl App {
         true
     }
 
-    /// Dibuja la lista o la sintaxis junto a lo que se escribe: bajo la celda (`celda`,
-    /// si se ve) o bajo la barra de fórmulas.
+    /// Draws the list or the syntax next to what is being typed: under the cell (`celda`,
+    /// if visible) or under the formula bar.
     pub(super) fn pintar_ayuda_formula(&mut self, o: &mut Vec<Orden>, t: &Tema, celda: Option<Caja>) {
         let Some(c) = self.edita() else { return };
         if !c.campo.texto.starts_with('=') {
@@ -100,7 +100,7 @@ impl App {
         let (texto, cur, barra) = (c.campo.texto.clone(), c.campo.cur, c.ayuda.barra);
         let Some(z) = self.vista_hoja().map(|v| v.cuerpo()) else { return };
         let ancla = if barra || celda.is_none() {
-            // Debajo de la barra, cerca del cursor; la barra deja 136 px a la izquierda.
+            // Below the bar, near the cursor; the bar leaves 136 px on the left.
             let antes = &texto[..cur - palabra(&texto[..cur]).len()];
             let ancho = (z[2] - 146.).max(10.);
             let dx = (self.ancho(&texto[..cur], TAM, false) - ancho + 4.).max(0.);
@@ -135,7 +135,7 @@ impl App {
             }
             self.zonas.push((c, Accion::Completar(i as u8)));
         }
-        // Al lado, qué hace la elegida.
+        // Beside it, what the chosen one does.
         let f = v[elegida];
         let ancho = 300f32.min(z[0] + z[2] - x - w - 12.);
         let (cx, ancho) = if ancho >= 160. { (x + w + 4., ancho) } else { (x, w.max(220.).min(z[2] - 4.)) };
@@ -151,8 +151,8 @@ impl App {
         self.pintar_ficha(o, t, f, Some(n), [x, y, ancho, 0.], abajo, z);
     }
 
-    /// Recuadro con la sintaxis (el argumento `n` resaltado) y lo que hace la función.
-    /// `c[1]` es el borde de arriba si `abajo` y el de abajo si no.
+    /// Box with the syntax (argument `n` highlighted) and what the function does.
+    /// `c[1]` is the top edge if `abajo` and the bottom edge otherwise.
     #[allow(clippy::too_many_arguments)]
     fn pintar_ficha(&mut self, o: &mut Vec<Orden>, t: &Tema, f: &'static Funcion, n: Option<usize>, c: Caja, abajo: bool, z: Caja) {
         let ingles = crate::idioma::ingles();
@@ -162,7 +162,7 @@ impl App {
         let separador = format!("{} ", ::ooxml::regional::actual().separador);
         let normal = self.fuentes.buscar("Carlito", false, false);
         let negrita = self.fuentes.buscar("Carlito", true, false);
-        // Trozos de la sintaxis y dónde partir de línea si no cabe.
+        // Pieces of the syntax and where to break the line if it does not fit.
         let mut trozos: Vec<(String, bool)> = vec![(format!("{}(", f.nombre()), false)];
         for (i, a) in args.iter().enumerate() {
             trozos.push((a.to_string(), Some(i) == actual));
