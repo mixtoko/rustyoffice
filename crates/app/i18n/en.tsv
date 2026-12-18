@@ -2163,3 +2163,49 @@ sinónimos	synonyms
 {}: {} ({})	{}: {} ({})
 Cancelar la descarga	Cancel the download
 Descarga cancelada	Download cancelled
+# RustyWriter: index, hyphenation options, table formulas and frames
+Entrada de índice…	Index Entry…
+Índice alfabético…	Alphabetical Index…
+Entrada de índice	Index Entry
+Escribe el texto de la entrada	Type the text of the entry
+Separadores alfabéticos	Alphabetical delimiters
+Subentrada (opcional)	Subentry (optional)
+Índice alfabético	Alphabetical Index
+Guiones seguidos como máximo (0: sin límite)	Most hyphens in a row (0: no limit)
+La zona va de 0 a 5 cm	The zone goes from 0 to 5 cm
+Los guiones seguidos van de 0 a 99	Hyphens in a row go from 0 to 99
+No separar palabras en MAYÚSCULAS	Do not hyphenate words in CAPS
+Opciones de separación silábica	Hyphenation Options
+Zona de separación (cm)	Hyphenation zone (cm)
+Opciones de separación silábica…	Hyphenation Options…
+Actualizar fórmulas	Update Formulas
+Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
+Autoformato de tabla	Table AutoFormat
+Autoformato de tabla…	Table AutoFormat…
+Dividir tabla	Split Table
+El ancho va de 0,5 a 100 cm	The width goes from 0.5 to 100 cm
+Formato del número	Number format
+Fórmula…	Formula…
+La sangría va de -20 a 50 cm	The indent goes from -20 to 50 cm
+No hay fórmulas en las tablas	There are no formulas in the tables
+Permitir que las filas se partan entre páginas	Allow rows to break across pages
+Pon el cursor en una celda de una tabla	Put the cursor in a table cell
+Propiedades de la tabla	Table Properties
+Propiedades de la tabla…	Table Properties…
+Repetir la primera fila en cada página	Repeat the first row on each page
+Sangría desde la izquierda (cm)	Indent from the left (cm)
+Unir con la tabla siguiente	Join with the Next Table
+Sencilla	Simple
+A ambos lados	On both sides
+Distancia horizontal (cm)	Horizontal distance (cm)
+Distancia vertical (cm)	Vertical distance (cm)
+El objeto va en línea con el texto: elige antes otro ajuste	The object is in line with the text: choose another wrap first
+El texto va	Text goes
+En el lado más ancho	On the wider side
+Horizontal: desde	Horizontal: from
+La distancia va de -70 a 140 cm	The distance goes from -70 to 140 cm
+Margen	Margin
+Solo antes (a la izquierda)	Only before (on the left)
+Solo después (a la derecha)	Only after (on the right)
+Vertical: desde	Vertical: from
+Posición…	Position…

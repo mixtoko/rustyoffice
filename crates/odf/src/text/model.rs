@@ -226,6 +226,11 @@ pub enum Field {
     Words,
     /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
     Sequence(String),
+    /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`.
+    IndexEntry { main: String, sub: String },
+    /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
+    /// the cell's `table:formula`.
+    Formula(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelH {
@@ -269,8 +274,19 @@ pub struct Anchor {
     pub h_align: Option<HAlign>,
     pub v_align: Option<VAlign>,
     pub fitting: Wrap,
+    /// For `Square`: the side the text goes on.
+    pub side: WrapSide,
     /// Spacing from the surrounding text.
     pub margin: f32,
+}
+/// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WrapSide {
+    #[default]
+    Both,
+    Left,
+    Right,
+    Largest,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {
@@ -447,6 +463,14 @@ pub struct Table {
 pub enum Block {
     P(Paragraph),
     T(Table),
+    /// An alphabetical index (Word's `INDEX` field, `text:alphabetical-index`) with its last result.
+    Index(Index),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Index {
+    /// Groups the entries under their initial letter.
+    pub letters: bool,
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -536,6 +560,16 @@ pub struct Doc {
     pub warnings: Vec<String>,
     pub hyphenation: bool,
     pub line_numbering: Option<LineNumbering>,
+    pub hyphen: HyphenSettings,
+}
+/// Hyphenation options of the whole document.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HyphenSettings {
+    /// Hyphenation zone in points; `None` is the format's default (Word's quarter inch, ODF's 0).
+    pub zone: Option<f32>,
+    /// Most lines in a row ending with a hyphen; 0 is no limit.
+    pub limit: u8,
+    pub no_caps: bool,
 }
 impl Doc {
     pub fn warn(&mut self, s: &str) {
@@ -565,6 +599,7 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
             }
             // The contents of a cell merged with the one above are not visible.
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).filter(|c| c.vmerge != VMerge::Continue).for_each(|c| texts(&c.blocks, v)),
+            Block::Index(x) => texts(&x.blocks, v),
         }
     }
 }
