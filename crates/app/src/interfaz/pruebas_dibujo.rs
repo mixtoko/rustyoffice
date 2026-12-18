@@ -385,3 +385,13 @@ fn guardar_odg_y_volver_a_abrirlo() {
     assert_eq!(crate::formatos::odf(&ruta), Some(odf::Tipo::Dibujo));
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn la_copia_de_recuperacion_vuelve_como_dibujo() {
+    let mut b = dibujo();
+    trazar(&mut b, 5, (100., 100.), (200., 200.));
+    let bytes = b.app.pestanas[0].bytes().unwrap();
+    let id = b.app.pestana_de_bytes("Dibujo 1".into(), "odg", bytes).unwrap();
+    let i = b.app.pestanas.iter().position(|p| p.id == id).unwrap();
+    assert!(matches!(&b.app.pestanas[i].vista, Vista::Laminas(v) if v.es_dibujo() && v.sin_notas));
+}

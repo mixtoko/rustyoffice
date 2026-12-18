@@ -462,6 +462,14 @@ impl Editor {
         self.cerrar_grupo();
         self.guardado = self.actual_id();
     }
+    /// Changes with every edit (for recovery copies).
+    pub fn version_actual(&self) -> u64 {
+        self.actual_id()
+    }
+    /// Unsaved even without edits (a recovered copy).
+    pub fn sin_guardar(&mut self) {
+        self.guardado = u64::MAX;
+    }
     pub fn puede(&self) -> (bool, bool) {
         (!self.hechos.is_empty(), !self.deshechos.is_empty())
     }

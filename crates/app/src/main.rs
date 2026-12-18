@@ -1,5 +1,7 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
 mod activar;
+mod ajustes;
+mod apoyo;
 mod arrastre;
 mod portapapeles;
 mod campo;
@@ -9,7 +11,9 @@ mod instancia;
 mod interfaz;
 mod lanzador;
 mod libreoffice;
+mod plantillas;
 mod recientes;
+mod recuperacion;
 mod reparto;
 mod texto;
 mod ventana;
@@ -85,16 +89,21 @@ fn ajuste_tema() -> Option<PathBuf> {
 }
 fn guardar_tema(oscuro: bool) {
     if let Some(p) = ajuste_tema() {
+        // The file also keeps other settings (the donate banner): only this line changes.
+        let viejo = std::fs::read_to_string(&p).unwrap_or_default();
         let _ = p.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(p, if oscuro { "oscuro\n" } else { "claro\n" });
+        let _ = std::fs::write(p, apoyo::cambiar_ajuste(&viejo, |l| l == "oscuro" || l == "claro", if oscuro { "oscuro" } else { "claro" }));
     }
 }
+/// Reads the settings file once at startup: the theme, and whether the donate banner shows.
 fn tema_guardado() -> Option<bool> {
-    match std::fs::read_to_string(ajuste_tema()?).ok()?.trim() {
+    let t = ajuste_tema().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    apoyo::leer_ajustes(&t);
+    t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
         _ => None,
-    }
+    })
 }
 /// Pregunta al escritorio si prefiere el tema oscuro.
 fn tema_del_sistema() -> Option<bool> {
@@ -120,12 +129,15 @@ programa.
             rustywriter, rustycalc, rustyimpress, rustydraw o rustyoffice, en vez del
             nombre del programa
   --nuevo   empieza con un documento en blanco
+  --plantillas
+            empieza con la galería de plantillas
   --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
-            [--guion PASOS]
+            [--guion PASOS] [--aviso]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
             +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --componente
-            rustyoffice, el lanzador)
+            rustyoffice, el lanzador; --aviso enseña el aviso de donativos
+            del arranque)
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
   --escritorio C PROGRAMA
@@ -136,16 +148,22 @@ programa.
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
 /// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`; `s:x,y` es clic con Mayús
-/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús).
+/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús). `o:plantillas`, `o:preferencias` or
+/// `o:guardar-plantilla` open the common dialogs.
 fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
     // Un portapapeles de mentira, para probar copiar y pegar.
     let mut pp = String::new();
+    // Latency of each step until it is drawn, for the bench (herramientas/banco.sh).
+    let mut lat: Vec<std::time::Duration> = vec![];
+    let mut t = None::<std::time::Instant>;
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
         pintar(app);
+        lat.extend(t.map(|t| t.elapsed()));
+        t = Some(std::time::Instant::now());
         match (k.trim(), xy) {
             ("c" | "d", Some((x, y))) => {
                 app.mover(x, y);
@@ -156,6 +174,9 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                 }
             }
             ("r", Some((x, y))) => app.pulsar_derecho(x, y),
+            ("o", _) => {
+                app.orden(v);
+            }
             ("s", Some((x, y))) => {
                 app.mover(x, y);
                 app.pulsar(x, y, Mods { mayus: true, ..n }, 1);
@@ -197,6 +218,7 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     "Supr" => Tecla::Supr,
                     "F5" => Tecla::F5,
                     "F7" => Tecla::F7,
+                    "F11" => Tecla::F11,
                     "AvPag" => Tecla::AvPag,
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
@@ -212,6 +234,13 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
             }
             _ => {}
         }
+    }
+    if let Some(t) = t {
+        pintar(app);
+        lat.push(t.elapsed());
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+        let max = lat.iter().copied().max().unwrap_or_default();
+        println!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
     }
 }
 
@@ -268,6 +297,8 @@ fn captura(a: &[String]) -> Result<(), String> {
     });
     let oscuro = a.iter().any(|x| x == "--oscuro");
     let e = num("--escala").unwrap_or(1.);
+    // Off by default, so screenshots and click coordinates stay the same.
+    apoyo::mostrar_al_empezar(a.iter().any(|x| x == "--aviso"));
     if lanzador {
         use ventana::Pantalla;
         let t = std::time::Instant::now();
@@ -287,6 +318,10 @@ fn captura(a: &[String]) -> Result<(), String> {
     }
     let mut app = App::nueva(em, oscuro);
     app.suite.componente = c;
+    if a.iter().any(|x| x == "--recuperar") {
+        app.iniciar_recuperacion();
+    }
+    let ini = std::time::Instant::now();
     match archivo.as_str() {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
@@ -298,8 +333,10 @@ fn captura(a: &[String]) -> Result<(), String> {
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
+    let leido = ini.elapsed();
     let mut px = vec![0u32; w * h];
     app.pintar(&mut px, w, h, e);
+    println!("read {leido:.1?}, first draw {:.1?}", ini.elapsed() - leido);
     app.preparar(num("--hoja").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--baja").unwrap_or(0.) as f64, op("--buscar"));
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
@@ -319,6 +356,11 @@ fn captura(a: &[String]) -> Result<(), String> {
         guion(&mut app, g, &mut |a| {
             while let Ok(ev) = rx.try_recv() {
                 a.evento(ev);
+            }
+            // Waits for background work (e.g. reading mail merge data) between steps.
+            while a.leyendo() {
+                let Ok(x) = rx.recv() else { break };
+                a.evento(x);
             }
             a.pintar(&mut px, w, h, e)
         });
@@ -354,11 +396,13 @@ fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result
     let mut c = Componente::de_programa(programa);
     let aqui = std::env::current_dir().unwrap_or_default();
     let (mut v, mut nuevo, mut opciones) = (vec![], false, true);
+    let mut plantillas = false;
     let mut a = a.into_iter();
     while let Some(s) = a.next() {
         match s.to_str().filter(|_| opciones) {
             Some("--") => opciones = false,
             Some("--nuevo") => nuevo = true,
+            Some("--plantillas") => plantillas = true,
             Some("--componente") => {
                 let n = a.next().unwrap_or_default();
                 c = Componente::de_id(&n.to_string_lossy()).ok_or(format!("no hay ningún componente {}", n.to_string_lossy()))?;
@@ -384,11 +428,14 @@ fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result
     }
     let dados = !v.is_empty();
     let mut v = reparto::quedarse(c, v);
-    if dados && v.is_empty() && !nuevo {
+    if dados && v.is_empty() && !nuevo && !plantillas {
         return Ok(());
     }
     if nuevo {
         v.push(reparto::NUEVO.into());
+    }
+    if plantillas {
+        v.push(reparto::PLANTILLAS.into());
     }
     let papel = instancia::ruta(c).map_or(instancia::Papel::Suelta, |r| instancia::papel(&r, &v));
     let socket = principal(&papel, c);
