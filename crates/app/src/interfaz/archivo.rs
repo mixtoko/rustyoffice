@@ -27,6 +27,7 @@ fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
         (Vista::Word(_), Some("odt" | "ott")) => "odt".into(),
         (Vista::Hoja(_), Some("ods" | "ots")) => "ods".into(),
         (Vista::Word(_), _) => "docx".into(),
+        (Vista::Laminas(v), _) if v.es_dibujo() => "odg".into(),
         (Vista::Laminas(_), Some(e @ ("pptm" | "potx" | "potm" | "ppsx" | "ppsm"))) => e.to_string(),
         (Vista::Laminas(_), Some("odp" | "otp")) => "odp".into(),
         (Vista::Laminas(_), _) => "pptx".into(),
@@ -151,14 +152,15 @@ impl App {
         if ext == "pdf" {
             return self.exportar_pdf(ruta);
         }
-        if ext == "png" && matches!(p.vista, Vista::Laminas(_)) {
-            return self.exportar_png(ruta);
+        if matches!(p.vista, Vista::Laminas(_)) && (ext == "png" || ext == "svg") {
+            return self.exportar_imagen(ruta);
         }
         let propia = p.ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let hoja = matches!(p.vista, Vista::Hoja(_));
         let laminas = matches!(p.vista, Vista::Laminas(_));
         let validas: &[&str] = match (hoja, propia.as_str()) {
             (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if laminas => &[],
+            _ if matches!(&p.vista, Vista::Laminas(v) if v.es_dibujo()) => crate::formatos::DE_DIBUJO,
             _ if laminas => crate::formatos::DE_LAMINAS,
             // Un libro con macros solo puede guardarse como tal.
             (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],

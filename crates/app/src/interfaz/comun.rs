@@ -233,7 +233,9 @@ impl App {
     /// Pestaña nueva con el documento que hay en `b` (un docx, un xlsx o un csv). Devuelve su número.
     pub(super) fn pestana_de_bytes(&mut self, titulo: String, ext: &str, b: Vec<u8>) -> Result<u64, String> {
         let ext = ext.to_ascii_lowercase();
-        let tipo = if ext == "csv" { Some(Tipo::Abaco) } else { Tipo::de_ext(&ext) };
+        // A drawing's recovery copy: its PPTX, tagged `odg`.
+        let dibujo = ext == "odg";
+        let tipo = if ext == "csv" { Some(Tipo::Abaco) } else if dibujo { Some(Tipo::Proyector) } else { Tipo::de_ext(&ext) };
         let fuentes = &mut self.fuentes;
         // Un archivo raro no debe tumbar la aplicación.
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<(Vista, Option<::hoja::edicion::Editor>), String> {
@@ -261,7 +263,11 @@ impl App {
                 }
                 Some(Tipo::Proyector) => {
                     let e = presentacion::edicion::Editor::nuevo(b).map_err(|e| trf!("no se puede editar: {}", e))?;
-                    Ok((Vista::Laminas(Box::new(super::proyector::VistaLaminas::nueva(e))), None))
+                    let mut v = super::proyector::VistaLaminas::nueva(e);
+                    if dibujo {
+                        v.poner_dibujo(Some(Box::default()));
+                    }
+                    Ok((Vista::Laminas(Box::new(v)), None))
                 }
                 None => Err("este tipo de documento no se puede crear aquí".into()),
             }

@@ -20,12 +20,6 @@ const MAX_HALLAZGOS: usize = 10_000;
 fn num(e: Option<&Elem>, k: &str) -> f32 {
     e.and_then(|e| e.atr(k)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()).map_or(0., |v| (v / EMU as f64) as f32)
 }
-/// Box of a shape's `xfrm`, in points, and its rotation in degrees.
-fn caja_xfrm(xf: &Elem) -> ([f32; 4], f32) {
-    let (o, e) = (xf.hijo("off"), xf.hijo("ext"));
-    let rot = xf.atr("rot").and_then(|r| r.parse::<f64>().ok()).filter(|r| r.is_finite()).map_or(0., |r| (r / 60_000.) as f32);
-    ([num(o, "x"), num(o, "y"), num(e, "cx"), num(e, "cy")], rot)
-}
 fn xfrm_mut(s: &mut Elem) -> Option<&mut Elem> {
     match s.local() {
         "graphicFrame" => s.hijo_mut("xfrm"),
@@ -112,6 +106,9 @@ impl Editor {
     /// Turns shapes to an angle in degrees, clockwise. `formas`: id, box (for shapes that
     /// inherit their place) and angle.
     pub fn girar_formas(&mut self, i: usize, formas: &[(u32, [f32; 4], f32)]) -> R<()> {
+        if formas.iter().any(|f| !f.2.is_finite()) {
+            return Err("ese giro no vale".into());
+        }
         self.hacer(None, |e| {
             let x = e.tocar(i)?;
             let pa = prefijo(&mut x.0.raiz, A, "a");
@@ -128,112 +125,9 @@ impl Editor {
                 }
                 *Self::forma_mut(&mut x.0, *id)? = f;
             }
+            // Connectors glued to what turned follow its sites.
+            trazo::reconectar(&mut x.0);
             Ok(())
-        })
-    }
-    /// Puts shapes in a group, where the topmost of them was. `formas`: id and box.
-    pub fn agrupar_formas(&mut self, i: usize, formas: &[(u32, [f32; 4])]) -> R<u32> {
-        if formas.len() < 2 {
-            return Err("elige al menos dos formas para agruparlas".into());
-        }
-        self.hacer(None, |e| {
-            let x = e.tocar(i)?;
-            let pa = prefijo(&mut x.0.raiz, A, "a");
-            let pp = x.0.raiz.prefijo().to_string();
-            let n = siguiente_cnv(&x.0.raiz);
-            let ids: Vec<u32> = formas.iter().map(|f| f.0).collect();
-            let t = arbol_de(&x.0.raiz).ok_or("diapositiva sin formas")?;
-            if t.elems().filter(|f| ids.contains(&f.id)).any(|f| marcador_de(f).is_some()) {
-                return Err("los marcadores de posición no se pueden agrupar".into());
-            }
-            let quitadas = crate::animacion::ids_de(t, &ids);
-            // Each shape with its place written: inside the group nothing is inherited.
-            let mut hijos = vec![];
-            let mut sitio = None;
-            let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
-            let mut k = 0;
-            let mut quedan = vec![];
-            for h in std::mem::take(&mut t.hijos) {
-                match h {
-                    Hijo::E(f) if ids.contains(&f.id) => {
-                        sitio = Some(k);
-                        hijos.push(f);
-                    }
-                    h => {
-                        quedan.push(h);
-                        k += 1;
-                    }
-                }
-            }
-            t.hijos = quedan;
-            let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-            for f in &mut hijos {
-                let c = formas.iter().find(|c| c.0 == f.id).map_or([0.; 4], |c| c.1);
-                if xfrm_de(f).is_none() {
-                    poner_xfrm(&mut x.0, f, c, &pa);
-                }
-                (x0, y0, x1, y1) = (x0.min(c[0]), y0.min(c[1]), x1.max(c[0] + c[2]), y1.max(c[1] + c[3]));
-            }
-            let (w, h) = ((x1 - x0).max(1.), (y1 - y0).max(1.));
-            let s = format!(
-                "<{pp}:grpSp><{pp}:nvGrpSpPr><{pp}:cNvPr id=\"{n}\" name=\"Grupo {n}\"/><{pp}:cNvGrpSpPr/><{pp}:nvPr/></{pp}:nvGrpSpPr><{pp}:grpSpPr><{pa}:xfrm><{pa}:off x=\"{}\" y=\"{}\"/><{pa}:ext cx=\"{}\" cy=\"{}\"/><{pa}:chOff x=\"{}\" y=\"{}\"/><{pa}:chExt cx=\"{}\" cy=\"{}\"/></{pa}:xfrm></{pp}:grpSpPr></{pp}:grpSp>",
-                emu(x0), emu(y0), emu(w), emu(h), emu(x0), emu(y0), emu(w), emu(h)
-            );
-            let mut g = x.0.de_texto(&s);
-            let id = g.id;
-            g.hijos.extend(hijos.into_iter().map(Hijo::E));
-            let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
-            let k = sitio.map_or(t.hijos.len(), |k| t.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(_))).nth(k).map_or(t.hijos.len(), |(j, _)| j));
-            t.hijos.insert(k.min(t.hijos.len()), Hijo::E(g));
-            // Effects of shapes now inside a group cannot be played.
-            crate::animacion::podar(&mut x.0.raiz, &quitadas);
-            Ok(id)
-        })
-    }
-    /// Takes the shapes out of a group, in their place on the slide. Returns them.
-    pub fn desagrupar(&mut self, i: usize, id: u32) -> R<Vec<u32>> {
-        self.hacer(None, |e| {
-            let x = e.tocar(i)?;
-            let g = Self::forma_mut(&mut x.0, id)?.clone();
-            if !g.es("grpSp") {
-                return Err("no es un grupo".into());
-            }
-            let gx = xfrm_de(&g).ok_or("el grupo no tiene sitio")?;
-            let ([ox, oy, ow, oh], giro) = caja_xfrm(gx);
-            let (cx0, cy0, cw, ch) = (num(gx.hijo("chOff"), "x"), num(gx.hijo("chOff"), "y"), num(gx.hijo("chExt"), "cx"), num(gx.hijo("chExt"), "cy"));
-            let (sx, sy) = (if cw > 0. { ow / cw } else { 1. }, if ch > 0. { oh / ch } else { 1. });
-            let (gcx, gcy) = (ox + ow / 2., oy + oh / 2.);
-            let (sn, cs) = giro.to_radians().sin_cos();
-            let mut sueltas = vec![];
-            for h in g.hijos {
-                let Hijo::E(mut f) = h else { continue };
-                if f.es("nvGrpSpPr") || f.es("grpSpPr") || f.es("extLst") {
-                    continue;
-                }
-                if let Some(xf) = xfrm_mut(&mut f) {
-                    let ([x0, y0, w, h], rot) = caja_xfrm(xf);
-                    let (w, h) = (w * sx, h * sy);
-                    let (mut cx, mut cy) = (ox + (x0 - cx0) * sx + w / 2., oy + (y0 - cy0) * sy + h / 2.);
-                    if giro != 0. {
-                        let (dx, dy) = (cx - gcx, cy - gcy);
-                        (cx, cy) = (gcx + dx * cs - dy * sn, gcy + dx * sn + dy * cs);
-                        poner_rot(xf, rot + giro);
-                    }
-                    for (k, v) in [("off", [cx - w / 2., cy - h / 2.]), ("ext", [w, h])] {
-                        if let Some(e) = xf.hijo_mut(k) {
-                            let (a1, a2) = if k == "off" { ("x", "y") } else { ("cx", "cy") };
-                            e.poner_atr(a1, &emu(v[0]));
-                            e.poner_atr(a2, &emu(v[1].max(if k == "ext" { 0. } else { f32::MIN })));
-                        }
-                    }
-                }
-                sueltas.push(f);
-            }
-            let ids: Vec<u32> = sueltas.iter().map(|f| f.id).collect();
-            let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
-            let k = t.hijos.iter().position(|h| matches!(h, Hijo::E(f) if f.id == id)).ok_or("la forma ya no está")?;
-            t.hijos.splice(k..=k, sueltas.into_iter().map(Hijo::E));
-            Ok(ids)
         })
     }
     /// Another layout for a slide: what has content stays; empty placeholders the new layout
@@ -507,9 +401,11 @@ mod pruebas {
         let (_, v) = e.dibujar(0, &mut f).unwrap();
         assert!(v.iter().all(|x| x.id != a && x.id != b));
         let c = v.iter().find(|x| x.id == g).unwrap().caja;
-        assert!((c[0] - 100.).abs() < 0.1 && (c[2] - 280.).abs() < 0.1 && (c[3] - 180.).abs() < 0.1, "{c:?}");
+        // The group encloses the turned shape as drawn (its corners stick out of its box).
+        let (x0, y0) = (150. - 55.80, 125. - 46.65);
+        assert!((c[0] - x0).abs() < 0.1 && (c[1] - y0).abs() < 0.1 && (c[2] - (380. - x0)).abs() < 0.1 && (c[3] - (280. - y0)).abs() < 0.1, "{c:?}");
         // Moving the group moves what it holds; ungrouping keeps them where they are.
-        e.poner_cajas(0, &[(g, [110., 100., 280., 180.])]).unwrap();
+        e.poner_cajas(0, &[(g, [c[0] + 10., c[1], c[2], c[3]])]).unwrap();
         let sueltas = e.desagrupar(0, g).unwrap();
         assert_eq!(sueltas.len(), 2);
         let cb = caja(&mut e, 0, sueltas[1]);

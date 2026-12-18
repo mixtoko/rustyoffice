@@ -2,6 +2,7 @@
 use super::dom::Xml;
 use super::modelo::*;
 use super::Zip;
+use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
@@ -82,7 +83,7 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
             s.parte(&format!("ppt/slideLayouts/_rels/slideLayout{n}.xml.rels"), None, &lr.xml())?;
         }
         rels.poner("theme", &format!("../theme/theme{k}.xml"), false);
-        let mut ctx = Ctx { rels, medios: &medios, id: 1 };
+        let mut ctx = Ctx::nuevo(rels, &medios);
         let x = patron(pat, &lista, &mut ctx, p);
         s.parte(&format!("ppt/slideMasters/slideMaster{k}.xml"), Some(&format!("{CT}.slideMaster+xml")), &x)?;
         s.parte(&format!("ppt/slideMasters/_rels/slideMaster{k}.xml.rels"), None, &ctx.rels.xml())?;
@@ -107,7 +108,7 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let k = i + 1;
         let pat = l.patron.min(n_pat - 1);
         let d = disenar(l);
-        let mut ctx = Ctx { rels: Rels::default(), medios: &medios, id: 1 };
+        let mut ctx = Ctx::nuevo(Rels::default(), &medios);
         ctx.rels.poner("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", pat * DISENOS.len() + d + 1), false);
         if !l.notas.is_empty() {
             ctx.rels.poner("notesSlide", &format!("../notesSlides/notesSlide{k}.xml"), false);
@@ -181,11 +182,39 @@ struct Ctx<'m> {
     rels: Rels,
     medios: &'m [String],
     id: u32,
+    /// Id del modelo de las formas de la lámina (`Forma::id`) a su id en el archivo.
+    ids: HashMap<u32, u32>,
+    usados: std::collections::HashSet<u32>,
 }
 impl Ctx<'_> {
+    fn nuevo<'m>(rels: Rels, medios: &'m [String]) -> Ctx<'m> {
+        Ctx { rels, medios, id: 1, ids: HashMap::new(), usados: Default::default() }
+    }
     fn sig(&mut self) -> String {
         self.id += 1;
         self.id.to_string()
+    }
+    /// Reserva ids para las formas que otras señalan, para que un conector pueda nombrar una
+    /// forma que va después de él.
+    fn reservar(&mut self, v: &[Forma]) {
+        for f in v {
+            if let Some(k) = f.id {
+                if !self.ids.contains_key(&k) {
+                    self.id += 1;
+                    self.ids.insert(k, self.id);
+                }
+            }
+            if let Tipo::Grupo(h) = &f.tipo {
+                self.reservar(h);
+            }
+        }
+    }
+    /// Id de una forma: el reservado para su id del modelo (una sola vez) o uno nuevo.
+    fn id_de(&mut self, f: &Forma) -> String {
+        match f.id.and_then(|k| self.ids.get(&k).copied().filter(|_| self.usados.insert(k))) {
+            Some(i) => i.to_string(),
+            None => self.sig(),
+        }
     }
     fn imagen(&mut self, m: usize) -> String {
         let d = self.medios.get(m).cloned().unwrap_or_default();
@@ -281,7 +310,7 @@ fn marcador_nuevo(c: Clase, caja: Caja) -> Forma {
 fn diseno(pat: &Patron, tipo: &str, nombre: &str, p: &Pres) -> String {
     let mut x = Xml(format!("{CAB}<p:sldLayout {NS} type=\"{tipo}\" preserve=\"1\"><p:cSld name=\"{nombre}\">"));
     arbol_ini(&mut x);
-    let mut ctx = Ctx { rels: Rels::default(), medios: &[], id: 1 };
+    let mut ctx = Ctx::nuevo(Rels::default(), &[]);
     let del_patron = |c: Clase| pat.formas.iter().find(|f| f.marcador.is_some_and(|m| m.clase == c)).map(|f| f.caja);
     let titulo = del_patron(Clase::Titulo).unwrap_or_else(|| sitio_defecto(Clase::Titulo, p));
     match tipo {
@@ -323,6 +352,7 @@ fn lamina(l: &Lamina, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
         fondo(&mut x, f, ctx);
     }
     arbol_ini(&mut x);
+    ctx.reservar(&l.formas);
     let mut cuerpos = 0;
     for f in &l.formas {
         let mut f = f.clone();
@@ -371,7 +401,7 @@ fn lamina(l: &Lamina, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
 fn patron_notas(p: &Pres) -> String {
     let mut x = Xml(format!("{CAB}<p:notesMaster {NS}><p:cSld>"));
     arbol_ini(&mut x);
-    let mut ctx = Ctx { rels: Rels::default(), medios: &[], id: 1 };
+    let mut ctx = Ctx::nuevo(Rels::default(), &[]);
     let (w, h) = (6_858_000, 9_144_000);
     let mini = |c: Clase, caja: Caja| {
         let mut f = marcador_nuevo(c, caja);
@@ -388,7 +418,7 @@ fn patron_notas(p: &Pres) -> String {
 fn notas(l: &Lamina, p: &Pres) -> String {
     let mut x = Xml(format!("{CAB}<p:notes {NS}><p:cSld>"));
     arbol_ini(&mut x);
-    let mut ctx = Ctx { rels: Rels::default(), medios: &[], id: 1 };
+    let mut ctx = Ctx::nuevo(Rels::default(), &[]);
     let mut m = marcador_nuevo(Clase::MiniDiapo, Caja::default());
     m.caja = Caja::default();
     forma(&mut x, &m, &mut ctx, Rol::Diseno);
@@ -551,8 +581,22 @@ fn geometria(x: &mut Xml, t: &Tipo) {
     }
 }
 
+/// Enlaces de un conector a otras formas de la misma lámina, en `p:cNvCxnSpPr`.
+fn cxn(f: &Forma, ctx: &Ctx) -> String {
+    let Some(e) = &f.enlace else { return "<p:cNvCxnSpPr/>".into() };
+    let mut o = String::new();
+    for (k, l) in [("a:stCxn", e.ini), ("a:endCxn", e.fin)] {
+        if let Some((id, idx)) = l {
+            if let Some(i) = ctx.ids.get(&id) {
+                let _ = write!(o, "<{k} id=\"{i}\" idx=\"{idx}\"/>");
+            }
+        }
+    }
+    if o.is_empty() { "<p:cNvCxnSpPr/>".into() } else { format!("<p:cNvCxnSpPr>{o}</p:cNvCxnSpPr>") }
+}
+
 fn forma(x: &mut Xml, f: &Forma, ctx: &mut Ctx, rol: Rol) {
-    let id = ctx.sig();
+    let id = ctx.id_de(f);
     let nombre = if f.nombre.is_empty() { format!("Forma {id}") } else { f.nombre.clone() };
     let descr = f.descripcion.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::esc(d))).unwrap_or_default();
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{descr}/>", super::dom::esc(&nombre));
@@ -601,7 +645,7 @@ fn forma(x: &mut Xml, f: &Forma, ctx: &mut Ctx, rol: Rol) {
             x.crudo("</p:grpSp>");
         }
         Tipo::Conector(_) if f.texto.is_none() => {
-            let _ = write!(x.0, "<p:cxnSp><p:nvCxnSpPr>{cnv}<p:cNvCxnSpPr/>{nvpr}</p:nvCxnSpPr><p:spPr>");
+            let _ = write!(x.0, "<p:cxnSp><p:nvCxnSpPr>{cnv}{}{nvpr}</p:nvCxnSpPr><p:spPr>", cxn(f, ctx));
             sitio(x);
             geometria(x, &f.tipo);
             if let Some(l) = &f.linea {

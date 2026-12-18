@@ -121,13 +121,14 @@ fn tema_del_sistema() -> Option<bool> {
 }
 
 const AYUDA: &str = "Uso: rustyoffice [archivo...]
-       rustywriter | rustycalc | rustyimpress [--nuevo] [archivo...]
+       rustywriter | rustycalc | rustyimpress | rustydraw [--nuevo] [archivo...]
 Sin archivos, rustyoffice abre el lanzador; con archivos, lleva cada uno a
-su componente: RustyWriter (textos), RustyCalc (hojas de cálculo) o
-RustyImpress (presentaciones). Los tres son este mismo programa.
+su componente: RustyWriter (textos), RustyCalc (hojas de cálculo),
+RustyImpress (presentaciones) o RustyDraw (dibujos). Todos son este mismo
+programa.
 
   --componente C
-            rustywriter, rustycalc, rustyimpress o rustyoffice, en vez del
+            rustywriter, rustycalc, rustyimpress, rustydraw o rustyoffice, en vez del
             nombre del programa
   --nuevo   empieza con un documento en blanco
   --plantillas
@@ -136,7 +137,7 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
             [--guion PASOS] [--aviso]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
-            +xlsx, +docx o +pptx, uno nuevo, o - para ninguno; con --componente
+            +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --componente
             rustyoffice, el lanzador; --aviso enseña el aviso de donativos
             del arranque)
   --pdf ARCHIVO SALIDA.pdf
@@ -327,6 +328,7 @@ fn captura(a: &[String]) -> Result<(), String> {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
         "+pptx" => app.nueva_presentacion(),
+        "+odg" => app.nuevo_dibujo(),
         "-" => {}
         _ => app.abrir(archivo.into()),
     }

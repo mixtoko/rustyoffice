@@ -426,6 +426,9 @@ impl<P: Pantalla> Marco<P> {
                         "xlsx" => d.add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
                         "ods" => d.add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
                         "csv" => d.add_filter(crate::idioma::tr("CSV"), &["csv"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]),
+                        "odg" => d.add_filter(crate::idioma::tr("Dibujo ODF"), &["odg"]).add_filter(crate::idioma::tr("PDF"), &["pdf"]).add_filter(crate::idioma::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::idioma::tr("Imagen SVG (esta página)"), &["svg"]),
+                        "png" => d.add_filter(crate::idioma::tr("Imagen PNG"), &["png"]).add_filter(crate::idioma::tr("Imagen SVG"), &["svg"]),
+                        "svg" => d.add_filter(crate::idioma::tr("Imagen SVG"), &["svg"]).add_filter(crate::idioma::tr("Imagen PNG"), &["png"]),
                         e => d.add_filter(crate::idioma::tr("Mismo formato"), &[e]),
                     };
                     if let Some(c) = carpeta {

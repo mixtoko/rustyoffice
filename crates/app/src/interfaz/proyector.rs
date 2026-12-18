@@ -11,6 +11,9 @@ mod clasificador;
 mod mas;
 mod pintar;
 mod raton;
+mod svg;
+mod trazo;
+pub(super) use trazo::{archivo_dibujo, Dibujo, OpD};
 pub(super) use mas::Modo;
 
 /// Órdenes propias de las presentaciones.
@@ -54,17 +57,20 @@ pub(super) enum Op {
     /// Table rows and columns: above, below, remove row; left, right, remove column.
     Tabla(u8),
     ExportarPng,
+    /// Drawing tools (RustyDraw), also usable on slides.
+    Dibujo(OpD),
 }
 pub(super) fn ayuda_op(o: Op) -> &'static str {
     match o {
         Op::MenuNueva => "Diapositiva nueva (Ctrl+M)",
         Op::MenuInsertar => "Insertar cuadro de texto, imagen, forma o tabla",
-        Op::MenuOrden => "Traer al frente o enviar al fondo",
+        Op::MenuOrden => "Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear",
         Op::MenuTransicion => "Transición al llegar a esta diapositiva",
         Op::MenuContorno => "Color del contorno",
         Op::MenuAnimacion => "Efecto de entrada o salida de lo elegido",
         Op::MenuDiseno => "Diseño de esta diapositiva",
         Op::MenuVer => "Normal, clasificador de diapositivas, patrón y zoom",
+        Op::Dibujo(d) => trazo::ayuda(d),
         _ => "",
     }
 }
@@ -140,6 +146,12 @@ pub(super) enum Gesto {
     Mini { de: usize, a: usize, movida: bool },
     /// Turning a shape by its handle: angle before and now.
     Girar { id: u32, g0: f32, g: f32, mayus: bool },
+    /// Drawing a new shape or line with a tool, from one corner (or end) to the other.
+    Crear { desde: (f32, f32), hasta: (f32, f32) },
+    /// Drawing a freehand line.
+    Libre { puntos: Vec<(f32, f32)> },
+    /// Moving end `k` (0 start, 1 end) of a line.
+    Extremo { id: u32, k: u8, otro: (f32, f32), punto: (f32, f32) },
 }
 /// Dónde quedó cada cosa en el último dibujo.
 #[derive(Clone, Copy, Debug, Default)]
@@ -180,6 +192,8 @@ pub struct VistaLaminas {
     pub(super) foco_panel: bool,
     pub(super) sin_notas: bool,
     pub(super) extra: mas::Extra,
+    /// Drawing mode (RustyDraw): tools, grid and zoom. `None` for presentations.
+    pub(super) dib: Option<Box<Dibujo>>,
 }
 
 impl VistaLaminas {
@@ -207,6 +221,7 @@ impl VistaLaminas {
             foco_panel: false,
             sin_notas: false,
             extra: mas::Extra::default(),
+            dib: None,
         }
     }
     pub fn nueva(e: Editor) -> VistaLaminas {
@@ -486,12 +501,13 @@ impl App {
     pub(super) fn poner_laminas(&mut self, i: usize, p: presentacion::Presentacion) {
         let Some(t) = self.pestanas.get_mut(i) else { return };
         t.recargando = false;
-        let actual = match &t.vista {
-            Vista::Laminas(v) => v.actual,
-            _ => 0,
+        let (actual, dib) = match &mut t.vista {
+            Vista::Laminas(v) => (v.actual, v.dib.take()),
+            _ => (0, None),
         };
         let mut v = VistaLaminas::de_leida(p);
         v.actual = actual.min(v.num().saturating_sub(1));
+        v.poner_dibujo(dib.or_else(|| trazo::es_dibujo(&t.ruta).then(Box::default)));
         t.vista = Vista::Laminas(Box::new(v));
     }
     pub(super) fn laminas(&mut self) -> Option<&mut VistaLaminas> {
@@ -683,12 +699,16 @@ impl App {
             self.nueva_presentacion();
             return None;
         }
+        if o == Op::Dibujo(OpD::Nuevo) {
+            self.nuevo_dibujo();
+            return None;
+        }
         if let Op::Pase(_) = o {
             return self.op_pase(o);
         }
         self.laminas()?;
         if o == Op::ExportarPng {
-            return self.pedir_png();
+            return self.pedir_imagen(false);
         }
         if self.op_mas(o) {
             return None;
@@ -719,6 +739,9 @@ impl App {
                     raya(),
                     op("Girar 90° a la derecha", "", Accion::Proyector(Op::Girar(90))),
                     op("Girar 90° a la izquierda", "", Accion::Proyector(Op::Girar(-90))),
+                    op("Voltear horizontalmente", "", Accion::Proyector(Op::Dibujo(OpD::Voltear(true)))),
+                    op("Voltear verticalmente", "", Accion::Proyector(Op::Dibujo(OpD::Voltear(false)))),
+                    op("Alinear y distribuir…", "", Accion::Proyector(Op::Dibujo(OpD::MenuAlinear))),
                     raya(),
                     op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas)),
                 ],
@@ -831,6 +854,7 @@ impl App {
                 });
             }
             Op::Notas => self.empezar_notas(),
+            Op::Dibujo(d) => return self.op_dibujo(d),
             _ => {}
         }
         None
@@ -1037,6 +1061,9 @@ impl App {
         if self.menu_modo(x, y).is_some() {
             return;
         }
+        if self.es_dibujo_actual() {
+            return self.menu_dibujo(x, y);
+        }
         if dentro(self.laminas().map_or([0.; 4], |v| v.sitio.lienzo), x, y) {
             if let Err(e) = self.preparar_laminas() {
                 self.anotar(e);
@@ -1115,3 +1142,6 @@ fn tipo_de(k: u8) -> Tipo {
 #[cfg(test)]
 #[path = "pruebas_proyector.rs"]
 mod pruebas;
+#[cfg(test)]
+#[path = "pruebas_dibujo.rs"]
+mod pruebas_dibujo;
