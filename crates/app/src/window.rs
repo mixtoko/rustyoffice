@@ -25,7 +25,7 @@ pub trait Screen {
     fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32);
     fn partial(&self) -> bool;
     fn title(&self) -> String;
-    /// For `OFICINA_MEDIR`: `None` while there is nothing to see; then, whether everything is ready.
+    /// For `RUSTYOFFICE_MEASURE`: `None` while there is nothing to see; then, whether everything is ready.
     fn length(&self) -> Option<bool>;
     fn handle_event(&mut self, e: Event) -> Option<WindowCommand>;
     fn check(&mut self);
@@ -45,7 +45,7 @@ pub trait Screen {
     fn with_token(&mut self) -> Option<WindowCommand> {
         None
     }
-    /// A named command from `--guion` (`o:templates`…).
+    /// A named command from `--script` (`o:templates`…).
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
     }
@@ -293,7 +293,7 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
         button: false,
         cursor: CursorIcon::Default,
         title: String::new(),
-        measure: std::env::var_os("OFICINA_MEDIR").map(|_| start),
+        measure: std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start),
         socket,
         separate: None,
         presenter_mouse: (-1., -1.),

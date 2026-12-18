@@ -320,7 +320,7 @@ impl Launcher {
     }
 }
 
-/// Component icon, like the ones in `instalacion/`: `s` is the side.
+/// Component icon, like the ones in `install/`: `s` is the side.
 fn icon(o: &mut Vec<Command>, c: Component, x: f32, y: f32, s: f32) {
     let k = s / 128.;
     let r = |o: &mut Vec<Command>, a: f32, b: f32, w: f32, h: f32, color: u32| o.push(Command::Polygon { points: rounded(x + a * k, y + b * k, w * k, h * k, 9. * k), color });

@@ -39,11 +39,11 @@ jobs:
         run: |
           set -euo pipefail
           B=target/release/rustyoffice
-          "$B" --ayuda | head -3
-          "$B" --componentes
-          "$B" --captura +docx writer.png --componente rustywriter
-          "$B" --captura +xlsx calc.png --componente rustycalc
-          "$B" --captura - launcher.png --componente rustyoffice
+          "$B" --help | head -3
+          "$B" --components
+          "$B" --screenshot +docx writer.png --component rustywriter
+          "$B" --screenshot +xlsx calc.png --component rustycalc
+          "$B" --screenshot - launcher.png --component rustyoffice
           for f in writer.png calc.png launcher.png; do test -s "$f"; done
           ls -l "$B" ./*.png
   x11:

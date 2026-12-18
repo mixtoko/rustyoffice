@@ -4,11 +4,11 @@
 Everything is made up and generated here (standard library only), so the files are
 deterministic and small:
 
-  muestras.py OUT_DIR
+  samples.py OUT_DIR
 
 writes OUT_DIR/report.docx, budget.xlsx, pitch.pptx and flowchart.odg. The pivot table
 of budget.xlsx is added afterwards by RustyCalc's own engine:
-`cargo run --example muestra_dinamica -p hoja -- OUT_DIR/budget.xlsx` (herramientas/muestras.sh
+`cargo run --example pivot_sample -p spreadsheet -- OUT_DIR/budget.xlsx` (tools/muestras.sh
 runs both).
 """
 import math

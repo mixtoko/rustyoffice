@@ -75,8 +75,8 @@ pub fn home_dir() -> Option<PathBuf> {
     known_folder("USERPROFILE")
 }
 
-/// The program has no console of its own (it is a window program): `--ayuda`, `--pdf`
-/// and `--captura` write to the one they were started from, if any.
+/// The program has no console of its own (it is a window program): `--help`, `--pdf`
+/// and `--screenshot` write to the one they were started from, if any.
 pub fn at_start() {
     // SAFETY: no preconditions; it fails harmlessly when there is no parent console.
     unsafe { AttachConsole(u32::MAX) };

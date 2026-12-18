@@ -1,5 +1,5 @@
 """Breaks valid files and checks that the viewer does not crash, hang or run out of memory.
-Usage: estropear.py BINARY CASES SEED FILE...   (PDF=1 tests PDF export instead)"""
+Usage: corrupt_files.py BINARY CASES SEED FILE...   (PDF=1 tests PDF export instead)"""
 import sys,random,zipfile,io,re,subprocess,os,tempfile,resource,collections
 from concurrent.futures import ThreadPoolExecutor
 B,N,SEM=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); F=sys.argv[4:]
@@ -46,7 +46,7 @@ def uno(i):
     open(q,'wb').write(mutar(f,r))
     try:
         # With PDF=1 export is tested instead of drawing.
-        o=['--pdf',q,f'{D}/{i}.png'] if os.environ.get('PDF') else ['--captura',q,f'{D}/{i}.png','--baja',str(r.choice([0,500,50000])),'--zoom',r.choice(['1','0.3','3'])]
+        o=['--pdf',q,f'{D}/{i}.png'] if os.environ.get('PDF') else ['--screenshot',q,f'{D}/{i}.png','--scroll',str(r.choice([0,500,50000])),'--zoom',r.choice(['1','0.3','3'])]
         x=subprocess.run([B,*o],capture_output=True,text=True,timeout=20,preexec_fn=lim)
         e=x.stderr
         m=re.search(r"panicked at ([^\n]+)\n([^\n]*)",e)

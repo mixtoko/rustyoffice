@@ -17,7 +17,7 @@ pub struct Recent {
 }
 
 pub fn file() -> Option<PathBuf> {
-    platform::state_base_dir().map(|d| crate::component::folder(&d).join("recientes"))
+    platform::state_base_dir().map(|d| crate::component::renamed(&crate::component::folder(&d), "recientes", "recent"))
 }
 
 fn now() -> u64 {
@@ -67,7 +67,7 @@ pub fn read() -> Vec<Recent> {
 fn change(p: &Path, f: impl FnOnce(&mut Vec<Recent>)) -> std::io::Result<()> {
     let dir = p.parent().ok_or(std::io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(dir)?;
-    let c = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".cerrojo"))?;
+    let c = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".lock"))?;
     // Without waiting forever: if someone else holds it, carry on without it.
     for _ in 0..50 {
         // flock(LOCK_EX | LOCK_NB) on Unix, LockFileEx on Windows.

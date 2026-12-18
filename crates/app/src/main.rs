@@ -123,36 +123,36 @@ fn system_theme() -> Option<bool> {
 }
 
 const HELP_ES: &str = "Uso: rustyoffice [archivo...]
-       rustywriter | rustycalc | rustyimpress | rustydraw [--nuevo] [archivo...]
+       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [archivo...]
 Sin archivos, rustyoffice abre el lanzador; con archivos, lleva cada uno a
 su componente: RustyWriter (textos), RustyCalc (hojas de cálculo),
 RustyImpress (presentaciones) o RustyDraw (dibujos). Todos son este mismo
 programa.
 
-  --componente C
+  --component C
             rustywriter, rustycalc, rustyimpress, rustydraw o rustyoffice, en vez del
             nombre del programa
-  --nuevo   empieza con un documento en blanco
-  --plantillas
+  --new     empieza con un documento en blanco
+  --templates
             empieza con la galería de plantillas
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
   --version muestra la versión
-  --ayuda   muestra esto
+  --help    muestra esto
 
 Para desarrollo y paquetes:
-  --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
-            [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
-            [--guion PASOS] [--aviso]
+  --screenshot ARCHIVO SALIDA.png [--component C] [--size ANxAL] [--scale E]
+            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXTO] [--dark]
+            [--script PASOS] [--donation-banner] [--recover]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
-            +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --componente
-            rustyoffice, el lanzador; --aviso enseña el aviso de donativos
-            del arranque)
-  --escritorio C PROGRAMA
-            escribe el .desktop del componente (lo usa instalar.sh)
-  --componentes
-            lista los componentes (lo usa instalar.sh)
-  --paquete plist|inno|metainfo [VERSIÓN]
+            +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --component
+            rustyoffice, el lanzador; --donation-banner enseña el aviso de
+            donativos del arranque)
+  --desktop-entry C PROGRAMA
+            escribe el .desktop del componente (lo usa install.sh)
+  --components
+            lista los componentes (lo usa install.sh)
+  --package plist|inno|metainfo [VERSIÓN]
             datos para los paquetes de macOS, Windows y Linux";
 
 const HELP: &str = "Usage: rustyoffice [file...]
@@ -173,19 +173,59 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
   --help    show this
 
 For development and packaging:
-  --captura FILE OUTPUT.png [--component C] [--tam WxH] [--escala S]
-            [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXT] [--oscuro]
-            [--guion STEPS] [--aviso]
+  --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]
+            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]
+            [--script STEPS] [--donation-banner] [--recover]
             draw the window into an image without opening it (FILE can be
             +xlsx, +docx, +pptx or +odg for a new one, or - for none; with
-            --component rustyoffice, the launcher; --aviso shows the donation
-            banner)
-  --escritorio C PROGRAM
-            write the component's .desktop file (used by the install script)
-  --componentes
-            list the components (used by the install script)
-  --paquete plist|inno|metainfo [VERSION]
+            --component rustyoffice, the launcher; --donation-banner shows the
+            donation banner)
+  --desktop-entry C PROGRAM
+            write the component's .desktop file (used by install.sh)
+  --components
+            list the components (used by install.sh)
+  --package plist|inno|metainfo [VERSION]
             metadata for the macOS, Windows and Linux packages";
+
+/// Old Spanish spellings of the flags, still accepted: scripts, installed `.desktop` files and
+/// the 0.1.0-alpha packages use them. `--help` shows only the English ones.
+const FLAG_ALIASES: &[(&str, &str)] = &[
+    ("--ayuda", "--help"),
+    ("--captura", "--screenshot"),
+    ("--componente", "--component"),
+    ("--componentes", "--components"),
+    ("--escritorio", "--desktop-entry"),
+    ("--paquete", "--package"),
+    ("--nuevo", "--new"),
+    ("--plantillas", "--templates"),
+    ("--tam", "--size"),
+    ("--escala", "--scale"),
+    ("--hoja", "--sheet"),
+    ("--baja", "--scroll"),
+    ("--buscar", "--find"),
+    ("--oscuro", "--dark"),
+    ("--guion", "--script"),
+    ("--aviso", "--donation-banner"),
+    ("--recuperar", "--recover"),
+];
+/// Replaces the Spanish flag spellings with the English ones, up to a `--`.
+fn english_flags(a: Vec<OsString>) -> Vec<OsString> {
+    let mut options = true;
+    a.into_iter()
+        .map(|s| {
+            if !options {
+                return s;
+            }
+            if s == "--" {
+                options = false;
+            }
+            match FLAG_ALIASES.iter().find(|(es, _)| s == *es) {
+                Some((_, en)) => (*en).into(),
+                None => s,
+            }
+        })
+        .collect()
+}
 
 fn without_component(n: &str) -> String {
     if lang::english() { format!("no component named {n}") } else { format!("no hay ningún componente {n}") }
@@ -196,7 +236,7 @@ fn help() -> &'static str {
 }
 
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
-/// `t:text`, `k:Key` or `k:^z` (`+` is Shift), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
+/// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
 /// `o:save-plantilla` open the common dialogs.
 fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)) {
@@ -204,7 +244,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
     let n = Mods::default();
     // A fake clipboard, to test copy and paste.
     let mut pp = String::new();
-    // Latency of each step until it is drawn, for the bench (herramientas/banco.sh).
+    // Latency of each step until it is drawn, for the bench (tools/bench.sh).
     let mut lat: Vec<std::time::Duration> = vec![];
     let mut t = None::<std::time::Instant>;
     for p in g.split('|') {
@@ -255,24 +295,24 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                 // `!` before the key: with Alt.
                 let alt = v.starts_with('!') || v.starts_with("^!") || v.starts_with("+!");
                 let t = match v.trim_start_matches(['^', '+', '!']) {
-                    "Intro" => Key::Enter,
+                    "Enter" | "Intro" => Key::Enter,
                     "Tab" => Key::Tab,
                     "Esc" => Key::Esc,
                     "F2" => Key::F2,
-                    "Izq" => Key::Left,
-                    "Der" => Key::Right,
-                    "Arr" => Key::Up,
-                    "Aba" => Key::Down,
-                    "Inicio" => Key::Home,
-                    "Fin" => Key::End,
-                    "Borrar" => Key::Backspace,
-                    "Supr" => Key::Delete,
+                    "Left" | "Izq" => Key::Left,
+                    "Right" | "Der" => Key::Right,
+                    "Up" | "Arr" => Key::Up,
+                    "Down" | "Aba" => Key::Down,
+                    "Home" | "Inicio" => Key::Home,
+                    "End" | "Fin" => Key::End,
+                    "Backspace" | "Borrar" => Key::Backspace,
+                    "Delete" | "Supr" => Key::Delete,
                     "F5" => Key::F5,
                     "F7" => Key::F7,
                     "F10" => Key::F10,
                     "F11" => Key::F11,
-                    "AvPag" => Key::PageDown,
-                    "RePag" => Key::PageUp,
+                    "PageDown" | "AvPag" => Key::PageDown,
+                    "PageUp" | "RePag" => Key::PageUp,
                     o => Key::Char(o.chars().next().unwrap_or(' ')),
                 };
                 match app.key(t, Mods { ctrl, shift, alt }, None) {
@@ -294,7 +334,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
         let max = lat.iter().copied().max().unwrap_or_default();
         println!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
         // Every step, to find the slow one.
-        if std::env::var_os("GUION_PASOS").is_some() {
+        if std::env::var_os("RUSTYOFFICE_SCRIPT_STEPS").or_else(|| std::env::var_os("GUION_PASOS")).is_some() {
             println!("each step (ms): {}", lat.iter().map(|d| format!("{:.2}", ms(*d))).collect::<Vec<_>>().join(" "));
         }
     }
@@ -338,23 +378,23 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
     let num = |n: &str| op(n).and_then(|s| s.parse::<f32>().ok());
-    let c = match op("--componente").or_else(|| op("--component")) {
+    let c = match op("--component") {
         Some(s) => Component::from_id(s).ok_or_else(|| without_component(s))?,
         None => Component::Office,
     };
-    let launcher = c == Component::Office && (op("--componente").is_some() || op("--component").is_some());
+    let launcher = c == Component::Office && op("--component").is_some();
     let default = if launcher { (760, 480) } else { (1180usize, 800usize) };
-    let (w, h) = op("--tam").and_then(|s| s.split_once('x')).and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).unwrap_or(default);
+    let (w, h) = op("--size").and_then(|s| s.split_once('x')).and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).unwrap_or(default);
     let (w, h) = (w.clamp(50, 8000), h.clamp(50, 8000));
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
     let em: EventSender = Arc::new(move |e| {
         let _ = tx.lock().map(|t| t.send(e));
     });
-    let dark = a.iter().any(|x| x == "--oscuro");
-    let e = num("--escala").unwrap_or(1.);
+    let dark = a.iter().any(|x| x == "--dark");
+    let e = num("--scale").unwrap_or(1.);
     // Off by default, so screenshots and click coordinates stay the same.
-    support::show_at_start(a.iter().any(|x| x == "--aviso"));
+    support::show_at_start(a.iter().any(|x| x == "--donation-banner"));
     if launcher {
         use window::Screen;
         let t = std::time::Instant::now();
@@ -366,7 +406,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         let mut px = vec![0u32; w * h];
         l.paint(&mut px, w, h, e);
         println!("lanzador listo en {:.1?}", t.elapsed());
-        if let Some(g) = op("--guion") {
+        if let Some(g) = op("--script") {
             script(&mut l, g, &mut |l| l.paint(&mut px, w, h, e));
         }
         l.paint(&mut px, w, h, e);
@@ -374,7 +414,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     let mut app = App::fresh(em, dark);
     app.suite.component = c;
-    if a.iter().any(|x| x == "--recuperar") {
+    if a.iter().any(|x| x == "--recover") {
         app.start_recovery();
     }
     let begin = std::time::Instant::now();
@@ -393,7 +433,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     let mut px = vec![0u32; w * h];
     app.paint(&mut px, w, h, e);
     println!("read {read:.1?}, first draw {:.1?}", begin.elapsed() - read);
-    app.prepare(num("--hoja").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--baja").unwrap_or(0.) as f64, op("--buscar"));
+    app.prepare(num("--sheet").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--scroll").unwrap_or(0.) as f64, op("--find"));
     while app.is_loading() {
         let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
     }
@@ -407,7 +447,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         Ok(())
     };
     wait(&mut app, &mut px)?;
-    if let Some(g) = op("--guion") {
+    if let Some(g) = op("--script") {
         // Background results (previews, printers) arrive between steps.
         script(&mut app, g, &mut |a| {
             while let Ok(ev) = rx.try_recv() {
@@ -457,9 +497,9 @@ fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<()
     while let Some(s) = a.next() {
         match s.to_str().filter(|_| options) {
             Some("--") => options = false,
-            Some("--nuevo" | "--new") => new = true,
-            Some("--plantillas" | "--templates") => templates = true,
-            Some("--componente" | "--component") => {
+            Some("--new") => new = true,
+            Some("--templates") => templates = true,
+            Some("--component") => {
                 let n = a.next().unwrap_or_default();
                 c = Component::from_id(&n.to_string_lossy()).ok_or_else(|| without_component(&n.to_string_lossy()))?;
             }
@@ -528,10 +568,10 @@ fn main() {
     regional::apply();
     let mut a = std::env::args_os();
     let program = a.next().map(|s| platform::program_name(&s)).unwrap_or_default();
-    let a: Vec<OsString> = a.filter(|s| !platform::is_system_arg(s)).collect();
+    let a = english_flags(a.filter(|s| !platform::is_system_arg(s)).collect());
     let text: Vec<String> = a.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     let r = match text.first().map(String::as_str) {
-        Some("--ayuda" | "--help" | "-h") => {
+        Some("--help" | "-h") => {
             println!("{}", help());
             Ok(())
         }
@@ -539,14 +579,14 @@ fn main() {
             println!("RustyOffice {}", support::VERSION);
             Ok(())
         }
-        Some("--captura") => screenshot(&text[1..]),
+        Some("--screenshot") => screenshot(&text[1..]),
         Some("--pdf") => to_pdf(&text[1..]),
-        Some("--componentes") => {
+        Some("--components") => {
             component::ALL.iter().for_each(|c| println!("{}", c.id()));
             Ok(())
         }
-        Some("--paquete") => package::generate(&text[1..]),
-        Some("--escritorio") => match (text.get(1).and_then(|c| Component::from_id(c)), text.get(2)) {
+        Some("--package") => package::generate(&text[1..]),
+        Some("--desktop-entry") => match (text.get(1).and_then(|c| Component::from_id(c)), text.get(2)) {
             (Some(c), Some(p)) => {
                 print!("{}", component::desktop_entry(c, p));
                 Ok(())
@@ -559,5 +599,17 @@ fn main() {
     if let Err(e) = r {
         eprintln!("{}: {e}", Component::Office.id());
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn spanish_flags_are_aliases() {
+        let v = |a: &[&str]| a.iter().map(OsString::from).collect::<Vec<_>>();
+        assert_eq!(english_flags(v(&["--captura", "a.docx", "o.png", "--componente", "rustycalc", "--tam", "800x600"])), v(&["--screenshot", "a.docx", "o.png", "--component", "rustycalc", "--size", "800x600"]));
+        assert_eq!(english_flags(v(&["--nuevo", "--", "--nuevo"])), v(&["--new", "--", "--nuevo"]));
+        assert_eq!(english_flags(v(&["--new", "--dark"])), v(&["--new", "--dark"]));
     }
 }
