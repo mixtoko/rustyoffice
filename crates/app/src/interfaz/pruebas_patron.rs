@@ -289,3 +289,35 @@ fn todas_las_diapositivas_como_png() {
     // The next export is of one slide again.
     assert!(!vl(&mut b).extra.png_todas);
 }
+
+#[test]
+fn diapositivas_que_pasan_solas() {
+    let mut b = presentacion();
+    b.app.hacer(Accion::Proyector(Op::Nueva(1)));
+    vl(&mut b).ir(0).unwrap();
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Avance(5))));
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::AvanceTodas)));
+    assert_eq!(vl(&mut b).editor.as_mut().unwrap().avance(1), Some(5000));
+    b.app.hacer(Accion::Proyector(Op::MenuTransicion));
+    assert!(b.app.menu.is_some());
+    b.app.menu = None;
+    // Kept through ODP.
+    let bytes = b.app.pestanas[0].bytes().unwrap();
+    let odp = odf::laminas::de_pptx(&bytes).unwrap();
+    assert_eq!(Editor::nuevo(odf::laminas::a_pptx(&odp.bytes).unwrap().bytes).unwrap().avance(1), Some(5000));
+    // A very short time, to see it go on in the show.
+    vl(&mut b).editor.as_mut().unwrap().poner_avance(&[0], Some(1)).unwrap();
+    assert_eq!(b.app.tecla(Tecla::F5, Mods::default(), None), Some(Orden2::Completa(true)));
+    let mut px = vec![0u32; 320 * 180];
+    let mut l = Lienzo::nuevo(&mut px, 320, 180);
+    b.app.pintar_pase(&mut l, 320, 180, 1.);
+    assert!(b.app.proximo_tic_pase().is_some());
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    b.app.pintar_pase(&mut l, 320, 180, 1.);
+    assert_eq!(b.app.pase.as_ref().map(|p| p.i), Some(1));
+    // Back to on click.
+    b.app.tecla(Tecla::Esc, Mods::default(), None);
+    vl(&mut b).ir(0).unwrap();
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Avance(0))));
+    assert_eq!(vl(&mut b).editor.as_mut().unwrap().avance(0), None);
+}

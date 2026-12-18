@@ -78,6 +78,8 @@ pub(super) struct Pase {
     pub(super) aparte: bool,
     /// Logical size of the show screen, for the menu.
     tam: (f32, f32),
+    /// Since when the current step is shown, and after how long it goes on by itself.
+    llegada: Option<((usize, usize), Instant, Option<Duration>)>,
     cambiar: bool,
 }
 struct Anim {
@@ -203,6 +205,7 @@ impl App {
             consola: Consola::nueva(),
             aparte: false,
             tam: (0., 0.),
+            llegada: None,
             cambiar: false,
         });
         Some(Orden2::Completa(true))
@@ -444,10 +447,8 @@ impl App {
         let ahora = Instant::now();
         let reloj = p.con_consola().then(|| p.consola.proximo_tic(ahora));
         let cursor = (!self.cursor_oculto_pase() && p.menu.is_none() && (p.aparte || !p.consola.visible)).then(|| p.movido + CURSOR_QUIETO);
-        match (reloj, cursor) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
+        let solo = p.llegada.and_then(|(_, t, d)| Some(t + d?));
+        [reloj, cursor, solo].into_iter().flatten().min()
     }
     /// The screens are to be swapped; asks once.
     pub(super) fn tomar_cambio_pase(&mut self) -> bool {
@@ -486,15 +487,33 @@ impl App {
             return false;
         }
         if self.pase.as_ref().is_some_and(|p| p.con_consola()) {
+            self.avanzar_solo();
             return self.pintar_consola(l, w, h, e);
         }
         self.pintar_diapo_pase(l, w, h, e)
+    }
+    /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
+    fn avanzar_solo(&mut self) {
+        let Some(p) = self.pase.as_ref() else { return };
+        let (pos, k) = ((p.i, p.clic), p.orden.get(p.i).copied());
+        if p.llegada.is_none_or(|l| l.0 != pos) {
+            let d = k.and_then(|k| self.vista_pase()?.editor.as_mut()?.avance(k)).map(|ms| Duration::from_millis(ms as u64));
+            if let Some(p) = self.pase.as_mut() {
+                p.llegada = Some((pos, Instant::now(), d));
+            }
+            return;
+        }
+        let quieto = p.paso.is_none() && p.pantalla.is_none() && p.menu.is_none();
+        if quieto && p.llegada.is_some_and(|(_, t, d)| d.is_some_and(|d| t.elapsed() >= d)) {
+            self.mover_pase(1);
+        }
     }
     /// Paints the show itself.
     pub(super) fn pintar_diapo_pase(&mut self, l: &mut Lienzo, w: usize, h: usize, e: f32) -> bool {
         if self.vista_pase().is_none() {
             return false;
         }
+        self.avanzar_solo();
         let Some(p) = self.pase.as_mut() else { return false };
         p.tam = (w as f32 / e, h as f32 / e);
         let (actual, clic) = (p.orden.get(p.i).copied(), p.clic);
