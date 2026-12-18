@@ -3,7 +3,6 @@
 //! Los prefijos se normalizan por su espacio de nombres: `draw:frame` es siempre `draw:frame`
 //! aunque el archivo lo declare con otro prefijo.
 use ooxml::xml::desescapar;
-use std::fmt::Write;
 
 const MAX_PROF: usize = 200;
 const MAX_NODOS: usize = 4_000_000;
@@ -52,10 +51,6 @@ impl El {
     }
     pub fn es(&self, n: &str) -> bool {
         self.n == n
-    }
-    /// Nombre sin prefijo.
-    pub fn local(&self) -> &str {
-        self.n.rsplit(':').next().unwrap_or("")
     }
     pub fn atr(&self, k: &str) -> Option<&str> {
         self.a.iter().find(|(x, _)| x == k).map(|(_, v)| v.as_str())
@@ -237,29 +232,10 @@ pub fn esc(s: &str) -> String {
     o
 }
 
-/// Escritor de XML con atributos en línea: `x.abre("a:p", &[("algn", "ctr")])`.
+/// Texto XML que se va escribiendo.
 #[derive(Default)]
 pub struct Xml(pub String);
 impl Xml {
-    pub fn abre(&mut self, n: &str, a: &[(&str, &str)]) {
-        self.etiqueta(n, a, false);
-    }
-    pub fn vacio(&mut self, n: &str, a: &[(&str, &str)]) {
-        self.etiqueta(n, a, true);
-    }
-    fn etiqueta(&mut self, n: &str, a: &[(&str, &str)], vacia: bool) {
-        self.0.push('<');
-        self.0.push_str(n);
-        for (k, v) in a {
-            let _ = write!(self.0, " {k}=\"{}\"", esc(v));
-        }
-        self.0.push_str(if vacia { "/>" } else { ">" });
-    }
-    pub fn cierra(&mut self, n: &str) {
-        self.0.push_str("</");
-        self.0.push_str(n);
-        self.0.push('>');
-    }
     pub fn texto(&mut self, t: &str) {
         self.0.push_str(&esc(t));
     }

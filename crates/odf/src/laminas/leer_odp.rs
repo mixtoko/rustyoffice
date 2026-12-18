@@ -168,7 +168,7 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
         let mut formas = vec![];
         o.formas(pg, Ambito::Contenido, &mut p, &mut formas, 0);
         for f in &mut formas {
-            reducir(f, &pat);
+            super::modelo::reducir(f, &pat);
         }
         l.formas.splice(0..0, formas);
         if let Some(n) = pg.hijo("presentation:notes") {
@@ -396,6 +396,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             n
         };
         pat.titulo = nivel("title");
+        pat.subtitulo = nivel("subtitle");
         let lista = self.cadena("presentation", Some(&format!("{nombre}-outline1")), Ambito::Estilos, true).iter().find_map(|e| e.hijo("style:graphic-properties")?.hijo("text:list-style"));
         pat.cuerpo = (1..=9)
             .map(|i| {
@@ -1238,26 +1239,4 @@ fn borde_odf(s: &str) -> Option<Linea> {
     let col = t.iter().find_map(|x| color(x)).unwrap_or(0);
     let guion = if t.contains(&"dotted") { Guion::Punto } else if t.contains(&"dashed") { Guion::Raya } else { Guion::Solido };
     Some(Linea { color: Some(Color::de(col)), ancho, guion, ini: None, fin: None })
-}
-
-/// Quita a un marcador lo que ya dice su patrón.
-fn reducir(f: &mut Forma, pat: &Patron) {
-    let Some(m) = f.marcador else { return };
-    let Some(t) = &mut f.texto else { return };
-    for p in &mut t.parrafos {
-        let n = match m.clase {
-            Clase::Titulo | Clase::TituloCentrado => &pat.titulo,
-            Clase::Cuerpo | Clase::Objeto => pat.cuerpo.get(p.nivel as usize).unwrap_or(&pat.otro),
-            _ => continue,
-        };
-        macro_rules! q {
-            ($o:expr, $b:expr, $($k:ident),*) => {$( if $o.$k.is_some() && $o.$k == $b.$k { $o.$k = None; } )*};
-        }
-        q!(p, n, alin, vineta, marg_izq, sangria, interlineado, antes, despues);
-        q!(p.fin, n.fin, fuente, tam, negrita, cursiva, subrayado, tachado, color, base);
-        for tr in &mut p.tramos {
-            let (Tramo::Texto(_, l) | Tramo::Salto(l) | Tramo::Campo(_, _, l)) = tr;
-            q!(l, n.fin, fuente, tam, negrita, cursiva, subrayado, tachado, color, base);
-        }
-    }
 }

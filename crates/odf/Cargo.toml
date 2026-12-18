@@ -5,6 +5,7 @@ edition.workspace=true
 [dependencies]
 ooxml.workspace=true
 zip.workspace=true
+# Para escribir en ODP el contorno de las formas prefijadas de PowerPoint.
+dibujo.workspace=true
 [dev-dependencies]
 presentacion.workspace=true
-dibujo.workspace=true
