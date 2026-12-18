@@ -21,6 +21,8 @@ pub(in crate::interfaz) enum OpP {
     Mas(u8),
     /// Header and footer dialog.
     Pie,
+    /// Every slide as a PNG file: asks for the first name.
+    PngTodas,
     /// Emphasis or motion path from `ENFASIS`.
     Enfasis(u8),
     /// When the chosen shape's last effect starts: on click, with or after the previous one.
@@ -237,6 +239,41 @@ impl VistaLaminas {
 }
 
 impl App {
+    /// Writes every slide as `name-1.png`, `name-2.png`… next to the name chosen. True if it
+    /// was asked for (instead of only the slide in view).
+    pub(super) fn exportar_todas(&mut self, ruta: &Path) -> bool {
+        let Some(v) = self.laminas() else { return false };
+        if !std::mem::take(&mut v.extra.png_todas) {
+            return false;
+        }
+        let base = ruta.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+        // The name proposed ends in the slide number: that goes.
+        let base = base.rsplit_once('-').filter(|x| x.1.parse::<usize>().is_ok()).map_or(base.clone(), |x| x.0.to_string());
+        let dir = ruta.parent().map(Path::to_path_buf).unwrap_or_default();
+        let fuentes = &mut self.fuentes;
+        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return true };
+        let (sw, sh) = v.medidas();
+        let h = ((super::mas::ANCHO_PNG as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
+        let n = v.num();
+        let mut hechas = 0;
+        let mut fallo = None;
+        for i in 0..n {
+            let Some(p) = v.pagina(i, fuentes) else { continue };
+            let destino = dir.join(format!("{base}-{}.png", i + 1));
+            match super::mas::guardar_png(&Mapa::de(&p, super::mas::ANCHO_PNG, h, 0xFFFFFF, &mut self.pintor), &destino) {
+                Ok(()) => hechas += 1,
+                Err(e) => {
+                    fallo = Some(e);
+                    break;
+                }
+            }
+        }
+        match fallo {
+            Some(e) => self.anotar(trf!("No se ha exportado: {}", e)),
+            None => self.anotar(trf!("Exportadas {} diapositivas como {}-N.png", hechas, base)),
+        }
+        true
+    }
     /// Named orders of RustyImpress for `--guion` (`o:patron`, `o:fondo:1F3864`, `o:tema:2`…).
     /// `None` if the name is not one of them.
     pub fn orden_proyector(&mut self, s: &str) -> Option<Option<Orden2>> {
@@ -253,6 +290,7 @@ impl App {
             "menu-tema" => Op::Patron(OpP::MenuTema),
             "menu-diseno" => Op::MenuDiseno,
             "pie" => Op::Patron(OpP::Pie),
+            "png-todas" => Op::Patron(OpP::PngTodas),
             _ => return self.orden_vistas(k, arg),
         };
         self.laminas()?;
@@ -309,6 +347,13 @@ impl App {
                 self.menu_op(Op::Patron(OpP::MenuTema), v);
             }
             OpP::Pie => self.abrir_pie(),
+            OpP::PngTodas => {
+                let o = self.pedir_imagen(false);
+                if let Some(v) = self.laminas() {
+                    v.extra.png_todas = o.is_some();
+                }
+                return o;
+            }
             OpP::Enfasis(k) => {
                 let ids = self.afectadas();
                 let e = ENFASIS[k as usize % ENFASIS.len()].1;

@@ -270,3 +270,22 @@ fn enfasis_trayectoria_y_con_la_anterior() {
     let mut l = Lienzo::nuevo(&mut px, 640, 360);
     assert!(b.app.pintar_pase(&mut l, 640, 360, 1.));
 }
+
+#[test]
+fn todas_las_diapositivas_como_png() {
+    let mut b = presentacion();
+    b.app.hacer(Accion::Proyector(Op::Nueva(1)));
+    b.app.hacer(Accion::Proyector(Op::Nueva(1)));
+    let Some(Orden2::GuardarComo { nombre, .. }) = b.app.hacer(Accion::Proyector(Op::Patron(OpP::PngTodas))) else { panic!("asks where") };
+    assert!(nombre.ends_with(".png"));
+    let dir = std::env::temp_dir().join(format!("oficina-png-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let id = b.app.pestanas[0].id;
+    b.app.evento(Evento::Guardar(id, Some(dir.join("charla-3.png"))));
+    let mut v: Vec<String> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    v.sort();
+    std::fs::remove_dir_all(&dir).unwrap();
+    assert_eq!(v, ["charla-1.png", "charla-2.png", "charla-3.png"], "{:?}", b.app.pestanas[0].nota);
+    // The next export is of one slide again.
+    assert!(!vl(&mut b).extra.png_todas);
+}
