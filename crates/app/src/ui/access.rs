@@ -224,6 +224,7 @@ fn tooltip(a: Action) -> &'static str {
     match a {
         Action::Impress(op) => super::impress::op_help(op),
         Action::NewSheet => "Insertar hoja",
+        Action::Size(-1) => "Letra más pequeña",
         Action::Dialog(dialog::Act::Name(c)) if format!("{c:?}") == "Rect" => "Cuadro de nombre",
         Action::Close(_) => "Cerrar",
         Action::CloseSearch => "Cerrar la búsqueda",

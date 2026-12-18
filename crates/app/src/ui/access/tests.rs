@@ -143,6 +143,7 @@ fn calc_announces_the_active_cell() {
     assert!(names.iter().any(|n| n == "Insertar hoja"), "{names:?}");
     assert!(names.iter().any(|n| n == "Cuadro de nombre: B1"), "{names:?}");
     assert!(!names.iter().any(|n| n == "+" || n == "−"), "{names:?}");
+    assert!(names.iter().any(|n| n == "Letra más pequeña") && names.iter().any(|n| n == "Letra más grande"), "{names:?}");
 }
 
 #[test]

@@ -240,3 +240,5 @@ Menu
 Nothing
 menu item
 shape text
+Rect
+sin vista propia
