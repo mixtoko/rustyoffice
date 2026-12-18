@@ -82,26 +82,34 @@ def pdf(b, f, tmp):
     return {"pdf_ms": reloj, "pdf_KB": os.path.getsize(s) / 1024}
 
 
+# The launcher hands files over to the component process and exits: measure the component.
+COMPONENTES = {"docx": "rustywriter", "xlsx": "rustycalc", "csv": "rustycalc", "pptx": "rustyimpress"}
+
+
 def ventana(b, archivos):
     """Startup, memory and idle CPU with a window, in medir.sh's invisible weston."""
-    out = ejecutar(["bash", os.path.join(RAIZ, "herramientas", "medir.sh"), b] + archivos, tiempo=120 * len(archivos))[0]
     r = {}
-    for linea in out.splitlines():
-        m = re.match(r"#(\d+) (.*)", linea)
-        if not m or "CERRADO" in linea:
-            if "CERRADO" in linea:
-                print(f"  warning: {linea}", file=sys.stderr)
+    for c in sorted(set(COMPONENTES.values())):
+        grupo = [f for f in archivos if COMPONENTES[f.rsplit(".", 1)[1]] == c]
+        if not grupo:
             continue
-        d = r.setdefault(int(m.group(1)) - 1, {})
-        tiempos = re.findall(r"(\d+) ms \((primer contenido|completo)\)", linea)
-        if tiempos:
-            d.setdefault("window_first_ms", []).append(float(tiempos[0][0]))
-            d.setdefault("window_done_ms", []).append(float(tiempos[-1][0]))
-        if p := re.search(r"PSS (\d+) MB", linea):
-            d.setdefault("pss_MB", []).append(float(p.group(1)))
-        if c := re.search(r"CPU en 2 s: (\d+) tics", linea):
-            d.setdefault("idle_cpu_ticks", []).append(float(c.group(1)))
-    return {archivos[i]: {k: statistics.median(v) for k, v in d.items()} for i, d in r.items()}
+        out = ejecutar(["bash", os.path.join(RAIZ, "herramientas", "medir.sh"), b, "--componente", c] + grupo, tiempo=120 * len(grupo))[0]
+        for linea in out.splitlines():
+            m = re.match(r"#(\d+) (.*)", linea)
+            if not m or "CERRADO" in linea:
+                if "CERRADO" in linea:
+                    print(f"  warning: {c}: {linea}", file=sys.stderr)
+                continue
+            d = r.setdefault(grupo[int(m.group(1)) - 1], {})
+            tiempos = re.findall(r"(\d+) ms \((primer contenido|completo)\)", linea)
+            if tiempos:
+                d.setdefault("window_first_ms", []).append(float(tiempos[0][0]))
+                d.setdefault("window_done_ms", []).append(float(tiempos[-1][0]))
+            if p := re.search(r"PSS (\d+) MB", linea):
+                d.setdefault("pss_MB", []).append(float(p.group(1)))
+            if t := re.search(r"CPU en 2 s: (\d+) tics", linea):
+                d.setdefault("idle_cpu_ticks", []).append(float(t.group(1)))
+    return {f: {k: statistics.median(v) for k, v in d.items()} for f, d in r.items()}
 
 
 def medir(b, carpeta, veces, rapido):
