@@ -151,6 +151,9 @@ impl App {
         if ext == "pdf" {
             return self.exportar_pdf(ruta);
         }
+        if ext == "png" && matches!(p.vista, Vista::Laminas(_)) {
+            return self.exportar_png(ruta);
+        }
         let propia = p.ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let hoja = matches!(p.vista, Vista::Hoja(_));
         let laminas = matches!(p.vista, Vista::Laminas(_));

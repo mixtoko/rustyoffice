@@ -22,6 +22,7 @@ mod formulas;
 mod zona;
 mod ecuacion;
 mod hoja;
+mod consola;
 mod laminas;
 mod maqueta;
 mod ortografia;
@@ -1370,6 +1371,7 @@ impl App {
         let (n, c) = match self.vista() {
             Some(Vista::Hoja(v)) => (v.hallazgos.len(), v.cual),
             Some(Vista::Word(v)) => (v.hallazgos.len(), v.cual),
+            Some(Vista::Laminas(v)) => (v.extra.hallazgos.len(), v.extra.cual),
             _ => (0, 0),
         };
         let r = if !hay { String::new() } else if self.buscando.is_some() { "Buscando…".into() } else if n == 0 { "Sin resultados".into() } else { trf!("{} de {}", c + 1, n) };
@@ -1469,6 +1471,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.buscar(&s),
             Some(Vista::Word(v)) => v.buscar(&s),
+            Some(Vista::Laminas(_)) => self.buscar_laminas(&s),
             _ => {}
         }
     }
@@ -1484,6 +1487,7 @@ impl App {
                 None => self.cerrar_busqueda(),
             },
             Some(Vista::Word(v)) => v.rebuscar(&s),
+            Some(Vista::Laminas(_)) => self.rebuscar_laminas(&s),
             _ => {}
         }
     }
@@ -1494,6 +1498,7 @@ impl App {
             match &mut p.vista {
                 Vista::Hoja(v) => v.hallazgos.clear(),
                 Vista::Word(v) => v.hallazgos.clear(),
+                Vista::Laminas(v) => v.extra.hallazgos.clear(),
                 _ => {}
             }
         }
@@ -1502,6 +1507,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.siguiente(d),
             Some(Vista::Word(v)) => v.siguiente(d),
+            Some(Vista::Laminas(_)) => self.siguiente_laminas(d),
             _ => {}
         }
     }
@@ -1515,6 +1521,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.poner_zoom(nuevo(v.zoom())),
             Some(Vista::Word(v)) => v.poner_zoom(nuevo(v.zoom)),
+            Some(Vista::Laminas(v)) => v.poner_zoom(nuevo(v.zoom())),
             _ => {}
         }
     }
@@ -1578,7 +1585,7 @@ impl App {
             Accion::CerrarActual => self.pedir_cerrar(self.actual),
             Accion::Abrir => return Some(Orden2::Dialogo),
             Accion::Buscar => {
-                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) && self.confirmar_celda(0, 0) {
+                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_))) && self.confirmar_celda(0, 0) {
                     self.busca.get_or_insert_default().todo();
                     self.foco = Some(Cual::Busca);
                 }
@@ -1728,7 +1735,7 @@ impl App {
     /// Devuelve si hay que volver a dibujar y qué cursor toca.
     pub fn mover(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         if self.pase.is_some() {
-            return (false, Cursor::Flecha);
+            return self.mover_pase_ventana(x, y);
         }
         let antes = self.zona(self.raton.0, self.raton.1);
         self.raton = (x, y);
@@ -1842,7 +1849,7 @@ impl App {
     }
     pub fn pulsar(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2> {
         if self.pase.is_some() {
-            return self.mover_pase(1);
+            return self.pulsar_pase_ventana(x, y);
         }
         self.raton = (x, y);
         self.pulsado = (x, y);
@@ -2019,7 +2026,7 @@ impl App {
     }
     pub fn pulsar_derecho(&mut self, x: f32, y: f32) {
         if self.pase.is_some() {
-            self.mover_pase(-1);
+            self.derecho_pase_ventana(x, y);
             return;
         }
         self.raton = (x, y);
@@ -2050,13 +2057,7 @@ impl App {
     }
     pub fn rueda(&mut self, dx: f64, dy: f64, m: Mods) {
         if self.pase.is_some() {
-            if dy != 0. {
-                // Con la rueda no se sale.
-                let fin = self.pase.as_ref().is_some_and(|p| p.al_final());
-                if dy < 0. || !fin {
-                    self.mover_pase(dy.signum() as i32);
-                }
-            }
+            self.rueda_pase_ventana(dy);
             return;
         }
         if self.imp.dialogo.is_some() {
