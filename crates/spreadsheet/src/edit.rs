@@ -406,7 +406,7 @@ impl Editor {
                 return Ok((Content::from_value(Value::Log(b)), None));
             }
         }
-        if let Some(e) = crate::ERRORS.iter().position(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s)) {
+        if let Some(e) = crate::error_index(s) {
             return Ok((Content::from_value(Value::Error(e as u8)), None));
         }
         // In a percentage cell, «5» is 5 %.
@@ -420,8 +420,9 @@ impl Editor {
                 Currency(_, '€') => "#,##0.00\\ \"€\"",
                 Currency(0, '£') => "\"£\"#,##0",
                 Currency(_, '£') => "\"£\"#,##0.00",
-                Currency(0, _) => "\"$\"#,##0",
-                Currency(_, _) => "\"$\"#,##0.00",
+                Currency(0, '$') => "\"$\"#,##0",
+                Currency(_, '$') => "\"$\"#,##0.00",
+                Currency(d, _) => local_currency(cv, d > 0),
                 Thousands(0) => "#,##0",
                 Thousands(_) => "#,##0.00",
                 Date => "dd/mm/yyyy",
@@ -1189,4 +1190,20 @@ impl Sheet {
             }
         }
     }
+}
+
+/// Format code of an amount typed with the locale's currency (`R$ 5`, `5 ₹`): symbol where the
+/// locale puts it. Leaked once per locale and kind: the codes are few and live as long as the program.
+fn local_currency(cv: &ooxml::regional::Conventions, decimals: bool) -> &'static str {
+    use std::sync::Mutex;
+    static MADE: Mutex<Vec<(&str, bool, &str)>> = Mutex::new(Vec::new());
+    let mut m = MADE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(x) = m.iter().find(|x| x.0 == cv.code && x.1 == decimals) {
+        return x.2;
+    }
+    let n = if decimals { "#,##0.00" } else { "#,##0" };
+    let code = if cv.currency_first { format!("\"{}\" {n}", cv.currency) } else { format!("{n}\\ \"{}\"", cv.currency) };
+    let code: &'static str = Box::leak(code.into_boxed_str());
+    m.push((cv.code, decimals, code));
+    code
 }
