@@ -803,6 +803,9 @@ impl App {
         if matches!(self.vista(), Some(Vista::Word(_))) {
             return self.reemplazar_word(&a, todo);
         }
+        if matches!(self.vista(), Some(Vista::Laminas(_))) {
+            return self.reemplazar_laminas(&a, todo);
+        }
         let Some(v) = self.vista_hoja() else { return };
         let Some(h) = v.hoja() else { return };
         let hoja = v.idx;

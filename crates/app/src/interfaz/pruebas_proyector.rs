@@ -490,3 +490,182 @@ fn las_formas_entran_y_salen_volando_barriendo_o_con_zoom() {
     e.poner_efecto(0, &[id], None).unwrap();
     assert!(e.efectos(0).is_empty());
 }
+
+#[test]
+fn zoom_clasificador_patron_y_otro_diseno() {
+    let mut b = Banco::presentacion();
+    b.ids();
+    // Ctrl++ zooms in; the wheel then scrolls the slide instead of changing it.
+    b.pulsa(Tecla::Letra('+'), true, false);
+    b.pulsa(Tecla::Letra('+'), true, false);
+    assert!(b.vl().zoom() > 1.2);
+    let l = b.vl().sitio.lienzo;
+    b.app.mover(l[0] + l[2] / 2., l[1] + l[3] / 2.);
+    b.app.rueda(0., 40., Mods::default());
+    b.pintar();
+    assert!(b.vl().extra.desp.1 > 0., "scrolls the zoomed slide");
+    b.pulsa(Tecla::Letra('0'), true, false);
+    assert_eq!((b.vl().zoom(), b.vl().extra.desp), (1., (0., 0.)));
+    // Sorter: the third slide dragged to the front, and back with a double click.
+    for _ in 0..2 {
+        b.pulsa(Tecla::Letra('m'), true, false);
+    }
+    let vers: Vec<u64> = (0..3).map(|i| b.vl().ver(i)).collect();
+    b.app.hacer(Accion::Proyector(Op::Modo(1)));
+    b.pintar();
+    assert_eq!(b.vl().extra.modo, Modo::Clasificador);
+    let r = b.vl().extra.rejilla;
+    let centro = |i: usize| (r.x0 + (i % r.n) as f32 * r.cw + r.cw / 2., r.y0 + (i / r.n) as f32 * r.rh + r.th / 2.);
+    assert_eq!(b.vl().mini_rejilla(centro(2).0, centro(2).1), Some(2));
+    b.arrastra(centro(2), (r.x0 + 2., centro(0).1));
+    assert_eq!(b.vl().actual, 0);
+    assert_eq!(b.vl().ver(0), vers[2], "the third is now first");
+    b.app.mover(centro(1).0, centro(1).1);
+    b.app.pulsar(centro(1).0, centro(1).1, Mods::default(), 2);
+    b.app.soltar(centro(1).0, centro(1).1);
+    b.pintar();
+    assert_eq!((b.vl().extra.modo, b.vl().actual), (Modo::Normal, 1));
+    // Master view, read only.
+    b.app.hacer(Accion::Proyector(Op::Modo(2)));
+    b.pintar();
+    assert_eq!(b.vl().extra.modo, Modo::Patron);
+    b.pulsa(Tecla::Aba, false, false);
+    assert_eq!(b.vl().extra.patron, 1);
+    assert!(b.vl().extra.patrones.contains_key(&1), "the layout is drawn");
+    b.pulsa(Tecla::Esc, false, false);
+    assert_eq!(b.vl().extra.modo, Modo::Normal);
+    // Another layout for the slide in view.
+    b.vl().ir(0).unwrap();
+    let n = b.vl().editor.as_ref().unwrap().disenos().len();
+    let antes = b.vl().editor.as_mut().unwrap().diseno_de(0);
+    let otro = (0..n).find(|k| Some(*k) != antes).unwrap();
+    b.app.hacer(Accion::Proyector(Op::Diseno(otro as u8)));
+    assert_eq!(b.vl().editor.as_mut().unwrap().diseno_de(0), Some(otro));
+    assert!(b.releer().num() == 3);
+}
+
+#[test]
+fn las_celdas_de_una_tabla_se_escriben() {
+    let mut b = Banco::presentacion();
+    b.ids();
+    b.app.hacer(Accion::Tabla(2, 2));
+    b.pintar();
+    let t = *b.vl().sel.first().unwrap();
+    let celda = |b: &mut Banco, k: usize| {
+        let c = b.vl().forma(t).unwrap().celdas[k].caja;
+        b.vl().a_pantalla(None, (c[0] + c[2] / 2., c[1] + c[3] / 2.))
+    };
+    // A click on the chosen table writes in the cell under it.
+    let p = celda(&mut b, 1);
+    b.clic(p.0, p.1);
+    assert_eq!(b.vl().celda_actual(), Some((0, 1)));
+    b.escribe("b");
+    b.pulsa(Tecla::Tab, false, false);
+    assert_eq!(b.vl().celda_actual(), Some((1, 0)));
+    b.escribe("c");
+    b.pulsa(Tecla::Tab, false, true);
+    assert_eq!(b.vl().celda_actual(), Some((0, 1)), "Shift+Tab goes back");
+    // Tab in the last cell adds a row.
+    let p = celda(&mut b, 3);
+    b.clic(p.0, p.1);
+    b.escribe("d");
+    b.pulsa(Tecla::Tab, false, false);
+    assert_eq!(b.vl().celda_actual(), Some((2, 0)));
+    b.escribe("e");
+    b.app.hacer(Accion::Proyector(Op::Tabla(4)));
+    b.pintar();
+    assert_eq!(b.vl().forma(t).unwrap().celdas.len(), 9);
+    // The new, empty column goes again.
+    b.vl().extra.celda_menu = Some((0, 1));
+    b.app.hacer(Accion::Proyector(Op::Tabla(5)));
+    b.pintar();
+    assert_eq!(b.vl().forma(t).unwrap().celdas.len(), 6);
+    let mut e = b.releer();
+    let (_, f) = e.dibujar(0, &mut b.app.fuentes).unwrap();
+    let textos: Vec<String> = f.iter().find(|x| !x.celdas.is_empty()).unwrap().celdas.iter().map(|c| c.texto.hitos.iter().map(|h| h.log.clone()).collect()).collect();
+    assert_eq!(textos, ["", "b", "c", "d", "e", ""]);
+}
+
+#[test]
+fn girar_agrupar_animar_y_exportar() {
+    let mut b = Banco::presentacion();
+    b.ids();
+    b.app.hacer(Accion::Proyector(Op::Forma(0)));
+    b.pintar();
+    let a = *b.vl().sel.first().unwrap();
+    // The handle above the shape turns it; square angles hold.
+    let f = b.vl().forma(a).unwrap().clone();
+    let g = b.vl().asa_giro(&f).expect("rotation handle");
+    let c = b.centro_de(a);
+    b.arrastra(g, (c.0 + 120., c.1 + 2.));
+    assert!((b.vl().forma(a).unwrap().giro - 90.).abs() < 0.5, "{}", b.vl().forma(a).unwrap().giro);
+    b.app.hacer(Accion::Proyector(Op::Girar(-90)));
+    b.pintar();
+    assert!(b.vl().forma(a).unwrap().giro.abs() < 0.01);
+    // Two shapes grouped and ungrouped.
+    b.app.hacer(Accion::Proyector(Op::Forma(1)));
+    b.pintar();
+    let z = *b.vl().sel.first().unwrap();
+    b.vl().sel = vec![a, z];
+    let antes = b.ids().len();
+    b.app.hacer(Accion::Proyector(Op::Agrupar));
+    b.pintar();
+    assert_eq!(b.ids().len(), antes - 1);
+    b.app.hacer(Accion::Proyector(Op::Desagrupar));
+    b.pintar();
+    assert_eq!(b.ids().len(), antes);
+    // An entrance and an exit, shown as numbered marks while editing.
+    let ids = b.vl().sel.clone();
+    b.vl().sel = vec![ids[0]];
+    b.app.hacer(Accion::Proyector(Op::Efecto(2, false)));
+    b.vl().sel = vec![ids[1]];
+    b.app.hacer(Accion::Proyector(Op::Efecto(4, true)));
+    b.pintar();
+    assert_eq!(b.vl().efectos_vistos(), [(ids[0], 0, false), (ids[1], 1, true)]);
+    b.app.hacer(Accion::Proyector(Op::Efecto(mas::QUITAR, false)));
+    assert_eq!(b.vl().efectos_vistos().len(), 1);
+    // The slide as a PNG.
+    let Some(Orden2::GuardarComo { nombre, .. }) = b.app.hacer(Accion::Proyector(Op::ExportarPng)) else { panic!("asks where") };
+    assert!(nombre.ends_with("-1.png"), "{nombre}");
+    let ruta = std::env::temp_dir().join(format!("oficina-png-{}.png", std::process::id()));
+    let id = b.app.pestanas[0].id;
+    b.app.evento(Evento::Guardar(id, Some(ruta.clone())));
+    let (w, h) = image::image_dimensions(&ruta).unwrap();
+    assert_eq!((w, h), (1920, 1080));
+    std::fs::remove_file(ruta).unwrap();
+}
+
+#[test]
+fn buscar_y_reemplazar_en_todas_las_diapositivas() {
+    let mut b = Banco::presentacion();
+    for i in 0..2 {
+        if i > 0 {
+            b.pulsa(Tecla::Letra('m'), true, false);
+        }
+        let id = b.ids()[0];
+        let c = b.centro_de(id);
+        b.clic(c.0, c.1);
+        b.escribe("Un gato");
+        b.pulsa(Tecla::Esc, false, false);
+        b.pulsa(Tecla::Esc, false, false);
+    }
+    b.vl().ir(0).unwrap();
+    b.pulsa(Tecla::Letra('f'), true, false);
+    for c in "GATO".chars() {
+        b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.pintar();
+    assert_eq!(b.vl().extra.hallazgos.len(), 2);
+    assert!(b.vl().texto.as_ref().is_some_and(|t| t.ancla != t.cur), "the result is selected");
+    b.pulsa(Tecla::F3, false, false);
+    assert_eq!((b.vl().extra.cual, b.vl().actual), (1, 1));
+    b.app.hacer(Accion::Reemplazo);
+    for c in "perro".chars() {
+        b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.app.hacer(Accion::Reemplazar(true));
+    b.pintar();
+    assert!(b.vl().extra.hallazgos.is_empty());
+    let mut e = b.releer();
+    assert_eq!(e.buscar("Un perro", true).len(), 2);
+}

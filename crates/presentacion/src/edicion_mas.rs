@@ -329,7 +329,9 @@ impl Editor {
         let n = Arbol::leer(plantilla::diapositiva(&d.marcadores).as_bytes()).map_err(err)?.raiz.a_nodo();
         let mut rels = Relaciones::new();
         rels.insert("rId1".into(), Relacion { tipo: "slideLayout".into(), destino: d.parte.clone(), externa: false });
-        let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, 0, true, None);
+        let (mut p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, 0, true, None);
+        // The hint texts of the placeholders, as Impress shows them in the master.
+        p.ordenes.extend(v.iter().flat_map(|x| x.pista.iter().cloned()));
         Ok((p, v))
     }
     /// Adds a row (or column) next to `n`, after it if `detras`, as a copy with no text; or

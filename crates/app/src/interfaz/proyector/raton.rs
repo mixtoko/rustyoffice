@@ -2,6 +2,8 @@
 use super::pintar::{girar, sitio_cursor};
 use super::*;
 
+/// The rotation handle, after the eight sizing ones.
+const ASA_GIRO: u8 = 8;
 /// Paso de las flechas, en puntos: 0,1 pulgadas, o uno con Ctrl o Alt.
 const PASO: f32 = 7.2;
 
@@ -37,15 +39,21 @@ impl VistaLaminas {
             return None;
         }
         let f = self.forma(self.sel[0])?;
+        if self.asa_giro(f).is_some_and(|p| (p.0 - x).abs() <= 7. && (p.1 - y).abs() <= 7.) {
+            return Some((f.id, ASA_GIRO));
+        }
         let k = self.asas(f).iter().position(|p| (p.0 - x).abs() <= 6. && (p.1 - y).abs() <= 6.)?;
         Some((f.id, k as u8))
     }
     pub fn cursor(&self, x: f32, y: f32) -> Cursor {
+        if self.extra.modo != Modo::Normal {
+            return if self.mini_rejilla(x, y).is_some() { Cursor::Mano } else { Cursor::Flecha };
+        }
         if !dentro(self.sitio.lienzo, x, y) {
             return Cursor::Flecha;
         }
         if let Some((_, a)) = self.asa_en(x, y) {
-            return if a % 4 == 1 { Cursor::Alto } else if a % 4 == 3 { Cursor::Ancho } else { Cursor::Cruz };
+            return if a == ASA_GIRO { Cursor::Mano } else if a % 4 == 1 { Cursor::Alto } else if a % 4 == 3 { Cursor::Ancho } else { Cursor::Cruz };
         }
         let (sx, sy) = self.a_diapo(x, y);
         if let Some(t) = &self.texto {
@@ -62,7 +70,12 @@ impl VistaLaminas {
     /// Posición del texto bajo un punto de la diapositiva.
     pub(in crate::interfaz) fn pos_en(&self, id: u32, sx: f32, sy: f32) -> PosT {
         let Some(f) = self.forma(id) else { return PosT::default() };
-        let Some(tv) = &f.texto else { return PosT::default() };
+        // In a table, the cell being written in, or the one under the point.
+        let tv = match self.texto.as_ref().filter(|t| t.forma == id) {
+            Some(t) => self.tv_de(id, t.cuerpo),
+            None => self.celda_en(id, sx, sy).map(|c| &c.texto).or(f.texto.as_ref()),
+        };
+        let Some(tv) = tv else { return PosT::default() };
         let (sx, sy) = if f.giro != 0. { girar((sx, sy), f, -f.giro) } else { (sx, sy) };
         let lejos = |h: &presentacion::Hito| if sy < h.y { h.y - sy } else if sy > h.y + h.h { sy - h.y - h.h } else { 0. };
         let Some(m) = tv.hitos.iter().min_by(|a, b| lejos(a).total_cmp(&lejos(b))) else { return PosT::default() };
@@ -76,7 +89,7 @@ impl VistaLaminas {
     }
     /// Empieza a escribir en una forma.
     pub(in crate::interfaz) fn escribir_en(&mut self, id: u32, pos: Option<PosT>, fin: PosT) {
-        let Some(tv) = self.forma(id).and_then(|f| f.texto.clone()) else { return };
+        let Some(tv) = self.forma(id).and_then(|f| f.texto.clone().or_else(|| f.celdas.first().map(|c| c.texto.clone()))) else { return };
         let p = pos.unwrap_or(fin);
         self.sel = vec![id];
         self.texto = Some(EnTexto { forma: id, cuerpo: tv.cuerpo, cur: p, ancla: p, pendiente: vec![], x: None });
@@ -168,6 +181,9 @@ impl App {
         }
     }
     pub(in crate::interfaz) fn pulsar_laminas(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2> {
+        if self.pulsar_modo(x, y, veces).is_some() {
+            return None;
+        }
         let (v, _) = self.vista_laminas()?;
         let s = v.sitio;
         if let Err(e) = v.dejar_notas() {
@@ -200,6 +216,14 @@ impl App {
         let (sx, sy) = v.a_diapo(x, y);
         // Escribiendo: se pone el cursor o se elige texto.
         if let Some(t) = v.texto.clone() {
+            // Another cell of the same table.
+            if let Some(c) = v.celda_en(t.forma, sx, sy).filter(|c| c.texto.cuerpo != t.cuerpo && v.forma(t.forma).is_some_and(|f| encima(f, sx, sy, 2.))).map(|c| c.texto.cuerpo) {
+                if let Some(e) = &mut v.editor {
+                    e.cerrar_grupo();
+                }
+                v.escribir_celda(t.forma, c, PosT::default());
+            }
+            let t = v.texto.clone()?;
             if v.forma(t.forma).is_some_and(|f| encima(f, sx, sy, 2.)) {
                 let pos = v.pos_en(t.forma, sx, sy);
                 let i = v.actual;
@@ -232,6 +256,11 @@ impl App {
             v.dejar_texto();
         }
         if let Some((id, asa)) = v.asa_en(x, y) {
+            if asa == ASA_GIRO {
+                let g = v.forma(id).map_or(0., |f| f.giro);
+                v.gesto = Gesto::Girar { id, g0: g, g, mayus: m.mayus };
+                return None;
+            }
             let c = v.forma(id).map_or([0.; 4], |f| f.caja);
             v.gesto = Gesto::Tam { id, asa, caja0: c, caja: c, desde: (sx, sy), mayus: m.mayus };
             return None;
@@ -251,6 +280,14 @@ impl App {
                 let f = v.forma(id)?;
                 let vacio = !f.pista.is_empty();
                 let ya = v.sel == [id];
+                let celda = v.celda_en(id, sx, sy).map(|c| c.texto.cuerpo);
+                if let Some(c) = celda.filter(|_| ya || veces >= 2) {
+                    v.escribir_celda(id, c, PosT::default());
+                    let pos = v.pos_en(id, sx, sy);
+                    v.escribir_celda(id, c, pos);
+                    v.gesto = Gesto::Texto;
+                    return None;
+                }
                 if f.texto.is_some() && (vacio || veces >= 2) {
                     let pos = v.pos_en(id, sx, sy);
                     v.escribir_en(id, Some(pos), pos);
@@ -271,6 +308,9 @@ impl App {
         None
     }
     pub(in crate::interfaz) fn arrastrar_laminas(&mut self, x: f32, y: f32) -> (bool, Cursor) {
+        if let Some(r) = self.arrastrar_modo(x, y) {
+            return r;
+        }
         let quieto = (x - self.pulsado.0).abs() < 3. && (y - self.pulsado.1).abs() < 3.;
         let Some((v, _)) = self.vista_laminas() else { return (false, Cursor::Flecha) };
         let (sx, sy) = v.a_diapo(x, y);
@@ -305,6 +345,25 @@ impl App {
                 v.gesto = Gesto::Mini { de, a, movida: movida || !quieto };
                 Cursor::Mano
             }
+            Gesto::Girar { id, g0, mayus, .. } => {
+                if let Some(f) = v.forma(id) {
+                    let [fx, fy, fw, fh] = f.caja;
+                    let (cx, cy) = (fx + fw / 2., fy + fh / 2.);
+                    // Clockwise from straight up, as PowerPoint counts it.
+                    let mut g = (sx - cx).atan2(cy - sy).to_degrees().rem_euclid(360.);
+                    let paso = if mayus { 15. } else { 1. };
+                    g = (g / paso).round() * paso;
+                    if !mayus {
+                        // Square angles hold a little.
+                        let r = (g / 90.).round() * 90.;
+                        if (g - r).abs() <= 3. {
+                            g = r;
+                        }
+                    }
+                    v.gesto = Gesto::Girar { id, g0, g: g.rem_euclid(360.), mayus };
+                }
+                Cursor::Mano
+            }
             Gesto::Nada => Cursor::Flecha,
         };
         (true, c)
@@ -321,6 +380,10 @@ impl App {
             Gesto::Mover { d, .. } if d != (0., 0.) => {
                 let cajas: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.forma(*id)).map(|f| (f.id, [f.caja[0] + d.0, f.caja[1] + d.1, f.caja[2], f.caja[3]])).collect();
                 self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_cajas(v.actual, &cajas));
+            }
+            Gesto::Girar { id, g0, g, .. } if (g - g0).abs() > 0.01 => {
+                let caja = v.forma(id).map_or([0.; 4], |f| f.caja);
+                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.girar_formas(v.actual, &[(id, caja, g)]));
             }
             Gesto::Tam { id, caja, caja0, .. } if caja != caja0 => {
                 self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_cajas(v.actual, &[(id, caja)]));
@@ -344,8 +407,14 @@ impl App {
         None
     }
     pub(in crate::interfaz) fn rueda_laminas(&mut self, dy: f64) {
+        if self.rueda_modo(dy).is_some() {
+            return;
+        }
         let (x, y) = self.raton;
         let Some((v, _)) = self.vista_laminas() else { return };
+        if dentro(v.sitio.lienzo, x, y) && v.rodar_zoom(0., dy as f32) {
+            return;
+        }
         if dentro(v.sitio.panel, x, y) {
             v.desp = (v.desp + dy as f32).max(0.);
         } else if dentro(v.sitio.lienzo, x, y) && dy.abs() > 0. {
@@ -370,6 +439,9 @@ impl App {
         }
     }
     pub(in crate::interfaz) fn tecla_laminas(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
+        if let Some(r) = self.tecla_modo(k) {
+            return r;
+        }
         let Some((v, _)) = self.vista_laminas() else { return false };
         if let Some(c) = &mut v.notas_campo {
             match k {
@@ -441,7 +513,7 @@ impl App {
                 Tecla::Intro | Tecla::F2 => {
                     let Some(id) = v.sel.first().copied() else { return true };
                     let i = v.actual;
-                    let Some(tv) = v.forma(id).and_then(|f| f.texto.clone()) else { return true };
+                    let Some(tv) = v.forma(id).and_then(|f| f.texto.clone().or_else(|| f.celdas.first().map(|c| c.texto.clone()))) else { return true };
                     let fin = v.editor.as_mut().map(|e| e.fin_texto(i, tv.cuerpo)).unwrap_or_default();
                     v.escribir_en(id, None, fin);
                     // Intro elige todo el texto, como en PowerPoint.
@@ -512,12 +584,16 @@ impl App {
         let Some(t) = v.texto.clone() else { return false };
         let i = v.actual;
         let (a, b) = t.rango();
+        if k == Tecla::Tab && !m.ctrl && self.tab_en_tabla(m.mayus) {
+            return true;
+        }
+        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return false };
         let mueve = matches!(k, Tecla::Izq | Tecla::Der | Tecla::Arr | Tecla::Aba | Tecla::Inicio | Tecla::Fin);
         if mueve {
             let Some(e) = v.editor.as_mut() else { return false };
             e.cerrar_grupo();
             let largos = e.largos(i, t.cuerpo);
-            let tv = v.forma(t.forma).and_then(|f| f.texto.clone()).unwrap_or_default();
+            let tv = v.tv_actual().cloned().unwrap_or_default();
             let c = t.cur;
             let nueva = match k {
                 Tecla::Izq | Tecla::Der if a != b && !m.mayus => {
@@ -625,7 +701,7 @@ impl App {
                 e.partir(i, t.forma, t.cuerpo, a, b)
             }),
             Tecla::Tab => {
-                let vin = v.forma(t.forma).and_then(|f| f.texto.as_ref()).and_then(|tv| tv.parrafos.get(a.p)).is_some_and(|p| p.vineta > 0);
+                let vin = v.tv_actual().and_then(|tv| tv.parrafos.get(a.p)).is_some_and(|p| p.vineta > 0);
                 if a.p != b.p || a.i == 0 && b.i == 0 || vin || m.mayus {
                     self.hacer(Accion::Sangria(if m.mayus { -1 } else { 1 }));
                 } else {

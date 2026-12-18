@@ -1287,6 +1287,7 @@ impl App {
         let (n, c) = match self.vista() {
             Some(Vista::Hoja(v)) => (v.hallazgos.len(), v.cual),
             Some(Vista::Word(v)) => (v.hallazgos.len(), v.cual),
+            Some(Vista::Laminas(v)) => (v.extra.hallazgos.len(), v.extra.cual),
             _ => (0, 0),
         };
         let r = if !hay { String::new() } else if self.buscando.is_some() { "Buscando…".into() } else if n == 0 { "Sin resultados".into() } else { format!("{} de {n}", c + 1) };
@@ -1386,6 +1387,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.buscar(&s),
             Some(Vista::Word(v)) => v.buscar(&s),
+            Some(Vista::Laminas(_)) => self.buscar_laminas(&s),
             _ => {}
         }
     }
@@ -1401,6 +1403,7 @@ impl App {
                 None => self.cerrar_busqueda(),
             },
             Some(Vista::Word(v)) => v.rebuscar(&s),
+            Some(Vista::Laminas(_)) => self.rebuscar_laminas(&s),
             _ => {}
         }
     }
@@ -1411,6 +1414,7 @@ impl App {
             match &mut p.vista {
                 Vista::Hoja(v) => v.hallazgos.clear(),
                 Vista::Word(v) => v.hallazgos.clear(),
+                Vista::Laminas(v) => v.extra.hallazgos.clear(),
                 _ => {}
             }
         }
@@ -1419,6 +1423,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.siguiente(d),
             Some(Vista::Word(v)) => v.siguiente(d),
+            Some(Vista::Laminas(_)) => self.siguiente_laminas(d),
             _ => {}
         }
     }
@@ -1432,6 +1437,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.poner_zoom(nuevo(v.zoom())),
             Some(Vista::Word(v)) => v.poner_zoom(nuevo(v.zoom)),
+            Some(Vista::Laminas(v)) => v.poner_zoom(nuevo(v.zoom())),
             _ => {}
         }
     }
@@ -1493,7 +1499,7 @@ impl App {
             Accion::CerrarActual => self.pedir_cerrar(self.actual),
             Accion::Abrir => return Some(Orden2::Dialogo),
             Accion::Buscar => {
-                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) && self.confirmar_celda(0, 0) {
+                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_))) && self.confirmar_celda(0, 0) {
                     self.busca.get_or_insert_default().todo();
                     self.foco = Some(Cual::Busca);
                 }
