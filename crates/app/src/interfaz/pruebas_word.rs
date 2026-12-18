@@ -196,7 +196,7 @@ fn presenta_y_vuelve() {
     let mut b = Banco::nuevo();
     b.app.nuevo_documento();
     let pag = |n: usize| maquetacion::Pagina { ancho: 400., alto: 300., ordenes: vec![Orden::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
-    b.app.poner_laminas(0, presentacion::Presentacion { paginas: (0..4).map(pag).collect(), ocultas: vec![false, true, false, false], notas: vec!["una nota".into(); 4], avisos: vec![] });
+    b.app.poner_laminas(0, presentacion::Presentacion { paginas: (0..4).map(pag).collect(), ocultas: vec![false, true, false, false], notas: vec!["una nota".into(); 4], avisos: vec![], transiciones: vec![] });
     b.pintar();
     assert_eq!(b.con(Tecla::F5, false, false), Some(Orden2::Completa(true)));
     // Salta la oculta y, tras la última, avisa antes de salir.

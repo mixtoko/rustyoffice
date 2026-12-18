@@ -1,5 +1,5 @@
 //! Texto de las formas: párrafos con viñetas, ajustes y alineación.
-use crate::{emu, si, Lamina, Lote};
+use crate::{emu, si, Hito, Lamina, LetraInfo, Lote, ParInfo};
 use dibujo::{Cara, Color, Forma, Fuentes, Orden, Patron};
 use maquetacion::{EnlacePag, TextoPag, Tras};
 use ooxml::xml::Nodo;
@@ -16,10 +16,22 @@ struct Letra {
     tachado: bool,
     fondo: Option<Color>,
     enlace: Option<Arc<str>>,
+    /// La familia pedida, no la que se usa en su lugar.
+    familia: Arc<str>,
+    negrita: bool,
+    cursiva: bool,
+    escala: f32,
+}
+impl Letra {
+    fn info(&self) -> LetraInfo {
+        let tam = if self.sube != 0. { self.tam / 0.66 } else { self.tam };
+        LetraInfo { fuente: self.familia.to_string(), tam: (tam / self.escala * 10.).round() / 10., negrita: self.negrita, cursiva: self.cursiva, subrayado: self.subrayado, tachado: self.tachado, color: self.color }
+    }
 }
 enum Pieza {
     /// Texto, ancho sin los espacios del final, ancho completo y si se puede partir detrás.
-    Pal { letra: usize, texto: String, util: f32, ancho: f32, corta: bool },
+    /// `ini` y `fin` son bytes del texto lógico del párrafo, para el cursor.
+    Pal { letra: usize, texto: String, util: f32, ancho: f32, corta: bool, ini: usize, fin: usize },
     Tab,
     Salto,
 }
@@ -45,6 +57,10 @@ struct Parrafo {
     alin: u8,
     /// Proporción o medida fija.
     inter: Result<f32, f32>,
+    /// Solo al editar: su número, el texto lógico y lo que hay que enseñar en la barra.
+    par: usize,
+    logico: String,
+    info: Option<ParInfo>,
 }
 
 /// Lo que hereda el texto, de lo más concreto a lo más general.
@@ -123,6 +139,10 @@ impl Lamina<'_, '_> {
         let color = if enlace.is_some() && r.and_then(|r| r.hijo("solidFill")).is_none() { self.tema.por_nombre("hlink") } else { color };
         let sube = atr("baseline").and_then(porcentaje_signo).unwrap_or(0.);
         Letra {
+            familia: familia.as_str().into(),
+            negrita,
+            cursiva,
+            escala,
             cara: self.m.fuentes.buscar(&familia, negrita, cursiva),
             color: color.unwrap_or_else(|| self.tema.colores[0]),
             sube: sube * tam,
@@ -144,8 +164,20 @@ impl Lamina<'_, '_> {
         let hijo = |k: &str| todos.iter().find_map(|d| d.hijo(k));
         let mut letras = vec![];
         let mut piezas = vec![];
+        let editar = self.m.editar;
+        let mut logico = String::new();
         for r in &p.hijos {
             let rpr = r.hijo("rPr");
+            // Lo que cuenta para el cursor, que no siempre es lo que se ve.
+            let base = logico.len();
+            let original = match &*r.nombre {
+                "r" | "fld" => r.hijo("t").map_or("", |t| t.texto.as_str()),
+                "br" => "\n",
+                _ => "",
+            };
+            if editar {
+                logico.push_str(original);
+            }
             let mut t = match &*r.nombre {
                 "r" => r.hijo("t").map_or(String::new(), |t| t.texto.clone()),
                 "fld" if r.atr("type") == Some("slidenum") => self.numero.to_string(),
@@ -172,15 +204,33 @@ impl Lamina<'_, '_> {
             t = t.chars().map(documento::simbolo).collect();
             let l = self.letra(rpr, h, &niv, propios, escala.0);
             let k = letras.len();
+            // Byte de cada letra del original, por si cambia de largo al dibujarse.
+            let offs: Vec<usize> = if editar { original.char_indices().map(|c| c.0).chain([original.len()]).collect() } else { vec![] };
+            let en = |c: usize| base + offs.get(c).or(offs.last()).copied().unwrap_or(0);
+            let mut c = 0;
             for (i, q) in t.split('\t').enumerate() {
                 if i > 0 {
                     piezas.push(Pieza::Tab);
+                    c += 1;
                 }
                 for (j, q) in q.split(['\n', '\u{b}']).enumerate() {
                     if j > 0 {
                         piezas.push(Pieza::Salto);
+                        c += 1;
                     }
+                    let n0 = piezas.len();
                     trocear(q, k, &l, ancho, &mut self.m.fuentes, &mut piezas);
+                    if editar {
+                        for x in &mut piezas[n0..] {
+                            if let Pieza::Pal { texto, ini, fin, .. } = x {
+                                let n = texto.chars().count();
+                                (*ini, *fin) = (en(c), en(c + n));
+                                c += n;
+                            }
+                        }
+                    } else {
+                        c += q.chars().count();
+                    }
                 }
             }
             letras.push(l);
@@ -190,6 +240,11 @@ impl Lamina<'_, '_> {
         // Viñeta: manda la primera capa que diga algo.
         let vineta = todos.iter().find_map(|d| d.hijos.iter().find(|x| matches!(&*x.nombre, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
         let con_texto = piezas.iter().any(|p| matches!(p, Pieza::Pal { .. }));
+        let tipo_vin = match vineta.map(|v| &*v.nombre) {
+            Some("buAutoNum") => 2,
+            Some("buChar" | "buBlip") => 1,
+            _ => 0,
+        };
         let mut texto = None;
         match vineta.map(|v| (&*v.nombre, v)) {
             Some(("buAutoNum", v)) if con_texto => {
@@ -252,7 +307,8 @@ impl Lamina<'_, '_> {
             Some("just" | "dist") => 3,
             _ => 0,
         };
-        let mut q = Parrafo { letras, piezas, lineas: vec![], vineta, izq, sangria, antes, despues, alin, inter };
+        let info = editar.then(|| ParInfo { alin, nivel: n, vineta: tipo_vin, letra: letras.first().unwrap_or(&final_).info() });
+        let mut q = Parrafo { letras, piezas, lineas: vec![], vineta, izq, sangria, antes, despues, alin, inter, par: 0, logico, info };
         q.repartir(ancho, &tabs, tab);
         for l in &mut q.lineas {
             let mut medir = |x: &Letra| {
@@ -298,11 +354,12 @@ impl Lamina<'_, '_> {
         let wc = ((w - hueco * (cols - 1) as f32) / cols as f32).max(1.);
         let mut cuentas = [0; 9];
         let mut ps: Vec<Parrafo> = vec![];
-        for p in tx.todos("p") {
+        for (k, p) in tx.todos("p").enumerate() {
             if self.m.letras == 0 {
                 break;
             }
-            let q = self.parrafo(p, h, &mut cuentas, escala, if libre { 1e5 } else { wc });
+            let mut q = self.parrafo(p, h, &mut cuentas, escala, if libre { 1e5 } else { wc });
+            q.par = k;
             self.m.letras = self.m.letras.saturating_sub(1 + q.piezas.len());
             ps.push(q);
         }
@@ -333,9 +390,10 @@ impl Lamina<'_, '_> {
         // Centrado en su caja aunque el texto no lo esté.
         let dx = if si(cuerpo("anchorCtr")) && mas < w { (w - mas) / 2. } else { 0. };
         let mut d = Lote::default();
+        d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         let y0 = y + if cols == 1 { (a - total) * if total > a && ancla == 0.5 { 0.5 } else if total > a { 0. } else { ancla } } else { 0. };
         let (mut yy, mut col) = (y0, 0);
-        for (i, j, antes, al) in filas {
+        for (k, (i, j, antes, al)) in filas.into_iter().enumerate() {
             yy += antes;
             if cols > 1 && col + 1 < cols && yy + al > y + a + 0.5 {
                 col += 1;
@@ -343,7 +401,7 @@ impl Lamina<'_, '_> {
             }
             let (p, l) = (&ps[i], &p_linea(&ps, i, j));
             let xc = x + dx + (wc + hueco) * col as f32;
-            p.pintar(l, j == 0, xc, wc, yy, al, &mut self.m.fuentes, &mut d);
+            p.pintar(l, (j == 0, k, self.m.editar), xc, wc, yy, al, &mut self.m.fuentes, &mut d);
             if j + 1 == p.lineas.len() {
                 if let Some(t) = d.textos.last_mut() {
                     t.tras = Tras::Parrafo;
@@ -357,6 +415,9 @@ impl Lamina<'_, '_> {
         o.meter(d);
         total + mt + mb
     }
+}
+fn ini_x(l: &Linea) -> f32 {
+    l.piezas.first().map_or(0., |q| q.0)
 }
 fn p_linea(v: &[Parrafo], i: usize, j: usize) -> &Linea {
     &v[i].lineas[j]
@@ -373,7 +434,7 @@ fn trocear(s: &str, k: usize, l: &Letra, ancho: f32, f: &mut Fuentes, o: &mut Ve
         let a = f.ancho(&l.cara, t) * l.tam;
         let u = t.trim_end_matches(' ');
         let util = if u.len() < t.len() { f.ancho(&l.cara, u) * l.tam } else { a };
-        o.push(Pieza::Pal { letra: k, texto: t.into(), util, ancho: a, corta });
+        o.push(Pieza::Pal { letra: k, texto: t.into(), util, ancho: a, corta, ini: 0, fin: 0 });
     };
     let oriental = |c: char| matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
     for pal in s.split_inclusive([' ', '-', '\u{200b}']) {
@@ -448,7 +509,7 @@ impl Parrafo {
         }
     }
     #[allow(clippy::too_many_arguments)]
-    fn pintar(&self, l: &Linea, primera: bool, x: f32, w: f32, y: f32, al: f32, f: &mut Fuentes, o: &mut Lote) {
+    fn pintar(&self, l: &Linea, (primera, nl, editar): (bool, usize, bool), x: f32, w: f32, y: f32, al: f32, f: &mut Fuentes, o: &mut Lote) {
         let base = y + al - l.desc * self.inter.map_or(1., |k| if k < 1. { k } else { 1. });
         let ini = l.piezas.first().map_or(0., |q| q.0);
         let sobra = w - l.ancho;
@@ -464,6 +525,16 @@ impl Parrafo {
             // Se copia con el texto, pero sin estorbar al buscar.
             o.textos.push(TextoPag { x: bx, y, w: forma.ancho * b.tam, h: al, tam: b.tam, forma: forma.clone(), tras: Tras::Tab, sale: Default::default() });
         }
+        if editar && !l.piezas.iter().any(|q| matches!(self.piezas[q.1], Pieza::Pal { .. })) {
+            // Línea vacía: el cursor también tiene que poder estar aquí.
+            let e = self.letras.first();
+            let (tam, info) = e.map_or((18., Default::default()), |e| (e.tam, e.info()));
+            let cara = e.map_or_else(|| f.buscar("Carlito", false, false), |e| e.cara.clone());
+            let ini = self.piezas.iter().filter_map(|p| if let Pieza::Pal { fin, .. } = p { Some(*fin) } else { None }).next_back().unwrap_or(0);
+            let ini = if l.fin && ini == 0 { self.logico.len() } else { ini };
+            let px = dx + if l.piezas.is_empty() && self.alin == 0 { (self.izq + if primera { self.sangria } else { 0. }).max(0.) } else { ini_x(l) };
+            o.hitos.push(Hito { par: self.par, ini, fin: ini, linea: nl, x: px, y, h: al, tam, forma: f.formar(&cara, ""), log: String::new(), letra: info });
+        }
         let huecos = l.piezas.iter().rev().skip(1).filter(|q| matches!(&self.piezas[q.1], Pieza::Pal { texto, .. } if texto.ends_with(' '))).count();
         let estira = if self.alin == 3 && !l.fin && huecos > 0 && sobra > 0. { sobra / huecos as f32 } else { 0. };
         let mut mas = 0.;
@@ -478,12 +549,14 @@ impl Parrafo {
                 continue;
             };
             let (mut t, mut an) = (texto.clone(), w0);
+            let Pieza::Pal { ini, mut fin, .. } = self.piezas[k] else { continue };
             // Lo seguido del mismo trozo se dibuja de una vez.
             while estira == 0. && i < l.piezas.len() {
                 match &self.piezas[l.piezas[i].1] {
-                    Pieza::Pal { letra: q, texto, .. } if q == letra => {
+                    Pieza::Pal { letra: q, texto, fin: f2, .. } if q == letra => {
                         t.push_str(texto);
                         an += l.piezas[i].2;
+                        fin = *f2;
                         i += 1;
                     }
                     _ => break,
@@ -507,6 +580,10 @@ impl Parrafo {
             }
             if let Some(u) = &e.enlace {
                 o.enlaces.push(EnlacePag { caja: [px, y, an, al], destino: u.clone() });
+            }
+            if editar {
+                let log = self.logico.get(ini..fin).unwrap_or("").to_string();
+                o.hitos.push(Hito { par: self.par, ini, fin, linea: nl, x: px, y, h: al, tam: e.tam, forma: forma.clone(), log, letra: e.info() });
             }
             o.textos.push(TextoPag { x: px, y, w: an, h: al, tam: e.tam, forma, tras: Tras::Nada, sale: Default::default() });
         }
