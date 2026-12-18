@@ -1199,6 +1199,13 @@ impl Documento {
     pub fn leer(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes) -> Result<Documento, Error> {
         Self::leer_con(q, parte, n, imagenes, &HashMap::new())
     }
+    /// Solo los comentarios, para cuando cambian sin tocar el texto.
+    pub fn comentarios_con(q: &mut Paquete, parte: &str, extra: &Partes) -> Vec<Comentario> {
+        let rels = q.relaciones(parte);
+        let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
+        let xml_de = |q: &mut Paquete, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
+        leer_comentarios(xml_de(q, "comments"), xml_de(q, "commentsExtended")).1
+    }
     /// Como `leer`, con otras partes ya analizadas (notas, comentarios, encabezados) que mandan sobre las del paquete.
     pub fn leer_con(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes, extra: &Partes) -> Result<Documento, Error> {
         let cuerpo = n.hijo("body").filter(|_| n.es("document")).ok_or_else(|| Error::Danado("no es un documento de Word".into()))?;

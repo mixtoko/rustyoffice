@@ -27,6 +27,7 @@ impl Editor {
         let r = self.paso(sel, false, |e| {
             let a = e.borrar_sel(sel)?;
             e.releer()?;
+            let a = e.fuera_de_borrado(a);
             let refe = e.xml(&format!("<w:r><w:rPr><w:vertAlign w:val=\"superscript\"/></w:rPr><w:{tipo}Reference w:id=\"{id}\"/></w:r>"));
             let (pp, i, mut x) = e.donde(a.p)?;
             let mut f = e.fuentes(a.p);

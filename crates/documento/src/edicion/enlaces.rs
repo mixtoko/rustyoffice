@@ -355,6 +355,7 @@ impl Editor {
         self.paso(sel, false, |e| {
             let a = e.borrar_sel(sel)?;
             e.releer()?;
+            let a = e.fuera_de_borrado(a);
             let (pp, k, mut x) = e.donde(a.p)?;
             let mut f = e.fuentes(a.p);
             let rpr = formato_en(&x, &f, a.i);

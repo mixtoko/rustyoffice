@@ -726,3 +726,42 @@ fn muestras_para_libreoffice() {
     e.poner_enlace((en(&e, 0, 0), en(&e, 0, 0)), "https://ejemplo.org", "web").unwrap_or((e.inicio(), e.inicio()));
     std::fs::write(format!("{dir}/muestra.docx"), e.bytes().unwrap()).unwrap();
 }
+
+#[test]
+fn nota_en_texto_borrado_y_comentarios_sin_recomponer() {
+    let mut e = registrando(&p("Hola mundo"));
+    e.borrar((en(&e, 0, 0), en(&e, 0, 4))).unwrap();
+    e.doc.registrar = false;
+    // Dentro de lo borrado, la nota va detrás.
+    let s = e.insertar_nota((en(&e, 0, 2), en(&e, 0, 2)), false).unwrap();
+    assert!(!e.en_cuerpo(s.1.p));
+    assert_eq!(e.doc.notas.len(), 1);
+    e.comentar((en(&e, 0, 6), en(&e, 0, 10)), "Uno").unwrap();
+    e.tomar_cambio();
+    // Cambiar el texto de un comentario no mueve el documento.
+    e.cambiar_comentario((e.inicio(), e.inicio()), 0, "Dos").unwrap();
+    assert_eq!(e.tomar_cambio(), Cambio::Comentarios);
+    assert_eq!(e.doc.comentarios[0].texto, "Dos");
+    e.resolver_comentario((e.inicio(), e.inicio()), 0, true).unwrap();
+    assert_eq!(e.tomar_cambio(), Cambio::Comentarios);
+    assert!(e.doc.comentarios[0].resuelto);
+    e.deshacer(false).unwrap();
+    assert!(!e.doc.comentarios[0].resuelto);
+}
+
+#[test]
+fn buscar_con_opciones() {
+    use crate::edicion::{buscar_con, Busqueda};
+    let t = "Casa casas CASA, casa";
+    assert_eq!(buscar_con(t, "casa", Busqueda::default()).len(), 4);
+    assert_eq!(buscar_con(t, "casa", Busqueda { mayusculas: true, palabra: false }).len(), 2);
+    assert_eq!(buscar_con(t, "casa", Busqueda { mayusculas: false, palabra: true }), [(0, 4), (11, 15), (17, 21)]);
+    let mut e = con(&format!("{}{}", p("Casa casas casa"), p("casa")));
+    e.busqueda = Busqueda { mayusculas: true, palabra: true };
+    let (n, _) = e.reemplazar("casa", "piso", None, (e.inicio(), e.inicio())).unwrap();
+    assert_eq!(n, 2);
+    assert_eq!(textos(&e), ["Casa casas piso", "piso"]);
+    // Todo de una vez se deshace de una vez.
+    e.deshacer(false).unwrap();
+    assert_eq!(textos(&e), ["Casa casas casa", "casa"]);
+}

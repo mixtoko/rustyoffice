@@ -181,6 +181,10 @@ impl Editor {
         })
     }
     /// Junta los dos últimos pasos en uno, para deshacerlos a la vez.
+    /// Cambia cada vez que se hace algo que se puede deshacer.
+    pub fn contador_pasos(&self) -> u64 {
+        self.sig
+    }
     pub fn juntar_pasos(&mut self) {
         if self.hechos.len() < 2 {
             return;
