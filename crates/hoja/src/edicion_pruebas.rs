@@ -29,7 +29,7 @@ fn f(l: &Libro, i: usize, c: &str) -> String {
     let p = crate::referencia(c).unwrap();
     l.hojas[i].formula(p.0, p.1).unwrap_or_default()
 }
-/// Todo lo que se ve, para comparar dos libros.
+/// Everything that is visible, to compare two workbooks.
 fn todo(l: &Libro) -> String {
     let mut o = String::new();
     for h in &l.hojas {
@@ -90,7 +90,7 @@ fn conserva_lo_desconocido() {
     }
     assert!(!s.contains("spans") && !s.contains("t=\"shared\""));
     assert_eq!(q.parte("custom/datos.bin").unwrap(), [1, 2, 3]);
-    // Insertar una fila mueve todo, también lo combinado.
+    // Inserting a row moves everything, merged cells too.
     e.insertar(&mut l, 0, Eje2::Filas, 1, 2).unwrap();
     assert_eq!((f(&l, 0, "B4"), ve(&l, 0, "B4"), l.hojas[0].combinadas.clone()), ("A4*2".into(), "10".into(), vec![r("E1:F4")]));
     let s = String::from_utf8(Paquete::de_bytes(e.bytes(&l).unwrap()).unwrap().parte("xl/worksheets/sheet1.xml").unwrap()).unwrap();
@@ -114,7 +114,7 @@ fn formatos() {
     assert_eq!(mira(&guardado(&mut e, &l)), bien);
     e.estilo(&mut l, 0, r("A1"), &|_, _| vec![Estilizar::Decimales(-1), Estilizar::Negrita(false)]).unwrap();
     assert_eq!((ve(&l, 0, "A1"), mira(&l).1), ("1.234,5 €".into(), false));
-    // Columnas y filas enteras.
+    // Whole columns and rows.
     let col = Rango { f0: 0, c0: 1, f1: crate::MAX_FILAS - 1, c1: 2 };
     e.estilo(&mut l, 0, col, &|_, _| vec![Estilizar::Cursiva(true)]).unwrap();
     e.estilo(&mut l, 0, Rango { f0: 4, c0: 0, f1: 4, c1: crate::MAX_COLS - 1 }, &|_, _| vec![Estilizar::Tachado(true)]).unwrap();
@@ -157,7 +157,7 @@ fn copia_mueve_y_rellena() {
     let c = Editor::copiar(&l, 0, r("B1"), String::new(), false);
     e.pegar(&mut l, 0, r("F1:F3"), &c, true).unwrap();
     assert_eq!((f(&l, 0, "F2"), ve(&l, 0, "F2")), ("".into(), "10".into()));
-    // Al cortar, las fórmulas siguen a lo movido.
+    // When cutting, formulas follow what was moved.
     let c = Editor::copiar(&l, 0, r("A1:A4"), String::new(), true);
     e.pegar(&mut l, 0, r("H2"), &c, false).unwrap();
     assert_eq!((f(&l, 0, "B1"), f(&l, 0, "C1"), ve(&l, 0, "C1"), ve(&l, 0, "A1")), ("H2*10".into(), "B1+$H$2".into(), "11".into(), "".into()));
@@ -235,7 +235,7 @@ fn csv() {
     assert_eq!(todo(&guardado(&mut e, &l)), todo(&l));
 }
 
-/// Muchos cambios al azar: lo guardado es siempre lo que se ve, y deshacer vuelve al principio.
+/// Many random changes: what is saved is always what is visible, and undo goes back to the start.
 #[test]
 fn al_azar() {
     let mut s = 12345u64;
@@ -361,7 +361,7 @@ fn lo_escondido_por_el_filtro_no_se_toca() {
     e.borrar(&mut l, 0, r("B2:B5")).unwrap();
     assert_eq!(columna(&l, "B", 5), ["n", "", "2", "", ""]);
     e.deshacer(&mut l, false);
-    // Copiar trae solo lo visible, con las fórmulas en su nueva fila.
+    // Copying brings only what is visible, with the formulas adjusted to their new row.
     let c = Editor::copiar(&l, 0, r("A2:C5"), String::new(), false);
     e.pegar(&mut l, 0, r("A10"), &c, false).unwrap();
     assert_eq!((columna(&l, "A", 13)[9..].to_vec(), f(&l, 0, "C11"), ve(&l, 0, "C11")), (vec!["rojo".into(), "rojo".into(), "verde".into(), "".into()], "B11*2".into(), "2".into()));
@@ -441,7 +441,7 @@ fn busquedas_con_indices_al_dia() {
     pon(&mut e, &mut l, &[("B1", "=COINCIDIR(9;A1:A5;0)"), ("B2", "=CONTAR.SI(A1:A5;\"pera\")"), ("B3", "=SUMAR.SI(A1:A5;9;A1:A5)"), ("B4", "=BUSCARV(7;A1:A5;1;FALSO)"), ("B5", "=COINCIDIR(5;A1:A5)")]);
     let v = |l: &Libro| ["B1", "B2", "B3", "B4", "B5"].map(|c| ve(l, 0, c));
     assert_eq!(v(&l), ["3", "2", "9", "7", "1"]);
-    // Cambia una celda que es a la vez dato y fórmula de la tabla: todo se recalcula con ella.
+    // Changes a cell that is both data and a formula of the table: everything is recalculated with it.
     pon(&mut e, &mut l, &[("A1", "4")]);
     assert_eq!(v(&l), ["#N/D", "2", "0", "7", "1"]);
     pon(&mut e, &mut l, &[("A2", "12")]);

@@ -3,7 +3,7 @@ use crate::recalculo::completar;
 use crate::{Celda, Fila};
 use std::sync::Arc;
 
-/// Hoja con una columna A de valores y lo que se calcule en la B.
+/// Sheet with a column A of values and whatever is computed in column B.
 fn hoja(v: &[Valor]) -> Hoja {
     let mut h = Hoja::default();
     for (i, x) in v.iter().enumerate() {
@@ -84,7 +84,7 @@ fn cadenas_ciclos_y_texto_que_crece() {
     let (mut l, sin) = con_formulas(30_000, |i| if i == 0 { "A1".into() } else { format!("B{}+A{}", i, i + 1) });
     completar(&mut l, &sin);
     assert_eq!((quedan(&l), b(&l, 29_999)), (0, Num(30_000.)));
-    // Al revés: cada una necesita la siguiente.
+    // The other way round: each one needs the next.
     let (mut l, sin) = con_formulas(30_000, |i| if i == 29_999 { "1".into() } else { format!("B{}+1", i + 2) });
     completar(&mut l, &sin);
     assert_eq!((quedan(&l), b(&l, 0)), (0, Num(30_000.)));
@@ -96,7 +96,7 @@ fn cadenas_ciclos_y_texto_que_crece() {
     completar(&mut l, &sin);
     assert!(l.hojas[0].textos.len() < 100_000);
     assert_eq!(b(&l, 39), Error(VALOR));
-    // DESREF lleva a una celda que aún no se ha calculado.
+    // DESREF leads to a cell that has not been computed yet.
     let (mut l, sin) = con_formulas(3, |i| ["OFFSET(A1,2,1)+1", "INDIRECT(\"B1\")+1", "5"][i as usize].into());
     completar(&mut l, &sin);
     assert_eq!((b(&l, 0), b(&l, 1)), (Num(6.), Num(7.)));
@@ -174,7 +174,7 @@ fn funciones_nuevas() {
         x => panic!("{f}: {x:?}"),
     };
     let cerca = |f: &str, y: f64| assert!((n(f) - y).abs() <= 1e-9 * y.abs().max(1.), "{f}: {} ≠ {y}", n(f));
-    // Comprobados con LibreOffice (herramientas/comparar_formulas.py).
+    // Checked against LibreOffice (herramientas/comparar_formulas.py).
     cerca("KURT(A1:A8)", 7.562_007_295_517_99);
     cerca("SKEW(A1:A8)", 2.726_268_714_977_25);
     cerca("TRIMMEAN(A1:A8,0.3)", 5.1675);
@@ -188,7 +188,7 @@ fn funciones_nuevas() {
     assert_eq!((t("ROMAN(1999,4)"), t("_xlfn.BASE(255,16,4)"), t("DEC2BIN(-3)")), ("MIM".into(), "00FF".into(), "1111111101".into()));
     assert_eq!((t("_xlfn.TEXTBEFORE(\"a-b-c\",\"-\",-1)"), t("_xlfn.TEXTAFTER(\"a-b-c\",\"x\",,,,\"no\")")), ("a-b".into(), "no".into()));
     assert_eq!(c("_xlfn.TEXTAFTER(\"a-b-c\",\"x\")"), Some(Error(ND)));
-    // Matrices dinámicas dentro de otras funciones.
+    // Dynamic arrays inside other functions.
     cerca("SUM(_xlfn._xlws.FILTER(A1:A8,A1:A8>5))", 127.);
     cerca("INDEX(_xlfn._xlws.SORT(A1:A8,1,-1),2)", 12.);
     cerca("ROWS(_xlfn.UNIQUE(A1:A8))", 7.);
@@ -197,10 +197,10 @@ fn funciones_nuevas() {
     cerca("INDEX(FREQUENCY(A1:A8,{0,5,10}),2)", 2.);
     cerca("SUM(_xlfn.SEQUENCE(3)*2)", 12.);
     assert_eq!(c("_xlfn._xlws.FILTER(A1:A8,A1:A8>1000)"), Some(Error(CALC)));
-    // Varias celdas en una sola: hace falta desbordar, no se inventa.
+    // Several cells in a single one: it needs to spill, nothing is made up.
     assert_eq!(c("_xlfn._xlws.SORT(A1:A8)"), None);
     assert_eq!(c("_xlfn.SEQUENCE(3)+1"), None);
-    // LET, con valores, rangos y matrices.
+    // LET, with values, ranges and arrays.
     cerca("_xlfn.LET(_xlpm.x,5,_xlpm.y,_xlpm.x*2,_xlpm.x+_xlpm.y)", 15.);
     cerca("_xlfn.LET(_xlpm.r,A1:A8,SUM(_xlpm.r)+ROWS(_xlpm.r))", 137.005);
     cerca("_xlfn.LET(_xlpm.s,_xlfn.SEQUENCE(3),SUM(_xlpm.s*2))", 12.);
@@ -218,12 +218,12 @@ fn let_en_espanol() {
     assert_eq!(crate::funciones::a_espanol("_xlfn.STDEV.S(A1:A3)+_xlfn.NORM.DIST(1,0,1,TRUE)"), "DESVEST.M(A1:A3)+DISTR.NORM.N(1;0;1;VERDADERO)");
     assert!(e("=LAMBDA(x;x+1)").is_err());
     assert!(e("=LET(x;1;x").is_ok());
-    // Sin pánico con paréntesis de más.
+    // No panic with extra parentheses.
     let _ = e("=LET(x;1;x)))");
 }
 #[test]
 fn ninguna_revienta() {
-    // Todas las del catálogo con argumentos de cualquier forma: ninguna se queda sin hacer ni revienta.
+    // Every function in the catalog with arguments of any shape: none is left unimplemented or blows up.
     let h = hoja(&[Valor::Num(3.), Valor::Txt("x".into()), Valor::Num(-1e300)]);
     for f in crate::catalogo::todas().iter().filter(|f| f.calculable()) {
         for n in f.min..=f.max.min(4) {

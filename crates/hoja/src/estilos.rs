@@ -24,14 +24,14 @@ pub enum AlinV {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Fuente {
     pub nombre: String,
-    /// En puntos.
+    /// In points.
     pub tam: f32,
     pub negrita: bool,
     pub cursiva: bool,
     pub subrayado: bool,
     pub tachado: bool,
     pub color: Option<Color>,
-    /// 1 superíndice, -1 subíndice.
+    /// 1 superscript, -1 subscript.
     pub posicion: i8,
 }
 impl Default for Fuente {
@@ -64,7 +64,7 @@ pub struct Borde {
     pub der: Lado,
     pub arr: Lado,
     pub aba: Lado,
-    /// Diagonal: baja y sube.
+    /// Diagonal: down and up.
     pub diag: Lado,
     pub diag_baja: bool,
     pub diag_sube: bool,
@@ -80,11 +80,11 @@ pub struct Estilo {
     pub ajustar: bool,
     pub reducir: bool,
     pub sangria: u32,
-    /// Grados, 255 para texto apilado.
+    /// Degrees, 255 for stacked text.
     pub giro: i16,
-    /// Se puede cambiar aunque la hoja esté protegida.
+    /// Can be changed even when the sheet is protected.
     pub libre: bool,
-    /// Con la hoja protegida no se enseña la fórmula.
+    /// With the sheet protected the formula is not shown.
     pub oculta: bool,
 }
 #[derive(Clone, Debug, Default)]
@@ -189,7 +189,7 @@ impl Estilos {
         let fg = p.hijo("fgColor").and_then(|c| self.color(c));
         let bg = p.hijo("bgColor").and_then(|c| self.color(c));
         let k = match p.atr("patternType") {
-            // En los formatos diferenciales el color útil es el de fondo.
+            // In differential formats the useful color is the background one.
             None | Some("solid") if dif => return bg.or(fg),
             None | Some("none") => return None,
             Some("solid") => return Some(fg.unwrap_or(0)),

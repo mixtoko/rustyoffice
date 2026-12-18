@@ -1,4 +1,4 @@
-//! Validación de datos: qué se puede escribir en una celda y la lista desplegable.
+//! Data validation: what can be typed into a cell, and the drop-down list.
 use crate::edicion::{err, Editor, R};
 use crate::evaluar::{comparar, compilar, Ctx, Valor};
 use crate::volcar::{alrededor, insertar, ORDEN};
@@ -49,12 +49,12 @@ impl Clase {
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum Aviso {
-    /// No deja escribirlo.
+    /// Does not let it be typed.
     #[default]
     Detener,
-    /// Pregunta si seguir.
+    /// Asks whether to go on.
     Advertir,
-    /// Solo informa.
+    /// Only informs.
     Informar,
 }
 
@@ -62,24 +62,24 @@ pub enum Aviso {
 pub struct Validacion {
     pub rangos: Vec<Rango>,
     pub clase: Clase,
-    /// Operador como en el XML (`between`, `greaterThan`…).
+    /// Operator as in the XML (`between`, `greaterThan`…).
     pub operador: String,
-    /// Fórmulas en inglés, como en el archivo.
+    /// Formulas in English, as in the file.
     pub f1: String,
     pub f2: String,
     pub en_blanco: bool,
-    /// Flecha para desplegar la lista.
+    /// Arrow to drop down the list.
     pub desplegable: bool,
     pub entrada: Option<(String, String)>,
     pub error: Option<(String, String)>,
     pub aviso: Aviso,
-    /// Número en el archivo, para copiarla tal cual si no cambia.
+    /// Number in the file, to copy it as it is if it does not change.
     pub orden: Option<u32>,
 }
 
 const MAX_LISTA: usize = 10_000;
 
-/// Lee un bloque `dataValidations`.
+/// Reads a `dataValidations` block.
 pub fn leer(n: &Nodo) -> Vec<Validacion> {
     let mut v = vec![];
     for (k, d) in n.todos("dataValidation").enumerate() {
@@ -97,7 +97,7 @@ pub fn leer(n: &Nodo) -> Vec<Validacion> {
             f1: f("formula1"),
             f2: f("formula2"),
             en_blanco: si("allowBlank"),
-            // Al revés de lo que dice el nombre: 1 esconde la flecha.
+            // The opposite of what the name says: 1 hides the arrow.
             desplegable: !si("showDropDown"),
             entrada: si("showInputMessage").then(|| (t("promptTitle"), t("prompt"))).filter(|x| !x.0.is_empty() || !x.1.is_empty()),
             error: si("showErrorMessage").then(|| (t("errorTitle"), t("error"))),
@@ -153,7 +153,7 @@ impl Validacion {
     fn ancla(&self) -> (u32, u32) {
         (self.rangos.iter().map(|g| g.f0).min().unwrap_or(0), self.rangos.iter().map(|g| g.c0).min().unwrap_or(0))
     }
-    /// Valores de la lista: los escritos entre comillas o los de un rango.
+    /// Values of the list: the ones written between quotes or those of a range.
     pub fn opciones(&self, l: &Libro, h: &Hoja) -> Vec<String> {
         if self.clase != Clase::Lista {
             return vec![];
@@ -165,7 +165,7 @@ impl Validacion {
         let Some((hoja, r)) = referencia(l, h, f, 0) else { return vec![] };
         hoja.en_rango(r).filter(|(_, c)| c.tipo != Tipo::Vacia).map(|(_, c)| l.texto(hoja, c).formateado.texto).filter(|s| !s.is_empty()).take(MAX_LISTA).collect()
     }
-    /// ¿Vale ese valor en esa celda?
+    /// Is that value valid in that cell?
     pub fn cumple(&self, l: &Libro, h: &Hoja, (f, c): (u32, u32), v: &Valor) -> bool {
         let vacio = matches!(v, Valor::Vacio) || matches!(v, Valor::Txt(t) if t.is_empty());
         if vacio {
@@ -220,7 +220,7 @@ impl Validacion {
     }
 }
 
-/// Rango al que se refiere el texto: `A1:A5`, `Hoja2!$A$1:$A$9` o un nombre definido.
+/// Range the text refers to: `A1:A5`, `Hoja2!$A$1:$A$9` or a defined name.
 fn referencia<'a>(l: &'a Libro, h: &'a Hoja, f: &str, prof: u8) -> Option<(&'a Hoja, Rango)> {
     let f = f.trim().trim_start_matches('=');
     let (hoja, r) = match f.rsplit_once('!') {
@@ -235,12 +235,12 @@ fn referencia<'a>(l: &'a Libro, h: &'a Hoja, f: &str, prof: u8) -> Option<(&'a H
         };
         return Some((h, g));
     }
-    // Un nombre definido, como mucho dos veces seguidas.
+    // A defined name, at most twice in a row.
     let n = l.nombres.iter().find(|n| n.nombre.eq_ignore_ascii_case(f))?;
     (prof < 2).then(|| referencia(l, h, &n.formula, prof + 1)).flatten()
 }
 
-/// Lo que queda de `a` al quitarle `b`, en rectángulos.
+/// What is left of `a` after removing `b`, as rectangles.
 pub fn restar(a: Rango, b: Rango) -> Vec<Rango> {
     if b.f0 > a.f1 || b.f1 < a.f0 || b.c0 > a.c1 || b.c1 < a.c0 {
         return vec![a];
@@ -263,14 +263,14 @@ pub fn restar(a: Rango, b: Rango) -> Vec<Rango> {
 }
 
 impl Hoja {
-    /// La validación de una celda.
+    /// The validation of a cell.
     pub fn validacion(&self, f: u32, c: u32) -> Option<&Validacion> {
         self.validaciones.iter().find(|v| v.rangos.iter().any(|r| r.contiene(f, c)))
     }
 }
 
 impl Editor {
-    /// Pone (o quita, sin `v`) la validación de un rango, quitándoselo a las que había.
+    /// Sets (or removes, without `v`) the validation of a range, taking the range away from the existing ones.
     pub fn validar(&mut self, l: &mut Libro, i: usize, r: Rango, v: Option<Validacion>) -> R<()> {
         if i >= l.hojas.len() {
             return Err("No existe esa hoja".into());
@@ -317,7 +317,7 @@ impl Editor {
                         let e = match v.orden.and_then(|o| viejas.get(o as usize)) {
                             Some(e) => {
                                 let mut e = a.copia(e);
-                                // El rango puede ir en un atributo o, en Excel 2010, en un hijo.
+                                // The range can be in an attribute or, in Excel 2010, in a child element.
                                 e.quitar("sqref");
                                 e.poner_atr("sqref", &v.rangos.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" "));
                                 e
@@ -379,7 +379,7 @@ mod pruebas {
         assert!(!v.cumple(&l, &h, (2, 0), &Valor::Num(3.5)));
         assert!(!v.cumple(&l, &h, (2, 0), &Valor::Num(11.)));
         assert!(!v.cumple(&l, &h, (2, 0), &Valor::Txt("x".into())));
-        // Una lista de un rango en B2, que parte la de A en dos.
+        // A list from a range in B2, which splits the one in A in two.
         let lista = Validacion { clase: Clase::Lista, f1: "$E$1:$E$3".into(), desplegable: true, entrada: Some(("Elige".into(), "Uno de la lista".into())), ..Default::default() };
         e.validar(&mut l, 0, Rango::leer("A3:B3").unwrap(), Some(lista)).unwrap();
         let h = l.hojas[0].clone();
@@ -395,7 +395,7 @@ mod pruebas {
         assert_eq!(h.validaciones.len(), 2);
         assert_eq!(h.validacion(4, 0).unwrap().error.as_ref().unwrap().1, "De 1 a 10");
         assert_eq!(h.validacion(2, 1).unwrap().entrada.as_ref().unwrap().0, "Elige");
-        // Quitarla y deshacer.
+        // Remove it and undo.
         e.validar(&mut l, 0, Rango::leer("A1:Z100").unwrap(), None).unwrap();
         assert!(l.hojas[0].validaciones.is_empty());
         assert!(releer(&mut e, &l).hojas[0].validaciones.is_empty());

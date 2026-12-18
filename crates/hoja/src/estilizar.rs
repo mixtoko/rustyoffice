@@ -1,4 +1,4 @@
-//! Crea estilos nuevos en `styles.xml` a partir de los que hay.
+//! Creates new styles in `styles.xml` from the existing ones.
 use crate::estilos::{AlinH, AlinV, Trazo};
 use crate::volcar::insertar;
 use ooxml::arbol::{Arbol, Elem, Hijo};
@@ -12,26 +12,26 @@ pub enum Estilizar {
     Tachado(bool),
     Tam(f32),
     Fuente(String),
-    /// Sin color, el automático.
+    /// Without a color, the automatic one.
     Color(Option<u32>),
     Relleno(Option<u32>),
     AlinH(AlinH),
     AlinV(AlinV),
     Ajustar(bool),
-    /// Código en inglés.
+    /// Code in English.
     Formato(String),
     Decimales(i32),
-    /// Izquierda, derecha, arriba y abajo: poner, quitar o dejar.
+    /// Left, right, top and bottom: set, remove or leave.
     Bordes([Option<bool>; 4]),
-    /// Un lado con su trazo y su color, o sin borde.
+    /// A side with its line style and its color, or no border.
     Borde(LadoBorde, Option<(Trazo, u32)>),
     Sangria(u32),
-    /// Grados de -90 a 90, o 255 para el texto apilado.
+    /// Degrees from -90 to 90, or 255 for stacked text.
     Giro(i16),
     Reducir(bool),
-    /// 1 superíndice, -1 subíndice.
+    /// 1 superscript, -1 subscript.
     Posicion(i8),
-    /// Protegida cuando la hoja lo esté.
+    /// Locked when the sheet is protected.
     Bloqueada(bool),
     OcultarFormula(bool),
     Limpiar,
@@ -45,7 +45,7 @@ pub enum LadoBorde {
     DiagBaja,
     DiagSube,
 }
-/// Nombre del trazo en el XML.
+/// Name of the line style in the XML.
 pub(crate) fn nombre_trazo(t: Trazo) -> &'static str {
     match t {
         Trazo::Fino => "thin",
@@ -82,7 +82,7 @@ impl Hojas {
         let mut arbol = Arbol::leer(&q.parte(&parte)?)?;
         let pre = arbol.raiz.prefijo().to_string();
         let pre = if pre.is_empty() { pre } else { pre + ":" };
-        // Con las listas mínimas siempre presentes.
+        // With the minimal lists always present.
         for (n, x) in [
             ("fonts", "<@font><@sz val=\"11\"/><@name val=\"Calibri\"/></@font>"),
             ("fills", "<@fill><@patternFill patternType=\"none\"/></@fill><@fill><@patternFill patternType=\"gray125\"/></@fill>"),
@@ -104,7 +104,7 @@ impl Hojas {
     fn elem(&self, lista: &str, i: usize) -> Option<Elem> {
         self.arbol.raiz.hijo(lista)?.elems().nth(i).cloned()
     }
-    /// Añade el elemento si no hay otro igual. Devuelve su posición.
+    /// Adds the element if there is no equal one. Returns its position.
     fn meter(&mut self, lista: &str, e: Elem) -> Result<usize, String> {
         let t = |e: &Elem| {
             let mut s = String::new();
@@ -125,7 +125,7 @@ impl Hojas {
         self.cambiado = true;
         Ok(n)
     }
-    /// Formato diferencial para una regla condicional. Devuelve su número.
+    /// Differential format for a conditional rule. Returns its number.
     pub fn dxf(&mut self, f: &crate::reglas::Formato) -> Result<usize, String> {
         let pre = self.pre();
         if self.arbol.raiz.hijo("dxfs").is_none() {
@@ -160,7 +160,7 @@ impl Hojas {
         propio.unwrap_or_else(|| ooxml::formato::integrado(id).unwrap_or("General").into())
     }
     fn id_formato(&mut self, c: &str) -> Result<u32, String> {
-        // Los integrados que no dependen del idioma.
+        // The built-in ones that do not depend on the language.
         if let Some(i) = [0, 1, 2, 3, 4, 9, 10, 11, 14, 16, 17, 20, 21, 22, 49].into_iter().find(|i| ooxml::formato::integrado(*i) == Some(c)) {
             return Ok(i);
         }
@@ -185,7 +185,7 @@ impl Hojas {
         self.meter("numFmts", e)?;
         Ok(n)
     }
-    /// Estilo como `base` pero con ese cambio.
+    /// Style like `base` but with that change.
     pub fn derivar(&mut self, base: u16, que: &Estilizar) -> Result<u16, String> {
         let pre = self.pre();
         let mut x = self.elem("cellXfs", base as usize).or_else(|| self.elem("cellXfs", 0)).ok_or("estilos dañados")?;
@@ -259,7 +259,7 @@ impl Hojas {
                     LadoBorde::DiagBaja => ("diagonal", Some("diagonalDown")),
                     LadoBorde::DiagSube => ("diagonal", Some("diagonalUp")),
                 };
-                // Las dos diagonales comparten trazo: quitar una no borra la otra.
+                // Both diagonals share the line style: removing one does not delete the other.
                 let otra = diag.map(|d| if d == "diagonalDown" { "diagonalUp" } else { "diagonalDown" });
                 let queda = otra.is_some_and(|o| matches!(b.atr(o).as_deref(), Some("1" | "true")));
                 if let Some(d) = diag {
@@ -319,7 +319,7 @@ impl Hojas {
                             _ => "general",
                         };
                         a.poner_atr("horizontal", v);
-                        // La sangría solo vale a un lado.
+                        // Indent only applies on one side.
                         if !matches!(h, crate::estilos::AlinH::Izquierda | crate::estilos::AlinH::Derecha) {
                             a.quitar_atr("indent");
                         }
@@ -358,7 +358,7 @@ impl Hojas {
     }
 }
 
-/// Un decimal más o menos en todas las secciones del formato.
+/// One decimal more or less in every section of the format.
 pub(crate) fn con_decimales(c: &str, d: i32) -> String {
     if c.eq_ignore_ascii_case("general") {
         return if d > 0 { "0.0".into() } else { "0".into() };
@@ -381,7 +381,7 @@ pub(crate) fn con_decimales(c: &str, d: i32) -> String {
         if q || cor || !cifra(Some(&x)) {
             continue;
         }
-        // Fin de la parte entera.
+        // End of the integer part.
         while cifra(v.get(i)) || v.get(i) == Some(&',') && cifra(v.get(i + 1)) {
             o.push(v[i]);
             i += 1;
@@ -404,7 +404,7 @@ pub(crate) fn con_decimales(c: &str, d: i32) -> String {
             o.push('.');
             o.extend(dec);
         }
-        // Lo demás de la sección no son decimales: exponentes y fracciones.
+        // The rest of the section is not decimals: exponents and fractions.
         while i < v.len() && (q || v[i] != ';') {
             q ^= v[i] == '"';
             o.push(v[i]);
@@ -453,7 +453,7 @@ mod pruebas {
         assert_eq!(antes.0, Some((Trazo::Medio, 0xFF0000)));
         assert_eq!(antes.1, Some((Trazo::Rayas, 0x0000FF)));
         assert_eq!((antes.2, antes.3, antes.4, antes.5, antes.6, antes.7, antes.8, antes.9, antes.10), (true, false, AlinH::CentroSeleccion, 0, -45, true, 1, true, true));
-        // Quitar una diagonal deja la otra.
+        // Removing one diagonal leaves the other.
         e.estilo(&mut l, 0, r, &|_, _| vec![Estilizar::Borde(LadoBorde::DiagSube, Some((Trazo::Fino, 0))), Estilizar::Borde(LadoBorde::DiagBaja, None)]).unwrap();
         let d = mira(&l);
         assert_eq!((d.2, d.3, d.1.map(|x| x.0)), (false, true, Some(Trazo::Fino)));

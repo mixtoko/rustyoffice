@@ -1,4 +1,4 @@
-//! Filtro automático: qué valores se ven de cada columna.
+//! Autofilter: which values of each column are shown.
 use crate::edicion::Editor;
 use crate::{Eje, Hoja, Libro, Rango, MAX_COLS, MAX_FILAS};
 use ooxml::arbol::{Arbol, Elem, Hijo};
@@ -8,13 +8,13 @@ use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Criterio {
-    /// Textos que se ven, en minúsculas. El vacío vale por las celdas en blanco.
+    /// Texts that are shown, in lower case. The empty one stands for blank cells.
     Valores(BTreeSet<String>),
     /// One or two conditions (standard filter, Excel's custom filter); `y` joins them with AND.
     Condiciones { y: bool, lista: Vec<Condicion> },
     /// The `n` largest or smallest values, or that percent of them.
     Mejores { arriba: bool, porcentaje: bool, n: f64 },
-    /// De otra clase (por color, encima de la media…): se respeta, pero aquí no se cambia.
+    /// Of another kind (by color, above average…): it is respected, but not changed here.
     Otro,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -78,11 +78,11 @@ enum Prueba<'a> {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Filtro {
-    /// La primera fila es la cabecera.
+    /// The first row is the header.
     pub rango: Rango,
     pub criterios: BTreeMap<u32, Criterio>,
 }
-/// Valores distintos que se ofrecen como mucho.
+/// Most distinct values offered.
 pub const MAX_VALORES: usize = 10_000;
 
 fn clave(s: &str) -> String {
@@ -130,7 +130,7 @@ impl Filtro {
         }
         Some(Filtro { rango, criterios })
     }
-    /// Lleva el filtro al árbol de la hoja. Lo que no se entiende se conserva.
+    /// Writes the filter into the sheet tree. Whatever is not understood is kept.
     pub(crate) fn escribir(&self, a: &mut Arbol, pre: &str) -> Elem {
         let viejo = a.raiz.hijo("autoFilter").cloned();
         let mut e = a.nuevo(&format!("{pre}autoFilter"));
@@ -195,7 +195,7 @@ impl Filtro {
     }
 }
 
-/// Una línea de la lista de un filtro.
+/// One line of a filter's list.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Opcion {
     pub texto: String,
@@ -203,7 +203,7 @@ pub struct Opcion {
 }
 
 impl crate::Hoja {
-    /// Fila escondida por el filtro, no a mano.
+    /// Row hidden by the filter, not by hand.
     pub fn filtrada(&self, f: u32) -> bool {
         self.filtro.as_ref().is_some_and(|g| !g.criterios.is_empty() && f > g.rango.f0 && f <= g.rango.f1) && self.alto.tam(f) == 0.
     }
@@ -216,7 +216,7 @@ impl Libro {
     fn texto_filtro(&self, h: &Hoja, f: u32, c: u32) -> String {
         self.visible(h, f, c)
     }
-    /// Valores de una columna del filtro que dejan ver las demás, ordenados. Y si faltan por ser muchos.
+    /// Values of a filter column that the other columns let through, sorted. And whether some are missing for being too many.
     pub fn opciones_filtro(&self, h: &Hoja, col: u32) -> (Vec<Opcion>, bool) {
         let Some(g) = &h.filtro else { return (vec![], false) };
         let otros = self.pruebas(h, g, Some(col));
@@ -224,7 +224,7 @@ impl Libro {
             Some(Criterio::Valores(v)) => Some(v),
             _ => None,
         };
-        // Primero los números por su valor, luego los textos y al final los vacíos.
+        // First the numbers by value, then the texts and at the end the empty ones.
         let mut v: BTreeMap<(u8, i128, String), String> = BTreeMap::new();
         let mut vistos = std::collections::HashSet::new();
         let mut faltan = false;
@@ -287,7 +287,7 @@ impl Libro {
             Prueba::Nada => false,
         })
     }
-    /// Última fila filtrada: también lo añadido después justo debajo.
+    /// Last filtered row: also whatever is added later right below.
     fn fin_filtro(&self, h: &Hoja, g: &Filtro) -> u32 {
         let mut f = g.rango.f1.min(h.usadas.0.saturating_sub(1)).max(g.rango.f0);
         if f == g.rango.f1 {
@@ -300,7 +300,7 @@ impl Libro {
 }
 
 impl Editor {
-    /// Pone el filtro en un rango con cabecera, o lo quita.
+    /// Puts the filter on a range with a header, or removes it.
     pub fn filtrar(&mut self, l: &mut Libro, i: usize, r: Option<Rango>) -> Result<(), String> {
         if let Some(r) = r {
             if r.f1 <= r.f0 || r.f1 >= MAX_FILAS || r.c1 >= MAX_COLS {
@@ -312,7 +312,7 @@ impl Editor {
         }
         self.con_filtro(l, i, |_| Ok(r.map(|rango| Filtro { rango, criterios: BTreeMap::new() })))
     }
-    /// Deja ver solo unos valores de una columna, o todos.
+    /// Shows only some values of a column, or all of them.
     pub fn filtrar_columna(&mut self, l: &mut Libro, i: usize, col: u32, ver: Option<Vec<String>>) -> Result<(), String> {
         self.filtrar_por(l, i, col, ver.map(|v| Criterio::Valores(v.iter().map(|t| clave(t)).collect())), None)
     }
@@ -359,7 +359,7 @@ impl Editor {
         }
         let Some(r) = nuevo.as_ref().or(viejo.as_ref()).map(|g| g.rango) else { return Ok(()) };
         if self.es_csv() {
-            // Un CSV no guarda filtros: solo cambia lo que se ve.
+            // A CSV does not store filters: only what is shown changes.
             self.aplicar_filtro(l, i, nuevo, r);
             return Ok(());
         }
@@ -404,7 +404,7 @@ impl Editor {
         for (f, t) in cambian {
             self.k[i].filas.entry(f).or_default().0 = Some((t, h.altos_fijos.binary_search(&f).is_ok()));
         }
-        // Los subtotales no cuentan lo escondido.
+        // Subtotals do not count what is hidden.
         let mut que = vec![];
         for (j, h) in l.hojas.iter().enumerate() {
             for (f, c, _) in &h.formulas {
@@ -448,14 +448,14 @@ mod pruebas {
         let vis = |l: &Libro| (0..9).filter(|f| l.hojas[0].alto.tam(*f) > 0.).collect::<Vec<u32>>();
         assert_eq!(vis(&l), [0, 1, 3, 4, 6, 7, 8]);
         assert_eq!(l.visible(&l.hojas[0], 8, 1), "80");
-        // La otra columna solo ofrece lo que se ve.
+        // The other column only offers what is shown.
         assert_eq!(l.opciones_filtro(&l.hojas[0], 1).0.len(), 3);
         let b = e.bytes(&l).unwrap();
         let mut q = ooxml::Paquete::de_bytes(b).unwrap();
         let mut m = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
         assert_eq!(vis(&m), vis(&l));
         assert_eq!(m.hojas[0].filtro, l.hojas[0].filtro);
-        // Al quitarlo en el archivo releído vuelve el alto que tenía la fila.
+        // When removing it in the reread file, the row gets back the height it had.
         let mut e2 = Editor::de_paquete(q).unwrap();
         e2.filtrar(&mut m, 0, None).unwrap();
         assert_eq!((vis(&m).len(), m.hojas[0].alto.tam(2)), (9, 50.));

@@ -1,4 +1,4 @@
-//! Formato condicional.
+//! Conditional formatting.
 use crate::estilos::Diferencial;
 use crate::analizar::Expr;
 use crate::evaluar::{comparar, compilar, hoy, valor_celda, Ctx, Valor};
@@ -22,7 +22,7 @@ enum Umbral {
 enum Clase {
     Comparar(String, Vec<Expr>),
     Expresion(Expr),
-    /// Operación y texto en minúsculas.
+    /// Operation and text in lower case.
     Texto(String, String),
     Blancos(bool),
     Errores(bool),
@@ -32,7 +32,7 @@ enum Clase {
     Periodo(String),
     Escala(Vec<(Umbral, Color)>),
     Barra(Umbral, Umbral, Color),
-    /// Conjunto (en `reglas::ICONOS`), umbrales con si valen iguales, al revés y sin el valor.
+    /// Set (in `reglas::ICONOS`), thresholds with whether equal values count, reversed and without the value.
     Iconos { conjunto: u8, umbrales: Vec<(Umbral, bool)>, invertir: bool, solo: bool },
 }
 #[derive(Debug, Default)]
@@ -43,12 +43,12 @@ struct Resumen {
 #[derive(Clone, Debug)]
 pub struct Regla {
     pub rangos: Vec<Rango>,
-    /// Sin clase, la regla no se entiende: se guarda pero no se aplica.
+    /// Without a kind, the rule is not understood: it is kept but not applied.
     clase: Option<Clase>,
     pub dif: Option<usize>,
     prioridad: i64,
     parar: bool,
-    /// Número de la regla en el XML de la hoja, para copiarla tal cual al guardar.
+    /// Number of the rule in the sheet XML, to copy it as it is when saving.
     pub orden: u32,
     pub def: Definicion,
     resumen: Arc<OnceLock<Resumen>>,
@@ -56,11 +56,11 @@ pub struct Regla {
 #[derive(Clone, Debug, Default)]
 pub struct Efecto {
     pub dif: Diferencial,
-    /// Fracción del ancho y color.
+    /// Fraction of the width, and color.
     pub barra: Option<(f32, Color)>,
-    /// Conjunto de iconos y cuál, del más bajo al más alto.
+    /// Icon set and which icon, from the lowest to the highest.
     pub icono: Option<(u8, u8)>,
-    /// Solo el icono, sin el valor.
+    /// Only the icon, without the value.
     pub sin_valor: bool,
 }
 
@@ -73,7 +73,7 @@ fn clave(v: &Valor) -> Option<String> {
     }
 }
 
-/// Lee un bloque `conditionalFormatting`; lo que no se entiende va a `avisos`.
+/// Reads a `conditionalFormatting` block; whatever is not understood goes to `avisos`.
 pub fn leer(n: &Nodo, color: &dyn Fn(&Nodo) -> Option<Color>, avisos: &mut Vec<String>, orden: &mut u32) -> Vec<Regla> {
     let rangos = Rango::lista(n.atr("sqref").unwrap_or(""));
     let mut v = vec![];
@@ -175,7 +175,7 @@ pub fn ordenar(v: &mut [Regla]) {
 }
 
 impl Regla {
-    /// Los datos han cambiado: lo resumido ya no vale.
+    /// The data has changed: what was summarized is no longer valid.
     pub(crate) fn olvidar(&mut self) {
         self.resumen = Default::default();
     }
@@ -217,7 +217,7 @@ impl Regla {
     }
 }
 
-/// Efecto combinado de todas las reglas sobre una celda.
+/// Combined effect of all the rules on a cell.
 pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
     let mut sal: Option<Efecto> = None;
     for r in &h.condicional {
@@ -307,7 +307,7 @@ pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
                         }
                     }
                     "thisWeek" | "lastWeek" | "nextWeek" => {
-                        // Semana de lunes a domingo
+                        // Week from Monday to Sunday
                         let s = |s: f64| ((s + if l.f1904 { 4. } else { 5. }) / 7.).floor();
                         let k = s(y.floor()) - s(hoy(l.f1904));
                         k == match p.as_str() {
@@ -347,7 +347,7 @@ pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
             Clase::Iconos { conjunto, umbrales, invertir, solo } => {
                 if let Some(y) = num {
                     let s = r.resumen(l, h);
-                    // El primer umbral no cuenta: el icono es el del último que se pasa.
+                    // The first threshold does not count: the icon is that of the last one passed.
                     let k = umbrales.iter().skip(1).take_while(|(u, igual)| {
                         let t = r.umbral(u, s, &x);
                         if *igual { y >= t } else { y > t }

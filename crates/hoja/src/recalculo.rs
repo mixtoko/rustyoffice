@@ -1,14 +1,14 @@
-//! Qué fórmulas hay que volver a calcular tras un cambio, y en qué orden.
+//! Which formulas have to be computed again after a change, and in what order.
 use crate::analizar::{caja, compilar, compilar_matriz, dependencias, Deps, Esq, Expr};
 use crate::evaluar::{Ctx, Valor};
 use crate::{Celda, Formula, Hoja, Libro, Rango, Tipo};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::sync::Arc;
 
-/// Hoja, fila y columna.
+/// Sheet, row and column.
 pub type Pos = (usize, u32, u32);
 
-/// Celdas por columna, para saber rápido si hay alguna dentro de un rango.
+/// Cells per column, to know quickly whether there is any inside a range.
 #[derive(Default, Debug)]
 struct Mapa(BTreeMap<u32, BTreeSet<u32>>);
 #[derive(Default, Debug)]
@@ -39,7 +39,7 @@ fn mover(e: &Esq, df: i64, dc: i64) -> Esq {
     (m(e.0, dc, e.1, crate::MAX_COLS), e.1, m(e.2, df, e.3, crate::MAX_FILAS), e.3)
 }
 
-/// Calcula dependencias sin repetir el análisis de las fórmulas compartidas.
+/// Computes dependencies without repeating the analysis of shared formulas.
 #[derive(Default)]
 struct Lector {
     plantillas: HashMap<(usize, u32), Option<Deps>>,
@@ -72,7 +72,7 @@ impl Lector {
     }
 }
 
-/// Celda antes de un cambio, para deshacer.
+/// Cell before a change, for undo.
 #[derive(Clone, Debug)]
 pub struct Foto {
     pub pos: Pos,
@@ -114,13 +114,13 @@ impl Hoja {
     }
 }
 
-/// Calcula las fórmulas dadas, cada una después de las que necesita. Las que no se saben
-/// calcular se quedan enseñando la fórmula. Devuelve cómo estaban las que cambian.
+/// Computes the given formulas, each one after those it needs. Those that cannot be
+/// computed are left showing the formula. Returns how the ones that change were before.
 pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
-    /// Celdas leídas y texto nuevo, para todo el cálculo.
+    /// Cells read and new text, for the whole calculation.
     const MAX_TRABAJO: u64 = 200_000_000;
     const MAX_NUEVO: usize = 64 << 20;
-    // `malas` son las que no se pueden calcular; lo que dependa de ellas, tampoco.
+    // `malas` are the ones that cannot be computed; whatever depends on them cannot either.
     let (mut pend, mut malas) = (Mapas::default(), Mapas::default());
     let mut fotos = vec![];
     let mut lector = Lector::default();
@@ -128,11 +128,11 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
     struct Nodo {
         e: Option<Expr>,
         refs: Vec<(usize, Rango)>,
-        /// Fórmula matricial: las celdas que llena.
+        /// Array formula: the cells it fills.
         matriz: Option<Rango>,
     }
     let mut nodos: BTreeMap<Pos, Nodo> = BTreeMap::new();
-    // Celdas de una fórmula matricial que no son la primera: se espera a esa.
+    // Cells of an array formula that are not the first one: they wait for that one.
     let mut anclas: HashMap<Pos, Pos> = HashMap::new();
     for p in que {
         let h = &l.hojas[p.0];
@@ -179,7 +179,7 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
                         pila.push(k);
                         continue;
                     }
-                    // Referencia circular.
+                    // Circular reference.
                     mala = true;
                 }
             }
@@ -230,13 +230,13 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
     fotos
 }
 
-/// Celdas de una fórmula matricial que se calculan; más grandes se quedan con lo guardado.
+/// Cells of an array formula that are computed; bigger ones keep what was stored.
 const MAX_MATRIZ: u64 = 100_000;
 fn celdas(g: Rango) -> impl Iterator<Item = (u32, u32)> {
     (g.f0..=g.f1).flat_map(move |f| (g.c0..=g.c1).map(move |c| (f, c)))
 }
 
-/// Deja la celda enseñando su fórmula.
+/// Leaves the cell showing its formula.
 fn sin_resultado(l: &mut Libro, p: Pos) -> Vec<Foto> {
     let h = &l.hojas[p.0];
     if h.sin_valor.contains(&(p.1, p.2)) {
@@ -253,7 +253,7 @@ fn sin_resultado(l: &mut Libro, p: Pos) -> Vec<Foto> {
         (x.tipo, x.dato) = (Tipo::Propio, d);
     }
     h.sin_valor.insert((p.1, p.2));
-    // El resto de una fórmula matricial tampoco tiene ya un valor de fiar.
+    // The rest of an array formula no longer has a trustworthy value either.
     for q in otras {
         if let Some(x) = h.celda_mut(q.0, q.1) {
             (x.tipo, x.dato) = (Tipo::Vacia, 0);
@@ -270,7 +270,7 @@ fn de_clave(k: u64) -> Pos {
     ((k >> 34) as usize, (k >> 14 & 0xF_FFFF) as u32, (k & 0x3FFF) as u32)
 }
 
-/// Quién depende de quién. Compact: sorted arrays for what was built at once, hash maps only
+/// Who depends on whom. Compact: sorted arrays for what was built at once, hash maps only
 /// for the formulas changed afterwards. A sheet with 200,000 formulas takes a few MB.
 #[derive(Default)]
 pub struct Grafo {
@@ -376,7 +376,7 @@ impl Grafo {
             self.grandes[h].entry(r).or_default().push(n);
         }
     }
-    /// La fórmula de esa celda ha cambiado, o ya no está.
+    /// The formula of that cell has changed, or is no longer there.
     pub fn cambiar(&mut self, l: &Libro, p: Pos) {
         let n = self.de.remove(&p).map(|n| n as usize).or_else(|| self.nodos[..self.base].binary_search(&clave(p)).ok());
         if let Some(n) = n {
@@ -386,7 +386,7 @@ impl Grafo {
             self.meter(l, p, &mut Lector::default());
         }
     }
-    /// Fórmulas que dependen, de forma directa o no, de esas celdas.
+    /// Formulas that depend, directly or not, on those cells.
     pub fn afectadas(&self, l: &Libro, cambios: &[Pos]) -> Vec<Pos> {
         let mut vistos = vec![false; self.nodos.len()];
         let mut r = vec![];
@@ -398,7 +398,7 @@ impl Grafo {
                 let p = de_clave(self.nodos[n as usize]);
                 r.push(p);
                 pila.push(p);
-                // Lo que cambia en una fórmula matricial son todas sus celdas.
+                // What changes in an array formula is all of its cells.
                 for g in l.hojas[p.0].matrices.iter().filter(|g| (g.f0, g.c0) == (p.1, p.2)) {
                     for (f, c) in (g.f0..=g.f1).flat_map(|f| (g.c0..=g.c1).map(move |c| (f, c))).take(100_000).skip(1) {
                         pila.push((p.0, f, c));
@@ -422,7 +422,7 @@ impl Grafo {
                 let mut i = 0;
                 while i < g.len() {
                     if g[i].0.contiene(p.1, p.2) {
-                        // Avisado una vez, no hace falta volver a mirarlo.
+                        // Once flagged, it does not need to be looked at again.
                         let (_, v) = g.swap_remove(i);
                         v.iter().for_each(|n| marcar(*n, &mut pila));
                     } else {

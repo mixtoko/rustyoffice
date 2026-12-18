@@ -1,15 +1,15 @@
-//! Más funciones: matrices dinámicas, LET, estadística, distribuciones, finanzas, bases de
-//! datos e información. Las cuentas siguen a LibreOffice cuando Excel y él no coinciden.
+//! More functions: dynamic arrays, LET, statistics, distributions, finance, databases
+//! and information. The math follows LibreOffice when Excel and it disagree.
 use super::*;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
 pub const SPILL: u8 = 7;
 pub const CALC: u8 = 8;
-/// Celdas como mucho en una matriz calculada.
+/// Most cells in a computed array.
 const MAX_MAT: usize = 2_000_000;
 
-/// Lo que vale un nombre de LET.
+/// The value of a LET name.
 #[derive(Clone)]
 pub(crate) enum Ligado<'a> {
     Rango(&'a Hoja, Rango),
@@ -17,7 +17,7 @@ pub(crate) enum Ligado<'a> {
     Mat(Mat),
 }
 
-/// Funciones cuyo resultado es una matriz.
+/// Functions whose result is an array.
 pub(crate) fn matricial(n: &str) -> bool {
     matches!(
         n,
@@ -25,7 +25,7 @@ pub(crate) fn matricial(n: &str) -> bool {
     )
 }
 
-/// Los nombres de LET se guardan con `_xlpm.` delante.
+/// LET names are saved with `_xlpm.` in front.
 pub(crate) fn nombre_variable(n: &str) -> String {
     let u = n.to_uppercase();
     u.strip_prefix("_XLPM.").map(String::from).unwrap_or(u)
@@ -49,7 +49,7 @@ impl Mat {
     }
 }
 
-/// Clave para saber si dos valores son iguales: textos sin distinguir mayúsculas.
+/// Key to know whether two values are equal: texts case-insensitive.
 fn clave(v: &Valor, s: &mut String) {
     use std::fmt::Write;
     let _ = match v {
@@ -61,7 +61,7 @@ fn clave(v: &Valor, s: &mut String) {
     };
 }
 
-/// Orden de ORDENAR: números, textos, lógicos, errores y, al final, vacías.
+/// Order of ORDENAR: numbers, texts, logicals, errors and, at the end, empty ones.
 fn orden_valores(a: &Valor, b: &Valor) -> Ordering {
     let k = |v: &Valor| match v {
         Num(_) => 0,
@@ -86,7 +86,7 @@ impl<'a> Ctx<'a> {
         let n = nombre_variable(n);
         v.iter().rev().find(|x| x.0 == n).map(|x| x.1.clone())
     }
-    /// Hay que calcularla como matriz: una función de matrices o una operación con ellas.
+    /// It has to be computed as an array: an array function or an operation with arrays.
     pub(super) fn da_matriz(&self, e: &Expr) -> bool {
         match e {
             Expr::Matriz(_) => true,
@@ -105,7 +105,7 @@ impl<'a> Ctx<'a> {
             _ => false,
         }
     }
-    /// Se puede tratar como una referencia a celdas.
+    /// It can be treated as a reference to cells.
     pub(super) fn es_referencia(&self, e: &Expr) -> bool {
         match e {
             Expr::R(_) => true,
@@ -113,7 +113,7 @@ impl<'a> Ctx<'a> {
             e => da_ref(e),
         }
     }
-    /// LET: da valor a los nombres y calcula lo último.
+    /// LET: gives the names their values and computes the last argument.
     pub(super) fn con_variables<T>(&self, a: &[Expr], cuerpo: impl FnOnce(&Self, &Expr) -> Result<T, u8>) -> Result<T, u8> {
         if a.len() < 3 || a.len().is_multiple_of(2) {
             return Err(VALOR);
@@ -141,7 +141,7 @@ impl<'a> Ctx<'a> {
         self.vars.borrow_mut().truncate(base);
         r
     }
-    /// INDICE sobre una matriz calculada, no sobre celdas.
+    /// INDICE over a computed array, not over cells.
     pub(super) fn indice_matriz(&self, a: &[Expr]) -> Result<Mat, u8> {
         let m = self.matriz(&a[0])?;
         let num = |i: usize| a.get(i).map_or(Ok(0.), |e| self.numero(&self.eval(e)).map(f64::trunc));
@@ -163,7 +163,7 @@ impl<'a> Ctx<'a> {
             (f, c) => Mat { f: 1, c: 1, v: vec![m.v[(f - 1) * m.c + c - 1].clone()] },
         })
     }
-    /// Números de los argumentos contando textos como 0 y lógicos como 0 o 1 (PROMEDIOA y familia).
+    /// Numbers of the arguments counting texts as 0 and logicals as 0 or 1 (PROMEDIOA and family).
     fn nums_a(&self, a: &[Expr]) -> Result<Vec<f64>, u8> {
         let mut r = vec![];
         for (x, directo) in self.valores(a) {
@@ -178,7 +178,7 @@ impl<'a> Ctx<'a> {
         }
         Ok(r)
     }
-    /// Parejas de números de dos matrices del mismo tamaño.
+    /// Pairs of numbers from two arrays of the same size.
     fn pares(&self, a: &Expr, b: &Expr) -> Result<Vec<(f64, f64)>, u8> {
         let (p, q) = (self.matriz(a)?, self.matriz(b)?);
         if p.v.len() != q.v.len() {
@@ -195,7 +195,7 @@ impl<'a> Ctx<'a> {
         Ok(v)
     }
 
-    /// Funciones con rangos que no están en `especial`. `Err(u8::MAX)`: no es de aquí.
+    /// Functions with ranges that are not in `especial`. `Err(u8::MAX)`: not handled here.
     pub(super) fn mas_especial(&self, n: &str, a: &[Expr]) -> R {
         let v = |i: usize| a.get(i).map_or(Vacio, |e| self.eval(e));
         let num = |i: usize| self.numero(&v(i));
@@ -208,7 +208,7 @@ impl<'a> Ctx<'a> {
             if m.v.len() == 1 {
                 return Ok(m.v[0].clone());
             }
-            // Varias celdas: hace falta desbordar.
+            // Several cells: it needs to spill.
             self.dudar();
             return Err(SPILL);
         }
@@ -447,7 +447,7 @@ impl<'a> Ctx<'a> {
                     x => crate::catalogo::sin_tildes(&x.txt()),
                 };
                 let Some(r) = a.get(1).and_then(|e| self.rango(e)) else {
-                    // Sin referencia, la última celda cambiada: no se sabe.
+                    // Without a reference, the last changed cell: unknown.
                     self.dudar();
                     return Err(VALOR);
                 };
@@ -507,7 +507,7 @@ impl<'a> Ctx<'a> {
         })
     }
 
-    /// AGREGAR: como SUBTOTALES, eligiendo qué saltarse.
+    /// AGREGAR: like SUBTOTALES, choosing what to skip.
     fn agregado(&self, a: &[Expr]) -> R {
         let k = self.numero(&self.eval(&a[0]))?.trunc() as i64;
         let op = match &a[1] {
@@ -609,10 +609,10 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// DIAS.LAB.INTL y DIA.LAB.INTL.
+    /// DIAS.LAB.INTL and DIA.LAB.INTL.
     fn laborables(&self, n: &str, a: &[Expr]) -> R {
         let num = |i: usize| self.numero(&self.eval(&a[i]));
-        // De lunes a domingo, qué días no se trabaja.
+        // From Monday to Sunday, which days are not worked.
         let mut fin = [false, false, false, false, false, true, true];
         match a.get(2).map(|e| self.eval(e)) {
             None | Some(Vacio) => {}
@@ -662,7 +662,7 @@ impl<'a> Ctx<'a> {
         Ok(Num(d as f64))
     }
 
-    /// BDSUMA y compañía: filas de la base de datos que cumplen alguna fila de criterios.
+    /// BDSUMA and company: rows of the database that match some row of criteria.
     fn base_datos(&self, n: &str, a: &[Expr]) -> R {
         let (h, db) = self.rango(&a[0]).ok_or(VALOR)??;
         let (hc, cr) = self.rango(&a[2]).ok_or(VALOR)??;
@@ -689,7 +689,7 @@ impl<'a> Ctx<'a> {
                 if x == Vacio {
                     continue;
                 }
-                // Criterios calculados (sin cabecera de la base): no se saben aplicar.
+                // Computed criteria (without a database header): they cannot be applied.
                 let Some(col) = ccab[k] else {
                     self.dudar();
                     return Err(VALOR);
@@ -732,7 +732,7 @@ impl<'a> Ctx<'a> {
         self.agregar(&n[1..], &x)
     }
 
-    /// Funciones de valores sueltos que no están en `escalar_r`.
+    /// Functions of single values that are not in `escalar_r`.
     pub(super) fn mas_escalar(&self, n: &str, v: &[Valor]) -> R {
         let num = |i: usize| self.numero(v.get(i).unwrap_or(&Vacio));
         let opc = |i: usize, d: f64| if v.len() > i && v[i] != Vacio { num(i) } else { Ok(d) };
@@ -1005,7 +1005,7 @@ impl<'a> Ctx<'a> {
                 }
                 let baja = |v: &[char]| -> Vec<char> { if mayus { v.to_vec() } else { v.iter().flat_map(|c| c.to_lowercase()).collect() } };
                 let (bt, bd) = (baja(&t), baja(&d));
-                // Las posiciones sirven si poner en minúsculas no cambia la longitud.
+                // Positions are valid if lowercasing does not change the length.
                 let (bt, bd) = if bt.len() == t.len() && bd.len() == d.len() { (bt, bd) } else { (t.clone(), d.clone()) };
                 let mut sitios = vec![];
                 if bd.is_empty() {
@@ -1126,7 +1126,7 @@ impl<'a> Ctx<'a> {
         }
     }
 
-    /// Funciones que devuelven una matriz.
+    /// Functions that return an array.
     pub(super) fn mas_matriz(&self, n: &str, a: &[Expr]) -> Result<Mat, u8> {
         let num = |i: usize, d: f64| -> Result<f64, u8> {
             match a.get(i) {
@@ -1411,7 +1411,7 @@ impl<'a> Ctx<'a> {
                     None => Mat { f: y.f, c: y.c, v: (1..=ys.len()).map(|i| Num(i as f64)).collect() },
                 };
                 if x.v.len() != ys.len() {
-                    // Varias variables: regresión múltiple, no se sabe.
+                    // Several variables: multiple regression, not supported.
                     self.dudar();
                     return Err(REF);
                 }
@@ -1488,7 +1488,7 @@ impl<'a> Ctx<'a> {
     }
 }
 
-/// PERCENTIL.EXC sobre una lista ordenada.
+/// PERCENTIL.EXC over a sorted list.
 fn percentil_exc(x: &[f64], p: f64) -> Result<f64, u8> {
     let n = x.len() as f64 + 1.;
     if x.is_empty() || !(0. ..=1.).contains(&p) || p * n < 1. || p * n > n - 1. {
@@ -1500,7 +1500,7 @@ fn percentil_exc(x: &[f64], p: f64) -> Result<f64, u8> {
     let i = i as usize;
     Ok(if d == 0. || i + 1 >= x.len() { x[i] } else { x[i] + d * (x[i + 1] - x[i]) })
 }
-/// RANGO.PERCENTIL, como LibreOffice.
+/// RANGO.PERCENTIL, like LibreOffice.
 fn rango_percentil(x: &[f64], v: f64, incluye: bool) -> f64 {
     let n = x.len();
     if v == x[0] {
@@ -1592,7 +1592,7 @@ fn vdb(mut c: f64, r: f64, l: f64, a: f64, b: f64, f: f64, fijo: bool) -> f64 {
     vdb_entre(c, r, l, l - ia, ib - ia, f) - parte
 }
 
-/// Números romanos; `modo` de 0 (clásico) a 4 (lo más corto), como LibreOffice.
+/// Roman numerals; `modo` from 0 (classic) to 4 (shortest), like LibreOffice.
 fn romano(mut x: u32, modo: u32) -> String {
     const L: [char; 7] = ['M', 'D', 'C', 'L', 'X', 'V', 'I'];
     const V: [u32; 7] = [1000, 500, 100, 50, 10, 5, 1];
@@ -1662,13 +1662,13 @@ fn en_base(mut x: u64, b: u32) -> String {
     s.iter().rev().collect()
 }
 
-/// Función de error complementaria.
+/// Complementary error function.
 pub(crate) fn erfc(x: f64) -> f64 {
     if x < 0. {
         return 2. - erfc(-x);
     }
     if x < 2.5 {
-        // erf = 2/√π·e^(-x²)·Σ 2ⁿx^(2n+1)/(2n+1)!!, con todos los términos positivos.
+        // erf = 2/√π·e^(-x²)·Σ 2ⁿx^(2n+1)/(2n+1)!!, with all terms positive.
         let (mut t, mut s, mut n) = (x, x, 0.);
         while t > s * 1e-17 {
             n += 1.;
@@ -1677,7 +1677,7 @@ pub(crate) fn erfc(x: f64) -> f64 {
         }
         return 1. - 2. / PI.sqrt() * (-x * x).exp() * s;
     }
-    // Fracción continua, por el método de Lentz.
+    // Continued fraction, by Lentz's method.
     let (mut f, mut c, mut d) = (x, x, 0f64);
     for k in 1..300 {
         let a = k as f64 / 2.;
@@ -1692,11 +1692,11 @@ pub(crate) fn erfc(x: f64) -> f64 {
     }
     (-x * x).exp() / PI.sqrt() / f
 }
-/// Distribución normal estándar acumulada.
+/// Cumulative standard normal distribution.
 pub(crate) fn normal(z: f64) -> f64 {
     0.5 * erfc(-z / std::f64::consts::SQRT_2)
 }
-/// Inversa de la normal estándar: Acklam y dos pasos de Halley.
+/// Inverse of the standard normal: Acklam and two Halley steps.
 pub(crate) fn normal_inv(p: f64) -> f64 {
     #[allow(clippy::excessive_precision)]
     const A: [f64; 6] = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
@@ -1720,7 +1720,7 @@ pub(crate) fn normal_inv(p: f64) -> f64 {
     }
     x
 }
-/// Logaritmo de la función gamma (Lanczos).
+/// Logarithm of the gamma function (Lanczos).
 pub(crate) fn ln_gamma(x: f64) -> f64 {
     const G: [f64; 9] = [0.999_999_999_999_809_9, 676.5203681218851, -1259.1392167224028, 771.323_428_777_653_1, -176.615_029_162_140_6, 12.507343278686905, -0.13857109526572012, 9.984_369_578_019_572e-6, 1.5056327351493116e-7];
     if x < 0.5 {

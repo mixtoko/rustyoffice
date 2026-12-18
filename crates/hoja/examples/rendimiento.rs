@@ -1,11 +1,11 @@
-//! Mide el recálculo de 100.000 fórmulas mezcladas sobre 10.000 filas de datos.
+//! Measures the recalculation of 100,000 mixed formulas over 10,000 rows of data.
 //! `cargo run --release -p hoja --example rendimiento`
 use hoja::edicion::Editor;
 use hoja::Libro;
 use std::time::Instant;
 
 const FILAS: u32 = 10_000;
-/// Diez columnas de fórmulas, de la F a la O.
+/// Ten columns of formulas, from F to O.
 const FORMULAS: [&str; 10] = [
     "A{i}*2+D{i}",
     "IF(A{i}&gt;50,\"alto\",\"bajo\")",
@@ -37,13 +37,13 @@ fn libro() -> Vec<u8> {
 
 fn main() {
     let b = libro();
-    // `rendimiento ARCHIVO.xlsx` guarda además el libro, para medir la aplicación con él.
+    // `rendimiento FILE.xlsx` also saves the workbook, to measure the application with it.
     if let Some(r) = std::env::args().nth(1) {
         std::fs::write(&r, &b).unwrap();
     }
     let mut l = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let todas: Vec<_> = (0..FILAS).flat_map(|f| (5..15).map(move |c| (0, f, c))).collect();
-    // Una vez para calentar; luego la buena.
+    // Once to warm up; then the real run.
     hoja::recalculo::completar(&mut l, &todas);
     let t = Instant::now();
     hoja::recalculo::completar(&mut l, &todas);
@@ -56,7 +56,7 @@ fn main() {
         hoja::recalculo::completar(&mut l, &una);
         println!("  {:<60} {:?}", FORMULAS[k].replace("&gt;", ">").replace("&amp;", "&"), t.elapsed());
     }
-    // Lo que nota quien escribe: cambiar un dato del que dependen muchas fórmulas.
+    // What the person typing notices: changing a value that many formulas depend on.
     let mut e = Editor::nuevo(b, false).unwrap();
     e.escribir(&mut l, 0, vec![(0, 0, "1".into())]).unwrap();
     let t = Instant::now();

@@ -1,5 +1,5 @@
-//! Edita copias de libros y las guarda: editar SALIDA ARCHIVOS...
-//! Solo enseña recuentos, nunca el contenido.
+//! Edits copies of workbooks and saves them: editar OUTPUT FILES...
+//! Shows only counts, never the content.
 use hoja::edicion::{Editor, Eje2};
 use hoja::{Estilizar, Libro, Rango};
 fn main() {
