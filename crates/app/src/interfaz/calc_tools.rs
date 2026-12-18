@@ -142,11 +142,12 @@ impl App {
         c.campo.ancla = typed;
         c.campo.cur = c.campo.texto.len();
     }
-    /// Named orders of these tools for `--guion` (`o:split`, `o:function-wizard`).
+    /// Named orders of these tools for `--guion` (`o:split`, `o:function-wizard`, `o:sort`).
     pub(super) fn calc_order(&mut self, s: &str) -> Option<Orden2> {
         match s.trim() {
             "split" => self.calc_act(CalcAct::Split),
             "function-wizard" => self.open_function_wizard(),
+            "sort" => self.tocar_dialogo(Act::Abrir(Abre::Ordenar)),
             _ => {}
         }
         None
@@ -386,5 +387,25 @@ mod tests {
         b.pintar();
         drag(&mut b, false, 2.);
         assert_eq!((shown(&b, 1, 0), shown(&b, 2, 0)), ("7".into(), "7".into()));
+    }
+
+    #[test]
+    fn sort_dialog_sorts_columns_in_month_order() {
+        let mut b = Banco::nuevo();
+        b.accion(Accion::Nuevo);
+        for (c, t) in ["marzo", "enero", "febrero"].iter().enumerate() {
+            go(&mut b, 0, c as u32);
+            type_text(&mut b, t);
+            b.tecla(Tecla::Intro, false);
+        }
+        go(&mut b, 0, 0);
+        b.app.calc_order("sort");
+        assert!(b.app.dialogo.is_some());
+        b.app.tocar_dialogo(Act::Elegir(23, 1));
+        b.app.tocar_dialogo(Act::Elegir(22, 3));
+        b.pintar();
+        b.tecla(Tecla::Intro, false);
+        assert!(b.app.dialogo.is_none());
+        assert_eq!((0..3).map(|c| shown(&b, 0, c)).collect::<Vec<_>>(), ["enero", "febrero", "marzo"]);
     }
 }

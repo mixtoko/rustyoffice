@@ -10,6 +10,8 @@ const UNIDADES: [(&str, Unidad); 4] = [("Día", Unidad::Dia), ("Día laborable",
 const CLAVES: usize = 3;
 const MAX_COLUMNAS: usize = 16;
 
+mod sort_dialog;
+
 /// The contiguous block of data around a cell, bounded by the used area.
 fn region(h: &Hoja, f: u32, c: u32) -> Rango {
     let llena = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo != TipoCelda::Vacia || x.formula);
@@ -160,7 +162,8 @@ impl App {
                 let r = rango_datos(&h, r, celda);
                 let encabezado = tiene_encabezado(&h, r);
                 let col = (celda.1.clamp(r.c0, r.c1) - r.c0) as usize;
-                let d = Ordenar { hoja, rango: r, encabezado, nombres: [nombres_columnas(l, &h, r, false), nombres_columnas(l, &h, r, true)], claves: [(col + 1, false), (0, false), (0, false)] };
+                let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
+                let d = Ordenar { hoja, rango: r, encabezado, nombres: [nombres_columnas(l, &h, r, false), nombres_columnas(l, &h, r, true)], claves: [(col + 1, false), (0, false), (0, false)], options: Default::default(), rows };
                 (Box::new(d), vec![], 10)
             }
             Abre::Duplicados => {
@@ -281,6 +284,9 @@ struct Ordenar {
     nombres: [Vec<String>; 2],
     /// Column (0 = none) and descending, for each key.
     claves: [(usize, bool); CLAVES],
+    /// Options, and the row names for sorting left to right (without and with labels).
+    options: ::hoja::sort_options::SortOptions,
+    rows: [Vec<String>; 2],
 }
 impl Contenido for Ordenar {
     fn titulo(&self) -> String {
@@ -291,8 +297,9 @@ impl Contenido for Ordenar {
     }
     fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
         let mut cols = vec!["(ninguna)".to_string()];
-        cols.extend(self.nombres[self.encabezado as usize].iter().cloned());
-        let mut f = vec![vec![Control::Casilla { id: 9, texto: "La primera fila es el encabezado".into(), si: self.encabezado }]];
+        cols.extend(if self.options.columns { &self.rows } else { &self.nombres }[self.encabezado as usize].iter().cloned());
+        let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
+        let mut f = vec![vec![Control::Casilla { id: 9, texto: header.into(), si: self.encabezado }]];
         for (k, (c, desc)) in self.claves.iter().enumerate() {
             let rot = ["Ordenar por  ", "Luego por      ", "Y luego por   "][k];
             let mut opciones = cols.clone();
@@ -306,6 +313,7 @@ impl Contenido for Ordenar {
                 Control::Desplegable { id: 11 + k as u8 * 2, ancho: 130., opciones: vec!["Ascendente".into(), "Descendente".into()], elegida: *desc as usize },
             ]);
         }
+        f.extend(sort_dialog::option_rows(&self.options));
         f
     }
     fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
@@ -319,14 +327,19 @@ impl Contenido for Ordenar {
                     self.claves[k].1 = i == 1;
                 }
             }
-            _ => {}
+            a => {
+                if sort_dialog::touch(&mut self.options, a) {
+                    self.claves = [(1, false), (0, false), (0, false)];
+                }
+            }
         }
     }
     fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
         let r = self.rango;
-        let claves: Vec<(u32, bool)> = self.claves.iter().filter(|x| x.0 > 0).map(|x| (r.c0 + x.0 as u32 - 1, x.1)).collect();
-        let (hoja, enc) = (self.hoja, self.encabezado);
-        app.editar(|e, v| e.ordenar_por(&mut v.libro, hoja, r, &claves, enc)).ok_or_else(|| condicional::nota(app))?;
+        let first = if self.options.columns { r.f0 } else { r.c0 };
+        let claves: Vec<(u32, bool)> = self.claves.iter().filter(|x| x.0 > 0).map(|x| (first + x.0 as u32 - 1, x.1)).collect();
+        let (hoja, enc, o) = (self.hoja, self.encabezado, self.options);
+        app.editar(|e, v| e.sort_with(&mut v.libro, hoja, r, &claves, enc, o)).ok_or_else(|| condicional::nota(app))?;
         if let Some(v) = app.vista_hoja() {
             v.elegir(r);
         }
