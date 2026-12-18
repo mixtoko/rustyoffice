@@ -5,8 +5,6 @@ name: Release
 on:
   push:
     tags: ['v*']
-    # TEMPORARY: one last package check from this branch; removed before merging.
-    branches: ['feature/portability']
   workflow_dispatch:
 permissions:
   contents: read
