@@ -1,16 +1,16 @@
-//! Idioma del texto (`w:lang`), guardado como un número pequeño para no engordar `PropC`.
+//! Language of the text (`w:lang`), stored as a small number so `PropC` does not grow.
 use std::sync::{Arc, Mutex};
 
-/// Sin idioma en el archivo: vale el del documento.
+/// No language in the file: the document's applies.
 pub const SIN_INDICAR: u16 = 0;
-/// `w:noProof`: no se revisa.
+/// `w:noProof`: not checked.
 pub const SIN_REVISION: u16 = 1;
-/// Un archivo con miles de idiomas inventados no llena la memoria.
+/// A file with thousands of made-up languages does not fill memory.
 const MAX: usize = 512;
 
 static TABLA: Mutex<Vec<Arc<str>>> = Mutex::new(Vec::new());
 
-/// Número de un código como `es-ES`.
+/// Number of a code such as `es-ES`.
 pub fn numero(s: &str) -> u16 {
     let s = s.trim();
     if s.is_empty() || s.eq_ignore_ascii_case("x-none") || s.len() > 20 {
@@ -30,7 +30,7 @@ pub fn numero(s: &str) -> u16 {
     t.len() as u16 + 1
 }
 
-/// Código de un número; nada para los dos especiales.
+/// Code of a number; nothing for the two special ones.
 pub fn nombre(n: u16) -> Option<Arc<str>> {
     let i = n.checked_sub(2)? as usize;
     TABLA.lock().ok()?.get(i).cloned()
@@ -58,13 +58,13 @@ mod pruebas {
         let mut c = crate::PropC::default();
         e.aplicar_c(&mut c, &rpr(r#"<w:lang w:val="en-US" w:eastAsia="zh-CN"/>"#));
         assert_eq!(nombre(c.idioma).as_deref(), Some("en-US"));
-        // noProof antes que lang en el mismo rPr: manda noProof.
+        // noProof before lang in the same rPr: noProof wins.
         e.aplicar_c(&mut c, &rpr(r#"<w:noProof/><w:lang w:val="es-ES"/>"#));
         assert_eq!(c.idioma, SIN_REVISION);
-        // Quitarlo deja que el idioma vuelva a contar.
+        // Removing it lets the language count again.
         e.aplicar_c(&mut c, &rpr(r#"<w:noProof w:val="0"/><w:lang w:val="ca-ES"/>"#));
         assert_eq!(nombre(c.idioma).as_deref(), Some("ca-ES"));
-        // x-none no borra lo que había.
+        // x-none does not erase what was there.
         e.aplicar_c(&mut c, &rpr(r#"<w:lang w:val="x-none"/>"#));
         assert_eq!(nombre(c.idioma).as_deref(), Some("ca-ES"));
     }

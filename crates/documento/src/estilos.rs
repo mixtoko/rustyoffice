@@ -1,4 +1,4 @@
-//! Estilos de Word: herencia y aplicación de propiedades.
+//! Word styles: inheritance and application of properties.
 use crate::*;
 use ooxml::tema::{hex, mezclar, Tema};
 use ooxml::xml::Nodo;
@@ -64,7 +64,7 @@ pub fn color(n: &Nodo, t: &Tema) -> Option<Color> {
         .or_else(|| n.atr("val").and_then(hex))
 }
 
-/// `Some(None)` es un borde quitado a propósito.
+/// `Some(None)` is a border removed on purpose.
 pub fn lado(n: Option<&Nodo>, t: &Tema) -> Option<Option<Lado>> {
     let n = n?;
     let estilo = match n.atr("val")? {
@@ -126,7 +126,7 @@ impl Estilos {
         e
     }
 
-    /// Estilo y sus antecesores, del más general al más concreto. Corta los ciclos.
+    /// Style and its ancestors, from the most general to the most specific. Breaks cycles.
     pub fn cadena(&self, id: &str) -> Vec<&Nodo> {
         let mut v: Vec<&Nodo> = vec![];
         let mut a = self.nodos.get(id);
@@ -156,7 +156,7 @@ impl Estilos {
         (p, c)
     }
 
-    /// Propiedades del estilo de párrafo. `tabla`: las que impone el estilo de la tabla que lo contiene.
+    /// Properties of the paragraph style. `tabla`: those imposed by the style of the table that contains it.
     pub fn parrafo(&mut self, id: Option<&str>, tabla: &[&Nodo]) -> (PropP, PropC) {
         let id = id.filter(|i| self.nodos.contains_key(*i)).or(self.def_parrafo.as_deref()).unwrap_or("").to_string();
         if tabla.is_empty() {
@@ -175,7 +175,7 @@ impl Estilos {
         }
         let normal = self.def_parrafo.clone().unwrap_or_default();
         for n in self.cadena(&id) {
-            // El estilo de tabla gana a lo que el estilo normal solo repite de los valores por defecto.
+            // The table style beats what the normal style only repeats from the defaults.
             let es_normal = n.atr("styleId") == Some(&normal);
             if let Some(x) = n.hijo("pPr") {
                 self.aplicar_p(&mut p, x);
@@ -235,7 +235,7 @@ impl Estilos {
                 "caps" => c.mayusculas = x.activo(),
                 "smallCaps" => c.versalitas = x.activo(),
                 "vanish" => c.oculto = x.activo(),
-                // Tras `noProof` en el mismo rPr viene `lang`, que no lo anula.
+                // After `noProof` in the same rPr comes `lang`, which does not cancel it.
                 "noProof" if x.activo() => c.idioma = crate::idioma::SIN_REVISION,
                 "noProof" if c.idioma == crate::idioma::SIN_REVISION => c.idioma = crate::idioma::SIN_INDICAR,
                 "lang" if c.idioma != crate::idioma::SIN_REVISION => {

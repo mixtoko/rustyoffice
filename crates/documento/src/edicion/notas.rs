@@ -1,9 +1,9 @@
-//! Notas al pie y al final: se insertan en el cursor y su texto se edita en su sitio.
+//! Footnotes and endnotes: inserted at the cursor and their text is edited in place.
 use super::comentarios::meter_en;
 use super::*;
 
 impl Editor {
-    /// Inserta una nota en el cursor y deja el cursor en su texto.
+    /// Inserts a note at the cursor and leaves the cursor in its text.
     pub fn insertar_nota(&mut self, sel: Seleccion, final_: bool) -> R<Seleccion> {
         let (tipo, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
         if !self.en_cuerpo(sel.1.p) {
@@ -45,11 +45,11 @@ impl Editor {
             let s = Sitio { p: a.p, i: a.i + 1 };
             Ok((s, s))
         })?;
-        // El cursor queda en el texto de la nota, tras el espacio.
+        // The cursor ends up in the text of the note, after the space.
         let s = Sitio { p: dentro, i: self.largo(dentro) };
         Ok(if self.existe(s) { (s, s) } else { r })
     }
-    /// Párrafo de texto al que lleva una nota: el de su referencia, para volver de la nota.
+    /// Text paragraph a note leads to: that of its reference, to come back from the note.
     pub fn referencia_de_nota(&self, p: u32) -> Option<Sitio> {
         let g = *self.grupos.get(&p)?;
         let n = self.doc.notas.get(g.checked_sub(1)? as usize)?;

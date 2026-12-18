@@ -1,10 +1,10 @@
-//! Salidas sencillas del documento: texto plano y HTML. Se ven los cambios como aceptados.
+//! Simple outputs of the document: plain text and HTML. Changes are shown as accepted.
 use crate::*;
 
 fn borrado(t: &Trozo) -> bool {
     t.prop.cambio.as_ref().is_some_and(|c| c.tipo == TipoRev::Borrado)
 }
-/// Texto de un párrafo entre dos posiciones de `logico`, sin lo borrado.
+/// Text of a paragraph between two positions of `logico`, without deleted text.
 fn texto_de(p: &Parrafo, desde: usize, hasta: usize) -> String {
     let mut s = String::new();
     let mut q = 0;
@@ -24,7 +24,7 @@ fn texto_de(p: &Parrafo, desde: usize, hasta: usize) -> String {
     s
 }
 
-/// El documento como texto: un párrafo por línea, las celdas separadas por tabuladores y las notas al final.
+/// The document as text: one paragraph per line, cells separated by tabs and the notes at the end.
 pub fn texto_plano(d: &Documento) -> String {
     fn bloques(v: &[Bloque], o: &mut String) {
         for b in v {
@@ -82,13 +82,13 @@ pub fn escapar(s: &str) -> String {
     }
     o
 }
-/// Enlaces que se pueden poner en una página: web, correo o un sitio del mismo documento.
+/// Links that can be put on a page: web, email or a place in the same document.
 fn enlace_seguro(d: &str) -> bool {
     let l = d.trim().to_lowercase();
     l.starts_with("http://") || l.starts_with("https://") || l.starts_with("mailto:") || l.starts_with('#')
 }
 
-/// Un párrafo entre dos posiciones, con negrita, cursiva, subrayado, tachado y enlaces.
+/// A paragraph between two positions, with bold, italic, underline, strikethrough and links.
 pub fn parrafo_html(p: &Parrafo, desde: usize, hasta: usize) -> String {
     let mut o = String::new();
     let mut q = 0;
@@ -141,7 +141,7 @@ fn alin(p: &Parrafo) -> &'static str {
         Alin::Izquierda => "",
     }
 }
-/// Bloques en HTML: títulos, listas, párrafos y tablas.
+/// Blocks in HTML: headings, lists, paragraphs and tables.
 pub fn bloques_html(v: &[Bloque], o: &mut String) {
     let mut lista: Option<bool> = None;
     for b in v {
@@ -187,7 +187,7 @@ pub fn bloques_html(v: &[Bloque], o: &mut String) {
         o.push_str(if n { "</ol>\n" } else { "</ul>\n" });
     }
 }
-/// Página HTML sencilla con el documento.
+/// Simple HTML page with the document.
 pub fn html(d: &Documento, titulo: &str) -> String {
     let mut o = format!("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>{}</title>\n<style>body{{max-width:46em;margin:2em auto;font-family:sans-serif;line-height:1.4}}table{{border-collapse:collapse}}</style>\n</head>\n<body>\n", escapar(titulo));
     for s in &d.secciones {

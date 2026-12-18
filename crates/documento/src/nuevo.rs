@@ -1,4 +1,4 @@
-//! Documento en blanco.
+//! Blank document.
 use ooxml::Paquete;
 
 pub fn plantilla() -> Paquete {

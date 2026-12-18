@@ -1,6 +1,6 @@
-//! Lectura tolerante del HTML que dejan otras aplicaciones en el portapapeles: párrafos con
-//! negrita, cursiva, subrayado, tachado, enlaces, títulos, listas y tablas sencillas.
-//! Es un dato no fiable: tamaño y profundidad limitados, sin scripts ni estilos.
+//! Tolerant reading of the HTML other applications leave on the clipboard: paragraphs with
+//! bold, italic, underline, strikethrough, links, headings, lists and simple tables.
+//! It is untrusted data: limited size and depth, no scripts or styles.
 
 const MAX: usize = 4 << 20;
 const MAX_BLOQUES: usize = 20_000;
@@ -17,13 +17,13 @@ pub struct TrozoHtml {
 #[derive(Clone, Debug, PartialEq)]
 pub enum BloqueHtml {
     Parrafo {
-        /// Nivel de título: 0 es `h1`.
+        /// Heading level: 0 is `h1`.
         titulo: Option<u8>,
-        /// Numerada o con viñetas.
+        /// Numbered or bulleted.
         lista: Option<bool>,
         trozos: Vec<TrozoHtml>,
     },
-    /// Filas de celdas, cada una con su texto.
+    /// Rows of cells, each with its text.
     Tabla(Vec<Vec<Vec<TrozoHtml>>>),
 }
 
@@ -91,7 +91,7 @@ fn desescapar(s: &str) -> String {
     o.push_str(r);
     o
 }
-/// Valor de un atributo de una etiqueta ya en minúsculas.
+/// Value of an attribute of a tag already in lower case.
 fn atributo(tag: &str, nombre: &str) -> Option<String> {
     let l = tag.to_ascii_lowercase();
     let mut desde = 0;
@@ -118,7 +118,7 @@ fn atributo(tag: &str, nombre: &str) -> Option<String> {
 pub fn leer(html: &str) -> Vec<BloqueHtml> {
     let html = &html[..html.len().min(MAX)];
     let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
-    // Lo que va entre los marcadores de fragmento, si los hay.
+    // What is between the fragment markers, if there are any.
     let html = match (html.find("<!--StartFragment-->"), html.find("<!--EndFragment-->")) {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
@@ -141,7 +141,7 @@ pub fn leer(html: &str) -> Vec<BloqueHtml> {
         r = &r[f + 1..];
         let cierra = tag.starts_with('/');
         let nombre: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
-        // Scripts y estilos no se leen.
+        // Scripts and styles are not read.
         if !cierra && matches!(nombre.as_str(), "script" | "style" | "head" | "title") {
             let fin = format!("</{nombre}");
             r = r.to_ascii_lowercase().find(&fin).map_or("", |k| {
@@ -161,7 +161,7 @@ struct Lector {
     actual: Vec<TrozoHtml>,
     pila: Vec<Estilo>,
     titulo: Option<u8>,
-    /// Listas abiertas: numerada o no.
+    /// Open lists: numbered or not.
     listas: Vec<bool>,
     tabla: Option<Vec<Vec<Vec<TrozoHtml>>>>,
     celda: Option<Vec<TrozoHtml>>,
@@ -172,7 +172,7 @@ impl Lector {
         if s.is_empty() || self.salta > 0 {
             return;
         }
-        // Los blancos del HTML valen un espacio.
+        // HTML whitespace counts as one space.
         let t = desescapar(s);
         let mut x = String::with_capacity(t.len());
         for c in t.chars() {
@@ -245,7 +245,7 @@ impl Lector {
                 } else if self.tabla.is_none() {
                     self.tabla = Some(vec![]);
                 } else {
-                    // Tablas dentro de tablas: su texto va a la celda.
+                    // Tables inside tables: their text goes to the cell.
                 }
                 return;
             }
@@ -289,7 +289,7 @@ impl Lector {
             }
             return;
         }
-        // Etiquetas de formato y `span` con estilo.
+        // Format tags and `span` with a style.
         let mut e = self.pila.last().cloned().unwrap_or_default();
         match n {
             "b" | "strong" => e.negrita = true,
@@ -317,7 +317,7 @@ impl Lector {
                 e.tachado = true;
             }
         }
-        // Lo que no se cierra (o se cierra mal) no debe crecer sin límite.
+        // What is not closed (or closed badly) must not grow without limit.
         if self.pila.len() < 200 {
             self.pila.push(e);
         }

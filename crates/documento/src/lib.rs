@@ -1,4 +1,4 @@
-//! Modelo de un documento de Word con todas las propiedades ya resueltas. Medidas en puntos.
+//! Model of a Word document with all properties already resolved. Measurements in points.
 mod estilos;
 mod formulas;
 pub mod combinar;
@@ -30,7 +30,7 @@ pub enum Subrayado {
     Puntos,
     Rayas,
 }
-/// Propiedades de carácter.
+/// Character properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropC {
     pub fuente: Arc<str>,
@@ -41,7 +41,7 @@ pub struct PropC {
     pub tachado: bool,
     pub color: Option<Color>,
     pub fondo: Option<Color>,
-    /// 1 superíndice, -1 subíndice.
+    /// 1 superscript, -1 subscript.
     pub posicion: i8,
     pub elevacion: f32,
     pub mayusculas: bool,
@@ -49,11 +49,11 @@ pub struct PropC {
     pub oculto: bool,
     pub espaciado: f32,
     pub enlace: Option<Arc<str>>,
-    /// Comentarios que abarcan este texto: sus posiciones en `Documento::comentarios`, separadas por espacios.
+    /// Comments that span this text: their positions in `Documento::comentarios`, separated by spaces.
     pub comentario: Option<Arc<str>>,
-    /// Cambio registrado del que forma parte.
+    /// Tracked change it is part of.
     pub cambio: Option<Arc<Revision>>,
-    /// Idioma para la ortografía: ver `idioma`.
+    /// Language for spell checking: see `idioma`.
     pub idioma: u16,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -62,14 +62,14 @@ pub enum TipoRev {
     Borrado,
     Formato,
 }
-/// Cambio registrado: quién y cuándo.
+/// Tracked change: who and when.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Revision {
     pub tipo: TipoRev,
     pub autor: Arc<str>,
     pub fecha: Arc<str>,
 }
-/// Comentario con su texto ya leído.
+/// Comment with its text already read.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Comentario {
     pub id: String,
@@ -77,7 +77,7 @@ pub struct Comentario {
     pub iniciales: String,
     pub fecha: String,
     pub texto: String,
-    /// Posición del comentario al que responde.
+    /// Position of the comment it replies to.
     pub padre: Option<usize>,
     pub resuelto: bool,
 }
@@ -115,7 +115,7 @@ pub enum Alin {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Interlinea {
-    /// Múltiplo de la altura natural.
+    /// Multiple of the natural height.
     Multiple(f32),
     Minimo(f32),
     Exacto(f32),
@@ -134,7 +134,7 @@ pub enum TipoLado {
     Puntos,
     Rayas,
 }
-/// Arriba, derecha, abajo, izquierda.
+/// Top, right, bottom, left.
 pub type Bordes = [Option<Lado>; 4];
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -144,14 +144,14 @@ pub struct Tabulador {
     pub decimal: bool,
     pub lider: Option<char>,
 }
-/// Propiedades de párrafo.
+/// Paragraph properties.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropP {
     pub estilo: String,
     pub alin: Alin,
     pub izq: f32,
     pub der: f32,
-    /// Sangría de la primera línea; negativa si es francesa.
+    /// First line indent; negative if it is hanging.
     pub primera: f32,
     pub antes: f32,
     pub despues: f32,
@@ -165,7 +165,7 @@ pub struct PropP {
     pub bordes: Bordes,
     pub fondo: Option<Color>,
     pub num: Option<(i64, usize)>,
-    /// Nivel de esquema (0 es el de los títulos principales), para el índice.
+    /// Outline level (0 is that of the main headings), for the table of contents.
     pub esquema: Option<u8>,
 }
 impl Default for PropP {
@@ -202,7 +202,7 @@ pub enum Cont {
     SaltoColumna,
     NumPagina,
     NumPaginas,
-    /// Llamada a una nota: índice en `Documento::notas`.
+    /// Note reference: index in `Documento::notas`.
     Nota(usize),
     Objeto(Arc<Objeto>),
     Ecuacion(Arc<ecuaciones::Ecuacion>),
@@ -217,7 +217,7 @@ pub struct Marca {
     pub texto: String,
     pub prop: Arc<PropC>,
     pub alin: Alin,
-    /// Tras la marca: tabulador, o espacio, o nada.
+    /// After the marker: tab, or space, or nothing.
     pub tab: bool,
     pub espacio: bool,
 }
@@ -225,35 +225,35 @@ pub struct Marca {
 pub struct Parrafo {
     pub prop: PropP,
     pub trozos: Vec<Trozo>,
-    /// Propiedades de la marca de párrafo: dan la altura si está vacío.
+    /// Properties of the paragraph mark: they give the height if it is empty.
     pub fin: Arc<PropC>,
     pub marca: Option<Marca>,
-    /// Elemento del que sale, o cero si no se puede editar.
+    /// Element it comes from, or zero if it cannot be edited.
     pub id: u32,
-    /// De dónde sale cada parte de `logico()`, en orden y sin huecos.
+    /// Where each part of `logico()` comes from, in order and without gaps.
     pub fuentes: Vec<Fuente>,
-    /// La marca de párrafo es un cambio registrado.
+    /// The paragraph mark is a tracked change.
     pub cambio_marca: Option<Arc<Revision>>,
 }
-/// Trozo del texto de un párrafo.
+/// Piece of the text of a paragraph.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fuente {
-    /// Elemento del que sale, o cero si no se puede cambiar.
+    /// Element it comes from, or zero if it cannot be changed.
     pub id: u32,
     pub largo: u32,
-    /// Es texto tal cual, y no un elemento que vale por un carácter.
+    /// It is literal text, and not an element that counts as one character.
     pub texto: bool,
-    /// Texto borrado con el control de cambios: se ve, pero no se escribe en él.
+    /// Text deleted with track changes: it is shown, but it is not typed into.
     pub borrado: bool,
 }
 impl Cont {
-    /// Lo que ocupa en `Parrafo::logico`.
+    /// What it takes in `Parrafo::logico`.
     pub fn largo(&self) -> usize {
         if let Cont::Texto(s) = self { s.len() } else { 1 }
     }
 }
 impl Parrafo {
-    /// Todo el contenido: lo que no es texto ocupa un carácter de control.
+    /// All the content: what is not text takes one control character.
     pub fn logico(&self) -> String {
         self.trozos
             .iter()
@@ -303,14 +303,14 @@ pub struct Celda {
     pub bloques: Vec<Bloque>,
     pub fondo: Option<Color>,
     pub bordes: Bordes,
-    /// Arriba, derecha, abajo, izquierda.
+    /// Top, right, bottom, left.
     pub margen: [f32; 4],
     pub vertical: Vertical,
     pub ancho: Option<f32>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Fila {
-    /// Columnas de la rejilla saltadas al principio.
+    /// Grid columns skipped at the start.
     pub antes: usize,
     pub celdas: Vec<Celda>,
     pub alto: f32,
@@ -338,18 +338,18 @@ pub struct Tabla {
 pub enum Respecto {
     Pagina,
     Margen,
-    /// Columna en horizontal, párrafo en vertical.
+    /// Column horizontally, paragraph vertically.
     Texto,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Donde {
     Desplazado(f32),
-    /// 0 principio, 0.5 centro, 1 final.
+    /// 0 start, 0.5 centre, 1 end.
     Alineado(f32),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ajuste {
-    /// El texto no se aparta.
+    /// The text is not pushed aside.
     Ninguno,
     Cuadrado,
     ArribaAbajo,
@@ -360,14 +360,14 @@ pub struct Ancla {
     pub v: (Respecto, Donde),
     pub ajuste: Ajuste,
     pub detras: bool,
-    /// Arriba, derecha, abajo, izquierda.
+    /// Top, right, bottom, left.
     pub distancia: [f32; 4],
 }
 #[derive(Clone, Debug)]
 pub struct Objeto {
     pub ancho: f32,
     pub alto: f32,
-    /// `None` si va en la línea de texto.
+    /// `None` if it goes in the line of text.
     pub ancla: Option<Ancla>,
     pub dibujo: Dibujo,
 }
@@ -377,9 +377,9 @@ pub enum Dibujo {
     Grafico(Box<Grafico>),
     Caja { bloques: Vec<Bloque>, fondo: Option<Color>, borde: Option<(f32, Color)>, margen: [f32; 4], vertical: Vertical, elipse: bool },
     Linea { grosor: f32, color: Color, sube: bool },
-    /// Piezas con su posición (x, y, ancho, alto) dentro del grupo.
+    /// Pieces with their position (x, y, width, height) inside the group.
     Grupo(Vec<([f32; 4], Dibujo)>),
-    /// Forma con su contorno (el `prst` de DrawingML) y, encima, lo que lleve: texto o imagen.
+    /// Shape with its outline (the DrawingML `prst`) and, on top, what it carries: text or image.
     Figura { geometria: Arc<str>, fondo: Option<Color>, borde: Option<(f32, Color)>, dentro: Option<Box<Dibujo>> },
     /// Text stretched to the box and turned `giro` degrees anticlockwise: watermarks and WordArt.
     Rotulo(Arc<Rotulo>),
@@ -403,9 +403,9 @@ pub struct Rotulo {
 pub struct Nota {
     pub marca: String,
     pub bloques: Vec<Bloque>,
-    /// Va al final del documento y no al pie.
+    /// Goes at the end of the document and not at the foot of the page.
     pub final_: bool,
-    /// Identificador en su parte.
+    /// Identifier in its part.
     pub id: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -421,13 +421,13 @@ pub struct Seccion {
     pub inicio: Inicio,
     pub ancho: f32,
     pub alto: f32,
-    /// Arriba, derecha, abajo, izquierda.
+    /// Top, right, bottom, left.
     pub margen: [f32; 4],
     pub dist_cabecera: f32,
     pub dist_pie: f32,
     pub columnas: usize,
     pub entre_columnas: f32,
-    /// Normal, primera página, páginas pares.
+    /// Default, first page, even pages.
     pub cabeceras: [Zona; 3],
     pub pies: [Zona; 3],
     pub primera_distinta: bool,
@@ -474,17 +474,17 @@ pub struct Documento {
     pub tab_defecto: f32,
     pub avisos: Vec<String>,
     pub comentarios: Vec<Comentario>,
-    /// Hay cambios registrados.
+    /// There are tracked changes.
     pub hay_cambios: bool,
-    /// Se enseñan los cambios (insertado subrayado, borrado tachado); si no, como aceptados.
+    /// Changes are shown (inserted underlined, deleted struck through); otherwise, as accepted.
     pub ver_cambios: bool,
-    /// Lo que se escriba queda registrado como cambio.
+    /// What is typed is recorded as a change.
     pub registrar: bool,
     /// Colour of the pages (`w:background`).
     pub fondo: Option<Color>,
 }
 impl Documento {
-    /// Texto de unos comentarios para enseñarlo al pasar por encima.
+    /// Text of some comments to show it on hover.
     pub fn texto_comentarios(&self, ids: &str) -> String {
         let v: Vec<String> = ids
             .split(' ')
@@ -498,7 +498,7 @@ impl Documento {
 pub use lector::{Imagenes, Partes};
 pub use numeracion::{numero, simbolo};
 
-/// Recorre todos los párrafos del documento: cuerpo, notas, encabezados y pies.
+/// Walks all the paragraphs of the document: body, notes, headers and footers.
 pub fn todos_los_parrafos<'a>(d: &'a Documento, f: &mut dyn FnMut(&'a Parrafo)) {
     for s in &d.secciones {
         parrafos(&s.bloques, f);
@@ -516,7 +516,7 @@ pub fn todos_los_parrafos<'a>(d: &'a Documento, f: &mut dyn FnMut(&'a Parrafo)) 
     }
 }
 
-/// Recorre todos los párrafos de unos bloques, también dentro de tablas y cajas.
+/// Walks all the paragraphs of some blocks, also inside tables and boxes.
 pub fn parrafos<'a>(b: &'a [Bloque], f: &mut dyn FnMut(&'a Parrafo)) {
     fn dibujo<'a>(d: &'a Dibujo, f: &mut dyn FnMut(&'a Parrafo)) {
         match d {

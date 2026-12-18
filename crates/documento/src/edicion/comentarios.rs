@@ -1,12 +1,12 @@
-//! Comentarios: ponerlos sobre lo elegido, responder, cambiar, resolver y quitar.
-//! También las piezas comunes para meter marcas en un punto del texto y crear partes.
+//! Comments: add them to the selection, reply, change, resolve and remove.
+//! Also the common pieces to insert marks at a point of the text and to create parts.
 use super::*;
 
 const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
 const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
 const CABECERA: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
-/// Mete elementos en una posición del párrafo, entre dos tiradas. Deja `f` al día.
+/// Inserts elements at a position of the paragraph, between two runs. Keeps `f` up to date.
 pub(super) fn meter_en(a: &mut Arbol, p: &mut Elem, f: &mut Vec<Fuente>, i: u32, nuevos: Vec<Elem>) {
     aislar(a, p, f, i);
     let izq = tramos(f).filter(|(x, y)| y.id != 0 && x + y.largo == i && y.largo > 0).last().and_then(|(_, y)| camino(p, y.id));
@@ -18,7 +18,7 @@ pub(super) fn meter_en(a: &mut Arbol, p: &mut Elem, f: &mut Vec<Fuente>, i: u32,
         _ if i == 0 => (vec![], tras_ppr(p)),
         _ => (vec![], p.hijos.len()),
     };
-    // Nada nuevo dentro de lo borrado: se sale del envoltorio.
+    // Nothing new inside deleted text: it steps out of the wrapper.
     while p.en(&padre).is_some_and(|x| matches!(x.local(), "del" | "moveFrom")) {
         let Some(u) = padre.pop() else { break };
         k = if tras { u + 1 } else { u };
@@ -30,7 +30,7 @@ pub(super) fn meter_en(a: &mut Arbol, p: &mut Elem, f: &mut Vec<Fuente>, i: u32,
     }
 }
 
-/// Identificador de párrafo de Word (`w14:paraId`): ocho cifras hexadecimales por debajo de 0x80000000.
+/// Word paragraph identifier (`w14:paraId`): eight hexadecimal digits below 0x80000000.
 pub(super) fn id_parrafo(semilla: u64) -> String {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
     let mut x = t ^ semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15);
@@ -41,7 +41,7 @@ pub(super) fn id_parrafo(semilla: u64) -> String {
 }
 
 impl Editor {
-    /// Parte relacionada con el documento, creándola vacía si no está, y cargada para editarla.
+    /// Part related to the document, created empty if it is missing, and loaded to edit it.
     pub(super) fn parte_editable(&mut self, tipo: &str, nombre: &str, contenido: &str, vacia: &str, rel: Option<&str>) -> R<usize> {
         if let Some(p) = self.parte_de(tipo) {
             return self.cargar_parte(&p).ok_or_else(|| "no se puede leer una parte del documento".into());
@@ -82,13 +82,13 @@ impl Editor {
             Some("http://schemas.microsoft.com/office/2011/relationships/commentsExtended"),
         )
     }
-    /// Añade un hijo al final de la raíz de otra parte, para poder deshacerlo.
+    /// Adds a child at the end of the root of another part, so it can be undone.
     fn anadir_a_parte(&mut self, k: usize, e: Elem) {
         let r = &self.otras[k].arbol.raiz;
         let (id, n) = (r.id, r.hijos.len());
         self.sust(id, n, 0, vec![Hijo::E(e)]);
     }
-    /// Sustituye un elemento, esté donde esté.
+    /// Replaces an element, wherever it is.
     pub(super) fn cambiar_elem(&mut self, id: u32, nuevo: Option<Elem>) {
         let r = self.raiz(id);
         let Some(c) = r.camino(id) else { return };
@@ -96,7 +96,7 @@ impl Editor {
         let Some(padre) = r.en(resto).map(|x| x.id) else { return };
         self.sust(padre, *k, 1, nuevo.into_iter().map(Hijo::E).collect());
     }
-    /// Párrafos de un comentario con su texto.
+    /// Paragraphs of a comment with its text.
     fn parrafos_comentario(&mut self, texto: &str, para_id: &str) -> Vec<Hijo> {
         let lineas: Vec<&str> = texto.split('\n').collect();
         let n = lineas.len();
@@ -122,7 +122,7 @@ impl Editor {
     }
     fn nuevo_comentario(&mut self, k: usize, id: &str, texto: &str) -> String {
         let para = id_parrafo(self.sig_rev + self.sig);
-        // La raíz tiene que saber qué es `w14`.
+        // The root has to know what `w14` is.
         let raiz = &mut self.otras[k].arbol.raiz;
         if raiz.atr("xmlns:w14").is_none() {
             raiz.poner_atr("xmlns:w14", W14);
@@ -139,7 +139,7 @@ impl Editor {
         self.anadir_a_parte(k, c);
         para
     }
-    /// Comentario sobre lo elegido; sin nada elegido, sobre la palabra del cursor.
+    /// Comment on the selection; with nothing selected, on the word at the cursor.
     pub fn comentar(&mut self, sel: Seleccion, texto: &str) -> R<Seleccion> {
         let (mut a, mut b) = self.ordenada(sel);
         if a == b {
@@ -176,7 +176,7 @@ impl Editor {
             Ok((a, b))
         })
     }
-    /// Elementos de los documentos que llevan un identificador de comentario.
+    /// Elements of the documents that carry a comment identifier.
     fn marcas_comentario(&self, id: &str) -> Vec<(u32, &'static str)> {
         let mut v = vec![];
         let mut mirar = |r: &Elem| {
@@ -207,7 +207,7 @@ impl Editor {
         });
         Ok((c.id.clone(), e.ok_or("ese comentario ya no está")?, k))
     }
-    /// `w14:paraId` del último párrafo de un comentario, poniéndoselo si no tiene.
+    /// `w14:paraId` of the last paragraph of a comment, setting it if it has none.
     fn para_id_de(&mut self, elem: u32) -> String {
         let Some(mut c) = self.raiz(elem).buscar(elem).cloned() else { return String::new() };
         if let Some(p) = c.elems().filter(|x| x.es("p")).last() {
@@ -228,7 +228,7 @@ impl Editor {
         self.cambiar_elem(elem, Some(c));
         nuevo
     }
-    /// Pone o cambia la entrada de un comentario en `commentsExtended`.
+    /// Sets or changes the entry of a comment in `commentsExtended`.
     fn extender(&mut self, para: &str, padre: Option<&str>, hecho: Option<bool>) -> R<()> {
         let k = self.partes_extendidas()?;
         let mut existe = None;
@@ -259,13 +259,13 @@ impl Editor {
         }
         Ok(())
     }
-    /// Responde a un comentario: otro con el mismo texto marcado.
+    /// Replies to a comment: another one on the same marked text.
     pub fn responder(&mut self, sel: Seleccion, idx: usize, texto: &str) -> R<Seleccion> {
         let raiz = self.doc.comentarios.get(idx).and_then(|c| c.padre).unwrap_or(idx);
         let (cid, elem, k) = self.elem_comentario(raiz)?;
         self.paso(sel, false, |e| {
             let id = e.id_anotacion();
-            // Las marcas van junto a las del comentario al que responde.
+            // The marks go next to those of the comment it replies to.
             for (m, que) in e.marcas_comentario(&cid) {
                 let nuevo = match que {
                     "ini" => e.e("commentRangeStart", &[("id", &id)]),
@@ -274,7 +274,7 @@ impl Editor {
                 };
                 let r = e.raiz(m);
                 let Some(c) = r.camino(m) else { continue };
-                // La referencia va en su tirada: la nueva, detrás de ella.
+                // The reference goes in its run: the new one, after it.
                 let c = if que == "ref" && c.len() > 1 { c[..c.len() - 1].to_vec() } else { c };
                 let Some((i, resto)) = c.split_last() else { continue };
                 let Some(padre) = r.en(resto).map(|x| x.id) else { continue };
@@ -306,7 +306,7 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Quita un comentario con sus respuestas y sus marcas en el texto.
+    /// Removes a comment with its replies and its marks in the text.
     pub fn borrar_comentario(&mut self, sel: Seleccion, idx: usize) -> R<Seleccion> {
         let mut todos = vec![idx];
         todos.extend((0..self.doc.comentarios.len()).filter(|i| self.doc.comentarios[*i].padre == Some(idx)));
@@ -315,7 +315,7 @@ impl Editor {
             for (cid, elem) in v {
                 let para = e.raiz(elem).buscar(elem).and_then(|c| c.elems().filter(|x| x.es("p")).last().and_then(|p| p.atr("paraId")));
                 for (m, que) in e.marcas_comentario(&cid) {
-                    // La referencia se lleva su tirada si no tiene más.
+                    // The reference takes its run along if the run holds nothing else.
                     let r = e.raiz(m);
                     let quita = match r.camino(m) {
                         Some(c) if que == "ref" && c.len() > 1 => r.en(&c[..c.len() - 1]).filter(|t| t.es("r") && t.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))).map_or(m, |t| t.id),
@@ -341,7 +341,7 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Comentario que abarca una posición.
+    /// Comment that spans a position.
     pub fn comentario_en(&self, s: Sitio) -> Option<usize> {
         let p = self.parrafo(s.p)?;
         let mut q = 0;

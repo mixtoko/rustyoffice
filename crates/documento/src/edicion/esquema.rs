@@ -1,10 +1,10 @@
-//! Lo que enseña el navegador: títulos, tablas, imágenes, comentarios y marcadores, y mover
-//! capítulos enteros.
+//! What the navigator shows: headings, tables, images, comments and bookmarks, and moving
+//! whole chapters.
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TipoEntrada {
-    /// Con su nivel de esquema, desde 0.
+    /// With its outline level, from 0.
     Titulo(u8),
     Tabla,
     Imagen,
@@ -15,9 +15,9 @@ pub enum TipoEntrada {
 pub struct Entrada {
     pub tipo: TipoEntrada,
     pub texto: String,
-    /// Dónde está: párrafo y posición.
+    /// Where it is: paragraph and position.
     pub sitio: Sitio,
-    /// Orden del párrafo en el documento.
+    /// Order of the paragraph in the document.
     pub orden: usize,
 }
 const MAX_TEXTO: usize = 120;
@@ -53,11 +53,11 @@ impl Extra {
 }
 
 impl Editor {
-    /// Posición de un párrafo editable en el orden del documento.
+    /// Position of an editable paragraph in document order.
     pub fn orden_de(&self, p: u32) -> Option<usize> {
         self.orden.get(&p).copied()
     }
-    /// Todo lo del cuerpo, en orden. Se calcula una vez y luego se cambia por bloques.
+    /// Everything in the body, in order. Computed once and then changed block by block.
     pub fn esquema(&self) -> Vec<Entrada> {
         let mut x = Extra::default();
         x.leer(&self.arbol.raiz, 0);
@@ -70,7 +70,7 @@ impl Editor {
         }
         v
     }
-    /// Lo de un bloque del cuerpo tras cambiarlo: los párrafos que tiene y sus entradas.
+    /// The content of a body block after changing it: the paragraphs it has and their entries.
     pub fn esquema_bloque(&self, sec: usize, b: usize, tablas_antes: usize, imagenes_antes: usize) -> Option<(Vec<u32>, Vec<Entrada>)> {
         let x = self.doc.secciones.get(sec)?.bloques.get(b)?;
         let mut ids = vec![];
@@ -111,7 +111,7 @@ impl Editor {
                     let c = t.rejilla.len().max(t.filas.first().map_or(0, |x| x.celdas.len()));
                     v.push(Entrada { tipo: TipoEntrada::Tabla, texto: format!("Tabla {tablas} ({f}×{c}): {}", corto(&texto)), sitio: Sitio { p, i: 0 }, orden: self.orden_de(p).unwrap_or(0) });
                 }
-                // Lo de dentro de las celdas también cuenta.
+                // What is inside the cells counts too.
                 for p in dentro {
                     self.entradas(p, imagenes, &mut vistos, x, v);
                 }
@@ -166,12 +166,12 @@ impl Editor {
         }
     }
 
-    /// Sube (`d < 0`) o baja un título con todo lo que cuelga de él, por encima o por debajo
-    /// del capítulo vecino del mismo nivel.
+    /// Moves a heading up (`d < 0`) or down with everything hanging from it, above or below
+    /// the neighbouring chapter of the same level.
     pub fn mover_capitulo(&mut self, sel: Seleccion, titulo: u32, d: i32) -> R<Seleccion> {
         let cuerpo = self.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
         let nivel = |id: u32| self.parrafo(id).and_then(|p| p.prop.esquema).filter(|_| self.parrafo(id).is_some_and(|p| !p.texto().trim().is_empty()));
-        // Nivel de cada hijo del cuerpo; lo que no es un título, ninguno.
+        // Level of each child of the body; what is not a heading, none.
         let niveles: Vec<Option<u8>> = cuerpo.hijos.iter().map(|h| if let Hijo::E(x) = h { if x.es("p") { nivel(x.id) } else { None } } else { None }).collect();
         let fin_cuerpo = cuerpo.hijos.iter().rposition(|h| matches!(h, Hijo::E(x) if x.es("sectPr"))).unwrap_or(cuerpo.hijos.len());
         let k = cuerpo.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.id == titulo)).ok_or("solo se mueven los títulos del cuerpo")?;
@@ -179,7 +179,7 @@ impl Editor {
         let fin = |desde: usize| (desde + 1..fin_cuerpo).find(|j| niveles[*j].is_some_and(|m| m <= n)).unwrap_or(fin_cuerpo);
         let (a, b) = (k, fin(k));
         let (x, y, z) = if d < 0 {
-            // El anterior del mismo nivel, sin pasar a uno de nivel más alto.
+            // The previous one of the same level, without crossing into one of a higher level.
             let ant = (0..a).rev().find(|j| niveles[*j].is_some_and(|m| m <= n)).filter(|j| niveles[*j] == Some(n)).ok_or("no hay otro capítulo encima")?;
             (ant, a, b)
         } else {
@@ -188,7 +188,7 @@ impl Editor {
             }
             (a, b, fin(b))
         };
-        // Un cambio de sección dentro movería también el papel.
+        // A section change inside would also move the paper.
         let corta = cuerpo.hijos[x..z].iter().any(|h| matches!(h, Hijo::E(e) if e.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some())));
         if corta {
             return Err("el capítulo cruza un cambio de sección".into());

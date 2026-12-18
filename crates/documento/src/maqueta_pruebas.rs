@@ -1,4 +1,4 @@
-//! Pruebas de la maquetación editable: estilos, navegador, objetos y tablas.
+//! Tests of the editable layout: styles, navigator, objects and tables.
 use crate::edicion::*;
 use crate::*;
 use ooxml::Paquete;
@@ -27,7 +27,7 @@ pub(crate) fn en(e: &Editor, p: usize, i: u32) -> Sitio {
 pub(crate) fn p(s: &str) -> String {
     format!("<w:p><w:r><w:t>{s}</w:t></w:r></w:p>")
 }
-/// Guarda, vuelve a abrir lo guardado y devuelve el editor nuevo y una parte.
+/// Saves, opens what was saved again and returns the new editor and a part.
 pub(crate) fn releido(e: &mut Editor, parte: &str) -> (Editor, String) {
     let b = e.bytes().unwrap();
     let x = String::from_utf8(Paquete::de_bytes(b.clone()).unwrap().parte(parte).unwrap().to_vec()).unwrap();
@@ -54,12 +54,12 @@ fn estilos_lista_y_nuevo_desde_la_seleccion() {
     assert!(e.nuevo_estilo(s, "mi rótulo", false).is_err());
     let (pp, c) = prop(&e, 0);
     assert_eq!((pp.estilo.as_str(), pp.alin, pp.antes, c.negrita, c.tam), (id.as_str(), Alin::Centro, 12., true, 16.));
-    // El estilo nuevo se aplica a otro párrafo y lo cambia entero.
+    // The new style is applied to another paragraph and changes it completely.
     e.parrafos_con((en(&e, 2, 0), en(&e, 2, 0)), &FormatoP::Estilo(id.clone())).unwrap();
     assert_eq!(prop(&e, 2).1.tam, 16.);
     let i = e.lista_estilos().into_iter().find(|x| x.id == id).unwrap();
     assert_eq!((i.usos, i.propio), (2, true));
-    // Cambiar el estilo cambia todos los párrafos que lo usan.
+    // Changing the style changes every paragraph that uses it.
     let mut d = i.datos.clone();
     (d.tam, d.cursiva, d.alin, d.interlinea, d.izq) = (20., true, Alin::Derecha, Interlinea::Multiple(1.5), 36.);
     e.modificar_estilo(s, &id, &d).unwrap();
@@ -68,11 +68,11 @@ fn estilos_lista_y_nuevo_desde_la_seleccion() {
         assert_eq!((c.tam, c.cursiva, c.negrita, pp.alin, pp.izq, pp.interlinea), (20., true, true, Alin::Derecha, 36., Interlinea::Multiple(1.5)));
     }
     assert_eq!(prop(&e, 1).1.tam, 11.);
-    // Se guarda y se vuelve a leer igual.
+    // It is saved and read back the same.
     let (r, x) = releido(&mut e, "word/styles.xml");
     assert!(x.contains("Mi rótulo") && x.contains("w:customStyle=\"1\""));
     assert_eq!(prop(&r, 2).1.tam, 20.);
-    // Deshacer devuelve el estilo como estaba.
+    // Undo brings the style back as it was.
     e.deshacer(false).unwrap();
     assert_eq!(prop(&e, 2).1.tam, 16.);
     e.deshacer(false).unwrap();
@@ -97,7 +97,7 @@ fn estilos_de_caracter_y_borrar() {
     assert_eq!(v, [(4, false), (5, true), (13, false)]);
     e.estilo_caracter((en(&e, 1, 0), en(&e, 1, 4)), Some(&id)).unwrap();
     assert!(e.parrafo(en(&e, 1, 0).p).unwrap().trozos[0].prop.negrita);
-    // Borrarlo deja los textos sin él.
+    // Deleting it leaves the texts without it.
     e.borrar_estilo(s, &id).unwrap();
     assert!(e.lista_estilos().iter().all(|x| x.id != id));
     assert!(!e.parrafo(en(&e, 1, 0).p).unwrap().trozos[0].prop.negrita);
@@ -106,7 +106,7 @@ fn estilos_de_caracter_y_borrar() {
     assert_eq!(textos(&r), ["una frase con énfasis", "otra"]);
     e.deshacer(false).unwrap();
     assert!(e.parrafo(en(&e, 1, 0).p).unwrap().trozos[0].prop.negrita);
-    // Los de Word no se borran.
+    // Word's own ones are not deleted.
     assert!(e.borrar_estilo(s, "Normal").is_err());
 }
 
@@ -117,7 +117,7 @@ fn estilos_de_siempre_y_base() {
     let t = e.lista_estilos().into_iter().find(|x| x.id == "+heading 2").unwrap();
     let mut d = t.datos.clone();
     d.tam = 30.;
-    // Cambiar uno que no existe lo crea antes.
+    // Changing one that does not exist creates it first.
     e.modificar_estilo(s, "+heading 2", &d).unwrap();
     let h = e.lista_estilos().into_iter().find(|x| x.datos.nombre == "Título 2" && !x.id.starts_with('+')).unwrap();
     assert_eq!(h.datos.tam, 30.);

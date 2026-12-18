@@ -1,19 +1,19 @@
-//! Control de cambios: registrar lo que se escribe y se borra, y aceptarlo o rechazarlo.
+//! Track changes: record what is typed and deleted, and accept or reject it.
 use super::*;
 
-/// Envoltura de texto insertado, borrado o movido.
+/// Wrapper of inserted, deleted or moved text.
 pub(super) fn es_rev(e: &Elem) -> bool {
     matches!(e.local(), "ins" | "del" | "moveFrom" | "moveTo")
 }
 fn borra(e: &Elem) -> bool {
     matches!(e.local(), "del" | "moveFrom")
 }
-/// El cambio más interno en el que está un elemento del párrafo.
+/// The innermost change an element of the paragraph is in.
 pub(super) fn rev_de(p: &Elem, id: u32) -> Option<&Elem> {
     let c = p.camino(id)?;
     (1..c.len()).rev().filter_map(|k| p.en(&c[..k])).find(|e| es_rev(e))
 }
-/// Lo borrado vuelve a ser texto normal.
+/// Deleted text becomes normal text again.
 fn revivir(e: &mut Elem) {
     e.recorrer_mut(&mut |x| {
         let n = match x.local() {
@@ -25,7 +25,7 @@ fn revivir(e: &mut Elem) {
         x.nombre = if pre.is_empty() { n.into() } else { format!("{pre}:{n}").into() };
     });
 }
-/// El texto pasa a ser borrado.
+/// The text becomes deleted.
 fn matar(e: &mut Elem) {
     e.recorrer_mut(&mut |x| {
         let n = match x.local() {
@@ -38,11 +38,11 @@ fn matar(e: &mut Elem) {
     });
 }
 
-/// Fecha y hora actuales en UTC, como las guarda Word.
+/// Current date and time in UTC, as Word stores them.
 pub fn ahora() -> String {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
     let (d, r) = (s.div_euclid(86400), s.rem_euclid(86400));
-    // De días desde 1970 a fecha (algoritmo de Howard Hinnant).
+    // From days since 1970 to a date (Howard Hinnant's algorithm).
     let z = d + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -55,20 +55,20 @@ pub fn ahora() -> String {
     format!("{ano:04}-{mes:02}-{dia:02}T{:02}:{:02}:{:02}Z", r / 3600, r % 3600 / 60, r % 60)
 }
 
-/// Qué guarda un cambio.
+/// What a change holds.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Blanco {
-    /// Texto insertado, borrado o movido: el elemento que lo envuelve.
+    /// Inserted, deleted or moved text: the element that wraps it.
     Envoltura(u32),
-    /// Formato cambiado de una tirada.
+    /// Changed format of a run.
     Formato(u32),
-    /// Marca de párrafo insertada o borrada.
+    /// Inserted or deleted paragraph mark.
     Marca,
-    /// Formato de párrafo cambiado.
+    /// Changed paragraph format.
     Parrafo,
 }
 
-/// Lo que va antes de `trackRevisions` en los ajustes.
+/// What goes before `trackRevisions` in the settings.
 const ANTES_DE_REGISTRAR: &[&str] = &[
     "writeProtection", "view", "zoom", "removePersonalInformation", "removeDateAndTime", "doNotDisplayPageBoundaries", "displayBackgroundShape", "printPostScriptOverText",
     "printFractionalCharacterWidth", "printFormsData", "embedTrueTypeFonts", "embedSystemFonts", "saveSubsetFonts", "saveFormsData", "mirrorMargins", "alignBordersAndEdges",
@@ -77,7 +77,7 @@ const ANTES_DE_REGISTRAR: &[&str] = &[
 ];
 
 impl Editor {
-    /// Guarda en los ajustes si se registran los cambios, para que otros programas sigan haciéndolo.
+    /// Saves in the settings whether changes are tracked, so other programs keep doing it.
     pub(super) fn guardar_registro(&mut self) {
         let quiere = self.doc.registrar;
         let tiene = self.parte_de("settings").and_then(|p| self.q.xml(&p).ok()).and_then(|n| n.hijo("trackRevisions").map(|x| x.activo())).unwrap_or(false);
@@ -94,7 +94,7 @@ impl Editor {
         }
         self.q.poner(&parte, a.escribir());
     }
-    /// Identificador nuevo para un cambio o un comentario, sin repetir ninguno del documento.
+    /// New identifier for a change or a comment, not repeating any in the document.
     pub(super) fn id_anotacion(&mut self) -> String {
         if self.sig_rev == 0 {
             let mut m = 0u64;
@@ -121,14 +121,14 @@ impl Editor {
         e.atr("author").as_deref() == Some(self.autor.as_str())
     }
 
-    /// Escribe fuera de los cambios de otros; si `registra`, como insertado por el autor.
-    /// `como` es el formato que tendrá, si no el de la posición.
+    /// Types outside other people's changes; if `registra`, as inserted by the author.
+    /// `como` is the format it will have, otherwise that of the position.
     pub(super) fn insertar_rev(&mut self, p: &mut Elem, f: &[Fuente], i: u32, s: &str, registra: bool, como: Option<Option<Elem>>) {
         if s.is_empty() {
             return;
         }
         abrir_en(p, f, i);
-        // Lo que se siga escribiendo va en lo ya insertado.
+        // What is typed next goes into what is already inserted.
         if registra && como.is_none() && !s.contains(['\t', '\n', '\u{c}']) {
             let izq = tramos(f).find(|(a, x)| i > *a && i <= a + x.largo && x.id != 0 && x.texto && !x.borrado);
             if let Some((a, x)) = izq {
@@ -154,7 +154,7 @@ impl Editor {
             p.hijos.insert(k, Hijo::E(nueva));
             return;
         };
-        // Se corta por el cambio más externo en el que esté, para quedar fuera de él.
+        // It is cut at the outermost change it is in, so it ends up outside it.
         let r = c.len() - 1;
         let k = (1..r).find(|k| p.en(&c[..*k]).is_some_and(es_rev)).unwrap_or(r);
         if k == 0 {
@@ -177,8 +177,8 @@ impl Editor {
         x.hijos.insert(pos, Hijo::E(nueva));
     }
 
-    /// Marca como borrado un trozo de un párrafo suelto; lo insertado por el autor se quita de verdad.
-    /// Devuelve cuántos bytes se han quitado de verdad y deja `f` al día.
+    /// Marks a stretch of a single paragraph as deleted; what the author inserted is really removed.
+    /// Returns how many bytes were really removed and keeps `f` up to date.
     pub(super) fn tachar_en(&mut self, p: &mut Elem, f: &mut Vec<Fuente>, a: u32, b: u32) -> u32 {
         if a >= b {
             return 0;
@@ -244,7 +244,7 @@ impl Editor {
         }
         quitado
     }
-    /// Marca de párrafo insertada o borrada.
+    /// Inserted or deleted paragraph mark.
     pub(super) fn marcar_parrafo(&mut self, p: &mut Elem, tipo: &str) {
         let w = self.marca_rev(tipo);
         if p.hijo("pPr").is_none() {
@@ -266,7 +266,7 @@ impl Editor {
         let e = self.raiz(p).buscar(p)?.hijo("pPr")?.hijo("rPr")?;
         e.hijo("ins").or(e.hijo("del"))
     }
-    /// Borra una selección dejándola marcada como borrada.
+    /// Deletes a selection, leaving it marked as deleted.
     pub(super) fn borrar_rev(&mut self, s: Seleccion) -> R<Sitio> {
         let (a, b) = self.ordenada(s);
         if a == b {
@@ -291,7 +291,7 @@ impl Editor {
             }
             return Ok(a);
         }
-        // Las marcas de párrafo de en medio quedan borradas; las que puso el autor se quitan.
+        // The paragraph marks in between are left deleted; those the author added are removed.
         let mut es: Vec<Elem> = v.into_iter().map(|x| x.2).collect();
         for k in (0..es.len() - 1).rev() {
             let propia = es[k].hijo("pPr").and_then(|x| x.hijo("rPr")).and_then(|x| x.hijo("ins")).is_some_and(|x| self.mio(x));
@@ -310,10 +310,10 @@ impl Editor {
         Ok(a)
     }
 
-    // ---------- Aceptar y rechazar ----------
+    // ---------- Accept and reject ----------
 
-    /// Cambio en una posición, mirando antes a la izquierda.
-    /// Lo que se mete en medio de un texto borrado va detrás de él, o quedaría borrado también.
+    /// Change at a position, looking to the left first.
+    /// What is inserted in the middle of a deleted text goes after it, or it would be deleted too.
     pub(super) fn fuera_de_borrado(&self, s: Sitio) -> Sitio {
         let f = self.fuentes(s.p);
         let mut i = s.i;
@@ -324,7 +324,7 @@ impl Editor {
         }
         Sitio { i, ..s }
     }
-    /// Hay un cambio registrado en el cursor.
+    /// There is a tracked change at the cursor.
     pub fn cambio_en(&self, s: Sitio) -> bool {
         self.doc.hay_cambios && self.blanco_en(s).is_some()
     }
@@ -348,7 +348,7 @@ impl Editor {
         }
         e.hijo("pPr").and_then(|x| x.hijo("pPrChange")).map(|_| Blanco::Parrafo)
     }
-    /// Lo que abarca un cambio en su párrafo.
+    /// What a change spans in its paragraph.
     fn alcance(&self, p: u32, b: Blanco) -> Seleccion {
         let f = self.fuentes(p);
         let fin = largo(&f);
@@ -364,7 +364,7 @@ impl Editor {
         };
         (Sitio { p, i: a }, Sitio { p, i: b })
     }
-    /// Cambios de un párrafo, en orden.
+    /// Changes of a paragraph, in order.
     fn cambios_de(&self, p: u32) -> Vec<(Seleccion, Blanco)> {
         let Some(par) = self.parrafo(p) else { return vec![] };
         let Some(e) = self.raiz(p).buscar(p) else { return vec![] };
@@ -391,7 +391,7 @@ impl Editor {
         }
         v.into_iter().map(|b| (self.alcance(p, b), b)).collect()
     }
-    /// Siguiente cambio a partir de una posición (o anterior, con `d` negativo), dando la vuelta al final.
+    /// Next change from a position (or previous, with negative `d`), wrapping around at the end.
     pub fn siguiente_cambio(&self, desde: Sitio, d: i32) -> Option<Seleccion> {
         if !self.doc.hay_cambios {
             return None;
@@ -417,7 +417,7 @@ impl Editor {
         }
         None
     }
-    /// Acepta o rechaza el cambio de la posición o, si no hay, el siguiente. Devuelve dónde queda.
+    /// Accepts or rejects the change at the position or, if there is none, the next one. Returns where it ends up.
     pub fn decidir(&mut self, sel: Seleccion, acepta: bool) -> R<Seleccion> {
         let s = self.ordenada(sel).1;
         let (s, b) = match self.blanco_en(s).or_else(|| self.blanco_en(self.ordenada(sel).0)) {
@@ -431,7 +431,7 @@ impl Editor {
             e.resolver(s.p, b, acepta)?;
             Ok((Sitio { p: s.p, i: 0 }, Sitio { p: s.p, i: 0 }))
         })?;
-        // Queda en el sitio del cambio, o en el siguiente.
+        // Stays at the place of the change, or at the next one.
         let a = Sitio { i: self.alcance(s.p, b).0.i.min(self.largo(s.p)), ..s };
         let a = if self.existe(a) { a } else { r.0 };
         Ok(self.siguiente_cambio(a, 1).filter(|x| x.0.p == a.p && x.0.i == a.i).unwrap_or((a, a)))
@@ -475,13 +475,13 @@ impl Editor {
         self.poner_parrafo(pp, i, e);
         Ok(())
     }
-    /// Acepta o rechaza todos los cambios del documento, en un solo paso.
+    /// Accepts or rejects all changes in the document, in a single step.
     pub fn decidir_todos(&mut self, sel: Seleccion, acepta: bool) -> R<Seleccion> {
         let ids = self.ids.clone();
         let r = self.paso(sel, false, |e| {
-            // Se lee todo otra vez, para saber que ya no queda ningún cambio.
+            // Everything is read again, to know that no change is left.
             e.pend.todo = true;
-            // De atrás adelante: juntar párrafos no mueve los anteriores.
+            // Back to front: joining paragraphs does not move the earlier ones.
             for p in ids.iter().rev() {
                 if !e.existe(Sitio { p: *p, i: 0 }) {
                     continue;
@@ -509,7 +509,7 @@ impl Editor {
                     e.resolver(*p, Blanco::Marca, acepta)?;
                 }
             }
-            // Filas insertadas o borradas, y otros formatos cambiados.
+            // Inserted or deleted rows, and other changed formats.
             let mut filas = vec![];
             let mut mirar = |r: &Elem| {
                 r.recorrer(&mut |x| {
@@ -544,7 +544,7 @@ impl Editor {
     }
 }
 
-/// Junta el texto borrado de dos tiradas con el mismo formato.
+/// Joins the deleted text of two runs with the same format.
 fn fundir(u: &mut Elem, t: &Elem, delante: bool) -> bool {
     let solo = |r: &Elem| r.es("r") && r.elems().all(|x| matches!(x.local(), "rPr" | "delText")) && r.elems().filter(|x| x.es("delText")).count() == 1;
     let pr = |r: &Elem| {
@@ -563,7 +563,7 @@ fn fundir(u: &mut Elem, t: &Elem, delante: bool) -> bool {
     poner_t(d, &v);
     true
 }
-/// Al quitar la marca de un párrafo, se queda con la del siguiente.
+/// When removing the mark of a paragraph, it takes that of the next one.
 fn tomar_marca(a: &mut Elem, b: &Elem) {
     let m = b.hijo("pPr").and_then(|x| x.hijo("rPr")).cloned();
     let Some(pp) = a.hijo_mut("pPr") else { return };
@@ -572,7 +572,7 @@ fn tomar_marca(a: &mut Elem, b: &Elem) {
         insertar(pp, m, ORDEN_P);
     }
 }
-/// Quita la envoltura de un cambio dejando o quitando lo que guarda.
+/// Removes the wrapper of a change, keeping or removing what it holds.
 fn resolver_envoltura(p: &mut Elem, id: u32, acepta: bool) {
     let Some(c) = p.camino(id) else { return };
     let Some((k, resto)) = c.split_last() else { return };
@@ -589,7 +589,7 @@ fn resolver_envoltura(p: &mut Elem, id: u32, acepta: bool) {
         x.hijos.remove(*k);
     }
 }
-/// Deja el formato nuevo, o vuelve al que había antes del cambio.
+/// Keeps the new format, or goes back to the one before the change.
 fn resolver_formato(e: &mut Elem, pr: &str, acepta: bool) {
     let cambio = format!("{pr}Change");
     let Some(x) = e.hijo_mut(pr) else { return };
@@ -601,7 +601,7 @@ fn resolver_formato(e: &mut Elem, pr: &str, acepta: bool) {
         x.quitar(&cambio);
         return;
     }
-    // Lo que no es formato (la marca de párrafo, la sección) se queda.
+    // What is not format (the paragraph mark, the section) stays.
     let mut quedan: Vec<Hijo> = x.hijos.iter().filter(|h| matches!(h, Hijo::E(y) if matches!(y.local(), "rPr" | "sectPr") && pr == "pPr")).cloned().collect();
     x.hijos = viejo.hijos;
     x.hijos.append(&mut quedan);
