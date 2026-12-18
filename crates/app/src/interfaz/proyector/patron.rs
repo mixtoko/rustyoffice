@@ -21,6 +21,10 @@ pub(in crate::interfaz) enum OpP {
     Mas(u8),
     /// Header and footer dialog.
     Pie,
+    /// The slide goes on by itself after so many seconds (0: only on click).
+    Avance(u8),
+    /// The timing of the slide in view, for all.
+    AvanceTodas,
     /// Every slide as a PNG file: asks for the first name.
     PngTodas,
     /// Emphasis or motion path from `ENFASIS`.
@@ -52,6 +56,8 @@ pub(super) fn opciones_enfasis(sin_efectos: bool) -> Vec<barra::Opcion> {
     }
     v
 }
+/// Seconds offered for slides that go on by themselves.
+const AVANCES: [u8; 6] = [2, 5, 10, 15, 30, 60];
 /// Background colours offered.
 const FONDOS: [(&str, u32); 10] = [
     ("Blanco", 0xFFFFFF),
@@ -274,6 +280,20 @@ impl App {
         }
         true
     }
+    /// The Transition menu's timings: on click, or by itself after some seconds.
+    pub(super) fn opciones_avance(&mut self) -> Vec<barra::Opcion> {
+        let actual = self.laminas().and_then(|v| {
+            let i = v.actual;
+            v.editor.as_mut()?.avance(i)
+        });
+        let marca = |si: bool| if si { "✓ " } else { "     " };
+        let mut v = vec![raya(), op(format!("{}{}", marca(actual.is_none()), crate::idioma::tr("Pasar al hacer clic")), "", Accion::Proyector(Op::Patron(OpP::Avance(0))))];
+        for s in AVANCES {
+            v.push(op(format!("{}{}", marca(actual == Some(s as u32 * 1000)), trf!("Pasar sola a los {} s", s)), "", Accion::Proyector(Op::Patron(OpP::Avance(s)))));
+        }
+        v.push(op("Este tiempo en todas", "", Accion::Proyector(Op::Patron(OpP::AvanceTodas))));
+        v
+    }
     /// Named orders of RustyImpress for `--guion` (`o:patron`, `o:fondo:1F3864`, `o:tema:2`…).
     /// `None` if the name is not one of them.
     pub fn orden_proyector(&mut self, s: &str) -> Option<Option<Orden2>> {
@@ -347,6 +367,18 @@ impl App {
                 self.menu_op(Op::Patron(OpP::MenuTema), v);
             }
             OpP::Pie => self.abrir_pie(),
+            OpP::Avance(s) => {
+                let ms = (s > 0).then_some(s as u32 * 1000);
+                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_avance(&[v.actual], ms));
+            }
+            OpP::AvanceTodas => {
+                self.en_laminas(|v, _| {
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    let ms = e.avance(v.actual);
+                    let n = e.num();
+                    e.poner_avance(&(0..n).collect::<Vec<_>>(), ms)
+                });
+            }
             OpP::PngTodas => {
                 let o = self.pedir_imagen(false);
                 if let Some(v) = self.laminas() {

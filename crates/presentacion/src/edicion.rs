@@ -375,6 +375,23 @@ impl Editor {
     pub fn efectos(&mut self, i: usize) -> crate::animacion::Pasos {
         self.xml(i).map(|x| crate::animacion::efectos(&x.0.raiz)).unwrap_or_default()
     }
+    /// Milliseconds after which slide `i` goes on by itself, if it does.
+    pub fn avance(&mut self, i: usize) -> Option<u32> {
+        self.xml(i).ok().and_then(|x| transicion::avance(&x.0.raiz.a_nodo()))
+    }
+    pub fn poner_avance(&mut self, diapos: &[usize], ms: Option<u32>) -> R<()> {
+        let n = self.num();
+        let v: Vec<usize> = diapos.iter().copied().filter(|i| *i < n).collect();
+        self.agrupar(|e| {
+            for i in v {
+                e.hacer(None, |e| {
+                    transicion::poner_avance(&mut e.tocar(i)?.0, ms);
+                    Ok(())
+                })?;
+            }
+            Ok(())
+        })
+    }
     pub fn transicion(&mut self, i: usize) -> Transicion {
         self.xml(i).map(|x| transicion::leer(&x.0.raiz.a_nodo())).unwrap_or_default()
     }

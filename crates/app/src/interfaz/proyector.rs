@@ -771,6 +771,7 @@ impl App {
                 });
                 let mut v: Vec<barra::Opcion> = TIPOS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{}", if actual == Some(*tp) { "✓ " } else { "     " }, crate::idioma::tr(n)), "", Accion::Proyector(Op::Transicion(k as u8)))).collect();
                 v.extend([raya(), op("Aplicar a todas", "", Accion::Proyector(Op::TransicionTodas))]);
+                v.extend(self.opciones_avance());
                 self.menu_op(o, v);
             }
             Op::Nueva(k) => {
