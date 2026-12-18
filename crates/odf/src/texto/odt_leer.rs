@@ -26,6 +26,8 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
         return Ok(l.doc);
     }
     let mut q = ooxml::Paquete::de_bytes(b.to_vec()).map_err(|e| e.to_string())?;
+    // El paquete da los nombres en minúsculas.
+    let macros = q.nombres().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
     let parte = |q: &mut ooxml::Paquete, n: &str| if q.existe(n) { q.parte(n).ok() } else { None };
     let bc = parte(&mut q, "content.xml").ok_or("Al documento le falta su contenido (content.xml).")?;
     let (bs, bm) = (parte(&mut q, "styles.xml"), parte(&mut q, "meta.xml"));
@@ -44,6 +46,9 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
     let mut l = Lector::nuevo(&contenido, &estilos, &meta, Some(q));
     l.tabs_absolutos = tabs_absolutos(&ajustes);
     l.leer_todo(&estilos)?;
+    if macros {
+        l.doc.avisar("Las macros no se ejecutan ni se conservan al guardar.");
+    }
     Ok(l.doc)
 }
 
