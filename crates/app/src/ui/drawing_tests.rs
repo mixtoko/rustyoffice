@@ -279,7 +279,7 @@ fn zoom_wheel_and_pages() {
 fn export_page_to_png_and_svg() {
     let mut b = drawing();
     draw_stroke(&mut b, 6, (100., 100.), (300., 200.));
-    let d = std::env::temp_dir().join(format!("oficina-dibujo-{}", std::process::id()));
+    let d = testdir::TempDir::new("drawing-export");
     std::fs::create_dir_all(&d).unwrap();
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::SaveAs { name, .. }) = b.app.drawing_op(OpD::Export(false)) else { panic!("pide dónde") };
@@ -357,7 +357,7 @@ fn save_odg_and_reopen_it() {
     b.app.drawing_op(OpD::Tool(DrawCmd::Shape(5, 1)));
     let (p, q) = (pant(&mut b, (300., 200.)), pant(&mut b, (400., 300.)));
     drag(&mut b, p, q, 3);
-    let d = std::env::temp_dir().join(format!("oficina-dibujo-odg-{}", std::process::id()));
+    let d = testdir::TempDir::new("drawing-odg");
     std::fs::create_dir_all(&d).unwrap();
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::SaveAs) else { panic!("pide dónde") };

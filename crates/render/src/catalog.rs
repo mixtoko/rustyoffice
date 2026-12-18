@@ -282,7 +282,8 @@ mod tests {
     }
     #[test]
     fn odd_folders() {
-        let d = std::env::temp_dir().join(format!("dibujo-catalogo-{}", std::process::id()));
+        let tmp = testdir::TempDir::new("font-catalog");
+        let d = tmp.to_path_buf();
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("a/b")).unwrap();
         std::fs::write(d.join("a/rota.ttf"), b"no soy una fuente").unwrap();

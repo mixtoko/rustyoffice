@@ -25,6 +25,15 @@ impl Default for Theme {
     }
 }
 
+/// Most bytes kept of a font name read from a file. Office takes 31 characters; a longer name
+/// is no font, and copied into every style it costs memory.
+pub const MAX_FONT_NAME: usize = 256;
+
+/// `n` cut to `MAX_FONT_NAME` bytes, at a character boundary.
+pub fn font_name(n: &str) -> &str {
+    &n[..n.floor_char_boundary(MAX_FONT_NAME)]
+}
+
 pub fn hex(s: &str) -> Option<Color> {
     let s = s.trim_start_matches('#');
     let s = if s.len() == 8 { s.get(2..)? } else { s };
@@ -51,7 +60,7 @@ impl Theme {
         for (label, d) in [("majorFont", &mut t.major), ("minorFont", &mut t.minor)] {
             if let Some(f) = n.find(label).and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")) {
                 if !f.is_empty() {
-                    *d = f.into();
+                    *d = font_name(f).into();
                 }
             }
         }
@@ -212,6 +221,15 @@ fn from_hsl(h: f64, s: f64, l: f64) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Found by the fuzzer: a theme font of a megabyte was copied into every style of the ODP
+    /// written from the presentation (320 MB for a 28 KB file).
+    #[test]
+    fn theme_font_names_are_cut() {
+        let x = format!("<a:theme><a:fontScheme><a:majorFont><a:latin typeface='{}'/></a:majorFont><a:minorFont><a:latin typeface='Carlito'/></a:minorFont></a:fontScheme></a:theme>", "ñ".repeat(500_000));
+        let t = Theme::read(&Node::read(x.as_bytes()).unwrap());
+        assert_eq!((t.major.len(), &*t.minor), (MAX_FONT_NAME, "Carlito"));
+        assert_eq!(font_name(&format!("a{}", "ñ".repeat(200))).len(), 255);
+    }
     #[test]
     fn tints() {
         assert_eq!(tint(0, 0.5), 0x808080);

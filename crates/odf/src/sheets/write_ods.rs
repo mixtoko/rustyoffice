@@ -1273,8 +1273,14 @@ impl Xlsx {
             if let Some(k) = d.breaks.0.range(f + 1..).next() {
                 end = end.min(*k);
             }
+            // Inside merged ranges the rows are alike (covered cells) until one of them ends; the
+            // row where one starts has its spanning cell.
+            for i in &e.comb {
+                end = end.min(d.merged[*i].2.saturating_add(1));
+            }
             let end = end.max(f + 1);
-            let single = !e.comb.is_empty() || d.comments.range((f, 0)..(f + 1, 0)).next().is_some() || d.breaks.0.contains(&f);
+            let starts = e.comb.iter().any(|i| d.merged[*i].0 == f);
+            let single = starts || d.comments.range((f, 0)..(f + 1, 0)).next().is_some() || d.breaks.0.contains(&f);
             let n = if single { 1 } else { end - f };
             let mut empty = vec![];
             self.row(t, e, f, n, None, false, &mut empty);
@@ -1485,7 +1491,8 @@ impl Xlsx {
                 if let Ok(v) = c.v.trim().parse::<f64>() {
                     let (class, _) = self.class(c.s);
                     match class {
-                        Class::Date if v >= 0. => {
+                        // Beyond 9999-12-31 Excel has no date: the number is kept.
+                        Class::Date if (0. ..MAX_DATE).contains(&v) => {
                             t.push_str(" office:value-type=\"date\" office:date-value=\"");
                             t.push_str(&iso_date(v, self.f1904));
                         }
@@ -2296,8 +2303,12 @@ fn odf_header_footer(s: &str) -> String {
     format!("<style:region-left>{}</style:region-left><style:region-center>{}</style:region-center><style:region-right>{}</style:region-right>", p(&regions[0]), p(&regions[1]), p(&regions[2]))
 }
 
+/// Excel serial number of the day after 9999-12-31, its last date.
+const MAX_DATE: f64 = 2_958_466.;
+
 /// Excel serial number to ODF ISO date.
 fn iso_date(v: f64, f1904: bool) -> String {
+    let v = v.clamp(0., MAX_DATE);
     let base = if f1904 { super::days(1904, 1, 1) } else { super::days(1899, 12, 30) };
     let d = v.floor();
     let (y, m, dd) = civil(base + d as i64);
@@ -2324,6 +2335,11 @@ mod tests {
     fn dates() {
         assert_eq!(iso_date(45366., false), "2024-03-15");
         assert_eq!(iso_date(45366.5, false), "2024-03-15T12:00:00");
+        // Found by the fuzzer: a huge number in a date cell overflowed.
+        assert_eq!(iso_date(2_958_465., false), "9999-12-31");
+        for v in [1e308, f64::INFINITY, f64::NAN, -1e308] {
+            iso_date(v, true);
+        }
         assert_eq!(duration(1.5), "PT36H00M00S");
         assert_eq!(duration(-0.25), "-PT06H00M00S");
     }

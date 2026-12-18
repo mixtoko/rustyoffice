@@ -60,7 +60,8 @@ fn create_now(p: &[Page], op: &Options) -> ParsedPdf {
 }
 /// Passes the PDF to a poppler or qpdf program, if installed.
 fn tool(name: &str, b: &[u8], args: &[&str]) -> Option<String> {
-    let d = std::env::temp_dir().join(format!("oficina-pdf-{}-{name}-{:p}.pdf", std::process::id(), b.as_ptr()));
+    let tmp = testdir::TempDir::new("pdf-tool");
+    let d = tmp.join(format!("{name}.pdf"));
     std::fs::write(&d, b).unwrap();
     let r = std::process::Command::new(name).args(args).arg(&d).args(if name == "pdftotext" { &["-"][..] } else { &[] }).env("LC_ALL", "C").output().ok();
     let _ = std::fs::remove_file(&d);

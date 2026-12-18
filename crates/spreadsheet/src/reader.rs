@@ -148,7 +148,8 @@ struct ReadState<'a> {
 
 impl ReadState<'_> {
     fn cells(&self, l: &mut Reader<&mut dyn std::io::Read>, h: &mut Sheet, heights: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>) -> Result<(), Error> {
-        let mut in_order = true;
+        // A second `sheetData` (only in a broken file) adds rows after the first one's.
+        let mut in_order = h.rows.is_empty();
         let r = self.unsorted_cells(l, h, heights, autos, &mut in_order);
         // Also on error: what was read until then is shown.
         if !in_order {
@@ -169,7 +170,7 @@ impl ReadState<'_> {
                 Ev::Open if l.name() == b"row" => {
                     let n = match l.attr_num::<u32>("r") {
                         Some(r) if r >= 1 => r - 1,
-                        _ => f.map_or(0, |f| f + 1),
+                        _ => f.map_or(0, |f| f.saturating_add(1)),
                     };
                     if f.is_some_and(|a| n <= a) {
                         *in_order = false;
@@ -932,7 +933,8 @@ mod tests {
     fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!("oficina-hoja-{}-{}.xlsx", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let tmp = testdir::TempDir::new("xlsx-reader");
+        let p = tmp.join(format!("{}.xlsx", N.fetch_add(1, Ordering::Relaxed)));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
         let t = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         let mut put = |n: &str, s: &str| {
@@ -973,6 +975,36 @@ mod tests {
         let l = workbook("<sheetData><row r='3'><c r='B3'><v>3</v></c><c r='A3'><v>1</v></c></row><row r='1'><c r='A1'><v>9</v></c></row></sheetData>", &[], "");
         let h = &l.sheets[0];
         assert_eq!((l.visible(h, 0, 0), l.visible(h, 2, 0), l.visible(h, 2, 1)), ("9".into(), "1".into(), "3".into()));
+    }
+    /// Found by the fuzzer: a worksheet with two `sheetData` elements left its rows out of
+    /// order (each one was in order by itself), and a lookup over them then took cells from
+    /// outside its range and overflowed.
+    #[test]
+    fn two_sheet_data_elements() {
+        let data = "<sheetData><row r='1'><c r='A1'><v>1</v></c><c r='B1'><v>10</v></c></row><row r='2'><c r='A2'><v>2</v></c><c r='B2'><v>20</v></c></row><row r='3'><c r='A3'><f>VLOOKUP(2,A1:B2,2,FALSE)</f></c></row></sheetData>";
+        let t = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+        for (n, s) in [
+            ("_rels/.rels", format!("<Relationships><Relationship Id='a' Type='{t}/officeDocument' Target='/xl/workbook.xml'/></Relationships>")),
+            ("xl/_rels/workbook.xml.rels", format!("<Relationships><Relationship Id='h' Type='{t}/worksheet' Target='worksheets/h.xml'/></Relationships>")),
+            ("xl/workbook.xml", "<workbook><sheets><sheet name='Uno' r:id='h'/></sheets></workbook>".into()),
+            ("xl/worksheets/h.xml", format!("<worksheet>{data}{data}</worksheet>")),
+        ] {
+            z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+            z.write_all(s.as_bytes()).unwrap();
+        }
+        let mut q = Package::from_bytes(z.finish().unwrap().into_inner()).unwrap();
+        let l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let h = &l.sheets[0];
+        assert!(h.rows.windows(2).all(|w| w[0].num < w[1].num));
+        assert_eq!((h.num_cells(), l.visible(h, 2, 0)), (5, "20".into()));
+    }
+    /// Found by the fuzzer: rows without number after the last possible one overflowed.
+    #[test]
+    fn rows_after_the_last_number() {
+        let l = workbook("<sheetData><row r='1'><c><v>1</v></c></row><row r='4294967295'><c><v>2</v></c></row><row><c><v>3</v></c></row><row><c><v>4</v></c></row></sheetData>", &[], "");
+        let h = &l.sheets[0];
+        assert_eq!((h.num_cells(), l.visible(h, 0, 0)), (1, "1".into()));
     }
     #[test]
     fn truncated_and_unordered() {

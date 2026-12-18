@@ -19,7 +19,8 @@ search.workspace=true
 # Password-protected files (RustCrypto, pure Rust).
 encryption.workspace=true
 winit={version="0.30",default-features=false,features=["rwh_06"]}
-softbuffer="0.4"
+# Without its DRM/KMS backend: winit windows never use it.
+softbuffer={version="0.4",default-features=false,features=["x11","x11-dlopen","wayland","wayland-dlopen"]}
 rfd={version="0.18",default-features=false}
 image={version="0.25",default-features=false,features=["png"]}
 libc="0.2"
@@ -53,6 +54,7 @@ accesskit_winit={version="0.34",default-features=false,features=["rwh_06"]}
 [dev-dependencies]
 # Reads the trees back in the tests, the way the adapters do.
 accesskit_consumer="0.39"
+testdir.workspace=true
 [[bin]]
 name="rustyoffice"
 path="src/main.rs"

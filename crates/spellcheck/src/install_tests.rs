@@ -8,7 +8,8 @@ use std::sync::atomic::AtomicBool;
 
 /// A temporary folder of its own for each test.
 fn folder(n: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-dicc-{n}-{}", std::process::id()));
+    // Removed when the test process exits.
+    let d = testdir::shared().join(format!("dictionaries-{n}"));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

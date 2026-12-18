@@ -68,8 +68,10 @@ fn change(p: &Path, f: impl FnOnce(&mut Vec<Recent>)) -> std::io::Result<()> {
     let dir = p.parent().ok_or(std::io::ErrorKind::NotFound)?;
     std::fs::create_dir_all(dir)?;
     let c = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(".lock"))?;
-    // Without waiting forever: if someone else holds it, carry on without it.
-    for _ in 0..50 {
+    // Without waiting forever: if someone else holds it, carry on without it. Tests wait
+    // longer: eight writers syncing to a busy disk can take more than half a second.
+    const TRIES: u32 = if cfg!(test) { 1000 } else { 50 };
+    for _ in 0..TRIES {
         // flock(LOCK_EX | LOCK_NB) on Unix, LockFileEx on Windows.
         if c.try_lock().is_ok() {
             break;
@@ -160,7 +162,7 @@ mod tests {
         if cfg!(windows) { PathBuf::from(format!("C:{s}")) } else { s.into() }
     }
     fn temporal(n: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("oficina-recientes-{n}-{}", std::process::id()));
+        let d = testdir::shared_file(&format!("recent-{n}"));
         let _ = std::fs::remove_dir_all(&d);
         d.join("oficina/recientes")
     }
