@@ -26,16 +26,20 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
         return Ok(l.doc);
     }
     let mut q = ooxml::Paquete::de_bytes(b.to_vec()).map_err(|e| e.to_string())?;
-    let parte = |q: &mut ooxml::Paquete, n: &str| -> Result<Option<E>, String> {
-        if !q.existe(n) {
-            return Ok(None);
-        }
-        let b = q.parte(n).map_err(|e| e.to_string())?;
-        dom::leer(&b).map(Some)
-    };
-    let contenido = parte(&mut q, "content.xml")?.ok_or("Al documento le falta su contenido (content.xml).")?;
-    let estilos = parte(&mut q, "styles.xml").ok().flatten().unwrap_or_default();
-    let meta = parte(&mut q, "meta.xml").ok().flatten().unwrap_or_default();
+    let parte = |q: &mut ooxml::Paquete, n: &str| if q.existe(n) { q.parte(n).ok() } else { None };
+    let bc = parte(&mut q, "content.xml").ok_or("Al documento le falta su contenido (content.xml).")?;
+    let (bs, bm) = (parte(&mut q, "styles.xml"), parte(&mut q, "meta.xml"));
+    // Los estilos se analizan a la vez que el contenido: abrir es lo que más se nota.
+    let (contenido, estilos, meta) = std::thread::scope(|h| {
+        let otros = h.spawn(|| {
+            let leer = |b: Option<Vec<u8>>| b.and_then(|b| dom::leer(&b).ok()).unwrap_or_default();
+            (leer(bs), leer(bm))
+        });
+        let c = dom::leer(&bc);
+        let (s, m) = otros.join().unwrap_or_default();
+        (c, s, m)
+    });
+    let contenido = contenido?;
     let ajustes = if q.existe("settings.xml") { q.parte("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Lector::nuevo(&contenido, &estilos, &meta, Some(q));
     l.tabs_absolutos = tabs_absolutos(&ajustes);

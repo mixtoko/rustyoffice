@@ -213,7 +213,7 @@ impl App {
             Ok(true) => {
                 p.sello = sello(&ruta);
                 p.nota = Some(match crate::formatos::avisar_una_vez(&ruta, &perdidas) {
-                    Some(a) => format!("Guardado. En este formato no se guarda todo: {a}"),
+                    Some(a) => format!("Guardado, aunque puede faltar algo: {a}"),
                     None => "Guardado".into(),
                 });
                 p.ruta = ruta;
