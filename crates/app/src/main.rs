@@ -42,6 +42,21 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 
+/// Prints to stdout, ignoring a closed pipe (`rustyoffice --help | head -2` must not panic).
+macro_rules! say {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout().lock(), $($t)*);
+    }};
+}
+/// Like `say!` without the newline.
+macro_rules! say_raw {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = write!(std::io::stdout().lock(), $($t)*);
+    }};
+}
+
 /// x, y, width and height in logical pixels.
 pub type Rect = [f32; 4];
 pub fn inside(c: Rect, x: f32, y: f32) -> bool {
@@ -336,10 +351,10 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
         lat.push(t.elapsed());
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
         let max = lat.iter().copied().max().unwrap_or_default();
-        println!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
+        say!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
         // Every step, to find the slow one.
         if std::env::var_os("RUSTYOFFICE_SCRIPT_STEPS").or_else(|| std::env::var_os("GUION_PASOS")).is_some() {
-            println!("each step (ms): {}", lat.iter().map(|d| format!("{:.2}", ms(*d))).collect::<Vec<_>>().join(" "));
+            say!("each step (ms): {}", lat.iter().map(|d| format!("{:.2}", ms(*d))).collect::<Vec<_>>().join(" "));
         }
     }
 }
@@ -409,7 +424,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         }
         let mut px = vec![0u32; w * h];
         l.paint(&mut px, w, h, e);
-        println!("lanzador listo en {:.1?}", t.elapsed());
+        say!("lanzador listo en {:.1?}", t.elapsed());
         if let Some(g) = op("--script") {
             script(&mut l, g, &mut |l| l.paint(&mut px, w, h, e));
         }
@@ -436,7 +451,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     let read = begin.elapsed();
     let mut px = vec![0u32; w * h];
     app.paint(&mut px, w, h, e);
-    println!("read {read:.1?}, first draw {:.1?}", begin.elapsed() - read);
+    say!("read {read:.1?}, first draw {:.1?}", begin.elapsed() - read);
     app.prepare(num("--sheet").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--scroll").unwrap_or(0.) as f64, op("--find"));
     while app.is_loading() {
         let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
@@ -477,15 +492,15 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     let t = std::time::Instant::now() - t1;
     app.paint(&mut px, w, h, e);
-    println!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
+    say!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
     if let Some(s) = app.spelling_report() {
-        println!("ortografía: {s}");
+        say!("ortografía: {s}");
     }
     if let Some(p) = app.tabs.first() {
         match &p.view {
-            ui::View::Error(e) => println!("error: {e}"),
-            ui::View::Foreign(_) => println!("sin vista propia"),
-            _ => p.warnings.iter().for_each(|a| println!("aviso: {a}")),
+            ui::View::Error(e) => say!("error: {e}"),
+            ui::View::Foreign(_) => say!("sin vista propia"),
+            _ => p.warnings.iter().for_each(|a| say!("aviso: {a}")),
         }
     }
     save_png(&px, w, h, output)
@@ -576,23 +591,23 @@ fn main() {
     let text: Vec<String> = a.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     let r = match text.first().map(String::as_str) {
         Some("--help" | "-h") => {
-            println!("{}", help());
+            say!("{}", help());
             Ok(())
         }
         Some("--version" | "-V") => {
-            println!("RustyOffice {}", support::VERSION);
+            say!("RustyOffice {}", support::VERSION);
             Ok(())
         }
         Some("--screenshot") => screenshot(&text[1..]),
         Some("--pdf") => to_pdf(&text[1..]),
         Some("--components") => {
-            component::ALL.iter().for_each(|c| println!("{}", c.id()));
+            component::ALL.iter().for_each(|c| say!("{}", c.id()));
             Ok(())
         }
         Some("--package") => package::generate(&text[1..]),
         Some("--desktop-entry") => match (text.get(1).and_then(|c| Component::from_id(c)), text.get(2)) {
             (Some(c), Some(p)) => {
-                print!("{}", component::desktop_entry(c, p));
+                say_raw!("{}", component::desktop_entry(c, p));
                 Ok(())
             }
             _ => Err(help().into()),
