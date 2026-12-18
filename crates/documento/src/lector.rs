@@ -156,36 +156,12 @@ impl Lec<'_> {
     }
 
     fn ecuacion(&mut self, n: &Nodo, prop: &Arc<PropC>, v: &mut Vec<Trozo>) {
-        self.avisar("ecuaciones mostradas como texto simple");
-        fn texto(n: &Nodo, o: &mut String) {
-            match &*n.nombre {
-                "t" => o.push_str(&n.texto),
-                "f" => {
-                    o.push('(');
-                    n.hijo("num").iter().for_each(|x| texto(x, o));
-                    o.push_str(")/(");
-                    n.hijo("den").iter().for_each(|x| texto(x, o));
-                    o.push(')');
-                }
-                "sup" => {
-                    o.push('^');
-                    n.hijos.iter().for_each(|x| texto(x, o));
-                }
-                "sub" => {
-                    o.push('_');
-                    n.hijos.iter().for_each(|x| texto(x, o));
-                }
-                "rad" => {
-                    o.push_str("√(");
-                    n.hijo("e").iter().for_each(|x| texto(x, o));
-                    o.push(')');
-                }
-                _ => n.hijos.iter().for_each(|x| texto(x, o)),
+        for (i, (e, id)) in crate::formulas::leer(n).into_iter().enumerate() {
+            if i > 0 {
+                self.pon(v, prop, Cont::SaltoLinea, 0, false);
             }
+            self.pon(v, prop, Cont::Ecuacion(Arc::new(e)), id, false);
         }
-        let mut s = String::new();
-        texto(n, &mut s);
-        self.pon(v, prop, Cont::Texto(s), 0, false);
     }
 
     /// Añade contenido y apunta de qué elemento sale.
@@ -246,6 +222,7 @@ impl Lec<'_> {
         });
         let mut trozos = vec![];
         self.contenido(n, &base, None, &mut trozos);
+        crate::formulas::ajustar(n, &mut p, &trozos);
         // Un campo que no se cierra ocultaría el resto del documento.
         if let Some(i) = self.campos.iter().position(|k| !k.resultado || k.tipo != TipoCampo::Otro) {
             let k = self.campos.drain(i..).next();

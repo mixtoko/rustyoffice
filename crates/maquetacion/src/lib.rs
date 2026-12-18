@@ -1,4 +1,5 @@
 //! Reparte un documento de Word en páginas. Medidas en puntos.
+mod formula;
 mod paginas;
 mod parrafo;
 mod tabla;
