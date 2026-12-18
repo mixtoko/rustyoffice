@@ -778,6 +778,10 @@ impl App {
                 let mut vistos = std::collections::HashSet::new();
                 self.pestanas[i].avisos = a.into_iter().filter(|x| vistos.insert(x.clone())).collect();
                 self.pestanas[i].leyendo = false;
+                let p = &mut self.pestanas[i];
+                if let (Vista::Hoja(v), None) = (&mut p.vista, &p.editor) {
+                    v.preparar_grafo = true;
+                }
                 crate::recientes::apuntar(&self.pestanas[i].ruta);
                 if self.busca.is_some() && i == self.actual {
                     self.rebuscar();

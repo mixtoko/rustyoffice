@@ -365,7 +365,8 @@ pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
     if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let (f, c) = crate::referencia(&format!("{}{d}", &r[..n]))?;
+    // `referencia` skips the `$` itself.
+    let (f, c) = crate::referencia(r)?;
     Some((c, cf, f, ff))
 }
 

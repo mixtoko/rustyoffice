@@ -345,7 +345,12 @@ impl App {
                 }
                 let csv = clase(&p.ruta) == Clase::Csv;
                 match b.map_err(|e| e.to_string()).and_then(|b| Editor::nuevo(b, csv).map_err(|e| e.to_string())) {
-                    Ok(e) => p.editor = Some(e),
+                    Ok(mut e) => {
+                        if let Vista::Hoja(v) = &mut p.vista {
+                            e.recibir_grafo(v.grafo.take());
+                        }
+                        p.editor = Some(e)
+                    }
                     Err(e) => {
                         p.nota = Some(trf!("No se puede editar: {}", e));
                         return false;
