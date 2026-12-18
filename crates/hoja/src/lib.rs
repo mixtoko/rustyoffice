@@ -4,6 +4,7 @@ pub mod condicional;
 pub mod reglas;
 pub mod minigraficos;
 pub mod validacion;
+pub mod editar_grafico;
 pub mod csv;
 pub mod entrada;
 pub mod estilos;

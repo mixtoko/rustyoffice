@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 mod condicional;
 mod formato;
+mod grafico;
 mod validacion;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -34,6 +35,7 @@ pub(super) enum Abre {
     Condicional,
     NuevaCondicional,
     Validacion,
+    Grafico,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -49,7 +51,6 @@ pub(super) enum Control {
     Boton { id: u8, texto: String },
     Pestanas { id: u8, opciones: Vec<&'static str>, elegida: usize },
     Muestra(Box<Muestra>),
-    Hueco(f32),
     /// Filas dentro de una columna de ese ancho, al lado de lo demás.
     Columna(f32, Vec<Vec<Control>>),
 }
@@ -169,9 +170,6 @@ impl Dialogo {
         self.que = q;
         r
     }
-    pub fn numero(&self, id: u8) -> Option<f64> {
-        numero(self.texto(id))
-    }
     pub fn texto(&self, id: u8) -> &str {
         self.campos.get(&id).map_or("", |c| c.texto.as_str())
     }
@@ -252,6 +250,7 @@ impl App {
                 Abre::Condicional => self.abrir_condicional(false),
                 Abre::NuevaCondicional => self.abrir_condicional(true),
                 Abre::Validacion => self.abrir_validacion(),
+                Abre::Grafico => self.abrir_grafico(),
             }
             return;
         }
@@ -386,7 +385,6 @@ impl App {
         match c {
             Control::Lista { filas, .. } => *filas as f32 * 22. + 4.,
             Control::Muestra(m) => m.alto,
-            Control::Hueco(_) => 0.,
             Control::Tenue(_) => 20.,
             Control::Pestanas { .. } => 30.,
             Control::Columna(_, v) => v.iter().map(Self::alto_fila).sum::<f32>() - 8.,
@@ -473,7 +471,6 @@ impl App {
                 self.recortado(o, &s, xx, yy + 10., (x + w - xx - 16.).max(10.), 13., t.tenue);
                 0.
             }
-            Control::Hueco(a) => a,
             Control::Columna(a, v) => {
                 self.filas_dialogo(o, d, v, xx, yy, [x, w], t);
                 a
