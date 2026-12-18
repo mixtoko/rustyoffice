@@ -184,3 +184,26 @@ fn rotulos_del_documento() {
     assert_eq!(con(EnUs, || crate::rotulos::de("Máx.", "Ventas")), "Max of Ventas");
     assert_eq!(crate::rotulos::de("Máx.", "Ventas"), "Máx de Ventas");
 }
+
+#[test]
+fn csv_y_moneda_en_cada_configuracion() {
+    use crate::csv::{detectar, entrada, TipoColumna};
+    // English CSV: commas between fields, points in numbers; European ones keep commas.
+    con(EnUs, || {
+        assert!(detectar(b"a,b\n1.5,2\n").0.punto);
+        assert!(!detectar(b"a;b\n1,5;2\n").0.punto);
+        assert_eq!((entrada("1,234.5", TipoColumna::Estandar, true), entrada("1.234,5", TipoColumna::Estandar, false)), ("1234.5".into(), "1234.5".into()));
+        assert_eq!(entrada("31.12.2026", TipoColumna::Fecha(0), false), "12/31/2026");
+        assert_eq!(crate::csv::separador_local(), b',');
+    });
+    assert!(!detectar(b"a,b\n1.5,2\n").0.punto);
+    assert_eq!((entrada("1,234.5", TipoColumna::Estandar, true), entrada("31.12.2026", TipoColumna::Fecha(0), false)), ("1234,5".into(), "31/12/2026".into()));
+    // DOLLAR writes the locale's currency.
+    let dolar = |t: &str| {
+        let (mut l, mut e) = abrir(&crate::nuevo::plantilla("").escribir().unwrap());
+        pon(&mut e, &mut l, &[("A1", t)]);
+        ve(&l, "A1")
+    };
+    assert_eq!(con(EnUs, || dolar("=DOLLAR(-1234.567)")), "($1,234.57)");
+    assert_eq!(dolar("=MONEDA(-1234,567)"), "-1.234,57 €");
+}
