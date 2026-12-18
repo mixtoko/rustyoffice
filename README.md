@@ -11,7 +11,7 @@
 |---|---|---|
 | **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx` |
 | **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv` |
-| **RustyImpress** | presentations | `.pptx`, `.ppsx`, `.potx` (view and present) |
+| **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyOffice** | launcher | new document, open, recent files |
 
 Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. Password-protected files do not open yet. OpenDocument (`.odt`, `.ods`, `.odp`) support is being built; whatever cannot be translated opens through LibreOffice, if it is installed.
@@ -30,11 +30,11 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 ## What works today
 - **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting (paragraph dialog with indents, spacing, borders and shading), lists, tables, images, page, column and section breaks, page setup, headers and footers edited in place (double-click) with page number, page count and date fields. Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comments in the margin (add, reply, edit, resolve, delete), footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters, word count in the status bar, find and replace with match case and whole words, paste with formatting from other applications (HTML) and copy as HTML, and Save As plain text or HTML.
 - **RustyCalc:** 149 functions with recalculation, number formats, conditional formatting, charts (create, move, resize), images, comments, filters, sorting, fill, merge, freeze panes, rows, columns and sheets, page setup.
-- **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images; full-screen presentation with speaker notes.
+- **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images. Editing with a thumbnail panel (new slide from a master layout, duplicate, delete, hide, reorder by dragging), shapes (select, move, resize, copy and paste between slides, front and back, fill and outline), in-place text with formatting, bullets and levels, text boxes, images, basic shapes and tables, speaker notes, undo and redo, and new presentations from a built-in 16:9 template. Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) and appear and fade entrance animations in click order. Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, F5 presents.
 - Everything exports to PDF with searchable text, and prints through your PDF viewer.
 
 ## In progress
-Editing presentations, OpenDocument and legacy formats, spell checking, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
+Equations, pivot tables, mail merge, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
 
 ## Install (Linux, from source)
 You need a recent stable Rust toolchain.
