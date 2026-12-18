@@ -3,7 +3,7 @@
 # architecture: the portable .zip unpacked and run, then the Inno Setup installer run
 # silently for the current user, the installed program, its Start menu shortcuts and its
 # "Open with" registry entries checked, and the silent uninstaller run.
-# Usage: herramientas/paquetes/windows-test.sh VERSION ARCH DIST_DIR SAMPLES_DIR
+# Usage: tools/packaging/windows-test.sh VERSION ARCH DIST_DIR SAMPLES_DIR
 #   ARCH: x64 or arm64. EXPECT_VERSION is passed on to smoke.sh.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,7 +34,7 @@ for n in RustyOffice RustyWriter RustyCalc RustyImpress RustyDraw; do
 done
 echo "ok 5 Start menu shortcuts"
 native reg query 'HKCU\Software\Classes\.docx\OpenWithProgids' /v RustyOffice.rustywriter >/dev/null || fail ".docx does not offer RustyWriter in Open with"
-grep -q 'rustyoffice.exe" --componente rustycalc "%1"' <<<"$(native reg query 'HKCU\Software\Classes\RustyOffice.rustycalc\shell\open\command' /ve)" \
+grep -q 'rustyoffice.exe" --component rustycalc "%1"' <<<"$(native reg query 'HKCU\Software\Classes\RustyOffice.rustycalc\shell\open\command' /ve)" \
   || fail "RustyCalc's open command is wrong"
 # Never the default: the extension's own default value is left alone.
 ! grep -q RustyOffice <<<"$(native reg query 'HKCU\Software\Classes\.xlsx' /ve 2>/dev/null || true)" || fail "the installer made itself the default for .xlsx"

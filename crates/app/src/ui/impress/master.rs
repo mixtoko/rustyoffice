@@ -294,7 +294,7 @@ impl App {
         v.push(op("Este tiempo en todas", "", Action::Impress(Op::Master(OpP::AdvanceAll))));
         v
     }
-    /// Named orders of RustyImpress for `--guion` (`o:master`, `o:background:1F3864`, `o:theme:2`…).
+    /// Named orders of RustyImpress for `--script` (`o:master`, `o:background:1F3864`, `o:theme:2`…).
     /// `None` if the name is not one of them.
     pub fn impress_cmd(&mut self, s: &str) -> Option<Option<WindowCommand>> {
         let (k, arg) = s.trim().split_once(':').unwrap_or((s.trim(), ""));

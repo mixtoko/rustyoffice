@@ -12,14 +12,25 @@ pub struct Personal {
 }
 
 impl Personal {
-    /// `$XDG_CONFIG_HOME/rustyoffice/diccionario.txt` or `~/.config/rustyoffice/diccionario.txt`.
-    /// On Windows, `%APPDATA%\rustyoffice\diccionario.txt`.
+    /// `$XDG_CONFIG_HOME/rustyoffice/dictionary.txt` or `~/.config/rustyoffice/dictionary.txt`.
+    /// On Windows, `%APPDATA%\rustyoffice\dictionary.txt`. The first time, the file with the
+    /// old name (`diccionario.txt`) is renamed.
     pub fn default_path() -> Option<PathBuf> {
-        if cfg!(windows) {
-            return std::env::var_os("APPDATA").map(PathBuf::from).filter(|p| p.is_absolute()).map(|d| d.join("rustyoffice").join("diccionario.txt"));
+        let d = if cfg!(windows) {
+            std::env::var_os("APPDATA").map(PathBuf::from).filter(|p| p.is_absolute())
+        } else {
+            let d = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+            d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        }?
+        .join("rustyoffice");
+        let p = d.join("dictionary.txt");
+        if std::fs::symlink_metadata(&p).is_err() {
+            let old = d.join("diccionario.txt");
+            if std::fs::symlink_metadata(&old).is_ok() {
+                let _ = std::fs::rename(&old, &p);
+            }
         }
-        let d = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-        d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))).map(|d| d.join("rustyoffice/diccionario.txt"))
+        Some(p)
     }
     pub fn load(path: Option<PathBuf>) -> Personal {
         let words = path.as_ref().map(|r| read(r)).unwrap_or_default();

@@ -1,9 +1,9 @@
 #!/bin/bash
 # Builds a Flatpak bundle (.flatpak) from the portable .tar.gz with flatpak-builder,
-# inside the official Fedora container, using the manifest that manifiestos.sh writes
+# inside the official Fedora container, using the manifest that manifests.sh writes
 # (runtime org.freedesktop.Platform from Flathub). With SAMPLES_DIR, it then installs the
 # bundle in the same container and runs the smoke test through `flatpak run`.
-# Usage: herramientas/paquetes/flatpak.sh VERSION ARCH DIST_DIR OUT_DIR [SAMPLES_DIR]
+# Usage: tools/packaging/flatpak.sh VERSION ARCH DIST_DIR OUT_DIR [SAMPLES_DIR]
 #   (needs Docker; the container runs privileged because flatpak-builder sandboxes the
 #   build with bubblewrap). ARCH must be this machine's: x86_64 or aarch64.
 set -euo pipefail
@@ -13,7 +13,7 @@ SAMPLES=${5:+$(realpath "$5")}
 [ "$(uname -m)" = "$ARCH" ] || { echo "flatpak.sh builds for this machine only ($(uname -m)), not $ARCH" >&2; exit 1; }
 mkdir -p "$OUT"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-herramientas/paquetes/manifiestos.sh "$V" "$D" "$T/m" --local >/dev/null
+tools/packaging/manifests.sh "$V" "$D" "$T/m" --local >/dev/null
 M=$T/m/flatpak
 cp "$D/rustyoffice-$V-linux-$ARCH.tar.gz" "$M/"
 cat "$M/io.github.mixtoko.rustyoffice.yml"
@@ -43,7 +43,7 @@ n=$(ls /var/lib/flatpak/exports/share/applications/ | grep -c "^$APP.*\.desktop$
 ls /var/lib/flatpak/exports/share/icons/hicolor/scalable/apps/
 # The sandbox sees the home directory (--filesystem=home), so the documents go there.
 cp -r /samples "$HOME/samples"
-/src/herramientas/paquetes/smoke.sh "$HOME/samples" "$HOME/smoke" flatpak run --command=rustyoffice "$APP"
+/src/tools/packaging/smoke.sh "$HOME/samples" "$HOME/smoke" flatpak run --command=rustyoffice "$APP"
 flatpak uninstall -y --noninteractive "$APP"
 echo "::endgroup::"
 echo "FLATPAK TEST OK"

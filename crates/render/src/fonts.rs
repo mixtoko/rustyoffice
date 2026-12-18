@@ -144,7 +144,7 @@ struct Fast {
     before: [[f32; NR]; NR],
 }
 
-/// Built by `tools/simbolos.py`.
+/// Built by `tools/symbols.py`.
 const SYMBOLS: &[u8] = bundled!("Symbols.ttf");
 
 /// Whether the bundled symbol font draws `c`.

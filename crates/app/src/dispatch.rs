@@ -54,11 +54,11 @@ fn launch(c: Component, files: &[PathBuf]) -> Result<(), String> {
     // The same program, even if it was called through a link.
     let exe = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| Component::Office.id().into());
     let mut h = Command::new(exe)
-        .arg("--componente")
+        .arg("--component")
         .arg(c.id())
         .args(files.iter().map(|a| match a.to_str() {
-            Some(NEW_DOC) => "--nuevo".into(),
-            Some(TEMPLATES) => "--plantillas".into(),
+            Some(NEW_DOC) => "--new".into(),
+            Some(TEMPLATES) => "--templates".into(),
             _ => a.as_os_str().to_owned(),
         }))
         .stdin(Stdio::null())
