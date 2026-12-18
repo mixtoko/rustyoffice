@@ -1,8 +1,14 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
+// On Windows it is a window program: no console opens with it.
+#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+#[macro_use]
+mod idioma;
 mod activar;
 mod ajustes;
 mod apoyo;
+#[cfg(all(unix, not(target_os = "macos")))]
 mod arrastre;
+#[cfg(all(unix, not(target_os = "macos")))]
 mod portapapeles;
 mod campo;
 mod componente;
@@ -11,7 +17,9 @@ mod instancia;
 mod interfaz;
 mod lanzador;
 mod libreoffice;
+mod paquete;
 mod plantillas;
+mod plataforma;
 mod recientes;
 mod recuperacion;
 mod reparto;
@@ -86,8 +94,7 @@ pub const OSCURO: Tema = Tema {
 pub static EN_ESCRITORIO: AtomicBool = AtomicBool::new(false);
 
 fn ajuste_tema() -> Option<PathBuf> {
-    let d = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))).map(|d| componente::carpeta(&d).join("tema"))
+    plataforma::base_config().map(|d| componente::carpeta(&d).join("tema"))
 }
 fn guardar_tema(oscuro: bool) {
     if let Some(p) = ajuste_tema() {
@@ -109,25 +116,18 @@ fn tema_guardado() -> Option<bool> {
 }
 /// Pregunta al escritorio si prefiere el tema oscuro.
 fn tema_del_sistema() -> Option<bool> {
-    let s = std::process::Command::new("busctl")
-        .args(["--user", "--timeout=2", "call", "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"])
-        .args(["org.freedesktop.portal.Settings", "Read", "ss", "org.freedesktop.appearance", "color-scheme"])
-        .stdin(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .output()
-        .ok()?;
-    let t = String::from_utf8_lossy(&s.stdout);
-    Some(t.split_whitespace().last()? == "1")
+    plataforma::tema_oscuro()
 }
 
 const AYUDA: &str = "Uso: rustyoffice [archivo...]
-       rustywriter | rustycalc | rustyimpress [--nuevo] [archivo...]
+       rustywriter | rustycalc | rustyimpress | rustydraw [--nuevo] [archivo...]
 Sin archivos, rustyoffice abre el lanzador; con archivos, lleva cada uno a
-su componente: RustyWriter (textos), RustyCalc (hojas de cálculo) o
-RustyImpress (presentaciones). Los tres son este mismo programa.
+su componente: RustyWriter (textos), RustyCalc (hojas de cálculo),
+RustyImpress (presentaciones) o RustyDraw (dibujos). Todos son este mismo
+programa.
 
   --componente C
-            rustywriter, rustycalc, rustyimpress o rustyoffice, en vez del
+            rustywriter, rustycalc, rustyimpress, rustydraw o rustyoffice, en vez del
             nombre del programa
   --nuevo   empieza con un documento en blanco
   --plantillas
@@ -136,7 +136,7 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
             [--guion PASOS] [--aviso]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
-            +xlsx, +docx o +pptx, uno nuevo, o - para ninguno; con --componente
+            +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --componente
             rustyoffice, el lanzador; --aviso enseña el aviso de donativos
             del arranque)
   --pdf ARCHIVO SALIDA.pdf
@@ -145,6 +145,8 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
             escribe el .desktop del componente (lo usa instalar.sh)
   --componentes
             lista los componentes (lo usa instalar.sh)
+  --paquete plist|inno|metainfo [VERSIÓN]
+            datos para los paquetes de macOS, Windows y Linux
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
@@ -331,6 +333,7 @@ fn captura(a: &[String]) -> Result<(), String> {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
         "+pptx" => app.nueva_presentacion(),
+        "+odg" => app.nuevo_dibujo(),
         "-" => {}
         _ => app.abrir(archivo.into()),
     }
@@ -471,11 +474,11 @@ fn escuchar(p: instancia::Papel, em: Emisor) {
 
 fn main() {
     let inicio = std::time::Instant::now();
-    // SAFETY: todavía no hay otros hilos. Pocas arenas: menos memoria retenida.
-    unsafe { libc::mallopt(libc::M_ARENA_MAX, 2) };
+    plataforma::al_empezar();
+    let _ = presentacion::TRADUCIR.set(idioma::tr);
     let mut a = std::env::args_os();
-    let programa = a.next().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
-    let a: Vec<OsString> = a.collect();
+    let programa = a.next().map(|s| plataforma::nombre_programa(&s)).unwrap_or_default();
+    let a: Vec<OsString> = a.filter(|s| !plataforma::ajeno(s)).collect();
     let texto: Vec<String> = a.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     let r = match texto.first().map(String::as_str) {
         Some("--ayuda" | "--help" | "-h") => {
@@ -488,6 +491,7 @@ fn main() {
             componente::TODOS.iter().for_each(|c| println!("{}", c.id()));
             Ok(())
         }
+        Some("--paquete") => paquete::generar(&texto[1..]),
         Some("--escritorio") => match (texto.get(1).and_then(|c| Componente::de_id(c)), texto.get(2)) {
             (Some(c), Some(p)) => {
                 print!("{}", componente::escritorio(c, p));
@@ -497,6 +501,7 @@ fn main() {
         },
         _ => abrir(&programa, a, inicio),
     };
+    plataforma::al_salir();
     if let Err(e) = r {
         eprintln!("{}: {e}", Componente::Oficina.id());
         std::process::exit(1);

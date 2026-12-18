@@ -13,6 +13,9 @@ use ooxml::{resolver, Paquete, Relacion, Relaciones};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+mod trazo;
+pub use trazo::{Union, GUIONES, PUNTAS};
+
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {
     e.to_string()
@@ -327,9 +330,9 @@ impl Editor {
     pub fn oculta(&mut self, i: usize) -> bool {
         self.xml(i).is_ok_and(|x| matches!(x.0.raiz.atr("show").as_deref(), Some("0" | "false")))
     }
-    /// Simple entrance animations of a slide, in click order.
-    pub fn entradas(&mut self, i: usize) -> crate::animacion::Pasos {
-        self.xml(i).map(|x| crate::animacion::entradas(&x.0.raiz)).unwrap_or_default()
+    /// Entrance and exit animations of a slide, in click order.
+    pub fn efectos(&mut self, i: usize) -> crate::animacion::Pasos {
+        self.xml(i).map(|x| crate::animacion::efectos(&x.0.raiz)).unwrap_or_default()
     }
     pub fn transicion(&mut self, i: usize) -> Transicion {
         self.xml(i).map(|x| transicion::leer(&x.0.raiz.a_nodo())).unwrap_or_default()
@@ -346,6 +349,19 @@ impl Editor {
         let parte = self.estado.diapos.get(i)?.parte.clone();
         let x = self.xml(i).ok()?;
         lista_rels(&x.1, dir_de(&parte)).into_values().find(|r| r.tipo == "notesSlide" && !r.externa).map(|r| r.destino)
+    }
+    /// Text of the slide's title placeholder, on one line.
+    pub fn titulo(&mut self, i: usize) -> String {
+        let Ok(x) = self.xml(i) else { return String::new() };
+        let Some(t) = arbol_de(&x.0.raiz) else { return String::new() };
+        let mut s = String::new();
+        for f in t.elems() {
+            if marcador_de(f).is_some_and(|m| m.0 == "title" || m.0 == "ctrTitle") {
+                texto_de(f, &mut s);
+                break;
+            }
+        }
+        s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect()
     }
     /// Diseño que usa una diapositiva.
     pub fn diseno_de(&mut self, i: usize) -> Option<usize> {
@@ -369,13 +385,17 @@ impl Editor {
     }
     /// Solo una forma, con lo que la rodea: para escribir sin recomponer la diapositiva.
     pub fn dibujar_forma(&mut self, i: usize, id: u32, f: &mut Fuentes) -> R<(Vec<Orden>, FormaVista)> {
+        self.dibujar_forma_y_textos(i, id, f).map(|(o, fv, _)| (o, fv))
+    }
+    /// Same, with the shape's texts as placed on the page (for spell checking).
+    pub fn dibujar_forma_y_textos(&mut self, i: usize, id: u32, f: &mut Fuentes) -> R<(Vec<Orden>, FormaVista, Vec<maquetacion::TextoPag>)> {
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.raiz.a_nodo();
         let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, i, true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.ordenes.get(fv.ordenes.0..fv.ordenes.1).map(|s| s.to_vec()).unwrap_or_default();
         fv.ordenes = (0, o.len());
-        Ok((o, fv))
+        Ok((o, fv, p.textos))
     }
     /// La página de una diapositiva tal como se presenta.
     pub fn pagina(&mut self, i: usize, f: &mut Fuentes) -> R<Pagina> {
@@ -600,6 +620,19 @@ impl Editor {
             Ok(())
         })
     }
+    /// Adds a click that brings in (or takes out) these shapes; `None` removes their effects.
+    pub fn poner_efecto(&mut self, i: usize, ids: &[u32], e: Option<(crate::animacion::Efecto, bool)>) -> R<()> {
+        self.hacer(None, |ed| {
+            let x = ed.tocar(i)?;
+            match e {
+                Some((ef, salida)) => crate::animacion::anadir(&mut x.0, ids, ef, salida),
+                None => {
+                    crate::animacion::quitar(&mut x.0, ids);
+                    Ok(())
+                }
+            }
+        })
+    }
     pub fn poner_transicion(&mut self, i: usize, t: Transicion) -> R<()> {
         self.hacer(None, |e| {
             transicion::poner(&mut e.tocar(i)?.0, t);
@@ -634,6 +667,8 @@ impl Editor {
                 }
                 *Self::forma_mut(&mut x.0, *id)? = f;
             }
+            // Connectors glued to what moved follow it.
+            trazo::reconectar(&mut x.0);
             Ok(())
         })
     }
@@ -644,6 +679,7 @@ impl Editor {
             let quitadas = crate::animacion::ids_de(t, ids);
             t.hijos.retain(|h| !matches!(h, Hijo::E(f) if ids.contains(&f.id)));
             crate::animacion::podar(&mut x.0.raiz, &quitadas);
+            trazo::reconectar(&mut x.0);
             Ok(())
         })
     }
@@ -1237,3 +1273,7 @@ fn poner_texto_notas(a: &mut Arbol, texto: &str) {
 #[cfg(test)]
 #[path = "pruebas_edicion.rs"]
 mod pruebas;
+
+#[path = "edicion_mas.rs"]
+mod mas;
+pub use mas::{Hallazgo, Tabla};

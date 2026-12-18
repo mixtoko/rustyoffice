@@ -81,15 +81,28 @@ struct Ctx<'a> {
     /// Patrón de la diapositiva que se escribe.
     patron: usize,
     en_patron: bool,
+    /// Se escribe un dibujo (ODG): sin marcadores, notas, transiciones ni pies.
+    dibujo: bool,
+    /// Número de la página que se escribe (para sus `draw:id`).
+    pag: usize,
+    /// Formas de la página que algún conector nombra: las únicas que llevan `draw:id`.
+    vivos: std::collections::HashSet<u32>,
+}
+impl Ctx<'_> {
+    fn id_odf(&self, k: u32) -> String {
+        format!("id{}_{k}", self.pag)
+    }
 }
 
-pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
+/// `dibujo`: ODG en vez de ODP.
+pub fn escribir(p: &Pres, z: &mut Zip, dibujo: bool) -> Result<Vec<u8>, String> {
+    let mimetype = if dibujo { "application/vnd.oasis.opendocument.graphics" } else { "application/vnd.oasis.opendocument.presentation" };
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(1 << 20)));
     let guardado = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
     let op = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(3));
     let mal = |e: zip::result::ZipError| e.to_string();
     w.start_file("mimetype", guardado).map_err(mal)?;
-    w.write_all(b"application/vnd.oasis.opendocument.presentation").map_err(|e| e.to_string())?;
+    w.write_all(mimetype.as_bytes()).map_err(|e| e.to_string())?;
     // Imágenes, copiadas sin descomprimir; el tamaño natural solo hace falta para recortar.
     let mut medios = vec![];
     let mut manifiesto = String::new();
@@ -111,8 +124,8 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         medios.push(n);
     }
     let mut com = Comunes::default();
-    let contenido = contenido(p, &mut com, &medios, &tamanos);
-    let estilos = estilos(p, &mut com, &medios, &tamanos);
+    let contenido = contenido(p, &mut com, &medios, &tamanos, dibujo);
+    let estilos = estilos(p, &mut com, &medios, &tamanos, dibujo);
     w.start_file("content.xml", op).map_err(mal)?;
     w.write_all(contenido.as_bytes()).map_err(|e| e.to_string())?;
     w.start_file("styles.xml", op).map_err(mal)?;
@@ -128,7 +141,7 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     w.start_file("meta.xml", op).map_err(mal)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
     let man = format!(
-        "{CAB}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.presentation\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>{manifiesto}</manifest:manifest>"
+        "{CAB}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"{mimetype}\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>{manifiesto}</manifest:manifest>"
     );
     w.start_file("META-INF/manifest.xml", op).map_err(mal)?;
     w.write_all(man.as_bytes()).map_err(|e| e.to_string())?;
@@ -159,27 +172,36 @@ fn nombre_patron(i: usize) -> String {
     format!("Patron{}", i + 1)
 }
 
-fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usize, (Emu, Emu)>) -> String {
-    let mut ctx = Ctx { p, auto: Auto::default(), com, medios, tamanos, patron: 0, en_patron: false };
+fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usize, (Emu, Emu)>, dibujo: bool) -> String {
+    let mut ctx = Ctx { p, auto: Auto::default(), com, medios, tamanos, patron: 0, en_patron: false, dibujo, pag: 0, vivos: Default::default() };
     let mut cuerpo = String::new();
     let mut pies = String::new();
     for (i, l) in p.laminas.iter().enumerate() {
         ctx.patron = l.patron.min(p.patrones.len().saturating_sub(1));
         let id = format!("pagina{}", i + 1);
         // Estilo de la página: fondo, oculta, transición y qué enseña del patrón.
+        ctx.pag = i + 1;
+        ctx.vivos = vivos(&l.formas);
         let mut dp = String::from("<style:drawing-page-properties");
-        let _ = write!(dp, " presentation:background-visible=\"true\" presentation:background-objects-visible=\"{}\"", l.con_patron);
-        if l.oculta {
-            dp += " presentation:visibility=\"hidden\"";
+        if dibujo {
+            // Lo único de `presentation:` que un dibujo necesita: no enseñar los objetos del patrón.
+            if !l.con_patron {
+                dp += " presentation:background-objects-visible=\"false\"";
+            }
+        } else {
+            let _ = write!(dp, " presentation:background-visible=\"true\" presentation:background-objects-visible=\"{}\"", l.con_patron);
+            if l.oculta {
+                dp += " presentation:visibility=\"hidden\"";
+            }
+            let tiene = |c: Clase| l.formas.iter().any(|f| f.marcador.is_some_and(|m| m.clase == c));
+            let _ = write!(dp, " presentation:display-footer=\"{}\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"", tiene(Clase::Pie), tiene(Clase::Numero), tiene(Clase::Fecha));
         }
-        let tiene = |c: Clase| l.formas.iter().any(|f| f.marcador.is_some_and(|m| m.clase == c));
-        let _ = write!(dp, " presentation:display-footer=\"{}\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"", tiene(Clase::Pie), tiene(Clase::Numero), tiene(Clase::Fecha));
         if let Some(f) = &l.fondo {
             dp += &relleno_atrs(f, &mut ctx);
             dp += " draw:background-size=\"full\"";
         }
         let mut anim = String::new();
-        if let Some(t) = &l.transicion {
+        if let Some(t) = l.transicion.as_ref().filter(|_| !dibujo) {
             if let Some(a) = t.auto_ms {
                 let _ = write!(dp, " presentation:transition-type=\"automatic\" presentation:duration=\"PT{}S\"", a as f64 / 1000.);
             }
@@ -198,7 +220,7 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
         dp += "/>";
         let estilo = ctx.auto.poner("drawing-page", "dp", format!(">{dp}"));
         let mut pie = String::new();
-        if let Some(t) = l.formas.iter().find(|f| f.marcador.is_some_and(|m| m.clase == Clase::Pie)).and_then(|f| f.texto.as_ref()) {
+        if let Some(t) = l.formas.iter().find(|f| f.marcador.is_some_and(|m| m.clase == Clase::Pie)).and_then(|f| f.texto.as_ref()).filter(|_| !dibujo) {
             let s: Vec<String> = t.parrafos.iter().map(|p| p.texto()).collect();
             let s = s.join(" ");
             if !s.trim().is_empty() {
@@ -209,13 +231,31 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
         }
         let nombre = l.nombre.clone().unwrap_or_else(|| format!("page{}", i + 1));
         let _ = write!(cuerpo, "<draw:page draw:name=\"{}\" draw:style-name=\"{estilo}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{pie}>", esc(&nombre), nombre_patron(ctx.patron));
+        let pat = p.patrones.get(ctx.patron);
         for f in &l.formas {
             if f.marcador.is_some_and(|m| matches!(m.clase, Clase::Pie | Clase::Numero | Clase::Fecha | Clase::MiniDiapo | Clase::Encabezado)) {
+                continue;
+            }
+            if dibujo && f.marcador.is_some() {
+                // Un dibujo no tiene marcadores: lo que tienen dentro pasa a ser una forma corriente.
+                if f.vacio {
+                    continue;
+                }
+                let mut g = f.clone();
+                if let Some(pat) = pat {
+                    expandir(&mut g, pat);
+                }
+                g.marcador = None;
+                forma(&mut cuerpo, &g, &mut ctx);
                 continue;
             }
             forma(&mut cuerpo, f, &mut ctx);
         }
         cuerpo += &anim;
+        if dibujo {
+            cuerpo += "</draw:page>";
+            continue;
+        }
         // Notas del orador.
         let notas_dp = ctx.auto.poner("drawing-page", "dp", "><style:drawing-page-properties presentation:display-header=\"false\" presentation:display-footer=\"false\" presentation:display-page-number=\"false\" presentation:display-date-time=\"false\"/>".into());
         let _ = write!(cuerpo, "<presentation:notes draw:style-name=\"{notas_dp}\"><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"14.848cm\" svg:height=\"{}\" svg:x=\"3.075cm\" svg:y=\"2.257cm\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm((14.848 * CM * p.alto as f64 / p.ancho.max(1) as f64) as Emu), i + 1);
@@ -229,9 +269,35 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
     }
     let fuentes: String = ctx.com.fuentes.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", esc(f), esc(&comillas(f)))).collect();
     format!(
-        "{CAB}<office:document-content {NS}><office:font-face-decls>{fuentes}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:presentation>{pies}{cuerpo}<presentation:settings presentation:mouse-visible=\"true\"/></office:presentation></office:body></office:document-content>",
-        ctx.auto.xml()
+        "{CAB}<office:document-content {NS}><office:font-face-decls>{fuentes}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
+        ctx.auto.xml(),
+        if dibujo { format!("<office:drawing>{cuerpo}</office:drawing>") } else { format!("<office:presentation>{pies}{cuerpo}<presentation:settings presentation:mouse-visible=\"true\"/></office:presentation>") }
     )
+}
+
+/// Ids de las formas de una página que algún conector nombra y que están en la página.
+fn vivos(v: &[Forma]) -> std::collections::HashSet<u32> {
+    fn mete(v: &[Forma], existen: &mut std::collections::HashSet<u32>, citados: &mut Vec<u32>) {
+        for f in v {
+            existen.extend(f.id);
+            if let Some(e) = &f.enlace {
+                citados.extend(e.ini.iter().chain(e.fin.iter()).map(|x| x.0));
+            }
+            if let Tipo::Grupo(h) = &f.tipo {
+                mete(h, existen, citados);
+            }
+        }
+    }
+    let (mut existen, mut citados) = (Default::default(), vec![]);
+    mete(v, &mut existen, &mut citados);
+    citados.retain(|i| existen.contains(i));
+    citados.into_iter().collect()
+}
+
+/// Punto de conexión de OOXML (0 arriba, 1 izquierda, 2 abajo, 3 derecha) al de ODF (0 arriba,
+/// 1 derecha, 2 abajo, 3 izquierda): el mismo cambio de ida y de vuelta. Los demás no se traducen.
+fn punto_odf(idx: u32) -> Option<u32> {
+    [0, 3, 2, 1].get(idx as usize).copied()
 }
 
 fn comillas(f: &str) -> String {
@@ -242,8 +308,8 @@ fn comillas(f: &str) -> String {
     }
 }
 
-fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usize, (Emu, Emu)>) -> String {
-    let mut ctx = Ctx { p, auto: Auto { prefijo: "M", ..Default::default() }, com, medios, tamanos, patron: 0, en_patron: true };
+fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usize, (Emu, Emu)>, dibujo: bool) -> String {
+    let mut ctx = Ctx { p, auto: Auto { prefijo: "M", ..Default::default() }, com, medios, tamanos, patron: 0, en_patron: true, dibujo, pag: 0, vivos: Default::default() };
     let mut maestras = String::new();
     let mut comunes = String::new();
     for (i, pat) in p.patrones.iter().enumerate() {
@@ -257,6 +323,9 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
         let mut hay_titulo = false;
         let mut hay_cuerpo = false;
         for f in &pat.formas {
+            if dibujo && f.marcador.is_some() {
+                continue;
+            }
             match f.marcador.map(|m| m.clase) {
                 Some(Clase::Titulo | Clase::TituloCentrado) => hay_titulo = true,
                 Some(Clase::Cuerpo | Clase::Objeto) => hay_cuerpo = true,
@@ -266,7 +335,7 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
         }
         // LibreOffice coloca los marcadores nuevos donde dice el patrón.
         for (c, hay) in [(Clase::Titulo, hay_titulo), (Clase::Cuerpo, hay_cuerpo)] {
-            if !hay {
+            if !hay && !dibujo {
                 let mut f = Forma::nueva(Tipo::Geom { prst: "rect".into(), aj: vec![] });
                 f.marcador = Some(Marcador { clase: c, idx: None });
                 f.vacio = true;
@@ -274,6 +343,10 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
                 f.caja = if c == Clase::Titulo { Caja { x: w / 20, y: h / 25, w: w * 9 / 10, h: h / 6, ..Default::default() } } else { Caja { x: w / 20, y: h / 4, w: w * 9 / 10, h: h * 2 / 3, ..Default::default() } };
                 forma(&mut maestras, &f, &mut ctx);
             }
+        }
+        if dibujo {
+            maestras += "</style:master-page>";
+            continue;
         }
         let _ = write!(maestras, "<presentation:notes style:page-layout-name=\"PM0\"><draw:page-thumbnail presentation:style-name=\"{n}-title\" draw:layer=\"backgroundobjects\" svg:width=\"14.848cm\" svg:height=\"8.35cm\" svg:x=\"3.075cm\" svg:y=\"2.257cm\" presentation:class=\"page\"/><draw:frame presentation:style-name=\"{n}-notes\" draw:layer=\"backgroundobjects\" svg:width=\"16.799cm\" svg:height=\"13.364cm\" svg:x=\"2.1cm\" svg:y=\"14.107cm\" presentation:class=\"notes\" presentation:placeholder=\"true\"><draw:text-box/></draw:frame></presentation:notes></style:master-page>");
         // Estilos de presentación del patrón.
@@ -317,11 +390,13 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
     let fuentes: String = ctx.com.fuentes.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", esc(f), esc(&comillas(f)))).collect();
     let (pw, ph) = (cm(p.ancho), cm(p.alto));
     let orient = if p.ancho >= p.alto { "landscape" } else { "portrait" };
+    // La página de las notas solo hace falta en una presentación.
+    let pm0 = if dibujo { "" } else { "<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"21cm\" fo:page-height=\"29.7cm\" style:print-orientation=\"portrait\"/></style:page-layout>" };
     format!(
         "{CAB}<office:document-styles {NS}><office:font-face-decls>{fuentes}</office:font-face-decls><office:styles>{objetos}\
 <style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{estandar}</style:style>\
-{comunes}</office:styles><office:automatic-styles><style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"21cm\" fo:page-height=\"29.7cm\" style:print-orientation=\"portrait\"/></style:page-layout><style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles><draw:layer-set><draw:layer draw:name=\"layout\"/><draw:layer draw:name=\"background\"/><draw:layer draw:name=\"backgroundobjects\"/><draw:layer draw:name=\"controls\"/><draw:layer draw:name=\"measurelines\"/></draw:layer-set>{maestras}</office:master-styles></office:document-styles>",
+{comunes}</office:styles><office:automatic-styles>{pm0}<style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles><draw:layer-set><draw:layer draw:name=\"layout\"/><draw:layer draw:name=\"background\"/><draw:layer draw:name=\"backgroundobjects\"/><draw:layer draw:name=\"controls\"/><draw:layer draw:name=\"measurelines\"/></draw:layer-set>{maestras}</office:master-styles></office:document-styles>",
         ctx.auto.xml()
     )
 }
@@ -661,7 +736,10 @@ fn estilo_pres(c: Clase, ctx: &Ctx) -> String {
 
 fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
     let capa = if ctx.en_patron { " draw:layer=\"backgroundobjects\"" } else { " draw:layer=\"layout\"" };
-    let nombre = if f.nombre.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", esc(&f.nombre)) };
+    let mut nombre = if f.nombre.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", esc(&f.nombre)) };
+    if let Some(k) = f.id.filter(|k| ctx.vivos.contains(k)) {
+        let _ = write!(nombre, " draw:id=\"{}\"", ctx.id_odf(k));
+    }
     let descr = f.descripcion.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", esc(d))).unwrap_or_default();
     // Propiedades gráficas.
     let mut g = String::new();
@@ -752,34 +830,55 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
                 g += " draw:fill=\"none\"";
             }
             let est = ctx.auto.poner("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
-            let c = &f.caja;
-            let (mut x1, mut y1, mut x2, mut y2) = (c.x as f64, c.y as f64, (c.x + c.w) as f64, (c.y + c.h) as f64);
-            if c.fh {
-                std::mem::swap(&mut x1, &mut x2);
-            }
-            if c.fv {
-                std::mem::swap(&mut y1, &mut y2);
-            }
-            if c.rot.abs() > 0.01 {
-                let (cx, cy) = (c.x as f64 + c.w as f64 / 2., c.y as f64 + c.h as f64 / 2.);
-                let (s, co) = c.rot.to_radians().sin_cos();
-                let g = |x: f64, y: f64| (cx + (x - cx) * co - (y - cy) * s, cy + (x - cx) * s + (y - cy) * co);
-                (x1, y1) = g(x1, y1);
-                (x2, y2) = g(x2, y2);
-            }
+            let ((x1, y1), (x2, y2)) = f.caja.extremos();
             let p = |v: f64| cm(v.round() as Emu);
+            let pegado = f.enlace.is_some_and(|e| [e.ini, e.fin].iter().flatten().any(|x| ctx.vivos.contains(&x.0)));
             let (etiqueta, tipo) = match prst.as_str() {
-                "line" => ("draw:line", ""),
+                "line" if !pegado => ("draw:line", ""),
+                "line" => ("draw:connector", " draw:type=\"line\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),
                 p if p.starts_with("curved") => ("draw:connector", " draw:type=\"curve\""),
                 _ => ("draw:connector", " draw:type=\"standard\""),
             };
-            let _ = write!(o, "<{etiqueta}{nombre} draw:style-name=\"{est}\"{capa}{tipo} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">", p(x1), p(y1), p(x2), p(y2));
+            let mut refs = String::new();
+            if let Some(e) = &f.enlace {
+                for (k, l) in [("start", e.ini), ("end", e.fin)] {
+                    if let Some((id, idx)) = l.filter(|x| ctx.vivos.contains(&x.0)) {
+                        let _ = write!(refs, " draw:{k}-shape=\"{}\"", ctx.id_odf(id));
+                        if let Some(g) = punto_odf(idx) {
+                            let _ = write!(refs, " draw:{k}-glue-point=\"{g}\"");
+                        }
+                    }
+                }
+            }
+            let _ = write!(o, "<{etiqueta}{nombre} draw:style-name=\"{est}\"{capa}{tipo}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">", p(x1), p(y1), p(x2), p(y2));
             if let Some(t) = &f.texto {
                 parrafos(o, &t.parrafos, ctx, false, &[]);
             } else {
                 o.push_str("<text:p/>");
             }
+            let _ = write!(o, "{descr}</{etiqueta}>");
+        }
+        Tipo::Caminos(v) if ctx.dibujo && v.len() == 1 && !v[0].cmds.is_empty() => {
+            let c = &v[0];
+            let t = f.texto.clone().unwrap_or_default();
+            if !c.relleno {
+                // Camino sin relleno (línea abierta): ni el color de la forma lo rellena.
+                g = " draw:fill=\"none\"".into();
+                if let Some(l) = &f.linea {
+                    g += &linea_atrs(l, ctx);
+                }
+            } else if f.relleno.is_none() {
+                g += " draw:fill=\"none\"";
+            }
+            if f.linea.is_none() {
+                g += " draw:stroke=\"none\"";
+            }
+            g += &cuerpo_atrs(&t, false);
+            let est = ctx.auto.poner("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
+            let (etiqueta, forma_xml) = camino_dibujo(c, &f.caja);
+            let _ = write!(o, "<{etiqueta}{nombre} draw:style-name=\"{est}\"{capa}{}{forma_xml}>", sitio(&f.caja));
+            parrafos(o, &t.parrafos, ctx, false, &[]);
             let _ = write!(o, "{descr}</{etiqueta}>");
         }
         _ => {
@@ -806,6 +905,63 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
             let _ = write!(o, "{descr}</draw:custom-shape>");
         }
     }
+}
+
+/// Un camino de una sola pieza como `draw:polyline`, `draw:polygon` o `draw:path`: lo que Draw
+/// enseña como línea poligonal o curva editable, no como forma personalizada. Devuelve el nombre
+/// del elemento y sus atributos de geometría (en centésimas de milímetro, con los volteos aplicados).
+fn camino_dibujo(c: &Camino, caja: &Caja) -> (&'static str, String) {
+    let (w, h) = ((caja.w as f64 / 360.).round().max(1.), (caja.h as f64 / 360.).round().max(1.));
+    let (sx, sy) = (w / c.w.max(1e-6), h / c.h.max(1e-6));
+    let t = |x: f64, y: f64| {
+        let (x, y) = (x * sx, y * sy);
+        ((if caja.fh { w - x } else { x }).round(), (if caja.fv { h - y } else { y }).round())
+    };
+    let vista = format!(" svg:viewBox=\"0 0 {w} {h}\"");
+    let n = c.cmds.len();
+    let cerrado = matches!(c.cmds.last(), Some(Cmd::Z));
+    let simple = n >= 2 && matches!(c.cmds[0], Cmd::M(..)) && c.cmds[1..].iter().enumerate().all(|(i, m)| matches!(m, Cmd::L(..)) || (matches!(m, Cmd::Z) && i == n - 2));
+    if simple {
+        let pts: Vec<String> = c.cmds.iter().filter_map(|m| if let Cmd::M(x, y) | Cmd::L(x, y) = m { let (x, y) = t(*x, *y); Some(format!("{x},{y}")) } else { None }).take(50_000).collect();
+        return (if cerrado { "draw:polygon" } else { "draw:polyline" }, format!("{vista} draw:points=\"{}\"", pts.join(" ")));
+    }
+    let mut d = String::new();
+    let mut act = (0., 0.);
+    let mut ini = (0., 0.);
+    for m in c.cmds.iter().take(100_000) {
+        match m {
+            Cmd::M(x, y) => {
+                act = (*x, *y);
+                ini = act;
+                let (x, y) = t(*x, *y);
+                let _ = write!(d, "M{x} {y} ");
+            }
+            Cmd::L(x, y) => {
+                act = (*x, *y);
+                let (x, y) = t(*x, *y);
+                let _ = write!(d, "L{x} {y} ");
+            }
+            Cmd::C(p) => {
+                act = (p[4], p[5]);
+                let (a, b, e) = (t(p[0], p[1]), t(p[2], p[3]), t(p[4], p[5]));
+                let _ = write!(d, "C{} {} {} {} {} {} ", a.0, a.1, b.0, b.1, e.0, e.1);
+            }
+            Cmd::Q(p) => {
+                // Curva cuadrática como cúbica: los puntos de control van a dos tercios.
+                let (p0, q1, q2) = (act, (p[0], p[1]), (p[2], p[3]));
+                let c1 = (p0.0 + 2. / 3. * (q1.0 - p0.0), p0.1 + 2. / 3. * (q1.1 - p0.1));
+                let c2 = (q2.0 + 2. / 3. * (q1.0 - q2.0), q2.1 + 2. / 3. * (q1.1 - q2.1));
+                act = q2;
+                let (a, b, e) = (t(c1.0, c1.1), t(c2.0, c2.1), t(q2.0, q2.1));
+                let _ = write!(d, "C{} {} {} {} {} {} ", a.0, a.1, b.0, b.1, e.0, e.1);
+            }
+            Cmd::Z => {
+                act = ini;
+                d += "Z ";
+            }
+        }
+    }
+    ("draw:path", format!("{vista} svg:d=\"{}\"", d.trim_end()))
 }
 
 /// `draw:enhanced-geometry` con un camino explícito, para que LibreOffice no dependa de sus formas.

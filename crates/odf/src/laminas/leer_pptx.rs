@@ -419,6 +419,7 @@ impl<'z, 'b> Lector<'z, 'b> {
                     }
                     let mut f = Forma::nueva(Tipo::Grupo(vec![]));
                     f.nombre = s.ruta(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.atr("name")).unwrap_or("").into();
+                    f.id = s.ruta(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
                     f.caja = super::leer_odp::caja_de(&hijos);
                     f.tipo = Tipo::Grupo(hijos);
                     o.push(f);
@@ -445,6 +446,16 @@ impl<'z, 'b> Lector<'z, 'b> {
         }
         f.nombre = cnv.and_then(|c| c.atr("name")).unwrap_or("").into();
         f.descripcion = cnv.and_then(|c| c.atr("descr")).filter(|d| !d.is_empty()).map(String::from);
+        f.id = cnv.and_then(|c| c.num::<u32>("id"));
+        if s.es("cxnSp") {
+            // Extremos pegados a otras formas: `a:stCxn` y `a:endCxn` (id de la forma y punto).
+            let c = nv.hijo("cNvCxnSpPr");
+            let lado = |k: &str| c.and_then(|c| c.hijo(k)).and_then(|e| Some((e.num::<u32>("id")?, e.num::<u32>("idx").unwrap_or(0))));
+            let e = Enlace { ini: lado("stCxn"), fin: lado("endCxn") };
+            if e.ini.is_some() || e.fin.is_some() {
+                f.enlace = Some(e);
+            }
+        }
         let ph = marcador_de(s);
         // Lo heredado: marcador del diseño y del patrón, con las relaciones de cada uno.
         let mut capas: Vec<(Nodo, Option<Rc<Parte>>)> = vec![(s.clone(), None)];

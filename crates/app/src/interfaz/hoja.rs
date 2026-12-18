@@ -205,9 +205,11 @@ impl App {
             Tecla::Esc => self.cancelar_celda(),
             Tecla::Intro if m.alt || m.ctrl => c.campo.insertar("\n"),
             Tecla::Intro => {
+                self.autocorregir_celda("\n");
                 self.confirmar_celda(if m.mayus { -1 } else { 1 }, 0);
             }
             Tecla::Tab => {
+                self.autocorregir_celda("\n");
                 self.confirmar_celda(0, if m.mayus { -1 } else { 1 });
             }
             Tecla::F2 => c.directa = !c.directa,
@@ -245,6 +247,9 @@ impl App {
             _ => {
                 c.punta = None;
                 c.campo.tecla(k, m, texto);
+                if !m.ctrl && !m.alt {
+                    self.autocorregir_celda(texto.unwrap_or(""));
+                }
                 self.marcar();
             }
         }
@@ -563,7 +568,7 @@ impl App {
             Accion::QuitarHoja(i) => {
                 let n = nombres.get(i)?.clone();
                 if self.editar(|e, v| e.quitar_hoja(&mut v.libro, i)).is_some() {
-                    self.anotar(format!("Hoja «{n}» eliminada (Ctrl+Z la recupera)"));
+                    self.anotar(trf!("Hoja «{}» eliminada (Ctrl+Z la recupera)", n));
                 }
             }
             Accion::RenombrarHoja(i) => {
@@ -681,6 +686,7 @@ impl App {
         o.push(Orden::Rect { x: b[0], y: b[1], w, h, color: t.campo });
         let caja = [b[0] + 4., b[1], w - 8., h];
         let e = self.pintar_campo(o, &campo, caja, &cara, tam, t.texto, t);
+        self.subrayar_campo(o, &campo.texto, &e, Some(campo.cur), None);
         o.extend(dibujo::marco(b[0] - 1., b[1] - 1., w + 1., h + 1., 2., t.acento));
         o.push(Orden::FinRecorte);
         self.escritos.push((Cual::Celda, e));
@@ -804,6 +810,9 @@ impl App {
         if matches!(self.vista(), Some(Vista::Word(_))) {
             return self.reemplazar_word(&a, todo);
         }
+        if matches!(self.vista(), Some(Vista::Laminas(_))) {
+            return self.reemplazar_laminas(&a, todo);
+        }
         let Some(v) = self.vista_hoja() else { return };
         let Some(h) = v.hoja() else { return };
         let hoja = v.idx;
@@ -822,9 +831,9 @@ impl App {
             return;
         }
         if n < total {
-            self.anotar(format!("{n} de {total}: el resto es el resultado de una fórmula o un formato"));
+            self.anotar(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total));
         } else if todo {
-            self.anotar(if n == 1 { "1 celda cambiada".into() } else { format!("{n} celdas cambiadas") });
+            self.anotar(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
         }
         if !todo {
             // Lo cambiado sale de la lista: el siguiente ocupa su sitio.

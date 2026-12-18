@@ -108,8 +108,7 @@ impl App {
             } else {
                 em(Evento::Pdf(id, r.map(|x| (x.0, x.1)), imprime));
             }
-            // SAFETY: función de glibc sin condiciones previas.
-            unsafe { libc::malloc_trim(0) };
+            crate::plataforma::soltar_memoria();
         };
         if std::thread::Builder::new().stack_size(16 << 20).spawn(hilo).is_err() {
             p.conversion = None;
@@ -155,11 +154,11 @@ impl App {
                 let resto = if cortado { " (solo las primeras 3000 páginas)" } else { "" };
                 if imprime {
                     match libreoffice::abrir_fuera(f.as_os_str()) {
-                        Ok(()) => format!("Abierto en el visor de PDF: imprime desde ahí{resto}"),
+                        Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", crate::idioma::tr(resto)),
                         Err(e) => e,
                     }
                 } else {
-                    format!("Exportado a {}{resto}", f.file_name().unwrap_or_default().to_string_lossy())
+                    trf!("Exportado a {}{}", f.file_name().unwrap_or_default().to_string_lossy(), crate::idioma::tr(resto))
                 }
             }
             Err(e) => format!("PDF: {e}"),
@@ -257,7 +256,7 @@ pub(super) fn componer(t: Trabajo, archivo: &str, c: &AtomicBool) -> Result<Hech
         Destino::Archivo(r) => r.clone(),
         _ => libreoffice::carpeta_nueva().map_err(|e| e.to_string())?.join(format!("{}.pdf", base.replace('/', "-"))),
     };
-    ooxml::guardar_atomico(&ruta, &b).map_err(|e| format!("no se ha guardado: {e}"))?;
+    ooxml::guardar_atomico(&ruta, &b).map_err(|e| trf!("no se ha guardado: {}", e))?;
     let enviado = match &t.destino {
         Destino::Impresora(e, prog) => {
             let r = prog.enviar(e, &ruta);

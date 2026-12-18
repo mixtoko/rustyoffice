@@ -26,17 +26,27 @@ impl VistaLaminas {
             mini: (mw, mh),
             paso: mh + 16.,
         };
+        self.colocar(k);
         let total = 10. + self.num() as f32 * self.sitio.paso;
         self.desp = self.desp.min((total - h + 10.).max(0.)).max(0.);
     }
     pub fn pintar(&mut self, l: &mut Lienzo, pintor: &mut Pintor, f: &mut Fuentes, area: Caja, e: f32, t: &Tema) {
         self.asegurar(f);
+        if self.extra.modo != Modo::Normal {
+            return self.pintar_modo(l, pintor, f, area, e, t);
+        }
         self.medir(area);
         self.pintar_panel(l, pintor, f, e, t);
+        // Zoomed in, the slide stays inside its area.
+        let lz = self.sitio.lienzo;
+        l.meter_recorte(lz[0] * e, lz[1] * e, lz[2] * e, lz[3] * e);
         self.pintar_diapo(l, pintor, e);
         let mut o = vec![];
         self.capa(&mut o, t);
+        self.insignias(&mut o, f, t);
+        self.capa_dibujo(&mut o, t);
         pintor.pintar(l, &o, e, 0., 0.);
+        l.sacar_recorte();
     }
     fn pintar_panel(&mut self, l: &mut Lienzo, pintor: &mut Pintor, f: &mut Fuentes, e: f32, t: &Tema) {
         let s = self.sitio;
@@ -139,6 +149,10 @@ impl VistaLaminas {
                 pintor.pintar(l, &fv.pista, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
             }
         }
+        if d == (0., 0.) {
+            let o = self.subrayado(&pag, ke / e);
+            pintor.pintar(l, &o, ke, x0, y0);
+        }
         l.sacar_recorte();
     }
     /// De la diapositiva a la pantalla, con el giro de la forma.
@@ -162,6 +176,15 @@ impl VistaLaminas {
             if !self.sel.contains(&fv.id) && !escribe {
                 continue;
             }
+            if fv.linea && !escribe {
+                // A line is taken by its ends.
+                for (px, py) in self.extremos_pantalla(fv) {
+                    let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
+                    o.push(Orden::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.acento });
+                    o.push(Orden::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
+                }
+                continue;
+            }
             let [x, y, w, h] = fv.caja;
             let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.a_pantalla(Some(fv), (p.0 + d.0, p.1 + d.1))).collect();
             let patron = if escribe { Patron::Rayas } else { Patron::Continuo };
@@ -173,6 +196,13 @@ impl VistaLaminas {
                     let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
                     o.push(Orden::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.acento });
                     o.push(Orden::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
+                }
+                if let Some((gx, gy)) = self.asa_giro(fv).filter(|_| self.sel.len() == 1) {
+                    let (gx, gy) = (gx + d.0 * s.k, gy + d.1 * s.k);
+                    let (ax, ay) = self.asas(fv)[1];
+                    linea(o, (ax + d.0 * s.k, ay + d.1 * s.k), (gx, gy), t.acento, Patron::Continuo);
+                    o.push(Orden::Poligono { puntos: circulo(gx, gy, 5.), color: t.acento });
+                    o.push(Orden::Poligono { puntos: circulo(gx, gy, 3.5), color: 0xFFFFFF });
                 }
             }
             if escribe {
@@ -188,6 +218,15 @@ impl VistaLaminas {
                     linea(o, c[k], c[(k + 1) % 4], t.acento, Patron::Rayas);
                 }
             }
+            Gesto::Girar { id, g, .. } => {
+                if let Some(fv) = self.forma(id) {
+                    let [x, y, w, h] = fv.caja;
+                    let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| girar(*p, fv, g)).map(|p| (s.ox + p.0 * s.k, s.oy + p.1 * s.k)).collect();
+                    for k in 0..4 {
+                        linea(o, c[k], c[(k + 1) % 4], t.acento, Patron::Rayas);
+                    }
+                }
+            }
             Gesto::Marco { desde, hasta } => {
                 let (a, b) = (self.a_pantalla(None, desde), self.a_pantalla(None, hasta));
                 let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs());
@@ -198,7 +237,7 @@ impl VistaLaminas {
         }
     }
     fn marcas_texto(&self, o: &mut Vec<Orden>, fv: &FormaVista) {
-        let (Some(t), Some(tv)) = (&self.texto, &fv.texto) else { return };
+        let (Some(t), Some(tv)) = (&self.texto, self.tv_actual()) else { return };
         let k = self.sitio.k;
         let (a, b) = t.rango();
         if a != b && fv.giro == 0. {
@@ -223,6 +262,37 @@ impl VistaLaminas {
             o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: 1.6, color: TINTA, patron: Patron::Continuo });
         }
     }
+    /// Handle to turn a shape, above its top side. Tables do not turn.
+    pub(in crate::interfaz) fn asa_giro(&self, fv: &FormaVista) -> Option<(f32, f32)> {
+        if !fv.celdas.is_empty() || fv.linea || self.texto.is_some() {
+            return None;
+        }
+        let [x, y, w, _] = fv.caja;
+        Some(self.a_pantalla(Some(fv), (x + w / 2., y - 22. / self.sitio.k.max(0.01))))
+    }
+    /// Order of the effects of each animated shape, as Impress shows them while editing.
+    fn insignias(&mut self, o: &mut Vec<Orden>, f: &mut Fuentes, t: &Tema) {
+        if self.editor.is_none() {
+            return;
+        }
+        let efectos = self.efectos_vistos().to_vec();
+        if efectos.is_empty() {
+            return;
+        }
+        let cara = f.buscar("Carlito", false, false);
+        let mut puestas: Vec<(u32, f32)> = vec![];
+        for (id, clic, salida) in efectos {
+            let Some(fv) = self.forma(id) else { continue };
+            let (x, y) = self.a_pantalla(None, (fv.caja[0], fv.caja[1]));
+            let dx = puestas.iter().filter(|p| p.0 == id).map(|p| p.1).sum::<f32>();
+            let forma = f.formar(&cara, &(clic + 1).to_string());
+            let w = forma.ancho * 11. + 8.;
+            let (bx, by) = (x - w - 3. - dx, y);
+            o.push(Orden::Rect { x: bx, y: by, w, h: 15., color: if salida { 0xC0504D } else { t.acento } });
+            o.push(Orden::Texto { x: bx + 4., y: by + 11.5, tam: 11., color: 0xFFFFFF, forma, giro: 0. });
+            puestas.push((id, w + 2.));
+        }
+    }
     /// Tiradores de una forma, en la pantalla: esquinas y lados en el orden de las agujas.
     pub(in crate::interfaz) fn asas(&self, fv: &FormaVista) -> [(f32, f32); 8] {
         let [x, y, w, h] = fv.caja;
@@ -231,6 +301,10 @@ impl VistaLaminas {
     }
 }
 
+/// A small circle as a polygon.
+fn circulo(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
+    (0..16).map(|k| (k as f32 * std::f32::consts::TAU / 16.).sin_cos()).map(|(s, c)| (x + r * c, y + r * s)).collect()
+}
 /// Gira un punto alrededor del centro de la forma.
 pub(in crate::interfaz) fn girar(p: (f32, f32), f: &FormaVista, grados: f32) -> (f32, f32) {
     let [x, y, w, h] = f.caja;
@@ -291,6 +365,7 @@ impl App {
             Some(k) => {
                 o.extend(dibujo::marco(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.acento));
                 let e = self.pintar_campo(o, &k, c, &cara, TAM_NOTAS, t.texto, t);
+                self.subrayar_campo(o, &k.texto, &e, Some(k.cur), Some(i));
                 self.escritos.push((Cual::Notas, e));
                 self.zonas.push((n, Accion::Campo(Cual::Notas)));
             }
@@ -309,6 +384,8 @@ impl App {
                         let forma = self.fuentes.formar(&cara, s);
                         o.push(Orden::Texto { x: c[0], y: base, tam: TAM_NOTAS, color: t.texto, forma, giro: 0. });
                     }
+                    let e = barra::Escrito { caja: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, paso, tam: TAM_NOTAS, cara: cara.clone() };
+                    self.subrayar_campo(o, &texto, &e, None, Some(i));
                     o.push(Orden::FinRecorte);
                 }
                 self.zonas.push((n, Accion::Proyector(Op::Notas)));
@@ -364,7 +441,10 @@ impl App {
             I(Icono::Sangria(true), false, Accion::Sangria(1)),
             Raya,
             L("Organizar".into(), 90., p(Op::MenuOrden)),
+            L("Diseño".into(), 72., p(Op::MenuDiseno)),
+            L("Animación".into(), 94., p(Op::MenuAnimacion)),
             L("Transición".into(), 94., p(Op::MenuTransicion)),
+            L(format!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::MenuVer)),
         ];
         let mut x = 6.;
         for b in v {
@@ -385,6 +465,7 @@ impl App {
                     (c, a)
                 }
                 T(s, activo, a) => {
+                    let s = super::super::barra::letra_de_formato(s, a);
                     let w = (self.ancho(s, TAM, false) + 14.).max(26.);
                     let c = self.casilla(o, x, w, activo, a, t);
                     if matches!(a, Accion::Negrita | Accion::Cursiva) {
@@ -403,7 +484,11 @@ impl App {
                 L(s, w, a) => {
                     let c = self.casilla(o, x, w, false, a, t);
                     o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1. / self.e, t.linea));
-                    self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    if super::super::barra::de_documento(Some(a)) {
+                        self.recortado_crudo(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    } else {
+                        self.recortado(o, &s, x + 6., m, w - 20., TAM, t.texto);
+                    }
                     let fx = x + w - 9.;
                     for (a0, b0) in [((fx - 3., m - 1.5), (fx, m + 1.5)), ((fx, m + 1.5), (fx + 3., m - 1.5))] {
                         o.push(Orden::Linea { x0: a0.0, y0: a0.1, x1: b0.0, y1: b0.1, grosor: 1.3, color: t.tenue, patron: Patron::Continuo });

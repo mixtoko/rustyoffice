@@ -42,7 +42,8 @@ impl App {
             Componente::Folio => Some(Tipo::Folio),
             Componente::Abaco => Some(Tipo::Abaco),
             Componente::Proyector => Some(Tipo::Proyector),
-            Componente::Oficina => None,
+            // No drawing templates yet: every kind, each to its own window.
+            Componente::Oficina | Componente::Trazo => None,
         };
         let actual = match self.vista() {
             Some(Vista::Hoja(_)) => Tipo::Abaco,
@@ -70,6 +71,7 @@ impl App {
             Componente::Abaco => Tipo::Abaco,
             Componente::Proyector => Tipo::Proyector,
             Componente::Oficina => return false,
+            Componente::Trazo => return true,
         };
         t != propio
     }
@@ -95,14 +97,14 @@ impl App {
                     })();
                     match r {
                         Ok(r) => self.abrir(r),
-                        Err(e) => self.anotar(format!("No se ha creado el documento: {e}")),
+                        Err(e) => self.anotar(trf!("No se ha creado el documento: {}", e)),
                     }
                     return None;
                 }
                 let titulo = self.titulo_libre(p.nombre);
                 let r = self.pestana_de_bytes(titulo, p.tipo.ext(), b);
                 if let Err(e) = r {
-                    self.anotar(format!("No se ha creado el documento: {e}"));
+                    self.anotar(trf!("No se ha creado el documento: {}", e));
                 }
             }
             Op::Propia(i) => {
@@ -118,7 +120,7 @@ impl App {
     pub(super) fn carpeta_plantillas(&mut self) -> Option<Orden2> {
         let d = plantillas::carpeta()?;
         if let Err(e) = std::fs::create_dir_all(&d) {
-            self.anotar(format!("No se puede crear {}: {e}", d.display()));
+            self.anotar(trf!("No se puede crear {}: {}", d.display(), e));
             return None;
         }
         Some(Orden2::Fuera(d.to_string_lossy().into_owned()))
@@ -141,8 +143,8 @@ impl App {
         let Some(Dialogo::NombrePlantilla { pestana, campo }) = self.comun.dialogo.take() else { return };
         self.foco = None;
         match self.escribir_plantilla(pestana, &campo.texto) {
-            Ok(r) => self.anotar(format!("Guardado como plantilla en {}", r.display())),
-            Err(e) => self.anotar(format!("No se ha guardado la plantilla: {e}")),
+            Ok(r) => self.anotar(trf!("Guardado como plantilla en {}", r.display())),
+            Err(e) => self.anotar(trf!("No se ha guardado la plantilla: {}", e)),
         }
     }
     fn escribir_plantilla(&mut self, pestana: u64, nombre: &str) -> Result<PathBuf, String> {
@@ -202,7 +204,7 @@ impl App {
         let (x, y) = self.marco_dialogo(o, aw, ah, w, h, "Guardar como plantilla", t);
         self.rotulo(o, "Nombre", x + 22., y + 69., TAM, t.texto, false);
         self.pintar_campo_comun(o, &campo, [x + 96., y + 56., w - 118., 26.], t);
-        let donde = plantillas::carpeta().map(|d| format!("Se guarda en {}", d.display())).unwrap_or_default();
+        let donde = plantillas::carpeta().map(|d| trf!("Se guarda en {}", d.display())).unwrap_or_default();
         self.recortado(o, &donde, x + 22., y + 104., w - 44., 12.5, t.tenue);
         let mut bx = x + w - 20.;
         for (s, a, principal) in [("Cancelar", Op::Cerrar, false), ("Guardar", Op::PlantillaAceptar, true)] {
@@ -291,7 +293,7 @@ impl App {
             self.rotulo(o, "Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla", area[0] + margen, yy + 12., 13., t.tenue, false);
         }
         o.push(Orden::FinRecorte);
-        let carpeta = plantillas::carpeta().map(|d| format!("Tus plantillas: {}", d.display())).unwrap_or_default();
+        let carpeta = plantillas::carpeta().map(|d| trf!("Tus plantillas: {}", d.display())).unwrap_or_default();
         let yb = y + h - 46.;
         let mut bx = x + w - 20.;
         for (s, a) in [("Cancelar", Op::Cerrar), ("Abrir la carpeta", Op::CarpetaPlantillas)] {

@@ -139,7 +139,7 @@ fn miles(n: u32) -> String {
     o
 }
 fn palabras(n: u32) -> String {
-    format!("{} {}", miles(n), if n == 1 { "palabra" } else { "palabras" })
+    format!("{} {}", miles(n), crate::idioma::tr(if n == 1 { "palabra" } else { "palabras" }))
 }
 
 impl VistaWord {
@@ -228,8 +228,8 @@ impl VistaWord {
             None => None,
         };
         Some(match elegido {
-            Some(c) => format!("{} y {} caracteres elegidos, de {}", palabras(c.palabras), miles(c.letras), palabras(total.palabras)),
-            None => format!("{}, {} caracteres", palabras(total.palabras), miles(total.letras)),
+            Some(c) => trf!("{} y {} caracteres elegidos, de {}", palabras(c.palabras), miles(c.letras), palabras(total.palabras)),
+            None => trf!("{}, {} caracteres", palabras(total.palabras), miles(total.letras)),
         })
     }
 
