@@ -21,6 +21,7 @@ extern "system" {
     fn CoInitializeEx(reserved: Ptr, mode: u32) -> i32;
     fn CoCreateInstance(clsid: *const Guid, outer: Ptr, ctx: u32, iid: *const Guid, out: *mut Ptr) -> i32;
     fn CoTaskMemFree(p: Ptr);
+    fn CoUninitialize();
 }
 
 /// The `i`-th function of a COM object's vtable.
@@ -78,14 +79,31 @@ unsafe fn strings(e: &Com, max: usize) -> Vec<String> {
     v
 }
 
-fn factory() -> Option<Com> {
+/// COM initialised on this thread by us: undone when dropped, after every object made with it.
+struct Apartment(bool);
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        if self.0 {
+            // SAFETY: pairs the successful CoInitializeEx of this same thread.
+            unsafe { CoUninitialize() };
+        }
+    }
+}
+/// The factory and the apartment it lives in. Fields drop in order: the object, then COM.
+struct Factory {
+    com: Com,
+    _apartment: Apartment,
+}
+
+fn factory() -> Option<Factory> {
     // SAFETY: plain COM calls; the out pointer is checked before use. Initialising COM on this
-    // thread may fail if it already is (another apartment): the factory works either way.
+    // thread may fail if it already is in another apartment: the factory works either way, and
+    // only a successful call (S_OK or S_FALSE) is paired with CoUninitialize.
     unsafe {
-        CoInitializeEx(std::ptr::null_mut(), COINIT_MULTITHREADED);
+        let apartment = Apartment(CoInitializeEx(std::ptr::null_mut(), COINIT_MULTITHREADED) >= 0);
         let mut f: Ptr = std::ptr::null_mut();
         let r = CoCreateInstance(&CLSID_SPELL_CHECKER_FACTORY, std::ptr::null_mut(), CLSCTX_INPROC_SERVER, &IID_ISPELL_CHECKER_FACTORY, &mut f);
-        (r == S_OK && !f.is_null()).then_some(Com(f))
+        (r == S_OK && !f.is_null()).then_some(Factory { com: Com(f), _apartment: apartment })
     }
 }
 
@@ -96,9 +114,9 @@ pub fn languages() -> Vec<String> {
         let Some(f) = factory() else { return vec![] };
         // SAFETY: ISpellCheckerFactory::get_SupportedLanguages is entry 3.
         unsafe {
-            let get: unsafe extern "system" fn(Ptr, *mut Ptr) -> i32 = std::mem::transmute(method(f.0, 3));
+            let get: unsafe extern "system" fn(Ptr, *mut Ptr) -> i32 = std::mem::transmute(method(f.com.0, 3));
             let mut e: Ptr = std::ptr::null_mut();
-            if get(f.0, &mut e) != S_OK || e.is_null() {
+            if get(f.com.0, &mut e) != S_OK || e.is_null() {
                 return vec![];
             }
             strings(&Com(e), 300)
@@ -111,9 +129,10 @@ pub fn usable_here() -> bool {
     true
 }
 
+/// The checker is released before the factory and COM (field order).
 struct Windows {
     checker: Com,
-    _factory: Com,
+    _factory: Factory,
 }
 
 /// Runs on the checker's own thread, which keeps it until the dictionary is dropped.
@@ -122,9 +141,9 @@ pub fn open(tag: &str) -> Result<Box<dyn Native>, String> {
     let t = wide(tag);
     // SAFETY: ISpellCheckerFactory::CreateSpellChecker is entry 5; the tag outlives the call.
     unsafe {
-        let create: unsafe extern "system" fn(Ptr, *const u16, *mut Ptr) -> i32 = std::mem::transmute(method(f.0, 5));
+        let create: unsafe extern "system" fn(Ptr, *const u16, *mut Ptr) -> i32 = std::mem::transmute(method(f.com.0, 5));
         let mut c: Ptr = std::ptr::null_mut();
-        if create(f.0, t.as_ptr(), &mut c) != S_OK || c.is_null() {
+        if create(f.com.0, t.as_ptr(), &mut c) != S_OK || c.is_null() {
             return Err(format!("Windows no tiene corrector para {tag}"));
         }
         Ok(Box::new(Windows { checker: Com(c), _factory: f }))
