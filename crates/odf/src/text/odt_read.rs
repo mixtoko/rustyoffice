@@ -1401,6 +1401,15 @@ impl<'a> Reader<'a> {
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
+                // A cell formula becomes Word's formula field, with the text as its result.
+                if let Some(f) = c.attr("table:formula").and_then(ooxml::word_fields::lo_to_word) {
+                    if let Some(Block::P(p)) = cell.blocks.first_mut() {
+                        let pc = p.ins.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
+                        let text = p.text();
+                        p.ins.retain(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(_)));
+                        p.ins.insert(0, Ins::Field { field: Field::Formula(f), text, pc });
+                    }
+                }
                 row.cells.push(cell);
                 skip = cs - 1;
                 col += 1;

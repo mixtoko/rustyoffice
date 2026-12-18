@@ -73,3 +73,38 @@ fn hyphenation_options_both_ways() {
     let f = editor(&to_docx(&b).unwrap().bytes);
     assert_eq!(f.doc.hyphen_options, HyphenOptions { zone: 0., limit: 0, no_caps: false });
 }
+
+#[test]
+fn table_formulas_both_ways() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.insert_table(s, 3, 2).unwrap();
+    let mut cells = vec![];
+    let mut q = Some(s.1.p);
+    while let Some(x) = q.filter(|x| e.in_table(*x)) {
+        cells.push(x);
+        q = e.neighbor(x, 1);
+    }
+    let at = |p: u32| (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    e.write(at(cells[1]), "4", &[]).unwrap();
+    e.write(at(cells[3]), "6", &[]).unwrap();
+    e.insert_table_formula(at(cells[5]), "SUM(ABOVE)", None).unwrap();
+    assert_eq!(e.paragraph(cells[5]).unwrap().text(), "10");
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("office:value-type=\"float\" office:value=\"10\" table:formula=\"ooow:sum &lt;B1:B2&gt;\""), "{c}");
+    let f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    let mut f = f;
+    let x = part(&f.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("=SUM(B1:B2)"), "{x}");
+    // From LibreOffice: the formula is kept and can be updated.
+    let body = r#"<table:table table:name="T"><table:table-column table:number-columns-repeated="2"/><table:table-row><table:table-cell office:value-type="float" office:value="2"><text:p>2</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:formula="ooow:&lt;A1&gt;*&lt;B1&gt;" office:value-type="float" office:value="6"><text:p>6</text:p></table:table-cell><table:table-cell table:formula="ooow:sum &lt;A1:B1&gt;" office:value-type="float" office:value="5"><text:p>5</text:p></table:table-cell></table:table-row></table:table><text:p/>"#;
+    let b = odt("", "", body, r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
+    let mut f = editor(&to_docx(&b).unwrap().bytes);
+    let s = (f.start(), f.start());
+    let (_, n) = f.update_table_formulas(s).unwrap();
+    assert_eq!(n, 2);
+    let x = part(&f.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("=A1*B1") && x.contains("=SUM(A1:B1)"), "{x}");
+}

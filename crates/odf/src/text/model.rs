@@ -228,6 +228,9 @@ pub enum Field {
     Sequence(String),
     /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`.
     IndexEntry { main: String, sub: String },
+    /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
+    /// the cell's `table:formula`.
+    Formula(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelH {

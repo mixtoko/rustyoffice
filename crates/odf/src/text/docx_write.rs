@@ -621,6 +621,12 @@ impl DocxWriter<'_> {
                     self.run(o, &r, &format!("<w:instrText xml:space=\"preserve\"> {instr} </w:instrText>"));
                     self.run(o, &r, "<w:fldChar w:fldCharType=\"end\"/>");
                 }
+                Ins::Field { field: Field::Formula(f), text, pc } => {
+                    let r = rpr(pc, None);
+                    let _ = write!(o, "<w:fldSimple w:instr=\" ={} \">", xml_escape(f));
+                    self.run(o, &r, &format!("<w:t xml:space=\"preserve\">{}</w:t>", xml_escape(text)));
+                    o.push_str("</w:fldSimple>");
+                }
                 Ins::Field { field, text, pc } => {
                     let seq;
                     let instr = match field {
@@ -637,7 +643,7 @@ impl DocxWriter<'_> {
                         Field::Author => " AUTHOR ",
                         Field::File => " FILENAME ",
                         Field::Words => " NUMWORDS ",
-                        Field::IndexEntry { .. } => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) => unreachable!(),
                     };
                     let r = rpr(pc, None);
                     let _ = write!(o, "<w:fldSimple w:instr=\"{instr}\">");
