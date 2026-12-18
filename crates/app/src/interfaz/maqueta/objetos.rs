@@ -374,7 +374,10 @@ impl App {
                 if !(0.1..=2000.).contains(&w) || !(0. ..=2000.).contains(&h) || !linea && h < 0.1 {
                     return Err("Ese tamaño no vale".into());
                 }
+                let (x, y) = self.vw_maq().and_then(|v| v.punto_cursor()).map_or((None, 0.), |p| (Some(p.0), p.1));
                 let f = FormaNueva {
+                    x,
+                    y,
                     tipo,
                     texto: if linea { String::new() } else { d.texto(0) },
                     relleno: if linea { None } else { color_elegido(&d.campos[1].1, None) },

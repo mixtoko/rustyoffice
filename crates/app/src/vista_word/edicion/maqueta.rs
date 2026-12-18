@@ -132,6 +132,13 @@ impl VistaWord {
         let arriba = g.textos.iter().filter(|t| t.sale.p == s.p).map(|t| t.y).fold(f32::MAX, f32::min);
         Some((s, arriba))
     }
+    /// Where the cursor is: from the left edge of its page and from the top of its paragraph.
+    pub fn punto_cursor(&self) -> Option<(f32, f32)> {
+        let (pag, c) = self.cursor()?;
+        let p = self.sitio_cursor()?.p;
+        let arriba = self.paginas[pag].textos.iter().filter(|t| t.sale.p == p).map(|t| t.y).fold(f32::MAX, f32::min);
+        Some((c[0], c[1] - arriba.min(c[1])))
+    }
     /// Puts the cursor next to an object, so that the changes have a place to come back to.
     pub fn cursor_en(&mut self, s: Sitio) {
         self.cursor_movido();
