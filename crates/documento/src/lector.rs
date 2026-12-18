@@ -1279,6 +1279,7 @@ impl Documento {
             fuentes: vec![],
         };
         let mut d = Documento {
+            fondo: n.hijo("background").and_then(|b| b.atr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comentarios: lista,
             ver_cambios: true,
             registrar: aj.as_ref().and_then(|a| a.hijo("trackRevisions")).is_some_and(|x| x.activo()),

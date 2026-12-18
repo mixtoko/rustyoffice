@@ -447,6 +447,8 @@ pub struct Documento {
     pub ver_cambios: bool,
     /// Lo que se escriba queda registrado como cambio.
     pub registrar: bool,
+    /// Colour of the pages (`w:background`).
+    pub fondo: Option<Color>,
 }
 impl Documento {
     /// Texto de unos comentarios para enseñarlo al pasar por encima.

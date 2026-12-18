@@ -363,6 +363,7 @@ impl App {
         v.extend(PAPELES.iter().enumerate().map(|(i, p)| o(papel::papel(w, h) == Some(i as u8), p.0, Pagina::Papel(i as u8))));
         v.push(raya());
         v.extend(MARGENES.iter().enumerate().map(|(i, p)| o(papel::margenes(m) == Some(i as u8), p.0, Pagina::Margenes(i as u8))));
+        v.extend(self.opciones_pagina_maq());
         if let Some((a, e, c)) = excel {
             v.push(raya());
             for (t, x) in [("Tamaño real", None), ("Ajustar las columnas a una página", Some((1, 0))), ("Ajustar la hoja a una página", Some((1, 1)))] {

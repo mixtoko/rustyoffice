@@ -353,3 +353,20 @@ fn tablas_propiedades_ordenar_y_convertir() {
     let (r, _) = releido(&mut e, "word/document.xml");
     assert_eq!(rejilla(&r), rejilla(&e));
 }
+
+#[test]
+fn columnas_y_color_de_pagina() {
+    let mut e = con(&format!("{}{}", p("uno"), p("dos")));
+    let c = en(&e, 0, 0);
+    e.columnas_seccion((c, c), 2).unwrap();
+    assert_eq!(e.doc.secciones[0].columnas, 2);
+    e.color_pagina((c, c), Some(0xDEEAF6)).unwrap();
+    assert_eq!(e.doc.fondo, Some(0xDEEAF6));
+    let (r, x) = releido(&mut e, "word/settings.xml");
+    assert!(x.contains("displayBackgroundShape"), "{x}");
+    assert_eq!((r.doc.fondo, r.doc.secciones[0].columnas), (Some(0xDEEAF6), 2));
+    e.color_pagina((c, c), None).unwrap();
+    assert_eq!(e.doc.fondo, None);
+    while e.deshacer(false).is_some() {}
+    assert_eq!((e.doc.fondo, e.doc.secciones[0].columnas), (None, 1));
+}

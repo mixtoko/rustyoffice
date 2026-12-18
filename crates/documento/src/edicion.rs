@@ -9,6 +9,7 @@ pub use cambios::ahora;
 mod esquema;
 mod estilos_doc;
 mod objetos;
+mod pagina_maq;
 mod tablas_maq;
 pub use esquema::{Entrada, TipoEntrada};
 pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
