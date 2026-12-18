@@ -4,35 +4,37 @@
 # publishing again yields the same commits and pushes fast-forward, without forcing.
 #
 # Git flow: `main` (releases), `develop` (integration) and the `v*` tags are published together.
-# `--rama` publishes a single feature/, release/ or hotfix/ branch (for example, so that
+# `--branch` publishes a single feature/, release/ or hotfix/ branch (for example, so that
 # GitHub Actions builds it on Windows and macOS).
 #
-# Older commits were written in Spanish: herramientas/publicar/mensajes.json holds the English
+# Older commits were written in Spanish: tools/publish/messages.json holds the English
 # message of each one (by original hash) and is applied while filtering. main and develop are not
 # published while a commit in them still has a Spanish message without a translation.
 #
-# Usage: herramientas/publicar.sh [--crear | --rama LOCAL_BRANCH [NAME_ON_GITHUB]]
+# Usage: tools/publish.sh [--create | --branch LOCAL_BRANCH [NAME_ON_GITHUB]]
+# (--crear and --rama, the old spellings, still work.)
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/.."
-export MENSAJES="$PWD/herramientas/publicar/mensajes.json"
-REMOTO=${PUBLICAR_REMOTO:-https://github.com/mixtoko/rustyoffice.git}
+export MESSAGES="$PWD/tools/publish/messages.json"
+REMOTO=${PUBLISH_REMOTE:-${PUBLICAR_REMOTO:-https://github.com/mixtoko/rustyoffice.git}}
+case "${1:-}" in --rama) set -- --branch "${@:2}" ;; --crear) set -- --create "${@:2}" ;; esac
 NOMBRE=mixtoko
 CORREO=11028203+mixtoko@users.noreply.github.com
 RAMAS=(main develop)
 DESTINO=
-if [ "${1:-}" = --rama ]; then
+if [ "${1:-}" = --branch ]; then
   RAMAS=("${2:?missing branch}")
   DESTINO=${3:-$2}
   case "$DESTINO" in
     feature/* | release/* | hotfix/*) ;;
-    *) echo "publicar.sh: only feature/, release/ or hotfix/ branches can be published on their own" >&2; exit 1 ;;
+    *) echo "publish.sh: only feature/, release/ or hotfix/ branches can be published on their own" >&2; exit 1 ;;
   esac
 fi
 if [ -z "$DESTINO" ]; then
   # Commits with Spanish text and no translation stop the publication.
   sin=$(python3 -I - "${RAMAS[@]}" <<'PY'
 import json, os, re, subprocess, sys
-tabla = json.load(open(os.environ["MENSAJES"])) if os.path.exists(os.environ["MENSAJES"]) else {}
+tabla = json.load(open(os.environ["MESSAGES"])) if os.path.exists(os.environ["MESSAGES"]) else {}
 tilde = re.compile(r"[áéíóúñÁÉÍÓÚÑ¿¡]")
 palabra = re.compile(r"(?<![-\w])(de|la|el|los|las|y|con|para|que|una|sin|por|al|del|se|ya|como|pero|cuando)(?![-\w])")
 codigo = re.compile(r"`[^`]*`")
@@ -50,12 +52,12 @@ for b in log.split("\x1e"):
 PY
 )
   if [ -n "$sin" ]; then
-    echo "publicar.sh: these commits need an English message in $MENSAJES:" >&2
+    echo "publish.sh: these commits need an English message in $MESSAGES:" >&2
     echo "$sin" >&2
     exit 1
   fi
 fi
-T=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/publicar.XXXXXX"); trap 'rm -rf "$T"' EXIT
+T=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/publish.XXXXXX"); trap 'rm -rf "$T"' EXIT
 git clone -q --no-local --single-branch -b "${RAMAS[0]}" . "$T/r"
 for r in "${RAMAS[@]:1}"; do
   git show-ref -q --verify "refs/heads/$r" && git -C "$T/r" fetch -q "$PWD" "refs/heads/$r:refs/heads/$r"
@@ -68,16 +70,16 @@ uvx -q git-filter-repo --force --replace-refs delete-no-add \
 import builtins, json, os
 t = getattr(builtins, "_mensajes", None)
 if t is None:
-    r = os.environ["MENSAJES"]
+    r = os.environ["MESSAGES"]
     t = builtins._mensajes = json.load(open(r)) if os.path.exists(r) else {}
 m = t.get(commit.original_id.decode())
 if m is not None:
     commit.message = m.encode() + b"\n"
 ' \
-  --invert-paths --path o.png --path herramientas/publicar/mensajes.json
+  --invert-paths --path o.png --path tools/publish/messages.json --path herramientas/publicar/mensajes.json
 git remote add origin "$REMOTO" 2>/dev/null || git remote set-url origin "$REMOTO"
 AYUDA=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
-if [ "${1:-}" = --crear ]; then
+if [ "${1:-}" = --create ]; then
   gh repo create mixtoko/rustyoffice --public --disable-wiki \
     --description "Fast, lightweight office suite in Rust: RustyWriter, RustyCalc and RustyImpress for Word, Excel, PowerPoint and OpenDocument files. Pre-alpha."
 fi

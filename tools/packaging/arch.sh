@@ -1,16 +1,16 @@
 #!/bin/bash
 # Builds the Arch Linux packages (rustyoffice-bin-*.pkg.tar.zst) from the portable
 # .tar.gz files, with makepkg in the official archlinux container and the PKGBUILD that
-# manifiestos.sh writes. The package only repackages the release binary, so both
+# manifests.sh writes. The package only repackages the release binary, so both
 # architectures are built here without running it.
-# Usage: herramientas/paquetes/arch.sh VERSION DIST_DIR OUT_DIR   (needs Docker)
+# Usage: tools/packaging/arch.sh VERSION DIST_DIR OUT_DIR   (needs Docker)
 #   DIST_DIR holds rustyoffice-VERSION-linux-{x86_64,aarch64}.tar.gz (either or both).
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 V=${1:?version}; D=$(realpath "${2:?dist dir}"); OUT=$(realpath -m "${3:?out dir}")
 mkdir -p "$OUT"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-herramientas/paquetes/manifiestos.sh "$V" "$D" "$T/m" --local >/dev/null
+tools/packaging/manifests.sh "$V" "$D" "$T/m" --local >/dev/null
 B=$T/m/aur
 ARCHES=
 for a in x86_64 aarch64; do
