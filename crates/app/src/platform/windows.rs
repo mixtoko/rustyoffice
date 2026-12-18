@@ -19,22 +19,9 @@ type Handle = *mut c_void;
 #[link(name = "kernel32")]
 extern "system" {
     fn AttachConsole(process: u32) -> i32;
-    fn GlobalAlloc(flags: u32, bytes: usize) -> Handle;
-    fn GlobalLock(h: Handle) -> *mut c_void;
-    fn GlobalUnlock(h: Handle) -> i32;
-    fn GlobalFree(h: Handle) -> Handle;
-    fn GlobalSize(h: Handle) -> usize;
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
     fn GetExitCodeProcess(h: Handle, code: *mut u32) -> i32;
     fn CloseHandle(h: Handle) -> i32;
-}
-#[link(name = "user32")]
-extern "system" {
-    fn OpenClipboard(window: Handle) -> i32;
-    fn CloseClipboard() -> i32;
-    fn EmptyClipboard() -> i32;
-    fn SetClipboardData(format: u32, h: Handle) -> Handle;
-    fn GetClipboardData(format: u32) -> Handle;
 }
 #[link(name = "shell32")]
 extern "system" {
@@ -248,78 +235,5 @@ pub fn ctrl(m: ModifiersState) -> bool {
 }
 pub fn external_documents(_: EventSender) {}
 
-/// The Windows clipboard, owned by the window.
-#[derive(Default)]
-pub struct Clipboard(usize);
-impl Clipboard {
-    pub fn connect(&mut self, _: &ActiveEventLoop, w: &Window, _: EventSender) {
-        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-        if let Ok(RawWindowHandle::Win32(h)) = w.window_handle().map(|h| h.as_raw()) {
-            self.0 = h.hwnd.get() as usize;
-        }
-    }
-    fn open(&self) -> bool {
-        // Another program may be holding it for a moment.
-        for _ in 0..10 {
-            // SAFETY: the handle is our window's, or null.
-            if unsafe { OpenClipboard(self.0 as Handle) } != 0 {
-                return true;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
-        false
-    }
-    /// Only text for now.
-    pub fn with_format(&self) -> bool {
-        false
-    }
-    pub fn html(&mut self) -> Option<String> {
-        None
-    }
-    pub fn copy(&mut self, s: String, _: Option<String>) {
-        let t: Vec<u16> = s.replace("\r\n", "\n").replace('\n', "\r\n").encode_utf16().chain([0]).collect();
-        if !self.open() {
-            return;
-        }
-        // SAFETY: the memory is ours until SetClipboardData takes it; if that fails, it is freed.
-        unsafe {
-            EmptyClipboard();
-            // 2 = GMEM_MOVEABLE, as the clipboard requires.
-            let h = GlobalAlloc(2, t.len() * 2);
-            let p = if h.is_null() { std::ptr::null_mut() } else { GlobalLock(h) };
-            if !p.is_null() {
-                std::ptr::copy_nonoverlapping(t.as_ptr(), p.cast(), t.len());
-                GlobalUnlock(h);
-                // 13 = CF_UNICODETEXT.
-                if SetClipboardData(13, h).is_null() {
-                    GlobalFree(h);
-                }
-            } else if !h.is_null() {
-                GlobalFree(h);
-            }
-            CloseClipboard();
-        }
-    }
-    pub fn paste(&mut self) -> Option<String> {
-        if !self.open() {
-            return None;
-        }
-        // SAFETY: the clipboard owns the memory; it is only read while locked and open.
-        let r = unsafe {
-            let h = GetClipboardData(13);
-            let p = if h.is_null() { std::ptr::null_mut() } else { GlobalLock(h) as *mut u16 };
-            let r = (!p.is_null()).then(|| {
-                let v = std::slice::from_raw_parts(p, GlobalSize(h) / 2);
-                let n = v.iter().position(|c| *c == 0).unwrap_or(v.len());
-                String::from_utf16_lossy(&v[..n])
-            });
-            if !p.is_null() {
-                GlobalUnlock(h);
-            }
-            CloseClipboard();
-            r
-        };
-        r.map(|s| s.replace("\r\n", "\n"))
-    }
-    pub fn release(&mut self) {}
-}
+/// The clipboard, with every format (see `clip_win.rs`).
+pub use super::clip_win::Clipboard;

@@ -97,10 +97,6 @@ extern "C" {
     fn class_addMethod(class: Id, sel: Sel, imp: *const c_void, kinds: *const c_char) -> i8;
     fn objc_msgSend();
 }
-#[link(name = "AppKit", kind = "framework")]
-extern "C" {
-    static NSPasteboardTypeString: Id;
-}
 fn sel(n: &CStr) -> Sel {
     // SAFETY: the name is a valid C string.
     unsafe { sel_registerName(n.as_ptr()) }
@@ -151,50 +147,5 @@ pub fn external_documents(em: EventSender) {
     }
 }
 
-/// The general pasteboard. Only used from the main thread, in the event loop.
-#[derive(Default)]
-pub struct Clipboard;
-impl Clipboard {
-    pub fn connect(&mut self, _: &ActiveEventLoop, _: &Window, _: EventSender) {}
-    /// Only text for now.
-    pub fn with_format(&self) -> bool {
-        false
-    }
-    pub fn html(&mut self) -> Option<String> {
-        None
-    }
-    pub fn copy(&mut self, s: String, _: Option<String>) {
-        // SAFETY: AppKit messages with their documented signatures; the string is released afterwards.
-        unsafe {
-            let pb = message!(objc_getClass(c"NSPasteboard".as_ptr()), c"generalPasteboard"; Id);
-            if pb.is_null() {
-                return;
-            }
-            let t = message!(objc_getClass(c"NSString".as_ptr()), c"alloc"; Id);
-            // 4 = NSUTF8StringEncoding.
-            let t = message!(t, c"initWithBytes:length:encoding:", s.as_ptr() => *const u8, s.len() => usize, 4usize => usize; Id);
-            if t.is_null() {
-                return;
-            }
-            message!(pb, c"clearContents"; isize);
-            message!(pb, c"setString:forType:", t => Id, NSPasteboardTypeString => Id; i8);
-            message!(t, c"release"; ());
-        }
-    }
-    pub fn paste(&mut self) -> Option<String> {
-        // SAFETY: as above; the string returned is autoreleased by the event loop's pool.
-        unsafe {
-            let pb = message!(objc_getClass(c"NSPasteboard".as_ptr()), c"generalPasteboard"; Id);
-            if pb.is_null() {
-                return None;
-            }
-            let t = message!(pb, c"stringForType:", NSPasteboardTypeString => Id; Id);
-            if t.is_null() {
-                return None;
-            }
-            let c = message!(t, c"UTF8String"; *const c_char);
-            (!c.is_null()).then(|| CStr::from_ptr(c).to_string_lossy().into_owned())
-        }
-    }
-    pub fn release(&mut self) {}
-}
+/// The general pasteboard, with every format (see `clip_mac.rs`).
+pub use super::clip_mac::Clipboard;
