@@ -2074,3 +2074,11 @@ Fila {}	Row {}
 Orden natural (2 antes que 10)	Natural order (2 before 10)
 Orden personalizado 	Custom sort order 
 (ninguno)	(none)
+# RustyWriter: index, hyphenation options, table formulas and frames
+Entrada de índice…	Index Entry…
+Índice alfabético…	Alphabetical Index…
+Entrada de índice	Index Entry
+Escribe el texto de la entrada	Type the text of the entry
+Separadores alfabéticos	Alphabetical delimiters
+Subentrada (opcional)	Subentry (optional)
+Índice alfabético	Alphabetical Index

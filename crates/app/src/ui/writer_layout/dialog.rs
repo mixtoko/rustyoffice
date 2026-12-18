@@ -34,6 +34,8 @@ pub(super) enum Target {
     /// Where the word is, and the synonyms offered.
     Thesaurus(document::edit::Selection, Vec<String>),
     PictureWatermark,
+    IndexEntry,
+    AlphabeticalIndex,
 }
 pub(super) struct Dialog {
     pub title: String,
@@ -256,6 +258,7 @@ impl App {
             Target::TabStops(_) => self.accept_tab_stops(&d),
             Target::StartList => self.accept_start_list(&d),
             Target::Legend(index) => self.accept_caption(&d, *index),
+            Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
             _ => self.accept_object(&d),
         };
