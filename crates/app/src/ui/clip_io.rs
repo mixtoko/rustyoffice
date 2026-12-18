@@ -25,6 +25,33 @@ impl Render for Prose {
         (mime == clip::HTML && !self.0.is_empty()).then(|| self.0.html().into_bytes())
     }
 }
+/// A picture copied as it is, and as PNG for programs that only take that.
+pub(super) struct Image(pub Arc<Vec<u8>>);
+impl Image {
+    fn mime(&self) -> Option<&'static str> {
+        Some(match render::image_size(&self.0)?.2 {
+            "png" => clip::PNG,
+            "jpg" | "jpeg" => "image/jpeg",
+            "gif" => "image/gif",
+            "bmp" => "image/bmp",
+            _ => return None,
+        })
+    }
+}
+impl Render for Image {
+    fn formats(&self) -> Vec<&'static str> {
+        let mut v = vec![clip::PNG];
+        v.extend(self.mime().filter(|m| *m != clip::PNG));
+        v
+    }
+    fn render(&self, mime: &str) -> Option<Vec<u8>> {
+        if mime == clip::PNG {
+            clip::to_png(&self.0)
+        } else {
+            (self.mime() == Some(mime)).then(|| self.0.to_vec())
+        }
+    }
+}
 /// Something drawn (shapes, a chart): painted into a PNG when it is asked for.
 pub(crate) struct Picture {
     pub commands: Vec<Command>,
@@ -178,16 +205,7 @@ impl App {
         let o = h.objects.get(i)?;
         let [_, _, w, hh] = ::spreadsheet::objects::bbox(&h, &o.anchor);
         let r: Arc<dyn Render> = match &o.content {
-            ::spreadsheet::Content::Image(d) => {
-                let mime = match render::image_size(d).map(|x| x.2) {
-                    Some("jpg" | "jpeg") => "image/jpeg",
-                    Some("gif") => "image/gif",
-                    Some("bmp") => "image/bmp",
-                    Some("png") => clip::PNG,
-                    _ => return Some(None),
-                };
-                Arc::new(clip::Ready(mime, d.clone()))
-            }
+            ::spreadsheet::Content::Image(d) => Arc::new(Image(d.clone())),
             ::spreadsheet::Content::Chart(g) => {
                 let (w, hh) = (w as f32, hh as f32);
                 let commands = render::charts::draw(&v.workbook.refreshed_chart(g, v.idx), 0., 0., w, hh, fonts);
@@ -198,6 +216,18 @@ impl App {
         self.outgoing = Some(r);
         if cut {
             self.sheet_cmd(Action::RemoveObject);
+        }
+        Some(Some(WindowCommand::Copy(String::new())))
+    }
+}
+
+impl App {
+    /// Ctrl+C on a picture chosen in RustyWriter: the picture, not the (empty) text selection.
+    pub(super) fn copy_writer_object(&mut self, cut: bool) -> Option<Option<WindowCommand>> {
+        let (b, _) = self.selected_image()?;
+        self.outgoing = Some(Arc::new(Image(Arc::new(b))));
+        if cut {
+            self.make(Action::WriterLayout(super::writer_layout::Am::DeleteObject));
         }
         Some(Some(WindowCommand::Copy(String::new())))
     }
@@ -315,6 +345,55 @@ mod tests {
         b.app.paste_from(&mut m);
         let bytes = b.app.tabs[b.app.current].bytes().unwrap();
         assert!(String::from_utf8_lossy(&bytes).contains("media/") || bytes.windows(4).any(|w| w == b"\x89PNG"), "the image went in");
+    }
+
+    #[test]
+    fn cells_from_rustycalc_become_a_table_in_rustywriter() {
+        let mut c = sheet();
+        type_in(&mut c, "uno\t2,5\n");
+        c.app.key(Key::Home, Mods::default(), None);
+        type_in(&mut c, "alto\t3\n");
+        c.app.make(Action::All);
+        let o = copy(&mut c);
+        let mut w = Bench::new();
+        w.app.make(Action::NewDocument);
+        w.paint();
+        w.app.paste_from(&mut Memory(Some(o)));
+        w.paint();
+        let bytes = w.app.tabs[w.app.current].bytes().unwrap();
+        let mut p = ooxml::Package::from_bytes(bytes).unwrap();
+        let x = String::from_utf8(p.part("word/document.xml").unwrap()).unwrap();
+        assert_eq!(x.matches("<w:tr").count(), 2, "{x}");
+        assert_eq!(x.matches("<w:tc>").count() + x.matches("<w:tc ").count(), 4, "{x}");
+        assert!(x.contains(">2,5<") && x.contains(">alto<"));
+    }
+
+    #[test]
+    fn a_picture_chosen_in_rustywriter_is_copied_as_a_picture() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        b.app.paste_image(png());
+        b.paint();
+        let c = {
+            let Some(View::Word(v)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+            let o = v.pages[0].objects[0].bbox;
+            v.to_screen(0, o)
+        };
+        let (x, y) = (c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        b.app.move_to(x, y);
+        b.app.press(x, y, Mods::default(), 1);
+        b.app.release(x, y);
+        b.paint();
+        assert!(b.app.object_selected());
+        let o = copy(&mut b);
+        assert!(o.text.is_empty());
+        assert_eq!(o.get(clip::PNG).as_deref(), Some(&png()));
+        // Cutting takes it out of the document.
+        let Some(WindowCommand::Copy(_)) = b.app.make(Action::Cut) else { panic!("nothing cut") };
+        b.paint();
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        assert!(v.pages[0].objects.is_empty());
     }
 
     #[test]
