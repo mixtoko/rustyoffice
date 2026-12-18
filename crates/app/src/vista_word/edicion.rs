@@ -4,6 +4,8 @@ use crate::interfaz::{Aspecto, Tecla};
 use dibujo::Fuentes;
 use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
+mod maqueta;
+pub use maqueta::{CambiosNav, ObjetoVisto};
 
 /// Lo necesario para editar. Existe desde que se pone el cursor.
 pub(super) struct Edita {
@@ -14,6 +16,8 @@ pub(super) struct Edita {
     /// Columna que se mantiene al subir y bajar.
     columna: Option<f32>,
     hitos: maquetacion::Hitos,
+    /// Layout in another thread and changes for the navigator.
+    fondo: maqueta::Fondo,
 }
 
 /// Distancia del principio del texto a un byte.
@@ -41,7 +45,7 @@ impl VistaWord {
         }
         let estilos = ed.estilos();
         self.sel = sel;
-        self.edita = Some(Box::new(Edita { ed, estilos, pendiente: vec![], columna: None, hitos }));
+        self.edita = Some(Box::new(Edita { ed, estilos, pendiente: vec![], columna: None, hitos, fondo: Default::default() }));
     }
     pub fn con_editor(&self) -> bool {
         self.edita.is_some()
@@ -168,7 +172,9 @@ impl VistaWord {
     fn rehacer(&mut self, f: &mut Fuentes, s: Seleccion) {
         let Some(e) = &mut self.edita else { return };
         let mut p = std::mem::take(&mut self.paginas);
-        let hecho = match e.ed.tomar_cambio() {
+        let c = e.ed.tomar_cambio();
+        e.fondo.cambio(c);
+        let hecho = match c {
             Cambio::Nada => true,
             Cambio::Parrafo(i, b) => maquetacion::retocar(&e.ed.doc, f, i, b, &mut p, &mut e.hitos),
             Cambio::Todo => false,

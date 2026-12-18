@@ -6,6 +6,7 @@ mod formulas;
 mod zona;
 mod hoja;
 mod laminas;
+mod maqueta;
 mod ortografia;
 mod papel;
 pub(crate) mod suite;
@@ -49,6 +50,8 @@ pub enum Evento {
     Activar(String),
     /// Diccionario cargado o sugerencias listas.
     Ortografia,
+    /// Whole layout of a document made in another thread.
+    Maqueta(u64),
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -88,6 +91,7 @@ pub enum Tecla {
     F4,
     F5,
     F7,
+    F11,
     Letra(char),
 }
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -268,6 +272,7 @@ enum Accion {
     MenuRecientes(bool),
     Reciente(u8),
     Orto(ortografia::Oo),
+    Maq(maqueta::Am),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -292,6 +297,8 @@ enum Arrastre {
     /// Se señala un rango para una fórmula.
     Punta,
     Campo(Cual),
+    /// Moving or resizing an object of a document.
+    Maq,
 }
 
 pub struct App {
@@ -345,6 +352,7 @@ pub struct App {
     e: f32,
     pub suite: suite::Suite,
     orto: ortografia::Ortografia,
+    maq: maqueta::Maqueta,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -513,6 +521,7 @@ impl App {
             e: 1.,
             suite: Default::default(),
             orto,
+            maq: Default::default(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -746,6 +755,7 @@ impl App {
             Evento::Arrastrando(b) => self.soltando = b,
             Evento::Existen(_) | Evento::Activar(_) => {}
             Evento::Ortografia => self.ortografia_lista(),
+            Evento::Maqueta(id) => self.maqueta_lista(id),
         }
         None
     }
@@ -777,6 +787,7 @@ impl App {
         }
         let pie = if self.pestanas.is_empty() { 0. } else { ALTO_PIE };
         self.contenido = [0., y, (aw - ANCHO_DESP).max(1.), (ah - y - pie - ANCHO_DESP).max(1.)];
+        self.reservar_maq();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.mesa);
         let area = self.contenido;
         // Un fallo al dibujar solo afecta a su pestaña.
@@ -830,6 +841,7 @@ impl App {
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
+        self.pintar_maq(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -926,6 +938,7 @@ impl App {
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
                 if !laminas && !matches!(self.vista(), Some(Vista::Hoja(_))) {
                     x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
+                    x += self.boton(o, "Ver ▾", x, y, h, Accion::Maq(maqueta::Am::MenuVer), t) + 2.;
                 }
             }
             if conv {
@@ -1447,6 +1460,7 @@ impl App {
             Accion::CerrarBusqueda => self.cerrar_busqueda(),
             Accion::Barra(_) | Accion::Campo(_) => {}
             Accion::Orto(o) => return self.orden_orto(o),
+            Accion::Maq(m) => return self.orden_maq(m),
             Accion::Completar(i) => {
                 if let Some(f) = self.sugeridas().get(i as usize).cloned() {
                     self.completar(&f);
@@ -1549,6 +1563,10 @@ impl App {
         self.raton = (x, y);
         let ahora = self.zona(x, y);
         match self.arrastre {
+            Arrastre::Maq => {
+                self.arrastrar_maq(x, y);
+                return (true, Cursor::Mano);
+            }
             Arrastre::Seleccion => {
                 match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
                     Some(Vista::Hoja(v)) => v.arrastrar(x, y),
@@ -1727,6 +1745,9 @@ impl App {
                     return None;
                 }
             }
+            if self.pulsar_maq(x, y, veces) {
+                return None;
+            }
             match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
                 Some(Vista::Hoja(v)) => v.pulsar(x, y, m.mayus),
                 Some(Vista::Word(v)) => v.pulsar(x, y, m.mayus, veces),
@@ -1743,6 +1764,7 @@ impl App {
         let a = std::mem::replace(&mut self.arrastre, Arrastre::No);
         match a {
             Arrastre::Borde { filas, i } => self.soltar_borde(filas, i, x, y),
+            Arrastre::Maq => self.soltar_maq(x, y),
             Arrastre::Objeto { i, tam } => {
                 let d = (x - self.pulsado.0, y - self.pulsado.1);
                 if let Some(v) = self.vista_hoja() {
@@ -1812,7 +1834,7 @@ impl App {
                 self.abrir_menu(x, y, vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja), raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
             }
             None if dentro(self.contenido, x, y) => {
-                if !self.menu_palabra(x, y) {
+                if !self.menu_objeto(x, y) && !self.menu_palabra(x, y) {
                     self.menu_contenido(x, y)
                 }
             }
@@ -1831,6 +1853,9 @@ impl App {
             return;
         }
         if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() {
+            return;
+        }
+        if self.rueda_maq(dy) {
             return;
         }
         if let Some(p) = &mut self.filtro {
@@ -1858,7 +1883,7 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_maq(s) {
             return;
         }
         if let Some(p) = &mut self.zona_papel {
@@ -1922,6 +1947,9 @@ impl App {
                 }
             }
             return None;
+        }
+        if let Some(r) = self.tecla_maq(k, m, texto) {
+            return r;
         }
         // Lo que vale siempre.
         if m.ctrl {
