@@ -316,3 +316,11 @@ fn campo_tras_texto_igual() {
     let modelo::Bloque::P(p) = &d.secciones[0].bloques[0] else { panic!() };
     assert!(matches!(&p.ins[..], [modelo::Ins::Texto { t, .. }, modelo::Ins::Campo { campo: modelo::Campo::Pagina, .. }] if t == "Página "), "{:?}", p.ins.len());
 }
+
+#[test]
+fn avisa_de_las_macros() {
+    let mut q = ooxml::Paquete::de_bytes(odt("", "", "<text:p>x</text:p>", MAESTRAS)).unwrap();
+    q.poner("Basic/Standard/M.xml", b"<x/>".to_vec());
+    let c = a_docx(&q.escribir().unwrap()).unwrap();
+    assert!(c.avisos.iter().any(|a| a.contains("macros")), "{:?}", c.avisos);
+}
