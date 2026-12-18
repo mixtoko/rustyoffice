@@ -203,3 +203,16 @@ fn let_en_espanol() {
     // Sin pánico con paréntesis de más.
     let _ = e("=LET(x;1;x)))");
 }
+#[test]
+fn ninguna_revienta() {
+    // Todas las del catálogo con argumentos de cualquier forma: ninguna se queda sin hacer ni revienta.
+    let h = hoja(&[Valor::Num(3.), Valor::Txt("x".into()), Valor::Num(-1e300)]);
+    for f in crate::catalogo::todas().iter().filter(|f| f.calculable()) {
+        for n in f.min..=f.max.min(4) {
+            for a in ["A1:A3", "1", "-1", "\"x\"", "{1,2;3,4}", "1/0", "\"\""] {
+                let r = calc(&h, &format!("{}{}({})", f.prefijo, f.ingles, vec![a; n].join(",")));
+                assert_ne!(r, Some(Valor::Error(crate::evaluar::NOMBRE)), "{} sin hacer", f.ingles);
+            }
+        }
+    }
+}
