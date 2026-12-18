@@ -45,7 +45,7 @@ const FICHAS: [Ficha; 4] = [
         crea: false,
         color: 0x1A6FD4,
         categorias: "Office;",
-        palabras: "oficina;documento;hoja;presentación;recientes;",
+        palabras: "documento;hoja;presentación;recientes;",
         extensiones: &[],
         mime: &[],
     },
@@ -187,7 +187,11 @@ fn comillas(s: &str) -> String {
 /// Texto del `.desktop` del componente, que se ejecuta con `programa`.
 pub fn escritorio(c: Componente, programa: &str) -> String {
     let f = c.ficha();
-    let exe = comillas(programa);
+    let mut exe = comillas(programa);
+    // Si no se puede llamar por su nombre (otro programa ocupa el enlace), se pide.
+    if Componente::de_programa(programa) != c {
+        exe += &format!(" --componente {}", f.id);
+    }
     let mut s = format!(
         "[Desktop Entry]\nType=Application\nName={}\nGenericName={}\nComment={}\nExec={exe} %F\nIcon={}\nTerminal=false\nCategories={}\nKeywords={}\nStartupWMClass={}\nStartupNotify=true\n",
         f.nombre, f.generico, f.comentario, f.id, f.categorias, f.palabras, f.id
@@ -201,7 +205,8 @@ pub fn escritorio(c: Componente, programa: &str) -> String {
         s += &format!("Actions={};\n", nuevos.iter().map(|c| format!("nuevo-{}", c.id())).collect::<Vec<_>>().join(";"));
     }
     for n in nuevos {
-        s += &format!("\n[Desktop Action nuevo-{}]\nName={}\nExec={exe} --componente {} --nuevo\n", n.id(), n.ficha().nuevo, n.id());
+        let exe = if n == c { exe.clone() } else { format!("{} --componente {}", comillas(programa), n.id()) };
+        s += &format!("\n[Desktop Action nuevo-{}]\nName={}\nExec={exe} --nuevo\n", n.id(), n.ficha().nuevo);
     }
     s
 }
@@ -269,8 +274,12 @@ mod pruebas {
         assert!(s.contains("\nStartupWMClass=folio\n"));
         assert!(s.contains("\nIcon=folio\n"));
         assert!(s.contains("application/vnd.oasis.opendocument.text;"));
-        assert!(s.contains("[Desktop Action nuevo-folio]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/folio\" --componente folio --nuevo\n"));
-        let l = escritorio(Componente::Oficina, "/o");
+        assert!(s.contains("[Desktop Action nuevo-folio]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/folio\" --nuevo\n"));
+        let l = escritorio(Componente::Oficina, "/o/oficina");
+        assert!(l.contains("\nExec=\"/o/oficina\" %F\n"));
+        assert!(l.contains("Exec=\"/o/oficina\" --componente abaco --nuevo\n"));
+        // Sin enlace con su nombre, se pide el componente.
+        assert!(escritorio(Componente::Abaco, "/o/oficina").contains("\nExec=\"/o/oficina\" --componente abaco %F\n"));
         assert!(!l.contains("MimeType"), "el lanzador no se ofrece en «Abrir con»");
         assert!(l.contains("Actions=nuevo-folio;nuevo-abaco;\n"));
         assert!(!escritorio(Componente::Proyector, "/p").contains("Actions"));

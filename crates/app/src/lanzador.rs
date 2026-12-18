@@ -162,17 +162,18 @@ impl Lanzador {
     }
     /// Texto que no pasa de `w`, cortado con puntos suspensivos.
     fn recortado(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, tam: f32, color: u32, negrita: bool) {
-        let mut s: String = s.chars().take(300).map(|c| if c.is_control() { ' ' } else { c }).collect();
-        while !s.is_empty() && self.ancho(&s, tam) > w {
-            s.pop();
-            while s.ends_with(' ') {
-                s.pop();
-            }
-            if self.ancho(&s, tam) + tam <= w {
-                s.push('…');
-                break;
-            }
+        let s: String = s.chars().take(300).map(|c| if c.is_control() { ' ' } else { c }).collect();
+        let c = self.fuentes.buscar("Carlito", negrita, false);
+        let f = self.fuentes.formar(&c, &s);
+        if f.ancho * tam <= w {
+            self.rotulo(o, &s, x, y, tam, color, negrita);
+            return;
         }
+        let mut b = f.byte_en(((w - tam * 0.8) / tam).max(0.)).min(s.len());
+        while !s.is_char_boundary(b) {
+            b -= 1;
+        }
+        let s = format!("{}…", s[..b].trim_end());
         self.rotulo(o, &s, x, y, tam, color, negrita);
     }
 
@@ -307,10 +308,11 @@ fn icono(o: &mut Vec<Orden>, c: Componente, x: f32, y: f32, s: f32) {
             r(o, 40., 110., 48., 8., ficha.color);
         }
         Componente::Oficina => {
-            r(o, 34., 10., 76., 96., Componente::Abaco.ficha().color);
-            r(o, 16., 24., 72., 94., Componente::Folio.ficha().color);
+            r(o, 48., 4., 70., 88., Componente::Proyector.ficha().color);
+            r(o, 32., 16., 72., 92., Componente::Abaco.ficha().color);
+            r(o, 14., 28., 72., 94., Componente::Folio.ficha().color);
             for (i, l) in [44., 44., 44., 28.].iter().enumerate() {
-                raya(o, 30., 45. + i as f32 * 14., *l, 6., 0xFFFFFF);
+                raya(o, 28., 49. + i as f32 * 14., *l, 6., 0xFFFFFF);
             }
         }
     }
