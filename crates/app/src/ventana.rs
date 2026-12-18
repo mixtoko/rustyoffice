@@ -101,7 +101,7 @@ impl Pantalla for App {
         if let Some(r) = self.orden_proyector(s) {
             return r;
         }
-        self.orden_comun(s)
+        self.orden_comun(s).or_else(|| self.orden_calc(s))
     }
     fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         App::pintar(self, px, w, h, e)

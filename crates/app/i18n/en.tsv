@@ -355,7 +355,6 @@ Coma	Comma
 Definir área de impresión	Define Print Range
 Delante de:	Insert before:
 Descendente	Descending
-Desproteger hoja	Unprotect Sheet
 Dirección    	Direction   
 Día	Day
 Día laborable	Weekday
@@ -392,7 +391,6 @@ Ordenar por  	Sort by
 Ordenar {}	Sort {}
 Ordenar…	Sort…
 Otro 	Other 
-Proteger hoja	Protect Sheet
 Punto y coma	Semicolon
 Quitada 1 fila repetida	Removed 1 duplicate row
 Quitadas {} filas repetidas	Removed {} duplicate rows
@@ -1618,6 +1616,91 @@ Ilustración	Figure
 Leyenda	Caption
 Tabla	Table
 Índice de ilustraciones	Table of Figures
+Cambiar el alto de las filas	Change the height of rows
+Cambiar el ancho de las columnas	Change the width of columns
+Contraseña	Password
+Dar formato a las celdas	Format cells
+Desproteger hoja…	Unprotect Sheet…
+Desproteger la estructura del libro	Unprotect Workbook Structure
+Desproteger la estructura del libro…	Unprotect Workbook Structure…
+Desproteger la hoja	Unprotect Sheet
+Estructura del libro desprotegida	Workbook structure unprotected
+Estructura del libro protegida	Workbook structure protected
+Insertar columnas	Insert columns
+Insertar filas	Insert rows
+Insertar hipervínculos	Insert hyperlinks
+Las contraseñas no coinciden	The passwords do not match
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	Sheets cannot be added, deleted, moved, hidden or renamed.
+Ordenar	Sort
+Proteger hoja…	Protect Sheet…
+Proteger la estructura del libro	Protect Workbook Structure
+Proteger la estructura del libro…	Protect Workbook Structure…
+Proteger la hoja «{}»	Protect Sheet “{}”
+Repetir contraseña	Confirm password
+Seleccionar celdas protegidas	Select protected cells
+Seleccionar celdas sin proteger	Select unprotected cells
+Sin contraseña, cualquiera puede quitar la protección.	Without a password, anyone can remove the protection.
+Todos los usuarios de esta hoja pueden:	All users of this sheet can:
+Usar el filtro automático	Use AutoFilter
+Gestionar nombres…	Manage Names…
+(no hay nombres)	(no names)
+Añadir	Add
+Elige en la lista el nombre que quieres cambiar	Choose in the list the name you want to change
+Elige en la lista el nombre que quieres eliminar	Choose in the list the name you want to delete
+Está en una hoja oculta	It is on a hidden sheet
+Gestionar nombres	Manage Names
+Libro	Workbook
+Nombre «{}» definido para {}	Name “{}” defined for {}
+Se refiere a	Refers to
+«{}» no es una referencia ni un nombre válido	“{}” is neither a reference nor a valid name
+«{}» no se refiere a un rango	“{}” does not refer to a range
+Ámbito	Scope
+(ninguna)	(none)
+Columna	Column
+El filtro necesita una fila de títulos y datos debajo	The filter needs a row of titles and data below it
+En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».	In texts, * is any text and ? any letter with “equals” and “does not equal”.
+Escribe cuántos, con un número entero	Type how many, as a whole number
+Filtro estándar	Standard Filter
+Quitar el filtro de esta columna	Remove the filter from this column
+el N % mayor	largest N %
+el N % menor	smallest N %
+es igual a	equals
+es mayor o igual que	is greater than or equal to
+es mayor que	is greater than
+es menor o igual que	is less than or equal to
+es menor que	is less than
+los N mayores	largest N
+los N menores	smallest N
+no empieza por	does not begin with
+no es igual a	does not equal
+no termina en	does not end with
+o bien	or
+y además	and
+Filtro estándar…	Standard Filter…
+Impresión de la hoja…	Sheet Printing…
+Ajustar a páginas	Fit to pages
+Columnas que se repiten	Columns to repeat
+Escala	Scale
+Escala (%)	Scale (%)
+Escribe la escala	Type the scale
+Escribe las columnas así: A:B	Type the columns like this: A:B
+Escribe las filas así: 1:2	Type the rows like this: 1:2
+Escribe un número	Type a number
+Filas que se repiten	Rows to repeat
+Impresión de «{}»	Printing of “{}”
+Páginas de alto	Pages tall
+Páginas de ancho	Pages wide
+Quitar el salto de página de esta columna	Remove the page break of this column
+Quitar el salto de página de esta fila	Remove the page break of this row
+Salto de página antes de esta columna	Page break before this column
+Salto de página antes de esta fila	Page break before this row
+por ejemplo, 1:2	for example, 1:2
+por ejemplo, A:B	for example, A:B
+vacío: las que hagan falta	empty: as many as needed
+Insertar imagen…	Insert Image…
+Esa imagen no es PNG, JPEG, GIF ni BMP	That image is not PNG, JPEG, GIF or BMP
+La imagen está vacía	The image is empty
+Un CSV no guarda imágenes: guárdalo como Excel	A CSV does not keep images: save it as Excel
 # Spreadsheet locale
 Configuración regional	Locale
 Predeterminada: {}	Default: {}

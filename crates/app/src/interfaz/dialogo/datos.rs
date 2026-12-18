@@ -62,15 +62,18 @@ fn nombres_columnas(l: &::hoja::Libro, h: &Hoja, r: Rango, encabezado: bool) -> 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in super::super) enum HaceHoja {
     Ocultar(u16),
-    Proteger(u16, bool),
     Area(bool),
+    /// Row (or column) page break at the cursor: put or take away.
+    Salto(bool, bool),
 }
 
 impl App {
     /// Extra entries for the sheet tab menu.
     pub(in super::super) fn opciones_hoja(&mut self, i: usize, v: &mut Vec<barra::Opcion>) {
         let Some(vh) = self.vista_hoja() else { return };
-        let Some(h) = vh.libro.hojas.get(i).cloned() else { return };
+        if vh.libro.hojas.get(i).is_none() {
+            return;
+        }
         let ocultas = vh.libro.hojas.iter().any(|h| h.oculta);
         let i16 = i.min(u16::MAX as usize) as u16;
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
@@ -79,7 +82,7 @@ impl App {
         if ocultas {
             v.push(op("Mostrar hojas ocultas…", "", abre(Abre::MostrarHojas)));
         }
-        v.push(op(if h.protegida { "Desproteger hoja" } else { "Proteger hoja" }, "", hace(HaceHoja::Proteger(i16, !h.protegida))));
+        v.extend(self.opcion_proteger(Some(i)));
     }
     /// Entries of the «Datos» menu that belong to this module.
     pub(in super::super) fn opciones_datos(&mut self, v: &mut Vec<barra::Opcion>) {
@@ -92,12 +95,22 @@ impl App {
             op("Rellenar serie…", "", abre(Abre::Serie)),
             op("Quitar duplicados…", "", abre(Abre::Duplicados)),
             op("Texto en columnas…", "", abre(Abre::Columnas)),
+            op("Filtro estándar…", "", abre(Abre::Estandar(u16::MAX))),
+            op("Gestionar nombres…", "Ctrl+F3", abre(Abre::Nombres)),
+            op("Insertar imagen…", "", Accion::Imagen),
             raya(),
             op("Definir área de impresión", "", hace(HaceHoja::Area(true))),
         ]);
         if area {
             v.push(op("Quitar área de impresión", "", hace(HaceHoja::Area(false))));
         }
+        v.push(op("Impresión de la hoja…", "", abre(Abre::ImpresionHoja)));
+        let saltos = self.opciones_saltos();
+        v.extend(saltos);
+        let activa = self.vista_hoja().map(|v| v.idx);
+        v.push(raya());
+        v.extend(self.opcion_proteger(activa));
+        v.extend(self.opcion_proteger(None));
     }
     pub(in super::super) fn hacer_hoja(&mut self, a: HaceHoja) {
         if !self.poder_editar() || !self.confirmar_celda(0, 0) {
@@ -114,11 +127,7 @@ impl App {
                     }
                 }
             }
-            HaceHoja::Proteger(i, si) => {
-                if self.editar(|e, v| e.proteger(&mut v.libro, i as usize, si)).is_some() {
-                    self.anotar(if si { "Hoja protegida: las celdas bloqueadas no se pueden cambiar" } else { "Hoja desprotegida" });
-                }
-            }
+            HaceHoja::Salto(filas, poner) => self.poner_salto(filas, poner),
             HaceHoja::Area(si) => {
                 let r = si.then_some(r);
                 if self.editar(|e, v| e.area_impresion(&mut v.libro, hoja, r)).is_some() {

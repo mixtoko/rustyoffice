@@ -22,7 +22,7 @@ fn texto(h: &Hoja, f: u32, c: u32) -> bool {
     h.celda(f, c).is_some_and(|x| matches!(x.tipo, Tipo::Compartido | Tipo::Propio))
 }
 /// El punto de la hoja en esos píxeles.
-fn punto(h: &Hoja, x: f64, y: f64) -> Punto {
+pub(crate) fn punto(h: &Hoja, x: f64, y: f64) -> Punto {
     let (x, y) = (x.max(0.), y.max(0.));
     let (col, fila) = (h.ancho.indice(x, MAX_COLS), h.alto.indice(y, MAX_FILAS));
     Punto { col, dx: (x - h.ancho.pos(col)).clamp(0., h.ancho.tam(col)), fila, dy: (y - h.alto.pos(fila)).clamp(0., h.alto.tam(fila)) }
@@ -234,6 +234,62 @@ impl Editor {
             Ok(h.objetos.len() - 1)
         })
     }
+    /// Puts a picture with its top-left corner on cell (`f`, `c`), at most 480 pixels wide or
+    /// 360 tall. `ext` is `png`, `jpeg`, `gif` or `bmp`; `w` and `al` its size in pixels.
+    pub fn insertar_imagen(&mut self, l: &mut Libro, i: usize, (f, c): (u32, u32), b: Vec<u8>, ext: &str, (w, al): (u32, u32)) -> R<usize> {
+        if self.es_csv() {
+            return Err("Un CSV no guarda imágenes: guárdalo como Excel".into());
+        }
+        if l.hojas[i].protegida {
+            return Err("La hoja está protegida".into());
+        }
+        let tipo = match ext {
+            "png" => "image/png",
+            "jpeg" | "jpg" => "image/jpeg",
+            "gif" => "image/gif",
+            "bmp" => "image/bmp",
+            _ => return Err("Esa imagen no es PNG, JPEG, GIF ni BMP".into()),
+        };
+        if w == 0 || al == 0 {
+            return Err("La imagen está vacía".into());
+        }
+        let k = (480. / w as f64).min(360. / al as f64).min(1.);
+        let tam = ((w as f64 * k).max(1.), (al as f64 * k).max(1.));
+        let p = Punto { col: c.min(MAX_COLS - 1), dx: 0., fila: f.min(MAX_FILAS - 1), dy: 0. };
+        let datos = Arc::new(b);
+        self.entero(l, (i, Rango::una(f, c)), |s, l| {
+            s.paquete.renovar();
+            let q = &mut s.paquete;
+            let libre = |q: &ooxml::Paquete, n: &str, e: &str| (1..).map(|k| format!("xl/{n}{k}.{e}")).find(|p| !q.existe(p)).unwrap_or_default();
+            let dibujo = match q.relaciones(&s.partes[i]).values().find(|r| r.tipo == "drawing" && !r.externa).map(|r| r.destino.clone()) {
+                Some(d) => d,
+                None => {
+                    let d = libre(q, "drawings/drawing", "xml");
+                    let b = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<xdr:wsDr xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"/>");
+                    let rel = anadir_parte(q, &s.partes[i], &d, b.into_bytes(), "drawing", "application/vnd.openxmlformats-officedocument.drawing+xml").map_err(err)?;
+                    s.k[i].dibujo = Some(rel);
+                    d
+                }
+            };
+            let parte = libre(q, "media/image", if ext == "jpg" { "jpeg" } else { ext });
+            let rel = anadir_parte(q, &dibujo, &parte, datos.to_vec(), "image", tipo).map_err(err)?;
+            let n = editar(q, &dibujo, |a| {
+                let mut id = 1;
+                a.raiz.recorrer(&mut |e| if e.es("cNvPr") { id = id.max(e.atr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
+                let (cx, cy) = ((tam.0 * EMU) as i64, (tam.1 * EMU) as i64);
+                let e = a.de_texto(&format!(
+                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"{cx}\" cy=\"{cy}\"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{id}\" name=\"Imagen {id}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>",
+                    p.col, p.fila
+                ));
+                a.raiz.hijos.push(ooxml::arbol::Hijo::E(e));
+                Ok(a.raiz.elems().count() - 1)
+            })
+            .map_err(err)?;
+            let h = Arc::make_mut(&mut l.hojas[i]);
+            h.objetos.push(Objeto { ancla: Ancla::Una(p, tam.0, tam.1), contenido: Contenido::Imagen(datos), n });
+            Ok(h.objetos.len() - 1)
+        })
+    }
     fn tocar_objeto(&mut self, l: &mut Libro, i: usize, k: usize, f: impl FnOnce(&mut Arbol, usize, &mut Hoja) -> Option<()>) -> R<()> {
         if l.hojas[i].protegida {
             return Err("La hoja está protegida".into());
@@ -338,5 +394,31 @@ mod pruebas {
         }
         assert!(abrir(e.bytes(&l).unwrap()).hojas[0].objetos.is_empty());
         assert!(e.insertar_grafico(&mut l, 0, Rango::una(9, 9), 0).is_err());
+    }
+}
+
+#[cfg(test)]
+mod pruebas_imagen {
+    use super::*;
+
+    #[test]
+    fn imagen_en_una_celda() {
+        let mut q = crate::nuevo::plantilla("H");
+        let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::de_paquete(q).unwrap();
+        let png = b"\x89PNG\r\n\x1a\nfalso".to_vec();
+        assert!(e.insertar_imagen(&mut l, 0, (2, 1), png.clone(), "tiff", (10, 10)).is_err());
+        e.insertar_imagen(&mut l, 0, (2, 1), png.clone(), "png", (960, 100)).unwrap();
+        e.insertar_imagen(&mut l, 0, (8, 0), png.clone(), "png", (20, 20)).unwrap();
+        let mut q = ooxml::Paquete::de_bytes(e.bytes(&l).unwrap()).unwrap();
+        let m = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+        let o = &m.hojas[0].objetos;
+        assert_eq!(o.len(), 2);
+        assert!(matches!(&o[0].contenido, Contenido::Imagen(b) if **b == png));
+        // Wide pictures are made smaller, keeping their shape.
+        assert!(matches!(o[0].ancla, Ancla::Una(p, w, h) if p.col == 1 && p.fila == 2 && (w - 480.).abs() < 1. && (h - 50.).abs() < 1.), "{:?}", o[0].ancla);
+        assert!(q.existe("xl/media/image1.png") && q.existe("xl/media/image2.png"));
+        e.deshacer(&mut l, false).unwrap();
+        assert_eq!(l.hojas[0].objetos.len(), 1);
     }
 }

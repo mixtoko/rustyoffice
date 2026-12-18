@@ -120,6 +120,7 @@ impl App {
         let Some(p) = &self.filtro else { return };
         let v = p.lista();
         let (campo, desde, faltan) = (p.campo.clone(), p.desde.min(v.len().saturating_sub(FILAS)), p.faltan);
+        let estandar = Accion::Dialogo(dialogo::Act::Abrir(dialogo::Abre::Estandar(p.col.min(u16::MAX as u32 - 1) as u16)));
         let todos = !v.is_empty() && v.iter().all(|i| p.opciones[*i].visible);
         let ver: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::idioma::tr(if campo.texto.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), todos))
             .chain(v.iter().skip(desde).take(FILAS).map(|i| {
@@ -127,7 +128,7 @@ impl App {
                 (Some(*i), if x.texto.is_empty() { crate::idioma::tr("(Vacías)").into() } else { x.texto.replace('\n', " ") }, x.visible)
             }))
             .collect();
-        let alto = 8. + 2. * 26. + 8. + 34. + (FILAS + 1) as f32 * 22. + if faltan { 22. } else { 0. } + 40.;
+        let alto = 8. + 3. * 26. + 8. + 34. + (FILAS + 1) as f32 * 22. + if faltan { 22. } else { 0. } + 40.;
         let (x, mut y) = (p.sitio.0.min(aw - ANCHO - 4.).max(2.), p.sitio.1.min(ah - alto - 4.).max(2.));
         self.zonas.push(([0., 0., aw, ah], Accion::FiltroCerrar));
         o.push(Orden::Velo { x: x + 2., y: y + 3., w: ANCHO, h: alto, color: 0, alfa: 0.18 });
@@ -139,6 +140,8 @@ impl App {
             self.boton(o, s, x + 4., y, 26., Accion::FiltroOrdenar(d), t);
             y += 26.;
         }
+        self.boton(o, "Filtro estándar…", x + 4., y, 26., estandar, t);
+        y += 26.;
         o.push(Orden::Rect { x: x + 8., y: y + 3., w: ANCHO - 16., h: 1. / self.e, color: t.linea });
         y += 8.;
         let c = [x + 8., y, ANCHO - 16., 26.];

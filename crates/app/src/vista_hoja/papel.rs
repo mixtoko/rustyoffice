@@ -84,6 +84,7 @@ impl VistaHoja {
         let Some(h) = self.hoja() else { return };
         let im = h.impresion.clone();
         let (mut zonas, titulos) = self.libro.zona_impresa(self.idx);
+        let titulos_c = self.libro.columnas_impresas(self.idx);
         if let Some(r) = solo {
             zonas = vec![r];
         }
@@ -94,9 +95,10 @@ impl VistaHoja {
         let util = ((im.papel.0 - im.margen[0] - im.margen[1]).max(50.), (im.papel.1 - im.margen[2] - im.margen[3]).max(50.));
         // Alto de las filas de título, en píxeles de hoja.
         let alto_titulo = |r: &Rango| titulos.filter(|t| t.0 < r.f1).map_or(0., |t| h.alto.pos(t.1 + 1) - h.alto.pos(t.0));
+        let ancho_titulo = |r: &Rango| titulos_c.filter(|t| t.0 < r.c1).map_or(0., |t| h.ancho.pos(t.1 + 1) - h.ancho.pos(t.0));
         let reparto = |r: &Rango, k: f32| {
             let z = k as f64 * 0.75;
-            let cols = cortes(&h.ancho, r.c0, r.c1, util.0 as f64 / z, &im.saltos.1);
+            let cols = cortes(&h.ancho, r.c0, r.c1, (util.0 as f64 / z - ancho_titulo(r)).max(20.), &im.saltos.1);
             let filas = cortes(&h.alto, r.f0, r.f1, (util.1 as f64 / z - alto_titulo(r)).max(20.), &im.saltos.0);
             (filas, cols)
         };
@@ -121,7 +123,8 @@ impl VistaHoja {
                         return;
                     }
                     let t = titulos.filter(|t| t.1 < *f0);
-                    let p = self.en_papel(&h, Rango { f0: *f0, c0: *c0, f1: *f1, c1: *c1 }, t, k * 0.75, f);
+                    let tc = titulos_c.filter(|t| t.1 < *c0);
+                    let p = self.en_papel(&h, Rango { f0: *f0, c0: *c0, f1: *f1, c1: *c1 }, (t, tc), k * 0.75, f);
                     // Las que quedarían en blanco no se gastan.
                     if p.ordenes.iter().any(|o| !matches!(o, Orden::Recorte { .. } | Orden::FinRecorte)) {
                         todas.push(p);
@@ -183,34 +186,48 @@ impl VistaHoja {
         }
         Some(Rango { f0: 0, c0: 0, f1: fi?, c1: co? })
     }
-    fn en_papel(&mut self, h: &Arc<Hoja>, r: Rango, titulos: Option<(u32, u32)>, z: f32, f: &mut Fuentes) -> Pagina {
+    /// One page: the range `r`, with the title rows above it and the title columns at its left.
+    fn en_papel(&mut self, h: &Arc<Hoja>, r: Rango, (titulos, titulos_c): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fuentes) -> Pagina {
         let im = &h.impresion;
         let mut p = Pagina { ancho: im.papel.0, alto: im.papel.1, ..Default::default() };
         let zd = z as f64;
         let (px, py) = (h.ancho.pos(r.c0), h.alto.pos(r.f0));
         let (w, a) = ((h.ancho.pos(r.c1 + 1) - px) * zd, (h.alto.pos(r.f1 + 1) - py) * zd);
         let at = titulos.map_or(0., |t| (h.alto.pos(t.1 + 1) - h.alto.pos(t.0)) * zd);
+        let wt = titulos_c.map_or(0., |t| (h.ancho.pos(t.1 + 1) - h.ancho.pos(t.0)) * zd);
         let libre = |papel: f32, m: f32, n: f32, usa: f64, centra: bool| m as f64 + if centra { ((papel - m - n) as f64 - usa).max(0.) / 2. } else { 0. };
-        let x0 = libre(im.papel.0, im.margen[0], im.margen[1], w, im.centrada.0);
+        let x0 = libre(im.papel.0, im.margen[0], im.margen[1], w + wt, im.centrada.0);
         let y0 = libre(im.papel.1, im.margen[2], im.margen[3], a + at, im.centrada.1);
-        let vc = visibles(&h.ancho, px, w / zd, r.c1 + 1);
-        for (desde, hasta, y) in titulos.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]) {
-            let (p0, p1) = (h.alto.pos(desde), h.alto.pos(hasta + 1));
-            let mut ini = p0;
-            // De una fila muy baja caben miles: `visibles` da como mucho 5000 cada vez.
-            while ini < p1 {
-                let vf = visibles(&h.alto, ini, p1 - ini, hasta + 1);
-                let Some(u) = vf.last().copied() else { break };
-                if vc.is_empty() {
-                    break;
+        let columnas: Vec<(u32, f64, f64, Vec<_>)> = titulos_c
+            .map(|t| (t.0, t.1, x0))
+            .into_iter()
+            .chain([(r.c0, r.c1, x0 + wt)])
+            .map(|(c0, c1, x)| {
+                let (q0, q1) = (h.ancho.pos(c0), h.ancho.pos(c1 + 1));
+                (c0, q0, x, visibles(&h.ancho, q0, q1 - q0, c1 + 1))
+            })
+            .collect();
+        for (_, qx, x, vc) in &columnas {
+            let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx) * zd));
+            for (desde, hasta, y) in titulos.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]) {
+                let (p0, p1) = (h.alto.pos(desde), h.alto.pos(hasta + 1));
+                let mut ini = p0;
+                // De una fila muy baja caben miles: `visibles` da como mucho 5000 cada vez.
+                while ini < p1 {
+                    let vf = visibles(&h.alto, ini, p1 - ini, hasta + 1);
+                    let Some(u) = vf.last().copied() else { break };
+                    if vc.is_empty() {
+                        break;
+                    }
+                    let o = &mut p.ordenes;
+                    o.push(Orden::Recorte { x: x0 as f32 - 1., y: (y + (ini - p0) * zd) as f32 - 1., w: w as f32 + 2., h: ((u.1 + u.2 - ini) * zd) as f32 + 2. });
+                    self.zona(h, &vf, &vc, &|q| (x0 + (q - px) * zd) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::CLARO);
+                    o.push(Orden::FinRecorte);
+                    ini = u.1 + u.2;
                 }
-                let o = &mut p.ordenes;
-                o.push(Orden::Recorte { x: x0 as f32 - 1., y: (y + (ini - p0) * zd) as f32 - 1., w: w as f32 + 2., h: ((u.1 + u.2 - ini) * zd) as f32 + 2. });
-                self.zona(h, &vf, &vc, &|q| (x0 + (q - px) * zd) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::CLARO);
-                o.push(Orden::FinRecorte);
-                ini = u.1 + u.2;
             }
         }
+        let x0 = x0 + wt;
         for e in &h.enlaces {
             let g = e.rango;
             if g.f0 <= r.f1 && g.f1 >= r.f0 && g.c0 <= r.c1 && g.c1 >= r.c0 {
@@ -233,5 +250,21 @@ mod pruebas {
         let v = cortes(&e, 0, 12, 100., &[3]);
         assert_eq!(v, [(0, 2), (3, 8), (9, 9), (10, 10), (11, 12)]);
         assert_eq!(cabecera("&LIzq&C&\"Arial,Bold\"&12Pág. &P de &N&R&A && &F", 2, 5, "H", "f"), ["Izq".to_string(), "Pág. 2 de 5".into(), "H & f".into()]);
+    }
+
+    #[test]
+    fn columnas_que_se_repiten() {
+        let mut q = hoja::nuevo::plantilla("H");
+        let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+        let mut e = hoja::edicion::Editor::de_paquete(q).unwrap();
+        e.escribir(&mut l, 0, (0..6).map(|c| (0, c, if c == 0 { "Título".to_string() } else { format!("dato{c}") })).collect()).unwrap();
+        e.ancho(&mut l, 0, 1, 5, 500.).unwrap();
+        e.titulos_impresion(&mut l, 0, None, Some((0, 0))).unwrap();
+        let (p, _, _) = VistaHoja::paginas_con(l, true, &[0], "x", &mut Fuentes::default(), &std::sync::atomic::AtomicBool::new(false), None);
+        assert!(p.len() >= 3, "{}", p.len());
+        let tiene = |pg: &Pagina, t: &str| pg.ordenes.iter().any(|o| matches!(o, Orden::Texto { forma, .. } if &*forma.texto == t));
+        assert!(p.iter().all(|pg| tiene(pg, "Título")));
+        // Each data column is printed once, after the titles.
+        assert_eq!((1..6).filter(|c| p.iter().any(|pg| tiene(pg, &format!("dato{c}")))).count(), 5);
     }
 }

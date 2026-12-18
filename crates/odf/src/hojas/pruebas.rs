@@ -166,7 +166,7 @@ pub(super) fn xlsx() -> Vec<u8> {
     let mut q = Paquete::nuevo(&[
         ("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/></Types>"),
         ("_rels/.rels", &format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
-        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><bookViews><workbookView activeTab=\"0\"/></bookViews><sheets><sheet name=\"Uno\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Hoja dos\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/></sheets><definedNames><definedName name=\"Total\">Uno!$B$1</definedName><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">Uno!$A$1:$D$5</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Uno!$1:$1</definedName></definedNames></workbook>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><bookViews><workbookView activeTab=\"0\"/></bookViews><sheets><sheet name=\"Uno\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Hoja dos\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/></sheets><definedNames><definedName name=\"Total\">Uno!$B$1</definedName><definedName name=\"Tasa\" localSheetId=\"1\">'Hoja dos'!$A$1:$A$2</definedName><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">Uno!$A$1:$D$5</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Uno!$1:$1</definedName></definedNames></workbook>")),
         ("xl/_rels/workbook.xml.rels", &format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet2.xml\"/><Relationship Id=\"rId3\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId4\" Type=\"{R}/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>")),
         ("xl/worksheets/sheet1.xml", &hoja1),
         ("xl/worksheets/_rels/sheet1.xml.rels", &format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/hyperlink\" Target=\"https://example.com/\" TargetMode=\"External\"/><Relationship Id=\"rId2\" Type=\"{R}/comments\" Target=\"../comments1.xml\"/></Relationships>")),
@@ -219,6 +219,8 @@ fn comprobar_xlsx(l: &Libro) {
     assert!(l.estilos.borde(e).aba.is_some());
     assert_eq!(l.ricos(h.celda(0, 0).unwrap()).map(|r| r.len()), Some(2));
     assert!(l.nombres.iter().any(|n| n.nombre == "Total"));
+    // A name of one sheet only keeps its scope.
+    assert!(l.nombres.iter().any(|n| n.nombre == "Tasa" && n.hoja == Some(1) && n.formula == "'Hoja dos'!$A$1:$A$2"), "{:?}", l.nombres);
     let (zonas, titulos) = l.zona_impresa(0);
     assert_eq!(zonas.first().map(|r| r.a1()), Some("A1:D5".into()));
     assert_eq!(titulos, Some((0, 0)));
@@ -583,4 +585,134 @@ fn imagenes_de_ida_y_vuelta() {
     assert!(o2.avisos.is_empty(), "{:?}", o2.avisos);
     let l2 = libro(&a_xlsx(&o2.bytes).unwrap().bytes);
     assert_eq!(imagenes(&l2), 2);
+}
+
+/// Contraseñas de hoja y de libro: la clave de ODS vuelve igual y la de Excel se reconoce.
+#[test]
+fn proteccion_con_contrasena() {
+    use ooxml::clave::{odf, ODF_LEGADO, ODF_SHA1, ODF_SHA256};
+    let sha = odf("abc");
+    // Sheet 1: what LibreOffice writes for a password typed in Calc; sheet 2: an Excel hash under SHA-1.
+    let cuerpo = format!(
+        "<table:table table:name=\"A\" table:protected=\"true\" table:protection-key=\"{sha}\" table:protection-key-digest-algorithm=\"{ODF_SHA256}\"><loext:table-protection loext:select-protected-cells=\"true\" loext:select-unprotected-cells=\"true\" loext:insert-rows=\"true\"/><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table>\
+         <table:table table:name=\"B\" table:protected=\"true\" table:protection-key=\"4JNY3MAx69V+qfkjRipnoRWyILo=\" table:protection-key-digest-algorithm=\"{ODF_LEGADO}\" loext:protection-key-digest-algorithm-2=\"{ODF_SHA1}\"><table:table-row><table:table-cell/></table:table-row></table:table>"
+    );
+    let b = ods("", &cuerpo, "", "");
+    // The ODS helper builds office:spreadsheet bare: lock the structure by hand.
+    let mut q = Paquete::de_bytes(b).unwrap();
+    let c = String::from_utf8(q.parte("content.xml").unwrap().to_vec()).unwrap();
+    let c = c.replace("<office:spreadsheet>", &format!("<office:spreadsheet table:structure-protected=\"true\" table:protection-key=\"{sha}\" table:protection-key-digest-algorithm=\"{ODF_SHA256}\">"));
+    let c = c.replace(" office:version=\"1.3\">", " xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" office:version=\"1.3\">");
+    q.poner("content.xml", c.into_bytes());
+    let x = a_xlsx(&q.escribir().unwrap()).unwrap();
+    let l = libro(&x.bytes);
+    let (a, b) = (&l.hojas[0], &l.hojas[1]);
+    assert!(a.protegida && b.protegida && l.estructura);
+    assert_eq!((a.claves.abre("abc"), a.claves.abre("abd")), (Some(true), Some(false)));
+    // The Excel hash is recovered, so Excel can check it too.
+    assert_eq!((b.claves.legado, b.claves.abre("abc")), (Some(0xCC1A), Some(true)));
+    assert_eq!(l.claves_libro.abre("abc"), Some(true));
+    use hoja::proteccion::Permiso;
+    assert!(a.permisos.permite(Permiso::InsertarFilas) && !a.permisos.permite(Permiso::BorrarFilas) && a.permisos.permite(Permiso::SeleccionBloqueadas));
+    // And back: the same keys and permissions.
+    let o = de_xlsx(&x.bytes).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let c = String::from_utf8(Paquete::de_bytes(o.bytes).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(c.contains(&format!("table:protection-key=\"{sha}\" table:protection-key-digest-algorithm=\"{ODF_SHA256}\"")), "{c}");
+    assert!(c.contains("table:protection-key=\"4JNY3MAx69V+qfkjRipnoRWyILo=\""));
+    assert!(c.contains("<office:spreadsheet table:structure-protected=\"true\" table:protection-key="));
+    assert!(c.contains("loext:insert-rows=\"true\"") && !c.contains("loext:delete-rows"));
+    assert!(!c.contains("abc"));
+}
+
+/// Una hoja de Excel con la contraseña nueva (SHA-512) no puede llevarla a ODS: se avisa.
+#[test]
+fn proteccion_de_excel_a_ods() {
+    let mut q = hoja::nuevo::plantilla("H");
+    let s = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+    q.poner("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", "<sheetData/><sheetProtection password=\"CC1A\" sheet=\"1\" formatCells=\"0\"/>").into_bytes());
+    let o = de_xlsx(&q.escribir().unwrap()).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let c = String::from_utf8(Paquete::de_bytes(o.bytes).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(c.contains("table:protection-key=\"4JNY3MAx69V+qfkjRipnoRWyILo=\""), "{c}");
+    let s2 = s.replace("<sheetData/>", "<sheetData/><sheetProtection algorithmName=\"SHA-512\" hashValue=\"AA==\" saltValue=\"AA==\" spinCount=\"1\" sheet=\"1\"/>");
+    q.poner("xl/worksheets/sheet1.xml", s2.into_bytes());
+    let o = de_xlsx(&q.escribir().unwrap()).unwrap();
+    assert_eq!(o.avisos.len(), 1);
+}
+
+#[test]
+fn filtros_con_condiciones() {
+    use hoja::filtro::{Comparar, Condicion, Criterio};
+    let mut q = hoja::nuevo::plantilla("H");
+    let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+    let mut e = hoja::edicion::Editor::de_paquete(q).unwrap();
+    let datos = [["Nombre", "Importe", "Otro", "Color"], ["Ana", "50", "1", "rojo"], ["Berta", "10", "2", ""], ["Carlos", "30", "3", "azul"], ["Andrés", "40", "4", "rojo"]];
+    let v: Vec<(u32, u32, String)> = datos.iter().enumerate().flat_map(|(f, x)| x.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect();
+    e.escribir(&mut l, 0, v).unwrap();
+    let c = |op, v: &str| Condicion { op, valor: v.into() };
+    let r = hoja::Rango { f0: 0, c0: 0, f1: 4, c1: 3 };
+    e.filtrar_por(&mut l, 0, 0, Some(Criterio::Condiciones { y: false, lista: vec![c(Comparar::Igual, "a*"), c(Comparar::Igual, "*os")] }), Some(r)).unwrap();
+    e.filtrar_por(&mut l, 0, 1, Some(Criterio::Condiciones { y: true, lista: vec![c(Comparar::MayorIgual, "20"), c(Comparar::Menor, "50")] }), None).unwrap();
+    e.filtrar_por(&mut l, 0, 2, Some(Criterio::Mejores { arriba: false, porcentaje: true, n: 75. }), None).unwrap();
+    e.filtrar_columna(&mut l, 0, 3, Some(vec!["rojo".into(), "azul".into(), "".into()])).unwrap();
+    let antes = l.hojas[0].filtro.clone();
+    let vistas = |l: &Libro| (1..5).filter(|f| l.hojas[0].alto.tam(*f) > 0.).collect::<Vec<u32>>();
+    assert_eq!(vistas(&l), [3]);
+    let x = e.bytes(&l).unwrap();
+    let o = de_xlsx(&x).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let contenido = String::from_utf8(Paquete::de_bytes(o.bytes.clone()).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(contenido.contains("<table:filter><table:filter-or><table:filter-and>"), "{contenido}");
+    assert!(contenido.contains("table:operator=\"bottom percent\""), "{contenido}");
+    // ODF's names for text conditions, the ones LibreOffice understands.
+    assert!(contenido.contains("table:value=\"a\" table:operator=\"begins-with\"") && contenido.contains("table:operator=\"ends-with\""), "{contenido}");
+    let m = libro(&a_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(m.hojas[0].filtro, antes);
+    assert_eq!(vistas(&m), [3]);
+}
+
+#[test]
+fn saltos_de_pagina() {
+    let mut q = hoja::nuevo::plantilla("H");
+    let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+    let mut e = hoja::edicion::Editor::de_paquete(q).unwrap();
+    e.escribir(&mut l, 0, (0..30).map(|f| (f, 0, f.to_string())).collect()).unwrap();
+    e.ancho(&mut l, 0, 2, 2, 120.).unwrap();
+    // A row with data, an empty one past the data, and two columns.
+    for (filas, n) in [(true, 10), (true, 40), (false, 2), (false, 5)] {
+        e.salto_pagina(&mut l, 0, filas, n, true).unwrap();
+    }
+    e.titulos_impresion(&mut l, 0, Some((0, 0)), Some((0, 1))).unwrap();
+    let o = de_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let c = String::from_utf8(Paquete::de_bytes(o.bytes.clone()).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(c.contains("fo:break-before=\"page\""), "{c}");
+    let m = libro(&a_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(m.hojas[0].impresion.saltos, (vec![10, 40], vec![2, 5]));
+    assert_eq!((m.zona_impresa(0).1, m.columnas_impresas(0)), (Some((0, 0)), Some((0, 1))));
+    assert!((m.hojas[0].ancho.tam(2) - 120.).abs() < 2.);
+    assert_eq!(ver(&m, 0, "A30"), "29");
+}
+
+#[test]
+fn imagen_insertada_pasa_por_ods() {
+    let mut q = hoja::nuevo::plantilla("H");
+    let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+    let mut e = hoja::edicion::Editor::de_paquete(q).unwrap();
+    let png = b"\x89PNG\r\n\x1a\nfalso".to_vec();
+    e.insertar_imagen(&mut l, 0, (3, 2), png.clone(), "png", (100, 50)).unwrap();
+    let o = de_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let x = a_xlsx(&o.bytes).unwrap().bytes;
+    let m = libro(&x);
+    let ob = &m.hojas[0].objetos;
+    assert_eq!(ob.len(), 1);
+    assert!(matches!(&ob[0].contenido, hoja::Contenido::Imagen(b) if **b == png));
+    // ODS places pictures by position on the sheet: the same place, maybe said otherwise.
+    let h = &m.hojas[0];
+    let c = hoja::objetos::caja(h, &ob[0].ancla);
+    // Still on cell C4 (the default row height is not exactly the same in ODS).
+    let dentro = |x: f64, e: &hoja::Eje, k: u32| x >= e.pos(k) - 1. && x < e.pos(k + 1);
+    assert!(dentro(c[0], &h.ancho, 2) && dentro(c[1], &h.alto, 3) && (c[2] - 100.).abs() < 2., "{c:?}");
 }

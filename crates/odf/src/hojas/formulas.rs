@@ -663,6 +663,28 @@ pub fn direccion_a_excel(s: &str) -> Result<String, String> {
     leer_ref_odf(s.trim()).map(|r| r.excel())
 }
 
+/// A list of ODF addresses separated by spaces, as `cell-range-address` has them; sheet
+/// names in quotes may have spaces too.
+pub fn direcciones(s: &str) -> Vec<&str> {
+    let (mut v, mut ini, mut comillas) = (vec![], 0, false);
+    for (i, c) in s.char_indices() {
+        match c {
+            '\'' => comillas = !comillas,
+            c if c.is_whitespace() && !comillas => {
+                if i > ini {
+                    v.push(&s[ini..i]);
+                }
+                ini = i + c.len_utf8();
+            }
+            _ => {}
+        }
+    }
+    if ini < s.len() {
+        v.push(&s[ini..]);
+    }
+    v
+}
+
 /// Referencia de Excel con hoja (`Hoja1!$A$1:$B$2`) a dirección de ODF (`$Hoja1.$A$1:.$B$2`).
 pub fn direccion_a_odf(s: &str) -> Option<String> {
     match leer_ref_excel(s.trim(), 0) {
@@ -695,6 +717,7 @@ mod pruebas {
         assert_eq!(t("oooc:=SUM([.A1];[.A2])"), "SUM(A1,A2)");
         assert_eq!(t("of:=[$A1.B2]"), "'A1'!B2");
         assert!(a_excel("of:=ORG.OPENOFFICE.WEEKS(1;2;0)").is_err());
+        assert_eq!(super::direcciones(" $'Hoja dos'.$A$1:.$A$2  $B.C1 "), ["$'Hoja dos'.$A$1:.$A$2", "$B.C1"]);
         assert!(a_excel("of:=['file:///x.ods'#$Hoja1.A1]").is_err());
         assert!(a_excel("of:=SUM([.A1").is_err());
     }
