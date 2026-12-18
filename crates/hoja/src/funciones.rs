@@ -124,7 +124,9 @@ pub fn a_espanol(f: &str) -> String {
             Ficha::Ident(t) => {
                 let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
                 let u = t.to_ascii_uppercase();
-                if func || u == "TRUE" || u == "FALSE" {
+                if let Some(x) = t.get(6..).filter(|_| u.starts_with("_XLPM.")) {
+                    o.push_str(x);
+                } else if func || u == "TRUE" || u == "FALSE" {
                     o.push_str(&nombre(t));
                 } else {
                     o.push_str(t);
@@ -215,6 +217,7 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
         return Err("falta cerrar unas comillas".into());
     }
     let v = fichas(&t);
+    let params = parametros_let(&v);
     let mut o = String::new();
     for (i, x) in v.iter().enumerate() {
         match x {
@@ -236,6 +239,9 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
                     }
                     o.push_str(f.prefijo);
                     o.push_str(f.ingles);
+                } else if params.contains(&u) {
+                    o.push_str("_xlpm.");
+                    o.push_str(n);
                 } else if u == "VERDADERO" || u == "FALSO" {
                     o.push_str(if u == "FALSO" { "FALSE" } else { "TRUE" });
                 } else if crate::analizar::leer_ref(&v, i).is_some() || ref_a1(n).is_some() {
@@ -261,6 +267,42 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
     let e = crate::analizar::analizar(&o).ok_or("la fórmula no está bien escrita")?;
     argumentos(&e)?;
     Ok(o)
+}
+/// Nombres que da LET, que en el archivo llevan `_xlpm.` delante.
+fn parametros_let(v: &[Ficha]) -> Vec<String> {
+    let mut r = vec![];
+    // Por cada LET abierto: profundidad de sus paréntesis y argumento en curso.
+    let mut pila: Vec<(usize, usize)> = vec![];
+    let mut prof = 0;
+    for (i, x) in v.iter().enumerate() {
+        match x {
+            Ficha::Op(o) if o == "(" => {
+                prof += 1;
+                if let Some(Ficha::Ident(t)) = i.checked_sub(1).and_then(|k| v.get(k)) {
+                    let u = t.to_ascii_uppercase();
+                    if u == "LET" || u.ends_with(".LET") {
+                        pila.push((prof, 0));
+                    }
+                }
+            }
+            Ficha::Op(o) if o == ")" => {
+                if pila.last().is_some_and(|p| p.0 == prof) {
+                    pila.pop();
+                }
+                prof = prof.saturating_sub(1);
+            }
+            Ficha::Op(o) if o == "," || o == ";" => {
+                if let Some(p) = pila.last_mut().filter(|p| p.0 == prof) {
+                    p.1 += 1;
+                }
+            }
+            Ficha::Ident(t) if pila.last().is_some_and(|p| p.0 == prof && p.1 % 2 == 0) && matches!(v.get(i + 1), Some(Ficha::Op(o)) if o == "," || o == ";") => {
+                r.push(t.to_uppercase().trim_start_matches("_XLPM.").to_string());
+            }
+            _ => {}
+        }
+    }
+    r
 }
 /// Excel da por dañado un archivo con un número imposible de argumentos.
 fn argumentos(e: &crate::analizar::Expr) -> Result<(), String> {

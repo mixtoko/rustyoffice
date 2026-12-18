@@ -142,3 +142,64 @@ fn texto_segun_idioma() {
     assert_eq!(t("TEXT(A1,\"#,##0\")"), t("TEXT(A1,\"#.##0\")"));
     assert_eq!((t("TEXT(A2,\"dd/mm/aaaa\")"), t("TEXT(A2,\"dd/mm/yyyy\")")), ("01/01/2025".into(), "01/01/2025".into()));
 }
+#[test]
+fn funciones_nuevas() {
+    use Valor::*;
+    let h = hoja(&[Num(3.), Num(7.5), Num(-2.), Num(12.), Num(0.), Num(7.5), Num(100.), Num(1.005)]);
+    let c = |f: &str| calc(&h, f);
+    let n = |f: &str| match calc(&h, f) {
+        Some(Num(x)) => x,
+        x => panic!("{f}: {x:?}"),
+    };
+    let t = |f: &str| match calc(&h, f) {
+        Some(Txt(x)) => x,
+        x => panic!("{f}: {x:?}"),
+    };
+    let cerca = |f: &str, y: f64| assert!((n(f) - y).abs() <= 1e-9 * y.abs().max(1.), "{f}: {} ≠ {y}", n(f));
+    // Comprobados con LibreOffice (herramientas/comparar_formulas.py).
+    cerca("KURT(A1:A8)", 7.562_007_295_517_99);
+    cerca("SKEW(A1:A8)", 2.726_268_714_977_25);
+    cerca("TRIMMEAN(A1:A8,0.3)", 5.1675);
+    cerca("_xlfn.PERCENTILE.EXC(A1:A8,0.3)", 0.7035);
+    cerca("_xlfn.RANK.AVG(7.5,A1:A8)", 3.5);
+    cerca("_xlfn.NORM.S.INV(0.975)", 1.959_963_984_540_05);
+    cerca("_xlfn.BINOM.DIST(3,10,0.3,TRUE)", 0.649_610_718_4);
+    cerca("VDB(2400,300,10,0,0.875,1.5)", 315.);
+    cerca("CUMIPMT(0.09/12,360,125000,13,24,0)", -11_135.232_130_750_6);
+    cerca("_xlfn.AGGREGATE(14,6,A1:A8,2)", 12.);
+    assert_eq!((t("ROMAN(1999,4)"), t("_xlfn.BASE(255,16,4)"), t("DEC2BIN(-3)")), ("MIM".into(), "00FF".into(), "1111111101".into()));
+    assert_eq!((t("_xlfn.TEXTBEFORE(\"a-b-c\",\"-\",-1)"), t("_xlfn.TEXTAFTER(\"a-b-c\",\"x\",,,,\"no\")")), ("a-b".into(), "no".into()));
+    assert_eq!(c("_xlfn.TEXTAFTER(\"a-b-c\",\"x\")"), Some(Error(ND)));
+    // Matrices dinámicas dentro de otras funciones.
+    cerca("SUM(_xlfn._xlws.FILTER(A1:A8,A1:A8>5))", 127.);
+    cerca("INDEX(_xlfn._xlws.SORT(A1:A8,1,-1),2)", 12.);
+    cerca("ROWS(_xlfn.UNIQUE(A1:A8))", 7.);
+    cerca("SUM(_xlfn.SEQUENCE(4,3,2,0.5))", 57.);
+    cerca("SUM(_xlfn.TAKE(A1:A8,-2))", 101.005);
+    cerca("INDEX(FREQUENCY(A1:A8,{0,5,10}),2)", 2.);
+    cerca("SUM(_xlfn.SEQUENCE(3)*2)", 12.);
+    assert_eq!(c("_xlfn._xlws.FILTER(A1:A8,A1:A8>1000)"), Some(Error(CALC)));
+    // Varias celdas en una sola: hace falta desbordar, no se inventa.
+    assert_eq!(c("_xlfn._xlws.SORT(A1:A8)"), None);
+    assert_eq!(c("_xlfn.SEQUENCE(3)+1"), None);
+    // LET, con valores, rangos y matrices.
+    cerca("_xlfn.LET(_xlpm.x,5,_xlpm.y,_xlpm.x*2,_xlpm.x+_xlpm.y)", 15.);
+    cerca("_xlfn.LET(_xlpm.r,A1:A8,SUM(_xlpm.r)+ROWS(_xlpm.r))", 137.005);
+    cerca("_xlfn.LET(_xlpm.s,_xlfn.SEQUENCE(3),SUM(_xlpm.s*2))", 12.);
+    assert_eq!(c("_xlfn.LET(_xlpm.x,1,_xlpm.y)"), Some(Error(NOMBRE)));
+}
+#[test]
+fn let_en_espanol() {
+    let e = crate::funciones::a_ingles;
+    assert_eq!(e("=LET(x;5;y;x*2;x+y)").unwrap(), "_xlfn.LET(_xlpm.x,5,_xlpm.y,_xlpm.x*2,_xlpm.x+_xlpm.y)");
+    assert_eq!(crate::funciones::a_espanol("_xlfn.LET(_xlpm.x,5,_xlpm.x+1)"), "LET(x;5;x+1)");
+    assert_eq!(e("=DIAS.LAB.INTL(A1;A2;11)").unwrap(), "NETWORKDAYS.INTL(A1,A2,11)");
+    assert_eq!(e("=ordenar(A1:A3)").unwrap(), "_xlfn._xlws.SORT(A1:A3)");
+    assert_eq!(e("=MULTIPLO.SUPERIOR.MAT(A1)").unwrap(), "_xlfn.CEILING.MATH(A1)");
+    assert_eq!(e("=SUMA.CUADRADOS(1;2)").unwrap(), "SUMSQ(1,2)");
+    assert_eq!(crate::funciones::a_espanol("_xlfn.STDEV.S(A1:A3)+_xlfn.NORM.DIST(1,0,1,TRUE)"), "DESVEST.M(A1:A3)+DISTR.NORM.N(1;0;1;VERDADERO)");
+    assert!(e("=LAMBDA(x;x+1)").is_err());
+    assert!(e("=LET(x;1;x").is_ok());
+    // Sin pánico con paréntesis de más.
+    let _ = e("=LET(x;1;x)))");
+}
