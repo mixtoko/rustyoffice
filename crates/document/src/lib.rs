@@ -19,6 +19,8 @@ mod edit_tests;
 mod layout_tests;
 #[cfg(test)]
 mod page_setup_tests;
+#[cfg(test)]
+mod index_tests;
 
 pub use equations;
 pub use ooxml::chart::Chart;

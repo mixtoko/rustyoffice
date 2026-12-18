@@ -24,6 +24,8 @@ pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
 mod typography_edit;
 mod watermark_edit;
+mod alpha_index;
+pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
