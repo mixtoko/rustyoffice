@@ -1,4 +1,7 @@
 //! Órdenes de dibujo, fuentes, pintado por CPU y gráficos. No conoce la ventana.
+// Windows y macOS no tienen fontconfig. En Linux solo se compila para sus pruebas.
+#[cfg(any(test, not(all(unix, not(target_os = "macos")))))]
+mod catalogo;
 pub mod figura;
 pub mod fuentes;
 pub mod geometria;
