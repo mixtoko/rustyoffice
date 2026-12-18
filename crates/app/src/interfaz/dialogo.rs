@@ -11,6 +11,7 @@ mod formato;
 mod grafico;
 mod filtrar;
 mod nombres;
+mod paginas;
 #[cfg(test)]
 pub(super) use nombres::Hace as HaceNombre;
 mod pegado;
@@ -65,6 +66,8 @@ pub(super) enum Abre {
     Nombres,
     /// Standard filter on a column; `u16::MAX` is the cursor's.
     Estandar(u16),
+    /// Scale, fit to pages and print titles of the sheet.
+    ImpresionHoja,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -295,6 +298,7 @@ impl App {
                 Abre::Desproteger(i) => self.abrir_proteger(i, false),
                 Abre::Nombres => self.abrir_nombres(),
                 Abre::Estandar(c) => self.abrir_estandar(c),
+                Abre::ImpresionHoja => self.abrir_impresion_hoja(),
                 x => self.abrir_datos(x),
             }
             return;

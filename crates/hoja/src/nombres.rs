@@ -132,7 +132,7 @@ impl Editor {
     }
 
     /// Takes `antes` out of the workbook and puts `nuevo` in, in the XML and in the model.
-    fn escribir_nombres(&mut self, l: &mut Libro, antes: Option<&(String, Option<usize>)>, nuevo: Option<&Nombre>) -> R<()> {
+    pub(crate) fn escribir_nombres(&mut self, l: &mut Libro, antes: Option<&(String, Option<usize>)>, nuevo: Option<&Nombre>) -> R<()> {
         let es = |e: &Elem, (n, h): &(String, Option<usize>)| e.atr("name").is_some_and(|x| x.to_lowercase() == n.to_lowercase()) && e.atr("localSheetId").and_then(|x| x.trim().parse::<usize>().ok()) == *h;
         self.libro_xml(|a| {
             let pre = match a.raiz.prefijo() {
