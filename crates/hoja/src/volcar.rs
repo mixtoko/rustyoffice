@@ -22,12 +22,14 @@ pub struct Cambios {
     pub fijas: bool,
     pub filtro: bool,
     pub impresion: bool,
+    /// The outline changed: rows in `filas` get their levels written again.
+    pub esquema: bool,
     /// Relación con su dibujo, si es nuevo.
     pub dibujo: Option<String>,
 }
 impl Cambios {
     pub fn vacio(&self) -> bool {
-        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas && !self.filtro && !self.impresion && self.dibujo.is_none()
+        self.celdas.is_empty() && self.filas.is_empty() && self.cols.is_empty() && !self.combinadas && !self.fijas && !self.filtro && !self.impresion && !self.esquema && self.dibujo.is_none()
     }
 }
 
@@ -123,6 +125,9 @@ fn fila(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, k: &Cambios, ant
             v.push(("s", e.map(|e| e.to_string())));
             v.push(("customFormat", e.map(|_| "1".into())));
         }
+    }
+    if k.esquema || antes.is_none() {
+        v.extend(crate::esquema::atributos_fila(&h.esquema, f));
     }
     let a = match antes {
         Some(t) => con_atributos(t.attrs, &v),
@@ -231,7 +236,7 @@ fn todas(l: &Libro, h: &Hoja, pre: &str) -> Result<String, Error> {
 }
 
 /// Aplica ancho o estilo a un tramo de columnas, partiendo los que lo cruzan.
-fn columnas(a: &mut Arbol, pre: &str, c0: u32, c1: u32, ancho: Option<f32>, estilo: Option<u16>) {
+pub(crate) fn columnas(a: &mut Arbol, pre: &str, c0: u32, c1: u32, ancho: Option<f32>, estilo: Option<u16>) {
     if a.raiz.hijo("cols").is_none() {
         let e = a.nuevo(&format!("{pre}cols"));
         insertar(&mut a.raiz, e, ORDEN);
@@ -371,6 +376,7 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
             if k.impresion {
                 papel(a, pre, &h.impresion);
             }
+            crate::esquema::volcar(a, pre, &h.esquema, &k, ORDEN);
             Ok(())
         },
         |f, pre| if k.celdas.is_empty() && k.filas.is_empty() { Ok(f.to_string()) } else { filas(f, l, h, pre, &k) },
