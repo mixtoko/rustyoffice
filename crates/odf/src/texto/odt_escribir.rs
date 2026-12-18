@@ -59,6 +59,8 @@ struct Esc<'a> {
     maestras: Vec<(Pagina, String)>,
     coment_abiertos: HashMap<usize, String>,
     insercion: Option<u32>,
+    /// Width and height of the text area of the page whose headers are being written.
+    area: (f32, f32),
 }
 
 pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
@@ -88,6 +90,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
         maestras: vec![],
         coment_abiertos: HashMap::new(),
         insercion: None,
+        area: (481.9, 728.5),
     };
     e.poner_nombres();
     e.buscar_esquema();
@@ -547,13 +550,28 @@ impl Esc<'_> {
         let m = p.margen;
         let arriba = if cab { p.dist_cab.min(m[0]) } else { m[0] };
         let abajo = if pie { p.dist_pie.min(m[2]) } else { m[2] };
-        let _ = write!(paginas, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.ancho), pt(p.alto), if p.horizontal { "landscape" } else { "portrait" }, pt(arriba), pt(abajo), pt(m[3]), pt(m[1]));
+        // A border sits between the margin and the text: ODF's margin ends where it starts.
+        let hueco = |k: usize| p.bordes[k].as_ref().map_or(0., |b| b.espacio + b.ancho);
+        let mg = [(arriba - hueco(0)).max(0.), (abajo - hueco(1)).max(0.), (m[3] - hueco(2)).max(0.), (m[1] - hueco(3)).max(0.)];
+        let _ = write!(paginas, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.ancho), pt(p.alto), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.fondo {
             let _ = write!(paginas, " fo:background-color=\"#{f}\"");
         }
+        if let Some(f) = p.num_formato.as_deref().and_then(formato_odf) {
+            let _ = write!(paginas, " style:num-format=\"{f}\"");
+        }
+        for (k, lado) in ["top", "bottom", "left", "right"].iter().enumerate() {
+            if let Some(b) = &p.bordes[k] {
+                let _ = write!(paginas, " fo:border-{lado}=\"{}\" fo:padding-{lado}=\"{}\"", borde(b), pt(b.espacio));
+            }
+        }
         paginas.push('>');
         if p.columnas > 1 {
-            let _ = write!(paginas, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\"/>", p.columnas, pt(p.espacio_col));
+            let _ = write!(paginas, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\">", p.columnas, pt(p.espacio_col));
+            if p.linea_col {
+                paginas.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
+            }
+            paginas.push_str("</style:columns>");
         }
         paginas.push_str("</style:page-layout-properties>");
         if cab {
@@ -566,6 +584,7 @@ impl Esc<'_> {
         let _ = write!(maestras, "<style:master-page style:name=\"{nombre}\" style:page-layout-name=\"pm{i}\">");
         let antes = self.en_estilos;
         self.en_estilos = true;
+        self.area = ((p.ancho - m[1] - m[3]).max(1.), (p.alto - m[0] - m[2]).max(1.));
         for (c, base, visible) in [(&p.cab, "header", cab), (&p.pie, "footer", pie)] {
             if !visible {
                 continue;
@@ -865,6 +884,7 @@ impl Esc<'_> {
                     o.push_str(&m);
                 }
                 Ins::Cuadro(c) => self.cuadro(c, o),
+                Ins::Rotulo(r) => self.rotulo(r, o),
                 Ins::ComentIni(k) => {
                     let Some(c) = self.d.comentarios.get(*k) else { continue };
                     let punto = matches!(ins.get(i), Some(Ins::ComentFin(m)) if m == k);
@@ -1031,6 +1051,61 @@ impl Esc<'_> {
         o.push_str("</draw:text-box></draw:frame>");
     }
 
+    /// Text as a fontwork shape, the way LibreOffice writes its watermarks.
+    fn rotulo(&mut self, r: &Rotulo, o: &mut String) {
+        let a = r.opacidad.clamp(0., 1.);
+        // Without the fixed size LibreOffice shrinks the shape to the text.
+        let extra = format!(
+            " draw:stroke=\"none\" draw:fill=\"solid\" draw:fill-color=\"#{}\" draw:opacity=\"{}%\" draw:auto-grow-height=\"false\" draw:auto-grow-width=\"false\" fo:min-width=\"{}\" fo:min-height=\"{}\"",
+            r.color.to_lowercase(),
+            (a * 100.).round(),
+            pt(r.ancho),
+            pt(r.alto)
+        );
+        let (st, mut attrs) = self.marco(r.ancla.as_ref(), &extra);
+        let pc = PropC { fuente: Some(r.fuente.clone()), ..Default::default() };
+        let t = self.texto_props(&pc);
+        let ps = self.pool().poner("paragraph", "P", None, "", &format!("<style:text-properties{t} fo:font-size=\"1pt\"/>"));
+        let n = self.sig_marco;
+        self.sig_marco += 1;
+        let nombre = if r.marca_agua { format!("PowerPlusWaterMarkObject{n}") } else { format!("Rotulo{n}") };
+        if r.giro.abs() > 0.01 {
+            // Turned about its centre: the position goes in the transformation, from the text area.
+            if let Some(k) = attrs.find(" svg:x=") {
+                attrs.truncate(k);
+            }
+            let x0 = match r.ancla.as_ref().and_then(|a| a.alin_h) {
+                Some(AlinH::Izq) => 0.,
+                Some(AlinH::Centro) => (self.area.0 - r.ancho) / 2.,
+                Some(AlinH::Der) => self.area.0 - r.ancho,
+                None => r.ancla.as_ref().map_or(0., |a| a.x),
+            };
+            let y0 = match r.ancla.as_ref().and_then(|a| a.alin_v) {
+                Some(AlinV::Arriba) => 0.,
+                Some(AlinV::Centro) => (self.area.1 - r.alto) / 2.,
+                Some(AlinV::Abajo) => self.area.1 - r.alto,
+                None => r.ancla.as_ref().map_or(0., |a| a.y),
+            };
+            let g = r.giro.to_radians();
+            let (sn, cs) = g.sin_cos();
+            let (cx, cy) = (r.ancho / 2., r.alto / 2.);
+            let (tx, ty) = (x0 + cx - (cx * cs + cy * sn), y0 + cy - (-cx * sn + cy * cs));
+            let _ = write!(attrs, " draw:transform=\"rotate ({g}) translate ({} {})\"", pt(tx), pt(ty));
+        }
+        let _ = write!(
+            o,
+            "<draw:custom-shape draw:style-name=\"{st}\" draw:name=\"{nombre}\" draw:text-style-name=\"{ps}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\"><text:p text:style-name=\"{ps}\">{}</text:p>",
+            pt(r.ancho),
+            pt(r.alto),
+            esc(&r.texto)
+        );
+        o.push_str("<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:text-areas=\"0 0 21600 21600\" draw:text-path=\"true\" draw:text-path-mode=\"shape\" draw:text-path-scale=\"path\" draw:text-path-same-letter-heights=\"false\" draw:type=\"fontwork-plain-text\" draw:modifiers=\"10800\" draw:enhanced-path=\"M ?f3 0 L ?f5 0 N M ?f6 21600 L ?f7 21600 N\">");
+        for (k, f) in ["$0 -10800", "?f0 *2", "abs(?f1 )", "if(?f1 ,0,?f2 )", "21600-?f2 ", "if(?f1 ,?f4 ,21600)", "if(?f1 ,?f2 ,0)", "if(?f1 ,21600,?f4 )"].iter().enumerate() {
+            let _ = write!(o, "<draw:equation draw:name=\"f{k}\" draw:formula=\"{f}\"/>");
+        }
+        o.push_str("</draw:enhanced-geometry></draw:custom-shape>");
+    }
+
     fn tabla(&mut self, t: &Tabla, o: &mut String) {
         let n = self.sig_tabla;
         self.sig_tabla += 1;
@@ -1171,6 +1246,18 @@ fn aplanar(b: &[Bloque], o: &mut Vec<Bloque>) {
             Bloque::T(t) => t.filas.iter().flat_map(|f| &f.celdas).for_each(|c| aplanar(&c.bloques, o)),
         }
     }
+}
+
+/// ODF's `style:num-format` for a Word number format.
+pub(super) fn formato_odf(f: &str) -> Option<&'static str> {
+    Some(match f {
+        "lowerRoman" => "i",
+        "upperRoman" => "I",
+        "lowerLetter" => "a",
+        "upperLetter" => "A",
+        "decimal" => "1",
+        _ => return None,
+    })
 }
 
 fn romano(mut n: u32) -> String {
