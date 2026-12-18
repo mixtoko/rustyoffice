@@ -337,6 +337,7 @@ impl ApplicationHandler<Evento> for Marco {
                         NamedKey::F4 => Tecla::F4,
                         NamedKey::F3 => Tecla::F3,
                         NamedKey::F5 => Tecla::F5,
+                        NamedKey::F7 => Tecla::F7,
                         NamedKey::Space => Tecla::Letra(' '),
                         _ => return,
                     },
