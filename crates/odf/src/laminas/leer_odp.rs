@@ -569,8 +569,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 "dr3d:scene" => {
                     p.avisos.insert("los objetos 3D no se convierten".into());
                 }
-                "draw:control" | "draw:measure" => {
-                    p.avisos.insert("los controles y las cotas no se convierten".into());
+                "draw:control" => {
+                    p.avisos.insert("los controles no se convierten".into());
                 }
                 n if n.starts_with("draw:") && !matches!(n, "draw:page-thumbnail" | "draw:layer-set") => {
                     if let Some(f) = self.forma(e, amb, p) {
@@ -687,8 +687,13 @@ impl<'a, 'b> Odp<'a, 'b> {
                     _ => Tipo::Geom { prst: "ellipse".into(), aj: vec![] },
                 };
             }
-            "draw:line" | "draw:connector" => {
-                con_texto(&mut f, e);
+            "draw:line" | "draw:connector" | "draw:measure" => {
+                if e.es("draw:measure") {
+                    // Its text is the measured length, drawn by the slide engine.
+                    f.extras.push(("measure".into(), "1".into()));
+                } else {
+                    con_texto(&mut f, e);
+                }
                 let v = |k: &str| e.atr(k).and_then(medida).unwrap_or(0);
                 let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
                 f.caja = Caja { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };

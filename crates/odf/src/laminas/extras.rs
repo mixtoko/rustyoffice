@@ -8,8 +8,9 @@ use ooxml::xml::Nodo;
 
 /// Extension URI and namespace of RustyOffice's ODF attributes.
 pub const URI: &str = "urn:rustyoffice:odf";
-/// Attributes a shape can carry.
-pub const KEYS: [&str; 2] = ["layer", "hatch"];
+/// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
+/// line (`draw:measure`).
+pub const KEYS: [&str; 3] = ["layer", "hatch", "measure"];
 /// The layers every ODF drawing has; shapes on `layout` say nothing.
 pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
 /// Most layers kept (a drawing with more is hostile).

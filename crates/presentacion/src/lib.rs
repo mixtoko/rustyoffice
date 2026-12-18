@@ -4,6 +4,7 @@ pub mod edicion;
 mod escritura;
 mod hatch;
 mod layers;
+mod measure;
 pub use layers::LayerState;
 pub mod plantilla;
 mod tabla;
@@ -649,6 +650,10 @@ impl Lamina<'_, '_> {
             if let Some((h, c)) = lineas {
                 hatch::lines(&c, h, &mut d.ord);
             }
+        }
+        if let (Some(tr), true) = (trazo, measure::is_measure(s)) {
+            let (a, b) = ((g.x + if g.fh { g.w } else { 0. }, g.y + if g.fv { g.h } else { 0. }), (g.x + if g.fh { 0. } else { g.w }, g.y + if g.fv { 0. } else { g.h }));
+            measure::decorate(a, b, tr.grosor, tr.color, self.m.fuentes, &mut d.ord);
         }
         if let Some(u) = s.hijos.first().and_then(|n| n.hijo("cNvPr")).and_then(|c| c.hijo("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| rels.get(i)).filter(|r| r.externa) {
             d.enlaces.push(EnlacePag { caja, destino: u.destino.as_str().into() });

@@ -96,3 +96,21 @@ fn editor_changes_reach_the_odg() {
     assert!(content.contains("draw:opacity=\"50%\""), "{content}");
     assert_eq!(content.matches("draw:layer=\"Cotas\"").count(), 1, "{content}");
 }
+
+#[test]
+fn dimension_lines_are_kept_and_drawn_with_their_length() {
+    let objects = r#"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>"#;
+    let auto = r##"<style:style style:name="g1" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" draw:marker-start="Arrow" draw:marker-end="Arrow"/></style:style>"##;
+    let page = r#"<draw:measure draw:name="M" draw:style-name="g1" draw:layer="measurelines" svg:x1="2cm" svg:y1="9cm" svg:x2="8cm" svg:y2="9cm"><text:p/></draw:measure>"#;
+    let b = odg(objects, "", auto, page);
+    let c = a_pptx(&b).unwrap();
+    assert!(c.avisos.is_empty(), "{:?}", c.avisos);
+    // Drawn with its length.
+    let mut e = presentacion::edicion::Editor::nuevo(c.bytes.clone()).unwrap();
+    let p = e.pagina(0, &mut dibujo::Fuentes::default()).unwrap();
+    assert!(p.ordenes.iter().any(|o| matches!(o, dibujo::Orden::Texto { forma, .. } if &*forma.texto == "6,00 cm")));
+    let back = de_pptx_dibujo(&c.bytes).unwrap().bytes;
+    let content = part(&back, "content.xml");
+    assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
+    assert!(content.contains("svg:x2=\"8cm\""), "{content}");
+}
