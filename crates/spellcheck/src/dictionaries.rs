@@ -78,7 +78,11 @@ pub fn user_dirs() -> Vec<PathBuf> {
     if crate::test_folders().is_some() {
         return vec![];
     }
-    user_root().map(|r| user_dirs_in(&r)).unwrap_or_default()
+    let Some(r) = user_root() else { return vec![] };
+    // Once per run: an installation cut short (power cut) is finished or undone.
+    static RECOVER: std::sync::Once = std::sync::Once::new();
+    RECOVER.call_once(|| crate::install::recover(&r));
+    user_dirs_in(&r)
 }
 
 /// Folders to look in, in order of preference.
