@@ -5,7 +5,13 @@ use ooxml::Paquete;
 use std::collections::{HashMap, HashSet};
 
 mod cambios;
+mod comentarios;
+mod enlaces;
+mod notas;
+mod parrafo;
 pub use cambios::ahora;
+pub use enlaces::{destino_valido, nombre_marcador, CampoNuevo};
+pub use parrafo::DatosParrafo;
 
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
@@ -43,6 +49,8 @@ pub enum FormatoP {
     Lista(Option<bool>),
     Nivel(i32),
     Interlineado(f32),
+    /// Todo lo del diálogo de párrafo.
+    Datos(DatosParrafo),
 }
 
 /// Cambio de unos hijos por otros. Aplicarlo da el contrario.
@@ -959,8 +967,8 @@ impl Editor {
     /// Texto, tabuladores y saltos como hijos de una tirada.
     fn contenido(&mut self, s: &str) -> Vec<Hijo> {
         let mut v = vec![];
-        for t in s.split_inclusive(['\t', '\n', '\u{c}']) {
-            let x = t.trim_end_matches(['\t', '\n', '\u{c}']);
+        for t in s.split_inclusive(['\t', '\n', '\u{b}', '\u{c}']) {
+            let x = t.trim_end_matches(['\t', '\n', '\u{b}', '\u{c}']);
             if !x.is_empty() {
                 let mut e = self.e("t", &[]);
                 poner_t(&mut e, x);
@@ -970,6 +978,7 @@ impl Editor {
                 Some('\t') => v.push(Hijo::E(self.e("tab", &[]))),
                 Some('\n') => v.push(Hijo::E(self.e("br", &[]))),
                 Some('\u{c}') => v.push(Hijo::E(self.e("br", &[("type", "page")]))),
+                Some('\u{b}') => v.push(Hijo::E(self.e("br", &[("type", "column")]))),
                 _ => {}
             }
         }
@@ -1005,7 +1014,7 @@ impl Editor {
         let en_borde = izq.is_some_and(|(a, x)| i == a + x.largo);
         // Al final de un enlace se escribe fuera de él.
         let sale = izq.is_some_and(|(_, x)| en_borde && x.id != 0 && en_enlace(p, x.id)) && !der.is_some_and(|(_, x)| x.id != 0 && en_enlace(p, x.id));
-        let especial = como.is_some() || s.contains(['\t', '\n', '\u{c}']);
+        let especial = como.is_some() || s.contains(['\t', '\n', '\u{b}', '\u{c}']);
         let destino = izq.filter(|(_, x)| texto(x) && !sale).or(der.filter(|(_, x)| texto(x) && (sale || izq.is_none_or(|y| y.1.id == 0)) && !(i == 0 && en_enlace(p, x.id))));
         // Tras un campo, siempre fuera; delante, en el texto anterior si lo hay.
         let tras = borde.as_ref().is_some_and(|b| matches!(b.1, Corte::Tras));
@@ -1612,6 +1621,7 @@ impl Editor {
         let parte = self.parte.clone();
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{tipo}+xml");
         let rel = ooxml::partes::anadir_parte(&mut self.q, &parte, &format!("{dir}/{nombre}{n}.xml"), x.into_bytes(), tipo, &mime).map_err(err)?;
+        self.cargar_parte(&format!("{dir}/{nombre}{n}.xml"));
         self.en_seccion(sel, |e, s| {
             let cual = format!("{tipo}Reference");
             s.hijos.retain(|h| !matches!(h, Hijo::E(x) if x.es(&cual) && matches!(x.atr("type").as_deref(), None | Some("default"))));
@@ -1715,6 +1725,7 @@ impl Editor {
                             insertar(q, k, ORDEN_P);
                         }
                     }
+                    FormatoP::Datos(d) => e.poner_datos(q, d),
                     FormatoP::Interlineado(m) => {
                         let mut k = q.hijo("spacing").cloned().unwrap_or_else(|| e.e("spacing", &[]));
                         q.quitar("spacing");
