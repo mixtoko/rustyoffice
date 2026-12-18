@@ -87,3 +87,13 @@ impl VistaLaminas {
         Ok(())
     }
 }
+
+/// After one shape was laid out again: its texts on the page, for the spell checker.
+pub(super) fn cambiar_textos(p: &mut Pagina, antes: Option<&presentacion::TextoVista>, nuevos: Vec<maquetacion::TextoPag>) {
+    let viejas: Vec<&Arc<dibujo::Forma>> = antes.map(|t| t.hitos.iter().map(|h| &h.forma).collect()).unwrap_or_default();
+    let es_vieja = |t: &maquetacion::TextoPag| viejas.iter().any(|v| Arc::ptr_eq(v, &t.forma));
+    let sitio = p.textos.iter().position(es_vieja).unwrap_or(p.textos.len());
+    p.textos.retain(|t| !es_vieja(t));
+    let sitio = sitio.min(p.textos.len());
+    p.textos.splice(sitio..sitio, nuevos);
+}

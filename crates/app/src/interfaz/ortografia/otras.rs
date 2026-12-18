@@ -4,6 +4,8 @@ use super::*;
 use ::hoja::Tipo;
 use presentacion::edicion::PosT;
 use crate::interfaz::proyector::VistaLaminas;
+#[cfg(test)]
+use crate::vista_word::ortografia::tramos_errata;
 
 impl App {
     /// Red wavy lines under the unknown words of a text field as it was drawn: the cell
@@ -45,6 +47,10 @@ impl App {
             self.orto.vistos.push(([xa, base - e.tam, xb - xa, e.tam * 1.3], donde, texto[a..b].to_string()));
         }
         o.push(Orden::FinRecorte);
+    }
+    /// Right click on an underlined word of a text field: its menu, keeping the field open.
+    pub(in crate::interfaz) fn menu_palabra_campo(&mut self, x: f32, y: f32) -> bool {
+        self.orto.vistos.iter().any(|v| crate::dentro(v.0, x, y)) && self.menu_palabra(x, y)
     }
     /// Unknown word under a point, in a workbook or a presentation.
     pub(super) fn palabra_otra_en(&mut self, x: f32, y: f32) -> Option<(Donde, String, String)> {
@@ -291,5 +297,134 @@ impl App {
             }
             _ => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::super::super::pruebas::Banco;
+    use super::*;
+
+    fn banco() -> Banco {
+        let b = Banco::nuevo();
+        b.app.orto.rev.lock().unwrap().con_diccionario("es-ES", crate::vista_word::ortografia::pruebas::diccionario());
+        b
+    }
+    fn esperar_sug(b: &mut Banco) {
+        while b.app.orto.palabra.as_ref().is_some_and(|p| p.sug.is_none()) {
+            b.esperar_evento();
+        }
+    }
+    fn palabra(b: &Banco) -> Option<&str> {
+        b.app.orto.palabra.as_ref().map(|p| p.palabra.as_str())
+    }
+    /// Chooses the suggestion `s` for the word of the menu or the panel.
+    fn cambiar_por(b: &mut Banco, s: &str) {
+        let i = b.app.orto.palabra.as_ref().and_then(|p| p.sug.as_ref()).and_then(|v| v.iter().position(|x| x == s)).expect("sugerencia");
+        b.accion(Accion::Orto(Oo::Cambiar(i as u8)));
+    }
+    fn teclea(b: &mut Banco, s: &str) {
+        for c in s.chars() {
+            b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.pintar();
+    }
+    fn valor(b: &mut Banco, f: u32, c: u32) -> String {
+        let v = b.app.vista_hoja().unwrap();
+        let h = v.hoja().unwrap();
+        h.celda(f, c).map(|x| v.libro.crudo(&h, x).to_string()).unwrap_or_default()
+    }
+
+    #[test]
+    fn hoja_subraya_corrige_y_revisa() {
+        let mut b = banco();
+        b.accion(Accion::Nuevo);
+        for s in ["uno casaa", "=\"casaa\"", "123", "hola mundo"] {
+            b.app.empezar_celda(Some(s));
+            b.tecla(Tecla::Intro, false);
+        }
+        b.pintar();
+        // Only the text cell with an unknown word, not the formula.
+        let vistos = b.app.vista_hoja().unwrap().orto.vistos.borrow().clone();
+        assert_eq!(vistos.iter().map(|v| (v.fila, v.col, v.a, v.b)).collect::<Vec<_>>(), [(0, 0, 4, 9)]);
+        let c = vistos[0].caja;
+        b.app.pulsar_derecho(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        esperar_sug(&mut b);
+        assert_eq!(palabra(&b), Some("casaa"));
+        cambiar_por(&mut b, "casa");
+        assert_eq!(valor(&mut b, 0, 0), "uno casa");
+        b.tecla(Tecla::Letra('z'), true);
+        assert_eq!(valor(&mut b, 0, 0), "uno casaa");
+        // F7 from a cell below goes round to the top.
+        b.app.vista_hoja().unwrap().ir_a_celda(6, 0);
+        b.tecla(Tecla::F7, false);
+        esperar_sug(&mut b);
+        assert_eq!(palabra(&b), Some("casaa"));
+        assert_eq!(b.app.vista_hoja().unwrap().seleccion().map(|s| s.1), Some((0, 0)));
+        b.accion(Accion::Orto(Oo::Ignorar));
+        assert_eq!(b.app.orto.panel.as_ref().and_then(|p| p.mensaje), Some(TERMINADO));
+        b.accion(Accion::Orto(Oo::Cerrar));
+        // The cell being edited: not the word still being typed.
+        b.app.vista_hoja().unwrap().ir_a_celda(8, 0);
+        b.app.empezar_celda(Some("c"));
+        teclea(&mut b, "amion dos camion");
+        assert_eq!(b.app.orto.vistos.iter().map(|v| v.2.as_str()).collect::<Vec<_>>(), ["camion"]);
+        let c = b.app.orto.vistos[0].0;
+        b.app.pulsar_derecho(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+        esperar_sug(&mut b);
+        cambiar_por(&mut b, "camión");
+        assert_eq!(b.app.pestanas[b.app.actual].celda.as_ref().map(|c| c.campo.texto.as_str()), Some("camión dos camion"));
+    }
+
+    #[test]
+    fn diapositivas_y_notas() {
+        let mut b = banco();
+        b.app.nueva_presentacion();
+        b.app.preparar_laminas().unwrap();
+        b.pintar();
+        let v = b.app.laminas().unwrap();
+        let f = v.formas()[0].clone();
+        let c = v.a_pantalla(Some(&f), (f.caja[0] + f.caja[2] / 2., f.caja[1] + f.caja[3] / 2.));
+        b.clic(c.0, c.1);
+        teclea(&mut b, "uno casaa dos");
+        b.tecla(Tecla::Esc, false);
+        b.pintar();
+        // Right click on the underlined word.
+        let (v, fu) = b.app.laminas_y_fuentes().unwrap();
+        let pag = v.pagina_editada(fu).unwrap();
+        let e = v.erratas.de_pagina(0, &pag).unwrap().to_vec();
+        assert_eq!(e.iter().map(|e| e.palabra.as_str()).collect::<Vec<_>>(), ["casaa"]);
+        let (q, x0, x1) = tramos_errata(&pag, &e[0])[0];
+        let p = v.a_pantalla(None, ((x0 + x1) / 2., pag.textos[q].y + pag.textos[q].h / 2.));
+        b.app.pulsar_derecho(p.0, p.1);
+        esperar_sug(&mut b);
+        assert_eq!(palabra(&b), Some("casaa"));
+        cambiar_por(&mut b, "casa");
+        let texto = |b: &mut Banco| {
+            let v = b.app.laminas().unwrap();
+            let cuerpo = v.forma(f.id).and_then(|f| f.texto.as_ref()).map(|t| t.cuerpo).unwrap();
+            v.editor.as_mut().unwrap().logico(0, cuerpo, 0)
+        };
+        assert_eq!(texto(&mut b), "uno casa dos");
+        b.tecla(Tecla::Letra('z'), true);
+        assert_eq!(texto(&mut b), "uno casaa dos");
+        b.tecla(Tecla::Esc, false);
+        // Speaker notes, underlined while written.
+        let n = b.app.laminas().unwrap().sitio.notas;
+        b.clic(n[0] + 30., n[1] + 20.);
+        teclea(&mut b, "camion y ");
+        assert!(b.app.orto.vistos.iter().any(|v| v.2 == "camion" && matches!(v.1, Donde::Notas { i: 0, a: 0, b: 6 })));
+        b.tecla(Tecla::Esc, false);
+        // F7 goes through the slide text and then the notes.
+        b.tecla(Tecla::F7, false);
+        esperar_sug(&mut b);
+        assert_eq!(palabra(&b), Some("casaa"));
+        assert!(b.app.laminas().unwrap().texto.as_ref().is_some_and(|t| t.cur != t.ancla));
+        b.accion(Accion::Orto(Oo::Ignorar));
+        esperar_sug(&mut b);
+        assert_eq!(palabra(&b), Some("camion"));
+        cambiar_por(&mut b, "camión");
+        assert_eq!(b.app.laminas().unwrap().notas_de(0), "camión y ");
+        assert_eq!(b.app.orto.panel.as_ref().and_then(|p| p.mensaje), Some(TERMINADO));
     }
 }

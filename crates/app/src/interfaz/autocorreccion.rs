@@ -483,6 +483,37 @@ mod pruebas {
     }
 
     #[test]
+    fn laminas_texto_y_notas() {
+        let mut b = Banco::nuevo();
+        b.app.nueva_presentacion();
+        b.app.preparar_laminas().unwrap();
+        b.pintar();
+        con_auto(&mut b);
+        let v = b.app.laminas().unwrap();
+        let f = v.formas()[0].clone();
+        let c = v.a_pantalla(Some(&f), (f.caja[0] + f.caja[2] / 2., f.caja[1] + f.caja[3] / 2.));
+        b.clic(c.0, c.1);
+        teclea(&mut b, "hola qeu *tal* ");
+        let texto = |b: &mut Banco| {
+            let v = b.app.laminas().unwrap();
+            let cuerpo = v.forma(f.id).and_then(|f| f.texto.as_ref()).map(|t| t.cuerpo).unwrap();
+            v.editor.as_mut().unwrap().logico(0, cuerpo, 0)
+        };
+        assert_eq!(texto(&mut b), "Hola que tal ");
+        b.tecla(Tecla::Letra('z'), true);
+        assert_eq!(texto(&mut b), "Hola que *tal* ");
+        b.tecla(Tecla::Esc, false);
+        // Speaker notes: a text field with its own undo of the last correction.
+        let n = b.app.laminas().unwrap().sitio.notas;
+        b.clic(n[0] + 30., n[1] + 20.);
+        teclea(&mut b, "dijo qeu ");
+        let notas = |b: &mut Banco| b.app.laminas().unwrap().notas_campo.as_ref().map(|c| c.texto.clone());
+        assert_eq!(notas(&mut b).as_deref(), Some("Dijo que "));
+        b.tecla(Tecla::Letra('z'), true);
+        assert_eq!(notas(&mut b).as_deref(), Some("Dijo qeu "));
+    }
+
+    #[test]
     fn opciones_y_tabla_desde_el_dialogo() {
         let mut b = Banco::nuevo();
         b.app.hacer(Accion::NuevoWord);
