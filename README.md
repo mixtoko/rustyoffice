@@ -186,6 +186,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), duplex on the long or short edge, orientation, paper size, 1, 2 or 4 pages per sheet, and a live preview. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages or handouts with 3 or 6 slides per page. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
 - **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
+- **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Passwords are never stored, and protected documents never get plaintext copies (recovery files, print previews and copies in plain formats are refused or asked first).
 - **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
 - **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
@@ -248,7 +249,7 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
-- Password-protected files do not open. Macros are kept when saving, but never run.
+- Macros are kept when saving, but never run. Old `.doc`, `.xls` and `.ppt` files protected with a password do not open yet, and the "password to modify" is not enforced.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US. There is no Function Wizard yet: functions are typed with autocompletion and help.
 - Windows and macOS builds are new and less tested than Linux.
