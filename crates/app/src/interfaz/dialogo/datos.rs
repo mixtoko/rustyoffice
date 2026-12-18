@@ -63,6 +63,8 @@ fn nombres_columnas(l: &::hoja::Libro, h: &Hoja, r: Rango, encabezado: bool) -> 
 pub(in super::super) enum HaceHoja {
     Ocultar(u16),
     Area(bool),
+    /// Row (or column) page break at the cursor: put or take away.
+    Salto(bool, bool),
 }
 
 impl App {
@@ -101,6 +103,9 @@ impl App {
         if area {
             v.push(op("Quitar área de impresión", "", hace(HaceHoja::Area(false))));
         }
+        v.push(op("Impresión de la hoja…", "", abre(Abre::ImpresionHoja)));
+        let saltos = self.opciones_saltos();
+        v.extend(saltos);
         let activa = self.vista_hoja().map(|v| v.idx);
         v.push(raya());
         v.extend(self.opcion_proteger(activa));
@@ -121,6 +126,7 @@ impl App {
                     }
                 }
             }
+            HaceHoja::Salto(filas, poner) => self.poner_salto(filas, poner),
             HaceHoja::Area(si) => {
                 let r = si.then_some(r);
                 if self.editar(|e, v| e.area_impresion(&mut v.libro, hoja, r)).is_some() {

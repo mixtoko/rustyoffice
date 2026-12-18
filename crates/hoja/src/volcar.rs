@@ -385,6 +385,7 @@ pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> 
 }
 
 fn papel(a: &mut Arbol, pre: &str, p: &crate::Impresion) {
+    crate::paginas::volcar_saltos(a, pre, &p.saltos);
     for n in ["sheetPr", "printOptions", "pageMargins", "pageSetup", "headerFooter"] {
         if a.raiz.hijo(n).is_none() {
             let e = a.nuevo(&format!("{pre}{n}"));

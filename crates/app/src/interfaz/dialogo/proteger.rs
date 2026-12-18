@@ -167,6 +167,7 @@ impl App {
             "proteger-libro" => Abre::Proteger(None),
             "nombres" => Abre::Nombres,
             "filtro-estandar" => Abre::Estandar(u16::MAX),
+            "impresion-hoja" => Abre::ImpresionHoja,
             _ => return None,
         };
         self.tocar_dialogo(Act::Abrir(a));

@@ -172,3 +172,36 @@ fn filtro_estandar() {
     assert!(b.app.dialogo.is_none());
     assert_eq!(vistas(&b), [1, 2, 3, 4]);
 }
+
+#[test]
+fn impresion_de_la_hoja() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    escribir(&mut b, "x");
+    b.tecla(Tecla::Intro, false);
+    abrir(&mut b, Abre::ImpresionHoja);
+    b.app.tocar_dialogo(Act::Elegir(1, 2));
+    {
+        let d = b.app.dialogo.as_mut().unwrap();
+        d.poner(3, "1");
+        d.poner(5, "$1:$2");
+        d.poner(6, "a");
+    }
+    b.app.tocar_dialogo(Act::Aceptar);
+    assert!(b.app.dialogo.is_none(), "{:?}", b.app.dialogo.as_ref().and_then(|d| d.nota.clone()));
+    assert_eq!(hoja(&b).impresion.ajustar, Some((1, 0)));
+    assert_eq!((libro(&b).zona_impresa(0).1, libro(&b).columnas_impresas(0)), (Some((0, 1)), Some((0, 0))));
+    // Wrong rows keep the dialog open.
+    abrir(&mut b, Abre::ImpresionHoja);
+    b.app.dialogo.as_mut().unwrap().poner(5, "x");
+    b.app.tocar_dialogo(Act::Aceptar);
+    assert!(b.app.dialogo.as_ref().is_some_and(|d| d.nota.is_some()));
+    b.tecla(Tecla::Esc, false);
+    // A page break before the cursor's row, and away again.
+    caja(&mut b, "c5");
+    b.app.poner_salto(true, true);
+    assert_eq!(hoja(&b).impresion.saltos, (vec![4], vec![]));
+    b.app.poner_salto(false, true);
+    b.app.poner_salto(true, false);
+    assert_eq!(hoja(&b).impresion.saltos, (vec![], vec![2]));
+}
