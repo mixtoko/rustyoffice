@@ -47,7 +47,10 @@ impl VistaLaminas {
         Some((f.id, k as u8))
     }
     pub fn cursor(&self, x: f32, y: f32) -> Cursor {
-        if self.extra.modo != Modo::Normal {
+        if self.extra.modo == Modo::Outline {
+            return Cursor::Texto;
+        }
+        if !matches!(self.extra.modo, Modo::Normal | Modo::NotesPage) {
             return if self.mini_rejilla(x, y).is_some() { Cursor::Mano } else { Cursor::Flecha };
         }
         if !dentro(self.sitio.lienzo, x, y) {
@@ -467,6 +470,9 @@ impl App {
         }
     }
     pub(in crate::interfaz) fn tecla_laminas(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
+        if let Some(r) = self.outline_key(k, m, texto).filter(|r| *r || !m.ctrl) {
+            return r;
+        }
         // In the sorter, Ctrl shortcuts (new slide, duplicate) still work.
         if let Some(r) = self.tecla_modo(k) {
             if r || !m.ctrl {

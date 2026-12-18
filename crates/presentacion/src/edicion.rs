@@ -17,6 +17,8 @@ mod animations;
 mod patron;
 mod show;
 pub use show::{CustomShow, ShowRange, ShowSettings};
+mod outline;
+pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod pie;
 mod trazo;
 pub use patron::{Clase as ClasePatron, Fondo, InfoPatron, PATRON, TEMAS};

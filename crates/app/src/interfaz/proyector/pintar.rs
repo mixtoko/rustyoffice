@@ -33,6 +33,7 @@ impl VistaLaminas {
             paso: mh + 16.,
         };
         self.colocar(k);
+        self.notes_page_layout();
         let total = 10. + self.num() as f32 * self.sitio.paso;
         self.desp = self.desp.min((total - h + 10.).max(0.)).max(0.);
     }
@@ -40,6 +41,9 @@ impl VistaLaminas {
         self.asegurar(f);
         if self.extra.modo == Modo::Clasificador {
             return self.pintar_modo(l, pintor, f, area, e, t);
+        }
+        if self.extra.modo == Modo::Outline {
+            return self.paint_outline(l, pintor, f, area, e, t);
         }
         self.medir(area);
         if self.en_patron() {
@@ -50,6 +54,7 @@ impl VistaLaminas {
         // Zoomed in, the slide stays inside its area.
         let lz = self.sitio.lienzo;
         l.meter_recorte(lz[0] * e, lz[1] * e, lz[2] * e, lz[3] * e);
+        self.paint_notes_page(l, e, t);
         self.pintar_diapo(l, pintor, e);
         let mut o = vec![];
         self.capa(&mut o, t);
