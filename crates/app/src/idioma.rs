@@ -5,9 +5,9 @@
 //! names and what the user types are drawn with the `_crudo` helpers instead.
 //! Strings built with `format!` use [`trf!`], which looks up the template.
 //!
-//! Choice, first match wins: `RUSTYOFFICE_LANG=en|es`, the `idioma` setting
-//! file (`$XDG_CONFIG_HOME/rustyoffice/idioma`, `en` or `es`), the system
-//! language. Spanish when the system language is Spanish, English otherwise.
+//! Choice, first match wins: `RUSTYOFFICE_LANG=en|es`, the `idioma_interfaz`
+//! key of the preferences file (`$XDG_CONFIG_HOME/rustyoffice/ajustes`, `en` or
+//! `es`), the system language. Spanish when the system language is Spanish, English otherwise.
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Display;
@@ -90,13 +90,17 @@ fn codigo(s: &str) -> Option<Idioma> {
     }
 }
 
-/// `idioma` next to the `tema` setting. Another settings screen can write it.
+/// The `idioma_interfaz` key of the preferences file (`rustyoffice/ajustes`): `es` or `en`;
+/// `sistema` (or nothing) follows the system. The key `idioma` there is the spell checker's.
 fn guardado() -> Option<Idioma> {
-    let d = std::env::var_os("XDG_CONFIG_HOME").map(std::path::PathBuf::from).filter(|p| p.is_absolute());
-    let d = d.or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".config")))?;
-    let p = crate::componente::carpeta(&d).join("idioma");
-    let t = std::fs::read_to_string(p).ok()?;
-    codigo(t.lines().next()?)
+    de_ajustes(&crate::ajustes::actuales())
+}
+fn de_ajustes(a: &crate::ajustes::Ajustes) -> Option<Idioma> {
+    let v = a.valor("idioma_interfaz")?;
+    if matches!(v, "sistema" | "system" | "auto") {
+        return None;
+    }
+    codigo(v)
 }
 
 /// The system language: on Linux, the variables gettext reads, in its order.
@@ -320,6 +324,16 @@ mod pruebas {
         assert_eq!(codigo("C"), Some(Idioma::En));
         assert_eq!(codigo("fr_FR"), Some(Idioma::En));
         assert_eq!(codigo(""), None);
+    }
+    #[test]
+    fn ajuste_de_preferencias() {
+        let a = |t: &str| de_ajustes(&crate::ajustes::Ajustes::analizar(t));
+        assert_eq!(a("idioma_interfaz=en\n"), Some(Idioma::En));
+        assert_eq!(a("idioma_interfaz=es\nidioma=en-US\n"), Some(Idioma::Es));
+        // The spell checker's `idioma` key is not the interface's.
+        assert_eq!(a("idioma=en-US\n"), None);
+        assert_eq!(a("idioma_interfaz=sistema\n"), None);
+        assert_eq!(a("idioma_interfaz=\n"), None);
     }
 
     /// The table must load cleanly: no duplicates, no empty side, same placeholders.

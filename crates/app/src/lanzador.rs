@@ -233,7 +233,7 @@ impl Lanzador {
     /// Version and, if there is one, the donate link: small, at the bottom, never in the way.
     fn pie(&mut self, o: &mut Vec<Orden>, ah: f32, t: &Tema) {
         let y = ah - 22.;
-        let v = format!("Versión {}", apoyo::VERSION);
+        let v = trf!("Versión {}", apoyo::VERSION);
         self.rotulo(o, &v, 22., y, 12.5, t.tenue, false);
         let Some(_) = self.donar else { return };
         let w = self.ancho(apoyo::ROTULO, 12.5);

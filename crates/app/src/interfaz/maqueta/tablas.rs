@@ -66,7 +66,7 @@ impl App {
                     op("Alinear abajo", "", Accion::Maq(Am::Celdas(1, 2))),
                     raya(),
                 ];
-                v.extend(COLORES.iter().enumerate().map(|(i, c)| op(format!("Sombreado: {}", c.0.to_lowercase()), "", Accion::Maq(Am::Celdas(2, i as u8)))));
+                v.extend(COLORES.iter().enumerate().map(|(i, c)| op(trf!("Sombreado: {}", c.0.to_lowercase()), "", Accion::Maq(Am::Celdas(2, i as u8)))));
                 v.extend([raya(), op(marca(cab, "Repetir como cabecera en cada página"), "", Accion::Maq(Am::Celdas(3, !cab as u8))), op(marca(entera, "No partir la fila entre páginas"), "", Accion::Maq(Am::Celdas(4, !entera as u8)))]);
                 self.abrir_menu(self.raton.0, self.raton.1, v);
             }

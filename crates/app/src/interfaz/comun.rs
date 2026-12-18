@@ -239,7 +239,7 @@ impl App {
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<(Vista, Option<::hoja::edicion::Editor>), String> {
             match tipo {
                 Some(Tipo::Folio) => {
-                    let e = documento::edicion::Editor::nuevo(b).map_err(|e| format!("no se puede editar: {e}"))?;
+                    let e = documento::edicion::Editor::nuevo(b).map_err(|e| trf!("no se puede editar: {}", e))?;
                     let mut v = VistaWord::nueva(vec![]);
                     v.poner_editor(e, fuentes);
                     v.al_principio();
@@ -260,7 +260,7 @@ impl App {
                     Ok((Vista::Hoja(Box::new(VistaHoja::nueva(l))), Some(e)))
                 }
                 Some(Tipo::Proyector) => {
-                    let e = presentacion::edicion::Editor::nuevo(b).map_err(|e| format!("no se puede editar: {e}"))?;
+                    let e = presentacion::edicion::Editor::nuevo(b).map_err(|e| trf!("no se puede editar: {}", e))?;
                     Ok((Vista::Laminas(Box::new(super::proyector::VistaLaminas::nueva(e))), None))
                 }
                 None => Err("este tipo de documento no se puede crear aquí".into()),
@@ -286,7 +286,7 @@ impl App {
         let ext = ruta.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let r = (|| {
             use std::io::Read;
-            let f = std::fs::File::open(ruta).map_err(|e| format!("No se puede leer la plantilla: {e}"))?;
+            let f = std::fs::File::open(ruta).map_err(|e| trf!("No se puede leer la plantilla: {}", e))?;
             let mut b = vec![];
             f.take(plantillas::MAX_PLANTILLA + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
             if b.len() as u64 > plantillas::MAX_PLANTILLA {

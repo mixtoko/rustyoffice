@@ -24,7 +24,7 @@ Es un solo programa: `folio`, `abaco` y `proyector` son enlaces a `oficina` (o `
 
 Todo lo anterior se imprime con su propio diálogo (impresora de CUPS, copias, intervalo como "1-3, 5", doble cara, papel, orientación, 1, 2 o 4 páginas por hoja y vista previa; en Excel la selección, la hoja o el libro; en PowerPoint con notas o 3 y 6 por página) o, sin impresoras, desde el visor de PDF. También se exporta a PDF con texto buscable, marcadores (títulos, hojas o diapositivas), enlaces activos también al índice, comentarios como notas, título, autor y asunto, e imágenes sin pérdidas o en JPEG a 300 o 150 ppp.
 
-La interfaz sale en español si el sistema está en español y en inglés si no. Para elegir: `RUSTYOFFICE_LANG=es` o `en`, o `es` o `en` en `~/.config/rustyoffice/idioma`. El texto de los documentos nunca se traduce.
+La interfaz sale en español si el sistema está en español y en inglés si no. Para elegir: `RUSTYOFFICE_LANG=es` o `en`, o `idioma_interfaz=es` o `en` en `~/.config/rustyoffice/ajustes` (el archivo de preferencias). El texto de los documentos nunca se traduce.
 
 **Guardar no pierde nada.** Lo que Oficina no entiende se conserva tal cual. Antes de sustituir el archivo se comprueba la copia nueva volviéndola a leer, y se cambia de una vez. Si otro programa modificó el archivo mientras tanto, pregunta.
 
