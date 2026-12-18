@@ -1,5 +1,5 @@
 """Compares pages and words with LibreOffice. Shows no content, only counts.
-Usage: comparar_word.py target/release/examples/pintar FILE.docx...   (SALIDA=DIR keeps the pages)"""
+Usage: compare_word.py target/release/examples/pintar FILE.docx...   (SALIDA=DIR keeps the pages)"""
 import sys,os,subprocess,tempfile,re,collections,shutil
 BIN=sys.argv[1]
 if os.path.basename(BIN)!='pintar': sys.exit('BINARY must be target/release/examples/pintar')

@@ -159,7 +159,7 @@ impl App {
             None => {}
         }
     }
-    /// A command from `--guion` (`o:templates`, `o:preferences`, `o:save-plantilla`).
+    /// A command from `--script` (`o:templates`, `o:preferences`, `o:save-plantilla`).
     pub fn common_cmd(&mut self, s: &str) -> Option<WindowCommand> {
         let o = match s.trim() {
             "plantillas" => Op::Templates,

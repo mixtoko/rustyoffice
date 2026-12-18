@@ -1,7 +1,7 @@
 name: Release
-# Builds the packages for Linux, Windows and macOS. A `v*` tag publishes them as a GitHub
-# release (a pre-release when the tag has -alpha, -beta or -rc); a manual run only keeps
-# them as workflow artifacts.
+# Builds the packages for Linux, Windows and macOS and tests them installed on each
+# system (packages.yml). A `v*` tag publishes them as a GitHub release (a pre-release when
+# the tag has -alpha, -beta or -rc); a manual run only keeps them as workflow artifacts.
 on:
   push:
     tags: ['v*']
@@ -11,214 +11,15 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 jobs:
-  version:
-    name: Version
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.v.outputs.version }}
-      prerelease: ${{ steps.v.outputs.prerelease }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: v
-        shell: bash
-        env:
-          REF_TYPE: ${{ github.ref_type }}
-          REF_NAME: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          crate=$(sed -n 's/^version *= *"\(.*\)"/\1/p' Cargo.toml | head -1)
-          if [ "$REF_TYPE" = tag ]; then
-            v=${REF_NAME#v}
-            # The tag must match the workspace version, without its pre-release part.
-            [ "${v%%-*}" = "${crate%%-*}" ] || { echo "::error::tag $REF_NAME does not match Cargo.toml version $crate"; exit 1; }
-          else
-            v=$crate-dev.$(git rev-parse --short=8 HEAD)
-          fi
-          case $v in *-alpha*|*-beta*|*-rc*|*-dev*) pre=true ;; *) pre=false ;; esac
-          echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "prerelease=$pre" >> "$GITHUB_OUTPUT"
-          echo "Version $v (pre-release: $pre)"
-
-  icons:
-    name: Icons
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin imagemagick
-      - run: herramientas/paquetes/iconos.sh icons
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: icons
-          path: icons
-
-  linux:
-    name: Linux ${{ matrix.arch }}
-    needs: version
-    env:
-      RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # The oldest supported runners, so the binaries run on older glibc too.
-          - arch: x86_64
-            os: ubuntu-22.04
-          - arch: aarch64
-            os: ubuntu-22.04-arm
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: System libraries and packaging tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libfontconfig1-dev pkg-config dpkg-dev rpm squashfs-tools
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --release --locked -p app
-      - run: herramientas/paquetes/linux.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} target/release/rustyoffice dist
-      - name: Check the packages without installing them
-        shell: bash
-        env:
-          V: ${{ needs.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          T=$(mktemp -d)
-          tar -C "$T" -xzf dist/rustyoffice-$V-linux-${{ matrix.arch }}.tar.gz
-          D=$T/rustyoffice-$V-linux-${{ matrix.arch }}
-          "$D/bin/rustyoffice" --ayuda | head -2
-          "$D/bin/rustywriter" --captura +docx "$T/w.png" | head -2
-          test -s "$T/w.png"
-          "$D/install.sh" --prefix "$T/prefix"
-          grep -q "^Exec=\"$T/prefix/bin/rustycalc\" %F" "$T/prefix/share/applications/rustycalc.desktop"
-          "$D/install.sh" --prefix "$T/prefix" --uninstall
-          test ! -e "$T/prefix/bin/rustyoffice" || test -z "$(ls "$T/prefix/share/applications")"
-          dpkg-deb -I dist/*.deb
-          dpkg-deb -x dist/*.deb "$T/deb"
-          "$T/deb/usr/bin/rustyoffice" --componentes
-          rpm -qpi dist/*.rpm
-          rpm -qpR dist/*.rpm
-          rpm -qpl dist/*.rpm | head -20
-          A=$(ls dist/*.AppImage)
-          (cd "$T" && "$OLDPWD/$A" --appimage-extract >/dev/null && squashfs-root/AppRun --componentes)
-          ls -l dist
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: linux-${{ matrix.arch }}
-          path: dist
-
-  windows:
-    name: Windows ${{ matrix.arch }}
-    needs: [version, icons]
-    env:
-      RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            target: x86_64-pc-windows-msvc
-          - arch: arm64
-            target: aarch64-pc-windows-msvc
-    runs-on: windows-latest
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
-          targets: x86_64-pc-windows-msvc,${{ matrix.target }}
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: ${{ matrix.target }}
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: icons
-          path: icons
-      - run: cargo build --release --locked -p app --target ${{ matrix.target }}
-      # The registry entries are written by a binary that runs on this machine.
-      - if: matrix.arch != 'x64'
-        run: cargo build --release --locked -p app --target x86_64-pc-windows-msvc
-      - name: Inno Setup
-        run: |
-          if [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
-      - run: herramientas/paquetes/windows.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} target/${{ matrix.target }}/release/rustyoffice.exe icons/ico dist target/x86_64-pc-windows-msvc/release/rustyoffice.exe
-      - name: Check the packages without installing them
-        if: matrix.arch == 'x64'
-        env:
-          V: ${{ needs.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          7z x -bso0 -o"$RUNNER_TEMP/zip" dist/rustyoffice-$V-windows-x64.zip
-          Z=$RUNNER_TEMP/zip/rustyoffice-$V-windows-x64
-          "$Z/rustyoffice.exe" --componentes
-          "$Z/rustyoffice.exe" --captura +xlsx "$RUNNER_TEMP/c.png" --componente rustycalc
-          test -s "$RUNNER_TEMP/c.png"
-          ls -l dist
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: windows-${{ matrix.arch }}
-          path: dist
-
-  macos:
-    name: macOS universal
-    needs: [version, icons]
-    env:
-      RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
-        with:
-          toolchain: stable
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: icons
-          path: icons
-      - run: |
-          cargo build --release --locked -p app --target aarch64-apple-darwin
-          cargo build --release --locked -p app --target x86_64-apple-darwin
-          mkdir -p target/universal
-          lipo -create -output target/universal/rustyoffice target/aarch64-apple-darwin/release/rustyoffice target/x86_64-apple-darwin/release/rustyoffice
-          lipo -info target/universal/rustyoffice
-      - run: herramientas/paquetes/macos.sh "${{ needs.version.outputs.version }}" target/universal/rustyoffice icons/png dist
-      - name: Check the disk image without installing it
-        env:
-          V: ${{ needs.version.outputs.version }}
-        run: |
-          set -euo pipefail
-          M=$(mktemp -d)
-          hdiutil attach -nobrowse -readonly -mountpoint "$M" dist/rustyoffice-$V-macos-universal.dmg
-          A="$M/RustyOffice.app"
-          codesign --verify --strict --verbose=2 "$A"
-          plutil -p "$A/Contents/Info.plist" | head -20
-          ls "$A/Contents/Resources"
-          "$A/Contents/MacOS/rustyoffice" --componentes
-          "$A/Contents/MacOS/rustyoffice" --captura +docx "$RUNNER_TEMP/w.png" --componente rustywriter
-          test -s "$RUNNER_TEMP/w.png"
-          hdiutil detach "$M"
-          ls -l dist
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: macos-universal
-          path: dist
+  # Builds and install-tests every package (packages.yml); nothing is published unless all
+  # of it passed.
+  packages:
+    name: Packages
+    uses: ./.github/workflows/packages.yml
 
   release:
     name: Publish
-    needs: [version, linux, windows, macos]
+    needs: packages
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -233,28 +34,28 @@ jobs:
           merge-multiple: true
       - name: Checksums, manifests and notes
         env:
-          V: ${{ needs.version.outputs.version }}
+          V: ${{ needs.packages.outputs.version }}
         run: |
           set -euo pipefail
-          herramientas/paquetes/manifiestos.sh "$V" dist "$RUNNER_TEMP/manifests"
+          tools/packaging/manifests.sh "$V" dist "$RUNNER_TEMP/manifests"
           tar -C "$RUNNER_TEMP" -czf dist/manifests.tar.gz manifests
           (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
-          herramientas/paquetes/notas.sh "$V" dist > "$RUNNER_TEMP/notes.md"
+          tools/packaging/notes.sh "$V" dist > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md"
           ls -l dist
       - name: Keep the packages (manual run)
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: rustyoffice-${{ needs.version.outputs.version }}
+          name: rustyoffice-${{ needs.packages.outputs.version }}
           path: dist
       - name: Create the GitHub release
         if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-          V: ${{ needs.version.outputs.version }}
-          PRE: ${{ needs.version.outputs.prerelease }}
+          V: ${{ needs.packages.outputs.version }}
+          PRE: ${{ needs.packages.outputs.prerelease }}
         run: |
           set -euo pipefail
           flags=()

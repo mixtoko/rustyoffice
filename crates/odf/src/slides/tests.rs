@@ -17,8 +17,8 @@ fn temporal(n: &str, b: &[u8]) -> PathBuf {
 }
 
 pub(super) fn open(b: &[u8], n: &str) -> presentation::Presentation {
-    // To inspect it by hand: ODF_VOLCAR=folder cargo test.
-    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+    // To inspect it by hand: RUSTYOFFICE_ODF_DUMP=folder cargo test.
+    if let Ok(d) = std::env::var("RUSTYOFFICE_ODF_DUMP") {
         let _ = std::fs::write(PathBuf::from(d).join(n), b);
     }
     let p = temporal(n, b);
@@ -48,7 +48,7 @@ fn pptx_to_odp_and_back() {
     let orig = fixed("slides.pptx");
     let c = from_pptx(&orig).unwrap();
     eprintln!("avisos: {:?}", c.warnings);
-    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+    if let Ok(d) = std::env::var("RUSTYOFFICE_ODF_DUMP") {
         let _ = std::fs::write(PathBuf::from(d).join("b.odp"), &c.bytes);
     }
     let roundtrip = to_pptx(&c.bytes).unwrap();
@@ -130,7 +130,7 @@ pub(super) fn pptx_model(b: &[u8]) -> Pres {
 #[test]
 fn native_odp_to_pptx() {
     let odp = native_odp();
-    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+    if let Ok(d) = std::env::var("RUSTYOFFICE_ODF_DUMP") {
         let _ = std::fs::write(PathBuf::from(d).join("nativo.odp"), &odp);
     }
     let m = odp_model(&odp);
@@ -235,14 +235,14 @@ fn libreoffice_opens_odp() {
     }
 }
 
-/// Measures with large presentations from `ODF_MEDIR` (grande.odp and grande.pptx, from `hacer_pptx.py --grande 50`):
-/// `ODF_MEDIR=folder cargo test --release -p odf -- --ignored --nocapture measure`.
+/// Measures with large presentations from `RUSTYOFFICE_ODF_MEASURE` (large.odp and large.pptx, from `tests/fixtures/make_pptx.py large.pptx --large 50`):
+/// `RUSTYOFFICE_ODF_MEASURE=folder cargo test --release -p odf -- --ignored --nocapture measure`.
 #[test]
 #[ignore]
 fn measure() {
-    let d = PathBuf::from(std::env::var("ODF_MEDIR").unwrap());
-    let odp = std::fs::read(d.join("grande.odp")).unwrap();
-    let pptx = std::fs::read(d.join("grande.pptx")).unwrap();
+    let d = PathBuf::from(std::env::var("RUSTYOFFICE_ODF_MEASURE").unwrap());
+    let odp = std::fs::read(d.join("large.odp")).unwrap();
+    let pptx = std::fs::read(d.join("large.pptx")).unwrap();
     let t = std::time::Instant::now();
     let a = to_pptx(&odp).unwrap();
     let t_a = t.elapsed();
