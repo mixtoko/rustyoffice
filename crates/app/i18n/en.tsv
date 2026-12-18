@@ -1489,3 +1489,9 @@ no es una hoja	not a spreadsheet
 no se ha podido cambiar la celda	the cell could not be changed
 ya no se está escribiendo	no longer being edited
 las notas han cambiado	the notes have changed
+# Spreadsheet locale
+Configuración regional	Locale
+Predeterminada: {}	Default: {}
+Español (España)	Spanish (Spain)
+Inglés (Estados Unidos)	English (USA)
+Inglés (Reino Unido)	English (UK)
