@@ -41,8 +41,12 @@ const MAX_ENTRIES: usize = 20_000;
 const MAX_MANIFEST: u64 = 16 << 20;
 /// Bounds on what a file may ask the key derivation to do.
 const MAX_ITERATIONS: u32 = 10_000_000;
-const MAX_ARGON_MEMORY_KIB: u32 = 1 << 20;
+const MAX_ARGON_MEMORY_KIB: u32 = 256 << 10;
 const MAX_ARGON_PASSES: u32 = 64;
+/// Work a whole file may ask for: PBKDF2 rounds over all its keys (LibreOffice's 100,000 for
+/// two thousand entries) and distinct Argon2 keys (one is what LibreOffice writes).
+const MAX_TOTAL_ITERATIONS: u64 = 200_000_000;
+const MAX_ARGON_KEYS: u32 = 4;
 /// What LibreOffice writes.
 const PBKDF2_ITERATIONS: u32 = 100_000;
 const ARGON: (u32, u32, u32) = (3, 65_536, 4);
@@ -282,13 +286,73 @@ fn checksum_ok(e: &EntryCrypto, compressed: &[u8]) -> Result<bool> {
     Ok(hash.digest(&[part])[..] == want[..])
 }
 
+/// What a key depends on: entries that share it share the key (and its cost).
+#[derive(PartialEq, Eq, Clone)]
+struct KeyParams {
+    start: Option<String>,
+    derivation: String,
+    iterations: u32,
+    salt: Vec<u8>,
+    key_size: usize,
+    argon: (u32, u32, u32),
+    latin1: bool,
+}
+
+/// Derived keys of one file, shared by the threads that decrypt its entries, with the budget
+/// of work the file may still ask for.
+struct Keys<'a> {
+    password: &'a str,
+    /// OpenOffice hashed the password as UTF-8; very old files may have used Windows-1252.
+    latin1: Option<Zeroizing<Vec<u8>>>,
+    known: std::sync::Mutex<Vec<(KeyParams, Secret)>>,
+    iterations: std::sync::atomic::AtomicU64,
+    argon: std::sync::Mutex<u32>,
+}
+
+impl<'a> Keys<'a> {
+    fn new(password: &'a str) -> Keys<'a> {
+        let latin1 = (!password.is_ascii() && password.chars().all(|c| (c as u32) < 256)).then(|| Zeroizing::new(password.chars().map(|c| c as u8).collect()));
+        Keys { password, latin1, known: Default::default(), iterations: Default::default(), argon: Default::default() }
+    }
+    fn get(&self, e: &EntryCrypto, latin1: bool) -> Result<Secret> {
+        let k = KeyParams { start: e.start_key.clone(), derivation: e.derivation.clone(), iterations: e.iterations, salt: e.salt.clone(), key_size: e.key_size, argon: e.argon, latin1 };
+        let known = || self.known.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some((_, key)) = known().iter().find(|x| x.0 == k) {
+            return Ok(key.clone());
+        }
+        let pw = match (&self.latin1, latin1) {
+            (Some(l), true) => &l[..],
+            _ => self.password.as_bytes(),
+        };
+        let start = start_key(e, pw)?;
+        let key = if e.derivation.ends_with("argon2id") {
+            // One at a time: each may take hundreds of megabytes.
+            let mut n = self.argon.lock().unwrap_or_else(|p| p.into_inner());
+            *n += 1;
+            if *n > MAX_ARGON_KEYS {
+                return Err(damaged("too many Argon2 keys"));
+            }
+            derive_key(e, &start)?
+        } else {
+            let spent = self.iterations.fetch_add(e.iterations as u64, std::sync::atomic::Ordering::Relaxed) + e.iterations as u64;
+            if spent > MAX_TOTAL_ITERATIONS {
+                return Err(damaged("too much key derivation work"));
+            }
+            derive_key(e, &start)?
+        };
+        known().push((k, key.clone()));
+        Ok(key)
+    }
+}
+
 /// Decrypts one entry: plain (inflated) bytes, or `WrongPassword`.
-fn open_entry(e: &EntryCrypto, password: &str, data: &[u8]) -> Result<Vec<u8>> {
+fn open_entry(e: &EntryCrypto, keys: &Keys, data: &[u8]) -> Result<Vec<u8>> {
     let mut last = Error::WrongPassword;
-    // OpenOffice hashed the password as UTF-8; very old files may have used Windows-1252.
-    let latin1: Option<Zeroizing<Vec<u8>>> = (!password.is_ascii() && password.chars().all(|c| (c as u32) < 256)).then(|| Zeroizing::new(password.chars().map(|c| c as u8).collect()));
-    for pw in std::iter::once(password.as_bytes()).chain(latin1.as_deref().map(|v| &v[..])) {
-        let key = derive_key(e, &start_key(e, pw)?)?;
+    for latin1 in [false, true] {
+        if latin1 && keys.latin1.is_none() {
+            break;
+        }
+        let key = keys.get(e, latin1)?;
         let Some(compressed) = decipher(e, &key, data)? else { continue };
         if !checksum_ok(e, &compressed)? {
             continue;
@@ -306,6 +370,34 @@ fn open_entry(e: &EntryCrypto, password: &str, data: &[u8]) -> Result<Vec<u8>> {
     Err(last)
 }
 
+/// Runs `f` over `items` in a few threads (no more than the machine has, nor eight), in order.
+fn in_parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Result<R> + Sync) -> Result<Vec<R>> {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8).min(items.len().max(1));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: std::sync::Mutex<Vec<Option<Result<R>>>> = std::sync::Mutex::new((0..items.len()).map(|_| None).collect());
+    std::thread::scope(|s| {
+        for _ in 0..threads {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                let Some(item) = items.get(i) else { break };
+                let r = f(item);
+                let failed = r.is_err();
+                results.lock().unwrap_or_else(|p| p.into_inner())[i] = Some(r);
+                if failed {
+                    // The rest would be wasted work.
+                    next.store(items.len(), std::sync::atomic::Ordering::Relaxed);
+                }
+            });
+        }
+    });
+    let results = results.into_inner().unwrap_or_else(|p| p.into_inner());
+    // An error first, if any; skipped items only happen after one.
+    if let Some(e) = results.iter().find_map(|r| r.as_ref().and_then(|r| r.as_ref().err())) {
+        return Err(e.clone());
+    }
+    results.into_iter().map(|r| r.unwrap_or_else(|| Err(damaged("not decrypted")))).collect()
+}
+
 /// The plain package of an encrypted OpenDocument file.
 pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
     let mut z = archive(b)?;
@@ -317,14 +409,14 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
     }
     if let Some(e) = m.entries.iter().find(|e| e.path == WHOLE) {
         let data = read_entry(&mut z, WHOLE, MAX_SIZE as u64).ok_or_else(|| damaged("encrypted-package"))?;
-        let inner = open_entry(e, password, &data)?;
+        let inner = open_entry(e, &Keys::new(password), &data)?;
         // What is inside must be a package itself.
         archive(&inner)?;
         return Ok(Decrypted { bytes: inner, scheme: Scheme::WholePackage });
     }
 
-    // Read every encrypted entry, then derive and decrypt them in parallel: each one has its own
-    // salt, and PBKDF2 is the slow part.
+    // Read every encrypted entry, then derive and decrypt them in a few threads: each entry
+    // may have its own salt, and the key derivation is the slow part.
     let mut work = vec![];
     for e in &m.entries {
         let data = read_entry(&mut z, &e.path, MAX_SIZE as u64).ok_or_else(|| damaged("missing entry"))?;
@@ -332,28 +424,18 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
     }
     // A wrong password fails on the first (smallest) entry before trying the rest.
     work.sort_by_key(|w| w.1.len());
-    let first = open_entry(work[0].0, password, &work[0].1)?;
+    let keys = Keys::new(password);
+    let first = open_entry(work[0].0, &keys, &work[0].1)?;
+    let total = std::sync::atomic::AtomicUsize::new(first.len());
+    let rest = in_parallel(&work[1..], |(e, d)| {
+        let v = open_entry(e, &keys, d)?;
+        if total.fetch_add(v.len(), std::sync::atomic::Ordering::Relaxed) + v.len() > MAX_SIZE {
+            return Err(damaged("too large"));
+        }
+        Ok(v)
+    })?;
     let mut plain: Vec<(String, Vec<u8>)> = vec![(work[0].0.path.clone(), first)];
-    let total = std::sync::atomic::AtomicUsize::new(plain[0].1.len());
-    let results: Vec<Result<Vec<u8>>> = std::thread::scope(|s| {
-        let handles: Vec<_> = work[1..]
-            .iter()
-            .map(|(e, d)| {
-                let total = &total;
-                s.spawn(move || {
-                    let v = open_entry(e, password, d)?;
-                    if total.fetch_add(v.len(), std::sync::atomic::Ordering::Relaxed) + v.len() > MAX_SIZE {
-                        return Err(damaged("too large"));
-                    }
-                    Ok(v)
-                })
-            })
-            .collect();
-        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(damaged("decryption thread")))).collect()
-    });
-    for ((e, _), r) in work[1..].iter().zip(results) {
-        plain.push((e.path.clone(), r?));
-    }
+    plain.extend(work[1..].iter().map(|w| w.0.path.clone()).zip(rest));
 
     // The manifest without its encryption-data elements.
     let mut clean = String::with_capacity(text.len());
@@ -510,7 +592,10 @@ fn encrypt_per_entry(plain: &[u8], password: &str, iterations: u32) -> Result<Ve
         (&mut f).take(MAX_SIZE as u64).read_to_end(&mut v).map_err(|_| damaged("entry"))?;
         entries.push((name, v));
     }
-    let start = Hash::Sha256.digest(&[password.as_bytes()]);
+    // One salt and key for the file, a fresh IV per entry: the key is derived once.
+    let salt = random(16)?;
+    let mut key = Zeroizing::new(vec![0u8; 32]);
+    pbkdf2::pbkdf2_hmac::<sha1::Sha1>(&Hash::Sha256.digest(&[password.as_bytes()]), &salt, iterations, &mut key);
     struct Sealed {
         name: String,
         size: usize,
@@ -519,26 +604,13 @@ fn encrypt_per_entry(plain: &[u8], password: &str, iterations: u32) -> Result<Ve
         iv: Vec<u8>,
         salt: Vec<u8>,
     }
-    let sealed: Vec<Result<Sealed>> = std::thread::scope(|s| {
-        let handles: Vec<_> = entries
-            .iter()
-            .map(|(name, data)| {
-                let start = &start;
-                s.spawn(move || {
-                    let size = data.len();
-                    let compressed = deflate(data)?;
-                    let checksum = Hash::Sha256.digest(&[&compressed[..compressed.len().min(1024)]]).to_vec();
-                    let (salt, iv) = (random(16)?, random(16)?);
-                    let mut key = Zeroizing::new(vec![0u8; 32]);
-                    pbkdf2::pbkdf2_hmac::<sha1::Sha1>(start, &salt, iterations, &mut key);
-                    let data = aes_cbc_encrypt(&key, &iv, &compressed)?;
-                    Ok(Sealed { name: name.clone(), size, data, checksum, iv, salt })
-                })
-            })
-            .collect();
-        handles.into_iter().map(|h| h.join().unwrap_or_else(|_| Err(damaged("encryption thread")))).collect()
-    });
-    let sealed = sealed.into_iter().collect::<Result<Vec<Sealed>>>()?;
+    let sealed = in_parallel(&entries, |(name, data)| {
+        let compressed = deflate(data)?;
+        let checksum = Hash::Sha256.digest(&[&compressed[..compressed.len().min(1024)]]).to_vec();
+        let iv = random(16)?;
+        let sealed = aes_cbc_encrypt(&key, &iv, &compressed)?;
+        Ok(Sealed { name: name.clone(), size: data.len(), data: sealed, checksum, iv, salt: salt.clone() })
+    })?;
 
     // The manifest: each encrypted entry gets its size and its encryption-data.
     let encryption_data = |s: &Sealed| {
@@ -659,6 +731,10 @@ mod tests {
         // Every file described once, including the one the manifest forgot (styles.xml).
         assert_eq!(m.matches("<manifest:encryption-data").count(), 3, "{m}");
         assert_eq!(m.matches("manifest:size=").count(), 3, "{m}");
+        // One key per file (as LibreOffice writes), each entry with its own IV.
+        let salts: std::collections::HashSet<_> = m.split("manifest:salt=\"").skip(1).map(|x| x.split('"').next()).collect();
+        let ivs: std::collections::HashSet<_> = m.split("manifest:initialisation-vector=\"").skip(1).map(|x| x.split('"').next()).collect();
+        assert_eq!((salts.len(), ivs.len()), (1, 3), "{m}");
         let d = decrypt(&enc, "pässwörd").unwrap();
         assert_eq!(d.scheme, Scheme::PerEntry);
         for n in ["content.xml", "styles.xml", "Pictures/a.png"] {
@@ -666,6 +742,18 @@ mod tests {
         }
         assert!(!is_encrypted(&d.bytes));
         assert_eq!(decrypt(&enc, "passwörd").err(), Some(Error::WrongPassword));
+    }
+
+    #[test]
+    fn key_derivation_work_is_bounded() {
+        // A file whose keys add up to more rounds than allowed stops with "damaged", not a hang.
+        let enc = encrypt_per_entry(&plain_package(), "x", 1).unwrap();
+        let m = String::from_utf8(entry(&enc, MANIFEST).unwrap()).unwrap();
+        let m = m.replace("iteration-count=\"1\"", &format!("iteration-count=\"{MAX_ITERATIONS}\""));
+        let parsed = parse_manifest(&m).unwrap();
+        let keys = Keys::new("x");
+        keys.iterations.store(MAX_TOTAL_ITERATIONS - 1, std::sync::atomic::Ordering::Relaxed);
+        assert!(matches!(keys.get(&parsed.entries[0], false), Err(Error::Damaged(_))));
     }
 
     #[test]
