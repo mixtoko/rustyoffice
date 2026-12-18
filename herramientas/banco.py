@@ -15,7 +15,7 @@ GUIONES = {
     "xlsx": "c:300,300|" + "|".join(["t:1", "t:2", "t:3", "k:Intro"] * 3),
 }
 # Tolerated on top of the 10 %: the noise of a busy machine on small figures.
-TOLERANCIA = {"ms": 3.0, "MB": 2.0, "tics": 3.0, "KB": 0.0}
+TOLERANCIA = {"ms": 3.0, "MB": 2.0, "ticks": 3.0, "KB": 0.0}
 ROJO, VERDE, FIN = "\033[31m", "\033[32m", "\033[0m"
 
 
@@ -59,15 +59,15 @@ def captura(b, f, tmp, guion=None):
         return r
     m = re.search(r"read (\S+), first draw (\S+)", out)
     if m and not guion:
-        r["lectura_ms"], r["primer_dibujo_ms"] = ms(m.group(1)), ms(m.group(2))
+        r["read_ms"], r["first_draw_ms"] = ms(m.group(1)), ms(m.group(2))
     m = re.search(r"repetido (\S+)", out)
     if m and not guion:
-        r["redibujo_ms"] = ms(m.group(1))
+        r["redraw_ms"] = ms(m.group(1))
     m = re.search(r"steps \d+, mean ([\d.]+) ms, max ([\d.]+) ms", out)
     if m:
-        r["tecla_media_ms"], r["tecla_max_ms"] = float(m.group(1)), float(m.group(2))
+        r["key_mean_ms"], r["key_max_ms"] = float(m.group(1)), float(m.group(2))
     if not guion:
-        r["captura_total_ms"], r["captura_cpu_ms"], r["captura_rss_MB"] = reloj, cpu, rss
+        r["capture_wall_ms"], r["capture_cpu_ms"], r["capture_peak_rss_MB"] = reloj, cpu, rss
     return r
 
 
@@ -95,12 +95,12 @@ def ventana(b, archivos):
         d = r.setdefault(int(m.group(1)) - 1, {})
         tiempos = re.findall(r"(\d+) ms \((primer contenido|completo)\)", linea)
         if tiempos:
-            d.setdefault("ventana_primero_ms", []).append(float(tiempos[0][0]))
-            d.setdefault("ventana_completo_ms", []).append(float(tiempos[-1][0]))
+            d.setdefault("window_first_ms", []).append(float(tiempos[0][0]))
+            d.setdefault("window_done_ms", []).append(float(tiempos[-1][0]))
         if p := re.search(r"PSS (\d+) MB", linea):
             d.setdefault("pss_MB", []).append(float(p.group(1)))
         if c := re.search(r"CPU en 2 s: (\d+) tics", linea):
-            d.setdefault("cpu_reposo_tics", []).append(float(c.group(1)))
+            d.setdefault("idle_cpu_ticks", []).append(float(c.group(1)))
     return {archivos[i]: {k: statistics.median(v) for k, v in d.items()} for i, d in r.items()}
 
 
@@ -129,7 +129,7 @@ def medir(b, carpeta, veces, rapido):
             for a, d in ventana(b, [os.path.join(carpeta, a) for a in archivos]).items():
                 for k, x in d.items():
                     res[(os.path.basename(a), k)] = x
-    res[("binario", "tam_KB")] = os.path.getsize(b) / 1024
+    res[("binary", "size_KB")] = os.path.getsize(b) / 1024
     return res
 
 
