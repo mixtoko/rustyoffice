@@ -75,7 +75,8 @@ enum State {
     Missing,
 }
 enum Arrival {
-    Dict(String, Result<Arc<Dictionary>, String>, Duration),
+    /// Key, dictionary, load time and the `epoch` it was asked in.
+    Dict(String, Result<Arc<Dictionary>, String>, Duration, u64),
     Personal(Personal),
     Suggestions(String, Vec<String>),
 }
@@ -101,6 +102,8 @@ pub struct SpellService {
     sender: Option<EventSender>,
     /// For measuring: how long each load took.
     pub loads: Vec<(String, Duration)>,
+    /// Changes when dictionaries are installed or removed: loads asked before are stale.
+    epoch: u64,
 }
 
 /// Tests never touch the real configuration.
@@ -143,6 +146,7 @@ impl SpellService {
             inbox: Arc::default(),
             sender,
             loads: vec![],
+            epoch: 0,
         }
     }
     pub fn shared(sender: Option<EventSender>) -> SharedStr {
@@ -162,12 +166,12 @@ impl SpellService {
     /// Reads a dictionary in another thread (and the personal one the first time).
     fn request(&mut self, key: &str) {
         self.dicts.insert(key.to_string(), State::Loading);
-        let (inbox, em, c) = (self.inbox.clone(), self.sender.clone(), key.to_string());
+        let (inbox, em, c, epoch) = (self.inbox.clone(), self.sender.clone(), key.to_string(), self.epoch);
         let personal = !std::mem::replace(&mut self.personal_requested, true);
         std::thread::spawn(move || {
             let t = Instant::now();
             let d = std::panic::catch_unwind(|| Dictionary::load(&c)).unwrap_or_else(|_| Err("diccionario dañado".into()));
-            let mut v = vec![Arrival::Dict(c, d.map(Arc::new), t.elapsed())];
+            let mut v = vec![Arrival::Dict(c, d.map(Arc::new), t.elapsed(), epoch)];
             if personal {
                 v.push(Arrival::Personal(Personal::load(personal_dict_path())));
             }
@@ -188,8 +192,12 @@ impl SpellService {
         let mut changes = false;
         for l in v {
             match l {
-                Arrival::Dict(c, d, t) => {
+                Arrival::Dict(c, d, t, epoch) => {
                     self.loads.push((c.clone(), t));
+                    // Asked for before dictionaries changed: it may be the one just removed.
+                    if epoch != self.epoch {
+                        continue;
+                    }
                     // The system checker answers later: it says so through the event loop.
                     if let (Ok(Some(k)), Some(em)) = (d.as_ref().map(|d| d.checker()), &self.sender) {
                         let em = em.clone();
@@ -227,12 +235,19 @@ impl SpellService {
             State::Missing => false,
         })
     }
-    /// Dictionaries were installed or removed: look the languages up again.
+    /// Dictionaries were installed or removed: look the languages up again and load them anew,
+    /// so a downloaded dictionary replaces the system's at once and a removed one stops checking.
     pub fn refresh_dictionaries(&mut self) {
-        self.alias.clear();
-        self.dicts.retain(|_, s| !matches!(s, State::Missing));
         ::spellcheck::hyphen::forget();
         ::spellcheck::thesaurus::forget();
+        self.drop_loaded();
+    }
+    /// This service's part of a refresh (the hyphenation and thesaurus caches are process-wide).
+    fn drop_loaded(&mut self) {
+        self.alias.clear();
+        self.dicts.clear();
+        self.suggested.clear();
+        self.epoch += 1;
         self.version += 1;
     }
     fn accepted(&self, w: &str) -> bool {
@@ -833,6 +848,23 @@ pub mod tests {
         // Ignore and the personal dictionary still apply on top.
         r.lock().unwrap().ignore("mxndo");
         assert!(e.from_page(0, &g).unwrap().is_empty());
+    }
+
+    #[test]
+    fn refreshing_drops_loaded_dictionaries_and_stale_loads() {
+        let r = SpellService::shared(None);
+        let mut r = r.lock().unwrap();
+        r.with_dictionary("qq-QQ", dictionary());
+        assert_eq!(r.inspect("qq-QQ", "hola"), Verdict::Bien);
+        // Not the whole refresh: other tests use the process-wide thesaurus meanwhile.
+        r.drop_loaded();
+        // No `qq` dictionary anywhere: the one that was loaded no longer checks.
+        assert_eq!(r.inspect("qq-QQ", "hola"), Verdict::Unknown);
+        // A load asked for before the change arrives late and is dropped.
+        let old = r.epoch - 1;
+        r.inbox.lock().unwrap().push(Arrival::Dict("qq_QQ".into(), Ok(Arc::new(dictionary())), Duration::ZERO, old));
+        r.collect();
+        assert!(!r.dicts.contains_key("qq_QQ"));
     }
 
     #[test]
