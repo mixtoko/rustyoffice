@@ -161,7 +161,7 @@ fn notas_al_pie() {
     let mut a = par("texto");
     con(&mut a, Cont::Nota(0));
     let mut d = doc(vec![Bloque::Parrafo(a)]);
-    d.notas.push(Nota { marca: "1".into(), bloques: vec![Bloque::Parrafo(par("la nota"))], final_: false });
+    d.notas.push(Nota { marca: "1".into(), bloques: vec![Bloque::Parrafo(par("la nota"))], final_: false, id: "1".into() });
     let p = haz(&d);
     let t = p[0].textos.iter().find(|t| &*t.forma.texto == "nota").unwrap();
     assert!((t.y + t.h - 180.).abs() < 0.5);

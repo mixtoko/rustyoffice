@@ -36,6 +36,8 @@ pub struct Sale {
     pub ini: u32,
     /// Vale por un solo carácter, sea lo que sea lo que enseña.
     pub fijo: bool,
+    /// Idioma del texto, para la ortografía (`documento::idioma`).
+    pub idioma: u16,
 }
 impl TextoPag {
     /// Posición en el párrafo de un byte de lo que se ve.
@@ -50,7 +52,18 @@ impl TextoPag {
 #[derive(Clone, Debug)]
 pub struct EnlacePag {
     pub caja: [f32; 4],
+    /// En los comentarios, sus posiciones en `Documento::comentarios` separadas por espacios.
     pub destino: Arc<str>,
+}
+/// Sitio de la página donde empieza un comentario, para enseñarlo en el margen.
+#[derive(Clone, Debug)]
+pub struct Globo {
+    pub x: f32,
+    pub y: f32,
+    pub h: f32,
+    /// Posición en `Documento::comentarios`.
+    pub comentario: usize,
+    pub datos: Arc<documento::Comentario>,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Pagina {
@@ -61,6 +74,8 @@ pub struct Pagina {
     pub enlaces: Vec<EnlacePag>,
     /// Texto comentado; el destino es el comentario.
     pub comentarios: Vec<EnlacePag>,
+    /// Comentarios que empiezan en la página, uno por comentario y en orden.
+    pub globos: Vec<Globo>,
 }
 impl Pagina {
     pub fn texto(&self) -> String {
@@ -84,6 +99,25 @@ pub(crate) struct Dibujado {
     pub textos: Vec<TextoPag>,
     pub enlaces: Vec<EnlacePag>,
     pub comentarios: Vec<EnlacePag>,
+    pub globos: Vec<Globo>,
+}
+
+/// Color de cada autor de cambios, como los de LibreOffice.
+pub fn color_autor(a: &str) -> u32 {
+    const C: [u32; 9] = [0xC69200, 0x0646A2, 0x579D1C, 0x692B9D, 0xC5000B, 0x008080, 0x8C8400, 0x35556B, 0xD17600];
+    let h = a.bytes().fold(5381u32, |h, b| h.wrapping_mul(33) ^ b as u32);
+    C[h as usize % C.len()]
+}
+
+/// Pone al día el texto de los comentarios sin volver a componer las páginas.
+pub fn refrescar_globos(d: &Documento, p: &mut [Pagina]) {
+    for g in p.iter_mut().flat_map(|p| &mut p.globos) {
+        if let Some(c) = d.comentarios.get(g.comentario) {
+            if *g.datos != *c {
+                g.datos = Arc::new(c.clone());
+            }
+        }
+    }
 }
 
 pub fn mover(o: &mut Orden, dx: f32, dy: f32) {
@@ -122,6 +156,11 @@ impl Dibujado {
             e.caja[0] += dx;
             e.caja[1] += dy;
         });
+        d.globos.iter_mut().for_each(|g| {
+            g.x += dx;
+            g.y += dy;
+        });
+        self.globos.append(&mut d.globos);
         self.ord.append(&mut d.ord);
         self.textos.append(&mut d.textos);
         self.enlaces.append(&mut d.enlaces);

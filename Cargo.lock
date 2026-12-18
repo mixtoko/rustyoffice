@@ -69,6 +69,7 @@ dependencies = [
  "maquetacion",
  "odf",
  "ooxml",
+ "ortografia",
  "pdf",
  "presentacion",
  "rfd",
@@ -76,6 +77,7 @@ dependencies = [
  "softbuffer",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols",
  "winit",
 ]
 
@@ -101,8 +103,14 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 name = "binario"
 version = "0.1.0"
 dependencies = [
+ "dibujo",
+ "documento",
+ "hoja",
+ "image",
+ "maquetacion",
  "odf",
  "ooxml",
+ "presentacion",
  "zip",
 ]
 
@@ -1243,7 +1251,10 @@ dependencies = [
 name = "odf"
 version = "0.1.0"
 dependencies = [
+ "dibujo",
+ "documento",
  "ooxml",
+ "presentacion",
  "zip",
 ]
 
@@ -1270,6 +1281,13 @@ checksum = "5df339f526ea9a60e371768d50efc2f2508c7203290731565d1f7a6f71d21747"
 dependencies = [
  "libc",
  "libredox",
+]
+
+[[package]]
+name = "ortografia"
+version = "0.1.0"
+dependencies = [
+ "spellbook",
 ]
 
 [[package]]
@@ -1733,6 +1751,16 @@ dependencies = [
  "web-sys",
  "windows-sys 0.61.2",
  "x11rb",
+]
+
+[[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash",
+ "hashbrown",
 ]
 
 [[package]]

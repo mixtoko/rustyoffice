@@ -235,6 +235,14 @@ impl Estilos {
                 "caps" => c.mayusculas = x.activo(),
                 "smallCaps" => c.versalitas = x.activo(),
                 "vanish" => c.oculto = x.activo(),
+                // Tras `noProof` en el mismo rPr viene `lang`, que no lo anula.
+                "noProof" if x.activo() => c.idioma = crate::idioma::SIN_REVISION,
+                "noProof" if c.idioma == crate::idioma::SIN_REVISION => c.idioma = crate::idioma::SIN_INDICAR,
+                "lang" if c.idioma != crate::idioma::SIN_REVISION => {
+                    if let Some(n) = v.map(crate::idioma::numero).filter(|n| *n != crate::idioma::SIN_INDICAR) {
+                        c.idioma = n;
+                    }
+                }
                 "u" => {
                     c.subrayado = match v {
                         None | Some("none") => None,
@@ -326,6 +334,7 @@ impl Estilos {
                 "keepLines" => p.lineas_juntas = x.activo(),
                 "pageBreakBefore" => p.salto_antes = x.activo(),
                 "widowControl" => p.viudas = x.activo(),
+                "outlineLvl" => p.esquema = x.num::<u8>("val").filter(|n| *n < 9),
                 "shd" => p.fondo = sombra(x, &self.tema),
                 "pBdr" => {
                     for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
