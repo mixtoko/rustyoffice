@@ -268,7 +268,7 @@ fn texto_de_tabla(t: &Tabla, s: &mut String, nivel: u8) {
 pub fn rtf(d: &Documento) -> String {
     let mut r = Rtf { d, t: Tablas::default(), o: String::new() };
     if let Some(s) = d.secciones.first() {
-        let _ = write!(r.o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}\n", tw(s.ancho), tw(s.alto), tw(s.margen[0]), tw(s.margen[1]), tw(s.margen[2]), tw(s.margen[3]));
+        let _ = writeln!(r.o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}", tw(s.ancho), tw(s.alto), tw(s.margen[0]), tw(s.margen[1]), tw(s.margen[2]), tw(s.margen[3]));
     }
     for (i, s) in d.secciones.iter().enumerate() {
         if i > 0 {
