@@ -226,7 +226,7 @@ pub(super) mod pruebas {
             r = reg.display(),
             pred = if predeterminada.is_empty() { "echo 'no system default destination'".to_string() } else { format!("echo 'system default destination: {predeterminada}'") }
         );
-        let lp = format!("#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '{r}'; done\nf=\"$(eval echo \\${{$#}})\"\necho \"bytes $(wc -c < \"$f\")\" >> '{r}'\ncp \"$f\" '{d}/ultimo.pdf'\necho 'request id is Laser-42 (1 file(s))'\n", r = reg.display(), d = d.display());
+        let lp = format!("#!/bin/sh\nfor a in \"$@\"; do printf '%s\\n' \"$a\" >> '{r}'; done\nf=\"$(eval echo \\${{$#}})\"\necho \"bytes $(wc -c < \"$f\" | tr -d ' ')\" >> '{r}'\ncp \"$f\" '{d}/ultimo.pdf'\necho 'request id is Laser-42 (1 file(s))'\n", r = reg.display(), d = d.display());
         for (n, s) in [("lpstat", lpstat), ("lp", lp)] {
             let p = d.join(n);
             std::fs::write(&p, s).unwrap();
