@@ -10,6 +10,7 @@ mod support;
 mod dnd;
 #[cfg(all(unix, not(target_os = "macos")))]
 mod clipboard;
+mod clip;
 mod text_field;
 mod component;
 mod encrypted;

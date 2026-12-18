@@ -22,6 +22,7 @@ pub mod paste;
 pub mod tabs;
 pub mod data;
 pub mod csv;
+pub mod clip_table;
 pub mod pivot;
 pub mod outline;
 pub mod goal;
