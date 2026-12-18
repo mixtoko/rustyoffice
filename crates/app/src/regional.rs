@@ -1,10 +1,12 @@
 //! Which locale RustyCalc's engine uses: separators, date order, function names.
 //!
-//! Choice, first match wins: `RUSTYOFFICE_LOCALE=es-ES|en-US|en-GB`, the
-//! `configuracion_regional` key of the preferences file, then the default: es-ES when
-//! the interface is Spanish; otherwise the system's English locale (LC_ALL, LC_NUMERIC,
-//! LANG) if it has one, and en-US if not. Decided once at start and on Preferences.
-use ooxml::regional::{self, Regional};
+//! Choice, first match wins: `RUSTYOFFICE_LOCALE=es-ES|en-US|fr-FR|…`, the
+//! `configuracion_regional` key of the preferences file, then the default: the system's
+//! locale (LC_ALL, LC_NUMERIC, LANG) when it is one of the interface language's, and that
+//! language's main locale if not (es-ES, en-US, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES).
+//! Decided once at start and on Preferences.
+use crate::lang::Lang;
+use ooxml::regional::{self, Language, Regional};
 
 /// Key of the preferences file; `system` (or nothing) is the default.
 pub const KEY: &str = "configuracion_regional";
@@ -26,12 +28,23 @@ pub fn saved(a: &crate::settings::Settings) -> Option<Regional> {
 }
 /// What the interface language and the system give.
 pub fn default_value() -> Regional {
-    if !crate::lang::english() {
-        return Regional::EsEs;
-    }
-    match from_system().as_deref().and_then(Regional::from_code) {
-        Some(r @ (Regional::EnUs | Regional::EnGb)) => r,
-        _ => Regional::EnUs,
+    let l = crate::lang::lang();
+    let (main, language) = match l {
+        Lang::Es => (Regional::EsEs, Language::Es),
+        Lang::En => (Regional::EnUs, Language::En),
+        Lang::Fr => (Regional::FrFr, Language::Fr),
+        Lang::De => (Regional::DeDe, Language::De),
+        Lang::It => (Regional::ItIt, Language::It),
+        Lang::Pt => (Regional::PtPt, Language::Pt),
+        Lang::PtBr => (Regional::PtBr, Language::PtBr),
+        Lang::Ca => (Regional::CaEs, Language::Ca),
+    };
+    // The system's country counts when it speaks the interface's language (es-MX, en-GB…);
+    // tests never read the machine's.
+    let system = if cfg!(test) { None } else { from_system().as_deref().and_then(Regional::from_code) };
+    match system {
+        Some(r) if r.conventions().language == language => r,
+        _ => main,
     }
 }
 
@@ -60,6 +73,16 @@ pub fn name(r: Regional) -> &'static str {
         Regional::EsEs => "Español (España)",
         Regional::EnUs => "Inglés (Estados Unidos)",
         Regional::EnGb => "Inglés (Reino Unido)",
+        Regional::FrFr => "Francés (Francia)",
+        Regional::DeDe => "Alemán (Alemania)",
+        Regional::ItIt => "Italiano (Italia)",
+        Regional::PtPt => "Portugués (Portugal)",
+        Regional::PtBr => "Portugués (Brasil)",
+        Regional::CaEs => "Catalán (España)",
+        Regional::EsMx => "Español (México)",
+        Regional::EnAu => "Inglés (Australia)",
+        Regional::EnCa => "Inglés (Canadá)",
+        Regional::EnIn => "Inglés (India)",
     }
 }
 
@@ -77,7 +100,13 @@ mod tests {
         // Tests run with the Spanish interface unless they ask for English.
         assert_eq!(default_value(), Regional::EsEs);
         crate::lang::set_global(crate::lang::Lang::En);
-        assert!(matches!(default_value(), Regional::EnUs | Regional::EnGb));
+        assert_eq!(default_value(), Regional::EnUs);
+        crate::lang::set_global(crate::lang::Lang::Fr);
+        assert_eq!(default_value(), Regional::FrFr);
+        crate::lang::set_global(crate::lang::Lang::PtBr);
+        assert_eq!(default_value(), Regional::PtBr);
+        crate::lang::set_global(crate::lang::Lang::Ca);
+        assert_eq!(default_value(), Regional::CaEs);
         crate::lang::set_global(crate::lang::Lang::Es);
     }
 }

@@ -25,6 +25,10 @@ image={version="0.25",default-features=false,features=["png"]}
 libc="0.2"
 # Screen readers (AccessKit, MIT/Apache-2.0): the tree types; the adapters are per system below.
 accesskit="0.25"
+# Inflates the packed interface translations (see build.rs); zip already builds it with zlib-rs.
+flate2={version="1.1",default-features=false,features=["zlib-rs"]}
+[build-dependencies]
+flate2={version="1.1",default-features=false,features=["zlib-rs"]}
 # Wayland and X11 only on Linux and BSD. Windows and macOS use their own (see plataforma.rs).
 [target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
 winit={version="0.30",default-features=false,features=["wayland","wayland-dlopen","x11","rwh_06"]}

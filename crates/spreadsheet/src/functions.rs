@@ -3,7 +3,7 @@
 use crate::{letters, MAX_COLS, MAX_ROWS};
 
 use crate::catalog::{by_en_name, by_name, strip_accents};
-use ooxml::regional::{current, Conventions};
+use ooxml::regional::{current, Conventions, Language};
 
 /// Name of a function of the file as the locale writes it.
 fn name(n: &str, cv: &Conventions) -> String {
@@ -13,17 +13,17 @@ fn name(n: &str, cv: &Conventions) -> String {
     }
     let u = n.to_ascii_uppercase();
     match by_en_name(&u) {
-        Some(f) if !cv.english => f.es_name.to_string(),
+        Some(f) if cv.language != Language::En => f.name_in(cv.language).to_string(),
         _ => u,
     }
 }
-/// The message in the locale's language: the app shows it as it comes.
+/// The message in Spanish in a Spanish locale, in English in the rest: the app shows it as it comes.
 fn message(cv: &Conventions, es: String, en: String) -> String {
-    if cv.english { en } else { es }
+    if cv.language == Language::Es { es } else { en }
 }
-/// Error name as the locale writes it (`#N/D` or `#N/A`), from its index.
+/// Error name as the locale writes it (`#N/D`, `#N/A`, `#WERT!`), from its index.
 pub fn error_local(i: usize) -> &'static str {
-    crate::ERRORS.get(i).map_or("#¿?", |e| if current().english { e.0 } else { e.1 })
+    current().errors.get(i).copied().unwrap_or("#¿?")
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -99,7 +99,7 @@ pub(crate) fn tokens(f: &str) -> Vec<Token> {
                                 break;
                             }
                         }
-                    } else if c[i].is_alphanumeric() || matches!(c[i], '_' | '$' | '.' | '\\') {
+                    } else if c[i].is_alphanumeric() || matches!(c[i], '_' | '$' | '.' | '\\' | '·') {
                         i += 1;
                     } else if c[i] == '!' {
                         i += 1;
@@ -142,7 +142,7 @@ pub fn to_regional(f: &str, cv: &Conventions) -> String {
             Token::Num(n) => o.push_str(n),
             Token::Error(e) => {
                 let u = e.to_ascii_uppercase();
-                o.push_str(crate::ERRORS.iter().find(|x| x.0 == u).map_or(e, |x| if cv.english { x.0 } else { x.1 }))
+                o.push_str(crate::ERRORS.iter().position(|x| x.0 == u).map_or(e, |i| cv.errors[i]))
             }
             Token::Ident(t) => {
                 let func = v.get(i + 1) == Some(&Token::Op("(".into()));
@@ -208,9 +208,11 @@ pub fn from_regional(f: &str, cv: &Conventions) -> Result<String, String> {
         }
         if x == '#' {
             let rest: String = c[i..].iter().take(20).collect::<String>().to_uppercase();
-            if let Some(e) = crate::ERRORS.iter().find(|e| rest.starts_with(e.1) || rest.starts_with(e.0)) {
-                t.push_str(e.0);
-                i += if rest.starts_with(e.1) { e.1 } else { e.0 }.chars().count();
+            // The locale's name, the English one, or the Spanish one (what es-ES always took).
+            let found = crate::ERRORS.iter().enumerate().find_map(|(k, e)| [cv.errors[k], e.0, e.1].into_iter().find(|n| rest.starts_with(&n.to_uppercase())).map(|n| (e.0, n)));
+            if let Some((canonical, typed)) = found {
+                t.push_str(canonical);
+                i += typed.chars().count();
                 continue;
             }
         }
