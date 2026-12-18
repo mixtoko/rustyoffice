@@ -40,6 +40,13 @@ save in DOCX and ODT without losing anything (the ODT path goes through the neut
 10. **Column separator line and unequal columns**: read, draw, edit (separator), ODT.
 11. Line numbering, gutter position and mirrored margins: rare; read-only at most.
 
+## Status at the end of the first pass
+Done: 1 to 8 and the separator line of 10, each read, drawn, saved to DOCX and ODT and tested.
+Left for later: 9 (drop caps need the line breaker to indent the first lines around the letter),
+unequal columns (not edited or drawn with their own widths yet), 11,
+image watermarks, and updating `SEQ` numbers written as complex fields by Word (they are counted
+but only simple fields are renumbered).
+
 ## Performance rule
 None of this may add work per keystroke proportional to the document: page decorations
 (borders, watermark) are drawn per page when the page is drawn, the watermark text is shaped once
