@@ -419,11 +419,17 @@ impl App {
     // ---------- Commands ----------
 
     pub(super) fn copy_sheet(&mut self, cut: bool) -> Option<WindowCommand> {
+        if let Some(r) = self.copy_sheet_object(cut) {
+            return r;
+        }
         let (sheet, r, _) = self.active()?;
         let v = self.sheet_view()?;
-        let s = v.copy();
+        // Text now; the HTML table when another program asks for it.
+        let t = ::spreadsheet::clip_table::Table::copy(&v.workbook, &*v.sheet()?, r);
+        let s = t.tsv();
         let c = Editor::copy(&v.workbook, sheet, r, s.clone(), cut);
         self.internal = Some((self.tabs[self.current].id, c, sheet));
+        self.offer(super::clip_io::Cells(t));
         self.mark();
         // An empty cell can be copied too, to paste its format.
         Some(WindowCommand::Copy(if s.is_empty() { " ".into() } else { s }))

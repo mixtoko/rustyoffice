@@ -168,5 +168,6 @@ fn find_whole_words_and_paste_html() {
     key(&mut b, Key::Home, true, false);
     key(&mut b, Key::End, false, true);
     b.app.make(Action::Copy);
-    assert!(b.app.take_html().is_some_and(|h| h.contains("<b>dos</b>")));
+    let o = crate::clip::Offer::new(String::new(), b.app.take_extra());
+    assert!(o.html().is_some_and(|h| h.contains("<b>dos</b>")));
 }

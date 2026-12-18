@@ -89,6 +89,7 @@ impl Offer {
         .clone()
     }
     /// HTML as text, if offered.
+    #[cfg(test)]
     pub fn html(&self) -> Option<String> {
         self.get(HTML).map(|v| String::from_utf8_lossy(&v).into_owned())
     }
@@ -120,9 +121,11 @@ pub trait Source {
     }
 }
 
-/// A clipboard in memory: for tests, and for what is ours when the system gives it back.
+/// A clipboard in memory, for tests.
+#[cfg(test)]
 #[derive(Default)]
 pub struct Memory(pub Option<Arc<Offer>>);
+#[cfg(test)]
 impl Source for Memory {
     fn text(&mut self) -> Option<String> {
         self.0.as_ref().filter(|o| o.has_text()).map(|o| o.text.clone())
@@ -174,10 +177,13 @@ pub fn decode_text(v: &[u8]) -> Option<String> {
 
 // ---------- Windows: "HTML Format" ----------
 
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
 const FRAGMENT_START: &str = "<!--StartFragment-->";
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
 const FRAGMENT_END: &str = "<!--EndFragment-->";
 
 /// HTML with the header Windows programs expect (byte offsets of the document and the fragment).
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
 pub fn cf_html(html: &str) -> Vec<u8> {
     let body = match (html.find(FRAGMENT_START), html.find(FRAGMENT_END)) {
         (Some(a), Some(b)) if a < b => html.to_string(),
@@ -192,6 +198,7 @@ pub fn cf_html(html: &str) -> Vec<u8> {
     o
 }
 /// The HTML inside Windows' "HTML Format", with the fragment marks our readers look for.
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
 pub fn from_cf_html(v: &[u8]) -> Option<String> {
     let s = String::from_utf8_lossy(v.split(|b| *b == 0).next().unwrap_or(v));
     let field = |k: &str| -> Option<usize> {
@@ -214,6 +221,7 @@ pub fn from_cf_html(v: &[u8]) -> Option<String> {
 
 /// A device-independent bitmap (`CF_DIB` or `CF_DIBV5`: a header with no file header) as PNG.
 /// 24 and 32 bits, uncompressed or with bit masks; 1, 4 and 8 bits with a palette.
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
 pub fn dib_to_png(b: &[u8]) -> Option<Vec<u8>> {
     let u16_at = |i: usize| b.get(i..i + 2).map(|x| u16::from_le_bytes([x[0], x[1]]));
     let u32_at = |i: usize| b.get(i..i + 4).map(|x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]));
@@ -300,6 +308,7 @@ pub fn dib_to_png(b: &[u8]) -> Option<Vec<u8>> {
 
 /// An image as a 32-bit bottom-up DIB for `CF_DIB`, transparency blended on white: most programs
 /// that read DIBs ignore the alpha byte.
+#[cfg_attr(not(any(windows, clip_check)), allow(dead_code))]
 pub fn image_to_dib(b: &[u8]) -> Option<Vec<u8>> {
     let (w, h) = render::canvas::image_dims(b)?;
     if w == 0 || h == 0 || w as u64 * h as u64 > 64 << 20 {
