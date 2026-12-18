@@ -157,9 +157,9 @@ impl App {
         let (nombre, minutos, auto, tema, idioma, pulgadas, fuente, tam, revisar, autoc) =
             (p.nombre.clone(), p.minutos, p.auto, p.tema, p.idioma.clone(), p.pulgadas, p.fuente.clone(), p.tam, p.revisar, p.autocorreccion);
         const FILA: f32 = 36.;
-        let (w, h) = (540., 64. + 10. * FILA + 64.);
+        let (w, h) = (600., 56. + 9.2 * FILA + 66.);
         let (x, y) = self.marco_dialogo(o, aw, ah, w, h, "Preferencias", t);
-        let (xl, xc) = (x + 22., x + 220.);
+        let (xl, xc) = (x + 22., x + 210.);
         let fila = |i: f32| y + 56. + i * FILA;
         let etiqueta = |a: &mut App, o: &mut Vec<Orden>, s: &str, i: f32| {
             a.rotulo(o, s, xl, fila(i) + 13., TAM, t.texto, false);
@@ -171,7 +171,7 @@ impl App {
         // Recovery and autosave.
         etiqueta(self, o, "Copia de recuperación", 1.4);
         self.desplegable(o, &cada(minutos), xc, fila(1.4), 200., Accion::Comun(Op::MenuMinutos), t);
-        self.marca_dialogo(o, "Guardar solos los documentos que ya tienen nombre", xc, fila(2.4), auto, Accion::Comun(Op::PrefAuto), t);
+        self.marca_dialogo(o, "Guardar automáticamente los que ya tienen nombre", xc, fila(2.4), auto, Accion::Comun(Op::PrefAuto), t);
         // Look.
         etiqueta(self, o, "Tema", 3.4);
         let mut xr = xc;

@@ -21,9 +21,9 @@ impl Tipo {
     pub const TODOS: [Tipo; 3] = [Tipo::Folio, Tipo::Abaco, Tipo::Proyector];
     pub fn nombre(self) -> &'static str {
         match self {
-            Tipo::Folio => "Folio (textos)",
-            Tipo::Abaco => "Ábaco (hojas de cálculo)",
-            Tipo::Proyector => "Proyector (presentaciones)",
+            Tipo::Folio => "Textos",
+            Tipo::Abaco => "Hojas de cálculo",
+            Tipo::Proyector => "Presentaciones",
         }
     }
     /// Extensión del documento que sale de una plantilla integrada.
