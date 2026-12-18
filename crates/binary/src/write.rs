@@ -4,7 +4,7 @@ use std::io::{Cursor, Write};
 
 /// Appends `t` escaped for XML text or attributes. Removes the control characters that XML
 /// does not allow (the legacy binaries use them as marks).
-pub fn esc(o: &mut String, t: &str) {
+pub fn xml_escape(o: &mut String, t: &str) {
     for c in t.chars() {
         match c {
             '&' => o.push_str("&amp;"),
@@ -35,10 +35,10 @@ pub fn num(o: &mut String, v: f64) {
 /// rewrites whatever changed.
 pub struct Zip(zip::ZipWriter<Cursor<Vec<u8>>>);
 impl Zip {
-    pub fn nuevo() -> Zip {
+    pub fn new() -> Zip {
         Zip(zip::ZipWriter::new(Cursor::new(Vec::new())))
     }
-    pub fn poner(&mut self, n: &str, b: &[u8]) -> Result<(), String> {
+    pub fn set(&mut self, n: &str, b: &[u8]) -> Result<(), String> {
         let op = zip::write::SimpleFileOptions::default()
             .compression_method(zip::CompressionMethod::Deflated)
             .compression_level(Some(1))
@@ -46,7 +46,7 @@ impl Zip {
         self.0.start_file(n, op).map_err(|e| e.to_string())?;
         self.0.write_all(b).map_err(|e| e.to_string())
     }
-    pub fn fin(self) -> Result<Vec<u8>, String> {
+    pub fn end(self) -> Result<Vec<u8>, String> {
         Ok(self.0.finish().map_err(|e| e.to_string())?.into_inner())
     }
 }
@@ -67,10 +67,10 @@ pub fn col(o: &mut String, mut c: u32) {
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn columnas_y_numeros() {
+    fn columns_and_numbers() {
         let mut o = String::new();
         for c in [0, 25, 26, 255, 16383] {
             col(&mut o, c);
@@ -84,7 +84,7 @@ mod pruebas {
         }
         assert_eq!(o, "1 -2.5 1E20 1.5E-7 0.1 ");
         let mut e = String::new();
-        esc(&mut e, "a<b&\u{1}c\"");
+        xml_escape(&mut e, "a<b&\u{1}c\"");
         assert_eq!(e, "a&lt;b&amp;c&quot;");
     }
 }

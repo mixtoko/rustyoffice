@@ -1,54 +1,54 @@
 //! Draws formulas written in LibreOffice Math syntax into a PNG, to look at them.
-//! `cargo run -p ecuaciones --example muestra -- salida.png 'formula' 'otra' …`
-use dibujo::{Fuentes, Lienzo, Orden, Pintor};
-use ecuaciones::{maquetar, sintaxis, Ecuacion};
+//! `cargo run -p equations --example sample -- salida.png 'formula' 'otra' …`
+use render::{Fonts, Canvas, Command, Painter};
+use equations::{layout, syntax, Equation};
 
 fn main() {
     let mut a = std::env::args().skip(1);
-    let salida = a.next().expect("falta la salida");
+    let output = a.next().expect("falta la salida");
     let formulas: Vec<String> = a.collect();
-    let mut f = Fuentes::default();
-    let (escala, tam) = (2f32, 14f32);
-    let mut todas = vec![];
+    let mut f = Fonts::default();
+    let (scale, size) = (2f32, 14f32);
+    let mut every = vec![];
     let mut y = 10.;
-    let mut ancho: f32 = 100.;
+    let mut width: f32 = 100.;
     for (i, s) in formulas.iter().enumerate() {
-        let bloque = !s.starts_with('!');
+        let block = !s.starts_with('!');
         let s = s.trim_start_matches('!');
-        let e = Ecuacion::nueva(sintaxis::leer(s), bloque);
-        let d = maquetar(&e, tam, 0, &mut f);
-        y += d.alto + 6.;
+        let e = Equation::fresh(syntax::read(s), block);
+        let d = layout(&e, size, 0, &mut f);
+        y += d.height + 6.;
         let x = 10.;
         // Baseline in grey and box in blue, to check the measurements.
-        todas.push(Orden::Linea { x0: x - 4., y0: y, x1: x + d.ancho + 4., y1: y, grosor: 0.3, color: 0xC0C0C0, patron: dibujo::Patron::Continuo });
-        todas.extend(dibujo::marco(x, y - d.alto, d.ancho, d.alto + d.prof, 0.3, 0x8080FF));
-        for o in d.ordenes.iter() {
+        every.push(Command::Line { x0: x - 4., y0: y, x1: x + d.width + 4., y1: y, thickness: 0.3, color: 0xC0C0C0, dash: render::Dash::Solid });
+        every.extend(render::frame(x, y - d.height, d.width, d.height + d.depth, 0.3, 0x8080FF));
+        for o in d.commands.iter() {
             let mut o = o.clone();
-            mover(&mut o, x, y);
-            todas.push(o);
+            move_to(&mut o, x, y);
+            every.push(o);
         }
-        ancho = ancho.max(d.ancho + 20.);
-        y += d.prof + 6.;
+        width = width.max(d.width + 20.);
+        y += d.depth + 6.;
         let _ = i;
     }
-    let (w, h) = ((ancho * escala) as usize, ((y + 10.) * escala) as usize);
+    let (w, h) = ((width * scale) as usize, ((y + 10.) * scale) as usize);
     let mut px = vec![0xFFFFFFu32; w * h];
-    let mut l = Lienzo::nuevo(&mut px, w, h);
-    Pintor::default().pintar(&mut l, &todas, escala, 0., 0.);
+    let mut l = Canvas::new(&mut px, w, h);
+    Painter::default().paint(&mut l, &every, scale, 0., 0.);
     let im = image::RgbImage::from_fn(w as u32, h as u32, |x, y| {
         let p = px[y as usize * w + x as usize];
         image::Rgb([(p >> 16) as u8, (p >> 8) as u8, p as u8])
     });
-    im.save(salida).unwrap();
+    im.save(output).unwrap();
 }
 
-fn mover(o: &mut Orden, dx: f32, dy: f32) {
+fn move_to(o: &mut Command, dx: f32, dy: f32) {
     match o {
-        Orden::Rect { x, y, .. } | Orden::Texto { x, y, .. } => {
+        Command::Rect { x, y, .. } | Command::Text { x, y, .. } => {
             *x += dx;
             *y += dy;
         }
-        Orden::Linea { x0, y0, x1, y1, .. } => {
+        Command::Line { x0, y0, x1, y1, .. } => {
             *x0 += dx;
             *x1 += dx;
             *y0 += dy;

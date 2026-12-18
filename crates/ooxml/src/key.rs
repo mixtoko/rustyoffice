@@ -6,19 +6,19 @@
 //! SHA is written here: a few dozen lines instead of a dependency tree.
 
 /// Spins Excel uses for new hashes.
-pub const VUELTAS: u32 = 100_000;
+pub const TURNS: u32 = 100_000;
 /// Spins accepted when checking: more would freeze the window on a crafted file.
-const MAX_VUELTAS: u32 = 10_000_000;
+const MAX_SPINS: u32 = 10_000_000;
 
 pub const ODF_SHA256: &str = "http://www.w3.org/2001/04/xmlenc#sha256";
 pub const ODF_SHA1: &str = "http://www.w3.org/2000/09/xmldsig#sha1";
-pub const ODF_LEGADO: &str = "http://docs.oasis-open.org/office/ns/table/legacy-hash-excel";
+pub const ODF_LEGACY: &str = "http://docs.oasis-open.org/office/ns/table/legacy-hash-excel";
 
 // ---------- SHA ----------
 
 fn sha1(m: &[u8]) -> Vec<u8> {
     let mut h: [u32; 5] = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476, 0xC3D2E1F0];
-    for b in rellenar(m, 64).chunks(64) {
+    for b in fill_in(m, 64).chunks(64) {
         let mut w = [0u32; 80];
         for i in 0..16 {
             w[i] = u32::from_be_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]]);
@@ -45,15 +45,15 @@ fn sha1(m: &[u8]) -> Vec<u8> {
 }
 
 /// The message with its padding and bit length, for blocks of `n` bytes.
-fn rellenar(m: &[u8], n: usize) -> Vec<u8> {
-    let largo = n / 8;
+fn fill_in(m: &[u8], n: usize) -> Vec<u8> {
+    let len = n / 8;
     let mut v = m.to_vec();
     v.push(0x80);
-    while v.len() % n != n - largo {
+    while v.len() % n != n - len {
         v.push(0);
     }
     let bits = (m.len() as u128) * 8;
-    v.extend_from_slice(&bits.to_be_bytes()[16 - largo..]);
+    v.extend_from_slice(&bits.to_be_bytes()[16 - len..]);
     v
 }
 
@@ -66,7 +66,7 @@ const K256: [u32; 64] = [
 
 fn sha256(m: &[u8]) -> Vec<u8> {
     let mut h: [u32; 8] = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-    for b in rellenar(m, 64).chunks(64) {
+    for b in fill_in(m, 64).chunks(64) {
         let mut w = [0u32; 64];
         for i in 0..16 {
             w[i] = u32::from_be_bytes([b[4 * i], b[4 * i + 1], b[4 * i + 2], b[4 * i + 3]]);
@@ -106,13 +106,13 @@ const K512: [u64; 80] = [
 ];
 
 /// SHA-512, or SHA-384 with its own start and 48 bytes.
-fn sha512(m: &[u8], corto: bool) -> Vec<u8> {
-    let mut h: [u64; 8] = if corto {
+fn sha512(m: &[u8], short: bool) -> Vec<u8> {
+    let mut h: [u64; 8] = if short {
         [0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17, 0x152fecd8f70e5939, 0x67332667ffc00b31, 0x8eb44a8768581511, 0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4]
     } else {
         [0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1, 0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179]
     };
-    for b in rellenar(m, 128).chunks(128) {
+    for b in fill_in(m, 128).chunks(128) {
         let mut w = [0u64; 80];
         for i in 0..16 {
             w[i] = u64::from_be_bytes(b[8 * i..8 * i + 8].try_into().unwrap_or_default());
@@ -136,13 +136,13 @@ fn sha512(m: &[u8], corto: bool) -> Vec<u8> {
         }
     }
     let mut r: Vec<u8> = h.iter().flat_map(|x| x.to_be_bytes()).collect();
-    r.truncate(if corto { 48 } else { 64 });
+    r.truncate(if short { 48 } else { 64 });
     r
 }
 
 /// The hash function named as XLSX names it.
-fn funcion(nombre: &str) -> Option<fn(&[u8]) -> Vec<u8>> {
-    Some(match nombre.to_ascii_uppercase().replace('-', "").as_str() {
+fn function(name: &str) -> Option<fn(&[u8]) -> Vec<u8>> {
+    Some(match name.to_ascii_uppercase().replace('-', "").as_str() {
         "SHA512" => |m| sha512(m, false),
         "SHA384" => |m| sha512(m, true),
         "SHA256" => sha256,
@@ -165,7 +165,7 @@ pub fn base64(b: &[u8]) -> String {
     }
     o
 }
-pub fn de_base64(s: &str) -> Option<Vec<u8>> {
+pub fn from_base64(s: &str) -> Option<Vec<u8>> {
     let mut o = vec![];
     let (mut n, mut bits) = (0u32, 0);
     for c in s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=') {
@@ -182,9 +182,9 @@ pub fn de_base64(s: &str) -> Option<Vec<u8>> {
 // ---------- Hashes ----------
 
 /// Excel's 16-bit hash of the password, `0` for none.
-pub fn legado(clave: &str) -> u16 {
+pub fn legacy(key: &str) -> u16 {
     // Excel hashes the bytes of the ANSI code page; whatever does not fit counts as '?'.
-    let b: Vec<u8> = clave.chars().map(|c| if (c as u32) < 256 { c as u8 } else { b'?' }).collect();
+    let b: Vec<u8> = key.chars().map(|c| if (c as u32) < 256 { c as u8 } else { b'?' }).collect();
     if b.is_empty() || b.len() > u16::MAX as usize {
         return 0;
     }
@@ -198,15 +198,15 @@ pub fn legado(clave: &str) -> u16 {
 }
 
 /// The spun hash Excel writes: H(salt + UTF-16LE password), then H(hash + LE32 round).
-pub fn xlsx(algoritmo: &str, clave: &str, sal: &[u8], vueltas: u32) -> Option<Vec<u8>> {
-    let f = funcion(algoritmo)?;
-    if vueltas > MAX_VUELTAS {
+pub fn xlsx(algorithm: &str, key: &str, out: &[u8], turns: u32) -> Option<Vec<u8>> {
+    let f = function(algorithm)?;
+    if turns > MAX_SPINS {
         return None;
     }
-    let mut m = sal.to_vec();
-    m.extend(clave.encode_utf16().flat_map(|u| u.to_le_bytes()));
+    let mut m = out.to_vec();
+    m.extend(key.encode_utf16().flat_map(|u| u.to_le_bytes()));
     let mut h = f(&m);
-    for i in 0..vueltas {
+    for i in 0..turns {
         h.extend_from_slice(&i.to_le_bytes());
         h = f(&h);
     }
@@ -214,12 +214,12 @@ pub fn xlsx(algoritmo: &str, clave: &str, sal: &[u8], vueltas: u32) -> Option<Ve
 }
 
 /// What LibreOffice writes in ODS for a new password: SHA-256 of the UTF-8 text.
-pub fn odf(clave: &str) -> String {
-    base64(&sha256(clave.as_bytes()))
+pub fn odf(key: &str) -> String {
+    base64(&sha256(key.as_bytes()))
 }
 
 /// Sixteen bytes that change every time, for the salt. They need not be secret, just new.
-pub fn sal() -> Vec<u8> {
+pub fn out() -> Vec<u8> {
     use std::hash::{BuildHasher, Hasher};
     let mut s = std::collections::hash_map::RandomState::new().build_hasher();
     s.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
@@ -231,42 +231,42 @@ pub fn sal() -> Vec<u8> {
 
 /// The hashes that protect a sheet or the workbook, as they come in the file.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Claves {
+pub struct Keys {
     /// XLSX legacy hash.
-    pub legado: Option<u16>,
+    pub legacy: Option<u16>,
     /// XLSX: algorithm, hash, salt and spins.
     pub xlsx: Option<(String, String, String, u32)>,
     /// ODS: key in base64, algorithm and, for LibreOffice's double hash, the second one.
     pub odf: Option<(String, String, Option<String>)>,
 }
 /// `n` as it is named in `workbookProtection`: `workbookPassword`, `workbookHashValue`…
-fn del_libro(n: &str, libro: bool) -> String {
-    if libro { format!("workbook{}{}", n[..1].to_uppercase(), &n[1..]) } else { n.to_string() }
+fn workbook_attr(n: &str, workbook: bool) -> String {
+    if workbook { format!("workbook{}{}", n[..1].to_uppercase(), &n[1..]) } else { n.to_string() }
 }
-impl Claves {
-    /// From the attributes of `sheetProtection` or, with `libro`, of `workbookProtection`;
+impl Keys {
+    /// From the attributes of `sheetProtection` or, with `workbook`, of `workbookProtection`;
     /// the ODS key comes in RustyOffice's `ro:` attributes.
-    pub fn leer(atr: &dyn Fn(&str) -> Option<String>, libro: bool) -> Claves {
-        let k = |n: &str| atr(&del_libro(n, libro));
-        let legado = k("password").and_then(|h| u16::from_str_radix(h.trim(), 16).ok()).filter(|h| *h != 0);
+    pub fn read(attr: &dyn Fn(&str) -> Option<String>, workbook: bool) -> Keys {
+        let k = |n: &str| attr(&workbook_attr(n, workbook));
+        let legacy = k("password").and_then(|h| u16::from_str_radix(h.trim(), 16).ok()).filter(|h| *h != 0);
         let xlsx = match (k("algorithmName"), k("hashValue"), k("saltValue")) {
             (Some(a), Some(h), s) => Some((a, h, s.unwrap_or_default(), k("spinCount").and_then(|n| n.trim().parse().ok()).unwrap_or(0))),
             _ => None,
         };
-        let odf = atr("odfKey").zip(atr("odfAlg")).map(|(c, a)| (c, a, atr("odfAlg2")));
-        Claves { legado, xlsx, odf }
+        let odf = attr("odfKey").zip(attr("odfAlg")).map(|(c, a)| (c, a, attr("odfAlg2")));
+        Keys { legacy, xlsx, odf }
     }
     /// The attributes for XLSX, `ro:` ones included.
-    pub fn atributos(&self, libro: bool) -> Vec<(String, String)> {
+    pub fn attributes(&self, workbook: bool) -> Vec<(String, String)> {
         let mut v = vec![];
-        if let Some(h) = self.legado {
-            v.push((del_libro("password", libro), format!("{h:04X}")));
+        if let Some(h) = self.legacy {
+            v.push((workbook_attr("password", workbook), format!("{h:04X}")));
         }
         if let Some((a, h, s, n)) = &self.xlsx {
-            v.push((del_libro("algorithmName", libro), a.clone()));
-            v.push((del_libro("hashValue", libro), h.clone()));
-            v.push((del_libro("saltValue", libro), s.clone()));
-            v.push((del_libro("spinCount", libro), n.to_string()));
+            v.push((workbook_attr("algorithmName", workbook), a.clone()));
+            v.push((workbook_attr("hashValue", workbook), h.clone()));
+            v.push((workbook_attr("saltValue", workbook), s.clone()));
+            v.push((workbook_attr("spinCount", workbook), n.to_string()));
         }
         if let Some((c, a, a2)) = &self.odf {
             v.push(("ro:odfKey".into(), c.clone()));
@@ -278,41 +278,41 @@ impl Claves {
         v
     }
     /// The ODS key, algorithm and second algorithm to write, if any can stand for these hashes.
-    pub fn para_odf(&self) -> Option<(String, String, Option<String>)> {
-        self.odf.clone().or_else(|| self.legado.map(Claves::odf_de_legado))
+    pub fn for_odf(&self) -> Option<(String, String, Option<String>)> {
+        self.odf.clone().or_else(|| self.legacy.map(Keys::odf_from_legacy))
     }
     /// From the ODS key: the Excel hash when it is one, and the key itself in `ro:`.
-    pub fn de_odf(k: &str, a: &str, a2: Option<&str>) -> Claves {
-        Claves { legado: Claves::legado_de_odf(k, a, a2), xlsx: None, odf: Some((k.into(), a.into(), a2.map(String::from))) }
+    pub fn from_odf(k: &str, a: &str, a2: Option<&str>) -> Keys {
+        Keys { legacy: Keys::legacy_from_odf(k, a, a2), xlsx: None, odf: Some((k.into(), a.into(), a2.map(String::from))) }
     }
-    pub fn hay(&self) -> bool {
-        self.legado.is_some() || self.xlsx.is_some() || self.odf.is_some()
+    pub fn any(&self) -> bool {
+        self.legacy.is_some() || self.xlsx.is_some() || self.odf.is_some()
     }
-    /// New hashes for `clave`; with `odf`, also the one LibreOffice writes.
-    pub fn nuevas(clave: &str, odf: bool) -> Claves {
-        if clave.is_empty() {
-            return Claves::default();
+    /// New hashes for `key`; with `odf`, also the one LibreOffice writes.
+    pub fn new_items(key: &str, odf: bool) -> Keys {
+        if key.is_empty() {
+            return Keys::default();
         }
-        let s = sal();
-        let h = xlsx("SHA-512", clave, &s, VUELTAS).unwrap_or_default();
-        Claves { legado: None, xlsx: Some(("SHA-512".into(), base64(&h), base64(&s), VUELTAS)), odf: odf.then(|| (self::odf(clave), ODF_SHA256.into(), None)) }
+        let s = out();
+        let h = xlsx("SHA-512", key, &s, TURNS).unwrap_or_default();
+        Keys { legacy: None, xlsx: Some(("SHA-512".into(), base64(&h), base64(&s), TURNS)), odf: odf.then(|| (self::odf(key), ODF_SHA256.into(), None)) }
     }
-    /// Whether `clave` opens it. `None` if no hash can be checked (unknown algorithm).
-    pub fn abre(&self, clave: &str) -> Option<bool> {
-        if !self.hay() {
+    /// Whether `key` opens it. `None` if no hash can be checked (unknown algorithm).
+    pub fn opener(&self, key: &str) -> Option<bool> {
+        if !self.any() {
             return Some(true);
         }
-        let mut sabe = false;
-        if let Some(h) = self.legado {
-            sabe = true;
-            if legado(clave) == h {
+        let mut knows = false;
+        if let Some(h) = self.legacy {
+            knows = true;
+            if legacy(key) == h {
                 return Some(true);
             }
         }
         if let Some((a, h, s, n)) = &self.xlsx {
-            if let (Some(s), Some(h)) = (de_base64(s), de_base64(h)) {
-                if let Some(x) = xlsx(a, clave, &s, *n) {
-                    sabe = true;
+            if let (Some(s), Some(h)) = (from_base64(s), from_base64(h)) {
+                if let Some(x) = xlsx(a, key, &s, *n) {
+                    knows = true;
                     if x == h {
                         return Some(true);
                     }
@@ -320,8 +320,8 @@ impl Claves {
             }
         }
         if let Some((k, a, a2)) = &self.odf {
-            let k = de_base64(k).unwrap_or_default();
-            let digerir = |uri: &str, m: &[u8]| -> Option<Vec<u8>> {
+            let k = from_base64(k).unwrap_or_default();
+            let digest = |uri: &str, m: &[u8]| -> Option<Vec<u8>> {
                 match uri {
                     u if u.ends_with("sha256") => Some(sha256(m)),
                     u if u.ends_with("sha1") => Some(sha1(m)),
@@ -329,99 +329,99 @@ impl Claves {
                 }
             };
             // The first algorithm on the password, the second on its result.
-            let primero = match a.as_str() {
-                ODF_LEGADO => Some(legado(clave).to_be_bytes().to_vec()),
-                u => digerir(u, clave.as_bytes()),
+            let first = match a.as_str() {
+                ODF_LEGACY => Some(legacy(key).to_be_bytes().to_vec()),
+                u => digest(u, key.as_bytes()),
             };
-            let total = match (primero, a2) {
-                (Some(p), Some(b)) => digerir(b, &p),
+            let total = match (first, a2) {
+                (Some(p), Some(b)) => digest(b, &p),
                 (p, None) => p,
                 _ => None,
             };
             if let Some(t) = total {
-                sabe = true;
+                knows = true;
                 if t == k {
                     return Some(true);
                 }
             }
             // Old ODS files hashed SHA-1 of UTF-16.
             if a.ends_with("sha1") && a2.is_none() {
-                let u: Vec<u8> = clave.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+                let u: Vec<u8> = key.encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
                 if sha1(&u) == k {
                     return Some(true);
                 }
             }
         }
-        sabe.then_some(false)
+        knows.then_some(false)
     }
     /// The legacy hash an ODS key stands for, when it is the Excel one (alone or under SHA-1).
-    pub fn legado_de_odf(k: &str, a: &str, a2: Option<&str>) -> Option<u16> {
-        let k = de_base64(k)?;
+    pub fn legacy_from_odf(k: &str, a: &str, a2: Option<&str>) -> Option<u16> {
+        let k = from_base64(k)?;
         match (a, a2) {
-            (ODF_LEGADO, None) if k.len() == 2 => Some(u16::from_be_bytes([k[0], k[1]])),
-            (ODF_LEGADO, Some(b)) if b.ends_with("sha1") && k.len() == 20 => (0..=u16::MAX).find(|h| sha1(&h.to_be_bytes()) == k),
+            (ODF_LEGACY, None) if k.len() == 2 => Some(u16::from_be_bytes([k[0], k[1]])),
+            (ODF_LEGACY, Some(b)) if b.ends_with("sha1") && k.len() == 20 => (0..=u16::MAX).find(|h| sha1(&h.to_be_bytes()) == k),
             _ => None,
         }
     }
     /// The ODS key that stands for an XLSX legacy hash, as LibreOffice writes it.
-    pub fn odf_de_legado(h: u16) -> (String, String, Option<String>) {
-        (base64(&sha1(&h.to_be_bytes())), ODF_LEGADO.into(), Some(ODF_SHA1.into()))
+    pub fn odf_from_legacy(h: u16) -> (String, String, Option<String>) {
+        (base64(&sha1(&h.to_be_bytes())), ODF_LEGACY.into(), Some(ODF_SHA1.into()))
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     fn hex(b: &[u8]) -> String {
         b.iter().map(|x| format!("{x:02x}")).collect()
     }
     #[test]
-    fn sha_de_referencia() {
+    fn reference_sha() {
         assert_eq!(hex(&sha1(b"abc")), "a9993e364706816aba3e25717850c26c9cd0d89d");
         assert_eq!(hex(&sha256(b"abc")), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
         assert_eq!(hex(&sha256(b"")), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
         assert_eq!(&hex(&sha512(b"abc", false))[..32], "ddaf35a193617abacc417349ae204131");
         assert_eq!(&hex(&sha512(b"abc", true))[..32], "cb00753f45a35e8bb5a03d699ac65007");
         // Two blocks.
-        let largo = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
-        assert_eq!(hex(&sha256(largo)), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
-        assert_eq!(hex(&sha1(largo)), "84983e441c3bd26ebaae4aa1f95129e5e54670f1");
+        let len = b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq";
+        assert_eq!(hex(&sha256(len)), "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+        assert_eq!(hex(&sha1(len)), "84983e441c3bd26ebaae4aa1f95129e5e54670f1");
     }
     #[test]
-    fn base64_ida_y_vuelta() {
+    fn base64_round_trip() {
         for b in [&b""[..], b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar"] {
-            assert_eq!(de_base64(&base64(b)).unwrap(), b);
+            assert_eq!(from_base64(&base64(b)).unwrap(), b);
         }
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
         assert_eq!(base64(b"fo"), "Zm8=");
-        assert!(de_base64("ab$c").is_none());
+        assert!(from_base64("ab$c").is_none());
     }
     #[test]
-    fn hashes_de_excel_y_libreoffice() {
-        assert_eq!(legado("password"), 0x83AF);
-        assert_eq!(legado("abc"), 0xCC1A);
-        assert_eq!(legado(""), 0);
+    fn excel_and_libreoffice_hashes() {
+        assert_eq!(legacy("password"), 0x83AF);
+        assert_eq!(legacy("abc"), 0xCC1A);
+        assert_eq!(legacy(""), 0);
         // Made with Python's hashlib following ECMA-376: salt 00..0F, 100,000 spins.
-        let sal: Vec<u8> = (0..16).collect();
-        assert_eq!(base64(&xlsx("SHA-512", "abc", &sal, 100_000).unwrap()), "E+7WSo8ql36+mbRSswi0jStn04gb6wOl3GVVHieEBBEoJ6G9sK9buWFYny49QfapUc8X8oHbcezpHjM8M/y8uw==");
+        let out: Vec<u8> = (0..16).collect();
+        assert_eq!(base64(&xlsx("SHA-512", "abc", &out, 100_000).unwrap()), "E+7WSo8ql36+mbRSswi0jStn04gb6wOl3GVVHieEBBEoJ6G9sK9buWFYny49QfapUc8X8oHbcezpHjM8M/y8uw==");
         // LibreOffice turned password="CC1A" into this key.
-        assert_eq!(Claves::odf_de_legado(0xCC1A).0, "4JNY3MAx69V+qfkjRipnoRWyILo=");
-        assert_eq!(Claves::legado_de_odf("4JNY3MAx69V+qfkjRipnoRWyILo=", ODF_LEGADO, Some(ODF_SHA1)), Some(0xCC1A));
+        assert_eq!(Keys::odf_from_legacy(0xCC1A).0, "4JNY3MAx69V+qfkjRipnoRWyILo=");
+        assert_eq!(Keys::legacy_from_odf("4JNY3MAx69V+qfkjRipnoRWyILo=", ODF_LEGACY, Some(ODF_SHA1)), Some(0xCC1A));
         assert_eq!(odf("abc"), "ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=");
     }
     #[test]
-    fn comprobar_claves() {
-        let c = Claves::nuevas("secreta", true);
-        assert_eq!((c.abre("secreta"), c.abre("otra")), (Some(true), Some(false)));
-        let solo_odf = Claves { odf: c.odf.clone(), ..Default::default() };
-        assert_eq!((solo_odf.abre("secreta"), solo_odf.abre("x")), (Some(true), Some(false)));
-        let l = Claves { legado: Some(0x83AF), ..Default::default() };
-        assert_eq!((l.abre("password"), l.abre("Password")), (Some(true), Some(false)));
-        let lo = Claves { odf: Some(Claves::odf_de_legado(0xCC1A)), ..Default::default() };
-        assert_eq!(lo.abre("abc"), Some(true));
-        let raro = Claves { xlsx: Some(("MD5".into(), "AA==".into(), "AA==".into(), 1)), ..Default::default() };
-        assert_eq!(raro.abre("x"), None);
-        assert_eq!(Claves::default().abre("x"), Some(true));
-        assert_ne!(sal(), sal());
+    fn check_passwords() {
+        let c = Keys::new_items("secreta", true);
+        assert_eq!((c.opener("secreta"), c.opener("otra")), (Some(true), Some(false)));
+        let only_odf = Keys { odf: c.odf.clone(), ..Default::default() };
+        assert_eq!((only_odf.opener("secreta"), only_odf.opener("x")), (Some(true), Some(false)));
+        let l = Keys { legacy: Some(0x83AF), ..Default::default() };
+        assert_eq!((l.opener("password"), l.opener("Password")), (Some(true), Some(false)));
+        let lo = Keys { odf: Some(Keys::odf_from_legacy(0xCC1A)), ..Default::default() };
+        assert_eq!(lo.opener("abc"), Some(true));
+        let unusual = Keys { xlsx: Some(("MD5".into(), "AA==".into(), "AA==".into(), 1)), ..Default::default() };
+        assert_eq!(unusual.opener("x"), None);
+        assert_eq!(Keys::default().opener("x"), Some(true));
+        assert_ne!(out(), out());
     }
 }

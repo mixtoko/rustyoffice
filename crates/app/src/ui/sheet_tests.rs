@@ -1,393 +1,393 @@
-use super::pruebas::Banco;
+use super::tests::Bench;
 use super::*;
 
-impl Banco {
-    fn escribir(&mut self, s: &str) {
+impl Bench {
+    fn write(&mut self, s: &str) {
         for c in s.chars() {
             let t = c.to_string();
-            self.app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
+            self.app.key(Key::Char(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
         }
-        self.pintar();
+        self.paint();
     }
-    fn intro(&mut self, s: &str) {
-        self.escribir(s);
-        self.tecla(Tecla::Intro, false);
+    fn enter(&mut self, s: &str) {
+        self.write(s);
+        self.key(Key::Enter, false);
     }
-    fn hoja(&self) -> &VistaHoja {
-        let Some(Vista::Hoja(v)) = self.app.vista() else { panic!("no es una hoja") };
+    fn sheet(&self) -> &SheetView {
+        let Some(View::Sheet(v)) = self.app.view() else { panic!("no es una hoja") };
         v
     }
-    fn valor(&self, a1: &str) -> String {
-        let (f, c) = ::hoja::referencia(a1).unwrap();
-        let v = self.hoja();
-        v.libro.visible(&v.hoja().unwrap(), f, c)
+    fn value(&self, a1: &str) -> String {
+        let (f, c) = ::spreadsheet::cell_ref(a1).unwrap();
+        let v = self.sheet();
+        v.workbook.visible(&v.sheet().unwrap(), f, c)
     }
-    fn centro(&self, a1: &str) -> (f32, f32) {
-        let c = self.hoja().caja(::hoja::Rango::leer(a1).unwrap());
+    fn center(&self, a1: &str) -> (f32, f32) {
+        let c = self.sheet().bbox(::spreadsheet::Range::read(a1).unwrap());
         (c[0] + c[2] / 2., c[1] + c[3] / 2.)
     }
-    fn arrastrar(&mut self, a: (f32, f32), b: (f32, f32)) {
-        self.pintar();
-        self.app.mover(a.0, a.1);
-        self.app.pulsar(a.0, a.1, Mods::default(), 1);
-        self.app.mover(b.0, b.1);
-        self.app.soltar(b.0, b.1);
-        self.pintar();
+    fn drag(&mut self, a: (f32, f32), b: (f32, f32)) {
+        self.paint();
+        self.app.move_to(a.0, a.1);
+        self.app.press(a.0, a.1, Mods::default(), 1);
+        self.app.move_to(b.0, b.1);
+        self.app.release(b.0, b.1);
+        self.paint();
     }
-    fn ir(&mut self, a1: &str) {
-        let (x, y) = self.centro(a1);
-        self.clic(x, y);
+    fn go_to(&mut self, a1: &str) {
+        let (x, y) = self.center(a1);
+        self.click(x, y);
     }
-    fn nota(&self) -> String {
-        self.app.pestanas[self.app.actual].nota.clone().unwrap_or_default()
+    fn note(&self) -> String {
+        self.app.tabs[self.app.current].note.clone().unwrap_or_default()
     }
-    fn con_datos() -> Banco {
-        let mut b = Banco::nuevo();
-        b.accion(Accion::Nuevo);
+    fn with_data() -> Bench {
+        let mut b = Bench::new();
+        b.action(Action::New);
         for s in ["10", "20", "30,5"] {
-            b.intro(s);
+            b.enter(s);
         }
         b
     }
 }
 
 #[test]
-fn escribe_calcula_y_deshace() {
-    let mut b = Banco::con_datos();
-    assert!(b.app.titulo().starts_with('•'));
+fn types_calculates_and_undoes() {
+    let mut b = Bench::with_data();
+    assert!(b.app.title().starts_with('•'));
     // Pointing with the mouse and with the arrows.
-    b.ir("C1");
-    b.escribir("=su");
-    b.tecla(Tecla::Tab, false);
-    let (p, q) = (b.centro("A1"), b.centro("A3"));
-    b.arrastrar(p, q);
-    b.escribir(")+");
-    b.tecla(Tecla::Izq, false);
-    b.tecla(Tecla::Izq, false);
-    assert_eq!(b.app.pestanas[0].celda.as_ref().unwrap().campo.texto, "=SUMA(A1:A3)+A1");
-    b.tecla(Tecla::F4, false);
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(b.valor("C1"), "70,5");
-    b.ir("A1");
-    b.intro("1");
-    assert_eq!(b.valor("C1"), "52,5");
-    b.tecla(Tecla::Letra('z'), true);
-    assert_eq!((b.valor("A1"), b.valor("C1")), ("10".into(), "70,5".into()));
-    b.tecla(Tecla::Letra('y'), true);
-    assert_eq!(b.valor("C1"), "52,5");
+    b.go_to("C1");
+    b.write("=su");
+    b.key(Key::Tab, false);
+    let (p, q) = (b.center("A1"), b.center("A3"));
+    b.drag(p, q);
+    b.write(")+");
+    b.key(Key::Left, false);
+    b.key(Key::Left, false);
+    assert_eq!(b.app.tabs[0].cell.as_ref().unwrap().field.text, "=SUMA(A1:A3)+A1");
+    b.key(Key::F4, false);
+    b.key(Key::Enter, false);
+    assert_eq!(b.value("C1"), "70,5");
+    b.go_to("A1");
+    b.enter("1");
+    assert_eq!(b.value("C1"), "52,5");
+    b.key(Key::Char('z'), true);
+    assert_eq!((b.value("A1"), b.value("C1")), ("10".into(), "70,5".into()));
+    b.key(Key::Char('y'), true);
+    assert_eq!(b.value("C1"), "52,5");
     // A bad formula stays open so it can be fixed.
-    b.ir("D1");
-    b.intro("=SUMA(");
-    b.ir("E5");
-    assert!(b.app.editando());
-    assert!(!b.nota().is_empty());
-    b.tecla(Tecla::Esc, false);
-    assert!(!b.app.editando() && b.valor("D1").is_empty());
+    b.go_to("D1");
+    b.enter("=SUMA(");
+    b.go_to("E5");
+    assert!(b.app.is_editing());
+    assert!(!b.note().is_empty());
+    b.key(Key::Esc, false);
+    assert!(!b.app.is_editing() && b.value("D1").is_empty());
     // Esc changes nothing; F2 edits what is there.
-    b.ir("A3");
-    b.tecla(Tecla::F2, false);
-    b.tecla(Tecla::Borrar, false);
-    b.tecla(Tecla::Borrar, false);
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(b.valor("A3"), "30");
-    b.ir("A3");
-    b.tecla(Tecla::Supr, false);
-    assert_eq!(b.valor("A3"), "");
+    b.go_to("A3");
+    b.key(Key::F2, false);
+    b.key(Key::Backspace, false);
+    b.key(Key::Backspace, false);
+    b.key(Key::Enter, false);
+    assert_eq!(b.value("A3"), "30");
+    b.go_to("A3");
+    b.key(Key::Delete, false);
+    assert_eq!(b.value("A3"), "");
 }
 #[test]
-fn copia_pega_rellena_y_ajusta() {
-    let mut b = Banco::con_datos();
-    b.ir("B1");
-    b.intro("=A1*2");
-    b.ir("B1");
-    let Some(Orden2::Copiar(s)) = b.tecla(Tecla::Letra('c'), true) else { panic!() };
-    assert_eq!(b.hoja().marcas.len(), 1);
-    b.ir("B2");
-    assert_eq!(b.tecla(Tecla::Letra('v'), true), Some(Orden2::Pegar));
-    b.app.pegar(&s);
-    assert_eq!(b.valor("B2"), "40");
+fn copies_pastes_fills_and_fits() {
+    let mut b = Bench::with_data();
+    b.go_to("B1");
+    b.enter("=A1*2");
+    b.go_to("B1");
+    let Some(WindowCommand::Copy(s)) = b.key(Key::Char('c'), true) else { panic!() };
+    assert_eq!(b.sheet().marks.len(), 1);
+    b.go_to("B2");
+    assert_eq!(b.key(Key::Char('v'), true), Some(WindowCommand::Paste));
+    b.app.paste(&s);
+    assert_eq!(b.value("B2"), "40");
     // Double click on the handle: as far as the data next to it goes.
-    b.ir("B2");
-    let c = b.hoja().caja(::hoja::Rango::leer("B2").unwrap());
-    b.pintar();
-    b.app.pulsar(c[0] + c[2], c[1] + c[3], Mods::default(), 2);
-    b.app.soltar(c[0] + c[2], c[1] + c[3]);
-    assert_eq!(b.valor("B3"), "61");
+    b.go_to("B2");
+    let c = b.sheet().bbox(::spreadsheet::Range::read("B2").unwrap());
+    b.paint();
+    b.app.press(c[0] + c[2], c[1] + c[3], Mods::default(), 2);
+    b.app.release(c[0] + c[2], c[1] + c[3]);
+    assert_eq!(b.value("B3"), "61");
     // Dragging a series.
-    let (p, q) = (b.centro("A1"), b.centro("A2"));
-    b.arrastrar(p, q);
-    let c = b.hoja().caja(::hoja::Rango::leer("A1:A2").unwrap());
-    let q = b.centro("A5");
-    b.arrastrar((c[0] + c[2], c[1] + c[3]), q);
-    assert_eq!((b.valor("A3"), b.valor("A5")), ("30".into(), "50".into()));
+    let (p, q) = (b.center("A1"), b.center("A2"));
+    b.drag(p, q);
+    let c = b.sheet().bbox(::spreadsheet::Range::read("A1:A2").unwrap());
+    let q = b.center("A5");
+    b.drag((c[0] + c[2], c[1] + c[3]), q);
+    assert_eq!((b.value("A3"), b.value("A5")), ("30".into(), "50".into()));
     // Cut and paste from outside.
-    b.ir("A1");
-    b.tecla(Tecla::Letra('x'), true);
-    b.ir("D1");
-    b.app.pegar("10");
-    assert_eq!((b.valor("A1"), b.valor("D1"), b.valor("B1")), ("".into(), "10".into(), "20".into()));
-    b.ir("F1");
-    b.app.pegar("uno\t1,5\r\ndos\t2");
-    assert_eq!((b.valor("F2"), b.valor("G1")), ("dos".into(), "1,5".into()));
+    b.go_to("A1");
+    b.key(Key::Char('x'), true);
+    b.go_to("D1");
+    b.app.paste("10");
+    assert_eq!((b.value("A1"), b.value("D1"), b.value("B1")), ("".into(), "10".into(), "20".into()));
+    b.go_to("F1");
+    b.app.paste("uno\t1,5\r\ndos\t2");
+    assert_eq!((b.value("F2"), b.value("G1")), ("dos".into(), "1,5".into()));
     // Column width from the header.
-    let c = b.hoja().caja(::hoja::Rango::leer("A1").unwrap());
+    let c = b.sheet().bbox(::spreadsheet::Range::read("A1").unwrap());
     let y = c[1] - 5.;
-    b.arrastrar((c[0] + c[2], y), (c[0] + c[2] + 50., y));
-    let d = b.hoja().caja(::hoja::Rango::leer("A1").unwrap());
+    b.drag((c[0] + c[2], y), (c[0] + c[2] + 50., y));
+    let d = b.sheet().bbox(::spreadsheet::Range::read("A1").unwrap());
     assert!((d[2] - c[2] - 50.).abs() < 2., "{c:?} {d:?}");
 }
 #[test]
-fn formato_menus_y_hojas() {
-    let mut b = Banco::con_datos();
-    b.ir("A1");
-    b.accion(Accion::Negrita);
-    b.accion(Accion::Formato(3));
-    assert_eq!(b.valor("A1"), "10,00 €");
-    assert!(b.app.aspecto().unwrap().negrita);
-    b.accion(Accion::MenuColor(true));
-    b.accion(Accion::Color(true, Some(0xFFFF00)));
+fn format_menus_and_sheets() {
+    let mut b = Bench::with_data();
+    b.go_to("A1");
+    b.action(Action::Bold);
+    b.action(Action::Format(3));
+    assert_eq!(b.value("A1"), "10,00 €");
+    assert!(b.app.appearance().unwrap().bold);
+    b.action(Action::MenuColor(true));
+    b.action(Action::Color(true, Some(0xFFFF00)));
     assert!(b.app.menu.is_none());
-    assert_eq!(b.app.aspecto().unwrap().relleno, Some(0xFFFF00));
-    b.accion(Accion::MenuFormato);
-    b.tecla(Tecla::Aba, false);
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(b.valor("A1"), "10");
-    b.accion(Accion::MenuBordes);
-    b.accion(Accion::Bordes(0));
+    assert_eq!(b.app.appearance().unwrap().fill, Some(0xFFFF00));
+    b.action(Action::FormatMenu);
+    b.key(Key::Down, false);
+    b.key(Key::Enter, false);
+    assert_eq!(b.value("A1"), "10");
+    b.action(Action::BordersMenu);
+    b.action(Action::Borders(0));
     // Right-click menu: insert a row.
-    let (x, y) = b.centro("A2");
-    b.pintar();
-    b.app.pulsar_derecho(x, y);
-    b.accion(Accion::Filas(1));
-    assert_eq!((b.valor("A2"), b.valor("A3")), ("".into(), "20".into()));
+    let (x, y) = b.center("A2");
+    b.paint();
+    b.app.right_click(x, y);
+    b.action(Action::Rows(1));
+    assert_eq!((b.value("A2"), b.value("A3")), ("".into(), "20".into()));
     // AutoSum below the data.
-    b.ir("A5");
-    b.accion(Accion::Suma);
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(b.valor("A5"), "50,5");
+    b.go_to("A5");
+    b.action(Action::Sum);
+    b.key(Key::Enter, false);
+    assert_eq!(b.value("A5"), "50,5");
     // Sheets.
-    b.accion(Accion::NuevaHoja);
-    assert_eq!(b.hoja().idx, 1);
-    b.app.hacer(Accion::RenombrarHoja(1));
-    b.intro("Otra hoja");
-    assert_eq!(b.hoja().libro.hojas[1].nombre, "Otra hoja");
-    b.ir("A1");
-    b.escribir("=");
-    b.accion(Accion::Hoja(0));
-    b.ir("A1");
-    assert_eq!(b.app.pestanas[0].celda.as_ref().unwrap().campo.texto, "=Hoja1!A1");
-    b.tecla(Tecla::Intro, false);
-    assert_eq!((b.hoja().idx, b.valor("A1")), (1, "10".into()));
-    b.app.hacer(Accion::QuitarHoja(0));
-    assert_eq!((b.hoja().idx, b.hoja().libro.hojas.len()), (0, 1));
-    b.tecla(Tecla::Letra('z'), true);
-    assert_eq!(b.hoja().libro.hojas.len(), 2);
+    b.action(Action::NewSheet);
+    assert_eq!(b.sheet().idx, 1);
+    b.app.make(Action::RenameSheet(1));
+    b.enter("Otra hoja");
+    assert_eq!(b.sheet().workbook.sheets[1].name, "Otra hoja");
+    b.go_to("A1");
+    b.write("=");
+    b.action(Action::Sheet(0));
+    b.go_to("A1");
+    assert_eq!(b.app.tabs[0].cell.as_ref().unwrap().field.text, "=Hoja1!A1");
+    b.key(Key::Enter, false);
+    assert_eq!((b.sheet().idx, b.value("A1")), (1, "10".into()));
+    b.app.make(Action::RemoveSheet(0));
+    assert_eq!((b.sheet().idx, b.sheet().workbook.sheets.len()), (0, 1));
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.sheet().workbook.sheets.len(), 2);
 }
 #[test]
-fn busca_y_reemplaza() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn finds_and_replaces() {
+    let mut b = Bench::new();
+    b.action(Action::New);
     for s in ["Gato negro", "perro", "el gato", "=\"gato\"&1"] {
-        b.intro(s);
+        b.enter(s);
     }
-    b.tecla(Tecla::Letra('h'), true);
-    b.escribir("gato");
-    assert_eq!(b.hoja().hallazgos.len(), 3);
-    b.tecla(Tecla::Tab, false);
-    b.escribir("pez");
-    b.accion(Accion::Reemplazar(false));
-    b.accion(Accion::Reemplazar(true));
-    assert_eq!((b.valor("A1"), b.valor("A3"), b.valor("A4")), ("pez negro".into(), "el pez".into(), "pez1".into()));
-    b.tecla(Tecla::Esc, false);
-    assert!(b.app.busca.is_none());
-    b.tecla(Tecla::Letra('z'), true);
-    assert_eq!(b.valor("A3"), "el gato");
+    b.key(Key::Char('h'), true);
+    b.write("gato");
+    assert_eq!(b.sheet().matches.len(), 3);
+    b.key(Key::Tab, false);
+    b.write("pez");
+    b.action(Action::Replace(false));
+    b.action(Action::Replace(true));
+    assert_eq!((b.value("A1"), b.value("A3"), b.value("A4")), ("pez negro".into(), "el pez".into(), "pez1".into()));
+    b.key(Key::Esc, false);
+    assert!(b.app.query.is_none());
+    b.key(Key::Char('z'), true);
+    assert_eq!(b.value("A3"), "el gato");
 }
 #[test]
-fn guarda_pregunta_y_no_pierde_nada() {
+fn saves_asks_and_loses_nothing() {
     let dir = std::env::temp_dir().join(format!("oficina-guardar-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let ruta = dir.join("libro.xlsx");
-    let mut b = Banco::con_datos();
-    let id = b.app.pestanas[0].id;
-    assert!(matches!(b.tecla(Tecla::Letra('s'), true), Some(Orden2::GuardarComo { .. })));
+    let path = dir.join("libro.xlsx");
+    let mut b = Bench::with_data();
+    let id = b.app.tabs[0].id;
+    assert!(matches!(b.key(Key::Char('s'), true), Some(WindowCommand::SaveAs { .. })));
     // A name without an extension gets it added.
-    b.app.evento(Evento::Guardar(id, Some(dir.join("libro"))));
-    assert!(ruta.exists() && !b.app.pestanas[0].cambiado(), "{}", b.nota());
-    assert_eq!(b.app.titulo(), "libro.xlsx — RustyOffice");
-    b.app.comprobar();
-    assert!(!b.app.leyendo(), "lo guardado por la propia aplicación no se relee");
+    b.app.handle_event(Event::Save(id, Some(dir.join("libro"))));
+    assert!(path.exists() && !b.app.tabs[0].is_modified(), "{}", b.note());
+    assert_eq!(b.app.title(), "libro.xlsx — RustyOffice");
+    b.app.check();
+    assert!(!b.app.is_loading(), "lo guardado por la propia aplicación no se relee");
     // Closing with changes asks first.
-    b.ir("A1");
-    b.escribir("99");
-    assert_eq!(b.tecla(Tecla::Letra('w'), true), None);
-    assert!(b.app.pregunta.is_some());
-    b.tecla(Tecla::Esc, false);
-    assert_eq!((b.app.pestanas.len(), b.valor("A1")), (1, "99".into()));
+    b.go_to("A1");
+    b.write("99");
+    assert_eq!(b.key(Key::Char('w'), true), None);
+    assert!(b.app.prompt.is_some());
+    b.key(Key::Esc, false);
+    assert_eq!((b.app.tabs.len(), b.value("A1")), (1, "99".into()));
     // If it changes outside, there is a warning before overwriting it.
     std::thread::sleep(std::time::Duration::from_millis(20));
-    let otro = std::fs::read(&ruta).unwrap();
-    std::fs::write(&ruta, [&otro[..], b" "].concat()).unwrap();
-    b.app.comprobar();
-    assert!(!b.app.leyendo() && b.nota().contains("cambiado"));
-    b.tecla(Tecla::F5, false);
-    assert!(!b.app.leyendo() && b.nota().contains("sin guardar"));
-    b.tecla(Tecla::Letra('s'), true);
-    assert!(b.app.pregunta.as_ref().unwrap().texto.contains("Otro programa"));
-    b.pintar();
-    b.accion(Accion::Sobrescribir);
-    assert!(!b.app.pestanas[0].cambiado());
-    let l = Libro::abrir(&ruta, &mut |_| {}).unwrap();
-    assert_eq!(l.visible(&l.hojas[0], 0, 0), "99");
+    let other = std::fs::read(&path).unwrap();
+    std::fs::write(&path, [&other[..], b" "].concat()).unwrap();
+    b.app.check();
+    assert!(!b.app.is_loading() && b.note().contains("cambiado"));
+    b.key(Key::F5, false);
+    assert!(!b.app.is_loading() && b.note().contains("sin guardar"));
+    b.key(Key::Char('s'), true);
+    assert!(b.app.prompt.as_ref().unwrap().text.contains("Otro programa"));
+    b.paint();
+    b.action(Action::Overwrite);
+    assert!(!b.app.tabs[0].is_modified());
+    let l = Workbook::open(&path, &mut |_| {}).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 0, 0), "99");
     // Quit saving.
-    b.ir("B1");
-    b.intro("fin");
-    assert_eq!(b.app.salir(), None);
-    b.pintar();
-    assert_eq!(b.accion(Accion::GuardarY(Tras::Salir)), Some(Orden2::Salir));
-    let l = Libro::abrir(&ruta, &mut |_| {}).unwrap();
-    assert_eq!(l.visible(&l.hojas[0], 0, 1), "fin");
+    b.go_to("B1");
+    b.enter("fin");
+    assert_eq!(b.app.quit(), None);
+    b.paint();
+    assert_eq!(b.action(Action::SaveThen(After::Quit)), Some(WindowCommand::Quit));
+    let l = Workbook::open(&path, &mut |_| {}).unwrap();
+    assert_eq!(l.visible(&l.sheets[0], 0, 1), "fin");
     // Quit without saving.
-    b.app.nuevo_libro();
-    b.intro("x");
-    assert_eq!(b.app.salir(), None);
-    b.pintar();
-    assert_eq!(b.accion(Accion::NoGuardar(Tras::Salir)), Some(Orden2::Salir));
+    b.app.new_workbook();
+    b.enter("x");
+    assert_eq!(b.app.quit(), None);
+    b.paint();
+    assert_eq!(b.action(Action::DontSave(After::Quit)), Some(WindowCommand::Quit));
     std::fs::remove_dir_all(&dir).unwrap();
 }
 #[test]
-fn csv_se_guarda_y_se_convierte() {
+fn csv_is_saved_and_converted() {
     let dir = std::env::temp_dir().join(format!("oficina-csv-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let ruta = dir.join("a.csv");
-    std::fs::write(&ruta, "nombre;n\nana;0012\n").unwrap();
-    let mut b = Banco::nuevo();
-    b.app.abrir(ruta.clone());
-    b.esperar();
-    b.ir("A2");
-    b.intro("eva");
-    b.tecla(Tecla::Letra('s'), true);
-    assert_eq!(std::fs::read_to_string(&ruta).unwrap(), "nombre;n\neva;0012\n");
-    let id = b.app.pestanas[0].id;
-    b.app.evento(Evento::Guardar(id, Some(dir.join("a.xlsx"))));
-    assert_eq!(b.app.pestanas[0].titulo, "a.xlsx");
-    assert_eq!(b.valor("B2"), "0012");
-    b.app.evento(Evento::Guardar(id, Some(dir.join("b.csv"))));
+    let path = dir.join("a.csv");
+    std::fs::write(&path, "nombre;n\nana;0012\n").unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    b.go_to("A2");
+    b.enter("eva");
+    b.key(Key::Char('s'), true);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "nombre;n\neva;0012\n");
+    let id = b.app.tabs[0].id;
+    b.app.handle_event(Event::Save(id, Some(dir.join("a.xlsx"))));
+    assert_eq!(b.app.tabs[0].title, "a.xlsx");
+    assert_eq!(b.value("B2"), "0012");
+    b.app.handle_event(Event::Save(id, Some(dir.join("b.csv"))));
     assert_eq!(std::fs::read_to_string(dir.join("b.csv")).unwrap(), "\u{feff}nombre;n\r\neva;0012\r\n");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 #[test]
-fn filtro_de_una_columna() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn single_column_filter() {
+    let mut b = Bench::new();
+    b.action(Action::New);
     for s in ["tipo", "rojo", "azul", "rojo", "verde"] {
-        b.intro(s);
+        b.enter(s);
     }
-    b.ir("A3");
-    let vis = |b: &Banco| { let v = b.hoja(); (0..5).filter(|f| v.libro.hojas[0].alto.tam(*f) > 0.).collect::<Vec<u32>>() };
-    b.app.tecla(Tecla::Letra('l'), Mods { ctrl: true, mayus: true, ..Default::default() }, None);
-    b.accion(Accion::MenuFiltro(0));
-    b.accion(Accion::FiltroMarca(Some(1)));
-    b.accion(Accion::FiltroAceptar);
+    b.go_to("A3");
+    let vis = |b: &Bench| { let v = b.sheet(); (0..5).filter(|f| v.workbook.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>() };
+    b.app.key(Key::Char('l'), Mods { ctrl: true, shift: true, ..Default::default() }, None);
+    b.action(Action::FilterMenu(0));
+    b.action(Action::FilterMark(Some(1)));
+    b.action(Action::FilterAccept);
     assert_eq!(vis(&b), [0, 2, 4]);
     // Typing in the search box and accepting keeps only what was found.
-    b.accion(Accion::MenuFiltro(0));
-    b.accion(Accion::FiltroMarca(None));
+    b.action(Action::FilterMenu(0));
+    b.action(Action::FilterMark(None));
     for c in "ver".chars() {
-        b.tecla(Tecla::Letra(c), false);
+        b.key(Key::Char(c), false);
     }
-    b.tecla(Tecla::Intro, false);
+    b.key(Key::Enter, false);
     assert_eq!(vis(&b), [0, 4]);
-    b.app.tecla(Tecla::Letra('l'), Mods { ctrl: true, mayus: true, ..Default::default() }, None);
+    b.app.key(Key::Char('l'), Mods { ctrl: true, shift: true, ..Default::default() }, None);
     assert_eq!(vis(&b).len(), 5);
 }
 #[test]
-fn ordenar_una_columna_pregunta() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn sorting_one_column_asks() {
+    let mut b = Bench::new();
+    b.action(Action::New);
     for (c, v) in [("A1", ["nombre", "b", "a"]), ("B1", ["nota", "1", "2"])] {
-        b.ir(c);
-        v.iter().for_each(|s| b.intro(s));
+        b.go_to(c);
+        v.iter().for_each(|s| b.enter(s));
     }
-    let ab = |b: &Banco| ["A1", "B1", "A2", "B2", "A3", "B3"].map(|c| b.valor(c)).join(" ");
-    let antes = ab(&b);
-    let elegir = |b: &mut Banco| {
-        b.ir("A1");
-        if let Some(v) = b.app.vista_hoja() {
-            v.elegir(::hoja::Rango { f0: 0, c0: 0, f1: 2, c1: 0 });
+    let ab = |b: &Bench| ["A1", "B1", "A2", "B2", "A3", "B3"].map(|c| b.value(c)).join(" ");
+    let before = ab(&b);
+    let choose = |b: &mut Bench| {
+        b.go_to("A1");
+        if let Some(v) = b.app.sheet_view() {
+            v.choose(::spreadsheet::Range { f0: 0, c0: 0, f1: 2, c1: 0 });
         }
     };
-    elegir(&mut b);
-    b.app.hacer(Accion::Ordenar(false));
-    assert!(b.app.pregunta.is_some());
-    b.tecla(Tecla::Esc, false);
-    assert_eq!(ab(&b), antes);
-    b.app.hacer(Accion::Ordenar(false));
-    b.tecla(Tecla::Intro, false);
+    choose(&mut b);
+    b.app.make(Action::Sort(false));
+    assert!(b.app.prompt.is_some());
+    b.key(Key::Esc, false);
+    assert_eq!(ab(&b), before);
+    b.app.make(Action::Sort(false));
+    b.key(Key::Enter, false);
     assert_eq!(ab(&b), "nombre nota a 2 b 1");
 }
 #[test]
-fn grafico_se_crea_se_mueve_y_se_quita() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn chart_is_created_moved_and_removed() {
+    let mut b = Bench::new();
+    b.action(Action::New);
     for (c, v) in [("A1", ["mes", "ene", "feb"]), ("B1", ["luz", "3", "5"])] {
-        b.ir(c);
-        v.iter().for_each(|s| b.intro(s));
+        b.go_to(c);
+        v.iter().for_each(|s| b.enter(s));
     }
-    b.ir("B2");
-    b.app.hacer(Accion::MenuGrafico);
-    b.pintar();
-    b.accion(Accion::Grafico(0));
-    let caja = |b: &mut Banco| {
-        let h = b.app.vista_hoja().unwrap().hoja().unwrap();
-        h.objetos.first().map(|o| ::hoja::objetos::caja(&h, &o.ancla).map(|x| x.round()))
+    b.go_to("B2");
+    b.app.make(Action::ChartMenu);
+    b.paint();
+    b.action(Action::Chart(0));
+    let bbox = |b: &mut Bench| {
+        let h = b.app.sheet_view().unwrap().sheet().unwrap();
+        h.objects.first().map(|o| ::spreadsheet::objects::bbox(&h, &o.anchor).map(|x| x.round()))
     };
-    let a = caja(&mut b).unwrap();
-    let v = b.app.vista_hoja().unwrap();
-    assert_eq!(v.elegido, Some(0));
-    let (c, _) = v.arrastrar_objeto(0, false, (0., 0.)).unwrap();
+    let a = bbox(&mut b).unwrap();
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!(v.selected, Some(0));
+    let (c, _) = v.drag_object(0, false, (0., 0.)).unwrap();
     let (x, y) = (c[0] + 60., c[1] + 60.);
-    b.app.pulsar(x, y, Mods::default(), 1);
-    b.app.mover(x + 40., y + 30.);
-    b.app.soltar(x + 40., y + 30.);
-    assert_eq!(caja(&mut b).unwrap(), [a[0] + 40., a[1] + 30., a[2], a[3]]);
-    b.pintar();
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.move_to(x + 40., y + 30.);
+    b.app.release(x + 40., y + 30.);
+    assert_eq!(bbox(&mut b).unwrap(), [a[0] + 40., a[1] + 30., a[2], a[3]]);
+    b.paint();
     // Dragging the corner resizes it.
     let (x, y) = (c[0] + c[2] + 40., c[1] + c[3] + 30.);
-    b.app.pulsar(x, y, Mods::default(), 1);
-    b.app.soltar(x - 100., y - 50.);
-    assert_eq!(caja(&mut b).unwrap(), [a[0] + 40., a[1] + 30., a[2] - 100., a[3] - 50.]);
-    b.tecla(Tecla::Der, false);
-    assert_eq!(caja(&mut b).unwrap()[0], a[0] + 48.);
-    b.tecla(Tecla::Supr, false);
-    assert!(caja(&mut b).is_none());
-    assert_eq!(b.valor("B2"), "3");
-    b.app.hacer(Accion::Deshacer);
-    assert!(caja(&mut b).is_some());
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x - 100., y - 50.);
+    assert_eq!(bbox(&mut b).unwrap(), [a[0] + 40., a[1] + 30., a[2] - 100., a[3] - 50.]);
+    b.key(Key::Right, false);
+    assert_eq!(bbox(&mut b).unwrap()[0], a[0] + 48.);
+    b.key(Key::Delete, false);
+    assert!(bbox(&mut b).is_none());
+    assert_eq!(b.value("B2"), "3");
+    b.app.make(Action::Undo);
+    assert!(bbox(&mut b).is_some());
 }
 #[test]
-fn ayuda_al_escribir_formulas() {
-    let mut b = Banco::con_datos();
-    b.ir("C1");
-    let texto = |b: &Banco| b.app.pestanas[0].celda.as_ref().map(|c| c.campo.texto.clone()).unwrap_or_default();
+fn help_while_typing_formulas() {
+    let mut b = Bench::with_data();
+    b.go_to("C1");
+    let text = |b: &Bench| b.app.tabs[0].cell.as_ref().map(|c| c.field.text.clone()).unwrap_or_default();
     // The arrows choose in the list and Enter completes.
-    b.escribir("=bus");
-    assert_eq!(b.app.sugeridas()[..2], ["BUSCARV", "BUSCARX"]);
-    b.tecla(Tecla::Aba, false);
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(texto(&b), "=BUSCARX(");
-    assert!(b.app.sugeridas().is_empty());
+    b.write("=bus");
+    assert_eq!(b.app.suggested()[..2], ["BUSCARV", "BUSCARX"]);
+    b.key(Key::Down, false);
+    b.key(Key::Enter, false);
+    assert_eq!(text(&b), "=BUSCARX(");
+    assert!(b.app.suggested().is_empty());
     // Esc closes the list without leaving the cell, and it comes back when typing continues.
-    b.escribir("10;a1:a3;a1:a3;0)+su");
-    b.tecla(Tecla::Esc, false);
-    assert!(b.app.editando() && b.app.sugeridas().is_empty());
-    b.escribir("m");
-    assert_eq!(b.app.sugeridas()[0], "SUMA");
-    b.tecla(Tecla::Tab, false);
-    b.escribir("a1;");
-    assert_eq!(texto(&b), "=BUSCARX(10;a1:a3;a1:a3;0)+SUMA(a1;");
-    b.pintar();
-    b.escribir("a2)");
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(b.valor("C1"), "40");
+    b.write("10;a1:a3;a1:a3;0)+su");
+    b.key(Key::Esc, false);
+    assert!(b.app.is_editing() && b.app.suggested().is_empty());
+    b.write("m");
+    assert_eq!(b.app.suggested()[0], "SUMA");
+    b.key(Key::Tab, false);
+    b.write("a1;");
+    assert_eq!(text(&b), "=BUSCARX(10;a1:a3;a1:a3;0)+SUMA(a1;");
+    b.paint();
+    b.write("a2)");
+    b.key(Key::Enter, false);
+    assert_eq!(b.value("C1"), "40");
 }

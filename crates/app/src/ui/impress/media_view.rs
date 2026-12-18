@@ -1,42 +1,42 @@
 //! Video and sound clips on slides: a play mark over their poster frame while editing and in the
 //! show, where a click on one hands its file to the system's player.
 use super::*;
-use presentacion::edicion::MediaClip;
+use presentation::edit::MediaClip;
 
 /// Clips of one slide, by its version.
 #[derive(Default)]
-pub(in crate::interfaz) struct MediaCache {
+pub(in crate::ui) struct MediaCache {
     key: Option<(usize, u64)>,
     clips: Vec<MediaClip>,
 }
 
 /// A round play mark of radius `r` centred on `(cx, cy)`.
-pub(in crate::interfaz) fn play_mark(o: &mut Vec<Orden>, cx: f32, cy: f32, r: f32, video: bool) {
-    let puntos = (0..24).map(|k| {
+pub(in crate::ui) fn play_mark(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, video: bool) {
+    let points = (0..24).map(|k| {
         let a = k as f32 * std::f32::consts::TAU / 24.;
         (cx + r * a.cos(), cy + r * a.sin())
     });
-    o.push(Orden::Poligono { puntos: puntos.collect(), color: 0x202020 });
+    o.push(Command::Polygon { points: points.collect(), color: 0x202020 });
     let t = r * 0.45;
     if video {
-        o.push(Orden::Poligono { puntos: vec![(cx - t * 0.7, cy - t), (cx + t, cy), (cx - t * 0.7, cy + t)], color: 0xFFFFFF });
+        o.push(Command::Polygon { points: vec![(cx - t * 0.7, cy - t), (cx + t, cy), (cx - t * 0.7, cy + t)], color: 0xFFFFFF });
     } else {
         // A loudspeaker for sound.
-        o.push(Orden::Rect { x: cx - t, y: cy - t * 0.4, w: t * 0.6, h: t * 0.8, color: 0xFFFFFF });
-        o.push(Orden::Poligono { puntos: vec![(cx - t * 0.4, cy - t * 0.4), (cx + t * 0.5, cy - t), (cx + t * 0.5, cy + t), (cx - t * 0.4, cy + t * 0.4)], color: 0xFFFFFF });
+        o.push(Command::Rect { x: cx - t, y: cy - t * 0.4, w: t * 0.6, h: t * 0.8, color: 0xFFFFFF });
+        o.push(Command::Polygon { points: vec![(cx - t * 0.4, cy - t * 0.4), (cx + t * 0.5, cy - t), (cx + t * 0.5, cy + t), (cx - t * 0.4, cy + t * 0.4)], color: 0xFFFFFF });
     }
 }
 /// Radius of the mark for a clip of that size on screen.
-pub(in crate::interfaz) fn mark_radius(w: f32, h: f32) -> f32 {
+pub(in crate::ui) fn mark_radius(w: f32, h: f32) -> f32 {
     (w.min(h) * 0.18).clamp(8., 36.)
 }
 
-impl VistaLaminas {
+impl SlidesView {
     /// Clips of slide `k` (none if the presentation is not open for editing).
-    pub(in crate::interfaz) fn clips(&mut self, k: usize) -> &[MediaClip] {
-        let ver = self.editor.as_ref().map(|e| e.version(k));
+    pub(in crate::ui) fn clips(&mut self, k: usize) -> &[MediaClip] {
+        let show = self.editor.as_ref().map(|e| e.version(k));
         let c = &mut self.extra.media;
-        match (ver, self.editor.as_mut()) {
+        match (show, self.editor.as_mut()) {
             (Some(v), Some(e)) if c.key != Some((k, v)) => {
                 c.clips = e.media(k);
                 c.key = Some((k, v));
@@ -47,22 +47,22 @@ impl VistaLaminas {
         &self.extra.media.clips
     }
     /// The play marks over the clips of the slide in view.
-    pub(super) fn media_marks(&mut self, o: &mut Vec<Orden>) {
-        if self.en_patron() {
+    pub(super) fn media_marks(&mut self, o: &mut Vec<Command>) {
+        if self.in_master() {
             return;
         }
-        let k = self.actual;
+        let k = self.current;
         let clips = self.clips(k).to_vec();
         for c in clips {
-            let (x, y) = self.a_pantalla(None, (c.caja[0] + c.caja[2] / 2., c.caja[1] + c.caja[3] / 2.));
-            let s = self.sitio.k;
-            play_mark(o, x, y, mark_radius(c.caja[2] * s, c.caja[3] * s), c.video);
+            let (x, y) = self.to_screen(None, (c.bbox[0] + c.bbox[2] / 2., c.bbox[1] + c.bbox[3] / 2.));
+            let s = self.position.k;
+            play_mark(o, x, y, mark_radius(c.bbox[2] * s, c.bbox[3] * s), c.video);
         }
     }
 }
 
 /// Writes a clip where the player can read it; the same clip is written once.
-pub(in crate::interfaz) fn media_file(part: &str, bytes: &[u8]) -> Result<String, String> {
+pub(in crate::ui) fn media_file(part: &str, bytes: &[u8]) -> Result<String, String> {
     use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     bytes.len().hash(&mut h);

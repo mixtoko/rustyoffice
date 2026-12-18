@@ -3,27 +3,27 @@
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum TipoEntrada {
+pub enum EntryKind {
     /// With its outline level, from 0.
-    Titulo(u8),
-    Tabla,
-    Imagen,
-    Comentario,
-    Marcador,
+    Title(u8),
+    Table,
+    Image,
+    Comment,
+    Bookmark,
 }
 #[derive(Clone, Debug, PartialEq)]
-pub struct Entrada {
-    pub tipo: TipoEntrada,
-    pub texto: String,
+pub struct Entry {
+    pub kind: EntryKind,
+    pub text: String,
     /// Where it is: paragraph and position.
-    pub sitio: Sitio,
+    pub position: TextPos,
     /// Order of the paragraph in the document.
-    pub orden: usize,
+    pub order: usize,
 }
-const MAX_TEXTO: usize = 120;
+const MAX_TEXT: usize = 120;
 
-fn corto(s: &str) -> String {
-    let s: String = s.chars().map(|c| if c.is_control() { ' ' } else { c }).take(MAX_TEXTO).collect();
+fn short(s: &str) -> String {
+    let s: String = s.chars().map(|c| if c.is_control() { ' ' } else { c }).take(MAX_TEXT).collect();
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
@@ -31,173 +31,173 @@ fn corto(s: &str) -> String {
 #[derive(Default)]
 struct Extra {
     alts: HashMap<u32, String>,
-    marcas: HashMap<u32, Vec<String>>,
+    marks: HashMap<u32, Vec<String>>,
 }
 impl Extra {
-    fn leer(&mut self, e: &Elem, p: u32) {
-        let p = if e.es("p") { e.id } else { p };
-        if e.es("bookmarkStart") {
+    fn read(&mut self, e: &Elem, p: u32) {
+        let p = if e.is("p") { e.id } else { p };
+        if e.is("bookmarkStart") {
             // Word's own (hidden) ones start with _.
-            if let Some(n) = e.atr("name").filter(|n| !n.starts_with('_')) {
-                self.marcas.entry(p).or_default().push(n);
+            if let Some(n) = e.attr("name").filter(|n| !n.starts_with('_')) {
+                self.marks.entry(p).or_default().push(n);
             }
-        } else if e.es("drawing") {
-            if let Some(d) = e.elems().find(|m| m.es("inline") || m.es("anchor")).and_then(|m| m.hijo("docPr")).and_then(|d| d.atr("descr")) {
+        } else if e.is("drawing") {
+            if let Some(d) = e.elems().find(|m| m.is("inline") || m.is("anchor")).and_then(|m| m.child("docPr")).and_then(|d| d.attr("descr")) {
                 self.alts.insert(e.id, d);
             }
         }
         for h in e.elems() {
-            self.leer(h, p);
+            self.read(h, p);
         }
     }
 }
 
 impl Editor {
     /// Position of an editable paragraph in document order.
-    pub fn orden_de(&self, p: u32) -> Option<usize> {
-        self.orden.get(&p).copied()
+    pub fn order_of(&self, p: u32) -> Option<usize> {
+        self.order.get(&p).copied()
     }
     /// Everything in the body, in order. Computed once and then changed block by block.
-    pub fn esquema(&self) -> Vec<Entrada> {
+    pub fn outline(&self) -> Vec<Entry> {
         let mut x = Extra::default();
-        x.leer(&self.arbol.raiz, 0);
+        x.read(&self.tree.root, 0);
         let mut v = vec![];
-        let (mut tablas, mut imagenes) = (0, 0);
-        for s in &self.doc.secciones {
-            for b in &s.bloques {
-                self.entradas_bloque(b, &mut tablas, &mut imagenes, &x, &mut v);
+        let (mut tables, mut images) = (0, 0);
+        for s in &self.doc.sections {
+            for b in &s.blocks {
+                self.block_entries(b, &mut tables, &mut images, &x, &mut v);
             }
         }
         v
     }
     /// The content of a body block after changing it: the paragraphs it has and their entries.
-    pub fn esquema_bloque(&self, sec: usize, b: usize, tablas_antes: usize, imagenes_antes: usize) -> Option<(Vec<u32>, Vec<Entrada>)> {
-        let x = self.doc.secciones.get(sec)?.bloques.get(b)?;
+    pub fn block_outline(&self, sec: usize, b: usize, tables_before: usize, images_before: usize) -> Option<(Vec<u32>, Vec<Entry>)> {
+        let x = self.doc.sections.get(sec)?.blocks.get(b)?;
         let mut ids = vec![];
-        parrafos(std::slice::from_ref(x), &mut |p| ids.push(p.id));
+        paragraphs(std::slice::from_ref(x), &mut |p| ids.push(p.id));
         // One search for the whole block: its element under the body.
         let mut extra = Extra::default();
-        if let Some(c) = ids.iter().find(|i| **i != 0).and_then(|i| self.arbol.raiz.camino(*i)) {
-            if let Some(e) = self.arbol.raiz.en(&c[..c.len().min(2)]) {
-                extra.leer(e, 0);
+        if let Some(c) = ids.iter().find(|i| **i != 0).and_then(|i| self.tree.root.path(*i)) {
+            if let Some(e) = self.tree.root.at_path(&c[..c.len().min(2)]) {
+                extra.read(e, 0);
             }
         }
         let mut v = vec![];
-        let (mut t, mut i) = (tablas_antes, imagenes_antes);
-        self.entradas_bloque(x, &mut t, &mut i, &extra, &mut v);
+        let (mut t, mut i) = (tables_before, images_before);
+        self.block_entries(x, &mut t, &mut i, &extra, &mut v);
         Some((ids, v))
     }
-    fn entradas_bloque(&self, b: &Bloque, tablas: &mut usize, imagenes: &mut usize, x: &Extra, v: &mut Vec<Entrada>) {
-        let mut vistos = HashSet::new();
+    fn block_entries(&self, b: &Block, tables: &mut usize, images: &mut usize, x: &Extra, v: &mut Vec<Entry>) {
+        let mut seen = HashSet::new();
         match b {
-            Bloque::Parrafo(p) => self.entradas(p, imagenes, &mut vistos, x, v),
-            Bloque::Tabla(t) => {
-                *tablas += 1;
-                let mut primero = None;
-                let mut texto = String::new();
-                let mut dentro = vec![];
-                parrafos(std::slice::from_ref(b), &mut |p| {
-                    if p.id != 0 && primero.is_none() {
-                        primero = Some(p.id);
+            Block::Paragraph(p) => self.entries(p, images, &mut seen, x, v),
+            Block::Table(t) => {
+                *tables += 1;
+                let mut first = None;
+                let mut text = String::new();
+                let mut inside = vec![];
+                paragraphs(std::slice::from_ref(b), &mut |p| {
+                    if p.id != 0 && first.is_none() {
+                        first = Some(p.id);
                     }
-                    if texto.len() < MAX_TEXTO {
-                        texto.push_str(&p.texto());
-                        texto.push(' ');
+                    if text.len() < MAX_TEXT {
+                        text.push_str(&p.text());
+                        text.push(' ');
                     }
-                    dentro.push(p);
+                    inside.push(p);
                 });
-                if let Some(p) = primero {
-                    let f = t.filas.len();
-                    let c = t.rejilla.len().max(t.filas.first().map_or(0, |x| x.celdas.len()));
-                    v.push(Entrada { tipo: TipoEntrada::Tabla, texto: format!("Tabla {tablas} ({f}×{c}): {}", corto(&texto)), sitio: Sitio { p, i: 0 }, orden: self.orden_de(p).unwrap_or(0) });
+                if let Some(p) = first {
+                    let f = t.rows.len();
+                    let c = t.grid.len().max(t.rows.first().map_or(0, |x| x.cells.len()));
+                    v.push(Entry { kind: EntryKind::Table, text: format!("Tabla {tables} ({f}×{c}): {}", short(&text)), position: TextPos { p, i: 0 }, order: self.order_of(p).unwrap_or(0) });
                 }
                 // What is inside the cells counts too.
-                for p in dentro {
-                    self.entradas(p, imagenes, &mut vistos, x, v);
+                for p in inside {
+                    self.entries(p, images, &mut seen, x, v);
                 }
             }
         }
     }
-    fn entradas(&self, p: &Parrafo, imagenes: &mut usize, vistos: &mut HashSet<String>, x: &Extra, v: &mut Vec<Entrada>) {
+    fn entries(&self, p: &Paragraph, images: &mut usize, seen: &mut HashSet<String>, x: &Extra, v: &mut Vec<Entry>) {
         if p.id == 0 {
             return;
         }
-        let orden = self.orden_de(p.id).unwrap_or(0);
-        let texto = p.texto();
-        if let Some(n) = p.prop.esquema {
-            if !texto.trim().is_empty() {
-                let marca = p.marca.as_ref().map(|m| format!("{} ", m.texto)).unwrap_or_default();
-                v.push(Entrada { tipo: TipoEntrada::Titulo(n), texto: corto(&format!("{marca}{texto}")), sitio: Sitio { p: p.id, i: 0 }, orden });
+        let order = self.order_of(p.id).unwrap_or(0);
+        let text = p.text();
+        if let Some(n) = p.prop.outline {
+            if !text.trim().is_empty() {
+                let mark = p.mark.as_ref().map(|m| format!("{} ", m.text)).unwrap_or_default();
+                v.push(Entry { kind: EntryKind::Title(n), text: short(&format!("{mark}{text}")), position: TextPos { p: p.id, i: 0 }, order });
             }
         }
         let mut i = 0u32;
-        for t in &p.trozos {
-            if let Cont::Objeto(o) = &t.cont {
-                if matches!(o.dibujo, Dibujo::Imagen { .. } | Dibujo::Grafico(_) | Dibujo::Caja { .. } | Dibujo::Grupo(_) | Dibujo::Figura { .. }) {
-                    *imagenes += 1;
-                    let que = match o.dibujo {
-                        Dibujo::Imagen { .. } => "Imagen",
-                        Dibujo::Grafico(_) => "Gráfico",
-                        Dibujo::Caja { .. } => "Cuadro",
-                        Dibujo::Figura { .. } => "Forma",
+        for t in &p.chunks {
+            if let RunContent::Object(o) = &t.content {
+                if matches!(o.drawing, Drawing::Image { .. } | Drawing::Chart(_) | Drawing::Rect { .. } | Drawing::Group(_) | Drawing::Figure { .. }) {
+                    *images += 1;
+                    let what = match o.drawing {
+                        Drawing::Image { .. } => "Imagen",
+                        Drawing::Chart(_) => "Gráfico",
+                        Drawing::Rect { .. } => "Cuadro",
+                        Drawing::Figure { .. } => "Forma",
                         _ => "Dibujo",
                     };
                     // The drawing comes from the sources of the paragraph, without searching the tree.
-                    let id = tramos(&p.fuentes).find(|(a, y)| *a == i && !y.texto && y.largo == 1).map(|x| x.1.id);
+                    let id = runs(&p.fonts).find(|(a, y)| *a == i && !y.text && y.len == 1).map(|x| x.1.id);
                     let alt = id.and_then(|i| x.alts.get(&i).cloned()).unwrap_or_default();
-                    let texto = if alt.is_empty() { format!("{que} {imagenes}") } else { format!("{que} {imagenes}: {}", corto(&alt)) };
-                    v.push(Entrada { tipo: TipoEntrada::Imagen, texto, sitio: Sitio { p: p.id, i }, orden });
+                    let text = if alt.is_empty() { format!("{what} {images}") } else { format!("{what} {images}: {}", short(&alt)) };
+                    v.push(Entry { kind: EntryKind::Image, text, position: TextPos { p: p.id, i }, order });
                 }
             }
-            if let Some(c) = &t.prop.comentario {
+            if let Some(c) = &t.prop.comment {
                 for k in c.split(' ') {
-                    if vistos.insert(k.to_string()) {
-                        if let Some(x) = k.parse::<usize>().ok().and_then(|k| self.doc.comentarios.get(k)) {
-                            let quien = if x.autor.is_empty() { String::new() } else { format!("{}: ", x.autor) };
-                            v.push(Entrada { tipo: TipoEntrada::Comentario, texto: corto(&format!("{quien}{}", x.texto)), sitio: Sitio { p: p.id, i }, orden });
+                    if seen.insert(k.to_string()) {
+                        if let Some(x) = k.parse::<usize>().ok().and_then(|k| self.doc.comments.get(k)) {
+                            let who = if x.author.is_empty() { String::new() } else { format!("{}: ", x.author) };
+                            v.push(Entry { kind: EntryKind::Comment, text: short(&format!("{who}{}", x.text)), position: TextPos { p: p.id, i }, order });
                         }
                     }
                 }
             }
-            i += t.cont.largo() as u32;
+            i += t.content.len() as u32;
         }
-        for n in x.marcas.get(&p.id).into_iter().flatten() {
-            v.push(Entrada { tipo: TipoEntrada::Marcador, texto: corto(n), sitio: Sitio { p: p.id, i: 0 }, orden });
+        for n in x.marks.get(&p.id).into_iter().flatten() {
+            v.push(Entry { kind: EntryKind::Bookmark, text: short(n), position: TextPos { p: p.id, i: 0 }, order });
         }
     }
 
     /// Moves a heading up (`d < 0`) or down with everything hanging from it, above or below
     /// the neighbouring chapter of the same level.
-    pub fn mover_capitulo(&mut self, sel: Seleccion, titulo: u32, d: i32) -> R<Seleccion> {
-        let cuerpo = self.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
-        let nivel = |id: u32| self.parrafo(id).and_then(|p| p.prop.esquema).filter(|_| self.parrafo(id).is_some_and(|p| !p.texto().trim().is_empty()));
+    pub fn move_chapter(&mut self, sel: Selection, title: u32, d: i32) -> R<Selection> {
+        let body = self.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
+        let level = |id: u32| self.paragraph(id).and_then(|p| p.prop.outline).filter(|_| self.paragraph(id).is_some_and(|p| !p.text().trim().is_empty()));
         // Level of each child of the body; what is not a heading, none.
-        let niveles: Vec<Option<u8>> = cuerpo.hijos.iter().map(|h| if let Hijo::E(x) = h { if x.es("p") { nivel(x.id) } else { None } } else { None }).collect();
-        let fin_cuerpo = cuerpo.hijos.iter().rposition(|h| matches!(h, Hijo::E(x) if x.es("sectPr"))).unwrap_or(cuerpo.hijos.len());
-        let k = cuerpo.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.id == titulo)).ok_or("solo se mueven los títulos del cuerpo")?;
-        let n = niveles[k].ok_or("eso no es un título")?;
-        let fin = |desde: usize| (desde + 1..fin_cuerpo).find(|j| niveles[*j].is_some_and(|m| m <= n)).unwrap_or(fin_cuerpo);
-        let (a, b) = (k, fin(k));
+        let levels: Vec<Option<u8>> = body.children.iter().map(|h| if let Child::E(x) = h { if x.is("p") { level(x.id) } else { None } } else { None }).collect();
+        let body_end = body.children.iter().rposition(|h| matches!(h, Child::E(x) if x.is("sectPr"))).unwrap_or(body.children.len());
+        let k = body.children.iter().position(|h| matches!(h, Child::E(x) if x.id == title)).ok_or("solo se mueven los títulos del cuerpo")?;
+        let n = levels[k].ok_or("eso no es un título")?;
+        let end = |from: usize| (from + 1..body_end).find(|j| levels[*j].is_some_and(|m| m <= n)).unwrap_or(body_end);
+        let (a, b) = (k, end(k));
         let (x, y, z) = if d < 0 {
             // The previous one of the same level, without crossing into one of a higher level.
-            let ant = (0..a).rev().find(|j| niveles[*j].is_some_and(|m| m <= n)).filter(|j| niveles[*j] == Some(n)).ok_or("no hay otro capítulo encima")?;
+            let ant = (0..a).rev().find(|j| levels[*j].is_some_and(|m| m <= n)).filter(|j| levels[*j] == Some(n)).ok_or("no hay otro capítulo encima")?;
             (ant, a, b)
         } else {
-            if b >= fin_cuerpo || niveles[b] != Some(n) {
+            if b >= body_end || levels[b] != Some(n) {
                 return Err("no hay otro capítulo debajo".into());
             }
-            (a, b, fin(b))
+            (a, b, end(b))
         };
         // A section change inside would also move the paper.
-        let corta = cuerpo.hijos[x..z].iter().any(|h| matches!(h, Hijo::E(e) if e.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some())));
-        if corta {
+        let short = body.children[x..z].iter().any(|h| matches!(h, Child::E(e) if e.child("pPr").is_some_and(|q| q.child("sectPr").is_some())));
+        if short {
             return Err("el capítulo cruza un cambio de sección".into());
         }
-        let id = cuerpo.id;
-        let mut v: Vec<Hijo> = cuerpo.hijos[y..z].to_vec();
-        v.extend(cuerpo.hijos[x..y].iter().cloned());
-        self.paso(sel, false, |e| {
-            e.sust(id, x, z - x, v);
+        let id = body.id;
+        let mut v: Vec<Child> = body.children[y..z].to_vec();
+        v.extend(body.children[x..y].iter().cloned());
+        self.step(sel, false, |e| {
+            e.subst(id, x, z - x, v);
             Ok(sel)
         })
     }

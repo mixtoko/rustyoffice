@@ -1,9 +1,9 @@
 use super::*;
 
 fn four() -> Editor {
-    let mut e = Editor::en_blanco();
+    let mut e = Editor::blank();
     for k in 0..3 {
-        e.nueva_diapositiva(Some(k), 1).unwrap();
+        e.new_slide(Some(k), 1).unwrap();
     }
     e
 }
@@ -16,15 +16,15 @@ fn settings_and_custom_shows_are_saved_and_read_back() {
     e.set_show_settings(&s).unwrap();
     assert_eq!(e.show_settings(), s);
     let b = e.bytes().unwrap();
-    let mut f = Editor::nuevo(b).unwrap();
+    let mut f = Editor::new(b).unwrap();
     assert_eq!(f.show_settings(), s);
     // Starting from a slide.
     let s2 = ShowSettings { range: ShowRange::From(2), ..s.clone() };
     f.set_show_settings(&s2).unwrap();
-    let mut g = Editor::nuevo(f.bytes().unwrap()).unwrap();
+    let mut g = Editor::new(f.bytes().unwrap()).unwrap();
     assert_eq!(g.show_settings(), s2);
     // Undo goes back to what the file had.
-    f.deshacer(false);
+    f.undo(false);
     assert_eq!(f.show_settings(), s);
 }
 
@@ -33,13 +33,13 @@ fn slides_moved_or_deleted_keep_the_lists_right() {
     let mut e = four();
     let s = ShowSettings { custom: vec![CustomShow { name: "Dos".into(), slides: vec![1, 3] }], ..Default::default() };
     e.set_show_settings(&s).unwrap();
-    let mut e = Editor::nuevo(e.bytes().unwrap()).unwrap();
+    let mut e = Editor::new(e.bytes().unwrap()).unwrap();
     // Without touching the settings: a deleted slide leaves the list, also in the file.
-    e.borrar_diapositiva(1).unwrap();
+    e.delete_slide(1).unwrap();
     assert_eq!(e.show_settings().custom[0].slides, vec![2]);
-    let mut f = Editor::nuevo(e.bytes().unwrap()).unwrap();
+    let mut f = Editor::new(e.bytes().unwrap()).unwrap();
     assert_eq!(f.show_settings().custom[0].slides, vec![2]);
-    f.mover_diapositiva(2, 0).unwrap();
+    f.move_slide(2, 0).unwrap();
     assert_eq!(f.show_settings().custom[0].slides, vec![0]);
 }
 
