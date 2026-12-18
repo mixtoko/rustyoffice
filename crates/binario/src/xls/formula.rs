@@ -1,11 +1,11 @@
-//! Fórmulas de BIFF: de sus fichas (Ptg, en notación polaca inversa) al texto de Excel.
+//! BIFF formulas: from their tokens (Ptg, in reverse Polish notation) to Excel's text.
 use super::funciones::FUNCIONES;
 use super::Libro;
 use crate::escribir::{col as letras, num};
 use crate::lectura::{cp1252, L};
 use std::fmt::Write as _;
 
-/// Fichas como mucho por fórmula: más es un archivo roto.
+/// Maximum tokens per formula: more means a broken file.
 const MAX_FICHAS: usize = 20_000;
 
 pub fn error(c: u8) -> &'static str {
@@ -20,8 +20,8 @@ pub fn error(c: u8) -> &'static str {
     }
 }
 
-/// Texto de la fórmula, o `None` si usa algo que no se sabe traducir (se queda el valor).
-/// `base` es la celda donde está, para las referencias relativas de las fórmulas compartidas.
+/// Text of the formula, or `None` if it uses something we cannot translate (the value stays).
+/// `base` is the cell it is in, for the relative references of shared formulas.
 pub fn traducir(l: &Libro, rgce: &[u8], extra: &[u8], base: (u16, u16), _nombre: bool) -> Option<String> {
     let b8 = l.biff8;
     let mut r = L::new(rgce);
@@ -101,7 +101,7 @@ pub fn traducir(l: &Libro, rgce: &[u8], extra: &[u8], base: (u16, u16), _nombre:
                 let c = (r.u8()? & 0x7F) as usize;
                 let f = (r.u16()? & 0x7FFF) as usize;
                 if f == 255 {
-                    // Función de complemento o nueva: el primer argumento es su nombre.
+                    // Add-in or new function: the first argument is its name.
                     if c == 0 || p.len() < c {
                         return None;
                     }
@@ -134,7 +134,7 @@ pub fn traducir(l: &Libro, rgce: &[u8], extra: &[u8], base: (u16, u16), _nombre:
             0x26..=0x28 => {
                 r.salta(6)?;
                 if k == 0x26 {
-                    // Su lista de rangos va en los datos extra: se salta para no descuadrar.
+                    // Its list of ranges goes in the extra data: it is skipped so nothing gets misaligned.
                     let c = x.u16()? as usize;
                     x.salta(c * if b8 { 8 } else { 6 })?;
                 }
@@ -210,7 +210,7 @@ fn comillas(s: &str) -> String {
     format!("\"{}\"", s.replace('"', "\"\""))
 }
 
-/// Fila, columna y si son relativas. En las fórmulas compartidas (`n`) lo relativo es un desfase.
+/// Row, column and whether they are relative. In shared formulas (`n`) relative means an offset.
 fn celda(r: &mut L, b8: bool, n: bool, base: (u16, u16)) -> Option<(u16, u16, bool, bool)> {
     let (f, c, rf, rc) = if b8 {
         let f = r.u16()?;
@@ -235,12 +235,12 @@ fn celda(r: &mut L, b8: bool, n: bool, base: (u16, u16)) -> Option<(u16, u16, bo
     Some((f, c, rf, rc))
 }
 
-/// Primera fila, última, primera columna, última y si cada extremo es relativo.
+/// First row, last, first column, last and whether each end is relative.
 type Area = (u16, u16, u16, u16, [bool; 4]);
 
 fn area(r: &mut L, b8: bool, n: bool, base: (u16, u16)) -> Option<Area> {
     if b8 {
-        // Filas primero y columnas después: cada extremo se lee como una celda.
+        // Rows first and columns after: each end is read as a cell.
         let b = r.bytes(8)?;
         let (f1, c1, rf1, rc1) = celda(&mut L::new(&[b[0], b[1], b[4], b[5]]), true, n, base)?;
         let (f2, c2, rf2, rc2) = celda(&mut L::new(&[b[2], b[3], b[6], b[7]]), true, n, base)?;
@@ -269,7 +269,7 @@ fn area_txt(a: &Area, b8: bool) -> String {
     let ultima = if b8 { 0xFFFF } else { 0x3FFF };
     let mut o = String::new();
     if f1 == 0 && f2 == ultima {
-        // Columnas enteras: en XLSX caben más filas, así que se escribe `A:B`.
+        // Whole columns: XLSX holds more rows, so `A:B` is written.
         for (c, rel) in [(c1, r[1]), (c2, r[3])] {
             if !rel {
                 o.push('$');
@@ -291,7 +291,7 @@ fn area_txt(a: &Area, b8: bool) -> String {
     o
 }
 
-/// Prefijo de hoja de una referencia 3D (`Hoja1` o `'Hoja 1:Hoja 3'`).
+/// Sheet prefix of a 3D reference (`Hoja1` or `'Hoja 1:Hoja 3'`).
 fn hojas(l: &Libro, r: &mut L) -> Option<String> {
     let (a, b) = if l.biff8 {
         let ixti = r.u16()? as usize;
@@ -323,7 +323,7 @@ fn hojas(l: &Libro, r: &mut L) -> Option<String> {
     Some(if t.split(':').all(simple) { t } else { format!("'{}'", t.replace('\'', "''")) })
 }
 
-/// `A1`, `XFD3` o `R1C1`: un nombre así sin comillas se leería como referencia.
+/// `A1`, `XFD3` or `R1C1`: a name like that without quotes would be read as a reference.
 fn parece_celda(s: &str) -> bool {
     let u = s.to_ascii_uppercase();
     let l = u.trim_end_matches(|c: char| c.is_ascii_digit());
@@ -334,7 +334,7 @@ fn parece_celda(s: &str) -> bool {
     letras_ok || rc
 }
 
-/// Constante matricial (`{1,2;3,4}`) de los datos extra de la fórmula.
+/// Array constant (`{1,2;3,4}`) from the formula's extra data.
 fn matriz(l: &Libro, x: &mut L) -> Option<String> {
     let c = x.u8()? as usize + 1;
     let f = x.u16()? as usize + 1;
@@ -378,7 +378,7 @@ fn matriz(l: &Libro, x: &mut L) -> Option<String> {
     Some(o)
 }
 
-/// Rango `[fila1, fila2, col1, col2]` de un texto como `Hoja1!$A$1:$C$9`.
+/// Range `[fila1, fila2, col1, col2]` from a text such as `Hoja1!$A$1:$C$9`.
 pub fn rango_de(s: &str) -> Option<[u16; 4]> {
     let s = s.rsplit('!').next()?.replace('$', "");
     let (a, b) = s.split_once(':').unwrap_or((&s, &s));
@@ -417,16 +417,16 @@ mod pruebas {
         f.extend([0x1E, 2, 0, 0x05]);
         f.extend([0x17, 1, 0, b'a', 0x03]);
         assert_eq!(traducir(&l, &f, &[], (0, 0), false).unwrap(), "SUM(A1:B2)*2+\"a\"");
-        // ='Mi hoja'!$C$3 con referencia 3D.
+        // ='Mi hoja'!$C$3 with a 3D reference.
         let f = [0x3A, 0, 0, 2, 0, 2, 0];
         assert_eq!(traducir(&l, &f, &[], (0, 0), false).unwrap(), "'Mi hoja'!$C$3");
-        // Rango 3D de varias hojas y columnas enteras.
+        // 3D range over several sheets and whole columns.
         let f = [0x3B, 1, 0, 0, 0, 0xFF, 0xFF, 0, 0xC0, 1, 0xC0];
         assert_eq!(traducir(&l, &f, &[], (0, 0), false).unwrap(), "'Hoja1:Mi hoja'!A:B");
-        // Referencia relativa en fórmula compartida: una fila arriba desde C5.
+        // Relative reference in a shared formula: one row up from C5.
         let f = [0x2C, 0xFF, 0xFF, 0, 0xC0];
         assert_eq!(traducir(&l, &f, &[], (4, 2), false).unwrap(), "C4");
-        // Fichas rotas: None, nunca pánico.
+        // Broken tokens: None, never a panic.
         for k in 0..f.len() {
             let _ = traducir(&l, &f[..k], &[], (0, 0), false);
         }

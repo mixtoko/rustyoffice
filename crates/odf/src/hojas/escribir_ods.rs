@@ -1,7 +1,7 @@
-//! XLSX a ODS.
+//! XLSX to ODS.
 //!
-//! Cada hoja se lee en flujo; lo que va detrás de `sheetData` (celdas combinadas, enlaces, formato
-//! condicional, validaciones…) se lee antes como árbol pequeño, porque en ODF va dentro de las celdas.
+//! Each sheet is read as a stream; what comes after `sheetData` (merged cells, links, conditional
+//! formatting, validations…) is read first as a small tree, because in ODF it goes inside the cells.
 use super::numeros::Clase;
 use super::{civil, col_letras, corto, esc, escapado, formulas, numeros, push_num};
 use crate::{Convertido, Resultado};
@@ -43,7 +43,7 @@ struct Fuente {
     posicion: Option<&'static str>,
 }
 
-/// Lo que hace falta de cada `xf`.
+/// What is needed from each `xf`.
 #[derive(Default, Clone)]
 struct Xf {
     formato: u32,
@@ -67,12 +67,12 @@ struct Xlsx {
     bordes: Vec<Nodo>,
     xfs: Vec<Xf>,
     dxfs: Vec<Nodo>,
-    /// Estilos de celda ya escritos: índice de `xf` → si se usó.
+    /// Cell styles already written: `xf` index → whether it was used.
     usados: Vec<bool>,
-    /// Clase y formato de cada `xf`, calculados al usarlo.
+    /// Kind and format of each `xf`, computed when it is used.
     clases: Vec<Option<(Clase, Option<Formato>, String)>>,
     textos: Vec<String>,
-    /// Textos con formato: índice → tramos (texto, estilo de texto).
+    /// Rich texts: index → runs (text, text style).
     ricos: HashMap<u32, Vec<(String, Option<String>)>>,
     estilos_texto: HashMap<String, String>,
     auto: String,
@@ -118,7 +118,7 @@ fn cm(pt: f64) -> String {
     format!("{}cm", corto(pt / 72. * 2.54))
 }
 
-/// Texto de una celda en párrafos de ODF, con espacios seguidos y tabuladores.
+/// Text of a cell as ODF paragraphs, with consecutive spaces and tabs.
 fn parrafos(o: &mut String, t: &str, enlace: Option<&str>) {
     for linea in t.split('\n') {
         o.push_str("<text:p>");
@@ -170,7 +170,7 @@ fn texto_odf(o: &mut String, t: &str) {
     vaciar(o, &mut espacios);
 }
 
-/// Hoja de ODF entre comillas si hace falta, para direcciones como `Hoja.A1`.
+/// ODF sheet name quoted if needed, for addresses such as `Hoja.A1`.
 fn hoja_dir(h: &str) -> String {
     if h.chars().all(|c| c.is_alphanumeric() || c == '_') && !h.starts_with(|c: char| c.is_ascii_digit()) {
         h.into()
@@ -205,7 +205,7 @@ fn rango(s: &str) -> Option<(u32, u32, u32, u32)> {
         }
     };
     let (a, b) = (p(a)?, p(b)?);
-    // Columnas o filas enteras.
+    // Whole columns or rows.
     let f0 = if a.0 == u32::MAX { 0 } else { a.0 };
     let f1 = if b.0 == u32::MAX { MAX_FILAS - 1 } else { b.0 };
     let c0 = if a.1 == u32::MAX { 0 } else { a.1 };
@@ -213,7 +213,7 @@ fn rango(s: &str) -> Option<(u32, u32, u32, u32)> {
     Some((f0.min(f1), c0.min(c1), f0.max(f1), c0.max(c1)))
 }
 
-/// Columna de una referencia `A1` sin crear cadenas (es el atributo `r` de cada celda).
+/// Column of an `A1` reference without building strings (it is the `r` attribute of each cell).
 fn col_de_ref(b: &[u8]) -> Option<u32> {
     let mut c = 0u32;
     let mut n = 0;
@@ -232,17 +232,17 @@ fn col_de_ref(b: &[u8]) -> Option<u32> {
     (n > 0 && c <= MAX_COLS).then(|| c - 1)
 }
 
-/// Posición de una referencia `A1` (sin `$`).
+/// Position of an `A1` reference (without `$`).
 fn pos(s: &str) -> Option<(u32, u32)> {
     let r = rango(s)?;
     Some((r.0, r.1))
 }
 
-/// Decoraciones de una hoja que en ODF van en las celdas.
+/// Decorations of a sheet that in ODF go inside the cells.
 #[derive(Default)]
 struct Deco {
     combinadas: Vec<(u32, u32, u32, u32)>,
-    /// (rango, nombre de la validación)
+    /// (range, validation name)
     validaciones: Vec<((u32, u32, u32, u32), String)>,
     comentarios: BTreeMap<(u32, u32), (String, String)>,
     enlaces: HashMap<(u32, u32), String>,
@@ -251,30 +251,30 @@ struct Deco {
     saltos: (std::collections::BTreeSet<u32>, std::collections::BTreeSet<u32>),
 }
 
-/// Estado mientras se escribe una hoja.
+/// State while a sheet is being written.
 struct Escritura<'a> {
     d: &'a Deco,
-    /// Combinadas y validaciones activas en la fila actual (índices).
+    /// Merged ranges and validations active in the current row (indices).
     comb: Vec<usize>,
     vals: Vec<usize>,
     sig_comb: usize,
     sig_val: usize,
     orden_comb: Vec<usize>,
     orden_val: Vec<usize>,
-    /// Estilo de fila (formato propio) para los huecos.
+    /// Row style (custom format) for the gaps.
     estilo_fila: Option<usize>,
     titulos_abiertos: bool,
     filtro: Option<(u32, u32)>,
-    /// Columnas con estilo propio: (inicio, fin excluido).
+    /// Columns with their own style: (start, end excluded).
     cols_estilo: Vec<(u32, u32)>,
 }
 
-/// Una celda leída del XML de Excel.
+/// A cell read from Excel's XML.
 #[derive(Default)]
 struct C {
     col: u32,
     s: usize,
-    /// Tipo: `s` compartido, `i` en línea, `r` resultado de texto, `b`, `e`, `d` o `n` número.
+    /// Type: `s` shared, `i` inline, `r` text result, `b`, `e`, `d` or `n` number.
     t: u8,
     v: String,
     f: Option<String>,
@@ -339,7 +339,7 @@ impl Xlsx {
         self.hojas = hojas.iter().map(|h| h.0.clone()).collect();
         let activa = w.ruta(&["bookViews", "workbookView"]).and_then(|v| v.num::<usize>("activeTab")).unwrap_or(0);
         self.activa = self.hojas.get(activa).cloned().unwrap_or_else(|| self.hojas[0].clone());
-        // Nombres: zonas de impresión y títulos por hoja, el resto a `named-expressions`.
+        // Names: print ranges and print titles per sheet, the rest to `named-expressions`.
         let mut zonas: HashMap<usize, String> = HashMap::new();
         let mut titulos: HashMap<usize, String> = HashMap::new();
         let mut locales: HashMap<usize, String> = HashMap::new();
@@ -517,7 +517,7 @@ impl Xlsx {
         }
     }
 
-    /// Texto de un `si` o `is`, y sus tramos con formato si los tiene.
+    /// Text of an `si` or `is`, and its formatted runs if it has any.
     fn si(&mut self, n: &Nodo) -> (String, Option<Vec<(String, Option<String>)>>) {
         let mut t = String::new();
         let mut tramos = vec![];
@@ -557,7 +557,7 @@ impl Xlsx {
         Some(nombre)
     }
 
-    /// Código de formato de un `xf`.
+    /// Format code of an `xf`.
     fn codigo(&self, id: u32) -> Option<String> {
         self.formatos.get(&id).cloned().or_else(|| ooxml::formato::integrado(id).map(String::from)).filter(|c| !c.eq_ignore_ascii_case("general"))
     }
@@ -581,8 +581,7 @@ impl Xlsx {
         }
     }
 
-    /// Nombre del estilo automático de una celda; `None` para el 0 (es el «Default»).
-    /// Estilo automático de una celda (`ce{s}`); `None` para el 0, que es el «Default».
+    /// Automatic style of a cell (`ce{s}`); `None` for style 0, which is the "Default".
     fn estilo_celda(&mut self, s: usize) -> Option<usize> {
         if s == 0 || s >= self.xfs.len() {
             return None;
@@ -591,7 +590,7 @@ impl Xlsx {
         Some(s)
     }
 
-    /// Propiedades de celda de un `xf` (o de un `dxf`), en XML de ODF.
+    /// Cell properties of an `xf` (or of a `dxf`), as ODF XML.
     fn props_celda(&self, relleno: Option<Color>, borde: Option<&Nodo>, alin: Option<&Nodo>, prot: Option<&Nodo>) -> (String, String) {
         let mut c = String::new();
         if let Some(col) = relleno {
@@ -688,7 +687,7 @@ impl Xlsx {
         (c, p)
     }
 
-    /// Estilo de datos para un código de Excel; devuelve su nombre.
+    /// Data style for an Excel code; returns its name.
     fn estilo_datos(&mut self, id: u32) -> Option<String> {
         if let Some(n) = self.datos_escritos.get(&id) {
             return Some(n.clone());
@@ -771,7 +770,7 @@ impl Xlsx {
 
     #[allow(clippy::too_many_arguments)]
     fn hoja(&mut self, q: &mut Paquete, indice: usize, nombre: &str, oculta: bool, b: &[u8], rels: &ooxml::Relaciones, zona: Option<&String>, titulos: Option<&String>, locales: &str) -> Result<(), ooxml::Error> {
-        // `sheetData` aparte; el resto, como árbol.
+        // `sheetData` separately; the rest, as a tree.
         let (ini, fin) = buscar_datos(b);
         let mut resto = Vec::with_capacity(b.len() - (fin - ini));
         resto.extend_from_slice(&b[..ini]);
@@ -796,7 +795,7 @@ impl Xlsx {
             };
             d.enlaces.insert(p, destino);
         }
-        // Comentarios.
+        // Comments.
         for r in rels.values().filter(|r| r.tipo == "comments") {
             let Ok(n) = q.xml(&r.destino) else { continue };
             let autores: Vec<String> = n.hijo("authors").iter().flat_map(|a| a.todos("author")).map(|a| a.texto.clone()).collect();
@@ -821,7 +820,7 @@ impl Xlsx {
         if rels.values().any(|r| r.tipo == "table") {
             self.aviso("Las tablas de Excel se guardan como rangos normales.");
         }
-        // Validaciones (también las de `extLst`, que Excel usa para listas de otra hoja).
+        // Validations (including those in `extLst`, which Excel uses for lists from another sheet).
         let mut vals: Vec<(Nodo, String, Option<String>, Option<String>)> = vec![];
         for v in w.hijo("dataValidations").iter().flat_map(|x| x.todos("dataValidation")) {
             let f1 = v.hijo("formula1").map(|f| f.texto.clone());
@@ -869,7 +868,7 @@ impl Xlsx {
             self.bases.push_str(&base_datos(indice, nombre, *r, a));
         }
 
-        // Cabecera de la tabla: estilo, zona de impresión, columnas.
+        // Table header: style, print range, columns.
         let pr = w.hijo("sheetPr");
         let color = pr.and_then(|p| p.hijo("tabColor")).and_then(|c| self.color(c));
         let vista = w.ruta(&["sheetViews", "sheetView"]);
@@ -908,7 +907,7 @@ impl Xlsx {
         if let Some(p) = proteccion {
             t.push_str(&super::proteccion::permisos_odf(p));
         }
-        // Imágenes.
+        // Images.
         let formato = w.hijo("sheetFormatPr");
         let alto_def = formato.and_then(|f| f.num::<f64>("defaultRowHeight")).filter(|h| *h > 0. && *h < 410.).unwrap_or(15.);
         let ancho_def = formato
@@ -934,7 +933,7 @@ impl Xlsx {
                 t.push_str(&format!("<table:shapes>{shapes}</table:shapes>"));
             }
         }
-        // Columnas, con la cabecera de columnas si es zona de títulos.
+        // Columns, with the column header if it is a print-titles range.
         let mut col = 0;
         let def = ancho_def;
         let titulos_c = titulos.and_then(|t| t.split(',').filter_map(rango).find(|r| r.0 == 0 && r.2 == MAX_FILAS - 1).map(|r| (r.1, r.3)));
@@ -952,7 +951,7 @@ impl Xlsx {
         if col < MAX_COLS {
             piezas.push((col, MAX_COLS, def, false, 0));
         }
-        // Partir por la zona de títulos y por los saltos de página.
+        // Split at the print-titles range and at the page breaks.
         let mut puntos: Vec<u32> = titulos_c.map(|(a, z)| vec![a, z + 1]).unwrap_or_default();
         puntos.extend(d.saltos.1.iter().flat_map(|k| [*k, k + 1]));
         if !puntos.is_empty() {
@@ -986,7 +985,7 @@ impl Xlsx {
                 t.push_str("</table:table-header-columns>");
             }
         }
-        // Filas.
+        // Rows.
         let mut orden_comb: Vec<usize> = (0..d.combinadas.len()).collect();
         orden_comb.sort_by_key(|i| d.combinadas[*i].0);
         let mut orden_val: Vec<usize> = (0..d.validaciones.len()).collect();
@@ -1012,7 +1011,7 @@ impl Xlsx {
         if !datos.is_empty() {
             self.filas(datos, &mut t, &mut e, &mut siguiente, alto_def, &cols_estilo)?;
         }
-        // Lo que queda de combinadas, validaciones y comentarios tras la última fila.
+        // What is left of merged ranges, validations and comments after the last row.
         let fin_deco = d
             .combinadas
             .iter()
@@ -1098,7 +1097,7 @@ impl Xlsx {
 
     fn filas(&mut self, datos: &[u8], t: &mut String, e: &mut Escritura, siguiente: &mut u32, alto_def: f64, cols_estilo: &[(u32, u32, usize)]) -> Result<(), ooxml::Error> {
         let mut l = Lector::nuevo(datos)?;
-        // Fórmulas compartidas: índice → (fila, columna, texto).
+        // Shared formulas: index → (row, column, text).
         let mut compartidas: HashMap<u32, (u32, u32, String)> = HashMap::new();
         let mut celdas: Vec<C> = vec![];
         let mut fila_auto = 0u32;
@@ -1107,7 +1106,7 @@ impl Xlsx {
                 Ev::Abre if l.nombre() == b"row" => {
                     let f = l.atr_num::<u32>("r").filter(|r| *r >= 1 && *r <= MAX_FILAS).map_or(fila_auto, |r| r - 1);
                     if f < *siguiente {
-                        // Filas desordenadas o repetidas: se salta.
+                        // Unordered or repeated rows: skipped.
                         ooxml_saltar(&mut l)?;
                         continue;
                     }
@@ -1214,7 +1213,7 @@ impl Xlsx {
         Ok(())
     }
 
-    /// Avanza las combinadas y validaciones activas hasta la fila `f`.
+    /// Advances the active merged ranges and validations up to row `f`.
     fn activar(e: &mut Escritura, f: u32) {
         let d = e.d;
         while e.sig_comb < e.orden_comb.len() && d.combinadas[e.orden_comb[e.sig_comb]].0 <= f {
@@ -1229,14 +1228,14 @@ impl Xlsx {
         e.vals.retain(|i| d.validaciones[*i].0 .2 >= f);
     }
 
-    /// Filas sin celdas de `desde` a `hasta` (excluida), en bloques repetidos cuando se puede.
+    /// Rows without cells from `desde` to `hasta` (excluded), in repeated blocks when possible.
     fn huecos(&mut self, t: &mut String, e: &mut Escritura, desde: u32, hasta: u32, cols_estilo: &[(u32, u32, usize)]) {
         let _ = cols_estilo;
         let mut f = desde;
         while f < hasta {
             Self::activar(e, f);
             let d = e.d;
-            // Hasta dónde todo sigue igual.
+            // How far everything stays the same.
             let mut fin = hasta;
             if let Some(i) = e.orden_comb.get(e.sig_comb) {
                 fin = fin.min(d.combinadas[*i].0);
@@ -1307,7 +1306,7 @@ impl Xlsx {
                 k += 1;
                 continue;
             }
-            // Hueco hasta la siguiente celda o el siguiente cambio de decoración.
+            // Gap up to the next cell or the next change of decoration.
             let mut fin = sig_celda;
             let mut corte = |a: u32, b: u32| {
                 if a > col {
@@ -1359,7 +1358,7 @@ impl Xlsx {
         self.celda_rep(t, e, f, c, 1);
     }
 
-    /// Escribe una celda (o `n` vacías iguales) con lo que le toque: combinación, validación, comentario.
+    /// Writes a cell (or `n` identical empty ones) with whatever applies: merge, validation, comment.
     fn celda_rep(&mut self, t: &mut String, e: &mut Escritura, f: u32, c: &C, n: u32) {
         let d = e.d;
         let col = c.col;
@@ -1368,7 +1367,7 @@ impl Xlsx {
         t.push_str(if cubierta { "<table:covered-table-cell" } else { "<table:table-cell" });
         let vacia = c.v.is_empty() && c.f.is_none() && c.rico.is_none();
         let estilo = if vacia && c.s == 0 { e.estilo_fila } else { self.estilo_celda(c.s) };
-        // Una celda de Excel con el estilo 0 no hereda el de su columna, como haría en ODF.
+        // An Excel cell with style 0 does not inherit its column's style, as it would in ODF.
         let estilo = estilo.or_else(|| (!vacia && e.cols_estilo.iter().any(|x| col >= x.0 && col < x.1)).then_some(0));
         match estilo {
             Some(0) => t.push_str(" table:style-name=\"Default\""),
@@ -1395,7 +1394,7 @@ impl Xlsx {
             t.push_str("/>");
             return;
         }
-        // Fórmula.
+        // Formula.
         if let Some(fx) = &c.f {
             let r = if let Some(resto) = fx.strip_prefix('\u{0}') {
                 let mut p = resto.splitn(3, '\u{0}');
@@ -1417,7 +1416,7 @@ impl Xlsx {
                 Err(m) => self.aviso(&format!("Hay fórmulas que no se pueden guardar en ODS ({m}): se guarda su valor.")),
             }
         }
-        // Valor. Los números van sin `text:p`: es opcional y LibreOffice lo vuelve a formatear.
+        // Value. Numbers go without `text:p`: it is optional and LibreOffice formats it again.
         let enlace = d.enlaces.get(&(f, col)).map(|s| s.as_str());
         let mut texto: Option<std::borrow::Cow<str>> = None;
         let mut rico: Option<Vec<(String, Option<String>)>> = None;
@@ -1452,7 +1451,7 @@ impl Xlsx {
             b'e' => {
                 let v = c.v.trim().to_string();
                 if c.f.is_none() {
-                    // Un error escrito a mano: en ODF solo puede ser una fórmula.
+                    // An error typed by hand: in ODF it can only be a formula.
                     t.push_str(" table:formula=\"");
                     esc(t, &format!("of:={}", if v == "#N/A" { "NA()".into() } else { v.clone() }));
                     t.push('"');
@@ -1518,7 +1517,7 @@ impl Xlsx {
         }
         match (rico, texto) {
             (Some(r), _) => {
-                // Tramos con formato: un párrafo por línea.
+                // Rich text runs: one paragraph per line.
                 t.push_str("<text:p>");
                 for (x, s) in r {
                     let partes: Vec<&str> = x.split('\n').collect();
@@ -1757,7 +1756,7 @@ impl Xlsx {
         o
     }
 
-    /// Imágenes de un dibujo de Excel como marcos de ODF con posición absoluta.
+    /// Images of an Excel drawing as ODF frames with absolute position.
     fn dibujo(&mut self, q: &mut Paquete, ruta: &str, cols: &[(u32, u32, f64, bool, usize)], ancho_def: f64, alto_def: f64) -> String {
         let Ok(n) = q.xml(ruta) else { return String::new() };
         let rels = q.relaciones(ruta);
@@ -1838,7 +1837,7 @@ impl Xlsx {
         o
     }
 
-    /// Diseño de página de una hoja: crea (o reutiliza) su página maestra y devuelve su nombre.
+    /// Page setup of a sheet: creates (or reuses) its master page and returns its name.
     fn pagina(&mut self, w: &Nodo, hoja: &str) -> String {
         let _ = hoja;
         let m = w.hijo("pageMargins");
@@ -1897,7 +1896,7 @@ impl Xlsx {
         let hf = w.hijo("headerFooter");
         let texto = |k: &str| hf.and_then(|h| h.hijo(k)).map(|x| x.texto.clone()).unwrap_or_default();
         let (tc, tp) = (texto("oddHeader"), texto("oddFooter"));
-        // Alto de la cabecera: lo que va del margen de la cabecera al del cuerpo.
+        // Header height: the distance from the header margin to the body margin.
         let alto_cab = (arr - cab).max(0.);
         let alto_pie = (aba - pie).max(0.);
         let estilo_hf = |alto: f64, arriba: bool| {
@@ -1959,7 +1958,7 @@ impl Xlsx {
             if self.nombres.is_empty() { String::new() } else { format!("<table:named-expressions>{}</table:named-expressions>", self.nombres) },
             if self.bases.is_empty() { String::new() } else { format!("<table:database-ranges>{}</table:database-ranges>", self.bases) }
         );
-        // Estilos: el «Default» lleva la letra del estilo 0 de Excel.
+        // Styles: the "Default" one carries the font of Excel's style 0.
         let x0 = self.xfs.first().cloned().unwrap_or_default();
         let f0 = self.fuentes.get(x0.fuente).cloned().unwrap_or(fuente0);
         let texto0 = Self::texto_props(&f0, None);
@@ -1982,7 +1981,7 @@ impl Xlsx {
             auto_est.push_str("<style:page-layout style:name=\"Mpm1\"/>");
             maestras.push_str("<style:master-page style:name=\"Default\" style:page-layout-name=\"Mpm1\"><style:header style:display=\"false\"/><style:footer style:display=\"false\"/></style:master-page>");
         }
-        // Estilos de formato condicional.
+        // Conditional formatting styles.
         let base = Some(&f0);
         for i in std::mem::take(&mut self.dxf_usados) {
             let d = self.dxfs[i].clone();
@@ -2009,7 +2008,7 @@ impl Xlsx {
             }
             if let Some(f) = f {
                 let mut t = String::new();
-                // En un formato condicional solo cuenta lo que cambia.
+                // In a conditional format only what changes counts.
                 if f.negrita {
                     t.push_str(" fo:font-weight=\"bold\"");
                 }
@@ -2063,7 +2062,7 @@ impl Xlsx {
         let mal = |e: &dyn std::fmt::Display| format!("No se pudo crear el ODS: {e}");
         let guardado = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
         let comprimido = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(1));
-        // `mimetype` primero y sin comprimir, como pide la norma.
+        // `mimetype` first and uncompressed, as the standard requires.
         z.start_file("mimetype", guardado).map_err(|e| mal(&e))?;
         z.write_all(b"application/vnd.oasis.opendocument.spreadsheet").map_err(|e| mal(&e))?;
         z.start_file("content.xml", comprimido).map_err(|e| mal(&e))?;
@@ -2096,11 +2095,11 @@ fn ooxml_saltar(l: &mut Lector<&[u8]>) -> Result<(), ooxml::Error> {
     Ok(())
 }
 
-/// Posición del elemento `sheetData` en el XML de una hoja: (inicio de su etiqueta, fin de su cierre).
+/// Position of the `sheetData` element in a sheet's XML: (start of its tag, end of its closing tag).
 fn buscar_datos(b: &[u8]) -> (usize, usize) {
     let mut desde = 0;
     while let Some(i) = memchr::memmem::find(&b[desde..], b"sheetData").map(|i| i + desde) {
-        // Hacia atrás hasta el `<` (con un prefijo de espacio de nombres opcional).
+        // Backwards up to the `<` (with an optional namespace prefix).
         let mut a = i;
         while a > 0 && (b[a - 1].is_ascii_alphanumeric() || b[a - 1] == b':' || b[a - 1] == b'_') {
             a -= 1;
@@ -2234,7 +2233,7 @@ fn base_datos(i: usize, hoja: &str, r: (u32, u32, u32, u32), a: &Nodo) -> String
     o
 }
 
-/// Cabecera o pie de Excel (`&L…&C…&R…`) a regiones de ODF.
+/// Excel header or footer (`&L…&C…&R…`) to ODF regions.
 fn cabecera_odf(s: &str) -> String {
     let mut regiones: [String; 3] = Default::default();
     let mut r = 1;
@@ -2256,7 +2255,7 @@ fn cabecera_odf(s: &str) -> String {
                 'F' => regiones[r].push_str("<text:title>???</text:title>"),
                 '&' => regiones[r].push_str("&amp;"),
                 '"' => {
-                    // Letra: hasta la comilla de cierre.
+                    // Font: up to the closing quote.
                     while i < c.len() && c[i] != '"' {
                         i += 1;
                     }
@@ -2282,7 +2281,7 @@ fn cabecera_odf(s: &str) -> String {
     format!("<style:region-left>{}</style:region-left><style:region-center>{}</style:region-center><style:region-right>{}</style:region-right>", p(&regiones[0]), p(&regiones[1]), p(&regiones[2]))
 }
 
-/// Serie de Excel a fecha ISO de ODF.
+/// Excel serial number to ODF ISO date.
 fn fecha_iso(v: f64, f1904: bool) -> String {
     let base = if f1904 { super::dias(1904, 1, 1) } else { super::dias(1899, 12, 30) };
     let d = v.floor();
@@ -2296,7 +2295,7 @@ fn fecha_iso(v: f64, f1904: bool) -> String {
     }
 }
 
-/// Días a duración ISO 8601 (`PT36H00M00S`).
+/// Days to an ISO 8601 duration (`PT36H00M00S`).
 fn duracion(v: f64) -> String {
     let neg = v < 0.;
     let s = (v.abs() * 86400.).round() as i64;

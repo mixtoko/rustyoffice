@@ -1,5 +1,5 @@
-//! Lista los registros de un archivo antiguo: los BIFF del flujo `Workbook` de un .xls
-//! (tipo, largo y primeros bytes) o el árbol de registros de un .ppt.
+//! Lists the records of a legacy file: the BIFF records of the `Workbook` stream of a .xls
+//! (type, length and first bytes) or the record tree of a .ppt.
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let b = std::fs::read(&a[1]).expect("no se pudo leer");
@@ -24,7 +24,7 @@ fn main() {
     }
 }
 
-/// Registros de PowerPoint y OfficeArt: cabecera de 8 bytes; versión 0xF = contenedor.
+/// PowerPoint and OfficeArt records: 8-byte header; version 0xF = container.
 fn arbol(w: &[u8], base: usize, nivel: usize) {
     let mut p = 0;
     while p + 8 <= w.len() && nivel < 12 {

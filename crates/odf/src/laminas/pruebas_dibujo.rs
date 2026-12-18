@@ -1,4 +1,4 @@
-//! ODG (dibujo) y ODF plano: lectura, escritura e ida y vuelta, con archivos hechos en el código.
+//! ODG (drawing) and flat ODF: reading, writing and round trip, with files built in code.
 use super::modelo::*;
 use super::pruebas::{abrir, fijo, modelo_pptx, odp_nativo, regex_simple, retocar};
 use super::*;
@@ -6,7 +6,7 @@ use std::io::{Read, Write};
 
 const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" office:version="1.3""#;
 const CAB: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
-/// PNG de 1x1 píxel.
+/// 1x1 pixel PNG.
 const PNG64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==";
 
 const COMUNES: &str = r##"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>
@@ -27,7 +27,7 @@ const AUTO_CONT: &str = r##"<style:style style:name="gr1" style:family="graphic"
 <style:style style:name="gr4" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#800000" svg:stroke-width="0.1cm" draw:marker-end="Arrow" draw:marker-end-width="0.3cm"/></style:style>
 <style:style style:name="gr5" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="none" draw:stroke="solid" svg:stroke-color="#000000" svg:stroke-width="0.05cm"/></style:style>"##;
 
-/// Páginas de un dibujo; `imagen` es lo que sigue a `<draw:image` hasta su cierre.
+/// Pages of a drawing; `imagen` is what follows `<draw:image` up to its end.
 fn paginas(imagen: &str) -> String {
     format!(
         r##"<draw:page draw:name="Uno" draw:master-page-name="Maestra">
@@ -81,7 +81,7 @@ fn parte(b: &[u8], n: &str) -> String {
     s
 }
 
-/// Ningún elemento repite un atributo (el XML se leería mal en LibreOffice).
+/// No element repeats an attribute (LibreOffice would read the XML wrongly).
 fn sin_atributos_repetidos(xml: &str) {
     for etiqueta in xml.split('<').skip(1) {
         let etiqueta = etiqueta.split('>').next().unwrap_or("");
@@ -107,7 +107,7 @@ fn cm(v: f64) -> Emu {
     (v * CM).round() as Emu
 }
 
-/// Cada forma en una línea: lo que tiene que sobrevivir a la ida y vuelta, sin las diferencias de redondeo.
+/// Each shape on one line: what must survive the round trip, without rounding differences.
 fn resumen(m: &Pres) -> Vec<String> {
     fn nombre_de(v: &[Forma], id: u32) -> Option<String> {
         v.iter().find_map(|f| if f.id == Some(id) { Some(f.nombre.clone()) } else if let Tipo::Grupo(h) = &f.tipo { nombre_de(h, id) } else { None })
@@ -154,7 +154,7 @@ fn odg_a_pptx_conserva_las_formas() {
     let marca = m.patrones[0].formas.iter().find(|f| f.nombre == "Marca").expect("forma del patrón");
     assert_eq!(marca.relleno, Some(Relleno::Solido(Color::de(0x0000FF))));
 
-    // El motor de presentaciones lo abre y lo dibuja.
+    // The presentation engine opens it and draws it.
     let p = abrir(&c.bytes, "dg_dibujo.pptx");
     assert_eq!(p.paginas.len(), 2);
     let t0 = p.paginas[0].texto();
@@ -170,13 +170,13 @@ fn odg_a_pptx_conserva_las_formas() {
     assert_eq!(caja.texto.as_ref().unwrap().parrafos[0].texto(), "Hola caja");
     assert!(matches!(&caja.tipo, Tipo::Geom { prst, .. } if prst == "rect"));
 
-    // Giro de 30 grados a la derecha: «rotate (-a)» de ODF, y el centro es el de la forma girada.
+    // Rotation of 30 degrees clockwise: ODF's "rotate (-a)", and the centre is that of the rotated shape.
     let el = forma(&m, 0, "Elipse");
     assert!(matches!(&el.tipo, Tipo::Geom { prst, .. } if prst == "ellipse"));
     assert!((el.caja.rot - 30.).abs() < 0.05, "{}", el.caja.rot);
     assert_eq!((el.caja.w, el.caja.h), (cm(4.), cm(2.)));
-    // ODF gira la forma sobre su esquina y luego la traslada: el centro es la traslación más el
-    // medio ancho y medio alto girados.
+    // ODF rotates the shape about its corner and then translates it: the centre is the translation plus
+    // half the width and half the height, rotated.
     let a = -0.5235988f64;
     let (cx, cy) = (3. + 2. * a.cos() + 1. * a.sin(), 4. - 2. * a.sin() + 1. * a.cos());
     let centro = ((el.caja.x + el.caja.w / 2) as f64 / CM, (el.caja.y + el.caja.h / 2) as f64 / CM);
@@ -209,14 +209,14 @@ fn odg_a_pptx_conserva_las_formas() {
     assert_eq!(t.relleno, Some(Relleno::Nada));
     assert!(matches!(forma(&m, 0, "Imagen").tipo, Tipo::Imagen { .. }));
 
-    // Conectores pegados: ids de las formas y puntos de conexión de OOXML (0 arriba, 1 izquierda,
-    // 2 abajo, 3 derecha). El punto 1 de ODF (derecha) es el 3 de OOXML.
+    // Glued connectors: shape ids and OOXML connection points (0 top, 1 left,
+    // 2 bottom, 3 right). ODF point 1 (right) is OOXML's 3.
     let id = |n: &str| forma(&m, 0, n).id.unwrap();
     assert_ne!(id("Caja"), id("Elipse"));
     let c1 = forma(&m, 0, "Con1");
     assert!(matches!(&c1.tipo, Tipo::Conector(p) if p == "bentConnector3"));
     assert_eq!(c1.enlace, Some(Enlace { ini: Some((id("Caja"), 2)), fin: Some((id("Elipse"), 3)) }));
-    // Sin punto de conexión, el lado más cercano a cada extremo.
+    // Without a connection point, the side nearest to each end.
     let c2 = forma(&m, 0, "Con2");
     assert!(matches!(&c2.tipo, Tipo::Conector(p) if p == "straightConnector1"));
     assert_eq!(c2.enlace, Some(Enlace { ini: Some((id("Caja"), 3)), fin: Some((id("Estrella"), 1)) }));
@@ -239,7 +239,7 @@ fn el_motor_de_edicion_acepta_el_pptx_del_dibujo() {
 fn pptx_a_odg_y_vuelta() {
     let c = a_pptx(&odg()).unwrap();
     let d = de_pptx_dibujo(&c.bytes).unwrap();
-    // Para mirarlo a mano: ODF_VOLCAR=carpeta cargo test.
+    // To inspect it by hand: ODF_VOLCAR=folder cargo test.
     if let Ok(c) = std::env::var("ODF_VOLCAR") {
         let _ = std::fs::write(std::path::PathBuf::from(c).join("dibujo.odg"), &d.bytes);
     }
@@ -263,13 +263,13 @@ fn pptx_a_odg_y_vuelta() {
     for si in ["<draw:polyline", "<draw:polygon", "<draw:path", "<draw:g", "<draw:connector", "draw:start-shape=", "draw:end-shape=", "draw:marker-start=", "<draw:line"] {
         assert!(cont.contains(si), "{si}");
     }
-    // Con1: abajo (2) a derecha de OOXML (3 = 1 de ODF); Con2: derecha (3 = 1) a izquierda (1 = 3).
+    // Con1: bottom (2) to OOXML right (3 = ODF 1); Con2: right (3 = 1) to left (1 = 3).
     assert!(cont.contains("draw:start-glue-point=\"2\"") && cont.contains("draw:end-glue-point=\"1\"") && cont.contains("draw:start-glue-point=\"1\"") && cont.contains("draw:end-glue-point=\"3\""), "{cont}");
     let est = parte(&d.bytes, "styles.xml");
     assert!(est.contains("fo:page-width=\"29.7cm\"") && est.contains("fo:page-height=\"21cm\"") && est.contains("style:print-orientation=\"landscape\""));
     assert!(!est.contains("presentation:notes") && !est.contains("presentation:class"));
 
-    // Y otra vez a PPTX: lo mismo, forma a forma.
+    // And to PPTX again: the same, shape by shape.
     let c2 = a_pptx(&d.bytes).unwrap();
     assert!(c2.avisos.is_empty(), "{:?}", c2.avisos);
     let (a, b) = (resumen(&modelo_pptx(&c.bytes)), resumen(&modelo_pptx(&c2.bytes)));
@@ -286,7 +286,7 @@ fn pagina_vertical_y_tamano() {
     let d = de_pptx_dibujo(&c.bytes).unwrap();
     let est = parte(&d.bytes, "styles.xml");
     assert!(est.contains("fo:page-width=\"21cm\"") && est.contains("fo:page-height=\"29.7cm\"") && est.contains("style:print-orientation=\"portrait\""), "{est}");
-    // Más grande de lo que cabe en el motor: se ajusta y se avisa.
+    // Larger than the engine can hold: it is clamped and a warning is given.
     let grande = a_pptx(&odg_con("400cm", "21cm")).unwrap();
     assert!(grande.avisos.iter().any(|a| a.contains("tamaño de la página")), "{:?}", grande.avisos);
 }
@@ -297,13 +297,13 @@ fn odg_plano_igual_que_el_empaquetado() {
     let emp = a_pptx(&odg()).unwrap();
     assert!(plano.avisos.is_empty(), "{:?}", plano.avisos);
     assert_eq!(resumen(&modelo_pptx(&plano.bytes)), resumen(&modelo_pptx(&emp.bytes)));
-    // La imagen en base64 llega al PPTX como archivo.
+    // The base64 image reaches the PPTX as a file.
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(&plano.bytes[..])).unwrap();
     let png = (0..z.len()).filter_map(|i| z.name_for_index(i)?.ok().map(|n| n.to_string())).find(|n| n.starts_with("ppt/media/")).expect("la imagen");
     let mut b = vec![];
     z.by_name(&png).unwrap().read_to_end(&mut b).unwrap();
     assert!(b.starts_with(b"\x89PNG"));
-    // Con marca de orden de bytes y espacios delante también.
+    // Also with a byte order mark and leading spaces.
     let con_bom = format!("\u{feff}\n  {}", fodg());
     assert!(a_pptx(con_bom.as_bytes()).is_ok());
 }
@@ -321,7 +321,7 @@ fn odp_plano() {
 
 #[test]
 fn marcadores_de_pptx_pasan_a_formas_corrientes() {
-    // Un PPTX con título, cuerpo, notas, ocultas y transiciones (el ODP nativo, pasado a PPTX).
+    // A PPTX with title, body, notes, hidden slides and transitions (the native ODP, converted to PPTX).
     let pptx = a_pptx(&odp_nativo()).unwrap().bytes;
     let d = de_pptx_dibujo(&pptx).unwrap();
     for a in ["Las transiciones no se guardan en un dibujo.", "Las notas del orador no se guardan en un dibujo.", "Un dibujo no tiene páginas ocultas: se ven todas."] {
@@ -340,7 +340,7 @@ fn marcadores_de_pptx_pasan_a_formas_corrientes() {
         q.sort();
         assert_eq!(p, q);
     }
-    // También con el PPTX de LibreOffice de las pruebas.
+    // Also with LibreOffice's PPTX from the tests.
     let orig = fijo("laminas.pptx");
     let d = de_pptx_dibujo(&orig).unwrap();
     assert!(!parte(&d.bytes, "content.xml").contains("presentation:class"));
@@ -350,7 +350,7 @@ fn marcadores_de_pptx_pasan_a_formas_corrientes() {
 
 #[test]
 fn volteos_de_pptx_a_odg_y_vuelta() {
-    // La línea volteada en los dos ejes, como la dejaría el editor.
+    // The line flipped on both axes, as the editor would leave it.
     let pptx = a_pptx(&odg()).unwrap().bytes;
     let retocado = retocar(&pptx, &|n, s| {
         if n != "ppt/slides/slide1.xml" {
@@ -363,7 +363,7 @@ fn volteos_de_pptx_a_odg_y_vuelta() {
     assert!(ln.caja.fh && ln.caja.fv, "{:?}", ln.caja);
     let d = de_pptx_dibujo(&retocado).unwrap();
     let cont = parte(&d.bytes, "content.xml");
-    // Voltear en los dos ejes cambia de sitio los extremos: sale de (10, 13) y llega a (2, 12).
+    // Flipping on both axes swaps the ends: it starts at (10, 13) and ends at (2, 12).
     assert!(cont.contains("svg:x1=\"10cm\" svg:y1=\"13cm\" svg:x2=\"2cm\" svg:y2=\"12cm\""), "{cont}");
     let b = modelo_pptx(&a_pptx(&d.bytes).unwrap().bytes);
     let ln2 = forma(&b, 0, "Linea");
@@ -377,7 +377,7 @@ fn caja_extremos_y_conexiones() {
     assert_eq!(Caja { fh: true, ..c }.extremos(), ((140., 200.), (100., 220.)));
     assert_eq!([0, 1, 2, 3].map(|i| c.conexion(i).unwrap()), [(120., 200.), (100., 210.), (120., 220.), (140., 210.)]);
     assert_eq!(c.conexion(4), None);
-    // Girada 90 grados a la derecha, el punto de arriba pasa a la derecha.
+    // Rotated 90 degrees clockwise, the top point moves to the right.
     let g = Caja { rot: 90., ..c };
     let (x, y) = g.conexion(0).unwrap();
     assert!((x - 130.).abs() < 1e-9 && (y - 210.).abs() < 1e-9, "{x} {y}");
@@ -391,18 +391,18 @@ fn entradas_hostiles_no_revientan() {
     assert!(a_pptx("<a>".repeat(100_000).as_bytes()).is_err());
     assert!(a_pptx(format!("<office:document>{}", "<draw:g>".repeat(5_000)).as_bytes()).is_err());
     let f = fodg();
-    // Binarios rotos y vacíos.
+    // Broken and empty binaries.
     for malo in ["!!!!", "", "iVBOR", "=====", "AAAA\u{0}AAAA"] {
         let r = f.replace(PNG64, malo);
         let _ = a_pptx(r.as_bytes());
     }
-    // Referencias absurdas: formas inexistentes, a sí mismo, puntos disparatados.
+    // Absurd references: missing shapes, to itself, nonsensical points.
     for (de, a) in [("draw:start-shape=\"r1\"", "draw:start-shape=\"nada\""), ("draw:end-shape=\"e1\"", "draw:end-shape=\"Con1\" draw:id=\"Con1\""), ("draw:start-glue-point=\"2\"", "draw:start-glue-point=\"99999999999\""), ("draw:end-glue-point=\"1\"", "draw:end-glue-point=\"-1\""), ("draw:id=\"r1\"", "draw:id=\"\"")] {
         let r = f.replace(de, a);
         let c = a_pptx(r.as_bytes()).unwrap();
         let _ = de_pptx_dibujo(&c.bytes).unwrap();
     }
-    // Ids repetidos: no deben repetir ids en el PPTX.
+    // Repeated ids: they must not produce repeated ids in the PPTX.
     let r = f.replace("draw:id=\"e1\"", "draw:id=\"r1\"");
     let c = a_pptx(r.as_bytes()).unwrap();
     let xml = parte(&c.bytes, "ppt/slides/slide1.xml");
@@ -411,7 +411,7 @@ fn entradas_hostiles_no_revientan() {
     ids.sort();
     ids.dedup();
     assert_eq!(n, ids.len(), "ids repetidos");
-    // Cortes por varios sitios y números disparatados, en el plano y en el empaquetado.
+    // Truncations at several places and nonsensical numbers, in the flat and in the packaged file.
     for k in 1..24 {
         let mut c = f.len() * k / 24;
         while !f.is_char_boundary(c) {

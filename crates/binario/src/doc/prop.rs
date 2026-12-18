@@ -1,7 +1,7 @@
-//! Propiedades de Word 97 en forma de sprm (modificadores): carácter, párrafo, tabla y sección.
+//! Word 97 properties in sprm form (modifiers): character, paragraph, table and section.
 use crate::lectura::{u16_, u32_};
 
-/// Recorre los sprm de un grpprl: código y operando. Se para en el primero que no cabe.
+/// Walks the sprms of a grpprl: code and operand. Stops at the first one that does not fit.
 pub fn sprms(g: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
     let mut p = 0;
     std::iter::from_fn(move || {
@@ -15,12 +15,12 @@ pub fn sprms(g: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
             3 => 4,
             7 => 3,
             _ => match s {
-                // Estos dos llevan el tamaño en dos bytes.
+                // These two carry their size in two bytes.
                 0xD608 => u16_(g, p + 2) as usize + 1,
                 0xC615 => {
                     let n = *g.get(p + 2)? as usize;
                     if n == 255 {
-                        // sprmPChgTabs largo: se calcula con las tablas de quitar y añadir.
+                        // Long sprmPChgTabs: computed from the remove and add tables.
                         let q = p + 3;
                         let del = *g.get(q)? as usize;
                         let add = *g.get(q + 1 + 4 * del)? as usize;
@@ -38,13 +38,13 @@ pub fn sprms(g: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
     })
 }
 
-/// Colores de los índices `ico` de Word.
+/// Colours of Word's `ico` indices.
 pub const ICO: [u32; 17] = [
     0, 0x000000, 0x0000FF, 0x00FFFF, 0x00FF00, 0xFF00FF, 0xFF0000, 0xFFFF00, 0xFFFFFF, 0x000080, 0x008080, 0x008000,
     0x800080, 0x800000, 0x808000, 0x808080, 0xC0C0C0,
 ];
 
-/// COLORREF: rojo, verde, azul y un byte que, a 0xFF, dice automático.
+/// COLORREF: red, green, blue and a byte that, at 0xFF, means automatic.
 pub fn colorref(d: &[u8]) -> Option<u32> {
     let d = d.get(..4)?;
     (d[3] != 0xFF).then(|| (d[0] as u32) << 16 | (d[1] as u32) << 8 | d[2] as u32)
@@ -53,8 +53,8 @@ fn ico(i: u8) -> Option<u32> {
     (i > 0).then(|| ICO.get(i as usize).copied()).flatten()
 }
 
-/// Valor de una propiedad que se enciende y se apaga (negrita…): 0x80 es «como el estilo» y
-/// 0x81 «lo contrario del estilo».
+/// Value of a property that toggles on and off (bold…): 0x80 means "same as the style" and
+/// 0x81 "the opposite of the style".
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Conmuta {
     #[default]
@@ -72,7 +72,7 @@ impl Conmuta {
             _ => Conmuta::Nada,
         }
     }
-    /// Valor efectivo sobre el del estilo.
+    /// Effective value over the style's one.
     pub fn sobre(self, base: bool) -> bool {
         match self {
             Conmuta::Nada => base,
@@ -85,19 +85,19 @@ impl Conmuta {
 
 #[derive(Clone, Debug, Default)]
 pub struct Car {
-    /// Negrita, cursiva, tachado, doble tachado, mayúsculas, versalitas, oculto, contorno.
+    /// Bold, italic, strikethrough, double strikethrough, caps, small caps, hidden, outline.
     pub conm: [Conmuta; 8],
     pub subrayado: Option<u8>,
-    /// Color: `Some(None)` es automático.
+    /// Colour: `Some(None)` is automatic.
     pub color: Option<Option<u32>>,
-    /// En medios puntos.
+    /// In half points.
     pub tam: Option<u16>,
     pub pos: Option<u8>,
     pub fuente: Option<u16>,
     pub estilo: Option<u16>,
     pub resaltado: Option<u8>,
     pub fondo: Option<Option<u32>>,
-    /// Carácter especial (nota, imagen, campo...).
+    /// Special character (note, image, field...).
     pub especial: bool,
     pub imagen: Option<u32>,
     pub ole: bool,
@@ -136,7 +136,7 @@ impl Car {
                 0x4A30 => self.estilo = Some(w),
                 0x2A0C => self.resaltado = Some(b),
                 0x4866 => {
-                    // Shd80: fondo en los bits 5-9 y trama en los 10-15.
+                    // Shd80: background in bits 5-9 and pattern in bits 10-15.
                     let fondo = ico(((w >> 5) & 0x1F) as u8);
                     let delante = ico((w & 0x1F) as u8);
                     self.fondo = Some(if w >> 10 == 1 { delante } else { fondo });
@@ -158,7 +158,7 @@ impl Car {
     }
 }
 
-/// Borde: grosor en octavos de punto, tipo, color y separación en puntos.
+/// Border: width in eighths of a point, type, colour and spacing in points.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Borde {
     pub grosor: u8,
@@ -198,7 +198,7 @@ pub struct Par {
     pub izquierda: Option<i16>,
     pub derecha: Option<i16>,
     pub primera: Option<i16>,
-    /// Interlineado: valor y si es múltiplo (240 = sencillo).
+    /// Line spacing: value and whether it is a multiple (240 = single).
     pub linea: Option<(i16, bool)>,
     pub antes: Option<u16>,
     pub despues: Option<u16>,
@@ -212,7 +212,7 @@ pub struct Par {
     pub tabs: Vec<Tab>,
     pub bordes: [Option<Borde>; 5],
     pub fondo: Option<Option<u32>>,
-    /// Lo que dice de la fila de tabla, en el último párrafo de cada fila.
+    /// What it says about the table row, in the last paragraph of each row.
     pub fila: Option<Fila>,
 }
 
@@ -284,7 +284,7 @@ pub struct Celda {
     pub fusion_h: u8,
     pub fusion_v: u8,
     pub vertical: u8,
-    /// Arriba, izquierda, abajo, derecha.
+    /// Top, left, bottom, right.
     pub bordes: [Option<Borde>; 4],
     pub fondo: Option<u32>,
 }
@@ -298,7 +298,7 @@ pub struct Fila {
     pub no_partir: bool,
     pub alineacion: Option<u8>,
     pub margen: Option<i16>,
-    /// Arriba, izquierda, abajo, derecha, interior horizontal y vertical.
+    /// Top, left, bottom, right, inside horizontal and vertical.
     pub bordes: [Option<Borde>; 6],
 }
 
@@ -307,7 +307,7 @@ impl Fila {
         let w = u16_(d, 0);
         match s {
             0xD608 => {
-                // Operando: tamaño (2 bytes), número de celdas, sus bordes y sus TC80.
+                // Operand: size (2 bytes), number of cells, their borders and their TC80s.
                 let d = d.get(2..).unwrap_or(&[]);
                 let n = d.first().copied().unwrap_or(0) as usize;
                 self.bordes_celda = (0..=n).map(|k| u16_(d, 1 + 2 * k) as i16).collect();
@@ -371,7 +371,7 @@ impl Fila {
 pub struct Sec {
     pub ancho: u16,
     pub alto: u16,
-    /// Arriba, derecha, abajo, izquierda (twips).
+    /// Top, right, bottom, left (twips).
     pub margen: [i32; 4],
     pub cabecera: u16,
     pub pie: u16,
@@ -442,14 +442,14 @@ mod pruebas {
     use super::*;
     #[test]
     fn sprms_y_propiedades() {
-        // Negrita, tamaño 24 medios puntos, color rojo por COLORREF.
+        // Bold, size 24 half points, red colour via COLORREF.
         let g = [0x35, 0x08, 1, 0x43, 0x4A, 24, 0, 0x70, 0x68, 0xFF, 0, 0, 0];
         let mut c = Car::default();
         c.aplicar(&g);
         assert_eq!(c.conm[NEGRITA], Conmuta::Si);
         assert_eq!(c.tam, Some(24));
         assert_eq!(c.color, Some(Some(0xFF0000)));
-        // Un sprm cortado no lee fuera.
+        // A truncated sprm does not read out of bounds.
         assert_eq!(sprms(&g[..g.len() - 1]).count(), 2);
         let mut p = Par::default();
         p.aplicar(&[0x03, 0x24, 1, 0x13, 0xA4, 0xF0, 0x00]);

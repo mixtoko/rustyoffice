@@ -1,4 +1,4 @@
-//! Modelo a PPTX.
+//! Model to PPTX.
 use super::dom::Xml;
 use super::modelo::*;
 use super::Zip;
@@ -12,10 +12,10 @@ const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relatio
 const CT: &str = "application/vnd.openxmlformats-officedocument.presentationml";
 const CAB: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
-/// Diseños que se crean para cada patrón, en este orden.
+/// Layouts created for each master, in this order.
 const DISENOS: [(&str, &str); 4] = [("title", "Diapositiva de título"), ("obj", "Título y contenido"), ("titleOnly", "Solo el título"), ("blank", "En blanco")];
 
-/// Relaciones de una parte que se está escribiendo.
+/// Relationships of a part being written.
 #[derive(Default)]
 struct Rels(Vec<(String, String, bool)>);
 impl Rels {
@@ -56,7 +56,7 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let mut s = Salida { w: zip::ZipWriter::new(Cursor::new(Vec::with_capacity(1 << 20))), tipos: vec![] };
     let mut pres_rels = Rels::default();
     let n_pat = p.patrones.len().max(1);
-    // Imágenes: se copian sin descomprimir.
+    // Images: copied without decompressing.
     let mut medios = vec![];
     let mut exts = std::collections::BTreeSet::new();
     for (i, m) in p.medios.iter().enumerate() {
@@ -182,7 +182,7 @@ struct Ctx<'m> {
     rels: Rels,
     medios: &'m [String],
     id: u32,
-    /// Id del modelo de las formas de la lámina (`Forma::id`) a su id en el archivo.
+    /// Model id of the slide's shapes (`Forma::id`) to their id in the file.
     ids: HashMap<u32, u32>,
     usados: std::collections::HashSet<u32>,
 }
@@ -194,8 +194,8 @@ impl Ctx<'_> {
         self.id += 1;
         self.id.to_string()
     }
-    /// Reserva ids para las formas que otras señalan, para que un conector pueda nombrar una
-    /// forma que va después de él.
+    /// Reserves ids for the shapes that others point to, so a connector can name a
+    /// shape that comes after it.
     fn reservar(&mut self, v: &[Forma]) {
         for f in v {
             if let Some(k) = f.id {
@@ -209,7 +209,7 @@ impl Ctx<'_> {
             }
         }
     }
-    /// Id de una forma: el reservado para su id del modelo (una sola vez) o uno nuevo.
+    /// Id of a shape: the one reserved for its model id (only once) or a new one.
     fn id_de(&mut self, f: &Forma) -> String {
         match f.id.and_then(|k| self.ids.get(&k).copied().filter(|_| self.usados.insert(k))) {
             Some(i) => i.to_string(),
@@ -222,7 +222,7 @@ impl Ctx<'_> {
     }
 }
 
-/// Diseño que corresponde a una diapositiva por sus marcadores.
+/// Layout that matches a slide according to its placeholders.
 fn disenar(l: &Lamina) -> usize {
     let tiene = |c: &[Clase]| l.formas.iter().any(|f| f.marcador.is_some_and(|m| c.contains(&m.clase)));
     if tiene(&[Clase::Subtitulo]) {
@@ -250,7 +250,7 @@ fn patron(pat: &Patron, lista: &str, ctx: &mut Ctx, p: &Pres) -> String {
     let mut x = Xml(format!("{CAB}<p:sldMaster {NS}><p:cSld>"));
     fondo(&mut x, pat.fondo.as_ref().filter(|f| **f != Relleno::Nada).unwrap_or(&Relleno::Solido(Color::de(0xFFFFFF))), ctx);
     arbol_ini(&mut x);
-    // PowerPoint necesita título y cuerpo en el patrón.
+    // PowerPoint needs a title and a body in the master.
     let mut formas = pat.formas.clone();
     let hay = |c: Clase, v: &[Forma]| v.iter().any(|f| f.marcador.is_some_and(|m| m.clase == c));
     if !hay(Clase::Titulo, &formas) {
@@ -261,7 +261,7 @@ fn patron(pat: &Patron, lista: &str, ctx: &mut Ctx, p: &Pres) -> String {
     }
     let mut vistas = vec![];
     for f in &formas {
-        // El subtítulo y las notas no tienen sitio en el patrón de diapositivas.
+        // The subtitle and the notes have no place in the slide master.
         if let Some(m) = f.marcador {
             if matches!(m.clase, Clase::Subtitulo | Clase::Notas | Clase::MiniDiapo | Clase::Encabezado) || vistas.contains(&m.clase) {
                 continue;
@@ -315,12 +315,12 @@ fn diseno(pat: &Patron, tipo: &str, nombre: &str, p: &Pres) -> String {
     let titulo = del_patron(Clase::Titulo).unwrap_or_else(|| sitio_defecto(Clase::Titulo, p));
     match tipo {
         "title" => {
-            // Portada: título algo más abajo y subtítulo centrado, sin viñetas.
+            // Title slide: title somewhat lower and centred subtitle, without bullets.
             let sub = pat.formas.iter().find(|f| f.marcador.is_some_and(|m| m.clase == Clase::Subtitulo)).map(|f| f.caja).unwrap_or_else(|| sitio_defecto(Clase::Subtitulo, p));
             let mut t = marcador_nuevo(Clase::TituloCentrado, Caja { y: (sub.y - titulo.h).max(0), ..titulo });
             t.vacio = true;
             forma(&mut x, &t, &mut ctx, Rol::Diseno);
-            // Sin viñetas y centrado, salvo que el patrón diga otra cosa.
+            // No bullets and centred, unless the master says otherwise.
             x.crudo("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Subtítulo\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"subTitle\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr>");
             xfrm(&mut x, &sub, "a:xfrm");
             x.crudo("</p:spPr><p:txBody><a:bodyPr/><a:lstStyle>");
@@ -367,7 +367,7 @@ fn lamina(l: &Lamina, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
                 cuerpos += 1;
                 m.idx = Some(cuerpos);
             }
-            // Un marcador de imagen o gráfico vacío no aporta nada fuera de PowerPoint.
+            // An empty picture or chart placeholder adds nothing outside PowerPoint.
             if f.vacio && matches!(m.clase, Clase::Imagen | Clase::Grafico | Clase::Tabla | Clase::Objeto) {
                 continue;
             }
@@ -435,7 +435,7 @@ fn notas(l: &Lamina, p: &Pres) -> String {
 enum Rol {
     Normal,
     Patron,
-    /// En diseños y notas: sin sitio propio, se hereda.
+    /// In layouts and notes: with no position of its own, it is inherited.
     Diseno,
 }
 
@@ -581,7 +581,7 @@ fn geometria(x: &mut Xml, t: &Tipo) {
     }
 }
 
-/// Enlaces de un conector a otras formas de la misma lámina, en `p:cNvCxnSpPr`.
+/// Links from a connector to other shapes on the same slide, in `p:cNvCxnSpPr`.
 fn cxn(f: &Forma, ctx: &Ctx) -> String {
     let Some(e) = &f.enlace else { return "<p:cNvCxnSpPr/>".into() };
     let mut o = String::new();
@@ -673,7 +673,7 @@ fn forma(x: &mut Xml, f: &Forma, ctx: &mut Ctx, rol: Rol) {
                 Some(t) if !(f.vacio && rol == Rol::Normal) => cuerpo(x, t, ctx, f.marcador.is_some() && rol == Rol::Normal),
                 _ if f.marcador.is_some() && rol != Rol::Diseno => {
                     x.crudo("<p:txBody><a:bodyPr/><a:lstStyle/>");
-                    // En el patrón, el texto de los campos se ve en todas las diapositivas.
+                    // In the master, the text of the fields shows on every slide.
                     match f.marcador.map(|m| m.clase) {
                         Some(Clase::Numero) if rol == Rol::Patron => x.crudo("<a:p><a:fld id=\"{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}\" type=\"slidenum\"><a:rPr lang=\"es-ES\"/><a:t>‹#›</a:t></a:fld><a:endParaRPr lang=\"es-ES\"/></a:p>"),
                         _ => x.crudo("<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>"),
@@ -740,7 +740,7 @@ fn espacio(x: &mut Xml, k: &str, e: &Espacio) {
     };
 }
 
-/// Propiedades de párrafo (`a:pPr` o `a:lvlNpPr`) con su letra por defecto.
+/// Paragraph properties (`a:pPr` or `a:lvlNpPr`) with their default font.
 fn ppr(x: &mut Xml, etiqueta: &str, p: &Parrafo, def: Option<&Letra>, ctx: Option<&mut Ctx>) {
     let mut a = String::new();
     if p.nivel > 0 && etiqueta == "a:pPr" {
@@ -798,7 +798,7 @@ fn ppr(x: &mut Xml, etiqueta: &str, p: &Parrafo, def: Option<&Letra>, ctx: Optio
     let _ = write!(x.0, "</{etiqueta}>");
 }
 
-/// Las viñetas de OpenSymbol no existen en Office.
+/// OpenSymbol bullets do not exist in Office.
 fn fuente_office(f: &str) -> String {
     match f {
         "OpenSymbol" | "StarSymbol" => "Arial".into(),
@@ -868,7 +868,7 @@ fn parrafo(x: &mut Xml, p: &Parrafo, ctx: &mut Ctx) {
     for t in &p.tramos {
         match t {
             Tramo::Texto(s, l) => {
-                // Los saltos de línea dentro del texto son `a:br`.
+                // Line breaks inside the text are `a:br`.
                 for (i, trozo) in s.split('\n').enumerate() {
                     if i > 0 {
                         x.crudo("<a:br>");
@@ -914,7 +914,7 @@ fn tabla(x: &mut Xml, t: &Tabla, ctx: &mut Ctx) {
         let _ = write!(x.0, "<a:gridCol w=\"{}\"/>", c.max(&1));
     }
     x.crudo("</a:tblGrid>");
-    // Qué celdas tapa cada combinada: (fila, columna) → (horizontal, vertical).
+    // Which cells each merged cell covers: (row, column) → (horizontal, vertical).
     let mut tapa = std::collections::HashMap::new();
     for (r, (_, celdas)) in t.filas.iter().enumerate() {
         for (c, ce) in celdas.iter().enumerate() {

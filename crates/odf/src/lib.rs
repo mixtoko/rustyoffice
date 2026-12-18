@@ -1,18 +1,18 @@
-//! OpenDocument (ODT, ODS y ODP): conversión en memoria a y desde los formatos de Office.
+//! OpenDocument (ODT, ODS and ODP): in-memory conversion to and from the Office formats.
 //!
-//! Los motores (`documento`, `hoja`, `presentacion`) solo entienden OOXML. Al abrir, un ODF se
-//! traduce a su equivalente de Office sin tocar el disco; al guardar en ODF, se traduce de vuelta.
-//! Lo que no se sabe traducir, o se aproxima, se anuncia en `avisos`.
+//! The engines (`documento`, `hoja`, `presentacion`) only understand OOXML. On open, an ODF file is
+//! translated to its Office equivalent without touching the disk; on save as ODF, it is translated back.
+//! Whatever cannot be translated, or is approximated, is reported in `avisos`.
 pub mod hojas;
 pub mod laminas;
 pub mod texto;
 
-/// Resultado de una conversión.
+/// Result of a conversion.
 #[derive(Debug, Default)]
 pub struct Convertido {
-    /// El archivo convertido, entero (un ZIP).
+    /// The converted file, whole (a ZIP).
     pub bytes: Vec<u8>,
-    /// Lo que no se pudo traducir o se aproximó, en frases cortas para el usuario.
+    /// What could not be translated or was approximated, in short sentences for the user.
     pub avisos: Vec<String>,
 }
 pub type Resultado = Result<Convertido, String>;
@@ -26,9 +26,9 @@ pub enum Tipo {
     Dibujo,
 }
 
-/// Tipo de un ODF empaquetado por su contenido (la entrada `mimetype`), o `None` si no lo es.
+/// Kind of a packaged ODF file from its contents (the `mimetype` entry), or `None` if it is not one.
 pub fn tipo(b: &[u8]) -> Option<Tipo> {
-    // La norma pide `mimetype` como primera entrada, sin comprimir: el nombre va en el byte 30.
+    // The standard requires `mimetype` as the first entry, uncompressed: the name sits at byte 30.
     let guardado = b.get(8..10) == Some(&[0, 0]);
     let m = if b.starts_with(b"PK\x03\x04") && guardado && b.get(30..38) == Some(b"mimetype") {
         let extra = u16::from_le_bytes([b[28], b[29]]) as usize;
@@ -51,7 +51,7 @@ pub fn tipo(b: &[u8]) -> Option<Tipo> {
         ("application/vnd.oasis.opendocument.presentation", Tipo::Presentacion),
         ("application/vnd.oasis.opendocument.graphics", Tipo::Dibujo),
     ] {
-        // También las plantillas: `…text-template`, etc.
+        // Templates too: `…text-template`, etc.
         if m.starts_with(p) {
             return Some(t);
         }

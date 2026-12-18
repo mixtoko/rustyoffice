@@ -1,7 +1,7 @@
-//! Excel 97-2003 (.xls, BIFF8) y Excel 95 (BIFF5) a XLSX.
+//! Excel 97-2003 (.xls, BIFF8) and Excel 95 (BIFF5) to XLSX.
 //!
-//! Se recorre el flujo `Workbook` una sola vez por subflujo: primero lo global (fuentes,
-//! formatos, XF, cadenas compartidas, nombres) y luego cada hoja desde su posición.
+//! The `Workbook` stream is walked only once per substream: first the globals (fonts,
+//! formats, XFs, shared strings, names) and then each sheet from its position.
 mod formula;
 mod funciones;
 mod salida;
@@ -11,10 +11,10 @@ use crate::lectura::{cp1252, u16_, u32_, L};
 use crate::Resultado;
 use std::collections::HashMap;
 
-/// Hojas como mucho: más es un archivo roto o malicioso.
+/// Maximum number of sheets: more means a broken or malicious file.
 const MAX_HOJAS: usize = 4096;
 
-/// Traduce un .xls a XLSX en memoria.
+/// Translates a .xls into XLSX in memory.
 pub fn a_xlsx(b: &[u8]) -> Resultado {
     if b.len() > crate::MAX_ARCHIVO {
         return Err("El archivo es demasiado grande para abrirlo con seguridad.".into());
@@ -31,12 +31,12 @@ pub fn a_xlsx(b: &[u8]) -> Resultado {
     salida::xlsx(&l)
 }
 
-/// ¿Tiene el libro un registro FILEPASS (contraseña de apertura) antes de acabar lo global?
+/// Does the workbook have a FILEPASS record (password to open) before the globals end?
 pub fn cifrado(w: &[u8]) -> bool {
     Registros::new(w).take(10_000).take_while(|r| r.0 != 0x000A).any(|r| r.0 == 0x002F)
 }
 
-/// Registros de BIFF: tipo y datos.
+/// BIFF records: type and data.
 #[derive(Clone, Copy)]
 pub(crate) struct Registros<'a> {
     b: &'a [u8],
@@ -49,7 +49,7 @@ impl<'a> Registros<'a> {
     fn en(b: &'a [u8], p: usize) -> Self {
         Registros { b, p }
     }
-    /// Los CONTINUE que siguen al registro actual.
+    /// The CONTINUE records that follow the current record.
     fn continuaciones(&mut self) -> Vec<&'a [u8]> {
         let mut o = vec![];
         while let Some((0x003C, d)) = self.clone().next() {
@@ -72,13 +72,13 @@ impl<'a> Iterator for Registros<'a> {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Fuente {
-    /// En veinteavos de punto.
+    /// In twentieths of a point.
     pub alto: u16,
     pub negrita: bool,
     pub cursiva: bool,
     pub tachado: bool,
     pub subrayado: u8,
-    /// 1 superíndice, 2 subíndice.
+    /// 1 superscript, 2 subscript.
     pub posicion: u16,
     pub color: u16,
     pub nombre: String,
@@ -86,9 +86,9 @@ pub(crate) struct Fuente {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub(crate) struct Bordes {
-    /// Izquierda, derecha, arriba, abajo y diagonal: estilo y color.
+    /// Left, right, top, bottom and diagonal: style and colour.
     pub lados: [(u8, u16); 5],
-    /// 1 bajando, 2 subiendo, 3 ambas.
+    /// 1 down, 2 up, 3 both.
     pub diagonal: u8,
 }
 
@@ -110,7 +110,7 @@ pub(crate) struct Xf {
     pub detras: u16,
 }
 
-/// Cadena con tramos de formato: (carácter UTF-16 donde empieza, fuente).
+/// String with formatting runs: (UTF-16 character where it starts, font).
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Cadena {
     pub texto: String,
@@ -132,9 +132,9 @@ pub(crate) enum Valor {
 pub(crate) struct Formula {
     pub texto: Option<String>,
     pub resultado: Valor,
-    /// Celda base de una fórmula compartida o matricial (PtgExp) aún sin resolver.
+    /// Base cell of a shared or array formula (PtgExp) not resolved yet.
     pub exp: Option<(u16, u16)>,
-    /// Rango de una fórmula matricial, en su celda de arriba a la izquierda.
+    /// Range of an array formula, in its top-left cell.
     pub matriz: Option<[u16; 4]>,
 }
 
@@ -149,7 +149,7 @@ pub(crate) struct Celda {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Fila {
     pub alto: f64,
-    /// Alto puesto a mano (si no, Excel lo ajusta al contenido).
+    /// Height set by hand (otherwise Excel fits it to the content).
     pub propio: bool,
     pub oculta: bool,
     pub xf: Option<u16>,
@@ -168,7 +168,7 @@ pub(crate) struct Columna {
 
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Enlace {
-    /// Primera fila, última, primera columna, última.
+    /// First row, last, first column, last.
     pub rango: [u16; 4],
     pub url: Option<String>,
     pub lugar: Option<String>,
@@ -190,7 +190,7 @@ pub(crate) struct Pagina {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Hoja {
     pub nombre: String,
-    /// 0 visible, 1 oculta, 2 muy oculta.
+    /// 0 visible, 1 hidden, 2 very hidden.
     pub estado: u8,
     pub tipo: u8,
     pub pos: u32,
@@ -199,9 +199,9 @@ pub(crate) struct Hoja {
     pub columnas: Vec<Columna>,
     pub combinadas: Vec<[u16; 4]>,
     pub enlaces: Vec<Enlace>,
-    /// Celda, autor y texto.
+    /// Cell, author and text.
     pub notas: Vec<(u16, u16, String, String)>,
-    /// Filas y columnas inmovilizadas.
+    /// Frozen rows and columns.
     pub panel: Option<(u16, u16)>,
     pub sin_rejilla: bool,
     pub derecha_izquierda: bool,
@@ -217,7 +217,7 @@ pub(crate) struct Hoja {
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Nombre {
     pub nombre: String,
-    /// Hoja (base 0) si es local.
+    /// Sheet (0-based) if it is local.
     pub hoja: Option<u16>,
     pub oculto: bool,
     pub funcion: bool,
@@ -237,15 +237,15 @@ pub(crate) struct Libro {
     pub sst: Vec<Cadena>,
     pub hojas: Vec<Hoja>,
     pub nombres: Vec<Nombre>,
-    /// Referencias externas (XTI): libro, primera y última hoja.
+    /// External references (XTI): workbook, first and last sheet.
     pub externas: Vec<(u16, i16, i16)>,
-    /// Libros referenciados: ¿es este mismo?, ¿es de complementos?, nombres externos.
+    /// Referenced workbooks: is it this same one?, is it add-ins?, external names.
     pub libros: Vec<(bool, bool, Vec<String>)>,
     pub activa: u16,
-    /// Nombres de las hojas, para las fórmulas (las hojas se leen fuera de `hojas`).
+    /// Sheet names, for the formulas (the sheets are read outside `hojas`).
     pub nombres_hoja: Vec<String>,
     pub avisos: Vec<String>,
-    /// Fórmulas que no se pudieron traducir y se quedan como valor.
+    /// Formulas that could not be translated and stay as values.
     pub sin_traducir: usize,
 }
 
@@ -255,7 +255,7 @@ impl Libro {
             self.avisos.push(a.into());
         }
     }
-    /// Color RGB de un índice de paleta; `None` es automático.
+    /// RGB colour of a palette index; `None` is automatic.
     pub fn color(&self, i: u16) -> Option<u32> {
         const BASE: [u32; 8] = [0x000000, 0xFFFFFF, 0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00, 0xFF00FF, 0x00FFFF];
         match i {
@@ -264,7 +264,7 @@ impl Libro {
             _ => None,
         }
     }
-    /// Cadena de BIFF: en BIFF8 con su byte de opciones (UTF-16 o Latin-1); en BIFF5, de un byte.
+    /// BIFF string: in BIFF8 with its options byte (UTF-16 or Latin-1); in BIFF5, single-byte.
     fn cadena(&self, l: &mut L, largo16: bool) -> Option<String> {
         let n = if largo16 { l.u16()? as usize } else { l.u8()? as usize };
         self.chars(l, n)
@@ -288,8 +288,8 @@ pub(crate) const PALETA: [u32; 56] = [
     0x333333,
 ];
 
-/// Lee una cadena de caracteres repartida en trozos (registro y sus CONTINUE). Al saltar de
-/// trozo en mitad de los caracteres, el trozo nuevo empieza con su propio byte de opciones.
+/// Reads a character string split into chunks (record and its CONTINUEs). When it jumps to a
+/// new chunk in the middle of the characters, the new chunk starts with its own options byte.
 struct Trozos<'a> {
     s: Vec<&'a [u8]>,
     i: usize,
@@ -346,7 +346,7 @@ impl<'a> Trozos<'a> {
             if anchos {
                 u.extend(b.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])));
             } else {
-                // Lo que vaya en UTF-16 antes se vuelca primero, para no desordenar.
+                // Whatever was in UTF-16 before is flushed first, to keep the order.
                 o.extend(char::decode_utf16(u.drain(..)).map(|c| c.unwrap_or('\u{FFFD}')));
                 o.extend(b.iter().map(|&c| c as char));
             }
@@ -358,7 +358,7 @@ impl<'a> Trozos<'a> {
     }
 }
 
-/// SST: cadenas compartidas, con sus tramos de formato y lo extendido (fonética) saltado.
+/// SST: shared strings, with their formatting runs and the extended data (phonetic) skipped.
 fn leer_sst(d: &[u8], cont: Vec<&[u8]>) -> Vec<Cadena> {
     let total = u32_(d, 4) as usize;
     let mut s = vec![d.get(8..).unwrap_or(&[])];
@@ -438,7 +438,7 @@ pub(crate) fn leer(w: &[u8]) -> Result<Libro, String> {
                     })
                 })();
                 l.fuentes.push(f.unwrap_or_default());
-                // El índice 4 no existe en BIFF: se rellena para que cuadren los demás.
+                // Index 4 does not exist in BIFF: it is filled in so the others line up.
                 if l.fuentes.len() == 4 {
                     l.fuentes.push(Fuente::default());
                 }
@@ -505,7 +505,7 @@ pub(crate) fn leer(w: &[u8]) -> Result<Libro, String> {
         return Err("El libro de Excel no tiene hojas.".into());
     }
     l.nombres_hoja = l.hojas.iter().map(|h| h.nombre.clone()).collect();
-    // Fórmulas de los nombres: ya se conocen las hojas y las referencias externas.
+    // Formulas of the names: the sheets and external references are known by now.
     for i in 0..l.nombres.len() {
         let n = &l.nombres[i];
         let f = formula::traducir(&l, &n.rgce, &n.extra, (0, 0), true);
@@ -621,12 +621,12 @@ fn xf5(d: &[u8]) -> Xf {
     }
 }
 
-/// Lee una cadena de un registro: XLUnicodeString en BIFF8, largo de 16 bits y bytes en BIFF5.
+/// Reads a string from a record: XLUnicodeString in BIFF8, 16-bit length and bytes in BIFF5.
 fn texto(l: &Libro, d: &[u8], p: usize) -> String {
     l.cadena(&mut L::en(d, p), true).unwrap_or_default()
 }
 
-/// Hipervínculo (HLINK): rango, y el objeto de enlace con sus campos opcionales.
+/// Hyperlink (HLINK): range, and the link object with its optional fields.
 fn enlace(d: &[u8]) -> Option<Enlace> {
     let mut r = L::new(d);
     let rango = [r.u16()?, r.u16()?, r.u16()?, r.u16()?];
@@ -679,7 +679,7 @@ fn enlace(d: &[u8]) -> Option<Enlace> {
     Some(e)
 }
 
-/// Texto de un cuadro de texto (TXO): sus CONTINUE llevan los caracteres con su byte de opciones.
+/// Text of a text box (TXO): its CONTINUEs carry the characters with their options byte.
 fn texto_txo(d: &[u8], cont: &[&[u8]]) -> String {
     let mut n = u16_(d, 10) as usize;
     let mut o = String::new();
@@ -797,7 +797,7 @@ fn leer_hoja(l: &mut Libro, w: &[u8], h: &mut Hoja, i: u16) {
                 if rgce.first() == Some(&0x01) && rgce.len() >= 5 {
                     fo.exp = Some((u16_(rgce, 1), u16_(rgce, 3)));
                 } else if rgce.first() == Some(&0x02) {
-                    // Tabla de datos (¿Qué pasa si?): solo valor.
+                    // Data table (what-if): value only.
                 } else {
                     fo.texto = formula::traducir(l, rgce, extra, (f, c), false);
                     if fo.texto.is_none() {
@@ -879,7 +879,7 @@ fn leer_hoja(l: &mut Libro, w: &[u8], h: &mut Hoja, i: u16) {
                 }
             }
             0x0041 => {
-                // x: columnas a la izquierda; y: filas arriba.
+                // x: columns to the left; y: rows above.
                 if h.panel.is_some() {
                     h.panel = Some((f, c));
                 }
@@ -899,7 +899,7 @@ fn leer_hoja(l: &mut Libro, w: &[u8], h: &mut Hoja, i: u16) {
                 }
             }
             0x005D => {
-                // Primer subregistro: ftCmo, con el tipo de objeto y su número.
+                // First subrecord: ftCmo, with the object type and its number.
                 let ot = u16_(d, 4);
                 ultimo_obj = Some(u16_(d, 6));
                 match ot {
@@ -936,7 +936,7 @@ fn leer_hoja(l: &mut Libro, w: &[u8], h: &mut Hoja, i: u16) {
                 }
                 h.pagina.ajuste = (u16_(d, 6), u16_(d, 8));
             }
-            // SETUP trae siempre ancho y alto, pero solo valen si WSBOOL pide ajustar.
+            // SETUP always carries width and height, but they only apply if WSBOOL asks for fit to page.
             0x0081 => h.pagina.ajustar = f & 0x100 != 0,
             0x0014 | 0x0015 if !d.is_empty() => {
                 let s = l.cadena(&mut L::new(d), biff8).unwrap_or_default();
@@ -957,7 +957,7 @@ fn leer_hoja(l: &mut Libro, w: &[u8], h: &mut Hoja, i: u16) {
         let t = objetos.remove(&id).unwrap_or_default();
         h.notas.push((f, c, autor, t));
     }
-    // Fórmulas compartidas y matriciales: su definición viene después de la primera celda.
+    // Shared and array formulas: their definition comes after the first cell.
     for k in 0..h.celdas.len() {
         let (f, c) = (h.celdas[k].f, h.celdas[k].c);
         let Valor::Formula(fo) = &mut h.celdas[k].v else { continue };
@@ -981,7 +981,7 @@ fn leer_hoja(l: &mut Libro, w: &[u8], h: &mut Hoja, i: u16) {
     if !ordenadas {
         h.celdas.sort_by_key(|c| (c.f, c.c));
     }
-    // Una celda repetida se queda con la última.
+    // A repeated cell keeps the last one.
     h.celdas.dedup_by(|b, a| {
         let igual = a.f == b.f && a.c == b.c;
         if igual {
@@ -989,7 +989,7 @@ fn leer_hoja(l: &mut Libro, w: &[u8], h: &mut Hoja, i: u16) {
         }
         igual
     });
-    // El filtro automático es el nombre oculto _FilterDatabase de la hoja.
+    // The autofilter is the sheet's hidden _FilterDatabase name.
     if let Some(n) = l.nombres.iter().find(|n| n.nombre == "_xlnm._FilterDatabase" && n.hoja == Some(i)) {
         h.filtro = n.formula.as_deref().and_then(formula::rango_de);
     }
@@ -1008,7 +1008,7 @@ mod pruebas {
         [f.to_le_bytes(), c.to_le_bytes(), xf.to_le_bytes()].concat()
     }
 
-    /// Flujo `Workbook` mínimo: lo global (con `global`) y una hoja con `hoja`.
+    /// Minimal `Workbook` stream: the globals (with `global`) and one sheet with `hoja`.
     fn libro(version: u16, global: &[(u16, Vec<u8>)], hoja: &[(u16, Vec<u8>)]) -> Vec<u8> {
         let mut o = vec![];
         reg(&mut o, 0x0809, &[version.to_le_bytes(), 5u16.to_le_bytes(), [0, 0], [0, 0]].concat());
@@ -1040,7 +1040,7 @@ mod pruebas {
         label.extend_from_slice(&[5, 0, b'A', 0xF1, b'o', b' ', 0x80]);
         let mut num = celda(0, 1, 0);
         num.extend_from_slice(&2.5f64.to_le_bytes());
-        // =B1+1 con referencia relativa de BIFF5 (fila de 16 bits con banderas y columna de 8).
+        // =B1+1 with a BIFF5 relative reference (16-bit row with flags and 8-bit column).
         let mut f = celda(0, 2, 0);
         f.extend_from_slice(&3.5f64.to_le_bytes());
         f.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
@@ -1061,7 +1061,7 @@ mod pruebas {
 
     #[test]
     fn biff8_mulrk_paneles_y_sst_partida() {
-        // SST de 2 cadenas: la segunda empieza comprimida y sigue en UTF-16 tras un CONTINUE.
+        // SST with 2 strings: the second starts compressed and continues in UTF-16 after a CONTINUE.
         let mut sst = vec![2, 0, 0, 0, 2, 0, 0, 0];
         sst.extend_from_slice(&[2, 0, 0, b'h', b'i']);
         sst.extend_from_slice(&[4, 0, 0, b'a', b'b']);
@@ -1093,7 +1093,7 @@ mod pruebas {
         let mut q = ooxml::Paquete::de_bytes(c.bytes).unwrap();
         let x = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap()).unwrap();
         assert!(x.contains("xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\""), "{x}");
-        // Con contraseña: error claro.
+        // Password protected: clear error.
         let w = libro(0x0600, &[(0x002F, vec![1, 0])], &[]);
         assert!(cifrado(&w));
         assert!(leer(&w).is_err());
