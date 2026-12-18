@@ -632,3 +632,6 @@ mod pruebas;
 #[path = "connector.rs"]
 mod connector;
 pub use connector::ConnectorKind;
+#[path = "fill.rs"]
+mod fill;
+pub use fill::{FillStyle, HATCHES};

@@ -68,3 +68,29 @@ fn hatches_are_kept_exactly() {
     let content = part(&back, "content.xml");
     assert!(content.contains("draw:fill=\"hatch\"") && content.contains("draw:fill-hatch-solid=\"true\" draw:fill-color=\"#ffff00\"") && content.contains("draw:fill-hatch-solid=\"false\""), "{content}");
 }
+
+/// What RustyDraw's editor changes (page size and name, layers, fill styles) reaches the ODG.
+#[test]
+fn editor_changes_reach_the_odg() {
+    use presentacion::edicion::{Editor, FillStyle, Layer};
+    let page = r#"<draw:rect draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/><draw:rect draw:name="B" svg:x="6cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/><draw:rect draw:name="C" svg:x="11cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/>"#;
+    let auto = "";
+    let pptx = a_pptx(&odg("", "", auto, page)).unwrap().bytes;
+    let mut e = Editor::nuevo(pptx).unwrap();
+    let ids: Vec<u32> = e.dibujar(0, &mut dibujo::Fuentes::default()).unwrap().1.iter().map(|f| f.id).collect();
+    assert_eq!(ids.len(), 3);
+    // A4 portrait, in points.
+    e.poner_tamano(595.3, 841.9).unwrap();
+    e.poner_nombre_pagina(0, "Planta").unwrap();
+    e.poner_capas(vec![Layer { name: "Cotas".into(), visible: true, printable: false, locked: true }]).unwrap();
+    e.poner_estilo_relleno(0, &ids[..1], FillStyle::Gradient(3)).unwrap();
+    e.poner_estilo_relleno(0, &ids[1..2], FillStyle::Hatch("cross")).unwrap();
+    e.poner_estilo_relleno(0, &ids[2..], FillStyle::Transparency(50)).unwrap();
+    let back = de_pptx_dibujo(&e.bytes().unwrap()).unwrap().bytes;
+    let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
+    assert!(styles.contains("fo:page-width=\"21cm\"") || styles.contains("fo:page-width=\"21.0"), "{styles}");
+    assert!(content.contains("draw:name=\"Planta\""), "{content}");
+    assert!(styles.contains("<draw:layer draw:name=\"Cotas\" draw:display=\"screen\" draw:protected=\"true\"/>"), "{styles}");
+    assert!(styles.contains("draw:style=\"radial\"") && styles.contains("<draw:hatch "), "{styles}");
+    assert!(content.contains("draw:opacity=\"50%\""), "{content}");
+}
