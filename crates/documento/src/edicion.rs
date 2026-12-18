@@ -6,6 +6,8 @@ use std::collections::{HashMap, HashSet};
 
 mod cambios;
 pub use cambios::ahora;
+mod estilos_doc;
+pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
 
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
@@ -1779,21 +1781,19 @@ impl Editor {
     fn estilo_id(&mut self, k: &str) -> R<String> {
         let Some(n) = k.strip_prefix('+') else { return Ok(k.to_string()) };
         let e = ESTILOS.iter().find(|e| e.0 == n).ok_or("no existe ese estilo")?;
-        let vacia = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"{W}\"/>");
-        let (parte, mut a) = self.leer_parte("styles", "styles", &vacia)?;
+        // En el árbol de estilos, para que se deshaga con el resto.
+        let i = self.parte_estilos()?;
+        let a = &self.otras[i].arbol;
         let base = a.raiz.elems().find(|s| s.es("style") && s.atr("type").as_deref() == Some("paragraph") && s.atr("default").is_some_and(|d| d == "1" || d == "true")).and_then(|s| s.atr("styleId"));
         let base = base.map_or(String::new(), |b| format!("<w:basedOn w:val=\"{0}\"/><w:next w:val=\"{0}\"/>", ooxml::arbol::escapar(&b)));
         let usado = |a: &Arbol, id: &str| a.raiz.elems().any(|s| s.atr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)));
         let mut id = format!("Of{}", n.replace(' ', ""));
-        while usado(&a, &id) {
+        while usado(a, &id) {
             id.push('x');
         }
         let nombre = if n.starts_with("heading") { n.to_string() } else { format!("{}{}", n[..1].to_uppercase(), &n[1..]) };
         let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{nombre}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{}</w:rPr></w:style>", e.2, e.3);
-        let x = a.de_texto(&s);
-        a.raiz.hijos.push(Hijo::E(x));
-        self.pend.todo = true;
-        self.q.poner(&parte, a.escribir());
+        self.meter_estilo(&s)?;
         Ok(id)
     }
     fn siguiente_estilo(&mut self, id: &str) -> Option<String> {
