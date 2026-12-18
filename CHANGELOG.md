@@ -4,6 +4,66 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Highlights
+- Screen reader support, the interface in five more languages, spell checking on every system,
+  and a clipboard that carries tables, images and shapes to and from other programs.
+
+### RustyWriter
+- Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
+  index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
+  alphabetical indexes.
+- Hyphenation options: hyphenation zone, consecutive hyphen limit and no hyphenation of capitals.
+- Soft hyphens (Ctrl+-), non-breaking hyphens (Ctrl+Shift+-) and non-breaking spaces
+  (Ctrl+Shift+Space).
+- Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND…) with number
+  formats, updated on demand; kept as Word fields and LibreOffice table formulas.
+- Table Properties (width, alignment, indent, repeated header row, rows breaking across pages),
+  Table AutoFormat with six looks, and split or join tables.
+- Frame position against the page, margin or text, and text wrapping on both sides, only before,
+  only after or on the wider side.
+- Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
+
+### RustyCalc
+- Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,
+  dates, month and day names, currency, booleans and error names.
+- Function names as LibreOffice shows them in each language (SOMME, SUMME, SOMMA, SOMA…); English
+  names are always accepted and files keep English formulas.
+- Ranges copy to other programs as an HTML table with values and basic formatting, plus
+  tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
+
+### RustyImpress and RustyDraw
+- Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
+- Trigger animations start on a click on another shape.
+- Insert > Audio or Video… embeds a clip, checked by its content, with a poster frame.
+- Multi-selection in the slide sorter and panel: drag, duplicate, delete and hide several slides.
+- Hidden slides are greyed and struck through in the sorter and skipped in the show.
+- Long speaker notes and outline lines wrap.
+- Shapes travel between RustyImpress and RustyDraw windows and stay editable; shapes, slides,
+  charts and pictures copy out as PNG.
+
+### Every app
+- Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
+  macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
+  page, the active Calc cell and the current slide are exposed; password fields never reveal
+  their content.
+- F6 and Shift+F6 cycle through the bars with a visible focus frame; Shift+F10 and the Menu key
+  open the context menu.
+- Interface in French, German, Italian, Portuguese (Portugal and Brazil) and Catalan (also for
+  Valencian), with LibreOffice's terminology and Alt+letter menu keys in each language.
+- Spell checking on every system: the system spell checker on Windows 8+ and macOS, Hunspell on
+  Linux. Tools > Languages and Dictionaries downloads LibreOffice's official dictionaries on
+  demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
+- Clipboard with every format on Wayland, X11, Windows and macOS, made only when another program
+  asks; images paste from other programs; PRIMARY selection on Wayland.
+
+### Security
+- Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never
+  end the program; formulas in pasted HTML from other programs arrive as text.
+- Dictionary downloads only happen on a click, and nothing downloaded is ever run.
+
+### Fixed
+- `rustyoffice --help | head` no longer panics on a closed pipe.
+
 ## [0.2.0-alpha] - 2026-12-18
 
 ### Highlights
