@@ -293,6 +293,8 @@ pub struct App {
     raton: (f32, f32),
     arrastre: Arrastre,
     pulsado: (f32, f32),
+    /// Con Ctrl: en las hojas, solo así se abre un enlace.
+    pulsado_ctrl: bool,
     busca: Option<Campo>,
     /// Texto de sustitución, si se está reemplazando.
     reemplazo: Option<Campo>,
@@ -455,6 +457,7 @@ impl App {
             raton: (-1., -1.),
             arrastre: Arrastre::No,
             pulsado: (0., 0.),
+            pulsado_ctrl: false,
             busca: None,
             reemplazo: None,
             foco: None,
@@ -778,6 +781,7 @@ impl App {
             o.extend(dibujo::marco(0., y, aw, ah - y, 3., t.acento));
             self.rotulo(&mut o, "Suelta para abrir", aw / 2., y + (ah - y) / 2., 20., t.texto, true);
         }
+        self.pintar_comentarios_fijos(&mut o, t);
         self.pintar_validacion(&mut o, aw, ah, t);
         self.pintar_comentario(&mut o, aw, ah, t);
         self.pintar_ayuda(&mut o, aw, t);
@@ -1608,6 +1612,7 @@ impl App {
         }
         self.raton = (x, y);
         self.pulsado = (x, y);
+        self.pulsado_ctrl = m.ctrl;
         let a = self.zona(x, y);
         if a.is_none() && self.pregunta.is_some() {
             return None;
@@ -1722,7 +1727,7 @@ impl App {
             return None;
         }
         let d = match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Hoja(v)) => {
+            Some(Vista::Hoja(v)) if self.pulsado_ctrl => {
                 let d = v.enlace_en(x, y)?;
                 if d.starts_with('#') {
                     v.ir_a_referencia(&d);

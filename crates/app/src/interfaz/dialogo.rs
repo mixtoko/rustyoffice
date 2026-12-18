@@ -4,6 +4,7 @@ use super::*;
 use ::hoja::estilos::Trazo;
 use std::collections::HashMap;
 
+mod celda;
 mod condicional;
 mod formato;
 mod grafico;
@@ -28,6 +29,8 @@ pub(super) enum Act {
     /// La flecha de la lista de validación, y el valor elegido de ella.
     Lista,
     Valor(u16),
+    /// Una orden de menú que no abre diálogo.
+    Hacer(celda::Hace),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Abre {
@@ -36,6 +39,8 @@ pub(super) enum Abre {
     NuevaCondicional,
     Validacion,
     Grafico,
+    Nota,
+    Enlace,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -186,8 +191,10 @@ pub(super) fn numero(s: &str) -> Option<f64> {
 impl App {
     /// Entradas propias del menú de las celdas.
     pub(super) fn opciones_celda(&mut self, v: &mut Vec<barra::Opcion>) {
-        let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        v.extend([op("Formato condicional…", "", abre(Abre::Condicional)), op("Validación de datos…", "", abre(Abre::Validacion)), raya()]);
+        // Lo demás está en el menú «Datos»: este no debe salirse de la pantalla.
+        v.push(raya());
+        self.opciones_nota(v);
+        v.push(raya());
     }
     /// Menú «Datos» de la barra: lo que trabaja con rangos y hojas enteras.
     fn menu_datos(&mut self) {
@@ -242,6 +249,7 @@ impl App {
             Act::MenuDatos => return self.menu_datos(),
             Act::Lista => return self.desplegar_lista(),
             Act::Valor(k) => return self.elegir_de_lista(k),
+            Act::Hacer(h) => return self.hacer_celda(h),
             _ => {}
         }
         if let Act::Abrir(x) = a {
@@ -251,12 +259,14 @@ impl App {
                 Abre::NuevaCondicional => self.abrir_condicional(true),
                 Abre::Validacion => self.abrir_validacion(),
                 Abre::Grafico => self.abrir_grafico(),
+                Abre::Nota => self.abrir_nota(),
+                Abre::Enlace => self.abrir_enlace(),
             }
             return;
         }
         let Some(mut d) = self.dialogo.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) => {}
+            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) => {}
             Act::Aceptar => {
                 self.dialogo = Some(d);
                 return self.aceptar_dialogo();

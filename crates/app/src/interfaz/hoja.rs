@@ -617,7 +617,7 @@ impl App {
             }
         }
         match k {
-            Tecla::Letra('1') if m.ctrl => self.abrir_formato(),
+            _ if self.atajo_hoja(k, m) => {}
             Tecla::F2 => {
                 self.empezar_celda(None);
             }
