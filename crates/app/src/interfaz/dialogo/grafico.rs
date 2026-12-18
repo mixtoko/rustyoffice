@@ -1,4 +1,4 @@
-//! Editar un gráfico: tipo, datos, títulos, leyenda y colores de las series.
+//! Edit a chart: type, data, titles, legend and series colours.
 use super::*;
 use ::hoja::editar_grafico::{datos_de, tipo_de, CambioGrafico};
 use ::hoja::objetos::GRAFICOS;
@@ -25,7 +25,7 @@ struct EditarGrafico {
     campos0: Vec<(u8, String)>,
 }
 
-/// `Hoja!A1:B2`, o `A1:B2` si es la misma hoja.
+/// `Hoja!A1:B2`, or `A1:B2` if it is the same sheet.
 fn texto_datos(d: &Option<(Option<String>, Rango)>) -> String {
     match d {
         Some((Some(h), r)) => format!("{}!{}", ::hoja::funciones::citar_hoja(h), r.a1()),
@@ -44,7 +44,7 @@ fn leer_datos(s: &str) -> Result<(Option<String>, Rango), String> {
 }
 
 impl App {
-    /// Entradas del menú de un objeto de la hoja.
+    /// Entries of the menu of a sheet object.
     pub(in super::super) fn opciones_objeto(&mut self, i: usize) -> Vec<barra::Opcion> {
         let grafico = self.vista_hoja().and_then(|v| v.hoja()).is_some_and(|h| h.objetos.get(i).is_some_and(|o| matches!(o.contenido, Objeto::Grafico(_))));
         if grafico {
@@ -75,7 +75,7 @@ impl App {
             .map(|(i, s)| (if s.nombre.is_empty() { trf!("Serie {}", i + 1) } else { s.nombre.clone() }, s.color.unwrap_or(g.colores.get(i % g.colores.len().max(1)).copied().unwrap_or(0x4472C4))))
             .collect();
         let campos = vec![
-            // De la misma hoja, sin su nombre.
+            // From the same sheet, without its name.
             (DATOS, texto_datos(&datos_de(g).map(|(n, r)| (n.filter(|n| !n.eq_ignore_ascii_case(&h.nombre)), r)))),
             (TITULO, g.titulo.clone().unwrap_or_default()),
             (EJE_X, g.titulo_cat.clone().unwrap_or_default()),
@@ -150,7 +150,7 @@ impl Contenido for EditarGrafico {
         if self.leyenda != self.leyenda0 || c.datos.is_some() || c.tipo.is_some() {
             c.leyenda = Some(LEYENDAS[self.leyenda].1);
         }
-        // Rehecho, cada serie vuelve a su color de siempre salvo las que se han tocado.
+        // Once rebuilt, each series goes back to its usual colour except the ones that were changed.
         c.colores = self.series.iter().enumerate().filter(|(i, s)| self.colores0.get(*i) != Some(&s.1)).map(|(i, s)| (i, s.1)).collect();
         let (hoja, k) = (self.hoja, self.objeto);
         app.editar(|e, w| e.editar_grafico(&mut w.libro, hoja, k, c)).ok_or_else(|| condicional::nota(app))

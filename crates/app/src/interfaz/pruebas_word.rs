@@ -61,7 +61,7 @@ fn escribir_moverse_y_borrar() {
     assert_eq!(b.texto(), "¡Hmundo!\nSegunda línea");
     b.con(Tecla::Letra('z'), true, false);
     assert_eq!(b.texto(), "¡Hola mundo!\nSegunda línea");
-    // Con mayúsculas se elige, y lo que se escribe lo sustituye.
+    // With Shift it selects, and whatever is typed replaces it.
     b.con(Tecla::Inicio, true, false);
     b.con(Tecla::Fin, false, true);
     b.teclea("X");
@@ -91,7 +91,7 @@ fn formato_y_listas() {
     documento::parrafos(&d.secciones[0].bloques, &mut |p| v.push((p.marca.as_ref().map(|m| m.texto.clone()).unwrap_or_default(), p.logico(), p.trozos[0].prop.negrita)));
     assert_eq!(v[0], (String::new(), "Fuerte normal".into(), true));
     assert_eq!(v[1..].iter().map(|x| format!("{}{}", x.0, x.1)).collect::<Vec<_>>(), ["1.uno", "2.dos", "a.nivel"]);
-    // El estilo de título sale en el menú aunque el documento no lo tenga.
+    // The heading style appears in the menu even if the document does not have it.
     b.con(Tecla::Inicio, true, false);
     b.accion(Accion::MenuEstilos);
     b.accion(Accion::Estilo(1));
@@ -147,7 +147,7 @@ fn editar_uno_abierto_y_guardarlo() {
     let mut b = Banco::nuevo();
     b.app.abrir(p.clone());
     b.esperar();
-    // Sin cursor, las teclas no escriben nada.
+    // Without a cursor, keys do not type anything.
     b.teclea("no");
     assert!(!b.app.pestanas[0].cambiado());
     let c = b.app.contenido;
@@ -160,7 +160,7 @@ fn editar_uno_abierto_y_guardarlo() {
     let mut f = documento::edicion::Editor::nuevo(std::fs::read(&p).unwrap()).unwrap();
     assert_eq!(f.logico(f.inicio().p), "Sí, guardado");
     f.bytes().unwrap();
-    // Cerrar con cambios pregunta.
+    // Closing with changes asks first.
     b.teclea("!");
     b.con(Tecla::Letra('w'), true, false);
     assert!(b.app.pregunta.is_some());
@@ -174,7 +174,7 @@ fn exporta_a_pdf() {
     b.teclea("Hola");
     b.app.hacer(Accion::Nuevo);
     b.pintar();
-    // Una hoja vacía no da un PDF en blanco.
+    // An empty sheet does not produce a blank PDF.
     for (i, bien) in [(0, true), (1, false)] {
         b.app.actual = i;
         let id = b.app.pestanas[i].id;
@@ -252,7 +252,7 @@ fn recarga_sin_perder_lo_escrito() {
     assert!(!b.app.pestanas[0].cambiado() && b.app.pestanas[0].nota.as_ref().unwrap().contains("Espera"));
     b.esperar();
     assert!(b.texto().contains("dos, de otro"));
-    // La versión nueva no se puede leer: no se pisa sin preguntar.
+    // The new version cannot be read: it is not overwritten without asking.
     let c = b.app.contenido;
     b.clic(c[0] + c[2] / 2., c[1] + 200.);
     d.con("r.docx", b"\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1 con clave");
@@ -276,7 +276,7 @@ fn pdf_y_recarga() {
     b.con(Tecla::F5, false, false);
     assert!(b.app.leyendo() && b.app.pestanas[0].conversion.is_none());
     b.esperar();
-    // Un nombre sin extensión es de PDF, no de Word.
+    // A name without an extension is a PDF name, not a Word one.
     b.app.hacer(Accion::ExportarPdf);
     let Some(Orden2::GuardarComo { id, .. }) = b.con(Tecla::Intro, false, false) else { panic!() };
     b.app.evento(Evento::Guardar(id, Some(d.0.join("salida"))));

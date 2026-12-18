@@ -1,4 +1,4 @@
-//! Dibujo de la vista de edición: miniaturas, diapositiva, marcas de lo elegido, notas y barra.
+//! Drawing of the editing view: thumbnails, slide, selection marks, notes and bar.
 use super::*;
 use dibujo::Patron;
 
@@ -6,7 +6,7 @@ const TINTA: u32 = 0x1A6FD4;
 const TAM_NOTAS: f32 = 14.;
 
 impl VistaLaminas {
-    /// Reparte el sitio: miniaturas a la izquierda, la diapositiva y las notas debajo.
+    /// Splits the space: thumbnails on the left, the slide and the notes below it.
     fn medir(&mut self, area: Caja) {
         let [x, y, w, h] = area;
         let pw = (w * 0.16).clamp(110., 210.).min(w * 0.45);
@@ -109,7 +109,7 @@ impl VistaLaminas {
         }
         pintor.pintar(l, &o, e, 0., 0.);
         l.sacar_recorte();
-        // Miniaturas de versiones que ya no están.
+        // Thumbnails of versions that no longer exist.
         if self.minis.len() > 2 * n + 64 {
             let vivas: std::collections::HashSet<u64> = (0..n).map(|i| self.ver(i)).collect();
             self.minis.retain(|v, _| vivas.contains(v));
@@ -143,7 +143,7 @@ impl VistaLaminas {
         movidas.sort();
         let ord = &pag.ordenes;
         let mut a = 0;
-        // Lo que se mueve, en su sitio de la pila y desplazado.
+        // What is being moved, in its place in the stack and offset.
         for (i0, i1) in movidas {
             let (i0, i1) = (i0.clamp(a, ord.len()), i1.clamp(a, ord.len()));
             pintor.pintar(l, &ord[a..i0], ke, x0, y0);
@@ -151,7 +151,7 @@ impl VistaLaminas {
             a = i1;
         }
         pintor.pintar(l, &ord[a..], ke, x0, y0);
-        // Texto de ejemplo de los marcadores vacíos, salvo donde se escribe.
+        // Sample text of empty placeholders, except where text is being typed.
         let escribe = self.texto.as_ref().map(|t| t.forma);
         for fv in self.formas() {
             if !fv.pista.is_empty() && Some(fv.id) != escribe {
@@ -165,7 +165,7 @@ impl VistaLaminas {
         }
         l.sacar_recorte();
     }
-    /// De la diapositiva a la pantalla, con el giro de la forma.
+    /// From the slide to the screen, with the shape's rotation.
     pub(in crate::interfaz) fn a_pantalla(&self, fv: Option<&FormaVista>, p: (f32, f32)) -> (f32, f32) {
         let p = match fv.filter(|f| f.giro != 0.) {
             Some(f) => girar(p, f, f.giro),
@@ -173,7 +173,7 @@ impl VistaLaminas {
         };
         (self.sitio.ox + p.0 * self.sitio.k, self.sitio.oy + p.1 * self.sitio.k)
     }
-    /// Marcas sobre la diapositiva: lo elegido, sus tiradores, el cursor y la selección de texto.
+    /// Marks on the slide: the selection, its handles, the cursor and the text selection.
     fn capa(&self, o: &mut Vec<Orden>, t: &Tema) {
         let s = self.sitio;
         let d = match self.gesto {
@@ -303,7 +303,7 @@ impl VistaLaminas {
             puestas.push((id, w + 2.));
         }
     }
-    /// Tiradores de una forma, en la pantalla: esquinas y lados en el orden de las agujas.
+    /// Handles of a shape, on screen: corners and sides in clockwise order.
     pub(in crate::interfaz) fn asas(&self, fv: &FormaVista) -> [(f32, f32); 8] {
         let [x, y, w, h] = fv.caja;
         let p = [(x, y), (x + w / 2., y), (x + w, y), (x + w, y + h / 2.), (x + w, y + h), (x + w / 2., y + h), (x, y + h), (x, y + h / 2.)];
@@ -315,7 +315,7 @@ impl VistaLaminas {
 fn circulo(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
     (0..16).map(|k| (k as f32 * std::f32::consts::TAU / 16.).sin_cos()).map(|(s, c)| (x + r * c, y + r * s)).collect()
 }
-/// Gira un punto alrededor del centro de la forma.
+/// Rotates a point around the centre of the shape.
 pub(in crate::interfaz) fn girar(p: (f32, f32), f: &FormaVista, grados: f32) -> (f32, f32) {
     let [x, y, w, h] = f.caja;
     let (cx, cy) = (x + w / 2., y + h / 2.);
@@ -323,14 +323,14 @@ pub(in crate::interfaz) fn girar(p: (f32, f32), f: &FormaVista, grados: f32) -> 
     let (dx, dy) = (p.0 - cx, p.1 - cy);
     (cx + dx * c - dy * s, cy + dx * s + dy * c)
 }
-/// Dónde va el cursor: x, arriba y alto, en puntos de la diapositiva.
+/// Where the cursor goes: x, top and height, in slide points.
 pub(in crate::interfaz) fn sitio_cursor(tv: &presentacion::TextoVista, pos: PosT) -> Option<(f32, f32, f32)> {
     let hs = || tv.hitos.iter().filter(|h| h.par == pos.p);
     let h = hs().find(|h| h.ini <= pos.i && pos.i < h.fin).or_else(|| hs().filter(|h| h.fin <= pos.i).last()).or_else(|| hs().next())?;
     let x = h.x + if pos.i <= h.ini { 0. } else { h.x_de(pos.i) };
     Some((x, h.y, h.h))
 }
-/// Composición de las notas sin escribir en ellas, igual que la del campo.
+/// Layout of the notes when not typing in them, the same as the field's.
 fn caja_notas(s: &str, n: Caja, cara: &Arc<dibujo::Cara>) -> Caja {
     let paso = cara.alto() * TAM_NOTAS;
     let una = !s.contains('\n');
@@ -354,7 +354,7 @@ pub(in crate::interfaz) fn byte_en_notas(s: &str, n: Caja, x: f32, y: f32, f: &m
 }
 
 impl App {
-    /// Notas del orador bajo la diapositiva.
+    /// Speaker notes below the slide.
     pub(in crate::interfaz) fn sobre_laminas(&mut self, o: &mut Vec<Orden>, t: &Tema) {
         let Some(v) = self.laminas() else { return };
         if v.en_patron() {
@@ -405,7 +405,7 @@ impl App {
             }
         }
     }
-    /// Barra de formato de las presentaciones.
+    /// Format bar of presentations.
     pub(in crate::interfaz) fn barra_laminas(&mut self, o: &mut Vec<Orden>, aw: f32, t: &Tema) {
         use barra::Icono;
         let y = ALTO_PEST + ALTO_BARRA;

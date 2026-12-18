@@ -1,5 +1,5 @@
-//! Diálogos con teclado (Tab, Intro, Esc): campos, casillas, listas, colores y botones.
-//! Cada diálogo, en su submódulo, dice qué controles enseña, qué hace al tocarlos y al aceptar.
+//! Keyboard dialogs (Tab, Enter, Esc): fields, check boxes, lists, colours and buttons.
+//! Each dialog, in its submodule, says which controls it shows and what it does when they are touched and on accepting.
 use super::*;
 use ::hoja::estilos::Trazo;
 use std::collections::HashMap;
@@ -21,7 +21,7 @@ mod validacion;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Act {
-    /// Pulsación que no hace nada: el diálogo tapa lo de detrás.
+    /// A click that does nothing: the dialog covers what is behind it.
     Nada,
     Marcar(u8),
     Elegir(u8, u16),
@@ -31,14 +31,14 @@ pub(super) enum Act {
     Boton(u8),
     Aceptar,
     Cancelar,
-    /// Abre un diálogo desde un menú.
+    /// Opens a dialog from a menu.
     Abrir(Abre),
-    /// El menú «Datos» de las hojas.
+    /// The «Datos» menu of sheets.
     MenuDatos,
-    /// La flecha de la lista de validación, y el valor elegido de ella.
+    /// The arrow of the validation list, and the value chosen from it.
     Lista,
     Valor(u16),
-    /// Una orden de menú que no abre diálogo.
+    /// A menu command that does not open a dialog.
     Hacer(celda::Hace),
     HacerHoja(datos::HaceHoja),
     /// The Name Box.
@@ -71,10 +71,10 @@ pub(super) enum Abre {
     ImpresionHoja,
 }
 
-/// Lo que dibuja un diálogo, fila a fila.
+/// What a dialog draws, row by row.
 pub(super) enum Control {
     Rotulo(String),
-    /// Texto gris que ocupa el resto de la fila.
+    /// Grey text that takes the rest of the row.
     Tenue(String),
     Campo { id: u8, ancho: f32 },
     /// A field that shows dots instead of what is typed.
@@ -86,10 +86,10 @@ pub(super) enum Control {
     Boton { id: u8, texto: String },
     Pestanas { id: u8, opciones: Vec<&'static str>, elegida: usize },
     Muestra(Box<Muestra>),
-    /// Filas dentro de una columna de ese ancho, al lado de lo demás.
+    /// Rows inside a column of that width, next to the rest.
     Columna(f32, Vec<Vec<Control>>),
 }
-/// Vista previa de una celda con su formato.
+/// Preview of a cell with its format.
 #[derive(Clone, Default)]
 pub(super) struct Muestra {
     pub ancho: f32,
@@ -103,11 +103,11 @@ pub(super) struct Muestra {
     pub tachado: bool,
     pub color: Option<u32>,
     pub relleno: Option<u32>,
-    /// 0 izquierda, 1 centro, 2 derecha.
+    /// 0 left, 1 centre, 2 right.
     pub alin: u8,
-    /// Izquierda, derecha, arriba, abajo y las dos diagonales.
+    /// Left, right, top, bottom and the two diagonals.
     pub bordes: [Option<(Trazo, u32)>; 6],
-    /// Interiores horizontal y vertical, cuando se ve un rango.
+    /// Inner horizontal and vertical, when a range is shown.
     pub interior: [Option<(Trazo, u32)>; 2],
 }
 
@@ -122,26 +122,26 @@ enum Tipo {
     Pestanas,
 }
 
-/// Lo propio de cada diálogo.
+/// What is specific to each dialog.
 pub(super) trait Contenido {
     fn titulo(&self) -> String;
     fn ancho(&self) -> f32 {
         480.
     }
     fn filas(&self, d: &Dialogo) -> Vec<Vec<Control>>;
-    /// Rótulo del botón de aceptar; sin él, solo hay «Cerrar».
+    /// Label of the accept button; without it, there is only «Cerrar».
     fn boton(&self) -> Option<&'static str> {
         Some("Aceptar")
     }
     fn tocar(&mut self, _app: &mut App, _d: &mut Dialogo, _a: Act) {}
-    /// Aplica lo elegido; con error, el diálogo sigue abierto y lo dice.
+    /// Applies the choice; on error the dialog stays open and says so.
     fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String>;
-    /// Al cancelarlo, antes de cerrarse.
+    /// When it is cancelled, before closing.
     fn cancelar(&mut self, _app: &mut App, _d: &mut Dialogo) {}
-    /// Lo que devuelve, al aceptarse, un diálogo abierto encima de este.
+    /// What a dialog opened on top of this one returns when it is accepted.
     fn recibir(&mut self, _app: &mut App, _d: &mut Dialogo, _x: Box<dyn std::any::Any>) {}
 }
-/// Ocupa el sitio del contenido mientras se le presta el diálogo.
+/// Takes the place of the content while the dialog is lent to it.
 struct Vacio;
 impl Contenido for Vacio {
     fn titulo(&self) -> String {
@@ -163,17 +163,17 @@ pub(super) struct Dialogo {
     pub paleta: Option<u8>,
     desde: HashMap<u8, usize>,
     pub nota: Option<String>,
-    /// Controles que reciben el foco, en orden, con lo elegido y cuántas opciones tienen.
+    /// Controls that take focus, in order, with the current choice and how many options they have.
     orden: Vec<(u8, Tipo, usize, usize)>,
     cajas: HashMap<u8, Caja>,
-    /// Diálogo del que se salió para abrir este; vuelve al cerrarlo.
+    /// Dialog that was left to open this one; it comes back when this one closes.
     anterior: Option<Box<Dialogo>>,
-    /// Lo pide un control: abrir otro encima.
+    /// Requested by a control: open another one on top.
     pub siguiente: Option<Box<Dialogo>>,
     pub cerrar: bool,
-    /// Para el diálogo de debajo, al aceptar.
+    /// For the dialog underneath, on accepting.
     pub devolver: Option<Box<dyn std::any::Any>>,
-    /// Solo está para el de encima: si este se cancela, se cierra también.
+    /// Only there for the one on top: if this one is cancelled, that one closes too.
     pub solo_encima: bool,
 }
 
@@ -194,11 +194,11 @@ impl Dialogo {
         }
         d
     }
-    /// Otro diálogo encima de este, de la misma pestaña.
+    /// Another dialog on top of this one, from the same tab.
     pub fn encima(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
         self.siguiente = Some(Box::new(Dialogo::nuevo(self.pestana, que, campos, foco)));
     }
-    /// Presta el diálogo a su contenido.
+    /// Lends the dialog to its content.
     fn con<T>(&mut self, f: impl FnOnce(&mut dyn Contenido, &mut Dialogo) -> T) -> T {
         let mut q = std::mem::replace(&mut self.que, Box::new(Vacio));
         let r = f(&mut *q, self);
@@ -213,20 +213,20 @@ impl Dialogo {
     }
 }
 
-/// Número escrito en un campo, con coma o punto.
+/// Number typed in a field, with a comma or a dot.
 pub(super) fn numero(s: &str) -> Option<f64> {
     s.trim().replace(',', ".").parse::<f64>().ok().filter(|x| x.is_finite())
 }
 
 impl App {
-    /// Entradas propias del menú de las celdas.
+    /// Own entries of the cell menu.
     pub(super) fn opciones_celda(&mut self, v: &mut Vec<barra::Opcion>) {
-        // Lo demás está en el menú «Datos»: este no debe salirse de la pantalla.
+        // The rest is in the «Datos» menu: this one must not run off the screen.
         v.push(raya());
         self.opciones_nota(v);
         v.push(raya());
     }
-    /// Menú «Datos» de la barra: lo que trabaja con rangos y hojas enteras.
+    /// «Datos» menu of the bar: what works on ranges and whole sheets.
     fn menu_datos(&mut self) {
         let Some(c) = self.zonas.iter().find(|z| z.1 == Accion::Dialogo(Act::MenuDatos)).map(|z| z.0) else { return };
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
@@ -240,7 +240,7 @@ impl App {
         self.menu = None;
         self.dialogo = Some(Dialogo::nuevo(p.id, que, campos, foco));
     }
-    /// Cierra el de encima; si salió de otro, vuelve a él con lo que devuelva.
+    /// Closes the one on top; if it came from another, goes back to it with whatever it returns.
     pub(super) fn cerrar_dialogo(&mut self) {
         let Some(mut d) = self.dialogo.take() else { return };
         if let Some(mut a) = d.anterior.take() {
@@ -256,7 +256,7 @@ impl App {
             }
         }
     }
-    /// Aplica lo elegido. Si falla, el diálogo sigue abierto con el motivo.
+    /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn aceptar_dialogo(&mut self) {
         let Some(mut d) = self.dialogo.take() else { return };
         let aqui = self.pestanas.get(self.actual).map(|p| p.id);
@@ -409,7 +409,7 @@ impl App {
         }
         None
     }
-    /// Pega en el campo que tiene el foco.
+    /// Pastes into the field that has focus.
     pub(super) fn pegar_dialogo(&mut self, s: &str) {
         let Some(d) = self.dialogo.as_mut() else { return };
         if d.orden.iter().any(|x| x.0 == d.foco && x.1 == Tipo::Campo) {
@@ -429,7 +429,7 @@ impl App {
         }
     }
 
-    // ---------- Dibujo ----------
+    // ---------- Drawing ----------
 
     fn alto_control(c: &Control) -> f32 {
         match c {
@@ -450,7 +450,7 @@ impl App {
         let w = d.que.ancho().min(aw - 8.).max(200.);
         let cuerpo: f32 = filas.iter().map(Self::alto_fila).sum();
         let h = 46. + cuerpo + if d.nota.is_some() { 24. } else { 0. } + 50.;
-        // Arriba fijo: al cambiar de página no salta.
+        // Fixed top: it does not jump when the page changes.
         let (x, y) = (((aw - w) / 2.).max(4.), (ah * 0.14).min(ah - h).max(4.));
         self.zonas.push(([0., 0., aw, ah], Accion::Dialogo(Act::Nada)));
         o.push(Orden::Velo { x: 0., y: 0., w: aw, h: ah, color: 0, alfa: 0.12 });
@@ -464,7 +464,7 @@ impl App {
         if let Some(n) = &d.nota {
             self.recortado(o, n, x + 16., yy + 10., w - 32., TAM, 0xC0392B);
         }
-        // Botones abajo a la derecha: el primero es el de aceptar.
+        // Buttons at the bottom right: the first one is the accept button.
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
         let botones: Vec<(&str, Act)> = match d.que.boton() {
@@ -500,7 +500,7 @@ impl App {
         }
         self.dialogo = Some(d);
     }
-    /// Dibuja filas de controles desde (x, y). Devuelve dónde acaban.
+    /// Draws rows of controls from (x, y). Returns where they end.
     fn filas_dialogo(&mut self, o: &mut Vec<Orden>, d: &mut Dialogo, filas: Vec<Vec<Control>>, x0: f32, mut yy: f32, marco: [f32; 2], t: &Tema) -> f32 {
         for fila in filas {
             let hf = Self::alto_fila(&fila);
@@ -512,7 +512,7 @@ impl App {
         }
         yy
     }
-    /// Dibuja un control y devuelve cuánto avanza a la derecha.
+    /// Draws one control and returns how far it advances to the right.
     fn control(&mut self, o: &mut Vec<Orden>, d: &mut Dialogo, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Tema) -> f32 {
         let ch = Self::alto_control(&c);
         match c {
@@ -728,7 +728,7 @@ impl App {
     }
 }
 
-/// Punta de un desplegable.
+/// Tip of a drop-down.
 fn flecha(o: &mut Vec<Orden>, x: f32, y: f32, color: u32) {
     o.push(Orden::Poligono { puntos: vec![(x - 4., y - 2.), (x + 4., y - 2.), (x, y + 3.)], color });
 }
