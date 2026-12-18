@@ -46,6 +46,9 @@ impl Banco {
         self.pintar();
     }
     fn ids(&mut self) -> Vec<u32> {
+        // Las formas se conocen al preparar la edición, con el primer clic.
+        self.app.preparar_laminas().unwrap();
+        self.pintar();
         self.vl().formas().iter().map(|f| f.id).collect()
     }
     fn releer(&mut self) -> Editor {
@@ -234,4 +237,46 @@ fn transiciones_de_cada_tipo_mezclan_sin_salirse() {
             }
         }
     }
+}
+
+#[test]
+fn abre_edita_guarda_y_pregunta_al_cerrar() {
+    let datos = Editor::en_blanco().bytes().unwrap();
+    let p = std::env::temp_dir().join(format!("oficina-pp-{}.pptx", std::process::id()));
+    std::fs::write(&p, &datos).unwrap();
+    let mut b = Banco::nuevo();
+    b.app.abrir(p.clone());
+    b.esperar();
+    assert!(matches!(b.app.vista(), Some(Vista::Laminas(_))));
+    // Sin nada elegido, las letras no escriben.
+    b.escribe("no");
+    assert!(!b.app.pestanas[0].cambiado());
+    let id = b.ids()[0];
+    let c = b.centro_de(id);
+    b.clic(c.0, c.1);
+    b.escribe("Guardado");
+    assert!(b.app.pestanas[0].cambiado());
+    b.pulsa(Tecla::Letra('s'), true, false);
+    assert!(!b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
+    let mut e = Editor::nuevo(std::fs::read(&p).unwrap()).unwrap();
+    let (_, f) = e.dibujar(0, &mut b.app.fuentes).unwrap();
+    assert!(f.iter().any(|f| f.texto.as_ref().is_some_and(|t| t.hitos.iter().any(|h| h.log == "Guardado"))));
+    // Cerrar con cambios pregunta.
+    b.escribe("!");
+    b.pulsa(Tecla::Letra('w'), true, false);
+    assert!(b.app.pregunta.is_some());
+    std::fs::remove_file(p).unwrap();
+}
+
+#[test]
+fn una_nueva_se_guarda_como_pptx() {
+    let mut b = Banco::presentacion();
+    let Some(Orden2::GuardarComo { nombre: sugerido, pdf: false, .. }) = b.pulsa(Tecla::Letra('s'), true, false) else { panic!("no pide dónde") };
+    assert!(sugerido.ends_with(".pptx"), "{sugerido}");
+    let ruta = std::env::temp_dir().join(format!("oficina-pn-{}.pptx", std::process::id()));
+    let id = b.app.pestanas[0].id;
+    b.app.evento(Evento::Guardar(id, Some(ruta.clone())));
+    assert!(!b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
+    assert!(presentacion::abrir(&ruta, &mut b.app.fuentes, &mut |_| {}).is_ok_and(|p| p.paginas.len() == 1));
+    std::fs::remove_file(ruta).unwrap();
 }
