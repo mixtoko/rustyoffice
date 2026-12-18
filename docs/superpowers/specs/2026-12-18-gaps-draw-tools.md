@@ -55,7 +55,7 @@ Items 10 and 11 are the largest and least used; they go last.
   Layers…: visible, printed, locked, add, move the selection; hidden layers not drawn, locked
   ones not selectable), 9 (dimension lines read, drawn with their length, kept, and a tool),
   10 (SVG import of paths and basic shapes with transforms and styles).
-- Checked with LibreOffice 25 (headless, temporary profile): a drawing saved by RustyDraw with
+- Checked with LibreOffice 26.8 (headless, temporary profile): a drawing saved by RustyDraw with
   a new layer, a dimension line, a radial gradient, a hatch and a page name opens with all of
   them.
 - Also fixed: saving a new document after undoing back to its start dropped its parts.
