@@ -95,6 +95,8 @@ impl SlidesView {
             }
             if i == self.current {
                 l.rect((tx - 3.) * e, (ty - 3.) * e, (mw + 6.) * e, (mh + 6.) * e, t.accent);
+            } else if self.is_picked(i) {
+                l.rect((tx - 2.) * e, (ty - 2.) * e, (mw + 4.) * e, (mh + 4.) * e, t.accent);
             } else {
                 l.rect((tx - 1.) * e, (ty - 1.) * e, (mw + 2.) * e, (mh + 2.) * e, t.line);
             }
@@ -107,7 +109,7 @@ impl SlidesView {
                 o.push(Command::Line { x0: tx, y0: ty + mh, x1: tx + mw, y1: ty, thickness: 1., color: t.muted, dash: Dash::Solid });
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
-            let color = if i == self.current { t.accent } else if hidden { t.muted } else { t.text };
+            let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
             o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
@@ -337,27 +339,17 @@ pub(in crate::ui) fn cursor_pos(tv: &presentation::TextView, pos: BodyPos) -> Op
     let x = h.x + if pos.i <= h.begin { 0. } else { h.x_of(pos.i) };
     Some((x, h.y, h.h))
 }
-/// Layout of the notes when not typing in them, the same as the field's.
-fn notes_box(s: &str, n: Rect, face: &Arc<render::Face>) -> Rect {
+/// Where the notes' text goes, the same typing in them or not.
+fn notes_box(n: Rect, face: &Arc<render::Face>) -> Rect {
     let step = face.height() * NOTES_SIZE;
-    let single = !s.contains('\n');
-    [n[0] + 12., n[1] + 8., n[2] - 24., if single { step } else { (n[3] - 14.).max(step) }]
+    [n[0] + 12., n[1] + 8., (n[2] - 24.).max(step), (n[3] - 14.).max(step)]
 }
 pub(in crate::ui) fn notes_byte_at(s: &str, n: Rect, x: f32, y: f32, f: &mut Fonts) -> usize {
     let face = f.find("Carlito", false, false);
-    let c = notes_box(s, n, &face);
-    let step = face.height() * NOTES_SIZE;
-    let y0 = if s.contains('\n') { c[1] + 1. } else { c[1] };
-    let l = ((y - y0) / step).floor().max(0.) as usize;
-    let mut begin = 0;
-    let lines: Vec<&str> = s.split('\n').collect();
-    for (k, t) in lines.iter().enumerate() {
-        if k == l.min(lines.len() - 1) {
-            return begin + f.shape_text(&face, t).byte_at((x - c[0]) / NOTES_SIZE).min(t.len());
-        }
-        begin += t.len() + 1;
-    }
-    s.len()
+    let c = notes_box(n, &face);
+    let wrap = super::wrap::wrap(f, &face, s, c[2], NOTES_SIZE);
+    let e = bar::DrawnField { bbox: c, dx: 0., y0: c[1] + 1., step: face.height() * NOTES_SIZE, size: NOTES_SIZE, face, wrap };
+    super::wrap::byte_at(f, s, &e, x, y)
 }
 
 impl App {
@@ -380,11 +372,12 @@ impl App {
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: n[3], color: t.field });
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
         let face = self.fonts.find("Carlito", false, false);
-        let c = notes_box(&text, n, &face);
+        let c = notes_box(n, &face);
+        let rows = self.notes_rows(&text, c, &face, NOTES_SIZE);
         match field {
             Some(k) => {
                 o.extend(render::frame(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.accent));
-                let e = self.paint_field(o, &k, c, &face, NOTES_SIZE, t.text, t);
+                let e = self.paint_wrapped_field(o, &k, c, &face, NOTES_SIZE, t.text, t, rows);
                 self.underline_field(o, &k.text, &e, Some(k.cur), Some(i));
                 self.drawn_fields.push((FieldId::Notes, e));
                 self.areas.push((n, Action::TextField(FieldId::Notes)));
@@ -394,17 +387,18 @@ impl App {
                     self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * NOTES_SIZE) / 2., NOTES_SIZE, t.muted, false);
                 } else {
                     let step = face.height() * NOTES_SIZE;
-                    let y0 = if text.contains('\n') { c[1] + 1. } else { c[1] };
+                    let y0 = c[1] + 1.;
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });
-                    for (l, s) in text.split('\n').enumerate() {
-                        let base = y0 + l as f32 * step + (face.ascent + face.line_gap) * NOTES_SIZE;
+                    for r in 0..rows.len() {
+                        let base = y0 + r as f32 * step + (face.ascent + face.line_gap) * NOTES_SIZE;
                         if base > n[1] + n[3] + step {
                             break;
                         }
-                        let shape = self.fonts.shape_text(&face, s);
+                        let (a, b) = super::wrap::row(&text, &rows, r);
+                        let shape = self.fonts.shape_text(&face, &text[a..b]);
                         o.push(Command::Text { x: c[0], y: base, size: NOTES_SIZE, color: t.text, shape, rotation: 0. });
                     }
-                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone() };
+                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone(), wrap: rows };
                     self.underline_field(o, &text, &e, None, Some(i));
                     o.push(Command::EndClip);
                 }

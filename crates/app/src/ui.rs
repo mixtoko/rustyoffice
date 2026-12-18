@@ -54,6 +54,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
+pub(crate) use impress::MEDIA_EXTENSIONS;
 use bar::{op, rule};
 
 pub enum Event {
@@ -70,6 +71,7 @@ pub enum Event {
     /// Answer from the save dialog.
     Save(u64, Option<PathBuf>),
     Image(u64, PathBuf),
+    Media(u64, PathBuf),
     /// Result of search number so-and-so.
     Found(u64, Vec<(u32, u32)>),
     Dark(bool),
@@ -104,6 +106,8 @@ pub enum WindowCommand {
     SaveAs { id: u64, name: String, folder: Option<PathBuf>, pdf: bool },
     /// Choose an image for the tab.
     Image(u64),
+    /// Choose a video or sound for the tab.
+    Media(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
     /// Mail merge dialog.
@@ -888,6 +892,7 @@ impl App {
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Slides(_))) => self.slides_image(id, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),
+            Event::Media(id, r) => self.slides_media(id, r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {

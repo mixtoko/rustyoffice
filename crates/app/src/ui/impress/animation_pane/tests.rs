@@ -100,6 +100,96 @@ fn labels_and_choices() {
     assert_eq!(seconds(2000), "2");
     assert_eq!(choice_of(Effect::FlyIn(Direction::Right), true), Some(7));
     assert_eq!(choice_of(Effect::MotionPath(-10, 300), false), Some(14));
-    let e = PaneEffect { shape: None, name: String::new(), effect: None, output: false, start: Start::AfterPrevious, delay_ms: 0, dur_ms: 500 };
+    let e = PaneEffect { shape: None, name: String::new(), effect: None, output: false, start: Start::AfterPrevious, delay_ms: 0, dur_ms: 500, para: None, trigger: None, trigger_name: String::new(), has_text: false, build_level: None };
     assert!(label(0, &e).starts_with("1.  →"));
+}
+
+/// A slide with a three-line list (fading in as one piece) and two shapes, the second one a
+/// button; the list's slide is in view.
+fn list_slide() -> (Bench, usize, u32, u32, u32) {
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    b.app.prepare_slides().unwrap();
+    let v = b.app.slides().unwrap();
+    let e = v.editor.as_mut().unwrap();
+    let k = e.new_slide(Some(0), 1).unwrap();
+    let o = presentation::edit::OutlineSlide { title: Some("Plan".into()), body: Some(vec![(0, "Uno".into()), (1, "Uno a".into()), (0, "Dos".into())]) };
+    e.set_outline(k, &o, false).unwrap();
+    let body = e.outline_shapes(k).1.unwrap();
+    e.set_effect(k, &[body], Some((Effect::Fade, false))).unwrap();
+    let star = e.insert_shape(k, 0, [500., 300., 80., 60.]).unwrap();
+    let button = e.insert_shape(k, 0, [500., 400., 120., 60.]).unwrap();
+    e.set_effect(k, &[star], Some((Effect::Appear, false))).unwrap();
+    v.go_to(k).unwrap();
+    v.sel = vec![body];
+    b.paint();
+    (b, k, body, star, button)
+}
+/// With `here`, Shift: F5 then starts from the slide in view.
+fn key(b: &mut Bench, k: Key, here: bool) {
+    b.app.key(k, Mods { ctrl: false, shift: here, alt: false }, Some(""));
+    b.paint();
+}
+fn list_of(b: &mut Bench, k: usize) -> Vec<PaneEffect> {
+    b.app.slides().unwrap().editor.as_mut().unwrap().animation_list(k)
+}
+
+#[test]
+fn text_comes_in_paragraph_by_paragraph_in_the_show() {
+    let (mut b, k, body, ..) = list_slide();
+    b.app.make(Action::Impress(Op::Extra(super::super::OpX::AnimationPane)));
+    b.paint();
+    b.app.dialog_action(Act::Choose(TEXT, 1));
+    let l = list_of(&mut b, k);
+    assert_eq!(l.iter().filter(|e| e.shape == Some(body)).map(|e| e.para).collect::<Vec<_>>(), [Some(0), Some(1), Some(2)]);
+    assert!(label(0, &l[0]).contains("¶1"));
+    b.app.close_dialog();
+    key(&mut b, Key::F5, true);
+    // Two clicks for the list (the second-level line comes with its parent), one for the star.
+    assert_eq!(b.app.show_steps(k), 3);
+    let n = |b: &mut Bench, c: usize| b.app.show_page(k, c).unwrap().commands.len();
+    assert!(n(&mut b, 0) < n(&mut b, 1) && n(&mut b, 1) < n(&mut b, 2) && n(&mut b, 2) < n(&mut b, 3));
+    // The box of the list is there from the start; only its lines wait.
+    let p0 = b.app.show_page(k, 0).unwrap();
+    assert!(p0.commands.len() > 0);
+    key(&mut b, Key::Esc, false);
+    // Back to one piece.
+    b.app.make(Action::Impress(Op::Extra(super::super::OpX::AnimationPane)));
+    b.app.dialog_action(Act::Choose(LIST, 0));
+    b.app.dialog_action(Act::Choose(TEXT, 0));
+    assert_eq!(list_of(&mut b, k).len(), 2);
+}
+
+#[test]
+fn a_click_on_the_trigger_plays_its_effect() {
+    let (mut b, k, _, star, button) = list_slide();
+    b.app.slides().unwrap().sel = vec![star];
+    b.app.make(Action::Impress(Op::Extra(super::super::OpX::AnimationPane)));
+    b.paint();
+    let names = b.app.slides().unwrap().editor.as_mut().unwrap().shape_names(k);
+    let pos = names.iter().position(|s| s.0 == button).unwrap();
+    b.app.dialog_action(Act::Choose(TRIGGER, pos as u16 + 1));
+    let l = list_of(&mut b, k);
+    assert_eq!((l[1].shape, l[1].trigger), (Some(star), Some(button)));
+    b.app.close_dialog();
+    key(&mut b, Key::F5, true);
+    let mut px = vec![0u32; 320 * 180];
+    let mut c = Canvas::new(&mut px, 320, 180);
+    b.app.paint_show(&mut c, 320, 180, 1.);
+    // Only the list's click goes on by clicks; the star waits for the button.
+    assert_eq!(b.app.show_steps(k), 1);
+    let hidden = b.app.show_page(k, 0).unwrap().commands.len();
+    let (sw, sh) = b.app.slides().unwrap().sizes();
+    let s = (320. / sw).min(180. / sh);
+    let (ox, oy) = ((320. - sw * s) / 2., (180. - sh * s) / 2.);
+    b.app.show_click(ox + 560. * s, oy + 430. * s);
+    assert_eq!(b.app.show.as_ref().map(|p| (p.i, p.click)), Some((k, 1)), "the button played the star");
+    assert!(b.app.show_page(k, 1).unwrap().commands.len() > hidden);
+    // A click elsewhere plays the list, then leaves the slide.
+    b.app.show_click(ox + 10. * s, oy + 10. * s);
+    assert_eq!(b.app.show.as_ref().map(|p| p.click), Some(2));
+    b.app.show_click(ox + 10. * s, oy + 10. * s);
+    assert_eq!(b.app.show.as_ref().map(|p| (p.i, p.click)), Some((k + 1, 0)));
+    key(&mut b, Key::Esc, false);
 }
