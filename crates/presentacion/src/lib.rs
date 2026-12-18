@@ -1,6 +1,10 @@
 //! Presentaciones de PowerPoint: cada diapositiva se dibuja como una página.
+pub mod edicion;
+mod escritura;
+pub mod plantilla;
 mod tabla;
 mod texto;
+pub mod transicion;
 
 use dibujo::figura::Parada;
 use dibujo::geometria::{self, Trazado};
@@ -27,6 +31,85 @@ pub struct Presentacion {
     pub ocultas: Vec<bool>,
     pub notas: Vec<String>,
     pub avisos: Vec<String>,
+    /// Cómo entra cada diapositiva al presentar.
+    pub transiciones: Vec<transicion::Transicion>,
+}
+
+/// Forma de primer nivel de una diapositiva, tal como quedó dibujada. Solo al editar.
+#[derive(Clone, Debug, Default)]
+pub struct FormaVista {
+    /// Elemento del árbol de la diapositiva.
+    pub id: u32,
+    pub caja: [f32; 4],
+    pub giro: f32,
+    /// Sus órdenes dentro de la página.
+    pub ordenes: (usize, usize),
+    /// Tipo de marcador de posición, si lo es.
+    pub marcador: Option<String>,
+    /// Línea o conector: se agarra por los extremos.
+    pub linea: bool,
+    pub texto: Option<TextoVista>,
+    /// Texto de ejemplo de un marcador vacío, que no se guarda.
+    pub pista: Vec<Orden>,
+}
+/// Texto de una forma: dónde quedó cada trozo, para el cursor.
+#[derive(Clone, Debug, Default)]
+pub struct TextoVista {
+    /// `txBody` del árbol, o cero si la forma aún no tiene texto.
+    pub cuerpo: u32,
+    pub caja: [f32; 4],
+    pub hitos: Vec<Hito>,
+    pub parrafos: Vec<ParInfo>,
+}
+/// Trozo de una línea con un mismo formato.
+#[derive(Clone, Debug)]
+pub struct Hito {
+    pub par: usize,
+    /// Bytes del texto lógico del párrafo.
+    pub ini: usize,
+    pub fin: usize,
+    pub linea: usize,
+    pub x: f32,
+    pub y: f32,
+    pub h: f32,
+    pub tam: f32,
+    pub forma: Arc<dibujo::Forma>,
+    /// Texto lógico de `ini..fin`, que puede no ser el dibujado (mayúsculas).
+    pub log: String,
+    pub letra: LetraInfo,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LetraInfo {
+    pub fuente: String,
+    pub tam: f32,
+    pub negrita: bool,
+    pub cursiva: bool,
+    pub subrayado: bool,
+    pub tachado: bool,
+    pub color: Color,
+}
+#[derive(Clone, Debug, Default)]
+pub struct ParInfo {
+    /// 0 izquierda, 1 centro, 2 derecha, 3 justificado.
+    pub alin: u8,
+    pub nivel: usize,
+    /// 0 sin viñeta, 1 viñeta, 2 número.
+    pub vineta: u8,
+    pub letra: LetraInfo,
+}
+impl Hito {
+    /// Distancia desde el principio del trozo hasta un byte lógico.
+    pub fn x_de(&self, b: usize) -> f32 {
+        let n = self.log.get(..b.saturating_sub(self.ini).min(self.log.len())).map_or(self.log.chars().count(), |s| s.chars().count());
+        let d = self.forma.texto.char_indices().nth(n).map_or(self.forma.texto.len(), |c| c.0);
+        self.forma.x_de(d) * self.tam
+    }
+    /// Byte lógico más cercano a una distancia desde el principio.
+    pub fn byte_en(&self, x: f32) -> usize {
+        let d = self.forma.byte_en(x / self.tam.max(0.01));
+        let n = self.forma.texto.get(..d).map_or(0, |s| s.chars().count());
+        self.ini + self.log.char_indices().nth(n).map_or(self.log.len(), |c| c.0)
+    }
 }
 
 /// Medida en puntos.
@@ -43,12 +126,17 @@ pub(crate) struct Lote {
     pub ord: Vec<Orden>,
     pub textos: Vec<TextoPag>,
     pub enlaces: Vec<EnlacePag>,
+    /// Solo al editar.
+    pub hitos: Vec<Hito>,
+    pub pars: Vec<ParInfo>,
 }
 impl Lote {
     pub fn meter(&mut self, mut o: Lote) {
         self.ord.append(&mut o.ord);
         self.textos.append(&mut o.textos);
         self.enlaces.append(&mut o.enlaces);
+        self.hitos.append(&mut o.hitos);
+        self.pars.append(&mut o.pars);
     }
     /// Gira en el sentido de las agujas del reloj.
     pub fn girar(&mut self, cx: f32, cy: f32, grados: f32) {
@@ -99,6 +187,14 @@ struct Parte {
     nodo: Nodo,
     rels: Arc<Relaciones>,
 }
+/// Lo leído que sirve para dibujar otra vez: patrones, diseños, imágenes y estilos.
+#[derive(Default)]
+pub struct Cache {
+    partes: HashMap<String, Option<Arc<Parte>>>,
+    imagenes: HashMap<String, Option<Arc<Vec<u8>>>>,
+    defecto: Option<Nodo>,
+    tablas: Option<Nodo>,
+}
 pub(crate) struct Motor<'a> {
     q: &'a mut Paquete,
     pub fuentes: &'a mut Fuentes,
@@ -110,6 +206,20 @@ pub(crate) struct Motor<'a> {
     avisos: BTreeSet<String>,
     defecto: Option<Nodo>,
     tablas: Option<Nodo>,
+    /// Se apunta dónde queda cada forma y cada trozo de texto.
+    pub editar: bool,
+    /// Al escribir: solo esa forma de la diapositiva.
+    solo: Option<u32>,
+}
+impl<'a> Motor<'a> {
+    fn con(q: &'a mut Paquete, fuentes: &'a mut Fuentes, c: &mut Cache, editar: bool) -> Motor<'a> {
+        let (partes, imagenes) = (std::mem::take(&mut c.partes), std::mem::take(&mut c.imagenes));
+        Motor { q, fuentes, partes, imagenes, queda: MAX_IMAGENES, formas: MAX_FORMAS, letras: MAX_LETRAS, avisos: BTreeSet::new(), defecto: c.defecto.clone(), tablas: c.tablas.clone(), editar, solo: None }
+    }
+    fn guardar(self, c: &mut Cache) -> BTreeSet<String> {
+        (c.partes, c.imagenes) = (self.partes, self.imagenes);
+        self.avisos
+    }
 }
 impl Motor<'_> {
     fn parte(&mut self, n: &str, guardar: bool) -> Option<Arc<Parte>> {
@@ -156,6 +266,9 @@ pub(crate) struct Lamina<'a, 'b> {
     pub numero: i64,
     /// Color de debajo, para el texto translúcido.
     pub fondo: Color,
+    /// Solo al editar: formas de la diapositiva y lo que deja apuntado la última dibujada.
+    pub formas: Vec<FormaVista>,
+    ultima: Option<(Sitio, Option<TextoVista>, Vec<Orden>)>,
 }
 
 /// Dónde va una forma.
@@ -332,20 +445,56 @@ impl Lamina<'_, '_> {
             if !marcadores && marcador(s).is_some() {
                 continue;
             }
+            if marcadores && prof == 0 && self.m.solo.is_some_and(|i| i != s.id) {
+                continue;
+            }
             let oculta = s.hijos.first().and_then(|n| n.hijo("cNvPr")).is_some_and(|c| si(c.atr("hidden")));
             if oculta {
                 continue;
             }
             self.m.formas -= 1;
+            let apunta = self.m.editar && marcadores && prof == 0;
+            let (o0, h0, p0) = (o.ord.len(), o.hitos.len(), o.pars.len());
+            self.ultima = None;
+            self.una_forma(s, rels, paso, marcadores, prof, o);
+            if apunta {
+                self.apuntar(s, o, (o0, h0, p0));
+            }
+        }
+    }
+    /// Lo que hace falta para elegir, mover y escribir en una forma de la diapositiva.
+    fn apuntar(&mut self, s: &Nodo, o: &mut Lote, (o0, h0, p0): (usize, usize, usize)) {
+        let (sitio_, mut texto, pista) = match self.ultima.take() {
+            Some(u) => (Some(u.0), u.1, u.2),
+            None => (None, None, vec![]),
+        };
+        let caja = match &*s.nombre {
+            "graphicFrame" => s.hijo("xfrm").and_then(sitio),
+            "grpSp" => s.ruta(&["grpSpPr", "xfrm"]).and_then(sitio),
+            _ => sitio_,
+        };
+        let Some(g) = caja else { return };
+        let geo = s.ruta(&["spPr", "prstGeom"]).and_then(|g| g.atr("prst")).unwrap_or("");
+        let linea = s.es("cxnSp") || geo == "line" || geo.contains("Connector");
+        if let Some(t) = &mut texto {
+            t.hitos = o.hitos.drain(h0..).collect();
+            t.parrafos = o.pars.drain(p0..).collect();
+        }
+        o.hitos.truncate(h0);
+        o.pars.truncate(p0);
+        self.formas.push(FormaVista { id: s.id, caja: [g.x, g.y, g.w, g.h], giro: g.giro, ordenes: (o0, o.ord.len()), marcador: marcador(s).map(|m| m.0.to_string()), linea, texto, pista });
+    }
+    fn una_forma(&mut self, s: &Nodo, rels: &Arc<Relaciones>, paso: Paso, marcadores: bool, prof: usize, o: &mut Lote) {
+        {
             match &*s.nombre {
                 "sp" | "cxnSp" | "pic" => self.forma(s, rels, paso, o),
                 "graphicFrame" => self.marco(s, rels, paso, prof, o),
                 "grpSp" => {
                     let Some(x) = s.ruta(&["grpSpPr", "xfrm"]) else {
                         self.arbol(s, rels, paso, marcadores, prof + 1, o);
-                        continue;
+                        return;
                     };
-                    let Some(g) = sitio(x).map(|g| paso.lleva(g)) else { continue };
+                    let Some(g) = sitio(x).map(|g| paso.lleva(g)) else { return };
                     let par = |k: &str, a: &str, b: &str, d: (f32, f32)| x.hijo(k).map_or(d, |q| (emu(q, a), emu(q, b)));
                     let (ox, oy) = par("chOff", "x", "y", (0., 0.));
                     let (cw, ch) = par("chExt", "cx", "cy", (g.w, g.h));
@@ -473,7 +622,14 @@ impl Lamina<'_, '_> {
         if let Some(u) = s.hijos.first().and_then(|n| n.hijo("cNvPr")).and_then(|c| c.hijo("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| rels.get(i)).filter(|r| r.externa) {
             d.enlaces.push(EnlacePag { caja, destino: u.destino.as_str().into() });
         }
-        if let Some(tx) = s.hijo("txBody").filter(|t| t.todos("p").any(|p| p.buscar("t").is_some_and(|t| !t.texto.is_empty()) || p.hijo("fld").is_some() || p.buscar("m").is_some())) {
+        let real = s.hijo("txBody");
+        let con_texto = real.is_some_and(|t| t.todos("p").any(|p| p.buscar("t").is_some_and(|t| !t.texto.is_empty()) || p.hijo("fld").is_some() || p.buscar("m").is_some()));
+        // Al editar, toda forma admite texto aunque no tenga.
+        let editable = self.m.editar && s.es("sp");
+        let falso = (editable && real.is_none()).then(|| Nodo::leer(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());
+        let mut apunte = None;
+        let mut pista = vec![];
+        if let Some(tx) = real.filter(|_| con_texto || editable).or(falso.as_ref()) {
             let mut listas: Vec<&Nodo> = capas.iter().filter_map(|c| c.ruta(&["txBody", "lstStyle"])).collect();
             let propias = listas.len();
             let estilos = pat.as_ref().and_then(|p| p.nodo.hijo("txStyles"));
@@ -490,7 +646,10 @@ impl Lamina<'_, '_> {
             if tipo.is_none() {
                 listas.extend(estilos.and_then(|e| e.hijo(cual)));
             }
-            let cuerpos: Vec<&Nodo> = capas.iter().filter_map(|c| c.ruta(&["txBody", "bodyPr"])).collect();
+            let mut cuerpos: Vec<&Nodo> = capas.iter().filter_map(|c| c.ruta(&["txBody", "bodyPr"])).collect();
+            if real.is_none() {
+                cuerpos.extend(tx.hijo("bodyPr"));
+            }
             let color = estilo("fontRef").and_then(|(_, n)| self.tema.color_dml(n)).map(|c| (propias, c));
             let h = Herencia { listas, cuerpos, color, negrita: None };
             // En SmartArt el texto trae su propia caja.
@@ -506,10 +665,41 @@ impl Lamina<'_, '_> {
             }
             let antes = std::mem::replace(&mut self.rels, rels.clone());
             self.texto(tx, &h, caja, &mut d, true);
+            if editable {
+                apunte = Some(TextoVista { cuerpo: real.map_or(0, |t| t.id), caja, ..Default::default() });
+                if let (false, Some(t)) = (con_texto, ph.map(|p| p.0).and_then(texto_de_ejemplo)) {
+                    // Lo de ejemplo, con la letra que tendría lo escrito.
+                    let mut n = tx.clone();
+                    n.hijos.retain(|h| h.es("p") || h.es("bodyPr") || h.es("lstStyle"));
+                    if let Some(p) = n.hijos.iter_mut().find(|h| h.es("p")) {
+                        let mut rpr = p.hijo("endParaRPr").cloned().unwrap_or_default();
+                        rpr.nombre = "rPr".into();
+                        p.hijos.retain(|h| h.es("pPr"));
+                        let mut x = Nodo::default();
+                        x.nombre = "t".into();
+                        x.texto = t.into();
+                        let mut r = Nodo::default();
+                        r.nombre = "r".into();
+                        r.hijos = vec![rpr, x];
+                        p.hijos.push(r);
+                        let mut e = Lote::default();
+                        let ed = std::mem::take(&mut self.m.editar);
+                        self.texto(&n, &h, caja, &mut e, true);
+                        self.m.editar = ed;
+                        pista = e.ord;
+                    }
+                }
+            }
             self.rels = antes;
         }
         if g.giro != 0. {
             d.girar(g.x + g.w / 2., g.y + g.h / 2., g.giro);
+            let mut e = Lote { ord: std::mem::take(&mut pista), ..Default::default() };
+            e.girar(g.x + g.w / 2., g.y + g.h / 2., g.giro);
+            pista = e.ord;
+        }
+        if self.m.editar {
+            self.ultima = Some((g, apunte, pista));
         }
         o.meter(d);
     }
@@ -566,6 +756,17 @@ impl Lamina<'_, '_> {
         self.m.avisos.insert("objeto incrustado, no visible".into());
         dibujo::hueco(&mut o.ord, self.m.fuentes, g.x, g.y, g.w, g.h, "Objeto no compatible");
     }
+}
+
+/// Lo que se enseña en un marcador vacío mientras se edita.
+fn texto_de_ejemplo(tipo: &str) -> Option<&'static str> {
+    Some(match tipo {
+        "title" | "ctrTitle" => "Haga clic para añadir un título",
+        "subTitle" => "Haga clic para añadir un subtítulo",
+        "body" | "obj" => "Haga clic para añadir texto",
+        "pic" => "Haga clic para añadir una imagen",
+        _ => return None,
+    })
 }
 
 /// Dónde cabe el texto en las formas que no son un rectángulo.
@@ -652,6 +853,35 @@ fn con_mapa(t: &Tema, m: Option<&Nodo>) -> Tema {
     r
 }
 
+/// Lo que se lee una vez para poder dibujar diapositivas sueltas.
+pub struct Lector {
+    pub cache: Cache,
+    pub ancho: f32,
+    pub alto: f32,
+    pub primero: i64,
+}
+impl Lector {
+    pub fn nuevo(q: &mut Paquete, x: &Nodo, rels: &Relaciones) -> Lector {
+        let med = |k: &str, d: f32| x.hijo("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
+        let tablas = rels.values().find(|r| r.tipo == "tableStyles").and_then(|r| q.xml(&r.destino).ok());
+        let cache = Cache { defecto: x.hijo("defaultTextStyle").cloned(), tablas, ..Default::default() };
+        Lector { cache, ancho: med("cx", 960.), alto: med("cy", 540.), primero: x.num::<i64>("firstSlideNum").unwrap_or(1) }
+    }
+    /// Dibuja una diapositiva a partir de su árbol. Al editar, apunta sus formas.
+    #[allow(clippy::too_many_arguments)]
+    pub fn dibujar(&mut self, q: &mut Paquete, f: &mut Fuentes, x: &Nodo, rels: Relaciones, i: usize, editar: bool, solo: Option<u32>) -> (Pagina, Vec<FormaVista>, Vec<String>) {
+        q.renovar();
+        let mut m = Motor::con(q, f, &mut self.cache, editar);
+        m.solo = solo;
+        let mut pag = Pagina { ancho: self.ancho, alto: self.alto, ..Default::default() };
+        pag.ordenes.push(Orden::Rect { x: 0., y: 0., w: self.ancho, h: self.alto, color: 0xFFFFFF });
+        let p = Arc::new(Parte { nodo: x.clone(), rels: Arc::new(rels) });
+        let formas = una(&mut m, &p, self.primero + i as i64, &mut pag);
+        let avisos = m.guardar(&mut self.cache).into_iter().collect();
+        (pag, formas, avisos)
+    }
+}
+
 pub fn abrir(p: &Path, fuentes: &mut Fuentes, avance: &mut dyn FnMut(Vec<Pagina>)) -> Result<Presentacion, Error> {
     leer(&mut Paquete::abrir(p)?, fuentes, avance)
 }
@@ -662,13 +892,11 @@ pub fn leer(q: &mut Paquete, fuentes: &mut Fuentes, avance: &mut dyn FnMut(Vec<P
         return Err(Error::Danado("no es una presentación".into()));
     }
     let rels = q.relaciones(&principal);
-    let med = |k: &str, d: f32| x.hijo("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
-    let (ancho, alto) = (med("cx", 960.), med("cy", 540.));
-    let tablas = rels.values().find(|r| r.tipo == "tableStyles").and_then(|r| q.xml(&r.destino).ok());
-    let mut m = Motor { q, fuentes, partes: HashMap::new(), imagenes: HashMap::new(), queda: MAX_IMAGENES, formas: MAX_FORMAS, letras: MAX_LETRAS, avisos: BTreeSet::new(), defecto: x.hijo("defaultTextStyle").cloned(), tablas };
-    let mut r = Presentacion { paginas: vec![], ocultas: vec![], notas: vec![], avisos: vec![] };
+    let mut l = Lector::nuevo(q, &x, &rels);
+    let (ancho, alto) = (l.ancho, l.alto);
+    let mut m = Motor::con(q, fuentes, &mut l.cache, false);
+    let mut r = Presentacion { paginas: vec![], ocultas: vec![], notas: vec![], avisos: vec![], transiciones: vec![] };
     let ids: Vec<String> = x.hijo("sldIdLst").into_iter().flat_map(|l| l.todos("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.destino.clone()).take(5000).collect();
-    let primero = x.num::<i64>("firstSlideNum").unwrap_or(1);
     for (i, d) in ids.iter().enumerate() {
         let mut pag = Pagina { ancho, alto, ..Default::default() };
         pag.ordenes.push(Orden::Rect { x: 0., y: 0., w: ancho, h: alto, color: 0xFFFFFF });
@@ -677,28 +905,34 @@ pub fn leer(q: &mut Paquete, fuentes: &mut Fuentes, avance: &mut dyn FnMut(Vec<P
             r.paginas.push(pag);
             r.ocultas.push(false);
             r.notas.push(String::new());
+            r.transiciones.push(Default::default());
             continue;
         };
         r.ocultas.push(matches!(p.nodo.atr("show"), Some("0" | "false")));
         r.notas.push(notas(&mut m, &p));
-        una(&mut m, &p, primero + i as i64, &mut pag);
+        r.transiciones.push(transicion::leer(&p.nodo));
+        una(&mut m, &p, l.primero + i as i64, &mut pag);
         r.paginas.push(pag);
         // Algo que ver cuanto antes.
         if i == 0 && ids.len() > 1 {
             avance(r.paginas.clone());
         }
     }
-    r.avisos = m.avisos.into_iter().collect();
+    r.avisos = m.guardar(&mut l.cache).into_iter().collect();
     Ok(r)
 }
 
+/// Texto de las notas del orador de una parte de notas.
+pub(crate) fn texto_notas(n: &Nodo) -> String {
+    n.ruta(&["cSld", "spTree"]).into_iter().flat_map(|t| t.todos("sp")).filter(|s| marcador(s).is_some_and(|m| m.0 == "body")).filter_map(|s| s.hijo("txBody")).map(ooxml::grafico::texto_dml).collect::<Vec<_>>().join("\n").trim().into()
+}
 fn notas(m: &mut Motor, p: &Parte) -> String {
     let Some(d) = p.rels.values().find(|r| r.tipo == "notesSlide").map(|r| r.destino.clone()) else { return String::new() };
     let Ok(n) = m.q.xml(&d) else { return String::new() };
-    n.ruta(&["cSld", "spTree"]).into_iter().flat_map(|t| t.todos("sp")).filter(|s| marcador(s).is_some_and(|m| m.0 == "body")).filter_map(|s| s.hijo("txBody")).map(ooxml::grafico::texto_dml).collect::<Vec<_>>().join("\n").trim().into()
+    texto_notas(&n)
 }
 
-fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) {
+fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) -> Vec<FormaVista> {
     let diseno = m.de_tipo(p, "slideLayout");
     let patron = diseno.as_ref().and_then(|d| m.de_tipo(d, "slideMaster"));
     let tema = patron.as_ref().and_then(|t| m.de_tipo(t, "theme"));
@@ -707,7 +941,7 @@ fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) {
     let mapa = propio(Some(&p.nodo)).or_else(|| propio(diseno.as_ref().map(|d| &d.nodo))).or_else(|| patron.as_ref().and_then(|p| p.nodo.hijo("clrMap")).cloned());
     let tema_color = con_mapa(&base, mapa.as_ref());
     let blanco = tema_color.colores[1];
-    let mut l = Lamina { m, tema: tema_color, estilos: tema, patron: patron.clone(), diseno: diseno.clone(), rels: p.rels.clone(), numero, fondo: blanco };
+    let mut l = Lamina { m, tema: tema_color, estilos: tema, patron: patron.clone(), diseno: diseno.clone(), rels: p.rels.clone(), numero, fondo: blanco, formas: vec![], ultima: None };
     let mut o = Lote::default();
     let caja = [0., 0., pag.ancho, pag.alto];
     // Fondo: el de la diapositiva, el diseño o el patrón.
@@ -744,16 +978,22 @@ fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) {
     let ve = |n: &Nodo| !matches!(n.atr("showMasterSp"), Some("0" | "false"));
     let del_patron = ve(&p.nodo) && diseno.as_ref().is_none_or(|d| ve(&d.nodo));
     for (c, va, marc) in [(patron.as_ref(), del_patron, false), (diseno.as_ref(), ve(&p.nodo), false), (Some(p), true, true)] {
-        let Some(c) = c.filter(|_| va) else { continue };
+        let Some(c) = c.filter(|_| va && (marc || l.m.solo.is_none())) else { continue };
         l.fondo = fondo;
         if let Some(a) = c.nodo.ruta(&["cSld", "spTree"]) {
             l.arbol(a, &c.rels, Paso::NADA, marc, 0, &mut o);
         }
     }
     pag.ordenes.push(Orden::Recorte { x: 0., y: 0., w: pag.ancho, h: pag.alto });
+    let base = pag.ordenes.len();
     pag.ordenes.append(&mut o.ord);
     pag.ordenes.push(Orden::FinRecorte);
     (pag.textos, pag.enlaces) = (o.textos, o.enlaces);
+    let mut formas = std::mem::take(&mut l.formas);
+    for f in &mut formas {
+        f.ordenes = (f.ordenes.0 + base, f.ordenes.1 + base);
+    }
+    formas
 }
 
 #[cfg(test)]
