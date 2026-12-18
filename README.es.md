@@ -188,6 +188,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Imprimir (Ctrl+P):** un diálogo propio con la impresora de CUPS y su estado, copias y intercalar, intervalo de páginas (todas, la actual, la selección o "1-3, 5"), doble cara por el borde largo o el corto, orientación, tamaño de papel, 1, 2 o 4 páginas por hoja y vista previa al momento. RustyCalc imprime la selección, la hoja activa o el libro entero, respetando el área de impresión y las filas de títulos repetidas; RustyImpress imprime diapositivas, páginas de notas o documentos con 3 o 6 diapositivas por página. Sin CUPS o sin impresoras, abre el PDF en tu visor.
 - **Recuperación y plantillas:** copias de recuperación de lo no guardado (se ofrecen tras un cierre inesperado) y guardado automático opcional; Archivo > Nuevo desde plantilla, con carta, currículum, informe, fax, factura, presupuesto, presupuesto mensual, horario semanal y presentaciones en blanco incluidos, más las tuyas de la carpeta de plantillas XDG; Archivo > Guardar como plantilla.
 - **Buscar y reemplazar** distinguiendo mayúsculas, palabras completas y con expresiones regulares (Alt+C, Alt+W, Alt+R), y **Buscar todo** con la lista de coincidencias y dónde están.
+- **Contraseñas:** abre docx, xlsx y pptx con contraseña (cifrado Agile y Standard) y odt, ods, odp y odg (AES con PBKDF2 o Argon2id, y el antiguo Blowfish), los mantiene cifrados con la misma contraseña al guardar, y ofrece Archivo > Guardar con contraseña… y Archivo > Quitar la contraseña. Las contraseñas nunca se guardan y los documentos protegidos nunca dejan copias en claro (copias de recuperación, vistas previas de impresión y copias a formatos sin cifrado se rechazan o se preguntan antes).
 - **Archivo > Propiedades:** título, asunto, autor, palabras clave, comentarios, categoría, fechas y estadísticas, guardados en los metadatos del archivo.
 - **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
 - **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, texto y CSV.
@@ -250,7 +251,7 @@ En Windows y macOS, `cargo build --release -p app` deja el programa en `target/r
 
 ## Estado y planes
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
-- Los archivos con contraseña no se abren. Las macros se conservan al guardar, pero nunca se ejecutan.
+- Las macros se conservan al guardar, pero nunca se ejecutan. Los `.doc`, `.xls` y `.ppt` antiguos con contraseña aún no se abren, y la «contraseña para modificar» no se respeta.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
 - RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US. Aún no hay Asistente de funciones: las funciones se escriben con autocompletado y ayuda.
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
