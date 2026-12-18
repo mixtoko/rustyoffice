@@ -219,9 +219,6 @@ impl Letra {
         }
         c!(fuente, tam, negrita, cursiva, subrayado, tachado, color, base, enlace);
     }
-    pub fn vacia(&self) -> bool {
-        *self == Letra::default()
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -304,6 +301,7 @@ pub struct Patron {
     /// Incluye los marcadores (título, cuerpo, pie...) con su sitio.
     pub formas: Vec<Forma>,
     pub titulo: Nivel,
+    pub subtitulo: Nivel,
     /// Nueve niveles.
     pub cuerpo: Vec<Nivel>,
     pub otro: Nivel,
@@ -361,5 +359,28 @@ impl Pres {
         let ext = if ext == "jpg" { "jpeg".into() } else { ext };
         self.medios.push(Medio { origen: origen.into(), ext });
         self.medios.len() - 1
+    }
+}
+
+/// Quita a un marcador lo que ya dice su patrón.
+pub fn reducir(f: &mut Forma, pat: &Patron) {
+    let Some(m) = f.marcador else { return };
+    let Some(t) = &mut f.texto else { return };
+    for p in &mut t.parrafos {
+        let n = match m.clase {
+            Clase::Titulo | Clase::TituloCentrado => &pat.titulo,
+            Clase::Subtitulo => &pat.subtitulo,
+            Clase::Cuerpo | Clase::Objeto => pat.cuerpo.get(p.nivel as usize).unwrap_or(&pat.otro),
+            _ => continue,
+        };
+        macro_rules! q {
+            ($o:expr, $b:expr, $($k:ident),*) => {$( if $o.$k.is_some() && $o.$k == $b.$k { $o.$k = None; } )*};
+        }
+        q!(p, n, alin, vineta, marg_izq, sangria, interlineado, antes, despues);
+        q!(p.fin, n.fin, fuente, tam, negrita, cursiva, subrayado, tachado, color, base);
+        for tr in &mut p.tramos {
+            let (Tramo::Texto(_, l) | Tramo::Salto(l) | Tramo::Campo(_, _, l)) = tr;
+            q!(l, n.fin, fuente, tam, negrita, cursiva, subrayado, tachado, color, base);
+        }
     }
 }

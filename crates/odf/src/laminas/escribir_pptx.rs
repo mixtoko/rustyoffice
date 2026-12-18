@@ -291,8 +291,19 @@ fn diseno(pat: &Patron, tipo: &str, nombre: &str, p: &Pres) -> String {
             let mut t = marcador_nuevo(Clase::TituloCentrado, Caja { y: (sub.y - titulo.h).max(0), ..titulo });
             t.vacio = true;
             forma(&mut x, &t, &mut ctx, Rol::Diseno);
-            let s = marcador_nuevo(Clase::Subtitulo, sub);
-            forma(&mut x, &s, &mut ctx, Rol::Diseno);
+            // Sin viñetas y centrado, salvo que el patrón diga otra cosa.
+            x.crudo("<p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Subtítulo\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"subTitle\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr>");
+            xfrm(&mut x, &sub, "a:xfrm");
+            x.crudo("</p:spPr><p:txBody><a:bodyPr/><a:lstStyle>");
+            let mut n = pat.subtitulo.clone();
+            if n.vineta.is_none() {
+                n.vineta = Some(Vineta::Nada);
+                n.marg_izq = Some(0);
+                n.sangria = Some(0);
+            }
+            n.alin.get_or_insert(Alin::Centro);
+            estilo_nivel(&mut x, "a:lvl1pPr", &n);
+            x.crudo("</a:lstStyle><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody></p:sp>");
         }
         "obj" => {
             forma(&mut x, &marcador_nuevo(Clase::Titulo, titulo), &mut ctx, Rol::Diseno);
