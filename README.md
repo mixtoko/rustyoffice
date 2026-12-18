@@ -28,7 +28,7 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 **Saving never loses what RustyOffice does not understand.** Edits are applied to the original file: unknown parts are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 
 ## What works today
-- **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting, lists, tables, images, page breaks, page setup, headers and footers.
+- **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles (styles panel with F11: apply, create, modify, delete), character and paragraph formatting, lists, tables (rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back), images and shapes (select, move, resize, rotate, wrapping, border, crop, alt text, text boxes), page breaks, page setup (columns, page colour), headers and footers. A navigator (Ctrl+F5) lists headings, tables, images, comments and bookmarks, and moves whole chapters.
 - **RustyCalc:** 149 functions with recalculation, number formats, conditional formatting, charts (create, move, resize), images, comments, filters, sorting, fill, merge, freeze panes, rows, columns and sheets, page setup.
 - **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images; full-screen presentation with speaker notes.
 - Everything exports to PDF with searchable text, and prints through your PDF viewer.
