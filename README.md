@@ -46,6 +46,7 @@ Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver 
 - `cargo test --workspace`
 - `oficina --captura archivo salida.png [--guion …]` dibuja sin ventana y pulsa teclas; `oficina --pdf entrada salida.pdf` exporta.
 - `herramientas/medir.sh` mide arranque, memoria y CPU en un compositor invisible (necesita weston).
+- **Antes de cada entrega**, `herramientas/banco.sh --comparar`: compila, crea en `target/banco` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, pulsaciones en Folio y Ábaco, PDF, memoria, CPU en reposo y tamaño del binario. Marca en rojo lo que empeore más de un 10 % respecto a `herramientas/linea_base.txt`. Con la máquina cargada, mejor `--contra BINARIO_ANTERIOR`, que mide los dos por turnos. `--guardar` rehace la línea base; `--rapido`, solo lo pequeño y sin ventana.
 - `herramientas/comparar_*.py` comparan con LibreOffice y solo enseñan recuentos.
 - `herramientas/estropear.py` abre miles de archivos corruptos (`PDF=1` los exporta).
 - `cargo run --release --example retocar -p maquetacion -- *.docx` comprueba que escribir recompone las páginas igual que desde cero.

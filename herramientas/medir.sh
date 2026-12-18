@@ -1,17 +1,19 @@
 #!/bin/bash
 # Mide arranque, memoria (PSS) y CPU en reposo en un compositor Wayland invisible.
-# Uso: medir.sh BINARIO archivo...
+# Uso: medir.sh BINARIO archivo...   (VECES=n repeticiones, 3 por defecto)
 B=$(realpath "$1"); shift
-RT=$(mktemp -d); trap 'kill $W 2>/dev/null; rm -rf "$RT"' EXIT
+RT=$(mktemp -d); trap 'kill $P $W 2>/dev/null; rm -rf "$RT"' EXIT
 export XDG_RUNTIME_DIR=$RT; chmod 700 "$RT"
 weston --backend=headless --socket=medir --width=1600 --height=1000 --idle-time=0 >/dev/null 2>&1 & W=$!
 for _ in $(seq 50); do [ -S "$RT/medir" ] && break; sleep .1; done
 n=0
 for f in "$@"; do
   n=$((n+1))
-  for v in 1 2 3; do
+  for v in $(seq "${VECES:-3}"); do
     env -u DISPLAY WAYLAND_DISPLAY=medir OFICINA_MEDIR=1 "$B" "$f" 2>"$RT/t" & P=$!
-    sleep 3
+    # Hasta que termina de leer (máximo 60 s) y un segundo más para que se asiente.
+    for _ in $(seq 600); do grep -q completo "$RT/t" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep .1; done
+    sleep 1
     if ! kill -0 $P 2>/dev/null; then echo "#$n CERRADO: $(tail -2 "$RT/t")"; continue; fi
     pss=$(awk '/^Pss:/{print int($2/1024)}' /proc/$P/smaps_rollup); anon=$(awk '/^Pss_Anon:/{print int($2/1024)}' /proc/$P/smaps_rollup)
     a=$(awk '{print $14+$15}' /proc/$P/stat); sleep 2; b=$(awk '{print $14+$15}' /proc/$P/stat)
