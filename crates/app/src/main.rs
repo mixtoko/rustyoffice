@@ -11,6 +11,7 @@ mod instancia;
 mod interfaz;
 mod lanzador;
 mod libreoffice;
+mod paquete;
 mod plataforma;
 mod recientes;
 mod reparto;
@@ -125,6 +126,8 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
             escribe el .desktop del componente (lo usa instalar.sh)
   --componentes
             lista los componentes (lo usa instalar.sh)
+  --paquete plist|inno|metainfo [VERSIÓN]
+            datos para los paquetes de macOS, Windows y Linux
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
@@ -400,6 +403,7 @@ fn main() {
             componente::TODOS.iter().for_each(|c| println!("{}", c.id()));
             Ok(())
         }
+        Some("--paquete") => paquete::generar(&texto[1..]),
         Some("--escritorio") => match (texto.get(1).and_then(|c| Componente::de_id(c)), texto.get(2)) {
             (Some(c), Some(p)) => {
                 print!("{}", componente::escritorio(c, p));
