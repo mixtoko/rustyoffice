@@ -1222,6 +1222,7 @@ dependencies = [
 name = "odf"
 version = "0.1.0"
 dependencies = [
+ "documento",
  "ooxml",
  "zip",
 ]

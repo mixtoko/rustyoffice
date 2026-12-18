@@ -24,6 +24,8 @@ fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
     let ext = p.ruta.extension().map(|e| e.to_string_lossy().to_lowercase());
     let ext = match (&p.vista, ext.as_deref()) {
         (Vista::Hoja(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv"))) | (Vista::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
+        (Vista::Word(_), Some("odt" | "ott")) => "odt".into(),
+        (Vista::Hoja(_), Some("ods" | "ots")) => "ods".into(),
         (Vista::Word(_), _) => "docx".into(),
         _ => "xlsx".into(),
     };
@@ -150,8 +152,8 @@ impl App {
         let validas: &[&str] = match (hoja, propia.as_str()) {
             // Un libro con macros solo puede guardarse como tal.
             (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
-            (true, _) => &["xlsx", "csv"],
-            (false, _) => &["docx"],
+            (true, _) => crate::formatos::DE_HOJA,
+            (false, _) => crate::formatos::DE_TEXTO,
         };
         let mut ruta = ruta;
         if ext.is_empty() || ext != propia && !validas.contains(&ext.as_str()) {
@@ -180,8 +182,9 @@ impl App {
             return None;
         }
         let p = self.pestanas.get_mut(self.actual)?;
+        let mut perdidas = vec![];
         let r = (|| -> Result<bool, String> {
-            let b = match &mut p.vista {
+            let ooxml = match &mut p.vista {
                 Vista::Hoja(v) => {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
                     if ext == "csv" && !e.es_csv() {
@@ -200,6 +203,8 @@ impl App {
                 Vista::Word(v) => v.bytes()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
+            let b;
+            (b, perdidas) = crate::formatos::para_guardar(&ruta, &p.ruta, ooxml)?;
             ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
             Ok(true)
         })();
@@ -207,9 +212,12 @@ impl App {
         match r {
             Ok(true) => {
                 p.sello = sello(&ruta);
+                p.nota = Some(match crate::formatos::avisar_una_vez(&ruta, &perdidas) {
+                    Some(a) => format!("Guardado. En este formato no se guarda todo: {a}"),
+                    None => "Guardado".into(),
+                });
                 p.ruta = ruta;
                 p.titulo = nombre;
-                p.nota = Some("Guardado".into());
                 p.marcar_guardado();
                 self.resumen = None;
                 self.tras = tras;
@@ -300,7 +308,7 @@ impl App {
                 }
                 // Lo leído y lo que se va a editar tienen que ser lo mismo.
                 let antes = sello(&p.ruta);
-                let b = std::fs::read(&p.ruta);
+                let b = crate::formatos::leer(&p.ruta).map(|x| x.0);
                 if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
                     self.anotar("El archivo ha cambiado: se vuelve a leer");
                     self.recargar();
@@ -340,7 +348,8 @@ impl Pestana {
     pub(super) fn copia_temporal(&mut self) -> Result<PathBuf, String> {
         let b = self.bytes()?;
         let d = libreoffice::carpeta_nueva().map_err(|e| e.to_string())?;
-        let r = d.join(sugerencia(self).0.replace('/', "-"));
+        // Lo que se tiene es OOXML: LibreOffice lo lee igual de bien sin traducirlo.
+        let r = d.join(crate::formatos::en_ooxml(&sugerencia(self).0.replace('/', "-")));
         std::fs::write(&r, b).map_err(|e| e.to_string())?;
         Ok(r)
     }

@@ -352,6 +352,13 @@ pub fn clase(p: &Path) -> Clase {
         "csv" | "tsv" => return Clase::Csv,
         _ => {}
     }
+    if let Some(t) = crate::formatos::odf(p) {
+        return match t {
+            odf::Tipo::Texto => Clase::Word,
+            odf::Tipo::Hoja => Clase::Hoja,
+            odf::Tipo::Presentacion => Clase::Diapositivas,
+        };
+    }
     // Con otra extensión manda el contenido: hay .xls y .doc que por dentro son modernos.
     if let Ok(q) = ooxml::Paquete::abrir(p) {
         if q.existe("xl/workbook.xml") {
@@ -386,13 +393,15 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
     };
     match clase(ruta) {
         Clase::Hoja => {
-            let l = Libro::abrir(ruta, &mut |l| {
+            let (mut q, conv) = crate::formatos::paquete(ruta)?;
+            let l = Libro::de_paquete(&mut q, &mut |l| {
                 if !cerrada.load(Relaxed) {
                     emisor(Evento::Libro(id, l.clone()))
                 }
             })
             .map_err(e)?;
-            let mut avisos = l.avisos.clone();
+            let mut avisos = conv;
+            avisos.extend(l.avisos.iter().cloned());
             for h in &l.hojas {
                 avisos.extend(h.avisos.iter().map(|a| format!("{}: {a}", h.nombre)));
             }
@@ -411,21 +420,25 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
             Ok(Some(avisos))
         }
         Clase::Word => {
-            let d = documento::Documento::abrir(ruta).map_err(e)?;
+            let (mut q, conv) = crate::formatos::paquete(ruta)?;
+            let d = documento::Documento::de_paquete(&mut q).map_err(e)?;
             let mut f = Fuentes::default();
             let p = maquetacion::maquetar_con(&d, &mut f, &mut |p| emisor(Evento::Word(id, p)));
-            let mut avisos = d.avisos.clone();
+            let mut avisos = conv;
+            avisos.extend(d.avisos.iter().cloned());
             poner_fuentes(&mut avisos, &f);
             emisor(Evento::Word(id, p));
             Ok(Some(avisos))
         }
         Clase::Diapositivas => {
             let mut f = Fuentes::default();
-            let mut p = presentacion::abrir(ruta, &mut f, &mut |p| emisor(Evento::Word(id, p))).map_err(e)?;
+            let (mut q, conv) = crate::formatos::paquete(ruta)?;
+            let mut p = presentacion::leer(&mut q, &mut f, &mut |p| emisor(Evento::Word(id, p))).map_err(e)?;
             if p.paginas.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
             }
-            let mut avisos = std::mem::take(&mut p.avisos);
+            let mut avisos = conv;
+            avisos.append(&mut p.avisos);
             poner_fuentes(&mut avisos, &f);
             emisor(Evento::Laminas(id, p));
             Ok(Some(avisos))
@@ -659,7 +672,13 @@ impl App {
                     p.nota = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
                     return None;
                 }
-                p.vista = if e.is_empty() { Vista::Ajena("Oficina todavía no tiene vista propia para este formato.".into()) } else { Vista::Error(e) };
+                p.vista = if e.is_empty() {
+                    Vista::Ajena("Oficina todavía no tiene vista propia para este formato.".into())
+                } else if let Some(m) = crate::formatos::ajena(&e) {
+                    Vista::Ajena(m)
+                } else {
+                    Vista::Error(e)
+                };
             }
             Evento::Convertido(id, r) => {
                 let Some(i) = de(&mut self.pestanas, id) else { return None };
@@ -2056,6 +2075,8 @@ impl App {
 mod pruebas_hoja;
 #[cfg(test)]
 mod pruebas_word;
+#[cfg(test)]
+mod pruebas_odf;
 
 #[cfg(test)]
 mod pruebas {
