@@ -17,6 +17,8 @@ mod esquema;
 mod estilos_doc;
 mod objetos;
 mod pagina_maq;
+mod disposicion;
+pub use disposicion::{DatosPagina, MarcaAgua, FORMATOS_NUMERO};
 mod tablas_maq;
 pub use esquema::{Entrada, TipoEntrada};
 pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
