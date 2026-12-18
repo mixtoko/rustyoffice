@@ -196,7 +196,7 @@ impl Motor<'_> {
         }
         let mut pos = 0;
         for t in &p.trozos {
-            let sale = Sale { p: p.id, ini: pos, fijo: !matches!(t.cont, Cont::Texto(_)) };
+            let sale = Sale { p: p.id, ini: pos, fijo: !matches!(t.cont, Cont::Texto(_)), idioma: t.prop.idioma };
             pos += t.cont.largo() as u32;
             // Como aceptados: lo borrado no se ve, pero sigue ocupando su sitio en el párrafo.
             if !self.doc.ver_cambios && t.prop.cambio.as_ref().is_some_and(|c| c.tipo == TipoRev::Borrado) {
@@ -277,7 +277,7 @@ impl Motor<'_> {
         if salto || p.trozos.is_empty() && !v.is_empty() {
             let c = self.cara_de(&p.fin);
             let mut a = suelto(Tipo::Ancla, &p.fin, c, false);
-            a.sale = Sale { p: p.id, ini: pos, fijo: false };
+            a.sale = Sale { p: p.id, ini: pos, ..Default::default() };
             v.push(a);
         }
         v
