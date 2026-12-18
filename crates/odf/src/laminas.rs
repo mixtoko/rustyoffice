@@ -4,9 +4,11 @@
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod connectors;
 mod dom;
+pub mod extras;
 mod escribir_odp;
 mod escribir_pptx;
 mod geometria;
+mod hatch;
 mod leer_odp;
 mod leer_pptx;
 mod modelo;
@@ -14,6 +16,8 @@ mod modelo;
 mod pruebas;
 #[cfg(test)]
 mod pruebas_dibujo;
+#[cfg(test)]
+mod draw_tests;
 
 use crate::{Convertido, Resultado};
 use modelo::Transicion;

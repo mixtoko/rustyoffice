@@ -133,8 +133,8 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         estilo_nivel(&mut defecto, "a:lvl1pPr", &pat.otro);
     }
     let x = format!(
-        "{CAB}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{ids_patron}</p:sldMasterIdLst>{ids_notas}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>{}</p:defaultTextStyle></p:presentation>",
-        p.ancho, p.alto, defecto.0
+        "{CAB}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{ids_patron}</p:sldMasterIdLst>{ids_notas}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
+        p.ancho, p.alto, defecto.0, super::extras::layers_ext(&p.layers)
     );
     s.parte("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.parte("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -506,6 +506,13 @@ fn relleno(x: &mut Xml, f: &Relleno, ctx: &mut Ctx) {
             }
             x.crudo("</a:gradFill>");
         }
+        Relleno::Trama(h) => {
+            let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", super::hatch::preset(h));
+            srgb(x, &h.color);
+            x.crudo("</a:fgClr><a:bgClr>");
+            srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alfa: 0. }));
+            x.crudo("</a:bgClr></a:pattFill>");
+        }
         Relleno::Imagen { medio, mosaico } => {
             let r = ctx.imagen(*medio);
             let _ = write!(x.0, "<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{r}\"/>{}</a:blipFill>", if *mosaico { "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/>" } else { "<a:stretch><a:fillRect/></a:stretch>" });
@@ -600,9 +607,11 @@ fn forma(x: &mut Xml, f: &Forma, ctx: &mut Ctx, rol: Rol) {
     let nombre = if f.nombre.is_empty() { format!("Forma {id}") } else { f.nombre.clone() };
     let descr = f.descripcion.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::esc(d))).unwrap_or_default();
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{descr}/>", super::dom::esc(&nombre));
+    let ext = super::extras::shape_ext(&f.extras);
     let nvpr = match f.marcador {
-        Some(m) => format!("<p:nvPr>{}</p:nvPr>", ph(m.clase, m.idx)),
-        None => "<p:nvPr/>".into(),
+        Some(m) => format!("<p:nvPr>{}{ext}</p:nvPr>", ph(m.clase, m.idx)),
+        None if ext.is_empty() => "<p:nvPr/>".into(),
+        None => format!("<p:nvPr>{ext}</p:nvPr>"),
     };
     let sitio = |x: &mut Xml| {
         if rol != Rol::Diseno || f.caja.w > 0 {

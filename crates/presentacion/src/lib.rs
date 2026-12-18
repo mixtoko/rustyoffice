@@ -2,6 +2,7 @@
 pub mod animacion;
 pub mod edicion;
 mod escritura;
+mod hatch;
 pub mod plantilla;
 mod tabla;
 mod texto;
@@ -419,6 +420,8 @@ impl Lamina<'_, '_> {
                 let alfa = b.hijo("alphaModFix").and_then(|a| a.num::<f32>("amt")).map_or(1., |a| (a / 100_000.).clamp(0., 1.));
                 Some(Pintura::Imagen { datos, recorte: rec, m, alfa })
             }
+            // A hatch: its background here, its lines with the shape (`hatch::lines`).
+            "pattFill" if f.atr("prst").is_some_and(hatch::is_hatch) => f.hijo("bgClr").and_then(|c| self.tema.color_alfa(c, ph)).filter(|c| c.1 > 0.).map(|(c, a)| Pintura::Liso(c, a as f32)),
             "pattFill" => {
                 let c = |k: &str| f.hijo(k).and_then(|c| self.tema.color_dml(c));
                 let t = f.atr("prst").and_then(|p| p.strip_prefix("pct")).and_then(|p| p.parse::<f64>().ok()).map_or(0.35, |p| p / 100.);
@@ -616,7 +619,9 @@ impl Lamina<'_, '_> {
         let lns: Vec<&Nodo> = sp.iter().filter_map(|p| p.hijo("ln")).collect();
         let trazo = self.trazo(&lns, estilo("lnRef").map(|(i, n)| (i, self.tema.color_dml(n))));
         let mut d = Lote::default();
+        let trama = sp.first().and_then(|p| p.hijo("pattFill")).and_then(|f| hatch::of_pattern(f.atr("prst")?, self.tema.color_alfa(f.hijo("fgClr")?, None)?.0, s));
         for t in v {
+            let lineas = trama.as_ref().filter(|_| t.relleno).map(|h| (h, t.contornos.clone()));
             let recta = t.contornos.len() == 1 && t.contornos[0].0.len() == 4 && matches!(geo.and_then(|g| g.atr("prst")), None | Some("rect"));
             let re = if t.relleno { relleno.clone() } else { None };
             let tr = trazo.filter(|_| t.linea);
@@ -636,6 +641,9 @@ impl Lamina<'_, '_> {
                     }
                     d.ord.push(Orden::Figura(Box::new(Figura { contornos: t.contornos, relleno: re, trazo: tr })));
                 }
+            }
+            if let Some((h, c)) = lineas {
+                hatch::lines(&c, h, &mut d.ord);
             }
         }
         if let Some(u) = s.hijos.first().and_then(|n| n.hijo("cNvPr")).and_then(|c| c.hijo("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| rels.get(i)).filter(|r| r.externa) {

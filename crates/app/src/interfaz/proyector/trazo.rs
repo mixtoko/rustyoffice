@@ -868,7 +868,9 @@ pub(in crate::interfaz) fn simplificar(v: &[(f32, f32)], tol: f32) -> Vec<(f32, 
 
 #[path = "draw_cmds.rs"]
 mod draw_cmds;
-pub(in crate::interfaz) use draw_cmds::{connector_distance, DrawCmd};
+pub(in crate::interfaz) use draw_cmds::connector_distance;
+#[cfg(test)]
+pub(in crate::interfaz) use draw_cmds::DrawCmd;
 #[path = "draw_shapes.rs"]
 mod draw_shapes;
 #[cfg(test)]

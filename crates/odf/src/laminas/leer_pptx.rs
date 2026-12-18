@@ -33,10 +33,12 @@ struct Lector<'z, 'b> {
     p: Pres,
     defecto: Option<Nodo>,
     formas: usize,
+    /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
+    hatch_actual: Option<String>,
 }
 
 pub fn leer(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Lector { z, partes: HashMap::new(), p: Pres::default(), defecto: None, formas: 0 };
+    let mut l = Lector { z, partes: HashMap::new(), p: Pres::default(), defecto: None, formas: 0, hatch_actual: None };
     let principal = l.rels_de("").into_iter().find(|(_, r)| r.tipo == "officeDocument").map(|(_, r)| r.destino).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.parte(&principal).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.nodo.es("presentation") {
@@ -45,6 +47,7 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
     let tam = |k: &str, d: i64| pres.nodo.hijo("sldSz").and_then(|s| s.num::<i64>(k)).filter(|v| *v > 0).unwrap_or(d).clamp(914_400, 51_206_400);
     (l.p.ancho, l.p.alto) = (tam("cx", 12_192_000), tam("cy", 6_858_000));
     l.defecto = pres.nodo.hijo("defaultTextStyle").cloned();
+    l.p.layers = super::extras::read_layers(&pres.nodo);
     if let Some(core) = l.z.leer("docProps/core.xml").and_then(|b| Nodo::leer(&b).ok()) {
         l.p.titulo = core.hijo("title").map(|t| t.texto.trim().to_string()).filter(|t| !t.is_empty());
         l.p.autor = core.hijo("creator").map(|t| t.texto.trim().to_string()).filter(|t| !t.is_empty());
@@ -214,8 +217,16 @@ impl<'z, 'b> Lector<'z, 'b> {
                 Relleno::Imagen { medio: m, mosaico: f.hijo("tile").is_some() }
             }
             "pattFill" => {
-                self.p.avisos.insert("las tramas de relleno se ven como color liso".into());
-                Relleno::Solido(f.hijo("fgClr").and_then(|x| color(&c.tema, x, ph)).unwrap_or(Color::de(0)))
+                let fg = f.hijo("fgClr").and_then(|x| color(&c.tema, x, ph)).unwrap_or(Color::de(0));
+                let bg = f.hijo("bgClr").and_then(|x| color(&c.tema, x, ph)).filter(|c| c.alfa > 0.);
+                let exact = self.hatch_actual.take();
+                match super::hatch::from_pattern(f.atr("prst").unwrap_or(""), fg, bg, exact.as_deref()) {
+                    Some(h) => Relleno::Trama(h),
+                    None => {
+                        self.p.avisos.insert("las tramas de relleno se ven como color liso".into());
+                        Relleno::Solido(fg)
+                    }
+                }
             }
             _ => return None,
         })
@@ -447,6 +458,8 @@ impl<'z, 'b> Lector<'z, 'b> {
         f.nombre = cnv.and_then(|c| c.atr("name")).unwrap_or("").into();
         f.descripcion = cnv.and_then(|c| c.atr("descr")).filter(|d| !d.is_empty()).map(String::from);
         f.id = cnv.and_then(|c| c.num::<u32>("id"));
+        f.extras = super::extras::read_shape(nv);
+        self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
         if s.es("cxnSp") {
             // Ends glued to other shapes: `a:stCxn` and `a:endCxn` (shape id and point).
             let c = nv.hijo("cNvCxnSpPr");
