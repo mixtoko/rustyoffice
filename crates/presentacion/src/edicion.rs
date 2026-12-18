@@ -1255,3 +1255,7 @@ fn poner_texto_notas(a: &mut Arbol, texto: &str) {
 #[cfg(test)]
 #[path = "pruebas_edicion.rs"]
 mod pruebas;
+
+#[path = "edicion_mas.rs"]
+mod mas;
+pub use mas::{Hallazgo, Tabla};
