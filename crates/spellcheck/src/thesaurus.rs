@@ -142,7 +142,7 @@ mod tests {
 
     #[test]
     fn reads_mythes() {
-        let dir = std::env::temp_dir().join(format!("thes-test-{}", std::process::id()));
+        let dir = testdir::TempDir::new("thesaurus");
         std::fs::create_dir_all(&dir).unwrap();
         let (i, d) = write_files(&dir, "th_qq_QQ_v2", &[("casa", &[("(sustantivo)", &["hogar", "vivienda"]), ("-", &["morada", "hogar"])]), ("rápido", &[("(adj)", &["veloz"])])]).unwrap();
         let t = Thesaurus::open(&i, &d).unwrap();
