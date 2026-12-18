@@ -1,4 +1,4 @@
-//! Escribe páginas ya compuestas en un PDF con texto que se puede buscar y copiar.
+//! Writes already laid-out pages into a PDF with text that can be searched and copied.
 mod opciones;
 mod tipos;
 pub use opciones::{Calidad, Imagenes, Marcador, Nota, Opciones};
@@ -11,20 +11,20 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use tipos::Fuente;
 
-/// Número corto para el PDF.
+/// Short number for the PDF.
 fn n(x: f32) -> String {
     let mut s = String::new();
     cifra(&mut s, x);
     s
 }
-/// Escribe el número con dos decimales como mucho y sin ceros de sobra, sin pasar por `format!`:
-/// es lo que más se repite al exportar.
+/// Writes the number with two decimals at most and no extra zeros, without going through
+/// `format!`: it is what repeats most when exporting.
 fn cifra(s: &mut String, x: f32) {
     if !x.is_finite() {
         s.push('0');
         return;
     }
-    // Un f32 por 100 cabe exacto en un f64: se redondea igual que `{:.2}`, con empates a par.
+    // An f32 times 100 fits exactly in an f64: it rounds the same as `{:.2}`, ties to even.
     let c = (x.clamp(-1e6, 1e6) as f64 * 100.).round_ties_even() as i64;
     if c < 0 {
         s.push('-');
@@ -51,10 +51,10 @@ fn cifra(s: &mut String, x: f32) {
             break;
         }
     }
-    // Solo cifras, punto y signo: siempre es UTF-8.
+    // Only digits, point and sign: it is always UTF-8.
     s.push_str(std::str::from_utf8(&b[i..]).unwrap_or("0"));
 }
-/// Varios números, cada uno seguido de un espacio.
+/// Several numbers, each followed by a space.
 fn cifras(s: &mut String, v: &[f32]) {
     for x in v {
         cifra(s, *x);
@@ -63,14 +63,14 @@ fn cifras(s: &mut String, v: &[f32]) {
 }
 fn comprimido(b: &[u8]) -> Vec<u8> {
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
-    // En memoria no puede fallar.
+    // It cannot fail in memory.
     let _ = z.write_all(b);
     z.finish().unwrap_or_default()
 }
 
 pub struct Escritor {
     o: Vec<u8>,
-    /// Dónde empieza cada objeto. Cero si solo está reservado.
+    /// Where each object starts. Zero if it is only reserved.
     sitios: Vec<usize>,
 }
 impl Escritor {
@@ -98,7 +98,7 @@ impl Escritor {
     fn flujo(&mut self, dic: &str, b: &[u8]) -> usize {
         self.flujo_hecho(&format!("{dic}/Filter/FlateDecode"), &comprimido(b))
     }
-    /// Con `calidad`, el color va en JPEG; la transparencia, siempre sin pérdidas.
+    /// With `calidad`, colour goes as JPEG; transparency is always lossless.
     fn imagen_rgba(&mut self, w: u32, h: u32, d: &[u8], calidad: Option<u8>) -> usize {
         let opaca = d.chunks_exact(4).all(|p| p[3] == 255);
         let mut dic = format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8");
@@ -123,7 +123,7 @@ type ClaveImagen = (usize, [u32; 4], u32, u32);
 struct Estado<'a> {
     w: Escritor,
     op: &'a Opciones,
-    /// Objeto y alto de cada página, reservados de antemano para los saltos internos.
+    /// Object and height of each page, reserved in advance for internal links.
     paginas: Vec<(usize, f32)>,
     fuentes: Vec<Fuente>,
     por_clave: HashMap<u64, usize>,
@@ -135,7 +135,7 @@ fn rgb(c: u32) -> String {
     rgb_en(&mut s, c);
     s
 }
-/// Los tres componentes de 0 a 1, de una tabla: solo hay 256 valores posibles.
+/// The three components from 0 to 1, from a table: there are only 256 possible values.
 fn rgb_en(s: &mut String, c: u32) {
     static TABLA: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
     let t = TABLA.get_or_init(|| (0..256).map(|x| format!("{:.3}", x as f32 / 255.).replace(".000", "")).collect());
@@ -146,18 +146,18 @@ fn rgb_en(s: &mut String, c: u32) {
         s.push_str(&t[(x & 255) as usize]);
     }
 }
-/// Texto para el diccionario de información.
+/// Text for the info dictionary.
 fn cadena(s: &str) -> String {
     let h: String = s.encode_utf16().map(|u| format!("{u:04X}")).collect();
     format!("<FEFF{h}>")
 }
 
-/// `None` si se cancela.
+/// `None` if cancelled.
 pub fn crear(pags: &[Pagina], titulo: &str, cancelar: &AtomicBool) -> Option<Vec<u8>> {
     crear_con(pags, &Opciones::con_titulo(titulo), cancelar)
 }
 
-/// Como `crear`, con marcadores, metadatos y lo demás que se elija.
+/// Like `crear`, with bookmarks, metadata and whatever else is chosen.
 pub fn crear_con(pags: &[Pagina], op: &Opciones, cancelar: &AtomicBool) -> Option<Vec<u8>> {
     let w = Escritor { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), sitios: vec![] };
     let mut e = Estado { w, op, paginas: vec![], fuentes: vec![], por_clave: HashMap::new(), imagenes: HashMap::new() };
@@ -193,7 +193,7 @@ impl Estado<'_> {
     fn pagina(&mut self, p: &Pagina, num: usize, raiz: usize) {
         let h = p.alto;
         let mut s = String::new();
-        // Color de relleno y de trazo en curso, y los de fuera de cada recorte.
+        // Current fill and stroke colours, and the ones outside each clip.
         let mut col: (Option<u32>, Option<u32>) = (None, None);
         let mut pila = vec![];
         let (mut letras, mut velos, mut dibujos): (BTreeMap<String, usize>, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
@@ -276,7 +276,7 @@ impl Estado<'_> {
                     dibujos.insert(id, ());
                     let (mut q, mut recorta) = ([*x, h - y - a, *w, *a], String::new());
                     if entera && r != [0.; 4] {
-                        // La imagen va completa: se agranda y se tapa lo que sobra.
+                        // The image is embedded whole: it is scaled up and the excess is clipped.
                         recorta = format!("{} {} {} {} re W n ", n(q[0]), n(q[1]), n(q[2]), n(q[3]));
                         let (fw, fh) = (w / (1. - r[0] - r[2]).max(0.01), a / (1. - r[1] - r[3]).max(0.01));
                         q = [x - r[0] * fw, h - y - a - r[3] * fh, fw, fh];
@@ -305,7 +305,7 @@ impl Estado<'_> {
         for l in p.enlaces.iter().filter(|_| self.op.enlaces) {
             let [x, y, w, a] = l.caja;
             let accion = if ooxml::enlace_seguro(&l.destino) {
-                // La dirección solo lleva los caracteres que admite.
+                // The address only carries the characters it allows.
                 let d: String = l.destino.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
                 format!("/A<</S/URI/URI({d})>>")
             } else {
@@ -364,7 +364,7 @@ impl Estado<'_> {
                 s.push_str("q ");
                 camino(s);
                 s.push_str("W* n ");
-                // Si la opacidad cambia, una banda con la suya por cada trozo.
+                // If the opacity changes, one band with its own opacity per slice.
                 let igual = paradas.iter().all(|q| q.2 == paradas[0].2);
                 let bandas = if igual { 1 } else { 32 };
                 for i in 0..bandas {
@@ -395,7 +395,7 @@ impl Estado<'_> {
                 let r = recorte.map(|v| v.clamp(0., 0.99));
                 if let Some((id, entera)) = self.imagen(datos, r, w, a) {
                     dibujos.insert(id, ());
-                    // Con recorte, el cuadrado unidad es solo una parte de la imagen completa.
+                    // With a crop, the unit square is only part of the whole image.
                     let (kx, ky) = if entera { (1. / (1. - r[0] - r[2]).max(0.01), 1. / (1. - r[1] - r[3]).max(0.01)) } else { (1., 1.) };
                     let (ox, oy) = if entera { (-r[0] * kx, -r[1] * ky) } else { (0., 0.) };
                     let e = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
@@ -422,7 +422,7 @@ impl Estado<'_> {
             s.push_str("S Q\n");
         }
     }
-    /// Función de color de un degradado.
+    /// Colour function of a gradient.
     fn funcion(&mut self, v: &[dibujo::figura::Parada]) -> String {
         let una = |a: u32, b: u32| format!("<</FunctionType 2/Domain[0 1]/N 1/C0[{}]/C1[{}]>>", rgb(a), rgb(b));
         if v.len() < 2 {
@@ -436,7 +436,7 @@ impl Estado<'_> {
         if u.0 < 1. {
             v.push((1., u.1, u.2));
         }
-        // Los límites han de crecer.
+        // The bounds must increase.
         for i in 1..v.len() {
             v[i].0 = v[i].0.max(v[i - 1].0 + 0.01);
         }
@@ -452,9 +452,9 @@ impl Estado<'_> {
         }
         let (sn, cs) = giro.to_radians().sin_cos();
         s.push_str("BT ");
-        // Fuente, grupo, altura y avance esperado de la tirada abierta.
+        // Font, group, height and expected advance of the open run.
         let mut abierta: Option<(usize, usize, f32, f32)> = None;
-        // Byte de inicio de cada glifo, ordenado, para hallar el siguiente sin recorrerlos todos.
+        // Start byte of each glyph, sorted, to find the next one without walking them all.
         let mut inicios: Vec<u32> = forma.glifos.iter().map(|g| g.byte).collect();
         inicios.sort_unstable();
         // Font of the previous glyph: almost always the same one.
@@ -471,7 +471,7 @@ impl Estado<'_> {
                 ultima = (cara.clave, k);
                 k
             };
-            // Lo que abarca hasta el siguiente glifo de otro carácter.
+            // What it spans up to the next glyph of another character.
             let a = g.byte as usize;
             let repetido = i > 0 && forma.glifos[i - 1].byte == g.byte;
             let b = inicios.get(inicios.partition_point(|o| *o <= g.byte)).map_or(forma.texto.len(), |o| *o as usize);
@@ -529,7 +529,7 @@ impl Estado<'_> {
         }
         s.push_str(">]TJ ET\n");
     }
-    /// Objeto de la imagen, y si va entera.
+    /// Object of the image, and whether it is embedded whole.
     fn imagen(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
         let jpeg = d.starts_with(&[0xFF, 0xD8]);
         let ppp = self.op.imagenes.ppp.clamp(36, 1200) as f32;
@@ -539,7 +539,7 @@ impl Estado<'_> {
         if let Some(i) = self.imagenes.get(&k) {
             return *i;
         }
-        // Una JPEG que no sobra no se vuelve a comprimir: perdería calidad sin ganar nada.
+        // A JPEG that is not oversized is not recompressed: it would lose quality for nothing.
         let cabe = || dibujo::lienzo::medidas_imagen(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
         let directo = tal_cual || jpeg && cabe();
         let i = self.imagen_nueva(d, r, pw, ph, directo);
@@ -556,7 +556,7 @@ impl Estado<'_> {
         if directo {
             let dec = lector()?.into_decoder().ok()?;
             let espacio = match dec.original_color_type() {
-                // Un JPEG de imprenta (CMYK) se enseña como RGB, pero dentro no lo es.
+                // A print JPEG (CMYK) is shown as RGB, but it is not RGB inside.
                 _ if !matches!(componentes_jpeg(d), Some(1 | 3)) => None,
                 C::Rgb8 => Some("DeviceRGB"),
                 C::L8 => Some("DeviceGray"),
@@ -591,7 +591,7 @@ impl Estado<'_> {
     }
 }
 
-/// Canales de color de un JPEG, según su cabecera.
+/// Colour channels of a JPEG, according to its header.
 fn componentes_jpeg(d: &[u8]) -> Option<u8> {
     let mut i = 2;
     loop {
@@ -624,7 +624,7 @@ mod pruebas {
     #[test]
     fn numeros() {
         assert_eq!([n(1.), n(-0.001), n(2.5), n(f32::NAN), n(100.)], ["1", "0", "2.5", "0", "100"]);
-        // Igual que con `format!`, que era como se hacía: empates, signos, límites y valores al azar.
+        // The same as with `format!`, which is how it used to be done: ties, signs, limits and random values.
         let antes = |x: f32| {
             if !x.is_finite() {
                 return "0".to_string();
@@ -666,7 +666,7 @@ mod pruebas {
         image::RgbaImage::from_pixel(3, 3, image::Rgba([1, 2, 3, 128])).write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
         p.ordenes.push(Orden::Imagen { x: 0., y: 0., w: 9., h: 9., datos: Arc::new(png), recorte: [0., 0.5, 0., 0.] });
         let b = crear(&[p.clone(), p], "Título", &AtomicBool::new(false)).unwrap();
-        // Cada objeto está donde dice el índice.
+        // Each object is where the index says.
         let t = String::from_utf8_lossy(&b).into_owned();
         let x: usize = t.rsplit("startxref\n").next().unwrap().lines().next().unwrap().parse().unwrap();
         let tabla = std::str::from_utf8(&b[x..]).unwrap();
