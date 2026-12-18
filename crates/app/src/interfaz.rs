@@ -372,7 +372,7 @@ pub fn clase(p: &Path) -> Clase {
         "csv" | "tsv" => return Clase::Csv,
         _ => {}
     }
-    if let Some(t) = crate::formatos::odf(p) {
+    if let Some(t) = crate::formatos::tipo(p) {
         return match t {
             odf::Tipo::Texto => Clase::Word,
             odf::Tipo::Hoja => Clase::Hoja,
@@ -2133,6 +2133,8 @@ mod pruebas_hoja;
 mod pruebas_word;
 #[cfg(test)]
 mod pruebas_odf;
+#[cfg(test)]
+mod pruebas_antiguos;
 
 #[cfg(test)]
 mod pruebas {
