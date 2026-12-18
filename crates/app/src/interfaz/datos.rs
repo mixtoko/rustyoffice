@@ -61,6 +61,8 @@ pub(super) struct Datos {
     pub importar: bool,
     /// How sheets are written as CSV.
     pub salida: ::hoja::csv::Salida,
+    /// The Name Box while it is being typed in.
+    pub caja: Option<crate::campo::Campo>,
 }
 impl Datos {
     pub fn abierto(&self) -> bool {

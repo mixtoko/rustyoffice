@@ -1077,7 +1077,7 @@ impl Ods {
             h.claves = super::proteccion::claves_xlsx(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), false);
         }
         if let Some(z) = l.atr("table:print-ranges") {
-            h.zonas = z.split_whitespace().map(String::from).collect();
+            h.zonas = formulas::direcciones(&z).into_iter().map(String::from).collect();
         }
         if let Some(e) = l.atr("table:style-name").map(|s| s.into_owned()) {
             if let Some(n) = self.estilo("table", &e) {
@@ -1702,7 +1702,7 @@ impl Ods {
             }
             let f = match &*n.nombre {
                 "named-range" => n.atr("cell-range-address").map(|d| {
-                    let v: Result<Vec<String>, String> = d.split_whitespace().map(formulas::direccion_a_excel).collect();
+                    let v: Result<Vec<String>, String> = formulas::direcciones(d).into_iter().map(formulas::direccion_a_excel).collect();
                     v.map(|v| v.join(","))
                 }),
                 "named-expression" => n.atr("expression").map(|e| {
@@ -2236,8 +2236,8 @@ impl Ods {
         let mut prioridad = 1;
         for f in n.todos("conditional-format") {
             let Some(rangos) = f.atr("target-range-address") else { continue };
-            let sqref: Vec<String> = rangos
-                .split_whitespace()
+            let sqref: Vec<String> = formulas::direcciones(rangos)
+                .into_iter()
                 .filter_map(|r| formulas::leer_ref_odf(r).ok())
                 .map(|mut r| {
                     r.hoja = None;

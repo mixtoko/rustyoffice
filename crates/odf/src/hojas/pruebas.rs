@@ -166,7 +166,7 @@ pub(super) fn xlsx() -> Vec<u8> {
     let mut q = Paquete::nuevo(&[
         ("[Content_Types].xml", "<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/></Types>"),
         ("_rels/.rels", &format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
-        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><bookViews><workbookView activeTab=\"0\"/></bookViews><sheets><sheet name=\"Uno\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Hoja dos\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/></sheets><definedNames><definedName name=\"Total\">Uno!$B$1</definedName><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">Uno!$A$1:$D$5</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Uno!$1:$1</definedName></definedNames></workbook>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><bookViews><workbookView activeTab=\"0\"/></bookViews><sheets><sheet name=\"Uno\" sheetId=\"1\" r:id=\"rId1\"/><sheet name=\"Hoja dos\" sheetId=\"2\" state=\"hidden\" r:id=\"rId2\"/></sheets><definedNames><definedName name=\"Total\">Uno!$B$1</definedName><definedName name=\"Tasa\" localSheetId=\"1\">'Hoja dos'!$A$1:$A$2</definedName><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">Uno!$A$1:$D$5</definedName><definedName name=\"_xlnm.Print_Titles\" localSheetId=\"0\">Uno!$1:$1</definedName></definedNames></workbook>")),
         ("xl/_rels/workbook.xml.rels", &format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"rId2\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet2.xml\"/><Relationship Id=\"rId3\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId4\" Type=\"{R}/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>")),
         ("xl/worksheets/sheet1.xml", &hoja1),
         ("xl/worksheets/_rels/sheet1.xml.rels", &format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{R}/hyperlink\" Target=\"https://example.com/\" TargetMode=\"External\"/><Relationship Id=\"rId2\" Type=\"{R}/comments\" Target=\"../comments1.xml\"/></Relationships>")),
@@ -219,6 +219,8 @@ fn comprobar_xlsx(l: &Libro) {
     assert!(l.estilos.borde(e).aba.is_some());
     assert_eq!(l.ricos(h.celda(0, 0).unwrap()).map(|r| r.len()), Some(2));
     assert!(l.nombres.iter().any(|n| n.nombre == "Total"));
+    // A name of one sheet only keeps its scope.
+    assert!(l.nombres.iter().any(|n| n.nombre == "Tasa" && n.hoja == Some(1) && n.formula == "'Hoja dos'!$A$1:$A$2"), "{:?}", l.nombres);
     let (zonas, titulos) = l.zona_impresa(0);
     assert_eq!(zonas.first().map(|r| r.a1()), Some("A1:D5".into()));
     assert_eq!(titulos, Some((0, 0)));

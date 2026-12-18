@@ -1502,3 +1502,16 @@ Seleccionar celdas sin proteger	Select unprotected cells
 Sin contraseña, cualquiera puede quitar la protección.	Without a password, anyone can remove the protection.
 Todos los usuarios de esta hoja pueden:	All users of this sheet can:
 Usar el filtro automático	Use AutoFilter
+Gestionar nombres…	Manage Names…
+(no hay nombres)	(no names)
+Añadir	Add
+Elige en la lista el nombre que quieres cambiar	Choose in the list the name you want to change
+Elige en la lista el nombre que quieres eliminar	Choose in the list the name you want to delete
+Está en una hoja oculta	It is on a hidden sheet
+Gestionar nombres	Manage Names
+Libro	Workbook
+Nombre «{}» definido para {}	Name “{}” defined for {}
+Se refiere a	Refers to
+«{}» no es una referencia ni un nombre válido	“{}” is neither a reference nor a valid name
+«{}» no se refiere a un rango	“{}” does not refer to a range
+Ámbito	Scope
