@@ -34,6 +34,8 @@ pub struct ErratasHoja {
     /// Language chosen for the workbook; by default, the app's default.
     pub idioma: Option<String>,
     memo: RefCell<HashMap<u64, Marcas, Mezcla>>,
+    /// Verdict of each word seen (true: unknown), so a new text only checks new words.
+    palabras: RefCell<HashMap<u64, bool, Mezcla>>,
     version: Cell<u64>,
     /// Checking on in this frame (read once per frame).
     activa: Cell<bool>,
@@ -64,9 +66,13 @@ impl ErratasHoja {
         let Ok(mut r) = r.lock() else { return };
         r.recoger();
         self.activa.set(r.activa);
-        if r.version != self.version.get() {
-            self.version.set(r.version);
-            self.memo.borrow_mut().clear();
+        self.al_dia(r.version);
+    }
+    /// Words ignored or added, or checking turned on or off: forget what was seen.
+    fn al_dia(&self, version: u64) {
+        if version != self.version.get() {
+            self.version.set(version);
+            self.olvidar();
         }
     }
     /// Some text was left for the next frame.
@@ -75,6 +81,7 @@ impl ErratasHoja {
     }
     pub fn olvidar(&self) {
         self.memo.borrow_mut().clear();
+        self.palabras.borrow_mut().clear();
     }
     /// Misspelled words of a cell's text, if it was checked already or there is time.
     pub fn marcas(&self, s: &str) -> Option<Marcas> {
@@ -112,14 +119,29 @@ impl ErratasHoja {
     pub fn revisar(&self, s: &str) -> Option<(Marcas, bool)> {
         let rev = self.rev.as_ref()?;
         let mut r = rev.lock().ok()?;
-        let codigo = self.codigo();
+        self.al_dia(r.version);
+        let codigo = self.idioma.as_deref().unwrap_or(IDIOMA_DEFECTO);
+        let mut vistas = self.palabras.borrow_mut();
+        if vistas.len() > 200_000 {
+            vistas.clear();
+        }
         let mut v = vec![];
         let mut completa = true;
         for (a, b) in ::ortografia::palabras(s) {
-            match r.mirar(&codigo, &s[a..b]) {
-                Veredicto::Mal => v.push((a as u32, b as u32)),
-                Veredicto::Espera => completa = false,
-                _ => {}
+            let w = &s[a..b];
+            let h = huella(w);
+            let mal = match vistas.get(&h) {
+                Some(&m) => m,
+                None => match r.mirar(codigo, w) {
+                    Veredicto::Espera => {
+                        completa = false;
+                        false
+                    }
+                    x => *vistas.entry(h).or_insert(x == Veredicto::Mal),
+                },
+            };
+            if mal {
+                v.push((a as u32, b as u32));
             }
         }
         Some((v.into(), completa))
