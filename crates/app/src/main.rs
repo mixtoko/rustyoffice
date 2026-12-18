@@ -2,6 +2,7 @@
 mod activar;
 mod ajustes;
 mod arrastre;
+mod portapapeles;
 mod campo;
 mod componente;
 mod formatos;
