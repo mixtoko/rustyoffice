@@ -4,6 +4,8 @@ mod lector;
 pub mod edicion;
 mod numeracion;
 pub mod nuevo;
+pub mod exportar;
+pub mod html;
 #[cfg(test)]
 mod edicion_pruebas;
 
