@@ -122,12 +122,36 @@ def ventana(b, archivos):
     return {f: {k: statistics.median(v) for k, v in d.items()} for f, d in r.items()}
 
 
+def same_page_cache(bins):
+    """Drops each binary from the page cache, so all of them come back through the same path.
+
+    PSS and peak RSS count the pages of the binary that are mapped, and since Linux maps whole
+    large folios on a fault, that depends on how the file got into the cache: a freshly linked
+    or copied binary sits in big folios and showed up to 2 MB more PSS than the very same bytes
+    read back through exec faults. Evicted, every binary is paged in by its own faults alike."""
+    for b in bins:
+        try:
+            fd = os.open(b, os.O_RDONLY)
+            try:
+                os.fsync(fd)  # Dirty pages (a binary just linked) are not dropped.
+                os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            finally:
+                os.close(fd)
+        except (OSError, AttributeError) as e:
+            print(f"  warning: could not drop {b} from the page cache: {e}", file=sys.stderr)
+
+
 def medir(bins, carpeta, veces, rapido):
     """One {(file, metric): value} per binary, with the median of `veces` runs. With several
     binaries every single measurement alternates between them, so load swings hit all alike."""
     archivos = [a for a in ARCHIVOS if not (rapido and a.startswith("grande"))]
     res = [{} for _ in bins]
+    same_page_cache(bins)
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+        # A run of each, not counted: the disk reads after the eviction stay out of the timings.
+        for b in bins:
+            captura(b, os.path.join(carpeta, archivos[0]), tmp)
+            pdf(b, os.path.join(carpeta, archivos[0]), tmp)
         for a in archivos:
             f = os.path.join(carpeta, a)
             print(f"  {a}", file=sys.stderr)
