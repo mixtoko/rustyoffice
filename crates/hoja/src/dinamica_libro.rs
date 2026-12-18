@@ -160,6 +160,22 @@ impl Editor {
                 Destino::Celda(h, f, c) => (h, (f, c)),
             };
             let ubic = s.poner_celdas(l, i, ancla, None, &calc, d)?;
+            if destino == Destino::HojaNueva {
+                // A new sheet gets columns wide enough for the labels, like Calc does.
+                let mut anchos: BTreeMap<u32, usize> = BTreeMap::new();
+                for (_, c, x, _) in &calc.celdas {
+                    if let crate::evaluar::Valor::Txt(t) = x {
+                        let n = anchos.entry(*c).or_default();
+                        *n = (*n).max(t.chars().count());
+                    }
+                }
+                for (c, n) in anchos {
+                    let w = (n as f32 * 7. + 14.).min(320.);
+                    if w > l.hojas[i].ancho.tam(c) as f32 {
+                        s.sin_apuntar(|s| s.ancho(l, i, c, c, w))?;
+                    }
+                }
+            }
             let nombre = (1..).map(|n| format!("TablaDinámica{n}")).find(|n| !s.nombres_dinamicas().contains(n)).unwrap_or_default();
             let (cache, id) = s.nueva_cache(l, d, &calc)?;
             let parte = libre(&s.paquete, "xl/pivotTables/pivotTable");
@@ -838,4 +854,11 @@ fn tiempo_dinamica() {
     let t = std::time::Instant::now();
     e.crear_dinamica(&mut l, &d, Destino::Celda(0, 0, 8)).unwrap();
     println!("crear en la misma hoja: {:?}", t.elapsed());
+}
+
+impl crate::Hoja {
+    /// Where each pivot table of the sheet sits, without its filters.
+    pub fn dinamicas(&self) -> &[Rango] {
+        &self.dinamicas
+    }
 }

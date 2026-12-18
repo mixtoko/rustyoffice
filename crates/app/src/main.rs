@@ -126,6 +126,17 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
                 app.soltar(x, y);
             }
             ("r", Some((x, y))) => app.pulsar_derecho(x, y),
+            // Drag: `a:x0,y0,x1,y1`.
+            ("a", _) => {
+                let v: Vec<f32> = v.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+                if let [x0, y0, x1, y1] = v[..] {
+                    app.mover(x0, y0);
+                    app.pulsar(x0, y0, n, 1);
+                    app.mover(x1, y1);
+                    pintar(app);
+                    app.soltar(x1, y1);
+                }
+            }
             ("m", Some((x, y))) => {
                 app.mover(x, y);
             }
