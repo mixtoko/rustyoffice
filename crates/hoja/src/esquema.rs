@@ -387,14 +387,9 @@ impl Editor {
         let n = grupos.len() as u32;
         let foco = Rango { f1: r.f1 + n + 1, ..r };
         self.entero(l, (i, foco), |e, l| {
-            e.sin_apuntar(|e| -> R<()> {
-                // From the bottom up, so the rows above keep their place.
-                e.insertar(l, i, crate::edicion::Eje2::Filas, r.f1 + 1, 1)?;
-                for g in grupos.iter().rev() {
-                    e.insertar(l, i, crate::edicion::Eje2::Filas, g.1 + 1, 1)?;
-                }
-                Ok(())
-            })?;
+            // One row after each group and one for the grand total, in a single pass.
+            let pos: Vec<u32> = grupos.iter().map(|g| g.1 + 1).chain([r.f1 + 1]).collect();
+            e.insertar_filas_en(l, i, pos)?;
             let mut v = vec![];
             let negrita = |e: &mut Editor, l: &mut Libro, f: u32, c: u32| e.derivar(l, l.hojas[i].estilo(f, c), &crate::Estilizar::Negrita(true));
             let total = |e: &mut Editor, l: &mut Libro, v: &mut Vec<_>, f: u32, texto: String, a: u32, b: u32| -> R<()> {
