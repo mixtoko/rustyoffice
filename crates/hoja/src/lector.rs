@@ -11,7 +11,7 @@ fn rango_grande() -> Error {
     Error::Grande
 }
 
-/// Deshace los escapes `_x000D_` de Excel.
+/// Undoes Excel's `_x000D_` escapes.
 fn escapes(s: &mut String) {
     if !s.contains("_x") {
         return;
@@ -38,7 +38,7 @@ fn escapes(s: &mut String) {
     *s = o;
 }
 
-/// Texto de `si` o `is`, con sus tramos si tiene formato propio. Ignora la guía fonética.
+/// Text of `si` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
 fn leer_si<R: std::io::Read>(l: &mut Lector<R>, e: &Estilos) -> Result<(String, Vec<Tramo>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
     let mut fuente = None;
@@ -56,7 +56,7 @@ fn leer_si<R: std::io::Read>(l: &mut Lector<R>, e: &Estilos) -> Result<(String, 
                     let n = l.nodo()?;
                     let f = n.hijo("rPr").map(|r| e.leer_fuente(r));
                     if f.is_some() || !v.is_empty() {
-                        // Sin formato propio se usa el de la celda: se marca con tamaño 0.
+                        // Without its own formatting the cell's one is used: marked with size 0.
                         let f = f.unwrap_or(Fuente { tam: 0., ..Default::default() });
                         if v.is_empty() && !t.is_empty() {
                             v.push(Tramo { ini: 0, fuente: Fuente { tam: 0., ..Default::default() } });
@@ -150,7 +150,7 @@ impl Lectura<'_> {
     fn celdas(&self, l: &mut Lector<&mut dyn std::io::Read>, h: &mut Hoja, altos: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>) -> Result<(), Error> {
         let mut en_orden = true;
         let r = self.celdas_sin_ordenar(l, h, altos, autos, &mut en_orden);
-        // También con error: lo leído hasta entonces se enseña.
+        // Also on error: what was read until then is shown.
         if !en_orden {
             reordenar(h);
         }
@@ -372,7 +372,7 @@ impl Lectura<'_> {
         alto_auto(self.e, &self.textos, h, c, ancho)
     }
 
-    /// Las combinadas aparecen después de las celdas: se rehacen las filas que las contienen.
+    /// Merged cells appear after the cells: the rows that contain them are rebuilt.
     fn altos_combinadas(&self, h: &Hoja, altos: &mut [(u32, u32, f32)], autos: &[u32]) {
         let mut filas: std::collections::BTreeMap<u32, Vec<Rango>> = Default::default();
         for r in &h.combinadas {
@@ -387,7 +387,7 @@ impl Lectura<'_> {
             let alto = h.fila(x.0).iter().filter(|c| c.tipo != Tipo::Vacia).map(|c| {
                 let col = c.col as u32;
                 match v.iter().find(|r| r.contiene(x.0, col)) {
-                    // Si abarca varias filas, el texto se reparte entre ellas.
+                    // If it spans several rows, the text is spread among them.
                     Some(r) if r.f1 > r.f0 => 0.,
                     Some(r) => self.alto_auto(h, c, h.ancho.pos(r.c1 + 1) - h.ancho.pos(r.c0)),
                     None => self.alto_auto(h, c, h.ancho.tam(col)),
@@ -408,14 +408,14 @@ impl Lectura<'_> {
                 let mut t = String::new();
                 c.recorrer(&mut |x| if x.es("t") { t.push_str(&x.texto) });
                 let autor = c.num::<usize>("authorId").and_then(|i| autores.get(i)).copied().unwrap_or("");
-                // Excel suele repetir el autor al principio del texto.
+                // Excel usually repeats the author at the start of the text.
                 if !autor.is_empty() && !t.trim_start().starts_with(autor) && !autor.starts_with("tc=") {
                     t = format!("{autor}:\n{t}");
                 }
                 h.comentarios.insert(q, recortar(&t));
             }
         }
-        // Las que se ven siempre lo dicen en su dibujo.
+        // The always-visible ones say so in their drawing.
         if !h.comentarios.is_empty() {
             for r in self.rels.values().filter(|r| r.tipo == "vmlDrawing") {
                 if let Ok(n) = p.xml(&r.destino) {
@@ -423,7 +423,7 @@ impl Lectura<'_> {
                 }
             }
         }
-        // Los comentarios modernos traen además una copia antigua con un texto de relleno.
+        // Modern comments also bring an old copy with a placeholder text.
         let personas: std::collections::HashMap<String, String> = match self.rels.values().any(|r| r.tipo == "threadedComment") {
             true => p.xml("xl/persons/person.xml").ok().iter().flat_map(|n| n.todos("person")).filter_map(|x| Some((x.atr("id")?.to_string(), x.atr("displayName")?.to_string()))).collect(),
             false => Default::default(),
@@ -496,7 +496,7 @@ impl Lectura<'_> {
                                 h.impresion.centrada = (si("horizontalCentered"), si("verticalCentered"));
                             }
                             b"pageSetup" => {
-                                // Números de papel de Windows; lo demás, A4.
+                                // Windows paper numbers; anything else, A4.
                                 let (a, b) = match n.num::<u32>("paperSize") {
                                     Some(1 | 2) => (612., 792.),
                                     Some(5) => (612., 1008.),
@@ -629,7 +629,7 @@ impl Lectura<'_> {
         self.comentarios(p, h);
         if self.rels.values().any(|r| r.tipo == "pivotTable") {
             for r in self.rels.values().filter(|r| r.tipo == "pivotTable") {
-                // Si no se sabe dónde está, se protege la hoja entera.
+                // If it is not known where it is, the whole sheet is protected.
                 let g = p.xml(&r.destino).ok().and_then(|n| Rango::leer(n.hijo("location")?.atr("ref")?));
                 h.dinamicas.push(g.unwrap_or(Rango { f0: 0, c0: 0, f1: MAX_FILAS - 1, c1: MAX_COLS - 1 }));
                 h.partes_dinamicas.push(r.destino.clone());
@@ -663,7 +663,7 @@ impl Lectura<'_> {
     }
 }
 
-/// Alto aproximado de una fila para que quepa esa celda. Cero si le vale el de siempre.
+/// Approximate height of a row for that cell to fit. Zero if the usual one is enough.
 pub(crate) fn alto_auto(estilos: &Estilos, textos: &Textos, h: &Hoja, c: &Celda, ancho: f64) -> f32 {
     let e = estilos.estilo(c.estilo);
     let t = estilos.fuente(e).tam;
@@ -679,7 +679,7 @@ pub(crate) fn alto_auto(estilos: &Estilos, textos: &Textos, h: &Hoja, c: &Celda,
     (lineas * linea).min(546.)
 }
 
-/// Partes de las hojas, en el orden del libro.
+/// Parts of the sheets, in workbook order.
 pub(crate) fn partes(q: &mut Paquete, libro: &str) -> Result<Vec<String>, Error> {
     let rels = q.relaciones(libro);
     let n = q.xml(libro)?;
@@ -820,7 +820,7 @@ fn dibujos(p: &mut Paquete, parte: &str, tema: &ooxml::tema::Tema, h: &mut Hoja)
 }
 
 impl Libro {
-    /// Lee el libro. `avance` recibe una copia (barata) cuando ya se puede enseñar la hoja activa.
+    /// Reads the workbook. `avance` receives a (cheap) copy as soon as the active sheet can be shown.
     pub fn abrir(p: &Path, avance: &mut dyn FnMut(&Libro)) -> Result<Libro, Error> {
         Self::de_paquete(&mut Paquete::abrir(p)?, avance)
     }

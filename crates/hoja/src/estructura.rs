@@ -1,4 +1,4 @@
-//! Cambios que mueven celdas u hojas: hay que corregir todo lo que las nombra.
+//! Changes that move cells or sheets: everything that names them has to be fixed.
 use crate::analizar::{leer_ref, nombre_hoja};
 use crate::edicion::{err, Editor, Eje2};
 use crate::funciones::{citar_hoja, fichas, Ficha};
@@ -15,11 +15,11 @@ type R<T> = Result<T, String>;
 
 #[derive(Clone, Debug)]
 pub(crate) enum Op {
-    /// Inserta (`n` positivo) o quita filas o columnas a partir de una.
+    /// Inserts (positive `n`) or removes rows or columns starting at one.
     Mover { eje: Eje2, en: u32, n: i64 },
     Renombrar(String),
     Quitar,
-    /// Traslada las referencias que caben enteras en el rango.
+    /// Moves the references that fit entirely inside the range.
     Llevar { de: Rango, df: i64, dc: i64 },
     /// Inserts one row before each of these rows, in one pass: the same as one insertion
     /// per position from the bottom up. Sorted; a repeated position inserts that many rows.
@@ -36,11 +36,11 @@ fn tras_filas(v: &[u32], x: u32) -> u32 {
     x.saturating_add(v.partition_point(|p| *p <= x) as u32).min(MAX_FILAS - 1)
 }
 
-/// Dónde queda un tramo tras insertar o quitar. `None` si desaparece.
+/// Where a span ends up after inserting or removing. `None` if it disappears.
 fn tramo(a: u32, b: u32, en: u32, n: i64, max: u32) -> Option<(u32, u32)> {
     if n > 0 {
         let m = |x: u32| if x >= en { x as i64 + n } else { x as i64 };
-        // Una columna o fila entera sigue siéndolo.
+        // A whole column or row stays whole.
         if a == 0 && b == max - 1 {
             return Some((a, b));
         }
@@ -74,13 +74,13 @@ pub(crate) fn mover_rango(r: Rango, op: &Op) -> Option<Rango> {
     }
 }
 
-/// Corrige una fórmula. `propia` dice si está en la hoja que cambia. `None` si no cambia nada.
+/// Fixes a formula. `propia` says whether it is on the sheet that changes. `None` if nothing changes.
 pub(crate) fn corregir(f: &str, propia: bool, hoja: &str, op: &Op) -> Option<String> {
     let v = fichas(f);
     let mut o = String::with_capacity(f.len() + 8);
     let mut cambia = false;
     let mut i = 0;
-    // Con un prefijo de hoja, la posición donde empieza.
+    // With a sheet prefix, the position where it starts.
     let mut prefijo: Option<(bool, usize)> = None;
     let sale = |x: &Ficha| match x {
         Ficha::Ident(t) | Ficha::Cadena(t) | Ficha::Num(t) | Ficha::Error(t) | Ficha::Op(t) => t.clone(),
@@ -107,7 +107,7 @@ pub(crate) fn corregir(f: &str, propia: bool, hoja: &str, op: &Op) -> Option<Str
         let (es, donde) = prefijo.take().map_or((propia, o.len()), |p| p);
         if let Some((a, b, n)) = leer_ref(&v, i).filter(|_| !func) {
             if !es {
-                // De otra hoja: se copia entera, también su segunda esquina.
+                // From another sheet: copied whole, its second corner too.
                 v[i..i + n].iter().for_each(|x| o.push_str(&sale(x)));
                 i += n;
                 continue;
@@ -139,7 +139,7 @@ pub(crate) fn corregir(f: &str, propia: bool, hoja: &str, op: &Op) -> Option<Str
                         } else if columnas {
                             format!("{}{}:{}{}", d(a.1), letras(q.c0), d(b.1), letras(q.c1))
                         } else if n == 3 {
-                            // Se respeta qué esquina llevaba cada marca.
+                            // Which corner carried each mark is respected.
                             let (p, s) = (
                                 (if a.2 <= b.2 { q.f0 } else { q.f1 }, if a.0 <= b.0 { q.c0 } else { q.c1 }),
                                 (if a.2 <= b.2 { q.f1 } else { q.f0 }, if a.0 <= b.0 { q.c1 } else { q.c0 }),
@@ -165,7 +165,7 @@ pub(crate) fn corregir(f: &str, propia: bool, hoja: &str, op: &Op) -> Option<Str
     cambia.then_some(o)
 }
 pub(crate) fn mover_refs(f: &str, propia: bool, hoja: &str, de: Rango, df: i64, dc: i64) -> Option<String> {
-    // Con desplazamiento cero solo se pregunta si nombra algo de ese rango.
+    // With a zero shift it only asks whether it names something in that range.
     if df == 0 && dc == 0 {
         return corregir(f, propia, hoja, &Op::Quitar);
     }
@@ -174,7 +174,7 @@ pub(crate) fn mover_refs(f: &str, propia: bool, hoja: &str, de: Rango, df: i64, 
 
 use ooxml::partes::{editar, rels_de};
 pub(crate) use ooxml::partes::anadir_parte;
-/// Quita la parte, su tipo y las relaciones que la nombran desde `desde`.
+/// Removes the part, its content type and the relationships that name it from `desde`.
 pub(crate) fn quitar_parte(q: &mut Paquete, desde: &str, parte: &str) -> Result<(), Error> {
     q.borrar(parte);
     let dir = desde.rsplit_once('/').map_or("", |d| d.0).to_string();
@@ -192,7 +192,7 @@ pub(crate) const LIBRO: &[&str] = &[
     "fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups", "externalReferences", "definedNames", "calcPr",
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
-/// Excel calculará todo al abrir, y la cadena de cálculo vieja se quita.
+/// Excel will compute everything on opening, and the old calculation chain is removed.
 pub(crate) fn pedir_calculo(q: &mut Paquete, libro: &str) -> Result<(), Error> {
     if let Some(c) = q.relaciones(libro).values().find(|r| r.tipo == "calcChain").map(|r| r.destino.clone()) {
         quitar_parte(q, libro, &c)?;
@@ -210,7 +210,7 @@ pub(crate) fn pedir_calculo(q: &mut Paquete, libro: &str) -> Result<(), Error> {
     })
 }
 
-/// Corrige una parte con fórmulas sueltas: gráficos, tablas, cabeceras de hoja.
+/// Fixes a part with loose formulas: charts, tables, sheet headers.
 fn corregir_arbol(e: &mut Elem, propia: bool, hoja: &str, op: &Op) -> Result<(), String> {
     let es_formula = matches!(e.local(), "f" | "formula" | "formula1" | "formula2" | "definedName" | "calculatedColumnFormula" | "totalsRowFormula");
     if es_formula && e.elems().next().is_none() {
@@ -235,7 +235,7 @@ fn corregir_arbol(e: &mut Elem, propia: bool, hoja: &str, op: &Op) -> Result<(),
             e.poner_texto(&v.join(" "));
         }
         for k in ["ref", "sqref", "topLeftCell", "activeCell"] {
-            // `r:id` y parecidos no son celdas.
+            // `r:id` and the like are not cells.
             let Some(t) = e.atr(k).filter(|t| !Rango::lista(t).is_empty()) else { continue };
             let v: Vec<String> = Rango::lista(&t).into_iter().filter_map(|r| mover_rango(r, op)).map(|r| r.a1()).collect();
             if v.is_empty() {
@@ -267,7 +267,7 @@ fn corregir_arbol(e: &mut Elem, propia: bool, hoja: &str, op: &Op) -> Result<(),
     for h in e.elems_mut() {
         corregir_arbol(h, propia, hoja, op)?;
     }
-    // Lo que se ha quedado sin celdas desaparece.
+    // Whatever has been left without cells disappears.
     let sin = |x: &Elem| {
         matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.atr("ref").as_deref() == Some("") || x.atr("sqref").as_deref() == Some(""))
             || matches!(x.local(), "conditionalFormatting" | "dataValidation") && (x.atr("sqref").as_deref() == Some("") || x.hijo("sqref").is_some_and(|s| s.texto().is_empty()))
@@ -284,7 +284,7 @@ fn corregir_arbol(e: &mut Elem, propia: bool, hoja: &str, op: &Op) -> Result<(),
     Ok(())
 }
 
-/// Filas de la hoja con las celdas en su nuevo sitio y las fórmulas corregidas.
+/// Rows of the sheet with the cells in their new place and the formulas fixed.
 fn corregir_filas(s: &str, pre: &str, l: &Libro, i: usize, propia: bool, hoja: &str, op: &Op) -> Result<String, Error> {
     let h = &l.hojas[i];
     let mut o = String::with_capacity(s.len() + s.len() / 8);
@@ -323,7 +323,7 @@ fn corregir_f(c: &Trozo, pre: &str, _: &Libro, h: &crate::Hoja, p: (u32, u32), p
             o.push_str(e.todo(c.dentro));
             continue;
         }
-        // Las compartidas se escriben enteras: al moverse dejan de ser iguales entre sí.
+        // Shared ones are written out whole: once moved they are no longer equal to each other.
         let compartida = e.atr("t") == Some("shared");
         let Some(t) = h.formula(p.0, p.1) else {
             o.push_str(e.todo(c.dentro));
@@ -341,18 +341,18 @@ fn corregir_f(c: &Trozo, pre: &str, _: &Libro, h: &crate::Hoja, p: (u32, u32), p
     Ok(o)
 }
 
-/// Partes del paquete que cuelgan de una hoja, por tipo de relación.
+/// Parts of the package that hang from a sheet, by relationship type.
 fn colgadas(q: &mut Paquete, parte: &str, tipo: &str) -> Vec<String> {
     q.relaciones(parte).values().filter(|r| r.tipo == tipo && !r.externa).map(|r| r.destino.clone()).collect()
 }
 
 impl Editor {
-    /// Aplica la operación a todo el libro y lo vuelve a leer.
+    /// Applies the operation to the whole workbook and reads it again.
     fn operar(&mut self, l: &mut Libro, i: usize, op: &Op) -> R<()> {
         self.volcar(l)?;
         let nombre = l.hojas[i].nombre.clone();
         let q = &mut self.paquete;
-        // El nombre puede venir con otras mayúsculas o con las letras como `&#241;`: ante la duda, se mira.
+        // The name may come with other capitalization or with letters like `&#241;`: when in doubt, look.
         let nombra = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escapar(&nombre)) || s.contains(&*nombre);
         for (j, parte) in self.partes.iter().enumerate() {
             let propia = j == i;
@@ -381,7 +381,7 @@ impl Editor {
         }
         self.operar_partes(i, &nombre, op)
     }
-    /// ¿Hay algo aparte de las celdas que use lo que se va a mover? Nombres, gráficos, validaciones y formato condicional.
+    /// Is there anything apart from the cells that uses what is going to be moved? Names, charts, validations and conditional formatting.
     pub(crate) fn lo_usan(&mut self, l: &Libro, i: usize, op: &Op) -> R<bool> {
         let nombre = l.hojas[i].nombre.clone();
         let toca = |f: &str, propia| corregir(f, propia, &nombre, op).is_some();
@@ -398,7 +398,7 @@ impl Editor {
         }
         Ok(self.llevar_marcos(i, &nombre, op, false)?)
     }
-    /// Validaciones y formato condicional de todas las hojas. Devuelve si algo cambia.
+    /// Validations and conditional formatting of all the sheets. Returns whether anything changes.
     fn llevar_marcos(&mut self, i: usize, nombre: &str, op: &Op, poner: bool) -> R<bool> {
         let mut cambia = false;
         for (j, parte) in self.partes.iter().enumerate() {
@@ -431,7 +431,7 @@ impl Editor {
         }
         Ok(cambia)
     }
-    /// Termina de mover unas celdas: lo que las usa sin ser una celda. `l` ya tiene las celdas en su sitio.
+    /// Finishes moving some cells: whatever uses them without being a cell. `l` already has the cells in place.
     pub(crate) fn llevar(&mut self, l: &mut Libro, i: usize, op: &Op, dest: Rango) -> R<()> {
         self.volcar(l)?;
         let nombre = l.hojas[i].nombre.clone();
@@ -450,7 +450,7 @@ impl Editor {
     fn operar_partes(&mut self, i: usize, nombre: &str, op: &Op) -> R<()> {
         let q = &mut self.paquete;
         let nombra = |s: &str| s.contains('!') || s.contains("&#") || s.contains(&*escapar(nombre)) || s.contains(nombre);
-        // Nombres definidos, gráficos, tablas y orígenes de tablas dinámicas.
+        // Defined names, charts, tables and pivot table sources.
         let partes: Vec<String> = q.nombres().filter(|n| n.ends_with(".xml") && (n.starts_with("xl/charts/chart") || n.starts_with("xl/tables/") || n.starts_with("xl/pivotcache/pivotcachedefinition")) || *n == self.parte_libro.to_lowercase()).map(String::from).collect();
         let tablas = colgadas(q, &self.partes[i], "table");
         for p in partes {
@@ -506,7 +506,7 @@ impl Editor {
                 });
                 q.poner(&p, a.escribir());
             }
-            // Las notas antiguas repiten su celda en un dibujo aparte.
+            // Old-style notes repeat their cell in a separate drawing.
             for p in colgadas(q, &self.partes[i], "vmlDrawing") {
                 let Ok(mut a) = Arbol::leer(&q.parte(&p).map_err(err)?) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
                 a.raiz.recorrer_mut(&mut |e| {
@@ -546,7 +546,7 @@ impl Editor {
         *l = n;
         Ok(())
     }
-    /// Elimina las filas que se ven de un tramo. Con un filtro puesto, las escondidas se quedan.
+    /// Deletes the visible rows of a span. With a filter on, the hidden ones stay.
     pub fn quitar_filas(&mut self, l: &mut Libro, i: usize, f0: u32, n: u32) -> R<()> {
         let h = l.hojas[i].clone();
         if !h.hay_filtradas(f0, f0 + n - 1) {
@@ -564,11 +564,11 @@ impl Editor {
         }
         let (Some(a), Some(b)) = (v.first().copied(), v.last().copied()) else { return Ok(()) };
         self.entero(l, (i, Rango { f0: a.0, c0: 0, f1: b.0 + b.1 - 1, c1: MAX_COLS - 1 }), |s, l| {
-            // Todo junto es un solo paso.
+            // All together is a single step.
             s.sin_apuntar(|s| v.iter().rev().try_for_each(|(f, n)| s.insertar(l, i, Eje2::Filas, *f, -(*n as i64))))
         })
     }
-    /// Inserta (`n` positivo) o elimina filas o columnas.
+    /// Inserts (positive `n`) or deletes rows or columns.
     pub fn insertar(&mut self, l: &mut Libro, i: usize, eje: Eje2, en: u32, n: i64) -> R<()> {
         if self.es_csv() {
             return Err("En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel".into());
@@ -604,7 +604,7 @@ impl Editor {
         if h.dinamicas.iter().any(|r| lado(r).1 >= en) {
             return otra("Movería una tabla dinámica");
         }
-        // Parte el rango: empieza antes y acaba después.
+        // Splits the range: it starts before and ends after.
         let corta = |r: &Rango| {
             let (a, b) = lado(r);
             if n > 0 { en > a && en <= b } else { a < fin && b >= en }
@@ -632,7 +632,7 @@ impl Editor {
         }
         let foco = if filas { Rango { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Rango { f0: 0, c0: en, f1: MAX_FILAS - 1, c1: en + k - 1 } };
         self.entero(l, (i, foco), |s, l| {
-            // Lo que cambia de resultado: quien usaba lo quitado y quien mira posiciones.
+            // What changes its result: whoever used what was removed and whoever looks at positions.
             let mut que: BTreeSet<Pos> = BTreeSet::new();
             let g = s.tomar_grafo(l);
             let mut inicio: Vec<Pos> = vec![];
@@ -740,7 +740,7 @@ impl Editor {
             s.releer(l)
         })
     }
-    /// Cambia la lista de hojas del libro.
+    /// Changes the workbook's list of sheets.
     pub(crate) fn hoja_xml(&mut self, f: impl FnOnce(&mut Vec<Elem>, &mut Arbol)) -> R<()> {
         let p = self.parte_libro.clone();
         editar(&mut self.paquete, &p, |a| {
@@ -754,7 +754,7 @@ impl Editor {
         })
         .map_err(err)
     }
-    /// Hoja nueva detrás de la dada. Devuelve su posición.
+    /// New sheet after the given one. Returns its position.
     pub fn hoja_nueva(&mut self, l: &mut Libro, tras: usize) -> R<usize> {
         if self.es_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
@@ -773,7 +773,7 @@ impl Editor {
                 let mut e = a.nuevo(&if pre.is_empty() { "sheet".into() } else { format!("{pre}:sheet") });
                 e.poner_atr("name", &nombre);
                 e.poner_atr("sheetId", &num.to_string());
-                // El prefijo de relaciones, el que use el libro.
+                // The relationship prefix, whichever one the workbook uses.
                 let r = a.raiz.nombre_espacio("http://schemas.openxmlformats.org/officeDocument/2006/relationships");
                 match r {
                     Some(r) => e.poner_atr(&format!("{r}:id"), &id),
@@ -788,7 +788,7 @@ impl Editor {
             if tras + 1 < l.hojas.len() {
                 return s.releer(l);
             }
-            // Al final no se mueve nada: basta con añadirla, sin volver a leer todo el libro.
+            // At the end nothing moves: adding it is enough, without reading the whole workbook again.
             l.hojas.push(Arc::new(crate::Hoja { nombre: nombre.clone(), cargada: true, ..Default::default() }));
             s.partes.push(parte);
             s.k.push(Cambios::default());
@@ -796,7 +796,7 @@ impl Editor {
         })?;
         Ok(tras + 1)
     }
-    /// Los nombres de hoja y la hoja activa guardan posiciones, que cambian.
+    /// The sheet names and the active sheet store positions, which change.
     fn renumerar(&mut self, en: usize, d: i64) -> R<()> {
         let p = self.parte_libro.clone();
         editar(&mut self.paquete, &p, |a| {
@@ -835,7 +835,7 @@ impl Editor {
         }
         self.entero(l, (i.saturating_sub(1), Rango::una(0, 0)), |s, l| {
             let nombre = l.hojas[i].nombre.clone();
-            // Fórmulas que usaban la hoja: darán #¡REF!.
+            // Formulas that used the sheet: they will give #¡REF!.
             let que: Vec<Pos> = l.hojas.iter().enumerate().filter(|x| x.0 != i).flat_map(|(j, h)| {
                 let nombre = &nombre;
                 h.formulas.iter().filter(move |x| h.formula(x.0, x.1 as u32).is_some_and(|t| corregir(&t, false, nombre, &Op::Quitar).is_some())).map(move |x| (j, x.0, x.1 as u32))
@@ -859,7 +859,7 @@ impl Editor {
     }
 }
 
-/// Anchos de columna tras insertar o quitar.
+/// Column widths after inserting or removing.
 fn mover_cols(a: &mut Arbol, pre: &str, en: u32, n: i64) {
     let Some(cols) = a.raiz.hijo("cols").cloned() else { return };
     let mut v = vec![];
@@ -872,7 +872,7 @@ fn mover_cols(a: &mut Arbol, pre: &str, en: u32, n: i64) {
             e.poner_atr("max", &(y + 1).min(MAX_COLS).to_string());
             v.push(Hijo::E(e));
         };
-        // Las nuevas toman el ancho de la columna de su izquierda.
+        // New ones take the width of the column on their left.
         if n > 0 && x >= en {
             if (x as i64 + n) < MAX_COLS as i64 {
                 pon(x + n as u32, (y as i64 + n).min(MAX_COLS as i64 - 1) as u32);

@@ -1,18 +1,18 @@
-//! Lo que escribe una persona en una celda, según la configuración regional:
-//! `1.234,5` y `31/12/2026` en es-ES, `1,234.5` y `12/31/2026` en en-US.
+//! What a person types into a cell, according to the locale:
+//! `1.234,5` and `31/12/2026` in es-ES, `1,234.5` and `12/31/2026` in en-US.
 use ooxml::formato::serie;
 use ooxml::regional::{actual, Convenciones};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Clase {
     Numero,
-    /// Con su número de decimales.
+    /// With its number of decimals.
     Porcentaje(u8),
     /// Decimals and the symbol typed.
     Moneda(u8, char),
     Miles(u8),
     Fecha,
-    /// Día y mes, sin año.
+    /// Day and month, without a year.
     DiaMes,
     MesAnio,
     Hora(bool),
@@ -86,7 +86,7 @@ fn fecha(t: &str, hoy: f64, f1904: bool, cv: &Convenciones) -> Option<(f64, Clas
         [y, b, c] if y.len() == 4 && sep == '-' => Some((serie(anio(y)?, num(b)?, num(c)?, f1904)?, Clase::Fecha)),
         [d, b, y] if dia_primero(d, b) => Some((serie(anio(y)?, m(b)?, num(d)?, f1904)?, Clase::Fecha)),
         [b, d, y] => Some((serie(anio(y)?, m(b)?, num(d)?, f1904)?, Clase::Fecha)),
-        // «3/4» es una fecha; «3 4» no.
+        // «3/4» is a date; «3 4» is not.
         [a, b] if sep != ' ' || mes(b, cv).is_some() || mes(a, cv).is_some() => {
             let (dd, mm) = if dia_primero(a, b) { (a, b) } else { (b, a) };
             if let (Some(d), Some(me)) = (num(dd), m(mm)) {
@@ -127,7 +127,7 @@ fn hora(t: &str) -> Option<(f64, bool)> {
     Some(((h * 3600. + n[1] * 60. + n.get(2).unwrap_or(&0.)) / 86400., n.len() == 3))
 }
 
-/// Número que representa el texto, y cómo enseñarlo, según la configuración regional.
+/// Number that the text represents, and how to show it, according to the locale.
 pub fn numero(t: &str, hoy: f64, f1904: bool) -> Option<(f64, Clase)> {
     numero_con(t, hoy, f1904, actual())
 }

@@ -1,5 +1,5 @@
-//! Tablas dinámicas dentro del libro: crear, actualizar, cambiar, plegar y quitar.
-//! Se guardan como las de Excel, con su caché marcada para recalcular al abrir.
+//! Pivot tables inside the workbook: create, refresh, change, collapse and remove.
+//! They are saved like Excel's, with their cache marked to be recalculated on opening.
 use crate::dinamica::{calcular, campos, Calculo, Definicion, Funcion, Item, Marca};
 use crate::edicion::{err, Contenido, Editor, R};
 use crate::estructura::{quitar_parte, LIBRO};
@@ -20,22 +20,22 @@ const CAB: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Destino {
     HojaNueva,
-    /// Hoja, fila y columna de la esquina.
+    /// Sheet, row and column of the corner.
     Celda(usize, u32, u32),
 }
 
-/// Lo que se sabe de una tabla ya guardada.
+/// What is known about a table already saved.
 struct Guardada {
     parte: String,
     cache: String,
-    /// Filas de filtros encima de la tabla.
+    /// Rows of filters above the table.
     pag: u32,
     ubicacion: Rango,
-    /// Sabe repetirse aquí.
+    /// It can be rebuilt here.
     def: Result<Definicion, String>,
 }
 
-/// Valor de un elemento de la caché.
+/// Value of a cache item.
 fn item_cache(n: &Nodo) -> Item {
     match &*n.nombre {
         "n" => n.num::<f64>("v").map_or(Item::Vacio, Item::Num),
@@ -48,7 +48,7 @@ fn item_cache(n: &Nodo) -> Item {
 }
 
 impl Editor {
-    /// Tabla dinámica que tiene esa celda, por su número en la hoja.
+    /// Pivot table that holds that cell, by its number in the sheet.
     pub fn dinamica_en(l: &Libro, hoja: usize, f: u32, c: u32) -> Option<usize> {
         l.hojas.get(hoja)?.dinamicas.iter().position(|r| r.contiene(f, c))
     }
@@ -66,12 +66,12 @@ impl Editor {
         let def = definicion(l, &t, &c);
         Ok(Guardada { parte, cache, pag, ubicacion, def })
     }
-    /// Lo que resume una tabla ya puesta, para cambiarla.
+    /// What a table already in place summarizes, to change it.
     pub fn leer_dinamica(&mut self, l: &Libro, hoja: usize, k: usize) -> R<Definicion> {
         self.guardada(l, hoja, k)?.def
     }
 
-    /// Escribe las celdas de la tabla en `ancla`, borrando lo que hubiera en `antes`. Devuelve su ubicación sin los filtros.
+    /// Writes the cells of the table at `ancla`, clearing whatever was in `antes`. Returns its location without the filters.
     fn poner_celdas(&mut self, l: &mut Libro, i: usize, ancla: (u32, u32), antes: Option<(usize, Rango)>, calc: &Calculo, d: &Definicion) -> R<Rango> {
         let (propia, antes) = (antes.map(|a| a.0), antes.map(|a| a.1));
         let alto = calc.pag + calc.alto.max(1);
@@ -95,7 +95,7 @@ impl Editor {
         if h.en_rango(todo).any(|(f, c)| c.tipo != Tipo::Vacia && !viejo(f, c.col as u32)) {
             return Err("El sitio de la tabla dinámica no está vacío: elige otra celda".into());
         }
-        // Estilos: negrita y el formato de números de cada campo del origen.
+        // Styles: bold and the number format of each source field.
         let fuente = l.hojas[d.hoja].clone();
         let formatos: HashMap<usize, String> = calc
             .celdas
@@ -134,7 +134,7 @@ impl Editor {
             };
             v.insert((ancla.0 + f, ancla.1 + c), (Contenido::de(x.clone()), e));
         }
-        // Las celdas de la tabla no se dejan cambiar a mano: se sueltan mientras se escriben.
+        // The table's cells cannot be changed by hand: they are unlocked while being written.
         let h = Arc::make_mut(&mut l.hojas[i]);
         let guardadas = std::mem::take(&mut h.dinamicas);
         let r = self.cambiar_sin_apuntar(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]);
@@ -143,7 +143,7 @@ impl Editor {
         Ok(Rango { f0: todo.f0 + calc.pag, ..todo })
     }
 
-    /// Crea una tabla dinámica. Devuelve la hoja y la celda donde queda.
+    /// Creates a pivot table. Returns the sheet and the cell where it ends up.
     pub fn crear_dinamica(&mut self, l: &mut Libro, d: &Definicion, destino: Destino) -> R<(usize, Rango)> {
         if self.es_csv() {
             return Err("Guarda antes el CSV como Excel para hacer tablas dinámicas".into());
@@ -190,12 +190,12 @@ impl Editor {
             Ok((i, ubic))
         })
     }
-    /// Nombres de todas las tablas dinámicas del libro.
+    /// Names of all the pivot tables of the workbook.
     fn nombres_dinamicas(&mut self) -> BTreeSet<String> {
         let partes: Vec<String> = self.paquete.nombres().filter(|n| n.starts_with("xl/pivottables/") && n.ends_with(".xml")).map(String::from).collect();
         partes.iter().filter_map(|p| self.paquete.xml(p).ok()?.atr("name").map(String::from)).collect()
     }
-    /// Nueva caché con su lista en el libro. Devuelve su parte y su número.
+    /// New cache with its entry in the workbook. Returns its part and its number.
     fn nueva_cache(&mut self, l: &Libro, d: &Definicion, calc: &Calculo) -> R<(String, u32)> {
         let libro = self.parte_libro.clone();
         let parte = libre(&self.paquete, "xl/pivotCache/pivotCacheDefinition");
@@ -232,7 +232,7 @@ impl Editor {
         Ok((parte, id))
     }
 
-    /// Vuelve a calcular la tabla desde su origen.
+    /// Computes the table again from its source.
     pub fn actualizar_dinamica(&mut self, l: &mut Libro, hoja: usize, k: usize) -> R<()> {
         let g = self.guardada(l, hoja, k)?;
         let d = g.def.clone()?;
@@ -260,13 +260,13 @@ impl Editor {
             Ok(())
         })
     }
-    /// Cambia los campos de una tabla ya puesta.
+    /// Changes the fields of a table already in place.
     pub fn cambiar_dinamica(&mut self, l: &mut Libro, hoja: usize, k: usize, d: &Definicion) -> R<()> {
         let g = self.guardada(l, hoja, k)?;
         comprobar(l, d)?;
         let calc = calcular(l, d)?;
         let antes = Rango { f0: g.ubicacion.f0.saturating_sub(g.pag), ..g.ubicacion };
-        // Otra tabla con la misma caché necesita la suya tal cual.
+        // Another table with the same cache needs it as it is.
         let compartida = l.hojas.iter().flat_map(|h| h.partes_dinamicas.clone()).filter(|p| *p != g.parte).any(|p| self.paquete.relaciones(&p).values().any(|r| r.destino.eq_ignore_ascii_case(&g.cache)));
         self.entero(l, (hoja, g.ubicacion), |s, l| {
             let ubic = s.poner_celdas(l, hoja, (antes.f0, antes.c0), Some((k, antes)), &calc, d)?;
@@ -289,7 +289,7 @@ impl Editor {
                 .map_err(err)?;
                 c
             } else {
-                // La de antes se rehace, y sus registros quedan vacíos.
+                // The previous one is rebuilt, and its records are left empty.
                 let viejos = s.paquete.relaciones(&g.cache).into_iter().find(|r| r.1.tipo == "pivotCacheRecords");
                 let rid = match viejos {
                     Some((id, r)) => {
@@ -330,7 +330,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Pliega o despliega el elemento de esa celda.
+    /// Collapses or expands the item in that cell.
     pub fn plegar_dinamica(&mut self, l: &mut Libro, hoja: usize, f: u32, c: u32) -> R<()> {
         let k = Self::dinamica_en(l, hoja, f, c).ok_or("Ahí no hay ninguna tabla dinámica")?;
         let g = self.guardada(l, hoja, k)?;
@@ -348,7 +348,7 @@ impl Editor {
         }
         self.cambiar_dinamica(l, hoja, k, &d)
     }
-    /// Quita la tabla y lo que escribió.
+    /// Removes the table and what it wrote.
     pub fn quitar_dinamica(&mut self, l: &mut Libro, hoja: usize, k: usize) -> R<()> {
         let g = self.guardada(l, hoja, k)?;
         let todo = Rango { f0: g.ubicacion.f0.saturating_sub(g.pag), ..g.ubicacion };
@@ -392,7 +392,7 @@ impl Editor {
     }
 }
 
-/// Que el origen tenga títulos y datos.
+/// That the source has headers and data.
 fn comprobar(l: &Libro, d: &Definicion) -> R<()> {
     if d.hoja >= l.hojas.len() {
         return Err("La hoja de origen ya no existe".into());
@@ -417,11 +417,11 @@ fn comprobar(l: &Libro, d: &Definicion) -> R<()> {
     Ok(())
 }
 
-/// Primera parte libre con ese principio.
+/// First free part with that prefix.
 fn libre(q: &ooxml::Paquete, base: &str) -> String {
     (1..).map(|i| format!("{base}{i}.xml")).find(|p| !q.existe(p)).unwrap_or_default()
 }
-/// Relación de una parte con otra que ya existe.
+/// Relationship from one part to another that already exists.
 fn relacionar(q: &mut ooxml::Paquete, desde: &str, a: &str, tipo: &str) -> R<String> {
     let r = ooxml::partes::rels_de(desde);
     if !q.existe(&r) {
@@ -453,7 +453,7 @@ fn ubicar(x: &mut ooxml::arbol::Elem, u: Rango, calc: &Calculo) {
         x.poner_atr("colPageCount", "1");
     }
 }
-/// Atributos de la tabla que dependen de la definición.
+/// Table attributes that depend on the definition.
 fn raiz_tabla(e: &mut ooxml::arbol::Elem, d: &Definicion) {
     for (k, si) in [("rowGrandTotals", d.total_filas), ("colGrandTotals", d.total_columnas)] {
         if si {
@@ -462,18 +462,18 @@ fn raiz_tabla(e: &mut ooxml::arbol::Elem, d: &Definicion) {
             e.poner_atr(k, "0");
         }
     }
-    // Forma tabular, la que se dibuja aquí.
+    // Tabular form, the one drawn here.
     e.poner_atr("compact", "0");
     e.poner_atr("compactData", "0");
     e.quitar_atr("dataOnRows");
     e.poner_atr("dataCaption", &e.atr("dataCaption").unwrap_or_else(|| crate::rotulos::rotulo("Valores").into()));
 }
-/// Pone un prefijo a las etiquetas de un trozo de XML hecho aquí.
+/// Puts a prefix on the tags of a piece of XML made here.
 fn con_prefijo(x: &str, pre: &str) -> String {
     x.replace("</", "\u{1}").replace('<', &format!("<{pre}:")).replace('\u{1}', &format!("</{pre}:"))
 }
 
-/// Campos, ejes y valores de la tabla, en XML.
+/// Fields, axes and values of the table, in XML.
 fn campos_xml(d: &Definicion, nombres: &[String], calc: &Calculo) -> String {
     let mut o = String::new();
     let _ = write!(o, "<pivotFields count=\"{}\">", nombres.len());
@@ -587,7 +587,7 @@ fn xml_tabla(nombre: &str, cache: u32, d: &Definicion, nombres: &[String], calc:
     o
 }
 
-/// Caché sin registros: Excel la rehace al abrir, y LibreOffice lee el origen.
+/// Cache without records: Excel rebuilds it on opening, and LibreOffice reads the source.
 fn xml_cache(l: &Libro, d: &Definicion, calc: &Calculo, registros: &str) -> String {
     let nombres = campos(l, d);
     let hoja = &l.hojas[d.hoja].nombre;
@@ -642,7 +642,7 @@ fn xml_cache(l: &Libro, d: &Definicion, calc: &Calculo, registros: &str) -> Stri
     o
 }
 
-/// Entiende una tabla guardada, si es de las que se saben repetir.
+/// Understands a saved table, if it is one of those that can be rebuilt.
 fn definicion(l: &Libro, t: &Nodo, c: &Nodo) -> Result<Definicion, String> {
     let no = |m: &str| Err(format!("Esta tabla dinámica {m}: no se puede rehacer aquí"));
     let fuente = c.hijo("cacheSource").ok_or("La tabla dinámica no dice de dónde salen sus datos")?;
@@ -669,7 +669,7 @@ fn definicion(l: &Libro, t: &Nodo, c: &Nodo) -> Result<Definicion, String> {
         return no("tiene campos calculados o agrupados");
     }
     let mut d = Definicion::nueva(hoja, origen);
-    // Los campos de la caché tienen que ser las columnas del origen, por su título.
+    // The fields of the cache have to be the columns of the source, by their header.
     let nombres = campos(l, &d);
     if cfs.len() != nombres.len() || cfs.iter().zip(&nombres).any(|(f, n)| !f.atr("name").unwrap_or("").trim().eq_ignore_ascii_case(n)) {
         return no("no coincide con los títulos de su origen");
@@ -712,7 +712,7 @@ fn definicion(l: &Libro, t: &Nodo, c: &Nodo) -> Result<Definicion, String> {
         }
     }
     d.subtotales = sub;
-    // Un filtro con un elemento elegido deja fuera los demás.
+    // A filter with one item chosen leaves the others out.
     for (f, it) in paginas {
         let (Some(it), Some(campo)) = (it, campos_t.get(f)) else { continue };
         let lista: Vec<usize> = campo.hijo("items").map(|x| x.todos("item").filter_map(|i| i.num::<usize>("x")).collect()).unwrap_or_default();
@@ -762,11 +762,11 @@ mod pruebas {
         let (mut l, mut e) = releer(&mut e, &l);
         assert_eq!(l.hojas[1].dinamicas, vec![r]);
         assert_eq!(e.leer_dinamica(&l, 1, 0).unwrap(), def());
-        // Cambia el origen y se actualiza.
+        // Changes the source and refreshes.
         e.escribir(&mut l, 0, vec![(1, 2, "100".into())]).unwrap();
         e.actualizar_dinamica(&mut l, 1, 0).unwrap();
         assert_eq!(ve(&l, 1, "B3"), "106");
-        // Con otro campo en columnas crece; deshacer vuelve atrás.
+        // With another field in columns it grows; undo goes back.
         let mut d = def();
         d.columnas = vec![1];
         e.cambiar_dinamica(&mut l, 1, 0, &d).unwrap();
@@ -776,7 +776,7 @@ mod pruebas {
         e.deshacer(&mut l, false).unwrap();
         assert_eq!(ve(&l, 1, "B3"), "106");
         assert_eq!(l.hojas[1].dinamicas, vec![r]);
-        // Plegar sin detalle no se puede; quitarla limpia.
+        // Collapsing without detail is not possible; removing it cleans up.
         assert!(e.plegar_dinamica(&mut l, 1, 1, 0).is_err());
         e.quitar_dinamica(&mut l, 1, 0).unwrap();
         assert_eq!(ve(&l, 1, "A2"), "");
@@ -800,7 +800,7 @@ mod pruebas {
     }
 }
 
-/// Deja un libro con tablas dinámicas para abrirlo con otros programas:
+/// Leaves a workbook with pivot tables to open it with other programs:
 /// `DINAMICA=ruta.xlsx cargo test -p hoja para_otros -- --ignored`.
 #[cfg(test)]
 #[test]
@@ -836,7 +836,7 @@ fn tiempo_dinamica() {
     }
     let v: Vec<&str> = filas.iter().map(|s| s.as_str()).collect();
     let (l, mut e) = crate::dinamica::pruebas::libro(&v);
-    // Como al abrirlo de disco: sin cambios pendientes.
+    // As when opening it from disk: no pending changes.
     let b = e.bytes(&l).unwrap();
     let mut l = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
     let mut e = Editor::nuevo(b, false).unwrap();

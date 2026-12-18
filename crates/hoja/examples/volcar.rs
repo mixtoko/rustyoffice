@@ -1,4 +1,4 @@
-//! Vuelca el texto visible de cada hoja como CSV, para compararlo con LibreOffice.
+//! Dumps the visible text of each sheet as CSV, to compare it with LibreOffice.
 use std::{io::Write, path::Path, time::Instant};
 fn main() {
     let a: Vec<String> = std::env::args().collect();

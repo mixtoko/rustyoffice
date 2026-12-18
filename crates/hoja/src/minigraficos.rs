@@ -1,4 +1,4 @@
-//! Minigráficos (sparklines) de Excel 2010: viven en la extensión de la hoja.
+//! Excel 2010 sparklines: they live in the sheet's extension list.
 use crate::{referencia, Libro, Rango, Tipo};
 use ooxml::tema::Color;
 use ooxml::xml::Nodo;
@@ -8,11 +8,11 @@ use std::sync::Arc;
 pub enum Clase {
     Linea,
     Columna,
-    /// Ganancia o pérdida: barras iguales arriba o abajo.
+    /// Win/loss: equal bars up or down.
     Ganancia,
 }
 
-/// Lo que comparten los minigráficos de un grupo.
+/// What the sparklines of a group share.
 #[derive(Clone, Debug)]
 pub struct Grupo {
     pub clase: Clase,
@@ -24,9 +24,9 @@ pub struct Grupo {
     pub primero: Option<Color>,
     pub ultimo: Option<Color>,
     pub eje: Option<Color>,
-    /// Grosor de la línea, en puntos.
+    /// Line weight, in points.
     pub grosor: f32,
-    /// Mínimo y máximo fijos del eje vertical.
+    /// Fixed minimum and maximum of the vertical axis.
     pub min: Option<f64>,
     pub max: Option<f64>,
 }
@@ -34,7 +34,7 @@ pub struct Grupo {
 #[derive(Clone, Debug)]
 pub struct Minigrafico {
     pub celda: (u32, u32),
-    /// Hoja de los datos; sin ella, la misma.
+    /// Sheet of the data; without it, the same sheet.
     pub hoja: Option<String>,
     pub datos: Rango,
     pub grupo: Arc<Grupo>,
@@ -42,7 +42,7 @@ pub struct Minigrafico {
 
 const MAX: usize = 100_000;
 
-/// Lee los `sparklineGroup` de una extensión.
+/// Reads the `sparklineGroup`s of an extension.
 pub fn leer(n: &Nodo, color: &dyn Fn(&Nodo) -> Option<Color>) -> Vec<Minigrafico> {
     let mut v = vec![];
     n.recorrer(&mut |g| {
@@ -95,7 +95,7 @@ impl crate::Hoja {
 }
 
 impl Minigrafico {
-    /// Los valores, en orden; los que no son números, vacíos. Como mucho 1000.
+    /// The values, in order; those that are not numbers, empty. At most 1000.
     pub fn valores(&self, l: &Libro, actual: usize) -> Vec<Option<f64>> {
         let h = match &self.hoja {
             Some(n) => l.hojas.iter().find(|h| h.nombre.eq_ignore_ascii_case(n)),

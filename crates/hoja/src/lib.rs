@@ -1,4 +1,4 @@
-//! Modelo compacto de un libro de Excel, solo lectura.
+//! Compact model of an Excel workbook, read-only.
 pub mod analizar;
 pub use ooxml::clave;
 pub mod proteccion;
@@ -56,9 +56,9 @@ pub const MAX_COLS: u32 = 16_384;
 pub enum Tipo {
     Vacia,
     Num,
-    /// Índice en los textos compartidos.
+    /// Index into the shared strings.
     Compartido,
-    /// Desplazamiento (40 bits) y longitud (24 bits) en `Hoja::textos`.
+    /// Offset (40 bits) and length (24 bits) in `Hoja::textos`.
     Propio,
     Logico,
     Error,
@@ -80,7 +80,7 @@ pub(crate) struct Fila {
     pub estilo: Option<u16>,
 }
 
-/// Rango con extremos incluidos.
+/// Range with both ends included.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rango {
     pub f0: u32,
@@ -98,7 +98,7 @@ impl Rango {
         let (a, b) = (referencia(a)?, referencia(b)?);
         Some(Rango { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) })
     }
-    /// `B2:C5`, o `B2` si es una sola celda.
+    /// `B2:C5`, or `B2` if it is a single cell.
     pub fn a1(&self) -> String {
         let a = format!("{}{}", letras(self.c0), self.f0 + 1);
         if (self.f0, self.c0) == (self.f1, self.c1) { a } else { format!("{a}:{}{}", letras(self.c1), self.f1 + 1) }
@@ -111,7 +111,7 @@ impl Rango {
     }
 }
 
-/// `$B$3` da (2, 1). Índices desde cero.
+/// `$B$3` gives (2, 1). Indexes from zero.
 pub fn referencia(s: &str) -> Option<(u32, u32)> {
     let (mut c, mut f, mut letras) = (0u32, 0u32, 0);
     for b in s.bytes() {
@@ -141,11 +141,11 @@ pub fn letras(mut c: u32) -> String {
     String::from_utf8(v).unwrap_or_default()
 }
 
-/// Tamaños de filas o columnas: un valor por defecto y tramos distintos. En píxeles a 96 ppp.
+/// Sizes of rows or columns: a default value and spans that differ. In pixels at 96 dpi.
 #[derive(Clone, Debug)]
 pub struct Eje {
     pub defecto: f64,
-    /// (inicio, fin excluido, tamaño, posición de inicio)
+    /// (start, end excluded, size, start position)
     tramos: Vec<(u32, u32, f32, f64)>,
 }
 impl Eje {
@@ -169,11 +169,11 @@ impl Eje {
         e.tramos.shrink_to_fit();
         e
     }
-    /// Tramos con tamaño propio: inicio, fin excluido y tamaño.
+    /// Spans with their own size: start, end excluded and size.
     pub fn lista(&self) -> impl Iterator<Item = (u32, u32, f32)> + '_ {
         self.tramos.iter().map(|t| (t.0, t.1, t.2))
     }
-    /// Cambia el tamaño desde `a` hasta `b`, incluidos.
+    /// Changes the size from `a` to `b`, both included.
     pub fn poner(&mut self, a: u32, b: u32, s: f32) {
         let mut v = vec![(a, b + 1, s)];
         for (x, y, t) in self.lista() {
@@ -198,7 +198,7 @@ impl Eje {
             _ => self.defecto,
         }
     }
-    /// Índice visible que contiene la posición `x`.
+    /// Visible index that contains position `x`.
     pub fn indice(&self, x: f64, max: u32) -> u32 {
         let (mut a, mut b) = (0, max);
         while a < b {
@@ -232,7 +232,7 @@ pub enum Contenido {
     Forma { texto: String, relleno: Option<Color>, borde: Option<Color>, color: Color },
     Otro(String),
 }
-/// Posición en celdas más desplazamiento en píxeles.
+/// Position in cells plus offset in pixels.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Punto {
     pub col: u32,
@@ -249,7 +249,7 @@ pub enum Ancla {
 pub struct Objeto {
     pub ancla: Ancla,
     pub contenido: Contenido,
-    /// Qué hijo del dibujo es.
+    /// Which child of the drawing it is.
     pub(crate) n: usize,
 }
 
@@ -278,50 +278,50 @@ pub struct Hoja {
     pub(crate) filas: Vec<Fila>,
     pub(crate) celdas: Vec<Celda>,
     pub(crate) textos: String,
-    /// Fórmulas que no se saben calcular: enseñan su texto.
+    /// Formulas that cannot be computed: they show their text.
     pub(crate) sin_valor: std::collections::BTreeSet<(u32, u32)>,
-    /// Fórmulas que llenan varias celdas a la vez.
+    /// Formulas that fill several cells at once.
     pub(crate) matrices: Vec<Rango>,
     pub(crate) formulas: Vec<(u32, u16, Formula)>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) estilos_col: Vec<(u32, u32, u16)>,
     pub alto: Eje,
-    /// Filas a las que el usuario dio un alto.
+    /// Rows the user gave a height to.
     pub(crate) altos_fijos: Vec<u32>,
     pub ancho: Eje,
     pub combinadas: Vec<Rango>,
     pub condicional: Vec<condicional::Regla>,
     pub validaciones: Vec<validacion::Validacion>,
-    /// Minigráficos, por celda.
+    /// Sparklines, by cell.
     pub minigraficos: Vec<minigraficos::Minigrafico>,
     pub enlaces: Vec<Enlace>,
-    /// Comentarios por celda, en orden.
+    /// Comments by cell, in order.
     pub comentarios: std::collections::BTreeMap<(u32, u32), String>,
-    /// Notas que se ven siempre, no solo al pasar por encima.
+    /// Notes that are always visible, not only on hover.
     pub notas_visibles: std::collections::BTreeSet<(u32, u32)>,
     pub objetos: Vec<Objeto>,
     pub tablas: Vec<Tabla>,
-    /// Filas y columnas inmovilizadas.
+    /// Frozen rows and columns.
     pub fijas: (u32, u32),
     pub origen: (u32, u32),
     pub cuadricula: bool,
     pub zoom: f32,
     pub color_pestana: Option<Color>,
     pub filtro: Option<filtro::Filtro>,
-    /// Alto que tenían las filas escondidas.
+    /// Height the hidden rows had.
     pub(crate) altos_previos: std::collections::BTreeMap<u32, f32>,
-    /// Filas y columnas con algo que enseñar.
+    /// Rows and columns with something to show.
     pub usadas: (u32, u32),
     pub protegida: bool,
     /// What the protection still allows, and its password hashes.
     pub permisos: proteccion::Permisos,
     pub claves: clave::Claves,
     pub impresion: Impresion,
-    /// No se pudo leer entera: no se deja editar.
+    /// It could not be read entirely: it cannot be edited.
     pub incompleta: bool,
-    /// Sitio de las tablas dinámicas.
+    /// Location of the pivot tables.
     pub(crate) dinamicas: Vec<Rango>,
-    /// Parte de cada tabla dinámica, en el mismo orden.
+    /// Part of each pivot table, in the same order.
     pub(crate) partes_dinamicas: Vec<String>,
     /// Grouped rows and columns.
     pub esquema: esquema::Esquema,
@@ -390,7 +390,7 @@ impl Hoja {
         let v = self.fila(f);
         v.binary_search_by_key(&c, |x| x.col as u32).ok().map(|i| &v[i])
     }
-    /// Todas las celdas dentro del rango, en orden.
+    /// All the cells inside the range, in order.
     pub fn en_rango(&self, r: Rango) -> impl Iterator<Item = (u32, &Celda)> {
         let a = self.filas.partition_point(|x| x.num < r.f0);
         let b = self.filas.partition_point(|x| x.num <= r.f1);
@@ -401,7 +401,7 @@ impl Hoja {
             v[j..k.max(j)].iter().map(move |c| (self.filas[i].num, c))
         })
     }
-    /// Estilo efectivo, también para celdas que no existen.
+    /// Effective style, also for cells that do not exist.
     pub fn estilo(&self, f: u32, c: u32) -> u16 {
         if let Some(x) = self.celda(f, c) {
             return x.estilo;
@@ -413,13 +413,13 @@ impl Hoja {
         }
         self.estilos_col.iter().find(|e| c >= e.0 && c <= e.1).map_or(0, |e| e.2)
     }
-    /// Fórmula original, en inglés y sin el signo igual.
+    /// Original formula, in English and without the equals sign.
     pub fn formula(&self, f: u32, c: u32) -> Option<String> {
         let i = self.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1)).ok()?;
         match &self.formulas[i].2 {
             Formula::Propia(t) => Some(t.to_string()),
             Formula::Compartida(si) => {
-                // Excel no admite más de 8.192 caracteres: copiarla a miles de celdas agotaría el tiempo.
+                // Excel does not accept more than 8,192 characters: copying it to thousands of cells would run out of time.
                 let (bf, bc, t) = self.bases.get(si).filter(|b| b.2.len() <= 4 * 8192)?;
                 Some(funciones::desplazar(t, f as i64 - *bf as i64, c as i64 - *bc as i64))
             }
@@ -454,7 +454,7 @@ impl Textos {
     }
 }
 
-/// Nombre definido, de todo el libro o de una hoja.
+/// Defined name, for the whole workbook or for one sheet.
 #[derive(Clone, Debug)]
 pub struct Nombre {
     pub nombre: String,
@@ -462,26 +462,26 @@ pub struct Nombre {
     pub formula: String,
 }
 
-/// Cómo se reparte una hoja en papel. Medidas en puntos.
+/// How a sheet is laid out on paper. Measures in points.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Impresion {
-    /// Ancho y alto del papel, ya girado.
+    /// Width and height of the paper, already rotated.
     pub papel: (f32, f32),
-    /// Izquierda, derecha, arriba, abajo, cabecera y pie.
+    /// Left, right, top, bottom, header and footer.
     pub margen: [f32; 6],
     pub escala: f32,
-    /// Páginas de ancho y de alto en las que debe caber; cero es sin límite.
+    /// Pages wide and tall it has to fit in; zero is no limit.
     pub ajustar: Option<(u32, u32)>,
     pub cuadricula: bool,
     pub centrada: (bool, bool),
-    /// Texto de cabecera y de pie, con los códigos de Excel.
+    /// Header and footer text, with Excel's codes.
     pub cabecera: String,
     pub pie: String,
-    /// Saltos puestos a mano: la fila o columna empieza página.
+    /// Manual breaks: the row or column starts a page.
     pub saltos: (Vec<u32>, Vec<u32>),
 }
 impl Impresion {
-    /// Texto del encabezado o del pie, si lleva número de página y si tiene algo más que eso.
+    /// Text of the header or footer, whether it has a page number and whether it has anything else.
     pub fn zona(&self, pie: bool) -> (String, bool, bool) {
         let (mut t, mut num, mut mas) = (String::new(), false, false);
         let mut c = (if pie { &self.pie } else { &self.cabecera }).chars().peekable();
@@ -513,7 +513,7 @@ impl Default for Impresion {
     }
 }
 impl Libro {
-    /// Zonas que se imprimen y filas que se repiten en cada página.
+    /// Areas that are printed and rows repeated on every page.
     pub fn zona_impresa(&self, i: usize) -> (Vec<Rango>, Option<(u32, u32)>) {
         let nombre = |n: &str| self.nombres.iter().find(|x| x.hoja == Some(i) && x.nombre.eq_ignore_ascii_case(n)).map(|x| x.formula.as_str());
         let zonas = nombre("_xlnm.Print_Area").map(|s| partes(s).filter_map(Rango::leer).collect()).unwrap_or_default();
@@ -527,7 +527,7 @@ impl Libro {
         (zonas, filas)
     }
 }
-/// Separa por comas, salvo dentro de un nombre de hoja entre comillas.
+/// Splits by commas, except inside a quoted sheet name.
 fn partes(s: &str) -> impl Iterator<Item = &str> {
     let mut dentro = false;
     s.split(move |c| {
@@ -544,7 +544,7 @@ pub struct Libro {
     pub textos: Arc<Textos>,
     pub estilos: Arc<Estilos>,
     pub f1904: bool,
-    /// Viene de un CSV: todo es texto tal cual.
+    /// It comes from a CSV: everything is text as it is.
     pub csv: bool,
     /// The structure is locked: no sheet can be added, removed, renamed, moved or hidden.
     pub estructura: bool,
@@ -578,8 +578,8 @@ pub(crate) fn logico(b: bool) -> &'static str {
 }
 
 impl Libro {
-    /// El gráfico con los valores que tienen ahora sus celdas.
-    /// Algunos programas guardan los gráficos sin copia de sus datos.
+    /// The chart with the values its cells have now.
+    /// Some programs save charts without a copy of their data.
     pub fn sin_copia(g: &Grafico) -> bool {
         g.grupos.iter().flat_map(|g| &g.series).any(|s| s.valores.is_empty() && s.refs[2].is_some())
     }
@@ -622,13 +622,13 @@ impl Libro {
             self.hojas.iter().position(|h| h.nombre.to_lowercase() == n)
         })
     }
-    /// Nombre definido visto desde una hoja: los suyos tapan a los del libro.
+    /// Defined name as seen from a sheet: its own ones hide the workbook ones.
     pub fn nombre(&self, n: &str, hoja: usize) -> Option<&Nombre> {
         let n = n.to_lowercase();
         let v = || self.nombres.iter().filter(|x| x.nombre.to_lowercase() == n);
         v().find(|x| x.hoja == Some(hoja)).or_else(|| v().find(|x| x.hoja.is_none()))
     }
-    /// `Tabla1[Columna]`, `Tabla1[[#This Row],[Columna]]` y similares.
+    /// `Tabla1[Columna]`, `Tabla1[[#This Row],[Columna]]` and similar.
     pub(crate) fn ref_tabla(&self, t: &str, hoja: usize, celda: (u32, u32)) -> Option<(usize, Rango)> {
         let (n, resto) = t.split_once('[').map_or((t, ""), |(a, b)| (a, b));
         let dentro = |h: usize, x: &Tabla| if n.is_empty() { h == hoja && x.rango.contiene(celda.0, celda.1) } else { x.nombre.eq_ignore_ascii_case(n) };
@@ -724,7 +724,7 @@ impl Libro {
         };
         TextoCelda { formateado, alin, numero }
     }
-    /// Contenido para la barra de fórmulas.
+    /// Content for the formula bar.
     pub fn editable(&self, h: &Hoja, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
             return if x.len() > 4 * 8192 { "=…".into() } else { format!("={}", funciones::a_local(&x)) };
@@ -743,7 +743,7 @@ impl Libro {
             None => String::new(),
         }
     }
-    /// Como `editable`, pero escribirlo tal cual en la celda la deja igual.
+    /// Like `editable`, but writing it as it is into the cell leaves it the same.
     pub fn para_editar(&self, h: &Hoja, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
             return format!("={}", funciones::a_local(&x));
@@ -785,7 +785,7 @@ impl Libro {
             _ => self.texto(h, x).formateado.texto,
         }
     }
-    /// Texto visible con los huecos de alineación convertidos en espacios normales.
+    /// Visible text with the alignment gaps turned into normal spaces.
     pub fn visible(&self, h: &Hoja, f: u32, c: u32) -> String {
         h.celda(f, c)
             .map(|x| self.texto(h, x).formateado.texto.replace('\u{2007}', " "))
@@ -794,7 +794,7 @@ impl Libro {
     pub fn buscar(&self, h: &Hoja, aguja: &str) -> Vec<(u32, u32)> {
         self.buscar_con(h, aguja, &Default::default())
     }
-    /// Se interrumpe en cuanto `parar` es cierto.
+    /// It stops as soon as `parar` is true.
     pub fn buscar_con(&self, h: &Hoja, aguja: &str, parar: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
         match busqueda::Patron::nuevo(aguja, Default::default()) {
             Ok(p) => self.buscar_patron(h, &p, parar),

@@ -1,4 +1,4 @@
-//! Editor de un libro abierto: cada cambio se aplica al modelo y queda apuntado para guardarlo.
+//! Editor of an open workbook: each change is applied to the model and recorded to be saved.
 use crate::estilizar::{Estilizar, Hojas};
 use crate::evaluar::Valor;
 use crate::recalculo::{completar, Foto, Grafo, GrafoEnCurso, Pos};
@@ -8,13 +8,13 @@ use ooxml::Paquete;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
-/// Lo que tiene una celda, sin su formato.
+/// What a cell holds, without its format.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Contenido {
     pub valor: Valor,
-    /// Texto compartido, que puede tener letras de varios formatos.
+    /// Shared string, which may have letters in several formats.
     pub(crate) compartido: Option<u64>,
-    /// En inglés y sin el signo igual.
+    /// In English and without the equals sign.
     pub formula: Option<String>,
 }
 impl Contenido {
@@ -41,7 +41,7 @@ struct Paso {
     antes: u64,
     despues: u64,
     que: Que,
-    /// Hoja y celdas que hay que enseñar.
+    /// Sheet and cells to show.
     foco: (usize, Rango),
     peso: usize,
 }
@@ -61,11 +61,11 @@ pub struct Editor {
     id: u64,
     sig: u64,
     guardado: u64,
-    /// Hay que pedir a Excel que calcule al abrir.
+    /// Excel has to be asked to compute on opening.
     pub(crate) calcular: bool,
 }
 
-/// Memoria máxima para deshacer.
+/// Maximum memory for undo.
 const MAX_PESO: usize = 256 << 20;
 pub const MAX_CELDAS: u64 = 1_000_000;
 pub(crate) type R<T> = Result<T, String>;
@@ -73,17 +73,17 @@ pub(crate) fn err(e: Error) -> String {
     e.to_string()
 }
 
-/// Celdas copiadas, para pegarlas con su formato y sus fórmulas.
+/// Copied cells, to paste them with their format and their formulas.
 #[derive(Clone, Debug)]
 pub struct Copiado {
-    /// Lo mismo que se puso en el portapapeles.
+    /// The same that was put on the clipboard.
     pub texto: String,
     pub cortar: bool,
     pub(crate) hoja: usize,
     pub(crate) rango: Rango,
-    /// Lo que se copió, para señalarlo.
+    /// What was copied, to highlight it.
     pub marca: Rango,
-    /// Posición, estilo, contenido y el resultado si es una fórmula.
+    /// Position, style, content and the result if it is a formula.
     pub(crate) celdas: Vec<(u32, u32, u16, Contenido, Valor)>,
 }
 
@@ -117,14 +117,14 @@ impl Editor {
     pub fn cambiado(&self) -> bool {
         self.id != self.guardado
     }
-    /// Número del estado actual, para saber después si ha cambiado.
+    /// Number of the current state, to know later whether it has changed.
     pub fn version(&self) -> u64 {
         self.id
     }
     pub fn marcar_guardado(&mut self) {
         self.guardado = self.id;
     }
-    /// Queda con cambios sin guardar aunque no se haya editado (un libro recuperado).
+    /// It stays with unsaved changes even if it has not been edited (a recovered workbook).
     pub fn sin_guardar(&mut self) {
         self.guardado = u64::MAX;
     }
@@ -185,7 +185,7 @@ impl Editor {
         self.olvidar_grafo();
         self.calcular = true;
     }
-    /// Cambio que no son solo celdas: se guarda el estado entero para deshacerlo. Si falla, no queda a medias.
+    /// A change that is not only cells: the whole state is saved to undo it. If it fails, nothing is left half done.
     pub(crate) fn entero<T>(&mut self, l: &mut Libro, foco: (usize, Rango), f: impl FnOnce(&mut Editor, &mut Libro) -> R<T>) -> R<T> {
         let antes = self.estado(l);
         match f(self, l) {
@@ -199,20 +199,20 @@ impl Editor {
             }
         }
     }
-    /// Deshace el último paso sin dejarlo para rehacer: lo que no debía hacerse.
+    /// Undoes the last step without leaving it for redo: what should not have been done.
     pub fn anular(&mut self, l: &mut Libro) -> Option<(usize, Rango)> {
         let r = self.deshacer(l, false);
         self.deshechos.pop();
         r
     }
-    /// Hace varias operaciones sin dejar un paso por cada una.
+    /// Performs several operations without leaving a step for each one.
     pub(crate) fn sin_apuntar<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> T {
         let (hechos, id) = (std::mem::take(&mut self.hechos), self.id);
         let r = f(self);
         (self.hechos, self.id) = (hechos, id);
         r
     }
-    /// Deshace o rehace. Devuelve dónde mirar.
+    /// Undoes or redoes. Returns where to look.
     pub fn deshacer(&mut self, l: &mut Libro, rehacer: bool) -> Option<(usize, Rango)> {
         let mut p = if rehacer { self.deshechos.pop()? } else { self.hechos.pop()? };
         p.que = match p.que {
@@ -254,7 +254,7 @@ impl Editor {
         self.calcular = true;
     }
 
-    /// Cambia contenidos y estilos, calcula lo que dependa y lo apunta como un solo paso.
+    /// Changes contents and styles, computes whatever depends on them and records it as a single step.
     pub(crate) fn cambiar(&mut self, l: &mut Libro, i: usize, v: Vec<(u32, u32, Option<Contenido>, Option<u16>)>, foco: Rango) -> R<()> {
         let fotos = self.cambiar_sin_apuntar(l, vec![(i, v)])?;
         if !fotos.is_empty() {
@@ -322,7 +322,7 @@ impl Editor {
         } else if !formulas.is_empty() {
             self.grafo = Some(Grafo::nuevo(l));
         }
-        // Lo mismo para quien dependa de ellas.
+        // The same for whoever depends on them.
         let mut que = self.grafo.as_ref().map(|g| g.afectadas(l, &cambiadas)).unwrap_or_default();
         que.extend(formulas);
         que.sort_unstable();
@@ -330,7 +330,7 @@ impl Editor {
         self.recalcular(l, &que, &mut fotos);
         Ok(fotos)
     }
-    /// Calcula y apunta para guardar lo que cambie.
+    /// Computes and records for saving whatever changes.
     pub(crate) fn recalcular(&mut self, l: &mut Libro, que: &[Pos], fotos: &mut Vec<Foto>) {
         if que.is_empty() {
             return;
@@ -342,7 +342,7 @@ impl Editor {
                 fotos.push(f);
             }
         }
-        // Las que siguen sin resultado también se guardan sin él.
+        // Those still without a result are also saved without one.
         for p in que.iter().filter(|p| l.hojas[p.0].sin_valor.contains(&(p.1, p.2))) {
             *self.k[p.0].celdas.entry((p.1, p.2)).or_default() |= VALOR;
         }
@@ -375,7 +375,7 @@ impl Editor {
         Ok(())
     }
 
-    /// Entiende lo escrito por el usuario. Devuelve también el formato que le va.
+    /// Understands what the user typed. Also returns the format that suits it.
     fn leer(&self, l: &Libro, i: usize, f: u32, c: u32, t: &str) -> R<(Contenido, Option<&'static str>)> {
         if t.chars().take(32_768).count() > 32_767 {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
@@ -409,7 +409,7 @@ impl Editor {
         if let Some(e) = crate::ERRORES.iter().position(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s)) {
             return Ok((Contenido::de(Valor::Error(e as u8)), None));
         }
-        // En una celda de porcentaje, «5» es un 5 %.
+        // In a percentage cell, «5» is 5 %.
         if let Some((v, k)) = entrada::numero(s, crate::evaluar::hoy(l.f1904), l.f1904) {
             use entrada::Clase::*;
             let cod = match k {
@@ -436,7 +436,7 @@ impl Editor {
         }
         txt(t)
     }
-    /// Escribe textos como si los tecleara el usuario.
+    /// Writes texts as if the user typed them.
     pub fn escribir(&mut self, l: &mut Libro, i: usize, v: Vec<(u32, u32, String)>) -> R<()> {
         if v.len() as u64 > MAX_CELDAS {
             return Err("Son demasiadas celdas de una vez".into());
@@ -471,12 +471,12 @@ impl Editor {
         }
     }
 
-    // ---------- Copiar, pegar y rellenar ----------
+    // ---------- Copy, paste and fill ----------
 
     pub fn copiar(l: &Libro, i: usize, r: Rango, texto: String, cortar: bool) -> Copiado {
         let h = &l.hojas[i];
         if !cortar && h.hay_filtradas(r.f0, r.f1) {
-            // Solo lo que se ve, junto.
+            // Only what is visible, together.
             let vista: HashMap<u32, u32> = (r.f0..=r.f1.min(h.usadas.0)).filter(|f| !h.filtrada(*f)).zip(0..).collect();
             let celdas = h
                 .en_rango(r)
@@ -494,7 +494,7 @@ impl Editor {
         let celdas = l.hojas[i].en_rango(r).take(MAX_CELDAS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.estilo, Self::contenido(l, i, f, c.col as u32), crate::evaluar::valor_celda(l, &l.hojas[i], f, c.col as u32))).collect();
         Copiado { texto, cortar, hoja: i, rango: r, marca: r, celdas }
     }
-    /// Pega lo copiado con fórmulas y formatos. Devuelve las celdas escritas.
+    /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn pegar(&mut self, l: &mut Libro, i: usize, en: Rango, que: &Copiado, valores: bool) -> R<Rango> {
         let o = que.rango;
         let entera = (o.f1 - o.f0 == MAX_FILAS - 1, o.c1 - o.c0 == MAX_COLS - 1);
@@ -503,7 +503,7 @@ impl Editor {
             if entera.0 { h.usadas.0.max(1) } else { o.f1 - o.f0 + 1 },
             if entera.1 { h.usadas.1.max(1) } else { o.c1 - o.c0 + 1 },
         );
-        // Un destino múltiplo de lo copiado se llena entero.
+        // A target that is a multiple of what was copied is filled entirely.
         let veces = |a: u32, b: u32, n: u32| if !que.cortar && (b - a + 1).is_multiple_of(n) && b - a < 100_000 { (b - a + 1) / n } else { 1 };
         let (vf, vc) = (veces(en.f0, en.f1, al), veces(en.c0, en.c1, an));
         let total = al as u64 * an as u64 * vf as u64 * vc as u64;
@@ -539,7 +539,7 @@ impl Editor {
             self.altos(l, i, (dest.f0..=dest.f1).collect());
             return Ok(dest);
         }
-        // Mover: las fórmulas que usaban esas celdas las siguen a su nuevo sitio.
+        // Move: the formulas that used those cells follow them to their new place.
         let (df, dc) = (dest.f0 as i64 - o.f0 as i64, dest.c0 as i64 - o.c0 as i64);
         let nombre = l.hojas[que.hoja].nombre.clone();
         let mut todo: Vec<(usize, Vec<_>)> = vec![];
@@ -586,13 +586,13 @@ impl Editor {
             }
         }
         let fotos = self.cambiar_sin_apuntar(l, todo)?;
-        // Una celda puede salir dos veces: vale su primera foto.
+        // A cell can come up twice: its first snapshot wins.
         let mut vistas = std::collections::HashSet::new();
         let fotos: Vec<Foto> = fotos.into_iter().filter(|f| vistas.insert(f.pos)).collect();
         self.apuntar(Que::Celdas(fotos), (i, dest));
         Ok(dest)
     }
-    /// Texto de otro programa: filas con tabuladores.
+    /// Text from another program: rows with tabs.
     pub fn pegar_texto(&mut self, l: &mut Libro, i: usize, en: (u32, u32), t: &str) -> R<Rango> {
         let filas = crate::csv::tabla(t, b'\t');
         let mut v = vec![];
@@ -605,7 +605,7 @@ impl Editor {
         self.escribir(l, i, v)?;
         Ok(r)
     }
-    /// Extiende un bloque hasta `hasta`, que lo contiene y crece en un solo sentido.
+    /// Extends a block up to `hasta`, which contains it and grows in a single direction.
     pub fn rellenar(&mut self, l: &mut Libro, i: usize, de: Rango, hasta: Rango) -> R<()> {
         let vertical = hasta.c0 == de.c0 && hasta.c1 == de.c1;
         if (hasta.f1 - hasta.f0 + 1) as u64 * (hasta.c1 - hasta.c0 + 1) as u64 > MAX_CELDAS {
@@ -619,7 +619,7 @@ impl Editor {
             let origen: Vec<(Contenido, u16)> = (a0..=a1).map(|k| (Self::contenido(l, i, pos(k).0, pos(k).1), l.hojas[i].estilo(pos(k).0, pos(k).1))).collect();
             let nums: Vec<f64> = origen.iter().filter_map(|o| if let (Valor::Num(x), None) = (&o.0.valor, &o.0.formula) { Some(*x) } else { None }).collect();
             let fecha = l.estilos.formato(origen[0].1).es_fecha();
-            // Dos números o más marcan el paso; una fecha sola avanza un día.
+            // Two or more numbers set the step; a single date advances one day.
             let paso = if nums.len() as i64 != n {
                 None
             } else if n == 1 {
@@ -639,7 +639,7 @@ impl Editor {
                     let m = d - d.rem_euclid(n);
                     c.formula = Some(if vertical { funciones::desplazar(t, m, 0) } else { funciones::desplazar(t, 0, m) });
                 } else if let Valor::Txt(t) = &c.valor {
-                    // «Factura 7» sigue con «Factura 8».
+                    // «Factura 7» continues with «Factura 8».
                     let cifras = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
                     if (1..10).contains(&cifras) && cifras < t.len() && n == 1 {
                         let (p, q) = t.split_at(t.len() - cifras);
@@ -650,7 +650,7 @@ impl Editor {
                     }
                 }
                 let (f, q) = pos(k);
-                // Lo que esconde el filtro no se toca.
+                // What the filter hides is not touched.
                 if !l.hojas[i].filtrada(f) {
                     v.push((f, q, Some(c), Some(o.1)));
                 }
@@ -658,14 +658,14 @@ impl Editor {
         }
         self.cambiar(l, i, v, hasta)
     }
-    /// Ordena las filas del rango por una columna. Los números van antes que los textos y las vacías, al final.
+    /// Sorts the rows of the range by one column. Numbers go before texts, and empty ones at the end.
     pub fn ordenar(&mut self, l: &mut Libro, i: usize, r: Rango, col: u32, descendente: bool) -> R<()> {
         let h = &l.hojas[i];
         if h.combinadas.iter().any(|m| m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0) {
             return Err("No se puede ordenar con celdas combinadas".into());
         }
         let r = Rango { f1: r.f1.min(h.usadas.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.usadas.1.max(1) - 1).max(r.c0), ..r };
-        // Con un filtro se ordena lo que se ve.
+        // With a filter, what is visible is sorted.
         let sitios: Vec<u32> = (r.f0..=r.f1).filter(|f| !h.filtrada(*f)).collect();
         let mut filas: Vec<(u32, Valor)> = sitios.iter().copied().map(|f| (f, crate::evaluar::valor_celda(l, h, f, col))).collect();
         let vacia = |v: &Valor| *v == Valor::Vacio;
@@ -706,7 +706,7 @@ impl Editor {
         self.cambiar(l, i, v, r)
     }
 
-    // ---------- Formato ----------
+    // ---------- Format ----------
 
     pub(crate) fn tabla_estilos(&mut self) -> R<&mut Hojas> {
         if self.csv.is_some() {
@@ -718,7 +718,7 @@ impl Editor {
         }
         self.estilos.as_mut().ok_or_else(String::new)
     }
-    /// Estilo igual que `base` salvo en eso. Lo crea si no existe.
+    /// Style equal to `base` except for that. Creates it if it does not exist.
     pub(crate) fn derivar(&mut self, l: &mut Libro, base: u16, e: &Estilizar) -> R<u16> {
         let t = self.tabla_estilos()?;
         let n = t.derivar(base, e)?;
@@ -730,7 +730,7 @@ impl Editor {
         }
         Ok(n)
     }
-    /// Cambia el formato de un rango. `que` dice qué cambiar en cada celda.
+    /// Changes the format of a range. `que` says what to change in each cell.
     pub fn estilo(&mut self, l: &mut Libro, i: usize, r: Rango, que: &dyn Fn(u32, u32) -> Vec<Estilizar>) -> R<()> {
         self.tabla_estilos()?;
         let h = l.hojas[i].clone();
@@ -772,7 +772,7 @@ impl Editor {
                 v.push((f, c.col as u32, None, Some(nuevo(s, l, c.estilo, f, c.col as u32)?)));
             }
             if filas {
-                // Donde una fila con estilo propio cruza la columna hace falta una celda.
+                // Where a row with its own style crosses the column, a cell is needed.
                 for f in h.filas.iter().filter(|f| f.estilo.is_some()) {
                     for c in (r.c0..=r.c1).take(1000).filter(|c| h.celda(f.num, *c).is_none()) {
                         v.push((f.num, c, None, Some(nuevo(s, l, h.estilo(f.num, c), f.num, c)?)));
@@ -832,7 +832,7 @@ impl Editor {
             s.cambiar_sin_apuntar(l, vec![(i, v)]).map(|_| ())
         })
     }
-    /// Ancho de columnas, en píxeles. Cero las oculta.
+    /// Column width, in pixels. Zero hides them.
     pub fn ancho(&mut self, l: &mut Libro, i: usize, c0: u32, c1: u32, w: f32) -> R<()> {
         let r = Rango { f0: 0, c0, f1: MAX_FILAS - 1, c1 };
         let w = w.clamp(0., 1790.);
@@ -870,7 +870,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Si el texto ya no cabe, la fila crece, salvo que el usuario le diera un alto.
+    /// If the text no longer fits, the row grows, unless the user gave it a height.
     pub(crate) fn altos(&mut self, l: &mut Libro, i: usize, mut filas: Vec<u32>) {
         filas.sort_unstable();
         filas.dedup();
@@ -895,7 +895,7 @@ impl Editor {
             }
         }
     }
-    /// Combina las celdas del rango, o las separa si ya lo están.
+    /// Merges the cells of the range, or unmerges them if they already are.
     pub fn combinar(&mut self, l: &mut Libro, i: usize, r: Rango) -> R<()> {
         self.tabla_estilos()?;
         let h = &l.hojas[i];
@@ -931,7 +931,7 @@ impl Editor {
         }
         Ok(())
     }
-    /// Cambia el encabezado o el pie que sale en papel.
+    /// Changes the header or footer that comes out on paper.
     pub fn poner_zona(&mut self, l: &mut Libro, i: usize, pie: bool, texto: &str, numero: bool) -> R<()> {
         let t = texto.chars().filter(|c| !c.is_control()).collect::<String>().replace('&', "&&");
         let z = match (t.is_empty(), numero) {
@@ -950,7 +950,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Cambia cómo sale la hoja en papel.
+    /// Changes how the sheet comes out on paper.
     pub fn pagina(&mut self, l: &mut Libro, i: usize, que: ooxml::papel::Pagina) -> R<()> {
         use ooxml::papel::{Pagina, MARGENES, PAPELES};
         self.entero(l, (i, Rango::una(0, 0)), |s, l| {
@@ -979,7 +979,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Inmoviliza lo que queda por encima y a la izquierda de esa celda, o lo suelta.
+    /// Freezes what is above and to the left of that cell, or unfreezes it.
     pub fn inmovilizar(&mut self, l: &mut Libro, i: usize, f: u32, c: u32) -> R<()> {
         self.tabla_estilos()?;
         if f > 1000 || c > 100 {
@@ -993,9 +993,9 @@ impl Editor {
         })
     }
 
-    // ---------- Guardar ----------
+    // ---------- Save ----------
 
-    /// Pasa al paquete lo apuntado hasta ahora.
+    /// Moves into the package what has been recorded so far.
     pub(crate) fn volcar(&mut self, l: &Libro) -> R<()> {
         self.paquete.renovar();
         for i in 0..self.partes.len() {
@@ -1014,14 +1014,14 @@ impl Editor {
         }
         Ok(())
     }
-    /// El archivo con todos los cambios, ya comprobado.
+    /// The file with all the changes, already checked.
     pub fn bytes(&mut self, l: &Libro) -> R<Vec<u8>> {
         if let Some(c) = &self.csv {
             return Ok(c.escribir(l, &self.k[0]));
         }
         self.volcar(l)?;
         let b = Arc::new(self.paquete.escribir().map_err(err)?);
-        // Se relee entero antes de tocar el archivo del usuario.
+        // It is read again in full before touching the user's file.
         let mut q = Paquete::de_compartido(b.clone()).map_err(err)?;
         let r = Libro::de_paquete(&mut q, &mut |_| {}).map_err(err)?;
         if let Some(d) = distinto(l, &r) {
@@ -1030,7 +1030,7 @@ impl Editor {
         drop(q);
         Ok(Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
     }
-    /// Convierte en Excel lo que era un CSV.
+    /// Turns what was a CSV into Excel.
     pub fn a_excel(&mut self, l: &mut Libro) -> R<()> {
         if self.csv.is_none() {
             return Ok(());
@@ -1043,7 +1043,7 @@ impl Editor {
             .flat_map(|k| h.rango_fila(k).iter().map(move |c| (h.filas[k].num, c)))
             .map(|(f, c)| {
                 let t = l.crudo(h, c);
-                // Solo números claros: «00123» o un teléfono se quedan como texto.
+                // Only clear numbers: «00123» or a phone number stay as text.
                 let decimal = ooxml::regional::actual().decimal;
                 let claro = !(t.len() > 1 && t.starts_with('0') && t[1..].chars().next() != Some(decimal)) && t.len() < 16;
                 let x = entrada::numero(t, 0., false).filter(|x| claro && matches!(x.1, entrada::Clase::Numero)).map_or_else(|| Valor::Txt(t.into()), |x| Valor::Num(x.0));
@@ -1069,7 +1069,7 @@ fn caja(v: impl Iterator<Item = (u32, u32)>) -> Option<Rango> {
     })
 }
 
-/// Primera diferencia entre lo que se ve y lo que se ha guardado.
+/// First difference between what is visible and what has been saved.
 fn distinto(a: &Libro, b: &Libro) -> Option<String> {
     if a.hojas.len() != b.hojas.len() {
         return Some("el número de hojas".into());
@@ -1085,7 +1085,7 @@ fn distinto(a: &Libro, b: &Libro) -> Option<String> {
                 (None, None) => break,
                 (Some((f, c)), Some((g, d))) => {
                     let pos = (*f, c.col) == (*g, d.col) && c.estilo == d.estilo && c.formula == d.formula;
-                    // Las de resultado desconocido se vuelven a intentar al leer.
+                    // Those with an unknown result are tried again when reading.
                     let sv = |h: &Hoja| h.sin_valor.contains(&(*f, c.col as u32));
                     let valor = sv(x) || sv(y) || c.tipo == Tipo::Error && d.tipo == Tipo::Error || match (c.tipo, d.tipo) {
                         (Tipo::Num, Tipo::Num) => c.dato == d.dato,
@@ -1109,13 +1109,13 @@ fn distinto(a: &Libro, b: &Libro) -> Option<String> {
 }
 
 impl Hoja {
-    /// Lo calculado a partir de los datos deja de valer.
+    /// Whatever was computed from the data is no longer valid.
     fn olvidar(&mut self) {
         for r in &mut self.condicional {
             r.olvidar();
         }
     }
-    /// Pone, cambia o quita muchas celdas a la vez.
+    /// Sets, changes or removes many cells at once.
     #[allow(clippy::type_complexity)]
     pub(crate) fn poner_muchas(&mut self, mut v: Vec<(u32, u32, Option<Celda>, Option<Formula>)>) {
         for x in &v {
@@ -1125,7 +1125,7 @@ impl Hoja {
         }
         v.sort_by_key(|x| (x.0, x.1));
         let hay = |h: &Hoja, f: u32, c: u32| h.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1));
-        // Sin fórmulas nuevas ni quitadas no hace falta tocar su lista.
+        // Without new or removed formulas there is no need to touch their list.
         if v.iter().any(|x| x.3.is_some() || hay(self, x.0, x.1).is_ok()) {
             if v.len() < 16 {
                 for x in &mut v {

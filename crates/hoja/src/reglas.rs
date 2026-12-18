@@ -1,5 +1,5 @@
-//! Crear, cambiar y quitar reglas de formato condicional.
-//! Las reglas que no se tocan se copian tal cual del XML; las nuevas se escriben aquí.
+//! Create, change and remove conditional formatting rules.
+//! Rules that are not touched are copied as they are from the XML; new ones are written here.
 use crate::condicional::{self, Regla};
 use crate::edicion::{err, Editor, R};
 use crate::volcar::{alrededor, insertar, ORDEN};
@@ -9,32 +9,32 @@ use ooxml::tema::Color;
 use ooxml::xml::Nodo;
 use std::sync::Arc;
 
-/// Lo que dice una regla, en la forma en que se edita.
+/// What a rule says, in the form in which it is edited.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Definicion {
-    /// Tipo en el XML: `cellIs`, `expression`, `containsText`, `top10`, `colorScale`, `iconSet`…
+    /// Type in the XML: `cellIs`, `expression`, `containsText`, `top10`, `colorScale`, `iconSet`…
     pub tipo: String,
-    /// Operador de `cellIs`, o el periodo de `timePeriod`.
+    /// Operator of `cellIs`, or the period of `timePeriod`.
     pub operador: String,
     pub formulas: Vec<String>,
     pub texto: String,
-    /// Cuántos, en las de superiores e inferiores.
+    /// How many, in top and bottom rules.
     pub rango: f64,
     pub pct: bool,
     pub abajo: bool,
-    /// En las de la media.
+    /// In above/below average rules.
     pub encima: bool,
     pub igual: bool,
-    /// Colores de la escala (dos o tres) o de la barra (uno).
+    /// Colors of the scale (two or three) or of the bar (one).
     pub colores: Vec<Color>,
-    /// Nombre del conjunto de iconos, como `3TrafficLights1`.
+    /// Name of the icon set, like `3TrafficLights1`.
     pub iconos: String,
     pub invertir: bool,
     pub solo_icono: bool,
     pub parar: bool,
 }
 
-/// Formato de una regla: lo que va al `dxf`.
+/// Format of a rule: what goes into the `dxf`.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Formato {
     pub relleno: Option<Color>,
@@ -45,7 +45,7 @@ pub struct Formato {
     pub tachado: bool,
 }
 
-/// Una regla de la lista nueva.
+/// A rule of the new list.
 #[derive(Clone, Debug)]
 pub struct ReglaNueva {
     pub rangos: Vec<Rango>,
@@ -53,12 +53,12 @@ pub struct ReglaNueva {
 }
 #[derive(Clone, Debug)]
 pub enum De {
-    /// La que había, por su número de orden en el archivo.
+    /// The existing one, by its order number in the file.
     Igual(u32),
     Nueva(Definicion, Option<Formato>),
 }
 
-/// Conjuntos de iconos que entiende Excel sin extensiones, con su número de iconos.
+/// Icon sets Excel understands without extensions, with their number of icons.
 pub const ICONOS: [(&str, u8); 17] = [
     ("3Arrows", 3),
     ("3ArrowsGray", 3),
@@ -91,7 +91,7 @@ fn rgb(c: Color) -> String {
 }
 
 impl Definicion {
-    /// Lee la regla para poder editarla.
+    /// Reads the rule so it can be edited.
     pub(crate) fn leer(r: &Nodo, color: &dyn Fn(&Nodo) -> Option<Color>) -> Definicion {
         let si = |k: &str, d: bool| r.atr(k).map_or(d, |x| x == "1" || x == "true");
         let tipo = r.atr("type").unwrap_or("").to_string();
@@ -125,7 +125,7 @@ impl Definicion {
         d.tipo = tipo;
         d
     }
-    /// Fórmula equivalente que Excel también escribe, con la celda de arriba a la izquierda.
+    /// Equivalent formula that Excel also writes, with the top-left cell.
     fn formula_propia(&self, (f, c): (u32, u32)) -> Option<String> {
         let a = format!("{}{}", letras(c), f + 1);
         let t = format!("\"{}\"", self.texto.replace('"', "\"\""));
@@ -154,7 +154,7 @@ impl Definicion {
             _ => return None,
         })
     }
-    /// La regla en XML, con su prioridad y su formato.
+    /// The rule in XML, with its priority and its format.
     pub fn xml(&self, pre: &str, dxf: Option<usize>, prioridad: usize, ancla: (u32, u32)) -> String {
         let mut a = format!(" type=\"{}\"", escapar(&self.tipo));
         let con_formato = !matches!(self.tipo.as_str(), "colorScale" | "dataBar" | "iconSet");
@@ -241,7 +241,7 @@ impl Definicion {
     }
 }
 
-/// Identificador de la regla gemela en la extensión de Excel 2010, si la tiene.
+/// Identifier of the twin rule in the Excel 2010 extension, if it has one.
 fn gemela(e: &Elem) -> Option<String> {
     let mut id = None;
     e.recorrer(&mut |x| {
@@ -257,7 +257,7 @@ fn sqref(v: &[Rango]) -> String {
 }
 
 impl Editor {
-    /// Cambia la lista entera de reglas de una hoja; se deshace en un paso.
+    /// Changes the whole list of rules of a sheet; undone in one step.
     pub fn condicional(&mut self, l: &mut Libro, i: usize, nuevas: Vec<ReglaNueva>) -> R<()> {
         if i >= l.hojas.len() {
             return Err("No existe esa hoja".into());
@@ -271,7 +271,7 @@ impl Editor {
         let foco = (i, nuevas.first().and_then(|r| r.rangos.first().copied()).unwrap_or(Rango::una(0, 0)));
         self.entero(l, foco, |s, l| {
             s.volcar(l)?;
-            // Primero los formatos, que cambian styles.xml.
+            // Formats first, since they change styles.xml.
             let mut dxf = vec![None; nuevas.len()];
             for (k, r) in nuevas.iter().enumerate() {
                 if let De::Nueva(_, Some(f)) = &r.de {
@@ -317,7 +317,7 @@ impl Editor {
                     }
                     let mut nodos = vec![];
                     for (rangos, attrs, reglas) in bloques {
-                        // El bloque de antes, si es el mismo rango, con lo que tuviera.
+                        // The previous block, if it is the same range, with whatever it had.
                         let mut b = match attrs {
                             Some(t) => a.copia(&t),
                             None => {
@@ -330,7 +330,7 @@ impl Editor {
                         nodos.push(b.a_nodo());
                         insertar(&mut a.raiz, b, ORDEN);
                     }
-                    // Las gemelas de las que se van sobran; las de las que cambian de sitio, se mueven.
+                    // The twins of the rules that go away are not needed; those of the ones that move are moved.
                     let fuera: Vec<String> = viejas.iter().zip(&usadas).filter(|x| !*x.1).filter_map(|x| gemela(&x.0.0)).collect();
                     if !fuera.is_empty() || !cambian.is_empty() {
                         if let Some(ext) = a.raiz.hijo_mut("extLst") {
@@ -354,7 +354,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Formato de una regla en la lista `dxfs`. Devuelve su número.
+    /// Format of a rule in the `dxfs` list. Returns its number.
     fn dxf(&mut self, l: &mut Libro, f: &Formato) -> R<usize> {
         let t = self.tabla_estilos()?;
         let n = t.dxf(f)?;
@@ -368,7 +368,7 @@ impl Editor {
     }
 }
 
-/// Quita las reglas gemelas de las borradas y mueve las de las que cambian de rango.
+/// Removes the twin rules of the deleted ones and moves those of the ones that change range.
 fn gemelas(ext: &mut Elem, fuera: &[String], cambian: &[(String, String)]) {
     for e in ext.elems_mut() {
         for lista in e.elems_mut().filter(|x| x.es("conditionalFormattings")) {
@@ -419,7 +419,7 @@ mod pruebas {
         let cf = format!("<conditionalFormatting sqref=\"A1:A6\"><cfRule type=\"dataBar\" priority=\"1\"><dataBar><cfvo type=\"min\"/><cfvo type=\"max\"/><color rgb=\"FF638EC6\"/></dataBar><extLst><ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\"><x14:id>{{AAA}}</x14:id></ext></extLst></cfRule></conditionalFormatting>{ext}");
         let (mut e, mut l) = libro(&cf);
         assert_eq!(l.hojas[0].condicional.len(), 1);
-        // Se añade una regla de valor con formato propio, delante de la barra.
+        // A value rule with its own format is added, in front of the bar.
         let d = Definicion { tipo: "cellIs".into(), operador: "greaterThan".into(), formulas: vec!["30".into()], ..Default::default() };
         let f = Formato { relleno: Some(0xFFC7CE), color: Some(0x9C0006), ..Default::default() };
         let v = vec![ReglaNueva { rangos: vec![Rango::leer("A1:A6").unwrap()], de: De::Nueva(d.clone(), Some(f)) }, ReglaNueva { rangos: vec![Rango::leer("A1:A6").unwrap()], de: De::Igual(0) }];
@@ -432,7 +432,7 @@ mod pruebas {
         assert_eq!(relleno(&r, 5), Some(0xFFC7CE));
         let leida = &r.hojas[0].condicional[0].def;
         assert_eq!((&leida.tipo, &leida.operador, &leida.formulas), (&d.tipo, &d.operador, &d.formulas));
-        // Quitar la barra quita también su gemela de la extensión.
+        // Removing the bar also removes its twin from the extension.
         let o = l.hojas[0].condicional[0].orden;
         e.condicional(&mut l, 0, vec![ReglaNueva { rangos: vec![Rango::leer("A3:A5").unwrap()], de: De::Igual(o) }]).unwrap();
         let b = e.bytes(&l).unwrap();
@@ -443,7 +443,7 @@ mod pruebas {
         let r = releer(&mut e, &l);
         assert_eq!(relleno(&r, 3), Some(0xFFC7CE));
         assert_eq!(relleno(&r, 5), None);
-        // Y se deshace.
+        // And it is undone.
         e.deshacer(&mut l, false).unwrap();
         e.deshacer(&mut l, false).unwrap();
         assert_eq!(l.hojas[0].condicional.len(), 1);
@@ -473,11 +473,11 @@ mod pruebas {
         let r = releer(&mut e, &l);
         assert_eq!(r.hojas[0].condicional.len(), n);
         assert!(r.hojas[0].avisos.is_empty(), "{:?}", r.hojas[0].avisos);
-        // 10 está entre 1 y 20.
+        // 10 is between 1 and 20.
         let ef = condicional::efecto(&r, &r.hojas[0], 0, 0).unwrap();
         assert_eq!(ef.dif.negrita, Some(true));
         assert!(ef.barra.is_some());
-        // El más alto lleva la flecha de arriba.
+        // The highest one gets the up arrow.
         assert_eq!(condicional::efecto(&r, &r.hojas[0], 5, 0).unwrap().icono.map(|i| i.1), Some(2));
         assert_eq!(condicional::efecto(&r, &r.hojas[0], 0, 0).unwrap().icono.map(|i| i.1), Some(0));
     }

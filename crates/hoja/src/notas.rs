@@ -1,5 +1,5 @@
-//! Comentarios (notas) de las celdas: escribir, cambiar, quitar, mostrar u ocultar.
-//! Van en dos partes: el texto en `commentsN.xml` y el recuadro en un dibujo VML.
+//! Cell comments (notes): write, change, remove, show or hide.
+//! They go in two parts: the text in `commentsN.xml` and the box in a VML drawing.
 use crate::edicion::{err, Editor, R};
 use crate::volcar::{alrededor, insertar, ORDEN};
 use crate::{letras, referencia, Libro, Rango};
@@ -13,7 +13,7 @@ const NS: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const VML: &str = "xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"";
 const MAX_TEXTO: usize = 30_000;
 
-/// Celdas con la nota a la vista, según su dibujo VML.
+/// Cells with the note always visible, according to their VML drawing.
 pub fn visibles(vml: &Nodo) -> BTreeSet<(u32, u32)> {
     let mut v = BTreeSet::new();
     vml.recorrer(&mut |e| {
@@ -29,7 +29,7 @@ pub fn visibles(vml: &Nodo) -> BTreeSet<(u32, u32)> {
 fn ancla(f: u32, c: u32) -> String {
     format!("{}, 15, {}, 10, {}, 15, {}, 4", c + 1, f.saturating_sub(1), c + 3, f + 3)
 }
-/// El recuadro VML de una nota nueva.
+/// The VML box of a new note.
 fn forma(id: u32, f: u32, c: u32, ver: bool) -> String {
     let (vis, marca) = if ver { ("visible", "<x:Visible/>") } else { ("hidden", "") };
     format!(
@@ -62,11 +62,11 @@ impl Editor {
     fn parte_de(&mut self, i: usize, tipo: &str) -> Option<(String, String)> {
         self.paquete.relaciones(&self.partes[i]).iter().find(|r| r.1.tipo == tipo && !r.1.externa).map(|(id, r)| (id.clone(), r.destino.clone()))
     }
-    /// Pone, cambia (`Some`) o quita (`None`) la nota de una celda.
+    /// Sets, changes (`Some`) or removes (`None`) the note of a cell.
     pub fn comentar(&mut self, l: &mut Libro, i: usize, (f, c): (u32, u32), texto: Option<String>) -> R<()> {
         self.nota(l, i, (f, c), Some(texto), None)
     }
-    /// La deja siempre a la vista o solo al pasar por encima.
+    /// Leaves it always visible or only on hover.
     pub fn ver_comentario(&mut self, l: &mut Libro, i: usize, (f, c): (u32, u32), ver: bool) -> R<()> {
         if !l.hojas.get(i).is_some_and(|h| h.comentarios.contains_key(&(f, c))) {
             return Err("Esa celda no tiene comentario".into());
@@ -86,7 +86,7 @@ impl Editor {
             return Ok(());
         }
         let celda = format!("{}{}", letras(c), f + 1);
-        // Los comentarios con respuestas los guarda otra parte que Oficina no escribe.
+        // Comments with replies are stored in another part that RustyOffice does not write.
         if let Some((_, p)) = self.parte_de(i, "threadedComment") {
             let n = self.paquete.xml(&p).map_err(err)?;
             if n.todos("threadedComment").any(|t| t.atr("ref").and_then(referencia) == Some((f, c))) {
@@ -100,7 +100,7 @@ impl Editor {
         self.entero(l, (i, Rango::una(f, c)), |s, l| {
             s.volcar(l)?;
             s.paquete.renovar();
-            // El texto.
+            // The text.
             if let Some(t) = &texto {
                 let parte = match s.parte_de(i, "comments") {
                     Some(p) => p.1,
@@ -121,7 +121,7 @@ impl Editor {
                     let e = a.nuevo(&format!("{pre}commentList"));
                     a.raiz.hijos.push(Hijo::E(e));
                 }
-                // Autor vacío para las nuevas: Oficina no sabe quién escribe.
+                // Empty author for new ones: RustyOffice does not know who is writing.
                 let sin_autor = a.nuevo(&format!("{pre}author"));
                 let mut ce = a.nuevo(&format!("{pre}comment"));
                 let autor = match a.raiz.hijo_mut("authors") {
@@ -153,7 +153,7 @@ impl Editor {
                         ce.hijos.push(Hijo::E(x));
                         ce.poner_atr("ref", &celda);
                         ce.poner_atr("authorId", &autor.to_string());
-                        // En orden de filas y columnas, como los deja Excel.
+                        // In order of rows and columns, as Excel leaves them.
                         let k = l2.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("comment") && x.atr("ref").and_then(|r| referencia(&r)).is_some_and(|q| q > (f, c)))).unwrap_or(l2.hijos.len());
                         l2.hijos.insert(k, Hijo::E(ce));
                     }
@@ -161,7 +161,7 @@ impl Editor {
                 }
                 s.paquete.poner(&parte, a.escribir());
             }
-            // El recuadro.
+            // The box.
             let vml = match s.parte_de(i, "vmlDrawing") {
                 Some(p) => p,
                 None => {
@@ -198,7 +198,7 @@ impl Editor {
                 a.raiz.hijos.push(Hijo::E(e));
             }
             s.paquete.poner(&vml.1, a.escribir());
-            // La hoja apunta al dibujo.
+            // The sheet points to the drawing.
             let parte = s.partes[i].clone();
             let x = crate::trozos::texto(&s.paquete.parte(&parte).map_err(err)?).map_err(err)?;
             if !x.contains("legacyDrawing ") && !x.contains("legacyDrawing>") {
@@ -261,7 +261,7 @@ mod pruebas {
         assert_eq!(r.hojas[0].comentarios.get(&(1, 1)).map(String::as_str), Some("Revisar\ncon & cuidado"));
         assert_eq!(r.hojas[0].comentarios.get(&(0, 3)).map(String::as_str), Some("Otra"));
         assert_eq!(r.hojas[0].notas_visibles.iter().copied().collect::<Vec<_>>(), [(0, 3)]);
-        // El paquete queda bien formado: hoja con su dibujo y orden de las notas.
+        // The package stays well formed: sheet with its drawing, and the notes in order.
         let b = e.bytes(&l).unwrap();
         let mut q = ooxml::Paquete::de_bytes(b).unwrap();
         let hoja = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
@@ -269,7 +269,7 @@ mod pruebas {
         let n = q.xml("xl/comments1.xml").unwrap();
         let refs: Vec<String> = n.hijo("commentList").unwrap().todos("comment").filter_map(|c| c.atr("ref").map(String::from)).collect();
         assert_eq!(refs, ["D1", "B2"]);
-        // Cambiar, ocultar y quitar.
+        // Change, hide and remove.
         e.comentar(&mut l, 0, (1, 1), Some("Hecho".into())).unwrap();
         e.ver_comentario(&mut l, 0, (0, 3), false).unwrap();
         e.comentar(&mut l, 0, (0, 3), None).unwrap();

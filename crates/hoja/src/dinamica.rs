@@ -1,4 +1,4 @@
-//! Tablas dinámicas: se calculan desde su origen, en forma tabular, como las de Excel.
+//! Pivot tables: computed from their source, in tabular form, like Excel's.
 use crate::evaluar::Valor;
 use crate::{Hoja, Libro, Rango, Tipo};
 use ooxml::formato::general;
@@ -34,7 +34,7 @@ const FUNCIONES: [(Funcion, &str, &str); 11] = [
     (VarP, "varp", "VarP"),
 ];
 impl Funcion {
-    /// Las que se ofrecen al elegir.
+    /// The ones offered when choosing.
     pub const COMUNES: [Funcion; 5] = [Suma, Cuenta, Promedio, Max, Min];
     pub fn nombre(self) -> &'static str {
         FUNCIONES.iter().find(|f| f.0 == self).map_or("", |f| f.2)
@@ -45,26 +45,26 @@ impl Funcion {
     pub(crate) fn de_xml(s: &str) -> Option<Funcion> {
         FUNCIONES.iter().find(|f| f.1 == s).map(|f| f.0)
     }
-    /// La que sigue en la lista corta, para cambiarla con un clic.
+    /// The next one in the short list, to change it with a click.
     pub fn siguiente(self) -> Funcion {
         let i = Self::COMUNES.iter().position(|f| *f == self).map_or(0, |i| i + 1);
         Self::COMUNES[i % Self::COMUNES.len()]
     }
 }
 
-/// Qué se resume y cómo. Los campos son columnas del origen, contadas desde su primera.
+/// What is summarized and how. Fields are columns of the source, counted from its first one.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Definicion {
     pub hoja: usize,
-    /// Con la fila de títulos.
+    /// Including the header row.
     pub origen: Rango,
     pub filas: Vec<usize>,
     pub columnas: Vec<usize>,
     pub valores: Vec<(usize, Funcion)>,
     pub filtros: Vec<usize>,
-    /// Elementos que no se cuentan, por campo, con su clave.
+    /// Items that are not counted, per field, with their key.
     pub ocultos: BTreeMap<usize, BTreeSet<String>>,
-    /// Elementos de filas o columnas que se ven sin su detalle.
+    /// Items of rows or columns shown without their detail.
     pub plegados: BTreeMap<usize, BTreeSet<String>>,
     pub total_filas: bool,
     pub total_columnas: bool,
@@ -74,11 +74,11 @@ impl Definicion {
     pub fn nueva(hoja: usize, origen: Rango) -> Definicion {
         Definicion { hoja, origen, filas: vec![], columnas: vec![], valores: vec![], filtros: vec![], ocultos: Default::default(), plegados: Default::default(), total_filas: true, total_columnas: true, subtotales: true }
     }
-    /// Campos en filas, columnas o filtros: necesitan su lista de elementos.
+    /// Fields in rows, columns or filters: they need their list of items.
     fn en_ejes(&self) -> impl Iterator<Item = usize> + '_ {
         self.filas.iter().chain(&self.columnas).chain(&self.filtros).copied()
     }
-    /// Quita el campo de donde esté.
+    /// Removes the field from wherever it is.
     pub fn quitar(&mut self, c: usize) {
         self.filas.retain(|x| *x != c);
         self.columnas.retain(|x| *x != c);
@@ -87,7 +87,7 @@ impl Definicion {
     }
 }
 
-/// Elemento de un campo.
+/// Item of a field.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Item {
     Num(f64),
@@ -97,7 +97,7 @@ pub enum Item {
     Vacio,
 }
 impl Item {
-    /// Igual para lo que se agrupa junto: los textos sin mayúsculas.
+    /// Equal for what is grouped together: texts without case.
     pub fn clave(&self) -> String {
         match self {
             Item::Num(v) => general(*v, 15),
@@ -125,7 +125,7 @@ impl Item {
             Item::Vacio => 4,
         }
     }
-    /// Números, textos, lógicos, errores y vacíos al final, como Excel.
+    /// Numbers, texts, logicals, errors and empty ones last, like Excel.
     pub fn comparar(&self, o: &Item) -> Ordering {
         match (self, o) {
             (Item::Num(a), Item::Num(b)) => a.total_cmp(b),
@@ -145,7 +145,7 @@ impl Item {
         }
     }
 }
-/// Clave para agrupar sin repetir textos.
+/// Key to group without repeating texts.
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum K {
     N(u64),
@@ -155,7 +155,7 @@ enum K {
     V,
 }
 
-/// Lo que se va sumando en cada casilla.
+/// What is being accumulated in each cell.
 #[derive(Clone, Copy, Debug)]
 struct Acc {
     llenos: u64,
@@ -221,38 +221,38 @@ impl Acc {
     }
 }
 
-/// Cómo se pinta una celda de la tabla.
+/// How a cell of the table is painted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Marca {
     pub negrita: bool,
-    /// Lleva el formato de números de ese campo del origen.
+    /// Carries the number format of that source field.
     pub formato: Option<usize>,
 }
 const NORMAL: Marca = Marca { negrita: false, formato: None };
 const FUERTE: Marca = Marca { negrita: true, formato: None };
 
-/// La tabla calculada. Las posiciones cuentan desde la esquina de los filtros.
+/// The computed table. Positions count from the corner of the filters.
 #[derive(Clone, Debug, Default)]
 pub struct Calculo {
     pub celdas: Vec<(u32, u32, Valor, Marca)>,
-    /// Filas de los filtros, con la vacía que los separa.
+    /// Rows of the filters, with the empty one that separates them.
     pub pag: u32,
-    /// Filas y columnas de la tabla, sin los filtros.
+    /// Rows and columns of the table, without the filters.
     pub alto: u32,
     pub ancho: u32,
-    /// Primera fila de cabecera, primera de datos y primera columna de datos.
+    /// First header row, first data row and first data column.
     pub cab: (u32, u32, u32),
-    /// Elementos ordenados de cada campo en un eje.
+    /// Sorted items of each field on an axis.
     pub items: BTreeMap<usize, Vec<Item>>,
-    /// Elemento que hay en cada celda de etiqueta, para plegarlo.
+    /// Item in each label cell, to collapse it.
     pub etiquetas: HashMap<(u32, u32), (usize, String)>,
 }
 
-/// Lo que se ve de un eje: camino de elementos y hasta dónde llega en las hojas del árbol.
+/// What is visible of an axis: path of items and how far it reaches in the leaves of the tree.
 #[derive(Clone, Debug)]
 enum Nodo {
     Hoja(usize),
-    /// Subtotal o elemento plegado: nivel y primera hoja y fin.
+    /// Subtotal or collapsed item: level, first leaf and end.
     Grupo { nivel: usize, de: usize, a: usize, plegado: bool },
     General,
 }
@@ -260,13 +260,13 @@ enum Nodo {
 const MAX_SALIDA: u64 = 4_000_000;
 pub(crate) const MAX_CAMPOS: u32 = 1000;
 
-/// Nombres de los campos, de la fila de títulos.
+/// Names of the fields, from the header row.
 pub fn campos(l: &Libro, d: &Definicion) -> Vec<String> {
     let h = &l.hojas[d.hoja];
     (d.origen.c0..=d.origen.c1.min(d.origen.c0 + MAX_CAMPOS - 1)).map(|c| l.visible(h, d.origen.f0, c).trim().to_string()).collect()
 }
 
-/// Lo que hay en la celda, como elemento.
+/// What is in the cell, as an item.
 fn item(l: &Libro, h: &Hoja, c: Option<&crate::Celda>) -> (K, Item) {
     let Some(c) = c else { return (K::V, Item::Vacio) };
     match c.tipo {
@@ -288,12 +288,12 @@ fn item(l: &Libro, h: &Hoja, c: Option<&crate::Celda>) -> (K, Item) {
     }
 }
 
-/// Filas de datos que de verdad tienen algo.
+/// Data rows that really hold something.
 fn filas_datos(h: &Hoja, o: Rango) -> (u32, u32) {
     (o.f0 + 1, o.f1.min(h.usadas.0.saturating_sub(1)))
 }
 
-/// Elementos distintos de un campo, ordenados. Para elegir qué se ve.
+/// Distinct items of a field, sorted. To choose what is shown.
 pub fn elementos(l: &Libro, d: &Definicion, campo: usize) -> Vec<Item> {
     let h = &l.hojas[d.hoja];
     let c = d.origen.c0 + campo as u32;
@@ -311,7 +311,7 @@ pub fn elementos(l: &Libro, d: &Definicion, campo: usize) -> Vec<Item> {
     v
 }
 
-/// Calcula la tabla.
+/// Computes the table.
 pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
     let h = &l.hojas[d.hoja];
     let o = d.origen;
@@ -321,7 +321,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
     }
     let nombres = campos(l, d);
     let (r, cn, kn) = (d.filas.len(), d.columnas.len(), d.valores.len());
-    // Campos que hay que leer como elementos: los de los ejes y los que tienen ocultos.
+    // Fields that have to be read as items: those on the axes and those with hidden items.
     let mut usados: Vec<usize> = d.en_ejes().chain(d.ocultos.iter().filter(|x| !x.1.is_empty()).map(|x| *x.0)).collect();
     usados.sort_unstable();
     usados.dedup();
@@ -364,7 +364,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
             llenos.push(*b);
         }
     }
-    // Orden de cada elemento dentro de su campo.
+    // Order of each item within its field.
     let mut rango: Vec<Vec<u32>> = Vec::with_capacity(mu);
     let mut items: BTreeMap<usize, Vec<Item>> = BTreeMap::new();
     for (j, v) in lista.iter().enumerate() {
@@ -384,7 +384,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
             items[c].iter().map(|i| s.is_some_and(|s| s.contains(&i.clave()))).collect()
         })
         .collect();
-    // Hojas del árbol de filas y de columnas, y la casilla de cada fila de datos.
+    // Leaves of the row and column trees, and the cell of each data row.
     let jf: Vec<usize> = d.filas.iter().map(|c| pos_usado(*c)).collect();
     let jc: Vec<usize> = d.columnas.iter().map(|c| pos_usado(*c)).collect();
     let mut hojas_f: HashMap<Box<[u32]>, u32> = HashMap::new();
@@ -422,7 +422,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
             accs[k + v].poner(nums[i * kn + v], llenos[i * kn + v]);
         }
     }
-    // Las hojas, en orden.
+    // The leaves, in order.
     let ordenar = |m: HashMap<Box<[u32]>, u32>| {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
         v.sort();
@@ -434,7 +434,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
     };
     let (caminos_f, nf) = ordenar(hojas_f);
     let (caminos_c, nc) = ordenar(hojas_c);
-    // Datos de cada hoja de filas, por hoja de columnas.
+    // Data of each row leaf, per column leaf.
     let mut por_fila: Vec<Vec<(u32, usize)>> = vec![vec![]; caminos_f.len()];
     for ((a, b), k) in pares {
         por_fila[nf[a as usize] as usize].push((nc[b as usize], k));
@@ -494,7 +494,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
     c.ancho = (lab + if kn > 0 { vc.len().max(1) * kn } else { 0 }) as u32;
     let y0 = c.pag;
     let mut pon = |f: u32, col: u32, v: Valor, m: Marca| c.celdas.push((f, col, v, m));
-    // Filtros.
+    // Filters.
     for (i, campo) in d.filtros.iter().enumerate() {
         pon(i as u32, 0, Valor::Txt(nombres[*campo].clone()), FUERTE);
         let todos = &items[campo];
@@ -510,9 +510,9 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
         let (campo, f) = d.valores[k];
         crate::rotulos::de(f.nombre(), &nombres[campo])
     };
-    // Cabeceras.
+    // Headers.
     if kn == 1 {
-        // Sin eje de columnas, el título del valor va encima de su columna.
+        // Without a column axis, the value title goes above its column.
         pon(y0, if eje_col { 0 } else { lab as u32 }, Valor::Txt(titulo(0)), FUERTE);
     }
     if eje_col {
@@ -529,7 +529,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
         let i = item_de(campo, rk);
         (i.valor(), Marca { negrita: false, formato: matches!(i, Item::Num(_)).then_some(campo) })
     };
-    // Columnas: cada nodo por cada valor.
+    // Columns: each node for each value.
     let mut columnas: Vec<(usize, usize)> = vec![];
     if kn > 0 {
         for (ni, _) in vc.iter().enumerate() {
@@ -587,7 +587,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
             }
         }
     }
-    // Filas.
+    // Rows.
     let y1 = y0 + 1 + cab;
     let nfilas = if vf.is_empty() && r == 0 { 1 } else { vf.len() };
     let mut antes: Option<Vec<u32>> = None;
@@ -630,7 +630,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
         if kn == 0 {
             continue;
         }
-        // Lo de estas filas, por columna hoja.
+        // The data of these rows, per column leaf.
         fila_acc.iter_mut().for_each(|a| *a = ACC);
         let mut hay = vec![false; caminos_c.len().max(1)];
         for hf in fa..fb {
@@ -660,7 +660,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
             pon(fila, (lab + x) as u32, v, Marca { negrita: fuerte, formato: fmt });
         }
     }
-    // Las etiquetas también cuentan desde la esquina de los filtros.
+    // Labels also count from the corner of the filters.
     Ok(c)
 }
 

@@ -1,4 +1,4 @@
-//! Lleva los cambios de una hoja a su XML, dejando todo lo demás como estaba.
+//! Carries the changes of a sheet into its XML, leaving everything else as it was.
 use crate::trozos::{atributos, con_atributos, hijos, partir, siguiente, Trozo};
 use crate::{letras, referencia, Formula, Hoja, Libro, Tipo, ERRORES, MAX_COLS, MAX_FILAS};
 use ooxml::arbol::{escapar, Arbol, Elem, Hijo};
@@ -7,16 +7,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 
 pub const ESTILO: u8 = 1;
-/// El resultado de una fórmula que sigue siendo la misma.
+/// The result of a formula that is still the same.
 pub const VALOR: u8 = 2;
 pub const CONTENIDO: u8 = 4;
 
 #[derive(Clone, Debug, Default)]
 pub struct Cambios {
     pub celdas: BTreeMap<(u32, u32), u8>,
-    /// Filas con otro alto (en píxeles, y si lo puso el usuario) u otro estilo.
+    /// Rows with another height (in pixels, and whether the user set it) or another style.
     pub filas: BTreeMap<u32, (Option<(f32, bool)>, bool)>,
-    /// Columnas con otro ancho u otro estilo, en orden.
+    /// Columns with another width or another style, in order.
     pub cols: Vec<(u32, u32, Option<f32>, Option<u16>)>,
     pub combinadas: bool,
     pub fijas: bool,
@@ -24,7 +24,7 @@ pub struct Cambios {
     pub impresion: bool,
     /// The outline changed: rows in `filas` get their levels written again.
     pub esquema: bool,
-    /// Relación con su dibujo, si es nuevo.
+    /// Relationship to its drawing, if it is new.
     pub dibujo: Option<String>,
 }
 impl Cambios {
@@ -33,7 +33,7 @@ impl Cambios {
     }
 }
 
-/// Orden que exige el formato para las partes de una hoja.
+/// Order the format requires for the parts of a sheet.
 pub(crate) const ORDEN: &[&str] = &[
     "sheetPr", "dimension", "sheetViews", "sheetFormatPr", "cols", "sheetData", "sheetCalcPr", "sheetProtection", "protectedRanges", "scenarios",
     "autoFilter", "sortState", "dataConsolidate", "customSheetViews", "mergeCells", "phoneticPr", "conditionalFormatting", "dataValidations",
@@ -42,7 +42,7 @@ pub(crate) const ORDEN: &[&str] = &[
 ];
 pub(crate) use ooxml::arbol::insertar;
 
-/// Texto de celda: los controles van como `_x0001_`.
+/// Cell text: control characters go as `_x0001_`.
 fn texto_celda(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     let b = s.as_bytes();
@@ -88,7 +88,7 @@ fn celda(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, c: u32, que: u8
         Tipo::Compartido => ("s", v(&x.dato.to_string())),
         Tipo::Propio => ("inlineStr", format!("<{pre}is><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}is>", texto_celda(l.crudo(h, x)))),
     };
-    // Una fórmula que sigue igual conserva sus marcas, como la de las matrices dinámicas.
+    // A formula that stays the same keeps its marks, like the one of dynamic arrays.
     let resto = antes.filter(|_| x.formula && que & CONTENIDO == 0).map(|t| con_atributos(t.attrs, &[("r", None), ("s", None), ("t", None), ("vm", None)])).unwrap_or_default();
     let _ = write!(o, "<{pre}c r=\"{}{}\"", letras(c), f + 1);
     if let Some(s) = estilo {
@@ -112,7 +112,7 @@ fn fila(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, k: &Cambios, ant
     if let Some((alto, estilo)) = cambia {
         if let Some((a, propio)) = alto {
             v.push(("hidden", (*a == 0.).then(|| "1".into())));
-            // Al esconder una fila se apunta su alto, para cuando vuelva.
+            // When a row is hidden its height is noted, for when it comes back.
             let a = if *a > 0. { a } else { h.altos_previos.get(&f).unwrap_or(a) };
             let propio = &(*propio && (*a == 0. || h.altos_fijos.binary_search(&f).is_ok()));
             if *a > 0. {
@@ -157,7 +157,7 @@ fn fila(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, k: &Cambios, ant
         celda(&mut d, l, h, pre, f, c, q, None)?;
     }
     if d.is_empty() {
-        // Una fila que no dice nada no hace falta.
+        // A row that says nothing is not needed.
         if atributos(&a).any(|x| x.0 != "r") {
             let _ = write!(o, "<{pre}row{a}/>");
         }
@@ -167,7 +167,7 @@ fn fila(o: &mut String, l: &Libro, h: &Hoja, pre: &str, f: u32, k: &Cambios, ant
     Ok(())
 }
 
-/// Las filas de la hoja con los cambios puestos.
+/// The rows of the sheet with the changes applied.
 fn filas(s: &str, l: &Libro, h: &Hoja, pre: &str, k: &Cambios) -> Result<String, Error> {
     let mut o = String::with_capacity(s.len() + 4096);
     let tocadas: BTreeSet<u32> = k.celdas.keys().map(|x| x.0).chain(k.filas.keys().copied()).collect();
@@ -178,7 +178,7 @@ fn filas(s: &str, l: &Libro, h: &Hoja, pre: &str, k: &Cambios) -> Result<String,
     let (mut i, mut copiado) = (0, 0);
     let mut n: Option<u32> = None;
     loop {
-        // Sin mirar dentro de las filas que no cambian.
+        // Without looking inside the rows that do not change.
         let t = if rapido && s[i..].starts_with(&abre) {
             let g = s[i..].find('>').ok_or_else(|| Error::Danado("fila incompleta".into()))? + i;
             if s.as_bytes()[g - 1] == b'/' {
@@ -219,7 +219,7 @@ fn filas(s: &str, l: &Libro, h: &Hoja, pre: &str, k: &Cambios) -> Result<String,
     }
     Ok(o)
 }
-/// Para hojas con las filas desordenadas: se escriben de nuevo todas.
+/// For sheets with rows out of order: all of them are written again.
 fn todas(l: &Libro, h: &Hoja, pre: &str) -> Result<String, Error> {
     let mut k = Cambios::default();
     for (i, f) in h.filas.iter().enumerate() {
@@ -235,7 +235,7 @@ fn todas(l: &Libro, h: &Hoja, pre: &str) -> Result<String, Error> {
     Ok(o)
 }
 
-/// Aplica ancho o estilo a un tramo de columnas, partiendo los que lo cruzan.
+/// Applies width or style to a span of columns, splitting those that cross it.
 pub(crate) fn columnas(a: &mut Arbol, pre: &str, c0: u32, c1: u32, ancho: Option<f32>, estilo: Option<u16>) {
     if a.raiz.hijo("cols").is_none() {
         let e = a.nuevo(&format!("{pre}cols"));
@@ -298,7 +298,7 @@ pub(crate) fn columnas(a: &mut Arbol, pre: &str, c0: u32, c1: u32, ancho: Option
         .map(|(x, y, mut e)| {
             e.poner_atr("min", &(x + 1).to_string());
             e.poner_atr("max", &(y + 1).min(MAX_COLS).to_string());
-            // Excel exige el ancho aunque solo cambie el estilo.
+            // Excel requires the width even if only the style changes.
             if e.atr("width").is_none() {
                 e.poner_atr("width", &defecto);
             }
@@ -310,7 +310,7 @@ pub(crate) fn columnas(a: &mut Arbol, pre: &str, c0: u32, c1: u32, ancho: Option
     }
 }
 
-/// Cabecera y cola de la hoja como árbol, con un hueco donde van las celdas.
+/// Head and tail of the sheet as a tree, with a gap where the cells go.
 pub fn alrededor<T>(s: &str, f: impl FnOnce(&mut Arbol, &str) -> Result<T, Error>, celdas: impl FnOnce(&str, &str) -> Result<String, Error>) -> Result<(String, T), Error> {
     let p = partir(s)?;
     let hueco = format!("<{}sheetData/>", p.pre);
@@ -324,9 +324,9 @@ pub fn alrededor<T>(s: &str, f: impl FnOnce(&mut Arbol, &str) -> Result<T, Error
     Ok((o, r))
 }
 
-/// El XML de la hoja con los cambios.
+/// The XML of the sheet with the changes.
 pub fn hoja(s: &str, l: &Libro, h: &Hoja, k: &Cambios) -> Result<String, Error> {
-    // Si cambia la celda que guarda una fórmula compartida, las demás necesitan la suya.
+    // If the cell that holds a shared formula changes, the others need their own.
     let mut k = k.clone();
     let rotas: BTreeSet<u32> = h.bases.iter().filter(|(_, b)| k.celdas.get(&(b.0, b.1 as u32)).is_some_and(|q| q & CONTENIDO != 0)).map(|b| *b.0).collect();
     if !rotas.is_empty() {
@@ -429,9 +429,9 @@ fn papel(a: &mut Arbol, pre: &str, p: &crate::Impresion) {
         }
     }
     if let Some(e) = a.raiz.hijo_mut("pageSetup") {
-        // Los ajustes de la impresora mandarían sobre los de aquí.
+        // The printer settings would override the ones here.
         ["id", "fitToWidth", "fitToHeight", "scale"].iter().for_each(|k| e.quitar_atr(k));
-        // Un papel que no está en la lista se queda como venía.
+        // A paper that is not in the list stays as it came.
         if let Some(n) = ooxml::papel::papel(p.papel.0, p.papel.1) {
             e.poner_atr("paperSize", &ooxml::papel::PAPELES[n as usize].3.to_string());
         }
