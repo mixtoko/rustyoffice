@@ -724,6 +724,14 @@ fn muestras_para_libreoffice() {
     e.insertar_nota((en(&e, 3, 2), en(&e, 3, 2)), true).unwrap();
     e.insertar_indice((e.inicio(), e.inicio()), &|_| Some(1)).unwrap();
     e.poner_enlace((en(&e, 0, 0), en(&e, 0, 0)), "https://ejemplo.org", "web").unwrap_or((e.inicio(), e.inicio()));
+    let fin = e.ordenada((e.inicio(), e.inicio())).0;
+    let _ = fin;
+    let n = textos(&e).len();
+    let l = e.largo(en(&e, n - 1, 0).p);
+    let s = e.pegar_html((en(&e, n - 1, l), en(&e, n - 1, l)), "<p>Pegado <b>fuerte</b> <a href='https://a.es'>web</a></p><table><tr><td>a</td><td>b</td></tr></table>").unwrap();
+    let s = e.insertar_campo(s, CampoNuevo::Paginas, 1, 1).unwrap();
+    let s = e.primera_distinta(s, true).unwrap();
+    e.columnas(s, 2).unwrap();
     std::fs::write(format!("{dir}/muestra.docx"), e.bytes().unwrap()).unwrap();
 }
 
