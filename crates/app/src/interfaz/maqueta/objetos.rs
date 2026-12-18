@@ -97,6 +97,9 @@ impl App {
         if !self.es_word_maq() || self.maq.dialogo.is_some() {
             return false;
         }
+        if self.pulsar_columna(x, y) {
+            return true;
+        }
         if let Some((_, c)) = self.caja_elegido() {
             if let Some(t) = tiradores(c).iter().position(|p| (p.0 - x).abs() <= T + 2. && (p.1 - y).abs() <= T + 2.) {
                 self.maq.tirar = Some(Tirar { tirador: Some(t as u8), desde: (x, y), hasta: (x, y) });
@@ -122,11 +125,17 @@ impl App {
         true
     }
     pub(in crate::interfaz) fn arrastrar_maq(&mut self, x: f32, y: f32) {
+        if self.arrastrar_columna(x) {
+            return;
+        }
         if let Some(t) = &mut self.maq.tirar {
             t.hasta = (x, y);
         }
     }
     pub(in crate::interfaz) fn soltar_maq(&mut self, x: f32, y: f32) {
+        if self.soltar_columna(x) {
+            return;
+        }
         let Some(t) = self.maq.tirar.take() else { return };
         let (dx, dy) = (x - t.desde.0, y - t.desde.1);
         if dx.abs() < 4. && dy.abs() < 4. {
@@ -231,13 +240,18 @@ impl App {
     }
     /// What goes in the Insert menu.
     pub(in crate::interfaz) fn opciones_insertar_maq(&self) -> Vec<barra::Opcion> {
-        vec![op("Cuadro de texto…", "", Accion::Maq(Am::Forma(0))), op("Forma…", "", Accion::Maq(Am::MenuFormas))]
+        let mut v = vec![op("Cuadro de texto…", "", Accion::Maq(Am::Forma(0))), op("Forma…", "", Accion::Maq(Am::MenuFormas))];
+        let varios = matches!(self.vista(), Some(Vista::Word(w)) if !w.en_tabla() && w.con_ed(|_| ()).is_some() && w.sitio_cursor().is_some());
+        if varios {
+            v.push(op("Convertir texto en tabla", "", Accion::Maq(Am::TextoTabla)));
+        }
+        v
     }
     pub(in crate::interfaz) fn orden_objeto(&mut self, a: Am) {
         let pestana = self.pestana_maq();
         if let Am::MenuFormas = a {
             let v = FORMAS.iter().enumerate().skip(1).map(|(i, f)| op(f.0, "", Accion::Maq(Am::Forma(i as u8)))).collect();
-            self.abrir_menu(self.pos_menu.0, self.pos_menu.1, v);
+            self.abrir_menu(self.raton.0, self.raton.1, v);
             return;
         }
         if let Am::Forma(i) = a {
@@ -264,7 +278,7 @@ impl App {
         match a {
             Am::MenuAjuste => {
                 let v = ENVOLTURAS.iter().enumerate().map(|(k, e)| op(format!("{}{}", if e.1 == i.envoltura { "✓ " } else { "     " }, e.0), "", Accion::Maq(Am::Envolver(k as u8)))).collect();
-                self.abrir_menu(self.pos_menu.0, self.pos_menu.1, v);
+                self.abrir_menu(self.raton.0, self.raton.1, v);
             }
             Am::Envolver(k) => {
                 let Some(e) = ENVOLTURAS.get(k as usize) else { return };

@@ -5,7 +5,7 @@ use dibujo::Fuentes;
 use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
 mod maqueta;
-pub use maqueta::{CambiosNav, ObjetoVisto};
+pub use maqueta::{BordeColumna, CambiosNav, ObjetoVisto};
 
 /// Lo necesario para editar. Existe desde que se pone el cursor.
 pub(super) struct Edita {

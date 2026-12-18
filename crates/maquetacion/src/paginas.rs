@@ -768,6 +768,10 @@ impl<'a> Motor<'a> {
         let mut d = Dibujado::default();
         let (mut b, mut notas) = (vec![], vec![]);
         self.pintar_fila(t, i, &mut d, &mut b, &mut notas, 0., repetir);
+        if t.p != 0 {
+            let w = t.bordes.last().copied().unwrap_or(0.);
+            d.tablas.push(crate::TablaPag { caja: [t.x, 0., w, t.filas[i].alto], bordes: t.bordes.clone(), p: t.p });
+        }
         let (x, y) = (self.x_col(), self.y);
         b.iter_mut().for_each(|o| crate::mover(o, x, y));
         bordes.append(&mut b);
@@ -1054,7 +1058,7 @@ impl<'a> Motor<'a> {
         let mut vistos = std::collections::HashSet::new();
         d.globos.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.globos.retain(|g| vistos.insert(g.comentario));
-        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios, globos: d.globos, objetos: d.objetos }
+        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios, globos: d.globos, objetos: d.objetos, tablas: d.tablas }
     }
 
     /// Cabecera o pie. Sus objetos flotantes se colocan respecto a la hoja, en `fondo`.
