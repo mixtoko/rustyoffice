@@ -2,6 +2,9 @@
 //! The engine is `spellbook`; this crate finds the dictionaries, converts them to UTF-8,
 //! splits texts into words and stores the personal dictionary.
 pub mod autocorreccion;
+pub mod dictionaries;
+pub mod hyphen;
+pub mod thesaurus;
 mod palabras;
 mod personal;
 
