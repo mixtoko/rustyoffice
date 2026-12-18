@@ -34,6 +34,7 @@ mod word;
 mod correspondencia;
 /// Find options and results, and the other tools every app shares.
 mod herramientas;
+mod calc_tools;
 pub(crate) use herramientas::contraste::tema as tema_de;
 pub(crate) use correspondencia::dialogo as dialogo_combinar;
 use crate::campo::Campo;
@@ -1145,8 +1146,9 @@ impl App {
         let s = v.libro.editable(&h, f, c);
         self.pintar_caja(o, &nombre, y, t);
         o.push(Orden::Rect { x: 126., y: y + 4., w: 1. / self.e, h: ALTO_FORMULA - 8., color: t.linea });
-        let c = [136., y + 1., (aw - 146.).max(10.), ALTO_FORMULA - 3.];
-        self.zonas.push(([130., y, aw - 130., ALTO_FORMULA], Accion::Campo(Cual::Formula)));
+        let fx = self.paint_fx_button(o, y, t);
+        let c = [fx, y + 1., (aw - fx - 10.).max(10.), ALTO_FORMULA - 3.];
+        self.zonas.push(([fx - 6., y, aw - fx + 6., ALTO_FORMULA], Accion::Campo(Cual::Formula)));
         match self.pestanas[self.actual].celda.as_ref().map(|c| c.campo.clone()) {
             Some(k) => {
                 let cara = self.fuentes.buscar("Carlito", false, false);
@@ -2247,6 +2249,9 @@ impl App {
         }
         if let Some(r) = self.tecla_caja(k, m, texto) {
             return r;
+        }
+        if self.calc_keys(k, m) {
+            return None;
         }
         if let Some((_, c)) = &mut self.nombre_hoja {
             match k {

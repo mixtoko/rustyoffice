@@ -100,11 +100,12 @@ impl App {
         let (texto, cur, barra) = (c.campo.texto.clone(), c.campo.cur, c.ayuda.barra);
         let Some(z) = self.vista_hoja().map(|v| v.cuerpo()) else { return };
         let ancla = if barra || celda.is_none() {
-            // Below the bar, near the cursor; the bar leaves 136 px on the left.
+            // Below the bar, near the cursor; the bar leaves FORMULA_X px on the left.
+            let fx = super::calc_tools::FORMULA_X;
             let antes = &texto[..cur - palabra(&texto[..cur]).len()];
-            let ancho = (z[2] - 146.).max(10.);
+            let ancho = (z[2] - fx - 10.).max(10.);
             let dx = (self.ancho(&texto[..cur], TAM, false) - ancho + 4.).max(0.);
-            let x = (136. + self.ancho(antes, TAM, false) - dx).clamp(136., (z[0] + z[2] - 120.).max(136.));
+            let x = (fx + self.ancho(antes, TAM, false) - dx).clamp(fx, (z[0] + z[2] - 120.).max(fx));
             [x - 8., z[1] - ALTO_FORMULA - 1., 0., ALTO_FORMULA]
         } else {
             celda.unwrap_or_default()
