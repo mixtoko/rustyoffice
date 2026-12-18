@@ -471,6 +471,7 @@ impl VistaLaminas {
                     FormatoT::Tam(x) => a.tam = *x,
                     FormatoT::Fuente(n) => a.fuente = n.clone(),
                     FormatoT::Color(c) => a.color = *c,
+                    FormatoT::Enlace(_) => {}
                 }
             }
         }
@@ -1115,6 +1116,7 @@ impl App {
             }
         }
         if !o.is_empty() {
+            o.extend(self.menu_enlace_lamina());
             self.pos_menu = (x, y);
             self.abrir_menu(x, y, o);
         }
