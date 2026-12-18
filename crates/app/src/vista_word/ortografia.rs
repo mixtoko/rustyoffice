@@ -550,6 +550,10 @@ impl VistaWord {
         self.sel = Some((a, b));
         self.ver_cursor();
     }
+    /// Lo elegido en el documento sigue siendo esa palabra.
+    pub fn errata_elegida(&self, pag: usize, e: &Errata) -> bool {
+        self.sel == Some((Pos { pag, txt: e.a.0, byte: e.a.1 }, Pos { pag, txt: e.b.0, byte: e.b.1 }))
+    }
     /// Sustituye la palabra, como un cambio que se puede deshacer.
     pub fn cambiar_errata(&mut self, f: &mut Fuentes, pag: usize, e: &Errata, nueva: &str) -> Result<(), String> {
         if !self.sigue(pag, e) {
