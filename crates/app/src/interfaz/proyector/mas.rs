@@ -39,12 +39,14 @@ pub(in crate::interfaz) struct Extra {
     pub desp_patron: f32,
     /// The next picture chosen is the background, not a new shape.
     pub imagen_fondo: bool,
+    /// The next PNG export writes every slide.
+    pub png_todas: bool,
 }
 
 /// Largest zoom, over fit to window.
 const ZOOM_MAX: f32 = 4.;
 /// Width of an exported slide, in pixels.
-const ANCHO_PNG: usize = 1920;
+pub(super) const ANCHO_PNG: usize = 1920;
 
 impl VistaLaminas {
     pub(in crate::interfaz) fn zoom(&self) -> f32 {
@@ -450,6 +452,9 @@ impl App {
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.
     pub(in crate::interfaz) fn exportar_imagen(&mut self, ruta: PathBuf) -> Option<Orden2> {
+        if self.exportar_todas(&ruta) {
+            return None;
+        }
         let svg = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
         let fuentes = &mut self.fuentes;
         let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return None };
