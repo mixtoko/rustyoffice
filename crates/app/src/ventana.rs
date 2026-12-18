@@ -88,6 +88,10 @@ pub trait Pantalla {
     fn tomar_cambio(&mut self) -> bool {
         false
     }
+    /// A window order the show decided by itself (a preview starting or ending).
+    fn orden_pase(&mut self) -> Option<Orden2> {
+        None
+    }
 }
 
 impl Pantalla for App {
@@ -193,6 +197,9 @@ impl Pantalla for App {
     }
     fn tomar_cambio(&mut self) -> bool {
         App::tomar_cambio(self)
+    }
+    fn orden_pase(&mut self) -> Option<Orden2> {
+        App::orden_pase(self)
     }
 }
 
@@ -566,6 +573,9 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         self.cumplir(e, o);
     }
     fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+        if let Some(o) = self.app.orden_pase() {
+            self.cumplir(e, Some(o));
+        }
         // Idle means no timer at all; the presenter console asks for one tick a second.
         e.set_control_flow(match self.app.proximo_tic() {
             Some(t) => ControlFlow::WaitUntil(t),

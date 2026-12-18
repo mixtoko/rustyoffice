@@ -309,12 +309,12 @@ pub(crate) fn clic_xml(p: &str, ids: &[String], efecto: Efecto, salida: bool, n:
                 if salida { format!("{m}{set}") } else { format!("{set}{m}") }
             }
             Efecto::Barrido(d) => {
-                // The filter names the direction the edge travels.
+                // The filter names the side it comes from, as PowerPoint and LibreOffice read it.
                 let f = match d {
-                    Dir::Izq => "wipe(right)",
-                    Dir::Der => "wipe(left)",
-                    Dir::Arr => "wipe(down)",
-                    Dir::Aba => "wipe(up)",
+                    Dir::Izq => "wipe(left)",
+                    Dir::Der => "wipe(right)",
+                    Dir::Arr => "wipe(up)",
+                    Dir::Aba => "wipe(down)",
                 };
                 let f = filtro(f, sig());
                 if salida { format!("{f}{set}") } else { format!("{set}{f}") }

@@ -122,3 +122,21 @@ fn unknown_structure_is_left_alone() {
     assert!(move_effect(&mut a, 0, 1).is_err());
     assert_eq!(a.escribir(), antes);
 }
+
+/// Writes a presentation with one shape per effect to `$SAMPLE_PPTX`, for checks by hand
+/// (LibreOffice interchange, captures). `cargo test -p presentacion sample -- --ignored`.
+#[test]
+#[ignore]
+fn sample() {
+    let Ok(out) = std::env::var("SAMPLE_PPTX") else { return };
+    let mut e = crate::edicion::Editor::en_blanco();
+    let efectos = [(Efecto::Aparecer, false), (Efecto::Desvanecer, false), (Efecto::Volar(Dir::Izq), false), (Efecto::Barrido(Dir::Arr), false), (Efecto::Zoom, false), (Efecto::Pulso, false), (Efecto::Girar, false), (Efecto::Trayecto(250, 0), false), (Efecto::Desvanecer, true), (Efecto::Volar(Dir::Der), true), (Efecto::Barrido(Dir::Izq), false), (Efecto::Barrido(Dir::Der), false), (Efecto::Barrido(Dir::Aba), false), (Efecto::Volar(Dir::Arr), false), (Efecto::Volar(Dir::Aba), false), (Efecto::Barrido(Dir::Arr), true), (Efecto::Zoom, true), (Efecto::Aparecer, true), (Efecto::Trayecto(0, -250), false)];
+    for (k, (ef, salida)) in efectos.into_iter().enumerate() {
+        let id = e.insertar_forma(0, 0, [20. + (k % 7) as f32 * 95., 60. + (k / 7) as f32 * 120., 80., 60.]).unwrap();
+        e.poner_efecto(0, &[id], Some((ef, salida))).unwrap();
+    }
+    e.set_animation_start(0, 2, Inicio::ConAnterior).unwrap();
+    e.set_animation_start(0, 3, Inicio::TrasAnterior).unwrap();
+    e.set_animation_timing(0, 4, 500, Some(1500)).unwrap();
+    std::fs::write(out, e.bytes().unwrap()).unwrap();
+}

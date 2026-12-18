@@ -363,8 +363,10 @@ impl<'z, 'b> Lector<'z, 'b> {
         if let Some(t) = s.nodo.hijo("transition").or_else(|| s.nodo.hijo("AlternateContent").and_then(|a| a.hijo("Fallback").or(a.hijo("Choice"))).and_then(|f| f.hijo("transition"))) {
             l.transicion = transicion(t);
         }
-        if s.nodo.buscar("timing").is_some_and(|t| t.buscar("anim").is_some() || t.buscar("animEffect").is_some() || t.buscar("set").is_some()) {
-            self.p.avisos.insert("las animaciones de los objetos no se conservan".into());
+        let (animaciones, aprox) = super::animations::from_pptx(&s.nodo);
+        l.animations = animaciones;
+        if aprox {
+            self.p.avisos.insert("algunas animaciones se cambian por la más parecida".into());
         }
         if let Some(n) = self.de_tipo(&s, "notesSlide") {
             let cn = Capas { lamina: None, diseno: None, patron: None, tema: c.tema.clone(), formato: c.formato.clone() };

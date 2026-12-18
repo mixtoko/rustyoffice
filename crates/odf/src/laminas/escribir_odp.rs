@@ -182,6 +182,8 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
         // Page style: background, hidden, transition and what it shows from the master.
         ctx.pag = i + 1;
         ctx.vivos = vivos(&l.formas);
+        // Animated shapes are named by their effects.
+        ctx.vivos.extend(super::animations::targets(&l.animations, &l.formas));
         let mut dp = String::from("<style:drawing-page-properties");
         if dibujo {
             // The only `presentation:` thing a drawing needs: not showing the master's objects.
@@ -214,8 +216,14 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
                 };
                 let _ = write!(dp, " presentation:transition-speed=\"{vel}\" smil:type=\"{tipo}\" smil:subtype=\"{sub}\"{}", if reves { " smil:direction=\"reverse\"" } else { "" });
                 let dur = t.dur_ms.unwrap_or(750) as f64 / 1000.;
-                let _ = write!(anim, "<anim:par presentation:node-type=\"timing-root\"><anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{tipo}\" smil:subtype=\"{sub}\"{}/></anim:par></anim:par>", if reves { " smil:direction=\"reverse\"" } else { "" });
+                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{tipo}\" smil:subtype=\"{sub}\"{}/></anim:par>", if reves { " smil:direction=\"reverse\"" } else { "" });
             }
+        }
+        if !dibujo {
+            anim += &super::animations::to_odp(&l.animations, &|t| ctx.vivos.contains(&t).then(|| ctx.id_odf(t)));
+        }
+        if !anim.is_empty() {
+            anim = format!("<anim:par presentation:node-type=\"timing-root\">{anim}</anim:par>");
         }
         dp += "/>";
         let estilo = ctx.auto.poner("drawing-page", "dp", format!(">{dp}"));

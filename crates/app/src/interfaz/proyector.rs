@@ -8,7 +8,9 @@ use presentacion::FormaVista;
 use std::collections::HashMap;
 
 mod ortografia;
+mod animation_pane;
 mod clasificador;
+mod extra;
 mod mas;
 mod patron;
 mod pie;
@@ -19,6 +21,7 @@ mod trazo;
 pub(super) use trazo::{archivo_dibujo, Dibujo, OpD};
 pub(super) use mas::Modo;
 pub(super) use patron::OpP;
+pub(super) use extra::OpX;
 
 /// Commands specific to presentations.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -65,6 +68,8 @@ pub(super) enum Op {
     Dibujo(OpD),
     /// Master view, backgrounds and designs.
     Patron(OpP),
+    /// Animation pane, show settings, outline and notes page views, media.
+    Extra(OpX),
 }
 pub(super) fn ayuda_op(o: Op) -> &'static str {
     match o {
@@ -78,6 +83,7 @@ pub(super) fn ayuda_op(o: Op) -> &'static str {
         Op::MenuVer => "Normal, clasificador de diapositivas, patrón y zoom",
         Op::Dibujo(d) => trazo::ayuda(d),
         Op::Patron(p) => patron::ayuda(p),
+        Op::Extra(x) => extra::help(x),
         _ => "",
     }
 }
@@ -721,6 +727,9 @@ impl App {
         }
         if let Op::Patron(p) = o {
             return self.op_patron(p);
+        }
+        if let Op::Extra(x) = o {
+            return self.op_extra(x);
         }
         if o == Op::ExportarPng {
             return self.pedir_imagen(false);

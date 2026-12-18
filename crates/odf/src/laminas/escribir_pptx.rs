@@ -394,6 +394,7 @@ fn lamina(l: &Lamina, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
             let _ = write!(x.0, "<p:transition{spd}{adv}><p:{}{atrs}/></p:transition>", t.nombre);
         }
     }
+    x.0 += &super::animations::to_pptx(&l.animations, &ctx.ids);
     x.crudo("</p:sld>");
     x.0
 }
