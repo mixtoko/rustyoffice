@@ -499,6 +499,13 @@ impl Lec<'_> {
                 recorte[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
             }
         }
+        // Con borde, va dentro de un marco.
+        let ln = n.ruta(&["spPr", "ln"]);
+        let color = ln.and_then(|l| l.hijo("solidFill")).and_then(|f| self.e.tema.color_dml(f));
+        if let (Some(c), false) = (color, matches!(d, Dibujo::Hueco(_))) {
+            let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+            return Dibujo::Figura { geometria: "rect".into(), fondo: None, borde: Some((g, c)), dentro: Some(Box::new(d)) };
+        }
         d
     }
 
@@ -539,16 +546,17 @@ impl Lec<'_> {
             }
             None => vec![],
         };
+        // Las formas que no son un rectángulo ni una elipse llevan su contorno aparte.
+        if !matches!(geo, "rect" | "ellipse" | "") {
+            let caja = Dibujo::Caja { bloques, fondo: None, borde: None, margen, vertical: vertical_caja(cuerpo), elipse: false };
+            return Dibujo::Figura { geometria: geo.into(), fondo, borde: color.map(|c| (grosor, c)), dentro: Some(Box::new(caja)) };
+        }
         Dibujo::Caja {
             bloques,
             fondo,
             borde: color.map(|c| (grosor, c)),
             margen,
-            vertical: match cuerpo.and_then(|c| c.atr("anchor")) {
-                Some("ctr") => Vertical::Centro,
-                Some("b") => Vertical::Abajo,
-                _ => Vertical::Arriba,
-            },
+            vertical: vertical_caja(cuerpo),
             elipse: geo == "ellipse",
         }
     }
@@ -1259,6 +1267,7 @@ impl Documento {
             fuentes: vec![],
         };
         let mut d = Documento {
+            fondo: n.hijo("background").and_then(|b| b.atr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comentarios: lista,
             ver_cambios: true,
             registrar: aj.as_ref().and_then(|a| a.hijo("trackRevisions")).is_some_and(|x| x.activo()),
@@ -1298,6 +1307,16 @@ impl Documento {
         d.hay_cambios = l.hay_cambios;
         d.avisos = l.avisos.into_iter().collect();
         Ok(d)
+    }
+}
+
+
+/// Vertical alignment of the text inside a shape.
+fn vertical_caja(cuerpo: Option<&Nodo>) -> Vertical {
+    match cuerpo.and_then(|c| c.atr("anchor")) {
+        Some("ctr") => Vertical::Centro,
+        Some("b") => Vertical::Abajo,
+        _ => Vertical::Arriba,
     }
 }
 
