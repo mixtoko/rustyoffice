@@ -258,8 +258,10 @@ impl<P: Pantalla> Marco<P> {
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter("PDF", &["pdf"]),
-                        "docx" => d.add_filter("Documento de Word", &["docx"]),
-                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
+                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Documento de texto ODF", &["odt"]),
+                        "odt" => d.add_filter("Documento de texto ODF", &["odt"]).add_filter("Documento de Word", &["docx"]),
+                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("CSV (solo esta hoja)", &["csv"]),
+                        "ods" => d.add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
                         "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
                         e => d.add_filter("Mismo formato", &[e]),
                     };

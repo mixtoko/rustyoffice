@@ -11,3 +11,4 @@ zip.workspace=true
 dibujo.workspace=true
 [dev-dependencies]
 presentacion.workspace=true
+documento.workspace=true
