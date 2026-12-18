@@ -4,6 +4,8 @@ resolver="2"
 [workspace.package]
 version="0.1.0"
 edition="2021"
+license="MPL-2.0"
+repository="https://github.com/mixtoko/rustyoffice"
 [workspace.dependencies]
 ooxml={path="crates/ooxml"}
 hoja={path="crates/hoja"}
@@ -13,6 +15,8 @@ maquetacion={path="crates/maquetacion"}
 pdf={path="crates/pdf"}
 presentacion={path="crates/presentacion"}
 odf={path="crates/odf"}
+binario={path="crates/binario"}
+ortografia={path="crates/ortografia"}
 zip={version="9",default-features=false,features=["deflate"]}
 [profile.release]
 lto="fat"
