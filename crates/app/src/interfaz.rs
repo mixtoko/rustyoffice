@@ -1586,6 +1586,9 @@ impl App {
     }
     fn convertir(&mut self) {
         self.confirmar_celda(0, 0);
+        if self.password_blocks_conversion() {
+            return;
+        }
         let Some(p) = self.pestanas.get_mut(self.actual).filter(|p| p.conversion.is_none()) else { return };
         p.nota = None;
         if libreoffice::programa().is_none() {
