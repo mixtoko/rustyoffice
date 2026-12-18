@@ -117,7 +117,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 <summary>Todo lo que hace hoy RustyCalc</summary>
 
 - 317 funciones con recálculo.
-- Sigue una configuración regional (en-US, en-GB, es-ES): nombres de función, separador de argumentos, decimales, fechas, moneda y valores lógicos se escriben y se ven con sus convenciones, con la ayuda de las funciones en inglés o en español al autocompletar. Los archivos no cambian: una fórmula escrita en inglés se abre en español y al revés. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
+- Sigue una configuración regional (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): nombres de función como los muestra LibreOffice en ese idioma (SOMME, SUMME, SOMMA, SOMA, SUMA…), separador de argumentos, decimales y millares, fechas, nombres de meses y días, moneda, valores lógicos y nombres de error se escriben y se ven con sus convenciones; los nombres en inglés se aceptan siempre. La ayuda de las funciones al autocompletar y en el Asistente está en español o en inglés (en inglés para los demás idiomas). Los archivos no cambian: `=SOMME(A1;A2)` escrita en francés se guarda como `SUM(A1,A2)` y se abre como `=SUMME(A1;A2)` en alemán. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
 - Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
@@ -196,8 +196,8 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
 - **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, texto y CSV.
 - **Teclado y accesibilidad:** F10 y Alt+letra abren los menús, las flechas pasan de uno a otro, la opción elegida con el teclado se recuadra, y hay temas de alto contraste (claro y oscuro).
-- **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto.
-- **Temas claro y oscuro**, e **interfaz en español o en inglés:** sigue el idioma del sistema (español si es español, inglés si no). Para elegir, `RUSTYOFFICE_LANG=es` o `en`, o añade `idioma_interfaz=es` o `en` a `~/.config/rustyoffice/ajustes` (el archivo de preferencias). El texto de los documentos nunca se traduce.
+- **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto, idioma de la interfaz y configuración regional de las hojas.
+- **Temas claro y oscuro**, e **interfaz en español, inglés, francés, alemán, italiano, portugués (Portugal y Brasil) y catalán** (también para el valenciano), con la terminología de LibreOffice en cada uno: sigue los idiomas del sistema por orden (LANGUAGE y LANG en Linux, el idioma de pantalla de Windows, la lista de idiomas de macOS) e inglés para cualquier otro. Se elige en Herramientas > Preferencias > Idioma de la interfaz, o con `RUSTYOFFICE_LANG=fr` (`es`, `en`, `fr`, `de`, `it`, `pt`, `pt-BR`, `ca`). El texto de los documentos nunca se traduce.
 
 | Tema oscuro | |
 |---|---|
@@ -256,13 +256,13 @@ En Windows y macOS, `cargo build --release -p app` deja el programa en `target/r
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
 - Las macros se conservan al guardar, pero nunca se ejecutan. Los `.doc`, `.xls` y `.ppt` antiguos con contraseña aún no se abren, y la «contraseña para modificar» no se respeta.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
-- RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US.
+- La ayuda y los nombres de los argumentos de las funciones de RustyCalc solo existen en español e inglés; los demás idiomas ven la ayuda en inglés. No se agrupan los millares a la india (lakhs).
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 
 El [documento de diseño](docs/superpowers/specs/2026-12-18-suite-design.md) cuenta hacia dónde va la suite.
 
 ## Contribuir
-Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/en.tsv`.
+Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/<idioma>.tsv` (`tools/i18n_extract.py` dice qué le falta a cada idioma).
 
 - `cargo test --workspace`
 - `rustyoffice --screenshot ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--script`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana.

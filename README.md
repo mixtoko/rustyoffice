@@ -115,7 +115,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 <summary>Everything RustyCalc does today</summary>
 
 - 317 functions with recalculation.
-- Follows a locale (en-US, en-GB, es-ES): function names, argument separator, decimals, dates, currency and booleans are typed and shown in its conventions, with English or Spanish function help in autocompletion. Files do not change with it: a formula typed in English opens in Spanish and vice versa. Tools > Preferences > Locale chooses it; by default it follows the interface language and the system.
+- Follows a locale (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): function names as LibreOffice shows them in that language (SOMME, SUMME, SOMMA, SOMA, SUMA…), argument separator, decimals and thousands, dates, month and day names, currency, booleans and error names are typed and shown in its conventions; the English names are always accepted too. Function help in autocompletion and the Function Wizard is in Spanish or English (English for the other languages). Files do not change with it: `=SOMME(A1;A2)` typed in French is saved as `SUM(A1,A2)` and opens as `=SUMME(A1;A2)` in German. Tools > Preferences > Locale chooses it; by default it follows the interface language and the system.
 - Pivot tables, subtotals and new sheets get labels in the locale's language ("Sum of", "Grand Total", "Sheet1"); CSV uses its separator and decimal point.
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Conditional formatting with colour scales, icon sets and data bars, and sparklines.
@@ -194,8 +194,8 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
 - **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
 - **Keyboard and accessibility:** F10 and Alt+letter open the menus, arrows move between them, the keyboard choice is outlined, and there are high contrast themes (light and dark).
-- **Preferences:** your name, recovery interval, theme, spell checker language, units, default font.
-- **Light and dark themes**, and an **interface in English or Spanish:** it follows the system language (Spanish if it is Spanish, English otherwise). To choose, set `RUSTYOFFICE_LANG=en` or `es`, or add `idioma_interfaz=en` or `es` to `~/.config/rustyoffice/ajustes` (the preferences file). Document text is never translated.
+- **Preferences:** your name, recovery interval, theme, spell checker language, units, default font, interface language and spreadsheet locale.
+- **Light and dark themes**, and an **interface in English, Spanish, French, German, Italian, Portuguese (Portugal and Brazil) and Catalan** (also for Valencian), with LibreOffice's terminology in each: it follows the system languages in order (LANGUAGE and LANG on Linux, the Windows display language, the macOS language list), English for any other. Tools > Preferences > Interface language chooses it, as does `RUSTYOFFICE_LANG=fr` (`es`, `en`, `fr`, `de`, `it`, `pt`, `pt-BR`, `ca`). Document text is never translated.
 
 | Dark theme | |
 |---|---|
@@ -254,13 +254,13 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
 - Macros are kept when saving, but never run. Old `.doc`, `.xls` and `.ppt` files protected with a password do not open yet, and the "password to modify" is not enforced.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
-- RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US.
+- RustyCalc's function help and argument names exist only in Spanish and English; other languages show the English help. Indian thousands grouping (lakhs) is not supported.
 - Windows and macOS builds are new and less tested than Linux.
 
 The [design document](docs/superpowers/specs/2026-12-18-suite-design.md) (written while the apps still had their Spanish working names) describes where the suite is going.
 
 ## Contributing
-Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/en.tsv`.
+Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/<lang>.tsv` (`tools/i18n_extract.py` lists what each language lacks).
 
 - `cargo test --workspace`
 - `rustyoffice --screenshot FILE out.png` draws the window into an image without opening it, and can simulate clicks and keys (`--script`); `rustyoffice --pdf FILE out.pdf` exports without a window.
