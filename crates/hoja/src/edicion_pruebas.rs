@@ -434,3 +434,61 @@ fn matriz_dinamica_conserva_su_marca() {
     let x = String::from_utf8(Paquete::de_bytes(e.bytes(&l).unwrap()).unwrap().parte(&h).unwrap()).unwrap();
     assert!(x.contains("cm=\"1\"") && x.contains("t=\"array\" ref=\"C1:C2\""), "{x}");
 }
+#[test]
+fn busquedas_con_indices_al_dia() {
+    let (mut l, mut e) = vacio();
+    pon(&mut e, &mut l, &[("A1", "3"), ("A2", "pera"), ("A3", "=A1*3"), ("A4", "Pera"), ("A5", "7")]);
+    pon(&mut e, &mut l, &[("B1", "=COINCIDIR(9;A1:A5;0)"), ("B2", "=CONTAR.SI(A1:A5;\"pera\")"), ("B3", "=SUMAR.SI(A1:A5;9;A1:A5)"), ("B4", "=BUSCARV(7;A1:A5;1;FALSO)"), ("B5", "=COINCIDIR(5;A1:A5)")]);
+    let v = |l: &Libro| ["B1", "B2", "B3", "B4", "B5"].map(|c| ve(l, 0, c));
+    assert_eq!(v(&l), ["3", "2", "9", "7", "1"]);
+    // Cambia una celda que es a la vez dato y fórmula de la tabla: todo se recalcula con ella.
+    pon(&mut e, &mut l, &[("A1", "4")]);
+    assert_eq!(v(&l), ["#N/D", "2", "0", "7", "1"]);
+    pon(&mut e, &mut l, &[("A2", "12")]);
+    assert_eq!(v(&l), ["#N/D", "1", "0", "7", "1"]);
+    e.deshacer(&mut l, false);
+    e.deshacer(&mut l, false);
+    assert_eq!(v(&l), ["3", "2", "9", "7", "1"]);
+}
+#[test]
+fn formulas_matriciales_al_dia() {
+    let mut p = crate::nuevo::plantilla("Hoja1");
+    let n = p.nombres().find(|n| n.contains("worksheets/")).unwrap().to_string();
+    let x = String::from_utf8(p.parte(&n).unwrap()).unwrap();
+    let datos = "<sheetData>\
+        <row r='1'><c r='A1'><v>3</v></c><c r='B1'><f t='array' ref='B1:B3'>A1:A3*2</f><v>6</v></c><c r='C1'><f t='array' ref='C1'>SUM(A1:A3*A1:A3)</f><v>14</v></c>\
+        <c r='D1' cm='1'><f t='array' ref='D1:D3'>_xlfn._xlws.SORT(A1:A3)</f><v>1</v></c></row>\
+        <row r='2'><c r='A2'><v>1</v></c><c r='B2'><v>2</v></c><c r='D2'><v>2</v></c></row>\
+        <row r='3'><c r='A3'><v>2</v></c><c r='B3'><v>4</v></c><c r='D3'><v>3</v></c><c r='E3'><f>SUM(B1:B3)</f><v>12</v></c></row></sheetData>";
+    let x = x.replacen("<sheetData/>", datos, 1);
+    p.poner(&n, x.into_bytes());
+    let (mut l, mut e) = abrir(&p.escribir().unwrap());
+    let v = |l: &Libro| ["B1", "B2", "B3", "C1", "D1", "D2", "D3", "E3"].map(|c| ve(l, 0, c)).join(" ");
+    assert_eq!(v(&l), "6 2 4 14 1 2 3 12");
+    pon(&mut e, &mut l, &[("A2", "10")]);
+    assert_eq!(v(&l), "6 20 4 113 2 3 10 30");
+    assert!(e.escribir(&mut l, 0, vec![(2, 1, "1".into())]).is_err());
+    e.deshacer(&mut l, false);
+    assert_eq!(v(&l), "6 2 4 14 1 2 3 12");
+}
+
+#[test]
+fn primera_edicion_con_grafo_preparado() {
+    let (mut l, mut e) = vacio();
+    let n = 6_000u32;
+    let v: Vec<(u32, u32, String)> = (0..n).flat_map(|i| [(i, 0, format!("{i}")), (i, 1, format!("=A{}*2", i + 1))]).collect();
+    e.escribir(&mut l, 0, v).unwrap();
+    let b = e.bytes(&l).unwrap();
+    let (mut l, mut e) = abrir(&b);
+    e.recibir_grafo(crate::recalculo::preparar(&l));
+    pon(&mut e, &mut l, &[("A10", "100")]);
+    assert_eq!((ve(&l, 0, "B10"), ve(&l, 0, "B11")), ("200".into(), "20".into()));
+    // A graph made from a workbook that changed since is not used.
+    let (mut l, mut e) = abrir(&b);
+    let pendiente = crate::recalculo::preparar(&l);
+    pon(&mut e, &mut l, &[("A1", "7")]);
+    e.recibir_grafo(pendiente);
+    pon(&mut e, &mut l, &[("A2", "8"), ("B3", "=A1+A2")]);
+    pon(&mut e, &mut l, &[("A1", "1")]);
+    assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "B2"), ve(&l, 0, "B3")), ("2".into(), "16".into(), "9".into()));
+}

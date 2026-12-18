@@ -1,13 +1,38 @@
 //! Estado de la aplicación y su interfaz, sin depender de la ventana.
 mod archivo;
+mod ayuda;
 mod barra;
+mod comun;
+mod galeria;
+mod preferencias;
+mod recuperar;
+mod compaginar;
+mod dialogo;
+mod esquema;
+mod imprenta;
+mod imprimir;
+mod datos;
+mod dinamica;
+mod agrupar;
+mod importar;
+mod objetivo;
 mod filtro;
+mod folio;
+mod formulas;
 mod zona;
+mod ecuacion;
 mod hoja;
+mod consola;
 mod laminas;
+mod autocorreccion;
+mod maqueta;
+mod ortografia;
 mod papel;
+mod proyector;
 pub(crate) mod suite;
 mod word;
+mod correspondencia;
+pub(crate) use correspondencia::dialogo as dialogo_combinar;
 use crate::campo::Campo;
 use crate::vista_hoja::VistaHoja;
 use crate::vista_word::VistaWord;
@@ -41,10 +66,19 @@ pub enum Evento {
     Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
     Arrastrando(bool),
+    Combinar(correspondencia::Mensaje),
+    /// Printers, print preview and print jobs.
+    Imprenta(imprimir::Aviso),
     /// Qué recientes siguen en su sitio, para el lanzador.
     Existen(Vec<bool>),
     /// Testigo de xdg-activation de quien pidió abrir algo aquí.
     Activar(String),
+    /// Diccionario cargado o sugerencias listas.
+    Ortografia,
+    /// Time for the recovery copy (or autosave).
+    Recuperar,
+    /// Whole layout of a document made in another thread.
+    Maqueta(u64),
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -60,6 +94,8 @@ pub enum Orden2 {
     Imagen(u64),
     /// Entrar o salir de la pantalla completa.
     Completa(bool),
+    /// Mail merge dialog.
+    Combinar(correspondencia::Pide),
     Salir,
     /// Pedir un testigo de activación para la ventana que se va a abrir.
     Testigo,
@@ -83,6 +119,8 @@ pub enum Tecla {
     F3,
     F4,
     F5,
+    F7,
+    F11,
     Letra(char),
 }
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -109,6 +147,7 @@ pub enum Vista {
     Ajena(String),
     Hoja(Box<VistaHoja>),
     Word(Box<VistaWord>),
+    Laminas(Box<proyector::VistaLaminas>),
 }
 pub struct Pestana {
     id: u64,
@@ -251,27 +290,56 @@ enum Accion {
     MenuTabla,
     MenuPagina,
     Pagina(ooxml::papel::Pagina),
+    /// In the print or export dialog.
+    Impresion(imprimir::Pulsa),
     Tabla(u8, u8),
     /// Filas o columnas; insertar detrás o quitar.
     CeldasTabla(bool, bool),
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    /// Equation panel: open it, close it (accepting or not), palette button.
+    Ecuacion,
+    CerrarEcuacion(bool),
+    TrozoEcuacion(u8),
+    Correspondencia(correspondencia::Oc),
+    /// Lo que añade Folio: revisar, comentarios, notas, índice, enlaces…
+    Folio(folio::Mas),
+    Proyector(proyector::Op),
+    /// Controles de los diálogos.
+    Dialogo(dialogo::Act),
     // Componentes.
     NuevoPropio,
     /// Desde el botón de la ventana vacía, o desde el menú.
     MenuRecientes(bool),
     Reciente(u8),
+    Orto(ortografia::Oo),
+    /// Preferences, recovery and templates.
+    Comun(comun::Op),
+    Maq(maqueta::Am),
+    Ayuda(ayuda::Ay),
+    /// Menú Datos de Ábaco y sus paneles.
+    Datos(datos::Acc),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
     Zona,
+    Ecuacion,
     Celda,
     Formula,
     Busca,
     Reemplazo,
     NombreHoja,
     Filtro,
+    Comun,
+    Combinar,
+    /// Fields of the print dialog.
+    Impresion(u8),
+    Datos(u8),
+    /// Campo de un diálogo de Folio.
+    Folio(u8),
+    Notas,
+    Dialogo(u8),
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -286,6 +354,9 @@ enum Arrastre {
     /// Se señala un rango para una fórmula.
     Punta,
     Campo(Cual),
+    /// Moving or resizing an object of a document.
+    Maq,
+    Proyector,
 }
 
 pub struct App {
@@ -301,6 +372,8 @@ pub struct App {
     raton: (f32, f32),
     arrastre: Arrastre,
     pulsado: (f32, f32),
+    /// Con Ctrl: en las hojas, solo así se abre un enlace.
+    pulsado_ctrl: bool,
     busca: Option<Campo>,
     /// Texto de sustitución, si se está reemplazando.
     reemplazo: Option<Campo>,
@@ -311,6 +384,10 @@ pub struct App {
     menu: Option<barra::Menu>,
     filtro: Option<filtro::Panel>,
     zona_papel: Option<zona::PanelZona>,
+    ecuacion: Option<ecuacion::PanelEcuacion>,
+    combinar: Option<Box<correspondencia::Panel>>,
+    dialogo: Option<dialogo::Dialogo>,
+    datos: datos::Datos,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -330,6 +407,7 @@ pub struct App {
     ver_avisos: bool,
     soltando: bool,
     pase: Option<laminas::Pase>,
+    imp: imprimir::Estado,
     ver_notas: bool,
     /// El diálogo de guardar que está abierto es para un PDF.
     pide_pdf: bool,
@@ -337,7 +415,14 @@ pub struct App {
     resumen: Option<((u64, usize, ::hoja::Rango), Option<String>)>,
     /// Escala a la que está preparada la interfaz.
     e: f32,
+    folio: folio::Folio,
     pub suite: suite::Suite,
+    /// Donate banner of this session, and the donate link (`None`: no donate entries).
+    aviso: bool,
+    donar: Option<&'static str>,
+    orto: ortografia::Ortografia,
+    comun: comun::Comun,
+    maq: maqueta::Maqueta,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -365,6 +450,13 @@ pub fn clase(p: &Path) -> Clase {
         "csv" | "tsv" => return Clase::Csv,
         _ => {}
     }
+    if let Some(t) = crate::formatos::tipo(p) {
+        return match t {
+            odf::Tipo::Texto => Clase::Word,
+            odf::Tipo::Hoja => Clase::Hoja,
+            odf::Tipo::Presentacion | odf::Tipo::Dibujo => Clase::Diapositivas,
+        };
+    }
     // Con otra extensión manda el contenido: hay .xls y .doc que por dentro son modernos.
     if let Ok(q) = ooxml::Paquete::abrir(p) {
         if q.existe("xl/workbook.xml") {
@@ -378,7 +470,7 @@ pub fn clase(p: &Path) -> Clase {
         }
     }
     match ext.as_str() {
-        "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "ppt" | "pps"
+        "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg" | "fodg" | "ppt" | "pps"
         | "rtf" | "fodt" | "fods" | "fodp" => Clase::Ajena,
         _ => Clase::Desconocida,
     }
@@ -388,24 +480,26 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
     let m = std::fs::metadata(ruta).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => "El archivo no existe.".to_string(),
         std::io::ErrorKind::PermissionDenied => "No tienes permiso para leer este archivo.".to_string(),
-        _ => format!("No se puede leer el archivo: {e}"),
+        _ => trf!("No se puede leer el archivo: {}", e),
     })?;
     if !m.is_file() {
         return Err("No es un archivo.".into());
     }
     let e = |e: ooxml::Error| e.to_string();
     let poner_fuentes = |avisos: &mut Vec<String>, f: &Fuentes| {
-        avisos.extend(f.sustituidas.iter().map(|(a, b)| format!("la fuente {a} no está instalada: se usa {b}")));
+        avisos.extend(f.sustituidas.iter().map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
     };
     match clase(ruta) {
         Clase::Hoja => {
-            let l = Libro::abrir(ruta, &mut |l| {
+            let (mut q, conv) = crate::formatos::paquete(ruta)?;
+            let l = Libro::de_paquete(&mut q, &mut |l| {
                 if !cerrada.load(Relaxed) {
                     emisor(Evento::Libro(id, l.clone()))
                 }
             })
             .map_err(e)?;
-            let mut avisos = l.avisos.clone();
+            let mut avisos = conv;
+            avisos.extend(l.avisos.iter().cloned());
             for h in &l.hojas {
                 avisos.extend(h.avisos.iter().map(|a| format!("{}: {a}", h.nombre)));
             }
@@ -424,21 +518,26 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
             Ok(Some(avisos))
         }
         Clase::Word => {
-            let d = documento::Documento::abrir(ruta).map_err(e)?;
+            let (mut q, conv) = crate::formatos::paquete(ruta)?;
+            let d = documento::Documento::de_paquete(&mut q).map_err(e)?;
             let mut f = Fuentes::default();
             let p = maquetacion::maquetar_con(&d, &mut f, &mut |p| emisor(Evento::Word(id, p)));
-            let mut avisos = d.avisos.clone();
+            let mut avisos = conv;
+            avisos.extend(d.avisos.iter().cloned());
             poner_fuentes(&mut avisos, &f);
             emisor(Evento::Word(id, p));
             Ok(Some(avisos))
         }
         Clase::Diapositivas => {
             let mut f = Fuentes::default();
-            let mut p = presentacion::abrir(ruta, &mut f, &mut |p| emisor(Evento::Word(id, p))).map_err(e)?;
+            let (mut q, conv) = crate::formatos::paquete(ruta)?;
+            let primera = |p: Vec<Pagina>| presentacion::Presentacion { ocultas: vec![false; p.len()], notas: vec![String::new(); p.len()], transiciones: vec![Default::default(); p.len()], paginas: p, avisos: vec![] };
+            let mut p = presentacion::leer(&mut q, &mut f, &mut |p| emisor(Evento::Laminas(id, primera(p)))).map_err(e)?;
             if p.paginas.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
             }
-            let mut avisos = std::mem::take(&mut p.avisos);
+            let mut avisos = conv;
+            avisos.append(&mut p.avisos);
             poner_fuentes(&mut avisos, &f);
             emisor(Evento::Laminas(id, p));
             Ok(Some(avisos))
@@ -450,6 +549,7 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
 
 impl App {
     pub fn nueva(emisor: Emisor, oscuro: bool) -> App {
+        let orto = ortografia::Ortografia::nueva(emisor.clone());
         App {
             pestanas: vec![],
             actual: 0,
@@ -463,6 +563,7 @@ impl App {
             raton: (-1., -1.),
             arrastre: Arrastre::No,
             pulsado: (0., 0.),
+            pulsado_ctrl: false,
             busca: None,
             reemplazo: None,
             foco: None,
@@ -471,6 +572,10 @@ impl App {
             menu: None,
             filtro: None,
             zona_papel: None,
+            ecuacion: None,
+            combinar: None,
+            dialogo: None,
+            datos: Default::default(),
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -485,12 +590,19 @@ impl App {
             ver_avisos: false,
             soltando: false,
             pase: None,
+            imp: Default::default(),
             ver_notas: false,
             pide_pdf: false,
             primera_hoja: 0,
             resumen: None,
             e: 1.,
+            folio: folio::Folio::default(),
             suite: Default::default(),
+            aviso: crate::apoyo::aviso_al_empezar(),
+            donar: crate::apoyo::enlace(crate::apoyo::DONAR),
+            orto,
+            comun: Default::default(),
+            maq: Default::default(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -501,16 +613,19 @@ impl App {
         self.pestanas.get(self.actual).map_or(n.into(), |p| format!("{}{} — {n}", if p.cambiado() { "• " } else { "" }, p.titulo))
     }
     pub fn leyendo(&self) -> bool {
-        self.buscando.is_some() || self.pestanas.iter().any(|p| p.leyendo || p.conversion.is_some())
+        self.buscando.is_some() || self.combinando() || self.pestanas.iter().any(|p| p.leyendo || p.conversion.is_some())
     }
     /// Falta algo por dibujar: hay que volver a pintar en cuanto se pueda.
     pub fn incompleto(&self) -> bool {
-        matches!(self.vista(), Some(Vista::Hoja(v)) if v.incompleto)
+        matches!(self.vista(), Some(Vista::Hoja(v)) if v.incompleto) || self.animando()
     }
 
     pub fn abrir(&mut self, ruta: PathBuf) {
-        if self.desviar(&ruta) {
+        if self.desviar(&ruta) || self.abrir_csv(&ruta) {
             return;
+        }
+        if crate::plantillas::es_plantilla(&ruta) {
+            return self.desde_plantilla(&ruta);
         }
         let ruta = std::path::absolute(&ruta).unwrap_or(ruta);
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
@@ -584,11 +699,10 @@ impl App {
                 Ok(Ok(Some(a))) => Evento::Listo(id, a),
                 Ok(Ok(None)) => Evento::Fallo(id, String::new()),
                 Ok(Err(e)) => Evento::Fallo(id, e),
-                Err(_) => Evento::Fallo(id, "El archivo tiene algo que Oficina no sabe leer.".into()),
+                Err(_) => Evento::Fallo(id, "El archivo tiene algo que RustyOffice no sabe leer.".into()),
             });
             // Devuelve al sistema la memoria usada solo durante la lectura.
-            // SAFETY: función de glibc sin condiciones previas.
-            unsafe { libc::malloc_trim(0) };
+            crate::plataforma::soltar_memoria();
         };
         let creado = std::thread::Builder::new().stack_size(64 << 20).spawn(hilo);
         if creado.is_err() {
@@ -614,6 +728,7 @@ impl App {
             return;
         }
         let p = self.pestanas.remove(i);
+        self.olvidar_copia(p.id);
         p.cerrada.store(true, Relaxed);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
@@ -621,8 +736,7 @@ impl App {
         drop(p);
         self.pintor.vaciar_imagenes();
         self.resumen = None;
-        // SAFETY: función de glibc sin condiciones previas.
-        unsafe { libc::malloc_trim(0) };
+        crate::plataforma::soltar_memoria();
         self.nombre_hoja = None;
         self.actual = if i < self.actual { self.actual - 1 } else { self.actual };
         self.elegir(self.actual);
@@ -651,6 +765,7 @@ impl App {
                 self.pestanas[i].recargando = false;
                 match &mut self.pestanas[i].vista {
                     Vista::Word(v) => v.actualizar(p),
+                    Vista::Laminas(_) => {}
                     v => *v = Vista::Word(Box::new(VistaWord::nueva(p))),
                 }
             }
@@ -663,6 +778,10 @@ impl App {
                 let mut vistos = std::collections::HashSet::new();
                 self.pestanas[i].avisos = a.into_iter().filter(|x| vistos.insert(x.clone())).collect();
                 self.pestanas[i].leyendo = false;
+                let p = &mut self.pestanas[i];
+                if let (Vista::Hoja(v), None) = (&mut p.vista, &p.editor) {
+                    v.preparar_grafo = true;
+                }
                 crate::recientes::apuntar(&self.pestanas[i].ruta);
                 if self.busca.is_some() && i == self.actual {
                     self.rebuscar();
@@ -681,7 +800,13 @@ impl App {
                 if e.is_empty() {
                     crate::recientes::apuntar(&p.ruta);
                 }
-                p.vista = if e.is_empty() { Vista::Ajena("Oficina todavía no tiene vista propia para este formato.".into()) } else { Vista::Error(e) };
+                p.vista = if e.is_empty() {
+                    Vista::Ajena("RustyOffice todavía no tiene vista propia para este formato.".into())
+                } else if let Some(m) = crate::formatos::ajena(&e) {
+                    Vista::Ajena(m)
+                } else {
+                    Vista::Error(e)
+                };
             }
             Evento::Convertido(id, r) => {
                 let Some(i) = de(&mut self.pestanas, id) else { return None };
@@ -692,7 +817,7 @@ impl App {
                         Ok(()) => Some("Abierto en el visor de PDF".into()),
                         Err(e) => Some(e),
                     },
-                    Err(e) => Some(format!("Ver con LibreOffice: {e}")),
+                    Err(e) => Some(trf!("Ver con LibreOffice: {}", e)),
                 };
             }
             Evento::Pdf(id, r, imprime) => self.pdf_hecho(id, r, imprime),
@@ -706,6 +831,7 @@ impl App {
                     }
                 }
             }
+            Evento::Imagen(id, r) if self.pestanas.iter().any(|p| p.id == id && matches!(p.vista, Vista::Laminas(_))) => self.imagen_laminas(id, r),
             Evento::Imagen(id, r) => self.poner_imagen(id, r),
             Evento::Hallado(n, r) => {
                 if n == self.num_busca && self.buscando.take().is_some() {
@@ -716,15 +842,21 @@ impl App {
             }
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
+            Evento::Combinar(m) => return self.evento_combinar(m),
+            Evento::Imprenta(a) => self.aviso_imprimir(a),
             Evento::Existen(_) | Evento::Activar(_) => {}
+            Evento::Ortografia => self.ortografia_lista(),
+            Evento::Recuperar => self.recuperacion_tick(),
+            Evento::Maqueta(id) => self.maqueta_lista(id),
         }
         None
     }
 
-    // ---------- Dibujo ----------
+    // ---------- Drawing ----------
 
     pub fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         self.e = e;
+        self.enganchar_ortografia();
         let t = self.tema();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.zonas.clear();
@@ -738,21 +870,26 @@ impl App {
         }
         let mut y = ALTO_PEST + ALTO_BARRA;
         let es_hoja = matches!(self.vista(), Some(Vista::Hoja(_)));
-        let con_formato = es_hoja || matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none());
+        let laminas = matches!(self.vista(), Some(Vista::Laminas(_)));
+        let con_formato = es_hoja || laminas || matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none());
         if con_formato {
             y += barra::ALTO_FORMATO;
         }
         if es_hoja {
             y += ALTO_FORMULA;
         }
+        y += self.alto_aviso(aw);
         let pie = if self.pestanas.is_empty() { 0. } else { ALTO_PIE };
-        self.contenido = [0., y, (aw - ANCHO_DESP).max(1.), (ah - y - pie - ANCHO_DESP).max(1.)];
+        let lado = self.ancho_correspondencia(aw);
+        self.contenido = [0., y, (aw - ANCHO_DESP - lado).max(1.), (ah - y - pie - ANCHO_DESP).max(1.)];
+        self.reservar_maq();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.mesa);
         let area = self.contenido;
         // Un fallo al dibujar solo afecta a su pestaña.
         let r = catch_unwind(AssertUnwindSafe(|| match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.pintar(&mut l, &mut self.pintor, &mut self.fuentes, area, e, t),
             Some(Vista::Word(v)) => v.pintar(&mut l, &mut self.pintor, area, e, t),
+            Some(Vista::Laminas(v)) => v.pintar(&mut l, &mut self.pintor, &mut self.fuentes, area, e, t),
             _ => {}
         }));
         if r.is_err() {
@@ -762,20 +899,30 @@ impl App {
         }
         let mut o = vec![];
         self.botones_filtro();
+        self.botones_esquema();
         self.sobre_hoja(&mut o, t);
+        self.sobre_laminas(&mut o, t);
         self.centro(&mut o, t);
         self.pintar_notas(&mut o, t);
+        self.pintar_globos(&mut o, t);
+        self.pintar_zona_folio(&mut o, t);
         self.barras(&mut o, t);
         self.arriba(&mut o, aw, t);
-        if con_formato {
+        if laminas && self.es_dibujo_actual() {
+            self.barra_dibujo(&mut o, aw, t);
+        } else if laminas {
+            self.barra_laminas(&mut o, aw, t);
+        } else if con_formato {
             self.formato(&mut o, aw, t);
         }
         if es_hoja {
             self.formula(&mut o, aw, t);
         }
+        self.pintar_aviso(&mut o, aw, t);
         if pie > 0. {
             self.pie(&mut o, aw, ah, t);
         }
+        self.pintar_combinar(&mut o, aw, ah, t);
         if self.busca.is_some() {
             self.cuadro_busqueda(&mut o, aw, y, t);
         }
@@ -784,21 +931,32 @@ impl App {
         }
         if let Some(d) = self.destino.clone() {
             // A la vista antes de pulsar: el texto de un enlace puede decir otra cosa.
-            let w = (self.ancho(&d, TAM, false) + 20.).min(aw - 20.).max(20.);
+            let w = (self.ancho_crudo(&d, TAM, false) + 20.).min(aw - 20.).max(20.);
             let c = [0., ah - pie - ANCHO_DESP - 26., w, 26.];
             o.push(Orden::Rect { x: c[0], y: c[1], w, h: c[3], color: t.barra });
             o.extend(dibujo::marco(c[0], c[1], w, c[3], 1., t.linea));
-            self.recortado(&mut o, &d, 10., c[1] + 13., w - 20., TAM, t.texto);
+            self.recortado_crudo(&mut o, &d, 10., c[1] + 13., w - 20., TAM, t.texto);
         }
         if self.soltando {
             o.push(Orden::Velo { x: 0., y, w: aw, h: ah - y, color: t.acento, alfa: 0.25 });
             o.extend(dibujo::marco(0., y, aw, ah - y, 3., t.acento));
             self.rotulo(&mut o, "Suelta para abrir", aw / 2., y + (ah - y) / 2., 20., t.texto, true);
         }
+        self.pintar_comentarios_fijos(&mut o, t);
+        self.pintar_validacion(&mut o, aw, ah, t);
         self.pintar_comentario(&mut o, aw, ah, t);
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
+        self.pintar_ecuacion(&mut o, aw, ah, t);
+        self.pintar_dialogo_folio(&mut o, aw, ah, t);
+        self.pintar_orto(&mut o, t);
+        self.pintar_completado(&mut o, t);
+        self.pintar_maq(&mut o, aw, ah, t);
+        self.pintar_dialogo(&mut o, aw, ah, t);
+        self.pintar_comun(&mut o, aw, ah, t);
+        self.pintar_imprimir(&mut o, aw, ah, t);
+        self.pintar_datos(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -806,12 +964,25 @@ impl App {
     fn vista(&self) -> Option<&Vista> {
         self.pestanas.get(self.actual).map(|p| &p.vista)
     }
+    /// Width of an interface string, translated like [`App::rotulo`] draws it.
     fn ancho(&mut self, s: &str, tam: f32, negrita: bool) -> f32 {
+        self.ancho_crudo(crate::idioma::tr(s), tam, negrita)
+    }
+    /// Width of document text or user input: never translated.
+    fn ancho_crudo(&mut self, s: &str, tam: f32, negrita: bool) -> f32 {
         let c = self.fuentes.buscar("Carlito", negrita, false);
         self.fuentes.ancho(&c, s) * tam
     }
+    /// Interface string, in the interface language.
     #[allow(clippy::too_many_arguments)]
     fn rotulo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, tam: f32, color: u32, centro: bool) -> f32 {
+        self.rotulo_crudo(o, crate::idioma::tr(s), x, y, tam, color, centro)
+    }
+    /// Document text, names and user input, drawn as they are.
+    #[allow(clippy::too_many_arguments)]
+    fn rotulo_crudo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, tam: f32, color: u32, centro: bool) -> f32 {
+        #[cfg(test)]
+        crate::idioma::dibujado(s);
         let c = self.fuentes.buscar("Carlito", false, false);
         let forma = self.fuentes.formar(&c, s);
         let w = forma.ancho * tam;
@@ -822,9 +993,14 @@ impl App {
     /// Texto recortado con puntos suspensivos. `y` es el centro.
     #[allow(clippy::too_many_arguments)]
     fn recortado(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, tam: f32, color: u32) {
+        self.recortado_crudo(o, crate::idioma::tr(s), x, y, w, tam, color);
+    }
+    /// [`App::recortado`] for document text: never translated.
+    #[allow(clippy::too_many_arguments)]
+    fn recortado_crudo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, tam: f32, color: u32) {
         let s: String = s.chars().take(600).map(|c| if c.is_control() { ' ' } else { c }).collect();
-        if self.ancho(&s, tam, false) <= w {
-            self.rotulo(o, &s, x, y, tam, color, false);
+        if self.ancho_crudo(&s, tam, false) <= w {
+            self.rotulo_crudo(o, &s, x, y, tam, color, false);
             return;
         }
         let c = self.fuentes.buscar("Carlito", false, false);
@@ -834,16 +1010,17 @@ impl App {
             b -= 1;
         }
         let s = format!("{}…", s[..b].trim_end());
-        self.rotulo(o, &s, x, y, tam, color, false);
+        self.rotulo_crudo(o, &s, x, y, tam, color, false);
     }
     #[allow(clippy::too_many_arguments)]
     fn boton(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, h: f32, a: Accion, t: &Tema) -> f32 {
-        let w = self.ancho(s, TAM, false) + 20.;
+        let s = crate::idioma::tr(s);
+        let w = self.ancho_crudo(s, TAM, false) + 20.;
         let c = [x, y, w, h];
         if dentro(c, self.raton.0, self.raton.1) {
             o.push(Orden::Rect { x, y, w, h, color: t.encima });
         }
-        self.rotulo(o, s, x + 10., y + h / 2., TAM, t.texto, false);
+        self.rotulo_crudo(o, s, x + 10., y + h / 2., TAM, t.texto, false);
         self.zonas.push((c, a));
         w
     }
@@ -872,7 +1049,7 @@ impl App {
             let p = &self.pestanas[i];
             let s = format!("{}{}", if p.cambiado() { "• " } else { "" }, p.titulo);
             let cierre = w > 70.;
-            self.recortado(o, &s, x + 10., 4. + c[3] / 2., w - if cierre { 40. } else { 14. }, TAM, t.texto);
+            self.recortado_crudo(o, &s, x + 10., 4. + c[3] / 2., w - if cierre { 40. } else { 14. }, TAM, t.texto);
             if cierre {
                 let q = [x + w - 26., 9., 20., 20.];
                 if dentro(q, self.raton.0, self.raton.1) {
@@ -884,15 +1061,32 @@ impl App {
         }
         let y = ALTO_PEST + 4.;
         let h = ALTO_BARRA - 8.;
+        let fin = aw - self.reserva_ayuda();
         let mut x = 6.;
         x += self.boton(o, "Archivo ▾", x, y, h, Accion::MenuArchivo, t) + 2.;
         x += self.boton(o, "Abrir", x, y, h, Accion::Abrir, t) + 2.;
+        x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
-            if matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) {
+            let es_hoja = matches!(p.vista, Vista::Hoja(_));
+            let (es_lam, otra) = (matches!(p.vista, Vista::Laminas(_)), matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)));
+            let dibujo = matches!(&p.vista, Vista::Laminas(v) if v.es_dibujo());
+            if es_lam {
+                x += self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) + 2.;
+                if !dibujo {
+                    x += self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) + 2.;
+                }
+            }
+            if otra {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
+                if !laminas && !matches!(self.vista(), Some(Vista::Hoja(_))) {
+                    x += self.boton(o, "Ver ▾", x, y, h, Accion::Maq(maqueta::Am::MenuVer), t) + 2.;
+                }
+            }
+            if es_hoja {
+                x += self.boton(o, "Datos ▾", x, y, h, Accion::Dialogo(dialogo::Act::MenuDatos), t) + 2.;
             }
             if conv {
                 x += self.boton(o, "Cancelar", x, y, h, Accion::Cancelar, t) + 8.;
@@ -900,15 +1094,16 @@ impl App {
             } else {
                 x += self.boton(o, "Ver con LibreOffice", x, y, h, Accion::Libreoffice, t) + 8.;
                 if let Some(s) = nota {
-                    self.recortado(o, &s, x, y + h / 2., (aw - x - 130.).max(0.), TAM, t.tenue);
+                    self.recortado(o, &s, x, y + h / 2., (fin - x - 130.).max(0.), TAM, t.tenue);
                 }
             }
         }
         let s = if self.oscuro { "Tema claro" } else { "Tema oscuro" };
         let w = self.ancho(s, TAM, false) + 20.;
-        if aw - w - 6. > x {
-            self.boton(o, s, aw - w - 6., y, h, Accion::Tema, t);
+        if fin - w - 6. > x {
+            self.boton(o, s, fin - w - 6., y, h, Accion::Tema, t);
         }
+        self.botones_ayuda(o, fin, x, y, h, t);
         o.push(Orden::Rect { x: 0., y: ALTO_PEST + ALTO_BARRA - 1. / self.e, w: aw, h: 1. / self.e, color: t.linea });
     }
 
@@ -931,7 +1126,7 @@ impl App {
             format!("{}{}:{}{}", ::hoja::letras(r.c0), r.f0 + 1, ::hoja::letras(r.c1), r.f1 + 1)
         };
         let s = v.libro.editable(&h, f, c);
-        self.recortado(o, &nombre, 10., y + ALTO_FORMULA / 2., 110., TAM, t.texto);
+        self.recortado_crudo(o, &nombre, 10., y + ALTO_FORMULA / 2., 110., TAM, t.texto);
         o.push(Orden::Rect { x: 126., y: y + 4., w: 1. / self.e, h: ALTO_FORMULA - 8., color: t.linea });
         let c = [136., y + 1., (aw - 146.).max(10.), ALTO_FORMULA - 3.];
         self.zonas.push(([130., y, aw - 130., ALTO_FORMULA], Accion::Campo(Cual::Formula)));
@@ -941,7 +1136,7 @@ impl App {
                 let e = self.pintar_campo(o, &k, c, &cara, TAM, t.texto, t);
                 self.escritos.push((Cual::Formula, e));
             }
-            None => self.recortado(o, &s, c[0], y + ALTO_FORMULA / 2., c[2], TAM, t.texto),
+            None => self.recortado_crudo(o, &s, c[0], y + ALTO_FORMULA / 2., c[2], TAM, t.texto),
         }
         o.push(Orden::Rect { x: 0., y: y + ALTO_FORMULA - 1. / self.e, w: aw, h: 1. / self.e, color: t.linea });
     }
@@ -1026,6 +1221,7 @@ impl App {
         let zoom = match self.vista() {
             Some(Vista::Hoja(v)) => Some(v.zoom()),
             Some(Vista::Word(v)) => Some(v.zoom),
+            Some(Vista::Laminas(v)) => Some(v.zoom()),
             _ => None,
         };
         if let Some(z) = zoom {
@@ -1042,6 +1238,10 @@ impl App {
                 }
             }
         }
+        if self.es_presentacion() && !self.es_dibujo_actual() {
+            der -= self.ancho("Notas", TAM, false) + 20.;
+            self.boton(o, "Notas", der, y + 1., ALTO_PIE - 2., Accion::Notas, t);
+        }
         let Some(p) = self.pestanas.get(self.actual) else { return };
         if p.leyendo && !matches!(p.vista, Vista::Cargando) {
             let w = self.ancho("Leyendo…", TAM, false) + 14.;
@@ -1050,7 +1250,7 @@ impl App {
         }
         let n = self.pestanas[self.actual].avisos.len();
         if n > 0 {
-            let s = if n == 1 { "Aviso: 1".to_string() } else { format!("Avisos: {n}") };
+            let s = if n == 1 { "Aviso: 1".to_string() } else { trf!("Avisos: {}", n) };
             der -= self.ancho(&s, TAM, false) + 20.;
             let c = [der, y + 1., aw, ALTO_PIE - 2.];
             o.push(Orden::Rect { x: c[0], y: c[1] + 3., w: self.ancho(&s, TAM, false) + 20., h: c[3] - 6., color: t.aviso });
@@ -1058,8 +1258,10 @@ impl App {
             debug_assert!(w > 0.);
         }
         der -= 10.;
+        let cuenta = self.recuento_folio().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.vista() {
-            Some(Vista::Word(v)) => Some(format!("{} {} de {}", if v.laminas.is_some() { "Diapositiva" } else { "Página" }, v.pagina_actual() + 1, v.paginas.len())),
+            Some(Vista::Word(v)) => Some(if v.laminas.is_some() { trf!("Diapositiva {} de {}", v.pagina_actual() + 1, v.paginas.len()) } else { trf!("Página {} de {}", v.pagina_actual() + 1, v.paginas.len()) } + &cuenta),
+            Some(Vista::Laminas(v)) => Some(if v.es_dibujo() { trf!("Página {} de {}", v.actual + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.actual + 1, v.num()) }),
             _ => None,
         };
         if let Some(s) = word {
@@ -1087,7 +1289,7 @@ impl App {
         let idx = v.idx;
         let hojas: Vec<(usize, String, Option<u32>)> =
             v.libro.hojas.iter().enumerate().filter(|h| !h.1.oculta).map(|(i, h)| (i, h.nombre.clone(), h.color_pestana)).collect();
-        let anchos: Vec<f32> = hojas.iter().map(|h| (self.ancho(&h.1, TAM, false) + 20.).min(260.)).collect();
+        let anchos: Vec<f32> = hojas.iter().map(|h| (self.ancho_crudo(&h.1, TAM, false) + 20.).min(260.)).collect();
         let cabe = |desde: usize, x: f32| {
             let mut x = x;
             (desde..anchos.len()).take_while(|i| {
@@ -1120,7 +1322,7 @@ impl App {
             }
             match self.nombre_hoja.as_ref().filter(|n| n.0 == *i).map(|n| n.1.clone()) {
                 Some(k) => {
-                    let ancho = (self.ancho(&k.texto, TAM, false) + 20.).max(90.);
+                    let ancho = (self.ancho_crudo(&k.texto, TAM, false) + 20.).max(90.);
                     o.push(Orden::Rect { x, y: caja[1], w: ancho, h: caja[3], color: t.campo });
                     o.extend(dibujo::marco(x, caja[1], ancho, caja[3] - 1., 1.5, t.acento));
                     let cara = self.fuentes.buscar("Carlito", false, false);
@@ -1131,7 +1333,7 @@ impl App {
                     x += ancho;
                 }
                 None => {
-                    self.recortado(o, n, x + 10., m, caja[2] - 18., TAM, t.texto);
+                    self.recortado_crudo(o, n, x + 10., m, caja[2] - 18., TAM, t.texto);
                     self.zonas.push((caja, Accion::Hoja(*i)));
                     x += w;
                 }
@@ -1151,11 +1353,12 @@ impl App {
         o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
         // El cuadro tapa lo que hay debajo.
         self.zonas.push(([x, y, w, h], Accion::Campo(Cual::Busca)));
+        let opciones = self.opciones_busqueda(o, x + w - 228. - 66., y + 6., t);
         let cara = self.fuentes.buscar("Carlito", false, false);
         let hay = !busca.texto.is_empty();
         for (i, (k, pista, cual)) in [(Some(busca), "Buscar", Cual::Busca), (cambia.clone(), "Reemplazar por", Cual::Reemplazo)].into_iter().enumerate() {
             let Some(k) = k else { continue };
-            let c = [x + 6., y + 6. + i as f32 * 34., (w - 230.).max(20.), 26.];
+            let c = [x + 6., y + 6. + i as f32 * 34., (w - 230. - opciones).max(20.), 26.];
             let foco = self.foco == Some(cual);
             o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
             o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
@@ -1178,9 +1381,10 @@ impl App {
         let (n, c) = match self.vista() {
             Some(Vista::Hoja(v)) => (v.hallazgos.len(), v.cual),
             Some(Vista::Word(v)) => (v.hallazgos.len(), v.cual),
+            Some(Vista::Laminas(v)) => (v.extra.hallazgos.len(), v.extra.cual),
             _ => (0, 0),
         };
-        let r = if !hay { String::new() } else if self.buscando.is_some() { "Buscando…".into() } else if n == 0 { "Sin resultados".into() } else { format!("{} de {n}", c + 1) };
+        let r = if !hay { String::new() } else if self.buscando.is_some() { "Buscando…".into() } else if n == 0 { "Sin resultados".into() } else { trf!("{} de {}", c + 1, n) };
         let bx = x + w - 224.;
         self.rotulo(o, &r, bx + 8., y + 19., 13., t.tenue, false);
         let mut bx2 = x + w - 112.;
@@ -1201,7 +1405,7 @@ impl App {
             let mut l = String::new();
             for q in p.split(' ') {
                 let con = if l.is_empty() { q.to_string() } else { format!("{l} {q}") };
-                if !l.is_empty() && self.ancho(&con, tam, false) > w {
+                if !l.is_empty() && self.ancho_crudo(&con, tam, false) > w {
                     v.push(std::mem::replace(&mut l, q.to_string()));
                 } else {
                     l = con;
@@ -1218,7 +1422,7 @@ impl App {
     fn pintar_comentario(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some((s, x, y)) = self.comentario.clone().filter(|_| self.menu.is_none() && self.filtro.is_none() && self.zona_papel.is_none() && self.pregunta.is_none() && self.arrastre == Arrastre::No) else { return };
         let v = self.lineas(&s, 300f32.min(aw - 40.), TAM, 18);
-        let w = v.iter().map(|l| self.ancho(l, TAM, false)).fold(0f32, f32::max).min(aw - 30.) + 20.;
+        let w = v.iter().map(|l| self.ancho_crudo(l, TAM, false)).fold(0f32, f32::max).min(aw - 30.) + 20.;
         let h = v.len() as f32 * 18. + 14.;
         let x = (x + 14.).min(aw - w - 4.).max(2.);
         let y = if y + 18. + h < ah { y + 18. } else { (y - h - 8.).max(2.) };
@@ -1226,14 +1430,14 @@ impl App {
         o.push(Orden::Rect { x, y, w, h, color: if self.oscuro { t.barra } else { 0xFFF8DC } });
         o.extend(dibujo::marco(x, y, w, h, 1., if self.oscuro { t.linea } else { 0xD8C77A }));
         for (i, l) in v.iter().enumerate() {
-            self.recortado(o, l, x + 10., y + 16. + i as f32 * 18., w - 14., TAM, t.texto);
+            self.recortado_crudo(o, l, x + 10., y + 16. + i as f32 * 18., w - 14., TAM, t.texto);
         }
     }
     fn lista_avisos(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(p) = self.pestanas.get(self.actual) else { return };
         let mut v: Vec<String> = p.avisos.iter().take(14).cloned().collect();
         if p.avisos.len() > 14 {
-            v.push(format!("y {} más", p.avisos.len() - 14));
+            v.push(trf!("y {} más", p.avisos.len() - 14));
         }
         let w = 560f32.min(aw - 20.);
         let h = v.len() as f32 * 22. + 16.;
@@ -1248,7 +1452,7 @@ impl App {
         self.zonas.push(([x, y, w, h], Accion::Avisos));
     }
 
-    // ---------- Entrada ----------
+    // ---------- Input ----------
 
     fn rebuscar(&mut self) {
         self.num_busca += 1;
@@ -1277,6 +1481,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.buscar(&s),
             Some(Vista::Word(v)) => v.buscar(&s),
+            Some(Vista::Laminas(_)) => self.buscar_laminas(&s),
             _ => {}
         }
     }
@@ -1292,6 +1497,7 @@ impl App {
                 None => self.cerrar_busqueda(),
             },
             Some(Vista::Word(v)) => v.rebuscar(&s),
+            Some(Vista::Laminas(_)) => self.rebuscar_laminas(&s),
             _ => {}
         }
     }
@@ -1302,6 +1508,7 @@ impl App {
             match &mut p.vista {
                 Vista::Hoja(v) => v.hallazgos.clear(),
                 Vista::Word(v) => v.hallazgos.clear(),
+                Vista::Laminas(v) => v.extra.hallazgos.clear(),
                 _ => {}
             }
         }
@@ -1310,6 +1517,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.siguiente(d),
             Some(Vista::Word(v)) => v.siguiente(d),
+            Some(Vista::Laminas(_)) => self.siguiente_laminas(d),
             _ => {}
         }
     }
@@ -1320,9 +1528,11 @@ impl App {
             d if d > 0 => PASOS.iter().copied().find(|p| *p > z + 0.01).unwrap_or(4.),
             _ => PASOS.iter().rev().copied().find(|p| *p < z - 0.01).unwrap_or(0.25),
         };
+        let raton = self.raton;
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.poner_zoom(nuevo(v.zoom())),
             Some(Vista::Word(v)) => v.poner_zoom(nuevo(v.zoom)),
+            Some(Vista::Laminas(v)) => v.poner_zoom_en(nuevo(v.zoom()), raton),
             _ => {}
         }
     }
@@ -1340,7 +1550,7 @@ impl App {
             match p.copia_temporal() {
                 Ok(r) => r,
                 Err(e) => {
-                    p.nota = Some(format!("Ver con LibreOffice: {e}"));
+                    p.nota = Some(trf!("Ver con LibreOffice: {}", e));
                     return;
                 }
             }
@@ -1358,10 +1568,19 @@ impl App {
             self.filtro = None;
         }
         match a {
+            Accion::Folio(m) => return self.hacer_folio(m),
+            Accion::Dialogo(d) => self.tocar_dialogo(d),
             Accion::Filtro => self.alternar_filtro(),
+            Accion::Correspondencia(o) => return self.orden_combinar(o),
             Accion::AbrirZona(pie) => self.abrir_zona(pie),
             Accion::ZonaNumero => self.marcar_numero(),
+            Accion::Impresion(p) => return self.pulsar_impresion(p),
             Accion::Zona(si) => self.cerrar_zona(si),
+            Accion::Ecuacion => {
+                self.abrir_ecuacion(false);
+            }
+            Accion::CerrarEcuacion(si) => self.cerrar_ecuacion(si),
+            Accion::TrozoEcuacion(i) => self.trozo_ecuacion(i),
             Accion::MenuFiltro(c) => {
                 if self.confirmar_celda(0, 0) {
                     self.abrir_filtro(c)
@@ -1371,12 +1590,13 @@ impl App {
             Accion::FiltroOrdenar(d) => self.ordenar_filtro(d),
             Accion::FiltroAceptar => self.aceptar_filtro(),
             Accion::FiltroCerrar => {}
+            Accion::Datos(d) => return self.hacer_datos(d),
             Accion::Pestana(i) => self.elegir(i),
             Accion::Cerrar(i) => self.pedir_cerrar(i),
             Accion::CerrarActual => self.pedir_cerrar(self.actual),
             Accion::Abrir => return Some(Orden2::Dialogo),
             Accion::Buscar => {
-                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) && self.confirmar_celda(0, 0) {
+                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_))) && self.confirmar_celda(0, 0) {
                     self.busca.get_or_insert_default().todo();
                     self.foco = Some(Cual::Busca);
                 }
@@ -1412,6 +1632,10 @@ impl App {
             Accion::Siguiente(d) => self.siguiente(d),
             Accion::CerrarBusqueda => self.cerrar_busqueda(),
             Accion::Barra(_) | Accion::Campo(_) => {}
+            Accion::Orto(o) => return self.orden_orto(o),
+            Accion::Comun(o) => return self.hacer_comun(o),
+            Accion::Maq(m) => return self.orden_maq(m),
+            Accion::Ayuda(a) => return self.orden_ayuda(a),
             Accion::Completar(i) => {
                 if let Some(f) = self.sugeridas().get(i as usize).cloned() {
                     self.completar(&f);
@@ -1433,7 +1657,10 @@ impl App {
             Accion::Imprimir => self.imprimir(),
             Accion::Presentar => return self.presentar(false),
             Accion::PresentarAqui => return self.presentar(true),
-            Accion::Notas => self.ver_notas = !self.ver_notas,
+            Accion::Notas => match self.laminas() {
+                Some(v) => v.sin_notas = !v.sin_notas,
+                None => self.ver_notas = !self.ver_notas,
+            },
             Accion::MenuArchivo
             | Accion::MenuEstilos
             | Accion::MenuFuentes
@@ -1468,6 +1695,8 @@ impl App {
                 }
             }
             Accion::Copiar | Accion::Cortar if matches!(self.vista(), Some(Vista::Hoja(_))) => return self.copiar_hoja(a == Accion::Cortar),
+            Accion::Proyector(o) => return self.op_proyector(o),
+            Accion::Todo if self.es_presentacion() => return self.orden_laminas(a),
             Accion::Todo => match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
                 Some(Vista::Hoja(v)) => v.todo(),
                 Some(Vista::Word(v)) => v.todo(),
@@ -1476,6 +1705,7 @@ impl App {
             _ => match self.vista() {
                 Some(Vista::Hoja(_)) => return self.orden_hoja(a),
                 Some(Vista::Word(_)) => return self.orden_word(a),
+                Some(Vista::Laminas(_)) => return self.orden_laminas(a),
                 _ => {}
             },
         }
@@ -1489,7 +1719,15 @@ impl App {
             Cual::Reemplazo => self.reemplazo.as_mut(),
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
+            Cual::Combinar => self.combinar.as_mut().map(|p| &mut p.filtro),
+            Cual::Impresion(k) => self.campo_imprimir(k),
+            Cual::Ecuacion => self.ecuacion.as_mut().map(|p| &mut p.campo),
+            Cual::Datos(i) => self.campo_datos(i),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
+            Cual::Comun => self.campo_comun(),
+            Cual::Folio(i) => self.campo_folio(i),
+            Cual::Notas => self.laminas()?.notas_campo.as_mut(),
+            Cual::Dialogo(i) => self.dialogo.as_mut().map(|d| d.campos.entry(i).or_default()),
         }
     }
     /// Pone el cursor de un campo donde está el ratón.
@@ -1508,12 +1746,16 @@ impl App {
     /// Devuelve si hay que volver a dibujar y qué cursor toca.
     pub fn mover(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         if self.pase.is_some() {
-            return (false, Cursor::Flecha);
+            return self.mover_pase_ventana(x, y);
         }
         let antes = self.zona(self.raton.0, self.raton.1);
         self.raton = (x, y);
         let ahora = self.zona(x, y);
         match self.arrastre {
+            Arrastre::Maq => {
+                self.arrastrar_maq(x, y);
+                return (true, self.cursor_maq());
+            }
             Arrastre::Seleccion => {
                 match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
                     Some(Vista::Hoja(v)) => v.arrastrar(x, y),
@@ -1549,6 +1791,7 @@ impl App {
                 return (true, if tam { Cursor::Cruz } else { Cursor::Mano });
             }
             Arrastre::Borde { filas, .. } => return (true, if filas { Cursor::Alto } else { Cursor::Ancho }),
+            Arrastre::Proyector => return self.arrastrar_laminas(x, y),
             Arrastre::No => {}
         }
         let c = if matches!(ahora, Some(Accion::Campo(_))) {
@@ -1570,8 +1813,10 @@ impl App {
                         Cursor::Celda
                     }
                 }
+                Some(Vista::Word(v)) if v.borde_columna(x, y).is_some() => Cursor::Ancho,
                 Some(Vista::Word(v)) if v.enlace_en(x, y).is_some() => Cursor::Mano,
                 Some(Vista::Word(v)) if v.sobre_texto(x, y) => Cursor::Texto,
+                Some(Vista::Laminas(v)) => v.cursor(x, y),
                 _ => Cursor::Flecha,
             }
         };
@@ -1615,10 +1860,11 @@ impl App {
     }
     pub fn pulsar(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2> {
         if self.pase.is_some() {
-            return self.mover_pase(1);
+            return self.pulsar_pase_ventana(x, y);
         }
         self.raton = (x, y);
         self.pulsado = (x, y);
+        self.pulsado_ctrl = m.ctrl;
         let a = self.zona(x, y);
         if a.is_none() && self.pregunta.is_some() {
             return None;
@@ -1639,9 +1885,19 @@ impl App {
             if c == Cual::Formula && !self.editando() && !self.empezar_celda(None) {
                 return None;
             }
-            if matches!(c, Cual::Busca | Cual::Reemplazo) {
+            if matches!(c, Cual::Celda | Cual::Formula) {
+                self.escribir_en_barra(c == Cual::Formula);
+            }
+            if matches!(c, Cual::Busca | Cual::Reemplazo | Cual::Combinar) {
                 self.confirmar_celda(0, 0);
                 self.foco = Some(c);
+            }
+            if let Cual::Impresion(k) = c {
+                self.enfocar_imprimir(k);
+            }
+            self.enfocar_folio(c);
+            if let (Cual::Dialogo(i), Some(d)) = (c, &mut self.dialogo) {
+                d.foco = i;
             }
             self.apuntar(c, x, y, m.mayus);
             if veces >= 2 {
@@ -1671,6 +1927,9 @@ impl App {
         }
         if dentro(self.contenido, x, y) {
             self.foco = None;
+            if self.es_presentacion() {
+                return self.pulsar_laminas(x, y, m, veces);
+            }
             if matches!(self.vista(), Some(Vista::Hoja(_))) {
                 if self.pulsar_editando(x, y) {
                     self.arrastre = Arrastre::Punta;
@@ -1689,6 +1948,9 @@ impl App {
                     return None;
                 }
             }
+            if self.pulsar_maq(x, y, veces) {
+                return None;
+            }
             match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
                 Some(Vista::Hoja(v)) => v.pulsar(x, y, m.mayus),
                 Some(Vista::Word(v)) => v.pulsar(x, y, m.mayus, veces),
@@ -1696,15 +1958,27 @@ impl App {
             }
             if matches!(self.vista(), Some(Vista::Word(_))) {
                 let _ = self.preparar_word();
+                self.folio.ctrl = m.ctrl;
+                if veces == 2 {
+                    if self.abrir_ecuacion(true) {
+                        return None;
+                    }
+                    self.doble_clic_folio(x, y);
+                }
             }
             self.arrastre = Arrastre::Seleccion;
         }
         None
     }
     pub fn soltar(&mut self, x: f32, y: f32) -> Option<Orden2> {
+        if self.soltar_datos(x, y) {
+            return None;
+        }
         let a = std::mem::replace(&mut self.arrastre, Arrastre::No);
         match a {
+            Arrastre::Proyector => return self.soltar_laminas(x, y),
             Arrastre::Borde { filas, i } => self.soltar_borde(filas, i, x, y),
+            Arrastre::Maq => self.soltar_maq(x, y),
             Arrastre::Objeto { i, tam } => {
                 let d = (x - self.pulsado.0, y - self.pulsado.1);
                 if let Some(v) = self.vista_hoja() {
@@ -1730,7 +2004,7 @@ impl App {
             return None;
         }
         let d = match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Hoja(v)) => {
+            Some(Vista::Hoja(v)) if self.pulsado_ctrl => {
                 let d = v.enlace_en(x, y)?;
                 if d.starts_with('#') {
                     v.ir_a_referencia(&d);
@@ -1738,9 +2012,17 @@ impl App {
                 }
                 d
             }
-            Some(Vista::Word(v)) if !v.hay_seleccion() => v.enlace_en(x, y)?,
+            Some(Vista::Word(v)) if !v.hay_seleccion() || v.editor().is_some() => v.enlace_en(x, y)?,
             _ => return None,
         };
+        // En un documento que se edita, el clic pone el cursor: los enlaces se abren con Ctrl.
+        if matches!(self.vista(), Some(Vista::Word(v)) if v.editor().is_some()) && !std::mem::take(&mut self.folio.ctrl) {
+            return None;
+        }
+        if let Some(m) = d.strip_prefix('#').filter(|_| matches!(self.vista(), Some(Vista::Word(_)))) {
+            self.ir_a_marcador(m);
+            return None;
+        }
         // Solo web y correo: nunca archivos ni programas.
         if ooxml::enlace_seguro(&d) {
             return Some(Orden2::Fuera(d));
@@ -1755,11 +2037,14 @@ impl App {
     }
     pub fn pulsar_derecho(&mut self, x: f32, y: f32) {
         if self.pase.is_some() {
-            self.mover_pase(-1);
+            self.derecho_pase_ventana(x, y);
             return;
         }
         self.raton = (x, y);
-        if self.pregunta.is_some() || !self.confirmar_celda(0, 0) {
+        if self.pregunta.is_none() && self.dialogo.is_none() && self.menu_palabra_campo(x, y) {
+            return;
+        }
+        if self.pregunta.is_some() || self.dialogo.is_some() || !self.confirmar_celda(0, 0) {
             return;
         }
         self.menu = None;
@@ -1771,28 +2056,44 @@ impl App {
             }
             Some(Accion::Hoja(i)) => {
                 self.hacer(Accion::Hoja(i));
-                self.abrir_menu(x, y, vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja), raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
+                let mut v = vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja)];
+                self.opciones_hoja(i, &mut v);
+                v.extend([raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
+                self.abrir_menu(x, y, v);
             }
-            None if dentro(self.contenido, x, y) => self.menu_contenido(x, y),
+            None if dentro(self.contenido, x, y) => {
+                if !self.menu_objeto(x, y) && !self.menu_palabra(x, y) {
+                    self.menu_contenido(x, y)
+                }
+            }
             _ => {}
         }
     }
     pub fn rueda(&mut self, dx: f64, dy: f64, m: Mods) {
         if self.pase.is_some() {
-            if dy != 0. {
-                // Con la rueda no se sale.
-                let fin = self.pase.as_ref().is_some_and(|p| p.al_final());
-                if dy < 0. || !fin {
-                    self.mover_pase(dy.signum() as i32);
-                }
-            }
+            self.rueda_pase_ventana(dy);
             return;
         }
-        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() {
+        if self.imp.dialogo.is_some() {
+            return self.rueda_imprimir(dy);
+        }
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.ecuacion.is_some() || self.folio.dialogo.is_some() || self.rueda_comun(dy) {
+            return;
+        }
+        if self.datos.abierto() {
+            return self.rueda_datos(dy);
+        }
+        if self.rueda_maq(dy) {
             return;
         }
         if let Some(p) = &mut self.filtro {
             p.rodar(dy);
+            return;
+        }
+        if self.dialogo.is_some() {
+            return self.rodar_dialogo(dy);
+        }
+        if self.rodar_combinar(dy) {
             return;
         }
         if m.ctrl {
@@ -1808,6 +2109,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.desplazar(dx, dy),
             Some(Vista::Word(v)) => v.desplazar(dx, dy),
+            Some(Vista::Laminas(_)) => self.rueda_laminas(dx, dy),
             _ => {}
         }
         let (x, y) = self.raton;
@@ -1816,10 +2118,18 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) || self.pegar_combinar(s) || self.pegar_maq(s) {
             return;
         }
-        if let Some(p) = &mut self.zona_papel {
+        if let Some(c) = self.campo_comun() {
+            c.insertar(&linea());
+        } else if let Some(p) = &mut self.ecuacion {
+            p.campo.insertar(&linea());
+        } else if self.dialogo.is_some() {
+            self.pegar_dialogo(s);
+        } else if self.datos.abierto() {
+            self.pegar_datos(&linea());
+        } else if let Some(p) = &mut self.zona_papel {
             p.campo.insertar(&linea());
         } else if let Some(p) = &mut self.filtro {
             p.campo.insertar(&linea());
@@ -1839,6 +2149,7 @@ impl App {
             match self.vista() {
                 Some(Vista::Hoja(_)) => self.pegar_hoja(s, valores),
                 Some(Vista::Word(_)) => self.pegar_word(s, valores),
+                Some(Vista::Laminas(_)) => self.pegar_laminas(s),
                 _ => {}
             }
         }
@@ -1864,8 +2175,29 @@ impl App {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
         }
+        if self.imp.dialogo.is_some() {
+            return self.tecla_imprimir(k, m, texto);
+        }
+        if let Some(r) = self.tecla_comun(k, m, texto) {
+            return r;
+        }
+        if self.dialogo.is_some() {
+            return self.tecla_dialogo(k, m, texto);
+        }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);
+        }
+        if self.ecuacion.is_some() {
+            return self.tecla_ecuacion(k, m, texto);
+        }
+        if self.folio.dialogo.is_some() {
+            return self.tecla_dialogo_folio(k, m, texto);
+        }
+        if self.datos.abierto() {
+            return self.tecla_datos(k, m, texto);
+        }
+        if self.atajo_datos(k, m) {
+            return None;
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);
@@ -1880,6 +2212,13 @@ impl App {
                 }
             }
             return None;
+        }
+        // Ctrl+Z right after an AutoCorrect change in a text field undoes just that.
+        if m.ctrl && !m.mayus && k == Tecla::Letra('z') && self.deshacer_auto_campo() {
+            return None;
+        }
+        if let Some(r) = self.tecla_maq(k, m, texto) {
+            return r;
         }
         // Lo que vale siempre.
         if m.ctrl {
@@ -1916,6 +2255,9 @@ impl App {
                 return self.hacer(a);
             }
         }
+        if self.foco == Some(Cual::Combinar) {
+            return self.tecla_combinar(k, m, texto);
+        }
         if self.editando() {
             return self.tecla_celda(k, m, texto);
         }
@@ -1924,6 +2266,12 @@ impl App {
         }
         if k == Tecla::F5 {
             self.recargar();
+            return None;
+        }
+        if k == Tecla::F7 && self.orto_panel_cerrado() {
+            return self.hacer(Accion::Orto(ortografia::Oo::Revisar));
+        }
+        if self.tecla_orto(k) {
             return None;
         }
         if self.busca.is_some() {
@@ -1976,6 +2324,9 @@ impl App {
                 self.marcar();
             }
         }
+        if let Some(a) = self.tecla_folio(k, m) {
+            return self.hacer_folio(a);
+        }
         if m.ctrl {
             let a = match k {
                 Tecla::Letra('z') if m.mayus => Some(Accion::Rehacer),
@@ -1999,6 +2350,7 @@ impl App {
         let propia = match self.vista() {
             Some(Vista::Hoja(_)) => self.tecla_hoja(k, m, texto),
             Some(Vista::Word(_)) => self.tecla_word(k, m, texto),
+            Some(Vista::Laminas(_)) => self.tecla_dibujo(k) || self.tecla_laminas(k, m, texto),
             _ => false,
         };
         if !propia {
@@ -2082,7 +2434,21 @@ impl App {
 #[cfg(test)]
 mod pruebas_hoja;
 #[cfg(test)]
+mod pruebas_datos;
+#[cfg(test)]
 mod pruebas_word;
+#[cfg(test)]
+mod pruebas_ecuacion;
+#[cfg(test)]
+mod pruebas_folio;
+#[cfg(test)]
+mod pruebas_odf;
+#[cfg(test)]
+mod pruebas_antiguos;
+#[cfg(test)]
+mod pruebas_idioma;
+#[cfg(test)]
+mod pruebas_regional;
 
 #[cfg(test)]
 mod pruebas {

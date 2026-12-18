@@ -20,20 +20,26 @@ pub(super) fn opciones_tabla() -> Vec<barra::Opcion> {
         op("Eliminar columna", "", Accion::CeldasTabla(true, true)),
         op("Eliminar tabla", "", Accion::QuitarTabla),
     ]
+    .into_iter()
+    .chain(App::opciones_tabla_maq())
+    .collect()
 }
 
 impl App {
     pub fn nuevo_documento(&mut self) {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Documento {n}"))).unwrap_or(1);
+        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Documento {}", n))).unwrap_or(1);
         let mut v = VistaWord::nueva(vec![]);
-        v.poner_editor(Editor::en_blanco(), &mut self.fuentes);
+        let e = Editor::de_paquete(crate::plantillas::documento_en_blanco(&crate::ajustes::actuales())).unwrap_or_else(|_| Editor::en_blanco());
+        v.poner_editor(e, &mut self.fuentes);
         v.al_principio();
-        self.anadir_nueva(format!("Documento {n}"), Vista::Word(Box::new(v)));
+        self.anadir_nueva(trf!("Documento {}", n), Vista::Word(Box::new(v)));
     }
     /// Prepara la edición al poner el cursor. Si no se puede, queda apuntado el porqué.
     pub(super) fn preparar_word(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Word(v) = &mut p.vista else { return Err("no es un documento".into()) };
+        // Edits apply to the real document, not to the mail merge preview.
+        v.salir_previa();
         if p.leyendo {
             return Err("Espera a que termine de leerse para editar".into());
         }
@@ -44,7 +50,7 @@ impl App {
             return Err(e.clone());
         }
         let antes = sello(&p.ruta);
-        let b = std::fs::read(&p.ruta);
+        let b = crate::formatos::leer(&p.ruta).map(|x| x.0);
         if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
             self.recargar();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
@@ -52,15 +58,15 @@ impl App {
         // Un documento raro no debe tumbar la aplicación.
         let fuentes = &mut self.fuentes;
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
-            catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|e| v.poner_editor(e, fuentes)))).unwrap_or_else(|_| Err("tiene algo que Oficina no sabe cambiar".into()))
+            catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|e| v.poner_editor(e, fuentes)))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
         if let Err(e) = &r {
-            v.no_editable = Some(format!("No se puede editar: {e}"));
+            v.no_editable = Some(trf!("No se puede editar: {}", e));
         }
-        r.map_err(|e| format!("No se puede editar: {e}"))
+        r.map_err(|e| trf!("No se puede editar: {}", e))
     }
     /// Cambia el documento actual y enseña el fallo si lo hay.
-    fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
+    pub(super) fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
         let r = self.preparar_word();
         let p = self.pestanas.get_mut(self.actual)?;
         let Vista::Word(v) = &mut p.vista else { return None };
@@ -90,6 +96,7 @@ impl App {
                 return None;
             }
             self.copia = r.map(|r| Copia { pestana: id, texto: s.clone(), recorte: r });
+            self.copiar_html();
             if a == Accion::Cortar {
                 self.editar_word(|e, s| e.borrar(s));
             }
@@ -173,7 +180,7 @@ impl App {
         })();
         match leida {
             Ok((b, w, h, ext)) => self.editar_word(|e, s| e.insertar_imagen(s, b, ext, w, h)),
-            Err(e) => self.anotar(format!("No se ha insertado: {e}")),
+            Err(e) => self.anotar(trf!("No se ha insertado: {}", e)),
         }
     }
     pub(super) fn tecla_word(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
@@ -202,7 +209,12 @@ impl App {
             }
             Tecla::Intro if m.ctrl => self.editar_word(|e, s| e.escribir(s, "\u{c}", &[])),
             Tecla::Intro if m.mayus => self.editar_word(|e, s| e.escribir(s, "\n", &[])),
-            Tecla::Intro => self.editar_word(|e, s| e.partir(s)),
+            Tecla::Intro => {
+                if !self.aceptar_completado() {
+                    self.autocorregir_word("", true);
+                    self.editar_word(|e, s| e.partir(s));
+                }
+            }
             Tecla::Tab if en_tabla => self.editar_word(|e, s| e.otra_celda(s.1, if m.mayus { -1 } else { 1 })),
             Tecla::Tab if en_lista && al_inicio || m.mayus => self.editar_word(|e, s| e.parrafos_con(s, &FormatoP::Nivel(if m.mayus { -1 } else { 1 }))),
             Tecla::Tab => {
@@ -214,6 +226,7 @@ impl App {
                     return false;
                 }
                 self.en_word(|v, f| v.escribir(f, &s));
+                self.autocorregir(&s);
             }
             _ => return false,
         }
@@ -223,16 +236,19 @@ impl App {
         let id = self.pestanas.get(self.actual).map(|p| p.id);
         // Lo copiado aquí mismo conserva su formato.
         let propia = self.copia.as_ref().filter(|c| !valores && Some(c.pestana) == id && c.texto.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| c.recorte.clone());
-        self.editar_word(|e, sel| match propia {
-            Some(r) => e.pegar(sel, &r),
-            None => e.pegar_texto(sel, s),
+        let html = self.folio.html.take().filter(|_| !valores && propia.is_none());
+        self.editar_word(|e, sel| match (propia, html) {
+            (Some(r), _) => e.pegar(sel, &r),
+            // Con formato si se puede; si no, como texto.
+            (None, Some(h)) => e.pegar_html(sel, &h).or_else(|_| e.pegar_texto(sel, s)),
+            (None, None) => e.pegar_texto(sel, s),
         });
     }
     pub(super) fn reemplazar_word(&mut self, a: &str, todo: bool) {
         let Some(de) = self.busca.as_ref().map(|b| b.texto.clone()) else { return };
         let Some(n) = self.en_word(|v, f| v.reemplazar(f, &de, a, todo)) else { return };
         if todo {
-            self.anotar(if n == 1 { "1 cambio".into() } else { format!("{n} cambios") });
+            self.anotar(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else if let Some(Vista::Word(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             v.siguiente_al_cursor();
         }

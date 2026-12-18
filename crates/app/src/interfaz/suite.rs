@@ -21,6 +21,10 @@ impl App {
             self.nuevo_propio();
             return true;
         }
+        if ruta.as_os_str() == reparto::PLANTILLAS {
+            self.abrir_plantillas_todas();
+            return true;
+        }
         let propio = self.suite.componente;
         if propio == Componente::Oficina {
             return false;
@@ -31,7 +35,7 @@ impl App {
                 // Puede tardar si la otra ventana no responde.
                 std::thread::spawn(move || {
                     if let Err(e) = reparto::pasar(c, v) {
-                        eprintln!("oficina: {e}");
+                        eprintln!("{}: {e}", propio.id());
                     }
                 });
                 true
@@ -45,22 +49,14 @@ impl App {
             Componente::Folio => self.nuevo_documento(),
             Componente::Abaco => self.nuevo_libro(),
             Componente::Proyector => self.nueva_presentacion(),
+            Componente::Trazo => self.nuevo_dibujo(),
             Componente::Oficina => {}
         }
-    }
-    fn nueva_presentacion(&mut self) {
-        // Cuando el crate presentacion sepa crear una en blanco, aquí (y `crea` en la ficha).
-        self.pregunta = Some(archivo::Pregunta {
-            de: None,
-            texto: "Todavía no se pueden crear presentaciones".into(),
-            detalle: "Proyector, por ahora, abre, enseña y presenta las que ya existen.".into(),
-            botones: vec![("Aceptar", Accion::Cancelado)],
-        });
     }
     /// Lo primero del menú de archivo.
     pub(super) fn opciones_nuevo(&self) -> Vec<barra::Opcion> {
         match self.suite.componente {
-            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Abrir…", "Ctrl+O", Accion::Abrir)],
+            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Nueva presentación", "", Accion::Proyector(super::proyector::Op::NuevaPresentacion)), op("Nuevo dibujo", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Nuevo))), op("Abrir…", "Ctrl+O", Accion::Abrir)],
             c => vec![op(c.ficha().nuevo, "Ctrl+Mayús+N", Accion::NuevoPropio), op("Abrir…", "Ctrl+O", Accion::Abrir), op("Recientes", "›", Accion::MenuRecientes(false))],
         }
     }
@@ -69,12 +65,13 @@ impl App {
         let c = self.suite.componente;
         let que = match c {
             Componente::Oficina => {
-                let v = vec![("Abrir archivo", Accion::Abrir), ("Nuevo libro", Accion::Nuevo), ("Nuevo documento", Accion::NuevoWord)];
+                let v = vec![("Abrir archivo", Accion::Abrir), ("Nuevo libro", Accion::Nuevo), ("Nuevo documento", Accion::NuevoWord), ("Nueva presentación", Accion::Proyector(super::proyector::Op::NuevaPresentacion))];
                 return ("Abre un Word, un Excel o un PowerPoint".into(), "Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo".into(), v);
             }
             Componente::Folio => "un texto",
             Componente::Abaco => "una hoja de cálculo",
             Componente::Proyector => "una presentación",
+            Componente::Trazo => "un dibujo",
         };
         let mut v = vec![("Abrir archivo", Accion::Abrir)];
         if c.ficha().crea {
@@ -82,7 +79,7 @@ impl App {
         }
         v.push(("Recientes", Accion::MenuRecientes(true)));
         let detalle = if c.ficha().crea { "Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N" } else { "Pulsa Ctrl+O o arrastra aquí tus archivos" };
-        (format!("Abre {que}"), detalle.into(), v)
+        (trf!("Abre {}", crate::idioma::tr(que)), detalle.into(), v)
     }
     pub(super) fn orden_suite(&mut self, a: Accion) -> Option<Orden2> {
         match a {
@@ -150,27 +147,27 @@ mod pruebas {
         let mut b = banco(Componente::Abaco);
         b.app.tecla(Tecla::Letra('n'), Mods { ctrl: true, mayus: true, alt: false }, None);
         assert!(matches!(b.app.vista(), Some(Vista::Hoja(_))));
-        assert_eq!(b.app.titulo(), "Libro 1 — Ábaco");
+        assert_eq!(b.app.titulo(), "Libro 1 — RustyCalc");
         // Ctrl+N sigue siendo negrita.
         b.tecla(Tecla::Letra('n'), true);
         assert_eq!(b.app.pestanas.len(), 1);
-        // Proyector todavía no sabe: lo dice y no abre nada.
+        // Presentations too, from the editable blank template.
         let mut b = banco(Componente::Proyector);
         b.app.abrir(reparto::NUEVO.into());
-        assert!(b.app.pestanas.is_empty() && b.app.pregunta.is_some());
-        b.tecla(Tecla::Intro, false);
-        assert!(b.app.pregunta.is_none());
+        assert!(matches!(b.app.vista(), Some(Vista::Laminas(_))));
+        assert_eq!(b.app.titulo(), "Presentación 1 — RustyImpress");
     }
     #[test]
     fn lo_ajeno_va_a_su_componente() {
         let mut b = banco(Componente::Folio);
         b.app.abrir("/no/existe/cuentas-ajenas.xlsx".into());
         b.app.abrir("/no/existe/carta.odt".into());
-        assert_eq!(b.app.pestanas.len(), 1, "el .odt es de Folio");
+        assert_eq!(b.app.pestanas.len(), 1, "el .odt es de los textos");
         b.esperar();
-        assert_eq!(b.app.titulo(), "carta.odt — Folio");
+        assert_eq!(b.app.titulo(), "carta.odt — RustyWriter");
         // El reparto va en otro hilo.
-        let pasado = || reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![PathBuf::from("/no/existe/cuentas-ajenas.xlsx")]));
+        // By name: on Windows the path gets a drive.
+        let pasado = || reparto::PASADOS.lock().unwrap().iter().any(|(c, v)| *c == Componente::Abaco && v.len() == 1 && v[0].ends_with("cuentas-ajenas.xlsx"));
         let t = std::time::Instant::now();
         while !pasado() && t.elapsed().as_secs() < 5 {
             std::thread::sleep(std::time::Duration::from_millis(5));
@@ -192,8 +189,8 @@ mod pruebas {
         assert_eq!(t, "Abre una hoja de cálculo");
         assert_eq!(botones.len(), 3);
         let (_, _, botones) = banco(Componente::Proyector).app.bienvenida();
-        assert!(!botones.iter().any(|b| b.1 == Accion::NuevoPropio));
-        assert_eq!(banco(Componente::Proyector).app.titulo(), "Proyector");
+        assert!(botones.iter().any(|b| b.1 == Accion::NuevoPropio));
+        assert_eq!(banco(Componente::Proyector).app.titulo(), "RustyImpress");
     }
     #[test]
     fn recortes() {

@@ -12,7 +12,9 @@ pub(super) struct EditaCelda {
     /// Se entró escribiendo: las flechas acaban la edición.
     directa: bool,
     /// Referencia que se está señalando: su sitio en el texto, y la celda de partida y la actual.
-    punta: Option<((usize, usize), (u32, u32), (u32, u32))>,
+    pub punta: Option<((usize, usize), (u32, u32), (u32, u32))>,
+    /// Lista de funciones y sintaxis mientras se escribe una fórmula.
+    pub ayuda: super::formulas::Ayuda,
 }
 
 pub(super) const FORMATOS: [(&str, &str); 10] = [
@@ -27,6 +29,38 @@ pub(super) const FORMATOS: [(&str, &str); 10] = [
     ("Hora  14:30", "h:mm"),
     ("Texto", "@"),
 ];
+/// Code of the quick format `i`: currency and dates as the locale writes them.
+pub(super) fn formato_rapido(i: usize) -> &'static str {
+    use ::ooxml::regional::Regional::*;
+    let i = i % FORMATOS.len();
+    match (i, ::ooxml::regional::actual().regional) {
+        (3, EnUs) => "\"$\"#,##0.00",
+        (3, EnGb) => "\"£\"#,##0.00",
+        (4, EnUs) => "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)",
+        (4, EnGb) => "_-\"£\"* #,##0.00_-;\\-\"£\"* #,##0.00_-;_-\"£\"* \"-\"??_-;_-@_-",
+        (6, EnUs) => "m/d/yyyy",
+        (7, EnUs) => "mmmm d, yyyy",
+        (7, EnGb) => "d mmmm yyyy",
+        _ => FORMATOS[i].1,
+    }
+}
+/// Its name in the menu, with a sample drawn in the locale (the Spanish one is the table's).
+pub(super) fn rotulo_formato(i: usize) -> String {
+    let i = i % FORMATOS.len();
+    if !::ooxml::regional::actual().ingles {
+        return FORMATOS[i].0.to_string();
+    }
+    let nombre = if i == 3 { "Moneda" } else { FORMATOS[i].0.split("  ").next().unwrap_or("") };
+    let muestra = match i {
+        1..=4 => 1234.5,
+        5 => 0.125,
+        6 | 7 => 46373.,
+        8 => 14.5 / 24.,
+        _ => return crate::idioma::tr(nombre).to_string(),
+    };
+    let m = ::ooxml::formato::formatear(muestra, formato_rapido(i), false).texto;
+    format!("{}  {}", crate::idioma::tr(nombre), m.trim())
+}
 
 impl App {
     pub(super) fn vista_hoja(&mut self) -> Option<&mut VistaHoja> {
@@ -113,7 +147,7 @@ impl App {
         v.ir_a_celda(pos.0, pos.1);
         let p = &mut self.pestanas[self.actual];
         p.nota = None;
-        p.celda = Some(EditaCelda { campo: Campo::nuevo(texto.unwrap_or(&previo)), hoja, pos, directa: texto.is_some(), punta: None });
+        p.celda = Some(EditaCelda { campo: Campo::nuevo(texto.unwrap_or(&previo)), hoja, pos, directa: texto.is_some(), punta: None, ayuda: Default::default() });
         self.interno = None;
         self.marcar();
         true
@@ -141,7 +175,7 @@ impl App {
             }
             v.ir_a_celda(f, col);
             let igual = v.hoja().is_some_and(|h| v.libro.para_editar(&h, f, col) == texto);
-            if !igual && self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() {
+            if !igual && (self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() || !self.validar_escrito(c.hoja, f, col)) {
                 // Sigue abierta para corregirla.
                 if let Some(p) = self.pestanas.get_mut(self.actual) {
                     p.celda = Some(EditaCelda { punta: None, directa: false, ..c });
@@ -185,25 +219,11 @@ impl App {
         c.punta = Some(((x, x + t.len()), a, b));
         self.marcar();
     }
-    /// Funciones que empiezan por lo que se está escribiendo.
-    pub(super) fn sugeridas(&self) -> Vec<String> {
-        let Some(c) = self.pestanas.get(self.actual).and_then(|p| p.celda.as_ref()) else { return vec![] };
-        let t = &c.campo.texto;
-        if !t.starts_with('=') || c.campo.cur != c.campo.ancla || c.punta.is_some() || t[..c.campo.cur].matches('"').count() % 2 == 1 {
-            return vec![];
-        }
-        let p = palabra(&t[..c.campo.cur]);
-        if p.chars().count() < 2 || t[c.campo.cur..].starts_with(|c: char| c.is_alphanumeric() || c == '(') { vec![] } else { ::hoja::funciones::que_empiezan(p) }
-    }
-    pub(super) fn completar(&mut self, f: &str) {
-        let Some(c) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut()) else { return };
-        let n = palabra(&c.campo.texto[..c.campo.cur]).len();
-        c.campo.ancla = c.campo.cur - n;
-        c.campo.insertar(&format!("{f}("));
-    }
     pub(super) fn tecla_celda(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+        if self.tecla_ayuda(k, m) {
+            return None;
+        }
         let señala = self.señalando();
-        let sugeridas = self.sugeridas();
         let p = self.pestanas.get_mut(self.actual)?;
         let c = p.celda.as_mut()?;
         let flecha = match k {
@@ -217,14 +237,13 @@ impl App {
             Tecla::Esc => self.cancelar_celda(),
             Tecla::Intro if m.alt || m.ctrl => c.campo.insertar("\n"),
             Tecla::Intro => {
+                self.autocorregir_celda("\n");
                 self.confirmar_celda(if m.mayus { -1 } else { 1 }, 0);
             }
-            Tecla::Tab => match sugeridas.first() {
-                Some(s) => self.completar(s),
-                None => {
-                    self.confirmar_celda(0, if m.mayus { -1 } else { 1 });
-                }
-            },
+            Tecla::Tab => {
+                self.autocorregir_celda("\n");
+                self.confirmar_celda(0, if m.mayus { -1 } else { 1 });
+            }
             Tecla::F2 => c.directa = !c.directa,
             Tecla::F4 => {
                 if c.campo.texto.starts_with('=') {
@@ -260,6 +279,9 @@ impl App {
             _ => {
                 c.punta = None;
                 c.campo.tecla(k, m, texto);
+                if !m.ctrl && !m.alt {
+                    self.autocorregir_celda(texto.unwrap_or(""));
+                }
                 self.marcar();
             }
         }
@@ -407,6 +429,11 @@ impl App {
         let limpio = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
         let id = self.pestanas[self.actual].id;
         let propio = self.interno.take().filter(|c| c.0 == id && limpio(&c.1.texto) == limpio(s));
+        // Ctrl+Mayús+V con algo copiado aquí: el pegado especial.
+        if let Some(c) = propio.as_ref().filter(|_| valores).map(|c| c.1.clone()) {
+            self.interno = propio;
+            return self.abrir_pegado(c);
+        }
         let hecho = match &propio {
             Some((_, c, _)) => self.editar(|e, v| e.pegar(&mut v.libro, hoja, r, c, valores)),
             None if s.is_empty() => None,
@@ -470,7 +497,7 @@ impl App {
             }
             Accion::AlinV(x) => Some(Estilizar::AlinV([AlinV::Arriba, AlinV::Centro, AlinV::Abajo][x as usize % 3])),
             Accion::AjustarTexto => Some(Estilizar::Ajustar(!est.ajustar)),
-            Accion::Formato(i) => Some(Estilizar::Formato(FORMATOS[i as usize % FORMATOS.len()].1.into())),
+            Accion::Formato(i) => Some(Estilizar::Formato(formato_rapido(i as usize).into())),
             Accion::Decimales(d) => Some(Estilizar::Decimales(d)),
             Accion::QuitarFormato => Some(Estilizar::Limpiar),
             _ => None,
@@ -573,7 +600,7 @@ impl App {
             Accion::QuitarHoja(i) => {
                 let n = nombres.get(i)?.clone();
                 if self.editar(|e, v| e.quitar_hoja(&mut v.libro, i)).is_some() {
-                    self.anotar(format!("Hoja «{n}» eliminada (Ctrl+Z la recupera)"));
+                    self.anotar(trf!("Hoja «{}» eliminada (Ctrl+Z la recupera)", n));
                 }
             }
             Accion::RenombrarHoja(i) => {
@@ -617,6 +644,7 @@ impl App {
             }
         }
         match k {
+            _ if self.atajo_hoja(k, m) => {}
             Tecla::F2 => {
                 self.empezar_celda(None);
             }
@@ -644,9 +672,9 @@ impl App {
             Tecla::Letra(';' | ',') if m.ctrl => {
                 // La fecha de hoy.
                 let d = ::hoja::evaluar::hoy(false) as i64;
-                let (a, b, e, _) = ooxml::formato::fecha(d, false);
+                let hoy = ooxml::formato::formatear(d as f64, ooxml::regional::actual().fecha_corta, false).texto;
                 let f = r.f0;
-                self.editar(|ed, v| ed.escribir(&mut v.libro, hoja, vec![(f, c, format!("{e:02}/{b:02}/{a}"))]));
+                self.editar(|ed, v| ed.escribir(&mut v.libro, hoja, vec![(f, c, hoy)]));
             }
             Tecla::Intro | Tecla::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
             Tecla::Letra(x) if !m.ctrl && !m.alt => {
@@ -677,7 +705,7 @@ impl App {
         let b = v.caja(h.combinada(f, col).unwrap_or(Rango::una(f, col)));
         let z = v.cuerpo();
         if b[0] >= z[0] + z[2] || b[1] >= z[1] + z[3] || b[0] + b[2] <= z[0] || b[1] + b[3] <= z[1] {
-            return;
+            return self.pintar_ayuda_formula(o, t, None);
         }
         let fu = v.libro.estilos.fuente(v.libro.estilos.estilo(h.estilo(f, col))).clone();
         let (tam, campo) = ((fu.tam * 96. / 72. * v.zoom()).clamp(6., 200.), c.campo.clone());
@@ -690,30 +718,12 @@ impl App {
         o.push(Orden::Rect { x: b[0], y: b[1], w, h, color: t.campo });
         let caja = [b[0] + 4., b[1], w - 8., h];
         let e = self.pintar_campo(o, &campo, caja, &cara, tam, t.texto, t);
+        self.subrayar_campo(o, &campo.texto, &e, Some(campo.cur), None);
         o.extend(dibujo::marco(b[0] - 1., b[1] - 1., w + 1., h + 1., 2., t.acento));
         o.push(Orden::FinRecorte);
         self.escritos.push((Cual::Celda, e));
         self.zonas.push(([b[0], b[1], w, h], Accion::Campo(Cual::Celda)));
-        let v = self.sugeridas();
-        if v.is_empty() {
-            return;
-        }
-        let w = v.iter().map(|s| self.ancho(s, TAM, false)).fold(0f32, f32::max) + 70.;
-        let alto = v.len() as f32 * 22. + 4.;
-        let y = if b[1] + h + alto + 4. < z[1] + z[3] { b[1] + h + 3. } else { (b[1] - alto - 3.).max(z[1]) };
-        o.push(Orden::Rect { x: b[0], y, w, h: alto, color: t.barra });
-        o.extend(dibujo::marco(b[0], y, w, alto, 1., t.linea));
-        for (i, s) in v.iter().enumerate() {
-            let c = [b[0] + 1., y + 2. + i as f32 * 22., w - 2., 22.];
-            if i == 0 || dentro(c, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
-            }
-            self.rotulo(o, s, c[0] + 8., c[1] + 11., TAM, t.texto, false);
-            if i == 0 {
-                self.rotulo(o, "Tab", c[0] + w - 34., c[1] + 11., 12., t.tenue, false);
-            }
-            self.zonas.push((c, Accion::Completar(i as u8)));
-        }
+        self.pintar_ayuda_formula(o, t, Some([b[0], b[1], w, h]));
     }
     pub(super) fn aspecto(&mut self) -> Option<barra::Aspecto> {
         if let Some(Vista::Word(v)) = self.vista() {
@@ -765,7 +775,7 @@ impl App {
     }
     pub(super) fn menu_contenido(&mut self, x: f32, y: f32) {
         if self.es_presentacion() {
-            return self.abrir_menu(x, y, vec![op("Copiar", "Ctrl+C", Accion::Copiar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Presentar desde el principio", "F5", Accion::Presentar), op("Presentar desde aquí", "Mayús+F5", Accion::PresentarAqui)]);
+            return self.menu_laminas(x, y);
         }
         let mut v = vec![op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar)];
         if let Some(Vista::Word(vw)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
@@ -777,12 +787,15 @@ impl App {
             if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                 v.extend(super::word::opciones_tabla());
             }
+            v.extend(self.contexto_folio());
             return self.abrir_menu(x, y, v);
         }
         let Some(vh) = self.vista_hoja() else { return };
         if let Some((i, _)) = vh.objeto_en(x, y) {
             vh.elegido = Some(i);
-            return self.abrir_menu(x, y, vec![op("Eliminar", "Supr", Accion::QuitarObjeto)]);
+            let mut v = self.opciones_objeto(i);
+            v.push(op("Eliminar", "Supr", Accion::QuitarObjeto));
+            return self.abrir_menu(x, y, v);
         }
         let Some((f, c)) = vh.donde(x, y) else { return };
         let Some((r, _)) = vh.seleccion() else { return };
@@ -792,7 +805,9 @@ impl App {
         }
         let filtrada = vh.hoja().is_some_and(|h| h.filtro.is_some());
         let fijas = vh.hoja().is_some_and(|h| h.fijas != (0, 0));
-        v.extend([op("Pegar solo valores", "Ctrl+Mayús+V", Accion::PegarValores), op("Borrar contenido", "Supr", Accion::Borrar), op("Quitar formato", "", Accion::QuitarFormato), raya()]);
+        v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Accion::PegarValores), op("Borrar contenido", "Supr", Accion::Borrar), op("Formato de celdas…", "Ctrl+1", Accion::Dialogo(super::dialogo::Act::Abrir(super::dialogo::Abre::Formato))), op("Quitar formato", "", Accion::QuitarFormato)]);
+        self.opciones_celda(&mut v);
+        v.extend(self.opciones_dinamica());
         if c.is_some() || f.is_some() && c.is_none() {
             if f.is_some() {
                 v.extend([op("Insertar filas encima", "", Accion::Filas(1)), op("Insertar filas debajo", "", Accion::Filas(2)), op("Eliminar filas", "", Accion::Filas(-1))]);
@@ -827,6 +842,9 @@ impl App {
         if matches!(self.vista(), Some(Vista::Word(_))) {
             return self.reemplazar_word(&a, todo);
         }
+        if matches!(self.vista(), Some(Vista::Laminas(_))) {
+            return self.reemplazar_laminas(&a, todo);
+        }
         let Some(v) = self.vista_hoja() else { return };
         let Some(h) = v.hoja() else { return };
         let hoja = v.idx;
@@ -845,9 +863,9 @@ impl App {
             return;
         }
         if n < total {
-            self.anotar(format!("{n} de {total}: el resto es el resultado de una fórmula o un formato"));
+            self.anotar(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total));
         } else if todo {
-            self.anotar(if n == 1 { "1 celda cambiada".into() } else { format!("{n} celdas cambiadas") });
+            self.anotar(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
         }
         if !todo {
             // Lo cambiado sale de la lista: el siguiente ocupa su sitio.
@@ -863,7 +881,8 @@ impl App {
         let num = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo == Tipo::Num);
         if (r.f0, r.c0) != (r.f1, r.c1) && r.f1 < MAX_FILAS - 1 && r.c1 < MAX_COLS - 1 {
             // Un total debajo de cada columna elegida.
-            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("=SUMA({})", Rango { c0: c, c1: c, ..r }.a1()))).collect();
+            let suma = suma_local();
+            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("={suma}({})", Rango { c0: c, c1: c, ..r }.a1()))).collect();
             self.editar(|e, v2| e.escribir(&mut v2.libro, hoja, v));
             return;
         }
@@ -876,7 +895,7 @@ impl App {
             b -= 1;
         }
         let t = if a < f { Rango { f0: a, c0: c, f1: f - 1, c1: c }.a1() } else if b < c { Rango { f0: f, c0: b, f1: f, c1: c - 1 }.a1() } else { String::new() };
-        if self.empezar_celda(Some(&format!("=SUMA({t})"))) {
+        if self.empezar_celda(Some(&format!("={}({t})", suma_local()))) {
             if let Some(e) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut()) {
                 let n = e.campo.texto.len() - 1;
                 e.campo.poner(n, false);
@@ -891,7 +910,7 @@ pub(super) fn otro_tam(t: f32, d: i32) -> f32 {
     if d > 0 { TAMANOS.iter().copied().find(|x| *x > t + 0.01).unwrap_or(t + 8.) } else { TAMANOS.iter().rev().copied().find(|x| *x < t - 0.01).unwrap_or(t) }
 }
 /// Nombre que se está escribiendo justo al final del texto.
-fn palabra(t: &str) -> &str {
+pub(super) fn palabra(t: &str) -> &str {
     let i = t.char_indices().rev().take_while(|(_, c)| c.is_alphabetic() || *c == '.').last().map_or(t.len(), |x| x.0);
     // Detrás de una cifra o un `$` es una referencia.
     if t[..i].ends_with(|c: char| c.is_ascii_digit() || c == '$' || c == '!') { "" } else { &t[i..] }
@@ -971,6 +990,10 @@ pub(super) fn cambiar(t: &str, de: &str, a: &str) -> String {
         }
     }
     o + &t[fin..]
+}
+/// SUM as the locale writes it, for AutoSum.
+fn suma_local() -> &'static str {
+    ::hoja::catalogo::por_ingles("SUM").map_or("SUM", |f| f.nombre())
 }
 #[cfg(test)]
 mod pruebas_texto {

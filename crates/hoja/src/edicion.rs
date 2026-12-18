@@ -1,7 +1,7 @@
 //! Editor de un libro abierto: cada cambio se aplica al modelo y queda apuntado para guardarlo.
 use crate::estilizar::{Estilizar, Hojas};
 use crate::evaluar::Valor;
-use crate::recalculo::{completar, Foto, Grafo, Pos};
+use crate::recalculo::{completar, Foto, Grafo, GrafoEnCurso, Pos};
 use crate::volcar::{self, Cambios, CONTENIDO, ESTILO, VALOR};
 use crate::{csv, entrada, funciones, Celda, Error, Fila, Formula, Hoja, Libro, Rango, Tipo, MAX_COLS, MAX_FILAS};
 use ooxml::Paquete;
@@ -54,6 +54,8 @@ pub struct Editor {
     pub(crate) k: Vec<Cambios>,
     estilos: Option<Hojas>,
     pub(crate) grafo: Option<Grafo>,
+    /// The graph being built in another thread since the workbook was read.
+    en_curso: Option<GrafoEnCurso>,
     hechos: Vec<Paso>,
     deshechos: Vec<Paso>,
     id: u64,
@@ -77,12 +79,12 @@ pub struct Copiado {
     /// Lo mismo que se puso en el portapapeles.
     pub texto: String,
     pub cortar: bool,
-    hoja: usize,
-    rango: Rango,
+    pub(crate) hoja: usize,
+    pub(crate) rango: Rango,
     /// Lo que se copió, para señalarlo.
     pub marca: Rango,
     /// Posición, estilo, contenido y el resultado si es una fórmula.
-    celdas: Vec<(u32, u32, u16, Contenido, Valor)>,
+    pub(crate) celdas: Vec<(u32, u32, u16, Contenido, Valor)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -107,7 +109,7 @@ impl Editor {
     }
     fn con(paquete: Paquete, partes: Vec<String>, parte_libro: String) -> Editor {
         let k = vec![Cambios::default(); partes.len()];
-        Editor { paquete, csv: None, partes, parte_libro, k, estilos: None, grafo: None, hechos: vec![], deshechos: vec![], id: 0, sig: 1, guardado: 0, calcular: false }
+        Editor { paquete, csv: None, partes, parte_libro, k, estilos: None, grafo: None, en_curso: None, hechos: vec![], deshechos: vec![], id: 0, sig: 1, guardado: 0, calcular: false }
     }
     pub fn es_csv(&self) -> bool {
         self.csv.is_some()
@@ -121,6 +123,38 @@ impl Editor {
     }
     pub fn marcar_guardado(&mut self) {
         self.guardado = self.id;
+    }
+    /// Queda con cambios sin guardar aunque no se haya editado (un libro recuperado).
+    pub fn sin_guardar(&mut self) {
+        self.guardado = u64::MAX;
+    }
+    /// Takes the graph `recalculo::preparar` started when the workbook was read.
+    pub fn recibir_grafo(&mut self, g: Option<GrafoEnCurso>) {
+        if self.grafo.is_none() {
+            self.en_curso = g;
+        }
+    }
+    /// Waits for the graph being built, if any, and keeps it if it still fits the workbook.
+    /// Before any change: until then the thread holds a copy of the sheets.
+    pub(crate) fn esperar_grafo(&mut self, l: &Libro) {
+        if let Some(e) = self.en_curso.take() {
+            let g = e.recoger(l);
+            if self.grafo.is_none() {
+                self.grafo = g;
+            }
+        }
+    }
+    /// The graph, ready or built now, taken out to be used and put back.
+    pub(crate) fn tomar_grafo(&mut self, l: &Libro) -> Grafo {
+        self.esperar_grafo(l);
+        self.grafo.take().unwrap_or_else(|| Grafo::nuevo(l))
+    }
+    /// The workbook is replaced: the graph no longer fits.
+    pub(crate) fn olvidar_grafo(&mut self) {
+        if let Some(e) = self.en_curso.take() {
+            e.descartar();
+        }
+        self.grafo = None;
     }
     pub fn puede(&self) -> (bool, bool) {
         (!self.hechos.is_empty(), !self.deshechos.is_empty())
@@ -148,7 +182,7 @@ impl Editor {
         self.paquete.cambios = e.paquete;
         self.k = e.k;
         self.estilos = e.estilos;
-        self.grafo = None;
+        self.olvidar_grafo();
         self.calcular = true;
     }
     /// Cambio que no son solo celdas: se guarda el estado entero para deshacerlo. Si falla, no queda a medias.
@@ -164,6 +198,12 @@ impl Editor {
                 Err(e)
             }
         }
+    }
+    /// Deshace el último paso sin dejarlo para rehacer: lo que no debía hacerse.
+    pub fn anular(&mut self, l: &mut Libro) -> Option<(usize, Rango)> {
+        let r = self.deshacer(l, false);
+        self.deshechos.pop();
+        r
     }
     /// Hace varias operaciones sin dejar un paso por cada una.
     pub(crate) fn sin_apuntar<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> T {
@@ -193,6 +233,7 @@ impl Editor {
         Some(foco)
     }
     fn restaurar(&mut self, l: &mut Libro, v: Vec<Foto>) {
+        self.esperar_grafo(l);
         let mut por: BTreeMap<usize, Vec<Foto>> = BTreeMap::new();
         v.into_iter().for_each(|f| por.entry(f.pos.0).or_default().push(f));
         for (i, v) in por {
@@ -214,7 +255,7 @@ impl Editor {
     }
 
     /// Cambia contenidos y estilos, calcula lo que dependa y lo apunta como un solo paso.
-    fn cambiar(&mut self, l: &mut Libro, i: usize, v: Vec<(u32, u32, Option<Contenido>, Option<u16>)>, foco: Rango) -> R<()> {
+    pub(crate) fn cambiar(&mut self, l: &mut Libro, i: usize, v: Vec<(u32, u32, Option<Contenido>, Option<u16>)>, foco: Rango) -> R<()> {
         let fotos = self.cambiar_sin_apuntar(l, vec![(i, v)])?;
         if !fotos.is_empty() {
             self.apuntar(Que::Celdas(fotos), (i, foco));
@@ -223,6 +264,7 @@ impl Editor {
     }
     #[allow(clippy::type_complexity)]
     pub(crate) fn cambiar_sin_apuntar(&mut self, l: &mut Libro, todo: Vec<(usize, Vec<(u32, u32, Option<Contenido>, Option<u16>)>)>) -> R<Vec<Foto>> {
+        self.esperar_grafo(l);
         for (i, v) in &todo {
             self.permitido(l, *i, v.iter().map(|x| (x.0, x.1, x.2.is_some())))?;
         }
@@ -358,12 +400,13 @@ impl Editor {
             return Ok((Contenido { valor: Valor::Vacio, compartido: None, formula: Some(x) }, fecha.filter(|_| fmt.es_general())));
         }
         let s = t.trim();
-        match s.to_lowercase().as_str() {
-            "verdadero" => return Ok((Contenido::de(Valor::Log(true)), None)),
-            "falso" => return Ok((Contenido::de(Valor::Log(false)), None)),
-            _ => {}
+        let cv = ooxml::regional::actual();
+        for (n, b) in [(cv.verdadero, true), (cv.falso, false)] {
+            if s.eq_ignore_ascii_case(n) {
+                return Ok((Contenido::de(Valor::Log(b)), None));
+            }
         }
-        if let Some(e) = crate::ERRORES.iter().position(|e| e.1.eq_ignore_ascii_case(s)) {
+        if let Some(e) = crate::ERRORES.iter().position(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s)) {
             return Ok((Contenido::de(Valor::Error(e as u8)), None));
         }
         // En una celda de porcentaje, «5» es un 5 %.
@@ -373,8 +416,12 @@ impl Editor {
                 Numero => "",
                 Porcentaje(0) => "0%",
                 Porcentaje(_) => "0.00%",
-                Moneda(0) => "#,##0\\ \"€\"",
-                Moneda(_) => "#,##0.00\\ \"€\"",
+                Moneda(0, '€') => "#,##0\\ \"€\"",
+                Moneda(_, '€') => "#,##0.00\\ \"€\"",
+                Moneda(0, '£') => "\"£\"#,##0",
+                Moneda(_, '£') => "\"£\"#,##0.00",
+                Moneda(0, _) => "\"$\"#,##0",
+                Moneda(_, _) => "\"$\"#,##0.00",
                 Miles(0) => "#,##0",
                 Miles(_) => "#,##0.00",
                 Fecha => "dd/mm/yyyy",
@@ -661,7 +708,7 @@ impl Editor {
 
     // ---------- Formato ----------
 
-    fn tabla_estilos(&mut self) -> R<&mut Hojas> {
+    pub(crate) fn tabla_estilos(&mut self) -> R<&mut Hojas> {
         if self.csv.is_some() {
             return Err("Un CSV no guarda formatos: guárdalo como Excel para dárselos".into());
         }
@@ -824,7 +871,7 @@ impl Editor {
         })
     }
     /// Si el texto ya no cabe, la fila crece, salvo que el usuario le diera un alto.
-    fn altos(&mut self, l: &mut Libro, i: usize, mut filas: Vec<u32>) {
+    pub(crate) fn altos(&mut self, l: &mut Libro, i: usize, mut filas: Vec<u32>) {
         filas.sort_unstable();
         filas.dedup();
         for f in filas {
@@ -997,7 +1044,8 @@ impl Editor {
             .map(|(f, c)| {
                 let t = l.crudo(h, c);
                 // Solo números claros: «00123» o un teléfono se quedan como texto.
-                let claro = !(t.len() > 1 && t.starts_with('0') && !t.starts_with("0,")) && t.len() < 16;
+                let decimal = ooxml::regional::actual().decimal;
+                let claro = !(t.len() > 1 && t.starts_with('0') && t[1..].chars().next() != Some(decimal)) && t.len() < 16;
                 let x = entrada::numero(t, 0., false).filter(|x| claro && matches!(x.1, entrada::Clase::Numero)).map_or_else(|| Valor::Txt(t.into()), |x| Valor::Num(x.0));
                 (f, c.col as u32, Some(Contenido::de(x)), None)
             })

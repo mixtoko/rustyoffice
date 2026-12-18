@@ -1,5 +1,5 @@
 //! Crea estilos nuevos en `styles.xml` a partir de los que hay.
-use crate::estilos::{AlinH, AlinV};
+use crate::estilos::{AlinH, AlinV, Trazo};
 use crate::volcar::insertar;
 use ooxml::arbol::{Arbol, Elem, Hijo};
 use ooxml::{Error, Paquete};
@@ -23,7 +23,38 @@ pub enum Estilizar {
     Decimales(i32),
     /// Izquierda, derecha, arriba y abajo: poner, quitar o dejar.
     Bordes([Option<bool>; 4]),
+    /// Un lado con su trazo y su color, o sin borde.
+    Borde(LadoBorde, Option<(Trazo, u32)>),
+    Sangria(u32),
+    /// Grados de -90 a 90, o 255 para el texto apilado.
+    Giro(i16),
+    Reducir(bool),
+    /// 1 superíndice, -1 subíndice.
+    Posicion(i8),
+    /// Protegida cuando la hoja lo esté.
+    Bloqueada(bool),
+    OcultarFormula(bool),
     Limpiar,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LadoBorde {
+    Izq,
+    Der,
+    Arr,
+    Aba,
+    DiagBaja,
+    DiagSube,
+}
+/// Nombre del trazo en el XML.
+pub(crate) fn nombre_trazo(t: Trazo) -> &'static str {
+    match t {
+        Trazo::Fino => "thin",
+        Trazo::Medio => "medium",
+        Trazo::Grueso => "thick",
+        Trazo::Doble => "double",
+        Trazo::Puntos => "dotted",
+        Trazo::Rayas => "dashed",
+    }
 }
 
 #[derive(Clone)]
@@ -33,6 +64,7 @@ pub(crate) struct Hojas {
     pub cambiado: bool,
 }
 const ORDEN: &[&str] = &["numFmts", "fonts", "fills", "borders", "cellStyleXfs", "cellXfs", "cellStyles", "dxfs", "tableStyles", "colors", "extLst"];
+const LADOS: &[&str] = &["start", "left", "end", "right", "top", "bottom", "diagonal", "vertical", "horizontal"];
 const FUENTE: &[&str] = &["b", "i", "strike", "condense", "extend", "outline", "shadow", "u", "vertAlign", "sz", "color", "name", "family", "charset", "scheme"];
 
 impl Hojas {
@@ -93,6 +125,36 @@ impl Hojas {
         self.cambiado = true;
         Ok(n)
     }
+    /// Formato diferencial para una regla condicional. Devuelve su número.
+    pub fn dxf(&mut self, f: &crate::reglas::Formato) -> Result<usize, String> {
+        let pre = self.pre();
+        if self.arbol.raiz.hijo("dxfs").is_none() {
+            let mut e = self.arbol.nuevo(&format!("{pre}dxfs"));
+            e.poner_atr("count", "0");
+            insertar(&mut self.arbol.raiz, e, ORDEN);
+        }
+        let mut fuente = String::new();
+        for (si, n) in [(f.negrita, "b"), (f.cursiva, "i"), (f.tachado, "strike")] {
+            if si {
+                fuente += &format!("<{pre}{n}/>");
+            }
+        }
+        if f.subrayado {
+            fuente += &format!("<{pre}u/>");
+        }
+        if let Some(c) = f.color {
+            fuente += &format!("<{pre}color rgb=\"FF{:06X}\"/>", c & 0xFFFFFF);
+        }
+        let mut x = String::new();
+        if !fuente.is_empty() {
+            x += &format!("<{pre}font>{fuente}</{pre}font>");
+        }
+        if let Some(c) = f.relleno {
+            x += &format!("<{pre}fill><{pre}patternFill><{pre}bgColor rgb=\"FF{:06X}\"/></{pre}patternFill></{pre}fill>", c & 0xFFFFFF);
+        }
+        let e = self.arbol.de_texto(&format!("<{pre}dxf>{x}</{pre}dxf>"));
+        self.meter("dxfs", e)
+    }
     fn codigo(&self, id: u32) -> String {
         let propio = self.arbol.raiz.hijo("numFmts").and_then(|l| l.elems().find(|f| f.atr("numFmtId").and_then(|i| i.parse().ok()) == Some(id)).and_then(|f| f.atr("formatCode")));
         propio.unwrap_or_else(|| ooxml::formato::integrado(id).unwrap_or("General").into())
@@ -100,6 +162,10 @@ impl Hojas {
     fn id_formato(&mut self, c: &str) -> Result<u32, String> {
         // Los integrados que no dependen del idioma.
         if let Some(i) = [0, 1, 2, 3, 4, 9, 10, 11, 14, 16, 17, 20, 21, 22, 49].into_iter().find(|i| ooxml::formato::integrado(*i) == Some(c)) {
+            return Ok(i);
+        }
+        // The system short date as the locale writes it is that same built-in.
+        if let Some(i) = [14, 22].into_iter().find(|i| ooxml::formato::Formato::integrado(*i).codigo_local() == c) {
             return Ok(i);
         }
         let pre = self.pre();
@@ -127,7 +193,7 @@ impl Hojas {
         use Estilizar::*;
         match que {
             Limpiar => return Ok(0),
-            Negrita(_) | Cursiva(_) | Subrayado(_) | Tachado(_) | Tam(_) | Fuente(_) | Color(_) => {
+            Negrita(_) | Cursiva(_) | Subrayado(_) | Tachado(_) | Tam(_) | Fuente(_) | Color(_) | Posicion(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
                 let mut marca = |n: &str, si: bool, v: Option<(&str, String)>| {
                     f.quitar(n);
@@ -152,6 +218,7 @@ impl Hojas {
                         marca("charset", false, None);
                     }
                     Color(c) => marca("color", c.is_some(), c.map(|c| ("rgb", format!("FF{c:06X}")))),
+                    Posicion(p) => marca("vertAlign", *p != 0, Some(("val", if *p > 0 { "superscript" } else { "subscript" }.into()))),
                     _ => {}
                 }
                 let i = self.meter("fonts", f)?;
@@ -176,11 +243,53 @@ impl Hojas {
                     b.quitar(n);
                     let e = if *v { format!("<{pre}{n} style=\"thin\"><{pre}color auto=\"1\"/></{pre}{n}>") } else { format!("<{pre}{n}/>") };
                     let e = self.arbol.de_texto(&e);
-                    insertar(&mut b, e, &["start", "left", "end", "right", "top", "bottom", "diagonal", "vertical", "horizontal"]);
+                    insertar(&mut b, e, LADOS);
                 }
                 let i = self.meter("borders", b)?;
                 x.poner_atr("borderId", &i.to_string());
                 x.poner_atr("applyBorder", "1");
+            }
+            Borde(lado, t) => {
+                let mut b = self.elem("borders", num(&x, "borderId")).or_else(|| self.elem("borders", 0)).ok_or("estilos dañados")?;
+                let (n, diag) = match lado {
+                    LadoBorde::Izq => ("left", None),
+                    LadoBorde::Der => ("right", None),
+                    LadoBorde::Arr => ("top", None),
+                    LadoBorde::Aba => ("bottom", None),
+                    LadoBorde::DiagBaja => ("diagonal", Some("diagonalDown")),
+                    LadoBorde::DiagSube => ("diagonal", Some("diagonalUp")),
+                };
+                // Las dos diagonales comparten trazo: quitar una no borra la otra.
+                let otra = diag.map(|d| if d == "diagonalDown" { "diagonalUp" } else { "diagonalDown" });
+                let queda = otra.is_some_and(|o| matches!(b.atr(o).as_deref(), Some("1" | "true")));
+                if let Some(d) = diag {
+                    if t.is_some() { b.poner_atr(d, "1") } else { b.quitar_atr(d) }
+                }
+                if t.is_some() || !queda {
+                    b.quitar(n);
+                    let e = match t {
+                        Some((k, c)) => format!("<{pre}{n} style=\"{}\"><{pre}color rgb=\"FF{c:06X}\"/></{pre}{n}>", nombre_trazo(*k)),
+                        None => format!("<{pre}{n}/>"),
+                    };
+                    let e = self.arbol.de_texto(&e);
+                    insertar(&mut b, e, LADOS);
+                }
+                let i = self.meter("borders", b)?;
+                x.poner_atr("borderId", &i.to_string());
+                x.poner_atr("applyBorder", "1");
+            }
+            Bloqueada(_) | OcultarFormula(_) => {
+                if x.hijo("protection").is_none() {
+                    let e = self.arbol.nuevo(&format!("{pre}protection"));
+                    x.hijos.push(Hijo::E(e));
+                }
+                let p = x.hijo_mut("protection").ok_or("estilos dañados")?;
+                match que {
+                    Bloqueada(b) => p.poner_atr("locked", if *b { "1" } else { "0" }),
+                    OcultarFormula(b) => p.poner_atr("hidden", if *b { "1" } else { "0" }),
+                    _ => {}
+                }
+                x.poner_atr("applyProtection", "1");
             }
             Formato(_) | Decimales(_) => {
                 let c = match que {
@@ -192,7 +301,7 @@ impl Hojas {
                 x.poner_atr("numFmtId", &i.to_string());
                 x.poner_atr("applyNumberFormat", "1");
             }
-            AlinH(_) | AlinV(_) | Ajustar(_) => {
+            AlinH(_) | AlinV(_) | Ajustar(_) | Sangria(_) | Giro(_) | Reducir(_) => {
                 if x.hijo("alignment").is_none() {
                     let e = self.arbol.nuevo(&format!("{pre}alignment"));
                     x.hijos.insert(0, Hijo::E(e));
@@ -205,11 +314,35 @@ impl Hojas {
                             crate::estilos::AlinH::Centro => "center",
                             crate::estilos::AlinH::Derecha => "right",
                             crate::estilos::AlinH::Justificar => "justify",
+                            crate::estilos::AlinH::Rellenar => "fill",
+                            crate::estilos::AlinH::CentroSeleccion => "centerContinuous",
                             _ => "general",
                         };
                         a.poner_atr("horizontal", v);
-                        a.quitar_atr("indent");
+                        // La sangría solo vale a un lado.
+                        if !matches!(h, crate::estilos::AlinH::Izquierda | crate::estilos::AlinH::Derecha) {
+                            a.quitar_atr("indent");
+                        }
                     }
+                    Sangria(n) => {
+                        if *n == 0 {
+                            a.quitar_atr("indent");
+                        } else {
+                            a.poner_atr("indent", &(*n).min(250).to_string());
+                            if !matches!(a.atr("horizontal").as_deref(), Some("left" | "right" | "distributed")) {
+                                a.poner_atr("horizontal", "left");
+                            }
+                        }
+                    }
+                    Giro(g) => {
+                        let v = match *g {
+                            255 => 255,
+                            g if g < 0 => 90 - g.max(-90),
+                            g => g.min(90),
+                        };
+                        if v == 0 { a.quitar_atr("textRotation") } else { a.poner_atr("textRotation", &v.to_string()) }
+                    }
+                    Reducir(b) => if *b { a.poner_atr("shrinkToFit", "1") } else { a.quitar_atr("shrinkToFit") },
                     AlinV(v) => a.poner_atr("vertical", match v {
                         crate::estilos::AlinV::Arriba => "top",
                         crate::estilos::AlinV::Centro => "center",
@@ -279,4 +412,52 @@ pub(crate) fn con_decimales(c: &str, d: i32) -> String {
         }
     }
     o.into_iter().collect()
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::edicion::Editor;
+    use crate::{Libro, Rango};
+    use ooxml::Paquete;
+
+    fn abrir(b: &[u8]) -> (Libro, Editor) {
+        let l = Libro::de_paquete(&mut Paquete::de_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap();
+        (l, Editor::nuevo(b.to_vec(), false).unwrap())
+    }
+    #[test]
+    fn bordes_giro_sangria_y_proteccion() {
+        let b = crate::nuevo::plantilla("Hoja1").escribir().unwrap();
+        let (mut l, mut e) = abrir(&b);
+        let r = Rango::leer("B2:C3").unwrap();
+        let v = vec![
+            Estilizar::Borde(LadoBorde::Izq, Some((Trazo::Medio, 0xFF0000))),
+            Estilizar::Borde(LadoBorde::DiagBaja, Some((Trazo::Rayas, 0x0000FF))),
+            Estilizar::AlinH(AlinH::Derecha),
+            Estilizar::Sangria(2),
+            Estilizar::Giro(-45),
+            Estilizar::Reducir(true),
+            Estilizar::Posicion(1),
+            Estilizar::Bloqueada(false),
+            Estilizar::OcultarFormula(true),
+            Estilizar::AlinH(AlinH::CentroSeleccion),
+        ];
+        e.estilo(&mut l, 0, r, &|_, _| v.clone()).unwrap();
+        let mira = |l: &Libro| {
+            let h = &l.hojas[0];
+            let s = l.estilos.estilo(h.estilo(1, 1));
+            let b = l.estilos.borde(s);
+            (b.izq, b.diag, b.diag_baja, b.diag_sube, s.h, s.sangria, s.giro, s.reducir, l.estilos.fuente(s).posicion, s.libre, s.oculta)
+        };
+        let antes = mira(&l);
+        assert_eq!(antes.0, Some((Trazo::Medio, 0xFF0000)));
+        assert_eq!(antes.1, Some((Trazo::Rayas, 0x0000FF)));
+        assert_eq!((antes.2, antes.3, antes.4, antes.5, antes.6, antes.7, antes.8, antes.9, antes.10), (true, false, AlinH::CentroSeleccion, 0, -45, true, 1, true, true));
+        // Quitar una diagonal deja la otra.
+        e.estilo(&mut l, 0, r, &|_, _| vec![Estilizar::Borde(LadoBorde::DiagSube, Some((Trazo::Fino, 0))), Estilizar::Borde(LadoBorde::DiagBaja, None)]).unwrap();
+        let d = mira(&l);
+        assert_eq!((d.2, d.3, d.1.map(|x| x.0)), (false, true, Some(Trazo::Fino)));
+        let g = abrir(&e.bytes(&l).unwrap()).0;
+        assert_eq!(format!("{:?}", mira(&g)), format!("{:?}", mira(&l)));
+    }
 }

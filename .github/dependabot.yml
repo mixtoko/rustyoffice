@@ -1,0 +1,20 @@
+# Dependabot proposes updates against `develop` (git flow). Its pull requests are not merged on
+# GitHub: the change is applied and tested in the maintainer's repository, published from there,
+# and the pull request is closed with a reference to that commit.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: develop
+    schedule: {interval: weekly}
+    open-pull-requests-limit: 5
+    groups:
+      cargo:
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule: {interval: weekly}
+    groups:
+      actions:
+        patterns: ['*']

@@ -1,16 +1,29 @@
-//! Traducción de fórmulas al español y desplazamiento de referencias.
+//! Formulas as the locale shows and types them (`=SUMA(A1;1,5)` or `=SUM(A1,1.5)`),
+//! to and from the file's canonical form, and moving references.
 use crate::{letras, MAX_COLS, MAX_FILAS};
 
-const NOMBRES: &str = "SUM SUMA|AVERAGE PROMEDIO|COUNT CONTAR|COUNTA CONTARA|COUNTBLANK CONTAR.BLANCO|COUNTIF CONTAR.SI|COUNTIFS CONTAR.SI.CONJUNTO|SUMIF SUMAR.SI|SUMIFS SUMAR.SI.CONJUNTO|AVERAGEIF PROMEDIO.SI|AVERAGEIFS PROMEDIO.SI.CONJUNTO|IF SI|IFS SI.CONJUNTO|IFERROR SI.ERROR|IFNA SI.ND|AND Y|OR O|NOT NO|XOR XO|TRUE VERDADERO|FALSE FALSO|SWITCH CAMBIAR|VLOOKUP BUSCARV|HLOOKUP BUSCARH|XLOOKUP BUSCARX|XMATCH COINCIDIRX|LOOKUP BUSCAR|INDEX INDICE|MATCH COINCIDIR|OFFSET DESREF|INDIRECT INDIRECTO|CHOOSE ELEGIR|ROW FILA|ROWS FILAS|COLUMN COLUMNA|COLUMNS COLUMNAS|ADDRESS DIRECCION|HYPERLINK HIPERVINCULO|TRANSPOSE TRANSPONER|FILTER FILTRAR|SORT ORDENAR|SORTBY ORDENARPOR|UNIQUE UNICOS|SEQUENCE SECUENCIA|ROUND REDONDEAR|ROUNDUP REDONDEAR.MAS|ROUNDDOWN REDONDEAR.MENOS|MROUND REDOND.MULT|INT ENTERO|TRUNC TRUNCAR|MOD RESIDUO|QUOTIENT COCIENTE|POWER POTENCIA|SQRT RAIZ|PRODUCT PRODUCTO|SUMPRODUCT SUMAPRODUCTO|SUBTOTAL SUBTOTALES|AGGREGATE AGREGAR|CEILING MULTIPLO.SUPERIOR|FLOOR MULTIPLO.INFERIOR|RAND ALEATORIO|RANDBETWEEN ALEATORIO.ENTRE|SIGN SIGNO|EVEN REDONDEA.PAR|ODD REDONDEA.IMPAR|FACT FACT|GCD M.C.D|LCM M.C.M|SIN SENO|ASIN ASENO|RADIANS RADIANES|DEGREES GRADOS|LARGE K.ESIMO.MAYOR|SMALL K.ESIMO.MENOR|RANK JERARQUIA|RANK.EQ JERARQUIA.EQV|MEDIAN MEDIANA|MODE MODA|STDEV DESVEST|STDEV.S DESVEST.M|STDEV.P DESVEST.P|VAR.S VAR.S|PERCENTILE PERCENTIL|QUARTILE CUARTIL|MAXIFS MAX.SI.CONJUNTO|MINIFS MIN.SI.CONJUNTO|CORREL COEF.DE.CORREL|FREQUENCY FRECUENCIA|FORECAST PRONOSTICO|TREND TENDENCIA|SLOPE PENDIENTE|INTERCEPT INTERSECCION.EJE|DATE FECHA|DATEVALUE FECHANUMERO|DAY DIA|DAYS DIAS|MONTH MES|YEAR AÑO|TODAY HOY|NOW AHORA|HOUR HORA|MINUTE MINUTO|SECOND SEGUNDO|TIME NSHORA|TIMEVALUE HORANUMERO|WEEKDAY DIASEM|WEEKNUM NUM.DE.SEMANA|ISOWEEKNUM ISO.NUM.DE.SEMANA|EDATE FECHA.MES|EOMONTH FIN.MES|NETWORKDAYS DIAS.LAB|WORKDAY DIA.LAB|DATEDIF SIFECHA|YEARFRAC FRAC.AÑO|LEFT IZQUIERDA|RIGHT DERECHA|MID EXTRAE|LEN LARGO|FIND ENCONTRAR|SEARCH HALLAR|REPLACE REEMPLAZAR|SUBSTITUTE SUSTITUIR|UPPER MAYUSC|LOWER MINUSC|PROPER NOMPROPIO|TRIM ESPACIOS|CLEAN LIMPIAR|CONCATENATE CONCATENAR|CONCAT CONCAT|TEXTJOIN UNIRCADENAS|TEXT TEXTO|VALUE VALOR|REPT REPETIR|CHAR CARACTER|CODE CODIGO|EXACT IGUAL|FIXED DECIMAL|DOLLAR MONEDA|ISBLANK ESBLANCO|ISERROR ESERROR|ISERR ESERR|ISNA ESNOD|ISNUMBER ESNUMERO|ISTEXT ESTEXTO|ISNONTEXT ESNOTEXTO|ISLOGICAL ESLOGICO|ISREF ESREF|ISFORMULA ESFORMULA|ISEVEN ES.PAR|ISODD ES.IMPAR|NA NOD|TYPE TIPO|CELL CELDA|PMT PAGO|IPMT PAGOINT|PPMT PAGOPRIN|FV VF|PV VA|NPER NPER|RATE TASA|NPV VNA|IRR TIR|XNPV VNA.NO.PER|XIRR TIR.NO.PER|EFFECT INT.EFECTIVO|CONVERT CONVERTIR|DSUM BDSUMA|DCOUNT BDCONTAR|GETPIVOTDATA IMPORTARDATOSDINAMICOS|LET LET|LAMBDA LAMBDA";
+use crate::catalogo::{por_ingles, por_nombre, sin_tildes};
+use ooxml::regional::{actual, Convenciones};
 
-fn nombre(n: &str) -> String {
-    let n = n.trim_start_matches("_xlfn.").trim_start_matches("_xlws.").trim_start_matches("_xlfn.");
+/// Name of a function of the file as the locale writes it.
+fn nombre(n: &str, cv: &Convenciones) -> String {
+    let mut n = n;
+    while let Some(r) = n.strip_prefix("_xlfn.").or(n.strip_prefix("_xlws.")) {
+        n = r;
+    }
     let u = n.to_ascii_uppercase();
-    NOMBRES
-        .split('|')
-        .filter_map(|p| p.split_once(' '))
-        .find(|p| p.0 == u)
-        .map_or(u.clone(), |p| p.1.to_string())
+    match por_ingles(&u) {
+        Some(f) if !cv.ingles => f.espanol.to_string(),
+        _ => u,
+    }
+}
+/// The message in the locale's language: the app shows it as it comes.
+fn msj(cv: &Convenciones, es: String, en: String) -> String {
+    if cv.ingles { en } else { es }
+}
+/// Error name as the locale writes it (`#N/D` or `#N/A`), from its index.
+pub fn error_local(i: usize) -> &'static str {
+    crate::ERRORES.get(i).map_or("#¿?", |e| if actual().ingles { e.0 } else { e.1 })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -109,23 +122,37 @@ pub(crate) fn fichas(f: &str) -> Vec<Ficha> {
     v
 }
 
+/// Old name of [`a_local`]: it follows the locale too.
 pub fn a_espanol(f: &str) -> String {
+    a_local(f)
+}
+/// A formula of the file (without `=`) as the locale shows it.
+pub fn a_local(f: &str) -> String {
+    a_regional(f, actual())
+}
+/// A formula of the file as those conventions show it.
+pub fn a_regional(f: &str, cv: &Convenciones) -> String {
     let v = fichas(f);
-    let mut o = String::new();
+    let mut o = String::with_capacity(f.len() + 8);
     let mut llaves = 0;
     for (i, x) in v.iter().enumerate() {
         match x {
             Ficha::Cadena(t) => o.push_str(t),
-            Ficha::Num(n) => o.push_str(&n.replace('.', ",")),
+            Ficha::Num(n) if cv.decimal != '.' => o.push_str(&n.replace('.', cv.decimal.encode_utf8(&mut [0; 4]))),
+            Ficha::Num(n) => o.push_str(n),
             Ficha::Error(e) => {
                 let u = e.to_ascii_uppercase();
-                o.push_str(crate::ERRORES.iter().find(|x| x.0 == u).map_or(e, |x| x.1))
+                o.push_str(crate::ERRORES.iter().find(|x| x.0 == u).map_or(e, |x| if cv.ingles { x.0 } else { x.1 }))
             }
             Ficha::Ident(t) => {
                 let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
                 let u = t.to_ascii_uppercase();
-                if func || u == "TRUE" || u == "FALSE" {
-                    o.push_str(&nombre(t));
+                if let Some(x) = t.get(6..).filter(|_| u.starts_with("_XLPM.")) {
+                    o.push_str(x);
+                } else if func {
+                    o.push_str(&nombre(t, cv));
+                } else if u == "TRUE" || u == "FALSE" {
+                    o.push_str(if u == "TRUE" { cv.verdadero } else { cv.falso });
                 } else {
                     o.push_str(t);
                 }
@@ -139,7 +166,7 @@ pub fn a_espanol(f: &str) -> String {
                     llaves -= 1;
                     o.push('}');
                 }
-                "," => o.push(if llaves > 0 { '\\' } else { ';' }),
+                "," => o.push(if llaves > 0 { cv.columna } else { cv.separador }),
                 p => o.push_str(p),
             },
         }
@@ -147,8 +174,17 @@ pub fn a_espanol(f: &str) -> String {
     o
 }
 
-/// Lo que escribe el usuario, pasado al inglés del archivo.
+/// Old name of [`de_local`]: it follows the locale too.
 pub fn a_ingles(f: &str) -> Result<String, String> {
+    de_local(f)
+}
+/// What the user types, in the locale's conventions, as the file writes it.
+pub fn de_local(f: &str) -> Result<String, String> {
+    de_regional(f, actual())
+}
+/// What the user types with those conventions, as the file writes it.
+pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
+    let coma_decimal = cv.decimal == ',';
     let mut t = String::with_capacity(f.len());
     let c: Vec<char> = f.trim().trim_start_matches('=').chars().collect();
     let (mut q, mut llaves, mut corchetes) = (None, 0, 0);
@@ -197,7 +233,7 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
             }
             '\\' if llaves > 0 => t.push(','),
             ';' => t.push(if llaves > 0 { ';' } else { ',' }),
-            ',' => {
+            ',' if coma_decimal => {
                 // Decimal solo si lo de antes es un número suelto: «SUMA(A1,5)» no lo es.
                 let cifras = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
                 let previo = t[..t.len() - cifras].chars().next_back();
@@ -212,9 +248,10 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
         i += 1;
     }
     if q.is_some() {
-        return Err("falta cerrar unas comillas".into());
+        return Err(msj(cv, "falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
     }
     let v = fichas(&t);
+    let params = parametros_let(&v);
     let mut o = String::new();
     for (i, x) in v.iter().enumerate() {
         match x {
@@ -222,22 +259,24 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
                 let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
                 let u = n.to_uppercase();
                 if func {
-                    // Con o sin tilde: ÍNDICE también vale.
-                    let s = sin_tildes(&u);
-                    let en = NOMBRES.split('|').filter_map(|p| p.split_once(' ')).find(|p| p.1 == u || sin_tildes(p.1) == s).map(|p| p.0);
-                    let en = en.map_or(u.clone(), String::from);
-                    if crate::analizar::firma(&en).is_none() && !NOMBRES.split('|').any(|p| p.split(' ').next() == Some(&en)) && !en.starts_with("_XLFN.") {
-                        return Err(format!("no existe la función {u}"));
+                    // Con o sin tilde: ÍNDICE también vale; y también el nombre en inglés.
+                    let Some(f) = por_nombre(&u, cv) else {
+                        if u.starts_with("_XLFN.") {
+                            o.push_str(n);
+                            continue;
+                        }
+                        return Err(msj(cv, format!("no existe la función {u}"), format!("there is no function called {u}")));
+                    };
+                    if !f.calculable() && f.ingles == "LAMBDA" {
+                        return Err(msj(cv, format!("{u} todavía no se puede escribir en RustyOffice"), format!("{u} cannot be typed in RustyOffice yet")));
                     }
-                    if matches!(en.as_str(), "FILTER" | "SORT" | "SORTBY" | "UNIQUE" | "SEQUENCE" | "LET" | "LAMBDA" | "TRANSPOSE" | "FREQUENCY" | "TREND") {
-                        return Err(format!("{u} todavía no se puede escribir en Oficina"));
-                    }
-                    if matches!(en.as_str(), "IFS" | "SWITCH" | "CONCAT" | "TEXTJOIN" | "XLOOKUP" | "XMATCH" | "MAXIFS" | "MINIFS" | "IFNA" | "XOR" | "DAYS" | "ISOWEEKNUM" | "ISFORMULA" | "CEILING.MATH" | "FLOOR.MATH" | "STDEV.S" | "STDEV.P" | "VAR.S" | "VAR.P" | "MODE.SNGL" | "RANK.EQ" | "PERCENTILE.INC" | "QUARTILE.INC") {
-                        o.push_str("_xlfn.");
-                    }
-                    o.push_str(&en);
-                } else if u == "VERDADERO" || u == "FALSO" {
-                    o.push_str(if u == "FALSO" { "FALSE" } else { "TRUE" });
+                    o.push_str(f.prefijo);
+                    o.push_str(f.ingles);
+                } else if params.contains(&u) {
+                    o.push_str("_xlpm.");
+                    o.push_str(n);
+                } else if u == cv.verdadero || u == cv.falso || u == "TRUE" || u == "FALSE" {
+                    o.push_str(if u == cv.falso || u == "FALSE" { "FALSE" } else { "TRUE" });
                 } else if crate::analizar::leer_ref(&v, i).is_some() || ref_a1(n).is_some() {
                     o.push_str(&u);
                 } else if i > 0 && crate::analizar::leer_ref(&v, i.saturating_sub(2)).is_some_and(|r| r.2 == 3) {
@@ -258,48 +297,68 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
     if (1..60).contains(&abiertos) {
         o.push_str(&")".repeat(abiertos as usize));
     }
-    let e = crate::analizar::analizar(&o).ok_or("la fórmula no está bien escrita")?;
-    argumentos(&e)?;
+    let e = crate::analizar::analizar(&o).ok_or_else(|| msj(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()))?;
+    argumentos(&e, cv)?;
     Ok(o)
 }
+/// Nombres que da LET, que en el archivo llevan `_xlpm.` delante.
+fn parametros_let(v: &[Ficha]) -> Vec<String> {
+    let mut r = vec![];
+    // Por cada LET abierto: profundidad de sus paréntesis y argumento en curso.
+    let mut pila: Vec<(usize, usize)> = vec![];
+    let mut prof = 0;
+    for (i, x) in v.iter().enumerate() {
+        match x {
+            Ficha::Op(o) if o == "(" => {
+                prof += 1;
+                if let Some(Ficha::Ident(t)) = i.checked_sub(1).and_then(|k| v.get(k)) {
+                    let u = t.to_ascii_uppercase();
+                    if u == "LET" || u.ends_with(".LET") {
+                        pila.push((prof, 0));
+                    }
+                }
+            }
+            Ficha::Op(o) if o == ")" => {
+                if pila.last().is_some_and(|p| p.0 == prof) {
+                    pila.pop();
+                }
+                prof = prof.saturating_sub(1);
+            }
+            Ficha::Op(o) if o == "," || o == ";" => {
+                if let Some(p) = pila.last_mut().filter(|p| p.0 == prof) {
+                    p.1 += 1;
+                }
+            }
+            Ficha::Ident(t) if pila.last().is_some_and(|p| p.0 == prof && p.1 % 2 == 0) && matches!(v.get(i + 1), Some(Ficha::Op(o)) if o == "," || o == ";") => {
+                r.push(t.to_uppercase().trim_start_matches("_XLPM.").to_string());
+            }
+            _ => {}
+        }
+    }
+    r
+}
 /// Excel da por dañado un archivo con un número imposible de argumentos.
-fn argumentos(e: &crate::analizar::Expr) -> Result<(), String> {
+fn argumentos(e: &crate::analizar::Expr, cv: &Convenciones) -> Result<(), String> {
     use crate::analizar::Expr::*;
     match e {
-        Neg(a) | Pct(a) => argumentos(a),
-        Bin(_, a, b) => argumentos(a).and(argumentos(b)),
+        Neg(a) | Pct(a) => argumentos(a, cv),
+        Bin(_, a, b) => argumentos(a, cv).and(argumentos(b, cv)),
         F(n, a) => {
             if let Some((min, max, _)) = crate::analizar::firma(n) {
                 if !(min..=max).contains(&a.len()) {
-                    return Err(format!("{} tiene {} argumentos", nombre(n), if a.len() < min { "pocos" } else { "demasiados" }));
+                    let (n, pocos) = (nombre(n, cv), a.len() < min);
+                    return Err(msj(cv, format!("{n} tiene {} argumentos", if pocos { "pocos" } else { "demasiados" }), format!("{n} has too {} arguments", if pocos { "few" } else { "many" })));
                 }
             }
-            a.iter().try_for_each(argumentos)
+            a.iter().try_for_each(|x| argumentos(x, cv))
         }
         _ => Ok(()),
     }
 }
-fn sin_tildes(s: &str) -> String {
-    s.chars()
-        .map(|c| match c {
-            'Á' => 'A',
-            'É' => 'E',
-            'Í' => 'I',
-            'Ó' => 'O',
-            'Ú' => 'U',
-            c => c,
-        })
-        .collect()
-}
-/// Nombres en español de las funciones que empiezan así, para completar mientras se escribe.
+/// Names (as the locale writes them) of the functions that start like this, to complete while typing.
 pub fn que_empiezan(p: &str) -> Vec<String> {
-    let p = sin_tildes(&p.to_uppercase());
-    let mut v: Vec<String> = NOMBRES
-        .split('|')
-        .filter_map(|x| x.split_once(' '))
-        .filter(|x| sin_tildes(x.1).starts_with(&p) && crate::analizar::firma(x.0).is_some())
-        .map(|x| x.1.to_string())
-        .collect();
+    let p = sin_tildes(p);
+    let mut v: Vec<String> = crate::catalogo::todas().iter().filter(|f| f.calculable() && sin_tildes(f.nombre()).starts_with(&p)).map(|f| f.nombre().to_string()).collect();
     v.sort_by_key(|x| (x.len(), x.clone()));
     v.truncate(8);
     v
@@ -333,7 +392,8 @@ pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
     if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
-    let (f, c) = crate::referencia(&format!("{}{d}", &r[..n]))?;
+    // `referencia` skips the `$` itself.
+    let (f, c) = crate::referencia(r)?;
     Some((c, cf, f, ff))
 }
 

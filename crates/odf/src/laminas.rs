@@ -11,6 +11,8 @@ mod leer_pptx;
 mod modelo;
 #[cfg(test)]
 mod pruebas;
+#[cfg(test)]
+mod pruebas_dibujo;
 
 use crate::{Convertido, Resultado};
 use modelo::Transicion;
@@ -21,6 +23,9 @@ const MAX_XML: u64 = 256 << 20;
 
 /// ODP (o su plantilla) a PPTX, en memoria.
 pub fn a_pptx(odf: &[u8]) -> Resultado {
+    if es_plano(odf) {
+        return a_pptx_plano(odf);
+    }
     let mut z = Zip::de(odf)?;
     let p = leer_odp::leer(&mut z)?;
     let bytes = escribir_pptx::escribir(&p, &mut z)?;
@@ -31,8 +36,104 @@ pub fn a_pptx(odf: &[u8]) -> Resultado {
 pub fn de_pptx(ooxml: &[u8]) -> Resultado {
     let mut z = Zip::de(ooxml)?;
     let p = leer_pptx::leer(&mut z)?;
-    let bytes = escribir_odp::escribir(&p, &mut z)?;
+    let bytes = escribir_odp::escribir(&p, &mut z, false)?;
     Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
+}
+
+/// PPTX a ODG (OpenDocument Drawing), en memoria: las diapositivas pasan a ser páginas de dibujo.
+pub fn de_pptx_dibujo(ooxml: &[u8]) -> Resultado {
+    let mut z = Zip::de(ooxml)?;
+    let mut p = leer_pptx::leer(&mut z)?;
+    avisos_dibujo(&mut p);
+    let bytes = escribir_odp::escribir(&p, &mut z, true)?;
+    Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
+}
+
+/// Lo que un dibujo no tiene y se pierde al pasar de diapositivas a páginas.
+fn avisos_dibujo(p: &mut modelo::Pres) {
+    use modelo::Clase;
+    let mut avisa = |s: &str| {
+        p.avisos.insert(s.into());
+    };
+    let (mut ocultas, mut trans, mut notas, mut pies) = (false, false, false, false);
+    for l in &p.laminas {
+        ocultas |= l.oculta;
+        trans |= l.transicion.is_some();
+        notas |= l.notas.iter().any(|n| !n.tramos.is_empty());
+        pies |= l.formas.iter().any(|f| f.marcador.is_some_and(|m| matches!(m.clase, Clase::Pie | Clase::Numero | Clase::Fecha | Clase::Encabezado)));
+    }
+    if ocultas {
+        avisa("un dibujo no tiene páginas ocultas: se ven todas");
+    }
+    if trans {
+        avisa("las transiciones no se guardan en un dibujo");
+    }
+    if notas {
+        avisa("las notas del orador no se guardan en un dibujo");
+    }
+    if pies {
+        avisa("los pies, fechas y números de página no se guardan en un dibujo");
+    }
+}
+
+/// Lo más que se admite de un ODF plano (`.fodg`, `.fodp`), con sus imágenes en base64.
+const MAX_PLANO: usize = 512 << 20;
+/// Lo más que se descodifica de imágenes de un ODF plano.
+const MAX_BINARIOS: usize = 256 << 20;
+
+/// ¿Es XML y no un ZIP? Un ODF plano empieza por `<` (o la marca de orden de bytes y `<`).
+fn es_plano(b: &[u8]) -> bool {
+    let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b);
+    b.iter().find(|c| !c.is_ascii_whitespace()) == Some(&b'<')
+}
+
+/// FODG o FODP: se leen los mismos modelos, con las imágenes sacadas a un ZIP en memoria.
+fn a_pptx_plano(odf: &[u8]) -> Resultado {
+    if odf.len() > MAX_PLANO {
+        return Err("El archivo es demasiado grande.".into());
+    }
+    let mut raiz = dom::leer(odf)?;
+    if raiz.n != "office:document" {
+        return Err("No es un dibujo ni una presentación de ODF.".into());
+    }
+    let mut imagenes = vec![];
+    let mut total = 0;
+    sacar_binarios(&mut raiz, &mut imagenes, &mut total)?;
+    let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for (n, b) in &imagenes {
+        std::io::Write::write_all({ w.start_file(n.as_str(), op).map_err(|e| e.to_string())?; &mut w }, b).map_err(|e| e.to_string())?;
+    }
+    let paquete = w.finish().map_err(|e| e.to_string())?.into_inner();
+    let mut z = Zip::de(&paquete)?;
+    let p = leer_odp::leer_arboles(&raiz, &raiz, Some(&raiz), &mut z)?;
+    let bytes = escribir_pptx::escribir(&p, &mut z)?;
+    Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
+}
+
+/// Cambia cada `office:binary-data` por una imagen aparte (`Pictures/planoN.ext`) a la que apunta
+/// el `xlink:href` de su elemento, como en un ODF empaquetado.
+fn sacar_binarios(e: &mut dom::El, fuera: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
+    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Nodo::E(x) if x.n == "office:binary-data")) {
+        if let dom::Nodo::E(b) = e.h.remove(i) {
+            if let Some(datos) = crate::texto::base64(&b.texto()).filter(|d| !d.is_empty()) {
+                *total += datos.len();
+                if *total > MAX_BINARIOS || fuera.len() >= 20_000 {
+                    return Err("El archivo tiene demasiadas imágenes incrustadas.".into());
+                }
+                let n = format!("Pictures/plano{}.{}", fuera.len() + 1, crate::texto::extension(&datos).unwrap_or("png"));
+                e.a.retain(|(k, _)| k != "xlink:href");
+                e.a.push(("xlink:href".into(), n.clone()));
+                fuera.push((n, datos));
+            }
+        }
+    }
+    for h in &mut e.h {
+        if let dom::Nodo::E(x) = h {
+            sacar_binarios(x, fuera, total)?;
+        }
+    }
+    Ok(())
 }
 
 fn mayuscula(s: String) -> String {

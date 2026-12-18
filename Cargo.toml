@@ -16,7 +16,9 @@ pdf={path="crates/pdf"}
 presentacion={path="crates/presentacion"}
 odf={path="crates/odf"}
 binario={path="crates/binario"}
-zip={version="9",default-features=false,features=["deflate"]}
+ecuaciones={path="crates/ecuaciones"}
+ortografia={path="crates/ortografia"}
+zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
 [profile.release]
 lto="fat"
 codegen-units=1

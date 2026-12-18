@@ -49,6 +49,12 @@ pub(crate) struct Hito {
 }
 impl Hito {
     /// Si a partir de aquí todo sale igual que desde el otro.
+    /// Blocks after `bloque` of section `sec` moved by `d` places.
+    pub(crate) fn mover(&mut self, sec: usize, bloque: usize, d: isize) {
+        if self.sec == sec && self.bloque > bloque {
+            self.bloque = self.bloque.saturating_add_signed(d);
+        }
+    }
     fn igual(&self, o: &Hito) -> bool {
         let a = |h: &Hito| (h.sec, h.bloque, h.pags, h.y.to_bits(), h.y_max.to_bits(), h.techo.to_bits(), h.suelo.to_bits(), h.col, h.vacia);
         let p = |h: &Hito| (h.pag.sec, h.pag.num, h.pag.primera, h.pag.cuerpo.ord.len(), h.pag.cuerpo.textos.len());
@@ -90,6 +96,8 @@ pub(crate) struct Motor<'a> {
     /// Al recomponer: qué sección y bloque cambian, y los hitos de antes.
     busca: Option<((usize, usize), Vec<Hito>)>,
     hallado: Option<usize>,
+    /// Stops the body once this many pages are open (a quick look at a few pages).
+    hasta: usize,
 }
 
 /// Cajas respecto a las que se colocan los objetos flotantes.
@@ -144,6 +152,7 @@ impl<'a> Motor<'a> {
             hitos: None,
             busca: None,
             hallado: None,
+            hasta: MAX_PAGINAS,
         }
     }
 
@@ -357,7 +366,7 @@ impl<'a> Motor<'a> {
                 Alin::Derecha => libre,
                 _ => 0.,
             };
-        let sale = crate::Sale { p: p.id, ini: 0, fijo: false };
+        let sale = crate::Sale { p: p.id, ..Default::default() };
         l.d.textos.push(crate::TextoPag { x, y: 0., w: 0., h: alto, tam: p.fin.tam, forma, tras: Tras::Parrafo, sale });
         l
     }
@@ -380,6 +389,32 @@ impl<'a> Motor<'a> {
                 for (c, x) in v {
                     let q = self.objeto(x, c[2], c[3]);
                     r.meter(q, c[0], c[1]);
+                }
+            }
+            Dibujo::Figura { geometria, fondo, borde, dentro } => {
+                let v = dibujo::geometria::prefijada(geometria, &|_| None, w, h).or_else(|| dibujo::geometria::prefijada("rect", &|_| None, w, h)).unwrap_or_default();
+                let figuras: Vec<dibujo::Figura> = v
+                    .into_iter()
+                    .map(|t| dibujo::Figura {
+                        relleno: fondo.filter(|_| t.relleno).map(|c| dibujo::Pintura::Liso(c, 1.)),
+                        trazo: borde.filter(|_| t.linea).map(|(g, c)| dibujo::Trazo { grosor: g, color: c, alfa: 1., patron: Patron::Continuo }),
+                        contornos: t.contornos,
+                    })
+                    .collect();
+                // Fill first, then what goes inside, then the outline on top.
+                for f in &figuras {
+                    if f.relleno.is_some() {
+                        r.ord.push(Orden::Figura(dibujo::Figura { trazo: None, ..f.clone() }.into()));
+                    }
+                }
+                if let Some(d) = dentro {
+                    let q = self.objeto(d, w, h);
+                    r.meter(q, 0., 0.);
+                }
+                for f in figuras {
+                    if f.trazo.is_some() {
+                        r.ord.push(Orden::Figura(dibujo::Figura { relleno: None, ..f }.into()));
+                    }
                 }
             }
             Dibujo::Caja { bloques, fondo, borde, margen, vertical, elipse } => {
@@ -483,6 +518,7 @@ impl<'a> Motor<'a> {
             let d = self.objeto(&o.dibujo, o.ancho, o.alto);
             let g = self.pag();
             if an.detras { &mut g.detras } else { &mut g.delante }.meter(d, x, y);
+            g.delante.objetos.push(crate::ObjetoPag { caja: [x, y, o.ancho, o.alto], sale: a.sale, flotante: true });
             if an.ajuste != Ajuste::Ninguno {
                 let k = an.distancia;
                 g.excl.push(Excluida {
@@ -738,6 +774,10 @@ impl<'a> Motor<'a> {
         let mut d = Dibujado::default();
         let (mut b, mut notas) = (vec![], vec![]);
         self.pintar_fila(t, i, &mut d, &mut b, &mut notas, 0., repetir);
+        if t.p != 0 {
+            let w = t.bordes.last().copied().unwrap_or(0.);
+            d.tablas.push(crate::TablaPag { caja: [t.x, 0., w, t.filas[i].alto], bordes: t.bordes.clone(), p: t.p });
+        }
         let (x, y) = (self.x_col(), self.y);
         b.iter_mut().for_each(|o| crate::mover(o, x, y));
         bordes.append(&mut b);
@@ -780,7 +820,7 @@ impl<'a> Motor<'a> {
             _ => None,
         };
         for (i, x) in b.iter().enumerate().skip(desde) {
-            if self.pags.len() >= MAX_PAGINAS || apunta && self.apuntar(i) {
+            if self.pags.len() >= self.hasta || apunta && self.apuntar(i) {
                 return;
             }
             match x {
@@ -907,6 +947,37 @@ impl<'a> Motor<'a> {
         true
     }
 
+    /// Lays out only `n` pages from page `desde`, starting at the closest earlier milestone.
+    /// They are an approximation (numbers and fields that count pages may be off), to show
+    /// the visible pages at once while the whole document is laid out elsewhere.
+    pub fn vistazo(mut self, desde: usize, n: usize, hitos: &[Hito]) -> Option<(usize, Vec<Pagina>)> {
+        let h = hitos.iter().rfind(|h| h.pags <= desde + 1)?.clone();
+        let sec = h.sec;
+        let s = self.doc.secciones.get(sec)?;
+        let base = h.pags - 1;
+        self.pags = vec![Pag::default(); base];
+        self.pags.push(h.pag);
+        self.sec = sec;
+        (self.y, self.y_max, self.techo, self.suelo, self.col, self.vacia) = (h.y, h.y_max, h.techo, h.suelo, h.col, h.vacia);
+        self.num_pagina = numero(self.pag().num, &s.num_formato);
+        self.alto_zona(false);
+        self.alto_zona(true);
+        self.en_cuerpo = true;
+        // One more page, so that the last one shown is complete.
+        self.hasta = (desde + n + 1).min(MAX_PAGINAS);
+        self.cuerpo_desde(&s.bloques, h.bloque.min(s.bloques.len()), false);
+        for i in sec + 1..self.doc.secciones.len() {
+            if self.pags.len() >= self.hasta {
+                break;
+            }
+            self.seccion(i);
+        }
+        self.total = self.total.max(self.pags.len());
+        let fin = self.pags.len().min(desde + n).max(desde);
+        let v: Vec<Pag> = self.pags.drain(desde.min(self.pags.len())..fin.min(self.pags.len())).collect();
+        Some((desde, v.into_iter().map(|p| self.cerrar(p, true)).collect()))
+    }
+
     pub fn todo(self, avance: &mut dyn FnMut(Vec<Pagina>)) -> (Vec<Pagina>, bool) {
         let (p, u, _) = self.todo_con(avance);
         (p, u)
@@ -953,6 +1024,9 @@ impl<'a> Motor<'a> {
         self.num_pagina = numero(p.num, &s.num_formato);
         let w = s.ancho - s.margen[1] - s.margen[3];
         let mut d = Dibujado::default();
+        if let Some(color) = self.doc.fondo.filter(|c| *c != 0xFFFFFF) {
+            d.ord.push(Orden::Rect { x: 0., y: 0., w: s.ancho, h: s.alto, color });
+        }
         let (mut sobre, mut textos) = (Dibujado::default(), Dibujado::default());
         for pie in [false, true] {
             let Some(z) = self.zona(pie, &p) else { continue };
@@ -989,7 +1063,11 @@ impl<'a> Motor<'a> {
         d.meter(p.delante, 0., 0.);
         d.ord.shrink_to_fit();
         d.textos.shrink_to_fit();
-        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios }
+        // Un globo por comentario, en el orden en que aparecen.
+        let mut vistos = std::collections::HashSet::new();
+        d.globos.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
+        d.globos.retain(|g| vistos.insert(g.comentario));
+        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios, globos: d.globos, objetos: d.objetos, tablas: d.tablas }
     }
 
     /// Cabecera o pie. Sus objetos flotantes se colocan respecto a la hoja, en `fondo`.

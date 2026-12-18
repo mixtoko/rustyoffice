@@ -29,8 +29,9 @@ fn main() {
             let t = e.logico(s.p);
             let i = (0..=azar(t.len() as u32 + 1) as usize).rev().find(|n| t.is_char_boundary(*n)).unwrap_or(0) as u32;
             let c = Sitio { i, ..s };
-            let r = match azar(5) {
+            let r = match azar(6) {
                 0 => e.borrar_junto(c, -1, true),
+                5 => e.partir((c, c)),
                 1 => e.escribir((c, c), &"texto largo que ocupa varias líneas ".repeat(1 + azar(6) as usize), &[]),
                 2 => e.deshacer(false).ok_or(String::new()),
                 _ => e.escribir((c, c), "a", &[]),
@@ -41,8 +42,9 @@ fn main() {
             let t = Instant::now();
             let cambio = e.tomar_cambio();
             let bien = match cambio {
-                Cambio::Nada => continue,
+                Cambio::Nada | Cambio::Comentarios => continue,
                 Cambio::Parrafo(a, b) => maquetacion::retocar(&e.doc, &mut f, a, b, &mut p, &mut h),
+                Cambio::Partido(a, b) => maquetacion::retocar_partido(&e.doc, &mut f, a, b, &mut p, &mut h),
                 Cambio::Todo => {
                     lectura += 1;
                     false

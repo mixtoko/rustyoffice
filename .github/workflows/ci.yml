@@ -1,7 +1,7 @@
 name: CI
 on:
   push:
-    branches: [main]
+    branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
   pull_request:
 permissions:
   contents: read
@@ -9,13 +9,24 @@ env:
   CARGO_TERM_COLOR: always
 jobs:
   test:
-    name: Test (Linux)
-    runs-on: ubuntu-latest
+    name: Test (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            os: ubuntu-latest
+          - name: Windows
+            os: windows-latest
+          - name: macOS
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: System libraries
+        if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libfontconfig1-dev pkg-config
       - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
@@ -23,3 +34,15 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p app
+      - name: Smoke test (help, drawing without a window, PDF)
+        shell: bash
+        run: |
+          set -euo pipefail
+          B=target/release/rustyoffice
+          "$B" --ayuda | head -3
+          "$B" --componentes
+          "$B" --captura +docx writer.png --componente rustywriter
+          "$B" --captura +xlsx calc.png --componente rustycalc
+          "$B" --captura - launcher.png --componente rustyoffice
+          for f in writer.png calc.png launcher.png; do test -s "$f"; done
+          ls -l "$B" ./*.png
