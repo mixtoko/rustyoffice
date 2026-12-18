@@ -17,6 +17,22 @@ fn turned(b: [f32; 4], deg: f32) -> [f32; 4] {
 }
 
 impl SlidesView {
+    /// Text selected in the text box being written in.
+    pub(in crate::ui) fn text_selected(&self) -> bool {
+        self.text.as_ref().is_some_and(|t| t.cur != t.anchor)
+    }
+    pub(in crate::ui) fn selected_text(&mut self) -> Option<String> {
+        let t = self.text.clone()?;
+        let (a, b) = t.range();
+        let i = self.current;
+        (a != b).then(|| self.editor.as_mut().map(|e| e.text_between(i, t.body, a, b))).flatten()
+    }
+    /// Whether the pointer is over the text box being written in.
+    pub(in crate::ui) fn editing_at(&self, x: f32, y: f32) -> bool {
+        let Some(t) = &self.text else { return false };
+        let (sx, sy) = self.to_slide(x, y);
+        self.shape_at(sx, sy) == Some(t.shape)
+    }
     /// Text of the shapes last copied here, which tells them apart when they come back.
     pub(in crate::ui) fn copied_text(&self) -> Option<&str> {
         self.clip.as_ref().map(|c| c.text.as_str())
