@@ -254,7 +254,7 @@ pub fn idioma_del_sistema() -> String {
     if cfg!(test) {
         return crate::vista_word::ortografia::IDIOMA_DEFECTO.into();
     }
-    let l = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).or_else(crate::plataforma::idioma).unwrap_or_default();
+    let l = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).or_else(crate::idioma::del_sistema).unwrap_or_default();
     codigo(&l).unwrap_or_else(|| crate::vista_word::ortografia::IDIOMA_DEFECTO.into())
 }
 fn codigo(l: &str) -> Option<String> {

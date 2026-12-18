@@ -271,7 +271,7 @@ impl App {
             return None;
         }
         // The document was linked to data that is gone: ask for it again.
-        self.nota_combinar(format!("No se encuentra {}: elige dónde están los datos", nombre(&o.ruta)));
+        self.nota_combinar(trf!("No se encuentra {}: elige dónde están los datos", nombre(&o.ruta)));
         let carpeta = o.ruta.parent().filter(|d| d.is_dir()).map(Path::to_path_buf);
         Some(Orden2::Combinar(Pide { id, que: Que::Datos, nombre: String::new(), carpeta }))
     }
@@ -357,7 +357,7 @@ impl App {
         let titulo = self.pestanas.iter().find(|x| x.id == id).map(|x| x.titulo.rsplit_once('.').map_or(x.titulo.clone(), |t| t.0.to_string())).unwrap_or_default();
         let plantilla = match self.vista_de_combinar(id).map(|v| v.plantilla_combinar()) {
             Some(Ok(x)) => x,
-            Some(Err(e)) => return self.nota_combinar(format!("No se puede combinar: {e}")),
+            Some(Err(e)) => return self.nota_combinar(trf!("No se puede combinar: {}", e)),
             None => return,
         };
         if plantilla.campos.is_empty() {
@@ -400,7 +400,7 @@ impl App {
                         let previa = v.fila_previa().is_some();
                         v.salir_previa();
                         if let Err(e) = v.poner_origen_combinar(Some(&c.origen)) {
-                            self.nota_combinar(format!("No se ha podido enlazar: {e}"));
+                            self.nota_combinar(trf!("No se ha podido enlazar: {}", e));
                         }
                         if previa {
                             self.ver_registro_combinar();
@@ -432,11 +432,11 @@ impl App {
                         v.poner_editor(*ed, &mut self.fuentes);
                         self.anadir_nueva(format!("Combinado {k}"), Vista::Word(Box::new(v)));
                         let s = if n == 1 { "1 copia".to_string() } else { format!("{n} copias") };
-                        self.anotar(format!("Documento combinado con {s}: guárdalo donde quieras"));
-                        self.nota_combinar(format!("Hecho: «Combinado {k}», {s}"));
+                        self.anotar(trf!("Documento combinado con {}: guárdalo donde quieras", s));
+                        self.nota_combinar(trf!("Hecho: «Combinado {}», {}", k, s));
                     }
-                    Ok(hilos::Hecho::Pdf(r, n)) => self.nota_combinar(format!("PDF de {n} páginas guardado en {}", nombre(&r))),
-                    Ok(hilos::Hecho::Carpeta(d, n)) => self.nota_combinar(format!("{n} PDF guardados en {}", nombre(&d))),
+                    Ok(hilos::Hecho::Pdf(r, n)) => self.nota_combinar(trf!("PDF de {} páginas guardado en {}", n, nombre(&r))),
+                    Ok(hilos::Hecho::Carpeta(d, n)) => self.nota_combinar(trf!("{} PDF guardados en {}", n, nombre(&d))),
                     Err(e) if e == "cancelado" => self.nota_combinar("Cancelado"),
                     Err(e) => self.nota_combinar(format!("No se ha podido {}: {e}", if que == Some(Que::Documento) { "combinar" } else { "hacer el PDF" })),
                 }
@@ -535,7 +535,7 @@ impl App {
         if hojas > 1 {
             let h = archivo.as_ref().map(|a| a.1.clone()).unwrap_or_default();
             let a = self.boton(o, "‹", xi, y, 24., Accion::Correspondencia(Oc::Hoja(-1)), t);
-            self.recortado(o, &format!("Hoja: {h}"), xi + a + 4., y + 12., wi - 2. * a - 8., TAM, t.texto);
+            self.recortado(o, &trf!("Hoja: {}", h), xi + a + 4., y + 12., wi - 2. * a - 8., TAM, t.texto);
             self.boton(o, "›", xi + wi - a, y, 24., Accion::Correspondencia(Oc::Hoja(1)), t);
             y += 26.;
         }

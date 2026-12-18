@@ -205,7 +205,7 @@ impl App {
     pub(super) fn pintar_csv(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(Panel::Csv(p)) = &self.datos.panel else { return };
         let (op, salida, foco, otro, fila, vista, columna, desde_col) = (p.o.clone(), p.salida, p.foco, p.otro.clone(), p.fila.clone(), p.vista.clone(), p.columna, p.desde_col);
-        let titulo = if salida { "Opciones al guardar como CSV".to_string() } else { format!("Importar {}", p.ruta.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned())) };
+        let titulo = if salida { "Opciones al guardar como CSV".to_string() } else { trf!("Importar {}", p.ruta.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned())) };
         let alto = if salida { 170. } else { ALTO };
         let ancho = if salida { 560. } else { ANCHO };
         let (x, y) = self.marco_panel(o, aw, ah, ancho, alto, &titulo, t);

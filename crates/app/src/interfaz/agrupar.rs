@@ -172,7 +172,7 @@ impl App {
         let (nombres, por, funcion, columnas, elegido, desde, rango) = (p.nombres.clone(), p.por, p.funcion, p.columnas.clone(), p.elegido, p.desde, p.rango);
         let alto = 40. + 2. * 30. + 24. + LISTA as f32 * FILA + 8. + 60.;
         let (x, y) = self.marco_panel(o, aw, ah, ANCHO, alto, "Subtotales", t);
-        let r = format!("Datos: {}", rango.a1());
+        let r = trf!("Datos: {}", rango.a1());
         let w = self.ancho(&r, 13., false);
         self.rotulo(o, &r, x + ANCHO - 12. - w, y + 18., 13., t.tenue, false);
         let mut yy = y + 38.;

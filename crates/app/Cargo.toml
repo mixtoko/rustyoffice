@@ -29,6 +29,9 @@ wayland-client="0.31"
 wayland-backend={version="0.3",features=["client_system"]}
 # Ya la compila winit; aquí solo para xdg-activation.
 wayland-protocols={version="0.32",default-features=false,features=["client","staging"]}
+# Language of the interface where there is no LANG (MIT/Apache-2.0, no dependencies there).
+[target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+sys-locale={version="0.3",default-features=false}
 [[bin]]
 name="rustyoffice"
 path="src/main.rs"

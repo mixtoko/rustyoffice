@@ -27,7 +27,6 @@ extern "system" {
     fn OpenProcess(acceso: u32, heredar: i32, pid: u32) -> Handle;
     fn GetExitCodeProcess(h: Handle, codigo: *mut u32) -> i32;
     fn CloseHandle(h: Handle) -> i32;
-    fn GetUserDefaultLocaleName(nombre: *mut u16, largo: i32) -> i32;
 }
 #[link(name = "user32")]
 extern "system" {
@@ -117,13 +116,6 @@ pub fn url_archivo(p: &Path) -> String {
 /// No console window flashes, and the child's tree can be killed with `taskkill /T`.
 pub fn grupo_propio(c: &mut Command) -> &mut Command {
     c.creation_flags(CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP)
-}
-/// The user's language and region, such as `es-ES`.
-pub fn idioma() -> Option<String> {
-    let mut b = [0u16; 85];
-    // SAFETY: the buffer is as long as we say (LOCALE_NAME_MAX_LENGTH).
-    let n = unsafe { GetUserDefaultLocaleName(b.as_mut_ptr(), b.len() as i32) };
-    (n > 1).then(|| String::from_utf16_lossy(&b[..n as usize - 1]))
 }
 /// The account's user name.
 pub fn nombre_usuario() -> Option<String> {

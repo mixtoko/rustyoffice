@@ -31,12 +31,6 @@ pub fn soltar_memoria() {}
 pub fn al_salir() {}
 
 /// `defaults` only knows the key when the dark appearance is on.
-/// Apps started from the Finder get no LANG: the user's region (`es_ES`) is asked for.
-pub fn idioma() -> Option<String> {
-    let s = Command::new("/usr/bin/defaults").args(["read", "-g", "AppleLocale"]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
-    let l = String::from_utf8_lossy(&s.stdout).trim().to_string();
-    (s.status.success() && !l.is_empty()).then_some(l)
-}
 pub fn tema_oscuro() -> Option<bool> {
     let s = Command::new("/usr/bin/defaults").args(["read", "-g", "AppleInterfaceStyle"]).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
     Some(s.status.success() && String::from_utf8_lossy(&s.stdout).trim().eq_ignore_ascii_case("dark"))
@@ -50,7 +44,7 @@ pub fn abrir_fuera(que: &std::ffi::OsStr) -> Result<(), String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("no se pudo abrir: {e}"))?;
+        .map_err(|e| trf!("no se pudo abrir: {}", e))?;
     std::thread::spawn(move || h.wait());
     Ok(())
 }
