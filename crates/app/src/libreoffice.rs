@@ -1,4 +1,4 @@
-//! Conversión a PDF con LibreOffice, aislada y sin macros.
+//! Conversion to PDF with LibreOffice, isolated and without macros.
 use crate::plataforma;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -17,7 +17,7 @@ fn carpeta(p: &Path) -> std::io::Result<()> {
     plataforma::carpeta_privada(p)
 }
 
-/// Carpeta propia y privada para un archivo temporal. Se borra al cabo de un día.
+/// Own private folder for a temporary file. It is deleted after a day.
 pub fn carpeta_nueva() -> std::io::Result<PathBuf> {
     static N: AtomicU32 = AtomicU32::new(0);
     let base = cache().ok_or_else(|| std::io::Error::other("no hay carpeta de caché"))?;
@@ -27,7 +27,7 @@ pub fn carpeta_nueva() -> std::io::Result<PathBuf> {
     Ok(d)
 }
 
-/// Borra conversiones de hace más de un día.
+/// Deletes conversions older than a day.
 pub fn limpiar(base: &Path) {
     let Ok(d) = std::fs::read_dir(base.join("pdf")) else { return };
     for e in d.flatten() {
@@ -71,19 +71,19 @@ pub fn convertir(archivo: &Path, base: &Path, cancelar: &AtomicBool) -> Result<P
 fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &AtomicBool, tiempo: Duration, macros: bool) -> Result<PathBuf, String> {
     static N: AtomicU32 = AtomicU32::new(0);
     let e = |x: std::io::Error| trf!("no se pudo preparar la conversión: {}", x);
-    // Un perfil solo admite una conversión a la vez.
+    // A profile only allows one conversion at a time.
     let _turno = TURNO.lock().unwrap_or_else(|e| e.into_inner());
     if cancelar.load(Relaxed) {
         return Err("cancelado".into());
     }
     let perfil = base.join("perfil");
     carpeta(&perfil.join("user")).map_err(e)?;
-    // Se reescribe siempre: nada puede haber reactivado las macros.
+    // Always rewritten: nothing can have turned macros back on.
     std::fs::write(perfil.join("user/registrymodifications.xcu"), ajustes(macros)).map_err(e)?;
     let dir = base.join("pdf").join(format!("{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
     let _ = std::fs::remove_dir_all(&dir);
     carpeta(&dir).map_err(e)?;
-    // Nombre propio: el original podría confundirse con una opción o con un filtro.
+    // A name of our own: the original could be mistaken for an option or a filter.
     let ext: String = archivo.extension().map(|x| x.to_string_lossy().chars().filter(char::is_ascii_alphanumeric).take(8).collect()).unwrap_or_default();
     let copia = dir.join(format!("documento.{ext}"));
     std::fs::copy(archivo, &copia).map_err(e)?;
@@ -128,7 +128,7 @@ fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &Atomic
     Ok(if std::fs::rename(&pdf, &fin).is_ok() { fin } else { pdf })
 }
 
-/// Abre con el programa predeterminado, sin esperar.
+/// Opens with the default program, without waiting.
 pub fn abrir_fuera(que: &std::ffi::OsStr) -> Result<(), String> {
     plataforma::abrir_fuera(que)
 }
@@ -177,11 +177,11 @@ mod pruebas {
         let Some(p) = programa() else { return };
         let d = base("macros");
         let testigo = d.join("testigo");
-        // Al abrirse, su macro crea el archivo que diga OFICINA_TESTIGO.
+        // When opened, its macro creates the file named by OFICINA_TESTIGO.
         std::fs::write(d.join("m.odt"), include_bytes!("../pruebas/macro.odt")).unwrap();
         let no = AtomicBool::new(false);
-        // Al convertir no se ejecutan nunca. Se comprueba además el perfil abriendo el documento,
-        // con un control que demuestra que la macro funciona si se permite.
+        // They never run when converting. The profile is also checked by opening the document,
+        // with a control that proves the macro works if it is allowed.
         let perfil = d.join("perfil/user");
         carpeta(&perfil).unwrap();
         let abrir = |macros, segundos| {

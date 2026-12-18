@@ -1,5 +1,5 @@
-//! Soltar archivos en la ventana con Wayland. winit todavía no lo ofrece.
-//! Usa la misma conexión con una cola propia, como hace smithay-clipboard.
+//! Dropping files on the window under Wayland. winit does not offer it yet.
+//! Uses the same connection with its own queue, as smithay-clipboard does.
 use crate::interfaz::{Emisor, Evento};
 use std::io::Read;
 use std::os::fd::AsFd;
@@ -16,7 +16,7 @@ struct Estado {
     cx: Connection,
 }
 
-/// Rutas locales de una lista `text/uri-list`.
+/// Local paths from a `text/uri-list` list.
 pub fn rutas(s: &[u8]) -> Vec<PathBuf> {
     use std::os::unix::ffi::OsStringExt;
     s.split(|b| *b == b'\n')
@@ -97,7 +97,7 @@ impl Dispatch<WlDataDevice, ()> for Estado {
                 o.destroy();
                 (s.emisor)(Evento::Abrir(rutas(&v.unwrap_or_default())));
             }
-            // Portapapeles: lo lleva smithay-clipboard.
+            // Clipboard: smithay-clipboard handles it.
             E::Selection { id: Some(o) } => o.destroy(),
             _ => {}
         }
@@ -108,7 +108,7 @@ impl Dispatch<WlDataDevice, ()> for Estado {
 }
 
 /// # Safety
-/// `pantalla` debe ser un `wl_display` válido hasta que termine el proceso.
+/// `pantalla` must be a valid `wl_display` until the process ends.
 pub unsafe fn escuchar(pantalla: *mut std::ffi::c_void, emisor: Emisor) {
     let b = wayland_backend::client::Backend::from_foreign_display(pantalla.cast());
     let cx = Connection::from_backend(b);

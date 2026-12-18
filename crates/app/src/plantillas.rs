@@ -1,14 +1,14 @@
-//! Plantillas: las integradas, hechas aquí en código (nada de binarios en el repositorio), y las del
-//! usuario, en su carpeta de plantillas (`xdg-user-dir TEMPLATES`, o `~/Plantillas`).
+//! Templates: the built-in ones, made here in code (no binaries in the repository), and the user's,
+//! in their templates folder (`xdg-user-dir TEMPLATES`, or `~/Plantillas`).
 //!
-//! Abrir una plantilla (`.dotx`, `.xltx`, `.potx`, `.ott`, `.ots`, `.otp`…) crea un documento nuevo sin
-//! título basado en ella: guardar nunca la sobrescribe.
+//! Opening a template (`.dotx`, `.xltx`, `.potx`, `.ott`, `.ots`, `.otp`…) creates a new untitled
+//! document based on it: saving never overwrites it.
 use crate::ajustes::Ajustes;
 use ooxml::arbol::escapar as esc;
 use ooxml::Paquete;
 use std::path::{Path, PathBuf};
 
-/// Más que esto no es una plantilla.
+/// Anything larger than this is not a template.
 pub const MAX_PLANTILLA: u64 = 64 << 20;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -26,7 +26,7 @@ impl Tipo {
             Tipo::Proyector => "Presentaciones",
         }
     }
-    /// Extensión del documento que sale de una plantilla integrada.
+    /// Extension of the document that comes out of a built-in template.
     pub fn ext(self) -> &'static str {
         match self {
             Tipo::Folio => "docx",
@@ -44,7 +44,7 @@ impl Tipo {
     }
 }
 
-/// Cómo se dibuja la miniatura de una integrada.
+/// How the thumbnail of a built-in template is drawn.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Boceto {
     Carta,
@@ -76,7 +76,7 @@ pub const INTEGRADAS: [Integrada; 10] = [
     Integrada { nombre: "Presentación oscura", tipo: Tipo::Proyector, boceto: Boceto::Oscura },
 ];
 
-/// El documento de una plantilla integrada, con la letra y el nombre de las preferencias.
+/// The document of a built-in template, with the font and the name from the preferences.
 pub fn integrada(b: Boceto, a: &Ajustes) -> Vec<u8> {
     let (f, t, n) = (a.fuente(), a.tam(), a.nombre());
     let mut q = match b {
@@ -120,9 +120,9 @@ pub fn libro_en_blanco(a: &Ajustes) -> Paquete {
     q
 }
 
-// ---------- Plantillas del usuario ----------
+// ---------- User templates ----------
 
-/// Carpeta de plantillas del usuario. No hace falta que exista.
+/// The user's templates folder. It does not need to exist.
 pub fn carpeta() -> Option<PathBuf> {
     let home = crate::plataforma::casa()?;
     let d = std::env::var_os("XDG_TEMPLATES_DIR").map(PathBuf::from).filter(|p| p.is_absolute()).or_else(|| {
@@ -133,7 +133,7 @@ pub fn carpeta() -> Option<PathBuf> {
         let v = v.strip_prefix("$HOME").map_or(PathBuf::from(v), |r| home.join(r.trim_start_matches('/')));
         v.is_absolute().then_some(v)
     });
-    // Apuntar a la carpeta personal es la forma de desactivarla: entonces, la de siempre.
+    // Pointing it at the home folder is the way to disable it: then, the usual one.
     Some(d.filter(|d| d != &home).unwrap_or_else(|| home.join("Plantillas")))
 }
 pub fn es_plantilla(p: &Path) -> bool {
@@ -145,7 +145,7 @@ pub struct Propia {
     pub nombre: String,
     pub tipo: Tipo,
 }
-/// Lo que hay en la carpeta de plantillas: plantillas y documentos que sirven de base.
+/// What is in the templates folder: templates and documents that serve as a base.
 pub fn del_usuario() -> Vec<Propia> {
     carpeta().map(|d| en(&d)).unwrap_or_default()
 }
@@ -167,7 +167,7 @@ pub fn en(d: &Path) -> Vec<Propia> {
     v
 }
 
-// ---------- Convertir entre plantilla y documento ----------
+// ---------- Converting between template and document ----------
 
 const CAMBIOS: [(&str, &str, &str, &str); 6] = [
     ("dotx", "docx", "wordprocessingml.template.main+xml", "wordprocessingml.document.main+xml"),
@@ -186,7 +186,7 @@ fn tipos(b: Vec<u8>, de: &str, a: &str) -> Result<Vec<u8>, String> {
     }
     q.escribir().map_err(|e| e.to_string())
 }
-/// Documento nuevo a partir de una plantilla: su contenido y la extensión que le toca.
+/// New document from a template: its content and the extension it should have.
 pub fn a_documento(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), String> {
     let ext = ext.to_ascii_lowercase();
     if let Some(c) = CAMBIOS.iter().find(|c| c.0 == ext || c.1 == ext) {
@@ -200,21 +200,21 @@ pub fn a_documento(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), Str
     };
     r.map_err(|e| format!("no se puede leer la plantilla: {e}"))
 }
-/// Plantilla a partir de un documento: su contenido y su extensión.
+/// Template from a document: its content and its extension.
 pub fn a_plantilla(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), String> {
     let ext = ext.to_ascii_lowercase();
     let c = CAMBIOS.iter().find(|c| c.1 == ext || c.0 == ext).ok_or("este documento no se puede guardar como plantilla")?;
     Ok((tipos(b, c.3, c.2)?, c.0))
 }
 
-// ---------- Fechas ----------
+// ---------- Dates ----------
 
-/// Año, mes y día de hoy, en hora local.
+/// Today's year, month and day, in local time.
 pub fn hoy() -> (i64, u32, u32) {
     let s = crate::recuperacion::ahora() as i64;
     civil((s + ooxml::desfase_local(s)).div_euclid(86_400))
 }
-/// Días desde 1970 a fecha (algoritmo de Howard Hinnant).
+/// Days since 1970 to a date (Howard Hinnant's algorithm).
 pub fn civil(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
@@ -231,13 +231,13 @@ pub fn fecha_larga() -> String {
     let (a, m, d) = hoy();
     format!("{d} de {} de {a}", MESES[(m - 1) as usize % 12])
 }
-/// Número de serie de hoy en una hoja de cálculo (días desde el 30-12-1899).
+/// Today's serial number in a spreadsheet (days since 30-12-1899).
 fn serie_hoy() -> f64 {
     let s = crate::recuperacion::ahora() as i64;
     ((s + ooxml::desfase_local(s)).div_euclid(86_400) + 25_569) as f64
 }
 
-// ---------- Folio ----------
+// ---------- RustyWriter ----------
 
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -248,7 +248,7 @@ fn docx(cuerpo: &str, fuente: &str, tam: f32) -> Paquete {
     let t = "application/vnd.openxmlformats-officedocument.wordprocessingml";
     let f = esc(fuente);
     let sz = (tam * 2.).round().clamp(2., 800.) as u32;
-    // Los tamaños de los títulos van en proporción a la letra normal.
+    // Heading sizes are proportional to the normal font size.
     let x = |k: f32| ((sz as f32 * k).round() as u32).max(2);
     let estilo = |id: &str, nombre: &str, ppr: &str, rpr: &str| {
         format!("<w:style w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{nombre}\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:qFormat/><w:pPr>{ppr}</w:pPr><w:rPr>{rpr}</w:rPr></w:style>")
@@ -271,7 +271,7 @@ fn docx(cuerpo: &str, fuente: &str, tam: f32) -> Paquete {
     ])
 }
 
-/// Párrafo con estilo (o sin él), propiedades y un texto con sus propiedades de letra.
+/// Paragraph with a style (or without one), properties and a text with its run properties.
 fn par(estilo: &str, ppr: &str, rpr: &str, t: &str) -> String {
     let e = if estilo.is_empty() { String::new() } else { format!("<w:pStyle w:val=\"{estilo}\"/>") };
     let ppr = if e.is_empty() && ppr.is_empty() { String::new() } else { format!("<w:pPr>{e}{ppr}</w:pPr>") };
@@ -296,7 +296,7 @@ fn just(t: &str) -> String {
 fn vineta(t: &str) -> String {
     par("", "<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr><w:spacing w:after=\"60\"/>", "", t)
 }
-/// Tabla con bordes finos; la primera fila, en negrita y con fondo si `cabecera`.
+/// Table with thin borders; the first row bold and shaded if `cabecera`.
 fn tabla(anchos: &[u32], filas: &[&[&str]], cabecera: bool) -> String {
     let b = |n: &str| format!("<w:{n} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"A6A6A6\"/>");
     let bordes = ["top", "left", "bottom", "right", "insideH", "insideV"].map(b).concat();
@@ -407,15 +407,15 @@ fn fax(nombre: &str) -> String {
     .concat()
 }
 
-// ---------- Ábaco ----------
+// ---------- RustyCalc ----------
 
-/// Contenido de una celda: texto, número, o fórmula con su resultado ya calculado.
+/// Content of a cell: text, number, or formula with its result already computed.
 enum V {
     T(String),
     N(f64),
     F(String, Res),
 }
-/// Resultado guardado de una fórmula: así se ve bien en cualquier programa sin recalcular.
+/// Saved result of a formula: this way it shows correctly in any program without recalculating.
 enum Res {
     N(f64),
     Vacio,
@@ -425,7 +425,7 @@ struct Hoja {
     celdas: Vec<(u32, u32, V, u32)>,
     anchos: Vec<(u32, f32)>,
     combinadas: Vec<&'static str>,
-    /// Filas y columnas inmovilizadas.
+    /// Frozen rows and columns.
     fijas: Option<(u32, u32)>,
     sin_cuadricula: bool,
     horizontal: bool,
@@ -440,7 +440,7 @@ impl Hoja {
     fn f(&mut self, f: u32, c: u32, s: impl Into<String>, r: Res, e: u32) {
         self.celdas.push((f, c, V::F(s.into(), r), e));
     }
-    /// Celda vacía, pero con formato (bordes, moneda…).
+    /// Empty cell, but with formatting (borders, currency…).
     fn v(&mut self, f: u32, c: u32, e: u32) {
         self.celdas.push((f, c, V::T(String::new()), e));
     }
@@ -493,7 +493,7 @@ impl Hoja {
     }
 }
 const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-// Estilos de celda de las plantillas (índices de `cellXfs`).
+// Cell styles of the templates (indices into `cellXfs`).
 const NEGRITA: u32 = 1;
 const TITULO: u32 = 2;
 const CABECERA: u32 = 3;
@@ -548,7 +548,7 @@ fn xlsx(nombre: &str, h: &Hoja, fuente: &str, tam: f32) -> Paquete {
     let mut q = hoja::nuevo::plantilla(nombre);
     q.poner("xl/styles.xml", estilos.into_bytes());
     q.poner("xl/worksheets/sheet1.xml", h.xml().into_bytes());
-    // Que Excel y LibreOffice recalculen al abrir, por si acaso.
+    // Make Excel and LibreOffice recalculate on opening, just in case.
     if let Ok(w) = q.parte("xl/workbook.xml").map(|w| String::from_utf8_lossy(&w).into_owned()) {
         q.poner("xl/workbook.xml", w.replace("</workbook>", "<calcPr calcId=\"191029\" fullCalcOnLoad=\"1\"/></workbook>").into_bytes());
     }
@@ -558,10 +558,10 @@ fn celda(f: u32, c: u32) -> String {
     format!("{}{}", hoja::letras(c), f + 1)
 }
 
-/// Factura, o presupuesto con descuento por línea.
+/// Invoice, or quote with a per-line discount.
 fn factura(nombre: &str, presupuesto: bool) -> Hoja {
     let mut h = Hoja { sin_cuadricula: true, ..Default::default() };
-    // Columnas: concepto, cantidad, precio, [descuento], importe.
+    // Columns: item, quantity, price, [discount], amount.
     let imp = if presupuesto { 4 } else { 3 };
     h.anchos = if presupuesto { vec![(0, 40.), (1, 10.), (2, 15.), (3, 11.), (4, 16.)] } else { vec![(0, 46.), (1, 10.), (2, 16.), (3, 17.)] };
     h.t(0, 0, if presupuesto { "PRESUPUESTO" } else { "FACTURA" }, TITULO);
@@ -681,7 +681,7 @@ fn horario() -> Hoja {
     for (i, d) in ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"].iter().enumerate() {
         h.t(2, 1 + i as u32, d, CABECERA);
     }
-    // Cambiar la primera hora mueve todas las demás.
+    // Changing the first time moves all the others.
     let (a, n) = (3, 14);
     h.n(a, 0, 8. / 24., HORA);
     for i in 1..n {
@@ -698,7 +698,7 @@ fn horario() -> Hoja {
     h
 }
 
-// ---------- Proyector ----------
+// ---------- RustyImpress ----------
 
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const PP: &str = "http://schemas.openxmlformats.org/presentationml/2006/main";
@@ -808,7 +808,7 @@ mod pruebas {
             let mut e = documento::edicion::Editor::nuevo(x.clone()).unwrap_or_else(|e| panic!("{b:?}: {e}"));
             assert!(e.doc.avisos.is_empty(), "{b:?}: {:?}", e.doc.avisos);
             assert!(!e.cambiado());
-            // Se puede guardar tal cual (y se comprueba al releerlo).
+            // It can be saved as is (and this is checked by reading it back).
             e.bytes().unwrap();
             let p = temporal("a.docx", &x);
             let d = documento::Documento::abrir(&p).unwrap();
@@ -835,7 +835,7 @@ mod pruebas {
             assert!(h.avisos.is_empty(), "{b:?}: {:?}", h.avisos);
             assert!(l.avisos.is_empty(), "{b:?}: {:?}", l.avisos);
         }
-        // Factura: dos líneas y el total con IVA.
+        // Invoice: two lines and the total with VAT.
         let x = integrada(Boceto::Factura, &a);
         let mut q = Paquete::de_bytes(x.clone()).unwrap();
         let mut l = hoja::Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
@@ -844,14 +844,14 @@ mod pruebas {
         let valor = |l: &hoja::Libro, f: u32, c: u32| hoja::evaluar::valor_celda(l, &l.hojas[0], f, c);
         assert_eq!(valor(&l, 16, 3), hoja::evaluar::Valor::Num(20.));
         assert_eq!(valor(&l, 18, 3), hoja::evaluar::Valor::Txt(String::new()));
-        // Base 25,5; IVA 5,355; IRPF 0; total 30,855.
+        // Base 25.5; VAT 5.355; IRPF 0; total 30.855.
         let total = match valor(&l, 32, 3) {
             hoja::evaluar::Valor::Num(n) => n,
             v => panic!("{v:?}"),
         };
         assert!((total - 30.855).abs() < 1e-9, "{total}");
         e.bytes(&l).unwrap();
-        // Horario: cambiar la primera hora mueve las demás.
+        // Timetable: changing the first time moves the rest.
         let x = integrada(Boceto::Horario, &a);
         let mut q = Paquete::de_bytes(x.clone()).unwrap();
         let mut l = hoja::Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
