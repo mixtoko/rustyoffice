@@ -1,0 +1,30 @@
+name: Bug report / Error
+description: Something does not open, look or work right
+labels: [bug]
+body:
+  - type: textarea
+    id: que
+    attributes:
+      label: What happened / Qué pasó
+      description: What you did, what you expected and what you got. Screenshots help.
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: App
+      options: [RustyWriter, RustyCalc, RustyImpress, RustyOffice launcher]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and system / Versión y sistema
+      placeholder: "0.1.0, Arch Linux, Wayland (GNOME)"
+    validations:
+      required: true
+  - type: textarea
+    id: archivo
+    attributes:
+      label: Sample file / Archivo de ejemplo
+      description: If a file shows the problem, attach a small one with nothing private in it.

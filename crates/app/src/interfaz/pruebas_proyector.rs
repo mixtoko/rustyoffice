@@ -333,3 +333,26 @@ fn entradas_en_orden_de_clic_al_presentar() {
     assert_eq!(e.entradas(0).len(), 1);
     std::fs::remove_file(ruta).unwrap();
 }
+
+#[test]
+fn un_odp_se_edita_y_se_guarda_como_odp() {
+    let odp = odf::laminas::de_pptx(&Editor::en_blanco().bytes().unwrap()).unwrap().bytes;
+    let ruta = std::env::temp_dir().join(format!("oficina-odp-{}.odp", std::process::id()));
+    std::fs::write(&ruta, odp).unwrap();
+    let mut b = Banco::nuevo();
+    b.app.abrir(ruta.clone());
+    b.esperar();
+    let id = b.ids()[0];
+    let c = b.centro_de(id);
+    b.clic(c.0, c.1);
+    b.escribe("Desde ODP");
+    b.pulsa(Tecla::Letra('s'), true, false);
+    assert!(!b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
+    // Still OpenDocument on disk, with the new text.
+    let (pptx, _) = crate::formatos::leer(&ruta).unwrap();
+    assert!(crate::formatos::odf(&ruta).is_some());
+    let mut e = Editor::nuevo(pptx).unwrap();
+    let (_, f) = e.dibujar(0, &mut b.app.fuentes).unwrap();
+    assert!(f.iter().any(|f| f.texto.as_ref().is_some_and(|t| t.hitos.iter().any(|h| h.log.contains("ODP")))));
+    std::fs::remove_file(ruta).unwrap();
+}

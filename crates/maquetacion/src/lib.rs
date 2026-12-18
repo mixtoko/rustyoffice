@@ -35,6 +35,8 @@ pub struct Sale {
     pub ini: u32,
     /// Vale por un solo carácter, sea lo que sea lo que enseña.
     pub fijo: bool,
+    /// Idioma del texto, para la ortografía (`documento::idioma`).
+    pub idioma: u16,
 }
 impl TextoPag {
     /// Posición en el párrafo de un byte de lo que se ve.
