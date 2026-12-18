@@ -219,6 +219,7 @@ impl App {
             o.push(Command::Polygon { points: circle(3.5), color: t.accent });
         }
         self.label(o, s, x + 22., y + 13., SIZE, t.text, false);
+        super::access::check([x, y + 6., 16., 14.], on, true);
         self.areas.push(([x, y, w, 26.], a));
         w
     }

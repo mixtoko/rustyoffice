@@ -8,6 +8,7 @@ use presentation::ShapeView;
 use std::collections::HashMap;
 
 mod spelling;
+pub(super) mod access;
 mod animation_pane;
 mod sorter;
 mod extra;
