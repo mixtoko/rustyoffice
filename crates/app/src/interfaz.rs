@@ -1,6 +1,11 @@
 //! Estado de la aplicación y su interfaz, sin depender de la ventana.
 mod archivo;
 mod barra;
+mod datos;
+mod dinamica;
+mod esquema;
+mod importar;
+mod objetivo;
 mod filtro;
 mod zona;
 mod hoja;
@@ -250,6 +255,8 @@ enum Accion {
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    /// Menú Datos de Ábaco y sus paneles.
+    Datos(datos::Acc),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -260,6 +267,7 @@ enum Cual {
     Reemplazo,
     NombreHoja,
     Filtro,
+    Datos(u8),
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -299,6 +307,7 @@ pub struct App {
     menu: Option<barra::Menu>,
     filtro: Option<filtro::Panel>,
     zona_papel: Option<zona::PanelZona>,
+    datos: datos::Datos,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -458,6 +467,7 @@ impl App {
             menu: None,
             filtro: None,
             zona_papel: None,
+            datos: Default::default(),
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -739,6 +749,7 @@ impl App {
         }
         let mut o = vec![];
         self.botones_filtro();
+        self.botones_esquema();
         self.sobre_hoja(&mut o, t);
         self.centro(&mut o, t);
         self.pintar_notas(&mut o, t);
@@ -776,6 +787,7 @@ impl App {
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
+        self.pintar_datos(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -864,6 +876,7 @@ impl App {
         let mut x = 6.;
         x += self.boton(o, "Archivo ▾", x, y, h, Accion::MenuArchivo, t) + 2.;
         x += self.boton(o, "Abrir", x, y, h, Accion::Abrir, t) + 2.;
+        x += self.boton_datos(o, x, y, h, t);
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
@@ -1347,6 +1360,7 @@ impl App {
             Accion::FiltroOrdenar(d) => self.ordenar_filtro(d),
             Accion::FiltroAceptar => self.aceptar_filtro(),
             Accion::FiltroCerrar => {}
+            Accion::Datos(d) => return self.hacer_datos(d),
             Accion::Pestana(i) => self.elegir(i),
             Accion::Cerrar(i) => self.pedir_cerrar(i),
             Accion::CerrarActual => self.pedir_cerrar(self.actual),
@@ -1464,6 +1478,7 @@ impl App {
             Cual::Reemplazo => self.reemplazo.as_mut(),
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
+            Cual::Datos(i) => self.campo_datos(i),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
         }
     }
@@ -1677,6 +1692,9 @@ impl App {
         None
     }
     pub fn soltar(&mut self, x: f32, y: f32) -> Option<Orden2> {
+        if self.soltar_datos(x, y) {
+            return None;
+        }
         let a = std::mem::replace(&mut self.arrastre, Arrastre::No);
         match a {
             Arrastre::Borde { filas, i } => self.soltar_borde(filas, i, x, y),
@@ -1766,6 +1784,9 @@ impl App {
         if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() {
             return;
         }
+        if self.datos.abierto() {
+            return self.rueda_datos(dy);
+        }
         if let Some(p) = &mut self.filtro {
             p.rodar(dy);
             return;
@@ -1794,7 +1815,9 @@ impl App {
         if self.menu.is_some() || self.pregunta.is_some() {
             return;
         }
-        if let Some(p) = &mut self.zona_papel {
+        if self.datos.abierto() {
+            self.pegar_datos(&linea());
+        } else if let Some(p) = &mut self.zona_papel {
             p.campo.insertar(&linea());
         } else if let Some(p) = &mut self.filtro {
             p.campo.insertar(&linea());
@@ -1841,6 +1864,12 @@ impl App {
         }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);
+        }
+        if self.datos.abierto() {
+            return self.tecla_datos(k, m, texto);
+        }
+        if self.atajo_datos(k, m) {
+            return None;
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);
@@ -2054,6 +2083,8 @@ impl App {
 
 #[cfg(test)]
 mod pruebas_hoja;
+#[cfg(test)]
+mod pruebas_datos;
 #[cfg(test)]
 mod pruebas_word;
 

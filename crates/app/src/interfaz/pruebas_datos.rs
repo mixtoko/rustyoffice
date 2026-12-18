@@ -1,0 +1,88 @@
+//! UI tests of the Data menu: pivot tables, outline, CSV import and goal seek.
+use super::datos::{Acc, Panel};
+use super::pruebas::Banco;
+use super::*;
+
+impl Banco {
+    fn teclear(&mut self, s: &str) {
+        for c in s.chars() {
+            let t = c.to_string();
+            self.app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
+        }
+        self.tecla(Tecla::Intro, false);
+    }
+    fn libro_datos(&self) -> &VistaHoja {
+        let Some(Vista::Hoja(v)) = self.app.vista() else { panic!("not a sheet") };
+        v
+    }
+    fn celda(&self, a1: &str) -> String {
+        let (f, c) = ::hoja::referencia(a1).unwrap();
+        let v = self.libro_datos();
+        v.libro.visible(&v.hoja().unwrap(), f, c)
+    }
+    fn a(&mut self, a1: &str) {
+        let c = self.libro_datos().caja(::hoja::Rango::leer(a1).unwrap());
+        self.clic(c[0] + c[2] / 2., c[1] + c[3] / 2.);
+    }
+    /// New book with a small table in A1:B5.
+    pub(super) fn tabla() -> Banco {
+        let mut b = Banco::nuevo();
+        b.accion(Accion::Nuevo);
+        for s in ["Region", "Norte", "Sur", "Norte", "Este"] {
+            b.teclear(s);
+        }
+        b.a("B1");
+        for s in ["Ventas", "10", "20", "5", "7"] {
+            b.teclear(s);
+        }
+        b.a("A1");
+        b
+    }
+}
+
+#[test]
+fn tabla_dinamica_desde_el_menu() {
+    let mut b = Banco::tabla();
+    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Datos(Acc::Dinamica));
+    let Some(Panel::Dinamica(p)) = &b.app.datos.panel else { panic!("no panel") };
+    assert_eq!(p.def.origen, ::hoja::Rango::leer("A1:B5").unwrap());
+    // Region to rows with the keyboard, Ventas to values by dragging it.
+    b.tecla(Tecla::Letra('3'), false);
+    b.pintar();
+    let campo = b.app.zonas.iter().find(|z| z.1 == Accion::Datos(Acc::DCampo(1))).unwrap().0;
+    let caja = b.app.zonas.iter().find(|z| z.1 == Accion::Datos(Acc::DCaja(3))).unwrap().0;
+    b.app.mover(campo[0] + 5., campo[1] + 5.);
+    b.app.pulsar(campo[0] + 5., campo[1] + 5., Mods::default(), 1);
+    b.app.mover(caja[0] + 20., caja[1] + 20.);
+    b.pintar();
+    b.app.soltar(caja[0] + 20., caja[1] + 20.);
+    let Some(Panel::Dinamica(p)) = &b.app.datos.panel else { panic!("no panel") };
+    assert_eq!((p.def.filas.clone(), p.def.valores.len()), (vec![0], 1));
+    b.tecla(Tecla::Intro, false);
+    assert!(b.app.datos.panel.is_none());
+    assert_eq!(b.libro_datos().libro.hojas.len(), 2);
+    assert_eq!((b.celda("A1"), b.celda("B1")), ("Region".into(), "Suma de Ventas".into()));
+    assert_eq!((b.celda("A2"), b.celda("B2"), b.celda("B3"), b.celda("B5")), ("Este".into(), "7".into(), "15".into(), "42".into()));
+    // Change the source, refresh from the right-click menu.
+    b.app.vista_hoja().unwrap().ir_a_hoja(0);
+    b.pintar();
+    b.a("B2");
+    b.teclear("100");
+    b.app.vista_hoja().unwrap().ir_a_hoja(1);
+    b.pintar();
+    b.a("B3");
+    let (x, y) = (b.app.raton.0, b.app.raton.1);
+    b.app.pulsar_derecho(x, y);
+    b.accion(Accion::Datos(Acc::Actualizar));
+    assert_eq!(b.celda("B5"), "132");
+    // Undo goes back to the old values.
+    b.tecla(Tecla::Letra('z'), true);
+    assert_eq!(b.celda("B5"), "42");
+    // Changing it: Ventas becomes a count.
+    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Datos(Acc::Dinamica));
+    b.accion(Accion::Datos(Acc::DFuncion(0)));
+    b.accion(Accion::Datos(Acc::Aceptar));
+    assert_eq!((b.celda("B1"), b.celda("B5")), ("Cuenta de Ventas".into(), "4".into()));
+}
