@@ -98,6 +98,8 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters.
 - Word count in the status bar; find and replace with match case and whole words.
 - Paste with formatting from other applications (HTML) and copy as HTML; Save As plain text or HTML.
+- Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; a picture watermark.
+- Fields: date, time, author, title, subject, file name, page and page count, updated on open, print and PDF export.
 - Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record.
 - Equations from Word (OMML) and OpenDocument (MathML), inline or as their own paragraph, on screen, in PDF and in print. Insert > Equation and double-click open an editor in LibreOffice Math syntax with a live preview and a palette.
 </details>
@@ -222,7 +224,7 @@ You only need to do this once.
 | Any distribution | `RustyOffice-VERSION-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage`, then run it |
 | Any distribution, no root | `rustyoffice-VERSION-linux-x86_64.tar.gz` (`-aarch64`) | unpack it and run `./install.sh` (into `~/.local`; `./install.sh --uninstall` removes it) |
 
-It is designed for Wayland; on X11, copying needs `xclip` and pasting is not available yet. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+It works on Wayland and X11. On X11 the clipboard is native (no `xclip`): copy and paste text, formatting and images, middle-click paste of the selection, and the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
 
 ## Build from source
 You need a recent stable Rust toolchain.
@@ -241,7 +243,6 @@ RustyOffice is an alpha: it is used for real documents every day, but expect rou
 - Password-protected files do not open. Macros are kept when saving, but never run.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US. There is no Function Wizard yet: functions are typed with autocompletion and help.
-- On X11, pasting is not available yet (Wayland is the main target).
 - Windows and macOS builds are new and less tested than Linux.
 
 ## Contributing

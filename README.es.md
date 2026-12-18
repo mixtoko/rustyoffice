@@ -100,6 +100,8 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.
 - Pegar con formato desde otros programas (HTML) y copiar como HTML; Guardar como texto sin formato o HTML.
+- Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.
+- Campos: fecha, hora, autor, título, asunto, nombre de archivo, página y total de páginas, al día al abrir, imprimir y exportar a PDF.
 - Combinar correspondencia con datos de Excel, ODS o CSV, con vista previa, en un documento nuevo, un PDF o un PDF por registro.
 - Ecuaciones de Word (OMML) y de OpenDocument (MathML), en línea o en su propio párrafo, en pantalla, en PDF y al imprimir. Insertar > Ecuación y el doble clic abren un editor con la sintaxis de LibreOffice Math, vista previa al momento y una paleta.
 </details>
@@ -224,7 +226,7 @@ Solo hace falta la primera vez.
 | Cualquier distribución | `RustyOffice-VERSIÓN-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage` y ejecútalo |
 | Cualquier distribución, sin root | `rustyoffice-VERSIÓN-linux-x86_64.tar.gz` (`-aarch64`) | descomprímelo y ejecuta `./install.sh` (en `~/.local`; `./install.sh --uninstall` lo quita) |
 
-Está pensada para Wayland; en X11, copiar necesita `xclip` y todavía no se puede pegar. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
+Funciona en Wayland y en X11. En X11 el portapapeles es nativo (sin `xclip`): copiar y pegar texto, formato e imágenes, pegar la selección con el botón central, y lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
 
 ## Compilar
 Hace falta una versión estable reciente de Rust.
@@ -243,7 +245,6 @@ RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene 
 - Los archivos con contraseña no se abren. Las macros se conservan al guardar, pero nunca se ejecutan.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
 - RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US. Aún no hay Asistente de funciones: las funciones se escriben con autocompletado y ayuda.
-- En X11 todavía no se puede pegar (Wayland es el objetivo principal).
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 
 ## Contribuir
