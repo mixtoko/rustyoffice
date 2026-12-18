@@ -151,6 +151,8 @@ pub struct PropP {
     pub bordes: Bordes,
     pub fondo: Option<Color>,
     pub num: Option<(i64, usize)>,
+    /// Nivel de esquema (0 es el de los títulos principales), para el índice.
+    pub esquema: Option<u8>,
 }
 impl Default for PropP {
     fn default() -> Self {
@@ -172,6 +174,7 @@ impl Default for PropP {
             bordes: [None; 4],
             fondo: None,
             num: None,
+            esquema: None,
         }
     }
 }

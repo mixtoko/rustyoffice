@@ -529,3 +529,155 @@ fn copiar_sin_lo_borrado() {
     r.0[0].escribir(&mut o);
     assert!(!o.contains("XY") && !o.contains("ins") && o.contains("cd"), "{o}");
 }
+
+// ---------- Comentarios, notas, enlaces, marcadores, índice y párrafo ----------
+
+fn parte(e: &mut Editor, n: &str) -> String {
+    let b = e.bytes().unwrap();
+    Paquete::de_bytes(b).unwrap().parte(n).map(|x| String::from_utf8(x.to_vec()).unwrap()).unwrap_or_default()
+}
+
+#[test]
+fn comentarios_responder_resolver_y_borrar() {
+    let mut e = con(&p("Hola mundo cruel"));
+    e.autor = "Ana Pi".into();
+    let s = (en(&e, 0, 5), en(&e, 0, 10));
+    e.comentar(s, "Revisar\nesto").unwrap();
+    assert_eq!(textos(&e), ["Hola mundo cruel"]);
+    assert_eq!(e.doc.comentarios.len(), 1);
+    let c = &e.doc.comentarios[0];
+    assert_eq!((c.autor.as_str(), c.texto.as_str(), c.iniciales.as_str()), ("Ana Pi", "Revisar\nesto", "AP"));
+    assert_eq!(e.comentario_en(en(&e, 0, 7)), Some(0));
+    assert_eq!(e.comentario_en(en(&e, 0, 12)), None);
+    // Sin nada elegido, la palabra del cursor.
+    e.comentar((en(&e, 0, 13), en(&e, 0, 13)), "otro").unwrap();
+    assert_eq!(e.comentario_en(en(&e, 0, 12)), Some(1));
+    let s0 = (e.inicio(), e.inicio());
+    e.responder(s0, 0, "De acuerdo").unwrap();
+    assert_eq!(e.doc.comentarios.len(), 3);
+    let r = e.doc.comentarios.iter().position(|c| c.texto == "De acuerdo").unwrap();
+    assert_eq!(e.doc.comentarios[r].padre, Some(0));
+    e.resolver_comentario(s0, 0, true).unwrap();
+    assert!(e.doc.comentarios[0].resuelto);
+    e.cambiar_comentario(s0, 0, "Revisado").unwrap();
+    assert_eq!(e.doc.comentarios[0].texto, "Revisado");
+    assert!(e.doc.comentarios[0].resuelto, "cambiar el texto no pierde lo resuelto");
+    // Al guardar y volver a abrir sigue todo.
+    let b = e.bytes().unwrap();
+    let mut o = Editor::nuevo(b).unwrap();
+    let v: Vec<(String, Option<usize>, bool)> = o.doc.comentarios.iter().map(|c| (c.texto.clone(), c.padre, c.resuelto)).collect();
+    assert_eq!(v.len(), 3);
+    assert!(v.contains(&("Revisado".into(), None, true)) && v.contains(&("De acuerdo".into(), Some(0), false)));
+    let x = parte(&mut o, "word/_rels/document.xml.rels");
+    assert!(x.contains("commentsExtended") && x.contains("schemas.microsoft.com/office/2011"), "{x}");
+    // Borrar el primero se lleva su respuesta y sus marcas.
+    o.borrar_comentario((o.inicio(), o.inicio()), 0).unwrap();
+    assert_eq!(o.doc.comentarios.len(), 1);
+    assert_eq!(o.doc.comentarios[0].texto, "otro");
+    let x = xml(&mut o);
+    assert_eq!(x.matches("commentRangeStart").count(), 1, "{x}");
+    assert_eq!(x.matches("commentReference").count(), 1, "{x}");
+    assert_eq!(textos(&o), ["Hola mundo cruel"]);
+    while o.deshacer(false).is_some() {}
+    assert_eq!(o.doc.comentarios.len(), 3);
+    while e.deshacer(false).is_some() {}
+    assert!(e.doc.comentarios.is_empty());
+    assert!(!xml(&mut e).contains("comment"));
+}
+
+#[test]
+fn notas_al_pie_y_al_final() {
+    let mut e = con(&format!("{}{}", p("Primero"), p("Segundo")));
+    let s = e.insertar_nota((en(&e, 0, 7), en(&e, 0, 7)), false).unwrap();
+    assert_eq!(e.doc.notas.len(), 1);
+    assert_eq!(e.doc.notas[0].marca, "1");
+    // El cursor queda en la nota, y se escribe en ella.
+    assert!(!e.en_cuerpo(s.1.p));
+    e.escribir(s, "Fuente: yo", &[]).unwrap();
+    assert_eq!(e.referencia_de_nota(s.1.p).map(|r| r.i), Some(8));
+    let t = |e: &Editor| e.doc.notas.iter().map(|n| { let mut v = vec![]; parrafos(&n.bloques, &mut |p| v.push(p.texto())); v.join("|") }).collect::<Vec<_>>();
+    assert_eq!(t(&e), ["1 Fuente: yo"]);
+    e.insertar_nota((en(&e, 0, 0), en(&e, 0, 0)), false).unwrap();
+    // La numeración sigue el orden del texto.
+    assert_eq!(e.doc.notas.iter().map(|n| n.marca.as_str()).collect::<Vec<_>>().len(), 2);
+    e.insertar_nota((en(&e, 1, 7), en(&e, 1, 7)), true).unwrap();
+    assert!(e.doc.notas.iter().any(|n| n.final_));
+    let b = e.bytes().unwrap();
+    let o = Editor::nuevo(b).unwrap();
+    assert_eq!(o.doc.notas.len(), 3);
+    assert!(t(&o).iter().any(|x| x.ends_with("Fuente: yo")));
+    while e.deshacer(false).is_some() {}
+    assert!(e.doc.notas.is_empty());
+}
+
+#[test]
+fn enlaces_marcadores_y_referencias() {
+    let mut e = con(&format!("{}{}", p("Ver la web de antes"), p("Aquí")));
+    e.poner_enlace((en(&e, 0, 4), en(&e, 0, 10)), "ejemplo.org", "").unwrap();
+    assert_eq!(e.enlace_en(en(&e, 0, 5)).as_deref(), Some("https://ejemplo.org"));
+    assert_eq!(textos(&e)[0], "Ver la web de antes");
+    assert!(e.poner_enlace((en(&e, 0, 0), en(&e, 0, 2)), "javascript:alert(1)", "").is_err());
+    // Cambiar el destino desde el cursor.
+    e.poner_enlace((en(&e, 0, 6), en(&e, 0, 6)), "https://otro.es", "").unwrap();
+    assert_eq!(e.enlace_en(en(&e, 0, 5)).as_deref(), Some("https://otro.es"));
+    e.quitar_enlace((en(&e, 0, 6), en(&e, 0, 6))).unwrap();
+    assert_eq!(e.enlace_en(en(&e, 0, 5)), None);
+    assert!(!xml(&mut e).contains("hyperlink"));
+    // Enlace nuevo sin nada elegido: escribe el texto.
+    e.poner_enlace((en(&e, 1, 5), en(&e, 1, 5)), "ana@correo.es", "").unwrap();
+    assert_eq!(textos(&e)[1], "Aquíana@correo.es");
+    assert_eq!(e.enlace_en(en(&e, 1, 8)).as_deref(), Some("mailto:ana@correo.es"));
+    e.poner_marcador((en(&e, 0, 0), en(&e, 0, 3)), "inicio del texto").unwrap();
+    assert_eq!(e.marcadores().iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["inicio_del_texto"]);
+    assert!(e.poner_marcador((en(&e, 0, 0), en(&e, 0, 0)), "inicio del texto").is_err());
+    e.insertar_referencia((en(&e, 1, 0), en(&e, 1, 0)), "inicio_del_texto", None).unwrap();
+    assert!(textos(&e)[1].starts_with("Ver la web de antes"));
+    e.insertar_referencia((en(&e, 1, 0), en(&e, 1, 0)), "inicio_del_texto", Some(7)).unwrap();
+    assert!(textos(&e)[1].starts_with("7Ver"));
+    let x = xml(&mut e);
+    assert!(x.contains("PAGEREF inicio_del_texto") && x.contains("REF inicio_del_texto"));
+    e.insertar_campo((en(&e, 1, 0), en(&e, 1, 0)), CampoNuevo::Paginas, 3, 12).unwrap();
+    assert!(textos(&e)[1].starts_with("\u{1}7Ver"), "{:?}", textos(&e));
+}
+
+#[test]
+fn indice_con_titulos() {
+    let t = |n: u8, s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>");
+    let mut e = con(&format!("{}{}{}{}", p("Portada"), t(0, "Uno"), p("texto"), t(1, "Uno y medio")));
+    let s = (en(&e, 0, 0), en(&e, 0, 0));
+    e.insertar_indice(s, &|_| Some(4)).unwrap();
+    let v = textos(&e);
+    assert!(v.iter().any(|x| x.contains("Uno\t4")) && v.iter().any(|x| x.contains("Uno y medio\t4")), "{v:?}");
+    let x = xml(&mut e);
+    assert!(x.contains("Table of Contents") && x.contains("w:anchor=\"_Toc") && x.contains("w:leader=\"dot\""));
+    let m = x.split("w:anchor=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let destino = e.ir_a_marcador(&m).unwrap();
+    assert_eq!(e.logico(destino.p), "Uno");
+    // Actualizar no pone otro: cambia el que hay.
+    e.insertar_indice((e.inicio(), e.inicio()), &|_| Some(9)).unwrap();
+    let v = textos(&e);
+    assert!(v.iter().any(|x| x.contains("Uno\t9")) && !v.iter().any(|x| x.contains("\t4")), "{v:?}");
+    assert_eq!(xml(&mut e).matches("Table of Contents").count(), 1);
+    e.deshacer(false).unwrap();
+    e.deshacer(false).unwrap();
+    assert!(!xml(&mut e).contains("Table of Contents"));
+}
+
+#[test]
+fn parrafo_columnas_y_secciones() {
+    let mut e = con(&format!("{}{}", p("uno"), p("dos")));
+    let d = DatosParrafo { izq: 36., der: 0., primera: -18., antes: 6., despues: 12., interlinea: 1.5, alin: Alin::Justificado, con_siguiente: true, viudas: false, borde: true, fondo: Some(0xFFEE00) };
+    e.parrafos_con((en(&e, 0, 1), en(&e, 0, 1)), &FormatoP::Datos(d.clone())).unwrap();
+    let pr = &e.parrafo(en(&e, 0, 0).p).unwrap().prop;
+    assert_eq!(DatosParrafo::de(pr), d);
+    e.columnas((e.inicio(), e.inicio()), 2).unwrap();
+    assert_eq!(e.doc.secciones[0].columnas, 2);
+    e.salto_seccion((en(&e, 0, 3), en(&e, 0, 3))).unwrap();
+    assert_eq!(e.doc.secciones.len(), 2);
+    e.deshacer(false).unwrap();
+    assert_eq!(e.doc.secciones.len(), 1);
+    e.salto_columna((en(&e, 1, 1), en(&e, 1, 1))).unwrap();
+    assert!(xml(&mut e).contains("w:type=\"column\""));
+    e.primera_distinta((e.inicio(), e.inicio()), true).unwrap();
+    assert!(e.doc.secciones[0].primera_distinta && e.doc.secciones[0].cabeceras[1].is_some());
+}
