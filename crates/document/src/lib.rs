@@ -13,6 +13,7 @@ pub mod html;
 pub mod fields;
 pub mod watermark;
 pub mod typography;
+pub mod table_formula;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]

@@ -109,3 +109,59 @@ fn hyphenation_options_and_soft_hyphens() {
     let second = e.neighbor(e.start().p, 1).unwrap();
     assert_eq!(e.paragraph(second).unwrap().text(), "Ca\u{AD}sa");
 }
+
+fn table_xml(rows: &[&[&str]]) -> String {
+    let mut s = String::from("<w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>");
+    for r in rows {
+        s.push_str("<w:tr>");
+        for c in *r {
+            s.push_str(&format!("<w:tc>{}</w:tc>", p(c)));
+        }
+        s.push_str("</w:tr>");
+    }
+    s + "</w:tbl>"
+}
+/// Paragraph of each cell, by rows.
+fn cells(e: &Editor) -> Vec<u32> {
+    let mut v = vec![];
+    let mut q = Some(e.start().p);
+    while let Some(x) = q {
+        if e.in_table(x) {
+            v.push(x);
+        }
+        q = e.neighbor(x, 1);
+    }
+    v
+}
+
+#[test]
+fn formulas_in_cells() {
+    let mut e = editor_with(&format!("{}{}", table_xml(&[&["Concepto", "Importe"], &["Pan", "1,50"], &["Leche", "2,25"], &["Total", ""]]), p("fin")));
+    let c = cells(&e);
+    let total = c[7];
+    let s = e.insert_table_formula(at(total, 0), "=SUM(ABOVE)", None).unwrap();
+    assert_eq!(e.paragraph(total).unwrap().text(), "3,75");
+    // A picture for the number; the cell's formula is replaced.
+    e.insert_table_formula(s, "SUM(ABOVE)*2", Some("#,##0.00 €")).unwrap();
+    assert_eq!(e.paragraph(total).unwrap().text(), "7,50 €");
+    // The label cell can have its own: the number of rows above.
+    e.insert_table_formula(at(c[6], 5), "COUNT(B1:B3)", None).unwrap();
+    assert_eq!(e.paragraph(c[6]).unwrap().text(), "Total2");
+    // Outside a table it says so.
+    let last = e.neighbor(total, 1).unwrap();
+    assert!(e.insert_table_formula(at(last, 0), "1+1", None).is_err());
+    // Change a number and update: both formulas follow.
+    let milk = c[5];
+    e.replace("2,25", "3,25", Some(TextPos { p: milk, i: 0 }), at(milk, 0)).unwrap();
+    assert_eq!(e.paragraph(milk).unwrap().text(), "3,25");
+    let (_, n) = e.update_table_formulas(at(milk, 0)).unwrap();
+    assert_eq!(n, 2);
+    assert_eq!(e.paragraph(total).unwrap().text(), "9,50 €");
+    // Kept in the file as fields; one undo step takes the update back.
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("=SUM(ABOVE)") && x.contains("\\# &quot;#,##0.00 €&quot;"), "{x}");
+    e.undo(false);
+    assert_eq!(e.paragraph(total).unwrap().text(), "7,50 €");
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(f.paragraph(cells(&f)[7]).unwrap().text(), "7,50 €");
+}

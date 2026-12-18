@@ -26,6 +26,7 @@ mod typography_edit;
 mod watermark_edit;
 mod alpha_index;
 mod hyphen_options;
+mod cell_formulas;
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
 pub use watermark_edit::PictureWatermark;
