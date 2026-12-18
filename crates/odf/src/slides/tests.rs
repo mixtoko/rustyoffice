@@ -235,14 +235,14 @@ fn libreoffice_opens_odp() {
     }
 }
 
-/// Measures with large presentations from `RUSTYOFFICE_ODF_MEASURE` (grande.odp and grande.pptx, from `hacer_pptx.py --grande 50`):
+/// Measures with large presentations from `RUSTYOFFICE_ODF_MEASURE` (large.odp and large.pptx, from `tests/fixtures/make_pptx.py large.pptx --large 50`):
 /// `RUSTYOFFICE_ODF_MEASURE=folder cargo test --release -p odf -- --ignored --nocapture measure`.
 #[test]
 #[ignore]
 fn measure() {
     let d = PathBuf::from(std::env::var("RUSTYOFFICE_ODF_MEASURE").unwrap());
-    let odp = std::fs::read(d.join("grande.odp")).unwrap();
-    let pptx = std::fs::read(d.join("grande.pptx")).unwrap();
+    let odp = std::fs::read(d.join("large.odp")).unwrap();
+    let pptx = std::fs::read(d.join("large.pptx")).unwrap();
     let t = std::time::Instant::now();
     let a = to_pptx(&odp).unwrap();
     let t_a = t.elapsed();

@@ -1,4 +1,4 @@
-//! Creates the test files for the benchmark suite (`tools/banco.sh`).
+//! Creates the test files for the benchmark suite (`tools/bench.sh`).
 //! Everything comes from here, deterministically: never the user's documents.
 //! Usage: `cargo run --release --example banco_archivos -p ooxml -- CARPETA`
 use std::fmt::Write as _;

@@ -44,7 +44,7 @@ pub trait Screen {
     fn with_token(&mut self) -> Option<WindowCommand> {
         None
     }
-    /// A named command from `--guion` (`o:templates`…).
+    /// A named command from `--script` (`o:templates`…).
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
     }

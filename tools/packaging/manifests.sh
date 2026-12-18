@@ -2,7 +2,7 @@
 # Writes draft manifests for Flatpak, winget, Homebrew and the AUR that point at the
 # release's files and checksums. They are not submitted anywhere: they are a starting
 # point for whoever publishes in those stores.
-# Usage: herramientas/paquetes/manifiestos.sh VERSION DIST_DIR OUT_DIR
+# Usage: tools/packaging/manifests.sh VERSION DIST_DIR OUT_DIR
 set -euo pipefail
 V=${1:?version}; D=${2:?dist dir}; O=${3:?out dir}
 URL=https://github.com/mixtoko/rustyoffice/releases/download/v$V
@@ -30,7 +30,7 @@ modules:
       - install -Dm755 bin/rustyoffice /app/bin/rustyoffice
       - for c in rustywriter rustycalc rustyimpress rustydraw; do ln -s rustyoffice /app/bin/\$c; done
       - for c in rustyoffice rustywriter rustycalc rustyimpress rustydraw; do install -Dm644 share/icons/hicolor/scalable/apps/\$c.svg /app/share/icons/hicolor/scalable/apps/io.github.mixtoko.\$c.svg; done
-      - for c in rustyoffice rustywriter rustycalc rustyimpress rustydraw; do bin/rustyoffice --escritorio \$c \$c | sed "s/^Icon=.*/Icon=io.github.mixtoko.\$c/" > \$c.desktop; install -Dm644 \$c.desktop /app/share/applications/io.github.mixtoko.\$c.desktop; done
+      - for c in rustyoffice rustywriter rustycalc rustyimpress rustydraw; do bin/rustyoffice --desktop-entry \$c \$c | sed "s/^Icon=.*/Icon=io.github.mixtoko.\$c/" > \$c.desktop; install -Dm644 \$c.desktop /app/share/applications/io.github.mixtoko.\$c.desktop; done
       - install -Dm644 share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml /app/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml
     sources:
       - type: archive
@@ -133,14 +133,14 @@ sha256sums_aarch64=('$(suma rustyoffice-$V-linux-aarch64.tar.gz)')
 package() {
   cd "rustyoffice-\$_ver-linux-\$CARCH"
   install -Dm755 bin/rustyoffice "\$pkgdir/usr/bin/rustyoffice"
-  for c in \$(bin/rustyoffice --componentes); do
+  for c in \$(bin/rustyoffice --components); do
     [ "\$c" = rustyoffice ] || ln -s rustyoffice "\$pkgdir/usr/bin/\$c"
     install -Dm644 "share/icons/hicolor/scalable/apps/\$c.svg" "\$pkgdir/usr/share/icons/hicolor/scalable/apps/\$c.svg"
     install -dm755 "\$pkgdir/usr/share/applications"
-    bin/rustyoffice --escritorio "\$c" "/usr/bin/\$c" > "\$pkgdir/usr/share/applications/\$c.desktop"
+    bin/rustyoffice --desktop-entry "\$c" "/usr/bin/\$c" > "\$pkgdir/usr/share/applications/\$c.desktop"
   done
   install -Dm644 -t "\$pkgdir/usr/share/metainfo" share/metainfo/*.xml
-  install -Dm644 -t "\$pkgdir/usr/share/licenses/\$pkgname" share/doc/rustyoffice/LICENSE share/doc/rustyoffice/LICENCIA-*
+  install -Dm644 -t "\$pkgdir/usr/share/licenses/\$pkgname" share/doc/rustyoffice/LICENSE share/doc/rustyoffice/LICENSE-*
 }
 PKG
 find "$O" -type f | sort

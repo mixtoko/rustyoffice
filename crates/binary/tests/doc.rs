@@ -1,4 +1,4 @@
-//! .doc made with LibreOffice from a hand-written DOCX (`tests/generar.py`): it is translated
+//! .doc made with LibreOffice from a hand-written DOCX (`tests/fixtures/generate.py`): it is translated
 //! and what `document` and `layout` read is checked.
 use document::{Block, RunContent, Drawing, Document, Paragraph};
 use ooxml::Package;
