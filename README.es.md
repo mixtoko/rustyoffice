@@ -65,3 +65,8 @@ Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver 
 - `herramientas/comparar_*.py` comparan con LibreOffice y solo enseñan recuentos.
 - `herramientas/estropear.py` abre miles de archivos corruptos (`PDF=1` los exporta).
 - `cargo run --release --example retocar -p maquetacion -- *.docx` comprueba que escribir recompone las páginas igual que desde cero.
+
+## Apoyar el proyecto
+Si RustyOffice te ahorra tiempo, puedes apoyarlo en Ko-fi.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)
