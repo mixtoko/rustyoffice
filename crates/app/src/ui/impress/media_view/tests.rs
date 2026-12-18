@@ -5,6 +5,10 @@ const SOUND: &[u8] = b"ID3 not really a sound";
 
 /// A blank presentation with a sound clip on its first slide.
 fn with_sound() -> Vec<u8> {
+    with_sound_at("../media/media1.mp3\"")
+}
+/// The same, with the link of the sound going to `target` (its attributes after the target).
+fn with_sound_at(target: &str) -> Vec<u8> {
     let mut q = ooxml::Package::from_bytes(presentation::edit::Editor::blank().bytes().unwrap()).unwrap();
     let change = |q: &mut ooxml::Package, n: &str, de: &str, a: &str| {
         let s = String::from_utf8(q.part(n).unwrap()).unwrap().replacen(de, a, 1);
@@ -12,7 +16,7 @@ fn with_sound() -> Vec<u8> {
     };
     let pic = "<p:pic><p:nvPicPr><p:cNvPr id=\"40\" name=\"Sonido\"/><p:cNvPicPr/><p:nvPr><a:audioFile r:link=\"rId90\"/></p:nvPr></p:nvPicPr><p:blipFill><a:blip r:embed=\"rId92\"/></p:blipFill><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"1270000\" cy=\"1270000\"/></a:xfrm></p:spPr></p:pic>";
     change(&mut q, "ppt/slides/slide1.xml", "</p:spTree>", &format!("{pic}</p:spTree>"));
-    change(&mut q, "ppt/slides/_rels/slide1.xml.rels", "</Relationships>", "<Relationship Id=\"rId90\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio\" Target=\"../media/media1.mp3\"/><Relationship Id=\"rId92\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/image9.png\"/></Relationships>");
+    change(&mut q, "ppt/slides/_rels/slide1.xml.rels", "</Relationships>", &format!("<Relationship Id=\"rId90\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/audio\" Target=\"{target}/><Relationship Id=\"rId92\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/image9.png\"/></Relationships>"));
     q.set("ppt/media/media1.mp3", SOUND.to_vec());
     q.set("ppt/media/image9.png", b"\x89PNG\r\n\x1a\n".to_vec());
     q.write().unwrap()
@@ -38,4 +42,15 @@ fn a_click_on_a_clip_in_the_show_plays_it() {
     // Elsewhere, the show goes on.
     assert_ne!(b.app.show_click(600., 300.), Some(WindowCommand::OpenExternal(f)));
     std::fs::remove_file(p).unwrap();
+}
+
+#[test]
+fn external_links_are_never_clips() {
+    // Neither a file elsewhere on disk nor a web address is read or opened.
+    for t in ["file:///etc/passwd\" TargetMode=\"External\"", "https://example.com/x.mp3\" TargetMode=\"External\"", "../../../../etc/passwd\""] {
+        let mut e = presentation::edit::Editor::new(with_sound_at(t)).unwrap();
+        assert!(e.media(0).is_empty(), "{t}");
+    }
+    let mut e = presentation::edit::Editor::new(with_sound()).unwrap();
+    assert_eq!(e.media(0).len(), 1);
 }

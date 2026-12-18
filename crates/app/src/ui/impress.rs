@@ -15,6 +15,7 @@ mod show_settings;
 mod outline;
 mod notes_page;
 pub(super) mod media_view;
+pub(super) mod media_file;
 mod more;
 mod master;
 mod footer;

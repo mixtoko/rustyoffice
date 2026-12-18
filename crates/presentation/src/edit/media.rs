@@ -50,6 +50,8 @@ impl Editor {
             let bbox = [emu(off, "x"), emu(off, "y"), emu(ext, "cx"), emu(ext, "cy")];
             v.push(MediaClip { shape: f.id, bbox, part, video: video || link.is_none() });
         }
+        // Only parts inside the file: a link out of the package (or to nothing) is never a clip.
+        v.retain(|c| self.q.exists(&c.part));
         v
     }
     /// The bytes of a media part, if it is not too big.
