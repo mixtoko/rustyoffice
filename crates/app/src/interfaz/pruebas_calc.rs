@@ -133,3 +133,42 @@ fn gestionar_nombres() {
     b.tecla(Tecla::Esc, false);
     assert!(b.app.dialogo.is_none());
 }
+
+#[test]
+fn filtro_estandar() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    for t in ["Nombre", "Ana", "Berta", "Carlos", "Bea"] {
+        escribir(&mut b, t);
+        b.tecla(Tecla::Intro, false);
+    }
+    caja(&mut b, "a2");
+    // Without a filter, the data around the cursor gets one.
+    abrir(&mut b, Abre::Estandar(u16::MAX));
+    escribir(&mut b, "b");
+    b.app.tocar_dialogo(Act::Elegir(2, 6));
+    b.tecla(Tecla::Intro, false);
+    assert!(b.app.dialogo.is_none(), "{:?}", b.app.dialogo.as_ref().and_then(|d| d.nota.clone()));
+    let vistas = |b: &Banco| (1..5).filter(|f| hoja(b).alto.tam(*f) > 0.).collect::<Vec<u32>>();
+    assert_eq!(vistas(&b), [2, 4]);
+    // Opened again it shows the condition, and a second one narrows it.
+    abrir(&mut b, Abre::Estandar(0));
+    assert_eq!(b.app.dialogo.as_ref().map(|d| d.texto(3).to_string()).as_deref(), Some("b"));
+    b.app.tocar_dialogo(Act::Elegir(5, 2));
+    b.app.dialogo.as_mut().unwrap().poner(6, "BEA");
+    b.app.tocar_dialogo(Act::Aceptar);
+    assert!(b.app.dialogo.is_none());
+    assert_eq!(vistas(&b), [2]);
+    // The largest values need a whole number.
+    abrir(&mut b, Abre::Estandar(0));
+    b.app.tocar_dialogo(Act::Elegir(2, 12));
+    b.app.dialogo.as_mut().unwrap().poner(3, "dos");
+    b.app.tocar_dialogo(Act::Aceptar);
+    assert!(b.app.dialogo.as_ref().is_some_and(|d| d.nota.is_some()));
+    b.tecla(Tecla::Esc, false);
+    // Removing it from the column shows all.
+    abrir(&mut b, Abre::Estandar(0));
+    b.app.tocar_dialogo(Act::Boton(20));
+    assert!(b.app.dialogo.is_none());
+    assert_eq!(vistas(&b), [1, 2, 3, 4]);
+}

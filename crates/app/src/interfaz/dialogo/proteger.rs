@@ -166,6 +166,7 @@ impl App {
             "desproteger-hoja" => Abre::Desproteger(self.vista_hoja().map(|v| v.idx as u16)),
             "proteger-libro" => Abre::Proteger(None),
             "nombres" => Abre::Nombres,
+            "filtro-estandar" => Abre::Estandar(u16::MAX),
             _ => return None,
         };
         self.tocar_dialogo(Act::Abrir(a));
