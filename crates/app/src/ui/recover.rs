@@ -344,7 +344,7 @@ mod tests {
     use super::*;
 
     fn folder(n: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("oficina-ui-recup-{n}-{}", std::process::id()));
+        let d = testdir::shared_file(&format!("ui-recovery-{n}"));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

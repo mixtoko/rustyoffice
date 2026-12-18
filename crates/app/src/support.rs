@@ -207,7 +207,7 @@ mod tests {
     }
     #[test]
     fn dont_show_again_is_saved_without_touching_theme() {
-        let d = std::env::temp_dir().join(format!("oficina-apoyo-{}", std::process::id()));
+        let d = testdir::TempDir::new("support");
         let _ = std::fs::remove_dir_all(&d);
         let p = d.join("rustyoffice/tema");
         save_banner_off(&p);

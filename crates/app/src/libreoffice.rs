@@ -139,7 +139,7 @@ pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
 mod tests {
     use super::*;
     fn base(n: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("oficina-lo-{n}-{}", std::process::id()));
+        let d = testdir::shared_file(&format!("libreoffice-{n}"));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -192,6 +192,8 @@ mod tests {
                 .args(["--headless", "--norestore"])
                 .arg(d.join("m.odt"))
                 .env("RUSTYOFFICE_SENTINEL", &token)
+                // Killed below, LibreOffice leaves its lu*.tmp folders behind: keep them in `d`.
+                .env("TMPDIR", &d)
                 .process_group(0)
                 .spawn()
                 .unwrap();

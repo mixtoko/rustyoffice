@@ -1422,7 +1422,8 @@ mod tests {
     fn doc(body: &str, parts: &[(&str, &str, &str)]) -> Document {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!("oficina-doc-{}-{}.docx", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let tmp = testdir::TempDir::new("docx-reader");
+        let p = tmp.join(format!("{}.docx", N.fetch_add(1, Ordering::Relaxed)));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
         let mut put = |n: &str, s: &str| {
             z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();

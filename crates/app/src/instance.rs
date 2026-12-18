@@ -100,7 +100,8 @@ mod tests {
     use super::*;
     #[test]
     fn forwards_the_path() {
-        let s = std::env::temp_dir().join(format!("oficina-prueba-{}.sock", std::process::id()));
+        let tmp = testdir::TempDir::new("instance");
+        let s = tmp.join("test.sock");
         let _ = std::fs::remove_file(&s);
         let Paper::Main(l) = paper(&s, &[]) else { panic!("debía ser la principal") };
         let (tx, rx) = std::sync::mpsc::channel();
@@ -115,7 +116,8 @@ mod tests {
     #[test]
     fn stale_socket() {
         use std::os::unix::net::UnixListener;
-        let s = std::env::temp_dir().join(format!("oficina-viejo-{}.sock", std::process::id()));
+        let tmp = testdir::TempDir::new("instance-stale");
+        let s = tmp.join("old.sock");
         let _ = std::fs::remove_file(&s);
         drop(UnixListener::bind(&s).unwrap());
         assert!(matches!(paper(&s, &[]), Paper::Main(_)));

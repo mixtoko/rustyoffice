@@ -8,4 +8,5 @@ repository.workspace=true
 ooxml.workspace=true
 search.workspace=true
 [dev-dependencies]
+testdir.workspace=true
 zip.workspace=true

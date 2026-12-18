@@ -99,7 +99,7 @@ fn more_fields_from_insert() {
 
 #[test]
 fn thesaurus_replaces_the_word() {
-    let dir = std::env::temp_dir().join(format!("oficina-thesaurus-{}", std::process::id()));
+    let dir = testdir::TempDir::new("thesaurus");
     std::fs::create_dir_all(&dir).unwrap();
     let (idx, dat) = ::spellcheck::thesaurus::write_files(&dir, "th_xx", &[("casa", &[("(sust.)", &["hogar", "vivienda"])])]).unwrap();
     for lang in ["es-ES", "es", &::spellcheck::hyphen::default_language()] {
@@ -125,7 +125,8 @@ fn picture_watermark_from_the_page_menu() {
         0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00,
         0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
     ];
-    let path = std::env::temp_dir().join(format!("oficina-watermark-{}.png", std::process::id()));
+    let tmp = testdir::TempDir::new("watermark");
+    let path = tmp.join("watermark.png");
     std::fs::write(&path, PNG).unwrap();
     let mut b = bench("Hola");
     assert!(b.app.layout_page_options().iter().any(|o| o.order == Some(Action::WriterLayout(Am::PictureWatermark))));

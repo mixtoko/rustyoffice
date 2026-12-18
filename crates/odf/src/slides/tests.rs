@@ -9,7 +9,7 @@ pub(super) fn fixed(n: &str) -> Vec<u8> {
 }
 
 fn temporal(n: &str, b: &[u8]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-odf-{}", std::process::id()));
+    let d = testdir::shared().join("odf-slides");
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join(n);
     std::fs::write(&p, b).unwrap();
