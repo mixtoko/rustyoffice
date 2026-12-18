@@ -27,26 +27,9 @@ pub enum Expr {
     Matriz(Vec<Vec<Valor>>),
 }
 
-/// Mínimo y máximo de argumentos, y cuáles admiten rangos: `e` ninguno, `r` todos, `m` también
-/// operaciones entre rangos, una cifra los primeros. Con `x`, Oficina no la calcula.
-const FIRMAS: &str = "SUM 1 255 r|AVERAGE 1 255 r|COUNT 1 255 r|COUNTA 1 255 r|COUNTBLANK 1 1 r|COUNTIF 2 2 1|COUNTIFS 2 254 r|SUMIF 2 3 r|SUMIFS 3 255 r|AVERAGEIF 2 3 r|AVERAGEIFS 3 255 r|IF 2 3 e|IFS 2 254 e|IFERROR 2 2 e|IFNA 2 2 e|AND 1 255 r|OR 1 255 r|NOT 1 1 e|XOR 1 255 r|TRUE 0 0 e|FALSE 0 0 e|SWITCH 3 254 e|VLOOKUP 3 4 r|HLOOKUP 3 4 r|XLOOKUP 3 6 r|XMATCH 2 4 r|LOOKUP 2 3 r|INDEX 2 4 r|MATCH 2 3 r|OFFSET 3 5 r|INDIRECT 1 2 e|CHOOSE 2 255 e|ROW 0 1 r|ROWS 1 1 r|COLUMN 0 1 r|COLUMNS 1 1 r|ADDRESS 2 5 e|HYPERLINK 1 2 e|TRANSPOSE 1 1 x|FILTER 2 3 x|SORT 1 4 x|SORTBY 2 255 x|UNIQUE 1 3 x|SEQUENCE 1 4 x|ROUND 2 2 e|ROUNDUP 2 2 e|ROUNDDOWN 2 2 e|MROUND 2 2 e|INT 1 1 e|TRUNC 1 2 e|MOD 2 2 e|QUOTIENT 2 2 e|POWER 2 2 e|SQRT 1 1 e|EXP 1 1 e|LN 1 1 e|LOG 1 2 e|LOG10 1 1 e|PI 0 0 e|PRODUCT 1 255 r|SUMSQ 1 255 r|SUMPRODUCT 1 255 m|SUBTOTAL 2 255 r|AGGREGATE 3 255 x|CEILING 2 2 e|FLOOR 2 2 e|CEILING.MATH 1 3 e|FLOOR.MATH 1 3 e|RAND 0 0 e|RANDBETWEEN 2 2 e|SIGN 1 1 e|ABS 1 1 e|EVEN 1 1 e|ODD 1 1 e|FACT 1 1 e|COMBIN 2 2 e|GCD 1 255 r|LCM 1 255 r|SIN 1 1 e|COS 1 1 e|TAN 1 1 e|ASIN 1 1 e|ACOS 1 1 e|ATAN 1 1 e|ATAN2 2 2 e|RADIANS 1 1 e|DEGREES 1 1 e|MAX 1 255 r|MIN 1 255 r|LARGE 2 2 1|SMALL 2 2 1|RANK 2 3 r|RANK.EQ 2 3 r|MEDIAN 1 255 r|MODE 1 255 r|MODE.SNGL 1 255 r|STDEV 1 255 r|STDEV.S 1 255 r|STDEV.P 1 255 r|STDEVP 1 255 r|VAR 1 255 r|VAR.S 1 255 r|VAR.P 1 255 r|VARP 1 255 r|PERCENTILE 2 2 1|PERCENTILE.INC 2 2 1|QUARTILE 2 2 1|QUARTILE.INC 2 2 1|MAXIFS 3 255 r|MINIFS 3 255 r|CORREL 2 2 r|FREQUENCY 2 2 x|FORECAST 3 3 r|TREND 1 4 x|SLOPE 2 2 r|INTERCEPT 2 2 r|DATE 3 3 e|DATEVALUE 1 1 e|DAY 1 1 e|DAYS 2 2 e|DAYS360 2 3 e|MONTH 1 1 e|YEAR 1 1 e|TODAY 0 0 e|NOW 0 0 e|HOUR 1 1 e|MINUTE 1 1 e|SECOND 1 1 e|TIME 3 3 e|TIMEVALUE 1 1 e|WEEKDAY 1 2 e|WEEKNUM 1 2 e|ISOWEEKNUM 1 1 e|EDATE 2 2 e|EOMONTH 2 2 e|NETWORKDAYS 2 3 r|WORKDAY 2 3 r|DATEDIF 3 3 e|YEARFRAC 2 3 e|LEFT 1 2 e|RIGHT 1 2 e|MID 3 3 e|LEN 1 1 e|FIND 2 3 e|SEARCH 2 3 e|REPLACE 4 4 e|SUBSTITUTE 3 4 e|UPPER 1 1 e|LOWER 1 1 e|PROPER 1 1 e|TRIM 1 1 e|CLEAN 1 1 e|CONCATENATE 1 255 e|CONCAT 1 255 r|TEXTJOIN 3 252 r|TEXT 2 2 e|VALUE 1 1 e|REPT 2 2 e|CHAR 1 1 e|CODE 1 1 e|EXACT 2 2 e|FIXED 1 3 e|DOLLAR 1 2 x|ISBLANK 1 1 e|ISERROR 1 1 e|ISERR 1 1 e|ISNA 1 1 e|ISNUMBER 1 1 e|ISTEXT 1 1 e|ISNONTEXT 1 1 e|ISLOGICAL 1 1 e|ISREF 1 1 x|ISFORMULA 1 1 r|ISEVEN 1 1 e|ISODD 1 1 e|NA 0 0 e|N 1 1 e|T 1 1 e|TYPE 1 1 x|CELL 1 2 x|ERROR.TYPE 1 1 e|PMT 3 5 e|IPMT 4 6 e|PPMT 4 6 e|FV 3 5 e|PV 3 5 e|NPER 3 5 e|RATE 3 6 e|NPV 2 255 r|IRR 1 2 1|XNPV 3 3 x|XIRR 2 3 x|EFFECT 2 2 e|NOMINAL 2 2 e|CONVERT 3 3 x|DSUM 3 3 x|DCOUNT 3 3 x|GETPIVOTDATA 2 254 x|LET 3 253 x|LAMBDA 1 254 x";
-
-/// Mínimo, máximo y tipo de argumentos.
+/// Mínimo, máximo y tipo de argumentos (ver `catalogo`).
 pub(crate) fn firma(n: &str) -> Option<(usize, usize, char)> {
-    use std::collections::HashMap;
-    use std::sync::OnceLock;
-    static M: OnceLock<HashMap<&str, (usize, usize, char)>> = OnceLock::new();
-    M.get_or_init(|| {
-        FIRMAS
-            .split('|')
-            .filter_map(|l| {
-                let mut p = l.split(' ');
-                Some((p.next()?, (p.next()?.parse().ok()?, p.next()?.parse().ok()?, p.next()?.chars().next()?)))
-            })
-            .collect()
-    })
-    .get(n)
-    .copied()
+    crate::catalogo::por_ingles(n).map(|f| (f.min, f.max, f.tipo))
 }
 
 struct Analizador {
