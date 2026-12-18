@@ -28,6 +28,7 @@ pub fn casa() -> Option<PathBuf> {
 
 pub fn al_empezar() {}
 pub fn soltar_memoria() {}
+pub fn al_salir() {}
 
 /// `defaults` only knows the key when the dark appearance is on.
 pub fn tema_oscuro() -> Option<bool> {

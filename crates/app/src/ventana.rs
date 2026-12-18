@@ -345,6 +345,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         }
         // Termina antes de que se cierre la conexión que usan los otros hilos.
         self.portapapeles.soltar();
+        crate::plataforma::al_salir();
         std::process::exit(0);
     }
     fn window_event(&mut self, e: &ActiveEventLoop, _: WindowId, ev: WindowEvent) {

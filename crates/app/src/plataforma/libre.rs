@@ -36,6 +36,20 @@ pub fn al_empezar() {
         libc::mallopt(libc::M_ARENA_MAX, 2)
     };
 }
+/// Before the process ends. Inside an AppImage the files live in a mount that disappears
+/// when the first process ends: the windows it opened must end first.
+pub fn al_salir() {
+    if std::env::var_os("APPIMAGE").is_none() {
+        return;
+    }
+    loop {
+        // SAFETY: plain wait for any child; a null status pointer is allowed.
+        let r = unsafe { libc::waitpid(-1, std::ptr::null_mut(), 0) };
+        if r < 0 && std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted {
+            break;
+        }
+    }
+}
 /// Gives back to the system the memory freed after reading or closing a document.
 pub fn soltar_memoria() {
     // SAFETY: glibc function without preconditions.

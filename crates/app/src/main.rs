@@ -413,6 +413,7 @@ fn main() {
         },
         _ => abrir(&programa, a, inicio),
     };
+    plataforma::al_salir();
     if let Err(e) = r {
         eprintln!("{}: {e}", Componente::Oficina.id());
         std::process::exit(1);
