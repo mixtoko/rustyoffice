@@ -407,3 +407,125 @@ fn deshacer_hasta_el_tope_sigue_cambiado() {
     }
     assert!(e.cambiado());
 }
+
+// ---------- Control de cambios ----------
+
+fn registrando(cuerpo: &str) -> Editor {
+    let mut e = con(cuerpo);
+    e.autor = "Ana".into();
+    e.doc.registrar = true;
+    e
+}
+fn cambios(e: &Editor) -> Vec<(String, TipoRev)> {
+    let mut v = vec![];
+    for s in &e.doc.secciones {
+        parrafos(&s.bloques, &mut |p| {
+            for t in &p.trozos {
+                if let (Some(c), Cont::Texto(x)) = (&t.prop.cambio, &t.cont) {
+                    v.push((x.to_string(), c.tipo));
+                }
+            }
+        });
+    }
+    v
+}
+
+#[test]
+fn registrar_escritura_y_borrado() {
+    let mut e = registrando(&p("Hola mundo"));
+    let mut s = (en(&e, 0, 5), en(&e, 0, 5));
+    for c in ["n", "u", "e", "v", "o", " "] {
+        s = e.escribir(s, c, &[]).unwrap();
+    }
+    assert_eq!(textos(&e), ["Hola nuevo mundo"]);
+    assert_eq!(cambios(&e), [("nuevo ".to_string(), TipoRev::Insertado)]);
+    assert!(e.doc.hay_cambios);
+    let x = xml(&mut e);
+    assert!(x.contains("w:author=\"Ana\"") && x.matches("<w:ins ").count() == 1, "{x}");
+    // Borrar lo propio lo quita de verdad; lo de antes queda tachado.
+    s = e.borrar_junto(s.1, -1, false).unwrap();
+    assert_eq!(textos(&e), ["Hola nuevomundo"]);
+    let mut c = Sitio { i: 4, ..s.1 };
+    for _ in 0..4 {
+        c = e.borrar_junto(c, -1, false).unwrap().1;
+    }
+    assert_eq!(c.i, 0);
+    assert_eq!(textos(&e), ["Hola nuevomundo"]);
+    assert_eq!(cambios(&e), [("Hola".to_string(), TipoRev::Borrado), ("nuevo".to_string(), TipoRev::Insertado)]);
+    let x = xml(&mut e);
+    assert_eq!(x.matches("<w:del ").count(), 1, "los borrados seguidos van juntos: {x}");
+    assert!(x.contains(">Hola</w:delText>"), "{x}");
+    // Suprimir salta lo borrado.
+    let d = e.borrar_junto(Sitio { i: 10, ..c }, 1, false).unwrap();
+    assert_eq!(d.1.i, 11);
+    // Al releer el archivo guardado sale lo mismo.
+    let b = e.bytes().unwrap();
+    let mut otra = Editor::nuevo(b).unwrap();
+    assert_eq!(textos(&otra), ["Hola nuevomundo"]);
+    assert_eq!(cambios(&otra), cambios(&e));
+    assert!(otra.doc.registrar, "el registro sigue activo al abrirlo");
+    otra.doc.registrar = false;
+    // Aceptar todo deja el texto como se ve aceptado.
+    let s0 = (otra.inicio(), otra.inicio());
+    otra.decidir_todos(s0, true).unwrap();
+    assert_eq!(textos(&otra), [" nuevoundo"]);
+    let x = xml(&mut otra);
+    assert!(!x.contains("<w:ins") && !x.contains("<w:del") && !x.contains("delText"), "{x}");
+    otra.deshacer(false).unwrap();
+    otra.decidir_todos(s0, false).unwrap();
+    assert_eq!(textos(&otra), ["Hola mundo"]);
+    assert!(cambios(&otra).is_empty());
+    while e.deshacer(false).is_some() {}
+    assert_eq!(textos(&e), ["Hola mundo"]);
+    assert!(!xml(&mut e).contains("<w:ins"));
+}
+
+#[test]
+fn registrar_parrafos_y_decidir_uno() {
+    let mut e = registrando(&format!("{}{}", p("uno"), p("dos")));
+    let s = (en(&e, 0, 3), en(&e, 0, 3));
+    let s = e.partir(s).unwrap();
+    e.escribir(s, "medio", &[]).unwrap();
+    assert_eq!(textos(&e), ["uno", "medio", "dos"]);
+    assert!(xml(&mut e).contains("<w:rPr><w:ins "));
+    // Borrar entre párrafos marca la marca de párrafo como borrada.
+    e.borrar((en(&e, 1, 5), en(&e, 2, 1))).unwrap();
+    assert_eq!(textos(&e), ["uno", "medio", "dos"]);
+    assert!(xml(&mut e).contains("<w:rPr><w:del "));
+    // Siguiente cambio desde el principio: el salto de párrafo insertado.
+    let c = e.siguiente_cambio(e.inicio(), 1).unwrap();
+    assert_eq!((c.0.i, c.1.i), (3, 3));
+    let c2 = e.siguiente_cambio(c.1, 1).unwrap();
+    assert_eq!((c2.0.i, c2.1.i), (0, 5));
+    // Rechazar la inserción del párrafo junta los dos primeros.
+    e.decidir(c, false).unwrap();
+    assert_eq!(textos(&e), ["unomedio", "dos"]);
+    // Aceptar el borrado de la marca junta con el siguiente.
+    e.decidir_todos((e.inicio(), e.inicio()), true).unwrap();
+    assert_eq!(textos(&e), ["unomedioos"]);
+    e.deshacer(false).unwrap();
+    e.deshacer(false).unwrap();
+    assert_eq!(textos(&e), ["uno", "medio", "dos"]);
+}
+
+#[test]
+fn escribir_junto_a_lo_borrado_sin_registrar() {
+    let mut e = con("<w:p><w:r><w:t>ab</w:t></w:r><w:del w:id='1' w:author='Luis'><w:r><w:delText>XY</w:delText></w:r></w:del><w:r><w:t>cd</w:t></w:r></w:p>");
+    assert_eq!(textos(&e), ["abXYcd"]);
+    // Escrito justo detrás de lo borrado no queda borrado.
+    e.escribir((en(&e, 0, 4), en(&e, 0, 4)), "z", &[]).unwrap();
+    e.escribir((en(&e, 0, 3), en(&e, 0, 3)), "q", &[]).unwrap();
+    assert_eq!(textos(&e), ["abXqYzcd"]);
+    assert_eq!(cambios(&e).iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), ["X", "Y"]);
+    e.decidir_todos((e.inicio(), e.inicio()), true).unwrap();
+    assert_eq!(textos(&e), ["abqzcd"]);
+}
+
+#[test]
+fn copiar_sin_lo_borrado() {
+    let e = con("<w:p><w:r><w:t>ab</w:t></w:r><w:del w:id='1' w:author='Luis'><w:r><w:delText>XY</w:delText></w:r></w:del><w:ins w:id='2' w:author='Luis'><w:r><w:t>cd</w:t></w:r></w:ins></w:p>");
+    let r = e.copiar((e.inicio(), e.final_())).unwrap();
+    let mut o = String::new();
+    r.0[0].escribir(&mut o);
+    assert!(!o.contains("XY") && !o.contains("ins") && o.contains("cd"), "{o}");
+}
