@@ -878,7 +878,9 @@ impl Default for Step {
 }
 impl Step {
     fn carries(&self, c: Rect) -> Rect {
-        Rect { x: (c.x as f64 * self.sx + self.dx).round() as i64, y: (c.y as f64 * self.sy + self.dy).round() as i64, w: (c.w as f64 * self.sx).round() as i64, h: (c.h as f64 * self.sy).round() as i64, ..c }
+        // A group's child offset or scale may be absurd: the results stay in range.
+        let emu = super::read_odp::emu;
+        Rect { x: emu((c.x as f64 * self.sx + self.dx).round()), y: emu((c.y as f64 * self.sy + self.dy).round()), w: emu((c.w as f64 * self.sx).round()), h: emu((c.h as f64 * self.sy).round()), ..c }
     }
 }
 

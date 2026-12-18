@@ -1152,13 +1152,18 @@ pub fn box_of(v: &[Shape]) -> Rect {
     for f in v {
         x0 = x0.min(f.bbox.x);
         y0 = y0.min(f.bbox.y);
-        x1 = x1.max(f.bbox.x + f.bbox.w);
-        y1 = y1.max(f.bbox.y + f.bbox.h);
+        x1 = x1.max(f.bbox.x.saturating_add(f.bbox.w));
+        y1 = y1.max(f.bbox.y.saturating_add(f.bbox.h));
     }
     if x0 > x1 {
         return Rect::default();
     }
-    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, ..Default::default() }
+    Rect { x: x0, y: y0, w: x1.saturating_sub(x0), h: y1.saturating_sub(y0), ..Default::default() }
+}
+
+/// A coordinate computed in floating point, within the range `length` gives (NaN is 0).
+pub(super) fn emu(v: f64) -> Emu {
+    v.clamp(-1e12, 1e12) as Emu
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).
@@ -1210,10 +1215,11 @@ fn odf_box(e: &El) -> Rect {
     let (cx, cy) = (a * w as f64 / 2. + b * h as f64 / 2. + tx, d * w as f64 / 2. + ee * h as f64 / 2. + ty);
     let al = (b / sy.max(1e-9)).atan2(a / sx.max(1e-9));
     let rot = ((-al.to_degrees()) % 360. + 360.) % 360.;
-    c.w = w2 as Emu;
-    c.h = h2 as Emu;
-    c.x = (cx - w2 / 2.).round() as Emu;
-    c.y = (cy - h2 / 2.).round() as Emu;
+    // A huge scale must not turn into coordinates that overflow when added.
+    c.w = emu(w2);
+    c.h = emu(h2);
+    c.x = emu((cx - w2 / 2.).round());
+    c.y = emu((cy - h2 / 2.).round());
     c.rot = if rot.abs() < 0.01 || (360. - rot).abs() < 0.01 { 0. } else { rot };
     c
 }
