@@ -58,8 +58,33 @@ pub(super) struct Ortografia {
 
 impl Ortografia {
     pub fn nueva(emisor: Emisor) -> Ortografia {
-        // En las pruebas de otras partes, lo tecleado debe quedar tal cual.
-        Ortografia { rev: Revisor::compartido(Some(emisor)), palabra: None, en_menu: None, panel: None, autocorreccion: !cfg!(test), idiomas: vec![] }
+        let (revisar, auto) = leer_ajustes();
+        let rev = Revisor::compartido(Some(emisor));
+        if let Ok(mut r) = rev.lock() {
+            r.activa = revisar;
+        }
+        Ortografia { rev, palabra: None, en_menu: None, panel: None, autocorreccion: auto, idiomas: vec![] }
+    }
+}
+
+/// `$XDG_CONFIG_HOME/oficina/ortografia`, junto al tema. En las pruebas, ninguno.
+fn ajustes() -> Option<PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    ::ortografia::Personal::ruta_por_defecto().map(|p| p.with_file_name("ortografia"))
+}
+/// Revisar al escribir y autocorrección; las dos encendidas salvo que se apagaran.
+/// En las pruebas de otras partes la autocorrección no está, para que lo tecleado quede tal cual.
+fn leer_ajustes() -> (bool, bool) {
+    let t = ajustes().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    (!t.lines().any(|l| l.trim() == "revisar=no"), !cfg!(test) && !t.lines().any(|l| l.trim() == "autocorreccion=no"))
+}
+fn guardar_ajustes(revisar: bool, auto: bool) {
+    if let Some(p) = ajustes() {
+        let _ = p.parent().map(std::fs::create_dir_all);
+        let si = |b: bool| if b { "si" } else { "no" };
+        let _ = std::fs::write(p, format!("revisar={}\nautocorreccion={}\n", si(revisar), si(auto)));
     }
 }
 
@@ -203,12 +228,20 @@ impl App {
                 self.pos_menu = (c[0], c[1] + c[3] + 1.);
                 self.abrir_menu(self.pos_menu.0, self.pos_menu.1, self.opciones_herramientas());
             }
-            Oo::Activar => {
-                let mut r = self.rev();
-                r.activa = !r.activa;
-                r.version += 1;
+            Oo::Activar | Oo::Autocorreccion => {
+                let activa = {
+                    let mut r = self.rev();
+                    if o == Oo::Activar {
+                        r.activa = !r.activa;
+                        r.version += 1;
+                    }
+                    r.activa
+                };
+                if o == Oo::Autocorreccion {
+                    self.orto.autocorreccion = !self.orto.autocorreccion;
+                }
+                guardar_ajustes(activa, self.orto.autocorreccion);
             }
-            Oo::Autocorreccion => self.orto.autocorreccion = !self.orto.autocorreccion,
             Oo::MenuIdioma => {
                 self.orto.idiomas = ::ortografia::disponibles();
                 let actual = self.vista_word().map(|v| v.erratas.idioma.clone()).unwrap_or_default();
