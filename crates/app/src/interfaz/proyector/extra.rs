@@ -24,6 +24,15 @@ pub(super) fn help(o: OpX) -> &'static str {
 impl App {
     /// Text orders of these commands (for `--guion 'o:…'`).
     pub(super) fn orden_extra(&mut self, k: &str, a: &str) -> Option<Option<Orden2>> {
+        let vista = match k {
+            "esquema" => Some(3),
+            "pagina-notas" => Some(4),
+            _ => None,
+        };
+        if let Some(m) = vista {
+            self.laminas()?;
+            return Some(self.op_proyector(Op::Modo(m)));
+        }
         let o = match k {
             "panel-animacion" => OpX::AnimationPane,
             "menu-presentacion" => OpX::MenuShow,

@@ -12,6 +12,8 @@ mod animation_pane;
 mod clasificador;
 mod extra;
 mod show_settings;
+mod outline;
+mod notes_page;
 mod mas;
 mod patron;
 mod pie;

@@ -14,6 +14,10 @@ pub(in crate::interfaz) enum Modo {
     Clasificador,
     /// The masters and their layouts, edited like slides.
     Patron,
+    /// Titles and main text of every slide as editable lines.
+    Outline,
+    /// The slide and its notes on a page.
+    NotesPage,
 }
 
 /// State of the features in this module, kept together so the view stays small.
@@ -41,6 +45,7 @@ pub(in crate::interfaz) struct Extra {
     pub imagen_fondo: bool,
     /// The next PNG export writes every slide.
     pub png_todas: bool,
+    pub outline: super::outline::OutlineView,
 }
 
 /// Largest zoom, over fit to window.
@@ -240,6 +245,8 @@ impl App {
                     op(marca(Modo::Normal, "Normal"), "", Accion::Proyector(Op::Modo(0))),
                     op(marca(Modo::Clasificador, "Clasificador de diapositivas"), "", Accion::Proyector(Op::Modo(1))),
                     op(marca(Modo::Patron, "Patrón de diapositivas"), "", Accion::Proyector(Op::Modo(2))),
+                    op(marca(Modo::Outline, "Esquema"), "", Accion::Proyector(Op::Modo(3))),
+                    op(marca(Modo::NotesPage, "Página de notas"), "", Accion::Proyector(Op::Modo(4))),
                     raya(),
                     op("Acercar", "Ctrl++", Accion::Zoom(1)),
                     op("Alejar", "Ctrl+−", Accion::Zoom(-1)),
@@ -248,8 +255,8 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::Modo(m) => {
-                let modo = [Modo::Normal, Modo::Clasificador, Modo::Patron][m as usize % 3];
-                if modo == Modo::Patron {
+                let modo = [Modo::Normal, Modo::Clasificador, Modo::Patron, Modo::Outline, Modo::NotesPage][m as usize % 5];
+                if matches!(modo, Modo::Patron | Modo::Outline) {
                     if let Err(e) = self.preparar_laminas() {
                         self.anotar(e);
                         return true;

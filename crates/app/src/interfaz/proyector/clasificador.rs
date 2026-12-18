@@ -127,13 +127,16 @@ impl VistaLaminas {
 
 impl App {
     fn modo_laminas(&mut self) -> Option<Modo> {
-        self.laminas().map(|v| v.extra.modo).filter(|m| *m != Modo::Normal)
+        self.laminas().map(|v| v.extra.modo).filter(|m| !matches!(m, Modo::Normal | Modo::NotesPage))
     }
     /// Mouse down in the sorter or master. None if the normal view should answer.
     pub(super) fn pulsar_modo(&mut self, x: f32, y: f32, veces: u32) -> Option<()> {
         let modo = self.modo_laminas()?;
         if modo == Modo::Patron {
             return self.pulsar_patron(x, y);
+        }
+        if modo == Modo::Outline {
+            return self.outline_click(x, y);
         }
         let v = self.laminas()?;
         if let Some(i) = v.mini_rejilla(x, y) {
@@ -152,7 +155,7 @@ impl App {
         Some(())
     }
     pub(super) fn arrastrar_modo(&mut self, x: f32, y: f32) -> Option<(bool, Cursor)> {
-        self.modo_laminas().filter(|m| *m != Modo::Patron)?;
+        self.modo_laminas().filter(|m| *m == Modo::Clasificador)?;
         let quieto = (x - self.pulsado.0).abs() < 4. && (y - self.pulsado.1).abs() < 4.;
         let v = self.laminas()?;
         if let Gesto::Mini { de, movida, .. } = v.gesto {
@@ -174,12 +177,18 @@ impl App {
             self.rueda_patron(dx, dy);
             return Some(());
         }
+        if self.outline_wheel(dy).is_some() {
+            return Some(());
+        }
         let v = self.laminas()?;
         v.extra.rejilla.desp = (v.extra.rejilla.desp + dy as f32).max(0.);
         Some(())
     }
     pub(super) fn tecla_modo(&mut self, k: Tecla) -> Option<bool> {
         let modo = self.modo_laminas()?;
+        if modo == Modo::Outline {
+            return Some(false);
+        }
         if modo == Modo::Patron {
             return self.tecla_patron(k);
         }
@@ -222,6 +231,9 @@ impl App {
     /// Right click in the sorter: the slide's menu.
     pub(super) fn menu_modo(&mut self, x: f32, y: f32) -> Option<()> {
         let modo = self.modo_laminas()?;
+        if modo == Modo::Outline {
+            return Some(());
+        }
         if modo == Modo::Patron {
             // On the canvas, the normal menu; in the panel, none.
             return self.laminas().filter(|v| dentro(v.sitio.panel, x, y)).map(|_| ());
