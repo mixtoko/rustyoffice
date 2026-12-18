@@ -661,7 +661,9 @@ impl<'a> Ctx<'a> {
                     "" => Empty,
                     "true" | "verdadero" => Log(true),
                     "false" | "falso" => Log(false),
-                    l => match crate::ERRORS.iter().position(|e| e.1.eq_ignore_ascii_case(l) || e.0.eq_ignore_ascii_case(l)) {
+                    l if l.eq_ignore_ascii_case(crate::logical(true)) => Log(true),
+                    l if l.eq_ignore_ascii_case(crate::logical(false)) => Log(false),
+                    l => match crate::error_index(l) {
                         Some(i) => Error(i as u8),
                         None => self.from_text(r).map_or(Txt(r.into()), Num),
                     },

@@ -241,3 +241,27 @@ StartHTML:
 EndHTML:
 StartFragment:
 EndFragment:
+Menu
+Nothing
+menu item
+shape text
+Rect
+sin vista propia
+# Language names in their own language (the interface language list)
+Català
+Deutsch
+English
+Français
+Português (Brasil)
+Português (Portugal)
+# Date codes of other locales
+d. mmm
+d. mmm yy
+d. mmmm yyyy
+dd.mm.yyyy hh:mm
+dddd d mmmm yyyy
+dddd, d. mmmm yyyy
+mmm yy
+yyyy-mm-dd h:mm
+pt-BR
+Strg

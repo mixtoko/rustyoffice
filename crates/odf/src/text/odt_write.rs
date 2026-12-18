@@ -436,8 +436,9 @@ impl OdtWriter<'_> {
         let mut o = String::new();
         let (pa, ph) = self.para_props(&d.default_pp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
-        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d);
-        let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
+        let (hp, ht) = super::typography::odt_hyphen_attrs(d);
+        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d) + &ht;
+        let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}{hp}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
         if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
             o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
         }
@@ -649,7 +650,7 @@ impl OdtWriter<'_> {
         for b in bs {
             let en = match b {
                 Block::P(p) => p.list.as_ref().filter(|l| l.list < self.d.lists.len()),
-                Block::T(_) => None,
+                Block::T(_) | Block::Index(_) => None,
             };
             let Some(l) = en else {
                 close(o, &mut items, 0);
@@ -657,12 +658,13 @@ impl OdtWriter<'_> {
                 match b {
                     Block::P(p) => self.paragraph(p, o),
                     Block::T(t) => self.table(t, o),
+                    Block::Index(x) => self.alphabetical_index(x, o),
                 }
                 continue;
             };
             let p = match b {
                 Block::P(p) => p,
-                Block::T(_) => unreachable!(),
+                Block::T(_) | Block::Index(_) => unreachable!(),
             };
             if open_call != Some((l.list, l.instance)) {
                 close(o, &mut items, 0);
@@ -820,6 +822,22 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Break(_) => {}
+                Ins::Field { field: Field::IndexEntry { main, sub }, .. } => {
+                    if sub.is_empty() {
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\"/>", xml_escape(main));
+                    } else {
+                        let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"/>", xml_escape(sub), xml_escape(main));
+                    }
+                }
+                // The formula goes on the cell (`table:formula`); here, its result.
+                Ins::Field { field: Field::Formula(_), text: t, pc } => match self.text_style_name(None, pc) {
+                    Some(n) => {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(&n));
+                        text(o, t, &mut spacing);
+                        o.push_str("</text:span>");
+                    }
+                    None => text(o, t, &mut spacing),
+                },
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -837,6 +855,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
+                        Field::IndexEntry { .. } | Field::Formula(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -994,7 +1013,12 @@ impl OdtWriter<'_> {
             None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
             Some(a) => {
                 let wrap = match a.fitting {
-                    Wrap::Square => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    Wrap::Square => match a.side {
+                        WrapSide::Both => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Left => "style:wrap=\"left\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Right => "style:wrap=\"right\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Largest => "style:wrap=\"dynamic\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    },
                     Wrap::TopAndBottom => "style:wrap=\"none\"",
                     Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
                     Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
@@ -1129,6 +1153,24 @@ impl OdtWriter<'_> {
         o.push_str("</draw:enhanced-geometry></draw:custom-shape>");
     }
 
+    /// An alphabetical index with its last result; LibreOffice rebuilds it from the source.
+    fn alphabetical_index(&mut self, x: &Index, o: &mut String) {
+        self.next_section += 1;
+        let n = self.next_section;
+        let _ = write!(
+            o,
+            "<text:alphabetical-index text:name=\"Índice alfabético{n}\"><text:alphabetical-index-source text:alphabetic-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"><text:index-title-template text:style-name=\"Standard\"/>",
+            x.letters
+        );
+        o.push_str("<text:alphabetical-index-entry-template text:outline-level=\"separator\" text:style-name=\"Standard\"><text:index-entry-text/></text:alphabetical-index-entry-template>");
+        for level in 1..=3 {
+            let _ = write!(o, "<text:alphabetical-index-entry-template text:outline-level=\"{level}\" text:style-name=\"Standard\"><text:index-entry-text/><text:index-entry-span>, </text:index-entry-span><text:index-entry-page-number/></text:alphabetical-index-entry-template>");
+        }
+        o.push_str("</text:alphabetical-index-source><text:index-body>");
+        self.blocks(&x.blocks, o);
+        o.push_str("</text:index-body></text:alphabetical-index>");
+    }
+
     fn table(&mut self, t: &Table, o: &mut String) {
         let n = self.next_table;
         self.next_table += 1;
@@ -1165,6 +1207,7 @@ impl OdtWriter<'_> {
         // Position of each cell in the grid, for cells merged downwards.
         let pos: Vec<Vec<usize>> = t.rows.iter().map(|f| f.cells.iter().scan(0usize, |c, x| { let p = *c; *c += x.span.max(1) as usize; Some(p) }).collect()).collect();
         let header = t.rows.iter().take_while(|f| f.header).count();
+        let t_rows = t.rows.len();
         if header > 0 && header < t.rows.len() {
             o.push_str("<table:table-header-rows>");
         }
@@ -1232,7 +1275,11 @@ impl OdtWriter<'_> {
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
                 let st = self.pool().set("table-cell", "TCel", None, "", &format!("<style:table-cell-properties{cp}/>"));
-                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\" office:value-type=\"string\"{a}>");
+                let value = match cell_formula(&c.blocks).and_then(|(f, t)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t))) {
+                    Some((f, t)) => format!(" office:value-type=\"float\" office:value=\"{}\" table:formula=\"ooow:{}\"", ooxml::word_fields::parse_number(&t).unwrap_or(0.), xml_escape(&f)),
+                    None => " office:value-type=\"string\"".into(),
+                };
+                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{a}>");
                 let mut b = String::new();
                 self.blocks(&c.blocks, &mut b);
                 if b.is_empty() {
@@ -1256,6 +1303,15 @@ impl OdtWriter<'_> {
     }
 }
 
+/// The formula of a cell and the text of its result, if the cell is one.
+fn cell_formula(b: &[Block]) -> Option<(String, String)> {
+    let Some(Block::P(p)) = b.first() else { return None };
+    p.ins.iter().find_map(|i| match i {
+        Ins::Field { field: Field::Formula(f), text, .. } => Some((f.clone(), text.clone())),
+        _ => None,
+    })
+}
+
 /// Comments: paragraphs only.
 fn flatten(b: &[Block], o: &mut Vec<Block>) {
     for x in b {
@@ -1267,6 +1323,7 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
                 o.push(Block::P(p));
             }
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),
+            Block::Index(x) => flatten(&x.blocks, o),
         }
     }
 }

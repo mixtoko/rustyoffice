@@ -1,0 +1,227 @@
+//! Alphabetical index, table formulas and the other everyday tools of the sixth wave.
+use crate::edit::*;
+use ooxml::Package;
+
+pub(crate) fn editor_with(body: &str) -> Editor {
+    let mut q = crate::blank::template();
+    q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    Editor::new(q.write().unwrap()).unwrap()
+}
+pub(crate) fn p(s: &str) -> String {
+    format!("<w:p><w:r><w:t>{s}</w:t></w:r></w:p>")
+}
+pub(crate) fn part(e: &mut Editor, n: &str) -> String {
+    let b = e.bytes().unwrap();
+    String::from_utf8(Package::from_bytes(b).unwrap().part(n).unwrap().to_vec()).unwrap()
+}
+pub(crate) fn texts(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    let mut q = Some(e.start().p);
+    while let Some(x) = q {
+        v.push(e.paragraph(x).unwrap().text());
+        q = e.neighbor(x, 1);
+    }
+    v
+}
+fn at(p: u32, i: u32) -> Selection {
+    (TextPos { p, i }, TextPos { p, i })
+}
+
+#[test]
+fn index_entries_and_index() {
+    let mut e = editor_with(&format!("{}{}{}", p("Intro"), p("Las manzanas son rojas"), p("Las peras")));
+    let intro = e.start().p;
+    let one = e.neighbor(intro, 1).unwrap();
+    let two = e.neighbor(one, 1).unwrap();
+    // The entry is not seen and does not change the text.
+    e.insert_index_entry((TextPos { p: one, i: 4 }, TextPos { p: one, i: 12 }), "manzana", "").unwrap();
+    e.insert_index_entry(at(two, 9), "Fruta", "pera").unwrap();
+    e.insert_index_entry(at(one, 0), "Fruta", "manzana").unwrap();
+    assert_eq!(texts(&e), ["Intro", "Las manzanas son rojas", "Las peras"]);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("XE &quot;Fruta:pera&quot;"), "{x}");
+    let mut found: Vec<(String, String)> = e.index_entries().into_iter().map(|(_, a, b)| (a, b)).collect();
+    found.sort();
+    assert_eq!(found, [("Fruta".to_string(), "manzana".to_string()), ("Fruta".into(), "pera".into()), ("manzana".into(), String::new())]);
+    // The index goes before the cursor, with the pages of each entry.
+    let pages = |p: u32| Some(if p == two { 3 } else { 2 });
+    e.insert_alphabetical_index(at(intro, 0), "Índice alfabético", true, &pages).unwrap();
+    let t = texts(&e);
+    assert_eq!(t[..7], ["Índice alfabético", "F", "Fruta", "manzana, 2", "pera, 3", "M", "manzana, 2"]);
+    assert!(e.has_alphabetical_index());
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("INDEX \\h"), "{x}");
+    // Updating replaces it, with no copies.
+    let start = e.start().p;
+    e.insert_alphabetical_index(at(start, 0), "Índice alfabético", false, &|_| Some(9)).unwrap();
+    let t = texts(&e);
+    assert_eq!(t, ["Índice alfabético", "Fruta", "manzana, 9", "pera, 9", "manzana, 9", "Intro", "Las manzanas son rojas", "Las peras"]);
+    // It survives saving and opening.
+    let b = e.bytes().unwrap();
+    let f = Editor::new(b).unwrap();
+    assert!(f.has_alphabetical_index());
+    assert_eq!(f.index_entries().len(), 3);
+    // One undo per action.
+    e.undo(false);
+    assert_eq!(texts(&e)[..2], ["Índice alfabético", "F"]);
+}
+
+#[test]
+fn index_of_word_with_section_break() {
+    // As Word writes it: the field ends in the paragraph that closes the two-column section.
+    let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
+    let body = format!(
+        "{}<w:p>{}<w:r><w:instrText xml:space=\"preserve\"> INDEX \\e \"\t\" \\c \"2\" </w:instrText></w:r>{}<w:r><w:t>Viejo, 1</w:t></w:r></w:p><w:p><w:pPr><w:sectPr><w:cols w:num=\"2\"/></w:sectPr></w:pPr>{}</w:p>{}",
+        p("Antes"),
+        fc("begin"),
+        fc("separate"),
+        fc("end"),
+        format!("<w:p><w:r><w:t>Gato</w:t></w:r>{}<w:r><w:instrText> XE \"gato\" </w:instrText></w:r>{}</w:p>", fc("begin"), fc("end"))
+    );
+    let mut e = editor_with(&body);
+    let start = e.start().p;
+    e.insert_alphabetical_index(at(start, 0), "", true, &|_| Some(1)).unwrap();
+    assert_eq!(texts(&e), ["Antes", "G", "gato, 1", "Gato"]);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("w:num=\"2\""), "{x}");
+    assert_eq!(x.matches("INDEX").count(), 1);
+}
+
+#[test]
+fn hyphenation_options_and_soft_hyphens() {
+    use crate::typography::HyphenOptions;
+    let mut e = editor_with(&format!("{}<w:p><w:r><w:t>Ca</w:t><w:softHyphen/><w:t>sa</w:t></w:r></w:p>", p("Uno")));
+    let s = (e.start(), e.start());
+    assert_eq!(e.doc.hyphen_options, HyphenOptions::default());
+    e.set_hyphenation(s, true).unwrap();
+    e.set_hyphen_options(s, HyphenOptions { zone: 9., limit: 2, no_caps: true }).unwrap();
+    assert_eq!(e.doc.hyphen_options, HyphenOptions { zone: 9., limit: 2, no_caps: true });
+    let x = part(&mut e, "word/settings.xml");
+    let order = ["autoHyphenation", "consecutiveHyphenLimit w:val=\"2\"", "hyphenationZone w:val=\"180\"", "doNotHyphenateCaps"];
+    let at: Vec<usize> = order.iter().map(|k| x.find(k).unwrap_or_else(|| panic!("{k} {x}"))).collect();
+    assert!(at.windows(2).all(|w| w[0] < w[1]), "{x}");
+    // Changing them again does not repeat them.
+    e.set_hyphen_options(s, HyphenOptions { zone: 18., limit: 0, no_caps: false }).unwrap();
+    let x = part(&mut e, "word/settings.xml");
+    assert_eq!(x.matches("hyphenationZone").count(), 1);
+    assert!(!x.contains("doNotHyphenateCaps") && !x.contains("consecutiveHyphenLimit"), "{x}");
+    // Word's soft hyphen is in the text, as a character that is not seen.
+    let second = e.neighbor(e.start().p, 1).unwrap();
+    assert_eq!(e.paragraph(second).unwrap().text(), "Ca\u{AD}sa");
+}
+
+fn table_xml(rows: &[&[&str]]) -> String {
+    let mut s = String::from("<w:tbl><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid>");
+    for r in rows {
+        s.push_str("<w:tr>");
+        for c in *r {
+            s.push_str(&format!("<w:tc>{}</w:tc>", p(c)));
+        }
+        s.push_str("</w:tr>");
+    }
+    s + "</w:tbl>"
+}
+/// Paragraph of each cell, by rows.
+fn cells(e: &Editor) -> Vec<u32> {
+    let mut v = vec![];
+    let mut q = Some(e.start().p);
+    while let Some(x) = q {
+        if e.in_table(x) {
+            v.push(x);
+        }
+        q = e.neighbor(x, 1);
+    }
+    v
+}
+
+#[test]
+fn formulas_in_cells() {
+    let mut e = editor_with(&format!("{}{}", table_xml(&[&["Concepto", "Importe"], &["Pan", "1,50"], &["Leche", "2,25"], &["Total", ""]]), p("fin")));
+    let c = cells(&e);
+    let total = c[7];
+    let s = e.insert_table_formula(at(total, 0), "=SUM(ABOVE)", None).unwrap();
+    assert_eq!(e.paragraph(total).unwrap().text(), "3,75");
+    // A picture for the number; the cell's formula is replaced.
+    e.insert_table_formula(s, "SUM(ABOVE)*2", Some("#,##0.00 €")).unwrap();
+    assert_eq!(e.paragraph(total).unwrap().text(), "7,50 €");
+    // The label cell can have its own: the number of rows above.
+    e.insert_table_formula(at(c[6], 5), "COUNT(B1:B3)", None).unwrap();
+    assert_eq!(e.paragraph(c[6]).unwrap().text(), "Total2");
+    // Outside a table it says so.
+    let last = e.neighbor(total, 1).unwrap();
+    assert!(e.insert_table_formula(at(last, 0), "1+1", None).is_err());
+    // Change a number and update: both formulas follow.
+    let milk = c[5];
+    e.replace("2,25", "3,25", Some(TextPos { p: milk, i: 0 }), at(milk, 0)).unwrap();
+    assert_eq!(e.paragraph(milk).unwrap().text(), "3,25");
+    let (_, n) = e.update_table_formulas(at(milk, 0)).unwrap();
+    assert_eq!(n, 2);
+    assert_eq!(e.paragraph(total).unwrap().text(), "9,50 €");
+    // Kept in the file as fields; one undo step takes the update back.
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("=SUM(ABOVE)") && x.contains("\\# &quot;#,##0.00 €&quot;"), "{x}");
+    e.undo(false);
+    assert_eq!(e.paragraph(total).unwrap().text(), "7,50 €");
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(f.paragraph(cells(&f)[7]).unwrap().text(), "7,50 €");
+}
+
+#[test]
+fn table_properties_styles_split_and_join() {
+    let mut e = editor_with(&format!("{}{}", table_xml(&[&["A", "B"], &["1", "2"], &["3", "4"]]), p("fin")));
+    let c = cells(&e);
+    let props = e.table_props(c[0]).unwrap();
+    assert_eq!(props, TableProps { width: None, align: crate::Align::Left, indent: 0., header: false, rows_split: true });
+    let new = TableProps { width: Some(300.), align: crate::Align::Center, indent: 0., header: true, rows_split: false };
+    e.set_table_props(at(c[2], 0), &new).unwrap();
+    assert_eq!(e.table_props(c[2]).unwrap(), new);
+    // The columns follow the width: 2000 + 2000 twips become 3000 + 3000.
+    let x = part(&mut e, "word/document.xml");
+    assert_eq!(x.matches("w:gridCol w:w=\"3000\"").count(), 2, "{x}");
+    let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
+    assert!(t.rows[0].header && t.rows[2].cant_split && t.align == crate::Align::Center);
+    // A built-in style: header fill and white bold text, a band on the second body row.
+    e.autoformat_table(at(c[0], 0), 2).unwrap();
+    let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
+    assert_eq!(t.rows[0].cells[0].background, Some(0x4472C4));
+    assert_eq!(t.rows[2].cells[1].background, Some(0xD9E2F3));
+    assert_eq!(t.rows[1].cells[1].background, None);
+    let crate::Block::Paragraph(h) = &t.rows[0].cells[0].blocks[0] else { panic!() };
+    assert!(h.chunks[0].prop.bold && h.chunks[0].prop.color == Some(0xFFFFFF));
+    // Split before the third row, then join again.
+    let c = cells(&e);
+    e.split_table(at(c[4], 0)).unwrap();
+    assert_eq!(e.doc.sections[0].blocks.iter().filter(|b| matches!(b, crate::Block::Table(_))).count(), 2);
+    assert!(e.split_table(at(cells(&e)[0], 0)).is_err());
+    let c = cells(&e);
+    e.join_tables(at(c[0], 0)).unwrap();
+    let tables: Vec<usize> = e.doc.sections[0].blocks.iter().filter_map(|b| if let crate::Block::Table(t) = b { Some(t.rows.len()) } else { None }).collect();
+    assert_eq!(tables, [3]);
+    assert!(e.join_tables(at(cells(&e)[0], 0)).is_err());
+}
+
+#[test]
+fn frame_position_and_wrap_side() {
+    use crate::edit::{FramePosition, NewShape, ShapeKind};
+    use crate::{RelativeTo, WrapSide};
+    let mut e = editor_with(&p("texto"));
+    let a = e.start();
+    let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
+    let c = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
+    let s = e.insert_shape(s, &c).unwrap();
+    let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
+    let f = e.frame_position(id).unwrap();
+    assert_eq!(f.side, WrapSide::Both);
+    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left };
+    e.set_frame_position(s, id, &new).unwrap();
+    let f = e.frame_position(id).unwrap();
+    assert_eq!(f.h.0, RelativeTo::Margin);
+    assert_eq!(f.v.0, RelativeTo::Page);
+    assert!((f.h.1 - 72.).abs() < 0.01 && (f.v.1 - 144.).abs() < 0.01 && f.side == WrapSide::Left);
+    // The model sees it as the layout will.
+    let crate::Block::Paragraph(q) = &e.doc.sections[0].blocks[0] else { panic!() };
+    let an = q.chunks.iter().find_map(|r| if let crate::RunContent::Object(o) = &r.content { o.anchor.clone() } else { None }).unwrap();
+    assert_eq!((an.h.0, an.v.0, an.side), (RelativeTo::Margin, RelativeTo::Page, WrapSide::Left));
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("wrapText=\"left\"") && x.contains("relativeFrom=\"margin\""), "{x}");
+}

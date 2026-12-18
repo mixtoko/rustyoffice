@@ -1,9 +1,12 @@
-//! Spell checker with the Hunspell dictionaries installed on the system.
-//! The engine is `spellbook`; this crate finds the dictionaries, converts them to UTF-8,
-//! splits texts into words and stores the personal dictionary.
+//! Spell checker with the Hunspell dictionaries installed on the system or by the user, or the
+//! operating system's own checker (Windows, macOS). The Hunspell engine is `spellbook`; this
+//! crate finds the dictionaries, converts them to UTF-8, splits texts into words, stores the
+//! personal dictionary and installs dictionaries from LibreOffice's repository.
 pub mod autocorrect;
 pub mod dictionaries;
 pub mod hyphen;
+pub mod install;
+pub mod system;
 pub mod thesaurus;
 mod words;
 mod personal;
@@ -18,13 +21,19 @@ const MAX_FILE: u64 = 64 << 20;
 /// Longer words are not checked: they are usually garbage and suggestions would be slow.
 pub const MAX_WORD: usize = 80;
 
-/// Folders to look for dictionaries in, in order of preference.
+/// The folders tests give instead of the real ones, if any.
+pub(crate) fn test_folders() -> Option<std::ffi::OsString> {
+    std::env::var_os("RUSTYOFFICE_DICTIONARIES").or_else(|| std::env::var_os("OFICINA_DICCIONARIOS"))
+}
+
+/// Folders to look for dictionaries in, in order of preference: the ones the user installed
+/// from the dictionaries manager first.
 pub fn dirs() -> Vec<PathBuf> {
     // For tests: only the given folders.
-    if let Some(v) = std::env::var_os("RUSTYOFFICE_DICTIONARIES").or_else(|| std::env::var_os("OFICINA_DICCIONARIOS")) {
+    if let Some(v) = test_folders() {
         return std::env::split_paths(&v).collect();
     }
-    let mut v = vec![];
+    let mut v = dictionaries::user_dirs();
     let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
     if let Some(d) = data.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))) {
         v.push(d.join("hunspell"));
@@ -71,8 +80,17 @@ pub fn normalize(lang: &str) -> String {
     }
 }
 
-/// Installed dictionaries (`es_ES`, `en_US`…), without duplicates and sorted.
+/// Languages that can be checked (`es_ES`, `en_US`…): installed dictionaries and the system
+/// checker's languages, without duplicates and sorted.
 pub fn available() -> Vec<String> {
+    let mut v = hunspell_available();
+    v.extend(system::languages().iter().map(|t| normalize(t)));
+    v.sort();
+    v.dedup();
+    v
+}
+/// Installed Hunspell dictionaries only.
+pub fn hunspell_available() -> Vec<String> {
     let mut v: Vec<String> = dirs()
         .iter()
         .filter_map(|c| std::fs::read_dir(c).ok())
@@ -119,6 +137,69 @@ pub fn find(lang: &str) -> Option<(PathBuf, PathBuf)> {
     None
 }
 
+/// Where the spelling of a language comes from.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Source {
+    /// A Hunspell pair: `.aff` and `.dic`.
+    Files(PathBuf, PathBuf),
+    /// The operating system's checker, with its name for the language.
+    System(String),
+}
+impl Source {
+    /// Short name that identifies it (`es_ES`, `system:es-ES`), for `Dictionary::load`.
+    pub fn key(&self) -> String {
+        match self {
+            Source::Files(a, _) => dict_name(a),
+            Source::System(t) => format!("{SYSTEM_PREFIX}{t}"),
+        }
+    }
+}
+const SYSTEM_PREFIX: &str = "system:";
+
+/// The checker for a language: a dictionary the user installed, else the system's checker,
+/// else any other Hunspell dictionary on the machine.
+pub fn resolve(lang: &str) -> Option<Source> {
+    let user = dictionaries::user_dirs();
+    if !user.is_empty() {
+        if let Some((a, d)) = find_in(&user, lang) {
+            return Some(Source::Files(a, d));
+        }
+    }
+    if let Some(t) = system::best(lang) {
+        return Some(Source::System(t));
+    }
+    find(lang).map(|(a, d)| Source::Files(a, d))
+}
+/// `find` limited to some folders.
+fn find_in(folders: &[PathBuf], lang: &str) -> Option<(PathBuf, PathBuf)> {
+    let n = normalize(lang);
+    let language = n.split('_').next().unwrap_or("").to_string();
+    if language.is_empty() || !language.chars().all(|c| c.is_ascii_alphabetic()) || n.len() > 20 {
+        return None;
+    }
+    let pair = |c: &Path, name: &str| {
+        let (d, a) = (c.join(format!("{name}.dic")), c.join(format!("{name}.aff")));
+        (d.is_file() && a.is_file()).then_some((a, d))
+    };
+    if let Some(r) = folders.iter().find_map(|c| pair(c, &n)) {
+        return Some(r);
+    }
+    let primary = format!("{language}_{}", language.to_ascii_uppercase());
+    if let Some(r) = folders.iter().find_map(|c| pair(c, &primary)) {
+        return Some(r);
+    }
+    let mut names: Vec<String> = folders
+        .iter()
+        .filter_map(|c| std::fs::read_dir(c).ok())
+        .flatten()
+        .flatten()
+        .filter_map(|e| e.path().file_name()?.to_str()?.strip_suffix(".dic").map(str::to_string))
+        .filter(|x| x.split('_').next() == Some(&language))
+        .collect();
+    names.sort();
+    names.iter().find_map(|name| folders.iter().find_map(|c| pair(c, name)))
+}
+
 /// Converts to UTF-8 according to the `SET` line of the `.aff`.
 fn text(b: Vec<u8>, encoding: &str) -> Result<String, String> {
     let c = encoding.to_ascii_uppercase().replace('_', "-");
@@ -158,17 +239,45 @@ fn read(p: &Path) -> Result<Vec<u8>, String> {
     std::fs::read(p).map_err(|e| e.to_string())
 }
 
+enum Engine {
+    Hunspell(spellbook::Dictionary),
+    System(system::Checker),
+}
+
 pub struct Dictionary {
-    dict: spellbook::Dictionary,
-    /// File name, such as `es_ES`.
+    engine: Engine,
+    /// File name, such as `es_ES`, or `system:` and the system's name for the language.
     pub name: String,
 }
 
 impl Dictionary {
-    /// Reads the dictionary of a language. It takes a few milliseconds: better on another thread.
+    /// Reads the dictionary of a language, or of a `Source::key`. It takes a few milliseconds:
+    /// better on another thread.
     pub fn load(lang: &str) -> Result<Dictionary, String> {
+        if let Some(t) = lang.strip_prefix(SYSTEM_PREFIX) {
+            return Self::system(t);
+        }
         let (a, d) = find(lang).ok_or_else(|| format!("no hay diccionario para {lang}"))?;
         Self::from_files(&a, &d)
+    }
+    /// The system's checker for one of its languages.
+    pub fn system(tag: &str) -> Result<Dictionary, String> {
+        Ok(Dictionary { engine: Engine::System(system::Checker::open(tag)?), name: format!("{SYSTEM_PREFIX}{tag}") })
+    }
+    /// Any checker behind the same interface (tests, other engines).
+    pub fn from_checker(c: system::Checker, name: &str) -> Dictionary {
+        Dictionary { engine: Engine::System(c), name: name.to_string() }
+    }
+    /// The system checker, whose answers come later (see `SpellChecker::check`).
+    pub fn checker(&self) -> Option<&system::Checker> {
+        match &self.engine {
+            Engine::System(c) => Some(c),
+            Engine::Hunspell(_) => None,
+        }
+    }
+    /// It may only be asked from the thread that loaded it (macOS: the main thread).
+    pub fn inline_only(&self) -> bool {
+        self.checker().is_some_and(|c| c.inline_only())
     }
     pub fn from_files(aff: &Path, dict: &Path) -> Result<Dictionary, String> {
         let a = strip_bom(read(aff)?);
@@ -181,20 +290,25 @@ impl Dictionary {
         let d = text(strip_bom(read(dict)?), &set)?;
         let dict = spellbook::Dictionary::new(&a, &d).map_err(|e| format!("diccionario dañado: {e}"))?;
         let name = dict_name(aff);
-        Ok(Dictionary { dict, name })
+        Ok(Dictionary { engine: Engine::Hunspell(dict), name })
     }
     pub fn from_strs(aff: &str, dict: &str) -> Result<Dictionary, String> {
         let dict = spellbook::Dictionary::new(aff, dict).map_err(|e| format!("diccionario dañado: {e}"))?;
-        Ok(Dictionary { dict, name: String::new() })
+        Ok(Dictionary { engine: Engine::Hunspell(dict), name: String::new() })
     }
-    /// The word is spelled correctly. Also tries with the straight apostrophe.
+    /// The word is spelled correctly. Also tries with the straight apostrophe. With the system
+    /// checker it waits for the answer.
     pub fn is_correct(&self, w: &str) -> bool {
+        let dict = match &self.engine {
+            Engine::Hunspell(d) => d,
+            Engine::System(c) => return !c.check_now(&[w]).first().copied().unwrap_or(false),
+        };
         let clean = clear(w);
         let w = clean.as_str();
-        if self.dict.check(w) {
+        if dict.check(w) {
             return true;
         }
-        w.contains('’') && self.dict.check(&w.replace('’', "'"))
+        w.contains('’') && dict.check(&w.replace('’', "'"))
     }
     /// Up to `max` suggestions. The fast ones first; the similarity ones (slow) only if there are none.
     pub fn suggestions(&self, w: &str, max: usize) -> Vec<String> {
@@ -203,13 +317,22 @@ impl Dictionary {
         if w.len() > MAX_WORD {
             return vec![];
         }
+        let dict = match &self.engine {
+            Engine::Hunspell(d) => d,
+            Engine::System(c) => {
+                let mut v = c.suggest(w, max + 1);
+                v.retain(|s| s != w);
+                v.truncate(max);
+                return v;
+            }
+        };
         let mut v = vec![];
-        self.dict.suggester().with_ngram_suggestions(false).suggest(w, &mut v);
+        dict.suggester().with_ngram_suggestions(false).suggest(w, &mut v);
         if v.is_empty() && w.contains('’') {
-            self.dict.suggester().with_ngram_suggestions(false).suggest(&w.replace('’', "'"), &mut v);
+            dict.suggester().with_ngram_suggestions(false).suggest(&w.replace('’', "'"), &mut v);
         }
         if v.is_empty() {
-            self.dict.suggest(w, &mut v);
+            dict.suggest(w, &mut v);
         }
         let mut views = std::collections::HashSet::new();
         v.retain(|s| s != w && views.insert(s.clone()));
@@ -257,10 +380,48 @@ type FastBuildHasher = std::hash::BuildHasherDefault<FastHasher>;
 pub struct SpellChecker {
     pub dict: std::sync::Arc<Dictionary>,
     views: HashMap<Box<str>, bool, FastBuildHasher>,
+    /// Words given to the system checker that have no answer yet.
+    asked: std::collections::HashSet<Box<str>, FastBuildHasher>,
 }
 impl SpellChecker {
     pub fn new(dict: std::sync::Arc<Dictionary>) -> SpellChecker {
-        SpellChecker { dict, views: HashMap::default() }
+        SpellChecker { dict, views: HashMap::default(), asked: Default::default() }
+    }
+    /// Whether the word is right, if known now. With the system checker an unknown word is
+    /// queued and `None` returned: its answer arrives through `absorb`, never blocking the caller.
+    pub fn check(&mut self, w: &str) -> Option<bool> {
+        if let Some(b) = self.views.get(w) {
+            return Some(*b);
+        }
+        let Some(c) = self.dict.checker() else { return Some(self.is_correct(w)) };
+        if w.len() > MAX_WORD {
+            return Some(true);
+        }
+        if self.asked.len() < 100_000 && !self.asked.contains(w) {
+            self.asked.insert(w.into());
+            c.submit(w.into());
+        }
+        None
+    }
+    /// Takes the system checker's answers. Returns whether some word turned out wrong.
+    pub fn absorb(&mut self) -> bool {
+        let Some(c) = self.dict.checker() else { return false };
+        let mut out = vec![];
+        c.results(&mut out);
+        if self.views.len() + out.len() > 200_000 {
+            self.views.clear();
+        }
+        let mut wrong = false;
+        for (w, bad) in out {
+            self.asked.remove(&w);
+            wrong |= bad;
+            self.views.insert(w, !bad);
+        }
+        wrong
+    }
+    /// Some word is waiting for the system checker.
+    pub fn waiting(&self) -> bool {
+        !self.asked.is_empty()
     }
     pub fn is_correct(&mut self, w: &str) -> bool {
         if let Some(b) = self.views.get(w) {

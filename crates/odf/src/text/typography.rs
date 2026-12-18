@@ -97,6 +97,44 @@ pub fn join_drop_caps(v: &mut Vec<Block>) {
 /// `w:settings` and `w:sectPr` into the document.
 pub fn docx_settings(s: &E, d: &mut Doc) {
     d.hyphenation = s.child("w:autoHyphenation").is_some_and(on);
+    d.hyphen = HyphenSettings {
+        zone: s.child("w:hyphenationZone").and_then(|z| z.attr("w:val")).and_then(twips).map(|z| z.clamp(0., 200.)),
+        limit: s.child("w:consecutiveHyphenLimit").and_then(|z| z.attr("w:val")).and_then(|v| v.trim().parse::<u32>().ok()).map_or(0, |n| n.min(99) as u8),
+        no_caps: s.child("w:doNotHyphenateCaps").is_some_and(on),
+    };
+}
+/// The hyphenation options in `w:settings`, after `w:autoHyphenation`. A document from ODF
+/// writes its zone, which is 0 there by default.
+pub fn docx_hyphen_settings(d: &Doc) -> String {
+    let h = d.hyphen;
+    let mut o = String::new();
+    if h.limit > 0 {
+        let _ = write!(o, "<w:consecutiveHyphenLimit w:val=\"{}\"/>", h.limit);
+    }
+    let _ = write!(o, "<w:hyphenationZone w:val=\"{}\"/>", (h.zone.unwrap_or(0.) * 20.).round() as i32);
+    if h.no_caps {
+        o.push_str("<w:doNotHyphenateCaps/>");
+    }
+    o
+}
+/// ODF's options of the default paragraph style: ladder count and zone are paragraph
+/// properties, "no caps" is a text property.
+pub fn odt_hyphen_settings(p: Option<&E>, t: Option<&E>) -> HyphenSettings {
+    HyphenSettings {
+        zone: p.and_then(|p| p.attr("loext:hyphenation-zone")).and_then(length).map(|z| z.clamp(0., 200.)),
+        limit: p.and_then(|p| p.attr("fo:hyphenation-ladder-count")).and_then(|v| v.trim().parse::<u32>().ok()).map_or(0, |n| n.min(99) as u8),
+        no_caps: t.and_then(|t| t.attr("loext:hyphenation-no-caps")) == Some("true"),
+    }
+}
+/// Paragraph and text attributes of the default style for the options.
+pub fn odt_hyphen_attrs(d: &Doc) -> (String, String) {
+    let h = d.hyphen;
+    let mut p = format!(" fo:hyphenation-ladder-count=\"{}\"", if h.limit > 0 { h.limit.to_string() } else { "no-limit".into() });
+    if let Some(z) = h.zone {
+        let _ = write!(p, " loext:hyphenation-zone=\"{}\"", pt(z));
+    }
+    let t = if h.no_caps { " loext:hyphenation-no-caps=\"true\"".to_string() } else { String::new() };
+    (p, t)
 }
 pub fn docx_section(s: &E, p: &mut Page, d: &mut Doc) {
     if let Some(c) = s.child("w:cols").filter(|c| matches!(c.attr("w:equalWidth"), Some("0" | "false" | "off"))) {
@@ -381,6 +419,7 @@ pub fn vml_picture(shape: &E, style: &str, mut im: Image) -> Image {
             h_align: Some(HAlign::Center),
             v_align: Some(VAlign::Center),
             fitting: if get("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
+            side: WrapSide::Both,
             margin: 0.,
         });
     }

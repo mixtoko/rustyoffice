@@ -13,11 +13,7 @@ const DATES_US: [&str; 10] = ["m/d/yyyy", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-m
 const DATES_GB: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy hh:mm"];
 /// Date formats as the locale writes them.
 fn dates() -> &'static [&'static str; 10] {
-    match ::ooxml::regional::current().regional {
-        ::ooxml::regional::Regional::EnUs => &DATES_US,
-        ::ooxml::regional::Regional::EnGb => &DATES_GB,
-        _ => &DATES,
-    }
+    super::super::locale_ui::cell_dates(&DATES, &DATES_US, &DATES_GB)
 }
 const HOURS: [&str; 8] = ["h:mm", "h:mm:ss", "hh:mm", "h:mm AM/PM", "h:mm:ss AM/PM", "[h]:mm:ss", "mm:ss", "mm:ss.0"];
 const FRACTIONS: [&str; 9] = ["# ?/?", "# ??/??", "# ???/???", "# ?/2", "# ?/4", "# ?/8", "# ??/16", "# ?/10", "# ??/100"];

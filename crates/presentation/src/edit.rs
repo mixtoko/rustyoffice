@@ -14,12 +14,14 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 mod animations;
+mod access;
 mod page;
 mod master;
 mod show;
 pub use show::{CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
+mod sorter;
 pub use media::MediaClip;
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;

@@ -13,12 +13,15 @@ pub mod html;
 pub mod fields;
 pub mod watermark;
 pub mod typography;
+pub mod table_formula;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
 mod page_setup_tests;
+#[cfg(test)]
+mod index_tests;
 
 pub use equations;
 pub use ooxml::chart::Chart;
@@ -368,11 +371,26 @@ pub enum Wrap {
     Square,
     TopAndBottom,
 }
+/// Which side of a wrapped object the text goes on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WrapSide {
+    /// Both sides; a line takes the wider one.
+    #[default]
+    Both,
+    /// Only before the object (on its left).
+    Left,
+    /// Only after the object (on its right).
+    Right,
+    /// The wider side.
+    Largest,
+}
 #[derive(Clone, Debug)]
 pub struct Anchor {
     pub h: (RelativeTo, Place),
     pub v: (RelativeTo, Place),
     pub fitting: Wrap,
+    /// For `Square`: where the text goes.
+    pub side: WrapSide,
     pub behind: bool,
     /// Top, right, bottom, left.
     pub distance: [f32; 4],
@@ -505,6 +523,7 @@ pub struct Document {
     pub background: Option<Color>,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
+    pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
 }
@@ -567,3 +586,13 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
 }
 #[cfg(test)]
 mod tests_typography;
+
+/// Word's `wrapText` (and VML's `side`) as a side.
+pub(crate) fn wrap_side(v: Option<&str>) -> WrapSide {
+    match v {
+        Some("left") => WrapSide::Left,
+        Some("right") => WrapSide::Right,
+        Some("largest") => WrapSide::Largest,
+        _ => WrapSide::Both,
+    }
+}

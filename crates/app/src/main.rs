@@ -4,6 +4,7 @@
 #[macro_use]
 mod lang;
 mod activation;
+mod a11y;
 mod settings;
 mod support;
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -328,6 +329,8 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                     "F7" => Key::F7,
                     "F10" => Key::F10,
                     "F11" => Key::F11,
+                    "F6" => Key::F6,
+                    "Menu" => Key::ContextMenu,
                     "PageDown" | "AvPag" => Key::PageDown,
                     "PageUp" | "RePag" => Key::PageUp,
                     o => Key::Char(o.chars().next().unwrap_or(' ')),

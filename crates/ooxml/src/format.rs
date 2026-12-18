@@ -772,7 +772,6 @@ impl Section {
             _ => current(),
         };
         let (months, days) = (&cv.months, &cv.days);
-        let short = |s: &str| s.chars().take(3).collect::<String>();
         for p in &self.p {
             match p {
                 P::Lit(l) => o.text.push_str(l),
@@ -780,13 +779,13 @@ impl Section {
                 P::Year(_) => w(o, a, 4),
                 P::Month(n) => match n {
                     1 | 2 => w(o, me as i64, *n),
-                    3 => o.text.push_str(&short(months[me as usize - 1])),
+                    3 => o.text.push_str(cv.months_short[me as usize - 1]),
                     5 => o.text.push_str(&months[me as usize - 1][..1].to_uppercase()),
                     _ => o.text.push_str(months[me as usize - 1]),
                 },
                 P::Day(n) => match n {
                     1 | 2 => w(o, d as i64, *n),
-                    3 => o.text.push_str(&short(days[weekday])),
+                    3 => o.text.push_str(cv.days_short[weekday]),
                     _ => o.text.push_str(days[weekday]),
                 },
                 P::Hour(n) => w(o, if ap { (h + 11) % 12 + 1 } else { h }, (*n).min(2)),
@@ -814,7 +813,7 @@ impl Section {
 /// The locale-dependent built-ins of one locale, parsed once.
 fn locals(r: crate::regional::Regional) -> &'static [Format] {
     use std::sync::OnceLock;
-    static T: [OnceLock<Vec<Format>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    static T: [OnceLock<Vec<Format>>; crate::regional::Regional::ALL.len()] = [const { OnceLock::new() }; crate::regional::Regional::ALL.len()];
     T[r as usize].get_or_init(|| (0..50).map(|id| Format::parse(crate::regional::local_builtin(id, r).unwrap_or("General"))).collect())
 }
 

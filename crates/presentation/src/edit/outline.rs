@@ -125,6 +125,10 @@ fn write_lines(a: &mut Tree, tx: &mut Elem, pre: &str, lines: &[(u8, String)]) {
 }
 
 impl Editor {
+    /// Tree ids of the title and of the main text shape of slide `i`.
+    pub fn outline_shapes(&mut self, i: usize) -> (Option<u32>, Option<u32>) {
+        self.xml(i).map(|x| shapes(&x.0.root)).unwrap_or_default()
+    }
     pub fn outline(&mut self, i: usize) -> OutlineSlide {
         let Ok(x) = self.xml(i) else { return OutlineSlide::default() };
         let (t, b) = shapes(&x.0.root);
