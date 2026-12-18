@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compara el PDF de Oficina con el de LibreOffice. Solo enseña cifras: ni nombres ni textos.
+"""Compara el PDF de RustyOffice con el de LibreOffice. Solo enseña cifras: ni nombres ni textos.
 Uso: comparar_presentaciones.py BINARIO archivo.pptx...   (necesita soffice, pdftotext y pdftoppm)"""
 import collections, os, shutil, subprocess, sys, tempfile
 

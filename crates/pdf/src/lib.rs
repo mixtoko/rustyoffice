@@ -102,7 +102,7 @@ pub fn crear(pags: &[Pagina], titulo: &str, cancelar: &AtomicBool) -> Option<Vec
     let lista: String = hijas.iter().map(|h| format!("{h} 0 R ")).collect();
     w.poner(raiz, &format!("<</Type/Pages/Count {}/Kids[{lista}]>>", hijas.len()));
     w.poner(catalogo, &format!("<</Type/Catalog/Pages {raiz} 0 R/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
-    let info = w.objeto(&format!("<</Title {}/Producer(Oficina)>>", cadena(titulo)));
+    let info = w.objeto(&format!("<</Title {}/Producer(RustyOffice)>>", cadena(titulo)));
     let fin = w.o.len();
     let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.sitios.len() + 1);
     for s in &w.sitios {

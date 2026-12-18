@@ -597,7 +597,7 @@ impl App {
                 Ok(Ok(Some(a))) => Evento::Listo(id, a),
                 Ok(Ok(None)) => Evento::Fallo(id, String::new()),
                 Ok(Err(e)) => Evento::Fallo(id, e),
-                Err(_) => Evento::Fallo(id, "El archivo tiene algo que Oficina no sabe leer.".into()),
+                Err(_) => Evento::Fallo(id, "El archivo tiene algo que RustyOffice no sabe leer.".into()),
             });
             // Devuelve al sistema la memoria usada solo durante la lectura.
             // SAFETY: función de glibc sin condiciones previas.
@@ -695,7 +695,7 @@ impl App {
                     crate::recientes::apuntar(&p.ruta);
                 }
                 p.vista = if e.is_empty() {
-                    Vista::Ajena("Oficina todavía no tiene vista propia para este formato.".into())
+                    Vista::Ajena("RustyOffice todavía no tiene vista propia para este formato.".into())
                 } else if let Some(m) = crate::formatos::ajena(&e) {
                     Vista::Ajena(m)
                 } else {

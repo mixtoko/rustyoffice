@@ -1,4 +1,4 @@
-"""Calcula muchas fórmulas con Oficina y con LibreOffice y enseña las diferencias.
+"""Calcula muchas fórmulas con RustyOffice y con LibreOffice y enseña las diferencias.
 Uso: python3 -I comparar_formulas.py VOLCAR CARPETA"""
 import csv, subprocess, sys, zipfile, pathlib, re, html
 volcar, d = sys.argv[1], pathlib.Path(sys.argv[2])
@@ -66,5 +66,5 @@ for i, f in enumerate(formulas):
     x1, x2 = n(a), n(b)
     if a == b or x1 is not None and x2 is not None and abs(x1 - x2) <= 1e-8 * max(1, abs(x1)): continue
     dif += 1
-    print(f'{f:50} LibreOffice {a!r:28} Oficina {b!r}')
+    print(f'{f:50} LibreOffice {a!r:28} RustyOffice {b!r}')
 print(f'{len(formulas)} fórmulas, {dif} diferencias')
