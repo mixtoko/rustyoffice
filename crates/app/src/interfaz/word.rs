@@ -203,7 +203,12 @@ impl App {
             }
             Tecla::Intro if m.ctrl => self.editar_word(|e, s| e.escribir(s, "\u{c}", &[])),
             Tecla::Intro if m.mayus => self.editar_word(|e, s| e.escribir(s, "\n", &[])),
-            Tecla::Intro => self.editar_word(|e, s| e.partir(s)),
+            Tecla::Intro => {
+                if !self.aceptar_completado() {
+                    self.autocorregir_word("", true);
+                    self.editar_word(|e, s| e.partir(s));
+                }
+            }
             Tecla::Tab if en_tabla => self.editar_word(|e, s| e.otra_celda(s.1, if m.mayus { -1 } else { 1 })),
             Tecla::Tab if en_lista && al_inicio || m.mayus => self.editar_word(|e, s| e.parrafos_con(s, &FormatoP::Nivel(if m.mayus { -1 } else { 1 }))),
             Tecla::Tab => {

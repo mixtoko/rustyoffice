@@ -205,9 +205,11 @@ impl App {
             Tecla::Esc => self.cancelar_celda(),
             Tecla::Intro if m.alt || m.ctrl => c.campo.insertar("\n"),
             Tecla::Intro => {
+                self.autocorregir_celda("\n");
                 self.confirmar_celda(if m.mayus { -1 } else { 1 }, 0);
             }
             Tecla::Tab => {
+                self.autocorregir_celda("\n");
                 self.confirmar_celda(0, if m.mayus { -1 } else { 1 });
             }
             Tecla::F2 => c.directa = !c.directa,
@@ -245,6 +247,9 @@ impl App {
             _ => {
                 c.punta = None;
                 c.campo.tecla(k, m, texto);
+                if !m.ctrl && !m.alt {
+                    self.autocorregir_celda(texto.unwrap_or(""));
+                }
                 self.marcar();
             }
         }
@@ -681,6 +686,7 @@ impl App {
         o.push(Orden::Rect { x: b[0], y: b[1], w, h, color: t.campo });
         let caja = [b[0] + 4., b[1], w - 8., h];
         let e = self.pintar_campo(o, &campo, caja, &cara, tam, t.texto, t);
+        self.subrayar_campo(o, &campo.texto, &e, Some(campo.cur), None);
         o.extend(dibujo::marco(b[0] - 1., b[1] - 1., w + 1., h + 1., 2., t.acento));
         o.push(Orden::FinRecorte);
         self.escritos.push((Cual::Celda, e));
