@@ -12,7 +12,9 @@ use crate::ajustes::{escribir_atomico, Ajustes};
 use std::collections::HashSet;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{channel, Sender};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Una copia más grande no se ofrece: no es nuestra o está rota.
@@ -95,6 +97,8 @@ pub struct Almacen {
     vivas: HashSet<u64>,
     sesion: bool,
     obrero: Option<Sender<Trabajo>>,
+    /// Set on a normal exit: copies still queued are not written any more.
+    cerrado: Arc<AtomicBool>,
 }
 
 /// Momento de arranque del proceso (en tics desde que arrancó el sistema).
@@ -114,7 +118,7 @@ impl Almacen {
     }
     /// Con otro proceso, para simular en las pruebas una sesión que se cerró mal.
     pub fn con_pid(dir: PathBuf, pid: u32, inicio: u64) -> Almacen {
-        Almacen { dir, pid, inicio, vivas: HashSet::new(), sesion: false, obrero: None }
+        Almacen { dir, pid, inicio, vivas: HashSet::new(), sesion: false, obrero: None, cerrado: Default::default() }
     }
     pub fn por_defecto() -> Option<Almacen> {
         Some(Self::nuevo(crate::ajustes::dir_estado()?.join("recuperacion")))
@@ -157,7 +161,11 @@ impl Almacen {
         self.vivas.insert(id);
         let (copia, ficha) = (self.nombre(id, &info.ext), self.nombre(id, "info"));
         let texto = info.texto();
+        let cerrado = self.cerrado.clone();
         self.mandar(Box::new(move || {
+            if cerrado.load(Relaxed) {
+                return;
+            }
             if let Some((r, s)) = sesion {
                 let _ = escribir_atomico(&r, s.as_bytes());
             }
@@ -190,12 +198,24 @@ impl Almacen {
         if !self.sesion && self.vivas.is_empty() {
             return;
         }
-        let v: Vec<u64> = self.vivas.iter().copied().collect();
-        v.into_iter().for_each(|id| self.borrar(id));
-        let s = self.ficha_sesion();
-        self.sesion = false;
-        self.mandar(Box::new(move || drop(std::fs::remove_file(s))));
+        // Done here and not in the worker, which may be stuck behind a slow disk: nothing of this
+        // session may be left to be offered back. Queued copies are dropped.
+        self.cerrado.store(true, Relaxed);
+        let pre = format!("{}-", self.pid);
+        let barrer = |a: &Almacen| {
+            for id in &a.vivas {
+                let _ = std::fs::remove_file(a.nombre(*id, "info"));
+            }
+            borrar_con(&a.dir, &pre);
+            let _ = std::fs::remove_file(a.ficha_sesion());
+        };
+        barrer(self);
+        // A copy being written right now lands after the sweep: wait for it and sweep again.
         self.esperar(Duration::from_secs(3));
+        barrer(self);
+        self.vivas.clear();
+        self.sesion = false;
+        self.cerrado = Default::default();
     }
 
     /// Copias de sesiones que ya no están en marcha. Sin copias solo se lee un directorio vacío.
@@ -332,6 +352,37 @@ mod pruebas {
         let a = Almacen::nuevo(d.clone());
         assert!(a.huerfanas().is_empty());
         assert!(!d.exists(), "mirar no crea la carpeta");
+    }
+
+    #[test]
+    fn salir_con_el_disco_lento() {
+        let d = carpeta("lento");
+        let mut a = Almacen::con_pid(d.clone(), 4_000_000, 1);
+        a.guardar(1, info("", "docx"), b"uno".to_vec());
+        a.esperar(Duration::from_secs(5));
+        // The worker is stuck (a slow disk) with another copy queued behind.
+        let (suelta, espera) = channel::<()>();
+        a.mandar(Box::new(move || {
+            let _ = espera.recv_timeout(Duration::from_secs(10));
+        }));
+        a.guardar(2, info("", "xlsx"), b"dos".to_vec());
+        let t = std::time::Instant::now();
+        a.esperar(Duration::from_millis(10));
+        let cerrar = std::thread::spawn(move || {
+            a.terminar();
+            a
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        let _ = suelta.send(());
+        let mut a = cerrar.join().unwrap();
+        assert!(t.elapsed() < Duration::from_secs(5));
+        a.esperar(Duration::from_secs(5));
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0, "{:?}", std::fs::read_dir(&d).unwrap().collect::<Vec<_>>());
+        // It still works afterwards.
+        a.guardar(3, info("", "docx"), b"tres".to_vec());
+        a.esperar(Duration::from_secs(5));
+        assert!(d.join("4000000-3.docx").exists());
+        std::fs::remove_dir_all(d).unwrap();
     }
 
     #[test]
