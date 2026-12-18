@@ -8,6 +8,16 @@ use std::ffi::CStr;
 use std::path::{Path, PathBuf};
 use swash::{FontDataRef, StringId};
 
+/// Same shape as `fontconfig::FontconfigError` (0.11): every call is fallible there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FontconfigError;
+/// Same as `fontconfig::UnicodeCoverage`; the catalogue never trims.
+#[derive(Debug, Clone, Copy)]
+#[allow(dead_code)]
+pub enum UnicodeCoverage {
+    Trim,
+    NoTrim,
+}
 pub const FC_FAMILY: &CStr = c"family";
 pub const FC_WEIGHT: &CStr = c"weight";
 pub const FC_SLANT: &CStr = c"slant";
@@ -175,39 +185,52 @@ pub struct Pattern<'a> {
 }
 
 impl<'a> Pattern<'a> {
-    pub fn new(fc: &'a Fontconfig) -> Self {
-        Pattern { fc, familia: String::new(), peso: 400, cursiva: false, elegida: None }
+    pub fn new(fc: &'a Fontconfig) -> Result<Self, FontconfigError> {
+        Ok(Pattern { fc, familia: String::new(), peso: 400, cursiva: false, elegida: None })
     }
-    pub fn add_string(&mut self, nombre: &CStr, valor: &CStr) {
+    pub fn add_string(&mut self, nombre: &CStr, valor: &CStr) -> Result<(), FontconfigError> {
         if nombre == FC_FAMILY {
             self.familia = valor.to_string_lossy().trim().to_lowercase();
         }
+        Ok(())
     }
-    pub fn add_integer(&mut self, nombre: &CStr, valor: i32) {
+    pub fn add_integer(&mut self, nombre: &CStr, valor: i32) -> Result<(), FontconfigError> {
         if nombre == FC_WEIGHT {
             self.peso = peso(valor);
         } else if nombre == FC_SLANT {
             self.cursiva = valor > 0;
         }
+        Ok(())
     }
     /// Como fontconfig, siempre da alguna: la pedida o una que la sustituya.
-    pub fn font_match(&mut self) -> Pattern<'a> {
+    pub fn font_match(&mut self) -> Result<Pattern<'a>, FontconfigError> {
         let fc = self.fc;
         let e = fc
             .elegir(&self.familia, self.peso, self.cursiva)
             .or_else(|| equivalente(&self.familia).iter().find_map(|f| fc.elegir(&f.to_lowercase(), self.peso, self.cursiva)))
             .or_else(|| fc.preferidas.iter().find_map(|f| fc.elegir(&f.to_lowercase(), self.peso, self.cursiva)))
             .or((!fc.lista.is_empty()).then_some(0));
-        Pattern { elegida: e, ..self.clone() }
+        Ok(Pattern { elegida: e, ..self.clone() })
     }
-    pub fn get_string(&self, nombre: &CStr) -> Option<&str> {
-        (nombre == FC_FAMILY).then(|| self.elegida.map_or(self.familia.as_str(), |i| self.fc.lista[i].familia.as_str()))
+    pub fn get_string(&self, nombre: &CStr) -> Result<&str, FontconfigError> {
+        (nombre == FC_FAMILY).then(|| self.elegida.map_or(self.familia.as_str(), |i| self.fc.lista[i].familia.as_str())).ok_or(FontconfigError)
     }
-    pub fn filename(&self) -> Option<&str> {
-        self.elegida.map(|i| self.fc.lista[i].ruta.as_str())
+    pub fn filename(&self) -> Result<&str, FontconfigError> {
+        self.elegida.map(|i| self.fc.lista[i].ruta.as_str()).ok_or(FontconfigError)
     }
-    pub fn face_index(&self) -> Option<i32> {
-        self.elegida.map(|i| self.fc.lista[i].indice as i32)
+    pub fn face_index(&self) -> Result<i32, FontconfigError> {
+        self.elegida.map(|i| self.fc.lista[i].indice as i32).ok_or(FontconfigError)
+    }
+    /// Todas, primero las preferidas y, dentro de cada familia, las de peso más parecido.
+    pub fn sort_fonts(&mut self, _recorte: UnicodeCoverage) -> Result<FontSet<'a>, FontconfigError> {
+        let fc = self.fc;
+        let rango = |e: &Entrada| fc.preferidas.iter().position(|f| e.familia.eq_ignore_ascii_case(f)).unwrap_or(fc.preferidas.len());
+        let mut orden: Vec<usize> = (0..fc.lista.len()).collect();
+        orden.sort_by_key(|&i| {
+            let e = &fc.lista[i];
+            (rango(e), (e.peso - self.peso).abs() + if e.cursiva { 1000 } else { 0 }, i)
+        });
+        Ok(FontSet { fc, orden })
     }
 }
 
@@ -222,18 +245,6 @@ impl<'a> FontSet<'a> {
     }
 }
 
-/// Todas, primero las preferidas y, dentro de cada familia, las de peso más parecido.
-pub fn sort_fonts<'a>(p: &Pattern<'a>, _recortar: bool) -> FontSet<'a> {
-    let fc = p.fc;
-    let rango = |e: &Entrada| fc.preferidas.iter().position(|f| e.familia.eq_ignore_ascii_case(f)).unwrap_or(fc.preferidas.len());
-    let mut orden: Vec<usize> = (0..fc.lista.len()).collect();
-    orden.sort_by_key(|&i| {
-        let e = &fc.lista[i];
-        (rango(e), (e.peso - p.peso).abs() + if e.cursiva { 1000 } else { 0 }, i)
-    });
-    FontSet { fc, orden }
-}
-
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -246,24 +257,24 @@ mod pruebas {
     fn busca_por_familia_peso_e_inclinacion() {
         let fc = incluidas();
         assert!(fc.lista.len() >= 8, "{:?}", fc.lista);
-        let mut p = Pattern::new(&fc);
-        p.add_string(FC_FAMILY, c"CARLITO");
-        p.add_integer(FC_WEIGHT, 200);
-        p.add_integer(FC_SLANT, 100);
-        let m = p.font_match();
-        assert_eq!(m.get_string(FC_FAMILY), Some("Carlito"));
+        let mut p = Pattern::new(&fc).unwrap();
+        p.add_string(FC_FAMILY, c"CARLITO").unwrap();
+        p.add_integer(FC_WEIGHT, 200).unwrap();
+        p.add_integer(FC_SLANT, 100).unwrap();
+        let m = p.font_match().unwrap();
+        assert_eq!(m.get_string(FC_FAMILY), Ok("Carlito"));
         assert!(m.filename().unwrap().ends_with("Carlito-BoldItalic.ttf"), "{:?}", m.filename());
-        assert_eq!(m.face_index(), Some(0));
+        assert_eq!(m.face_index(), Ok(0));
     }
     #[test]
     fn sin_la_pedida_da_otra() {
         let fc = incluidas();
-        let mut p = Pattern::new(&fc);
-        p.add_string(FC_FAMILY, c"Fuente Que No Existe");
-        let m = p.font_match();
-        assert_eq!(m.get_string(FC_FAMILY), Some("Caladea"));
+        let mut p = Pattern::new(&fc).unwrap();
+        p.add_string(FC_FAMILY, c"Fuente Que No Existe").unwrap();
+        let m = p.font_match().unwrap();
+        assert_eq!(m.get_string(FC_FAMILY), Ok("Caladea"));
         assert!(m.filename().unwrap().ends_with("Caladea-Regular.ttf"));
-        let s = sort_fonts(&p, true);
+        let s = p.sort_fonts(UnicodeCoverage::Trim).unwrap();
         let v: Vec<_> = s.iter().map(|m| m.filename().unwrap().rsplit(['/', '\\']).next().unwrap().to_string()).collect();
         assert_eq!(v.len(), fc.lista.len());
         assert_eq!(v[0], "Caladea-Regular.ttf");
@@ -279,10 +290,10 @@ mod pruebas {
         std::fs::write(d.join("a/b/nada.TTC"), b"ttcf\0\0\0\0").unwrap();
         let fc = Fontconfig::de_carpetas(&[d.clone(), d.join("no-existe")], &[]);
         assert!(fc.lista.is_empty());
-        let mut p = Pattern::new(&fc);
-        p.add_string(FC_FAMILY, c"x");
-        assert_eq!(p.font_match().filename(), None);
-        assert_eq!(sort_fonts(&p, true).iter().count(), 0);
+        let mut p = Pattern::new(&fc).unwrap();
+        p.add_string(FC_FAMILY, c"x").unwrap();
+        assert_eq!(p.font_match().unwrap().filename(), Err(FontconfigError));
+        assert_eq!(p.sort_fonts(UnicodeCoverage::Trim).unwrap().iter().count(), 0);
         std::fs::remove_dir_all(d).unwrap();
     }
 }
