@@ -19,7 +19,7 @@ Es un solo programa: `folio`, `abaco` y `proyector` son enlaces a `oficina` (o `
 | | Ver | Editar |
 |---|---|---|
 | Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional, comentarios, filtros | valores, 149 funciones con recálculo, formato, filas y columnas, hojas, combinar, inmovilizar, ordenar, filtrar, rellenar, crear, mover y quitar gráficos, configurar página |
-| Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7) y autocorrección |
+| Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos (panel con F11: aplicar, crear, modificar, borrar), letra y párrafo, listas, tablas (filas y columnas, combinar y dividir, bordes, sombreado, cabecera repetida, ordenar, anchos arrastrando, texto en tabla y al revés), imágenes y formas (elegir, mover, tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto), navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, y capítulos que suben y bajan, columnas y color de página, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7) y autocorrección |
 | PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
 
 Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor de PDF.
@@ -41,6 +41,8 @@ Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor
 | F2, Alt+=, Ctrl+Mayús+L | Excel: editar celda, autosuma, filtro |
 | Ctrl+AvPág / RePág, Ctrl+flechas | Excel: cambiar de hoja, saltar por los datos |
 | F7 | Word: revisar la ortografía palabra por palabra |
+| F11, Ctrl+F5 | Word: panel de estilos, navegador |
+| Supr, Esc | Word: borrar o soltar la imagen o forma elegida |
 
 ## Qué no hace
 Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver con LibreOffice" es la salida para eso y para `.doc`, `.xls`, `.ppt`, `.ods` y `.odp`.
