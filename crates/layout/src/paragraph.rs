@@ -438,7 +438,15 @@ impl Engine<'_> {
                             let f = letter_space(&f, base.prop.char_spacing / base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
-                        let (m, mut n) = (half(&t[..b], 0), half(&t[b..], b));
+                        // A long rest is split again on the next lines: its glyphs are taken as
+                        // they are instead of shaping it again (a megabyte-long word took
+                        // seconds, shaping the rest of each 4000-byte piece on every line).
+                        let rest = f.tail(b).filter(|_| t.len() - b > 256).map(|r| {
+                            let r = Arc::new(r);
+                            Atom { width: r.width * base.size, kind: Kind::Text(r), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { b as u32 }, ..base.source }, ..base.clone() }
+                        });
+                        let m = half(&t[..b], 0);
+                        let mut n = rest.unwrap_or_else(|| half(&t[b..], b));
                         n.cut = base.cut;
                         n.note = None;
                         v[j] = m;

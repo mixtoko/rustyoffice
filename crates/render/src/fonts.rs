@@ -125,6 +125,18 @@ impl Shape {
     pub fn x_of(&self, b: usize) -> f32 {
         self.glyphs.iter().filter(|g| (g.byte as usize) < b).map(|g| g.advance).sum()
     }
+    /// The part from byte `b` on, taken from these glyphs without shaping again. Only for text
+    /// in order (left to right) cut where a glyph begins; `None` otherwise.
+    pub fn tail(&self, b: usize) -> Option<Shape> {
+        let k = self.glyphs.partition_point(|g| (g.byte as usize) < b);
+        let at_glyph = self.glyphs.get(k).is_some_and(|g| g.byte as usize == b);
+        if !at_glyph || !self.text.is_char_boundary(b) || self.glyphs.windows(2).any(|w| w[0].byte > w[1].byte) {
+            return None;
+        }
+        let x0: f32 = self.glyphs[..k].iter().map(|g| g.advance).sum();
+        let glyphs = self.glyphs[k..].iter().map(|g| Glyph { x: g.x - x0, byte: g.byte - b as u32, ..*g }).collect();
+        Some(Shape { text: self.text[b..].into(), faces: self.faces.clone(), glyphs, width: self.width - x0 })
+    }
     /// Byte closest to distance `x`, in ems.
     pub fn byte_at(&self, x: f32) -> usize {
         let mut a = 0.;
@@ -569,6 +581,14 @@ mod tests {
         assert_eq!(g.byte_at(99.), 4);
         assert!((g.x_of(4) - g.width).abs() < 1e-4);
         assert!(Arc::ptr_eq(&g, &f.shape_text(&c, "añb")));
+        // A tail taken from the glyphs is like the tail shaped again.
+        let whole = f.shape_text(&c, "Palabra larguísima, sin espacios");
+        let b = whole.byte_at(3.);
+        let (t, again) = (whole.tail(b).unwrap(), f.shape_text(&c, &whole.text[b..]));
+        assert_eq!(&*t.text, &*again.text);
+        assert!((t.width - again.width).abs() < 1e-3, "{} {}", t.width, again.width);
+        assert!(t.glyphs.iter().zip(&again.glyphs).all(|(a, b)| a.id == b.id && a.byte == b.byte && (a.x - b.x).abs() < 1e-3));
+        assert!(whole.tail(whole.text.len() + 1).is_none());
         for t in ["", "\n", "日本", "שלום", "😀", "\u{301}", "\0"] {
             f.shape_text(&c, t);
         }
