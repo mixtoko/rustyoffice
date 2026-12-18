@@ -14,8 +14,10 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 mod patron;
+mod pie;
 mod trazo;
 pub use patron::{Clase as ClasePatron, Fondo, InfoPatron, PATRON, TEMAS};
+pub use pie::{fecha_de_hoy, FechaPie, Pie};
 pub use trazo::{Union, GUIONES, PUNTAS};
 
 type R<T> = Result<T, String>;

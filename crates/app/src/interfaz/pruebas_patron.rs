@@ -178,3 +178,53 @@ fn el_patron_editado_pasa_por_odp() {
     let t = formas.iter().find(|x| x.marcador.as_deref() == Some("title")).expect("title");
     assert!((t.caja[1] - y_diapo).abs() < 1., "title where the master put it: {} vs {y_diapo} ({y_patron})", t.caja[1]);
 }
+
+#[test]
+fn encabezado_y_pie_de_pagina() {
+    use super::super::dialogo::Act;
+    use presentacion::edicion::{FechaPie, Pie};
+    let mut b = presentacion();
+    b.app.hacer(Accion::Proyector(Op::Nueva(1)));
+    b.app.hacer(Accion::Proyector(Op::Nueva(1)));
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Pie)));
+    assert!(b.app.dialogo.is_some());
+    b.pintar();
+    for k in [10, 11, 13, 14] {
+        b.app.hacer(Accion::Dialogo(Act::Marcar(k)));
+        b.pintar();
+    }
+    // The date is fixed now: a field to write it, and the footer text.
+    b.app.dialogo.as_mut().unwrap().poner(12, "Lunes");
+    for c in "Mi curso".chars() {
+        b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.app.tecla(Tecla::Intro, Mods::default(), None);
+    assert!(b.app.dialogo.is_none(), "{:?}", b.app.pestanas[0].nota);
+    let pie = |b: &mut Banco, i: usize| vl(b).editor.as_mut().unwrap().pie(i);
+    let esperado = Pie { fecha: Some(FechaPie::Fija("Lunes".into())), numero: true, texto: Some("Mi curso".into()) };
+    assert_eq!(pie(&mut b, 0), Pie::default(), "not on the title slide");
+    assert_eq!(pie(&mut b, 1), esperado);
+    assert_eq!(pie(&mut b, 2), esperado);
+    // Only on this one, from the dialog's button: the number goes.
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Pie)));
+    b.app.hacer(Accion::Dialogo(Act::Marcar(13)));
+    b.app.hacer(Accion::Dialogo(Act::Boton(17)));
+    assert!(b.app.dialogo.is_none());
+    assert!(!pie(&mut b, 2).numero && pie(&mut b, 1).numero);
+    // Through ODP and back.
+    let bytes = b.app.pestanas[0].bytes().unwrap();
+    let odp = odf::laminas::de_pptx(&bytes).unwrap();
+    let mut e = Editor::nuevo(odf::laminas::a_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    assert_eq!(e.pie(1), esperado);
+    assert_eq!(e.pie(0), Pie::default());
+    // An automatic date stays automatic.
+    let auto = Pie { fecha: Some(FechaPie::Auto), ..esperado.clone() };
+    e.poner_pie(&[1], &auto, false).unwrap();
+    let odp = odf::laminas::de_pptx(&e.bytes().unwrap()).unwrap();
+    let mut e = Editor::nuevo(odf::laminas::a_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    assert_eq!(e.pie(1), auto);
+    // Not from the master view.
+    b.app.hacer(Accion::Proyector(Op::Modo(2)));
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Pie)));
+    assert!(b.app.dialogo.is_none());
+}
