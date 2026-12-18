@@ -447,7 +447,10 @@ impl Fuentes {
             let s = c.script();
             let s = if matches!(s, Script::Common | Script::Inherited | Script::Unknown) { None } else { Some(s) };
             if let Some(u) = tramos.last_mut() {
-                if comun || (caras[u.2].tiene(c) && s.is_none_or(|s| s == u.3)) && (u.2 == 0 || !cara.tiene(c)) {
+                // A space after a fallback run stays in it only if that face has one: the
+                // symbols face has none, and `✓ ` drew a missing-glyph box.
+                let junta = if c.is_whitespace() { u.2 == 0 || caras[u.2].tiene(c) } else { comun };
+                if junta || (caras[u.2].tiene(c) && s.is_none_or(|s| s == u.3)) && (u.2 == 0 || !cara.tiene(c)) {
                     u.1 = fin;
                     continue;
                 }
@@ -548,6 +551,8 @@ mod pruebas {
             assert!(gl.avance > 0.3, "{ch}");
         }
         assert!(sin_reserva('▾') && sin_reserva('á') && !sin_reserva('日'));
+        // The spaces after the symbols are real spaces, not missing glyphs.
+        assert!(g.glifos.iter().filter(|x| g.texto[x.byte as usize..].starts_with(' ')).all(|x| x.id != 0));
     }
     #[test]
     fn numeros_como_al_formar() {

@@ -114,7 +114,7 @@ fn enlace_parrafo_y_caracteres() {
     escribir(&mut b, "euro");
     tecla(&mut b, Tecla::Intro, false, false);
     tecla(&mut b, Tecla::Esc, false, false);
-    assert!(b.app.folio.dialogo.is_none());
+    assert!(b.app.folio.dialogo.is_none() && b.app.herr.especiales.is_none());
     let mut t = vec![];
     documento::parrafos(&ed(&b).doc.secciones[0].bloques, &mut |p| t.push(p.texto()));
     assert_eq!(t, ["Ver la web€"]);

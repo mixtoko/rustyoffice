@@ -627,7 +627,6 @@ O aguda mayúscula	capital O acute
 Pie de página	Footer
 Pon el cursor en el texto del documento	Put the cursor in the text of the document
 Primera línea (cm)	First line (cm)
-Pulsa uno para escribirlo	Click one to insert it
 Párrafo	Paragraph
 Párrafo…	Paragraph…
 Quitar hipervínculo	Remove Hyperlink
@@ -1510,3 +1509,8 @@ no hay documento	there is no document
 {} hojas	{} sheets
 {} páginas	{} pages
 Categoría	Category
+# Common tools: special characters
+Buscar por nombre o código (U+20AC)	Search by name or code (U+20AC)
+Flechas para elegir, Intro inserta y Esc cierra.	Arrows to choose, Enter inserts, Esc closes.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	The first ones are the last used. Enter inserts; Esc closes.
+Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	To insert a character, type inside a text box or a shape
