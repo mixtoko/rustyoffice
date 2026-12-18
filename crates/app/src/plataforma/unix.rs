@@ -45,6 +45,27 @@ pub fn url_archivo(p: &Path) -> String {
 pub fn grupo_propio(c: &mut Command) -> &mut Command {
     c.process_group(0)
 }
+/// Real name of the account (the GECOS field), or the user name.
+pub fn nombre_usuario() -> Option<String> {
+    // SAFETY: getpwuid_r writes into the buffer we give it and leaves `r` null if it finds nothing.
+    unsafe {
+        let mut pw: libc::passwd = std::mem::zeroed();
+        let mut b = vec![0 as libc::c_char; 4096];
+        let mut r: *mut libc::passwd = std::ptr::null_mut();
+        if libc::getpwuid_r(libc::getuid(), &mut pw, b.as_mut_ptr(), b.len(), &mut r) == 0 && !r.is_null() {
+            let s = |p: *const libc::c_char| if p.is_null() { String::new() } else { std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned() };
+            let real = s(pw.pw_gecos).split(',').next().unwrap_or("").trim().to_string();
+            Some(if real.is_empty() { s(pw.pw_name) } else { real })
+        } else {
+            None
+        }
+    }
+}
+/// Whether a process with this number is running (for the recovery copies of other windows).
+pub fn proceso_vivo(pid: u32) -> bool {
+    // SAFETY: signal 0 only checks.
+    unsafe { libc::kill(pid as i32, 0) == 0 }
+}
 pub fn matar_grupo(h: &mut Child) {
     // SAFETY: we created the group and the child has not been reaped yet.
     unsafe { libc::kill(-(h.id() as i32), libc::SIGKILL) };

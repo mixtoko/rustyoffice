@@ -44,6 +44,10 @@ pub trait Pantalla {
     fn con_testigo(&mut self) -> Option<Orden2> {
         None
     }
+    /// A named command from `--guion` (`o:plantillas`…).
+    fn orden(&mut self, _: &str) -> Option<Orden2> {
+        None
+    }
     /// Whether pasting here would use the clipboard's HTML.
     fn quiere_html(&self) -> bool {
         false
@@ -64,6 +68,9 @@ impl Pantalla for App {
     }
     fn tamano(&self) -> ((f64, f64), (f64, f64)) {
         ((1180., 800.), (420., 300.))
+    }
+    fn orden(&mut self, s: &str) -> Option<Orden2> {
+        self.orden_comun(s)
     }
     fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         App::pintar(self, px, w, h, e)
@@ -150,6 +157,7 @@ pub fn componente(c: Componente, archivos: Vec<PathBuf>, oscuro: Option<bool>, i
         |em, oscuro| {
             let mut app = App::nueva(em, oscuro);
             app.suite.componente = c;
+            app.iniciar_recuperacion();
             // La lectura empieza antes de que exista la ventana.
             archivos.into_iter().for_each(|a| app.abrir(a));
             app
@@ -304,6 +312,7 @@ impl<P: Pantalla> Marco<P> {
                     w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
                 }
             }
+            Some(Orden2::Combinar(p)) => crate::interfaz::dialogo_combinar(p, self.emisor.clone()),
             Some(Orden2::Salir) => e.exit(),
             Some(Orden2::Testigo) => {
                 // La respuesta llega en `ActivationTokenDone`.
