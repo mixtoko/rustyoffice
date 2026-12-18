@@ -198,8 +198,10 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
                 l.transicion = Some(t);
             }
         }
-        if pg.todos("anim:par").any(|a| a.buscar("anim:animate").is_some() || a.buscar("anim:set").is_some() || a.buscar("anim:transitionFilter").is_some_and(|_| a.elems().count() > 1)) {
-            p.avisos.insert("las animaciones de los objetos no se conservan".into());
+        let (animaciones, aprox) = super::animations::from_odp(pg, &|s| o.id(s));
+        l.animations = animaciones;
+        if aprox {
+            p.avisos.insert("algunas animaciones se cambian por la más parecida".into());
         }
         let pat = p.patrones.get(patron).cloned().unwrap_or_default();
         let mut formas = vec![];

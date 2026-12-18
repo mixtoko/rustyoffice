@@ -381,6 +381,8 @@ pub struct Lamina {
     /// Whether the master's shapes are shown.
     pub con_patron: bool,
     pub transicion: Option<Transicion>,
+    /// Object animations of the main sequence, in order.
+    pub animations: Vec<super::animations::Anim>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

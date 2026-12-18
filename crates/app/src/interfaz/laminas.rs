@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 #[path = "pase_efectos.rs"]
 mod efectos;
+#[path = "show_extra.rs"]
+mod extra;
 
 /// The pointer hides after this long without moving.
 pub(super) const CURSOR_QUIETO: Duration = Duration::from_secs(3);
@@ -81,6 +83,8 @@ pub(super) struct Pase {
     cambiar: bool,
     /// Show position whose first effects already started by themselves.
     auto_hecho: Option<usize>,
+    /// Preview, settings and rehearsal of the show.
+    extra: extra::ShowExtra,
 }
 struct Anim {
     k: usize,
@@ -208,6 +212,7 @@ impl App {
             llegada: None,
             cambiar: false,
             auto_hecho: None,
+            extra: Default::default(),
         });
         Some(Orden2::Completa(true))
     }
@@ -511,7 +516,10 @@ impl App {
         }
         let Some(p) = self.pase.as_ref() else { return };
         if p.llegada.is_none_or(|l| l.0 != pos) {
-            let d = k.and_then(|k| self.vista_pase()?.editor.as_mut()?.avance(k)).map(|ms| Duration::from_millis(ms as u64));
+            let d = match self.pase.as_ref().and_then(|p| p.extra.espera()) {
+                Some(d) => Some(d),
+                None => k.and_then(|k| self.vista_pase()?.editor.as_mut()?.avance(k)).map(|ms| Duration::from_millis(ms as u64)),
+            };
             if let Some(p) = self.pase.as_mut() {
                 p.llegada = Some((pos, Instant::now(), d));
             }
@@ -519,6 +527,9 @@ impl App {
         }
         let quieto = p.paso.is_none() && p.pantalla.is_none() && p.menu.is_none();
         if quieto && p.llegada.is_some_and(|(_, t, d)| d.is_some_and(|d| t.elapsed() >= d)) {
+            if self.preview_over() {
+                return;
+            }
             self.mover_pase(1);
         }
     }

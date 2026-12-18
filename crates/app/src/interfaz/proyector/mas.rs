@@ -282,8 +282,10 @@ impl App {
         let ids = self.afectadas();
         let actual: Vec<(u32, usize, bool)> = self.laminas().map(|v| v.efectos_vistos().to_vec()).unwrap_or_default();
         let tiene = |s: bool| ids.first().and_then(|id| actual.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
+        let panel = op("Panel de animación…", "", Accion::Proyector(Op::Extra(super::OpX::AnimationPane)));
         if ids.is_empty() {
-            self.anotar("Elige antes una forma para animarla");
+            // Without a shape chosen there is only the list of the slide's effects.
+            self.menu_op(Op::MenuAnimacion, vec![panel]);
             return;
         }
         let mut v: Vec<barra::Opcion> = vec![];
@@ -298,6 +300,7 @@ impl App {
         } else {
             v.pop();
         }
+        v.extend([raya(), panel]);
         self.menu_op(Op::MenuAnimacion, v);
     }
     /// Adds or removes a row or column of the table being edited.
