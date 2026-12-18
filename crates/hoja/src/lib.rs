@@ -2,6 +2,15 @@
 pub mod analizar;
 pub mod catalogo;
 pub mod condicional;
+pub mod reglas;
+pub mod minigraficos;
+pub mod validacion;
+pub mod editar_grafico;
+pub mod notas;
+pub mod enlaces;
+pub mod pegado;
+pub mod pestanas;
+pub mod datos;
 pub mod csv;
 pub mod dinamica;
 pub mod esquema;
@@ -23,7 +32,7 @@ mod estructura;
 pub mod filtro;
 pub mod nuevo;
 pub mod trozos;
-pub use estilizar::Estilizar;
+pub use estilizar::{Estilizar, LadoBorde};
 pub mod volcar;
 
 use estilos::{AlinH, Estilos, Fuente};
@@ -275,9 +284,14 @@ pub struct Hoja {
     pub ancho: Eje,
     pub combinadas: Vec<Rango>,
     pub condicional: Vec<condicional::Regla>,
+    pub validaciones: Vec<validacion::Validacion>,
+    /// Minigráficos, por celda.
+    pub minigraficos: Vec<minigraficos::Minigrafico>,
     pub enlaces: Vec<Enlace>,
     /// Comentarios por celda, en orden.
     pub comentarios: std::collections::BTreeMap<(u32, u32), String>,
+    /// Notas que se ven siempre, no solo al pasar por encima.
+    pub notas_visibles: std::collections::BTreeSet<(u32, u32)>,
     pub objetos: Vec<Objeto>,
     pub tablas: Vec<Tabla>,
     /// Filas y columnas inmovilizadas.
@@ -323,8 +337,11 @@ impl Default for Hoja {
             ancho: Eje::nuevo(64., vec![]),
             combinadas: vec![],
             condicional: vec![],
+            minigraficos: vec![],
+            validaciones: vec![],
             enlaces: vec![],
             comentarios: Default::default(),
+            notas_visibles: Default::default(),
             objetos: vec![],
             tablas: vec![],
             fijas: (0, 0),

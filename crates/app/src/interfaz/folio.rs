@@ -188,9 +188,9 @@ impl App {
                     self.anotar("No hay cambios registrados");
                 }
             }
-            Mas::Comentar => self.abrir_dialogo(Que::Comentario),
-            Mas::Responder(i) => self.abrir_dialogo(Que::Responder(i)),
-            Mas::EditarComentario(i) => self.abrir_dialogo(Que::EditarComentario(i)),
+            Mas::Comentar => self.abrir_dialogo_folio(Que::Comentario),
+            Mas::Responder(i) => self.abrir_dialogo_folio(Que::Responder(i)),
+            Mas::EditarComentario(i) => self.abrir_dialogo_folio(Que::EditarComentario(i)),
             Mas::Resolver(i) => {
                 let hecho = matches!(self.vista(), Some(Vista::Word(v)) if v.editor().and_then(|e| e.doc.comentarios.get(i)).is_some_and(|c| c.resuelto));
                 self.editar_word(|e, s| e.resolver_comentario(s, i, !hecho));
@@ -223,10 +223,10 @@ impl App {
                 self.editar_word(|e, s| e.primera_distinta(s, !si));
             }
             Mas::Indice => self.indice(),
-            Mas::Enlace => self.abrir_dialogo(Que::Enlace),
+            Mas::Enlace => self.abrir_dialogo_folio(Que::Enlace),
             Mas::QuitarEnlace => self.editar_word(|e, s| e.quitar_enlace(s)),
-            Mas::Parrafo => self.abrir_dialogo(Que::Parrafo),
-            Mas::Especiales => self.abrir_dialogo(Que::Especiales),
+            Mas::Parrafo => self.abrir_dialogo_folio(Que::Parrafo),
+            Mas::Especiales => self.abrir_dialogo_folio(Que::Especiales),
             Mas::Caracter(i) => {
                 if let Some((c, _)) = ESPECIALES.get(i as usize) {
                     let s = c.to_string();
@@ -236,7 +236,7 @@ impl App {
             Mas::SaltoColumna => self.editar_word(|e, s| e.salto_columna(s)),
             Mas::SaltoSeccion => self.editar_word(|e, s| e.salto_seccion(s)),
             Mas::Columnas(n) => self.editar_word(|e, s| e.columnas(s, n)),
-            Mas::Marcadores => self.abrir_dialogo(Que::Marcadores),
+            Mas::Marcadores => self.abrir_dialogo_folio(Que::Marcadores),
             Mas::IrMarcador(i) => {
                 let Some(n) = self.folio.dialogo.as_ref().and_then(|d| d.marcadores.get(i as usize).cloned()) else { return None };
                 self.folio.dialogo = None;
@@ -274,7 +274,7 @@ impl App {
                     m.1 = !m.1;
                 }
             }
-            Mas::Aceptar => self.aceptar_dialogo(),
+            Mas::Aceptar => self.aceptar_dialogo_folio(),
             Mas::Cerrar => {
                 self.folio.dialogo = None;
                 self.foco = None;
@@ -425,7 +425,7 @@ impl App {
 
     // ---------- Diálogos ----------
 
-    fn abrir_dialogo(&mut self, que: Que) {
+    fn abrir_dialogo_folio(&mut self, que: Que) {
         if let Err(e) = self.preparar_word() {
             return self.anotar(e);
         }
@@ -497,7 +497,7 @@ impl App {
             self.foco = Some(c);
         }
     }
-    fn aceptar_dialogo(&mut self) {
+    fn aceptar_dialogo_folio(&mut self) {
         let Some(d) = self.folio.dialogo.take() else { return };
         self.foco = None;
         if self.pestanas.get(self.actual).is_none_or(|p| p.id != d.pestana) {
@@ -562,7 +562,7 @@ impl App {
             }
         }
     }
-    pub(super) fn tecla_dialogo(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+    pub(super) fn tecla_dialogo_folio(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
         let Some(d) = &mut self.folio.dialogo else { return None };
         let varias = matches!(d.que, Que::Comentario | Que::Responder(_) | Que::EditarComentario(_));
         match k {
@@ -581,7 +581,7 @@ impl App {
                     return self.hacer_folio(Mas::Caracter(*i));
                 }
             }
-            Tecla::Intro => self.aceptar_dialogo(),
+            Tecla::Intro => self.aceptar_dialogo_folio(),
             Tecla::Tab if !d.campos.is_empty() => {
                 let n = d.campos.len();
                 d.foco = (d.foco + if m.mayus { n - 1 } else { 1 }) % n;
@@ -605,7 +605,7 @@ impl App {
         None
     }
     /// Pega en el diálogo abierto. Devuelve si lo había.
-    pub(super) fn pegar_dialogo(&mut self, s: &str) -> bool {
+    pub(super) fn pegar_dialogo_folio(&mut self, s: &str) -> bool {
         let Some(d) = &mut self.folio.dialogo else { return false };
         let varias = matches!(d.que, Que::Comentario | Que::Responder(_) | Que::EditarComentario(_));
         let t: String = if varias { s.replace("\r\n", "\n").chars().filter(|c| !c.is_control() || *c == '\n').take(20_000).collect() } else { s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect() };
@@ -614,7 +614,7 @@ impl App {
         }
         true
     }
-    pub(super) fn pintar_dialogo(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
+    pub(super) fn pintar_dialogo_folio(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(d) = &self.folio.dialogo else { return };
         let (que, campos, marcas, alin, foco) = (d.que, d.campos.clone(), d.marcas.clone(), d.alin, d.foco);
         let marcadores = d.marcadores.clone();

@@ -504,7 +504,7 @@ impl Editor {
         }
         Ok(())
     }
-    fn releer(&mut self, l: &mut Libro) -> R<()> {
+    pub(crate) fn releer(&mut self, l: &mut Libro) -> R<()> {
         self.paquete.renovar();
         let avisos = std::mem::take(&mut l.avisos);
         let mut n = Libro::de_paquete(&mut self.paquete, &mut |_| {}).map_err(err)?;
@@ -620,7 +620,7 @@ impl Editor {
             Ok(())
         })
     }
-    fn nombre_valido(&self, l: &Libro, i: Option<usize>, n: &str) -> R<()> {
+    pub(crate) fn nombre_valido(&self, l: &Libro, i: Option<usize>, n: &str) -> R<()> {
         if n.trim().is_empty() || n.chars().count() > 31 {
             return Err("El nombre de la hoja debe tener entre 1 y 31 caracteres".into());
         }
@@ -651,7 +651,7 @@ impl Editor {
         })
     }
     /// Cambia la lista de hojas del libro.
-    fn hoja_xml(&mut self, f: impl FnOnce(&mut Vec<Elem>, &mut Arbol)) -> R<()> {
+    pub(crate) fn hoja_xml(&mut self, f: impl FnOnce(&mut Vec<Elem>, &mut Arbol)) -> R<()> {
         let p = self.parte_libro.clone();
         editar(&mut self.paquete, &p, |a| {
             let Some(s) = a.raiz.hijo("sheets").cloned() else { return Err(Error::Danado("el libro no tiene hojas".into())) };

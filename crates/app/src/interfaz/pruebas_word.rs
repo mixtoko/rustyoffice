@@ -178,7 +178,7 @@ fn exporta_a_pdf() {
     for (i, bien) in [(0, true), (1, false)] {
         b.app.actual = i;
         let id = b.app.pestanas[i].id;
-        assert!(matches!(b.app.pedir_pdf(), Some(Orden2::GuardarComo { pdf: true, .. })));
+        assert!(matches!(b.app.elegir_pdf(), Some(Orden2::GuardarComo { pdf: true, .. })));
         let ruta = dir.join(format!("{i}.pdf"));
         b.app.evento(Evento::Guardar(id, Some(ruta.clone())));
         let t = std::time::Instant::now();
@@ -277,7 +277,8 @@ fn pdf_y_recarga() {
     assert!(b.app.leyendo() && b.app.pestanas[0].conversion.is_none());
     b.esperar();
     // Un nombre sin extensión es de PDF, no de Word.
-    let Some(Orden2::GuardarComo { id, .. }) = b.app.hacer(Accion::ExportarPdf) else { panic!() };
+    b.app.hacer(Accion::ExportarPdf);
+    let Some(Orden2::GuardarComo { id, .. }) = b.con(Tecla::Intro, false, false) else { panic!() };
     b.app.evento(Evento::Guardar(id, Some(d.0.join("salida"))));
     assert_eq!(b.app.pestanas[0].ruta, r);
     assert!(b.app.pestanas[0].conversion.is_some() && !d.0.join("salida.docx").exists());
