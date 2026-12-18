@@ -3,6 +3,7 @@ mod activar;
 mod arrastre;
 mod campo;
 mod componente;
+mod formatos;
 mod instancia;
 mod interfaz;
 mod lanzador;

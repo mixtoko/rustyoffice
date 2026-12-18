@@ -44,7 +44,7 @@ impl App {
             return Err(e.clone());
         }
         let antes = sello(&p.ruta);
-        let b = std::fs::read(&p.ruta);
+        let b = crate::formatos::leer(&p.ruta).map(|x| x.0);
         if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
             self.recargar();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
