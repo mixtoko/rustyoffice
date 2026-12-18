@@ -1478,3 +1478,37 @@ no es una hoja	not a spreadsheet
 no se ha podido cambiar la celda	the cell could not be changed
 ya no se está escribiendo	no longer being edited
 las notas han cambiado	the notes have changed
+# RustyImpress: master view, backgrounds and designs
+Colores y fuentes…	Colours and Fonts…
+Colores y fuentes de toda la presentación	Colours and fonts of the whole presentation
+Editar el patrón	Edit Master
+Fondo…	Background…
+Fondo de la diapositiva	Slide background
+Cerrar vista de patrón	Close Master View
+Patrón: {}	Master: {}
+Diseño: {}	Layout: {}
+Patrón	Master
+Este fondo en todas las diapositivas	This Background on All Slides
+Sin fondo propio	No Background of Its Own
+Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
+No se ha puesto el fondo: {}	The background was not set: {}
+esta diapositiva no tiene un color de fondo propio	this slide has no background colour of its own
+la presentación no tiene patrón	the presentation has no master
+esto no tiene fondo	this has no background
+no existe ese diseño	that design does not exist
+la presentación no tiene tema	the presentation has no theme
+el tema está dañado	the theme is damaged
+Azul oscuro	Dark Blue
+Crema	Cream
+Granate	Maroon
+Gris claro	Light Grey
+Gris oscuro	Dark Grey
+Verde claro	Light Green
+Verde oscuro	Dark Green
+Cálido	Warm
+Violeta	Violet
+Mar	Sea
+Clásico	Classic
+Grises	Greys
+Más menús	More menus
+Ver	View

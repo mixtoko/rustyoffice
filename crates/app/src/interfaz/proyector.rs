@@ -10,12 +10,14 @@ use std::collections::HashMap;
 mod ortografia;
 mod clasificador;
 mod mas;
+mod patron;
 mod pintar;
 mod raton;
 mod svg;
 mod trazo;
 pub(super) use trazo::{archivo_dibujo, Dibujo, OpD};
 pub(super) use mas::Modo;
+pub(super) use patron::OpP;
 
 /// Órdenes propias de las presentaciones.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -60,6 +62,8 @@ pub(super) enum Op {
     ExportarPng,
     /// Drawing tools (RustyDraw), also usable on slides.
     Dibujo(OpD),
+    /// Master view, backgrounds and designs.
+    Patron(OpP),
 }
 pub(super) fn ayuda_op(o: Op) -> &'static str {
     match o {
@@ -72,6 +76,7 @@ pub(super) fn ayuda_op(o: Op) -> &'static str {
         Op::MenuDiseno => "Diseño de esta diapositiva",
         Op::MenuVer => "Normal, clasificador de diapositivas, patrón y zoom",
         Op::Dibujo(d) => trazo::ayuda(d),
+        Op::Patron(p) => patron::ayuda(p),
         _ => "",
     }
 }
@@ -321,7 +326,7 @@ impl VistaLaminas {
     /// Dibuja para editar la diapositiva actual si ha cambiado.
     pub(super) fn asegurar(&mut self, f: &mut Fuentes) {
         let n = self.num();
-        self.actual = self.actual.min(n.saturating_sub(1));
+        self.acotar();
         let Some(e) = &mut self.editor else {
             self.hoja = None;
             return;
@@ -433,10 +438,7 @@ impl VistaLaminas {
     /// Tras cualquier cambio en el editor.
     fn tocado(&mut self) {
         self.notas_vistas = None;
-        let n = self.num();
-        if self.actual >= n {
-            self.actual = n.saturating_sub(1);
-        }
+        self.acotar();
     }
     /// Formato de lo elegido, para la barra.
     pub(super) fn aspecto(&self) -> barra::Aspecto {
@@ -712,6 +714,12 @@ impl App {
             return self.op_pase(o);
         }
         self.laminas()?;
+        if let Op::Patron(p) = o {
+            return self.op_patron(p);
+        }
+        if self.fuera_del_patron(o) {
+            return None;
+        }
         if o == Op::ExportarPng {
             return self.pedir_imagen(false);
         }
@@ -895,8 +903,7 @@ impl App {
                     if !e.deshacer(a == Accion::Rehacer) {
                         return Err(if a == Accion::Rehacer { "No hay nada que rehacer" } else { "No hay nada que deshacer" }.into());
                     }
-                    let n = v.num();
-                    v.actual = v.actual.min(n.saturating_sub(1));
+                    v.acotar();
                     Ok(())
                 });
             }
@@ -1040,6 +1047,9 @@ impl App {
     pub(super) fn imagen_laminas(&mut self, id: u64, ruta: PathBuf) {
         let Some(i) = self.pestanas.iter().position(|p| p.id == id) else { return };
         self.elegir(i);
+        if self.imagen_de_fondo(&ruta) {
+            return;
+        }
         let leida = (|| {
             let m = std::fs::metadata(&ruta).map_err(|e| e.to_string())?;
             if m.len() > 50 << 20 {
@@ -1150,3 +1160,6 @@ mod pruebas;
 #[cfg(test)]
 #[path = "pruebas_dibujo.rs"]
 mod pruebas_dibujo;
+#[cfg(test)]
+#[path = "pruebas_patron.rs"]
+mod pruebas_patron;
