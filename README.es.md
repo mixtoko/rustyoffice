@@ -57,6 +57,7 @@ Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver 
 ## Comprobaciones
 - `cargo test --workspace`
 - `oficina --captura archivo salida.png [--componente C] [--guion …]` dibuja sin ventana y pulsa teclas (`-` es sin archivo; `--componente oficina`, el lanzador); `oficina --pdf entrada salida.pdf` exporta.
+- `ODF_MEDIR=carpeta cargo test --release -p odf -- --ignored --nocapture medir` mide cuánto cuesta pasar de ODP a PPTX y al revés (la carpeta, con lo que hace `crates/odf/pruebas/hacer_pptx.py --grande 50`).
 - `herramientas/medir.sh BINARIO [--componente C] archivo...` mide arranque, memoria y CPU en un compositor invisible (necesita weston; `-` es sin archivo).
 - `herramientas/comparar_*.py` comparan con LibreOffice y solo enseñan recuentos.
 - `herramientas/estropear.py` abre miles de archivos corruptos (`PDF=1` los exporta).
