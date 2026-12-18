@@ -1,4 +1,4 @@
-//! PPTX al modelo.
+//! PPTX to the model.
 use super::modelo::*;
 use super::Zip;
 use ooxml::tema::Tema;
@@ -17,13 +17,13 @@ struct Parte {
     rels: HashMap<String, Rel>,
 }
 
-/// Una diapositiva, su diseño y su patrón, con el tema ya mapeado.
+/// A slide, its layout and its master, with the theme already mapped.
 struct Capas {
     lamina: Option<Rc<Parte>>,
     diseno: Option<Rc<Parte>>,
     patron: Option<Rc<Parte>>,
     tema: Tema,
-    /// Listas de formato del tema (rellenos, líneas, fondos).
+    /// Theme format lists (fills, lines, backgrounds).
     formato: Option<Rc<Parte>>,
 }
 
@@ -50,7 +50,7 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
         l.p.autor = core.hijo("creator").map(|t| t.texto.trim().to_string()).filter(|t| !t.is_empty());
     }
     let ids: Vec<String> = pres.nodo.hijo("sldIdLst").into_iter().flat_map(|x| x.todos("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| pres.rels.get(i)).map(|r| r.destino.clone()).take(5000).collect();
-    // Un patrón de ODP por cada diseño usado.
+    // One ODP master for each layout in use.
     let mut disenos: Vec<String> = vec![];
     for d in &ids {
         let Some(s) = l.parte(d) else {
@@ -82,7 +82,7 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
     Ok(l.p)
 }
 
-/// Tema con los colores en el orden que dice el mapa del patrón.
+/// Theme with the colours in the order given by the master's colour map.
 fn con_mapa(t: &Tema, m: Option<&Nodo>) -> Tema {
     let mut r = t.clone();
     if let Some(m) = m {
@@ -125,7 +125,7 @@ fn marcador_de(s: &Nodo) -> Option<(Clase, Option<u32>, &str)> {
     Some((c, ph.num("idx"), t))
 }
 
-/// El marcador del diseño o del patrón del que hereda uno de la diapositiva.
+/// The layout or master placeholder that a slide placeholder inherits from.
 fn heredado<'n>(arbol: &'n Nodo, clase: Clase, idx: Option<u32>, tipo: &str, patron: bool) -> Option<&'n Nodo> {
     let formas = arbol.ruta(&["cSld", "spTree"])?;
     fn familia(t: &str) -> &str {
@@ -249,7 +249,7 @@ impl<'z, 'b> Lector<'z, 'b> {
         Some(Linea { color: Some(col.unwrap_or(Color::de(0))), ancho: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), guion, ini: punta("headEnd"), fin: punta("tailEnd") })
     }
 
-    /// Relleno o línea del tema por su índice (`fillRef`, `lnRef`, `bgRef`).
+    /// Theme fill or line by its index (`fillRef`, `lnRef`, `bgRef`).
     fn del_tema(&mut self, c: &Capas, lista: &str, i: usize) -> Option<Nodo> {
         c.formato.as_ref()?.nodo.buscar("fmtScheme")?.hijo(lista)?.hijos.get(i).cloned()
     }
@@ -280,7 +280,7 @@ impl<'z, 'b> Lector<'z, 'b> {
         pat.fondo = capas.iter().find_map(|p| p.nodo.ruta(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.fondo(&p, c));
         let ve = |n: &Nodo| !matches!(n.atr("showMasterSp"), Some("0" | "false"));
         let con_patron = c.diseno.as_ref().is_none_or(|d| ve(&d.nodo));
-        // Formas sueltas del patrón y del diseño, y los marcadores con su sitio.
+        // Loose shapes of the master and the layout, and the placeholders with their positions.
         let mut formas = vec![];
         for (capa, va) in [(c.patron.clone(), con_patron), (c.diseno.clone(), true)] {
             let Some(capa) = capa.filter(|_| va) else { continue };
@@ -289,7 +289,7 @@ impl<'z, 'b> Lector<'z, 'b> {
                 self.arbol(a, &capa, &solo, &mut formas, Paso::default(), 0, true);
             }
         }
-        // Un marcador por clase: el del diseño manda sobre el del patrón.
+        // One placeholder per type: the layout's wins over the master's.
         let mut vistos: Vec<Clase> = vec![];
         for f in formas.into_iter().rev() {
             match f.marcador {
@@ -310,7 +310,7 @@ impl<'z, 'b> Lector<'z, 'b> {
                 None => pat.formas.insert(0, f),
             }
         }
-        // Estilos de texto: los del patrón con lo que cambien sus marcadores y los del diseño.
+        // Text styles: the master's ones, with what its placeholders and the layout's change.
         let estilos = c.patron.as_ref().and_then(|p| p.nodo.hijo("txStyles")).cloned();
         let lst = |p: Option<&Rc<Parte>>, tipo: &str| -> Option<Nodo> {
             let a = p?.nodo.ruta(&["cSld", "spTree"])?;
@@ -320,7 +320,7 @@ impl<'z, 'b> Lector<'z, 'b> {
         let niveles = |estilo: Option<&Nodo>, extra: &[Option<Nodo>], i: usize, c: &Capas, yo: &mut Self| -> Nivel {
             let k = format!("lvl{}pPr", i + 1);
             let mut n = Nivel::default();
-            // Primero lo más concreto: diseño, marcador del patrón y estilos del patrón.
+            // Most specific first: layout, master placeholder and master styles.
             for x in extra.iter().rev().flatten().chain(estilo) {
                 if let Some(p) = x.hijo(&k) {
                     let q = yo.ppr(p, c);
@@ -448,7 +448,7 @@ impl<'z, 'b> Lector<'z, 'b> {
         f.descripcion = cnv.and_then(|c| c.atr("descr")).filter(|d| !d.is_empty()).map(String::from);
         f.id = cnv.and_then(|c| c.num::<u32>("id"));
         if s.es("cxnSp") {
-            // Extremos pegados a otras formas: `a:stCxn` y `a:endCxn` (id de la forma y punto).
+            // Ends glued to other shapes: `a:stCxn` and `a:endCxn` (shape id and point).
             let c = nv.hijo("cNvCxnSpPr");
             let lado = |k: &str| c.and_then(|c| c.hijo(k)).and_then(|e| Some((e.num::<u32>("id")?, e.num::<u32>("idx").unwrap_or(0))));
             let e = Enlace { ini: lado("stCxn"), fin: lado("endCxn") };
@@ -457,7 +457,7 @@ impl<'z, 'b> Lector<'z, 'b> {
             }
         }
         let ph = marcador_de(s);
-        // Lo heredado: marcador del diseño y del patrón, con las relaciones de cada uno.
+        // What is inherited: layout and master placeholder, with the relationships of each.
         let mut capas: Vec<(Nodo, Option<Rc<Parte>>)> = vec![(s.clone(), None)];
         if let Some((clase, idx, tipo)) = ph {
             f.marcador = Some(Marcador { clase, idx });
@@ -510,7 +510,7 @@ impl<'z, 'b> Lector<'z, 'b> {
                 };
             }
         }
-        // Relleno: el propio, el heredado o el del estilo de la forma.
+        // Fill: its own, the inherited one or the one from the shape style.
         let blip = if s.es("pic") { None } else { s.hijo("blipFill").map(|b| envolver(b.clone())) };
         f.relleno = match blip {
             Some(b) => self.relleno(&b, c, &parte.rels, None),
@@ -540,7 +540,7 @@ impl<'z, 'b> Lector<'z, 'b> {
             let del_estilo = if i == 0 { None } else { self.del_tema(c, "lnStyleLst", i - 1).and_then(|n| self.linea(&n, c, ph)) };
             match (&mut f.linea, del_estilo) {
                 (None, d) => f.linea = d,
-                // Un `a:ln` sin color toma el del estilo.
+                // An `a:ln` without a colour takes the style's.
                 (Some(l), Some(d)) if lns.iter().all(|x| x.hijo("solidFill").is_none() && x.hijo("noFill").is_none()) => {
                     l.color = d.color;
                     if lns.iter().all(|x| x.atr("w").is_none()) {
@@ -556,7 +556,7 @@ impl<'z, 'b> Lector<'z, 'b> {
         if f.relleno.is_none() && f.marcador.is_none() && !s.es("pic") {
             f.relleno = Some(Relleno::Nada);
         }
-        // Texto.
+        // Text.
         let fuente_estilo = estilo("fontRef").and_then(|r| color(&c.tema, r, None));
         if let Some(tx) = s.hijo("txBody") {
             let lsts: Vec<Nodo> = capas.iter().skip(1).filter_map(|x| x.0.ruta(&["txBody", "lstStyle"]).cloned()).collect();
@@ -590,7 +590,7 @@ impl<'z, 'b> Lector<'z, 'b> {
             f.tipo = Tipo::Tabla(self.tabla(t, c, &parte.rels));
             return Some(f);
         }
-        // Objetos incrustados con su imagen de muestra.
+        // Embedded objects with their preview image.
         if let Some(p) = d.buscar("pic") {
             let mut g = self.forma(p, parte, c, Paso::default(), false)?;
             g.caja = f.caja;
@@ -640,7 +640,7 @@ impl<'z, 'b> Lector<'z, 'b> {
         tb
     }
 
-    /// `lstStyle` heredados de los marcadores; `suelta`: forma sin marcador (hereda `otherStyle`).
+    /// `lstStyle`s inherited from the placeholders; `suelta`: shape without a placeholder (inherits `otherStyle`).
     fn cuerpo(&mut self, tx: &Nodo, c: &Capas, color_forma: Option<Color>, suelta: bool, clase: Option<Clase>, heredados: &[Nodo]) -> Cuerpo {
         let mut cu = Cuerpo::default();
         if let Some(b) = tx.hijo("bodyPr") {
@@ -662,7 +662,7 @@ impl<'z, 'b> Lector<'z, 'b> {
             par.nivel = nivel;
             let mut base = Letra::default();
             for (i, l) in listas.iter().chain(generales.iter()).enumerate() {
-                // El color del estilo de la forma va antes que el del patrón.
+                // The colour of the shape style comes before the master's.
                 if i == listas.len() && base.color.is_none() {
                     base.color = color_forma;
                 }
@@ -796,7 +796,7 @@ fn anclaje(a: &str) -> Anclaje {
     }
 }
 
-/// Lo que dice `bodyPr`; `heredado` solo completa lo que falta.
+/// What `bodyPr` says; `heredado` only fills in what is missing.
 fn cuerpo_props(b: &Nodo, cu: &mut Cuerpo, heredado: bool) {
     let m = |k: &str| b.num::<i64>(k);
     let ins = [m("lIns"), m("tIns"), m("rIns"), m("bIns")];
@@ -841,7 +841,7 @@ fn caja(x: &Nodo) -> Caja {
     }
 }
 
-/// Paso de las coordenadas de dentro de un grupo a las de la diapositiva.
+/// Mapping from the coordinates inside a group to those of the slide.
 #[derive(Clone, Copy)]
 struct Paso {
     sx: f64,
@@ -860,7 +860,7 @@ impl Paso {
     }
 }
 
-/// Caminos de `custGeom` (las guías con fórmulas se toman por cero).
+/// `custGeom` paths (guides with formulas are taken as zero).
 fn caminos(g: &Nodo) -> Vec<Camino> {
     let mut v = vec![];
     for p in g.hijo("pathLst").into_iter().flat_map(|l| l.todos("path")).take(100) {
@@ -899,7 +899,7 @@ fn caminos(g: &Nodo) -> Vec<Camino> {
                 _ => {}
             }
         }
-        // Sin tamaño propio, el camino va en EMU de la forma: se toma el tamaño de sus puntos.
+        // Without its own size, the path is in the shape's EMU: the size is taken from its points.
         let (w, h) = if w > 0. && h > 0. {
             (w, h)
         } else {
@@ -927,7 +927,7 @@ fn transicion(t: &Nodo) -> Option<Transicion> {
     let e = t.hijos.iter().find(|h| !matches!(&*h.nombre, "sndAc" | "extLst"));
     let (nombre, atrs) = match e {
         Some(e) => {
-            // Un `p14:` sin equivalente se queda en fundido.
+            // A `p14:` transition with no equivalent becomes a fade.
             let conocido = ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb"].contains(&&*e.nombre);
             if conocido {
                 let atrs = ["dir", "orient", "thruBlk", "spokes"].iter().filter_map(|k| Some((k.to_string(), e.atr(k)?.to_string()))).collect();
@@ -944,7 +944,7 @@ fn transicion(t: &Nodo) -> Option<Transicion> {
     Some(Transicion { nombre, atrs, dur_ms, auto_ms })
 }
 
-/// Nodo que contiene a otro, para leer un relleno suelto como si fuera `spPr`.
+/// Node that contains another one, to read a loose fill as if it were `spPr`.
 fn envolver(n: Nodo) -> Nodo {
     let mut e = Nodo::default();
     e.hijos.push(n);

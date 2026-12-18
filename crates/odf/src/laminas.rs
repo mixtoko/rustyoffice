@@ -1,7 +1,7 @@
 //! ODP ↔ PPTX.
 //!
-//! Cada formato se lee a un modelo común (`modelo`) y se escribe desde él. Las imágenes no se
-//! descomprimen: se copian tal cual de un ZIP al otro.
+//! Each format is read into a common model (`modelo`) and written from it. Images are not
+//! decompressed: they are copied as they are from one ZIP to the other.
 mod dom;
 mod escribir_odp;
 mod escribir_pptx;
@@ -18,10 +18,10 @@ use crate::{Convertido, Resultado};
 use modelo::Transicion;
 use std::io::{Cursor, Read};
 
-/// Lo más que se lee de una parte XML (los ODP enormes son casi siempre imágenes).
+/// Maximum read from one XML part (huge ODP files are almost always images).
 const MAX_XML: u64 = 256 << 20;
 
-/// ODP (o su plantilla) a PPTX, en memoria.
+/// ODP (or its template) to PPTX, in memory.
 pub fn a_pptx(odf: &[u8]) -> Resultado {
     if es_plano(odf) {
         return a_pptx_plano(odf);
@@ -32,7 +32,7 @@ pub fn a_pptx(odf: &[u8]) -> Resultado {
     Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
 }
 
-/// PPTX a ODP, en memoria.
+/// PPTX to ODP, in memory.
 pub fn de_pptx(ooxml: &[u8]) -> Resultado {
     let mut z = Zip::de(ooxml)?;
     let p = leer_pptx::leer(&mut z)?;
@@ -40,7 +40,7 @@ pub fn de_pptx(ooxml: &[u8]) -> Resultado {
     Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
 }
 
-/// PPTX a ODG (OpenDocument Drawing), en memoria: las diapositivas pasan a ser páginas de dibujo.
+/// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
 pub fn de_pptx_dibujo(ooxml: &[u8]) -> Resultado {
     let mut z = Zip::de(ooxml)?;
     let mut p = leer_pptx::leer(&mut z)?;
@@ -49,7 +49,7 @@ pub fn de_pptx_dibujo(ooxml: &[u8]) -> Resultado {
     Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
 }
 
-/// Lo que un dibujo no tiene y se pierde al pasar de diapositivas a páginas.
+/// What a drawing lacks and is lost when going from slides to pages.
 fn avisos_dibujo(p: &mut modelo::Pres) {
     use modelo::Clase;
     let mut avisa = |s: &str| {
@@ -76,18 +76,18 @@ fn avisos_dibujo(p: &mut modelo::Pres) {
     }
 }
 
-/// Lo más que se admite de un ODF plano (`.fodg`, `.fodp`), con sus imágenes en base64.
+/// Maximum accepted for a flat ODF (`.fodg`, `.fodp`), with its images in base64.
 const MAX_PLANO: usize = 512 << 20;
-/// Lo más que se descodifica de imágenes de un ODF plano.
+/// Maximum decoded from the images of a flat ODF.
 const MAX_BINARIOS: usize = 256 << 20;
 
-/// ¿Es XML y no un ZIP? Un ODF plano empieza por `<` (o la marca de orden de bytes y `<`).
+/// Is it XML and not a ZIP? A flat ODF starts with `<` (or the byte order mark and `<`).
 fn es_plano(b: &[u8]) -> bool {
     let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b);
     b.iter().find(|c| !c.is_ascii_whitespace()) == Some(&b'<')
 }
 
-/// FODG o FODP: se leen los mismos modelos, con las imágenes sacadas a un ZIP en memoria.
+/// FODG or FODP: the same models are read, with the images extracted into an in-memory ZIP.
 fn a_pptx_plano(odf: &[u8]) -> Resultado {
     if odf.len() > MAX_PLANO {
         return Err("El archivo es demasiado grande.".into());
@@ -111,8 +111,8 @@ fn a_pptx_plano(odf: &[u8]) -> Resultado {
     Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
 }
 
-/// Cambia cada `office:binary-data` por una imagen aparte (`Pictures/planoN.ext`) a la que apunta
-/// el `xlink:href` de su elemento, como en un ODF empaquetado.
+/// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
+/// the `xlink:href` of its element, as in a packaged ODF.
 fn sacar_binarios(e: &mut dom::El, fuera: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
     if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Nodo::E(x) if x.n == "office:binary-data")) {
         if let dom::Nodo::E(b) = e.h.remove(i) {
@@ -144,7 +144,7 @@ fn mayuscula(s: String) -> String {
     }
 }
 
-/// ZIP de origen: lee partes con límites y copia entradas sin descomprimirlas.
+/// Source ZIP: reads parts with limits and copies entries without decompressing them.
 pub(crate) struct Zip<'b> {
     z: zip::ZipArchive<Cursor<&'b [u8]>>,
     pub nombres: Vec<String>,
@@ -162,7 +162,7 @@ impl<'b> Zip<'b> {
         }
         Ok(Zip { z, nombres, queda: 2 << 30 })
     }
-    /// Contenido de una parte (sin la barra inicial), o nada si falta, está cifrada o es enorme.
+    /// Contents of a part (without the leading slash), or nothing if it is missing, encrypted or huge.
     pub fn leer(&mut self, n: &str) -> Option<Vec<u8>> {
         let n = n.trim_start_matches('/');
         let i = self.z.index_for_name(n).or_else(|| self.nombres.iter().position(|x| x.eq_ignore_ascii_case(n)).and_then(|k| self.z.index_for_name(&self.nombres[k].clone())))?;
@@ -182,7 +182,7 @@ impl<'b> Zip<'b> {
     pub fn existe(&self, n: &str) -> bool {
         self.z.index_for_name(n.trim_start_matches('/')).is_some()
     }
-    /// Copia una entrada al ZIP de salida con otro nombre, sin descomprimirla.
+    /// Copies an entry to the output ZIP under another name, without decompressing it.
     pub fn copiar(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {
         let Some(i) = self.z.index_for_name(n.trim_start_matches('/')) else { return false };
         match self.z.by_index_raw(i) {
@@ -190,7 +190,7 @@ impl<'b> Zip<'b> {
             _ => false,
         }
     }
-    /// Tamaño natural de una imagen en EMU, por su cabecera y su resolución (96 ppp si no la dice).
+    /// Natural size of an image in EMU, from its header and its resolution (96 dpi if it does not say).
     pub fn tamano_natural(&mut self, n: &str) -> Option<(i64, i64)> {
         let i = self.z.index_for_name(n)?;
         let e = self.z.by_index(i).ok()?;
@@ -202,7 +202,7 @@ impl<'b> Zip<'b> {
     }
 }
 
-/// Píxeles y puntos por pulgada de PNG, JPEG, GIF o BMP.
+/// Pixels and dots per inch of PNG, JPEG, GIF or BMP.
 pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
     let be32 = |i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));
     let be16 = |i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
@@ -263,7 +263,7 @@ pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
     None
 }
 
-/// Transiciones comunes: elemento de OOXML con su atributo, tipo y subtipo de SMIL, y si va al revés.
+/// Common transitions: OOXML element with its attribute, SMIL type and subtype, and whether it is reversed.
 const TRANSICIONES: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("fade", "", "", "fade", "crossfade", false),
     ("fade", "thruBlk", "1", "fade", "fadeOverColor", false),
@@ -306,7 +306,7 @@ const TRANSICIONES: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("random", "", "", "random", "random", false),
 ];
 
-/// Transición de ODF (`smil:type`, `smil:subtype`, `smil:direction`) al modelo.
+/// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`) to the model.
 pub(crate) fn transicion_de_smil(tipo: Option<&str>, sub: Option<&str>, dir: Option<&str>, _color: Option<&str>) -> Option<Transicion> {
     let tipo = tipo?;
     let reves = dir == Some("reverse");
@@ -319,7 +319,7 @@ pub(crate) fn transicion_de_smil(tipo: Option<&str>, sub: Option<&str>, dir: Opt
     Some(Transicion { nombre: fila.0.into(), atrs, dur_ms: None, auto_ms: None })
 }
 
-/// Transición del modelo a SMIL: tipo, subtipo y si va al revés.
+/// Model transition to SMIL: type, subtype and whether it is reversed.
 pub(crate) fn smil_de_transicion(t: &Transicion) -> (&'static str, &'static str, bool) {
     let atr = |k: &str| t.atrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
     let f = TRANSICIONES
