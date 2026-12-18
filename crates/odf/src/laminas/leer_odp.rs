@@ -837,6 +837,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         p
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn tramos(&self, e: &El, letra: &Letra, enlace: Option<&str>, o: &mut Vec<Tramo>, espacio: &mut bool, prof: usize, amb: Ambito) {
         if prof > 20 {
             return;

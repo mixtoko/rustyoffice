@@ -597,8 +597,8 @@ impl<'z, 'b> Lector<'z, 'b> {
     }
 
     fn tabla(&mut self, t: &Nodo, c: &Capas, rels: &HashMap<String, Rel>) -> Tabla {
-        let mut tb = Tabla::default();
-        tb.cols = t.hijo("tblGrid").into_iter().flat_map(|g| g.todos("gridCol")).take(200).map(|g| g.num::<i64>("w").unwrap_or(914_400).max(1)).collect();
+        let cols = t.hijo("tblGrid").into_iter().flat_map(|g| g.todos("gridCol")).take(200).map(|g| g.num::<i64>("w").unwrap_or(914_400).max(1)).collect();
+        let mut tb = Tabla { cols, ..Default::default() };
         let pr = t.hijo("tblPr");
         tb.primera_fila = pr.is_some_and(|p| matches!(p.atr("firstRow"), Some("1" | "true")));
         tb.bandas = pr.is_some_and(|p| matches!(p.atr("bandRow"), Some("1" | "true")));
