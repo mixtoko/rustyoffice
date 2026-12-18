@@ -308,7 +308,110 @@ pub struct Deps {
 pub(crate) fn caja(a: &Esq, b: &Esq) -> Rango {
     Rango { f0: a.2.min(b.2), c0: a.0.min(b.0), f1: a.2.max(b.2), c1: a.0.max(b.0) }
 }
+/// Token of a simple formula, borrowed from its text.
+#[derive(Clone, Copy, PartialEq)]
+enum Pieza<'a> {
+    Ident(&'a str),
+    Num(&'a str),
+    Op(u8),
+}
+/// The tokens of a formula made only of references on its own sheet, numbers, operators and
+/// functions, without allocating; `None` for anything else (text, names, other sheets...).
+/// Tokens follow `funciones::fichas`, so `dependencias` finds the same.
+fn piezas(f: &str) -> Option<Vec<Pieza<'_>>> {
+    let b = f.as_bytes();
+    let mut v = Vec::with_capacity(8);
+    let mut i = 0;
+    while i < b.len() {
+        let ini = i;
+        let x = b[i];
+        if x.is_ascii_digit() || x == b'.' && b.get(i + 1).is_some_and(|d| d.is_ascii_digit()) {
+            while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
+                i += 1;
+            }
+            if matches!(b.get(i), Some(b'E' | b'e')) {
+                let s = matches!(b.get(i + 1), Some(b'+' | b'-')) as usize;
+                if b.get(i + 1 + s).is_some_and(|d| d.is_ascii_digit()) {
+                    i += 1 + s;
+                    while i < b.len() && b[i].is_ascii_digit() {
+                        i += 1;
+                    }
+                }
+            }
+            v.push(Pieza::Num(&f[ini..i]));
+        } else if x.is_ascii_alphabetic() || matches!(x, b'_' | b'$' | b'\\') {
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || matches!(b[i], b'_' | b'$' | b'.' | b'\\')) {
+                i += 1;
+            }
+            if matches!(b.get(i), Some(b'[' | b'!')) {
+                return None;
+            }
+            v.push(Pieza::Ident(&f[ini..i]));
+        } else if x.is_ascii() && !matches!(x, b'"' | b'\'' | b'#' | b'[' | b']' | b'{' | b'}' | b'!' | b'@') && !x.is_ascii_alphanumeric() {
+            i += 1;
+            if !x.is_ascii_whitespace() {
+                v.push(Pieza::Op(x));
+            }
+        } else {
+            return None;
+        }
+    }
+    Some(v)
+}
+/// `dependencias` for simple formulas, which are most of them, at a fraction of the cost.
+fn dependencias_simples(hoja: usize, f: &str, d: &mut Deps) -> Option<()> {
+    let v = piezas(f)?;
+    fn texto<'a>(p: Option<&Pieza<'a>>) -> Option<&'a str> {
+        match p {
+            Some(Pieza::Ident(t) | Pieza::Num(t)) => Some(t),
+            _ => None,
+        }
+    }
+    let mut rangos = vec![];
+    let mut i = 0;
+    while i < v.len() {
+        if let Pieza::Ident(t) = v[i] {
+            if v.get(i + 1) == Some(&Pieza::Op(b'(')) {
+                if matches!(sin_prefijo(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA") {
+                    return None;
+                }
+                i += 1;
+                continue;
+            }
+        }
+        let Some(a) = texto(v.get(i)) else {
+            i += 1;
+            continue;
+        };
+        let b = texto(v.get(i + 2)).filter(|_| v.get(i + 1) == Some(&Pieza::Op(b':')));
+        if let Some(p) = ref_a1(a) {
+            match b.and_then(ref_a1) {
+                Some(q) => (rangos.push((hoja, p, q)), i += 3),
+                None => (rangos.push((hoja, p, p)), i += 1),
+            };
+        } else if let Some((p, q)) = b.and_then(|b| Some((col_a1(a)?, col_a1(b)?))) {
+            rangos.push((hoja, (p.0, p.1, 0, true), (q.0, q.1, MAX_FILAS - 1, true)));
+            i += 3;
+        } else if let Some((p, q)) = b.and_then(|b| Some((fila_a1(a)?, fila_a1(b)?))) {
+            rangos.push((hoja, (0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1)));
+            i += 3;
+        } else if matches!(v[i], Pieza::Num(_)) {
+            i += 1;
+        } else {
+            // A name, TRUE, a table...: the full analysis knows.
+            return None;
+        }
+    }
+    d.rangos.extend(rangos);
+    Some(())
+}
+
 pub fn dependencias(l: &Libro, hoja: usize, celda: (u32, u32), f: &str, prof: usize, d: &mut Deps) {
+    if dependencias_simples(hoja, f, d).is_none() {
+        dependencias_todas(l, hoja, celda, f, prof, d);
+    }
+}
+fn dependencias_todas(l: &Libro, hoja: usize, celda: (u32, u32), f: &str, prof: usize, d: &mut Deps) {
     let v: Vec<Ficha> = fichas(f).into_iter().filter(|x| !matches!(x, Ficha::Op(o) if o.trim().is_empty())).collect();
     let mut i = 0;
     let mut en = Some(hoja);
@@ -347,5 +450,28 @@ pub fn dependencias(l: &Libro, hoja: usize, celda: (u32, u32), f: &str, prof: us
             i += 1;
         }
         en = Some(hoja);
+    }
+}
+
+#[cfg(test)]
+mod pruebas_dependencias {
+    use super::*;
+    #[test]
+    fn simples_como_todas() {
+        let l = Libro::default();
+        let casos = [
+            "A1*2+1", "SUM(A1:B5)", "$A$1+B$2*$C3", "SUM(A:A)", "SUM($B:C)", "SUM(1:3)", "SUM($2:$2)", "A1:B2:C3", "1.5E+3+A1", ".5*B2",
+            "ROUND(A1, 2)", "IF(A1<=3,B1,C1)", "A1 : B2", "_xlfn.STDEV.S(A1:A9)", "LOG10(A1)", "-A1%", "MAX( A1 , B2 )", "A1^2&B1", "IV1+XFD3",
+            "SUM(A1:A3)+1:2", "A1:", ":A1", "",
+        ];
+        for f in casos {
+            let (mut a, mut b) = (Deps::default(), Deps::default());
+            assert!(dependencias_simples(0, f, &mut a).is_some(), "{f}");
+            dependencias_todas(&l, 0, (0, 0), f, 0, &mut b);
+            assert_eq!((a.rangos, a.fila, a.siempre), (b.rangos, b.fila, b.siempre), "{f}");
+        }
+        for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "ZZZZ1", "A0", "A"] {
+            assert!(dependencias_simples(0, f, &mut Deps::default()).is_none(), "{f}");
+        }
     }
 }

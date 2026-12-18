@@ -49,6 +49,12 @@ pub(crate) struct Hito {
 }
 impl Hito {
     /// Si a partir de aquí todo sale igual que desde el otro.
+    /// Blocks after `bloque` of section `sec` moved by `d` places.
+    pub(crate) fn mover(&mut self, sec: usize, bloque: usize, d: isize) {
+        if self.sec == sec && self.bloque > bloque {
+            self.bloque = self.bloque.saturating_add_signed(d);
+        }
+    }
     fn igual(&self, o: &Hito) -> bool {
         let a = |h: &Hito| (h.sec, h.bloque, h.pags, h.y.to_bits(), h.y_max.to_bits(), h.techo.to_bits(), h.suelo.to_bits(), h.col, h.vacia);
         let p = |h: &Hito| (h.pag.sec, h.pag.num, h.pag.primera, h.pag.cuerpo.ord.len(), h.pag.cuerpo.textos.len());

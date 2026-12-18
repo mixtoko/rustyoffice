@@ -201,6 +201,7 @@ impl VistaWord {
         let hecho = match c {
             Cambio::Nada => true,
             Cambio::Parrafo(i, b) => maquetacion::retocar(&e.ed.doc, f, i, b, &mut p, &mut e.hitos),
+            Cambio::Partido(i, b) => maquetacion::retocar_partido(&e.ed.doc, f, i, b, &mut p, &mut e.hitos),
             Cambio::Comentarios => {
                 maquetacion::refrescar_globos(&e.ed.doc, &mut p);
                 true
