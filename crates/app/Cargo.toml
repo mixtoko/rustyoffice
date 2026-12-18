@@ -41,3 +41,5 @@ sys-locale={version="0.3",default-features=false}
 [[bin]]
 name="rustyoffice"
 path="src/main.rs"
+[dev-dependencies]
+testdir.workspace=true

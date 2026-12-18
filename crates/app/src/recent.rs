@@ -160,7 +160,7 @@ mod tests {
         if cfg!(windows) { PathBuf::from(format!("C:{s}")) } else { s.into() }
     }
     fn temporal(n: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("oficina-recientes-{n}-{}", std::process::id()));
+        let d = testdir::shared_file(&format!("recent-{n}"));
         let _ = std::fs::remove_dir_all(&d);
         d.join("oficina/recientes")
     }

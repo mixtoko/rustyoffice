@@ -406,7 +406,7 @@ mod tests {
     }
 
     fn tmp(n: &str, b: &[u8]) -> std::path::PathBuf {
-        let p = std::env::temp_dir().join(format!("oficina-ooxml-{}-{n}", std::process::id()));
+        let p = testdir::shared_file(&format!("ooxml-{n}"));
         std::fs::write(&p, b).unwrap();
         p
     }

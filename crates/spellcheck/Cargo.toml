@@ -7,3 +7,5 @@ repository.workspace=true
 [dependencies]
 # Hunspell en Rust puro (MPL-2.0). Sin más dependencias que hashbrown y foldhash.
 spellbook={version="0.4.2",default-features=false,features=["default-hasher"]}
+[dev-dependencies]
+testdir.workspace=true

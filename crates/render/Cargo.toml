@@ -12,3 +12,5 @@ image={version="0.25",default-features=false,features=["png","jpeg","gif","bmp",
 # En Windows y macOS no hay fontconfig: se buscan las fuentes en sus carpetas (catalogo.rs).
 [target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
 fontconfig="0.11"
+[dev-dependencies]
+testdir.workspace=true

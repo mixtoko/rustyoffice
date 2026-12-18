@@ -175,7 +175,7 @@ mod tests {
 
     #[test]
     fn edited_and_saved() {
-        let d = std::env::temp_dir().join(format!("oficina-props-{}", std::process::id()));
+        let d = testdir::TempDir::new("properties");
         std::fs::create_dir_all(&d).unwrap();
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
@@ -218,7 +218,7 @@ mod tests {
 
     #[test]
     fn opendocument_keeps_its_own() {
-        let d = std::env::temp_dir().join(format!("oficina-props-odt-{}", std::process::id()));
+        let d = testdir::TempDir::new("properties-odt");
         std::fs::create_dir_all(&d).unwrap();
         let mut e = document::edit::Editor::blank();
         let s = e.start();
