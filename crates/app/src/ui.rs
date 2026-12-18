@@ -37,6 +37,7 @@ mod mail_merge;
 /// Find options and results, and the other tools every app shares.
 mod tools;
 mod calc_tools;
+pub(crate) mod access;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
 use crate::text_field::TextField;
@@ -87,6 +88,8 @@ pub enum Event {
     WriterLayout(u64),
     /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
     PrimaryRequested,
+    /// A screen reader asks for the window or acts on it (`crate::a11y`).
+    Access(crate::a11y::Request),
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -128,6 +131,10 @@ pub enum Key {
     F4,
     F5,
     F7,
+    /// Moves between the bars and the document, as in LibreOffice.
+    F6,
+    /// The context menu key (Shift+F10 does the same).
+    ContextMenu,
     /// Opens the menus from the keyboard.
     F10,
     F11,
@@ -449,6 +456,8 @@ pub struct App {
     herr: tools::Tools,
     password: password::State,
     calc: calc_tools::CalcState,
+    /// Screen readers and keyboard focus on the bars (`access`).
+    access: access::State,
 }
 
 const TAB_HEIGHT: f32 = 34.;
@@ -633,6 +642,7 @@ impl App {
             writer_layout: Default::default(),
             herr: Default::default(),
             password: Default::default(),
+            access: Default::default(),
         }
     }
     fn theme(&self) -> &'static Theme {
@@ -888,7 +898,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Printer(a) => self.print_notice(a),
-            Event::Exist(_) | Event::Activate(_) | Event::PrimaryRequested => {}
+            Event::Exist(_) | Event::Activate(_) | Event::PrimaryRequested | Event::Access(_) => {}
             Event::Spelling => self.spelling_ready(),
             Event::Recover => self.recovery_tick(),
             Event::WriterLayout(id) => self.layout_ready(id),
@@ -904,6 +914,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        access::begin(aw, ah, e);
         let mut l = Canvas::new(px, w, h);
         self.drawn_fields.clear();
         if self.show.is_some() {
@@ -1004,6 +1015,7 @@ impl App {
         self.paint_tools(&mut o, aw, ah, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
+        self.paint_access(&mut o, t);
         self.painter.paint(&mut l, &o, e, 0., 0.);
     }
     fn view(&self) -> Option<&View> {
@@ -1032,6 +1044,7 @@ impl App {
         let shape = self.fonts.shape_text(&c, s);
         let w = shape.width * size;
         let x = if center { x - w / 2. } else { x };
+        access::text(s, x, y, w, size, self.areas.len());
         o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
         w
     }
@@ -2247,6 +2260,9 @@ impl App {
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
             return self.show_key(k);
+        }
+        if let Some(r) = self.access_key(k, m) {
+            return r;
         }
         if let Some(p) = &self.prompt {
             let a = match k {
