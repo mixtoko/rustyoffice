@@ -3,10 +3,10 @@
 # test (smoke.sh) on each: first the distribution's own format (.deb, .rpm or the Arch
 # package) on a bare system, so its dependencies are proven to be enough; then the
 # portable .tar.gz with its install.sh, and the AppImage without FUSE.
-# Usage, on the host:  herramientas/paquetes/install-test.sh --docker IMAGE DIST_DIR SAMPLES_DIR
+# Usage, on the host:  tools/packaging/install-test.sh --docker IMAGE DIST_DIR SAMPLES_DIR
 #   inside the container (as root): install-test.sh DIST_DIR SAMPLES_DIR
 #   DIST_DIR holds the packages of this machine's architecture; SAMPLES_DIR the documents
-#   from herramientas/muestras.py. EXPECT_VERSION is passed on to smoke.sh.
+#   from tools/samples.py. EXPECT_VERSION is passed on to smoke.sh.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 
@@ -15,7 +15,7 @@ if [ "${1:-}" = --docker ]; then
   REPO=$(cd "$HERE/../.." && pwd)
   exec docker run --rm --pull=missing -e EXPECT_VERSION="${EXPECT_VERSION:-}" \
     -v "$REPO:/src:ro" -v "$DIST:/dist:ro" -v "$SAMPLES:/samples:ro" \
-    "$IMG" /src/herramientas/paquetes/install-test.sh /dist /samples
+    "$IMG" /src/tools/packaging/install-test.sh /dist /samples
 fi
 
 DIST=${1:?dist dir}; SAMPLES=${2:?samples dir}

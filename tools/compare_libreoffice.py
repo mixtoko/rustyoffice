@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Measures RustyOffice and LibreOffice the same way, for the README comparison.
 
-  comparar_libreoffice.py RUSTYOFFICE_BINARY FILE... [--runs N]
+  compare_libreoffice.py RUSTYOFFICE_BINARY FILE... [--runs N]
 
 Each app opens each file in an invisible Weston (headless backend, 1600x1000, with a fake
 seat, without which LibreOffice Impress aborts) with its protocol log on (`weston --debug`
@@ -9,7 +9,7 @@ seat, without which LibreOffice Impress aborts) with its protocol log on (`westo
 the first frame (buffer attached and committed) of the toplevel whose title holds the file
 name. Both apps show that window before the document is ready, so "Ready" runs until, after
 the window, the app's process uses no CPU (at most one 10 ms tick) for 300 ms: the file is
-loaded and drawn. For RustyOffice its own "completo" mark (OFICINA_MEDIR=1) is printed too,
+loaded and drawn. For RustyOffice its own "completo" mark (RUSTYOFFICE_MEASURE=1) is printed too,
 as a check. Three seconds after that, the PSS of the app (soffice.bin for LibreOffice) is
 read from /proc/PID/smaps_rollup, and the CPU it uses over the next two seconds.
 
@@ -152,7 +152,7 @@ def medir(cmd, env, archivo, registro, es_lo, tope=120):
 
     def leer_err():
         for b in p.stderr:
-            # OFICINA_MEDIR=1: RustyOffice says when the document is fully drawn.
+            # RUSTYOFFICE_MEASURE=1: RustyOffice says when the document is fully drawn.
             if b"completo" in b and not completo:
                 completo.append(time.time())
     threading.Thread(target=leer_err, daemon=True).start()
@@ -228,7 +228,7 @@ def main():
         env = {k: v for k, v in os.environ.items() if k not in ("DISPLAY", "WAYLAND_DISPLAY", "DBUS_SESSION_BUS_ADDRESS")}
         env.update(XDG_RUNTIME_DIR=rt, WAYLAND_DISPLAY="comparar", XDG_CONFIG_HOME=f"{tmp}/config", XDG_STATE_HOME=f"{tmp}/state",
                    XDG_CACHE_HOME=f"{tmp}/cache", XDG_DATA_HOME=f"{tmp}/data", NO_AT_BRIDGE="1", GTK_A11Y="none",
-                   SAL_USE_VCLPLUGIN="gtk3", GDK_BACKEND="wayland", OFICINA_MEDIR="1", TMPDIR=tmp,
+                   SAL_USE_VCLPLUGIN="gtk3", GDK_BACKEND="wayland", RUSTYOFFICE_MEASURE="1", TMPDIR=tmp,
                    LANG="en_US.UTF-8", LC_ALL="en_US.UTF-8")
         weston = subprocess.Popen(["weston", "--backend=headless", "--socket=comparar", "--width=1600", "--height=1000", "--fake-seat",
                                    "--idle-time=0", "--debug"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -252,7 +252,7 @@ def main():
         # The component directly, as its desktop file does: `rustyoffice FILE` would hand the
         # file to a new process and exit.
         componente = {".docx": "rustywriter", ".xlsx": "rustycalc", ".csv": "rustycalc", ".pptx": "rustyimpress", ".odg": "rustydraw"}
-        apps = [("RustyOffice", lambda f: bus + [binario, "--componente", componente.get(os.path.splitext(f)[1].lower(), "rustywriter"), f], False)]
+        apps = [("RustyOffice", lambda f: bus + [binario, "--component", componente.get(os.path.splitext(f)[1].lower(), "rustywriter"), f], False)]
         if soffice:
             apps.append(("LibreOffice", lambda f: bus + [soffice, f"-env:UserInstallation={perfil}",
                                                     "--norestore", "--nologo", "--nodefault", f], True))

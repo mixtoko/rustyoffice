@@ -38,7 +38,7 @@ pub fn link(url: &'static str) -> Option<&'static str> {
 pub fn read_settings(text: &str) {
     AT_START.store(!banner_disabled(text), Relaxed);
 }
-/// For `--captura`, which reads no settings.
+/// For `--screenshot`, which reads no settings.
 pub fn show_at_start(on: bool) {
     AT_START.store(on, Relaxed);
 }
