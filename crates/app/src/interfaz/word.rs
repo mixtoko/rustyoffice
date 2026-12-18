@@ -26,7 +26,8 @@ impl App {
     pub fn nuevo_documento(&mut self) {
         let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Documento {n}"))).unwrap_or(1);
         let mut v = VistaWord::nueva(vec![]);
-        v.poner_editor(Editor::en_blanco(), &mut self.fuentes);
+        let e = Editor::de_paquete(crate::plantillas::documento_en_blanco(&crate::ajustes::actuales())).unwrap_or_else(|_| Editor::en_blanco());
+        v.poner_editor(e, &mut self.fuentes);
         v.al_principio();
         self.anadir_nueva(format!("Documento {n}"), Vista::Word(Box::new(v)));
     }

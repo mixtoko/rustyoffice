@@ -93,13 +93,31 @@ pub fn integrada(b: Boceto, a: &Ajustes) -> Vec<u8> {
     };
     q.escribir().unwrap_or_default()
 }
-/// Documento en blanco de Folio con la letra de las preferencias.
+/// Blank RustyWriter document with the preferred font. With the default one, the usual blank.
 pub fn documento_en_blanco(a: &Ajustes) -> Paquete {
-    docx("<w:p/>", &a.fuente(), a.tam())
+    let mut q = documento::nuevo::plantilla();
+    let (f, t) = (a.fuente(), a.tam());
+    if f != crate::ajustes::FUENTE_DEFECTO || t != crate::ajustes::TAM_DEFECTO {
+        if let Ok(s) = q.parte("word/styles.xml").map(|s| String::from_utf8_lossy(&s).into_owned()) {
+            let f = esc(&f);
+            let sz = (t * 2.).round().clamp(2., 800.) as u32;
+            let s = s.replace("\"Calibri\"", &format!("\"{f}\"")).replace("<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>", &format!("<w:sz w:val=\"{sz}\"/><w:szCs w:val=\"{sz}\"/>"));
+            q.poner("word/styles.xml", s.into_bytes());
+        }
+    }
+    q
 }
-/// Libro en blanco de Ábaco con la letra de las preferencias.
+/// Blank RustyCalc workbook with the preferred font.
 pub fn libro_en_blanco(a: &Ajustes) -> Paquete {
-    xlsx("Hoja1", &Hoja::default(), &a.fuente(), a.tam())
+    let mut q = hoja::nuevo::plantilla("Hoja1");
+    let (f, t) = (a.fuente(), a.tam());
+    if f != crate::ajustes::FUENTE_DEFECTO || t != crate::ajustes::TAM_DEFECTO {
+        if let Ok(s) = q.parte("xl/styles.xml").map(|s| String::from_utf8_lossy(&s).into_owned()) {
+            let s = s.replace("<sz val=\"11\"/>", &format!("<sz val=\"{}\"/>", (t * 2.).round() / 2.)).replace("<name val=\"Calibri\"/>", &format!("<name val=\"{}\"/>", esc(&f)));
+            q.poner("xl/styles.xml", s.into_bytes());
+        }
+    }
+    q
 }
 
 // ---------- Plantillas del usuario ----------

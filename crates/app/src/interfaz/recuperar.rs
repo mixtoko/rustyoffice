@@ -68,7 +68,15 @@ impl App {
         }
     }
     pub(crate) fn iniciar_recuperacion_con(&mut self, a: Almacen) {
-        let h = a.huerfanas();
+        // Each component offers its own documents; a window without one, all of them.
+        let propio = match self.suite.componente {
+            crate::componente::Componente::Folio => Some(crate::plantillas::Tipo::Folio),
+            crate::componente::Componente::Abaco => Some(crate::plantillas::Tipo::Abaco),
+            crate::componente::Componente::Proyector => Some(crate::plantillas::Tipo::Proyector),
+            crate::componente::Componente::Oficina => None,
+        };
+        let tipo = |e: &str| if e == "csv" { Some(crate::plantillas::Tipo::Abaco) } else { crate::plantillas::Tipo::de_ext(e) };
+        let h: Vec<Huerfana> = a.huerfanas().into_iter().filter(|h| propio.is_none() || tipo(&h.info.ext) == propio).collect();
         self.comun.recup.almacen = Some(a);
         if !h.is_empty() {
             self.comun.dialogo = Some(Dialogo::Recuperar(h));
@@ -405,6 +413,7 @@ mod pruebas {
     #[test]
     fn cierre_inesperado_y_recuperar() {
         let d = carpeta("recuperar");
+        std::fs::create_dir_all(&d).unwrap();
         let original = d.join("carta.docx");
         // Sesión que se corta sin cerrar: su proceso ya no existe.
         let muerto = {
@@ -445,7 +454,8 @@ mod pruebas {
         assert_eq!(w.titulo, "carta.docx");
         assert!(w.cambiado());
         let Vista::Word(v) = &w.vista else { unreachable!() };
-        assert!(v.paginas.iter().flat_map(|p| &p.textos).any(|t| t.forma.texto.contains("sin guardar")), "lleva lo no guardado");
+        let todo: String = v.paginas.iter().flat_map(|p| &p.textos).map(|t| &*t.forma.texto).collect();
+        assert!(todo.contains("y sin guardar"), "lleva lo no guardado: {todo}");
         let h = b.app.pestanas.iter().find(|p| matches!(p.vista, Vista::Hoja(_))).unwrap();
         assert!(h.ruta.as_os_str().is_empty() && h.cambiado());
         // El original sigue como estaba hasta que se guarda.

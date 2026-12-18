@@ -136,7 +136,8 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), separadas por `|`.
+/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `o:plantillas`, `o:preferencias` or
+/// `o:guardar-plantilla` (common dialogs), separadas por `|`.
 fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
@@ -154,6 +155,9 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                 }
             }
             ("r", Some((x, y))) => app.pulsar_derecho(x, y),
+            ("o", _) => {
+                app.orden(v);
+            }
             ("m", Some((x, y))) => {
                 app.mover(x, y);
             }
@@ -262,6 +266,9 @@ fn captura(a: &[String]) -> Result<(), String> {
     }
     let mut app = App::nueva(em, oscuro);
     app.suite.componente = c;
+    if a.iter().any(|x| x == "--recuperar") {
+        app.iniciar_recuperacion();
+    }
     match archivo.as_str() {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),

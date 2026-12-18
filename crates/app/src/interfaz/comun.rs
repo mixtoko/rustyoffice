@@ -14,6 +14,8 @@ pub(crate) enum Op {
     Preferencias,
     PrefAceptar,
     PrefAuto,
+    PrefRevisar,
+    PrefAutocorreccion,
     /// Claro, oscuro o el del sistema.
     PrefTema(u8),
     PrefPulgadas(bool),
@@ -56,8 +58,8 @@ pub(super) struct Comun {
 }
 
 impl App {
-    /// Menú Herramientas. Otros módulos pueden añadir aquí sus opciones.
-    pub(super) fn opciones_herramientas(&self) -> Vec<barra::Opcion> {
+    /// Our entries in the Tools menu.
+    pub(super) fn opciones_comunes(&self) -> Vec<barra::Opcion> {
         vec![op("Preferencias…", "", Accion::Comun(Op::Preferencias))]
     }
     pub(super) fn hacer_comun(&mut self, o: Op) -> Option<Orden2> {
@@ -70,7 +72,7 @@ impl App {
                 self.cerrar_dialogo();
             }
             Op::Preferencias => self.abrir_preferencias(),
-            Op::PrefAceptar | Op::PrefAuto | Op::PrefTema(_) | Op::PrefPulgadas(_) | Op::Minutos(_) | Op::Idioma(_) | Op::Fuente(_) | Op::Tam(_) => self.cambiar_preferencia(o),
+            Op::PrefAceptar | Op::PrefAuto | Op::PrefRevisar | Op::PrefAutocorreccion | Op::PrefTema(_) | Op::PrefPulgadas(_) | Op::Minutos(_) | Op::Idioma(_) | Op::Fuente(_) | Op::Tam(_) => self.cambiar_preferencia(o),
             Op::MenuMinutos | Op::MenuIdioma | Op::MenuFuente | Op::MenuTam => self.desplegar_preferencia(o),
             Op::Plantillas => self.abrir_plantillas(None),
             Op::Grupo(_) | Op::Integrada(_) | Op::Propia(_) => return self.elegir_plantilla(o),

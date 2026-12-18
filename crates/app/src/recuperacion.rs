@@ -150,9 +150,6 @@ impl Almacen {
     pub fn tiene(&self, id: u64) -> bool {
         self.vivas.contains(&id)
     }
-    pub fn hay_copias(&self) -> bool {
-        !self.vivas.is_empty()
-    }
     /// Copia de un documento. Sustituye a la anterior del mismo.
     pub fn guardar(&mut self, id: u64, info: Info, b: Vec<u8>) {
         let sesion = (!self.sesion).then(|| (self.ficha_sesion(), format!("pid={}\ninicio={}\n", self.pid, self.inicio)));
