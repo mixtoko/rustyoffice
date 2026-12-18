@@ -233,7 +233,7 @@ mod tests {
 
     #[test]
     fn by_content_and_back() {
-        let d = std::env::temp_dir().join(format!("oficina-formatos-{}", std::process::id()));
+        let d = testdir::TempDir::new("formats");
         std::fs::create_dir_all(&d).unwrap();
         let odt = d.join("a.odt");
         std::fs::write(&odt, minimal_odt()).unwrap();

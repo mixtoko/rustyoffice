@@ -218,7 +218,8 @@ fn passwords_are_never_told() {
     b.action(Action::NewDocument);
     type_text(&mut b, "x");
     let Some(WindowCommand::SaveAs { id, .. }) = b.app.make(Action::Password(password::Op::SaveAs)) else { panic!("save as") };
-    let path = std::env::temp_dir().join(format!("oficina-a11y-{}.docx", std::process::id()));
+    let tmp = testdir::TempDir::new("a11y");
+    let path = tmp.join("a11y.docx");
     b.app.handle_event(Event::Save(id, Some(path)));
     assert!(b.app.dialog.is_some());
     // A frame first, as the window always draws one: it lays out the dialog's fields.

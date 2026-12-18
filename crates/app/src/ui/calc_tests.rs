@@ -213,7 +213,8 @@ fn insert_image() {
     bbox(&mut b, "b3");
     let mut png = vec![];
     image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-    let r = std::env::temp_dir().join(format!("oficina-calc-im-{}.png", std::process::id()));
+    let tmp = testdir::TempDir::new("calc-image");
+    let r = tmp.join("image.png");
     std::fs::write(&r, &png).unwrap();
     let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!("no file is asked for") };
     b.app.handle_event(Event::Image(id, r.clone()));

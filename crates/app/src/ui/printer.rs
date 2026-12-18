@@ -217,7 +217,7 @@ pub(super) mod tests {
 
     /// Fake `lp` and `lpstat` that log what they get in `pedidos.txt`. Nothing ever reaches a printer.
     pub fn fake_programs(name: &str, printers: &str, default: &str) -> (PathBuf, Programs) {
-        let d = std::env::temp_dir().join(format!("oficina-cups-{}-{name}", std::process::id()));
+        let d = testdir::shared_file(&format!("cups-{name}"));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         let reg = d.join("pedidos.txt");

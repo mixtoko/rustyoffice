@@ -39,6 +39,9 @@ const MANIFEST: &str = "META-INF/manifest.xml";
 const WHOLE: &str = "encrypted-package";
 const MAX_ENTRIES: usize = 20_000;
 const MAX_MANIFEST: u64 = 16 << 20;
+/// Most memory taken ahead on the word of a size the file declares; beyond it, buffers grow as
+/// the data comes, so a small file cannot make the reader allocate what it claims.
+const INITIAL: u64 = 1 << 20;
 /// Bounds on what a file may ask the key derivation to do.
 const MAX_ITERATIONS: u32 = 10_000_000;
 /// Argon2id: at most four times LibreOffice's memory (64 MiB) and a few times its passes (3).
@@ -74,7 +77,8 @@ fn read_entry<R: Read + std::io::Seek>(z: &mut zip::ZipArchive<R>, name: &str, m
     if f.size() > max {
         return None;
     }
-    let mut v = Vec::with_capacity(f.size() as usize);
+    // The declared size is the file's word: room for it is made as the bytes come.
+    let mut v = Vec::with_capacity(f.size().min(INITIAL) as usize);
     f.take(max).read_to_end(&mut v).ok()?;
     Some(v)
 }
@@ -281,7 +285,7 @@ fn inflate(data: &[u8], size: Option<u64>, keys: &Keys) -> Result<Option<Vec<u8>
     if let Some(s) = size {
         let s = usize::try_from(s).ok().filter(|s| *s <= MAX_SIZE).ok_or_else(|| damaged("too large"))?;
         keys.reserve(s)?;
-        let mut v = Vec::with_capacity(s.min(64 << 20));
+        let mut v = Vec::with_capacity(s.min(INITIAL as usize));
         if (&mut d).take(s as u64 + 1).read_to_end(&mut v).is_err() || v.len() != s {
             keys.give_back(s);
             return Ok(None);
@@ -592,6 +596,19 @@ pub fn encrypt(plain: &[u8], password: &str, scheme: Scheme) -> Result<Vec<u8>> 
     Ok(out)
 }
 
+/// Like `encrypt`, with `iterations` PBKDF2 rounds (per entry) or Argon2id `(passes, KiB,
+/// lanes)` (whole package) instead of LibreOffice's: cheap files for the fuzzer and the tests.
+/// Never for files a user keeps.
+#[doc(hidden)]
+pub fn encrypt_with_cost(plain: &[u8], password: &str, scheme: Scheme, iterations: u32, argon: (u32, u32, u32)) -> Result<Vec<u8>> {
+    let (out, key) = match scheme {
+        Scheme::PerEntry => encrypt_per_entry(plain, password, iterations)?,
+        Scheme::WholePackage => encrypt_whole(plain, password, argon)?,
+    };
+    verify(&out, password, key)?;
+    Ok(out)
+}
+
 fn verify(out: &[u8], password: &str, key: Secret) -> Result<()> {
     let keys = Keys { fixed: Some(key), ..Keys::new(password) };
     decrypt_with(out, &keys).map(|_| ()).map_err(|_| damaged("the encrypted package does not open"))
@@ -678,7 +695,7 @@ fn encrypt_per_entry(plain: &[u8], password: &str, iterations: u32) -> Result<(V
         if f.is_dir() || name == "mimetype" || name == MANIFEST || thumbnail(&name) {
             continue;
         }
-        let mut v = Vec::with_capacity(f.size().min(MAX_SIZE as u64) as usize);
+        let mut v = Vec::with_capacity(f.size().min(INITIAL) as usize);
         (&mut f).take(MAX_SIZE as u64).read_to_end(&mut v).map_err(|_| damaged("entry"))?;
         entries.push((name, v));
     }

@@ -2,6 +2,9 @@
 //! one line per entry of `en.tsv`, in its order, with only the translation (empty where
 //! there is none), deflated. The Spanish keys live once, in `en.tsv`, which is kept as text.
 //! Writes `$OUT_DIR/i18n_tables.rs`: `const PACKED: &[(&str, &[u8])]`, code and data.
+//!
+//! Also lays out the startup code first in release builds for ELF targets (see `startup.ld`
+//! and `tools/startup_order.py`): fewer pages of the binary in memory, a faster cold start.
 use std::io::Write;
 use std::path::Path;
 
@@ -9,7 +12,26 @@ fn entries(s: &str) -> impl Iterator<Item = (&str, &str)> {
     s.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).map(|l| l.split_once('\t').unwrap_or((l, "")))
 }
 
+/// The INSERT script that packs the startup functions before `.text` (GNU ld and lld keep their
+/// default layout and add that section). Functions it names that no longer exist are not there.
+fn startup_order() {
+    println!("cargo:rerun-if-changed=startup.ld");
+    println!("cargo:rerun-if-env-changed=RUSTYOFFICE_NO_STARTUP_ORDER");
+    let os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
+    let elf = matches!(os.as_str(), "linux" | "freebsd" | "netbsd" | "openbsd" | "dragonfly");
+    // Only the optimised builds that get measured and shipped: tests and dev builds link as usual.
+    let release = std::env::var("PROFILE").is_ok_and(|p| p == "release");
+    if !elf || !release || std::env::var_os("RUSTYOFFICE_NO_STARTUP_ORDER").is_some() {
+        return;
+    }
+    let script = Path::new(&std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR")).join("startup.ld");
+    if script.exists() {
+        println!("cargo:rustc-link-arg-bin=rustyoffice=-Wl,-T,{}", script.display());
+    }
+}
+
 fn main() {
+    startup_order();
     let dir = Path::new("i18n");
     println!("cargo:rerun-if-changed=i18n");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));

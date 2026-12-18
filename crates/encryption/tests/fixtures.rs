@@ -55,7 +55,7 @@ fn libreoffice_per_entry_ods() {
 #[test]
 #[ignore]
 fn libreoffice_opens_what_we_encrypt() {
-    let dir = std::env::temp_dir().join(format!("rustyoffice-encryption-{}", std::process::id()));
+    let dir = testdir::TempDir::new("encryption");
     std::fs::create_dir_all(&dir).unwrap();
     let docx = office::decrypt(include_bytes!("fixtures/standard_libreoffice.docx"), "secret").unwrap();
     let ods = odf::decrypt(include_bytes!("fixtures/per_entry_libreoffice.ods"), "secret").unwrap().bytes;

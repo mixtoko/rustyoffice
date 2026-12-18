@@ -61,8 +61,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   end the program; formulas in pasted HTML from other programs arrive as text.
 - Dictionary downloads only happen on a click, and nothing downloaded is ever run.
 
+### Performance
+- About 4 MB less memory (PSS) per window: the code that runs at startup is packed at the front of the binary (`tools/startup_order.py`, `crates/app/startup.ld`).
+- `tools/bench.sh` drops the binaries from the page cache before measuring and takes the median of as many window starts as runs, so a freshly built binary no longer shows up to 2 MB of phantom PSS.
+- Fuzzing of the newest readers of untrusted files (`crates/fuzz`, `docs/fuzzing.md`).
+- Tests clean up every temporary file and folder they create.
+
 ### Fixed
 - `rustyoffice --help | head` no longer panics on a closed pipe.
+- 23 damaged-file cases found by fuzzing no longer crash, hang or take gigabytes: huge list texts, font names, number formats and header paragraphs, absurd coordinates, ids and dates, ZIP and .doc sizes that ask for memory the file does not have.
 
 ## [0.2.0-alpha] - 2026-12-18
 

@@ -205,7 +205,7 @@ fn finds_and_replaces() {
 }
 #[test]
 fn saves_asks_and_loses_nothing() {
-    let dir = std::env::temp_dir().join(format!("oficina-guardar-{}", std::process::id()));
+    let dir = testdir::TempDir::new("sheet-save");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("libro.xlsx");
     let mut b = Bench::with_data();
@@ -257,7 +257,7 @@ fn saves_asks_and_loses_nothing() {
 }
 #[test]
 fn csv_is_saved_and_converted() {
-    let dir = std::env::temp_dir().join(format!("oficina-csv-{}", std::process::id()));
+    let dir = testdir::TempDir::new("sheet-csv");
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("a.csv");
     std::fs::write(&path, "nombre;n\nana;0012\n").unwrap();

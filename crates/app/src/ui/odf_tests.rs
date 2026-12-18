@@ -16,7 +16,7 @@ fn odt_text(p: &Path) -> String {
 
 #[test]
 fn opens_edits_and_saves_an_odt() {
-    let dir = std::env::temp_dir().join(format!("oficina-odt-{}", std::process::id()));
+    let dir = testdir::TempDir::new("odt");
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join("carta.odt");
     std::fs::write(&p, odt("Hola")).unwrap();

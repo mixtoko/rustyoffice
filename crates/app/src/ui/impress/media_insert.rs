@@ -134,8 +134,7 @@ mod tests {
 
     #[test]
     fn insert_a_clip_from_a_file() {
-        let dir = std::env::temp_dir().join(format!("oficina-media-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
+        let dir = testdir::TempDir::new("media-insert");
         let video = dir.join("viaje.mp4");
         std::fs::write(&video, b"\x00\x00\x00\x18ftypmp42 a video").unwrap();
         let fake = dir.join("falso.mp4");
@@ -162,6 +161,5 @@ mod tests {
         assert!(s.contains("<draw:plugin") && s.contains("<draw:image"), "{s}");
         let back = odf::slides::to_pptx(&odp.bytes).unwrap();
         assert_eq!(presentation::edit::Editor::new(back.bytes).unwrap().media(0).len(), 1);
-        let _ = std::fs::remove_dir_all(dir);
     }
 }

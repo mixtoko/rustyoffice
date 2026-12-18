@@ -1,0 +1,9 @@
+[package]
+name="testdir"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+publish=false
+# Temporary directories for the tests of the workspace (dev-dependency only, no dependencies).
+[dependencies]

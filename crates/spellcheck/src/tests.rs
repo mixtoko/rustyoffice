@@ -6,7 +6,7 @@ fn chunks(s: &str) -> Vec<&str> {
 
 /// A temporary folder of its own for each test.
 fn folder(n: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-orto-{n}-{}", std::process::id()));
+    let d = testdir::shared_file(&format!("spell-{n}"));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d

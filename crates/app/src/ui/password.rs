@@ -395,7 +395,7 @@ mod tests {
     /// A folder reached through a link, as /home on Silverblue or /var on macOS: the key
     /// ring must find files by either name. Removed with `done`.
     fn folder(n: &str) -> PathBuf {
-        let base = std::env::temp_dir().join(format!("rustyoffice-password-{n}-{}", std::process::id()));
+        let base = testdir::shared_file(&format!("password-{n}"));
         let real = base.with_extension("real");
         std::fs::create_dir_all(&real).unwrap();
         #[cfg(unix)]

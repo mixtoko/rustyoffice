@@ -9,7 +9,7 @@ pub(super) fn fixed(n: &str) -> Vec<u8> {
 }
 
 fn temporal(n: &str, b: &[u8]) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-odf-{}", std::process::id()));
+    let d = testdir::shared().join("odf-slides");
     std::fs::create_dir_all(&d).unwrap();
     let p = d.join(n);
     std::fs::write(&p, b).unwrap();
@@ -314,6 +314,23 @@ fn broken_inputs_do_not_crash() {
     let _ = from_pptx(&r);
     let r = relayout(&odps[0], &|_, s| s.replace("Pictures/p.png", "../../etc/passwd").replace("draw:master-page-name=\"Fondo\"", "draw:master-page-name=\"Nada\""));
     let _ = to_pptx(&r);
+}
+
+/// Found by the fuzzer: a group whose child offset or scale is absurd put its shapes at
+/// coordinates that overflowed when the group's box was added up.
+#[test]
+fn absurd_group_transforms_do_not_overflow() {
+    let shape = |id: u32, y: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"R\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"{y}\"/><a:ext cx=\"100\" cy=\"100\"/></a:xfrm><a:prstGeom prst=\"rect\"/></p:spPr></p:sp>");
+    for (off, ext) in [("x=\"0\" y=\"-99999999999999999999999\"", "cx=\"100\" cy=\"100\""), ("x=\"99999999999999999999999\" y=\"0\"", "cx=\"100\" cy=\"100\""), ("x=\"0\" y=\"0\"", "cx=\"1e-300\" cy=\"1\"")] {
+        let group = format!("<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"90\" name=\"G\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"100\" cy=\"100\"/><a:chOff {off}/><a:chExt {ext}/></a:xfrm></p:grpSpPr>{}{}</p:grpSp></p:spTree>", shape(91, "0"), shape(92, "9223372036854775807"));
+        let b = relayout(&fixed("slides.pptx"), &|n, s| if n.ends_with("slide1.xml") { s.replace("</p:spTree>", &group) } else { s });
+        assert!(from_pptx(&b).is_ok());
+    }
+    for t in ["scale(1e300)", "scale(-1e300 1e300) translate(1e300 1e300)", "rotate(1e300) scale(1e200)", "translate(NaN NaN)"] {
+        let g = format!("<draw:g><draw:rect svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"1cm\" svg:height=\"1cm\" draw:transform=\"{t}\"/><draw:rect svg:x=\"2cm\" svg:y=\"2cm\" svg:width=\"1cm\" svg:height=\"1cm\"/></draw:g></draw:page>");
+        let b = relayout(&native_odp(), &|n, s| if n == "content.xml" { s.replacen("</draw:page>", &g, 1) } else { s });
+        assert!(to_pptx(&b).is_ok(), "{t}");
+    }
 }
 
 /// Replaces every attribute value that starts with a digit or sign with `d`.

@@ -448,7 +448,7 @@ mod tests {
 
     #[test]
     fn text_to_rtf_is_a_copy() {
-        let d = std::env::temp_dir().join(format!("oficina-rtf-{}", std::process::id()));
+        let d = testdir::TempDir::new("rtf");
         std::fs::create_dir_all(&d).unwrap();
         let mut b = Bench::new();
         b.action(Action::NewDocument);

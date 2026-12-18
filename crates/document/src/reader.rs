@@ -501,7 +501,8 @@ impl DocReader<'_> {
         match &self.images[&r.target] {
             Some(d) => Drawing::Image { data: d.clone(), clip: [0.; 4] },
             None => {
-                let ext = r.target.rsplit('.').next().unwrap_or("").to_uppercase();
+                // A target without a short extension names no format (and may be long).
+                let ext = r.target.rsplit_once('.').map(|x| x.1).filter(|e| e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric())).unwrap_or("").to_uppercase();
                 self.warn(&format!("imagen {ext} no compatible"));
                 Drawing::Stub(format!("Imagen {ext} no compatible"))
             }
@@ -1425,7 +1426,8 @@ mod tests {
     fn doc(body: &str, parts: &[(&str, &str, &str)]) -> Document {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!("oficina-doc-{}-{}.docx", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let tmp = testdir::TempDir::new("docx-reader");
+        let p = tmp.join(format!("{}.docx", N.fetch_add(1, Ordering::Relaxed)));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
         let mut put = |n: &str, s: &str| {
             z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
@@ -1456,6 +1458,25 @@ mod tests {
       <w:style w:type='paragraph' w:styleId='U'><w:basedOn w:val='T'/><w:rPr><w:b w:val='0'/></w:rPr></w:style>\
       <w:style w:type='paragraph' w:styleId='C1'><w:basedOn w:val='C2'/></w:style><w:style w:type='paragraph' w:styleId='C2'><w:basedOn w:val='C1'/><w:rPr><w:i/></w:rPr></w:style></s>";
 
+    /// Found by the fuzzer: the "format" named on the placeholder of an image that cannot be
+    /// shown was all of its target when the target had no dot; a thousand such images with a
+    /// long target took gigabytes to draw.
+    #[test]
+    fn placeholder_of_an_image_names_a_short_format() {
+        let name = "M0 0L1 1".repeat(5000);
+        let pic = "<w:p><w:r><w:drawing><wp:inline><wp:extent cx='952500' cy='476250'/><a:graphic><a:graphicData><pic:pic><pic:blipFill><a:blip r:embed='image'/></pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>";
+        for (target, want) in [(&name[..], "Imagen  no compatible"), ("a.b/x", "Imagen  no compatible"), ("x.tiff", "Imagen TIFF no compatible")] {
+            let d = doc(pic, &[("image", target, "no image")]);
+            let s = para(&d, 0).chunks.iter().find_map(|c| match &c.content {
+                RunContent::Object(o) => match &o.drawing {
+                    Drawing::Stub(s) => Some(s.clone()),
+                    _ => None,
+                },
+                _ => None,
+            });
+            assert_eq!(s.as_deref(), Some(want));
+        }
+    }
     #[test]
     fn comments_with_author() {
         let c = "<w:p><w:r><w:t>a</w:t></w:r><w:commentRangeStart w:id='3'/><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r><w:commentRangeEnd w:id='3'/><w:r><w:t>d</w:t></w:r></w:p>";

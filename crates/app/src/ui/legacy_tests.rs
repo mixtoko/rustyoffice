@@ -7,7 +7,7 @@ const DOC: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.doc");
 const PPT: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.ppt");
 
 fn folder(n: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("oficina-antiguos-{n}-{}", std::process::id()));
+    let d = testdir::shared_file(&format!("legacy-{n}"));
     std::fs::create_dir_all(&d).unwrap();
     d
 }

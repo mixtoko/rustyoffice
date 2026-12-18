@@ -42,15 +42,35 @@ pub fn frame(x: f32, y: f32, w: f32, h: f32, thickness: f32, color: Color) -> [C
     [l(x, y, x + w, y), l(x, y + h, x + w, y + h), l(x, y, x, y + h), l(x + w, y, x + w, y + h)]
 }
 
+/// Most characters of the text in a box for what cannot be drawn.
+const MAX_STUB: usize = 200;
+
 /// Box for what cannot be drawn.
 pub fn stub(o: &mut Vec<Command>, f: &mut Fonts, x: f32, y: f32, w: f32, h: f32, text: &str) {
     o.push(Command::Rect { x, y, w, h, color: 0xF2F2F2 });
     o.extend(frame(x, y, w, h, 1., 0xB0B0B0));
     let size = 12f32.min(h * 0.6).max(1.);
     let face = f.find("Carlito", false, false);
+    // The text comes from the file (a name, a format): what fits in the box is plenty.
+    let text = text.char_indices().nth(MAX_STUB).map_or(text, |(i, _)| &text[..i]);
     let shape = f.shape_text(&face, text);
     let an = shape.width * size;
     o.push(Command::Clip { x, y, w, h });
     o.push(Command::Text { x: x + ((w - an) / 2.).max(2.), y: y + h / 2. + size * 0.35, size, color: 0x606060, shape, rotation: 0. });
     o.push(Command::EndClip);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn stub_text_is_cut() {
+        let mut o = vec![];
+        stub(&mut o, &mut Fonts::default(), 0., 0., 100., 50., &"é".repeat(100_000));
+        let n = o.iter().find_map(|c| match c {
+            Command::Text { shape, .. } => Some(shape.glyphs.len()),
+            _ => None,
+        });
+        assert!(n.is_some_and(|n| n <= MAX_STUB), "{n:?}");
+    }
 }

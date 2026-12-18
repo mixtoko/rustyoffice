@@ -242,7 +242,8 @@ fn every_transition_kind_blends_in_bounds() {
 #[test]
 fn opens_edits_saves_and_asks_on_close() {
     let data = Editor::blank().bytes().unwrap();
-    let p = std::env::temp_dir().join(format!("oficina-pp-{}.pptx", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-save");
+    let p = tmp.join("deck.pptx");
     std::fs::write(&p, &data).unwrap();
     let mut b = Bench::new();
     b.app.open(p.clone());
@@ -273,7 +274,8 @@ fn new_one_is_saved_as_pptx() {
     let mut b = Bench::presentation();
     let Some(WindowCommand::SaveAs { name: suggested, pdf: false, .. }) = b.press_key(Key::Char('s'), true, false) else { panic!("no pide dónde") };
     assert!(suggested.ends_with(".pptx"), "{suggested}");
-    let path = std::env::temp_dir().join(format!("oficina-pn-{}.pptx", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-new");
+    let path = tmp.join("new.pptx");
     let id = b.app.tabs[0].id;
     b.app.handle_event(Event::Save(id, Some(path.clone())));
     assert!(!b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
@@ -294,7 +296,8 @@ fn animated() -> Vec<u8> {
 
 #[test]
 fn entrances_in_click_order_when_presenting() {
-    let path = std::env::temp_dir().join(format!("oficina-anim-{}.pptx", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-anim");
+    let path = tmp.join("anim.pptx");
     std::fs::write(&path, animated()).unwrap();
     let mut b = Bench::new();
     b.app.open(path.clone());
@@ -337,7 +340,8 @@ fn entrances_in_click_order_when_presenting() {
 #[test]
 fn odp_is_edited_and_saved_as_odp() {
     let odp = odf::slides::from_pptx(&Editor::blank().bytes().unwrap()).unwrap().bytes;
-    let path = std::env::temp_dir().join(format!("oficina-odp-{}.odp", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-odp");
+    let path = tmp.join("deck.odp");
     std::fs::write(&path, odp).unwrap();
     let mut b = Bench::new();
     b.app.open(path.clone());
@@ -628,7 +632,8 @@ fn rotate_group_animate_and_export() {
     // The slide as a PNG.
     let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::Impress(Op::ExportPng)) else { panic!("asks where") };
     assert!(name.ends_with("-1.png"), "{name}");
-    let path = std::env::temp_dir().join(format!("oficina-png-{}.png", std::process::id()));
+    let tmp = testdir::TempDir::new("impress-png");
+    let path = tmp.join("slide.png");
     let id = b.app.tabs[0].id;
     b.app.handle_event(Event::Save(id, Some(path.clone())));
     let (w, h) = image::image_dimensions(&path).unwrap();

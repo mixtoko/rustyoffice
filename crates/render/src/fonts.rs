@@ -97,6 +97,22 @@ pub struct Glyph {
     pub byte: u32,
     pub face: u8,
 }
+/// Most bytes of a font name looked up. Names come from files; real families are far shorter,
+/// and fontconfig takes seconds to match a name of a megabyte.
+const MAX_FONT_NAME: usize = 256;
+
+/// `n` cut to `MAX_FONT_NAME` bytes, at a character boundary.
+fn font_name(n: &str) -> &str {
+    if n.len() <= MAX_FONT_NAME {
+        return n;
+    }
+    let mut i = MAX_FONT_NAME;
+    while !n.is_char_boundary(i) {
+        i -= 1;
+    }
+    &n[..i]
+}
+
 #[derive(Debug)]
 pub struct Shape {
     pub text: Box<str>,
@@ -108,6 +124,18 @@ impl Shape {
     /// Distance from the start to byte `b`, in ems.
     pub fn x_of(&self, b: usize) -> f32 {
         self.glyphs.iter().filter(|g| (g.byte as usize) < b).map(|g| g.advance).sum()
+    }
+    /// The part from byte `b` on, taken from these glyphs without shaping again. Only for text
+    /// in order (left to right) cut where a glyph begins; `None` otherwise.
+    pub fn tail(&self, b: usize) -> Option<Shape> {
+        let k = self.glyphs.partition_point(|g| (g.byte as usize) < b);
+        let at_glyph = self.glyphs.get(k).is_some_and(|g| g.byte as usize == b);
+        if !at_glyph || !self.text.is_char_boundary(b) || self.glyphs.windows(2).any(|w| w[0].byte > w[1].byte) {
+            return None;
+        }
+        let x0: f32 = self.glyphs[..k].iter().map(|g| g.advance).sum();
+        let glyphs = self.glyphs[k..].iter().map(|g| Glyph { x: g.x - x0, byte: g.byte - b as u32, ..*g }).collect();
+        Some(Shape { text: self.text[b..].into(), faces: self.faces.clone(), glyphs, width: self.width - x0 })
     }
     /// Byte closest to distance `x`, in ems.
     pub fn byte_at(&self, x: f32) -> usize {
@@ -273,6 +301,7 @@ impl Fonts {
 
     /// The requested font or the best substitute.
     pub fn find(&mut self, name: &str, bold: bool, italic: bool) -> Arc<Face> {
+        let name = font_name(name);
         let k = (name.to_lowercase(), bold, italic);
         if let Some(c) = self.faces.get(&k) {
             return c.clone();
@@ -311,6 +340,7 @@ impl Fonts {
 
     /// A system font only if it is installed under that name. Does not record substitutions.
     pub fn exact(&mut self, name: &str) -> Option<Arc<Face>> {
+        let name = font_name(name);
         let k = (format!("={}", name.to_lowercase()), false, false);
         if let Some(c) = self.faces.get(&k) {
             return Some(c.clone());
@@ -526,6 +556,22 @@ mod tests {
         let r = f.find("calibri", false, false);
         assert!((f.width(&r, "0000") - 4. * 1038. / 2048.).abs() < 0.002);
     }
+    /// Found by the fuzzer: a DOCX whose font name was a megabyte long took minutes in
+    /// fontconfig's matching.
+    #[test]
+    fn huge_font_name_is_cut() {
+        let mut f = Fonts::default();
+        let n = "ñ".repeat(500_000);
+        let t = std::time::Instant::now();
+        for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
+            f.find(&n, b, i);
+        }
+        f.exact(&n);
+        assert!(t.elapsed().as_secs_f64() < 2., "{:?}", t.elapsed());
+        assert!(f.substituted.iter().all(|(a, _)| a.len() <= MAX_FONT_NAME));
+        assert_eq!(font_name(&n).len(), MAX_FONT_NAME);
+        assert_eq!(font_name(&format!("a{}", "ñ".repeat(200))).len(), 255);
+    }
     #[test]
     fn positions() {
         let mut f = Fonts::default();
@@ -535,6 +581,14 @@ mod tests {
         assert_eq!(g.byte_at(99.), 4);
         assert!((g.x_of(4) - g.width).abs() < 1e-4);
         assert!(Arc::ptr_eq(&g, &f.shape_text(&c, "añb")));
+        // A tail taken from the glyphs is like the tail shaped again.
+        let whole = f.shape_text(&c, "Palabra larguísima, sin espacios");
+        let b = whole.byte_at(3.);
+        let (t, again) = (whole.tail(b).unwrap(), f.shape_text(&c, &whole.text[b..]));
+        assert_eq!(&*t.text, &*again.text);
+        assert!((t.width - again.width).abs() < 1e-3, "{} {}", t.width, again.width);
+        assert!(t.glyphs.iter().zip(&again.glyphs).all(|(a, b)| a.id == b.id && a.byte == b.byte && (a.x - b.x).abs() < 1e-3));
+        assert!(whole.tail(whole.text.len() + 1).is_none());
         for t in ["", "\n", "日本", "שלום", "😀", "\u{301}", "\0"] {
             f.shape_text(&c, t);
         }

@@ -131,7 +131,8 @@ fn a_background_image() {
     let png: &[u8] = &[
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 0x90, 0x77, 0x53, 0xDE, 0, 0, 0, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0, 0, 0x03, 0x01, 0x01, 0, 0x18, 0xDD, 0x8D, 0xB0, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
     ];
-    let path = std::env::temp_dir().join(format!("oficina-fondo-{}.png", std::process::id()));
+    let tmp = testdir::TempDir::new("master-background");
+    let path = tmp.join("background.png");
     std::fs::write(&path, png).unwrap();
     let id = b.app.tabs[0].id;
     let o = b.app.make(Action::Impress(Op::Master(OpP::BackgroundImage)));
@@ -278,7 +279,7 @@ fn all_slides_as_png() {
     b.app.make(Action::Impress(Op::New(1)));
     let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::Impress(Op::Master(OpP::PngAll))) else { panic!("asks where") };
     assert!(name.ends_with(".png"));
-    let dir = std::env::temp_dir().join(format!("oficina-png-{}", std::process::id()));
+    let dir = testdir::TempDir::new("master-png");
     std::fs::create_dir_all(&dir).unwrap();
     let id = b.app.tabs[0].id;
     b.app.handle_event(Event::Save(id, Some(dir.join("charla-3.png"))));

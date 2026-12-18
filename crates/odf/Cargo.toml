@@ -14,6 +14,7 @@ render.workspace=true
 # Formulas: MathML of ODF to and from OMML of Word.
 equations.workspace=true
 [dev-dependencies]
+testdir.workspace=true
 presentation.workspace=true
 document.workspace=true
 spreadsheet.workspace=true
