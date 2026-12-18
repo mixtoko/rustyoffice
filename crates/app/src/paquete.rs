@@ -6,13 +6,14 @@ use crate::componente::{Componente, EDITORES, TODOS};
 /// Bundle and application id, reverse-DNS from the project's home.
 pub const ID: &str = "io.github.mixtoko.rustyoffice";
 
-/// English text for the packages (the interface is still in Spanish).
+/// English text for the packages.
 fn ingles(c: Componente) -> (&'static str, &'static str) {
     match c {
         Componente::Oficina => ("Office suite launcher", "Create documents and open recent ones"),
         Componente::Folio => ("Word processor", "Text document"),
         Componente::Abaco => ("Spreadsheet", "Spreadsheet"),
-        Componente::Proyector => ("Presentation viewer", "Presentation"),
+        Componente::Proyector => ("Presentations", "Presentation"),
+        Componente::Trazo => ("Drawing", "Drawing"),
     }
 }
 
@@ -48,6 +49,8 @@ fn uti(ext: &str) -> Option<&'static str> {
         "ppt" => "com.microsoft.powerpoint.ppt",
         "pps" => "com.microsoft.powerpoint.pps",
         "pot" => "com.microsoft.powerpoint.pot",
+        "odg" => "org.oasis-open.opendocument.graphics",
+        "otg" => "org.oasis-open.opendocument.graphics-template",
         _ => return None,
     })
 }

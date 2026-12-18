@@ -7,7 +7,7 @@ tam() { [ -f "$D/$1" ] && du -h "$D/$1" | cut -f1 || echo "?"; }
 DV=${V/-/\~}
 cat <<NOTES
 **RustyOffice $V** is a pre-release: RustyOffice is pre-alpha, so keep backups of anything important.
-Nothing here changes your default applications; RustyWriter, RustyCalc and RustyImpress appear in "Open with".
+Nothing here changes your default applications; RustyWriter, RustyCalc, RustyImpress and RustyDraw appear in "Open with".
 
 ### Downloads
 | System | File | Size |
