@@ -1013,3 +1013,319 @@ Sin impresoras: {}	No printers: {}
 «{}» no es un número de página	“{}” is not a page number
 escribe páginas entre 1 y {}, como 1-3, 5	enter pages between 1 and {}, like 1-3, 5
 [{} formas]	[{} shapes]
+# Preferences, donate, help
+no se sabe dónde guardar las preferencias	there is nowhere to save the preferences
+ruta sin carpeta	path without a folder
+Donar	Donate
+No volver a mostrar	Don't show again
+RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	RustyOffice is a free office suite, made to be fast and light.
+Si te resulta útil, un donativo ayuda a seguir desarrollándola.	If you find it useful, a donation helps keep it going.
+Ver ▾	View ▾
+Acerca de RustyOffice…	About RustyOffice…
+Ayuda ▾	Help ▾
+Código fuente	Source Code
+Preferencias…	Preferences…
+Preferencias	Preferences
+Cada minuto	Every minute
+Cada {} minutos	Every {} minutes
+Centímetros	Centimeters
+Claro	Light
+Oscuro	Dark
+Copia de recuperación	Recovery copy
+Del sistema	System
+Guardar automáticamente los que ya tienen nombre	Autosave documents that already have a name
+Idioma del corrector	Spell checker language
+Letra de los nuevos	Font of new documents
+Nunca	Never
+Para comentarios y control de cambios	For comments and track changes
+Pulgadas	Inches
+Revisar la ortografía al escribir	Check spelling while typing
+Tema	Theme
+Tu nombre	Your name
+Unidades	Units
+Idioma de la interfaz	Interface language
+# Templates and recovery
+Guardar como plantilla…	Save as Template…
+Nuevo desde plantilla…	New from Template…
+Desde plantilla…	From Template…
+La plantilla es demasiado grande.	The template is too large.
+este tipo de documento no se puede crear aquí	this type of document cannot be created here
+no se ha podido leer entero	it could not be read completely
+tiene algo que RustyOffice no sabe leer	it has something RustyOffice cannot read
+Abrir la carpeta	Open Folder
+Guardar como plantilla	Save as Template
+Nuevo desde plantilla	New from Template
+el documento se ha cerrado	the document has been closed
+falta el nombre	the name is missing
+no hay carpeta de plantillas	there is no templates folder
+no se puede leer entero	it cannot be read completely
+un CSV no puede ser plantilla: guárdalo antes como libro de Excel	a CSV file cannot be a template: save it as an Excel workbook first
+ya hay demasiadas con ese nombre	there are already too many with that name
+Plantillas	Templates
+Carta formal	Formal Letter
+Currículum	Résumé
+Informe	Report
+Fax o nota	Fax or Memo
+Factura	Invoice
+Presupuesto	Quote
+Gastos mensuales	Monthly Budget
+Horario semanal	Weekly Timetable
+Presentación clara	Light Presentation
+Presentación oscura	Dark Presentation
+el archivo está dañado	the file is damaged
+este documento no se puede guardar como plantilla	this document cannot be saved as a template
+no es una plantilla que se sepa abrir	it is not a template that can be opened
+Descartar todos	Discard All
+Documento nuevo, nunca guardado	New document, never saved
+Guardar en…	Save to…
+Más tarde	Later
+Recuperar	Recover
+Recuperar documentos	Document Recovery
+Recuperar todos	Recover All
+no se ha abierto	it has not been opened
+sin carpeta de recuperación	no recovery folder
+Sin título	Untitled
+otra ventana ya la ha recuperado	another window has already recovered it
+# Subtotals, pivot tables, goal seek, CSV
+(sin título)	(untitled)
+Agrupar por	Group by
+Función	Function
+La hoja no tiene grupos	The sheet has no groups
+Pon el cursor en un grupo o en su fila de total	Put the cursor in a group or its total row
+Pon el cursor en una tabla con títulos y datos, o elígela entera	Put the cursor in a table with headings and data, or select all of it
+Subtotales	Subtotals
+Sumar en:	Calculate subtotals for:
+Actualizar la tabla dinámica	Refresh Pivot Table
+Agrupar columnas	Group Columns
+Agrupar filas	Group Rows
+Alt+Mayús+←	Alt+Shift+←
+Alt+Mayús+→	Alt+Shift+→
+Buscar objetivo…	Goal Seek…
+Cambiar la tabla dinámica…	Edit Pivot Table…
+Desagrupar columnas	Ungroup Columns
+Desagrupar filas	Ungroup Rows
+Estadísticas descriptivas	Descriptive Statistics
+Importar CSV…	Import CSV…
+Mostrar detalle	Show Details
+Mostrar u ocultar el detalle	Show or hide details
+Ocultar detalle	Hide Details
+Opciones al guardar como CSV…	CSV Save Options…
+Quitar el esquema	Remove Outline
+Quitar la tabla dinámica	Delete Pivot Table
+Subtotales…	Subtotals…
+Tabla dinámica…	Pivot Table…
+Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Drag the fields into the boxes, or select one and press 1 to 4. Click a field in a box to choose its items.
+Cambiar la tabla dinámica	Edit Pivot Table
+Campos	Fields
+Dónde:	Where:
+En la celda	In cell
+Escribe la celda donde va la tabla, como H1	Enter the cell for the table, like H1
+Filas	Rows
+Filtros	Filters
+Hoja nueva	New sheet
+Pon el cursor en una tabla dinámica	Put the cursor in a pivot table
+Tabla dinámica	Pivot Table
+Tabla dinámica actualizada	Pivot table refreshed
+Total de columnas	Column totals
+Total de filas	Row totals
+← Campos	← Fields
+Aplicar	Apply
+Buscar objetivo	Goal Seek
+Celda con la fórmula	Formula cell
+Celda variable	Variable cell
+Descartar	Discard
+Escribe el valor buscado, un número	Enter the target value, a number
+Escribe la celda de la fórmula, como B5	Enter the formula cell, like B5
+Escribe la celda variable, como B2	Enter the variable cell, like B2
+Valor buscado	Target value
+Codificación:	Character set:
+Comillas en todos los textos	Quote all text cells
+Comillas:	String delimiter:
+Decimales con punto (1.5)	Decimal point (1.5)
+Desde la fila:	From row:
+Dobles "	Double "
+Escribe el separador, un solo carácter	Enter the separator, a single character
+Juntar separadores	Merge delimiters
+Las hojas se guardarán así como CSV	Sheets will be saved as CSV like this
+No hay nada que leer con estas opciones	There is nothing to read with these options
+Opciones al guardar como CSV	CSV Save Options
+Otro	Other
+Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Click a column heading, or press Space, to change its type. ← → select a column.
+Separador:	Separator:
+Simples '	Single '
+Tabulador	Tab
+# Mail merge
+(vacía)	(empty)
+1 copia	1 copy
+Aviso:	Warning:
+Aviso: el documento no tiene campos, todas las copias serán iguales	Warning: the document has no fields, all copies will be the same
+Campos (se ponen en el cursor)	Fields (inserted at the cursor)
+Cancelado	Cancelled
+Combinar correspondencia	Mail Merge
+Combinar correspondencia es para documentos de texto	Mail merge is for text documents
+Combinar correspondencia…	Mail Merge…
+Componiendo las páginas…	Laying out the pages…
+Documento	Document
+Elegir…	Choose…
+Excel, ODS o CSV	Excel, ODS or CSV
+Filtrar…	Filter…
+Generar	Generate
+La primera fila da los nombres de los campos	The first row gives the field names
+Leyendo los datos…	Reading the data…
+Ningún registro coincide	No record matches
+No hay registros elegidos	No records are selected
+Nombre de cada PDF:	Name of each PDF:
+PDF por registro…	One PDF per Record…
+Primero elige los datos	Choose the data first
+Registros	Records
+Ver con datos	Preview with data
+Vista previa	Preview
+hacer el PDF	make the PDF
+no se ha podido leer ese archivo	that file could not be read
+Carpeta para los PDF	Folder for the PDFs
+Datos para combinar	Data to merge
+El archivo de datos es demasiado grande	The data file is too large
+El libro no tiene hojas visibles	The spreadsheet has no visible sheets
+Ese archivo no es una hoja de cálculo	That file is not a spreadsheet
+Guardar el PDF combinado	Save the merged PDF
+Hojas de cálculo y CSV	Spreadsheets and CSV
+No es un archivo	It is not a file
+hay algo en el documento que no se puede combinar	there is something in the document that cannot be merged
+no se ha podido empezar	could not start
+El documento no tiene campos de combinación: ponlos con los botones del panel	The document has no merge fields: add them with the panel buttons
+Pon el cursor en el documento para poder combinarlo	Put the cursor in the document to merge it
+# Writer: styles, navigator, objects, tables, page
+Estilos	Styles
+Navegador	Navigator
+Azul claro	Light blue
+(el mismo)	(same)
+1,5 líneas	1.5 lines
+Actualizando…	Updating…
+Basado en	Inherit from
+Carácter	Character
+El estilo necesita un nombre	The style needs a name
+El tamaño va de 1 a 1638 puntos	Size goes from 1 to 1638 points
+En uso	Applied Styles
+Espacio antes	Space above
+Espacio después	Space below
+Estilo siguiente	Next style
+Interlineado	Line spacing
+Mi estilo	My style
+Nuevo desde la selección…	New Style from Selection…
+Nuevo estilo desde la selección	New Style from Selection
+Pon un nombre al estilo	Give the style a name
+Primera línea	First line
+Sangría derecha	Indent after text
+Sangría izquierda	Indent before text
+Sencillo	Single
+Tamaño (pt)	Size (pt)
+Tipo	Type
+Triple	Triple
+Ya hay un estilo con ese nombre	There is already a style with that name
+Comentarios	Comments
+Imágenes y objetos	Images and Objects
+Marcadores	Bookmarks
+No hay títulos, tablas ni imágenes.	There are no headings, tables or images.
+Tablas	Tables
+Títulos	Headings
+Ajuste del texto…	Wrap…
+Alto	Height
+Alto (cm)	Height (cm)
+Ancho	Width
+Ancho (cm)	Width (cm)
+Arriba y abajo	Top and Bottom
+Borde	Border
+Borde…	Border…
+Cada lado va de 0 a 90 y tiene que quedar algo que ver	Each side goes from 0 to 90 and something must remain visible
+Contorno…	Line…
+Convertir texto en tabla	Convert Text to Table
+Cuadrado	Square
+Cuadro de texto…	Text Box…
+Delante del texto	In Front of Text
+Descripción	Description
+Detrás del texto	Behind Text
+El grosor va de 0,25 a 20 puntos	Width goes from 0.25 to 20 points
+Elipse	Ellipse
+En línea con el texto (como carácter)	In Line with Text (as character)
+Ese tamaño no cabe en una página	That size does not fit on a page
+Ese tamaño no vale	That size is not valid
+Esta imagen no se puede girar	This image cannot be rotated
+Estrecho	Tight
+Flecha	Arrow
+Forma…	Shape…
+Girar 90° a la derecha	Rotate 90° Clockwise
+Girar 90° a la izquierda	Rotate 90° Counter-clockwise
+Grosor	Width
+Grosor (pt)	Width (pt)
+Mantener la proporción	Keep ratio
+Recortar (en % de la imagen)	Crop (in % of the image)
+Recortar…	Crop…
+Rectángulo	Rectangle
+Rectángulo redondeado	Rounded Rectangle
+Relleno…	Fill…
+Tamaño…	Size…
+Texto alternativo	Alternative Text
+Texto alternativo…	Alternative Text…
+Texto de la forma (Mayús+Intro: otra línea)	Shape text (Shift+Enter: new line)
+Texto de la forma…	Shape Text…
+     Color de página ▸	     Page Color ▸
+Dos columnas	Two Columns
+Tres columnas	Three Columns
+Alinear abajo	Align Bottom
+Alinear al centro	Align Middle
+Bordes: ninguno	Borders: none
+Bordes: solo el contorno	Borders: outer only
+Bordes: todos	Borders: all
+Combinar celdas	Merge Cells
+Convertir tabla en texto	Convert Table to Text
+De mayor a menor	Descending
+De menor a mayor	Ascending
+Dividir celda	Split Cells
+El cursor no está en una tabla	The cursor is not in a table
+Insertar columna a la izquierda	Insert Column Before
+Insertar fila encima	Insert Row Above
+La primera fila es la cabecera	The first row is the heading
+No partir la fila entre páginas	Don't split the row across pages
+Orden	Order
+Ordenar filas	Sort Rows
+Ordenar filas…	Sort Rows…
+Por la columna	By column
+Propiedades de celda ▸	Cell Properties ▸
+Repetir como cabecera en cada página	Repeat heading row on each page
+# Messages of the merged features
+Datos: {}	Data: {}
+Parte de {} · 	Part of {} · 
+No se puede leer la plantilla: {}	Cannot read the template: {}
+no se puede editar: {}	cannot edit: {}
+Documento combinado con {}: guárdalo donde quieras	Document merged with {}: save it wherever you like
+Hecho: «Combinado {}», {}	Done: “Merged {}”, {}
+Hoja: {}	Sheet: {}
+No se encuentra {}: elige dónde están los datos	{} cannot be found: choose where the data is
+No se ha podido enlazar: {}	Could not link: {}
+No se puede combinar: {}	Cannot merge: {}
+PDF de {} páginas guardado en {}	{}-page PDF saved to {}
+{} PDF guardados en {}	{} PDFs saved to {}
+No se encuentra {}	{} cannot be found
+Solo se usan los primeros {} registros	Only the first {} records are used
+{} no tiene datos	{} has no data
+Guardado como plantilla en {}	Saved as a template in {}
+No se ha creado el documento: {}	The document was not created: {}
+No se ha guardado la plantilla: {}	The template was not saved: {}
+No se puede crear {}: {}	Cannot create {}: {}
+Se guarda en {}	It is saved in {}
+Tus plantillas: {}	Your templates: {}
+Importar {}	Import {}
+Modificar el estilo «{}»	Modify Style “{}”
+{} Otros estilos ({})	{} Other Styles ({})
+{}: escribe un número	{}: enter a number
+Sombreado: {}	Shading: {}
+La fórmula da {}. ¿Poner ese valor en la celda?	The formula gives {}. Put that value in the cell?
+No se ha podido hacer la copia de recuperación: {}	Could not make the recovery copy: {}
+No se ha recuperado «{}»: {}	“{}” was not recovered: {}
+Recuperado de la copia {}: revísalo y guárdalo	Recovered from the copy {}: check it and save it
+de ayer a las {}	from yesterday at {}
+de hoy a las {}	from today at {}
+del {}-{}-{} a las {}	from {}-{}-{} at {}
+y {} más: aparecerán al recuperar o descartar estos	and {} more: they will appear after recovering or discarding these
+{} no se cerró bien. Tenías estos cambios sin guardar:	{} did not close properly. You had these unsaved changes:
+Versión {}	Version {}

@@ -146,8 +146,8 @@ def parece_ui(s):
         return False
     if re.search(r'\w[:/.]\w', t) and ' ' not in t:
         return False  # paths, XML names, versions
-    if t.startswith('.') or t.startswith('-'):
-        return False
+    if t.startswith('.') or t.startswith('-') or t.startswith('Uso: '):
+        return False  # file extensions, flags, the command-line help (printed, not drawn)
     if t.isupper() and ' ' not in t:
         return False  # formula functions, codes
     if t.isascii() and t.islower() and ' ' not in t:
