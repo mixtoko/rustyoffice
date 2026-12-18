@@ -5,6 +5,7 @@
 //! window, and runs them.
 use super::*;
 use crate::clip::{Ready, Render, Source};
+use std::io::Write;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Instant;
@@ -219,4 +220,55 @@ fn other_programs_read_and_give_formats() {
     let _ = child.kill();
     let _ = child.wait();
     assert_eq!(h.as_deref(), Some("<b>from wl-copy</b>"));
+}
+
+// ---------- Other programs that misbehave (security review of wave 6) ----------
+
+#[test]
+fn a_trickling_owner_cannot_hold_the_window() {
+    // One byte every 0.5 s, forever: the silence limit alone would never end it.
+    let (r, mut w) = std::io::pipe().unwrap();
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let s = stop.clone();
+    let t = std::thread::spawn(move || {
+        while !s.load(Ordering::SeqCst) && w.write_all(b"x").is_ok() {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    });
+    let start = Instant::now();
+    assert_eq!(drain(r, Instant::now() + Duration::from_millis(1500)), None);
+    assert!(start.elapsed() < Duration::from_millis(2500), "{:?}", start.elapsed());
+    stop.store(true, Ordering::SeqCst);
+    t.join().unwrap();
+    // One that answers is read whole.
+    let (r, mut w) = std::io::pipe().unwrap();
+    w.write_all(b"hola").unwrap();
+    drop(w);
+    assert_eq!(drain(r, Instant::now() + READ_LIMIT).as_deref(), Some(&b"hola"[..]));
+}
+
+#[test]
+fn a_reader_that_never_reads_is_given_up_and_capped() {
+    // The write ends at its deadline, not when the reader decides.
+    let (r, w) = std::io::pipe().unwrap();
+    let start = Instant::now();
+    write_until(&OwnedFd::from(w), &vec![7u8; 4 << 20], Instant::now() + Duration::from_millis(300));
+    assert!(start.elapsed() < Duration::from_secs(2));
+    drop(r);
+    // At most MAX_WRITES at once; the rest are refused right away.
+    let writes = Arc::new(AtomicUsize::new(0));
+    let big = Arc::new(vec![1u8; 1 << 20]);
+    let mut readers = vec![];
+    for _ in 0..40 {
+        let (r, w) = std::io::pipe().unwrap();
+        readers.push(r);
+        let b = big.clone();
+        send(OwnedFd::from(w), &writes, move || Some(Bytes::Made(b)));
+    }
+    until("the writers to start", || writes.load(Ordering::SeqCst) == MAX_WRITES);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(writes.load(Ordering::SeqCst), MAX_WRITES);
+    // Readers that go away free them.
+    drop(readers);
+    until("the writers to end", || writes.load(Ordering::SeqCst) == 0);
 }

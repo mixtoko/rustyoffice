@@ -6,10 +6,11 @@
 //! Nothing runs while nobody copies or pastes: the thread sleeps on the socket.
 use crate::clip::{self, Offer};
 use crate::ui::{Event, EventSender};
-use std::io::{Read, Write};
+use std::io::Read;
 use std::os::fd::{AsFd, AsRawFd, OwnedFd};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::{wl_data_device, wl_data_device::WlDataDevice, wl_data_device_manager::WlDataDeviceManager, wl_data_offer, wl_data_offer::WlDataOffer, wl_data_source, wl_data_source::WlDataSource, wl_keyboard, wl_keyboard::WlKeyboard, wl_pointer, wl_pointer::WlPointer, wl_registry, wl_seat, wl_seat::WlSeat};
 use wayland_client::{event_created_child, Connection, Dispatch, Proxy, QueueHandle, WEnum};
@@ -21,6 +22,14 @@ use wayland_protocols::wp::primary_selection::zv1::client::{
 const TEXTS: [&str; 5] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
 /// How long another program may stay silent while it sends what is pasted.
 const PATIENCE: Duration = Duration::from_millis(1000);
+/// The most one read may take, however the other program trickles it…
+const READ_LIMIT: Duration = Duration::from_secs(3);
+/// …and all the reads of one paste together: the window waits for them.
+const PASTE_LIMIT: Duration = Duration::from_secs(5);
+/// How long a program that asked for what we copied has to take it.
+const WRITE_LIMIT: Duration = Duration::from_secs(20);
+/// Writes to other programs at the same time; more requests are refused (their pipe closed).
+const MAX_WRITES: usize = 16;
 
 /// Formats an offer of another program carries, as they arrive.
 type Mimes = Mutex<Vec<String>>;
@@ -46,6 +55,10 @@ struct Common {
     /// Requests for our PRIMARY waiting for the window's text.
     waiting: Mutex<Vec<OwnedFd>>,
     sender: Option<EventSender>,
+    /// Writes to other programs under way.
+    writes: Arc<AtomicUsize>,
+    /// Until when the paste under way may keep reading.
+    paste_until: Mutex<Option<Instant>>,
 }
 
 struct State {
@@ -146,12 +159,8 @@ impl Dispatch<WlDataSource, Arc<Offer>> for State {
             wl_data_source::Event::Send { mime_type, fd } => {
                 // Made and written apart: the reader may be slow, and making it may take a while.
                 let o = o.clone();
-                std::thread::spawn(move || {
-                    let b = if TEXTS.contains(&mime_type.as_str()) { Some(Arc::new(o.text.clone().into_bytes())) } else { o.get(&mime_type) };
-                    if let Some(b) = b {
-                        let _ = std::fs::File::from(fd).write_all(&b);
-                    }
-                });
+                let text = TEXTS.contains(&mime_type.as_str());
+                send(fd, &s.c.writes, move || if text { Some(Bytes::Text(o)) } else { o.get(&mime_type).map(Bytes::Made) });
             }
             wl_data_source::Event::Cancelled => {
                 let mut g = lock(&s.c.source);
@@ -190,15 +199,90 @@ impl Dispatch<PrimarySource, ()> for State {
     }
 }
 
-/// Reads what another program sends through a pipe, giving up if it stays silent.
-fn drain(r: std::io::PipeReader) -> Option<Vec<u8>> {
+/// What is written to another program: the copied text (kept once, in the offer) or a format.
+enum Bytes {
+    Text(Arc<Offer>),
+    Made(Arc<Vec<u8>>),
+}
+impl Bytes {
+    fn get(&self) -> &[u8] {
+        match self {
+            Bytes::Text(o) => o.text.as_bytes(),
+            Bytes::Made(v) => v,
+        }
+    }
+}
+/// Writes to a program that asked, on a thread of its own, giving up after `WRITE_LIMIT`: one
+/// that never reads costs a thread for a while, not forever. Past `MAX_WRITES` at once, or if no
+/// thread can be had, the request is refused by closing its pipe.
+fn send(fd: OwnedFd, writes: &Arc<AtomicUsize>, make: impl FnOnce() -> Option<Bytes> + Send + 'static) {
+    if writes.fetch_add(1, Ordering::SeqCst) >= MAX_WRITES {
+        writes.fetch_sub(1, Ordering::SeqCst);
+        return;
+    }
+    let w = writes.clone();
+    let done = w.clone();
+    let r = std::thread::Builder::new().name("clipboard-write".into()).spawn(move || {
+        if let Some(b) = make() {
+            write_until(&fd, b.get(), Instant::now() + WRITE_LIMIT);
+        }
+        done.fetch_sub(1, Ordering::SeqCst);
+    });
+    if r.is_err() {
+        w.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+/// Writes without blocking past `until`.
+fn write_until(fd: &OwnedFd, mut b: &[u8], until: Instant) {
+    let raw = fd.as_raw_fd();
+    // SAFETY: flags of a descriptor we own.
+    unsafe {
+        let f = libc::fcntl(raw, libc::F_GETFL);
+        if f >= 0 {
+            libc::fcntl(raw, libc::F_SETFL, f | libc::O_NONBLOCK);
+        }
+    }
+    while !b.is_empty() {
+        let left = until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return;
+        }
+        let mut p = libc::pollfd { fd: raw, events: libc::POLLOUT, revents: 0 };
+        // SAFETY: one valid descriptor, borrowed for the call.
+        let n = unsafe { libc::poll(&mut p, 1, left.as_millis().min(i32::MAX as u128) as i32) };
+        if n < 0 && std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+            continue;
+        }
+        if n <= 0 || p.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) != 0 && p.revents & libc::POLLOUT == 0 {
+            return;
+        }
+        // SAFETY: the slice is valid for its length.
+        let k = unsafe { libc::write(raw, b.as_ptr().cast(), b.len().min(1 << 20)) };
+        if k < 0 {
+            let e = std::io::Error::last_os_error().kind();
+            if e == std::io::ErrorKind::Interrupted || e == std::io::ErrorKind::WouldBlock {
+                continue;
+            }
+            return;
+        }
+        b = &b[k as usize..];
+    }
+}
+
+/// Reads what another program sends through a pipe, giving up if it stays silent or takes past
+/// `until` in all.
+fn drain(r: std::io::PipeReader, until: Instant) -> Option<Vec<u8>> {
     let mut v = vec![];
     let mut buf = vec![0u8; 64 << 10];
     let mut r = r;
     loop {
+        let left = until.saturating_duration_since(Instant::now()).min(PATIENCE);
+        if left.is_zero() {
+            return None;
+        }
         let mut p = libc::pollfd { fd: r.as_raw_fd(), events: libc::POLLIN, revents: 0 };
         // SAFETY: one valid descriptor, borrowed for the call.
-        let n = unsafe { libc::poll(&mut p, 1, PATIENCE.as_millis() as i32) };
+        let n = unsafe { libc::poll(&mut p, 1, left.as_millis() as i32) };
         if n == 0 {
             return None;
         }
@@ -257,6 +341,8 @@ impl Wayland {
                     primary_source: Mutex::new(None),
                     waiting: Mutex::new(vec![]),
                     sender,
+                    writes: Arc::default(),
+                    paste_until: Mutex::new(None),
                 });
                 let _ = cell.set(c.clone());
                 let mut e = State { c, keyboard: None, mouse: None };
@@ -312,7 +398,15 @@ impl Wayland {
         }
         c.cx.flush().ok()?;
         drop(w);
-        drain(r)
+        let now = Instant::now();
+        let until = lock(&c.paste_until).filter(|u| *u > now).map_or(now + READ_LIMIT, |u| u.min(now + READ_LIMIT));
+        drain(r, until)
+    }
+    /// A paste (or a middle click) starts: its reads share `PASTE_LIMIT`.
+    fn start_paste(&self) {
+        if let Some(c) = self.c() {
+            *lock(&c.paste_until) = Some(Instant::now() + PASTE_LIMIT);
+        }
     }
     fn offered(&self, primary: bool) -> Vec<String> {
         let Some(c) = self.c() else { return vec![] };
@@ -369,6 +463,7 @@ impl Wayland {
     }
     /// What another program has selected.
     pub fn read_primary(&self) -> Option<String> {
+        self.start_paste();
         self.text_of(true)
     }
     /// The window's selected text, now that another program asked for it.
@@ -378,17 +473,19 @@ impl Wayland {
         if fds.is_empty() {
             return;
         }
-        let b = text.unwrap_or_default().into_bytes();
-        std::thread::spawn(move || {
-            for fd in fds {
-                let _ = std::fs::File::from(fd).write_all(&b);
-            }
-        });
+        // Each reader on its own: one that does not read does not hold up the others.
+        let b = Arc::new(text.unwrap_or_default().into_bytes());
+        for fd in fds {
+            let b = b.clone();
+            send(fd, &c.writes, move || Some(Bytes::Made(b)));
+        }
     }
 }
 
 impl clip::Source for Wayland {
     fn text(&mut self) -> Option<String> {
+        // A paste starts here.
+        self.start_paste();
         if let Some(o) = self.own() {
             return o.has_text().then(|| o.text.clone());
         }
