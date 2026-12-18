@@ -4,7 +4,8 @@
 set -euo pipefail
 V=${1:?version}; D=${2:?dist dir}
 tam() { [ -f "$D/$1" ] && du -h "$D/$1" | cut -f1 || echo "?"; }
-DV=${V/-/\~}
+# File names as published: GitHub turns the Debian `~` into `.`.
+DV=${V/-/.}
 PV=${V/-/}; PV=${PV//-/_}
 cat <<NOTES
 **RustyOffice $V** is a pre-release: RustyOffice is pre-alpha, so keep backups of anything important.
