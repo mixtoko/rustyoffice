@@ -196,6 +196,11 @@ impl Almacen {
     /// Cierre normal: no queda nada de esta sesión. Espera a que esté hecho.
     pub fn terminar(&mut self) {
         if !self.sesion && self.vivas.is_empty() {
+            // Deletions may still be queued (the last copy was just removed): they must reach the
+            // disk before the process ends, or a stale session file is left behind.
+            if self.obrero.is_some() {
+                self.esperar(Duration::from_secs(3));
+            }
             return;
         }
         // Done here and not in the worker, which may be stuck behind a slow disk: nothing of this
