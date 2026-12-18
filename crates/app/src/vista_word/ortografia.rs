@@ -32,6 +32,8 @@ pub struct Erratas {
     paginas: Vec<Option<(u64, Vec<Errata>)>>,
     /// Con qué versión del revisor se miró.
     version: u64,
+    /// Lo encontrado por párrafo, para las páginas que solo se han movido.
+    parrafos: Parrafos,
     /// Idioma elegido para todo el documento, en lugar del de cada texto.
     pub idioma: Option<String>,
     /// El revisor de la aplicación; sin él no se revisa.
@@ -60,6 +62,9 @@ enum Llegada {
 }
 
 pub type Compartido = Arc<Mutex<Revisor>>;
+
+/// Para medir: tiempo total mirando páginas (ns) y cuántas veces.
+pub static GASTO: [std::sync::atomic::AtomicU64; 2] = [std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0)];
 
 /// Diccionarios cargados, diccionario personal y palabras ignoradas: uno para toda la aplicación.
 pub struct Revisor {
@@ -187,14 +192,22 @@ impl Revisor {
         if !self.activa {
             return Veredicto::NoSe;
         }
-        let Some(clave) = self.clave(codigo) else { return Veredicto::NoSe };
-        if !self.dics.contains_key(&clave) {
-            self.pedir(&clave);
-        }
-        let bien = match self.dics.get_mut(&clave) {
-            Some(Estado::Listo(c)) => c.correcta(w),
-            Some(Estado::Falta) => return Veredicto::NoSe,
-            _ => return Veredicto::Espera,
+        // Lo normal, sin copiar cadenas: idioma ya visto y diccionario listo.
+        let bien = match self.alias.get(codigo) {
+            Some(None) => return Veredicto::NoSe,
+            Some(Some(clave)) => match self.dics.get_mut(clave.as_str()) {
+                Some(Estado::Listo(c)) => Some(c.correcta(w)),
+                Some(Estado::Falta) => return Veredicto::NoSe,
+                Some(Estado::Cargando) => return Veredicto::Espera,
+                None => None,
+            },
+            None => None,
+        };
+        let Some(bien) = bien else {
+            if let Some(clave) = self.clave(codigo).filter(|c| !self.dics.contains_key(c)) {
+                self.pedir(&clave);
+            }
+            return if self.alias.get(codigo).is_some_and(Option::is_none) { Veredicto::NoSe } else { Veredicto::Espera };
         };
         if bien || self.aceptada(w) {
             Veredicto::Bien
@@ -264,31 +277,66 @@ fn huella(g: &Pagina) -> u64 {
     })
 }
 
+/// Palabras desconocidas de un párrafo (o de su trozo en una página): desde, hasta e idioma.
+type DelParrafo = Arc<[(usize, usize, Arc<str>)]>;
+/// Lo encontrado en cada párrafo según su contenido: un párrafo que solo se ha movido
+/// (porque el de encima creció) no se vuelve a cortar en palabras.
+pub type Parrafos = HashMap<u64, DelParrafo, std::hash::BuildHasherDefault<::ortografia::Rapido>>;
+
 /// Busca las palabras desconocidas de una página. Devuelve también si está completa
 /// (falso si esperaba algún diccionario).
-pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>) -> (Vec<Errata>, bool) {
+pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: &mut Parrafos) -> (Vec<Errata>, bool) {
+    use std::hash::{Hash, Hasher};
     let mut v = vec![];
     let mut completa = true;
     // Textos seguidos de un mismo renglón o párrafo, con dónde empieza cada uno.
     let mut tira = String::new();
     let mut trozos: Vec<(usize, usize)> = vec![];
-    let mut nombres: HashMap<u16, Option<Arc<str>>> = HashMap::new();
+    // Código de cada idioma de la página, calculado una vez.
+    let mut nombres: HashMap<u16, Arc<str>> = HashMap::new();
+    if memo.len() > 50_000 {
+        memo.clear();
+    }
     let mut soltar = |tira: &mut String, trozos: &mut Vec<(usize, usize)>| {
-        for (a, b) in ::ortografia::palabras(tira) {
-            let donde = |x: usize| trozos.partition_point(|t| t.0 <= x).saturating_sub(1);
-            let (qa, qb) = (donde(a), donde(b - 1));
-            let n = g.textos[trozos[qa].1].sale.idioma;
-            if n == idioma::SIN_REVISION {
-                continue;
+        if tira.is_empty() {
+            trozos.clear();
+            return;
+        }
+        let idioma_de = |x: usize| g.textos[trozos[x].1].sale.idioma;
+        let mut h = ::ortografia::Rapido::default();
+        tira.hash(&mut h);
+        trozos.iter().enumerate().for_each(|(i, t)| (t.0, idioma_de(i)).hash(&mut h));
+        let clave = h.finish();
+        let donde = |x: usize| trozos.partition_point(|t| t.0 <= x).saturating_sub(1);
+        let halladas = match memo.get(&clave) {
+            Some(x) => x.clone(),
+            None => {
+                let mut w: Vec<(usize, usize, Arc<str>)> = vec![];
+                let mut entera = true;
+                for (a, b) in ::ortografia::palabras(tira) {
+                    let n = idioma_de(donde(a));
+                    if n == idioma::SIN_REVISION {
+                        continue;
+                    }
+                    let codigo = nombres.entry(n).or_insert_with(|| elegido.map(Arc::from).or(idioma::nombre(n)).unwrap_or_else(|| IDIOMA_DEFECTO.into()));
+                    match r.mirar(codigo, &tira[a..b]) {
+                        Veredicto::Mal => w.push((a, b, codigo.clone())),
+                        Veredicto::Espera => entera = false,
+                        _ => {}
+                    }
+                }
+                let w: DelParrafo = w.into();
+                // A medio cargar no se guarda.
+                if entera {
+                    memo.insert(clave, w.clone());
+                }
+                completa &= entera;
+                w
             }
-            let propio = nombres.entry(n).or_insert_with(|| idioma::nombre(n)).clone();
-            let codigo = elegido.map(str::to_string).or(propio.map(|s| s.to_string())).unwrap_or_else(|| IDIOMA_DEFECTO.into());
-            let w = &tira[a..b];
-            match r.mirar(&codigo, w) {
-                Veredicto::Mal => v.push(Errata { a: (trozos[qa].1, a - trozos[qa].0), b: (trozos[qb].1, b - trozos[qb].0), palabra: w.to_string(), idioma: codigo }),
-                Veredicto::Espera => completa = false,
-                _ => {}
-            }
+        };
+        for (a, b, codigo) in halladas.iter() {
+            let (qa, qb) = (donde(*a), donde(b - 1));
+            v.push(Errata { a: (trozos[qa].1, a - trozos[qa].0), b: (trozos[qb].1, b - trozos[qb].0), palabra: tira[*a..*b].to_string(), idioma: codigo.to_string() });
         }
         tira.clear();
         trozos.clear();
@@ -312,6 +360,13 @@ pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>) -> (Ve
 impl Erratas {
     /// Lo encontrado en una página, mirándola si hace falta.
     pub fn de_pagina(&mut self, i: usize, g: &Pagina) -> Option<&[Errata]> {
+        let t = Instant::now();
+        self.mirar_pagina(i, g)?;
+        GASTO[0].fetch_add(t.elapsed().as_nanos() as u64, std::sync::atomic::Ordering::Relaxed);
+        GASTO[1].fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.paginas[i].as_ref().map(|x| x.1.as_slice())
+    }
+    fn mirar_pagina(&mut self, i: usize, g: &Pagina) -> Option<()> {
         let rev = self.rev.clone()?;
         let mut r = rev.lock().ok()?;
         if !r.activa {
@@ -320,6 +375,7 @@ impl Erratas {
         r.recoger();
         if r.version != self.version {
             self.paginas.clear();
+            self.parrafos.clear();
             self.version = r.version;
         }
         if self.paginas.len() <= i {
@@ -327,17 +383,18 @@ impl Erratas {
         }
         let h = huella(g);
         if self.paginas[i].as_ref().is_none_or(|x| x.0 != h) {
-            let (v, completa) = revisar_pagina(g, &mut r, self.idioma.as_deref());
+            let (v, completa) = revisar_pagina(g, &mut r, self.idioma.as_deref(), &mut self.parrafos);
             // A medio cargar no se guarda: se mira otra vez al llegar el diccionario.
             self.paginas[i] = Some((if completa { h } else { h ^ 1 }, v));
         }
-        self.paginas[i].as_ref().map(|x| x.1.as_slice())
+        Some(())
     }
     fn completa(&self, i: usize, g: &Pagina) -> bool {
         self.paginas.get(i).and_then(|x| x.as_ref()).is_some_and(|x| x.0 == huella(g))
     }
     pub fn olvidar(&mut self) {
         self.paginas.clear();
+        self.parrafos.clear();
     }
 }
 
@@ -582,20 +639,20 @@ pub mod pruebas {
             ("xyzzy", Tras::Nada, idioma::SIN_REVISION),
             (" casas ONU 3er pepe@x.es", Tras::Parrafo, 0),
         ]);
-        let (v, completa) = revisar_pagina(&g, &mut r, None);
+        let (v, completa) = revisar_pagina(&g, &mut r, None, &mut Parrafos::default());
         assert!(completa);
         assert_eq!(palabras(&v), ["camion", "camionn"]);
         // La palabra partida en dos textos va del uno al otro.
         assert_eq!((v[1].a, v[1].b), ((1, 0), (2, 4)));
         assert_eq!(v[0].idioma, "es-ES");
         // Con un idioma elegido para todo, el inglés también se mira con él.
-        let (v, _) = revisar_pagina(&g, &mut r, Some("es-ES"));
+        let (v, _) = revisar_pagina(&g, &mut r, Some("es-ES"), &mut Parrafos::default());
         assert_eq!(palabras(&v), ["camion", "camionn", "this", "is", "wrongg"]);
         // Sin diccionario para el elegido, nada.
-        let (v, _) = revisar_pagina(&g, &mut r, Some("zz-ZZ"));
+        let (v, _) = revisar_pagina(&g, &mut r, Some("zz-ZZ"), &mut Parrafos::default());
         assert!(v.is_empty());
         r.activa = false;
-        assert!(revisar_pagina(&g, &mut r, None).0.is_empty());
+        assert!(revisar_pagina(&g, &mut r, None, &mut Parrafos::default()).0.is_empty());
     }
 
     #[test]
@@ -638,7 +695,10 @@ pub mod pruebas {
         r.lock().unwrap().con_diccionario("es-ES", Diccionario::de_archivos(a, d).unwrap());
         let carga = t.elapsed();
         let frase = "El corrector ortográfico revisa el texto mientras escribes y subraya las palabras que no conoce. ";
-        let trozos: Vec<(&str, Tras, u16)> = (0..40).map(|i| (frase, if i % 4 == 3 { Tras::Parrafo } else { Tras::Nada }, 0)).collect();
+        // Cada párrafo distinto: las mismas palabras en otro orden.
+        let p: Vec<&str> = frase.split(' ').collect();
+        let frases: Vec<String> = (0..40).map(|i| (0..p.len()).map(|k| p[(k * 7 + i) % p.len()]).collect::<Vec<_>>().join(" ") + " ").collect();
+        let trozos: Vec<(&str, Tras, u16)> = frases.iter().map(|f| (f.as_str(), Tras::Parrafo, 0)).collect();
         let g = pagina(&trozos);
         let mut e = Erratas { rev: Some(r.clone()), ..Default::default() };
         let t = Instant::now();
@@ -651,9 +711,15 @@ pub mod pruebas {
         let t = Instant::now();
         e.de_pagina(0, &g);
         let memoria = t.elapsed();
+        // La misma página movida: los párrafos ya están vistos.
+        let mut g2 = g.clone();
+        g2.textos.iter_mut().for_each(|t| t.y += 5.);
+        let t = Instant::now();
+        e.de_pagina(0, &g2);
+        let movida = t.elapsed();
         let t = Instant::now();
         let s = r.lock().unwrap().pedir_sugerencias("es-ES", "ortografico", 5).unwrap().recv().unwrap();
-        eprintln!("es_ES: carga {carga:?}; página de 640 palabras: {primera:?} la primera vez, {memoria:?} con lo ya visto, {repetida:?} sin cambios; sugerencias {:?} ({s:?})", t.elapsed());
+        eprintln!("es_ES: carga {carga:?}; página de 640 palabras: {primera:?} la primera vez, {memoria:?} con las palabras ya vistas, {movida:?} con los párrafos ya vistos, {repetida:?} sin cambios; sugerencias {:?} ({s:?})", t.elapsed());
         assert_eq!(s.first().map(String::as_str), Some("ortográfico"));
     }
 }

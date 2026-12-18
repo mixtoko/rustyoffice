@@ -195,14 +195,40 @@ fn limpiar(w: &str) -> String {
     w.chars().filter(|c| !matches!(c, '\u{ad}' | '\u{200d}' | '\u{2060}')).map(|c| if c == '\u{2011}' { '-' } else { c }).collect()
 }
 
+/// Mezcla rápida para claves cortas (la de FxHash): la memoria se consulta por cada
+/// palabra que se dibuja y SipHash costaría más que el resto.
+#[derive(Default, Clone, Copy)]
+pub struct Rapido(u64);
+impl std::hash::Hasher for Rapido {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, b: &[u8]) {
+        let mut c = b.chunks_exact(8);
+        for x in &mut c {
+            self.write_u64(u64::from_le_bytes(x.try_into().unwrap_or_default()));
+        }
+        for x in c.remainder() {
+            self.write_u64(*x as u64);
+        }
+    }
+    fn write_u64(&mut self, x: u64) {
+        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+    fn write_u8(&mut self, x: u8) {
+        self.write_u64(x as u64)
+    }
+}
+type Mezcla = std::hash::BuildHasherDefault<Rapido>;
+
 /// Diccionario con lo ya comprobado: cada palabra se mira una sola vez.
 pub struct Corrector {
     pub dic: std::sync::Arc<Diccionario>,
-    vistas: HashMap<Box<str>, bool>,
+    vistas: HashMap<Box<str>, bool, Mezcla>,
 }
 impl Corrector {
     pub fn nuevo(dic: std::sync::Arc<Diccionario>) -> Corrector {
-        Corrector { dic, vistas: HashMap::new() }
+        Corrector { dic, vistas: HashMap::default() }
     }
     pub fn correcta(&mut self, w: &str) -> bool {
         if let Some(b) = self.vistas.get(w) {
