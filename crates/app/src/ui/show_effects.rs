@@ -107,7 +107,7 @@ mod tests {
         assert!((points[0].0 - 10.).abs() < 1e-3 && (points[0].1 - 0.).abs() < 1e-3, "{points:?}");
         let t = emphasis(&o, Effect::MotionPath(500, 0), 1., (5., 5.), 100., 100.);
         assert!(matches!(t[0], Command::Rect { x, .. } if x == 50.));
-        let a = Animation { id: 1, effect: Effect::Pulse, output: false, start: Default::default(), phase: 1, ini_ms: 500, dur_ms: 500 };
+        let a = Animation { id: 1, effect: Effect::Pulse, output: false, start: Default::default(), phase: 1, ini_ms: 500, dur_ms: 500, para: None };
         let b = Animation { ini_ms: 0, dur_ms: 1, ..a };
         assert_eq!(len(&[a, b]), 1000);
         assert_eq!(progress(&a, 0.25, 1000), 0.);
