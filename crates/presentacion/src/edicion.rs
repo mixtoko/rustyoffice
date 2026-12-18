@@ -369,13 +369,17 @@ impl Editor {
     }
     /// Solo una forma, con lo que la rodea: para escribir sin recomponer la diapositiva.
     pub fn dibujar_forma(&mut self, i: usize, id: u32, f: &mut Fuentes) -> R<(Vec<Orden>, FormaVista)> {
+        self.dibujar_forma_y_textos(i, id, f).map(|(o, fv, _)| (o, fv))
+    }
+    /// Same, with the shape's texts as placed on the page (for spell checking).
+    pub fn dibujar_forma_y_textos(&mut self, i: usize, id: u32, f: &mut Fuentes) -> R<(Vec<Orden>, FormaVista, Vec<maquetacion::TextoPag>)> {
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.raiz.a_nodo();
         let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, i, true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.ordenes.get(fv.ordenes.0..fv.ordenes.1).map(|s| s.to_vec()).unwrap_or_default();
         fv.ordenes = (0, o.len());
-        Ok((o, fv))
+        Ok((o, fv, p.textos))
     }
     /// La página de una diapositiva tal como se presenta.
     pub fn pagina(&mut self, i: usize, f: &mut Fuentes) -> R<Pagina> {

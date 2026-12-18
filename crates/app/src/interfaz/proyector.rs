@@ -309,7 +309,7 @@ impl VistaLaminas {
         let (Some(e), Some(h)) = (&mut self.editor, &mut self.hoja) else { return };
         let ver = e.version(h.i);
         let Some(k) = h.formas.iter().position(|x| x.id == id) else { return };
-        let Ok((o, mut fv)) = e.dibujar_forma(h.i, id, f) else { return };
+        let Ok((o, mut fv, textos)) = e.dibujar_forma_y_textos(h.i, id, f) else { return };
         let (a, b) = h.formas[k].ordenes;
         let p = Arc::make_mut(&mut h.pagina);
         if b > p.ordenes.len() || a > b {
@@ -318,6 +318,7 @@ impl VistaLaminas {
         }
         let n = o.len();
         p.ordenes.splice(a..b, o);
+        ortografia::cambiar_textos(p, h.formas[k].texto.as_ref(), textos);
         let d = n as isize - (b - a) as isize;
         fv.ordenes = (a, a + n);
         h.formas[k] = fv;

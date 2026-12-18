@@ -1922,6 +1922,9 @@ impl App {
             return;
         }
         self.raton = (x, y);
+        if self.pregunta.is_none() && self.dialogo.is_none() && self.menu_palabra_campo(x, y) {
+            return;
+        }
         if self.pregunta.is_some() || self.dialogo.is_some() || !self.confirmar_celda(0, 0) {
             return;
         }
