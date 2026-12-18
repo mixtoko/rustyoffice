@@ -105,7 +105,7 @@ impl Marco {
                 std::thread::spawn(move || {
                     let d = rfd::FileDialog::new()
                         .set_title("Abrir")
-                        .add_filter("Documentos", &["xlsx", "xlsm", "xltx", "docx", "docm", "dotx", "pptx", "pptm", "ppsx", "csv", "tsv", "xls", "doc", "ods", "odt", "ppt", "odp", "rtf"])
+                        .add_filter("Documentos", &["xlsx", "xlsm", "xltx", "docx", "docm", "dotx", "pptx", "pptm", "ppsx", "csv", "tsv", "xls", "doc", "ods", "odt", "ppt", "odp", "rtf", "ott", "ots", "otp", "fodt", "fods", "fodp"])
                         .add_filter("Todos los archivos", &["*"])
                         .pick_files();
                     if let Some(v) = d {
