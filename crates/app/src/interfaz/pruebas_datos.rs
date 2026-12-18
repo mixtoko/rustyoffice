@@ -142,3 +142,37 @@ fn importar_csv_dudoso() {
     b.abrir("bien.csv", b"a;b\n1;2\n");
     assert!(b.app.datos.panel.is_none());
 }
+
+#[test]
+fn buscar_objetivo_y_estadisticas() {
+    let mut b = Banco::tabla();
+    b.a("C1");
+    b.teclear("=B2*2");
+    b.a("C1");
+    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Datos(Acc::Objetivo));
+    // The cursor was on the formula: the target value has the focus.
+    for c in "50".chars() {
+        b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.app.tecla(Tecla::Tab, Mods::default(), None);
+    for c in "b2".chars() {
+        b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.tecla(Tecla::Intro, false);
+    // Found but not applied yet.
+    assert_eq!(b.celda("B2"), "10");
+    let Some(Panel::Objetivo(_)) = &b.app.datos.panel else { panic!("no panel: {}", b.app.pestanas[b.app.actual].nota.clone().unwrap_or_default()) };
+    b.accion(Accion::Datos(Acc::Aceptar));
+    assert!(b.app.datos.panel.is_none());
+    assert_eq!((b.celda("B2"), b.celda("C1")), ("25".into(), "50".into()));
+    b.tecla(Tecla::Letra('z'), true);
+    assert_eq!(b.celda("B2"), "10");
+    // Statistics of the table around the cursor, on a new sheet.
+    b.a("B2");
+    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Datos(Acc::Estadisticas));
+    let v = b.libro_datos();
+    assert_eq!((v.idx, v.libro.hojas[v.idx].nombre.as_str()), (1, "Estadísticas"));
+    assert_eq!((b.celda("C1"), b.celda("A2"), b.celda("C2")), ("Ventas".into(), "Media".into(), "10,5".into()));
+}
