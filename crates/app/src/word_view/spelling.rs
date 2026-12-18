@@ -106,7 +106,7 @@ pub struct SpellService {
 /// Tests never touch the real configuration.
 fn personal_dict_path() -> Option<std::path::PathBuf> {
     #[cfg(test)]
-    let path = Some(testdir::shared().join("personal-dictionary.txt"));
+    let path = Some(testdir::shared().join("spelling/personal-dictionary.txt"));
     #[cfg(not(test))]
     let path = Personal::default_path();
     path
