@@ -584,3 +584,57 @@ fn imagenes_de_ida_y_vuelta() {
     let l2 = libro(&a_xlsx(&o2.bytes).unwrap().bytes);
     assert_eq!(imagenes(&l2), 2);
 }
+
+/// Contraseñas de hoja y de libro: la clave de ODS vuelve igual y la de Excel se reconoce.
+#[test]
+fn proteccion_con_contrasena() {
+    use ooxml::clave::{odf, ODF_LEGADO, ODF_SHA1, ODF_SHA256};
+    let sha = odf("abc");
+    // Sheet 1: what LibreOffice writes for a password typed in Calc; sheet 2: an Excel hash under SHA-1.
+    let cuerpo = format!(
+        "<table:table table:name=\"A\" table:protected=\"true\" table:protection-key=\"{sha}\" table:protection-key-digest-algorithm=\"{ODF_SHA256}\"><loext:table-protection loext:select-protected-cells=\"true\" loext:select-unprotected-cells=\"true\" loext:insert-rows=\"true\"/><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1\"/></table:table-row></table:table>\
+         <table:table table:name=\"B\" table:protected=\"true\" table:protection-key=\"4JNY3MAx69V+qfkjRipnoRWyILo=\" table:protection-key-digest-algorithm=\"{ODF_LEGADO}\" loext:protection-key-digest-algorithm-2=\"{ODF_SHA1}\"><table:table-row><table:table-cell/></table:table-row></table:table>"
+    );
+    let b = ods("", &cuerpo, "", "");
+    // The ODS helper builds office:spreadsheet bare: lock the structure by hand.
+    let mut q = Paquete::de_bytes(b).unwrap();
+    let c = String::from_utf8(q.parte("content.xml").unwrap().to_vec()).unwrap();
+    let c = c.replace("<office:spreadsheet>", &format!("<office:spreadsheet table:structure-protected=\"true\" table:protection-key=\"{sha}\" table:protection-key-digest-algorithm=\"{ODF_SHA256}\">"));
+    let c = c.replace(" office:version=\"1.3\">", " xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" office:version=\"1.3\">");
+    q.poner("content.xml", c.into_bytes());
+    let x = a_xlsx(&q.escribir().unwrap()).unwrap();
+    let l = libro(&x.bytes);
+    let (a, b) = (&l.hojas[0], &l.hojas[1]);
+    assert!(a.protegida && b.protegida && l.estructura);
+    assert_eq!((a.claves.abre("abc"), a.claves.abre("abd")), (Some(true), Some(false)));
+    // The Excel hash is recovered, so Excel can check it too.
+    assert_eq!((b.claves.legado, b.claves.abre("abc")), (Some(0xCC1A), Some(true)));
+    assert_eq!(l.claves_libro.abre("abc"), Some(true));
+    use hoja::proteccion::Permiso;
+    assert!(a.permisos.permite(Permiso::InsertarFilas) && !a.permisos.permite(Permiso::BorrarFilas) && a.permisos.permite(Permiso::SeleccionBloqueadas));
+    // And back: the same keys and permissions.
+    let o = de_xlsx(&x.bytes).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let c = String::from_utf8(Paquete::de_bytes(o.bytes).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(c.contains(&format!("table:protection-key=\"{sha}\" table:protection-key-digest-algorithm=\"{ODF_SHA256}\"")), "{c}");
+    assert!(c.contains("table:protection-key=\"4JNY3MAx69V+qfkjRipnoRWyILo=\""));
+    assert!(c.contains("<office:spreadsheet table:structure-protected=\"true\" table:protection-key="));
+    assert!(c.contains("loext:insert-rows=\"true\"") && !c.contains("loext:delete-rows"));
+    assert!(!c.contains("abc"));
+}
+
+/// Una hoja de Excel con la contraseña nueva (SHA-512) no puede llevarla a ODS: se avisa.
+#[test]
+fn proteccion_de_excel_a_ods() {
+    let mut q = hoja::nuevo::plantilla("H");
+    let s = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+    q.poner("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", "<sheetData/><sheetProtection password=\"CC1A\" sheet=\"1\" formatCells=\"0\"/>").into_bytes());
+    let o = de_xlsx(&q.escribir().unwrap()).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let c = String::from_utf8(Paquete::de_bytes(o.bytes).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(c.contains("table:protection-key=\"4JNY3MAx69V+qfkjRipnoRWyILo=\""), "{c}");
+    let s2 = s.replace("<sheetData/>", "<sheetData/><sheetProtection algorithmName=\"SHA-512\" hashValue=\"AA==\" saltValue=\"AA==\" spinCount=\"1\" sheet=\"1\"/>");
+    q.poner("xl/worksheets/sheet1.xml", s2.into_bytes());
+    let o = de_xlsx(&q.escribir().unwrap()).unwrap();
+    assert_eq!(o.avisos.len(), 1);
+}

@@ -174,9 +174,7 @@ impl Editor {
     }
     fn con_filtro(&mut self, l: &mut Libro, i: usize, f: impl FnOnce(Option<Filtro>) -> Result<Option<Filtro>, String>) -> Result<(), String> {
         let h = &l.hojas[i];
-        if h.protegida {
-            return Err("La hoja está protegida".into());
-        }
+        crate::proteccion::permitido(h, crate::proteccion::Permiso::Filtro)?;
         let viejo = h.filtro.clone();
         let mut nuevo = f(viejo.clone())?;
         if let Some(g) = &mut nuevo {

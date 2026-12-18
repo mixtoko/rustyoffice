@@ -102,6 +102,8 @@ struct Ods {
     validaciones: HashMap<String, Nodo>,
     bases: Vec<Nodo>,
     no_es_hoja: bool,
+    /// `workbookProtection`, when the structure is protected.
+    estructura: Option<String>,
 
     hojas: Vec<Hoja>,
     sst: Sst,
@@ -211,6 +213,9 @@ struct Hoja {
     maestra: Option<String>,
     zonas: Vec<String>,
     protegida: bool,
+    /// XLSX attributes for the password hashes, and `loext:table-protection`.
+    claves: String,
+    permisos: Option<Nodo>,
     cols: Vec<Col>,
     datos: String,
     usada: Option<(u32, u32)>,
@@ -741,6 +746,11 @@ impl Ods {
     }
 
     fn libro<R: Read>(&mut self, l: &mut Lector<R>) -> Result<(), Error> {
+        if l.atr("table:structure-protected").as_deref() == Some("true") {
+            let k = |n: &str| l.atr(n).map(|x| x.into_owned());
+            let c = super::proteccion::claves_xlsx(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), true);
+            self.estructura = Some(format!("<workbookProtection{c} lockStructure=\"1\"/>"));
+        }
         // El estilo 0 de Excel es el «Default» de Calc.
         if self.x.xfs.is_empty() {
             self.xf("Default");
@@ -1062,6 +1072,10 @@ impl Ods {
             k += 1;
         }
         h.protegida = l.atr("table:protected").as_deref() == Some("true");
+        if h.protegida {
+            let k = |n: &str| l.atr(n).map(|x| x.into_owned());
+            h.claves = super::proteccion::claves_xlsx(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), false);
+        }
         if let Some(z) = l.atr("table:print-ranges") {
             h.zonas = z.split_whitespace().map(String::from).collect();
         }
@@ -1102,6 +1116,7 @@ impl Ods {
                         self.nombres(&t, Some(indice));
                     }
                     b"conditional-formats" => h.condicional = Some(l.nodo()?),
+                    b"table-protection" => h.permisos = Some(l.nodo()?),
                     _ => saltar(l)?,
                 },
                 Ev::Cierra => match pila.pop() {
@@ -1873,8 +1888,10 @@ impl Ods {
         let _ = n;
         tipos.push_str("</Types>");
         let libro = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><workbookPr{}/><bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{activa}\"/></bookViews><sheets>{hojas_xml}</sheets>{}<calcPr calcId=\"191029\"/></workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{activa}\"/></bookViews><sheets>{hojas_xml}</sheets>{}<calcPr calcId=\"191029\"/></workbook>",
+            super::proteccion::NS_XLSX,
             if self.nulo_1904 { " date1904=\"1\"" } else { "" },
+            self.estructura.as_deref().unwrap_or(""),
             if nombres_xml.is_empty() { String::new() } else { format!("<definedNames>{nombres_xml}</definedNames>") }
         );
         poner(&mut z, "[Content_Types].xml", tipos.as_bytes(), true)?;
@@ -1898,7 +1915,9 @@ impl Ods {
 
     fn cabeza_hoja(&self, h: &Hoja, activa: bool) -> String {
         let mut o = String::with_capacity(1024);
-        o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
+        o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"");
+        o.push_str(super::proteccion::NS_XLSX);
+        o.push('>');
         let pagina = self.pagina(h);
         let ajustar = pagina.as_ref().is_some_and(|p| p.ajustar.is_some());
         if h.color.is_some() || ajustar || h.filtradas {
@@ -2010,7 +2029,7 @@ impl Ods {
     fn cola_hoja(&mut self, h: &Hoja, rels: &mut String, nrel: &mut usize) -> String {
         let mut o = String::new();
         if h.protegida {
-            o.push_str("<sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\"/>");
+            o.push_str(&super::proteccion::hoja_xlsx(&h.claves, h.permisos.as_ref()));
         }
         if let Some((f0, c0, f1, c1, crit)) = &h.filtro {
             o.push_str("<autoFilter ref=\"");

@@ -1,5 +1,7 @@
 //! Modelo compacto de un libro de Excel, solo lectura.
 pub mod analizar;
+pub use ooxml::clave;
+pub mod proteccion;
 pub mod catalogo;
 pub mod condicional;
 pub mod reglas;
@@ -306,6 +308,9 @@ pub struct Hoja {
     /// Filas y columnas con algo que enseñar.
     pub usadas: (u32, u32),
     pub protegida: bool,
+    /// What the protection still allows, and its password hashes.
+    pub permisos: proteccion::Permisos,
+    pub claves: clave::Claves,
     pub impresion: Impresion,
     /// No se pudo leer entera: no se deja editar.
     pub incompleta: bool,
@@ -353,6 +358,8 @@ impl Default for Hoja {
             altos_previos: Default::default(),
             usadas: (0, 0),
             protegida: false,
+            permisos: Default::default(),
+            claves: Default::default(),
             impresion: Impresion::default(),
             incompleta: false,
             dinamicas: vec![],
@@ -534,6 +541,9 @@ pub struct Libro {
     pub f1904: bool,
     /// Viene de un CSV: todo es texto tal cual.
     pub csv: bool,
+    /// The structure is locked: no sheet can be added, removed, renamed, moved or hidden.
+    pub estructura: bool,
+    pub claves_libro: clave::Claves,
     pub avisos: Vec<String>,
 }
 

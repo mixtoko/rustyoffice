@@ -56,6 +56,8 @@ struct Xf {
 
 #[derive(Default)]
 struct Xlsx {
+    /// Attributes of `office:spreadsheet` when the structure is protected.
+    estructura: Option<String>,
     tema: Tema,
     paleta: Vec<Color>,
     f1904: bool,
@@ -297,6 +299,13 @@ impl Xlsx {
         self.tema = q.tema(&rels);
         self.paleta = PALETA.to_vec();
         self.f1904 = w.hijo("workbookPr").is_some_and(|p| matches!(p.atr("date1904"), Some("1" | "true")));
+        if let Some(p) = w.hijo("workbookProtection").filter(|p| matches!(p.atr("lockStructure"), Some("1" | "true"))) {
+            let (k, perdida) = super::proteccion::claves_odf(p, true);
+            if perdida {
+                self.aviso("Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.");
+            }
+            self.estructura = Some(format!(" table:structure-protected=\"true\"{k}"));
+        }
         if let Some(r) = rels.values().find(|r| r.tipo == "styles") {
             if let Ok(n) = q.xml(&r.destino) {
                 self.estilos(&n);
@@ -860,8 +869,14 @@ impl Xlsx {
         self.vista(nombre, vista);
         let mut t = String::with_capacity(b.len() / 2);
         t.push_str(&format!("<table:table table:name=\"{}\" table:style-name=\"{ta}\"", escapado(nombre)));
-        if w.hijo("sheetProtection").is_some_and(|p| matches!(p.atr("sheet"), Some("1" | "true"))) {
+        let proteccion = w.hijo("sheetProtection").filter(|p| matches!(p.atr("sheet"), Some("1" | "true")));
+        if let Some(p) = proteccion {
             t.push_str(" table:protected=\"true\"");
+            let (k, perdida) = super::proteccion::claves_odf(p, false);
+            t.push_str(&k);
+            if perdida {
+                self.aviso("Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.");
+            }
         }
         if let Some(z) = zona {
             let v: Vec<String> = z.split(',').filter_map(rango).map(|r| dir_rango(nombre, &r)).collect();
@@ -870,6 +885,9 @@ impl Xlsx {
             }
         }
         t.push('>');
+        if let Some(p) = proteccion {
+            t.push_str(&super::proteccion::permisos_odf(p));
+        }
         // Imágenes.
         let formato = w.hijo("sheetFormatPr");
         let alto_def = formato.and_then(|f| f.num::<f64>("defaultRowHeight")).filter(|h| *h > 0. && *h < 410.).unwrap_or(15.);
@@ -1902,7 +1920,9 @@ impl Xlsx {
         contenido.push_str(&format!("<office:document-content {NS} office:version=\"1.3\"><office:scripts/><office:font-face-decls>{decl}</office:font-face-decls><office:automatic-styles>"));
         contenido.push_str(&self.auto);
         contenido.push_str(&celdas);
-        contenido.push_str("</office:automatic-styles><office:body><office:spreadsheet>");
+        contenido.push_str("</office:automatic-styles><office:body><office:spreadsheet");
+        contenido.push_str(self.estructura.as_deref().unwrap_or(""));
+        contenido.push('>');
         if self.f1904 {
             contenido.push_str("<table:calculation-settings><table:null-date table:date-value=\"1904-01-01\"/></table:calculation-settings>");
         }

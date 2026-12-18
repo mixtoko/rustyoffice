@@ -579,8 +579,19 @@ impl Editor {
         if n == 0 || k > 100_000 {
             return Err("Son demasiadas de una vez".into());
         }
-        if h.protegida {
-            return Err("La hoja está protegida".into());
+        use crate::proteccion::Permiso::*;
+        crate::proteccion::permitido(&h, match (filas, n > 0) {
+            (true, true) => InsertarFilas,
+            (true, false) => BorrarFilas,
+            (false, true) => InsertarColumnas,
+            (false, false) => BorrarColumnas,
+        })?;
+        if h.protegida && n < 0 {
+            // Deleting may not take locked cells with something in them.
+            let r = if filas { Rango { f0: en, c0: 0, f1: en + k - 1, c1: MAX_COLS - 1 } } else { Rango { f0: 0, c0: en, f1: MAX_FILAS - 1, c1: en + k - 1 } };
+            if h.en_rango(r).any(|(_, c)| (c.tipo != crate::Tipo::Vacia || c.formula) && !l.estilos.estilo(c.estilo).libre) {
+                return Err("La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría".into());
+            }
         }
         let (usado, max) = if filas { (h.usadas.0, MAX_FILAS) } else { (h.usadas.1, MAX_COLS) };
         if n > 0 && usado.max(en) as u64 + k as u64 > max as u64 {
@@ -658,9 +669,7 @@ impl Editor {
         }
         let (Some(&primera), k) = (pos.first(), pos.len() as u64) else { return Ok(()) };
         let h = l.hojas[i].clone();
-        if h.protegida {
-            return Err("La hoja está protegida".into());
-        }
+        crate::proteccion::permitido(&h, crate::proteccion::Permiso::InsertarFilas)?;
         if k > 100_000 || h.usadas.0.max(primera) as u64 + k > MAX_FILAS as u64 {
             return Err("No cabe en la hoja".into());
         }
@@ -719,6 +728,7 @@ impl Editor {
         if l.hojas[i].nombre == n {
             return Ok(());
         }
+        self.estructura_libre(l)?;
         self.nombre_valido(l, Some(i), n)?;
         self.entero(l, (i, Rango::una(0, 0)), |s, l| {
             s.operar(l, i, &Op::Renombrar(n.into()))?;
@@ -749,6 +759,7 @@ impl Editor {
         if self.es_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
         }
+        self.estructura_libre(l)?;
         let nombre = (1..).map(|i| format!("Hoja{i}")).find(|n| self.nombre_valido(l, None, n).is_ok()).unwrap_or_default();
         self.entero(l, (tras, Rango::una(0, 0)), |s, l| {
             s.volcar(l)?;
@@ -814,6 +825,7 @@ impl Editor {
         .map_err(err)
     }
     pub fn quitar_hoja(&mut self, l: &mut Libro, i: usize) -> R<()> {
+        self.estructura_libre(l)?;
         if l.hojas.iter().enumerate().filter(|(j, h)| *j != i && !h.oculta).count() == 0 {
             return Err("El libro necesita al menos una hoja a la vista".into());
         }

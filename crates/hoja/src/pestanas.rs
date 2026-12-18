@@ -8,7 +8,7 @@ use ooxml::arbol::{Arbol, Elem, Hijo};
 use ooxml::partes::{anadir_parte, editar};
 use std::sync::Arc;
 
-const LIBRO: &[&str] = &[
+pub(crate) const LIBRO: &[&str] = &[
     "fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups", "externalReferences", "definedNames", "calcPr",
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
@@ -17,7 +17,7 @@ const NO_SE_COPIA: &[&str] = &["drawing", "legacyDrawing", "legacyDrawingHF", "p
 const AREA: &str = "_xlnm.Print_Area";
 
 impl Editor {
-    fn libro_xml<T>(&mut self, f: impl FnOnce(&mut Arbol) -> T) -> R<T> {
+    pub(crate) fn libro_xml<T>(&mut self, f: impl FnOnce(&mut Arbol) -> T) -> R<T> {
         let p = self.parte_libro.clone();
         editar(&mut self.paquete, &p, |a| Ok(f(a))).map_err(err)
     }
@@ -45,6 +45,7 @@ impl Editor {
         if self.es_csv() {
             return Err("Un CSV solo tiene una hoja".into());
         }
+        self.estructura_libre(l)?;
         let h = l.hojas.get(i).ok_or("No existe esa hoja")?;
         if h.oculta == ocultar {
             return Ok(());
@@ -93,6 +94,7 @@ impl Editor {
         if i == a {
             return Ok(());
         }
+        self.estructura_libre(l)?;
         if l.hojas.iter().any(|h| !h.dinamicas.is_empty()) {
             return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
         }
@@ -122,6 +124,7 @@ impl Editor {
         if self.es_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
         }
+        self.estructura_libre(l)?;
         if l.hojas.iter().any(|h| !h.dinamicas.is_empty()) {
             return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
         }
@@ -235,6 +238,7 @@ impl Editor {
         if self.es_csv() {
             return Err("Un CSV no guarda colores".into());
         }
+        self.estructura_libre(l)?;
         if l.hojas.get(i).ok_or("No existe esa hoja")?.color_pestana == color {
             return Ok(());
         }
@@ -275,43 +279,16 @@ impl Editor {
 
     /// Protege la hoja sin contraseña, o la desprotege si no la tiene.
     pub fn proteger(&mut self, l: &mut Libro, i: usize, si: bool) -> R<()> {
-        if self.es_csv() {
-            return Err("Un CSV no se puede proteger".into());
-        }
         if l.hojas.get(i).ok_or("No existe esa hoja")?.protegida == si {
             return Ok(());
         }
-        self.entero(l, (i, Rango::una(0, 0)), |s, l| {
-            s.volcar(l)?;
-            let parte = s.partes[i].clone();
-            let x = crate::trozos::texto(&s.paquete.parte(&parte).map_err(err)?).map_err(err)?;
-            let (n, ()) = alrededor(
-                &x,
-                |a, pre| {
-                    let clave = a.raiz.hijo("sheetProtection").is_some_and(|p| ["password", "hashValue", "algorithmName"].iter().any(|k| p.atr(k).is_some()));
-                    if clave {
-                        return Err(ooxml::Error::Danado("Esta hoja tiene contraseña: quítala en Excel o Calc".into()));
-                    }
-                    a.raiz.quitar("sheetProtection");
-                    if si {
-                        let mut p = a.nuevo(&format!("{pre}sheetProtection"));
-                        for k in ["sheet", "objects", "scenarios"] {
-                            p.poner_atr(k, "1");
-                        }
-                        insertar(&mut a.raiz, p, ORDEN);
-                    }
-                    Ok(())
-                },
-                |f, _| Ok(f.to_string()),
-            )
-            .map_err(|e| match e {
-                ooxml::Error::Danado(m) => m,
-                e => err(e),
-            })?;
-            s.paquete.poner(&parte, n.into_bytes());
-            Arc::make_mut(&mut l.hojas[i]).protegida = si;
-            Ok(())
-        })
+        if si {
+            self.proteger_hoja(l, i, "", crate::proteccion::Permisos::default())
+        } else if l.hojas[i].claves.hay() {
+            Err("Esta hoja tiene contraseña".into())
+        } else {
+            self.desproteger_hoja(l, i, "")
+        }
     }
 
     /// Área de impresión de la hoja; `None` la quita.
@@ -449,6 +426,7 @@ mod pruebas {
         let mut e = Editor::de_paquete(q).unwrap();
         assert!(l.hojas[0].protegida);
         assert!(e.proteger(&mut l, 0, false).unwrap_err().contains("contraseña"));
+        e.desproteger_hoja(&mut l, 0, "abc").unwrap_err();
         assert!(l.hojas[0].protegida);
     }
 }
