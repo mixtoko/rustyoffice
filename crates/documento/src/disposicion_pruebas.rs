@@ -187,3 +187,34 @@ fn parrafo_con_interlineado_exacto_y_saltos() {
     e.parrafos_con(s, &FormatoP::Datos(d.clone())).unwrap();
     assert_eq!(e.parrafo(e.inicio().p).unwrap().prop.interlinea, Interlinea::Minimo(20.));
 }
+
+#[test]
+fn reiniciar_y_seguir_listas() {
+    let mut e = con(&format!("{}{}{}{}{}", p("a"), p("b"), p("medio"), p("c"), p("d")));
+    let todos = |e: &Editor| {
+        let mut v = vec![];
+        let mut q = Some(e.inicio().p);
+        while let Some(x) = q {
+            v.push(x);
+            q = e.vecino(x, 1);
+        }
+        v
+    };
+    let ps = todos(&e);
+    assert_eq!(ps.len(), 5);
+    let s = |p: u32| (Sitio { p, i: 0 }, Sitio { p, i: 0 });
+    e.parrafos_con((s(ps[0]).0, s(ps[1]).1), &FormatoP::Lista(Some(true))).unwrap();
+    e.parrafos_con((s(ps[3]).0, s(ps[4]).1), &FormatoP::Lista(Some(true))).unwrap();
+    let marcas = |e: &Editor| todos(e).iter().map(|p| e.parrafo(*p).and_then(|x| x.marca.as_ref().map(|m| m.texto.clone())).unwrap_or_default()).collect::<Vec<_>>();
+    assert_eq!(marcas(&e), ["1.", "2.", "", "1.", "2."]);
+    e.reiniciar_lista(s(ps[3]), None).unwrap();
+    assert_eq!(marcas(&e), ["1.", "2.", "", "3.", "4."]);
+    e.reiniciar_lista(s(ps[4]), Some(7)).unwrap();
+    assert_eq!(marcas(&e), ["1.", "2.", "", "3.", "7."]);
+    assert!(e.reiniciar_lista(s(ps[2]), Some(1)).is_err());
+    assert!(e.reiniciar_lista(s(ps[0]), None).is_err());
+    // It stays so after saving and opening again.
+    let b = e.bytes().unwrap();
+    let f = Editor::nuevo(b).unwrap();
+    assert_eq!(marcas(&f), ["1.", "2.", "", "3.", "7."]);
+}

@@ -256,6 +256,64 @@ impl Editor {
         })
     }
 
+    /// Restarts the list of the paragraph at the cursor at `inicio`, or with `None` makes it
+    /// go on from the previous list of the same kind. The paragraphs below in the same list
+    /// follow it, as in Word.
+    pub fn reiniciar_lista(&mut self, sel: Seleccion, inicio: Option<u32>) -> R<Seleccion> {
+        let p = sel.1.p;
+        let Some((num, nivel)) = self.parrafo(p).and_then(|x| x.prop.num).filter(|n| n.0 > 0) else {
+            return Err("el párrafo no está en una lista".into());
+        };
+        let vacia = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"{W}\"/>");
+        let (parte, mut a) = self.leer_parte("numbering", "numbering", &vacia)?;
+        let abs_de = |a: &Arbol, n: i64| {
+            let n = n.to_string();
+            a.raiz.elems().find(|x| x.es("num") && x.atr("numId").as_deref() == Some(n.as_str())).and_then(|x| x.hijo("abstractNumId")?.atr("val"))
+        };
+        let abs = abs_de(&a, num).ok_or("la lista no está en el documento")?;
+        let k = *self.orden.get(&p).ok_or("el párrafo no está en el documento")?;
+        let nuevo = match inicio {
+            Some(v) => {
+                let v = v.min(99_999);
+                let n = a.raiz.elems().filter(|x| x.es("num")).filter_map(|x| x.atr("numId")?.parse::<i64>().ok()).max().unwrap_or(0) + 1;
+                let x = a.de_texto(&format!("<w:num xmlns:w=\"{W}\" w:numId=\"{n}\"><w:abstractNumId w:val=\"{abs}\"/><w:lvlOverride w:ilvl=\"{nivel}\"><w:startOverride w:val=\"{v}\"/></w:lvlOverride></w:num>"));
+                insertar(&mut a.raiz, x, &["numPicBullet", "abstractNum", "num", "numIdMacAtCleanup"]);
+                n
+            }
+            None => self.ids[..k]
+                .iter()
+                .rev()
+                .filter_map(|q| self.parrafo(*q)?.prop.num)
+                .map(|n| n.0)
+                .find(|n| *n != num && *n > 0 && abs_de(&a, *n) == Some(abs.clone()))
+                .ok_or("no hay una lista anterior que seguir")?,
+        };
+        let siguen: Vec<u32> = self.ids[k..].iter().copied().filter(|q| self.parrafo(*q).and_then(|x| x.prop.num).is_some_and(|n| n.0 == num)).collect();
+        self.paso(sel, false, |e| {
+            if inicio.is_some() {
+                e.q.poner(&parte, a.escribir());
+            }
+            for q in siguen {
+                let l = e.parrafo(q).and_then(|x| x.prop.num).map_or(0, |n| n.1);
+                let (pp, i, mut x) = e.donde(q)?;
+                if x.hijo("pPr").is_none() {
+                    let k = e.e("pPr", &[]);
+                    x.hijos.insert(0, Hijo::E(k));
+                }
+                let mut k = e.e("numPr", &[]);
+                let il = e.e("ilvl", &[("val", &l.to_string())]);
+                let m = e.e("numId", &[("val", &nuevo.to_string())]);
+                k.hijos = vec![Hijo::E(il), Hijo::E(m)];
+                let Some(pr) = x.hijo_mut("pPr") else { continue };
+                pr.quitar("numPr");
+                insertar(pr, k, ORDEN_P);
+                e.poner_parrafo(pp, i, x);
+            }
+            e.pend.todo = true;
+            Ok(sel)
+        })
+    }
+
     /// The watermark of the whole document: in every header, like Word; `None` takes it away.
     pub fn marca_agua(&mut self, sel: Seleccion, m: Option<&MarcaAgua>) -> R<Seleccion> {
         if let Some(m) = m {

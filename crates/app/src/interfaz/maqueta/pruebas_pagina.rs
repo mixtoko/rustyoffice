@@ -120,3 +120,33 @@ fn tabulaciones_con_relleno_desde_el_dialogo() {
     aceptar(&mut b);
     assert!(tabs(&mut b).is_empty());
 }
+
+#[test]
+fn reiniciar_la_numeracion_desde_el_menu() {
+    let mut b = banco();
+    assert!(!b.app.contexto_folio().iter().any(|o| o.orden == Some(Accion::Maq(Am::ReiniciarLista))));
+    b.app.editar_word(|e, s| e.parrafos_con(s, &documento::edicion::FormatoP::Lista(Some(true))));
+    b.app.tecla(Tecla::Intro, Mods::default(), None);
+    for c in "dos".chars() {
+        b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.pintar();
+    let marca = |b: &mut Banco| {
+        let v = vw(b);
+        let s = v.seleccion_actual().unwrap();
+        v.editor().unwrap().parrafo(s.1.p).unwrap().marca.as_ref().map(|m| m.texto.clone()).unwrap_or_default()
+    };
+    assert_eq!(marca(&mut b), "2.");
+    assert!(b.app.contexto_folio().iter().any(|o| o.orden == Some(Accion::Maq(Am::ReiniciarLista))));
+    b.app.orden_maq(Am::ReiniciarLista);
+    assert_eq!(marca(&mut b), "1.");
+    b.app.orden_maq(Am::EmpezarLista);
+    poner(&mut b, 0, "x");
+    b.app.orden_maq(Am::Aceptar);
+    assert!(b.app.maq.dialogo.as_ref().is_some_and(|d| d.error.is_some()));
+    poner(&mut b, 0, "4");
+    aceptar(&mut b);
+    assert_eq!(marca(&mut b), "4.");
+    b.app.orden_maq(Am::SeguirLista);
+    assert_eq!(marca(&mut b), "2.");
+}
