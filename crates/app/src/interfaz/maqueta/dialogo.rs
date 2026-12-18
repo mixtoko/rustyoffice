@@ -106,7 +106,7 @@ impl Dialogo {
 }
 
 impl App {
-    pub(super) fn abrir_dialogo(&mut self, d: Dialogo) {
+    pub(super) fn abrir_dlg_maq(&mut self, d: Dialogo) {
         self.menu = None;
         self.maq.dialogo = Some(d);
     }
@@ -124,11 +124,11 @@ impl App {
                 d.cambiar(i as usize, k);
             }
             Am::Cancelar => self.maq.dialogo = None,
-            Am::Aceptar => self.aceptar_dialogo(),
+            Am::Aceptar => self.aceptar_dlg_maq(),
             _ => {}
         }
     }
-    pub(in crate::interfaz) fn tecla_dialogo(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+    pub(in crate::interfaz) fn tecla_dlg_maq(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
         let d = self.maq.dialogo.as_mut()?;
         let n = d.campos.len().max(1);
         match k {
@@ -138,7 +138,7 @@ impl App {
                     c.insertar("\n");
                 }
             }
-            Tecla::Intro => self.aceptar_dialogo(),
+            Tecla::Intro => self.aceptar_dlg_maq(),
             Tecla::Tab => {
                 d.foco = (d.foco + if m.mayus { n - 1 } else { 1 }) % n;
                 if let Some((_, Valor::Texto(c) | Valor::Lineas(c))) = d.campos.get_mut(d.foco) {
@@ -160,7 +160,7 @@ impl App {
         }
         None
     }
-    pub(in crate::interfaz) fn pintar_dialogo(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
+    pub(in crate::interfaz) fn pintar_dlg_maq(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(d) = self.maq.dialogo.take() else { return };
         let alto_campos: f32 = d.campos.iter().map(|c| if matches!(c.1, Valor::Lineas(_)) { FILA_D * 3. } else { FILA_D }).sum();
         let alto = 52. + alto_campos + if d.error.is_some() { 24. } else { 0. } + 46.;
@@ -231,7 +231,7 @@ impl App {
         self.maq.dialogo = Some(d);
     }
     /// Does what the dialog is for; if something is wrong it stays open with the reason.
-    fn aceptar_dialogo(&mut self) {
+    fn aceptar_dlg_maq(&mut self) {
         let Some(d) = self.maq.dialogo.take() else { return };
         if d.pestana != self.pestana_maq() {
             return;

@@ -47,6 +47,8 @@ struct Esc<'a> {
     sig_cambio: u32,
     medios: HashMap<usize, String>,
     sig_marco: u32,
+    /// MathML of each formula object, in order.
+    formulas: Vec<Vec<u8>>,
     sig_tabla: u32,
     sig_seccion: u32,
     sig_coment: u32,
@@ -77,6 +79,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
         sig_cambio: 1,
         medios: HashMap::new(),
         sig_marco: 1,
+        formulas: vec![],
         sig_tabla: 1,
         sig_seccion: 1,
         sig_coment: 1,
@@ -159,6 +162,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(manifiesto, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{tipo}\"/>", esc(ruta));
         partes.push((ruta.clone(), d.medios[*i].1.clone()));
     }
+    super::formulas::partes(std::mem::take(&mut e.formulas), &mut manifiesto, &mut partes);
     manifiesto.push_str("</manifest:manifest>");
     partes.push(("content.xml".into(), contenido.into_bytes()));
     partes.push(("styles.xml".into(), estilos.into_bytes()));
@@ -854,6 +858,12 @@ impl Esc<'_> {
                     esp = false;
                 }
                 Ins::Imagen(im) => self.imagen(im, o),
+                Ins::Formula(f) => {
+                    let st = self.autos_c.poner("graphic", "fr", None, "", super::formulas::ESTILO);
+                    let (m, x) = super::formulas::a_odf(f, self.formulas.len() + 1, &st);
+                    self.formulas.push(x);
+                    o.push_str(&m);
+                }
                 Ins::Cuadro(c) => self.cuadro(c, o),
                 Ins::ComentIni(k) => {
                     let Some(c) = self.d.comentarios.get(*k) else { continue };

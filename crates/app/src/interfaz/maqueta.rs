@@ -123,7 +123,7 @@ impl App {
         if self.maq.estilos.is_some() && self.contenido[0] + self.contenido[2] + ANCHO_DESP < aw - 1. {
             self.pintar_estilos(o, self.caja_panel(true, ah), t);
         }
-        self.pintar_dialogo(o, aw, ah, t);
+        self.pintar_dlg_maq(o, aw, ah, t);
     }
     /// Header of a side panel, with its close button.
     fn cabecera_panel(&mut self, o: &mut Vec<Orden>, c: Caja, titulo: &str, cerrar: Am, t: &Tema) {
@@ -164,7 +164,7 @@ impl App {
     /// Keys for the panels, the dialog and the chosen object. `Some` if they were theirs.
     pub(super) fn tecla_maq(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
         if self.maq.dialogo.is_some() {
-            return Some(self.tecla_dialogo(k, m, texto));
+            return Some(self.tecla_dlg_maq(k, m, texto));
         }
         if !self.es_word_maq() {
             return None;

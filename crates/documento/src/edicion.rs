@@ -3,8 +3,15 @@ use crate::*;
 use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
 use ooxml::Paquete;
 use std::collections::{HashMap, HashSet};
+mod combinar;
 
 mod cambios;
+mod comentarios;
+mod enlaces;
+mod formulas;
+mod notas;
+mod parrafo;
+mod portapapeles;
 pub use cambios::ahora;
 mod esquema;
 mod estilos_doc;
@@ -15,6 +22,8 @@ pub use esquema::{Entrada, TipoEntrada};
 pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
 pub use objetos::{Envoltura, FormaNueva, InfoObjeto, TipoForma};
 pub use tablas_maq::{BordesCelda, PropCeldas};
+pub use enlaces::{destino_valido, nombre_marcador, CampoNuevo};
+pub use parrafo::DatosParrafo;
 
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
@@ -52,6 +61,8 @@ pub enum FormatoP {
     Lista(Option<bool>),
     Nivel(i32),
     Interlineado(f32),
+    /// Todo lo del diálogo de párrafo.
+    Datos(DatosParrafo),
 }
 
 /// Cambio de unos hijos por otros. Aplicarlo da el contrario.
@@ -91,6 +102,8 @@ pub struct Editor {
     grupos: HashMap<u32, u32>,
     /// Autor de los cambios registrados.
     pub autor: String,
+    /// Opciones de buscar y reemplazar.
+    pub busqueda: Busqueda,
     /// Siguiente identificador de cambio o comentario; 0 si aún no se ha buscado.
     sig_rev: u64,
     /// Prefijo de los elementos de Word.
@@ -119,6 +132,8 @@ pub struct Editor {
 #[derive(Default)]
 struct Pendiente {
     todo: bool,
+    /// Solo ha cambiado el texto o el estado de algún comentario.
+    comentarios: bool,
     parrafos: Vec<(Elem, Elem)>,
 }
 /// Qué parte del documento hay que volver a componer.
@@ -127,10 +142,16 @@ pub enum Cambio {
     Nada,
     /// Un solo párrafo del cuerpo: sección y bloque.
     Parrafo(usize, usize),
+    /// Solo los comentarios, que no mueven el texto.
+    Comentarios,
     Todo,
 }
 /// Lo que depende de lo que hay antes en el documento, o influye en lo de después.
 fn depende(e: &Elem) -> bool {
+    // Un campo de combinación enseña siempre lo mismo.
+    if e.es("fldSimple") && e.atr("instr").is_some_and(|i| crate::combinar::leer_campo(&i).is_some()) {
+        return e.elems().any(depende);
+    }
     matches!(
         e.local(),
         "fldChar" | "instrText" | "fldSimple" | "footnoteReference" | "endnoteReference" | "footnoteRef" | "endnoteRef" | "drawing" | "pict" | "object" | "sectPr" | "AlternateContent" | "sdt" | "oMath" | "oMathPara" | "commentRangeStart" | "commentRangeEnd"
@@ -590,6 +611,7 @@ impl Editor {
             otras: vec![],
             grupos: HashMap::new(),
             autor: autor_del_sistema(),
+            busqueda: Busqueda::default(),
             sig_rev: 0,
             pre,
             imagenes: Default::default(),
@@ -604,7 +626,7 @@ impl Editor {
             base: 0,
             guardado: 0,
             tocados: HashSet::new(),
-            pend: Pendiente { todo: true, parrafos: vec![] },
+            pend: Pendiente { todo: true, ..Default::default() },
             cambio: Cambio::Todo,
         };
         e.arbol.raiz.recorrer(&mut |x| e.enlazados |= x.es("sdtPr") && suelto(x));
@@ -616,6 +638,10 @@ impl Editor {
         Ok(e)
     }
     /// Qué ha cambiado desde la última llamada.
+    /// La próxima vez hay que componerlo todo: ha cambiado cómo se enseña.
+    pub fn forzar_todo(&mut self) {
+        self.cambio = Cambio::Todo;
+    }
     pub fn tomar_cambio(&mut self) -> Cambio {
         std::mem::replace(&mut self.cambio, Cambio::Nada)
     }
@@ -702,9 +728,20 @@ impl Editor {
         self.q.renovar();
         let p = std::mem::take(&mut self.pend);
         if !p.todo && p.parrafos.is_empty() {
+            if p.comentarios {
+                // El texto no se mueve: basta con leer otra vez los comentarios.
+                let x = self.partes_leidas();
+                self.doc.comentarios = Documento::comentarios_con(&mut self.q, &self.parte, &x);
+                #[cfg(debug_assertions)]
+                {
+                    let d = Documento::leer_con(&mut self.q, &self.parte, &self.arbol.raiz.a_nodo(), &mut self.imagenes, &x).map_err(err)?;
+                    assert!(d.comentarios == self.doc.comentarios, "comentarios distintos");
+                }
+                self.cambio = if matches!(self.cambio, Cambio::Nada | Cambio::Comentarios) { Cambio::Comentarios } else { Cambio::Todo };
+            }
             return Ok(());
         }
-        if let (false, [(a, n)]) = (p.todo, &p.parrafos[..]) {
+        if let (false, false, [(a, n)]) = (p.todo, p.comentarios, &p.parrafos[..]) {
             if let Some((s, b)) = self.releer_parrafo(a, n) {
                 // En las pruebas, el atajo tiene que dar lo mismo que leerlo todo.
                 #[cfg(debug_assertions)]
@@ -818,6 +855,7 @@ impl Editor {
     // ---------- Cambios que se pueden deshacer ----------
 
     fn aplicar(&mut self, s: Sust) -> Option<Sust> {
+        let comentario = self.parte_de_id(s.padre).is_some_and(|i| self.otras[i].nombre.contains("comments"));
         let p = self.elem_mut(s.padre)?;
         let n = s.nuevos.len();
         let nuevo = match &s.nuevos[..] {
@@ -826,6 +864,7 @@ impl Editor {
         };
         let viejos: Vec<Hijo> = p.hijos.splice(s.i..s.i + s.n, s.nuevos).collect();
         match (&viejos[..], nuevo) {
+            _ if comentario => self.pend.comentarios = true,
             ([Hijo::E(v)], Some(n)) if v.id == n.id => self.pend.parrafos.push((v.clone(), n)),
             _ => self.pend.todo = true,
         }
@@ -968,8 +1007,8 @@ impl Editor {
     /// Texto, tabuladores y saltos como hijos de una tirada.
     fn contenido(&mut self, s: &str) -> Vec<Hijo> {
         let mut v = vec![];
-        for t in s.split_inclusive(['\t', '\n', '\u{c}']) {
-            let x = t.trim_end_matches(['\t', '\n', '\u{c}']);
+        for t in s.split_inclusive(['\t', '\n', '\u{b}', '\u{c}']) {
+            let x = t.trim_end_matches(['\t', '\n', '\u{b}', '\u{c}']);
             if !x.is_empty() {
                 let mut e = self.e("t", &[]);
                 poner_t(&mut e, x);
@@ -979,6 +1018,7 @@ impl Editor {
                 Some('\t') => v.push(Hijo::E(self.e("tab", &[]))),
                 Some('\n') => v.push(Hijo::E(self.e("br", &[]))),
                 Some('\u{c}') => v.push(Hijo::E(self.e("br", &[("type", "page")]))),
+                Some('\u{b}') => v.push(Hijo::E(self.e("br", &[("type", "column")]))),
                 _ => {}
             }
         }
@@ -1014,7 +1054,7 @@ impl Editor {
         let en_borde = izq.is_some_and(|(a, x)| i == a + x.largo);
         // Al final de un enlace se escribe fuera de él.
         let sale = izq.is_some_and(|(_, x)| en_borde && x.id != 0 && en_enlace(p, x.id)) && !der.is_some_and(|(_, x)| x.id != 0 && en_enlace(p, x.id));
-        let especial = como.is_some() || s.contains(['\t', '\n', '\u{c}']);
+        let especial = como.is_some() || s.contains(['\t', '\n', '\u{b}', '\u{c}']);
         let destino = izq.filter(|(_, x)| texto(x) && !sale).or(der.filter(|(_, x)| texto(x) && (sale || izq.is_none_or(|y| y.1.id == 0)) && !(i == 0 && en_enlace(p, x.id))));
         // Tras un campo, siempre fuera; delante, en el texto anterior si lo hay.
         let tras = borde.as_ref().is_some_and(|b| matches!(b.1, Corte::Tras));
@@ -1240,6 +1280,9 @@ impl Editor {
     }
     /// Escribe texto en lugar de lo seleccionado. `\n` es un salto de línea dentro del párrafo.
     pub fn escribir(&mut self, sel: Seleccion, s: &str, formato: &[FormatoC]) -> R<Seleccion> {
+        if s.contains(['\u{c}', '\u{b}']) && !self.en_cuerpo(sel.1.p) {
+            return Err("los saltos de página y de columna van en el texto del documento".into());
+        }
         let teclea = sel.0 == sel.1 && formato.is_empty();
         self.paso(sel, teclea, |e| {
             let (a, b) = e.ordenada(sel);
@@ -1426,7 +1469,7 @@ impl Editor {
             let mut fin = sel;
             for p in solo.map_or_else(|| e.ids.clone(), |s| vec![s.p]) {
                 let t = e.logico(p);
-                let mut v = buscar_en(&t, de);
+                let mut v = buscar_con(&t, de, e.busqueda);
                 if let Some(s) = solo {
                     v.retain(|x| x.0 == s.i as usize);
                 }
@@ -1537,7 +1580,36 @@ impl Editor {
         Ok(())
     }
     /// Sección en la que está un párrafo.
+    /// Párrafo del cuerpo que decide la sección de otro: él mismo, la llamada de su nota
+    /// o el primero de la sección de su encabezado o pie.
+    pub(crate) fn del_cuerpo(&self, p: u32) -> u32 {
+        if self.en_cuerpo(p) {
+            return p;
+        }
+        if let Some(s) = self.referencia_de_nota(p) {
+            return s.p;
+        }
+        for s in &self.doc.secciones {
+            let mut esta = false;
+            for z in s.cabeceras.iter().chain(&s.pies).flatten() {
+                parrafos(z, &mut |x| esta |= x.id == p);
+            }
+            if esta {
+                let mut id = None;
+                parrafos(&s.bloques, &mut |x| {
+                    if id.is_none() && x.id != 0 && self.en_cuerpo(x.id) {
+                        id = Some(x.id)
+                    }
+                });
+                if let Some(i) = id {
+                    return i;
+                }
+            }
+        }
+        p
+    }
     pub fn seccion_de(&self, p: u32) -> usize {
+        let p = self.del_cuerpo(p);
         let Some(k) = self.arbol.raiz.camino(p).and_then(|c| Some((*c.first()?, *c.get(1)?))) else { return 0 };
         let Some(Hijo::E(b)) = self.arbol.raiz.hijos.get(k.0) else { return 0 };
         b.hijos[..k.1.min(b.hijos.len())].iter().filter(|h| matches!(h, Hijo::E(e) if e.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()))).count()
@@ -1621,6 +1693,7 @@ impl Editor {
         let parte = self.parte.clone();
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{tipo}+xml");
         let rel = ooxml::partes::anadir_parte(&mut self.q, &parte, &format!("{dir}/{nombre}{n}.xml"), x.into_bytes(), tipo, &mime).map_err(err)?;
+        self.cargar_parte(&format!("{dir}/{nombre}{n}.xml"));
         self.en_seccion(sel, |e, s| {
             let cual = format!("{tipo}Reference");
             s.hijos.retain(|h| !matches!(h, Hijo::E(x) if x.es(&cual) && matches!(x.atr("type").as_deref(), None | Some("default"))));
@@ -1632,7 +1705,7 @@ impl Editor {
     /// Cambia las propiedades de la sección del cursor.
     fn en_seccion(&mut self, sel: Seleccion, f: impl FnOnce(&mut Self, &mut Elem) -> R<()>) -> R<Seleccion> {
         self.paso(sel, false, |e| {
-            let c = e.arbol.raiz.camino(sel.1.p).ok_or("no se encuentra el párrafo")?;
+            let c = e.arbol.raiz.camino(e.del_cuerpo(sel.1.p)).ok_or("no se encuentra el párrafo")?;
             let cuerpo = e.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
             let (id, desde) = (cuerpo.id, c.get(1).copied().unwrap_or(0));
             // Manda la primera definición que haya desde ahí; la última es la del documento.
@@ -1724,6 +1797,7 @@ impl Editor {
                             insertar(q, k, ORDEN_P);
                         }
                     }
+                    FormatoP::Datos(d) => e.poner_datos(q, d),
                     FormatoP::Interlineado(m) => {
                         let mut k = q.hijo("spacing").cloned().unwrap_or_else(|| e.e("spacing", &[]));
                         q.quitar("spacing");
@@ -2187,7 +2261,21 @@ pub fn saltar(t: &str, i: usize, d: i32, palabra: bool) -> usize {
 }
 /// Apariciones de un texto sin distinguir mayúsculas, sin solaparse.
 pub fn buscar_en(t: &str, que: &str) -> Vec<(usize, usize)> {
-    let aguja: Vec<char> = que.chars().flat_map(char::to_lowercase).collect();
+    buscar_con(t, que, Busqueda::default())
+}
+/// Cómo se busca: distinguiendo mayúsculas, o solo palabras completas.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Busqueda {
+    pub mayusculas: bool,
+    pub palabra: bool,
+}
+/// Letra o cifra: lo que une una palabra.
+pub fn de_palabra(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+pub fn buscar_con(t: &str, que: &str, o: Busqueda) -> Vec<(usize, usize)> {
+    let baja = |c: char| -> Vec<char> { if o.mayusculas { vec![c] } else { c.to_lowercase().collect() } };
+    let aguja: Vec<char> = que.chars().flat_map(baja).collect();
     if aguja.is_empty() {
         return vec![];
     }
@@ -2195,12 +2283,14 @@ pub fn buscar_en(t: &str, que: &str) -> Vec<(usize, usize)> {
         .char_indices()
         .flat_map(|(i, c)| {
             let x = if c == '\u{a0}' { ' ' } else { c };
-            x.to_lowercase().map(move |m| (m, i, i + c.len_utf8()))
+            baja(x).into_iter().map(move |m| (m, i, i + c.len_utf8()))
         })
         .collect();
     let (mut r, mut i) = (vec![], 0);
+    let borde = |k: Option<&(char, usize, usize)>| k.is_none_or(|k| !de_palabra(k.0));
     while i + aguja.len() <= v.len() {
-        if aguja.iter().zip(&v[i..]).all(|(a, b)| *a == b.0) {
+        let suelta = !o.palabra || (borde(i.checked_sub(1).and_then(|k| v.get(k))) && borde(v.get(i + aguja.len())));
+        if suelta && aguja.iter().zip(&v[i..]).all(|(a, b)| *a == b.0) {
             r.push((v[i].1, v[i + aguja.len() - 1].2));
             i += aguja.len();
         } else {

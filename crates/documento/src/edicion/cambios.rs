@@ -313,6 +313,21 @@ impl Editor {
     // ---------- Aceptar y rechazar ----------
 
     /// Cambio en una posición, mirando antes a la izquierda.
+    /// Lo que se mete en medio de un texto borrado va detrás de él, o quedaría borrado también.
+    pub(super) fn fuera_de_borrado(&self, s: Sitio) -> Sitio {
+        let f = self.fuentes(s.p);
+        let mut i = s.i;
+        for (a, x) in tramos(&f) {
+            if x.borrado && a < i && i < a + x.largo {
+                i = a + x.largo;
+            }
+        }
+        Sitio { i, ..s }
+    }
+    /// Hay un cambio registrado en el cursor.
+    pub fn cambio_en(&self, s: Sitio) -> bool {
+        self.doc.hay_cambios && self.blanco_en(s).is_some()
+    }
     fn blanco_en(&self, s: Sitio) -> Option<Blanco> {
         let e = self.raiz(s.p).buscar(s.p)?;
         let f = self.fuentes(s.p);
@@ -464,6 +479,8 @@ impl Editor {
     pub fn decidir_todos(&mut self, sel: Seleccion, acepta: bool) -> R<Seleccion> {
         let ids = self.ids.clone();
         let r = self.paso(sel, false, |e| {
+            // Se lee todo otra vez, para saber que ya no queda ningún cambio.
+            e.pend.todo = true;
             // De atrás adelante: juntar párrafos no mueve los anteriores.
             for p in ids.iter().rev() {
                 if !e.existe(Sitio { p: *p, i: 0 }) {

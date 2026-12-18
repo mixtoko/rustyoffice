@@ -37,6 +37,8 @@ impl App {
     pub(super) fn preparar_word(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Word(v) = &mut p.vista else { return Err("no es un documento".into()) };
+        // Edits apply to the real document, not to the mail merge preview.
+        v.salir_previa();
         if p.leyendo {
             return Err("Espera a que termine de leerse para editar".into());
         }
@@ -63,7 +65,7 @@ impl App {
         r.map_err(|e| format!("No se puede editar: {e}"))
     }
     /// Cambia el documento actual y enseña el fallo si lo hay.
-    fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
+    pub(super) fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
         let r = self.preparar_word();
         let p = self.pestanas.get_mut(self.actual)?;
         let Vista::Word(v) = &mut p.vista else { return None };
@@ -93,6 +95,7 @@ impl App {
                 return None;
             }
             self.copia = r.map(|r| Copia { pestana: id, texto: s.clone(), recorte: r });
+            self.copiar_html();
             if a == Accion::Cortar {
                 self.editar_word(|e, s| e.borrar(s));
             }
@@ -227,9 +230,12 @@ impl App {
         let id = self.pestanas.get(self.actual).map(|p| p.id);
         // Lo copiado aquí mismo conserva su formato.
         let propia = self.copia.as_ref().filter(|c| !valores && Some(c.pestana) == id && c.texto.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| c.recorte.clone());
-        self.editar_word(|e, sel| match propia {
-            Some(r) => e.pegar(sel, &r),
-            None => e.pegar_texto(sel, s),
+        let html = self.folio.html.take().filter(|_| !valores && propia.is_none());
+        self.editar_word(|e, sel| match (propia, html) {
+            (Some(r), _) => e.pegar(sel, &r),
+            // Con formato si se puede; si no, como texto.
+            (None, Some(h)) => e.pegar_html(sel, &h).or_else(|_| e.pegar_texto(sel, s)),
+            (None, None) => e.pegar_texto(sel, s),
         });
     }
     pub(super) fn reemplazar_word(&mut self, a: &str, todo: bool) {

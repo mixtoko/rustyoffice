@@ -7,10 +7,15 @@
 # `--rama` publishes a single feature/, release/ or hotfix/ branch (for example, so that
 # GitHub Actions builds it on Windows and macOS).
 #
+# Older commits were written in Spanish: herramientas/publicar/mensajes.json holds the English
+# message of each one (by original hash) and is applied while filtering. main and develop are not
+# published while a commit in them still has a Spanish message without a translation.
+#
 # Usage: herramientas/publicar.sh [--crear | --rama LOCAL_BRANCH [NAME_ON_GITHUB]]
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/.."
-REMOTO=https://github.com/mixtoko/rustyoffice.git
+export MENSAJES="$PWD/herramientas/publicar/mensajes.json"
+REMOTO=${PUBLICAR_REMOTO:-https://github.com/mixtoko/rustyoffice.git}
 NOMBRE=mixtoko
 CORREO=11028203+mixtoko@users.noreply.github.com
 RAMAS=(main develop)
@@ -23,6 +28,33 @@ if [ "${1:-}" = --rama ]; then
     *) echo "publicar.sh: only feature/, release/ or hotfix/ branches can be published on their own" >&2; exit 1 ;;
   esac
 fi
+if [ -z "$DESTINO" ]; then
+  # Commits with Spanish text and no translation stop the publication.
+  sin=$(python3 -I - "${RAMAS[@]}" <<'PY'
+import json, os, re, subprocess, sys
+tabla = json.load(open(os.environ["MENSAJES"])) if os.path.exists(os.environ["MENSAJES"]) else {}
+tilde = re.compile(r"[áéíóúñÁÉÍÓÚÑ¿¡]")
+palabra = re.compile(r"(?<![-\w])(de|la|el|los|las|y|con|para|que|una|sin|por|al|del|se|ya|como|pero|cuando)(?![-\w])")
+codigo = re.compile(r"`[^`]*`")
+def es_espanol(m):
+    m = codigo.sub("", m)
+    return bool(tilde.search(m)) or len(palabra.findall(m)) >= 3
+ramas = [r for r in sys.argv[1:] if subprocess.run(["git", "show-ref", "-q", "--verify", "refs/heads/" + r]).returncode == 0]
+log = subprocess.run(["git", "log", "--format=%H%x00%B%x1e", *ramas], capture_output=True, text=True).stdout
+for b in log.split("\x1e"):
+    b = b.strip("\n")
+    if b:
+        h, m = b.split("\x00", 1)
+        if h not in tabla and es_espanol(m):
+            print(h[:9], m.splitlines()[0][:70])
+PY
+)
+  if [ -n "$sin" ]; then
+    echo "publicar.sh: these commits need an English message in $MENSAJES:" >&2
+    echo "$sin" >&2
+    exit 1
+  fi
+fi
 T=$(mktemp -d "${XDG_CACHE_HOME:-$HOME/.cache}/publicar.XXXXXX"); trap 'rm -rf "$T"' EXIT
 git clone -q --no-local --single-branch -b "${RAMAS[0]}" . "$T/r"
 for r in "${RAMAS[@]:1}"; do
@@ -32,7 +64,17 @@ git tag -l 'v*' | while read -r t; do git -C "$T/r" fetch -q "$PWD" "refs/tags/$
 cd "$T/r"
 uvx -q git-filter-repo --force --replace-refs delete-no-add \
   --name-callback "return b'$NOMBRE'" --email-callback "return b'$CORREO'" \
-  --invert-paths --path o.png
+  --commit-callback '
+import builtins, json, os
+t = getattr(builtins, "_mensajes", None)
+if t is None:
+    r = os.environ["MENSAJES"]
+    t = builtins._mensajes = json.load(open(r)) if os.path.exists(r) else {}
+m = t.get(commit.original_id.decode())
+if m is not None:
+    commit.message = m.encode() + b"\n"
+' \
+  --invert-paths --path o.png --path herramientas/publicar/mensajes.json
 git remote add origin "$REMOTO" 2>/dev/null || git remote set-url origin "$REMOTO"
 AYUDA=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
 if [ "${1:-}" = --crear ]; then

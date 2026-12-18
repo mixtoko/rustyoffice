@@ -1,6 +1,8 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
 mod activar;
+mod apoyo;
 mod arrastre;
+mod portapapeles;
 mod campo;
 mod componente;
 mod formatos;
@@ -84,16 +86,21 @@ fn ajuste_tema() -> Option<PathBuf> {
 }
 fn guardar_tema(oscuro: bool) {
     if let Some(p) = ajuste_tema() {
+        // The file also keeps other settings (the donate banner): only this line changes.
+        let viejo = std::fs::read_to_string(&p).unwrap_or_default();
         let _ = p.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(p, if oscuro { "oscuro\n" } else { "claro\n" });
+        let _ = std::fs::write(p, apoyo::cambiar_ajuste(&viejo, |l| l == "oscuro" || l == "claro", if oscuro { "oscuro" } else { "claro" }));
     }
 }
+/// Reads the settings file once at startup: the theme, and whether the donate banner shows.
 fn tema_guardado() -> Option<bool> {
-    match std::fs::read_to_string(ajuste_tema()?).ok()?.trim() {
+    let t = ajuste_tema().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    apoyo::leer_ajustes(&t);
+    t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
         _ => None,
-    }
+    })
 }
 /// Pregunta al escritorio si prefiere el tema oscuro.
 fn tema_del_sistema() -> Option<bool> {
@@ -120,10 +127,11 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
   --nuevo   empieza con un documento en blanco
   --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
-            [--guion PASOS]
+            [--guion PASOS] [--aviso]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
-            +xlsx o +docx, uno nuevo, o - para ninguno; con --componente
-            rustyoffice, el lanzador)
+            +xlsx, +docx o +pptx, uno nuevo, o - para ninguno; con --componente
+            rustyoffice, el lanzador; --aviso enseña el aviso de donativos
+            del arranque)
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
   --escritorio C PROGRAMA
@@ -133,10 +141,13 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), separadas por `|`.
+/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`; `s:x,y` es clic con Mayús
+/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús).
 fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
+    // Un portapapeles de mentira, para probar copiar y pegar.
+    let mut pp = String::new();
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
@@ -150,21 +161,28 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     app.con_testigo();
                 }
             }
-            // Drag: a:x0,y0,x1,y1
-            ("a", _) => {
-                let v: Vec<f32> = v.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+            ("r", Some((x, y))) => app.pulsar_derecho(x, y),
+            ("s", Some((x, y))) => {
+                app.mover(x, y);
+                app.pulsar(x, y, Mods { mayus: true, ..n }, 1);
+                app.soltar(x, y);
+            }
+            ("a" | "A", _) => {
+                let v: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
                 if let [x0, y0, x1, y1] = v[..] {
                     app.mover(x0, y0);
-                    app.pulsar(x0, y0, n, 1);
-                    app.mover((x0 + x1) / 2., (y0 + y1) / 2.);
-                    app.mover(x1, y1);
+                    app.pulsar(x0, y0, Mods { mayus: k.trim() == "A", ..n }, 1);
+                    for i in 1..=8 {
+                        let t = i as f32 / 8.;
+                        app.mover(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+                    }
                     app.soltar(x1, y1);
                 }
             }
-            ("r", Some((x, y))) => app.pulsar_derecho(x, y),
             ("m", Some((x, y))) => {
                 app.mover(x, y);
             }
+            ("w", _) => std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000))),
             ("t", _) => v.chars().for_each(|c| {
                 app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
             }),
@@ -190,8 +208,13 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
                 };
-                if app.tecla(t, Mods { ctrl, mayus, ..n }, None) == Some(interfaz::Orden2::Testigo) {
-                    app.con_testigo();
+                match app.tecla(t, Mods { ctrl, mayus, ..n }, None) {
+                    Some(interfaz::Orden2::Copiar(s)) => pp = s,
+                    Some(interfaz::Orden2::Pegar) => app.pegar(&pp),
+                    Some(interfaz::Orden2::Testigo) => {
+                        app.con_testigo();
+                    }
+                    _ => {}
                 }
             }
             _ => {}
@@ -252,6 +275,8 @@ fn captura(a: &[String]) -> Result<(), String> {
     });
     let oscuro = a.iter().any(|x| x == "--oscuro");
     let e = num("--escala").unwrap_or(1.);
+    // Off by default, so screenshots and click coordinates stay the same.
+    apoyo::mostrar_al_empezar(a.iter().any(|x| x == "--aviso"));
     if lanzador {
         use ventana::Pantalla;
         let t = std::time::Instant::now();
@@ -274,6 +299,7 @@ fn captura(a: &[String]) -> Result<(), String> {
     match archivo.as_str() {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
+        "+pptx" => app.nueva_presentacion(),
         "-" => {}
         _ => app.abrir(archivo.into()),
     }
@@ -297,9 +323,15 @@ fn captura(a: &[String]) -> Result<(), String> {
     };
     esperar(&mut app, &mut px)?;
     if let Some(g) = op("--guion") {
+        // Background results (previews, printers) arrive between steps.
         guion(&mut app, g, &mut |a| {
             while let Ok(ev) = rx.try_recv() {
                 a.evento(ev);
+            }
+            // Waits for background work (e.g. reading mail merge data) between steps.
+            while a.leyendo() {
+                let Ok(x) = rx.recv() else { break };
+                a.evento(x);
             }
             a.pintar(&mut px, w, h, e)
         });
