@@ -98,7 +98,7 @@ impl Pantalla for App {
         ((1180., 800.), (420., 300.))
     }
     fn orden(&mut self, s: &str) -> Option<Orden2> {
-        self.orden_comun(s)
+        self.orden_comun(s).or_else(|| self.orden_calc(s))
     }
     fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         App::pintar(self, px, w, h, e)

@@ -2436,6 +2436,8 @@ mod pruebas_hoja;
 #[cfg(test)]
 mod pruebas_datos;
 #[cfg(test)]
+mod pruebas_calc;
+#[cfg(test)]
 mod pruebas_word;
 #[cfg(test)]
 mod pruebas_ecuacion;
