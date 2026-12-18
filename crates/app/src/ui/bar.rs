@@ -19,6 +19,8 @@ pub(super) enum List {
     Palette(bool),
     /// Size of a new table.
     Grid,
+    /// RustyDraw's shape gallery, on a group.
+    Gallery(u8),
 }
 #[derive(Clone, Debug)]
 pub(super) struct Menu {
@@ -483,6 +485,7 @@ impl App {
                 let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
+            List::Gallery(k) => self.paint_shape_gallery(o, m.x, m.y, k, aw, ah, t),
             List::Palette(fill) => {
                 let c = [m.x.min(aw - 238.).max(2.), m.y, 234., 4. * 22. + ROW_H + 18.];
                 frame(o, c);

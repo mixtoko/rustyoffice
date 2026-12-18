@@ -1064,7 +1064,7 @@ impl App {
     pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
-        if self.background_image_from(&path) {
+        if self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
         let read_back = (|| {
@@ -1178,6 +1178,9 @@ mod tests;
 #[cfg(test)]
 #[path = "drawing_tests.rs"]
 mod drawing_tests;
+#[cfg(test)]
+#[path = "draw_tests.rs"]
+mod draw_tests;
 #[cfg(test)]
 #[path = "master_tests.rs"]
 mod master_tests;

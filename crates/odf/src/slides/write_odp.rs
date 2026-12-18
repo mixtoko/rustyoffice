@@ -66,6 +66,8 @@ impl Auto {
 #[derive(Default)]
 struct CommonStyles {
     gradients: Vec<String>,
+    /// `draw:hatch` definitions, with `{}` where the name goes.
+    tramas: Vec<String>,
     images: Vec<(String, String)>,
     arrowheads: Vec<ArrowHead>,
     dashes: Vec<DashStyle>,
@@ -398,6 +400,9 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     for (i, g) in ctx.com.gradients.iter().enumerate() {
         let _ = write!(objects, "<draw:gradient draw:name=\"Degradado{}\" {g}</draw:gradient>", i + 1);
     }
+    for (i, t) in ctx.com.tramas.iter().enumerate() {
+        objects += &t.replace("{}", &format!("Trama{}", i + 1));
+    }
     for (n, h) in &ctx.com.images {
         let _ = write!(objects, "<draw:fill-image draw:name=\"{n}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
     }
@@ -416,8 +421,9 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 <style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{standard}</style:style>\
-{common}</office:styles><office:automatic-styles>{pm0}<style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles><draw:layer-set><draw:layer draw:name=\"layout\"/><draw:layer draw:name=\"background\"/><draw:layer draw:name=\"backgroundobjects\"/><draw:layer draw:name=\"controls\"/><draw:layer draw:name=\"measurelines\"/></draw:layer-set>{master_pages}</office:master-styles></office:document-styles>",
-        ctx.auto.xml()
+{common}</office:styles><office:automatic-styles>{pm0}<style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles>{}{master_pages}</office:master-styles></office:document-styles>",
+        ctx.auto.xml(),
+        super::extras::layer_set_xml(&p.layers)
     )
 }
 
@@ -492,6 +498,27 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
             let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
             if begin.alpha < 1. {
                 let _ = write!(s, " draw:opacity=\"{}%\"", (begin.alpha * 100.).round());
+            }
+            s
+        }
+        Fill::Trama(h) => {
+            let d = super::hatch::odf_def("{}", h);
+            let i = match ctx.com.tramas.iter().position(|x| *x == d) {
+                Some(i) => i,
+                None => {
+                    ctx.com.tramas.push(d);
+                    ctx.com.tramas.len() - 1
+                }
+            };
+            let mut s = format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"Trama{}\"", i + 1);
+            match h.background {
+                Some(c) => {
+                    let _ = write!(s, " draw:fill-hatch-solid=\"true\" draw:fill-color=\"{}\"", hex(c.rgb));
+                    if c.alpha < 1. {
+                        let _ = write!(s, " draw:opacity=\"{}%\"", (c.alpha * 100.).round());
+                    }
+                }
+                None => s += " draw:fill-hatch-solid=\"false\"",
             }
             s
         }
@@ -755,7 +782,11 @@ fn pres_style(c: Class, ctx: &Ctx) -> String {
 }
 
 fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
-    let layer = if ctx.in_master { " draw:layer=\"backgroundobjects\"" } else { " draw:layer=\"layout\"" };
+    let layer = match super::extras::get(&f.extras, "layer") {
+        _ if ctx.in_master => " draw:layer=\"backgroundobjects\"".to_string(),
+        Some(l) => format!(" draw:layer=\"{}\"", xml_escape(l)),
+        None => " draw:layer=\"layout\"".to_string(),
+    };
     let mut name = if f.name.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", xml_escape(&f.name)) };
     if let Some(k) = f.id.filter(|k| ctx.alive.contains(k)) {
         let _ = write!(name, " draw:id=\"{}\"", ctx.id_odf(k));
@@ -854,7 +885,9 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
             let ((x1, y1), (x2, y2)) = f.bbox.ends();
             let p = |v: f64| cm(v.round() as Emu);
             let paste = f.link.is_some_and(|e| [e.begin, e.end].iter().flatten().any(|x| ctx.alive.contains(&x.0)));
+            let length = super::extras::get(&f.extras, "measure").is_some();
             let (tag, kind) = match prst.as_str() {
+                _ if length => ("draw:measure", ""),
                 "line" if !paste => ("draw:line", ""),
                 "line" => ("draw:connector", " draw:type=\"line\""),
                 "straightConnector1" => ("draw:connector", " draw:type=\"line\""),
@@ -873,10 +906,9 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
                 }
             }
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">", p(x1), p(y1), p(x2), p(y2));
-            if let Some(t) = &f.text {
-                paragraphs(o, &t.paragraphs, ctx, false, &[]);
-            } else {
-                o.push_str("<text:p/>");
+            match &f.text {
+                Some(t) if !length => paragraphs(o, &t.paragraphs, ctx, false, &[]),
+                _ => o.push_str("<text:p/>"),
             }
             let _ = write!(o, "{description}</{tag}>");
         }

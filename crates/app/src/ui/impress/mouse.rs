@@ -107,6 +107,9 @@ impl SlidesView {
 }
 /// Whether a point falls inside the shape, taking its rotation into account.
 fn over(f: &ShapeView, sx: f32, sy: f32, tol: f32) -> bool {
+    if let Some(d) = super::stroke::connector_distance(f, (sx, sy)) {
+        return d <= tol * 1.5;
+    }
     if f.line {
         // Near the segment, not anywhere in its box.
         let [a, b] = super::stroke::ends(f);
@@ -346,6 +349,7 @@ impl App {
                 // With Shift, only horizontally or vertically.
                 let d = if shift { if d.0.abs() > d.1.abs() { (d.0, 0.) } else { (0., d.1) } } else { d };
                 let d = v.snap_delta(v.sel.first().and_then(|id| v.shape(*id)).map(|f| f.bbox), d);
+                let d = if still { d } else { v.snap_objects(d) };
                 v.gesture = Gesture::Move { from, d, shift, write };
                 Cursor::Hand
             }

@@ -61,6 +61,7 @@ impl SlidesView {
         self.badges(&mut o, f, t);
         self.media_marks(&mut o);
         self.drawing_layer(&mut o, t);
+        self.draw_overlays(&mut o, f, t);
         painter.paint(l, &o, e, 0., 0.);
         l.pop_clip();
     }

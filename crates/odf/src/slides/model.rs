@@ -25,6 +25,18 @@ pub enum Fill {
     Solid(Color),
     Gradient(Gradient),
     Image { middle: usize, tile: bool },
+    Trama(Hatch),
+}
+
+/// Lines of `color` over `background` (none: see-through), `angle` degrees counterclockwise from
+/// horizontal, `distance` apart; `lines` 1 single, 2 crossed, 3 crossed with a diagonal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hatch {
+    pub color: Color,
+    pub background: Option<Color>,
+    pub angle: f32,
+    pub distance: Emu,
+    pub lines: u8,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -195,12 +207,14 @@ pub struct Shape {
     pub id: Option<u32>,
     /// Shapes a connector is glued to.
     pub link: Option<Link>,
+    /// ODF-only attributes carried through PPTX (`extras::KEYS`).
+    pub extras: Vec<(String, String)>,
     /// A picture that is the poster frame of a video or sound.
     pub clip: Option<super::media::Clip>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, clip: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], clip: None }
     }
 }
 
@@ -405,8 +419,19 @@ pub struct Pres {
     pub title: Option<String>,
     pub author: Option<String>,
     pub warnings: std::collections::BTreeSet<String>,
+    /// Layers of a drawing that are not the standard ones with their usual settings.
+    pub layers: Vec<Layer>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
+}
+
+/// A drawing layer: whether its shapes are shown, printed and can be changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Layer {
+    pub name: String,
+    pub visible: bool,
+    pub printable: bool,
+    pub locked: bool,
 }
 impl Pres {
     /// Index of the media item, without repeating it.

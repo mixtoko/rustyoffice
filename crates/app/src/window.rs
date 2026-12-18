@@ -53,6 +53,10 @@ pub trait Screen {
     fn wants_html(&self) -> bool {
         false
     }
+    /// Whether Insert > Image may offer SVG files for tab `id` (only slides and drawings take them).
+    fn inserts_svg(&self, _id: u64) -> bool {
+        false
+    }
     /// Pastes with the clipboard's HTML, when there is any.
     fn paste_with(&mut self, s: &str, _html: Option<String>) {
         self.paste(s)
@@ -164,6 +168,9 @@ impl Screen for App {
     }
     fn wants_html(&self) -> bool {
         App::wants_html(self)
+    }
+    fn inserts_svg(&self, id: u64) -> bool {
+        App::inserts_svg(self, id)
     }
     fn paste_with(&mut self, s: &str, html: Option<String>) {
         App::paste_with(self, s, html)
@@ -472,8 +479,9 @@ impl<P: Screen> Frame<P> {
             }
             Some(WindowCommand::Image(id)) => {
                 let em = self.sender.clone();
+                let types: &[&str] = if self.app.inserts_svg(id) { &["png", "jpg", "jpeg", "gif", "bmp", "svg"] } else { &["png", "jpg", "jpeg", "gif", "bmp"] };
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), &["png", "jpg", "jpeg", "gif", "bmp"]).pick_file() {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), types).pick_file() {
                         em(Event::Image(id, r))
                     }
                 });

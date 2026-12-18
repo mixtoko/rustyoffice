@@ -1,0 +1,120 @@
+//! What ODF drawings have and OOXML lacks, carried through the in-memory PPTX so that saving to
+//! ODG again keeps it: each shape's ODF-only attributes (its layer, its exact hatch) in an
+//! extension of its `p:nvPr`, and the drawing's layer set in an extension of `p:presentation`.
+//! PowerPoint skips extensions it does not know, so a PPTX written from them stays valid.
+use super::dom::{xml_escape, El};
+use super::model::Layer;
+use ooxml::xml::Node;
+
+/// Extension URI and namespace of RustyOffice's ODF attributes.
+pub const URI: &str = "urn:rustyoffice:odf";
+/// Attributes a shape can carry: its layer, its exact hatch, and whether a line is a dimension
+/// line (`draw:measure`).
+pub const KEYS: [&str; 3] = ["layer", "hatch", "measure"];
+/// The layers every ODF drawing has; shapes on `layout` say nothing.
+pub const STANDARD_LAYERS: [&str; 5] = ["layout", "background", "backgroundobjects", "controls", "measurelines"];
+/// Most layers kept (a drawing with more is hostile).
+const MAX_LAYERS: usize = 256;
+
+/// `p:extLst` for a shape's `p:nvPr`, or nothing.
+pub fn shape_ext(extras: &[(String, String)]) -> String {
+    if extras.is_empty() {
+        return String::new();
+    }
+    let attrs: String = extras.iter().filter(|(k, _)| KEYS.contains(&k.as_str())).map(|(k, v)| format!(" {k}=\"{}\"", xml_escape(v))).collect();
+    format!("<p:extLst><p:ext uri=\"{URI}\"><ro:odf xmlns:ro=\"{URI}\"{attrs}/></p:ext></p:extLst>")
+}
+
+/// The carried attributes of a shape, from its non-visual properties (`p:nvSpPr`...).
+pub fn read_shape(nv: &Node) -> Vec<(String, String)> {
+    let Some(e) = nv.child("nvPr").and_then(|n| n.child("extLst")).and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(URI))).and_then(|e| e.child("odf")) else { return vec![] };
+    KEYS.iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.chars().take(1000).collect()))).collect()
+}
+
+/// Value of a carried attribute.
+pub fn get<'a>(extras: &'a [(String, String)], k: &str) -> Option<&'a str> {
+    extras.iter().find(|x| x.0 == k).map(|x| x.1.as_str())
+}
+
+/// `p:extLst` for `p:presentation` with the layer set, or nothing.
+pub fn layers_ext(layers: &[Layer]) -> String {
+    if layers.is_empty() {
+        return String::new();
+    }
+    let v: String = layers.iter().map(|l| format!("<ro:layer name=\"{}\" visible=\"{}\" printable=\"{}\" locked=\"{}\"/>", xml_escape(&l.name), l.visible as u8, l.printable as u8, l.locked as u8)).collect();
+    format!("<p:extLst><p:ext uri=\"{URI}\"><ro:layers xmlns:ro=\"{URI}\">{v}</ro:layers></p:ext></p:extLst>")
+}
+
+/// The layer set carried in `p:presentation`.
+pub fn read_layers(pres: &Node) -> Vec<Layer> {
+    let Some(e) = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some(URI))).and_then(|e| e.child("layers")) else { return vec![] };
+    let on = |l: &Node, k: &str| l.attr(k) != Some("0");
+    e.all_items("layer").take(MAX_LAYERS).filter_map(|l| Some(Layer { name: l.attr("name").filter(|n| !n.is_empty())?.chars().take(200).collect(), visible: on(l, "visible"), printable: on(l, "printable"), locked: l.attr("locked") == Some("1") })).collect()
+}
+
+/// The layer set of an ODF drawing (`office:master-styles/draw:layer-set`). Standard layers with
+/// their usual settings say nothing and are left out.
+pub fn read_layer_set(styles: &El) -> Vec<Layer> {
+    let Some(set) = styles.path(&["office:master-styles", "draw:layer-set"]) else { return vec![] };
+    let mut v = vec![];
+    for l in set.all_items("draw:layer").take(MAX_LAYERS) {
+        let Some(name) = l.attr("draw:name").filter(|n| !n.is_empty()) else { continue };
+        let display = l.attr("draw:display").unwrap_or("always");
+        let layer = Layer { name: name.chars().take(200).collect(), visible: matches!(display, "always" | "screen"), printable: matches!(display, "always" | "printer"), locked: l.attr("draw:protected") == Some("true") };
+        if STANDARD_LAYERS.contains(&name) && layer.visible && layer.printable && !layer.locked {
+            continue;
+        }
+        if !v.iter().any(|x: &Layer| x.name == layer.name) {
+            v.push(layer);
+        }
+    }
+    v
+}
+
+/// `draw:layer-set` with the standard layers and then the drawing's own.
+pub fn layer_set_xml(layers: &[Layer]) -> String {
+    let mut s = String::from("<draw:layer-set>");
+    let one = |s: &mut String, l: &Layer| {
+        let display = match (l.visible, l.printable) {
+            (true, true) => "",
+            (true, false) => " draw:display=\"screen\"",
+            (false, true) => " draw:display=\"printer\"",
+            (false, false) => " draw:display=\"none\"",
+        };
+        let locked = if l.locked { " draw:protected=\"true\"" } else { "" };
+        s.push_str(&format!("<draw:layer draw:name=\"{}\"{display}{locked}/>", xml_escape(&l.name)));
+    };
+    for n in STANDARD_LAYERS {
+        let l = layers.iter().find(|l| l.name == n).cloned().unwrap_or(Layer { name: n.into(), visible: true, printable: true, locked: false });
+        one(&mut s, &l);
+    }
+    for l in layers.iter().filter(|l| !STANDARD_LAYERS.contains(&l.name.as_str())) {
+        one(&mut s, l);
+    }
+    s + "</draw:layer-set>"
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shape_and_layer_extensions_go_and_come_back() {
+        let extras = vec![("layer".to_string(), "Cotas & \"notas\"".to_string()), ("hatch".to_string(), "45 0.1cm 2".to_string())];
+        let s = shape_ext(&extras);
+        let nv = Node::read(format!("<p:nvSpPr xmlns:p=\"p\"><p:cNvPr id=\"2\" name=\"x\"/><p:nvPr>{s}</p:nvPr></p:nvSpPr>").as_bytes()).unwrap();
+        assert_eq!(read_shape(&nv), extras);
+        assert_eq!(get(&extras, "hatch"), Some("45 0.1cm 2"));
+        assert!(shape_ext(&[]).is_empty());
+        let layers = vec![Layer { name: "Capa 1".into(), visible: false, printable: true, locked: true }, Layer { name: "layout".into(), visible: true, printable: false, locked: false }];
+        let p = Node::read(format!("<p:presentation xmlns:p=\"p\"><p:sldSz cx=\"1\" cy=\"1\"/>{}</p:presentation>", layers_ext(&layers)).as_bytes()).unwrap();
+        assert_eq!(read_layers(&p), layers);
+        let set = layer_set_xml(&layers);
+        assert!(set.starts_with("<draw:layer-set><draw:layer draw:name=\"layout\" draw:display=\"screen\"/>"), "{set}");
+        assert!(set.contains("<draw:layer draw:name=\"Capa 1\" draw:display=\"printer\" draw:protected=\"true\"/>"));
+        let styles = super::super::dom::read(format!("<office:document-styles><office:master-styles>{set}</office:master-styles></office:document-styles>").as_bytes()).unwrap();
+        let mut back = read_layer_set(&styles);
+        back.sort_by(|a, b| a.name.cmp(&b.name));
+        assert_eq!(back, layers);
+    }
+}
