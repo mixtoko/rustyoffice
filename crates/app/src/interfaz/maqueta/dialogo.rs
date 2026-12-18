@@ -24,6 +24,7 @@ pub(super) enum Para {
     Pagina(Box<documento::edicion::DatosPagina>),
     /// The tab stops the paragraph had.
     Tabulaciones(Vec<documento::Tabulador>),
+    EmpezarLista,
     BordesPagina,
     MarcaAgua,
 }
@@ -246,6 +247,7 @@ impl App {
             Para::Ordenar => self.aceptar_tabla(&d),
             Para::Pagina(_) | Para::BordesPagina | Para::MarcaAgua => self.aceptar_pagina(&d),
             Para::Tabulaciones(_) => self.aceptar_tabuladores(&d),
+            Para::EmpezarLista => self.aceptar_empezar_lista(&d),
             _ => self.aceptar_objeto(&d),
         };
         if let Err(e) = r {

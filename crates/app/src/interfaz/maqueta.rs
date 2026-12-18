@@ -69,6 +69,10 @@ pub(super) enum Am {
     BordesPagina,
     MarcaAgua,
     Tabulaciones,
+    /// Restart the list at 1, go on from the previous one, or ask where to start.
+    ReiniciarLista,
+    SeguirLista,
+    EmpezarLista,
     // Dialog.
     Foco(u8),
     Cambiar(u8, i8),
@@ -168,6 +172,7 @@ impl App {
             Am::TablaAntes(_) | Am::Combinar | Am::Dividir | Am::MenuCeldas | Am::Celdas(..) | Am::Ordenar | Am::TablaTexto | Am::TextoTabla => self.orden_tabla_maq(a),
             Am::Columnas(_) | Am::MenuColorPagina | Am::ColorPagina(_) | Am::LineaColumnas | Am::ParesImpares | Am::PaginaDe | Am::FormatoPagina | Am::BordesPagina | Am::MarcaAgua => self.orden_pagina_maq(a),
             Am::Tabulaciones => self.dialogo_tabuladores(),
+            Am::ReiniciarLista | Am::SeguirLista | Am::EmpezarLista => self.orden_lista(a),
             _ => self.orden_objeto(a),
         }
         None

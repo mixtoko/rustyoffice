@@ -55,7 +55,38 @@ use documento::{Alin, Tabulador};
 const ALINEAR: [&str; 4] = ["Izquierda", "Centro", "Derecha", "Decimal"];
 const RELLENOS: [(&str, Option<char>); 4] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
 
+/// List options for the context menu, when the paragraph at the cursor is in a numbered list.
+pub(in crate::interfaz) fn opciones_lista(e: &documento::edicion::Editor, s: documento::edicion::Seleccion) -> Vec<crate::interfaz::barra::Opcion> {
+    let numerada = e.parrafo(s.1.p).is_some_and(|p| p.prop.num.is_some_and(|n| n.0 > 0) && p.marca.as_ref().is_some_and(|m| m.texto.chars().any(|c| c.is_alphanumeric())));
+    if !numerada {
+        return vec![];
+    }
+    let op = crate::interfaz::barra::op;
+    vec![
+        op("Reiniciar la numeración", "", Accion::Maq(Am::ReiniciarLista)),
+        op("Seguir la numeración anterior", "", Accion::Maq(Am::SeguirLista)),
+        op("Empezar la numeración en…", "", Accion::Maq(Am::EmpezarLista)),
+    ]
+}
+
 impl App {
+    pub(super) fn orden_lista(&mut self, a: Am) {
+        match a {
+            Am::ReiniciarLista => self.editar_word(|e, s| e.reiniciar_lista(s, Some(1))),
+            Am::SeguirLista => self.editar_word(|e, s| e.reiniciar_lista(s, None)),
+            _ => {
+                let pestana = self.pestana_maq();
+                let d = Dialogo::nuevo("Empezar la numeración en", Para::EmpezarLista, vec![("Número", Valor::Texto(Campo::nuevo("1")))], pestana);
+                self.abrir_dlg_maq(d);
+            }
+        }
+    }
+    pub(super) fn aceptar_empezar_lista(&mut self, d: &Dialogo) -> Result<(), String> {
+        let n = d.texto(0).trim().parse::<u32>().ok().filter(|n| *n <= 99_999).ok_or("El número va de 0 a 99999")?;
+        self.editar_word(|e, s| e.reiniciar_lista(s, Some(n)));
+        Ok(())
+    }
+
     /// The tab stops dialog of the paragraph at the cursor: adds or changes one stop.
     pub(super) fn dialogo_tabuladores(&mut self) {
         if let Err(e) = self.preparar_word() {

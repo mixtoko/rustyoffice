@@ -394,6 +394,7 @@ impl App {
         }
         o.push(op("Párrafo…", "", f(Mas::Parrafo)));
         o.push(op("Tabulaciones…", "", Accion::Maq(super::maqueta::Am::Tabulaciones)));
+        o.extend(super::maqueta::parrafo_mas::opciones_lista(e, s));
         o
     }
     /// Atajos propios. Devuelve si la tecla era suya.

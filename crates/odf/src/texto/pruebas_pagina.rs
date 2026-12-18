@@ -103,3 +103,37 @@ fn escribir_para_libreoffice() {
     e.marca_agua(s, Some(&MarcaAgua { texto: "BORRADOR".into(), fuente: "Carlito".into(), color: 0xC00000, opacidad: 0.5, diagonal: true })).unwrap();
     std::fs::write(&ruta, de_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap();
 }
+
+#[test]
+fn listas_reiniciadas_y_seguidas_por_odt() {
+    use documento::edicion::{FormatoP, Sitio};
+    let mut e = Editor::en_blanco();
+    let mut s = (e.inicio(), e.inicio());
+    for (i, t) in ["a", "b", "medio", "c", "d", "e"].iter().enumerate() {
+        if i > 0 {
+            s = e.partir(s).unwrap();
+        }
+        s = e.escribir(s, t, &[]).unwrap();
+    }
+    let mut ps = vec![];
+    let mut q = Some(e.inicio().p);
+    while let Some(x) = q {
+        ps.push(x);
+        q = e.vecino(x, 1);
+    }
+    let s = |p: u32| (Sitio { p, i: 0 }, Sitio { p, i: 0 });
+    e.parrafos_con((s(ps[0]).0, s(ps[1]).1), &FormatoP::Lista(Some(true))).unwrap();
+    e.parrafos_con((s(ps[3]).0, s(ps[5]).1), &FormatoP::Lista(Some(true))).unwrap();
+    e.reiniciar_lista(s(ps[3]), None).unwrap();
+    e.reiniciar_lista(s(ps[5]), Some(9)).unwrap();
+    let marcas = |d: &Documento| {
+        let mut v = vec![];
+        documento::parrafos(&d.secciones[0].bloques, &mut |p| v.push(p.marca.as_ref().map(|m| m.texto.clone()).unwrap_or_default()));
+        v
+    };
+    let docx = e.bytes().unwrap();
+    let antes = marcas(&abrir(&docx));
+    assert_eq!(antes[..6], ["1.", "2.", "", "3.", "4.", "9."]);
+    let vuelta = abrir(&a_docx(&de_docx(&docx).unwrap().bytes).unwrap().bytes);
+    assert_eq!(marcas(&vuelta)[..6], antes[..6]);
+}
