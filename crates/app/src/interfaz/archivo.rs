@@ -93,6 +93,10 @@ impl App {
         if p.ruta.as_os_str().is_empty() {
             return self.guardar_como();
         }
+        // A legacy .doc/.xls is not overwritten: offer the modern format.
+        if crate::formatos::antigua(&p.ruta) {
+            return self.guardar_como();
+        }
         if !p.cambiado() {
             self.anotar("No hay cambios que guardar");
             return self.despues();
@@ -156,8 +160,9 @@ impl App {
             (false, _) => crate::formatos::DE_TEXTO,
         };
         let mut ruta = ruta;
-        if ext.is_empty() || ext != propia && !validas.contains(&ext.as_str()) {
-            let e = if propia.is_empty() { validas[0].to_string() } else { propia.clone() };
+        let antigua = crate::formatos::antigua(Path::new(&format!("x.{propia}")));
+        if ext.is_empty() || crate::formatos::antigua(&ruta) || ext != propia && !validas.contains(&ext.as_str()) {
+            let e = if propia.is_empty() || antigua { validas[0].to_string() } else { propia.clone() };
             let mut n = ruta.into_os_string();
             n.push(format!(".{e}"));
             ruta = n.into();
@@ -200,7 +205,14 @@ impl App {
                     }
                     e.bytes(&v.libro)?
                 }
-                Vista::Word(v) => v.bytes()?,
+                Vista::Word(v) => {
+                    // Texto o página web: una copia, y el documento sigue siendo el que era.
+                    if let Some(b) = v.exportar(&ext, &p.titulo) {
+                        ooxml::guardar_atomico(&ruta, &b?).map_err(|e| e.to_string())?;
+                        return Ok(false);
+                    }
+                    v.bytes()?
+                }
                 _ => return Err("no hay nada que guardar".into()),
             };
             let b;
@@ -227,7 +239,8 @@ impl App {
                 self.despues()
             }
             Ok(false) => {
-                p.nota = Some(format!("Copia de esta hoja guardada en {nombre}"));
+                let que = if matches!(p.vista, Vista::Word(_)) { "del documento" } else { "de esta hoja" };
+                p.nota = Some(format!("Copia {que} guardada en {nombre}"));
                 None
             }
             Err(e) => {

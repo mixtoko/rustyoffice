@@ -6,6 +6,7 @@ mod galeria;
 mod preferencias;
 mod recuperar;
 mod filtro;
+mod folio;
 mod formulas;
 mod zona;
 mod hoja;
@@ -268,6 +269,8 @@ enum Accion {
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    /// Lo que añade Folio: revisar, comentarios, notas, índice, enlaces…
+    Folio(folio::Mas),
     // Componentes.
     NuevoPropio,
     /// Desde el botón de la ventana vacía, o desde el menú.
@@ -287,6 +290,8 @@ enum Cual {
     NombreHoja,
     Filtro,
     Comun,
+    /// Campo de un diálogo de Folio.
+    Folio(u8),
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -352,6 +357,7 @@ pub struct App {
     resumen: Option<((u64, usize, ::hoja::Rango), Option<String>)>,
     /// Escala a la que está preparada la interfaz.
     e: f32,
+    folio: folio::Folio,
     pub suite: suite::Suite,
     orto: ortografia::Ortografia,
     comun: comun::Comun,
@@ -382,7 +388,7 @@ pub fn clase(p: &Path) -> Clase {
         "csv" | "tsv" => return Clase::Csv,
         _ => {}
     }
-    if let Some(t) = crate::formatos::odf(p) {
+    if let Some(t) = crate::formatos::tipo(p) {
         return match t {
             odf::Tipo::Texto => Clase::Word,
             odf::Tipo::Hoja => Clase::Hoja,
@@ -521,6 +527,7 @@ impl App {
             primera_hoja: 0,
             resumen: None,
             e: 1.,
+            folio: folio::Folio::default(),
             suite: Default::default(),
             orto,
             comun: Default::default(),
@@ -811,6 +818,8 @@ impl App {
         self.sobre_hoja(&mut o, t);
         self.centro(&mut o, t);
         self.pintar_notas(&mut o, t);
+        self.pintar_globos(&mut o, t);
+        self.pintar_zona_folio(&mut o, t);
         self.barras(&mut o, t);
         self.arriba(&mut o, aw, t);
         if con_formato {
@@ -845,6 +854,7 @@ impl App {
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
+        self.pintar_dialogo(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
         self.pintar_comun(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
@@ -1107,8 +1117,9 @@ impl App {
             debug_assert!(w > 0.);
         }
         der -= 10.;
+        let cuenta = self.recuento_folio().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.vista() {
-            Some(Vista::Word(v)) => Some(format!("{} {} de {}", if v.laminas.is_some() { "Diapositiva" } else { "Página" }, v.pagina_actual() + 1, v.paginas.len())),
+            Some(Vista::Word(v)) => Some(format!("{} {} de {}{cuenta}", if v.laminas.is_some() { "Diapositiva" } else { "Página" }, v.pagina_actual() + 1, v.paginas.len())),
             _ => None,
         };
         if let Some(s) = word {
@@ -1200,11 +1211,12 @@ impl App {
         o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
         // El cuadro tapa lo que hay debajo.
         self.zonas.push(([x, y, w, h], Accion::Campo(Cual::Busca)));
+        let opciones = self.opciones_busqueda(o, x + w - 228. - 66., y + 6., t);
         let cara = self.fuentes.buscar("Carlito", false, false);
         let hay = !busca.texto.is_empty();
         for (i, (k, pista, cual)) in [(Some(busca), "Buscar", Cual::Busca), (cambia.clone(), "Reemplazar por", Cual::Reemplazo)].into_iter().enumerate() {
             let Some(k) = k else { continue };
-            let c = [x + 6., y + 6. + i as f32 * 34., (w - 230.).max(20.), 26.];
+            let c = [x + 6., y + 6. + i as f32 * 34., (w - 230. - opciones).max(20.), 26.];
             let foco = self.foco == Some(cual);
             o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
             o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
@@ -1407,6 +1419,7 @@ impl App {
             self.filtro = None;
         }
         match a {
+            Accion::Folio(m) => return self.hacer_folio(m),
             Accion::Filtro => self.alternar_filtro(),
             Accion::AbrirZona(pie) => self.abrir_zona(pie),
             Accion::ZonaNumero => self.marcar_numero(),
@@ -1542,6 +1555,7 @@ impl App {
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
             Cual::Comun => self.campo_comun(),
+            Cual::Folio(i) => self.campo_folio(i),
         }
     }
     /// Pone el cursor de un campo donde está el ratón.
@@ -1698,6 +1712,7 @@ impl App {
                 self.confirmar_celda(0, 0);
                 self.foco = Some(c);
             }
+            self.enfocar_folio(c);
             self.apuntar(c, x, y, m.mayus);
             if veces >= 2 {
                 if let Some(c) = self.campo(c) {
@@ -1751,6 +1766,10 @@ impl App {
             }
             if matches!(self.vista(), Some(Vista::Word(_))) {
                 let _ = self.preparar_word();
+                self.folio.ctrl = m.ctrl;
+                if veces == 2 {
+                    self.doble_clic_folio(x, y);
+                }
             }
             self.arrastre = Arrastre::Seleccion;
         }
@@ -1793,9 +1812,17 @@ impl App {
                 }
                 d
             }
-            Some(Vista::Word(v)) if !v.hay_seleccion() => v.enlace_en(x, y)?,
+            Some(Vista::Word(v)) if !v.hay_seleccion() || v.editor().is_some() => v.enlace_en(x, y)?,
             _ => return None,
         };
+        // En un documento que se edita, el clic pone el cursor: los enlaces se abren con Ctrl.
+        if matches!(self.vista(), Some(Vista::Word(v)) if v.editor().is_some()) && !std::mem::take(&mut self.folio.ctrl) {
+            return None;
+        }
+        if let Some(m) = d.strip_prefix('#').filter(|_| matches!(self.vista(), Some(Vista::Word(_)))) {
+            self.ir_a_marcador(m);
+            return None;
+        }
         // Solo web y correo: nunca archivos ni programas.
         if ooxml::enlace_seguro(&d) {
             return Some(Orden2::Fuera(d));
@@ -1847,7 +1874,7 @@ impl App {
             }
             return;
         }
-        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.rueda_comun(dy) {
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.folio.dialogo.is_some() || self.rueda_comun(dy) {
             return;
         }
         if let Some(p) = &mut self.filtro {
@@ -1875,7 +1902,7 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_dialogo(s) {
             return;
         }
         if let Some(c) = self.campo_comun() {
@@ -1930,6 +1957,9 @@ impl App {
         }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);
+        }
+        if self.folio.dialogo.is_some() {
+            return self.tecla_dialogo(k, m, texto);
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);
@@ -2046,6 +2076,9 @@ impl App {
                 self.marcar();
             }
         }
+        if let Some(a) = self.tecla_folio(k, m) {
+            return self.hacer_folio(a);
+        }
         if m.ctrl {
             let a = match k {
                 Tecla::Letra('z') if m.mayus => Some(Accion::Rehacer),
@@ -2154,7 +2187,11 @@ mod pruebas_hoja;
 #[cfg(test)]
 mod pruebas_word;
 #[cfg(test)]
+mod pruebas_folio;
+#[cfg(test)]
 mod pruebas_odf;
+#[cfg(test)]
+mod pruebas_antiguos;
 
 #[cfg(test)]
 mod pruebas {

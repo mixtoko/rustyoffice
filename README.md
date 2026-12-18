@@ -14,7 +14,7 @@
 | **RustyImpress** | presentations | `.pptx`, `.ppsx`, `.potx` (view and present) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-OpenDocument (`.odt`, `.ods`, `.odp`) and legacy Office (`.doc`, `.xls`, `.ppt`) support is being built. Until then those files open through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. Password-protected files do not open yet. OpenDocument (`.odt`, `.ods`, `.odp`) support is being built; whatever cannot be translated opens through LibreOffice, if it is installed.
 
 ## Why
 | | LibreOffice | RustyOffice |
@@ -28,14 +28,14 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 **Saving never loses what RustyOffice does not understand.** Edits are applied to the original file: unknown parts are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 
 ## What works today
-- **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting, lists, tables, images, page breaks, page setup, headers and footers.
+- **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting (paragraph dialog with indents, spacing, borders and shading), lists, tables, images, page, column and section breaks, page setup, headers and footers edited in place (double-click) with page number, page count and date fields. Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comments in the margin (add, reply, edit, resolve, delete), footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters, word count in the status bar, find and replace with match case and whole words, paste with formatting from other applications (HTML) and copy as HTML, and Save As plain text or HTML.
 - **RustyCalc:** 149 functions with recalculation, number formats, conditional formatting, charts (create, move, resize), images, comments, filters, sorting, fill, merge, freeze panes, rows, columns and sheets, page setup.
 - **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images; full-screen presentation with speaker notes.
 - Everything exports to PDF with searchable text, and prints through your PDF viewer.
 - **All three:** recovery copies of unsaved work (offered back after a crash) and optional autosave; templates (File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template); Tools > Preferences (your name, recovery interval, theme, spell checker language, units, default font).
 
 ## In progress
-Editing presentations, OpenDocument and legacy formats, spell checking, track changes, comments and footnote editing, table of contents, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, native printing, an English interface, and Windows and macOS packages.
+Editing presentations, OpenDocument and legacy formats, spell checking, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, native printing, an English interface, and Windows and macOS packages.
 
 ## Install (Linux, from source)
 You need a recent stable Rust toolchain.

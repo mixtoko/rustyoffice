@@ -1,7 +1,9 @@
-//! Formatos de archivo: qué es cada uno por su contenido y la traducción de OpenDocument.
+//! File formats: what each file is by its content, and translation of OpenDocument and of the
+//! legacy binary Office formats.
 //!
-//! Los motores solo entienden OOXML. Un ODT, ODS u ODP se traduce en memoria al abrirlo y al
-//! preparar su edición, y de vuelta al guardar en un archivo de OpenDocument.
+//! The engines only understand OOXML. ODT, ODS and ODP are translated in memory when opened and
+//! when editing starts, and back when saving to an OpenDocument file. Legacy .doc, .xls and .ppt
+//! are only read: saving one offers the modern format instead.
 use ooxml::Paquete;
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -14,6 +16,14 @@ pub fn ajena(e: &str) -> Option<String> {
 }
 
 const ODF_PLANO: &[&str] = &["fodt", "fods", "fodp"];
+
+/// Legacy binary formats: read, never written.
+const ANTIGUAS: &[&str] = &["doc", "dot", "xls", "xlt", "ppt", "pps", "pot"];
+pub fn antigua(p: &Path) -> bool {
+    ANTIGUAS.contains(&extension(p).as_str())
+}
+
+const CIFRADO: &str = "El archivo tiene contraseña: todavía no se pueden abrir archivos cifrados.";
 
 fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
@@ -51,9 +61,47 @@ pub fn odf(p: &Path) -> Option<odf::Tipo> {
     None
 }
 
+/// Whether the file is an OLE compound file (legacy Office, or encrypted OOXML).
+fn compuesto(p: &Path) -> bool {
+    let mut ini = [0u8; 8];
+    std::fs::File::open(p).and_then(|mut f| f.read_exact(&mut ini)).is_ok() && ini == binario::FIRMA
+}
+
+/// Kind of document by content, for files that are not plain OOXML: OpenDocument or legacy
+/// binary. An encrypted file goes by its extension, so that it opens in the right place and
+/// says it has a password.
+pub fn tipo(p: &Path) -> Option<odf::Tipo> {
+    if compuesto(p) {
+        let b = std::fs::read(p).ok().filter(|b| b.len() <= binario::MAX_ARCHIVO)?;
+        return match binario::tipo(&b)? {
+            binario::Tipo::Texto => Some(odf::Tipo::Texto),
+            binario::Tipo::Hoja => Some(odf::Tipo::Hoja),
+            binario::Tipo::Presentacion => Some(odf::Tipo::Presentacion),
+            binario::Tipo::Cifrado => Some(match extension(p).as_str() {
+                "xls" | "xlt" | "xlsx" | "xlsm" | "xltx" | "xltm" => odf::Tipo::Hoja,
+                "ppt" | "pps" | "pot" | "pptx" | "pptm" | "ppsx" | "potx" => odf::Tipo::Presentacion,
+                _ => odf::Tipo::Texto,
+            }),
+        };
+    }
+    odf(p)
+}
+
 /// Lee un archivo en OOXML: el propio, o la traducción si es OpenDocument; con sus avisos.
 pub fn leer(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
+    if b.starts_with(&binario::FIRMA) {
+        let c = match binario::tipo(&b) {
+            Some(binario::Tipo::Cifrado) => return Err(CIFRADO.into()),
+            Some(binario::Tipo::Texto) => binario::doc::a_docx(&b),
+            Some(binario::Tipo::Hoja) => binario::xls::a_xlsx(&b),
+            Some(binario::Tipo::Presentacion) => binario::ppt::a_pptx(&b),
+            None => Err("No se reconoce el contenido de este archivo.".into()),
+        }
+        // If the translation fails, LibreOffice may still show it.
+        .map_err(|e| format!("{AJENA}{e}"))?;
+        return Ok((c.bytes, c.avisos));
+    }
     match odf(p) {
         None => Ok((b, vec![])),
         Some(t) => {
@@ -70,11 +118,16 @@ pub fn leer(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 
 /// Paquete OOXML para los lectores: el archivo tal cual, o su traducción en memoria.
 pub fn paquete(p: &Path) -> Result<(Paquete, Vec<String>), String> {
-    if odf(p).is_none() {
+    if !traducido(p) {
         return Paquete::abrir(p).map(|q| (q, vec![])).map_err(|e| e.to_string());
     }
     let (b, avisos) = leer(p)?;
     Paquete::de_bytes(b).map(|q| (q, avisos)).map_err(|e| e.to_string())
+}
+
+/// Whether what the tab holds is a translation and not the file itself.
+fn traducido(p: &Path) -> bool {
+    compuesto(p) || odf(p).is_some()
 }
 
 /// Si escribir en `destino` es escribir OpenDocument: por la extensión o, si es el mismo
@@ -91,6 +144,9 @@ fn tipo_destino(destino: &Path, propio: &Path) -> Option<odf::Tipo> {
 
 /// Lo que hay que escribir en `destino` a partir del OOXML de la pestaña, y las pérdidas.
 pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
+    if antigua(destino) {
+        return Err("los formatos antiguos de Office no se escriben: usa Guardar como".into());
+    }
     if ODF_PLANO.contains(&extension(destino).as_str()) {
         return Err("no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp".into());
     }
@@ -112,7 +168,7 @@ pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Ve
             Ok((c.bytes, avisos))
         }
         // Lo traducido al abrir va sin comprimir, para abrir rápido; en disco, comprimido.
-        None if odf(propio).is_some() => Ok((recomprimir(&ooxml)?, vec![])),
+        None if traducido(propio) => Ok((recomprimir(&ooxml)?, vec![])),
         None => Ok((ooxml, vec![])),
     }
 }
@@ -128,13 +184,13 @@ fn recomprimir(b: &[u8]) -> Result<Vec<u8>, String> {
     q.escribir().map_err(|e| e.to_string())
 }
 
-/// El nombre con la extensión OOXML que corresponde a uno de OpenDocument.
+/// El nombre con la extensión OOXML que corresponde a uno de OpenDocument o binario antiguo.
 pub fn en_ooxml(nombre: &str) -> String {
     let (base, ext) = nombre.rsplit_once('.').unwrap_or((nombre, ""));
     match ext.to_lowercase().as_str() {
-        "odt" | "ott" | "fodt" => format!("{base}.docx"),
-        "ods" | "ots" | "fods" => format!("{base}.xlsx"),
-        "odp" | "otp" | "fodp" => format!("{base}.pptx"),
+        "odt" | "ott" | "fodt" | "doc" | "dot" => format!("{base}.docx"),
+        "ods" | "ots" | "fods" | "xls" | "xlt" => format!("{base}.xlsx"),
+        "odp" | "otp" | "fodp" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
         _ => nombre.to_string(),
     }
 }
@@ -154,7 +210,7 @@ pub fn avisar_una_vez(destino: &Path, avisos: &[String]) -> Option<String> {
 }
 
 /// Formatos en los que se puede guardar cada clase de pestaña con Guardar como.
-pub const DE_TEXTO: &[&str] = &["docx", "odt"];
+pub const DE_TEXTO: &[&str] = &["docx", "odt", "txt", "html", "htm"];
 pub const DE_HOJA: &[&str] = &["xlsx", "ods", "csv"];
 
 #[cfg(test)]

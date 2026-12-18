@@ -204,7 +204,7 @@ impl App {
         }
         v.extend([Raya, I(Icono::Izquierda, e.alin == 0, Accion::AlinH(0)), I(Icono::Centro, e.alin == 1, Accion::AlinH(1)), I(Icono::Derecha, e.alin == 2, Accion::AlinH(2))]);
         if e.parrafo.is_some() {
-            v.extend([I(Icono::Justificar, e.alin == 3, Accion::AlinH(3)), Raya, I(Icono::Vinetas, e.lista == 1, Accion::ListaTexto(false)), I(Icono::Numeros, e.lista == 2, Accion::ListaTexto(true)), I(Icono::Sangria(false), false, Accion::Sangria(-1)), I(Icono::Sangria(true), false, Accion::Sangria(1)), I(Icono::Interlinea, false, Accion::MenuInterlinea), Raya, L("Insertar".into(), 78., Accion::MenuInsertar)]);
+            v.extend([I(Icono::Justificar, e.alin == 3, Accion::AlinH(3)), Raya, I(Icono::Vinetas, e.lista == 1, Accion::ListaTexto(false)), I(Icono::Numeros, e.lista == 2, Accion::ListaTexto(true)), I(Icono::Sangria(false), false, Accion::Sangria(-1)), I(Icono::Sangria(true), false, Accion::Sangria(1)), I(Icono::Interlinea, false, Accion::MenuInterlinea), Raya, L("Insertar".into(), 78., Accion::MenuInsertar), L("Revisar".into(), 78., Accion::Folio(super::folio::Mas::MenuRevisar))]);
         } else {
             v.extend([
                 I(Icono::Ajustar, e.ajustar, Accion::AjustarTexto),
@@ -321,6 +321,7 @@ impl App {
             Accion::MenuInterlinea => super::word::INTERLINEAS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Accion::Interlinea(i as u8))).collect(),
             Accion::MenuInsertar => {
                 let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
+                v.extend(self.insertar_folio());
                 if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                     v.extend(super::word::opciones_tabla());
                 }

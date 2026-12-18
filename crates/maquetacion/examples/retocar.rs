@@ -41,7 +41,7 @@ fn main() {
             let t = Instant::now();
             let cambio = e.tomar_cambio();
             let bien = match cambio {
-                Cambio::Nada => continue,
+                Cambio::Nada | Cambio::Comentarios => continue,
                 Cambio::Parrafo(a, b) => maquetacion::retocar(&e.doc, &mut f, a, b, &mut p, &mut h),
                 Cambio::Todo => {
                     lectura += 1;
