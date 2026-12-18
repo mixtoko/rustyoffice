@@ -319,7 +319,7 @@ impl App {
                 if self.es_dibujo_actual() {
                     v.extend(super::proyector::archivo_dibujo());
                 } else if self.es_presentacion() {
-                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
+                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Exportar diapositiva como SVG…", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Exportar(true)))), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
                 }

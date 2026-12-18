@@ -435,4 +435,21 @@ mod pruebas {
         documento::parrafos(&v.editor().unwrap().doc.secciones[0].bloques, &mut |p| t.push(p.texto()));
         assert_eq!(t, ["uno [12] dos [345]", "tres [6]"]);
     }
+
+    #[test]
+    fn texto_a_rtf_es_una_copia() {
+        let d = std::env::temp_dir().join(format!("oficina-rtf-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let mut b = Banco::nuevo();
+        b.accion(Accion::NuevoWord);
+        for c in "Año {1}".chars() {
+            b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+        }
+        let id = b.app.pestanas[b.app.actual].id;
+        b.app.guardar_en(id, d.join("a.rtf"));
+        let r = std::fs::read_to_string(d.join("a.rtf")).unwrap();
+        assert!(r.starts_with("{\\rtf1") && r.contains("A\\u241?o \\{1\\}"), "{r}");
+        assert!(b.app.pestanas[b.app.actual].cambiado(), "the document is still the unsaved one");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }
