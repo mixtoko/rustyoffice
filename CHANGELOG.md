@@ -2,6 +2,13 @@
 
 All notable changes to RustyOffice are listed here. Versions follow [Semantic Versioning](https://semver.org/); before 1.0, minor versions may change behaviour.
 
+## [Unreleased]
+
+### RustyWriter
+- Page Format dialog per section (paper, orientation, margins, page numbering, vertical alignment), different odd and even headers, "Page X of Y", page borders, a line between columns and text watermarks.
+- Line spacing modes, keep lines together, page break before, a Tabs dialog with leaders, and numbering restart, continue or start at N.
+- Captions with SEQ fields and a table of figures.
+
 ## [0.1.0-alpha] - 2026-12-18
 
 The first public release: a preview to try on everyday documents. Keep backups of anything important.
