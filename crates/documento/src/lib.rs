@@ -1,6 +1,7 @@
 //! Modelo de un documento de Word con todas las propiedades ya resueltas. Medidas en puntos.
 mod estilos;
 pub mod combinar;
+pub mod idioma;
 mod lector;
 pub mod edicion;
 mod numeracion;
@@ -41,6 +42,8 @@ pub struct PropC {
     pub enlace: Option<Arc<str>>,
     /// Comentarios que abarcan este texto, con su autor.
     pub comentario: Option<Arc<str>>,
+    /// Idioma para la ortografía: ver `idioma`.
+    pub idioma: u16,
 }
 impl Default for PropC {
     fn default() -> Self {
@@ -61,6 +64,7 @@ impl Default for PropC {
             espaciado: 0.,
             enlace: None,
             comentario: None,
+            idioma: idioma::SIN_INDICAR,
         }
     }
 }
