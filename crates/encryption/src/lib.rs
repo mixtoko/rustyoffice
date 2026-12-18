@@ -35,3 +35,32 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 /// Largest plain package accepted (like `binario::MAX_ARCHIVO`).
 pub const MAX_SIZE: usize = 512 << 20;
+
+/// A password kept while its document is open: wiped from memory when dropped.
+#[derive(Clone)]
+pub struct Password(zeroize::Zeroizing<String>);
+
+impl Password {
+    /// Takes the string and wipes the original buffer.
+    pub fn take(s: &mut String) -> Password {
+        let p = Password(zeroize::Zeroizing::new(s.clone()));
+        wipe(s);
+        p
+    }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for Password {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        // Never printed, not even in a debug log.
+        f.write_str("Password(…)")
+    }
+}
+
+/// Overwrites a string with zeros and empties it (for the fields a password was typed in).
+pub fn wipe(s: &mut String) {
+    use zeroize::Zeroize;
+    s.zeroize();
+}

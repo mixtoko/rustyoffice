@@ -12,6 +12,7 @@ mod arrastre;
 mod portapapeles;
 mod campo;
 mod componente;
+mod encrypted;
 mod formatos;
 mod instancia;
 mod interfaz;

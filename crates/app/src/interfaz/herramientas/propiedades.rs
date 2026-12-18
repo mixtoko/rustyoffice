@@ -44,6 +44,9 @@ fn de_archivo(r: &Path) -> Propiedades {
     if r.as_os_str().is_empty() || crate::formatos::antigua(r) {
         return Propiedades::default();
     }
+    if let Some(mut q) = crate::encrypted::plain_odf(r) {
+        return props::leer(&mut q);
+    }
     Paquete::abrir(r).map(|mut q| props::leer(&mut q)).unwrap_or_default()
 }
 

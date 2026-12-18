@@ -50,7 +50,7 @@ una hoja de cálculo	a spreadsheet
 una presentación	a presentation
 Ctrl+Mayús+N	Ctrl+Shift+N
 # Opening files
-El archivo tiene contraseña: todavía no se pueden abrir archivos cifrados.	The file is password-protected: encrypted files cannot be opened yet.
+El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	The file is password-protected: encrypted .doc, .xls and .ppt files cannot be opened yet.
 No se reconoce el contenido de este archivo.	The contents of this file are not recognized.
 los formatos antiguos de Office no se escriben: usa Guardar como	old Office formats cannot be written: use Save As
 no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	flat OpenDocument cannot be written: use Save As to choose .odt, .ods or .odp
@@ -1756,3 +1756,17 @@ Predeterminada: {}	Default: {}
 Español (España)	Spanish (Spain)
 Inglés (Estados Unidos)	English (USA)
 Inglés (Reino Unido)	English (UK)
+El archivo cifrado está dañado o se ha modificado.	The encrypted file is damaged or has been tampered with.
+Este archivo está protegido con contraseña.	This file is protected with a password.
+Este archivo usa un cifrado que RustyOffice no conoce ({}).	This file uses an encryption RustyOffice does not know ({}).
+La contraseña no es correcta.	The password is incorrect.
+no se ha podido cifrar: {}	could not encrypt: {}
+Contraseña de «{}»	Password for «{}»
+Escribe la contraseña	Type the password
+Escribir la contraseña…	Enter Password…
+Guardado sin contraseña	Saved without a password
+Guardar con contraseña	Save with Password
+Guardar con contraseña…	Save with Password…
+Quitar la contraseña	Remove Password
+Si la olvidas, no hay forma de recuperar el archivo.	If you forget it, there is no way to recover the file.
+Protegido con contraseña	Password Protected

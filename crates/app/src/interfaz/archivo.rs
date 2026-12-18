@@ -133,6 +133,9 @@ impl App {
     }
     /// Answer from the save dialog.
     pub(super) fn guardar_en(&mut self, id: u64, ruta: PathBuf) -> Option<Orden2> {
+        if let Some(o) = self.password_save_as(id, &ruta) {
+            return o;
+        }
         let i = self.pestanas.iter().position(|p| p.id == id)?;
         if i != self.actual {
             self.elegir(i);
@@ -196,6 +199,7 @@ impl App {
             return None;
         }
         let salida = self.datos.salida.clone();
+        let clave = self.take_pending_password();
         let p = self.pestanas.get_mut(self.actual)?;
         let mut perdidas = vec![];
         let r = (|| -> Result<bool, String> {
@@ -228,6 +232,7 @@ impl App {
             };
             let b;
             (b, perdidas) = super::herramientas::propiedades::para_guardar(&ruta, &p.ruta, p.props.as_ref().map(|x| &x.0), ooxml)?;
+            let b = crate::encrypted::seal(&ruta, &p.ruta, clave, b)?;
             ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
             Ok(true)
         })();
