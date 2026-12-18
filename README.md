@@ -54,7 +54,7 @@ It does not change your default applications: RustyOffice appears in "Open with"
 - `rustyoffice --pdf FILE out.pdf` exports without a window.
 - `herramientas/medir.sh` measures startup, memory and idle CPU in an invisible compositor. Performance is a feature: every change is measured before and after.
 
-The code, comments and commit messages are in Spanish. Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md).
+Identifiers and older comments are still in Spanish while they are being translated to English. Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: pull requests go to `develop`.
 
 ## Architecture
 A Cargo workspace of small crates: `ooxml` (ZIP, XML, themes, formats) → `hoja` (spreadsheets), `documento` (text documents) and `presentacion` (slides) → `maquetacion` (page layout) → `dibujo` (CPU rendering, no GPU) and `pdf` → `app` (windows, input, the four apps). `odf` and `binario` translate OpenDocument and legacy files to OOXML in memory.
