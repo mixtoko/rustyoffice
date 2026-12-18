@@ -1756,3 +1756,21 @@ Predeterminada: {}	Default: {}
 Español (España)	Spanish (Spain)
 Inglés (Estados Unidos)	English (USA)
 Inglés (Reino Unido)	English (UK)
+# RustyCalc: Function Wizard
+Asistente de funciones (Ctrl+F2)	Function Wizard (Ctrl+F2)
+Asistente de funciones	Function Wizard
+Base de datos	Database
+Búsqueda y referencia	Lookup and reference
+El texto de la celda ha cambiado	The text of the cell has changed
+Elige una función	Choose a function
+Escribe los argumentos y pulsa Intro	Type the arguments and press Enter
+Estadística	Statistical
+Fecha y hora	Date and time
+Financieras	Financial
+Ingeniería	Engineering
+Lógicas	Logical
+Matemáticas y trigonometría	Mathematical and trigonometric
+Ninguna función coincide	No function matches
+Resultado: no se puede calcular todavía	Result: cannot be computed yet
+Resultado: {}	Result: {}
+Usadas recientemente	Recently used

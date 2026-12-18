@@ -8,6 +8,7 @@ mod celda;
 mod condicional;
 mod datos;
 mod formato;
+mod function_wizard;
 mod grafico;
 mod filtrar;
 mod imagen;
@@ -69,6 +70,7 @@ pub(super) enum Abre {
     Estandar(u16),
     /// Scale, fit to pages and print titles of the sheet.
     ImpresionHoja,
+    FunctionWizard,
 }
 
 /// What a dialog draws, row by row.
@@ -300,6 +302,7 @@ impl App {
                 Abre::Nombres => self.abrir_nombres(),
                 Abre::Estandar(c) => self.abrir_estandar(c),
                 Abre::ImpresionHoja => self.abrir_impresion_hoja(),
+                Abre::FunctionWizard => self.open_function_wizard(),
                 x => self.abrir_datos(x),
             }
             return;
