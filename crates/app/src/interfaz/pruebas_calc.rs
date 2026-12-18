@@ -205,3 +205,21 @@ fn impresion_de_la_hoja() {
     b.app.poner_salto(true, false);
     assert_eq!(hoja(&b).impresion.saltos, (vec![], vec![2]));
 }
+
+#[test]
+fn insertar_imagen() {
+    let mut b = Banco::nuevo();
+    b.accion(Accion::Nuevo);
+    caja(&mut b, "b3");
+    let mut png = vec![];
+    image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    let r = std::env::temp_dir().join(format!("oficina-calc-im-{}.png", std::process::id()));
+    std::fs::write(&r, &png).unwrap();
+    let Some(Orden2::Imagen(id)) = b.app.hacer(Accion::Imagen) else { panic!("no file is asked for") };
+    b.app.evento(Evento::Imagen(id, r.clone()));
+    std::fs::remove_file(&r).unwrap();
+    let o = &hoja(&b).objetos;
+    assert_eq!(o.len(), 1);
+    assert!(matches!(o[0].ancla, ::hoja::Ancla::Una(p, w, h) if (p.col, p.fila) == (1, 2) && w == 8. && h == 4.));
+    b.pintar();
+}

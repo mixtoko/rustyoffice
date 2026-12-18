@@ -10,6 +10,7 @@ mod datos;
 mod formato;
 mod grafico;
 mod filtrar;
+mod imagen;
 mod nombres;
 mod paginas;
 #[cfg(test)]
