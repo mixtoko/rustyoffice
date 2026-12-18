@@ -207,6 +207,19 @@ pub fn list(root: &Elem) -> Vec<PaneEffect> {
     out
 }
 
+/// The slide's top-level shapes with their names, which can start effects.
+pub fn shape_names(root: &Elem) -> Vec<(u32, String)> {
+    let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) else { return vec![] };
+    t.elems()
+        .filter(|e| !e.is("nvGrpSpPr") && !e.is("grpSpPr") && !e.is("extLst"))
+        .filter_map(|f| {
+            let c = f.elems().next()?.child("cNvPr")?;
+            c.attr("id")?;
+            Some((f.id, c.attr("name").unwrap_or_default()))
+        })
+        .collect()
+}
+
 /// Whether the pane can change this slide's effects (or it has none).
 pub fn editable(root: &Elem) -> bool {
     primary(root).and_then(children_of).is_none_or(|l| flat(l).is_some())

@@ -1,6 +1,7 @@
 //! Animation pane (Animation > Animation Pane…): the effects of the slide in view in the order
 //! they play. Each one can be moved, removed, changed, started on click, with or after the
-//! previous one, delayed and lengthened; the preview plays the slide's effects full screen.
+//! previous one, delayed and lengthened, its text built paragraph by paragraph, or started by a
+//! click on a shape (a trigger); the preview plays the slide's effects full screen.
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::*;
 use presentation::animation::{Effect, Start};
@@ -17,6 +18,13 @@ const DOWN: u8 = 21;
 const REMOVE: u8 = 22;
 const APPLY: u8 = 23;
 const PREVIEW: u8 = 24;
+const TEXT: u8 = 16;
+const TRIGGER: u8 = 17;
+
+/// How a text can come in: as one object, or paragraph by paragraph down to a level.
+const BUILDS: [(&str, Option<u8>); 4] = [("Como un objeto", None), ("Por párrafos de 1.er nivel", Some(1)), ("Por párrafos de 2.º nivel", Some(2)), ("Por párrafos de 3.er nivel", Some(3))];
+/// Shapes offered as triggers, at most.
+const MAX_TRIGGERS: usize = 60;
 
 /// Effects the pane offers: label, effect and whether it is an exit.
 const CHOICES: [(&str, Effect, bool); 16] = [
@@ -78,12 +86,19 @@ fn label(k: usize, e: &PaneEffect) -> String {
         Start::AfterPrevious => "  →",
     };
     let len = if e.dur_ms > 1 { format!(" · {} s", seconds(e.dur_ms)) } else { String::new() };
-    format!("{}.{start}  {name} · {effect}{len}", k + 1)
+    let para = e.para.map(|p| format!(" ¶{}", p + 1)).unwrap_or_default();
+    let trigger = match e.trigger {
+        Some(_) => format!("  ⚡ {}", if e.trigger_name.is_empty() { crate::lang::tr("Forma").to_string() } else { e.trigger_name.clone() }),
+        None => String::new(),
+    };
+    format!("{}.{start}  {name}{para} · {effect}{len}{trigger}", k + 1)
 }
 
 pub(in crate::ui) struct AnimationPane {
     effects: Vec<PaneEffect>,
     sel: usize,
+    /// Shapes of the slide that can start effects: tree id and name.
+    shapes: Vec<(u32, String)>,
 }
 
 impl App {
@@ -104,7 +119,8 @@ impl App {
         let selected = v.sel.first().copied();
         let sel = selected.and_then(|id| effects.iter().position(|x| x.shape == Some(id))).unwrap_or(0);
         let fields = effects.get(sel).map(|x| vec![(DELAY, seconds(x.delay_ms)), (DURATION, seconds(x.dur_ms))]).unwrap_or_default();
-        self.open_dialog(Box::new(AnimationPane { effects, sel }), fields, LIST);
+        let shapes = e.shape_names(i).into_iter().take(MAX_TRIGGERS).collect();
+        self.open_dialog(Box::new(AnimationPane { effects, sel, shapes }), fields, LIST);
     }
 }
 
@@ -182,6 +198,14 @@ impl Content for AnimationPane {
         }
         let start = STARTS.iter().position(|s| s.1 == x.start).unwrap_or(0);
         v.push(vec![Control::Label("Inicio".into()), Control::Dropdown { id: START, width: 260., options: STARTS.iter().map(|s| s.0.to_string()).collect(), selected: start }]);
+        if x.has_text && x.effect.is_some() {
+            let k = BUILDS.iter().position(|b| b.1 == x.build_level.map(|l| l.min(3))).unwrap_or(0);
+            v.push(vec![Control::Label("Texto".into()), Control::Dropdown { id: TEXT, width: 260., options: BUILDS.iter().map(|b| b.0.to_string()).collect(), selected: k }]);
+        }
+        let mut triggers = vec![crate::lang::tr("Con la secuencia de clics").to_string()];
+        triggers.extend(self.shapes.iter().map(|s| trf!("Al hacer clic en {}", if s.1.is_empty() { crate::lang::tr("Forma").to_string() } else { s.1.clone() })));
+        let k = x.trigger.and_then(|t| self.shapes.iter().position(|s| s.0 == t)).map_or(0, |p| p + 1);
+        v.push(vec![Control::Label("Desencadenador".into()), Control::Dropdown { id: TRIGGER, width: 260., options: triggers, selected: k }]);
         if let Some(dir) = x.effect.and_then(direction_of) {
             let k = DIRECTIONS.iter().position(|d| d.1 == dir).unwrap_or(0);
             v.push(vec![Control::Label("Dirección".into()), Control::Dropdown { id: DIRECTION, width: 260., options: DIRECTIONS.iter().map(|s| s.0.to_string()).collect(), selected: k }]);
@@ -230,6 +254,26 @@ impl Content for AnimationPane {
             Act::Choose(START, c) => {
                 let Some(&(_, start)) = STARTS.get(c as usize) else { return };
                 self.change(app, d, k, |ed, i| ed.set_animation_start(i, k, start));
+            }
+            Act::Choose(TEXT, c) => {
+                let Some(&(_, level)) = BUILDS.get(c as usize) else { return };
+                self.change(app, d, k, |ed, i| ed.set_text_build(i, k, level));
+            }
+            Act::Choose(TRIGGER, c) => {
+                let trigger = match c {
+                    0 => None,
+                    c => match self.shapes.get(c as usize - 1) {
+                        Some(s) => Some(s.0),
+                        None => return,
+                    },
+                };
+                // The effect moves with its sequence: follow it.
+                let shape = self.effects.get(k).and_then(|x| x.shape);
+                self.change(app, d, k, |ed, i| ed.set_animation_trigger(i, k, trigger));
+                if let Some(p) = self.effects.iter().position(|x| x.shape == shape && x.trigger == trigger) {
+                    self.sel = p;
+                    self.fields(d);
+                }
             }
             Act::Button(UP) if k > 0 => self.change(app, d, k - 1, |ed, i| ed.move_animation(i, k, k - 1)),
             Act::Button(DOWN) if k + 1 < self.effects.len() => self.change(app, d, k + 1, |ed, i| ed.move_animation(i, k, k + 1)),

@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 
 #[path = "show_effects.rs"]
 mod effects;
+#[path = "show_triggers.rs"]
+mod triggers;
 #[path = "show_extra.rs"]
 mod extra;
 #[path = "transitions.rs"]
@@ -87,22 +89,35 @@ pub(super) struct SlideShow {
     auto_hecho: Option<usize>,
     /// Preview, settings and rehearsal of the show.
     extra: extra::ShowExtra,
+    /// Trigger clicks played: (slide, trigger shape, click position where they were played).
+    fired: Vec<(usize, u32, usize)>,
 }
+/// A shape, or one paragraph of its text.
+type Part = (u32, Option<u32>);
 struct Anim {
     k: usize,
     page: Page,
-    ranges: HashMap<u32, ((usize, usize), [f32; 4])>,
+    ranges: HashMap<Part, ((usize, usize), [f32; 4])>,
+    /// The slide's clicks, then the trigger clicks not yet played.
     steps: Steps,
+    /// The trigger shape of each of the last clicks of `steps`.
+    trig: Vec<u32>,
+    /// How many played trigger clicks it was built with.
+    fired: usize,
 }
 impl Anim {
-    /// The slide with only the animated shapes for which `show` says yes.
+    /// Clicks that come one after the other (the trigger ones wait for their shape).
+    fn main(&self) -> usize {
+        self.steps.len() - self.trig.len()
+    }
+    /// The slide with only the animated shapes (or paragraphs) for which `show` says yes.
     /// `click` clicks shown: shapes moved by motion paths are drawn where those left them.
-    fn page_with(&self, click: usize, show: impl Fn(u32) -> bool) -> Page {
-        let outside: Vec<(usize, usize)> = self.ranges.iter().filter(|(id, _)| self.steps.iter().flatten().any(|a| a.id == **id) && !show(**id)).map(|x| x.1 .0).collect();
+    fn page_with(&self, click: usize, show: impl Fn(u32, Option<u32>) -> bool) -> Page {
+        let outside: Vec<(usize, usize)> = self.ranges.iter().filter(|(id, _)| self.steps.iter().flatten().any(|a| (a.id, a.para) == **id) && !show(id.0, id.1)).map(|x| x.1 .0).collect();
         let mut commands: Vec<Command> = vec![];
         let mut n = 0;
-        let mut moved: Vec<(usize, usize, (f32, f32))> = self.ranges.iter().filter(|(id, r)| !outside.contains(&r.0) && self.steps.iter().flatten().any(|a| a.id == **id && matches!(a.effect, Effect::MotionPath(..)))).filter_map(|(id, r)| {
-            let d = self.base(*id, click);
+        let mut moved: Vec<(usize, usize, (f32, f32))> = self.ranges.iter().filter(|(id, r)| id.1.is_none() && !outside.contains(&r.0) && self.steps.iter().flatten().any(|a| a.id == id.0 && matches!(a.effect, Effect::MotionPath(..)))).filter_map(|(id, r)| {
+            let d = self.base(id.0, click);
             (d != (0., 0.)).then_some((r.0 .0, r.0 .1, d))
         }).collect();
         moved.sort_by_key(|m| m.0);
@@ -110,7 +125,9 @@ impl Anim {
         while n < total {
             if let Some(m) = moved.iter().find(|m| m.0 == n && m.1 > n) {
                 let end = m.1.min(total);
-                commands.extend(effects::translate(&self.page.commands[n..end], m.2 .0, m.2 .1));
+                // Paragraphs not yet in stay out of the moved shape too.
+                let kept: Vec<Command> = (n..end).filter(|j| !outside.iter().any(|r| r.0 <= *j && *j < r.1)).map(|j| self.page.commands[j].clone()).collect();
+                commands.extend(effects::translate(&kept, m.2 .0, m.2 .1));
                 n = end;
                 continue;
             }
@@ -215,6 +232,7 @@ impl App {
             change: false,
             auto_hecho: None,
             extra: Default::default(),
+            fired: vec![],
         });
         self.setup_show(from_here);
         Some(WindowCommand::Fullscreen(true))
@@ -237,8 +255,9 @@ impl App {
     }
     /// Number of click steps of slide `k`, reading its animations if needed.
     pub(super) fn show_steps(&mut self, k: usize) -> usize {
-        if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k) {
-            return a.steps.len();
+        let fired: Vec<(u32, usize)> = self.show.as_ref().map(|p| p.fired.iter().filter(|f| f.0 == k).map(|f| (f.1, f.2)).collect()).unwrap_or_default();
+        if let Some(a) = self.show.as_ref().and_then(|p| p.anim.as_ref()).filter(|a| a.k == k && a.fired == fired.len()) {
+            return a.main();
         }
         let id = match self.show.as_ref() {
             Some(p) => p.tab,
@@ -247,15 +266,24 @@ impl App {
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == id).map(|p| &mut p.view) else { return 0 };
         let Some(e) = v.editor.as_mut() else { return 0 };
-        let steps = e.effects(k);
-        if steps.is_empty() {
+        let mut steps = e.effects(k);
+        let triggers = e.triggers(k);
+        if steps.is_empty() && triggers.is_empty() {
             return 0;
         }
         let Ok((page, shapes)) = e.draw(k, f) else { return 0 };
-        let ranges = shapes.iter().map(|f| (f.id, (f.commands, f.bbox))).collect();
-        let n = steps.len();
+        let mut ranges: HashMap<Part, ((usize, usize), [f32; 4])> = shapes.iter().map(|f| ((f.id, None), (f.commands, f.bbox))).collect();
+        ranges.extend(shapes.iter().flat_map(|f| f.paragraphs.iter().map(|p| ((f.id, Some(p.0)), (p.1, p.2)))));
+        let mut trig = vec![];
+        for (t, clicks) in triggers {
+            trig.extend(std::iter::repeat_n(t, clicks.len()));
+            steps.extend(clicks);
+        }
+        let mut a = Anim { k, page, ranges, steps, trig, fired: fired.len() };
+        triggers::replay(&mut a, &fired);
+        let n = a.main();
         if let Some(p) = self.show.as_mut() {
-            p.anim = Some(Anim { k, page, ranges, steps });
+            p.anim = Some(a);
         }
         n
     }
@@ -274,20 +302,15 @@ impl App {
             let p = self.show.as_mut()?;
             if d > 0 && click < n {
                 // Next effect on the same slide.
-                let effects = p.anim.as_ref().map(|a| a.steps[click].clone()).unwrap_or_default();
-                p.click += 1;
-                let moving: Vec<Animation> = effects.iter().filter(|a| a.effect.emphasis() || matches!(a.effect, Effect::FlyIn(_) | Effect::Wipe(_) | Effect::Zoom)).copied().collect();
-                let fades = effects.iter().any(|a| a.effect == Effect::Fade);
-                // Each effect plays at its own delay and for its own length, as the file says.
-                let len = effects::len(&effects).max(1);
-                let together = effects.iter().all(|a| a.ini_ms == 0);
-                let t = Transition { kind: Kind::Fade, dir: Direction::Left, ms: len };
-                let solo_fundido = moving.is_empty() && together;
-                p.step = (fades || !solo_fundido).then_some(Step { de: Some((k, click)), a: (k, click + 1), t, shapes: if solo_fundido { vec![] } else { effects }, maps: None });
+                p.play_click(k);
                 return None;
             }
             if d < 0 && click > 0 {
                 (p.click, p.step) = (click - 1, None);
+                // A trigger's click goes back to waiting for its shape.
+                if let Some(j) = p.fired.iter().rposition(|f| f.0 == k && f.2 + 1 == click) {
+                    p.fired.remove(j);
+                }
                 return None;
             }
         }
@@ -314,6 +337,10 @@ impl App {
         };
         let p = self.show.as_mut()?;
         let de = current.map(|k| (k, click));
+        // A slide comes in with its triggers not played.
+        if let Some(&k) = p.order.get(a).filter(|_| d > 0) {
+            p.fired.retain(|f| f.0 != k);
+        }
         (p.i, p.click) = (a, click_target);
         p.step = match p.order.get(a) {
             Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| Step { de, a: (k, 0), t, shapes: vec![], maps: None }),
@@ -326,6 +353,7 @@ impl App {
         let Some(p) = self.show.as_mut() else { return };
         let n = n.min(p.order.len().saturating_sub(1));
         (p.i, p.click, p.step, p.screen, p.menu) = (n, 0, None, None, None);
+        p.fired.clear();
         p.number.clear();
     }
     /// Slide `k` by its number as typed (1 is the first): a hidden one is shown anyway.
@@ -429,6 +457,9 @@ impl App {
         if let Some(o) = self.media_click(x, y) {
             return o;
         }
+        if self.trigger_click(x, y) {
+            return None;
+        }
         self.move_show(1)
     }
     pub(super) fn show_right_click(&mut self, x: f32, y: f32) {
@@ -480,7 +511,7 @@ impl App {
         let animated = self.show.as_ref().and_then(|p| p.anim.as_ref()).is_some_and(|a| a.k == k);
         if animated {
             let a = self.show.as_ref()?.anim.as_ref()?;
-            return Some(Arc::new(a.page_with(click, |id| animation::visible(&a.steps, id, click))));
+            return Some(Arc::new(a.page_with(click, |id, para| animation::visible_part(&a.steps, id, para, click))));
         }
         let id = self.show.as_ref()?.tab;
         let f = &mut self.fonts;
@@ -496,8 +527,8 @@ impl App {
     fn shared_bitmap(&mut self, k: usize, click: usize, w: usize, h: usize) -> Option<Map> {
         let a = self.show.as_ref()?.anim.as_ref().filter(|a| a.k == k)?;
         // Shapes emphasised or moving in this click are drawn over it.
-        let over = |id: u32| a.steps.get(click).is_some_and(|p| p.iter().any(|x| x.id == id && x.effect.emphasis()));
-        let g = a.page_with(click, |id| animation::visible(&a.steps, id, click) && animation::visible(&a.steps, id, click + 1) && !over(id));
+        let over = |id: u32, para: Option<u32>| a.steps.get(click).is_some_and(|p| p.iter().any(|x| x.id == id && x.para == para && x.effect.emphasis()));
+        let g = a.page_with(click, |id, para| animation::visible_part(&a.steps, id, para, click) && animation::visible_part(&a.steps, id, para, click + 1) && !over(id, para));
         Some(Map::from_page(&g, w, h, 0, &mut self.painter))
     }
     /// Paints the main window during the show: the slide, or the presenter console. False if it cannot.
@@ -632,20 +663,20 @@ impl App {
         l.push_clip(x0, y0, pw * s, ph * s);
         let n = t.ms;
         // Shapes emphasised in this click, drawn once with all their effects.
-        let mut finished: Vec<u32> = vec![];
+        let mut finished: Vec<Part> = vec![];
         for f in shapes {
             let q = soft(effects::progress(f, k, n));
-            let Some(((i0, i1), [cx, cy, cw, ch])) = an.ranges.get(&f.id).copied() else { continue };
+            let Some(((i0, i1), [cx, cy, cw, ch])) = an.ranges.get(&(f.id, f.para)).copied() else { continue };
             let Some(cmds) = an.page.commands.get(i0..i1.min(an.page.commands.len())) else { continue };
             if f.effect.emphasis() {
-                if finished.contains(&f.id) {
+                if finished.contains(&(f.id, f.para)) {
                     continue;
                 }
-                finished.push(f.id);
+                finished.push((f.id, f.para));
                 // Where earlier paths left it, then this click's effects one over the other.
                 let mut acc = an.base(f.id, a.1.saturating_sub(1));
                 let mut o = effects::translate(cmds, acc.0, acc.1);
-                for g in shapes.iter().filter(|g| g.id == f.id && g.effect.emphasis()) {
+                for g in shapes.iter().filter(|g| g.id == f.id && g.para == f.para && g.effect.emphasis()) {
                     let qg = soft(effects::progress(g, k, n));
                     let center = (cx + cw / 2. + acc.0, cy + ch / 2. + acc.1);
                     o = effects::emphasis(&o, g.effect, qg, center, pw, ph);
