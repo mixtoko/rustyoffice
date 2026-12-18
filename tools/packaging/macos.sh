@@ -2,7 +2,7 @@
 # Builds RustyOffice.app (universal: x86_64 and arm64) inside a .dmg, signed ad hoc.
 # One bundle holds the four components; it declares every document type so it shows
 # up in Finder's "Open With" without becoming the default.
-# Usage: herramientas/paquetes/macos.sh VERSION UNIVERSAL_BINARY PNG_ICONS_DIR OUT_DIR
+# Usage: tools/packaging/macos.sh VERSION UNIVERSAL_BINARY PNG_ICONS_DIR OUT_DIR
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 V=${1:?version}; BIN=${2:?binary}; PNG=${3:?png icons}; OUT=$(python3 -c 'import os,sys;print(os.path.abspath(sys.argv[1]))' "${4:?out dir}")
@@ -12,10 +12,10 @@ APP=$T/dmg/RustyOffice.app
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/licenses"
 cp "$BIN" "$APP/Contents/MacOS/rustyoffice"
 chmod 755 "$APP/Contents/MacOS/rustyoffice"
-"$BIN" --paquete plist "$V" > "$APP/Contents/Info.plist"
+"$BIN" --package plist "$V" > "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
-for id in $("$BIN" --componentes); do
+for id in $("$BIN" --components); do
   S=$T/$id.iconset; mkdir -p "$S"
   for s in 16 32 128 256 512; do
     cp "$PNG/$id-$s.png" "$S/icon_${s}x${s}.png"
@@ -23,7 +23,7 @@ for id in $("$BIN" --componentes); do
   done
   iconutil -c icns "$S" -o "$APP/Contents/Resources/$id.icns"
 done
-cp LICENSE crates/dibujo/fuentes/LICENCIA-* "$APP/Contents/Resources/licenses/"
+cp LICENSE crates/render/fonts/LICENSE-* "$APP/Contents/Resources/licenses/"
 # Ad hoc signature: Apple Silicon refuses to run unsigned code. It is not a Developer ID,
 # so Gatekeeper still asks the first time (see README).
 codesign --force --sign - --timestamp=none "$APP"

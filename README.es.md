@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="instalacion/rustyoffice.svg" width="96" alt="Logotipo de RustyOffice">
+  <img src="install/rustyoffice.svg" width="96" alt="Logotipo de RustyOffice">
 </p>
 
 <h1 align="center">RustyOffice</h1>
@@ -72,7 +72,7 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) se abr
 
 El 18 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice compilado en modo release. La máquina estaba haciendo otras cosas a la vez (carga media entre 1 y 6), así que las cifras son orientativas.
 
-[`herramientas/comparar_libreoffice.py`](herramientas/comparar_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 5. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `herramientas/banco.sh`; los otros salen de `herramientas/muestras.py`.
+[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 5. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
 </details>
 
 ## Qué hace
@@ -204,7 +204,7 @@ Los paquetes preliminares están en la [página de versiones](https://github.com
 ### Instalar
 #### Windows (10 y 11, x64 o Arm64)
 - **Instalador:** ejecuta `rustyoffice-VERSIÓN-windows-x64-setup.exe` (o `-arm64-`). Se instala solo para tu usuario, sin permisos de administrador, y añade RustyOffice, RustyWriter, RustyCalc y RustyImpress al menú Inicio. El instalador todavía no está firmado, así que SmartScreen puede decir que el editor es desconocido: pulsa *Más información* y luego *Ejecutar de todas formas*. Se desinstala desde *Configuración > Aplicaciones*.
-- **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --componente rustywriter` (o `rustycalc`, `rustyimpress`) abre directamente un programa.
+- **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (o `rustycalc`, `rustyimpress`) abre directamente un programa.
 
 #### macOS (11 Big Sur o posterior, Apple silicon e Intel)
 Abre `rustyoffice-VERSIÓN-macos-universal.dmg` y arrastra **RustyOffice** a *Aplicaciones*. Una sola app lleva toda la suite: abre el lanzador, y los documentos se abren en ventanas de RustyWriter, RustyCalc o RustyImpress.
@@ -232,11 +232,11 @@ Hace falta una versión estable reciente de Rust.
 ```sh
 git clone https://github.com/mixtoko/rustyoffice
 cd rustyoffice
-./instalar.sh            # Linux: compila e instala en ~/.local, sin root
-./instalar.sh --quitar   # desinstala
+./install.sh            # Linux: compila e instala en ~/.local, sin root
+./install.sh --uninstall   # desinstala
 ```
 
-En Windows y macOS, `cargo build --release -p app` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `herramientas/paquetes/` (ver `.github/workflows/release.yml`).
+En Windows y macOS, `cargo build --release -p app` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `tools/packaging/` (ver `.github/workflows/release.yml`).
 
 ## Estado y planes
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
@@ -249,14 +249,14 @@ RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene 
 El [documento de diseño](docs/superpowers/specs/2026-12-18-suite-design.md) cuenta hacia dónde va la suite.
 
 ## Contribuir
-Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. Los identificadores y los comentarios antiguos siguen en español mientras se traducen al inglés.
+Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/en.tsv`.
 
 - `cargo test --workspace`
-- `rustyoffice --captura ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--guion`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana.
+- `rustyoffice --screenshot ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--script`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana.
 - `cargo test -p odf -- --ignored libreoffice` comprueba que LibreOffice abre los ODS que escribe RustyCalc (sin ventana y con un perfil de usar y tirar); `ODF_COMPARAR=a.ods:b.ods cargo test -p odf -- --ignored comparar_con_libreoffice --nocapture` compara la traducción de ODS reales con la de LibreOffice.
-- `herramientas/medir.sh` mide arranque, memoria y CPU en reposo en un compositor invisible. El rendimiento es una función más: cada cambio se mide antes y después.
-- **Antes de cada fusión**, `herramientas/banco.sh --compare`: compila, crea en `target/banco` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, latencia de pulsaciones en RustyWriter y RustyCalc (primer clic, letras e Intro por separado), PDF, memoria, CPU en reposo y tamaño del binario. Lo que empeore más de un 10 % respecto a `herramientas/linea_base.txt` sale en rojo y el script termina con 1. Con la máquina cargada, mejor `--against BINARIO_ANTERIOR`, que mide los dos por turnos. `--save` rehace la línea base; `--quick` mide solo lo pequeño y sin ventana.
-- `herramientas/comparar_libreoffice.py` hace la comparación de arriba; `herramientas/capturas.sh` hace las capturas de `docs/images` con los documentos de ejemplo que escribe `herramientas/muestras.py`.
+- `tools/measure.sh` mide arranque, memoria y CPU en reposo en un compositor invisible. El rendimiento es una función más: cada cambio se mide antes y después.
+- **Antes de cada fusión**, `tools/bench.sh --compare`: compila, crea en `target/bench` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, latencia de pulsaciones en RustyWriter y RustyCalc (primer clic, letras e Intro por separado), PDF, memoria, CPU en reposo y tamaño del binario. Lo que empeore más de un 10 % respecto a `tools/baseline.txt` sale en rojo y el script termina con 1. Con la máquina cargada, mejor `--against BINARIO_ANTERIOR`, que mide los dos por turnos. `--save` rehace la línea base; `--quick` mide solo lo pequeño y sin ventana.
+- `tools/compare_libreoffice.py` hace la comparación de arriba; `tools/screenshots.sh` hace las capturas de `docs/images` con los documentos de ejemplo que escribe `tools/samples.py`.
 
 ## Arquitectura
 Un espacio de trabajo de Cargo con crates pequeños: `ooxml` (ZIP, XML, temas, formatos) → `hoja` (hojas de cálculo), `documento` (textos) y `presentacion` (diapositivas) → `maquetacion` (páginas) → `dibujo` (dibujo por CPU, sin GPU) y `pdf` → `app` (ventanas, entrada y los cuatro programas). `odf` y `binario` traducen en memoria OpenDocument y los formatos antiguos a OOXML; `ecuaciones` compone las ecuaciones y `ortografia` revisa la ortografía.
@@ -267,4 +267,4 @@ Si RustyOffice te ahorra tiempo, puedes apoyarlo en Ko-fi.
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)
 
 ## Licencia
-[Mozilla Public License 2.0](LICENSE), la misma licencia que LibreOffice. Las fuentes Carlito y Caladea incluidas conservan sus propias licencias (en `crates/dibujo/fuentes`).
+[Mozilla Public License 2.0](LICENSE), la misma licencia que LibreOffice. Las fuentes Carlito y Caladea incluidas conservan sus propias licencias (en `crates/render/fuentes`).

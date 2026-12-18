@@ -1,5 +1,5 @@
 """Calculates many formulas with RustyOffice and with LibreOffice and shows the differences.
-Usage: python3 -I comparar_formulas.py VOLCAR FOLDER [-v]   (VOLCAR = target/release/examples/volcar)"""
+Usage: python3 -I compare_formulas.py VOLCAR FOLDER [-v]   (VOLCAR = target/release/examples/volcar)"""
 import csv, subprocess, sys, zipfile, pathlib, re, html
 volcar, d = sys.argv[1], pathlib.Path(sys.argv[2])
 NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'

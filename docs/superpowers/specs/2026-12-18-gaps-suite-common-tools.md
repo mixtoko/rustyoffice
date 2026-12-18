@@ -44,7 +44,7 @@ RustyCalc, RustyImpress and RustyDraw. Branch `feature/suite-common-tools`.
 Anything not done by the end of the branch stays here as the next steps.
 
 ## Status at the end of the branch
-1. Done: `crates/busqueda` (literal search without allocations, own backtracking regex
+1. Done: `crates/search` (literal search without allocations, own backtracking regex
    engine with a step budget, `$0`-`$9`/`&` replacements); the find bar of all four apps
    has the three toggles (Alt+C, Alt+W, Alt+R) and reports a bad expression in place.
 2. Done: the list button (☰, Alt+Enter) shows up to every result with its place and

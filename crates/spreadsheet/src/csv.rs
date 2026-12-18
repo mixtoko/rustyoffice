@@ -705,7 +705,7 @@ mod tests {
         let o = Output { sep: b'\t', code: Encoding::Iso885915, always_quote: true };
         assert_eq!(export_with(&l, 0, &o), b"\"a\"\t\"1,5\"\r\n\"x\ty\"\t\"\xa4\"\r\n".to_vec());
     }
-    /// CSV=/path/file.csv cargo test --release -p hoja tiempo_importar -- --ignored --nocapture
+    /// CSV=/path/file.csv cargo test --release -p spreadsheet time_import -- --ignored --nocapture
     #[test]
     #[ignore]
     fn time_import() {

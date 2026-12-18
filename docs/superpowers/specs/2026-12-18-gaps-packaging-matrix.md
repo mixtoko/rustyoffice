@@ -18,15 +18,15 @@ baseline the README promises (2.35).
    24.04, Fedora latest, openSUSE Leap 16.0 and Tumbleweed, Arch Linux; x86_64 and
    aarch64, Arch x86_64 only), the Windows `.zip` and the silent installer on x64 and
    arm64 runners, and the `.dmg` on Apple silicon and Intel runners. Each runs
-   `herramientas/paquetes/smoke.sh`: `--help`, `--version`, `--componentes`, and
-   `--captura` plus `--pdf` of a generated `.docx`, `.xlsx` and `.pptx`
-   (`herramientas/muestras.py`). The release job needs all of it.
+   `tools/packaging/smoke.sh`: `--help`, `--version`, `--components` (and the old `--componentes`), and
+   `--screenshot` plus `--pdf` of a generated `.docx`, `.xlsx` and `.pptx`
+   (`tools/samples.py`). The release job needs all of it.
 2. **glibc baseline and libraries** (done). `elf-check.sh` fails the Linux build if a
    symbol needs glibc newer than 2.35 or the binary links a library other than libc,
    libm, libgcc_s and fontconfig; the containers resolve every library with the dynamic
    loader (what `ldd` does) after installing the package on a bare system.
 3. **Flatpak bundle** (done). `flatpak.sh` builds `rustyoffice-VERSION-linux-ARCH.flatpak`
-   with flatpak-builder in a Fedora container from the manifest `manifiestos.sh` writes
+   with flatpak-builder in a Fedora container from the manifest `manifests.sh` writes
    (now runtime 25.08, exported files named after the app id), installs it and runs the
    smoke test through `flatpak run`.
 4. **Arch Linux package** (done). `arch.sh` builds `rustyoffice-bin-*.pkg.tar.zst` for

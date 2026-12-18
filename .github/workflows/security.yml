@@ -8,7 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
-  dependencias:
+  dependencies:
     name: Vulnerabilities, licenses and sources
     runs-on: ubuntu-latest
     steps:
