@@ -11,6 +11,7 @@ mod ortografia;
 mod animation_pane;
 mod clasificador;
 mod extra;
+mod show_settings;
 mod mas;
 mod patron;
 mod pie;
