@@ -230,16 +230,19 @@ impl App {
         let contrast = p.contrast;
         const ROW_H: f32 = 36.;
         let ui_lang = p.ui_lang;
-        let (w, h) = (600., 56. + 12. * ROW_H + 66.);
+        // The label column fits the longest label (German ones run long).
+        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Idioma de la interfaz", "Configuración regional"];
+        let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
+        let (w, h) = (412. + col, 56. + 12. * ROW_H + 66.);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
-        let (xl, xc) = (x + 22., x + 210.);
+        let (xl, xc) = (x + 22., x + 22. + col);
         let row = |i: f32| y + 56. + i * ROW_H;
         let tag = |a: &mut App, o: &mut Vec<Command>, s: &str, i: f32| {
             a.label(o, s, xl, row(i) + 13., SIZE, t.text, false);
         };
         // Who you are.
         tag(self, o, "Tu nombre", 0.);
-        self.paint_common_field(o, &name, [xc, row(0.), w - 242., 26.], t);
+        self.paint_common_field(o, &name, [xc, row(0.), w - col - 54., 26.], t);
         self.label(o, "Para comentarios y control de cambios", xc, row(0.) + 38., 12., t.muted, false);
         // Recovery and autosave.
         tag(self, o, "Copia de recuperación", 1.4);

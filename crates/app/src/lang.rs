@@ -293,6 +293,17 @@ fn translate(l: Lang, s: &str) -> &str {
     }
 }
 
+/// A key combination as the interface language writes it: `Ctrl+O` is `Strg+O` in German
+/// (the table gives the ones with other key names, like `Ctrl+Mayús+S`).
+pub fn shortcut(s: &str) -> Cow<'_, str> {
+    let t = tr(s);
+    if lang() == Lang::De && t.contains("Ctrl") {
+        Cow::Owned(t.replace("Ctrl", "Strg"))
+    } else {
+        Cow::Borrowed(t)
+    }
+}
+
 /// [`tr`] for a word whose translation depends on where it is: the table key is
 /// `context::Spanish` (Spanish "Horizontal" is "Landscape" for paper, "Horizontal" for alignment).
 pub fn trc<'a>(context: &str, s: &'a str) -> &'a str {
@@ -457,7 +468,10 @@ mod tests {
         case(Lang::PtBr, "Archivo ▾", "Arquivo ▾");
         case(Lang::PtBr, "Datos ▾", "Dados ▾");
         case(Lang::Ca, "Ayuda ▾", "Ajuda ▾");
+        set_global(Lang::De);
+        assert_eq!((shortcut("Ctrl+O"), shortcut("Ctrl+Mayús+S")), ("Strg+O".into(), "Strg+Umschalt+S".into()));
         set_global(Lang::Fr);
+        assert_eq!((shortcut("Ctrl+O"), shortcut("Ctrl+Mayús+S")), ("Ctrl+O".into(), "Ctrl+Maj+S".into()));
         assert_eq!(trf!("Página {} de {}", 2, 7), "Page 2 sur 7");
         assert_eq!(trc("papel", "Horizontal"), "Paysage");
         assert_eq!(tr("algo que no está"), "algo que no está");

@@ -418,7 +418,7 @@ impl App {
             List::Options(v) => {
                 let mut w = 120f32;
                 for x in &v {
-                    let a = if x.shortcut.is_empty() { 0. } else { self.width(x.shortcut, 13., false) + 24. };
+                    let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
                     let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
                     w = w.max(tw + a + 32.);
                 }
@@ -452,8 +452,9 @@ impl App {
                             self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
                         }
                         if !q.shortcut.is_empty() {
-                            let a = self.width(q.shortcut, 13., false);
-                            self.label(o, q.shortcut, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
+                            let k = crate::lang::shortcut(q.shortcut);
+                            let a = self.width(&k, 13., false);
+                            self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
                         }
                         self.areas.push((c, a));
                         yy += ROW_H;

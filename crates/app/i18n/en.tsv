@@ -2074,3 +2074,15 @@ Fila {}	Row {}
 Orden natural (2 antes que 10)	Natural order (2 before 10)
 Orden personalizado 	Custom sort order 
 (ninguno)	(none)
+# Interface language and more spreadsheet locales
+Francés (Francia)	French (France)
+Alemán (Alemania)	German (Germany)
+Italiano (Italia)	Italian (Italy)
+Portugués (Portugal)	Portuguese (Portugal)
+Portugués (Brasil)	Portuguese (Brazil)
+Catalán (España)	Catalan (Spain)
+Español (México)	Spanish (Mexico)
+Inglés (Australia)	English (Australia)
+Inglés (Canadá)	English (Canada)
+Inglés (India)	English (India)
+Del sistema: {}	System: {}
