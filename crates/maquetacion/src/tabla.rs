@@ -1,4 +1,4 @@
-//! Tablas: anchos, altos y reparto entre páginas.
+//! Tables: widths, heights and splitting across pages.
 use crate::paginas::{Motor, Pieza};
 use crate::Dibujado;
 use dibujo::{Orden, Patron};
@@ -14,7 +14,7 @@ pub(crate) struct CeldaM {
     margen: [f32; 4],
     vertical: Vertical,
     union: UnionV,
-    /// Filas que abarca si inicia una unión vertical.
+    /// Rows it spans if it starts a vertical merge.
     abarca: usize,
 }
 pub(crate) struct FilaM {
@@ -64,7 +64,7 @@ impl Motor<'_> {
         v.resize(n.max(v.len()), 0.);
         v.truncate(n);
         if v.iter().any(|w| *w < 1.) {
-            // Sin rejilla útil: se usan los anchos de las celdas.
+            // No usable grid: the cell widths are used.
             let mut p = vec![0f32; n];
             for f in &t.filas {
                 let mut c = f.antes;
@@ -94,7 +94,7 @@ impl Motor<'_> {
             AnchoT::Puntos(_) => suma,
             AnchoT::Fraccion(k) => disp * k,
         };
-        // Una tabla que se sale mucho de la hoja se encoge para poder leerla entera.
+        // A table that goes far off the page is shrunk so it can be read whole.
         let quiere = if quiere > disp * 1.35 { disp } else { quiere };
         let k = if suma > 0. { quiere / suma } else { 1. };
         v.iter_mut().for_each(|w| *w *= k);
@@ -146,7 +146,7 @@ impl Motor<'_> {
             }
             filas.push(m);
         }
-        // Uniones verticales: cuántas filas abarcan y si su texto obliga a crecer a la última.
+        // Vertical merges: how many rows they span and whether their text forces the last one to grow.
         for i in 0..filas.len() {
             for j in 0..filas[i].celdas.len() {
                 let k = &filas[i].celdas[j];
@@ -188,8 +188,8 @@ impl Motor<'_> {
         TablaM { x, filas, bordes, p }
     }
 
-    /// Reparte el contenido de las uniones verticales que empiezan en la fila `i`: lo que no cabe en
-    /// `hueco` pasa a la primera fila de la página siguiente.
+    /// Splits the content of the vertical merges that start at row `i`: what does not fit in
+    /// `hueco` moves to the first row of the next page.
     pub(crate) fn repartir_uniones(t: &mut TablaM, i: usize, hueco: f32) {
         for j in 0..t.filas[i].celdas.len() {
             let (x, abarca, alto) = (t.filas[i].celdas[j].x, t.filas[i].celdas[j].abarca, t.filas[i].celdas[j].alto);
@@ -233,7 +233,7 @@ impl Motor<'_> {
             }
         }
     }
-    /// La última fila de una unión crece si su contenido no cabe.
+    /// The last row of a merge grows if its content does not fit.
     fn crecer(t: &mut TablaM, i: usize, j: usize) {
         let c = &t.filas[i].celdas[j];
         let fin = (i + c.abarca).min(t.filas.len());
@@ -243,7 +243,7 @@ impl Motor<'_> {
         }
     }
 
-    /// Dibuja la fila `i`. Los bordes van aparte para quedar por encima de los fondos.
+    /// Draws row `i`. Borders go separately so they end up above the shading.
     pub(crate) fn pintar_fila(&mut self, t: &mut TablaM, i: usize, d: &mut Dibujado, bordes: &mut Vec<Orden>, notas: &mut Vec<usize>, y: f32, repetir: bool) {
         let altos: Vec<f32> = t.filas[i..].iter().take(1000).map(|f| f.alto).collect();
         let f = &mut t.filas[i];
@@ -283,9 +283,9 @@ impl Motor<'_> {
         }
     }
 
-    /// Separa lo que cabe en `hueco`. La fila original queda con el resto. `None` si no cabe nada.
+    /// Separates what fits in `hueco`. The original row keeps the rest. `None` if nothing fits.
     pub(crate) fn partir_fila(f: &mut FilaM, hueco: f32, obligado: bool) -> Option<FilaM> {
-        // Con una unión que sigue más abajo solo se parte si no hay otro remedio.
+        // With a merge that continues further down, it is only split if there is no other way.
         let une = f.celdas.iter().any(|c| c.abarca > 1 && !c.piezas.is_empty());
         if f.exacto || (f.no_partir || une) && !obligado {
             return None;
@@ -331,7 +331,7 @@ impl Motor<'_> {
             c.alto = c.piezas.iter().map(|p| p.alto).sum::<f32>() + m;
             c.vertical = Vertical::Arriba;
             c.bordes[0] = c.bordes[0].or(c.bordes[2]);
-            // Lo que queda de una unión dispone también de las filas siguientes.
+            // What remains of a merge also gets the following rows.
             if c.abarca == 1 {
                 resto = resto.max(c.alto);
             }

@@ -1,9 +1,9 @@
-//! Pegar HTML de otras aplicaciones y copiar lo elegido como HTML.
+//! Paste HTML from other applications and copy the selection as HTML.
 use super::*;
 use crate::html::{BloqueHtml, TrozoHtml};
 
 impl Editor {
-    /// Estilo de título del documento para un nivel (0 es Título 1), creándolo si no hay.
+    /// Heading style of the document for a level (0 is Heading 1), creating it if there is none.
     fn estilo_titulo(&mut self, n: u8) -> Option<String> {
         let nombre = format!("heading {}", n + 1);
         let estilos = self.parte_de("styles").and_then(|p| self.q.xml(&p).ok());
@@ -52,7 +52,7 @@ impl Editor {
         }
         Ok(o)
     }
-    /// Pega HTML con su formato: párrafos, títulos, listas y tablas sencillas.
+    /// Pastes HTML with its format: paragraphs, headings, lists and simple tables.
     pub fn pegar_html(&mut self, sel: Seleccion, html: &str) -> R<Seleccion> {
         let v = crate::html::leer(html);
         if v.is_empty() {
@@ -63,7 +63,7 @@ impl Editor {
             let f = self.fuentes(a.p);
             self.raiz(a.p).buscar(a.p).and_then(|p| formato_en(p, &f, a.i))
         };
-        // Sin negrita ni nada que venga del sitio: eso lo pone el HTML.
+        // No bold or anything else coming from the place: the HTML sets that.
         let base = base.map(|mut b| {
             b.hijos.retain(|h| !matches!(h, Hijo::E(x) if matches!(x.local(), "b" | "bCs" | "i" | "iCs" | "u" | "strike" | "dstrike" | "color" | "highlight" | "shd" | "rStyle" | "vertAlign")));
             b
@@ -128,7 +128,7 @@ impl Editor {
                 }
             }
         }
-        // Se pega entre párrafos: delante y detrás de una tabla hace falta uno.
+        // It is pasted between paragraphs: before and after a table one is needed.
         if elems.first().is_some_and(|e| e.es("tbl")) {
             let p = self.e("p", &[]);
             elems.insert(0, p);
@@ -139,7 +139,7 @@ impl Editor {
         }
         self.pegar(sel, &Recorte(elems))
     }
-    /// Lo elegido como HTML, para pegarlo con formato en otras aplicaciones.
+    /// The selection as HTML, to paste it with format in other applications.
     pub fn html_de(&self, sel: Seleccion) -> String {
         let (a, b) = self.ordenada(sel);
         let mut o = String::new();

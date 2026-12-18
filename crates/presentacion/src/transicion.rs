@@ -1,4 +1,4 @@
-//! Transiciones entre diapositivas: las corrientes se leen, se eligen y se escriben.
+//! Transitions between slides: the common ones are read, chosen and written.
 use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
 use ooxml::xml::Nodo;
 
@@ -11,7 +11,7 @@ pub enum Tipo {
     Barrido,
     Cubrir,
 }
-/// Hacia dónde se mueve lo que entra.
+/// Which way what comes in moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Dir {
     #[default]
@@ -24,7 +24,7 @@ pub enum Dir {
 pub struct Transicion {
     pub tipo: Tipo,
     pub dir: Dir,
-    /// Duración en milisegundos.
+    /// Duration in milliseconds.
     pub ms: u32,
 }
 pub const TIPOS: [(Tipo, &str); 5] = [(Tipo::Ninguna, "Sin transición"), (Tipo::Desvanecer, "Desvanecer"), (Tipo::Empujar, "Empujar"), (Tipo::Barrido, "Barrido"), (Tipo::Cubrir, "Cubrir")];
@@ -38,7 +38,7 @@ fn dir(s: Option<&str>) -> Dir {
     }
 }
 
-/// La transición de una diapositiva, dentro o fuera de un contenido alternativo.
+/// The transition of a slide, inside or outside an alternate content.
 pub fn leer(sld: &Nodo) -> Transicion {
     let t = sld.hijo("transition").or_else(|| {
         sld.todos("AlternateContent").find_map(|a| a.hijo("Choice").and_then(|c| c.hijo("transition")).or_else(|| a.hijo("Fallback").and_then(|c| c.hijo("transition"))))
@@ -55,18 +55,18 @@ pub fn leer(sld: &Nodo) -> Transicion {
         "push" => Tipo::Empujar,
         "wipe" => Tipo::Barrido,
         "cover" => Tipo::Cubrir,
-        // Las demás se ven como la más parecida a todas.
+        // The others are shown as the closest one we have.
         _ => Tipo::Desvanecer,
     };
     let d = match &*e.nombre {
-        // Por omisión, empujar sube desde abajo.
+        // By default, push goes up from the bottom.
         "push" if e.atr("dir").is_none() => Dir::Arr,
         _ => dir(e.atr("dir")),
     };
     Transicion { tipo, dir: d, ms: ms.clamp(50, 10_000) }
 }
 
-/// Pone la transición en el árbol de una diapositiva, sustituyendo la que hubiera.
+/// Sets the transition in a slide's tree, replacing whatever was there.
 pub fn poner(a: &mut Arbol, t: Transicion) {
     // The automatic advance stays with the slide whatever its transition.
     let avance = avance(&a.raiz.a_nodo());

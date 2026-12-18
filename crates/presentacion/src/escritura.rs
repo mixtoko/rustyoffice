@@ -1,8 +1,8 @@
-//! Texto de las formas: escribir, borrar, partir y dar formato sobre el XML original.
-//! Se trabaja sobre una copia del `txBody`, que luego se devuelve a su sitio.
+//! Text of shapes: typing, deleting, splitting and formatting on top of the original XML.
+//! The work is done on a copy of the `txBody`, which is then put back in its place.
 use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
 
-/// Posición en el texto de una forma: párrafo y byte de su texto lógico.
+/// Position in the text of a shape: paragraph and byte of its logical text.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PosT {
     pub p: usize,
@@ -23,10 +23,10 @@ pub enum FormatoT {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FormatoP {
-    /// 0 izquierda, 1 centro, 2 derecha, 3 justificado.
+    /// 0 left, 1 centre, 2 right, 3 justified.
     Alin(u8),
     Nivel(i32),
-    /// 0 ninguna, 1 viñeta, 2 número.
+    /// 0 none, 1 bullet, 2 number.
     Vineta(u8),
 }
 
@@ -35,7 +35,7 @@ const ORDEN_PPR: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "b
 const RELLENOS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const VINETAS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
 
-/// Largo de un hijo de párrafo en el texto lógico.
+/// Length of a paragraph child in the logical text.
 fn largo_hijo(e: &Elem) -> usize {
     match e.local() {
         "r" | "fld" => e.hijo("t").map_or(0, |t| t.texto().len()),
@@ -88,7 +88,7 @@ pub fn enlace_en(tx: &Elem, pos: PosT) -> Option<(String, PosT, PosT)> {
 pub fn largo(tx: &Elem, p: usize) -> usize {
     par(tx, p).map_or(0, |p| p.elems().map(largo_hijo).sum())
 }
-/// Prefijo de DrawingML dentro del cuerpo.
+/// DrawingML prefix inside the body.
 fn pre(tx: &Elem) -> String {
     tx.elems().find(|e| e.es("p") || e.es("bodyPr")).map_or("a".into(), |e| e.prefijo().to_string())
 }
@@ -102,7 +102,7 @@ fn corte(s: &str, i: usize) -> usize {
     }
     i
 }
-/// Hijo y principio de cada elemento del párrafo.
+/// Child and start of each element of the paragraph.
 fn tramos(p: &Elem) -> Vec<(usize, usize, usize)> {
     let mut v = vec![];
     let mut a = 0;
@@ -130,7 +130,7 @@ fn elem_mut(p: &mut Elem, k: usize) -> Option<&mut Elem> {
         _ => None,
     }
 }
-/// Sitio para un trozo nuevo: antes de `endParaRPr` y de lo que va al final.
+/// Place for a new run: before `endParaRPr` and whatever goes at the end.
 fn final_de(p: &Elem) -> usize {
     p.hijos.iter().position(|h| matches!(h, Hijo::E(e) if e.es("endParaRPr") || e.es("extLst"))).unwrap_or(p.hijos.len())
 }
@@ -139,7 +139,7 @@ fn poner_t(r: &mut Elem, s: &str) {
         t.poner_texto(s);
     }
 }
-/// Formato de un trozo hecho a partir del de fin de párrafo.
+/// Format of a run made from the end-of-paragraph one.
 fn rpr_de_fin(a: &mut Arbol, p: &Elem, pre: &str) -> Elem {
     match p.hijo("endParaRPr") {
         Some(e) => {
@@ -163,7 +163,7 @@ fn trozo(a: &mut Arbol, pre: &str, rpr: Elem, s: &str) -> Elem {
     r.hijos.push(Hijo::E(t));
     r
 }
-/// Parte un trozo de texto en el byte `k`; el de detrás queda en `i + 1`.
+/// Splits a text run at byte `k`; the second part ends up at `i + 1`.
 fn partir_trozo(a: &mut Arbol, p: &mut Elem, i: usize, k: usize) {
     let Some(r) = elem(p, i).filter(|r| r.es("r")) else { return };
     let t = r.hijo("t").map_or(String::new(), |t| t.texto());
@@ -178,7 +178,7 @@ fn partir_trozo(a: &mut Arbol, p: &mut Elem, i: usize, k: usize) {
     }
     p.hijos.insert(i + 1, Hijo::E(b));
 }
-/// Hace que haya un corte entre trozos en `i` y devuelve el hijo que empieza ahí.
+/// Makes sure there is a boundary between runs at `i` and returns the child that starts there.
 fn aislar(a: &mut Arbol, p: &mut Elem, i: usize) -> usize {
     for (k, s, e) in tramos(p) {
         if s < i && i < e && elem(p, k).is_some_and(|x| x.es("r")) {
@@ -198,7 +198,7 @@ fn insertar_en(a: &mut Arbol, p: &mut Elem, i: usize, s: &str, formato: &[Format
     }
     let ts = tramos(p);
     if formato.is_empty() {
-        // Se escribe en el trozo que acaba aquí o, si no, en el que empieza.
+        // Typing goes into the run that ends here or, failing that, the one that starts here.
         let antes = ts.iter().find(|(k, a0, e)| *a0 < i && i <= *e && elem(p, *k).is_some_and(|x| x.es("r")));
         let despues = ts.iter().find(|(k, a0, _)| *a0 == i && elem(p, *k).is_some_and(|x| x.es("r")));
         if let Some(&(k, a0, _)) = antes.or(despues) {
@@ -214,7 +214,7 @@ fn insertar_en(a: &mut Arbol, p: &mut Elem, i: usize, s: &str, formato: &[Format
             return;
         }
     }
-    // Trozo nuevo, con el formato del de al lado o el de fin de párrafo.
+    // New run, with the format of the neighbouring one or of the paragraph end.
     let vecino = ts.iter().rev().find(|(k, a0, _)| *a0 < i && elem(p, *k).is_some_and(|x| x.es("r") || x.es("fld"))).or_else(|| ts.iter().find(|(k, _, _)| elem(p, *k).is_some_and(|x| x.es("r") || x.es("fld")))).map(|x| x.0);
     let mut rpr = match vecino.and_then(|k| elem(p, k)).and_then(|r| r.hijo("rPr")) {
         Some(r) => a.copia(r),
@@ -228,7 +228,7 @@ fn insertar_en(a: &mut Arbol, p: &mut Elem, i: usize, s: &str, formato: &[Format
     p.hijos.insert(k, Hijo::E(n));
 }
 
-/// Borra `a..b` de un párrafo. Si se queda sin texto, el formato pasa al final de párrafo.
+/// Deletes `a..b` from a paragraph. If it is left with no text, the format moves to the paragraph end.
 fn borrar_en(ar: &mut Arbol, p: &mut Elem, a: usize, b: usize, pre: &str) {
     if a >= b {
         return;
@@ -269,7 +269,7 @@ fn borrar_en(ar: &mut Arbol, p: &mut Elem, a: usize, b: usize, pre: &str) {
     }
 }
 
-/// Aplica un formato de letra a unas propiedades de trozo.
+/// Applies a character format to some run properties.
 pub(crate) fn aplicar(a: &mut Arbol, rpr: &mut Elem, f: &FormatoT, pre: &str) {
     let si = |b: bool| if b { "1" } else { "0" };
     match f {
@@ -311,7 +311,7 @@ pub(crate) fn solido(a: &mut Arbol, pre: &str, c: u32) -> Elem {
     s
 }
 
-/// Cambio de un cuerpo de texto. Devuelve dónde queda el cursor.
+/// Change to a text body. Returns where the cursor ends up.
 pub(crate) fn con_cuerpo<T>(a: &mut Arbol, cuerpo: u32, f: impl FnOnce(&mut Arbol, &mut Elem, &str) -> T) -> Option<T> {
     let mut tx = a.raiz.buscar(cuerpo)?.clone();
     let pre = pre(&tx);
@@ -354,7 +354,7 @@ pub(crate) fn borrar(a: &mut Arbol, tx: &mut Elem, desde: PosT, hasta: PosT, pre
     let Some(Hijo::E(mut primero)) = tx.hijos.get(kd).cloned() else { return desde };
     let n = largo_hijo_total(&primero);
     borrar_en(a, &mut primero, desde.i, n, pre);
-    // Lo que queda del último se pasa al primero.
+    // What is left of the last one moves to the first one.
     let resto: Vec<Hijo> = ultimo.hijos.into_iter().filter(|h| matches!(h, Hijo::E(e) if es_trozo(e))).collect();
     let k = final_de(&primero);
     if !resto.is_empty() {
@@ -386,7 +386,7 @@ pub(crate) fn partir(a: &mut Arbol, tx: &mut Elem, pos: PosT, pre: &str) -> PosT
     let fin = final_de(&p).max(corte);
     let movidos: Vec<Hijo> = p.hijos.drain(corte..fin).filter(|h| matches!(h, Hijo::E(e) if es_trozo(e))).collect();
     nuevo.hijos.extend(movidos);
-    // El párrafo nuevo sigue con la letra del final del anterior.
+    // The new paragraph keeps the font of the end of the previous one.
     let ultimo = p.elems().filter(|e| e.es("r")).last().and_then(|r| r.hijo("rPr")).cloned();
     let fin_rpr = match (ultimo, p.hijo("endParaRPr")) {
         (Some(r), _) if !nuevo.elems().any(es_trozo) => {
@@ -413,7 +413,7 @@ pub(crate) fn partir(a: &mut Arbol, tx: &mut Elem, pos: PosT, pre: &str) -> PosT
     PosT { p: pos.p + 1, i: 0 }
 }
 
-/// Formato de letra en un tramo. Sin tramo, solo cuenta en un párrafo vacío.
+/// Character format on a range. Without a range, it only counts in an empty paragraph.
 pub(crate) fn formatear(a: &mut Arbol, tx: &mut Elem, desde: PosT, hasta: PosT, f: &FormatoT, pre: &str) {
     let (desde, hasta) = if desde <= hasta { (desde, hasta) } else { (hasta, desde) };
     for pi in desde.p..=hasta.p {
@@ -437,7 +437,7 @@ pub(crate) fn formatear(a: &mut Arbol, tx: &mut Elem, desde: PosT, hasta: PosT, 
                 *x.hijo_mut("rPr").expect("rPr") = r;
             }
         }
-        // Lo que se escriba al final, igual.
+        // The same for what is typed at the end.
         if i1 == n && (i0 < i1 || n == 0) {
             if p2.hijo("endParaRPr").is_none() {
                 let mut e = a.nuevo(&nombre(pre, "endParaRPr"));
@@ -453,7 +453,7 @@ pub(crate) fn formatear(a: &mut Arbol, tx: &mut Elem, desde: PosT, hasta: PosT, 
     }
 }
 
-/// Formato de los párrafos de un tramo. `nivel` y `vineta` son lo que se ve ahora.
+/// Format of the paragraphs of a range. `nivel` and `vineta` are what is shown now.
 pub(crate) fn parrafos_con(a: &mut Arbol, tx: &mut Elem, desde: usize, hasta: usize, f: FormatoP, actual: &[(usize, u8)], pre: &str) {
     for pi in desde.min(hasta)..=hasta.max(desde) {
         let Some(p) = par_mut(tx, pi) else { break };
@@ -474,7 +474,7 @@ pub(crate) fn parrafos_con(a: &mut Arbol, tx: &mut Elem, desde: usize, hasta: us
                 } else {
                     ppr.poner_atr("lvl", &n.to_string());
                 }
-                // Una sangría propia del nivel anterior ya no vale.
+                // An indent of the previous level's own no longer applies.
                 if ppr.atr("marL").is_some() && vin > 0 {
                     ppr.poner_atr("marL", &(342_900 + 457_200 * n as i64).to_string());
                 }
@@ -516,7 +516,7 @@ pub(crate) fn parrafos_con(a: &mut Arbol, tx: &mut Elem, desde: usize, hasta: us
     }
 }
 
-/// El texto entre dos posiciones, con saltos de línea entre párrafos.
+/// The text between two positions, with line breaks between paragraphs.
 pub fn texto_entre(tx: &Elem, desde: PosT, hasta: PosT) -> String {
     let (desde, hasta) = if desde <= hasta { (desde, hasta) } else { (hasta, desde) };
     let mut o = String::new();
@@ -559,7 +559,7 @@ mod pruebas {
         let r = con(&mut a, |a, t, p| escribir(a, t, PosT { p: 0, i: 5 }, "gran ", &[], p));
         assert_eq!(r, PosT { p: 0, i: 10 });
         assert_eq!(texto(&a.raiz), "Hola gran mundo");
-        // Lo escrito sigue al trozo de delante, en negrita.
+        // What is typed follows the run before it, in bold.
         assert!(xml(&a).contains("<a:t>Hola gran </a:t>"));
         con(&mut a, |a, t, p| borrar(a, t, PosT { p: 0, i: 3 }, PosT { p: 0, i: 12 }, p));
         assert_eq!(texto(&a.raiz), "Holndo");
@@ -615,7 +615,7 @@ mod pruebas {
         assert_eq!(texto(&a.raiz), "uno\nn.º 7");
         con(&mut a, |a, t, p| borrar(a, t, PosT { p: 0, i: 2 }, PosT { p: 0, i: 5 }, p));
         assert_eq!(texto(&a.raiz), "un.º 7");
-        // Basura: posiciones fuera de sitio no rompen nada.
+        // Garbage: out-of-place positions break nothing.
         con(&mut a, |a, t, p| escribir(a, t, PosT { p: 9, i: 99 }, "x", &[], p));
         con(&mut a, |a, t, p| borrar(a, t, PosT { p: 0, i: 99 }, PosT { p: 5, i: 0 }, p));
         con(&mut a, |a, t, p| partir(a, t, PosT { p: 0, i: 999 }, p));

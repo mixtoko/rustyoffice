@@ -1,4 +1,4 @@
-//! Tablas de una diapositiva, con sus estilos.
+//! Tables on a slide, with their styles.
 use crate::texto::Herencia;
 use crate::{emu, si, Lamina, Lote};
 use dibujo::{Figura, Orden, Trazo};
@@ -6,7 +6,7 @@ use ooxml::xml::Nodo;
 use ooxml::Relaciones;
 use std::sync::Arc;
 
-/// Los estilos corrientes, que muchos programas usan sin escribirlos en el archivo.
+/// The common styles, which many programs use without writing them in the file.
 fn conocido(id: &str) -> Option<Nodo> {
     let a = match id {
         "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}" => "accent1",
@@ -54,13 +54,13 @@ impl Lamina<'_, '_> {
         if anchos.is_empty() || filas.is_empty() {
             return;
         }
-        // Dentro de un grupo la tabla se encoge con él.
+        // Inside a group the table shrinks with it.
         let suma: f32 = anchos.iter().sum();
         if ancho > 1. && (suma - ancho).abs() > ancho * 0.02 {
             anchos.iter_mut().for_each(|a| *a *= ancho / suma);
         }
         let (nf, nc) = (filas.len(), anchos.len());
-        // Partes del estilo que tocan a una celda, de más a menos fuerza.
+        // Parts of the style that apply to a cell, from strongest to weakest.
         let partes = |f: usize, c: usize| -> Vec<&Nodo> {
             let Some(e) = &estilo else { return vec![] };
             let (pf, uf, pc, uc) = (op("firstRow") && f == 0, op("lastRow") && f + 1 == nf, op("firstCol") && c == 0, op("lastCol") && c + 1 == nc);
@@ -98,7 +98,7 @@ impl Lamina<'_, '_> {
         let mut altos: Vec<f32> = filas.iter().map(|r| emu(r, "h").clamp(0., 5000.)).collect();
         let def = self.m.defecto.clone();
         let vacio = Nodo::default();
-        // Primero se mide, y las filas crecen con lo que llevan; después se pinta.
+        // First measure, and the rows grow with what they hold; then paint.
         for pinta in [false, true] {
             let ys: Vec<f32> = std::iter::once(y).chain(altos.iter().scan(y, |a, h| { *a += h; Some(*a) })).collect();
             if pinta {
@@ -161,7 +161,7 @@ impl Lamina<'_, '_> {
             for k in &celdas {
                 let Some(tx) = k.n.hijo("txBody") else { continue };
                 let pr = k.n.hijo("tcPr").unwrap_or(&vacio);
-                // Los márgenes de una celda se llaman de otra manera.
+                // The margins of a cell have different names.
                 let m = |a: &str, d: u32| pr.atr(a).map_or(d.to_string(), |v| v.chars().filter(|c| c.is_ascii_digit() || *c == '-').collect());
                 let cuerpo = format!(
                     "<bodyPr lIns='{}' rIns='{}' tIns='{}' bIns='{}' anchor='{}' vert='{}'/>",

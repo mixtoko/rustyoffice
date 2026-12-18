@@ -1,10 +1,10 @@
-//! Estilos del documento para el panel: listarlos, aplicarlos, crearlos, cambiarlos y borrarlos.
-//! Los cambios van al árbol de `styles.xml` cargado como otra parte, así se deshacen igual.
+//! Document styles for the panel: list them, apply them, create them, change them and delete them.
+//! The changes go to the `styles.xml` tree loaded as another part, so they are undone the same way.
 use super::*;
 use crate::estilos::Estilos;
 use ooxml::xml::Nodo;
 
-/// Nombres internos de Word con el que se enseña.
+/// Internal Word names with the one they are shown as.
 const NOMBRES: &[(&str, &str)] = &[
     ("normal", "Normal"),
     ("title", "Título"),
@@ -32,13 +32,13 @@ const NOMBRES: &[(&str, &str)] = &[
     ("footnote reference", "Referencia de nota al pie"),
     ("page number", "Número de página"),
 ];
-/// Orden de los hijos de `w:style`.
+/// Order of the children of `w:style`.
 const ORDEN_ESTILO: &[&str] = &[
     "name", "aliases", "basedOn", "next", "link", "autoRedefine", "hidden", "uiPriority", "semiHidden", "unhideWhenUsed", "qFormat", "locked", "personal", "personalCompose",
     "personalReply", "rsid", "pPr", "rPr", "tblPr", "trPr", "tcPr", "tblStylePr",
 ];
 
-/// Nombre a la vista de un estilo a partir del que guarda Word.
+/// Display name of a style from the one Word stores.
 pub fn nombre_visible(n: &str) -> String {
     let l = n.to_lowercase();
     if let Some(k) = l.strip_prefix("heading ") {
@@ -50,7 +50,7 @@ pub fn nombre_visible(n: &str) -> String {
     NOMBRES.iter().find(|x| x.0 == l).map_or_else(|| n.to_string(), |x| x.1.to_string())
 }
 
-/// Lo que se ve y se cambia de un estilo. Son los valores ya resueltos con su herencia.
+/// What is seen and changed of a style. These are the values already resolved with their inheritance.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DatosEstilo {
     pub nombre: String,
@@ -62,14 +62,14 @@ pub struct DatosEstilo {
     pub alin: Alin,
     pub izq: f32,
     pub der: f32,
-    /// Sangría de la primera línea; negativa si es francesa.
+    /// First line indent; negative if it is hanging.
     pub primera: f32,
     pub antes: f32,
     pub despues: f32,
     pub interlinea: Interlinea,
-    /// Identificador del estilo base, o vacío.
+    /// Identifier of the base style, or empty.
     pub basado: String,
-    /// Identificador del estilo del párrafo siguiente, o vacío si es el mismo.
+    /// Identifier of the style of the next paragraph, or empty if it is the same.
     pub siguiente: String,
 }
 impl Default for DatosEstilo {
@@ -101,19 +101,19 @@ impl DatosEstilo {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct InfoEstilo {
-    /// `styleId`, o `+nombre` si es uno de los de siempre que el documento aún no tiene.
+    /// `styleId`, or `+nombre` if it is one of the usual ones the document does not have yet.
     pub id: String,
     pub caracter: bool,
-    /// Párrafos (o textos) que lo usan.
+    /// Paragraphs (or texts) that use it.
     pub usos: usize,
-    /// Creado por el usuario: se puede borrar.
+    /// Created by the user: it can be deleted.
     pub propio: bool,
     pub defecto: bool,
     pub datos: DatosEstilo,
 }
 
 impl Editor {
-    /// `styles.xml` tal como está ahora, también si ya se ha cambiado aquí.
+    /// `styles.xml` as it is now, also if it has already been changed here.
     fn nodo_estilos(&mut self) -> Option<Nodo> {
         let p = self.parte_de("styles")?;
         if let Some(x) = self.otras.iter().find(|x| x.nombre == p) {
@@ -123,7 +123,7 @@ impl Editor {
         self.q.renovar();
         n
     }
-    /// Posición en `otras` del árbol de estilos, creando la parte si no existe.
+    /// Position in `otras` of the styles tree, creating the part if it does not exist.
     pub(super) fn parte_estilos(&mut self) -> R<usize> {
         let vacia = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"{W}\"/>");
         let p = match self.parte_de("styles") {
@@ -136,24 +136,24 @@ impl Editor {
         }
         Ok(i)
     }
-    /// XML con el prefijo `w` escrito en el de la parte de estilos.
+    /// XML with the `w` prefix written as in the styles part.
     fn xml_estilos(&mut self, i: usize, s: &str) -> Elem {
         let pre = self.otras[i].arbol.raiz.prefijo().to_string();
         let s = if pre == "w" { s.to_string() } else { s.replace("<w:", &format!("<{pre}:")).replace("</w:", &format!("</{pre}:")).replace(" w:", &format!(" {pre}:")) };
         self.arbol.de_texto(&s)
     }
-    /// Mete un estilo nuevo en `styles.xml`. Hay que estar dentro de un paso.
+    /// Inserts a new style in `styles.xml`. It has to be within a step.
     pub(super) fn meter_estilo(&mut self, xml: &str) -> R<()> {
         let i = self.parte_estilos()?;
         let x = self.xml_estilos(i, xml);
         let r = &self.otras[i].arbol.raiz;
-        // Después de los que haya, antes de nada que no sea un estilo.
+        // After the existing ones, before anything that is not a style.
         let k = r.hijos.iter().rposition(|h| matches!(h, Hijo::E(e) if matches!(e.local(), "style" | "latentStyles" | "docDefaults"))).map_or(r.hijos.len(), |k| k + 1);
         let id = r.id;
         self.sust(id, k, 0, vec![Hijo::E(x)]);
         Ok(())
     }
-    /// El elemento de un estilo y su sitio entre los hijos de la raíz.
+    /// The element of a style and its place among the children of the root.
     fn elem_estilo(&mut self, id: &str) -> R<(usize, u32, usize, Elem)> {
         let i = self.parte_estilos()?;
         let r = &self.otras[i].arbol.raiz;
@@ -164,7 +164,7 @@ impl Editor {
     fn usado(&self, i: usize, id: &str) -> bool {
         self.otras[i].arbol.raiz.elems().any(|s| s.atr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)))
     }
-    /// Identificador libre a partir de un nombre.
+    /// Free identifier from a name.
     fn id_libre(&self, i: usize, nombre: &str) -> String {
         let base: String = nombre.chars().filter(|c| c.is_ascii_alphanumeric()).take(30).collect();
         let mut id = if base.is_empty() { "Estilo".to_string() } else { base };
@@ -177,14 +177,14 @@ impl Editor {
         id
     }
 
-    /// Estilos de párrafo y de carácter con sus propiedades y cuántas veces se usan.
+    /// Paragraph and character styles with their properties and how many times they are used.
     pub fn lista_estilos(&mut self) -> Vec<InfoEstilo> {
         let Some(n) = self.nodo_estilos() else { return vec![] };
         let rels = self.q.relaciones(&self.parte);
         let tema = self.q.tema(&rels);
         self.q.renovar();
         let mut e = Estilos::leer(Some(&n), tema);
-        // Usos: los párrafos por su estilo ya resuelto, los textos por `rStyle`.
+        // Uses: paragraphs by their already resolved style, texts by `rStyle`.
         let mut usos: HashMap<String, usize> = HashMap::new();
         todos_los_parrafos(&self.doc, &mut |p| *usos.entry(p.prop.estilo.clone()).or_default() += 1);
         let mut car: HashMap<String, usize> = HashMap::new();
@@ -211,7 +211,7 @@ impl Editor {
             let Some(id) = s.atr("styleId").map(String::from) else { continue };
             let u = if caracter { car.get(&id).copied().unwrap_or(0) } else { usos.get(&id).copied().unwrap_or(0) };
             let oculto = s.hijo("semiHidden").is_some_and(|x| x.atr("val") != Some("0")) || s.hijo("hidden").is_some_and(|x| x.atr("val") != Some("0"));
-            // La fuente por defecto de los párrafos no es un estilo que se elija.
+            // The default paragraph font is not a style to choose.
             if caracter && matches!(s.atr("default"), Some("1" | "true")) || oculto && u == 0 && id != defecto {
                 continue;
             }
@@ -227,7 +227,7 @@ impl Editor {
             let datos = DatosEstilo::de(nombre, &p, &c, val(s, "basedOn").unwrap_or_default(), siguiente);
             v.push(InfoEstilo { propio: matches!(s.atr("customStyle"), Some("1" | "true")), defecto: id == defecto, id, caracter, usos: u, datos });
         }
-        // Los de siempre, aunque el documento no los tenga.
+        // The usual ones, even if the document does not have them.
         for (k, a_vista, pp, rp) in super::ESTILOS {
             if pp.is_empty() || n.todos("style").any(|s| s.atr("type") == Some("paragraph") && s.hijo("name").and_then(|m| m.atr("val")).is_some_and(|m| m.eq_ignore_ascii_case(k))) {
                 continue;
@@ -246,7 +246,7 @@ impl Editor {
         v
     }
 
-    /// Pone un estilo de carácter a lo elegido, o lo quita con `None`.
+    /// Sets a character style on the selection, or removes it with `None`.
     pub fn estilo_caracter(&mut self, sel: Seleccion, id: Option<&str>) -> R<Seleccion> {
         if sel.0 == sel.1 {
             return Err("Elige primero el texto".into());
@@ -263,7 +263,7 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Aplica algo a las propiedades de cada tirada de la selección, partiéndolas en sus bordes.
+    /// Applies something to the properties of each run of the selection, splitting them at its edges.
     pub(super) fn en_tiradas(&mut self, s: Seleccion, f: &mut dyn FnMut(&mut Editor, &mut Elem)) -> R<()> {
         let (a, b) = self.ordenada(s);
         for p in self.abarca((a, b)) {
@@ -290,7 +290,7 @@ impl Editor {
         Ok(())
     }
 
-    /// Crea un estilo con el aspecto de lo elegido y se lo pone. Devuelve su identificador.
+    /// Creates a style with the look of the selection and applies it. Returns its identifier.
     pub fn nuevo_estilo(&mut self, sel: Seleccion, nombre: &str, caracter: bool) -> R<(Seleccion, String)> {
         let nombre: String = nombre.chars().filter(|c| !c.is_control()).take(100).collect::<String>().trim().to_string();
         if nombre.is_empty() {
@@ -304,7 +304,7 @@ impl Editor {
         let id = self.id_libre(i, &nombre);
         let (a, _) = self.ordenada(sel);
         let (_, _, par) = self.donde(a.p)?;
-        // Formato de la primera letra elegida, o de la marca de párrafo si no hay texto.
+        // Format of the first selected letter, or of the paragraph mark if there is no text.
         let f = self.fuentes(a.p);
         let rpr = formato_en(&par, &f, a.i + 1).map(|mut r| {
             for k in ["rStyle", "lang", "noProof", "rPrChange", "ins", "del", "webHidden", "vanish", "specVanish"] {
@@ -341,7 +341,7 @@ impl Editor {
                     insertar(r, k, ORDEN_R);
                 })?;
             } else {
-                // El párrafo pasa a usar el estilo: lo directo ya va en él.
+                // The paragraph now uses the style: the direct formatting is already in it.
                 for p in e.abarca(e.ordenada(sel)) {
                     let (pp, k, mut x) = e.donde(p)?;
                     if x.hijo("pPr").is_none() {
@@ -368,7 +368,7 @@ impl Editor {
         Ok((d, id))
     }
 
-    /// Cambia un estilo: solo se escribe lo que difiere de lo que ya tenía.
+    /// Changes a style: only what differs from what it already had is written.
     pub fn modificar_estilo(&mut self, sel: Seleccion, id: &str, nuevo: &DatosEstilo) -> R<Seleccion> {
         let id = if id.starts_with('+') { self.estilo_id(id)? } else { id.to_string() };
         let antes = self.lista_estilos().into_iter().find(|x| x.id == id).ok_or("no existe ese estilo")?;
@@ -399,7 +399,7 @@ impl Editor {
                 let v = if nuevo.siguiente.is_empty() { id.clone() } else { nuevo.siguiente.clone() };
                 hijo(e, &mut s, "next", &[("val", &v)]);
             }
-            // Propiedades de carácter.
+            // Character properties.
             let mut r = s.hijo("rPr").cloned().unwrap_or_else(|| e.xml_estilos(i, "<w:rPr/>"));
             let poner = |e: &mut Editor, r: &mut Elem, nombres: &[&str], at: &[(&str, String)]| {
                 for n in nombres {
@@ -430,7 +430,7 @@ impl Editor {
             if r.elems().next().is_some() {
                 insertar(&mut s, r, ORDEN_ESTILO);
             }
-            // Propiedades de párrafo.
+            // Paragraph properties.
             if !caracter {
                 let mut q = s.hijo("pPr").cloned().unwrap_or_else(|| e.xml_estilos(i, "<w:pPr/>"));
                 let tw = |v: f32| ((v * 20.).round() as i32).to_string();
@@ -497,7 +497,7 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// El estilo y los suyos hacia arriba.
+    /// The style and its ancestors upwards.
     fn cadena_estilo(&mut self, id: &str) -> Vec<String> {
         let Some(n) = self.nodo_estilos() else { return vec![] };
         let mut v: Vec<String> = vec![];
@@ -512,7 +512,7 @@ impl Editor {
         v
     }
 
-    /// Borra un estilo creado por el usuario. Lo que lo usaba pasa a su estilo base.
+    /// Deletes a style created by the user. Whatever used it moves to its base style.
     pub fn borrar_estilo(&mut self, sel: Seleccion, id: &str) -> R<Seleccion> {
         let (_, _, _, s) = self.elem_estilo(id)?;
         if !matches!(s.atr("customStyle").as_deref(), Some("1" | "true")) {
@@ -522,12 +522,12 @@ impl Editor {
         let caracter = s.atr("type").as_deref() == Some("character");
         let id = id.to_string();
         self.paso(sel, false, |e| {
-            // Las referencias del cuerpo y de las otras partes.
+            // References in the body and in the other parts.
             let mut cambios: Vec<(u32, usize, Elem)> = vec![];
             let mira = |raiz: &Elem, cambios: &mut Vec<(u32, usize, Elem)>| {
                 fn busca(x: &Elem, id: &str, caracter: bool, padre: u32, k: usize, v: &mut Vec<(u32, usize, Elem)>) {
                     let usa = |y: &Elem| y.es(if caracter { "rStyle" } else { "pStyle" }) && y.atr("val").as_deref() == Some(id);
-                    // Se sustituye el párrafo entero, que es lo que se relee.
+                    // The whole paragraph is replaced, which is what gets read again.
                     if x.es("p") {
                         let mut hay = false;
                         x.recorrer(&mut |y| hay |= usa(y));
@@ -572,7 +572,7 @@ impl Editor {
                 });
                 e.sust(padre, k, 1, vec![Hijo::E(x)]);
             }
-            // Los que se basaban en él pasan a su base.
+            // Those based on it move to its base.
             let (i, raiz, _, _) = e.elem_estilo(&id)?;
             let hijos: Vec<(usize, Elem)> = e.otras[i].arbol.raiz.hijos.iter().enumerate().filter_map(|(k, h)| if let Hijo::E(s) = h { (s.es("style") && s.elems().any(|b| (b.es("basedOn") || b.es("next")) && b.atr("val").as_deref() == Some(id.as_str()))).then(|| (k, s.clone())) } else { None }).collect();
             for (k, mut s) in hijos {
@@ -599,7 +599,7 @@ impl Editor {
     }
 }
 
-/// Contenido de un elemento escrito con el prefijo `w`.
+/// Content of an element written with the `w` prefix.
 fn interior_w(e: &Elem) -> String {
     let pre = e.prefijo().to_string();
     let mut o = String::new();

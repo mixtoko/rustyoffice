@@ -1,9 +1,9 @@
-//! Ecuaciones de Word (OMML) en el modelo del documento.
+//! Word equations (OMML) in the document model.
 use crate::{Alin, Cont, PropP, Trozo};
 use ecuaciones::Ecuacion;
 use ooxml::xml::Nodo;
 
-/// Las ecuaciones de una `m:oMath` o una `m:oMathPara`, con el elemento del que sale cada una.
+/// The equations of an `m:oMath` or an `m:oMathPara`, with the element each one comes from.
 pub(crate) fn leer(n: &Nodo) -> Vec<(Ecuacion, u32)> {
     if n.es("oMath") {
         return vec![(ecuaciones::omml::leer(n), n.id)];
@@ -17,7 +17,7 @@ pub(crate) fn leer(n: &Nodo) -> Vec<(Ecuacion, u32)> {
         .collect()
 }
 
-/// Un párrafo de ecuación (`m:oMathPara`) lleva su propia alineación, centrada si no dice otra.
+/// An equation paragraph (`m:oMathPara`) carries its own alignment, centred unless it says otherwise.
 pub(crate) fn ajustar(n: &Nodo, p: &mut PropP, trozos: &[Trozo]) {
     let Some(m) = n.hijos.iter().find(|h| h.es("oMathPara")) else { return };
     let solo = |t: &Trozo| matches!(t.cont, Cont::Ecuacion(_) | Cont::SaltoLinea) || matches!(&t.cont, Cont::Texto(s) if s.trim().is_empty());

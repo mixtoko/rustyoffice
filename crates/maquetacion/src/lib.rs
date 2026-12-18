@@ -1,4 +1,4 @@
-//! Reparte un documento de Word en páginas. Medidas en puntos.
+//! Splits a Word document into pages. Measurements in points.
 mod formula;
 mod paginas;
 mod parrafo;
@@ -15,7 +15,7 @@ pub enum Tras {
     Linea,
     Parrafo,
 }
-/// Texto colocado: sirve para buscar, seleccionar y copiar.
+/// Placed text: used to search, select and copy.
 #[derive(Clone, Debug)]
 pub struct TextoPag {
     pub x: f32,
@@ -27,24 +27,24 @@ pub struct TextoPag {
     pub tras: Tras,
     pub sale: Sale,
 }
-/// Sitio del párrafo editable del que sale un texto.
+/// Location of the editable paragraph a text comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Sale {
-    /// Identificador del párrafo, o cero si no se edita.
+    /// Paragraph identifier, or zero if it is not edited.
     pub p: u32,
-    /// Posición en `Parrafo::logico`.
+    /// Position in `Parrafo::logico`.
     pub ini: u32,
-    /// Vale por un solo carácter, sea lo que sea lo que enseña.
+    /// Counts as a single character, whatever it shows.
     pub fijo: bool,
-    /// Idioma del texto, para la ortografía (`documento::idioma`).
+    /// Language of the text, for spell checking (`documento::idioma`).
     pub idioma: u16,
 }
 impl TextoPag {
-    /// Posición en el párrafo de un byte de lo que se ve.
+    /// Position in the paragraph of each byte of what is shown.
     pub fn sitio(&self, byte: usize) -> u32 {
         self.sale.ini + if self.sale.fijo { (byte > 0) as u32 } else { byte as u32 }
     }
-    /// Última posición que abarca.
+    /// Last position it spans.
     pub fn hasta(&self) -> u32 {
         self.sale.ini + if self.sale.fijo { 1 } else { self.forma.texto.len() as u32 }
     }
@@ -52,16 +52,16 @@ impl TextoPag {
 #[derive(Clone, Debug)]
 pub struct EnlacePag {
     pub caja: [f32; 4],
-    /// En los comentarios, sus posiciones en `Documento::comentarios` separadas por espacios.
+    /// In comments, their positions in `Documento::comentarios` separated by spaces.
     pub destino: Arc<str>,
 }
-/// Sitio de la página donde empieza un comentario, para enseñarlo en el margen.
+/// Place on the page where a comment starts, to show it in the margin.
 #[derive(Clone, Debug)]
 pub struct Globo {
     pub x: f32,
     pub y: f32,
     pub h: f32,
-    /// Posición en `Documento::comentarios`.
+    /// Position in `Documento::comentarios`.
     pub comentario: usize,
     pub datos: Arc<documento::Comentario>,
 }
@@ -80,9 +80,9 @@ pub struct Pagina {
     pub ordenes: Vec<Orden>,
     pub textos: Vec<TextoPag>,
     pub enlaces: Vec<EnlacePag>,
-    /// Texto comentado; el destino es el comentario.
+    /// Commented text; the target is the comment.
     pub comentarios: Vec<EnlacePag>,
-    /// Comentarios que empiezan en la página, uno por comentario y en orden.
+    /// Comments that start on the page, one per comment and in order.
     pub globos: Vec<Globo>,
     pub objetos: Vec<ObjetoPag>,
     pub tablas: Vec<TablaPag>,
@@ -110,7 +110,7 @@ pub struct TablaPag {
     pub bordes: Vec<f32>,
     pub p: u32,
 }
-/// Contenido con coordenadas relativas a su esquina.
+/// Content with coordinates relative to its corner.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Dibujado {
     pub ord: Vec<Orden>,
@@ -122,14 +122,14 @@ pub(crate) struct Dibujado {
     pub tablas: Vec<TablaPag>,
 }
 
-/// Color de cada autor de cambios, como los de LibreOffice.
+/// Colour of each author of changes, like LibreOffice's.
 pub fn color_autor(a: &str) -> u32 {
     const C: [u32; 9] = [0xC69200, 0x0646A2, 0x579D1C, 0x692B9D, 0xC5000B, 0x008080, 0x8C8400, 0x35556B, 0xD17600];
     let h = a.bytes().fold(5381u32, |h, b| h.wrapping_mul(33) ^ b as u32);
     C[h as usize % C.len()]
 }
 
-/// Pone al día el texto de los comentarios sin volver a componer las páginas.
+/// Updates the text of the comments without laying out the pages again.
 pub fn refrescar_globos(d: &Documento, p: &mut [Pagina]) {
     for g in p.iter_mut().flat_map(|p| &mut p.globos) {
         if let Some(c) = d.comentarios.get(g.comentario) {
@@ -202,7 +202,7 @@ impl Dibujado {
     }
 }
 
-/// Sube solo las letras que ocupan lo mismo en mayúscula, para no mover las posiciones.
+/// Raises only the letters that take the same space in upper case, so positions do not move.
 pub(crate) fn mayusculas(s: &str) -> String {
     s.chars()
         .map(|c| {
@@ -216,7 +216,7 @@ pub fn maquetar(d: &Documento, f: &mut Fuentes) -> Vec<Pagina> {
     maquetar_con(d, f, &mut |_| {})
 }
 
-/// `avance` recibe las primeras páginas en cuanto están, sin cabeceras, para enseñar algo pronto.
+/// `avance` receives the first pages as soon as they are ready, without headers, to show something early.
 pub fn maquetar_con(d: &Documento, f: &mut Fuentes, avance: &mut dyn FnMut(Vec<Pagina>)) -> Vec<Pagina> {
     let (p, usa_total) = paginas::Motor::nuevo(d, f, None).todo(avance);
     if usa_total {
@@ -226,11 +226,11 @@ pub fn maquetar_con(d: &Documento, f: &mut Fuentes, avance: &mut dyn FnMut(Vec<P
     p
 }
 
-/// Sitios desde los que se puede recomponer sin empezar por el principio.
+/// Places from which layout can resume without starting from the beginning.
 #[derive(Default)]
 pub struct Hitos(Vec<paginas::Hito>);
 
-/// Como `maquetar`, pero prepara lo necesario para `retocar`.
+/// Like `maquetar`, but prepares what `retocar` needs.
 pub fn maquetar_editable(d: &Documento, f: &mut Fuentes) -> (Vec<Pagina>, Hitos) {
     let mut m = paginas::Motor::nuevo(d, f, None);
     m.hitos = Some(vec![]);
@@ -241,8 +241,8 @@ pub fn maquetar_editable(d: &Documento, f: &mut Fuentes) -> (Vec<Pagina>, Hitos)
     }
     (p, Hitos(h))
 }
-/// Pone al día las páginas tras cambiar un solo párrafo del cuerpo. Si hay que componerlo
-/// todo otra vez devuelve `false`, y las páginas siguen como estaban.
+/// Updates the pages after changing a single body paragraph. If everything has to be laid out
+/// again it returns `false`, and the pages stay as they were.
 pub fn retocar(d: &Documento, f: &mut Fuentes, sec: usize, bloque: usize, p: &mut [Pagina], h: &mut Hitos) -> bool {
     paginas::Motor::nuevo(d, f, None).retocar(sec, bloque, p, &mut h.0)
 }

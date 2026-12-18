@@ -1,4 +1,4 @@
-//! Presentaciones de PowerPoint: cada diapositiva se dibuja como una página.
+//! PowerPoint presentations: each slide is drawn as a page.
 pub mod animacion;
 pub mod edicion;
 mod escritura;
@@ -21,38 +21,38 @@ use texto::Herencia;
 
 const EMU: f32 = 12_700.;
 const MAX_PROF: usize = 20;
-/// Entre todas las diapositivas.
+/// Across all slides.
 const MAX_FORMAS: usize = 200_000;
 const MAX_LETRAS: usize = 4_000_000;
 const MAX_IMAGENES: usize = 1 << 30;
 
 pub struct Presentacion {
     pub paginas: Vec<Pagina>,
-    /// Las que no salen al presentar.
+    /// Those that are not shown in the slideshow.
     pub ocultas: Vec<bool>,
     pub notas: Vec<String>,
     pub avisos: Vec<String>,
-    /// Cómo entra cada diapositiva al presentar.
+    /// How each slide comes in during the slideshow.
     pub transiciones: Vec<transicion::Transicion>,
 }
 
-/// Forma de primer nivel de una diapositiva, tal como quedó dibujada. Solo al editar.
+/// Top-level shape of a slide, as it was drawn. Only when editing.
 #[derive(Clone, Debug, Default)]
 pub struct FormaVista {
-    /// Elemento del árbol de la diapositiva.
+    /// Element of the slide tree.
     pub id: u32,
     pub caja: [f32; 4],
     pub giro: f32,
-    /// Sus órdenes dentro de la página.
+    /// Its orders within the page.
     pub ordenes: (usize, usize),
-    /// Tipo de marcador de posición, si lo es.
+    /// Placeholder type, if it is one.
     pub marcador: Option<String>,
-    /// Línea o conector: se agarra por los extremos.
+    /// Line or connector: grabbed by its ends.
     pub linea: bool,
     /// Flipped horizontally and vertically: for a line, which corner is its start.
     pub volteo: (bool, bool),
     pub texto: Option<TextoVista>,
-    /// Texto de ejemplo de un marcador vacío, que no se guarda.
+    /// Sample text of an empty placeholder, which is not saved.
     pub pista: Vec<Orden>,
     /// A table's cells, each with its own text.
     pub celdas: Vec<CeldaVista>,
@@ -65,20 +65,20 @@ pub struct CeldaVista {
     pub caja: [f32; 4],
     pub texto: TextoVista,
 }
-/// Texto de una forma: dónde quedó cada trozo, para el cursor.
+/// Text of a shape: where each run ended up, for the cursor.
 #[derive(Clone, Debug, Default)]
 pub struct TextoVista {
-    /// `txBody` del árbol, o cero si la forma aún no tiene texto.
+    /// `txBody` of the tree, or zero if the shape has no text yet.
     pub cuerpo: u32,
     pub caja: [f32; 4],
     pub hitos: Vec<Hito>,
     pub parrafos: Vec<ParInfo>,
 }
-/// Trozo de una línea con un mismo formato.
+/// Piece of a line with a single format.
 #[derive(Clone, Debug)]
 pub struct Hito {
     pub par: usize,
-    /// Bytes del texto lógico del párrafo.
+    /// Bytes of the paragraph's logical text.
     pub ini: usize,
     pub fin: usize,
     pub linea: usize,
@@ -87,7 +87,7 @@ pub struct Hito {
     pub h: f32,
     pub tam: f32,
     pub forma: Arc<dibujo::Forma>,
-    /// Texto lógico de `ini..fin`, que puede no ser el dibujado (mayúsculas).
+    /// Logical text of `ini..fin`, which may not be the drawn one (capitals).
     pub log: String,
     pub letra: LetraInfo,
 }
@@ -103,21 +103,21 @@ pub struct LetraInfo {
 }
 #[derive(Clone, Debug, Default)]
 pub struct ParInfo {
-    /// 0 izquierda, 1 centro, 2 derecha, 3 justificado.
+    /// 0 left, 1 centre, 2 right, 3 justified.
     pub alin: u8,
     pub nivel: usize,
-    /// 0 sin viñeta, 1 viñeta, 2 número.
+    /// 0 no bullet, 1 bullet, 2 number.
     pub vineta: u8,
     pub letra: LetraInfo,
 }
 impl Hito {
-    /// Distancia desde el principio del trozo hasta un byte lógico.
+    /// Distance from the start of the run to a logical byte.
     pub fn x_de(&self, b: usize) -> f32 {
         let n = self.log.get(..b.saturating_sub(self.ini).min(self.log.len())).map_or(self.log.chars().count(), |s| s.chars().count());
         let d = self.forma.texto.char_indices().nth(n).map_or(self.forma.texto.len(), |c| c.0);
         self.forma.x_de(d) * self.tam
     }
-    /// Byte lógico más cercano a una distancia desde el principio.
+    /// Logical byte closest to a distance from the start.
     pub fn byte_en(&self, x: f32) -> usize {
         let d = self.forma.byte_en(x / self.tam.max(0.01));
         let n = self.forma.texto.get(..d).map_or(0, |s| s.chars().count());
@@ -125,7 +125,7 @@ impl Hito {
     }
 }
 
-/// Medida en puntos.
+/// Measurement in points.
 pub(crate) fn emu(n: &Nodo, k: &str) -> f32 {
     n.num::<f32>(k).filter(|x| x.is_finite()).map_or(0., |x| (x / EMU).clamp(-1e5, 1e5))
 }
@@ -133,13 +133,13 @@ pub(crate) fn si(s: Option<&str>) -> bool {
     matches!(s, Some("1" | "true"))
 }
 
-/// Dibujo que aún se puede mover o girar.
+/// Drawing that can still be moved or rotated.
 #[derive(Default)]
 pub(crate) struct Lote {
     pub ord: Vec<Orden>,
     pub textos: Vec<TextoPag>,
     pub enlaces: Vec<EnlacePag>,
-    /// Solo al editar.
+    /// Only when editing.
     pub hitos: Vec<Hito>,
     pub pars: Vec<ParInfo>,
 }
@@ -151,7 +151,7 @@ impl Lote {
         self.hitos.append(&mut o.hitos);
         self.pars.append(&mut o.pars);
     }
-    /// Gira en el sentido de las agujas del reloj.
+    /// Rotates clockwise.
     pub fn girar(&mut self, cx: f32, cy: f32, grados: f32) {
         let (s, c) = grados.to_radians().sin_cos();
         let f = move |p: (f32, f32)| {
@@ -159,7 +159,7 @@ impl Lote {
             (cx + x * c - y * s, cy + x * s + y * c)
         };
         let caja = |x: f32, y: f32, w: f32, h: f32| vec![(vec![f((x, y)), f((x + w, y)), f((x + w, y + h)), f((x, y + h))], true)];
-        // Un recorte girado no existe: se quita.
+        // A rotated crop does not exist: it is removed.
         self.ord.retain(|o| !matches!(o, Orden::Recorte { .. } | Orden::FinRecorte));
         for o in &mut self.ord {
             match o {
@@ -183,7 +183,7 @@ impl Lote {
                 Orden::Recorte { .. } | Orden::FinRecorte => {}
             }
         }
-        // La búsqueda señala el sitio, aunque no la inclinación.
+        // Search marks the place, though not the slant.
         for t in &mut self.textos {
             let p = f((t.x + t.w / 2., t.y + t.h / 2.));
             (t.x, t.y) = (p.0 - t.w / 2., p.1 - t.h / 2.);
@@ -195,12 +195,12 @@ impl Lote {
     }
 }
 
-/// Parte leída, con sus relaciones.
+/// Part read, with its relationships.
 struct Parte {
     nodo: Nodo,
     rels: Arc<Relaciones>,
 }
-/// Lo leído que sirve para dibujar otra vez: patrones, diseños, imágenes y estilos.
+/// What was read that is useful for drawing again: masters, layouts, images and styles.
 #[derive(Default)]
 pub struct Cache {
     partes: HashMap<String, Option<Arc<Parte>>>,
@@ -219,9 +219,9 @@ pub(crate) struct Motor<'a> {
     avisos: BTreeSet<String>,
     defecto: Option<Nodo>,
     tablas: Option<Nodo>,
-    /// Se apunta dónde queda cada forma y cada trozo de texto.
+    /// Records where each shape and each run of text ends up.
     pub editar: bool,
-    /// Al escribir: solo esa forma de la diapositiva.
+    /// When typing: only that shape of the slide.
     solo: Option<u32>,
 }
 impl<'a> Motor<'a> {
@@ -268,7 +268,7 @@ impl Motor<'_> {
     }
 }
 
-/// Diapositiva en marcha.
+/// Slide being drawn.
 pub(crate) struct Lamina<'a, 'b> {
     pub m: &'a mut Motor<'b>,
     pub tema: Tema,
@@ -277,16 +277,16 @@ pub(crate) struct Lamina<'a, 'b> {
     diseno: Option<Arc<Parte>>,
     pub rels: Arc<Relaciones>,
     pub numero: i64,
-    /// Color de debajo, para el texto translúcido.
+    /// Colour underneath, for translucent text.
     pub fondo: Color,
-    /// Solo al editar: formas de la diapositiva y lo que deja apuntado la última dibujada.
+    /// Only when editing: shapes of the slide and what the last one drawn left recorded.
     pub formas: Vec<FormaVista>,
     ultima: Option<(Sitio, Option<TextoVista>, Vec<Orden>)>,
     /// Cells of the last table drawn while editing.
     pub(crate) celdas: Vec<CeldaVista>,
 }
 
-/// Dónde va una forma.
+/// Where a shape goes.
 #[derive(Clone, Copy, Default)]
 struct Sitio {
     x: f32,
@@ -309,7 +309,7 @@ fn sitio(x: &Nodo) -> Option<Sitio> {
         fv: si(x.atr("flipV")),
     })
 }
-/// De las medidas de dentro de un grupo a las de la hoja.
+/// From the measurements inside a group to those of the page.
 #[derive(Clone, Copy)]
 struct Paso {
     ox: f32,
@@ -337,7 +337,7 @@ fn familia(t: &str) -> &str {
         _ => "body",
     }
 }
-/// Forma de la que hereda un marcador.
+/// Shape a placeholder inherits from.
 fn heredada<'n>(p: &'n Nodo, t: &str, idx: Option<&str>, patron: bool) -> Option<&'n Nodo> {
     let arbol = p.ruta(&["cSld", "spTree"])?;
     let v: Vec<_> = arbol.hijos.iter().filter_map(|s| Some((s, marcador(s)?))).collect();
@@ -349,7 +349,7 @@ impl Lamina<'_, '_> {
     fn formato(&self, lista: &str, i: usize) -> Option<&Nodo> {
         self.estilos.as_ref()?.nodo.buscar("fmtScheme")?.hijo(lista)?.hijos.get(i)
     }
-    /// Relleno de un elemento que lo lleva dentro. `None` si no dice nada; `Some(None)` si es sin relleno.
+    /// Fill of an element that carries it inside. `None` if it says nothing; `Some(None)` if it has no fill.
     pub(crate) fn relleno(&mut self, n: &Nodo, ph: Option<Color>, c: [f32; 4], rels: &Relaciones) -> Option<Option<Pintura>> {
         n.hijos.iter().find_map(|f| self.un_relleno(f, ph, c, rels))
     }
@@ -383,7 +383,7 @@ impl Lamina<'_, '_> {
                 let b = f.hijo("blip")?;
                 let datos = b.rel("embed").or(b.rel("link")).and_then(|i| self.m.imagen(rels, i));
                 let Some(mut datos) = datos else { return Some(None) };
-                // Dos tintas o grises, muy usados en los fondos de los temas.
+                // Two tints or greys, widely used in theme backgrounds.
                 let tintas = match b.hijo("duotone") {
                     Some(d) => {
                         let v: Vec<Color> = d.hijos.iter().filter_map(|c| {
@@ -406,7 +406,7 @@ impl Lamina<'_, '_> {
                 let r = |n: Option<&Nodo>, k: &str| n.and_then(|n| n.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / 100_000.;
                 let s = f.hijo("srcRect");
                 let mut rec = [r(s, "l"), r(s, "t"), r(s, "r"), r(s, "b")];
-                // Un recorte negativo deja aire alrededor.
+                // A negative crop leaves space around.
                 let aire = rec.map(|v| (-v).clamp(0., 10.));
                 rec = rec.map(|v| v.clamp(0., 0.95));
                 let e = f.ruta(&["stretch", "fillRect"]);
@@ -456,7 +456,7 @@ impl Lamina<'_, '_> {
                 self.m.avisos.insert("hay demasiadas formas: no se ven todas".into());
                 return;
             }
-            // Lo que el patrón y el diseño dejan para rellenar no se pinta.
+            // What the master and the layout leave to be filled is not painted.
             if !marcadores && marcador(s).is_some() {
                 continue;
             }
@@ -478,7 +478,7 @@ impl Lamina<'_, '_> {
             }
         }
     }
-    /// Lo que hace falta para elegir, mover y escribir en una forma de la diapositiva.
+    /// What is needed to select, move and type in a shape of the slide.
     fn apuntar(&mut self, s: &Nodo, o: &mut Lote, (o0, h0, p0): (usize, usize, usize)) {
         let (sitio_, mut texto, pista) = match self.ultima.take() {
             Some(u) => (Some(u.0), u.1, u.2),
@@ -516,7 +516,7 @@ impl Lamina<'_, '_> {
                     let (ox, oy) = par("chOff", "x", "y", (0., 0.));
                     let (cw, ch) = par("chExt", "cx", "cy", (g.w, g.h));
                     let p = Paso { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y };
-                    // El relleno del grupo se lo dan sus formas con `grpFill`; es raro y se deja pasar.
+                    // A group's fill is given to its shapes with `grpFill`; it is rare and let through.
                     let mut d = Lote::default();
                     self.arbol(s, rels, p, marcadores, prof + 1, &mut d);
                     if g.fh || g.fv {
@@ -545,7 +545,7 @@ impl Lamina<'_, '_> {
         let ph = marcador(s);
         let (dis, pat) = (self.diseno.clone(), self.patron.clone());
         let h1 = ph.and_then(|(t, i)| heredada(&dis.as_ref()?.nodo, t, i, false));
-        // El tipo del diseño manda al buscar en el patrón.
+        // The layout's type rules when looking in the master.
         let tipo = ph.map(|(t, _)| if t == "obj" { h1.and_then(marcador).map_or(t, |m| m.0) } else { t });
         let h2 = tipo.and_then(|t| heredada(&pat.as_ref()?.nodo, t, None, true));
         let capas: Vec<&Nodo> = [Some(s), h1, h2].into_iter().flatten().collect();
@@ -553,7 +553,7 @@ impl Lamina<'_, '_> {
         let Some(g) = sp.iter().find_map(|p| sitio(p.hijo("xfrm")?)) else { return };
         let g = paso.lleva(g);
         let caja = [g.x, g.y, g.w, g.h];
-        // Contorno.
+        // Outline.
         let geo = sp.iter().find_map(|p| p.hijos.iter().find(|h| matches!(&*h.nombre, "prstGeom" | "custGeom")));
         let mut v: Vec<Trazado> = match geo {
             Some(c) if c.es("custGeom") => geometria::propia(c, g.w, g.h),
@@ -572,7 +572,7 @@ impl Lamina<'_, '_> {
             *p = (x + g.x, y + g.y);
         }
         let estilo = |k: &str| s.ruta(&["style", k]).map(|r| (r.num::<usize>("idx").unwrap_or(0), r));
-        // Relleno: imagen, propio, heredado o del estilo.
+        // Fill: image, own, inherited or from the style.
         let mut relleno = match s.hijo("blipFill") {
             Some(b) => match self.un_relleno(b, None, caja, rels) {
                 Some(None) => {
@@ -618,7 +618,7 @@ impl Lamina<'_, '_> {
             let recta = t.contornos.len() == 1 && t.contornos[0].0.len() == 4 && matches!(geo.and_then(|g| g.atr("prst")), None | Some("rect"));
             let re = if t.relleno { relleno.clone() } else { None };
             let tr = trazo.filter(|_| t.linea);
-            // Lo corriente va por el camino rápido.
+            // The common case takes the fast path.
             match (re, recta) {
                 (Some(Pintura::Liso(c, a)), true) if a >= 1. && tr.is_none() => d.ord.push(Orden::Rect { x: g.x, y: g.y, w: g.w, h: g.h, color: c }),
                 (Some(Pintura::Imagen { datos, recorte, m, alfa }), true) if alfa >= 1. && m == [g.w, 0., 0., g.h, g.x, g.y] => {
@@ -641,7 +641,7 @@ impl Lamina<'_, '_> {
         }
         let real = s.hijo("txBody");
         let con_texto = real.is_some_and(|t| t.todos("p").any(|p| p.buscar("t").is_some_and(|t| !t.texto.is_empty()) || p.hijo("fld").is_some() || p.buscar("m").is_some()));
-        // Al editar, toda forma admite texto aunque no tenga.
+        // When editing, every shape accepts text even if it has none.
         let editable = self.m.editar && s.es("sp");
         let falso = (editable && real.is_none()).then(|| Nodo::leer(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());
         let mut apunte = None;
@@ -669,7 +669,7 @@ impl Lamina<'_, '_> {
             }
             let color = estilo("fontRef").and_then(|(_, n)| self.tema.color_dml(n)).map(|c| (propias, c));
             let h = Herencia { listas, cuerpos, color, negrita: None };
-            // En SmartArt el texto trae su propia caja.
+            // In SmartArt the text brings its own box.
             let caja = match s.hijo("txXfrm").and_then(sitio) {
                 Some(t) => {
                     let t = paso.lleva(t);
@@ -685,7 +685,7 @@ impl Lamina<'_, '_> {
             if editable {
                 apunte = Some(TextoVista { cuerpo: real.map_or(0, |t| t.id), caja, ..Default::default() });
                 if let (false, Some(t)) = (con_texto, ph.map(|p| p.0).and_then(texto_de_ejemplo)) {
-                    // Lo de ejemplo, con la letra que tendría lo escrito.
+                    // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();
                     n.hijos.retain(|h| h.es("p") || h.es("bodyPr") || h.es("lstStyle"));
                     if let Some(p) = n.hijos.iter_mut().find(|h| h.es("p")) {
@@ -730,7 +730,7 @@ impl Lamina<'_, '_> {
         let destino = |n: &Nodo, k: &str| n.rel(k).and_then(|i| rels.get(i)).filter(|r| !r.externa).map(|r| r.destino.clone());
         if let Some(p) = d.hijo("chart").and_then(|c| destino(c, "id")).and_then(|p| self.m.q.xml(&p).ok()) {
             let mut gr = ooxml::grafico::leer(&p, &self.tema);
-            // En una diapositiva, sin fondo dicho se ve lo de debajo.
+            // On a slide, with no background stated, what is underneath shows.
             gr.transparente |= p.hijo("spPr").is_none_or(|s| s.hijo("solidFill").is_none());
             if gr.texto.is_none() {
                 gr.texto = Some(self.tema.colores[0]);
@@ -741,7 +741,7 @@ impl Lamina<'_, '_> {
             o.ord.extend(dibujo::graficos::dibujar(&gr, g.x, g.y, g.w, g.h, self.m.fuentes));
             return;
         }
-        // SmartArt: PowerPoint guarda al lado el dibujo ya hecho.
+        // SmartArt: PowerPoint saves the finished drawing alongside.
         if let Some(p) = d.hijo("relIds").and_then(|r| destino(r, "dm")).and_then(|p| self.m.q.xml(&p).ok()) {
             let dib = p.buscar("dataModelExt").and_then(|e| e.atr("relId")).and_then(|i| rels.get(i)).map(|r| r.destino.clone());
             if let Some(p) = dib.and_then(|d| self.m.parte(&d, false)) {
@@ -750,7 +750,7 @@ impl Lamina<'_, '_> {
                     return self.arbol(a, &p.rels, paso, true, prof + 1, o);
                 }
             }
-            // Sin dibujo guardado: al menos sus textos, uno por recuadro.
+            // No saved drawing: at least its texts, one per box.
             let puntos: Vec<&Nodo> = p.buscar("ptLst").into_iter().flat_map(|l| l.todos("pt")).filter(|p| matches!(p.atr("type"), None | Some("node"))).filter_map(|p| p.hijo("t")).filter(|t| !ooxml::grafico::texto_dml(t).trim().is_empty()).take(40).collect();
             if !puntos.is_empty() {
                 self.m.avisos.insert("SmartArt: se ven sus textos, no su forma".into());
@@ -766,7 +766,7 @@ impl Lamina<'_, '_> {
                 return;
             }
         }
-        // Objeto incrustado: su imagen.
+        // Embedded object: its image.
         if let Some(p) = d.buscar("pic") {
             return self.forma(p, rels, paso, o);
         }
@@ -778,7 +778,7 @@ impl Lamina<'_, '_> {
 /// Translates the interface strings this crate draws (the prompts below); the app sets it.
 pub static TRADUCIR: std::sync::OnceLock<fn(&'static str) -> &'static str> = std::sync::OnceLock::new();
 
-/// Lo que se enseña en un marcador vacío mientras se edita.
+/// What is shown in an empty placeholder while editing.
 fn texto_de_ejemplo(tipo: &str) -> Option<&'static str> {
     let s = texto_de_ejemplo_es(tipo)?;
     Some(TRADUCIR.get().map_or(s, |t| t(s)))
@@ -793,7 +793,7 @@ fn texto_de_ejemplo_es(tipo: &str) -> Option<&'static str> {
     })
 }
 
-/// Dónde cabe el texto en las formas que no son un rectángulo.
+/// Where the text fits in shapes that are not a rectangle.
 fn caja_texto(n: &str, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
     let d = |a: f32, b: f32, c: f32, e: f32| [x + w * a, y + h * b, w * (1. - a - c), h * (1. - b - e)];
     match n {
@@ -810,7 +810,7 @@ fn caja_texto(n: &str, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
     }
 }
 
-/// Refleja un grupo entero. Las letras no se vuelven del revés.
+/// Mirrors a whole group. Letters are not turned back to front.
 fn reflejar(d: &mut Lote, g: Sitio) {
     let f = |p: (f32, f32)| (if g.fh { 2. * g.x + g.w - p.0 } else { p.0 }, if g.fv { 2. * g.y + g.h - p.1 } else { p.1 });
     for o in &mut d.ord {
@@ -839,7 +839,7 @@ fn reflejar(d: &mut Lote, g: Sitio) {
     }
 }
 
-/// Puntas de flecha en los extremos abiertos.
+/// Arrowheads on the open ends.
 fn puntas(lns: &[&Nodo], c: &[(Vec<(f32, f32)>, bool)], t: &Trazo, o: &mut Lote) {
     for (k, v) in [("headEnd", true), ("tailEnd", false)] {
         let Some(e) = lns.iter().find_map(|l| l.hijo(k)).filter(|e| !matches!(e.atr("type"), None | Some("none"))) else { continue };
@@ -852,7 +852,7 @@ fn puntas(lns: &[&Nodo], c: &[(Vec<(f32, f32)>, bool)], t: &Trazo, o: &mut Lote)
         let med = |k: &str| match e.atr(k) { Some("sm") => 2., Some("lg") => 5., _ => 3. } * t.grosor.max(1.2);
         let (largo, ancho) = (med("len"), med("w") / 2.);
         let en = |d: f32, n: f32| (a.0 + ux * d - uy * n, a.1 + uy * d + ux * n);
-        // La punta sobresale para tapar el final recto de la línea.
+        // The head sticks out to cover the square end of the line.
         let s = -t.grosor * 0.6;
         let puntos = match e.atr("type") {
             Some("oval") => (0..16).map(|i| { let q = i as f32 / 16. * std::f32::consts::TAU; en(q.cos() * largo / 2., q.sin() * ancho) }).collect(),
@@ -864,7 +864,7 @@ fn puntas(lns: &[&Nodo], c: &[(Vec<(f32, f32)>, bool)], t: &Trazo, o: &mut Lote)
     }
 }
 
-/// Tema con los colores en el orden que dice el mapa del patrón.
+/// Theme with the colours in the order the master's map says.
 fn con_mapa(t: &Tema, m: Option<&Nodo>) -> Tema {
     let mut r = t.clone();
     if let Some(m) = m {
@@ -877,7 +877,7 @@ fn con_mapa(t: &Tema, m: Option<&Nodo>) -> Tema {
     r
 }
 
-/// Lo que se lee una vez para poder dibujar diapositivas sueltas.
+/// What is read once to be able to draw single slides.
 pub struct Lector {
     pub cache: Cache,
     pub ancho: f32,
@@ -896,7 +896,7 @@ impl Lector {
         let cache = Cache { defecto: x.hijo("defaultTextStyle").cloned(), tablas, ..Default::default() };
         Lector { cache, ancho: med("cx", 960.), alto: med("cy", 540.), primero: x.num::<i64>("firstSlideNum").unwrap_or(1) }
     }
-    /// Dibuja una diapositiva a partir de su árbol. Al editar, apunta sus formas.
+    /// Draws a slide from its tree. When editing, records its shapes.
     #[allow(clippy::too_many_arguments)]
     pub fn dibujar(&mut self, q: &mut Paquete, f: &mut Fuentes, x: &Nodo, rels: Relaciones, i: usize, editar: bool, solo: Option<u32>) -> (Pagina, Vec<FormaVista>, Vec<String>) {
         q.renovar();
@@ -942,7 +942,7 @@ pub fn leer(q: &mut Paquete, fuentes: &mut Fuentes, avance: &mut dyn FnMut(Vec<P
         r.transiciones.push(transicion::leer(&p.nodo));
         una(&mut m, &p, l.primero + i as i64, &mut pag);
         r.paginas.push(pag);
-        // Algo que ver cuanto antes.
+        // Something to see as soon as possible.
         if i == 0 && ids.len() > 1 {
             avance(r.paginas.clone());
         }
@@ -951,7 +951,7 @@ pub fn leer(q: &mut Paquete, fuentes: &mut Fuentes, avance: &mut dyn FnMut(Vec<P
     Ok(r)
 }
 
-/// Texto de las notas del orador de una parte de notas.
+/// Text of the speaker notes of a notes part.
 pub(crate) fn texto_notas(n: &Nodo) -> String {
     n.ruta(&["cSld", "spTree"]).into_iter().flat_map(|t| t.todos("sp")).filter(|s| marcador(s).is_some_and(|m| m.0 == "body")).filter_map(|s| s.hijo("txBody")).map(ooxml::grafico::texto_dml).collect::<Vec<_>>().join("\n").trim().into()
 }
@@ -981,7 +981,7 @@ fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) -> Vec<Form
     let mut l = Lamina { m, tema: tema_color, estilos: tema, patron: patron.clone(), diseno: diseno.clone(), rels: p.rels.clone(), numero, fondo: blanco, formas: vec![], ultima: None, celdas: vec![] };
     let mut o = Lote::default();
     let caja = [0., 0., pag.ancho, pag.alto];
-    // Fondo: el de la diapositiva, el diseño o el patrón.
+    // Background: that of the slide, the layout or the master.
     let capas: Vec<&Arc<Parte>> = [Some(p), diseno.as_ref(), patron.as_ref().filter(|_| !es_patron)].into_iter().flatten().collect();
     let fondo = capas.iter().find_map(|c| Some((c.nodo.ruta(&["cSld", "bg"])?, c.rels.clone())));
     if let Some((b, rels)) = fondo {

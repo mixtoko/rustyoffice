@@ -1,5 +1,5 @@
-//! Escribe y borra al azar en memoria y comprueba que recomponer solo lo cambiado da lo mismo
-//! que componerlo todo. Solo enseña recuentos.
+//! Types and deletes at random in memory and checks that laying out again only what changed gives
+//! the same as laying out everything. Only shows counts.
 use documento::edicion::{Cambio, Editor, Sitio};
 use std::time::Instant;
 
@@ -61,7 +61,7 @@ fn main() {
             } else {
                 enteras += 1;
             }
-            // La mitad de las veces se sigue con lo retocado, para ver si se acumulan errores.
+            // Half of the time it carries on from the edited version, to see whether errors pile up.
             if !bien || azar(8) == 0 {
                 (p, h) = (q, g);
             }
