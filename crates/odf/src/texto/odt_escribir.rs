@@ -403,6 +403,8 @@ impl Esc<'_> {
         if let Some(n) = num_pagina {
             let _ = write!(o, " style:page-number=\"{n}\"");
         }
+        let (a, h) = super::typography::odt_paragraph_props(p);
+        o.push_str(&a);
         if let Some(t) = &p.tabs {
             hijos.push_str("<style:tab-stops>");
             for x in t {
@@ -425,6 +427,7 @@ impl Esc<'_> {
             }
             hijos.push_str("</style:tab-stops>");
         }
+        hijos.push_str(&h);
         (o, hijos)
     }
 
@@ -433,7 +436,7 @@ impl Esc<'_> {
         let mut o = String::new();
         let (pa, ph) = self.parrafo_props(&d.defecto_p, None);
         let tab = d.tab_defecto.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
-        let tp = self.texto_props(&d.defecto_c);
+        let tp = self.texto_props(&d.defecto_c) + super::typography::odt_default_hyphens(d);
         let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
         if !d.estilos.iter().any(|s| self.nombre(&s.id) == "Standard") {
             o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
@@ -470,7 +473,10 @@ impl Esc<'_> {
                     let _ = write!(o, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
                 }
             }
-            let t = self.texto_props(&s.pc);
+            let mut t = self.texto_props(&s.pc);
+            if s.tipo == TipoEstilo::Parrafo {
+                t.push_str(super::typography::odt_hyphens(&s.pp));
+            }
             if !t.is_empty() {
                 let _ = write!(o, "<style:text-properties{t}/>");
             }
@@ -485,6 +491,7 @@ impl Esc<'_> {
                 let _ = write!(o, "<text:list-style style:name=\"{}\">{niveles}</text:list-style>", esc(&self.listas[i]));
             }
         }
+        o.push_str(&super::typography::odt_line_numbering_xml(d));
         o.push_str("<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/><text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\"/>");
         o
     }
@@ -577,6 +584,7 @@ impl Esc<'_> {
         paginas.push('>');
         if p.columnas > 1 {
             let _ = write!(paginas, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\">", p.columnas, pt(p.espacio_col));
+            paginas.push_str(&super::typography::odt_columns_xml(p));
             if p.linea_col {
                 paginas.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
             }
@@ -728,7 +736,7 @@ impl Esc<'_> {
         if columna {
             a.push_str(" fo:break-before=\"column\"");
         }
-        let tp = if vacio { self.texto_props(&p.pc) } else { String::new() };
+        let tp = if vacio { self.texto_props(&p.pc) } else { String::new() } + super::typography::odt_hyphens(pp);
         let nombre = if a.is_empty() && h.is_empty() && tp.is_empty() && maestra.is_none() {
             estilo.clone()
         } else {

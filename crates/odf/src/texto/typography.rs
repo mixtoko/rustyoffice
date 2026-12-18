@@ -1,0 +1,358 @@
+//! Drop caps, hyphenation, line numbering and columns of their own width, between DOCX and ODT.
+//!
+//! In the neutral model a drop cap belongs to its paragraph (as in ODF); Word keeps the letters
+//! in a frame paragraph of their own before it, so the DOCX side splits and joins them.
+use super::dom::E;
+use super::modelo::*;
+use std::fmt::Write;
+
+/// The first letters of a paragraph, big, spanning some lines.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DropCap {
+    pub lines: u8,
+    /// Letters; 0 while the Word frame has not been joined to its paragraph yet.
+    pub letters: u8,
+    /// Gap to the text, in points.
+    pub distance: f32,
+}
+
+/// Line numbers in the margin.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LineNumbering {
+    pub count_by: u32,
+    /// The first number.
+    pub start: u32,
+    /// From the text, in points; 0 is automatic.
+    pub distance: f32,
+    pub restart_on_page: bool,
+}
+
+fn tw(v: f32) -> i64 {
+    (v * 20.).round() as i64
+}
+fn twips(s: &str) -> Option<f32> {
+    s.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v / 20.)
+}
+fn on(x: &E) -> bool {
+    !matches!(x.atr("w:val"), Some("0" | "false" | "off"))
+}
+
+// ---------- DOCX ----------
+
+/// `w:pPr` children this module knows: framePr, suppressAutoHyphens, suppressLineNumbers.
+pub fn docx_paragraph(x: &E, r: &mut PropP) {
+    match x.n.as_str() {
+        "w:framePr" if matches!(x.atr("w:dropCap"), Some("drop" | "margin")) => {
+            let lines = x.atr("w:lines").and_then(|v| v.parse::<u8>().ok()).unwrap_or(3).clamp(1, 10);
+            let distance = x.atr("w:hSpace").and_then(twips).unwrap_or(0.).clamp(0., 200.);
+            r.drop_cap = Some(DropCap { lines, letters: 0, distance });
+        }
+        "w:suppressAutoHyphens" => r.hyphenate = Some(!on(x)),
+        "w:suppressLineNumbers" => r.line_numbers = Some(!on(x)),
+        _ => {}
+    }
+}
+
+/// Word's frame paragraphs go into the paragraph after them, as its drop cap.
+pub fn join_drop_caps(v: &mut Vec<Bloque>) {
+    let mut i = 0;
+    while i + 1 < v.len() {
+        let frame = matches!(&v[i], Bloque::P(p) if p.pp.drop_cap.is_some_and(|d| d.letters == 0));
+        if !frame || !matches!(&v[i + 1], Bloque::P(_)) {
+            if let Bloque::P(p) = &mut v[i] {
+                p.pp.drop_cap = p.pp.drop_cap.filter(|d| d.letters > 0);
+            }
+            i += 1;
+            continue;
+        }
+        let Bloque::P(f) = v.remove(i) else { continue };
+        let Bloque::P(p) = &mut v[i] else { continue };
+        let mut letters = 0usize;
+        let mut ins: Vec<Ins> = f
+            .ins
+            .into_iter()
+            .filter_map(|x| match x {
+                Ins::Texto { t, estilo, mut pc } => {
+                    letters += t.chars().count();
+                    // The size is the drop cap's, not the text's.
+                    pc.tam = None;
+                    Some(Ins::Texto { t, estilo, pc })
+                }
+                _ => None,
+            })
+            .collect();
+        let d = f.pp.drop_cap.unwrap();
+        if letters == 0 {
+            continue;
+        }
+        ins.append(&mut p.ins);
+        p.ins = ins;
+        p.pp.drop_cap = Some(DropCap { letters: letters.min(255) as u8, ..d });
+    }
+    if let Some(Bloque::P(p)) = v.last_mut() {
+        p.pp.drop_cap = p.pp.drop_cap.filter(|d| d.letters > 0);
+    }
+}
+
+/// `w:settings` and `w:sectPr` into the document.
+pub fn docx_settings(s: &E, d: &mut Doc) {
+    d.hyphenation = s.hijo("w:autoHyphenation").is_some_and(on);
+}
+pub fn docx_section(s: &E, p: &mut Pagina, d: &mut Doc) {
+    if let Some(c) = s.hijo("w:cols").filter(|c| matches!(c.atr("w:equalWidth"), Some("0" | "false" | "off"))) {
+        let v: Vec<(f32, f32)> = c.hijos("w:col").take(16).map(|x| (x.atr("w:w").and_then(twips).unwrap_or(0.).max(0.), x.atr("w:space").and_then(twips).unwrap_or(0.).max(0.))).collect();
+        if v.len() >= 2 && v.iter().any(|x| x.0 > 0.) {
+            p.columnas = v.len() as u32;
+            p.col_widths = v;
+        }
+    }
+    if d.line_numbering.is_none() {
+        if let Some(l) = s.hijo("w:lnNumType").filter(|l| l.atr("w:countBy").is_some()) {
+            d.line_numbering = Some(LineNumbering {
+                count_by: l.atr("w:countBy").and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 100),
+                start: l.atr("w:start").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(100_000) + 1,
+                distance: l.atr("w:distance").and_then(twips).unwrap_or(0.).clamp(0., 200.),
+                restart_on_page: matches!(l.atr("w:restart"), None | Some("newPage")),
+            });
+        }
+    }
+}
+
+/// The frame paragraph that carries a drop cap in Word, and what is left for the paragraph.
+pub fn split_drop_cap(p: &Parrafo) -> Option<(Parrafo, Parrafo)> {
+    let d = p.pp.drop_cap.filter(|d| d.letters > 0)?;
+    let mut rest = p.clone();
+    rest.pp.drop_cap = None;
+    let mut left = d.letters as usize;
+    let mut cap = vec![];
+    let mut size = None;
+    while left > 0 {
+        let Some(Ins::Texto { t, estilo, pc }) = rest.ins.first_mut() else { break };
+        let n = t.chars().count();
+        let k = t.char_indices().nth(left).map_or(t.len(), |x| x.0);
+        let head: String = t[..k].to_string();
+        size = size.or(pc.tam);
+        cap.push(Ins::Texto { t: head, estilo: estilo.clone(), pc: pc.clone() });
+        if n <= left {
+            rest.ins.remove(0);
+            left -= n;
+        } else {
+            t.drain(..k);
+            left = 0;
+        }
+    }
+    if cap.is_empty() {
+        return None;
+    }
+    // Like Word: a size that spans the lines.
+    let body = size.or(p.pc.tam).unwrap_or(11.);
+    let line = body * 1.17;
+    let big = ((d.lines.max(2) - 1) as f32 * line / 0.7 + body).clamp(4., 800.);
+    for i in &mut cap {
+        if let Ins::Texto { pc, .. } = i {
+            pc.tam = Some(big);
+        }
+    }
+    let frame = Parrafo {
+        estilo: p.estilo.clone(),
+        pp: PropP { drop_cap: Some(DropCap { letters: 0, ..d }), antes: Some(0.), despues: Some(0.), interlineado: Some(Interl::Exacto(d.lines as f32 * line)), ..Default::default() },
+        pc: PropC::default(),
+        lista: None,
+        ins: cap,
+    };
+    Some((frame, rest))
+}
+/// `w:framePr` of a frame paragraph (goes after `pageBreakBefore`).
+pub fn docx_frame(p: &PropP) -> String {
+    match p.drop_cap {
+        Some(d) => format!("<w:framePr w:dropCap=\"drop\" w:lines=\"{}\" w:hSpace=\"{}\" w:wrap=\"around\" w:vAnchor=\"text\" w:hAnchor=\"text\"/>", d.lines.clamp(1, 10), tw(d.distance)),
+        None => String::new(),
+    }
+}
+/// `w:suppressLineNumbers` (after `w:numPr`).
+pub fn docx_line_numbers(p: &PropP) -> &'static str {
+    match p.line_numbers {
+        Some(false) => "<w:suppressLineNumbers/>",
+        Some(true) => "<w:suppressLineNumbers w:val=\"0\"/>",
+        None => "",
+    }
+}
+/// `w:suppressAutoHyphens` (after `w:tabs`).
+pub fn docx_hyphens(p: &PropP) -> &'static str {
+    match p.hyphenate {
+        Some(false) => "<w:suppressAutoHyphens/>",
+        Some(true) => "<w:suppressAutoHyphens w:val=\"0\"/>",
+        None => "",
+    }
+}
+/// `w:lnNumType` of every section (after `w:pgBorders`).
+pub fn docx_ln_num_type(d: &Doc) -> String {
+    let Some(l) = d.line_numbering else { return String::new() };
+    let mut o = format!("<w:lnNumType w:countBy=\"{}\"", l.count_by.max(1));
+    if l.start > 1 {
+        let _ = write!(o, " w:start=\"{}\"", l.start - 1);
+    }
+    if l.distance > 0. {
+        let _ = write!(o, " w:distance=\"{}\"", tw(l.distance));
+    }
+    let _ = write!(o, " w:restart=\"{}\"/>", if l.restart_on_page { "newPage" } else { "continuous" });
+    o
+}
+/// `w:cols` with the width of each column.
+pub fn docx_cols(p: &Pagina) -> Option<String> {
+    if p.col_widths.len() < 2 {
+        return None;
+    }
+    let mut o = format!("<w:cols w:num=\"{}\" w:equalWidth=\"0\"{}>", p.col_widths.len(), if p.linea_col { " w:sep=\"1\"" } else { "" });
+    for (i, (w, s)) in p.col_widths.iter().enumerate() {
+        let _ = write!(o, "<w:col w:w=\"{}\"", tw(*w));
+        if i + 1 < p.col_widths.len() {
+            let _ = write!(o, " w:space=\"{}\"", tw(*s));
+        }
+        o.push_str("/>");
+    }
+    Some(o + "</w:cols>")
+}
+
+// ---------- ODT ----------
+
+/// `style:paragraph-properties`: `text:number-lines` and `style:drop-cap`.
+pub fn odt_paragraph(p: &E, r: &mut PropP) {
+    r.line_numbers = p.atr("text:number-lines").map(|v| v == "true");
+    if let Some(c) = p.hijo("style:drop-cap") {
+        let lines = c.atr("style:lines").and_then(|v| v.parse::<u8>().ok()).unwrap_or(1);
+        // "word" is the first word; it is counted when the paragraph is read.
+        let letters = match c.atr("style:length") {
+            Some("word") => u8::MAX,
+            v => v.and_then(|v| v.parse::<u8>().ok()).unwrap_or(1),
+        };
+        if lines >= 2 && letters > 0 {
+            let distance = c.atr("style:distance").and_then(medida).unwrap_or(0.).clamp(0., 200.);
+            r.drop_cap = Some(DropCap { lines: lines.min(10), letters, distance });
+        }
+    }
+}
+/// `fo:hyphenate` is a text property in ODF.
+pub fn odt_hyphenate(t: Option<&E>) -> Option<bool> {
+    t?.atr("fo:hyphenate").map(|v| v == "true")
+}
+/// "The first word" as a count of letters.
+pub fn odt_word_letters(p: &mut Parrafo) {
+    if p.pp.drop_cap.is_none_or(|d| d.letters != u8::MAX) {
+        return;
+    }
+    let n = p.texto().chars().take_while(|c| !c.is_whitespace()).count().clamp(1, 254) as u8;
+    if let Some(d) = &mut p.pp.drop_cap {
+        d.letters = n;
+    }
+}
+/// `text:linenumbering-configuration` from `office:styles`.
+pub fn odt_line_numbering(styles: &E) -> Option<LineNumbering> {
+    let l = styles.hijo("text:linenumbering-configuration")?;
+    if l.atr("text:number-lines") != Some("true") {
+        return None;
+    }
+    Some(LineNumbering {
+        count_by: l.atr("text:increment").and_then(|v| v.parse().ok()).unwrap_or(5).clamp(1, 100),
+        start: 1,
+        distance: l.atr("text:offset").and_then(medida).unwrap_or(0.).clamp(0., 200.),
+        restart_on_page: l.atr("text:restart-on-page") == Some("true"),
+    })
+}
+/// `style:column` children: width of each, and the gap after it.
+pub fn odt_columns(c: &E, width: f32) -> Vec<(f32, f32)> {
+    let cols: Vec<(f32, f32, f32)> = c
+        .hijos("style:column")
+        .take(16)
+        .map(|x| {
+            let rel = x.atr("style:rel-width").and_then(|v| v.trim_end_matches('*').parse::<f32>().ok()).unwrap_or(0.).max(0.);
+            let ind = |k: &str| x.atr(k).and_then(medida).unwrap_or(0.).max(0.);
+            (rel, ind("fo:start-indent"), ind("fo:end-indent"))
+        })
+        .collect();
+    let total: f32 = cols.iter().map(|c| c.0).sum();
+    if cols.len() < 2 || total <= 0. {
+        return vec![];
+    }
+    let v: Vec<(f32, f32)> = cols
+        .iter()
+        .enumerate()
+        .map(|(i, (rel, a, b))| {
+            let w = (rel / total * width - a - b).max(1.);
+            let next = cols.get(i + 1).map_or(0., |n| n.1);
+            (w, if i + 1 < cols.len() { b + next } else { 0. })
+        })
+        .collect();
+    // Equal widths need nothing of their own.
+    if v.iter().all(|x| (x.0 - v[0].0).abs() < 0.5) {
+        return vec![];
+    }
+    v
+}
+/// `text:number-lines` and `style:drop-cap` of a paragraph style.
+pub fn odt_paragraph_props(p: &PropP) -> (String, String) {
+    let a = match p.line_numbers {
+        Some(v) => format!(" text:number-lines=\"{v}\""),
+        None => String::new(),
+    };
+    let h = match p.drop_cap.filter(|d| d.letters > 0) {
+        Some(d) => format!("<style:drop-cap style:lines=\"{}\" style:length=\"{}\" style:distance=\"{}\"/>", d.lines, d.letters, pt(d.distance)),
+        None => String::new(),
+    };
+    (a, h)
+}
+/// `fo:hyphenate` for a paragraph's text properties.
+pub fn odt_hyphens(p: &PropP) -> &'static str {
+    match p.hyphenate {
+        Some(true) => " fo:hyphenate=\"true\"",
+        Some(false) => " fo:hyphenate=\"false\"",
+        None => "",
+    }
+}
+/// The whole document hyphenated: on the default paragraph style.
+pub fn odt_default_hyphens(d: &Doc) -> &'static str {
+    if d.hyphenation {
+        " fo:hyphenate=\"true\" fo:hyphenation-remain-char-count=\"2\" fo:hyphenation-push-char-count=\"2\""
+    } else {
+        ""
+    }
+}
+pub fn odt_line_numbering_xml(d: &Doc) -> String {
+    let Some(l) = d.line_numbering else { return String::new() };
+    let offset = if l.distance > 0. { l.distance } else { 18. };
+    format!(
+        "<text:linenumbering-configuration text:number-lines=\"true\" text:offset=\"{}\" style:num-format=\"1\" text:number-position=\"left\" text:increment=\"{}\" text:restart-on-page=\"{}\" text:count-empty-lines=\"true\"/>",
+        pt(offset),
+        l.count_by.max(1),
+        l.restart_on_page
+    )
+}
+/// `style:column` children for columns of their own width.
+pub fn odt_columns_xml(p: &Pagina) -> String {
+    let total: f32 = p.col_widths.iter().map(|c| c.0 + c.1).sum();
+    if p.col_widths.len() < 2 || total <= 0. {
+        return String::new();
+    }
+    let mut o = String::new();
+    let n = p.col_widths.len();
+    for (i, (w, s)) in p.col_widths.iter().enumerate() {
+        let start = if i == 0 { 0. } else { p.col_widths[i - 1].1 / 2. };
+        let end = if i + 1 == n { 0. } else { s / 2. };
+        let rel = ((w + start + end) / total * 65535.).round() as i64;
+        let _ = write!(o, "<style:column style:rel-width=\"{rel}*\" fo:start-indent=\"{}\" fo:end-indent=\"{}\"/>", pt(start), pt(end));
+    }
+    o
+}
+/// Word hyphenates only when the document says so: a style that asks for it turns it on, and
+/// the default paragraph keeps it off where ODF left it off.
+pub fn settle_hyphenation(d: &mut Doc) {
+    let asked = |b: &Bloque| matches!(b, Bloque::P(p) if p.pp.hyphenate == Some(true));
+    let wanted = d.estilos.iter().any(|e| e.pp.hyphenate == Some(true)) || d.secciones.iter().any(|s| s.bloques.iter().any(asked));
+    if d.hyphenation || !wanted {
+        return;
+    }
+    d.hyphenation = true;
+    if d.defecto_p.hyphenate.is_none() {
+        d.defecto_p.hyphenate = Some(false);
+    }
+}

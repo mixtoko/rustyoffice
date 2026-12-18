@@ -314,6 +314,9 @@ impl Esc<'_> {
     fn ajustes(&self) -> String {
         let mut o = format!("{X}<w:settings {ESPACIOS}>");
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.tab_defecto.unwrap_or(35.45)));
+        if self.d.hyphenation {
+            o.push_str("<w:autoHyphenation/>");
+        }
         if self.pares {
             o.push_str("<w:evenAndOddHeaders/>");
         }
@@ -429,10 +432,12 @@ impl Esc<'_> {
         b(&mut o, "keepNext", p.con_siguiente);
         b(&mut o, "keepLines", p.juntas);
         b(&mut o, "pageBreakBefore", p.salto_antes);
+        o.push_str(&super::typography::docx_frame(p));
         b(&mut o, "widowControl", p.viudas);
         if let Some((n, l)) = num {
             let _ = write!(o, "<w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr>");
         }
+        o.push_str(super::typography::docx_line_numbers(p));
         if let Some(bs) = &p.bordes {
             o.push_str("<w:pBdr>");
             for (i, n) in [(0, "top"), (2, "left"), (1, "bottom"), (3, "right")] {
@@ -467,6 +472,7 @@ impl Esc<'_> {
                 o.push_str("</w:tabs>");
             }
         }
+        o.push_str(super::typography::docx_hyphens(p));
         b(&mut o, "bidi", p.dcha_izq);
         if p.antes.is_some() || p.despues.is_some() || p.interlineado.is_some() {
             o.push_str("<w:spacing");
@@ -546,6 +552,10 @@ impl Esc<'_> {
     }
 
     fn parrafo(&mut self, p: &Parrafo, o: &mut String, rels: &mut Rels, sect: Option<&str>) {
+        if let Some((frame, rest)) = super::typography::split_drop_cap(p) {
+            self.parrafo(&frame, o, rels, None);
+            return self.parrafo(&rest, o, rels, sect);
+        }
         let (num, ind) = match &p.lista {
             Some(l) if l.sin_numero => (None, self.d.listas.get(l.lista).and_then(|x| x.niveles.get(l.nivel as usize)).map(|n| n.izq)),
             Some(l) if (l.nivel as usize) < 9 && l.lista < self.d.listas.len() => (Some((self.num(l), l.nivel)), None),
@@ -1016,6 +1026,7 @@ impl Esc<'_> {
             }
             o.push_str("</w:pgBorders>");
         }
+        o.push_str(&super::typography::docx_ln_num_type(self.d));
         if p.inicio_num.is_some() || p.num_formato.is_some() {
             o.push_str("<w:pgNumType");
             if let Some(f) = &p.num_formato {
@@ -1026,7 +1037,9 @@ impl Esc<'_> {
             }
             o.push_str("/>");
         }
-        if p.columnas > 1 {
+        if let Some(c) = super::typography::docx_cols(p) {
+            o.push_str(&c);
+        } else if p.columnas > 1 {
             let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", p.columnas, tw(p.espacio_col), if p.linea_col { " w:sep=\"1\"" } else { "" });
         }
         if p.cab.primera.is_some() || p.pie.primera.is_some() {
