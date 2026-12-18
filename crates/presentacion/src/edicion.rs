@@ -104,7 +104,9 @@ pub struct Editor {
     /// Diapositivas que había al abrir.
     originales: Vec<String>,
     /// What each pseudo-slide from `PATRON` on is.
+    /// Listed the first time they are needed, so opening a file does not parse its masters.
     info_patrones: Vec<patron::InfoPatron>,
+    patrones_leidos: bool,
     /// Version of each master, layout or theme last put in the package for drawing.
     sincro: std::collections::HashMap<String, u64>,
     /// What the package had for each edited master, layout or theme (and its relations) before.
@@ -262,11 +264,11 @@ impl Editor {
             escritas: vec![],
             originales,
             info_patrones: vec![],
+            patrones_leidos: false,
             sincro: Default::default(),
             previos: Default::default(),
         };
         e.disenos = e.leer_disenos();
-        e.leer_patrones();
         Ok(e)
     }
     fn leer_disenos(&mut self) -> Vec<Diseno> {
@@ -525,6 +527,8 @@ impl Editor {
     pub fn deshacer(&mut self, rehacer: bool) -> bool {
         let Some(p) = (if rehacer { self.deshechos.pop() } else { self.hechos.pop() }) else { return false };
         let otro = Paso { id: p.id, antes: std::mem::replace(&mut self.estado, p.antes), abierto: None };
+        // A step from before the masters were listed has none: they were as in the file.
+        self.completar_patrones();
         // El paso guarda el estado del otro lado y conserva su número.
         if rehacer {
             self.hechos.push(Paso { id: p.id, ..otro });

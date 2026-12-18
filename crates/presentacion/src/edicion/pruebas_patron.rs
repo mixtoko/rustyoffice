@@ -1,6 +1,12 @@
 use super::*;
 use dibujo::Fuentes;
 
+/// A new presentation with its masters listed.
+fn en_blanco() -> Editor {
+    let mut e = Editor::en_blanco();
+    e.asegurar_patrones();
+    e
+}
 fn releer(b: Vec<u8>) -> crate::Presentacion {
     crate::leer(&mut Paquete::de_bytes(b).unwrap(), &mut Fuentes::default(), &mut |_| {}).unwrap()
 }
@@ -20,7 +26,7 @@ fn id_de(e: &mut Editor, i: usize, tipo: &str) -> u32 {
 
 #[test]
 fn lista_de_patrones_disenos_y_temas() {
-    let e = Editor::en_blanco();
+    let e = en_blanco();
     let v = e.patrones();
     assert_eq!(v.iter().filter(|x| x.clase == Clase::Patron).count(), 1);
     assert_eq!(v.iter().filter(|x| x.clase == Clase::Diseno).count(), 6);
@@ -32,7 +38,7 @@ fn lista_de_patrones_disenos_y_temas() {
 
 #[test]
 fn mover_el_titulo_del_patron_mueve_el_de_las_diapositivas() {
-    let mut e = Editor::en_blanco();
+    let mut e = en_blanco();
     // "Título y objetos" inherits the title's place from the master.
     let i = e.nueva_diapositiva(Some(0), 1).unwrap();
     let antes = caja(&mut e, i, "title");
@@ -60,7 +66,7 @@ fn mover_el_titulo_del_patron_mueve_el_de_las_diapositivas() {
 
 #[test]
 fn un_cuadro_en_el_patron_sale_en_todas() {
-    let mut e = Editor::en_blanco();
+    let mut e = en_blanco();
     e.nueva_diapositiva(Some(0), 4).unwrap();
     let id = e.insertar_cuadro(PATRON, [20., 20., 200., 30.]).unwrap();
     let (_, v) = e.dibujar(PATRON, &mut Fuentes::default()).unwrap();
@@ -74,7 +80,7 @@ fn un_cuadro_en_el_patron_sale_en_todas() {
 
 #[test]
 fn fondo_de_diapositiva_y_de_patron() {
-    let mut e = Editor::en_blanco();
+    let mut e = en_blanco();
     e.nueva_diapositiva(Some(0), 1).unwrap();
     e.poner_fondo(PATRON, Fondo::Color(0x203040)).unwrap();
     e.poner_fondo(0, Fondo::Color(0xFFEE00)).unwrap();
@@ -102,7 +108,7 @@ fn fondo_de_diapositiva_y_de_patron() {
 
 #[test]
 fn aplicar_un_tema_cambia_colores_y_fuentes() {
-    let mut e = Editor::en_blanco();
+    let mut e = en_blanco();
     e.poner_tema(2).unwrap();
     let b = e.bytes().unwrap();
     let t = parte(&b, "ppt/theme/theme1.xml");
@@ -113,4 +119,18 @@ fn aplicar_un_tema_cambia_colores_y_fuentes() {
     assert!(e.deshacer(false));
     let b = e.bytes().unwrap();
     assert!(!parte(&b, "ppt/theme/theme1.xml").contains("549E39"));
+}
+
+#[test]
+fn los_patrones_se_leen_al_necesitarlos_y_sobreviven_a_deshacer() {
+    let mut e = Editor::en_blanco();
+    assert!(e.patrones().is_empty(), "opening does not parse the masters");
+    e.nueva_diapositiva(Some(0), 1).unwrap();
+    let k = e.patron_de(1).unwrap();
+    assert!(!e.patrones().is_empty());
+    // Undoing to a step from before they were listed keeps them drawable.
+    assert!(e.deshacer(false));
+    assert!(e.dibujar(k, &mut Fuentes::default()).is_ok());
+    assert!(e.deshacer(true));
+    assert!(e.dibujar(k, &mut Fuentes::default()).is_ok());
 }
