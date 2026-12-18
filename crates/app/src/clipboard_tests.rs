@@ -1,8 +1,8 @@
 //! The Wayland tests need a compositor of their own: they run only when
 //! `RUSTYOFFICE_WAYLAND_TEST_DISPLAY` names one (a socket in `XDG_RUNTIME_DIR` or a full path),
 //! so they never touch the desktop they run in. `tools/wayland_clipboard_tests.sh` starts a
-//! headless weston with a fake seat and the kiosk shell, which gives the keyboard to the newest
-//! window, and runs them.
+//! weston of its own with the kiosk shell, which gives the keyboard to the newest window (headless
+//! with a fake seat, or before weston 15 on a private Xvfb), and runs them.
 use super::*;
 use crate::clip::{Ready, Render, Source};
 use std::io::Write;

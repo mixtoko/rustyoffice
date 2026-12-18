@@ -11,3 +11,6 @@ spellbook={version="0.4.2",default-features=false,features=["default-hasher"]}
 # extensions (.oxt are zip files). Both are already built for other crates of the workspace.
 sha2={version="0.11",default-features=false}
 zip.workspace=true
+# `--cfg com_check` type-checks the Windows checker on other systems (see system/windows.rs).
+[lints.rust]
+unexpected_cfgs={level="warn",check-cfg=["cfg(com_check)"]}
