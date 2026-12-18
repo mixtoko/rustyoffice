@@ -9,6 +9,7 @@ use crate::Resultado;
 mod formulas;
 mod leer_ods;
 mod escribir_ods;
+mod proteccion;
 mod numeros;
 #[cfg(test)]
 mod pruebas;

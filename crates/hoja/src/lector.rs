@@ -518,7 +518,12 @@ impl Lectura<'_> {
                                 let v = n.todos("brk").filter(|b| b.atr("man") == Some("1")).filter_map(|b| b.num("id")).take(5000).collect();
                                 *(if nombre == b"rowBreaks" { &mut h.impresion.saltos.0 } else { &mut h.impresion.saltos.1 }) = v;
                             }
-                            b"sheetProtection" => h.protegida = matches!(n.atr("sheet"), Some("1" | "true")),
+                            b"sheetProtection" => {
+                                h.protegida = matches!(n.atr("sheet"), Some("1" | "true"));
+                                let atr = |k: &str| n.atr(k).map(String::from);
+                                h.permisos = crate::proteccion::Permisos::leer(&atr);
+                                h.claves = crate::proteccion::leer_claves(&atr, false);
+                            }
                             b"sheetViews" => {
                                 let Some(v) = n.hijo("sheetView") else { continue };
                                 h.cuadricula = v.atr("showGridLines") != Some("0");
@@ -871,6 +876,10 @@ impl Libro {
             Some(Nombre { nombre: d.atr("name")?.into(), hoja: d.num("localSheetId"), formula: d.texto.trim().into() })
         }).collect());
         l.nombres = Arc::new(nombres.unwrap_or_default());
+        if let Some(p) = n.hijo("workbookProtection") {
+            l.estructura = matches!(p.atr("lockStructure"), Some("1" | "true"));
+            l.claves_libro = crate::proteccion::leer_claves(&|k: &str| p.atr(k).map(String::from), true);
+        }
         if partes.is_empty() {
             return Err(Error::Danado("el libro no tiene hojas".into()));
         }
