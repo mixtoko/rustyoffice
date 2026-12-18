@@ -11,7 +11,7 @@
 |---|---|---|
 | **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx` |
 | **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv` |
-| **RustyImpress** | presentations | `.pptx`, `.ppsx`, `.potx` (view and present) |
+| **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyOffice** | launcher | new document, open, recent files |
 
 OpenDocument (`.odt`, `.ods`, `.odp`) and legacy Office (`.doc`, `.xls`, `.ppt`) support is being built. Until then those files open through LibreOffice, if it is installed.
@@ -30,11 +30,11 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 ## What works today
 - **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting, lists, tables, images, page breaks, page setup, headers and footers.
 - **RustyCalc:** 149 functions with recalculation, number formats, conditional formatting, charts (create, move, resize), images, comments, filters, sorting, fill, merge, freeze panes, rows, columns and sheets, page setup.
-- **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images; full-screen presentation with speaker notes.
+- **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images. Editing with a thumbnail panel (new slide from a master layout, duplicate, delete, hide, reorder by dragging), shapes (select, move, resize, copy and paste between slides, front and back, fill and outline), in-place text with formatting, bullets and levels, text boxes, images, basic shapes and tables, speaker notes, undo and redo, and new presentations from a built-in 16:9 template. Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) and appear and fade entrance animations in click order. Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, F5 presents.
 - Everything exports to PDF with searchable text, and prints through your PDF viewer.
 
 ## In progress
-Editing presentations, OpenDocument and legacy formats, spell checking, track changes, comments and footnote editing, table of contents, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
+OpenDocument and legacy formats, spell checking, track changes, comments and footnote editing, table of contents, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
 
 ## Install (Linux, from source)
 You need a recent stable Rust toolchain.
