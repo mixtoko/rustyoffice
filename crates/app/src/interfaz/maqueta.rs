@@ -86,6 +86,7 @@ pub(super) enum Am {
     LineNumbering,
     ParagraphLineNumbers,
     Thesaurus,
+    PictureWatermark,
     // Dialog.
     Foco(u8),
     Cambiar(u8, i8),
@@ -187,7 +188,7 @@ impl App {
             Am::Tabulaciones => self.dialogo_tabuladores(),
             Am::ReiniciarLista | Am::SeguirLista | Am::EmpezarLista => self.orden_lista(a),
             Am::Leyenda | Am::IndiceIlustraciones => self.dialogo_leyenda(a == Am::IndiceIlustraciones),
-            Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus => self.typography_order(a),
+            Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.orden_objeto(a),
         }
         None

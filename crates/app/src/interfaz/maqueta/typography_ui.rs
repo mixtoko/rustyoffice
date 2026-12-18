@@ -61,6 +61,7 @@ impl App {
             }
             Am::LineNumbering => self.line_numbering_dialog(),
             Am::Thesaurus => self.thesaurus_dialog(),
+            Am::PictureWatermark => self.picture_watermark_dialog(),
             _ => {}
         }
     }
@@ -116,6 +117,21 @@ impl App {
             Some(Vista::Word(v)) => v.seccion().map(|s| documento::Seccion { bloques: vec![], ..s.clone() }),
             _ => None,
         }
+    }
+
+    fn picture_watermark_dialog(&mut self) {
+        if let Err(e) = self.preparar_word() {
+            return self.anotar(e);
+        }
+        let Some(Vista::Word(v)) = self.vista() else { return };
+        let now = v.con_ed(|e| e.picture_watermark()).flatten();
+        let campos = vec![
+            ("Archivo de la imagen", text(String::new())),
+            ("Desvaída", Valor::Si(now.unwrap_or(true))),
+            ("Quitar la marca de agua", Valor::Si(false)),
+        ];
+        let pestana = self.pestana_maq();
+        self.abrir_dlg_maq(Dialogo::nuevo("Marca de agua con imagen", Para::PictureWatermark, campos, pestana));
     }
 
     fn thesaurus_dialog(&mut self) {
@@ -194,6 +210,28 @@ impl App {
                 if !self.editar_en_fondo(|e, s| e.set_line_numbers(s, l)) {
                     let note = self.pestanas.get(self.actual).and_then(|p| p.nota.clone());
                     return Err(note.unwrap_or_else(|| "No se pudo cambiar la numeración".into()));
+                }
+            }
+            Para::PictureWatermark => {
+                let pic = if d.si(2) {
+                    None
+                } else {
+                    let path = d.texto(0);
+                    let path = path.trim();
+                    if path.is_empty() {
+                        return Err("Escribe dónde está la imagen".into());
+                    }
+                    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+                    if m.len() > 50 << 20 {
+                        return Err("La imagen es demasiado grande".into());
+                    }
+                    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+                    let (width, height, ext) = dibujo::medir_imagen(&bytes).ok_or("Ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+                    Some(documento::edicion::PictureWatermark { bytes, ext, width, height, washout: d.si(1) })
+                };
+                if !self.editar_en_fondo(|e, s| e.set_picture_watermark(s, pic)) {
+                    let note = self.pestanas.get(self.actual).and_then(|p| p.nota.clone());
+                    return Err(note.unwrap_or_else(|| "No se pudo poner la marca de agua".into()));
                 }
             }
             Para::Thesaurus(sel, list) => {

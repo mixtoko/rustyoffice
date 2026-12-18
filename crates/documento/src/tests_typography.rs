@@ -129,3 +129,43 @@ fn word_under_the_cursor() {
     assert!(e.word_at(Sitio { i: 4, ..s }).is_some_and(|x| x.1 == "Hola"));
     assert!(e.word_at(Sitio { i: 5, ..s }).is_none());
 }
+
+/// A 1x1 PNG.
+const PNG: &[u8] = &[
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+    0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+    0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+];
+
+#[test]
+fn picture_watermark_in_every_header() {
+    let mut e = with(&p("Texto"));
+    let s = (nth(&e, 0), nth(&e, 0));
+    assert_eq!(e.picture_watermark(), None);
+    e.set_picture_watermark(s, Some(PictureWatermark { bytes: PNG.to_vec(), ext: "png", width: 200, height: 100, washout: true })).unwrap();
+    assert_eq!(e.picture_watermark(), Some(true));
+    let b = e.bytes().unwrap();
+    let q = Paquete::de_bytes(b.clone()).unwrap();
+    let header = q.nombres().find(|n| (n.contains("header") || n.contains("encabezado")) && n.ends_with(".xml") && !n.contains("_rels")).map(String::from).unwrap();
+    let mut q = q;
+    let x = String::from_utf8(q.parte(&header).unwrap().to_vec()).unwrap();
+    assert!(x.contains("WordPictureWatermark1") && x.contains("gain=\"19661f\"") && x.contains("z-index:-"), "{x}");
+    // Read again from the file: the same.
+    let d = Documento::de_paquete(&mut Paquete::de_bytes(b).unwrap()).unwrap();
+    let mut found = false;
+    for z in d.secciones[0].cabeceras.iter().flatten() {
+        parrafos(z, &mut |p| found |= p.trozos.iter().any(|t| matches!(&t.cont, Cont::Objeto(o) if matches!(o.dibujo, Dibujo::Washout(_)))));
+    }
+    assert!(found);
+    // A text watermark takes its place, and None takes everything away.
+    let m = MarcaAgua { texto: "BORRADOR".into(), fuente: "Carlito".into(), color: 0xC0C0C0, opacidad: 0.5, diagonal: true };
+    e.marca_agua(s, Some(&m)).unwrap();
+    assert_eq!(e.picture_watermark(), None);
+    e.set_picture_watermark(s, Some(PictureWatermark { bytes: PNG.to_vec(), ext: "png", width: 10, height: 10, washout: false })).unwrap();
+    assert_eq!(e.picture_watermark(), Some(false));
+    assert!(e.marca_agua_actual().is_none());
+    e.set_picture_watermark(s, None).unwrap();
+    assert_eq!(e.picture_watermark(), None);
+    e.deshacer(false).unwrap();
+    assert_eq!(e.picture_watermark(), Some(false));
+}

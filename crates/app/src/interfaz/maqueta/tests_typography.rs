@@ -117,3 +117,31 @@ fn thesaurus_replaces_the_word() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(texts(&mut b), ["Mi Vivienda"]);
 }
+
+#[test]
+fn picture_watermark_from_the_page_menu() {
+    const PNG: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15,
+        0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00,
+        0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let path = std::env::temp_dir().join(format!("oficina-watermark-{}.png", std::process::id()));
+    std::fs::write(&path, PNG).unwrap();
+    let mut b = bench("Hola");
+    assert!(b.app.opciones_pagina_maq().iter().any(|o| o.orden == Some(Accion::Maq(Am::PictureWatermark))));
+    b.app.orden_maq(Am::PictureWatermark);
+    b.pintar();
+    // Without a file, it asks for one.
+    b.app.orden_maq(Am::Aceptar);
+    assert!(b.app.maq.dialogo.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, &path.to_string_lossy());
+    accept(&mut b);
+    let _ = std::fs::remove_file(&path);
+    assert_eq!(vw(&mut b).editor().unwrap().picture_watermark(), Some(true));
+    b.app.orden_maq(Am::PictureWatermark);
+    if let Some((_, Valor::Si(x))) = b.app.maq.dialogo.as_mut().unwrap().campos.get_mut(2) {
+        *x = true;
+    }
+    accept(&mut b);
+    assert_eq!(vw(&mut b).editor().unwrap().picture_watermark(), None);
+}

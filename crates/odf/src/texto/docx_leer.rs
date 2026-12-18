@@ -839,7 +839,8 @@ impl L {
         if let Some(b) = gd.buscar("a:blip").filter(|_| gd.hijo("pic:pic").is_some()) {
             let rid = b.atr("r:embed")?;
             let medio = self.medio(rid)?;
-            return Some(Ins::Imagen(Imagen { medio, ancho, alto, ancla, descr }));
+            let washout = super::typography::dml_washout(b);
+            return Some(Ins::Imagen(Imagen { medio, ancho, alto, ancla, descr, washout }));
         }
         if let Some(w) = gd.hijo("wps:wsp") {
             if let Some(t) = w.ruta(&["wps:txbx", "w:txbxContent"]) {
@@ -887,7 +888,7 @@ impl L {
         }
         let rid = forma.buscar("v:imagedata").and_then(|i| i.atr("r:id"))?;
         let medio = self.medio(rid)?;
-        Some(Ins::Imagen(Imagen { medio, ancho, alto, ancla: None, descr: String::new() }))
+        Some(Ins::Imagen(super::typography::vml_picture(forma, estilo, Imagen { medio, ancho, alto, ancla: None, descr: String::new(), washout: false })))
     }
 
     // ---------- Tables ----------

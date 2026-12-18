@@ -281,6 +281,8 @@ pub struct Imagen {
     /// `None` sits inline with the text.
     pub ancla: Option<Ancla>,
     pub descr: String,
+    /// Washed out, as a picture watermark.
+    pub washout: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cuadro {

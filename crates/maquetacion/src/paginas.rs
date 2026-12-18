@@ -392,6 +392,10 @@ impl<'a> Motor<'a> {
             }
             Dibujo::Grafico(g) => r.ord = dibujo::graficos::dibujar(g, 0., 0., w, h, self.f),
             Dibujo::Hueco(s) => dibujo::hueco(&mut r.ord, self.f, 0., 0., w, h, s),
+            Dibujo::Washout(d) => {
+                r = self.objeto(d, w, h);
+                r.ord.push(Orden::Velo { x: 0., y: 0., w, h, color: 0xFFFFFF, alfa: documento::watermark::WASHOUT });
+            }
             Dibujo::Rotulo(t) => rotulo(&mut r.ord, self.f, t, w, h),
             Dibujo::Linea { grosor, color, sube } => {
                 let (y0, y1) = if *sube { (h, 0.) } else { (0., h) };
