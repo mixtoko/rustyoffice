@@ -4,28 +4,110 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### Highlights
+- Screen reader support, the interface in five more languages, spell checking on every system,
+  and a clipboard that carries tables, images and shapes to and from other programs.
+
 ### RustyWriter
-- Page Format dialog per section (paper, orientation, margins, page numbering, vertical alignment), different odd and even headers, "Page X of Y", page borders, a line between columns and text watermarks.
-- Line spacing modes, keep lines together, page break before, a Tabs dialog with leaders, and numbering restart, continue or start at N.
-- Captions with SEQ fields and a table of figures.
+- Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
+  index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
+  alphabetical indexes.
+- Hyphenation options: hyphenation zone, consecutive hyphen limit and no hyphenation of capitals.
+- Soft hyphens (Ctrl+-), non-breaking hyphens (Ctrl+Shift+-) and non-breaking spaces
+  (Ctrl+Shift+Space).
+- Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND…) with number
+  formats, updated on demand; kept as Word fields and LibreOffice table formulas.
+- Table Properties (width, alignment, indent, repeated header row, rows breaking across pages),
+  Table AutoFormat with six looks, and split or join tables.
+- Frame position against the page, margin or text, and text wrapping on both sides, only before,
+  only after or on the wider side.
+- Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
 
 ### RustyCalc
-- Sheet and workbook protection with passwords (Excel SHA-512 and LibreOffice SHA-256 hashes, never stored in clear) and per-sheet permissions.
-- Name Box and Manage Names; Standard Filter and top/bottom N filters; sheet printing scale, fit to pages, repeated columns and manual page breaks; images anchored to cells.
+- Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,
+  dates, month and day names, currency, booleans and error names.
+- Function names as LibreOffice shows them in each language (SOMME, SUMME, SOMMA, SOMA…); English
+  names are always accepted and files keep English formulas.
+- Ranges copy to other programs as an HTML table with values and basic formatting, plus
+  tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
 
-### RustyImpress
-- Editable masters and layouts (View > Master), slide backgrounds, theme colours and fonts, header and footer with date, slide number and footer text.
-- Emphasis animations, motion paths, animation start options, timed slide advance; export every slide as PNG.
+### RustyImpress and RustyDraw
+- Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
+- Trigger animations start on a click on another shape.
+- Insert > Audio or Video… embeds a clip, checked by its content, with a poster frame.
+- Multi-selection in the slide sorter and panel: drag, duplicate, delete and hide several slides.
+- Hidden slides are greyed and struck through in the sorter and skipped in the show.
+- Long speaker notes and outline lines wrap.
+- Shapes travel between RustyImpress and RustyDraw windows and stay editable; shapes, slides,
+  charts and pictures copy out as PNG.
 
 ### Every app
-- Find and replace with regular expressions, whole words and match case, and Find All; File > Properties; special characters with search; hyperlinks in Impress and Draw (Ctrl+Alt+K everywhere).
-- RTF export from RustyWriter and SVG export of a slide; keyboard access to menus (F10, Alt+letter) and high contrast themes.
+- Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
+  macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
+  page, the active Calc cell and the current slide are exposed; password fields never reveal
+  their content.
+- F6 and Shift+F6 cycle through the bars with a visible focus frame; Shift+F10 and the Menu key
+  open the context menu.
+- Interface in French, German, Italian, Portuguese (Portugal and Brazil) and Catalan (also for
+  Valencian), with LibreOffice's terminology and Alt+letter menu keys in each language.
+- Spell checking on every system: the system spell checker on Windows 8+ and macOS, Hunspell on
+  Linux. Tools > Languages and Dictionaries downloads LibreOffice's official dictionaries on
+  demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
+- Clipboard with every format on Wayland, X11, Windows and macOS, made only when another program
+  asks; images paste from other programs; PRIMARY selection on Wayland.
+
+### Security
+- Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never
+  end the program; formulas in pasted HTML from other programs arrive as text.
+- Dictionary downloads only happen on a click, and nothing downloaded is ever run.
 
 ### Performance
 - About 4 MB less memory (PSS) per window: the code that runs at startup is packed at the front of the binary (`tools/startup_order.py`, `crates/app/startup.ld`).
 - `tools/bench.sh` drops the binaries from the page cache before measuring and takes the median of as many window starts as runs, so a freshly built binary no longer shows up to 2 MB of phantom PSS.
 - Fuzzing of the newest readers of untrusted files (`crates/fuzz`, `docs/fuzzing.md`).
 - Tests clean up every temporary file and folder they create.
+
+### Fixed
+- `rustyoffice --help | head` no longer panics on a closed pipe.
+
+## [0.2.0-alpha] - 2026-12-18
+
+### Highlights
+- The source code is now in English (crates, files, identifiers, tools and command-line options); old option spellings still work.
+- Password-protected documents open and stay encrypted when saved again.
+- Native clipboard on X11, RustyCalc Function Wizard, RustyImpress animation pane, and a much more complete RustyDraw.
+- Every package is installed and tested on the common Linux distributions, Windows and macOS before a release is published.
+
+### RustyWriter
+- Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; picture watermark.
+- Fields: date, time, author, title, subject and file name, updated on open, print and PDF export.
+- Page Format dialog per section (paper, orientation, margins, page numbering, vertical alignment), different odd and even headers, "Page X of Y", page borders, a line between columns and text watermarks.
+- Line spacing modes, keep lines together, page break before, a Tabs dialog with leaders, and numbering restart, continue or start at N.
+- Captions with SEQ fields and a table of figures.
+
+### RustyCalc
+- Function Wizard (Ctrl+F2 or the fx button) with categories, search, live argument values and help in your language; AutoInput completes text from the same column.
+- Split window with draggable split bars; named cell styles (apply, create, update, delete); fill handle continues weekday and month names; sort options (case, natural order, custom order, left to right).
+- Sheet and workbook protection with passwords (Excel SHA-512 and LibreOffice SHA-256 hashes, never stored in clear) and per-sheet permissions.
+- Name Box and Manage Names; Standard Filter and top/bottom N filters; sheet printing scale, fit to pages, repeated columns and manual page breaks; images anchored to cells.
+
+### RustyImpress
+- Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; object animations kept in ODP.
+- Slide show settings (loop, start slide, timings), custom shows, rehearse timings; Outline and Notes Page views; video and sound clips kept and played by the system player; uncover, split, dissolve, zoom and shape transitions.
+- Editable masters and layouts (View > Master), slide backgrounds, theme colours and fonts, header and footer with date, slide number and footer text.
+- Emphasis animations, motion paths, animation start options, timed slide advance; export every slide as PNG.
+
+### RustyDraw
+- Standard (elbow), straight and curved connectors; a gallery of about 100 shapes; gradients, hatches and transparency; page name, size and orientation; rulers and snapping to shapes; layers; dimension lines; export of the selection; SVG import as editable shapes.
+
+### Every app
+- Password-protected docx, xlsx, pptx, odt, ods, odp and odg open (Agile and Standard encryption, AES with PBKDF2 or Argon2id, old Blowfish), stay encrypted with the same password when saved, File > Save with Password… and Remove Password; no plaintext copies of protected documents.
+- X11: native clipboard without xclip (text, HTML and images, PRIMARY selection with middle-click paste, clipboard manager hand-over), and a window opened from the file manager comes to the front.
+- Find and replace with regular expressions, whole words and match case, and Find All; File > Properties; special characters with search; hyperlinks in Impress and Draw (Ctrl+Alt+K everywhere).
+- RTF export from RustyWriter and SVG export of a slide; keyboard access to menus (F10, Alt+letter) and high contrast themes.
+
+### Security
+- Media clips are only handed to the system player with an allowlisted media extension, after checking their content, from a private folder.
 
 ### Command line
 - English options and help: `--help`, `--version`, `--new`, `--templates`, `--component`; release builds report their full version.

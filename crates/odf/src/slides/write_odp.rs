@@ -89,6 +89,10 @@ struct Ctx<'a> {
     page_idx: usize,
     /// Shapes of the page that some connector names: the only ones that get a `draw:id`.
     alive: std::collections::HashSet<u32>,
+    /// (shape, paragraph) that effects of the page build by themselves: they get an `xml:id`.
+    para_targets: std::collections::HashSet<(u32, u32)>,
+    /// Shape whose text is being written.
+    para_shape: Option<u32>,
 }
 impl Ctx<'_> {
     fn id_odf(&self, k: u32) -> String {
@@ -175,7 +179,7 @@ fn master_name(i: usize) -> String {
 }
 
 fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, in_master: false, drawing, page_idx: 0, alive: Default::default() };
+    let mut ctx = Ctx { p, auto: Auto::default(), com, media, sizes, master: 0, in_master: false, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut body = String::new();
     let mut footers = String::new();
     for (i, l) in p.slides.iter().enumerate() {
@@ -186,6 +190,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         ctx.alive = alive(&l.shapes);
         // Animated shapes are named by their effects.
         ctx.alive.extend(super::animations::targets(&l.animations, &l.shapes));
+        ctx.para_targets = if drawing { Default::default() } else { super::animations::paragraph_targets(&l.animations) };
         let mut dp = String::from("<style:drawing-page-properties");
         if drawing {
             // The only `presentation:` thing a drawing needs: not showing the master's objects.
@@ -331,7 +336,7 @@ fn quotes(f: &str) -> String {
 }
 
 fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<usize, (Emu, Emu)>, drawing: bool) -> String {
-    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, in_master: true, drawing, page_idx: 0, alive: Default::default() };
+    let mut ctx = Ctx { p, auto: Auto { prefix: "M", ..Default::default() }, com, media, sizes, master: 0, in_master: true, drawing, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
     let mut master_pages = String::new();
     let mut common = String::new();
     for (i, master_def) in p.masters.iter().enumerate() {
@@ -782,6 +787,7 @@ fn pres_style(c: Class, ctx: &Ctx) -> String {
 }
 
 fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
+    ctx.para_shape = f.id;
     let layer = match super::extras::get(&f.extras, "layer") {
         _ if ctx.in_master => " draw:layer=\"backgroundobjects\"".to_string(),
         Some(l) => format!(" draw:layer=\"{}\"", xml_escape(l)),
@@ -1131,7 +1137,12 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         o.push_str("<text:p/>");
         return;
     }
-    for p in v {
+    for (k, p) in v.iter().enumerate() {
+        // A paragraph that an effect builds by itself is named, as LibreOffice does.
+        let named = ctx.para_shape.filter(|s| ctx.para_targets.contains(&(*s, k as u32))).map(|s| {
+            let id = super::animations::para_id(&ctx.id_odf(s), k as u32);
+            format!(" xml:id=\"{id}\" text:id=\"{id}\"")
+        }).unwrap_or_default();
         let base = levels.get(p.level as usize).cloned().flatten();
         let bullet = p.bullet.clone().or_else(|| base.as_ref().and_then(|b| b.bullet.clone()));
         let in_list = if body { !matches!(bullet, Some(Bullet::Nothing)) || p.level > 0 } else { matches!(bullet, Some(Bullet::CharProps { .. } | Bullet::Num { .. })) };
@@ -1162,7 +1173,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         let pe = if body_style.is_empty() { String::new() } else { format!(" text:style-name=\"{}\"", ctx.auto.set("paragraph", "P", format!(">{body_style}"))) };
         let mut text = String::new();
         runs(&mut text, &p.runs, ctx);
-        let para = format!("<text:p{pe}>{text}</text:p>");
+        let para = format!("<text:p{named}{pe}>{text}</text:p>");
         if !in_list {
             o.push_str(&para);
             continue;

@@ -130,8 +130,8 @@ impl WordCounts {
 fn thousands(n: u32) -> String {
     let s = n.to_string();
     let mut o = String::new();
-    // English groups thousands with a comma, Spanish with a dot.
-    let sep = if crate::lang::english() { ',' } else { '.' };
+    // As the locale groups thousands: a dot in Spanish, a comma in English, a space in French.
+    let sep = ::ooxml::regional::current().thousands;
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
             o.push(sep);
@@ -178,10 +178,10 @@ impl WordView {
         self.set_sel(s);
     }
 
-    /// The selection as HTML, to copy it with formatting.
-    pub fn selection_html(&self) -> Option<String> {
+    /// The selection as blocks, to give it as HTML when another program asks for it.
+    pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
-        Some(self.editor()?.html_of(s))
+        Some(self.editor()?.excerpt(s))
     }
     /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
     pub fn export(&self, ext: &str, title: &str) -> Option<Result<Vec<u8>, String>> {
@@ -382,10 +382,12 @@ mod tests {
     }
     #[test]
     fn thousands_in_english() {
-        crate::lang::set_global(crate::lang::Lang::En);
-        assert_eq!(thousands(1695), "1,695");
-        assert_eq!(thousands(999), "999");
-        crate::lang::set_global(crate::lang::Lang::Es);
+        use ::ooxml::regional::{with_regional, Regional};
+        with_regional(Regional::EnUs, || {
+            assert_eq!(thousands(1695), "1,695");
+            assert_eq!(thousands(999), "999");
+        });
+        assert_eq!(with_regional(Regional::FrFr, || thousands(1695)), "1\u{a0}695");
         assert_eq!(thousands(1695), "1.695");
     }
 }

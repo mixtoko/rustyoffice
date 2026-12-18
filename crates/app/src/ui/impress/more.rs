@@ -47,6 +47,14 @@ pub(in crate::ui) struct Extra {
     pub png_all: bool,
     pub outline: super::outline::OutlineView,
     pub media: super::media_view::MediaCache,
+    /// Slides picked with Ctrl or Shift in the sorter or the panel (with the current one).
+    pub picked: Vec<usize>,
+    /// Where a Shift click range starts.
+    pub anchor: usize,
+    /// A plain click on one of several picked slides: if it is not dragged, only it stays.
+    pub pick_one: bool,
+    /// The speaker notes in view, wrapped.
+    pub notes_rows: super::wrap::Rows,
 }
 
 /// Largest zoom, over fit to window.

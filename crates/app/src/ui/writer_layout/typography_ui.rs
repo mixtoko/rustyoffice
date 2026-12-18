@@ -28,6 +28,7 @@ impl App {
             rule(),
             bar::op(mark(false, "Sinónimos…"), "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)),
             bar::op(mark(on, "Separación silábica automática"), "", Action::WriterLayout(Am::Hyphenation)),
+            bar::op(mark(false, "Opciones de separación silábica…"), "", Action::WriterLayout(Am::HyphenOptions)),
         ];
         if here {
             let p = v.current_selection().and_then(|s| v.with_editor(|e| e.paragraph(s.1.p).map(|p| (p.prop.no_hyphenation, p.prop.no_line_numbers))).flatten());

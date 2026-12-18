@@ -15,6 +15,7 @@ use crate::component::Component;
 
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
+mod access;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -49,20 +50,18 @@ pub trait Screen {
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
     }
-    /// Whether pasting here would use the clipboard's HTML.
-    fn wants_html(&self) -> bool {
-        false
-    }
     /// Whether Insert > Image may offer SVG files for tab `id` (only slides and drawings take them).
     fn inserts_svg(&self, _id: u64) -> bool {
         false
     }
-    /// Pastes with the clipboard's HTML, when there is any.
-    fn paste_with(&mut self, s: &str, _html: Option<String>) {
-        self.paste(s)
+    /// Pastes from the clipboard, choosing among the formats it has.
+    fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
+        if let Some(s) = c.text() {
+            self.paste(&s)
+        }
     }
-    /// HTML of what was just copied, to offer it next to the text.
-    fn take_html(&mut self) -> Option<String> {
+    /// What was just copied besides its text, made only when another program asks for it.
+    fn take_extra(&mut self) -> Option<std::sync::Arc<dyn crate::clip::Render>> {
         None
     }
     /// The slide show got (or lost) its own window on another screen.
@@ -97,7 +96,7 @@ pub trait Screen {
     fn show_command(&mut self) -> Option<WindowCommand> {
         None
     }
-    /// PRIMARY selection and pasted images (X11), see `ui/clipboard.rs`.
+    /// PRIMARY selection, see `ui/clipboard.rs`.
     fn has_text_selection(&mut self) -> bool {
         false
     }
@@ -107,7 +106,14 @@ pub trait Screen {
     fn place_for_primary_paste(&mut self, _x: f32, _y: f32) -> bool {
         false
     }
-    fn paste_image(&mut self, _png: Vec<u8>) {}
+    /// What a screen reader sees, from the last frame (`ui::access`).
+    fn access_tree(&mut self) -> accesskit::TreeUpdate {
+        crate::ui::access::window_only(&self.title())
+    }
+    /// A screen reader pressed, focused or typed into something.
+    fn access_action(&mut self, _r: accesskit::ActionRequest) -> Option<WindowCommand> {
+        None
+    }
 }
 
 impl Screen for App {
@@ -166,17 +172,14 @@ impl Screen for App {
     fn paste(&mut self, s: &str) {
         App::paste(self, s)
     }
-    fn wants_html(&self) -> bool {
-        App::wants_html(self)
-    }
     fn inserts_svg(&self, id: u64) -> bool {
         App::inserts_svg(self, id)
     }
-    fn paste_with(&mut self, s: &str, html: Option<String>) {
-        App::paste_with(self, s, html)
+    fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
+        App::paste_from(self, c)
     }
-    fn take_html(&mut self) -> Option<String> {
-        App::take_html(self)
+    fn take_extra(&mut self) -> Option<std::sync::Arc<dyn crate::clip::Render>> {
+        App::take_extra(self)
     }
     fn decimal_comma(&self) -> bool {
         App::decimal_comma(self)
@@ -196,9 +199,6 @@ impl Screen for App {
     }
     fn place_for_primary_paste(&mut self, x: f32, y: f32) -> bool {
         App::place_for_primary_paste(self, x, y)
-    }
-    fn paste_image(&mut self, b: Vec<u8>) {
-        App::paste_image(self, b)
     }
     fn separate_show(&mut self, on: bool) {
         App::separate_show(self, on)
@@ -233,6 +233,12 @@ impl Screen for App {
     fn show_command(&mut self) -> Option<WindowCommand> {
         App::show_command(self)
     }
+    fn access_tree(&mut self) -> accesskit::TreeUpdate {
+        App::access_tree(self)
+    }
+    fn access_action(&mut self, r: accesskit::ActionRequest) -> Option<WindowCommand> {
+        App::access_action(self, r)
+    }
 }
 
 struct Frame<P: Screen> {
@@ -254,6 +260,9 @@ struct Frame<P: Screen> {
     presenter_mouse: (f32, f32),
     /// The pointer is hidden over the show.
     hidden: bool,
+    /// Screen readers (`a11y`); on Linux it is made after the first frame.
+    access: Option<crate::a11y::Adapter>,
+    access_later: bool,
 }
 
 /// Opens a component's window with its files.
@@ -313,6 +322,8 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
         separate: None,
         presenter_mouse: (-1., -1.),
         hidden: false,
+        access: None,
+        access_later: true,
     };
     event_loop.run_app(&mut m).map_err(|e| e.to_string())
 }
@@ -337,6 +348,7 @@ impl<P: Screen> Frame<P> {
             w.set_title(&t);
             self.title = t;
         }
+        self.access_frame();
         if let (Some(t), Some(full)) = (self.measure, self.app.length()) {
             eprintln!("{} ms{}", t.elapsed().as_millis(), if full { " (completo)" } else { " (primer contenido)" });
             if full {
@@ -438,18 +450,13 @@ impl<P: Screen> Frame<P> {
                 });
             }
             Some(WindowCommand::Copy(s)) => {
-                // From a document, the formatting is copied too.
-                let html = self.app.take_html().filter(|_| self.clipboard.with_format());
-                self.clipboard.copy(s, html);
-            }
-            Some(WindowCommand::Paste) => {
-                if let Some(s) = self.clipboard.paste() {
-                    let h = if self.app.wants_html() { self.clipboard.html() } else { None };
-                    self.app.paste_with(&s, h);
-                } else {
-                    self.paste_image();
+                // The text now; the other formats (HTML, pictures, shapes) when someone asks.
+                let extra = self.app.take_extra();
+                if !s.is_empty() || extra.is_some() {
+                    self.clipboard.copy(crate::clip::Offer::new(s, extra));
                 }
             }
+            Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
             Some(WindowCommand::OpenExternal(d)) => {
                 let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
             }
@@ -484,6 +491,14 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), types).pick_file() {
                         em(Event::Image(id, r))
+                    }
+                });
+            }
+            Some(WindowCommand::Media(id)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
+                        em(Event::Media(id, r))
                     }
                 });
             }
@@ -575,7 +590,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
             .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
         // Window name and the launcher's token, depending on the system.
-        let a = crate::platform::attributes(a, e, id);
+        let a = crate::a11y::attributes(crate::platform::attributes(a, e, id));
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
             let w = Rc::new(w);
             let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
@@ -583,7 +598,11 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             Ok((w, s))
         });
         match s {
-            Ok(v) => self.window = Some(v),
+            Ok(v) => {
+                self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
+                self.access_later = self.access.is_none();
+                self.window = Some(v)
+            }
             Err(m) => {
                 eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
                 std::process::exit(1);
@@ -601,6 +620,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         }
         if let Event::PrimaryRequested = ev {
             return self.answer_primary();
+        }
+        if let Event::Access(r) = ev {
+            return self.access_request(e, r);
         }
         if matches!(&ev, Event::Open(_)) {
             if let Some((w, _)) = &self.window {
@@ -644,6 +666,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
     fn window_event(&mut self, e: &ActiveEventLoop, id: WindowId, ev: WindowEvent) {
         if self.separate.as_ref().is_some_and(|a| a.0.id() == id) && self.presenter_event(e, &ev) {
             return;
+        }
+        if let (Some(a), Some((w, _))) = (&mut self.access, &self.window) {
+            a.process_event(w, &ev);
         }
         let scale = self.window.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
         match ev {
@@ -765,6 +790,8 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F5 => Key::F5,
                         NamedKey::F7 => Key::F7,
                         NamedKey::F10 => Key::F10,
+                        NamedKey::F6 => Key::F6,
+                        NamedKey::ContextMenu => Key::ContextMenu,
                         NamedKey::F11 => Key::F11,
                         NamedKey::Space => Key::Char(' '),
                         _ => return,

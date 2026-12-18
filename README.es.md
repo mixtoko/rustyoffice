@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: alfa.** La v0.1.0-alpha es la primera versión pública. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: alfa.** La v0.2.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
@@ -99,7 +99,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos) y comentarios en el margen (añadir, responder, editar, resolver, borrar).
 - Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.
-- Pegar con formato desde otros programas (HTML) y copiar como HTML; Guardar como texto sin formato o HTML.
+- Pegar con formato desde otros programas (HTML) y copiar como HTML, con las tablas como tablas de verdad en ambos sentidos; una imagen elegida se copia como imagen; Guardar como texto sin formato o HTML.
 - Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.
 - Campos: fecha, hora, autor, título, asunto, nombre de archivo, página y total de páginas, al día al abrir, imprimir y exportar a PDF.
 - Combinar correspondencia con datos de Excel, ODS o CSV, con vista previa, en un documento nuevo, un PDF o un PDF por registro.
@@ -117,13 +117,14 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 <summary>Todo lo que hace hoy RustyCalc</summary>
 
 - 317 funciones con recálculo.
-- Sigue una configuración regional (en-US, en-GB, es-ES): nombres de función, separador de argumentos, decimales, fechas, moneda y valores lógicos se escriben y se ven con sus convenciones, con la ayuda de las funciones en inglés o en español al autocompletar. Los archivos no cambian: una fórmula escrita en inglés se abre en español y al revés. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
+- Sigue una configuración regional (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): nombres de función como los muestra LibreOffice en ese idioma (SOMME, SUMME, SOMMA, SOMA, SUMA…), separador de argumentos, decimales y millares, fechas, nombres de meses y días, moneda, valores lógicos y nombres de error se escriben y se ven con sus convenciones; los nombres en inglés se aceptan siempre. La ayuda de las funciones al autocompletar y en el Asistente está en español o en inglés (en inglés para los demás idiomas). Los archivos no cambian: `=SOMME(A1;A2)` escrita en francés se guarda como `SUM(A1,A2)` y se abre como `=SUMME(A1;A2)` en alemán. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
 - Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
 - Validación de datos con listas desplegables.
 - Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño.
 - Comentarios, hipervínculos y pegado especial.
+- Copiar un rango a LibreOffice Calc, Excel, Google Sheets, un correo o RustyWriter como tabla (valores y formato básico) o como texto separado por tabuladores; las tablas pegadas desde otras hojas de cálculo y páginas web se convierten en celdas con números, negrita, cursiva y colores. Los gráficos y las imágenes se copian como imagen.
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
 - Dividir la ventana en dos o cuatro paneles con barras que se arrastran; estilos de celda con nombre (Bueno, Malo, Título, Énfasis, Nota…) para aplicar, crear, actualizar y borrar; ambos se guardan en XLSX y ODS.
 - El controlador de relleno continúa días de la semana y meses (Ctrl al arrastrar alterna entre serie y copia); opciones de ordenar por mayúsculas, orden natural, orden de días o meses y de izquierda a derecha.
@@ -150,7 +151,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 - Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar).
 - Ver > Patrón edita los patrones y sus diseños en el lienzo, con deshacer. Diseño > Fondo (color, imagen o ninguno, para una diapositiva o todas) y Diseño > Colores y fuentes (ocho diseños de serie que se escriben en el tema).
 - Insertar > Encabezado y pie: fecha automática o fija, número de diapositiva y texto del pie, si se quiere sin la portada.
-- Formas: elegir, mover, cambiar el tamaño, girar con el tirador o de 90 en 90°, agrupar y desagrupar, copiar y pegar entre diapositivas, traer al frente y enviar al fondo, relleno y contorno.
+- Formas: elegir, mover, cambiar el tamaño, girar con el tirador o de 90 en 90°, agrupar y desagrupar, copiar y pegar entre diapositivas y entre ventanas de RustyImpress y RustyDraw (siguen siendo editables), traer al frente y enviar al fondo, relleno y contorno. Las formas copiadas también llegan a otros programas como PNG transparente y, sin nada elegido, la diapositiva se copia como imagen.
 - Texto en su sitio con formato, viñetas y niveles; cuadros de texto, imágenes, formas básicas.
 - Tablas: escribir en las celdas, Tab a la siguiente, insertar y borrar filas y columnas.
 - Panel de animación: reordenar, quitar y cambiar tiempos de los efectos, cambiar efecto, inicio y dirección, con vista previa; las animaciones de objeto se conservan en PPTX y ODP.
@@ -193,11 +194,12 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Buscar y reemplazar** distinguiendo mayúsculas, palabras completas y con expresiones regulares (Alt+C, Alt+W, Alt+R), y **Buscar todo** con la lista de coincidencias y dónde están.
 - **Contraseñas:** abre docx, xlsx y pptx con contraseña (cifrado Agile y Standard) y odt, ods, odp y odg (AES con PBKDF2 o Argon2id, y el antiguo Blowfish), los mantiene cifrados con la misma contraseña al guardar, y ofrece Archivo > Guardar con contraseña… y Archivo > Quitar la contraseña. Las contraseñas nunca se guardan y los documentos protegidos nunca dejan copias en claro (copias de recuperación, vistas previas de impresión y copias a formatos sin cifrado se rechazan o se preguntan antes).
 - **Archivo > Propiedades:** título, asunto, autor, palabras clave, comentarios, categoría, fechas y estadísticas, guardados en los metadatos del archivo.
+- **Portapapeles:** al copiar se ofrecen todos los formatos que otro programa pueda querer (texto, HTML, PNG, formas editables) y cada uno se prepara solo cuando se pega; las imágenes de otros programas se pegan en documentos, celdas y diapositivas. Funciona en Wayland, X11, Windows y macOS; la selección del botón central (PRIMARY) funciona en X11 y en los compositores Wayland que la tienen, en documentos, cuadros de texto y campos de texto.
 - **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
 - **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, texto y CSV.
-- **Teclado y accesibilidad:** F10 y Alt+letra abren los menús, las flechas pasan de uno a otro, la opción elegida con el teclado se recuadra, y hay temas de alto contraste (claro y oscuro).
-- **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto.
-- **Temas claro y oscuro**, e **interfaz en español o en inglés:** sigue el idioma del sistema (español si es español, inglés si no). Para elegir, `RUSTYOFFICE_LANG=es` o `en`, o añade `idioma_interfaz=es` o `en` a `~/.config/rustyoffice/ajustes` (el archivo de preferencias). El texto de los documentos nunca se traduce.
+- **Teclado y accesibilidad:** funciona con lectores de pantalla (Orca en Linux, NVDA y Narrador en Windows, VoiceOver en macOS, mediante AccessKit): menús, barras de herramientas, pestañas, diálogos y sus campos, la página de RustyWriter como texto con niveles de título, la celda activa de RustyCalc con su fórmula, y la diapositiva y la forma elegida en RustyImpress y RustyDraw; nada de ello se construye ni se conecta si ningún lector lo pide. F10 y Alt+letra abren los menús, F6 recorre las barras como en LibreOffice, Mayús+F10 o la tecla Menú abren el menú contextual, la opción elegida con el teclado se recuadra, y hay temas de alto contraste (claro y oscuro).
+- **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto, idioma de la interfaz y configuración regional de las hojas.
+- **Temas claro y oscuro**, e **interfaz en español, inglés, francés, alemán, italiano, portugués (Portugal y Brasil) y catalán** (también para el valenciano), con la terminología de LibreOffice en cada uno: sigue los idiomas del sistema por orden (LANGUAGE y LANG en Linux, el idioma de pantalla de Windows, la lista de idiomas de macOS) e inglés para cualquier otro. Se elige en Herramientas > Preferencias > Idioma de la interfaz, o con `RUSTYOFFICE_LANG=fr` (`es`, `en`, `fr`, `de`, `it`, `pt`, `pt-BR`, `ca`). El texto de los documentos nunca se traduce.
 
 | Tema oscuro | |
 |---|---|
@@ -238,7 +240,7 @@ Solo hace falta la primera vez.
 | Cualquier distribución | `RustyOffice-VERSIÓN-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage` y ejecútalo |
 | Cualquier distribución, sin root | `rustyoffice-VERSIÓN-linux-x86_64.tar.gz` (`-aarch64`) | descomprímelo y ejecuta `./install.sh` (en `~/.local`; `./install.sh --uninstall` lo quita) |
 
-Funciona en Wayland y en X11. En X11 el portapapeles es nativo (sin `xclip`): copiar y pegar texto, formato e imágenes, pegar la selección con el botón central, y lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
+Funciona en Wayland y en X11, con portapapeles nativo en los dos (sin `wl-clipboard` ni `xclip`): texto, formato, tablas e imágenes en ambos sentidos y pegar la selección con el botón central; en X11 lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
 
 ## Compilar
 Hace falta una versión estable reciente de Rust.
@@ -256,11 +258,11 @@ En Windows y macOS, `cargo build --release -p app` deja el programa en `target/r
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
 - Las macros se conservan al guardar, pero nunca se ejecutan. Los `.doc`, `.xls` y `.ppt` antiguos con contraseña aún no se abren, y la «contraseña para modificar» no se respeta.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
-- RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US.
+- La ayuda y los nombres de los argumentos de las funciones de RustyCalc solo existen en español e inglés; los demás idiomas ven la ayuda en inglés. No se agrupan los millares a la india (lakhs).
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 
 ## Contribuir
-Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/en.tsv`.
+Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/<idioma>.tsv` (`tools/i18n_extract.py` dice qué le falta a cada idioma).
 
 - `cargo test --workspace`
 - `rustyoffice --screenshot ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--script`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana.

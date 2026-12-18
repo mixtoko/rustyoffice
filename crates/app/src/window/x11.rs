@@ -1,47 +1,45 @@
-//! What only X11 has: the PRIMARY selection (select, then middle click), images pasted from other
-//! programs and bringing the window forward with the launcher's timestamp. On Wayland, Windows
-//! and macOS these do nothing.
+//! PRIMARY selection (select, then middle click) on X11 and Wayland, and bringing the window
+//! forward with the launcher's timestamp on X11. Elsewhere the platform clipboard answers that
+//! there is no PRIMARY and these do nothing.
 use super::{Frame, Screen};
 
-#[cfg(all(unix, not(target_os = "macos")))]
 impl<P: Screen> Frame<P> {
     /// After a click or a key: PRIMARY follows whether something is selected.
     pub(super) fn selection_changed(&mut self) {
-        if let Some(c) = self.clipboard.x11() {
-            c.selection_changed(self.app.has_text_selection());
+        if self.clipboard.has_primary() {
+            let has = self.app.has_text_selection();
+            self.clipboard.selection_changed(has);
         }
     }
     /// Middle click: pastes what is selected here or in another program where the pointer is.
     /// False where it does not paste, so the click keeps its other uses (closing a tab).
     pub(super) fn paste_primary(&mut self, x: f32, y: f32) -> bool {
-        let Some(c) = self.clipboard.x11() else { return false };
+        if !self.clipboard.has_primary() {
+            return false;
+        }
         // Ours is taken before the click moves the cursor away from it.
-        let own = if c.owns_primary() { self.app.primary_text() } else { None };
+        let own = if self.clipboard.owns_primary() { self.app.primary_text() } else { None };
         if !self.app.place_for_primary_paste(x, y) {
             return false;
         }
-        let t = own.or_else(|| self.clipboard.x11()?.read_primary());
+        let t = own.or_else(|| self.clipboard.read_primary());
         if let Some(t) = t {
             self.app.paste(&t);
         }
         self.selection_changed();
         true
     }
-    /// Ctrl+V found no text: maybe an image.
-    pub(super) fn paste_image(&mut self) {
-        if let Some(b) = self.clipboard.x11().and_then(|c| c.paste_image()) {
-            self.app.paste_image(b);
-        }
-    }
     /// Another program asked for the text selected here.
     pub(super) fn answer_primary(&mut self) {
-        if self.clipboard.x11().is_some() {
+        if self.clipboard.has_primary() {
             let t = self.app.primary_text();
-            if let Some(c) = self.clipboard.x11() {
-                c.answer_primary(t);
-            }
+            self.clipboard.answer_primary(t);
         }
     }
+}
+
+#[cfg(all(unix, not(target_os = "macos")))]
+impl<P: Screen> Frame<P> {
     /// A second launch handed its files over: the window comes forward with the time of the
     /// click that launched it, which focus-stealing prevention accepts, and the launch feedback
     /// (the busy pointer) ends.
@@ -61,12 +59,6 @@ impl<P: Screen> Frame<P> {
 
 #[cfg(not(all(unix, not(target_os = "macos"))))]
 impl<P: Screen> Frame<P> {
-    pub(super) fn selection_changed(&mut self) {}
-    pub(super) fn paste_primary(&mut self, _: f32, _: f32) -> bool {
-        false
-    }
-    pub(super) fn paste_image(&mut self) {}
-    pub(super) fn answer_primary(&mut self) {}
     pub(super) fn activate_x11(&mut self, _: &str) -> bool {
         false
     }

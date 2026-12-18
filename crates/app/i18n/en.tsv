@@ -2074,3 +2074,152 @@ Fila {}	Row {}
 Orden natural (2 antes que 10)	Natural order (2 before 10)
 Orden personalizado 	Custom sort order 
 (ninguno)	(none)
+Quitar de la lista	Remove from the list
+Ampliar	Zoom In
+Reducir	Zoom Out
+Barra de diapositivas	Slides Bar
+Barra de estado	Status Bar
+Barra de formato	Formatting Bar
+Barra de fórmulas	Formula Bar
+Barra principal	Main Bar
+Campo de texto	Text field
+Celda	Cell
+Cerrar la búsqueda	Close Find
+Cuadro de nombre	Name Box
+Hojas anteriores	Previous Sheets
+Hojas siguientes	Next Sheets
+Nombre de la hoja	Sheet Name
+Fórmula {}	Formula {}
+Hoja {} de {}	Sheet {} of {}
+Selección {}{}:{}{}	Selection {}{}:{}{}
+{} y {} más	{} and {} more
+Letra más pequeña	Decrease Font Size
+# Interface language and more spreadsheet locales
+Francés (Francia)	French (France)
+Alemán (Alemania)	German (Germany)
+Italiano (Italia)	Italian (Italy)
+Portugués (Portugal)	Portuguese (Portugal)
+Portugués (Brasil)	Portuguese (Brazil)
+Catalán (España)	Catalan (Spain)
+Español (México)	Spanish (Mexico)
+Inglés (Australia)	English (Australia)
+Inglés (Canadá)	English (Canada)
+Inglés (India)	English (India)
+Del sistema: {}	System: {}
+Australia	Australia
+Austria	Austria
+Canadá	Canada
+Colombia	Colombia
+Suiza	Switzerland
+Idiomas y diccionarios…	Languages and Dictionaries…
+Idiomas y diccionarios	Languages and Dictionaries
+Checo	Czech
+Croata	Croatian
+Danés	Danish
+Eslovaco	Slovak
+Esloveno	Slovenian
+Finés	Finnish
+Griego	Greek
+Hebreo	Hebrew
+Húngaro	Hungarian
+Noruego (bokmål)	Norwegian (Bokmål)
+Noruego (nynorsk)	Norwegian (Nynorsk)
+Occitano	Occitan
+Polaco	Polish
+Rumano	Romanian
+Ruso	Russian
+Sueco	Swedish
+Turco	Turkish
+Ucraniano	Ukrainian
+Árabe	Arabic
+Descargar	Download
+Diccionarios de LibreOffice para descargar	LibreOffice dictionaries to download
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nothing was downloaded for that language: it comes from the system or this computer.
+Extensión de LibreOffice	LibreOffice extension
+Idiomas que se pueden revisar	Languages that can be checked
+Instalado: {}	Installed: {}
+Instalando {}… {} %	Installing {}… {} %
+Instalar desde un archivo .oxt…	Install from an .oxt file…
+Instalar diccionarios	Install dictionaries
+Licencia ({}): {}	Licence ({}): {}
+Ninguno: descarga uno de la lista de abajo.	None: download one from the list below.
+No se pudo: {}	Could not: {}
+Quitado: {}	Removed: {}
+Quitar el descargado	Remove the downloaded one
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Nothing is downloaded until you press “Download”; then over HTTPS, from {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	They have their own free licences (GPL, LGPL, MPL…): downloaded separately, they are not
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	part of RustyOffice. Every file is verified before it is installed.
+Ya se está instalando un diccionario	A dictionary is already being installed
+del equipo	this computer
+del sistema	the system
+descargado	downloaded
+error interno	internal error
+guiones	hyphenation
+no hay carpeta de datos del usuario	there is no user data folder
+no se pudo empezar	could not start
+ortografía	spelling
+sinónimos	synonyms
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — spelling: {} · hyphenation: {} · synonyms: {}
+{}: {} ({})	{}: {} ({})
+Cancelar la descarga	Cancel the download
+Descarga cancelada	Download cancelled
+# RustyWriter: index, hyphenation options, table formulas and frames
+Entrada de índice…	Index Entry…
+Índice alfabético…	Alphabetical Index…
+Entrada de índice	Index Entry
+Escribe el texto de la entrada	Type the text of the entry
+Separadores alfabéticos	Alphabetical delimiters
+Subentrada (opcional)	Subentry (optional)
+Índice alfabético	Alphabetical Index
+Guiones seguidos como máximo (0: sin límite)	Most hyphens in a row (0: no limit)
+La zona va de 0 a 5 cm	The zone goes from 0 to 5 cm
+Los guiones seguidos van de 0 a 99	Hyphens in a row go from 0 to 99
+No separar palabras en MAYÚSCULAS	Do not hyphenate words in CAPS
+Opciones de separación silábica	Hyphenation Options
+Zona de separación (cm)	Hyphenation zone (cm)
+Opciones de separación silábica…	Hyphenation Options…
+Actualizar fórmulas	Update Formulas
+Ancho (cm; vacío: automático)	Width (cm; empty: automatic)
+Autoformato de tabla	Table AutoFormat
+Autoformato de tabla…	Table AutoFormat…
+Dividir tabla	Split Table
+El ancho va de 0,5 a 100 cm	The width goes from 0.5 to 100 cm
+Formato del número	Number format
+Fórmula…	Formula…
+La sangría va de -20 a 50 cm	The indent goes from -20 to 50 cm
+No hay fórmulas en las tablas	There are no formulas in the tables
+Permitir que las filas se partan entre páginas	Allow rows to break across pages
+Pon el cursor en una celda de una tabla	Put the cursor in a table cell
+Propiedades de la tabla	Table Properties
+Propiedades de la tabla…	Table Properties…
+Repetir la primera fila en cada página	Repeat the first row on each page
+Sangría desde la izquierda (cm)	Indent from the left (cm)
+Unir con la tabla siguiente	Join with the Next Table
+Sencilla	Simple
+A ambos lados	On both sides
+Distancia horizontal (cm)	Horizontal distance (cm)
+Distancia vertical (cm)	Vertical distance (cm)
+El objeto va en línea con el texto: elige antes otro ajuste	The object is in line with the text: choose another wrap first
+El texto va	Text goes
+En el lado más ancho	On the wider side
+Horizontal: desde	Horizontal: from
+La distancia va de -70 a 140 cm	The distance goes from -70 to 140 cm
+Margen	Margin
+Solo antes (a la izquierda)	Only before (on the left)
+Solo después (a la derecha)	Only after (on the right)
+Vertical: desde	Vertical: from
+Posición…	Position…
+Al hacer clic en {}	On click of {}
+Como un objeto	As one object
+Con la secuencia de clics	With the click sequence
+Desencadenador	Trigger
+Por párrafos de 1.er nivel	By 1st level paragraphs
+Por párrafos de 2.º nivel	By 2nd level paragraphs
+Por párrafos de 3.er nivel	By 3rd level paragraphs
+Audio o vídeo…	Audio or Video…
+el vídeo o sonido es demasiado grande	the video or sound is too big
+ese archivo no es un vídeo o sonido conocido	that file is not a known video or sound
+no es un archivo	it is not a file
+Insertar audio o vídeo	Insert Audio or Video
+Vídeos y sonidos	Videos and sounds
+sin vista propia	no view of its own

@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Version and system / Versión y sistema
-      placeholder: "0.1.0, Arch Linux, Wayland (GNOME)"
+      placeholder: "0.2.0-alpha, Arch Linux, Wayland (GNOME)"
     validations:
       required: true
   - type: textarea

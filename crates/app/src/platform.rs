@@ -16,6 +16,13 @@ mod system;
 #[cfg(unix)]
 #[path = "platform/unix.rs"]
 mod unix;
+// The Windows and macOS clipboards; `--cfg clip_check` type-checks them on Linux too.
+#[cfg(any(windows, clip_check))]
+#[path = "platform/clip_win.rs"]
+mod clip_win;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/clip_mac.rs"]
+mod clip_mac;
 
 pub use system::*;
 #[cfg(unix)]

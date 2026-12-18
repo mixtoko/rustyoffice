@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
-"""List the interface strings that still lack an English translation.
+"""List the interface strings that still lack a translation.
 
 Scans the Rust sources of the app (and a few UI tables in other crates) for
 string literals that look like interface text, skips tests and developer
 messages, and compares them with crates/app/i18n/en.tsv (Spanish<TAB>English).
+Then checks every other language table (crates/app/i18n/<lang>.tsv, same
+format, translating the Spanish keys of en.tsv): missing and extra keys,
+placeholders and spaces that differ. A table named like `pt-BR.tsv` is a
+regional overlay of `pt.tsv`: it only holds the lines that differ, so it is
+never short of keys.
 
 Usage:
-  tools/i18n_extract.py            missing entries, ready to paste into en.tsv
+  tools/i18n_extract.py            missing entries, ready to paste into en.tsv,
+                                   then `lang<TAB>key<TAB>problem` for the others
+  tools/i18n_extract.py --lang fr  keys fr.tsv lacks, as `Spanish<TAB>English` to translate
   tools/i18n_extract.py --todas    every UI-looking literal found
   tools/i18n_extract.py --sobran   entries in en.tsv no source uses any more
   tools/i18n_extract.py --templates   format!() strings with Spanish text (--plantillas also works)
@@ -18,7 +25,8 @@ import re
 import sys
 
 RAIZ = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
-TABLA = os.path.join(RAIZ, 'crates/app/i18n/en.tsv')
+DIR_TABLAS = os.path.join(RAIZ, 'crates/app/i18n')
+TABLA = os.path.join(DIR_TABLAS, 'en.tsv')
 IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
@@ -29,7 +37,7 @@ FORMATO = {'format', 'write', 'writeln', 'format_args'}
 # Developer output: never shown in the window.
 NO_UI = {'println', 'eprintln', 'print', 'eprint', 'panic', 'assert', 'assert_eq', 'assert_ne', 'debug_assert',
          'debug_assert_eq', 'debug_assert_ne', 'unreachable', 'todo', 'unimplemented', 'include_str', 'include_bytes',
-         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg'}
+         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg', 'say', 'say_raw'}
 SI_UI = {'tr', 'trf'}
 
 ESPANOL = re.compile(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}')
@@ -215,6 +223,54 @@ def leer_tabla(ruta=TABLA):
     return tabla
 
 
+def lineas_tabla(ruta):
+    """(Spanish key, translation, line number) of each entry, escapes kept."""
+    for n, l in enumerate(open(ruta, encoding='utf-8'), 1):
+        l = l.rstrip('\n')
+        if not l or l.startswith('#'):
+            continue
+        es, _, tr = l.partition('\t')
+        yield es, tr, n
+
+
+def huecos(s):
+    """Placeholders of a template: `{}` in order, `{0}`... by number; `{{` `}}` are braces."""
+    s = s.replace('{{', '').replace('}}', '')
+    return sorted(re.findall(r'\{[0-9]*\}', s))
+
+
+def otros_idiomas():
+    """Language tables besides en.tsv, sorted: (code, path)."""
+    for f in sorted(os.listdir(DIR_TABLAS)):
+        if f.endswith('.tsv') and f != 'en.tsv':
+            yield f[:-4], os.path.join(DIR_TABLAS, f)
+
+
+def revisar_idioma(codigo, ruta, claves_en):
+    """Problems of one language table against en.tsv: list of (key, problem)."""
+    mal, vistas = [], set()
+    superpuesta = '-' in codigo
+    for es, tr, n in lineas_tabla(ruta):
+        if es in vistas:
+            mal.append((es, f'line {n}: duplicate'))
+        vistas.add(es)
+        if es not in claves_en:
+            mal.append((es, f'line {n}: extra (not in en.tsv)'))
+            continue
+        if not tr.strip():
+            mal.append((es, f'line {n}: empty translation'))
+            continue
+        if '\t' in tr:
+            mal.append((es, f'line {n}: more than one tab'))
+        if huecos(es) != huecos(tr) and not (huecos(es) == ['{}'] * len(huecos(es)) and len(huecos(tr)) == len(huecos(es))):
+            mal.append((es, f'line {n}: placeholders differ'))
+        if tr.startswith(' ') != es.startswith(' ') or tr.endswith(' ') != es.endswith(' '):
+            mal.append((es, f'line {n}: leading or trailing spaces differ'))
+    if not superpuesta:
+        mal.extend((es, 'missing') for es in claves_en if es not in vistas)
+    return mal
+
+
 def leer_ignorar():
     if not os.path.exists(IGNORAR):
         return set()
@@ -232,6 +288,14 @@ def main():
         for s in sorted(set(tabla) - set(ui)):
             print(s.replace('\n', '\\n'))
         return
+    if '--lang' in sys.argv:
+        codigo = sys.argv[sys.argv.index('--lang') + 1]
+        ruta = os.path.join(DIR_TABLAS, codigo + '.tsv')
+        hay = {es for es, _, _ in lineas_tabla(ruta)} if os.path.exists(ruta) else set()
+        for es, en, _ in lineas_tabla(TABLA):
+            if es not in hay:
+                print(f'{es}\t{en}')
+        return
     todas = '--todas' in sys.argv
     faltan = 0
     for s, r in sorted(ui.items(), key=lambda x: (x[1], x[0])):
@@ -240,6 +304,15 @@ def main():
         faltan += 1
         print(f'{s.replace(chr(10), "\\n")}\t\t# {r}')
     print(f'# {faltan} {"strings" if todas else "missing"}; {len(tabla)} in en.tsv, {len(ignorar)} ignored', file=sys.stderr)
+    if todas:
+        return
+    claves_en = {es for es, _, _ in lineas_tabla(TABLA)}
+    for codigo, ruta in otros_idiomas():
+        mal = revisar_idioma(codigo, ruta, claves_en)
+        for es, problema in mal:
+            print(f'{codigo}\t{es}\t# {problema}')
+        faltan_aqui = sum(1 for _, p in mal if p == 'missing')
+        print(f'# {codigo}: {faltan_aqui} missing, {len(mal) - faltan_aqui} other problems', file=sys.stderr)
 
 
 if __name__ == '__main__':

@@ -59,17 +59,17 @@ pub struct NewShape {
     pub y: f32,
 }
 
-fn emu(v: f32) -> String {
+pub(super) fn emu(v: f32) -> String {
     ((v * EMU).round() as i64).to_string()
 }
 fn from_emu(e: &Elem, k: &str) -> f32 {
     e.attr(k).and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(0., |v| v / EMU)
 }
 /// The `wp:inline` or `wp:anchor` of a drawing.
-fn frame(d: &Elem) -> Option<&Elem> {
+pub(super) fn frame(d: &Elem) -> Option<&Elem> {
     d.elems().find(|x| x.is("inline") || x.is("anchor"))
 }
-fn frame_mut(d: &mut Elem) -> Option<&mut Elem> {
+pub(super) fn frame_mut(d: &mut Elem) -> Option<&mut Elem> {
     d.elems_mut().find(|x| x.is("inline") || x.is("anchor"))
 }
 /// The figure inside: `pic:pic`, `wps:wsp`, `wpg:wgp`…
@@ -103,7 +103,7 @@ fn color_of(x: Option<&Elem>) -> Option<u32> {
     let s = x?.child("solidFill")?;
     s.child("srgbClr").and_then(|c| u32::from_str_radix(&c.attr("val")?, 16).ok())
 }
-const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
+pub(super) const ANCHOR_ORDER: &[&str] = &["simplePos", "positionH", "positionV", "extent", "effectExtent", "wrapNone", "wrapSquare", "wrapTight", "wrapThrough", "wrapTopAndBottom", "docPr", "cNvGraphicFramePr", "graphic"];
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 
 impl Editor {
@@ -156,7 +156,7 @@ impl Editor {
     }
 
     /// Changes a drawing inside its paragraph, as one undoable step.
-    fn with_drawing(&mut self, sel: Selection, id: u32, f: impl FnOnce(&mut Editor, &mut Elem) -> R<()>) -> R<Selection> {
+    pub(super) fn with_drawing(&mut self, sel: Selection, id: u32, f: impl FnOnce(&mut Editor, &mut Elem) -> R<()>) -> R<Selection> {
         if self.drawing(id).is_none() {
             return Err("ese objeto no se puede cambiar aquí".into());
         }

@@ -1,5 +1,7 @@
 //! Every function RustyCalc knows: name in the file and in Spanish, arguments and help.
 //! What is shown (name, arguments, help) follows the locale: [`Function::name`] and company.
+//! Names in other languages come from `names/<lang>.txt`, parsed only for the language in use.
+use ooxml::regional::Language;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -334,6 +336,8 @@ OCT2DEC|OCT.A.DEC|-|1|1|e|G|número|Octal a decimal.";
 /// A function of the catalog.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Function {
+    /// Place in the table, for the per-language name tables.
+    id: usize,
     pub english: &'static str,
     pub es_name: &'static str,
     /// What goes in front in the file: `_xlfn.` in those from Excel 2010 onwards.
@@ -353,16 +357,25 @@ impl Function {
     pub fn calculable(&self) -> bool {
         self.kind != 'x'
     }
-    /// Name as the locale writes it: `SUMA` or `SUM`.
+    /// Name as the locale writes it: `SUMA`, `SUM`, `SOMME`...
     pub fn name(&self) -> &'static str {
-        if ooxml::regional::current().english { self.english } else { self.es_name }
+        self.name_in(ooxml::regional::current().language)
     }
-    /// Arguments separated by `;`, in the locale's language.
+    /// Name in that language; the English one where LibreOffice has none.
+    pub fn name_in(&self, l: Language) -> &'static str {
+        match l {
+            Language::En => self.english,
+            Language::Es => self.es_name,
+            l => local_names(l).names.get(self.id).copied().unwrap_or(self.english),
+        }
+    }
+    /// Arguments separated by `;`: Spanish in a Spanish locale, English in the rest
+    /// (there is no help text in other languages yet).
     pub fn local_syntax(&self) -> &'static str {
-        if ooxml::regional::current().english { self.syntax_at } else { self.syntax }
+        if ooxml::regional::current().language == Language::Es { self.syntax } else { self.syntax_at }
     }
     pub fn local_help(&self) -> &'static str {
-        if ooxml::regional::current().english { self.help_at } else { self.help }
+        if ooxml::regional::current().language == Language::Es { self.help } else { self.help_at }
     }
     /// Separate arguments, to show which one is being typed.
     pub fn arguments(&self) -> Vec<&'static str> {
@@ -415,6 +428,7 @@ fn index() -> &'static Index {
                 let [english, es_name, prefix, min, max, kind, category, syntax, help] = p[..] else { return None };
                 let (syntax_at, help_at) = en.get(english).copied().unwrap_or((syntax, help));
                 Some(Function {
+                    id: 0,
                     english,
                     es_name,
                     prefix: match prefix {
@@ -432,6 +446,8 @@ fn index() -> &'static Index {
                     help_at,
                 })
             })
+            .enumerate()
+            .map(|(id, f)| Function { id, ..f })
             .collect();
         let english = every.iter().enumerate().map(|(i, f)| (f.english, i)).collect();
         let es_name = every.iter().enumerate().map(|(i, f)| (strip_accents(f.es_name), i)).collect();
@@ -439,17 +455,50 @@ fn index() -> &'static Index {
     })
 }
 
+/// Upper case without accents, so names can be typed either way (`Ñ` stays: AÑO is not ANO).
 pub(crate) fn strip_accents(s: &str) -> String {
     s.chars()
         .map(|c| match c {
-            'Á' | 'á' => 'A',
-            'É' | 'é' => 'E',
-            'Í' | 'í' => 'I',
-            'Ó' | 'ó' => 'O',
-            'Ú' | 'ú' | 'Ü' | 'ü' => 'U',
+            'Á' | 'á' | 'À' | 'à' | 'Â' | 'â' | 'Ä' | 'ä' | 'Ã' | 'ã' => 'A',
+            'É' | 'é' | 'È' | 'è' | 'Ê' | 'ê' | 'Ë' | 'ë' => 'E',
+            'Í' | 'í' | 'Ì' | 'ì' | 'Î' | 'î' | 'Ï' | 'ï' => 'I',
+            'Ó' | 'ó' | 'Ò' | 'ò' | 'Ô' | 'ô' | 'Ö' | 'ö' | 'Õ' | 'õ' => 'O',
+            'Ú' | 'ú' | 'Ù' | 'ù' | 'Û' | 'û' | 'Ü' | 'ü' => 'U',
+            'Ç' | 'ç' => 'C',
             c => c.to_uppercase().next().unwrap_or(c),
         })
         .collect()
+}
+
+/// Function names of one language other than Spanish and English: by table place, and
+/// the place by name (upper case, without accents).
+struct LocalNames {
+    names: Vec<&'static str>,
+    by_name: HashMap<String, usize>,
+}
+fn local_names(l: Language) -> &'static LocalNames {
+    static T: [OnceLock<LocalNames>; 6] = [const { OnceLock::new() }; 6];
+    let (k, source) = match l {
+        Language::Fr => (0, include_str!("names/fr.txt")),
+        Language::De => (1, include_str!("names/de.txt")),
+        Language::It => (2, include_str!("names/it.txt")),
+        Language::Pt => (3, include_str!("names/pt.txt")),
+        Language::PtBr => (4, include_str!("names/pt-BR.txt")),
+        Language::Ca | Language::Es | Language::En => (5, include_str!("names/ca.txt")),
+    };
+    T[k].get_or_init(|| {
+        let i = index();
+        let mut names: Vec<&'static str> = i.every.iter().map(|f| f.english).collect();
+        for l in source.lines().filter(|l| !l.starts_with('#')) {
+            if let Some((en, local)) = l.split_once('|') {
+                if let Some(k) = i.english.get(en) {
+                    names[*k] = local;
+                }
+            }
+        }
+        let by_name = names.iter().enumerate().map(|(k, n)| (strip_accents(n), k)).collect();
+        LocalNames { names, by_name }
+    })
 }
 
 /// By its name in the file, without prefixes and in upper case.
@@ -462,8 +511,8 @@ pub fn by_es_name(n: &str) -> Option<&'static Function> {
     let i = index();
     i.es_name.get(&strip_accents(n)).map(|k| &i.every[*k])
 }
-/// By the name the locale uses: Spanish (with or without accents) or the file's English
-/// name in es-ES, which also takes English; only English in the English locales.
+/// By the name the locale uses (with or without accents), or the file's English name;
+/// only English in the English locales.
 pub fn by_locale_name(n: &str) -> Option<&'static Function> {
     by_name(n, ooxml::regional::current())
 }
@@ -474,7 +523,14 @@ pub fn by_name(n: &str, cv: &ooxml::regional::Conventions) -> Option<&'static Fu
     while let Some(r) = u.strip_prefix("_XLFN.").or(u.strip_prefix("_XLWS.")) {
         u = r;
     }
-    if cv.english { by_en_name(u) } else { by_es_name(u).or_else(|| by_en_name(u)) }
+    match cv.language {
+        Language::En => by_en_name(u),
+        Language::Es => by_es_name(u).or_else(|| by_en_name(u)),
+        l => {
+            let i = index();
+            local_names(l).by_name.get(&strip_accents(u)).map(|k| &i.every[*k]).or_else(|| by_en_name(u))
+        }
+    }
 }
 /// All of them, in table order.
 pub fn every() -> &'static [Function] {
@@ -496,11 +552,11 @@ pub fn suggestions(p: &str, max: usize) -> Vec<&'static Function> {
     if p.is_empty() {
         return vec![];
     }
-    let english = ooxml::regional::current().english;
+    let l = ooxml::regional::current().language;
     let mut v: Vec<(usize, usize, &'static Function)> = every()
         .iter()
         .enumerate()
-        .filter(|(_, f)| f.calculable() && if english { f.english.starts_with(&p) } else { strip_accents(f.es_name).starts_with(&p) })
+        .filter(|(_, f)| f.calculable() && if l == Language::En { f.english.starts_with(&p) } else { strip_accents(f.name_in(l)).starts_with(&p) })
         .map(|(i, f)| (POPULAR.iter().position(|x| *x == f.english).unwrap_or(usize::MAX), i, f))
         .collect();
     v.sort_by_key(|x| (x.0, x.1));
@@ -546,7 +602,8 @@ pub fn open_call(t: &str) -> Option<(&'static Function, usize)> {
             }
             _ => {}
         }
-        if c.is_alphanumeric() || matches!(c, '.' | '_') {
+        // `·`: Catalan names like CEL·LA.
+        if c.is_alphanumeric() || matches!(c, '.' | '_' | '·') {
             name.push(c);
         } else {
             name.clear();

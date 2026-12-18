@@ -1,0 +1,325 @@
+//! Copied shapes as bytes, to paste them still editable in another window or program instance
+//! (RustyDraw to RustyImpress and back): the shapes' XML with its namespaces, and the pictures
+//! and media they use carried inside. What cannot travel (charts, diagrams, embedded objects)
+//! is left out with the shapes that use it. The bytes come from another process: limits apply.
+use super::*;
+use ooxml::tree::Tree;
+
+const MAGIC: &[u8] = b"RUSTYOFFICE-SHAPES\x01";
+const MAX_TOTAL: usize = 64 << 20;
+const MAX_RECORDS: usize = 4096;
+/// Relationships whose target travels with the shapes.
+const CARRIED: [&str; 4] = ["image", "media", "video", "audio"];
+/// Extensions a carried part may have, with the content type it is saved with: neither comes
+/// from the clipboard as it is.
+const TYPES: [(&str, &str); 18] = [
+    ("png", "image/png"),
+    ("jpg", "image/jpeg"),
+    ("jpeg", "image/jpeg"),
+    ("gif", "image/gif"),
+    ("bmp", "image/bmp"),
+    ("tif", "image/tiff"),
+    ("tiff", "image/tiff"),
+    ("webp", "image/webp"),
+    ("svg", "image/svg+xml"),
+    ("emf", "image/x-emf"),
+    ("wmf", "image/x-wmf"),
+    ("mp4", "video/mp4"),
+    ("m4v", "video/mp4"),
+    ("mov", "video/quicktime"),
+    ("webm", "video/webm"),
+    ("mp3", "audio/mpeg"),
+    ("m4a", "audio/mp4"),
+    ("wav", "audio/wav"),
+];
+/// Shapes that may be pasted (top-level elements of a slide's shape tree).
+const SHAPE_ELEMENTS: [&str; 5] = ["sp", "pic", "grpSp", "cxnSp", "graphicFrame"];
+
+fn record(o: &mut Vec<u8>, kind: u8, b: &[u8]) {
+    o.push(kind);
+    o.extend((b.len() as u32).to_le_bytes());
+    o.extend_from_slice(b);
+}
+
+/// Renames element and attribute prefixes inside the tags of some XML.
+fn rename_prefixes(xml: &str, map: &[(String, String)]) -> String {
+    if map.iter().all(|(a, b)| a == b) {
+        return xml.to_string();
+    }
+    let swap = |n: &str| -> String {
+        match n.split_once(':') {
+            Some((p, l)) => match map.iter().find(|m| m.0 == p) {
+                Some((_, q)) => format!("{q}:{l}"),
+                None => n.to_string(),
+            },
+            None => n.to_string(),
+        }
+    };
+    let mut o = String::with_capacity(xml.len());
+    let mut r = xml;
+    while let Some(i) = r.find('<') {
+        o += &r[..i];
+        let Some(e) = r[i..].find('>').map(|e| i + e) else { break };
+        let tag = &r[i + 1..e];
+        if tag.starts_with(['!', '?']) {
+            o += &r[i..=e];
+        } else {
+            o.push('<');
+            let (close, t) = tag.strip_prefix('/').map_or(("", tag), |t| ("/", t));
+            o += close;
+            // Name, then attributes outside their quoted values.
+            let mut q = None;
+            let mut word = String::new();
+            for c in t.chars() {
+                match q {
+                    Some(x) => {
+                        o.push(c);
+                        if c == x {
+                            q = None;
+                        }
+                    }
+                    None if c == '"' || c == '\'' => {
+                        o += &swap(&word);
+                        word.clear();
+                        o.push(c);
+                        q = Some(c);
+                    }
+                    None if c.is_whitespace() || c == '=' || c == '/' => {
+                        o += &swap(&word);
+                        word.clear();
+                        o.push(c);
+                    }
+                    None => word.push(c),
+                }
+            }
+            o += &swap(&word);
+            o.push('>');
+        }
+        r = &r[e + 1..];
+    }
+    o += r;
+    o
+}
+
+impl Editor {
+    /// Copied shapes of slide `i` as bytes another window can paste.
+    pub fn clip_bytes(&mut self, i: usize, c: &Clip) -> R<Vec<u8>> {
+        let root = &self.xml(i)?.0.root;
+        let p = root.prefix().to_string();
+        let a = root.namespace(A).unwrap_or_else(|| "a".into());
+        let r = root.namespace(RNS).unwrap_or_else(|| "r".into());
+        let mut x = format!("<clip xmlns:{p}=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:{a}=\"{A}\" xmlns:{r}=\"{RNS}\" prefixes=\"{p} {a} {r}\">");
+        for s in &c.shapes {
+            s.write(&mut x);
+        }
+        x += "</clip>";
+        let mut o = MAGIC.to_vec();
+        record(&mut o, 1, x.as_bytes());
+        record(&mut o, 2, c.text.as_bytes());
+        self.q.refresh();
+        for (id, rel) in &c.rels {
+            let carried = !rel.external && CARRIED.contains(&rel.kind.as_str());
+            if !rel.external && !carried {
+                continue;
+            }
+            let data = if carried {
+                match self.q.part(&rel.target) {
+                    Ok(b) if b.len() <= MAX_TOTAL => b.to_vec(),
+                    _ => continue,
+                }
+            } else {
+                vec![]
+            };
+            let kind = if carried { self.kind_of(&rel.target).unwrap_or_default() } else { String::new() };
+            let head = format!("{id}\0{}\0{}\0{}\0{kind}\0", rel.kind, rel.target, rel.external as u8);
+            let mut b = head.into_bytes();
+            b.extend(data);
+            record(&mut o, 3, &b);
+            if o.len() > MAX_TOTAL {
+                return Err("son demasiados datos para copiar".into());
+            }
+        }
+        Ok(o)
+    }
+
+    /// Pastes shapes copied as bytes (by `clip_bytes`, maybe in another window) on slide `i`.
+    /// Returns the new shapes.
+    pub fn paste_bytes(&mut self, i: usize, b: &[u8]) -> R<Vec<u32>> {
+        let bad = || "no se entienden las formas copiadas".to_string();
+        let mut r = b.strip_prefix(MAGIC).ok_or_else(bad)?;
+        if b.len() > MAX_TOTAL {
+            return Err(bad());
+        }
+        let (mut xml, mut text, mut rels) = (None, String::new(), vec![]);
+        let mut n = 0;
+        while !r.is_empty() {
+            n += 1;
+            if n > MAX_RECORDS || r.len() < 5 {
+                return Err(bad());
+            }
+            let kind = r[0];
+            let len = u32::from_le_bytes([r[1], r[2], r[3], r[4]]) as usize;
+            let body = r.get(5..5 + len).ok_or_else(bad)?;
+            r = &r[5 + len..];
+            match kind {
+                1 => xml = Some(String::from_utf8_lossy(body).into_owned()),
+                2 => text = String::from_utf8_lossy(body).into_owned(),
+                3 => {
+                    let mut f = body.splitn(6, |c| *c == 0);
+                    let mut s = || f.next().map(|x| String::from_utf8_lossy(x).into_owned());
+                    let (id, kind, target, external, ctype) = (s().ok_or_else(bad)?, s().ok_or_else(bad)?, s().ok_or_else(bad)?, s().ok_or_else(bad)?, s().ok_or_else(bad)?);
+                    let data = f.next().unwrap_or_default().to_vec();
+                    rels.push((id, kind, target, external == "1", ctype, data));
+                }
+                _ => {}
+            }
+        }
+        let xml = xml.ok_or_else(bad)?;
+        // The prefixes here may not be the ones there.
+        let root = &self.xml(i)?.0.root;
+        let here = [root.prefix().to_string(), root.namespace(A).unwrap_or_else(|| "a".into()), root.namespace(RNS).unwrap_or_else(|| "r".into())];
+        let there: Vec<String> = Tree::read(xml.as_bytes()).map_err(|_| bad())?.root.attr("prefixes").unwrap_or_default().split(' ').map(String::from).collect();
+        if there.len() != 3 {
+            return Err(bad());
+        }
+        let map: Vec<(String, String)> = there.iter().cloned().zip(here.iter().cloned()).collect();
+        let t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).map_err(|_| bad())?;
+        let rp = &here[2];
+        // Pictures and media become parts of this presentation.
+        let mut relationships = Relationships::new();
+        for (id, kind, target, external, ctype, data) in rels {
+            if external {
+                if kind == "hyperlink" {
+                    relationships.insert(id, ooxml::Relationship { kind, target, external });
+                }
+                continue;
+            }
+            if !CARRIED.contains(&kind.as_str()) || data.is_empty() {
+                continue;
+            }
+            let _ = ctype;
+            let ext = target.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).unwrap_or_default();
+            // Only known kinds of pictures and media, with their own content type.
+            let Some((ext, ctype)) = TYPES.iter().find(|t| t.0 == ext) else { continue };
+            let base = if kind == "image" { "imagen" } else { "medio" };
+            let part = self.free_part("ppt/media", base, ext);
+            self.q.set(&part, data);
+            self.added.push((part.clone(), ctype.to_string()));
+            relationships.insert(id, ooxml::Relationship { kind, target: part, external: false });
+        }
+        // Shapes that use something that did not travel are left out: their references would
+        // point at whatever has that name here.
+        let refers = |e: &Elem| {
+            let mut ok = true;
+            e.walk(&mut |x| {
+                for (k, v) in x.list() {
+                    // Compared as the reader will see it: `rId&#49;` is `rId1`.
+                    let v = ooxml::xml::unescape(v.as_bytes());
+                    if k.strip_prefix(rp.as_str()).is_some_and(|l| l.starts_with(':')) && !(x.is("cNvPr") && k.ends_with(":id")) && !v.is_empty() && !relationships.contains_key(v.as_ref()) {
+                        ok = false;
+                    }
+                }
+            });
+            ok
+        };
+        let shapes: Vec<Elem> = t.root.elems().filter(|e| SHAPE_ELEMENTS.iter().any(|n| e.is(n)) && refers(e)).cloned().collect();
+        if shapes.is_empty() {
+            return Err("las formas copiadas usan algo que no se puede pegar aquí".into());
+        }
+        self.paste(i, &Clip { shapes, rels: relationships, text })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use render::Fonts;
+
+    fn part(b: &[u8], n: &str) -> String {
+        let mut q = Package::from_bytes(b.to_vec()).unwrap();
+        String::from_utf8(q.part(n).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn shapes_and_their_pictures_travel_to_another_presentation() {
+        let mut a = Editor::blank();
+        let png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
+        let pic = a.insert_image(0, png.clone(), "png", 4, 3).unwrap();
+        let r = a.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+        a.set_color(0, &[r], false, Some(0x00FF00)).unwrap();
+        let (_, v) = a.draw(0, &mut Fonts::default()).unwrap();
+        let bb = |id: u32| v.iter().find(|f| f.id == id).unwrap().bbox;
+        let clip = a.copy(0, &[(pic, bb(pic)), (r, bb(r))]).unwrap();
+        let bytes = a.clip_bytes(0, &clip).unwrap();
+        assert!(bytes.starts_with(MAGIC));
+        // Another presentation, already with a picture of its own.
+        let mut b = Editor::blank();
+        b.insert_image(0, png, "png", 4, 3).unwrap();
+        let n = b.paste_bytes(0, &bytes).unwrap();
+        assert_eq!(n.len(), 2);
+        let out = b.bytes().unwrap();
+        let q = Package::from_bytes(out.clone()).unwrap();
+        assert!(q.exists("ppt/media/imagen1.png") && q.exists("ppt/media/imagen2.png"), "the picture travelled as a part of its own");
+        let rels = part(&out, "ppt/slides/_rels/slide1.xml.rels");
+        assert!(rels.contains("../media/imagen2.png"), "{rels}");
+        let s = part(&out, "ppt/slides/slide1.xml");
+        assert!(s.contains("00FF00") && s.matches("<p:pic>").count() == 2, "{s}");
+        let p = crate::read(&mut Package::from_bytes(out).unwrap(), &mut Fonts::default(), &mut |_| {}).unwrap();
+        assert!(p.warnings.is_empty());
+        assert_eq!(p.pages[0].commands.iter().filter(|o| matches!(o, Command::Image { .. })).count(), 2);
+        // One undo takes the pasted shapes away.
+        b.undo(false);
+        assert!(!part(&b.bytes().unwrap(), "ppt/slides/slide1.xml").contains("00FF00"));
+    }
+
+    #[test]
+    fn broken_bytes_are_refused() {
+        let mut b = Editor::blank();
+        for x in [&b""[..], b"hello", MAGIC, &[MAGIC, &[1, 255, 255, 255, 255]].concat(), &[MAGIC, &[1, 3, 0, 0, 0, b'<', b'a', b'>']].concat()] {
+            assert!(b.paste_bytes(0, x).is_err());
+        }
+        let shapes = "<clip xmlns:p=\"x\" prefixes=\"p a r\"><p:sp><p:nvSpPr><p:cNvPr id=\"5\" name=\"x\"/></p:nvSpPr><a:blip r:embed=\"rId9\"/></p:sp></clip>";
+        let mut v = MAGIC.to_vec();
+        record(&mut v, 1, shapes.as_bytes());
+        assert!(b.paste_bytes(0, &v).is_err(), "a reference to nothing is not pasted");
+    }
+
+    /// Bytes as another program might write them: one picture using `embed`, and a part.
+    fn hostile(embed: &str, target: &str, extra: &str) -> Vec<u8> {
+        let pic = format!("<p:pic><p:nvPicPr><p:cNvPr id=\"5\" name=\"x\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"{embed}\"/></p:blipFill><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"100\" cy=\"100\"/></a:xfrm></p:spPr></p:pic>");
+        let xml = format!("<clip xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:a=\"{A}\" xmlns:r=\"{RNS}\" prefixes=\"p a r\">{extra}{pic}</clip>");
+        let mut v = MAGIC.to_vec();
+        record(&mut v, 1, xml.as_bytes());
+        let mut rel = format!("rId1\0image\0{target}\00\0application/x-msdownload\0").into_bytes();
+        rel.extend_from_slice(b"MZ not a picture");
+        record(&mut v, 3, &rel);
+        v
+    }
+
+    #[test]
+    fn foreign_shapes_cannot_bring_any_file_or_element() {
+        // An executable extension and content type from the clipboard are not saved.
+        let mut b = Editor::blank();
+        assert!(b.paste_bytes(0, &hostile("rId1", "../media/x.exe", "")).is_err());
+        let out = b.bytes().unwrap();
+        assert!(!part(&out, "[Content_Types].xml").contains("msdownload") && !String::from_utf8_lossy(&out).contains(".exe"));
+        // An escaped reference is the same reference: without its part the shape is left out.
+        let mut b = Editor::blank();
+        assert!(b.paste_bytes(0, &hostile("rId&#49;", "../media/x.exe", "")).is_err());
+        // A known picture type gets its own content type, whatever the clipboard said.
+        let mut b = Editor::blank();
+        assert_eq!(b.paste_bytes(0, &hostile("rId&#49;", "../media/x.png", "<p:extLst/><a:p/>")).unwrap().len(), 1, "only the picture");
+        let out = b.bytes().unwrap();
+        let ct = part(&out, "[Content_Types].xml");
+        assert!(!ct.contains("msdownload") && ct.contains("image/png"), "{ct}");
+        let s = part(&out, "ppt/slides/slide1.xml");
+        assert!(!s.contains("extLst") && !s.contains("rId&#49;"), "{s}");
+    }
+
+    #[test]
+    fn prefixes_are_renamed_only_in_names() {
+        let m = vec![("p".to_string(), "pp".to_string()), ("r".to_string(), "rel".to_string())];
+        let x = "<p:sp a=\"p:x r:y\"><p:t r:embed=\"rId2\">p:texto r:no</p:t><!-- p:c --></p:sp>";
+        assert_eq!(rename_prefixes(x, &m), "<pp:sp a=\"p:x r:y\"><pp:t rel:embed=\"rId2\">p:texto r:no</pp:t><!-- p:c --></pp:sp>");
+    }
+}

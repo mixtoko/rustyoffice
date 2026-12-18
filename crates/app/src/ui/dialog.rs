@@ -4,6 +4,8 @@ use super::*;
 use ::spreadsheet::styles::Stroke;
 use std::collections::HashMap;
 
+mod access;
+pub(super) use access::Ctl;
 mod cell;
 mod conditional;
 mod data;
@@ -419,6 +421,11 @@ impl App {
         None
     }
     /// Pastes into the field that has focus.
+    /// The dialog's text field being typed in, if any (for PRIMARY).
+    pub(super) fn dialog_text_focus(&self) -> Option<u8> {
+        let d = self.dialog.as_ref()?;
+        d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField).then_some(d.focus)
+    }
     pub(super) fn paste_dialog(&mut self, s: &str) {
         let Some(d) = self.dialog.as_mut() else { return };
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {

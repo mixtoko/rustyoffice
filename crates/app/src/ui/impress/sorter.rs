@@ -19,6 +19,58 @@ pub(in crate::ui) struct Grid {
 const CELL_WIDTH: f32 = 250.;
 
 impl SlidesView {
+    /// Slides the slide commands act on: the picked ones, in order, or else the current one.
+    pub(in crate::ui) fn picked(&self) -> Vec<usize> {
+        let n = self.num();
+        let mut p: Vec<usize> = self.extra.picked.iter().copied().filter(|i| *i < n).collect();
+        if !p.contains(&self.current) {
+            return vec![self.current];
+        }
+        p.sort_unstable();
+        p.dedup();
+        p
+    }
+    /// Whether slide `i` is drawn as picked.
+    pub(in crate::ui) fn is_picked(&self, i: usize) -> bool {
+        i == self.current || (self.extra.picked.contains(&i) && self.extra.picked.contains(&self.current))
+    }
+    /// A click on slide `i` of the sorter or the panel: Ctrl adds or takes it, Shift picks the
+    /// range from the last plain click, and a plain click picks only it.
+    pub(in crate::ui) fn pick(&mut self, i: usize, m: Mods) -> Result<(), String> {
+        let mut p = self.picked();
+        self.extra.pick_one = false;
+        if m.ctrl {
+            if let Some(k) = p.iter().position(|j| *j == i) {
+                if p.len() > 1 {
+                    p.remove(k);
+                    let next = if i == self.current { p[k.min(p.len() - 1)] } else { self.current };
+                    self.extra.picked = p;
+                    return self.go_to(next);
+                }
+                return Ok(());
+            }
+            p.push(i);
+            self.extra.picked = p;
+            self.extra.anchor = i;
+        } else if m.shift {
+            let a = if self.extra.anchor < self.num() { self.extra.anchor } else { self.current };
+            self.extra.picked = (a.min(i)..=a.max(i)).collect();
+        } else if p.len() > 1 && p.contains(&i) {
+            // Several are dragged together; a click without dragging leaves only this one.
+            self.extra.pick_one = true;
+        } else {
+            self.extra.picked.clear();
+            self.extra.anchor = i;
+        }
+        self.go_to(i)
+    }
+    /// After a press on a thumbnail that did not drag.
+    pub(in crate::ui) fn pick_released(&mut self) {
+        if std::mem::take(&mut self.extra.pick_one) {
+            self.extra.picked.clear();
+            self.extra.anchor = self.current;
+        }
+    }
     /// The sorter or the master instead of the normal view.
     pub(super) fn paint_mode(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         let [x, y, w, h] = area;
@@ -75,6 +127,8 @@ impl SlidesView {
             }
             if i == self.current {
                 l.rect((tx - 4.) * e, (ty - 4.) * e, (r.tw + 8.) * e, (r.th + 8.) * e, t.accent);
+            } else if self.is_picked(i) {
+                l.rect((tx - 3.) * e, (ty - 3.) * e, (r.tw + 6.) * e, (r.th + 6.) * e, t.accent);
             } else {
                 l.rect((tx - 1.) * e, (ty - 1.) * e, (r.tw + 2.) * e, (r.th + 2.) * e, t.line);
             }
@@ -84,9 +138,10 @@ impl SlidesView {
             let hidden = self.hidden(i);
             if hidden {
                 l.overlay(tx * e, ty * e, r.tw * e, r.th * e, t.bar, 0.55);
+                o.push(Command::Line { x0: tx, y0: ty + r.th, x1: tx + r.tw, y1: ty, thickness: 1., color: t.muted, dash: render::Dash::Solid });
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
-            let color = if i == self.current { t.accent } else if hidden { t.muted } else { t.text };
+            let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
             o.push(Command::Text { x: tx + (r.tw - num.width * 13.) / 2., y: ty + r.th + 20., size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
@@ -130,7 +185,7 @@ impl App {
         self.slides().map(|v| v.extra.mode).filter(|m| !matches!(m, Mode::Normal | Mode::NotesPage))
     }
     /// Mouse down in the sorter or master. None if the normal view should answer.
-    pub(super) fn mode_click(&mut self, x: f32, y: f32, times: u32) -> Option<()> {
+    pub(super) fn mode_click(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<()> {
         let mode = self.slides_mode()?;
         if mode == Mode::Master {
             return self.press_master(x, y);
@@ -140,7 +195,7 @@ impl App {
         }
         let v = self.slides()?;
         if let Some(i) = v.grid_thumb_at(x, y) {
-            if let Err(e) = v.go_to(i) {
+            if let Err(e) = v.pick(i, if times >= 2 { Mods::default() } else { m }) {
                 self.notify(e);
                 return Some(());
             }
@@ -194,6 +249,9 @@ impl App {
         }
         let v = self.slides()?;
         let (n, i, c) = (v.num(), v.current, v.extra.grid.n.max(1));
+        if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End) {
+            v.extra.picked.clear();
+        }
         let go_to = match k {
             Key::Left => Some(i.saturating_sub(1)),
             Key::Right => Some(i + 1),
@@ -240,8 +298,11 @@ impl App {
         }
         let v = self.slides()?;
         let Some(i) = v.grid_thumb_at(x, y) else { return Some(()) };
-        let _ = v.go_to(i);
-        let hidden = v.hidden(i);
+        if !v.picked().contains(&i) {
+            v.extra.picked.clear();
+            let _ = v.go_to(i);
+        }
+        let hidden = v.picked().iter().all(|j| v.hidden(*j));
         let o = vec![
             op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)),
             op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)),
@@ -253,5 +314,83 @@ impl App {
         self.menu_pos = (x, y);
         self.open_menu(x, y, o);
         Some(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    fn click(b: &mut Bench, p: (f32, f32), m: Mods) {
+        b.app.move_to(p.0, p.1);
+        b.app.press(p.0, p.1, m, 1);
+        b.app.release(p.0, p.1);
+        b.paint();
+    }
+
+    #[test]
+    fn several_slides_are_picked_dragged_hidden_and_duplicated() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        for _ in 0..4 {
+            b.app.key(Key::Char('m'), Mods { ctrl: true, ..Mods::default() }, Some("m"));
+        }
+        let vers: Vec<u64> = (0..5).map(|i| b.app.slides().unwrap().show(i)).collect();
+        b.app.make(Action::Impress(Op::Mode(1)));
+        b.paint();
+        let r = b.app.slides().unwrap().extra.grid;
+        let center = |i: usize| (r.x0 + (i % r.n) as f32 * r.cw + r.cw / 2., r.y0 + (i / r.n) as f32 * r.rh + r.th / 2.);
+        let ctrl = Mods { ctrl: true, ..Mods::default() };
+        let shift = Mods { shift: true, ..Mods::default() };
+        // Shift picks a range from the last click; Ctrl adds or takes one.
+        click(&mut b, center(1), Mods::default());
+        click(&mut b, center(3), shift);
+        assert_eq!(b.app.slides().unwrap().picked(), vec![1, 2, 3]);
+        click(&mut b, center(2), ctrl);
+        assert_eq!(b.app.slides().unwrap().picked(), vec![1, 3]);
+        click(&mut b, center(4), ctrl);
+        click(&mut b, center(4), ctrl);
+        assert_eq!(b.app.slides().unwrap().picked(), vec![1, 3]);
+        // Both dragged to the front, in their order.
+        let to = (r.x0 + 2., center(0).1);
+        b.app.move_to(center(3).0, center(3).1);
+        b.app.press(center(3).0, center(3).1, Mods::default(), 1);
+        for k in 1..=4 {
+            let t = k as f32 / 4.;
+            b.app.move_to(center(3).0 + (to.0 - center(3).0) * t, center(3).1 + (to.1 - center(3).1) * t);
+            b.paint();
+        }
+        b.app.release(to.0, to.1);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        assert_eq!((0..5).map(|i| v.show(i)).collect::<Vec<_>>(), [vers[1], vers[3], vers[0], vers[2], vers[4]]);
+        assert_eq!((v.picked(), v.current), (vec![0, 1], 1));
+        // Hidden together, greyed and left out of the show; then duplicated together.
+        b.app.make(Action::Impress(Op::Hide));
+        let v = b.app.slides().unwrap();
+        assert!(v.hidden(0) && v.hidden(1) && !v.hidden(2));
+        b.paint();
+        b.app.make(Action::Impress(Op::Duplicate));
+        let v = b.app.slides().unwrap();
+        assert_eq!((v.num(), v.picked()), (7, vec![1, 3]));
+        assert!(v.hidden(1) && v.hidden(3));
+        // A plain click on one picked slide, without dragging, leaves only it.
+        click(&mut b, center(3), Mods::default());
+        assert_eq!(b.app.slides().unwrap().picked(), vec![3]);
+        // Saved both ways, the hidden ones stay hidden.
+        let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+        let mut e = presentation::edit::Editor::new(bytes.clone()).unwrap();
+        assert_eq!((0..7).map(|i| e.hidden(i)).collect::<Vec<_>>(), [true, true, true, true, false, false, false]);
+        let odp = odf::slides::from_pptx(&bytes).unwrap();
+        let mut e = presentation::edit::Editor::new(odf::slides::to_pptx(&odp.bytes).unwrap().bytes).unwrap();
+        assert_eq!((0..7).map(|i| e.hidden(i)).collect::<Vec<_>>(), [true, true, true, true, false, false, false]);
+        // Deleted together; one undo brings them back.
+        b.app.make(Action::Impress(Op::Mode(1)));
+        click(&mut b, center(0), Mods::default());
+        click(&mut b, center(2), ctrl);
+        b.app.make(Action::Impress(Op::DeleteSlide));
+        assert_eq!(b.app.slides().unwrap().num(), 5);
     }
 }
