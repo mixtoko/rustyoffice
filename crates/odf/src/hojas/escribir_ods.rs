@@ -790,6 +790,12 @@ impl Xlsx {
         if rels.values().any(|r| r.tipo == "threadedComment") {
             self.aviso("Los hilos de comentarios se guardan como notas simples.");
         }
+        if rels.values().any(|r| r.tipo == "pivotTable") {
+            self.aviso("Las tablas dinámicas se guardan como datos normales.");
+        }
+        if rels.values().any(|r| r.tipo == "table") {
+            self.aviso("Las tablas de Excel se guardan como rangos normales.");
+        }
         // Validaciones (también las de `extLst`, que Excel usa para listas de otra hoja).
         let mut vals: Vec<(Nodo, String, Option<String>, Option<String>)> = vec![];
         for v in w.hijo("dataValidations").iter().flat_map(|x| x.todos("dataValidation")) {

@@ -557,3 +557,27 @@ fn comparar_con_libreoffice() {
     let _ = std::fs::remove_dir_all(&dir);
     assert_eq!(total, 0);
 }
+
+#[test]
+fn imagenes_de_ida_y_vuelta() {
+    // PNG de 1×1.
+    let png: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
+        0xCF, 0xC0, 0xF0, 0x1F, 0, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let cuerpo = r#"<table:table table:name="H"><table:shapes><draw:frame draw:name="Logo" svg:width="2cm" svg:height="1cm" svg:x="1cm" svg:y="0.5cm"><draw:image xlink:href="Pictures/logo.png"/></draw:frame></table:shapes><table:table-row><table:table-cell office:value-type="float" office:value="1"/><table:table-cell><draw:frame table:end-cell-address="H.D6" table:end-x="0cm" table:end-y="0cm" svg:width="3cm" svg:height="2cm" svg:x="0cm" svg:y="0cm"><draw:image xlink:href="Pictures/logo.png"/></draw:frame></table:table-cell></table:table-row></table:table>"#;
+    let mut q = Paquete::de_bytes(ods("", cuerpo, "", "")).unwrap();
+    q.poner("Pictures/logo.png", png.to_vec());
+    let o = q.escribir().unwrap();
+    let x = a_xlsx(&o).unwrap();
+    assert!(x.avisos.is_empty(), "{:?}", x.avisos);
+    let l = libro(&x.bytes);
+    let imagenes = |l: &Libro| l.hojas[0].objetos.iter().filter(|o| matches!(&o.contenido, hoja::Contenido::Imagen(b) if b.as_slice() == png)).count();
+    assert_eq!(imagenes(&l), 2);
+    assert!(l.hojas[0].objetos.iter().any(|o| matches!(o.ancla, hoja::Ancla::Dos(a, b) if a.col == 1 && b.col == 3 && b.fila == 5)));
+    // Y de vuelta a ODS siguen ahí.
+    let o2 = de_xlsx(&x.bytes).unwrap();
+    assert!(o2.avisos.is_empty(), "{:?}", o2.avisos);
+    let l2 = libro(&a_xlsx(&o2.bytes).unwrap().bytes);
+    assert_eq!(imagenes(&l2), 2);
+}
