@@ -33,5 +33,16 @@ Arranque < 0,2 s hasta ver un archivo pequeño, PSS < 80 MB, 0 % de CPU en repos
 8. Ábaco: formato de celdas, formato condicional, validación, editar gráficos, comentarios, enlaces, pegado especial.
 9. Folio: control de cambios, comentarios, notas, índice, enlaces, encabezados con formato, recuento de palabras, pegar con formato.
 
-## Después
-Formatos antiguos; ecuaciones en Folio; tablas dinámicas; recuperación automática y plantillas; corrector en Ábaco y Proyector; dibujo (Trazo) y PDF; combinar correspondencia.
+10. Formatos antiguos doc, xls y ppt (crate `binario`, solo lectura).
+
+## Segunda tanda, en paralelo con la primera [U]
+11. Ecuaciones en Folio (crate `ecuaciones`): ver OMML, editor con la sintaxis de LibreOffice Math, MathML para ODT.
+12. Ábaco, datos: tablas dinámicas, agrupar y esquema, subtotales, importar CSV con opciones, buscar objetivo.
+13. Folio, maquetación: panel de estilos, navegador, imágenes y formas flotantes editables, cuadros de texto, propiedades de tabla.
+14. Común: recuperación automática, plantillas y preferencias.
+15. Impresión propia (CUPS) y opciones de PDF (intervalo, marcadores, enlaces, imágenes).
+16. Rendimiento: banco de medidas con línea base y optimización de `dibujo`, `ooxml` y `pdf`.
+17. Combinar correspondencia en Folio.
+
+## Tercera tanda (cuando se fusione lo que necesitan)
+Trazo (dibujo y ODG, sobre el motor de Proyector), consola del presentador, corrector en Ábaco y Proyector.
