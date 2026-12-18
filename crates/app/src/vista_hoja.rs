@@ -55,6 +55,8 @@ pub struct VistaHoja {
     pub fantasma: Option<Caja>,
     /// Dependency graph built in the background once read, for the editor.
     pub grafo: Option<hoja::recalculo::GrafoEnCurso>,
+    /// Read entirely: start that graph at the first frame (not when only exporting a PDF).
+    pub preparar_grafo: bool,
 }
 /// Lado del tirador de tamaño de un objeto.
 const TIRADOR: f32 = 9.;
@@ -113,7 +115,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None, grafo: None };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None, grafo: None, preparar_grafo: false };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -385,6 +387,9 @@ impl VistaHoja {
     }
 
     pub fn pintar(&mut self, l: &mut Lienzo, p: &mut Pintor, f: &mut Fuentes, area: Caja, e: f32, t: &Tema) {
+        if std::mem::take(&mut self.preparar_grafo) {
+            self.grafo = hoja::recalculo::preparar(&self.libro);
+        }
         self.area = area;
         self.e = e;
         self.incompleto = false;

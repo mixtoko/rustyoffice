@@ -127,6 +127,15 @@ macro_rules! incluida {
 
 type ClaveCara = (String, bool, bool);
 
+/// Characters of numbers, dates and times. Shaped once each per face: a sheet has thousands
+/// of different numbers, and shaping every one was a good part of exporting it.
+const RAPIDOS: &[u8; 20] = b"0123456789.,-+%:/() ";
+/// Those glyphs alone, and the advance of each one before each other (kerning).
+struct Rapida {
+    solos: [Glifo; RAPIDOS.len()],
+    antes: [[f32; RAPIDOS.len()]; RAPIDOS.len()],
+}
+
 /// Built by `herramientas/simbolos.py`.
 const SIMBOLOS: &[u8] = incluida!("Simbolos.ttf");
 
@@ -150,6 +159,8 @@ pub struct Fuentes {
     simbolos: [Option<Arc<Cara>>; 2],
     cx: ShapeContext,
     formas: HashMap<u64, HashMap<Box<str>, Arc<Forma>>>,
+    /// Per face: the glyph of each character of `RAPIDOS`, if they never affect each other.
+    rapidas: HashMap<u64, Option<Box<Rapida>>>,
     num_formas: usize,
     /// Fuentes pedidas que no están, con la que se usa en su lugar.
     pub sustituidas: BTreeSet<(String, String)>,
@@ -163,6 +174,7 @@ impl Default for Fuentes {
             simbolos: [None, None],
             cx: ShapeContext::with_max_entries(16),
             formas: HashMap::new(),
+            rapidas: HashMap::new(),
             num_formas: 0,
             sustituidas: BTreeSet::new(),
         }
@@ -352,7 +364,62 @@ impl Fuentes {
         f
     }
 
+    /// One run of `texto` in `cara`, as `formar_nuevo` shapes it, without fallbacks.
+    fn tramo(&mut self, cara: &Cara, texto: &str) -> Vec<swash::shape::cluster::Glyph> {
+        let mut sh = self.cx.builder(cara.fuente()).script(Script::Latin).direction(Direction::LeftToRight).size(1.).variations(cara.variaciones()).build();
+        sh.add_str(texto);
+        let mut v = vec![];
+        sh.shape_with(|g| v.extend_from_slice(g.glyphs));
+        v
+    }
+    /// The glyphs of `RAPIDOS` in `cara`, if next to any other each one only changes its
+    /// advance (kerning; no ligatures or alternates); checked once per face.
+    fn rapida(&mut self, cara: &Cara) -> Option<&Rapida> {
+        if !self.rapidas.contains_key(&cara.clave) {
+            let mut solos = [Glifo { id: 0, x: 0., y: 0., avance: 0., byte: 0, cara: 0 }; RAPIDOS.len()];
+            let mut vale = true;
+            for (i, c) in RAPIDOS.iter().enumerate() {
+                let c = *c as char;
+                match self.tramo(cara, c.encode_utf8(&mut [0; 4]))[..] {
+                    [q] if c == ' ' || cara.tiene(c) => solos[i] = Glifo { id: q.id, x: q.x, y: q.y, avance: q.advance, byte: 0, cara: 0 },
+                    _ => vale = false,
+                }
+            }
+            let mut antes = [[0f32; RAPIDOS.len()]; RAPIDOS.len()];
+            'pares: for a in 0..RAPIDOS.len() {
+                for b in 0..RAPIDOS.len() {
+                    if !vale {
+                        break 'pares;
+                    }
+                    let par = [RAPIDOS[a], RAPIDOS[b]];
+                    let v = self.tramo(cara, std::str::from_utf8(&par).unwrap_or_default());
+                    let igual = |q: &swash::shape::cluster::Glyph, g: &Glifo, avance: bool| {
+                        q.id == g.id && q.x.to_bits() == g.x.to_bits() && q.y.to_bits() == g.y.to_bits() && (!avance || q.advance.to_bits() == g.avance.to_bits())
+                    };
+                    vale = v.len() == 2 && igual(&v[0], &solos[a], false) && igual(&v[1], &solos[b], true);
+                    antes[a][b] = v.first().map_or(0., |q| q.advance);
+                }
+            }
+            self.rapidas.insert(cara.clave, vale.then(|| Box::new(Rapida { solos, antes })));
+        }
+        self.rapidas.get(&cara.clave)?.as_deref()
+    }
+
     fn formar_nuevo(&mut self, cara: &Arc<Cara>, texto: &str) -> Forma {
+        if !texto.is_empty() && texto.len() <= 64 && texto.bytes().all(|b| RAPIDOS.contains(&b)) {
+            if let Some(t) = self.rapida(cara) {
+                let mut glifos = Vec::with_capacity(texto.len());
+                let mut x = 0.;
+                let k: Vec<usize> = texto.bytes().map(|b| RAPIDOS.iter().position(|r| *r == b).unwrap_or(0)).collect();
+                for (i, a) in k.iter().enumerate() {
+                    let g = t.solos[*a];
+                    let avance = k.get(i + 1).map_or(g.avance, |b| t.antes[*a][*b]);
+                    glifos.push(Glifo { x: g.x + x, byte: i as u32, avance, ..g });
+                    x += avance;
+                }
+                return Forma { texto: texto.into(), caras: vec![cara.clone()], glifos, ancho: x };
+            }
+        }
         let mut caras = vec![cara.clone()];
         // Tramos con la misma fuente y escritura.
         let mut tramos: Vec<(usize, usize, usize, Script)> = vec![];
@@ -463,6 +530,22 @@ mod pruebas {
             assert!(gl.avance > 0.3, "{ch}");
         }
         assert!(sin_reserva('▾') && sin_reserva('á') && !sin_reserva('日'));
+    }
+    #[test]
+    fn numeros_como_al_formar() {
+        let mut f = Fuentes::default();
+        for (n, b, i) in [("Carlito", false, false), ("Carlito", true, false), ("Caladea", false, true)] {
+            let c = f.buscar(n, b, i);
+            for t in ["12.345,67", "-0,5 %", "01/02/2024 10:30", "(3)", " 7 ", "9", "1.-2", "++3", "-.5", "0123456789.,-+%:/() "] {
+                let rapida = f.formar_nuevo(&c, t);
+                f.rapidas.insert(c.clave, None);
+                let lenta = f.formar_nuevo(&c, t);
+                f.rapidas.remove(&c.clave);
+                assert_eq!(format!("{:?}", rapida.glifos), format!("{:?}", lenta.glifos), "{n} {t}");
+                assert_eq!(rapida.ancho.to_bits(), lenta.ancho.to_bits(), "{n} {t}");
+            }
+            assert!(f.rapida(&c).is_some(), "{n}");
+        }
     }
     #[test]
     fn fuente_inexistente() {
