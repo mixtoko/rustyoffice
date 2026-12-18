@@ -1,6 +1,6 @@
-//! Como el `pintar` de `maquetacion`, pero traduciendo antes el .doc (o el .ppt). Para
-//! `herramientas/comparar_word.py`, que exige que el programa se llame `pintar`, enlázalo con
-//! ese nombre en otra carpeta: `ln -s $PWD/target/release/examples/pintar_binario DIR/pintar`.
+//! Like `pintar` in `maquetacion`, but translating the .doc (or the .ppt) first. For
+//! `herramientas/comparar_word.py`, which requires the program to be called `pintar`, link it under
+//! that name in another folder: `ln -s $PWD/target/release/examples/pintar_binario DIR/pintar`.
 use std::time::Instant;
 fn main() {
     let a: Vec<String> = std::env::args().collect();
@@ -36,7 +36,7 @@ fn main() {
     pintar(&a, &p);
 }
 
-/// Traduce un .ppt y pinta sus diapositivas.
+/// Translates a .ppt and paints its slides.
 fn presentacion(a: &[String], b: &[u8], t: Instant) {
     let c = match binario::ppt::a_pptx(b) {
         Ok(c) => c,

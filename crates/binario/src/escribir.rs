@@ -1,9 +1,9 @@
-//! Lo común al escribir el OOXML de salida: escapar XML y empaquetar el ZIP.
+//! Common parts of writing the output OOXML: escaping XML and packing the ZIP.
 use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 
-/// Añade `t` escapado para texto o atributos XML. Quita los caracteres de control que XML
-/// no admite (los binarios antiguos los usan como marcas).
+/// Appends `t` escaped for XML text or attributes. Removes the control characters that XML
+/// does not allow (the legacy binaries use them as marks).
 pub fn esc(o: &mut String, t: &str) {
     for c in t.chars() {
         match c {
@@ -18,7 +18,7 @@ pub fn esc(o: &mut String, t: &str) {
     }
 }
 
-/// Número con la forma más corta que vuelve al mismo valor, sin cientos de ceros.
+/// Number in the shortest form that round-trips to the same value, without hundreds of zeros.
 pub fn num(o: &mut String, v: f64) {
     if !v.is_finite() {
         o.push('0');
@@ -31,8 +31,8 @@ pub fn num(o: &mut String, v: f64) {
     }
 }
 
-/// ZIP en memoria. Se comprime poco: lo importante es abrir rápido, y al guardar la app
-/// vuelve a escribir lo que cambie.
+/// In-memory ZIP. Compression is light: what matters is opening fast, and on save the app
+/// rewrites whatever changed.
 pub struct Zip(zip::ZipWriter<Cursor<Vec<u8>>>);
 impl Zip {
     pub fn nuevo() -> Zip {
@@ -51,7 +51,7 @@ impl Zip {
     }
 }
 
-/// Letras de columna (0 → A).
+/// Column letters (0 → A).
 pub fn col(o: &mut String, mut c: u32) {
     let mut b = [0u8; 4];
     let mut i = 4;

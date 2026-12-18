@@ -1,4 +1,4 @@
-//! Escribe el libro leído de BIFF como un XLSX mínimo que entiende `hoja`.
+//! Writes the workbook read from BIFF as a minimal XLSX that `hoja` understands.
 use super::formula::error;
 use super::{Celda, Cadena, Formula, Hoja, Libro, Valor, Xf};
 use crate::escribir::{col, esc, num, Zip};
@@ -23,7 +23,7 @@ pub fn xlsx(l: &Libro) -> Resultado {
     if l.f1904 {
         libro.push_str("<workbookPr date1904=\"1\"/>");
     }
-    // Posición de cada hoja de BIFF en el XLSX (las de gráfico no pasan).
+    // Position of each BIFF sheet in the XLSX (chart sheets do not get through).
     let mut sitio: HashMap<usize, usize> = HashMap::new();
     for (k, &i) in hojas.iter().enumerate() {
         sitio.insert(i, k);
@@ -117,7 +117,7 @@ fn aviso(v: &mut Vec<String>, a: &str) {
     }
 }
 
-/// Excel no admite nombres de hoja vacíos ni con `[]:*?/\`.
+/// Excel does not allow empty sheet names or names containing `[]:*?/\`.
 fn nombre_hoja(n: &str, k: usize) -> String {
     let s: String = n.chars().filter(|c| !"[]:*?/\\".contains(*c)).take(31).collect();
     if s.trim().is_empty() {
@@ -183,7 +183,7 @@ fn estilos(l: &Libro) -> String {
         o.push_str("</font>");
     }
     o.push_str("</fonts>");
-    // Rellenos y bordes se comparten entre XF: se escriben una vez cada uno.
+    // Fills and borders are shared between XFs: each one is written once.
     let xf_defecto = [Xf { formato: 0, v: 2, bloqueada: true, ..Default::default() }];
     let xfs: &[Xf] = if l.xfs.is_empty() { &xf_defecto } else { &l.xfs };
     let mut rellenos: Vec<(u8, Option<u32>, Option<u32>)> = vec![(0, None, None), (17, None, None)];
@@ -419,7 +419,7 @@ fn valor(o: &mut String, l: &Libro, v: &Valor, s: &str, f: Option<&Formula>) {
     o.push_str("</c>");
 }
 
-/// XML de la hoja, sus relaciones y partes colgadas (comentarios).
+/// XML of the sheet, its relationships and attached parts (comments).
 fn hoja(l: &Libro, h: &Hoja, n: usize, activa: bool) -> (String, Option<String>, Vec<(String, String)>) {
     let nxf = l.xfs.len().max(1) as u16;
     let mut o = String::with_capacity(1024 + h.celdas.len() * 34);
@@ -482,7 +482,7 @@ fn hoja(l: &Libro, h: &Hoja, n: usize, activa: bool) -> (String, Option<String>,
         cs.sort_by_key(|c| c.de);
         let mut hasta = 0u32;
         for c in cs {
-            // Rangos solapados o al revés no valen en XLSX.
+            // Overlapping or reversed ranges are not valid in XLSX.
             let de = (c.de as u32).max(hasta);
             if c.a as u32 + 1 <= de {
                 continue;
@@ -658,7 +658,7 @@ fn escribir_celda(o: &mut String, buf: &mut String, l: &Libro, c: &Celda, nxf: u
     }
 }
 
-/// Comentarios y su dibujo VML (Excel no los enseña sin él).
+/// Comments and their VML drawing (Excel does not show them without it).
 fn notas(h: &Hoja, n: usize) -> (String, String) {
     let mut autores: Vec<&str> = vec![];
     for (_, _, a, _) in &h.notas {

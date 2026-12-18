@@ -1,5 +1,5 @@
-//! Escribe la presentación leída de un .ppt como PPTX: un patrón con su diseño por cada
-//! patrón antiguo, las diapositivas con formas explícitas (sin heredar de marcadores) y notas.
+//! Writes the presentation read from a .ppt as PPTX: one master with its layout for each
+//! legacy master, slides with explicit shapes (not inheriting from placeholders) and notes.
 use super::{rgb, Cf, Doc, Estilos, Forma, Pf, Relleno, Texto};
 use crate::doc::imagen::blip_;
 use crate::escribir::{esc, Zip};
@@ -18,7 +18,7 @@ type Rels = Vec<(&'static str, String)>;
 
 struct Escritor<'d, 'a> {
     d: &'d Doc<'a>,
-    /// Imagen del almacén ya escrita: su nombre en `media`, o `None` si no se puede ver.
+    /// Image from the store already written: its name in `media`, or `None` if it cannot be shown.
     medios: HashMap<u32, Option<String>>,
     z: Zip,
     avisos: Vec<String>,
@@ -127,7 +127,7 @@ fn tema(e: &[u32; 8]) -> String {
     format!("{CAB}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"PowerPoint 97\">{esquema}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{0}{0}{0}</a:fillStyleLst><a:lnStyleLst>{1}{1}{1}</a:lnStyleLst><a:effectStyleLst>{2}{2}{2}</a:effectStyleLst><a:bgFillStyleLst>{0}{0}{0}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>", liso, linea, efecto)
 }
 
-/// Propiedades de párrafo y carácter del patrón para un tipo de texto y nivel.
+/// Master paragraph and character properties for a text type and level.
 fn del_patron(e: &Estilos, tipo: u32, nivel: u16) -> (Pf, Cf) {
     let titulo = matches!(tipo, 0 | 6);
     let cuerpo = matches!(tipo, 1 | 5 | 7 | 8);
@@ -154,7 +154,7 @@ fn rellena(o: &mut String, c: Option<u32>) {
     }
 }
 
-/// Espaciado de PowerPoint: positivo, porcentaje; negativo, unidades maestras (8 por punto).
+/// PowerPoint spacing: positive, percentage; negative, master units (8 per point).
 fn espacio(o: &mut String, et: &str, v: Option<i16>) {
     match v {
         Some(v) if v > 0 => {
@@ -168,7 +168,7 @@ fn espacio(o: &mut String, et: &str, v: Option<i16>) {
 }
 
 impl Escritor<'_, '_> {
-    /// Nombre en `media` de una imagen del almacén (1 = la primera), escribiéndola la primera vez.
+    /// Name in `media` of an image from the store (1 = the first), writing it the first time.
     fn medio(&mut self, pib: u32) -> Option<String> {
         if let Some(m) = self.medios.get(&pib) {
             return m.clone();
@@ -283,12 +283,12 @@ impl Escritor<'_, '_> {
         let d = self.d;
         let fuente = |i: Option<u16>| i.and_then(|i| d.fuentes.get(i as usize)).filter(|f| !f.is_empty());
         let n = t.chars.len();
-        // Tramo de párrafo y de carácter de cada posición, avanzando a la vez.
+        // Paragraph and character span of each position, advancing both together.
         let (mut ip, mut fp) = (0usize, t.pf.first().map_or(u32::MAX, |p| p.0));
         let (mut ic, mut fc) = (0usize, t.cf.first().map_or(u32::MAX, |c| c.0));
         let mut i = 0;
         while i <= n {
-            // Un párrafo: de `i` a la siguiente marca (o al final).
+            // A paragraph: from `i` to the next mark (or to the end).
             let fin = t.chars[i..].iter().position(|&c| c == 13).map_or(n, |k| i + k);
             while i as u32 >= fp && ip + 1 < t.pf.len() {
                 ip += 1;
@@ -370,7 +370,7 @@ impl Escritor<'_, '_> {
                     rpr.push_str("\"/>");
                 }
                 rpr.push_str("</a:rPr>");
-                // Dentro del tramo: saltos de línea y campos van aparte.
+                // Inside the span: line breaks and fields go separately.
                 let mut s = String::new();
                 let suelta = |o: &mut String, s: &mut String| {
                     if !s.is_empty() {
@@ -413,7 +413,7 @@ impl Escritor<'_, '_> {
     }
 }
 
-/// Geometría DrawingML del tipo de forma de OfficeArt.
+/// DrawingML geometry for the OfficeArt shape type.
 fn geometria(t: u16) -> &'static str {
     match t {
         2 => "roundRect",

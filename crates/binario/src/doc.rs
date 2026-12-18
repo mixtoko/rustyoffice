@@ -1,8 +1,8 @@
-//! Word 97-2003 (.doc) a DOCX.
+//! Word 97-2003 (.doc) to DOCX.
 //!
-//! El texto sale de la tabla de piezas (CLX); las propiedades, de las páginas FKP de carácter y
-//! párrafo, de la hoja de estilos y de las listas. Todo se lee una vez y se escribe un DOCX
-//! mínimo que entienden `documento` y `maquetacion`.
+//! The text comes from the piece table (CLX); the properties, from the character and paragraph
+//! FKP pages, the stylesheet and the lists. Everything is read once and a minimal DOCX that
+//! `documento` and `maquetacion` understand is written.
 pub(crate) mod imagen;
 mod prop;
 mod salida;
@@ -12,10 +12,10 @@ use crate::lectura::{u16_, u32_, utf16};
 use crate::Resultado;
 use prop::{Car, Par, Sec};
 
-/// Caracteres como mucho en todo el documento (unos 300 MB de texto en UTF-16).
+/// Maximum characters in the whole document (about 300 MB of UTF-16 text).
 const MAX_TEXTO: usize = 150 << 20;
 
-/// Traduce un .doc a DOCX en memoria.
+/// Translates a .doc into DOCX in memory.
 pub fn a_docx(b: &[u8]) -> Resultado {
     if b.len() > crate::MAX_ARCHIVO {
         return Err("El archivo es demasiado grande para abrirlo con seguridad.".into());
@@ -34,15 +34,15 @@ pub fn a_docx(b: &[u8]) -> Resultado {
     salida::docx(&d)
 }
 
-/// ¿Está cifrado? Bit `fEncrypted` de la cabecera del FIB.
+/// Is it encrypted? `fEncrypted` bit of the FIB header.
 pub fn cifrado(w: &[u8]) -> bool {
     w.get(0x0B).is_some_and(|b| b & 1 != 0)
 }
 
 pub(crate) struct Fib {
     pub tabla1: bool,
-    /// Caracteres del texto principal, notas al pie, cabeceras, comentarios, notas al final y
-    /// cuadros de texto.
+    /// Characters of the main text, footnotes, headers, comments, endnotes and
+    /// text boxes.
     pub ccp: [u32; 6],
     fclcb: Vec<(u32, u32)>,
 }
@@ -57,7 +57,7 @@ impl Fib {
             return Err("Es un documento de Word 95 o anterior: Oficina solo abre los de Word 97 en adelante.".into());
         }
         let flags = u16_(w, 0x0A);
-        // FibRgLw97: después de csw (2), fibRgW (28) y cslw (2).
+        // FibRgLw97: after csw (2), fibRgW (28) and cslw (2).
         let lw = 0x22 + 2 * u16_(w, 0x20) as usize + 2;
         let l = |i: usize| u32_(w, lw + 4 * i);
         let ccp = [l(3), l(4), l(5), l(7), l(8), l(9)];
@@ -72,7 +72,7 @@ impl Fib {
 pub(crate) struct Pieza {
     pub cp: u32,
     pub fin: u32,
-    /// Posición en bytes del primer carácter dentro de WordDocument.
+    /// Byte position of the first character inside WordDocument.
     pub fc: u32,
     pub ancho: u32,
     pub prm: u16,
@@ -82,7 +82,7 @@ pub(crate) struct Pieza {
 pub(crate) struct Estilo {
     pub nombre: String,
     pub sti: u16,
-    /// 1 párrafo, 2 carácter, 3 tabla, 4 lista.
+    /// 1 paragraph, 2 character, 3 table, 4 list.
     pub tipo: u8,
     pub base: Option<u16>,
     pub siguiente: Option<u16>,
@@ -114,19 +114,19 @@ pub(crate) struct Doc<'a> {
     pub texto: Vec<u16>,
     pub piezas: Vec<Pieza>,
     prc: Vec<&'a [u8]>,
-    /// Tramos de carácter y de párrafo por posición (FC) en WordDocument, ordenados.
+    /// Character and paragraph spans by position (FC) in WordDocument, sorted.
     chpx: Vec<(u32, u32, &'a [u8])>,
     papx: Vec<(u32, u32, u16, &'a [u8])>,
     pub estilos: Vec<Option<Estilo>>,
     pub fuente_defecto: u16,
     pub fuentes: Vec<String>,
     pub listas: Vec<Lista>,
-    /// Listas en uso (LFO): identificador de su lista.
+    /// Lists in use (LFO): identifier of their list.
     pub lfo: Vec<i32>,
-    /// Secciones: primer carácter, último y propiedades.
+    /// Sections: first character, last one and properties.
     pub secciones: Vec<(u32, u32, Sec)>,
     pub historias: Vec<(u32, u32)>,
-    /// Notas: posición de la llamada en el texto y su texto, al pie y al final.
+    /// Notes: position of the reference in the text and its text, footnotes and endnotes.
     pub notas: [Vec<(u32, (u32, u32))>; 2],
     pub pares: bool,
     pub tab: u16,
@@ -138,12 +138,12 @@ fn trozo(t: &[u8], (fc, lcb): (u32, u32)) -> &[u8] {
     t.get(i..i.saturating_add(lcb as usize).min(t.len())).unwrap_or(&[])
 }
 
-/// Lista de posiciones de 4 bytes (PLC sin datos).
+/// List of 4-byte positions (PLC with no data).
 fn posiciones(b: &[u8]) -> Vec<u32> {
     (0..b.len() / 4).map(|k| u32_(b, 4 * k)).collect()
 }
 
-/// PLC: `n+1` posiciones de 4 bytes y `n` datos de `tam` bytes.
+/// PLC: `n+1` 4-byte positions and `n` data items of `tam` bytes.
 fn plc(b: &[u8], tam: usize) -> (Vec<u32>, Vec<&[u8]>) {
     if b.len() < 4 {
         return (vec![], vec![]);
@@ -187,7 +187,7 @@ impl<'a> Doc<'a> {
         d.estilos(trozo(t, d.fc(1)));
         d.fuentes(trozo(t, d.fc(15)));
         d.listas(t);
-        // Secciones.
+        // Sections.
         let (cps, seds) = plc(trozo(t, d.fc(6)), 12);
         for (k, s) in seds.iter().enumerate() {
             let mut sec = Sec::default();
@@ -202,12 +202,12 @@ impl<'a> Doc<'a> {
         if d.secciones.is_empty() {
             d.secciones.push((0, texto, Sec::default()));
         }
-        // Cabeceras y pies: historias seguidas tras el texto y las notas al pie.
-        // Posiciones del archivo: se suman sin desbordar (uno roto puede traer cualquier cosa).
+        // Headers and footers: stories one after another following the text and the footnotes.
+        // File positions: added without overflowing (a broken file can contain anything).
         let base = texto.saturating_add(d.fib.ccp[1]);
         d.historias = posiciones(trozo(t, d.fc(11)))
             .windows(2).map(|v| (base.saturating_add(v[0]), base.saturating_add(v[1]))).collect();
-        // Notas al pie y al final.
+        // Footnotes and endnotes.
         for (k, (r, x, base)) in [(2, 3, texto), (46, 47, d.fib.ccp[..4].iter().fold(0u32, |a, b| a.saturating_add(*b)))].into_iter().enumerate() {
             let (refs, _) = plc(trozo(t, d.fc(r)), 2);
             let txt = posiciones(trozo(t, d.fc(x)));
@@ -285,7 +285,7 @@ impl<'a> Doc<'a> {
         Ok(())
     }
 
-    /// Páginas FKP (512 bytes) de carácter (`par` falso) o de párrafo.
+    /// FKP pages (512 bytes) for characters (`par` false) or paragraphs.
     fn fkp(&mut self, plcf: &[u8], par: bool) {
         let (_, pns) = plc(plcf, 4);
         let w = self.w;
@@ -392,7 +392,7 @@ impl<'a> Doc<'a> {
             let Some(x) = s.get(2 + 28 * k..30 + 28 * k) else { break };
             ls.push((u32_(x, 0) as i32, x[26] & 1 != 0));
         }
-        // Los niveles van justo detrás de la tabla de listas, fuera de su tamaño.
+        // The levels come right after the list table, outside its size.
         let mut p = fc as usize + 2 + 28 * ls.len();
         for (id, simple) in ls {
             let mut l = Lista { id, niveles: vec![] };
@@ -418,14 +418,14 @@ impl<'a> Doc<'a> {
         }
     }
 
-    /// Posición en WordDocument del carácter `cp`.
+    /// Position in WordDocument of character `cp`.
     pub fn fc_de(&self, cp: u32) -> Option<(u32, &Pieza)> {
         let i = self.piezas.partition_point(|p| p.fin <= cp);
         let p = self.piezas.get(i).filter(|p| p.cp <= cp)?;
         Some((p.fc.saturating_add((cp - p.cp).saturating_mul(p.ancho)), p))
     }
 
-    /// Tramos de igual formato de carácter en `[a, b)`: inicio, fin y grpprl (y el de la pieza).
+    /// Spans with the same character formatting in `[a, b)`: start, end and grpprl (and the piece's one).
     pub fn tramos(&self, a: u32, b: u32) -> Vec<(u32, u32, &'a [u8], &'a [u8])> {
         let mut o = vec![];
         let mut cp = a;
@@ -437,7 +437,7 @@ impl<'a> Doc<'a> {
                 Some(x) => (x.2, x.1),
                 None => (&[][..], self.chpx.get(i).map_or(u32::MAX, |x| x.0)),
             };
-            // Fin del tramo: lo que acabe antes, la pieza o la propiedad.
+            // End of the span: whichever ends first, the piece or the property.
             let resto = (hasta.saturating_sub(fc)).div_ceil(p.ancho);
             let fin = b.min(p.fin).min(cp.saturating_add(resto.max(1)));
             o.push((cp, fin, g, prm));
@@ -446,7 +446,7 @@ impl<'a> Doc<'a> {
         o
     }
 
-    /// grpprl de una pieza (Prm1): índice en la lista de RgPrc.
+    /// grpprl of a piece (Prm1): index into the RgPrc list.
     fn prm(&self, prm: u16) -> &'a [u8] {
         if prm & 1 == 1 {
             self.prc.get((prm >> 1) as usize).copied().unwrap_or(&[])
@@ -455,7 +455,7 @@ impl<'a> Doc<'a> {
         }
     }
 
-    /// Propiedades del párrafo que termina en `cp` (su marca).
+    /// Properties of the paragraph that ends at `cp` (its mark).
     pub fn parrafo(&self, cp: u32) -> Par {
         let mut p = Par::default();
         if let Some((fc, pz)) = self.fc_de(cp) {
@@ -469,7 +469,7 @@ impl<'a> Doc<'a> {
         p
     }
 
-    /// Propiedades de carácter de un estilo, con las de sus antecesores.
+    /// Character properties of a style, including those of its ancestors.
     pub fn car_estilo(&self, i: u16) -> Car {
         let mut cadena = vec![];
         let mut k = Some(i);
@@ -505,7 +505,7 @@ impl<'a> Doc<'a> {
     }
 }
 
-/// Texto «comprimido» de Word: un byte por carácter, en Windows-1252.
+/// Word's "compressed" text: one byte per character, in Windows-1252.
 fn comprimido(c: u8) -> u16 {
     match c {
         0x80..=0x9F => crate::lectura::cp1252(&[c]).chars().next().map_or(c as u16, |c| c as u16),

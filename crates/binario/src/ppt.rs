@@ -1,6 +1,6 @@
-//! PowerPoint 97-2003 (.ppt) a PPTX: diapositivas con sus formas OfficeArt (posición,
-//! tamaño, relleno, línea), texto con estilo básico, imágenes del flujo `Pictures`, fondos,
-//! patrones y notas. Lo demás (animaciones, transiciones, objetos incrustados) va a avisos.
+//! PowerPoint 97-2003 (.ppt) to PPTX: slides with their OfficeArt shapes (position,
+//! size, fill, line), text with basic styling, images from the `Pictures` stream, backgrounds,
+//! masters and notes. Everything else (animations, transitions, embedded objects) goes to warnings.
 use crate::cfb::Cfb;
 use crate::lectura::{i32_, u16_, u32_};
 use crate::{Resultado, CIFRADO};
@@ -10,12 +10,12 @@ mod salida;
 
 const MAX_DIAPOSITIVAS: usize = 5000;
 const MAX_FORMAS: usize = 50_000;
-/// Profundidad de grupos dentro de grupos.
+/// Depth of groups inside groups.
 const MAX_NIVEL: usize = 16;
-/// EMU por unidad maestra (576 por pulgada).
+/// EMU per master unit (576 per inch).
 const EMU: f64 = 914_400.0 / 576.0;
 
-/// Traduce un .ppt a PPTX en memoria.
+/// Translates a .ppt into PPTX in memory.
 pub fn a_pptx(b: &[u8]) -> Resultado {
     let c = Cfb::abrir(b)?;
     let w = c.flujo("PowerPoint Document").ok_or("No es una presentación de PowerPoint.")?;
@@ -25,7 +25,7 @@ pub fn a_pptx(b: &[u8]) -> Resultado {
     salida::pptx(&d)
 }
 
-/// ¿Está cifrada? Lo dice el usuario actual o la última edición.
+/// Is it encrypted? The current user or the last edit says so.
 pub(crate) fn cifrado(c: &Cfb) -> bool {
     let Some(u) = c.flujo("Current User") else { return false };
     if u32_(&u, 12) == 0xF3D1C4DF {
@@ -36,7 +36,7 @@ pub(crate) fn cifrado(c: &Cfb) -> bool {
     matches!(registro(&w, p), Some((_, 0x0FF5, d)) if d.len() >= 32 && u32_(d, 28) != 0)
 }
 
-/// Registro en `p`: versión e instancia, tipo y datos (recortados a lo que hay).
+/// Record at `p`: version and instance, type and data (clipped to what is there).
 fn registro(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
     let cab = w.get(p..p.checked_add(8)?)?;
     let largo = u32_(cab, 4) as usize;
@@ -45,7 +45,7 @@ fn registro(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
     Some((u16_(cab, 0), u16_(cab, 2), &w[ini..fin]))
 }
 
-/// Registros seguidos de un contenedor: (instancia, tipo, datos).
+/// Consecutive records of a container: (instance, type, data).
 struct Hijos<'a> {
     b: &'a [u8],
     p: usize,
@@ -65,7 +65,7 @@ fn hijo(b: &[u8], tipo: u16) -> Option<&[u8]> {
     hijos(b).find(|h| h.1 == tipo).map(|h| h.2)
 }
 
-/// Propiedades de párrafo (TextPFException); `None` = sin decir.
+/// Paragraph properties (TextPFException); `None` = not specified.
 #[derive(Clone, Default, Debug)]
 pub(crate) struct Pf {
     pub vineta: Option<bool>,
@@ -84,7 +84,7 @@ pub(crate) struct Pf {
     pub sangria: Option<i16>,
 }
 
-/// Propiedades de carácter (TextCFException).
+/// Character properties (TextCFException).
 #[derive(Clone, Default, Debug)]
 pub(crate) struct Cf {
     pub negrita: Option<bool>,
@@ -92,7 +92,7 @@ pub(crate) struct Cf {
     pub subrayado: Option<bool>,
     pub fuente: Option<u16>,
     pub tam: Option<u16>,
-    /// Color con la forma de OfficeArtCOLORREF (bit 0x08 del byte alto: del esquema).
+    /// Colour in OfficeArtCOLORREF form (bit 0x08 of the high byte: from the scheme).
     pub color: Option<u32>,
     pub pos: Option<i16>,
 }
@@ -111,7 +111,7 @@ impl Cf {
     }
 }
 
-/// Color de ColorIndexStruct (r, g, b, índice) pasado a la forma de OfficeArtCOLORREF.
+/// ColorIndexStruct colour (r, g, b, index) converted to OfficeArtCOLORREF form.
 fn color_indice(v: u32) -> Option<u32> {
     match v >> 24 {
         0xFE => Some(v & 0xFF_FFFF),
@@ -228,7 +228,7 @@ impl Lector<'_> {
     }
 }
 
-/// Estilos del patrón por tipo de texto (0..9) y nivel (0..5).
+/// Master styles by text type (0..9) and level (0..5).
 pub(crate) type Estilos = Vec<[Option<(Pf, Cf)>; 5]>;
 
 fn estilos_vacios() -> Estilos {
@@ -256,14 +256,14 @@ fn leer_estilo(e: &mut Estilos, inst: u16, d: &[u8]) {
 pub(crate) struct Texto {
     pub tipo: u32,
     pub chars: Vec<u16>,
-    /// Tramos de párrafo: caracteres, nivel y propiedades.
+    /// Paragraph spans: characters, level and properties.
     pub pf: Vec<(u32, u16, Pf)>,
     pub cf: Vec<(u32, Cf)>,
-    /// Campos (número de diapositiva, fecha) por posición.
+    /// Fields (slide number, date) by position.
     pub campos: Vec<(u32, &'static str)>,
 }
 
-/// Texto de una secuencia de registros (cuadro de texto o lista de texto del esquema).
+/// Text of a sequence of records (text box or text list of the outline).
 fn textos<'a>(regs: impl Iterator<Item = (u16, u16, &'a [u8])>) -> Vec<Texto> {
     let mut v: Vec<Texto> = vec![];
     for (_, t, d) in regs {
@@ -334,7 +334,7 @@ pub(crate) struct Forma {
     pub voltea: (bool, bool),
     pub giro: i32,
     pub relleno: Relleno,
-    /// Color y grosor (EMU) de la línea.
+    /// Line colour and width (EMU).
     pub linea: Option<(u32, i64)>,
     pub imagen: Option<u32>,
     pub texto: Option<Texto>,
@@ -344,7 +344,7 @@ pub(crate) struct Forma {
     pub sin_ajuste: bool,
 }
 
-/// Propiedades OfficeArt que se usan, sin decir = `None`.
+/// OfficeArt properties in use; not specified = `None`.
 #[derive(Clone, Copy, Default)]
 struct Props {
     relleno_tipo: Option<u32>,
@@ -410,7 +410,7 @@ pub(crate) struct Doc<'a> {
     pub ancho: i64,
     pub alto: i64,
     pub fuentes: Vec<String>,
-    /// Imágenes del almacén: (posición en `Pictures`, imagen incrustada en el FBSE).
+    /// Images in the store: (position in `Pictures`, image embedded in the FBSE).
     pub blips: Vec<(u32, &'a [u8])>,
     pub fotos: &'a [u8],
     pub patrones: Vec<Patron>,
@@ -433,7 +433,7 @@ fn esquema(c: &[u8]) -> Option<[u32; 8]> {
     Some(e)
 }
 
-/// Color OfficeArtCOLORREF a RGB (0xRRGGBB) con el esquema de la diapositiva.
+/// OfficeArtCOLORREF colour to RGB (0xRRGGBB) using the slide's scheme.
 pub(crate) fn rgb(v: u32, e: &[u32; 8]) -> Option<u32> {
     let f = v >> 24;
     if f & 0x08 != 0 {
@@ -452,13 +452,13 @@ fn aviso(v: &mut Vec<String>, a: &str) {
 }
 
 fn leer<'a>(w: &'a [u8], usuario: Option<&[u8]>, fotos: &'a [u8]) -> Result<Doc<'a>, String> {
-    // Directorio de objetos: de la última edición hacia atrás; manda lo más nuevo.
+    // Object directory: from the last edit backwards; the newest wins.
     let mut edicion = usuario.map(|u| u32_(u, 16) as usize).filter(|&p| matches!(registro(w, p), Some((_, 0x0FF5, _))));
     if usuario.is_some_and(|u| u32_(u, 12) == 0xF3D1C4DF) {
         return Err(CIFRADO.into());
     }
     if edicion.is_none() {
-        // Sin usuario actual válido: la última edición que haya en el flujo.
+        // No valid current user: the last edit found in the stream.
         let mut p = 0;
         for _ in 0..1_000_000 {
             let Some((_, t, d)) = registro(w, p) else { break };
@@ -528,7 +528,7 @@ fn leer<'a>(w: &'a [u8], usuario: Option<&[u8]>, fotos: &'a [u8]) -> Result<Doc<
             }
         }
     }
-    // Listas de diapositivas, patrones y notas: (objeto, identificador, textos de esquema).
+    // Lists of slides, masters and notes: (object, identifier, outline texts).
     let mut listas: [Vec<(u32, u32, Vec<Texto>)>; 3] = Default::default();
     for (i, t, x) in hijos(docu) {
         if t != 0x0FF0 || i > 2 {
@@ -570,7 +570,7 @@ fn leer<'a>(w: &'a [u8], usuario: Option<&[u8]>, fotos: &'a [u8]) -> Result<Doc<
     if d.patrones.is_empty() {
         d.patrones.push(Patron { id: 0, estilos: base, esquema: ESQUEMA, formas: vec![], fondo: Relleno::Color(0xFFFFFF) });
     }
-    // Notas por el identificador de su diapositiva.
+    // Notes by the identifier of their slide.
     let mut notas: HashMap<u32, String> = HashMap::new();
     for (obj_id, _, txt) in &listas[2] {
         let Some((_, 0x03F0, c)) = obj(*obj_id) else { continue };
@@ -619,7 +619,7 @@ struct Contexto {
     formas: usize,
 }
 
-/// Transformación afín de coordenadas de grupo a EMU de la diapositiva.
+/// Affine transform from group coordinates to slide EMU.
 #[derive(Clone, Copy)]
 struct Tr {
     ox: f64,
@@ -629,8 +629,8 @@ struct Tr {
 }
 
 impl Contexto {
-    /// Formas y fondo del dibujo de una diapositiva, patrón o notas. `esquema_txt`: los textos
-    /// guardados aparte (OutlineTextRefAtom apunta a ellos).
+    /// Shapes and background of the drawing of a slide, master or notes. `esquema_txt`: the texts
+    /// stored separately (OutlineTextRefAtom points to them).
     fn dibujo(&mut self, c: &[u8], esquema_txt: &[Texto], avisar: bool) -> (Vec<Forma>, Option<Relleno>) {
         let mut v = vec![];
         let mut fondo = None;
@@ -639,7 +639,7 @@ impl Contexto {
             if t == 0xF003 {
                 self.grupo(x, Tr { ox: 0., sx: EMU, oy: 0., sy: EMU }, esquema_txt, 0, &mut v, avisar);
             } else if t == 0xF004 {
-                // La forma del fondo va suelta en el dibujo.
+                // The background shape sits loose in the drawing.
                 let mut f = Forma::default();
                 let mut p = self.defecto;
                 if self.forma(x, &mut p, &mut f, None, esquema_txt, avisar).1 {
@@ -665,7 +665,7 @@ impl Contexto {
             }
             match t {
                 0xF004 if primero => {
-                    // La primera forma describe el grupo: su rectángulo propio y dónde va.
+                    // The first shape describes the group: its own rectangle and where it goes.
                     primero = false;
                     let Some(r) = hijo(x, 0xF009) else { continue };
                     let gr = [i32_(r, 0) as f64, i32_(r, 4) as f64, i32_(r, 8) as f64, i32_(r, 12) as f64];
@@ -692,10 +692,10 @@ impl Contexto {
         }
     }
 
-    /// Lee una forma. Devuelve (¿se dibuja?, ¿es el fondo?).
+    /// Reads a shape. Returns (is it drawn?, is it the background?).
     fn forma(&mut self, x: &[u8], p: &mut Props, f: &mut Forma, tr: Option<Tr>, txt: &[Texto], avisar: bool) -> (bool, bool) {
         let mut banderas = 0;
-        // Lo que dice la propia forma, aparte de lo heredado del dibujo.
+        // What the shape itself says, apart from what it inherits from the drawing.
         let mut propias = Props::default();
         let mut anclaje = None;
         for (i, t, d) in hijos(x) {
@@ -747,7 +747,7 @@ impl Contexto {
         f.voltea = (banderas & 0x40 != 0, banderas & 0x80 != 0);
         if let Some(g) = p.giro {
             let grados = (g as f64 / 65536.).rem_euclid(360.);
-            // Entre 45 y 135 grados (y su opuesto) el ancla se guarda ya girada.
+            // Between 45 and 135 degrees (and the opposite) the anchor is stored already rotated.
             if (45. ..135.).contains(&grados) || (225. ..315.).contains(&grados) {
                 let (cx, cy) = (f.x + f.w / 2, f.y + f.h / 2);
                 std::mem::swap(&mut f.w, &mut f.h);
@@ -756,7 +756,7 @@ impl Contexto {
             }
             f.giro = (grados * 60000.) as i32;
         }
-        // Marcadores y cuadros de texto no se rellenan si no lo dicen; el resto, como OfficeArt.
+        // Placeholders and text boxes are not filled unless they say so; the rest, as in OfficeArt.
         let vacio = f.marcador.is_some() || f.tipo == 202 || f.tipo == 75;
         let relleno = propias.relleno.unwrap_or(!vacio && p.relleno.unwrap_or(true));
         let tipo_relleno = p.relleno_tipo.unwrap_or(0);
@@ -789,7 +789,7 @@ impl Contexto {
     }
 }
 
-/// Ancla de una forma: [izquierda, arriba, derecha, abajo] en las unidades de su grupo.
+/// Anchor of a shape: [left, top, right, bottom] in the units of its group.
 fn ancla(x: &[u8]) -> Option<[f64; 4]> {
     for (_, t, d) in hijos(x) {
         match (t, d.len()) {
@@ -817,7 +817,7 @@ mod pruebas {
 
     #[test]
     fn propiedades_de_texto() {
-        // Párrafo centrado de 5 caracteres y un tramo en negrita de 16 puntos.
+        // Centred paragraph of 5 characters and a bold 16-point span.
         let mut d = vec![];
         d.extend(5u32.to_le_bytes());
         d.extend(0u16.to_le_bytes());
@@ -833,7 +833,7 @@ mod pruebas {
         assert_eq!(t.pf[0].2.alin, Some(1));
         assert_eq!(t.cf[0].1.negrita, Some(true));
         assert_eq!(t.cf[0].1.tam, Some(16));
-        // Esquema: índice 3 del esquema; RGB directo.
+        // Scheme: index 3 of the scheme; direct RGB.
         let e = [0, 1, 2, 0x112233, 4, 5, 6, 7];
         assert_eq!(rgb(0x0800_0003, &e), Some(0x112233));
         assert_eq!(rgb(0x0033_2211, &e), Some(0x112233));

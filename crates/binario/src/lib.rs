@@ -1,8 +1,8 @@
-//! Formatos binarios antiguos de Office (Word 97-2003, Excel 97-2003 y PowerPoint 97-2003).
+//! Legacy binary Office formats (Word 97-2003, Excel 97-2003 and PowerPoint 97-2003).
 //!
-//! Igual que con ODF, los motores solo hablan OOXML: aquí se traduce en memoria un `.doc`,
-//! `.xls` o `.ppt` a su equivalente moderno. Solo se lee: al guardar, la app propone el
-//! formato moderno. Lo que no se traduce se anuncia en `avisos`.
+//! As with ODF, the engines only speak OOXML: here a `.doc`, `.xls` or `.ppt` is translated
+//! in memory into its modern equivalent. Reading only: on save, the app offers the
+//! modern format. Whatever is not translated is reported in `avisos`.
 pub mod cfb;
 pub mod doc;
 mod escribir;
@@ -17,20 +17,20 @@ pub enum Tipo {
     Texto,
     Hoja,
     Presentacion,
-    /// Con contraseña: un OOXML cifrado (que también va en un contenedor compuesto) o un
-    /// binario antiguo cifrado con RC4.
+    /// Password protected: an encrypted OOXML (which also comes in a compound file) or a
+    /// legacy binary encrypted with RC4.
     Cifrado,
 }
 
-/// Firma de un archivo compuesto de OLE (CFB).
+/// Signature of an OLE compound file (CFB).
 pub const FIRMA: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
 
-/// Archivos mayores no se abren: un .xls o .doc real rara vez pasa de unas decenas de MB.
+/// Larger files are not opened: a real .xls or .doc rarely exceeds a few tens of MB.
 pub const MAX_ARCHIVO: usize = 512 << 20;
 
 pub(crate) const CIFRADO: &str = "El archivo tiene contraseña: Oficina todavía no abre archivos cifrados.";
 
-/// Tipo de un archivo binario antiguo por su contenido, o `None` si no lo es.
+/// Kind of a legacy binary file, from its contents, or `None` if it is not one.
 pub fn tipo(b: &[u8]) -> Option<Tipo> {
     if !b.starts_with(&FIRMA) {
         return None;
@@ -63,7 +63,7 @@ mod pruebas {
         assert_eq!(tipo(&f), Some(Tipo::Cifrado));
         let f = cfb::pruebas::crear(&[("PowerPoint Document", b"x")]);
         assert_eq!(tipo(&f), Some(Tipo::Presentacion));
-        // BOF de BIFF8 y luego FILEPASS: cifrado.
+        // BIFF8 BOF and then FILEPASS: encrypted.
         let mut w = vec![0x09, 0x08, 4, 0, 0, 6, 5, 0];
         w.extend_from_slice(&[0x2F, 0, 2, 0, 1, 0]);
         let f = cfb::pruebas::crear(&[("Workbook", &w)]);

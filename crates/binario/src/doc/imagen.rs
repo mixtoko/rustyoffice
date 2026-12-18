@@ -1,15 +1,15 @@
-//! Imágenes en línea de Word 97: PICF y OfficeArt en el flujo `Data`.
+//! Inline images in Word 97: PICF and OfficeArt in the `Data` stream.
 use crate::lectura::{u16_, u32_};
 
 pub struct Imagen {
     pub bytes: Vec<u8>,
     pub ext: &'static str,
-    /// Tamaño en EMU.
+    /// Size in EMU.
     pub ancho: i64,
     pub alto: i64,
 }
 
-/// Imagen que empieza en `pos` del flujo Data. `Err` lleva el motivo si no se puede usar.
+/// Image starting at `pos` in the Data stream. `Err` carries the reason if it cannot be used.
 pub fn leer(data: &[u8], pos: u32) -> Result<Imagen, &'static str> {
     let p = pos as usize;
     let lcb = u32_(data, p) as usize;
@@ -30,7 +30,7 @@ pub fn leer(data: &[u8], pos: u32) -> Result<Imagen, &'static str> {
     if mm == 0x66 {
         i += 1 + *data.get(i).unwrap_or(&0) as usize;
     }
-    // Contenedor de la forma y luego los FBSE con la imagen dentro.
+    // Shape container and then the FBSE records with the image inside.
     let mut vistos = 0;
     while i + 8 <= fin && vistos < 64 {
         vistos += 1;
@@ -49,13 +49,13 @@ pub fn leer(data: &[u8], pos: u32) -> Result<Imagen, &'static str> {
     Err("una imagen no se encontró")
 }
 
-/// Datos de un registro OfficeArtBlip: PNG y JPEG tal cual, DIB con su cabecera de BMP.
+/// Data of an OfficeArtBlip record: PNG and JPEG as they are, DIB with its BMP header.
 pub fn blip_(b: &[u8]) -> Result<(Vec<u8>, &'static str), &'static str> {
     let inst = u16_(b, 0) >> 4;
     let tipo = u16_(b, 2);
     let largo = u32_(b, 4) as usize;
     let d = b.get(8..(8usize).saturating_add(largo).min(b.len())).unwrap_or(&[]);
-    // Uno o dos identificadores de 16 bytes, según la instancia sea par o impar.
+    // One or two 16-byte identifiers, depending on whether the instance is even or odd.
     let uids = |par: u16| if inst == par { 16 } else { 32 };
     let (salto, ext) = match tipo {
         0xF01D | 0xF02A => (uids(if tipo == 0xF01D { 0x46A } else { 0x6E2 }) + 1, "jpeg"),
@@ -72,7 +72,7 @@ pub fn blip_(b: &[u8]) -> Result<(Vec<u8>, &'static str), &'static str> {
     Ok((x.to_vec(), ext))
 }
 
-/// Un DIB no lleva la cabecera de archivo de BMP: se le pone.
+/// A DIB has no BMP file header: one is added.
 fn bmp(d: &[u8]) -> Vec<u8> {
     let cab = u32_(d, 0) as usize;
     let bits = u16_(d, 14);
