@@ -4,7 +4,7 @@ use crate::analizar::{caja, da_ref, Esq, Expr, Refe};
 use crate::entrada;
 use crate::{Hoja, Libro, Rango, Tipo, MAX_COLS, MAX_FILAS};
 use ooxml::formato::{fecha, serie};
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 
 /// Lo más largo que admite Excel en una celda.
@@ -16,6 +16,13 @@ pub const REF: u8 = 3;
 pub const NOMBRE: u8 = 4;
 pub const NUM: u8 = 5;
 pub const ND: u8 = 6;
+
+#[path = "evaluar_mas.rs"]
+mod mas;
+#[path = "evaluar_cache.rs"]
+mod cache;
+pub use cache::Cache;
+pub use mas::{CALC, SPILL};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Valor {
@@ -35,6 +42,12 @@ pub struct Ctx<'a> {
     pub base: (u32, u32),
     pub cuenta: Cuenta,
     pub(crate) pendientes: Option<&'a crate::recalculo::Mapas>,
+    /// Nombres de LET en vigor.
+    vars: RefCell<Vec<(String, mas::Ligado<'a>)>>,
+    /// Fórmula matricial: los rangos dentro de operaciones se calculan elemento a elemento.
+    pub(crate) matricial: bool,
+    /// Índices de las tablas en que se busca, durante un recálculo.
+    pub(crate) cache: Option<&'a Cache>,
 }
 /// Lo gastado en un cálculo.
 #[derive(Default)]
@@ -141,6 +154,7 @@ pub fn comparar(a: &Valor, b: &Valor) -> Option<Ordering> {
 }
 
 type R = Result<Valor, u8>;
+#[derive(Clone)]
 struct Mat {
     f: usize,
     c: usize,
@@ -236,7 +250,7 @@ fn encaja(t: &[char], patron: &[char]) -> bool {
 
 impl<'a> Ctx<'a> {
     pub fn nuevo(libro: &'a Libro, hoja: &'a Hoja, celda: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
-        Ctx { libro, hoja, celda, base, cuenta: Default::default(), pendientes: None }
+        Ctx { libro, hoja, celda, base, cuenta: Default::default(), pendientes: None, vars: Default::default(), matricial: false, cache: None }
     }
     fn ubicar(&self, r: &Esq) -> Option<(u32, u32)> {
         let m = |x: u32, fijo: bool, a: u32, b: u32, max: u32| {
@@ -269,6 +283,12 @@ impl<'a> Ctx<'a> {
         match e {
             Expr::R(r) => Some(self.refe(r)),
             Expr::Nombre(n) => {
+                if let Some(v) = self.variable(n) {
+                    return match v {
+                        mas::Ligado::Rango(h, r) => Some(Ok((h, r))),
+                        _ => None,
+                    };
+                }
                 let i = self.libro.hojas.iter().position(|h| h.nombre == self.hoja.nombre).unwrap_or(0);
                 if let Some((h, r)) = self.libro.ref_tabla(n, i, self.celda) {
                     return Some(Ok((if h == i { self.hoja } else { &self.libro.hojas[h] }, r)));
@@ -380,6 +400,10 @@ impl<'a> Ctx<'a> {
             match self.rango(e) {
                 None => match e {
                     Expr::Matriz(m) => v.extend(m.iter().flatten().map(|x| (x.clone(), false))),
+                    _ if self.da_matriz(e) => match self.matriz(e) {
+                        Ok(m) => v.extend(m.v.into_iter().map(|x| (x, false))),
+                        Err(x) => v.push((Error(x), true)),
+                    },
                     _ => v.push((self.eval(e), true)),
                 },
                 Some(Err(x)) => v.push((Error(x), true)),
@@ -443,8 +467,19 @@ impl<'a> Ctx<'a> {
     }
     /// Resultado, o nada si no es de fiar.
     pub fn calcular(&self, e: &Expr) -> Option<Valor> {
-        let v = self.eval(e);
+        let v = if self.matricial && self.da_matriz(e) { self.matriz(e).map_or_else(Error, |m| m.en(0, 0)) } else { self.eval(e) };
         (!self.cuenta.dudoso.get()).then_some(v)
+    }
+    /// Valores de una fórmula matricial de `filas`×`cols` celdas, fila a fila: una fila o
+    /// columna única se repite, como en Excel. Nada si no es de fiar o si el resultado
+    /// tiene otro tamaño (una matriz dinámica que crece o mengua).
+    pub fn calcular_matriz(&self, e: &Expr, filas: usize, cols: usize) -> Option<Vec<Valor>> {
+        let m = if self.da_matriz(e) { self.matriz(e) } else { Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }) };
+        let m = m.unwrap_or_else(|x| Mat { f: 1, c: 1, v: vec![Error(x)] });
+        if self.cuenta.dudoso.get() || (m.f != filas && m.f != 1) || (m.c != cols && m.c != 1) {
+            return None;
+        }
+        Some((0..filas).flat_map(|f| (0..cols).map(move |c| (f, c))).map(|(f, c)| m.en(f, c)).collect())
     }
     pub fn eval(&self, e: &Expr) -> Valor {
         match e {
@@ -454,6 +489,14 @@ impl<'a> Ctx<'a> {
             Expr::Bin(o, a, b) => self.binaria(o, &self.eval(a), &self.eval(b)),
             Expr::Matriz(m) => m[0][0].clone(),
             Expr::F(n, a) if !da_ref(e) => self.prof(|| self.funcion(n, a)).unwrap_or(Error(VALOR)),
+            Expr::F(n, a) if n == "INDEX" && !a.is_empty() && !self.es_referencia(&a[0]) => match self.prof(|| self.indice_matriz(a)) {
+                Some(Ok(m)) if m.v.len() == 1 => m.v[0].clone(),
+                Some(Err(x)) => Error(x),
+                _ => {
+                    self.dudar();
+                    Error(SPILL)
+                }
+            },
             _ => match self.rango(e) {
                 Some(Ok((h, r))) if r.f0 == r.f1 && r.c0 == r.c1 => valor_celda(self.libro, h, r.f0, r.c0),
                 Some(Ok(_)) => {
@@ -471,6 +514,15 @@ impl<'a> Ctx<'a> {
             self.dudar();
             return Error(VALOR);
         };
+        match self.variable(n) {
+            Some(mas::Ligado::Valor(v)) => return v,
+            Some(mas::Ligado::Mat(m)) if m.v.len() == 1 => return m.v[0].clone(),
+            Some(_) => {
+                self.dudar();
+                return Error(VALOR);
+            }
+            None => {}
+        }
         let i = self.libro.hojas.iter().position(|h| h.nombre == self.hoja.nombre).unwrap_or(0);
         if n.contains('[') {
             self.dudar();
@@ -536,6 +588,13 @@ impl<'a> Ctx<'a> {
     /// Valor de una expresión con rangos, elemento a elemento.
     fn matriz(&self, e: &Expr) -> Result<Mat, u8> {
         const MAX: u64 = 2_000_000;
+        if let Expr::Nombre(n) = e {
+            match self.variable(n) {
+                Some(mas::Ligado::Mat(m)) => return Ok(m),
+                Some(mas::Ligado::Valor(v)) => return Ok(Mat { f: 1, c: 1, v: vec![v] }),
+                _ => {}
+            }
+        }
         if let Some(r) = self.rango(e) {
             let (h, mut r) = r?;
             // Columnas enteras: basta hasta donde hay datos en algún sitio.
@@ -573,6 +632,8 @@ impl<'a> Ctx<'a> {
             Expr::Neg(a) => aplicar(&[self.matriz(a)?], &|v| num(&v[0], -1.)),
             Expr::Pct(a) => aplicar(&[self.matriz(a)?], &|v| num(&v[0], 0.01)),
             Expr::Bin(o, a, b) => aplicar(&[self.matriz(a)?, self.matriz(b)?], &|v| self.binaria(o, &v[0], &v[1])),
+            Expr::F(n, a) if mas::matricial(n) || n == "LET" => self.mas_matriz(n, a),
+            Expr::F(n, a) if n == "INDEX" && !a.is_empty() && !self.es_referencia(&a[0]) => self.indice_matriz(a),
             Expr::F(n, a) if crate::analizar::firma(n).is_some_and(|f| f.2 == 'e') && !a.is_empty() && !matches!(n.as_str(), "IF" | "IFS" | "SWITCH" | "CHOOSE") => {
                 let m = a.iter().map(|e| self.matriz(e)).collect::<Result<Vec<_>, _>>()?;
                 aplicar(&m, &|v| self.escalar(n, v))
@@ -669,6 +730,9 @@ impl<'a> Ctx<'a> {
             if let [r, c] = pares {
                 let (h, g) = self.rango(r).ok_or(VALOR)??;
                 let c = self.criterio(&self.eval(c))?;
+                if let Some(x) = self.condicional_rapido("COUNT", None, r, &c) {
+                    return x;
+                }
                 let (mut si, mut vistas) = (0u64, 0u64);
                 for (_, x) in h.en_rango(g) {
                     if !self.gastar(1) {
@@ -681,6 +745,11 @@ impl<'a> Ctx<'a> {
                 return Ok(Num((si + if c.cumple(&Vacio) { total - vistas } else { 0 }) as f64));
             }
             return Ok(Num(self.cumplen(pares)?.len() as f64));
+        }
+        if let [r, c] = pares {
+            if let Some(x) = self.condicional_rapido(n, que, r, &self.criterio(&self.eval(c))?) {
+                return x;
+            }
         }
         let (h, g) = self.rango(que.unwrap_or(&pares[0])).ok_or(VALOR)??;
         let mut v = vec![];
@@ -815,13 +884,13 @@ impl<'a> Ctx<'a> {
                     return Err(REF);
                 }
                 let cab = if v { Rango { c1: g.c0, ..g } } else { Rango { f1: g.f0, ..g } };
-                let i = self.situar(&x, &self.lista(h, cab)?, aprox as i32, true)? as u32;
+                let i = self.situar_en(&x, &*self.lista_guardada(h, cab)?, aprox as i32, true, false)? as u32;
                 let k = k as u32 - 1;
                 Ok(if v { celda(h, g.f0 + i, g.c0 + k) } else { celda(h, g.f0 + k, g.c0 + i) })
             }
             "MATCH" => {
                 let m = self.numero(&opc(2, Num(1.)))?;
-                Ok(Num(self.situar(&x, &self.lista(h, g)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true)? as f64 + 1.))
+                Ok(Num(self.situar_en(&x, &*self.lista_guardada(h, g)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true, false)? as f64 + 1.))
             }
             "LOOKUP" => {
                 // Con una tabla, se busca en el lado largo y se devuelve el último.
@@ -833,7 +902,7 @@ impl<'a> Ctx<'a> {
                 } else {
                     (Rango { c1: g.c0, ..g }, (h, Rango { c0: g.c1, ..g }))
                 };
-                let i = self.situar(&x, &self.lista(h, busca)?, 1, false)? as u32;
+                let i = self.situar_en(&x, &*self.lista_guardada(h, busca)?, 1, false, false)? as u32;
                 let r = da.1;
                 let (f, c) = if r.c0 == r.c1 { (r.f0 + i, r.c0) } else { (r.f0, r.c0 + i) };
                 Ok(celda(da.0, f, c))
@@ -842,14 +911,14 @@ impl<'a> Ctx<'a> {
                 let es_x = n == "XLOOKUP";
                 let modo = self.numero(&opc(if es_x { 4 } else { 2 }, Num(0.)))? as i32;
                 let orden = self.numero(&opc(if es_x { 5 } else { 3 }, Num(1.)))? as i32;
-                let mut v = self.lista(h, g)?;
-                if orden < 0 {
-                    v.reverse();
-                }
+                let l = self.lista_guardada(h, g)?;
                 let hallado = match modo {
-                    0 => self.situar(&x, &v, 0, false),
-                    2 => self.situar(&x, &v, 0, true),
+                    0 | 2 => self.situar_en(&x, &l, 0, modo == 2, orden < 0),
                     m => {
+                        let mut v = l.v.clone();
+                        if orden < 0 {
+                            v.reverse();
+                        }
                         // No hace falta que esté ordenado: se elige el más cercano.
                         let lado = if m < 0 { Ordering::Less } else { Ordering::Greater };
                         let mut mejor: Option<usize> = None;
@@ -866,11 +935,11 @@ impl<'a> Ctx<'a> {
                                 mejor = Some(i);
                             }
                         }
-                        mejor.ok_or(ND)
+                        mejor.ok_or(ND).map(|i| if orden < 0 { v.len() - 1 - i } else { i })
                     }
                 };
                 let i = match hallado {
-                    Ok(i) => if orden < 0 { v.len() - 1 - i } else { i },
+                    Ok(i) => i,
                     Err(ND) if es_x && a.len() > 3 && !matches!(a[3], Expr::V(Vacio)) => return Ok(self.eval(&a[3])),
                     Err(e) => return Err(e),
                 } as u32;
@@ -908,8 +977,12 @@ impl<'a> Ctx<'a> {
             x => Ok(x.verdad()),
         };
         let lleno = |x: Valor| if x == Vacio { Num(0.) } else { x };
-        let tam = |r: Option<Result<(&Hoja, Rango), u8>>, filas: bool| {
-            let (_, r) = r.ok_or(VALOR)??;
+        let tam = |e: &Expr, filas: bool| {
+            let Some(r) = self.rango(e) else {
+                let m = self.matriz(e)?;
+                return Ok::<_, u8>(Num(if filas { m.f } else { m.c } as f64));
+            };
+            let (_, r) = r?;
             Ok::<_, u8>(Num(if filas { r.f1 - r.f0 } else { r.c1 - r.c0 } as f64 + 1.))
         };
         let r = (|| -> R {
@@ -988,8 +1061,8 @@ impl<'a> Ctx<'a> {
                     };
                     Num(if n == "ROW" { p.0 } else { p.1 } as f64 + 1.)
                 }
-                "ROWS" => tam(self.rango(&a[0]), true)?,
-                "COLUMNS" => tam(self.rango(&a[0]), false)?,
+                "ROWS" => tam(&a[0], true)?,
+                "COLUMNS" => tam(&a[0], false)?,
                 "ISFORMULA" => {
                     let (h, r) = self.rango(&a[0]).ok_or(VALOR)??;
                     Log(h.celda(r.f0, r.c0).is_some_and(|c| c.formula))
@@ -1199,7 +1272,7 @@ impl<'a> Ctx<'a> {
                     let f = |r: f64| v.iter().enumerate().map(|(i, x)| x / (1. + r).powi(i as i32)).sum::<f64>();
                     Num(raiz(&f, if a.len() > 1 { num(1)? } else { 0.1 })?)
                 }
-                _ => return Err(u8::MAX),
+                _ => return self.mas_especial(n, a),
             })
         })();
         (r != Err(u8::MAX)).then_some(r)
@@ -1595,9 +1668,15 @@ impl<'a> Ctx<'a> {
                     "M" => meses as f64,
                     "Y" => meses.div_euclid(12) as f64,
                     "YM" => meses.rem_euclid(12) as f64,
-                    "MD" | "YD" => {
-                        self.dudar();
-                        0.
+                    // Como LibreOffice: el día que no existe pasa al mes siguiente.
+                    "MD" if q.2 >= p.2 => (q.2 - p.2) as f64,
+                    "MD" => {
+                        let (y, m) = if q.1 == 1 { (q.0 - 1, 12) } else { (q.0, q.1 - 1) };
+                        b as f64 - (serie(y, m, 1, f1904).ok_or(NUM)? + p.2 as f64 - 1.)
+                    }
+                    "YD" => {
+                        let y = if (q.1, q.2) >= (p.1, p.2) { q.0 } else { q.0 - 1 };
+                        b as f64 - (serie(y, p.1, 1, f1904).ok_or(NUM)? + p.2 as f64 - 1.)
                     }
                     _ => return Err(NUM),
                 }))
@@ -1682,10 +1761,7 @@ impl<'a> Ctx<'a> {
                 // futuro(r, np, c, pv) da el saldo con signo contrario.
                 o(raiz(&|r| futuro(r, np, c, pv, t) - fv, opc(5, 0.1)?)?)
             }
-            _ => {
-                self.dudar();
-                Err(NOMBRE)
-            }
+            _ => self.mas_escalar(n, v),
         }
     }
 }
