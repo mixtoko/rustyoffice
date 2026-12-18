@@ -1244,47 +1244,6 @@ impl SheetView {
         s.cur = (MAX_ROWS - 1, MAX_COLS - 1);
     }
 
-    /// Tab-separated text, as Excel copies it.
-    pub fn copy(&self) -> String {
-        const MAX: usize = 64 << 20;
-        let (Some(h), Some((r, _))) = (self.sheet(), self.selection()) else { return String::new() };
-        let single = r.f0 == r.f1 && r.c0 == r.c1 || self.sheet().and_then(|h| h.merged_at(r.f0, r.c0)) == Some(r);
-        if single {
-            return self.workbook.visible(&h, r.f0, r.c0);
-        }
-        let (f1, c1) = (r.f1.min(h.used.0.saturating_sub(1)), r.c1.min(h.used.1.saturating_sub(1)));
-        let mut s = String::new();
-        for f in r.f0..=f1.max(r.f0) {
-            if f > f1 || s.len() > MAX {
-                break;
-            }
-            // Rows hidden by a filter are not copied.
-            if h.filter.is_some() && h.height.size(f) == 0. {
-                continue;
-            }
-            let mut c = r.c0;
-            for x in h.row(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
-                while c < x.col as u32 {
-                    s.push('\t');
-                    c += 1;
-                }
-                let t = self.workbook.text(&h, x).formatted.text.replace('\u{2007}', " ");
-                if t.contains(['\t', '\n', '"']) {
-                    s.push('"');
-                    s += &t.replace('"', "\"\"");
-                    s.push('"');
-                } else {
-                    s += &t;
-                }
-            }
-            while c < c1 {
-                s.push('\t');
-                c += 1;
-            }
-            s.push('\n');
-        }
-        s
-    }
     /// Sum, average and count of the selection.
     pub fn summary(&self) -> Option<String> {
         let (h, (r, _)) = (self.sheet()?, self.selection()?);

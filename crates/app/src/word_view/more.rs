@@ -178,10 +178,10 @@ impl WordView {
         self.set_sel(s);
     }
 
-    /// The selection as HTML, to copy it with formatting.
-    pub fn selection_html(&self) -> Option<String> {
+    /// The selection as blocks, to give it as HTML when another program asks for it.
+    pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
-        Some(self.editor()?.html_of(s))
+        Some(self.editor()?.excerpt(s))
     }
     /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
     pub fn export(&self, ext: &str, title: &str) -> Option<Result<Vec<u8>, String>> {

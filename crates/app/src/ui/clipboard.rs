@@ -10,7 +10,7 @@ impl App {
         }
     }
     /// Nothing over the document that a click or a paste would go to instead.
-    fn nothing_over(&mut self) -> bool {
+    pub(super) fn nothing_over(&mut self) -> bool {
         self.show.is_none()
             && self.menu.is_none()
             && self.prompt.is_none()

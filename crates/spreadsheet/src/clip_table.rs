@@ -120,9 +120,9 @@ impl Table {
     /// What is shown in range `r` of sheet `h`, as `copy` puts it on the clipboard.
     pub fn copy(l: &Workbook, h: &Sheet, r: Range) -> Table {
         let mut t = Table::default();
-        let mut ids: HashMap<(u16, Option<u32>), u16> = HashMap::new();
+        let mut ids: HashMap<(u16, Option<u32>, bool), u16> = HashMap::new();
         let mut look_of = |style: u16, color: Option<u32>, number: bool, t: &mut Table| -> u16 {
-            *ids.entry((style, color)).or_insert_with(|| {
+            *ids.entry((style, color, number)).or_insert_with(|| {
                 let e = l.styles.style(style);
                 let f = l.styles.font(e);
                 let base = crate::styles::Font::default();
@@ -703,7 +703,12 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                     apply_css(&mut look, s);
                 }
                 let span = |k: &str| attr(&a, k).and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(1);
-                cell = Some(Building { text: String::new(), look, number: exact_number(&a, ""), span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new() });
+                let number = exact_number(&a, "");
+                // Right is where numbers go anyway: not kept as a choice of the cell.
+                if number.is_some() && look.align == Some(HAlign::Right) {
+                    look.align = None;
+                }
+                cell = Some(Building { text: String::new(), look, number, span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new() });
             }
             ("td" | "th", true) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {

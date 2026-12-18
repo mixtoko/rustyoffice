@@ -36,7 +36,14 @@ fn wait_owner(c: &Clipboard, s: Selection) {
     panic!("never became the owner of {s:?}");
 }
 fn data(text: &str, html: Option<&str>, png: Option<Vec<u8>>) -> Content {
-    Content::Data(Arc::new(Offer { text: text.into(), html: html.map(Into::into), png }))
+    use crate::clip::{Both, Ready, Render};
+    let html: Option<Arc<dyn Render>> = html.map(|h| Arc::new(Ready(crate::clip::HTML, Arc::new(h.as_bytes().to_vec()))) as Arc<dyn Render>);
+    let png: Option<Arc<dyn Render>> = png.map(|p| Arc::new(Ready(crate::clip::PNG, Arc::new(p))) as Arc<dyn Render>);
+    let extra = match (html, png) {
+        (Some(a), Some(b)) => Some(Arc::new(Both(a, b)) as Arc<dyn Render>),
+        (a, b) => a.or(b),
+    };
+    Content::Data(Offer::new(text.into(), extra))
 }
 
 #[test]
@@ -54,7 +61,7 @@ fn text_and_html_between_programs() {
     a.set(Selection::Clipboard, data(t, Some("<b>héllo</b>"), None));
     wait_owner(&a, Selection::Clipboard);
     let av = b.available(Selection::Clipboard).expect("someone owns it");
-    assert!(av.has_text() && av.html && av.image.is_none(), "{av:?}");
+    assert!(av.has_text() && b.has(&av, crate::clip::HTML) && !b.has(&av, crate::clip::PNG), "{av:?}");
     assert_eq!(b.text(Selection::Clipboard, &av).as_deref(), Some(t));
     assert_eq!(b.html(Selection::Clipboard, &av).as_deref(), Some("<b>héllo</b>"));
     // Old programs ask for Latin-1.
@@ -81,7 +88,7 @@ fn images_and_big_transfers_in_pieces() {
     a.set(Selection::Clipboard, data(&big, None, Some(png.clone())));
     wait_owner(&a, Selection::Clipboard);
     let av = b.available(Selection::Clipboard).unwrap();
-    assert_eq!(av.image, Some(b.0.atoms.PNG));
+    assert!(b.has(&av, crate::clip::PNG) && !b.has(&av, crate::clip::SHAPES));
     assert!(b.text(Selection::Clipboard, &av) == Some(big), "big text arrives whole");
     assert!(b.image(Selection::Clipboard, &av) == Some(png), "big image arrives whole");
     assert!(lock(&a.0.state).sending.is_empty(), "finished transfers are forgotten");

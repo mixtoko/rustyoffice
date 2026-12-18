@@ -77,8 +77,6 @@ pub(super) struct Writer {
     pub html: Option<String>,
     /// Ctrl was held down when clicking.
     pub ctrl: bool,
-    /// The last thing copied from a document, as HTML.
-    pub clipboard: Option<String>,
 }
 
 /// Common special characters with their names, to search for them.
@@ -858,12 +856,11 @@ impl App {
         self.paste(s);
         self.writer.html = None;
     }
-    /// HTML of the last thing copied from a document.
-    pub fn take_html(&mut self) -> Option<String> {
-        self.writer.clipboard.take()
-    }
+    /// The selection, to give it as HTML when another program asks.
     pub(super) fn copy_html(&mut self) {
-        self.writer.clipboard = self.text_view().and_then(|v| v.selection_html());
+        if let Some(x) = self.text_view().and_then(|v| v.selection_excerpt()) {
+            self.offer(super::clip_io::Prose(x));
+        }
     }
     /// Words and characters, for the bottom bar.
     pub(super) fn writer_count(&mut self) -> Option<String> {
