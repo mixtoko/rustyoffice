@@ -110,6 +110,7 @@ pub(in crate::interfaz) fn archivo_dibujo() -> Vec<barra::Opcion> {
         op("Exportar la página como PNG…", "", od(OpD::Exportar(false))),
         op("Exportar la página como SVG…", "", od(OpD::Exportar(true))),
         op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))),
+        op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))),
         op("Imprimir…", "Ctrl+P", Accion::Imprimir),
     ]
 }
@@ -636,6 +637,7 @@ impl App {
                     let varias = v.sel.len() > 1;
                     o.extend(draw_cmds::context_items(v, id));
                     o.push(op("Estilo de relleno…", "", od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))));
+                    o.push(op("Capa…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))));
                     o.extend([op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar), raya()]);
                     o.push(if varias { op("Agrupar", "", Accion::Proyector(Op::Agrupar)) } else { op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)) });
                     o.extend([op("Girar 90° a la derecha", "", Accion::Proyector(Op::Girar(90))), op("Voltear horizontalmente", "", od(OpD::Voltear(true))), op("Alinear…", "", od(OpD::MenuAlinear)), raya()]);
@@ -645,7 +647,7 @@ impl App {
                     v.dejar_texto();
                     v.sel.clear();
                     let rejilla = v.rejilla();
-                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op(format!("{}{}", if rejilla { "✓ " } else { "" }, crate::idioma::tr("Ajustar a la rejilla")), "", od(OpD::Rejilla)), op("Ver la página entera", "Ctrl+0", Accion::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog)))]);
+                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op(format!("{}{}", if rejilla { "✓ " } else { "" }, crate::idioma::tr("Ajustar a la rejilla")), "", od(OpD::Rejilla)), op("Ver la página entera", "Ctrl+0", Accion::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
                 }
             }
         }
@@ -869,6 +871,8 @@ pub(in crate::interfaz) fn simplificar(v: &[(f32, f32)], tol: f32) -> Vec<(f32, 
     v.iter().zip(guardar).filter(|x| x.1).map(|x| *x.0).collect()
 }
 
+#[path = "draw_layers.rs"]
+mod draw_layers;
 #[path = "draw_page.rs"]
 mod draw_page;
 #[path = "draw_cmds.rs"]

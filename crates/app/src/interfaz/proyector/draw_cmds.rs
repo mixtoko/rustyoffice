@@ -20,6 +20,8 @@ pub(in crate::interfaz) enum DrawCmd {
     Fill(u8),
     /// Name, size and orientation of the page.
     PageDialog,
+    /// Layers: shown, printed, locked; moving shapes to one.
+    LayersDialog,
 }
 
 pub(super) fn help(c: DrawCmd) -> &'static str {
@@ -106,6 +108,7 @@ impl App {
             DrawCmd::FillMenu => self.fill_menu(),
             DrawCmd::Fill(k) => self.set_fill(k, ids),
             DrawCmd::PageDialog => self.open_page_dialog(),
+            DrawCmd::LayersDialog => self.open_layers_dialog(),
         }
         None
     }

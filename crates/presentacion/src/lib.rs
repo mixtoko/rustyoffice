@@ -3,6 +3,8 @@ pub mod animacion;
 pub mod edicion;
 mod escritura;
 mod hatch;
+mod layers;
+pub use layers::LayerState;
 pub mod plantilla;
 mod tabla;
 mod texto;
@@ -226,11 +228,12 @@ pub(crate) struct Motor<'a> {
     pub editar: bool,
     /// When typing: only that shape of the slide.
     solo: Option<u32>,
+    layers: LayerState,
 }
 impl<'a> Motor<'a> {
     fn con(q: &'a mut Paquete, fuentes: &'a mut Fuentes, c: &mut Cache, editar: bool) -> Motor<'a> {
         let (partes, imagenes) = (std::mem::take(&mut c.partes), std::mem::take(&mut c.imagenes));
-        Motor { q, fuentes, partes, imagenes, queda: MAX_IMAGENES, formas: MAX_FORMAS, letras: MAX_LETRAS, avisos: BTreeSet::new(), defecto: c.defecto.clone(), tablas: c.tablas.clone(), editar, solo: None }
+        Motor { q, fuentes, partes, imagenes, queda: MAX_IMAGENES, formas: MAX_FORMAS, letras: MAX_LETRAS, avisos: BTreeSet::new(), defecto: c.defecto.clone(), tablas: c.tablas.clone(), editar, solo: None, layers: LayerState::default() }
     }
     fn guardar(self, c: &mut Cache) -> BTreeSet<String> {
         (c.partes, c.imagenes) = (self.partes, self.imagenes);
@@ -469,11 +472,12 @@ impl Lamina<'_, '_> {
                 continue;
             }
             let oculta = s.hijos.first().and_then(|n| n.hijo("cNvPr")).is_some_and(|c| si(c.atr("hidden")));
-            if oculta {
+            let (shown, editable) = self.m.layers.of(s);
+            if oculta || !shown {
                 continue;
             }
             self.m.formas -= 1;
-            let apunta = self.m.editar && marcadores && prof == 0;
+            let apunta = self.m.editar && marcadores && prof == 0 && editable;
             let (o0, h0, p0) = (o.ord.len(), o.hitos.len(), o.pars.len());
             self.ultima = None;
             self.celdas.clear();
@@ -893,6 +897,8 @@ pub struct Lector {
     pub ancho: f32,
     pub alto: f32,
     pub primero: i64,
+    /// Hidden and locked layers of a drawing.
+    pub layers: LayerState,
 }
 impl Lector {
     /// Forgets a master, layout or theme read before, because it was edited.
@@ -904,7 +910,7 @@ impl Lector {
         let med = |k: &str, d: f32| x.hijo("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tablas = rels.values().find(|r| r.tipo == "tableStyles").and_then(|r| q.xml(&r.destino).ok());
         let cache = Cache { defecto: x.hijo("defaultTextStyle").cloned(), tablas, ..Default::default() };
-        Lector { cache, ancho: med("cx", 960.), alto: med("cy", 540.), primero: x.num::<i64>("firstSlideNum").unwrap_or(1) }
+        Lector { cache, ancho: med("cx", 960.), alto: med("cy", 540.), primero: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x) }
     }
     /// Draws a slide from its tree. When editing, records its shapes.
     #[allow(clippy::too_many_arguments)]
@@ -912,6 +918,7 @@ impl Lector {
         q.renovar();
         let mut m = Motor::con(q, f, &mut self.cache, editar);
         m.solo = solo;
+        m.layers = self.layers.clone();
         let mut pag = Pagina { ancho: self.ancho, alto: self.alto, ..Default::default() };
         pag.ordenes.push(Orden::Rect { x: 0., y: 0., w: self.ancho, h: self.alto, color: 0xFFFFFF });
         let p = Arc::new(Parte { nodo: x.clone(), rels: Arc::new(rels) });

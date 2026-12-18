@@ -42,6 +42,8 @@ impl Editor {
     pub(crate) fn sync_doc(&mut self) {
         let (w, h) = self.estado.doc.as_ref().and_then(|d| d.size).unwrap_or_else(|| self.file_size());
         (self.lector.ancho, self.lector.alto) = (w, h);
+        let l = self.capas();
+        self.lector.layers = crate::LayerState { hidden: l.iter().filter(|l| !l.visible).map(|l| l.name.clone()).collect(), locked: l.iter().filter(|l| l.locked).map(|l| l.name.clone()).collect() };
     }
     /// Writes the state's settings into a copy of `presentation.xml` that is being saved.
     pub(crate) fn apply_doc(&self, pres: &mut Arbol) {
@@ -132,6 +134,62 @@ impl Editor {
     }
 }
 
+/// The `ro:odf` element of a shape, made if it is not there.
+fn odf_ext_mut<'a>(a: &mut Arbol, s: &'a mut Elem, pp: &str) -> Option<&'a mut Elem> {
+    let nv = s.hijos.iter_mut().find_map(|h| match h {
+        Hijo::E(e) if e.local().starts_with("nv") => Some(e),
+        _ => None,
+    })?;
+    if nv.hijo("nvPr").is_none() {
+        let e = a.nuevo(&format!("{pp}:nvPr"));
+        nv.hijos.push(Hijo::E(e));
+    }
+    let nvpr = nv.hijo_mut("nvPr")?;
+    if nvpr.hijo("extLst").is_none() {
+        let e = a.nuevo(&format!("{pp}:extLst"));
+        nvpr.hijos.push(Hijo::E(e));
+    }
+    let l = nvpr.hijo_mut("extLst")?;
+    let tiene = l.elems().any(|e| e.es("ext") && e.atr("uri").as_deref() == Some(ODF_URI) && e.hijo("odf").is_some());
+    if !tiene {
+        l.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("ext") && e.atr("uri").as_deref() == Some(ODF_URI)));
+        let e = a.de_texto(&format!("<{pp}:ext uri=\"{ODF_URI}\"><ro:odf xmlns:ro=\"{ODF_URI}\"/></{pp}:ext>"));
+        l.hijos.push(Hijo::E(e));
+    }
+    l.elems_mut().find(|e| e.es("ext") && e.atr("uri").as_deref() == Some(ODF_URI))?.hijo_mut("odf")
+}
+
+impl Editor {
+    /// Layer of a shape; `None` is the default one.
+    pub fn capa_de(&mut self, i: usize, id: u32) -> Option<String> {
+        let x = self.xml(i).ok()?;
+        let s = arbol_de(&x.0.raiz)?.elems().find(|e| e.id == id)?;
+        let nv = s.elems().find(|e| e.local().starts_with("nv"))?;
+        let ext = nv.hijo("nvPr")?.hijo("extLst")?.elems().find(|e| e.es("ext") && e.atr("uri").as_deref() == Some(ODF_URI))?;
+        ext.hijo("odf")?.atr("layer").filter(|l| !l.is_empty())
+    }
+    /// Moves shapes to a layer (`None`: the default one).
+    pub fn poner_capa(&mut self, i: usize, ids: &[u32], capa: Option<&str>) -> R<()> {
+        if ids.is_empty() {
+            return Err("elige antes una forma".into());
+        }
+        self.hacer(None, |e| {
+            let x = e.tocar(i)?;
+            let pp = x.0.raiz.prefijo().to_string();
+            for id in ids {
+                let mut f = Self::forma_mut(&mut x.0, *id)?.clone();
+                let o = odf_ext_mut(&mut x.0, &mut f, &pp).ok_or("la forma está dañada")?;
+                match capa {
+                    Some(c) => o.poner_atr("layer", c),
+                    None => o.quitar_atr("layer"),
+                }
+                *Self::forma_mut(&mut x.0, *id)? = f;
+            }
+            Ok(())
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -191,5 +249,32 @@ mod tests {
             assert!(Paquete::de_bytes(b.clone()).unwrap().parte("ppt/slides/slide1.xml").is_ok());
             assert!(Editor::nuevo(b).is_ok());
         }
+    }
+
+    #[test]
+    fn hidden_layers_are_not_drawn_and_locked_ones_not_offered() {
+        let mut e = Editor::dibujo_en_blanco();
+        let a = e.insertar_geometria(0, "A", "rect", [10., 10., 50., 50.]).unwrap();
+        let b = e.insertar_geometria(0, "B", "ellipse", [100., 10., 50., 50.]).unwrap();
+        let mut f = dibujo::Fuentes::default();
+        e.poner_capa(0, &[a], Some("Notas")).unwrap();
+        e.poner_capa(0, &[b], Some("Fijas")).unwrap();
+        assert_eq!(e.capa_de(0, a).as_deref(), Some("Notas"));
+        // Twice: the extension is reused.
+        e.poner_capa(0, &[a], Some("Notas")).unwrap();
+        let x = String::from_utf8(e.xml(0).unwrap().0.escribir()).unwrap();
+        assert_eq!(x.matches("<ro:odf ").count(), 2, "{x}");
+        let n = e.pagina(0, &mut f).unwrap().ordenes.len();
+        e.poner_capas(vec![Layer { name: "Notas".into(), visible: false, printable: true, locked: false }, Layer { name: "Fijas".into(), visible: true, printable: true, locked: true }]).unwrap();
+        let (p, v) = e.dibujar(0, &mut f).unwrap();
+        assert!(p.ordenes.len() < n, "the hidden shape is not drawn");
+        assert!(v.is_empty(), "neither is offered: one hidden, one locked");
+        // Back to the default layer.
+        e.poner_capa(0, &[b], None).unwrap();
+        assert_eq!(e.capa_de(0, b), None);
+        assert_eq!(e.dibujar(0, &mut f).unwrap().1.len(), 1);
+        e.deshacer(false);
+        e.deshacer(false);
+        assert_eq!(e.dibujar(0, &mut f).unwrap().1.len(), 2);
     }
 }
