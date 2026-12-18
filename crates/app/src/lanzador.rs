@@ -37,6 +37,8 @@ pub struct Lanzador {
     alto_lista: f32,
     nota: Option<String>,
     soltando: bool,
+    /// Lo que se entrega en cuanto llegue el testigo de activación.
+    pendiente: Vec<(Componente, Vec<PathBuf>)>,
 }
 
 impl Lanzador {
@@ -61,6 +63,7 @@ impl Lanzador {
             alto_lista: 0.,
             nota: None,
             soltando: false,
+            pendiente: vec![],
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -72,24 +75,17 @@ impl Lanzador {
 
     // ---------- Acciones ----------
 
-    /// Abre los archivos en sus componentes. Si todo va bien, el lanzador ya no hace falta.
+    /// Abre los archivos en sus componentes.
     fn repartir(&mut self, v: Vec<PathBuf>) -> Option<Orden2> {
-        if v.is_empty() {
+        self.entregar(reparto::agrupar(v, Componente::Folio))
+    }
+    /// Primero se pide un testigo, para que la ventana que reciba esto se ponga delante.
+    fn entregar(&mut self, g: Vec<(Componente, Vec<PathBuf>)>) -> Option<Orden2> {
+        if g.is_empty() {
             return None;
         }
-        let mut fallo = None;
-        for (c, v) in reparto::agrupar(v, Componente::Folio) {
-            if let Err(e) = reparto::pasar(c, v) {
-                fallo = Some(e);
-            }
-        }
-        match fallo {
-            None => Some(Orden2::Salir),
-            Some(e) => {
-                self.nota = Some(e);
-                None
-            }
-        }
+        self.pendiente = g;
+        Some(Orden2::Testigo)
     }
     fn hacer(&mut self, b: Boton) -> Option<Orden2> {
         self.nota = None;
@@ -98,13 +94,7 @@ impl Lanzador {
                 self.nota = Some(format!("{} todavía no sabe crear documentos nuevos", c.nombre()));
                 None
             }
-            Boton::Nuevo(c) => match reparto::pasar(c, vec![reparto::NUEVO.into()]) {
-                Ok(()) => Some(Orden2::Salir),
-                Err(e) => {
-                    self.nota = Some(e);
-                    None
-                }
-            },
+            Boton::Nuevo(c) => self.entregar(vec![(c, vec![reparto::NUEVO.into()])]),
             Boton::Abrir => Some(Orden2::Dialogo),
             Boton::Fila(i) => {
                 self.elegida = Some(i);
@@ -452,6 +442,26 @@ impl crate::ventana::Pantalla for Lanzador {
         Some(Orden2::Salir)
     }
     fn vaciar(&mut self) {}
+    /// Entrega lo pendiente. Si todo va bien, el lanzador ya no hace falta.
+    fn con_testigo(&mut self) -> Option<Orden2> {
+        let g = std::mem::take(&mut self.pendiente);
+        if g.is_empty() {
+            return None;
+        }
+        let mut fallo = None;
+        for (c, v) in g {
+            if let Err(e) = reparto::pasar(c, v) {
+                fallo = Some(e);
+            }
+        }
+        match fallo {
+            None => Some(Orden2::Salir),
+            Some(e) => {
+                self.nota = Some(e);
+                None
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -485,7 +495,8 @@ mod pruebas {
         let (mut l, _rx) = lanzador(vec![]);
         pintar(&mut l);
         let (x, y) = centro(&l, Boton::Nuevo(Componente::Abaco));
-        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Salir));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
+        assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![PathBuf::from(reparto::NUEVO)])));
         // Proyector todavía no crea: lo dice y no se cierra.
         let (x, y) = centro(&l, Boton::Nuevo(Componente::Proyector));
@@ -496,7 +507,9 @@ mod pruebas {
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));
         // Lo elegido en el diálogo, o soltado, se reparte.
         let v = vec![PathBuf::from("/lanzador/a.ods"), "/lanzador/b.pptx".into()];
-        assert_eq!(l.evento(Evento::Abrir(v)), Some(Orden2::Salir));
+        assert_eq!(l.evento(Evento::Abrir(v)), Some(Orden2::Testigo));
+        assert_eq!(l.con_testigo(), Some(Orden2::Salir));
+        assert_eq!(l.con_testigo(), None, "ya no queda nada");
         let p = reparto::PASADOS.lock().unwrap();
         assert!(p.contains(&(Componente::Abaco, vec![PathBuf::from("/lanzador/a.ods")])));
         assert!(p.contains(&(Componente::Proyector, vec![PathBuf::from("/lanzador/b.pptx")])));
@@ -534,7 +547,8 @@ mod pruebas {
         let p = std::env::temp_dir().join(format!("oficina-lanzador-{}.ods", std::process::id()));
         std::fs::write(&p, b"x").unwrap();
         let (mut l, _rx) = lanzador(vec![Reciente { ruta: p.clone(), cuando: 1 }]);
-        assert_eq!(l.tecla(Tecla::Intro, Mods::default(), None), Some(Orden2::Salir));
+        assert_eq!(l.tecla(Tecla::Intro, Mods::default(), None), Some(Orden2::Testigo));
+        assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![p.clone()])));
         std::fs::remove_file(p).unwrap();
     }
