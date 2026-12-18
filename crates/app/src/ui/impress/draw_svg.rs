@@ -3,6 +3,10 @@
 use super::*;
 
 impl App {
+    /// Whether Insert > Image may offer SVG files for tab `id`: only slides and drawings import them.
+    pub(crate) fn inserts_svg(&self, id: u64) -> bool {
+        self.tabs.iter().any(|t| t.id == id && matches!(t.view, View::Slides(_)))
+    }
     /// Imports `path` if it is an SVG. Says whether it was one.
     pub(in crate::ui) fn import_svg(&mut self, path: &Path) -> bool {
         if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg")) {
