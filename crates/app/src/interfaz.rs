@@ -1,6 +1,10 @@
 //! Estado de la aplicación y su interfaz, sin depender de la ventana.
 mod archivo;
 mod barra;
+mod compaginar;
+mod esquema;
+mod imprenta;
+mod imprimir;
 mod filtro;
 mod zona;
 mod hoja;
@@ -40,6 +44,8 @@ pub enum Evento {
     Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
     Arrastrando(bool),
+    /// Printers, print preview and print jobs.
+    Imprenta(imprimir::Aviso),
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -244,6 +250,8 @@ enum Accion {
     MenuTabla,
     MenuPagina,
     Pagina(ooxml::papel::Pagina),
+    /// In the print or export dialog.
+    Impresion(imprimir::Pulsa),
     Tabla(u8, u8),
     /// Filas o columnas; insertar detrás o quitar.
     CeldasTabla(bool, bool),
@@ -260,6 +268,8 @@ enum Cual {
     Reemplazo,
     NombreHoja,
     Filtro,
+    /// Fields of the print dialog.
+    Impresion(u8),
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -318,6 +328,7 @@ pub struct App {
     ver_avisos: bool,
     soltando: bool,
     pase: Option<laminas::Pase>,
+    imp: imprimir::Estado,
     ver_notas: bool,
     /// El diálogo de guardar que está abierto es para un PDF.
     pide_pdf: bool,
@@ -472,6 +483,7 @@ impl App {
             ver_avisos: false,
             soltando: false,
             pase: None,
+            imp: Default::default(),
             ver_notas: false,
             pide_pdf: false,
             primera_hoja: 0,
@@ -694,6 +706,7 @@ impl App {
             }
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
+            Evento::Imprenta(a) => self.aviso_imprimir(a),
         }
         None
     }
@@ -776,6 +789,7 @@ impl App {
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
+        self.pintar_imprimir(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -1337,6 +1351,7 @@ impl App {
             Accion::Filtro => self.alternar_filtro(),
             Accion::AbrirZona(pie) => self.abrir_zona(pie),
             Accion::ZonaNumero => self.marcar_numero(),
+            Accion::Impresion(p) => return self.pulsar_impresion(p),
             Accion::Zona(si) => self.cerrar_zona(si),
             Accion::MenuFiltro(c) => {
                 if self.confirmar_celda(0, 0) {
@@ -1464,6 +1479,7 @@ impl App {
             Cual::Reemplazo => self.reemplazo.as_mut(),
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
+            Cual::Impresion(k) => self.campo_imprimir(k),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
         }
     }
@@ -1618,6 +1634,9 @@ impl App {
                 self.confirmar_celda(0, 0);
                 self.foco = Some(c);
             }
+            if let Cual::Impresion(k) = c {
+                self.enfocar_imprimir(k);
+            }
             self.apuntar(c, x, y, m.mayus);
             if veces >= 2 {
                 if let Some(c) = self.campo(c) {
@@ -1763,6 +1782,9 @@ impl App {
             }
             return;
         }
+        if self.imp.dialogo.is_some() {
+            return self.rueda_imprimir(dy);
+        }
         if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() {
             return;
         }
@@ -1791,7 +1813,7 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) {
             return;
         }
         if let Some(p) = &mut self.zona_papel {
@@ -1838,6 +1860,9 @@ impl App {
         if self.menu.is_some() {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
+        }
+        if self.imp.dialogo.is_some() {
+            return self.tecla_imprimir(k, m, texto);
         }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);
