@@ -1,16 +1,16 @@
-//! Figuras con varios contornos, rellenos de cualquier clase y trazo.
+//! Figures with several contours, fills of any kind and a stroke.
 use crate::{Color, Patron};
 use std::sync::Arc;
 use swash::zeno::{Cap, Command, Join, PathBuilder, Stroke, Style, Vector};
 
-/// Lugar (0 a 1), color y opacidad.
+/// Position (0 to 1), colour and opacity.
 pub type Parada = (f32, Color, f32);
 #[derive(Clone, Debug)]
 pub enum Pintura {
     Liso(Color, f32),
     Lineal { a: (f32, f32), b: (f32, f32), paradas: Vec<Parada> },
     Radial { centro: (f32, f32), radio: f32, paradas: Vec<Parada> },
-    /// La matriz lleva el cuadrado unidad a su sitio: x = m0·u + m2·v + m4, y = m1·u + m3·v + m5.
+    /// The matrix takes the unit square to its place: x = m0·u + m2·v + m4, y = m1·u + m3·v + m5.
     Imagen { datos: Arc<Vec<u8>>, recorte: [f32; 4], m: [f32; 6], alfa: f32 },
 }
 #[derive(Clone, Copy, Debug)]
@@ -22,14 +22,14 @@ pub struct Trazo {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Figura {
-    /// Puntos, y si se cierra.
+    /// Points, and whether it is closed.
     pub contornos: Vec<(Vec<(f32, f32)>, bool)>,
     pub relleno: Option<Pintura>,
     pub trazo: Option<Trazo>,
 }
 
 impl Figura {
-    /// Cambia de sitio todos los puntos.
+    /// Moves all the points.
     pub fn transformar(&mut self, f: &dyn Fn((f32, f32)) -> (f32, f32)) {
         self.contornos.iter_mut().flat_map(|c| &mut c.0).for_each(|p| *p = f(*p));
         match &mut self.relleno {
@@ -44,7 +44,7 @@ impl Figura {
     }
 }
 
-/// Color y opacidad en un lugar del degradado.
+/// Colour and opacity at a position of the gradient.
 pub fn en_parada(v: &[Parada], t: f32) -> (Color, f32) {
     let Some(i) = v.iter().position(|p| p.0 >= t) else { return v.last().map_or((0, 0.), |p| (p.1, p.2)) };
     if i == 0 {
@@ -55,11 +55,11 @@ pub fn en_parada(v: &[Parada], t: f32) -> (Color, f32) {
     (ooxml::tema::mezclar(a.1, b.1, k as f64), a.2 + (b.2 - a.2) * k)
 }
 
-/// Contorno del trazo, para rellenarlo con la regla de no cero.
+/// Outline of the stroke, to fill it with the non-zero rule.
 pub(crate) fn contorno_de_trazo(c: &[(Vec<(f32, f32)>, bool)], grosor: f32, p: Patron) -> Vec<Vec<(f32, f32)>> {
     let mut ruta: Vec<Command> = vec![];
     for (v, cierra) in c {
-        // Puntos repetidos estropean las esquinas.
+        // Repeated points spoil the corners.
         let mut ant = None;
         for q in v.iter().filter(|q| q.0.is_finite() && q.1.is_finite()) {
             if ant.is_none() {
@@ -78,7 +78,7 @@ pub(crate) fn contorno_de_trazo(c: &[(Vec<(f32, f32)>, bool)], grosor: f32, p: P
         Patron::Puntos => vec![grosor, grosor],
         Patron::Rayas => vec![grosor * 4., grosor * 3.],
     };
-    // Con tantas rayas no se distinguirían, y trazarlas una a una no acabaría nunca.
+    // With so many dashes they could not be told apart, and stroking them one by one would never finish.
     let largo: f64 = c.iter().flat_map(|(v, _)| v.windows(2)).map(|w| ((w[1].0 - w[0].0) as f64).hypot((w[1].1 - w[0].1) as f64)).filter(|x| x.is_finite()).sum();
     let rayas = if largo > 10_000. * rayas.iter().sum::<f32>() as f64 { vec![] } else { rayas };
     let mut s = Stroke::new(grosor);
