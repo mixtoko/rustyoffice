@@ -102,7 +102,7 @@ fn tipo_de(d: &Definicion) -> usize {
 /// Valor de una comparación tal como lo escribe el usuario.
 fn de_formula(f: &str) -> String {
     if let Ok(n) = f.trim().parse::<f64>() {
-        return n.to_string().replace('.', ",");
+        return crate::regional::decimal(n.to_string());
     }
     if let Some(t) = f.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
         return t.replace("\"\"", "\"");
@@ -399,7 +399,7 @@ impl Regla {
             (V1, if r.tipo == 0 { f(0) } else { String::new() }),
             (V2, if r.tipo == 0 { f(1) } else { String::new() }),
             (TEXTO, d.texto.clone()),
-            (CUANTOS, d.rango.to_string().replace('.', ",")),
+            (CUANTOS, crate::regional::decimal(d.rango.to_string())),
             (FORMULA, if r.tipo == 7 { f(0) } else { String::new() }),
         ];
         // Lo que saldría sin tocar nada: si al aceptar es igual, se copia la original.

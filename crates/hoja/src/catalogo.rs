@@ -371,7 +371,8 @@ impl Funcion {
     }
     /// Cuál de los argumentos es el número `i` (desde cero): los que se repiten (`…`) se alargan.
     pub fn argumento_actual(&self, i: usize) -> Option<usize> {
-        let a = self.argumentos();
+        // The Spanish list decides: both languages have the same shape.
+        let a: Vec<&str> = if self.sintaxis.is_empty() { vec![] } else { self.sintaxis.split(';').collect() };
         if a.is_empty() {
             return None;
         }
