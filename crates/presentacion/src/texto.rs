@@ -1,11 +1,11 @@
-//! Texto de las formas: párrafos con viñetas, ajustes y alineación.
+//! Text of shapes: paragraphs with bullets, autofit and alignment.
 use crate::{emu, si, Hito, Lamina, LetraInfo, Lote, ParInfo};
 use dibujo::{Cara, Color, Forma, Fuentes, Orden, Patron};
 use maquetacion::{EnlacePag, TextoPag, Tras};
 use ooxml::xml::Nodo;
 use std::sync::Arc;
 
-/// Aspecto de un trozo de texto.
+/// Look of a run of text.
 #[derive(Clone)]
 struct Letra {
     cara: Arc<Cara>,
@@ -16,7 +16,7 @@ struct Letra {
     tachado: bool,
     fondo: Option<Color>,
     enlace: Option<Arc<str>>,
-    /// La familia pedida, no la que se usa en su lugar.
+    /// The requested family, not the one used in its place.
     familia: Arc<str>,
     negrita: bool,
     cursiva: bool,
@@ -29,20 +29,20 @@ impl Letra {
     }
 }
 enum Pieza {
-    /// Texto, ancho sin los espacios del final, ancho completo y si se puede partir detrás.
-    /// `ini` y `fin` son bytes del texto lógico del párrafo, para el cursor.
+    /// Text, width without the trailing spaces, full width and whether it can be broken after it.
+    /// `ini` and `fin` are bytes of the paragraph's logical text, for the cursor.
     Pal { letra: usize, texto: String, util: f32, ancho: f32, corta: bool, ini: usize, fin: usize },
     Tab,
     Salto,
 }
 #[derive(Default)]
 struct Linea {
-    /// Posición, pieza y ancho.
+    /// Position, piece and width.
     piezas: Vec<(f32, usize, f32)>,
     ancho: f32,
     asc: f32,
     desc: f32,
-    /// Acaba por un salto o es la última del párrafo.
+    /// Ends with a break or is the last one of the paragraph.
     fin: bool,
 }
 struct Parrafo {
@@ -55,21 +55,21 @@ struct Parrafo {
     antes: f32,
     despues: f32,
     alin: u8,
-    /// Proporción o medida fija.
+    /// Proportion or fixed measurement.
     inter: Result<f32, f32>,
-    /// Solo al editar: su número, el texto lógico y lo que hay que enseñar en la barra.
+    /// Only when editing: its number, the logical text and what has to be shown in the toolbar.
     par: usize,
     logico: String,
     info: Option<ParInfo>,
-    /// La letra de lo que se escriba en un párrafo vacío.
+    /// The font of what is typed in an empty paragraph.
     vacia: Option<Letra>,
 }
 
-/// Lo que hereda el texto, de lo más concreto a lo más general.
+/// What the text inherits, from the most specific to the most general.
 pub(crate) struct Herencia<'a> {
     pub listas: Vec<&'a Nodo>,
     pub cuerpos: Vec<&'a Nodo>,
-    /// Color del estilo de la forma, por delante de las listas a partir de la que se dice.
+    /// Colour from the shape's style, ahead of the lists from the one where it is stated.
     pub color: Option<(usize, Color)>,
     pub negrita: Option<bool>,
 }
@@ -84,7 +84,7 @@ fn proporcion(n: &Nodo) -> Option<Result<f32, f32>> {
     }
     n.hijo("spcPts").and_then(|p| p.num::<f32>("val")).map(|p| Err((p / 100.).clamp(0., 2000.)))
 }
-/// `90000` o `90%`.
+/// `90000` or `90%`.
 fn porcentaje(s: &str) -> Option<f32> {
     let v = match s.strip_suffix('%') {
         Some(p) => p.parse::<f32>().ok()? / 100.,
@@ -117,7 +117,7 @@ fn numeral(n: i64, tipo: &str) -> String {
 }
 
 impl Lamina<'_, '_> {
-    /// `propios` son los niveles que van por delante del color del estilo.
+    /// `propios` are the levels that come ahead of the style's colour.
     fn letra(&mut self, r: Option<&Nodo>, h: &Herencia, niv: &[&Nodo], propios: usize, escala: f32) -> Letra {
         let defs: Vec<&Nodo> = r.into_iter().chain(niv.iter().filter_map(|n| n.hijo("defRPr"))).collect();
         let atr = |k: &str| defs.iter().find_map(|d| d.atr(k));
@@ -170,7 +170,7 @@ impl Lamina<'_, '_> {
         let mut logico = String::new();
         for r in &p.hijos {
             let rpr = r.hijo("rPr");
-            // Lo que cuenta para el cursor, que no siempre es lo que se ve.
+            // What counts for the cursor, which is not always what is shown.
             let base = logico.len();
             let original = match &*r.nombre {
                 "r" | "fld" => r.hijo("t").map_or("", |t| t.texto.as_str()),
@@ -191,7 +191,7 @@ impl Lamina<'_, '_> {
                     continue;
                 }
                 _ => {
-                    // Fórmulas: al menos su texto.
+                    // Formulas: at least their text.
                     let mut s = String::new();
                     if !matches!(&*r.nombre, "pPr" | "endParaRPr") {
                         r.recorrer(&mut |x| if x.es("t") { s.push_str(&x.texto) });
@@ -208,7 +208,7 @@ impl Lamina<'_, '_> {
             t = t.chars().map(documento::simbolo).collect();
             let l = self.letra(rpr, h, &niv, propios, escala.0);
             let k = letras.len();
-            // Byte de cada letra del original, por si cambia de largo al dibujarse.
+            // Byte of each letter of the original, in case its length changes when drawn.
             let offs: Vec<usize> = if editar { original.char_indices().map(|c| c.0).chain([original.len()]).collect() } else { vec![] };
             let en = |c: usize| base + offs.get(c).or(offs.last()).copied().unwrap_or(0);
             let mut c = 0;
@@ -241,7 +241,7 @@ impl Lamina<'_, '_> {
         }
         let final_ = self.letra(p.hijo("endParaRPr").filter(|_| letras.is_empty()), h, &niv, propios, escala.0);
         let (izq, sangria) = (medida("marL"), medida("indent"));
-        // Viñeta: manda la primera capa que diga algo.
+        // Bullet: the first layer that says something wins.
         let vineta = todos.iter().find_map(|d| d.hijos.iter().find(|x| matches!(&*x.nombre, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
         let con_texto = piezas.iter().any(|p| matches!(p, Pieza::Pal { .. }));
         let tipo_vin = match vineta.map(|v| &*v.nombre) {
@@ -263,7 +263,7 @@ impl Lamina<'_, '_> {
                 if con_texto && k != "buNone" {
                     let c = v.atr("char").unwrap_or("•");
                     let simb = hijo("buFont").and_then(|f| f.atr("typeface")).is_some_and(|f| f.contains("ngdings") || f == "Symbol");
-                    // En las fuentes de símbolos la letra corriente también es un dibujo.
+                    // In symbol fonts the ordinary letter is a drawing too.
                     texto = Some(c.chars().map(|c| if simb && (c as u32) < 0x100 { documento::simbolo(char::from_u32(0xF000 + c as u32).unwrap_or(c)) } else { documento::simbolo(c) }).collect());
                 }
             }
@@ -283,7 +283,7 @@ impl Lamina<'_, '_> {
                 Some(s) if s.es("buSzPts") => l.tam = s.num::<f32>("val").map_or(l.tam, |v| (v / 100.).clamp(1., 400.) * escala.0),
                 _ => {}
             }
-            // La viñeta de una fuente corriente se dibuja con ella: la de Carlito es enorme.
+            // The bullet of an ordinary font is drawn with it: Carlito's is huge.
             if let Some(n) = hijo("buFont").and_then(|f| f.atr("typeface")).filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
                 l.cara = self.m.fuentes.buscar(n, false, false);
             }
@@ -336,7 +336,7 @@ impl Lamina<'_, '_> {
         q
     }
 
-    /// Coloca el texto en su caja. Devuelve lo que ocupa de alto.
+    /// Places the text in its box. Returns the height it takes.
     pub(crate) fn texto(&mut self, tx: &Nodo, h: &Herencia, caja: [f32; 4], o: &mut Lote, pinta: bool) -> f32 {
         let cuerpo = |k: &str| h.cuerpos.iter().find_map(|c| c.atr(k));
         let margen = |k: &str, d: f32| h.cuerpos.iter().find(|c| c.atr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 500.);
@@ -349,7 +349,7 @@ impl Lamina<'_, '_> {
         let (cx, cy) = (x + w / 2., y + a / 2.);
         let (x, y, w, a) = if giro == 0. { (x, y, w, a) } else { (cx - a / 2., cy - w / 2., a, w) };
         let (ml, mt, mr, mb) = (margen("lIns", 7.2), margen("tIns", 3.6), margen("rIns", 7.2), margen("bIns", 3.6));
-        // Girado, los márgenes siguen siendo los de la hoja.
+        // When rotated, the margins are still those of the page.
         let (ml, mt, mr, mb) = if giro == 90. { (mt, mr, mb, ml) } else if giro == -90. { (mb, ml, mt, mr) } else { (ml, mt, mr, mb) };
         let (x, y, w, a) = (x + ml, y + mt, (w - ml - mr).max(1.), (a - mt - mb).max(0.));
         let ajuste = h.cuerpos.first().and_then(|c| c.hijo("normAutofit"));
@@ -370,7 +370,7 @@ impl Lamina<'_, '_> {
             self.m.letras = self.m.letras.saturating_sub(1 + q.piezas.len());
             ps.push(q);
         }
-        // Línea a línea: alto y lo que va antes.
+        // Line by line: height and what comes before.
         let alto_de = |p: &Parrafo, l: &Linea| match p.inter {
             Ok(k) => (l.asc + l.desc) * k,
             Err(v) => v,
@@ -394,7 +394,7 @@ impl Lamina<'_, '_> {
             _ => 0.,
         };
         let mas = ps.iter().flat_map(|p| p.lineas.iter().map(|l| l.ancho + p.izq)).fold(0f32, f32::max);
-        // Centrado en su caja aunque el texto no lo esté.
+        // Centred in its box even if the text is not.
         let dx = if si(cuerpo("anchorCtr")) && mas < w { (w - mas) / 2. } else { 0. };
         let mut d = Lote::default();
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
@@ -447,9 +447,9 @@ fn trocear(s: &str, k: usize, l: &Letra, ancho: f32, f: &mut Fuentes, o: &mut Ve
     for pal in s.split_inclusive([' ', '-', '\u{200b}']) {
         let corta = pal.ends_with([' ', '-', '\u{200b}']);
         let mut ini = 0;
-        // Más largas que una línea, o escritas sin espacios: se parten por letras.
+        // Longer than a line, or written without spaces: broken by letters.
         let larga = pal.len() > 12 && (pal.len() > 2000 || f.ancho(&l.cara, pal.trim_end()) * l.tam > ancho);
-        // Sin medir todavía, o lo que ocupa hasta aquí.
+        // Not measured yet, or what it takes up to here.
         let mut acum: Option<f32> = None;
         for (i, c) in pal.char_indices() {
             if i > ini && (oriental(c) || larga) {
@@ -459,7 +459,7 @@ fn trocear(s: &str, k: usize, l: &Letra, ancho: f32, f: &mut Fuentes, o: &mut Ve
                         Some(a) => a + f.ancho(&l.cara, c.encode_utf8(&mut [0; 4])) * l.tam,
                     });
                 }
-                // Lo que no ocupa nada (miles de acentos seguidos) también se parte.
+                // What takes no space (thousands of accents in a row) is broken too.
                 if !larga || acum.unwrap_or(0.) + l.tam > ancho || i - ini > 2000 {
                     pon(&pal[ini..i], true, f);
                     (ini, acum) = (i, None);
@@ -473,7 +473,7 @@ fn trocear(s: &str, k: usize, l: &Letra, ancho: f32, f: &mut Fuentes, o: &mut Ve
 impl Parrafo {
     fn repartir(&mut self, ancho: f32, tabs: &[f32], tab: f32) {
         let v = self.vineta.as_ref().map_or(0., |(l, f)| f.ancho * l.tam + l.tam * 0.25);
-        // Con viñeta el texto empieza en el margen; si no cabe, detrás de ella.
+        // With a bullet the text starts at the margin; if it does not fit, after the bullet.
         let primera = if self.vineta.is_some() { (self.izq + self.sangria + v).max(if self.sangria < 0. { self.izq } else { 0. }) } else { self.izq + self.sangria };
         let mut l = Linea::default();
         let mut x = primera.max(0.);
@@ -493,7 +493,7 @@ impl Parrafo {
                 }
                 Pieza::Pal { util, ancho: w, .. } => {
                     if x + util > ancho + 0.1 && !vacia {
-                        // Se baja desde el último sitio donde se puede partir.
+                        // Go back from the last place where it can be broken.
                         let corte = l.piezas.iter().rposition(|q| matches!(self.piezas[q.1], Pieza::Pal { corta: true, .. } | Pieza::Tab));
                         let cola = corte.map_or(vec![], |c| l.piezas.split_off(c + 1));
                         self.lineas.push(std::mem::take(&mut l));
@@ -521,7 +521,7 @@ impl Parrafo {
         let ini = l.piezas.first().map_or(0., |q| q.0);
         let sobra = w - l.ancho;
         let dx = x + match self.alin {
-            // Centrado cuenta con el margen izquierdo.
+            // Centred counts the left margin.
             1 => sobra / 2.,
             2 => sobra,
             _ => 0.,
@@ -529,11 +529,11 @@ impl Parrafo {
         if let (true, Some((b, forma))) = (primera, &self.vineta) {
             let bx = dx + (self.izq + self.sangria).max(0.).min(ini);
             o.ord.push(Orden::Texto { x: bx, y: base, tam: b.tam, color: b.color, forma: forma.clone(), giro: 0. });
-            // Se copia con el texto, pero sin estorbar al buscar.
+            // Copied with the text, but without getting in the way when searching.
             o.textos.push(TextoPag { x: bx, y, w: forma.ancho * b.tam, h: al, tam: b.tam, forma: forma.clone(), tras: Tras::Tab, sale: Default::default() });
         }
         if editar && !l.piezas.iter().any(|q| matches!(self.piezas[q.1], Pieza::Pal { .. })) {
-            // Línea vacía: el cursor también tiene que poder estar aquí.
+            // Empty line: the cursor must be able to be here too.
             let e = self.letras.first().or(self.vacia.as_ref());
             let (tam, info) = e.map_or((18., Default::default()), |e| (e.tam, e.info()));
             let cara = e.map_or_else(|| f.buscar("Carlito", false, false), |e| e.cara.clone());
@@ -557,7 +557,7 @@ impl Parrafo {
             };
             let (mut t, mut an) = (texto.clone(), w0);
             let Pieza::Pal { ini, mut fin, .. } = self.piezas[k] else { continue };
-            // Lo seguido del mismo trozo se dibuja de una vez.
+            // Consecutive text of the same run is drawn at once.
             while estira == 0. && i < l.piezas.len() {
                 match &self.piezas[l.piezas[i].1] {
                     Pieza::Pal { letra: q, texto, fin: f2, .. } if q == letra => {
