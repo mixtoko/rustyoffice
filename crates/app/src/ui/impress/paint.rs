@@ -95,6 +95,8 @@ impl SlidesView {
             }
             if i == self.current {
                 l.rect((tx - 3.) * e, (ty - 3.) * e, (mw + 6.) * e, (mh + 6.) * e, t.accent);
+            } else if self.is_picked(i) {
+                l.rect((tx - 2.) * e, (ty - 2.) * e, (mw + 4.) * e, (mh + 4.) * e, t.accent);
             } else {
                 l.rect((tx - 1.) * e, (ty - 1.) * e, (mw + 2.) * e, (mh + 2.) * e, t.line);
             }
@@ -107,7 +109,7 @@ impl SlidesView {
                 o.push(Command::Line { x0: tx, y0: ty + mh, x1: tx + mw, y1: ty, thickness: 1., color: t.muted, dash: Dash::Solid });
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
-            let color = if i == self.current { t.accent } else if hidden { t.muted } else { t.text };
+            let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
             o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
