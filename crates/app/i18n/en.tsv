@@ -1521,3 +1521,9 @@ Exportar diapositiva como SVG…	Export Slide as SVG…
 Presentación ODF	ODF Presentation
 Presentación de PowerPoint	PowerPoint Presentation
 Texto enriquecido (RTF)	Rich Text (RTF)
+# Common tools: hyperlinks in slides and drawings
+Abrir hipervínculo	Open Hyperlink
+Para poner un enlace, escribe o elige texto dentro de un cuadro	To add a link, type or select text inside a box
+Solo se admiten enlaces a páginas web y a correos	Only links to web pages and mail addresses are allowed
+Una página web o un correo. Sin dirección se quita el enlace.	A web page or a mail address. Without an address the link is removed.
+el texto ya no está	the text is no longer there

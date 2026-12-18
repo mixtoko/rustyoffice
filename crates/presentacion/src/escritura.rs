@@ -17,6 +17,9 @@ pub enum FormatoT {
     Tam(f32),
     Fuente(String),
     Color(Option<u32>),
+    /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
+    /// `None` removes it.
+    Enlace(Option<(String, String)>),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum FormatoP {
@@ -62,6 +65,25 @@ fn par(tx: &Elem, p: usize) -> Option<&Elem> {
 }
 fn par_mut(tx: &mut Elem, p: usize) -> Option<&mut Elem> {
     tx.elems_mut().filter(|e| e.es("p")).nth(p)
+}
+/// The link at `pos` (the run it is in, or the one it ends): its relationship id and the
+/// stretch of the paragraph the same link covers.
+pub fn enlace_en(tx: &Elem, pos: PosT) -> Option<(String, PosT, PosT)> {
+    let p = par(tx, pos.p)?;
+    // `r:id` (by its local name: hlinkClick has no other `id`).
+    let id = |k: usize| elem(p, k)?.hijo("rPr")?.hijo("hlinkClick")?.atr("id");
+    let t: Vec<(usize, usize, usize)> = tramos(p).into_iter().filter(|(_, a, b)| a < b).collect();
+    let j = t.iter().position(|(_, a, b)| *a <= pos.i && pos.i <= *b && (pos.i < *b || *a < pos.i))?;
+    let r = id(t[j].0)?;
+    let mut a = j;
+    while a > 0 && id(t[a - 1].0).as_ref() == Some(&r) {
+        a -= 1;
+    }
+    let mut b = j;
+    while b + 1 < t.len() && id(t[b + 1].0).as_ref() == Some(&r) {
+        b += 1;
+    }
+    Some((r, PosT { p: pos.p, i: t[a].1 }, PosT { p: pos.p, i: t[b].2 }))
 }
 pub fn largo(tx: &Elem, p: usize) -> usize {
     par(tx, p).map_or(0, |p| p.elems().map(largo_hijo).sum())
@@ -261,6 +283,14 @@ pub(crate) fn aplicar(a: &mut Arbol, rpr: &mut Elem, f: &FormatoT, pre: &str) {
             let mut l = a.nuevo(&nombre(pre, "latin"));
             l.poner_atr("typeface", n);
             insertar(rpr, l, ORDEN_RPR);
+        }
+        FormatoT::Enlace(e) => {
+            rpr.quitar("hlinkClick");
+            if let Some((atr, id)) = e {
+                let mut h = a.nuevo(&nombre(pre, "hlinkClick"));
+                h.poner_atr(atr, id);
+                insertar(rpr, h, ORDEN_RPR);
+            }
         }
         FormatoT::Color(c) => {
             for k in RELLENOS {

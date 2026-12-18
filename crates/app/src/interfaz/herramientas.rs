@@ -5,6 +5,7 @@ use super::*;
 use busqueda::{Fallo, Opciones, Patron};
 
 pub(super) mod contraste;
+mod enlaces;
 pub(super) mod especiales;
 pub(super) mod propiedades;
 mod teclado;
@@ -25,6 +26,10 @@ pub(super) enum Hr {
     Caracter(char),
     /// Closes the open panel.
     CerrarPanel,
+    /// Hyperlinks in slides and drawings.
+    Enlace,
+    AbrirEnlace,
+    QuitarEnlace,
 }
 
 #[derive(Default)]
@@ -109,6 +114,9 @@ impl App {
             Hr::Especiales => self.abrir_especiales(),
             Hr::Caracter(c) => self.insertar_caracter(c),
             Hr::CerrarPanel => self.herr.especiales = None,
+            Hr::Enlace => self.abrir_enlace_lamina(),
+            Hr::AbrirEnlace => return self.ir_a_enlace_lamina(),
+            Hr::QuitarEnlace => self.quitar_enlace_lamina(),
         }
         None
     }
@@ -146,7 +154,7 @@ impl App {
     }
     /// Panels of this module that take every key, before anything else.
     pub(super) fn tecla_panel_herr(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
-        self.tecla_barra(k, m).or_else(|| self.tecla_especiales(k, m, texto))
+        self.tecla_barra(k, m).or_else(|| self.tecla_especiales(k, m, texto)).or_else(|| self.tecla_enlace(k, m))
     }
     pub(super) fn pintar_herr(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         self.pintar_especiales(o, aw, ah, t);
