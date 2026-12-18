@@ -162,6 +162,7 @@ impl Screen for App {
         App::quit(self)
     }
     fn flush(&mut self) {
+        self.password_exit();
         self.tabs.clear()
     }
     fn separate_show(&mut self, on: bool) {

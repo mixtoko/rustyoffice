@@ -37,7 +37,8 @@ pub fn clear(base: &Path) {
             .ok()
             .and_then(|t| SystemTime::now().duration_since(t).ok())
             .is_some_and(|t| t > Duration::from_secs(86_400));
-        if old && e.file_type().is_ok_and(|t| t.is_dir()) {
+        // A copy of a protected document goes at once.
+        if (old || crate::encrypted::is_protected_copy(&e.path())) && e.file_type().is_ok_and(|t| t.is_dir()) {
             let _ = std::fs::remove_dir_all(e.path());
         }
     }
