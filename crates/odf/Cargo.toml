@@ -7,8 +7,11 @@ repository.workspace=true
 [dependencies]
 ooxml.workspace=true
 zip.workspace=true
+# Locates sheetData inside a worksheet without parsing it as a tree; already in the tree via ooxml.
+memchr="2"
 # Para escribir en ODP el contorno de las formas prefijadas de PowerPoint.
 dibujo.workspace=true
 [dev-dependencies]
 presentacion.workspace=true
 documento.workspace=true
+hoja.workspace=true

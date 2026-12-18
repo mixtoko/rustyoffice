@@ -235,7 +235,7 @@ fn diapositivas_con_notas_y_folletos() {
         p.ordenes.push(Orden::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentacion::Presentacion { paginas: (0..7).map(pag).collect(), ocultas: vec![false; 7], notas: (0..7).map(|i| format!("Nota {i}")).collect(), avisos: vec![] };
+    let p = presentacion::Presentacion { paginas: (0..7).map(pag).collect(), ocultas: vec![false; 7], notas: (0..7).map(|i| format!("Nota {i}")).collect(), avisos: vec![], transiciones: vec![] };
     b.app.evento(Evento::Laminas(id, p));
     b.pintar();
     let (cups, prog) = falsos("laminas-lp", "Laser\\n", "Laser");
@@ -243,6 +243,8 @@ fn diapositivas_con_notas_y_folletos() {
     b.app.hacer(Accion::Imprimir);
     hasta(&mut b, |a| a.imp.dialogo.as_ref().is_some_and(|d| d.impresoras.is_some()));
     assert!(dialogo(&b).apaisado, "las diapositivas salen apaisadas");
+    assert!(matches!(b.app.vista(), Some(Vista::Laminas(_))));
+    assert_eq!(dialogo(&b).notas[3], "Nota 3");
     ir_a(&mut b, Fila::Contenido);
     tecla(&mut b, Tecla::Der, false, None);
     assert_eq!(dialogo(&b).hojas_papel(), 7);

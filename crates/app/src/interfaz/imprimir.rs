@@ -340,14 +340,19 @@ fn trabajador(em: Emisor, vigente: Arc<AtomicU64>) -> Option<Sender<Pedido>> {
 
 impl App {
     pub(super) fn abrir_imprimir(&mut self, modo: Modo) {
-        let Some(p) = self.pestanas.get(self.actual) else { return };
+        let Some(p) = self.pestanas.get_mut(self.actual) else { return };
         if p.leyendo {
             self.anotar("Espera a que termine de leerse");
             return;
         }
-        let (clase, fuente, notas, actual, elegidas_doc, libro) = match &p.vista {
+        let (clase, fuente, notas, actual, elegidas_doc, libro) = match &mut p.vista {
+            // Slides being edited are drawn now (they are cached), with the notes being typed.
+            Vista::Laminas(v) => {
+                let notas = Arc::new((0..v.num()).map(|i| v.notas_de(i)).collect());
+                (Clase::Laminas, Some(Arc::new(v.todas(&mut self.fuentes))), notas, v.actual, None, None)
+            }
             Vista::Word(v) => {
-                let notas = Arc::new(v.laminas.as_ref().map(|l| l.notas.clone()).unwrap_or_default());
+                let notas = Arc::<Vec<String>>::default();
                 (if v.laminas.is_some() { Clase::Laminas } else { Clase::Texto }, Some(Arc::new(v.paginas.clone())), notas, v.pagina_actual(), v.paginas_elegidas(), None)
             }
             Vista::Hoja(v) => {
@@ -356,6 +361,7 @@ impl App {
             }
             _ => return,
         };
+        let p = &self.pestanas[self.actual];
         let titulo = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0).to_string();
         let (pestana, ruta, editado) = (p.id, p.ruta.clone(), matches!(&p.vista, Vista::Word(v) if v.con_editor()));
         self.imp.sig += 1;

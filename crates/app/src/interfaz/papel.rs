@@ -67,12 +67,13 @@ impl App {
         Some(Orden2::GuardarComo { id: p.id, nombre: format!("{base}.pdf"), carpeta, pdf: true })
     }
     /// The plain job: every page (in a workbook, the visible sheets or the one in view).
-    pub(super) fn trabajo_basico(&self, destino: Destino) -> Option<Trabajo> {
-        let p = self.pestanas.get(self.actual)?;
-        let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
+    pub(super) fn trabajo_basico(&mut self, destino: Destino) -> Option<Trabajo> {
+        let p = self.pestanas.get_mut(self.actual)?;
+        let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0).to_string();
         let imprime = !matches!(destino, Destino::Archivo(_));
-        let (origen, notas) = match &p.vista {
-            Vista::Word(v) => (Origen::Paginas(Arc::new(v.paginas.clone()), vec![]), Arc::new(v.laminas.as_ref().map(|l| l.notas.clone()).unwrap_or_default())),
+        let (origen, notas) = match &mut p.vista {
+            Vista::Word(v) => (Origen::Paginas(Arc::new(v.paginas.clone()), vec![]), Arc::<Vec<String>>::default()),
+            Vista::Laminas(v) => (Origen::Paginas(Arc::new(v.todas(&mut self.fuentes)), vec![]), Arc::new((0..v.num()).map(|i| v.notas_de(i)).collect())),
             Vista::Hoja(v) => {
                 let visibles = (0..v.libro.hojas.len()).filter(|i| !v.libro.hojas[*i].oculta).collect();
                 // Al imprimir, solo la hoja que se ve.
@@ -81,7 +82,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Trabajo { origen, eleccion: Eleccion::Todas, contenido: Contenido::Paginas, notas, marcas: Marcas::Ninguna, comentarios: false, marcadores: false, op: pdf::Opciones::con_titulo(base), destino })
+        Some(Trabajo { origen, eleccion: Eleccion::Todas, contenido: Contenido::Paginas, notas, marcas: Marcas::Ninguna, comentarios: false, marcadores: false, op: pdf::Opciones::con_titulo(&base), destino })
     }
     /// Runs the job in another thread.
     pub(super) fn hacer_trabajo(&mut self, t: Trabajo) {
@@ -233,7 +234,12 @@ pub(super) fn componer(t: Trabajo, archivo: &str, c: &AtomicBool) -> Result<Hech
         }
     }
     if t.comentarios && directas {
-        op.notas = elegidas.iter().enumerate().flat_map(|(k, i)| fuente[*i].comentarios.iter().map(move |c| pdf::Nota { pagina: k, caja: c.caja, texto: c.destino.to_string() })).collect();
+        // One note per comment, where it starts, signed by its author.
+        op.notas = elegidas.iter().enumerate().flat_map(|(k, i)| fuente[*i].globos.iter().map(move |g| {
+            let c = &g.datos;
+            let texto = if c.autor.trim().is_empty() { c.texto.clone() } else { format!("{}: {}", c.autor.trim(), c.texto) };
+            pdf::Nota { pagina: k, caja: [g.x, g.y, 14., g.h.max(14.)], texto }
+        })).collect();
     }
     // Pages are only copied when they do not all come out as they are.
     let todas_tal_cual = directas && elegidas.len() == n && elegidas.iter().enumerate().all(|(k, i)| k == *i);
