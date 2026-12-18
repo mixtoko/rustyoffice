@@ -122,6 +122,9 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Data validation with drop-down lists.
 - Charts: create, change the type, data, titles, legend and colours, move, resize.
 - Comments, hyperlinks and paste special.
+- Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
+- Split window into two or four panes with draggable split bars; named cell styles (Good, Bad, Heading, Accent, Note…) to apply, create, update and delete; both saved in XLSX and ODS.
+- The fill handle continues weekday and month names (Ctrl-drag toggles series and copy); sort options for case, natural order, custom weekday or month order and left to right.
 - Filters (AutoFilter, Standard Filter with one or two conditions joined by AND or OR, largest or smallest N or N %), multi-column sort, fill series, remove duplicates, text to columns.
 - Name Box and Manage Names (Ctrl+F3) for named ranges with workbook or sheet scope.
 - Merge cells, freeze panes; insert, hide, move and copy rows, columns and sheets, tab colour. Protect a sheet or the workbook structure with an optional password and a choice of what stays allowed; Excel and LibreOffice passwords are understood and kept, never stored in clear.
@@ -251,7 +254,7 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
 - Macros are kept when saving, but never run. Old `.doc`, `.xls` and `.ppt` files protected with a password do not open yet, and the "password to modify" is not enforced.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
-- RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US. There is no Function Wizard yet: functions are typed with autocompletion and help.
+- RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US.
 - Windows and macOS builds are new and less tested than Linux.
 
 The [design document](docs/superpowers/specs/2026-12-18-suite-design.md) (written while the apps still had their Spanish working names) describes where the suite is going.
