@@ -1,4 +1,4 @@
-//! Cursor, movimientos y cambios sobre el documento abierto.
+//! Cursor, movements and changes on the open document.
 use super::*;
 use crate::interfaz::{Aspecto, Tecla};
 use dibujo::Fuentes;
@@ -10,20 +10,20 @@ pub(super) mod combinar;
 
 mod ecuacion;
 
-/// Lo necesario para editar. Existe desde que se pone el cursor.
+/// What is needed to edit. It exists once the cursor is placed.
 pub(super) struct Edita {
     pub(super) ed: Editor,
     estilos: Vec<(String, String)>,
-    /// Formato elegido para lo próximo que se escriba.
+    /// Formatting chosen for the next thing typed.
     pendiente: Vec<FormatoC>,
-    /// Columna que se mantiene al subir y bajar.
+    /// Column kept when moving up and down.
     columna: Option<f32>,
     hitos: maquetacion::Hitos,
     /// Layout in another thread and changes for the navigator.
     fondo: maqueta::Fondo,
 }
 
-/// Distancia del principio del texto a un byte.
+/// Distance from the start of the text to a byte.
 pub(super) fn x_de(t: &TextoPag, b: usize) -> f32 {
     if b == 0 {
         0.
@@ -35,7 +35,7 @@ pub(super) fn x_de(t: &TextoPag, b: usize) -> f32 {
 }
 
 impl VistaWord {
-    /// Se puede editar. Las páginas son las mismas, y ahora cada texto sabe de dónde sale.
+    /// It can be edited. The pages are the same, and now each text knows where it comes from.
     pub fn poner_editor(&mut self, mut ed: Editor, f: &mut Fuentes) {
         let (p, hitos) = maquetacion::maquetar_editable(&ed.doc, f);
         ed.tomar_cambio();
@@ -65,7 +65,7 @@ impl VistaWord {
             e.ed.marcar_guardado()
         }
     }
-    /// Estado del documento, para saber si ha cambiado desde la última copia.
+    /// State of the document, to know whether it has changed since the last copy.
     pub fn version(&self) -> Option<u64> {
         self.edita.as_ref().map(|e| e.ed.version())
     }
@@ -89,19 +89,19 @@ impl VistaWord {
         }
     }
 
-    // ---------- Entre lo que se ve y el documento ----------
+    // ---------- Between what is shown and the document ----------
 
-    /// Sitio del documento de un punto de la página. En lo que no se edita no hay.
+    /// Document position of a point on the page. There is none in what is not edited.
     pub(super) fn sitio(&self, p: Pos) -> Option<Sitio> {
         let v = &self.paginas.get(p.pag)?.textos;
         let t = v.get(p.txt)?;
         if t.sale.p != 0 {
             return Some(Sitio { p: t.sale.p, i: t.sitio(p.byte) });
         }
-        // La marca de una lista vale por el principio de su texto.
+        // A list's marker counts as the start of its text.
         v[p.txt..].iter().take_while(|x| (x.y - t.y).abs() < 1.).find(|x| x.sale.p != 0).map(|x| Sitio { p: x.sale.p, i: x.sale.ini })
     }
-    /// El texto editable más cercano hacia delante o hacia atrás.
+    /// The nearest editable text forwards or backwards.
     fn sitio_cerca(&self, p: Pos, atras: bool) -> Option<Sitio> {
         if let Some(s) = self.sitio(p) {
             return Some(s);
@@ -115,7 +115,7 @@ impl VistaWord {
     }
     fn posicion_de(&self, s: Sitio) -> Option<Pos> {
         let mut mejor: Option<(u32, Pos)> = None;
-        // Un encabezado sale en muchas páginas: se busca primero en la del cursor.
+        // A header appears on many pages: look first on the cursor's page.
         let n = self.paginas.len();
         let desde = match &self.edita {
             Some(e) if e.ed.en_zona(s.p) => self.sel.map_or(0, |x| x.1.pag.min(n.saturating_sub(1))),
@@ -129,7 +129,7 @@ impl VistaWord {
                 if a <= s.i && (s.i < b || a == b && a == s.i) {
                     return Some(Pos { pag, txt, byte: byte(s.i) });
                 }
-                // Si no, el final de lo último que haya antes.
+                // Otherwise, the end of the last thing before it.
                 if b <= s.i && mejor.is_none_or(|m| m.0 <= b) {
                     mejor = Some((b, Pos { pag, txt, byte: byte(b) }));
                 }
@@ -154,13 +154,13 @@ impl VistaWord {
         self.sel = self.posicion_de(s.0).zip(self.posicion_de(s.1));
         self.ver_cursor();
     }
-    /// Caja del cursor en la página.
+    /// Box of the cursor on the page.
     pub(super) fn cursor(&self) -> Option<(usize, Caja)> {
         let (a, b) = self.sel?;
         let t = self.paginas.get(b.pag)?.textos.get(b.txt)?;
         (a == b && self.edita.is_some() && self.sitio(b).is_some()).then(|| (b.pag, [t.x + x_de(t, b.byte), t.y, 0., t.h]))
     }
-    /// Desplaza lo justo para que se vea el cursor.
+    /// Scrolls just enough for the cursor to be visible.
     pub(super) fn ver_cursor(&mut self) {
         let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
         let Some(t) = self.paginas.get(b.pag).and_then(|g| g.textos.get(b.txt)) else { return };
@@ -181,9 +181,9 @@ impl VistaWord {
         }
     }
 
-    // ---------- Cambios ----------
+    // ---------- Changes ----------
 
-    /// Hace un cambio y vuelve a componer las páginas.
+    /// Makes a change and lays out the pages again.
     pub fn editar(&mut self, f: &mut Fuentes, op: impl FnOnce(&mut Editor, Seleccion) -> Result<Seleccion, String>) -> Result<(), String> {
         let s = self.seleccion()?;
         let e = self.edita.as_mut().ok_or("sin editor")?;
@@ -218,7 +218,7 @@ impl VistaWord {
         let v = self.edita.as_mut().map(|e| std::mem::take(&mut e.pendiente)).unwrap_or_default();
         self.editar(f, |e, sel| e.escribir(sel, s, &v))
     }
-    /// Da formato a lo elegido, o a lo que se escriba a continuación.
+    /// Formats the selection, or whatever is typed next.
     pub fn formatear(&mut self, f: &mut Fuentes, v: FormatoC) -> Result<(), String> {
         let s = self.seleccion()?;
         if s.0 != s.1 {
@@ -245,7 +245,7 @@ impl VistaWord {
     pub fn recortar(&self) -> Option<Recorte> {
         self.edita.as_ref()?.ed.copiar(self.seleccion().ok()?)
     }
-    /// Reemplaza el hallazgo actual o todos. Devuelve cuántos.
+    /// Replaces the current match or all of them. Returns how many.
     pub fn reemplazar(&mut self, f: &mut Fuentes, de: &str, a: &str, todo: bool) -> Result<usize, String> {
         let solo = if todo {
             None
@@ -267,7 +267,7 @@ impl VistaWord {
         self.ir(true, y);
         Ok(n)
     }
-    /// Resultados que empiezan en el cursor o después, para seguir reemplazando.
+    /// Results that start at the cursor or after it, to keep replacing.
     pub fn siguiente_al_cursor(&mut self) {
         let Some((_, p)) = self.sel else { return };
         self.cual = self.hallazgos.iter().position(|h| h.1.first().is_some_and(|q| (h.0, q.0, q.1) >= (p.pag, p.txt, p.byte))).unwrap_or(0);
@@ -280,18 +280,18 @@ impl VistaWord {
     pub fn en_lista(&self) -> bool {
         self.prop(|p, _| p.prop.num.is_some() && p.marca.is_some()).unwrap_or(false)
     }
-    /// En el principio de un párrafo, sin nada elegido.
+    /// At the start of a paragraph, with nothing selected.
     pub fn al_inicio(&self) -> bool {
         self.seleccion().is_ok_and(|s| s.0 == s.1 && s.0.i == 0)
     }
 
-    // ---------- Formato de lo elegido ----------
+    // ---------- Formatting of the selection ----------
 
     pub(crate) fn zona(&self, pie: bool) -> Option<(String, bool, bool)> {
         let e = self.edita.as_ref()?;
         Some(e.ed.zona(self.seleccion().ok()?.1.p, pie))
     }
-    /// Sección en la que está el cursor.
+    /// Section the cursor is in.
     pub(crate) fn seccion(&self) -> Option<&documento::Seccion> {
         let e = self.edita.as_ref()?;
         let p = self.seleccion().ok()?.1.p;
@@ -301,7 +301,7 @@ impl VistaWord {
         let e = self.edita.as_ref()?;
         let (a, b) = e.ed.ordenada(self.seleccion().ok()?);
         let p = e.ed.parrafo(a.p)?;
-        // Con algo elegido manda su principio; si no, la letra de la izquierda.
+        // With something selected, its start decides; otherwise, the character to the left.
         let i = if a != b { a.i + 1 } else { a.i.max(1) };
         let mut q = 0;
         let mut c = None;
@@ -361,16 +361,16 @@ impl VistaWord {
         a
     }
 
-    // ---------- Movimientos ----------
+    // ---------- Movements ----------
 
-    /// Textos editables de la misma línea que una posición.
+    /// Editable texts on the same line as a position.
     fn linea(&self, p: Pos) -> Vec<usize> {
         let v = &self.paginas[p.pag].textos;
         let t = &v[p.txt];
         let m = t.y + t.h / 2.;
         (0..v.len()).filter(|i| v[*i].sale.p == t.sale.p && t.sale.p != 0 && (v[*i].y + v[*i].h / 2. - m).abs() < t.h.min(v[*i].h) / 2.).collect()
     }
-    /// Posición más cercana a una columna, en la línea de encima o de debajo.
+    /// Position closest to a column, on the line above or below.
     fn vertical(&self, p: Pos, x: f32, d: i32) -> Option<Pos> {
         let t = self.paginas.get(p.pag)?.textos.get(p.txt)?;
         let m = t.y + t.h / 2.;
@@ -396,7 +396,7 @@ impl VistaWord {
             })?;
         Some(Pos { pag, txt, byte: self.byte_en(&self.paginas[pag].textos[txt], x) })
     }
-    /// Mueve el cursor. Devuelve si la tecla era de movimiento.
+    /// Moves the cursor. Returns whether the key was a movement key.
     pub fn mover_cursor(&mut self, k: Tecla, ampliar: bool, ctrl: bool) -> bool {
         let Ok(sel) = self.seleccion() else { return false };
         let Some((a, b)) = self.sel else { return false };
@@ -416,7 +416,7 @@ impl VistaWord {
         let pos = match k {
             Tecla::Izq | Tecla::Der => {
                 let d = if k == Tecla::Izq { -1 } else { 1 };
-                // Con algo elegido, se va a su borde.
+                // With something selected, it goes to its edge.
                 let s = if sel.0 != sel.1 && !ampliar {
                     let o = e.ed.ordenada(sel);
                     if d < 0 { o.0 } else { o.1 }
@@ -453,7 +453,7 @@ impl VistaWord {
             Tecla::Fin => {
                 let v = &self.paginas[b.pag].textos;
                 let l = self.linea(b);
-                // Sin el espacio ni el salto con el que acaba la línea.
+                // Without the space or the break the line ends with.
                 let util = l.iter().rev().find(|i| !(v[**i].forma.texto.chars().all(char::is_whitespace) && v[**i].tras != Tras::Tab));
                 let ultimo = l.last().copied();
                 let fin_parrafo = ultimo.is_some_and(|i| v[i].tras == Tras::Parrafo && !(v[i].sale.fijo && v[i].forma.texto.is_empty()));
@@ -470,7 +470,7 @@ impl VistaWord {
         self.ver_cursor();
         true
     }
-    /// Olvida lo que dependía de dónde estaba el cursor.
+    /// Forgets what depended on where the cursor was.
     pub(super) fn cursor_movido(&mut self) {
         if let Some(e) = &mut self.edita {
             (e.columna, e.pendiente) = (None, vec![]);

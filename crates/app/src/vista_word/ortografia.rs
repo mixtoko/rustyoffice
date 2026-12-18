@@ -1,7 +1,7 @@
-//! Ortografía en la vista de Word: qué palabras de cada página no están en el diccionario,
-//! y su subrayado ondulado. Solo se miran las páginas que se dibujan, y cada una una sola
-//! vez mientras no cambie: tras una pulsación solo se vuelve a mirar la página recompuesta,
-//! y en ella solo las palabras nuevas llegan al diccionario (las vistas salen de memoria).
+//! Spelling in the Word view: which words on each page are not in the dictionary,
+//! and their wavy underline. Only the pages being drawn are checked, each one only
+//! once while it does not change: after a key press only the relaid-out page is checked again,
+//! and on it only new words reach the dictionary (words already seen come from memory).
 use super::*;
 use crate::interfaz::{Emisor, Evento};
 use documento::idioma;
@@ -12,7 +12,7 @@ use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Idioma si ni el texto ni el documento dicen nada.
+/// Language when neither the text nor the document says anything.
 pub const IDIOMA_DEFECTO: &str = "es-ES";
 
 /// Language for texts that do not say theirs: the one in Preferences, else the system's (so an
@@ -34,27 +34,27 @@ pub fn refrescar_idioma_defecto() -> Arc<str> {
 static DEFECTO: std::sync::RwLock<Option<Arc<str>>> = std::sync::RwLock::new(None);
 const ROJO: u32 = 0xE0201C;
 
-/// Palabra que no está en el diccionario: texto y byte donde empieza y acaba en su página.
+/// Word that is not in the dictionary: text, and the byte where it starts and ends on its page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Errata {
     pub a: (usize, usize),
     pub b: (usize, usize),
     pub palabra: String,
-    /// Código del diccionario con que se miró, como `es-ES`.
+    /// Code of the dictionary it was checked with, as `es-ES`.
     pub idioma: String,
 }
 
 #[derive(Default)]
 pub struct Erratas {
-    /// Por página: huella de su texto y lo encontrado.
+    /// Per page: fingerprint of its text and what was found.
     paginas: Vec<Option<(u64, Vec<Errata>)>>,
-    /// Con qué versión del revisor se miró.
+    /// Which version of the checker it was checked with.
     version: u64,
-    /// Lo encontrado por párrafo, para las páginas que solo se han movido.
+    /// What was found per paragraph, for pages that have only moved.
     parrafos: Parrafos,
-    /// Idioma elegido para todo el documento, en lugar del de cada texto.
+    /// Language chosen for the whole document, instead of each text's own.
     pub idioma: Option<String>,
-    /// El revisor de la aplicación; sin él no se revisa.
+    /// The application's checker; without it nothing is checked.
     pub rev: Option<Compartido>,
 }
 
@@ -62,9 +62,9 @@ pub struct Erratas {
 pub enum Veredicto {
     Bien,
     Mal,
-    /// El diccionario se está cargando.
+    /// The dictionary is loading.
     Espera,
-    /// No hay diccionario para ese idioma, o la revisión está apagada.
+    /// There is no dictionary for that language, or checking is turned off.
     NoSe,
 }
 
@@ -81,28 +81,28 @@ enum Llegada {
 
 pub type Compartido = Arc<Mutex<Revisor>>;
 
-/// Para medir: tiempo total mirando páginas (ns) y cuántas veces.
+/// For measuring: total time spent checking pages (ns) and how many times.
 pub static GASTO: [std::sync::atomic::AtomicU64; 2] = [std::sync::atomic::AtomicU64::new(0), std::sync::atomic::AtomicU64::new(0)];
 
-/// Diccionarios cargados, diccionario personal y palabras ignoradas: uno para toda la aplicación.
+/// Loaded dictionaries, personal dictionary and ignored words: one for the whole application.
 pub struct Revisor {
     pub activa: bool,
     dics: HashMap<String, Estado>,
-    /// Código pedido → diccionario que le toca (`es-MX` → `es_ES`), o ninguno.
+    /// Requested code → the dictionary that applies (`es-MX` → `es_ES`), or none.
     alias: HashMap<String, Option<String>>,
     personal: Option<Personal>,
     personal_pedido: bool,
     ignoradas: HashSet<String>,
     sugeridas: HashMap<String, Vec<String>>,
-    /// Cambia cuando algo puede volver correcta o incorrecta una palabra.
+    /// Changes whenever something may turn a word correct or incorrect.
     pub version: u64,
     buzon: Arc<Mutex<Vec<Llegada>>>,
     emisor: Option<Emisor>,
-    /// Para medir: cuánto tardó cada carga.
+    /// For measuring: how long each load took.
     pub cargas: Vec<(String, Duration)>,
 }
 
-/// En las pruebas nunca se toca la configuración de verdad.
+/// Tests never touch the real configuration.
 fn ruta_personal() -> Option<std::path::PathBuf> {
     if cfg!(test) {
         return Some(std::env::temp_dir().join(format!("oficina-pruebas-{}/diccionario.txt", std::process::id())));
@@ -114,7 +114,7 @@ fn clave_sug(idioma: &str, w: &str) -> String {
     format!("{idioma}\u{0}{w}")
 }
 
-/// `Hola` → `hola`, para que lo añadido en minúsculas valga a principio de frase.
+/// `Hola` → `hola`, so that what was added in lowercase also counts at the start of a sentence.
 fn sin_inicial(w: &str) -> Option<String> {
     let mut c = w.chars();
     let p = c.next()?;
@@ -140,17 +140,17 @@ impl Revisor {
     pub fn compartido(emisor: Option<Emisor>) -> Compartido {
         Arc::new(Mutex::new(Revisor::nuevo(emisor)))
     }
-    /// Diccionario para un código, o ninguno si no está instalado.
+    /// Dictionary for a code, or none if it is not installed.
     fn clave(&mut self, codigo: &str) -> Option<String> {
         if let Some(c) = self.alias.get(codigo) {
             return c.clone();
         }
-        // Unas pocas comprobaciones de archivos, una vez por idioma.
+        // A few file checks, once per language.
         let c = ::ortografia::buscar(codigo).map(|(a, _)| a.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
         self.alias.insert(codigo.to_string(), c.clone());
         c
     }
-    /// Lee en otro hilo un diccionario (y el personal la primera vez).
+    /// Reads a dictionary in another thread (and the personal one the first time).
     fn pedir(&mut self, clave: &str) {
         self.dics.insert(clave.to_string(), Estado::Cargando);
         let (buzon, em, c) = (self.buzon.clone(), self.emisor.clone(), clave.to_string());
@@ -170,7 +170,7 @@ impl Revisor {
             }
         });
     }
-    /// Recoge lo que han terminado los otros hilos. Devuelve si cambia algo.
+    /// Collects what the other threads have finished. Returns whether anything changes.
     pub fn recoger(&mut self) -> bool {
         let v = match self.buzon.lock() {
             Ok(mut b) => std::mem::take(&mut *b),
@@ -198,7 +198,7 @@ impl Revisor {
         }
         cambia
     }
-    /// Algún diccionario está a medio cargar.
+    /// Some dictionary is half loaded.
     pub fn cargando(&self) -> bool {
         self.dics.values().any(|e| matches!(e, Estado::Cargando))
     }
@@ -210,7 +210,7 @@ impl Revisor {
         if !self.activa {
             return Veredicto::NoSe;
         }
-        // Lo normal, sin copiar cadenas: idioma ya visto y diccionario listo.
+        // The usual case, without copying strings: language already seen and dictionary ready.
         let bien = match self.alias.get(codigo) {
             Some(None) => return Veredicto::NoSe,
             Some(Some(clave)) => match self.dics.get_mut(clave.as_str()) {
@@ -233,7 +233,7 @@ impl Revisor {
             Veredicto::Mal
         }
     }
-    /// Para pruebas: un diccionario ya cargado para un código.
+    /// For tests: an already loaded dictionary for a code.
     #[cfg(test)]
     pub fn con_diccionario(&mut self, codigo: &str, d: Diccionario) {
         self.alias.insert(codigo.into(), Some(codigo.into()));
@@ -262,7 +262,7 @@ impl Revisor {
         self.recoger();
         self.sugeridas.get(&clave_sug(codigo, w)).cloned()
     }
-    /// Pide sugerencias en otro hilo: las largas pueden tardar decenas de milisegundos.
+    /// Requests suggestions in another thread: long ones may take tens of milliseconds.
     pub fn pedir_sugerencias(&mut self, codigo: &str, w: &str, max: usize) -> Option<mpsc::Receiver<Vec<String>>> {
         let clave = self.clave(codigo)?;
         let Some(Estado::Listo(c)) = self.dics.get(&clave) else { return None };
@@ -270,7 +270,7 @@ impl Revisor {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let v = std::panic::catch_unwind(|| d.sugerencias(&w, max)).unwrap_or_default();
-            // Primero a la memoria: quien reciba por el canal ya las encuentra allí.
+            // Into memory first: whoever receives through the channel finds them there already.
             if let Ok(mut b) = buzon.lock() {
                 b.push(Llegada::Sugerencias(k, v.clone()));
             }
@@ -283,8 +283,8 @@ impl Revisor {
     }
 }
 
-/// Huella de lo que hay en una página: si no cambia, lo encontrado sigue valiendo.
-/// Se calcula en cada dibujo: mezcla rápida, sin SipHash.
+/// Fingerprint of what is on a page: if it does not change, what was found still holds.
+/// It is computed on every draw: a fast mix, no SipHash.
 fn huella(g: &Pagina) -> u64 {
     let mezcla = |h: u64, x: u64| (h.rotate_left(5) ^ x).wrapping_mul(0x517c_c1b7_2722_0a95);
     g.textos.iter().fold(g.textos.len() as u64, |h, t| {
@@ -294,22 +294,22 @@ fn huella(g: &Pagina) -> u64 {
     })
 }
 
-/// Palabras desconocidas de un párrafo (o de su trozo en una página): desde, hasta e idioma.
+/// Unknown words of a paragraph (or of its piece on a page): start, end and language.
 type DelParrafo = Arc<[(usize, usize, Arc<str>)]>;
-/// Lo encontrado en cada párrafo según su contenido: un párrafo que solo se ha movido
-/// (porque el de encima creció) no se vuelve a cortar en palabras.
+/// What was found in each paragraph according to its content: a paragraph that has only moved
+/// (because the one above grew) is not split into words again.
 pub type Parrafos = HashMap<u64, DelParrafo, std::hash::BuildHasherDefault<::ortografia::Rapido>>;
 
-/// Busca las palabras desconocidas de una página. Devuelve también si está completa
-/// (falso si esperaba algún diccionario).
+/// Finds the unknown words of a page. Also returns whether it is complete
+/// (false if it was waiting for some dictionary).
 pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: &mut Parrafos) -> (Vec<Errata>, bool) {
     use std::hash::{Hash, Hasher};
     let mut v = vec![];
     let mut completa = true;
-    // Textos seguidos de un mismo renglón o párrafo, con dónde empieza cada uno.
+    // Consecutive texts of the same line or paragraph, with where each one starts.
     let mut tira = String::new();
     let mut trozos: Vec<(usize, usize)> = vec![];
-    // Código de cada idioma de la página, calculado una vez.
+    // Code of each language on the page, computed once.
     let mut nombres: HashMap<u16, Arc<str>> = HashMap::new();
     if memo.len() > 50_000 {
         memo.clear();
@@ -343,7 +343,7 @@ pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: 
                     }
                 }
                 let w: DelParrafo = w.into();
-                // A medio cargar no se guarda.
+                // Half loaded, it is not stored.
                 if entera {
                     memo.insert(clave, w.clone());
                 }
@@ -359,7 +359,7 @@ pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: 
         trozos.clear();
     };
     for (q, t) in g.textos.iter().enumerate() {
-        // Campos, objetos y marcas cortan las palabras.
+        // Fields, objects and marks split words.
         if t.sale.fijo {
             soltar(&mut tira, &mut trozos);
             continue;
@@ -375,7 +375,7 @@ pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: 
 }
 
 impl Erratas {
-    /// Lo encontrado en una página, mirándola si hace falta.
+    /// What was found on a page, checking it if needed.
     pub fn de_pagina(&mut self, i: usize, g: &Pagina) -> Option<&[Errata]> {
         let t = Instant::now();
         self.mirar_pagina(i, g)?;
@@ -401,7 +401,7 @@ impl Erratas {
         let h = huella(g);
         if self.paginas[i].as_ref().is_none_or(|x| x.0 != h) {
             let (v, completa) = revisar_pagina(g, &mut r, self.idioma.as_deref(), &mut self.parrafos);
-            // A medio cargar no se guarda: se mira otra vez al llegar el diccionario.
+            // Half loaded, it is not stored: it is checked again when the dictionary arrives.
             self.paginas[i] = Some((if completa { h } else { h ^ 1 }, v));
         }
         Some(())
@@ -435,8 +435,8 @@ pub fn ondulada(o: &mut Vec<Orden>, x0: f32, x1: f32, y: f32, px: f32) {
     o.push(Orden::Poligono { puntos: arriba, color: ROJO });
 }
 
-/// Subraya en rojo ondulado lo desconocido de una página. `cursor` es dónde se escribe:
-/// la palabra que acaba justo ahí aún se está tecleando y no se marca.
+/// Underlines the unknown words of a page with a red wavy line. `cursor` is where typing happens:
+/// the word that ends right there is still being typed and is not marked.
 pub(super) fn pintar(er: &mut Erratas, i: usize, g: &Pagina, cursor: Option<Pos>, k: f32, o: &mut Vec<Orden>) {
     let fin = cursor.filter(|c| c.pag == i).map(|c| (c.txt, c.byte));
     pintar_en(er, i, g, &|e| Some(e.b) == fin, k, o);
@@ -450,7 +450,7 @@ pub fn pintar_en(er: &mut Erratas, i: usize, g: &Pagina, saltar: &dyn Fn(&Errata
         }
         for (q, x0, x1) in tramos_errata(g, x) {
             let t = &g.textos[q];
-            // Bajo la línea base, que queda a un cuarto del cuerpo del borde inferior.
+            // Below the baseline, which sits a quarter of the font size above the bottom edge.
             ondulada(o, x0, x1, t.y + t.h - t.tam * 0.1, 1. / k);
         }
     }
@@ -479,7 +479,7 @@ pub struct Antes {
 }
 
 impl VistaWord {
-    /// Palabra desconocida bajo un punto de la pantalla.
+    /// Unknown word under a point of the screen.
     pub fn errata_en(&mut self, x: f32, y: f32) -> Option<(usize, Errata)> {
         if self.laminas.is_some() {
             return None;
@@ -488,14 +488,14 @@ impl VistaWord {
         let (pag, px, py) = self.en_pagina(x, y)?;
         let g = self.paginas.get(pag)?;
         let t = g.textos.get(p.txt)?;
-        // Debe caer sobre el texto, no al lado.
+        // It must fall on the text, not beside it.
         if !crate::dentro([t.x - 1., t.y, t.w + 2., t.h], px, py) {
             return None;
         }
         let v = self.erratas.de_pagina(pag, g)?;
         v.iter().find(|e| e.a <= (p.txt, p.byte) && (p.txt, p.byte) <= e.b).map(|e| (pag, e.clone()))
     }
-    /// Para pruebas: punto de la pantalla en medio de la errata número `n` de la primera página.
+    /// For tests: screen point in the middle of misspelling number `n` on the first page.
     #[cfg(test)]
     pub fn punto_errata(&mut self, n: usize) -> Option<(f32, f32)> {
         let g = self.paginas.first()?;
@@ -505,7 +505,7 @@ impl VistaWord {
         let x = t.x + edicion::x_de(t, e.a.1) + 2.;
         Some((ox + x * self.k(), oy + (t.y + t.h / 2.) * self.k()))
     }
-    /// Para pruebas: las palabras marcadas en la primera página.
+    /// For tests: the words marked on the first page.
     #[cfg(test)]
     pub fn marcadas(&mut self) -> Vec<String> {
         let Some(g) = self.paginas.first() else { return vec![] };
@@ -607,7 +607,7 @@ impl VistaWord {
         let mut q = ooxml::Paquete::de_bytes(b).unwrap();
         q.parte("word/document.xml").unwrap()
     }
-    /// La errata sigue donde estaba, con el mismo texto.
+    /// The misspelling is still where it was, with the same text.
     fn sigue(&self, pag: usize, e: &Errata) -> bool {
         let Some(g) = self.paginas.get(pag) else { return false };
         let mut s = String::new();
@@ -619,18 +619,18 @@ impl VistaWord {
         }
         s == e.palabra
     }
-    /// Elige la palabra en el documento y la enseña.
+    /// Selects the word in the document and shows it.
     pub fn elegir_errata(&mut self, pag: usize, e: &Errata) {
         let a = Pos { pag, txt: e.a.0, byte: e.a.1 };
         let b = Pos { pag, txt: e.b.0, byte: e.b.1 };
         self.sel = Some((a, b));
         self.ver_cursor();
     }
-    /// Lo elegido en el documento sigue siendo esa palabra.
+    /// The selection in the document is still that word.
     pub fn errata_elegida(&self, pag: usize, e: &Errata) -> bool {
         self.sel == Some((Pos { pag, txt: e.a.0, byte: e.a.1 }, Pos { pag, txt: e.b.0, byte: e.b.1 }))
     }
-    /// Sustituye la palabra, como un cambio que se puede deshacer.
+    /// Replaces the word, as a change that can be undone.
     pub fn cambiar_errata(&mut self, f: &mut Fuentes, pag: usize, e: &Errata, nueva: &str) -> Result<(), String> {
         if !self.sigue(pag, e) {
             return Err("El texto ha cambiado: vuelve a pulsar sobre la palabra".into());
@@ -643,12 +643,12 @@ impl VistaWord {
         self.sel = Some((a, b));
         self.editar(f, |ed, s| ed.escribir(s, nueva, &[]))
     }
-    /// Cursor o principio de lo elegido.
+    /// Cursor, or start of the selection.
     pub fn donde_cursor(&self) -> Option<(usize, usize, usize)> {
         self.orden_sel().map(|s| s.0).or(self.sel.map(|s| s.1)).map(|p| (p.pag, p.txt, p.byte))
     }
-    /// Siguiente palabra desconocida desde un punto (página, texto, byte) hasta otro o hasta
-    /// el final. `Err` si algún diccionario aún se está cargando.
+    /// Next unknown word from one point (page, text, byte) up to another or up to
+    /// the end. `Err` if some dictionary is still loading.
     pub fn siguiente_errata(&mut self, desde: (usize, usize, usize), hasta: Option<(usize, usize, usize)>) -> Result<Option<(usize, Errata)>, ()> {
         let fin = hasta.map_or(self.paginas.len(), |h| (h.0 + 1).min(self.paginas.len()));
         for i in desde.0..fin {
@@ -656,7 +656,7 @@ impl VistaWord {
             let Some(v) = self.erratas.de_pagina(i, g) else { return Ok(None) };
             let dentro = |e: &&Errata| (i, e.a.0, e.a.1) >= desde && hasta.is_none_or(|h| (i, e.a.0, e.a.1) < h);
             let hallada = v.iter().find(dentro).cloned();
-            // Con una página a medias se podría saltar alguna.
+            // With a half-checked page one could be skipped.
             if !self.erratas.completa(i, g) {
                 return Err(());
             }
@@ -672,7 +672,7 @@ impl VistaWord {
 pub mod pruebas {
     use super::*;
 
-    /// Diccionario pequeño de prueba, como si fuera el español.
+    /// Small test dictionary, standing in for the Spanish one.
     pub fn diccionario() -> Diccionario {
         let aff = "SET UTF-8\nTRY aeoinsrtlcdmpuh\nREP 1\nREP on ón\nSFX S Y 1\nSFX S 0 s [aeiou]\n";
         let dic = "12\nhola\nmundo\ncamión\ncasa/S\nprueba/S\ntexto/S\nel\nla\nde\ncon\nuno\ndos\n";
@@ -715,7 +715,7 @@ pub mod pruebas {
             ("cam", Tras::Nada, es),
             ("ionn", Tras::Nada, es),
             (" mundo", Tras::Parrafo, 0),
-            // Sin diccionario de inglés: no se marca.
+            // Without an English dictionary: not marked.
             ("this is wrongg", Tras::Parrafo, en),
             ("xyzzy", Tras::Nada, idioma::SIN_REVISION),
             (" casas ONU 3er pepe@x.es", Tras::Parrafo, 0),
@@ -723,13 +723,13 @@ pub mod pruebas {
         let (v, completa) = revisar_pagina(&g, &mut r, None, &mut Parrafos::default());
         assert!(completa);
         assert_eq!(palabras(&v), ["camion", "camionn"]);
-        // La palabra partida en dos textos va del uno al otro.
+        // The word split across two texts goes from one to the other.
         assert_eq!((v[1].a, v[1].b), ((1, 0), (2, 4)));
         assert_eq!(v[0].idioma, "es-ES");
-        // Con un idioma elegido para todo, el inglés también se mira con él.
+        // With a language chosen for everything, English is also checked with it.
         let (v, _) = revisar_pagina(&g, &mut r, Some("es-ES"), &mut Parrafos::default());
         assert_eq!(palabras(&v), ["camion", "camionn", "this", "is", "wrongg"]);
-        // Sin diccionario para el elegido, nada.
+        // Without a dictionary for the chosen one, nothing.
         let (v, _) = revisar_pagina(&g, &mut r, Some("zz-ZZ"), &mut Parrafos::default());
         assert!(v.is_empty());
         r.activa = false;
@@ -743,13 +743,13 @@ pub mod pruebas {
         let g = pagina(&[("hola holaa", Tras::Parrafo, 0)]);
         assert_eq!(palabras(e.de_pagina(0, &g).unwrap()), ["holaa"]);
         assert!(e.completa(0, &g));
-        // Ignorar cambia la versión: se vuelve a mirar y ya no sale.
+        // Ignoring changes the version: it is checked again and no longer shows up.
         r.lock().unwrap().ignorar("holaa");
         assert!(e.de_pagina(0, &g).unwrap().is_empty());
-        // Otra página en el mismo sitio (otro texto) se mira de nuevo.
+        // Another page in the same place (another text) is checked again.
         let g2 = pagina(&[("hola mundoo", Tras::Parrafo, 0)]);
         assert_eq!(palabras(e.de_pagina(0, &g2).unwrap()), ["mundoo"]);
-        // Lo añadido en minúscula vale con mayúscula inicial.
+        // What was added in lowercase also counts with an initial capital.
         let g3 = pagina(&[("Mundoo", Tras::Parrafo, 0)]);
         r.lock().unwrap().ignorar("mundoo");
         assert!(e.de_pagina(1, &g3).unwrap().is_empty());
@@ -757,7 +757,7 @@ pub mod pruebas {
 
     #[test]
     fn espera_al_diccionario_sin_guardar() {
-        // Un idioma que no existe en el sistema: no se marca ni se espera.
+        // A language that does not exist on the system: neither marked nor waited for.
         let r = Revisor::compartido(None);
         let mut e = Erratas { rev: Some(r.clone()), idioma: Some("qq-QQ".into()), ..Default::default() };
         let g = pagina(&[("holaa", Tras::Parrafo, 0)]);
@@ -776,7 +776,7 @@ pub mod pruebas {
         r.lock().unwrap().con_diccionario("es-ES", Diccionario::de_archivos(a, d).unwrap());
         let carga = t.elapsed();
         let frase = "El corrector ortográfico revisa el texto mientras escribes y subraya las palabras que no conoce. ";
-        // Cada párrafo distinto: las mismas palabras en otro orden.
+        // Each paragraph different: the same words in another order.
         let p: Vec<&str> = frase.split(' ').collect();
         let frases: Vec<String> = (0..40).map(|i| (0..p.len()).map(|k| p[(k * 7 + i) % p.len()]).collect::<Vec<_>>().join(" ") + " ").collect();
         let trozos: Vec<(&str, Tras, u16)> = frases.iter().map(|f| (f.as_str(), Tras::Parrafo, 0)).collect();
@@ -792,7 +792,7 @@ pub mod pruebas {
         let t = Instant::now();
         e.de_pagina(0, &g);
         let memoria = t.elapsed();
-        // La misma página movida: los párrafos ya están vistos.
+        // The same page moved: its paragraphs are already seen.
         let mut g2 = g.clone();
         g2.textos.iter_mut().for_each(|t| t.y += 5.);
         let t = Instant::now();

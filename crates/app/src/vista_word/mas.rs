@@ -1,23 +1,23 @@
-//! Lo que la interfaz de Folio necesita de la vista: comentarios en el margen, recuento,
-//! encabezados editables en su sitio y acceso al editor.
+//! What RustyWriter's interface needs from the view: comments in the margin, word count,
+//! headers editable in place, and access to the editor.
 use super::*;
 use dibujo::Fuentes;
 use documento::edicion::{Cambio, Editor, Seleccion, Sitio};
 use documento::{Bloque, Cont, Documento, Parrafo, TipoRev};
 use std::collections::HashMap;
 
-/// Ancho de la columna de comentarios a la derecha de las páginas, en puntos.
+/// Width of the comments column to the right of the pages, in points.
 pub const ANCHO_GLOBOS: f32 = 190.;
 
-/// Comentario visible y dónde está su ancla en la pantalla.
+/// Visible comment and where its anchor is on the screen.
 pub struct GloboVisto {
     pub comentario: usize,
     pub datos: std::sync::Arc<documento::Comentario>,
-    /// Ancla en el texto, en píxeles lógicos de la ventana.
+    /// Anchor in the text, in the window's logical pixels.
     pub x: f32,
     pub y: f32,
     pub alto: f32,
-    /// Borde derecho de la página.
+    /// Right edge of the page.
     pub derecha: f32,
 }
 
@@ -38,11 +38,11 @@ impl std::ops::SubAssign for Cuenta {
         self.letras = self.letras.saturating_sub(o.letras);
     }
 }
-/// Palabras y caracteres de un texto.
+/// Words and characters of a text.
 pub fn contar(t: &str) -> Cuenta {
     Cuenta { palabras: t.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| w.chars().any(char::is_alphanumeric)).count() as u32, letras: t.chars().filter(|c| !c.is_control()).count() as u32 }
 }
-/// Texto que cuenta de un párrafo entre dos posiciones: sin lo borrado.
+/// Text of a paragraph that counts between two positions: without what was deleted.
 fn texto_vivo(p: &Parrafo, desde: u32, hasta: u32) -> String {
     let mut s = String::new();
     let mut q = 0u32;
@@ -64,7 +64,7 @@ fn cuenta_parrafo(p: &Parrafo) -> Cuenta {
     contar(&texto_vivo(p, 0, u32::MAX))
 }
 
-/// Recuento del cuerpo del documento: por párrafo, para rehacer solo el que cambia.
+/// Count of the document body: per paragraph, so only the one that changes is redone.
 #[derive(Default)]
 pub struct Cuentas {
     por: HashMap<u32, Cuenta>,
@@ -72,7 +72,7 @@ pub struct Cuentas {
     sel: Option<((Sitio, Sitio), Cuenta)>,
 }
 impl Cuentas {
-    /// Apunta lo que ha cambiado; lo que no se sabe se recuenta al pedirlo.
+    /// Records what changed; whatever is unknown is counted again when asked for.
     pub fn cambio(&mut self, c: Cambio, d: &Documento) {
         self.sel = None;
         match c {
@@ -154,7 +154,7 @@ impl VistaWord {
     pub fn seleccion_actual(&self) -> Option<Seleccion> {
         self.seleccion().ok()
     }
-    /// Vuelve a componer todo, por un cambio de lo que se enseña.
+    /// Lays out everything again, because of a change in what is shown.
     pub fn recomponer(&mut self, f: &mut Fuentes) {
         let Some(e) = &mut self.edita else { return };
         e.ed.forzar_todo();
@@ -172,18 +172,18 @@ impl VistaWord {
         self.ir(false, x);
         self.ir(true, y);
     }
-    /// Pone el cursor en un sitio del documento y lo enseña.
+    /// Puts the cursor at a position in the document and shows it.
     pub fn ir_a_sitio(&mut self, s: Seleccion) {
         self.cursor_movido();
         self.poner_sel(s);
     }
 
-    /// Lo elegido en HTML, para copiarlo con formato.
+    /// The selection as HTML, to copy it with formatting.
     pub fn html_de_seleccion(&self) -> Option<String> {
         let s = self.seleccion().ok().filter(|s| s.0 != s.1)?;
         Some(self.editor()?.html_de(s))
     }
-    /// El documento como texto (`txt`), como página web (`html`) o en RTF; `None` con otra extensión.
+    /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
     pub fn exportar(&self, ext: &str, titulo: &str) -> Option<Result<Vec<u8>, String>> {
         if !matches!(ext, "txt" | "html" | "htm" | "rtf") {
             return None;
@@ -198,9 +198,9 @@ impl VistaWord {
         .into_bytes()))
     }
 
-    // ---------- Recuento ----------
+    // ---------- Word count ----------
 
-    /// Palabras y caracteres del documento y de lo elegido, para la barra de abajo.
+    /// Words and characters of the document and of the selection, for the bottom bar.
     pub fn recuento(&mut self) -> Option<String> {
         let sel = self.seleccion().ok();
         let e = self.edita.as_ref()?;
@@ -238,13 +238,13 @@ impl VistaWord {
         })
     }
 
-    // ---------- Comentarios en el margen ----------
+    // ---------- Comments in the margin ----------
 
-    /// Columna de comentarios a la derecha, si alguna página los tiene.
+    /// Comments column on the right, if any page has them.
     pub(super) fn medir_globos(&mut self) {
         self.extra = if self.paginas.iter().any(|g| !g.globos.is_empty()) { ANCHO_GLOBOS } else { 0. };
     }
-    /// Comentarios de las páginas que se ven, con su ancla en la pantalla.
+    /// Comments of the visible pages, with their anchor on the screen.
     pub fn globos(&self) -> Vec<GloboVisto> {
         let mut v = vec![];
         if self.extra == 0. || self.paginas.is_empty() {
@@ -270,16 +270,16 @@ impl VistaWord {
         self.k()
     }
 
-    // ---------- Encabezados y pies en su sitio ----------
+    // ---------- Headers and footers in place ----------
 
-    /// Si un texto de la página se puede tocar ahora: los encabezados y pies solo al editarlos.
+    /// Whether a text on the page can be touched now: headers and footers only while editing them.
     pub(super) fn admite(&self, p: u32) -> bool {
         match &self.edita {
             Some(e) if p != 0 => e.ed.en_zona(p) == self.en_zona,
             _ => true,
         }
     }
-    /// Doble clic en un encabezado o pie lo edita; un clic en el texto vuelve al cuerpo.
+    /// Double click on a header or footer edits it; a click on the text goes back to the body.
     pub(super) fn tocar_zona(&mut self, x: f32, y: f32, veces: u32) {
         let Some(e) = &self.edita else { return };
         let Some((pag, px, py)) = self.en_pagina(x, y) else { return };
@@ -297,7 +297,7 @@ impl VistaWord {
             self.en_zona = false;
         }
     }
-    /// Doble clic en el hueco de arriba o de abajo de una página: encabezado (`false`) o pie (`true`).
+    /// Double click in the gap above or below a page: header (`false`) or footer (`true`).
     pub fn hueco_de_zona(&self, x: f32, y: f32) -> Option<bool> {
         let e = self.edita.as_ref()?;
         let (pag, px, py) = self.en_pagina(x, y)?;
@@ -305,7 +305,7 @@ impl VistaWord {
         if px < 0. || px > g.ancho || py < 0. || py > g.alto {
             return None;
         }
-        // La sección de la página: la del primer texto del cuerpo que tenga.
+        // The page's section: that of the first body text it has.
         let p = g.textos.iter().find(|t| t.sale.p != 0 && e.ed.en_cuerpo(t.sale.p))?.sale.p;
         let s = e.ed.doc.secciones.get(e.ed.seccion_de(p))?;
         if py < s.margen[0] {
@@ -325,7 +325,7 @@ impl VistaWord {
     pub fn entrar_en_zona(&mut self) {
         self.en_zona = true;
     }
-    /// Caja en la pantalla de los encabezados y pies de las páginas que se ven, para marcarlos.
+    /// On-screen box of the headers and footers of the visible pages, to outline them.
     pub fn cajas_de_zona(&self) -> Vec<(Caja, bool)> {
         let mut v = vec![];
         let Some(e) = self.edita.as_ref().filter(|_| self.en_zona) else { return v };
@@ -352,7 +352,7 @@ impl VistaWord {
         }
         v
     }
-    /// Página de cada párrafo del cuerpo (la primera en la que sale), contando desde 1.
+    /// Page of each body paragraph (the first one it appears on), counting from 1.
     pub fn paginas_de_parrafos(&self) -> HashMap<u32, usize> {
         let mut m = HashMap::new();
         for (i, g) in self.paginas.iter().enumerate() {
@@ -364,7 +364,7 @@ impl VistaWord {
         }
         m
     }
-    /// Página del cursor, contando desde 1.
+    /// Page of the cursor, counting from 1.
     pub fn pagina_del_cursor(&self) -> usize {
         self.sel.map_or(self.pagina_actual(), |s| s.1.pag) + 1
     }

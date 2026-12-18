@@ -1,4 +1,4 @@
-//! Vista de un documento de Word: hojas separadas con desplazamiento continuo.
+//! View of a Word document: separate pages with continuous scrolling.
 mod edicion;
 pub mod mas;
 mod papel;
@@ -9,7 +9,7 @@ use dibujo::{Lienzo, Orden, Pintor};
 use maquetacion::{Pagina, TextoPag, Tras};
 
 const HUECO: f32 = 14.;
-/// Píxeles por punto al 100 %.
+/// Pixels per point at 100 %.
 const PPP: f32 = 96. / 72.;
 
 #[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Default)]
@@ -18,12 +18,12 @@ struct Pos {
     txt: usize,
     byte: usize,
 }
-/// Las presentaciones ya tienen vista propia (`interfaz::proyector`).
+/// Presentations already have their own view (`interfaz::proyector`).
 pub struct Laminas;
 #[derive(Default)]
 pub struct VistaWord {
     pub paginas: Vec<Pagina>,
-    /// Inicio vertical de cada página, en puntos y sin contar los huecos.
+    /// Vertical start of each page, in points and without counting the gaps.
     tope: Vec<f64>,
     ancho: f32,
     pub zoom: f32,
@@ -33,23 +33,23 @@ pub struct VistaWord {
     sel: Option<(Pos, Pos)>,
     pub hallazgos: Vec<(usize, Vec<(usize, usize, usize)>)>,
     pub cual: usize,
-    /// Distinguir mayúsculas y solo palabras completas.
+    /// Match case and whole words only.
     pub busqueda: documento::edicion::Busqueda,
-    /// Zoom puesto por el usuario: no se vuelve a ajustar al ancho.
+    /// Zoom set by the user: it is not fitted to the width again.
     tocado: bool,
     edita: Option<Box<edicion::Edita>>,
-    /// Si es una presentación, lo que no está en las páginas.
+    /// If it is a presentation, what is not on the pages.
     pub laminas: Option<Laminas>,
-    /// Por qué no se puede editar.
+    /// Why it cannot be edited.
     pub no_editable: Option<String>,
     /// Mail merge preview.
     previa: Option<Box<edicion::combinar::Previa>>,
-    /// Columna de comentarios a la derecha de las páginas, en puntos.
+    /// Comments column to the right of the pages, in points.
     extra: f32,
-    /// Se editan los encabezados y pies, y no el cuerpo.
+    /// The headers and footers are being edited, not the body.
     en_zona: bool,
     cuenta: mas::Cuentas,
-    /// Palabras desconocidas de cada página.
+    /// Unknown words on each page.
     pub erratas: ortografia::Erratas,
 }
 
@@ -59,7 +59,7 @@ impl VistaWord {
         v.actualizar(p);
         v
     }
-    /// Páginas de una lectura nueva del archivo.
+    /// Pages from a new read of the file.
     pub fn actualizar(&mut self, p: Vec<Pagina>) {
         (self.edita, self.no_editable, self.previa) = (None, None, None);
         self.poner_paginas(p);
@@ -83,7 +83,7 @@ impl VistaWord {
     }
     pub fn poner_zoom(&mut self, z: f32) {
         let z = z.clamp(0.25, 5.);
-        // Se mantiene lo que hay en el centro.
+        // What is in the centre stays in place.
         let medio = self.area[3] as f64 / 2.;
         let i = self.pagina_en(self.y + medio);
         let dentro = (self.y + medio - self.arriba(i)) / self.k() as f64;
@@ -98,7 +98,7 @@ impl VistaWord {
             self.x = 0.;
         }
     }
-    /// Borde superior de la página en píxeles lógicos desde el principio.
+    /// Top edge of the page in logical pixels from the start.
     fn arriba(&self, i: usize) -> f64 {
         self.tope.get(i).copied().unwrap_or(0.) * self.k() as f64 + HUECO as f64 * (i + 1) as f64
     }
@@ -154,7 +154,7 @@ impl VistaWord {
         let nueva = self.area[2] != area[2];
         self.area = area;
         if nueva && !self.tocado && self.ancho * PPP + 2. * HUECO > area[2] {
-            // Ventana estrecha: se ajusta al ancho.
+            // Narrow window: fit to width.
             self.ajustar_ancho();
             self.tocado = false;
         }
@@ -212,7 +212,7 @@ impl VistaWord {
         l.sacar_recorte();
     }
 
-    // ---------- Selección ----------
+    // ---------- Selection ----------
 
     fn orden_sel(&self) -> Option<(Pos, Pos)> {
         self.sel.map(|(a, b)| if a <= b { (a, b) } else { (b, a) }).filter(|(a, b)| a != b)
@@ -264,7 +264,7 @@ impl VistaWord {
             self.ensanchar(p, veces >= 3);
         }
     }
-    /// Selecciona la palabra o el párrafo.
+    /// Selects the word or the paragraph.
     fn ensanchar(&mut self, p: Pos, parrafo: bool) {
         let v = &self.paginas[p.pag].textos;
         let (mut a, mut b) = (p.txt, p.txt);
@@ -300,7 +300,7 @@ impl VistaWord {
     pub fn con_cursor(&self) -> bool {
         self.sel.is_some()
     }
-    /// Si el punto cae en lo que ya está elegido.
+    /// Whether the point falls inside what is already selected.
     pub fn en_seleccion(&self, x: f32, y: f32) -> bool {
         self.orden_sel().zip(self.posicion(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b)
     }
@@ -347,7 +347,7 @@ impl VistaWord {
         self.en_pagina(x, y).is_some_and(|(i, x, y)| self.paginas[i].textos.iter().any(|t| crate::dentro([t.x, t.y, t.w, t.h], x, y)))
     }
 
-    // ---------- Búsqueda ----------
+    // ---------- Search ----------
 
     pub fn buscar(&mut self, que: &str) {
         self.hallar(que);
@@ -355,7 +355,7 @@ impl VistaWord {
         self.cual = self.hallazgos.iter().position(|h| h.0 >= aqui).unwrap_or(0);
         self.mostrar();
     }
-    /// Busca otra vez tras un cambio, sin mover la vista.
+    /// Searches again after a change, without moving the view.
     pub fn rebuscar(&mut self, que: &str) {
         let antes = self.cual;
         self.hallar(que);
