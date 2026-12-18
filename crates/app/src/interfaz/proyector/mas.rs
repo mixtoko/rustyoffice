@@ -233,20 +233,20 @@ impl App {
         let ids = self.afectadas();
         let actual: Vec<(u32, usize, bool)> = self.laminas().map(|v| v.efectos_vistos().to_vec()).unwrap_or_default();
         let tiene = |s: bool| ids.first().and_then(|id| actual.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
-        let mut v: Vec<barra::Opcion> = vec![];
         if ids.is_empty() {
-            v.push(op("Elige antes una forma", "", Accion::Proyector(Op::MenuAnimacion)));
+            self.anotar("Elige antes una forma para animarla");
+            return;
+        }
+        let mut v: Vec<barra::Opcion> = vec![];
+        for salida in [false, true] {
+            let pre = if salida { "Salida" } else { "Entrada" };
+            v.extend(EFECTOS.iter().enumerate().map(|(k, (n, _))| op(format!("{pre}: {n}"), "", Accion::Proyector(Op::Efecto(k as u8, salida)))));
+            v.push(raya());
+        }
+        if tiene(false) || tiene(true) {
+            v.push(op("Quitar animación", "", Accion::Proyector(Op::Efecto(QUITAR, false))));
         } else {
-            for salida in [false, true] {
-                let pre = if salida { "Salida" } else { "Entrada" };
-                v.extend(EFECTOS.iter().enumerate().map(|(k, (n, _))| op(format!("{pre}: {n}"), "", Accion::Proyector(Op::Efecto(k as u8, salida)))));
-                v.push(raya());
-            }
-            if tiene(false) || tiene(true) {
-                v.push(op("Quitar animación", "", Accion::Proyector(Op::Efecto(QUITAR, false))));
-            } else {
-                v.pop();
-            }
+            v.pop();
         }
         self.menu_op(Op::MenuAnimacion, v);
     }
@@ -337,6 +337,9 @@ impl App {
         v.extra.cual = v.extra.cual.min(v.extra.hallazgos.len().saturating_sub(1));
     }
     pub(in crate::interfaz) fn siguiente_laminas(&mut self, d: i32) {
+        // The text may have changed since the search.
+        let s = self.busca.as_ref().map(|b| b.texto.clone()).unwrap_or_default();
+        self.rebuscar_laminas(&s);
         let Some(v) = self.laminas() else { return };
         let n = v.extra.hallazgos.len();
         if n == 0 {
@@ -364,6 +367,8 @@ impl App {
         }
     }
     pub(in crate::interfaz) fn reemplazar_laminas(&mut self, por: &str, todo: bool) {
+        let s = self.busca.as_ref().map(|b| b.texto.clone()).unwrap_or_default();
+        self.rebuscar_laminas(&s);
         let Some(v) = self.laminas() else { return };
         let h: Vec<Hallazgo> = if todo { v.extra.hallazgos.clone() } else { v.extra.hallazgos.get(v.extra.cual).cloned().into_iter().collect() };
         if h.is_empty() {

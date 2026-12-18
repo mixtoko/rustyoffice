@@ -439,8 +439,11 @@ impl App {
         }
     }
     pub(in crate::interfaz) fn tecla_laminas(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
+        // In the sorter, Ctrl shortcuts (new slide, duplicate) still work.
         if let Some(r) = self.tecla_modo(k) {
-            return r;
+            if r || !m.ctrl {
+                return r;
+            }
         }
         let Some((v, _)) = self.vista_laminas() else { return false };
         if let Some(c) = &mut v.notas_campo {
