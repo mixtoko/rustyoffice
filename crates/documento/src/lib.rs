@@ -11,6 +11,8 @@ pub mod exportar;
 pub mod html;
 #[cfg(test)]
 mod edicion_pruebas;
+#[cfg(test)]
+mod maqueta_pruebas;
 
 pub use ecuaciones;
 pub use ooxml::grafico::Grafico;
@@ -374,6 +376,8 @@ pub enum Dibujo {
     Linea { grosor: f32, color: Color, sube: bool },
     /// Piezas con su posición (x, y, ancho, alto) dentro del grupo.
     Grupo(Vec<([f32; 4], Dibujo)>),
+    /// Forma con su contorno (el `prst` de DrawingML) y, encima, lo que lleve: texto o imagen.
+    Figura { geometria: Arc<str>, fondo: Option<Color>, borde: Option<(f32, Color)>, dentro: Option<Box<Dibujo>> },
     Hueco(String),
 }
 
@@ -449,6 +453,8 @@ pub struct Documento {
     pub ver_cambios: bool,
     /// Lo que se escriba queda registrado como cambio.
     pub registrar: bool,
+    /// Colour of the pages (`w:background`).
+    pub fondo: Option<Color>,
 }
 impl Documento {
     /// Texto de unos comentarios para enseñarlo al pasar por encima.
@@ -489,6 +495,7 @@ pub fn parrafos<'a>(b: &'a [Bloque], f: &mut dyn FnMut(&'a Parrafo)) {
         match d {
             Dibujo::Caja { bloques, .. } => parrafos(bloques, f),
             Dibujo::Grupo(v) => v.iter().for_each(|x| dibujo(&x.1, f)),
+            Dibujo::Figura { dentro: Some(d), .. } => dibujo(d, f),
             _ => {}
         }
     }

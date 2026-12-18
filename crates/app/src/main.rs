@@ -212,6 +212,7 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     "Supr" => Tecla::Supr,
                     "F5" => Tecla::F5,
                     "F7" => Tecla::F7,
+                    "F11" => Tecla::F11,
                     "AvPag" => Tecla::AvPag,
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
