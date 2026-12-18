@@ -56,6 +56,8 @@ struct Xf {
 
 #[derive(Default)]
 struct Xlsx {
+    /// Attributes of `office:spreadsheet` when the structure is protected.
+    estructura: Option<String>,
     tema: Tema,
     paleta: Vec<Color>,
     f1904: bool,
@@ -76,6 +78,8 @@ struct Xlsx {
     auto: String,
     estilos_col: HashMap<String, String>,
     estilos_fila: HashMap<String, String>,
+    /// Height and whether it is fixed, of each row style written.
+    filas_def: HashMap<String, (Option<f64>, bool)>,
     estilos_tabla: HashMap<String, String>,
     datos_escritos: HashMap<u32, String>,
     paginas: Vec<(String, String)>,
@@ -243,6 +247,8 @@ struct Deco {
     comentarios: BTreeMap<(u32, u32), (String, String)>,
     enlaces: HashMap<(u32, u32), String>,
     titulos: Option<(u32, u32)>,
+    /// Rows and columns that start a page by hand.
+    saltos: (std::collections::BTreeSet<u32>, std::collections::BTreeSet<u32>),
 }
 
 /// Estado mientras se escribe una hoja.
@@ -297,6 +303,13 @@ impl Xlsx {
         self.tema = q.tema(&rels);
         self.paleta = PALETA.to_vec();
         self.f1904 = w.hijo("workbookPr").is_some_and(|p| matches!(p.atr("date1904"), Some("1" | "true")));
+        if let Some(p) = w.hijo("workbookProtection").filter(|p| matches!(p.atr("lockStructure"), Some("1" | "true"))) {
+            let (k, perdida) = super::proteccion::claves_odf(p, true);
+            if perdida {
+                self.aviso("Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.");
+            }
+            self.estructura = Some(format!(" table:structure-protected=\"true\"{k}"));
+        }
         if let Some(r) = rels.values().find(|r| r.tipo == "styles") {
             if let Ok(n) = q.xml(&r.destino) {
                 self.estilos(&n);
@@ -720,28 +733,40 @@ impl Xlsx {
         o
     }
 
-    fn estilo_col(&mut self, ancho_pt: f64) -> String {
+    fn estilo_col(&mut self, ancho_pt: f64, salto: bool) -> String {
         let k = cm(ancho_pt);
         let n = self.estilos_col.len() + 1;
-        let e = self.estilos_col.entry(k.clone()).or_insert_with(|| format!("co{n}")).clone();
+        let e = self.estilos_col.entry(format!("{k}{salto}")).or_insert_with(|| format!("co{n}")).clone();
         if self.estilos_col.len() == n {
-            self.auto.push_str(&format!("<style:style style:name=\"{e}\" style:family=\"table-column\"><style:table-column-properties fo:break-before=\"auto\" style:column-width=\"{k}\"/></style:style>"));
+            let b = if salto { "page" } else { "auto" };
+            self.auto.push_str(&format!("<style:style style:name=\"{e}\" style:family=\"table-column\"><style:table-column-properties fo:break-before=\"{b}\" style:column-width=\"{k}\"/></style:style>"));
         }
         e
     }
 
     fn estilo_fila(&mut self, alto_pt: f64, fijo: bool) -> String {
-        let k = format!("{}{}", cm(alto_pt), fijo);
+        self.estilo_fila_con(Some(alto_pt), fijo, false)
+    }
+    /// Without a height, the row keeps the default one: only the page break is said.
+    fn estilo_fila_con(&mut self, alto_pt: Option<f64>, fijo: bool, salto: bool) -> String {
+        let k = format!("{}{}{}", alto_pt.map(cm).unwrap_or_default(), fijo, salto);
         let n = self.estilos_fila.len() + 1;
         let e = self.estilos_fila.entry(k).or_insert_with(|| format!("ro{n}")).clone();
         if self.estilos_fila.len() == n {
+            let alto = alto_pt.map(|a| format!(" style:row-height=\"{}\"", cm(a))).unwrap_or_default();
             self.auto.push_str(&format!(
-                "<style:style style:name=\"{e}\" style:family=\"table-row\"><style:table-row-properties style:row-height=\"{}\" fo:break-before=\"auto\" style:use-optimal-row-height=\"{}\"/></style:style>",
-                cm(alto_pt),
+                "<style:style style:name=\"{e}\" style:family=\"table-row\"><style:table-row-properties{alto} fo:break-before=\"{}\" style:use-optimal-row-height=\"{}\"/></style:style>",
+                if salto { "page" } else { "auto" },
                 !fijo
             ));
+            self.filas_def.insert(e.clone(), (alto_pt, fijo));
         }
         e
+    }
+    /// The same row style, starting a page.
+    fn estilo_salto(&mut self, base: Option<&str>) -> String {
+        let (alto, fijo) = base.and_then(|b| self.filas_def.get(b).copied()).unwrap_or((None, false));
+        self.estilo_fila_con(alto, fijo, true)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -835,6 +860,10 @@ impl Xlsx {
                 }
             }
         }
+        for (n, v) in [("rowBreaks", &mut d.saltos.0), ("colBreaks", &mut d.saltos.1)] {
+            let tope = if n == "rowBreaks" { MAX_FILAS } else { MAX_COLS };
+            v.extend(w.hijo(n).iter().flat_map(|b| b.todos("brk")).filter(|b| matches!(b.atr("man"), Some("1" | "true"))).filter_map(|b| b.num::<u32>("id")).filter(|i| *i > 0 && *i < tope).take(2000));
+        }
         let filtro = w.hijo("autoFilter").and_then(|a| Some((a, a.atr("ref").and_then(rango)?)));
         if let Some((a, r)) = &filtro {
             self.bases.push_str(&base_datos(indice, nombre, *r, a));
@@ -860,8 +889,14 @@ impl Xlsx {
         self.vista(nombre, vista);
         let mut t = String::with_capacity(b.len() / 2);
         t.push_str(&format!("<table:table table:name=\"{}\" table:style-name=\"{ta}\"", escapado(nombre)));
-        if w.hijo("sheetProtection").is_some_and(|p| matches!(p.atr("sheet"), Some("1" | "true"))) {
+        let proteccion = w.hijo("sheetProtection").filter(|p| matches!(p.atr("sheet"), Some("1" | "true")));
+        if let Some(p) = proteccion {
             t.push_str(" table:protected=\"true\"");
+            let (k, perdida) = super::proteccion::claves_odf(p, false);
+            t.push_str(&k);
+            if perdida {
+                self.aviso("Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.");
+            }
         }
         if let Some(z) = zona {
             let v: Vec<String> = z.split(',').filter_map(rango).map(|r| dir_rango(nombre, &r)).collect();
@@ -870,6 +905,9 @@ impl Xlsx {
             }
         }
         t.push('>');
+        if let Some(p) = proteccion {
+            t.push_str(&super::proteccion::permisos_odf(p));
+        }
         // Imágenes.
         let formato = w.hijo("sheetFormatPr");
         let alto_def = formato.and_then(|f| f.num::<f64>("defaultRowHeight")).filter(|h| *h > 0. && *h < 410.).unwrap_or(15.);
@@ -898,41 +936,40 @@ impl Xlsx {
         }
         // Columnas, con la cabecera de columnas si es zona de títulos.
         let mut col = 0;
-        let def = self.estilo_col(ancho_def);
+        let def = ancho_def;
         let titulos_c = titulos.and_then(|t| t.split(',').filter_map(rango).find(|r| r.0 == 0 && r.2 == MAX_FILAS - 1).map(|r| (r.1, r.3)));
-        let mut piezas: Vec<(u32, u32, String, bool, usize)> = vec![];
+        let mut piezas: Vec<(u32, u32, f64, bool, usize)> = vec![];
         for (a, z, w, o, s) in cols {
             if a < col {
                 continue;
             }
             if a > col {
-                piezas.push((col, a, def.clone(), false, 0));
+                piezas.push((col, a, def, false, 0));
             }
-            let e = self.estilo_col(w);
-            piezas.push((a, z, e, o, s));
+            piezas.push((a, z, w, o, s));
             col = z;
         }
         if col < MAX_COLS {
-            piezas.push((col, MAX_COLS, def.clone(), false, 0));
+            piezas.push((col, MAX_COLS, def, false, 0));
         }
-        // Partir por la zona de títulos.
-        if let Some((a, z)) = titulos_c {
+        // Partir por la zona de títulos y por los saltos de página.
+        let mut puntos: Vec<u32> = titulos_c.map(|(a, z)| vec![a, z + 1]).unwrap_or_default();
+        puntos.extend(d.saltos.1.iter().flat_map(|k| [*k, k + 1]));
+        if !puntos.is_empty() {
             let mut v = vec![];
             for p in piezas {
                 let mut cortes = vec![p.0, p.1];
-                for k in [a, z + 1] {
-                    if k > p.0 && k < p.1 {
-                        cortes.push(k);
-                    }
-                }
+                cortes.extend(puntos.iter().copied().filter(|k| *k > p.0 && *k < p.1));
                 cortes.sort();
+                cortes.dedup();
                 for w in cortes.windows(2) {
-                    v.push((w[0], w[1], p.2.clone(), p.3, p.4));
+                    v.push((w[0], w[1], p.2, p.3, p.4));
                 }
             }
             piezas = v;
         }
-        for (a, z, e, o, s) in piezas {
+        for (a, z, w, o, s) in piezas {
+            let e = self.estilo_col(w, d.saltos.1.contains(&a));
             if titulos_c.is_some_and(|tc| tc.0 == a) {
                 t.push_str("<table:table-header-columns>");
             }
@@ -983,6 +1020,7 @@ impl Xlsx {
             .chain(d.validaciones.iter().map(|v| (v.0 .2 + 1).min(siguiente.max(v.0 .0) + 65_536)))
             .chain(d.comentarios.keys().map(|k| k.0 + 1))
             .chain(d.titulos.map(|t| t.1 + 1))
+            .chain(d.saltos.0.iter().next_back().map(|k| k + 1))
             .max()
             .unwrap_or(0)
             .min(MAX_FILAS);
@@ -1219,8 +1257,11 @@ impl Xlsx {
                     }
                 }
             }
+            if let Some(k) = d.saltos.0.range(f + 1..).next() {
+                fin = fin.min(*k);
+            }
             let fin = fin.max(f + 1);
-            let unica = !e.comb.is_empty() || d.comentarios.range((f, 0)..(f + 1, 0)).next().is_some();
+            let unica = !e.comb.is_empty() || d.comentarios.range((f, 0)..(f + 1, 0)).next().is_some() || d.saltos.0.contains(&f);
             let n = if unica { 1 } else { fin - f };
             let mut vacias = vec![];
             self.fila(t, e, f, n, None, false, &mut vacias);
@@ -1239,7 +1280,8 @@ impl Xlsx {
             }
         }
         t.push_str("<table:table-row");
-        if let Some(s) = estilo {
+        let salto = d.saltos.0.contains(&f).then(|| self.estilo_salto(estilo));
+        if let Some(s) = salto.as_deref().or(estilo) {
             t.push_str(&format!(" table:style-name=\"{s}\""));
         }
         if rep > 1 {
@@ -1902,7 +1944,9 @@ impl Xlsx {
         contenido.push_str(&format!("<office:document-content {NS} office:version=\"1.3\"><office:scripts/><office:font-face-decls>{decl}</office:font-face-decls><office:automatic-styles>"));
         contenido.push_str(&self.auto);
         contenido.push_str(&celdas);
-        contenido.push_str("</office:automatic-styles><office:body><office:spreadsheet>");
+        contenido.push_str("</office:automatic-styles><office:body><office:spreadsheet");
+        contenido.push_str(self.estructura.as_deref().unwrap_or(""));
+        contenido.push('>');
         if self.f1904 {
             contenido.push_str("<table:calculation-settings><table:null-date table:date-value=\"1904-01-01\"/></table:calculation-settings>");
         }
@@ -2105,54 +2149,88 @@ fn base_datos(i: usize, hoja: &str, r: (u32, u32, u32, u32), a: &Nodo) -> String
         "<table:database-range table:name=\"__Anonymous_Sheet_DB__{i}\" table:target-range-address=\"{}\" table:display-filter-buttons=\"true\"",
         escapado(&dir_rango(hoja, &r))
     );
-    let mut conds = String::new();
-    let mut n = 0;
+    // Each column is a list of alternatives (OR), each a list of conditions (AND).
+    let mut columnas: Vec<Vec<Vec<String>>> = vec![];
+    let cond = |k: u32, op: &str, v: &str, extra: &str| {
+        let numero = v.parse::<f64>().is_ok();
+        format!(
+            "<table:filter-condition table:field-number=\"{k}\" table:value=\"{}\" table:operator=\"{}\"{}{extra}",
+            escapado(v),
+            escapado(op),
+            if numero { " table:data-type=\"number\"" } else { "" }
+        )
+    };
     for c in a.todos("filterColumn") {
         let Some(k) = c.num::<u32>("colId") else { continue };
         if let Some(f) = c.hijo("filters") {
             let vals: Vec<&str> = f.todos("filter").filter_map(|x| x.atr("val")).collect();
-            if vals.is_empty() {
-                continue;
+            let blanco = matches!(f.atr("blank"), Some("1" | "true"));
+            // Blank cells go in the set as an empty value, as LibreOffice does.
+            if vals.is_empty() && blanco {
+                columnas.push(vec![vec![cond(k, "empty", "", "/>")]]);
+            } else if !vals.is_empty() {
+                let mut x = cond(k, "=", vals[0], ">");
+                for v in vals.iter().chain(blanco.then_some(&"")) {
+                    x.push_str(&format!("<table:filter-set-item table:value=\"{}\"/>", escapado(v)));
+                }
+                x.push_str("</table:filter-condition>");
+                columnas.push(vec![vec![x]]);
             }
-            conds.push_str(&format!("<table:filter-condition table:field-number=\"{k}\" table:value=\"{}\" table:operator=\"=\">", escapado(vals[0])));
-            for v in &vals {
-                conds.push_str(&format!("<table:filter-set-item table:value=\"{}\"/>", escapado(v)));
-            }
-            conds.push_str("</table:filter-condition>");
-            n += 1;
         } else if let Some(cf) = c.hijo("customFilters") {
+            let mut v = vec![];
             for x in cf.todos("customFilter") {
-                let v = x.atr("val").unwrap_or("");
+                let t = x.atr("val").unwrap_or("");
                 let (op, val) = match x.atr("operator").unwrap_or("equal") {
-                    "notEqual" if v.starts_with('*') && v.ends_with('*') && v.len() > 1 => ("!contains", v.trim_matches('*').to_string()),
-                    "equal" if v.starts_with('*') && v.ends_with('*') && v.len() > 1 => ("contains", v.trim_matches('*').to_string()),
-                    "equal" if v.ends_with('*') => ("begins", v.trim_end_matches('*').to_string()),
-                    "equal" if v.starts_with('*') => ("ends", v.trim_start_matches('*').to_string()),
-                    "equal" => ("=", v.to_string()),
-                    "notEqual" => ("!=", v.to_string()),
-                    "lessThan" => ("<", v.to_string()),
-                    "lessThanOrEqual" => ("<=", v.to_string()),
-                    "greaterThan" => (">", v.to_string()),
-                    "greaterThanOrEqual" => (">=", v.to_string()),
+                    "notEqual" if t.is_empty() => ("!empty", String::new()),
+                    "equal" if t.is_empty() => ("empty", String::new()),
+                    "notEqual" if t.starts_with('*') && t.ends_with('*') && t.len() > 1 => ("does-not-contain", t.trim_matches('*').to_string()),
+                    "equal" if t.starts_with('*') && t.ends_with('*') && t.len() > 1 => ("contains", t.trim_matches('*').to_string()),
+                    "notEqual" if t.ends_with('*') && !t[..t.len() - 1].contains(['*', '?']) => ("does-not-begin-with", t.trim_end_matches('*').to_string()),
+                    "notEqual" if t.starts_with('*') && !t[1..].contains(['*', '?']) => ("does-not-end-with", t.trim_start_matches('*').to_string()),
+                    "equal" if t.ends_with('*') => ("begins-with", t.trim_end_matches('*').to_string()),
+                    "equal" if t.starts_with('*') => ("ends-with", t.trim_start_matches('*').to_string()),
+                    "equal" => ("=", t.to_string()),
+                    "notEqual" => ("!=", t.to_string()),
+                    "lessThan" => ("<", t.to_string()),
+                    "lessThanOrEqual" => ("<=", t.to_string()),
+                    "greaterThan" => (">", t.to_string()),
+                    "greaterThanOrEqual" => (">=", t.to_string()),
                     _ => continue,
                 };
-                let numero = val.parse::<f64>().is_ok();
-                conds.push_str(&format!(
-                    "<table:filter-condition table:field-number=\"{k}\" table:value=\"{}\" table:operator=\"{}\"{}/>",
-                    escapado(&val),
-                    escapado(op),
-                    if numero { " table:data-type=\"number\"" } else { "" }
-                ));
-                n += 1;
+                v.push(cond(k, op, &val, "/>"));
+            }
+            match (v.len(), matches!(cf.atr("and"), Some("1" | "true"))) {
+                (0, _) => {}
+                (_, true) | (1, _) => columnas.push(vec![v]),
+                _ => columnas.push(v.into_iter().map(|x| vec![x]).collect()),
+            }
+        } else if let Some(t) = c.hijo("top10") {
+            let op = match (matches!(t.atr("top"), Some("0" | "false")), matches!(t.atr("percent"), Some("1" | "true"))) {
+                (false, false) => "top values",
+                (true, false) => "bottom values",
+                (false, true) => "top percent",
+                (true, true) => "bottom percent",
+            };
+            if let Some(n) = t.atr("val") {
+                columnas.push(vec![vec![cond(k, op, n, "/>")]]);
             }
         }
     }
-    if n == 0 {
+    if columnas.is_empty() {
         o.push_str("/>");
         return o;
     }
-    let y = if n > 1 { ("<table:filter-and>", "</table:filter-and>") } else { ("", "") };
-    o.push_str(&format!("><table:filter>{}{conds}{}</table:filter></table:database-range>", y.0, y.1));
+    // AND across columns, as OR of ANDs (ODF has no other way to put an OR inside).
+    let mut ramas: Vec<Vec<String>> = vec![vec![]];
+    for c in &columnas {
+        ramas = ramas.iter().flat_map(|r| c.iter().map(move |a| r.iter().chain(a).cloned().collect())).take(64).collect();
+    }
+    let y = |r: &[String]| if r.len() > 1 { format!("<table:filter-and>{}</table:filter-and>", r.concat()) } else { r.concat() };
+    let f = match ramas.as_slice() {
+        [una] => y(una),
+        _ => format!("<table:filter-or>{}</table:filter-or>", ramas.iter().map(|r| y(r)).collect::<String>()),
+    };
+    o.push_str(&format!("><table:filter>{f}</table:filter></table:database-range>"));
     o
 }
 

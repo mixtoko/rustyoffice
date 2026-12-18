@@ -9,7 +9,14 @@ mod condicional;
 mod datos;
 mod formato;
 mod grafico;
+mod filtrar;
+mod imagen;
+mod nombres;
+mod paginas;
+#[cfg(test)]
+pub(super) use nombres::Hace as HaceNombre;
 mod pegado;
+mod proteger;
 mod validacion;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -34,6 +41,8 @@ pub(super) enum Act {
     /// Una orden de menú que no abre diálogo.
     Hacer(celda::Hace),
     HacerHoja(datos::HaceHoja),
+    /// The Name Box.
+    Nombre(nombres::Hace),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Abre {
@@ -51,6 +60,15 @@ pub(super) enum Abre {
     MoverHoja(u16),
     ColorHoja(u16),
     MostrarHojas,
+    /// Protect or unprotect a sheet; `None` is the workbook structure.
+    Proteger(Option<u16>),
+    Desproteger(Option<u16>),
+    /// Manage Names.
+    Nombres,
+    /// Standard filter on a column; `u16::MAX` is the cursor's.
+    Estandar(u16),
+    /// Scale, fit to pages and print titles of the sheet.
+    ImpresionHoja,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -59,6 +77,8 @@ pub(super) enum Control {
     /// Texto gris que ocupa el resto de la fila.
     Tenue(String),
     Campo { id: u8, ancho: f32 },
+    /// A field that shows dots instead of what is typed.
+    Clave { id: u8, ancho: f32 },
     Casilla { id: u8, texto: String, si: bool },
     Desplegable { id: u8, ancho: f32, opciones: Vec<String>, elegida: usize },
     Lista { id: u8, ancho: f32, filas: usize, opciones: Vec<String>, elegida: usize },
@@ -263,6 +283,7 @@ impl App {
             Act::Valor(k) => return self.elegir_de_lista(k),
             Act::Hacer(h) => return self.hacer_celda(h),
             Act::HacerHoja(h) => return self.hacer_hoja(h),
+            Act::Nombre(h) => return self.hacer_nombre(h),
             _ => {}
         }
         if let Act::Abrir(x) = a {
@@ -274,13 +295,18 @@ impl App {
                 Abre::Grafico => self.abrir_grafico(),
                 Abre::Nota => self.abrir_nota(),
                 Abre::Enlace => self.abrir_enlace(),
+                Abre::Proteger(i) => self.abrir_proteger(i, true),
+                Abre::Desproteger(i) => self.abrir_proteger(i, false),
+                Abre::Nombres => self.abrir_nombres(),
+                Abre::Estandar(c) => self.abrir_estandar(c),
+                Abre::ImpresionHoja => self.abrir_impresion_hoja(),
                 x => self.abrir_datos(x),
             }
             return;
         }
         let Some(mut d) = self.dialogo.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) => {}
+            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) | Act::Nombre(_) => {}
             Act::Aceptar => {
                 self.dialogo = Some(d);
                 return self.aceptar_dialogo();
@@ -512,6 +538,28 @@ impl App {
                     self.escritos.push((Cual::Dialogo(id), e));
                 } else {
                     self.recortado_crudo(o, &campo.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
+                }
+                self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
+                d.orden.push((id, Tipo::Campo, 0, 0));
+                d.cajas.insert(id, c);
+                ancho + 8.
+            }
+            Control::Clave { id, ancho } => {
+                let c = [xx, yy, ancho, ch];
+                let foco = d.foco == id;
+                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
+                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
+                let campo = d.campos.get(&id).cloned().unwrap_or_default();
+                // Dots, one per character; the cursor keeps its place among them.
+                let puntos = |i: usize| campo.texto.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
+                let oculto = Campo { texto: "•".repeat(campo.texto.chars().count()), cur: puntos(campo.cur), ancla: puntos(campo.ancla) };
+                let caja = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
+                if foco {
+                    let cara = self.fuentes.buscar("Carlito", false, false);
+                    // Not in `escritos`: a click places no cursor in the hidden text.
+                    self.pintar_campo(o, &oculto, caja, &cara, TAM, t.texto, t);
+                } else {
+                    self.recortado_crudo(o, &oculto.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
                 }
                 self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
                 d.orden.push((id, Tipo::Campo, 0, 0));

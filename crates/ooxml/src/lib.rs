@@ -1,4 +1,5 @@
 //! Base común: paquete ZIP de OOXML, relaciones, XML, tema, formatos de número y gráficos.
+pub mod clave;
 pub mod arbol;
 pub mod partes;
 pub mod formato;

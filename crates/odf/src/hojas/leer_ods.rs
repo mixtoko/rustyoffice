@@ -102,6 +102,8 @@ struct Ods {
     validaciones: HashMap<String, Nodo>,
     bases: Vec<Nodo>,
     no_es_hoja: bool,
+    /// `workbookProtection`, when the structure is protected.
+    estructura: Option<String>,
 
     hojas: Vec<Hoja>,
     sst: Sst,
@@ -211,6 +213,9 @@ struct Hoja {
     maestra: Option<String>,
     zonas: Vec<String>,
     protegida: bool,
+    /// XLSX attributes for the password hashes, and `loext:table-protection`.
+    claves: String,
+    permisos: Option<Nodo>,
     cols: Vec<Col>,
     datos: String,
     usada: Option<(u32, u32)>,
@@ -228,6 +233,8 @@ struct Hoja {
     filtradas: bool,
     /// Posición vertical (en puntos) del inicio de cada tramo de filas, para anclar imágenes.
     alturas: Vec<(u32, f64)>,
+    /// Rows and columns that start a page by hand (`fo:break-before="page"`).
+    saltos: (Vec<u32>, Vec<u32>),
 }
 
 /// Atributos de una celda, con cadenas que se reutilizan.
@@ -741,6 +748,11 @@ impl Ods {
     }
 
     fn libro<R: Read>(&mut self, l: &mut Lector<R>) -> Result<(), Error> {
+        if l.atr("table:structure-protected").as_deref() == Some("true") {
+            let k = |n: &str| l.atr(n).map(|x| x.into_owned());
+            let c = super::proteccion::claves_xlsx(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), true);
+            self.estructura = Some(format!("<workbookProtection{c} lockStructure=\"1\"/>"));
+        }
         // El estilo 0 de Excel es el «Default» de Calc.
         if self.x.xfs.is_empty() {
             self.xf("Default");
@@ -1062,8 +1074,12 @@ impl Ods {
             k += 1;
         }
         h.protegida = l.atr("table:protected").as_deref() == Some("true");
+        if h.protegida {
+            let k = |n: &str| l.atr(n).map(|x| x.into_owned());
+            h.claves = super::proteccion::claves_xlsx(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), false);
+        }
         if let Some(z) = l.atr("table:print-ranges") {
-            h.zonas = z.split_whitespace().map(String::from).collect();
+            h.zonas = formulas::direcciones(&z).into_iter().map(String::from).collect();
         }
         if let Some(e) = l.atr("table:style-name").map(|s| s.into_owned()) {
             if let Some(n) = self.estilo("table", &e) {
@@ -1102,6 +1118,7 @@ impl Ods {
                         self.nombres(&t, Some(indice));
                     }
                     b"conditional-formats" => h.condicional = Some(l.nodo()?),
+                    b"table-protection" => h.permisos = Some(l.nodo()?),
                     _ => saltar(l)?,
                 },
                 Ev::Cierra => match pila.pop() {
@@ -1162,8 +1179,11 @@ impl Ods {
             return;
         }
         let fin = ini.saturating_add(rep).min(MAX_COLS);
-        let ancho = estilo
-            .and_then(|e| self.estilo("table-column", &e).and_then(|n| n.hijo("table-column-properties")).and_then(|p| p.atr("column-width")).and_then(puntos));
+        let props = estilo.as_ref().and_then(|e| self.estilo("table-column", e)).and_then(|n| n.hijo("table-column-properties"));
+        if props.is_some_and(|p| p.atr("break-before") == Some("page")) && h.saltos.1.len() < 2000 {
+            h.saltos.1.extend((ini.max(1)..fin).take(2000));
+        }
+        let ancho = props.and_then(|p| p.atr("column-width")).and_then(puntos);
         let xf = defecto.map_or(0, |d| self.xf(&d));
         h.cols.push(Col { ini, fin, ancho, oculta, xf });
     }
@@ -1188,6 +1208,10 @@ impl Ods {
         if let Some(p) = estilo.and_then(|e| self.estilo("table-row", &e)).and_then(|n| n.hijo("table-row-properties")) {
             fmt.alto = p.atr("row-height").and_then(puntos).filter(|a| *a >= 0. && *a < 1600.);
             fmt.fijo = p.atr("use-optimal-row-height") == Some("false");
+            if p.atr("break-before") == Some("page") && h.saltos.0.len() < 2000 {
+                let rep = rep.min(MAX_FILAS.saturating_sub(st.fila));
+                h.saltos.0.extend((st.fila.max(1)..st.fila + rep).take(2000));
+            }
         }
         let defecto_alto = self.tamano_defecto.max(1.) * 1.28;
         if !fmt.fijo && fmt.alto.is_some_and(|a| (a - defecto_alto).abs() < 0.6) {
@@ -1687,7 +1711,7 @@ impl Ods {
             }
             let f = match &*n.nombre {
                 "named-range" => n.atr("cell-range-address").map(|d| {
-                    let v: Result<Vec<String>, String> = d.split_whitespace().map(formulas::direccion_a_excel).collect();
+                    let v: Result<Vec<String>, String> = formulas::direcciones(d).into_iter().map(formulas::direccion_a_excel).collect();
                     v.map(|v| v.join(","))
                 }),
                 "named-expression" => n.atr("expression").map(|e| {
@@ -1873,8 +1897,10 @@ impl Ods {
         let _ = n;
         tipos.push_str("</Types>");
         let libro = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"><workbookPr{}/><bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{activa}\"/></bookViews><sheets>{hojas_xml}</sheets>{}<calcPr calcId=\"191029\"/></workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{activa}\"/></bookViews><sheets>{hojas_xml}</sheets>{}<calcPr calcId=\"191029\"/></workbook>",
+            super::proteccion::NS_XLSX,
             if self.nulo_1904 { " date1904=\"1\"" } else { "" },
+            self.estructura.as_deref().unwrap_or(""),
             if nombres_xml.is_empty() { String::new() } else { format!("<definedNames>{nombres_xml}</definedNames>") }
         );
         poner(&mut z, "[Content_Types].xml", tipos.as_bytes(), true)?;
@@ -1898,7 +1924,9 @@ impl Ods {
 
     fn cabeza_hoja(&self, h: &Hoja, activa: bool) -> String {
         let mut o = String::with_capacity(1024);
-        o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">");
+        o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"");
+        o.push_str(super::proteccion::NS_XLSX);
+        o.push('>');
         let pagina = self.pagina(h);
         let ajustar = pagina.as_ref().is_some_and(|p| p.ajustar.is_some());
         if h.color.is_some() || ajustar || h.filtradas {
@@ -2010,7 +2038,7 @@ impl Ods {
     fn cola_hoja(&mut self, h: &Hoja, rels: &mut String, nrel: &mut usize) -> String {
         let mut o = String::new();
         if h.protegida {
-            o.push_str("<sheetProtection sheet=\"1\" objects=\"1\" scenarios=\"1\"/>");
+            o.push_str(&super::proteccion::hoja_xlsx(&h.claves, h.permisos.as_ref()));
         }
         if let Some((f0, c0, f1, c1, crit)) = &h.filtro {
             o.push_str("<autoFilter ref=\"");
@@ -2137,6 +2165,16 @@ impl Ods {
             }
             o.push_str("</headerFooter>");
         }
+        for (n, v, max) in [("rowBreaks", &h.saltos.0, MAX_COLS - 1), ("colBreaks", &h.saltos.1, MAX_FILAS - 1)] {
+            if !v.is_empty() {
+                let v = &v[..v.len().min(1026)];
+                o.push_str(&format!("<{n} count=\"{0}\" manualBreakCount=\"{0}\">", v.len()));
+                for i in v {
+                    o.push_str(&format!("<brk id=\"{i}\" max=\"{max}\" man=\"1\"/>"));
+                }
+                o.push_str(&format!("</{n}>"));
+            }
+        }
         o
     }
 
@@ -2217,8 +2255,8 @@ impl Ods {
         let mut prioridad = 1;
         for f in n.todos("conditional-format") {
             let Some(rangos) = f.atr("target-range-address") else { continue };
-            let sqref: Vec<String> = rangos
-                .split_whitespace()
+            let sqref: Vec<String> = formulas::direcciones(rangos)
+                .into_iter()
                 .filter_map(|r| formulas::leer_ref_odf(r).ok())
                 .map(|mut r| {
                     r.hoja = None;
@@ -2507,32 +2545,67 @@ fn condicion_xml(v: &str, primera: &str) -> Option<(String, String)> {
 }
 
 /// `table:filter` de una base de datos a columnas de `autoFilter`.
+///
+/// The filter is a tree of `filter-and` and `filter-or`; Excel has AND across columns and, in
+/// one column, a list of values, two conditions joined by AND or OR, or the top N. The tree
+/// is flattened to OR of ANDs: what every branch has is ANDed, and if the branches differ by
+/// one condition each on the same column, that column is an OR.
 fn filtro_xml(f: &Nodo, c0: u32) -> String {
-    let mut conds = vec![];
-    f.recorrer(&mut |n| {
-        if n.es("filter-condition") {
-            conds.push(n);
-        }
-    });
-    let mut por_col: Vec<(u32, Vec<&Nodo>)> = vec![];
-    for c in conds {
-        let Some(k) = c.num::<u32>("field-number") else { continue };
-        match por_col.iter_mut().find(|x| x.0 == k) {
-            Some(x) => x.1.push(c),
-            None => por_col.push((k, vec![c])),
+    let _ = c0;
+    let ramas = ramas(f, 0);
+    let clave = |c: &Nodo| ["operator", "value", "data-type"].iter().map(|k| c.atr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.todos("filter-set-item").filter_map(|i| i.atr("value")).collect::<Vec<_>>().join("\u{1}");
+    // What each branch has of each column, and the different ones per column.
+    let mut cols: Vec<u32> = ramas.iter().flatten().filter_map(|c| c.num::<u32>("field-number")).collect();
+    cols.sort_unstable();
+    cols.dedup();
+    let partes: Vec<Vec<(Vec<String>, Vec<&Nodo>)>> = cols
+        .iter()
+        .map(|k| {
+            let mut v: Vec<(Vec<String>, Vec<&Nodo>)> = vec![];
+            for r in &ramas {
+                let cs: Vec<&Nodo> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
+                let mut ks: Vec<String> = cs.iter().map(|c| clave(c)).collect();
+                ks.sort();
+                if !v.iter().any(|x| x.0 == ks) {
+                    v.push((ks, cs));
+                }
+            }
+            v
+        })
+        .collect();
+    // The tree is AND across columns when the branches are every combination of them.
+    let producto = partes.iter().try_fold(1usize, |n, p| n.checked_mul(p.len()));
+    let mut por_col: Vec<(u32, bool, Vec<&Nodo>)> = vec![];
+    for (k, p) in cols.iter().zip(&partes) {
+        match p.as_slice() {
+            [una] => por_col.push((*k, true, una.1.clone())),
+            v if producto == Some(ramas.len()) && v.iter().all(|x| x.1.len() == 1) => por_col.push((*k, false, v.iter().map(|x| x.1[0]).collect())),
+            // Not something Excel can say: all its conditions ANDed, as before.
+            v => {
+                let mut todas: Vec<&Nodo> = vec![];
+                for c in v.iter().flat_map(|x| x.1.iter().copied()) {
+                    if !todas.iter().any(|x| clave(x) == clave(c)) {
+                        todas.push(c);
+                    }
+                }
+                por_col.push((*k, true, todas));
+            }
         }
     }
-    let _ = c0;
     let mut o = String::new();
-    for (k, cs) in por_col {
+    for (k, y, cs) in por_col {
         let op = cs[0].atr("operator").unwrap_or("=");
         let conjunto: Vec<&str> = cs[0].todos("filter-set-item").filter_map(|i| i.atr("value")).collect();
-        if op == "=" && (!conjunto.is_empty() || cs.len() > 1) {
+        let vacio = |c: &&Nodo| c.atr("operator") == Some("empty");
+        // A list of values: a set, or equal conditions joined by OR.
+        let lista = !conjunto.is_empty() || (cs.len() > 1 && !y && cs.iter().all(|c| matches!(c.atr("operator").unwrap_or("="), "=" | "empty") && !c.atr("value").unwrap_or("").contains(['*', '?'])));
+        if op == "=" && lista || (cs.len() > 1 && !y && cs.iter().any(vacio) && lista) {
             let mut vals: Vec<&str> = conjunto;
             if vals.is_empty() {
-                vals = cs.iter().filter_map(|c| c.atr("value")).collect();
+                vals = cs.iter().filter(|c| !vacio(c)).filter_map(|c| c.atr("value")).collect();
             }
-            o.push_str(&format!("<filterColumn colId=\"{k}\"><filters>"));
+            let blanco = if cs.iter().any(vacio) || vals.contains(&"") { " blank=\"1\"" } else { "" };
+            o.push_str(&format!("<filterColumn colId=\"{k}\"><filters{blanco}>"));
             for v in vals {
                 if v.is_empty() {
                     continue;
@@ -2541,6 +2614,20 @@ fn filtro_xml(f: &Nodo, c0: u32) -> String {
             }
             o.push_str("</filters></filterColumn>");
             continue;
+        }
+        if cs.len() == 1 {
+            let n = cs[0].atr("value").and_then(|v| v.trim().parse::<f64>().ok()).filter(|n| *n > 0.);
+            let top = match op.to_ascii_lowercase().as_str() {
+                "top values" => Some(""),
+                "bottom values" => Some(" top=\"0\""),
+                "top percent" => Some(" percent=\"1\""),
+                "bottom percent" => Some(" top=\"0\" percent=\"1\""),
+                _ => None,
+            };
+            if let (Some(t), Some(n)) = (top, n) {
+                o.push_str(&format!("<filterColumn colId=\"{k}\"><top10{t} val=\"{n}\"/></filterColumn>"));
+                continue;
+            }
         }
         let mut cf = String::new();
         for c in cs.iter().take(2) {
@@ -2552,22 +2639,52 @@ fn filtro_xml(f: &Nodo, c0: u32) -> String {
                 ">" => ("greaterThan", v.to_string()),
                 "<=" => ("lessThanOrEqual", v.to_string()),
                 ">=" => ("greaterThanOrEqual", v.to_string()),
+                // ODF's names, and the short ones older versions of this program wrote.
                 "contains" => ("equal", format!("*{v}*")),
-                "!contains" => ("notEqual", format!("*{v}*")),
-                "begins" => ("equal", format!("{v}*")),
-                "!begins" => ("notEqual", format!("{v}*")),
-                "ends" => ("equal", format!("*{v}")),
-                "!ends" => ("notEqual", format!("*{v}")),
+                "does-not-contain" | "!contains" => ("notEqual", format!("*{v}*")),
+                "begins-with" | "begins" => ("equal", format!("{v}*")),
+                "does-not-begin-with" | "!begins" => ("notEqual", format!("{v}*")),
+                "ends-with" | "ends" => ("equal", format!("*{v}")),
+                "does-not-end-with" | "!ends" => ("notEqual", format!("*{v}")),
+                "empty" => ("equal", String::new()),
+                "!empty" => ("notEqual", String::new()),
                 _ => continue,
             };
             cf.push_str(&format!("<customFilter operator=\"{op}\" val=\"{}\"/>", escapado(&val)));
         }
         if !cf.is_empty() {
-            let y = if cs.len() > 1 { " and=\"1\"" } else { "" };
+            let y = if cs.len() > 1 && y { " and=\"1\"" } else { "" };
             o.push_str(&format!("<filterColumn colId=\"{k}\"><customFilters{y}>{cf}</customFilters></filterColumn>"));
         }
     }
     o
+}
+
+/// A filter tree as OR of ANDs of conditions. Bounded: past 64 branches, it stops expanding.
+fn ramas(n: &Nodo, prof: u32) -> Vec<Vec<&Nodo>> {
+    const MAX: usize = 64;
+    if n.es("filter-condition") {
+        return vec![vec![n]];
+    }
+    if prof > 16 {
+        return vec![];
+    }
+    let hijos = n.hijos.iter().filter(|h| h.es("filter-condition") || h.es("filter-and") || h.es("filter-or"));
+    if n.es("filter-or") {
+        let mut v: Vec<Vec<&Nodo>> = hijos.flat_map(|h| ramas(h, prof + 1)).collect();
+        v.truncate(MAX);
+        return v;
+    }
+    // `filter` and `filter-and`.
+    let mut v: Vec<Vec<&Nodo>> = vec![vec![]];
+    for h in hijos {
+        let r = ramas(h, prof + 1);
+        if r.is_empty() {
+            continue;
+        }
+        v = v.iter().flat_map(|a| r.iter().map(move |b| a.iter().chain(b).copied().collect())).take(MAX).collect();
+    }
+    v
 }
 
 /// Validación de ODF a `dataValidation`.

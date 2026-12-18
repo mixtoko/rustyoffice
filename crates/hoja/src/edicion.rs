@@ -734,9 +734,7 @@ impl Editor {
     pub fn estilo(&mut self, l: &mut Libro, i: usize, r: Rango, que: &dyn Fn(u32, u32) -> Vec<Estilizar>) -> R<()> {
         self.tabla_estilos()?;
         let h = l.hojas[i].clone();
-        if h.protegida {
-            return Err("La hoja está protegida".into());
-        }
+        crate::proteccion::permitido(&h, crate::proteccion::Permiso::FormatoCeldas)?;
         let mut memo: HashMap<(u16, String), u16> = HashMap::new();
         let mut nuevo = |s: &mut Editor, l: &mut Libro, base: u16, f: u32, c: u32| -> R<u16> {
             let mut e = base;
@@ -842,6 +840,7 @@ impl Editor {
             Arc::make_mut(&mut l.hojas[i]).ancho.poner(c0, c1, w);
             return Ok(());
         }
+        crate::proteccion::permitido(&l.hojas[i], crate::proteccion::Permiso::FormatoColumnas)?;
         self.entero(l, (i, r), |s, l| {
             Arc::make_mut(&mut l.hojas[i]).ancho.poner(c0, c1, w);
             s.k[i].cols.push((c0, c1, Some(w), None));
@@ -858,6 +857,7 @@ impl Editor {
         if f1 - f0 > 100_000 {
             return Err("Son demasiadas filas de una vez".into());
         }
+        crate::proteccion::permitido(&l.hojas[i], crate::proteccion::Permiso::FormatoFilas)?;
         self.entero(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.hojas[i]);
             h.alto.poner(f0, f1, t);
