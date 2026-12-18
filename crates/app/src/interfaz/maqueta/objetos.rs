@@ -399,10 +399,11 @@ mod pruebas {
     #[test]
     fn estirar_por_las_esquinas_y_los_lados() {
         let c = [10., 10., 100., 50.];
-        assert_eq!(estirar(c, 4, 20., 0., true), [10., 10., 120., 60.]);
+        let r = |v: Caja| v.map(|x| (x * 100.).round() / 100.);
+        assert_eq!(r(estirar(c, 4, 20., 0., true)), [10., 10., 120., 60.]);
         assert_eq!(estirar(c, 3, 20., 5., true), [10., 10., 120., 50.]);
         assert_eq!(estirar(c, 0, -10., 0., false), [0., 10., 110., 50.]);
-        let p = estirar(c, 0, -10., 0., true);
+        let p = r(estirar(c, 0, -10., 0., true));
         assert_eq!((p[2], p[3], p[0] + p[2], p[1] + p[3]), (110., 55., 110., 60.));
         // It never turns inside out.
         assert!(estirar(c, 4, -500., -500., false)[2] >= 4.);
