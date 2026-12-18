@@ -146,11 +146,18 @@ pub fn insertable_image(b: Vec<u8>) -> Option<Vec<u8>> {
     if render::image_size(&b).is_some() {
         return Some(b);
     }
-    let (w, h) = render::canvas::image_dims(&b)?;
+    to_png(&b)
+}
+/// Any image the app reads, as PNG (what every program takes).
+pub fn to_png(b: &[u8]) -> Option<Vec<u8>> {
+    if b.starts_with(b"\x89PNG") {
+        return Some(b.to_vec());
+    }
+    let (w, h) = render::canvas::image_dims(b)?;
     if w as u64 * h as u64 > 64 << 20 {
         return None;
     }
-    let mut l = image::ImageReader::new(std::io::Cursor::new(&b)).with_guessed_format().ok()?;
+    let mut l = image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format().ok()?;
     let mut lim = image::Limits::default();
     lim.max_alloc = Some(512 << 20);
     l.limits(lim);
