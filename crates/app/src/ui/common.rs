@@ -165,6 +165,10 @@ impl App {
             "plantillas" => Op::Templates,
             "preferencias" => Op::Preferences,
             "guardar-plantilla" => Op::SaveTemplate,
+            "dictionaries" => {
+                self.open_dictionaries();
+                return None;
+            }
             _ => return None,
         };
         self.common_op(o)
