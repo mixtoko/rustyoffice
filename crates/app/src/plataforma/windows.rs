@@ -79,6 +79,7 @@ pub fn al_empezar() {
     unsafe { AttachConsole(u32::MAX) };
 }
 pub fn soltar_memoria() {}
+pub fn al_salir() {}
 
 pub fn bytes_de_ruta(p: &Path) -> Option<Cow<'_, [u8]>> {
     p.to_str().map(|s| Cow::Borrowed(s.as_bytes()))

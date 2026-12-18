@@ -170,7 +170,8 @@ mod pruebas {
         b.esperar();
         assert_eq!(b.app.titulo(), "carta.odt — RustyWriter");
         // El reparto va en otro hilo.
-        let pasado = || reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![PathBuf::from("/no/existe/cuentas-ajenas.xlsx")]));
+        // By name: on Windows the path gets a drive.
+        let pasado = || reparto::PASADOS.lock().unwrap().iter().any(|(c, v)| *c == Componente::Abaco && v.len() == 1 && v[0].ends_with("cuentas-ajenas.xlsx"));
         let t = std::time::Instant::now();
         while !pasado() && t.elapsed().as_secs() < 5 {
             std::thread::sleep(std::time::Duration::from_millis(5));
