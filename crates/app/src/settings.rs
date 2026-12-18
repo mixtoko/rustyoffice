@@ -1,0 +1,318 @@
+//! Preferences shared by RustyWriter, RustyCalc and RustyImpress.
+//!
+//! Stored as `key=value` lines in `$XDG_CONFIG_HOME/rustyoffice/ajustes` (or `~/.config/…`), read
+//! lazily the first time something asks (not at startup) and written atomically. The theme keeps its
+//! own file (`rustyoffice/tema`) and the spell checker its switches (`rustyoffice/ortografia`), so
+//! nothing changes for existing users.
+//!
+//! To read a setting from any module: `crate::settings::user_name()`, `lang()`, `units()`,
+//! `font()`, `size()`, `recovery_minutes()`, `autosave_enabled()`.
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+use std::sync::{OnceLock, RwLock};
+
+/// Anything larger than this is not a settings file.
+const MAX_FILE: u64 = 64 << 10;
+pub const DEFAULT_MINUTES: u32 = 10;
+pub const DEFAULT_FONT: &str = "Calibri";
+pub const DEFAULT_SIZE: f32 = 11.;
+
+/// The suite's configuration folder (migrated from the old name by `component::folder`).
+pub fn config_dir() -> Option<PathBuf> {
+    crate::platform::base_config().map(|d| crate::component::folder(&d))
+}
+/// State that must survive a crash (recovery copies).
+pub fn state_dir() -> Option<PathBuf> {
+    crate::platform::state_base_dir().map(|d| crate::component::folder(&d))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Units {
+    Cm,
+    Inches,
+}
+#[allow(dead_code)] // API for rulers and page setup.
+impl Units {
+    /// Typographic points per unit.
+    pub fn points(self) -> f32 {
+        match self {
+            Units::Cm => 72. / 2.54,
+            Units::Inches => 72.,
+        }
+    }
+    pub fn symbol(self) -> &'static str {
+        match self {
+            Units::Cm => "cm",
+            Units::Inches => "\"",
+        }
+    }
+}
+
+#[derive(Clone, Default, Debug, PartialEq)]
+pub struct Settings {
+    mapping: BTreeMap<String, String>,
+}
+impl Settings {
+    pub fn parse(s: &str) -> Settings {
+        let mut mapping = BTreeMap::new();
+        for l in s.lines().take(1000) {
+            let l = l.trim();
+            if l.starts_with('#') {
+                continue;
+            }
+            if let Some((k, v)) = l.split_once('=') {
+                let k = k.trim();
+                if !k.is_empty() && k.len() < 64 {
+                    mapping.insert(k.to_string(), v.trim().chars().take(500).collect());
+                }
+            }
+        }
+        Settings { mapping }
+    }
+    /// Whatever is in the file; if it does not exist or cannot be understood, the factory defaults.
+    pub fn read(path: &Path) -> Settings {
+        use std::io::Read;
+        let mut s = String::new();
+        let ok = std::fs::File::open(path).and_then(|f| f.take(MAX_FILE).read_to_string(&mut s));
+        if ok.is_err() {
+            return Settings::default();
+        }
+        Settings::parse(&s)
+    }
+    pub fn text(&self) -> String {
+        let mut s = String::from("# Preferencias de Oficina (Folio, Ábaco y Proyector)\n");
+        for (k, v) in &self.mapping {
+            s.push_str(&format!("{k}={v}\n"));
+        }
+        s
+    }
+    /// Writes to a temporary file in the same folder and swaps it in one go: it is never left half written.
+    pub fn save(&self, path: &Path) -> std::io::Result<()> {
+        write_atomic(path, self.text().as_bytes())
+    }
+    pub fn value(&self, k: &str) -> Option<&str> {
+        self.mapping.get(k).map(String::as_str).filter(|v| !v.is_empty())
+    }
+    pub fn set(&mut self, k: &str, v: impl Into<String>) {
+        // One line per setting: a line break would split it.
+        let v: String = v.into().chars().filter(|c| !c.is_control()).collect();
+        self.mapping.insert(k.into(), v);
+    }
+    pub fn remove(&mut self, k: &str) {
+        self.mapping.remove(k);
+    }
+
+    pub fn name(&self) -> String {
+        self.value("nombre").map(str::to_string).unwrap_or_else(system_name)
+    }
+    /// How many minutes between recovery copies; 0 means never.
+    pub fn minutes(&self) -> u32 {
+        self.value("recuperacion_minutos").and_then(|v| v.parse().ok()).map_or(DEFAULT_MINUTES, |m: u32| m.min(240))
+    }
+    pub fn autosave(&self) -> bool {
+        matches!(self.value("guardar_automaticamente"), Some("si" | "sí" | "1" | "true"))
+    }
+    pub fn lang(&self) -> String {
+        self.value("idioma").map(str::to_string).unwrap_or_else(system_language)
+    }
+    pub fn units(&self) -> Units {
+        match self.value("unidades") {
+            Some("pulgadas" | "in") => Units::Inches,
+            Some(_) => Units::Cm,
+            None if system_language() == "en-US" => Units::Inches,
+            None => Units::Cm,
+        }
+    }
+    pub fn font(&self) -> String {
+        self.value("fuente").map_or(DEFAULT_FONT.into(), str::to_string)
+    }
+    pub fn size(&self) -> f32 {
+        self.value("tam").and_then(|v| v.replace(',', ".").parse().ok()).filter(|t: &f32| (1. ..=400.).contains(t)).unwrap_or(DEFAULT_SIZE)
+    }
+}
+
+/// Atomic write: temporary file in the same folder, flushed to disk, then renamed.
+pub fn write_atomic(path: &Path, b: &[u8]) -> std::io::Result<()> {
+    use std::io::Write;
+    let dir = path.parent().ok_or_else(|| std::io::Error::other("ruta sin carpeta"))?;
+    std::fs::create_dir_all(dir)?;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
+    let r = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(b)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    })();
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
+}
+
+fn path() -> Option<PathBuf> {
+    // Tests never read or write the user's settings.
+    if cfg!(test) {
+        return None;
+    }
+    config_dir().map(|d| d.join("ajustes"))
+}
+fn global() -> &'static RwLock<Settings> {
+    static A: OnceLock<RwLock<Settings>> = OnceLock::new();
+    A.get_or_init(|| RwLock::new(path().map(|r| Settings::read(&r)).unwrap_or_default()))
+}
+/// This process's copy of the settings.
+pub fn current() -> Settings {
+    global().read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+/// Reads the file again: another window of the suite may have changed it.
+pub fn reread() -> Settings {
+    let a = path().map(|r| Settings::read(&r)).unwrap_or_default();
+    *global().write().unwrap_or_else(|e| e.into_inner()) = a.clone();
+    a
+}
+/// Changes the settings starting from what is on disk, and saves them.
+pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
+    let mut a = reread();
+    f(&mut a);
+    if cfg!(test) {
+        // Parallel tests share this process: they must not see each other's settings.
+        return Ok(());
+    }
+    let r = path().ok_or("no se sabe dónde guardar las preferencias")?;
+    a.save(&r).map_err(|e| format!("no se han guardado las preferencias: {e}"))?;
+    *global().write().unwrap_or_else(|e| e.into_inner()) = a;
+    Ok(())
+}
+
+/// Name for comments and track changes.
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
+pub fn user_name() -> String {
+    current().name()
+}
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
+pub fn recovery_minutes() -> u32 {
+    current().minutes()
+}
+pub fn autosave_enabled() -> bool {
+    current().autosave()
+}
+/// Default spell-checker language, as `es-ES`.
+pub fn lang() -> String {
+    current().lang()
+}
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
+pub fn units() -> Units {
+    current().units()
+}
+/// Font and size (in points) of new documents.
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
+pub fn font() -> String {
+    current().font()
+}
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
+pub fn size() -> f32 {
+    current().size()
+}
+/// Saved theme: `Some(true)` dark, `Some(false)` light, `None` the desktop's. Read here without
+/// touching what the startup read decided (the donate banner); never the user's file in tests.
+pub fn theme() -> Option<bool> {
+    if cfg!(test) {
+        return None;
+    }
+    let t = crate::theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    t.lines().find_map(|l| match l.trim() {
+        "oscuro" => Some(true),
+        "claro" => Some(false),
+        _ => None,
+    })
+}
+pub fn set_theme(t: Option<bool>) {
+    if cfg!(test) {
+        return;
+    }
+    match t {
+        Some(o) => crate::save_theme(o),
+        None => {
+            // The file keeps other lines (the donate banner): only the theme goes.
+            if let Some(p) = crate::theme_setting_path() {
+                if let Ok(old) = std::fs::read_to_string(&p) {
+                    let s: String = old.lines().filter(|l| !matches!(l.trim(), "oscuro" | "claro" | "")).map(|l| format!("{l}\n")).collect();
+                    let _ = if s.is_empty() { std::fs::remove_file(&p) } else { write_atomic(&p, s.as_bytes()) };
+                }
+            }
+        }
+    }
+}
+
+/// Real name of the account (the GECOS field), or the user name.
+pub fn system_name() -> String {
+    crate::platform::user_name().filter(|s| !s.is_empty()).or_else(|| std::env::var("USER").ok()).unwrap_or_default()
+}
+/// `es_ES.UTF-8` → `es-ES`. Without a clear locale (and in tests), Spanish.
+pub fn system_language() -> String {
+    if cfg!(test) {
+        return crate::word_view::spelling::DEFAULT_LANG.into();
+    }
+    let l = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).or_else(crate::lang::from_system).unwrap_or_default();
+    code(&l).unwrap_or_else(|| crate::word_view::spelling::DEFAULT_LANG.into())
+}
+fn code(l: &str) -> Option<String> {
+    let l = l.split(['.', '@']).next()?;
+    let (a, b) = l.split_once(['_', '-']).unwrap_or((l, ""));
+    if a.len() < 2 || a.len() > 3 || !a.chars().all(|c| c.is_ascii_alphabetic()) {
+        return None;
+    }
+    Some(if b.is_empty() { a.to_lowercase() } else { format!("{}-{}", a.to_lowercase(), b.to_uppercase()) })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn read_and_write() {
+        let d = std::env::temp_dir().join(format!("oficina-ajustes-{}", std::process::id()));
+        let r = d.join("sub/ajustes");
+        // Without a file, the factory defaults.
+        let a = Settings::read(&r);
+        assert_eq!(a.minutes(), DEFAULT_MINUTES);
+        assert!(!a.autosave());
+        assert_eq!(a.font(), DEFAULT_FONT);
+        assert_eq!(a.size(), DEFAULT_SIZE);
+        assert!(!a.name().is_empty());
+        let mut a = a;
+        a.set("nombre", "Ana\nPérez");
+        a.set("recuperacion_minutos", "5");
+        a.set("guardar_automaticamente", "si");
+        a.set("unidades", "pulgadas");
+        a.set("tam", "12,5");
+        a.save(&r).unwrap();
+        let b = Settings::read(&r);
+        assert_eq!(a, b);
+        assert_eq!(b.name(), "AnaPérez");
+        assert_eq!(b.minutes(), 5);
+        assert!(b.autosave());
+        assert_eq!(b.units(), Units::Inches);
+        assert_eq!(b.size(), 12.5);
+        // No stray temporary file.
+        assert_eq!(std::fs::read_dir(r.parent().unwrap()).unwrap().count(), 1);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+    #[test]
+    fn odd_entries() {
+        let a = Settings::parse("# c\n=x\nsin igual\n tam = 900 \nrecuperacion_minutos=-3\nidioma=\n");
+        assert_eq!(a.size(), DEFAULT_SIZE);
+        assert_eq!(a.minutes(), DEFAULT_MINUTES);
+        assert!(!a.lang().is_empty());
+        let a = Settings::parse(&"x=1\n".repeat(5000));
+        assert_eq!(a.value("x"), Some("1"));
+    }
+    #[test]
+    fn language_codes() {
+        assert_eq!(code("es_ES.UTF-8").as_deref(), Some("es-ES"));
+        assert_eq!(code("ca_ES@valencia").as_deref(), Some("ca-ES"));
+        assert_eq!(code("en").as_deref(), Some("en"));
+        assert_eq!(code("C"), None);
+        assert_eq!(code("POSIX"), None);
+    }
+}

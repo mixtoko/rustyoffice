@@ -1,6 +1,6 @@
 # Interface strings: Spanish<TAB>English. Spanish is the source; the English side is drawn instead.
 # Escapes: \n \t \\. Placeholders {} must match ({0} {1} reorder). Keys "context::Spanish" are for trc().
-# Missing lines: herramientas/i18n_extraer.py prints them ready to fill in.
+# Missing lines: tools/i18n_extract.py prints them ready to fill in.
 # Suite and launcher
 Crear documentos y abrir los recientes	Create documents and open recent ones
 Crear, editar y presentar diapositivas	Create, edit and present slides
@@ -50,7 +50,7 @@ una hoja de cálculo	a spreadsheet
 una presentación	a presentation
 Ctrl+Mayús+N	Ctrl+Shift+N
 # Opening files
-El archivo tiene contraseña: todavía no se pueden abrir archivos cifrados.	The file is password-protected: encrypted files cannot be opened yet.
+El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	The file is password-protected: encrypted .doc, .xls and .ppt files cannot be opened yet.
 No se reconoce el contenido de este archivo.	The contents of this file are not recognized.
 los formatos antiguos de Office no se escriben: usa Guardar como	old Office formats cannot be written: use Save As
 no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	flat OpenDocument cannot be written: use Save As to choose .odt, .ods or .odp
@@ -355,7 +355,6 @@ Coma	Comma
 Definir área de impresión	Define Print Range
 Delante de:	Insert before:
 Descendente	Descending
-Desproteger hoja	Unprotect Sheet
 Dirección    	Direction   
 Día	Day
 Día laborable	Weekday
@@ -392,7 +391,6 @@ Ordenar por  	Sort by
 Ordenar {}	Sort {}
 Ordenar…	Sort…
 Otro 	Other 
-Proteger hoja	Protect Sheet
 Punto y coma	Semicolon
 Quitada 1 fila repetida	Removed 1 duplicate row
 Quitadas {} filas repetidas	Removed {} duplicate rows
@@ -592,7 +590,6 @@ Control de viudas y huérfanas	Widow and orphan control
 Ctrl+Mayús+C	Ctrl+Shift+C
 Ctrl+Mayús+Intro	Ctrl+Shift+Enter
 Dirección	Address
-Distinguir mayúsculas	Match case
 E aguda mayúscula	capital E acute
 Editar el comentario	Edit Comment
 Editar el comentario…	Edit Comment…
@@ -628,7 +625,6 @@ O aguda mayúscula	capital O acute
 Pie de página	Footer
 Pon el cursor en el texto del documento	Put the cursor in the text of the document
 Primera línea (cm)	First line (cm)
-Pulsa uno para escribirlo	Click one to insert it
 Párrafo	Paragraph
 Párrafo…	Paragraph…
 Quitar hipervínculo	Remove Hyperlink
@@ -652,7 +648,6 @@ Sangría izquierda (cm)	Indent before text (cm)
 Se registran los cambios	Changes are being recorded
 Siguiente cambio	Next Change
 Sin dirección se quita el enlace	Without an address the link is removed
-Solo palabras completas	Whole words only
 Sombreado	Shading
 Su página	Its page
 Su texto	Its text
@@ -1489,9 +1484,593 @@ no es una hoja	not a spreadsheet
 no se ha podido cambiar la celda	the cell could not be changed
 ya no se está escribiendo	no longer being edited
 las notas han cambiado	the notes have changed
+# Common tools: find options and results
+1 resultado	1 result
+{} resultados	{} results
+Corchete sin cerrar	Unclosed bracket
+Diapositiva {}	Slide {}
+Página {}	Page {}
+Distinguir mayúsculas (Alt+C)	Match case (Alt+C)
+Solo palabras completas (Alt+W)	Whole words only (Alt+W)
+Expresiones regulares (Alt+R)	Regular expressions (Alt+R)
+Escape desconocido	Unknown escape
+Expresión demasiado larga	Expression too long
+Falta un paréntesis	Missing parenthesis
+Repetición sin nada antes	Nothing to repeat
+# Common tools: document properties
+Propiedades…	Properties…
+ por {}	 by {}
+1 diapositiva	1 slide
+1 hoja	1 sheet
+1 página	1 page
+Creado: {}	Created: {}
+Estadísticas: {}	Statistics: {}
+Los cambios se guardan con el documento.	Changes are saved with the document.
+Modificado: {}	Modified: {}
+Palabras clave	Keywords
+Propiedades cambiadas: se guardan con el documento	Properties changed: they are saved with the document
+Propiedades del documento	Document properties
+Tamaño: {} KB	Size: {} KB
+las propiedades del documento no se han podido guardar	the document properties could not be saved
+no hay documento	there is no document
+{} celdas con datos en esta	{} cells with data in this one
+{} diapositivas	{} slides
+{} hojas	{} sheets
+{} páginas	{} pages
+Categoría	Category
+# Common tools: special characters
+Buscar por nombre o código (U+20AC)	Search by name or code (U+20AC)
+Flechas para elegir, Intro inserta y Esc cierra.	Arrows to choose, Enter inserts, Esc closes.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	The first ones are the last used. Enter inserts; Esc closes.
+Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	To insert a character, type inside a text box or a shape
+# Common tools: accessibility
+Alto contraste	High contrast
+# Common tools: export
+Exportar diapositiva como SVG…	Export Slide as SVG…
+Presentación ODF	ODF Presentation
+Presentación de PowerPoint	PowerPoint Presentation
+Texto enriquecido (RTF)	Rich Text (RTF)
+# Common tools: hyperlinks in slides and drawings
+Abrir hipervínculo	Open Hyperlink
+Para poner un enlace, escribe o elige texto dentro de un cuadro	To add a link, type or select text inside a box
+Solo se admiten enlaces a páginas web y a correos	Only links to web pages and mail addresses are allowed
+Una página web o un correo. Sin dirección se quita el enlace.	A web page or a mail address. Without an address the link is removed.
+el texto ya no está	the text is no longer there
+# RustyImpress: master view, backgrounds and designs
+Colores y fuentes…	Colours and Fonts…
+Colores y fuentes de toda la presentación	Colours and fonts of the whole presentation
+Editar el patrón	Edit Master
+Fondo…	Background…
+Fondo de la diapositiva	Slide background
+Cerrar vista de patrón	Close Master View
+Patrón: {}	Master: {}
+Diseño: {}	Layout: {}
+Patrón	Master
+Este fondo en todas las diapositivas	This Background on All Slides
+Sin fondo propio	No Background of Its Own
+Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
+No se ha puesto el fondo: {}	The background was not set: {}
+esta diapositiva no tiene un color de fondo propio	this slide has no background colour of its own
+la presentación no tiene patrón	the presentation has no master
+esto no tiene fondo	this has no background
+no existe ese diseño	that design does not exist
+la presentación no tiene tema	the presentation has no theme
+el tema está dañado	the theme is damaged
+Azul oscuro	Dark Blue
+Crema	Cream
+Granate	Maroon
+Gris claro	Light Grey
+Gris oscuro	Dark Grey
+Verde claro	Light Green
+Verde oscuro	Dark Green
+Cálido	Warm
+Violeta	Violet
+Mar	Sea
+Clásico	Classic
+Grises	Greys
+Más menús	More menus
+Ver	View
+Encabezado y pie de página…	Header and Footer…
+Encabezado y pie de página	Header and Footer
+Aplicar solo a esta	Apply to This Slide Only
+No mostrar en la diapositiva de título	Don't show on title slide
+Número de diapositiva	Slide number
+Se actualiza sola	Update automatically
+# RustyImpress: animation effects
+Empezar al hacer clic	Start on Click
+Empezar con la anterior	Start With Previous
+Empezar después de la anterior	Start After Previous
+Énfasis	Emphasis
+Aparecer	Appear
+Desvanecer	Fade
+Volar	Fly In
+Barrido	Wipe
+Zoom	Zoom
+Pulso	Pulse
+Girar	Spin
+Trayectoria a la derecha	Motion Path: Right
+Trayectoria a la izquierda	Motion Path: Left
+Trayectoria hacia abajo	Motion Path: Down
+Trayectoria hacia arriba	Motion Path: Up
+Exportar todas como PNG…	Export All Slides as PNG…
+Exportadas {} diapositivas como {}-N.png	Exported {} slides as {}-N.png
+Este tiempo en todas	This Timing on All Slides
+Pasar al hacer clic	Advance on Click
+Pasar sola a los {} s	Advance After {} s
+Pares e impares distintos	Different Odd and Even Pages
+Página X de Y	Page X of Y
+     Bordes de página…	     Page Borders…
+     Formato de página…	     Page Format…
+     Marca de agua…	     Watermark…
+ de 	 of 
+Página 	Page 
+Alineación vertical	Vertical alignment
+BORRADOR	DRAFT
+Bordes de página	Page Borders
+Con borde	With border
+Continuo	Solid
+Diagonal	Diagonal
+Distancia	Distance
+Distancia al texto (pt)	Distance to text (pt)
+El grosor va de 0,25 a 12 puntos	The width goes from 0.25 to 12 points
+El número de la primera página va de 0 a 99999	The first page number goes from 0 to 99999
+Empezar en (vacío: seguir)	Start at (empty: continue)
+Encabezado desde el borde (cm)	Header from edge (cm)
+Estilo	Style
+Formato de página	Page Format
+La distancia va de 0 a 31 puntos	The distance goes from 0 to 31 points
+La transparencia va de 0 a 100	Transparency goes from 0 to 100
+Línea entre columnas	Line Between Columns
+Marca de agua	Watermark
+Margen derecho	Right margin
+Margen derecho (cm)	Right margin (cm)
+Margen inferior	Bottom margin
+Margen inferior (cm)	Bottom margin (cm)
+Margen izquierdo	Left margin
+Margen izquierdo (cm)	Left margin (cm)
+Margen superior	Top margin
+Margen superior (cm)	Top margin (cm)
+No se pudo cambiar la página	The page could not be changed
+Números de página	Page numbers
+Pie	Footer
+Pie desde el borde (cm)	Footer from edge (cm)
+Texto (vacío: sin marca)	Text (empty: no watermark)
+Transparencia	Transparency
+Transparencia (%)	Transparency (%)
+Interlineado (veces, pt o mín pt)	Line spacing (times, pt or min pt)
+No dividir el párrafo	Keep lines together
+Salto de página antes	Page break before
+Tabulaciones…	Tabs…
+Decimal	Decimal
+Escribe la posición de la tabulación	Type the position of the tab stop
+Guiones ------	Hyphens ------
+La posición va de 0 a 50 cm	The position goes from 0 to 50 cm
+Posición (cm)	Position (cm)
+Puntos ......	Dots ......
+Quitar las que hay	Remove the existing ones
+Tabulaciones	Tabs
+hay	set
+mín	min
+ninguna	none
+Reiniciar la numeración	Restart Numbering
+Seguir la numeración anterior	Continue Previous Numbering
+Empezar la numeración en…	Start Numbering At…
+Empezar la numeración en	Start Numbering At
+El número va de 0 a 99999	The number goes from 0 to 99999
+Leyenda…	Caption…
+Índice de ilustraciones…	Table of Figures…
+Ecuación	Equation
+Etiqueta	Label
+Ilustración	Figure
+Leyenda	Caption
+Tabla	Table
+Índice de ilustraciones	Table of Figures
+Cambiar el alto de las filas	Change the height of rows
+Cambiar el ancho de las columnas	Change the width of columns
+Contraseña	Password
+Dar formato a las celdas	Format cells
+Desproteger hoja…	Unprotect Sheet…
+Desproteger la estructura del libro	Unprotect Workbook Structure
+Desproteger la estructura del libro…	Unprotect Workbook Structure…
+Desproteger la hoja	Unprotect Sheet
+Estructura del libro desprotegida	Workbook structure unprotected
+Estructura del libro protegida	Workbook structure protected
+Insertar columnas	Insert columns
+Insertar filas	Insert rows
+Insertar hipervínculos	Insert hyperlinks
+Las contraseñas no coinciden	The passwords do not match
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	Sheets cannot be added, deleted, moved, hidden or renamed.
+Ordenar	Sort
+Proteger hoja…	Protect Sheet…
+Proteger la estructura del libro	Protect Workbook Structure
+Proteger la estructura del libro…	Protect Workbook Structure…
+Proteger la hoja «{}»	Protect Sheet “{}”
+Repetir contraseña	Confirm password
+Seleccionar celdas protegidas	Select protected cells
+Seleccionar celdas sin proteger	Select unprotected cells
+Sin contraseña, cualquiera puede quitar la protección.	Without a password, anyone can remove the protection.
+Todos los usuarios de esta hoja pueden:	All users of this sheet can:
+Usar el filtro automático	Use AutoFilter
+Gestionar nombres…	Manage Names…
+(no hay nombres)	(no names)
+Añadir	Add
+Elige en la lista el nombre que quieres cambiar	Choose in the list the name you want to change
+Elige en la lista el nombre que quieres eliminar	Choose in the list the name you want to delete
+Está en una hoja oculta	It is on a hidden sheet
+Gestionar nombres	Manage Names
+Libro	Workbook
+Nombre «{}» definido para {}	Name “{}” defined for {}
+Se refiere a	Refers to
+«{}» no es una referencia ni un nombre válido	“{}” is neither a reference nor a valid name
+«{}» no se refiere a un rango	“{}” does not refer to a range
+Ámbito	Scope
+(ninguna)	(none)
+Columna	Column
+El filtro necesita una fila de títulos y datos debajo	The filter needs a row of titles and data below it
+En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».	In texts, * is any text and ? any letter with “equals” and “does not equal”.
+Escribe cuántos, con un número entero	Type how many, as a whole number
+Filtro estándar	Standard Filter
+Quitar el filtro de esta columna	Remove the filter from this column
+el N % mayor	largest N %
+el N % menor	smallest N %
+es igual a	equals
+es mayor o igual que	is greater than or equal to
+es mayor que	is greater than
+es menor o igual que	is less than or equal to
+es menor que	is less than
+los N mayores	largest N
+los N menores	smallest N
+no empieza por	does not begin with
+no es igual a	does not equal
+no termina en	does not end with
+o bien	or
+y además	and
+Filtro estándar…	Standard Filter…
+Impresión de la hoja…	Sheet Printing…
+Ajustar a páginas	Fit to pages
+Columnas que se repiten	Columns to repeat
+Escala	Scale
+Escala (%)	Scale (%)
+Escribe la escala	Type the scale
+Escribe las columnas así: A:B	Type the columns like this: A:B
+Escribe las filas así: 1:2	Type the rows like this: 1:2
+Escribe un número	Type a number
+Filas que se repiten	Rows to repeat
+Impresión de «{}»	Printing of “{}”
+Páginas de alto	Pages tall
+Páginas de ancho	Pages wide
+Quitar el salto de página de esta columna	Remove the page break of this column
+Quitar el salto de página de esta fila	Remove the page break of this row
+Salto de página antes de esta columna	Page break before this column
+Salto de página antes de esta fila	Page break before this row
+por ejemplo, 1:2	for example, 1:2
+por ejemplo, A:B	for example, A:B
+vacío: las que hagan falta	empty: as many as needed
+Insertar imagen…	Insert Image…
+Esa imagen no es PNG, JPEG, GIF ni BMP	That image is not PNG, JPEG, GIF or BMP
+La imagen está vacía	The image is empty
+Un CSV no guarda imágenes: guárdalo como Excel	A CSV does not keep images: save it as Excel
 # Spreadsheet locale
 Configuración regional	Locale
 Predeterminada: {}	Default: {}
 Español (España)	Spanish (Spain)
 Inglés (Estados Unidos)	English (USA)
 Inglés (Reino Unido)	English (UK)
+El archivo cifrado está dañado o se ha modificado.	The encrypted file is damaged or has been tampered with.
+Este archivo está protegido con contraseña.	This file is protected with a password.
+Este archivo usa un cifrado que RustyOffice no conoce ({}).	This file uses an encryption RustyOffice does not know ({}).
+La contraseña no es correcta.	The password is incorrect.
+no se ha podido cifrar: {}	could not encrypt: {}
+Contraseña de «{}»	Password for «{}»
+Escribe la contraseña	Type the password
+Escribir la contraseña…	Enter Password…
+Guardado sin contraseña	Saved without a password
+Guardar con contraseña	Save with Password
+Guardar con contraseña…	Save with Password…
+Quitar la contraseña	Remove Password
+Si la olvidas, no hay forma de recuperar el archivo.	If you forget it, there is no way to recover the file.
+Protegido con contraseña	Password Protected
+Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Password-protected files are not passed to LibreOffice: open the file there directly
+El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.	The encrypted file has no integrity check: there is no way to tell whether someone changed it.
+Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.	This format cannot have a password: save it as .docx, .xlsx, .pptx, .odt, .ods, .odp or .odg.
+Ese formato no se puede cifrar: cualquiera podrá leer la copia.	That format cannot be encrypted: anyone will be able to read the copy.
+Guardar sin contraseña	Save Without Password
+«{}» se guardará sin contraseña	«{}» will be saved without a password
+Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	A password-protected document cannot be saved as a template: templates are not encrypted. Remove the password first.
+Ese formato no se puede cifrar: cualquiera podrá leerlos.	That format cannot be encrypted: anyone will be able to read them.
+Hacer los PDF sin contraseña	Make the PDFs Without Password
+Los PDF combinados quedarán sin contraseña	The merged PDFs will have no password
+Conector curvo	Curved connector
+Conector estándar	Standard connector
+Conector recto	Straight connector
+Tipo de conector: estándar, recto o curvo	Connector type: standard, straight or curved
+Almacenamiento interno	Internal storage
+Anillo	Ring
+Arco de bloque	Block arc
+Bisel	Bevel
+Cara sonriente	Smiley face
+Cheurón	Chevron
+Cinta perforada	Punched tape
+Combinar	Merge
+Conector	Connector
+Conector fuera de página	Off-page connector
+Corchete derecho	Right bracket
+Corchete izquierdo	Left bracket
+Cruz	Cross
+Cuerda	Chord
+Decisión	Decision
+Decágono	Decagon
+Diagrama de flujo	Flowchart
+Disco magnético	Magnetic disk
+Dobles corchetes	Double bracket
+Dobles llaves	Double brace
+Entrada manual	Manual input
+Esquina doblada	Folded corner
+Estrella de 10 puntas	10-point star
+Estrella de 12 puntas	12-point star
+Estrella de 16 puntas	16-point star
+Estrella de 24 puntas	24-point star
+Estrella de 32 puntas	32-point star
+Estrella de 4 puntas	4-point star
+Estrella de 5 puntas	5-point star
+Estrella de 6 puntas	6-point star
+Estrella de 7 puntas	7-point star
+Estrella de 8 puntas	8-point star
+Estrellas	Stars
+Explosión 1	Explosion 1
+Explosión 2	Explosion 2
+Extraer	Extract
+Flecha a rayas	Striped arrow
+Flecha arriba y abajo	Up and down arrow
+Flecha con muesca	Notched arrow
+Flecha doblada	Bent arrow
+Flecha doblada hacia arriba	Bent up arrow
+Flecha en cuatro direcciones	4-way arrow
+Flecha izquierda y derecha	Left and right arrow
+Flechas de bloque	Block arrows
+Formas de símbolo	Symbol shapes
+Heptágono	Heptagon
+Igual	Equal
+Intercalar	Collate
+Llamada de flecha a la derecha	Right arrow callout
+Llamada de flecha a la izquierda	Left arrow callout
+Llamada de flecha abajo	Down arrow callout
+Llamada de flecha arriba	Up arrow callout
+Llamada de nube	Cloud callout
+Llamada ovalada	Oval callout
+Llamada rectangular	Rectangular callout
+Llamada rectangular redondeada	Rounded rectangular callout
+Llamadas	Callouts
+Llave derecha	Right brace
+Llave izquierda	Left brace
+Luna	Moon
+Lágrima	Teardrop
+Marco	Frame
+Menos	Minus
+Más	Plus
+Onda	Wave
+Operación manual	Manual operation
+Pentágono de flecha	Pentagon arrow
+Preparación	Preparation
+Proceso	Process
+Proceso alternativo	Alternate process
+Proceso predefinido	Predefined process
+Prohibido	Prohibited
+Rayo	Lightning bolt
+Rectángulo con esquina cortada	Snipped rectangle
+Retraso	Delay
+Sector circular	Circle pie
+Sol	Sun
+Tarjeta	Card
+Terminador	Terminator
+Unión	Summing junction
+Estilo de relleno: degradado, trama o transparencia	Fill style: gradient, hatch or transparency
+Color liso	Plain colour
+Degradado diagonal	Diagonal gradient
+Degradado horizontal	Horizontal gradient
+Degradado radial	Radial gradient
+Degradado vertical	Vertical gradient
+Las formas se quedan donde están	Shapes stay where they are
+Pantalla 16:9	Screen 16:9
+Página	Page
+Sin transparencia	No transparency
+Transparencia del 50 %	50% transparency
+Transparencia del 75 %	75% transparency
+el ancho y el alto van en centímetros	width and height are in centimetres
+Estilo de relleno…	Fill style…
+Página…	Page…
+Líneas horizontales	Horizontal lines
+Líneas verticales	Vertical lines
+Diagonales ascendentes	Upward diagonals
+Diagonales descendentes	Downward diagonals
+Cuadrícula	Grid
+Cuadrícula diagonal	Diagonal grid
+Capa nueva	New layer
+Capa por defecto	Default layer
+Capas	Layers
+Elige antes las formas que quieres mover	Choose the shapes to move first
+Escribe antes el nombre de la capa	Type the layer's name first
+Mover aquí	Move here
+No caben más capas	There is no room for more layers
+Para mover formas a una capa, elígelas antes de abrir esto	To move shapes to a layer, choose them before opening this
+Se imprime	Printed
+Siempre visible	Always visible
+Visible	Visible
+Ya hay una capa con ese nombre	There is already a layer with that name
+Capas…	Layers…
+Capa…	Layer…
+Línea de cota: mide lo que va de un punto a otro	Dimension line: measures from one point to another
+Elige antes las formas que quieres exportar	Choose the shapes to export first
+Exportada la selección a {}	Selection exported to {}
+las formas ya no están	the shapes are no longer there
+seleccion	selection
+Exportar la selección como PNG…	Export the selection as PNG…
+Exportar la selección como SVG…	Export the selection as SVG…
+Ajustar a las formas	Snap to shapes
+Reglas	Rulers
+Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserted; {} SVG elements (texts, images…) could not be imported
+el SVG es demasiado grande	the SVG is too large
+Al hacer clic	On click
+Con la anterior	With previous
+Desde abajo	From bottom
+Desde arriba	From top
+Desde la derecha	From right
+Desde la izquierda	From left
+Después de la anterior	After previous
+Duración (s)	Duration (s)
+Efecto	Effect
+Entrada: Aparecer	Entrance: Appear
+Entrada: Barrido	Entrance: Wipe
+Entrada: Desvanecer	Entrance: Fade
+Entrada: Volar	Entrance: Fly in
+Entrada: Zoom	Entrance: Zoom
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	This slide has no animations. Pick a shape and use the Animation menu.
+Forma	Shape
+Otro efecto	Other effect
+Otro efecto (se conserva tal cual)	Other effect (kept as it is)
+Panel de animación	Animation pane
+Quitar	Remove
+Retraso (s)	Delay (s)
+Salida: Barrido	Exit: Wipe
+Salida: Desaparecer	Exit: Disappear
+Salida: Desvanecer	Exit: Fade
+Salida: Volar	Exit: Fly out
+Salida: Zoom	Exit: Zoom
+el retraso tiene que ser un número de segundos	the delay must be a number of seconds
+esta diapositiva tiene animaciones que aquí no se saben cambiar	this slide has animations that cannot be changed here
+la duración tiene que ser un número de segundos	the duration must be a number of seconds
+Énfasis: Girar	Emphasis: Spin
+Énfasis: Pulso	Emphasis: Pulse
+Efectos de la diapositiva en orden	The slide's effects in order
+Presentar, ensayar los tiempos y configurar la presentación	Present, rehearse timings and set up the show
+Esquema	Outline
+Panel de animación…	Animation pane…
+Página de notas	Notes page
+esta diapositiva no tiene sitio para este texto	this slide has no placeholder for this text
+solo un título sin texto puede pasar a la diapositiva anterior	only a title without text can move into the previous slide
+Presentación	Slide Show
+Configuración de la presentación	Slide show settings
+Configuración de la presentación…	Slide show settings…
+Desde el principio	From beginning
+Desde la diapositiva	From slide
+Desde la diapositiva actual	From current slide
+Ensayar los tiempos	Rehearse timings
+Guardar cambios	Save changes
+Números del 1 al {}, por ejemplo 1, 3, 5-7	Numbers from 1 to {}, for example 1, 3, 5-7
+Pasar las diapositivas con sus tiempos	Advance slides using timings
+Personalizada: {}	Custom: {}
+Presentaciones personalizadas	Custom shows
+Presentaciones personalizadas…	Custom shows…
+Presentar «{}»	Present “{}”
+Repetir hasta pulsar Esc	Loop until Esc
+Todas las diapositivas	All slides
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	There are none yet. Type a name and its slides and press “New”.
+demasiadas diapositivas	too many slides
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	type which slides, for example 1, 3, 5-7
+escribe un nombre	type a name
+escribe un número de diapositiva entre 1 y {}	type a slide number from 1 to {}
+«{}» no es una diapositiva entre 1 y {}	“{}” is not a slide from 1 to {}
+Tiempos guardados en {} diapositivas	Timings saved on {} slides
+no se puede leer el vídeo o sonido	the video or sound cannot be read
+Descubrir	Uncover
+Disolver	Dissolve
+Total	Total
+Cubrir	Cover
+Este vídeo o sonido no se puede reproducir por seguridad	This video or sound cannot be played, for safety
+no hay dónde dejar el vídeo o sonido	there is nowhere to put the video or sound
+Letra capital…	Drop Cap…
+Cada página	Every page
+Cada sección	Every section
+Continua	Continuous
+Distancia al texto (cm)	Distance from text (cm)
+Distancia al texto (cm, 0: automática)	Distance from text (cm, 0: automatic)
+Empezar en	Start at
+Escribe un número de 1 a 100 y un comienzo de 1 a 100000	Type a number from 1 to 100 and a start from 1 to 100000
+La letra capital ocupa de 2 a 10 líneas	A drop cap spans 2 to 10 lines
+La letra capital tiene de 1 a 20 letras	A drop cap has 1 to 20 letters
+Letra capital	Drop cap
+Letras	Letters
+Mostrar cada	Show every
+Mostrar cada (líneas)	Show every (lines)
+No hay diccionario de sinónimos para {}	No thesaurus installed for {}
+No hay sinónimos de «{}»	No synonyms for “{}”
+No se pudo cambiar la numeración	Could not change the line numbering
+Nombre del archivo	File name
+Numeración de líneas	Line Numbering
+Numeración de líneas…	Line Numbering…
+Numerar las líneas	Number the lines
+Numerar las líneas de este párrafo	Number the lines of this paragraph
+Palabra	Word
+Pon el cursor en una palabra	Put the cursor on a word
+Separación silábica automática	Automatic hyphenation
+Separar sílabas en este párrafo	Hyphenate this paragraph
+Sinónimos	Thesaurus
+Sinónimos…	Thesaurus…
+Volver a empezar	Restart
+Marca de agua con imagen…	Picture Watermark…
+Marca de agua con imagen	Picture Watermark
+Archivo de la imagen	Image file
+Desvaída	Washout
+Quitar la marca de agua	Remove the watermark
+Escribe dónde está la imagen	Type where the image is
+La imagen es demasiado grande	The image is too large
+Ese archivo no es una imagen PNG, JPEG, GIF o BMP	That file is not a PNG, JPEG, GIF or BMP image
+No se pudo poner la marca de agua	Could not set the watermark
+     Marca de agua con imagen…	     Picture Watermark…
+# RustyCalc: Function Wizard
+Asistente de funciones (Ctrl+F2)	Function Wizard (Ctrl+F2)
+Asistente de funciones	Function Wizard
+Base de datos	Database
+Búsqueda y referencia	Lookup and reference
+El texto de la celda ha cambiado	The text of the cell has changed
+Elige una función	Choose a function
+Escribe los argumentos y pulsa Intro	Type the arguments and press Enter
+Estadística	Statistical
+Fecha y hora	Date and time
+Financieras	Financial
+Ingeniería	Engineering
+Lógicas	Logical
+Matemáticas y trigonometría	Mathematical and trigonometric
+Ninguna función coincide	No function matches
+Resultado: no se puede calcular todavía	Result: cannot be computed yet
+Resultado: {}	Result: {}
+Usadas recientemente	Recently used
+Entrada automática	AutoInput
+Dividir ventana	Split window
+Quitar la división	Remove split
+# RustyCalc: split window and cell styles
+Estilo de la celda	Cell style
+Actualizar el estilo con la selección	Update style from selection
+Borrar el estilo «{}»	Delete style “{}”
+Bueno	Good
+Crear	Create
+Cálculo	Calculation
+Encabezado 1	Heading 1
+Encabezado 2	Heading 2
+Entrada de datos	Input
+Escribe un nombre para el estilo	Type a name for the style
+Malo	Bad
+Neutral	Neutral
+Nombre del estilo	Style name
+Nota	Note
+Nuevo estilo a partir de la selección…	New style from selection…
+Nuevo estilo de celda	New cell style
+Predeterminado	Default
+Salida de datos	Output
+Texto de advertencia	Warning text
+Toma el formato de la celda activa y se aplica a la selección	Takes the format of the active cell and is applied to the selection
+Énfasis 1	Accent 1
+Énfasis 2	Accent 2
+Énfasis 3	Accent 3
+La celda no tiene un estilo con nombre	The cell has no named style
+El estilo predeterminado no se puede borrar	The default style cannot be deleted
+El libro ya tiene demasiados estilos	The workbook already has too many styles
+La primera columna tiene los rótulos	The first column has the labels
+De arriba abajo (filas)	Top to bottom (rows)
+De izquierda a derecha (columnas)	Left to right (columns)
+Dirección                   	Direction                   
+Distinguir mayúsculas y minúsculas	Case sensitive
+Fila {}	Row {}
+Orden natural (2 antes que 10)	Natural order (2 before 10)
+Orden personalizado 	Custom sort order 
+(ninguno)	(none)

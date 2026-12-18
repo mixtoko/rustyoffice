@@ -1,48 +1,50 @@
-# Suite completa: Folio, Ábaco y Proyector
+# Full suite: Folio, Ábaco and Proyector
 
-Pedido del usuario el 18-12-2026: seguir añadiendo funciones hasta que Oficina pueda sustituir a LibreOffice en lo más común de todos sus apartados, separada en componentes con nombres distintos, con subagentes en paralelo y sin perder nunca rendimiento.
-Marcas: **[U]** lo dijo el usuario. **[P]** decisión de quien construye, corregible.
+User request on 18-12-2026: keep adding features until Oficina can replace LibreOffice in the most common tasks of all its parts, split into components with distinct names, with subagents in parallel and never losing performance.
+Marks: **[U]** said by the user. **[P]** decision by the builder, open to correction.
 
-## Componentes [U] (nombres [P])
-| Componente | Para | Formatos propios |
+Note: the working names used here were later changed. Folio is now RustyWriter, Ábaco is RustyCalc, Proyector is RustyImpress, Trazo is RustyDraw and the Oficina launcher is RustyOffice.
+
+## Components [U] (names [P])
+| Component | For | Own formats |
 |---|---|---|
-| **Folio** | textos (como Writer) | docx, docm, dotx, odt, ott; luego doc y rtf |
-| **Ábaco** | hojas de cálculo (como Calc) | xlsx, xlsm, xltx, ods, ots, csv, tsv; luego xls |
-| **Proyector** | presentaciones (como Impress) | pptx, ppsx, potx, odp, otp; luego ppt |
-| **Oficina** | lanzador: nuevo documento, abrir y recientes | reparte cada archivo al componente que toca |
+| **Folio** | text documents (like Writer) | docx, docm, dotx, odt, ott; later doc and rtf |
+| **Ábaco** | spreadsheets (like Calc) | xlsx, xlsm, xltx, ods, ots, csv, tsv; later xls |
+| **Proyector** | presentations (like Impress) | pptx, ppsx, potx, odp, otp; later ppt |
+| **Oficina** | launcher: new document, open and recent files | hands each file to the right component |
 
-- [P] Un solo binario `oficina`; `folio`, `abaco` y `proyector` son enlaces a él (se elige por el nombre con que se llama o con `--componente`). Así no se triplica el tamaño y todos comparten motores, fuentes y tema.
-- [P] Cada componente tiene su ventana, su icono, su `.desktop`, su identificador de aplicación (el escritorio los agrupa aparte) y su instancia única con pestañas de su tipo. Un archivo de otro tipo se pasa al componente que toca.
-- Los nombres solo viven en una tabla de la app: cambiarlos es trivial.
+- [P] A single `oficina` binary; `folio`, `abaco` and `proyector` are links to it (chosen by the name it is called with or by `--componente`). That way the size is not tripled and all of them share engines, fonts and theme.
+- [P] Each component has its own window, icon, `.desktop` file, application ID (the desktop groups them separately) and single instance with tabs of its type. A file of another type is passed to the right component.
+- The names live only in one table in the app: changing them is trivial.
 
-## Formatos
-- **ODF [P]:** los motores siguen hablando solo OOXML. Al abrir, `odf` traduce ODT, ODS y ODP a su equivalente de Office en memoria; al guardar en ODF, traduce de vuelta. Lo que no se traduce se avisa. La pestaña recuerda el formato original: Guardar escribe ese formato y Guardar como deja elegir.
-- Antiguos (doc, xls, ppt): segunda tanda, con el mismo esquema (traducción a OOXML en memoria).
+## Formats
+- **ODF [P]:** the engines keep speaking only OOXML. On open, `odf` translates ODT, ODS and ODP to their Office equivalent in memory; when saving to ODF, it translates back. Anything that is not translated is reported. The tab remembers the original format: Save writes that format and Save As lets the user choose.
+- Legacy formats (doc, xls, ppt): second wave, with the same scheme (translation to OOXML in memory).
 
-## Rendimiento (se mantiene, se mide en cada entrega)
-Arranque < 0,2 s hasta ver un archivo pequeño, PSS < 80 MB, 0 % de CPU en reposo, solo se dibuja lo visible, lo pesado en otro hilo o cuando hace falta (diccionarios, conversiones). Dependencias nuevas solo pequeñas, en Rust puro y justificadas. `herramientas/medir.sh` antes y después.
+## Performance (kept, measured in every delivery)
+Startup < 0.2 s until a small file is visible, PSS < 80 MB, 0 % CPU at idle, only what is visible is drawn, heavy work in another thread or only when needed (dictionaries, conversions). New dependencies only if small, pure Rust and justified. `tools/measure.sh` before and after.
 
-## Primera tanda, en paralelo
-1. Componentes y lanzador, recientes, instalador.
-2. ODT ↔ DOCX y la capa de formatos de la app (abrir por contenido, guardar en el formato original).
+## First wave, in parallel
+1. Components and launcher, recent files, installer.
+2. ODT ↔ DOCX and the app's format layer (open by content, save in the original format).
 3. ODS ↔ XLSX.
 4. ODP ↔ PPTX.
-5. Proyector: editar presentaciones (texto, formas, imágenes, diapositivas, transiciones) sin pérdidas.
-6. Ortografía: corrector propio con los diccionarios hunspell del sistema, en Folio.
-7. Ábaco: biblioteca de funciones al nivel de lo habitual en Calc y autocompletado de fórmulas.
-8. Ábaco: formato de celdas, formato condicional, validación, editar gráficos, comentarios, enlaces, pegado especial.
-9. Folio: control de cambios, comentarios, notas, índice, enlaces, encabezados con formato, recuento de palabras, pegar con formato.
+5. Proyector: edit presentations (text, shapes, images, slides, transitions) without losses.
+6. Spelling: own spell checker with the system's hunspell dictionaries, in Folio.
+7. Ábaco: function library at the level of everyday Calc use, and formula autocompletion.
+8. Ábaco: cell formatting, conditional formatting, validation, chart editing, comments, links, paste special.
+9. Folio: track changes, comments, notes, table of contents, links, formatted headers, word count, paste with formatting.
 
-10. Formatos antiguos doc, xls y ppt (crate `binario`, solo lectura).
+10. Legacy doc, xls and ppt formats (`binario` crate, read-only).
 
-## Segunda tanda, en paralelo con la primera [U]
-11. Ecuaciones en Folio (crate `ecuaciones`): ver OMML, editor con la sintaxis de LibreOffice Math, MathML para ODT.
-12. Ábaco, datos: tablas dinámicas, agrupar y esquema, subtotales, importar CSV con opciones, buscar objetivo.
-13. Folio, maquetación: panel de estilos, navegador, imágenes y formas flotantes editables, cuadros de texto, propiedades de tabla.
-14. Común: recuperación automática, plantillas y preferencias.
-15. Impresión propia (CUPS) y opciones de PDF (intervalo, marcadores, enlaces, imágenes).
-16. Rendimiento: banco de medidas con línea base y optimización de `dibujo`, `ooxml` y `pdf`.
-17. Combinar correspondencia en Folio.
+## Second wave, in parallel with the first [U]
+11. Equations in Folio (`ecuaciones` crate): view OMML, editor with LibreOffice Math syntax, MathML for ODT.
+12. Ábaco, data: pivot tables, grouping and outline, subtotals, CSV import with options, goal seek.
+13. Folio, layout: styles panel, navigator, editable floating images and shapes, text boxes, table properties.
+14. Common: automatic recovery, templates and preferences.
+15. Own printing (CUPS) and PDF options (range, bookmarks, links, images).
+16. Performance: benchmark with a baseline and optimisation of `dibujo`, `ooxml` and `pdf`.
+17. Mail merge in Folio.
 
-## Tercera tanda (cuando se fusione lo que necesitan)
-Trazo (dibujo y ODG, sobre el motor de Proyector), consola del presentador, corrector en Ábaco y Proyector.
+## Third wave (once what it needs is merged)
+Trazo (drawing and ODG, on top of the Proyector engine), presenter console, spell checker in Ábaco and Proyector.

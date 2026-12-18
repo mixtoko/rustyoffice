@@ -1,0 +1,259 @@
+//! Page setup, page borders, odd and even headers and watermarks.
+use crate::edit::*;
+use crate::*;
+use ooxml::Package;
+
+fn editor_with(body: &str) -> Editor {
+    let mut q = crate::blank::template();
+    q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    Editor::new(q.write().unwrap()).unwrap()
+}
+fn p(s: &str) -> String {
+    format!("<w:p><w:r><w:t>{s}</w:t></w:r></w:p>")
+}
+fn part(e: &mut Editor, n: &str) -> String {
+    let b = e.bytes().unwrap();
+    String::from_utf8(Package::from_bytes(b).unwrap().part(n).unwrap().to_vec()).unwrap()
+}
+fn labels(d: &Document) -> Vec<Label> {
+    let mut v = vec![];
+    for s in &d.sections {
+        for z in s.headers.iter().flatten() {
+            paragraphs(z, &mut |p| {
+                for t in &p.chunks {
+                    if let RunContent::Object(o) = &t.content {
+                        if let Drawing::Label(r) = &o.drawing {
+                            v.push((**r).clone());
+                        }
+                    }
+                }
+            });
+        }
+    }
+    v
+}
+
+#[test]
+fn page_format_and_landscape_page_in_middle() {
+    let mut e = editor_with(&format!("{}{}", p("uno"), p("dos")));
+    let s0 = (e.start(), e.start());
+    let mut d = PageSetup::from_section(&e.doc.sections[0]);
+    d.width = 419.5;
+    d.height = 595.3;
+    d.margin = [50., 40., 60., 30.];
+    d.header_dist = 20.;
+    d.footer_dist = 25.;
+    d.page_num_format = "lowerRoman".into();
+    d.page_num_start = Some(3);
+    d.vertical = Vertical::Center;
+    e.page_format(s0, &d).unwrap();
+    let s = &e.doc.sections[0];
+    assert_eq!(PageSetup::from_section(s), d);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("w:fmt=\"lowerRoman\"") && x.contains("w:start=\"3\"") && x.contains("<w:vAlign w:val=\"center\"/>"), "{x}");
+    // Back to plain numbers: nothing left over.
+    d.page_num_format = "decimal".into();
+    d.page_num_start = None;
+    d.vertical = Vertical::Top;
+    e.page_format(s0, &d).unwrap();
+    let x = part(&mut e, "word/document.xml");
+    assert!(!x.contains("pgNumType") && !x.contains("vAlign"), "{x}");
+    // A landscape page in the middle: section break and then the page of the new section.
+    let second = e.neighbor(e.start().p, 1).unwrap();
+    let s1 = (TextPos { p: second, i: 0 }, TextPos { p: second, i: 0 });
+    let s1 = e.section_break(s1).unwrap();
+    let mut h = PageSetup::from_section(&e.doc.sections[1]);
+    (h.width, h.height) = (h.height, h.width);
+    e.page_format(s1, &h).unwrap();
+    assert_eq!(e.doc.sections.len(), 2);
+    assert!(e.doc.sections[0].width < e.doc.sections[0].height && e.doc.sections[1].width > e.doc.sections[1].height);
+    assert!(part(&mut e, "word/document.xml").contains("w:orient=\"landscape\""));
+    // Wrong sizes are refused without touching anything.
+    let mut bad = h.clone();
+    bad.margin[1] = 800.;
+    assert!(e.page_format(s1, &bad).is_err());
+}
+
+#[test]
+fn borders_and_line_between_columns() {
+    let mut e = editor_with(&p("uno"));
+    let s = (e.start(), e.start());
+    let l = Side { thickness: 1.5, color: 0x1F4E79, style: BorderStyle::Double, space: 12. };
+    e.page_borders(s, Some(l)).unwrap();
+    let sec = &e.doc.sections[0];
+    assert!(sec.text_borders && sec.borders.iter().all(|b| *b == Some(l)), "{:?}", sec.borders);
+    e.columns(s, 2).unwrap();
+    e.column_line(s, true).unwrap();
+    assert!(e.doc.sections[0].column_line && e.doc.sections[0].columns == 2);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("w:sep=\"1\"") && x.contains("<w:pgBorders w:offsetFrom=\"text\">"), "{x}");
+    // pgBorders goes before cols, as the schema asks.
+    assert!(x.find("pgBorders").unwrap() < x.find("w:cols").unwrap());
+    e.page_borders(s, None).unwrap();
+    e.column_line(s, false).unwrap();
+    assert!(e.doc.sections[0].borders.iter().all(Option::is_none) && !e.doc.sections[0].column_line);
+}
+
+#[test]
+fn even_and_odd() {
+    let mut e = editor_with(&p("uno"));
+    let s = (e.start(), e.start());
+    e.even_and_odd_headers(s, true).unwrap();
+    assert!(e.doc.even_and_odd_headers);
+    assert!(e.doc.sections[0].headers[2].is_some() && e.doc.sections[0].footers[2].is_some());
+    assert!(part(&mut e, "word/settings.xml").contains("<w:evenAndOddHeaders/>"));
+    e.even_and_odd_headers(s, false).unwrap();
+    assert!(!e.doc.even_and_odd_headers);
+    assert!(!part(&mut e, "word/settings.xml").contains("evenAndOddHeaders"));
+    // Undo puts it back, with its headers.
+    e.undo(false).unwrap();
+    assert!(e.doc.even_and_odd_headers);
+}
+
+#[test]
+fn watermark_test() {
+    let mut e = editor_with(&p("uno"));
+    let s = (e.start(), e.start());
+    assert!(e.current_watermark().is_none());
+    let m = Watermark { text: "BORRADOR".into(), font: "Carlito".into(), color: 0xC00000, opacity: 0.5, diagonal: true };
+    e.watermark(s, Some(&m)).unwrap();
+    let v = labels(&e.doc);
+    assert_eq!(v.len(), 1, "{v:?}");
+    assert!(v[0].watermark && v[0].text == "BORRADOR" && v[0].color == 0xC00000 && (v[0].rotation - 45.).abs() < 0.1 && (v[0].opacity - 0.5).abs() < 0.01, "{v:?}");
+    assert_eq!(e.current_watermark(), Some(m.clone()));
+    // Changing it replaces it, in every header.
+    e.title_page(s, true).unwrap();
+    let m2 = Watermark { text: "CONFIDENCIAL".into(), diagonal: false, ..m };
+    e.watermark(s, Some(&m2)).unwrap();
+    let v = labels(&e.doc);
+    assert_eq!(v.len(), 2, "{v:?}");
+    assert!(v.iter().all(|r| r.text == "CONFIDENCIAL" && r.rotation == 0.));
+    // And it survives saving and reading again.
+    let b = e.bytes().unwrap();
+    let d = Document::from_package(&mut Package::from_bytes(b).unwrap()).unwrap();
+    assert_eq!(labels(&d).len(), 2);
+    e.watermark(s, None).unwrap();
+    assert!(labels(&e.doc).is_empty() && e.current_watermark().is_none());
+    assert!(e.watermark(s, Some(&Watermark { text: "  ".into(), ..m2 })).is_err());
+}
+
+#[test]
+fn word_label_with_colors_and_opacity() {
+    let header = r##"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:v="urn:schemas-microsoft-com:vml"><w:p><w:r><w:pict><v:shape id="PowerPlusWaterMarkObject357" style="position:absolute;width:412pt;height:137pt;rotation:315;z-index:-1;mso-position-horizontal:center;mso-position-horizontal-relative:margin;mso-position-vertical:center;mso-position-vertical-relative:margin" fillcolor="silver" stroked="f"><v:fill opacity="32768f"/><v:textpath style="font-family:&quot;Times New Roman&quot;;font-size:1pt" string="MUESTRA"/></v:shape></w:pict></w:r></w:p></w:hdr>"##;
+    let mut q = crate::blank::template();
+    q.set("word/header1.xml", header.as_bytes().to_vec());
+    q.set("word/_rels/document.xml.rels", b"<?xml version=\"1.0\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rIdC\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/></Relationships>".to_vec());
+    q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{}<w:sectPr><w:headerReference w:type=\"default\" r:id=\"rIdC\"/><w:pgBorders><w:top w:val=\"single\" w:sz=\"12\" w:space=\"24\" w:color=\"FF0000\"/></w:pgBorders><w:cols w:num=\"2\" w:sep=\"1\"/></w:sectPr></w:body></w:document>", p("x")).into_bytes());
+    let d = Document::from_package(&mut Package::from_bytes(q.write().unwrap()).unwrap()).unwrap();
+    let v = labels(&d);
+    assert_eq!(v.len(), 1);
+    assert_eq!((v[0].color, &*v[0].font, v[0].watermark), (0xC0C0C0, "Times New Roman", true));
+    assert!((v[0].opacity - 0.5).abs() < 0.01 && (v[0].rotation - 45.).abs() < 0.1);
+    let s = &d.sections[0];
+    assert!(s.text_borders && s.column_line);
+    assert_eq!(s.borders[0].map(|l| (l.thickness, l.color, l.space)), Some((1.5, 0xFF0000, 24.)));
+    assert!(s.borders[1].is_none());
+    assert!(!d.warnings.iter().any(|a| a.contains("marca de agua")), "{:?}", d.warnings);
+}
+
+#[test]
+fn tabs_with_leader() {
+    let style = "<w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"1440\"/></w:tabs></w:pPr><w:r><w:t>a</w:t></w:r></w:p>";
+    let mut e = editor_with(style);
+    let s = (e.start(), e.start());
+    let t = TabStop { pos: 300., kind: Align::Right, decimal: false, leader: Some('.') };
+    e.tab_stops(s, &[t]).unwrap();
+    let p = &e.paragraph(e.start().p).unwrap().prop;
+    assert_eq!(p.tabs, vec![t]);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("w:val=\"clear\" w:pos=\"1440\"") && x.contains("w:val=\"right\" w:pos=\"6000\" w:leader=\"dot\""), "{x}");
+    e.tab_stops(s, &[]).unwrap();
+    assert!(e.paragraph(e.start().p).unwrap().prop.tabs.is_empty());
+}
+
+#[test]
+fn paragraph_with_exact_spacing_and_breaks() {
+    let mut e = editor_with(&p("uno"));
+    let s = (e.start(), e.start());
+    let mut d = ParaProps::from_props(&e.paragraph(e.start().p).unwrap().prop);
+    d.line_spacing = LineRule::Exact(14.);
+    d.keep_lines = true;
+    d.page_break_before = true;
+    e.paragraphs_with(s, &ParaFormat::Data(d.clone())).unwrap();
+    let pr = &e.paragraph(e.start().p).unwrap().prop;
+    assert_eq!(ParaProps::from_props(pr), d);
+    assert!(pr.keep_lines && pr.page_break_before && pr.line_spacing == LineRule::Exact(14.));
+    d.line_spacing = LineRule::AtLeast(20.);
+    e.paragraphs_with(s, &ParaFormat::Data(d.clone())).unwrap();
+    assert_eq!(e.paragraph(e.start().p).unwrap().prop.line_spacing, LineRule::AtLeast(20.));
+}
+
+#[test]
+fn restart_and_continue_lists() {
+    let mut e = editor_with(&format!("{}{}{}{}{}", p("a"), p("b"), p("medio"), p("c"), p("d")));
+    let all_items = |e: &Editor| {
+        let mut v = vec![];
+        let mut q = Some(e.start().p);
+        while let Some(x) = q {
+            v.push(x);
+            q = e.neighbor(x, 1);
+        }
+        v
+    };
+    let ps = all_items(&e);
+    assert_eq!(ps.len(), 5);
+    let s = |p: u32| (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    e.paragraphs_with((s(ps[0]).0, s(ps[1]).1), &ParaFormat::List(Some(true))).unwrap();
+    e.paragraphs_with((s(ps[3]).0, s(ps[4]).1), &ParaFormat::List(Some(true))).unwrap();
+    let marks = |e: &Editor| all_items(e).iter().map(|p| e.paragraph(*p).and_then(|x| x.mark.as_ref().map(|m| m.text.clone())).unwrap_or_default()).collect::<Vec<_>>();
+    assert_eq!(marks(&e), ["1.", "2.", "", "1.", "2."]);
+    e.restart_list(s(ps[3]), None).unwrap();
+    assert_eq!(marks(&e), ["1.", "2.", "", "3.", "4."]);
+    e.restart_list(s(ps[4]), Some(7)).unwrap();
+    assert_eq!(marks(&e), ["1.", "2.", "", "3.", "7."]);
+    assert!(e.restart_list(s(ps[2]), Some(1)).is_err());
+    assert!(e.restart_list(s(ps[0]), None).is_err());
+    // It stays so after saving and opening again.
+    let b = e.bytes().unwrap();
+    let f = Editor::new(b).unwrap();
+    assert_eq!(marks(&f), ["1.", "2.", "", "3.", "7."]);
+}
+
+#[test]
+fn captions_and_table_of_figures() {
+    let mut e = editor_with(&format!("{}{}", p("imagen uno"), p("imagen dos")));
+    let one = e.start().p;
+    let two = e.neighbor(one, 1).unwrap();
+    let s = |p: u32| (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    let texts = |e: &Editor| {
+        let mut v = vec![];
+        let mut q = Some(e.start().p);
+        while let Some(x) = q {
+            v.push(e.paragraph(x).unwrap().text());
+            q = e.neighbor(x, 1);
+        }
+        v
+    };
+    e.insert_caption(s(two), "Ilustración", "Segunda").unwrap();
+    e.insert_caption(s(one), "Ilustración", "Primera").unwrap();
+    assert_eq!(texts(&e), ["imagen uno", "Ilustración 1: Primera", "imagen dos", "Ilustración 2: Segunda"]);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("SEQ Ilustración \\* ARABIC"), "{x}");
+    let st = part(&mut e, "word/styles.xml");
+    assert!(st.contains("w:val=\"Caption\""), "{st}");
+    // The table of figures goes before the cursor and is updated in place.
+    let begin = e.start().p;
+    e.insert_table_of_figures(s(begin), "Ilustración", "Índice de ilustraciones", &|_| Some(3)).unwrap();
+    let t = texts(&e);
+    assert_eq!(t[..3], ["Índice de ilustraciones", "Ilustración 1: Primera\t3", "Ilustración 2: Segunda\t3"]);
+    let begin = e.start().p;
+    e.insert_table_of_figures(s(begin), "Ilustración", "Índice de ilustraciones", &|_| Some(4)).unwrap();
+    let t = texts(&e);
+    assert_eq!(t.len(), 7);
+    assert_eq!(t[1], "Ilustración 1: Primera\t4");
+    // Undo takes the caption away.
+    e.undo(false);
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(texts(&e), ["imagen uno", "imagen dos", "Ilustración 1: Segunda"]);
+}

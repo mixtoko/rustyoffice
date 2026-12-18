@@ -39,10 +39,32 @@ jobs:
         run: |
           set -euo pipefail
           B=target/release/rustyoffice
-          "$B" --ayuda | head -3
-          "$B" --componentes
-          "$B" --captura +docx writer.png --componente rustywriter
-          "$B" --captura +xlsx calc.png --componente rustycalc
-          "$B" --captura - launcher.png --componente rustyoffice
+          "$B" --help | head -3
+          "$B" --components
+          "$B" --screenshot +docx writer.png --component rustywriter
+          "$B" --screenshot +xlsx calc.png --component rustycalc
+          "$B" --screenshot - launcher.png --component rustyoffice
           for f in writer.png calc.png launcher.png; do test -s "$f"; done
           ls -l "$B" ./*.png
+  x11:
+    name: X11 clipboard (Xvfb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: System libraries and Xvfb
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libwayland-dev libxkbcommon-dev libfontconfig1-dev pkg-config xvfb
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The selection tests talk to a real X server; they are skipped where none is named.
+      - name: Selection protocol against Xvfb
+        shell: bash
+        run: |
+          set -euo pipefail
+          Xvfb :99 -screen 0 1280x800x24 -nolisten tcp >/dev/null 2>&1 &
+          for _ in $(seq 50); do [ -e /tmp/.X11-unix/X99 ] && break; sleep .1; done
+          RUSTYOFFICE_X11_TEST_DISPLAY=:99 cargo test --locked -p app x11_clipboard -- --test-threads=1
+          kill %1

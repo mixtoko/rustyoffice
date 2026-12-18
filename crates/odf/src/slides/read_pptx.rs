@@ -1,0 +1,974 @@
+//! PPTX to the model.
+use super::model::*;
+use super::Zip;
+use ooxml::theme::Theme;
+use ooxml::xml::Node;
+use std::collections::HashMap;
+use std::rc::Rc;
+
+struct Rel {
+    kind: String,
+    target: String,
+    external: bool,
+}
+
+struct Part {
+    node: Node,
+    rels: HashMap<String, Rel>,
+}
+
+/// A slide, its layout and its master, with the theme already mapped.
+struct Layers {
+    slide: Option<Rc<Part>>,
+    layout: Option<Rc<Part>>,
+    master: Option<Rc<Part>>,
+    theme: Theme,
+    /// Theme format lists (fills, lines, backgrounds).
+    format: Option<Rc<Part>>,
+}
+
+struct Reader<'z, 'b> {
+    z: &'z mut Zip<'b>,
+    parts: HashMap<String, Option<Rc<Part>>>,
+    p: Pres,
+    default: Option<Node>,
+    shapes: usize,
+    /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
+    hatch_actual: Option<String>,
+}
+
+pub fn read(z: &mut Zip) -> Result<Pres, String> {
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, hatch_actual: None };
+    let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
+    let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
+    if !pres.node.is("presentation") {
+        return Err("El archivo no es una presentación de PowerPoint.".into());
+    }
+    let size = |k: &str, d: i64| pres.node.child("sldSz").and_then(|s| s.num::<i64>(k)).filter(|v| *v > 0).unwrap_or(d).clamp(914_400, 51_206_400);
+    (l.p.width, l.p.height) = (size("cx", 12_192_000), size("cy", 6_858_000));
+    l.default = pres.node.child("defaultTextStyle").cloned();
+    l.p.layers = super::extras::read_layers(&pres.node);
+    if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
+        l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
+        l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
+    }
+    let ids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| pres.rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
+    // One ODP master for each layout in use.
+    let mut layouts: Vec<String> = vec![];
+    for d in &ids {
+        let Some(s) = l.part(d) else {
+            l.p.warnings.insert("alguna diapositiva está dañada y sale vacía".into());
+            l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
+            continue;
+        };
+        let layout = s.rels.values().find(|r| r.kind == "slideLayout").map(|r| r.target.clone()).unwrap_or_default();
+        let master = match layouts.iter().position(|x| *x == layout) {
+            Some(i) => i,
+            None => {
+                layouts.push(layout.clone());
+                let c = l.layers(None, &layout);
+                let master_def = l.master(&c, layouts.len());
+                l.p.masters.push(master_def);
+                layouts.len() - 1
+            }
+        };
+        let c = l.layers(Some(s.clone()), &layout);
+        let lam = l.slide(&c, master);
+        l.p.slides.push(lam);
+    }
+    if l.p.masters.is_empty() {
+        l.p.masters.push(Master { name: "Predeterminado".into(), body: vec![Level::default(); 9], ..Default::default() });
+    }
+    if l.p.slides.is_empty() {
+        l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
+    }
+    // Slide show settings, with the slides by their relationship ids as read above.
+    let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
+    let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
+    l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
+    Ok(l.p)
+}
+
+/// Theme with the colours in the order given by the master's colour map.
+fn with_map(t: &Theme, m: Option<&Node>) -> Theme {
+    let mut r = t.clone();
+    if let Some(m) = m {
+        for (i, k) in ["tx1", "bg1", "tx2", "bg2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"].iter().enumerate() {
+            if let Some(c) = m.attr(k).and_then(|n| t.by_name(n)) {
+                r.colors[i] = c;
+            }
+        }
+    }
+    r
+}
+
+fn color(t: &Theme, n: &Node, ph: Option<u32>) -> Option<Color> {
+    t.color_alpha(n, ph).map(|(c, a)| Color { rgb: c, alpha: a as f32 })
+}
+
+fn num<T: std::str::FromStr>(n: Option<&Node>, k: &str) -> Option<T> {
+    n?.num(k)
+}
+
+fn placeholder_of(s: &Node) -> Option<(Class, Option<u32>, &str)> {
+    let ph = s.children.iter().find(|h| h.name.starts_with("nv"))?.child("nvPr")?.child("ph")?;
+    let t = ph.attr("type").unwrap_or("obj");
+    let c = match t {
+        "title" => Class::Title,
+        "ctrTitle" => Class::CenteredTitle,
+        "subTitle" => Class::Subtitle,
+        "body" => Class::Body,
+        "obj" => Class::Object,
+        "dt" => Class::Date,
+        "ftr" => Class::Footer,
+        "sldNum" => Class::Number,
+        "hdr" => Class::Header,
+        "sldImg" => Class::SlideImage,
+        "pic" | "clipArt" | "media" => Class::Image,
+        "chart" | "dgm" | "orgChart" => Class::Chart,
+        "tbl" => Class::Table,
+        _ => Class::Object,
+    };
+    Some((c, ph.num("idx"), t))
+}
+
+/// The layout or master placeholder that a slide placeholder inherits from.
+fn inherited<'n>(tree: &'n Node, class: Class, idx: Option<u32>, kind: &str, master: bool) -> Option<&'n Node> {
+    let shapes = tree.path(&["cSld", "spTree"])?;
+    fn family(t: &str) -> &str {
+        match t {
+        "ctrTitle" | "title" => "title",
+        "dt" | "ftr" | "sldNum" | "hdr" => t,
+        _ => "body",
+        }
+    }
+    let mut candidates = shapes.children.iter().filter(|s| placeholder_of(s).is_some());
+    if master {
+        return candidates.find(|s| placeholder_of(s).is_some_and(|m| family(m.2) == family(kind)));
+    }
+    let v: Vec<&Node> = candidates.by_ref().collect();
+    if let Some(i) = idx {
+        if let Some(s) = v.iter().find(|s| placeholder_of(s).is_some_and(|m| m.1 == Some(i) && (m.0 == class || i != 0))) {
+            return Some(s);
+        }
+    }
+    v.into_iter().find(|s| placeholder_of(s).is_some_and(|m| m.2 == kind || family(m.2) == "title" && family(kind) == "title"))
+}
+
+impl<'z, 'b> Reader<'z, 'b> {
+    fn rels_path(&mut self, part: &str) -> HashMap<String, Rel> {
+        let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
+        let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
+        let Some(n) = self.z.read(&r).and_then(|b| Node::read(&b).ok()) else { return HashMap::new() };
+        n.all_items("Relationship")
+            .filter_map(|x| {
+                let external = x.attr("TargetMode") == Some("External");
+                let d = x.attr("Target")?;
+                Some((x.attr("Id")?.to_string(), Rel { kind: x.attr("Type")?.rsplit('/').next()?.to_string(), target: if external { d.into() } else { ooxml::resolve(dir, d) }, external }))
+            })
+            .collect()
+    }
+
+    fn part(&mut self, n: &str) -> Option<Rc<Part>> {
+        if let Some(p) = self.parts.get(n) {
+            return p.clone();
+        }
+        let r = self.z.read(n).and_then(|b| Node::read(&b).ok()).map(|node| Rc::new(Part { node, rels: self.rels_path(n) }));
+        self.parts.insert(n.into(), r.clone());
+        r
+    }
+
+    fn of_kind(&mut self, p: &Part, kind: &str) -> Option<Rc<Part>> {
+        let d = p.rels.values().find(|r| r.kind == kind)?.target.clone();
+        self.part(&d)
+    }
+
+    fn layers(&mut self, slide: Option<Rc<Part>>, layout: &str) -> Layers {
+        let layout = self.part(layout);
+        let master = layout.as_ref().and_then(|d| self.of_kind(d, "slideMaster"));
+        let format = master.as_ref().and_then(|p| self.of_kind(p, "theme"));
+        let base = format.as_ref().map(|t| Theme::read(&t.node)).unwrap_or_default();
+        let own = |n: Option<&Rc<Part>>| n.and_then(|n| n.node.path(&["clrMapOvr", "overrideClrMapping"])).cloned();
+        let mapping = own(slide.as_ref()).or_else(|| own(layout.as_ref())).or_else(|| master.as_ref().and_then(|p| p.node.child("clrMap")).cloned());
+        Layers { theme: with_map(&base, mapping.as_ref()), slide, layout, master, format }
+    }
+
+    fn middle(&mut self, rels: &HashMap<String, Rel>, id: &str) -> Option<usize> {
+        let r = rels.get(id).filter(|r| !r.external)?;
+        if !self.z.exists(&r.target) {
+            return None;
+        }
+        Some(self.p.middle(&r.target))
+    }
+
+    fn fill(&mut self, n: &Node, c: &Layers, rels: &HashMap<String, Rel>, ph: Option<u32>) -> Option<Fill> {
+        let f = n.children.iter().find(|h| matches!(&*h.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))?;
+        Some(match &*f.name {
+            "noFill" => Fill::Nothing,
+            "solidFill" => Fill::Solid(color(&c.theme, f, ph)?),
+            "gradFill" => {
+                let mut stops: Vec<(f32, Color)> = f.child("gsLst").into_iter().flat_map(|l| l.all_items("gs")).take(50).filter_map(|g| Some(((g.num::<f32>("pos").unwrap_or(0.) / 100_000.).clamp(0., 1.), color(&c.theme, g, ph)?))).collect();
+                stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+                if stops.is_empty() {
+                    return None;
+                }
+                let radial = f.child("path").is_some();
+                let angle = num::<f32>(f.child("lin"), "ang").unwrap_or(0.) / 60_000.;
+                Fill::Gradient(Gradient { stops, angle, radial })
+            }
+            "blipFill" => {
+                let m = f.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(rels, i))?;
+                Fill::Image { middle: m, tile: f.child("tile").is_some() }
+            }
+            "pattFill" => {
+                let fg = f.child("fgClr").and_then(|x| color(&c.theme, x, ph)).unwrap_or(Color::from_rgb(0));
+                let bg = f.child("bgClr").and_then(|x| color(&c.theme, x, ph)).filter(|c| c.alpha > 0.);
+                let exact = self.hatch_actual.take();
+                match super::hatch::from_pattern(f.attr("prst").unwrap_or(""), fg, bg, exact.as_deref()) {
+                    Some(h) => Fill::Trama(h),
+                    None => {
+                        self.p.warnings.insert("las tramas de relleno se ven como color liso".into());
+                        Fill::Solid(fg)
+                    }
+                }
+            }
+            _ => return None,
+        })
+    }
+
+    fn line(&self, ln: &Node, c: &Layers, ph: Option<u32>) -> Option<Line> {
+        if ln.child("noFill").is_some() {
+            return Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None });
+        }
+        let col = ln.child("solidFill").and_then(|f| color(&c.theme, f, ph)).or_else(|| ln.path(&["gradFill", "gsLst", "gs"]).and_then(|g| color(&c.theme, g, ph)));
+        let dash = match ln.child("prstDash").and_then(|d| d.attr("val")) {
+            Some("sysDot" | "dot") => DashStyle::Point,
+            Some("dash" | "sysDash") => DashStyle::Dash,
+            Some("dashDot" | "sysDashDot" | "lgDashDot" | "lgDashDotDot" | "sysDashDotDot") => DashStyle::DashDot,
+            Some("lgDash") => DashStyle::LongDash,
+            _ => DashStyle::Solid,
+        };
+        let arrowhead = |k: &str| {
+            Some(match ln.child(k)?.attr("type")? {
+                "triangle" => ArrowHead::Triangle,
+                "arrow" => ArrowHead::Arrow,
+                "stealth" => ArrowHead::Stealth,
+                "oval" => ArrowHead::Oval,
+                "diamond" => ArrowHead::Diamond,
+                _ => return None,
+            })
+        };
+        if col.is_none() && ln.attr("w").is_none() && arrowhead("headEnd").is_none() && arrowhead("tailEnd").is_none() && ln.child("prstDash").is_none() {
+            return None;
+        }
+        Some(Line { color: Some(col.unwrap_or(Color::from_rgb(0))), width: ln.num::<i64>("w").unwrap_or(9525).clamp(0, 20_116_800), dash, begin: arrowhead("headEnd"), end: arrowhead("tailEnd") })
+    }
+
+    /// Theme fill or line by its index (`fillRef`, `lnRef`, `bgRef`).
+    fn from_theme(&mut self, c: &Layers, list: &str, i: usize) -> Option<Node> {
+        c.format.as_ref()?.node.find("fmtScheme")?.child(list)?.children.get(i).cloned()
+    }
+
+    fn background(&mut self, part: &Part, c: &Layers) -> Option<Fill> {
+        let b = part.node.path(&["cSld", "bg"])?;
+        if let Some(pr) = b.child("bgPr") {
+            return self.fill(pr, c, &part.rels, None);
+        }
+        let r = b.child("bgRef")?;
+        let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+        let i = r.num::<usize>("idx").unwrap_or(0);
+        let n = if i > 1000 { self.from_theme(c, "bgFillStyleLst", i - 1001) } else if i > 0 { self.from_theme(c, "fillStyleLst", i - 1) } else { None };
+        let theme_rels = c.format.as_ref().map(|f| f.rels.iter().map(|(k, v)| (k.clone(), Rel { kind: v.kind.clone(), target: v.target.clone(), external: v.external })).collect()).unwrap_or_default();
+        match n {
+            Some(n) => {
+                let wrapped = wrap(n);
+                self.fill(&wrapped, c, &theme_rels, ph).or(ph.map(|c| Fill::Solid(Color::from_rgb(c))))
+            }
+            None => ph.map(|c| Fill::Solid(Color::from_rgb(c))),
+        }
+    }
+
+    fn master(&mut self, c: &Layers, n: usize) -> Master {
+        let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("Patrón {n}"));
+        let mut master_def = Master { name: format!("{name} {n}"), ..Default::default() };
+        let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
+        master_def.background = layers.iter().find_map(|p| p.node.path(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.background(&p, c));
+        let ve = |n: &Node| !matches!(n.attr("showMasterSp"), Some("0" | "false"));
+        let show_master_shapes = c.layout.as_ref().is_none_or(|d| ve(&d.node));
+        // Loose shapes of the master and the layout, and the placeholders with their positions.
+        let mut shapes = vec![];
+        for (layer, allowed) in [(c.master.clone(), show_master_shapes), (c.layout.clone(), true)] {
+            let Some(layer) = layer.filter(|_| allowed) else { continue };
+            if let Some(a) = layer.node.path(&["cSld", "spTree"]) {
+                let only = Layers { slide: None, layout: if Rc::ptr_eq(&layer, c.layout.as_ref().unwrap_or(&layer)) && c.layout.is_some() { c.layout.clone() } else { None }, master: c.master.clone(), theme: c.theme.clone(), format: c.format.clone() };
+                self.tree(a, &layer, &only, &mut shapes, Step::default(), 0, true);
+            }
+        }
+        // One placeholder per type: the layout's wins over the master's.
+        let mut seen: Vec<Class> = vec![];
+        for f in shapes.into_iter().rev() {
+            match f.placeholder {
+                Some(m) => {
+                    let k = if m.class == Class::CenteredTitle { Class::Title } else if m.class == Class::Object { Class::Body } else { m.class };
+                    if seen.contains(&k) {
+                        continue;
+                    }
+                    seen.push(k);
+                    let mut f = f;
+                    f.placeholder = Some(Bookmark { class: k, idx: None });
+                    f.empty = !matches!(k, Class::Date | Class::Footer | Class::Number);
+                    if f.empty {
+                        f.text = f.text.map(|t| Body { paragraphs: vec![], ..t });
+                    }
+                    master_def.shapes.insert(0, f);
+                }
+                None => master_def.shapes.insert(0, f),
+            }
+        }
+        // Text styles: the master's ones, with what its placeholders and the layout's change.
+        let styles = c.master.as_ref().and_then(|p| p.node.child("txStyles")).cloned();
+        let lst = |p: Option<&Rc<Part>>, kind: &str| -> Option<Node> {
+            let a = p?.node.path(&["cSld", "spTree"])?;
+            let s = a.children.iter().find(|s| placeholder_of(s).is_some_and(|m| m.2 == kind || (kind == "body" && m.2 == "obj" && m.1 == Some(1))))?;
+            s.path(&["txBody", "lstStyle"]).cloned()
+        };
+        let levels = |style: Option<&Node>, extra: &[Option<Node>], i: usize, c: &Layers, yo: &mut Self| -> Level {
+            let k = format!("lvl{}pPr", i + 1);
+            let mut n = Level::default();
+            // Most specific first: layout, master placeholder and master styles.
+            for x in extra.iter().rev().flatten().chain(style) {
+                if let Some(p) = x.child(&k) {
+                    let q = yo.ppr(p, c);
+                    let l = yo.letter(p.child("defRPr"), c, None);
+                    n.overlay(&q);
+                    n.end.overlay(&l);
+                }
+            }
+            n
+        };
+        let title_type = if c.layout.as_ref().is_some_and(|d| d.node.attr("type") == Some("title")) { "ctrTitle" } else { "title" };
+        let ts = styles.as_ref().and_then(|e| e.child("titleStyle"));
+        let bs = styles.as_ref().and_then(|e| e.child("bodyStyle"));
+        let os = styles.as_ref().and_then(|e| e.child("otherStyle"));
+        let ext_t = [lst(c.master.as_ref(), "title"), lst(c.layout.as_ref(), title_type)];
+        master_def.title = levels(ts, &ext_t, 0, c, self);
+        let ext_b = [lst(c.master.as_ref(), "body"), lst(c.layout.as_ref(), "body")];
+        master_def.body = (0..9).map(|i| levels(bs, &ext_b, i, c, self)).collect();
+        let ext_s = [lst(c.master.as_ref(), "body"), lst(c.layout.as_ref(), "subTitle")];
+        master_def.subtitle = levels(bs, &ext_s, 0, c, self);
+        let def = self.default.clone();
+        master_def.other = levels(def.as_ref(), &[os.cloned()], 0, c, self);
+        master_def
+    }
+
+    fn slide(&mut self, c: &Layers, master: usize) -> Slide {
+        let Some(s) = c.slide.clone() else { return Slide::default() };
+        let mut l = Slide { master, show_master_shapes: !matches!(s.node.attr("showMasterSp"), Some("0" | "false")), hidden: matches!(s.node.attr("show"), Some("0" | "false")), ..Default::default() };
+        l.name = s.node.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map(String::from);
+        if s.node.path(&["cSld", "bg"]).is_some() {
+            l.background = self.background(&s, c);
+        }
+        if let Some(a) = s.node.path(&["cSld", "spTree"]) {
+            self.tree(a, &s, c, &mut l.shapes, Step::default(), 0, false);
+        }
+        let master_def = self.p.masters.get(master).cloned().unwrap_or_default();
+        for f in &mut l.shapes {
+            super::model::shrink(f, &master_def);
+        }
+        if let Some(t) = s.node.child("transition").or_else(|| s.node.child("AlternateContent").and_then(|a| a.child("Fallback").or(a.child("Choice"))).and_then(|f| f.child("transition"))) {
+            l.transition = transition(t);
+        }
+        let (animaciones, approx) = super::animations::from_pptx(&s.node);
+        l.animations = animaciones;
+        if approx {
+            self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
+        }
+        if let Some(n) = self.of_kind(&s, "notesSlide") {
+            let cn = Layers { slide: None, layout: None, master: None, theme: c.theme.clone(), format: c.format.clone() };
+            if let Some(a) = n.node.path(&["cSld", "spTree"]) {
+                for sp in a.all_items("sp").filter(|sp| placeholder_of(sp).is_some_and(|m| m.2 == "body")) {
+                    if let Some(tx) = sp.child("txBody") {
+                        let b = self.body(tx, &cn, None, false, None, &[]);
+                        l.notes.extend(b.paragraphs);
+                    }
+                }
+            }
+        }
+        l
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn tree(&mut self, a: &Node, part: &Part, c: &Layers, o: &mut Vec<Shape>, step: Step, depth: usize, from_master: bool) {
+        if depth > 30 {
+            return;
+        }
+        for s in &a.children {
+            if self.shapes > 200_000 {
+                self.p.warnings.insert("hay demasiadas formas".into());
+                return;
+            }
+            self.shapes += 1;
+            match &*s.name {
+                "sp" | "cxnSp" | "pic" => {
+                    if let Some(f) = self.shape(s, part, c, step, from_master) {
+                        o.push(f);
+                    }
+                }
+                "graphicFrame" => {
+                    if let Some(f) = self.frame(s, part, c, step) {
+                        o.push(f);
+                    }
+                }
+                "grpSp" => {
+                    let Some(x) = s.path(&["grpSpPr", "xfrm"]) else { continue };
+                    let n = |k: &str, h: &str| num::<f64>(x.child(k), h).unwrap_or(0.);
+                    let (ox, oy, ew, eh) = (n("off", "x"), n("off", "y"), n("ext", "cx"), n("ext", "cy"));
+                    let (cx, cy, cw, ch) = (n("chOff", "x"), n("chOff", "y"), n("chExt", "cx"), n("chExt", "cy"));
+                    let (sx, sy) = (if cw > 0. { ew / cw } else { 1. }, if ch > 0. { eh / ch } else { 1. });
+                    if num::<i64>(Some(x), "rot").is_some_and(|r| r != 0) {
+                        self.p.warnings.insert("los grupos girados salen sin girar".into());
+                    }
+                    let interior = Step { sx: sx * step.sx, sy: sy * step.sy, dx: step.dx + step.sx * (ox - cx * sx), dy: step.dy + step.sy * (oy - cy * sy) };
+                    let mut children = vec![];
+                    self.tree(s, part, c, &mut children, interior, depth + 1, from_master);
+                    if children.is_empty() {
+                        continue;
+                    }
+                    let mut f = Shape::fresh(Kind::Group(vec![]));
+                    f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
+                    f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
+                    f.bbox = super::read_odp::box_of(&children);
+                    f.kind = Kind::Group(children);
+                    o.push(f);
+                }
+                "AlternateContent" => {
+                    if let Some(x) = s.child("Fallback").or(s.child("Choice")) {
+                        self.tree(x, part, c, o, step, depth + 1, from_master);
+                    }
+                }
+                "contentPart" => {
+                    self.p.warnings.insert("la tinta dibujada a mano no se convierte".into());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn shape(&mut self, s: &Node, part: &Part, c: &Layers, step: Step, _from_master: bool) -> Option<Shape> {
+        let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
+        let nv = s.children.iter().find(|h| h.name.starts_with("nv"))?;
+        let cnv = nv.child("cNvPr");
+        if cnv.is_some_and(|c| matches!(c.attr("hidden"), Some("1" | "true"))) {
+            return None;
+        }
+        f.name = cnv.and_then(|c| c.attr("name")).unwrap_or("").into();
+        f.description = cnv.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
+        f.id = cnv.and_then(|c| c.num::<u32>("id"));
+        f.extras = super::extras::read_shape(nv);
+        self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
+        if s.is("cxnSp") {
+            // Ends glued to other shapes: `a:stCxn` and `a:endCxn` (shape id and point).
+            let c = nv.child("cNvCxnSpPr");
+            let side = |k: &str| c.and_then(|c| c.child(k)).and_then(|e| Some((e.num::<u32>("id")?, e.num::<u32>("idx").unwrap_or(0))));
+            let e = Link { begin: side("stCxn"), end: side("endCxn") };
+            if e.begin.is_some() || e.end.is_some() {
+                f.link = Some(e);
+            }
+        }
+        let ph = placeholder_of(s);
+        // What is inherited: layout and master placeholder, with the relationships of each.
+        let mut layers: Vec<(Node, Option<Rc<Part>>)> = vec![(s.clone(), None)];
+        if let Some((class, idx, kind)) = ph {
+            f.placeholder = Some(Bookmark { class, idx });
+            if let Some(d) = &c.layout {
+                if let Some(h) = inherited(&d.node, class, idx, kind, false).filter(|h| !std::ptr::eq(*h, s)) {
+                    layers.push((h.clone(), Some(d.clone())));
+                }
+            }
+            if let Some(m) = &c.master {
+                if let Some(h) = inherited(&m.node, class, idx, kind, true).filter(|h| !std::ptr::eq(*h, s)) {
+                    layers.push((h.clone(), Some(m.clone())));
+                }
+            }
+        }
+        let sppr: Vec<(&Node, &HashMap<String, Rel>)> = layers.iter().filter_map(|(x, p)| Some((x.child("spPr")?, p.as_ref().map_or(&part.rels, |p| &p.rels)))).collect();
+        let x = sppr.iter().find_map(|p| p.0.child("xfrm"))?;
+        f.bbox = step.carries(bbox(x));
+        let style = |k: &str| s.path(&["style", k]);
+        match &*s.name {
+            "pic" => {
+                let bf = s.child("blipFill")?;
+                let Some(m) = bf.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(&part.rels, i)) else {
+                    self.p.warnings.insert("alguna imagen enlazada o dañada no se convierte".into());
+                    return None;
+                };
+                let r = bf.child("srcRect");
+                let v = |k: &str| num::<f64>(r, k).unwrap_or(0.) / 100_000.;
+                f.kind = Kind::Image { middle: m, clip: [v("l"), v("t"), v("r"), v("b")] };
+                if let Some((ids, video)) = nv.child("nvPr").and_then(super::media::pptx_ids) {
+                    f.clip = ids.iter().find_map(|i| self.middle(&part.rels, i)).map(|middle| super::media::Clip { middle, video });
+                    if f.clip.is_none() {
+                        self.p.warnings.insert("los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija".into());
+                    }
+                }
+                if f.placeholder.is_some_and(|m| m.class == Class::Image) {
+                    f.placeholder = None;
+                }
+            }
+            _ => {
+                let geo = sppr.iter().find_map(|p| p.0.children.iter().find(|h| matches!(&*h.name, "prstGeom" | "custGeom")));
+                f.kind = match geo {
+                    Some(g) if g.is("custGeom") => Kind::Custom(paths(g)),
+                    Some(g) => {
+                        let prst = g.attr("prst").unwrap_or("rect").to_string();
+                        let aj = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse::<i64>().ok()?))).collect();
+                        if s.is("cxnSp") || matches!(prst.as_str(), "line" | "straightConnector1" | "bentConnector2" | "bentConnector3" | "bentConnector4" | "bentConnector5" | "curvedConnector2" | "curvedConnector3" | "curvedConnector4" | "curvedConnector5") {
+                            Kind::Connector(prst)
+                        } else {
+                            Kind::Geom { prst, aj }
+                        }
+                    }
+                    None => Kind::Geom { prst: "rect".into(), aj: vec![] },
+                };
+            }
+        }
+        // Fill: its own, the inherited one or the one from the shape style.
+        let blip = if s.is("pic") { None } else { s.child("blipFill").map(|b| wrap(b.clone())) };
+        f.fill = match blip {
+            Some(b) => self.fill(&b, c, &part.rels, None),
+            None => {
+                let mut r = None;
+                for (p, rels) in &sppr {
+                    if let Some(x) = self.fill(p, c, rels, None) {
+                        r = Some(x);
+                        break;
+                    }
+                }
+                r
+            }
+        };
+        if f.fill.is_none() && !s.is("pic") {
+            if let Some(r) = style("fillRef") {
+                let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+                let i = r.num::<usize>("idx").unwrap_or(0);
+                f.fill = if i == 0 { Some(Fill::Nothing) } else { self.from_theme(c, "fillStyleLst", i - 1).and_then(|n| self.fill(&wrap(n), c, &HashMap::new(), ph)) };
+            }
+        }
+        let lns: Vec<&Node> = sppr.iter().filter_map(|p| p.0.child("ln")).collect();
+        f.line = lns.iter().find_map(|l| self.line(l, c, None));
+        if let Some(r) = style("lnRef") {
+            let ph = c.theme.color_alpha(r, None).map(|x| x.0);
+            let i = r.num::<usize>("idx").unwrap_or(0);
+            let from_style = if i == 0 { None } else { self.from_theme(c, "lnStyleLst", i - 1).and_then(|n| self.line(&n, c, ph)) };
+            match (&mut f.line, from_style) {
+                (None, d) => f.line = d,
+                // An `a:ln` without a colour takes the style's.
+                (Some(l), Some(d)) if lns.iter().all(|x| x.child("solidFill").is_none() && x.child("noFill").is_none()) => {
+                    l.color = d.color;
+                    if lns.iter().all(|x| x.attr("w").is_none()) {
+                        l.width = d.width;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if f.line.is_none() && f.placeholder.is_none() {
+            f.line = Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None });
+        }
+        if f.fill.is_none() && f.placeholder.is_none() && !s.is("pic") {
+            f.fill = Some(Fill::Nothing);
+        }
+        // Text.
+        let style_font_color = style("fontRef").and_then(|r| color(&c.theme, r, None));
+        if let Some(tx) = s.child("txBody") {
+            let lsts: Vec<Node> = layers.iter().skip(1).filter_map(|x| x.0.path(&["txBody", "lstStyle"]).cloned()).collect();
+            let bodys: Vec<Node> = layers.iter().skip(1).filter_map(|x| x.0.path(&["txBody", "bodyPr"]).cloned()).collect();
+            let mut cu = self.body(tx, c, style_font_color, f.placeholder.is_none(), f.placeholder.map(|m| m.class), &lsts);
+            for b in &bodys {
+                body_props(b, &mut cu, true);
+            }
+            if f.placeholder.is_some() && cu.paragraphs.iter().all(|p| p.text().is_empty()) {
+                f.empty = true;
+            }
+            if f.placeholder.is_none() && cu.paragraphs.iter().all(|p| p.runs.is_empty()) {
+                cu.paragraphs.clear();
+            }
+            if !cu.paragraphs.is_empty() || f.placeholder.is_some() {
+                f.text = Some(cu);
+            }
+        } else if f.placeholder.is_some() {
+            f.empty = true;
+        }
+        Some(f)
+    }
+
+    fn frame(&mut self, s: &Node, part: &Part, c: &Layers, step: Step) -> Option<Shape> {
+        let x = s.child("xfrm")?;
+        let mut f = Shape::fresh(Kind::Group(vec![]));
+        f.bbox = step.carries(bbox(x));
+        f.name = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
+        let d = s.path(&["graphic", "graphicData"])?;
+        if let Some(t) = d.child("tbl") {
+            f.kind = Kind::Table(self.table(t, c, &part.rels));
+            return Some(f);
+        }
+        // Embedded objects with their preview image.
+        if let Some(p) = d.find("pic") {
+            let mut g = self.shape(p, part, c, Step::default(), false)?;
+            g.bbox = f.bbox;
+            self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
+            return Some(g);
+        }
+        if d.child("chart").is_some() {
+            self.p.warnings.insert("los gráficos no se convierten".into());
+        } else if d.child("relIds").is_some() {
+            self.p.warnings.insert("los diagramas SmartArt no se convierten".into());
+        } else {
+            self.p.warnings.insert("algún objeto incrustado no se convierte".into());
+        }
+        None
+    }
+
+    fn table(&mut self, t: &Node, c: &Layers, rels: &HashMap<String, Rel>) -> Table {
+        let cols = t.child("tblGrid").into_iter().flat_map(|g| g.all_items("gridCol")).take(200).map(|g| g.num::<i64>("w").unwrap_or(914_400).max(1)).collect();
+        let mut tb = Table { cols, ..Default::default() };
+        let pr = t.child("tblPr");
+        tb.first_row = pr.is_some_and(|p| matches!(p.attr("firstRow"), Some("1" | "true")));
+        tb.bands = pr.is_some_and(|p| matches!(p.attr("bandRow"), Some("1" | "true")));
+        if pr.and_then(|p| p.child("tableStyleId")).is_some() {
+            self.p.warnings.insert("los estilos de tabla se aproximan".into());
+        }
+        for r in t.all_items("tr").take(1000) {
+            let mut cells = vec![];
+            for tc in r.all_items("tc").take(200) {
+                let mut ce = Cell { cols: tc.num("gridSpan").unwrap_or(1u32).clamp(1, 200), rows: tc.num("rowSpan").unwrap_or(1u32).clamp(1, 1000), ..Default::default() };
+                ce.covered = matches!(tc.attr("hMerge"), Some("1" | "true")) || matches!(tc.attr("vMerge"), Some("1" | "true"));
+                if let Some(tx) = tc.child("txBody") {
+                    ce.body = self.body(tx, c, None, true, None, &[]);
+                }
+                if let Some(p) = tc.child("tcPr") {
+                    ce.fill = self.fill(p, c, rels, None);
+                    let m = |k: &str, d: i64| p.num::<i64>(k).unwrap_or(d);
+                    ce.body.margins = Some([m("marL", 91_440), m("marT", 45_720), m("marR", 91_440), m("marB", 45_720)]);
+                    ce.body.anchor = p.attr("anchor").map(anchor);
+                    for (i, k) in ["lnL", "lnR", "lnT", "lnB"].iter().enumerate() {
+                        ce.borders[i] = p.child(k).and_then(|l| self.line(l, c, None));
+                    }
+                }
+                cells.push(ce);
+            }
+            tb.rows.push((r.num::<i64>("h").unwrap_or(370_840).max(1), cells));
+        }
+        tb
+    }
+
+    /// `lstStyle`s inherited from the placeholders; `loose`: shape without a placeholder (inherits `otherStyle`).
+    fn body(&mut self, tx: &Node, c: &Layers, shape_color: Option<Color>, loose: bool, class: Option<Class>, inherited: &[Node]) -> Body {
+        let mut cu = Body::default();
+        if let Some(b) = tx.child("bodyPr") {
+            body_props(b, &mut cu, false);
+        }
+        let _ = class;
+        let mut lists: Vec<Node> = tx.child("lstStyle").cloned().into_iter().collect();
+        lists.extend(inherited.iter().cloned());
+        let mut general: Vec<Node> = vec![];
+        if loose {
+            general.extend(c.master.as_ref().and_then(|p| p.node.path(&["txStyles", "otherStyle"])).cloned());
+            general.extend(self.default.clone());
+        }
+        for p in tx.all_items("p").take(10_000) {
+            let ppr = p.child("pPr");
+            let level = num::<u8>(ppr, "lvl").unwrap_or(0).min(8);
+            let k = format!("lvl{}pPr", level + 1);
+            let mut para = ppr.map(|x| self.ppr(x, c)).unwrap_or_default();
+            para.level = level;
+            let mut base = Char::default();
+            for (i, l) in lists.iter().chain(general.iter()).enumerate() {
+                // The colour of the shape style comes before the master's.
+                if i == lists.len() && base.color.is_none() {
+                    base.color = shape_color;
+                }
+                if let Some(x) = l.child(&k) {
+                    let q = self.ppr(x, c);
+                    para.overlay(&q);
+                    base.overlay(&self.letter(x.child("defRPr"), c, None));
+                }
+            }
+            if base.color.is_none() {
+                base.color = shape_color;
+            }
+            para.end = self.letter(p.child("endParaRPr"), c, None);
+            para.end.overlay(&base);
+            for r in &p.children {
+                match &*r.name {
+                    "r" => {
+                        let mut l = self.letter(r.child("rPr"), c, r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| self.link(c, i)));
+                        l.overlay(&base);
+                        let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
+                        if let Some(Run::Text(s, l0)) = para.runs.last_mut() {
+                            if *l0 == l {
+                                s.push_str(&t);
+                                continue;
+                            }
+                        }
+                        para.runs.push(Run::Text(t, l));
+                    }
+                    "br" => {
+                        let mut l = self.letter(r.child("rPr"), c, None);
+                        l.overlay(&base);
+                        para.runs.push(Run::Break(l));
+                    }
+                    "fld" => {
+                        let mut l = self.letter(r.child("rPr"), c, None);
+                        l.overlay(&base);
+                        let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
+                        let field = match r.attr("type") {
+                            Some("slidenum") => Some(Field::Number),
+                            Some(x) if x.starts_with("datetime") => Some(if matches!(x, "datetime10" | "datetime11" | "datetime12" | "datetime13") { Field::Hour } else { Field::Date }),
+                            _ => None,
+                        };
+                        para.runs.push(match field {
+                            Some(k) => Run::Field(k, t, l),
+                            None => Run::Text(t, l),
+                        });
+                    }
+                    _ => {}
+                }
+            }
+            cu.paragraphs.push(para);
+        }
+        cu
+    }
+
+    fn link(&self, c: &Layers, id: &str) -> Option<String> {
+        let r = c.slide.as_ref()?.rels.get(id)?;
+        (r.external && ooxml::is_safe_link(&r.target)).then(|| r.target.clone())
+    }
+
+    fn ppr(&self, p: &Node, c: &Layers) -> Paragraph {
+        let spacing = |k: &str| -> Option<Space> {
+            let e = p.child(k)?;
+            if let Some(v) = e.child("spcPct").and_then(|x| x.num::<f32>("val")) {
+                return Some(Space::Pct(v / 100_000.));
+            }
+            e.child("spcPts").and_then(|x| x.num::<f32>("val")).map(|v| Space::Pt(v / 100.))
+        };
+        let mut v = None;
+        if p.child("buNone").is_some() {
+            v = Some(Bullet::Nothing);
+        } else if let Some(b) = p.child("buChar") {
+            v = Some(Bullet::CharProps {
+                c: b.attr("char").unwrap_or("•").chars().next().map(String::from).unwrap_or_default(),
+                font: p.child("buFont").and_then(|f| f.attr("typeface")).map(|f| self.font(f, c)),
+                color: p.child("buClr").and_then(|x| color(&c.theme, x, None)),
+                size: p.child("buSzPct").and_then(|x| x.num::<f32>("val")).map(|v| v / 100_000.),
+            });
+        } else if let Some(b) = p.child("buAutoNum") {
+            v = Some(Bullet::Num { kind: b.attr("type").unwrap_or("arabicPeriod").into(), start: b.num("startAt").unwrap_or(1) });
+        } else if p.child("buBlip").is_some() {
+            v = Some(Bullet::CharProps { c: "•".into(), font: None, color: None, size: None });
+        }
+        Paragraph {
+            align: p.attr("algn").map(|a| match a {
+                "ctr" => Align::Center,
+                "r" => Align::Right,
+                "just" | "dist" | "justLow" | "thaiDist" => Align::Just,
+                _ => Align::Left,
+            }),
+            bullet: v,
+            margin_left: p.num("marL"),
+            indent: p.num("indent"),
+            line_spacing: spacing("lnSpc"),
+            before: spacing("spcBef"),
+            after: spacing("spcAft"),
+            ..Default::default()
+        }
+    }
+
+    fn font(&self, f: &str, c: &Layers) -> String {
+        match f {
+            x if x.starts_with("+mj") => c.theme.major.clone(),
+            x if x.starts_with("+mn") => c.theme.minor.clone(),
+            x => x.into(),
+        }
+    }
+
+    fn letter(&self, r: Option<&Node>, c: &Layers, link: Option<String>) -> Char {
+        let Some(r) = r else { return Char { link, ..Default::default() } };
+        let on = |k: &str| r.attr(k).map(|v| matches!(v, "1" | "true"));
+        Char {
+            font: r.child("latin").and_then(|l| l.attr("typeface")).filter(|f| !f.is_empty()).map(|f| self.font(f, c)),
+            size: r.num::<f32>("sz").map(|s| s / 100.).filter(|s| *s > 0.),
+            bold: on("b"),
+            italic: on("i"),
+            underline: r.attr("u").map(|u| u != "none"),
+            strike: r.attr("strike").map(|u| u != "noStrike"),
+            color: r.child("solidFill").and_then(|f| color(&c.theme, f, None)),
+            base: r.num::<i32>("baseline").map(|b| b / 1000),
+            link,
+        }
+    }
+}
+
+fn anchor(a: &str) -> TextAnchor {
+    match a {
+        "ctr" => TextAnchor::Medium,
+        "b" => TextAnchor::Bottom,
+        _ => TextAnchor::Top,
+    }
+}
+
+/// What `bodyPr` says; `inherited` only fills in what is missing.
+fn body_props(b: &Node, cu: &mut Body, inherited: bool) {
+    let m = |k: &str| b.num::<i64>(k);
+    let ins = [m("lIns"), m("tIns"), m("rIns"), m("bIns")];
+    if ins.iter().any(|x| x.is_some()) && (!inherited || cu.margins.is_none()) {
+        let d = cu.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]);
+        cu.margins = Some([ins[0].unwrap_or(d[0]), ins[1].unwrap_or(d[1]), ins[2].unwrap_or(d[2]), ins[3].unwrap_or(d[3])]);
+    }
+    if cu.anchor.is_none() || !inherited {
+        if let Some(a) = b.attr("anchor") {
+            cu.anchor = Some(anchor(a));
+        }
+    }
+    if cu.wrap.is_none() || !inherited {
+        if let Some(w) = b.attr("wrap") {
+            cu.wrap = Some(w != "none");
+        }
+    }
+    if !inherited && matches!(b.attr("vert"), Some("vert" | "eaVert" | "vert270" | "wordArtVert")) {
+        cu.vertical = true;
+    }
+    if cu.fitting.is_none() || !inherited {
+        if let Some(n) = b.child("normAutofit") {
+            cu.fitting = Some(Wrap::Shrink(n.num::<f32>("fontScale").map_or(1., |v| (v / 100_000.).clamp(0.01, 1.))));
+        } else if b.child("spAutoFit").is_some() {
+            cu.fitting = Some(Wrap::Shape);
+        } else if b.child("noAutofit").is_some() {
+            cu.fitting = Some(Wrap::Nothing);
+        }
+    }
+}
+
+fn bbox(x: &Node) -> Rect {
+    let n = |k: &str, h: &str| num::<i64>(x.child(k), h).unwrap_or(0).clamp(-100_000_000_000, 100_000_000_000);
+    Rect {
+        x: n("off", "x"),
+        y: n("off", "y"),
+        w: n("ext", "cx").max(0),
+        h: n("ext", "cy").max(0),
+        rot: x.num::<f64>("rot").filter(|r| r.is_finite()).map_or(0., |r| ((r / 60_000.) % 360. + 360.) % 360.),
+        fh: matches!(x.attr("flipH"), Some("1" | "true")),
+        fv: matches!(x.attr("flipV"), Some("1" | "true")),
+    }
+}
+
+/// Mapping from the coordinates inside a group to those of the slide.
+#[derive(Clone, Copy)]
+struct Step {
+    sx: f64,
+    sy: f64,
+    dx: f64,
+    dy: f64,
+}
+impl Default for Step {
+    fn default() -> Self {
+        Step { sx: 1., sy: 1., dx: 0., dy: 0. }
+    }
+}
+impl Step {
+    fn carries(&self, c: Rect) -> Rect {
+        Rect { x: (c.x as f64 * self.sx + self.dx).round() as i64, y: (c.y as f64 * self.sy + self.dy).round() as i64, w: (c.w as f64 * self.sx).round() as i64, h: (c.h as f64 * self.sy).round() as i64, ..c }
+    }
+}
+
+/// `custGeom` paths (guides with formulas are taken as zero).
+fn paths(g: &Node) -> Vec<Path> {
+    let mut v = vec![];
+    for p in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(100) {
+        let w = p.num::<f64>("w").unwrap_or(0.);
+        let h = p.num::<f64>("h").unwrap_or(0.);
+        let mut cmds = vec![];
+        let pt = |n: &Node| (n.num::<f64>("x").unwrap_or(0.), n.num::<f64>("y").unwrap_or(0.));
+        let mut pos = (0., 0.);
+        for c in p.children.iter().take(60_000) {
+            let pts: Vec<(f64, f64)> = c.all_items("pt").map(pt).collect();
+            match (&*c.name, &pts[..]) {
+                ("moveTo", [a, ..]) => {
+                    cmds.push(Cmd::M(a.0, a.1));
+                    pos = *a;
+                }
+                ("lnTo", [a, ..]) => {
+                    cmds.push(Cmd::L(a.0, a.1));
+                    pos = *a;
+                }
+                ("cubicBezTo", [a, b, d, ..]) => {
+                    cmds.push(Cmd::C([a.0, a.1, b.0, b.1, d.0, d.1]));
+                    pos = *d;
+                }
+                ("quadBezTo", [a, b, ..]) => {
+                    cmds.push(Cmd::Q([a.0, a.1, b.0, b.1]));
+                    pos = *b;
+                }
+                ("arcTo", _) => {
+                    let n = |k: &str| c.num::<f64>(k).unwrap_or(0.);
+                    let (rx, ry, a0, b) = (n("wR"), n("hR"), (n("stAng") / 60_000.).to_radians(), (n("swAng") / 60_000.).to_radians());
+                    let (cx, cy) = (pos.0 - rx * a0.cos(), pos.1 - ry * a0.sin());
+                    super::geometry::arc(cx, cy, rx, ry, a0, b, &mut cmds);
+                    pos = (cx + rx * (a0 + b).cos(), cy + ry * (a0 + b).sin());
+                }
+                ("close", _) => cmds.push(Cmd::Z),
+                _ => {}
+            }
+        }
+        // Without its own size, the path is in the shape's EMU: the size is taken from its points.
+        let (w, h) = if w > 0. && h > 0. {
+            (w, h)
+        } else {
+            let mut m = (1f64, 1f64);
+            for c in &cmds {
+                if let Cmd::M(x, y) | Cmd::L(x, y) = c {
+                    m = (m.0.max(*x), m.1.max(*y));
+                }
+            }
+            m
+        };
+        v.push(Path { w, h, cmds, fill: p.attr("fill") != Some("none"), line: !matches!(p.attr("stroke"), Some("0" | "false")) });
+    }
+    v
+}
+
+fn transition(t: &Node) -> Option<Transition> {
+    let dur_ms = t.num::<u32>("dur").or_else(|| match t.attr("spd") {
+        Some("slow") => Some(1000),
+        Some("fast") => Some(500),
+        Some(_) => Some(750),
+        None => None,
+    });
+    let auto_ms = t.num::<u32>("advTm");
+    let e = t.children.iter().find(|h| !matches!(&*h.name, "sndAc" | "extLst"));
+    let (name, attrs) = match e {
+        Some(e) => {
+            // A `p14:` transition with no equivalent becomes a fade.
+            let known = ["fade", "push", "wipe", "cover", "pull", "split", "dissolve", "blinds", "checker", "circle", "diamond", "plus", "wedge", "wheel", "randomBar", "random", "zoom", "strips", "cut", "newsflash", "comb"].contains(&&*e.name);
+            if known {
+                let attrs = ["dir", "orient", "thruBlk", "spokes"].iter().filter_map(|k| Some((k.to_string(), e.attr(k)?.to_string()))).collect();
+                (e.name.to_string(), attrs)
+            } else {
+                ("fade".to_string(), vec![])
+            }
+        }
+        None => (String::new(), vec![]),
+    };
+    if name.is_empty() && auto_ms.is_none() {
+        return None;
+    }
+    Some(Transition { name, attrs, dur_ms, auto_ms })
+}
+
+/// Node that contains another one, to read a loose fill as if it were `spPr`.
+fn wrap(n: Node) -> Node {
+    let mut e = Node::default();
+    e.children.push(n);
+    e
+}

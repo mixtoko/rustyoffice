@@ -1,0 +1,174 @@
+//! The page dialog, page borders, watermark and odd and even headers, from the interface.
+use super::super::tests::Bench;
+use super::dialog::Value;
+use super::*;
+
+fn bench() -> Bench {
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    for c in "Hola".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.paint();
+    b
+}
+fn vw(b: &mut Bench) -> &mut WordView {
+    match b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) {
+        Some(View::Word(v)) => v,
+        _ => panic!("no es un documento"),
+    }
+}
+fn set(b: &mut Bench, i: usize, v: &str) {
+    if let Some((_, Value::Text(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
+        *c = TextField::new(v);
+    }
+}
+fn choose(b: &mut Bench, i: usize, k: usize) {
+    if let Some((_, Value::Choose(x, _))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(i) {
+        *x = k;
+    }
+}
+fn accept(b: &mut Bench) {
+    b.app.writer_layout_cmd(Am::Accept);
+    b.paint();
+    let e = b.app.writer_layout.dialog.as_ref().and_then(|d| d.error.clone());
+    assert!(b.app.writer_layout.dialog.is_none(), "{e:?}");
+}
+
+#[test]
+fn page_format_from_dialog() {
+    let mut b = bench();
+    assert!(b.app.layout_page_options().iter().any(|o| o.order == Some(Action::WriterLayout(Am::PageFormat))));
+    b.app.writer_layout_cmd(Am::PageFormat);
+    assert!(b.app.writer_layout.dialog.is_some());
+    b.paint();
+    // A5 lying down, roman numbers from 5, centred.
+    choose(&mut b, 0, 2);
+    choose(&mut b, 3, 1);
+    set(&mut b, 4, "1,5");
+    choose(&mut b, 10, 1);
+    set(&mut b, 11, "5");
+    choose(&mut b, 12, 1);
+    accept(&mut b);
+    let s = vw(&mut b).section().cloned().unwrap();
+    assert!((s.width - 595.3).abs() < 1. && (s.height - 419.55).abs() < 1., "{} x {}", s.width, s.height);
+    assert!((s.margin[0] - 42.52).abs() < 0.1);
+    assert_eq!((s.page_num_format.as_str(), s.page_num_start, s.vertical), ("lowerRoman", Some(5), document::Vertical::Center));
+    assert!(vw(&mut b).pages[0].width > vw(&mut b).pages[0].height);
+    // Bad numbers keep the dialog open with the reason.
+    b.app.writer_layout_cmd(Am::PageFormat);
+    set(&mut b, 1, "abc");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    b.app.writer_layout_cmd(Am::Cancel);
+}
+
+#[test]
+fn borders_watermark_and_even_pages() {
+    let mut b = bench();
+    b.app.writer_layout_cmd(Am::PageBorders);
+    b.paint();
+    accept(&mut b);
+    assert!(vw(&mut b).section().unwrap().borders.iter().all(Option::is_some));
+    b.app.writer_layout_cmd(Am::Watermark);
+    b.paint();
+    set(&mut b, 0, "COPIA");
+    accept(&mut b);
+    let m = vw(&mut b).editor().unwrap().current_watermark().unwrap();
+    assert_eq!((m.text.as_str(), m.diagonal), ("COPIA", true));
+    assert!(vw(&mut b).pages[0].commands.iter().any(|o| matches!(o, Command::Text { rotation, .. } if *rotation == 45.)));
+    // Empty text takes it away.
+    b.app.writer_layout_cmd(Am::Watermark);
+    set(&mut b, 0, "");
+    accept(&mut b);
+    assert!(vw(&mut b).editor().unwrap().current_watermark().is_none());
+    b.app.writer_layout_cmd(Am::EvenOdd);
+    assert!(vw(&mut b).document().unwrap().even_and_odd_headers);
+    // «Página X de Y» goes in with two live fields.
+    b.app.writer_layout_cmd(Am::PageXOfY);
+    let t = vw(&mut b).document().unwrap().sections[0].blocks.iter().find_map(|x| if let document::Block::Paragraph(p) = x { Some(p.chunks.iter().filter(|t| matches!(t.content, document::RunContent::PageNum | document::RunContent::PageCount)).count()) } else { None });
+    assert_eq!(t, Some(2));
+}
+
+#[test]
+fn tab_stops_with_leader_from_dialog() {
+    let mut b = bench();
+    b.app.writer_layout_cmd(Am::TabStops);
+    assert!(b.app.writer_layout.dialog.is_some());
+    b.paint();
+    set(&mut b, 0, "12,5");
+    choose(&mut b, 1, 2);
+    choose(&mut b, 2, 1);
+    accept(&mut b);
+    let tabs = |b: &mut Bench| {
+        let v = vw(b);
+        let s = v.current_selection().unwrap();
+        v.editor().unwrap().paragraph(s.1.p).unwrap().prop.tabs.clone()
+    };
+    let t = tabs(&mut b);
+    assert_eq!(t.len(), 1);
+    assert!((t[0].pos - 12.5 * 28.3465).abs() < 0.5 && t[0].kind == document::Align::Right && t[0].leader == Some('.'), "{t:?}");
+    // A wrong position keeps the dialog open; «remove» clears them.
+    b.app.writer_layout_cmd(Am::TabStops);
+    set(&mut b, 0, "abc");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, "");
+    if let Some((_, Value::Check(x))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(3) {
+        *x = true;
+    }
+    accept(&mut b);
+    assert!(tabs(&mut b).is_empty());
+}
+
+#[test]
+fn restart_numbering_from_menu() {
+    let mut b = bench();
+    assert!(!b.app.writer_context().iter().any(|o| o.order == Some(Action::WriterLayout(Am::RestartList))));
+    b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::List(Some(true))));
+    b.app.key(Key::Enter, Mods::default(), None);
+    for c in "dos".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.paint();
+    let mark = |b: &mut Bench| {
+        let v = vw(b);
+        let s = v.current_selection().unwrap();
+        v.editor().unwrap().paragraph(s.1.p).unwrap().mark.as_ref().map(|m| m.text.clone()).unwrap_or_default()
+    };
+    assert_eq!(mark(&mut b), "2.");
+    assert!(b.app.writer_context().iter().any(|o| o.order == Some(Action::WriterLayout(Am::RestartList))));
+    b.app.writer_layout_cmd(Am::RestartList);
+    assert_eq!(mark(&mut b), "1.");
+    b.app.writer_layout_cmd(Am::StartList);
+    set(&mut b, 0, "x");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, "4");
+    accept(&mut b);
+    assert_eq!(mark(&mut b), "4.");
+    b.app.writer_layout_cmd(Am::ContinueList);
+    assert_eq!(mark(&mut b), "2.");
+}
+
+#[test]
+fn caption_and_table_of_figures_from_menu() {
+    let mut b = bench();
+    b.app.writer_layout_cmd(Am::Legend);
+    choose(&mut b, 0, 1);
+    set(&mut b, 1, "Ventas");
+    accept(&mut b);
+    b.app.writer_layout_cmd(Am::FiguresIndex);
+    choose(&mut b, 0, 1);
+    accept(&mut b);
+    let mut t = vec![];
+    if let Some(e) = vw(&mut b).editor() {
+        let mut q = Some(e.start().p);
+        while let Some(x) = q {
+            t.push(e.paragraph(x).unwrap().text());
+            q = e.neighbor(x, 1);
+        }
+    }
+    assert!(t.iter().any(|x| x == "Tabla 1: Ventas"), "{t:?}");
+    assert!(t.iter().any(|x| x == "Tabla 1: Ventas\t1"), "{t:?}");
+}

@@ -1,0 +1,1266 @@
+//! Placement on pages: columns, notes, floating objects, headers and footers.
+use crate::paragraph::{Atom, Line, Break, Kind};
+use crate::table::side;
+use crate::{DrawList, Page, After};
+use render::{Fonts, Command, Dash};
+use document::*;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+mod drop_cap;
+mod line_numbers;
+
+/// Indivisible piece of a content stack.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Piece {
+    pub height: f32,
+    pub d: DrawList,
+    pub notes: Vec<usize>,
+}
+#[derive(Clone, Copy)]
+struct Excluded {
+    bbox: [f32; 4],
+    whole: bool,
+}
+#[derive(Clone, Default)]
+struct PageState {
+    sec: usize,
+    num: i64,
+    first_line: bool,
+    body: DrawList,
+    behind: DrawList,
+    in_front: DrawList,
+    notes: Vec<Piece>,
+    notes_height: f32,
+    exclusions: Vec<Excluded>,
+    /// Body lines to number, and the number of the first one.
+    lines: Vec<line_numbers::Numbered>,
+    first_number: u32,
+}
+
+/// State when starting the first block of a page: layout can continue from here.
+#[derive(Clone)]
+pub(crate) struct Checkpoint {
+    sec: usize,
+    block: usize,
+    /// Open pages, counting the current one.
+    page_list: usize,
+    page_idx: PageState,
+    y: f32,
+    y_max: f32,
+    ceiling: f32,
+    floor: f32,
+    col: usize,
+    is_blank: bool,
+}
+impl Checkpoint {
+    /// Whether from here on everything comes out the same as from the other one.
+    /// Blocks after `block` of section `sec` moved by `d` places.
+    pub(crate) fn translate(&mut self, sec: usize, block: usize, d: isize) {
+        if self.sec == sec && self.block > block {
+            self.block = self.block.saturating_add_signed(d);
+        }
+    }
+    fn same(&self, o: &Checkpoint) -> bool {
+        let a = |h: &Checkpoint| (h.sec, h.block, h.page_list, h.y.to_bits(), h.y_max.to_bits(), h.ceiling.to_bits(), h.floor.to_bits(), h.col, h.is_blank);
+        let p = |h: &Checkpoint| (h.page_idx.sec, h.page_idx.num, h.page_idx.first_line, h.page_idx.body.cmds.len(), h.page_idx.body.texts.len());
+        let t = |(x, y): (&crate::PageText, &crate::PageText)| (x.x.to_bits(), x.y.to_bits(), x.source) == (y.x.to_bits(), y.y.to_bits(), y.source) && x.shape.text == y.shape.text;
+        a(self) == a(o) && p(self) == p(o) && self.page_idx.body.texts.iter().zip(&o.page_idx.body.texts).all(t)
+    }
+}
+/// Following blocks that a heading looks at so it is not left alone.
+const CHAIN_LEN: usize = 8;
+
+const NOTES_SEPARATOR: f32 = 10.;
+const MAX_PAGES: usize = 20_000;
+const FIRST: usize = 3;
+
+pub(crate) struct Engine<'a> {
+    pub doc: &'a Document,
+    pub f: &'a mut Fonts,
+    pub page_num: String,
+    pub total: usize,
+    pub uses_total: bool,
+    pub in_body: bool,
+    page_list: Vec<PageState>,
+    sec: usize,
+    /// Vertical limits of the text on the current page and column.
+    ceiling: f32,
+    floor: f32,
+    y: f32,
+    col: usize,
+    /// Nothing has been placed in the column yet.
+    is_blank: bool,
+    y_max: f32,
+    limit: Option<f32>,
+    remaining_notes: Vec<Piece>,
+    heights: HashMap<(usize, usize, bool), f32>,
+    depth: usize,
+    pub in_cell: bool,
+    /// Only recorded if it is going to be edited.
+    pub checkpoints: Option<Vec<Checkpoint>>,
+    /// When laying out again: which section and block change, and the earlier milestones.
+    query: Option<((usize, usize), Vec<Checkpoint>)>,
+    found: Option<usize>,
+    /// Stops the body once this many pages are open (a quick look at a few pages).
+    until: usize,
+    /// A drop cap waiting for its paragraph.
+    drop: Option<drop_cap::Pending>,
+}
+
+/// Boxes relative to which floating objects are placed.
+struct Frame {
+    page: [f32; 4],
+    margin: [f32; 4],
+    column: (f32, f32),
+    paragraph: f32,
+}
+
+fn locate(o: &Object, a: &Anchor, m: &Frame) -> (f32, f32) {
+    let axis = |r: RelativeTo, d: Place, page_idx: (f32, f32), mar: (f32, f32), tex: (f32, f32), t: f32| {
+        let (begin, size) = match r {
+            RelativeTo::Page => page_idx,
+            RelativeTo::Margin => mar,
+            RelativeTo::Text => tex,
+        };
+        match d {
+            Place::Offset(x) => begin + x,
+            Place::Aligned(k) => begin + (size - t) * k,
+        }
+    };
+    let (p, g) = (m.page, m.margin);
+    (
+        axis(a.h.0, a.h.1, (p[0], p[2]), (g[0], g[2]), m.column, o.width),
+        axis(a.v.0, a.v.1, (p[1], p[3]), (g[1], g[3]), (m.paragraph, 0.), o.height),
+    )
+}
+
+impl<'a> Engine<'a> {
+    pub fn new(doc: &'a Document, f: &'a mut Fonts, total: Option<usize>) -> Engine<'a> {
+        Engine {
+            doc,
+            f,
+            page_num: "1".into(),
+            total: total.unwrap_or(1),
+            uses_total: false,
+            in_body: false,
+            page_list: vec![],
+            sec: 0,
+            ceiling: 0.,
+            floor: 0.,
+            y: 0.,
+            col: 0,
+            is_blank: true,
+            y_max: 0.,
+            limit: None,
+            remaining_notes: vec![],
+            heights: HashMap::new(),
+            depth: 0,
+            in_cell: false,
+            checkpoints: None,
+            query: None,
+            found: None,
+            until: MAX_PAGES,
+            drop: None,
+        }
+    }
+
+    fn s(&self) -> &'a Section {
+        &self.doc.sections[self.sec]
+    }
+    fn col_width(&self) -> f32 {
+        let s = self.s();
+        document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).1
+    }
+    fn x_col(&self) -> f32 {
+        let s = self.s();
+        s.margin[3] + document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).0
+    }
+    fn page_idx(&mut self) -> &mut PageState {
+        self.page_list.last_mut().expect("siempre hay una página abierta")
+    }
+    fn background(&self) -> f32 {
+        let p = self.page_list.last().expect("siempre hay una página abierta");
+        let n = if p.notes_height > 0. { p.notes_height + NOTES_SEPARATOR } else { 0. };
+        let b = self.floor - n;
+        self.limit.map_or(b, |l| b.min(l))
+    }
+
+    fn area(&self, footer: bool, p: &PageState) -> Option<Arc<Vec<Block>>> {
+        let s = &self.doc.sections[p.sec];
+        let z = if footer { &s.footers } else { &s.headers };
+        let i = if s.title_page && p.first_line {
+            1
+        } else if self.doc.even_and_odd_headers && p.num % 2 == 0 {
+            2
+        } else {
+            0
+        };
+        z[i].clone()
+    }
+    fn story_height(&mut self, footer: bool) -> f32 {
+        let p = self.page_list.last().cloned().unwrap_or_default();
+        let Some(z) = self.area(footer, &p) else { return 0. };
+        let k = (Arc::as_ptr(&z) as usize, p.sec, footer);
+        if let Some(h) = self.heights.get(&k) {
+            return *h;
+        }
+        let s = &self.doc.sections[p.sec];
+        let h = self.stack_up(&z, s.width - s.margin[1] - s.margin[3]).iter().map(|p| p.height).sum();
+        self.heights.insert(k, h);
+        h
+    }
+
+    fn new_page(&mut self) {
+        let (num, first_line) = match self.page_list.last() {
+            None => (self.s().page_num_start.unwrap_or(1), true),
+            Some(p) if p.sec != self.sec => (self.s().page_num_start.unwrap_or(p.num + 1), true),
+            Some(p) => (p.num + 1, false),
+        };
+        let first_number = self.first_line_number();
+        self.page_list.push(PageState { sec: self.sec, num, first_line, first_number, ..Default::default() });
+        self.page_num = number(num, &self.s().page_num_format);
+        let en = std::mem::replace(&mut self.in_body, false);
+        let (hc, hp) = (self.story_height(false), self.story_height(true));
+        self.in_body = en;
+        let s = self.s();
+        self.ceiling = if hc > 0. { s.margin[0].max(s.header_dist + hc) } else { s.margin[0] };
+        self.floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
+        if self.floor - self.ceiling < 30. {
+            // Oversized header: the text wins.
+            self.ceiling = s.margin[0].min(s.height * 0.4);
+            self.floor = s.height - s.margin[2].min(s.height * 0.4);
+        }
+        self.y = self.ceiling;
+        self.y_max = self.ceiling;
+        self.col = 0;
+        self.is_blank = true;
+        self.limit = None;
+        let rest = std::mem::take(&mut self.remaining_notes);
+        self.set_notes(rest);
+    }
+
+    fn next_column(&mut self) {
+        self.y_max = self.y_max.max(self.y);
+        if self.col + 1 < self.s().columns {
+            self.col += 1;
+            self.y = self.ceiling;
+            self.is_blank = true;
+        } else {
+            self.new_page();
+        }
+    }
+
+    fn set_notes(&mut self, v: Vec<Piece>) {
+        for p in v {
+            let fits = self.page_idx().notes_height + p.height <= (self.floor - self.ceiling) * 0.8;
+            if self.remaining_notes.is_empty() && (fits || self.page_idx().notes.is_empty()) {
+                let g = self.page_idx();
+                g.notes_height += p.height;
+                g.notes.push(p);
+            } else {
+                self.remaining_notes.push(p);
+            }
+        }
+    }
+    fn measure_notes(&mut self, v: &[usize]) -> Vec<Piece> {
+        let s = self.s();
+        let w = s.width - s.margin[1] - s.margin[3];
+        v.iter()
+            .filter_map(|i| self.doc.notes.get(*i))
+            .filter(|n| !n.final_)
+            .flat_map(|n| self.stack_up(&n.blocks, w))
+            .collect()
+    }
+
+    // ---------- Unpaginated stacks: cells, boxes, headers and notes ----------
+
+    pub(crate) fn stack_up(&mut self, b: &[Block], w: f32) -> Vec<Piece> {
+        self.depth += 1;
+        let cell = std::mem::take(&mut self.in_cell);
+        let mut v: Vec<Piece> = vec![];
+        if self.depth < 60 {
+            let en = std::mem::replace(&mut self.in_body, false);
+            let mut ant: Option<&Paragraph> = None;
+            for (i, x) in b.iter().enumerate() {
+                match x {
+                    Block::Paragraph(p) => {
+                        let next = b.get(i + 1);
+                        // Word requires an empty paragraph after a table at the end of a cell: it is not shown.
+                        let excess = cell && i + 1 == b.len() && i > 0 && p.chunks.is_empty() && matches!(b[i - 1], Block::Table(_));
+                        if !excess {
+                            self.stack_paragraph(p, ant, next, w, &mut v);
+                        }
+                        ant = Some(p);
+                    }
+                    Block::Table(t) => {
+                        let mut t = self.measure_table(t, w);
+                        let mut borders = vec![];
+                        let n = t.rows.len();
+                        for i in 0..n {
+                            let mut z = Piece { height: t.rows[i].height, ..Default::default() };
+                            let mut notes = vec![];
+                            self.paint_row(&mut t, i, &mut z.d, &mut borders, &mut notes, 0., false);
+                            z.d.cmds.append(&mut borders);
+                            z.notes = notes;
+                            v.push(z);
+                        }
+                        ant = None;
+                    }
+                }
+            }
+            self.in_body = en;
+        }
+        self.depth -= 1;
+        v
+    }
+
+    fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, v: &mut Vec<Piece>) {
+        let (before, after) = spaces(p, ant, next);
+        let mut at = self.atoms(p);
+        let mut i = 0;
+        let mut ls: Vec<Line> = vec![];
+        loop {
+            let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, 0., w, w) };
+            ls.push(l);
+            i = j;
+            if i >= at.len() {
+                break;
+            }
+        }
+        let n = ls.len();
+        let (su, sd) = visible_borders(p, ant, next);
+        for (k, l) in ls.into_iter().enumerate() {
+            let (a, d) = (if k == 0 { before } else { 0. }, if k + 1 == n { after } else { 0. });
+            let mut z = Piece { height: a + l.height + d, notes: l.notes, ..Default::default() };
+            decorations(p, &mut z.d.cmds, 0., a, w, l.height, k == 0 && su, k + 1 == n && sd);
+            z.d.put(l.d, 0., a);
+            for o in &l.floats {
+                let Some(an) = &o.anchor else { continue };
+                let drawing = self.object(&o.drawing, o.width, o.height);
+                if an.fitting == Wrap::Nothing {
+                    let m = Frame { page: [0., 0., w, 0.], margin: [0., 0., w, 0.], column: (0., w), paragraph: a };
+                    let (x, y) = locate(o, an, &m);
+                    if an.behind {
+                        let rest = std::mem::take(&mut z.d);
+                        z.d.put(drawing, x, y);
+                        z.d.put(rest, 0., 0.);
+                    } else {
+                        z.d.put(drawing, x, y);
+                    }
+                } else {
+                    // In a cell, the object takes its own space.
+                    let x = match an.h.1 {
+                        Place::Aligned(k) => (w - o.width) * k,
+                        Place::Offset(x) => x.clamp(0., (w - o.width).max(0.)),
+                    };
+                    let mut q = Piece { height: o.height + 4., ..Default::default() };
+                    q.d.put(drawing, x, 2.);
+                    v.push(q);
+                }
+            }
+            v.push(z);
+        }
+    }
+
+    fn empty_line(&mut self, p: &Paragraph, w: f32) -> Line {
+        let height = self.empty_height(p);
+        let mut l = Line { height, ..Default::default() };
+        let c = self.face_of(&p.end);
+        l.base = (height - c.descent * p.end.size).max(0.);
+        let shape = self.f.shape_text(&c, "");
+        let begin = p.prop.left + p.prop.first_line;
+        let free = (w - p.prop.right - begin).max(0.);
+        let x = begin
+            + match p.prop.align {
+                Align::Center => free / 2.,
+                Align::Right => free,
+                _ => 0.,
+            };
+        let source = crate::SourcePos { p: p.id, ..Default::default() };
+        l.d.texts.push(crate::PageText { x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
+        l
+    }
+
+    pub(crate) fn object(&mut self, d: &Drawing, w: f32, h: f32) -> DrawList {
+        let mut r = DrawList::default();
+        self.depth += 1;
+        match d {
+            _ if self.depth > 60 => {}
+            Drawing::Image { data, clip } => {
+                r.cmds.push(Command::Image { x: 0., y: 0., w, h, data: data.clone(), clip: *clip })
+            }
+            Drawing::Chart(g) => r.cmds = render::charts::draw(g, 0., 0., w, h, self.f),
+            Drawing::Stub(s) => render::stub(&mut r.cmds, self.f, 0., 0., w, h, s),
+            Drawing::Washout(d) => {
+                r = self.object(d, w, h);
+                r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
+            }
+            Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
+            Drawing::Line { thickness, color, rise } => {
+                let (y0, y1) = if *rise { (h, 0.) } else { (0., h) };
+                r.cmds.push(Command::Line { x0: 0., y0, x1: w, y1, thickness: *thickness, color: *color, dash: Dash::Solid });
+            }
+            Drawing::Group(v) => {
+                for (c, x) in v {
+                    let q = self.object(x, c[2], c[3]);
+                    r.put(q, c[0], c[1]);
+                }
+            }
+            Drawing::Figure { geometry, background, border, inside } => {
+                let v = render::geometry::preset(geometry, &|_| None, w, h).or_else(|| render::geometry::preset("rect", &|_| None, w, h)).unwrap_or_default();
+                let shapes: Vec<render::Figure> = v
+                    .into_iter()
+                    .map(|t| render::Figure {
+                        fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(c, 1.)),
+                        stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid }),
+                        contours: t.contours,
+                    })
+                    .collect();
+                // Fill first, then what goes inside, then the outline on top.
+                for f in &shapes {
+                    if f.fill.is_some() {
+                        r.cmds.push(Command::Figure(render::Figure { stroke: None, ..f.clone() }.into()));
+                    }
+                }
+                if let Some(d) = inside {
+                    let q = self.object(d, w, h);
+                    r.put(q, 0., 0.);
+                }
+                for f in shapes {
+                    if f.stroke.is_some() {
+                        r.cmds.push(Command::Figure(render::Figure { fill: None, ..f }.into()));
+                    }
+                }
+            }
+            Drawing::Rect { blocks, background, border, margin, vertical, ellipse } => {
+                if *ellipse {
+                    let p = |k: f32| {
+                        (0..48)
+                            .map(|i| {
+                                let t = i as f32 / 48. * std::f32::consts::TAU;
+                                (w / 2. + (w / 2. - k) * t.cos(), h / 2. + (h / 2. - k) * t.sin())
+                            })
+                            .collect::<Vec<_>>()
+                    };
+                    if let Some((_, c)) = border {
+                        r.cmds.push(Command::Polygon { points: p(0.), color: *c });
+                    }
+                    if background.is_some() || border.is_some() {
+                        r.cmds.push(Command::Polygon { points: p(border.map_or(0., |b| b.0)), color: background.unwrap_or(0xFFFFFF) });
+                    }
+                } else {
+                    if let Some(c) = background {
+                        r.cmds.push(Command::Rect { x: 0., y: 0., w, h, color: *c });
+                    }
+                    if let Some((g, c)) = border {
+                        r.cmds.extend(render::frame(0., 0., w, h, *g, *c));
+                    }
+                }
+                let ps = self.stack_up(blocks, (w - margin[1] - margin[3]).max(4.));
+                let height: f32 = ps.iter().map(|p| p.height).sum();
+                let free = (h - margin[0] - margin[2] - height).max(0.);
+                let mut y = margin[0]
+                    + match vertical {
+                        Vertical::Top => 0.,
+                        Vertical::Center => free / 2.,
+                        Vertical::Bottom => free,
+                    };
+                for p in ps {
+                    r.put(p.d, margin[3], y);
+                    y += p.height;
+                }
+            }
+        }
+        self.depth -= 1;
+        r
+    }
+
+    // ---------- Body ----------
+
+    /// First free gap from `y`: (y, x0, x1) relative to the column.
+    fn band(&self, mut y: f32, height: f32) -> (f32, f32, f32) {
+        let (cx, w) = (self.x_col(), self.col_width());
+        let exclusions = &self.page_list.last().expect("hay página").exclusions;
+        for _ in 0..200 {
+            let (mut a, mut b) = (0f32, w);
+            let mut down: Option<f32> = None;
+            for e in exclusions {
+                let c = e.bbox;
+                if c[1] >= y + height || c[1] + c[3] <= y + 0.01 || c[0] >= cx + b || c[0] + c[2] <= cx + a {
+                    continue;
+                }
+                let end = c[1] + c[3];
+                let (left, right) = (c[0] - cx - a, cx + b - c[0] - c[2]);
+                if e.whole || left.max(right) < 40. {
+                    down = Some(down.map_or(end, |v| v.max(end)));
+                } else if left >= right {
+                    b = c[0] - cx;
+                } else {
+                    a = c[0] + c[2] - cx;
+                }
+            }
+            match down {
+                Some(f) if f > y => y = f,
+                _ => return (y, a, b),
+            }
+        }
+        (y, 0., w)
+    }
+
+    /// Places the floating objects of the paragraph that starts at `y`.
+    fn floats(&mut self, at: &[Atom], y: f32) {
+        for a in at {
+            let Kind::Object(o) = &a.kind else { continue };
+            let Some(an) = &o.anchor else { continue };
+            let s = self.s();
+            let (x_col, w_col) = (self.x_col(), self.col_width());
+            let m = Frame {
+                page: [0., 0., s.width, s.height],
+                margin: [s.margin[3], s.margin[0], s.width - s.margin[1] - s.margin[3], s.height - s.margin[0] - s.margin[2]],
+                column: (x_col, w_col),
+                paragraph: y,
+            };
+            let (x, mut y) = locate(o, an, &m);
+            // It is not allowed off the bottom of the page. If it is in line with the text and pushes it
+            // aside, not off the margin either, like LibreOffice: it would cover the footer.
+            let body = self.floor - self.ceiling;
+            if an.v.0 == RelativeTo::Text && an.fitting != Wrap::Nothing && o.height <= body {
+                y = y.min(self.floor - o.height);
+            }
+            if y + o.height > s.height {
+                y = (s.height - o.height).max(0.);
+            }
+            let d = self.object(&o.drawing, o.width, o.height);
+            let g = self.page_idx();
+            if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
+            g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true });
+            if an.fitting != Wrap::Nothing {
+                let k = an.distance;
+                g.exclusions.push(Excluded {
+                    bbox: [x - k[3], y - k[0], o.width + k[1] + k[3], o.height + k[0] + k[2]],
+                    whole: an.fitting == Wrap::TopAndBottom,
+                });
+            }
+        }
+    }
+
+    fn paragraph(&mut self, p: &'a Paragraph, ant: Option<&'a Paragraph>, rest: &'a [Block]) {
+        let next = rest.first();
+        if let Some(Block::Paragraph(q)) = next.filter(|_| p.prop.drop_cap.is_some()) {
+            if self.prepare_drop_cap(p, q) {
+                return;
+            }
+        }
+        if p.prop.page_break_before && !self.is_blank {
+            self.new_page();
+        }
+        let (mut before, after) = spaces(p, ant, next);
+        let mut at = self.atoms(p);
+        if p.prop.keep_next && !self.is_blank {
+            let h = self.chain_height(p, rest) + before;
+            if self.y + h > self.background() && h < (self.floor - self.ceiling) * 0.9 {
+                self.next_column();
+            }
+        }
+        if self.is_blank && self.page_list.len() > 1 && self.col == 0 && !self.page_idx().first_line {
+            before = 0.;
+        }
+        let has_floating = at.iter().any(|a| matches!(&a.kind, Kind::Object(o) if o.anchor.is_some()));
+        if has_floating {
+            // If the paragraph does not fit here, its objects go with it.
+            if !self.is_blank && self.y + before + self.empty_height(p) > self.background() {
+                self.next_column();
+                before = 0.;
+            }
+            self.floats(&at, self.y + before);
+        }
+        let (su, sd) = visible_borders(p, ant, next);
+        let mut w;
+        let mut i = 0;
+        let mut beginning = true;
+        let mut y = self.y + before;
+        loop {
+            // Unequal columns: each one has its width.
+            w = self.col_width();
+            // With objects around, line by line; without them, the whole paragraph at once.
+            let free = !self.page_idx().exclusions.iter().any(|e| e.bbox[1] + e.bbox[3] > y);
+            let mut ls: Vec<(Line, f32, usize)> = vec![];
+            if at.is_empty() {
+                let l = self.empty_line(p, w);
+                let (yy, ..) = self.band(y, l.height);
+                ls.push((l, yy, 1));
+            } else if free {
+                let mut k = i;
+                let mut yy = y;
+                let cap = self.s().height;
+                loop {
+                    let x0 = self.drop_cap_left(p, ls.len());
+                    let (l, j) = self.line(p, &mut at, k, x0, w, w);
+                    let h = l.height;
+                    let short = l.brk.is_some();
+                    ls.push((l, yy, j));
+                    yy += h;
+                    k = j;
+                    // A few extra lines are enough to decide widows.
+                    if k >= at.len() || short || yy > cap + 3. * h {
+                        break;
+                    }
+                }
+            } else {
+                let mut k = i;
+                let mut yy = y;
+                let guide = self.empty_height(p);
+                loop {
+                    let (y2, a, b) = self.band(yy, guide);
+                    let a = a.max(self.drop_cap_left(p, ls.len()));
+                    let (l, j) = self.line(p, &mut at, k, a, b, w);
+                    let h = l.height;
+                    let short = l.brk.is_some();
+                    ls.push((l, y2, j));
+                    yy = y2 + h;
+                    k = j;
+                    if k >= at.len() || short || yy > self.floor + 3. * h {
+                        break;
+                    }
+                }
+            }
+            let full = ls.last().is_some_and(|l| l.2 >= at.len().max(1) || l.0.brk.is_some());
+            let total = ls.len();
+            // How many fit, counting the notes they drag along.
+            let mut n = 0;
+            let mut notes: Vec<Piece> = vec![];
+            let mut notes_height = 0.;
+            for (l, yy, _) in &ls {
+                let new_items = if l.notes.is_empty() { vec![] } else { self.measure_notes(&l.notes) };
+                let mut h: f32 = new_items.iter().map(|q| q.height).sum();
+                if h > 0. && notes_height == 0. && self.page_idx().notes_height == 0. {
+                    h += NOTES_SEPARATOR;
+                }
+                // A huge note may continue on the next page.
+                let count = h.min((self.floor - self.ceiling) * 0.5);
+                if yy + l.height > self.background() - notes_height - count + 0.1 {
+                    break;
+                }
+                notes_height += count;
+                notes.extend(new_items);
+                n += 1;
+            }
+            if n < total || !full {
+                if p.prop.keep_lines && beginning && !self.is_blank && full {
+                    n = 0;
+                }
+                if p.prop.widow_control && n > 0 {
+                    if full && total - n == 1 && n > 1 {
+                        n -= 1;
+                    }
+                    if beginning && n == 1 && total > 1 && !self.is_blank {
+                        n = 0;
+                    }
+                }
+                if n == 0 && self.is_blank {
+                    n = 1;
+                }
+                notes = (0..n).flat_map(|k| ls[k].0.notes.clone()).collect::<Vec<_>>().pipe(|v| self.measure_notes(&v));
+            }
+            let para_end = full && n == total && ls.last().is_some_and(|l| l.2 >= at.len());
+            if n > 0 {
+                let (y0, y1) = (ls[0].1, ls[n - 1].1 + ls[n - 1].0.height);
+                let x = self.x_col();
+                let mut cmds = vec![];
+                decorations(p, &mut cmds, x, y0, w, y1 - y0, beginning && su, para_end && sd);
+                self.page_idx().body.cmds.append(&mut cmds);
+                let letter_bottom = if self.drop.is_some() {
+                    let v: Vec<(f32, f32)> = ls.iter().map(|(l, yy, _)| (*yy, yy + l.base)).collect();
+                    self.place_drop_cap(p, x, &v)
+                } else {
+                    None
+                };
+                let bases: Vec<f32> = ls[..n].iter().map(|(l, yy, _)| yy + l.base).collect();
+                self.number_lines(p, x, &bases);
+                let g = self.page_idx();
+                i = ls[n - 1].2;
+                let brk = ls[n - 1].0.brk;
+                for (l, yy, _) in ls.into_iter().take(n) {
+                    g.body.put(l.d, x, yy);
+                }
+                // A paragraph shorter than its drop cap does not let the next one under the letter.
+                let y1 = if i >= at.len() { letter_bottom.map_or(y1, |f| y1.max(f)) } else { y1 };
+                self.set_notes(notes);
+                self.y = y1;
+                self.is_blank = false;
+                beginning = false;
+                if i >= at.len() {
+                    self.y += after;
+                    self.y_max = self.y_max.max(self.y);
+                    match brk {
+                        Some(Break::Page) => self.new_page(),
+                        Some(Break::Column) => self.next_column(),
+                        None => {}
+                    }
+                    return;
+                }
+                match brk {
+                    Some(Break::Page) => {
+                        self.new_page();
+                        y = self.y;
+                        continue;
+                    }
+                    Some(Break::Column) => {
+                        self.next_column();
+                        y = self.y;
+                        continue;
+                    }
+                    None => {}
+                }
+            }
+            if self.page_list.len() >= MAX_PAGES {
+                return;
+            }
+            self.next_column();
+            y = self.y;
+        }
+    }
+
+    /// Height of a heading and of what must stay with it.
+    fn chain_height(&mut self, p: &Paragraph, rest: &[Block]) -> f32 {
+        let w = self.col_width();
+        let mut h = 0.;
+        let mut current = p;
+        for (k, b) in std::iter::once(None).chain(rest.iter().map(Some)).take(8).enumerate() {
+            match b {
+                Some(Block::Table(t)) => {
+                    let mut t = t.clone();
+                    t.rows.truncate(1);
+                    return h + self.measure_table(&t, w).rows.first().map_or(0., |f| f.height.min(60.));
+                }
+                Some(Block::Paragraph(q)) => current = q,
+                None => {}
+            }
+            let mut v = vec![];
+            self.stack_paragraph(current, None, None, w, &mut v);
+            if k > 0 && !current.prop.keep_next {
+                return h + v.iter().take(2).map(|z| z.height).sum::<f32>();
+            }
+            h += v.iter().map(|z| z.height).sum::<f32>();
+        }
+        h
+    }
+
+    fn table(&mut self, t: &Table) {
+        let w = self.col_width();
+        let mut t = self.measure_table(t, w);
+        let (y, ..) = self.band(self.y, t.rows.first().map_or(10., |f| f.height));
+        self.y = y;
+        let header = t.rows.iter().take_while(|f| f.header).count();
+        let header = if header < t.rows.len() { header } else { 0 };
+        let header_height: f32 = t.rows[..header].iter().map(|f| f.height).sum();
+        let repeat_header = header > 0 && header_height < (self.floor - self.ceiling) * 0.5;
+        let mut borders: Vec<Command> = vec![];
+        let mut i = 0;
+        // Safety net: each new page places at least something.
+        while i < t.rows.len() {
+            let stub = self.background() - self.y;
+            let mut height = t.rows[i].height;
+            if i < header {
+                // The heading is not left alone at the bottom.
+                height = header_height + t.rows.get(header).map_or(0., |f| f.height.min(40.));
+            }
+            if height <= stub + 0.1 {
+                if i >= header {
+                    Engine::split_merges(&mut t, i, stub);
+                }
+                self.row(&mut t, i, &mut borders, i < header && repeat_header);
+                i += 1;
+                continue;
+            }
+            let forced = self.is_blank;
+            if i >= header || forced {
+                if let Some(part) = Engine::split_row(&mut t.rows[i], stub, forced) {
+                    t.rows.insert(i, part);
+                    self.row(&mut t, i, &mut borders, false);
+                    t.rows.remove(i);
+                    Engine::fit_merges(&mut t, i);
+                } else if forced {
+                    self.row(&mut t, i, &mut borders, i < header && repeat_header);
+                    i += 1;
+                    if i >= t.rows.len() {
+                        break;
+                    }
+                }
+            }
+            self.page_idx().body.cmds.append(&mut borders);
+            if self.page_list.len() >= MAX_PAGES {
+                return;
+            }
+            self.next_column();
+            if repeat_header && i >= header {
+                for k in 0..header {
+                    self.row(&mut t, k, &mut borders, true);
+                }
+                self.is_blank = true;
+            }
+        }
+        self.page_idx().body.cmds.append(&mut borders);
+        self.y_max = self.y_max.max(self.y);
+    }
+
+    fn row(&mut self, t: &mut crate::table::LaidTable, i: usize, borders: &mut Vec<Command>, repeat: bool) {
+        let mut d = DrawList::default();
+        let (mut b, mut notes) = (vec![], vec![]);
+        self.paint_row(t, i, &mut d, &mut b, &mut notes, 0., repeat);
+        if t.p != 0 {
+            let w = t.borders.last().copied().unwrap_or(0.);
+            d.tables.push(crate::PageTable { bbox: [t.x, 0., w, t.rows[i].height], borders: t.borders.clone(), p: t.p });
+        }
+        let (x, y) = (self.x_col(), self.y);
+        b.iter_mut().for_each(|o| crate::translate(o, x, y));
+        borders.append(&mut b);
+        self.page_idx().body.put(d, x, y);
+        if !notes.is_empty() {
+            let v = self.measure_notes(&notes);
+            self.set_notes(v);
+        }
+        self.y += t.rows[i].height;
+        self.is_blank = false;
+    }
+
+    /// Records a milestone if this is the first block of the page. `true` if it can already stop.
+    fn record(&mut self, block: usize) -> bool {
+        let Some(v) = &self.checkpoints else { return false };
+        let n = self.page_list.len();
+        if v.last().is_some_and(|h| h.page_list == n) || !self.remaining_notes.is_empty() || self.limit.is_some() || self.drop.is_some() {
+            return false;
+        }
+        let Some(p) = self.page_list.last().filter(|p| p.notes.is_empty() && p.exclusions.is_empty() && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty()) else { return false };
+        let h = Checkpoint { sec: self.sec, block, page_list: n, page_idx: p.clone(), y: self.y, y_max: self.y_max, ceiling: self.ceiling, floor: self.floor, col: self.col, is_blank: self.is_blank };
+        if let Some(((sec, touched), old)) = &self.query {
+            // The previous and the next block affect spacing and borders.
+            if self.sec > *sec || block > touched + 1 {
+                self.found = old.binary_search_by_key(&n, |v| v.page_list).ok().filter(|i| old[*i].same(&h));
+                if self.found.is_some() {
+                    return true;
+                }
+            }
+        }
+        self.checkpoints.as_mut().expect("hay hitos").push(h);
+        false
+    }
+    fn body(&mut self, b: &'a [Block]) {
+        self.body_from(b, 0, false);
+    }
+    fn body_from(&mut self, b: &'a [Block], from: usize, points: bool) {
+        let mut ant: Option<&Paragraph> = match from.checked_sub(1).map(|i| &b[i]) {
+            Some(Block::Paragraph(p)) => Some(p),
+            _ => None,
+        };
+        for (i, x) in b.iter().enumerate().skip(from) {
+            if self.page_list.len() >= self.until || points && self.record(i) {
+                return;
+            }
+            match x {
+                Block::Paragraph(p) => {
+                    self.paragraph(p, ant, &b[i + 1..]);
+                    ant = Some(p);
+                }
+                Block::Table(t) => {
+                    self.table(t);
+                    ant = None;
+                }
+            }
+        }
+    }
+
+    fn section(&mut self, i: usize) {
+        let s = &self.doc.sections[i];
+        let ant = self.page_list.last().map(|p| &self.doc.sections[p.sec]);
+        let continues = s.start == Start::Continuous && ant.is_some_and(|a| a.width == s.width && a.height == s.height);
+        self.sec = i;
+        if continues {
+            // Continues on the same page, below what came before.
+            self.y = self.y.max(self.y_max);
+            self.ceiling = self.y;
+            self.y_max = self.y;
+            self.col = 0;
+            if let Some(n) = s.page_num_start.filter(|_| self.is_blank) {
+                self.page_idx().num = n;
+            }
+        } else {
+            self.new_page();
+            let n = self.page_idx().num;
+            if s.page_num_start.is_none() && self.page_list.len() > 1 && (s.start == Start::ParaProps && n % 2 != 0 || s.start == Start::OddPage && n % 2 == 0) {
+                self.new_page();
+                self.page_idx().first_line = true;
+            }
+        }
+        let balance = s.columns > 1 && self.doc.sections.get(i + 1).is_some_and(|q| q.start == Start::Continuous);
+        if !balance {
+            self.body_from(&s.blocks, 0, true);
+            return;
+        }
+        // Balanced columns: look for the smallest height at which everything fits.
+        let snapshot = (self.page_list.len(), self.page_list.last().cloned(), self.y, self.ceiling, self.floor, self.is_blank);
+        let go_back = |m: &mut Self| {
+            m.page_list.truncate(snapshot.0);
+            if let (Some(u), Some(f)) = (m.page_list.last_mut(), &snapshot.1) {
+                *u = f.clone();
+            }
+            (m.y, m.ceiling, m.floor, m.is_blank, m.col, m.y_max) = (snapshot.2, snapshot.3, snapshot.4, snapshot.5, 0, snapshot.2);
+            m.limit = None;
+            m.remaining_notes.clear();
+        };
+        self.body(&s.blocks);
+        if self.page_list.len() > snapshot.0 {
+            return;
+        }
+        let (mut a, mut b) = (snapshot.2, self.background());
+        for _ in 0..9 {
+            go_back(self);
+            let m = (a + b) / 2.;
+            self.limit = Some(m);
+            self.body(&s.blocks);
+            if self.page_list.len() > snapshot.0 || self.y_max > m + 20. {
+                a = m;
+            } else {
+                b = m;
+            }
+        }
+        go_back(self);
+        self.limit = Some(b);
+        self.body(&s.blocks);
+        self.limit = None;
+    }
+
+    /// Lays out again only the pages affected by the change of one paragraph. If the rest cannot be
+    /// reused, returns `false` without touching anything.
+    pub fn relayout(mut self, sec: usize, block: usize, pages: &mut [Page], checkpoints: &mut Vec<Checkpoint>) -> bool {
+        // A new paragraph can change what the earlier headings decide.
+        let Some(k) = checkpoints.iter().rposition(|h| h.sec == sec && h.block + CHAIN_LEN <= block || h.sec == sec && h.block == 0) else { return false };
+        let h = checkpoints[k].clone();
+        let s = &self.doc.sections[sec];
+        let base = h.page_list - 1;
+        // The earlier ones are not used: they only count for numbering.
+        self.page_list = vec![PageState::default(); base];
+        self.page_list.push(h.page_idx);
+        self.sec = sec;
+        (self.y, self.y_max, self.ceiling, self.floor, self.col, self.is_blank) = (h.y, h.y_max, h.ceiling, h.floor, h.col, h.is_blank);
+        self.page_num = number(self.page_idx().num, &s.page_num_format);
+        // Header and footer heights, needed to place the notes.
+        self.story_height(false);
+        self.story_height(true);
+        self.in_body = true;
+        let old = std::mem::take(checkpoints);
+        self.checkpoints = Some(old[..k].to_vec());
+        self.query = Some(((sec, block), old));
+        self.body_from(&s.blocks, h.block, true);
+        for i in sec + 1..self.doc.sections.len() {
+            if self.found.is_some() {
+                break;
+            }
+            self.section(i);
+        }
+        let old = self.query.take().map(|b| b.1).unwrap_or_default();
+        // A milestone that has not changed is reached, or the end with the same pages.
+        let end = match self.found {
+            Some(j) => old[j].page_list - 1,
+            None => self.page_list.len(),
+        };
+        let whole = self.found.is_some() || end == pages.len() && self.remaining_notes.is_empty() && !self.doc.notes.iter().any(|n| n.final_);
+        if self.uses_total || !whole {
+            *checkpoints = old;
+            return false;
+        }
+        self.total = pages.len();
+        let new_items: Vec<PageState> = self.page_list.drain(base..end).collect();
+        for (i, p) in new_items.into_iter().enumerate() {
+            pages[base + i] = self.close(p, false);
+        }
+        *checkpoints = self.checkpoints.take().unwrap_or_default();
+        if let Some(j) = self.found {
+            checkpoints.extend(old.into_iter().skip(j));
+        }
+        true
+    }
+
+    /// Lays out only `n` pages from page `from`, starting at the closest earlier milestone.
+    /// They are an approximation (numbers and fields that count pages may be off), to show
+    /// the visible pages at once while the whole document is laid out elsewhere.
+    pub fn preview(mut self, from: usize, n: usize, checkpoints: &[Checkpoint]) -> Option<(usize, Vec<Page>)> {
+        let h = checkpoints.iter().rfind(|h| h.page_list <= from + 1)?.clone();
+        let sec = h.sec;
+        let s = self.doc.sections.get(sec)?;
+        let base = h.page_list - 1;
+        self.page_list = vec![PageState::default(); base];
+        self.page_list.push(h.page_idx);
+        self.sec = sec;
+        (self.y, self.y_max, self.ceiling, self.floor, self.col, self.is_blank) = (h.y, h.y_max, h.ceiling, h.floor, h.col, h.is_blank);
+        self.page_num = number(self.page_idx().num, &s.page_num_format);
+        self.story_height(false);
+        self.story_height(true);
+        self.in_body = true;
+        // One more page, so that the last one shown is complete.
+        self.until = (from + n + 1).min(MAX_PAGES);
+        self.body_from(&s.blocks, h.block.min(s.blocks.len()), false);
+        for i in sec + 1..self.doc.sections.len() {
+            if self.page_list.len() >= self.until {
+                break;
+            }
+            self.section(i);
+        }
+        self.total = self.total.max(self.page_list.len());
+        let end = self.page_list.len().min(from + n).max(from);
+        let v: Vec<PageState> = self.page_list.drain(from.min(self.page_list.len())..end.min(self.page_list.len())).collect();
+        Some((from, v.into_iter().map(|p| self.close(p, true)).collect()))
+    }
+
+    pub fn all(self, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, bool) {
+        let (p, u, _) = self.all_with(advance);
+        (p, u)
+    }
+    pub fn all_with(mut self, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, bool, Vec<Checkpoint>) {
+        if self.doc.sections.is_empty() {
+            return (vec![], false, vec![]);
+        }
+        self.in_body = true;
+        let mut warned = false;
+        for i in 0..self.doc.sections.len() {
+            self.section(i);
+            if !warned && self.page_list.len() > FIRST {
+                warned = true;
+                let v = self.page_list[..FIRST].to_vec();
+                let v = v.into_iter().map(|p| self.close(p, true)).collect();
+                advance(v);
+            }
+        }
+        let endnotes: Vec<&Note> = self.doc.notes.iter().filter(|n| n.final_).collect();
+        if !endnotes.is_empty() {
+            self.y += 8.;
+            let (x, y) = (self.x_col(), self.y);
+            self.page_idx().body.cmds.push(Command::Line { x0: x, y0: y, x1: x + 144., y1: y, thickness: 0.5, color: 0, dash: Dash::Solid });
+            self.y += 6.;
+            for n in endnotes {
+                self.body(&n.blocks);
+            }
+        }
+        while !self.remaining_notes.is_empty() && self.page_list.len() < MAX_PAGES {
+            self.new_page();
+        }
+        self.total = self.page_list.len();
+        let page_list = std::mem::take(&mut self.page_list);
+        let uses = self.uses_total;
+        let checkpoints = self.checkpoints.take().unwrap_or_default();
+        (page_list.into_iter().map(|p| self.close(p, false)).collect(), uses, checkpoints)
+    }
+
+    /// Joins the layers of a page and adds header, footer and notes.
+    fn close(&mut self, p: PageState, provisional: bool) -> Page {
+        self.in_body = false;
+        let s = &self.doc.sections[p.sec];
+        self.page_num = number(p.num, &s.page_num_format);
+        let w = s.width - s.margin[1] - s.margin[3];
+        let mut d = DrawList::default();
+        if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
+            d.cmds.push(Command::Rect { x: 0., y: 0., w: s.width, h: s.height, color });
+        }
+        // Like Word and LibreOffice, the border goes round the header and the footer too.
+        let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
+        page_borders(&mut d.cmds, s, areas);
+        if s.column_line && s.columns > 1 {
+            column_lines(&mut d.cmds, s, &p.body.texts);
+        }
+        let (mut overlay, mut texts) = (DrawList::default(), DrawList::default());
+        for footer in [false, true] {
+            let Some(z) = self.area(footer, &p) else { continue };
+            if provisional && z.is_empty() {
+                continue;
+            }
+            let (layer, height) = self.painted_area(&z, s, footer, w, &mut d);
+            let y = if footer { s.height - s.footer_dist - height } else { s.header_dist };
+            texts.put(layer, s.margin[3], y);
+        }
+        d.put(texts, 0., 0.);
+        d.put(p.behind, 0., 0.);
+        // Vertical margin of the section: only for single pages, such as covers.
+        let mut down = 0.;
+        if s.vertical != Vertical::Top && p.notes.is_empty() && p.in_front.cmds.is_empty() {
+            let end = p.body.texts.iter().map(|t| t.y + t.h).fold(0f32, f32::max);
+            let free = (s.height - s.margin[2] - end).max(0.);
+            down = if s.vertical == Vertical::Center { free / 2. } else { free };
+        }
+        let mut numbers = DrawList::default();
+        self.line_number_marks(p.sec, p.first_number, &p.lines, &mut numbers.cmds);
+        d.put(numbers, 0., down);
+        d.put(p.body, 0., down);
+        if !p.notes.is_empty() {
+            let hp = self.area(true, &PageState { sec: p.sec, num: p.num, first_line: p.first_line, ..Default::default() })
+                .map_or(0., |z| self.heights.get(&(Arc::as_ptr(&z) as usize, p.sec, true)).copied().unwrap_or(0.));
+            let floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
+            let x = s.margin[3];
+            let mut y = floor - p.notes_height;
+            d.cmds.push(Command::Line { x0: x, y0: y - 5., x1: x + 144f32.min(w), y1: y - 5., thickness: 0.5, color: 0, dash: Dash::Solid });
+            for n in p.notes {
+                overlay.put(n.d, x, y);
+                y += n.height;
+            }
+            d.put(overlay, 0., 0.);
+        }
+        d.put(p.in_front, 0., 0.);
+        d.cmds.shrink_to_fit();
+        d.texts.shrink_to_fit();
+        // One balloon per comment, in the order they appear.
+        let mut seen = std::collections::HashSet::new();
+        d.balloons.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
+        d.balloons.retain(|g| seen.insert(g.comment));
+        Page { width: s.width, height: s.height, commands: d.cmds, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables }
+    }
+
+    /// Header or footer. Its floating objects are placed relative to the page, in `background`.
+    fn painted_area(&mut self, z: &[Block], s: &Section, footer: bool, w: f32, background: &mut DrawList) -> (DrawList, f32) {
+        let mut clean = z.to_vec();
+        let mut floating: Vec<(usize, Arc<Object>)> = vec![];
+        for (i, b) in clean.iter_mut().enumerate() {
+            let Block::Paragraph(p) = b else { continue };
+            p.chunks.retain(|t| match &t.content {
+                RunContent::Object(o) if o.anchor.is_some() => {
+                    floating.push((i, o.clone()));
+                    false
+                }
+                _ => true,
+            });
+        }
+        let mut d = DrawList::default();
+        let mut y = 0.;
+        let mut starts = vec![];
+        for (i, _) in clean.iter().enumerate() {
+            starts.push(y);
+            y += self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>();
+        }
+        let mut yy = 0.;
+        for p in self.stack_up(&clean, w) {
+            d.put(p.d, 0., yy);
+            yy += p.height;
+        }
+        let base = if footer { s.height - s.footer_dist - yy } else { s.header_dist };
+        for (i, o) in floating {
+            let Some(a) = &o.anchor else { continue };
+            let m = Frame {
+                page: [0., 0., s.width, s.height],
+                margin: [s.margin[3], s.margin[0], w, s.height - s.margin[0] - s.margin[2]],
+                column: (s.margin[3], w),
+                paragraph: base + starts[i],
+            };
+            let (x, y) = locate(&o, a, &m);
+            let q = self.object(&o.drawing, o.width, o.height);
+            background.put(q, x, y);
+        }
+        (d, yy)
+    }
+}
+
+/// Page borders, measured from the edge of the paper or from the text.
+fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) {
+    if s.borders.iter().all(Option::is_none) {
+        return;
+    }
+    let e = |i: usize| s.borders[i].map_or(0., |b| b.space + b.thickness / 2.);
+    let (x0, y0, x1, y1) = if s.text_borders {
+        let top = if header { s.margin[0].min(s.header_dist) } else { s.margin[0] };
+        let bottom = if footer { s.margin[2].min(s.footer_dist) } else { s.margin[2] };
+        (s.margin[3] - e(3), top - e(0), s.width - s.margin[1] + e(1), s.height - bottom + e(2))
+    } else {
+        (e(3), e(0), s.width - e(1), s.height - e(2))
+    };
+    // Never off the paper.
+    let (x0, y0, x1, y1) = (x0.max(0.), y0.max(0.), x1.min(s.width), y1.min(s.height));
+    side(o, &s.borders[0], x0, y0, x1, y0);
+    side(o, &s.borders[2], x0, y1, x1, y1);
+    side(o, &s.borders[3], x0, y0, x0, y1);
+    side(o, &s.borders[1], x1, y0, x1, y1);
+}
+
+/// The line between columns, as tall as the text of the columns after the first one.
+fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
+    let bbox = |k: usize| document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], k);
+    // Halfway between the end of a column and the start of the next.
+    let between = |k: usize| s.margin[3] + (bbox(k - 1).0 + bbox(k - 1).1 + bbox(k).0) / 2.;
+    let second = between(1);
+    let (mut y0, mut y1) = (f32::MAX, f32::MIN);
+    for t in texts.iter().filter(|t| t.x >= second) {
+        y0 = y0.min(t.y);
+        y1 = y1.max(t.y + t.h);
+    }
+    if y1 <= y0 {
+        return;
+    }
+    for k in 1..s.columns {
+        let x = between(k);
+        o.push(Command::Line { x0: x, y0, x1: x, y1, thickness: 0.5, color: 0, dash: Dash::Solid });
+    }
+}
+
+/// Text stretched across its box and turned about the centre (watermarks, WordArt).
+fn label(o: &mut Vec<Command>, f: &mut render::Fonts, t: &Label, w: f32, h: f32) {
+    if t.text.trim().is_empty() || w <= 0. || h <= 0. {
+        return;
+    }
+    let face = f.find(&t.font, false, false);
+    let shape = f.shape_text(&face, &t.text);
+    if shape.width <= 0. {
+        return;
+    }
+    let size = (w / shape.width).min(h).clamp(1., 1000.);
+    // No transparency in text orders: the colour is mixed with the white paper.
+    let a = t.opacity.clamp(0., 1.);
+    let blend = |k: u32| ((((t.color >> k) & 0xFF) as f32) * a + 255. * (1. - a)).round() as u32;
+    let color = (blend(16) << 16) | (blend(8) << 8) | blend(0);
+    let (cx, cy) = (w / 2., h / 2.);
+    let (dx, dy) = (-shape.width * size / 2., size * 0.35);
+    let (sn, cs) = t.rotation.to_radians().sin_cos();
+    let (x, y) = (cx + dx * cs + dy * sn, cy - dx * sn + dy * cs);
+    o.push(Command::Text { x, y, size, color, shape, rotation: t.rotation });
+}
+
+trait Pipe: Sized {
+    fn pipe<R>(self, f: impl FnOnce(Self) -> R) -> R {
+        f(self)
+    }
+}
+impl<T> Pipe for Vec<T> {}
+
+fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> (f32, f32) {
+    let same = |q: &Paragraph| p.prop.contextual && q.prop.style == p.prop.style;
+    let before = if ant.is_some_and(same) { 0. } else { p.prop.before };
+    let after = match next {
+        Some(Block::Paragraph(q)) if same(q) => 0.,
+        _ => p.prop.after,
+    };
+    (before, after)
+}
+
+/// Consecutive paragraphs with the same borders form a single box.
+fn visible_borders(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> (bool, bool) {
+    let same = |q: &Paragraph| q.prop.borders == p.prop.borders && q.prop.left == p.prop.left;
+    (!ant.is_some_and(same), !matches!(next, Some(Block::Paragraph(q)) if same(q)))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn decorations(p: &Paragraph, o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, top: bool, bottom: bool) {
+    let pr = &p.prop;
+    if pr.background.is_none() && pr.borders.iter().all(Option::is_none) {
+        return;
+    }
+    let e = |i: usize| pr.borders[i].map_or(0., |b| b.space);
+    let (x0, x1) = (x + pr.left + pr.first_line.min(0.) - e(3), x + w - pr.right + e(1));
+    let (y0, y1) = (y - if top { e(0) } else { 0. }, y + h + if bottom { e(2) } else { 0. });
+    if let Some(color) = pr.background {
+        o.push(Command::Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, color });
+    }
+    if top {
+        side(o, &pr.borders[0], x0, y0, x1, y0);
+    }
+    if bottom {
+        side(o, &pr.borders[2], x0, y1, x1, y1);
+    }
+    side(o, &pr.borders[1], x1, y0, x1, y1);
+    side(o, &pr.borders[3], x0, y0, x0, y1);
+}

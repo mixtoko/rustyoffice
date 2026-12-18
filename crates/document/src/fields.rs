@@ -1,0 +1,232 @@
+//! Fields whose value is worked out when the document is shown or printed, not taken from what
+//! was saved: date, time, author, title, subject and file name.
+use std::sync::Arc;
+
+/// A field that is updated by itself.
+#[derive(Clone, Debug, PartialEq)]
+pub enum LiveField {
+    /// `DATE` or `TIME`, with its `\@` picture if it had one.
+    Date { picture: Option<String>, time: bool },
+    Author,
+    Title,
+    Subject,
+    /// `FILENAME`; with `\p`, the whole path.
+    FileName { path: bool },
+}
+
+/// What a live field shows, with the text the file had saved for it (shown when the value is
+/// unknown, such as the name of a document that has not been saved yet).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Field {
+    pub kind: LiveField,
+    pub cached: String,
+    /// `\* Upper`, `\* Lower`, `\* FirstCap`, `\* Caps`.
+    pub case: Option<char>,
+}
+
+/// Document data the fields show.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct FieldData {
+    pub title: String,
+    pub subject: String,
+    pub author: String,
+    /// Full path of the file, once it is known.
+    pub path: Option<Arc<str>>,
+}
+
+/// The live field of an instruction (`DATE \@ "dd/MM/yyyy"`), if it is one.
+pub fn parse(instr: &str) -> Option<LiveField> {
+    let t = instr.trim();
+    let name = t.split_whitespace().next()?.to_ascii_uppercase();
+    let picture = || {
+        let i = t.find("\\@")?;
+        let r = t[i + 2..].trim_start();
+        let p = if let Some(q) = r.strip_prefix('"') { q.split('"').next()? } else { r.split_whitespace().next()? };
+        Some(p.chars().take(100).collect::<String>())
+    };
+    Some(match name.as_str() {
+        "DATE" => LiveField::Date { picture: picture(), time: false },
+        "TIME" => LiveField::Date { picture: picture(), time: true },
+        "AUTHOR" => LiveField::Author,
+        "TITLE" => LiveField::Title,
+        "SUBJECT" => LiveField::Subject,
+        "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
+        _ => return None,
+    })
+}
+
+/// The `\*` case switch of an instruction.
+pub fn case_of(instr: &str) -> Option<char> {
+    let mut it = instr.split_whitespace();
+    while let Some(s) = it.next() {
+        if s == "\\*" {
+            match it.next()?.to_ascii_lowercase().as_str() {
+                "upper" => return Some('U'),
+                "lower" => return Some('L'),
+                "firstcap" => return Some('F'),
+                "caps" => return Some('C'),
+                _ => {}
+            }
+        }
+    }
+    None
+}
+
+impl Field {
+    /// What it shows now, in a language (`es-ES`) for the names of months and days.
+    pub fn value(&self, d: &FieldData, language: &str) -> String {
+        let or_cached = |s: &str| if s.trim().is_empty() { self.cached.clone() } else { s.to_string() };
+        let s = match &self.kind {
+            LiveField::Date { picture, time } => {
+                let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_secs()) as i64;
+                let p = picture.clone().unwrap_or_else(|| default_picture(language, *time).to_string());
+                format_date(secs + ooxml::local_utc_offset(secs), &p, language)
+            }
+            LiveField::Author => or_cached(&d.author),
+            LiveField::Title => or_cached(&d.title),
+            LiveField::Subject => or_cached(&d.subject),
+            LiveField::FileName { path } => match &d.path {
+                Some(p) if *path => p.to_string(),
+                Some(p) => p.rsplit(['/', '\\']).next().unwrap_or(p).to_string(),
+                None => self.cached.clone(),
+            },
+        };
+        match self.case {
+            Some('U') => s.to_uppercase(),
+            Some('L') => s.to_lowercase(),
+            Some('F') => {
+                let mut c = s.chars();
+                c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+            }
+            Some('C') => s.split(' ').map(|w| {
+                let mut c = w.chars();
+                c.next().map(|f| f.to_uppercase().chain(c).collect::<String>()).unwrap_or_default()
+            }).collect::<Vec<_>>().join(" "),
+            _ => s,
+        }
+    }
+}
+
+fn english(language: &str) -> bool {
+    !language.to_ascii_lowercase().starts_with("es")
+}
+fn default_picture(language: &str, time: bool) -> &'static str {
+    match (language.to_ascii_lowercase().replace('_', "-").as_str(), time) {
+        ("en-us", false) => "M/d/yyyy",
+        ("en-us", true) => "h:mm am/pm",
+        (_, false) => "dd/MM/yyyy",
+        (_, true) => "H:mm",
+    }
+}
+const MONTHS_ES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const MONTHS_EN: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DAYS_ES: [&str; 7] = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
+const DAYS_EN: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/// Local seconds since 1970 as Word's date picture says: `d dd ddd dddd M MM MMM MMMM yy yyyy
+/// h hh H HH m mm s ss am/pm AM/PM` and literal text between quotes.
+pub fn format_date(local: i64, picture: &str, language: &str) -> String {
+    let (days, r) = (local.div_euclid(86_400), local.rem_euclid(86_400));
+    let (year, month, day) = civil(days);
+    let weekday = (days + 3).rem_euclid(7) as usize; // 1970-01-01 was a Thursday.
+    let (hour, minute, second) = (r / 3600, r % 3600 / 60, r % 60);
+    let en = english(language);
+    let month_name = if en { MONTHS_EN } else { MONTHS_ES }[(month - 1) as usize];
+    let day_name = if en { DAYS_EN } else { DAYS_ES }[weekday];
+    let ampm = picture.to_ascii_lowercase().contains("am/pm");
+    let mut out = String::new();
+    let c: Vec<char> = picture.chars().collect();
+    let mut i = 0;
+    while i < c.len() {
+        let ch = c[i];
+        let mut n = 1;
+        while i + n < c.len() && c[i + n] == ch {
+            n += 1;
+        }
+        match ch {
+            '\'' => {
+                let end = c[i + 1..].iter().position(|x| *x == '\'').map_or(c.len(), |p| i + 1 + p);
+                out.extend(&c[i + 1..end]);
+                i = end + 1;
+                continue;
+            }
+            'd' | 'D' => out.push_str(&match n {
+                1 => day.to_string(),
+                2 => format!("{day:02}"),
+                3 => day_name.chars().take(3).collect(),
+                _ => day_name.to_string(),
+            }),
+            'M' => out.push_str(&match n {
+                1 => month.to_string(),
+                2 => format!("{month:02}"),
+                3 => month_name.chars().take(3).collect(),
+                _ => month_name.to_string(),
+            }),
+            'y' | 'Y' => out.push_str(&if n <= 2 { format!("{:02}", year.rem_euclid(100)) } else { format!("{year:04}") }),
+            'h' | 'H' => {
+                let h = if ch == 'h' || ampm { (hour + 11) % 12 + 1 } else { hour };
+                out.push_str(&if n == 1 { h.to_string() } else { format!("{h:02}") });
+            }
+            'm' => out.push_str(&if n == 1 { minute.to_string() } else { format!("{minute:02}") }),
+            's' | 'S' => out.push_str(&if n == 1 { second.to_string() } else { format!("{second:02}") }),
+            'a' | 'A' if c[i..].iter().take(5).collect::<String>().eq_ignore_ascii_case("am/pm") => {
+                let pm = hour >= 12;
+                let s = if pm { "PM" } else { "AM" };
+                out.push_str(&if ch == 'a' { s.to_lowercase() } else { s.to_string() });
+                i += 5;
+                continue;
+            }
+            _ => out.extend(std::iter::repeat_n(ch, n)),
+        }
+        i += n;
+    }
+    out
+}
+
+/// Days since 1970 to year, month and day (Howard Hinnant's algorithm).
+fn civil(d: i64) -> (i64, i64, i64) {
+    let z = d + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + (month <= 2) as i64, month, day)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn instructions() {
+        assert_eq!(parse(" DATE \\@ \"dd/MM/yyyy\" \\* MERGEFORMAT"), Some(LiveField::Date { picture: Some("dd/MM/yyyy".into()), time: false }));
+        assert_eq!(parse("TIME"), Some(LiveField::Date { picture: None, time: true }));
+        assert_eq!(parse("FILENAME \\p"), Some(LiveField::FileName { path: true }));
+        assert_eq!(parse("filename"), Some(LiveField::FileName { path: false }));
+        assert_eq!(parse("PAGE"), None);
+        assert_eq!(parse("SAVEDATE"), None);
+        assert_eq!(case_of("TITLE \\* Upper \\* MERGEFORMAT"), Some('U'));
+    }
+    #[test]
+    fn dates() {
+        // 18-12-2026 (a Friday) at 14:05:09.
+        let t = 20_805 * 86_400 + 14 * 3600 + 5 * 60 + 9;
+        assert_eq!(format_date(t, "dd/MM/yyyy", "es-ES"), "18/12/2026");
+        assert_eq!(format_date(t, "dddd, d 'de' MMMM 'de' yyyy", "es-ES"), "viernes, 18 de diciembre de 2026");
+        assert_eq!(format_date(t, "MMM d, yy", "en-US"), "Dec 18, 26");
+        assert_eq!(format_date(t, "HH:mm:ss", "es"), "14:05:09");
+        assert_eq!(format_date(t, "h:mm AM/PM", "en-US"), "2:05 PM");
+    }
+    #[test]
+    fn values() {
+        let d = FieldData { title: "Informe".into(), path: Some("/home/a/carta.docx".into()), ..Default::default() };
+        let f = |kind, case| Field { kind, cached: "viejo".into(), case };
+        assert_eq!(f(LiveField::Title, Some('U')).value(&d, "es"), "INFORME");
+        assert_eq!(f(LiveField::Author, None).value(&d, "es"), "viejo");
+        assert_eq!(f(LiveField::FileName { path: false }, None).value(&d, "es"), "carta.docx");
+        assert_eq!(f(LiveField::FileName { path: true }, None).value(&d, "es"), "/home/a/carta.docx");
+        assert_eq!(f(LiveField::FileName { path: true }, None).value(&FieldData::default(), "es"), "viejo");
+    }
+}

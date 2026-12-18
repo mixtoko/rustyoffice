@@ -1,0 +1,256 @@
+use super::*;
+use document::*;
+
+fn para(t: &str) -> Paragraph {
+    let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
+    let mut p = Paragraph { end: prop.clone(), ..Default::default() };
+    if !t.is_empty() {
+        p.chunks.push(Run { prop, content: RunContent::Text(t.into()) });
+    }
+    p
+}
+fn push_run(p: &mut Paragraph, c: RunContent) {
+    let prop = p.end.clone();
+    p.chunks.push(Run { prop, content: c });
+}
+fn doc(b: Vec<Block>) -> Document {
+    Document {
+        sections: vec![Section { width: 300., height: 200., margin: [20.; 4], blocks: b, ..Default::default() }],
+        default_tab: 36.,
+        ..Default::default()
+    }
+}
+fn build(d: &Document) -> Vec<Page> {
+    layout(d, &mut Fonts::default())
+}
+fn together(p: &[Page]) -> String {
+    p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<Vec<_>>().join(" ")
+}
+fn cell(b: Vec<Block>) -> Cell {
+    Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None }
+}
+fn table(rows: Vec<Row>) -> Table {
+    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }
+}
+
+#[test]
+fn all_text_appears() {
+    let t: String = (0..800).map(|i| format!("palabra{i} ")).collect();
+    let p = build(&doc(vec![Block::Paragraph(para(&t)), Block::Paragraph(para("fin"))]));
+    assert!(p.len() > 3);
+    assert_eq!(together(&p), format!("{t}fin"));
+    for g in &p {
+        assert!(g.texts.iter().all(|t| t.y + t.h <= 180.5 && t.y >= 19.9 && t.x >= 19.9));
+    }
+}
+#[test]
+fn long_word_is_split() {
+    let t = "x".repeat(3000);
+    let p = build(&doc(vec![Block::Paragraph(para(&t))]));
+    assert_eq!(p.iter().map(|p| p.text()).collect::<String>().trim(), t);
+    assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.x + t.w <= 281.));
+}
+#[test]
+fn justified_reaches_margin() {
+    let mut q = para(&"una frase cualquiera ".repeat(20));
+    q.prop.align = Align::Justified;
+    let p = build(&doc(vec![Block::Paragraph(q)]));
+    let y0 = p[0].texts[0].y;
+    let end = p[0].texts.iter().filter(|t| t.y == y0 && &*t.shape.text != " ").map(|t| t.x + t.w).fold(0., f32::max);
+    assert!((end - 280.).abs() < 0.1, "{end}");
+}
+#[test]
+fn page_break_and_number() {
+    let mut a = para("uno");
+    push_run(&mut a, RunContent::PageBreak);
+    let mut d = doc(vec![Block::Paragraph(a), Block::Paragraph(para("dos"))]);
+    let mut footer = para("Página ");
+    push_run(&mut footer, RunContent::PageNum);
+    push_run(&mut footer, RunContent::Text(" de ".into()));
+    push_run(&mut footer, RunContent::PageCount);
+    d.sections[0].footers[0] = Some(Arc::new(vec![Block::Paragraph(footer)]));
+    let p = build(&d);
+    assert_eq!(p.len(), 2);
+    assert!(p[0].text().contains("Página 1 de 2") && p[1].text().contains("Página 2 de 2"));
+    assert!(p[1].text().contains("dos"));
+}
+#[test]
+fn total_in_body() {
+    let mut a = para("total ");
+    push_run(&mut a, RunContent::PageCount);
+    push_run(&mut a, RunContent::PageBreak);
+    push_run(&mut a, RunContent::Text("b".into()));
+    assert!(build(&doc(vec![Block::Paragraph(a)]))[0].text().contains("total 2"));
+}
+#[test]
+fn row_taller_than_page() {
+    let t: String = (0..400).map(|i| format!("w{i} ")).collect();
+    let header = Row { cells: vec![cell(vec![Block::Paragraph(para("CAB"))]), cell(vec![])], header: true, ..Default::default() };
+    let f = |cant_split| Row {
+        cells: vec![cell(vec![Block::Paragraph(para(&t))]), cell(vec![Block::Paragraph(para("corta"))])],
+        cant_split,
+        ..Default::default()
+    };
+    for np in [false, true] {
+        let p = build(&doc(vec![Block::Paragraph(para("antes")), Block::Table(table(vec![header.clone(), f(np)])), Block::Paragraph(para("despues"))]));
+        assert!(p.len() > 2 && p.len() < 60, "{}", p.len());
+        let s = together(&p);
+        assert!((0..400).all(|i| s.contains(&format!("w{i} "))) && s.ends_with("despues"));
+        assert!(s.matches("CAB").count() >= p.len() - 1);
+    }
+}
+#[test]
+fn huge_and_floating_object() {
+    let o = |anchor| {
+        RunContent::Object(Arc::new(Object { width: 100., height: 900., anchor, drawing: Drawing::Stub("x".into()) }))
+    };
+    let mut a = para("");
+    push_run(&mut a, o(None));
+    assert!(build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("b"))])).len() == 2);
+    for fitting in [Wrap::Square, Wrap::TopAndBottom, Wrap::Nothing] {
+        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, behind: false, distance: [0.; 4] };
+        let mut a = para(&"texto alrededor ".repeat(30));
+        push_run(&mut a, o(Some(an)));
+        let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("fin"))]));
+        assert!(p.len() < 10 && together(&p).ends_with("fin"));
+        if fitting == Wrap::Square {
+            assert!(p[0].texts.iter().all(|t| t.x + t.w <= 181.), "el texto se aparta");
+        }
+    }
+}
+#[test]
+fn vertical_merge_across_pages() {
+    for (rows, de) in [(6, 0), (40, 0), (3, 1)] {
+        let mut v = vec![];
+        for i in 0..rows {
+            let mut a = cell(if i == de { (0..90).map(|k| Block::Paragraph(para(&format!("u{k}")))).collect() } else { vec![Block::Paragraph(para(""))] });
+            a.union = if i < de { UnionV::No } else if i == de { UnionV::Start } else { UnionV::Continue };
+            v.push(Row { cells: vec![a, cell(vec![Block::Paragraph(para(&format!("f{i}")))])], ..Default::default() });
+        }
+        let p = build(&doc(vec![Block::Table(table(v)), Block::Paragraph(para("fin"))]));
+        let s = together(&p);
+        assert!((0..90).all(|k| s.contains(&format!("u{k}"))) && (0..rows).all(|k| s.contains(&format!("f{k}"))), "{s}");
+        for g in &p {
+            assert!(g.texts.iter().all(|t| t.y + t.h <= g.height), "nada fuera de la hoja");
+        }
+    }
+}
+#[test]
+fn floating_does_not_cover_footer() {
+    let bbox = |fitting| {
+        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, behind: false, distance: [0.; 4] };
+        let mut a = para("a");
+        push_run(&mut a, RunContent::Object(Arc::new(Object { width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
+        let d = doc(vec![Block::Paragraph(a)]);
+        let s = &d.sections[0];
+        let floor = s.height - s.margin[2];
+        let p = build(&d);
+        let y = p[0].commands.iter().filter_map(|o| match o {
+            Command::Rect { y, h, .. } => Some(y + h),
+            _ => None,
+        });
+        (y.fold(0f32, f32::max), floor)
+    };
+    let (y, floor) = bbox(Wrap::TopAndBottom);
+    assert!(y > 0. && y <= floor + 0.5, "{y} {floor}");
+    let (y, floor) = bbox(Wrap::Nothing);
+    assert!(y > floor, "sin ajuste se respeta la posición: {y} {floor}");
+}
+#[test]
+fn footnotes() {
+    let mut a = para("texto");
+    push_run(&mut a, RunContent::Note(0));
+    let mut d = doc(vec![Block::Paragraph(a)]);
+    d.notes.push(Note { mark: "1".into(), blocks: vec![Block::Paragraph(para("la nota"))], final_: false, id: "1".into() });
+    let p = build(&d);
+    let t = p[0].texts.iter().find(|t| &*t.shape.text == "nota").unwrap();
+    assert!((t.y + t.h - 180.).abs() < 0.5);
+    d.notes[0].blocks = (0..60).map(|i| Block::Paragraph(para(&format!("n{i}")))).collect();
+    let s = together(&build(&d));
+    assert!((0..60).all(|i| s.contains(&format!("n{i}"))));
+}
+#[test]
+fn balanced_columns() {
+    let mut d = doc((0..10).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect());
+    d.sections[0].columns = 2;
+    d.sections[0].column_gap = 20.;
+    let mut s = d.sections[0].clone();
+    (s.columns, s.start, s.blocks) = (1, Start::Continuous, vec![Block::Paragraph(para("final"))]);
+    d.sections.push(s);
+    let p = build(&d);
+    assert_eq!(p.len(), 1);
+    let de = |x: &str| p[0].texts.iter().find(|t| &*t.shape.text == x).unwrap();
+    assert!(de("l4").x < 100. && de("l5").x > 100. && de("final").y > de("l4").y);
+}
+#[test]
+fn tab_stops() {
+    let mut a = para("a");
+    push_run(&mut a, RunContent::Tab);
+    push_run(&mut a, RunContent::Text("99".into()));
+    a.prop.tabs.push(TabStop { pos: 260., kind: Align::Right, decimal: false, leader: Some('.') });
+    let p = build(&doc(vec![Block::Paragraph(a)]));
+    let t = p[0].texts.last().unwrap();
+    assert!((t.x + t.w - 280.).abs() < 0.1);
+    assert!(p[0].commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if shape.text.starts_with("..."))));
+}
+#[test]
+fn impossible_pages() {
+    let mut d = doc(vec![Block::Paragraph(para("hola que tal")), Block::Table(table(vec![Row { cells: (0..60).map(|_| cell(vec![Block::Paragraph(para("abc"))])).collect(), ..Default::default() }]))]);
+    d.sections[0].width = 36.;
+    d.sections[0].height = 36.;
+    d.sections[0].margin = [3.; 4];
+    d.sections[0].headers[0] = Some(Arc::new((0..50).map(|_| Block::Paragraph(para("cab"))).collect()));
+    assert!(build(&d).len() < 200);
+}
+#[test]
+fn relayout_matches_full_layout() {
+    let mut v: Vec<Block> = (0..120)
+        .map(|i| {
+            let mut p = para(&format!("{i} {}", "palabra ".repeat(i % 40)));
+            p.prop.keep_next = i % 7 == 0;
+            Block::Paragraph(p)
+        })
+        .collect();
+    v.insert(50, Block::Table(table((0..9).map(|_| Row { cells: vec![cell(vec![Block::Paragraph(para("x"))])], ..Default::default() }).collect())));
+    let mut d = doc(v);
+    let mut f = Fonts::default();
+    let (mut p, mut h) = layout_editable(&d, &mut f);
+    assert!(p.len() > 4);
+    let mut fast = 0;
+    for b in [0, 3, 30, 49, 51, 70, 119, 120] {
+        for n in [1, 9, 60, 2] {
+            d.sections[0].blocks[b] = Block::Paragraph(para(&"cambio ".repeat(n)));
+            let ok = relayout(&d, &mut f, 0, b, &mut p, &mut h);
+            let (q, g) = layout_editable(&d, &mut f);
+            if ok {
+                fast += 1;
+                assert_eq!(format!("{p:?}"), format!("{q:?}"), "bloque {b}, {n}");
+            } else {
+                (p, h) = (q, g);
+            }
+        }
+    }
+    assert!(fast > 10, "{fast}");
+}
+#[test]
+fn relayout_split_matches_full_layout() {
+    let v: Vec<Block> = (0..120).map(|i| Block::Paragraph(para(&format!("{i} {}", "palabra ".repeat(i % 40))))).collect();
+    let mut d = doc(v);
+    let mut f = Fonts::default();
+    let (mut p, mut h) = layout_editable(&d, &mut f);
+    let mut fast = 0;
+    for b in [0, 3, 30, 49, 70, 118, 121] {
+        // Enter in the middle of block `b`: two halves where there was one.
+        d.sections[0].blocks[b] = Block::Paragraph(para("primera mitad"));
+        d.sections[0].blocks.insert(b + 1, Block::Paragraph(para(&"segunda ".repeat(b % 30 + 1))));
+        let ok = crate::relayout_split(&d, &mut f, 0, b, &mut p, &mut h);
+        let (q, g) = layout_editable(&d, &mut f);
+        if ok {
+            fast += 1;
+            assert_eq!(format!("{p:?}"), format!("{q:?}"), "bloque {b}");
+        } else {
+            (p, h) = (q, g);
+        }
+    }
+    assert!(fast > 3, "{fast}");
+}

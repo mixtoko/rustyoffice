@@ -1,237 +1,341 @@
-//! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
+//! RustyOffice: a fast document suite. A single program for RustyWriter, RustyCalc, RustyImpress and the launcher.
 // On Windows it is a window program: no console opens with it.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 #[macro_use]
-mod idioma;
-mod activar;
-mod ajustes;
-mod apoyo;
+mod lang;
+mod activation;
+mod settings;
+mod support;
 #[cfg(all(unix, not(target_os = "macos")))]
-mod arrastre;
+mod dnd;
 #[cfg(all(unix, not(target_os = "macos")))]
-mod portapapeles;
-mod campo;
-mod componente;
-mod formatos;
-mod instancia;
-mod interfaz;
-mod lanzador;
+mod clipboard;
+mod text_field;
+mod component;
+mod encrypted;
+mod formats;
+mod instance;
+mod ui;
+mod launcher;
 mod libreoffice;
-mod paquete;
-mod plantillas;
-mod plataforma;
-mod recientes;
-mod recuperacion;
+mod package;
+mod templates;
+mod platform;
+mod recent;
+mod recovery;
 mod regional;
-mod reparto;
+mod dispatch;
 #[cfg(test)]
-mod simbolos_interfaz;
-mod texto;
-mod ventana;
-mod vista_hoja;
-mod vista_word;
+mod ui_symbols;
+mod text;
+mod window;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod x11_clipboard;
+mod sheet_view;
+mod word_view;
 
-use componente::Componente;
-use interfaz::{App, Emisor, Evento};
+use component::Component;
+use ui::{App, EventSender, Event};
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 
-/// x, y, ancho y alto en píxeles lógicos.
-pub type Caja = [f32; 4];
-pub fn dentro(c: Caja, x: f32, y: f32) -> bool {
+/// Prints to stdout, ignoring a closed pipe (`rustyoffice --help | head -2` must not panic).
+macro_rules! say {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = writeln!(std::io::stdout().lock(), $($t)*);
+    }};
+}
+/// Like `say!` without the newline.
+macro_rules! say_raw {
+    ($($t:tt)*) => {{
+        use std::io::Write as _;
+        let _ = write!(std::io::stdout().lock(), $($t)*);
+    }};
+}
+
+/// x, y, width and height in logical pixels.
+pub type Rect = [f32; 4];
+pub fn inside(c: Rect, x: f32, y: f32) -> bool {
     x >= c[0] && x < c[0] + c[2] && y >= c[1] && y < c[1] + c[3]
 }
 
-pub struct Tema {
-    pub fondo: u32,
-    pub barra: u32,
-    pub campo: u32,
-    pub encima: u32,
-    pub linea: u32,
-    pub texto: u32,
-    pub tenue: u32,
-    pub acento: u32,
-    pub mesa: u32,
-    pub borde_hoja: u32,
-    pub cabecera_activa: u32,
-    pub tirador: u32,
-    pub aviso: u32,
+pub struct Theme {
+    pub background: u32,
+    pub bar: u32,
+    pub field: u32,
+    pub over: u32,
+    pub line: u32,
+    pub text: u32,
+    pub muted: u32,
+    pub accent: u32,
+    pub workspace: u32,
+    pub sheet_border: u32,
+    pub active_header: u32,
+    pub handle: u32,
+    pub warning: u32,
 }
-pub const CLARO: Tema = Tema {
-    fondo: 0xDFE3E8,
-    barra: 0xF5F6F8,
-    campo: 0xFFFFFF,
-    encima: 0xE3E7EC,
-    linea: 0xCBD0D7,
-    texto: 0x1F2328,
-    tenue: 0x626B76,
-    acento: 0x1A6FD4,
-    mesa: 0xE6E8EB,
-    borde_hoja: 0xC3C8CE,
-    cabecera_activa: 0xD3E3F8,
-    tirador: 0xB4BBC4,
-    aviso: 0xFCE8B2,
+pub const LIGHT: Theme = Theme {
+    background: 0xDFE3E8,
+    bar: 0xF5F6F8,
+    field: 0xFFFFFF,
+    over: 0xE3E7EC,
+    line: 0xCBD0D7,
+    text: 0x1F2328,
+    muted: 0x626B76,
+    accent: 0x1A6FD4,
+    workspace: 0xE6E8EB,
+    sheet_border: 0xC3C8CE,
+    active_header: 0xD3E3F8,
+    handle: 0xB4BBC4,
+    warning: 0xFCE8B2,
 };
-pub const OSCURO: Tema = Tema {
-    fondo: 0x15181C,
-    barra: 0x22262B,
-    campo: 0x1A1D21,
-    encima: 0x31363D,
-    linea: 0x3B4149,
-    texto: 0xE6E9ED,
-    tenue: 0x9BA4AF,
-    acento: 0x3D8BEB,
-    mesa: 0x2B2F35,
-    borde_hoja: 0x15181C,
-    cabecera_activa: 0x2C4566,
-    tirador: 0x565E69,
-    aviso: 0x5E4A14,
+pub const DARK: Theme = Theme {
+    background: 0x15181C,
+    bar: 0x22262B,
+    field: 0x1A1D21,
+    over: 0x31363D,
+    line: 0x3B4149,
+    text: 0xE6E9ED,
+    muted: 0x9BA4AF,
+    accent: 0x3D8BEB,
+    workspace: 0x2B2F35,
+    sheet_border: 0x15181C,
+    active_header: 0x2C4566,
+    handle: 0x565E69,
+    warning: 0x5E4A14,
 };
 
-/// Hay una ventana de verdad: se apuntan recientes y se abren otros componentes.
-/// Las capturas, el PDF y las pruebas no tocan nada de eso.
-pub static EN_ESCRITORIO: AtomicBool = AtomicBool::new(false);
+/// There is a real window: recent files are recorded and other components are opened.
+/// Screenshots, PDF export and tests touch none of that.
+pub static IN_DESKTOP_SESSION: AtomicBool = AtomicBool::new(false);
 
-fn ajuste_tema() -> Option<PathBuf> {
-    plataforma::base_config().map(|d| componente::carpeta(&d).join("tema"))
+fn theme_setting_path() -> Option<PathBuf> {
+    platform::base_config().map(|d| component::folder(&d).join("tema"))
 }
-fn guardar_tema(oscuro: bool) {
-    if let Some(p) = ajuste_tema() {
+fn save_theme(dark: bool) {
+    if let Some(p) = theme_setting_path() {
         // The file also keeps other settings (the donate banner): only this line changes.
-        let viejo = std::fs::read_to_string(&p).unwrap_or_default();
+        let old = std::fs::read_to_string(&p).unwrap_or_default();
         let _ = p.parent().map(std::fs::create_dir_all);
-        let _ = std::fs::write(p, apoyo::cambiar_ajuste(&viejo, |l| l == "oscuro" || l == "claro", if oscuro { "oscuro" } else { "claro" }));
+        let _ = std::fs::write(p, support::replace_setting(&old, |l| l == "oscuro" || l == "claro", if dark { "oscuro" } else { "claro" }));
     }
 }
 /// Reads the settings file once at startup: the theme, and whether the donate banner shows.
-fn tema_guardado() -> Option<bool> {
-    let t = ajuste_tema().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-    apoyo::leer_ajustes(&t);
+fn saved_theme() -> Option<bool> {
+    let t = theme_setting_path().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    support::read_settings(&t);
     t.lines().find_map(|l| match l.trim() {
         "oscuro" => Some(true),
         "claro" => Some(false),
         _ => None,
     })
 }
-/// Pregunta al escritorio si prefiere el tema oscuro.
-fn tema_del_sistema() -> Option<bool> {
-    plataforma::tema_oscuro()
+/// Asks the desktop whether it prefers the dark theme.
+fn system_theme() -> Option<bool> {
+    platform::dark_theme()
 }
 
-const AYUDA: &str = "Uso: rustyoffice [archivo...]
-       rustywriter | rustycalc | rustyimpress | rustydraw [--nuevo] [archivo...]
+const HELP_ES: &str = "Uso: rustyoffice [archivo...]
+       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [archivo...]
 Sin archivos, rustyoffice abre el lanzador; con archivos, lleva cada uno a
 su componente: RustyWriter (textos), RustyCalc (hojas de cálculo),
 RustyImpress (presentaciones) o RustyDraw (dibujos). Todos son este mismo
 programa.
 
-  --componente C
+  --component C
             rustywriter, rustycalc, rustyimpress, rustydraw o rustyoffice, en vez del
             nombre del programa
-  --nuevo   empieza con un documento en blanco
-  --plantillas
+  --new     empieza con un documento en blanco
+  --templates
             empieza con la galería de plantillas
-  --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
-            [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
-            [--guion PASOS] [--aviso]
-            dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
-            +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --componente
-            rustyoffice, el lanzador; --aviso enseña el aviso de donativos
-            del arranque)
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
-  --escritorio C PROGRAMA
-            escribe el .desktop del componente (lo usa instalar.sh)
-  --componentes
-            lista los componentes (lo usa instalar.sh)
-  --paquete plist|inno|metainfo [VERSIÓN]
-            datos para los paquetes de macOS, Windows y Linux
-  --ayuda   muestra esto";
+  --version muestra la versión
+  --help    muestra esto
 
-/// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`; `s:x,y` es clic con Mayús
-/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús). `o:plantillas`, `o:preferencias` or
-/// `o:guardar-plantilla` open the common dialogs.
-fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
-    use interfaz::{Mods, Tecla};
+Para desarrollo y paquetes:
+  --screenshot ARCHIVO SALIDA.png [--component C] [--size ANxAL] [--scale E]
+            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXTO] [--dark]
+            [--script PASOS] [--donation-banner] [--recover]
+            dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
+            +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --component
+            rustyoffice, el lanzador; --donation-banner enseña el aviso de
+            donativos del arranque)
+  --desktop-entry C PROGRAMA
+            escribe el .desktop del componente (lo usa install.sh)
+  --components
+            lista los componentes (lo usa install.sh)
+  --package plist|inno|metainfo [VERSIÓN]
+            datos para los paquetes de macOS, Windows y Linux";
+
+const HELP: &str = "Usage: rustyoffice [file...]
+       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [file...]
+Without files, rustyoffice opens the launcher; with files, it sends each one
+to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
+(presentations) or RustyDraw (drawings). They are all this same program.
+
+  --component C
+            rustywriter, rustycalc, rustyimpress, rustydraw or rustyoffice, instead
+            of the program's name
+  --new     start with a blank document
+  --templates
+            start with the template gallery
+  --pdf FILE OUTPUT.pdf
+            convert a document to PDF without opening a window
+  --version show the version
+  --help    show this
+
+For development and packaging:
+  --screenshot FILE OUTPUT.png [--component C] [--size WxH] [--scale S]
+            [--zoom Z] [--sheet N] [--scroll PX] [--find TEXT] [--dark]
+            [--script STEPS] [--donation-banner] [--recover]
+            draw the window into an image without opening it (FILE can be
+            +xlsx, +docx, +pptx or +odg for a new one, or - for none; with
+            --component rustyoffice, the launcher; --donation-banner shows the
+            donation banner)
+  --desktop-entry C PROGRAM
+            write the component's .desktop file (used by install.sh)
+  --components
+            list the components (used by install.sh)
+  --package plist|inno|metainfo [VERSION]
+            metadata for the macOS, Windows and Linux packages";
+
+/// Old Spanish spellings of the flags, still accepted: scripts, installed `.desktop` files and
+/// the 0.1.0-alpha packages use them. `--help` shows only the English ones.
+const FLAG_ALIASES: &[(&str, &str)] = &[
+    ("--ayuda", "--help"),
+    ("--captura", "--screenshot"),
+    ("--componente", "--component"),
+    ("--componentes", "--components"),
+    ("--escritorio", "--desktop-entry"),
+    ("--paquete", "--package"),
+    ("--nuevo", "--new"),
+    ("--plantillas", "--templates"),
+    ("--tam", "--size"),
+    ("--escala", "--scale"),
+    ("--hoja", "--sheet"),
+    ("--baja", "--scroll"),
+    ("--buscar", "--find"),
+    ("--oscuro", "--dark"),
+    ("--guion", "--script"),
+    ("--aviso", "--donation-banner"),
+    ("--recuperar", "--recover"),
+];
+/// Replaces the Spanish flag spellings with the English ones, up to a `--`.
+fn english_flags(a: Vec<OsString>) -> Vec<OsString> {
+    let mut options = true;
+    a.into_iter()
+        .map(|s| {
+            if !options {
+                return s;
+            }
+            if s == "--" {
+                options = false;
+            }
+            match FLAG_ALIASES.iter().find(|(es, _)| s == *es) {
+                Some((_, en)) => (*en).into(),
+                None => s,
+            }
+        })
+        .collect()
+}
+
+fn without_component(n: &str) -> String {
+    if lang::english() { format!("no component named {n}") } else { format!("no hay ningún componente {n}") }
+}
+/// Usage text in the interface language.
+fn help() -> &'static str {
+    if lang::english() { HELP } else { HELP_ES }
+}
+
+/// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
+/// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
+/// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
+/// `o:save-plantilla` open the common dialogs.
+fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)) {
+    use ui::{Mods, Key};
     let n = Mods::default();
-    // Un portapapeles de mentira, para probar copiar y pegar.
+    // A fake clipboard, to test copy and paste.
     let mut pp = String::new();
-    // Latency of each step until it is drawn, for the bench (herramientas/banco.sh).
+    // Latency of each step until it is drawn, for the bench (tools/bench.sh).
     let mut lat: Vec<std::time::Duration> = vec![];
     let mut t = None::<std::time::Instant>;
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
-        pintar(app);
+        paint(app);
         lat.extend(t.map(|t| t.elapsed()));
         t = Some(std::time::Instant::now());
         match (k.trim(), xy) {
             ("c" | "d", Some((x, y))) => {
-                app.mover(x, y);
-                let o = app.pulsar(x, y, n, if k.trim() == "d" { 2 } else { 1 });
-                app.soltar(x, y);
-                if o == Some(interfaz::Orden2::Testigo) {
-                    app.con_testigo();
+                app.move_to(x, y);
+                let o = app.press(x, y, n, if k.trim() == "d" { 2 } else { 1 });
+                app.release(x, y);
+                if o == Some(ui::WindowCommand::ActivationToken) {
+                    app.with_token();
                 }
             }
-            ("r", Some((x, y))) => app.pulsar_derecho(x, y),
+            ("r", Some((x, y))) => app.right_click(x, y),
             ("o", _) => {
-                app.orden(v);
+                app.order(v);
             }
             ("s", Some((x, y))) => {
-                app.mover(x, y);
-                app.pulsar(x, y, Mods { mayus: true, ..n }, 1);
-                app.soltar(x, y);
+                app.move_to(x, y);
+                app.press(x, y, Mods { shift: true, ..n }, 1);
+                app.release(x, y);
             }
             ("a" | "A", _) => {
                 let v: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
                 if let [x0, y0, x1, y1] = v[..] {
-                    app.mover(x0, y0);
-                    app.pulsar(x0, y0, Mods { mayus: k.trim() == "A", ..n }, 1);
+                    app.move_to(x0, y0);
+                    app.press(x0, y0, Mods { shift: k.trim() == "A", ..n }, 1);
                     for i in 1..=8 {
                         let t = i as f32 / 8.;
-                        app.mover(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+                        app.move_to(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
                     }
-                    app.soltar(x1, y1);
+                    app.release(x1, y1);
                 }
             }
             ("m", Some((x, y))) => {
-                app.mover(x, y);
+                app.move_to(x, y);
             }
             ("w", _) => std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000))),
             ("t", _) => v.chars().for_each(|c| {
-                app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
+                app.key(Key::Char(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
             }),
             ("k", _) => {
-                let (ctrl, mayus) = (v.contains('^'), v.contains('+'));
-                let t = match v.trim_start_matches(['^', '+']) {
-                    "Intro" => Tecla::Intro,
-                    "Tab" => Tecla::Tab,
-                    "Esc" => Tecla::Esc,
-                    "F2" => Tecla::F2,
-                    "Izq" => Tecla::Izq,
-                    "Der" => Tecla::Der,
-                    "Arr" => Tecla::Arr,
-                    "Aba" => Tecla::Aba,
-                    "Inicio" => Tecla::Inicio,
-                    "Fin" => Tecla::Fin,
-                    "Borrar" => Tecla::Borrar,
-                    "Supr" => Tecla::Supr,
-                    "F5" => Tecla::F5,
-                    "F7" => Tecla::F7,
-                    "F11" => Tecla::F11,
-                    "AvPag" => Tecla::AvPag,
-                    "RePag" => Tecla::RePag,
-                    o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
+                let (ctrl, shift) = (v.contains('^'), v.contains('+'));
+                // `!` before the key: with Alt.
+                let alt = v.starts_with('!') || v.starts_with("^!") || v.starts_with("+!");
+                let t = match v.trim_start_matches(['^', '+', '!']) {
+                    "Enter" | "Intro" => Key::Enter,
+                    "Tab" => Key::Tab,
+                    "Esc" => Key::Esc,
+                    "F2" => Key::F2,
+                    "Left" | "Izq" => Key::Left,
+                    "Right" | "Der" => Key::Right,
+                    "Up" | "Arr" => Key::Up,
+                    "Down" | "Aba" => Key::Down,
+                    "Home" | "Inicio" => Key::Home,
+                    "End" | "Fin" => Key::End,
+                    "Backspace" | "Borrar" => Key::Backspace,
+                    "Delete" | "Supr" => Key::Delete,
+                    "F5" => Key::F5,
+                    "F7" => Key::F7,
+                    "F10" => Key::F10,
+                    "F11" => Key::F11,
+                    "PageDown" | "AvPag" => Key::PageDown,
+                    "PageUp" | "RePag" => Key::PageUp,
+                    o => Key::Char(o.chars().next().unwrap_or(' ')),
                 };
-                match app.tecla(t, Mods { ctrl, mayus, ..n }, None) {
-                    Some(interfaz::Orden2::Copiar(s)) => pp = s,
-                    Some(interfaz::Orden2::Pegar) => app.pegar(&pp),
-                    Some(interfaz::Orden2::Testigo) => {
-                        app.con_testigo();
+                match app.key(t, Mods { ctrl, shift, alt }, None) {
+                    Some(ui::WindowCommand::Copy(s)) => pp = s,
+                    Some(ui::WindowCommand::Paste) => app.paste(&pp),
+                    Some(ui::WindowCommand::ActivationToken) => {
+                        app.with_token();
                     }
                     _ => {}
                 }
@@ -240,272 +344,288 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
         }
     }
     if let Some(t) = t {
-        pintar(app);
+        paint(app);
         lat.push(t.elapsed());
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
         let max = lat.iter().copied().max().unwrap_or_default();
-        println!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
+        say!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
         // Every step, to find the slow one.
-        if std::env::var_os("GUION_PASOS").is_some() {
-            println!("each step (ms): {}", lat.iter().map(|d| format!("{:.2}", ms(*d))).collect::<Vec<_>>().join(" "));
+        if std::env::var_os("RUSTYOFFICE_SCRIPT_STEPS").or_else(|| std::env::var_os("GUION_PASOS")).is_some() {
+            say!("each step (ms): {}", lat.iter().map(|d| format!("{:.2}", ms(*d))).collect::<Vec<_>>().join(" "));
         }
     }
 }
 
-fn a_pdf(a: &[String]) -> Result<(), String> {
-    let (archivo, salida) = (a.first().ok_or(AYUDA)?, a.get(1).ok_or(AYUDA)?);
-    let salida = std::path::absolute(salida).map_err(|e| e.to_string())?;
+fn to_pdf(a: &[String]) -> Result<(), String> {
+    let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
+    let output = std::path::absolute(output).map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
-    let em: Emisor = Arc::new(move |e| {
+    let em: EventSender = Arc::new(move |e| {
         let _ = tx.lock().map(|t| t.send(e));
     });
-    let mut app = App::nueva(em, false);
-    app.abrir(archivo.into());
-    let mut pedido = false;
+    let mut app = App::fresh(em, false);
+    app.open(file.into());
+    let mut requested = false;
     loop {
-        while app.leyendo() {
-            let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
+        while app.is_loading() {
+            let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
         }
-        if pedido {
+        if requested {
             break;
         }
-        match &app.pestanas[0].vista {
-            interfaz::Vista::Error(e) => return Err(e.clone()),
-            interfaz::Vista::Ajena(e) => return Err(e.clone()),
+        match &app.tabs[0].view {
+            ui::View::Error(e) => return Err(e.clone()),
+            ui::View::Foreign(e) => return Err(e.clone()),
             _ => {}
         }
-        app.exportar(salida.clone());
-        pedido = true;
+        app.export(output.clone());
+        requested = true;
     }
-    app.resultado()
+    app.result()
 }
 
-fn guardar_png(px: &[u32], w: usize, h: usize, salida: &str) -> Result<(), String> {
+fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
     let b: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
-    image::save_buffer(salida, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
+    image::save_buffer(output, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
 }
 
-fn captura(a: &[String]) -> Result<(), String> {
-    let (archivo, salida) = (a.first().ok_or(AYUDA)?, a.get(1).ok_or(AYUDA)?);
+fn screenshot(a: &[String]) -> Result<(), String> {
+    let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
     let num = |n: &str| op(n).and_then(|s| s.parse::<f32>().ok());
-    let c = match op("--componente") {
-        Some(s) => Componente::de_id(s).ok_or(format!("no hay ningún componente {s}"))?,
-        None => Componente::Oficina,
+    let c = match op("--component") {
+        Some(s) => Component::from_id(s).ok_or_else(|| without_component(s))?,
+        None => Component::Office,
     };
-    let lanzador = c == Componente::Oficina && op("--componente").is_some();
-    let defecto = if lanzador { (760, 480) } else { (1180usize, 800usize) };
-    let (w, h) = op("--tam").and_then(|s| s.split_once('x')).and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).unwrap_or(defecto);
+    let launcher = c == Component::Office && op("--component").is_some();
+    let default = if launcher { (760, 480) } else { (1180usize, 800usize) };
+    let (w, h) = op("--size").and_then(|s| s.split_once('x')).and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).unwrap_or(default);
     let (w, h) = (w.clamp(50, 8000), h.clamp(50, 8000));
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
-    let em: Emisor = Arc::new(move |e| {
+    let em: EventSender = Arc::new(move |e| {
         let _ = tx.lock().map(|t| t.send(e));
     });
-    let oscuro = a.iter().any(|x| x == "--oscuro");
-    let e = num("--escala").unwrap_or(1.);
+    let dark = a.iter().any(|x| x == "--dark");
+    let e = num("--scale").unwrap_or(1.);
     // Off by default, so screenshots and click coordinates stay the same.
-    apoyo::mostrar_al_empezar(a.iter().any(|x| x == "--aviso"));
-    if lanzador {
-        use ventana::Pantalla;
+    support::show_at_start(a.iter().any(|x| x == "--donation-banner"));
+    if launcher {
+        use window::Screen;
         let t = std::time::Instant::now();
-        let mut l = lanzador::Lanzador::nuevo(em, oscuro);
-        // Espera a saber qué recientes siguen en su sitio.
+        let mut l = launcher::Launcher::new(em, dark);
+        // Waits to learn which recent files are still in place.
         if let Ok(ev) = rx.recv_timeout(std::time::Duration::from_secs(5)) {
-            l.evento(ev);
+            l.handle_event(ev);
         }
         let mut px = vec![0u32; w * h];
-        l.pintar(&mut px, w, h, e);
-        println!("lanzador listo en {:.1?}", t.elapsed());
-        if let Some(g) = op("--guion") {
-            guion(&mut l, g, &mut |l| l.pintar(&mut px, w, h, e));
+        l.paint(&mut px, w, h, e);
+        say!("lanzador listo en {:.1?}", t.elapsed());
+        if let Some(g) = op("--script") {
+            script(&mut l, g, &mut |l| l.paint(&mut px, w, h, e));
         }
-        l.pintar(&mut px, w, h, e);
-        return guardar_png(&px, w, h, salida);
+        l.paint(&mut px, w, h, e);
+        return save_png(&px, w, h, output);
     }
-    let mut app = App::nueva(em, oscuro);
-    app.suite.componente = c;
-    if a.iter().any(|x| x == "--recuperar") {
-        app.iniciar_recuperacion();
+    let mut app = App::fresh(em, dark);
+    app.suite.component = c;
+    if a.iter().any(|x| x == "--recover") {
+        app.start_recovery();
     }
-    let ini = std::time::Instant::now();
-    match archivo.as_str() {
-        "+xlsx" => app.nuevo_libro(),
-        "+docx" => app.nuevo_documento(),
-        "+pptx" => app.nueva_presentacion(),
-        "+odg" => app.nuevo_dibujo(),
+    let begin = std::time::Instant::now();
+    match file.as_str() {
+        "+xlsx" => app.new_workbook(),
+        "+docx" => app.new_document(),
+        "+pptx" => app.new_presentation(),
+        "+odg" => app.new_drawing(),
         "-" => {}
-        _ => app.abrir(archivo.into()),
+        _ => app.open(file.into()),
     }
-    while app.leyendo() {
-        let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
+    while app.is_loading() {
+        let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
     }
-    let leido = ini.elapsed();
+    let read = begin.elapsed();
     let mut px = vec![0u32; w * h];
-    app.pintar(&mut px, w, h, e);
-    println!("read {leido:.1?}, first draw {:.1?}", ini.elapsed() - leido);
-    app.preparar(num("--hoja").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--baja").unwrap_or(0.) as f64, op("--buscar"));
-    while app.leyendo() {
-        let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
+    app.paint(&mut px, w, h, e);
+    say!("read {read:.1?}, first draw {:.1?}", begin.elapsed() - read);
+    app.prepare(num("--sheet").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--scroll").unwrap_or(0.) as f64, op("--find"));
+    while app.is_loading() {
+        let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
     }
-    // Los diccionarios de ortografía se cargan en otro hilo al dibujar.
-    let esperar = |app: &mut App, px: &mut Vec<u32>| -> Result<(), String> {
-        app.pintar(px, w, h, e);
-        while app.revisando() {
-            let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
-            app.pintar(px, w, h, e);
+    // Spelling dictionaries are loaded in another thread while drawing.
+    let wait = |app: &mut App, px: &mut Vec<u32>| -> Result<(), String> {
+        app.paint(px, w, h, e);
+        while app.checking() {
+            let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
+            app.paint(px, w, h, e);
         }
         Ok(())
     };
-    esperar(&mut app, &mut px)?;
-    if let Some(g) = op("--guion") {
+    wait(&mut app, &mut px)?;
+    if let Some(g) = op("--script") {
         // Background results (previews, printers) arrive between steps.
-        guion(&mut app, g, &mut |a| {
+        script(&mut app, g, &mut |a| {
             while let Ok(ev) = rx.try_recv() {
-                a.evento(ev);
+                a.handle_event(ev);
             }
             // Waits for background work (e.g. reading mail merge data) between steps.
-            while a.leyendo() {
+            while a.is_loading() {
                 let Ok(x) = rx.recv() else { break };
-                a.evento(x);
+                a.handle_event(x);
             }
-            a.pintar(&mut px, w, h, e)
+            a.paint(&mut px, w, h, e)
         });
-        esperar(&mut app, &mut px)?;
+        wait(&mut app, &mut px)?;
         while let Ok(ev) = rx.try_recv() {
-            app.evento(ev);
+            app.handle_event(ev);
         }
     }
     let t = std::time::Instant::now();
-    app.pintar(&mut px, w, h, e);
+    app.paint(&mut px, w, h, e);
     let t1 = t.elapsed();
-    while app.incompleto() {
-        app.pintar(&mut px, w, h, e);
+    while app.partial() {
+        app.paint(&mut px, w, h, e);
     }
     let t = std::time::Instant::now() - t1;
-    app.pintar(&mut px, w, h, e);
-    println!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
-    if let Some(s) = app.informe_ortografia() {
-        println!("ortografía: {s}");
+    app.paint(&mut px, w, h, e);
+    say!("dibujo {t1:.1?}, repetido {:.1?}", t.elapsed() - t1);
+    if let Some(s) = app.spelling_report() {
+        say!("ortografía: {s}");
     }
-    if let Some(p) = app.pestanas.first() {
-        match &p.vista {
-            interfaz::Vista::Error(e) => println!("error: {e}"),
-            interfaz::Vista::Ajena(_) => println!("sin vista propia"),
-            _ => p.avisos.iter().for_each(|a| println!("aviso: {a}")),
+    if let Some(p) = app.tabs.first() {
+        match &p.view {
+            ui::View::Error(e) => say!("error: {e}"),
+            ui::View::Foreign(_) => say!("sin vista propia"),
+            _ => p.warnings.iter().for_each(|a| say!("aviso: {a}")),
         }
     }
-    guardar_png(&px, w, h, salida)
+    save_png(&px, w, h, output)
 }
 
-/// Abre lo pedido: el lanzador, los archivos en sus componentes o la ventana de un componente.
-fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result<(), String> {
-    let mut c = Componente::de_programa(programa);
-    let aqui = std::env::current_dir().unwrap_or_default();
-    let (mut v, mut nuevo, mut opciones) = (vec![], false, true);
-    let mut plantillas = false;
+/// Opens what was asked for: the launcher, the files in their components, or a component's window.
+fn open(program: &str, a: Vec<OsString>, start: std::time::Instant) -> Result<(), String> {
+    let mut c = Component::from_program(program);
+    let here = std::env::current_dir().unwrap_or_default();
+    let (mut v, mut new, mut options) = (vec![], false, true);
+    let mut templates = false;
     let mut a = a.into_iter();
     while let Some(s) = a.next() {
-        match s.to_str().filter(|_| opciones) {
-            Some("--") => opciones = false,
-            Some("--nuevo") => nuevo = true,
-            Some("--plantillas") => plantillas = true,
-            Some("--componente") => {
+        match s.to_str().filter(|_| options) {
+            Some("--") => options = false,
+            Some("--new") => new = true,
+            Some("--templates") => templates = true,
+            Some("--component") => {
                 let n = a.next().unwrap_or_default();
-                c = Componente::de_id(&n.to_string_lossy()).ok_or(format!("no hay ningún componente {}", n.to_string_lossy()))?;
+                c = Component::from_id(&n.to_string_lossy()).ok_or_else(|| without_component(&n.to_string_lossy()))?;
             }
-            _ => v.push(aqui.join(s)),
+            _ => v.push(here.join(s)),
         }
     }
-    EN_ESCRITORIO.store(true, Relaxed);
-    if c == Componente::Oficina {
+    IN_DESKTOP_SESSION.store(true, Relaxed);
+    if c == Component::Office {
         if !v.is_empty() {
-            // Solo reparte: el lanzador no hace falta.
-            for (k, g) in reparto::agrupar(v, Componente::Folio) {
-                reparto::pasar(k, g)?;
+            // Only dispatches: the launcher is not needed.
+            for (k, g) in dispatch::group(v, Component::Writer) {
+                dispatch::forward(k, g)?;
             }
             return Ok(());
         }
-        let papel = instancia::ruta(c).map_or(instancia::Papel::Suelta, |r| instancia::papel(&r, &[]));
-        let socket = principal(&papel, c);
-        return match papel {
-            instancia::Papel::Enviado => Ok(()),
-            p => ventana::lanzador(tema_guardado(), inicio, socket, |em| escuchar(p, em)),
+        let paper = instance::path(c).map_or(instance::Paper::Standalone, |r| instance::paper(&r, &[]));
+        let socket = main_socket(&paper, c);
+        return match paper {
+            instance::Paper::Client => Ok(()),
+            p => window::launcher(saved_theme(), start, socket, |em| listen(p, em)),
         };
     }
-    let dados = !v.is_empty();
-    let mut v = reparto::quedarse(c, v);
-    if dados && v.is_empty() && !nuevo && !plantillas {
+    let given = !v.is_empty();
+    let mut v = dispatch::keep_local(c, v);
+    if given && v.is_empty() && !new && !templates {
         return Ok(());
     }
-    if nuevo {
-        v.push(reparto::NUEVO.into());
+    if new {
+        v.push(dispatch::NEW_DOC.into());
     }
-    if plantillas {
-        v.push(reparto::PLANTILLAS.into());
+    if templates {
+        v.push(dispatch::TEMPLATES.into());
     }
-    let papel = instancia::ruta(c).map_or(instancia::Papel::Suelta, |r| instancia::papel(&r, &v));
-    let socket = principal(&papel, c);
-    if matches!(papel, instancia::Papel::Enviado) {
+    let paper = instance::path(c).map_or(instance::Paper::Standalone, |r| instance::paper(&r, &v));
+    let socket = main_socket(&paper, c);
+    if matches!(paper, instance::Paper::Client) {
         return Ok(());
     }
     std::thread::spawn(|| {
         if let Some(d) = libreoffice::cache() {
-            libreoffice::limpiar(&d)
+            libreoffice::clear(&d)
         }
     });
-    ventana::componente(c, v, tema_guardado(), inicio, socket, |em| escuchar(papel, em))
+    window::component(c, v, saved_theme(), start, socket, |em| listen(paper, em))
 }
-/// Socket que hay que quitar al salir, si esta es la ventana principal.
-fn principal(p: &instancia::Papel, c: Componente) -> Option<PathBuf> {
-    matches!(p, instancia::Papel::Principal(_)).then(|| instancia::ruta(c)).flatten()
+/// Socket to remove on exit, if this is the main window.
+fn main_socket(p: &instance::Paper, c: Component) -> Option<PathBuf> {
+    matches!(p, instance::Paper::Main(_)).then(|| instance::path(c)).flatten()
 }
-fn escuchar(p: instancia::Papel, em: Emisor) {
-    if let instancia::Papel::Principal(l) = p {
-        instancia::atender(l, move |v| {
-            let (t, v) = activar::separar(v);
-            em(Evento::Abrir(v));
+fn listen(p: instance::Paper, em: EventSender) {
+    if let instance::Paper::Main(l) = p {
+        instance::serve(l, move |v| {
+            let (t, v) = activation::split_apart(v);
+            em(Event::Open(v));
             if let Some(t) = t {
-                em(Evento::Activar(t));
+                em(Event::Activate(t));
             }
         });
     }
 }
 
 fn main() {
-    let inicio = std::time::Instant::now();
-    plataforma::al_empezar();
-    let _ = presentacion::TRADUCIR.set(idioma::tr);
-    regional::aplicar();
+    let start = std::time::Instant::now();
+    platform::at_start();
+    let _ = presentation::TRANSLATE.set(lang::tr);
+    regional::apply();
     let mut a = std::env::args_os();
-    let programa = a.next().map(|s| plataforma::nombre_programa(&s)).unwrap_or_default();
-    let a: Vec<OsString> = a.filter(|s| !plataforma::ajeno(s)).collect();
-    let texto: Vec<String> = a.iter().map(|s| s.to_string_lossy().into_owned()).collect();
-    let r = match texto.first().map(String::as_str) {
-        Some("--ayuda" | "--help" | "-h") => {
-            println!("{AYUDA}");
+    let program = a.next().map(|s| platform::program_name(&s)).unwrap_or_default();
+    let a = english_flags(a.filter(|s| !platform::is_system_arg(s)).collect());
+    let text: Vec<String> = a.iter().map(|s| s.to_string_lossy().into_owned()).collect();
+    let r = match text.first().map(String::as_str) {
+        Some("--help" | "-h") => {
+            say!("{}", help());
             Ok(())
         }
-        Some("--captura") => captura(&texto[1..]),
-        Some("--pdf") => a_pdf(&texto[1..]),
-        Some("--componentes") => {
-            componente::TODOS.iter().for_each(|c| println!("{}", c.id()));
+        Some("--version" | "-V") => {
+            say!("RustyOffice {}", support::VERSION);
             Ok(())
         }
-        Some("--paquete") => paquete::generar(&texto[1..]),
-        Some("--escritorio") => match (texto.get(1).and_then(|c| Componente::de_id(c)), texto.get(2)) {
+        Some("--screenshot") => screenshot(&text[1..]),
+        Some("--pdf") => to_pdf(&text[1..]),
+        Some("--components") => {
+            component::ALL.iter().for_each(|c| say!("{}", c.id()));
+            Ok(())
+        }
+        Some("--package") => package::generate(&text[1..]),
+        Some("--desktop-entry") => match (text.get(1).and_then(|c| Component::from_id(c)), text.get(2)) {
             (Some(c), Some(p)) => {
-                print!("{}", componente::escritorio(c, p));
+                say_raw!("{}", component::desktop_entry(c, p));
                 Ok(())
             }
-            _ => Err(AYUDA.into()),
+            _ => Err(help().into()),
         },
-        _ => abrir(&programa, a, inicio),
+        _ => open(&program, a, start),
     };
-    plataforma::al_salir();
+    platform::at_exit();
     if let Err(e) = r {
-        eprintln!("{}: {e}", Componente::Oficina.id());
+        eprintln!("{}: {e}", Component::Office.id());
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn spanish_flags_are_aliases() {
+        let v = |a: &[&str]| a.iter().map(OsString::from).collect::<Vec<_>>();
+        assert_eq!(english_flags(v(&["--captura", "a.docx", "o.png", "--componente", "rustycalc", "--tam", "800x600"])), v(&["--screenshot", "a.docx", "o.png", "--component", "rustycalc", "--size", "800x600"]));
+        assert_eq!(english_flags(v(&["--nuevo", "--", "--nuevo"])), v(&["--new", "--", "--nuevo"]));
+        assert_eq!(english_flags(v(&["--new", "--dark"])), v(&["--new", "--dark"]));
     }
 }

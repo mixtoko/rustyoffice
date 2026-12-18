@@ -1,0 +1,236 @@
+use super::*;
+use crate::recalc::complete;
+use crate::{Cell, Row};
+use std::sync::Arc;
+
+/// Sheet with a column A of values and whatever is computed in column B.
+fn sheet(v: &[Value]) -> Sheet {
+    let mut h = Sheet::default();
+    for (i, x) in v.iter().enumerate() {
+        h.rows.push(Row { num: i as u32, begin: h.cells.len() as u32, style: None });
+        h.cells.push(Cell { col: 0, style: 0, kind: Kind::Blank, datum: 0, formula: false });
+        if *x != Value::Empty {
+            h.set_value(i as u32, 0, x.clone());
+        }
+    }
+    h
+}
+fn calc(h: &Sheet, f: &str) -> Option<Value> {
+    let l = Workbook::default();
+    Ctx::new(&l, h, (9, 9), (9, 9)).compute(&compile(f)?)
+}
+#[test]
+fn errors_and_texts() {
+    use Value::*;
+    let h = sheet(&[Num(1.), Error(DIV0), Txt("pan de molde".into()), Txt("Pan".into()), Empty, Txt("5".into()), Txt("1,5".into())]);
+    let c = |f: &str| calc(&h, f);
+    let n = |x: f64| Some(Num(x));
+    assert_eq!(c("SUM(A1,A2)"), Some(Error(DIV0)));
+    assert_eq!(c("IFERROR(SUM(A1:A2),7)"), n(7.));
+    assert_eq!(c("SUM(A1,\"3\",TRUE)"), n(5.));
+    assert_eq!(c("SUM(A1,A6)"), n(1.));
+    assert_eq!(c("SUM(A1:A3*2)"), None);
+    assert_eq!(c("IF(A1:A3>0,1,2)"), None);
+    assert_eq!((c("A7+1"), c("\"1.5\"+1")), (n(2.5), None));
+    assert_eq!((c("0.1+0.2=0.3"), c("1=1.0000001")), (Some(Log(true)), Some(Log(false))));
+    assert_eq!(c("\"nan\"+1"), Some(Error(VALUE)));
+    assert_eq!(c("COUNTIF(A1:A7,\"*pan*\")"), n(2.));
+    assert_eq!(c("COUNTIF(A1:A7,\"p?n\")"), n(1.));
+    assert_eq!(c("COUNTIF(A1:A7,\"<>pan\")"), n(6.));
+    assert_eq!(c("COUNTIF(A1:A7,5)"), n(1.));
+    assert_eq!(c("FIND(\" \",A3,5)"), n(7.));
+    assert_eq!(c("FIND(\"z\",A3)"), Some(Error(VALUE)));
+    assert_eq!(c("LEFT(A3,-1)"), Some(Error(VALUE)));
+    assert_eq!(c("COUNT(A1:A7)"), n(1.));
+    assert_eq!(c("COUNTA(A1:A7)"), n(6.));
+    assert_eq!(c("AND(A1,A3:A4)"), Some(Log(true)));
+    assert_eq!((c("WEEKDAY(45000,11)"), c("WEEKDAY(45000,2)"), c("WEEKDAY(45000)"), c("WEEKDAY(45000,17)")), (n(3.), n(3.), n(4.), n(4.)));
+    assert_eq!((c("ROUND(1.005,2)"), c("ROUND(-2.5,0)"), c("ROUND(1250,-2)")), (n(1.01), n(-3.), n(1300.)));
+    assert_eq!((c("ABS()"), c("MOD(1,2,3)"), c("YEAR(-1)")), (None, None, Some(Error(NUM))));
+}
+#[test]
+fn long_range() {
+    let h = sheet(&vec![Value::Num(1.); 150_000]);
+    assert_eq!(calc(&h, "SUM(A1:A150000)"), Some(Value::Num(150_000.)));
+}
+#[test]
+fn hostile() {
+    let h = sheet(&[Value::Num(1.)]);
+    assert!(compile(&format!("1{}", "+1".repeat(2_000_000))).is_none());
+    assert!(compile(&format!("1{}", "+1".repeat(3000))).is_none());
+    assert_eq!(calc(&h, &format!("1{}", "+1".repeat(900))), Some(Value::Num(901.)));
+    let f = format!("{}1{}", "ABS(".repeat(50), ")".repeat(50));
+    assert_eq!(calc(&h, &f), Some(Value::Num(1.)));
+    let t = Instant::now();
+    assert_eq!(calc(&h, &format!("{}1{}", "ISERROR(".repeat(50), ")".repeat(50))), Some(Value::Log(false)));
+    assert!(t.elapsed().as_secs() < 2);
+}
+use std::time::Instant;
+
+fn with_formulas(n: u32, f: impl Fn(u32) -> String) -> (Workbook, Vec<(usize, u32, u32)>) {
+    let mut h = sheet(&vec![Value::Num(1.); n as usize]);
+    h.cells = (0..n).flat_map(|_| [Cell { col: 0, style: 0, kind: Kind::Num, datum: 1f64.to_bits(), formula: false }, Cell { col: 1, style: 0, kind: Kind::Blank, datum: 0, formula: true }]).collect();
+    h.rows.iter_mut().enumerate().for_each(|(i, x)| x.begin = i as u32 * 2);
+    h.formulas = (0..n).map(|i| (i, 1, crate::Formula::Own(f(i).into()))).collect();
+    h.no_value = (0..n).map(|i| (i, 1)).collect();
+    h.loaded = true;
+    (Workbook { sheets: vec![Arc::new(h)], ..Default::default() }, (0..n).map(|i| (0, i, 1)).collect())
+}
+#[test]
+fn chains_cycles_and_growing_text() {
+    let t = Instant::now();
+    let b = |l: &Workbook, f| cell_value(l, &l.sheets[0], f, 1);
+    let remaining = |l: &Workbook| l.sheets[0].no_value.len();
+    let (mut l, sin) = with_formulas(30_000, |i| if i == 0 { "A1".into() } else { format!("B{}+A{}", i, i + 1) });
+    complete(&mut l, &sin);
+    assert_eq!((remaining(&l), b(&l, 29_999)), (0, Num(30_000.)));
+    // The other way round: each one needs the next.
+    let (mut l, sin) = with_formulas(30_000, |i| if i == 29_999 { "1".into() } else { format!("B{}+1", i + 2) });
+    complete(&mut l, &sin);
+    assert_eq!((remaining(&l), b(&l, 0)), (0, Num(30_000.)));
+    assert!(t.elapsed().as_secs() < 5);
+    let (mut l, sin) = with_formulas(4, |i| ["B2", "B1", "A1", "B1+1"][i as usize].into());
+    complete(&mut l, &sin);
+    assert_eq!(remaining(&l), 3);
+    let (mut l, sin) = with_formulas(40, |i| if i == 0 { "\"ab\"".into() } else { format!("B{i}&B{i}") });
+    complete(&mut l, &sin);
+    assert!(l.sheets[0].texts.len() < 100_000);
+    assert_eq!(b(&l, 39), Error(VALUE));
+    // DESREF leads to a cell that has not been computed yet.
+    let (mut l, sin) = with_formulas(3, |i| ["OFFSET(A1,2,1)+1", "INDIRECT(\"B1\")+1", "5"][i as usize].into());
+    complete(&mut l, &sin);
+    assert_eq!((b(&l, 0), b(&l, 1)), (Num(6.), Num(7.)));
+}
+#[test]
+fn who_depends() {
+    use crate::recalc::Graph;
+    let (l, _) = with_formulas(6, |i| ["A1+1", "SUM(A1:A3)", "B2*2", "SUM(A:A)", "A5", "SUM(B1:B5)"][i as usize].into());
+    let g = Graph::new(&l);
+    let mut v = g.affected(&l, &[(0, 0, 0)]);
+    v.sort();
+    assert_eq!(v.iter().map(|p| p.1).collect::<Vec<_>>(), [0, 1, 2, 3, 5]);
+    assert_eq!(g.affected(&l, &[(0, 4, 0)]).len(), 3);
+    assert_eq!(g.affected(&l, &[(0, 9, 5)]).len(), 0);
+}
+#[test]
+fn graph_in_threads() {
+    use crate::recalc::{prepare, Graph};
+    // Enough formulas to be read by several threads: each B adds its A to the B above.
+    let (mut l, _) = with_formulas(30_000, |i| if i == 0 { "A1".into() } else { format!("A{}+B{}", i + 1, i) });
+    let g = Graph::new(&l);
+    assert_eq!(g.affected(&l, &[(0, 0, 0)]).len(), 30_000);
+    let mut v = g.affected(&l, &[(0, 29_998, 0)]);
+    v.sort();
+    assert_eq!(v, [(0, 29_998, 1), (0, 29_999, 1)]);
+    assert!(g.affected(&l, &[(0, 30_000, 0)]).is_empty());
+    // Built in the background: kept while the workbook is untouched, dropped once it changes.
+    assert!(prepare(&l).unwrap().collect(&l).is_some());
+    let e = prepare(&l).unwrap();
+    Arc::make_mut(&mut l.sheets[0]).loaded = true;
+    assert!(e.collect(&l).is_none());
+    assert!(prepare(&with_formulas(100, |_| "A1".into()).0).is_none());
+}
+#[test]
+fn from_spanish() {
+    let e = crate::functions::to_english;
+    assert_eq!(e("=SUMA(A1;b2:c3)").unwrap(), "SUM(A1,B2:C3)");
+    assert_eq!(e("=SI(A1>=1,5;\"a;b\";#N/D)").unwrap(), "IF(A1>=1.5,\"a;b\",#N/A)");
+    assert_eq!(e("=BUSCARV(1;'Hoja; 1'!A:C;2;FALSO)").unwrap(), "VLOOKUP(1,'Hoja; 1'!A:C,2,FALSE)");
+    assert_eq!(e("=ÍNDICE(A1:A5;2").unwrap(), "INDEX(A1:A5,2)");
+    assert_eq!(e("=SUMA({1\\2,5;3\\4})").unwrap(), "SUM({1,2.5;3,4})");
+    assert_eq!(e("=sumar.si.conjunto(a:a;b:b;\">1\")").unwrap(), "SUMIFS(A:A,B:B,\">1\")");
+    assert_eq!(e("=UNIRCADENAS(\" \";VERDADERO;A1:A3)").unwrap(), "_xlfn.TEXTJOIN(\" \",TRUE,A1:A3)");
+    assert_eq!(e("=#¡DIV/0!").unwrap(), "#DIV/0!");
+    for m in ["=SUMA(", "=1+", "=SUMA()", "=NADA(1)", "=\"a", "=A1:", "=(1;2)", "=HOY(1)", "=", "=)("] {
+        assert!(e(m).is_err(), "{m} {:?}", e(m));
+    }
+    for f in ["SUM(A1,B2)", "IF(A1>=1.5,\"a,b\",#N/A)", "_xlfn.XLOOKUP(1,'Hoja, 1'!A:A,B:B)", "SUM({1,2;3,4})", "LOG10(A1)+1E+05", "Tabla1[[#This Row],[Coste, €]]*TRUE", "1+2%*-3^2", "A1:B2"] {
+        assert_eq!(e(&crate::functions::to_spanish(f)).as_deref(), Ok(f));
+    }
+}
+#[test]
+fn text_by_language() {
+    let h = sheet(&[Num(1234.5), Num(45658.)]);
+    let t = |f: &str| match calc(&h, f) {
+        Some(Txt(t)) => t,
+        x => format!("{x:?}"),
+    };
+    assert_eq!(t("TEXT(A1,\"0.00\")"), "1234,50");
+    assert_eq!(t("TEXT(A1,\"#.##0,00\")"), "1.234,50");
+    assert_eq!(t("TEXT(A1,\"#,##0\")"), t("TEXT(A1,\"#.##0\")"));
+    assert_eq!((t("TEXT(A2,\"dd/mm/aaaa\")"), t("TEXT(A2,\"dd/mm/yyyy\")")), ("01/01/2025".into(), "01/01/2025".into()));
+}
+#[test]
+fn new_functions() {
+    use Value::*;
+    let h = sheet(&[Num(3.), Num(7.5), Num(-2.), Num(12.), Num(0.), Num(7.5), Num(100.), Num(1.005)]);
+    let c = |f: &str| calc(&h, f);
+    let n = |f: &str| match calc(&h, f) {
+        Some(Num(x)) => x,
+        x => panic!("{f}: {x:?}"),
+    };
+    let t = |f: &str| match calc(&h, f) {
+        Some(Txt(x)) => x,
+        x => panic!("{f}: {x:?}"),
+    };
+    let near = |f: &str, y: f64| assert!((n(f) - y).abs() <= 1e-9 * y.abs().max(1.), "{f}: {} ≠ {y}", n(f));
+    // Checked against LibreOffice (tools/compare_formulas.py).
+    near("KURT(A1:A8)", 7.562_007_295_517_99);
+    near("SKEW(A1:A8)", 2.726_268_714_977_25);
+    near("TRIMMEAN(A1:A8,0.3)", 5.1675);
+    near("_xlfn.PERCENTILE.EXC(A1:A8,0.3)", 0.7035);
+    near("_xlfn.RANK.AVG(7.5,A1:A8)", 3.5);
+    near("_xlfn.NORM.S.INV(0.975)", 1.959_963_984_540_05);
+    near("_xlfn.BINOM.DIST(3,10,0.3,TRUE)", 0.649_610_718_4);
+    near("VDB(2400,300,10,0,0.875,1.5)", 315.);
+    near("CUMIPMT(0.09/12,360,125000,13,24,0)", -11_135.232_130_750_6);
+    near("_xlfn.AGGREGATE(14,6,A1:A8,2)", 12.);
+    assert_eq!((t("ROMAN(1999,4)"), t("_xlfn.BASE(255,16,4)"), t("DEC2BIN(-3)")), ("MIM".into(), "00FF".into(), "1111111101".into()));
+    assert_eq!((t("_xlfn.TEXTBEFORE(\"a-b-c\",\"-\",-1)"), t("_xlfn.TEXTAFTER(\"a-b-c\",\"x\",,,,\"no\")")), ("a-b".into(), "no".into()));
+    assert_eq!(c("_xlfn.TEXTAFTER(\"a-b-c\",\"x\")"), Some(Error(ND)));
+    // Dynamic arrays inside other functions.
+    near("SUM(_xlfn._xlws.FILTER(A1:A8,A1:A8>5))", 127.);
+    near("INDEX(_xlfn._xlws.SORT(A1:A8,1,-1),2)", 12.);
+    near("ROWS(_xlfn.UNIQUE(A1:A8))", 7.);
+    near("SUM(_xlfn.SEQUENCE(4,3,2,0.5))", 57.);
+    near("SUM(_xlfn.TAKE(A1:A8,-2))", 101.005);
+    near("INDEX(FREQUENCY(A1:A8,{0,5,10}),2)", 2.);
+    near("SUM(_xlfn.SEQUENCE(3)*2)", 12.);
+    assert_eq!(c("_xlfn._xlws.FILTER(A1:A8,A1:A8>1000)"), Some(Error(CALC)));
+    // Several cells in a single one: it needs to spill, nothing is made up.
+    assert_eq!(c("_xlfn._xlws.SORT(A1:A8)"), None);
+    assert_eq!(c("_xlfn.SEQUENCE(3)+1"), None);
+    // LET, with values, ranges and arrays.
+    near("_xlfn.LET(_xlpm.x,5,_xlpm.y,_xlpm.x*2,_xlpm.x+_xlpm.y)", 15.);
+    near("_xlfn.LET(_xlpm.r,A1:A8,SUM(_xlpm.r)+ROWS(_xlpm.r))", 137.005);
+    near("_xlfn.LET(_xlpm.s,_xlfn.SEQUENCE(3),SUM(_xlpm.s*2))", 12.);
+    assert_eq!(c("_xlfn.LET(_xlpm.x,1,_xlpm.y)"), Some(Error(NAME)));
+}
+#[test]
+fn let_in_spanish() {
+    let e = crate::functions::to_english;
+    assert_eq!(e("=LET(x;5;y;x*2;x+y)").unwrap(), "_xlfn.LET(_xlpm.x,5,_xlpm.y,_xlpm.x*2,_xlpm.x+_xlpm.y)");
+    assert_eq!(crate::functions::to_spanish("_xlfn.LET(_xlpm.x,5,_xlpm.x+1)"), "LET(x;5;x+1)");
+    assert_eq!(e("=DIAS.LAB.INTL(A1;A2;11)").unwrap(), "NETWORKDAYS.INTL(A1,A2,11)");
+    assert_eq!(e("=ordenar(A1:A3)").unwrap(), "_xlfn._xlws.SORT(A1:A3)");
+    assert_eq!(e("=MULTIPLO.SUPERIOR.MAT(A1)").unwrap(), "_xlfn.CEILING.MATH(A1)");
+    assert_eq!(e("=SUMA.CUADRADOS(1;2)").unwrap(), "SUMSQ(1,2)");
+    assert_eq!(crate::functions::to_spanish("_xlfn.STDEV.S(A1:A3)+_xlfn.NORM.DIST(1,0,1,TRUE)"), "DESVEST.M(A1:A3)+DISTR.NORM.N(1;0;1;VERDADERO)");
+    assert!(e("=LAMBDA(x;x+1)").is_err());
+    assert!(e("=LET(x;1;x").is_ok());
+    // No panic with extra parentheses.
+    let _ = e("=LET(x;1;x)))");
+}
+#[test]
+fn none_crashes() {
+    // Every function in the catalog with arguments of any shape: none is left unimplemented or blows up.
+    let h = sheet(&[Value::Num(3.), Value::Txt("x".into()), Value::Num(-1e300)]);
+    for f in crate::catalog::every().iter().filter(|f| f.calculable()) {
+        for n in f.min..=f.max.min(4) {
+            for a in ["A1:A3", "1", "-1", "\"x\"", "{1,2;3,4}", "1/0", "\"\""] {
+                let r = calc(&h, &format!("{}{}({})", f.prefix, f.english, vec![a; n].join(",")));
+                assert_ne!(r, Some(Value::Error(crate::eval::NAME)), "{} sin hacer", f.english);
+            }
+        }
+    }
+}

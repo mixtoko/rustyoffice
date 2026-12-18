@@ -1,0 +1,173 @@
+//! Text with several formats on one or more lines, for cells and the interface.
+use render::{Face, Shape, Fonts, Command, Dash};
+use std::sync::Arc;
+
+#[derive(Clone, Debug)]
+pub struct Run {
+    pub text: String,
+    pub face: Arc<Face>,
+    pub size: f32,
+    pub color: u32,
+    pub underline: bool,
+    pub strike: bool,
+    /// Fraction of the font size by which the baseline is raised.
+    pub rise: f32,
+}
+#[derive(Clone, Debug)]
+struct Piece {
+    x: f32,
+    width: f32,
+    run: usize,
+    shape: Arc<Shape>,
+}
+#[derive(Clone, Debug, Default)]
+pub struct Line {
+    pieces: Vec<Piece>,
+    pub width: f32,
+    pub asc: f32,
+    pub desc: f32,
+}
+impl Line {
+    pub fn height(&self) -> f32 {
+        self.asc + self.desc
+    }
+    /// Pieces of the line in order: run, x from the line start, and shaped text.
+    pub fn chunks(&self) -> impl Iterator<Item = (usize, f32, &Arc<Shape>)> {
+        self.pieces.iter().map(|p| (p.run, p.x, &p.shape))
+    }
+    pub fn paint(&self, t: &[Run], x: f32, base: f32, o: &mut Vec<Command>) {
+        for p in &self.pieces {
+            let t = &t[p.run];
+            let y = base - t.rise * t.size;
+            o.push(Command::Text { x: x + p.x, y, size: t.size, color: t.color, shape: p.shape.clone(), rotation: 0. });
+            let mut rule = |y| {
+                let g = (t.size / 15.).max(0.6);
+                o.push(Command::Line { x0: x + p.x, y0: y, x1: x + p.x + p.width, y1: y, thickness: g, color: t.color, dash: Dash::Solid });
+            };
+            if t.underline {
+                rule(base + t.size * 0.12);
+            }
+            if t.strike {
+                rule(y - t.size * 0.27);
+            }
+        }
+    }
+    fn measure(&mut self, t: &[Run], default: usize) {
+        let m = |s: &mut Self, t: &Run| {
+            s.asc = s.asc.max((t.face.ascent + t.face.line_gap + t.rise.max(0.)) * t.size);
+            s.desc = s.desc.max((t.face.descent - t.rise.min(0.)) * t.size);
+        };
+        if self.pieces.is_empty() {
+            if let Some(t) = t.get(default) {
+                m(self, t);
+            }
+        }
+        for i in 0..self.pieces.len() {
+            m(self, &t[self.pieces[i].run]);
+        }
+        self.width = self.pieces.last().map_or(0., |p| p.x + p.width);
+    }
+}
+
+/// Splits into lines. Without `width`, line breaks do not count.
+/// Stops splitting once it goes past `cap` in height: the rest would not be seen.
+pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Line> {
+    const MAX: usize = 2000;
+    let mut height = 0f32;
+    let mut v = vec![Line::default()];
+    let mut x = 0.;
+    for (k, r) in t.iter().enumerate() {
+        let Some(w) = width else {
+            let s: String = r.text.chars().filter(|c| *c != '\n' && *c != '\r').take(4000).collect();
+            if !s.is_empty() {
+                let shape = f.shape_text(&r.face, &s);
+                let a = shape.width * r.size;
+                v[0].pieces.push(Piece { x, width: a, run: k, shape });
+                x += a;
+            }
+            continue;
+        };
+        for (i, paragraph) in r.text.split('\n').enumerate() {
+            if v.len() > MAX || height > cap {
+                break;
+            }
+            if i > 0 {
+                let u = v.last_mut().expect("hay línea");
+                u.measure(t, k);
+                height += u.height();
+                v.push(Line::default());
+                x = 0.;
+            }
+            for word in paragraph.trim_end_matches('\r').split_inclusive(|c| c == ' ' || c == '-') {
+                let mut rest = word;
+                // A huge word is measured in pieces, always longer than a line.
+                let chunk = ((w / r.size.max(0.1)) as usize * 4 + 8).clamp(16, 1000);
+                while !rest.is_empty() && v.len() <= MAX && height <= cap {
+                    let cut = rest.char_indices().nth(chunk).map_or(rest.len(), |c| c.0);
+                    let (all, queue) = (rest, &rest[cut..]);
+                    let rest_text = &all[..cut];
+                    let shape = f.shape_text(&r.face, rest_text);
+                    let a = shape.width * r.size;
+                    let sin = if rest_text.ends_with(' ') { f.width(&r.face, rest_text.trim_end()) * r.size } else { a };
+                    let mut put = |x: &mut f32, shape: Arc<Shape>, a| {
+                        v.last_mut().expect("hay línea").pieces.push(Piece { x: *x, width: a, run: k, shape });
+                        *x += a;
+                    };
+                    if x + sin <= w + 0.01 {
+                        put(&mut x, shape, a);
+                        rest = queue;
+                        continue;
+                    }
+                    if x > 0. {
+                        let u = v.last_mut().expect("hay línea");
+                        u.measure(t, k);
+                        height += u.height();
+                        v.push(Line::default());
+                        x = 0.;
+                        continue;
+                    }
+                    let mut b = shape.byte_at((w / r.size - 0.3).max(0.));
+                    b = b.min(rest_text.len());
+                    while b > 0 && !rest.is_char_boundary(b) {
+                        b -= 1;
+                    }
+                    let b = if b == 0 { rest.chars().next().map_or(1, char::len_utf8) } else { b };
+                    let shape = f.shape_text(&r.face, &rest[..b]);
+                    let a = shape.width * r.size;
+                    put(&mut x, shape, a);
+                    rest = &rest[b..];
+                }
+            }
+        }
+    }
+    v.last_mut().expect("hay línea").measure(t, t.len().saturating_sub(1));
+    v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn run(s: &str, f: &mut Fonts) -> Vec<Run> {
+        vec![Run { text: s.into(), face: f.find("Carlito", false, false), size: 15., color: 0, underline: false, strike: false, rise: 0. }]
+    }
+    #[test]
+    fn huge_word() {
+        let mut f = Fonts::default();
+        let t = run(&"QUJDRE".repeat(5000), &mut f);
+        let i = std::time::Instant::now();
+        let v = compose(&t, Some(80.), 30., &mut f);
+        assert!((2..5).contains(&v.len()) && v.iter().all(|l| l.width <= 80.1));
+        let v = compose(&t, Some(80.), f32::INFINITY, &mut f);
+        assert!(v.len() > 1000 && v.iter().all(|l| l.width <= 80.1));
+        assert!(i.elapsed().as_secs() < 5);
+    }
+    #[test]
+    fn loses_no_letters() {
+        let mut f = Fonts::default();
+        let s = format!("iii {} fin\nñandú-{}", "i".repeat(300), "ñ".repeat(90));
+        let t = run(&s, &mut f);
+        let v = compose(&t, Some(60.), f32::INFINITY, &mut f);
+        let u: String = v.iter().flat_map(|l| l.pieces.iter().map(|p| p.shape.text.to_string())).collect();
+        assert_eq!(u, s.replace('\n', ""));
+    }
+}

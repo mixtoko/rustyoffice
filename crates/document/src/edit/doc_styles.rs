@@ -1,0 +1,611 @@
+//! Document styles for the panel: list them, apply them, create them, change them and delete them.
+//! The changes go to the `styles.xml` tree loaded as another part, so they are undone the same way.
+use super::*;
+use crate::styles::Styles;
+use ooxml::xml::Node;
+
+/// Internal Word names with the one they are shown as.
+const NAMES: &[(&str, &str)] = &[
+    ("normal", "Normal"),
+    ("title", "Título"),
+    ("subtitle", "Subtítulo"),
+    ("quote", "Cita"),
+    ("intense quote", "Cita destacada"),
+    ("list paragraph", "Párrafo de lista"),
+    ("no spacing", "Sin espaciado"),
+    ("caption", "Descripción"),
+    ("header", "Encabezado"),
+    ("footer", "Pie de página"),
+    ("footnote text", "Texto de nota al pie"),
+    ("endnote text", "Texto de nota final"),
+    ("comment text", "Texto de comentario"),
+    ("toc heading", "Título de índice"),
+    ("emphasis", "Énfasis"),
+    ("strong", "Texto en negrita"),
+    ("subtle emphasis", "Énfasis sutil"),
+    ("intense emphasis", "Énfasis intenso"),
+    ("subtle reference", "Referencia sutil"),
+    ("intense reference", "Referencia intensa"),
+    ("book title", "Título del libro"),
+    ("hyperlink", "Hipervínculo"),
+    ("default paragraph font", "Fuente de párrafo predeterminada"),
+    ("footnote reference", "Referencia de nota al pie"),
+    ("page number", "Número de página"),
+];
+/// Order of the children of `w:style`.
+const STYLE_ORDER: &[&str] = &[
+    "name", "aliases", "basedOn", "next", "link", "autoRedefine", "hidden", "uiPriority", "semiHidden", "unhideWhenUsed", "qFormat", "locked", "personal", "personalCompose",
+    "personalReply", "rsid", "pPr", "rPr", "tblPr", "trPr", "tcPr", "tblStylePr",
+];
+
+/// Display name of a style from the one Word stores.
+pub fn display_name(n: &str) -> String {
+    let l = n.to_lowercase();
+    if let Some(k) = l.strip_prefix("heading ") {
+        return format!("Título {k}");
+    }
+    if let Some(k) = l.strip_prefix("toc ") {
+        return format!("Índice {k}");
+    }
+    NAMES.iter().find(|x| x.0 == l).map_or_else(|| n.to_string(), |x| x.1.to_string())
+}
+
+/// What is seen and changed of a style. These are the values already resolved with their inheritance.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StyleProps {
+    pub name: String,
+    pub font: String,
+    pub size: f32,
+    pub color: Option<u32>,
+    pub bold: bool,
+    pub italic: bool,
+    pub align: Align,
+    pub left: f32,
+    pub right: f32,
+    /// First line indent; negative if it is hanging.
+    pub first_line: f32,
+    pub before: f32,
+    pub after: f32,
+    pub line_spacing: LineRule,
+    /// Identifier of the base style, or empty.
+    pub based: String,
+    /// Identifier of the style of the next paragraph, or empty if it is the same.
+    pub next: String,
+}
+impl Default for StyleProps {
+    fn default() -> Self {
+        let (p, c) = (PropP::default(), PropC::default());
+        StyleProps::from_props(String::new(), &p, &c, String::new(), String::new())
+    }
+}
+impl StyleProps {
+    fn from_props(name: String, p: &PropP, c: &PropC, based: String, next: String) -> Self {
+        StyleProps {
+            name,
+            font: c.font.to_string(),
+            size: c.size,
+            color: c.color,
+            bold: c.bold,
+            italic: c.italic,
+            align: p.align,
+            left: p.left,
+            right: p.right,
+            first_line: p.first_line,
+            before: p.before,
+            after: p.after,
+            line_spacing: p.line_spacing,
+            based,
+            next,
+        }
+    }
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct StyleInfo {
+    /// `styleId`, or `+name` if it is one of the usual ones the document does not have yet.
+    pub id: String,
+    pub character: bool,
+    /// Paragraphs (or texts) that use it.
+    pub uses: usize,
+    /// Created by the user: it can be deleted.
+    pub own: bool,
+    pub default: bool,
+    pub data: StyleProps,
+}
+
+impl Editor {
+    /// `styles.xml` as it is now, also if it has already been changed here.
+    fn styles_node(&mut self) -> Option<Node> {
+        let p = self.part_of("styles")?;
+        if let Some(x) = self.others.iter().find(|x| x.name == p) {
+            return Some(x.tree.root.to_node());
+        }
+        let n = self.q.xml(&p).ok();
+        self.q.refresh();
+        n
+    }
+    /// Position in `others` of the styles tree, creating the part if it does not exist.
+    pub(super) fn styles_part(&mut self) -> R<usize> {
+        let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:styles xmlns:w=\"{W}\"/>");
+        let p = match self.part_of("styles") {
+            Some(p) => p,
+            None => self.read_part("styles", "styles", &is_blank)?.0,
+        };
+        let i = self.load_part(&p).ok_or("no se pueden leer los estilos")?;
+        if self.others[i].tree.root.prefix().is_empty() || !self.others[i].tree.root.is("styles") {
+            return Err("el documento usa una variante de formato que no se puede ampliar".into());
+        }
+        Ok(i)
+    }
+    /// XML with the `w` prefix written as in the styles part.
+    fn styles_xml(&mut self, i: usize, s: &str) -> Elem {
+        let pre = self.others[i].tree.root.prefix().to_string();
+        let s = if pre == "w" { s.to_string() } else { s.replace("<w:", &format!("<{pre}:")).replace("</w:", &format!("</{pre}:")).replace(" w:", &format!(" {pre}:")) };
+        self.tree.from_text(&s)
+    }
+    /// Inserts a new style in `styles.xml`. It has to be within a step.
+    pub(super) fn insert_style(&mut self, xml: &str) -> R<()> {
+        let i = self.styles_part()?;
+        let x = self.styles_xml(i, xml);
+        let r = &self.others[i].tree.root;
+        // After the existing ones, before anything that is not a style.
+        let k = r.children.iter().rposition(|h| matches!(h, Child::E(e) if matches!(e.local(), "style" | "latentStyles" | "docDefaults"))).map_or(r.children.len(), |k| k + 1);
+        let id = r.id;
+        self.subst(id, k, 0, vec![Child::E(x)]);
+        Ok(())
+    }
+    /// The element of a style and its place among the children of the root.
+    fn style_elem(&mut self, id: &str) -> R<(usize, u32, usize, Elem)> {
+        let i = self.styles_part()?;
+        let r = &self.others[i].tree.root;
+        let k = r.children.iter().position(|h| matches!(h, Child::E(e) if e.is("style") && e.attr("styleId").as_deref() == Some(id))).ok_or("no existe ese estilo")?;
+        let Child::E(e) = &r.children[k] else { return Err("no existe ese estilo".into()) };
+        Ok((i, r.id, k, e.clone()))
+    }
+    fn in_use(&self, i: usize, id: &str) -> bool {
+        self.others[i].tree.root.elems().any(|s| s.attr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)))
+    }
+    /// Free identifier from a name.
+    fn free_id(&self, i: usize, name: &str) -> String {
+        let base: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).take(30).collect();
+        let mut id = if base.is_empty() { "Estilo".to_string() } else { base };
+        let mut n = 1;
+        let root = id.clone();
+        while self.in_use(i, &id) {
+            n += 1;
+            id = format!("{root}{n}");
+        }
+        id
+    }
+
+    /// Paragraph and character styles with their properties and how many times they are used.
+    pub fn list_styles(&mut self) -> Vec<StyleInfo> {
+        let Some(n) = self.styles_node() else { return vec![] };
+        let rels = self.q.relationships(&self.part);
+        let theme = self.q.theme(&rels);
+        self.q.refresh();
+        let mut e = Styles::read(Some(&n), theme);
+        // Uses: paragraphs by their already resolved style, texts by `rStyle`.
+        let mut uses: HashMap<String, usize> = HashMap::new();
+        all_paragraphs(&self.doc, &mut |p| *uses.entry(p.prop.style.clone()).or_default() += 1);
+        let mut car: HashMap<String, usize> = HashMap::new();
+        let mut tally = |x: &Elem| {
+            x.walk(&mut |y| {
+                if y.is("rStyle") {
+                    if let Some(v) = y.attr("val") {
+                        *car.entry(v).or_default() += 1;
+                    }
+                }
+            })
+        };
+        tally(&self.tree.root);
+        self.others.iter().filter(|p| !p.tree.root.is("styles")).for_each(|p| tally(&p.tree.root));
+        let default = e.default_para.clone().unwrap_or_default();
+        let mut v = vec![];
+        let val = |s: &Node, k: &str| s.child(k).and_then(|x| x.attr("val")).map(String::from);
+        for s in n.all_items("style") {
+            let character = match s.attr("type") {
+                Some("paragraph") => false,
+                Some("character") => true,
+                _ => continue,
+            };
+            let Some(id) = s.attr("styleId").map(String::from) else { continue };
+            let u = if character { car.get(&id).copied().unwrap_or(0) } else { uses.get(&id).copied().unwrap_or(0) };
+            let hidden = s.child("semiHidden").is_some_and(|x| x.attr("val") != Some("0")) || s.child("hidden").is_some_and(|x| x.attr("val") != Some("0"));
+            // The default paragraph font is not a style to choose.
+            if character && matches!(s.attr("default"), Some("1" | "true")) || hidden && u == 0 && id != default {
+                continue;
+            }
+            let name = display_name(&val(s, "name").unwrap_or_else(|| id.clone()));
+            let (p, c) = if character {
+                let (p, mut c) = e.base();
+                e.character(&mut c, &id);
+                (p, c)
+            } else {
+                e.paragraph(Some(&id), &[])
+            };
+            let next = val(s, "next").filter(|x| *x != id).unwrap_or_default();
+            let data = StyleProps::from_props(name, &p, &c, val(s, "basedOn").unwrap_or_default(), next);
+            v.push(StyleInfo { own: matches!(s.attr("customStyle"), Some("1" | "true")), default: id == default, id, character, uses: u, data });
+        }
+        // The usual ones, even if the document does not have them.
+        for (k, to_view, pp, rp) in super::STYLES {
+            if pp.is_empty() || n.all_items("style").any(|s| s.attr("type") == Some("paragraph") && s.child("name").and_then(|m| m.attr("val")).is_some_and(|m| m.eq_ignore_ascii_case(k))) {
+                continue;
+            }
+            let sample = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"x\"><w:basedOn w:val=\"{}\"/><w:pPr>{pp}</w:pPr><w:rPr>{rp}</w:rPr></w:style>", ooxml::tree::escape(&default));
+            let Ok(x) = Node::read(sample.as_bytes()) else { continue };
+            let (mut p, mut c) = e.paragraph(Some(&default), &[]);
+            if let Some(q) = x.child("pPr") {
+                e.apply_para(&mut p, q);
+            }
+            if let Some(q) = x.child("rPr") {
+                e.apply_char(&mut c, q);
+            }
+            v.push(StyleInfo { id: format!("+{k}"), character: false, uses: 0, own: false, default: false, data: StyleProps::from_props(to_view.to_string(), &p, &c, default.clone(), String::new()) });
+        }
+        v
+    }
+
+    /// Sets a character style on the selection, or removes it with `None`.
+    pub fn char_style(&mut self, sel: Selection, id: Option<&str>) -> R<Selection> {
+        if sel.0 == sel.1 {
+            return Err("Elige primero el texto".into());
+        }
+        let id = id.map(String::from);
+        self.step(sel, false, |e| {
+            e.in_runs(sel, &mut |e, r| {
+                r.remove("rStyle");
+                if let Some(v) = &id {
+                    let k = e.e("rStyle", &[("val", v)]);
+                    insert(r, k, R_ORDER);
+                }
+            })?;
+            Ok(sel)
+        })
+    }
+    /// Applies something to the properties of each run of the selection, splitting them at its edges.
+    pub(super) fn in_runs(&mut self, s: Selection, f: &mut dyn FnMut(&mut Editor, &mut Elem)) -> R<()> {
+        let (a, b) = self.normalized(s);
+        for p in self.spans((a, b)) {
+            let mut fu = self.fonts(p);
+            let n = len(&fu);
+            let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { n });
+            let (pp, i, mut e) = self.place(p)?;
+            isolate(&mut self.tree, &mut e, &mut fu, d);
+            isolate(&mut self.tree, &mut e, &mut fu, h);
+            let mut finished = HashSet::new();
+            for (begin, x) in runs(&fu) {
+                if x.id == 0 || begin < d || begin + x.len > h {
+                    continue;
+                }
+                let Some(c) = path(&e, x.id) else { continue };
+                let Some(r) = e.at_path_mut(&c[..c.len() - 1]).filter(|r| finished.insert(r.id)) else { continue };
+                self.rpr(r, &[]);
+                if let Some(k) = r.child_mut("rPr") {
+                    f(self, k);
+                }
+            }
+            self.set_paragraph(pp, i, e);
+        }
+        Ok(())
+    }
+
+    /// Creates a style with the look of the selection and applies it. Returns its identifier.
+    pub fn new_style(&mut self, sel: Selection, name: &str, character: bool) -> R<(Selection, String)> {
+        let name: String = name.chars().filter(|c| !c.is_control()).take(100).collect::<String>().trim().to_string();
+        if name.is_empty() {
+            return Err("El estilo necesita un nombre".into());
+        }
+        let i = self.styles_part()?;
+        let repeated = self.others[i].tree.root.elems().any(|s| s.is("style") && s.child("name").and_then(|n| n.attr("val")).is_some_and(|n| n.eq_ignore_ascii_case(&name) || display_name(&n).eq_ignore_ascii_case(&name)));
+        if repeated {
+            return Err("Ya hay un estilo con ese nombre".into());
+        }
+        let id = self.free_id(i, &name);
+        let (a, _) = self.normalized(sel);
+        let (_, _, para) = self.place(a.p)?;
+        // Format of the first selected letter, or of the paragraph mark if there is no text.
+        let f = self.fonts(a.p);
+        let rpr = format_at(&para, &f, a.i + 1).map(|mut r| {
+            for k in ["rStyle", "lang", "noProof", "rPrChange", "ins", "del", "webHidden", "vanish", "specVanish"] {
+                r.remove(k);
+            }
+            r
+        });
+        let strip_r: Vec<String> = rpr.iter().flat_map(|r| r.elems().map(|x| x.local().to_string())).collect();
+        let inside = |e: Option<&Elem>| e.map(interior_w).unwrap_or_default();
+        let r_xml = inside(rpr.as_ref());
+        let xml_escape = ooxml::tree::escape(&name);
+        let xml = if character {
+            format!("<w:style xmlns:w=\"{W}\" w:type=\"character\" w:customStyle=\"1\" w:styleId=\"{id}\"><w:name w:val=\"{xml_escape}\"/><w:qFormat/><w:rPr>{r_xml}</w:rPr></w:style>")
+        } else {
+            let base = self.paragraph(a.p).map(|p| p.prop.style.clone()).unwrap_or_default();
+            let ppr = para.child("pPr").cloned().map(|mut q| {
+                for k in ["pStyle", "numPr", "sectPr", "rPr", "pPrChange", "framePr", "cnfStyle", "divId"] {
+                    q.remove(k);
+                }
+                q
+            });
+            let p_xml = inside(ppr.as_ref());
+            let base = if base.is_empty() { String::new() } else { format!("<w:basedOn w:val=\"{}\"/>", ooxml::tree::escape(&base)) };
+            format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:customStyle=\"1\" w:styleId=\"{id}\"><w:name w:val=\"{xml_escape}\"/>{base}<w:next w:val=\"{id}\"/><w:qFormat/><w:pPr>{p_xml}</w:pPr><w:rPr>{r_xml}</w:rPr></w:style>")
+        };
+        let d = self.step(sel, false, |e| {
+            e.insert_style(&xml)?;
+            if character {
+                let id2 = id.clone();
+                e.in_runs(sel, &mut |e, r| {
+                    r.children.retain(|h| !matches!(h, Child::E(x) if strip_r.iter().any(|q| q == x.local())));
+                    r.remove("rStyle");
+                    let k = e.e("rStyle", &[("val", &id2)]);
+                    insert(r, k, R_ORDER);
+                })?;
+            } else {
+                // The paragraph now uses the style: the direct formatting is already in it.
+                for p in e.spans(e.normalized(sel)) {
+                    let (pp, k, mut x) = e.place(p)?;
+                    if x.child("pPr").is_none() {
+                        let q = e.e("pPr", &[]);
+                        x.children.insert(0, Child::E(q));
+                    }
+                    let style = e.e("pStyle", &[("val", &id)]);
+                    if let Some(q) = x.child_mut("pPr") {
+                        for n in ["pStyle", "spacing", "ind", "jc", "keepNext", "keepLines", "pBdr", "shd", "tabs", "contextualSpacing", "outlineLvl"] {
+                            q.remove(n);
+                        }
+                        insert(q, style, PPR_ORDER);
+                    }
+                    for r in x.elems_mut().filter(|r| r.is("r")) {
+                        if let Some(k) = r.child_mut("rPr") {
+                            k.children.retain(|h| !matches!(h, Child::E(y) if strip_r.iter().any(|q| q == y.local())));
+                        }
+                    }
+                    e.set_paragraph(pp, k, x);
+                }
+            }
+            Ok(sel)
+        })?;
+        Ok((d, id))
+    }
+
+    /// Changes a style: only what differs from what it already had is written.
+    pub fn modify_style(&mut self, sel: Selection, id: &str, new: &StyleProps) -> R<Selection> {
+        let id = if id.starts_with('+') { self.style_id(id)? } else { id.to_string() };
+        let before = self.list_styles().into_iter().find(|x| x.id == id).ok_or("no existe ese estilo")?;
+        if new.based == id || !new.based.is_empty() && self.style_chain(&new.based).iter().any(|x| *x == id) {
+            return Err("Un estilo no puede basarse en sí mismo".into());
+        }
+        let a = &before.data;
+        let character = before.character;
+        self.step(sel, false, |e| {
+            let (i, root, k, mut s) = e.style_elem(&id)?;
+            let pre = s.prefix().to_string();
+            let child = |e: &mut Editor, s: &mut Elem, n: &str, at: &[(&str, &str)]| {
+                s.remove(n);
+                let x = e.styles_xml(i, &format!("<w:{n} {}/>", at.iter().map(|(k, v)| format!("w:{k}=\"{}\"", ooxml::tree::escape(v))).collect::<Vec<_>>().join(" ")));
+                insert(s, x, STYLE_ORDER);
+            };
+            if new.name.trim() != a.name && !new.name.trim().is_empty() {
+                child(e, &mut s, "name", &[("val", new.name.trim())]);
+            }
+            if new.based != a.based {
+                if new.based.is_empty() {
+                    s.remove("basedOn");
+                } else {
+                    child(e, &mut s, "basedOn", &[("val", &new.based)]);
+                }
+            }
+            if new.next != a.next && !character {
+                let v = if new.next.is_empty() { id.clone() } else { new.next.clone() };
+                child(e, &mut s, "next", &[("val", &v)]);
+            }
+            // Character properties.
+            let mut r = s.child("rPr").cloned().unwrap_or_else(|| e.styles_xml(i, "<w:rPr/>"));
+            let set = |e: &mut Editor, r: &mut Elem, names: &[&str], at: &[(&str, String)]| {
+                for n in names {
+                    r.remove(n);
+                    let x = e.styles_xml(i, &format!("<w:{n} {}/>", at.iter().map(|(k, v)| format!("w:{k}=\"{}\"", ooxml::tree::escape(v))).collect::<Vec<_>>().join(" ")));
+                    insert(r, x, R_ORDER);
+                }
+            };
+            let on = |b: bool| if b { "1".to_string() } else { "0".to_string() };
+            if new.font != a.font && !new.font.trim().is_empty() {
+                let f = new.font.trim().to_string();
+                set(e, &mut r, &["rFonts"], &[("ascii", f.clone()), ("hAnsi", f.clone()), ("eastAsia", f.clone()), ("cs", f)]);
+            }
+            if (new.size - a.size).abs() > 0.01 {
+                let t = ((new.size * 2.).round().clamp(2., 3276.) as i32).to_string();
+                set(e, &mut r, &["sz", "szCs"], &[("val", t)]);
+            }
+            if new.color != a.color {
+                set(e, &mut r, &["color"], &[("val", new.color.map_or("auto".into(), |c| format!("{c:06X}")))]);
+            }
+            if new.bold != a.bold {
+                set(e, &mut r, &["b", "bCs"], &[("val", on(new.bold))]);
+            }
+            if new.italic != a.italic {
+                set(e, &mut r, &["i", "iCs"], &[("val", on(new.italic))]);
+            }
+            s.remove("rPr");
+            if r.elems().next().is_some() {
+                insert(&mut s, r, STYLE_ORDER);
+            }
+            // Paragraph properties.
+            if !character {
+                let mut q = s.child("pPr").cloned().unwrap_or_else(|| e.styles_xml(i, "<w:pPr/>"));
+                let tw = |v: f32| ((v * 20.).round() as i32).to_string();
+                let set = |e: &mut Editor, q: &mut Elem, n: &str, at: &[(&str, String)]| {
+                    let mut x = q.child(n).cloned().unwrap_or_else(|| e.styles_xml(i, &format!("<w:{n}/>")));
+                    q.remove(n);
+                    for (k, v) in at {
+                        x.set_attr(&format!("{pre}:{k}"), v);
+                    }
+                    insert(q, x, PPR_ORDER);
+                };
+                if new.align != a.align {
+                    let k = match new.align {
+                        Align::Left => "left",
+                        Align::Center => "center",
+                        Align::Right => "right",
+                        Align::Justified => "both",
+                    };
+                    q.remove("jc");
+                    set(e, &mut q, "jc", &[("val", k.into())]);
+                }
+                if new.left != a.left || new.right != a.right || new.first_line != a.first_line {
+                    let mut x = q.child("ind").cloned().unwrap_or_else(|| e.styles_xml(i, "<w:ind/>"));
+                    for k in ["start", "end", "firstLine", "hanging", "firstLineChars", "hangingChars", "leftChars", "rightChars", "startChars", "endChars"] {
+                        x.remove_attr(k);
+                    }
+                    q.remove("ind");
+                    x.set_attr(&format!("{pre}:left"), &tw(new.left));
+                    x.set_attr(&format!("{pre}:right"), &tw(new.right));
+                    if new.first_line < 0. {
+                        x.set_attr(&format!("{pre}:hanging"), &tw(-new.first_line));
+                    } else {
+                        x.set_attr(&format!("{pre}:firstLine"), &tw(new.first_line));
+                    }
+                    insert(&mut q, x, PPR_ORDER);
+                }
+                let mut sp: Vec<(&str, String)> = vec![];
+                if new.before != a.before {
+                    sp.push(("before", tw(new.before.max(0.))));
+                    sp.push(("beforeAutospacing", "0".into()));
+                }
+                if new.after != a.after {
+                    sp.push(("after", tw(new.after.max(0.))));
+                    sp.push(("afterAutospacing", "0".into()));
+                }
+                if new.line_spacing != a.line_spacing {
+                    let (l, rule) = match new.line_spacing {
+                        LineRule::Multiple(m) => (((m * 240.).round().max(1.) as i32).to_string(), "auto"),
+                        LineRule::AtLeast(m) => (tw(m.max(1.)), "atLeast"),
+                        LineRule::Exact(m) => (tw(m.max(1.)), "exact"),
+                    };
+                    sp.push(("line", l));
+                    sp.push(("lineRule", rule.into()));
+                }
+                if !sp.is_empty() {
+                    set(e, &mut q, "spacing", &sp);
+                }
+                s.remove("pPr");
+                if q.elems().next().is_some() {
+                    insert(&mut s, q, STYLE_ORDER);
+                }
+            }
+            e.subst(root, k, 1, vec![Child::E(s)]);
+            Ok(sel)
+        })
+    }
+    /// The style and its ancestors upwards.
+    fn style_chain(&mut self, id: &str) -> Vec<String> {
+        let Some(n) = self.styles_node() else { return vec![] };
+        let mut v: Vec<String> = vec![];
+        let mut a = Some(id.to_string());
+        while let Some(x) = a.take() {
+            if v.contains(&x) || v.len() > 64 {
+                break;
+            }
+            a = n.all_items("style").find(|s| s.attr("styleId") == Some(x.as_str())).and_then(|s| s.child("basedOn")?.attr("val").map(String::from));
+            v.push(x);
+        }
+        v
+    }
+
+    /// Deletes a style created by the user. Whatever used it moves to its base style.
+    pub fn delete_style(&mut self, sel: Selection, id: &str) -> R<Selection> {
+        let (_, _, _, s) = self.style_elem(id)?;
+        if !matches!(s.attr("customStyle").as_deref(), Some("1" | "true")) {
+            return Err("Solo se borran los estilos creados a mano".into());
+        }
+        let base = s.child("basedOn").and_then(|b| b.attr("val"));
+        let character = s.attr("type").as_deref() == Some("character");
+        let id = id.to_string();
+        self.step(sel, false, |e| {
+            // References in the body and in the other parts.
+            let mut changes: Vec<(u32, usize, Elem)> = vec![];
+            let scan = |root: &Elem, changes: &mut Vec<(u32, usize, Elem)>| {
+                fn query(x: &Elem, id: &str, character: bool, parent: u32, k: usize, v: &mut Vec<(u32, usize, Elem)>) {
+                    let uses = |y: &Elem| y.is(if character { "rStyle" } else { "pStyle" }) && y.attr("val").as_deref() == Some(id);
+                    // The whole paragraph is replaced, which is what gets read again.
+                    if x.is("p") {
+                        let mut any = false;
+                        x.walk(&mut |y| any |= uses(y));
+                        if any {
+                            v.push((parent, k, x.clone()));
+                        }
+                        return;
+                    }
+                    for (j, h) in x.children.iter().enumerate() {
+                        if let Child::E(y) = h {
+                            query(y, id, character, x.id, j, v);
+                        }
+                    }
+                }
+                query(root, &id, character, 0, 0, changes);
+            };
+            scan(&e.tree.root, &mut changes);
+            for p in &e.others {
+                if !p.tree.root.is("styles") {
+                    scan(&p.tree.root, &mut changes);
+                }
+            }
+            for (parent, k, mut x) in changes {
+                let pre = x.prefix().to_string();
+                x.walk_mut(&mut |y| {
+                    let es = y.is(if character { "rStyle" } else { "pStyle" });
+                    let removes = |h: &Child| matches!(h, Child::E(z) if z.is(if character { "rStyle" } else { "pStyle" }) && z.attr("val").as_deref() == Some(id.as_str()));
+                    if !es && y.children.iter().any(removes) {
+                        match &base {
+                            Some(b) if !character => {
+                                for h in y.children.iter_mut() {
+                                    if let Child::E(z) = h {
+                                        if z.is("pStyle") {
+                                            z.set_attr(&format!("{pre}:val"), b);
+                                        }
+                                    }
+                                }
+                            }
+                            _ => y.children.retain(|h| !removes(h)),
+                        }
+                    }
+                });
+                e.subst(parent, k, 1, vec![Child::E(x)]);
+            }
+            // Those based on it move to its base.
+            let (i, root, _, _) = e.style_elem(&id)?;
+            let children: Vec<(usize, Elem)> = e.others[i].tree.root.children.iter().enumerate().filter_map(|(k, h)| if let Child::E(s) = h { (s.is("style") && s.elems().any(|b| (b.is("basedOn") || b.is("next")) && b.attr("val").as_deref() == Some(id.as_str()))).then(|| (k, s.clone())) } else { None }).collect();
+            for (k, mut s) in children {
+                let other = s.attr("styleId").unwrap_or_default();
+                for b in s.elems_mut() {
+                    if b.attr("val").as_deref() == Some(id.as_str()) {
+                        if b.is("basedOn") {
+                            match &base {
+                                Some(v) => b.set_attr("w:val", v),
+                                None => b.set_attr("w:val", ""),
+                            }
+                        } else if b.is("next") {
+                            b.set_attr("w:val", &other);
+                        }
+                    }
+                }
+                s.children.retain(|h| !matches!(h, Child::E(b) if b.is("basedOn") && b.attr("val").as_deref() == Some("")));
+                e.subst(root, k, 1, vec![Child::E(s)]);
+            }
+            let (_, root, k, _) = e.style_elem(&id)?;
+            e.subst(root, k, 1, vec![]);
+            e.near(sel.1, None)
+        })
+    }
+}
+
+/// Content of an element written with the `w` prefix.
+fn interior_w(e: &Elem) -> String {
+    let pre = e.prefix().to_string();
+    let mut o = String::new();
+    e.elems().for_each(|y| y.write(&mut o));
+    if pre == "w" || pre.is_empty() {
+        return o;
+    }
+    o.replace(&format!("<{pre}:"), "<w:").replace(&format!("</{pre}:"), "</w:").replace(&format!(" {pre}:"), " w:")
+}

@@ -1,0 +1,455 @@
+//! Data validation: the dialog, the arrow of the lists, the input message
+//! and the warning when typing a value that is not allowed.
+use super::*;
+use ::spreadsheet::functions::{to_spanish, to_english};
+use ::spreadsheet::validation::{Warning, Class, Validation};
+use ::spreadsheet::Range;
+use ooxml::format::Format as Code;
+
+const PAGES: [&str; 3] = ["Criterio", "Mensaje de entrada", "Mensaje de error"];
+const CLASSES: [(&str, Class); 8] = [
+    ("Cualquier valor", Class::Any),
+    ("Número entero", Class::Whole),
+    ("Número decimal", Class::Decimal),
+    ("Lista", Class::List),
+    ("Fecha", Class::Date),
+    ("Hora", Class::Hour),
+    ("Longitud del texto", Class::TextLength),
+    ("Fórmula propia", Class::Own),
+];
+const OPERATORS: [(&str, &str); 8] = [
+    ("entre", "between"),
+    ("no entre", "notBetween"),
+    ("igual a", "equal"),
+    ("distinto de", "notEqual"),
+    ("mayor que", "greaterThan"),
+    ("menor que", "lessThan"),
+    ("mayor o igual que", "greaterThanOrEqual"),
+    ("menor o igual que", "lessThanOrEqual"),
+];
+const ALERTS: [(&str, Warning); 3] = [("Detener", Warning::Stop), ("Advertencia", Warning::Warn), ("Información", Warning::Inform)];
+
+const V1: u8 = 1;
+const V2: u8 = 2;
+const SOURCE: u8 = 3;
+const INPUT_TITLE: u8 = 4;
+const INPUT_MSG: u8 = 5;
+const TITLE_ERROR: u8 = 6;
+const MSG_ERROR: u8 = 7;
+
+struct ValidationDialog {
+    sheet: usize,
+    range: Range,
+    page: usize,
+    class: usize,
+    op: usize,
+    blank: bool,
+    arrow: bool,
+    input: bool,
+    error: bool,
+    warning: usize,
+    f1904: bool,
+    /// There already was one: it can be removed.
+    existing: bool,
+}
+
+fn code_of(c: Class) -> &'static str {
+    match c {
+        Class::Date => "dd/mm/yyyy",
+        Class::Hour => "hh:mm:ss",
+        _ => "General",
+    }
+}
+/// A limit as it is typed: number, date or time in Spanish, or a formula.
+fn show(f: &str, c: Class, f1904: bool) -> String {
+    if f.is_empty() {
+        return String::new();
+    }
+    match f.trim().parse::<f64>() {
+        Ok(n) if matches!(c, Class::Date | Class::Hour) => Code::parse(code_of(c)).number(n, f1904).text,
+        Ok(n) => crate::regional::decimal(n.to_string()),
+        Err(_) => format!("={}", to_spanish(f)),
+    }
+}
+fn read_limit(s: &str, f1904: bool) -> Result<String, String> {
+    let t = s.trim();
+    if t.is_empty() {
+        return Err("Falta un valor".into());
+    }
+    if let Some(f) = t.strip_prefix('=') {
+        let f = to_english(f)?;
+        ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
+        return Ok(f);
+    }
+    let today = ::spreadsheet::eval::today(f1904);
+    ::spreadsheet::input::number(t, today, f1904).map(|x| x.0.to_string()).ok_or_else(|| trf!("«{}» no es un número, una fecha ni una hora", t))
+}
+/// Source of the list: values separated by semicolons, or a range with =.
+fn show_source(f: &str) -> String {
+    match f.trim().strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
+        Some(t) => t.replace("\"\"", "\"").split(',').map(str::trim).collect::<Vec<_>>().join(&::ooxml::regional::current().separator.to_string()),
+        None if f.is_empty() => String::new(),
+        None => format!("={}", to_spanish(f)),
+    }
+}
+fn read_source(s: &str) -> Result<String, String> {
+    let t = s.trim();
+    if let Some(f) = t.strip_prefix('=') {
+        return to_english(f);
+    }
+    // `;` always; `,` too where it separates arguments.
+    let sep = ::ooxml::regional::current().separator;
+    let v: Vec<&str> = t.split([';', sep]).map(str::trim).filter(|x| !x.is_empty()).collect();
+    if v.is_empty() {
+        return Err("Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9".into());
+    }
+    let s = format!("\"{}\"", v.join(",").replace('"', "\"\""));
+    if s.len() > 257 {
+        return Err("La lista escrita no puede pasar de 255 caracteres: usa un rango".into());
+    }
+    Ok(s)
+}
+
+impl App {
+    pub(in super::super) fn open_validation(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((sheet, range, (f, c))) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        if h.protected {
+            return self.warn("La hoja está protegida");
+        }
+        let f1904 = v.workbook.f1904;
+        let x = h.validation(f, c).cloned();
+        let existing = x.is_some();
+        let x = x.unwrap_or(Validation { blank: true, dropdown: true, ..Default::default() });
+        let class = CLASSES.iter().position(|k| k.1 == x.class).unwrap_or(0);
+        let op = OPERATORS.iter().position(|k| k.1 == x.operator).unwrap_or(0);
+        let (te, me) = x.input.clone().unwrap_or_default();
+        let (tr, mr) = x.error.clone().unwrap_or_default();
+        let d = ValidationDialog {
+            sheet,
+            range,
+            page: 0,
+            class,
+            op,
+            blank: x.blank,
+            arrow: x.dropdown,
+            input: x.input.is_some(),
+            error: !existing || x.error.is_some() || x.class != Class::Any,
+            warning: ALERTS.iter().position(|k| k.1 == x.warning).unwrap_or(0),
+            f1904,
+            existing,
+        };
+        let (v1, v2) = if x.class == Class::List { (String::new(), String::new()) } else { (show(&x.f1, x.class, f1904), show(&x.f2, x.class, f1904)) };
+        let fields = vec![(V1, v1), (V2, v2), (SOURCE, if x.class == Class::List { show_source(&x.f1) } else { String::new() }), (INPUT_TITLE, te), (INPUT_MSG, me), (TITLE_ERROR, tr), (MSG_ERROR, mr)];
+        self.open_dialog(Box::new(d), fields, 10);
+    }
+}
+
+impl Content for ValidationDialog {
+    fn title(&self) -> String {
+        "Validación de datos".into()
+    }
+    fn width(&self) -> f32 {
+        540.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let rot = |s: &str| Control::Label(s.into());
+        let list = |id: u8, width: f32, v: Vec<&str>, e: usize| Control::Dropdown { id, width, options: v.into_iter().map(String::from).collect(), selected: e };
+        let bbox = |id: u8, s: &str, on: bool| Control::Checkbox { id, text: s.into(), on };
+        let mut f = vec![vec![Control::Tabs { id: 0, options: PAGES.to_vec(), selected: self.page }]];
+        match self.page {
+            0 => {
+                let class = CLASSES[self.class].1;
+                f.push(vec![rot("Permitir"), list(10, 200., CLASSES.iter().map(|x| x.0).collect(), self.class), bbox(12, "Dejar en blanco", self.blank)]);
+                match class {
+                    Class::Any => f.push(vec![Control::Muted("Se puede escribir cualquier cosa.".into())]),
+                    Class::List => {
+                        f.push(vec![rot("Origen"), Control::TextField { id: SOURCE, width: 380. }]);
+                        f.push(vec![Control::Muted("Valores separados por punto y coma, o un rango como =$A$1:$A$9".into())]);
+                        f.push(vec![bbox(13, "Flecha para desplegar la lista en la celda", self.arrow)]);
+                    }
+                    Class::Own => {
+                        f.push(vec![rot("Fórmula"), Control::TextField { id: V1, width: 380. }]);
+                        f.push(vec![Control::Muted("Debe dar VERDADERO; como si fuera la de la primera celda".into())]);
+                    }
+                    _ => {
+                        f.push(vec![rot("Datos"), list(11, 200., OPERATORS.iter().map(|x| x.0).collect(), self.op)]);
+                        let (a, b) = if self.op < 2 { ("Mínimo", Some("Máximo")) } else { ("Valor", None) };
+                        let mut v = vec![rot(a), Control::TextField { id: V1, width: 140. }];
+                        if let Some(b) = b {
+                            v.extend([rot(b), Control::TextField { id: V2, width: 140. }]);
+                        }
+                        f.push(v);
+                        let help = match class {
+                            Class::Date => "Fechas como 31/12/2025, o una fórmula como =HOY()",
+                            Class::Hour => "Horas como 9:30",
+                            Class::TextLength => "Número de caracteres",
+                            _ => "Números, o una fórmula que empiece por =",
+                        };
+                        f.push(vec![Control::Muted(help.into())]);
+                    }
+                }
+            }
+            1 => {
+                f.push(vec![bbox(14, "Mostrar este mensaje al elegir la celda", self.input)]);
+                f.push(vec![rot("Título "), Control::TextField { id: INPUT_TITLE, width: 400. }]);
+                f.push(vec![rot("Mensaje"), Control::TextField { id: INPUT_MSG, width: 400. }]);
+            }
+            _ => {
+                f.push(vec![bbox(15, "Avisar al escribir un valor que no vale", self.error)]);
+                f.push(vec![rot("Estilo "), list(16, 160., ALERTS.iter().map(|x| x.0).collect(), self.warning)]);
+                f.push(vec![rot("Título "), Control::TextField { id: TITLE_ERROR, width: 400. }]);
+                f.push(vec![rot("Mensaje"), Control::TextField { id: MSG_ERROR, width: 400. }]);
+                f.push(vec![Control::Muted(
+                    match ALERTS[self.warning].1 {
+                        Warning::Stop => "No deja escribirlo.",
+                        Warning::Warn => "Pregunta si se quiere dejar así.",
+                        Warning::Inform => "Solo lo dice; se puede dejar o cancelar.",
+                    }
+                    .into(),
+                )]);
+            }
+        }
+        if self.existing {
+            f.push(vec![Control::Button { id: 20, text: "Quitar la validación".into() }]);
+        }
+        f
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(0, i) => self.page = i as usize % PAGES.len(),
+            Act::Choose(10, i) => self.class = i as usize % CLASSES.len(),
+            Act::Choose(11, i) => self.op = i as usize % OPERATORS.len(),
+            Act::Toggle(12) => self.blank = !self.blank,
+            Act::Toggle(13) => self.arrow = !self.arrow,
+            Act::Toggle(14) => self.input = !self.input,
+            Act::Toggle(15) => self.error = !self.error,
+            Act::Choose(16, i) => self.warning = i as usize % ALERTS.len(),
+            Act::Button(20) => {
+                let (sheet, r) = (self.sheet, self.range);
+                match app.edit(|e, w| e.validate(&mut w.workbook, sheet, r, None)) {
+                    Some(()) => d.close = true,
+                    None => d.note = Some(conditional::note(app)),
+                }
+            }
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let class = CLASSES[self.class].1;
+        let t = |id: u8| d.text(id).to_string();
+        let mut v = Validation { class, blank: self.blank, dropdown: self.arrow, warning: ALERTS[self.warning].1, ..Default::default() };
+        match class {
+            Class::Any => {}
+            Class::List => v.f1 = read_source(&t(SOURCE))?,
+            Class::Own => {
+                let f = t(V1);
+                if f.trim().is_empty() {
+                    return Err("Escribe la fórmula".into());
+                }
+                let f = to_english(f.trim().trim_start_matches('='))?;
+                ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
+                v.f1 = f;
+            }
+            _ => {
+                v.operator = OPERATORS[self.op].1.into();
+                v.f1 = read_limit(&t(V1), self.f1904)?;
+                if self.op < 2 {
+                    v.f2 = read_limit(&t(V2), self.f1904)?;
+                }
+            }
+        }
+        let short = |s: String| s.chars().take(255).collect::<String>();
+        if self.input {
+            v.input = Some((short(t(INPUT_TITLE)), short(t(INPUT_MSG))));
+        }
+        if self.error && class != Class::Any {
+            v.error = Some((short(t(TITLE_ERROR)), short(t(MSG_ERROR))));
+        }
+        let (sheet, r) = (self.sheet, self.range);
+        let remove = class == Class::Any && v.input.is_none();
+        app.edit(|e, w| e.validate(&mut w.workbook, sheet, r, (!remove).then_some(v))).ok_or_else(|| conditional::note(app))
+    }
+}
+
+/// Warning after typing a value that is not allowed.
+struct Message {
+    title: String,
+    text: String,
+    warning: Warning,
+}
+impl Content for Message {
+    fn title(&self) -> String {
+        self.title.clone()
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut v: Vec<Vec<Control>> = self.text.lines().take(8).map(|l| vec![Control::Label(l.chars().take(70).collect())]).collect();
+        if self.warning == Warning::Warn {
+            v.push(vec![Control::Label("¿Quieres dejarlo así?".into())]);
+        }
+        v
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some(match self.warning {
+            Warning::Stop => "Reintentar",
+            Warning::Warn => "Sí",
+            Warning::Inform => "Aceptar",
+        })
+    }
+    fn accept(&mut self, _: &mut App, _: &mut Dialog) -> Result<(), String> {
+        Ok(())
+    }
+    fn cancel(&mut self, app: &mut App, _: &mut Dialog) {
+        match self.warning {
+            // Typing stops and the cell stays as it was.
+            Warning::Stop => {
+                if let Some(p) = app.tabs.get_mut(app.current) {
+                    p.cell = None;
+                }
+            }
+            _ => {
+                let Some(p) = app.tabs.get_mut(app.current) else { return };
+                let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return };
+                let before = v.names();
+                if let Some((i, r)) = e.revert(&mut v.workbook) {
+                    v.after_edit(&before);
+                    v.go_to_sheet(i);
+                    v.go_to_cell(r.f0, r.c0);
+                }
+            }
+        }
+    }
+}
+
+impl App {
+    /// After typing into a cell: if its validation does not allow it, warns. False if typing must go on.
+    pub(in super::super) fn validate_typed(&mut self, sheet: usize, f: u32, c: u32) -> bool {
+        let Some(v) = self.sheet_view() else { return true };
+        let Some(h) = v.workbook.sheets.get(sheet).cloned() else { return true };
+        let Some(x) = h.validation(f, c) else { return true };
+        let value = ::spreadsheet::eval::cell_value(&v.workbook, &h, f, c);
+        // Without an error alert, Excel also lets anything be typed.
+        if x.class == Class::Any || x.error.is_none() || x.matches(&v.workbook, &h, (f, c), &value) {
+            return true;
+        }
+        let (title, text) = x.error.clone().unwrap_or_default();
+        let title = if title.trim().is_empty() { "Valor no válido".to_string() } else { title };
+        let text = if text.trim().is_empty() { "El valor no cumple la validación de esta celda.".to_string() } else { text };
+        let warning = x.warning;
+        if warning == Warning::Stop {
+            let Some(p) = self.tabs.get_mut(self.current) else { return true };
+            let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return true };
+            let before = v.names();
+            e.revert(&mut v.workbook);
+            v.after_edit(&before);
+        }
+        self.open_dialog(Box::new(Message { title, text, warning }), vec![], 0);
+        warning != Warning::Stop
+    }
+
+    /// List arrow and input message of the active cell.
+    pub(in super::super) fn paint_validation(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        if self.menu.is_some() || self.dialog.is_some() || self.filter.is_some() || self.prompt.is_some() {
+            return;
+        }
+        let is_editing = self.tabs.get(self.current).is_some_and(|p| p.cell.is_some());
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        if h.validations.is_empty() {
+            return;
+        }
+        let Some((_, (f, c))) = v.selection() else { return };
+        let Some(x) = h.validation(f, c) else { return };
+        let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
+        let body = v.body();
+        let outside = bbox[0] + bbox[2] < body[0] || bbox[1] + bbox[3] < body[1] || bbox[0] > body[0] + body[2] || bbox[1] > body[1] + body[3];
+        if outside {
+            return;
+        }
+        let (arrow, input) = (x.class == Class::List && x.dropdown, x.input.clone());
+        if arrow && !is_editing {
+            let s = bbox[3].clamp(14., 22.);
+            let q = [bbox[0] + bbox[2] + 1., bbox[1] + bbox[3] - s, s, s];
+            o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.field });
+            o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
+            o.push(Command::Polygon { points: vec![(q[0] + s / 2. - 4., q[1] + s / 2. - 2.), (q[0] + s / 2. + 4., q[1] + s / 2. - 2.), (q[0] + s / 2., q[1] + s / 2. + 3.)], color: t.text });
+            self.areas.push((q, Action::Dialog(Act::List)));
+        }
+        if let Some((title, msg)) = input.filter(|_| !is_editing) {
+            let w = 240f32.min(aw - 20.);
+            let mut lines = vec![];
+            if !title.trim().is_empty() {
+                lines.push((title, true));
+            }
+            lines.extend(self.lines(&msg, w - 20., SIZE, 8).into_iter().map(|l| (l, false)));
+            if lines.is_empty() {
+                return;
+            }
+            let hh = lines.len() as f32 * 18. + 12.;
+            let x0 = (bbox[0] + 20.).min(aw - w - 4.).max(2.);
+            let y0 = if bbox[1] + bbox[3] + 6. + hh < ah { bbox[1] + bbox[3] + 6. } else { (bbox[1] - hh - 6.).max(2.) };
+            o.push(Command::Overlay { x: x0 + 2., y: y0 + 3., w, h: hh, color: 0, alpha: 0.15 });
+            o.push(Command::Rect { x: x0, y: y0, w, h: hh, color: if self.dark { t.bar } else { 0xFFFFE1 } });
+            o.extend(render::frame(x0, y0, w, hh, 1., t.line));
+            for (i, (l, bold)) in lines.iter().enumerate() {
+                let y = y0 + 15. + i as f32 * 18.;
+                if *bold {
+                    let c = self.fonts.find("Carlito", true, false);
+                    let shape = self.fonts.shape_text(&c, l);
+                    o.push(Command::Text { x: x0 + 10., y: y + 4., size: SIZE, color: t.text, shape, rotation: 0. });
+                } else {
+                    self.raw_clipped(o, l, x0 + 10., y, w - 16., SIZE, t.text);
+                }
+            }
+        }
+    }
+    /// Opens the list of the active cell.
+    pub(in super::super) fn drop_down_list(&mut self) {
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        let Some((_, (f, c))) = v.selection() else { return };
+        let Some(x) = h.validation(f, c) else { return };
+        let ops = x.options(&v.workbook, &h);
+        let bbox = v.bbox(h.merged_at(f, c).unwrap_or(Range::single(f, c)));
+        if ops.is_empty() {
+            return self.warn("La lista de esta celda está vacía");
+        }
+        let v: Vec<bar::Choice> = ops.into_iter().take(500).enumerate().map(|(k, s)| op(s, "", Action::Dialog(Act::Value(k as u16)))).collect();
+        self.open_menu(bbox[0], bbox[1] + bbox[3] + 1., v);
+    }
+    /// Writes the value `k` of its list into the active cell.
+    pub(in super::super) fn choose_from_list(&mut self, k: u16) {
+        let Some((sheet, _, (f, c))) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        let Some(s) = h.validation(f, c).and_then(|x| x.options(&v.workbook, &h).into_iter().nth(k as usize)) else { return };
+        // As literal text: «1/2» from a list must not turn into a date.
+        let s = if ::spreadsheet::input::number(&s, 0., false).is_some() && s.parse::<f64>().is_err() && !s.contains(',') { format!("'{s}") } else { s };
+        self.edit(|e, w| e.write(&mut w.workbook, sheet, vec![(f, c, s)]));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn source_and_limits() {
+        assert_eq!(read_source("sí; no ;quizá").unwrap(), "\"sí,no,quizá\"");
+        assert_eq!(show_source("\"sí,no,quizá\""), "sí;no;quizá");
+        assert_eq!(read_source("=$A$1:$A$3").unwrap(), "$A$1:$A$3");
+        assert!(read_source(" ; ").is_err());
+        assert_eq!(read_limit("1,5", false).unwrap(), "1.5");
+        assert_eq!(read_limit("31/12/2025", false).unwrap(), "46022");
+        assert_eq!(show("46022", Class::Date, false), "31/12/2025");
+        assert_eq!(show("10", Class::Whole, false), "10");
+        assert_eq!(show("TODAY()", Class::Date, false), "=HOY()");
+        assert!(read_limit("hola", false).is_err());
+    }
+}

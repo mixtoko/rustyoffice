@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="instalacion/rustyoffice.svg" width="96" alt="RustyOffice logo">
+  <img src="install/rustyoffice.svg" width="96" alt="RustyOffice logo">
 </p>
 
 <h1 align="center">RustyOffice</h1>
@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.1.0-alpha is the first public release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: alpha.** v0.2.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## The suite
 | App | For | Opens and saves |
@@ -70,7 +70,7 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the mat
 
 On 18 December 2026, on an Intel Core i9-12900K (24 threads) with 94 GB of RAM and a SATA SSD, EndeavourOS with Linux 7.2.15; LibreOffice 26.8.3 from the Arch package and a release build of RustyOffice. The machine was otherwise in use (load average between 1 and 6), so treat the figures as a guide.
 
-[`herramientas/comparar_libreoffice.py`](herramientas/comparar_libreoffice.py) runs both apps the same way: each file opens in an invisible Weston compositor (headless, 1600×1000) on a private D-Bus session with empty XDG folders, LibreOffice with a fresh throwaway profile (`-env:UserInstallation`) and its GTK 3 window. One warm-up run, then the median of 5 runs. *Window on screen* is the first frame of the window whose title holds the file name, read from Weston's protocol log. Both apps show that window before the document is ready, so *Document ready* runs until the app's process stops using the CPU (no more than one 10 ms tick in 300 ms); for RustyOffice it is the later of that and its own "document drawn" mark. *Memory* is the proportional set size (PSS) of `soffice.bin` or `rustyoffice` 3 s later; *CPU while idle* is the CPU time used in the next 2 s, in 10 ms ticks. The two large files are the ones `herramientas/banco.sh` generates; the others come from `herramientas/muestras.py`.
+[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) runs both apps the same way: each file opens in an invisible Weston compositor (headless, 1600×1000) on a private D-Bus session with empty XDG folders, LibreOffice with a fresh throwaway profile (`-env:UserInstallation`) and its GTK 3 window. One warm-up run, then the median of 5 runs. *Window on screen* is the first frame of the window whose title holds the file name, read from Weston's protocol log. Both apps show that window before the document is ready, so *Document ready* runs until the app's process stops using the CPU (no more than one 10 ms tick in 300 ms); for RustyOffice it is the later of that and its own "document drawn" mark. *Memory* is the proportional set size (PSS) of `soffice.bin` or `rustyoffice` 3 s later; *CPU while idle* is the CPU time used in the next 2 s, in 10 ms ticks. The two large files are the ones `tools/bench.sh` generates; the others come from `tools/samples.py`.
 </details>
 
 ## Features
@@ -88,12 +88,18 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back.
 - Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes.
 - Page, column and section breaks; page setup, including columns and page colour.
+- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; so a landscape page in the middle of a document is a section break away.
+- Different odd and even headers and footers, "Page X of Y" in one step, page borders, a line between columns and a text watermark (saved as Word and LibreOffice do).
+- Line spacing (multiple, exact, at least), keep lines together and page break before, a Tabs dialog with leaders, and restart, continue or start numbering at N.
+- Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
 - A navigator (Ctrl+F5) with headings, tables, images, comments and bookmarks that also moves whole chapters.
 - Headers and footers edited in place (double-click) with page number, page count and date fields.
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all) and comments in the margin (add, reply, edit, resolve, delete).
 - Footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters.
 - Word count in the status bar; find and replace with match case and whole words.
 - Paste with formatting from other applications (HTML) and copy as HTML; Save As plain text or HTML.
+- Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; a picture watermark.
+- Fields: date, time, author, title, subject, file name, page and page count, updated on open, print and PDF export.
 - Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record.
 - Equations from Word (OMML) and OpenDocument (MathML), inline or as their own paragraph, on screen, in PDF and in print. Insert > Equation and double-click open an editor in LibreOffice Math syntax with a live preview and a palette.
 </details>
@@ -116,9 +122,13 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Data validation with drop-down lists.
 - Charts: create, change the type, data, titles, legend and colours, move, resize.
 - Comments, hyperlinks and paste special.
-- Filters, multi-column sort, fill series, remove duplicates, text to columns.
-- Merge cells, freeze panes; insert, hide, move and copy rows, columns and sheets, tab colour, sheet protection.
-- Print area and page setup.
+- Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
+- Split window into two or four panes with draggable split bars; named cell styles (Good, Bad, Heading, Accent, Note…) to apply, create, update and delete; both saved in XLSX and ODS.
+- The fill handle continues weekday and month names (Ctrl-drag toggles series and copy); sort options for case, natural order, custom weekday or month order and left to right.
+- Filters (AutoFilter, Standard Filter with one or two conditions joined by AND or OR, largest or smallest N or N %), multi-column sort, fill series, remove duplicates, text to columns.
+- Name Box and Manage Names (Ctrl+F3) for named ranges with workbook or sheet scope.
+- Merge cells, freeze panes; insert, hide, move and copy rows, columns and sheets, tab colour. Protect a sheet or the workbook structure with an optional password and a choice of what stays allowed; Excel and LibreOffice passwords are understood and kept, never stored in clear.
+- Print area, page setup, actual size, scale or fit to N × M pages, rows and columns to repeat, manual page breaks. Insert Image anchored to a cell.
 - Data menu: pivot tables (create, change fields, refresh, fold), grouping with outline buttons and subtotals, CSV import with a preview and CSV save options, goal seek and descriptive statistics.
 </details>
 
@@ -135,12 +145,18 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 <summary>Everything RustyImpress does today</summary>
 
 - Slides with shapes, tables, charts, SmartArt, gradients and images.
-- A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder) and a read-only master view.
+- A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder).
+- View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
+- Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides, front and back, fill and outline.
 - In-place text with formatting, bullets and levels; text boxes, images, basic shapes.
 - Tables: write in the cells, Tab to the next one, insert and delete rows and columns.
-- Find and replace across every slide, zoom, speaker notes, undo and redo, export the slide in view as PNG, new presentations from a built-in 16:9 template.
-- Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) and entrance and exit animations (appear, fade, fly in, wipe, zoom) in click order.
+- Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; object animations kept in PPTX and ODP.
+- Slide show settings: loop until Esc, start from any slide, use timings or not; custom shows; rehearse timings.
+- Outline view (edit every slide's title and bullets, Tab/Shift+Tab levels) and Notes Page view.
+- Video and sound clips kept in PPTX and ODP and played in the show by the system player; uncover, split, dissolve, zoom and shape transitions.
+- Find and replace across every slide, zoom, speaker notes, undo and redo, export the slide in view or every slide as PNG, new presentations from a built-in 16:9 template.
+- Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) entrance, emphasis (pulse, spin) and exit animations (appear, fade, fly in, wipe, zoom) and straight motion paths, started on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
 - During the show: a number and Enter jumps to that slide, Home/End, the mouse wheel, B or W for a black or white screen, L for a laser pointer, a right-click menu (next, previous, go to slide, end); the cursor hides after 3 s; Esc ends.
 - Presenter console with the current and next slides, speaker notes in an adjustable size, a timer with pause and reset, the clock, the slide counter and a strip of thumbnails to jump. With two monitors the show goes full screen on one and the console on the other (they can be swapped); with one, C switches between them.
 - Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F5 presents.
@@ -156,11 +172,15 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 <details>
 <summary>Everything RustyDraw does today</summary>
 
-- A4 landscape pages with a thumbnail panel (add, duplicate, delete, reorder).
-- Tools for lines, arrows, connectors that stay glued to their shapes when these move, freehand lines (closed when they end where they began), rectangles, ellipses and 20 basic shapes, text boxes and images.
+- Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A3, A4, A5, Letter, Legal, 16:9 or custom) and orientation.
+- Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move, freehand lines (closed when they end where they began), dimension lines, text boxes and images.
+- A shape gallery with about 100 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
+- Fills: plain colour, linear and radial gradients, hatches and transparency.
+- Layers: show or hide, lock, add, and move shapes between them (kept in ODG).
+- Rulers in centimetres, snap to other shapes and to the page with guide lines.
 - Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping, align and distribute, snap to grid (also 15° rotation steps).
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.
-- Saves ODG; exports PDF (all pages) and the current page as PNG or SVG.
+- Saves ODG; exports PDF (all pages), and the current page or the selection as PNG or SVG; Insert > Image also takes SVG files as editable shapes.
 </details>
 
 ### In every app
@@ -168,6 +188,12 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Export as PDF:** searchable text, with options for page range, lossless or JPEG images at 300 or 150 dpi, bookmarks from headings, sheets or slides, active links (web and table of contents jumps), comments as PDF notes, and title, author and subject.
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), duplex on the long or short edge, orientation, paper size, 1, 2 or 4 pages per sheet, and a live preview. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages or handouts with 3 or 6 slides per page. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
+- **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
+- **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Passwords are never stored, and protected documents never get plaintext copies (recovery files, print previews and copies in plain formats are refused or asked first).
+- **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
+- **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
+- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
+- **Keyboard and accessibility:** F10 and Alt+letter open the menus, arrows move between them, the keyboard choice is outlined, and there are high contrast themes (light and dark).
 - **Preferences:** your name, recovery interval, theme, spell checker language, units, default font.
 - **Light and dark themes**, and an **interface in English or Spanish:** it follows the system language (Spanish if it is Spanish, English otherwise). To choose, set `RUSTYOFFICE_LANG=en` or `es`, or add `idioma_interfaz=en` or `es` to `~/.config/rustyoffice/ajustes` (the preferences file). Document text is never translated.
 
@@ -190,7 +216,7 @@ Pre-release packages are on the [releases page](https://github.com/mixtoko/rusty
 ### Install
 #### Windows (10 and 11, x64 or Arm64)
 - **Installer:** run `rustyoffice-VERSION-windows-x64-setup.exe` (or `-arm64-`). It installs for your user only, with no administrator rights, and adds RustyOffice, RustyWriter, RustyCalc and RustyImpress to the Start menu. The installer is not code-signed yet, so SmartScreen may say the publisher is unknown: click *More info*, then *Run anyway*. Uninstall it from *Settings > Apps*.
-- **Portable:** unzip `rustyoffice-VERSION-windows-x64.zip` anywhere and run `rustyoffice.exe`. `rustyoffice.exe --componente rustywriter` (or `rustycalc`, `rustyimpress`) opens a component directly.
+- **Portable:** unzip `rustyoffice-VERSION-windows-x64.zip` anywhere and run `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (or `rustycalc`, `rustyimpress`) opens a component directly.
 
 #### macOS (11 Big Sur or later, Apple silicon and Intel)
 Open `rustyoffice-VERSION-macos-universal.dmg` and drag **RustyOffice** to *Applications*. One app holds the whole suite: it opens the launcher, and documents open in RustyWriter, RustyCalc or RustyImpress windows.
@@ -210,7 +236,7 @@ You only need to do this once.
 | Any distribution | `RustyOffice-VERSION-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage`, then run it |
 | Any distribution, no root | `rustyoffice-VERSION-linux-x86_64.tar.gz` (`-aarch64`) | unpack it and run `./install.sh` (into `~/.local`; `./install.sh --uninstall` removes it) |
 
-It is designed for Wayland; on X11, copying needs `xclip` and pasting is not available yet. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+It works on Wayland and X11. On X11 the clipboard is native (no `xclip`): copy and paste text, formatting and images, middle-click paste of the selection, and the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
 
 ## Build from source
 You need a recent stable Rust toolchain.
@@ -218,31 +244,30 @@ You need a recent stable Rust toolchain.
 ```sh
 git clone https://github.com/mixtoko/rustyoffice
 cd rustyoffice
-./instalar.sh            # Linux: builds and installs into ~/.local, no root needed
-./instalar.sh --quitar   # uninstalls
+./install.sh            # Linux: builds and installs into ~/.local, no root needed
+./install.sh --uninstall   # uninstalls
 ```
 
-On Windows and macOS, `cargo build --release -p app` builds `target/release/rustyoffice`; the packages are made by `herramientas/paquetes/` (see `.github/workflows/release.yml`).
+On Windows and macOS, `cargo build --release -p app` builds `target/release/rustyoffice`; the packages are made by `tools/packaging/` (see `.github/workflows/release.yml`).
 
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
-- Password-protected files do not open. Macros are kept when saving, but never run.
+- Macros are kept when saving, but never run. Old `.doc`, `.xls` and `.ppt` files protected with a password do not open yet, and the "password to modify" is not enforced.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
-- RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US. There is no Function Wizard yet: functions are typed with autocompletion and help.
-- On X11, pasting is not available yet (Wayland is the main target).
+- RustyCalc knows three locales so far (en-US, en-GB, es-ES); others fall back to en-US.
 - Windows and macOS builds are new and less tested than Linux.
 
-The [design document](docs/superpowers/specs/2026-12-18-suite-design.md) (in Spanish) describes where the suite is going.
+The [design document](docs/superpowers/specs/2026-12-18-suite-design.md) (written while the apps still had their Spanish working names) describes where the suite is going.
 
 ## Contributing
-Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Identifiers and older comments are still in Spanish while they are being translated to English.
+Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/en.tsv`.
 
 - `cargo test --workspace`
-- `rustyoffice --captura FILE out.png` draws the window into an image without opening it, and can simulate clicks and keys (`--guion`); `rustyoffice --pdf FILE out.pdf` exports without a window.
+- `rustyoffice --screenshot FILE out.png` draws the window into an image without opening it, and can simulate clicks and keys (`--script`); `rustyoffice --pdf FILE out.pdf` exports without a window.
 - `cargo test -p odf -- --ignored libreoffice` checks that LibreOffice opens the ODS files RustyCalc writes (headless, throwaway profile); `ODF_COMPARAR=a.ods:b.ods cargo test -p odf -- --ignored comparar_con_libreoffice --nocapture` compares the translation of real ODS files with LibreOffice's.
-- `herramientas/medir.sh` measures startup, memory and idle CPU in an invisible compositor. Performance is a feature: every change is measured before and after.
-- **Before every merge**, `herramientas/banco.sh --compare`: builds, generates small and large test files in `target/banco` (100,000-row Excel and CSV, a 300-page Word document, a 50-slide PowerPoint with photos) and measures reading, first draw, keystroke latency in RustyWriter and RustyCalc (first click, letters and Enter apart), PDF export, memory, idle CPU and binary size. Anything more than 10 % worse than `herramientas/linea_base.txt` shows in red and the script exits with 1. On a busy machine use `--against OLD_BINARY`, which measures both in turns. `--save` rewrites the baseline; `--quick` measures only the small files, without a window.
-- `herramientas/comparar_libreoffice.py` produces the comparison above; `herramientas/capturas.sh` takes the screenshots in `docs/images` from the sample documents written by `herramientas/muestras.py`.
+- `tools/measure.sh` measures startup, memory and idle CPU in an invisible compositor. Performance is a feature: every change is measured before and after.
+- **Before every merge**, `tools/bench.sh --compare`: builds, generates small and large test files in `target/bench` (100,000-row Excel and CSV, a 300-page Word document, a 50-slide PowerPoint with photos) and measures reading, first draw, keystroke latency in RustyWriter and RustyCalc (first click, letters and Enter apart), PDF export, memory, idle CPU and binary size. Anything more than 10 % worse than `tools/baseline.txt` shows in red and the script exits with 1. On a busy machine use `--against OLD_BINARY`, which measures both in turns. `--save` rewrites the baseline; `--quick` measures only the small files, without a window.
+- `tools/compare_libreoffice.py` produces the comparison above; `tools/screenshots.sh` takes the screenshots in `docs/images` from the sample documents written by `tools/samples.py`.
 
 ## Architecture
 A Cargo workspace of small crates: `ooxml` (ZIP, XML, themes, formats) → `hoja` (spreadsheets), `documento` (text documents) and `presentacion` (slides) → `maquetacion` (page layout) → `dibujo` (CPU rendering, no GPU) and `pdf` → `app` (windows, input, the four apps). `odf` and `binario` translate OpenDocument and legacy files to OOXML in memory; `ecuaciones` lays out equations and `ortografia` checks spelling.
@@ -253,4 +278,4 @@ If RustyOffice saves you time, you can support it on Ko-fi.
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)
 
 ## License
-[Mozilla Public License 2.0](LICENSE), the same license as LibreOffice. The bundled Carlito and Caladea fonts keep their own licenses (in `crates/dibujo/fuentes`).
+[Mozilla Public License 2.0](LICENSE), the same license as LibreOffice. The bundled Carlito and Caladea fonts keep their own licenses (in `crates/render/fuentes`).

@@ -1,0 +1,194 @@
+//! New presentation, made here: 16:9, a simple theme, its master and the usual layouts.
+use ooxml::Package;
+
+const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub(crate) const NS: &str = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"";
+pub(crate) const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+pub(crate) const CT_SLIDE: &str = "application/vnd.openxmlformats-officedocument.presentationml.slide+xml";
+pub(crate) const CT_NOTES: &str = "application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml";
+pub(crate) const CT_NOTES_MASTER: &str = "application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml";
+pub(crate) const CT_THEME: &str = "application/vnd.openxmlformats-officedocument.theme+xml";
+const WIDTH: i64 = 12_192_000;
+const HEIGHT: i64 = 6_858_000;
+
+pub(crate) fn rels(v: &[(&str, &str, &str)]) -> String {
+    let r: String = v.iter().map(|(i, t, d)| format!("<Relationship Id=\"{i}\" Type=\"{REL}/{t}\" Target=\"{d}\"/>")).collect();
+    format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{r}</Relationships>")
+}
+
+fn theme(name: &str) -> String {
+    let c = |k: &str, v: &str| format!("<a:{k}><a:srgbClr val=\"{v}\"/></a:{k}>");
+    let colors = [("dk1", "000000"), ("lt1", "FFFFFF"), ("dk2", "1F3864"), ("lt2", "E7E6E6"), ("accent1", "2F6FB3"), ("accent2", "E0782F"), ("accent3", "8A8F98"), ("accent4", "F2B632"), ("accent5", "4BA3C7"), ("accent6", "5FA854"), ("hlink", "0563C1"), ("folHlink", "954F72")].map(|(k, v)| c(k, v)).concat();
+    let plain = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
+    let ln = |w: u32| format!("<a:ln w=\"{w}\" cap=\"flat\" cmpd=\"sng\" algn=\"ctr\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill><a:prstDash val=\"solid\"/><a:miter lim=\"800000\"/></a:ln>");
+    let font = |f: &str| format!("<a:latin typeface=\"{f}\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/>");
+    format!(
+        "{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"{name}\"><a:themeElements><a:clrScheme name=\"Proyector\">{colors}</a:clrScheme><a:fontScheme name=\"Proyector\"><a:majorFont>{}</a:majorFont><a:minorFont>{}</a:minorFont></a:fontScheme><a:fmtScheme name=\"Proyector\"><a:fillStyleLst>{plain}{plain}{plain}</a:fillStyleLst><a:lnStyleLst>{}{}{}</a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst>{plain}{plain}{plain}</a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>",
+        font("Calibri Light"),
+        font("Calibri"),
+        ln(6350),
+        ln(12700),
+        ln(19050)
+    )
+}
+
+/// Placeholder; with no place, it inherits it.
+fn ph(id: u32, name: &str, kind: &str, idx: Option<u32>, position: Option<(i64, i64, i64, i64)>, more: &str, text: &str) -> String {
+    let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
+    let kind = if kind == "obj" { String::new() } else { format!(" type=\"{kind}\"") };
+    let xfrm = position.map_or(String::new(), |(x, y, w, h)| format!("<a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/></a:xfrm>"));
+    let p = if text.is_empty() { "<a:p><a:endParaRPr lang=\"es-ES\"/></a:p>".to_string() } else { format!("<a:p><a:r><a:rPr lang=\"es-ES\"/><a:t>{text}</a:t></a:r></a:p>") };
+    format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph{kind}{idx}/></p:nvPr></p:nvSpPr><p:spPr>{xfrm}</p:spPr><p:txBody><a:bodyPr{more}/><a:lstStyle/>{p}</p:txBody></p:sp>")
+}
+pub(crate) fn tree(name: &str, shapes: &str) -> String {
+    let n = if name.is_empty() { String::new() } else { format!(" name=\"{name}\"") };
+    format!("<p:cSld{n}><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>{shapes}</p:spTree></p:cSld>")
+}
+fn footers() -> String {
+    let y = HEIGHT - 365_125 - 270_000;
+    ph(4, "Fecha", "dt", Some(10), Some((838_200, y, 2_743_200, 365_125)), "", "")
+        + &ph(5, "Pie de página", "ftr", Some(11), Some((4_038_600, y, 4_114_800, 365_125)), "", "")
+        + &ph(6, "Número de diapositiva", "sldNum", Some(12), Some((8_610_600, y, 2_743_200, 365_125)), "", "")
+}
+
+fn master(drawing: bool) -> String {
+    let n = |sz: u32, b: &str| format!("<a:defRPr sz=\"{sz}\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"{b}\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr>");
+    let level = |i: u32, marl: u32, sz: u32| format!("<a:lvl{i}pPr marL=\"{marl}\" indent=\"-228600\" algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPts val=\"1000\"/></a:spcBef><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/>{}</a:lvl{i}pPr>", n(sz, "+mn-lt"));
+    let body: String = [(1, 228_600, 2800), (2, 685_800, 2400), (3, 1_143_000, 2000), (4, 1_600_200, 1800), (5, 2_057_400, 1800)].map(|(i, m, s)| level(i, m, s)).concat();
+    let other = "<a:defPPr><a:defRPr lang=\"es-ES\"/></a:defPPr><a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"914400\"><a:defRPr sz=\"1800\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr>";
+    let shapes = ph(2, "Título", "title", None, Some((838_200, 365_125, 10_515_600, 1_325_563)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\" anchor=\"ctr\"", "")
+        + &ph(3, "Texto", "body", Some(1), Some((838_200, 1_825_625, 10_515_600, 4_351_338)), " vert=\"horz\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" rtlCol=\"0\"", "")
+        + &footers();
+    // A drawing page has no placeholders: everything on it is free shapes.
+    let shapes = if drawing { String::new() } else { shapes };
+    let n_layouts = if drawing { 1 } else { LAYOUTS.len() };
+    let layouts: String = (1..=n_layouts).map(|i| format!("<p:sldLayoutId id=\"{}\" r:id=\"rId{i}\"/>", 2_147_483_648u64 + i as u64)).collect();
+    format!(
+        "{HEADER}<p:sldMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:sldLayoutIdLst>{layouts}</p:sldLayoutIdLst><p:txStyles><p:titleStyle><a:lvl1pPr algn=\"l\" defTabSz=\"914400\" rtl=\"0\" eaLnBrk=\"1\" latinLnBrk=\"0\" hangingPunct=\"1\"><a:lnSpc><a:spcPct val=\"90000\"/></a:lnSpc><a:spcBef><a:spcPct val=\"0\"/></a:spcBef><a:buNone/>{}</a:lvl1pPr></p:titleStyle><p:bodyStyle>{body}</p:bodyStyle><p:otherStyle>{other}</p:otherStyle></p:txStyles></p:sldMaster>",
+        tree("", &shapes).replace("<p:cSld>", "<p:cSld><p:bg><p:bgRef idx=\"1001\"><a:schemeClr val=\"bg1\"/></p:bgRef></p:bg>"),
+        n(4400, "+mj-lt")
+    )
+}
+
+/// Name, type and placeholders of each layout.
+const LAYOUTS: [(&str, &str); 6] = [("Diapositiva de título", "title"), ("Título y objetos", "obj"), ("Encabezado de sección", "secHead"), ("Dos objetos", "twoObj"), ("Solo el título", "titleOnly"), ("En blanco", "blank")];
+
+fn layout(i: usize, drawing: bool) -> String {
+    let (name, kind) = LAYOUTS[i];
+    let center = " anchor=\"ctr\"";
+    let shapes = match kind {
+        "title" => {
+            ph(2, "Título", "ctrTitle", None, Some((1_524_000, 1_122_363, 9_144_000, 2_387_600)), " anchor=\"b\"", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr algn=\"ctr\"><a:defRPr sz=\"6000\"/></a:lvl1pPr></a:lstStyle>")
+                + &ph(3, "Subtítulo", "subTitle", Some(1), Some((1_524_000, 3_602_038, 9_144_000, 1_655_762)), "", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr marL=\"0\" indent=\"0\" algn=\"ctr\"><a:buNone/><a:defRPr sz=\"2400\"/></a:lvl1pPr></a:lstStyle>")
+        }
+        "obj" => ph(2, "Título", "title", None, None, "", "") + &ph(3, "Contenido", "obj", Some(1), None, "", ""),
+        "secHead" => {
+            ph(2, "Título", "title", None, Some((831_850, 1_709_738, 10_515_600, 2_852_737)), " anchor=\"b\"", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr><a:defRPr sz=\"6000\"/></a:lvl1pPr></a:lstStyle>")
+                + &ph(3, "Texto", "body", Some(1), Some((831_850, 4_589_463, 10_515_600, 1_500_187)), "", "").replace("<a:lstStyle/>", "<a:lstStyle><a:lvl1pPr marL=\"0\" indent=\"0\"><a:buNone/><a:defRPr sz=\"2400\"><a:solidFill><a:schemeClr val=\"tx1\"><a:tint val=\"75000\"/></a:schemeClr></a:solidFill></a:defRPr></a:lvl1pPr></a:lstStyle>")
+        }
+        "twoObj" => ph(2, "Título", "title", None, None, "", "") + &ph(3, "Contenido izquierdo", "obj", Some(1), Some((838_200, 1_825_625, 5_181_600, 4_351_338)), "", "") + &ph(4, "Contenido derecho", "obj", Some(2), Some((6_172_200, 1_825_625, 5_181_600, 4_351_338)), "", ""),
+        "titleOnly" => ph(2, "Título", "title", None, None, center, ""),
+        _ => String::new(),
+    };
+    let footers = if drawing { String::new() } else { footers() };
+    let footers = footers.replace("id=\"4\"", "id=\"7\"").replace("id=\"5\"", "id=\"8\"").replace("id=\"6\"", "id=\"9\"");
+    format!("{HEADER}<p:sldLayout {NS} type=\"{kind}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", tree(name, &(shapes + &footers)))
+}
+
+/// Speaker notes master, needed to be able to write them.
+pub(crate) fn notes_master() -> String {
+    let shapes = ph(2, "Imagen de la diapositiva", "sldImg", Some(2), Some((685_800, 1_143_000, 5_486_400, 3_086_100)), "", "").replace("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>", "")
+        + &ph(3, "Notas", "body", Some(3), Some((685_800, 4_400_550, 5_486_400, 3_600_450)), "", "");
+    let level = "<a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"914400\"><a:defRPr sz=\"1200\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl1pPr>";
+    format!("{HEADER}<p:notesMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle>{level}</p:notesStyle></p:notesMaster>", tree("", &shapes))
+}
+pub(crate) fn notes_theme() -> String {
+    theme("Notas")
+}
+
+/// Empty slide with the placeholders of a layout. `bookmarks`: type and index.
+pub(crate) fn slide(bookmarks: &[(String, Option<String>)]) -> String {
+    let mut shapes = String::new();
+    for (k, (t, idx)) in bookmarks.iter().enumerate() {
+        let id = k as u32 + 2;
+        let name = match t.as_str() {
+            "title" | "ctrTitle" => "Título",
+            "subTitle" => "Subtítulo",
+            "pic" => "Imagen",
+            _ => "Contenido",
+        };
+        let idx = idx.as_ref().map_or(String::new(), |i| format!(" idx=\"{i}\""));
+        let kind = if t == "obj" { String::new() } else { format!(" type=\"{t}\"") };
+        let body = if matches!(t.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { "<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>".into() };
+        shapes += &format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name} {}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph{kind}{idx}/></p:nvPr></p:nvSpPr><p:spPr/>{body}</p:sp>", id - 1);
+    }
+    format!("{HEADER}<p:sld {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>", tree("", &shapes))
+}
+
+/// Package of a new presentation with a title slide.
+pub fn fresh() -> Package {
+    build(WIDTH, HEIGHT, false)
+}
+
+/// A new drawing: one blank A4 landscape page, a master without placeholders and a single
+/// blank layout, so that every new page is blank too.
+pub fn drawing() -> Package {
+    build(10_692_000, 7_560_000, true)
+}
+
+fn build(width: i64, height: i64, drawing: bool) -> Package {
+    // Index in `LAYOUTS` of each layout written.
+    let layouts: Vec<usize> = if drawing { vec![LAYOUTS.len() - 1] } else { (0..LAYOUTS.len()).collect() };
+    let mut kinds = String::from("<Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Default Extension=\"bmp\" ContentType=\"image/bmp\"/>");
+    let ov = |p: &str, t: &str| format!("<Override PartName=\"/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.{t}\"/>");
+    kinds += &ov("ppt/presentation.xml", "presentationml.presentation.main+xml");
+    kinds += &ov("ppt/slideMasters/slideMaster1.xml", "presentationml.slideMaster+xml");
+    for i in 1..=layouts.len() {
+        kinds += &ov(&format!("ppt/slideLayouts/slideLayout{i}.xml"), "presentationml.slideLayout+xml");
+    }
+    kinds += &ov("ppt/slides/slide1.xml", "presentationml.slide+xml");
+    kinds += &ov("ppt/notesMasters/notesMaster1.xml", "presentationml.notesMaster+xml");
+    kinds += &ov("ppt/theme/theme1.xml", "theme+xml");
+    kinds += &ov("ppt/theme/theme2.xml", "theme+xml");
+    kinds += &ov("ppt/presProps.xml", "presentationml.presProps+xml");
+    kinds += &ov("ppt/viewProps.xml", "presentationml.viewProps+xml");
+    kinds += &ov("ppt/tableStyles.xml", "presentationml.tableStyles+xml");
+    kinds += "<Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>";
+    let kinds = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\">{kinds}</Types>");
+    let pres = format!(
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id=\"rId3\"/></p:notesMasterIdLst><p:sldIdLst><p:sldId id=\"256\" r:id=\"rId2\"/></p:sldIdLst><p:sldSz cx=\"{width}\" cy=\"{height}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle><a:defPPr><a:defRPr lang=\"es-ES\"/></a:defPPr></p:defaultTextStyle></p:presentation>"
+    );
+    let pres_rels = rels(&[("rId1", "slideMaster", "slideMasters/slideMaster1.xml"), ("rId2", "slide", "slides/slide1.xml"), ("rId3", "notesMaster", "notesMasters/notesMaster1.xml"), ("rId4", "presProps", "presProps.xml"), ("rId5", "viewProps", "viewProps.xml"), ("rId6", "theme", "theme/theme1.xml"), ("rId7", "tableStyles", "tableStyles.xml")]);
+    let mut master_rels: Vec<(String, &str, String)> = (1..=layouts.len()).map(|i| (format!("rId{i}"), "slideLayout", format!("../slideLayouts/slideLayout{i}.xml"))).collect();
+    master_rels.push((format!("rId{}", layouts.len() + 1), "theme", "../theme/theme1.xml".into()));
+    let master_rels = rels(&master_rels.iter().map(|(a, b, c)| (a.as_str(), *b, c.as_str())).collect::<Vec<_>>());
+    let layout_rels = rels(&[("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")]);
+    let first_line = if drawing { slide(&[]) } else { slide(&[("ctrTitle".into(), None), ("subTitle".into(), Some("1".into()))]) };
+    let app = format!("{HEADER}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>Proyector</Application><Slides>1</Slides></Properties>");
+    let core = format!("{HEADER}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><dc:title></dc:title></cp:coreProperties>");
+    let mut v: Vec<(String, String)> = vec![
+        ("[Content_Types].xml".into(), kinds),
+        ("_rels/.rels".into(), rels(&[("rId1", "officeDocument", "ppt/presentation.xml"), ("rId2", "extended-properties", "docProps/app.xml")]).replace("</Relationships>", "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>")),
+        ("docProps/app.xml".into(), app),
+        ("docProps/core.xml".into(), core),
+        ("ppt/presentation.xml".into(), pres),
+        ("ppt/_rels/presentation.xml.rels".into(), pres_rels),
+        ("ppt/slideMasters/slideMaster1.xml".into(), master(drawing)),
+        ("ppt/slideMasters/_rels/slideMaster1.xml.rels".into(), master_rels),
+        ("ppt/slides/slide1.xml".into(), first_line),
+        ("ppt/slides/_rels/slide1.xml.rels".into(), rels(&[("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")])),
+        ("ppt/notesMasters/notesMaster1.xml".into(), notes_master()),
+        ("ppt/notesMasters/_rels/notesMaster1.xml.rels".into(), rels(&[("rId1", "theme", "../theme/theme2.xml")])),
+        ("ppt/theme/theme1.xml".into(), theme("Proyector")),
+        ("ppt/theme/theme2.xml".into(), notes_theme()),
+        ("ppt/presProps.xml".into(), format!("{HEADER}<p:presentationPr {NS}/>")),
+        ("ppt/viewProps.xml".into(), format!("{HEADER}<p:viewPr {NS}><p:normalViewPr><p:restoredLeft sz=\"15620\"/><p:restoredTop sz=\"94660\"/></p:normalViewPr><p:gridSpacing cx=\"72008\" cy=\"72008\"/></p:viewPr>")),
+        ("ppt/tableStyles.xml".into(), format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>")),
+    ];
+    for (i, k) in layouts.iter().enumerate() {
+        v.push((format!("ppt/slideLayouts/slideLayout{}.xml", i + 1), layout(*k, drawing)));
+        v.push((format!("ppt/slideLayouts/_rels/slideLayout{}.xml.rels", i + 1), layout_rels.clone()));
+    }
+    let r: Vec<(&str, &str)> = v.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    Package::new(&r)
+}

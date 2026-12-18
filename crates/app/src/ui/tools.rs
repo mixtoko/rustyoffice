@@ -1,0 +1,465 @@
+//! Everyday tools that work the same in RustyWriter, RustyCalc, RustyImpress and RustyDraw,
+//! as in LibreOffice: find options (match case, whole words, regular expressions) and the
+//! list of every result.
+use super::*;
+use search::{RegexError, Options, Pattern};
+
+pub(super) mod contrast;
+mod links;
+pub(super) mod special_chars;
+pub(super) mod properties;
+mod keyboard;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Hr {
+    /// Find option: match case (0), whole words (1) or regular expression (2).
+    Choice(u8),
+    /// Shows or hides the list of every result.
+    FindAll,
+    /// A row of that list.
+    Hit(u32),
+    /// File > Properties.
+    Properties,
+    /// A click that does nothing: a panel covers what is under it.
+    Nothing,
+    SpecialChars,
+    Character(char),
+    /// Closes the open panel.
+    ClosePanel,
+    /// Hyperlinks in slides and drawings.
+    Link,
+    OpenLink,
+    RemoveLink,
+}
+
+#[derive(Default)]
+pub(super) struct Tools {
+    pub options: Options,
+    /// Why the regular expression being typed is not valid.
+    pub failure: Option<RegexError>,
+    pub list: Option<List>,
+    pub special_chars: Option<special_chars::Panel>,
+    /// Special characters used lately (read from the settings when first needed).
+    pub recent: Option<Vec<char>>,
+}
+
+/// The list of every result, under the find bar.
+#[derive(Default)]
+pub(super) struct List {
+    /// First row in view.
+    from: usize,
+}
+const LIST_ROWS: usize = 10;
+const ROW_HEIGHT: f32 = 22.;
+
+pub(super) fn failure_text(f: RegexError) -> &'static str {
+    match f {
+        RegexError::Paren => "Falta un paréntesis",
+        RegexError::Bracket => "Corchete sin cerrar",
+        RegexError::Repeat => "Repetición sin nada antes",
+        RegexError::Escape => "Escape desconocido",
+        RegexError::TooComplex => "Expresión demasiado larga",
+    }
+}
+
+impl App {
+    /// The search being typed, ready with the options; `None` if there is none or it is not
+    /// a valid regular expression (and then the bar says why).
+    pub(super) fn master(&mut self) -> Option<Pattern> {
+        let s = self.query.as_ref()?.text.clone();
+        self.master_of(&s)
+    }
+    pub(super) fn master_of(&mut self, s: &str) -> Option<Pattern> {
+        match Pattern::new(s, self.herr.options) {
+            Ok(p) => {
+                self.herr.failure = None;
+                Some(p)
+            }
+            Err(f) => {
+                self.herr.failure = Some(f);
+                None
+            }
+        }
+    }
+    /// Text documents keep their own copy of the options, which replacing uses.
+    pub(super) fn cycle_options(&mut self) {
+        let o = self.herr.options;
+        if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            v.search = o;
+        }
+    }
+    pub(super) fn tools_op(&mut self, h: Hr) -> Option<WindowCommand> {
+        match h {
+            Hr::Choice(i) => {
+                let o = &mut self.herr.options;
+                match i {
+                    0 => o.caps = !o.caps,
+                    1 => o.word = !o.word,
+                    _ => o.regex = !o.regex,
+                }
+                self.find_again();
+            }
+            Hr::FindAll => {
+                self.herr.list = match self.herr.list.take() {
+                    Some(_) => None,
+                    None => Some(List::default()),
+                };
+                if self.query.is_none() {
+                    self.make(Action::Find);
+                }
+            }
+            Hr::Hit(k) => self.go_to_result(k as usize),
+            Hr::Properties => self.open_properties(),
+            Hr::Nothing => {}
+            Hr::SpecialChars => self.open_special_chars(),
+            Hr::Character(c) => self.insert_char(c),
+            Hr::ClosePanel => self.herr.special_chars = None,
+            Hr::Link => self.open_slide_link(),
+            Hr::OpenLink => return self.go_to_slide_link(),
+            Hr::RemoveLink => self.remove_slide_link(),
+        }
+        None
+    }
+    fn go_to_result(&mut self, k: usize) {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Sheet(v)) if k < v.matches.len() => v.which = k,
+            Some(View::Word(v)) if k < v.matches.len() => v.which = k,
+            Some(View::Slides(v)) if k < v.extra.matches.len() => v.extra.which = k,
+            _ => return,
+        }
+        self.next(0);
+        if let Some(l) = &mut self.herr.list {
+            // The chosen row stays in view.
+            if k < l.from {
+                l.from = k;
+            } else if k >= l.from + LIST_ROWS {
+                l.from = k + 1 - LIST_ROWS;
+            }
+        }
+    }
+    /// Entries of the File menu for every app.
+    pub(super) fn tools_file_menu(&self) -> Vec<bar::Choice> {
+        let doc = self.tabs.get(self.current).is_some_and(|p| !p.is_loading && matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)));
+        if !doc {
+            return vec![];
+        }
+        vec![bar::op("Propiedades…", "", Action::Herr(Hr::Properties))]
+    }
+    /// Entries of the Tools menu for every app.
+    pub(super) fn tools_menu(&self, mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
+        if !matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) {
+            return vec![];
+        }
+        let mut v = vec![bar::op(mark(false, "Caracteres especiales…"), "", Action::Herr(Hr::SpecialChars))];
+        v.extend(self.typography_tools(mark));
+        v
+    }
+    /// Panels of this module that take every key, before anything else.
+    pub(super) fn tools_panel_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
+        self.bar_key(k, m).or_else(|| self.special_chars_key(k, m, text)).or_else(|| self.link_key(k, m))
+    }
+    pub(super) fn paint_tools(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        self.paint_special_chars(o, aw, ah, t);
+    }
+    /// Results and the current one, in any kind of document.
+    pub(super) fn match_count(&self) -> (usize, usize) {
+        match self.view() {
+            Some(View::Sheet(v)) => (v.matches.len(), v.which),
+            Some(View::Word(v)) => (v.matches.len(), v.which),
+            Some(View::Slides(v)) => (v.extra.matches.len(), v.extra.which),
+            _ => (0, 0),
+        }
+    }
+    /// Keys for the find bar's options and its list, before the bar's own keys.
+    pub(super) fn tools_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
+        self.query.as_ref()?;
+        if m.alt && !m.ctrl {
+            let a = match k {
+                Key::Char('c') => Hr::Choice(0),
+                Key::Char('w') => Hr::Choice(1),
+                Key::Char('r') => Hr::Choice(2),
+                Key::Enter => Hr::FindAll,
+                _ => return None,
+            };
+            return Some(self.tools_op(a));
+        }
+        self.herr.list.as_ref()?;
+        let (n, c) = self.match_count();
+        match k {
+            Key::Esc => self.herr.list = None,
+            Key::Up | Key::Down if n > 0 => {
+                let d = if k == Key::Up { n - 1 } else { 1 };
+                self.go_to_result((c + d) % n);
+            }
+            Key::PageUp | Key::PageDown if n > 0 => {
+                let k2 = if k == Key::PageUp { c.saturating_sub(LIST_ROWS) } else { (c + LIST_ROWS).min(n - 1) };
+                self.go_to_result(k2);
+            }
+            _ => return None,
+        }
+        Some(None)
+    }
+    /// Wheel over the list scrolls it.
+    pub(super) fn tools_wheel(&mut self, dy: f64) -> bool {
+        let Some(c) = self.areas.iter().find(|z| z.1 == Action::Herr(Hr::FindAll) && z.0[3] > 40.).map(|z| z.0) else { return false };
+        if !inside(c, self.mouse.0, self.mouse.1) {
+            return false;
+        }
+        let n = self.match_count().0;
+        if let Some(l) = &mut self.herr.list {
+            l.from = (l.from as i64 + dy.signum() as i64 * 3).clamp(0, n.saturating_sub(LIST_ROWS) as i64) as usize;
+        }
+        true
+    }
+
+    // ---------- Drawing ----------
+
+    /// The option toggles, ending at `right`. Returns the width they take.
+    pub(super) fn option_buttons(&mut self, o: &mut Vec<Command>, right: f32, y: f32, t: &Theme) -> f32 {
+        let b = self.herr.options;
+        let buttons = [("Aa", b.caps, "Distinguir mayúsculas (Alt+C)"), ("«ab»", b.word, "Solo palabras completas (Alt+W)"), (".*", b.regex, "Expresiones regulares (Alt+R)")];
+        let widths: Vec<f32> = buttons.iter().map(|x| self.raw_width(x.0, 13., false) + 12.).collect();
+        let total: f32 = widths.iter().sum::<f32>() + 2. * widths.len() as f32;
+        let mut bx = right - total;
+        for (i, ((s, on, help), w)) in buttons.into_iter().zip(widths).enumerate() {
+            let c = [bx, y, w, 26.];
+            let over = inside(c, self.mouse.0, self.mouse.1);
+            if on || over {
+                o.push(Command::Rect { x: c[0], y: c[1], w, h: 26., color: t.over });
+            }
+            if on {
+                o.extend(render::frame(c[0], c[1], w, 26., 1., t.accent));
+            }
+            if over {
+                self.help = Some((help, self.mouse.0, self.mouse.1));
+            }
+            self.raw_label(o, s, bx + 6., y + 13., 13., t.text, false);
+            self.areas.push((c, Action::Herr(Hr::Choice(i as u8))));
+            bx += w + 2.;
+        }
+        total
+    }
+    /// The list of every result, under the find bar at `x, y` and `w` wide.
+    pub(super) fn paint_results(&mut self, o: &mut Vec<Command>, x: f32, y: f32, w: f32, t: &Theme) {
+        let Some(from) = self.herr.list.as_ref().map(|l| l.from) else { return };
+        let (n, which) = self.match_count();
+        let rows = n.clamp(1, LIST_ROWS.max(1));
+        let h = 28. + rows as f32 * ROW_HEIGHT + 6.;
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.15 });
+        o.push(Command::Rect { x, y, w, h, color: t.bar });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+        // Covers what is under it; the wheel scrolls it.
+        self.areas.push(([x, y, w, h], Action::Herr(Hr::FindAll)));
+        let title = match n {
+            0 => crate::lang::tr("Sin resultados").to_string(),
+            1 => crate::lang::tr("1 resultado").to_string(),
+            n => trf!("{} resultados", n),
+        };
+        self.raw_label(o, &title, x + 10., y + 14., 13., t.muted, false);
+        let from = from.min(n.saturating_sub(LIST_ROWS));
+        let mut yy = y + 28.;
+        for k in from..(from + LIST_ROWS).min(n) {
+            let (position, text) = self.result_row(k);
+            let c = [x + 3., yy, w - 6., ROW_HEIGHT];
+            if k == which {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.active_header });
+            } else if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            self.raw_clipped(o, &position, x + 10., yy + ROW_HEIGHT / 2., 90., 13., t.muted);
+            self.raw_clipped(o, &text, x + 104., yy + ROW_HEIGHT / 2., w - 116., 13., t.text);
+            self.areas.push((c, Action::Herr(Hr::Hit(k as u32))));
+            yy += ROW_HEIGHT;
+        }
+    }
+    /// Where result `k` is and its text around it.
+    fn result_row(&mut self, k: usize) -> (String, String) {
+        let outside = (String::new(), String::new());
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Sheet(v)) => {
+                let Some(&(f, c)) = v.matches.get(k) else { return outside };
+                let Some(h) = v.sheet() else { return outside };
+                (format!("{}{}", ::spreadsheet::letters(c), f + 1), v.workbook.visible(&h, f, c))
+            }
+            Some(View::Word(v)) => {
+                let Some((i, r)) = v.matches.get(k) else { return outside };
+                let (Some(&(q0, a, _)), Some(&(q1, _, b))) = (r.first(), r.last()) else { return outside };
+                let Some(p) = v.pages.get(*i) else { return outside };
+                // The pieces of the page around it, as one line.
+                let (mut t, mut from, mut until) = (String::new(), 0, 0);
+                for (q, x) in p.texts.iter().enumerate().take(q1 + 8).skip(q0.saturating_sub(8)) {
+                    if q == q0 {
+                        from = t.len() + a;
+                    }
+                    if q == q1 {
+                        until = t.len() + b;
+                    }
+                    t += &x.shape.text;
+                    if x.following == layout::After::Paragraph && q >= q1 {
+                        break;
+                    } else if x.following == layout::After::Paragraph && q < q0 {
+                        // Only the paragraph of the result.
+                        t.clear();
+                    } else if x.following != layout::After::Nothing {
+                        t.push(' ');
+                    }
+                }
+                (trf!("Página {}", i + 1), context(&t, from, until))
+            }
+            Some(View::Slides(v)) => {
+                let drawing = v.is_drawing();
+                let Some(h) = v.extra.matches.get(k).cloned() else { return outside };
+                let t = v.editor.as_mut().map(|e| e.logical(h.slide, h.body, h.from.p)).unwrap_or_default();
+                let position = if drawing { trf!("Página {}", h.slide + 1) } else { trf!("Diapositiva {}", h.slide + 1) };
+                (position, context(&t, h.from.i, if h.until.p == h.from.p { h.until.i } else { t.len() }))
+            }
+            _ => outside,
+        }
+    }
+}
+
+/// A short piece of `t` around bytes `a..b`, on one line.
+fn context(t: &str, a: usize, b: usize) -> String {
+    let (a, b) = (a.min(t.len()), b.min(t.len()).max(a.min(t.len())));
+    if !t.is_char_boundary(a) || !t.is_char_boundary(b) {
+        return t.chars().take(80).collect();
+    }
+    let before: Vec<char> = t[..a].chars().rev().take(24).collect();
+    let mut s: String = before.into_iter().rev().collect();
+    if s.len() < a {
+        s.insert(0, '…');
+    }
+    s += &t[a..b];
+    s.extend(t[b..].chars().take(60));
+    s.replace(['\n', '\t'], " ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Bench;
+    use super::*;
+
+    fn write(b: &mut Bench, s: &str) {
+        for c in s.chars() {
+            let t = c.to_string();
+            let k = if c == '\n' { Key::Enter } else { Key::Char(c.to_lowercase().next().unwrap_or(c)) };
+            b.app.key(k, Mods::default(), Some(&t));
+        }
+        b.paint();
+    }
+    fn alt(b: &mut Bench, k: Key) {
+        b.app.key(k, Mods { alt: true, ..Default::default() }, None);
+        b.paint();
+    }
+    fn find(b: &mut Bench, s: &str) {
+        b.key(Key::Char('f'), true);
+        if let Some(c) = &mut b.app.query {
+            c.all();
+            c.insert("");
+        }
+        write(b, s);
+    }
+
+    #[test]
+    fn short_context() {
+        assert_eq!(context("hola mundo", 5, 10), "hola mundo");
+        let t = format!("{}clave{}", "x".repeat(40), "y".repeat(100));
+        let c = context(&t, 40, 45);
+        assert!(c.starts_with('…') && c.contains("clave") && c.chars().count() < 100, "{c}");
+        assert_eq!(context("ñ", 1, 1), "ñ");
+    }
+
+    #[test]
+    fn sheet_with_options_and_regexes() {
+        let mut b = Bench::new();
+        b.action(Action::New);
+        write(&mut b, "Dos\ndos y tres\nadosado\n23\n");
+        find(&mut b, "dos");
+        assert_eq!(b.app.match_count().0, 3);
+        alt(&mut b, Key::Char('w'));
+        assert_eq!(b.app.match_count().0, 2, "solo palabras completas");
+        alt(&mut b, Key::Char('c'));
+        assert_eq!(b.app.match_count().0, 1, "y con mayúsculas");
+        alt(&mut b, Key::Char('c'));
+        alt(&mut b, Key::Char('w'));
+        // A regular expression: numbers of two digits.
+        alt(&mut b, Key::Char('r'));
+        find(&mut b, "^\\d\\d$");
+        assert_eq!(b.app.match_count().0, 1);
+        // Not valid: no results, and the bar says why.
+        find(&mut b, "(\\d");
+        assert_eq!((b.app.match_count().0, b.app.herr.failure), (0, Some(RegexError::Paren)));
+        // Replace every match with a group.
+        find(&mut b, "(\\w+) y (\\w+)");
+        b.app.make(Action::ReplaceField);
+        write(&mut b, "$2 o $1");
+        b.app.make(Action::Replace(true));
+        let Some(View::Sheet(v)) = b.app.view() else { panic!() };
+        let h = v.sheet().unwrap();
+        assert_eq!(v.workbook.visible(&h, 1, 0), "tres o dos");
+    }
+
+    #[test]
+    fn results_list() {
+        let mut b = Bench::new();
+        let rows: String = (0..30).map(|i| format!("fila {i};x\n")).collect();
+        b.open("l.csv", rows.as_bytes());
+        find(&mut b, "fila");
+        assert_eq!(b.app.match_count().0, 30);
+        alt(&mut b, Key::Enter);
+        assert!(b.app.herr.list.is_some());
+        // Ten rows in view, each a place and its text.
+        let rows: Vec<_> = b.app.areas.iter().filter(|z| matches!(z.1, Action::Herr(Hr::Hit(_)))).collect();
+        assert_eq!(rows.len(), LIST_ROWS);
+        assert_eq!(b.app.result_row(2), ("A3".to_string(), "fila 2".to_string()));
+        b.action(Action::Herr(Hr::Hit(4)));
+        assert_eq!(b.app.match_count().1, 4);
+        // Arrows move along it, also past the rows in view.
+        for _ in 0..8 {
+            b.key(Key::Down, false);
+        }
+        assert_eq!(b.app.match_count().1, 12);
+        assert_eq!(b.app.herr.list.as_ref().map(|l| l.from), Some(3));
+        b.key(Key::Esc, false);
+        assert!(b.app.herr.list.is_none() && b.app.query.is_some(), "Esc closes the list first");
+        b.key(Key::Esc, false);
+        assert!(b.app.query.is_none());
+    }
+
+    #[test]
+    fn text_with_regexes() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "uno 12 dos 345\ntres 6");
+        b.key(Key::Char('h'), true);
+        alt(&mut b, Key::Char('r'));
+        write(&mut b, "\\d+");
+        assert_eq!(b.app.match_count().0, 3);
+        alt(&mut b, Key::Enter);
+        assert_eq!(b.app.result_row(1).1, "uno 12 dos 345");
+        b.app.focus = Some(FieldId::ReplaceField);
+        write(&mut b, "[&]");
+        b.app.make(Action::Replace(true));
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let mut t = vec![];
+        document::paragraphs(&v.editor().unwrap().doc.sections[0].blocks, &mut |p| t.push(p.text()));
+        assert_eq!(t, ["uno [12] dos [345]", "tres [6]"]);
+    }
+
+    #[test]
+    fn text_to_rtf_is_a_copy() {
+        let d = std::env::temp_dir().join(format!("oficina-rtf-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let mut b = Bench::new();
+        b.action(Action::NewDocument);
+        for c in "Año {1}".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        let id = b.app.tabs[b.app.current].id;
+        b.app.save_to(id, d.join("a.rtf"));
+        let r = std::fs::read_to_string(d.join("a.rtf")).unwrap();
+        assert!(r.starts_with("{\\rtf1") && r.contains("A\\u241?o \\{1\\}"), "{r}");
+        assert!(b.app.tabs[b.app.current].is_modified(), "the document is still the unsaved one");
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+}

@@ -1,0 +1,2875 @@
+//! ODS to XLSX.
+//!
+//! `content.xml` is read as a stream and each sheet is written directly as `sheetData`; only the small
+//! parts (styles, settings, validations, comments) are read as a tree.
+use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
+use crate::{Converted, ConvResult};
+use ooxml::xml::{unescape, local, Ev, Reader, Node};
+use ooxml::Error;
+use std::collections::HashMap;
+use std::hash::{BuildHasherDefault, Hasher};
+use std::io::{Cursor, Read, Write};
+
+mod cell_styles;
+
+const MAX_COLS: u32 = 16_384;
+const MAX_ROWS: u32 = 1_048_576;
+/// Cells written in the whole workbook: a small file cannot ask for a billion.
+const MAX_CELLS: u64 = 40_000_000;
+/// Empty formatted rows that are written one by one before we stop doing so.
+const MAX_FORMATTED_ROWS: u64 = 200_000;
+const MAX_WARNINGS: usize = 40;
+
+/// FNV-1a: much faster than SipHash for short keys, and no risk here (it is only a cache).
+#[derive(Default)]
+struct Fnv(u64);
+impl Hasher for Fnv {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, b: &[u8]) {
+        let mut h = if self.0 == 0 { 0xcbf2_9ce4_8422_2325 } else { self.0 };
+        for x in b {
+            h = (h ^ *x as u64).wrapping_mul(0x100_0000_01b3);
+        }
+        self.0 = h;
+    }
+}
+type Map<V> = HashMap<String, V, BuildHasherDefault<Fnv>>;
+
+fn corrupt(s: &str) -> Error {
+    Error::Corrupt(s.into())
+}
+
+pub fn convert(b: &[u8]) -> ConvResult {
+    let mut x = Ods::default();
+    if b.starts_with(b"PK") {
+        let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
+        if q.exists("settings.xml") && q.with_part("settings.xml", |r| x.document(r, Part::Settings)).is_err() {
+            x.warning("No se pudieron leer los ajustes de la vista.");
+        }
+        if q.exists("styles.xml") && q.with_part("styles.xml", |r| x.document(r, Part::Styles)).is_err() {
+            x.warning("Los estilos estaban dañados: se usan los de por defecto.");
+        }
+        q.with_part("content.xml", |r| x.document(r, Part::Content)).map_err(|e| e.to_string())?;
+        x.read_images_from(&mut q);
+    } else {
+        let begin = b.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(0);
+        if !b[begin..].starts_with(b"<") && !b.starts_with(&[0xEF, 0xBB, 0xBF]) {
+            return Err("No es una hoja de cálculo de OpenDocument.".into());
+        }
+        x.document(b, Part::Flat).map_err(|e| e.to_string())?;
+    }
+    if x.not_a_sheet {
+        return Err("El archivo no es una hoja de cálculo.".into());
+    }
+    x.finalize()
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Part {
+    Settings,
+    Styles,
+    Content,
+    /// FODS: everything in one file.
+    Flat,
+}
+
+#[derive(Default, Clone)]
+struct View {
+    frozen: (u32, u32),
+    /// Split window in pixels: height of the top panes and width of the left ones.
+    division: (u32, u32),
+    origin: (u32, u32),
+    cursor: (u32, u32),
+    zoom: Option<u32>,
+    gridlines: Option<bool>,
+}
+
+#[derive(Default)]
+struct Ods {
+    /// Named styles (`office:styles`), by `family/name`.
+    common: HashMap<String, Node>,
+    /// Automatic styles of `content.xml`.
+    auto: HashMap<String, Node>,
+    /// Automatic styles of `styles.xml`: page layouts.
+    auto_styles: HashMap<String, Node>,
+    master_pages: HashMap<String, Node>,
+    /// Data styles by name.
+    data: HashMap<String, Node>,
+    default: Option<Node>,
+    fonts: HashMap<String, String>,
+    views: HashMap<String, View>,
+    active: Option<String>,
+    gridlines: Option<bool>,
+    date1904: bool,
+    validations: HashMap<String, Node>,
+    bases: Vec<Node>,
+    not_a_sheet: bool,
+    /// `workbookProtection`, when the structure is protected.
+    structure: Option<String>,
+
+    sheets: Vec<Sheet>,
+    sst: Sst,
+    x: XlsxStyles,
+    xf_cache: Map<u32>,
+    dxf_cache: HashMap<String, u32>,
+    /// (name, local sheet, Excel formula)
+    names: Vec<(String, Option<usize>, String)>,
+    cells: u64,
+    formatted_rows: u64,
+    warnings: Vec<String>,
+    /// Package images that must be copied: path in the ODS → name in the XLSX.
+    media: Vec<(String, String)>,
+    read_images: Vec<(String, Vec<u8>)>,
+    default_size: f64,
+    /// Common cell styles that become named styles.
+    named: cell_styles::NamedStyles,
+}
+
+#[derive(Default)]
+struct Sst {
+    mapping: Map<u32>,
+    xml: String,
+    uses: u64,
+}
+impl Sst {
+    fn index(&mut self, key: &str, xml: impl FnOnce(&mut String)) -> u32 {
+        self.uses += 1;
+        if let Some(i) = self.mapping.get(key) {
+            return *i;
+        }
+        let i = self.mapping.len() as u32;
+        self.mapping.insert(key.to_string(), i);
+        xml(&mut self.xml);
+        i
+    }
+}
+
+/// Parts of `styles.xml`, without duplicates.
+struct XlsxStyles {
+    fonts: Vec<String>,
+    fills: Vec<String>,
+    borders: Vec<String>,
+    formats: Vec<(u32, String)>,
+    xfs: Vec<String>,
+    dxfs: Vec<String>,
+    idx: HashMap<String, u32>,
+}
+impl Default for XlsxStyles {
+    fn default() -> Self {
+        XlsxStyles {
+            fonts: vec![],
+            fills: vec!["<fill><patternFill patternType=\"none\"/></fill>".into(), "<fill><patternFill patternType=\"gray125\"/></fill>".into()],
+            borders: vec!["<border><left/><right/><top/><bottom/><diagonal/></border>".into()],
+            formats: vec![],
+            xfs: vec![],
+            dxfs: vec![],
+            idx: HashMap::new(),
+        }
+    }
+}
+impl XlsxStyles {
+    fn intern(&mut self, kind: u8, s: String) -> u32 {
+        let k = format!("{}{s}", kind as char);
+        if let Some(i) = self.idx.get(&k) {
+            return *i;
+        }
+        let v = match kind {
+            b'f' => &mut self.fonts,
+            b'r' => &mut self.fills,
+            b'b' => &mut self.borders,
+            _ => &mut self.xfs,
+        };
+        // The default fills and borders are already there.
+        if let Some(i) = v.iter().position(|x| *x == s) {
+            self.idx.insert(k, i as u32);
+            return i as u32;
+        }
+        v.push(s);
+        let i = v.len() as u32 - 1;
+        self.idx.insert(k, i);
+        i
+    }
+    fn format(&mut self, c: &str) -> u32 {
+        if let Some(f) = self.formats.iter().find(|f| f.1 == c) {
+            return f.0;
+        }
+        let id = 164 + self.formats.len() as u32;
+        self.formats.push((id, c.into()));
+        id
+    }
+}
+
+#[derive(Default)]
+struct Col {
+    begin: u32,
+    end: u32,
+    width: Option<f64>,
+    hidden: bool,
+    xf: u32,
+}
+
+#[derive(Default)]
+struct Sheet {
+    name: String,
+    hidden: bool,
+    color: Option<String>,
+    rtl: bool,
+    master_page: Option<String>,
+    areas: Vec<String>,
+    protected: bool,
+    /// XLSX attributes for the password hashes, and `loext:table-protection`.
+    keys: String,
+    permissions: Option<Node>,
+    cols: Vec<Col>,
+    data: String,
+    used: Option<(u32, u32)>,
+    merged: Vec<(u32, u32, u32, u32)>,
+    links: Vec<(u32, u32, String)>,
+    /// (row, column, author, text, visible)
+    comments: Vec<(u32, u32, String, String, bool)>,
+    validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
+    conditional: Option<Node>,
+    /// (anchor as DrawingML XML, image path in the XLSX, name)
+    images: Vec<(String, String)>,
+    header: (Option<(u32, u32)>, Option<(u32, u32)>),
+    default_height: Option<f64>,
+    filter: Option<(u32, u32, u32, u32, String)>,
+    filtered: bool,
+    /// Vertical position (in points) of the start of each run of rows, to anchor images.
+    heights: Vec<(u32, f64)>,
+    /// Rows and columns that start a page by hand (`fo:break-before="page"`).
+    breaks: (Vec<u32>, Vec<u32>),
+}
+
+/// Attributes of a cell, with strings that are reused.
+#[derive(Default)]
+struct CellAttrs {
+    style: String,
+    kind: String,
+    value: String,
+    date: String,
+    time: String,
+    logical: String,
+    string: Option<String>,
+    formula: String,
+    calc: String,
+    validation: String,
+    rep: u32,
+    cspan: u32,
+    rspan: u32,
+    merged_cols: u32,
+    merged_rows: u32,
+}
+impl CellAttrs {
+    fn read<R: Read>(&mut self, l: &Reader<R>) {
+        self.style.clear();
+        self.kind.clear();
+        self.value.clear();
+        self.date.clear();
+        self.time.clear();
+        self.logical.clear();
+        self.string = None;
+        self.formula.clear();
+        self.calc.clear();
+        self.validation.clear();
+        (self.rep, self.cspan, self.rspan, self.merged_cols, self.merged_rows) = (1, 1, 1, 0, 0);
+        let num = |v: &[u8]| std::str::from_utf8(v).ok().and_then(|s| s.trim().parse::<u32>().ok()).unwrap_or(1).max(1);
+        for (k, v) in l.attributes() {
+            match local(k) {
+                b"style-name" => self.style.push_str(&unescape(v)),
+                b"value-type" if k.starts_with(b"office") => self.kind.push_str(&unescape(v)),
+                b"value-type" => self.calc.push_str(&unescape(v)),
+                b"value" => self.value.push_str(&unescape(v)),
+                b"date-value" => self.date.push_str(&unescape(v)),
+                b"time-value" => self.time.push_str(&unescape(v)),
+                b"boolean-value" => self.logical.push_str(&unescape(v)),
+                b"string-value" => self.string = Some(unescape(v).into_owned()),
+                b"formula" => self.formula.push_str(&unescape(v)),
+                b"content-validation-name" => self.validation.push_str(&unescape(v)),
+                b"number-columns-repeated" => self.rep = num(v),
+                b"number-columns-spanned" => self.cspan = num(v),
+                b"number-rows-spanned" => self.rspan = num(v),
+                b"number-matrix-columns-spanned" => self.merged_cols = num(v),
+                b"number-matrix-rows-spanned" => self.merged_rows = num(v),
+                _ => {}
+            }
+        }
+    }
+}
+
+/// What is inside a cell.
+#[derive(Default)]
+struct Content {
+    text: String,
+    paragraphs: u32,
+    /// (start, end, text style)
+    runs: Vec<(usize, usize, String)>,
+    link: Option<String>,
+    comment: Option<Node>,
+    frames: Vec<Node>,
+}
+impl Content {
+    fn clear(&mut self) {
+        self.text.clear();
+        self.paragraphs = 0;
+        self.runs.clear();
+        self.link = None;
+        self.comment = None;
+        self.frames.clear();
+    }
+}
+
+#[derive(Default, Clone, Copy, PartialEq)]
+enum Kind {
+    #[default]
+    Blank,
+    Num,
+    Text,
+    Str,
+    Bool,
+    Error,
+}
+
+/// A cell ready to be written.
+#[derive(Default)]
+struct CellX {
+    col: u32,
+    s: u32,
+    kind: Kind,
+    v: String,
+    f: String,
+    matrix: Option<(u32, u32)>,
+}
+
+#[derive(Clone, Copy, PartialEq, Default)]
+struct RowFormat {
+    height: Option<f64>,
+    fixed: bool,
+    hidden: bool,
+    xf: Option<u32>,
+}
+
+/// State while a sheet is being read.
+#[derive(Default)]
+struct ReadState {
+    row: u32,
+    cells: Vec<CellX>,
+    n: usize,
+    /// Empty formatted cells waiting to know whether something comes after them.
+    gaps: Vec<(u32, u32, u32)>,
+    /// Empty formatted rows waiting.
+    pending_items: Vec<(u32, u32, RowFormat)>,
+    /// Validation per cell already written: (name, row, c0, c1).
+    val: Vec<(String, u32, u32, u32)>,
+    y: f64,
+    attr: CellAttrs,
+    content: Content,
+}
+
+fn skip<R: Read>(l: &mut Reader<R>) -> Result<(), Error> {
+    let mut p = 1;
+    while p > 0 {
+        match l.next()? {
+            Ev::Open => p += 1,
+            Ev::Close => p -= 1,
+            Ev::End => return Err(corrupt("XML incompleto")),
+            Ev::Text => {}
+        }
+    }
+    Ok(())
+}
+
+/// Like `Reader::node`, but each piece of text is a child called `#`, so its order relative to
+/// the elements is not lost (`Hola <text:s/>mundo`).
+fn mixed_node<R: Read>(l: &mut Reader<R>) -> Result<Node, Error> {
+    let mut count = 0usize;
+    mixed_node_inner(l, &mut count, 0)
+}
+/// Empty element with the attributes of the one open in the reader (`Node` does not allow setting them by hand).
+fn empty_node<R: Read>(l: &Reader<R>) -> Result<Node, Error> {
+    let mut x = Vec::with_capacity(64);
+    x.push(b'<');
+    x.extend_from_slice(l.name());
+    for (k, v) in l.attributes() {
+        x.push(b' ');
+        x.extend_from_slice(k);
+        x.extend_from_slice(b"=\"");
+        for &b in v {
+            if b == b'"' {
+                x.extend_from_slice(b"&quot;");
+            } else {
+                x.push(b);
+            }
+        }
+        x.push(b'"');
+    }
+    x.extend_from_slice(b"/>");
+    Node::read(&x)
+}
+fn mixed_node_inner<R: Read>(l: &mut Reader<R>, count: &mut usize, depth: usize) -> Result<Node, Error> {
+    let mut n = empty_node(l)?;
+    loop {
+        match l.next()? {
+            Ev::Open => {
+                *count += 1;
+                if *count > 200_000 || depth > 64 {
+                    return Err(Error::Large);
+                }
+                n.children.push(mixed_node_inner(l, count, depth + 1)?);
+            }
+            Ev::Text => {
+                let t = l.text();
+                n.text.push_str(&t);
+                let mut h = Node::default();
+                h.name = "#".into();
+                h.text = t.into_owned();
+                n.children.push(h);
+            }
+            Ev::Close => return Ok(n),
+            Ev::End => return Err(corrupt("XML incompleto")),
+        }
+    }
+}
+
+/// Text of a paragraph from a tree (`text:p`), with spaces, tabs and line breaks.
+fn node_text(n: &Node, o: &mut String) {
+    let mixed = n.children.iter().any(|h| h.is("#"));
+    for h in &n.children {
+        match &*h.name {
+            "#" => o.push_str(&h.text),
+            "s" => o.extend(std::iter::repeat_n(' ', h.num::<usize>("c").unwrap_or(1).min(1000))),
+            "tab" => o.push('\t'),
+            "line-break" => o.push('\n'),
+            "annotation" | "note" => {}
+            _ => node_text(h, o),
+        }
+    }
+    // Normal tree: the node's own text goes together, without the exact order relative to the children.
+    if !mixed && (n.children.is_empty() || !n.text.trim().is_empty() && !matches!(&*n.name, "s" | "tab")) {
+        o.push_str(&n.text);
+    }
+}
+fn paragraphs(n: &Node) -> String {
+    let mut o = String::new();
+    for (i, p) in n.children.iter().filter(|h| h.is("p") || h.is("h")).enumerate() {
+        if i > 0 {
+            o.push('\n');
+        }
+        node_text(p, &mut o);
+    }
+    o
+}
+
+/// Excel error code for the text of a LibreOffice error in several languages.
+fn error_code(t: &str) -> Option<&'static str> {
+    let t: String = t.trim().chars().filter(|c| !matches!(c, '¡' | '¿')).collect::<String>().to_uppercase();
+    Some(match t.as_str() {
+        "#NULL!" | "#NULO!" | "#NUL!" => "#NULL!",
+        "#DIV/0!" => "#DIV/0!",
+        "#VALUE!" | "#VALOR!" | "#VALEUR!" | "#WERT!" | "#VALORE!" => "#VALUE!",
+        "#REF!" | "#BEZUG!" | "#RIF!" => "#REF!",
+        "#NAME?" | "#NOMBRE?" | "#NOM?" | "#NOME?" => "#NAME?",
+        "#NUM!" | "#NOMBRE!" | "#ZAHL!" => "#NUM!",
+        "#N/A" | "#N/D" | "#NV" => "#N/A",
+        // LibreOffice's own errors, as it passes them to Excel.
+        "ERR:502" | "ERR:503" => "#NUM!",
+        _ if t.starts_with("ERR:") => "#N/A",
+        _ => return None,
+    })
+}
+
+/// Excel serial number of an ISO date (`2024-03-15` or `2024-03-15T10:30:00`).
+fn date_serial(s: &str, f1904: bool) -> Option<f64> {
+    let s = s.trim();
+    let (d, t) = s.split_once('T').unwrap_or((s, ""));
+    let neg = d.starts_with('-');
+    let d = d.trim_start_matches('-');
+    let mut it = d.splitn(3, '-');
+    let y: i64 = it.next()?.parse().ok()?;
+    let m: u32 = it.next()?.parse().ok().filter(|m| (1..=12).contains(m))?;
+    let dd: u32 = it.next()?.get(..2)?.parse().ok().filter(|d| (1..=31).contains(d))?;
+    let y = if neg { -y } else { y };
+    let base = if f1904 { days(1904, 1, 1) } else { days(1899, 12, 30) };
+    let mut v = (days(y, m, dd) - base) as f64;
+    if !t.is_empty() {
+        let t = t.trim_end_matches('Z');
+        let t = t.split(['+']).next().unwrap_or(t);
+        let mut p = t.splitn(3, ':');
+        let h: f64 = p.next()?.parse().ok()?;
+        let mi: f64 = p.next().unwrap_or("0").parse().ok()?;
+        let se: f64 = p.next().unwrap_or("0").parse().ok()?;
+        v += (h * 3600. + mi * 60. + se) / 86400.;
+    }
+    Some(v)
+}
+
+/// ISO 8601 duration (`PT10H30M00S`, `-P1DT2H`) in days.
+fn time_serial(s: &str) -> Option<f64> {
+    let s = s.trim();
+    let (neg, s) = match s.strip_prefix('-') {
+        Some(r) => (true, r),
+        None => (false, s),
+    };
+    let s = s.strip_prefix('P')?;
+    let (mut v, mut n, mut time) = (0f64, String::new(), false);
+    for c in s.chars() {
+        match c {
+            'T' => time = true,
+            '0'..='9' | '.' | ',' => n.push(if c == ',' { '.' } else { c }),
+            _ => {
+                let x: f64 = n.parse().ok()?;
+                n.clear();
+                v += x * match (c, time) {
+                    ('Y', false) => 365.,
+                    ('M', false) => 30.,
+                    ('W', _) => 7.,
+                    ('D', _) => 1.,
+                    ('H', true) => 1. / 24.,
+                    ('M', true) => 1. / 1440.,
+                    ('S', true) => 1. / 86400.,
+                    _ => return None,
+                };
+            }
+        }
+    }
+    v.is_finite().then_some(if neg { -v } else { v })
+}
+
+fn num_text(v: f64) -> String {
+    if v == v.trunc() && v.abs() < 1e15 {
+        format!("{}", v as i64)
+    } else {
+        format!("{v}")
+    }
+}
+
+const KEYS: &[(&str, &[&str])] = &[
+    (
+        "table-cell-properties",
+        &[
+            "background-color", "border", "border-left", "border-right", "border-top", "border-bottom", "diagonal-tl-br", "diagonal-bl-tr",
+            "wrap-option", "vertical-align", "rotation-angle", "direction", "shrink-to-fit", "cell-protect", "text-align-source",
+        ],
+    ),
+    ("paragraph-properties", &["text-align", "margin-left"]),
+    (
+        "text-properties",
+        &["font-name", "font-family", "font-size", "font-weight", "font-style", "color", "text-underline-style", "text-underline-type", "text-line-through-style", "text-position"],
+    ),
+];
+
+#[derive(Default, Debug)]
+struct Props {
+    p: HashMap<&'static str, String>,
+    data: Option<String>,
+}
+impl Props {
+    fn apply(&mut self, n: &Node) {
+        for (e, ks) in KEYS {
+            if let Some(x) = n.child(e) {
+                for k in *ks {
+                    if let Some(v) = x.attr(k) {
+                        self.p.insert(k, v.to_string());
+                    }
+                }
+            }
+        }
+        if let Some(d) = n.attr("data-style-name") {
+            self.data = Some(d.into());
+        }
+    }
+    fn get(&self, k: &str) -> Option<&str> {
+        self.p.get(k).map(|s| s.as_str())
+    }
+}
+
+/// `0.06pt solid #000000` to an Excel border style and colour.
+fn border(s: &str) -> Option<(&'static str, Option<String>)> {
+    let mut width = 0.75;
+    let mut style = "solid";
+    let mut color = None;
+    for p in s.split_whitespace() {
+        if let Some(c) = color_hex(p) {
+            color = Some(c);
+        } else if let Some(w) = points(p) {
+            width = w;
+        } else {
+            style = match p {
+                "none" | "hidden" => return None,
+                "dashed" | "dotted" | "double" | "solid" | "dash-dot" | "dash-dot-dot" | "fine-dashed" => p,
+                _ => style,
+            };
+        }
+    }
+    let thick = if width < 1.25 { 0 } else if width < 2.25 { 1 } else { 2 };
+    let e = match (style, thick) {
+        ("double", _) => "double",
+        ("dotted", 0) => "dotted",
+        ("dashed" | "fine-dashed", 0) => "dashed",
+        ("dashed" | "fine-dashed" | "dotted", _) => "mediumDashed",
+        ("dash-dot", 0) => "dashDot",
+        ("dash-dot", _) => "mediumDashDot",
+        ("dash-dot-dot", 0) => "dashDotDot",
+        ("dash-dot-dot", _) => "mediumDashDotDot",
+        (_, 0) if width < 0.3 => "thin",
+        (_, 0) => "thin",
+        (_, 1) => "medium",
+        _ => "thick",
+    };
+    Some((e, color))
+}
+
+impl Ods {
+    fn warning(&mut self, s: &str) {
+        if self.warnings.len() < MAX_WARNINGS && !self.warnings.iter().any(|a| a == s) {
+            self.warnings.push(s.into());
+        }
+    }
+
+    fn document<R: Read>(&mut self, r: R, part: Part) -> Result<(), Error> {
+        let mut l = Reader::new(r)?;
+        loop {
+            match l.next()? {
+                Ev::Open => break,
+                Ev::End => return Err(corrupt("XML vacío")),
+                _ => {}
+            }
+        }
+        loop {
+            match l.next()? {
+                Ev::Open => {
+                    let n = l.name().to_vec();
+                    match &n[..] {
+                        b"font-face-decls" => {
+                            let t = l.node()?;
+                            for f in t.all_items("font-face") {
+                                if let (Some(n), Some(family)) = (f.attr("name"), f.attr("font-family")) {
+                                    self.fonts.insert(n.into(), family.trim_matches(['\'', '"']).into());
+                                }
+                            }
+                        }
+                        b"styles" => {
+                            let t = l.node()?;
+                            self.index_styles(t, 0);
+                        }
+                        b"automatic-styles" => {
+                            let t = l.node()?;
+                            self.index_styles(t, if part == Part::Styles { 2 } else { 1 });
+                        }
+                        b"master-styles" => {
+                            let t = mixed_node(&mut l)?;
+                            for m in t.children {
+                                if let Some(n) = m.attr("name").map(String::from) {
+                                    self.master_pages.insert(n, m);
+                                }
+                            }
+                        }
+                        b"settings" => {
+                            let t = l.node()?;
+                            self.settings(&t);
+                        }
+                        b"body" if part != Part::Settings => self.body(&mut l)?,
+                        _ => skip(&mut l)?,
+                    }
+                }
+                Ev::Close | Ev::End => break,
+                Ev::Text => {}
+            }
+        }
+        Ok(())
+    }
+
+    /// Stores the styles of an `office:styles` or `office:automatic-styles`. `place`: 0 common,
+    /// 1 automatic styles of the content, 2 automatic styles of `styles.xml`.
+    fn index_styles(&mut self, t: Node, place: u8) {
+        for h in t.children {
+            let name = h.attr("name").unwrap_or("").to_string();
+            let n = &*h.name;
+            if n.ends_with("-style") && n != "default-style" {
+                if place != 2 {
+                    self.data.insert(name, h);
+                }
+                continue;
+            }
+            if n == "default-style" {
+                if h.attr("family") == Some("table-cell") {
+                    self.default = Some(h);
+                }
+                continue;
+            }
+            let family = if n == "page-layout" { "page-layout" } else { h.attr("family").unwrap_or("") };
+            let k = format!("{family}/{name}");
+            match place {
+                0 => self.common.insert(k, h),
+                1 => self.auto.insert(k, h),
+                _ => self.auto_styles.insert(k, h),
+            };
+        }
+    }
+
+    fn style(&self, family: &str, n: &str) -> Option<&Node> {
+        let k = format!("{family}/{n}");
+        self.auto.get(&k).or_else(|| self.common.get(&k))
+    }
+
+    fn settings(&mut self, t: &Node) {
+        let Some(v) = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:view-settings")) else { return };
+        let Some(view) = v.children.iter().find(|h| h.attr("name") == Some("Views")).and_then(|v| v.children.first()) else { return };
+        let item = |n: &Node, k: &str| n.all_items("config-item").find(|i| i.attr("name") == Some(k)).map(|i| i.text.trim().to_string());
+        self.active = item(view, "ActiveTable");
+        self.gridlines = item(view, "ShowGrid").map(|s| s == "true");
+        let Some(tables) = view.children.iter().find(|h| h.attr("name") == Some("Tables")) else { return };
+        for e in &tables.children {
+            let Some(name) = e.attr("name") else { continue };
+            let n = |k: &str| item(e, k).and_then(|s| s.parse::<i64>().ok()).unwrap_or(0).clamp(0, MAX_ROWS as i64 - 1) as u32;
+            let mut x = View { cursor: (n("CursorPositionY"), n("CursorPositionX").min(MAX_COLS - 1)), ..Default::default() };
+            let (hm, vm) = (n("HorizontalSplitMode"), n("VerticalSplitMode"));
+            let cols = if hm == 2 { n("HorizontalSplitPosition").min(1000) } else { 0 };
+            let rows = if vm == 2 { n("VerticalSplitPosition").min(1000) } else { 0 };
+            x.frozen = (rows, cols);
+            // Mode 1 is a split window at a position in pixels.
+            x.division = (if vm == 1 { n("VerticalSplitPosition").min(20_000) } else { 0 }, if hm == 1 { n("HorizontalSplitPosition").min(20_000) } else { 0 });
+            let (left, right) = (n("PositionLeft"), n("PositionRight"));
+            let (up, bottom) = (n("PositionTop"), n("PositionBottom"));
+            x.origin = (if rows > 0 { bottom.max(rows) } else { up }, if cols > 0 { right.max(cols) } else { left }.min(MAX_COLS - 1));
+            x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
+            x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
+            self.views.insert(name.into(), x);
+        }
+    }
+
+    fn body<R: Read>(&mut self, l: &mut Reader<R>) -> Result<(), Error> {
+        loop {
+            match l.next()? {
+                Ev::Open if l.name() == b"spreadsheet" => self.workbook(l)?,
+                Ev::Open => {
+                    self.not_a_sheet = true;
+                    skip(l)?;
+                }
+                Ev::Close => return Ok(()),
+                Ev::End => return Err(corrupt("XML incompleto")),
+                Ev::Text => {}
+            }
+        }
+    }
+
+    fn workbook<R: Read>(&mut self, l: &mut Reader<R>) -> Result<(), Error> {
+        if l.attr("table:structure-protected").as_deref() == Some("true") {
+            let k = |n: &str| l.attr(n).map(|x| x.into_owned());
+            let c = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), true);
+            self.structure = Some(format!("<workbookProtection{c} lockStructure=\"1\"/>"));
+        }
+        // Excel's style 0 is Calc's "Default".
+        if self.x.xfs.is_empty() {
+            self.xf("Default");
+        }
+        loop {
+            match l.next()? {
+                Ev::Open => match l.name() {
+                    b"table" => self.table(l)?,
+                    b"named-expressions" => {
+                        let t = l.node()?;
+                        self.names(&t, None);
+                    }
+                    b"database-ranges" => {
+                        let t = l.node()?;
+                        self.bases.extend(t.children);
+                    }
+                    b"content-validations" => {
+                        let t = l.node()?;
+                        for v in t.children {
+                            if let Some(n) = v.attr("name").map(String::from) {
+                                self.validations.insert(n, v);
+                            }
+                        }
+                    }
+                    b"calculation-settings" => {
+                        let t = l.node()?;
+                        if let Some(d) = t.child("null-date").and_then(|n| n.attr("date-value")) {
+                            self.date1904 = d.starts_with("1904");
+                        }
+                    }
+                    b"data-pilot-tables" => {
+                        self.warning("Las tablas dinámicas se ven como datos normales y no se conservan al guardar.");
+                        skip(l)?;
+                    }
+                    _ => skip(l)?,
+                },
+                Ev::Close => return Ok(()),
+                Ev::End => return Err(corrupt("XML incompleto")),
+                Ev::Text => {}
+            }
+        }
+    }
+
+    // ---------- Styles ----------
+
+    fn props(&self, name: &str, with_default: bool) -> Props {
+        let mut string = vec![];
+        let mut n = self.style("table-cell", name);
+        while let Some(x) = n {
+            if string.len() > 20 || !with_default && x.attr("name") == Some("Default") {
+                break;
+            }
+            string.push(x);
+            n = x.attr("parent-style-name").and_then(|p| self.style("table-cell", p));
+        }
+        let mut p = Props::default();
+        if with_default {
+            if let Some(d) = &self.default {
+                p.apply(d);
+                // LibreOffice does not wrap text because of what the default style says (it sets it when
+                // importing from Excel and then does not apply it): we do the same.
+                p.p.remove("wrap-option");
+            }
+        }
+        for x in string.iter().rev() {
+            p.apply(x);
+        }
+        p
+    }
+
+    fn font_xml(&self, p: &Props, dxf: bool) -> String {
+        let mut o = String::from("<font>");
+        if p.get("font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)) {
+            o.push_str("<b/>");
+        } else if dxf && p.get("font-weight").is_some() {
+            o.push_str("<b val=\"0\"/>");
+        }
+        if p.get("font-style").is_some_and(|s| s == "italic" || s == "oblique") {
+            o.push_str("<i/>");
+        }
+        if p.get("text-line-through-style").is_some_and(|s| s != "none") {
+            o.push_str("<strike/>");
+        }
+        if p.get("text-underline-style").is_some_and(|s| s != "none") {
+            o.push_str(if p.get("text-underline-type") == Some("double") { "<u val=\"double\"/>" } else { "<u/>" });
+        }
+        match p.get("text-position") {
+            Some(t) if t.starts_with("super") || t.trim_start().starts_with(|c: char| c.is_ascii_digit()) && !t.starts_with('0') => {
+                o.push_str("<vertAlign val=\"superscript\"/>")
+            }
+            Some(t) if t.starts_with("sub") || t.starts_with('-') => o.push_str("<vertAlign val=\"subscript\"/>"),
+            _ => {}
+        }
+        if !dxf {
+            let sz = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
+            o.push_str(&format!("<sz val=\"{}\"/>", short(sz)));
+        }
+        if let Some(c) = p.get("color").and_then(color_hex) {
+            o.push_str(&format!("<color rgb=\"FF{c}\"/>"));
+        }
+        if !dxf {
+            let name = p
+                .get("font-name")
+                .and_then(|n| self.fonts.get(n).cloned().or_else(|| Some(n.to_string())))
+                .or_else(|| p.get("font-family").map(|f| f.trim_matches(['\'', '"']).to_string()))
+                .unwrap_or_else(|| "Liberation Sans".into());
+            o.push_str("<name val=\"");
+            xml_escape(&mut o, &name);
+            o.push_str("\"/>");
+        }
+        o.push_str("</font>");
+        o
+    }
+
+    fn fill_xml(p: &Props, dxf: bool) -> Option<String> {
+        let c = p.get("background-color").and_then(color_hex)?;
+        Some(if dxf {
+            format!("<fill><patternFill patternType=\"solid\"><bgColor rgb=\"FF{c}\"/></patternFill></fill>")
+        } else {
+            format!("<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF{c}\"/><bgColor indexed=\"64\"/></patternFill></fill>")
+        })
+    }
+
+    fn border_xml(p: &Props) -> Option<String> {
+        let all = p.get("border");
+        let side = |k: &str| p.get(k).or(all).and_then(border);
+        let (l, r, t, b) = (side("border-left"), side("border-right"), side("border-top"), side("border-bottom"));
+        let (d1, d2) = (p.get("diagonal-tl-br").and_then(border), p.get("diagonal-bl-tr").and_then(border));
+        if [&l, &r, &t, &b, &d1, &d2].iter().all(|x| x.is_none()) {
+            return None;
+        }
+        let mut o = String::from("<border");
+        if d1.is_some() {
+            o.push_str(" diagonalDown=\"1\"");
+        }
+        if d2.is_some() {
+            o.push_str(" diagonalUp=\"1\"");
+        }
+        o.push('>');
+        let d = d1.or(d2);
+        for (n, x) in [("left", l), ("right", r), ("top", t), ("bottom", b), ("diagonal", d)] {
+            match x {
+                Some((e, c)) => {
+                    o.push_str(&format!("<{n} style=\"{e}\">"));
+                    o.push_str(&format!("<color rgb=\"FF{}\"/>", c.unwrap_or_else(|| "000000".into())));
+                    o.push_str(&format!("</{n}>"));
+                }
+                None => o.push_str(&format!("<{n}/>")),
+            }
+        }
+        o.push_str("</border>");
+        Some(o)
+    }
+
+    fn alignment(p: &Props) -> String {
+        let mut a = String::new();
+        if p.get("text-align-source") != Some("value-type") {
+            match p.get("text-align") {
+                Some("center") => a.push_str(" horizontal=\"center\""),
+                Some("end" | "right") => a.push_str(" horizontal=\"right\""),
+                Some("start" | "left") if p.get("text-align-source") == Some("fix") => a.push_str(" horizontal=\"left\""),
+                Some("justify") => a.push_str(" horizontal=\"justify\""),
+                _ => {}
+            }
+        }
+        match p.get("vertical-align") {
+            Some("top") => a.push_str(" vertical=\"top\""),
+            Some("middle") => a.push_str(" vertical=\"center\""),
+            Some("justify") => a.push_str(" vertical=\"justify\""),
+            _ => {}
+        }
+        if p.get("wrap-option") == Some("wrap") {
+            a.push_str(" wrapText=\"1\"");
+        }
+        if p.get("shrink-to-fit") == Some("true") {
+            a.push_str(" shrinkToFit=\"1\"");
+        }
+        if p.get("direction") == Some("ttb") {
+            a.push_str(" textRotation=\"255\"");
+        } else if let Some(g) = p.get("rotation-angle").and_then(|g| g.trim_end_matches("deg").trim().parse::<f64>().ok()) {
+            let g = g.rem_euclid(360.).round() as i32;
+            let r = match g {
+                0 => 0,
+                1..=90 => g,
+                270..=359 => 90 + (360 - g),
+                91..=180 => 90,
+                _ => 180,
+            };
+            if r != 0 {
+                a.push_str(&format!(" textRotation=\"{r}\""));
+            }
+        }
+        if let Some(m) = p.get("margin-left").and_then(points).filter(|m| *m > 1.) {
+            a.push_str(&format!(" indent=\"{}\"", ((m / 10.).round() as u32).clamp(1, 15)));
+        }
+        a
+    }
+
+    /// `cellXfs` index for an ODF cell style.
+    fn xf(&mut self, name: &str) -> u32 {
+        if let Some(i) = self.xf_cache.get(name) {
+            return *i;
+        }
+        let p = self.props(name, true);
+        if self.x.xfs.is_empty() {
+            self.default_size = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
+        }
+        let style_id = self.style_id(name);
+        let font = self.font_xml(&p, false);
+        let f = self.x.intern(b'f', font);
+        let r = Self::fill_xml(&p, false).map_or(0, |s| self.x.intern(b'r', s));
+        let b = Self::border_xml(&p).map_or(0, |s| self.x.intern(b'b', s));
+        let code = p.data.as_deref().and_then(|d| numbers::to_excel(d, &self.data));
+        let nf = code.map_or(0, |c| self.x.format(&c));
+        let al = Self::alignment(&p);
+        let mut xf = format!("<xf numFmtId=\"{nf}\" fontId=\"{f}\" fillId=\"{r}\" borderId=\"{b}\" xfId=\"{style_id}\"");
+        if nf > 0 {
+            xf.push_str(" applyNumberFormat=\"1\"");
+        }
+        if f > 0 {
+            xf.push_str(" applyFont=\"1\"");
+        }
+        if r > 0 {
+            xf.push_str(" applyFill=\"1\"");
+        }
+        if b > 0 {
+            xf.push_str(" applyBorder=\"1\"");
+        }
+        let protect = match p.get("cell-protect") {
+            Some("none") => Some("<protection locked=\"0\"/>"),
+            Some("hidden-and-protected" | "formula-hidden") => Some("<protection hidden=\"1\"/>"),
+            Some(s) if s.contains("formula-hidden") && s.contains("protected") => Some("<protection hidden=\"1\"/>"),
+            _ => None,
+        };
+        if !al.is_empty() {
+            xf.push_str(" applyAlignment=\"1\"");
+        }
+        if protect.is_some() {
+            xf.push_str(" applyProtection=\"1\"");
+        }
+        if al.is_empty() && protect.is_none() {
+            xf.push_str("/>");
+        } else {
+            xf.push('>');
+            if !al.is_empty() {
+                xf.push_str(&format!("<alignment{al}/>"));
+            }
+            xf.push_str(protect.unwrap_or(""));
+            xf.push_str("</xf>");
+        }
+        let i = self.x.intern(b'x', xf);
+        self.xf_cache.insert(name.to_string(), i);
+        i
+    }
+
+    /// `dxfs` index (conditional formatting) for a named style.
+    fn dxf(&mut self, name: &str) -> u32 {
+        if let Some(i) = self.dxf_cache.get(name) {
+            return *i;
+        }
+        let p = self.props(name, false);
+        let mut o = String::from("<dxf>");
+        let f = self.font_xml(&p, true);
+        if f != "<font></font>" {
+            o.push_str(&f);
+        }
+        if let Some(c) = p.data.as_deref().and_then(|d| numbers::to_excel(d, &self.data)) {
+            let id = self.x.format(&c);
+            o.push_str(&format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>", escaped(&c)));
+        }
+        if let Some(r) = Self::fill_xml(&p, true) {
+            o.push_str(&r);
+        }
+        if let Some(b) = Self::border_xml(&p) {
+            o.push_str(&b);
+        }
+        o.push_str("</dxf>");
+        self.x.dxfs.push(o);
+        let i = self.x.dxfs.len() as u32 - 1;
+        self.dxf_cache.insert(name.into(), i);
+        i
+    }
+
+    /// Font formatting of a text run (`text:span`) as `rPr`.
+    fn rpr(&self, style: &str) -> Option<String> {
+        let n = self.style("text", style)?;
+        let mut p = Props::default();
+        p.apply(n);
+        if p.p.is_empty() {
+            return None;
+        }
+        let f = self.font_xml(&p, true);
+        let mut o = f.replace("<font>", "<rPr>").replace("</font>", "</rPr>");
+        if let Some(s) = p.get("font-size").and_then(points) {
+            o = o.replace("</rPr>", &format!("<sz val=\"{}\"/></rPr>", short(s)));
+        }
+        if let Some(n) = p.get("font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())) {
+            o = o.replace("</rPr>", &format!("<rFont val=\"{}\"/></rPr>", escaped(&n)));
+        }
+        Some(o)
+    }
+
+    // ---------- Sheets ----------
+
+    fn table<R: Read>(&mut self, l: &mut Reader<R>) -> Result<(), Error> {
+        let mut h = Sheet { name: l.attr("table:name").map(|s| s.into_owned()).unwrap_or_default(), ..Default::default() };
+        if h.name.is_empty() {
+            h.name = format!("Hoja{}", self.sheets.len() + 1);
+        }
+        // Excel does not allow more than 31 characters or some symbols.
+        let clean: String = h.name.chars().filter(|c| !"[]:*?/\\".contains(*c)).take(31).collect();
+        if clean != h.name {
+            self.warning("Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.");
+            h.name = clean;
+        }
+        let mut k = 2;
+        let base = h.name.clone();
+        while self.sheets.iter().any(|x| x.name.eq_ignore_ascii_case(&h.name)) {
+            h.name = format!("{}_{k}", base.chars().take(28).collect::<String>());
+            k += 1;
+        }
+        h.protected = l.attr("table:protected").as_deref() == Some("true");
+        if h.protected {
+            let k = |n: &str| l.attr(n).map(|x| x.into_owned());
+            h.keys = super::protection::xlsx_keys(k("table:protection-key").as_deref(), k("table:protection-key-digest-algorithm").as_deref(), k("loext:protection-key-digest-algorithm-2").as_deref(), false);
+        }
+        if let Some(z) = l.attr("table:print-ranges") {
+            h.areas = formulas::addresses(&z).into_iter().map(String::from).collect();
+        }
+        if let Some(e) = l.attr("table:style-name").map(|s| s.into_owned()) {
+            if let Some(n) = self.style("table", &e) {
+                h.master_page = n.attr("master-page-name").map(String::from);
+                if let Some(p) = n.child("table-properties") {
+                    h.hidden = p.attr("display") == Some("false");
+                    h.color = p.attr("tab-color").and_then(color_hex);
+                    h.rtl = p.attr("writing-mode") == Some("rl-tb");
+                }
+            }
+        }
+        let index = self.sheets.len();
+        let mut st = ReadState::default();
+        h.data.reserve(1 << 12);
+        // Open containers: loose column (c), row header (F) or column header (C), others (g).
+        let mut stack: Vec<(u8, u32)> = vec![];
+        loop {
+            match l.next()? {
+                Ev::Open => match l.name() {
+                    b"table-column" => {
+                        self.column(l, &mut h);
+                        stack.push((b'c', 0));
+                    }
+                    b"table-row" => self.row(l, &mut h, &mut st)?,
+                    b"table-header-rows" => stack.push((b'F', st.row)),
+                    b"table-header-columns" => stack.push((b'C', h.cols.last().map_or(0, |c| c.end))),
+                    b"table-column-group" | b"table-columns" | b"table-row-group" | b"table-rows" => stack.push((b'g', 0)),
+                    b"shapes" => {
+                        let t = l.node()?;
+                        for m in &t.children {
+                            self.frame(&mut h, m, None);
+                        }
+                    }
+                    b"named-expressions" => {
+                        let t = l.node()?;
+                        self.names(&t, Some(index));
+                    }
+                    b"conditional-formats" => h.conditional = Some(l.node()?),
+                    b"table-protection" => h.permissions = Some(l.node()?),
+                    _ => skip(l)?,
+                },
+                Ev::Close => match stack.pop() {
+                    None => break,
+                    Some((b'F', begin)) if st.row > begin => h.header.0 = Some((begin, st.row - 1)),
+                    Some((b'C', begin)) => {
+                        let end = h.cols.last().map_or(0, |c| c.end);
+                        if end > begin {
+                            h.header.1 = Some((begin, end - 1));
+                        }
+                    }
+                    _ => {}
+                },
+                Ev::End => return Err(corrupt("XML incompleto")),
+                Ev::Text => {}
+            }
+        }
+        self.flush_pending(&mut h, &mut st, true);
+        if !st.val.is_empty() {
+            let mut by: Vec<(String, Vec<(u32, u32, u32, u32)>)> = vec![];
+            for (n, f, c0, c1) in st.val.drain(..) {
+                let i = match by.iter().position(|x| x.0 == n) {
+                    Some(i) => i,
+                    None => {
+                        by.push((n, vec![]));
+                        by.len() - 1
+                    }
+                };
+                let v = &mut by[i].1;
+                // Merges consecutive rows with the same columns into rectangles.
+                match v.iter_mut().rev().find(|r| r.1 == c0 && r.3 == c1 && r.2 + 1 == f) {
+                    Some(r) => r.2 = f,
+                    None => v.push((f, c0, f, c1)),
+                }
+            }
+            h.validations = by;
+        }
+        if h.used.is_some_and(|u| u.0 >= MAX_ROWS - 1) {
+            self.warning("Alguna hoja llega a la última fila.");
+        }
+        self.sheets.push(h);
+        Ok(())
+    }
+
+    fn column<R: Read>(&mut self, l: &Reader<R>, h: &mut Sheet) {
+        let (mut style, mut rep, mut hidden, mut default) = (None, 1u32, false, None);
+        for (k, v) in l.attributes() {
+            match local(k) {
+                b"style-name" => style = Some(unescape(v).into_owned()),
+                b"number-columns-repeated" => rep = std::str::from_utf8(v).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(1u32).max(1),
+                b"visibility" => hidden = v != b"visible",
+                b"default-cell-style-name" => default = Some(unescape(v).into_owned()),
+                _ => {}
+            }
+        }
+        let begin = h.cols.last().map_or(0, |c| c.end);
+        if begin >= MAX_COLS {
+            return;
+        }
+        let end = begin.saturating_add(rep).min(MAX_COLS);
+        let props = style.as_ref().and_then(|e| self.style("table-column", e)).and_then(|n| n.child("table-column-properties"));
+        if props.is_some_and(|p| p.attr("break-before") == Some("page")) && h.breaks.1.len() < 2000 {
+            h.breaks.1.extend((begin.max(1)..end).take(2000));
+        }
+        let width = props.and_then(|p| p.attr("column-width")).and_then(points);
+        let xf = default.map_or(0, |d| self.xf(&d));
+        h.cols.push(Col { begin, end, width, hidden, xf });
+    }
+
+    fn column_xf(h: &Sheet, c: u32) -> u32 {
+        let i = h.cols.partition_point(|x| x.end <= c);
+        h.cols.get(i).filter(|x| x.begin <= c).map_or(0, |x| x.xf)
+    }
+
+    fn row<R: Read>(&mut self, l: &mut Reader<R>, h: &mut Sheet, st: &mut ReadState) -> Result<(), Error> {
+        let (mut style, mut rep, mut vis, mut default) = (None, 1u32, None, None);
+        for (k, v) in l.attributes() {
+            match local(k) {
+                b"style-name" => style = Some(unescape(v).into_owned()),
+                b"number-rows-repeated" => rep = std::str::from_utf8(v).ok().and_then(|s| s.trim().parse().ok()).unwrap_or(1u32).max(1),
+                b"visibility" => vis = Some(v.to_vec()),
+                b"default-cell-style-name" => default = Some(unescape(v).into_owned()),
+                _ => {}
+            }
+        }
+        let mut fmt = RowFormat::default();
+        if let Some(p) = style.and_then(|e| self.style("table-row", &e)).and_then(|n| n.child("table-row-properties")) {
+            fmt.height = p.attr("row-height").and_then(points).filter(|a| *a >= 0. && *a < 1600.);
+            fmt.fixed = p.attr("use-optimal-row-height") == Some("false");
+            if p.attr("break-before") == Some("page") && h.breaks.0.len() < 2000 {
+                let rep = rep.min(MAX_ROWS.saturating_sub(st.row));
+                h.breaks.0.extend((st.row.max(1)..st.row + rep).take(2000));
+            }
+        }
+        let default_row_height = self.default_size.max(1.) * 1.28;
+        if !fmt.fixed && fmt.height.is_some_and(|a| (a - default_row_height).abs() < 0.6) {
+            fmt.height = None;
+        }
+        if vis.as_deref().is_some_and(|v| v != b"visible") {
+            fmt.hidden = true;
+            if vis.as_deref() == Some(b"filter") {
+                h.filtered = true;
+            }
+        }
+        let row_xf = default.map(|d| self.xf(&d));
+        fmt.xf = row_xf.filter(|x| *x != 0);
+        st.n = 0;
+        st.gaps.clear();
+        let mut col = 0u32;
+        let mut max_col = 0u32;
+        let mut row_validations: Vec<(String, u32, u32)> = vec![];
+        loop {
+            match l.next()? {
+                Ev::Open => {
+                    let covered = l.name() == b"covered-table-cell";
+                    if !covered && l.name() != b"table-cell" {
+                        skip(l)?;
+                        continue;
+                    }
+                    st.attr.read(l);
+                    st.content.clear();
+                    self.content(l, &mut st.content)?;
+                    let a = &st.attr;
+                    let n = a.rep.min(MAX_COLS.saturating_sub(col));
+                    if n == 0 || covered {
+                        col = col.saturating_add(a.rep).min(MAX_COLS);
+                        continue;
+                    }
+                    let row = st.row;
+                    // Style: the cell's, otherwise the row's, otherwise the column's.
+                    let own_xf = if !a.style.is_empty() {
+                        let e = a.style.clone();
+                        Some(self.xf(&e))
+                    } else {
+                        row_xf
+                    };
+                    let mut cell = CellX::default();
+                    let any = self.value(&st.attr, &st.content, &mut cell, row, col);
+                    let a = &st.attr;
+                    if a.cspan > 1 || a.rspan > 1 {
+                        let f1 = row.saturating_add(a.rspan - 1).min(MAX_ROWS - 1);
+                        let c1 = col.saturating_add(a.cspan - 1).min(MAX_COLS - 1);
+                        h.merged.push((row, col, f1, c1));
+                    }
+                    if !a.validation.is_empty() {
+                        match row_validations.last_mut() {
+                            Some(v) if v.0 == a.validation && v.2 + 1 == col => v.2 = col + n - 1,
+                            _ => row_validations.push((a.validation.clone(), col, col + n - 1)),
+                        }
+                    }
+                    if let Some(c) = st.content.comment.take() {
+                        let author = c.child("creator").map(|x| x.text.trim().to_string()).unwrap_or_default();
+                        let visible = c.attr("display") == Some("true");
+                        h.comments.push((row, col, author, paragraphs(&c), visible));
+                    }
+                    if let Some(e) = st.content.link.take() {
+                        h.links.push((row, col, e));
+                    }
+                    for m in std::mem::take(&mut st.content.frames) {
+                        self.frame(h, &m, Some((row, col)));
+                    }
+                    let merged_at = a.cspan > 1 || a.rspan > 1;
+                    let highlighted = any || merged_at || !a.validation.is_empty();
+                    let xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
+                    if highlighted {
+                        // The earlier empty formatted cells now have something after them: they are written.
+                        for (c0, k, x) in std::mem::take(&mut st.gaps) {
+                            for j in 0..k {
+                                Self::set(st, CellX { col: c0 + j, s: x, ..Default::default() });
+                            }
+                        }
+                        cell.s = xf;
+                        for j in 0..n {
+                            let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, ..Default::default() };
+                            c.v.push_str(&cell.v);
+                            c.f.push_str(&cell.f);
+                            Self::set(st, c);
+                        }
+                        max_col = col + n;
+                    } else if own_xf.is_some_and(|x| x != Self::column_xf(h, col)) {
+                        st.gaps.push((col, n, xf));
+                    }
+                    col += n;
+                }
+                Ev::Close => break,
+                Ev::End => return Err(corrupt("XML incompleto")),
+                Ev::Text => {}
+            }
+        }
+        // Empty formatted cells at the end of the row: if they reach the end, they are the row's format.
+        let gaps = std::mem::take(&mut st.gaps);
+        let mut loose = 0;
+        for (c0, k, x) in gaps {
+            if c0 + k >= 1024 && k >= 256 {
+                if fmt.xf.is_none() {
+                    fmt.xf = Some(x);
+                }
+            } else if loose + k <= 1024 {
+                loose += k;
+                for j in 0..k {
+                    Self::set(st, CellX { col: c0 + j, s: x, ..Default::default() });
+                }
+            } else {
+                self.warning("Se omitió el formato de algunas celdas vacías.");
+            }
+        }
+        let _ = max_col;
+        let rep = rep.min(MAX_ROWS.saturating_sub(st.row));
+        if rep == 0 {
+            return Ok(());
+        }
+        for (n, c0, c1) in row_validations {
+            for k in 0..rep.min(100_000) {
+                st.val.push((n.clone(), st.row + k, c0, c1));
+            }
+        }
+        let height = fmt.height.unwrap_or(default_row_height);
+        if st.n == 0 {
+            if fmt != RowFormat::default() {
+                st.pending_items.push((st.row, rep, fmt));
+            }
+        } else {
+            self.flush_pending(h, st, false);
+            for k in 0..rep {
+                self.cells += st.n as u64;
+                if self.cells > MAX_CELLS {
+                    self.warning("La hoja es demasiado grande: faltan filas.");
+                    break;
+                }
+                self.write_row(h, st, st.row + k, fmt);
+            }
+        }
+        h.heights.push((st.row, st.y));
+        st.y += height * rep as f64;
+        st.row += rep;
+        Ok(())
+    }
+
+    fn set(st: &mut ReadState, c: CellX) {
+        if st.n < st.cells.len() {
+            st.cells[st.n] = c;
+        } else {
+            st.cells.push(c);
+        }
+        st.n += 1;
+    }
+
+    /// Writes the empty formatted rows that were left waiting. At the end of the sheet, a huge block
+    /// is not written row by row: if it only carries a height, it becomes the default height.
+    fn flush_pending(&mut self, h: &mut Sheet, st: &mut ReadState, end: bool) {
+        let v = std::mem::take(&mut st.pending_items);
+        let last = v.len().saturating_sub(1);
+        for (i, (f, n, fmt)) in v.into_iter().enumerate() {
+            let huge = n as u64 > 4096 || self.formatted_rows + n as u64 > MAX_FORMATTED_ROWS;
+            if huge {
+                if end && i == last && !fmt.hidden && fmt.xf.is_none() {
+                    h.default_height = fmt.height;
+                } else if fmt.hidden {
+                    self.warning("No se conservan algunas filas ocultas vacías.");
+                } else {
+                    self.warning("Se omitió el formato de algunas filas vacías.");
+                }
+                continue;
+            }
+            self.formatted_rows += n as u64;
+            let saved_n = st.n;
+            st.n = 0;
+            for k in 0..n {
+                self.write_row(h, st, f + k, fmt);
+            }
+            st.n = saved_n;
+        }
+    }
+
+    fn write_row(&mut self, h: &mut Sheet, st: &ReadState, f: u32, fmt: RowFormat) {
+        let o = &mut h.data;
+        o.push_str("<row r=\"");
+        push_num(o, f + 1);
+        o.push('"');
+        if let Some(x) = fmt.xf {
+            o.push_str(" s=\"");
+            push_num(o, x);
+            o.push_str("\" customFormat=\"1\"");
+        }
+        if let Some(a) = fmt.height {
+            o.push_str(" ht=\"");
+            o.push_str(&short(a));
+            o.push('"');
+            if fmt.fixed {
+                o.push_str(" customHeight=\"1\"");
+            }
+        }
+        if fmt.hidden {
+            o.push_str(" hidden=\"1\"");
+        }
+        if st.n == 0 {
+            o.push_str("/>");
+            return;
+        }
+        o.push('>');
+        for c in &st.cells[..st.n] {
+            o.push_str("<c r=\"");
+            cell(o, f, c.col);
+            o.push('"');
+            if c.s != 0 {
+                o.push_str(" s=\"");
+                push_num(o, c.s);
+                o.push('"');
+            }
+            match c.kind {
+                Kind::Text => o.push_str(" t=\"s\""),
+                Kind::Str => o.push_str(" t=\"str\""),
+                Kind::Bool => o.push_str(" t=\"b\""),
+                Kind::Error => o.push_str(" t=\"e\""),
+                _ => {}
+            }
+            if c.kind == Kind::Blank && c.f.is_empty() {
+                o.push_str("/>");
+                continue;
+            }
+            o.push('>');
+            if !c.f.is_empty() {
+                match c.matrix {
+                    Some((fs, cs)) => {
+                        o.push_str("<f t=\"array\" ref=\"");
+                        cell(o, f, c.col);
+                        o.push(':');
+                        cell(o, (f + fs - 1).min(MAX_ROWS - 1), (c.col + cs - 1).min(MAX_COLS - 1));
+                        o.push_str("\">");
+                    }
+                    None => o.push_str("<f>"),
+                }
+                xml_escape(o, &c.f);
+                o.push_str("</f>");
+            }
+            if c.kind != Kind::Blank {
+                o.push_str("<v>");
+                if c.kind == Kind::Str {
+                    xml_escape(o, &c.v);
+                } else {
+                    o.push_str(&c.v);
+                }
+                o.push_str("</v>");
+            }
+            o.push_str("</c>");
+            let u = h.used.get_or_insert((f, c.col));
+            *u = (u.0.max(f), u.1.max(c.col));
+        }
+        o.push_str("</row>");
+    }
+
+    /// Walks what is inside a cell.
+    fn content<R: Read>(&mut self, l: &mut Reader<R>, c: &mut Content) -> Result<(), Error> {
+        let mut depth = 1u32;
+        // Open runs: (depth, start, style).
+        let mut open: Vec<(u32, usize, String)> = vec![];
+        loop {
+            match l.next()? {
+                Ev::Open => {
+                    depth += 1;
+                    match l.name() {
+                        b"p" | b"h" => {
+                            if c.paragraphs > 0 {
+                                c.text.push('\n');
+                            }
+                            c.paragraphs += 1;
+                        }
+                        b"span" => {
+                            if let Some(e) = l.attr("text:style-name") {
+                                open.push((depth, c.text.len(), e.into_owned()));
+                            }
+                        }
+                        b"s" => {
+                            let n = l.attr_num::<usize>("text:c").unwrap_or(1).min(1000);
+                            c.text.extend(std::iter::repeat_n(' ', n));
+                        }
+                        b"tab" => c.text.push('\t'),
+                        b"line-break" => c.text.push('\n'),
+                        b"a" => c.link = l.attr("xlink:href").map(|s| s.into_owned()),
+                        b"annotation" => {
+                            c.comment = Some(mixed_node(l)?);
+                            depth -= 1;
+                        }
+                        b"frame" => {
+                            c.frames.push(l.node()?);
+                            depth -= 1;
+                        }
+                        b"custom-shape" | b"rect" | b"line" | b"ellipse" | b"g" | b"connector" | b"path" | b"polygon" => {
+                            self.warning("Las formas y dibujos de LibreOffice no se ven.");
+                            skip(l)?;
+                            depth -= 1;
+                        }
+                        _ => {}
+                    }
+                }
+                Ev::Text => {
+                    if depth >= 2 && c.text.len() < 1 << 20 {
+                        c.text.push_str(&l.text());
+                    }
+                }
+                Ev::Close => {
+                    if open.last().is_some_and(|a| a.0 == depth) {
+                        let (_, begin, e) = open.pop().unwrap_or_default();
+                        if c.text.len() > begin && c.runs.len() < 1000 {
+                            c.runs.push((begin, c.text.len(), e));
+                        }
+                    }
+                    depth -= 1;
+                    if depth == 0 {
+                        return Ok(());
+                    }
+                }
+                Ev::End => return Err(corrupt("XML incompleto")),
+            }
+        }
+    }
+
+    /// Value of a cell into `cell`; returns whether it has anything (value or formula).
+    fn value(&mut self, a: &CellAttrs, c: &Content, x: &mut CellX, row: u32, col: u32) -> bool {
+        if !a.formula.is_empty() {
+            match formulas::to_excel(&a.formula) {
+                Ok(f) => {
+                    x.f = f;
+                    if a.merged_cols > 0 || a.merged_rows > 0 {
+                        x.matrix = Some((a.merged_rows.max(1), a.merged_cols.max(1)));
+                    }
+                }
+                Err(e) => self.warning(&format!("Hay fórmulas que no se pueden traducir ({e}): se queda su último valor.")),
+            }
+        }
+        let formula = !x.f.is_empty();
+        if a.calc == "error" {
+            x.kind = Kind::Error;
+            // The text comes in the language of whoever saved it; if the formula is the error itself, better.
+            let f = x.f.trim();
+            x.v = error_code(f).or_else(|| error_code(&c.text)).unwrap_or("#VALUE!").to_string();
+            return true;
+        }
+        match a.kind.as_str() {
+            "float" | "percentage" | "currency" => {
+                if a.value.trim().parse::<f64>().is_ok_and(|v| v.is_finite()) {
+                    x.kind = Kind::Num;
+                    x.v.push_str(a.value.trim());
+                }
+            }
+            "date" => {
+                if let Some(v) = date_serial(&a.date, self.date1904) {
+                    x.kind = Kind::Num;
+                    x.v = num_text(v);
+                }
+            }
+            "time" => {
+                if let Some(v) = time_serial(&a.time) {
+                    x.kind = Kind::Num;
+                    x.v = num_text(v);
+                }
+            }
+            "boolean" => {
+                x.kind = Kind::Bool;
+                x.v.push(if matches!(a.logical.as_str(), "true" | "1") { '1' } else { '0' });
+            }
+            "string" | "" => {
+                let t = a.string.as_deref().unwrap_or(&c.text);
+                if formula {
+                    x.kind = Kind::Str;
+                    x.v.push_str(t);
+                } else if !t.is_empty() || a.kind == "string" && a.string.is_some() {
+                    if a.kind.is_empty() && t.is_empty() {
+                        return false;
+                    }
+                    x.kind = Kind::Text;
+                    let i = self.string(t, if a.string.is_none() { &c.runs } else { &[] });
+                    push_num(&mut x.v, i);
+                }
+            }
+            _ => {}
+        }
+        let _ = (row, col);
+        formula || x.kind != Kind::Blank || !c.text.is_empty()
+    }
+
+    fn string(&mut self, t: &str, runs: &[(usize, usize, String)]) -> u32 {
+        let styled_runs: Vec<(usize, usize, String)> = runs.iter().filter_map(|(a, b, e)| Some((*a, *b, self.rpr(e)?))).collect();
+        if styled_runs.is_empty() {
+            return self.sst.index(t, |o| {
+                o.push_str("<si><t xml:space=\"preserve\">");
+                xml_escape(o, t);
+                o.push_str("</t></si>");
+            });
+        }
+        let mut xml = String::from("<si>");
+        let mut pos = 0;
+        let run = |xml: &mut String, a: usize, b: usize, rpr: Option<&str>| {
+            if let Some(s) = t.get(a..b).filter(|s| !s.is_empty()) {
+                xml.push_str("<r>");
+                xml.push_str(rpr.unwrap_or(""));
+                xml.push_str("<t xml:space=\"preserve\">");
+                xml_escape(xml, s);
+                xml.push_str("</t></r>");
+            }
+        };
+        for (a, b, r) in &styled_runs {
+            if *a < pos {
+                continue;
+            }
+            run(&mut xml, pos, *a, None);
+            run(&mut xml, *a, *b, Some(r));
+            pos = *b;
+        }
+        run(&mut xml, pos, t.len(), None);
+        xml.push_str("</si>");
+        let key = format!("\0{xml}");
+        self.sst.index(&key, |o| o.push_str(&xml))
+    }
+
+    /// Image or chart (`draw:frame`). `cell`: where it is anchored, if it sits in a cell.
+    fn frame(&mut self, h: &mut Sheet, m: &Node, cell: Option<(u32, u32)>) {
+        if !m.is("frame") {
+            if !m.is("annotation") {
+                self.warning("Las formas y dibujos de LibreOffice no se ven.");
+            }
+            return;
+        }
+        if m.child("object").is_some() || m.child("object-ole").is_some() {
+            self.warning("Los gráficos de LibreOffice no se ven todavía.");
+            return;
+        }
+        let Some(path) = m.child("image").and_then(|i| i.attr("href")).map(|s| s.trim_start_matches("./").to_string()) else {
+            if m.child("image").is_some() {
+                self.warning("Las imágenes incrustadas en un ODS plano no se ven.");
+            }
+            return;
+        };
+        if path.contains("://") || h.images.len() > 500 {
+            return;
+        }
+        let emu = |k: &str| (m.attr(k).and_then(points).unwrap_or(0.).max(0.) * 12700.) as i64;
+        let (x, y, w, height) = (emu("x"), emu("y"), emu("width"), emu("height"));
+        let ext = path.rsplit('.').next().unwrap_or("png").to_ascii_lowercase();
+        let n = self.media.len() + 1;
+        let target = format!("xl/media/imagen{n}.{ext}");
+        self.media.push((path, target.clone()));
+        let id = h.images.len() + 1;
+        let pic = format!(
+            "<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{}\" name=\"Imagen {id}\"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{id}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{height}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/>",
+            id + 1
+        );
+        let end = m.attr("end-cell-address").and_then(|d| formulas::read_ref_odf(d).ok());
+        let anchor = match (cell, end) {
+            (Some((f, c)), Some(r)) if r.a.col.is_some() && r.a.row.is_some() => {
+                let (fc, ff) = (r.a.col.unwrap_or_default().0, r.a.row.unwrap_or_default().0);
+                let ex = (m.attr("end-x").and_then(points).unwrap_or(0.).max(0.) * 12700.) as i64;
+                let ey = (m.attr("end-y").and_then(points).unwrap_or(0.).max(0.) * 12700.) as i64;
+                let cx = (x - (Self::column_x(h, c) * 12700.) as i64).max(0);
+                let cy = (y - (Self::row_y(h, f) * 12700.) as i64).max(0);
+                format!(
+                    "<xdr:twoCellAnchor editAs=\"oneCell\"><xdr:from><xdr:col>{c}</xdr:col><xdr:colOff>{cx}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{cy}</xdr:rowOff></xdr:from><xdr:to><xdr:col>{fc}</xdr:col><xdr:colOff>{ex}</xdr:colOff><xdr:row>{ff}</xdr:row><xdr:rowOff>{ey}</xdr:rowOff></xdr:to>{pic}</xdr:twoCellAnchor>"
+                )
+            }
+            _ => format!("<xdr:absoluteAnchor><xdr:pos x=\"{x}\" y=\"{y}\"/><xdr:ext cx=\"{w}\" cy=\"{height}\"/>{pic}</xdr:absoluteAnchor>"),
+        };
+        h.images.push((anchor, target));
+    }
+
+    fn column_x(h: &Sheet, c: u32) -> f64 {
+        let def = 2.258 * 72. / 2.54;
+        let mut x = 0.;
+        let mut done = 0;
+        for col in &h.cols {
+            if col.begin >= c {
+                break;
+            }
+            let end = col.end.min(c);
+            let w = if col.hidden { 0. } else { col.width.unwrap_or(def) };
+            x += (end - col.begin) as f64 * w;
+            done = end;
+        }
+        x + (c - done.min(c)) as f64 * def
+    }
+    fn row_y(h: &Sheet, f: u32) -> f64 {
+        let i = h.heights.partition_point(|a| a.0 <= f);
+        h.heights.get(i.wrapping_sub(1)).map_or(0., |a| a.1)
+    }
+
+    fn names(&mut self, t: &Node, sheet: Option<usize>) {
+        for n in &t.children {
+            let Some(name) = n.attr("name") else { continue };
+            if name.starts_with("Excel_BuiltIn_") || name.starts_with("__Anonymous") {
+                continue;
+            }
+            let f = match &*n.name {
+                "named-range" => n.attr("cell-range-address").map(|d| {
+                    let v: Result<Vec<String>, String> = formulas::addresses(d).into_iter().map(formulas::address_to_excel).collect();
+                    v.map(|v| v.join(","))
+                }),
+                "named-expression" => n.attr("expression").map(|e| {
+                    let e = if e.contains(":=") || e.starts_with('=') { e.to_string() } else { format!("of:={e}") };
+                    formulas::to_excel(&e)
+                }),
+                _ => None,
+            };
+            match f {
+                Some(Ok(f)) => self.names.push((name.into(), sheet, f)),
+                _ => self.warning("Algún rango con nombre no se pudo traducir."),
+            }
+        }
+    }
+
+    fn read_images_from(&mut self, q: &mut ooxml::Package) {
+        let media = std::mem::take(&mut self.media);
+        for (from, a) in &media {
+            match q.part(from) {
+                Ok(b) => self.read_images.push((a.clone(), b)),
+                Err(_) => self.warning("Falta alguna imagen dentro del archivo."),
+            }
+        }
+        self.media = media;
+    }
+}
+
+// Images already read go separately so the earlier fields are not touched.
+impl Ods {
+    #[allow(clippy::too_many_lines)]
+    fn finalize(mut self) -> ConvResult {
+        if self.sheets.is_empty() {
+            return Err("La hoja de cálculo no tiene ninguna hoja.".into());
+        }
+        if self.x.xfs.is_empty() {
+            self.xf("Default");
+        }
+        // Autofilters of the database ranges.
+        for b in std::mem::take(&mut self.bases) {
+            let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
+            let buttons = b.attr("display-filter-buttons") == Some("true");
+            if !buttons {
+                continue;
+            }
+            let Some(h) = r.sheet.as_ref().and_then(|n| self.sheets.iter().position(|h| &h.name == n)) else { continue };
+            let (Some((c0, _)), Some((f0, _))) = (r.a.col, r.a.row) else { continue };
+            let p = r.b.unwrap_or(r.a);
+            let (Some((c1, _)), Some((f1, _))) = (p.col, p.row) else { continue };
+            if self.sheets[h].filter.is_some() {
+                continue;
+            }
+            let criteria = b.child("filter").map(|f| filter_xml(f, c0)).unwrap_or_default();
+            self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
+        }
+        let active = self.active.as_ref().and_then(|a| self.sheets.iter().position(|h| &h.name == a)).unwrap_or(0);
+        let active = if self.sheets[active].hidden { self.sheets.iter().position(|h| !h.hidden).unwrap_or(0) } else { active };
+        if self.sheets.iter().all(|h| h.hidden) {
+            self.sheets[0].hidden = false;
+        }
+        let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(self.sheets.iter().map(|h| h.data.len() / 4).sum::<usize>() + (1 << 16))));
+        let fast = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(1));
+        let saved = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        let bad = |e: &dyn std::fmt::Display| format!("No se pudo crear el libro: {e}");
+        let set = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], compress: bool| -> Result<(), String> {
+            z.start_file(n, if compress { fast } else { saved }).map_err(|e| bad(&e))?;
+            z.write_all(b).map_err(|e| bad(&e))
+        };
+        const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+        const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        const P: &str = "http://schemas.openxmlformats.org/package/2006/relationships";
+        const T: &str = "application/vnd.openxmlformats-officedocument";
+
+        let mut kinds = format!("{X}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"vml\" ContentType=\"{T}.vmlDrawing\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"jpg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Default Extension=\"svg\" ContentType=\"image/svg+xml\"/><Default Extension=\"bmp\" ContentType=\"image/bmp\"/><Default Extension=\"wmf\" ContentType=\"image/x-wmf\"/><Default Extension=\"emf\" ContentType=\"image/x-emf\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"{T}.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"{T}.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"{T}.spreadsheetml.sharedStrings+xml\"/>");
+        let mut workbook_rels = format!("{X}<Relationships xmlns=\"{P}\">");
+        let mut sheets_xml = String::new();
+        let mut names_xml = String::new();
+        let mut drawings = 0;
+        let mut notes = 0;
+        let sheets = std::mem::take(&mut self.sheets);
+        let sheet_names: Vec<String> = sheets.iter().map(|h| h.name.clone()).collect();
+        for (i, h) in sheets.into_iter().enumerate() {
+            let k = i + 1;
+            kinds.push_str(&format!("<Override PartName=\"/xl/worksheets/sheet{k}.xml\" ContentType=\"{T}.spreadsheetml.worksheet+xml\"/>"));
+            workbook_rels.push_str(&format!("<Relationship Id=\"rId{k}\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet{k}.xml\"/>"));
+            sheets_xml.push_str(&format!("<sheet name=\"{}\" sheetId=\"{k}\"{} r:id=\"rId{k}\"/>", escaped(&h.name), if h.hidden { " state=\"hidden\"" } else { "" }));
+            let sheet_ref = |r: &str| format!("{}!{r}", formulas::Ref { sheet: Some(h.name.clone()), sheet2: None, a: formulas::Point { col: None, row: None }, b: None }.excel().trim_end_matches('!'));
+            // Print range and print titles.
+            let areas: Vec<String> = h
+                .areas
+                .iter()
+                .filter_map(|z| formulas::read_ref_odf(z).ok())
+                .map(|mut r| {
+                    r.sheet = Some(h.name.clone());
+                    r.sheet2 = None;
+                    let fixed_layout = |p: &mut formulas::Point| {
+                        p.col = p.col.map(|c| (c.0, true));
+                        p.row = p.row.map(|f| (f.0, true));
+                    };
+                    fixed_layout(&mut r.a);
+                    if let Some(b) = &mut r.b {
+                        fixed_layout(b);
+                    }
+                    r.excel()
+                })
+                .collect();
+            if !areas.is_empty() {
+                names_xml.push_str(&format!("<definedName name=\"_xlnm.Print_Area\" localSheetId=\"{i}\">{}</definedName>", escaped(&areas.join(","))));
+            }
+            let mut titles = vec![];
+            if let Some((a, b)) = h.header.0 {
+                titles.push(sheet_ref(&format!("${}:${}", a + 1, b + 1)));
+            }
+            if let Some((a, b)) = h.header.1 {
+                titles.push(sheet_ref(&format!("${}:${}", col_letters(a), col_letters(b))));
+            }
+            if !titles.is_empty() {
+                names_xml.push_str(&format!("<definedName name=\"_xlnm.Print_Titles\" localSheetId=\"{i}\">{}</definedName>", escaped(&titles.join(","))));
+            }
+            if let Some((f0, c0, f1, c1, _)) = &h.filter {
+                let mut r = String::new();
+                cell(&mut r, *f0, *c0);
+                r.push(':');
+                cell(&mut r, *f1, *c1);
+                let abs = r.split(':').map(|x| {
+                    let l = x.bytes().take_while(|b| b.is_ascii_alphabetic()).count();
+                    format!("${}${}", &x[..l], &x[l..])
+                });
+                let abs: Vec<String> = abs.collect();
+                names_xml.push_str(&format!("<definedName name=\"_xlnm._FilterDatabase\" localSheetId=\"{i}\" hidden=\"1\">{}</definedName>", escaped(&sheet_ref(&abs.join(":")))));
+            }
+            let mut rels = String::new();
+            let mut nrel = 0;
+            let mut xml = self.sheet_head(&h, i == active);
+            let queue = self.sheet_tail(&h, &mut rels, &mut nrel);
+            let mut extra = String::new();
+            if !h.images.is_empty() {
+                drawings += 1;
+                nrel += 1;
+                rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/drawing\" Target=\"../drawings/drawing{drawings}.xml\"/>"));
+                extra.push_str(&format!("<drawing r:id=\"rId{nrel}\"/>"));
+                kinds.push_str(&format!("<Override PartName=\"/xl/drawings/drawing{drawings}.xml\" ContentType=\"{T}.drawing+xml\"/>"));
+                let mut d = format!("{X}<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{R}\">");
+                let mut dr = format!("{X}<Relationships xmlns=\"{P}\">");
+                for (j, (anchor, path)) in h.images.iter().enumerate() {
+                    d.push_str(anchor);
+                    dr.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/image\" Target=\"../media/{}\"/>", j + 1, path.rsplit('/').next().unwrap_or("")));
+                }
+                d.push_str("</xdr:wsDr>");
+                dr.push_str("</Relationships>");
+                set(&mut z, &format!("xl/drawings/drawing{drawings}.xml"), d.as_bytes(), true)?;
+                set(&mut z, &format!("xl/drawings/_rels/drawing{drawings}.xml.rels"), dr.as_bytes(), true)?;
+            }
+            if !h.comments.is_empty() {
+                notes += 1;
+                let (c, v) = comments_xml(&h.comments);
+                nrel += 1;
+                rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/comments\" Target=\"../comments{notes}.xml\"/>"));
+                nrel += 1;
+                rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/vmlDrawing\" Target=\"../drawings/vmlDrawing{notes}.vml\"/>"));
+                extra.push_str(&format!("<legacyDrawing r:id=\"rId{nrel}\"/>"));
+                kinds.push_str(&format!("<Override PartName=\"/xl/comments{notes}.xml\" ContentType=\"{T}.spreadsheetml.comments+xml\"/>"));
+                set(&mut z, &format!("xl/comments{notes}.xml"), c.as_bytes(), true)?;
+                set(&mut z, &format!("xl/drawings/vmlDrawing{notes}.vml"), v.as_bytes(), true)?;
+            }
+            // `sheetData` in the middle, without copying it.
+            xml.push_str("<sheetData>");
+            z.start_file(format!("xl/worksheets/sheet{k}.xml"), fast).map_err(|e| bad(&e))?;
+            z.write_all(xml.as_bytes()).map_err(|e| bad(&e))?;
+            z.write_all(h.data.as_bytes()).map_err(|e| bad(&e))?;
+            z.write_all(format!("</sheetData>{queue}{extra}</worksheet>").as_bytes()).map_err(|e| bad(&e))?;
+            if !rels.is_empty() {
+                set(&mut z, &format!("xl/worksheets/_rels/sheet{k}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{rels}</Relationships>").as_bytes(), true)?;
+            }
+        }
+        for (n, sheet, f) in std::mem::take(&mut self.names) {
+            let local = sheet.map(|h| format!(" localSheetId=\"{h}\"")).unwrap_or_default();
+            names_xml.push_str(&format!("<definedName name=\"{}\"{local}>{}</definedName>", escaped(&n), escaped(&f)));
+        }
+        let _ = sheet_names;
+        let n = self.x.xfs.len();
+        workbook_rels.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId{}\" Type=\"{R}/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>", 100_000 + 1, 100_000 + 2));
+        let _ = n;
+        kinds.push_str("</Types>");
+        let workbook = format!(
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"/></workbook>",
+            super::protection::NS_XLSX,
+            if self.date1904 { " date1904=\"1\"" } else { "" },
+            self.structure.as_deref().unwrap_or(""),
+            if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") }
+        );
+        set(&mut z, "[Content_Types].xml", kinds.as_bytes(), true)?;
+        set(&mut z, "_rels/.rels", format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>").as_bytes(), true)?;
+        set(&mut z, "xl/workbook.xml", workbook.as_bytes(), true)?;
+        set(&mut z, "xl/_rels/workbook.xml.rels", workbook_rels.as_bytes(), true)?;
+        self.import_named_styles();
+        set(&mut z, "xl/styles.xml", self.styles_xml().as_bytes(), true)?;
+        let sst = format!("{X}<sst xmlns=\"{M}\" count=\"{}\" uniqueCount=\"{}\">", self.sst.uses, self.sst.mapping.len());
+        z.start_file("xl/sharedStrings.xml", fast).map_err(|e| bad(&e))?;
+        z.write_all(sst.as_bytes()).map_err(|e| bad(&e))?;
+        z.write_all(self.sst.xml.as_bytes()).map_err(|e| bad(&e))?;
+        z.write_all(b"</sst>").map_err(|e| bad(&e))?;
+        for (n, b) in std::mem::take(&mut self.read_images) {
+            // Images are already compressed.
+            set(&mut z, &n, &b, false)?;
+        }
+        let _ = notes;
+        let bytes = z.finish().map_err(|e| bad(&e))?.into_inner();
+        Ok(Converted { bytes, warnings: self.warnings })
+    }
+
+    fn sheet_head(&self, h: &Sheet, active: bool) -> String {
+        let mut o = String::with_capacity(1024);
+        o.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"");
+        o.push_str(super::protection::NS_XLSX);
+        o.push('>');
+        let page = self.page(h);
+        let fit = page.as_ref().is_some_and(|p| p.fit.is_some());
+        if h.color.is_some() || fit || h.filtered {
+            o.push_str("<sheetPr");
+            if h.filtered {
+                o.push_str(" filterMode=\"1\"");
+            }
+            o.push('>');
+            if let Some(c) = &h.color {
+                o.push_str(&format!("<tabColor rgb=\"FF{c}\"/>"));
+            }
+            if fit {
+                o.push_str("<pageSetUpPr fitToPage=\"1\"/>");
+            }
+            o.push_str("</sheetPr>");
+        }
+        let (f1, c1) = h.used.unwrap_or((0, 0));
+        o.push_str("<dimension ref=\"A1");
+        if (f1, c1) != (0, 0) {
+            o.push(':');
+            cell(&mut o, f1, c1);
+        }
+        o.push_str("\"/>");
+        let v = self.views.get(&h.name).cloned().unwrap_or_default();
+        o.push_str("<sheetViews><sheetView");
+        if active {
+            o.push_str(" tabSelected=\"1\"");
+        }
+        if v.gridlines.or(self.gridlines) == Some(false) {
+            o.push_str(" showGridLines=\"0\"");
+        }
+        if h.rtl {
+            o.push_str(" rightToLeft=\"1\"");
+        }
+        if let Some(z) = v.zoom.filter(|z| *z != 100) {
+            o.push_str(&format!(" zoomScale=\"{z}\" zoomScaleNormal=\"{z}\""));
+        }
+        if v.frozen == (0, 0) && v.origin != (0, 0) {
+            o.push_str(" topLeftCell=\"");
+            cell(&mut o, v.origin.0, v.origin.1);
+            o.push('"');
+        }
+        o.push_str(" workbookViewId=\"0\">");
+        let mut panel = "";
+        if v.frozen != (0, 0) {
+            let (f, c) = v.frozen;
+            panel = match (f > 0, c > 0) {
+                (true, true) => "bottomRight",
+                (true, false) => "bottomLeft",
+                _ => "topRight",
+            };
+            o.push_str("<pane");
+            if c > 0 {
+                o.push_str(&format!(" xSplit=\"{c}\""));
+            }
+            if f > 0 {
+                o.push_str(&format!(" ySplit=\"{f}\""));
+            }
+            o.push_str(" topLeftCell=\"");
+            cell(&mut o, v.origin.0.max(f), v.origin.1.max(c));
+            o.push_str(&format!("\" activePane=\"{panel}\" state=\"frozen\"/>"));
+        }
+        if v.frozen == (0, 0) && v.division != (0, 0) {
+            let (f, c) = v.division;
+            panel = match (f > 0, c > 0) {
+                (true, true) => "bottomRight",
+                (true, false) => "bottomLeft",
+                _ => "topRight",
+            };
+            o.push_str("<pane");
+            if c > 0 {
+                o.push_str(&format!(" xSplit=\"{}\"", c * 15));
+            }
+            if f > 0 {
+                o.push_str(&format!(" ySplit=\"{}\"", f * 15));
+            }
+            o.push_str(&format!(" activePane=\"{panel}\" state=\"split\"/>"));
+        }
+        let mut cur = String::new();
+        cell(&mut cur, v.cursor.0, v.cursor.1);
+        if panel.is_empty() {
+            o.push_str(&format!("<selection activeCell=\"{cur}\" sqref=\"{cur}\"/>"));
+        } else {
+            o.push_str(&format!("<selection pane=\"{panel}\" activeCell=\"{cur}\" sqref=\"{cur}\"/>"));
+        }
+        o.push_str("</sheetView></sheetViews>");
+        let height = h.default_height.unwrap_or(self.default_size.max(1.) * 1.28);
+        o.push_str(&format!("<sheetFormatPr defaultRowHeight=\"{}\"", short(height)));
+        if h.default_height.is_some() {
+            o.push_str(" customHeight=\"1\"");
+        }
+        o.push_str(&format!(" defaultColWidth=\"{}\"/>", short(excel_width(2.258 * 72. / 2.54))));
+        // Columns: consecutive runs with the same width, style and visibility are merged.
+        let mut cols = String::new();
+        let mut i = 0;
+        while i < h.cols.len() {
+            let a = &h.cols[i];
+            let mut j = i;
+            while j + 1 < h.cols.len() && h.cols[j + 1].width == a.width && h.cols[j + 1].hidden == a.hidden && h.cols[j + 1].xf == a.xf {
+                j += 1;
+            }
+            let end = h.cols[j].end;
+            if a.width.is_some() || a.hidden || a.xf != 0 {
+                cols.push_str(&format!("<col min=\"{}\" max=\"{}\"", a.begin + 1, end));
+                let w = a.width.unwrap_or(2.258 * 72. / 2.54);
+                cols.push_str(&format!(" width=\"{}\" customWidth=\"1\"", short(excel_width(w))));
+                if a.xf != 0 {
+                    cols.push_str(&format!(" style=\"{}\"", a.xf));
+                }
+                if a.hidden {
+                    cols.push_str(" hidden=\"1\"");
+                }
+                cols.push_str("/>");
+            }
+            i = j + 1;
+        }
+        if !cols.is_empty() {
+            o.push_str("<cols>");
+            o.push_str(&cols);
+            o.push_str("</cols>");
+        }
+        o
+    }
+
+    fn sheet_tail(&mut self, h: &Sheet, rels: &mut String, nrel: &mut usize) -> String {
+        let mut o = String::new();
+        if h.protected {
+            o.push_str(&super::protection::sheet_xlsx(&h.keys, h.permissions.as_ref()));
+        }
+        if let Some((f0, c0, f1, c1, criteria)) = &h.filter {
+            o.push_str("<autoFilter ref=\"");
+            cell(&mut o, *f0, *c0);
+            o.push(':');
+            cell(&mut o, *f1, *c1);
+            o.push('"');
+            if criteria.is_empty() {
+                o.push_str("/>");
+            } else {
+                o.push('>');
+                o.push_str(criteria);
+                o.push_str("</autoFilter>");
+            }
+        }
+        if !h.merged.is_empty() {
+            o.push_str(&format!("<mergeCells count=\"{}\">", h.merged.len()));
+            for (f0, c0, f1, c1) in &h.merged {
+                o.push_str("<mergeCell ref=\"");
+                cell(&mut o, *f0, *c0);
+                o.push(':');
+                cell(&mut o, *f1, *c1);
+                o.push_str("\"/>");
+            }
+            o.push_str("</mergeCells>");
+        }
+        if let Some(c) = &h.conditional {
+            o.push_str(&self.conditional(c));
+        }
+        if !h.validations.is_empty() {
+            let mut v = String::new();
+            let mut n = 0;
+            for (name, ranges) in &h.validations {
+                let Some(x) = self.validations.get(name) else { continue };
+                let mut sqref = String::new();
+                for (f0, c0, f1, c1) in ranges.iter().take(5000) {
+                    if !sqref.is_empty() {
+                        sqref.push(' ');
+                    }
+                    cell(&mut sqref, *f0, *c0);
+                    if (f0, c0) != (f1, c1) {
+                        sqref.push(':');
+                        cell(&mut sqref, *f1, *c1);
+                    }
+                }
+                match validation_xml(x, &sqref) {
+                    Some(s) => {
+                        v.push_str(&s);
+                        n += 1;
+                    }
+                    None => self.warning("Alguna validación de datos no se pudo traducir."),
+                }
+            }
+            if n > 0 {
+                o.push_str(&format!("<dataValidations count=\"{n}\">{v}</dataValidations>"));
+            }
+        }
+        if !h.links.is_empty() {
+            o.push_str("<hyperlinks>");
+            for (f, c, e) in h.links.iter().take(10_000) {
+                o.push_str("<hyperlink ref=\"");
+                cell(&mut o, *f, *c);
+                o.push('"');
+                if let Some(d) = e.strip_prefix('#') {
+                    // `#Sheet2.A1` or `#Sheet2!A1`.
+                    let loc = formulas::address_to_excel(d).unwrap_or_else(|_| d.to_string());
+                    o.push_str(&format!(" location=\"{}\"/>", escaped(&loc)));
+                } else {
+                    *nrel += 1;
+                    rels.push_str(&format!(
+                        "<Relationship Id=\"rId{nrel}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"{}\" TargetMode=\"External\"/>",
+                        escaped(e)
+                    ));
+                    o.push_str(&format!(" r:id=\"rId{nrel}\"/>"));
+                }
+            }
+            o.push_str("</hyperlinks>");
+        }
+        let p = self.page(h).unwrap_or_default();
+        if p.gridlines || p.headers || p.center.0 || p.center.1 {
+            o.push_str("<printOptions");
+            for (on, k) in [(p.center.0, "horizontalCentered"), (p.center.1, "verticalCentered"), (p.headers, "headings"), (p.gridlines, "gridLines")] {
+                if on {
+                    o.push_str(&format!(" {k}=\"1\""));
+                }
+            }
+            o.push_str("/>");
+        }
+        let m = p.margins;
+        o.push_str(&format!(
+            "<pageMargins left=\"{}\" right=\"{}\" top=\"{}\" bottom=\"{}\" header=\"{}\" footer=\"{}\"/>",
+            short(m[0] / 72.),
+            short(m[1] / 72.),
+            short(m[2] / 72.),
+            short(m[3] / 72.),
+            short(m[4] / 72.),
+            short(m[5] / 72.)
+        ));
+        o.push_str("<pageSetup");
+        if let Some(t) = p.paper {
+            o.push_str(&format!(" paperSize=\"{t}\""));
+        }
+        if let Some(e) = p.scale {
+            o.push_str(&format!(" scale=\"{e}\""));
+        }
+        if let Some((a, b)) = p.fit {
+            o.push_str(&format!(" fitToWidth=\"{a}\" fitToHeight=\"{b}\""));
+        }
+        if p.rows_first {
+            o.push_str(" pageOrder=\"overThenDown\"");
+        }
+        o.push_str(if p.landscape { " orientation=\"landscape\"" } else { " orientation=\"portrait\"" });
+        if let Some(n) = p.first_line {
+            o.push_str(&format!(" firstPageNumber=\"{n}\" useFirstPageNumber=\"1\""));
+        }
+        o.push_str("/>");
+        if !p.header.is_empty() || !p.footer.is_empty() {
+            o.push_str("<headerFooter>");
+            if !p.header.is_empty() {
+                o.push_str(&format!("<oddHeader>{}</oddHeader>", escaped(&p.header)));
+            }
+            if !p.footer.is_empty() {
+                o.push_str(&format!("<oddFooter>{}</oddFooter>", escaped(&p.footer)));
+            }
+            o.push_str("</headerFooter>");
+        }
+        for (n, v, max) in [("rowBreaks", &h.breaks.0, MAX_COLS - 1), ("colBreaks", &h.breaks.1, MAX_ROWS - 1)] {
+            if !v.is_empty() {
+                let v = &v[..v.len().min(1026)];
+                o.push_str(&format!("<{n} count=\"{0}\" manualBreakCount=\"{0}\">", v.len()));
+                for i in v {
+                    o.push_str(&format!("<brk id=\"{i}\" max=\"{max}\" man=\"1\"/>"));
+                }
+                o.push_str(&format!("</{n}>"));
+            }
+        }
+        o
+    }
+
+    fn page(&self, h: &Sheet) -> Option<Page> {
+        let master_page = self.master_pages.get(h.master_page.as_deref().unwrap_or("Default"))?;
+        let mut p = Page::default();
+        let page_setup = master_page.attr("page-layout-name").and_then(|n| {
+            let k = format!("page-layout/{n}");
+            self.auto_styles.get(&k).or_else(|| self.common.get(&k)).or_else(|| self.auto.get(&k))
+        });
+        let mut header_height = (0., 0.);
+        if let Some(d) = page_setup {
+            if let Some(x) = d.child("page-layout-properties") {
+                let pt = |k: &str| x.attr(k).and_then(points);
+                for (i, k) in ["margin-left", "margin-right", "margin-top", "margin-bottom"].iter().enumerate() {
+                    if let Some(v) = pt(k).filter(|v| *v >= 0. && *v < 720.) {
+                        p.margins[i] = v;
+                    }
+                }
+                if let (Some(w), Some(a)) = (pt("page-width"), pt("page-height")) {
+                    let (w, a) = (w.min(a) / 72. * 25.4, w.max(a) / 72. * 25.4);
+                    let near = |x: f64, y: f64| (w - x).abs() < 3. && (a - y).abs() < 3.;
+                    p.paper = [(210., 297., 9), (215.9, 279.4, 1), (215.9, 355.6, 5), (297., 420., 8), (148., 210., 11), (182., 257., 13), (176., 250., 70)]
+                        .iter()
+                        .find(|t| near(t.0, t.1))
+                        .map(|t| t.2);
+                }
+                p.landscape = x.attr("print-orientation") == Some("landscape");
+                if let Some(e) = x.attr("scale-to").and_then(|s| s.trim_end_matches('%').parse::<f64>().ok()) {
+                    p.scale = Some((e.round() as u32).clamp(10, 400));
+                }
+                let n = |k: &str| x.num::<u32>(k);
+                if n("scale-to-X").is_some() || n("scale-to-Y").is_some() {
+                    p.fit = Some((n("scale-to-X").unwrap_or(0), n("scale-to-Y").unwrap_or(0)));
+                } else if let Some(k) = n("scale-to-pages") {
+                    p.fit = Some((k, k));
+                }
+                let print = x.attr("print").unwrap_or("");
+                p.gridlines = print.split_whitespace().any(|s| s == "grid");
+                p.headers = print.split_whitespace().any(|s| s == "headers");
+                p.center = match x.attr("table-centering") {
+                    Some("horizontal") => (true, false),
+                    Some("vertical") => (false, true),
+                    Some("both") => (true, true),
+                    _ => (false, false),
+                };
+                p.rows_first = x.attr("print-page-order") == Some("ltr");
+                p.first_line = x.num::<u32>("first-page-number");
+            }
+            let header_height_of = |k: &str| {
+                d.child(k).and_then(|s| s.child("header-footer-properties")).map(|x| {
+                    x.attr("min-height").and_then(points).unwrap_or(0.) + x.attr("margin-bottom").or(x.attr("margin-top")).and_then(points).unwrap_or(0.)
+                })
+            };
+            header_height = (header_height_of("header-style").unwrap_or(0.), header_height_of("footer-style").unwrap_or(0.));
+        }
+        let visible = |k: &str| master_page.child(k).filter(|c| c.attr("display") != Some("false"));
+        if let Some(c) = visible("header") {
+            p.header = header(c);
+        }
+        if let Some(c) = visible("footer") {
+            p.footer = header(c);
+        }
+        // In Excel the top margin reaches the body; in ODF, the header.
+        p.margins[4] = p.margins[2];
+        p.margins[5] = p.margins[3];
+        if !p.header.is_empty() {
+            p.margins[2] += header_height.0;
+        }
+        if !p.footer.is_empty() {
+            p.margins[3] += header_height.1;
+        }
+        Some(p)
+    }
+
+    fn conditional(&mut self, n: &Node) -> String {
+        let mut o = String::new();
+        let mut priority = 1;
+        for f in n.all_items("conditional-format") {
+            let Some(ranges) = f.attr("target-range-address") else { continue };
+            let sqref: Vec<String> = formulas::addresses(ranges)
+                .into_iter()
+                .filter_map(|r| formulas::read_ref_odf(r).ok())
+                .map(|mut r| {
+                    r.sheet = None;
+                    r.sheet2 = None;
+                    r.excel().replace('$', "")
+                })
+                .collect();
+            if sqref.is_empty() {
+                continue;
+            }
+            let first_line = sqref[0].split(':').next().unwrap_or("A1").to_string();
+            let mut rules = String::new();
+            for c in &f.children {
+                let mut r = String::new();
+                match &*c.name {
+                    "condition" => {
+                        let Some(v) = c.attr("value") else { continue };
+                        let dxf = c.attr("apply-style-name").map(|s| self.dxf(s));
+                        let dxf = dxf.map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
+                        match condition_xml(v, &first_line) {
+                            Some((attr, inside)) => r = format!("<cfRule{attr}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
+                            None => self.warning("Algún formato condicional no se pudo traducir."),
+                        }
+                    }
+                    "date-is" => {
+                        let dxf = c.attr("style").map(|s| self.dxf(s)).map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
+                        let p = match c.attr("date") {
+                            Some("today") => "today",
+                            Some("yesterday") => "yesterday",
+                            Some("tomorrow") => "tomorrow",
+                            Some("last-7-days") => "last7Days",
+                            Some("this-week") => "thisWeek",
+                            Some("last-week") => "lastWeek",
+                            Some("next-week") => "nextWeek",
+                            Some("this-month") => "thisMonth",
+                            Some("last-month") => "lastMonth",
+                            Some("next-month") => "nextMonth",
+                            _ => {
+                                self.warning("Algún formato condicional por fechas no se pudo traducir.");
+                                continue;
+                            }
+                        };
+                        r = format!("<cfRule type=\"timePeriod\"{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
+                    }
+                    "color-scale" => {
+                        let (mut cfvo, mut colors) = (String::new(), String::new());
+                        for e in c.all_items("color-scale-entry") {
+                            cfvo.push_str(&threshold(e));
+                            colors.push_str(&format!("<color rgb=\"FF{}\"/>", e.attr("color").and_then(color_hex).unwrap_or_else(|| "000000".into())));
+                        }
+                        r = format!("<cfRule type=\"colorScale\" priority=\"{priority}\"><colorScale>{cfvo}{colors}</colorScale></cfRule>");
+                    }
+                    "data-bar" => {
+                        let cfvo: String = c.all_items("formatting-entry").map(threshold).collect();
+                        let col = c.attr("positive-color").and_then(color_hex).unwrap_or_else(|| "638EC6".into());
+                        r = format!("<cfRule type=\"dataBar\" priority=\"{priority}\"><dataBar>{cfvo}<color rgb=\"FF{col}\"/></dataBar></cfRule>");
+                    }
+                    "icon-set" => {
+                        let kind = c.attr("icon-set-type").unwrap_or("3Arrows");
+                        let cfvo: String = c.all_items("formatting-entry").map(threshold).collect();
+                        r = format!("<cfRule type=\"iconSet\" priority=\"{priority}\"><iconSet iconSet=\"{}\">{cfvo}</iconSet></cfRule>", escaped(kind));
+                    }
+                    _ => {}
+                }
+                if !r.is_empty() {
+                    rules.push_str(&r);
+                    priority += 1;
+                }
+            }
+            if !rules.is_empty() {
+                o.push_str(&format!("<conditionalFormatting sqref=\"{}\">{rules}</conditionalFormatting>", sqref.join(" ")));
+            }
+        }
+        o
+    }
+
+    fn styles_xml(&self) -> String {
+        let x = &self.x;
+        let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">");
+        if !x.formats.is_empty() {
+            o.push_str(&format!("<numFmts count=\"{}\">", x.formats.len()));
+            for (id, c) in &x.formats {
+                o.push_str(&format!("<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>", escaped(c)));
+            }
+            o.push_str("</numFmts>");
+        }
+        let list = |o: &mut String, n: &str, v: &[String]| {
+            o.push_str(&format!("<{n} count=\"{}\">", v.len()));
+            v.iter().for_each(|s| o.push_str(s));
+            o.push_str(&format!("</{n}>"));
+        };
+        list(&mut o, "fonts", &x.fonts);
+        list(&mut o, "fills", &x.fills);
+        list(&mut o, "borders", &x.borders);
+        o.push_str(&self.cell_style_xfs_xml());
+        list(&mut o, "cellXfs", &x.xfs);
+        o.push_str(&self.cell_styles_xml());
+        list(&mut o, "dxfs", &x.dxfs);
+        o.push_str("</styleSheet>");
+        o
+    }
+}
+
+struct Page {
+    /// left, right, top, bottom, header, footer; in points.
+    margins: [f64; 6],
+    paper: Option<u32>,
+    landscape: bool,
+    scale: Option<u32>,
+    fit: Option<(u32, u32)>,
+    gridlines: bool,
+    headers: bool,
+    center: (bool, bool),
+    rows_first: bool,
+    first_line: Option<u32>,
+    header: String,
+    footer: String,
+}
+impl Default for Page {
+    /// LibreOffice's margins when the document has no page layout.
+    fn default() -> Self {
+        Page {
+            margins: [56.7, 56.7, 56.7, 56.7, 21.3, 21.3],
+            paper: None,
+            landscape: false,
+            scale: None,
+            fit: None,
+            gridlines: false,
+            headers: false,
+            center: (false, false),
+            rows_first: false,
+            first_line: None,
+            header: String::new(),
+            footer: String::new(),
+        }
+    }
+}
+
+/// Excel column width (in 7 px characters) for a width in points.
+fn excel_width(pt: f64) -> f64 {
+    (pt * 96. / 72. / 7.).clamp(0., 255.)
+}
+
+/// ODF header or footer to Excel codes (`&L…&C…&R…`).
+fn header(c: &Node) -> String {
+    let region = |n: &Node| {
+        let mut o = String::new();
+        for (i, p) in n.all_items("p").enumerate() {
+            if i > 0 {
+                o.push('\n');
+            }
+            fields(p, &mut o);
+        }
+        o
+    };
+    let (left, center, right) = (c.child("region-left"), c.child("region-center"), c.child("region-right"));
+    let mut o = String::new();
+    if left.is_none() && center.is_none() && right.is_none() {
+        let t = region(c);
+        if !t.is_empty() {
+            o.push_str("&C");
+            o.push_str(&t);
+        }
+        return o;
+    }
+    for (k, r) in [("&L", left), ("&C", center), ("&R", right)] {
+        if let Some(t) = r.map(region).filter(|t| !t.is_empty()) {
+            o.push_str(k);
+            o.push_str(&t);
+        }
+    }
+    o
+}
+fn fields(n: &Node, o: &mut String) {
+    for h in &n.children {
+        match &*h.name {
+            "#" => o.push_str(&h.text.replace('&', "&&")),
+            "sheet-name" => o.push_str("&A"),
+            "page-number" => o.push_str("&P"),
+            "page-count" => o.push_str("&N"),
+            "date" => o.push_str("&D"),
+            "time" => o.push_str("&T"),
+            "title" | "file-name" => o.push_str("&F"),
+            "s" => o.extend(std::iter::repeat_n(' ', h.num::<usize>("c").unwrap_or(1).min(100))),
+            "tab" => o.push(' '),
+            _ => fields(h, o),
+        }
+    }
+}
+
+fn threshold(e: &Node) -> String {
+    let v = e.attr("value").unwrap_or("0");
+    let t = match e.attr("type") {
+        Some("minimum" | "auto-minimum") => return "<cfvo type=\"min\"/>".into(),
+        Some("maximum" | "auto-maximum") => return "<cfvo type=\"max\"/>".into(),
+        Some("percentile") => "percentile",
+        Some("percent") => "percent",
+        Some("formula") => "formula",
+        _ => "num",
+    };
+    let v = if t == "formula" { formulas::to_excel(&format!("of:={v}")).unwrap_or_else(|_| "0".into()) } else { v.to_string() };
+    format!("<cfvo type=\"{t}\" val=\"{}\"/>", escaped(&v))
+}
+
+/// Splits on top-level commas (outside parentheses, quotes and brackets).
+fn arguments(s: &str) -> Vec<String> {
+    let mut v = vec![];
+    let (mut p, mut q, mut c, mut a) = (0i32, false, false, String::new());
+    for ch in s.chars() {
+        match ch {
+            '"' => q = !q,
+            '[' if !q => c = true,
+            ']' if !q => c = false,
+            '(' if !q && !c => p += 1,
+            ')' if !q && !c => p -= 1,
+            ',' if !q && !c && p == 0 => {
+                v.push(std::mem::take(&mut a));
+                continue;
+            }
+            _ => {}
+        }
+        a.push(ch);
+    }
+    v.push(a);
+    v
+}
+
+fn fx(s: &str) -> Option<String> {
+    formulas::to_excel(&format!("of:={}", s.trim())).ok()
+}
+
+/// `calcext:condition` condition to `cfRule` attributes and content.
+fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
+    let v = v.trim();
+    let f = |x: &str| fx(x).map(|f| format!("<formula>{}</formula>", escaped(&f)));
+    let inside = |n: &str| v.strip_prefix(n).and_then(|r| r.strip_prefix('(')).and_then(|r| r.strip_suffix(')'));
+    for (op, name) in [("<=", "lessThanOrEqual"), (">=", "greaterThanOrEqual"), ("!=", "notEqual"), ("<", "lessThan"), (">", "greaterThan"), ("=", "equal")] {
+        if let Some(r) = v.strip_prefix(op) {
+            return Some((format!(" type=\"cellIs\" operator=\"{name}\""), f(r)?));
+        }
+    }
+    for (n, op) in [("between", "between"), ("not-between", "notBetween")] {
+        if let Some(r) = inside(n) {
+            let a = arguments(r);
+            if a.len() == 2 {
+                return Some((format!(" type=\"cellIs\" operator=\"{op}\""), format!("{}{}", f(&a[0])?, f(&a[1])?)));
+            }
+        }
+    }
+    if let Some(r) = inside("formula-is") {
+        return Some((" type=\"expression\"".into(), f(r)?));
+    }
+    let text = |n: &str, kind: &str, op: &str, template: &str| -> Option<(String, String)> {
+        let r = inside(n)?;
+        let t = r.trim().trim_matches('"').replace("\"\"", "\"");
+        let lit = format!("\"{}\"", t.replace('"', "\"\""));
+        let formula = template.replace("{t}", &lit).replace("{c}", first_line).replace("{n}", &t.chars().count().to_string());
+        Some((format!(" type=\"{kind}\" operator=\"{op}\" text=\"{}\"", escaped(&t)), format!("<formula>{}</formula>", escaped(&formula))))
+    };
+    if let Some(x) = text("contains-text", "containsText", "containsText", "NOT(ISERROR(SEARCH({t},{c})))")
+        .or_else(|| text("not-contains-text", "notContainsText", "notContains", "ISERROR(SEARCH({t},{c}))"))
+        .or_else(|| text("begins-with", "beginsWith", "beginsWith", "LEFT({c},{n})={t}"))
+        .or_else(|| text("ends-with", "endsWith", "endsWith", "RIGHT({c},{n})={t}"))
+    {
+        return Some(x);
+    }
+    let simple = |t: &str, extra: &str| Some((format!(" type=\"{t}\"{extra}"), String::new()));
+    match v {
+        "duplicate" => return simple("duplicateValues", ""),
+        "unique" => return simple("uniqueValues", ""),
+        "above-average" => return simple("aboveAverage", ""),
+        "below-average" => return simple("aboveAverage", " aboveAverage=\"0\""),
+        "above-equal-average" => return simple("aboveAverage", " equalAverage=\"1\""),
+        "below-equal-average" => return simple("aboveAverage", " aboveAverage=\"0\" equalAverage=\"1\""),
+        "error" => return Some((" type=\"containsErrors\"".into(), format!("<formula>ISERROR({first_line})</formula>"))),
+        "no-error" => return Some((" type=\"notContainsErrors\"".into(), format!("<formula>NOT(ISERROR({first_line}))</formula>"))),
+        _ => {}
+    }
+    for (n, extra) in [("top-elements", ""), ("bottom-elements", " bottom=\"1\""), ("top-percent", " percent=\"1\""), ("bottom-percent", " bottom=\"1\" percent=\"1\"")] {
+        if let Some(r) = inside(n) {
+            let k: u32 = r.trim().parse().ok()?;
+            return simple("top10", &format!("{extra} rank=\"{k}\""));
+        }
+    }
+    None
+}
+
+/// `table:filter` of a database range to `autoFilter` columns.
+///
+/// The filter is a tree of `filter-and` and `filter-or`; Excel has AND across columns and, in
+/// one column, a list of values, two conditions joined by AND or OR, or the top N. The tree
+/// is flattened to OR of ANDs: what every branch has is ANDed, and if the branches differ by
+/// one condition each on the same column, that column is an OR.
+fn filter_xml(f: &Node, c0: u32) -> String {
+    let _ = c0;
+    let branches = branches(f, 0);
+    let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.all_items("filter-set-item").filter_map(|i| i.attr("value")).collect::<Vec<_>>().join("\u{1}");
+    // What each branch has of each column, and the different ones per column.
+    let mut cols: Vec<u32> = branches.iter().flatten().filter_map(|c| c.num::<u32>("field-number")).collect();
+    cols.sort_unstable();
+    cols.dedup();
+    let parts: Vec<Vec<(Vec<String>, Vec<&Node>)>> = cols
+        .iter()
+        .map(|k| {
+            let mut v: Vec<(Vec<String>, Vec<&Node>)> = vec![];
+            for r in &branches {
+                let cs: Vec<&Node> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
+                let mut ks: Vec<String> = cs.iter().map(|c| key(c)).collect();
+                ks.sort();
+                if !v.iter().any(|x| x.0 == ks) {
+                    v.push((ks, cs));
+                }
+            }
+            v
+        })
+        .collect();
+    // The tree is AND across columns when the branches are every combination of them.
+    let product = parts.iter().try_fold(1usize, |n, p| n.checked_mul(p.len()));
+    let mut by_col: Vec<(u32, bool, Vec<&Node>)> = vec![];
+    for (k, p) in cols.iter().zip(&parts) {
+        match p.as_slice() {
+            [single] => by_col.push((*k, true, single.1.clone())),
+            v if product == Some(branches.len()) && v.iter().all(|x| x.1.len() == 1) => by_col.push((*k, false, v.iter().map(|x| x.1[0]).collect())),
+            // Not something Excel can say: all its conditions ANDed, as before.
+            v => {
+                let mut every: Vec<&Node> = vec![];
+                for c in v.iter().flat_map(|x| x.1.iter().copied()) {
+                    if !every.iter().any(|x| key(x) == key(c)) {
+                        every.push(c);
+                    }
+                }
+                by_col.push((*k, true, every));
+            }
+        }
+    }
+    let mut o = String::new();
+    for (k, y, cs) in by_col {
+        let op = cs[0].attr("operator").unwrap_or("=");
+        let icon_set: Vec<&str> = cs[0].all_items("filter-set-item").filter_map(|i| i.attr("value")).collect();
+        let empty = |c: &&Node| c.attr("operator") == Some("empty");
+        // A list of values: a set, or equal conditions joined by OR.
+        let list = !icon_set.is_empty() || (cs.len() > 1 && !y && cs.iter().all(|c| matches!(c.attr("operator").unwrap_or("="), "=" | "empty") && !c.attr("value").unwrap_or("").contains(['*', '?'])));
+        if op == "=" && list || (cs.len() > 1 && !y && cs.iter().any(empty) && list) {
+            let mut vals: Vec<&str> = icon_set;
+            if vals.is_empty() {
+                vals = cs.iter().filter(|c| !empty(c)).filter_map(|c| c.attr("value")).collect();
+            }
+            let blank = if cs.iter().any(empty) || vals.contains(&"") { " blank=\"1\"" } else { "" };
+            o.push_str(&format!("<filterColumn colId=\"{k}\"><filters{blank}>"));
+            for v in vals {
+                if v.is_empty() {
+                    continue;
+                }
+                o.push_str(&format!("<filter val=\"{}\"/>", escaped(v)));
+            }
+            o.push_str("</filters></filterColumn>");
+            continue;
+        }
+        if cs.len() == 1 {
+            let n = cs[0].attr("value").and_then(|v| v.trim().parse::<f64>().ok()).filter(|n| *n > 0.);
+            let top = match op.to_ascii_lowercase().as_str() {
+                "top values" => Some(""),
+                "bottom values" => Some(" top=\"0\""),
+                "top percent" => Some(" percent=\"1\""),
+                "bottom percent" => Some(" top=\"0\" percent=\"1\""),
+                _ => None,
+            };
+            if let (Some(t), Some(n)) = (top, n) {
+                o.push_str(&format!("<filterColumn colId=\"{k}\"><top10{t} val=\"{n}\"/></filterColumn>"));
+                continue;
+            }
+        }
+        let mut cf = String::new();
+        for c in cs.iter().take(2) {
+            let v = c.attr("value").unwrap_or("");
+            let (op, val) = match c.attr("operator").unwrap_or("=") {
+                "=" => ("equal", v.to_string()),
+                "!=" => ("notEqual", v.to_string()),
+                "<" => ("lessThan", v.to_string()),
+                ">" => ("greaterThan", v.to_string()),
+                "<=" => ("lessThanOrEqual", v.to_string()),
+                ">=" => ("greaterThanOrEqual", v.to_string()),
+                // ODF's names, and the short ones older versions of this program wrote.
+                "contains" => ("equal", format!("*{v}*")),
+                "does-not-contain" | "!contains" => ("notEqual", format!("*{v}*")),
+                "begins-with" | "begins" => ("equal", format!("{v}*")),
+                "does-not-begin-with" | "!begins" => ("notEqual", format!("{v}*")),
+                "ends-with" | "ends" => ("equal", format!("*{v}")),
+                "does-not-end-with" | "!ends" => ("notEqual", format!("*{v}")),
+                "empty" => ("equal", String::new()),
+                "!empty" => ("notEqual", String::new()),
+                _ => continue,
+            };
+            cf.push_str(&format!("<customFilter operator=\"{op}\" val=\"{}\"/>", escaped(&val)));
+        }
+        if !cf.is_empty() {
+            let y = if cs.len() > 1 && y { " and=\"1\"" } else { "" };
+            o.push_str(&format!("<filterColumn colId=\"{k}\"><customFilters{y}>{cf}</customFilters></filterColumn>"));
+        }
+    }
+    o
+}
+
+/// A filter tree as OR of ANDs of conditions. Bounded: past 64 branches, it stops expanding.
+fn branches(n: &Node, depth: u32) -> Vec<Vec<&Node>> {
+    const MAX: usize = 64;
+    if n.is("filter-condition") {
+        return vec![vec![n]];
+    }
+    if depth > 16 {
+        return vec![];
+    }
+    let children = n.children.iter().filter(|h| h.is("filter-condition") || h.is("filter-and") || h.is("filter-or"));
+    if n.is("filter-or") {
+        let mut v: Vec<Vec<&Node>> = children.flat_map(|h| branches(h, depth + 1)).collect();
+        v.truncate(MAX);
+        return v;
+    }
+    // `filter` and `filter-and`.
+    let mut v: Vec<Vec<&Node>> = vec![vec![]];
+    for h in children {
+        let r = branches(h, depth + 1);
+        if r.is_empty() {
+            continue;
+        }
+        v = v.iter().flat_map(|a| r.iter().map(move |b| a.iter().chain(b).copied().collect())).take(MAX).collect();
+    }
+    v
+}
+
+/// ODF validation to `dataValidation`.
+fn validation_xml(v: &Node, sqref: &str) -> Option<String> {
+    let cond = v.attr("condition")?;
+    let cond = cond.split_once(':').filter(|(p, _)| !p.contains('(')).map_or(cond, |x| x.1);
+    let parts: Vec<&str> = cond.split(" and ").map(|s| s.trim()).collect();
+    let (mut kind, mut op, mut f1, mut f2) = ("", "", None, None);
+    let inside = |s: &str, n: &str| s.strip_prefix(n).and_then(|r| r.strip_prefix('(')).and_then(|r| r.strip_suffix(')')).map(String::from);
+    for p in &parts {
+        if let Some(l) = inside(p, "cell-content-is-in-list") {
+            kind = "list";
+            let args = arguments(&l.replace(';', ","));
+            let all_strings = args.iter().all(|a| a.trim().starts_with('"') && a.trim().ends_with('"'));
+            if all_strings {
+                let v: Vec<String> = args.iter().map(|a| a.trim().trim_matches('"').replace("\"\"", "\"")).collect();
+                f1 = Some(format!("\"{}\"", v.join(",")));
+            } else {
+                f1 = Some(fx(&l)?);
+            }
+        } else if p.starts_with("cell-content-is-whole-number") {
+            kind = "whole";
+        } else if p.starts_with("cell-content-is-decimal-number") {
+            kind = "decimal";
+        } else if p.starts_with("cell-content-is-date") {
+            kind = "date";
+        } else if p.starts_with("cell-content-is-time") {
+            kind = "time";
+        } else if let Some(r) = inside(p, "is-true-formula") {
+            kind = "custom";
+            f1 = Some(fx(&r)?);
+        } else {
+            let (base, len) = match p.strip_prefix("cell-content-text-length") {
+                Some(r) => (r, true),
+                None => (p.strip_prefix("cell-content").unwrap_or(p), false),
+            };
+            if len {
+                kind = "textLength";
+            }
+            let base = base.trim_start_matches("()");
+            if let Some(r) = inside(base, "-is-between").or_else(|| inside(base, "-is-not-between")) {
+                op = if base.starts_with("-is-not") { "notBetween" } else { "between" };
+                let a = arguments(&r.replace(';', ","));
+                f1 = Some(fx(a.first()?)?);
+                f2 = Some(fx(a.get(1)?)?);
+            } else {
+                for (s, n) in [("<=", "lessThanOrEqual"), (">=", "greaterThanOrEqual"), ("!=", "notEqual"), ("<", "lessThan"), (">", "greaterThan"), ("=", "equal")] {
+                    if let Some(r) = base.strip_prefix(s) {
+                        op = n;
+                        f1 = Some(fx(r)?);
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if kind.is_empty() {
+        return None;
+    }
+    let mut o = format!("<dataValidation type=\"{kind}\"");
+    if !op.is_empty() && kind != "list" && kind != "custom" {
+        o.push_str(&format!(" operator=\"{op}\""));
+    }
+    if v.attr("allow-empty-cell") != Some("false") {
+        o.push_str(" allowBlank=\"1\"");
+    }
+    if v.attr("display-list") == Some("none") {
+        o.push_str(" showDropDown=\"1\"");
+    }
+    if let Some(a) = v.child("help-message") {
+        if a.attr("display") == Some("true") {
+            o.push_str(" showInputMessage=\"1\"");
+        }
+        if let Some(t) = a.attr("title") {
+            o.push_str(&format!(" promptTitle=\"{}\"", escaped(t)));
+        }
+        let t = paragraphs(a);
+        if !t.is_empty() {
+            o.push_str(&format!(" prompt=\"{}\"", escaped(&t)));
+        }
+    }
+    if let Some(e) = v.child("error-message") {
+        if e.attr("display") == Some("true") {
+            o.push_str(" showErrorMessage=\"1\"");
+        }
+        match e.attr("message-type") {
+            Some("warning") => o.push_str(" errorStyle=\"warning\""),
+            Some("information") => o.push_str(" errorStyle=\"information\""),
+            _ => {}
+        }
+        if let Some(t) = e.attr("title") {
+            o.push_str(&format!(" errorTitle=\"{}\"", escaped(t)));
+        }
+        let t = paragraphs(e);
+        if !t.is_empty() {
+            o.push_str(&format!(" error=\"{}\"", escaped(&t)));
+        }
+    }
+    o.push_str(&format!(" sqref=\"{sqref}\">"));
+    if let Some(f) = f1 {
+        o.push_str(&format!("<formula1>{}</formula1>", escaped(&f)));
+    }
+    if let Some(f) = f2 {
+        o.push_str(&format!("<formula2>{}</formula2>", escaped(&f)));
+    }
+    o.push_str("</dataValidation>");
+    Some(o)
+}
+
+/// Comments and their VML drawing (Excel does not show comments without it).
+fn comments_xml(v: &[(u32, u32, String, String, bool)]) -> (String, String) {
+    let mut authors: Vec<&str> = vec![];
+    let mut list = String::new();
+    let mut vml = String::from("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\"><o:shapelayout v:ext=\"edit\"><o:idmap v:ext=\"edit\" data=\"1\"/></o:shapelayout><v:shapetype id=\"_x0000_t202\" coordsize=\"21600,21600\" o:spt=\"202\" path=\"m,l,21600r21600,l21600,xe\"><v:stroke joinstyle=\"miter\"/><v:path gradientshapeok=\"t\" o:connecttype=\"rect\"/></v:shapetype>");
+    for (i, (f, c, author, text, visible)) in v.iter().enumerate() {
+        let a = match authors.iter().position(|x| x == author) {
+            Some(a) => a,
+            None => {
+                authors.push(author);
+                authors.len() - 1
+            }
+        };
+        let mut r = String::new();
+        cell(&mut r, *f, *c);
+        list.push_str(&format!("<comment ref=\"{r}\" authorId=\"{a}\"><text><t xml:space=\"preserve\">{}</t></text></comment>", escaped(text)));
+        vml.push_str(&format!(
+            "<v:shape id=\"_x0000_s{}\" type=\"#_x0000_t202\" style=\"position:absolute;margin-left:59.25pt;margin-top:1.5pt;width:108pt;height:59.25pt;z-index:{};visibility:{}\" fillcolor=\"#ffffe1\" o:insetmode=\"auto\"><v:fill color2=\"#ffffe1\"/><v:shadow on=\"t\" color=\"black\" obscured=\"t\"/><v:path o:connecttype=\"none\"/><v:textbox style=\"mso-direction-alt:auto\"><div style=\"text-align:left\"></div></v:textbox><x:ClientData ObjectType=\"Note\"><x:MoveWithCells/><x:SizeWithCells/><x:AutoFill>False</x:AutoFill><x:Row>{f}</x:Row><x:Column>{c}</x:Column>{}</x:ClientData></v:shape>",
+            1025 + i,
+            i + 1,
+            if *visible { "visible" } else { "hidden" },
+            if *visible { "<x:Visible/>" } else { "" }
+        ));
+    }
+    vml.push_str("</xml>");
+    let mut o = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<comments xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><authors>");
+    for a in authors {
+        o.push_str(&format!("<author>{}</author>", escaped(a)));
+    }
+    o.push_str(&format!("</authors><commentList>{list}</commentList></comments>"));
+    (o, vml)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn dates_and_times() {
+        assert_eq!(date_serial("2024-03-15", false), Some(45366.));
+        assert_eq!(date_serial("1899-12-30T12:00:00", false), Some(0.5));
+        assert_eq!(date_serial("1904-01-02", true), Some(1.));
+        assert_eq!(time_serial("PT12H00M00S"), Some(0.5));
+        assert_eq!(time_serial("PT36H"), Some(1.5));
+        assert_eq!(time_serial("-PT6H"), Some(-0.25));
+        assert!(time_serial("12:00").is_none());
+    }
+    #[test]
+    fn borders() {
+        assert_eq!(border("0.06pt solid #000000"), Some(("thin", Some("000000".into()))));
+        assert_eq!(border("2.5pt dashed #ff0000").map(|b| b.0), Some("mediumDashed"));
+        assert_eq!(border("none"), None);
+    }
+}
