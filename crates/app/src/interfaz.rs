@@ -969,6 +969,7 @@ impl App {
         self.pintar_comun(&mut o, aw, ah, t);
         self.pintar_imprimir(&mut o, aw, ah, t);
         self.pintar_datos(&mut o, aw, ah, t);
+        self.pintar_herr(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -2146,6 +2147,9 @@ impl App {
         self.mover(x, y);
     }
     pub fn pegar(&mut self, s: &str) {
+        if self.pegar_especiales(s) {
+            return;
+        }
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
         if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) || self.pegar_combinar(s) || self.pegar_maq(s) {
@@ -2204,6 +2208,9 @@ impl App {
         if self.menu.is_some() {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
+        }
+        if let Some(r) = self.tecla_panel_herr(k, m, texto) {
+            return r;
         }
         if self.imp.dialogo.is_some() {
             return self.tecla_imprimir(k, m, texto);

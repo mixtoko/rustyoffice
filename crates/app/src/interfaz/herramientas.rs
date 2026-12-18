@@ -4,6 +4,7 @@
 use super::*;
 use busqueda::{Fallo, Opciones, Patron};
 
+pub(super) mod especiales;
 pub(super) mod propiedades;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -16,6 +17,12 @@ pub(super) enum Hr {
     Resultado(u32),
     /// File > Properties.
     Propiedades,
+    /// A click that does nothing: a panel covers what is under it.
+    Nada,
+    Especiales,
+    Caracter(char),
+    /// Closes the open panel.
+    CerrarPanel,
 }
 
 #[derive(Default)]
@@ -24,6 +31,9 @@ pub(super) struct Herramientas {
     /// Why the regular expression being typed is not valid.
     pub fallo: Option<Fallo>,
     pub lista: Option<Lista>,
+    pub especiales: Option<especiales::Panel>,
+    /// Special characters used lately (read from the settings when first needed).
+    pub recientes: Option<Vec<char>>,
 }
 
 /// The list of every result, under the find bar.
@@ -93,6 +103,10 @@ impl App {
             }
             Hr::Resultado(k) => self.ir_a_resultado(k as usize),
             Hr::Propiedades => self.abrir_propiedades(),
+            Hr::Nada => {}
+            Hr::Especiales => self.abrir_especiales(),
+            Hr::Caracter(c) => self.insertar_caracter(c),
+            Hr::CerrarPanel => self.herr.especiales = None,
         }
         None
     }
@@ -120,6 +134,20 @@ impl App {
             return vec![];
         }
         vec![barra::op("Propiedades…", "", Accion::Herr(Hr::Propiedades))]
+    }
+    /// Entries of the Tools menu for every app.
+    pub(super) fn herramientas_herr(&self, marca: &dyn Fn(bool, &str) -> String) -> Vec<barra::Opcion> {
+        if !matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_))) {
+            return vec![];
+        }
+        vec![barra::op(marca(false, "Caracteres especiales…"), "", Accion::Herr(Hr::Especiales))]
+    }
+    /// Panels of this module that take every key, before anything else.
+    pub(super) fn tecla_panel_herr(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
+        self.tecla_especiales(k, m, texto)
+    }
+    pub(super) fn pintar_herr(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
+        self.pintar_especiales(o, aw, ah, t);
     }
     /// Results and the current one, in any kind of document.
     pub(super) fn cuantos_hallazgos(&self) -> (usize, usize) {
