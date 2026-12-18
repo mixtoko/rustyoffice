@@ -210,14 +210,19 @@ pub(crate) fn trigger_of(seq: &Elem) -> Option<String> {
     cond.child("tgtEl")?.child("spTgt")?.attr("spid")
 }
 
+/// Different targets kept for one effect: more than any slide has shapes and paragraphs.
+const MAX_TARGETS: usize = 10_000;
+
 /// Shapes (`cNvPr` ids) an effect animates, with the paragraph when it is only one of them.
 pub(crate) fn targets_of(e: &Elem) -> Vec<(String, Option<u32>)> {
     let mut v = vec![];
+    // Seen ones in a set: a file may repeat the same target hundreds of thousands of times.
+    let mut seen = std::collections::HashSet::new();
     e.walk(&mut |x| {
-        if x.is("spTgt") {
+        if x.is("spTgt") && v.len() < MAX_TARGETS {
             if let Some(s) = x.attr("spid") {
                 let para = x.child("txEl").and_then(|t| t.child("pRg")).and_then(|r| r.attr("st")).and_then(|n| n.parse::<u32>().ok()).map(|n| n.min(100_000));
-                if !v.contains(&(s.clone(), para)) {
+                if seen.insert((s.clone(), para)) {
                     v.push((s, para));
                 }
             }
@@ -841,5 +846,21 @@ mod tests {
         // Removing the shape that was alone in its click leaves no empty click.
         remove(&mut a, &[ids[1]]);
         assert_eq!(effects(&a.root).len(), 1);
+    }
+
+    #[test]
+    fn many_repeated_targets_are_quick() {
+        // 200 000 targets in one effect (repeated and different) used to make the show wait.
+        let mut x = String::from("<p:par xmlns:p=\"p\">");
+        for k in 0..200_000 {
+            x += &format!("<p:spTgt spid=\"{}\"/>", k % 30_000);
+        }
+        x += "</p:par>";
+        let e = Tree::read(x.as_bytes()).unwrap();
+        let t = std::time::Instant::now();
+        let v = targets_of(&e.root);
+        assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
+        assert_eq!(v.len(), MAX_TARGETS);
+        assert_eq!(v[0].0, "0");
     }
 }

@@ -75,7 +75,19 @@ impl App {
             if m.len() > MAX_INSERT {
                 return Err("el vídeo o sonido es demasiado grande".to_string());
             }
-            let b = std::fs::read(&path).map_err(|e| e.to_string())?;
+            // Its first bytes say what it is: nothing more is read from a file that is not media.
+            use std::io::Read;
+            let mut f = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+            let mut head = vec![];
+            (&mut f).take(64).read_to_end(&mut head).map_err(|e| e.to_string())?;
+            media_kind(&name, &head).ok_or("ese archivo no es un vídeo o sonido conocido")?;
+            // The rest, never past the limit even if the file grew since it was measured.
+            let mut b = head;
+            b.reserve(m.len().min(MAX_INSERT) as usize);
+            f.take(MAX_INSERT + 1 - b.len() as u64).read_to_end(&mut b).map_err(|e| e.to_string())?;
+            if b.len() as u64 > MAX_INSERT {
+                return Err("el vídeo o sonido es demasiado grande".to_string());
+            }
             let (ext, mime) = media_kind(&name, &b).ok_or("ese archivo no es un vídeo o sonido conocido")?;
             Ok((b, ext, mime))
         })();
