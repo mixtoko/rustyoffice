@@ -88,7 +88,7 @@ fn label(k: usize, e: &PaneEffect) -> String {
     let len = if e.dur_ms > 1 { format!(" · {} s", seconds(e.dur_ms)) } else { String::new() };
     let para = e.para.map(|p| format!(" ¶{}", p + 1)).unwrap_or_default();
     let trigger = match e.trigger {
-        Some(_) => format!("  ⚡ {}", if e.trigger_name.is_empty() { crate::lang::tr("Forma").to_string() } else { e.trigger_name.clone() }),
+        Some(_) => format!("  ▶ {}", if e.trigger_name.is_empty() { crate::lang::tr("Forma").to_string() } else { e.trigger_name.clone() }),
         None => String::new(),
     };
     format!("{}.{start}  {name}{para} · {effect}{len}{trigger}", k + 1)

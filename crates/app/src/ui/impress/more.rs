@@ -53,6 +53,8 @@ pub(in crate::ui) struct Extra {
     pub anchor: usize,
     /// A plain click on one of several picked slides: if it is not dragged, only it stays.
     pub pick_one: bool,
+    /// The speaker notes in view, wrapped.
+    pub notes_rows: super::wrap::Rows,
 }
 
 /// Largest zoom, over fit to window.

@@ -17,6 +17,7 @@ mod notes_page;
 pub(super) mod media_view;
 pub(super) mod media_file;
 mod media_insert;
+pub(super) mod wrap;
 pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
 mod more;
 mod master;
