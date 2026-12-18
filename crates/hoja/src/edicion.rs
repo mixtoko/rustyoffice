@@ -400,12 +400,13 @@ impl Editor {
             return Ok((Contenido { valor: Valor::Vacio, compartido: None, formula: Some(x) }, fecha.filter(|_| fmt.es_general())));
         }
         let s = t.trim();
-        match s.to_lowercase().as_str() {
-            "verdadero" => return Ok((Contenido::de(Valor::Log(true)), None)),
-            "falso" => return Ok((Contenido::de(Valor::Log(false)), None)),
-            _ => {}
+        let cv = ooxml::regional::actual();
+        for (n, b) in [(cv.verdadero, true), (cv.falso, false)] {
+            if s.eq_ignore_ascii_case(n) {
+                return Ok((Contenido::de(Valor::Log(b)), None));
+            }
         }
-        if let Some(e) = crate::ERRORES.iter().position(|e| e.1.eq_ignore_ascii_case(s)) {
+        if let Some(e) = crate::ERRORES.iter().position(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s)) {
             return Ok((Contenido::de(Valor::Error(e as u8)), None));
         }
         // En una celda de porcentaje, «5» es un 5 %.
@@ -415,8 +416,12 @@ impl Editor {
                 Numero => "",
                 Porcentaje(0) => "0%",
                 Porcentaje(_) => "0.00%",
-                Moneda(0) => "#,##0\\ \"€\"",
-                Moneda(_) => "#,##0.00\\ \"€\"",
+                Moneda(0, '€') => "#,##0\\ \"€\"",
+                Moneda(_, '€') => "#,##0.00\\ \"€\"",
+                Moneda(0, '£') => "\"£\"#,##0",
+                Moneda(_, '£') => "\"£\"#,##0.00",
+                Moneda(0, _) => "\"$\"#,##0",
+                Moneda(_, _) => "\"$\"#,##0.00",
                 Miles(0) => "#,##0",
                 Miles(_) => "#,##0.00",
                 Fecha => "dd/mm/yyyy",
@@ -1039,7 +1044,8 @@ impl Editor {
             .map(|(f, c)| {
                 let t = l.crudo(h, c);
                 // Solo números claros: «00123» o un teléfono se quedan como texto.
-                let claro = !(t.len() > 1 && t.starts_with('0') && !t.starts_with("0,")) && t.len() < 16;
+                let decimal = ooxml::regional::actual().decimal;
+                let claro = !(t.len() > 1 && t.starts_with('0') && t[1..].chars().next() != Some(decimal)) && t.len() < 16;
                 let x = entrada::numero(t, 0., false).filter(|x| claro && matches!(x.1, entrada::Clase::Numero)).map_or_else(|| Valor::Txt(t.into()), |x| Valor::Num(x.0));
                 (f, c.col as u32, Some(Contenido::de(x)), None)
             })

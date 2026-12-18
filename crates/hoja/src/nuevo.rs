@@ -6,7 +6,7 @@ pub fn plantilla(hoja: &str) -> Paquete {
     let mut n: String = hoja.chars().filter(|c| !"[]:*?/\\".contains(*c)).take(31).collect();
     n = n.trim_matches('\'').to_string();
     if n.trim().is_empty() {
-        n = "Hoja1".into();
+        n = crate::rotulos::rotulo("Hoja1").into();
     }
     const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const P: &str = "http://schemas.openxmlformats.org/package/2006";

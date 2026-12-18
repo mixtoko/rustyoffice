@@ -2,7 +2,7 @@
 //! once and remembered. A frame spends at most a few milliseconds on new texts; what
 //! does not fit is checked in the next frame, so scrolling never waits for it.
 use crate::texto::{Linea, Tramo};
-use crate::vista_word::ortografia::{ondulada, Compartido, Veredicto, IDIOMA_DEFECTO};
+use crate::vista_word::ortografia::{idioma_defecto, ondulada, Compartido, Veredicto};
 use dibujo::Orden;
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
@@ -52,7 +52,7 @@ fn huella(s: &str) -> u64 {
 
 impl ErratasHoja {
     pub fn codigo(&self) -> String {
-        self.idioma.clone().unwrap_or_else(|| IDIOMA_DEFECTO.into())
+        self.idioma.clone().unwrap_or_else(|| idioma_defecto().to_string())
     }
     /// Before a frame: notices dictionaries that arrived and words ignored or added.
     pub fn empezar(&self) {
@@ -120,7 +120,14 @@ impl ErratasHoja {
         let rev = self.rev.as_ref()?;
         let mut r = rev.lock().ok()?;
         self.al_dia(r.version);
-        let codigo = self.idioma.as_deref().unwrap_or(IDIOMA_DEFECTO);
+        let defecto;
+        let codigo = match &self.idioma {
+            Some(s) => s.as_str(),
+            None => {
+                defecto = idioma_defecto();
+                &*defecto
+            }
+        };
         let mut vistas = self.palabras.borrow_mut();
         if vistas.len() > 200_000 {
             vistas.clear();

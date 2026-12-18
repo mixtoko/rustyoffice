@@ -6,6 +6,7 @@ pub mod formato;
 pub mod grafico;
 pub mod tema;
 pub mod papel;
+pub mod regional;
 pub mod xml;
 
 use std::collections::HashMap;

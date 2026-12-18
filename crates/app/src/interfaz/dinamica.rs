@@ -67,7 +67,7 @@ impl PanelDinamica {
             0 => d.filtros.iter().map(n).collect(),
             1 => d.columnas.iter().map(n).collect(),
             2 => d.filas.iter().map(n).collect(),
-            _ => d.valores.iter().map(|(c, f)| format!("{} de {}", f.nombre().trim_end_matches('.'), n(c))).collect(),
+            _ => d.valores.iter().map(|(c, f)| trf!("{} de {}", crate::idioma::tr(f.nombre().trim_end_matches('.')), n(c))).collect(),
         }
     }
     fn quitar(&mut self, k: u8, i: usize) {
@@ -301,7 +301,7 @@ impl App {
         let cajas: Vec<Vec<String>> = (0..4).map(|k| p.caja(k)).collect();
         let agarrado = p.agarrado.and_then(|c| nombres.get(c).cloned());
         let (x, y) = self.marco_panel(o, aw, ah, ANCHO, ALTO, titulo, t);
-        let origen = format!("Datos: {}", def.origen.a1());
+        let origen = trf!("Datos: {}", def.origen.a1());
         let w = self.ancho(&origen, 13., false);
         self.rotulo(o, &origen, x + ANCHO - 12. - w, y + 18., 13., t.tenue, false);
         // Left list: fields, or the items of one.

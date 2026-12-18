@@ -164,6 +164,10 @@ impl Hojas {
         if let Some(i) = [0, 1, 2, 3, 4, 9, 10, 11, 14, 16, 17, 20, 21, 22, 49].into_iter().find(|i| ooxml::formato::integrado(*i) == Some(c)) {
             return Ok(i);
         }
+        // The system short date as the locale writes it is that same built-in.
+        if let Some(i) = [14, 22].into_iter().find(|i| ooxml::formato::Formato::integrado(*i).codigo_local() == c) {
+            return Ok(i);
+        }
         let pre = self.pre();
         if self.arbol.raiz.hijo("numFmts").is_none() {
             let e = self.arbol.nuevo(&format!("{pre}numFmts"));

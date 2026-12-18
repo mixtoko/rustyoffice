@@ -1,6 +1,7 @@
 //! Ayuda al escribir fórmulas, en la celda y en la barra: lista de las funciones que
 //! empiezan por lo escrito y, dentro de los paréntesis, la sintaxis con el argumento
 //! que toca resaltado. Los datos salen de `hoja::catalogo`.
+//! Names and separators follow the engine's locale; arguments and help, the interface language.
 use super::hoja::{palabra, EditaCelda};
 use super::*;
 use ::hoja::catalogo::{self, Funcion};
@@ -50,7 +51,7 @@ impl App {
     }
     /// Funciones que empiezan por lo que se está escribiendo.
     pub(super) fn sugeridas(&self) -> Vec<String> {
-        self.candidatas().map_or(vec![], |(v, _)| v.iter().map(|f| f.espanol.to_string()).collect())
+        self.candidatas().map_or(vec![], |(v, _)| v.iter().map(|f| f.nombre().to_string()).collect())
     }
     pub(super) fn completar(&mut self, f: &str) {
         let Some(c) = self.edita_mut() else { return };
@@ -73,7 +74,7 @@ impl App {
         let Some((v, i)) = self.candidatas() else { return false };
         let n = v.len();
         match k {
-            Tecla::Tab | Tecla::Intro => self.completar(v[i].espanol),
+            Tecla::Tab | Tecla::Intro => self.completar(v[i].nombre()),
             Tecla::Arr | Tecla::Aba => {
                 let Some(c) = self.edita_mut() else { return false };
                 c.ayuda.palabra = palabra(&c.campo.texto[..c.campo.cur]).to_string();
@@ -116,7 +117,7 @@ impl App {
     }
 
     fn pintar_lista(&mut self, o: &mut Vec<Orden>, t: &Tema, v: &[&'static Funcion], elegida: usize, b: Caja, z: Caja) {
-        let w = v.iter().map(|f| self.ancho(f.espanol, TAM, false)).fold(0f32, f32::max) + 70.;
+        let w = v.iter().map(|f| self.ancho_crudo(f.nombre(), TAM, false)).fold(0f32, f32::max) + 70.;
         let alto = v.len() as f32 * FILA + 4.;
         let x = b[0].min(z[0] + z[2] - w - 2.).max(z[0]);
         let abajo = b[1] + b[3] + alto + 4. < z[1] + z[3];
@@ -128,7 +129,7 @@ impl App {
             if i == elegida || dentro(c, self.raton.0, self.raton.1) {
                 o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
             }
-            self.rotulo(o, f.espanol, c[0] + 8., c[1] + FILA / 2., TAM, t.texto, false);
+            self.rotulo_crudo(o, f.nombre(), c[0] + 8., c[1] + FILA / 2., TAM, t.texto, false);
             if i == elegida {
                 self.rotulo(o, "Tab", c[0] + w - 34., c[1] + FILA / 2., 12., t.tenue, false);
             }
@@ -154,16 +155,19 @@ impl App {
     /// `c[1]` es el borde de arriba si `abajo` y el de abajo si no.
     #[allow(clippy::too_many_arguments)]
     fn pintar_ficha(&mut self, o: &mut Vec<Orden>, t: &Tema, f: &'static Funcion, n: Option<usize>, c: Caja, abajo: bool, z: Caja) {
-        let args = f.argumentos();
+        let ingles = crate::idioma::ingles();
+        let sintaxis = if ingles { f.sintaxis_en } else { f.sintaxis };
+        let args: Vec<&str> = if sintaxis.is_empty() { vec![] } else { sintaxis.split(';').collect() };
         let actual = n.and_then(|n| f.argumento_actual(n));
+        let separador = format!("{} ", ::ooxml::regional::actual().separador);
         let normal = self.fuentes.buscar("Carlito", false, false);
         let negrita = self.fuentes.buscar("Carlito", true, false);
         // Trozos de la sintaxis y dónde partir de línea si no cabe.
-        let mut trozos: Vec<(String, bool)> = vec![(format!("{}(", f.espanol), false)];
+        let mut trozos: Vec<(String, bool)> = vec![(format!("{}(", f.nombre()), false)];
         for (i, a) in args.iter().enumerate() {
             trozos.push((a.to_string(), Some(i) == actual));
             if i + 1 < args.len() {
-                trozos.push(("; ".into(), false));
+                trozos.push((separador.clone(), false));
             }
         }
         trozos.push((")".into(), false));
@@ -180,7 +184,7 @@ impl App {
                 l.push((s, r));
             }
         }
-        let texto = self.lineas(f.ayuda, c[2] - 16., 13., 4);
+        let texto = self.lineas(if ingles { f.ayuda_en } else { f.ayuda }, c[2] - 16., 13., 4);
         let alto = lineas.len() as f32 * 19. + texto.len() as f32 * 17. + 14.;
         let y = if abajo { c[1] } else { (c[1] - alto).max(z[1]) };
         o.push(Orden::Rect { x: c[0], y, w: c[2], h: alto, color: t.campo });
@@ -199,7 +203,7 @@ impl App {
         }
         yy += 17. / 2. - 19. / 2. + 2.;
         for l in texto {
-            self.rotulo(o, &l, c[0] + 8., yy, 13., t.tenue, false);
+            self.rotulo_crudo(o, &l, c[0] + 8., yy, 13., t.tenue, false);
             yy += 17.;
         }
     }
