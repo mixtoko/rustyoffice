@@ -1,5 +1,5 @@
 //! RustyDraw from the user's side: tools, gestures, menus, zoom and export.
-use super::trazo::{extremos, sitio_forma, REJILLA};
+use super::trazo::{extremos, sitio_forma, DrawCmd, REJILLA};
 use super::*;
 use crate::interfaz::pruebas::Banco;
 
@@ -161,7 +161,7 @@ fn mano_alzada_texto_y_formas_basicas() {
     let s = diapositiva(&mut b);
     assert!(s.contains("<a:custGeom>") && s.contains("<a:close/>"), "un trazo que vuelve a su principio se cierra");
     // Shapes menu: a star.
-    b.app.op_dibujo(OpD::Forma(11));
+    b.app.op_dibujo(OpD::Tool(DrawCmd::Shape(5, 1)));
     let p = pant(&mut b, (500., 100.));
     let q = pant(&mut b, (600., 200.));
     arrastrar(&mut b, p, q, 3);
@@ -354,7 +354,7 @@ fn guardar_odg_y_volver_a_abrirlo() {
     vd(&mut b).sel = vec![r];
     b.app.hacer(Accion::Proyector(Op::Girar(30)));
     b.app.op_dibujo(OpD::PaginaNueva);
-    b.app.op_dibujo(OpD::Forma(11));
+    b.app.op_dibujo(OpD::Tool(DrawCmd::Shape(5, 1)));
     let (p, q) = (pant(&mut b, (300., 200.)), pant(&mut b, (400., 300.)));
     arrastrar(&mut b, p, q, 3);
     let d = std::env::temp_dir().join(format!("oficina-dibujo-odg-{}", std::process::id()));

@@ -24,29 +24,6 @@ pub(in crate::interfaz) enum Herr {
 }
 const HERRAMIENTAS: [Herr; 9] = [Herr::Elegir, Herr::Linea, Herr::Flecha, Herr::Conector, Herr::Libre, Herr::Rect, Herr::Elipse, Herr::Forma, Herr::Texto];
 
-/// Shapes of the shapes menu: name and preset geometry.
-pub(in crate::interfaz) const FORMAS_DIBUJO: [(&str, &str); 20] = [
-    ("Rectángulo", "rect"),
-    ("Rectángulo redondeado", "roundRect"),
-    ("Elipse", "ellipse"),
-    ("Triángulo", "triangle"),
-    ("Triángulo rectángulo", "rtTriangle"),
-    ("Rombo", "diamond"),
-    ("Paralelogramo", "parallelogram"),
-    ("Trapecio", "trapezoid"),
-    ("Pentágono", "pentagon"),
-    ("Hexágono", "hexagon"),
-    ("Octágono", "octagon"),
-    ("Estrella", "star5"),
-    ("Flecha a la derecha", "rightArrow"),
-    ("Flecha a la izquierda", "leftArrow"),
-    ("Flecha arriba", "upArrow"),
-    ("Flecha abajo", "downArrow"),
-    ("Nube", "cloud"),
-    ("Corazón", "heart"),
-    ("Cilindro", "can"),
-    ("Cubo", "cube"),
-];
 /// Line widths of the menu, in points.
 const GROSORES: [f32; 7] = [0.5, 1., 1.5, 2., 3., 4.5, 6.];
 /// Line ends of the menu: name, start and end.
@@ -68,7 +45,6 @@ pub(in crate::interfaz) enum OpD {
     Nuevo,
     Herr(u8),
     MenuFormas,
-    Forma(u8),
     MenuGrosor,
     Grosor(u8),
     MenuGuion,
@@ -82,6 +58,8 @@ pub(in crate::interfaz) enum OpD {
     Rejilla,
     PaginaNueva,
     Exportar(bool),
+    /// Commands of `draw_cmds`.
+    Tool(draw_cmds::DrawCmd),
 }
 pub(super) fn ayuda(d: OpD) -> &'static str {
     match d {
@@ -102,6 +80,7 @@ pub(super) fn ayuda(d: OpD) -> &'static str {
         OpD::MenuPuntas => "Puntas de flecha",
         OpD::MenuAlinear => "Alinear y distribuir",
         OpD::Rejilla => "Ajustar a la rejilla (y los giros, de 15 en 15 grados)",
+        OpD::Tool(c) => draw_cmds::help(c),
         _ => "",
     }
 }
@@ -110,10 +89,14 @@ pub(super) fn ayuda(d: OpD) -> &'static str {
 #[derive(Default, Debug)]
 pub(in crate::interfaz) struct Dibujo {
     pub herr: Herr,
-    /// Shape of `FORMAS_DIBUJO` for the shapes tool.
-    pub forma: u8,
     /// Snap to the grid, and show it.
     pub rejilla: bool,
+    /// Kind of the new connectors.
+    pub conector: presentacion::edicion::ConnectorKind,
+    /// Shape of the library (`draw_shapes`) for the shapes tool, instead of `forma`.
+    pub forma_lib: Option<(&'static str, &'static str)>,
+    /// Group of the library shown last.
+    pub grupo_formas: u8,
 }
 
 /// File menu of a drawing, after the new and open entries.
@@ -411,16 +394,8 @@ impl App {
                 dib.herr = HERRAMIENTAS.get(k as usize).copied().unwrap_or_default();
             }
             OpD::MenuFormas => {
-                let actual = self.laminas().and_then(|v| v.dib.as_ref().map(|d| d.forma)).unwrap_or(0);
-                let v = lista(FORMAS_DIBUJO.iter().enumerate().map(|(k, f)| (format!("{}{}", if k as u8 == actual { "✓ " } else { "     " }, crate::idioma::tr(f.0)), od(OpD::Forma(k as u8)))).collect());
-                self.menu_op(Op::Dibujo(d), v);
-            }
-            OpD::Forma(k) => {
-                let v = self.laminas()?;
-                if let Some(dib) = v.dib.as_mut() {
-                    dib.forma = k.min(FORMAS_DIBUJO.len() as u8 - 1);
-                    dib.herr = Herr::Forma;
-                }
+                let grupo = self.laminas().and_then(|v| v.dib.as_ref().map(|d| d.grupo_formas)).unwrap_or(0);
+                self.open_shape_gallery(grupo);
             }
             OpD::MenuGrosor => {
                 let v = lista(GROSORES.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Grosor(k as u8)))).collect());
@@ -481,6 +456,7 @@ impl App {
                 });
             }
             OpD::Exportar(svg) => return self.pedir_imagen(svg),
+            OpD::Tool(c) => return self.draw_cmd(c),
         }
         None
     }
@@ -531,7 +507,8 @@ impl App {
         let Some(v) = self.laminas() else { return };
         let k = v.sitio.k.max(0.01);
         let herr = v.herramienta().unwrap_or_default();
-        let forma = v.dib.as_ref().map_or(0, |d| d.forma) as usize;
+        let forma_lib = v.dib.as_ref().and_then(|d| d.forma_lib);
+        let conector = v.dib.as_ref().map(|d| d.conector).unwrap_or_default();
         match g {
             Gesto::Crear { desde, hasta } => {
                 let corto = (hasta.0 - desde.0).hypot(hasta.1 - desde.1) * k < 4.;
@@ -563,11 +540,12 @@ impl App {
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
                     let id = match herr {
                         Herr::Linea => e.insertar_linea(i, a, b, ["none", "none"], [None, None])?,
-                        Herr::Flecha | Herr::Conector => e.insertar_linea(i, a, b, ["none", "triangle"], uniones)?,
+                        Herr::Flecha => e.insertar_linea(i, a, b, ["none", "triangle"], uniones)?,
+                        Herr::Conector => e.insertar_conector(i, a, b, ["none", "triangle"], uniones, conector)?,
                         Herr::Rect => e.insertar_geometria(i, "Rectángulo", "rect", caja)?,
                         Herr::Elipse => e.insertar_geometria(i, "Elipse", "ellipse", caja)?,
                         Herr::Forma => {
-                            let (n, g) = FORMAS_DIBUJO[forma.min(FORMAS_DIBUJO.len() - 1)];
+                            let (n, g) = forma_lib.unwrap_or(draw_shapes::DEFAULT);
                             e.insertar_geometria(i, n, g, caja)?
                         }
                         Herr::Texto => e.insertar_cuadro(i, caja)?,
@@ -655,6 +633,7 @@ impl App {
                         v.sel = vec![id];
                     }
                     let varias = v.sel.len() > 1;
+                    o.extend(draw_cmds::context_items(v, id));
                     o.extend([op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar), raya()]);
                     o.push(if varias { op("Agrupar", "", Accion::Proyector(Op::Agrupar)) } else { op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)) });
                     o.extend([op("Girar 90° a la derecha", "", Accion::Proyector(Op::Girar(90))), op("Voltear horizontalmente", "", od(OpD::Voltear(true))), op("Alinear…", "", od(OpD::MenuAlinear)), raya()]);
@@ -683,6 +662,7 @@ impl App {
         let Some(v) = self.laminas() else { return };
         let e = v.aspecto();
         let (herr, rejilla) = v.dib.as_ref().map_or((Herr::Elegir, false), |d| (d.herr, d.rejilla));
+        let conector = v.dib.as_ref().map(|d| d.conector).unwrap_or_default();
         let m = y + alto / 2.;
         enum B {
             I(Icono, Accion),
@@ -695,6 +675,9 @@ impl App {
         let od = |d: OpD| Accion::Proyector(Op::Dibujo(d));
         let mut v = vec![I(Icono::Deshacer, Accion::Deshacer), I(Icono::Rehacer, Accion::Rehacer), Raya];
         v.extend(HERRAMIENTAS.iter().map(|h| H(*h)));
+        // The connector tool's kind menu, right after it.
+        let k = 1 + v.iter().position(|b| matches!(b, H(Herr::Conector))).unwrap_or(v.len() - 1);
+        v.insert(k, D("v", false, od(OpD::Tool(draw_cmds::DrawCmd::ConnectorMenu))));
         v.extend([
             L("Formas".into(), 74., od(OpD::MenuFormas)),
             D("img", false, Accion::Imagen),
@@ -738,12 +721,20 @@ impl App {
                     let k = HERRAMIENTAS.iter().position(|x| *x == h).unwrap_or(0) as u8;
                     let a = od(OpD::Herr(k));
                     let c = self.casilla(o, x, 28., herr == h, a, t);
-                    icono_herr(o, h, c[0] + 14., m, t.texto);
+                    if h == Herr::Conector {
+                        draw_cmds::connector_icon(o, conector, c[0] + 14., m, t.texto);
+                    } else {
+                        icono_herr(o, h, c[0] + 14., m, t.texto);
+                    }
                     x += 29.;
                     (c, a)
                 }
                 D(s, activo, a) => {
-                    let w = if matches!(s, "N" | "K" | "S") { 26. } else { 28. };
+                    let w = match s {
+                        "N" | "K" | "S" => 26.,
+                        "v" => 12.,
+                        _ => 28.,
+                    };
                     let c = self.casilla(o, x, w, activo, a, t);
                     let (cx, cy) = (c[0] + w / 2., m);
                     // B, I and U in English, like the other toolbars.
@@ -756,6 +747,11 @@ impl App {
                         "color" => {
                             o.extend(dibujo::marco(cx - 6., cy - 7., 12., 10., 1.6, t.texto));
                             o.push(Orden::Rect { x: cx - 7., y: cy + 5., w: 14., h: 3., color: 0x2F6FB3 });
+                        }
+                        "v" => {
+                            for (a0, b0) in [((cx - 3., m - 1.5), (cx, m + 1.5)), ((cx, m + 1.5), (cx + 3., m - 1.5))] {
+                                o.push(Orden::Linea { x0: a0.0, y0: a0.1, x1: b0.0, y1: b0.1, grosor: 1.3, color: t.tenue, patron: Patron::Continuo });
+                            }
                         }
                         "rejilla" => {
                             for i in 0..4 {
@@ -869,6 +865,14 @@ pub(in crate::interfaz) fn simplificar(v: &[(f32, f32)], tol: f32) -> Vec<(f32, 
     }
     v.iter().zip(guardar).filter(|x| x.1).map(|x| *x.0).collect()
 }
+
+#[path = "draw_cmds.rs"]
+mod draw_cmds;
+pub(in crate::interfaz) use draw_cmds::{connector_distance, DrawCmd};
+#[path = "draw_shapes.rs"]
+mod draw_shapes;
+#[cfg(test)]
+pub(in crate::interfaz) use draw_shapes::LIBRARY;
 
 #[cfg(test)]
 mod pruebas {

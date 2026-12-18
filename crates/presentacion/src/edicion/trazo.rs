@@ -203,14 +203,19 @@ pub(crate) fn reconectar(a: &mut Arbol) {
             p0 = g.sitio(k);
             sitios[0] = Some((id, k));
         }
-        cambios.push((c.id, Xf::de_extremos(p0, p1), sitios));
+        let kind = connector::preset_of(c).and_then(|p| connector::ConnectorKind::of_preset(&p)).unwrap_or_default();
+        let routed = connector::route(kind, p0, p1, sitios[0].map(|s| s.1), sitios[1].map(|s| s.1));
+        cambios.push((c.id, routed, sitios));
     }
     if cambios.is_empty() {
         return;
     }
     let pa = prefijo(&mut a.raiz, A, "a");
-    for (id, g, sitios) in cambios {
+    for (id, (g, prst), sitios) in cambios {
         let Some(mut f) = arbol_de(&a.raiz).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
+        if connector::preset_of(&f).is_some_and(|p| p != prst && !matches!(p.as_str(), "line" | "straightConnector1")) {
+            connector::set_preset(&mut f, &prst);
+        }
         poner_xf(a, &mut f, g, &pa);
         if let Some(c) = f.hijo_mut("nvCxnSpPr").and_then(|n| n.hijo_mut("cNvCxnSpPr")) {
             for (k, s) in ["stCxn", "endCxn"].into_iter().zip(sitios) {
@@ -285,6 +290,10 @@ impl Editor {
     /// A line from `a` to `b` in slide points. `puntas`: arrowhead at the start and at the end
     /// (`PUNTAS` types). Glued ends become a connector that follows its shapes.
     pub fn insertar_linea(&mut self, i: usize, a: (f32, f32), b: (f32, f32), puntas: [&str; 2], uniones: [Option<Union>; 2]) -> R<u32> {
+        self.insertar_linea_geo(i, a, b, puntas, uniones, None)
+    }
+    /// `insertar_linea` with a given connector preset (`connector::route` decides it).
+    fn insertar_linea_geo(&mut self, i: usize, a: (f32, f32), b: (f32, f32), puntas: [&str; 2], uniones: [Option<Union>; 2], geo: Option<&str>) -> R<u32> {
         if !valida(a) || !valida(b) {
             return Err("ese sitio no vale".into());
         }
@@ -310,7 +319,7 @@ impl Editor {
                         ln += &format!("<{a}:{k} type=\"{t}\" w=\"lg\" len=\"lg\"/>");
                     }
                 }
-                let (nombre, geo) = if conector { ("Conector", "straightConnector1") } else if puntas.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
+                let (nombre, geo) = if conector || geo.is_some() { ("Conector", geo.unwrap_or("straightConnector1")) } else if puntas.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
                 Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{nombre} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr><{p}:nvPr/></{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), estilo(p, a, 1, 0, "tx1")))
             },
             reconectar,
@@ -620,3 +629,6 @@ impl Editor {
 #[cfg(test)]
 #[path = "pruebas_trazo.rs"]
 mod pruebas;
+#[path = "connector.rs"]
+mod connector;
+pub use connector::ConnectorKind;

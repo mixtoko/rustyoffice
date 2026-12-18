@@ -19,6 +19,8 @@ pub(super) enum Lista {
     Paleta(bool),
     /// Size of a new table.
     Rejilla,
+    /// RustyDraw's shape gallery, on a group.
+    Galeria(u8),
 }
 #[derive(Clone, Debug)]
 pub(super) struct Menu {
@@ -483,6 +485,7 @@ impl App {
                 let s = if tam.0 > 0 { trf!("{} filas × {} columnas", tam.0, tam.1) } else { "Tamaño de la tabla".into() };
                 self.rotulo(o, &s, c[0] + 10., c[1] + 16., TAM, t.texto, false);
             }
+            Lista::Galeria(k) => self.paint_shape_gallery(o, m.x, m.y, k, aw, ah, t),
             Lista::Paleta(relleno) => {
                 let c = [m.x.min(aw - 238.).max(2.), m.y, 234., 4. * 22. + FILA + 18.];
                 marco(o, c);

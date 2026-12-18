@@ -214,7 +214,9 @@ fn odg_a_pptx_conserva_las_formas() {
     let id = |n: &str| forma(&m, 0, n).id.unwrap();
     assert_ne!(id("Caja"), id("Elipse"));
     let c1 = forma(&m, 0, "Con1");
-    assert!(matches!(&c1.tipo, Tipo::Conector(p) if p == "bentConnector3"));
+    // Down from the bottom, then across to the right side: one bend, turned a quarter.
+    assert!(matches!(&c1.tipo, Tipo::Conector(p) if p == "bentConnector2"));
+    assert_eq!(c1.caja.rot, 90.);
     assert_eq!(c1.enlace, Some(Enlace { ini: Some((id("Caja"), 2)), fin: Some((id("Elipse"), 3)) }));
     // Without a connection point, the side nearest to each end.
     let c2 = forma(&m, 0, "Con2");

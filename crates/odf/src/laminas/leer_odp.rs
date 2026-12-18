@@ -259,6 +259,7 @@ fn resolver_enlaces(formas: &mut [Forma]) {
             };
             let nuevo = Enlace { ini: arreglar(en.ini, a), fin: arreglar(en.fin, b) };
             f.enlace = (nuevo.ini.is_some() || nuevo.fin.is_some()).then_some(nuevo);
+            super::connectors::orient(f);
         }
     }
     if !formas.iter().any(|f| f.enlace.is_some() || matches!(f.tipo, Tipo::Grupo(_))) {
