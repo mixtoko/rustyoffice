@@ -1804,3 +1804,12 @@ Toma el formato de la celda activa y se aplica a la selección	Takes the format 
 La celda no tiene un estilo con nombre	The cell has no named style
 El estilo predeterminado no se puede borrar	The default style cannot be deleted
 El libro ya tiene demasiados estilos	The workbook already has too many styles
+La primera columna tiene los rótulos	The first column has the labels
+De arriba abajo (filas)	Top to bottom (rows)
+De izquierda a derecha (columnas)	Left to right (columns)
+Dirección                   	Direction                   
+Distinguir mayúsculas y minúsculas	Case sensitive
+Fila {}	Row {}
+Orden natural (2 antes que 10)	Natural order (2 before 10)
+Orden personalizado 	Custom sort order 
+(ninguno)	(none)
