@@ -133,6 +133,125 @@ def libro_grande(ruta, filas=65536, cols=10):
     xlsx(ruta, [('Grande', ''.join(o), None, None)], ESTILOS, ['x'])
 
 
+WNS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+       'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
+       'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
+
+
+def png(w, h, color):
+    import zlib, struct
+    fila = b'\x00' + bytes(color) * w
+    datos = zlib.compress(fila * h)
+    def trozo(t, d):
+        return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    return b'\x89PNG\r\n\x1a\n' + trozo(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) + trozo(b'IDAT', datos) + trozo(b'IEND', b'')
+
+
+def docx(ruta, cuerpo, estilos='', numeracion=None, notas=None, finales=None, cabecera=None, pie=None, imagenes=None):
+    tipos = ['<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+             '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'
+             '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+             '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>']
+    rels = [f'<Relationship Id="rIdE" Type="{REL}styles" Target="styles.xml"/>']
+    p = {}
+    def parte(n, tipo, ct, xml):
+        p['word/' + n] = xml
+        tipos.append(f'<Override PartName="/word/{n}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{ct}+xml"/>')
+        rels.append(f'<Relationship Id="rId{tipo}" Type="{REL}{tipo}" Target="{n}"/>')
+    if numeracion:
+        parte('numbering.xml', 'numbering', 'numbering', f'<?xml version="1.0" encoding="UTF-8"?><w:numbering {WNS}>{numeracion}</w:numbering>')
+    sep = lambda e: (f'<w:{e} w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:{e}>'
+                     f'<w:{e} w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:{e}>')
+    if notas:
+        parte('footnotes.xml', 'footnotes', 'footnotes', f'<?xml version="1.0" encoding="UTF-8"?><w:footnotes {WNS}>{sep("footnote")}{notas}</w:footnotes>')
+    if finales:
+        parte('endnotes.xml', 'endnotes', 'endnotes', f'<?xml version="1.0" encoding="UTF-8"?><w:endnotes {WNS}>{sep("endnote")}{finales}</w:endnotes>')
+    if cabecera:
+        parte('header1.xml', 'header', 'header', f'<?xml version="1.0" encoding="UTF-8"?><w:hdr {WNS}>{cabecera}</w:hdr>')
+    if pie:
+        parte('footer1.xml', 'footer', 'footer', f'<?xml version="1.0" encoding="UTF-8"?><w:ftr {WNS}>{pie}</w:ftr>')
+    for i, b in enumerate(imagenes or [], 1):
+        p[f'word/media/imagen{i}.png'] = b
+        rels.append(f'<Relationship Id="rIdImg{i}" Type="{REL}image" Target="media/imagen{i}.png"/>')
+    rels.append(f'<Relationship Id="rIdEnlace" Type="{REL}hyperlink" Target="https://example.com/doc" TargetMode="External"/>')
+    tipos.append('</Types>')
+    p['[Content_Types].xml'] = ''.join(tipos)
+    p['_rels/.rels'] = f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{REL}officeDocument" Target="word/document.xml"/></Relationships>'
+    p['word/_rels/document.xml.rels'] = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + ''.join(rels) + '</Relationships>'
+    p['word/styles.xml'] = f'<?xml version="1.0" encoding="UTF-8"?><w:styles {WNS}>{estilos}</w:styles>'
+    p['word/document.xml'] = f'<?xml version="1.0" encoding="UTF-8"?><w:document {WNS}><w:body>{cuerpo}</w:body></w:document>'
+    zipea(ruta, p)
+
+
+EST_W = ('<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Liberation Serif" w:hAnsi="Liberation Serif"/><w:sz w:val="24"/></w:rPr></w:rPrDefault></w:docDefaults>'
+         '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+         '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>'
+         '<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="36"/><w:color w:val="1F4E79"/></w:rPr></w:style>'
+         '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:pPr><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:i/><w:sz w:val="28"/></w:rPr></w:style>'
+         '<w:style w:type="character" w:styleId="Enfasis"><w:name w:val="Enfasis propio"/><w:rPr><w:i/><w:color w:val="C00000"/></w:rPr></w:style>')
+
+NUM_W = ('<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>'
+         '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="◦"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="1440" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>'
+         '<w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>'
+         '<w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1.%2)"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="1440" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>'
+         '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>')
+
+
+def wp(texto='', ppr='', rpr=''):
+    r = f'<w:r>{"<w:rPr>"+rpr+"</w:rPr>" if rpr else ""}<w:t xml:space="preserve">{escape(texto, False)}</w:t></w:r>' if texto else ''
+    return f'<w:p>{"<w:pPr>"+ppr+"</w:pPr>" if ppr else ""}{r}</w:p>'
+
+
+def run(texto, rpr=''):
+    return f'<w:r>{"<w:rPr>"+rpr+"</w:rPr>" if rpr else ""}<w:t xml:space="preserve">{escape(texto, False)}</w:t></w:r>'
+
+
+def doc_variado(ruta):
+    celda = lambda t, tc='': f'<w:tc><w:tcPr><w:tcW w:w="3000" w:type="dxa"/>{tc}</w:tcPr>{wp(t)}</w:tc>'
+    borde = '<w:tblBorders><w:top w:val="single" w:sz="8" w:space="0" w:color="000000"/><w:left w:val="single" w:sz="8" w:space="0" w:color="000000"/><w:bottom w:val="single" w:sz="8" w:space="0" w:color="000000"/><w:right w:val="single" w:sz="8" w:space="0" w:color="000000"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="000000"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="000000"/></w:tblBorders>'
+    tabla = (f'<w:tbl><w:tblPr><w:tblW w:w="9000" w:type="dxa"/>{borde}</w:tblPr><w:tblGrid><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/><w:gridCol w:w="3000"/></w:tblGrid>'
+             '<w:tr>' + celda('Cabecera A', '<w:shd w:val="clear" w:color="auto" w:fill="FFFF00"/>') + celda('Cabecera B') + celda('Cabecera C') + '</w:tr>'
+             '<w:tr><w:tc><w:tcPr><w:tcW w:w="6000" w:type="dxa"/><w:gridSpan w:val="2"/></w:tcPr>' + wp('Celda combinada') + '</w:tc>' + celda('C2', '<w:vMerge w:val="restart"/>') + '</w:tr>'
+             '<w:tr>' + celda('A3') + celda('B3 ñ') + celda('', '<w:vMerge/>') + '</w:tr></w:tbl>')
+    imagen = ('<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="952500" cy="476250"/><wp:docPr id="1" name="Imagen 1"/>'
+              '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="imagen1.png"/><pic:cNvPicPr/></pic:nvPicPr>'
+              '<pic:blipFill><a:blip r:embed="rIdImg1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="952500" cy="476250"/></a:xfrm>'
+              '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>')
+    cuerpo = (wp('Título del documento', '<w:pStyle w:val="Heading1"/>')
+              + '<w:p>' + run('Texto normal, ') + run('negrita', '<w:b/>') + run(', ') + run('cursiva', '<w:i/>') + run(', ') + run('subrayado', '<w:u w:val="single"/>')
+              + run(', ') + run('rojo grande', '<w:color w:val="FF0000"/><w:sz w:val="32"/>') + run(', ') + run('tachado', '<w:strike/>') + run(' x') + run('2', '<w:vertAlign w:val="superscript"/>')
+              + run(' H') + run('2', '<w:vertAlign w:val="subscript"/>') + run('O, ') + run('Arial', '<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>') + run(', ') + run('estilo propio', '<w:rStyle w:val="Enfasis"/>')
+              + run(' y una nota') + '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteReference w:id="1"/></w:r>' + run(' y otra final') + '<w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:endnoteReference w:id="1"/></w:r>' + run('.') + '</w:p>'
+              + wp('Centrado', '<w:jc w:val="center"/>') + wp('A la derecha', '<w:jc w:val="right"/>')
+              + wp('Justificado con sangría: ' + 'lorem ipsum dolor sit amet ' * 8, '<w:spacing w:before="120" w:after="240" w:line="360" w:lineRule="auto"/><w:ind w:left="720" w:right="360" w:firstLine="567"/><w:jc w:val="both"/>')
+              + wp('Primer punto', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr>') + wp('Subpunto', '<w:numPr><w:ilvl w:val="1"/><w:numId w:val="1"/></w:numPr>')
+              + wp('Uno', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>') + wp('Dos', '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>') + wp('Dos a', '<w:numPr><w:ilvl w:val="1"/><w:numId w:val="2"/></w:numPr>')
+              + wp('Sección 2', '<w:pStyle w:val="Heading2"/>')
+              + tabla
+              + '<w:p>' + run('Antes del tabulador') + '<w:r><w:tab/></w:r>' + run('después') + '<w:r><w:br/></w:r>' + run('nueva línea') + '</w:p>'
+              + '<w:p><w:hyperlink r:id="rIdEnlace">' + run('un enlace', '<w:color w:val="0563C1"/><w:u w:val="single"/>') + '</w:hyperlink></w:p>'
+              + '<w:p>' + imagen + '</w:p>'
+              + '<w:p>' + run('Antes del salto') + '<w:r><w:br w:type="page"/></w:r>' + run('Página nueva') + '</w:p>'
+              + '<w:p><w:pPr><w:sectPr><w:headerReference w:type="default" r:id="rIdheader"/><w:footerReference w:type="default" r:id="rIdfooter"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:pPr>' + run('Fin de la sección uno') + '</w:p>'
+              + wp('Sección apaisada a dos columnas. ' + 'texto de relleno ' * 40)
+              + '<w:sectPr><w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/><w:pgMar w:top="1000" w:right="1000" w:bottom="1000" w:left="1000" w:header="500" w:footer="500" w:gutter="0"/><w:cols w:num="2" w:space="720"/></w:sectPr>')
+    notas = '<w:footnote w:id="1"><w:p><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:footnoteRef/></w:r>' + run(' Texto de la nota al pie.') + '</w:p></w:footnote>'
+    finales = '<w:endnote w:id="1"><w:p><w:r><w:rPr><w:vertAlign w:val="superscript"/></w:rPr><w:endnoteRef/></w:r>' + run(' Texto de la nota final.') + '</w:p></w:endnote>'
+    cab = wp('Encabezado de prueba', '<w:jc w:val="center"/>')
+    pie = '<w:p><w:pPr><w:jc w:val="right"/></w:pPr>' + run('Página ') + '<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>' + run('1') + '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+    docx(ruta, cuerpo, EST_W, NUM_W, notas, finales, cab, pie, [png(40, 20, (30, 120, 200))])
+
+
+def doc_grande(ruta, paginas=100):
+    parrafos = []
+    for i in range(paginas * 8):
+        if i % 40 == 0:
+            parrafos.append(wp(f'Capítulo {i // 40 + 1}', '<w:pStyle w:val="Heading1"/>'))
+        parrafos.append('<w:p>' + run(f'Párrafo {i}: ') + run('texto con formato ', '<w:b/>') + run('lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. ' * 3) + '</w:p>')
+    docx(ruta, ''.join(parrafos) + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>', EST_W)
+
+
 def lo(entrada, filtro, ext, perfil, salida):
     d = tempfile.mkdtemp(dir=perfil)
     subprocess.run(['timeout', '300', 'soffice', f'-env:UserInstallation=file://{perfil}/u', '--headless', '--convert-to', f'{ext}:{filtro}', '--outdir', d, entrada],
@@ -149,6 +268,13 @@ if __name__ == '__main__':
             libro_variado(f'{t}/variado.xlsx')
             shutil.copy(f'{t}/variado.xlsx', f'{DEST}/variado.xlsx')
             lo(f'{t}/variado.xlsx', 'MS Excel 97', 'xls', t, f'{DEST}/variado.xls')
+        if 'textos' in que:
+            doc_variado(f'{t}/variado.docx')
+            shutil.copy(f'{t}/variado.docx', f'{DEST}/variado.docx')
+            lo(f'{t}/variado.docx', 'MS Word 97', 'doc', t, f'{DEST}/variado.doc')
+        if 'textogrande' in que:
+            doc_grande(f'{t}/grande.docx')
+            lo(f'{t}/grande.docx', 'MS Word 97', 'doc', t, f'{DEST}/grande.doc')
         if 'grande' in que:
             libro_grande(f'{t}/grande.xlsx')
             lo(f'{t}/grande.xlsx', 'MS Excel 97', 'xls', t, f'{DEST}/grande.xls')

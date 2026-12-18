@@ -89,7 +89,8 @@ fn archivos_rotos() {
     };
     let t = std::time::Instant::now();
     let mut leidos = 0;
-    for k in 0..3000 {
+    let n: usize = std::env::var("BINARIO_ESTROPEAR").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
+    for k in 0..n {
         let mut b = VARIADO.to_vec();
         let n = 1 + azar() % 12;
         for _ in 0..n {

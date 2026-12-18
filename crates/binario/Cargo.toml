@@ -10,3 +10,6 @@ zip.workspace=true
 hoja.workspace=true
 documento.workspace=true
 presentacion.workspace=true
+maquetacion.workspace=true
+dibujo.workspace=true
+image={version="0.25",default-features=false,features=["png"]}
