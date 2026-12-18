@@ -76,6 +76,7 @@ dependencies = [
  "softbuffer",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols",
  "winit",
 ]
 
@@ -1232,7 +1233,10 @@ dependencies = [
 name = "odf"
 version = "0.1.0"
 dependencies = [
+ "dibujo",
+ "documento",
  "ooxml",
+ "presentacion",
  "zip",
 ]
 
