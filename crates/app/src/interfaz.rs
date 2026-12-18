@@ -874,9 +874,13 @@ impl App {
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
+            let es_hoja = matches!(p.vista, Vista::Hoja(_));
             if matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
+            }
+            if es_hoja {
+                x += self.boton(o, "Datos ▾", x, y, h, Accion::Dialogo(dialogo::Act::MenuDatos), t) + 2.;
             }
             if conv {
                 x += self.boton(o, "Cancelar", x, y, h, Accion::Cancelar, t) + 8.;
