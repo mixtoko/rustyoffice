@@ -36,9 +36,6 @@ impl<'a> L<'a> {
     pub fn u32(&mut self) -> Option<u32> {
         self.bytes(4).map(|s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
     }
-    pub fn i32(&mut self) -> Option<i32> {
-        self.u32().map(|v| v as i32)
-    }
     pub fn f64(&mut self) -> Option<f64> {
         self.bytes(8).map(|s| f64::from_le_bytes(s.try_into().unwrap_or([0; 8])))
     }
@@ -53,10 +50,10 @@ impl<'a> L<'a> {
 }
 
 pub fn u16_(b: &[u8], i: usize) -> u16 {
-    b.get(i..i + 2).map_or(0, |s| u16::from_le_bytes([s[0], s[1]]))
+    b.get(i..i.saturating_add(2)).map_or(0, |s| u16::from_le_bytes([s[0], s[1]]))
 }
 pub fn u32_(b: &[u8], i: usize) -> u32 {
-    b.get(i..i + 4).map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    b.get(i..i.saturating_add(4)).map_or(0, |s| u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
 }
 pub fn i32_(b: &[u8], i: usize) -> i32 {
     u32_(b, i) as i32

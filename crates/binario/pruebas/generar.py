@@ -243,13 +243,140 @@ def doc_variado(ruta):
     docx(ruta, cuerpo, EST_W, NUM_W, notas, finales, cab, pie, [png(40, 20, (30, 120, 200))])
 
 
-def doc_grande(ruta, paginas=100):
+def doc_grande(ruta, paginas=125):
     parrafos = []
     for i in range(paginas * 8):
         if i % 40 == 0:
             parrafos.append(wp(f'Capítulo {i // 40 + 1}', '<w:pStyle w:val="Heading1"/>'))
         parrafos.append('<w:p>' + run(f'Párrafo {i}: ') + run('texto con formato ', '<w:b/>') + run('lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. ' * 3) + '</w:p>')
     docx(ruta, ''.join(parrafos) + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1701" w:bottom="1417" w:left="1701" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>', EST_W)
+
+
+PNS = ('xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
+       'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"')
+TEMA = ('<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="T"><a:themeElements><a:clrScheme name="T">'
+        '<a:dk1><a:srgbClr val="000000"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="1F497D"/></a:dk2><a:lt2><a:srgbClr val="EEECE1"/></a:lt2>'
+        '<a:accent1><a:srgbClr val="4F81BD"/></a:accent1><a:accent2><a:srgbClr val="C0504D"/></a:accent2><a:accent3><a:srgbClr val="9BBB59"/></a:accent3>'
+        '<a:accent4><a:srgbClr val="8064A2"/></a:accent4><a:accent5><a:srgbClr val="4BACC6"/></a:accent5><a:accent6><a:srgbClr val="F79646"/></a:accent6>'
+        '<a:hlink><a:srgbClr val="0000FF"/></a:hlink><a:folHlink><a:srgbClr val="800080"/></a:folHlink></a:clrScheme>'
+        '<a:fontScheme name="T"><a:majorFont><a:latin typeface="Liberation Sans"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont>'
+        '<a:minorFont><a:latin typeface="Liberation Sans"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'
+        '<a:fmtScheme name="T"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst>'
+        '<a:lnStyleLst><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="9525"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst>'
+        '<a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst>'
+        '<a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme>'
+        '</a:themeElements></a:theme>')
+GRUPO = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>'
+
+
+def pptx(ruta, diapositivas, imagenes=None, ancho=9144000, alto=6858000):
+    """`diapositivas`: lista de (árbol de formas, notas o None, relaciones extra)."""
+    tipos = ['<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+             '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+             '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>']
+    ct = lambda n, t: tipos.append(f'<Override PartName="/ppt/{n}" ContentType="application/vnd.openxmlformats-officedocument.{t}+xml"/>')
+    p = {}
+    ct('presentation.xml', 'presentationml.presentation.main')
+    ct('slideMasters/slideMaster1.xml', 'presentationml.slideMaster')
+    ct('slideLayouts/slideLayout1.xml', 'presentationml.slideLayout')
+    ct('theme/theme1.xml', 'theme')
+    p['ppt/theme/theme1.xml'] = '<?xml version="1.0" encoding="UTF-8"?>' + TEMA
+    p['ppt/slideMasters/slideMaster1.xml'] = (f'<?xml version="1.0" encoding="UTF-8"?><p:sldMaster {PNS}><p:cSld><p:spTree>{GRUPO}</p:spTree></p:cSld>'
+        '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>'
+        '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>')
+    p['ppt/slideMasters/_rels/slideMaster1.xml.rels'] = (f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        f'<Relationship Id="rId1" Type="{REL}slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="{REL}theme" Target="../theme/theme1.xml"/></Relationships>')
+    p['ppt/slideLayouts/slideLayout1.xml'] = f'<?xml version="1.0" encoding="UTF-8"?><p:sldLayout {PNS} type="blank"><p:cSld><p:spTree>{GRUPO}</p:spTree></p:cSld></p:sldLayout>'
+    p['ppt/slideLayouts/_rels/slideLayout1.xml.rels'] = f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{REL}slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>'
+    for i, b in enumerate(imagenes or [], 1):
+        p[f'ppt/media/imagen{i}.png'] = b
+    rels = [f'<Relationship Id="rId1" Type="{REL}slideMaster" Target="slideMasters/slideMaster1.xml"/>']
+    ids = []
+    for k, (arbol, notas, extra) in enumerate(diapositivas, 1):
+        ct(f'slides/slide{k}.xml', 'presentationml.slide')
+        p[f'ppt/slides/slide{k}.xml'] = f'<?xml version="1.0" encoding="UTF-8"?><p:sld {PNS}><p:cSld><p:spTree>{GRUPO}{arbol}</p:spTree></p:cSld></p:sld>'
+        r = [f'<Relationship Id="rId1" Type="{REL}slideLayout" Target="../slideLayouts/slideLayout1.xml"/>'] + (extra or [])
+        if notas:
+            ct(f'notesSlides/notesSlide{k}.xml', 'presentationml.notesSlide')
+            r.append(f'<Relationship Id="rIdN" Type="{REL}notesSlide" Target="../notesSlides/notesSlide{k}.xml"/>')
+            p[f'ppt/notesSlides/notesSlide{k}.xml'] = (f'<?xml version="1.0" encoding="UTF-8"?><p:notes {PNS}><p:cSld><p:spTree>{GRUPO}'
+                '<p:sp><p:nvSpPr><p:cNvPr id="2" name="Notas"/><p:cNvSpPr/><p:nvPr><p:ph type="body" idx="1"/></p:nvPr></p:nvSpPr><p:spPr/>'
+                f'<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>{escape(notas, False)}</a:t></a:r></a:p></p:txBody></p:sp></p:spTree></p:cSld></p:notes>')
+            p[f'ppt/notesSlides/_rels/notesSlide{k}.xml.rels'] = f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{REL}slide" Target="../slides/slide{k}.xml"/></Relationships>'
+        p[f'ppt/slides/_rels/slide{k}.xml.rels'] = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + ''.join(r) + '</Relationships>'
+        rels.append(f'<Relationship Id="rIdS{k}" Type="{REL}slide" Target="slides/slide{k}.xml"/>')
+        ids.append(f'<p:sldId id="{255 + k}" r:id="rIdS{k}"/>')
+    rels.append(f'<Relationship Id="rIdT" Type="{REL}theme" Target="theme/theme1.xml"/>')
+    p['ppt/presentation.xml'] = (f'<?xml version="1.0" encoding="UTF-8"?><p:presentation {PNS}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
+        f'<p:sldIdLst>{"".join(ids)}</p:sldIdLst><p:sldSz cx="{ancho}" cy="{alto}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>')
+    p['ppt/_rels/presentation.xml.rels'] = '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + ''.join(rels) + '</Relationships>'
+    tipos.append('</Types>')
+    p['[Content_Types].xml'] = ''.join(tipos)
+    p['_rels/.rels'] = f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="{REL}officeDocument" Target="ppt/presentation.xml"/></Relationships>'
+    zipea(ruta, p)
+
+
+def caja(i, nombre, x, y, w, h, parrafos, geom='rect', relleno=None, linea=None):
+    sp = f'<a:solidFill><a:srgbClr val="{relleno}"/></a:solidFill>' if relleno else '<a:noFill/>'
+    ln = f'<a:ln w="25400"><a:solidFill><a:srgbClr val="{linea}"/></a:solidFill></a:ln>' if linea else '<a:ln><a:noFill/></a:ln>'
+    return (f'<p:sp><p:nvSpPr><p:cNvPr id="{i}" name="{nombre}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{w}" cy="{h}"/></a:xfrm>'
+            f'<a:prstGeom prst="{geom}"><a:avLst/></a:prstGeom>{sp}{ln}</p:spPr><p:txBody><a:bodyPr wrap="square"/><a:lstStyle/>{parrafos}</p:txBody></p:sp>')
+
+
+def ap(*runs, algn=None, viñeta=None, lvl=0):
+    ppr = f'<a:pPr lvl="{lvl}"{f" algn=\"{algn}\"" if algn else ""}{" marL=\"342900\" indent=\"-342900\"" if viñeta else ""}>{f"<a:buFont typeface=\"Arial\"/><a:buChar char=\"{viñeta}\"/>" if viñeta else "<a:buNone/>"}</a:pPr>'
+    return f'<a:p>{ppr}' + ''.join(runs) + '</a:p>'
+
+
+def ar(t, sz=1800, b=False, i=False, u=False, color=None, fuente=None):
+    rpr = f'<a:rPr lang="es-ES" sz="{sz}"{" b=\"1\"" if b else ""}{" i=\"1\"" if i else ""}{" u=\"sng\"" if u else ""}>'
+    rpr += f'<a:solidFill><a:srgbClr val="{color}"/></a:solidFill>' if color else ''
+    rpr += f'<a:latin typeface="{fuente}"/>' if fuente else ''
+    return f'<a:r>{rpr}</a:rPr><a:t>{escape(t, False)}</a:t></a:r>'
+
+
+def ppt_variado(ruta):
+    d1 = (caja(2, 'Título', 457200, 274638, 8229600, 1143000, ap(ar('Presentación de prueba', 4400, b=True, color='1F497D'), algn='ctr'))
+          + caja(3, 'Texto', 457200, 1600200, 8229600, 4525963,
+                 ap(ar('Primer punto con ', 2800), ar('negrita', 2800, b=True), ar(' y ', 2800), ar('cursiva', 2800, i=True), viñeta='•')
+                 + ap(ar('Segundo punto en rojo', 2400, color='FF0000'), viñeta='•', lvl=1)
+                 + ap(ar('Subrayado y Courier', 2000, u=True, fuente='Liberation Mono'), algn='r')))
+    d2 = (caja(2, 'Rectángulo', 914400, 914400, 2743200, 1371600, ap(ar('Caja azul', 2000, color='FFFFFF'), algn='ctr'), relleno='4F81BD', linea='000000')
+          + caja(3, 'Elipse', 4572000, 914400, 2743200, 1828800, ap(ar('Elipse', 2000)), geom='ellipse', relleno='9BBB59')
+          + '<p:pic><p:nvPicPr><p:cNvPr id="4" name="Imagen"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>'
+            '<p:spPr><a:xfrm><a:off x="914400" y="3657600"/><a:ext cx="1828800" cy="914400"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>')
+    d3 = caja(2, 'Final', 457200, 2743200, 8229600, 1371600, ap(ar('Última diapositiva: año, ñandú, €', 3200), algn='ctr'))
+    img = [f'<Relationship Id="rIdImg" Type="{REL}image" Target="../media/imagen1.png"/>']
+    pptx(ruta, [(d1, 'Notas de la primera diapositiva', None), (d2, None, img), (d3, 'Notas finales', None)], [png(60, 30, (200, 60, 30))])
+
+
+def sin_miniatura(ruta):
+    """Pone a cero el flujo SummaryInformation (la miniatura de LibreOffice ocupa medio mega):
+    git lo comprime a casi nada y al lector le da igual."""
+    import struct
+    b = bytearray(open(ruta, 'rb').read())
+    ss = 1 << struct.unpack_from('<H', b, 30)[0]
+    sec = lambda n: 512 + n * ss
+    difat = [x for x in struct.unpack_from('<109I', b, 76) if x < 0xFFFFFFFA]
+    fat = []
+    for d in difat:
+        fat += struct.unpack_from(f'<{ss // 4}I', b, sec(d))
+    def cadena(n):
+        v = []
+        while n < len(fat) and len(v) <= len(fat):
+            v.append(n)
+            n = fat[n]
+        return v
+    for d in cadena(struct.unpack_from('<I', b, 48)[0]):
+        for k in range(ss // 128):
+            e = sec(d) + k * 128
+            ln = struct.unpack_from('<H', b, e + 64)[0]
+            nombre = b[e:e + max(ln - 2, 0)].decode('utf-16-le', 'replace')
+            ini, tam = struct.unpack_from('<IQ', b, e + 116)
+            if nombre == '\x05SummaryInformation' and tam >= 4096:
+                for n in cadena(ini):
+                    b[sec(n):sec(n) + ss] = bytes(ss)
+    open(ruta, 'wb').write(b)
 
 
 def lo(entrada, filtro, ext, perfil, salida):
@@ -272,6 +399,11 @@ if __name__ == '__main__':
             doc_variado(f'{t}/variado.docx')
             shutil.copy(f'{t}/variado.docx', f'{DEST}/variado.docx')
             lo(f'{t}/variado.docx', 'MS Word 97', 'doc', t, f'{DEST}/variado.doc')
+        if 'presentaciones' in que:
+            ppt_variado(f'{t}/variado.pptx')
+            shutil.copy(f'{t}/variado.pptx', f'{DEST}/variado.pptx')
+            lo(f'{t}/variado.pptx', 'MS PowerPoint 97', 'ppt', t, f'{DEST}/variado.ppt')
+            sin_miniatura(f'{DEST}/variado.ppt')
         if 'textogrande' in que:
             doc_grande(f'{t}/grande.docx')
             lo(f'{t}/grande.docx', 'MS Word 97', 'doc', t, f'{DEST}/grande.doc')
