@@ -21,6 +21,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Find and replace with regular expressions, whole words and match case, and Find All; File > Properties; special characters with search; hyperlinks in Impress and Draw (Ctrl+Alt+K everywhere).
 - RTF export from RustyWriter and SVG export of a slide; keyboard access to menus (F10, Alt+letter) and high contrast themes.
 
+### Performance
+- About 4 MB less memory (PSS) per window: the code that runs at startup is packed at the front of the binary (`tools/startup_order.py`, `crates/app/startup.ld`).
+- `tools/bench.sh` drops the binaries from the page cache before measuring and takes the median of as many window starts as runs, so a freshly built binary no longer shows up to 2 MB of phantom PSS.
+- Fuzzing of the newest readers of untrusted files (`crates/fuzz`, `docs/fuzzing.md`).
+- Tests clean up every temporary file and folder they create.
+
 ### Command line
 - English options and help: `--help`, `--version`, `--new`, `--templates`, `--component`; release builds report their full version.
 - The development options are English too: `--screenshot`, `--components`, `--desktop-entry`, `--package`, `--size`, `--scale`, `--sheet`, `--scroll`, `--find`, `--dark`, `--script` (with English key names), `--donation-banner`, `--recover`. The Spanish spellings still work. `install.sh --uninstall` replaces `--quitar`.
