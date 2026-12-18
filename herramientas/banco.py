@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Banco de medidas de Oficina. Se lanza desde banco.sh, que compila y crea los archivos.
+"""RustyOffice performance bench. Run through banco.sh, which builds and creates the files.
 
-Mide con archivos generados (nunca documentos del usuario) y da la mediana de varias
-repeticiones. Todo es "menos es mejor". Ver `banco.sh --ayuda`.
+Measures with generated files (never the user's documents) and keeps the median of
+several runs. Every figure is "lower is better". See `banco.sh --help`.
 """
 import os, re, statistics, subprocess, sys, tempfile, time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.path.join(RAIZ, "herramientas", "linea_base.txt")
 ARCHIVOS = ["pequeno.xlsx", "grande.xlsx", "pequeno.csv", "grande.csv", "pequeno.docx", "grande.docx", "pequeno.pptx", "grande.pptx"]
-# Pulsaciones: clic en el texto o en una celda y teclas sueltas, cada una dibujada.
+# Keystrokes: a click in the text or on a cell, then single keys, each one drawn.
 GUIONES = {
     "docx": "c:600,280|" + "|".join(f"t:{c}" for c in "escribiendo") + "|k:Intro|t:x",
     "xlsx": "c:300,300|" + "|".join(["t:1", "t:2", "t:3", "k:Intro"] * 3),
 }
-# Lo que se tolera además del 10 %: el ruido de una máquina cargada en cifras pequeñas.
+# Tolerated on top of the 10 %: the noise of a busy machine on small figures.
 TOLERANCIA = {"ms": 3.0, "MB": 2.0, "tics": 3.0, "KB": 0.0}
 ROJO, VERDE, FIN = "\033[31m", "\033[32m", "\033[0m"
 
@@ -24,7 +24,7 @@ def unidad(m):
 
 
 def ms(texto):
-    """'12.3ms', '850.1µs' o '1.2s' en milisegundos."""
+    """'12.3ms', '850.1µs' or '1.2s' in milliseconds."""
     v = re.match(r"([\d.]+)\s*(µs|us|ms|s|ns)", texto)
     if not v:
         return None
@@ -33,15 +33,15 @@ def ms(texto):
 
 
 def ejecutar(args, tiempo=300):
-    """Salida, milisegundos de reloj, código, milisegundos de CPU y memoria máxima (MB) del proceso."""
+    """Output, wall milliseconds, exit code, CPU milliseconds and peak memory (MB) of the process."""
     import threading
     with tempfile.TemporaryFile("w+") as o:
         t = time.perf_counter()
-        # Grupo propio: si se pasa de tiempo cae entero, compositor de medir.sh incluido.
+        # Own process group: on timeout all of it goes, medir.sh's compositor included.
         p = subprocess.Popen(args, stdout=o, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, start_new_session=True)
         reloj_fin = threading.Timer(tiempo, lambda: os.killpg(p.pid, 9))
         reloj_fin.start()
-        # wait4 da el uso de este proceso solo, no el de todos los hijos.
+        # wait4 gives the usage of this process alone, not of every child.
         _, estado, uso = os.wait4(p.pid, 0)
         reloj = (time.perf_counter() - t) * 1e3
         reloj_fin.cancel()
@@ -55,15 +55,15 @@ def captura(b, f, tmp, guion=None):
     out, reloj, rc, cpu, rss = ejecutar(a)
     r = {}
     if rc != 0:
-        print(f"  aviso: {os.path.basename(f)} falló: {out.strip()[-200:]}", file=sys.stderr)
+        print(f"  warning: {os.path.basename(f)} failed: {out.strip()[-200:]}", file=sys.stderr)
         return r
-    m = re.search(r"lectura (\S+), primer dibujo (\S+)", out)
+    m = re.search(r"read (\S+), first draw (\S+)", out)
     if m and not guion:
         r["lectura_ms"], r["primer_dibujo_ms"] = ms(m.group(1)), ms(m.group(2))
     m = re.search(r"repetido (\S+)", out)
     if m and not guion:
         r["redibujo_ms"] = ms(m.group(1))
-    m = re.search(r"pasos \d+, media ([\d.]+) ms, máximo ([\d.]+) ms", out)
+    m = re.search(r"steps \d+, mean ([\d.]+) ms, max ([\d.]+) ms", out)
     if m:
         r["tecla_media_ms"], r["tecla_max_ms"] = float(m.group(1)), float(m.group(2))
     if not guion:
@@ -77,20 +77,20 @@ def pdf(b, f, tmp):
         os.remove(s)
     out, reloj, rc, _, _ = ejecutar([b, "--pdf", f, s])
     if rc != 0 or not os.path.exists(s):
-        print(f"  aviso: PDF de {os.path.basename(f)} falló: {out.strip()[-200:]}", file=sys.stderr)
+        print(f"  warning: PDF of {os.path.basename(f)} failed: {out.strip()[-200:]}", file=sys.stderr)
         return {}
     return {"pdf_ms": reloj, "pdf_KB": os.path.getsize(s) / 1024}
 
 
 def ventana(b, archivos):
-    """Arranque, memoria y CPU en reposo con ventana, en el weston invisible de medir.sh."""
+    """Startup, memory and idle CPU with a window, in medir.sh's invisible weston."""
     out = ejecutar(["bash", os.path.join(RAIZ, "herramientas", "medir.sh"), b] + archivos, tiempo=120 * len(archivos))[0]
     r = {}
     for linea in out.splitlines():
         m = re.match(r"#(\d+) (.*)", linea)
         if not m or "CERRADO" in linea:
             if "CERRADO" in linea:
-                print(f"  aviso: {linea}", file=sys.stderr)
+                print(f"  warning: {linea}", file=sys.stderr)
             continue
         d = r.setdefault(int(m.group(1)) - 1, {})
         tiempos = re.findall(r"(\d+) ms \((primer contenido|completo)\)", linea)
@@ -105,7 +105,7 @@ def ventana(b, archivos):
 
 
 def medir(b, carpeta, veces, rapido):
-    """{(archivo, métrica): valor} con la mediana de `veces` repeticiones."""
+    """{(file, metric): value} with the median of `veces` runs."""
     archivos = [a for a in ARCHIVOS if not (rapido and a.startswith("grande"))]
     res = {}
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
@@ -151,9 +151,9 @@ def leer(ruta):
 
 
 def comparar(antes, ahora, nombre_antes):
-    """Tabla con el cambio; en rojo lo que empeora más de un 10 %. Devuelve si algo empeoró."""
+    """Table with the change; red is more than 10 % worse. Returns whether anything got worse."""
     peor = False
-    print(f"\n{'archivo':14} {'métrica':20} {nombre_antes:>10} {'ahora':>10}  cambio")
+    print(f"\n{'file':14} {'metric':20} {nombre_antes:>10} {'now':>10}  change")
     for k in sorted(set(antes) | set(ahora)):
         a, n = antes.get(k), ahora.get(k)
         if a is None or n is None:
@@ -174,38 +174,38 @@ def comparar(antes, ahora, nombre_antes):
 def main():
     a = sys.argv[1:]
     op = lambda n, d=None: a[a.index(n) + 1] if n in a and a.index(n) + 1 < len(a) else d
-    b = os.path.abspath(op("--bin", os.path.join(RAIZ, "target", "release", "oficina")))
-    carpeta = op("--archivos", os.path.join(RAIZ, "target", "banco"))
-    veces = int(op("--veces", "5"))
-    rapido = "--rapido" in a
-    contra = op("--contra")
+    b = os.path.abspath(op("--bin", os.path.join(RAIZ, "target", "release", "rustyoffice")))
+    carpeta = op("--files", os.path.join(RAIZ, "target", "banco"))
+    veces = int(op("--runs", "5"))
+    rapido = "--quick" in a
+    contra = op("--against")
     carga = os.getloadavg()[0]
-    print(f"Midiendo {b} ({veces} veces, carga {carga:.1f} con {os.cpu_count()} núcleos)", file=sys.stderr)
+    print(f"Measuring {b} ({veces} runs, load {carga:.1f} on {os.cpu_count()} cores)", file=sys.stderr)
     if contra:
-        # Los dos binarios en las mismas condiciones: uno tras otro, varias rondas.
+        # Both binaries in the same conditions: one after the other, several rounds.
         contra = os.path.abspath(contra)
         ra, rb = {}, {}
         for i in range(veces):
-            print(f" ronda {i + 1}: anterior", file=sys.stderr)
+            print(f" round {i + 1}: old", file=sys.stderr)
             for k, v in medir(contra, carpeta, 1, rapido).items():
                 ra.setdefault(k, []).append(v)
-            print(f" ronda {i + 1}: nuevo", file=sys.stderr)
+            print(f" round {i + 1}: new", file=sys.stderr)
             for k, v in medir(b, carpeta, 1, rapido).items():
                 rb.setdefault(k, []).append(v)
         med = lambda r: {k: statistics.median(v) for k, v in r.items()}
-        sys.exit(1 if comparar(med(ra), med(rb), "anterior") else 0)
+        sys.exit(1 if comparar(med(ra), med(rb), "old") else 0)
     res = medir(b, carpeta, veces, rapido)
-    if "--guardar" in a:
+    if "--save" in a:
         commit = subprocess.run(["git", "-C", RAIZ, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-        cab = (f"# Línea base de herramientas/banco.sh (menos es mejor). Rehacer con --guardar.\n"
-               f"# {time.strftime('%Y-%m-%d %H:%M')}, commit {commit}, {veces} veces, carga {carga:.1f}, {os.cpu_count()} núcleos\n")
+        cab = (f"# Baseline of herramientas/banco.sh (lower is better). Rewrite with --save.\n"
+               f"# {time.strftime('%Y-%m-%d %H:%M')}, commit {commit}, {veces} runs, load {carga:.1f}, {os.cpu_count()} cores\n")
         escribir(res, BASE, cab)
-        print(f"Guardada en {BASE}", file=sys.stderr)
-    if "--comparar" in a:
-        ruta = op("--comparar")
+        print(f"Saved to {BASE}", file=sys.stderr)
+    if "--compare" in a:
+        ruta = op("--compare")
         ruta = ruta if ruta and not ruta.startswith("--") else BASE
         sys.exit(1 if comparar(leer(ruta), res, "base") else 0)
-    if "--guardar" not in a:
+    if "--save" not in a:
         for (ar, m), v in sorted(res.items()):
             print(f"{ar} {m} {v:.2f}")
 
