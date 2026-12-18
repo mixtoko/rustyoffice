@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""RustyOffice performance bench. Run through banco.sh, which builds and creates the files.
+"""RustyOffice performance bench. Run through bench.sh, which builds and creates the files.
 
 Measures with generated files (never the user's documents) and keeps the median of
-several runs. Every figure is "lower is better". See `banco.sh --help`.
+several runs. Every figure is "lower is better". See `bench.sh --help`.
 """
 import os, re, statistics, subprocess, sys, tempfile, time
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BASE = os.path.join(RAIZ, "herramientas", "linea_base.txt")
+BASE = os.path.join(RAIZ, "tools", "baseline.txt")
 ARCHIVOS = ["pequeno.xlsx", "grande.xlsx", "pequeno.csv", "grande.csv", "pequeno.docx", "grande.docx", "pequeno.pptx", "grande.pptx"]
 # Keystrokes: a click in the text or on a cell, then single keys, each one drawn.
 GUIONES = {
@@ -37,7 +37,7 @@ def ejecutar(args, tiempo=300, entorno=None):
     import threading
     with tempfile.TemporaryFile("w+") as o:
         t = time.perf_counter()
-        # Own process group: on timeout all of it goes, medir.sh's compositor included.
+        # Own process group: on timeout all of it goes, measure.sh's compositor included.
         p = subprocess.Popen(args, stdout=o, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, start_new_session=True, env=entorno)
         reloj_fin = threading.Timer(tiempo, lambda: os.killpg(p.pid, 9))
         reloj_fin.start()
@@ -51,9 +51,10 @@ def ejecutar(args, tiempo=300, entorno=None):
 
 
 def captura(b, f, tmp, guion=None):
+    # Old flag spellings: every version understands them, so --against works with older builds.
     a = [b, "--captura", f, os.path.join(tmp, "c.png")] + (["--guion", guion] if guion else [])
     # Every step too, to tell the first click (which prepares the editor) and Enter apart.
-    out, reloj, rc, cpu, rss = ejecutar(a, entorno=dict(os.environ, GUION_PASOS="1") if guion else None)
+    out, reloj, rc, cpu, rss = ejecutar(a, entorno=dict(os.environ, RUSTYOFFICE_SCRIPT_STEPS="1", GUION_PASOS="1") if guion else None)
     r = {}
     if rc != 0:
         print(f"  warning: {os.path.basename(f)} failed: {out.strip()[-200:]}", file=sys.stderr)
@@ -96,13 +97,13 @@ COMPONENTES = {"docx": "rustywriter", "xlsx": "rustycalc", "csv": "rustycalc", "
 
 
 def ventana(b, archivos):
-    """Startup, memory and idle CPU with a window, in medir.sh's invisible weston."""
+    """Startup, memory and idle CPU with a window, in measure.sh's invisible weston."""
     r = {}
     for c in sorted(set(COMPONENTES.values())):
         grupo = [f for f in archivos if COMPONENTES[f.rsplit(".", 1)[1]] == c]
         if not grupo:
             continue
-        out = ejecutar(["bash", os.path.join(RAIZ, "herramientas", "medir.sh"), b, "--componente", c] + grupo, tiempo=120 * len(grupo))[0]
+        out = ejecutar(["bash", os.path.join(RAIZ, "tools", "measure.sh"), b, "--component", c] + grupo, tiempo=120 * len(grupo))[0]
         for linea in out.splitlines():
             m = re.match(r"#(\d+) (.*)", linea)
             if not m or "CLOSED" in linea:
@@ -200,7 +201,7 @@ def main():
     a = sys.argv[1:]
     op = lambda n, d=None: a[a.index(n) + 1] if n in a and a.index(n) + 1 < len(a) else d
     b = os.path.abspath(op("--bin", os.path.join(RAIZ, "target", "release", "rustyoffice")))
-    carpeta = op("--files", os.path.join(RAIZ, "target", "banco"))
+    carpeta = op("--files", os.path.join(RAIZ, "target", "bench"))
     veces = int(op("--runs", "5"))
     rapido = "--quick" in a
     contra = op("--against")
@@ -212,7 +213,7 @@ def main():
     res = medir([b], carpeta, veces, rapido)[0]
     if "--save" in a:
         commit = subprocess.run(["git", "-C", RAIZ, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
-        cab = (f"# Baseline of herramientas/banco.sh (lower is better). Rewrite with --save.\n"
+        cab = (f"# Baseline of tools/bench.sh (lower is better). Rewrite with --save.\n"
                f"# {time.strftime('%Y-%m-%d %H:%M')}, commit {commit}, {veces} runs, load {carga:.1f}, {os.cpu_count()} cores\n")
         escribir(res, BASE, cab)
         print(f"Saved to {BASE}", file=sys.stderr)

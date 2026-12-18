@@ -30,7 +30,7 @@ pub fn label(es: &'static str) -> &'static str {
         x => x,
     }
 }
-/// `Sum label_for Ventas` or `Sum of Ventas`.
+/// `Suma de Ventas` or `Sum of Ventas`.
 pub fn label_for(function: &'static str, field: &str) -> String {
     let f = label(function).trim_end_matches('.');
     if ooxml::regional::current().english { format!("{f} of {field}") } else { format!("{f} de {field}") }

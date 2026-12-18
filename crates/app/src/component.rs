@@ -204,6 +204,20 @@ pub fn folder(base: &Path) -> PathBuf {
     fresh
 }
 
+/// `dir/new`. The first time, a file or folder still under its old Spanish name (`old`) is
+/// renamed, so nothing written by earlier versions is lost.
+pub fn renamed(dir: &Path, old: &str, new: &str) -> PathBuf {
+    let fresh = dir.join(new);
+    if std::fs::symlink_metadata(&fresh).is_err() {
+        let former = dir.join(old);
+        if std::fs::symlink_metadata(&former).is_ok() {
+            // If another window gets there first, it just fails: the new one will already be in place.
+            let _ = std::fs::rename(&former, &fresh);
+        }
+    }
+    fresh
+}
+
 /// Extensions of all components.
 pub fn all_extensions() -> Vec<&'static str> {
     EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).collect()
@@ -229,7 +243,7 @@ pub fn desktop_entry(c: Component, program: &str) -> String {
     let mut exe = quotes(program);
     // If it cannot be called by its name (another program owns the link), the component is passed explicitly.
     if Component::from_program(program) != c {
-        exe += &format!(" --componente {}", f.id);
+        exe += &format!(" --component {}", f.id);
     }
     let mut s = format!(
         "[Desktop Entry]\nType=Application\nName={}\nGenericName={}\nComment={}\nExec={exe} %F\nIcon={}\nTerminal=false\nCategories={}\nKeywords={}\nStartupWMClass={}\nStartupNotify=true\n",
@@ -241,11 +255,11 @@ pub fn desktop_entry(c: Component, program: &str) -> String {
     // Right click on the icon: new document.
     let new_ones: Vec<Component> = if c == Component::Office { EDITORS.into_iter().filter(|c| c.token().creates).collect() } else if f.creates { vec![c] } else { vec![] };
     if !new_ones.is_empty() {
-        s += &format!("Actions={};\n", new_ones.iter().map(|c| format!("nuevo-{}", c.id())).collect::<Vec<_>>().join(";"));
+        s += &format!("Actions={};\n", new_ones.iter().map(|c| format!("new-{}", c.id())).collect::<Vec<_>>().join(";"));
     }
     for n in new_ones {
-        let exe = if n == c { exe.clone() } else { format!("{} --componente {}", quotes(program), n.id()) };
-        s += &format!("\n[Desktop Action nuevo-{}]\nName={}\nExec={exe} --nuevo\n", n.id(), n.token().new);
+        let exe = if n == c { exe.clone() } else { format!("{} --component {}", quotes(program), n.id()) };
+        s += &format!("\n[Desktop Action new-{}]\nName={}\nExec={exe} --new\n", n.id(), n.token().new);
     }
     s
 }
@@ -326,6 +340,22 @@ mod tests {
         std::fs::remove_dir_all(&base).unwrap();
     }
     #[test]
+    fn old_file_name_is_renamed() {
+        let base = std::env::temp_dir().join(format!("rustyoffice-renamed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        std::fs::write(base.join("recientes"), "1\t/a.docx\n").unwrap();
+        assert_eq!(renamed(&base, "recientes", "recent"), base.join("recent"));
+        assert_eq!(std::fs::read_to_string(base.join("recent")).unwrap(), "1\t/a.docx\n");
+        assert!(!base.join("recientes").exists());
+        // If the new one already exists, the old one is left alone.
+        std::fs::write(base.join("recientes"), "2\t/b.docx\n").unwrap();
+        renamed(&base, "recientes", "recent");
+        assert_eq!(std::fs::read_to_string(base.join("recent")).unwrap(), "1\t/a.docx\n");
+        assert!(base.join("recientes").exists());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+    #[test]
     fn desktop_file() {
         let s = desktop_entry(Component::Writer, "/home/a b/.local/bin/rustywriter");
         assert!(s.starts_with("[Desktop Entry]\n"));
@@ -334,18 +364,18 @@ mod tests {
         assert!(s.contains("\nStartupWMClass=rustywriter\n"));
         assert!(s.contains("\nIcon=rustywriter\n"));
         assert!(s.contains("application/vnd.oasis.opendocument.text;"));
-        assert!(s.contains("[Desktop Action nuevo-rustywriter]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/rustywriter\" --nuevo\n"));
+        assert!(s.contains("[Desktop Action new-rustywriter]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/rustywriter\" --new\n"));
         let l = desktop_entry(Component::Office, "/o/rustyoffice");
         assert!(l.contains("\nExec=\"/o/rustyoffice\" %F\n"));
-        assert!(l.contains("Exec=\"/o/rustyoffice\" --componente rustycalc --nuevo\n"));
+        assert!(l.contains("Exec=\"/o/rustyoffice\" --component rustycalc --new\n"));
         // Without a link with its name, the component is passed explicitly.
-        assert!(desktop_entry(Component::Calc, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --componente rustycalc %F\n"));
+        assert!(desktop_entry(Component::Calc, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --component rustycalc %F\n"));
         assert!(!l.contains("MimeType"), "el lanzador no se ofrece en «Abrir con»");
-        assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;nuevo-rustyimpress;nuevo-rustydraw;\n"));
+        assert!(l.contains("Actions=new-rustywriter;new-rustycalc;new-rustyimpress;new-rustydraw;\n"));
         let d = desktop_entry(Component::Draw, "/o/rustydraw");
         assert!(d.contains("\nStartupWMClass=rustydraw\n") && d.contains("MimeType=application/vnd.oasis.opendocument.graphics;"));
-        assert!(d.contains("[Desktop Action nuevo-rustydraw]\nName=Nuevo dibujo\n"));
-        assert!(desktop_entry(Component::Impress, "/p").contains("Actions=nuevo-rustyimpress;\n"));
+        assert!(d.contains("[Desktop Action new-rustydraw]\nName=Nuevo dibujo\n"));
+        assert!(desktop_entry(Component::Impress, "/p").contains("Actions=new-rustyimpress;\n"));
         assert_eq!(quotes("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");
     }
 }

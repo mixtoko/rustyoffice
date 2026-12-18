@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Compares RustyOffice's PDF with LibreOffice's. Shows only figures: no names or text.
-Usage: comparar_presentaciones.py BINARY FILE.pptx...   (needs soffice, pdftotext and pdftoppm)"""
+Usage: compare_presentations.py BINARY FILE.pptx...   (needs soffice, pdftotext and pdftoppm)"""
 import collections, os, shutil, subprocess, sys, tempfile
 
 def palabras(p, n):
