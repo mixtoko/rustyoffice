@@ -1756,3 +1756,69 @@ Predeterminada: {}	Default: {}
 Español (España)	Spanish (Spain)
 Inglés (Estados Unidos)	English (USA)
 Inglés (Reino Unido)	English (UK)
+Al hacer clic	On click
+Con la anterior	With previous
+Desde abajo	From bottom
+Desde arriba	From top
+Desde la derecha	From right
+Desde la izquierda	From left
+Después de la anterior	After previous
+Duración (s)	Duration (s)
+Efecto	Effect
+Entrada: Aparecer	Entrance: Appear
+Entrada: Barrido	Entrance: Wipe
+Entrada: Desvanecer	Entrance: Fade
+Entrada: Volar	Entrance: Fly in
+Entrada: Zoom	Entrance: Zoom
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	This slide has no animations. Pick a shape and use the Animation menu.
+Forma	Shape
+Otro efecto	Other effect
+Otro efecto (se conserva tal cual)	Other effect (kept as it is)
+Panel de animación	Animation pane
+Quitar	Remove
+Retraso (s)	Delay (s)
+Salida: Barrido	Exit: Wipe
+Salida: Desaparecer	Exit: Disappear
+Salida: Desvanecer	Exit: Fade
+Salida: Volar	Exit: Fly out
+Salida: Zoom	Exit: Zoom
+el retraso tiene que ser un número de segundos	the delay must be a number of seconds
+esta diapositiva tiene animaciones que aquí no se saben cambiar	this slide has animations that cannot be changed here
+la duración tiene que ser un número de segundos	the duration must be a number of seconds
+Énfasis: Girar	Emphasis: Spin
+Énfasis: Pulso	Emphasis: Pulse
+Efectos de la diapositiva en orden	The slide's effects in order
+Presentar, ensayar los tiempos y configurar la presentación	Present, rehearse timings and set up the show
+Esquema	Outline
+Panel de animación…	Animation pane…
+Página de notas	Notes page
+esta diapositiva no tiene sitio para este texto	this slide has no placeholder for this text
+solo un título sin texto puede pasar a la diapositiva anterior	only a title without text can move into the previous slide
+Presentación	Slide Show
+Configuración de la presentación	Slide show settings
+Configuración de la presentación…	Slide show settings…
+Desde el principio	From beginning
+Desde la diapositiva	From slide
+Desde la diapositiva actual	From current slide
+Ensayar los tiempos	Rehearse timings
+Guardar cambios	Save changes
+Números del 1 al {}, por ejemplo 1, 3, 5-7	Numbers from 1 to {}, for example 1, 3, 5-7
+Pasar las diapositivas con sus tiempos	Advance slides using timings
+Personalizada: {}	Custom: {}
+Presentaciones personalizadas	Custom shows
+Presentaciones personalizadas…	Custom shows…
+Presentar «{}»	Present “{}”
+Repetir hasta pulsar Esc	Loop until Esc
+Todas las diapositivas	All slides
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	There are none yet. Type a name and its slides and press “New”.
+demasiadas diapositivas	too many slides
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	type which slides, for example 1, 3, 5-7
+escribe un nombre	type a name
+escribe un número de diapositiva entre 1 y {}	type a slide number from 1 to {}
+«{}» no es una diapositiva entre 1 y {}	“{}” is not a slide from 1 to {}
+Tiempos guardados en {} diapositivas	Timings saved on {} slides
+no se puede leer el vídeo o sonido	the video or sound cannot be read
+Descubrir	Uncover
+Disolver	Dissolve
+Total	Total
+Cubrir	Cover
