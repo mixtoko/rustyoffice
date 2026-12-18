@@ -51,4 +51,21 @@ mod pruebas {
         assert_eq!(nombre(SIN_INDICAR), None);
         assert_eq!(nombre(SIN_REVISION), None);
     }
+    #[test]
+    fn lang_y_noproof_en_el_formato() {
+        let e = crate::estilos::Estilos::leer(None, Default::default());
+        let rpr = |x: &str| ooxml::xml::Nodo::leer(format!("<w:rPr xmlns:w=\"w\">{x}</w:rPr>").as_bytes()).unwrap();
+        let mut c = crate::PropC::default();
+        e.aplicar_c(&mut c, &rpr(r#"<w:lang w:val="en-US" w:eastAsia="zh-CN"/>"#));
+        assert_eq!(nombre(c.idioma).as_deref(), Some("en-US"));
+        // noProof antes que lang en el mismo rPr: manda noProof.
+        e.aplicar_c(&mut c, &rpr(r#"<w:noProof/><w:lang w:val="es-ES"/>"#));
+        assert_eq!(c.idioma, SIN_REVISION);
+        // Quitarlo deja que el idioma vuelva a contar.
+        e.aplicar_c(&mut c, &rpr(r#"<w:noProof w:val="0"/><w:lang w:val="ca-ES"/>"#));
+        assert_eq!(nombre(c.idioma).as_deref(), Some("ca-ES"));
+        // x-none no borra lo que había.
+        e.aplicar_c(&mut c, &rpr(r#"<w:lang w:val="x-none"/>"#));
+        assert_eq!(nombre(c.idioma).as_deref(), Some("ca-ES"));
+    }
 }
