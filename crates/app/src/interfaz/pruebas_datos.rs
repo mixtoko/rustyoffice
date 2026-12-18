@@ -119,3 +119,26 @@ fn agrupar_plegar_y_subtotales() {
     b.tecla(Tecla::Letra('z'), true);
     assert_eq!(b.celda("A3"), "Sur");
 }
+
+#[test]
+fn importar_csv_dudoso() {
+    let mut b = Banco::nuevo();
+    // Some lines have the separator and others do not: the dialog comes up.
+    b.app.abrir_csv(Path::new("/nonexistent/x.csv"));
+    assert!(b.app.datos.panel.is_none());
+    b.abrir("dudoso.csv", b"Informe\nfecha|importe\n03/04/2024|1.5\n");
+    let Some(Panel::Csv(_)) = &b.app.datos.panel else { panic!("no dialog") };
+    // Start at line 2, decimal point, first column as month-day-year.
+    b.accion(Accion::Datos(Acc::Foco(1)));
+    b.app.tecla(Tecla::Letra('2'), Mods::default(), Some("2"));
+    b.accion(Accion::Datos(Acc::CsvOpcion(2)));
+    for _ in 0..3 {
+        b.accion(Accion::Datos(Acc::CsvTipo(0)));
+    }
+    b.accion(Accion::Datos(Acc::Aceptar));
+    assert!(b.app.datos.panel.is_none());
+    assert_eq!((b.celda("A1"), b.celda("A2"), b.celda("B2")), ("fecha".into(), "04/03/2024".into(), "1,5".into()));
+    // An ordinary CSV opens as always.
+    b.abrir("bien.csv", b"a;b\n1;2\n");
+    assert!(b.app.datos.panel.is_none());
+}

@@ -39,6 +39,7 @@ pub(super) enum Acc {
     CsvOpcion(u8),
     CsvCodigo,
     CsvTipo(u16),
+    CsvSalida,
     // Tools.
     Objetivo,
     Estadisticas,
@@ -57,6 +58,10 @@ pub(super) enum Panel {
 #[derive(Default)]
 pub(super) struct Datos {
     pub panel: Option<Panel>,
+    /// The next CSV opened goes through the import dialog.
+    pub importar: bool,
+    /// How sheets are written as CSV.
+    pub salida: ::hoja::csv::Salida,
 }
 impl Datos {
     pub fn abierto(&self) -> bool {
@@ -89,6 +94,7 @@ impl App {
             Acc::SFuncion | Acc::SColumna(_) | Acc::SPor | Acc::SOpcion(_) => self.accion_subtotales(a),
             Acc::ImportarCsv => return self.pedir_csv(),
             Acc::CsvSep(_) | Acc::CsvOpcion(_) | Acc::CsvCodigo | Acc::CsvTipo(_) => self.accion_csv(a),
+            Acc::CsvSalida => self.opciones_salida(),
             Acc::Objetivo => self.abrir_objetivo(),
             Acc::Estadisticas => self.estadisticas(),
             Acc::Foco(i) => self.foco_datos(i),
@@ -98,7 +104,7 @@ impl App {
         None
     }
     fn es_del_panel(&self, a: Acc) -> bool {
-        !matches!(a, Acc::Menu | Acc::Dinamica | Acc::Actualizar | Acc::QuitarDinamica | Acc::Plegar | Acc::Agrupar(_) | Acc::Desagrupar(_) | Acc::Detalle(_) | Acc::QuitarEsquema | Acc::Nivel(..) | Acc::Grupo(..) | Acc::Subtotales | Acc::ImportarCsv | Acc::Objetivo | Acc::Estadisticas)
+        !matches!(a, Acc::Menu | Acc::Dinamica | Acc::Actualizar | Acc::QuitarDinamica | Acc::Plegar | Acc::Agrupar(_) | Acc::Desagrupar(_) | Acc::Detalle(_) | Acc::QuitarEsquema | Acc::Nivel(..) | Acc::Grupo(..) | Acc::Subtotales | Acc::ImportarCsv | Acc::CsvSalida | Acc::Objetivo | Acc::Estadisticas)
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn pestana_actual(&self) -> u64 {
@@ -124,6 +130,7 @@ impl App {
             op("Subtotales…", "", Accion::Datos(Acc::Subtotales)),
             raya(),
             op("Importar CSV…", "", Accion::Datos(Acc::ImportarCsv)),
+            op("Opciones al guardar como CSV…", "", Accion::Datos(Acc::CsvSalida)),
             op("Estadísticas descriptivas", "", Accion::Datos(Acc::Estadisticas)),
             op("Buscar objetivo…", "", Accion::Datos(Acc::Objetivo)),
         ]);

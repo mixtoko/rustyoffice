@@ -541,7 +541,7 @@ impl App {
     }
 
     pub fn abrir(&mut self, ruta: PathBuf) {
-        if self.desviar(&ruta) {
+        if self.desviar(&ruta) || self.abrir_csv(&ruta) {
             return;
         }
         let ruta = std::path::absolute(&ruta).unwrap_or(ruta);
