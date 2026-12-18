@@ -783,7 +783,9 @@ impl App {
         let Some(vh) = self.vista_hoja() else { return };
         if let Some((i, _)) = vh.objeto_en(x, y) {
             vh.elegido = Some(i);
-            return self.abrir_menu(x, y, vec![op("Eliminar", "Supr", Accion::QuitarObjeto)]);
+            let mut v = self.opciones_objeto(i);
+            v.push(op("Eliminar", "Supr", Accion::QuitarObjeto));
+            return self.abrir_menu(x, y, v);
         }
         let Some((f, c)) = vh.donde(x, y) else { return };
         let Some((r, _)) = vh.seleccion() else { return };
