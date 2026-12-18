@@ -11,10 +11,10 @@
 |---|---|---|
 | **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx` |
 | **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv` |
-| **RustyImpress** | presentations | `.pptx`, `.ppsx`, `.potx` (view and present) |
+| **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-OpenDocument (`.odt`, `.ods`, `.odp`) and legacy Office (`.doc`, `.xls`, `.ppt`) support is being built. Until then those files open through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. Password-protected files do not open yet. OpenDocument (`.odt`, `.ods`, `.odp`) support is being built; whatever cannot be translated opens through LibreOffice, if it is installed.
 
 ## Why
 | | LibreOffice | RustyOffice |
@@ -28,13 +28,13 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 **Saving never loses what RustyOffice does not understand.** Edits are applied to the original file: unknown parts are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 
 ## What works today
-- **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting, lists, tables, images, page breaks, page setup, headers and footers. Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record.
-- **RustyCalc:** 149 functions with recalculation, number formats, conditional formatting, charts (create, move, resize), images, comments, filters, sorting, fill, merge, freeze panes, rows, columns and sheets, page setup.
-- **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images; full-screen presentation with speaker notes.
+- **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting (paragraph dialog with indents, spacing, borders and shading), lists, tables, images, page, column and section breaks, page setup, headers and footers edited in place (double-click) with page number, page count and date fields. Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comments in the margin (add, reply, edit, resolve, delete), footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters, word count in the status bar, find and replace with match case and whole words, paste with formatting from other applications (HTML) and copy as HTML, Save As plain text or HTML, and mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record.
+- **RustyCalc:** 317 functions with recalculation; Format Cells (numbers, alignment, font, borders, fill, protection); conditional formatting with icon sets and data bars, and sparklines; data validation with drop-down lists; charts (create, edit type, data, titles, legend and colours, move, resize); comments, hyperlinks and paste special; filters, multi-column sort, fill series, remove duplicates, text to columns; merge, freeze panes, rows, columns and sheets (hide, move, copy, tab colour, protect); print area and page setup.
+- **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images. Editing with a thumbnail panel (new slide from a master layout, duplicate, delete, hide, reorder by dragging), shapes (select, move, resize, copy and paste between slides, front and back, fill and outline), in-place text with formatting, bullets and levels, text boxes, images, basic shapes and tables, speaker notes, undo and redo, and new presentations from a built-in 16:9 template. Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) and appear and fade entrance animations in click order. Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, F5 presents.
 - Everything exports to PDF with searchable text, and prints through your PDF viewer.
 
 ## In progress
-Editing presentations, OpenDocument and legacy formats, spell checking, track changes, comments and footnote editing, table of contents, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
+Equations, pivot tables, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
 
 ## Install (Linux, from source)
 You need a recent stable Rust toolchain.
@@ -52,6 +52,7 @@ It does not change your default applications: RustyOffice appears in "Open with"
 - `cargo test --workspace`
 - `rustyoffice --captura FILE out.png` draws the window into an image without opening it, and can simulate clicks and keys (`--guion`).
 - `rustyoffice --pdf FILE out.pdf` exports without a window.
+- `cargo test -p odf -- --ignored libreoffice` checks that LibreOffice opens the ODS files RustyCalc writes (headless, throwaway profile); `ODF_COMPARAR=a.ods:b.ods cargo test -p odf -- --ignored comparar_con_libreoffice --nocapture` compares the translation of real ODS files with LibreOffice's.
 - `herramientas/medir.sh` measures startup, memory and idle CPU in an invisible compositor. Performance is a feature: every change is measured before and after.
 
 Identifiers and older comments are still in Spanish while they are being translated to English. Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: pull requests go to `develop`.

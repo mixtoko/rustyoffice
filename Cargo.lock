@@ -1242,6 +1242,8 @@ version = "0.1.0"
 dependencies = [
  "dibujo",
  "documento",
+ "hoja",
+ "memchr",
  "ooxml",
  "presentacion",
  "zip",

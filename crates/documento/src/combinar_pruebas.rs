@@ -60,9 +60,9 @@ fn inserta_y_genera_tres() {
     let mut e = Editor::en_blanco();
     let mut s = (e.inicio(), e.inicio());
     s = e.escribir(s, "Hola ", &[]).unwrap();
-    s = e.insertar_campo(s, "Nombre").unwrap();
+    s = e.insertar_campo_combinar(s, "Nombre").unwrap();
     s = e.escribir(s, ", de ", &[]).unwrap();
-    s = e.insertar_campo(s, "Ciudad").unwrap();
+    s = e.insertar_campo_combinar(s, "Ciudad").unwrap();
     s = e.escribir(s, ".", &[]).unwrap();
     let p = e.parrafo(s.1.p).unwrap().logico();
     assert_eq!(p, "Hola «Nombre», de «Ciudad».");

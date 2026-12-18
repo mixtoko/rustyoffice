@@ -18,7 +18,7 @@ Es un solo programa: `folio`, `abaco` y `proyector` son enlaces a `oficina` (o `
 ## Qué hace
 | | Ver | Editar |
 |---|---|---|
-| Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional, comentarios, filtros | valores, 149 funciones con recálculo, formato, filas y columnas, hojas, combinar, inmovilizar, ordenar, filtrar, rellenar, crear, mover y quitar gráficos, configurar página |
+| Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional con iconos y barras, minigráficos, comentarios, filtros, listas desplegables | valores, 149 funciones con recálculo, formato de celdas (números, alineación, fuente, bordes, relleno, protección), formato condicional, validación de datos, comentarios, hipervínculos, pegado especial, filas y columnas, hojas (ocultar, mover, copiar, color, proteger), combinar, inmovilizar, ordenar por varias columnas, filtrar, rellenar series, quitar duplicados, texto en columnas, área de impresión, crear, editar, mover y quitar gráficos, configurar página |
 | Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7), autocorrección y combinar correspondencia (datos de Excel, ODS o CSV; vista previa; documento nuevo, PDF o un PDF por registro) |
 | PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
 
@@ -39,6 +39,8 @@ Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor
 | F5 | Volver a leer el archivo; en PowerPoint, presentar (Mayús+F5 desde aquí, Esc sale) |
 | Ctrl+Tab, Ctrl+W, Ctrl+Q | Cambiar pestaña, cerrarla, salir |
 | F2, Alt+=, Ctrl+Mayús+L | Excel: editar celda, autosuma, filtro |
+| Ctrl+1, Ctrl+Mayús+V | Excel: formato de celdas, pegado especial |
+| Ctrl+Alt+C, Ctrl+Alt+K, Ctrl+clic | Excel: comentario, hipervínculo, abrir el enlace |
 | Ctrl+AvPág / RePág, Ctrl+flechas | Excel: cambiar de hoja, saltar por los datos |
 | F7 | Word: revisar la ortografía palabra por palabra |
 
@@ -46,7 +48,7 @@ Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor
 Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver con LibreOffice" es la salida para eso y para `.doc`, `.xls`, `.ppt`, `.ods` y `.odp`.
 - No abre archivos con contraseña ni ejecuta macros (las conserva).
 - **Fuentes:** incluye equivalentes de Calibri y Cambria. Las demás que falten se sustituyen, y entonces los cortes de línea y de página no coinciden con Office.
-- **Excel:** no se editan hojas protegidas, tablas dinámicas, cabeceras de tablas ni fórmulas matriciales de varias celdas. Los filtros de las tablas y los especiales (por color, por condición) se respetan, pero no se cambian. Los gráficos se crean con sus datos (columnas, barras, líneas, áreas, circular o dispersión), pero luego no se les cambian el título, los colores ni el tipo. Sin minigráficos ni iconos condicionales; los gráficos 3D salen en plano.
+- **Excel:** en las hojas protegidas solo se cambian las celdas no bloqueadas; no se quita una protección con contraseña. No se editan tablas dinámicas, cabeceras de tablas ni fórmulas matriciales de varias celdas. Los filtros de las tablas y los especiales (por color, por condición) se respetan, pero no se cambian. Los gráficos se crean y se editan (tipo, datos, títulos, leyenda y colores de las series) entre columnas, barras, líneas, áreas, circular o dispersión; los 3D salen en plano. Los minigráficos se ven, pero no se crean. Los comentarios con respuestas (modernos) se ven, pero no se cambian. Copiar una hoja no se lleva sus gráficos, imágenes, comentarios ni tablas.
 - **Word:** los encabezados y pies solo se ponen de nuevo (texto y número de página), no se editan con formato; las notas se ven pero no se editan. Sin ecuaciones con formato ni SmartArt. El control de cambios se ve como aceptado.
 - **ODT:** se traduce a Word al abrirlo y de vuelta al guardar, así que no se conserva tal cual: lo que no se traduce (formas de dibujo, objetos incrustados, formularios, campos poco comunes) se avisa al abrir y al guardar. Los índices se ven como texto. Un `.fodt` se abre, pero se guarda con Guardar como.
 - **Ortografía:** solo en Word y solo ortografía, sin gramática ni sinónimos. Usa los diccionarios Hunspell instalados (`hunspell-es_es`, `hunspell-en_us`…); un texto en un idioma sin diccionario no se marca. El idioma elegido para el documento no se guarda en el archivo.
