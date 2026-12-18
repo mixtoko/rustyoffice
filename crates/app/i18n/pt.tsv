@@ -2105,3 +2105,61 @@ Hoja {} de {}	Folha {} de {}
 Selección {}{}:{}{}	Seleção {}{}:{}{}
 {} y {} más	{} e mais {}
 Letra más pequeña	Diminuir tamanho do tipo de letra
+# Languages and Dictionaries
+Australia	Austrália
+Austria	Áustria
+Canadá	Canadá
+Colombia	Colômbia
+Suiza	Suíça
+Idiomas y diccionarios…	Idiomas e dicionários…
+Idiomas y diccionarios	Idiomas e dicionários
+Checo	Checo
+Croata	Croata
+Danés	Dinamarquês
+Eslovaco	Eslovaco
+Esloveno	Esloveno
+Finés	Finlandês
+Griego	Grego
+Hebreo	Hebraico
+Húngaro	Húngaro
+Noruego (bokmål)	Norueguês (bokmål)
+Noruego (nynorsk)	Norueguês (nynorsk)
+Occitano	Occitano
+Polaco	Polaco
+Rumano	Romeno
+Ruso	Russo
+Sueco	Sueco
+Turco	Turco
+Ucraniano	Ucraniano
+Árabe	Árabe
+Descargar	Transferir
+Diccionarios de LibreOffice para descargar	Dicionários do LibreOffice para transferir
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nada foi transferido para esse idioma: vem do sistema ou deste computador.
+Extensión de LibreOffice	Extensão do LibreOffice
+Idiomas que se pueden revisar	Idiomas que podem ser verificados
+Instalado: {}	Instalado: {}
+Instalando {}… {} %	A instalar {}… {} %
+Instalar desde un archivo .oxt…	Instalar a partir de um ficheiro .oxt…
+Instalar diccionarios	Instalar dicionários
+Licencia ({}): {}	Licença ({}): {}
+Ninguno: descarga uno de la lista de abajo.	Nenhum: transfira um da lista abaixo.
+No se pudo: {}	Não foi possível: {}
+Quitado: {}	Removido: {}
+Quitar el descargado	Remover o transferido
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Só se transfere ao premir «Transferir», por HTTPS, de {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	Têm as suas próprias licenças livres (GPL, LGPL, MPL…): são transferidos à parte, não fazem
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	parte do RustyOffice. Cada ficheiro é verificado antes de ser instalado.
+Ya se está instalando un diccionario	Já está a ser instalado um dicionário
+del equipo	este computador
+del sistema	o sistema
+descargado	transferido
+error interno	erro interno
+guiones	hifenização
+no hay carpeta de datos del usuario	não há pasta de dados do utilizador
+no se pudo empezar	não foi possível começar
+ortografía	ortografia
+sinónimos	sinónimos
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — ortografia: {} · hifenização: {} · sinónimos: {}
+{}: {} ({})	{}: {} ({})
+Cancelar la descarga	Cancelar a transferência
+Descarga cancelada	Transferência cancelada

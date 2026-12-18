@@ -2105,3 +2105,61 @@ Hoja {} de {}	Feuille {} sur {}
 Selección {}{}:{}{}	Sélection {}{}:{}{}
 {} y {} más	{} et {} de plus
 Letra más pequeña	Diminuer la taille de police
+# Languages and Dictionaries
+Australia	Australie
+Austria	Autriche
+Canadá	Canada
+Colombia	Colombie
+Suiza	Suisse
+Idiomas y diccionarios…	Langues et dictionnaires…
+Idiomas y diccionarios	Langues et dictionnaires
+Checo	Tchèque
+Croata	Croate
+Danés	Danois
+Eslovaco	Slovaque
+Esloveno	Slovène
+Finés	Finnois
+Griego	Grec
+Hebreo	Hébreu
+Húngaro	Hongrois
+Noruego (bokmål)	Norvégien (bokmål)
+Noruego (nynorsk)	Norvégien (nynorsk)
+Occitano	Occitan
+Polaco	Polonais
+Rumano	Roumain
+Ruso	Russe
+Sueco	Suédois
+Turco	Turc
+Ucraniano	Ukrainien
+Árabe	Arabe
+Descargar	Télécharger
+Diccionarios de LibreOffice para descargar	Dictionnaires LibreOffice à télécharger
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Rien n'a été téléchargé pour cette langue : elle vient du système ou de cet ordinateur.
+Extensión de LibreOffice	Extension LibreOffice
+Idiomas que se pueden revisar	Langues vérifiables
+Instalado: {}	Installé : {}
+Instalando {}… {} %	Installation de {}… {} %
+Instalar desde un archivo .oxt…	Installer depuis un fichier .oxt…
+Instalar diccionarios	Installer des dictionnaires
+Licencia ({}): {}	Licence ({}) : {}
+Ninguno: descarga uno de la lista de abajo.	Aucun : téléchargez-en un dans la liste ci-dessous.
+No se pudo: {}	Échec : {}
+Quitado: {}	Supprimé : {}
+Quitar el descargado	Supprimer le téléchargé
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Rien n'est téléchargé avant d'appuyer sur « Télécharger » ; ensuite par HTTPS, depuis {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	Ils ont leurs propres licences libres (GPL, LGPL, MPL…) : téléchargés à part, ils ne font
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	pas partie de RustyOffice. Chaque fichier est vérifié avant d'être installé.
+Ya se está instalando un diccionario	Un dictionnaire est déjà en cours d'installation
+del equipo	cet ordinateur
+del sistema	le système
+descargado	téléchargé
+error interno	erreur interne
+guiones	coupure des mots
+no hay carpeta de datos del usuario	aucun dossier de données utilisateur
+no se pudo empezar	impossible de démarrer
+ortografía	orthographe
+sinónimos	synonymes
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — orthographe : {} · coupure des mots : {} · synonymes : {}
+{}: {} ({})	{} : {} ({})
+Cancelar la descarga	Annuler le téléchargement
+Descarga cancelada	Téléchargement annulé

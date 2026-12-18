@@ -2105,3 +2105,61 @@ Hoja {} de {}	Tabelle {} von {}
 Selección {}{}:{}{}	Auswahl {}{}:{}{}
 {} y {} más	{} und {} weitere
 Letra más pequeña	Schrift verkleinern
+# Languages and Dictionaries
+Australia	Australien
+Austria	Österreich
+Canadá	Kanada
+Colombia	Kolumbien
+Suiza	Schweiz
+Idiomas y diccionarios…	Sprachen und Wörterbücher…
+Idiomas y diccionarios	Sprachen und Wörterbücher
+Checo	Tschechisch
+Croata	Kroatisch
+Danés	Dänisch
+Eslovaco	Slowakisch
+Esloveno	Slowenisch
+Finés	Finnisch
+Griego	Griechisch
+Hebreo	Hebräisch
+Húngaro	Ungarisch
+Noruego (bokmål)	Norwegisch (Bokmål)
+Noruego (nynorsk)	Norwegisch (Nynorsk)
+Occitano	Okzitanisch
+Polaco	Polnisch
+Rumano	Rumänisch
+Ruso	Russisch
+Sueco	Schwedisch
+Turco	Türkisch
+Ucraniano	Ukrainisch
+Árabe	Arabisch
+Descargar	Herunterladen
+Diccionarios de LibreOffice para descargar	LibreOffice-Wörterbücher zum Herunterladen
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Für diese Sprache wurde nichts heruntergeladen: Sie kommt vom System oder von diesem Computer.
+Extensión de LibreOffice	LibreOffice-Erweiterung
+Idiomas que se pueden revisar	Prüfbare Sprachen
+Instalado: {}	Installiert: {}
+Instalando {}… {} %	{} wird installiert… {} %
+Instalar desde un archivo .oxt…	Aus einer .oxt-Datei installieren…
+Instalar diccionarios	Wörterbücher installieren
+Licencia ({}): {}	Lizenz ({}): {}
+Ninguno: descarga uno de la lista de abajo.	Keines: Laden Sie eines aus der Liste unten herunter.
+No se pudo: {}	Fehlgeschlagen: {}
+Quitado: {}	Entfernt: {}
+Quitar el descargado	Heruntergeladenes entfernen
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Erst beim Klick auf „Herunterladen“ wird etwas geladen, dann per HTTPS von {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	Sie haben eigene freie Lizenzen (GPL, LGPL, MPL…): Sie werden separat geladen und sind
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	kein Teil von RustyOffice. Jede Datei wird vor der Installation geprüft.
+Ya se está instalando un diccionario	Es wird bereits ein Wörterbuch installiert
+del equipo	dieser Computer
+del sistema	das System
+descargado	heruntergeladen
+error interno	interner Fehler
+guiones	Silbentrennung
+no hay carpeta de datos del usuario	kein Benutzerdatenordner
+no se pudo empezar	konnte nicht starten
+ortografía	Rechtschreibung
+sinónimos	Synonyme
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — Rechtschreibung: {} · Silbentrennung: {} · Synonyme: {}
+{}: {} ({})	{}: {} ({})
+Cancelar la descarga	Herunterladen abbrechen
+Descarga cancelada	Herunterladen abgebrochen

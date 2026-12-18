@@ -2532,7 +2532,9 @@ dependencies = [
 name = "spellcheck"
 version = "0.2.0"
 dependencies = [
+ "sha2",
  "spellbook",
+ "zip",
 ]
 
 [[package]]
