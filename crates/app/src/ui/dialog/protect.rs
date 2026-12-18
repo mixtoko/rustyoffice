@@ -159,7 +159,7 @@ impl App {
 }
 
 impl App {
-    /// Named commands of RustyCalc's sheet tools, for `--captura --guion 'o:…'`.
+    /// Named commands of RustyCalc's sheet tools, for `--screenshot --script 'o:…'`.
     pub fn calc_cmd(&mut self, s: &str) -> Option<WindowCommand> {
         let a = match s.trim() {
             "proteger-hoja" => Open::Protect(self.sheet_view().map(|v| v.idx as u16)),

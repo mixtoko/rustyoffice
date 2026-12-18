@@ -1,5 +1,5 @@
 //! Like `dump` in `spreadsheet`, but translating the .xls first. For
-//! `tools/comparar_hojas.py`, which requires the program to be called `dump`, link it under
+//! `tools/compare_sheets.py`, which requires the program to be called `dump`, link it under
 //! that name in another folder: `ln -s $PWD/target/release/examples/volcar_binario DIR/volcar`.
 use std::io::Write;
 fn main() {

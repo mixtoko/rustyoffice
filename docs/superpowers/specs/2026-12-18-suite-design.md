@@ -22,7 +22,7 @@ Note: the working names used here were later changed. Folio is now RustyWriter, 
 - Legacy formats (doc, xls, ppt): second wave, with the same scheme (translation to OOXML in memory).
 
 ## Performance (kept, measured in every delivery)
-Startup < 0.2 s until a small file is visible, PSS < 80 MB, 0 % CPU at idle, only what is visible is drawn, heavy work in another thread or only when needed (dictionaries, conversions). New dependencies only if small, pure Rust and justified. `herramientas/medir.sh` before and after.
+Startup < 0.2 s until a small file is visible, PSS < 80 MB, 0 % CPU at idle, only what is visible is drawn, heavy work in another thread or only when needed (dictionaries, conversions). New dependencies only if small, pure Rust and justified. `tools/measure.sh` before and after.
 
 ## First wave, in parallel
 1. Components and launcher, recent files, installer.

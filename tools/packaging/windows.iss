@@ -41,7 +41,7 @@ WizardStyle=modern
 [Files]
 Source: "{#Src}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
-#include "registro.iss"
+#include "registry.iss"
 
 [Run]
 Filename: "{app}\rustyoffice.exe"; Description: "Open RustyOffice"; Flags: nowait postinstall skipifsilent
