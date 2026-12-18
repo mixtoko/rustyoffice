@@ -148,6 +148,10 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides, front and back, fill and outline.
 - In-place text with formatting, bullets and levels; text boxes, images, basic shapes.
 - Tables: write in the cells, Tab to the next one, insert and delete rows and columns.
+- Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; object animations kept in PPTX and ODP.
+- Slide show settings: loop until Esc, start from any slide, use timings or not; custom shows; rehearse timings.
+- Outline view (edit every slide's title and bullets, Tab/Shift+Tab levels) and Notes Page view.
+- Video and sound clips kept in PPTX and ODP and played in the show by the system player; uncover, split, dissolve, zoom and shape transitions.
 - Find and replace across every slide, zoom, speaker notes, undo and redo, export the slide in view or every slide as PNG, new presentations from a built-in 16:9 template.
 - Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) entrance, emphasis (pulse, spin) and exit animations (appear, fade, fly in, wipe, zoom) and straight motion paths, started on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
 - During the show: a number and Enter jumps to that slide, Home/End, the mouse wheel, B or W for a black or white screen, L for a laser pointer, a right-click menu (next, previous, go to slide, end); the cursor hides after 3 s; Esc ends.
