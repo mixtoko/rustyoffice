@@ -212,6 +212,7 @@ impl App {
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
         let mut v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional)), op("Validación de datos…", "", abre(Abre::Validacion))];
         self.opciones_datos(&mut v);
+        v.extend(self.entradas_datos());
         self.abrir_menu(c[0], c[1] + c[3] + 1., v);
     }
     pub(super) fn abrir_dialogo(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {

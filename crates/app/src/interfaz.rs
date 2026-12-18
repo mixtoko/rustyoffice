@@ -7,6 +7,11 @@ mod dialogo;
 mod esquema;
 mod imprenta;
 mod imprimir;
+mod datos;
+mod dinamica;
+mod agrupar;
+mod importar;
+mod objetivo;
 mod filtro;
 mod folio;
 mod formulas;
@@ -298,6 +303,8 @@ enum Accion {
     Reciente(u8),
     Orto(ortografia::Oo),
     Ayuda(ayuda::Ay),
+    /// Menú Datos de Ábaco y sus paneles.
+    Datos(datos::Acc),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -312,6 +319,7 @@ enum Cual {
     Combinar,
     /// Fields of the print dialog.
     Impresion(u8),
+    Datos(u8),
     /// Campo de un diálogo de Folio.
     Folio(u8),
     Notas,
@@ -361,6 +369,7 @@ pub struct App {
     ecuacion: Option<ecuacion::PanelEcuacion>,
     combinar: Option<Box<correspondencia::Panel>>,
     dialogo: Option<dialogo::Dialogo>,
+    datos: datos::Datos,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -546,6 +555,7 @@ impl App {
             ecuacion: None,
             combinar: None,
             dialogo: None,
+            datos: Default::default(),
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -589,7 +599,7 @@ impl App {
     }
 
     pub fn abrir(&mut self, ruta: PathBuf) {
-        if self.desviar(&ruta) {
+        if self.desviar(&ruta) || self.abrir_csv(&ruta) {
             return;
         }
         let ruta = std::path::absolute(&ruta).unwrap_or(ruta);
@@ -858,6 +868,7 @@ impl App {
         }
         let mut o = vec![];
         self.botones_filtro();
+        self.botones_esquema();
         self.sobre_hoja(&mut o, t);
         self.sobre_laminas(&mut o, t);
         self.centro(&mut o, t);
@@ -909,6 +920,7 @@ impl App {
         self.pintar_orto(&mut o, t);
         self.pintar_dialogo(&mut o, aw, ah, t);
         self.pintar_imprimir(&mut o, aw, ah, t);
+        self.pintar_datos(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -1511,6 +1523,7 @@ impl App {
             Accion::FiltroOrdenar(d) => self.ordenar_filtro(d),
             Accion::FiltroAceptar => self.aceptar_filtro(),
             Accion::FiltroCerrar => {}
+            Accion::Datos(d) => return self.hacer_datos(d),
             Accion::Pestana(i) => self.elegir(i),
             Accion::Cerrar(i) => self.pedir_cerrar(i),
             Accion::CerrarActual => self.pedir_cerrar(self.actual),
@@ -1640,6 +1653,7 @@ impl App {
             Cual::Combinar => self.combinar.as_mut().map(|p| &mut p.filtro),
             Cual::Impresion(k) => self.campo_imprimir(k),
             Cual::Ecuacion => self.ecuacion.as_mut().map(|p| &mut p.campo),
+            Cual::Datos(i) => self.campo_datos(i),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
             Cual::Folio(i) => self.campo_folio(i),
             Cual::Notas => self.laminas()?.notas_campo.as_mut(),
@@ -1879,6 +1893,9 @@ impl App {
         None
     }
     pub fn soltar(&mut self, x: f32, y: f32) -> Option<Orden2> {
+        if self.soltar_datos(x, y) {
+            return None;
+        }
         let a = std::mem::replace(&mut self.arrastre, Arrastre::No);
         match a {
             Arrastre::Proyector => return self.soltar_laminas(x, y),
@@ -1987,6 +2004,9 @@ impl App {
         if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.ecuacion.is_some() || self.folio.dialogo.is_some() {
             return;
         }
+        if self.datos.abierto() {
+            return self.rueda_datos(dy);
+        }
         if let Some(p) = &mut self.filtro {
             p.rodar(dy);
             return;
@@ -2026,6 +2046,8 @@ impl App {
             p.campo.insertar(&linea());
         } else if self.dialogo.is_some() {
             self.pegar_dialogo(s);
+        } else if self.datos.abierto() {
+            self.pegar_datos(&linea());
         } else if let Some(p) = &mut self.zona_papel {
             p.campo.insertar(&linea());
         } else if let Some(p) = &mut self.filtro {
@@ -2086,6 +2108,12 @@ impl App {
         }
         if self.folio.dialogo.is_some() {
             return self.tecla_dialogo_folio(k, m, texto);
+        }
+        if self.datos.abierto() {
+            return self.tecla_datos(k, m, texto);
+        }
+        if self.atajo_datos(k, m) {
+            return None;
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);
@@ -2314,6 +2342,8 @@ impl App {
 
 #[cfg(test)]
 mod pruebas_hoja;
+#[cfg(test)]
+mod pruebas_datos;
 #[cfg(test)]
 mod pruebas_word;
 #[cfg(test)]
