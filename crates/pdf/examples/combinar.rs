@@ -1,11 +1,12 @@
 //! Mide combinar correspondencia: `cargo run --release --example combinar -p pdf -- N CARPETA [plantilla.docx]`.
 //! Sin plantilla hace una carta propia. Deja `cartas.docx` y `cartas.pdf` en la carpeta.
+//! Without a template it also leaves `carta.docx` linked to `datos.csv`, for UI screenshots.
 use documento::combinar::{Datos, Plantilla};
 use documento::edicion::Editor;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
-fn carta() -> Plantilla {
+fn carta(dir: &std::path::Path) -> Plantilla {
     let mut e = Editor::en_blanco();
     let mut s = (e.inicio(), e.inicio());
     for (t, c) in [("", Some("Nombre")), (" ", Some("Apellidos")), ("\n", Some("Dirección")), ("\n", Some("Ciudad")), ("\nEstimado/a ", Some("Nombre")), (":", None)] {
@@ -20,6 +21,11 @@ fn carta() -> Plantilla {
     }
     s = e.partir(s).unwrap();
     e.escribir(s, "Un saludo.", &[]).unwrap();
+    let csv = std::path::absolute(dir.join("datos.csv")).unwrap();
+    let filas: String = (0..40).map(|i| format!("Persona {i};García López;Calle Mayor, {i};{}\n", ["Madrid", "Vigo", "Soria"][i % 3])).collect();
+    std::fs::write(&csv, format!("Nombre;Apellidos;Dirección;Ciudad\n{filas}")).unwrap();
+    e.poner_origen_combinar(Some(&documento::combinar::Origen { ruta: csv, hoja: None })).unwrap();
+    std::fs::write(dir.join("carta.docx"), e.bytes().unwrap()).unwrap();
     e.plantilla_combinar().unwrap()
 }
 
@@ -29,7 +35,7 @@ fn main() {
     let dir = std::path::PathBuf::from(a.get(1).map_or(".", |s| s.as_str()));
     let p = match a.get(2) {
         Some(f) => Plantilla::de_docx(std::fs::read(f).unwrap()).unwrap(),
-        None => carta(),
+        None => carta(&dir),
     };
     let mut filas = vec![vec!["Nombre".to_string(), "Apellidos".into(), "Dirección".into(), "Ciudad".into()]];
     filas.extend((0..n).map(|i| vec![format!("Persona {i}"), "García López".into(), format!("Calle Mayor, {i}"), "Madrid".into()]));

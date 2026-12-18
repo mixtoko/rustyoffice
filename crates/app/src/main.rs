@@ -216,7 +216,14 @@ fn captura(a: &[String]) -> Result<(), String> {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
     if let Some(g) = op("--guion") {
-        guion(&mut app, g, &mut |a| a.pintar(&mut px, w, h, e));
+        // Waits for background work (e.g. reading mail merge data) between steps.
+        guion(&mut app, g, &mut |a| {
+            while a.leyendo() {
+                let Ok(x) = rx.recv() else { break };
+                a.evento(x);
+            }
+            a.pintar(&mut px, w, h, e)
+        });
     }
     let t = std::time::Instant::now();
     app.pintar(&mut px, w, h, e);
