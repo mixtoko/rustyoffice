@@ -173,6 +173,7 @@ impl Launcher {
         let c = self.fonts.find("Carlito", bold, false);
         let shape = self.fonts.shape_text(&c, s);
         let w = shape.width * size;
+        crate::ui::access::text(s, x, y, w, size, self.areas.len());
         o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
         w
     }
@@ -418,6 +419,7 @@ impl crate::window::Screen for Launcher {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        crate::ui::access::begin(aw, ah, e);
         let mut o = vec![];
         // The banner takes the bottom: the rest is laid out as in a shorter window.
         let warning = if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. };
@@ -466,6 +468,23 @@ impl crate::window::Screen for Launcher {
         None
     }
     fn check(&mut self) {}
+    fn access_tree(&mut self) -> accesskit::TreeUpdate {
+        let names: Vec<(Rect, String)> = self
+            .areas
+            .iter()
+            .map(|(c, b)| (*c, match b {
+                Button::Remove(_) => crate::lang::tr("Quitar de la lista").to_string(),
+                Button::Templates => crate::lang::tr("Plantillas").to_string(),
+                _ => String::new(),
+            }))
+            .collect();
+        let focus = self.selected.and_then(|i| self.areas.iter().position(|z| z.1 == Button::Row(i)));
+        crate::ui::access::simple_tree(&self.title(), &names, focus)
+    }
+    fn access_action(&mut self, r: accesskit::ActionRequest) -> Option<WindowCommand> {
+        let (x, y) = crate::ui::access::simple_target(&r)?;
+        self.press(x, y, Mods::default(), 1)
+    }
     fn move_to(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         let before = self.area(self.mouse.0, self.mouse.1);
         let was_inside = self.mouse.0 >= PANEL;
@@ -695,5 +714,24 @@ mod tests {
         l.wheel(0., -1e6, Mods::default());
         paint(&mut l);
         assert!(l.areas.iter().any(|z| z.1 == Button::Row(0)));
+    }
+
+    #[test]
+    fn screen_readers_see_the_buttons_and_the_list() {
+        let (mut l, _rx) = launcher(list(3));
+        crate::a11y::set_on(true);
+        l.selected = Some(1);
+        paint(&mut l);
+        let t = accesskit_consumer::Tree::new(l.access_tree(), true);
+        let s = t.state();
+        let names: Vec<String> = s.root().children().filter(|n| n.role() == accesskit::Role::Button).filter_map(|n| n.label()).collect();
+        assert!(names.iter().any(|n| n.contains("Abrir")), "{names:?}");
+        let f = s.focus().expect("the chosen row");
+        assert!(f.label().unwrap_or_default().contains("oficina-lanzador-no-existe-1"), "{:?}", f.label());
+        // Pressing it through the reader opens it like a click.
+        let (node, _) = s.locate_node(f.id()).unwrap();
+        let r = accesskit::ActionRequest { action: accesskit::Action::Click, target_tree: accesskit::TreeId::ROOT, target_node: node, data: None };
+        assert!(l.access_action(r).is_some() || l.note.is_some());
+        crate::a11y::set_on(false);
     }
 }
