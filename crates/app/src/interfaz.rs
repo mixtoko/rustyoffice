@@ -176,6 +176,9 @@ pub struct Pestana {
     celda: Option<hoja::EditaCelda>,
     /// La conversión en marcha es propia y no de LibreOffice.
     pdf: bool,
+    /// Document properties once edited (the engines do not keep them), and whether that
+    /// edit is still unsaved.
+    props: Option<Box<(ooxml::propiedades::Propiedades, bool)>>,
 }
 type Sello = (std::time::SystemTime, u64);
 fn sello(p: &Path) -> Option<Sello> {
@@ -665,6 +668,7 @@ impl App {
             editor: None,
             celda: None,
             pdf: false,
+            props: None,
         });
         self.elegir(self.pestanas.len() - 1);
         self.lanzar(id, ruta, cerrada);
@@ -689,7 +693,7 @@ impl App {
         }
         // Lo que se esté convirtiendo es de la versión anterior.
         let cancela = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
-        (p.celda, self.interno) = (None, None);
+        (p.celda, self.interno, p.props) = (None, None, None);
         p.cerrada = Arc::new(AtomicBool::new(false));
         p.anterior = p.sello;
         (p.id, p.leyendo, p.sello, p.nota) = (self.sig, true, sello(&p.ruta), cancela.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));

@@ -1489,3 +1489,24 @@ Escape desconocido	Unknown escape
 Expresión demasiado larga	Expression too long
 Falta un paréntesis	Missing parenthesis
 Repetición sin nada antes	Nothing to repeat
+# Common tools: document properties
+Propiedades…	Properties…
+ por {}	 by {}
+1 diapositiva	1 slide
+1 hoja	1 sheet
+1 página	1 page
+Creado: {}	Created: {}
+Estadísticas: {}	Statistics: {}
+Los cambios se guardan con el documento.	Changes are saved with the document.
+Modificado: {}	Modified: {}
+Palabras clave	Keywords
+Propiedades cambiadas: se guardan con el documento	Properties changed: they are saved with the document
+Propiedades del documento	Document properties
+Tamaño: {} KB	Size: {} KB
+las propiedades del documento no se han podido guardar	the document properties could not be saved
+no hay documento	there is no document
+{} celdas con datos en esta	{} cells with data in this one
+{} diapositivas	{} slides
+{} hojas	{} sheets
+{} páginas	{} pages
+Categoría	Category
