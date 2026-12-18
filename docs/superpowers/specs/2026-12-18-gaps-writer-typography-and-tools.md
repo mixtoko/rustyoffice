@@ -37,6 +37,9 @@ or exported to PDF with the same layout.
   DrawingML `a:lum`, ODF `draw:color-mode="watermark"`).
 
 ## Missing, by priority
+Items 1 and 2 are done in `2026-12-18-gaps-writer-index-tables-frames.md` (except the per-paragraph
+character counts).
+
 1. **Alphabetical index**: `XE` entries and the `INDEX` field (DOCX), `text:alphabetical-index`
    and `text:alphabetical-index-mark` (ODT); Insert > Index entry and Insert > Alphabetical index
    with page numbers. Today `XE` is ignored and an existing index shows its saved text.

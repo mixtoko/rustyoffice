@@ -2163,3 +2163,49 @@ sinónimos	Synonyme
 {}: {} ({})	{}: {} ({})
 Cancelar la descarga	Herunterladen abbrechen
 Descarga cancelada	Herunterladen abgebrochen
+# Writer: alphabetical index, hyphenation options, tables and frames
+Entrada de índice…	Verzeichniseintrag…
+Índice alfabético…	Stichwortverzeichnis…
+Entrada de índice	Verzeichniseintrag
+Escribe el texto de la entrada	Geben Sie den Text des Eintrags ein
+Separadores alfabéticos	Alphabetische Trenner
+Subentrada (opcional)	Untereintrag (optional)
+Índice alfabético	Stichwortverzeichnis
+Guiones seguidos como máximo (0: sin límite)	Höchstens aufeinanderfolgende Trennstriche (0: unbegrenzt)
+La zona va de 0 a 5 cm	Die Zone liegt zwischen 0 und 5 cm
+Los guiones seguidos van de 0 a 99	Aufeinanderfolgende Trennstriche: 0 bis 99
+No separar palabras en MAYÚSCULAS	Wörter in GROSSBUCHSTABEN nicht trennen
+Opciones de separación silábica	Silbentrennungsoptionen
+Zona de separación (cm)	Silbentrennzone (cm)
+Opciones de separación silábica…	Silbentrennungsoptionen…
+Actualizar fórmulas	Formeln aktualisieren
+Ancho (cm; vacío: automático)	Breite (cm; leer: automatisch)
+Autoformato de tabla	AutoFormat für Tabellen
+Autoformato de tabla…	AutoFormat für Tabellen…
+Dividir tabla	Tabelle teilen
+El ancho va de 0,5 a 100 cm	Die Breite liegt zwischen 0,5 und 100 cm
+Formato del número	Zahlenformat
+Fórmula…	Formel…
+La sangría va de -20 a 50 cm	Der Einzug liegt zwischen -20 und 50 cm
+No hay fórmulas en las tablas	Die Tabellen enthalten keine Formeln
+Permitir que las filas se partan entre páginas	Zeilenumbruch über Seiten erlauben
+Pon el cursor en una celda de una tabla	Setzen Sie den Cursor in eine Tabellenzelle
+Propiedades de la tabla	Tabelleneigenschaften
+Propiedades de la tabla…	Tabelleneigenschaften…
+Repetir la primera fila en cada página	Erste Zeile auf jeder Seite wiederholen
+Sangría desde la izquierda (cm)	Einzug von links (cm)
+Unir con la tabla siguiente	Mit der nächsten Tabelle verbinden
+Sencilla	Einfach
+A ambos lados	Auf beiden Seiten
+Distancia horizontal (cm)	Horizontaler Abstand (cm)
+Distancia vertical (cm)	Vertikaler Abstand (cm)
+El objeto va en línea con el texto: elige antes otro ajuste	Das Objekt steht in der Textzeile: Wählen Sie zuerst einen anderen Umlauf
+El texto va	Der Text fließt
+En el lado más ancho	Auf der breiteren Seite
+Horizontal: desde	Horizontal: ab
+La distancia va de -70 a 140 cm	Der Abstand liegt zwischen -70 und 140 cm
+Margen	Rand
+Solo antes (a la izquierda)	Nur davor (links)
+Solo después (a la derecha)	Nur danach (rechts)
+Vertical: desde	Vertikal: ab
+Posición…	Position…
