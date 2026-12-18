@@ -5,6 +5,7 @@
 mod connectors;
 mod dom;
 pub mod extras;
+pub mod svg_import;
 mod escribir_odp;
 mod escribir_pptx;
 mod geometria;

@@ -437,7 +437,7 @@ impl<P: Pantalla> Marco<P> {
             Some(Orden2::Imagen(id)) => {
                 let em = self.emisor.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::idioma::tr("Insertar imagen")).add_filter(crate::idioma::tr("Imágenes"), &["png", "jpg", "jpeg", "gif", "bmp"]).pick_file() {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::idioma::tr("Insertar imagen")).add_filter(crate::idioma::tr("Imágenes"), &["png", "jpg", "jpeg", "gif", "bmp", "svg"]).pick_file() {
                         em(Evento::Imagen(id, r))
                     }
                 });

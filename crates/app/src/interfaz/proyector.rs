@@ -1050,7 +1050,7 @@ impl App {
     pub(super) fn imagen_laminas(&mut self, id: u64, ruta: PathBuf) {
         let Some(i) = self.pestanas.iter().position(|p| p.id == id) else { return };
         self.elegir(i);
-        if self.imagen_de_fondo(&ruta) {
+        if self.imagen_de_fondo(&ruta) || self.import_svg(&ruta) {
             return;
         }
         let leida = (|| {

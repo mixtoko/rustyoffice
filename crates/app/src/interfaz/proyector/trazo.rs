@@ -909,6 +909,8 @@ mod draw_cmds;
 pub(in crate::interfaz) use draw_cmds::connector_distance;
 #[cfg(test)]
 pub(in crate::interfaz) use draw_cmds::DrawCmd;
+#[path = "draw_svg.rs"]
+mod draw_svg;
 #[path = "draw_snap.rs"]
 mod draw_snap;
 #[path = "draw_shapes.rs"]

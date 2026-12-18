@@ -303,3 +303,30 @@ fn moving_snaps_to_other_shapes_with_guides() {
     assert!((c[0] - 102.).abs() < 0.5, "{c:?}");
     let _ = r1;
 }
+
+#[test]
+fn svg_files_come_in_as_editable_shapes() {
+    let mut b = drawing();
+    let r = std::env::temp_dir().join(format!("rustyoffice-draw-{}.svg", std::process::id()));
+    std::fs::write(&r, br##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"><rect width="1000" height="1000" fill="#336699"/><circle cx="3500" cy="500" r="500" fill="none" stroke="red"/><text>t</text></svg>"##).unwrap();
+    let id = b.app.pestanas[0].id;
+    let Some(Orden2::Imagen(t)) = b.app.hacer(Accion::Imagen) else { panic!("asks for a file") };
+    assert_eq!(t, id);
+    b.app.evento(Evento::Imagen(id, r.clone()));
+    std::fs::remove_file(&r).unwrap();
+    b.pintar();
+    let sel = vd(&mut b).sel.clone();
+    assert_eq!(sel.len(), 2, "both shapes, chosen");
+    let s = slide(&mut b);
+    assert_eq!(s.matches("<a:custGeom>").count(), 2, "{s}");
+    assert!(s.contains("336699") && s.contains("FF0000"));
+    // Shrunk to fit the page, and centred.
+    let (sw, sh) = vd(&mut b).medidas();
+    let cajas: Vec<[f32; 4]> = sel.iter().map(|i| vd(&mut b).forma(*i).unwrap().caja).collect();
+    let (x0, x1) = (cajas.iter().map(|c| c[0]).fold(f32::MAX, f32::min), cajas.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max));
+    assert!((x1 - x0 - sw * 0.9).abs() < 1. && ((x0 + x1) / 2. - sw / 2.).abs() < 1., "{cajas:?} {sw}x{sh}");
+    assert!(b.app.pestanas[0].nota.as_deref().is_some_and(|n| n.contains('1')), "one element skipped: {:?}", b.app.pestanas[0].nota);
+    // One undo step.
+    b.app.hacer(Accion::Deshacer);
+    assert!(!slide(&mut b).contains("custGeom"));
+}
