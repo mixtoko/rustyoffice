@@ -107,7 +107,13 @@ impl App {
         self.nothing_over() && self.focus.is_none() && self.sheet_name.is_none() && !self.is_editing() && self.common_field().is_none()
     }
     /// Pastes what is on the clipboard: the formats the place understands best, else the text.
+    /// Whatever another program put there, a bug reading it never ends the program.
     pub fn paste_from(&mut self, c: &mut dyn Source) {
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.paste_from_unguarded(c))).is_err() {
+            self.notify(crate::lang::tr("No se ha podido hacer"));
+        }
+    }
+    fn paste_from_unguarded(&mut self, c: &mut dyn Source) {
         let text = c.text();
         if self.pastes_on_document() {
             let done = match self.view() {
@@ -159,7 +165,7 @@ impl App {
         if !c.has(clip::HTML) {
             return text.is_none() && self.paste_picture_from(None, c);
         }
-        let Some(t) = c.html().and_then(|h| ::spreadsheet::clip_table::read_html(&h)) else { return false };
+        let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) else { return false };
         let values = std::mem::take(&mut self.values_only);
         if !self.can_edit() {
             return true;
@@ -394,6 +400,44 @@ mod tests {
         b.paint();
         let Some(View::Word(v)) = b.app.view() else { panic!() };
         assert!(v.pages[0].objects.is_empty());
+    }
+
+    /// A clipboard whose reader breaks, as a parser bug would.
+    struct Broken;
+    impl Source for Broken {
+        fn text(&mut self) -> Option<String> {
+            Some("a\tb".into())
+        }
+        fn has(&mut self, _: &str) -> bool {
+            true
+        }
+        fn read(&mut self, _: &str) -> Option<Vec<u8>> {
+            panic!("a parser bug")
+        }
+    }
+
+    #[test]
+    fn hostile_pastes_never_end_the_program() {
+        let mut b = sheet();
+        // The 79 bytes that used to panic in the table reader.
+        let html = "<style>/* <table> */ .x{}</style><table><tr><td class=x>a</td></tr></table>";
+        b.app.paste_from(&mut Memory(Some(Offer::new("a".into(), Some(Arc::new(Ready(clip::HTML, Arc::new(html.as_bytes().to_vec()))))))));
+        assert_eq!(cell(&mut b, 0, 0), "a");
+        // Whatever breaks while reading, the paste is given up and the window lives on.
+        for mut v in [sheet(), deck_bench(), {
+            let mut w = Bench::new();
+            w.app.make(Action::NewDocument);
+            w
+        }] {
+            v.app.paste_from(&mut Broken);
+            v.paint();
+        }
+    }
+    fn deck_bench() -> Bench {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        b
     }
 
     #[test]
