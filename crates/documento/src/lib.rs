@@ -1,6 +1,7 @@
 //! Modelo de un documento de Word con todas las propiedades ya resueltas. Medidas en puntos.
 mod estilos;
 mod formulas;
+pub mod combinar;
 pub mod idioma;
 mod lector;
 pub mod edicion;

@@ -318,6 +318,11 @@ fn captura(a: &[String]) -> Result<(), String> {
             while let Ok(ev) = rx.try_recv() {
                 a.evento(ev);
             }
+            // Waits for background work (e.g. reading mail merge data) between steps.
+            while a.leyendo() {
+                let Ok(x) = rx.recv() else { break };
+                a.evento(x);
+            }
             a.pintar(&mut px, w, h, e)
         });
         esperar(&mut app, &mut px)?;
