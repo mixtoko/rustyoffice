@@ -12,7 +12,9 @@ pub(super) struct EditaCelda {
     /// Se entró escribiendo: las flechas acaban la edición.
     directa: bool,
     /// Referencia que se está señalando: su sitio en el texto, y la celda de partida y la actual.
-    punta: Option<((usize, usize), (u32, u32), (u32, u32))>,
+    pub punta: Option<((usize, usize), (u32, u32), (u32, u32))>,
+    /// Lista de funciones y sintaxis mientras se escribe una fórmula.
+    pub ayuda: super::formulas::Ayuda,
 }
 
 pub(super) const FORMATOS: [(&str, &str); 10] = [
@@ -113,7 +115,7 @@ impl App {
         v.ir_a_celda(pos.0, pos.1);
         let p = &mut self.pestanas[self.actual];
         p.nota = None;
-        p.celda = Some(EditaCelda { campo: Campo::nuevo(texto.unwrap_or(&previo)), hoja, pos, directa: texto.is_some(), punta: None });
+        p.celda = Some(EditaCelda { campo: Campo::nuevo(texto.unwrap_or(&previo)), hoja, pos, directa: texto.is_some(), punta: None, ayuda: Default::default() });
         self.interno = None;
         self.marcar();
         true
@@ -185,25 +187,11 @@ impl App {
         c.punta = Some(((x, x + t.len()), a, b));
         self.marcar();
     }
-    /// Funciones que empiezan por lo que se está escribiendo.
-    pub(super) fn sugeridas(&self) -> Vec<String> {
-        let Some(c) = self.pestanas.get(self.actual).and_then(|p| p.celda.as_ref()) else { return vec![] };
-        let t = &c.campo.texto;
-        if !t.starts_with('=') || c.campo.cur != c.campo.ancla || c.punta.is_some() || t[..c.campo.cur].matches('"').count() % 2 == 1 {
-            return vec![];
-        }
-        let p = palabra(&t[..c.campo.cur]);
-        if p.chars().count() < 2 || t[c.campo.cur..].starts_with(|c: char| c.is_alphanumeric() || c == '(') { vec![] } else { ::hoja::funciones::que_empiezan(p) }
-    }
-    pub(super) fn completar(&mut self, f: &str) {
-        let Some(c) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut()) else { return };
-        let n = palabra(&c.campo.texto[..c.campo.cur]).len();
-        c.campo.ancla = c.campo.cur - n;
-        c.campo.insertar(&format!("{f}("));
-    }
     pub(super) fn tecla_celda(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+        if self.tecla_ayuda(k, m) {
+            return None;
+        }
         let señala = self.señalando();
-        let sugeridas = self.sugeridas();
         let p = self.pestanas.get_mut(self.actual)?;
         let c = p.celda.as_mut()?;
         let flecha = match k {
@@ -219,12 +207,9 @@ impl App {
             Tecla::Intro => {
                 self.confirmar_celda(if m.mayus { -1 } else { 1 }, 0);
             }
-            Tecla::Tab => match sugeridas.first() {
-                Some(s) => self.completar(s),
-                None => {
-                    self.confirmar_celda(0, if m.mayus { -1 } else { 1 });
-                }
-            },
+            Tecla::Tab => {
+                self.confirmar_celda(0, if m.mayus { -1 } else { 1 });
+            }
             Tecla::F2 => c.directa = !c.directa,
             Tecla::F4 => {
                 if c.campo.texto.starts_with('=') {
@@ -677,7 +662,7 @@ impl App {
         let b = v.caja(h.combinada(f, col).unwrap_or(Rango::una(f, col)));
         let z = v.cuerpo();
         if b[0] >= z[0] + z[2] || b[1] >= z[1] + z[3] || b[0] + b[2] <= z[0] || b[1] + b[3] <= z[1] {
-            return;
+            return self.pintar_ayuda_formula(o, t, None);
         }
         let fu = v.libro.estilos.fuente(v.libro.estilos.estilo(h.estilo(f, col))).clone();
         let (tam, campo) = ((fu.tam * 96. / 72. * v.zoom()).clamp(6., 200.), c.campo.clone());
@@ -694,26 +679,7 @@ impl App {
         o.push(Orden::FinRecorte);
         self.escritos.push((Cual::Celda, e));
         self.zonas.push(([b[0], b[1], w, h], Accion::Campo(Cual::Celda)));
-        let v = self.sugeridas();
-        if v.is_empty() {
-            return;
-        }
-        let w = v.iter().map(|s| self.ancho(s, TAM, false)).fold(0f32, f32::max) + 70.;
-        let alto = v.len() as f32 * 22. + 4.;
-        let y = if b[1] + h + alto + 4. < z[1] + z[3] { b[1] + h + 3. } else { (b[1] - alto - 3.).max(z[1]) };
-        o.push(Orden::Rect { x: b[0], y, w, h: alto, color: t.barra });
-        o.extend(dibujo::marco(b[0], y, w, alto, 1., t.linea));
-        for (i, s) in v.iter().enumerate() {
-            let c = [b[0] + 1., y + 2. + i as f32 * 22., w - 2., 22.];
-            if i == 0 || dentro(c, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
-            }
-            self.rotulo(o, s, c[0] + 8., c[1] + 11., TAM, t.texto, false);
-            if i == 0 {
-                self.rotulo(o, "Tab", c[0] + w - 34., c[1] + 11., 12., t.tenue, false);
-            }
-            self.zonas.push((c, Accion::Completar(i as u8)));
-        }
+        self.pintar_ayuda_formula(o, t, Some([b[0], b[1], w, h]));
     }
     pub(super) fn aspecto(&mut self) -> Option<barra::Aspecto> {
         if let Some(Vista::Word(v)) = self.vista() {
@@ -891,7 +857,7 @@ pub(super) fn otro_tam(t: f32, d: i32) -> f32 {
     if d > 0 { TAMANOS.iter().copied().find(|x| *x > t + 0.01).unwrap_or(t + 8.) } else { TAMANOS.iter().rev().copied().find(|x| *x < t - 0.01).unwrap_or(t) }
 }
 /// Nombre que se está escribiendo justo al final del texto.
-fn palabra(t: &str) -> &str {
+pub(super) fn palabra(t: &str) -> &str {
     let i = t.char_indices().rev().take_while(|(_, c)| c.is_alphabetic() || *c == '.').last().map_or(t.len(), |x| x.0);
     // Detrás de una cifra o un `$` es una referencia.
     if t[..i].ends_with(|c: char| c.is_ascii_digit() || c == '$' || c == '!') { "" } else { &t[i..] }

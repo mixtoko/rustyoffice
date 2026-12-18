@@ -365,3 +365,29 @@ fn grafico_se_crea_se_mueve_y_se_quita() {
     b.app.hacer(Accion::Deshacer);
     assert!(caja(&mut b).is_some());
 }
+#[test]
+fn ayuda_al_escribir_formulas() {
+    let mut b = Banco::con_datos();
+    b.ir("C1");
+    let texto = |b: &Banco| b.app.pestanas[0].celda.as_ref().map(|c| c.campo.texto.clone()).unwrap_or_default();
+    // Las flechas eligen en la lista e Intro completa.
+    b.escribir("=bus");
+    assert_eq!(b.app.sugeridas()[..2], ["BUSCARV", "BUSCARX"]);
+    b.tecla(Tecla::Aba, false);
+    b.tecla(Tecla::Intro, false);
+    assert_eq!(texto(&b), "=BUSCARX(");
+    assert!(b.app.sugeridas().is_empty());
+    // Esc cierra la lista sin dejar la celda, y vuelve al seguir escribiendo.
+    b.escribir("10;a1:a3;a1:a3;0)+su");
+    b.tecla(Tecla::Esc, false);
+    assert!(b.app.editando() && b.app.sugeridas().is_empty());
+    b.escribir("m");
+    assert_eq!(b.app.sugeridas()[0], "SUMA");
+    b.tecla(Tecla::Tab, false);
+    b.escribir("a1;");
+    assert_eq!(texto(&b), "=BUSCARX(10;a1:a3;a1:a3;0)+SUMA(a1;");
+    b.pintar();
+    b.escribir("a2)");
+    b.tecla(Tecla::Intro, false);
+    assert_eq!(b.valor("C1"), "40");
+}
