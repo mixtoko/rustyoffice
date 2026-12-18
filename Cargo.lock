@@ -69,6 +69,7 @@ dependencies = [
  "maquetacion",
  "odf",
  "ooxml",
+ "ortografia",
  "pdf",
  "presentacion",
  "rfd",
@@ -1266,6 +1267,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "ortografia"
+version = "0.1.0"
+dependencies = [
+ "spellbook",
+]
+
+[[package]]
 name = "pdf"
 version = "0.1.0"
 dependencies = [
@@ -1726,6 +1734,16 @@ dependencies = [
  "web-sys",
  "windows-sys 0.61.2",
  "x11rb",
+]
+
+[[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash",
+ "hashbrown",
 ]
 
 [[package]]
