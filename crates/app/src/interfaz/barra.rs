@@ -280,6 +280,8 @@ impl App {
 
     pub(super) fn abrir_menu(&mut self, x: f32, y: f32, v: Vec<Opcion>) {
         self.menu = Some(Menu { x, y, que: Lista::Opciones(v), cual: None });
+        // Lo que se despliega desde él sale en su mismo sitio.
+        self.pos_menu = (x, y);
     }
     /// Abre el menú de un botón, justo debajo.
     pub(super) fn desplegar(&mut self, a: Accion) {
