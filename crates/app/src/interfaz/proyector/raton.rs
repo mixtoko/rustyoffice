@@ -1,10 +1,10 @@
-//! Ratón y teclado en la vista de edición de presentaciones.
+//! Mouse and keyboard in the presentation editing view.
 use super::pintar::{girar, sitio_cursor};
 use super::*;
 
 /// The rotation handle, after the eight sizing ones.
 const ASA_GIRO: u8 = 8;
-/// Paso de las flechas, en puntos: 0,1 pulgadas, o uno con Ctrl o Alt.
+/// Arrow key step, in points: 0.1 inch, or one point with Ctrl or Alt.
 const PASO: f32 = 7.2;
 
 impl VistaLaminas {
@@ -12,7 +12,7 @@ impl VistaLaminas {
         let s = self.sitio;
         ((x - s.ox) / s.k, (y - s.oy) / s.k)
     }
-    /// Miniatura bajo el ratón.
+    /// Thumbnail under the mouse.
     pub(in crate::interfaz) fn mini_en(&self, x: f32, y: f32) -> Option<usize> {
         let s = self.sitio;
         if !dentro(s.panel, x, y) || s.paso <= 0. {
@@ -22,18 +22,18 @@ impl VistaLaminas {
         let i = (q / s.paso).floor();
         (i >= 0. && (i as usize) < self.num() && q - i * s.paso <= s.mini.1 + 4.).then_some(i as usize)
     }
-    /// Hueco entre miniaturas más cercano, para soltar una.
+    /// Nearest gap between thumbnails, to drop one.
     fn hueco_en(&self, y: f32) -> usize {
         let s = self.sitio;
         let q = y - s.panel[1] - 10. + self.desp + s.paso / 2.;
         ((q / s.paso).floor().max(0.) as usize).min(self.num())
     }
-    /// Forma de más arriba bajo un punto de la diapositiva.
+    /// Topmost shape under a point of the slide.
     pub(in crate::interfaz) fn forma_en(&self, sx: f32, sy: f32) -> Option<u32> {
         let tol = 4. / self.sitio.k.max(0.01);
         self.formas().iter().rev().find(|f| encima(f, sx, sy, tol)).map(|f| f.id)
     }
-    /// Tirador bajo el ratón, de lo elegido.
+    /// Handle of the selection under the mouse.
     pub(in crate::interfaz) fn asa_en(&self, x: f32, y: f32) -> Option<(u32, u8)> {
         if self.sel.len() != 1 || self.texto.is_some() {
             return None;
@@ -74,7 +74,7 @@ impl VistaLaminas {
             None => Cursor::Flecha,
         }
     }
-    /// Posición del texto bajo un punto de la diapositiva.
+    /// Text position under a point of the slide.
     pub(in crate::interfaz) fn pos_en(&self, id: u32, sx: f32, sy: f32) -> PosT {
         let Some(f) = self.forma(id) else { return PosT::default() };
         // In a table, the cell being written in, or the one under the point.
@@ -94,7 +94,7 @@ impl VistaLaminas {
         }
         PosT { p: m.par, i: fila.iter().map(|h| h.fin).max().unwrap_or(0) }
     }
-    /// Empieza a escribir en una forma.
+    /// Starts typing in a shape.
     pub(in crate::interfaz) fn escribir_en(&mut self, id: u32, pos: Option<PosT>, fin: PosT) {
         let Some(tv) = self.forma(id).and_then(|f| f.texto.clone().or_else(|| f.celdas.first().map(|c| c.texto.clone()))) else { return };
         let p = pos.unwrap_or(fin);
@@ -102,7 +102,7 @@ impl VistaLaminas {
         self.texto = Some(EnTexto { forma: id, cuerpo: tv.cuerpo, cur: p, ancla: p, pendiente: vec![], x: None });
     }
 }
-/// Si un punto cae en la forma, contando su giro.
+/// Whether a point falls inside the shape, taking its rotation into account.
 fn encima(f: &FormaVista, sx: f32, sy: f32, tol: f32) -> bool {
     if f.linea {
         // Near the segment, not anywhere in its box.
@@ -117,7 +117,7 @@ fn encima(f: &FormaVista, sx: f32, sy: f32, tol: f32) -> bool {
     let t = if f.linea { tol * 1.5 } else { tol };
     x >= a - t && x <= a + w + t && y >= b - t && y <= b + h + t
 }
-/// Nueva caja al arrastrar un tirador. Con Mayús, las esquinas conservan la proporción.
+/// New box when dragging a handle. With Shift, the corners keep the aspect ratio.
 fn redimensionar(c: [f32; 4], asa: u8, d: (f32, f32), mayus: bool) -> [f32; 4] {
     let [mut x0, mut y0, w, h] = c;
     let (mut x1, mut y1) = (x0 + w, y0 + h);
@@ -152,7 +152,7 @@ fn redimensionar(c: [f32; 4], asa: u8, d: (f32, f32), mayus: bool) -> [f32; 4] {
     let (a, b) = (x0.min(x1), y0.min(y1));
     [a, b, (x1 - x0).abs().max(1.), (y1 - y0).abs().max(if h <= 0. { 0. } else { 1. })]
 }
-/// Letra vecina en un texto, o el principio o final de la palabra.
+/// Neighbouring letter in a text, or the start or end of the word.
 fn vecino(t: &str, i: usize, d: i32, palabra: bool) -> usize {
     let letra = |c: char| c.is_alphanumeric() || c == '_';
     let i = i.min(t.len());
@@ -229,7 +229,7 @@ impl App {
         let (v, f) = self.vista_laminas()?;
         v.asegurar(f);
         let (sx, sy) = v.a_diapo(x, y);
-        // Escribiendo: se pone el cursor o se elige texto.
+        // While typing: the cursor is placed or text is selected.
         if let Some(t) = v.texto.clone() {
             // Another cell of the same table.
             if let Some(c) = v.celda_en(t.forma, sx, sy).filter(|c| c.texto.cuerpo != t.cuerpo && v.forma(t.forma).is_some_and(|f| encima(f, sx, sy, 2.))).map(|c| c.texto.cuerpo) {
@@ -340,7 +340,7 @@ impl App {
         let c = match v.gesto.clone() {
             Gesto::Mover { desde, mayus, escribir, .. } => {
                 let d = if quieto { (0., 0.) } else { (sx - desde.0, sy - desde.1) };
-                // Con Mayús, solo en horizontal o en vertical.
+                // With Shift, only horizontally or vertically.
                 let d = if mayus { if d.0.abs() > d.1.abs() { (d.0, 0.) } else { (0., d.1) } } else { d };
                 let d = v.ajustar_delta(v.sel.first().and_then(|id| v.forma(*id)).map(|f| f.caja), d);
                 v.gesto = Gesto::Mover { desde, d, mayus, escribir };
@@ -400,7 +400,7 @@ impl App {
         let g = std::mem::take(&mut v.gesto);
         match g {
             Gesto::Mover { d: (0., 0.), escribir: Some(id), desde, .. } => {
-                // Segundo clic en una forma elegida: el cursor va donde se pulsó.
+                // Second click on a selected shape: the cursor goes where it was clicked.
                 let pos = v.pos_en(id, desde.0, desde.1);
                 v.escribir_en(id, Some(pos), pos);
             }
@@ -446,7 +446,7 @@ impl App {
         if dentro(v.sitio.panel, x, y) {
             v.desp = (v.desp + dy as f32).max(0.);
         } else if dentro(v.sitio.lienzo, x, y) && dy.abs() > 0. {
-            // La rueda pasa de diapositiva, como en el lienzo de Impress.
+            // The wheel moves between slides, as on the Impress canvas.
             let i = v.actual as i64 + dy.signum() as i64;
             if i >= 0 {
                 if let Err(e) = v.ir(i as usize) {
@@ -455,7 +455,7 @@ impl App {
             }
         }
     }
-    /// Diseño para una diapositiva nueva detrás de la actual: tras la portada, el de contenido.
+    /// Layout for a new slide after the current one: after the title slide, the content one.
     fn diseno_siguiente(&mut self) -> u8 {
         let Some((v, _)) = self.vista_laminas() else { return 0 };
         let i = v.actual;
@@ -550,7 +550,7 @@ impl App {
                     let Some(tv) = v.forma(id).and_then(|f| f.texto.clone().or_else(|| f.celdas.first().map(|c| c.texto.clone()))) else { return true };
                     let fin = v.editor.as_mut().map(|e| e.fin_texto(i, tv.cuerpo)).unwrap_or_default();
                     v.escribir_en(id, None, fin);
-                    // Intro elige todo el texto, como en PowerPoint.
+                    // Enter selects all the text, as in PowerPoint.
                     if k == Tecla::Intro {
                         if let Some(t) = &mut v.texto {
                             t.ancla = PosT::default();
@@ -607,7 +607,7 @@ impl App {
         }
         true
     }
-    /// Copia lo elegido para duplicarlo con Ctrl+D.
+    /// Copies the selection to duplicate it with Ctrl+D.
     fn copiar_laminas_d(&mut self) -> Option<Orden2> {
         self.orden_laminas(Accion::Copiar)
     }
@@ -666,7 +666,7 @@ impl App {
                     let ty = if k == Tecla::Arr { y - h * 0.5 } else { y + h * 1.5 };
                     let dentro = tv.hitos.iter().any(|q| ty >= q.y && ty <= q.y + q.h);
                     let p = if dentro {
-                        // En puntos de la forma sin girar.
+                        // In points of the unrotated shape.
                         let f = v.forma(t.forma).cloned();
                         let q = match &f {
                             Some(f) if f.giro != 0. => girar((xd, ty), f, f.giro),

@@ -52,10 +52,10 @@ pub(super) struct MenuPase {
     ir: bool,
 }
 
-/// Presentación en marcha.
+/// Running slide show.
 pub(super) struct Pase {
     pestana: u64,
-    /// Las que se enseñan, sin las ocultas.
+    /// The ones that are shown, without the hidden ones.
     pub(super) orden: Vec<usize>,
     pub(super) i: usize,
     /// Click steps already shown on the current slide.
@@ -155,12 +155,12 @@ impl App {
     pub(super) fn es_presentacion(&self) -> bool {
         matches!(self.vista(), Some(Vista::Laminas(_)))
     }
-    /// En las presentaciones las notas van siempre debajo, en su panel.
+    /// In presentations the notes always go below, in their own panel.
     pub(super) fn notas_actuales(&self) -> Option<&str> {
         None
     }
     pub(super) fn pintar_notas(&mut self, _o: &mut [Orden], _t: &Tema) {}
-    /// Hay una transición a medias en esta ventana: hay que seguir pintando.
+    /// There is a transition halfway in this window: painting has to go on.
     pub(super) fn animando(&self) -> bool {
         self.pase.as_ref().is_some_and(|p| p.paso.is_some() && !p.con_consola())
     }
@@ -168,7 +168,7 @@ impl App {
     pub(super) fn animando_aparte(&self) -> bool {
         self.pase.as_ref().is_some_and(|p| p.paso.is_some() && p.aparte)
     }
-    /// Empieza por la primera o por la que se ve.
+    /// Starts from the first one or from the one in view.
     pub(super) fn presentar(&mut self, desde_aqui: bool) -> Option<Orden2> {
         // Animations need the slide trees; without them the show still runs.
         if self.es_presentacion() {
@@ -281,12 +281,12 @@ impl App {
         }
         let p = self.pase.as_ref()?;
         let n = i as i64 + d as i64;
-        // Tras la última hay una pantalla en negro, y después se sale.
+        // After the last one there is a black screen, and then the show exits.
         if n > p.orden.len() as i64 {
             return self.acabar_pase();
         }
         let a = n.max(0) as usize;
-        // Solo al avanzar, como en PowerPoint.
+        // Only when moving forward, as in PowerPoint.
         let t = match p.orden.get(a).copied() {
             Some(k) if d > 0 && i < p.orden.len() => self.vista_pase().map(|v| v.transicion(k)),
             _ => None,
@@ -431,7 +431,7 @@ impl App {
         if dy == 0. {
             return;
         }
-        // Con la rueda no se sale.
+        // The wheel does not exit.
         let fin = self.pase.as_ref().is_some_and(|p| p.al_final());
         if dy < 0. || !fin {
             self.mover_pase(dy.signum() as i32);
@@ -468,7 +468,7 @@ impl App {
         let Vista::Laminas(v) = &mut self.pestanas.iter_mut().find(|x| x.id == id)?.vista else { return None };
         v.pagina(k, f)
     }
-    /// Una diapositiva del pase dibujada a pantalla completa.
+    /// A slide of the show drawn full screen.
     fn mapa_pase(&mut self, k: usize, clic: usize, w: usize, h: usize) -> Option<Mapa> {
         let g = self.pagina_pase(k, clic)?;
         Some(Mapa::de(&g, w, h, 0, &mut self.pintor))
@@ -518,7 +518,7 @@ impl App {
         p.tam = (w as f32 / e, h as f32 / e);
         let (actual, clic) = (p.orden.get(p.i).copied(), p.clic);
         let paso = p.paso.as_ref().map(|x| (x.de, x.a, x.mapas.is_none(), !x.formas.is_empty()));
-        // Las dos imágenes se preparan una vez y luego solo se mezclan.
+        // Both images are prepared once and then only blended.
         if let Some((de, a, nuevo, formas)) = paso {
             if nuevo {
                 let (m0, m1) = if formas {
@@ -558,7 +558,7 @@ impl App {
                 let clave = (k, clic, ver, w, h);
                 let hecho = self.pase.as_ref().and_then(|p| p.cuadro.as_ref()).is_some_and(|c| c.0 == clave);
                 if !hecho {
-                    // El archivo ha cambiado y ahora es más corto.
+                    // The file has changed and is now shorter.
                     let Some(m) = self.mapa_pase(k, clic, w, h) else { return false };
                     if let Some(p) = self.pase.as_mut() {
                         p.cuadro = Some((clave, m));
@@ -794,10 +794,10 @@ impl App {
     }
 }
 
-/// Un fotograma de la transición, con `k` de 0 a 1.
+/// One frame of the transition, with `k` from 0 to 1.
 pub(super) fn fotograma(l: &mut Lienzo, m0: &Mapa, m1: &Mapa, t: &Transicion, k: f32) {
     let (w, h) = (m0.w as f32, m0.h as f32);
-    // Lo que entra se mueve hacia `dir`: viene del lado contrario.
+    // What comes in moves towards `dir`: it comes from the opposite side.
     let (ux, uy) = match t.dir {
         Dir::Izq => (-1., 0.),
         Dir::Der => (1., 0.),
@@ -823,7 +823,7 @@ pub(super) fn fotograma(l: &mut Lienzo, m0: &Mapa, m1: &Mapa, t: &Transicion, k:
         }
         Tipo::Barrido => {
             l.volcar(0, 0, m0.w, m0.h, &m0.px);
-            // Se descubre desde el lado del que viene.
+            // It is uncovered from the side it comes from.
             let (x, y, cw, ch) = match t.dir {
                 Dir::Izq => (w * (1. - k), 0., w * k, h),
                 Dir::Der => (0., 0., w * k, h),

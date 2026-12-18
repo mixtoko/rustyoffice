@@ -1,4 +1,4 @@
-//! Pruebas de lo que Folio añade a la interfaz.
+//! Tests for what RustyWriter adds to the interface.
 use super::folio::Mas;
 use super::pruebas::Banco;
 use super::*;
@@ -43,7 +43,7 @@ fn registrar_cambios_con_atajo_y_aceptar_todos() {
     escribir(&mut b, " nuevo");
     tecla(&mut b, Tecla::Borrar, false, false);
     assert!(ed(&b).doc.hay_cambios);
-    // El recuento no cuenta lo borrado.
+    // The count does not include deleted text.
     let Some(Vista::Word(v)) = b.app.pestanas.get_mut(0).map(|p| &mut p.vista) else { panic!() };
     assert_eq!(v.recuento().as_deref(), Some("3 palabras, 15 caracteres"));
     b.app.hacer(Accion::Folio(Mas::DecidirTodos(false)));
@@ -68,7 +68,7 @@ fn comentar_responder_y_borrar_con_el_dialogo() {
     assert!(b.app.folio.dialogo.is_none());
     assert_eq!(ed(&b).doc.comentarios.len(), 1);
     assert_eq!(ed(&b).doc.comentarios[0].texto, "Revisar\nesto");
-    // Se ve en el margen, y pulsarlo abre su menú.
+    // It shows in the margin, and clicking it opens its menu.
     let Some(Vista::Word(v)) = b.app.vista() else { panic!() };
     assert_eq!(v.globos().len(), 1);
     let z = b.app.zonas.iter().find(|z| z.1 == Accion::Folio(Mas::Globo(0))).map(|z| z.0).expect("comentario en el margen");
@@ -95,7 +95,7 @@ fn enlace_parrafo_y_caracteres() {
     let s = ed(&b).inicio();
     let s = documento::edicion::Sitio { i: 8, ..s };
     assert_eq!(ed(&b).enlace_en(s).as_deref(), Some("https://ejemplo.org"));
-    // Párrafo: sangría y alineación.
+    // Paragraph: indentation and alignment.
     b.app.hacer(Accion::Folio(Mas::Parrafo));
     if let Some(c) = b.app.campo_folio(0) {
         c.todo();
@@ -108,7 +108,7 @@ fn enlace_parrafo_y_caracteres() {
     assert!((p.prop.izq - 42.52).abs() < 0.1, "{}", p.prop.izq);
     assert_eq!(p.prop.alin, documento::Alin::Centro);
     assert!(p.prop.con_siguiente);
-    // Caracteres especiales: buscar por nombre y pulsar.
+    // Special characters: search by name and click.
     tecla(&mut b, Tecla::Fin, true, false);
     b.app.hacer(Accion::Folio(Mas::Especiales));
     escribir(&mut b, "euro");
@@ -134,7 +134,7 @@ fn notas_indice_y_marcadores() {
     tecla(&mut b, Tecla::Inicio, true, false);
     b.app.hacer(Accion::Folio(Mas::Indice));
     assert!(ed(&b).hay_indice());
-    // Insertar el índice se deshace de una vez.
+    // Inserting the table of contents is undone in one step.
     b.app.hacer(Accion::Deshacer);
     assert!(!ed(&b).hay_indice());
     tecla(&mut b, Tecla::Fin, true, false);
@@ -164,7 +164,7 @@ fn buscar_palabras_completas_y_pegar_html() {
     let mut t = vec![];
     documento::parrafos(&ed(&b).doc.secciones[0].bloques, &mut |p| t.push(p.texto()));
     assert_eq!(t, ["casa casas Casauno dos", "tres"]);
-    // Al copiar de un documento también sale HTML.
+    // Copying from a document also produces HTML.
     tecla(&mut b, Tecla::Inicio, true, false);
     tecla(&mut b, Tecla::Fin, false, true);
     b.app.hacer(Accion::Copiar);

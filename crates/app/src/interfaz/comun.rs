@@ -1,22 +1,22 @@
-//! Lo común a Folio, Ábaco y Proyector: preferencias, recuperación automática y plantillas.
+//! What RustyWriter, RustyCalc and RustyImpress share: preferences, automatic recovery and templates.
 //!
-//! Sus diálogos son modales y viven aquí; en el resto de la interfaz solo hay enganches de una línea.
+//! Their dialogs are modal and live here; the rest of the interface only has one-line hooks.
 use super::*;
 use crate::plantillas::{self, Tipo};
 
-/// Órdenes de los diálogos comunes.
+/// Commands of the common dialogs.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Op {
-    /// Pulsar dentro del diálogo, fuera de sus botones: nada.
+    /// Clicking inside the dialog, outside its buttons: nothing.
     Fondo,
     Cerrar,
-    // Preferencias.
+    // Preferences.
     Preferencias,
     PrefAceptar,
     PrefAuto,
     PrefRevisar,
     PrefAutocorreccion,
-    /// Claro, oscuro o el del sistema.
+    /// Light, dark or the system one.
     PrefTema(u8),
     PrefContraste,
     PrefPulgadas(bool),
@@ -31,7 +31,7 @@ pub(crate) enum Op {
     /// Locale of RustyCalc: 0 the default, then `Regional::TODAS`.
     MenuRegional,
     Regional(u8),
-    // Plantillas.
+    // Templates.
     Plantillas,
     Grupo(u8),
     Integrada(u8),
@@ -39,7 +39,7 @@ pub(crate) enum Op {
     CarpetaPlantillas,
     GuardarPlantilla,
     PlantillaAceptar,
-    // Recuperación.
+    // Recovery.
     Recuperar(u16),
     GuardarEn(u16),
     Descartar(u16),
@@ -100,7 +100,7 @@ impl App {
             _ => None,
         }
     }
-    /// Teclas con un diálogo común abierto: se las queda todas.
+    /// Keys while a common dialog is open: it takes them all.
     pub(super) fn tecla_comun(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
         let d = self.comun.dialogo.as_ref()?;
         let aceptar = match d {
@@ -132,7 +132,7 @@ impl App {
         };
         Some(r)
     }
-    /// La rueda del ratón sobre un diálogo común.
+    /// Mouse wheel over a common dialog.
     pub(super) fn rueda_comun(&mut self, dy: f64) -> bool {
         match &mut self.comun.dialogo {
             Some(Dialogo::Plantillas(g)) => {
@@ -148,7 +148,7 @@ impl App {
         if self.comun.dialogo.is_none() {
             return;
         }
-        // Modal: lo de debajo no se puede pulsar.
+        // Modal: what lies underneath cannot be clicked.
         o.push(Orden::Velo { x: 0., y: 0., w: aw, h: ah, color: 0, alfa: 0.3 });
         self.zonas.push(([0., 0., aw, ah], Accion::Comun(Op::Fondo)));
         match &self.comun.dialogo {
@@ -159,7 +159,7 @@ impl App {
             None => {}
         }
     }
-    /// Una orden desde `--guion` (`o:plantillas`, `o:preferencias`, `o:guardar-plantilla`).
+    /// A command from `--guion` (`o:plantillas`, `o:preferencias`, `o:guardar-plantilla`).
     pub fn orden_comun(&mut self, s: &str) -> Option<Orden2> {
         let o = match s.trim() {
             "plantillas" => Op::Plantillas,
@@ -170,9 +170,9 @@ impl App {
         self.hacer_comun(o)
     }
 
-    // ---------- Piezas de los diálogos ----------
+    // ---------- Dialog parts ----------
 
-    /// Marco del diálogo; devuelve su esquina.
+    /// Dialog frame; returns its corner.
     pub(super) fn marco_dialogo(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, w: f32, h: f32, titulo: &str, t: &Tema) -> (f32, f32) {
         let (w, h) = (w.min(aw - 8.).max(10.), h.min(ah - 8.).max(10.));
         let (x, y) = (((aw - w) / 2.).max(4.), ((ah - h) / 2.).max(4.));
@@ -184,7 +184,7 @@ impl App {
         o.push(Orden::Texto { x: x + 20., y: y + 30., tam: 17., color: t.texto, forma, giro: 0. });
         (x, y)
     }
-    /// Botón con borde; el principal, relleno. Devuelve su ancho.
+    /// Button with a border; the main one is filled. Returns its width.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn boton_dialogo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, principal: bool, a: Accion, t: &Tema) -> f32 {
         let w = self.ancho(s, TAM, false) + 28.;
@@ -196,7 +196,7 @@ impl App {
         self.zonas.push((c, a));
         w
     }
-    /// Botón que despliega una lista: «valor ▾».
+    /// Button that drops down a list: «valor ▾».
     #[allow(clippy::too_many_arguments)]
     pub(super) fn desplegable(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, a: Accion, t: &Tema) {
         let c = [x, y, w, 26.];
@@ -207,7 +207,7 @@ impl App {
         self.rotulo(o, "▾", x + w - 18., y + 13., TAM, t.tenue, false);
         self.zonas.push((c, a));
     }
-    /// Opción redonda con su texto. Devuelve el ancho que ocupa.
+    /// Radio option with its text. Returns the width it takes.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn redonda(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, si: bool, a: Accion, t: &Tema) -> f32 {
         let w = self.ancho(s, TAM, false) + 30.;
@@ -222,7 +222,7 @@ impl App {
         self.zonas.push(([x, y, w, 26.], a));
         w
     }
-    /// Campo de texto de una línea de un diálogo.
+    /// Single-line text field of a dialog.
     pub(super) fn pintar_campo_comun(&mut self, o: &mut Vec<Orden>, c: &Campo, caja: Caja, t: &Tema) {
         o.push(Orden::Rect { x: caja[0], y: caja[1], w: caja[2], h: caja[3], color: t.campo });
         o.extend(dibujo::marco(caja[0], caja[1], caja[2], caja[3], 1., t.acento));
@@ -232,16 +232,16 @@ impl App {
         self.zonas.push((caja, Accion::Campo(Cual::Comun)));
     }
 
-    // ---------- Documentos nuevos a partir de bytes ----------
+    // ---------- New documents from bytes ----------
 
-    /// Pestaña nueva con el documento que hay en `b` (un docx, un xlsx o un csv). Devuelve su número.
+    /// New tab with the document held in `b` (a docx, an xlsx or a csv). Returns its number.
     pub(super) fn pestana_de_bytes(&mut self, titulo: String, ext: &str, b: Vec<u8>) -> Result<u64, String> {
         let ext = ext.to_ascii_lowercase();
         // A drawing's recovery copy: its PPTX, tagged `odg`.
         let dibujo = ext == "odg";
         let tipo = if ext == "csv" { Some(Tipo::Abaco) } else if dibujo { Some(Tipo::Proyector) } else { Tipo::de_ext(&ext) };
         let fuentes = &mut self.fuentes;
-        // Un archivo raro no debe tumbar la aplicación.
+        // An odd file must not bring the application down.
         let r = catch_unwind(AssertUnwindSafe(|| -> Result<(Vista, Option<::hoja::edicion::Editor>), String> {
             match tipo {
                 Some(Tipo::Folio) => {
@@ -284,12 +284,12 @@ impl App {
         }
         Ok(id)
     }
-    /// Título libre para un documento nuevo: «Factura 1», «Factura 2»…
+    /// Free title for a new document: «Factura 1», «Factura 2»…
     pub(super) fn titulo_libre(&self, base: &str) -> String {
         let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo.starts_with(&format!("{base} {n}")))).unwrap_or(1);
         format!("{base} {n}")
     }
-    /// Abre una plantilla (o un documento que sirve de base) como documento nuevo sin título.
+    /// Opens a template (or a document used as a base) as a new untitled document.
     pub(super) fn desde_plantilla(&mut self, ruta: &Path) {
         let base = ruta.file_stem().map_or("Sin título".into(), |s| s.to_string_lossy().into_owned());
         let titulo = self.titulo_libre(&base);

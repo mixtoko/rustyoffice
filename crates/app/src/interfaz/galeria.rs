@@ -494,7 +494,7 @@ mod pruebas {
         assert_eq!(p.titulo, "Factura 1");
         assert!(p.ruta.as_os_str().is_empty(), "sin título: guardar pregunta dónde");
         assert!(matches!(p.vista, Vista::Hoja(_)) && p.editor.is_some() && !p.cambiado());
-        // Folio, from the tab.
+        // RustyWriter, from the tab.
         b.app.abrir_plantillas(None);
         b.pintar();
         b.accion(Accion::Comun(Op::Grupo(0)));

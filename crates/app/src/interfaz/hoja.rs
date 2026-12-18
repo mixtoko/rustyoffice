@@ -1,19 +1,19 @@
-//! Edición de hojas de cálculo: teclado, ratón y órdenes.
+//! Spreadsheet editing: keyboard, mouse and commands.
 use super::*;
 use ::hoja::edicion::{Editor, Eje2};
 use ::hoja::estilos::{AlinH, AlinV};
 use ::hoja::{letras, Estilizar, Rango, Tipo, MAX_COLS, MAX_FILAS};
 
-/// Celda que se está escribiendo.
+/// Cell being typed.
 pub(super) struct EditaCelda {
     pub campo: Campo,
     pub hoja: usize,
     pub pos: (u32, u32),
-    /// Se entró escribiendo: las flechas acaban la edición.
+    /// Editing started by typing: the arrows end the edit.
     directa: bool,
-    /// Referencia que se está señalando: su sitio en el texto, y la celda de partida y la actual.
+    /// Reference being pointed at: its place in the text, and the starting and current cells.
     pub punta: Option<((usize, usize), (u32, u32), (u32, u32))>,
-    /// Lista de funciones y sintaxis mientras se escribe una fórmula.
+    /// List of functions and syntax while typing a formula.
     pub ayuda: super::formulas::Ayuda,
 }
 
@@ -69,7 +69,7 @@ impl App {
             _ => None,
         }
     }
-    /// Ejecuta un cambio en el libro y pone al día lo que se ve.
+    /// Runs a change on the workbook and refreshes what is shown.
     pub(super) fn editar<T>(&mut self, f: impl FnOnce(&mut Editor, &mut VistaHoja) -> Result<T, String>) -> Option<T> {
         if !self.poder_editar() {
             return None;
@@ -91,7 +91,7 @@ impl App {
                 None
             }
         };
-        // Lo cortado deja de valer si algo cambia.
+        // The cut stops being valid if anything changes.
         if self.interno.as_ref().is_some_and(|c| c.1.cortar) {
             self.interno = None;
         }
@@ -102,7 +102,7 @@ impl App {
         }
         r
     }
-    /// Rayas alrededor de lo copiado y de la referencia que se señala.
+    /// Lines around what was copied and around the reference being pointed at.
     pub(super) fn marcar(&mut self) {
         let acento = self.tema().acento;
         let Some(p) = self.pestanas.get_mut(self.actual) else { return };
@@ -120,14 +120,14 @@ impl App {
     pub(super) fn activa(&mut self) -> Option<(usize, Rango, (u32, u32))> {
         let v = self.vista_hoja()?;
         let (r, a) = v.seleccion()?;
-        // La celda de una combinada es su esquina.
+        // The cell of a merged one is its corner.
         let a = v.hoja()?.combinada(a.0, a.1).map_or(a, |m| (m.f0, m.c0));
         Some((v.idx, r, a))
     }
 
-    // ---------- Escribir en una celda ----------
+    // ---------- Typing into a cell ----------
 
-    /// Empieza a escribir. Sin texto, se edita lo que hay.
+    /// Starts typing. With no text, what is there is edited.
     pub(super) fn empezar_celda(&mut self, texto: Option<&str>) -> bool {
         if !self.poder_editar() {
             return false;
@@ -164,7 +164,7 @@ impl App {
         }
         self.marcar();
     }
-    /// Acaba la edición y mueve el cursor. Devuelve `false` si lo escrito no vale y hay que corregirlo.
+    /// Ends the edit and moves the cursor. Returns `false` if what was typed is not valid and must be fixed.
     pub(super) fn confirmar_celda(&mut self, df: i64, dc: i64) -> bool {
         let Some(c) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.take()) else { return true };
         let (f, col) = c.pos;
@@ -176,7 +176,7 @@ impl App {
             v.ir_a_celda(f, col);
             let igual = v.hoja().is_some_and(|h| v.libro.para_editar(&h, f, col) == texto);
             if !igual && (self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() || !self.validar_escrito(c.hoja, f, col)) {
-                // Sigue abierta para corregirla.
+                // Stays open so it can be fixed.
                 if let Some(p) = self.pestanas.get_mut(self.actual) {
                     p.celda = Some(EditaCelda { punta: None, directa: false, ..c });
                 }
@@ -192,13 +192,13 @@ impl App {
         }
         true
     }
-    /// En una fórmula, ¿toca escribir una referencia donde está el cursor?
+    /// In a formula, is a reference due where the cursor is?
     pub(super) fn señalando(&self) -> bool {
         let Some(c) = self.pestanas.get(self.actual).and_then(|p| p.celda.as_ref()) else { return false };
         c.campo.texto.starts_with('=')
             && (c.punta.is_some() || c.campo.texto[..c.campo.rango().0].trim_end().ends_with(['=', '+', '-', '*', '/', '^', '&', '(', ';', ':', '<', '>', ',']))
     }
-    /// Escribe en la fórmula la celda o el rango señalado.
+    /// Writes the pointed-at cell or range into the formula.
     fn señalar(&mut self, a: (u32, u32), b: (u32, u32)) {
         let Some(p) = self.pestanas.get_mut(self.actual) else { return };
         let (Vista::Hoja(v), Some(c)) = (&mut p.vista, &mut p.celda) else { return };
@@ -287,7 +287,7 @@ impl App {
         }
         None
     }
-    /// Pulsación en las celdas mientras se escribe. Devuelve si era para la fórmula.
+    /// A click on the cells while typing. Returns whether it was for the formula.
     pub(super) fn pulsar_editando(&mut self, x: f32, y: f32) -> bool {
         if !self.señalando() {
             return false;
@@ -303,9 +303,9 @@ impl App {
         }
     }
 
-    // ---------- Ratón ----------
+    // ---------- Mouse ----------
 
-    /// Bordes de cabecera y tirador de relleno. Devuelve el arrastre que empieza.
+    /// Header borders and fill handle. Returns the drag that starts.
     pub(super) fn agarrar(&mut self, x: f32, y: f32, veces: u32) -> Option<Arrastre> {
         let v = self.vista_hoja()?;
         if let Some((filas, i)) = v.borde_en(x, y) {
@@ -337,7 +337,7 @@ impl App {
             v.elegido = Some(i);
         }
     }
-    /// Doble clic en un borde: el tamaño justo para el contenido.
+    /// Double click on a border: just the size the content needs.
     fn ajustar_tamano(&mut self, filas: bool, i: u32) {
         let Some((hoja, r, _)) = self.activa() else { return };
         if filas {
@@ -347,7 +347,7 @@ impl App {
             });
             return;
         }
-        // Con varias columnas elegidas, todas.
+        // With several columns selected, all of them.
         let (a, b) = if r.f1 - r.f0 == MAX_FILAS - 1 && (r.c0..=r.c1).contains(&i) { (r.c0, r.c1.min(r.c0 + 200)) } else { (i, i) };
         let mut f = std::mem::take(&mut self.fuentes);
         let w: Vec<f32> = self.vista_hoja().map(|v| (a..=b).map(|c| v.ancho_justo(c, &mut f)).collect()).unwrap_or_default();
@@ -357,7 +357,7 @@ impl App {
     fn rellenar_abajo(&mut self, r: Rango) {
         let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
         let lleno = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo != Tipo::Vacia);
-        // Hasta donde lleguen los datos de la columna de al lado.
+        // As far as the data in the neighbouring column goes.
         let lado = [r.c0.checked_sub(1), Some(r.c1 + 1)].into_iter().flatten().find(|c| lleno(r.f1 + 1, *c));
         let Some(c) = lado else { return };
         let mut f = r.f1;
@@ -374,7 +374,7 @@ impl App {
             }
         }
     }
-    /// Rango al que llega el relleno según dónde está el ratón.
+    /// Range the fill reaches depending on where the mouse is.
     pub(super) fn destino_relleno(&mut self, de: Rango, x: f32, y: f32) -> Option<Rango> {
         let v = self.vista_hoja()?;
         let c = v.cuerpo();
@@ -392,7 +392,7 @@ impl App {
             Rango { c0: de.c0.min(c), c1: de.c1.max(c), ..de }
         })
     }
-    /// Suelta el borde de una cabecera: cambia el ancho o el alto.
+    /// Releases the border of a header: changes the width or the height.
     pub(super) fn soltar_borde(&mut self, filas: bool, i: u32, x: f32, y: f32) {
         let Some((hoja, r, _)) = self.activa() else { return };
         let Some(v) = self.vista_hoja() else { return };
@@ -412,7 +412,7 @@ impl App {
         });
     }
 
-    // ---------- Órdenes ----------
+    // ---------- Commands ----------
 
     pub(super) fn copiar_hoja(&mut self, cortar: bool) -> Option<Orden2> {
         let (hoja, r, _) = self.activa()?;
@@ -421,7 +421,7 @@ impl App {
         let c = Editor::copiar(&v.libro, hoja, r, s.clone(), cortar);
         self.interno = Some((self.pestanas[self.actual].id, c, hoja));
         self.marcar();
-        // Una celda vacía también se puede copiar, para pegar su formato.
+        // An empty cell can be copied too, to paste its format.
         Some(Orden2::Copiar(if s.is_empty() { " ".into() } else { s }))
     }
     pub(super) fn pegar_hoja(&mut self, s: &str, valores: bool) {
@@ -429,7 +429,7 @@ impl App {
         let limpio = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
         let id = self.pestanas[self.actual].id;
         let propio = self.interno.take().filter(|c| c.0 == id && limpio(&c.1.texto) == limpio(s));
-        // Ctrl+Mayús+V con algo copiado aquí: el pegado especial.
+        // Ctrl+Shift+V with something copied here: paste special.
         if let Some(c) = propio.as_ref().filter(|_| valores).map(|c| c.1.clone()) {
             self.interno = propio;
             return self.abrir_pegado(c);
@@ -470,7 +470,7 @@ impl App {
         let Some((hoja, r, _)) = self.activa() else { return };
         self.editar(|e, v| e.estilo(&mut v.libro, hoja, r, que));
     }
-    /// Órdenes de la barra de formato y del menú contextual.
+    /// Commands from the format bar and the context menu.
     pub(super) fn orden_hoja(&mut self, a: Accion) -> Option<Orden2> {
         if !self.confirmar_celda(0, 0) {
             return None;
@@ -552,11 +552,11 @@ impl App {
                 });
             }
             Accion::Ordenar(desc) => {
-                // Con una sola celda, el bloque de datos que la rodea.
+                // With a single cell, the block of data around it.
                 let uno = (r.f0, r.c0) == (r.f1, r.c1);
                 let t = bloque(&h, f, c);
                 let z = if uno { t } else { r };
-                // Ordenar solo algunas columnas descasa las filas de una tabla.
+                // Sorting only some columns would break apart the rows of a table.
                 let dentro = r.f0 <= t.f1 && r.f1 >= t.f0;
                 if !uno && dentro && (r.c0 > t.c0 || r.c1 < t.c1) {
                     self.pregunta = Some(archivo::Pregunta {
@@ -570,7 +570,7 @@ impl App {
                 self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
             }
             Accion::Grafico(tipo) => {
-                // Con una sola celda, todos los datos de alrededor.
+                // With a single cell, all the data around it.
                 let z = if (r.f0, r.c0) == (r.f1, r.c1) { bloque_entero(&h, f, c) } else { r };
                 let i = self.editar(|e, v| e.insertar_grafico(&mut v.libro, hoja, z, tipo as usize))?;
                 let v = self.vista_hoja()?;
@@ -618,7 +618,7 @@ impl App {
         }
         None
     }
-    /// Teclas propias de una hoja. Devuelve si era una de ellas.
+    /// Keys specific to a sheet. Returns whether it was one of them.
     pub(super) fn tecla_hoja(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
         let Some((hoja, r, (_, c))) = self.activa() else { return false };
         if let Some(i) = self.vista_hoja().and_then(|v| v.elegido) {
@@ -657,12 +657,12 @@ impl App {
             Tecla::Borrar => {
                 self.empezar_celda(Some(""));
             }
-            // Ctrl+Mayús++ y Ctrl+- son del zoom; Alt+= suma.
+            // Ctrl+Shift++ and Ctrl+- belong to zoom; Alt+= sums.
             Tecla::Letra('=' | '0') if m.alt => {
                 self.orden_hoja(Accion::Suma);
             }
             Tecla::Letra('d' | 'j') if m.ctrl => {
-                // Copia hacia abajo la primera fila de lo elegido.
+                // Copies the first row of the selection downwards.
                 if r.f1 > r.f0 {
                     self.rellenar(Rango { f1: r.f0, ..r }, r);
                 } else if r.f0 > 0 {
@@ -673,7 +673,7 @@ impl App {
                 }
             }
             Tecla::Letra(';' | ',') if m.ctrl => {
-                // La fecha de hoy.
+                // Today's date.
                 let d = ::hoja::evaluar::hoy(false) as i64;
                 let hoy = ooxml::formato::formatear(d as f64, ooxml::regional::actual().fecha_corta, false).texto;
                 let f = r.f0;
@@ -699,7 +699,7 @@ impl App {
         }
         self.marcar();
     }
-    /// La celda que se escribe, encima de la hoja, y las funciones que podrían completarse.
+    /// The cell being typed, on top of the sheet, and the functions that could be completed.
     pub(super) fn sobre_hoja(&mut self, o: &mut Vec<Orden>, t: &Tema) {
         let Some(p) = self.pestanas.get(self.actual) else { return };
         let (Vista::Hoja(v), Some(c)) = (&p.vista, &p.celda) else { return };
@@ -802,7 +802,7 @@ impl App {
         }
         let Some((f, c)) = vh.donde(x, y) else { return };
         let Some((r, _)) = vh.seleccion() else { return };
-        // Fuera de lo elegido, se elige lo pulsado.
+        // Outside the selection, what was clicked is selected.
         if !r.contiene(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_FILAS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
             vh.pulsar(x, y, false);
         }
@@ -836,7 +836,7 @@ impl App {
         ]);
         self.abrir_menu(x, y, v);
     }
-    /// Cambia el texto encontrado por otro.
+    /// Replaces the found text with another.
     pub(super) fn reemplazar(&mut self, todo: bool) {
         let (Some(de), Some(a)) = (self.busca.as_ref().map(|b| b.texto.clone()), self.reemplazo.as_ref().map(|r| r.texto.clone())) else { return };
         if de.is_empty() || self.buscando.is_some() {
@@ -872,7 +872,7 @@ impl App {
             self.anotar(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
         }
         if !todo {
-            // Lo cambiado sale de la lista: el siguiente ocupa su sitio.
+            // The replaced one leaves the list: the next takes its place.
             self.siguiente(if n > 0 { 0 } else { 1 });
         }
     }
@@ -884,7 +884,7 @@ impl App {
         let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
         let num = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo == Tipo::Num);
         if (r.f0, r.c0) != (r.f1, r.c1) && r.f1 < MAX_FILAS - 1 && r.c1 < MAX_COLS - 1 {
-            // Un total debajo de cada columna elegida.
+            // A total below each selected column.
             let suma = suma_local();
             let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("={suma}({})", Rango { c0: c, c1: c, ..r }.a1()))).collect();
             self.editar(|e, v2| e.escribir(&mut v2.libro, hoja, v));
@@ -913,10 +913,10 @@ pub(super) const FUENTES: [&str; 12] = ["Calibri", "Cambria", "Arial", "Times Ne
 pub(super) fn otro_tam(t: f32, d: i32) -> f32 {
     if d > 0 { TAMANOS.iter().copied().find(|x| *x > t + 0.01).unwrap_or(t + 8.) } else { TAMANOS.iter().rev().copied().find(|x| *x < t - 0.01).unwrap_or(t) }
 }
-/// Nombre que se está escribiendo justo al final del texto.
+/// Name being typed right at the end of the text.
 pub(super) fn palabra(t: &str) -> &str {
     let i = t.char_indices().rev().take_while(|(_, c)| c.is_alphabetic() || *c == '.').last().map_or(t.len(), |x| x.0);
-    // Detrás de una cifra o un `$` es una referencia.
+    // After a digit or a `$` it is a reference.
     if t[..i].ends_with(|c: char| c.is_ascii_digit() || c == '$' || c == '!') { "" } else { &t[i..] }
 }
 fn extremos(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
@@ -927,7 +927,7 @@ fn extremos(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
         _ => None,
     }
 }
-/// F4: la referencia junto al cursor pasa por `A1`, `$A$1`, `A$1` y `$A1`.
+/// F4: the reference next to the cursor cycles through `A1`, `$A$1`, `A$1` and `$A1`.
 fn fijar(t: &str, cur: usize) -> Option<(String, usize, usize)> {
     let es = |c: char| c.is_ascii_alphanumeric() || c == '$';
     let a = t[..cur].char_indices().rev().take_while(|x| es(x.1)).last().map_or(cur, |x| x.0);
@@ -944,11 +944,11 @@ fn fijar(t: &str, cur: usize) -> Option<(String, usize, usize)> {
     let n = format!("{x}{}{y}{}", letras(c), f + 1);
     Some((format!("{}{n}{}", &t[..a], &t[b..]), a, a + n.len()))
 }
-/// Bloque de celdas con datos alrededor de una, sin su cabecera si la parece tener.
+/// Block of cells with data around one, without its header if it seems to have one.
 pub(super) fn bloque_entero(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
     let mut r = Rango::una(f, c);
     let hay = |r: Rango| h.en_rango(r).any(|x| x.1.tipo != Tipo::Vacia);
-    // Las filas de una vez: mirar una columna cuesta tanto como filas haya.
+    // The rows in one go: looking at a column costs as much as there are rows.
     loop {
         let a = r;
         while r.f0 > 0 && hay(Rango { f0: r.f0 - 1, f1: r.f0 - 1, ..r }) {
@@ -969,7 +969,7 @@ pub(super) fn bloque_entero(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
     }
     r
 }
-/// Lo mismo sin la fila de títulos.
+/// The same without the title row.
 fn bloque(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
     let r = bloque_entero(h, f, c);
     let tipo = |f: u32, c: u32| h.celda(f, c).map_or(Tipo::Vacia, |x| x.tipo);
@@ -977,11 +977,11 @@ fn bloque(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
     let cabecera = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| texto(tipo(r.f0, c))) && (r.c0..=r.c1).any(|c| !texto(tipo(r.f0 + 1, c)));
     Rango { f0: r.f0 + cabecera as u32, ..r }
 }
-/// Cambia sin distinguir mayúsculas, como busca el cuadro.
+/// Replaces case-insensitively, the way the box searches.
 #[cfg(test)]
 pub(super) fn cambiar(t: &str, de: &str, a: &str) -> String {
     let aguja: Vec<char> = de.chars().flat_map(char::to_lowercase).collect();
-    // Cada carácter en minúscula con el trozo del que sale.
+    // Each character in lower case with the piece it comes from.
     let v: Vec<(char, usize, usize)> = t.char_indices().flat_map(|(i, c)| c.to_lowercase().map(move |m| (m, i, i + c.len_utf8()))).collect();
     let (mut o, mut i, mut fin) = (String::new(), 0, 0);
     while i < v.len() {
