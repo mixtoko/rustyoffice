@@ -170,7 +170,7 @@ impl ReadState<'_> {
                 Ev::Open if l.name() == b"row" => {
                     let n = match l.attr_num::<u32>("r") {
                         Some(r) if r >= 1 => r - 1,
-                        _ => f.map_or(0, |f| f + 1),
+                        _ => f.map_or(0, |f| f.saturating_add(1)),
                     };
                     if f.is_some_and(|a| n <= a) {
                         *in_order = false;
@@ -997,6 +997,13 @@ mod tests {
         let h = &l.sheets[0];
         assert!(h.rows.windows(2).all(|w| w[0].num < w[1].num));
         assert_eq!((h.num_cells(), l.visible(h, 2, 0)), (5, "20".into()));
+    }
+    /// Found by the fuzzer: rows without number after the last possible one overflowed.
+    #[test]
+    fn rows_after_the_last_number() {
+        let l = workbook("<sheetData><row r='1'><c><v>1</v></c></row><row r='4294967295'><c><v>2</v></c></row><row><c><v>3</v></c></row><row><c><v>4</v></c></row></sheetData>", &[], "");
+        let h = &l.sheets[0];
+        assert_eq!((h.num_cells(), l.visible(h, 0, 0)), (1, "1".into()));
     }
     #[test]
     fn truncated_and_unordered() {
