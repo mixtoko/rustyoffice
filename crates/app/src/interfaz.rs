@@ -6,6 +6,7 @@ mod galeria;
 mod preferencias;
 mod recuperar;
 mod filtro;
+mod formulas;
 mod zona;
 mod hoja;
 mod laminas;
@@ -1689,6 +1690,9 @@ impl App {
         if let Some(Accion::Campo(c)) = a {
             if c == Cual::Formula && !self.editando() && !self.empezar_celda(None) {
                 return None;
+            }
+            if matches!(c, Cual::Celda | Cual::Formula) {
+                self.escribir_en_barra(c == Cual::Formula);
             }
             if matches!(c, Cual::Busca | Cual::Reemplazo) {
                 self.confirmar_celda(0, 0);
