@@ -4,7 +4,7 @@ fn trozos(s: &str) -> Vec<&str> {
     palabras(s).into_iter().map(|(a, b)| &s[a..b]).collect()
 }
 
-/// Carpeta temporal propia de cada prueba.
+/// A temporary folder of its own for each test.
 fn carpeta(n: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("oficina-orto-{n}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -15,13 +15,13 @@ fn carpeta(n: &str) -> PathBuf {
 #[test]
 fn corta_palabras_como_libreoffice() {
     assert_eq!(trozos("Hola, mundo: ¿qué tal?"), ["Hola", "mundo", "qué", "tal"]);
-    // Siglas, cifras y letras sueltas no se miran.
+    // Acronyms, digits and single letters are not checked.
     assert_eq!(trozos("La ONU y la OTAN en 2024: A4, mp3, 3er, x"), ["La", "la", "en"]);
-    // Direcciones y correos, enteros fuera.
+    // Addresses and e-mails are left out whole.
     assert_eq!(trozos("ve a https://ejemplo.com/xyzzy o www.qwe.es, o a pepe@qwe.com ya"), ["ve", "ya"]);
-    // Apóstrofos y guiones dentro de la palabra; comillas y guiones sueltos fuera.
+    // Apostrophes and hyphens inside the word; quotes and stray hyphens outside.
     assert_eq!(trozos("l'home d’aquí 'hola' físico-químico - fin-"), ["l'home", "d’aquí", "hola", "físico-químico", "fin"]);
-    // Los rangos son de bytes y respetan los acentos.
+    // Ranges are in bytes and respect accented letters.
     let s = "ñandú\u{a0}camión";
     assert_eq!(palabras(s), [(0, 7), (9, 16)]);
     assert_eq!(trozos("ca\u{ad}mión"), ["ca\u{ad}mión"]);
@@ -43,14 +43,14 @@ const AFF: &str = "SET ISO8859-1\nTRY esianrtolcdugmphbyfvkwz\nREP 1\nREP k c\nS
 #[test]
 fn diccionarios_del_sistema_y_latin1() {
     let d = carpeta("sistema");
-    // Un diccionario «xx_XX» en Latin-1, como los antiguos de myspell.
+    // An "xx_XX" dictionary in Latin-1, like the old myspell ones.
     let dic: Vec<u8> = "4\ncanción/S\ncasa\nNASA/K\nmalo/F\n".chars().map(|c| c as u32 as u8).collect();
     std::fs::write(d.join("xx_XX.aff"), AFF.chars().map(|c| c as u32 as u8).collect::<Vec<u8>>()).unwrap();
     std::fs::write(d.join("xx_XX.dic"), dic).unwrap();
     std::fs::write(d.join("hyph_xx_XX.dic"), "x").unwrap();
     std::env::set_var("OFICINA_DICCIONARIOS", &d);
     assert_eq!(disponibles(), ["xx_XX"]);
-    // Otra variante de la misma lengua sirve; otra lengua no.
+    // Another variant of the same language works; another language does not.
     assert!(buscar("xx-YY").is_some());
     assert!(buscar("zz").is_none());
     let x = Diccionario::cargar("xx-XX").unwrap();
@@ -110,12 +110,12 @@ fn diccionario_personal() {
     p.anadir("xyzzy").unwrap();
     assert!(p.anadir("").is_err() && p.anadir("a\nb").is_err());
     assert_eq!(std::fs::read_to_string(&r).unwrap(), "Folio\nxyzzy\n");
-    // Lo que añadió otro mientras tanto se conserva.
+    // What someone else added in the meantime is kept.
     std::fs::write(&r, "Folio\nxyzzy\notra\n").unwrap();
     p.anadir("Ábaco").unwrap();
     let q = Personal::cargar(Some(r.clone()));
     assert!(q.contiene("Folio") && q.contiene("otra") && q.contiene("Ábaco") && q.len() == 4);
-    // Sin temporales olvidados.
+    // No leftover temporary files.
     assert_eq!(std::fs::read_dir(r.parent().unwrap()).unwrap().count(), 1);
     let _ = std::fs::remove_dir_all(&d);
 }

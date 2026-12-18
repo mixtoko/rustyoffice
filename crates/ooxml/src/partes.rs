@@ -1,4 +1,4 @@
-//! Añadir y cambiar partes de un paquete.
+//! Adding and changing parts of a package.
 use crate::arbol::{Arbol, Hijo};
 use crate::{Error, Paquete};
 use std::collections::BTreeSet;
@@ -13,7 +13,7 @@ pub fn rels_de(parte: &str) -> String {
     let (d, n) = parte.rsplit_once('/').unwrap_or(("", parte));
     if d.is_empty() { format!("_rels/{n}.rels") } else { format!("{d}/_rels/{n}.rels") }
 }
-/// Nueva parte, con su tipo y su relación. Devuelve el identificador de la relación.
+/// New part, with its content type and its relationship. Returns the relationship id.
 pub fn anadir_parte(q: &mut Paquete, desde: &str, parte: &str, b: Vec<u8>, tipo: &str, contenido: &str) -> Result<String, Error> {
     q.poner(parte, b);
     editar(q, "[Content_Types].xml", |a| {

@@ -1,4 +1,4 @@
-//! Dibujo de gráficos a partir de sus datos guardados.
+//! Drawing charts from their stored data.
 use crate::{Cara, Color, Fuentes, Orden, Patron};
 use ooxml::formato::Formato;
 use ooxml::grafico::{Apilado, Grafico, Grupo, Pos, Serie, Tipo};
@@ -14,7 +14,7 @@ struct D<'a> {
     f: &'a mut Fuentes,
     c: Arc<Cara>,
     n: Arc<Cara>,
-    /// Tamaño de letra normal.
+    /// Normal text size.
     t: f32,
 }
 #[derive(Clone, Copy)]
@@ -30,7 +30,7 @@ impl D<'_> {
         let c = self.c.clone();
         self.f.ancho(&c, s) * t
     }
-    /// `ancla`: 0 izquierda, 0.5 centro, 1 derecha.
+    /// `ancla`: 0 left, 0.5 centre, 1 right.
     fn texto(&mut self, s: &str, x: f32, y: f32, t: f32, ancla: f32, color: Color, negrita: bool) {
         let c = if negrita { self.n.clone() } else { self.c.clone() };
         let forma = self.f.formar(&c, s);
@@ -74,13 +74,13 @@ fn ciclo(g: &Grafico, i: usize) -> Color {
     }
 }
 
-/// Límites y paso redondos para un eje.
+/// Round bounds and step for an axis.
 pub fn escala(min: f64, max: f64, fijo: (Option<f64>, Option<f64>), marcas: f64) -> (f64, f64, f64) {
     let (mut a, mut b) = (min, max);
     if !(a.is_finite() && b.is_finite()) || a > b {
         (a, b) = (0., 1.);
     }
-    // El eje empieza en cero salvo que los datos estén muy concentrados.
+    // The axis starts at zero unless the data is very concentrated.
     if a > 0. && (b - a) > b * 0.16667 {
         a = 0.;
     }
@@ -109,7 +109,7 @@ fn num_cats(g: &Grupo) -> usize {
     g.series.iter().map(|s| s.valores.len().max(s.categorias.len())).max().unwrap_or(0)
 }
 
-/// Valores inicial y final de cada punto, ya apilados.
+/// Start and end values of each point, already stacked.
 fn apilar(g: &Grupo, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
     let tot: Vec<f64> = (0..n)
         .map(|i| g.series.iter().filter_map(|s| s.valores.get(i).copied().flatten()).map(f64::abs).sum())
@@ -263,7 +263,7 @@ fn leyenda(d: &mut D, a: &mut Area, p: Pos, e: &[(String, Color)]) {
     }
 }
 
-/// Ángulos (en vueltas) de cada porción; suman 1.
+/// Angles (in turns) of each slice; they add up to 1.
 pub fn porciones(s: &Serie) -> Vec<f64> {
     let v: Vec<f64> = s.valores.iter().map(|v| v.unwrap_or(0.).abs()).collect();
     let tot: f64 = v.iter().sum();
@@ -443,7 +443,7 @@ fn ejes(d: &mut D, g: &Grafico, mut a: Area) {
         .sum::<usize>()
         .max(1);
     let (mut idx, mut barra) = (0, 0);
-    // Las líneas se pintan encima de barras y áreas.
+    // Lines are painted on top of bars and areas.
     let mut orden: Vec<usize> = (0..g.grupos.len()).collect();
     let base: Vec<usize> = g
         .grupos

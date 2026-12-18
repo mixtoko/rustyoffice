@@ -1,4 +1,4 @@
-//! Base común: paquete ZIP de OOXML, relaciones, XML, tema, formatos de número y gráficos.
+//! Common base: OOXML ZIP package, relationships, XML, theme, number formats and charts.
 pub mod clave;
 pub mod arbol;
 pub mod partes;
@@ -59,7 +59,7 @@ const MARCA_GRANDE: &str = "oficina: parte demasiado grande";
 struct Limitado<'a, R> {
     r: R,
     queda: u64,
-    /// Lo que queda para todo el archivo.
+    /// What is left for the whole file.
     total: &'a mut u64,
 }
 impl<R: Read> Read for Limitado<'_, R> {
@@ -76,9 +76,9 @@ impl<R: Read> Read for Limitado<'_, R> {
 
 #[derive(Debug, Clone)]
 pub struct Relacion {
-    /// Último tramo del tipo: `image`, `worksheet`, `hyperlink`...
+    /// Last segment of the type: `image`, `worksheet`, `hyperlink`...
     pub tipo: String,
-    /// Ruta dentro del paquete, o la dirección si es externa.
+    /// Path inside the package, or the address if it is external.
     pub destino: String,
     pub externa: bool,
 }
@@ -87,7 +87,7 @@ pub type Relaciones = HashMap<String, Relacion>;
 trait Fuente: Read + Seek + Send {}
 impl<T: Read + Seek + Send> Fuente for T {}
 
-/// Partes cambiadas o nuevas: nombre tal como se escribe y contenido; sin contenido, borrada.
+/// Changed or new parts: name as written and content; with no content, deleted.
 pub type Cambios = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
 
 pub struct Paquete {
@@ -109,7 +109,7 @@ impl Paquete {
         })?;
         Self::de(Box::new(BufReader::new(f)))
     }
-    /// Sobre una copia en memoria: no depende de lo que le pase después al archivo.
+    /// On an in-memory copy: it does not depend on what happens to the file afterwards.
     pub fn de_bytes(b: Vec<u8>) -> Result<Paquete, Error> {
         Self::de(Box::new(Cursor::new(b)))
     }
@@ -122,7 +122,7 @@ impl Paquete {
         }
         Self::de(Box::new(Cursor::new(B(b))))
     }
-    /// Documento nuevo, hecho solo de partes en memoria.
+    /// New document, made only of in-memory parts.
     pub fn nuevo(partes: &[(&str, &str)]) -> Paquete {
         let mut q = Paquete { zip: None, indice: HashMap::new(), max_parte: MAX_PARTE, queda: u64::MAX, cambios: Default::default() };
         partes.iter().for_each(|(n, b)| q.poner(n, b.as_bytes().to_vec()));
@@ -152,7 +152,7 @@ impl Paquete {
         if total > MAX_TOTAL {
             return Err(Error::Grande);
         }
-        // Cada parte se lee una vez, o alguna más: muchas hojas sobre la misma parte no valen.
+        // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
         Ok(Paquete { zip: Some(zip), indice, max_parte: MAX_PARTE, queda: total * 2 + (16 << 20), cambios: Default::default() })
     }
 
@@ -168,11 +168,11 @@ impl Paquete {
     pub fn borrar(&mut self, n: &str) {
         self.cambios.insert(normal(n), (n.into(), None));
     }
-    /// Vuelve a permitir leer todo el paquete: cada edición relee partes.
+    /// Allows reading the whole package again: every edit rereads parts.
     pub fn renovar(&mut self) {
         self.queda = MAX_TOTAL * 2;
     }
-    /// Escribe el paquete: lo no cambiado se copia tal cual, sin recomprimir.
+    /// Writes the package: whatever did not change is copied as is, without recompressing.
     pub fn escribir(&mut self) -> Result<Vec<u8>, Error> {
         let mal = |e: &dyn fmt::Display| Error::Io(e.to_string());
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
@@ -188,7 +188,7 @@ impl Paquete {
                     Some((_, Some(b))) => {
                         let n = e.name().map(|n| n.to_string()).unwrap_or_default();
                         drop(e);
-                        // Un nombre repetido en el ZIP se escribe una sola vez.
+                        // A name repeated in the ZIP is written only once.
                         if escritas.insert(k) {
                             z.start_file(n, op).map_err(|e| mal(&e))?;
                             z.write_all(b).map_err(|e| mal(&e))?;
@@ -197,7 +197,7 @@ impl Paquete {
                 }
             }
         }
-        // `[Content_Types].xml` empieza por un carácter que ordena antes que las letras.
+        // `[Content_Types].xml` starts with a character that sorts before letters.
         for (k, (n, b)) in &self.cambios {
             if let Some(b) = b.as_ref().filter(|_| !escritas.contains(k) && !self.indice.contains_key(k)) {
                 z.start_file(n.as_str(), op).map_err(|e| mal(&e))?;
@@ -255,7 +255,7 @@ impl Paquete {
         })
     }
 
-    /// Relaciones de una parte; vacío si no tiene. `""` da las del paquete.
+    /// Relationships of a part; empty if it has none. `""` gives the package's own.
     pub fn relaciones(&mut self, parte: &str) -> Relaciones {
         let (dir, base) = parte.rsplit_once('/').unwrap_or(("", parte));
         let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
@@ -276,7 +276,7 @@ impl Paquete {
             .collect()
     }
 
-    /// Parte principal (`officeDocument`).
+    /// Main part (`officeDocument`).
     pub fn principal(&mut self) -> Result<String, Error> {
         self.relaciones("")
             .into_values()
@@ -294,19 +294,19 @@ impl Paquete {
     }
 }
 
-/// Segundos que hay que sumar a la hora universal para tener la local.
+/// Seconds to add to universal time to get local time.
 #[cfg(unix)]
 pub fn desfase_local(s: i64) -> i64 {
-    // SAFETY: `tm` es una estructura simple que `localtime_r` rellena.
+    // SAFETY: `tm` is a plain struct that `localtime_r` fills in.
     unsafe {
         let mut t: libc::tm = std::mem::zeroed();
         if libc::localtime_r(&s, &mut t).is_null() { 0 } else { t.tm_gmtoff as i64 }
     }
 }
-/// Windows no da el desfase: se calcula con la hora local de ese instante.
+/// Windows does not give the offset: it is computed from the local time at that instant.
 #[cfg(windows)]
 pub fn desfase_local(s: i64) -> i64 {
-    // SAFETY: `tm` es una estructura simple que `localtime_s` rellena.
+    // SAFETY: `tm` is a plain struct that `localtime_s` fills in.
     let t = unsafe {
         let mut t: libc::tm = std::mem::zeroed();
         if libc::localtime_s(&mut t, &s) != 0 {
@@ -317,7 +317,7 @@ pub fn desfase_local(s: i64) -> i64 {
     let dias = dias_desde_1970(t.tm_year as i64 + 1900, t.tm_mon as i64 + 1, t.tm_mday as i64);
     dias * 86400 + t.tm_hour as i64 * 3600 + t.tm_min as i64 * 60 + t.tm_sec as i64 - s
 }
-/// Días desde el 1-1-1970 de una fecha (mes de 1 a 12). Algoritmo de Howard Hinnant.
+/// Days since 1970-01-01 for a date (month 1 to 12). Howard Hinnant's algorithm.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
 fn dias_desde_1970(a: i64, m: i64, d: i64) -> i64 {
     let a = a - i64::from(m <= 2);
@@ -327,7 +327,7 @@ fn dias_desde_1970(a: i64, m: i64, d: i64) -> i64 {
     era * 146097 + ya * 365 + ya / 4 - ya / 100 + dia - 719468
 }
 
-/// Cambia el archivo de una vez: o queda entero el nuevo, o sigue el que había.
+/// Replaces the file in one go: either the new one is there whole, or the old one stays.
 pub fn guardar_atomico(destino: &Path, b: &[u8]) -> Result<(), Error> {
     let io = |e: std::io::Error| {
         Error::Io(match e.kind() {
@@ -336,7 +336,7 @@ pub fn guardar_atomico(destino: &Path, b: &[u8]) -> Result<(), Error> {
             _ => e.to_string(),
         })
     };
-    // Un enlace simbólico se sigue, no se sustituye.
+    // A symbolic link is followed, not replaced.
     let destino: PathBuf = destino.canonicalize().unwrap_or_else(|_| destino.to_path_buf());
     let previo = std::fs::metadata(&destino).ok();
     if previo.as_ref().is_some_and(|m| m.permissions().readonly()) {
@@ -351,7 +351,7 @@ pub fn guardar_atomico(destino: &Path, b: &[u8]) -> Result<(), Error> {
         let mut f = File::create(&tmp)?;
         f.write_all(b)?;
         if let Some(m) = &previo {
-            // En discos de red puede no estar permitido.
+            // It may not be allowed on network drives.
             let _ = f.set_permissions(m.permissions());
         }
         f.sync_all()?;
@@ -384,7 +384,7 @@ pub fn resolver(dir: &str, destino: &str) -> String {
     v.join("/")
 }
 
-/// Solo se abren direcciones web y de correo, y siempre a petición del usuario.
+/// Only web and mail addresses are opened, and always at the user's request.
 pub fn enlace_seguro(u: &str) -> bool {
     let l = u.trim().to_ascii_lowercase();
     ["http://", "https://", "mailto:"].iter().any(|p| l.starts_with(p))
@@ -401,7 +401,7 @@ mod pruebas {
         assert_eq!(dias_desde_1970(2000, 3, 1), 11017);
         assert_eq!(dias_desde_1970(2026, 12, 18), 20805);
         assert_eq!(dias_desde_1970(1969, 12, 31), -1);
-        // El desfase de la hora local nunca pasa de un día.
+        // The local time offset is never more than a day.
         assert!(desfase_local(1_766_000_000).abs() <= 14 * 3600);
     }
 

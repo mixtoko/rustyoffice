@@ -1,9 +1,9 @@
-//! La sintaxis de LibreOffice Math (`{a} over {b}`, `sqrt{x}`, `sum from{i=1} to{n} i`…):
-//! de texto a árbol y de árbol a texto. Nunca falla: lo que no entiende queda como texto.
+//! LibreOffice Math syntax (`{a} over {b}`, `sqrt{x}`, `sum from{i=1} to{n} i`…):
+//! from text to tree and from tree to text. It never fails: what it does not understand stays as text.
 use crate::letras::{desestilizar, es_integral};
 use crate::modelo::*;
 
-/// Palabras que dan un signo.
+/// Words that give a symbol.
 const SIGNOS: &[(&str, char)] = &[
     ("<=", '≤'),
     (">=", '≥'),
@@ -196,7 +196,7 @@ const ACENTOS: &[(&str, char)] = &[
     ("widevec", '\u{20D7}'),
     ("wideharpoon", '\u{20D1}'),
 ];
-/// Delimitadores con nombre: el de abrir y el de cerrar.
+/// Named delimiters: the opening one and the closing one.
 const DELIMS: &[(&str, &str, &str)] = &[
     ("lbrace", "rbrace", "{}"),
     ("langle", "rangle", "⟨⟩"),
@@ -211,10 +211,10 @@ const DELIMS: &[(&str, &str, &str)] = &[
 enum Tok {
     Abre,
     Cierra,
-    /// Palabra, número o signo suelto.
+    /// Word, number or single symbol.
     Pal(String),
     Cita(String),
-    /// Carácter escrito con `\`: siempre texto.
+    /// Character escaped with `\`: always text.
     Literal(char),
     Fin,
 }
@@ -229,7 +229,7 @@ fn fichas(s: &str) -> Vec<Tok> {
             i += 1;
             continue;
         }
-        // Comentario hasta el final de la línea.
+        // Comment up to the end of the line.
         if x == '%' && c.get(i + 1) == Some(&'%') {
             while i < c.len() && c[i] != '\n' {
                 i += 1;
@@ -316,7 +316,7 @@ fn recto(s: impl Into<String>) -> Elem {
     Elem::Texto(s.into(), Estilo::RECTO)
 }
 
-/// Pone un estilo a todos los textos.
+/// Sets a style on every text.
 fn estilizar(f: &mut Fila, g: &dyn Fn(&mut Estilo)) {
     for e in f.iter_mut() {
         if let Elem::Texto(_, est) = e {
@@ -327,7 +327,7 @@ fn estilizar(f: &mut Fila, g: &dyn Fn(&mut Estilo)) {
         }
     }
 }
-/// En caligráfica, fraktur y doble trazo no hay cursiva.
+/// Calligraphic, fraktur and double-struck have no italic.
 pub fn normal(mut e: Estilo) -> Estilo {
     if matches!(e.familia, Familia::Caligrafica | Familia::Fraktur | Familia::DobleTrazo) {
         e.letra = match e.letra {
@@ -357,7 +357,7 @@ impl Lector {
             _ => false,
         }
     }
-    /// Secuencia hasta un cierre.
+    /// Sequence up to a closing token.
     fn fila(&mut self) -> Fila {
         let mut v = vec![];
         while !self.fin_de_fila() {
@@ -430,7 +430,7 @@ impl Lector {
         }
         r
     }
-    /// El cuerpo de un operador o función: lo siguiente, si lo hay.
+    /// The body of an operator or function: what follows, if anything.
     fn cuerpo(&mut self) -> Fila {
         if self.fin_de_fila() {
             return vec![];
@@ -457,7 +457,7 @@ impl Lector {
             Tok::Fin => String::new(),
         }
     }
-    /// Partes separadas por `mline` hasta el cierre `fin`.
+    /// Parts separated by `mline` up to the closing `fin`.
     fn partes(&mut self, fin: &dyn Fn(&Tok) -> bool) -> Vec<Fila> {
         let mut partes = vec![vec![]];
         loop {
@@ -485,7 +485,7 @@ impl Lector {
         }
         partes
     }
-    /// `{ a # b ## c # d }` en filas y columnas.
+    /// `{ a # b ## c # d }` into rows and columns.
     fn rejilla(&mut self) -> Vec<Vec<Fila>> {
         let mut filas = vec![vec![vec![]]];
         if *self.ver() != Tok::Abre {
@@ -702,7 +702,7 @@ impl Lector {
                 f
             }
             "color" => {
-                // El color no se guarda: solo se salta.
+                // The colour is not stored: it is only skipped.
                 if self.es("rgb") {
                     self.i += 4;
                 } else if self.es("hex") {
@@ -720,7 +720,7 @@ impl Lector {
             "`" => vec![texto("\u{2009}")],
             "newline" | "alignl" | "alignc" | "alignr" | "nospace" => vec![],
             _ => {
-                // Letras matemáticas de Unicode: letra corriente con su estilo.
+                // Unicode mathematical letters: plain letter with its style.
                 if p.chars().all(|c| desestilizar(c).is_some()) {
                     let mut v = vec![];
                     for c in p.chars() {
@@ -760,7 +760,7 @@ impl Lector {
                 break;
             }
         }
-        // `from` y `to` dejan los límites donde van siempre; `_` y `^`, en el otro sitio.
+        // `from` and `to` put the limits where they always go; `_` and `^`, in the other place.
         let defecto = if es_integral(op) { Limites::Lado } else { Limites::Debajo };
         let otro = if es_integral(op) { Limites::Debajo } else { Limites::Lado };
         let limites = if lado { otro } else { defecto };
@@ -768,7 +768,7 @@ impl Lector {
     }
 }
 
-/// Lee la sintaxis de LibreOffice Math. Varias líneas (`newline`) dan ecuaciones apiladas.
+/// Reads LibreOffice Math syntax. Several lines (`newline`) give stacked equations.
 pub fn leer(s: &str) -> Fila {
     let t = fichas(s);
     let mut l = Lector { t, i: 0, prof: 0 };
@@ -782,7 +782,7 @@ pub fn leer(s: &str) -> Fila {
                 l.i += 1;
                 lineas.push(std::mem::take(&mut actual));
             }
-            // Cierres sueltos: se saltan.
+            // Stray closing tokens: skipped.
             _ => l.i += 1,
         }
     }
@@ -796,7 +796,7 @@ pub fn leer(s: &str) -> Fila {
     }
 }
 
-// ---------- Escribir ----------
+// ---------- Writing ----------
 
 fn es_simple(f: &Fila) -> bool {
     match f.as_slice() {
@@ -842,7 +842,7 @@ fn delim(d: &str, abre: bool) -> String {
     }
 }
 
-/// Texto suelto, con palabras para los signos.
+/// Plain text, with words for the symbols.
 fn texto_a(t: &str, e: Estilo, o: &mut Vec<String>) {
     // An upright function name is the StarMath keyword itself, not `nitalic {s i n}`.
     if e.letra == Letra::Recta && e.familia == Familia::Romana && !e.normal && FUNCIONES.contains(&t) {
@@ -918,7 +918,7 @@ fn texto_a(t: &str, e: Estilo, o: &mut Vec<String>) {
             }
             None if "+-=<>/*,;:!|'&?@$.".contains(c) => {
                 let s = c.to_string();
-                // Que no se junten en un signo doble al volver a leer.
+                // So they do not merge into a double symbol when read back.
                 if v.last().is_some_and(|u| matches!(format!("{u}{s}").as_str(), "<=" | ">=" | "<>" | "<<" | ">>" | "+-" | "-+" | "->")) {
                     v.push(format!("\\{c}"));
                 } else {
@@ -1050,7 +1050,7 @@ fn elem_a(e: &Elem, o: &mut Vec<String>) {
     }
 }
 
-/// La fila en la sintaxis de LibreOffice Math.
+/// The row in LibreOffice Math syntax.
 pub fn escribir(f: &Fila) -> String {
     let mut o = vec![];
     for e in f {
@@ -1134,7 +1134,7 @@ mod pruebas {
     }
     #[test]
     fn desde_omml() {
-        // Lo que viene de Word tiene que dar la misma fórmula al pasar por la sintaxis.
+        // What comes from Word must give the same formula after a round trip through the syntax.
         use crate::omml;
         let xs = [
             "<m:f><m:num><m:r><m:t>dy</m:t></m:r></m:num><m:den><m:r><m:t>dx</m:t></m:r></m:den></m:f>",
@@ -1153,7 +1153,7 @@ mod pruebas {
     }
 }
 
-/// Deja la fila como la daría `leer`: textos juntos, signos de texto y estilos normalizados.
+/// Leaves the row as `leer` would give it: texts merged, text symbols and styles normalised.
 pub fn normalizar(f: &mut Fila) {
     for e in f.iter_mut() {
         if let Elem::Texto(t, est) = e {

@@ -1,5 +1,5 @@
-//! Órdenes de dibujo, fuentes, pintado por CPU y gráficos. No conoce la ventana.
-// Windows y macOS no tienen fontconfig. En Linux solo se compila para sus pruebas.
+//! Draw commands, fonts, CPU painting and charts. It knows nothing about the window.
+// Windows and macOS have no fontconfig. On Linux it is only compiled for its tests.
 #[cfg(any(test, not(all(unix, not(target_os = "macos")))))]
 mod catalogo;
 pub mod figura;
@@ -24,14 +24,14 @@ pub enum Patron {
 #[derive(Clone, Debug)]
 pub enum Orden {
     Rect { x: f32, y: f32, w: f32, h: f32, color: Color },
-    /// Como `Rect`, mezclado con lo que hay debajo (0 a 1).
+    /// Like `Rect`, blended with what is underneath (0 to 1).
     Velo { x: f32, y: f32, w: f32, h: f32, color: Color, alfa: f32 },
     Linea { x0: f32, y0: f32, x1: f32, y1: f32, grosor: f32, color: Color, patron: Patron },
     Poligono { puntos: Vec<(f32, f32)>, color: Color },
     Figura(Box<Figura>),
-    /// `y` es la línea base. `giro` en grados, contrario a las agujas del reloj.
+    /// `y` is the baseline. `giro` in degrees, counter-clockwise.
     Texto { x: f32, y: f32, tam: f32, color: Color, forma: Arc<Forma>, giro: f32 },
-    /// `recorte`: fracciones izquierda, arriba, derecha y abajo.
+    /// `recorte`: left, top, right and bottom fractions.
     Imagen { x: f32, y: f32, w: f32, h: f32, datos: Arc<Vec<u8>>, recorte: [f32; 4] },
     Recorte { x: f32, y: f32, w: f32, h: f32 },
     FinRecorte,
@@ -42,7 +42,7 @@ pub fn marco(x: f32, y: f32, w: f32, h: f32, grosor: f32, color: Color) -> [Orde
     [l(x, y, x + w, y), l(x, y + h, x + w, y + h), l(x, y, x, y + h), l(x + w, y, x + w, y + h)]
 }
 
-/// Recuadro para lo que no se sabe dibujar.
+/// Box for what cannot be drawn.
 pub fn hueco(o: &mut Vec<Orden>, f: &mut Fuentes, x: f32, y: f32, w: f32, h: f32, texto: &str) {
     o.push(Orden::Rect { x, y, w, h, color: 0xF2F2F2 });
     o.extend(marco(x, y, w, h, 1., 0xB0B0B0));

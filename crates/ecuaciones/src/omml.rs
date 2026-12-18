@@ -1,4 +1,4 @@
-//! Office Math (OMML), lo que Word guarda en `m:oMath` y `m:oMathPara`.
+//! Office Math (OMML), what Word stores in `m:oMath` and `m:oMathPara`.
 use crate::modelo::*;
 use ooxml::arbol::escapar;
 use ooxml::xml::Nodo;
@@ -6,7 +6,7 @@ use std::fmt::Write;
 
 pub const ESPACIO_M: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";
 const MAX_PROF: usize = 48;
-/// Más que esto no es una fórmula de verdad: se corta para no tardar.
+/// Anything bigger is not a real formula: it is cut short so it does not take long.
 const MAX_ELEMENTOS: usize = 20_000;
 
 struct Lec {
@@ -14,13 +14,13 @@ struct Lec {
     cuenta: usize,
 }
 
-/// Lee una `m:oMath` (o cualquier contenedor de contenido matemático).
+/// Reads an `m:oMath` (or any container of math content).
 pub fn leer(n: &Nodo) -> Ecuacion {
     let mut l = Lec { prof: 0, cuenta: 0 };
     let mut raiz = l.fila(n);
     compactar(&mut raiz);
     let mut e = Ecuacion::nueva(raiz, false);
-    // El tamaño de letra de la primera tirada con tamaño propio.
+    // The text size of the first run with a size of its own.
     let mut tam = None;
     n.recorrer(&mut |x| {
         if tam.is_none() && x.es("sz") {
@@ -31,7 +31,7 @@ pub fn leer(n: &Nodo) -> Ecuacion {
     e
 }
 
-/// Cada hijo de una `m:oMath`, con lo que vale por separado. Sirve para conservar lo que no cambia.
+/// Each child of an `m:oMath`, with what it means on its own. Used to keep what does not change.
 pub fn piezas(n: &Nodo) -> Vec<Fila> {
     let mut l = Lec { prof: 0, cuenta: 0 };
     n.hijos
@@ -166,7 +166,7 @@ impl Lec {
         };
         v.push(e);
     }
-    /// `m:r` o `w:r`: texto con su estilo.
+    /// `m:r` or `w:r`: text with its style.
     fn tirada(&mut self, x: &Nodo, v: &mut Fila) {
         let pr = x.hijo("rPr").filter(|p| p.hijos.iter().any(|h| matches!(&*h.nombre, "sty" | "scr" | "nor" | "lit" | "brk" | "aln")));
         let mut e = Estilo::default();
@@ -210,9 +210,9 @@ impl Lec {
     }
 }
 
-// ---------- Escribir ----------
+// ---------- Writing ----------
 
-/// La ecuación como `m:oMath`, con su espacio de nombres; en `m:oMathPara` si es de párrafo.
+/// The equation as `m:oMath`, with its namespace; inside `m:oMathPara` if it is a display one.
 pub fn escribir(e: &Ecuacion) -> String {
     let mut s = String::new();
     if e.bloque {
@@ -224,7 +224,7 @@ pub fn escribir(e: &Ecuacion) -> String {
     s.push_str(if e.bloque { "</m:oMath></m:oMathPara>" } else { "</m:oMath>" });
     s
 }
-/// Solo el contenido, para meterlo dentro de una `m:oMath` que ya existe.
+/// Only the content, to put inside an `m:oMath` that already exists.
 pub fn escribir_fila(f: &Fila, medios_puntos: Option<u16>) -> String {
     let mut s = String::new();
     fila(f, medios_puntos, &mut s);
@@ -443,7 +443,7 @@ fn elem(e: &Elem, tam: Option<u16>, s: &mut String) {
     }
 }
 
-/// Lee OMML escrito a mano, sin la `m:oMath` de fuera.
+/// Reads hand-written OMML, without the outer `m:oMath`.
 #[cfg(test)]
 pub(crate) fn pruebas_omml(xml: &str) -> Ecuacion {
     let x = format!("<m:oMath xmlns:m=\"{ESPACIO_M}\" xmlns:w=\"w\">{xml}</m:oMath>");

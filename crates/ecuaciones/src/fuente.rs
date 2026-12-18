@@ -1,14 +1,14 @@
-//! La fuente matemática: constantes, corrección de cursiva, sitio de los acentos y variantes
-//! que crecen, de la tabla MATH de OpenType. Se carga del sistema la primera vez que hace falta.
+//! The math font: constants, italic correction, accent attachment and glyph variants that
+//! grow, from the OpenType MATH table. It is loaded from the system the first time it is needed.
 use dibujo::{Cara, Fuentes};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use swash::{tag_from_bytes, FontRef};
 
-/// Fuentes con tabla MATH, de la más parecida a Word a la más corriente.
+/// Fonts with a MATH table, from the one closest to Word to the most common.
 const CANDIDATAS: [&str; 6] = ["Cambria Math", "STIX Two Math", "Libertinus Math", "Latin Modern Math", "DejaVu Math TeX Gyre", "Noto Sans Math"];
 
-/// Índices de las constantes, en el orden de la tabla `MathConstants`.
+/// Indices of the constants, in the order of the `MathConstants` table.
 pub mod k {
     pub const ESCALA_INDICE: usize = 0;
     pub const ESCALA_INDICE2: usize = 1;
@@ -65,7 +65,7 @@ pub mod k {
     pub const N: usize = 56;
 }
 
-/// Valores razonables, en milésimas de cuerpo, para una fuente sin tabla MATH.
+/// Reasonable values, in thousandths of an em, for a font without a MATH table.
 const POR_DEFECTO: [i16; k::N] = [
     70, 55, 1300, 1300, 150, 250, 450, 650, 150, 350, 50, 360, 290, 110, 250, 200, 350, 40, 110, 180, 170, 600, 440, 680, 350, 690, 200, 450, 300, 600, 200, 170, 400, 680, 340, 690,
     40, 120, 50, 40, 120, 350, 100, 120, 50, 50, 120, 50, 50, 50, 150, 50, 50, 280, -550, 60,
@@ -81,16 +81,16 @@ pub struct Parte {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Construccion {
-    /// Variantes de menor a mayor, con lo que miden.
+    /// Variants from smallest to largest, with their size.
     pub variantes: Vec<(u16, u16)>,
-    /// Piezas de abajo arriba (o de izquierda a derecha) para montar cualquier tamaño.
+    /// Parts from bottom to top (or left to right) to assemble any size.
     pub montaje: Vec<Parte>,
 }
 
 pub struct Mat {
     pub cara: Arc<Cara>,
     pub upem: f32,
-    /// Tiene tabla MATH: si no, las constantes son aproximadas y no hay variantes.
+    /// Has a MATH table: otherwise the constants are approximate and there are no variants.
     pub propia: bool,
     k: [i16; k::N],
     italico: HashMap<u16, i16>,
@@ -107,7 +107,7 @@ fn u16_(b: &[u8], i: usize) -> Option<u16> {
 fn i16_(b: &[u8], i: usize) -> Option<i16> {
     u16_(b, i).map(|x| x as i16)
 }
-/// Glifos de una tabla de cobertura, en orden.
+/// Glyphs of a coverage table, in order.
 fn cobertura(b: &[u8], o: usize) -> Vec<u16> {
     let mut v = vec![];
     match u16_(b, o) {
@@ -141,7 +141,7 @@ fn cobertura(b: &[u8], o: usize) -> Vec<u16> {
     }
     v
 }
-/// Tabla de valores (`MathValueRecord`) por glifo.
+/// Value table (`MathValueRecord`) per glyph.
 fn valores(b: &[u8], o: usize) -> HashMap<u16, i16> {
     let mut m = HashMap::new();
     let Some(c) = u16_(b, o) else { return m };
@@ -198,7 +198,7 @@ impl Mat {
             cajas: Mutex::new(HashMap::new()),
             cara: cara.clone(),
         };
-        // Las constantes por defecto están en milésimas: se pasan a unidades de la fuente.
+        // The default constants are in thousandths: they are converted to font units.
         for (i, v) in m.k.iter_mut().enumerate() {
             if i > k::ESCALA_INDICE2 && i != k::RAIZ_SUBE_GRADO {
                 *v = (*v as f32 * upem / 1000.) as i16;
@@ -236,7 +236,7 @@ impl Mat {
     fn fuente(&self) -> FontRef<'_> {
         self.cara.fuente()
     }
-    /// Constante en unidades de la fuente (o porcentaje, las de escala).
+    /// Constant in font units (or a percentage, for the scale ones).
     pub fn k(&self, i: usize) -> f32 {
         self.k[i] as f32
     }
@@ -258,7 +258,7 @@ impl Mat {
     pub fn horizontal(&self, g: u16) -> Option<&Construccion> {
         self.horiz.get(&g)
     }
-    /// Caja de tinta del glifo: x mínima, y mínima, x máxima, y máxima, en unidades de la fuente.
+    /// Ink box of the glyph: min x, min y, max x, max y, in font units.
     pub fn caja(&self, g: u16) -> [f32; 4] {
         if let Some(c) = self.cajas.lock().ok().and_then(|m| m.get(&g).copied()) {
             return c;
@@ -305,8 +305,8 @@ impl Mat {
 
 static FUENTE: Mutex<Option<Arc<Mat>>> = Mutex::new(None);
 
-/// La fuente matemática, cargada la primera vez. Sin ninguna instalada, una corriente con
-/// medidas aproximadas.
+/// The math font, loaded the first time. With none installed, an ordinary one with
+/// approximate measurements.
 pub fn fuente(f: &mut Fuentes) -> Arc<Mat> {
     let mut g = FUENTE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(m) = g.as_ref() {

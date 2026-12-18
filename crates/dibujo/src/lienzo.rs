@@ -1,4 +1,4 @@
-//! Pintado por CPU sobre píxeles 0x00RRGGBB.
+//! CPU painting onto 0x00RRGGBB pixels.
 use crate::{Cara, Color, Figura, Orden, Patron, Pintura};
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -38,7 +38,7 @@ pub struct Lienzo<'a> {
 
 #[inline]
 fn mezcla(d: u32, s: u32, a: u32) -> u32 {
-    // a: 0..=255, se lleva a 0..=256
+    // a: 0..=255, mapped to 0..=256
     let a = a + (a >> 7);
     let i = 256 - a;
     let rb = ((d & 0xFF00FF) * i + (s & 0xFF00FF) * a) >> 8 & 0xFF00FF;
@@ -89,11 +89,11 @@ impl<'a> Lienzo<'a> {
             }
         }
     }
-    /// Copia una imagen ya dibujada de `w`×`h` puntos con su esquina en (x, y).
+    /// Copies an already drawn image of `w`×`h` points with its corner at (x, y).
     pub fn volcar(&mut self, x: i32, y: i32, w: usize, h: usize, src: &[u32]) {
         self.mezclar(x, y, w, h, src, 1.);
     }
-    /// Lo mismo, encima de lo que hay con opacidad `alfa`: así se funden dos imágenes.
+    /// The same, over what is there with opacity `alfa`: this is how two images are blended.
     pub fn mezclar(&mut self, x: i32, y: i32, w: usize, h: usize, src: &[u32], alfa: f32) {
         if src.len() < w * h || w > i32::MAX as usize || h > i32::MAX as usize {
             return;
@@ -123,7 +123,7 @@ impl<'a> Lienzo<'a> {
             Patron::Rayas => g * 3.,
         };
         if dx == 0. || dy == 0. {
-            // Rectas alineadas con los píxeles: nítidas.
+            // Lines aligned with the pixels: sharp.
             let d = (g / 2.).floor();
             let h = dy == 0.;
             let (i, f) = if h { (a.0.min(b.0), a.0.max(b.0)) } else { (a.1.min(b.1), a.1.max(b.1)) };
@@ -137,7 +137,7 @@ impl<'a> Lienzo<'a> {
             if trozo == 0. {
                 pon(i, f + 1.);
             } else {
-                // Solo lo que cae en pantalla, para no recorrer líneas enormes.
+                // Only what falls on screen, so huge lines are not walked.
                 let lim = self.recorte;
                 let (lo, hi) = if h { (lim.x0, lim.x1) } else { (lim.y0, lim.y1) };
                 let mut k = i + ((lo as f32 - i) / (trozo * 2.)).floor().max(0.) * trozo * 2.;
@@ -174,16 +174,16 @@ impl<'a> Lienzo<'a> {
             }
         }
     }
-    /// Relleno con bordes suaves: 4 barridos por píxel y cobertura horizontal exacta.
+    /// Antialiased fill: 4 scanlines per pixel and exact horizontal coverage.
     pub fn poligono(&mut self, p: &[(f32, f32)], color: Color) {
         self.cubrir(&[p], false, |_, _, d, a| *d = mezcla(*d, color, a));
     }
-    /// Recorre los píxeles cubiertos. Con `no_cero`, lo que se solapa no hace hueco.
+    /// Walks the covered pixels. With `no_cero`, overlaps do not leave holes.
     fn cubrir(&mut self, c: &[&[(f32, f32)]], no_cero: bool, mut pon: impl FnMut(i32, i32, &mut u32, u32)) {
         const S: i32 = 4;
         let r = self.recorte;
         let (mut y0, mut y1) = (f32::MAX, f32::MIN);
-        // Lados que cruzan alguna fila: arriba, abajo, x de arriba, pendiente y sentido.
+        // Edges that cross some row: top, bottom, x at the top, slope and direction.
         let mut lados: Vec<(f32, f32, f32, f32, i32)> = vec![];
         for p in c {
             if p.len() < 3 {
@@ -341,7 +341,7 @@ struct Escalada {
 type ClaveGlifo = (u64, u16, u32, u8, i16);
 type ClaveImagen = (usize, usize, i32, i32, [u32; 4]);
 
-/// Pinta órdenes y guarda los glifos e imágenes ya preparados.
+/// Paints commands and keeps the glyphs and images already prepared.
 #[derive(Default)]
 pub struct Pintor {
     cx: ScaleContext,
@@ -351,11 +351,11 @@ pub struct Pintor {
     uso: u64,
 }
 
-/// Formatos que se saben enseñar.
+/// Formats that can be shown.
 pub fn imagen_compatible(b: &[u8]) -> bool {
     image::guess_format(b).is_ok_and(|f| f.reading_enabled())
 }
-/// Ancho, alto y extensión de una imagen que Word sabe abrir.
+/// Width, height and file extension of an image Word can open.
 pub fn medir_imagen(b: &[u8]) -> Option<(u32, u32, &'static str)> {
     use image::ImageFormat::*;
     let e = match image::guess_format(b).ok()? {
@@ -369,7 +369,7 @@ pub fn medir_imagen(b: &[u8]) -> Option<(u32, u32, &'static str)> {
     Some((w, h, e))
 }
 
-/// Cambia los colores según la claridad de cada punto.
+/// Changes the colours according to the lightness of each pixel.
 pub fn recolorear(b: &[u8], tabla: &[Color; 256]) -> Option<Vec<u8>> {
     let (w, h) = medidas_imagen(b)?;
     if w as u64 * h as u64 > MAX_PIXELES {
@@ -380,7 +380,7 @@ pub fn recolorear(b: &[u8], tabla: &[Color; 256]) -> Option<Vec<u8>> {
     lim.max_alloc = Some(512 << 20);
     l.limits(lim);
     let mut im = l.decode().ok()?;
-    // Es para fondos y adornos: más detalle no se nota y cuesta memoria.
+    // It is for backgrounds and decorations: more detail is not noticeable and costs memory.
     if w > 1920 || h > 1920 {
         im = im.thumbnail(1920, 1920);
     }
@@ -451,7 +451,7 @@ fn escalar(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Escalada> {
 }
 
 impl Pintor {
-    /// Pinta con `escala` píxeles por unidad y el origen desplazado.
+    /// Paints with `escala` pixels per unit and the origin shifted.
     pub fn pintar(&mut self, l: &mut Lienzo, ordenes: &[Orden], e: f32, dx: f32, dy: f32) {
         let base = l.pila.len();
         for o in ordenes {
@@ -576,7 +576,7 @@ impl Pintor {
         };
         let c: Vec<&[(f32, f32)]> = g.contornos.iter().map(|c| &c.0[..]).collect();
         let op = |a: f32| (a.clamp(0., 1.) * 256.) as u32;
-        // Los degradados se miran en una tabla de 256 colores.
+        // Gradients are looked up in a table of 256 colours.
         let tabla = |v: &[crate::figura::Parada]| -> Vec<(u32, u32)> {
             (0..256).map(|i| { let (c, a) = crate::figura::en_parada(v, i as f32 / 255.); (c, op(a)) }).collect()
         };
@@ -633,7 +633,7 @@ impl Pintor {
         }
         if let Some(t) = &g.trazo {
             let k = op(t.alfa);
-            // Lo más fino se aclara en vez de adelgazar.
+            // The thinnest strokes get lighter instead of thinner.
             let g2 = t.grosor.max(1.);
             let v = crate::figura::contorno_de_trazo(&g.contornos, g2, t.patron);
             let c: Vec<&[(f32, f32)]> = v.iter().map(|c| &c[..]).collect();
@@ -641,7 +641,7 @@ impl Pintor {
         }
     }
 
-    /// La imagen a su tamaño en pantalla, de la caché si está.
+    /// The image at its on-screen size, from the cache if it is there.
     fn preparar(&mut self, d: &Arc<Vec<u8>>, w: i32, h: i32, r: [f32; 4]) -> Option<&Escalada> {
         if w <= 0 || h <= 0 || w > 16_000 || h > 16_000 || w as i64 * h as i64 > MAX_PIXELES as i64 {
             return None;
@@ -689,7 +689,7 @@ impl Pintor {
         }
     }
 
-    /// Olvida imágenes preparadas, por ejemplo al cerrar un documento.
+    /// Forgets prepared images, for example when a document is closed.
     pub fn vaciar_imagenes(&mut self) {
         self.imagenes = HashMap::new();
     }
@@ -715,7 +715,7 @@ mod pruebas {
         let mut px = vec![0u32; 100];
         let mut l = Lienzo::nuevo(&mut px, 10, 10);
         let src = vec![0xFF00FF; 16];
-        // Medio fuera: solo lo que cae dentro.
+        // Half outside: only what falls inside.
         l.volcar(8, 8, 4, 4, &src);
         l.mezclar(0, 0, 4, 4, &src, 0.5);
         l.volcar(0, 0, 4, 4, &src[..3]);

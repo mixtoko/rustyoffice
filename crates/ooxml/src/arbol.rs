@@ -1,21 +1,21 @@
-//! Árbol XML sin pérdidas, para editar una parte y devolver el resto tal cual estaba.
+//! Lossless XML tree, to edit one part and give back the rest exactly as it was.
 use crate::xml::{desescapar, local, Nodo, MAX_PROFUNDIDAD};
 use crate::Error;
 
 #[derive(Clone, Debug)]
 pub struct Elem {
-    /// Único en su árbol y nunca cero.
+    /// Unique within its tree and never zero.
     pub id: u32,
-    /// Con prefijo.
+    /// With prefix.
     pub nombre: Box<str>,
-    /// Tal como están escritos, con el espacio inicial.
+    /// As written, with the leading space.
     attrs: Box<str>,
     pub hijos: Vec<Hijo>,
 }
 #[derive(Clone, Debug)]
 pub enum Hijo {
     E(Elem),
-    /// Texto escapado, CDATA, comentarios e instrucciones.
+    /// Escaped text, CDATA, comments and processing instructions.
     T(Box<str>),
 }
 #[derive(Clone, Debug)]
@@ -35,7 +35,7 @@ pub fn escapar(s: &str) -> String {
             '"' => o.push_str("&quot;"),
             '\t' | '\n' => o.push(c),
             '\r' => o.push_str("&#13;"),
-            // XML 1.0 no admite los demás controles.
+            // XML 1.0 does not allow the other control characters.
             c if (c as u32) < 32 || matches!(c as u32, 0xFFFE | 0xFFFF) => {}
             c => o.push(c),
         }
@@ -43,7 +43,7 @@ pub fn escapar(s: &str) -> String {
     o
 }
 
-/// Mete un hijo donde toca según `orden`.
+/// Inserts a child where it belongs according to `orden`.
 pub fn insertar(padre: &mut Elem, e: Elem, orden: &[&str]) {
     let k = |n: &str| orden.iter().position(|x| *x == n).unwrap_or(orden.len());
     let mio = k(e.local());
@@ -52,7 +52,7 @@ pub fn insertar(padre: &mut Elem, e: Elem, orden: &[&str]) {
 }
 
 impl Elem {
-    /// El mismo elemento sin contenido.
+    /// The same element without content.
     pub fn sin_hijos(&self) -> Elem {
         Elem { id: self.id, nombre: self.nombre.clone(), attrs: self.attrs.clone(), hijos: vec![] }
     }
@@ -65,7 +65,7 @@ impl Elem {
     pub fn es(&self, n: &str) -> bool {
         self.local() == n
     }
-    /// Prefijo con el que se declaró aquí un espacio de nombres.
+    /// Prefix with which a namespace was declared here.
     pub fn nombre_espacio(&self, uri: &str) -> Option<String> {
         self.lista().into_iter().find(|a| a.1 == uri).and_then(|a| a.0.strip_prefix("xmlns:").map(String::from))
     }
@@ -99,13 +99,13 @@ impl Elem {
         }
         v
     }
-    /// Por nombre completo o, si no está, sin prefijo.
+    /// By full name or, if not found, without prefix.
     pub fn atr(&self, n: &str) -> Option<String> {
         let l = self.lista();
         let v = l.iter().find(|a| a.0 == n).or_else(|| l.iter().find(|a| local(a.0.as_bytes()) == n.as_bytes()))?.1;
         Some(desescapar(v.as_bytes()).into_owned())
     }
-    /// Cambia el atributo si existe, con el prefijo que tenga; si no, lo añade como `n`.
+    /// Changes the attribute if it exists, keeping whatever prefix it has; otherwise adds it as `n`.
     pub fn poner_atr(&mut self, n: &str, v: &str) {
         let mut o = String::with_capacity(self.attrs.len() + n.len() + v.len() + 4);
         let mut hecho = false;
@@ -164,7 +164,7 @@ impl Elem {
         }
         self.elems_mut().find_map(|e| e.buscar_mut(id))
     }
-    /// Posiciones entre los hijos desde aquí hasta el elemento.
+    /// Child positions from here down to the element.
     pub fn camino(&self, id: u32) -> Option<Vec<usize>> {
         if self.id == id {
             return Some(vec![]);
@@ -216,7 +216,7 @@ impl Elem {
         o.push_str(&self.nombre);
         o.push('>');
     }
-    /// El mismo árbol en la forma que usan los lectores, con los identificadores.
+    /// The same tree in the form the readers use, with the identifiers.
     pub fn a_nodo(&self) -> Nodo {
         let a = self.lista().into_iter().map(|(k, v)| (k.into(), desescapar(v.as_bytes()).into())).collect();
         Nodo::con(local(self.nombre.as_bytes()), a, self.elems().map(Elem::a_nodo).collect(), self.texto(), self.id)
@@ -309,7 +309,7 @@ impl Arbol {
     pub fn nuevo(&mut self, nombre: &str) -> Elem {
         Elem { id: self.nuevo_id(), nombre: nombre.into(), attrs: "".into(), hijos: vec![] }
     }
-    /// Copia con identificadores propios.
+    /// Copy with its own identifiers.
     pub fn copia(&mut self, e: &Elem) -> Elem {
         let mut c = e.clone();
         c.recorrer_mut(&mut |x| {
@@ -318,7 +318,7 @@ impl Arbol {
         });
         c
     }
-    /// Trozo de XML suelto con un solo elemento.
+    /// Standalone XML fragment with a single element.
     pub fn de_texto(&mut self, s: &str) -> Elem {
         let a = Arbol::leer(s.as_bytes()).expect("XML propio");
         self.copia(&a.raiz)

@@ -1,4 +1,4 @@
-//! Dibuja fórmulas escritas en la sintaxis de LibreOffice Math en un PNG, para mirarlas.
+//! Draws formulas written in LibreOffice Math syntax into a PNG, to look at them.
 //! `cargo run -p ecuaciones --example muestra -- salida.png 'formula' 'otra' …`
 use dibujo::{Fuentes, Lienzo, Orden, Pintor};
 use ecuaciones::{maquetar, sintaxis, Ecuacion};
@@ -19,7 +19,7 @@ fn main() {
         let d = maquetar(&e, tam, 0, &mut f);
         y += d.alto + 6.;
         let x = 10.;
-        // Línea base en gris y caja en azul, para comprobar las medidas.
+        // Baseline in grey and box in blue, to check the measurements.
         todas.push(Orden::Linea { x0: x - 4., y0: y, x1: x + d.ancho + 4., y1: y, grosor: 0.3, color: 0xC0C0C0, patron: dibujo::Patron::Continuo });
         todas.extend(dibujo::marco(x, y - d.alto, d.ancho, d.alto + d.prof, 0.3, 0x8080FF));
         for o in d.ordenes.iter() {

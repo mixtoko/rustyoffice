@@ -1,5 +1,5 @@
-//! Ecuaciones: modelo en árbol, OMML de Word, MathML de ODF, la sintaxis de LibreOffice Math
-//! y una maquetación matemática propia que da órdenes de `dibujo`.
+//! Equations: tree model, Word's OMML, ODF's MathML, LibreOffice Math syntax and a math
+//! layout engine of our own that emits `dibujo` commands.
 pub mod fuente;
 pub mod letras;
 pub mod maquetar;

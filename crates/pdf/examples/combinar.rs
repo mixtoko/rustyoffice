@@ -1,5 +1,5 @@
-//! Mide combinar correspondencia: `cargo run --release --example combinar -p pdf -- N CARPETA [plantilla.docx]`.
-//! Sin plantilla hace una carta propia. Deja `cartas.docx` y `cartas.pdf` en la carpeta.
+//! Measures mail merge: `cargo run --release --example combinar -p pdf -- N CARPETA [plantilla.docx]`.
+//! Without a template it makes its own letter. It leaves `cartas.docx` and `cartas.pdf` in the folder.
 //! Without a template it also leaves `carta.docx` linked to `datos.csv`, for UI screenshots.
 use documento::combinar::{Datos, Plantilla};
 use documento::edicion::Editor;
