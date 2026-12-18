@@ -283,6 +283,7 @@ impl App {
             ];
         }
         v.extend(self.opciones_correspondencia(&marca));
+        v.extend(self.calc_tools_entries(&marca));
         v.extend(self.herramientas_herr(&marca));
         if !v.is_empty() {
             v.push(raya());

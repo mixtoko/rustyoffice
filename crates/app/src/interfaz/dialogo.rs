@@ -44,6 +44,8 @@ pub(super) enum Act {
     HacerHoja(datos::HaceHoja),
     /// The Name Box.
     Nombre(nombres::Hace),
+    /// RustyCalc tools of `calc_tools`.
+    Calc(super::calc_tools::CalcAct),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Abre {
@@ -286,6 +288,7 @@ impl App {
             Act::Hacer(h) => return self.hacer_celda(h),
             Act::HacerHoja(h) => return self.hacer_hoja(h),
             Act::Nombre(h) => return self.hacer_nombre(h),
+            Act::Calc(a) => return self.calc_act(a),
             _ => {}
         }
         if let Act::Abrir(x) = a {
@@ -309,7 +312,7 @@ impl App {
         }
         let Some(mut d) = self.dialogo.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) | Act::Nombre(_) => {}
+            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) | Act::Nombre(_) | Act::Calc(_) => {}
             Act::Aceptar => {
                 self.dialogo = Some(d);
                 return self.aceptar_dialogo();

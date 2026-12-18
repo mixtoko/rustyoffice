@@ -1,0 +1,126 @@
+//! AutoInput: completion of the text being typed from the texts already in the same column,
+//! as LibreOffice Calc does. The index of a column is built once (when typing starts in it)
+//! and bounded: only rows near the one being typed and a limited number of distinct texts,
+//! so a key never costs a scan of the whole column.
+use crate::{Libro, Rango, Tipo, MAX_FILAS};
+
+/// Rows looked at above and below the row being typed.
+pub const RADIUS: u32 = 10_000;
+/// Distinct texts kept per column.
+pub const MAX_ENTRIES: usize = 4_000;
+/// Longer texts are not proposed: they are not typed twice by hand.
+const MAX_LEN: usize = 255;
+
+#[derive(Debug, Default)]
+pub struct ColumnIndex {
+    /// Lowercased text and the text as written, sorted by the first; one per lowercased text.
+    entries: Vec<(String, String)>,
+}
+
+impl ColumnIndex {
+    /// Texts (not formulas) of column `col` of sheet `sheet` within [`RADIUS`] rows of `row`,
+    /// leaving that row out.
+    pub fn build(l: &Libro, sheet: usize, col: u32, row: u32) -> ColumnIndex {
+        let Some(h) = l.hojas.get(sheet) else { return ColumnIndex::default() };
+        let r = Rango { f0: row.saturating_sub(RADIUS), f1: row.saturating_add(RADIUS).min(MAX_FILAS - 1), c0: col, c1: col };
+        let mut entries: Vec<(String, String)> = vec![];
+        for (f, c) in h.en_rango(r) {
+            if f == row || c.formula || !matches!(c.tipo, Tipo::Compartido | Tipo::Propio) {
+                continue;
+            }
+            let t = l.crudo(h, c);
+            if t.is_empty() || t.len() > MAX_LEN || t.contains('\n') {
+                continue;
+            }
+            entries.push((t.to_lowercase(), t.to_string()));
+            if entries.len() >= MAX_ENTRIES * 4 {
+                // Many repeated texts: deduplicate now so that memory stays bounded.
+                dedup(&mut entries);
+                if entries.len() >= MAX_ENTRIES {
+                    break;
+                }
+            }
+        }
+        dedup(&mut entries);
+        entries.truncate(MAX_ENTRIES);
+        ColumnIndex { entries }
+    }
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+    /// The first text, in alphabetical order, that starts with `typed` (any case) and is
+    /// longer than it.
+    pub fn complete(&self, typed: &str) -> Option<&str> {
+        if typed.is_empty() {
+            return None;
+        }
+        let low = typed.to_lowercase();
+        let i = self.entries.partition_point(|e| e.0.as_str() < low.as_str());
+        self.entries[i..].iter().take_while(|e| e.0.starts_with(&low)).find(|e| e.0.len() > low.len()).map(|e| e.1.as_str())
+    }
+}
+
+fn dedup(v: &mut Vec<(String, String)>) {
+    v.sort();
+    v.dedup_by(|a, b| a.0 == b.0);
+}
+
+/// What the cell shows while typing `typed` with the suggestion `entry`: the typed text as
+/// it is, followed by the rest of the entry. `None` if they do not match.
+pub fn extend(typed: &str, entry: &str) -> Option<String> {
+    let n = typed.chars().count();
+    let rest: String = entry.chars().skip(n).collect();
+    let head: String = entry.chars().take(n).collect();
+    (head.to_lowercase() == typed.to_lowercase() && !rest.is_empty()).then(|| format!("{typed}{rest}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edicion::Editor;
+
+    fn book(cells: &[(u32, u32, &str)]) -> Libro {
+        let b = crate::nuevo::plantilla("Hoja1").escribir().unwrap();
+        let mut l = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::nuevo(b, false).unwrap();
+        e.escribir(&mut l, 0, cells.iter().map(|(f, c, t)| (*f, *c, t.to_string())).collect()).unwrap();
+        l
+    }
+
+    #[test]
+    fn completes_from_the_same_column() {
+        let l = book(&[(0, 0, "Manzana"), (1, 0, "mango"), (2, 0, "Pera"), (3, 0, "12"), (4, 0, "=\"Melón\""), (0, 1, "Melocotón")]);
+        let x = ColumnIndex::build(&l, 0, 0, 10);
+        assert_eq!(x.len(), 2 + 1, "numbers and formulas are left out");
+        assert_eq!(x.complete("ma"), Some("mango"));
+        assert_eq!(x.complete("MANZ"), Some("Manzana"));
+        assert_eq!(x.complete("p"), Some("Pera"));
+        assert_eq!(x.complete("pera"), None, "nothing left to add");
+        assert_eq!(x.complete("me"), None, "another column");
+        assert_eq!(x.complete(""), None);
+        // The row being typed is not its own suggestion.
+        assert_eq!(ColumnIndex::build(&l, 0, 0, 2).complete("p"), None);
+    }
+
+    #[test]
+    fn extends_keeping_what_was_typed() {
+        assert_eq!(extend("man", "Manzana").as_deref(), Some("manzana"));
+        assert_eq!(extend("Ñ", "ñandú").as_deref(), Some("Ñandú"));
+        assert_eq!(extend("x", "Manzana"), None);
+    }
+
+    #[test]
+    fn bounded_by_rows_and_entries() {
+        let mut v: Vec<(u32, u32, String)> = (0..50).map(|i| (i, 0, format!("Texto {i}"))).collect();
+        v.push((RADIUS + 100, 0, "Lejano".into()));
+        let cells: Vec<(u32, u32, &str)> = v.iter().map(|(f, c, t)| (*f, *c, t.as_str())).collect();
+        let l = book(&cells);
+        let x = ColumnIndex::build(&l, 0, 0, 60);
+        assert_eq!(x.len(), 50);
+        assert_eq!(x.complete("le"), None, "too far from the row being typed");
+        assert_eq!(x.complete("texto 4"), Some("Texto 40"));
+    }
+}

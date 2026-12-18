@@ -437,6 +437,7 @@ pub struct App {
     comun: comun::Comun,
     maq: maqueta::Maqueta,
     herr: herramientas::Herramientas,
+    calc: calc_tools::CalcState,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -590,6 +591,7 @@ impl App {
             combinar: None,
             dialogo: None,
             datos: Default::default(),
+            calc: Default::default(),
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
