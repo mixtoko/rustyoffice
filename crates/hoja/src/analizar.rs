@@ -280,7 +280,7 @@ fn valida(e: &Expr, matriz: bool) -> bool {
                     }
                     match x {
                         Expr::R(_) | Expr::Matriz(_) if rango => true,
-                        _ => valida(x, tipo == 'm' || matriz && tipo == 'e'),
+                        _ => valida(x, tipo == 'm' || matriz),
                     }
                 })
         }
@@ -290,6 +290,10 @@ fn valida(e: &Expr, matriz: bool) -> bool {
 /// `None` si usa algo que no se sabe calcular.
 pub fn compilar(f: &str) -> Option<Expr> {
     analizar(f).filter(|e| valida(e, false))
+}
+/// Para una fórmula matricial ({=…} en Excel), donde los rangos operan celda a celda.
+pub fn compilar_matriz(f: &str) -> Option<Expr> {
+    analizar(f).filter(|e| valida(e, true))
 }
 
 /// Celdas de las que depende una fórmula, aunque no se sepa calcular.
