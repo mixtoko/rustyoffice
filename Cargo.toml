@@ -12,6 +12,7 @@ documento={path="crates/documento"}
 maquetacion={path="crates/maquetacion"}
 pdf={path="crates/pdf"}
 presentacion={path="crates/presentacion"}
+odf={path="crates/odf"}
 zip={version="9",default-features=false,features=["deflate"]}
 [profile.release]
 lto="fat"
