@@ -265,7 +265,9 @@ impl Clipboard {
         unsafe {
             let h = GetClipboardData(f);
             let p = if h.is_null() { std::ptr::null_mut() } else { GlobalLock(h) as *const u8 };
-            let r = (!p.is_null()).then(|| std::slice::from_raw_parts(p, GlobalSize(h).min(clip::MAX_READ)).to_vec());
+            // More than that is refused, not cut: a cut picture or table is a broken one.
+            let n = if p.is_null() { 0 } else { GlobalSize(h) };
+            let r = (!p.is_null() && n <= clip::MAX_READ).then(|| std::slice::from_raw_parts(p, n).to_vec());
             if !p.is_null() {
                 GlobalUnlock(h);
             }
@@ -320,8 +322,14 @@ impl clip::Source for Clipboard {
         }
         let n = names();
         match mime {
-            clip::HTML => clip::from_cf_html(&self.get(n.html)?).map(String::into_bytes),
-            clip::PNG => self.get(n.png).filter(|b| b.starts_with(b"\x89PNG")).or_else(|| clip::dib_to_png(&self.get(CF_DIBV5).or_else(|| self.get(CF_DIB))?)),
+            clip::HTML => {
+                let h = self.get(n.html)?;
+                clip::guarded(|| clip::from_cf_html(&h)).map(String::into_bytes)
+            }
+            clip::PNG => self.get(n.png).filter(|b| b.starts_with(b"\x89PNG")).or_else(|| {
+                let d = self.get(CF_DIBV5).or_else(|| self.get(CF_DIB))?;
+                clip::guarded(|| clip::dib_to_png(&d))
+            }),
             clip::SHAPES => self.get(n.shapes),
             _ => None,
         }

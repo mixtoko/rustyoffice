@@ -99,7 +99,7 @@ impl App {
         v.leave_text();
         let i = v.current;
         let Some(e) = v.editor.as_mut() else { return false };
-        match e.paste_bytes(i, b) {
+        match crate::clip::guarded(|| Some(e.paste_bytes(i, b))).unwrap_or_else(|| Err("no se ha podido hacer".into())) {
             Ok(ids) => {
                 v.sel = ids;
                 v.touched();

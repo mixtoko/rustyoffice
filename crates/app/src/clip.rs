@@ -95,6 +95,12 @@ impl Offer {
     }
 }
 
+/// Runs a parser of another program's data: a bug in it gives nothing instead of taking the
+/// whole program down (pasting runs on the window's thread).
+pub fn guarded<T>(f: impl FnOnce() -> Option<T>) -> Option<T> {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).ok().flatten()
+}
+
 /// What a paste can read from the clipboard, whichever system provides it.
 pub trait Source {
     fn text(&mut self) -> Option<String>;
@@ -105,7 +111,7 @@ pub trait Source {
     fn image(&mut self) -> Option<Vec<u8>> {
         for m in IMAGES {
             if self.has(m) {
-                if let Some(b) = self.read(m).and_then(insertable_image) {
+                if let Some(b) = self.read(m).and_then(|b| guarded(|| insertable_image(b))) {
                     return Some(b);
                 }
             }
