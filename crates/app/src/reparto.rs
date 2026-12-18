@@ -50,7 +50,7 @@ pub fn pasar(c: Componente, archivos: Vec<PathBuf>) -> Result<(), String> {
 fn lanzar(c: Componente, archivos: &[PathBuf]) -> Result<(), String> {
     use std::process::{Command, Stdio};
     // El mismo programa, aunque lo hayan llamado por un enlace.
-    let exe = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| "oficina".into());
+    let exe = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| Componente::Oficina.id().into());
     let mut h = Command::new(exe)
         .arg("--componente")
         .arg(c.id())
@@ -72,7 +72,7 @@ pub fn quedarse(propio: Componente, archivos: Vec<PathBuf>) -> Vec<PathBuf> {
         if c == propio {
             mios = v;
         } else if let Err(e) = pasar(c, v) {
-            eprintln!("oficina: {e}");
+            eprintln!("{}: {e}", propio.id());
         }
     }
     mios
