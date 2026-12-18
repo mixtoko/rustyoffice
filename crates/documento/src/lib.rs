@@ -1,5 +1,6 @@
 //! Modelo de un documento de Word con todas las propiedades ya resueltas. Medidas en puntos.
 mod estilos;
+pub mod geometria;
 mod lector;
 pub mod edicion;
 mod numeracion;
@@ -366,6 +367,8 @@ pub enum Dibujo {
     Linea { grosor: f32, color: Color, sube: bool },
     /// Piezas con su posición (x, y, ancho, alto) dentro del grupo.
     Grupo(Vec<([f32; 4], Dibujo)>),
+    /// Forma con su contorno (el `prst` de DrawingML) y, encima, lo que lleve: texto o imagen.
+    Figura { geometria: Arc<str>, fondo: Option<Color>, borde: Option<(f32, Color)>, dentro: Option<Box<Dibujo>> },
     Hueco(String),
 }
 
@@ -481,6 +484,7 @@ pub fn parrafos<'a>(b: &'a [Bloque], f: &mut dyn FnMut(&'a Parrafo)) {
         match d {
             Dibujo::Caja { bloques, .. } => parrafos(bloques, f),
             Dibujo::Grupo(v) => v.iter().for_each(|x| dibujo(&x.1, f)),
+            Dibujo::Figura { dentro: Some(d), .. } => dibujo(d, f),
             _ => {}
         }
     }
