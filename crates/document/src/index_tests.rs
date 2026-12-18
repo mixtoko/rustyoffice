@@ -165,3 +165,37 @@ fn formulas_in_cells() {
     let f = Editor::new(e.bytes().unwrap()).unwrap();
     assert_eq!(f.paragraph(cells(&f)[7]).unwrap().text(), "7,50 €");
 }
+
+#[test]
+fn table_properties_styles_split_and_join() {
+    let mut e = editor_with(&format!("{}{}", table_xml(&[&["A", "B"], &["1", "2"], &["3", "4"]]), p("fin")));
+    let c = cells(&e);
+    let props = e.table_props(c[0]).unwrap();
+    assert_eq!(props, TableProps { width: None, align: crate::Align::Left, indent: 0., header: false, rows_split: true });
+    let new = TableProps { width: Some(300.), align: crate::Align::Center, indent: 0., header: true, rows_split: false };
+    e.set_table_props(at(c[2], 0), &new).unwrap();
+    assert_eq!(e.table_props(c[2]).unwrap(), new);
+    // The columns follow the width: 2000 + 2000 twips become 3000 + 3000.
+    let x = part(&mut e, "word/document.xml");
+    assert_eq!(x.matches("w:gridCol w:w=\"3000\"").count(), 2, "{x}");
+    let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
+    assert!(t.rows[0].header && t.rows[2].cant_split && t.align == crate::Align::Center);
+    // A built-in style: header fill and white bold text, a band on the second body row.
+    e.autoformat_table(at(c[0], 0), 2).unwrap();
+    let crate::Block::Table(t) = &e.doc.sections[0].blocks[0] else { panic!() };
+    assert_eq!(t.rows[0].cells[0].background, Some(0x4472C4));
+    assert_eq!(t.rows[2].cells[1].background, Some(0xD9E2F3));
+    assert_eq!(t.rows[1].cells[1].background, None);
+    let crate::Block::Paragraph(h) = &t.rows[0].cells[0].blocks[0] else { panic!() };
+    assert!(h.chunks[0].prop.bold && h.chunks[0].prop.color == Some(0xFFFFFF));
+    // Split before the third row, then join again.
+    let c = cells(&e);
+    e.split_table(at(c[4], 0)).unwrap();
+    assert_eq!(e.doc.sections[0].blocks.iter().filter(|b| matches!(b, crate::Block::Table(_))).count(), 2);
+    assert!(e.split_table(at(cells(&e)[0], 0)).is_err());
+    let c = cells(&e);
+    e.join_tables(at(c[0], 0)).unwrap();
+    let tables: Vec<usize> = e.doc.sections[0].blocks.iter().filter_map(|b| if let crate::Block::Table(t) = b { Some(t.rows.len()) } else { None }).collect();
+    assert_eq!(tables, [3]);
+    assert!(e.join_tables(at(cells(&e)[0], 0)).is_err());
+}

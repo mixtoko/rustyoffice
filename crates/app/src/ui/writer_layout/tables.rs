@@ -44,6 +44,9 @@ impl App {
             op("Ordenar filas…", "", Action::WriterLayout(Am::Sort)),
             op("Convertir tabla en texto", "", Action::WriterLayout(Am::TableToText)),
         ]
+        .into_iter()
+        .chain(Self::table_tool_options())
+        .collect()
     }
     pub(super) fn layout_table_cmd(&mut self, a: Am) {
         match a {
