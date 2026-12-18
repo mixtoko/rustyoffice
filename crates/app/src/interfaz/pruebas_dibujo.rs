@@ -325,3 +325,63 @@ fn medir_arrastre() {
     let asa = pant(&mut b, (f.caja[0] + f.caja[2] / 2., f.caja[1]));
     medir(&mut b, "girar", (asa.0, asa.1 - 22.), (asa.0 + 200., asa.1 + 100.));
 }
+
+#[test]
+fn guardar_odg_y_volver_a_abrirlo() {
+    let mut b = dibujo();
+    let r = trazar(&mut b, 5, (100., 100.), (250., 200.));
+    let e = trazar(&mut b, 6, (500., 100.), (650., 220.));
+    trazar(&mut b, 3, (200., 150.), (580., 160.));
+    let t = trazar(&mut b, 8, (100., 400.), (400., 450.));
+    assert!(vd(&mut b).texto.as_ref().is_some_and(|x| x.forma == t));
+    for c in "Esquema".chars() {
+        b.app.tecla(Tecla::Letra(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+    }
+    b.tecla(Tecla::Esc, false);
+    vd(&mut b).sel = vec![r];
+    b.app.op_dibujo(OpD::Girar(30));
+    b.app.op_dibujo(OpD::PaginaNueva);
+    b.app.op_dibujo(OpD::Forma(11));
+    let (p, q) = (pant(&mut b, (300., 200.)), pant(&mut b, (400., 300.)));
+    arrastrar(&mut b, p, q, 3);
+    let d = std::env::temp_dir().join(format!("oficina-dibujo-odg-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let id = b.app.pestanas[0].id;
+    let Some(Orden2::GuardarComo { nombre, .. }) = b.app.hacer(Accion::GuardarComo) else { panic!("pide dónde") };
+    assert_eq!(nombre, "Dibujo 1.odg");
+    // Without an extension it gets the drawing's.
+    b.app.guardar_en(id, d.join("esquema"));
+    let ruta = d.join("esquema.odg");
+    assert_eq!(b.app.pestanas[0].ruta, ruta, "{:?}", b.app.pestanas[0].nota);
+    assert!(!b.app.pestanas[0].cambiado());
+    assert_eq!(crate::formatos::odf(&ruta), Some(odf::Tipo::Dibujo));
+    if let Some(copia) = std::env::var_os("RUSTYDRAW_COPIA") {
+        std::fs::copy(&ruta, copia).unwrap();
+    }
+    // Opened again: still a drawing, two pages, glued connector and rotation kept.
+    let mut b = Banco::nuevo();
+    b.app.abrir(ruta.clone());
+    b.esperar();
+    assert!(vd(&mut b).es_dibujo(), "{:?}", b.app.pestanas[0].nota);
+    assert_eq!(vd(&mut b).num(), 2);
+    b.app.preparar_laminas().unwrap();
+    let s = diapositiva(&mut b);
+    assert!(s.contains("stCxn") && s.contains("endCxn") && s.contains(">Esquema<") && s.contains("rot=\"1800000\""), "{s}");
+    b.pintar();
+    let fs: Vec<FormaVista> = vd(&mut b).formas().to_vec();
+    assert_eq!(fs.len(), 4);
+    let _ = e;
+    // Moving the rectangle still drags the connector.
+    let rect = fs.iter().find(|f| !f.linea && f.giro != 0.).expect("el rectángulo girado").clone();
+    let con = fs.iter().find(|f| f.linea).unwrap().id;
+    let antes = extremos(&forma(&mut b, con));
+    let (p, q) = (pant(&mut b, centro(&rect)), pant(&mut b, (centro(&rect).0, centro(&rect).1 + 150.)));
+    arrastrar(&mut b, p, q, 4);
+    let despues = extremos(&forma(&mut b, con));
+    assert!((despues[0].1 - antes[0].1 - 150.).abs() < 2., "{antes:?} {despues:?}");
+    // Saved over the ODG it came from.
+    b.tecla(Tecla::Letra('s'), true);
+    assert!(!b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
+    assert_eq!(crate::formatos::odf(&ruta), Some(odf::Tipo::Dibujo));
+    std::fs::remove_dir_all(&d).unwrap();
+}
