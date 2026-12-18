@@ -30,6 +30,10 @@ mod native {
         Err("no hay corrector del sistema".into())
     }
 }
+// `--cfg com_check` type-checks the Windows checker on other systems: it is only std and raw COM.
+#[cfg(all(com_check, not(windows)))]
+#[path = "system/windows.rs"]
+mod windows_check;
 
 /// What a platform checker does. One call checks a whole batch of words.
 pub trait Native {
@@ -47,6 +51,9 @@ const BATCH: usize = 400;
 const BUDGET: Duration = Duration::from_millis(6);
 /// Longest wait for suggestions or a single check asked for directly.
 const WAIT: Duration = Duration::from_secs(3);
+/// Longest wait, when a threaded checker is dropped, for its thread to release the platform
+/// checker (it finishes the batch in hand first).
+const END_WAIT: Duration = Duration::from_secs(1);
 
 static OFF: AtomicBool = AtomicBool::new(false);
 /// Never use the system checker in this process (tests, which must give the same results on
@@ -128,8 +135,16 @@ enum Job {
 }
 
 enum Mode {
-    /// A thread of its own owns the platform checker.
-    Thread { jobs: Mutex<mpsc::Sender<Job>>, done: Arc<Mutex<Vec<(Box<str>, bool)>>>, pending: Arc<AtomicUsize> },
+    /// A thread of its own owns the platform checker. `ended` disconnects once the thread has
+    /// released it.
+    Thread {
+        jobs: Mutex<mpsc::Sender<Job>>,
+        done: Arc<Mutex<Vec<(Box<str>, bool)>>>,
+        pending: Arc<AtomicUsize>,
+        ended: Mutex<mpsc::Receiver<()>>,
+        // In a mutex, like the channels, so that dictionaries stay `RefUnwindSafe`.
+        thread: Mutex<Option<std::thread::JoinHandle<()>>>,
+    },
     /// Only the thread that made it may call it: words wait in a queue until that thread
     /// collects.
     Inline { native: Box<dyn Native + Send + Sync + std::panic::RefUnwindSafe>, queue: Mutex<Vec<Box<str>>>, owner: Owner },
@@ -184,11 +199,12 @@ impl Checker {
     pub fn threaded(make: impl FnOnce() -> Result<Box<dyn Native>, String> + Send + 'static) -> Result<Checker, String> {
         let (tx, rx) = mpsc::channel::<Job>();
         let (ready_tx, ready_rx) = mpsc::channel();
+        let (end_tx, end_rx) = mpsc::channel::<()>();
         let done: Arc<Mutex<Vec<(Box<str>, bool)>>> = Arc::default();
         let pending = Arc::new(AtomicUsize::new(0));
         let waker: Arc<Mutex<Option<Waker>>> = Arc::default();
         let (d, p, w) = (done.clone(), pending.clone(), waker.clone());
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("system-spelling".into())
             .spawn(move || {
                 let n = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(make)).unwrap_or_else(|_| Err("el corrector del sistema falló".into())) {
@@ -202,10 +218,13 @@ impl Checker {
                     }
                 };
                 work(&*n, rx, &d, &p, &w);
+                // Released here, on the thread that made it (COM), before `drop` hears of it.
+                drop(n);
+                drop(end_tx);
             })
             .map_err(|e| e.to_string())?;
         ready_rx.recv_timeout(Duration::from_secs(20)).map_err(|_| "el corrector del sistema no responde".to_string())??;
-        Ok(Checker { mode: Mode::Thread { jobs: Mutex::new(tx), done, pending }, waker })
+        Ok(Checker { mode: Mode::Thread { jobs: Mutex::new(tx), done, pending, ended: Mutex::new(end_rx), thread: Mutex::new(Some(thread)) }, waker })
     }
     /// A checker that must only be called from this thread.
     pub fn inline(native: Box<dyn Native + Send + Sync + std::panic::RefUnwindSafe>) -> Checker {
@@ -222,7 +241,7 @@ impl Checker {
     /// Queues a word; its answer comes from `results`.
     pub fn submit(&self, w: Box<str>) {
         match &self.mode {
-            Mode::Thread { jobs, pending, done } => {
+            Mode::Thread { jobs, pending, done, .. } => {
                 pending.fetch_add(1, Ordering::Relaxed);
                 let sent = jobs.lock().map(|j| j.send(Job::Check(w.clone())).is_ok()).unwrap_or(false);
                 if !sent {
@@ -329,6 +348,21 @@ impl Checker {
                 }
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| native.suggest(&crate::clear(w), max))).unwrap_or_default()
             }
+        }
+    }
+}
+
+impl Drop for Checker {
+    /// Closes a threaded checker's queue and waits, briefly, for its thread to release the
+    /// platform checker and end: the program never exits while that thread is still tearing
+    /// COM down. A thread stuck in the platform checker is left behind after `END_WAIT`.
+    fn drop(&mut self) {
+        let Mode::Thread { jobs, ended, thread, .. } = &mut self.mode else { return };
+        drop(std::mem::replace(jobs.get_mut().unwrap_or_else(|e| e.into_inner()), mpsc::channel().0));
+        let r = ended.get_mut().unwrap_or_else(|e| e.into_inner()).recv_timeout(END_WAIT);
+        let t = thread.get_mut().unwrap_or_else(|e| e.into_inner()).take();
+        if let (Err(mpsc::RecvTimeoutError::Disconnected), Some(t)) = (r, t) {
+            let _ = t.join();
         }
     }
 }
@@ -475,6 +509,35 @@ mod tests {
         assert_eq!(c.suggest("cxsa", 5), ["csa"]);
         // A checker that cannot start says why.
         assert!(Checker::threaded(|| Err("no".into())).is_err());
+    }
+
+    /// Dropping a threaded checker waits until its thread has released the platform checker,
+    /// there and not here.
+    #[test]
+    fn dropping_waits_for_the_thread_to_release_the_checker() {
+        struct Noted(Arc<Mutex<Option<std::thread::ThreadId>>>);
+        impl Native for Noted {
+            fn misspelled(&self, words: &[&str]) -> Vec<bool> {
+                vec![false; words.len()]
+            }
+            fn suggest(&self, _: &str, _: usize) -> Vec<String> {
+                vec![]
+            }
+        }
+        impl Drop for Noted {
+            fn drop(&mut self) {
+                // Slow to release, as COM may be.
+                std::thread::sleep(Duration::from_millis(50));
+                *self.0.lock().unwrap() = Some(std::thread::current().id());
+            }
+        }
+        let released = Arc::new(Mutex::new(None));
+        let r = released.clone();
+        let c = Checker::threaded(move || Ok(Box::new(Noted(r)) as Box<dyn Native>)).unwrap();
+        c.submit("hola".into());
+        drop(c);
+        let by = released.lock().unwrap().expect("released before the drop returned");
+        assert_ne!(by, std::thread::current().id());
     }
 
     /// The real checker on Windows: its threads start and end without touching a COM object
