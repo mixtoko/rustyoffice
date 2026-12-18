@@ -392,8 +392,23 @@ impl L {
         if let Some(c) = s.hijo("w:cols") {
             p.columnas = c.atr("w:num").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
             p.espacio_col = c.atr("w:space").and_then(tw).unwrap_or(36.);
+            p.linea_col = matches!(c.atr("w:sep"), Some("1" | "true" | "on"));
         }
         p.inicio_num = s.hijo("w:pgNumType").and_then(|n| n.atr("w:start")).and_then(|v| v.parse().ok());
+        p.num_formato = s.hijo("w:pgNumType").and_then(|n| n.atr("w:fmt")).filter(|f| super::odt_escribir::formato_odf(f).is_some() && *f != "decimal").map(String::from);
+        if let Some(b) = s.hijo("w:pgBorders") {
+            let v = bordes_tabla(b);
+            let desde_pagina = b.atr("w:offsetFrom") == Some("page");
+            // Top, bottom, left, right, and the margin on that side.
+            for (k, m) in [(0, p.margen[0]), (1, p.margen[2]), (2, p.margen[3]), (3, p.margen[1])] {
+                if let Some(Some(mut l)) = v[k].clone() {
+                    if desde_pagina {
+                        l.espacio = (m - l.espacio - l.ancho).max(0.);
+                    }
+                    p.bordes[k] = Some(l);
+                }
+            }
+        }
         p
     }
 
@@ -414,6 +429,9 @@ impl L {
     fn seccion(&mut self, s: Option<&E>, bloques: Vec<Bloque>, cabs: &mut [Option<String>; 6]) -> Seccion {
         let Some(s) = s else { return Seccion { pagina: Pagina::default(), continua: false, bloques } };
         let mut p = self.pagina_basica(s);
+        if val(s, "w:vAlign").is_some_and(|v| v != "top") {
+            self.doc.avisar("La alineación vertical de la página no se guarda en ODT.");
+        }
         // Lo que no se dice se hereda de la sección anterior.
         for x in s.elems() {
             let pie = x.es("w:footerReference");
@@ -847,11 +865,15 @@ impl L {
     }
 
     fn vml(&mut self, p: &E) -> Option<Ins> {
-        let forma = p.elems().find(|x| x.n.starts_with("v:"))?;
+        // The shape, not the type it is made from (`v:shapetype` goes before it).
+        let forma = p.elems().find(|x| x.n.starts_with("v:") && x.n != "v:shapetype")?;
         let estilo = forma.atr("style").unwrap_or("");
         let dato = |k: &str| estilo.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).and_then(|x| medida(x.1.trim()));
         let ancho = dato("width").unwrap_or(72.).clamp(1., 5000.);
         let alto = dato("height").unwrap_or(72.).clamp(1., 5000.);
+        if let Some(t) = forma.hijo("v:textpath").filter(|t| t.atr("string").is_some()) {
+            return Some(Ins::Rotulo(Box::new(rotulo_vml(forma, t, estilo, ancho, alto))));
+        }
         if let Some(t) = forma.buscar("w:txbxContent") {
             let campos = std::mem::take(&mut self.campos);
             let bloques = self.bloques(t);
@@ -979,6 +1001,60 @@ impl L {
     }
 }
 
+/// A VML text path (watermark or old WordArt), with its place on the page.
+fn rotulo_vml(forma: &E, t: &E, estilo: &str, ancho: f32, alto: f32) -> Rotulo {
+    let dato = |k: &str| estilo.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).map(|x| x.1.trim());
+    let texto: String = t.atr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
+    let fuente = t.atr("style").unwrap_or("").split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == "font-family")).map(|x| x.1.trim().trim_matches(['"', '\'']).to_string()).filter(|f| !f.is_empty()).unwrap_or_else(|| "Calibri".into());
+    let color = match forma.atr("fillcolor").unwrap_or("silver").trim() {
+        c if c.starts_with('#') && c.len() == 7 => c[1..].to_ascii_uppercase(),
+        c if c.starts_with('#') && c.len() == 4 => c[1..].chars().flat_map(|x| [x, x]).collect::<String>().to_ascii_uppercase(),
+        "black" => "000000".into(),
+        "gray" | "grey" => "808080".into(),
+        "red" => "FF0000".into(),
+        "blue" => "0000FF".into(),
+        _ => "C0C0C0".into(),
+    };
+    let opacidad = forma.hijo("v:fill").and_then(|f| f.atr("opacity")).and_then(|o| {
+        let o = o.trim();
+        let x = if let Some(f) = o.strip_suffix('f') { f.parse::<f32>().ok()? / 65536. } else if let Some(p) = o.strip_suffix('%') { p.parse::<f32>().ok()? / 100. } else { o.parse::<f32>().ok()? };
+        x.is_finite().then_some(x.clamp(0., 1.))
+    });
+    let giro = dato("rotation").and_then(|r| r.trim_end_matches("fd").parse::<f32>().ok()).filter(|g| g.is_finite()).map_or(0., |g| {
+        let g = (-g).rem_euclid(360.);
+        if g > 180. { g - 360. } else { g }
+    });
+    let ancla = (dato("position") == Some("absolute")).then(|| {
+        let rel = |k: &str| dato(k).unwrap_or("text");
+        let al = |k: &str| match dato(k) {
+            Some("center") => Some(1),
+            Some("left" | "top") => Some(0),
+            Some("right" | "bottom") => Some(2),
+            _ => None,
+        };
+        Ancla {
+            x: dato("margin-left").and_then(medida).unwrap_or(0.),
+            y: dato("margin-top").and_then(medida).unwrap_or(0.),
+            rel_h: match rel("mso-position-horizontal-relative") {
+                "page" => RelH::Pagina,
+                "margin" => RelH::Margen,
+                _ => RelH::Columna,
+            },
+            rel_v: match rel("mso-position-vertical-relative") {
+                "page" => RelV::Pagina,
+                "margin" => RelV::Margen,
+                _ => RelV::Parrafo,
+            },
+            alin_h: al("mso-position-horizontal").map(|k| [AlinH::Izq, AlinH::Centro, AlinH::Der][k]),
+            alin_v: al("mso-position-vertical").map(|k| [AlinV::Arriba, AlinV::Centro, AlinV::Abajo][k]),
+            ajuste: if dato("z-index").is_some_and(|z| z.starts_with('-')) { Ajuste::Detras } else { Ajuste::Delante },
+            margen: 0.,
+        }
+    });
+    let marca_agua = forma.atr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject"));
+    Rotulo { texto, fuente, color, opacidad: opacidad.unwrap_or(1.), giro, ancho, alto, ancla, marca_agua }
+}
+
 fn recoger_filas<'a>(t: &'a E, v: &mut Vec<&'a E>) {
     for x in t.elems() {
         match x.n.as_str() {
@@ -1055,8 +1131,14 @@ fn tipo_campo(instr: &str) -> Option<Campo> {
         "AUTHOR" | "LASTSAVEDBY" => Campo::Autor,
         "FILENAME" => Campo::Archivo,
         "NUMWORDS" => Campo::Palabras,
+        "SEQ" => Campo::Secuencia(nombre_secuencia(instr.split_whitespace().nth(1)?)?),
         _ => return None,
     })
+}
+/// The name of a sequence, as a safe identifier for both formats.
+pub(super) fn nombre_secuencia(s: &str) -> Option<String> {
+    let n: String = s.trim_matches('"').chars().filter(|c| c.is_alphanumeric() || *c == '_').take(40).collect();
+    (!n.is_empty()).then_some(n)
 }
 fn enlace_campo(instr: &str) -> Option<String> {
     let mut p = instr.split_whitespace();
