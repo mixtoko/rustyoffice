@@ -68,6 +68,7 @@ impl App {
             cell: None,
             pdf: false,
             props: None,
+            password: None,
         });
         self.choose(self.tabs.len() - 1);
     }
@@ -133,6 +134,9 @@ impl App {
     }
     /// Answer from the save dialog.
     pub(super) fn save_to(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        if let Some(o) = self.password_save_as(id, &path).or_else(|| self.password_plain_copy(id, &path)) {
+            return o;
+        }
         let i = self.tabs.iter().position(|p| p.id == id)?;
         if i != self.current {
             self.choose(i);
@@ -196,7 +200,9 @@ impl App {
             return None;
         }
         let output = self.data.output.clone();
+        let key = self.take_pending_password();
         let p = self.tabs.get_mut(self.current)?;
+        let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
         let mut lost = vec![];
         let r = (|| -> Result<bool, String> {
             let ooxml = match &mut p.view {
@@ -228,6 +234,7 @@ impl App {
             };
             let b;
             (b, lost) = super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?;
+            let b = crate::encrypted::seal(key.as_ref(), b)?;
             ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
             Ok(true)
         })();
@@ -236,6 +243,8 @@ impl App {
             Ok(true) => {
                 crate::recent::record(&path);
                 p.stamp = stamp(&path);
+                crate::encrypted::saved(&p.path, &path, key.as_ref());
+                p.password = key;
                 p.note = Some(match crate::formats::warn_once(&path, &lost) {
                     Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
                     None => "Guardado".into(),

@@ -549,10 +549,12 @@ impl App {
                 let focus = d.focus == id;
                 o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                 o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
-                let field = d.fields.get(&id).cloned().unwrap_or_default();
-                // Dots, one per character; the cursor keeps its place among them.
-                let points = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
-                let hidden = TextField { text: "•".repeat(field.text.chars().count()), cur: points(field.cur), anchor: points(field.anchor) };
+                // Dots, one per character; the cursor keeps its place among them. The text is
+                // not copied: it is a password.
+                let hidden = d.fields.get(&id).map_or_else(TextField::default, |field| {
+                    let points = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
+                    TextField { text: "•".repeat(field.text.chars().count()), cur: points(field.cur), anchor: points(field.anchor) }
+                });
                 let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
                 if focus {
                     let face = self.fonts.find("Carlito", false, false);

@@ -185,6 +185,7 @@ impl Screen for App {
         App::quit(self)
     }
     fn flush(&mut self) {
+        self.password_exit();
         self.tabs.clear()
     }
     fn has_text_selection(&mut self) -> bool {

@@ -12,6 +12,7 @@ mod dnd;
 mod clipboard;
 mod text_field;
 mod component;
+mod encrypted;
 mod formats;
 mod instance;
 mod ui;

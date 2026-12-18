@@ -93,7 +93,8 @@ impl App {
     fn pending(&self, p: &Tab) -> bool {
         let r = &self.common.recovery;
         let Some(a) = &r.storage else { return false };
-        if p.is_loading {
+        // A protected document is never copied in the clear.
+        if p.is_loading || p.password.is_some() {
             return false;
         }
         if p.is_modified() {
