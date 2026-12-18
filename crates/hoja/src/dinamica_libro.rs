@@ -817,7 +817,11 @@ fn tiempo_dinamica() {
         filas.push(format!("{};{};{};{};{}", reg[(x % 4) as usize], prod[(x / 4 % 5) as usize], x % 12 + 1, x % 990 + 10, x % 50 + 1));
     }
     let v: Vec<&str> = filas.iter().map(|s| s.as_str()).collect();
-    let (mut l, mut e) = crate::dinamica::pruebas::libro(&v);
+    let (l, mut e) = crate::dinamica::pruebas::libro(&v);
+    // Como al abrirlo de disco: sin cambios pendientes.
+    let b = e.bytes(&l).unwrap();
+    let mut l = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::nuevo(b, false).unwrap();
     let mut d = Definicion::nueva(0, Rango { f0: 0, c0: 0, f1: 100_000, c1: 4 });
     d.filas = vec![0, 1];
     d.columnas = vec![2];

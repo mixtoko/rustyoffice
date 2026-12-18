@@ -9,6 +9,7 @@ use crate::{letras, referencia, Libro, Rango, MAX_COLS, MAX_FILAS};
 use ooxml::arbol::{escapar, Arbol, Elem, Hijo};
 use ooxml::{Error, Paquete};
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 type R<T> = Result<T, String>;
 
@@ -692,7 +693,14 @@ impl Editor {
                 v.insert((tras + 1).min(v.len()), e);
             })?;
             s.renumerar(tras + 1, 1)?;
-            s.releer(l)
+            if tras + 1 < l.hojas.len() {
+                return s.releer(l);
+            }
+            // Al final no se mueve nada: basta con añadirla, sin volver a leer todo el libro.
+            l.hojas.push(Arc::new(crate::Hoja { nombre: nombre.clone(), cargada: true, ..Default::default() }));
+            s.partes.push(parte);
+            s.k.push(Cambios::default());
+            Ok(())
         })?;
         Ok(tras + 1)
     }
