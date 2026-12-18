@@ -1,4 +1,5 @@
-//! Formatos de número y fecha de Excel, presentados en es-ES.
+//! Formatos de número y fecha de Excel, presentados según la configuración regional.
+use crate::regional::{actual, Convenciones};
 use crate::tema::Color;
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -37,7 +38,8 @@ enum P {
 struct Seccion {
     cond: Option<(&'static str, f64)>,
     color: Option<Color>,
-    ingles: bool,
+    /// Month and day names fixed by a `[$-409]` tag: 0 locale's, 1 Spanish, 2 English.
+    lengua: u8,
     miles: bool,
     escala: i32,
     p: Vec<P>,
@@ -49,6 +51,8 @@ pub struct Formato {
     /// El código tiene algo que no se entiende: se usa General.
     pub desconocido: bool,
     codigo: Box<str>,
+    /// Built-in id drawn as the locale writes it (short date, currency…), or 0.
+    sistema: u8,
 }
 
 /// Formatos integrados, con las variantes españolas.
@@ -186,7 +190,13 @@ fn seccion(t: &str) -> Option<Seccion> {
                         "F400" | "X-SYSTIME" => return seccion("h:mm:ss"),
                         l => {
                             let id = u32::from_str_radix(l, 16).unwrap_or(0) & 0x3FF;
-                            s.ingles = id == 9 || l.starts_with("EN");
+                            s.lengua = if id == 9 || l.starts_with("EN") {
+                                2
+                            } else if id == 0x0A || l.starts_with("ES") {
+                                1
+                            } else {
+                                0
+                            };
                         }
                     }
                     lit(&mut s.p, sim);
@@ -364,7 +374,7 @@ pub fn general(v: f64, max: usize) -> String {
         let m = if m.contains('.') { m.trim_end_matches('0').trim_end_matches('.') } else { m };
         let e: i32 = e.parse().unwrap_or(0);
         let g = if e < 0 { '-' } else { '+' };
-        return format!("{signo}{}E{g}{:02}", m.replace('.', ","), e.abs());
+        return format!("{signo}{}E{g}{:02}", m.replace('.', actual().decimal.encode_utf8(&mut [0; 4])), e.abs());
     }
     let dec = if barra {
         (max as i32 - 1 - a.log10().floor() as i32).clamp(0, 24) as usize
@@ -377,20 +387,10 @@ pub fn general(v: f64, max: usize) -> String {
     if f.is_empty() {
         if e == "0" { "0".into() } else { format!("{signo}{e}") }
     } else {
-        format!("{signo}{e},{f}")
+        format!("{signo}{e}{}{f}", actual().decimal)
     }
 }
 
-const MESES: [&str; 12] = [
-    "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
-    "noviembre", "diciembre",
-];
-const DIAS: [&str; 7] = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
-const MONTHS: [&str; 12] = [
-    "January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-    "November", "December",
-];
-const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /// Número de serie de una fecha válida.
 pub fn serie(y: i64, m: u32, d: u32, f1904: bool) -> Option<f64> {
@@ -441,8 +441,33 @@ impl Formato {
     pub fn analizar(c: &str) -> Formato {
         let c = if c.is_empty() { "General" } else { c };
         match partir(c).iter().take(4).map(|s| seccion(s)).collect::<Option<Vec<_>>>() {
-            Some(s) => Formato { s, desconocido: false, codigo: c.into() },
-            None => Formato { s: vec![seccion("General").unwrap_or_default()], desconocido: true, codigo: c.into() },
+            Some(s) => Formato { s, desconocido: false, codigo: c.into(), sistema: 0 },
+            None => Formato { s: vec![seccion("General").unwrap_or_default()], desconocido: true, codigo: c.into(), sistema: 0 },
+        }
+    }
+    /// A built-in format by its id; the ones that depend on the locale are drawn as it says,
+    /// as Excel and LibreOffice do with the system short date or currency.
+    pub fn integrado(id: u32) -> Formato {
+        let mut f = Formato::analizar(integrado(id).unwrap_or("General"));
+        if crate::regional::depende(id) {
+            f.sistema = id as u8;
+        }
+        f
+    }
+    /// The same format as the current locale writes it, if it depends on the locale.
+    fn local(&self) -> Option<&'static Formato> {
+        if self.sistema == 0 {
+            return None;
+        }
+        let r = actual().regional;
+        crate::regional::integrado_local(self.sistema as u32, r)?;
+        Some(&locales(r)[self.sistema as usize])
+    }
+    /// The code to show for editing: the locale's own for a built-in that depends on it.
+    pub fn codigo_local(&self) -> &str {
+        match self.sistema {
+            0 => &self.codigo,
+            id => crate::regional::integrado_local(id as u32, actual().regional).unwrap_or(&self.codigo),
         }
     }
 
@@ -469,6 +494,9 @@ impl Formato {
     }
 
     pub fn texto(&self, t: &str) -> Formateado {
+        if let Some(f) = self.local() {
+            return f.texto(t);
+        }
         let s = if self.s.len() >= 4 {
             Some(&self.s[3])
         } else {
@@ -488,6 +516,9 @@ impl Formato {
     }
 
     pub fn numero(&self, v: f64, f1904: bool) -> Formateado {
+        if let Some(f) = self.local() {
+            return f.numero(v, f1904);
+        }
         // La sección de texto no cuenta para los números.
         let mut n = self.s.len().min(3);
         if n > 1 && n == self.s.len() && self.s[n - 1].p.contains(&P::Texto) {
@@ -542,6 +573,7 @@ const HUECO: char = '\u{2007}';
 
 impl Seccion {
     fn num(&self, v: f64, o: &mut Formateado, signo: bool) {
+        let cv = actual();
         let pct = self.p.iter().filter(|p| **p == P::Pct).count() as i32;
         let mut a = v.abs() * 100f64.powi(pct) / 1000f64.powi(self.escala);
         let punto = self.p.iter().position(|p| *p == P::Punto).unwrap_or(usize::MAX);
@@ -591,7 +623,7 @@ impl Seccion {
                             }
                         }
                         if self.miles && pos > 0 && pos % 3 == 0 && (pos < ent.len() || por == '0') {
-                            o.texto.push('.');
+                            o.texto.push(cv.miles);
                         }
                     };
                     if ie == 0 {
@@ -620,7 +652,7 @@ impl Seccion {
                     if ne == 0 && !ent.is_empty() {
                         o.texto.push_str(&String::from_utf8_lossy(ent));
                     }
-                    o.texto.push(',')
+                    o.texto.push(cv.decimal)
                 }
                 P::Pct => o.texto.push('%'),
                 P::Exp(mas) => {
@@ -734,7 +766,12 @@ impl Seccion {
         let (a, me, d, sem) = fecha(dia, f1904);
         let ap = self.p.contains(&P::AmPm);
         let w = |o: &mut Formateado, x: i64, n: usize| o.texto.push_str(&format!("{x:0n$}"));
-        let (meses, dias) = if self.ingles { (&MONTHS, &DAYS) } else { (&MESES, &DIAS) };
+        let cv: &Convenciones = match self.lengua {
+            1 => &crate::regional::ES_ES,
+            2 => &crate::regional::EN_US,
+            _ => actual(),
+        };
+        let (meses, dias) = (&cv.meses, &cv.dias);
         let corto = |s: &str| s.chars().take(3).collect::<String>();
         for p in &self.p {
             match p {
@@ -757,7 +794,7 @@ impl Seccion {
                 P::Seg(n) => w(o, s, (*n).min(2)),
                 P::SubSeg(n) => {
                     let f = format!("{:03}", ms % 1000);
-                    o.texto.push(',');
+                    o.texto.push(actual().decimal);
                     o.texto.push_str(&f[..(*n).min(3)]);
                 }
                 P::TotH(n) => w(o, seg / 3600, (*n).min(9)),
@@ -772,6 +809,13 @@ impl Seccion {
             }
         }
     }
+}
+
+/// The locale-dependent built-ins of one locale, parsed once.
+fn locales(r: crate::regional::Regional) -> &'static [Formato] {
+    use std::sync::OnceLock;
+    static T: [OnceLock<Vec<Formato>>; 3] = [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    T[r as usize].get_or_init(|| (0..50).map(|id| Formato::analizar(crate::regional::integrado_local(id, r).unwrap_or("General"))).collect())
 }
 
 pub fn formatear(v: f64, codigo: &str, f1904: bool) -> Formateado {
@@ -858,6 +902,30 @@ mod pruebas {
         assert_eq!(t(0.00012, "0.0E+0"), "1,2E-4");
         assert_eq!(t(9.999, "0.00E+00"), "1,00E+01");
         assert_eq!(t(12345., "##0.0E+0"), "12,3E+3");
+    }
+    #[test]
+    fn segun_la_configuracion_regional() {
+        use crate::regional::{con, Regional::*};
+        con(EnUs, || {
+            assert_eq!(t(1234.5, "#,##0.00"), "1,234.50");
+            assert_eq!(t(-1234567.891, "#,##0.0"), "-1,234,567.9");
+            assert_eq!(t(0.256, "0.0%"), "25.6%");
+            assert_eq!((t(1.1, "General"), general(1234567.891, 15), t(12345., "0.00E+00")), ("1.1".into(), "1234567.891".into(), "1.23E+04".into()));
+            assert_eq!(t(45000., "dddd d mmmm"), "Wednesday 15 March");
+            // A tag fixes the names; the separators follow the locale, as in Excel.
+            assert_eq!(t(45000., "[$-C0A]mmmm"), "marzo");
+            assert_eq!(t(0.0000144, "mm:ss.0"), "00:01.2");
+            // Built-ins that depend on the locale: short date and currency.
+            let (fecha, moneda) = (Formato::integrado(14), Formato::integrado(7));
+            assert_eq!((fecha.numero(46387., false).texto, moneda.numero(-1200.5, false).texto), ("12/31/2026".into(), "($1,200.50)".into()));
+            assert_eq!(fecha.codigo_local(), "m/d/yyyy");
+            // A code written in the file is not a built-in: kept as it is.
+            assert_eq!(t(46387., "dd/mm/yyyy"), "31/12/2026");
+        });
+        con(EnGb, || assert_eq!((Formato::integrado(14).numero(46387., false).texto, Formato::integrado(8).numero(3., false).texto), ("31/12/2026".into(), "£3.00".into())));
+        let fecha = Formato::integrado(14);
+        assert_eq!((fecha.numero(46387., false).texto, fecha.codigo_local(), fecha.codigo()), ("31/12/2026".into(), "dd/mm/yyyy", "dd/mm/yyyy"));
+        assert_eq!(Formato::integrado(4).numero(1234.5, false).texto, "1.234,50");
     }
     #[test]
     fn general_y_raros() {

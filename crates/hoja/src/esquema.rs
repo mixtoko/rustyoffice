@@ -406,12 +406,12 @@ impl Editor {
             let mut nivel = Niveles::default();
             for (j, g) in grupos.iter().enumerate() {
                 let (a, b) = (g.0 + j as u32, g.1 + j as u32);
-                let titulo = if g.2.is_empty() { "(vacío) Total".to_string() } else { format!("{} Total", g.2) };
+                let titulo = format!("{} Total", if g.2.is_empty() { crate::rotulos::rotulo("(vacío)") } else { &g.2 });
                 total(e, l, &mut v, b + 1, titulo, a, b)?;
                 nivel.cambiar(a, b, 1);
             }
             let fin = r.f1 + n;
-            total(e, l, &mut v, fin + 1, "Total general".to_string(), r.f0 + 1, fin)?;
+            total(e, l, &mut v, fin + 1, crate::rotulos::rotulo("Total general").to_string(), r.f0 + 1, fin)?;
             e.cambiar_sin_apuntar(l, vec![(i, v)])?;
             let h = Arc::make_mut(&mut l.hojas[i]);
             h.esquema.filas.cambiar(r.f0 + 1, fin, 1);

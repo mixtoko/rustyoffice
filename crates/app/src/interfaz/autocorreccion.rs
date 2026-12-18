@@ -77,7 +77,7 @@ impl App {
             Some(Vista::Word(v)) => v.erratas.idioma.clone(),
             _ => None,
         };
-        elegido.unwrap_or_else(|| crate::vista_word::ortografia::IDIOMA_DEFECTO.into())
+        elegido.unwrap_or_else(|| crate::vista_word::ortografia::idioma_defecto().to_string())
     }
     fn reglas_auto(&self, texto: bool) -> Option<Opciones> {
         if !self.orto.autocorreccion {
