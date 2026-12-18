@@ -885,6 +885,11 @@ pub struct Lector {
     pub primero: i64,
 }
 impl Lector {
+    /// Forgets a master, layout or theme read before, because it was edited.
+    pub(crate) fn olvidar(&mut self, parte: &str) {
+        let k = parte.trim_start_matches('/').to_ascii_lowercase();
+        self.cache.partes.retain(|n, _| n.trim_start_matches('/').to_ascii_lowercase() != k);
+    }
     pub fn nuevo(q: &mut Paquete, x: &Nodo, rels: &Relaciones) -> Lector {
         let med = |k: &str, d: f32| x.hijo("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tablas = rels.values().find(|r| r.tipo == "tableStyles").and_then(|r| q.xml(&r.destino).ok());
@@ -957,8 +962,16 @@ fn notas(m: &mut Motor, p: &Parte) -> String {
 }
 
 fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) -> Vec<FormaVista> {
-    let diseno = m.de_tipo(p, "slideLayout");
-    let patron = diseno.as_ref().and_then(|d| m.de_tipo(d, "slideMaster"));
+    // A layout or a master is drawn as a slide of its own, to edit it: its placeholders are shapes.
+    let (es_diseno, es_patron) = (p.nodo.es("sldLayout"), p.nodo.es("sldMaster"));
+    let diseno = if es_diseno || es_patron { None } else { m.de_tipo(p, "slideLayout") };
+    let patron = if es_patron {
+        Some(p.clone())
+    } else if es_diseno {
+        m.de_tipo(p, "slideMaster")
+    } else {
+        diseno.as_ref().and_then(|d| m.de_tipo(d, "slideMaster"))
+    };
     let tema = patron.as_ref().and_then(|t| m.de_tipo(t, "theme"));
     let base = tema.as_ref().map(|t| Tema::leer(&t.nodo)).unwrap_or_default();
     let propio = |n: Option<&Nodo>| n.and_then(|n| n.ruta(&["clrMapOvr", "overrideClrMapping"])).cloned();
@@ -969,7 +982,7 @@ fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) -> Vec<Form
     let mut o = Lote::default();
     let caja = [0., 0., pag.ancho, pag.alto];
     // Fondo: el de la diapositiva, el diseño o el patrón.
-    let capas: Vec<&Arc<Parte>> = [Some(p), diseno.as_ref(), patron.as_ref()].into_iter().flatten().collect();
+    let capas: Vec<&Arc<Parte>> = [Some(p), diseno.as_ref(), patron.as_ref().filter(|_| !es_patron)].into_iter().flatten().collect();
     let fondo = capas.iter().find_map(|c| Some((c.nodo.ruta(&["cSld", "bg"])?, c.rels.clone())));
     if let Some((b, rels)) = fondo {
         let f = if let Some(b) = b.hijo("bgPr") {
@@ -1001,7 +1014,7 @@ fn una(m: &mut Motor, p: &Arc<Parte>, numero: i64, pag: &mut Pagina) -> Vec<Form
     let fondo = l.fondo;
     let ve = |n: &Nodo| !matches!(n.atr("showMasterSp"), Some("0" | "false"));
     let del_patron = ve(&p.nodo) && diseno.as_ref().is_none_or(|d| ve(&d.nodo));
-    for (c, va, marc) in [(patron.as_ref(), del_patron, false), (diseno.as_ref(), ve(&p.nodo), false), (Some(p), true, true)] {
+    for (c, va, marc) in [(patron.as_ref().filter(|_| !es_patron), del_patron, false), (diseno.as_ref(), ve(&p.nodo), false), (Some(p), true, true)] {
         let Some(c) = c.filter(|_| va && (marc || l.m.solo.is_none())) else { continue };
         l.fondo = fondo;
         if let Some(a) = c.nodo.ruta(&["cSld", "spTree"]) {

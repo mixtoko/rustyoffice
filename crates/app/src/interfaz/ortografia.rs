@@ -356,7 +356,7 @@ impl App {
                 self.orto.idiomas = ::ortografia::disponibles();
                 let actual = self.idioma_elegido().unwrap_or_default();
                 let marca = |si: bool, s: String| format!("{}{}", if si { "✓ " } else { "     " }, crate::idioma::tr(&s));
-                let primero = if matches!(self.vista(), Some(Vista::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", nombre_idioma(crate::vista_word::ortografia::IDIOMA_DEFECTO)) };
+                let primero = if matches!(self.vista(), Some(Vista::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", nombre_idioma(&crate::vista_word::ortografia::idioma_defecto())) };
                 let mut v = vec![op(marca(actual.is_none(), primero), "", Accion::Orto(Oo::Idioma(0)))];
                 if !self.orto.idiomas.is_empty() {
                     v.push(raya());

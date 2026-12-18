@@ -1538,3 +1538,138 @@ Para poner un enlace, escribe o elige texto dentro de un cuadro	To add a link, t
 Solo se admiten enlaces a páginas web y a correos	Only links to web pages and mail addresses are allowed
 Una página web o un correo. Sin dirección se quita el enlace.	A web page or a mail address. Without an address the link is removed.
 el texto ya no está	the text is no longer there
+# RustyImpress: master view, backgrounds and designs
+Colores y fuentes…	Colours and Fonts…
+Colores y fuentes de toda la presentación	Colours and fonts of the whole presentation
+Editar el patrón	Edit Master
+Fondo…	Background…
+Fondo de la diapositiva	Slide background
+Cerrar vista de patrón	Close Master View
+Patrón: {}	Master: {}
+Diseño: {}	Layout: {}
+Patrón	Master
+Este fondo en todas las diapositivas	This Background on All Slides
+Sin fondo propio	No Background of Its Own
+Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
+No se ha puesto el fondo: {}	The background was not set: {}
+esta diapositiva no tiene un color de fondo propio	this slide has no background colour of its own
+la presentación no tiene patrón	the presentation has no master
+esto no tiene fondo	this has no background
+no existe ese diseño	that design does not exist
+la presentación no tiene tema	the presentation has no theme
+el tema está dañado	the theme is damaged
+Azul oscuro	Dark Blue
+Crema	Cream
+Granate	Maroon
+Gris claro	Light Grey
+Gris oscuro	Dark Grey
+Verde claro	Light Green
+Verde oscuro	Dark Green
+Cálido	Warm
+Violeta	Violet
+Mar	Sea
+Clásico	Classic
+Grises	Greys
+Más menús	More menus
+Ver	View
+Encabezado y pie de página…	Header and Footer…
+Encabezado y pie de página	Header and Footer
+Aplicar solo a esta	Apply to This Slide Only
+No mostrar en la diapositiva de título	Don't show on title slide
+Número de diapositiva	Slide number
+Se actualiza sola	Update automatically
+# RustyImpress: animation effects
+Empezar al hacer clic	Start on Click
+Empezar con la anterior	Start With Previous
+Empezar después de la anterior	Start After Previous
+Énfasis	Emphasis
+Aparecer	Appear
+Desvanecer	Fade
+Volar	Fly In
+Barrido	Wipe
+Zoom	Zoom
+Pulso	Pulse
+Girar	Spin
+Trayectoria a la derecha	Motion Path: Right
+Trayectoria a la izquierda	Motion Path: Left
+Trayectoria hacia abajo	Motion Path: Down
+Trayectoria hacia arriba	Motion Path: Up
+Exportar todas como PNG…	Export All Slides as PNG…
+Exportadas {} diapositivas como {}-N.png	Exported {} slides as {}-N.png
+Este tiempo en todas	This Timing on All Slides
+Pasar al hacer clic	Advance on Click
+Pasar sola a los {} s	Advance After {} s
+Pares e impares distintos	Different Odd and Even Pages
+Página X de Y	Page X of Y
+     Bordes de página…	     Page Borders…
+     Formato de página…	     Page Format…
+     Marca de agua…	     Watermark…
+ de 	 of 
+Página 	Page 
+Alineación vertical	Vertical alignment
+BORRADOR	DRAFT
+Bordes de página	Page Borders
+Con borde	With border
+Continuo	Solid
+Diagonal	Diagonal
+Distancia	Distance
+Distancia al texto (pt)	Distance to text (pt)
+El grosor va de 0,25 a 12 puntos	The width goes from 0.25 to 12 points
+El número de la primera página va de 0 a 99999	The first page number goes from 0 to 99999
+Empezar en (vacío: seguir)	Start at (empty: continue)
+Encabezado desde el borde (cm)	Header from edge (cm)
+Estilo	Style
+Formato de página	Page Format
+La distancia va de 0 a 31 puntos	The distance goes from 0 to 31 points
+La transparencia va de 0 a 100	Transparency goes from 0 to 100
+Línea entre columnas	Line Between Columns
+Marca de agua	Watermark
+Margen derecho	Right margin
+Margen derecho (cm)	Right margin (cm)
+Margen inferior	Bottom margin
+Margen inferior (cm)	Bottom margin (cm)
+Margen izquierdo	Left margin
+Margen izquierdo (cm)	Left margin (cm)
+Margen superior	Top margin
+Margen superior (cm)	Top margin (cm)
+No se pudo cambiar la página	The page could not be changed
+Números de página	Page numbers
+Pie	Footer
+Pie desde el borde (cm)	Footer from edge (cm)
+Texto (vacío: sin marca)	Text (empty: no watermark)
+Transparencia	Transparency
+Transparencia (%)	Transparency (%)
+Interlineado (veces, pt o mín pt)	Line spacing (times, pt or min pt)
+No dividir el párrafo	Keep lines together
+Salto de página antes	Page break before
+Tabulaciones…	Tabs…
+Decimal	Decimal
+Escribe la posición de la tabulación	Type the position of the tab stop
+Guiones ------	Hyphens ------
+La posición va de 0 a 50 cm	The position goes from 0 to 50 cm
+Posición (cm)	Position (cm)
+Puntos ......	Dots ......
+Quitar las que hay	Remove the existing ones
+Tabulaciones	Tabs
+hay	set
+mín	min
+ninguna	none
+Reiniciar la numeración	Restart Numbering
+Seguir la numeración anterior	Continue Previous Numbering
+Empezar la numeración en…	Start Numbering At…
+Empezar la numeración en	Start Numbering At
+El número va de 0 a 99999	The number goes from 0 to 99999
+Leyenda…	Caption…
+Índice de ilustraciones…	Table of Figures…
+Ecuación	Equation
+Etiqueta	Label
+Ilustración	Figure
+Leyenda	Caption
+Tabla	Table
+Índice de ilustraciones	Table of Figures
+# Spreadsheet locale
+Configuración regional	Locale
+Predeterminada: {}	Default: {}
+Español (España)	Spanish (Spain)
+Inglés (Estados Unidos)	English (USA)
+Inglés (Reino Unido)	English (UK)

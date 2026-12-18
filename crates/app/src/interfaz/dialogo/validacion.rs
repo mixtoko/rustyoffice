@@ -67,7 +67,7 @@ fn mostrar(f: &str, c: Clase, f1904: bool) -> String {
     }
     match f.trim().parse::<f64>() {
         Ok(n) if matches!(c, Clase::Fecha | Clase::Hora) => Codigo::analizar(codigo_de(c)).numero(n, f1904).texto,
-        Ok(n) => n.to_string().replace('.', ","),
+        Ok(n) => crate::regional::decimal(n.to_string()),
         Err(_) => format!("={}", a_espanol(f)),
     }
 }
@@ -87,7 +87,7 @@ fn leer_limite(s: &str, f1904: bool) -> Result<String, String> {
 /// Origen de la lista: valores separados por punto y coma, o un rango con =.
 fn mostrar_origen(f: &str) -> String {
     match f.trim().strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
-        Some(t) => t.replace("\"\"", "\"").split(',').map(str::trim).collect::<Vec<_>>().join(";"),
+        Some(t) => t.replace("\"\"", "\"").split(',').map(str::trim).collect::<Vec<_>>().join(&::ooxml::regional::actual().separador.to_string()),
         None if f.is_empty() => String::new(),
         None => format!("={}", a_espanol(f)),
     }
@@ -97,7 +97,9 @@ fn leer_origen(s: &str) -> Result<String, String> {
     if let Some(f) = t.strip_prefix('=') {
         return a_ingles(f);
     }
-    let v: Vec<&str> = t.split(';').map(str::trim).filter(|x| !x.is_empty()).collect();
+    // `;` always; `,` too where it separates arguments.
+    let sep = ::ooxml::regional::actual().separador;
+    let v: Vec<&str> = t.split([';', sep]).map(str::trim).filter(|x| !x.is_empty()).collect();
     if v.is_empty() {
         return Err("Escribe los valores separados por punto y coma, o un rango como =$A$1:$A$9".into());
     }

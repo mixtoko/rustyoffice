@@ -183,6 +183,8 @@ impl Lamina<'_, '_> {
             let mut t = match &*r.nombre {
                 "r" => r.hijo("t").map_or(String::new(), |t| t.texto.clone()),
                 "fld" if r.atr("type") == Some("slidenum") => self.numero.to_string(),
+                // Automatic dates show today's, as when the presentation is shown.
+                "fld" if r.atr("type").is_some_and(|t| t.starts_with("datetime")) => crate::edicion::fecha_de_hoy(),
                 "fld" => r.hijo("t").map_or(String::new(), |t| t.texto.clone()),
                 "br" => {
                     piezas.push(Pieza::Salto);

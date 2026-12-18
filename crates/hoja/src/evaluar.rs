@@ -94,7 +94,7 @@ impl Valor {
         match self {
             Num(n) => ooxml::formato::general(*n, 15),
             Txt(t) => t.clone(),
-            Log(b) => if *b { "VERDADERO" } else { "FALSO" }.into(),
+            Log(b) => crate::logico(*b).into(),
             _ => String::new(),
         }
     }

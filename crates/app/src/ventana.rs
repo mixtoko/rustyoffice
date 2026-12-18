@@ -98,6 +98,9 @@ impl Pantalla for App {
         ((1180., 800.), (420., 300.))
     }
     fn orden(&mut self, s: &str) -> Option<Orden2> {
+        if let Some(r) = self.orden_proyector(s) {
+            return r;
+        }
         self.orden_comun(s)
     }
     fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {

@@ -749,7 +749,8 @@ impl Editor {
         if self.es_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
         }
-        let nombre = (1..).map(|i| format!("Hoja{i}")).find(|n| self.nombre_valido(l, None, n).is_ok()).unwrap_or_default();
+        let base = crate::rotulos::rotulo("Hoja");
+        let nombre = (1..).map(|i| format!("{base}{i}")).find(|n| self.nombre_valido(l, None, n).is_ok()).unwrap_or_default();
         self.entero(l, (tras, Rango::una(0, 0)), |s, l| {
             s.volcar(l)?;
             let parte = (1..).map(|i| format!("xl/worksheets/sheet{i}.xml")).find(|p| !s.paquete.existe(p)).unwrap_or_default();

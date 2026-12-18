@@ -21,6 +21,14 @@ pub(super) enum Para {
     TextoForma(u32),
     Forma(TipoForma),
     Ordenar,
+    Pagina(Box<documento::edicion::DatosPagina>),
+    /// The tab stops the paragraph had.
+    Tabulaciones(Vec<documento::Tabulador>),
+    EmpezarLista,
+    /// A caption, or (true) the table of figures.
+    Leyenda(bool),
+    BordesPagina,
+    MarcaAgua,
 }
 pub(super) struct Dialogo {
     pub titulo: String,
@@ -239,6 +247,10 @@ impl App {
         let r = match &d.para {
             Para::NuevoEstilo | Para::ModEstilo(..) => self.aceptar_estilo(&d),
             Para::Ordenar => self.aceptar_tabla(&d),
+            Para::Pagina(_) | Para::BordesPagina | Para::MarcaAgua => self.aceptar_pagina(&d),
+            Para::Tabulaciones(_) => self.aceptar_tabuladores(&d),
+            Para::EmpezarLista => self.aceptar_empezar_lista(&d),
+            Para::Leyenda(indice) => self.aceptar_leyenda(&d, *indice),
             _ => self.aceptar_objeto(&d),
         };
         if let Err(e) = r {

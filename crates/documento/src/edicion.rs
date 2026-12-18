@@ -17,6 +17,10 @@ mod esquema;
 mod estilos_doc;
 mod objetos;
 mod pagina_maq;
+mod disposicion;
+mod leyendas;
+pub use leyendas::nombre_secuencia;
+pub use disposicion::{DatosPagina, MarcaAgua, FORMATOS_NUMERO};
 mod tablas_maq;
 pub use esquema::{Entrada, TipoEntrada};
 pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
@@ -173,13 +177,14 @@ const ORDEN_P: &[&str] = &[
     "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange",
 ];
 /// Nombre interno, nombre a la vista, y propiedades si hay que crearlo.
-const ESTILOS: [(&str, &str, &str, &str); 7] = [
+const ESTILOS: [(&str, &str, &str, &str); 8] = [
     ("normal", "Normal", "", ""),
     ("heading 1", "Título 1", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"360\" w:after=\"80\"/><w:outlineLvl w:val=\"0\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"36\"/><w:szCs w:val=\"36\"/>"),
     ("heading 2", "Título 2", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"1\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"30\"/><w:szCs w:val=\"30\"/>"),
     ("heading 3", "Título 3", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"200\" w:after=\"60\"/><w:outlineLvl w:val=\"2\"/>", "<w:b/><w:bCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"25\"/><w:szCs w:val=\"25\"/>"),
     ("title", "Título", "<w:spacing w:after=\"120\"/><w:contextualSpacing/>", "<w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/>"),
     ("subtitle", "Subtítulo", "<w:spacing w:after=\"160\"/>", "<w:color w:val=\"595959\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/>"),
+    ("caption", "Leyenda", "<w:spacing w:before=\"60\" w:after=\"200\"/>", "<w:i/><w:iCs/><w:color w:val=\"44546A\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/>"),
     ("quote", "Cita", "<w:spacing w:before=\"160\" w:after=\"160\"/><w:ind w:left=\"567\" w:right=\"567\"/>", "<w:i/><w:iCs/><w:color w:val=\"404040\"/>"),
 ];
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
