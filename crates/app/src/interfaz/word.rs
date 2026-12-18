@@ -214,6 +214,7 @@ impl App {
                     return false;
                 }
                 self.en_word(|v, f| v.escribir(f, &s));
+                self.autocorregir(&s);
             }
             _ => return false,
         }
