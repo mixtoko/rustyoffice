@@ -104,7 +104,7 @@ fn preferences_change_settings() {
     b.paint();
     b.action(Action::Common(Op::MenuRegional));
     let bar::List::Options(v) = &b.app.menu.as_ref().expect("list of locales").what else { panic!() };
-    assert_eq!(v.len(), 4);
+    assert_eq!(v.len(), Regional::ALL.len() + 1);
     b.action(Action::Common(Op::Regional(1)));
     b.action(Action::Common(Op::PrefsAccept));
     assert_eq!(::ooxml::regional::selected(), Regional::EsEs);

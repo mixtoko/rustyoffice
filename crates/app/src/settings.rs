@@ -112,8 +112,13 @@ impl Settings {
     pub fn autosave(&self) -> bool {
         matches!(self.value("guardar_automaticamente"), Some("si" | "sí" | "1" | "true"))
     }
+    /// Spell checker language: the one chosen, else the spreadsheet locale chosen in
+    /// Preferences (`fr-FR`), else the system's.
     pub fn lang(&self) -> String {
-        self.value("idioma").map(str::to_string).unwrap_or_else(system_language)
+        self.value("idioma")
+            .or_else(|| self.value(crate::regional::KEY).filter(|c| ::ooxml::regional::Regional::from_code(c).is_some()))
+            .map(str::to_string)
+            .unwrap_or_else(system_language)
     }
     pub fn units(&self) -> Units {
         match self.value("unidades") {

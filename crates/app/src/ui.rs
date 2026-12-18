@@ -37,6 +37,7 @@ mod mail_merge;
 /// Find options and results, and the other tools every app shares.
 mod tools;
 mod calc_tools;
+mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
 use crate::text_field::TextField;

@@ -40,17 +40,9 @@ pub(super) fn rule() -> Choice {
 pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu))
 }
-/// N, K, S on the bold, italic and underline buttons are B, I, U in English.
+/// N, K, S on the bold, italic and underline buttons: their initials in each language.
 pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
-    if !crate::lang::english() {
-        return s;
-    }
-    match a {
-        Action::Bold => "B",
-        Action::Italic => "I",
-        Action::Underline => "U",
-        _ => s,
-    }
+    crate::ui::locale_ui::format_letter(s, a)
 }
 
 const COLORS: [u32; 40] = [
