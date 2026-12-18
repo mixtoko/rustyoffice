@@ -685,6 +685,10 @@ impl Editor {
             }
         })
     }
+    /// When the last effect of a shape starts.
+    pub fn poner_inicio(&mut self, i: usize, id: u32, inicio: crate::animacion::Inicio) -> R<()> {
+        self.hacer(None, |ed| crate::animacion::poner_inicio(&mut ed.tocar(i)?.0, id, inicio))
+    }
     pub fn poner_transicion(&mut self, i: usize, t: Transicion) -> R<()> {
         self.hacer(None, |e| {
             transicion::poner(&mut e.tocar(i)?.0, t);

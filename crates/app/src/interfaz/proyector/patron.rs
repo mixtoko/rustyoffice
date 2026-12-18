@@ -3,6 +3,7 @@
 //! and the built-in designs (theme colours and fonts).
 use super::mas::Modo;
 use super::*;
+use presentacion::animacion::{Inicio, ENFASIS};
 use presentacion::edicion::{ClasePatron, Fondo, PATRON, TEMAS};
 
 /// Orders of the master view, the background and the designs.
@@ -20,6 +21,10 @@ pub(in crate::interfaz) enum OpP {
     Mas(u8),
     /// Header and footer dialog.
     Pie,
+    /// Emphasis or motion path from `ENFASIS`.
+    Enfasis(u8),
+    /// When the chosen shape's last effect starts: on click, with or after the previous one.
+    Inicio(u8),
 }
 /// The menus at the end of the toolbar, in order, which go into "»" when the window is narrow.
 pub(super) const MENUS_FIN: [(&str, Op); 5] = [("Organizar", Op::MenuOrden), ("Diseño", Op::MenuDiseno), ("Animación", Op::MenuAnimacion), ("Transición", Op::MenuTransicion), ("Ver", Op::MenuVer)];
@@ -30,6 +35,20 @@ pub(super) fn ayuda(o: OpP) -> &'static str {
         OpP::Mas(_) => "Más menús",
         _ => "",
     }
+}
+/// Emphasis, motion paths and, if the shape is animated, when its last effect starts.
+pub(super) fn opciones_enfasis(sin_efectos: bool) -> Vec<barra::Opcion> {
+    let nombre = |n: &str, e: &presentacion::animacion::Efecto| match e {
+        presentacion::animacion::Efecto::Trayecto(..) => crate::idioma::tr(n).to_string(),
+        _ => format!("{}: {}", crate::idioma::tr("Énfasis"), crate::idioma::tr(n)),
+    };
+    let mut v: Vec<barra::Opcion> = ENFASIS.iter().enumerate().map(|(k, (n, e))| op(nombre(n, e), "", Accion::Proyector(Op::Patron(OpP::Enfasis(k as u8))))).collect();
+    v.push(raya());
+    if !sin_efectos {
+        v.extend([("Empezar al hacer clic", 0), ("Empezar con la anterior", 1), ("Empezar después de la anterior", 2)].map(|(s, k)| op(s, "", Accion::Proyector(Op::Patron(OpP::Inicio(k))))));
+        v.push(raya());
+    }
+    v
 }
 /// Background colours offered.
 const FONDOS: [(&str, u32); 10] = [
@@ -290,6 +309,16 @@ impl App {
                 self.menu_op(Op::Patron(OpP::MenuTema), v);
             }
             OpP::Pie => self.abrir_pie(),
+            OpP::Enfasis(k) => {
+                let ids = self.afectadas();
+                let e = ENFASIS[k as usize % ENFASIS.len()].1;
+                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_efecto(v.actual, &ids, Some((e, false))));
+            }
+            OpP::Inicio(k) => {
+                let Some(id) = self.afectadas().first().copied() else { return None };
+                let inicio = [Inicio::Clic, Inicio::ConAnterior, Inicio::TrasAnterior][k as usize % 3];
+                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_inicio(v.actual, id, inicio));
+            }
             OpP::Mas(n) => {
                 let v = MENUS_FIN[MENUS_FIN.len().saturating_sub(n as usize)..].iter().map(|(s, o)| op(*s, "", Accion::Proyector(*o))).collect();
                 self.menu_op(Op::Patron(o), v);
