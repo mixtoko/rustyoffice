@@ -181,6 +181,7 @@ impl App {
         if !self.poder_editar() {
             return None;
         }
+        let salida = self.datos.salida.clone();
         let p = self.pestanas.get_mut(self.actual)?;
         let mut perdidas = vec![];
         let r = (|| -> Result<bool, String> {
@@ -189,7 +190,7 @@ impl App {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
                     if ext == "csv" && !e.es_csv() {
                         // Una copia: el libro abierto sigue siendo el que era.
-                        let b = ::hoja::csv::exportar(&v.libro, v.idx);
+                        let b = super::importar::exportar(&v.libro, v.idx, &salida);
                         ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }

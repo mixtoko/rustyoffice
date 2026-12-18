@@ -692,6 +692,16 @@ mod pruebas {
         let o = Salida { sep: b'\t', codigo: Codificacion::Iso885915, comillas_siempre: true };
         assert_eq!(exportar_con(&l, 0, &o), b"\"a\"\t\"1,5\"\r\n\"x\ty\"\t\"\xa4\"\r\n".to_vec());
     }
+    /// CSV=/path/file.csv cargo test --release -p hoja tiempo_importar -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn tiempo_importar() {
+        let b = std::fs::read(std::env::var("CSV").unwrap()).unwrap();
+        let t = std::time::Instant::now();
+        let (o, _) = detectar(&b);
+        let (l, _) = importar(&b, &o, "x").unwrap();
+        eprintln!("importar {} filas: {:?}", l.hojas[0].usadas.0, t.elapsed());
+    }
     #[test]
     fn basura() {
         for s in ["", "\"", "\"\"\"", "\n\n", "sep=", "sep=;", ";;;", "\"a"] {
