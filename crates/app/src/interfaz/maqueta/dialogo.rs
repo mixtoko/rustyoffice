@@ -20,6 +20,7 @@ pub(super) enum Para {
     Relleno(u32),
     TextoForma(u32),
     Forma(TipoForma),
+    Ordenar,
 }
 pub(super) struct Dialogo {
     pub titulo: String,
@@ -237,6 +238,7 @@ impl App {
         }
         let r = match &d.para {
             Para::NuevoEstilo | Para::ModEstilo(..) => self.aceptar_estilo(&d),
+            Para::Ordenar => self.aceptar_tabla(&d),
             _ => self.aceptar_objeto(&d),
         };
         if let Err(e) = r {

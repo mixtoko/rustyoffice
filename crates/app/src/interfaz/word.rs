@@ -20,6 +20,9 @@ pub(super) fn opciones_tabla() -> Vec<barra::Opcion> {
         op("Eliminar columna", "", Accion::CeldasTabla(true, true)),
         op("Eliminar tabla", "", Accion::QuitarTabla),
     ]
+    .into_iter()
+    .chain(App::opciones_tabla_maq())
+    .collect()
 }
 
 impl App {

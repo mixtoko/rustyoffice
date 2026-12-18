@@ -229,3 +229,30 @@ impl VistaWord {
 fn dentro_caja(c: [f32; 4], x: f32, y: f32, m: f32) -> bool {
     x >= c[0] - m && x <= c[0] + c[2] + m && y >= c[1] - m && y <= c[1] + c[3] + m
 }
+
+/// A column edge of a table under the pointer.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BordeColumna {
+    /// First paragraph of the table.
+    pub p: u32,
+    /// Edge, from 1 (the right of the first column).
+    pub k: usize,
+    /// Column edges, in points from the left of the table.
+    pub bordes: Vec<f32>,
+    /// Box of the table on the screen, and the scale.
+    pub caja: [f32; 4],
+    pub escala: f32,
+}
+impl VistaWord {
+    /// The column edge of a table at a point of the screen, if there is one.
+    pub fn borde_columna(&self, x: f32, y: f32) -> Option<BordeColumna> {
+        self.edita.as_ref()?;
+        let (pag, px, py) = self.en_pagina(x, y)?;
+        let k = self.escala().max(0.01);
+        let g = self.paginas.get(pag)?;
+        g.tablas.iter().filter(|t| py >= t.caja[1] && py <= t.caja[1] + t.caja[3]).find_map(|t| {
+            let i = t.bordes.iter().enumerate().skip(1).find(|(_, b)| (px - t.caja[0] - **b).abs() * k <= 3.)?.0;
+            Some(BordeColumna { p: t.p, k: i, bordes: t.bordes.clone(), caja: self.a_pantalla(pag, t.caja), escala: k })
+        })
+    }
+}

@@ -1565,7 +1565,7 @@ impl App {
         match self.arrastre {
             Arrastre::Maq => {
                 self.arrastrar_maq(x, y);
-                return (true, Cursor::Mano);
+                return (true, self.cursor_maq());
             }
             Arrastre::Seleccion => {
                 match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
@@ -1623,6 +1623,7 @@ impl App {
                         Cursor::Celda
                     }
                 }
+                Some(Vista::Word(v)) if v.borde_columna(x, y).is_some() => Cursor::Ancho,
                 Some(Vista::Word(v)) if v.enlace_en(x, y).is_some() => Cursor::Mano,
                 Some(Vista::Word(v)) if v.sobre_texto(x, y) => Cursor::Texto,
                 _ => Cursor::Flecha,

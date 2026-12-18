@@ -8,6 +8,7 @@ mod dialogo;
 mod estilos;
 mod navegador;
 mod objetos;
+mod tablas;
 #[cfg(test)]
 mod pruebas;
 
@@ -44,6 +45,15 @@ pub(super) enum Am {
     BorrarObjeto,
     MenuFormas,
     Forma(u8),
+    // Tables.
+    TablaAntes(bool),
+    Combinar,
+    Dividir,
+    MenuCeldas,
+    Celdas(u8, u8),
+    Ordenar,
+    TablaTexto,
+    TextoTabla,
     // Dialog.
     Foco(u8),
     Cambiar(u8, i8),
@@ -58,6 +68,7 @@ pub(super) struct Maqueta {
     dialogo: Option<dialogo::Dialogo>,
     objeto: Option<objetos::Elegido>,
     tirar: Option<objetos::Tirar>,
+    columna: Option<tablas::Columna>,
 }
 
 impl App {
@@ -100,6 +111,7 @@ impl App {
             return;
         }
         self.pintar_objeto(o, t);
+        self.pintar_columna(o, t);
         if self.maq.nav.is_some() && self.contenido[0] > 0. {
             self.pintar_nav(o, self.caja_panel(false, ah), t);
         }
@@ -138,6 +150,7 @@ impl App {
             Am::Aplicar(_) | Am::Modificar(_) | Am::Borrar(_) | Am::NuevoEstilo | Am::Otros => self.orden_estilos(a),
             Am::Ir(_) | Am::Plegar(_) | Am::Capitulo(_) => self.orden_nav(a),
             Am::Foco(_) | Am::Cambiar(..) | Am::Aceptar | Am::Cancelar => self.orden_dialogo(a),
+            Am::TablaAntes(_) | Am::Combinar | Am::Dividir | Am::MenuCeldas | Am::Celdas(..) | Am::Ordenar | Am::TablaTexto | Am::TextoTabla => self.orden_tabla_maq(a),
             _ => self.orden_objeto(a),
         }
         None

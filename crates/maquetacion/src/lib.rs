@@ -84,6 +84,7 @@ pub struct Pagina {
     /// Comentarios que empiezan en la página, uno por comentario y en orden.
     pub globos: Vec<Globo>,
     pub objetos: Vec<ObjetoPag>,
+    pub tablas: Vec<TablaPag>,
 }
 impl Pagina {
     pub fn texto(&self) -> String {
@@ -100,6 +101,14 @@ impl Pagina {
     }
 }
 
+/// A table of the body on a page: its box, its column edges from the left of the box and its
+/// first paragraph, to change the widths by dragging.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TablaPag {
+    pub caja: [f32; 4],
+    pub bordes: Vec<f32>,
+    pub p: u32,
+}
 /// Contenido con coordenadas relativas a su esquina.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Dibujado {
@@ -109,6 +118,7 @@ pub(crate) struct Dibujado {
     pub comentarios: Vec<EnlacePag>,
     pub globos: Vec<Globo>,
     pub objetos: Vec<ObjetoPag>,
+    pub tablas: Vec<TablaPag>,
 }
 
 /// Color de cada autor de cambios, como los de LibreOffice.
@@ -175,6 +185,15 @@ impl Dibujado {
             o.caja[1] += dy;
         });
         self.objetos.append(&mut d.objetos);
+        for mut t in d.tablas {
+            t.caja[0] += dx;
+            t.caja[1] += dy;
+            // The rows of one table, one after another, make one box.
+            match self.tablas.last_mut() {
+                Some(u) if u.p == t.p && (u.caja[1] + u.caja[3] - t.caja[1]).abs() < 0.5 && u.bordes == t.bordes => u.caja[3] += t.caja[3],
+                _ => self.tablas.push(t),
+            }
+        }
         self.ord.append(&mut d.ord);
         self.textos.append(&mut d.textos);
         self.enlaces.append(&mut d.enlaces);

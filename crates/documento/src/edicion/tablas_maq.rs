@@ -97,6 +97,23 @@ impl Editor {
         insertar(padre, x, orden);
     }
 
+    /// Whether the row of the cursor repeats as a header and whether it may not be split.
+    pub fn fila_tabla(&self, p: u32) -> Option<(bool, bool)> {
+        let t = self.en_tabla_de(p).ok()?;
+        let Hijo::E(f) = t.tabla.hijos.get(t.fila)? else { return None };
+        let pr = f.hijo("trPr");
+        Some((pr.is_some_and(|x| x.hijo("tblHeader").is_some()), pr.is_some_and(|x| x.hijo("cantSplit").is_some())))
+    }
+    /// Position of the cursor's cell in its row.
+    pub fn columna_de(&self, p: u32) -> Option<usize> {
+        self.en_tabla_de(p).ok().map(|t| t.celda)
+    }
+    /// Text of the cells of the first row, to name the columns.
+    pub fn columnas_tabla(&self, p: u32) -> Vec<String> {
+        let Ok(t) = self.en_tabla_de(p) else { return vec![] };
+        let v = filas(&t.tabla).next().map(|(_, f)| celdas(f).map(|c| texto_de(c).chars().take(40).collect()).collect()).unwrap_or_default();
+        v
+    }
     /// Row above or column to the left of the cursor.
     pub fn tabla_antes(&mut self, cur: Sitio, columna: bool) -> R<Seleccion> {
         let t = self.en_tabla_de(cur.p)?;
@@ -345,6 +362,48 @@ impl Editor {
                 }
             } else {
                 return Err("esa celda no está combinada".into());
+            }
+            e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
+            Ok((cur, cur))
+        })
+    }
+    /// New widths of the grid columns, in points: the grid, the cells and the table follow.
+    pub fn anchos_columnas(&mut self, cur: Sitio, anchos: &[f32]) -> R<Seleccion> {
+        let t = self.en_tabla_de(cur.p)?;
+        if anchos.is_empty() || anchos.len() > 63 || anchos.iter().any(|w| !w.is_finite() || *w < 1.) {
+            return Err("anchos no válidos".into());
+        }
+        let tw: Vec<i64> = anchos.iter().map(|w| (w * 20.).round() as i64).collect();
+        self.paso((cur, cur), false, |e| {
+            let EnTabla { padre, i, mut tabla, .. } = t;
+            let mut g = e.e("tblGrid", &[]);
+            for w in &tw {
+                g.hijos.push(Hijo::E(e.e("gridCol", &[("w", &w.to_string())])));
+            }
+            match tabla.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("tblGrid"))) {
+                Some(k) => tabla.hijos[k] = Hijo::E(g),
+                None => {
+                    let k = tabla.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("tblPr"))).map_or(0, |k| k + 1);
+                    tabla.hijos.insert(k, Hijo::E(g));
+                }
+            }
+            let total: i64 = tw.iter().sum();
+            let pre = e.pre.clone();
+            if let Some(w) = tabla.hijo_mut("tblPr").and_then(|p| p.hijo_mut("tblW")) {
+                if w.atr("type").as_deref() == Some("dxa") {
+                    w.poner_atr(&format!("{pre}:w"), &total.to_string());
+                }
+            }
+            for f in tabla.elems_mut().filter(|x| x.es("tr")) {
+                let antes = f.hijo("trPr").and_then(|p| p.hijo("gridBefore")).and_then(|g| g.atr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+                let mut c = antes;
+                for x in f.elems_mut().filter(|x| x.es("tc")) {
+                    let n = span(x);
+                    let w: i64 = tw.iter().skip(c).take(n).sum();
+                    c += n;
+                    let pr = e.tcpr_mut(x);
+                    e.poner_en(pr, "tcW", &[("w", &w.to_string()), ("type", "dxa")], ORDEN_TCPR);
+                }
             }
             e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
             Ok((cur, cur))

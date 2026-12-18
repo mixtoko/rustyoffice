@@ -315,6 +315,11 @@ fn tablas_antes_combinar_y_dividir() {
     e.combinar_celdas((x, y)).unwrap();
     assert_eq!(rejilla(&e)[1][1], "/c");
     assert!(e.combinar_celdas((en(&e, 0, 0), en(&e, 9, 0))).is_err(), "not a row or a column");
+    let c = en(&e, 0, 0);
+    e.anchos_columnas(c, &[50., 100., 150.]).unwrap();
+    let t = e.doc.secciones[0].bloques.iter().find_map(|b| if let Bloque::Tabla(t) = b { Some(t.clone()) } else { None }).unwrap();
+    assert_eq!(t.rejilla, [50., 100., 150.]);
+    assert_eq!(t.filas[2].celdas[0].ancho, Some(50.));
     let (r, _) = releido(&mut e, "word/document.xml");
     assert_eq!(rejilla(&r), rejilla(&e));
     while e.deshacer(false).is_some() {}

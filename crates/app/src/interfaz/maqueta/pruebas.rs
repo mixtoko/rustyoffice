@@ -104,3 +104,40 @@ fn formas_se_eligen_mueven_y_borran() {
     b.app.hacer(Accion::Deshacer);
     assert_eq!(vw(&mut b).paginas[0].objetos.len(), 1);
 }
+
+#[test]
+fn tablas_desde_el_menu_y_anchos_arrastrando() {
+    let mut b = banco();
+    for (i, t) in ["a", "b", "c", "d"].iter().enumerate() {
+        teclea(&mut b, t);
+        tecla(&mut b, if i == 1 { Tecla::Intro } else if i < 3 { Tecla::Tab } else { Tecla::Fin }, Mods::default());
+    }
+    tecla(&mut b, Tecla::Inicio, Mods { ctrl: true, mayus: true, ..Default::default() });
+    b.app.orden_maq(Am::TextoTabla);
+    b.pintar();
+    let t = vw(&mut b).paginas[0].tablas.clone();
+    assert_eq!(t.len(), 1, "one table on the page");
+    assert_eq!(t[0].bordes.len(), 3);
+    // Dragging the middle edge 40 pixels to the right.
+    let c = vw(&mut b).a_pantalla(0, t[0].caja);
+    let k = vw(&mut b).escala();
+    let (x, y) = (c[0] + t[0].bordes[1] * k, c[1] + c[3] / 2.);
+    assert_eq!(b.app.mover(x, y).1, Cursor::Ancho);
+    b.app.pulsar(x, y, Mods::default(), 1);
+    b.app.mover(x + 40., y);
+    b.app.soltar(x + 40., y);
+    b.pintar();
+    let n = vw(&mut b).paginas[0].tablas[0].bordes.clone();
+    assert!((n[1] - t[0].bordes[1] - 40. / k).abs() < 1., "{n:?} {:?}", t[0].bordes);
+    assert!((n[2] - t[0].bordes[2]).abs() < 0.5, "the table keeps its width");
+    b.app.orden_maq(Am::TablaAntes(false));
+    b.app.orden_maq(Am::TablaTexto);
+    b.pintar();
+    assert!(vw(&mut b).paginas[0].tablas.is_empty());
+    assert!(vw(&mut b).paginas[0].texto().contains("c\td"));
+    for _ in 0..3 {
+        b.app.hacer(Accion::Deshacer);
+    }
+    b.pintar();
+    assert_eq!(vw(&mut b).paginas[0].tablas.len(), 1);
+}
