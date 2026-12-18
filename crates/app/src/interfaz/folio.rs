@@ -331,7 +331,7 @@ impl App {
             op("Comentario…", "Ctrl+Alt+C", f(Mas::Comentar)),
             op("Nota al pie", "Ctrl+Alt+F", f(Mas::Nota(false))),
             op("Nota al final", "Ctrl+Alt+D", f(Mas::Nota(true))),
-            op("Hipervínculo…", "", f(Mas::Enlace)),
+            op("Hipervínculo…", "Ctrl+Alt+K", f(Mas::Enlace)),
             op("Marcador y referencia…", "", f(Mas::Marcadores)),
             op("Índice", "", f(Mas::Indice)),
             op("Caracteres especiales…", "", f(Mas::Especiales)),

@@ -1,5 +1,6 @@
-//! Hyperlinks in the text of slides and drawings, as RustyWriter has them: Ctrl+K or the
-//! context menu to insert or edit one, and entries to open it (web and mail only) or take it
+//! Hyperlinks in the text of slides and drawings, as RustyWriter has them: Ctrl+Alt+K (as in
+//! RustyCalc and LibreOffice in Spanish, where Ctrl+K is italic) or the context menu to insert
+//! or edit one, and entries to open it (web and mail only) or take it
 //! away. With nothing chosen, the link under the cursor is the one edited.
 use super::super::dialogo::{Contenido, Control, Dialogo};
 use super::*;
@@ -80,16 +81,19 @@ impl App {
         if self.texto_en_lamina().is_none() {
             return vec![];
         }
-        let mut v = vec![barra::raya(), barra::op("Hipervínculo…", "Ctrl+K", Accion::Herr(Hr::Enlace))];
+        let mut v = vec![barra::raya(), barra::op("Hipervínculo…", "Ctrl+Alt+K", Accion::Herr(Hr::Enlace))];
         if self.enlace_en_lamina().is_some() {
             v.extend([barra::op("Abrir hipervínculo", "", Accion::Herr(Hr::AbrirEnlace)), barra::op("Quitar hipervínculo", "", Accion::Herr(Hr::QuitarEnlace))]);
         }
         v
     }
-    /// Ctrl+K while writing in a slide or drawing.
+    /// Ctrl+Alt+K while writing in a slide or drawing, or in a text document.
     pub(in crate::interfaz) fn tecla_enlace(&mut self, k: Tecla, m: Mods) -> Option<Option<Orden2>> {
-        if k != Tecla::Letra('k') || !m.ctrl || m.alt || m.mayus || self.dialogo.is_some() || self.menu.is_some() {
+        if k != Tecla::Letra('k') || !m.ctrl || !m.alt || m.mayus || self.dialogo.is_some() || self.menu.is_some() || self.folio.dialogo.is_some() {
             return None;
+        }
+        if matches!(self.vista(), Some(Vista::Word(v)) if v.editor().is_some()) {
+            return Some(self.hacer(Accion::Folio(super::super::folio::Mas::Enlace)));
         }
         self.texto_en_lamina()?;
         self.abrir_enlace_lamina();
@@ -176,8 +180,8 @@ mod pruebas {
             (f.id, f.texto.as_ref().unwrap().cuerpo)
         };
         b.app.laminas().unwrap().texto = Some(super::super::super::proyector::EnTexto { forma: id, cuerpo, cur: PosT::default(), ancla: PosT::default(), pendiente: vec![], x: None });
-        // Ctrl+K with nothing chosen: text and address.
-        let ctrl = Mods { ctrl: true, ..Default::default() };
+        // Ctrl+Alt+K with nothing chosen: text and address.
+        let ctrl = Mods { ctrl: true, alt: true, ..Default::default() };
         b.app.tecla(Tecla::Letra('k'), ctrl, Some("k"));
         b.pintar();
         assert!(b.app.dialogo.is_some());
@@ -209,5 +213,17 @@ mod pruebas {
         escribir(&mut b, "file:///etc/passwd");
         b.app.tecla(Tecla::Intro, Mods::default(), None);
         assert!(b.app.dialogo.is_some(), "refused");
+    }
+
+    #[test]
+    fn el_mismo_atajo_en_textos() {
+        let mut b = Banco::nuevo();
+        b.accion(Accion::NuevoWord);
+        escribir(&mut b, "Hola");
+        b.app.tecla(Tecla::Letra('k'), Mods { ctrl: true, alt: true, ..Default::default() }, Some("k"));
+        assert!(b.app.folio.dialogo.is_some(), "Writer's own hyperlink dialog");
+        // Ctrl+K alone is still italic.
+        b.app.tecla(Tecla::Esc, Mods::default(), None);
+        assert_eq!(b.app.tecla_enlace(Tecla::Letra('k'), Mods { ctrl: true, ..Default::default() }), None);
     }
 }
