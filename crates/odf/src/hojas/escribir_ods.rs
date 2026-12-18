@@ -209,6 +209,25 @@ fn rango(s: &str) -> Option<(u32, u32, u32, u32)> {
     Some((f0.min(f1), c0.min(c1), f0.max(f1), c0.max(c1)))
 }
 
+/// Columna de una referencia `A1` sin crear cadenas (es el atributo `r` de cada celda).
+fn col_de_ref(b: &[u8]) -> Option<u32> {
+    let mut c = 0u32;
+    let mut n = 0;
+    for &x in b {
+        match x {
+            b'A'..=b'Z' => c = c * 26 + (x - b'A' + 1) as u32,
+            b'a'..=b'z' => c = c * 26 + (x - b'a' + 1) as u32,
+            b'$' => continue,
+            _ => break,
+        }
+        n += 1;
+        if n > 3 {
+            return None;
+        }
+    }
+    (n > 0 && c <= MAX_COLS).then(|| c - 1)
+}
+
 /// Posición de una referencia `A1` (sin `$`).
 fn pos(s: &str) -> Option<(u32, u32)> {
     let r = rango(s)?;
@@ -237,7 +256,7 @@ struct Escritura<'a> {
     orden_comb: Vec<usize>,
     orden_val: Vec<usize>,
     /// Estilo de fila (formato propio) para los huecos.
-    estilo_fila: Option<String>,
+    estilo_fila: Option<usize>,
     titulos_abiertos: bool,
     filtro: Option<(u32, u32)>,
     /// Columnas con estilo propio: (inicio, fin excluido).
@@ -249,7 +268,8 @@ struct Escritura<'a> {
 struct C {
     col: u32,
     s: usize,
-    t: Vec<u8>,
+    /// Tipo: `s` compartido, `i` en línea, `r` resultado de texto, `b`, `e`, `d` o `n` número.
+    t: u8,
     v: String,
     f: Option<String>,
     matriz: Option<(u32, u32)>,
@@ -549,12 +569,13 @@ impl Xlsx {
     }
 
     /// Nombre del estilo automático de una celda; `None` para el 0 (es el «Default»).
-    fn estilo_celda(&mut self, s: usize) -> Option<String> {
+    /// Estilo automático de una celda (`ce{s}`); `None` para el 0, que es el «Default».
+    fn estilo_celda(&mut self, s: usize) -> Option<usize> {
         if s == 0 || s >= self.xfs.len() {
             return None;
         }
         self.usados[s] = true;
-        Some(format!("ce{s}"))
+        Some(s)
     }
 
     /// Propiedades de celda de un `xf` (o de un `dxf`), en XML de ODF.
@@ -916,7 +937,7 @@ impl Xlsx {
             if o {
                 t.push_str(" table:visibility=\"collapse\"");
             }
-            let st = self.estilo_celda(s).unwrap_or_else(|| "Default".into());
+            let st = self.estilo_celda(s).map_or_else(|| "Default".into(), |i| format!("ce{i}"));
             t.push_str(&format!(" table:default-cell-style-name=\"{st}\"/>"));
             if titulos_c.is_some_and(|tc| tc.1 + 1 == z) {
                 t.push_str("</table:table-header-columns>");
@@ -973,7 +994,11 @@ impl Xlsx {
             t.push_str(&format!("<calcext:conditional-formats>{cf}</calcext:conditional-formats>"));
         }
         t.push_str("</table:table>");
-        self.tablas.push_str(&t);
+        if self.tablas.is_empty() {
+            self.tablas = t;
+        } else {
+            self.tablas.push_str(&t);
+        }
         Ok(())
     }
 
@@ -1055,12 +1080,20 @@ impl Xlsx {
                         match l.sig()? {
                             Ev::Abre if l.nombre() == b"c" && prof == 1 => {
                                 let mut c = C { col: col_auto, ..Default::default() };
-                                if let Some(p) = l.atr("r").and_then(|r| pos(&r)) {
-                                    c.col = p.1;
+                                if let Some(k) = l.atr_b(b"r").and_then(col_de_ref) {
+                                    c.col = k;
                                 }
                                 col_auto = c.col + 1;
                                 c.s = l.atr_num::<usize>("s").unwrap_or(0);
-                                c.t = l.atr_b(b"t").map(|t| t.to_vec()).unwrap_or_default();
+                                c.t = match l.atr_b(b"t") {
+                                    Some(b"s") => b's',
+                                    Some(b"inlineStr") => b'i',
+                                    Some(b"str") => b'r',
+                                    Some(b"b") => b'b',
+                                    Some(b"e") => b'e',
+                                    Some(b"d") => b'd',
+                                    _ => b'n',
+                                };
                                 let mut p2 = 1;
                                 while p2 > 0 {
                                     match l.sig()? {
@@ -1286,13 +1319,17 @@ impl Xlsx {
         let cubierta = comb.is_some_and(|r| (r.0, r.1) != (f, col));
         t.push_str(if cubierta { "<table:covered-table-cell" } else { "<table:table-cell" });
         let vacia = c.v.is_empty() && c.f.is_none() && c.rico.is_none();
-        let estilo = if vacia && c.s == 0 { e.estilo_fila.clone() } else { self.estilo_celda(c.s) };
+        let estilo = if vacia && c.s == 0 { e.estilo_fila } else { self.estilo_celda(c.s) };
         // Una celda de Excel con el estilo 0 no hereda el de su columna, como haría en ODF.
-        let estilo = estilo.or_else(|| (!vacia && e.cols_estilo.iter().any(|x| col >= x.0 && col < x.1)).then(|| "Default".to_string()));
-        if let Some(s) = estilo {
-            t.push_str(" table:style-name=\"");
-            t.push_str(&s);
-            t.push('"');
+        let estilo = estilo.or_else(|| (!vacia && e.cols_estilo.iter().any(|x| col >= x.0 && col < x.1)).then_some(0));
+        match estilo {
+            Some(0) => t.push_str(" table:style-name=\"Default\""),
+            Some(s) => {
+                t.push_str(" table:style-name=\"ce");
+                push_num(t, s as u32);
+                t.push('"');
+            }
+            None => {}
         }
         if n > 1 {
             t.push_str(" table:number-columns-repeated=\"");
@@ -1332,35 +1369,39 @@ impl Xlsx {
                 Err(m) => self.aviso(&format!("Hay fórmulas que no se pueden guardar en ODS ({m}): se guarda su valor.")),
             }
         }
-        // Valor.
-        let mut texto: Option<String> = None;
+        // Valor. Los números van sin `text:p`: es opcional y LibreOffice lo vuelve a formatear.
+        let enlace = d.enlaces.get(&(f, col)).map(|s| s.as_str());
+        let mut texto: Option<std::borrow::Cow<str>> = None;
         let mut rico: Option<Vec<(String, Option<String>)>> = None;
-        match &c.t[..] {
-            b"s" => {
+        let mut numero = None;
+        match c.t {
+            b's' => {
                 if let Ok(i) = c.v.trim().parse::<u32>() {
-                    texto = self.textos.get(i as usize).cloned();
                     rico = self.ricos.get(&i).cloned();
+                    texto = self.textos.get(i as usize).map(|s| s.as_str().into());
                 }
-                t.push_str(" office:value-type=\"string\" calcext:value-type=\"string\"");
+                t.push_str(" office:value-type=\"string\"");
             }
-            b"inlineStr" => {
+            b'i' => {
                 if let Some(n) = &c.rico {
                     let (x, r) = self.si(n);
-                    texto = Some(x);
+                    texto = Some(x.into());
                     rico = r;
                 }
-                t.push_str(" office:value-type=\"string\" calcext:value-type=\"string\"");
+                t.push_str(" office:value-type=\"string\"");
             }
-            b"str" => {
-                texto = Some(c.v.clone());
-                t.push_str(" office:value-type=\"string\" calcext:value-type=\"string\"");
+            b'r' => {
+                texto = Some(c.v.as_str().into());
+                t.push_str(" office:value-type=\"string\"");
             }
-            b"b" => {
+            b'b' => {
                 let v = matches!(c.v.trim(), "1" | "true" | "TRUE");
-                t.push_str(&format!(" office:value-type=\"boolean\" office:boolean-value=\"{v}\" calcext:value-type=\"boolean\""));
-                texto = Some(if v { "VERDADERO" } else { "FALSO" }.into());
+                t.push_str(if v { " office:value-type=\"boolean\" office:boolean-value=\"true\"" } else { " office:value-type=\"boolean\" office:boolean-value=\"false\"" });
+                if enlace.is_some() {
+                    texto = Some(if v { "VERDADERO" } else { "FALSO" }.into());
+                }
             }
-            b"e" => {
+            b'e' => {
                 let v = c.v.trim().to_string();
                 if c.f.is_none() {
                     // Un error escrito a mano: en ODF solo puede ser una fórmula.
@@ -1369,50 +1410,52 @@ impl Xlsx {
                     t.push('"');
                 }
                 t.push_str(" office:value-type=\"float\" office:value=\"0\" calcext:value-type=\"error\"");
-                texto = Some(v);
+                texto = Some(v.into());
             }
-            b"d" => {
+            b'd' => {
                 t.push_str(" office:value-type=\"date\" office:date-value=\"");
                 esc(t, c.v.trim());
-                t.push_str("\" calcext:value-type=\"date\"");
-                texto = Some(c.v.trim().into());
+                t.push('"');
+                if enlace.is_some() {
+                    texto = Some(c.v.trim().into());
+                }
             }
             _ => {
                 if let Ok(v) = c.v.trim().parse::<f64>() {
                     let (clase, _) = self.clase(c.s);
-                    let tipo = match clase {
+                    match clase {
                         Clase::Fecha if v >= 0. => {
                             t.push_str(" office:value-type=\"date\" office:date-value=\"");
                             t.push_str(&fecha_iso(v, self.f1904));
-                            "date"
                         }
                         Clase::Hora => {
                             t.push_str(" office:value-type=\"time\" office:time-value=\"");
                             t.push_str(&duracion(v));
-                            "time"
                         }
                         Clase::Porcentaje => {
                             t.push_str(" office:value-type=\"percentage\" office:value=\"");
                             t.push_str(c.v.trim());
-                            "percentage"
                         }
                         Clase::Moneda => {
                             t.push_str(" office:value-type=\"currency\" office:value=\"");
                             t.push_str(c.v.trim());
-                            "currency"
                         }
                         _ => {
                             t.push_str(" office:value-type=\"float\" office:value=\"");
                             t.push_str(c.v.trim());
-                            "float"
                         }
-                    };
-                    t.push_str("\" calcext:value-type=\"");
-                    t.push_str(tipo);
+                    }
                     t.push('"');
-                    texto = Some(self.mostrar(c.s, v));
+                    numero = Some(v);
                 }
             }
+        }
+        if let (None, Some(v), Some(_)) = (&texto, numero, enlace) {
+            texto = Some(self.mostrar(c.s, v).into());
+        }
+        if texto.is_none() && rico.is_none() && comentario.is_none() {
+            t.push_str("/>");
+            return;
         }
         t.push('>');
         if let Some((autor, x)) = comentario {
@@ -1425,7 +1468,6 @@ impl Xlsx {
             parrafos(t, x, None);
             t.push_str("</office:annotation>");
         }
-        let enlace = d.enlaces.get(&(f, col)).map(|s| s.as_str());
         match (rico, texto) {
             (Some(r), _) => {
                 // Tramos con formato: un párrafo por línea.
@@ -1970,7 +2012,7 @@ impl Xlsx {
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(tablas.len() / 6 + (1 << 16))));
         let mal = |e: &dyn std::fmt::Display| format!("No se pudo crear el ODS: {e}");
         let guardado = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-        let comprimido = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(6));
+        let comprimido = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(1));
         // `mimetype` primero y sin comprimir, como pide la norma.
         z.start_file("mimetype", guardado).map_err(|e| mal(&e))?;
         z.write_all(b"application/vnd.oasis.opendocument.spreadsheet").map_err(|e| mal(&e))?;
