@@ -244,6 +244,17 @@ impl Fuentes {
         if let Some(c) = self.caras.get(&k) {
             return Some(c.clone());
         }
+        // The family is checked before opening anything: a substitute is not wanted here.
+        let igual = {
+            let mut p = Pattern::new(self.fc()?);
+            p.add_string(FC_FAMILY, &CString::new(nombre).ok()?);
+            let m = p.font_match();
+            let si = m.get_string(FC_FAMILY).is_some_and(|f| f.eq_ignore_ascii_case(nombre));
+            si
+        };
+        if !igual {
+            return None;
+        }
         let (c, exacta) = self.sistema(nombre, false, false)?;
         exacta.then(|| {
             self.caras.insert(k, c.clone());
