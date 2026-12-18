@@ -65,6 +65,12 @@ pub fn ruta_instancia(id: &str) -> Option<PathBuf> {
     t.is_absolute().then(|| t.join(format!("{id}.sock")))
 }
 
+/// Without winit's default menu: its Quit would end the program without asking to save.
+/// Command-Q then arrives as a key, and the app asks as it does with Control-Q elsewhere.
+pub fn preparar_bucle(b: &mut winit::event_loop::EventLoopBuilder<Evento>) -> &mut winit::event_loop::EventLoopBuilder<Evento> {
+    use winit::platform::macos::EventLoopBuilderExtMacOS;
+    b.with_default_menu(false)
+}
 pub fn atributos(a: WindowAttributes, _: &ActiveEventLoop, _: &'static str) -> WindowAttributes {
     a
 }

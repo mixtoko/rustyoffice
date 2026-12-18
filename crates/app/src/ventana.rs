@@ -166,7 +166,8 @@ pub fn lanzador(oscuro: Option<bool>, inicio: Instant, socket: Option<PathBuf>, 
 }
 
 fn ejecutar<P: Pantalla>(crear: impl FnOnce(Emisor, bool) -> P, oscuro: Option<bool>, inicio: Instant, socket: Option<PathBuf>, escucha: impl FnOnce(Emisor)) -> Result<(), String> {
-    let bucle = EventLoop::<Evento>::with_user_event().build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
+    let mut b = EventLoop::<Evento>::with_user_event();
+    let bucle = crate::plataforma::preparar_bucle(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
     bucle.set_control_flow(ControlFlow::Wait);
     let p = std::sync::Mutex::new(bucle.create_proxy());
     let emisor: Emisor = Arc::new(move |e| {
