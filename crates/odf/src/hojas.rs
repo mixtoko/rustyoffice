@@ -15,6 +15,8 @@ mod numeros;
 mod pruebas;
 #[cfg(test)]
 mod pruebas_regional;
+#[cfg(test)]
+mod tests_calc_tools;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn a_xlsx(odf: &[u8]) -> Resultado {

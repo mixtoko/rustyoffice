@@ -370,6 +370,8 @@ enum Arrastre {
     /// Moving or resizing an object of a document.
     Maq,
     Proyector,
+    /// A bar of a split window.
+    Split { rows: bool },
 }
 
 pub struct App {
@@ -1832,6 +1834,12 @@ impl App {
                 return (true, if tam { Cursor::Cruz } else { Cursor::Mano });
             }
             Arrastre::Borde { filas, .. } => return (true, if filas { Cursor::Alto } else { Cursor::Ancho }),
+            Arrastre::Split { rows } => {
+                if let Some(v) = self.vista_hoja() {
+                    v.split_drag(rows, x, y);
+                }
+                return (true, if rows { Cursor::Alto } else { Cursor::Ancho });
+            }
             Arrastre::Proyector => return self.arrastrar_laminas(x, y),
             Arrastre::No => {}
         }
@@ -1842,7 +1850,9 @@ impl App {
         } else {
             match self.vista() {
                 Some(Vista::Hoja(v)) => {
-                    if let Some((filas, _)) = v.borde_en(x, y) {
+                    if let Some(filas) = v.split_at(x, y) {
+                        if filas { Cursor::Alto } else { Cursor::Ancho }
+                    } else if let Some((filas, _)) = v.borde_en(x, y) {
                         if filas { Cursor::Alto } else { Cursor::Ancho }
                     } else if let Some((_, tam)) = v.objeto_en(x, y) {
                         if tam { Cursor::Cruz } else { Cursor::Flecha }
@@ -2019,6 +2029,7 @@ impl App {
         match a {
             Arrastre::Proyector => return self.soltar_laminas(x, y),
             Arrastre::Borde { filas, i } => self.soltar_borde(filas, i, x, y),
+            Arrastre::Split { rows } => self.release_split(rows, x, y),
             Arrastre::Maq => self.soltar_maq(x, y),
             Arrastre::Objeto { i, tam } => {
                 let d = (x - self.pulsado.0, y - self.pulsado.1);
@@ -2148,7 +2159,7 @@ impl App {
             return;
         }
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Hoja(v)) => v.desplazar(dx, dy),
+            Some(Vista::Hoja(v)) => v.scroll_at(self.raton, dx, dy),
             Some(Vista::Word(v)) => v.desplazar(dx, dy),
             Some(Vista::Laminas(_)) => self.rueda_laminas(dx, dy),
             _ => {}

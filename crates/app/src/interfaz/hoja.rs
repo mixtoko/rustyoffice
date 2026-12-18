@@ -309,6 +309,9 @@ impl App {
     /// Header borders and fill handle. Returns the drag that starts.
     pub(super) fn agarrar(&mut self, x: f32, y: f32, veces: u32) -> Option<Arrastre> {
         let v = self.vista_hoja()?;
+        if let Some(rows) = v.split_at(x, y) {
+            return Some(Arrastre::Split { rows });
+        }
         if let Some((filas, i)) = v.borde_en(x, y) {
             if veces == 2 {
                 self.ajustar_tamano(filas, i);
@@ -836,6 +839,7 @@ impl App {
             op("Alinear arriba", "", Accion::AlinV(0)),
             op("Centrar en vertical", "", Accion::AlinV(1)),
             op(if fijas { "Movilizar filas y columnas" } else { "Inmovilizar hasta aquí" }, "", Accion::Inmovilizar),
+            self.split_menu_entry(),
         ]);
         self.abrir_menu(x, y, v);
     }
