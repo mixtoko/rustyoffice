@@ -26,6 +26,34 @@ pub fn carpetas() -> Vec<PathBuf> {
         v.push(d.join("hunspell"));
     }
     v.extend(["/usr/share/hunspell", "/usr/share/myspell/dicts", "/usr/share/myspell", "/usr/local/share/hunspell"].map(PathBuf::from));
+    v.extend(de_libreoffice());
+    v
+}
+
+/// Windows and macOS have no system dictionaries: LibreOffice's are used, if it is installed
+/// (one `dict-xx` folder per language), and on macOS also ~/Library/Spelling.
+fn de_libreoffice() -> Vec<PathBuf> {
+    let mut bases: Vec<PathBuf> = vec![];
+    if cfg!(windows) {
+        for var in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
+            if let Some(d) = std::env::var_os(var).map(PathBuf::from) {
+                let d = if var == "LOCALAPPDATA" { d.join("Programs") } else { d };
+                bases.push(d.join("LibreOffice").join("share").join("extensions"));
+            }
+        }
+    } else if cfg!(target_os = "macos") {
+        bases.push("/Applications/LibreOffice.app/Contents/Resources/extensions".into());
+    }
+    let mut v: Vec<PathBuf> = vec![];
+    if cfg!(target_os = "macos") {
+        v.extend(std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Spelling")));
+    }
+    for b in bases {
+        let Ok(l) = std::fs::read_dir(&b) else { continue };
+        let mut d: Vec<PathBuf> = l.flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("dict-"))).collect();
+        d.sort();
+        v.extend(d);
+    }
     v
 }
 
