@@ -19,6 +19,8 @@ image={version="0.25",default-features=false,features=["png"]}
 libc="0.2"
 wayland-client="0.31"
 wayland-backend={version="0.3",features=["client_system"]}
+# Ya la compila winit; aquí solo para xdg-activation.
+wayland-protocols={version="0.32",default-features=false,features=["client","staging"]}
 [[bin]]
 name="oficina"
 path="src/main.rs"

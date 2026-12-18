@@ -75,6 +75,7 @@ dependencies = [
  "softbuffer",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols",
  "winit",
 ]
 

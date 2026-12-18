@@ -43,6 +43,8 @@ pub enum Evento {
     Arrastrando(bool),
     /// Qué recientes siguen en su sitio, para el lanzador.
     Existen(Vec<bool>),
+    /// Testigo de xdg-activation de quien pidió abrir algo aquí.
+    Activar(String),
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -59,6 +61,8 @@ pub enum Orden2 {
     /// Entrar o salir de la pantalla completa.
     Completa(bool),
     Salir,
+    /// Pedir un testigo de activación para la ventana que se va a abrir.
+    Testigo,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tecla {
@@ -712,7 +716,7 @@ impl App {
             }
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
-            Evento::Existen(_) => {}
+            Evento::Existen(_) | Evento::Activar(_) => {}
         }
         None
     }

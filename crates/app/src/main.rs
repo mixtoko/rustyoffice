@@ -1,4 +1,5 @@
 //! Oficina: suite rápida de documentos. Un solo programa para Folio, Ábaco, Proyector y el lanzador.
+mod activar;
 mod arrastre;
 mod campo;
 mod componente;
@@ -141,8 +142,11 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
         match (k.trim(), xy) {
             ("c" | "d", Some((x, y))) => {
                 app.mover(x, y);
-                app.pulsar(x, y, n, if k.trim() == "d" { 2 } else { 1 });
+                let o = app.pulsar(x, y, n, if k.trim() == "d" { 2 } else { 1 });
                 app.soltar(x, y);
+                if o == Some(interfaz::Orden2::Testigo) {
+                    app.con_testigo();
+                }
             }
             ("r", Some((x, y))) => app.pulsar_derecho(x, y),
             ("m", Some((x, y))) => {
@@ -171,7 +175,9 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
                 };
-                app.tecla(t, Mods { ctrl, mayus, ..n }, None);
+                if app.tecla(t, Mods { ctrl, mayus, ..n }, None) == Some(interfaz::Orden2::Testigo) {
+                    app.con_testigo();
+                }
             }
             _ => {}
         }
@@ -346,7 +352,13 @@ fn principal(p: &instancia::Papel, c: Componente) -> Option<PathBuf> {
 }
 fn escuchar(p: instancia::Papel, em: Emisor) {
     if let instancia::Papel::Principal(l) = p {
-        instancia::atender(l, move |v| em(Evento::Abrir(v)));
+        instancia::atender(l, move |v| {
+            let (t, v) = activar::separar(v);
+            em(Evento::Abrir(v));
+            if let Some(t) = t {
+                em(Evento::Activar(t));
+            }
+        });
     }
 }
 

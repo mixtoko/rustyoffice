@@ -41,6 +41,10 @@ pub trait Pantalla {
     fn salir(&mut self) -> Option<Orden2>;
     /// Al terminar: suelta los documentos antes de cerrar la conexión.
     fn vaciar(&mut self);
+    /// Ya está el testigo pedido con `Orden2::Testigo` (o no se puede tener).
+    fn con_testigo(&mut self) -> Option<Orden2> {
+        None
+    }
 }
 
 impl Pantalla for App {
@@ -202,6 +206,17 @@ impl<P: Pantalla> Marco<P> {
             }
         }
     }
+    fn activar(&self, e: &ActiveEventLoop, t: String) {
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        let Some((w, _)) = &self.ventana else { return };
+        if let (Ok(RawDisplayHandle::Wayland(d)), Ok(RawWindowHandle::Wayland(s))) = (e.display_handle().map(|d| d.as_raw()), w.window_handle().map(|h| h.as_raw())) {
+            // SAFETY: la pantalla y la superficie son las de esta ventana, que sigue viva.
+            if unsafe { crate::activar::activar(d.display.as_ptr(), s.surface.as_ptr(), t) }.is_some() {
+                return;
+            }
+        }
+        w.request_user_attention(Some(UserAttentionType::Informational));
+    }
     fn repintar(&self) {
         if let Some((w, _)) = &self.ventana {
             w.request_redraw();
@@ -268,6 +283,14 @@ impl<P: Pantalla> Marco<P> {
                 }
             }
             Some(Orden2::Salir) => e.exit(),
+            Some(Orden2::Testigo) => {
+                use winit::platform::startup_notify::WindowExtStartupNotify;
+                // La respuesta llega en `ActivationTokenDone`.
+                if self.ventana.as_ref().is_none_or(|(w, _)| w.request_activation_token().is_err()) {
+                    let o = self.app.con_testigo();
+                    return self.cumplir(e, o);
+                }
+            }
             None => {}
         }
         self.repintar();
@@ -331,6 +354,10 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         self.repintar();
     }
     fn user_event(&mut self, e: &ActiveEventLoop, ev: Evento) {
+        if let Evento::Activar(t) = ev {
+            self.activar(e, t);
+            return;
+        }
         if matches!(&ev, Evento::Abrir(_)) {
             if let Some((w, _)) = &self.ventana {
                 w.focus_window();
@@ -363,6 +390,12 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                 self.repintar();
             }
             WindowEvent::RedrawRequested => self.dibujar(),
+            WindowEvent::ActivationTokenDone { token, .. } => {
+                // La ventana que se abra, o la que reciba los archivos, lo usará para ponerse delante.
+                winit::platform::startup_notify::set_activation_token_env(token);
+                let o = self.app.con_testigo();
+                self.cumplir(e, o);
+            }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.repintar(),
             WindowEvent::DroppedFile(p) => {
                 self.app.evento(Evento::Abrir(vec![p]));
