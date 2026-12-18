@@ -141,12 +141,14 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 <summary>Todo lo que hace hoy RustyImpress</summary>
 
 - Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes.
-- Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar) y vista del patrón de solo lectura.
+- Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar).
+- Ver > Patrón edita los patrones y sus diseños en el lienzo, con deshacer. Diseño > Fondo (color, imagen o ninguno, para una diapositiva o todas) y Diseño > Colores y fuentes (ocho diseños de serie que se escriben en el tema).
+- Insertar > Encabezado y pie: fecha automática o fija, número de diapositiva y texto del pie, si se quiere sin la portada.
 - Formas: elegir, mover, cambiar el tamaño, girar con el tirador o de 90 en 90°, agrupar y desagrupar, copiar y pegar entre diapositivas, traer al frente y enviar al fondo, relleno y contorno.
 - Texto en su sitio con formato, viñetas y niveles; cuadros de texto, imágenes, formas básicas.
 - Tablas: escribir en las celdas, Tab a la siguiente, insertar y borrar filas y columnas.
-- Buscar y reemplazar en todas las diapositivas, zoom, notas del orador, deshacer y rehacer, exportar a PNG la diapositiva a la vista y presentaciones nuevas desde una plantilla 16:9 incluida.
-- Presentación a pantalla completa con transiciones de desvanecer, empujar, barrido y cubrir (elegidas por diapositiva) y animaciones de entrada y salida (aparecer, desvanecer, volar, barrido, zoom) en el orden de los clics.
+- Buscar y reemplazar en todas las diapositivas, zoom, notas del orador, deshacer y rehacer, exportar a PNG la diapositiva a la vista o todas y presentaciones nuevas desde una plantilla 16:9 incluida.
+- Presentación a pantalla completa con transiciones de desvanecer, empujar, barrido y cubrir (elegidas por diapositiva) y animaciones de entrada, énfasis (pulso, giro) y salida (aparecer, desvanecer, volar, barrido, zoom) y trayectorias rectas, que empiezan al hacer clic, con la anterior o después de ella. Las diapositivas pasan al hacer clic o solas a los 2 a 60 segundos.
 - Durante la presentación: un número e Intro salta a esa diapositiva, Inicio/Fin, la rueda del ratón, B o W para pantalla negra o blanca, L para el puntero láser, menú del botón derecho (siguiente, anterior, ir a la diapositiva, terminar); el cursor se esconde a los 3 s; Esc termina.
 - Consola del presentador con la diapositiva actual y la siguiente, notas de tamaño ajustable, cronómetro con pausa y puesta a cero, reloj, contador de diapositivas y una tira de miniaturas para saltar. Con dos monitores, la presentación va a pantalla completa en uno y la consola en el otro (se pueden intercambiar); con uno, la C cambia entre las dos.
 - Atajos: Ctrl+M diapositiva nueva, Ctrl+D duplicar, flechas para mover (con Ctrl, en pasos finos), Tab y Mayús+Tab cambian el nivel de la lista, F2 o Intro editan el texto de la forma elegida, Ctrl+rueda o Ctrl+más/menos para el zoom (Ctrl+0 ajusta), F5 presenta.
