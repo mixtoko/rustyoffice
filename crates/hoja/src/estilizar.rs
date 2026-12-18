@@ -125,6 +125,36 @@ impl Hojas {
         self.cambiado = true;
         Ok(n)
     }
+    /// Formato diferencial para una regla condicional. Devuelve su número.
+    pub fn dxf(&mut self, f: &crate::reglas::Formato) -> Result<usize, String> {
+        let pre = self.pre();
+        if self.arbol.raiz.hijo("dxfs").is_none() {
+            let mut e = self.arbol.nuevo(&format!("{pre}dxfs"));
+            e.poner_atr("count", "0");
+            insertar(&mut self.arbol.raiz, e, ORDEN);
+        }
+        let mut fuente = String::new();
+        for (si, n) in [(f.negrita, "b"), (f.cursiva, "i"), (f.tachado, "strike")] {
+            if si {
+                fuente += &format!("<{pre}{n}/>");
+            }
+        }
+        if f.subrayado {
+            fuente += &format!("<{pre}u/>");
+        }
+        if let Some(c) = f.color {
+            fuente += &format!("<{pre}color rgb=\"FF{:06X}\"/>", c & 0xFFFFFF);
+        }
+        let mut x = String::new();
+        if !fuente.is_empty() {
+            x += &format!("<{pre}font>{fuente}</{pre}font>");
+        }
+        if let Some(c) = f.relleno {
+            x += &format!("<{pre}fill><{pre}patternFill><{pre}bgColor rgb=\"FF{:06X}\"/></{pre}patternFill></{pre}fill>", c & 0xFFFFFF);
+        }
+        let e = self.arbol.de_texto(&format!("<{pre}dxf>{x}</{pre}dxf>"));
+        self.meter("dxfs", e)
+    }
     fn codigo(&self, id: u32) -> String {
         let propio = self.arbol.raiz.hijo("numFmts").and_then(|l| l.elems().find(|f| f.atr("numFmtId").and_then(|i| i.parse().ok()) == Some(id)).and_then(|f| f.atr("formatCode")));
         propio.unwrap_or_else(|| ooxml::formato::integrado(id).unwrap_or("General").into())

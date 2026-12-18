@@ -10,6 +10,8 @@ use hoja::{letras, Ancla, Celda, Contenido, Eje, Hoja, Intensidad, Libro, Punto,
 use ooxml::tema::mezclar;
 use std::sync::Arc;
 
+mod adornos;
+
 #[derive(Clone, Debug)]
 struct Estado {
     /// Desplazamiento de la zona móvil, en píxeles de hoja.
@@ -500,6 +502,7 @@ impl VistaHoja {
             h.combinadas.iter().filter(|r| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0).copied().collect();
         let en_comb = |f, c| comb.iter().find(|r| r.contiene(f, c)).copied();
         let l = self.libro.clone();
+        let idx = self.idx;
         // Una regla puede mirar miles de celdas: se guarda lo calculado, y lo que no da tiempo
         // a calcular en este fotograma se deja para el siguiente.
         let (hechos, falta) = (RefCell::new(std::mem::take(&mut self.efectos)), Cell::new(false));
@@ -530,9 +533,15 @@ impl VistaHoja {
             if let Some(color) = color.or(forzar.then_some(0xFFFFFF)) {
                 o.push(Orden::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
             }
-            if let Some((k, color)) = ef.and_then(|e| e.barra) {
+            if let Some((k, color)) = ef.as_ref().and_then(|e| e.barra) {
                 let w = (b[2] - 4. * px) * k.clamp(0., 1.);
                 o.push(Orden::Rect { x: b[0] + px, y: b[1] + px, w, h: b[3] - 3. * px, color });
+            }
+            if let Some((k, i)) = ef.and_then(|e| e.icono) {
+                adornos::icono(o, k, i, b, px);
+            }
+            if let Some(m) = h.minigraficos.is_empty().then_some(None).unwrap_or_else(|| h.minigrafico(fi, c)) {
+                adornos::minigrafico(o, &l, idx, m, b, px, z);
             }
         };
         for (fi, p, q) in vf {
@@ -715,6 +724,9 @@ impl VistaHoja {
         let tc = l.texto(h, c);
         let mut texto = tc.formateado.texto;
         if texto.is_empty() {
+            return;
+        }
+        if ef.as_ref().is_some_and(|e| e.sin_valor) {
             return;
         }
         let dif = ef.map(|e| e.dif);

@@ -434,6 +434,7 @@ impl Lectura<'_> {
             let mut l = Lector::nuevo(r)?;
             let (mut altos, mut autos) = (vec![], vec![]);
             let mut def_ancho = 64f64;
+            let mut orden_cf = 0;
             let mut dentro = false;
             loop {
                 match l.sig()? {
@@ -565,7 +566,7 @@ impl Lectura<'_> {
                                 }
                             }
                             b"conditionalFormatting" => {
-                                let v = condicional::leer(&n, &|c| self.e.color(c), &mut h.avisos);
+                                let v = condicional::leer(&n, &|c| self.e.color(c), &mut h.avisos, &mut orden_cf);
                                 h.condicional.extend(v);
                             }
                             b"autoFilter" => h.filtro = crate::filtro::Filtro::leer(&n),
@@ -573,7 +574,7 @@ impl Lectura<'_> {
                             b"tableParts" => tablas = n.todos("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),
                             b"extLst" => {
                                 if n.buscar("sparklineGroup").is_some() {
-                                    h.avisos.push("minigráficos no visibles".into());
+                                    h.minigraficos = crate::minigraficos::leer(&n, &|c| self.e.color(c));
                                 }
                                 let mut otras = false;
                                 n.recorrer(&mut |x| otras |= x.es("cfRule") && x.atr("type").is_some_and(|t| t != "dataBar"));
@@ -988,7 +989,7 @@ mod pruebas {
         assert_eq!((0..4).map(|f| r(f, 1)).collect::<Vec<_>>(), [None, Some(0xFF00), None, None]);
         assert_eq!((r(0, 2), r(3, 2)), (Some(0), Some(0xFFFFFF)));
         assert_eq!(h.combinada(1, 5), Rango::leer("E1:F2"));
-        assert_eq!(h.avisos, ["iconos de formato condicional no visibles"]);
+        assert_eq!(h.avisos, ["regla de formato condicional no compatible"]);
     }
     #[test]
     fn iso() {

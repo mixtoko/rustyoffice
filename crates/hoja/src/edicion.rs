@@ -661,7 +661,7 @@ impl Editor {
 
     // ---------- Formato ----------
 
-    fn tabla_estilos(&mut self) -> R<&mut Hojas> {
+    pub(crate) fn tabla_estilos(&mut self) -> R<&mut Hojas> {
         if self.csv.is_some() {
             return Err("Un CSV no guarda formatos: guárdalo como Excel para dárselos".into());
         }
