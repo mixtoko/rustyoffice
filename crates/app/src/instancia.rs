@@ -1,4 +1,4 @@
-//! Una sola ventana: la segunda ejecución le pasa sus archivos a la primera.
+//! Una sola ventana por componente: la segunda ejecución le pasa sus archivos a la primera.
 use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -17,11 +17,12 @@ pub enum Papel {
     Suelta,
 }
 
-pub fn ruta() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join("oficina.sock"))
+/// Cada componente tiene la suya: Folio no recibe hojas de cálculo.
+pub fn ruta(c: crate::componente::Componente) -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join(format!("{}.sock", c.id())))
 }
 
-fn enviar(s: &Path, archivos: &[PathBuf]) -> std::io::Result<()> {
+pub fn enviar(s: &Path, archivos: &[PathBuf]) -> std::io::Result<()> {
     let mut c = UnixStream::connect(s)?;
     c.set_read_timeout(Some(ESPERA))?;
     c.set_write_timeout(Some(ESPERA))?;
