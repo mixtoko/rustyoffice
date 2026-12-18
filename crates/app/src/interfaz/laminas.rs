@@ -9,6 +9,9 @@ use presentacion::transicion::{Dir, Tipo, Transicion};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
+#[path = "pase_efectos.rs"]
+mod efectos;
+
 /// Length of a shape effect.
 const EFECTO_MS: u32 = 500;
 /// The pointer hides after this long without moving.
@@ -75,6 +78,8 @@ pub(super) struct Pase {
     pub(super) aparte: bool,
     /// Logical size of the show screen, for the menu.
     tam: (f32, f32),
+    /// Since when the current step is shown, and after how long it goes on by itself.
+    llegada: Option<((usize, usize), Instant, Option<Duration>)>,
     cambiar: bool,
 }
 struct Anim {
@@ -85,10 +90,35 @@ struct Anim {
 }
 impl Anim {
     /// The slide with only the animated shapes for which `ver` says yes.
-    fn con(&self, ver: impl Fn(u32) -> bool) -> Pagina {
+    /// `clic` clicks shown: shapes moved by motion paths are drawn where those left them.
+    fn con(&self, clic: usize, ver: impl Fn(u32) -> bool) -> Pagina {
         let fuera: Vec<(usize, usize)> = self.rangos.iter().filter(|(id, _)| self.pasos.iter().flatten().any(|a| a.id == **id) && !ver(**id)).map(|x| x.1 .0).collect();
-        let ordenes = self.pagina.ordenes.iter().enumerate().filter(|(n, _)| !fuera.iter().any(|r| r.0 <= *n && *n < r.1)).map(|x| x.1.clone()).collect();
+        let mut ordenes: Vec<Orden> = vec![];
+        let mut n = 0;
+        let mut movidas: Vec<(usize, usize, (f32, f32))> = self.rangos.iter().filter(|(id, r)| !fuera.contains(&r.0) && self.pasos.iter().flatten().any(|a| a.id == **id && matches!(a.efecto, Efecto::Trayecto(..)))).filter_map(|(id, r)| {
+            let d = self.base(*id, clic);
+            (d != (0., 0.)).then_some((r.0 .0, r.0 .1, d))
+        }).collect();
+        movidas.sort_by_key(|m| m.0);
+        let total = self.pagina.ordenes.len();
+        while n < total {
+            if let Some(m) = movidas.iter().find(|m| m.0 == n && m.1 > n) {
+                let fin = m.1.min(total);
+                ordenes.extend(efectos::trasladar(&self.pagina.ordenes[n..fin], m.2 .0, m.2 .1));
+                n = fin;
+                continue;
+            }
+            if !fuera.iter().any(|r| r.0 <= n && n < r.1) {
+                ordenes.push(self.pagina.ordenes[n].clone());
+            }
+            n += 1;
+        }
         Pagina { ancho: self.pagina.ancho, alto: self.pagina.alto, ordenes, ..Default::default() }
+    }
+    /// Where the motion paths of the first `clic` clicks left a shape, in page units.
+    fn base(&self, id: u32, clic: usize) -> (f32, f32) {
+        let (x, y) = animacion::desplazamiento(&self.pasos, id, clic);
+        (x as f32 / 1000. * self.pagina.ancho, y as f32 / 1000. * self.pagina.alto)
     }
 }
 /// A blend in progress: from (slide, clicks shown) to (slide, clicks shown); `None` is black.
@@ -150,6 +180,7 @@ impl App {
         if let Err(e) = v.dejar_notas() {
             p.nota = Some(e);
         }
+        v.salir_patron();
         v.dejar_texto();
         let orden: Vec<usize> = (0..v.num()).filter(|i| !v.oculta(*i)).collect();
         if orden.is_empty() || leyendo {
@@ -174,6 +205,7 @@ impl App {
             consola: Consola::nueva(),
             aparte: false,
             tam: (0., 0.),
+            llegada: None,
             cambiar: false,
         });
         Some(Orden2::Completa(true))
@@ -234,9 +266,11 @@ impl App {
                 // Next effect on the same slide.
                 let efectos = p.anim.as_ref().map(|a| a.pasos[clic].clone()).unwrap_or_default();
                 p.clic += 1;
-                let mueven: Vec<Animo> = efectos.iter().filter(|a| matches!(a.efecto, Efecto::Volar(_) | Efecto::Barrido(_) | Efecto::Zoom)).copied().collect();
+                let mueven: Vec<Animo> = efectos.iter().filter(|a| a.efecto.enfasis() || matches!(a.efecto, Efecto::Volar(_) | Efecto::Barrido(_) | Efecto::Zoom)).copied().collect();
                 let funde = efectos.iter().any(|a| a.efecto == Efecto::Desvanecer);
-                let t = Transicion { tipo: Tipo::Desvanecer, dir: Dir::Izq, ms: EFECTO_MS };
+                // Paths and turns take longer; waits for the previous effect add up.
+                let largo = if efectos.iter().any(|a| matches!(a.efecto, Efecto::Girar | Efecto::Trayecto(..))) { EFECTO_MS * 3 } else { EFECTO_MS };
+                let t = Transicion { tipo: Tipo::Desvanecer, dir: Dir::Izq, ms: largo * efectos::fases(&efectos) };
                 p.paso = (funde || !mueven.is_empty()).then_some(Paso { de: Some((k, clic)), a: (k, clic + 1), t, formas: if mueven.is_empty() { vec![] } else { efectos }, mapas: None });
                 return None;
             }
@@ -413,10 +447,8 @@ impl App {
         let ahora = Instant::now();
         let reloj = p.con_consola().then(|| p.consola.proximo_tic(ahora));
         let cursor = (!self.cursor_oculto_pase() && p.menu.is_none() && (p.aparte || !p.consola.visible)).then(|| p.movido + CURSOR_QUIETO);
-        match (reloj, cursor) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (a, b) => a.or(b),
-        }
+        let solo = p.llegada.and_then(|(_, t, d)| Some(t + d?));
+        [reloj, cursor, solo].into_iter().flatten().min()
     }
     /// The screens are to be swapped; asks once.
     pub(super) fn tomar_cambio_pase(&mut self) -> bool {
@@ -429,7 +461,7 @@ impl App {
         let animada = self.pase.as_ref().and_then(|p| p.anim.as_ref()).is_some_and(|a| a.k == k);
         if animada {
             let a = self.pase.as_ref()?.anim.as_ref()?;
-            return Some(Arc::new(a.con(|id| animacion::visible(&a.pasos, id, clic))));
+            return Some(Arc::new(a.con(clic, |id| animacion::visible(&a.pasos, id, clic))));
         }
         let id = self.pase.as_ref()?.pestana;
         let f = &mut self.fuentes;
@@ -444,7 +476,9 @@ impl App {
     /// What both ends of a click share: the slide without the shapes that move.
     fn mapa_comun(&mut self, k: usize, clic: usize, w: usize, h: usize) -> Option<Mapa> {
         let a = self.pase.as_ref()?.anim.as_ref().filter(|a| a.k == k)?;
-        let g = a.con(|id| animacion::visible(&a.pasos, id, clic) && animacion::visible(&a.pasos, id, clic + 1));
+        // Shapes emphasised or moving in this click are drawn over it.
+        let encima = |id: u32| a.pasos.get(clic).is_some_and(|p| p.iter().any(|x| x.id == id && x.efecto.enfasis()));
+        let g = a.con(clic, |id| animacion::visible(&a.pasos, id, clic) && animacion::visible(&a.pasos, id, clic + 1) && !encima(id));
         Some(Mapa::de(&g, w, h, 0, &mut self.pintor))
     }
     /// Paints the main window during the show: the slide, or the presenter console. False if it cannot.
@@ -453,15 +487,33 @@ impl App {
             return false;
         }
         if self.pase.as_ref().is_some_and(|p| p.con_consola()) {
+            self.avanzar_solo();
             return self.pintar_consola(l, w, h, e);
         }
         self.pintar_diapo_pase(l, w, h, e)
+    }
+    /// Slides with a timing go on by themselves: after it, the next step (effect or slide).
+    fn avanzar_solo(&mut self) {
+        let Some(p) = self.pase.as_ref() else { return };
+        let (pos, k) = ((p.i, p.clic), p.orden.get(p.i).copied());
+        if p.llegada.is_none_or(|l| l.0 != pos) {
+            let d = k.and_then(|k| self.vista_pase()?.editor.as_mut()?.avance(k)).map(|ms| Duration::from_millis(ms as u64));
+            if let Some(p) = self.pase.as_mut() {
+                p.llegada = Some((pos, Instant::now(), d));
+            }
+            return;
+        }
+        let quieto = p.paso.is_none() && p.pantalla.is_none() && p.menu.is_none();
+        if quieto && p.llegada.is_some_and(|(_, t, d)| d.is_some_and(|d| t.elapsed() >= d)) {
+            self.mover_pase(1);
+        }
     }
     /// Paints the show itself.
     pub(super) fn pintar_diapo_pase(&mut self, l: &mut Lienzo, w: usize, h: usize, e: f32) -> bool {
         if self.vista_pase().is_none() {
             return false;
         }
+        self.avanzar_solo();
         let Some(p) = self.pase.as_mut() else { return false };
         p.tam = (w as f32 / e, h as f32 / e);
         let (actual, clic) = (p.orden.get(p.i).copied(), p.clic);
@@ -541,10 +593,32 @@ impl App {
         let s = (wf / pw).min(hf / ph);
         let (x0, y0) = (((wf - pw * s) / 2.).round(), ((hf - ph * s) / 2.).round());
         l.meter_recorte(x0, y0, pw * s, ph * s);
-        let q = suave(k);
+        let n = efectos::fases(formas);
+        // Shapes emphasised in this click, drawn once with all their effects.
+        let mut hechas: Vec<u32> = vec![];
         for f in formas {
+            let q = suave(efectos::progreso(f, k, n));
             let Some(((i0, i1), [cx, cy, cw, ch])) = an.rangos.get(&f.id).copied() else { continue };
             let Some(ord) = an.pagina.ordenes.get(i0..i1.min(an.pagina.ordenes.len())) else { continue };
+            if f.efecto.enfasis() {
+                if hechas.contains(&f.id) {
+                    continue;
+                }
+                hechas.push(f.id);
+                // Where earlier paths left it, then this click's effects one over the other.
+                let mut acc = an.base(f.id, a.1.saturating_sub(1));
+                let mut o = efectos::trasladar(ord, acc.0, acc.1);
+                for g in formas.iter().filter(|g| g.id == f.id && g.efecto.enfasis()) {
+                    let qg = suave(efectos::progreso(g, k, n));
+                    let centro = (cx + cw / 2. + acc.0, cy + ch / 2. + acc.1);
+                    o = efectos::enfasis(&o, g.efecto, qg, centro, pw, ph);
+                    if let Efecto::Trayecto(x, y) = g.efecto {
+                        acc = (acc.0 + x as f32 / 1000. * pw * qg, acc.1 + y as f32 / 1000. * ph * qg);
+                    }
+                }
+                self.pintor.pintar(l, &o, s, x0, y0);
+                continue;
+            }
             // How much of the shape is in: it grows for an entrance and shrinks for an exit.
             let dentro = if f.salida { 1. - q } else { q };
             match f.efecto {
@@ -578,7 +652,7 @@ impl App {
                     }
                 }
                 // Mixed with moving shapes, fades and appearances happen halfway.
-                Efecto::Desvanecer | Efecto::Aparecer => {
+                Efecto::Desvanecer | Efecto::Aparecer | Efecto::Pulso | Efecto::Girar | Efecto::Trayecto(..) => {
                     if dentro >= 0.5 {
                         self.pintor.pintar(l, ord, s, x0, y0);
                     }

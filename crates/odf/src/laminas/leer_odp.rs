@@ -86,6 +86,13 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
             o.pies.insert(n, d.texto());
         }
     }
+    // Fixed dates; the current date is the master's field.
+    let mut fechas: HashMap<&str, String> = HashMap::new();
+    for d in pres_el.todos("presentation:date-time-decl").filter(|d| d.atr("presentation:source") != Some("current-date")) {
+        if let Some(n) = d.atr("presentation:name") {
+            fechas.insert(n, d.texto());
+        }
+    }
     let mut p = Pres::default();
     if let Some(m) = meta.and_then(|m| m.hijo("office:meta")) {
         p.titulo = m.hijo("dc:title").map(|t| t.texto()).filter(|t| !t.is_empty());
@@ -164,6 +171,18 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
                             continue;
                         }
                         f.texto = Some(Cuerpo { parrafos: vec![Parrafo { tramos: vec![Tramo::Texto(t, Letra::default())], ..Default::default() }], ..Default::default() });
+                    }
+                    if clase == Clase::Fecha {
+                        let letra = f.texto.as_ref().and_then(|c| c.parrafos.first()).map(|p| p.fin.clone()).unwrap_or_default();
+                        let campo = f.texto.as_ref().is_some_and(|c| c.parrafos.iter().flat_map(|p| &p.tramos).any(|t| matches!(t, Tramo::Campo(..))));
+                        // A fixed date, or else the current one (also when the master's frame is empty).
+                        let tramo = match pg.atr("presentation:use-date-time-name").and_then(|n| fechas.get(n)) {
+                            Some(t) => Some(Tramo::Texto(t.clone(), letra)),
+                            None => (!campo).then(|| Tramo::Campo(Campo::Fecha, String::new(), letra)),
+                        };
+                        if let Some(t) = tramo {
+                            f.texto = Some(Cuerpo { parrafos: vec![Parrafo { tramos: vec![t], ..Default::default() }], ..Default::default() });
+                        }
                     }
                     f.vacio = false;
                     l.formas.push(f);

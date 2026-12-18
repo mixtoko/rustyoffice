@@ -525,15 +525,16 @@ fn zoom_clasificador_patron_y_otro_diseno() {
     b.app.soltar(centro(1).0, centro(1).1);
     b.pintar();
     assert_eq!((b.vl().extra.modo, b.vl().actual), (Modo::Normal, 1));
-    // Master view, read only.
+    // Master view: the layout of the slide in view, then the next one; Esc goes back.
     b.app.hacer(Accion::Proyector(Op::Modo(2)));
     b.pintar();
     assert_eq!(b.vl().extra.modo, Modo::Patron);
+    let k = b.vl().actual;
+    assert!(k >= presentacion::edicion::PATRON);
     b.pulsa(Tecla::Aba, false, false);
-    assert_eq!(b.vl().extra.patron, 1);
-    assert!(b.vl().extra.patrones.contains_key(&1), "the layout is drawn");
+    assert_ne!(b.vl().actual, k);
     b.pulsa(Tecla::Esc, false, false);
-    assert_eq!(b.vl().extra.modo, Modo::Normal);
+    assert_eq!((b.vl().extra.modo, b.vl().actual), (Modo::Normal, 1));
     // Another layout for the slide in view.
     b.vl().ir(0).unwrap();
     let n = b.vl().editor.as_ref().unwrap().disenos().len();
