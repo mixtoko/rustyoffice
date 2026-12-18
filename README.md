@@ -193,7 +193,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
 - **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
-- **Keyboard and accessibility:** F10 and Alt+letter open the menus, arrows move between them, the keyboard choice is outlined, and there are high contrast themes (light and dark).
+- **Keyboard and accessibility:** works with screen readers (Orca on Linux, NVDA and Narrator on Windows, VoiceOver on macOS, through AccessKit): menus, toolbars, tabs, dialogs and their fields, the RustyWriter page as text with heading levels, the active RustyCalc cell with its formula, and the slide and selected shape in RustyImpress and RustyDraw; nothing of it is built or connected unless a screen reader asks. F10 and Alt+letter open the menus, F6 goes round the bars like in LibreOffice, Shift+F10 or the Menu key opens the context menu, the keyboard choice is outlined, and there are high contrast themes (light and dark).
 - **Preferences:** your name, recovery interval, theme, spell checker language, units, default font.
 - **Light and dark themes**, and an **interface in English or Spanish:** it follows the system language (Spanish if it is Spanish, English otherwise). To choose, set `RUSTYOFFICE_LANG=en` or `es`, or add `idioma_interfaz=en` or `es` to `~/.config/rustyoffice/ajustes` (the preferences file). Document text is never translated.
 
