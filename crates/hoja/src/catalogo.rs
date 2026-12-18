@@ -438,6 +438,76 @@ pub fn todas() -> &'static [Funcion] {
     &indice().todas
 }
 
+/// Las más usadas, primero en la lista de sugerencias.
+const POPULARES: &[&str] = &[
+    "SUM", "IF", "AVERAGE", "COUNT", "COUNTA", "VLOOKUP", "MAX", "MIN", "ROUND", "SUMIF", "COUNTIF", "IFERROR", "AND", "OR", "TODAY", "NOW", "CONCATENATE", "LEFT", "RIGHT", "MID", "LEN",
+    "TEXT", "DATE", "YEAR", "MONTH", "DAY", "INDEX", "MATCH", "XLOOKUP", "SUMIFS", "COUNTIFS", "AVERAGEIF", "SUMPRODUCT", "INT", "ABS", "MOD", "TRIM", "UPPER", "LOWER", "SUBSTITUTE",
+    "SUBTOTAL", "ROUNDUP", "ROUNDDOWN", "NETWORKDAYS", "WEEKDAY", "EOMONTH", "EDATE", "DATEDIF", "PMT", "RANK", "LARGE", "SMALL", "MEDIAN", "STDEV", "FIND", "SEARCH", "VALUE",
+    "HLOOKUP", "OFFSET", "INDIRECT", "ROW", "COLUMN", "ISBLANK", "ISERROR", "ISNUMBER", "NOT", "IFS", "SWITCH", "FILTER", "SORT", "UNIQUE", "TEXTJOIN", "CONCAT", "RAND", "RANDBETWEEN",
+];
+
+/// Funciones que empiezan por `p` (con o sin tildes): las más usadas primero.
+pub fn sugerencias(p: &str, max: usize) -> Vec<&'static Funcion> {
+    let p = sin_tildes(p);
+    if p.is_empty() {
+        return vec![];
+    }
+    let mut v: Vec<(usize, usize, &'static Funcion)> = todas()
+        .iter()
+        .enumerate()
+        .filter(|(_, f)| f.calculable() && sin_tildes(f.espanol).starts_with(&p))
+        .map(|(i, f)| (POPULARES.iter().position(|x| *x == f.ingles).unwrap_or(usize::MAX), i, f))
+        .collect();
+    v.sort_by_key(|x| (x.0, x.1));
+    v.into_iter().take(max).map(|x| x.2).collect()
+}
+
+/// Función dentro de cuyos paréntesis está el final de `t` (lo escrito hasta el cursor),
+/// y en qué argumento, desde cero.
+pub fn abierta(t: &str) -> Option<(&'static Funcion, usize)> {
+    let mut pila: Vec<(Option<&'static Funcion>, usize)> = vec![];
+    let (mut comillas, mut hoja, mut llaves) = (false, false, 0);
+    let mut nombre = String::new();
+    for c in t.chars() {
+        if comillas {
+            comillas = c != '"';
+            continue;
+        }
+        if hoja {
+            hoja = c != '\'';
+            continue;
+        }
+        match c {
+            '"' => comillas = true,
+            '\'' => hoja = true,
+            '{' => llaves += 1,
+            '}' => llaves -= 1,
+            '(' => {
+                let f = por_espanol(&nombre).or_else(|| por_ingles(&nombre.to_ascii_uppercase()));
+                pila.push((f, 0));
+                if pila.len() > 200 {
+                    return None;
+                }
+            }
+            ')' => {
+                pila.pop();
+            }
+            ';' if llaves <= 0 => {
+                if let Some(p) = pila.last_mut() {
+                    p.1 += 1;
+                }
+            }
+            _ => {}
+        }
+        if c.is_alphanumeric() || matches!(c, '.' | '_') {
+            nombre.push(c);
+        } else {
+            nombre.clear();
+        }
+    }
+    pila.into_iter().rev().find_map(|(f, i)| Some((f?, i)))
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -469,5 +539,23 @@ mod pruebas {
         assert_eq!(s.argumento_actual(2), Some(2));
         assert_eq!(por_espanol("año").unwrap().ingles, "YEAR");
         assert_eq!(por_espanol("indice").unwrap().ingles, "INDEX");
+    }
+    #[test]
+    fn sugerir_y_seguir() {
+        let n = |p: &str| sugerencias(p, 4).iter().map(|f| f.espanol).collect::<Vec<_>>();
+        assert_eq!(n("su"), ["SUMA", "SUMAR.SI", "SUMAR.SI.CONJUNTO", "SUMAPRODUCTO"]);
+        assert_eq!(n("bus"), ["BUSCARV", "BUSCARX", "BUSCARH", "BUSCAR"]);
+        assert_eq!(n("añ"), ["AÑO"]);
+        assert_eq!(n("indi"), ["INDICE", "INDIRECTO"]);
+        assert!(n("").is_empty() && n("zzz").is_empty());
+        let a = |t: &str| abierta(t).map(|(f, i)| (f.espanol, i));
+        assert_eq!(a("=SUMA(A1;"), Some(("SUMA", 1)));
+        assert_eq!(a("=SI(A1>0;SUMA(B1:B3);"), Some(("SI", 2)));
+        assert_eq!(a("=SI(A1>0;SUMA(B1:B3"), Some(("SUMA", 0)));
+        assert_eq!(a("=SI(\"a;(b\";(1"), Some(("SI", 1)));
+        assert_eq!(a("=SUMA({1;2};"), Some(("SUMA", 1)));
+        assert_eq!(a("=1+2"), None);
+        assert_eq!(a("=NADA(1;"), None);
+        assert_eq!(a("=año(hoy()"), Some(("AÑO", 0)));
     }
 }

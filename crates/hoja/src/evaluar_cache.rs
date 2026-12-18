@@ -87,11 +87,14 @@ pub(super) struct Grupo {
     pub(super) error: Option<u8>,
 }
 
+/// Hoja y rango de los criterios, y los de lo que se suma.
+type LlaveGrupos = (usize, Caja, Option<(usize, Caja)>);
+
 /// Índices de un recálculo.
 #[derive(Default)]
 pub struct Cache {
     listas: RefCell<HashMap<(usize, Caja), Rc<Lista>>>,
-    grupos: RefCell<HashMap<(usize, Caja, Option<(usize, Caja)>), Rc<HashMap<Clave, Grupo>>>>,
+    grupos: RefCell<HashMap<LlaveGrupos, Rc<HashMap<Clave, Grupo>>>>,
 }
 impl Cache {
     /// Esa celda ha cambiado: lo que la incluía ya no vale.
