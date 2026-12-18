@@ -133,6 +133,12 @@ programa.
   --nuevo   empieza con un documento en blanco
   --plantillas
             empieza con la galería de plantillas
+  --pdf ARCHIVO SALIDA.pdf
+            pasa un documento a PDF sin abrir la ventana
+  --version muestra la versión
+  --ayuda   muestra esto
+
+Para desarrollo y paquetes:
   --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
             [--guion PASOS] [--aviso]
@@ -140,15 +146,52 @@ programa.
             +xlsx, +docx, +pptx u +odg, uno nuevo, o - para ninguno; con --componente
             rustyoffice, el lanzador; --aviso enseña el aviso de donativos
             del arranque)
-  --pdf ARCHIVO SALIDA.pdf
-            pasa un documento a PDF sin abrir la ventana
   --escritorio C PROGRAMA
             escribe el .desktop del componente (lo usa instalar.sh)
   --componentes
             lista los componentes (lo usa instalar.sh)
   --paquete plist|inno|metainfo [VERSIÓN]
-            datos para los paquetes de macOS, Windows y Linux
-  --ayuda   muestra esto";
+            datos para los paquetes de macOS, Windows y Linux";
+
+const HELP: &str = "Usage: rustyoffice [file...]
+       rustywriter | rustycalc | rustyimpress | rustydraw [--new] [file...]
+Without files, rustyoffice opens the launcher; with files, it sends each one
+to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
+(presentations) or RustyDraw (drawings). They are all this same program.
+
+  --component C
+            rustywriter, rustycalc, rustyimpress, rustydraw or rustyoffice, instead
+            of the program's name
+  --new     start with a blank document
+  --templates
+            start with the template gallery
+  --pdf FILE OUTPUT.pdf
+            convert a document to PDF without opening a window
+  --version show the version
+  --help    show this
+
+For development and packaging:
+  --captura FILE OUTPUT.png [--component C] [--tam WxH] [--escala S]
+            [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXT] [--oscuro]
+            [--guion STEPS] [--aviso]
+            draw the window into an image without opening it (FILE can be
+            +xlsx, +docx, +pptx or +odg for a new one, or - for none; with
+            --component rustyoffice, the launcher; --aviso shows the donation
+            banner)
+  --escritorio C PROGRAM
+            write the component's .desktop file (used by the install script)
+  --componentes
+            list the components (used by the install script)
+  --paquete plist|inno|metainfo [VERSION]
+            metadata for the macOS, Windows and Linux packages";
+
+fn sin_componente(n: &str) -> String {
+    if idioma::ingles() { format!("no component named {n}") } else { format!("no hay ningún componente {n}") }
+}
+/// Usage text in the interface language.
+fn ayuda() -> &'static str {
+    if idioma::ingles() { HELP } else { AYUDA }
+}
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
 /// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`; `s:x,y` es clic con Mayús
@@ -253,7 +296,7 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
 }
 
 fn a_pdf(a: &[String]) -> Result<(), String> {
-    let (archivo, salida) = (a.first().ok_or(AYUDA)?, a.get(1).ok_or(AYUDA)?);
+    let (archivo, salida) = (a.first().ok_or(ayuda())?, a.get(1).ok_or(ayuda())?);
     let salida = std::path::absolute(salida).map_err(|e| e.to_string())?;
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
@@ -287,14 +330,14 @@ fn guardar_png(px: &[u32], w: usize, h: usize, salida: &str) -> Result<(), Strin
 }
 
 fn captura(a: &[String]) -> Result<(), String> {
-    let (archivo, salida) = (a.first().ok_or(AYUDA)?, a.get(1).ok_or(AYUDA)?);
+    let (archivo, salida) = (a.first().ok_or(ayuda())?, a.get(1).ok_or(ayuda())?);
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
     let num = |n: &str| op(n).and_then(|s| s.parse::<f32>().ok());
-    let c = match op("--componente") {
-        Some(s) => Componente::de_id(s).ok_or(format!("no hay ningún componente {s}"))?,
+    let c = match op("--componente").or_else(|| op("--component")) {
+        Some(s) => Componente::de_id(s).ok_or_else(|| sin_componente(s))?,
         None => Componente::Oficina,
     };
-    let lanzador = c == Componente::Oficina && op("--componente").is_some();
+    let lanzador = c == Componente::Oficina && (op("--componente").is_some() || op("--component").is_some());
     let defecto = if lanzador { (760, 480) } else { (1180usize, 800usize) };
     let (w, h) = op("--tam").and_then(|s| s.split_once('x')).and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).unwrap_or(defecto);
     let (w, h) = (w.clamp(50, 8000), h.clamp(50, 8000));
@@ -409,11 +452,11 @@ fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result
     while let Some(s) = a.next() {
         match s.to_str().filter(|_| opciones) {
             Some("--") => opciones = false,
-            Some("--nuevo") => nuevo = true,
-            Some("--plantillas") => plantillas = true,
-            Some("--componente") => {
+            Some("--nuevo" | "--new") => nuevo = true,
+            Some("--plantillas" | "--templates") => plantillas = true,
+            Some("--componente" | "--component") => {
                 let n = a.next().unwrap_or_default();
-                c = Componente::de_id(&n.to_string_lossy()).ok_or(format!("no hay ningún componente {}", n.to_string_lossy()))?;
+                c = Componente::de_id(&n.to_string_lossy()).ok_or_else(|| sin_componente(&n.to_string_lossy()))?;
             }
             _ => v.push(aqui.join(s)),
         }
@@ -484,7 +527,11 @@ fn main() {
     let texto: Vec<String> = a.iter().map(|s| s.to_string_lossy().into_owned()).collect();
     let r = match texto.first().map(String::as_str) {
         Some("--ayuda" | "--help" | "-h") => {
-            println!("{AYUDA}");
+            println!("{}", ayuda());
+            Ok(())
+        }
+        Some("--version" | "-V") => {
+            println!("RustyOffice {}", apoyo::VERSION);
             Ok(())
         }
         Some("--captura") => captura(&texto[1..]),
@@ -499,7 +546,7 @@ fn main() {
                 print!("{}", componente::escritorio(c, p));
                 Ok(())
             }
-            _ => Err(AYUDA.into()),
+            _ => Err(ayuda().into()),
         },
         _ => abrir(&programa, a, inicio),
     };
