@@ -14,6 +14,7 @@ use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::componente::Componente;
 
 type Superficie = softbuffer::Surface<Rc<Window>, Rc<Window>>;
+mod x11;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Pantalla {
@@ -88,6 +89,17 @@ pub trait Pantalla {
     fn tomar_cambio(&mut self) -> bool {
         false
     }
+    /// PRIMARY selection and pasted images (X11), see `interfaz/clipboard.rs`.
+    fn has_text_selection(&mut self) -> bool {
+        false
+    }
+    fn primary_text(&mut self) -> Option<String> {
+        None
+    }
+    fn place_for_primary_paste(&mut self, _x: f32, _y: f32) -> bool {
+        false
+    }
+    fn paste_image(&mut self, _png: Vec<u8>) {}
 }
 
 impl Pantalla for App {
@@ -163,6 +175,18 @@ impl Pantalla for App {
     }
     fn vaciar(&mut self) {
         self.pestanas.clear()
+    }
+    fn has_text_selection(&mut self) -> bool {
+        App::has_text_selection(self)
+    }
+    fn primary_text(&mut self) -> Option<String> {
+        App::primary_text(self)
+    }
+    fn place_for_primary_paste(&mut self, x: f32, y: f32) -> bool {
+        App::place_for_primary_paste(self, x, y)
+    }
+    fn paste_image(&mut self, b: Vec<u8>) {
+        App::paste_image(self, b)
     }
     fn pase_aparte(&mut self, si: bool) {
         App::pase_aparte(self, si)
@@ -305,7 +329,10 @@ impl<P: Pantalla> Marco<P> {
             }
         }
     }
-    fn activar(&self, e: &ActiveEventLoop, t: String) {
+    fn activar(&mut self, e: &ActiveEventLoop, t: String) {
+        if self.activate_x11(&t) {
+            return;
+        }
         let Some((w, _)) = &self.ventana else { return };
         if crate::plataforma::activar(e, w, t) {
             return;
@@ -404,6 +431,8 @@ impl<P: Pantalla> Marco<P> {
                 if let Some(s) = self.portapapeles.pegar() {
                     let h = if self.app.quiere_html() { self.portapapeles.html() } else { None };
                     self.app.pegar_con(&s, h);
+                } else {
+                    self.paste_image();
                 }
             }
             Some(Orden2::Fuera(d)) => {
@@ -554,6 +583,9 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
             self.activar(e, t);
             return;
         }
+        if let Evento::PrimaryRequested = ev {
+            return self.answer_primary();
+        }
         if matches!(&ev, Evento::Abrir(_)) {
             if let Some((w, _)) = &self.ventana {
                 w.focus_window();
@@ -669,9 +701,12 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                         self.boton = false;
                         let o = self.app.soltar(x, y);
                         self.cumplir(e, o);
+                        self.selection_changed();
                     }
                     (MouseButton::Middle, ElementState::Pressed) => {
-                        self.app.pulsar_medio(x, y);
+                        if !self.paste_primary(x, y) {
+                            self.app.pulsar_medio(x, y);
+                        }
                         self.repintar();
                     }
                     (MouseButton::Right, ElementState::Pressed) => {
@@ -728,6 +763,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                 };
                 let o = self.app.tecla(k, self.mods, texto);
                 self.cumplir(e, o);
+                self.selection_changed();
             }
             _ => {}
         }

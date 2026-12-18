@@ -2,6 +2,7 @@
 mod archivo;
 mod ayuda;
 mod barra;
+mod clipboard;
 mod comun;
 mod galeria;
 mod preferencias;
@@ -82,6 +83,8 @@ pub enum Evento {
     Recuperar,
     /// Whole layout of a document made in another thread.
     Maqueta(u64),
+    /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
+    PrimaryRequested,
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -860,7 +863,7 @@ impl App {
             Evento::Arrastrando(b) => self.soltando = b,
             Evento::Combinar(m) => return self.evento_combinar(m),
             Evento::Imprenta(a) => self.aviso_imprimir(a),
-            Evento::Existen(_) | Evento::Activar(_) => {}
+            Evento::Existen(_) | Evento::Activar(_) | Evento::PrimaryRequested => {}
             Evento::Ortografia => self.ortografia_lista(),
             Evento::Recuperar => self.recuperacion_tick(),
             Evento::Maqueta(id) => self.maqueta_lista(id),

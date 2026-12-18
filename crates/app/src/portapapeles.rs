@@ -185,7 +185,7 @@ pub fn html() -> Option<String> {
 }
 
 /// Some browsers give it in UTF-16 with its byte order mark at the start.
-fn decodificar(v: &[u8]) -> Option<String> {
+pub(crate) fn decodificar(v: &[u8]) -> Option<String> {
     let s = match v {
         [0xFF, 0xFE, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()),
         [0xFE, 0xFF, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()),
