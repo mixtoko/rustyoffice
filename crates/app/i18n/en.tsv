@@ -2074,3 +2074,58 @@ Fila {}	Row {}
 Orden natural (2 antes que 10)	Natural order (2 before 10)
 Orden personalizado 	Custom sort order 
 (ninguno)	(none)
+Australia	Australia
+Austria	Austria
+Canadá	Canada
+Colombia	Colombia
+Suiza	Switzerland
+Idiomas y diccionarios…	Languages and Dictionaries…
+Idiomas y diccionarios	Languages and Dictionaries
+Checo	Czech
+Croata	Croatian
+Danés	Danish
+Eslovaco	Slovak
+Esloveno	Slovenian
+Finés	Finnish
+Griego	Greek
+Hebreo	Hebrew
+Húngaro	Hungarian
+Noruego (bokmål)	Norwegian (Bokmål)
+Noruego (nynorsk)	Norwegian (Nynorsk)
+Occitano	Occitan
+Polaco	Polish
+Rumano	Romanian
+Ruso	Russian
+Sueco	Swedish
+Turco	Turkish
+Ucraniano	Ukrainian
+Árabe	Arabic
+Descargar	Download
+Diccionarios de LibreOffice para descargar	LibreOffice dictionaries to download
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nothing was downloaded for that language: it comes from the system or this computer.
+Extensión de LibreOffice	LibreOffice extension
+Idiomas que se pueden revisar	Languages that can be checked
+Instalado: {}	Installed: {}
+Instalando {}… {} %	Installing {}… {} %
+Instalar desde un archivo .oxt…	Install from an .oxt file…
+Instalar diccionarios	Install dictionaries
+Licencia ({}): {}	Licence ({}): {}
+Ninguno: descarga uno de la lista de abajo.	None: download one from the list below.
+No se pudo: {}	Could not: {}
+Quitado: {}	Removed: {}
+Quitar el descargado	Remove the downloaded one
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Nothing is downloaded until you press “Download”; then over HTTPS, from {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	They have their own free licences (GPL, LGPL, MPL…): downloaded separately, they are not
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	part of RustyOffice. Every file is verified before it is installed.
+Ya se está instalando un diccionario	A dictionary is already being installed
+del equipo	this computer
+del sistema	the system
+descargado	downloaded
+error interno	internal error
+guiones	hyphenation
+no hay carpeta de datos del usuario	there is no user data folder
+no se pudo empezar	could not start
+ortografía	spelling
+sinónimos	synonyms
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — spelling: {} · hyphenation: {} · synonyms: {}
+{}: {} ({})	{}: {} ({})

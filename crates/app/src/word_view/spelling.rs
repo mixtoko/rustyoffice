@@ -124,6 +124,13 @@ fn lowercase_initial(w: &str) -> Option<String> {
 
 impl SpellService {
     pub fn new(sender: Option<EventSender>) -> SpellService {
+        // Tests give the same results on every machine; the app asks the system early (Windows
+        // answers from COM, which is slow the first time).
+        if cfg!(test) {
+            ::spellcheck::system::disable();
+        } else {
+            ::spellcheck::system::warm();
+        }
         SpellService {
             active: true,
             dicts: HashMap::new(),
@@ -146,8 +153,9 @@ impl SpellService {
         if let Some(c) = self.alias.get(code) {
             return c.clone();
         }
-        // A few file checks, once per language.
-        let c = ::spellcheck::find(code).map(|(a, _)| a.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
+        // A few file checks, once per language: the user's dictionaries, the system's checker,
+        // other dictionaries on the machine.
+        let c = ::spellcheck::resolve(code).map(|s| s.key());
         self.alias.insert(code.to_string(), c.clone());
         c
     }
@@ -182,6 +190,11 @@ impl SpellService {
             match l {
                 Arrival::Dict(c, d, t) => {
                     self.loads.push((c.clone(), t));
+                    // The system checker answers later: it says so through the event loop.
+                    if let (Ok(Some(k)), Some(em)) = (d.as_ref().map(|d| d.checker()), &self.sender) {
+                        let em = em.clone();
+                        k.set_waker(Arc::new(move || em(Event::Spelling)));
+                    }
                     self.dicts.insert(c, d.map_or(State::Missing, |d| State::Ready(SpellChecker::new(d))));
                     changes = true;
                 }
@@ -197,11 +210,30 @@ impl SpellService {
         if changes {
             self.version += 1;
         }
+        // Answers of the system checker. Pages and paragraphs with words still waiting were not
+        // kept, so the next frame checks them again: nothing else to invalidate.
+        for d in self.dicts.values_mut() {
+            if let State::Ready(c) = d {
+                c.absorb();
+            }
+        }
         changes
     }
-    /// Some dictionary is half loaded.
+    /// Some dictionary is half loaded, or some word is waiting for the system checker.
     pub fn loading(&self) -> bool {
-        self.dicts.values().any(|e| matches!(e, State::Loading))
+        self.dicts.values().any(|e| match e {
+            State::Loading => true,
+            State::Ready(c) => c.waiting(),
+            State::Missing => false,
+        })
+    }
+    /// Dictionaries were installed or removed: look the languages up again.
+    pub fn refresh_dictionaries(&mut self) {
+        self.alias.clear();
+        self.dicts.retain(|_, s| !matches!(s, State::Missing));
+        ::spellcheck::hyphen::forget();
+        ::spellcheck::thesaurus::forget();
+        self.version += 1;
     }
     fn accepted(&self, w: &str) -> bool {
         let en = |s: &str| self.ignored.contains(s) || self.personal.as_ref().is_some_and(|p| p.contains(s));
@@ -215,7 +247,11 @@ impl SpellService {
         let ok = match self.alias.get(code) {
             Some(None) => return Verdict::Unknown,
             Some(Some(key)) => match self.dicts.get_mut(key.as_str()) {
-                Some(State::Ready(c)) => Some(c.is_correct(w)),
+                Some(State::Ready(c)) => match c.check(w) {
+                    Some(b) => Some(b),
+                    // Asked to the system checker: the answer comes with `collect`.
+                    None => return Verdict::Pending,
+                },
                 Some(State::Missing) => return Verdict::Unknown,
                 Some(State::Loading) => return Verdict::Pending,
                 None => None,
@@ -269,6 +305,13 @@ impl SpellService {
         let Some(State::Ready(c)) = self.dicts.get(&key) else { return None };
         let (d, inbox, em, k, w) = (c.dict.clone(), self.inbox.clone(), self.sender.clone(), sugg_key(code, w), w.to_string());
         let (tx, rx) = mpsc::channel();
+        // macOS's checker only answers on this thread; a single word takes a moment.
+        if d.inline_only() {
+            let v = d.suggestions(&w, max);
+            self.suggested.insert(k, v.clone());
+            let _ = tx.send(v);
+            return Some(rx);
+        }
         std::thread::spawn(move || {
             let v = std::panic::catch_unwind(|| d.suggestions(&w, max)).unwrap_or_default();
             // Into memory first: whoever receives through the channel finds them there already.
@@ -754,6 +797,42 @@ pub mod tests {
         let g3 = page(&[("Mundoo", After::Paragraph, 0)]);
         r.lock().unwrap().ignore("mundoo");
         assert!(e.from_page(1, &g3).unwrap().is_empty());
+    }
+
+    /// Stands in for the Windows or macOS checker: words with an `x` are wrong.
+    struct SystemLike;
+    impl ::spellcheck::system::Native for SystemLike {
+        fn misspelled(&self, words: &[&str]) -> Vec<bool> {
+            words.iter().map(|w| w.contains('x')).collect()
+        }
+        fn suggest(&self, w: &str, _: usize) -> Vec<String> {
+            vec![w.replace('x', "")]
+        }
+    }
+
+    #[test]
+    fn system_checker_answers_later_without_blocking() {
+        let c = ::spellcheck::system::Checker::threaded(|| Ok(Box::new(SystemLike) as Box<dyn ::spellcheck::system::Native>)).unwrap();
+        let r = SpellService::shared(None);
+        r.lock().unwrap().with_dictionary("es-ES", Dictionary::from_checker(c, "system:es-ES"));
+        let mut e = Misspellings { rev: Some(r.clone()), ..Default::default() };
+        let g = page(&[("hola mxndo casa", After::Paragraph, 0)]);
+        // First frame: nothing known yet, nothing marked, the page not kept as checked.
+        assert!(e.from_page(0, &g).unwrap().is_empty());
+        assert!(!e.full(0, &g));
+        let t = Instant::now();
+        while r.lock().unwrap().loading() && t.elapsed() < Duration::from_secs(5) {
+            r.lock().unwrap().collect();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // Next frame: the answers are in and the page is complete.
+        assert_eq!(words(e.from_page(0, &g).unwrap()), ["mxndo"]);
+        assert!(e.full(0, &g));
+        let s = r.lock().unwrap().request_suggestions("es-ES", "mxndo", 5).unwrap().recv().unwrap();
+        assert_eq!(s, ["mndo"]);
+        // Ignore and the personal dictionary still apply on top.
+        r.lock().unwrap().ignore("mxndo");
+        assert!(e.from_page(0, &g).unwrap().is_empty());
     }
 
     #[test]
