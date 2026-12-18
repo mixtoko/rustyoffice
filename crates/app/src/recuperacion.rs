@@ -196,6 +196,11 @@ impl Almacen {
     /// Cierre normal: no queda nada de esta sesión. Espera a que esté hecho.
     pub fn terminar(&mut self) {
         if !self.sesion && self.vivas.is_empty() {
+            // The last `borrar` may still be queued: the process must not end before it is done,
+            // or its copy is offered back next time.
+            if self.obrero.is_some() {
+                self.esperar(Duration::from_secs(3));
+            }
             return;
         }
         // Done here and not in the worker, which may be stuck behind a slow disk: nothing of this
@@ -323,6 +328,7 @@ mod pruebas {
         d
     }
     /// PID de un proceso que ya ha terminado.
+    #[cfg(target_os = "linux")]
     fn pid_muerto() -> u32 {
         let mut h = std::process::Command::new("true").spawn().unwrap();
         let pid = h.id();
@@ -464,7 +470,9 @@ mod pruebas {
         let mut a = Almacen::con_pid(d.clone(), 1, 12345);
         a.guardar(1, info("/x/a.docx", "docx"), b"x".to_vec());
         a.esperar(Duration::from_secs(5));
-        assert_eq!(Almacen::nuevo(d.clone()).huerfanas().len(), if arranque(1).is_some() { 1 } else { 0 });
+        // Without /proc (macOS, Windows) only whether PID 1 exists can be told.
+        let otro = arranque(1).is_some() || !crate::plataforma::proceso_vivo(1);
+        assert_eq!(Almacen::nuevo(d.clone()).huerfanas().len(), if otro { 1 } else { 0 });
         std::fs::remove_dir_all(d).unwrap();
     }
 }

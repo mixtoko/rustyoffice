@@ -63,8 +63,8 @@ pub fn nombre_usuario() -> Option<String> {
 }
 /// Whether a process with this number is running (for the recovery copies of other windows).
 pub fn proceso_vivo(pid: u32) -> bool {
-    // SAFETY: signal 0 only checks.
-    unsafe { libc::kill(pid as i32, 0) == 0 }
+    // SAFETY: signal 0 only checks. EPERM: it exists but belongs to someone else.
+    unsafe { libc::kill(pid as i32, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }
 pub fn matar_grupo(h: &mut Child) {
     // SAFETY: we created the group and the child has not been reaped yet.
