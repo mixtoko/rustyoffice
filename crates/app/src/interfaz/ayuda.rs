@@ -23,7 +23,7 @@ fn opciones(donar: Option<&str>) -> Vec<barra::Opcion> {
 /// The About dialog: name, version, license, repository and, with a link, donate.
 fn acerca_de(c: Componente, donar: Option<&str>) -> archivo::Pregunta {
     let repo = apoyo::REPOSITORIO.trim_start_matches("https://");
-    let parte = if c == Componente::Oficina { String::new() } else { format!("Parte de {} · ", Componente::Oficina.nombre()) };
+    let parte = if c == Componente::Oficina { String::new() } else { trf!("Parte de {} · ", Componente::Oficina.nombre()) };
     let mut botones = vec![("Cerrar", Accion::Cancelado), ("Código fuente", Accion::Ayuda(Ay::Codigo))];
     if donar.is_some() {
         botones.push((apoyo::ROTULO, Accion::Ayuda(Ay::Donar)));

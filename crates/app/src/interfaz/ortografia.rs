@@ -118,10 +118,10 @@ pub(super) fn nombre_idioma(c: &str) -> String {
         Some("IT") => "Italia",
         Some("PT") => "Portugal",
         Some("BR") => "Brasil",
-        Some(o) => return format!("{lengua} ({o})"),
-        None => return lengua.into(),
+        Some(o) => return format!("{} ({o})", crate::idioma::tr(lengua)),
+        None => return crate::idioma::tr(lengua).into(),
     };
-    format!("{lengua} ({pais})")
+    format!("{} ({})", crate::idioma::tr(lengua), crate::idioma::tr(pais))
 }
 
 impl App {
@@ -477,7 +477,7 @@ impl App {
         o.push(Orden::Rect { x, y, w: ANCHO, h: alto, color: t.barra });
         o.extend(dibujo::marco(x, y, ANCHO, alto, 1., t.linea));
         let titulo = match &pal {
-            Some((_, i, _)) => format!("Ortografía: {}", nombre_idioma(i)),
+            Some((_, i, _)) => trf!("Ortografía: {}", nombre_idioma(i)),
             None => "Ortografía".into(),
         };
         self.recortado(o, &titulo, x + 12., y + 18., ANCHO - 50., TAM, t.texto);
@@ -513,7 +513,7 @@ impl App {
                     } else if dentro(f, self.raton.0, self.raton.1) {
                         o.push(Orden::Rect { x: f[0], y: f[1], w: f[2], h: f[3], color: t.encima });
                     }
-                    self.recortado(o, s, x + 18., yy + 12., ANCHO - 36., TAM, t.texto);
+                    self.recortado_crudo(o, s, x + 18., yy + 12., ANCHO - 36., TAM, t.texto);
                     self.zonas.push((f, Accion::Orto(Oo::Elegir(i as u8))));
                     yy += 24.;
                 }

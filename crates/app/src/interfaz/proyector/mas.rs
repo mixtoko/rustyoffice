@@ -409,8 +409,8 @@ impl App {
         let h = ((ANCHO_PNG as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
         let m = Mapa::de(&p, ANCHO_PNG, h, 0xFFFFFF, &mut self.pintor);
         match guardar_png(&m, &ruta) {
-            Ok(()) => self.anotar(format!("Exportada la diapositiva {} a {}", i + 1, ruta.file_name().unwrap_or_default().to_string_lossy())),
-            Err(e) => self.anotar(format!("No se ha exportado: {e}")),
+            Ok(()) => self.anotar(trf!("Exportada la diapositiva {} a {}", i + 1, ruta.file_name().unwrap_or_default().to_string_lossy())),
+            Err(e) => self.anotar(trf!("No se ha exportado: {}", e)),
         }
         None
     }

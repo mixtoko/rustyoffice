@@ -384,12 +384,12 @@ impl<P: Pantalla> Marco<P> {
                 let em = self.emisor.clone();
                 let c = Componente::de_id(self.app.id()).unwrap_or_default();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title("Abrir");
+                    let mut d = rfd::FileDialog::new().set_title(crate::idioma::tr("Abrir"));
                     // Primero lo suyo; lo demás también se puede elegir y va a su componente.
                     if c != Componente::Oficina {
-                        d = d.add_filter(c.ficha().tipos, c.ficha().extensiones);
+                        d = d.add_filter(crate::idioma::tr(c.ficha().tipos), c.ficha().extensiones);
                     }
-                    let d = d.add_filter("Todos los documentos", &crate::componente::todas_las_extensiones()).add_filter("Todos los archivos", &["*"]).pick_files();
+                    let d = d.add_filter(crate::idioma::tr("Todos los documentos"), &crate::componente::todas_las_extensiones()).add_filter(crate::idioma::tr("Todos los archivos"), &["*"]).pick_files();
                     if let Some(v) = d {
                         em(Evento::Abrir(v))
                     }
@@ -417,16 +417,16 @@ impl<P: Pantalla> Marco<P> {
             Some(Orden2::GuardarComo { id, nombre, carpeta, pdf }) => {
                 let em = self.emisor.clone();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(if pdf { "Exportar a PDF" } else { "Guardar como" }).set_file_name(&nombre);
+                    let mut d = rfd::FileDialog::new().set_title(crate::idioma::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(&nombre);
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
-                        "pdf" => d.add_filter("PDF", &["pdf"]),
-                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Documento de texto ODF", &["odt"]).add_filter("Texto sin formato", &["txt"]).add_filter("Página web", &["html"]),
-                        "odt" => d.add_filter("Documento de texto ODF", &["odt"]).add_filter("Documento de Word", &["docx"]),
-                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("CSV (solo esta hoja)", &["csv"]),
-                        "ods" => d.add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
-                        "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
-                        e => d.add_filter("Mismo formato", &[e]),
+                        "pdf" => d.add_filter(crate::idioma::tr("PDF"), &["pdf"]),
+                        "docx" => d.add_filter(crate::idioma::tr("Documento de Word"), &["docx"]).add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Texto sin formato"), &["txt"]).add_filter(crate::idioma::tr("Página web"), &["html"]),
+                        "odt" => d.add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Documento de Word"), &["docx"]),
+                        "xlsx" => d.add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "ods" => d.add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "csv" => d.add_filter(crate::idioma::tr("CSV"), &["csv"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]),
+                        e => d.add_filter(crate::idioma::tr("Mismo formato"), &[e]),
                     };
                     if let Some(c) = carpeta {
                         d = d.set_directory(c);
@@ -437,7 +437,7 @@ impl<P: Pantalla> Marco<P> {
             Some(Orden2::Imagen(id)) => {
                 let em = self.emisor.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title("Insertar imagen").add_filter("Imágenes", &["png", "jpg", "jpeg", "gif", "bmp"]).pick_file() {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::idioma::tr("Insertar imagen")).add_filter(crate::idioma::tr("Imágenes"), &["png", "jpg", "jpeg", "gif", "bmp"]).pick_file() {
                         em(Evento::Imagen(id, r))
                     }
                 });

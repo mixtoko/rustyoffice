@@ -1,0 +1,1383 @@
+# Interface strings: Spanish<TAB>English. Spanish is the source; the English side is drawn instead.
+# Escapes: \n \t \\. Placeholders {} must match ({0} {1} reorder). Keys "context::Spanish" are for trc().
+# Missing lines: herramientas/i18n_extraer.py prints them ready to fill in.
+# Suite and launcher
+Crear documentos y abrir los recientes	Create documents and open recent ones
+Crear, editar y presentar diapositivas	Create, edit and present slides
+Documentos	Documents
+Documentos, hojas de cálculo y presentaciones	Documents, spreadsheets and presentations
+Escribir y editar documentos de texto	Write and edit text documents
+Hacer cuentas, tablas y gráficos	Calculations, tables and charts
+Hoja de cálculo	Spreadsheet
+Hojas de cálculo	Spreadsheets
+Nueva hoja	New Spreadsheet
+Nueva presentación	New Presentation
+Nuevo texto	New Document
+Presentaciones	Presentations
+Procesador de textos	Word Processor
+Textos	Text Documents
+Abrir…	Open…
+Aquí saldrán los documentos que abras	Documents you open will show up here
+Ese archivo ya no está en su sitio: quítalo de la lista con ×	That file is no longer there: remove it from the list with ×
+No está · {}	Missing · {}
+Recientes	Recent
+{} todavía no sabe crear documentos nuevos	{} cannot create new documents yet
+hoy, {}	today, {}
+ayer, {}	yesterday, {}
+ene	Jan
+feb	Feb
+mar	Mar
+abr	Apr
+may	May
+jun	Jun
+jul	Jul
+ago	Aug
+sept	Sep
+oct	Oct
+nov	Nov
+dic	Dec
+Abre un Word, un Excel o un PowerPoint	Open a Word, Excel or PowerPoint file
+Abre {}	Open {}
+Abrir archivo	Open File
+No hay documentos recientes	No recent documents
+Nuevo documento	New Document
+Nuevo libro	New Spreadsheet
+Pulsa Ctrl+O o arrastra aquí tus archivos	Press Ctrl+O or drag your files here
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Press Ctrl+O, drag your files here or create a new one with Ctrl+Shift+N
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Press Ctrl+O, drag your files here or create a new one from File
+un texto	a text document
+una hoja de cálculo	a spreadsheet
+una presentación	a presentation
+Ctrl+Mayús+N	Ctrl+Shift+N
+# Opening files
+El archivo tiene contraseña: todavía no se pueden abrir archivos cifrados.	The file is password-protected: encrypted files cannot be opened yet.
+No se reconoce el contenido de este archivo.	The contents of this file are not recognized.
+los formatos antiguos de Office no se escriben: usa Guardar como	old Office formats cannot be written: use Save As
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	flat OpenDocument cannot be written: use Save As to choose .odt, .ods or .odp
+Abierto en el visor de PDF	Opened in the PDF viewer
+Abriendo…	Opening…
+Abrir	Open
+Ajustar	Fit
+Aviso: 1	Warning: 1
+Avisos: {}	Warnings: {}
+Buscando…	Searching…
+Buscar	Find
+Cambiar nombre…	Rename…
+Cancelar	Cancel
+Cerrar	Close
+Convirtiendo con LibreOffice…	Converting with LibreOffice…
+Ctrl+Mayús+S	Ctrl+Shift+S
+Datos ▾	Data ▾
+El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	The file has changed and cannot be read: showing the previous version (F5 retries)
+El archivo no existe.	The file does not exist.
+El archivo tiene algo que RustyOffice no sabe leer.	The file contains something RustyOffice cannot read.
+Eliminar hoja	Delete Sheet
+Este enlace no se abre por seguridad	This link is not opened for security reasons
+Este tipo de archivo no se puede abrir.	This type of file cannot be opened.
+Guardar como…	Save As…
+Hay cambios sin guardar: guárdalos antes de volver a leer el archivo	There are unsaved changes: save them before reloading the file
+Herramientas ▾	Tools ▾
+Insertar hoja	Insert Sheet
+La presentación no tiene diapositivas.	The presentation has no slides.
+Leyendo…	Reading…
+LibreOffice no está instalado	LibreOffice is not installed
+Mayús+F11	Shift+F11
+No es un archivo.	It is not a file.
+No hay memoria para abrir el archivo.	Not enough memory to open the file.
+No se ha podido abrir	Could not open
+No se puede leer el archivo: {}	Cannot read the file: {}
+No se puede mostrar este archivo.	This file cannot be displayed.
+No tienes permiso para leer este archivo.	You do not have permission to read this file.
+Notas	Notes
+Otro programa ha cambiado el archivo: aquí siguen tus cambios	Another program has changed the file: your changes are still here
+Preparando el PDF…	Preparing the PDF…
+Preparando páginas…	Preparing pages…
+Presentar	Start Slide Show
+Reemplazar	Replace
+Reemplazar por	Replace with
+RustyOffice todavía no tiene vista propia para este formato.	RustyOffice cannot display this format by itself yet.
+Se ha cancelado la conversión para volver a leer el archivo	The conversion was cancelled to reload the file
+Sin resultados	No results
+Sin vista propia	No built-in viewer
+Suelta para abrir	Drop to open
+Tema claro	Light Theme
+Tema oscuro	Dark Theme
+Toda la hoja	Entire sheet
+Todo	All
+Ver con LibreOffice	Open in LibreOffice
+Ver con LibreOffice: {}	Open in LibreOffice: {}
+la fuente {} no está instalada: se usa {}	the font {} is not installed: using {}
+y {} más	and {} more
+{} de {}	{} of {}
+# Saving
+Guardar	Save
+Archivo ▾	File ▾
+Página {} de {}	Page {} of {}
+Diapositiva {} de {}	Slide {} of {}
+Copia {} guardada en {}	Copy {} saved to {}
+El archivo ha cambiado: se vuelve a leer	The file has changed: reloading
+El archivo no se ha podido leer entero: no se edita para no estropearlo	The file could not be read completely: it is not edited so as not to damage it
+El archivo ya no está en su sitio	The file is no longer there
+Espera a que termine de leerse para editar	Wait until it finishes loading to edit
+Guardado	Saved
+Guardado, aunque puede faltar algo: {}	Saved, although something may be missing: {}
+Libro {}	Spreadsheet {}
+No guardar	Don't Save
+No hay cambios que guardar	There are no changes to save
+No se ha exportado: ya existe {}	Not exported: {} already exists
+No se ha guardado: ese archivo está abierto en otra pestaña	Not saved: that file is open in another tab
+No se ha guardado: ya existe {}	Not saved: {} already exists
+No se ha guardado: {}	Not saved: {}
+No se puede editar: {}	Cannot edit: {}
+Otro programa ha cambiado el archivo	Another program has changed the file
+Si lo sobrescribes se pierde lo que tenga ahora.	If you overwrite it, what it has now will be lost.
+Si no los guardas, se pierden.	If you don't save them, they will be lost.
+Sobrescribir	Overwrite
+de esta hoja	of this sheet
+del documento	of the document
+no hay cambios	no changes
+no hay nada que guardar	there is nothing to save
+no se pudieron leer	could not be read
+¿Guardar los cambios de «{}»?	Save changes to “{}”?
+Documento {}	Document {}
+Presentación {}	Presentation {}
+# Toolbar, tooltips and menus
+Ajustar el texto a la celda	Wrap Text
+Ajustar la hoja a una página	Fit Sheet on One Page
+Ajustar las columnas a una página	Fit All Columns on One Page
+Alinear a la derecha	Align Right
+Alinear a la izquierda	Align Left
+Automático	Automatic
+Borde exterior	Outside Borders
+Borde inferior	Bottom Border
+Borde superior	Top Border
+Bordes	Borders
+Centrar	Center
+Color de fondo	Background Color
+Color de la letra	Font Color
+Combinar o separar celdas	Merge or Unmerge Cells
+Configurar página…	Page Setup…
+Ctrl+Intro	Ctrl+Enter
+Cursiva (Ctrl+K)	Italic (Ctrl+I)
+Deshacer (Ctrl+Z)	Undo (Ctrl+Z)
+Ecuación…	Formula Object…
+Encabezado…	Header…
+Espacio entre líneas	Line Spacing
+Estilo del párrafo	Paragraph Style
+Euros	Euro
+Exportar a PDF…	Export as PDF…
+Formato de número	Number Format
+Horizontal	Horizontal
+Imagen…	Image…
+Imprimir las líneas de la cuadrícula	Print Grid Lines
+Imprimir…	Print…
+Insertar	Insert
+Insertar gráfico	Insert Chart
+Insertar tabla, imagen o salto	Insert Table, Image or Break
+Justificar	Justified
+Letra más grande	Increase Font Size
+Lista con viñetas	Bulleted List
+Lista numerada	Numbered List
+Menos decimales	Delete Decimal Place
+Menos sangría	Decrease Indent
+Más decimales	Add Decimal Place
+Más sangría	Increase Indent
+Negrita (Ctrl+N)	Bold (Ctrl+B)
+Ordenar de mayor a menor	Sort Descending
+Ordenar de menor a mayor	Sort Ascending
+Pie y número de página…	Footer and Page Number…
+Porcentaje	Percent
+Rehacer (Ctrl+Y)	Redo (Ctrl+Y)
+Revisar	Review
+Salto de página	Page Break
+Sin bordes	No Borders
+Sin relleno	No Fill
+Subrayado (Ctrl+U)	Underline (Ctrl+U)
+Tabla…	Table…
+Tamaño de la letra	Font Size
+Tamaño de la tabla	Table Size
+Tamaño real	Actual Size
+Tipo de letra	Font Name
+Todos los bordes	All Borders
+Vertical	Vertical
+{} filas × {} columnas	{} rows × {} columns
+las páginas empiezan en 1	pages start at 1
+no hay páginas	there are no pages
+Aceptar	OK
+Formato condicional…	Conditional Formatting…
+Formato de celdas…	Format Cells…
+Nueva regla condicional…	New Conditional Rule…
+Sin color	No Color
+Validación de datos…	Validity…
+# Context-dependent: paper orientation
+papel::Vertical	Portrait
+papel::Horizontal	Landscape
+# Comments and hyperlinks
+Borrar comentario	Delete Comment
+Comentario de {}	Comment on {}
+Dirección 	Address   
+Editar comentario…	Edit Comment…
+En la hoja se abre con Ctrl+clic.	In the sheet it opens with Ctrl+click.
+Hipervínculo de {}	Hyperlink in {}
+Insertar comentario…	Insert Comment…
+Insertar hipervínculo…	Insert Hyperlink…
+La hoja está protegida	The sheet is protected
+Mostrar comentario	Show Comment
+Ocultar comentario	Hide Comment
+Quitar el hipervínculo	Remove Hyperlink
+Tab pasa a la línea siguiente. Sin texto, se borra.	Tab moves to the next line. Without text, it is deleted.
+Texto       	Text          
+Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	A website (https://…), an email (ana@…) or a place in the spreadsheet (#Sheet2!A1).
+# Conditional formatting
+2 colores	2 colors
+3 banderas	3 flags
+3 colores	3 colors
+3 flechas	3 arrows
+3 flechas grises	3 gray arrows
+3 semáforos	3 traffic lights
+3 semáforos con marco	3 traffic lights with rim
+3 señales	3 signs
+3 símbolos	3 symbols
+3 símbolos en círculo	3 circled symbols
+4 barras	4 bars
+4 de rojo a negro	4 red to black
+4 flechas	4 arrows
+4 flechas grises	4 gray arrows
+4 semáforos	4 traffic lights
+5 barras	5 bars
+5 cuartos	5 quarters
+5 flechas	5 arrows
+5 flechas grises	5 gray arrows
+Al revés	Reverse
+Bajar	Move Down
+Barra de datos	Data Bar
+Celdas	Cells
+Color de la barra	Bar color
+Comparado con la media	Compared with the average
+Conjunto de iconos	Icon Set
+Dar formato a las celdas con	Format cells with
+Detener si se cumple	Stop if true
+Duplicados o únicos	Duplicate or unique
+Editar regla	Edit Rule
+Esa fórmula no se entiende	That formula is not valid
+Escala de colores	Color Scale
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Enter how many, from 1 to 1000 (or to 100 %)
+Escribe el texto que se busca	Enter the text to look for
+Escribe una fórmula que dé VERDADERO o FALSO	Enter a formula that returns TRUE or FALSE
+Ese rango no vale: escríbelo como A1:B10	That range is not valid: write it like A1:B10
+Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.	This sheet has no rules. Press “New” to create one.
+Falta un valor	A value is missing
+Fecha de	Date is
+Fechas	Dates
+Formato	Format
+Formato condicional	Conditional Formatting
+Fórmula	Formula
+Iconos	Icons
+Igual o 	Equal or 
+Inferiores	Bottom
+Medio	Medium
+Máximo	Maximum
+Mínimo	Minimum
+Negrita	Bold
+No se ha podido hacer	Could not be done
+Nueva regla	New Rule
+Nueva…	New…
+Personalizado	Custom
+Por tramos iguales entre el mínimo y el máximo del rango	In equal steps between the minimum and maximum of the range
+Relleno	Fill
+Relleno amarillo y texto marrón	Yellow fill with dark yellow text
+Relleno rojo claro	Light red fill
+Relleno rojo claro y texto rojo oscuro	Light red fill with dark red text
+Relleno verde y texto verde oscuro	Green fill with dark green text
+Se aplica a	Applies to
+Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.	Rules apply from top to bottom; the first one wins if two set the same format.
+Solo el icono	Show icon only
+Subir	Move Up
+Superiores	Top
+Superiores o inferiores	Top or bottom
+Texto que	Text that
+Texto rojo	Red text
+Vacías o con errores	Blank or with errors
+Valor	Value
+Valor de la celda	Cell value
+Valores	Values
+Valores duplicados	Duplicate values
+Valores únicos	Unique values
+con errores	with errors
+distinto de	not equal to
+el mes pasado	last month
+el mes que viene	next month
+empieza por	begins with
+en %	in %
+esta semana	this week
+este mes	this month
+igual a	equal to
+igual o por debajo	equal or below
+igual o por encima	equal or above
+la semana pasada	last week
+la semana que viene	next week
+mayor o igual que	greater than or equal to
+mayor que	greater than
+mañana	tomorrow
+menor o igual que	less than or equal to
+menor que	less than
+no contiene	does not contain
+no entre	not between
+no vacías	not blank
+por debajo	below
+por debajo de la media	below average
+por encima	above
+por encima de la media	above average
+sin errores	without errors
+termina en	ends with
+vacías	blank
+últimos 7 días	last 7 days
+únicos	unique
+Valor {} {} y {}	Value {} {} and {}
+Valor {} {}	Value {} {}
+Texto que {} «{}»	Text that {} “{}”
+Fecha de {}	Date is {}
+{}{} de la media	{}{} average
+Celdas {}	Cells {}
+Fórmula: {}	Formula: {}
+Escala de {} colores	{}-Color Scale
+Iconos: {}	Icons: {}
+Regla «{}» (se conserva)	Rule “{}” (kept)
+# Data menu dialogs
+(al final)	(move to end)
+Ascendente	Ascending
+Año	Year
+Color 	Color 
+Color de la pestaña «{}»	Tab Color of “{}”
+Color de pestaña…	Tab Color…
+Columna {}	Column {}
+Coma	Comma
+Definir área de impresión	Define Print Range
+Delante de:	Insert before:
+Descendente	Descending
+Desproteger hoja	Unprotect Sheet
+Dirección    	Direction   
+Día	Day
+Día laborable	Weekday
+El incremento tiene que ser un número	The increment must be a number
+El límite tiene que ser un número o una fecha	The end value must be a number or a date
+Elige hasta dónde llenar o pon un límite	Select how far to fill or enter an end value
+Elige un separador	Choose a separator
+Elige una sola columna para separar su texto	Select a single column to split its text
+Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.	Starts at the first selected cell. Without an end value, it fills the selection.
+Espacio	Space
+Geométrica	Growth
+Hacer una copia	Copy
+Hacia abajo	Down
+Hacia la derecha	Right
+Hoja desprotegida	Sheet unprotected
+Hoja protegida: las celdas bloqueadas no se pueden cambiar	Sheet protected: locked cells cannot be changed
+Incremento  	Increment  
+Juntar los separadores seguidos	Merge delimiters
+La copia no lleva gráficos, imágenes, comentarios ni tablas	The copy does not include charts, images, comments or tables
+La primera fila es el encabezado	Range contains column labels
+Lineal	Linear
+Lo de la derecha de la columna se sobrescribe.	Whatever is to the right of the column is overwritten.
+Luego por      	Then by       
+Límite          	End value   
+Mes	Month
+Mostrar hoja oculta	Show Hidden Sheet
+Mostrar hojas ocultas…	Show Hidden Sheets…
+Mover o copiar «{}»	Move or Copy “{}”
+Mover o copiar…	Move or Copy…
+No había filas repetidas	There were no duplicate rows
+No hay hojas ocultas	There are no hidden sheets
+Ocultar hoja	Hide Sheet
+Ordenar por  	Sort by     
+Ordenar {}	Sort {}
+Ordenar…	Sort…
+Otro 	Other 
+Proteger hoja	Protect Sheet
+Punto y coma	Semicolon
+Quitada 1 fila repetida	Removed 1 duplicate row
+Quitadas {} filas repetidas	Removed {} duplicate rows
+Quitar duplicados de {}	Remove Duplicates from {}
+Quitar duplicados…	Remove Duplicates…
+Quitar área de impresión	Clear Print Range
+Rellenar serie	Fill Series
+Rellenar serie…	Fill Series…
+Separar por:	Separated by:
+Sin área de impresión: se imprime toda la hoja	No print range: the whole sheet is printed
+Tabulación	Tab
+Texto en columnas	Text to Columns
+Texto en columnas…	Text to Columns…
+Tipo             	Type            
+Una fila se repite si coincide en estas columnas:	A row is a duplicate if it matches in these columns:
+Unidad         	Time unit    
+Y luego por   	Then by       
+Área de impresión: {}	Print range: {}
+# Format Cells
+(1.234,10) en rojo	(1.234,10) in red
+-1.234,10 en rojo	-1.234,10 in red
+Abajo	Bottom
+Ajustar texto	Wrap text automatically
+Arriba	Top
+Bloqueada	Protected
+Centrar en la selección	Center Across Selection
+Centro	Center
+Científico	Scientific
+Color	Color
+Contabilidad	Accounting
+Contorno	Outline
+Cursiva	Italic
+Código	Format code
+Decimales	Decimal places
+Diagonal ↗	Diagonal ↗
+Diagonal ↘	Diagonal ↘
+Doble	Double
+El giro va de -90 a 90 grados	Rotation goes from -90 to 90 degrees
+El tamaño va de 1 a 409 puntos	Size goes from 1 to 409 points
+Escribe un código de formato	Enter a format code
+Ese código de formato no se entiende	That format code is not valid
+Fino	Thin
+Formato de celdas	Format Cells
+Fracción	Fraction
+Fuente	Font
+Girar (grados, de -90 a 90)	Rotate (degrees, -90 to 90)
+Grueso	Thick
+Interior	Inside
+Interior horizontal	Inside horizontal
+Interior vertical	Inside vertical
+La sangría va de 0 a 250	Indent goes from 0 to 250
+Línea	Line
+Negativos	Negative numbers
+Negativos en rojo	Negative numbers red
+Ninguno	None
+No se ha podido aplicar	Could not be applied
+Normal	Normal
+Números	Numbers
+Ocultar la fórmula	Hide formula
+Posición	Position
+Protección	Cell Protection
+Puntos	Dotted
+Rayas	Dashed
+Reducir hasta ajustar	Shrink to fit cell size
+Rellenar	Filled
+Sangría	Indent
+Separador de miles	Thousands separator
+Sin símbolo	No symbol
+Solo tiene efecto cuando la hoja está protegida.	Only takes effect once the sheet is protected.
+Subrayado	Underline
+Subíndice	Subscript
+Superíndice	Superscript
+Símbolo	Symbol
+Tamaño	Size
+Texto apilado	Vertically stacked
+Todos	All
+Vertical    	Vertical    
+Izquierda	Left
+Derecha	Right
+Alineación	Alignment
+General	General
+Número	Number
+Moneda	Currency
+Fecha	Date
+Hora	Time
+Texto	Text
+# Charts
+Colores de las series	Series colors
+Datos     	Data      
+Editar gráfico	Edit Chart
+Editar gráfico…	Edit Chart…
+Eje X     	X axis    
+Eje Y     	Y axis    
+Elige antes un gráfico pulsando en él	First select a chart by clicking on it
+Escribe los datos como A1:C10 o Hoja2!A1:C10	Enter the data like A1:C10 or Sheet2!A1:C10
+Leyenda 	Legend 
+Sin leyenda	No legend
+Tipo      	Type      
+Título    	Title     
+Serie {}	Series {}
+Barras	Bar
+Circular	Pie
+Columnas	Column
+Dispersión	XY (Scatter)
+Líneas	Line
+Áreas	Area
+No hay números que dibujar en lo seleccionado	There are no numbers to plot in the selection
+Para un gráfico de dispersión hacen falta dos columnas: X e Y	An XY (scatter) chart needs two columns: X and Y
+Son demasiados datos para un gráfico	There is too much data for a chart
+Un CSV no guarda gráficos: guárdalo como Excel para crearlos	A CSV file does not keep charts: save it as Excel to create them
+ese objeto ya no está	that object is no longer there
+este objeto no se puede cambiar	this object cannot be changed
+no se encuentra el dibujo	the drawing cannot be found
+# Paste Special
+Dividir	Divide
+Fórmulas, sin formatos	Formulas, without formats
+Lo cortado solo se pega entero: cópialo para el pegado especial	Cut cells can only be pasted whole: copy them to use Paste Special
+Multiplicar	Multiply
+Ninguna	None
+Operación	Operation
+Pegado especial	Paste Special
+Restar	Subtract
+Saltar las celdas vacías	Skip empty cells
+Solo formatos	Formats only
+Solo valores	Values only
+Sumar	Add
+Trasponer	Transpose
+Valores y formatos	Values and formats
+# Validity
+Advertencia	Warning
+Avisar al escribir un valor que no vale	Show error message when invalid values are entered
+Criterio	Criteria
+Cualquier valor	All values
+Datos	Data
+Dejar en blanco	Allow empty cells
+Detener	Stop
+El valor no cumple la validación de esta celda.	The value does not meet the validity rule of this cell.
+Escribe la fórmula	Enter the formula
+Estilo 	Action 
+Flecha para desplegar la lista en la celda	Show selection list
+Fórmula propia	Custom
+Horas como 9:30	Times like 9:30
+Información	Information
+La lista de esta celda está vacía	The list of this cell is empty
+La lista escrita no puede pasar de 255 caracteres: usa un rango	A typed list cannot exceed 255 characters: use a range
+Lista	List
+Longitud del texto	Text length
+Mensaje	Message
+Mensaje de entrada	Input Help
+Mensaje de error	Error Alert
+Mostrar este mensaje al elegir la celda	Show input help when cell is selected
+No deja escribirlo.	Does not allow entering it.
+Número de caracteres	Number of characters
+Número decimal	Decimal
+Número entero	Whole Numbers
+Origen	Source
+Permitir	Allow
+Pregunta si se quiere dejar así.	Asks whether to keep it.
+Quitar la validación	Clear Validity
+Reintentar	Retry
+Se puede escribir cualquier cosa.	Anything can be entered.
+Sí	Yes
+Título 	Title 
+Validación de datos	Validity
+Valor no válido	Invalid value
+¿Quieres dejarlo así?	Do you want to keep it?
+«{}» no es un número, una fecha ni una hora	“{}” is not a number, a date or a time
+# Equations
+Cambiar ecuación	Edit Formula
+Insertar ecuación	Insert Formula
+Sintaxis de LibreOffice Math	LibreOffice Math syntax
+# Outline and filter
+no es un documento de texto	it is not a text document
+(Todo lo encontrado)	(All results)
+(Todos)	(All)
+(Vacías)	(Empty)
+Hay más de 10.000 valores distintos: busca los que quieras dejar	There are more than 10,000 different values: search for the ones to keep
+No queda ningún valor elegido	No value is selected
+Solo se enseñan los 10.000 primeros	Only the first 10,000 are shown
+# RustyWriter
+{} columnas	{} columns
+A aguda mayúscula	capital A acute
+Aceptar el cambio	Accept Change
+Aceptar este cambio	Accept This Change
+Aceptar todos	Accept All
+Añadir marcador	Add Bookmark
+Borde alrededor	Border around
+Cambio anterior	Previous Change
+Campos y primera página…	Fields and First Page…
+Caracteres especiales	Special Characters
+Caracteres especiales…	Special Character…
+Ce cedilla mayúscula	capital C cedilla
+Centrada	Centered
+Columnas…	Columns…
+Comentario…	Comment…
+Control de viudas y huérfanas	Widow and orphan control
+Ctrl+Mayús+C	Ctrl+Shift+C
+Ctrl+Mayús+Intro	Ctrl+Shift+Enter
+Dirección	Address
+Distinguir mayúsculas	Match case
+E aguda mayúscula	capital E acute
+Editar el comentario	Edit Comment
+Editar el comentario…	Edit Comment…
+Editar hipervínculo…	Edit Hyperlink…
+Editar…	Edit…
+Eliminar	Delete
+Eliminar el comentario	Delete Comment
+Encabezado	Header
+Ese marcador no está en el documento	That bookmark is not in the document
+Espacio antes (pt)	Space above (pt)
+Espacio después (pt)	Space below (pt)
+Eñe mayúscula	capital N tilde
+Hipervínculo	Hyperlink
+Hipervínculo…	Hyperlink…
+I aguda mayúscula	capital I acute
+Interlineado (veces)	Line spacing (times)
+Ir	Go to
+Justificada	Justified
+Mantener con el siguiente	Keep with next paragraph
+Marcador y referencia…	Bookmark and Cross-reference…
+Marcadores del documento	Bookmarks in the document
+Marcadores y referencias	Bookmarks and Cross-references
+Mayús+Intro: otra línea	Shift+Enter: new line
+No hay cambios registrados	There are no tracked changes
+No hay ninguno con ese nombre	None with that name
+Nombre	Name
+Nota al final	Endnote
+Nota al pie	Footnote
+Nuevo comentario	New Comment
+Nuevo comentario…	New Comment…
+Número de página	Page Number
+O aguda mayúscula	capital O acute
+Pie de página	Footer
+Pon el cursor en el texto del documento	Put the cursor in the text of the document
+Primera línea (cm)	First line (cm)
+Pulsa uno para escribirlo	Click one to insert it
+Párrafo	Paragraph
+Párrafo…	Paragraph…
+Quitar hipervínculo	Remove Hyperlink
+Reabrir	Reopen
+Rechazar el cambio	Reject Change
+Rechazar este cambio	Reject This Change
+Rechazar todos	Reject All
+Registrar cambios	Record Changes
+Resolver	Resolve
+Resolver o reabrir	Resolve or Reopen
+Responder	Reply
+Responder al comentario	Reply to Comment
+Responder al comentario…	Reply to Comment…
+Responder…	Reply…
+Resuelto	Resolved
+Revisa los números del párrafo	Check the paragraph numbers
+Salto de columna	Column Break
+Salto de sección	Section Break
+Sangría derecha (cm)	Indent after text (cm)
+Sangría izquierda (cm)	Indent before text (cm)
+Se registran los cambios	Changes are being recorded
+Siguiente cambio	Next Change
+Sin dirección se quita el enlace	Without an address the link is removed
+Solo palabras completas	Whole words only
+Sombreado	Shading
+Su página	Its page
+Su texto	Its text
+Total de páginas	Page Count
+U aguda mayúscula	capital U acute
+U diéresis mayúscula	capital U diaeresis
+Una columna	One Column
+Ver los cambios	Show Changes
+Ya no se registran los cambios	Changes are no longer recorded
+Índice	Table of Contents
+a aguda	a acute
+a grave	a grave
+abrir exclamación	inverted exclamation mark
+abrir interrogación	inverted question mark
+aproximadamente igual	approximately equal
+aspa cruz	ballot x
+calderón marca de párrafo	pilcrow paragraph sign
+casilla marcada	checked box
+casilla vacía	empty box
+ce cedilla	c cedilla
+comilla simple abrir	left single quotation mark
+comilla simple cerrar apóstrofo	right single quotation mark apostrophe
+comillas angulares abrir	left angle quotation mark
+comillas angulares cerrar	right angle quotation mark
+comillas inglesas abrir	left double quotation mark
+comillas inglesas cerrar	right double quotation mark
+copyright derechos de autor	copyright sign
+corazón	heart
+cruz obelisco	dagger
+cuadrado blanco	white square
+cuadrado negro	black square
+círculo blanco	white circle
+círculo negro	black circle
+derivada parcial	partial derivative
+distinto no igual	not equal to
+dividido división	division sign
+doble cruz	double dagger
+doble prima segundo	double prime seconds
+dólar	dollar
+e aguda	e acute
+e grave	e grave
+equivale si y solo si	equivalent if and only if
+espacio de ancho cero	zero width space
+espacio de no separación duro	non-breaking space
+espacio fino	thin space
+estrella vacía	white star
+eñe	n tilde
+flecha abajo	down arrow
+flecha arriba	up arrow
+flecha derecha	right arrow
+flecha doble	left right arrow
+flecha izquierda	left arrow
+guion de no separación	non-breaking hyphen
+guion opcional	soft hyphen
+i aguda	i acute
+i diéresis	i diaeresis
+implica flecha doble derecha	implies double right arrow
+incremento delta	increment delta
+marca comercial	trade mark sign
+marca de verificación visto	check mark
+marca registrada	registered sign
+mayor o igual	greater than or equal to
+menor o igual	less than or equal to
+más menos	plus-minus sign
+no se ha podido crear	could not be created
+nota musical	musical note
+o aguda	o acute
+o grave	o grave
+omega ohmio	omega ohm
+ordinal femenino	feminine ordinal indicator
+ordinal masculino	masculine ordinal indicator
+por ciento	percent
+por mil	per mille
+por multiplicación	multiplication sign
+prima minuto	prime minutes
+punto volado ele geminada	middle dot
+puntos suspensivos	ellipsis
+párrafo sección	section sign
+raya guion largo	em dash
+raíz cuadrada	square root
+semirraya guion medio	en dash
+sin editor	no editor
+superíndice dos al cuadrado	superscript two squared
+superíndice ene	superscript n
+superíndice tres al cubo	superscript three cubed
+superíndice uno	superscript one
+tres cuartos	three quarters
+triángulo derecha	right-pointing triangle
+u aguda	u acute
+u diéresis	u diaeresis
+un cuarto	one quarter
+un medio	one half
+viñeta punto	bullet
+1 cambio	1 change
+{} cambios	{} changes
+Eliminar columna	Delete Column
+Eliminar fila	Delete Row
+Eliminar tabla	Delete Table
+Insertar columna a la derecha	Insert Column After
+Insertar fila debajo	Insert Row Below
+no es un documento	it is not a document
+tiene algo que RustyOffice no sabe cambiar	it has something RustyOffice cannot change
+No se ha insertado: {}	Not inserted: {}
+Sustituye al actual, que lleva más cosas.	Replaces the current one, which has more in it.
+los encabezados, pies y notas no se editan aquí	headers, footers and notes are not edited here
+sin cambios	no changes
+sin resultados	no results
+el documento no se puede leer para exportarlo	the document cannot be read to export it
+{} y {} caracteres elegidos, de {}	{} and {} characters selected, of {}
+{}, {} caracteres	{}, {} characters
+palabra	word
+palabras	words
+Aquí no se puede cambiar el texto	The text cannot be changed here
+El texto ha cambiado: vuelve a pulsar sobre la palabra	The text has changed: click the word again
+diccionario dañado	damaged dictionary
+# RustyCalc
+1 celda cambiada	1 cell changed
+{} celdas cambiadas	{} cells changed
+{} de {}: el resto es el resultado de una fórmula o un formato	{} of {}: the rest are the result of a formula or a format
+Hoja «{}» eliminada (Ctrl+Z la recupera)	Sheet “{}” deleted (Ctrl+Z brings it back)
+Alinear arriba	Align Top
+Borrar contenido	Delete Contents
+Centrar en vertical	Center Vertically
+Contabilidad  €	Accounting  €
+Copiar	Copy
+Cortar	Cut
+Ctrl+Mayús+L	Ctrl+Shift+L
+Ctrl+Mayús+V	Ctrl+Shift+V
+El contenido de esta celda es demasiado largo para editarlo aquí	The content of this cell is too long to edit here
+Eliminar columnas	Delete Columns
+Eliminar filas	Delete Rows
+Entero  1.235	Integer  1.235
+Euros  1.234,50 €	Euro  1.234,50 €
+Fecha  17/12/2026	Date  17/12/2026
+Fecha larga	Long Date
+Filtrar	AutoFilter
+Hay datos al lado de lo seleccionado	There is data next to the selection
+Hora  14:30	Time  14:30
+Inmovilizar hasta aquí	Freeze Rows and Columns
+Insertar columnas a la derecha	Insert Columns After
+Insertar columnas a la izquierda	Insert Columns Before
+Insertar filas debajo	Insert Rows Below
+Insertar filas encima	Insert Rows Above
+Insertar gráfico…	Insert Chart…
+La hoja está protegida: esta celda no se puede cambiar	The sheet is protected: this cell cannot be changed
+Mostrar	Show
+Movilizar filas y columnas	Unfreeze Rows and Columns
+Número  1.234,50	Number  1.234,50
+Ocultar	Hide
+Ordenar toda la tabla	Sort the whole table
+Pegado especial…	Paste Special…
+Pegar	Paste
+Pegar sin formato	Paste Unformatted Text
+Porcentaje  12,50 %	Percent  12,50 %
+Quitar el filtro	Remove AutoFilter
+Quitar formato	Clear Direct Formatting
+Selecciona solo las filas o columnas que quieras cambiar	Select only the rows or columns you want to change
+Seleccionar todo	Select All
+Si ordenas solo la selección, sus filas dejarán de casar con el resto.	If you sort only the selection, its rows will no longer match the rest.
+Solo la selección	Current selection only
+Tachado	Strikethrough
+Promedio: {}    Recuento: {}    Suma: {}	Average: {}    Count: {}    Sum: {}
+Recuento: {}	Count: {}
+# Printing
+CUPS no contesta	CUPS does not answer
+CUPS no está instalado	CUPS is not installed
+Carta	Letter
+Oficio	Legal
+error desconocido	unknown error
+este sistema no imprime con CUPS	this system does not print with CUPS
+ (solo las primeras 3000 páginas)	 (only the first 3000 pages)
+ (predeterminada)	 (default)
+1 hoja de papel	1 sheet of paper
+{} hojas de papel	{} sheets of paper
+150 ppp	150 dpi
+300 ppp	300 dpi
+3 por página	3 per page
+6 por página	6 per page
+Abrir en el visor	Open in Viewer
+Abrir en el visor de PDF	Open in PDF Viewer
+Asunto	Subject
+Autor	Author
+Buscando impresoras…	Looking for printers…
+Caras	Sides
+Comentarios como notas del PDF	Comments as PDF annotations
+Con notas	With notes
+Contenido	Content
+Copias	Copies
+Diapositivas	Slides
+Doble: borde corto	Both sides: short edge
+Doble: borde largo	Both sides: long edge
+Enlaces activos (web e índice)	Active links (web and contents)
+Enviado a la impresora	Sent to the printer
+Espera a que termine de leerse	Wait until it finishes loading
+Estas:	These:
+Exportar como PDF	Export as PDF
+Exportar…	Export…
+Hoja activa	Active sheet
+Impresora	Printer
+Imprimir	Print
+Intercaladas	Collate
+La actual	Current
+La que se ve	Current slide
+Lo elegido	Selection
+Marcadores con las diapositivas	Bookmarks for slides
+Marcadores con las hojas	Bookmarks for sheets
+Marcadores con los títulos	Bookmarks for headings
+Nada que imprimir	Nothing to print
+No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	There are no CUPS printers: you can open it in the PDF viewer and print from there.
+No hay ninguna impresora	There are no printers
+Orientación	Orientation
+Papel	Paper
+Por hoja	Per sheet
+Preparando la vista previa…	Preparing the preview…
+Páginas	Pages
+Resolución	Resolution
+Selección	Selection
+Sin pérdidas	Lossless
+Todas	All
+Todo el libro	Entire spreadsheet
+Título	Title
+Una cara	One side
+Imágenes	Images
+Márgenes anchos (5 cm a los lados)	Wide margins (5 cm at the sides)
+Márgenes estrechos (1,27 cm)	Narrow margins (1.27 cm)
+Márgenes normales (2,5 cm)	Normal margins (2.5 cm)
+Abierto en el visor de PDF: imprime desde ahí{}	Opened in the PDF viewer: print from there{}
+Espera a que termine el PDF anterior	Wait for the previous PDF to finish
+Exportado a {}{}	Exported to {}{}
+hay algo en el archivo que no se puede pasar a PDF	there is something in the file that cannot be converted to PDF
+no hay nada que imprimir	there is nothing to print
+# RustyImpress
+Fin de la presentación. Pulsa para salir.	End of presentation. Click to exit.
+Amarillo	Yellow
+Aplicar a todas	Apply to All Slides
+Azul	Blue
+Blanco	White
+Color del contorno	Line Color
+Cuadro de texto	Text Box
+Diapositiva nueva	New Slide
+Diapositiva nueva (Ctrl+M)	New Slide (Ctrl+M)
+Duplicar	Duplicate Slide
+Enviar al fondo	Send to Back
+Gris	Gray
+Insertar cuadro de texto, imagen, forma o tabla	Insert text box, image, shape or table
+Mayús+F5	Shift+F5
+Naranja	Orange
+Negro	Black
+No hay nada que deshacer	There is nothing to undo
+No hay nada que rehacer	There is nothing to redo
+Presentar desde aquí	Start from Current Slide
+Presentar desde el principio	Start from First Slide
+Rojo	Red
+Sin contorno	No Line
+Traer al frente	Bring to Front
+Traer al frente o enviar al fondo	Bring to front or send to back
+Transición al llegar a esta diapositiva	Transition when this slide appears
+Transición…	Transition…
+Verde	Green
+ese archivo no es una imagen PNG, JPEG, GIF o BMP	that file is not a PNG, JPEG, GIF or BMP image
+hay algo en la presentación que no se puede guardar	there is something in the presentation that cannot be saved
+la imagen es demasiado grande	the image is too large
+no es una presentación	it is not a presentation
+no hay nada abierto	nothing is open
+no se está escribiendo	not editing text
+no se ha podido hacer	could not be done
+no se puede editar	cannot be edited
+tiene algo que no se sabe cambiar	it has something that cannot be changed
+Haga clic para añadir notas	Click to add Notes
+Nueva	New
+Organizar	Arrange
+Transición	Transition
+# Spelling
+(Sin sugerencias)	(No suggestions)
+Alemania	Germany
+Alemán	German
+Aragonés	Aragonese
+Argentina	Argentina
+Asturiano	Asturian
+Autocorrección al escribir	AutoCorrect While Typing
+Añadir al diccionario	Add to Dictionary
+Brasil	Brazil
+Buscando sugerencias…	Looking for suggestions…
+Cambiar	Correct
+Cargando el diccionario…	Loading the dictionary…
+Catalán	Catalan
+El de cada texto	Each text's own
+España	Spain
+Español	Spanish
+Estados Unidos	United States
+Euskera	Basque
+Francia	France
+Francés	French
+Gallego	Galician
+Idioma del documento…	Document Language…
+Ignorar	Ignore Once
+Ignorar todo	Ignore All
+Inglés	English
+Italia	Italy
+Italiano	Italian
+México	Mexico
+Neerlandés	Dutch
+No está en el diccionario:	Not in dictionary:
+No hay diccionarios instalados	No dictionaries are installed
+No quedan palabras por revisar.	The spellcheck is complete.
+Ortografía	Spelling
+Ortografía…	Spelling…
+Portugal	Portugal
+Portugués	Portuguese
+Reino Unido	United Kingdom
+Revisar al escribir	Automatic Spell Checking
+Sugerencias:	Suggestions:
+Ortografía: {}	Spelling: {}
+# LibreOffice and file dialogs
+LibreOffice ha tardado demasiado	LibreOffice took too long
+LibreOffice no pudo convertir el archivo	LibreOffice could not convert the file
+no hay carpeta de caché	there is no cache folder
+ (primer contenido)	 (first content)
+CSV (solo esta hoja)	CSV (this sheet only)
+Documento de Word	Word Document
+Documento de texto ODF	ODF Text Document
+Exportar a PDF	Export as PDF
+Guardar como	Save As
+Hoja de cálculo ODF	ODF Spreadsheet
+Insertar imagen	Insert Image
+Libro de Excel	Excel Workbook
+Mismo formato	Same format
+Página web	Web Page
+Texto sin formato	Plain Text
+Todos los archivos	All Files
+Todos los documentos	All Documents
+ (trabajo {})	 (job {})
+Enviado a {}{}{}	Sent to {}{}{}
+Borrar	Delete
+Debe dar VERDADERO; como si fuera la de la primera celda	Must return TRUE; written as for the first cell
+Solo lo dice; se puede dejar o cancelar.	Only informs; the value can be kept or cancelled.
+Hoja1	Sheet1
+Haga clic para añadir un título	Click to add Title
+Haga clic para añadir un subtítulo	Click to add Text
+Haga clic para añadir texto	Click to add Text
+Haga clic para añadir una imagen	Click to add an Image
+Supr	Del
+Intro	Enter
+Inicio	Home
+Fin	End
+RePag	PgUp
+AvPag	PgDn
+Código: {}	Format code: {}
+no se puede abrir {}: {}	cannot open {}: {}
+no se pudo preparar la conversión: {}	could not prepare the conversion: {}
+no se pudo iniciar LibreOffice: {}	could not start LibreOffice: {}
+no se pudo abrir: {}	could not open: {}
+no se ha guardado: {}	not saved: {}
+Primera página distinta	Different First Page
+No se ha impreso: {}	Not printed: {}
+Sin impresoras: {}	No printers: {}
+ × {} copias	 × {} copies
+«{}» no es un número de página	“{}” is not a page number
+escribe páginas entre 1 y {}, como 1-3, 5	enter pages between 1 and {}, like 1-3, 5
+[{} formas]	[{} shapes]
+# Preferences, donate, help
+no se sabe dónde guardar las preferencias	there is nowhere to save the preferences
+ruta sin carpeta	path without a folder
+Donar	Donate
+No volver a mostrar	Don't show again
+RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	RustyOffice is a free office suite, made to be fast and light.
+Si te resulta útil, un donativo ayuda a seguir desarrollándola.	If you find it useful, a donation helps keep it going.
+Ver ▾	View ▾
+Acerca de RustyOffice…	About RustyOffice…
+Ayuda ▾	Help ▾
+Código fuente	Source Code
+Preferencias…	Preferences…
+Preferencias	Preferences
+Cada minuto	Every minute
+Cada {} minutos	Every {} minutes
+Centímetros	Centimeters
+Claro	Light
+Oscuro	Dark
+Copia de recuperación	Recovery copy
+Del sistema	System
+Guardar automáticamente los que ya tienen nombre	Autosave documents that already have a name
+Idioma del corrector	Spell checker language
+Letra de los nuevos	Font of new documents
+Nunca	Never
+Para comentarios y control de cambios	For comments and track changes
+Pulgadas	Inches
+Revisar la ortografía al escribir	Check spelling while typing
+Tema	Theme
+Tu nombre	Your name
+Unidades	Units
+Idioma de la interfaz	Interface language
+# Templates and recovery
+Guardar como plantilla…	Save as Template…
+Nuevo desde plantilla…	New from Template…
+Desde plantilla…	From Template…
+La plantilla es demasiado grande.	The template is too large.
+este tipo de documento no se puede crear aquí	this type of document cannot be created here
+no se ha podido leer entero	it could not be read completely
+tiene algo que RustyOffice no sabe leer	it has something RustyOffice cannot read
+Abrir la carpeta	Open Folder
+Guardar como plantilla	Save as Template
+Nuevo desde plantilla	New from Template
+el documento se ha cerrado	the document has been closed
+falta el nombre	the name is missing
+no hay carpeta de plantillas	there is no templates folder
+no se puede leer entero	it cannot be read completely
+un CSV no puede ser plantilla: guárdalo antes como libro de Excel	a CSV file cannot be a template: save it as an Excel workbook first
+ya hay demasiadas con ese nombre	there are already too many with that name
+Plantillas	Templates
+Carta formal	Formal Letter
+Currículum	Résumé
+Informe	Report
+Fax o nota	Fax or Memo
+Factura	Invoice
+Presupuesto	Quote
+Gastos mensuales	Monthly Budget
+Horario semanal	Weekly Timetable
+Presentación clara	Light Presentation
+Presentación oscura	Dark Presentation
+el archivo está dañado	the file is damaged
+este documento no se puede guardar como plantilla	this document cannot be saved as a template
+no es una plantilla que se sepa abrir	it is not a template that can be opened
+Descartar todos	Discard All
+Documento nuevo, nunca guardado	New document, never saved
+Guardar en…	Save to…
+Más tarde	Later
+Recuperar	Recover
+Recuperar documentos	Document Recovery
+Recuperar todos	Recover All
+no se ha abierto	it has not been opened
+sin carpeta de recuperación	no recovery folder
+Sin título	Untitled
+otra ventana ya la ha recuperado	another window has already recovered it
+# Subtotals, pivot tables, goal seek, CSV
+(sin título)	(untitled)
+Agrupar por	Group by
+Función	Function
+La hoja no tiene grupos	The sheet has no groups
+Pon el cursor en un grupo o en su fila de total	Put the cursor in a group or its total row
+Pon el cursor en una tabla con títulos y datos, o elígela entera	Put the cursor in a table with headings and data, or select all of it
+Subtotales	Subtotals
+Sumar en:	Calculate subtotals for:
+Actualizar la tabla dinámica	Refresh Pivot Table
+Agrupar columnas	Group Columns
+Agrupar filas	Group Rows
+Alt+Mayús+←	Alt+Shift+←
+Alt+Mayús+→	Alt+Shift+→
+Buscar objetivo…	Goal Seek…
+Cambiar la tabla dinámica…	Edit Pivot Table…
+Desagrupar columnas	Ungroup Columns
+Desagrupar filas	Ungroup Rows
+Estadísticas descriptivas	Descriptive Statistics
+Importar CSV…	Import CSV…
+Mostrar detalle	Show Details
+Mostrar u ocultar el detalle	Show or hide details
+Ocultar detalle	Hide Details
+Opciones al guardar como CSV…	CSV Save Options…
+Quitar el esquema	Remove Outline
+Quitar la tabla dinámica	Delete Pivot Table
+Subtotales…	Subtotals…
+Tabla dinámica…	Pivot Table…
+Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Drag the fields into the boxes, or select one and press 1 to 4. Click a field in a box to choose its items.
+Cambiar la tabla dinámica	Edit Pivot Table
+Campos	Fields
+Dónde:	Where:
+En la celda	In cell
+Escribe la celda donde va la tabla, como H1	Enter the cell for the table, like H1
+Filas	Rows
+Filtros	Filters
+Hoja nueva	New sheet
+Pon el cursor en una tabla dinámica	Put the cursor in a pivot table
+Tabla dinámica	Pivot Table
+Tabla dinámica actualizada	Pivot table refreshed
+Total de columnas	Column totals
+Total de filas	Row totals
+← Campos	← Fields
+Aplicar	Apply
+Buscar objetivo	Goal Seek
+Celda con la fórmula	Formula cell
+Celda variable	Variable cell
+Descartar	Discard
+Escribe el valor buscado, un número	Enter the target value, a number
+Escribe la celda de la fórmula, como B5	Enter the formula cell, like B5
+Escribe la celda variable, como B2	Enter the variable cell, like B2
+Valor buscado	Target value
+Codificación:	Character set:
+Comillas en todos los textos	Quote all text cells
+Comillas:	String delimiter:
+Decimales con punto (1.5)	Decimal point (1.5)
+Desde la fila:	From row:
+Dobles "	Double "
+Escribe el separador, un solo carácter	Enter the separator, a single character
+Juntar separadores	Merge delimiters
+Las hojas se guardarán así como CSV	Sheets will be saved as CSV like this
+No hay nada que leer con estas opciones	There is nothing to read with these options
+Opciones al guardar como CSV	CSV Save Options
+Otro	Other
+Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Click a column heading, or press Space, to change its type. ← → select a column.
+Separador:	Separator:
+Simples '	Single '
+Tabulador	Tab
+# Mail merge
+(vacía)	(empty)
+1 copia	1 copy
+Aviso:	Warning:
+Aviso: el documento no tiene campos, todas las copias serán iguales	Warning: the document has no fields, all copies will be the same
+Campos (se ponen en el cursor)	Fields (inserted at the cursor)
+Cancelado	Cancelled
+Combinar correspondencia	Mail Merge
+Combinar correspondencia es para documentos de texto	Mail merge is for text documents
+Combinar correspondencia…	Mail Merge…
+Componiendo las páginas…	Laying out the pages…
+Documento	Document
+Elegir…	Choose…
+Excel, ODS o CSV	Excel, ODS or CSV
+Filtrar…	Filter…
+Generar	Generate
+La primera fila da los nombres de los campos	The first row gives the field names
+Leyendo los datos…	Reading the data…
+Ningún registro coincide	No record matches
+No hay registros elegidos	No records are selected
+Nombre de cada PDF:	Name of each PDF:
+PDF por registro…	One PDF per Record…
+Primero elige los datos	Choose the data first
+Registros	Records
+Ver con datos	Preview with data
+Vista previa	Preview
+hacer el PDF	make the PDF
+no se ha podido leer ese archivo	that file could not be read
+Carpeta para los PDF	Folder for the PDFs
+Datos para combinar	Data to merge
+El archivo de datos es demasiado grande	The data file is too large
+El libro no tiene hojas visibles	The spreadsheet has no visible sheets
+Ese archivo no es una hoja de cálculo	That file is not a spreadsheet
+Guardar el PDF combinado	Save the merged PDF
+Hojas de cálculo y CSV	Spreadsheets and CSV
+No es un archivo	It is not a file
+hay algo en el documento que no se puede combinar	there is something in the document that cannot be merged
+no se ha podido empezar	could not start
+El documento no tiene campos de combinación: ponlos con los botones del panel	The document has no merge fields: add them with the panel buttons
+Pon el cursor en el documento para poder combinarlo	Put the cursor in the document to merge it
+# Writer: styles, navigator, objects, tables, page
+Estilos	Styles
+Navegador	Navigator
+Azul claro	Light blue
+(el mismo)	(same)
+1,5 líneas	1.5 lines
+Actualizando…	Updating…
+Basado en	Inherit from
+Carácter	Character
+El estilo necesita un nombre	The style needs a name
+El tamaño va de 1 a 1638 puntos	Size goes from 1 to 1638 points
+En uso	Applied Styles
+Espacio antes	Space above
+Espacio después	Space below
+Estilo siguiente	Next style
+Interlineado	Line spacing
+Mi estilo	My style
+Nuevo desde la selección…	New Style from Selection…
+Nuevo estilo desde la selección	New Style from Selection
+Pon un nombre al estilo	Give the style a name
+Primera línea	First line
+Sangría derecha	Indent after text
+Sangría izquierda	Indent before text
+Sencillo	Single
+Tamaño (pt)	Size (pt)
+Tipo	Type
+Triple	Triple
+Ya hay un estilo con ese nombre	There is already a style with that name
+Comentarios	Comments
+Imágenes y objetos	Images and Objects
+Marcadores	Bookmarks
+No hay títulos, tablas ni imágenes.	There are no headings, tables or images.
+Tablas	Tables
+Títulos	Headings
+Ajuste del texto…	Wrap…
+Alto	Height
+Alto (cm)	Height (cm)
+Ancho	Width
+Ancho (cm)	Width (cm)
+Arriba y abajo	Top and Bottom
+Borde	Border
+Borde…	Border…
+Cada lado va de 0 a 90 y tiene que quedar algo que ver	Each side goes from 0 to 90 and something must remain visible
+Contorno…	Line…
+Convertir texto en tabla	Convert Text to Table
+Cuadrado	Square
+Cuadro de texto…	Text Box…
+Delante del texto	In Front of Text
+Descripción	Description
+Detrás del texto	Behind Text
+El grosor va de 0,25 a 20 puntos	Width goes from 0.25 to 20 points
+Elipse	Ellipse
+En línea con el texto (como carácter)	In Line with Text (as character)
+Ese tamaño no cabe en una página	That size does not fit on a page
+Ese tamaño no vale	That size is not valid
+Esta imagen no se puede girar	This image cannot be rotated
+Estrecho	Tight
+Flecha	Arrow
+Forma…	Shape…
+Girar 90° a la derecha	Rotate 90° Clockwise
+Girar 90° a la izquierda	Rotate 90° Counter-clockwise
+Grosor	Width
+Grosor (pt)	Width (pt)
+Mantener la proporción	Keep ratio
+Recortar (en % de la imagen)	Crop (in % of the image)
+Recortar…	Crop…
+Rectángulo	Rectangle
+Rectángulo redondeado	Rounded Rectangle
+Relleno…	Fill…
+Tamaño…	Size…
+Texto alternativo	Alternative Text
+Texto alternativo…	Alternative Text…
+Texto de la forma (Mayús+Intro: otra línea)	Shape text (Shift+Enter: new line)
+Texto de la forma…	Shape Text…
+     Color de página ▸	     Page Color ▸
+Dos columnas	Two Columns
+Tres columnas	Three Columns
+Alinear abajo	Align Bottom
+Alinear al centro	Align Middle
+Bordes: ninguno	Borders: none
+Bordes: solo el contorno	Borders: outer only
+Bordes: todos	Borders: all
+Combinar celdas	Merge Cells
+Convertir tabla en texto	Convert Table to Text
+De mayor a menor	Descending
+De menor a mayor	Ascending
+Dividir celda	Split Cells
+El cursor no está en una tabla	The cursor is not in a table
+Insertar columna a la izquierda	Insert Column Before
+Insertar fila encima	Insert Row Above
+La primera fila es la cabecera	The first row is the heading
+No partir la fila entre páginas	Don't split the row across pages
+Orden	Order
+Ordenar filas	Sort Rows
+Ordenar filas…	Sort Rows…
+Por la columna	By column
+Propiedades de celda ▸	Cell Properties ▸
+Repetir como cabecera en cada página	Repeat heading row on each page
+# Messages of the merged features
+Datos: {}	Data: {}
+Parte de {} · 	Part of {} · 
+No se puede leer la plantilla: {}	Cannot read the template: {}
+no se puede editar: {}	cannot edit: {}
+Documento combinado con {}: guárdalo donde quieras	Document merged with {}: save it wherever you like
+Hecho: «Combinado {}», {}	Done: “Merged {}”, {}
+Hoja: {}	Sheet: {}
+No se encuentra {}: elige dónde están los datos	{} cannot be found: choose where the data is
+No se ha podido enlazar: {}	Could not link: {}
+No se puede combinar: {}	Cannot merge: {}
+PDF de {} páginas guardado en {}	{}-page PDF saved to {}
+{} PDF guardados en {}	{} PDFs saved to {}
+No se encuentra {}	{} cannot be found
+Solo se usan los primeros {} registros	Only the first {} records are used
+{} no tiene datos	{} has no data
+Guardado como plantilla en {}	Saved as a template in {}
+No se ha creado el documento: {}	The document was not created: {}
+No se ha guardado la plantilla: {}	The template was not saved: {}
+No se puede crear {}: {}	Cannot create {}: {}
+Se guarda en {}	It is saved in {}
+Tus plantillas: {}	Your templates: {}
+Importar {}	Import {}
+Modificar el estilo «{}»	Modify Style “{}”
+{} Otros estilos ({})	{} Other Styles ({})
+{}: escribe un número	{}: enter a number
+Sombreado: {}	Shading: {}
+La fórmula da {}. ¿Poner ese valor en la celda?	The formula gives {}. Put that value in the cell?
+No se ha podido hacer la copia de recuperación: {}	Could not make the recovery copy: {}
+No se ha recuperado «{}»: {}	“{}” was not recovered: {}
+Recuperado de la copia {}: revísalo y guárdalo	Recovered from the copy {}: check it and save it
+de ayer a las {}	from yesterday at {}
+de hoy a las {}	from today at {}
+del {}-{}-{} a las {}	from {}-{}-{} at {}
+y {} más: aparecerán al recuperar o descartar estos	and {} more: they will appear after recovering or discarding these
+{} no se cerró bien. Tenías estos cambios sin guardar:	{} did not close properly. You had these unsaved changes:
+Versión {}	Version {}
+Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Your own templates will appear here too: save them with File > Save as Template
+# Impress: presenter console, slide sorter, master, animation
+Exportar diapositiva como PNG…	Export Slide as PNG…
+Actual	Current
+Cambiar pantallas	Switch Screens
+Esta diapositiva no tiene notas	This slide has no notes
+Fin de la presentación	End of presentation
+Pantalla negra	Black Screen
+Pausa	Pause
+Reiniciar	Restart
+Seguir	Resume
+Siguiente	Next
+Siguiente  ▶	Next  ▶
+Siguiente: fin de la presentación	Next: end of presentation
+Terminar	End
+Ver la presentación (C)	Show the Slide (C)
+Volver de negro	Leave Black Screen
+◀  Anterior	◀  Previous
+Anterior	Previous
+Consola del presentador (C)	Presenter Console (C)
+Diapositiva	Slide
+Ir a la diapositiva ›	Go to Slide ›
+Terminar la presentación	End Show
+Agrupar	Group
+Animación…	Animation…
+Desagrupar	Ungroup
+Diseño de esta diapositiva	Layout of this slide
+Diseño…	Layout…
+Efecto de entrada o salida de lo elegido	Entrance or exit effect of the selection
+Exportar como imagen PNG…	Export as PNG Image…
+Normal, clasificador de diapositivas, patrón y zoom	Normal, slide sorter, master and zoom
+Patrón de diapositivas (solo lectura)	Slide Master (read-only)
+Acercar	Zoom In
+Ajustar a la ventana	Fit to Window
+Alejar	Zoom Out
+Clasificador de diapositivas	Slide Sorter
+Ctrl+−	Ctrl+−
+Elige antes una forma para animarla	Select a shape to animate first
+Elige una forma para animarla	Select a shape to animate it
+Entrada	Entrance
+Patrón de diapositivas	Slide Master
+Pulsa antes en una celda de la tabla	Click a table cell first
+Quitar animación	Remove Animation
+Salida	Exit
+elige un grupo	select a group
+Animación	Animation
+Diseño	Layout
+Diapositiva {} de {} · pantalla negra	Slide {} of {} · black screen
+Diapositiva {} de {} · pantalla blanca	Slide {} of {} · white screen
+Diapositiva {} de {} · clic {} de {}	Slide {} of {} · click {} of {}
+Exportada la diapositiva {} a {}	Slide {} exported to {}
+No se ha exportado: {}	Not exported: {}
