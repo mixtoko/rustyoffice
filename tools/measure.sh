@@ -1,22 +1,24 @@
 #!/bin/bash
 # Measures startup, memory (PSS) and idle CPU in an invisible Wayland compositor.
-# Usage: medir.sh BINARY [--componente C] FILE...   (VECES=n runs, 3 by default)
+# Usage: measure.sh BINARY [--component C] FILE...   (RUNS=n runs, 3 by default)
 # With `-` as the file it starts without one (the launcher, or the empty component).
+# The binary gets the old flag and variable names too, which every version understands, so
+# bench.sh --against can measure builds from before the English names.
 B=$(realpath "$1"); shift
 C=()
-if [ "${1:-}" = --componente ]; then C=(--componente "$2"); shift 2; fi
+case "${1:-}" in --component | --componente) C=(--componente "$2"); shift 2 ;; esac
 RT=$(mktemp -d); trap 'kill $P $W 2>/dev/null; rm -rf "$RT"' EXIT
 export XDG_RUNTIME_DIR=$RT; chmod 700 "$RT"
 # Recent files from the measurement do not go into the user's.
-export XDG_STATE_HOME=$RT/estado
-weston --backend=headless --socket=medir --width=1600 --height=1000 --idle-time=0 >/dev/null 2>&1 & W=$!
-for _ in $(seq 50); do [ -S "$RT/medir" ] && break; sleep .1; done
+export XDG_STATE_HOME=$RT/state
+weston --backend=headless --socket=measure --width=1600 --height=1000 --idle-time=0 >/dev/null 2>&1 & W=$!
+for _ in $(seq 50); do [ -S "$RT/measure" ] && break; sleep .1; done
 n=0
 for f in "$@"; do
   n=$((n+1))
   A=("${C[@]}"); [ "$f" != - ] && A+=("$f")
-  for v in $(seq "${VECES:-3}"); do
-    env -u DISPLAY WAYLAND_DISPLAY=medir OFICINA_MEDIR=1 "$B" "${A[@]}" 2>"$RT/t" & P=$!
+  for v in $(seq "${RUNS:-${VECES:-3}}"); do
+    env -u DISPLAY WAYLAND_DISPLAY=measure RUSTYOFFICE_MEASURE=1 OFICINA_MEDIR=1 "$B" "${A[@]}" 2>"$RT/t" & P=$!
     # Until it has finished reading (60 s at most), plus a second to settle. "completo" is
     # what the app prints on stderr when the document is fully read.
     for _ in $(seq 600); do grep -q completo "$RT/t" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep .1; done

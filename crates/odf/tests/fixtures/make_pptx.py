@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """PPTX de prueba hecho a mano, para sacar de él ODP realistas con LibreOffice.
 
-Uso: hacer_pptx.py salida.pptx [--grande N]
-Con --grande, N diapositivas con título, lista y una foto JPEG distinta (para medir).
+Uso: make_pptx.py salida.pptx [--large N]   (--grande también vale)
+Con --large, N diapositivas con título, lista y una foto JPEG distinta (para medir).
 Luego: soffice -env:UserInstallation=file:///TMP --headless --convert-to odp salida.pptx
 """
 import struct
@@ -202,4 +202,4 @@ def main(salida, n_grande=0):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[2] == "--grande" else 0)
+    main(sys.argv[1], int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[2] in ("--large", "--grande") else 0)

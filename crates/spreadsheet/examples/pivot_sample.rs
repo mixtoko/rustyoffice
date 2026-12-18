@@ -1,7 +1,7 @@
-//! Adds the pivot table to the sample workbook written by `tools/muestras.py`,
+//! Adds the pivot table to the sample workbook written by `tools/samples.py`,
 //! with RustyCalc's own engine: revenue by product (rows) and region (columns), from the
 //! "Orders" sheet into the "Pivot" sheet.
-//! Usage: `cargo run --example muestra_dinamica -p spreadsheet -- budget.xlsx`
+//! Usage: `cargo run --example pivot_sample -p spreadsheet -- budget.xlsx`
 use spreadsheet::pivot::{Definition, Function};
 use spreadsheet::edit::Editor;
 use spreadsheet::{Target, Workbook, Range};

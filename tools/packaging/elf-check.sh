@@ -3,8 +3,8 @@
 # the documented baseline (README: glibc 2.35, Ubuntu 22.04), and no shared library
 # beyond the C library, libgcc and fontconfig, which every desktop distribution has.
 # A new library here must also be added to the package dependencies (linux.sh, the
-# PKGBUILD in manifiestos.sh) and to this list.
-# Usage: herramientas/paquetes/elf-check.sh BINARY [MAX_GLIBC]   (needs binutils)
+# PKGBUILD in manifests.sh) and to this list.
+# Usage: tools/packaging/elf-check.sh BINARY [MAX_GLIBC]   (needs binutils)
 set -euo pipefail
 BIN=${1:?binary}; MAX=${2:-2.35}
 ALLOWED=" libc.so.6 libm.so.6 libgcc_s.so.1 libfontconfig.so.1 libdl.so.2 libpthread.so.0 librt.so.1 "
