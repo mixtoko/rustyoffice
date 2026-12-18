@@ -150,7 +150,7 @@ fn describir(d: &Definicion) -> String {
         "containsBlanks" | "notContainsBlanks" | "containsErrors" | "notContainsErrors" => trf!("Celdas {}", busca(&VACIAS, &d.tipo)),
         "expression" => trf!("Fórmula: {}", f(0)),
         "colorScale" => trf!("Escala de {} colores", d.colores.len().max(2)),
-        "dataBar" => "Barra de datos".into(),
+        "dataBar" => crate::idioma::tr("Barra de datos").into(),
         "iconSet" => trf!("Iconos: {}", crate::idioma::tr(ICONOS.iter().position(|x| x.0 == d.iconos).map_or(d.iconos.as_str(), |i| NOMBRES_ICONOS[i]))),
         t => trf!("Regla «{}» (se conserva)", t),
     }
