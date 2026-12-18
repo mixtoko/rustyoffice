@@ -789,7 +789,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         match f {
             x if x.starts_with("+mj") => c.theme.major.clone(),
             x if x.starts_with("+mn") => c.theme.minor.clone(),
-            x => x.into(),
+            x => ooxml::theme::font_name(x).into(),
         }
     }
 
