@@ -299,3 +299,20 @@ fn textos_iguales_en_la_vuelta() {
         }
     }
 }
+
+#[test]
+fn campo_tras_texto_igual() {
+    // Como escribe LibreOffice los números de página en DOCX.
+    let pie = r#"<w:p><w:r><w:t xml:space="preserve">Página </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+    let mut e = documento::edicion::Editor::en_blanco();
+    let _ = e.inicio();
+    let docx = e.bytes().unwrap();
+    let mut q = ooxml::Paquete::de_bytes(docx).unwrap();
+    let x = String::from_utf8(q.parte("word/document.xml").unwrap()).unwrap();
+    let i = x.find("<w:body>").unwrap() + 8;
+    let x = format!("{}{pie}{}", &x[..i], &x[i..]);
+    q.poner("word/document.xml", x.into_bytes());
+    let d = docx_leer::leer(&q.escribir().unwrap()).unwrap();
+    let modelo::Bloque::P(p) = &d.secciones[0].bloques[0] else { panic!() };
+    assert!(matches!(&p.ins[..], [modelo::Ins::Texto { t, .. }, modelo::Ins::Campo { campo: modelo::Campo::Pagina, .. }] if t == "Página "), "{:?}", p.ins.len());
+}

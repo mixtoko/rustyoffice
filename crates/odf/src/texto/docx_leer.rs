@@ -452,8 +452,14 @@ impl L {
     fn en_cuerpo(&mut self, c: &E, bloques: &mut Vec<Bloque>, cabs: &mut [Option<String>; 6]) {
         match c.n.as_str() {
             "w:p" => {
-                bloques.push(Bloque::P(self.parrafo(c)));
-                if let Some(s) = c.ruta(&["w:pPr", "w:sectPr"]) {
+                let p = self.parrafo(c);
+                let s = c.ruta(&["w:pPr", "w:sectPr"]);
+                // Word necesita un párrafo para cerrar la sección tras una tabla; ese no se ve.
+                let solo_cierre = s.is_some() && p.ins.is_empty() && matches!(bloques.last(), Some(Bloque::T(_)));
+                if !solo_cierre {
+                    bloques.push(Bloque::P(p));
+                }
+                if let Some(s) = s {
                     let s = self.seccion(Some(s), std::mem::take(bloques), cabs);
                     self.doc.secciones.push(s);
                 }
@@ -607,6 +613,11 @@ impl L {
                         continue;
                     }
                     let t: String = x.texto().chars().filter(|c| *c != '\r').collect();
+                    // El resultado de un campo empieza aparte: si se pegara al texto de
+                    // antes, al cerrarse el campo se quedaría también ese texto.
+                    if self.campos.last().is_some_and(|c| c.resultado && c.desde == o.len()) && !t.is_empty() {
+                        o.push(Ins::Texto { t: String::new(), estilo: estilo.clone(), pc: pc.clone() });
+                    }
                     for (i, trozo) in t.split('\t').enumerate() {
                         if i > 0 {
                             o.push(Ins::Tab { pc: pc.clone() });
@@ -681,6 +692,9 @@ impl L {
                     self.rels = guardadas;
                     // La marca de la nota va aparte en ODF: fuera el espacio que la sigue.
                     if let Some(Bloque::P(p)) = cuerpo.first_mut() {
+                        if matches!(p.ins.first(), Some(Ins::Tab { .. })) {
+                            p.ins.remove(0);
+                        }
                         if let Some(Ins::Texto { t, .. }) = p.ins.first_mut() {
                             if t.starts_with(' ') {
                                 t.remove(0);
