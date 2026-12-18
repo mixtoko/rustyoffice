@@ -174,6 +174,14 @@ fn exporta_con_marcadores_metadatos_y_paginas() {
     let pdf = std::fs::read(&salida).unwrap();
     assert_eq!(paginas_pdf(&pdf), 1);
     assert!(!String::from_utf8_lossy(&pdf).contains("/Outlines"));
+    // Without bookmarks, the index links still jump to their heading.
+    b.app.hacer(Accion::ExportarPdf);
+    b.app.imp.dialogo.as_mut().unwrap().alcance = Alcance::Todas;
+    let Some(Orden2::GuardarComo { id, .. }) = tecla(&mut b, Tecla::Intro, false, None) else { panic!() };
+    b.app.evento(Evento::Guardar(id, Some(salida.clone())));
+    hasta(&mut b, |a| a.pestanas[0].conversion.is_none());
+    let t = String::from_utf8_lossy(&std::fs::read(&salida).unwrap()).into_owned();
+    assert!(!t.contains("/Outlines") && t.contains("/Dest["), "salto interno sin marcadores");
     let _ = std::fs::remove_dir_all(d);
 }
 
@@ -248,4 +256,39 @@ fn diapositivas_con_notas_y_folletos() {
     let pdf = std::fs::read(cups.join("ultimo.pdf")).unwrap();
     assert_eq!(paginas_pdf(&pdf), 2);
     let _ = std::fs::remove_dir_all(cups);
+}
+
+/// Timing on a real-sized file: `OFICINA_MEDIR=doc.docx cargo test -p app medir_exportar -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn medir_exportar() {
+    let Some(r) = std::env::var_os("OFICINA_MEDIR").map(PathBuf::from) else { return };
+    let mut b = Banco::nuevo();
+    abrir(&mut b, &r);
+    for opciones in [false, true] {
+        let t = Instant::now();
+        b.app.hacer(Accion::ExportarPdf);
+        if opciones {
+            hasta(&mut b, |a| a.imp.dialogo.as_ref().is_some_and(|d| d.esquema.is_some()));
+            ir_a(&mut b, Fila::Autor);
+            teclea(&mut b, "Ana");
+        } else {
+            ir_a(&mut b, Fila::Marcadores);
+            tecla(&mut b, Tecla::Letra(' '), false, Some(" "));
+            ir_a(&mut b, Fila::Enlaces);
+            tecla(&mut b, Tecla::Letra(' '), false, Some(" "));
+        }
+
+        let esquema = t.elapsed();
+        let Some(Orden2::GuardarComo { id, .. }) = tecla(&mut b, Tecla::Intro, false, None) else { panic!() };
+        let salida = std::env::temp_dir().join(format!("oficina-medir-{}.pdf", std::process::id()));
+        let t = Instant::now();
+        b.app.evento(Evento::Guardar(id, Some(salida.clone())));
+        hasta(&mut b, |a| a.pestanas[0].conversion.is_none());
+        let n = std::fs::metadata(&salida).map(|m| m.len()).unwrap_or(0);
+        eprintln!("opciones={opciones}: esquema {esquema:?}, exportar {:?}, {n} bytes, marcadores {}", t.elapsed(), String::from_utf8_lossy(&std::fs::read(&salida).unwrap()).matches("/Title").count());
+        let _ = std::fs::remove_file(salida);
+        // The next pass starts from the default options.
+        b.app.imp.recuerdo = None;
+    }
 }

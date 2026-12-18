@@ -22,6 +22,12 @@ pub struct Impresoras {
     pub fallo: Option<String>,
 }
 
+/// Whether this system prints through CUPS (`lp`, `lpstat`). Elsewhere (Windows) the dialog
+/// offers only to open the PDF in the system viewer, which prints it.
+pub fn hay_cups() -> bool {
+    cfg!(unix)
+}
+
 /// Where to look for `lp` and `lpstat`. Tests put fake ones first.
 #[derive(Clone, Debug, Default)]
 pub struct Programas {
@@ -66,6 +72,9 @@ impl Programas {
     }
 
     pub fn impresoras(&self) -> Impresoras {
+        if !hay_cups() {
+            return Impresoras { fallo: Some("este sistema no imprime con CUPS".into()), ..Default::default() };
+        }
         let a = |s: &str| vec![OsString::from(s)];
         let nombres = match self.ejecutar("lpstat", &a("-e")) {
             Ok(s) => s,
@@ -99,6 +108,9 @@ impl Programas {
 
     /// Sends the PDF. Returns the job id CUPS gives.
     pub fn enviar(&self, e: &Envio, pdf: &Path) -> Result<String, String> {
+        if !hay_cups() {
+            return Err("este sistema no imprime con CUPS".into());
+        }
         let mut args: Vec<OsString> = e.argumentos().into_iter().map(OsString::from).collect();
         args.push("--".into());
         args.push(pdf.into());

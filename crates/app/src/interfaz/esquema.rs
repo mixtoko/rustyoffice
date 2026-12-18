@@ -192,7 +192,7 @@ pub(super) mod pruebas {
         let w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
         let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         let doc = format!(
-            r#"<w:document xmlns:w="{w}"><w:body><w:p><w:r><w:t>Portada</w:t></w:r></w:p>
+            r#"<w:document xmlns:w="{w}"><w:body><w:p><w:r><w:t>Portada</w:t></w:r><w:hyperlink w:anchor="_Toc1"><w:r><w:t> ver</w:t></w:r></w:hyperlink></w:p>
             <w:bookmarkStart w:id="1" w:name="_Toc1"/><w:p><w:pPr><w:pStyle w:val="T1"/><w:pageBreakBefore/></w:pPr><w:r><w:t>Primero</w:t></w:r></w:p><w:bookmarkEnd w:id="1"/>
             <w:p><w:pPr><w:outlineLvl w:val="1"/></w:pPr><w:r><w:t>Directo</w:t></w:r><w:bookmarkStart w:id="2" w:name="aqui"/></w:p>
             <w:tbl><w:tr><w:tc><w:p><w:pPr><w:pStyle w:val="T1"/></w:pPr><w:r><w:t>En tabla</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:sectPr/></w:body></w:document>"#
