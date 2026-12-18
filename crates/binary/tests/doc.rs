@@ -87,7 +87,7 @@ fn broken_files() {
     };
     let t = std::time::Instant::now();
     let mut read_count = 0;
-    let n: usize = std::env::var("BINARIO_ESTROPEAR").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
+    let n: usize = std::env::var("RUSTYOFFICE_CORRUPT_ITERS").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
     for k in 0..n {
         let mut b = MIXED.to_vec();
         for _ in 0..1 + random() % 12 {

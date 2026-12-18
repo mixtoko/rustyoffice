@@ -261,11 +261,11 @@ fn slides_with_notes_and_handouts() {
     let _ = std::fs::remove_dir_all(cups);
 }
 
-/// Timing on a real-sized file: `OFICINA_MEDIR=doc.docx cargo test -p app measure_export -- --ignored --nocapture`.
+/// Timing on a real-sized file: `RUSTYOFFICE_MEASURE=doc.docx cargo test -p app measure_export -- --ignored --nocapture`.
 #[test]
 #[ignore]
 fn measure_export() {
-    let Some(r) = std::env::var_os("OFICINA_MEDIR").map(PathBuf::from) else { return };
+    let Some(r) = std::env::var_os("RUSTYOFFICE_MEASURE").map(PathBuf::from) else { return };
     let mut b = Bench::new();
     open(&mut b, &r);
     for options in [false, true] {
