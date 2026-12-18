@@ -5,6 +5,7 @@ pub mod condicional;
 pub mod csv;
 pub mod dinamica;
 pub mod esquema;
+pub mod objetivo;
 mod dinamica_libro;
 pub use dinamica_libro::Destino;
 pub mod entrada;
