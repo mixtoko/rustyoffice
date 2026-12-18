@@ -31,6 +31,9 @@ pub(crate) enum Op {
     /// Locale of RustyCalc: 0 the default, then `Regional::ALL`.
     MenuRegional,
     Regional(u8),
+    /// Interface language: 0 the system's, then `Lang::ALL`.
+    MenuUiLang,
+    UiLang(u8),
     // Templates.
     Templates,
     Group(u8),
@@ -76,8 +79,8 @@ impl App {
                 self.close_common();
             }
             Op::Preferences => self.open_preferences(),
-            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefInches(_) | Op::Minutes(_) | Op::Lang(_) | Op::Font(_) | Op::Size(_) | Op::Regional(_) => self.change_preference(o),
-            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional => self.drop_down_preference(o),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefInches(_) | Op::Minutes(_) | Op::Lang(_) | Op::Font(_) | Op::Size(_) | Op::Regional(_) | Op::UiLang(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional | Op::MenuUiLang => self.drop_down_preference(o),
             Op::Templates => self.open_templates(None),
             Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
             Op::TemplatesFolder => return self.templates_folder(),
