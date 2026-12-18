@@ -1,5 +1,6 @@
 //! Modelo compacto de un libro de Excel, solo lectura.
 pub mod analizar;
+pub mod catalogo;
 pub mod condicional;
 pub mod csv;
 pub mod dinamica;

@@ -1,5 +1,5 @@
 //! Qué fórmulas hay que volver a calcular tras un cambio, y en qué orden.
-use crate::analizar::{caja, compilar, dependencias, Deps, Esq, Expr};
+use crate::analizar::{caja, compilar, compilar_matriz, dependencias, Deps, Esq, Expr};
 use crate::evaluar::{Ctx, Valor};
 use crate::{Celda, Formula, Hoja, Libro, Rango, Tipo};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -125,15 +125,25 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
     struct Nodo {
         e: Option<Expr>,
         refs: Vec<(usize, Rango)>,
+        /// Fórmula matricial: las celdas que llena.
+        matriz: Option<Rango>,
     }
     let mut nodos: BTreeMap<Pos, Nodo> = BTreeMap::new();
+    // Celdas de una fórmula matricial que no son la primera: se espera a esa.
+    let mut anclas: HashMap<Pos, Pos> = HashMap::new();
     for p in que {
         let h = &l.hojas[p.0];
         let t = if escrito > MAX_NUEVO { None } else { h.formula(p.1, p.2) };
         escrito += t.as_ref().map_or(0, |t| t.len());
-        let varias = h.matrices.iter().any(|g| (g.f0, g.c0) == (p.1, p.2) && (g.f1, g.c1) != (g.f0, g.c0));
+        let matriz = h.matrices.iter().find(|g| (g.f0, g.c0) == (p.1, p.2)).copied();
+        let grande = matriz.is_some_and(|g| (g.f1 - g.f0 + 1) as u64 * (g.c1 - g.c0 + 1) as u64 > MAX_MATRIZ);
+        for (f, c) in matriz.filter(|_| !grande).iter().flat_map(|g| celdas(*g)).skip(1) {
+            anclas.insert((p.0, f, c), *p);
+            pend.meter((p.0, f, c));
+        }
         let refs = lector.leer(l, *p).0;
-        nodos.insert(*p, Nodo { e: t.filter(|_| !varias).and_then(|t| compilar(&t)), refs });
+        let e = t.filter(|_| !grande).and_then(|t| if matriz.is_some() { compilar_matriz(&t) } else { compilar(&t) });
+        nodos.insert(*p, Nodo { e, refs, matriz });
         pend.meter(*p);
     }
     drop(lector);
@@ -146,6 +156,7 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
     }
     let mut trabajo = 0;
     let mut nuevo = 0;
+    let cache = crate::evaluar::Cache::default();
     let orden: Vec<Pos> = nodos.keys().copied().collect();
     let mut en_pila: HashSet<Pos> = HashSet::new();
     for inicio in orden {
@@ -160,6 +171,7 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
             let mut mala = n.e.is_none() || trabajo > MAX_TRABAJO || nuevo > MAX_NUEVO || n.refs.iter().any(|(h, g)| malas.alguna(*h, g).is_some());
             if !mala {
                 if let Some(k) = n.refs.iter().find_map(|(h, g)| pend.alguna(*h, g).map(|x| (*h, x.0, x.1))) {
+                    let k = anclas.get(&k).copied().unwrap_or(k);
                     if !en_pila.contains(&k) {
                         pila.push(k);
                         continue;
@@ -169,12 +181,15 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
                 }
             }
             let mut res = None;
+            let g = n.matriz.unwrap_or(Rango::una(p.1, p.2));
             if let Some(e) = n.e.as_ref().filter(|_| !mala) {
                 let mut x = Ctx::nuevo(l, &l.hojas[p.0], (p.1, p.2), (p.1, p.2));
                 x.pendientes = Some(&pend);
-                res = x.calcular(e);
+                x.cache = Some(&cache);
+                x.matricial = n.matriz.is_some();
+                res = if n.matriz.is_some() { x.calcular_matriz(e, (g.f1 - g.f0 + 1) as usize, (g.c1 - g.c0 + 1) as usize) } else { x.calcular(e).map(|v| vec![v]) };
                 trabajo += x.cuenta.celdas.get();
-                if let Some(k) = x.cuenta.falta.get().filter(|k| !en_pila.contains(k)) {
+                if let Some(k) = x.cuenta.falta.get().map(|k| anclas.get(&k).copied().unwrap_or(k)).filter(|k| !en_pila.contains(k)) {
                     pila.push(k);
                     continue;
                 }
@@ -182,27 +197,40 @@ pub fn completar(l: &mut Libro, que: &[Pos]) -> Vec<Foto> {
             pila.pop();
             en_pila.remove(&p);
             nodos.remove(&p);
-            pend.quitar(p);
-            let h = &l.hojas[p.0];
+            for (f, c) in celdas(g) {
+                pend.quitar((p.0, f, c));
+                cache.invalidar((p.0, f, c));
+            }
             match res {
                 Some(v) => {
-                    let igual = !h.sin_valor.contains(&(p.1, p.2)) && crate::evaluar::valor_celda(l, h, p.1, p.2) == if v == Valor::Vacio { Valor::Num(0.) } else { v.clone() };
-                    if !igual {
-                        if let Valor::Txt(t) = &v {
-                            nuevo += t.len();
+                    for ((f, c), v) in celdas(g).zip(v) {
+                        let h = &l.hojas[p.0];
+                        let igual = !h.sin_valor.contains(&(f, c)) && crate::evaluar::valor_celda(l, h, f, c) == if v == Valor::Vacio { Valor::Num(0.) } else { v.clone() };
+                        if !igual {
+                            if let Valor::Txt(t) = &v {
+                                nuevo += t.len();
+                            }
+                            fotos.push(h.foto((p.0, f, c)));
+                            Arc::make_mut(&mut l.hojas[p.0]).poner_valor(f, c, v);
                         }
-                        fotos.push(h.foto(p));
-                        Arc::make_mut(&mut l.hojas[p.0]).poner_valor(p.1, p.2, v);
                     }
                 }
                 None => {
-                    malas.meter(p);
+                    for (f, c) in celdas(g) {
+                        malas.meter((p.0, f, c));
+                    }
                     fotos.extend(sin_resultado(l, p));
                 }
             }
         }
     }
     fotos
+}
+
+/// Celdas de una fórmula matricial que se calculan; más grandes se quedan con lo guardado.
+const MAX_MATRIZ: u64 = 100_000;
+fn celdas(g: Rango) -> impl Iterator<Item = (u32, u32)> {
+    (g.f0..=g.f1).flat_map(move |f| (g.c0..=g.c1).map(move |c| (f, c)))
 }
 
 /// Deja la celda enseñando su fórmula.
