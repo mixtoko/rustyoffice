@@ -1018,6 +1018,9 @@ impl<'a> Motor<'a> {
         self.num_pagina = numero(p.num, &s.num_formato);
         let w = s.ancho - s.margen[1] - s.margen[3];
         let mut d = Dibujado::default();
+        if let Some(color) = self.doc.fondo.filter(|c| *c != 0xFFFFFF) {
+            d.ord.push(Orden::Rect { x: 0., y: 0., w: s.ancho, h: s.alto, color });
+        }
         let (mut sobre, mut textos) = (Dibujado::default(), Dibujado::default());
         for pie in [false, true] {
             let Some(z) = self.zona(pie, &p) else { continue };
