@@ -122,9 +122,10 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Validación de datos con listas desplegables.
 - Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño.
 - Comentarios, hipervínculos y pegado especial.
-- Filtros, ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
-- Combinar celdas, inmovilizar paneles; insertar, ocultar, mover y copiar filas, columnas y hojas, color de pestaña, proteger la hoja.
-- Área de impresión y configurar página.
+- Filtros (autofiltro, filtro estándar con una o dos condiciones unidas por Y u O, los N mayores o menores o el N %), ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
+- Cuadro de nombres y Gestionar nombres (Ctrl+F3) para rangos con nombre de ámbito de libro o de hoja.
+- Combinar celdas, inmovilizar paneles; insertar, ocultar, mover y copiar filas, columnas y hojas, color de pestaña. Proteger la hoja o la estructura del libro con contraseña opcional y eligiendo qué se sigue permitiendo; se entienden y conservan las contraseñas de Excel y LibreOffice, nunca guardadas en claro.
+- Área de impresión, configurar página, tamaño real, escala o ajustar a N × M páginas, filas y columnas que se repiten, saltos de página manuales. Insertar imagen anclada a una celda.
 - Menú Datos: tablas dinámicas (crear, cambiar campos, actualizar, plegar), agrupar con botones de esquema y subtotales, importar CSV con vista previa y opciones al guardar CSV, buscar objetivo y estadística descriptiva.
 </details>
 
@@ -176,6 +177,11 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Exportar a PDF:** texto buscable, con opciones de intervalo de páginas, imágenes sin pérdidas o en JPEG a 300 o 150 ppp, marcadores a partir de títulos, hojas o diapositivas, enlaces activos (web y saltos del índice), comentarios como notas del PDF, y título, autor y asunto.
 - **Imprimir (Ctrl+P):** un diálogo propio con la impresora de CUPS y su estado, copias y intercalar, intervalo de páginas (todas, la actual, la selección o "1-3, 5"), doble cara por el borde largo o el corto, orientación, tamaño de papel, 1, 2 o 4 páginas por hoja y vista previa al momento. RustyCalc imprime la selección, la hoja activa o el libro entero, respetando el área de impresión y las filas de títulos repetidas; RustyImpress imprime diapositivas, páginas de notas o documentos con 3 o 6 diapositivas por página. Sin CUPS o sin impresoras, abre el PDF en tu visor.
 - **Recuperación y plantillas:** copias de recuperación de lo no guardado (se ofrecen tras un cierre inesperado) y guardado automático opcional; Archivo > Nuevo desde plantilla, con carta, currículum, informe, fax, factura, presupuesto, presupuesto mensual, horario semanal y presentaciones en blanco incluidos, más las tuyas de la carpeta de plantillas XDG; Archivo > Guardar como plantilla.
+- **Buscar y reemplazar** distinguiendo mayúsculas, palabras completas y con expresiones regulares (Alt+C, Alt+W, Alt+R), y **Buscar todo** con la lista de coincidencias y dónde están.
+- **Archivo > Propiedades:** título, asunto, autor, palabras clave, comentarios, categoría, fechas y estadísticas, guardados en los metadatos del archivo.
+- **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
+- **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, texto y CSV.
+- **Teclado y accesibilidad:** F10 y Alt+letra abren los menús, las flechas pasan de uno a otro, la opción elegida con el teclado se recuadra, y hay temas de alto contraste (claro y oscuro).
 - **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto.
 - **Temas claro y oscuro**, e **interfaz en español o en inglés:** sigue el idioma del sistema (español si es español, inglés si no). Para elegir, `RUSTYOFFICE_LANG=es` o `en`, o añade `idioma_interfaz=es` o `en` a `~/.config/rustyoffice/ajustes` (el archivo de preferencias). El texto de los documentos nunca se traduce.
 
