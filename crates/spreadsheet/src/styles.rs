@@ -86,6 +86,8 @@ pub struct Style {
     pub unlocked: bool,
     /// With the sheet protected the formula is not shown.
     pub hidden: bool,
+    /// Its named style (`xfId`, position in `cellStyleXfs`).
+    pub named: u16,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Dxf {
@@ -107,6 +109,8 @@ pub struct Styles {
     pub dxf: Vec<Dxf>,
     pub indexed: Vec<Color>,
     pub unknown: usize,
+    /// Named cell styles.
+    pub cell_styles: Vec<crate::cell_styles::NamedStyle>,
     empty: Style,
     font0: Font,
     border0: Border,
@@ -284,6 +288,7 @@ impl Styles {
                 indent: a.and_then(|a| a.num("indent")).unwrap_or(0).min(250),
                 unlocked: x.child("protection").is_some_and(|p| matches!(p.attr("locked"), Some("0" | "false"))),
                 hidden: x.child("protection").is_some_and(|p| matches!(p.attr("hidden"), Some("1" | "true"))),
+                named: x.num("xfId").unwrap_or(0),
                 rotation: match rotation {
                     91..=180 => 90 - rotation,
                     0..=90 | 255 => rotation,
@@ -291,6 +296,7 @@ impl Styles {
                 },
             });
         }
+        e.cell_styles = crate::cell_styles::read(n);
         e.dxf = list("dxfs")
             .iter()
             .map(|d| {

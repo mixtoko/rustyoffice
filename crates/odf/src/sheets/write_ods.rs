@@ -12,6 +12,8 @@ use ooxml::Package;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Write};
 
+mod cell_styles;
+
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
 const MAX_WARNINGS: usize = 40;
@@ -52,12 +54,16 @@ struct Xf {
     border: usize,
     align: Option<Node>,
     protect: Option<Node>,
+    /// Its named style (`xfId`).
+    style: u32,
 }
 
 #[derive(Default)]
 struct Xlsx {
     /// Attributes of `office:spreadsheet` when the structure is protected.
     structure: Option<String>,
+    /// Named cell styles.
+    named: cell_styles::NamedStyles,
     theme: Theme,
     palette: Vec<Color>,
     f1904: bool,
@@ -428,8 +434,10 @@ impl Xlsx {
                 border: x.num("borderId").unwrap_or(0),
                 align: x.child("alignment").cloned(),
                 protect: x.child("protection").cloned(),
+                style: x.num("xfId").unwrap_or(0),
             });
         }
+        self.read_cell_styles(n);
         self.dxfs = n.child("dxfs").iter().flat_map(|x| x.all_items("dxf")).cloned().collect();
     }
 
@@ -709,7 +717,7 @@ impl Xlsx {
             }
             let x = self.xfs[i].clone();
             let data = self.data_style(x.format);
-            o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"Default\""));
+            o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"{}\"", self.parent_style(&x)));
             if let Some(d) = data {
                 o.push_str(&format!(" style:data-style-name=\"{d}\""));
             }
@@ -1052,6 +1060,8 @@ impl Xlsx {
         let (mut frozen, mut origin) = ((0u32, 0u32), (0u32, 0u32));
         let mut zoom = 100;
         let mut grid = true;
+        // Split window, in pixels (the pane keeps twips).
+        let mut division = (0u32, 0u32);
         if let Some(v) = v {
             if let Some(c) = v.child("selection").and_then(|s| s.attr("activeCell")).and_then(pos) {
                 cursor = c;
@@ -1068,14 +1078,18 @@ impl Xlsx {
                     origin = o;
                 }
             }
+            if let Some(p) = v.child("pane").filter(|p| p.attr("state").is_none_or(|s| s == "split")) {
+                let k = |a: &str| (p.num::<f64>(a).unwrap_or(0.) / 15.).clamp(0., 20_000.).round() as u32;
+                division = (k("ySplit"), k("xSplit"));
+            }
         }
         item(&mut o, "CursorPositionX", "int", &cursor.1.to_string());
         item(&mut o, "CursorPositionY", "int", &cursor.0.to_string());
-        let (hm, vm) = (if frozen.1 > 0 { 2 } else { 0 }, if frozen.0 > 0 { 2 } else { 0 });
+        let (hm, vm) = (if frozen.1 > 0 { 2 } else if division.1 > 0 { 1 } else { 0 }, if frozen.0 > 0 { 2 } else if division.0 > 0 { 1 } else { 0 });
         item(&mut o, "HorizontalSplitMode", "short", &hm.to_string());
         item(&mut o, "VerticalSplitMode", "short", &vm.to_string());
-        item(&mut o, "HorizontalSplitPosition", "int", &frozen.1.to_string());
-        item(&mut o, "VerticalSplitPosition", "int", &frozen.0.to_string());
+        item(&mut o, "HorizontalSplitPosition", "int", &if hm == 1 { division.1 } else { frozen.1 }.to_string());
+        item(&mut o, "VerticalSplitPosition", "int", &if vm == 1 { division.0 } else { frozen.0 }.to_string());
         let active = match (frozen.0 > 0, frozen.1 > 0) {
             (true, true) => 3,
             (true, false) => 2,
@@ -2031,6 +2045,7 @@ impl Xlsx {
             }
             common.push_str("</style:style>");
         }
+        common.push_str(&self.named_styles_xml());
         let styles = format!(
             "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles><style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
             data0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),

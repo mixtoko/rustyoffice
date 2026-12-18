@@ -204,6 +204,8 @@ impl App {
         let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo), Separator];
         if let Some(n) = &e.paragraph {
             v.push(L(n.clone(), 120., Action::StylesMenu));
+        } else if let Some(n) = self.cell_style_label().filter(|_| aw >= 1120.) {
+            v.push(L(n, 122., Action::StylesMenu));
         }
         v.push(L(e.font.clone(), 120., Action::FontsMenu));
         v.extend([
@@ -289,6 +291,9 @@ impl App {
                 }
             }
         }
+        if let Some(a) = self.help.as_mut().filter(|a| a.0 == "Estilo del párrafo" && e.paragraph.is_none()) {
+            a.0 = "Estilo de la celda";
+        }
     }
     /// What the button under the mouse does.
     pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
@@ -345,6 +350,7 @@ impl App {
             Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
             Action::StylesMenu => match self.view() {
                 Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u8))).collect(),
+                Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
             Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Action::LineRule(i as u8))).collect(),

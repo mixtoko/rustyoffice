@@ -5,6 +5,11 @@ pub mod protection;
 pub mod names;
 pub mod pages;
 pub mod catalog;
+pub mod wizard;
+pub mod autoinput;
+pub mod split;
+pub mod fill;
+pub mod sort_options;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
@@ -40,6 +45,7 @@ pub mod filter;
 pub mod blank;
 pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
+pub use stylize::cell_styles;
 pub mod dump;
 
 use styles::{HAlign, Styles, Font};
@@ -303,6 +309,8 @@ pub struct Sheet {
     pub tables: Vec<Table>,
     /// Frozen rows and columns.
     pub frozen: (u32, u32),
+    /// Split window: height of the top panes and width of the left ones, in sheet pixels.
+    pub division: (f32, f32),
     pub origin: (u32, u32),
     pub gridlines: bool,
     pub zoom: f32,
@@ -355,6 +363,7 @@ impl Default for Sheet {
             objects: vec![],
             tables: vec![],
             frozen: (0, 0),
+            division: (0., 0.),
             origin: (0, 0),
             gridlines: true,
             zoom: 1.,

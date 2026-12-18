@@ -283,6 +283,7 @@ impl App {
             ];
         }
         v.extend(self.mail_merge_options(&mark));
+        v.extend(self.calc_tools_entries(&mark));
         v.extend(self.tools_menu(&mark));
         if !v.is_empty() {
             v.push(rule());

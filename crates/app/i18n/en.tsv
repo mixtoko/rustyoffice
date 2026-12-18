@@ -2017,3 +2017,60 @@ La imagen es demasiado grande	The image is too large
 Ese archivo no es una imagen PNG, JPEG, GIF o BMP	That file is not a PNG, JPEG, GIF or BMP image
 No se pudo poner la marca de agua	Could not set the watermark
      Marca de agua con imagen…	     Picture Watermark…
+# RustyCalc: Function Wizard
+Asistente de funciones (Ctrl+F2)	Function Wizard (Ctrl+F2)
+Asistente de funciones	Function Wizard
+Base de datos	Database
+Búsqueda y referencia	Lookup and reference
+El texto de la celda ha cambiado	The text of the cell has changed
+Elige una función	Choose a function
+Escribe los argumentos y pulsa Intro	Type the arguments and press Enter
+Estadística	Statistical
+Fecha y hora	Date and time
+Financieras	Financial
+Ingeniería	Engineering
+Lógicas	Logical
+Matemáticas y trigonometría	Mathematical and trigonometric
+Ninguna función coincide	No function matches
+Resultado: no se puede calcular todavía	Result: cannot be computed yet
+Resultado: {}	Result: {}
+Usadas recientemente	Recently used
+Entrada automática	AutoInput
+Dividir ventana	Split window
+Quitar la división	Remove split
+# RustyCalc: split window and cell styles
+Estilo de la celda	Cell style
+Actualizar el estilo con la selección	Update style from selection
+Borrar el estilo «{}»	Delete style “{}”
+Bueno	Good
+Crear	Create
+Cálculo	Calculation
+Encabezado 1	Heading 1
+Encabezado 2	Heading 2
+Entrada de datos	Input
+Escribe un nombre para el estilo	Type a name for the style
+Malo	Bad
+Neutral	Neutral
+Nombre del estilo	Style name
+Nota	Note
+Nuevo estilo a partir de la selección…	New style from selection…
+Nuevo estilo de celda	New cell style
+Predeterminado	Default
+Salida de datos	Output
+Texto de advertencia	Warning text
+Toma el formato de la celda activa y se aplica a la selección	Takes the format of the active cell and is applied to the selection
+Énfasis 1	Accent 1
+Énfasis 2	Accent 2
+Énfasis 3	Accent 3
+La celda no tiene un estilo con nombre	The cell has no named style
+El estilo predeterminado no se puede borrar	The default style cannot be deleted
+El libro ya tiene demasiados estilos	The workbook already has too many styles
+La primera columna tiene los rótulos	The first column has the labels
+De arriba abajo (filas)	Top to bottom (rows)
+De izquierda a derecha (columnas)	Left to right (columns)
+Dirección                   	Direction                   
+Distinguir mayúsculas y minúsculas	Case sensitive
+Fila {}	Row {}
+Orden natural (2 antes que 10)	Natural order (2 before 10)
+Orden personalizado 	Custom sort order 
+(ninguno)	(none)

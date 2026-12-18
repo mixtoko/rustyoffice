@@ -36,6 +36,7 @@ mod word;
 mod mail_merge;
 /// Find options and results, and the other tools every app shares.
 mod tools;
+mod calc_tools;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
 use crate::text_field::TextField;
@@ -377,6 +378,8 @@ enum Drag {
     /// Moving or resizing an object of a document.
     WriterLayout,
     Impress,
+    /// A bar of a split window.
+    Split { rows: bool },
 }
 
 pub struct App {
@@ -445,6 +448,7 @@ pub struct App {
     writer_layout: writer_layout::WriterLayout,
     herr: tools::Tools,
     password: password::State,
+    calc: calc_tools::CalcState,
 }
 
 const TAB_HEIGHT: f32 = 34.;
@@ -599,6 +603,7 @@ impl App {
             merge: None,
             dialog: None,
             data: Default::default(),
+            calc: Default::default(),
             prompt: None,
             following: After::Nothing,
             help: None,
@@ -1168,8 +1173,9 @@ impl App {
         let s = v.workbook.editable(&h, f, c);
         self.paint_box(o, &name, y, t);
         o.push(Command::Rect { x: 126., y: y + 4., w: 1. / self.e, h: FORMULA_HEIGHT - 8., color: t.line });
-        let c = [136., y + 1., (aw - 146.).max(10.), FORMULA_HEIGHT - 3.];
-        self.areas.push(([130., y, aw - 130., FORMULA_HEIGHT], Action::TextField(FieldId::Formula)));
+        let fx = self.paint_fx_button(o, y, t);
+        let c = [fx, y + 1., (aw - fx - 10.).max(10.), FORMULA_HEIGHT - 3.];
+        self.areas.push(([fx - 6., y, aw - fx + 6., FORMULA_HEIGHT], Action::TextField(FieldId::Formula)));
         match self.tabs[self.current].cell.as_ref().map(|c| c.field.clone()) {
             Some(k) => {
                 let face = self.fonts.find("Carlito", false, false);
@@ -1857,6 +1863,12 @@ impl App {
                 return (true, if size { Cursor::Crosshair } else { Cursor::Hand });
             }
             Drag::Border { rows, .. } => return (true, if rows { Cursor::RowResize } else { Cursor::ColResize }),
+            Drag::Split { rows } => {
+                if let Some(v) = self.sheet_view() {
+                    v.split_drag(rows, x, y);
+                }
+                return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
+            }
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -1867,7 +1879,9 @@ impl App {
         } else {
             match self.view() {
                 Some(View::Sheet(v)) => {
-                    if let Some((rows, _)) = v.border_at(x, y) {
+                    if let Some(rows) = v.split_at(x, y) {
+                        if rows { Cursor::RowResize } else { Cursor::ColResize }
+                    } else if let Some((rows, _)) = v.border_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((_, size)) = v.object_at(x, y) {
                         if size { Cursor::Crosshair } else { Cursor::Arrow }
@@ -1925,6 +1939,7 @@ impl App {
         }
     }
     pub fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
+        self.calc.press_ctrl = m.ctrl;
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
@@ -2044,6 +2059,7 @@ impl App {
         match a {
             Drag::Impress => return self.slides_release(x, y),
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
+            Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Object { i, size } => {
                 let d = (x - self.pressed.0, y - self.pressed.1);
@@ -2060,7 +2076,7 @@ impl App {
                     v.fill = None;
                 }
                 if let Some(r) = r {
-                    self.fill_in(de, r);
+                    if self.calc.press_ctrl { self.fill_copy(de, r) } else { self.fill_in(de, r) }
                 }
             }
             _ => {}
@@ -2173,7 +2189,7 @@ impl App {
             return;
         }
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.shift(dx, dy),
+            Some(View::Sheet(v)) => v.scroll_at(self.mouse, dx, dy),
             Some(View::Word(v)) => v.shift(dx, dy),
             Some(View::Slides(_)) => self.slides_wheel(dx, dy),
             _ => {}
@@ -2276,6 +2292,9 @@ impl App {
         }
         if let Some(r) = self.box_key(k, m, text) {
             return r;
+        }
+        if self.calc_keys(k, m) {
+            return None;
         }
         if let Some((_, c)) = &mut self.sheet_name {
             match k {

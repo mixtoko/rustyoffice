@@ -100,11 +100,12 @@ impl App {
         let (text, cur, bar) = (c.field.text.clone(), c.field.cur, c.help.bar);
         let Some(z) = self.sheet_view().map(|v| v.body()) else { return };
         let anchor = if bar || cell.is_none() {
-            // Below the bar, near the cursor; the bar leaves 136 px on the left.
+            // Below the bar, near the cursor; the bar leaves FORMULA_X px on the left.
+            let fx = super::calc_tools::FORMULA_X;
             let before = &text[..cur - word(&text[..cur]).len()];
-            let width = (z[2] - 146.).max(10.);
+            let width = (z[2] - fx - 10.).max(10.);
             let dx = (self.width(&text[..cur], SIZE, false) - width + 4.).max(0.);
-            let x = (136. + self.width(before, SIZE, false) - dx).clamp(136., (z[0] + z[2] - 120.).max(136.));
+            let x = (fx + self.width(before, SIZE, false) - dx).clamp(fx, (z[0] + z[2] - 120.).max(fx));
             [x - 8., z[1] - FORMULA_HEIGHT - 1., 0., FORMULA_HEIGHT]
         } else {
             cell.unwrap_or_default()

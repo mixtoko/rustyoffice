@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 mod decorations;
 pub mod spelling;
+mod split;
 
 #[derive(Clone, Debug)]
 struct State {
@@ -21,6 +22,9 @@ struct State {
     anchor: (u32, u32),
     cur: (u32, u32),
     zoom: f32,
+    /// Scroll of the left and top panes of a split window, in sheet pixels.
+    sx: f64,
+    sy: f64,
 }
 pub struct SheetView {
     pub workbook: Workbook,
@@ -60,6 +64,8 @@ pub struct SheetView {
     pub build_graph: bool,
     /// Spelling of the visible text cells.
     pub spell: spelling::SheetMisspellings,
+    /// Split position while its line is being dragged, before it is applied.
+    pub division_tmp: Option<(f32, f32)>,
 }
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
@@ -109,16 +115,21 @@ struct Geo {
     z: f32,
     /// Outline margin beside the row headers and above the column headers.
     margin: (f32, f32),
+    /// Sheet position where the left and top panes start: 0 when frozen, their own
+    /// scroll in a split window.
+    begin: (f64, f64),
+    /// Rows and columns the top and left panes can show: the frozen ones, or all.
+    cap: (u32, u32),
 }
 
 impl SheetView {
     pub fn fresh(workbook: Workbook) -> Self {
-        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) }).collect();
+        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
         let mut idx = workbook.active.min(workbook.sheets.len().saturating_sub(1));
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default() };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -176,7 +187,7 @@ impl SheetView {
         self.charts.clear();
         let now = self.names();
         if now.len() != before.len() {
-            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) };
+            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
             self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| new(h))).collect();
             let i = before.get(self.idx).and_then(|n| now.iter().position(|x| x == n)).unwrap_or(self.idx);
             self.idx = i.min(now.len().saturating_sub(1));
@@ -344,7 +355,9 @@ impl SheetView {
         if fixed.1 > (self.area[3] - header.1) * 0.8 {
             (frozen.0, fixed.1) = (0, 0.);
         }
-        Geo { header, frozen, fixed, z, margin }
+        let mut g = Geo { header, frozen, fixed, z, margin, begin: (0., 0.), cap: frozen };
+        self.split_geo(h, &mut g);
+        g
     }
 
     /// Position, visible part and total, in sheet pixels.
@@ -413,14 +426,14 @@ impl SheetView {
         let (ox, oy) = (ax + g.header.0, ay + g.header.1);
         let (pf, pc) = (h.height.pos(g.frozen.0), h.width.pos(g.frozen.1));
         let rest = (aw - g.header.0 - g.fixed.0, ah - g.header.1 - g.fixed.1);
-        let ff = visible(&h.height, 0., g.fixed.1 as f64 / z, g.frozen.0);
-        let fc = visible(&h.width, 0., g.fixed.0 as f64 / z, g.frozen.1);
+        let ff = visible(&h.height, g.begin.1, g.fixed.1 as f64 / z, g.cap.0);
+        let fc = visible(&h.width, g.begin.0, g.fixed.0 as f64 / z, g.cap.1);
         let mf = visible(&h.height, pf + s.y, rest.1 as f64 / z, MAX_ROWS);
         let mc = visible(&h.width, pc + s.x, rest.0 as f64 / z, MAX_COLS);
         // On-screen origin of the sheet's position 0, for each area.
         let red = |v: f64| ((v * e as f64).round() / e as f64) as f32;
-        let y_of = |fixed_layout: bool, p: f64| red(oy as f64 + if fixed_layout { p * z } else { g.fixed.1 as f64 + (p - pf - s.y) * z });
-        let x_of = |fixed_layout: bool, p: f64| red(ox as f64 + if fixed_layout { p * z } else { g.fixed.0 as f64 + (p - pc - s.x) * z });
+        let y_of = |fixed_layout: bool, p: f64| red(oy as f64 + if fixed_layout { (p - g.begin.1) * z } else { g.fixed.1 as f64 + (p - pf - s.y) * z });
+        let x_of = |fixed_layout: bool, p: f64| red(ox as f64 + if fixed_layout { (p - g.begin.0) * z } else { g.fixed.0 as f64 + (p - pc - s.x) * z });
         for (vf, vc, kf, kc) in [(&mf, &mc, false, false), (&ff, &mc, true, false), (&mf, &fc, false, true), (&ff, &fc, true, true)] {
             if vf.is_empty() || vc.is_empty() {
                 continue;
@@ -435,7 +448,8 @@ impl SheetView {
             self.area(&h, vf, vc, &|p| x_of(kc, p), &|p| y_of(kf, p), g.z, f, &mut o, t);
             o.push(Command::EndClip);
         }
-        // Separator of the frozen area.
+        // Separator of the frozen area, or the bars of a split window.
+        self.paint_split_bars(&g, &mut o);
         if g.fixed.0 > 0. {
             let x = ox + g.fixed.0;
             o.push(Command::Rect { x: x - 1. / e, y: ay, w: 1. / e, h: ah, color: 0x9AA0A6 });
@@ -1034,17 +1048,17 @@ impl SheetView {
         let g = self.geo(&h);
         let s = &self.est[self.idx];
         let z = g.z as f64;
-        let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, max: u32| {
+        let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, max: u32, begin: f64| {
             if p < header {
                 return None;
             }
             let q = p - header;
-            let v = if q < fixed { q as f64 / z } else { e.pos(frozen) + d + (q - fixed) as f64 / z };
+            let v = if q < fixed { begin + q as f64 / z } else { e.pos(frozen) + d + (q - fixed) as f64 / z };
             Some(e.index(v, max))
         };
         Some((
-            axis(y - self.area[1], g.header.1, g.fixed.1, g.frozen.0, &h.height, s.y, MAX_ROWS),
-            axis(x - self.area[0], g.header.0, g.fixed.0, g.frozen.1, &h.width, s.x, MAX_COLS),
+            axis(y - self.area[1], g.header.1, g.fixed.1, g.frozen.0, &h.height, s.y, MAX_ROWS, g.begin.1),
+            axis(x - self.area[0], g.header.0, g.fixed.0, g.frozen.1, &h.width, s.x, MAX_COLS, g.begin.0),
         ))
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool) {

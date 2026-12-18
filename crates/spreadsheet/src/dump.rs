@@ -368,6 +368,7 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
             }
             if k.frozen {
                 set_global(a, pre, h.frozen);
+                crate::split::write_pane(a, pre, h);
             }
             if let Some(d) = &k.drawing {
                 let e = a.from_text(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));

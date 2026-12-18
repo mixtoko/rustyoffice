@@ -8,6 +8,8 @@ mod cell;
 mod conditional;
 mod data;
 mod format;
+mod function_wizard;
+mod cell_styles;
 mod chart;
 mod filter_values;
 mod image;
@@ -43,6 +45,8 @@ pub(super) enum Act {
     DoSheet(data::SheetOp),
     /// The Name Box.
     Name(names::Cmd),
+    /// RustyCalc tools of `calc_tools`.
+    Calc(super::calc_tools::CalcAct),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Open {
@@ -69,6 +73,8 @@ pub(super) enum Open {
     Standard(u16),
     /// Scale, fit to pages and print titles of the sheet.
     SheetPrint,
+    FunctionWizard,
+    NewCellStyle,
 }
 
 /// What a dialog draws, row by row.
@@ -284,6 +290,7 @@ impl App {
             Act::Do(h) => return self.cell_op(h),
             Act::DoSheet(h) => return self.sheet_op(h),
             Act::Name(h) => return self.name_op(h),
+            Act::Calc(a) => return self.calc_act(a),
             _ => {}
         }
         if let Act::Open(x) = a {
@@ -300,13 +307,15 @@ impl App {
                 Open::Names => self.open_names(),
                 Open::Standard(c) => self.open_standard_filter(c),
                 Open::SheetPrint => self.open_sheet_print(),
+                Open::FunctionWizard => self.open_function_wizard(),
+                Open::NewCellStyle => self.open_new_cell_style(),
                 x => self.open_data(x),
             }
             return;
         }
         let Some(mut d) = self.dialog.take() else { return };
         match a {
-            Act::Nothing | Act::Open(_) | Act::DataMenu | Act::List | Act::Value(_) | Act::Do(_) | Act::DoSheet(_) | Act::Name(_) => {}
+            Act::Nothing | Act::Open(_) | Act::DataMenu | Act::List | Act::Value(_) | Act::Do(_) | Act::DoSheet(_) | Act::Name(_) | Act::Calc(_) => {}
             Act::Accept => {
                 self.dialog = Some(d);
                 return self.accept_dialog();

@@ -281,6 +281,7 @@ impl App {
                 c.field.key(k, m, text);
                 if !m.ctrl && !m.alt {
                     self.autocorrect_cell(text.unwrap_or(""));
+                    self.autoinput_after_key(k, text);
                 }
                 self.mark();
             }
@@ -308,6 +309,9 @@ impl App {
     /// Header borders and fill handle. Returns the drag that starts.
     pub(super) fn grab(&mut self, x: f32, y: f32, times: u32) -> Option<Drag> {
         let v = self.sheet_view()?;
+        if let Some(rows) = v.split_at(x, y) {
+            return Some(Drag::Split { rows });
+        }
         if let Some((rows, i)) = v.border_at(x, y) {
             if times == 2 {
                 self.autofit(rows, i);
@@ -686,7 +690,9 @@ impl App {
                 if t.is_empty() {
                     return false;
                 }
-                self.start_cell(Some(&t));
+                if self.start_cell(Some(&t)) {
+                    self.autoinput_after_key(k, Some(&t));
+                }
             }
             _ => return false,
         }
@@ -833,6 +839,7 @@ impl App {
             op("Alinear arriba", "", Action::VAlign(0)),
             op("Centrar en vertical", "", Action::VAlign(1)),
             op(if frozen { "Movilizar filas y columnas" } else { "Inmovilizar hasta aquí" }, "", Action::Freeze),
+            self.split_menu_entry(),
         ]);
         self.open_menu(x, y, v);
     }

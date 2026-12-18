@@ -168,7 +168,7 @@ impl App {
             "nombres" => Open::Names,
             "filtro-estandar" => Open::Standard(u16::MAX),
             "impresion-hoja" => Open::SheetPrint,
-            _ => return None,
+            _ => return self.calc_order(s),
         };
         self.dialog_action(Act::Open(a));
         None
