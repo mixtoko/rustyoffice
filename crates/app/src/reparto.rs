@@ -59,7 +59,7 @@ fn lanzar(c: Componente, archivos: &[PathBuf]) -> Result<(), String> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|e| format!("no se puede abrir {}: {e}", c.nombre()))?;
+        .map_err(|e| trf!("no se puede abrir {}: {}", c.nombre(), e))?;
     // Recoge su salida para que no quede como zombi si esta ventana sigue abierta.
     std::thread::spawn(move || h.wait());
     Ok(())

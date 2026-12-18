@@ -338,7 +338,7 @@ impl App {
                     op("Total de páginas", "", f(Mas::Campo(1))),
                     op("Fecha", "", f(Mas::Campo(2))),
                     raya(),
-                    op(format!("{}Primera página distinta", if primera { "✓ " } else { "     " }), "", f(Mas::PrimeraDistinta)),
+                    op(format!("{}{}", if primera { "✓ " } else { "     " }, crate::idioma::tr("Primera página distinta")), "", f(Mas::PrimeraDistinta)),
                 ]
             }
             Mas::MenuColumnas => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Mas::Columnas(n)))).collect(),

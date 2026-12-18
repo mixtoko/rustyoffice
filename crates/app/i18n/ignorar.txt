@@ -49,15 +49,9 @@ DisableMacrosExecution
 MacroSecurityLevel
 Aba
 Arr
-AvPag
 Der
-Fin
-Inicio
-Intro
 Izq
-RePag
 Read
-Supr
 dña
 es-ES
 núm

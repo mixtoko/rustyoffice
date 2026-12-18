@@ -257,7 +257,7 @@ pub(super) fn componer(t: Trabajo, archivo: &str, c: &AtomicBool) -> Result<Hech
         Destino::Archivo(r) => r.clone(),
         _ => libreoffice::carpeta_nueva().map_err(|e| e.to_string())?.join(format!("{}.pdf", base.replace('/', "-"))),
     };
-    ooxml::guardar_atomico(&ruta, &b).map_err(|e| format!("no se ha guardado: {e}"))?;
+    ooxml::guardar_atomico(&ruta, &b).map_err(|e| trf!("no se ha guardado: {}", e))?;
     let enviado = match &t.destino {
         Destino::Impresora(e, prog) => {
             let r = prog.enviar(e, &ruta);

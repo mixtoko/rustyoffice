@@ -886,7 +886,7 @@ impl App {
         match r {
             Ok(r) => {
                 // Lo que va al portapapeles del sistema sirve también para reconocerlo al pegar.
-                let s = if r.texto.is_empty() { format!("[{} formas]", cajas.len()) } else { r.texto.clone() };
+                let s = if r.texto.is_empty() { trf!("[{} formas]", cajas.len()) } else { r.texto.clone() };
                 v.recorte = Some(r);
                 if cortar {
                     self.op_proyector(Op::BorrarFormas);
