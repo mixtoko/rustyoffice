@@ -14,6 +14,24 @@ use std::time::{Duration, Instant};
 
 /// Idioma si ni el texto ni el documento dicen nada.
 pub const IDIOMA_DEFECTO: &str = "es-ES";
+
+/// Language for texts that do not say theirs: the one in Preferences, else the system's (so an
+/// English system checks English). Read once and kept, so hot paths never copy the settings;
+/// Preferences calls `refrescar_idioma_defecto` when it changes.
+pub fn idioma_defecto() -> Arc<str> {
+    let g = DEFECTO.read().unwrap_or_else(|e| e.into_inner());
+    if let Some(s) = &*g {
+        return s.clone();
+    }
+    drop(g);
+    refrescar_idioma_defecto()
+}
+pub fn refrescar_idioma_defecto() -> Arc<str> {
+    let s: Arc<str> = crate::ajustes::idioma().into();
+    *DEFECTO.write().unwrap_or_else(|e| e.into_inner()) = Some(s.clone());
+    s
+}
+static DEFECTO: std::sync::RwLock<Option<Arc<str>>> = std::sync::RwLock::new(None);
 const ROJO: u32 = 0xE0201C;
 
 /// Palabra que no está en el diccionario: texto y byte donde empieza y acaba en su página.
@@ -317,7 +335,7 @@ pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: 
                     if n == idioma::SIN_REVISION {
                         continue;
                     }
-                    let codigo = nombres.entry(n).or_insert_with(|| elegido.map(Arc::from).or(idioma::nombre(n)).unwrap_or_else(|| crate::ajustes::idioma().into()));
+                    let codigo = nombres.entry(n).or_insert_with(|| elegido.map(Arc::from).or(idioma::nombre(n)).unwrap_or_else(idioma_defecto));
                     match r.mirar(codigo, &tira[a..b]) {
                         Veredicto::Mal => w.push((a, b, codigo.clone())),
                         Veredicto::Espera => entera = false,
@@ -522,7 +540,7 @@ impl VistaWord {
         }
         let inicio = trozos.first().is_some_and(|x| g.textos[x.1].sale.ini == 0);
         let n = t.sale.idioma;
-        let idioma = self.erratas.idioma.clone().or_else(|| (n != idioma::SIN_REVISION).then(|| idioma::nombre(n)).flatten().map(|x| x.to_string())).unwrap_or_else(|| IDIOMA_DEFECTO.into());
+        let idioma = self.erratas.idioma.clone().or_else(|| (n != idioma::SIN_REVISION).then(|| idioma::nombre(n)).flatten().map(|x| x.to_string())).unwrap_or_else(|| idioma_defecto().to_string());
         Some(Antes { texto: s, inicio, idioma, pag: b.pag, trozos })
     }
     /// Applies an AutoCorrect change as its own undo step; the cursor stays after what
