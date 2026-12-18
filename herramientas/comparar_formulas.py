@@ -1,5 +1,5 @@
 """Calcula muchas fórmulas con RustyOffice y con LibreOffice y enseña las diferencias.
-Uso: python3 -I comparar_formulas.py VOLCAR CARPETA"""
+Uso: python3 -I comparar_formulas.py VOLCAR CARPETA [-v]"""
 import csv, subprocess, sys, zipfile, pathlib, re, html
 volcar, d = sys.argv[1], pathlib.Path(sys.argv[2])
 NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
@@ -29,7 +29,30 @@ NOT(TRUE)|_xlfn.XOR(TRUE,TRUE,TRUE)|ISBLANK(D5)|ISNUMBER(A1)|ISTEXT(B1)|ISERROR(
 PMT(0.05/12,360,200000)|FV(0.04,10,-100,-1000)|PV(0.05,10,-100)|NPER(0.01,-100,5000)|RATE(48,-200,8000)|IPMT(0.01,3,12,1000)|PPMT(0.01,3,12,1000)|NPV(0.1,A1:A4)|IRR(G1:G5)|EFFECT(0.05,12)
 NOMINAL(0.05,12)|CORREL(H1:H5,I1:I5)|SLOPE(I1:I5,H1:H5)|INTERCEPT(I1:I5,H1:H5)|FORECAST(60,I1:I5,H1:H5)|SUM({1,2;3,4})|"a"<"B"|TRUE>5|A1=3|B1="PERA"
 SUM(Otra!A1:A3)|Otra!A1*2|doble*2|SUM(zona)|SUM(1:1)|SUM(A1,"2",TRUE)|COUNT(1,"2",TRUE,"a")|MAX("a",1)|A1+D5|A1&D5
-A1%|10%+1|5=5=TRUE|ROW()|COLUMN()|ROW(B3)|AVERAGE(D5)|MATCH("zz",B1:B8,0)|SUM(A1:A3,C1)|DATE(1900,1,1)'''
+A1%|10%+1|5=5=TRUE|ROW()|COLUMN()|ROW(B3)|AVERAGE(D5)|MATCH("zz",B1:B8,0)|SUM(A1:A3,C1)|DATE(1900,1,1)
+SQRTPI(2)|SINH(1)|COSH(1)|TANH(0.5)|ASINH(2)|ACOSH(2)|ATANH(0.5)|_xlfn.COT(1)|_xlfn.CSC(1)|_xlfn.SEC(1)
+_xlfn.ACOT(2)|_xlfn.COTH(2)|FACTDOUBLE(7)|_xlfn.COMBINA(4,3)|PERMUT(6,2)|_xlfn.PERMUTATIONA(3,2)|_xlfn.CEILING.PRECISE(-4.3,2)|_xlfn.FLOOR.PRECISE(-4.3,2)|ROMAN(1999)|ROMAN(1999,4)
+ROMAN(499,1)|_xlfn.ARABIC("MCMXCIX")|_xlfn.BASE(255,16,4)|_xlfn.DECIMAL("FF",16)|MULTINOMIAL(2,3,4)|SUMX2MY2(H1:H5,I1:I5)|SUMX2PY2(H1:H5,I1:I5)|SUMXMY2(H1:H5,I1:I5)|ACOSH(0.5)|ATANH(1)
+_xlfn.AGGREGATE(9,6,A1:A8)|_xlfn.AGGREGATE(14,6,A1:A8,2)|_xlfn.AGGREGATE(1,4,A1:A8)|_xlfn.AGGREGATE(12,6,A1:A8)|_xlfn.AGGREGATE(16,6,A1:A8,0.4)|_xlfn.AGGREGATE(3,6,B1:B8)|ROUNDUP(-1.5,0)|TRUNC(1234.567,-2)|_xlfn.CEILING.MATH(4.2,2,1)|_xlfn.FLOOR.MATH(-4.2,2,1)
+AVERAGEA(A1:D3)|MAXA(D1:D8)|MINA(D1:D8)|STDEVA(D1:D8)|STDEVPA(D1:D8)|VARA(D1:D8)|VARPA(D1:D8)|AVEDEV(A1:A8)|DEVSQ(A1:A8)|GEOMEAN(H1:H5)
+HARMEAN(H1:H5)|GEOMEAN(A1:A8)|TRIMMEAN(A1:A8,0.3)|KURT(A1:A8)|SKEW(A1:A8)|_xlfn.PERCENTILE.EXC(A1:A8,0.3)|_xlfn.QUARTILE.EXC(A1:A8,1)|_xlfn.PERCENTILE.EXC(A1:A8,0.05)|PERCENTRANK(A1:A8,7.5)|_xlfn.PERCENTRANK.INC(A1:A8,5)
+_xlfn.PERCENTRANK.EXC(A1:A8,5)|PERCENTRANK(A1:A8,200)|_xlfn.RANK.AVG(7.5,A1:A8)|_xlfn.RANK.AVG(7.5,A1:A8,1)|PEARSON(H1:H5,I1:I5)|RSQ(I1:I5,H1:H5)|STEYX(I1:I5,H1:H5)|COVAR(H1:H5,I1:I5)|_xlfn.COVARIANCE.S(H1:H5,I1:I5)|_xlfn.COVARIANCE.P(H1:H5,I1:I5)
+_xlfn.FORECAST.LINEAR(60,I1:I5,H1:H5)|STANDARDIZE(5,3,2)|_xlfn.NORM.DIST(1.5,1,2,TRUE)|_xlfn.NORM.DIST(1.5,1,2,FALSE)|_xlfn.NORM.S.DIST(-1.2,TRUE)|_xlfn.NORM.INV(0.3,10,2)|_xlfn.NORM.S.INV(0.975)|NORMSDIST(2)|NORMSINV(0.01)|NORMDIST(3,1,0,TRUE)
+_xlfn.BINOM.DIST(3,10,0.3,FALSE)|_xlfn.BINOM.DIST(3,10,0.3,TRUE)|_xlfn.POISSON.DIST(4,2.5,TRUE)|POISSON(4,2.5,FALSE)|_xlfn.EXPON.DIST(1,2,TRUE)|EXPONDIST(1,2,FALSE)|_xlfn.CONFIDENCE.NORM(0.05,2.5,50)|NORMSINV(1)|_xlfn.MODE.SNGL(A1:A8)|_xlfn.STDEV.S(A1:A8)
+_xlfn.VAR.P(A1:A8)|_xlfn.PERCENTILE.INC(A1:A8,0.9)|_xlfn.QUARTILE.INC(A1:A8,1)|_xlfn.RANK.EQ(12,A1:A8)|SUM(FREQUENCY(A1:A8,{0,5,10}))|INDEX(FREQUENCY(A1:A8,{0,5,10}),2)|INDEX(_xlfn.MODE.MULT(1,2,2,3,3),2)|INDEX(TREND(I1:I5,H1:H5,{60,70}),2)|ROWS(FREQUENCY(A1:A8,{0,5,10}))|SUM(TREND(I1:I5))
+SUM(_xlfn._xlws.FILTER(A1:A8,A1:A8>5))|ROWS(_xlfn._xlws.FILTER(A1:A8,B1:B8="pera"))|INDEX(_xlfn._xlws.SORT(A1:A8),1)|INDEX(_xlfn._xlws.SORT(A1:A8,1,-1),2)|INDEX(_xlfn._xlws.SORT(B1:B8),3)|ROWS(_xlfn.UNIQUE(B1:B8))|INDEX(_xlfn.UNIQUE(A1:A8),3)|SUM(_xlfn.SEQUENCE(4,3,2,0.5))|COLUMNS(_xlfn.SEQUENCE(4,3))|INDEX(_xlfn.SORTBY(B1:B8,A1:A8,-1),1)
+SUM(_xlfn.VSTACK(A1:A3,H1:H2))|ROWS(_xlfn.HSTACK(A1:A3,H1:H5))|SUM(_xlfn.TAKE(A1:A8,3))|SUM(_xlfn.DROP(A1:A8,-2))|SUM(_xlfn.TOCOL(A1:B3,3))|COUNTA(_xlfn.TOROW(D1:D8,1))|SUM(_xlfn.CHOOSECOLS(G1:I5,1,-1))|SUM(_xlfn.CHOOSEROWS(G1:I5,2))|SUM(TRANSPOSE(H1:H5))|_xlfn._xlws.FILTER(A1:A8,A1:A8>1000)
+_xlfn.NUMBERVALUE("1.234,5")|_xlfn.NUMBERVALUE("1,234.5",".",",")|_xlfn.NUMBERVALUE("12%")|_xlfn.UNICHAR(8364)|_xlfn.UNICODE("ñ")|DOLLAR(1234.567)|DOLLAR(-1234.567,1)|_xlfn.TEXTBEFORE("a-b-c","-")|_xlfn.TEXTBEFORE("a-b-c","-",-1)|_xlfn.TEXTAFTER("a-b-c","-",2)
+_xlfn.TEXTAFTER("a-b-c","x")|_xlfn.TEXTAFTER("a-b-c","x",,,,"no")|_xlfn.TEXTBEFORE("aXb","x",,1)|INDEX(_xlfn.TEXTSPLIT("a,b;c,d",",",";"),2,1)|COLUMNS(_xlfn.TEXTSPLIT("a,b,,c",",",,TRUE))|_xlfn.VALUETOTEXT("hola",1)|TEXT(1234.5,"#.##0,00")|TEXT(C1,"dd/mm/aaaa")|TEXT(0.25,"0%")|FIXED(-1234.5,-2)
+NETWORKDAYS.INTL(C1,C2,11)|NETWORKDAYS.INTL(C1,C2,"0000011")|NETWORKDAYS.INTL(C1,C2,7,C1)|WORKDAY.INTL(C1,10,2)|WORKDAY.INTL(C1,-5,"1000001")|DATEDIF(C7,C5,"md")|DATEDIF(C1,C4,"yd")|DATEDIF(C1,C2,"d")|DATEDIF(45322,45351,"md")|DAYS360(C1,C5,TRUE)
+_xlfn.LET(_xlpm.x,5,_xlpm.y,_xlpm.x*2,_xlpm.x+_xlpm.y)|_xlfn.LET(_xlpm.r,A1:A8,SUM(_xlpm.r))|_xlfn.LET(_xlpm.s,_xlfn.SEQUENCE(3),SUM(_xlpm.s*2))|ISREF(A1)|ISREF(5)|TYPE(A1:A3)|TYPE("a")|TYPE(TRUE)|TYPE(1/0)|ERROR.TYPE(1/0)
+_xlfn.SHEET()|_xlfn.SHEETS()|_xlfn.SHEET(Otra!A1)|CELL("row",B5)|CELL("col",B5)|CELL("address",B5)|CELL("contents",A2)|CELL("type",B1)|AREAS(A1:B2)|SQRT(-1)
+CUMIPMT(0.09/12,360,125000,13,24,0)|CUMPRINC(0.09/12,360,125000,13,24,0)|CUMIPMT(0.01,12,1000,1,12,1)|ISPMT(0.1,1,3,8000000)|_xlfn.PDURATION(0.025,2000,2200)|_xlfn.RRI(96,10000,11000)|SLN(30000,7500,10)|SYD(30000,7500,10,1)|DB(1000000,100000,6,1,7)|DB(1000000,100000,6,7,7)
+DDB(2400,300,10,1)|DDB(2400,300,10,10)|VDB(2400,300,10,0,1)|VDB(2400,300,10,6,10)|VDB(2400,300,10,0,0.875,1.5)|MIRR(G1:G5,0.1,0.12)|XNPV(0.09,G1:G5,C1:C5)|XIRR(G1:G5,C1:C5)|FVSCHEDULE(1,{0.09,0.11,0.1})|INDEX(A1:A3,5)
+DSUM(M1:O6,"Cantidad",Q1:R3)|DCOUNT(M1:O6,"Precio",Q1:R3)|DCOUNTA(M1:O6,1,Q1:R3)|DAVERAGE(M1:O6,"Precio",Q1:R3)|DMAX(M1:O6,"Cantidad",Q1:R2)|DMIN(M1:O6,"Cantidad",Q1:R3)|DGET(M1:O6,"Precio",Q1:R2)|DGET(M1:O6,"Precio",Q1:R3)|"a"+1|VLOOKUP(99,H1:I5,2,FALSE)
+DEC2BIN(10)|DEC2BIN(-3)|DEC2HEX(255,4)|HEX2DEC("FF")|BIN2DEC("1111111111")|DEC2OCT(64)|OCT2DEC("777")|DEC2BIN(600)|_xlfn.XLOOKUP("uva",B1:B8,A1:A8)|_xlfn.XMATCH(12,A1:A8)'''
+bd = [('Producto', 'Cantidad', 'Precio'), ('pera', 10, 2), ('uva', 5, 3), ('pera', 7, 2.5), ('kiwi', 3, 4), ('uva', 8, 3)]
+crit = [('Producto', 'Cantidad'), ('pera', '>6'), ('uva', None)]
 formulas = [x for l in F.splitlines() for x in l.split('|')]
 def celda(r, v):
     if v is None: return ''
@@ -43,6 +66,8 @@ for i in range(max(len(formulas), 8)):
     if i < 8: c += ''.join(celda('ABCD'[k] + str(i + 1), v) for k, v in enumerate(datos[i]))
     if i < 5: c += celda(f'G{i+1}', flujo[i]) + celda(f'H{i+1}', hs[i]) + celda(f'I{i+1}', is_[i])
     if i < len(formulas): c += f'<c r="K{i+1}"><f>{html.escape(formulas[i], quote=False)}</f></c>'
+    if i < len(bd): c += ''.join(celda('MNO'[k] + str(i + 1), v) for k, v in enumerate(bd[i]))
+    if i < len(crit): c += ''.join(celda('QR'[k] + str(i + 1), html.escape(v) if isinstance(v, str) else v) for k, v in enumerate(crit[i]))
     filas.append(f'<row r="{i+1}">{c}</row>')
 x = d / 'formulas.xlsx'
 with zipfile.ZipFile(x, 'w') as z:
@@ -58,13 +83,54 @@ subprocess.run([volcar, str(x), str(d)], check=True, capture_output=True)
 lo = {i: r for i, r in enumerate(csv.reader(open(next(d.glob('formulas-*.csv')), encoding='utf-8')))}
 of = {i: r for i, r in enumerate(csv.reader(open(d / '0.csv', encoding='utf-8')))}
 def n(s):
-    try: return float(s.replace(',', '.').replace('E+', 'e'))
+    s = s.strip()
+    # LibreOffice da formato al resultado: porcentajes, fechas y horas.
+    if s.endswith('%'):
+        x = n(s[:-1])
+        return None if x is None else x / 100
+    m = re.fullmatch(r'(\d\d)/(\d\d)/(\d{4})', s)
+    if m:
+        import datetime
+        d = (datetime.date(int(m[3]), int(m[2]), int(m[1])) - datetime.date(1899, 12, 30)).days
+        return float(d - (d < 61))  # Excel cuenta un 29-2-1900 que no existió
+    m = re.fullmatch(r'(\d+):(\d\d)(?::(\d\d))?', s)
+    if m:
+        return (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3] or 0)) / 86400
+    try: return float(s.replace('.', '').replace(',', '.').replace('E+', 'e') if s.count('.') and s.count(',') else s.replace(',', '.').replace('E+', 'e'))
     except ValueError: return None
-dif = 0
+# Códigos de error propios de LibreOffice y su equivalente de Excel.
+ERR = {'Err:502': '#¡NUM!', 'Err:504': '#¡VALOR!', 'Err:533': '#¡CALC!'}
+# Diferencias sabidas: Oficina hace lo que Excel, que es quien escribió el archivo.
+SABIDAS = {
+    'COUNT(A1:D8)': 'LibreOffice cuenta VERDADERO como número; Excel no',
+    'MROUND(-10,3)': 'Excel da #¡NUM! con signos distintos; LibreOffice redondea',
+    'WEEKNUM(C5)': 'Excel cuenta la semana 53 del 31-12-2024; LibreOffice, la 1',
+    'WEEKNUM(C5,2)': 'Excel cuenta la semana 53 del 31-12-2024; LibreOffice, la 1',
+    'CODE("ñ")': 'Excel usa Windows-1252; LibreOffice, el primer byte de UTF-8',
+    'CODE("€")': 'Excel usa Windows-1252; LibreOffice, el primer byte de UTF-8',
+    'TRUE>5': 'Excel pone los lógicos por encima de los números',
+    'SUM(A1,"2",TRUE)': 'Excel convierte los argumentos escritos a mano',
+    'MAX("a",1)': 'Excel da #¡VALOR!; LibreOffice, Err:504',
+    'PERCENTRANK(A1:A8,200)': 'Excel da #N/D fuera del intervalo',
+    'NORMSINV(1)': 'Excel da #¡NUM!',
+    '_xlfn.PERCENTRANK.EXC(A1:A8,5)': 'Excel trunca a 3 cifras (0,493); LibreOffice redondea',
+    '_xlfn.PERCENTILE.EXC(A1:A8,0.05)': 'Excel da #¡NUM!',
+    '_xlfn.NUMBERVALUE("1.234,5")': 'Excel toma los separadores del idioma (español); LibreOffice, los del documento',
+    '_xlfn.VALUETOTEXT("hola",1)': 'LibreOffice no la tiene',
+    'TYPE(A1:A3)': 'Excel da 64 (matriz); LibreOffice, #¡VALOR!',
+    'TYPE(TRUE)': 'LibreOffice guarda los lógicos como números',
+    'COUNTIF(A1:A8,"<>7.5")': 'criterio con punto decimal: depende del idioma de quien lo escribió, no se calcula',
+}
+dif = sab = 0
 for i, f in enumerate(formulas):
     a, b = lo[i][10], of[i][10]
+    a = ERR.get(a, a)
     x1, x2 = n(a), n(b)
     if a == b or x1 is not None and x2 is not None and abs(x1 - x2) <= 1e-8 * max(1, abs(x1)): continue
+    if f in SABIDAS:
+        sab += 1
+        if '-v' in sys.argv: print(f'{f:50} sabida: {SABIDAS[f]}')
+        continue
     dif += 1
     print(f'{f:50} LibreOffice {a!r:28} RustyOffice {b!r}')
-print(f'{len(formulas)} fórmulas, {dif} diferencias')
+print(f'{len(formulas)} fórmulas, {dif} diferencias, {sab} sabidas (-v las enseña)')
