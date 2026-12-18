@@ -25,6 +25,18 @@ pub enum Relleno {
     Solido(Color),
     Degradado(Degradado),
     Imagen { medio: usize, mosaico: bool },
+    Trama(Hatch),
+}
+
+/// Lines of `color` over `background` (none: see-through), `angle` degrees counterclockwise from
+/// horizontal, `distance` apart; `lines` 1 single, 2 crossed, 3 crossed with a diagonal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hatch {
+    pub color: Color,
+    pub background: Option<Color>,
+    pub angle: f32,
+    pub distance: Emu,
+    pub lines: u8,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -195,10 +207,12 @@ pub struct Forma {
     pub id: Option<u32>,
     /// Shapes a connector is glued to.
     pub enlace: Option<Enlace>,
+    /// ODF-only attributes carried through PPTX (`extras::KEYS`).
+    pub extras: Vec<(String, String)>,
 }
 impl Forma {
     pub fn nueva(tipo: Tipo) -> Forma {
-        Forma { nombre: String::new(), caja: Caja::default(), tipo, relleno: None, linea: None, texto: None, marcador: None, vacio: false, descripcion: None, id: None, enlace: None }
+        Forma { nombre: String::new(), caja: Caja::default(), tipo, relleno: None, linea: None, texto: None, marcador: None, vacio: false, descripcion: None, id: None, enlace: None, extras: vec![] }
     }
 }
 
@@ -401,6 +415,17 @@ pub struct Pres {
     pub titulo: Option<String>,
     pub autor: Option<String>,
     pub avisos: std::collections::BTreeSet<String>,
+    /// Layers of a drawing that are not the standard ones with their usual settings.
+    pub layers: Vec<Layer>,
+}
+
+/// A drawing layer: whether its shapes are shown, printed and can be changed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Layer {
+    pub name: String,
+    pub visible: bool,
+    pub printable: bool,
+    pub locked: bool,
 }
 impl Pres {
     /// Index of the media item, without repeating it.

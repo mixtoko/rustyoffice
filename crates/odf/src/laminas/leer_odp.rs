@@ -93,7 +93,7 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
             fechas.insert(n, d.texto());
         }
     }
-    let mut p = Pres::default();
+    let mut p = Pres { layers: super::extras::read_layer_set(estilos), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.hijo("office:meta")) {
         p.titulo = m.hijo("dc:title").map(|t| t.texto()).filter(|t| !t.is_empty());
         p.autor = m.hijo("dc:creator").or(m.hijo("meta:initial-creator")).map(|t| t.texto()).filter(|t| !t.is_empty());
@@ -413,9 +413,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
             }
             "hatch" => {
-                p.avisos.insert("las tramas de relleno se ven como color liso".into());
-                let h = prop(c, tipo, "draw:fill-hatch-name").and_then(|n| self.objetos.get(&("draw:hatch", n))).and_then(|h| h.atr("draw:color")).and_then(color);
-                Relleno::Solido(Color { rgb: h.unwrap_or(0x808080), alfa })
+                let fondo = (prop(c, tipo, "draw:fill-hatch-solid") == Some("true")).then(|| Color { rgb: prop(c, tipo, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alfa });
+                match prop(c, tipo, "draw:fill-hatch-name").and_then(|n| self.objetos.get(&("draw:hatch", n))) {
+                    Some(h) => Relleno::Trama(super::hatch::from_odf(h, fondo)),
+                    None => Relleno::Solido(Color { rgb: 0x808080, alfa }),
+                }
             }
             _ => return None,
         })
@@ -598,10 +600,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         let propia: Vec<&El> = if marcador.is_some() && amb == Ambito::Contenido { est.and_then(|n| auto.get(&(fam, n)).copied()).into_iter().collect() } else { cadena.clone() };
         let mut f = Forma::nueva(Tipo::Geom { prst: "rect".into(), aj: vec![] });
         f.nombre = e.atr("draw:name").unwrap_or("").into();
+        if let Some(l) = e.atr("draw:layer").filter(|l| amb == Ambito::Contenido && !l.is_empty() && *l != "layout") {
+            f.extras.push(("layer".into(), l.chars().take(200).collect()));
+        }
         f.id = id_odf(e).map(|i| self.id(i));
         f.marcador = marcador;
         f.descripcion = e.hijo("svg:desc").or(e.hijo("svg:title")).map(|d| d.texto()).filter(|d| !d.is_empty());
         f.relleno = self.relleno(&propia, "style:graphic-properties", p);
+        if let Some(Relleno::Trama(h)) = &f.relleno {
+            f.extras.push(("hatch".into(), super::hatch::spec(h)));
+        }
         f.linea = self.linea(&propia);
         f.caja = caja_odf(e);
         let lista_forma = e

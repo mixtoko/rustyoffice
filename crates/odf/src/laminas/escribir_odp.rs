@@ -66,6 +66,8 @@ impl Auto {
 #[derive(Default)]
 struct Comunes {
     degradados: Vec<String>,
+    /// `draw:hatch` definitions, with `{}` where the name goes.
+    tramas: Vec<String>,
     imagenes: Vec<(String, String)>,
     puntas: Vec<Punta>,
     guiones: Vec<Guion>,
@@ -389,6 +391,9 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
     for (i, g) in ctx.com.degradados.iter().enumerate() {
         let _ = write!(objetos, "<draw:gradient draw:name=\"Degradado{}\" {g}</draw:gradient>", i + 1);
     }
+    for (i, t) in ctx.com.tramas.iter().enumerate() {
+        objetos += &t.replace("{}", &format!("Trama{}", i + 1));
+    }
     for (n, h) in &ctx.com.imagenes {
         let _ = write!(objetos, "<draw:fill-image draw:name=\"{n}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
     }
@@ -407,8 +412,9 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
         "{CAB}<office:document-styles {NS}><office:font-face-decls>{fuentes}</office:font-face-decls><office:styles>{objetos}\
 <style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"/></style:default-style>\
 <style:style style:name=\"standard\" style:family=\"graphic\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\"/>{estandar}</style:style>\
-{comunes}</office:styles><office:automatic-styles>{pm0}<style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles><draw:layer-set><draw:layer draw:name=\"layout\"/><draw:layer draw:name=\"background\"/><draw:layer draw:name=\"backgroundobjects\"/><draw:layer draw:name=\"controls\"/><draw:layer draw:name=\"measurelines\"/></draw:layer-set>{maestras}</office:master-styles></office:document-styles>",
-        ctx.auto.xml()
+{comunes}</office:styles><office:automatic-styles>{pm0}<style:page-layout style:name=\"PM1\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{pw}\" fo:page-height=\"{ph}\" style:print-orientation=\"{orient}\"/></style:page-layout>{}</office:automatic-styles><office:master-styles>{}{maestras}</office:master-styles></office:document-styles>",
+        ctx.auto.xml(),
+        super::extras::layer_set_xml(&p.layers)
     )
 }
 
@@ -483,6 +489,27 @@ fn relleno_atrs(f: &Relleno, ctx: &mut Ctx) -> String {
             let mut s = format!(" draw:fill=\"gradient\" draw:fill-gradient-name=\"Degradado{}\"", i + 1);
             if ini.alfa < 1. {
                 let _ = write!(s, " draw:opacity=\"{}%\"", (ini.alfa * 100.).round());
+            }
+            s
+        }
+        Relleno::Trama(h) => {
+            let d = super::hatch::odf_def("{}", h);
+            let i = match ctx.com.tramas.iter().position(|x| *x == d) {
+                Some(i) => i,
+                None => {
+                    ctx.com.tramas.push(d);
+                    ctx.com.tramas.len() - 1
+                }
+            };
+            let mut s = format!(" draw:fill=\"hatch\" draw:fill-hatch-name=\"Trama{}\"", i + 1);
+            match h.background {
+                Some(c) => {
+                    let _ = write!(s, " draw:fill-hatch-solid=\"true\" draw:fill-color=\"{}\"", hex(c.rgb));
+                    if c.alfa < 1. {
+                        let _ = write!(s, " draw:opacity=\"{}%\"", (c.alfa * 100.).round());
+                    }
+                }
+                None => s += " draw:fill-hatch-solid=\"false\"",
             }
             s
         }
@@ -746,7 +773,11 @@ fn estilo_pres(c: Clase, ctx: &Ctx) -> String {
 }
 
 fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
-    let capa = if ctx.en_patron { " draw:layer=\"backgroundobjects\"" } else { " draw:layer=\"layout\"" };
+    let capa = match super::extras::get(&f.extras, "layer") {
+        _ if ctx.en_patron => " draw:layer=\"backgroundobjects\"".to_string(),
+        Some(l) => format!(" draw:layer=\"{}\"", esc(l)),
+        None => " draw:layer=\"layout\"".to_string(),
+    };
     let mut nombre = if f.nombre.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", esc(&f.nombre)) };
     if let Some(k) = f.id.filter(|k| ctx.vivos.contains(k)) {
         let _ = write!(nombre, " draw:id=\"{}\"", ctx.id_odf(k));
