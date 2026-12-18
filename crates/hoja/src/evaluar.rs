@@ -470,6 +470,17 @@ impl<'a> Ctx<'a> {
         let v = if self.matricial && self.da_matriz(e) { self.matriz(e).map_or_else(Error, |m| m.en(0, 0)) } else { self.eval(e) };
         (!self.cuenta.dudoso.get()).then_some(v)
     }
+    /// Valores de una fórmula matricial de `filas`×`cols` celdas, fila a fila: una fila o
+    /// columna única se repite, como en Excel. Nada si no es de fiar o si el resultado
+    /// tiene otro tamaño (una matriz dinámica que crece o mengua).
+    pub fn calcular_matriz(&self, e: &Expr, filas: usize, cols: usize) -> Option<Vec<Valor>> {
+        let m = if self.da_matriz(e) { self.matriz(e) } else { Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }) };
+        let m = m.unwrap_or_else(|x| Mat { f: 1, c: 1, v: vec![Error(x)] });
+        if self.cuenta.dudoso.get() || (m.f != filas && m.f != 1) || (m.c != cols && m.c != 1) {
+            return None;
+        }
+        Some((0..filas).flat_map(|f| (0..cols).map(move |c| (f, c))).map(|(f, c)| m.en(f, c)).collect())
+    }
     pub fn eval(&self, e: &Expr) -> Valor {
         match e {
             Expr::V(v) => v.clone(),
