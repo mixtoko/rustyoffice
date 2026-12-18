@@ -47,3 +47,19 @@ What is still missing after wave 4, in the order it is tackled:
    placeholder with a play mark, and played in the show by handing the file to the system player.
 5. **More transitions**: split, uncover, dissolve, zoom and shape (circle), read, written and
    played.
+
+Done in wave 5: all five items above. Still missing after it:
+- Animation pane: no trigger animations (on click of another shape), no text-by-paragraph
+  builds, no sound on effects; effects with structures it does not understand are listed as
+  "Other effect" and kept as they are but cannot be edited. Motion paths are offered only as
+  the four straight ones.
+- Outline view: long lines are not wrapped; formatting (bold, size) is not shown; Enter in a
+  title always starts a slide with the "Title and content" layout; no drag to reorder.
+- Notes Page view: the notes are one plain text block without wrapping, as in the normal view's
+  notes pane; the page has no header or footer.
+- Media: clips cannot be inserted yet, only kept and played; playback hands the file to the
+  system player (no built-in decoder, no start/end trimming, no auto-play on slide entry). An
+  ODP `draw:plugin` without a poster image is still dropped with a warning. The play mark in the
+  normal view appears once the presentation is open for editing.
+- Transitions: split keeps in/out and orientation; zoom and shape have no direction or variant
+  (diamond, plus and wedge are shown as a circle but kept as they are unless changed).
