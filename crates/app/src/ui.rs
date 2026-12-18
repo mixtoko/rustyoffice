@@ -2,6 +2,7 @@
 mod file;
 mod help;
 mod bar;
+mod clipboard;
 mod common;
 mod gallery;
 mod preferences;
@@ -82,6 +83,8 @@ pub enum Event {
     Recover,
     /// Whole layout of a document made in another thread.
     WriterLayout(u64),
+    /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
+    PrimaryRequested,
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -861,7 +864,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Printer(a) => self.print_notice(a),
-            Event::Exist(_) | Event::Activate(_) => {}
+            Event::Exist(_) | Event::Activate(_) | Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Recover => self.recovery_tick(),
             Event::WriterLayout(id) => self.layout_ready(id),
