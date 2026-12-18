@@ -32,6 +32,8 @@ pub struct Lienzo<'a> {
     pub alto: usize,
     recorte: Caja,
     pila: Vec<Caja>,
+    /// Reused between shapes of the same frame.
+    cob: Vec<f32>,
 }
 
 #[inline]
@@ -51,7 +53,7 @@ impl<'a> Lienzo<'a> {
     pub fn nuevo(px: &'a mut [u32], ancho: usize, alto: usize) -> Lienzo<'a> {
         assert!(px.len() >= ancho * alto);
         let recorte = Caja { x0: 0, y0: 0, x1: ancho as i32, y1: alto as i32 };
-        Lienzo { px, ancho, alto, recorte, pila: vec![] }
+        Lienzo { px, ancho, alto, recorte, pila: vec![], cob: vec![] }
     }
     fn fila(&mut self, y: i32, x0: i32, x1: i32) -> &mut [u32] {
         let b = y as usize * self.ancho;
@@ -183,7 +185,11 @@ impl<'a> Lienzo<'a> {
         }
         lados.sort_by(|a, b| a.0.total_cmp(&b.0));
         let n = (r.x1 - r.x0) as usize;
-        let mut cob = vec![0f32; n + 1];
+        // Coverage of one row, as wide as the clip: only the touched stretch is cleared after
+        // each row, not the whole width (small shapes on a wide window cost a lot otherwise).
+        let mut cob = std::mem::take(&mut self.cob);
+        cob.clear();
+        cob.resize(n + 1, 0.);
         let mut xs: Vec<(f32, i32)> = vec![];
         let (mut activos, mut sig): (Vec<usize>, usize) = (vec![], 0);
         for y in y0..y1 {
@@ -195,7 +201,6 @@ impl<'a> Lienzo<'a> {
             if activos.is_empty() {
                 continue;
             }
-            cob.fill(0.);
             let (mut mn, mut mx) = (n, 0);
             for s in 0..S {
                 let yy = y as f32 + (s as f32 + 0.5) / S as f32;
@@ -239,8 +244,11 @@ impl<'a> Lienzo<'a> {
                         pon(x0 + (mn + k) as i32, y, d, a);
                     }
                 }
+                // Every write of this row falls inside mn..mx.
+                cob[mn..mx].fill(0.);
             }
         }
+        self.cob = cob;
     }
     fn mascara(&mut self, g: &Mapa, m: &[u8], x: i32, y: i32, color: Color) {
         let c = self.recorte.cortar(Caja { x0: x, y0: y, x1: x + g.w, y1: y + g.h });
