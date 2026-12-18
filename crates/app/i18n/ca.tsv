@@ -1,0 +1,2074 @@
+# Interface strings: Spanish<TAB>Catalan. Same keys as en.tsv.
+# Suite and launcher
+Crear documentos y abrir los recientes	Creeu documents i obriu els recents
+Crear, editar y presentar diapositivas	Creeu, editeu i presenteu diapositives
+Documentos	Documents
+Documentos, hojas de cálculo y presentaciones	Documents, fulls de càlcul i presentacions
+Escribir y editar documentos de texto	Escriviu i editeu documents de text
+Hacer cuentas, tablas y gráficos	Càlculs, taules i diagrames
+Hoja de cálculo	Full de càlcul
+Hojas de cálculo	Fulls de càlcul
+Nueva hoja	Full de càlcul nou
+Nueva presentación	Presentació nova
+Nuevo texto	Document nou
+Presentaciones	Presentacions
+Procesador de textos	Processador de textos
+Textos	Documents de text
+Abrir…	Obre…
+Aquí saldrán los documentos que abras	Aquí apareixeran els documents que obriu
+Ese archivo ya no está en su sitio: quítalo de la lista con ×	Aquest fitxer ja no és al seu lloc: traieu-lo de la llista amb ×
+No está · {}	No hi és · {}
+Recientes	Recents
+{} todavía no sabe crear documentos nuevos	{} encara no pot crear documents nous
+hoy, {}	avui, {}
+ayer, {}	ahir, {}
+ene	gen.
+feb	febr.
+mar	març
+abr	abr.
+may	maig
+jun	juny
+jul	jul.
+ago	ag.
+sept	set.
+oct	oct.
+nov	nov.
+dic	des.
+Abre un Word, un Excel o un PowerPoint	Obriu un fitxer de Word, Excel o PowerPoint
+Abre {}	Obre {}
+Abrir archivo	Obre un fitxer
+No hay documentos recientes	No hi ha documents recents
+Nuevo documento	Document nou
+Nuevo libro	Full de càlcul nou
+Pulsa Ctrl+O o arrastra aquí tus archivos	Premeu Ctrl+O o arrossegueu aquí els fitxers
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Premeu Ctrl+O, arrossegueu aquí els fitxers o creeu-ne un de nou amb Ctrl+Maj+N
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Premeu Ctrl+O, arrossegueu aquí els fitxers o creeu-ne un de nou des de Fitxer
+un texto	un document de text
+una hoja de cálculo	un full de càlcul
+una presentación	una presentació
+Ctrl+Mayús+N	Ctrl+Maj+N
+# Opening files
+El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	El fitxer té contrasenya: encara no es poden obrir fitxers .doc, .xls ni .ppt xifrats.
+No se reconoce el contenido de este archivo.	No es reconeix el contingut d'aquest fitxer.
+los formatos antiguos de Office no se escriben: usa Guardar como	els formats antics d'Office no es poden escriure: utilitzeu Anomena i desa
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	l'OpenDocument pla no es pot escriure: utilitzeu Anomena i desa per a triar .odt, .ods o .odp
+Abierto en el visor de PDF	S'ha obert al visualitzador de PDF
+Abriendo…	S'està obrint…
+Abrir	Obre
+Ajustar	Ajusta
+Aviso: 1	Avís: 1
+Avisos: {}	Avisos: {}
+Buscando…	S'està cercant…
+Buscar	Cerca
+Cambiar nombre…	Canvia el nom…
+Cancelar	Cancel·la
+Cerrar	Tanca
+Convirtiendo con LibreOffice…	S'està convertint amb LibreOffice…
+Ctrl+Mayús+S	Ctrl+Maj+S
+Datos ▾	Dades ▾
+El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	El fitxer ha canviat i no es pot llegir: es mostra la versió anterior (F5 ho torna a provar)
+El archivo no existe.	El fitxer no existeix.
+El archivo tiene algo que RustyOffice no sabe leer.	El fitxer conté alguna cosa que RustyOffice no pot llegir.
+Eliminar hoja	Suprimeix el full
+Este enlace no se abre por seguridad	Per seguretat, aquest enllaç no s'obre
+Este tipo de archivo no se puede abrir.	Aquest tipus de fitxer no es pot obrir.
+Guardar como…	Anomena i desa…
+Hay cambios sin guardar: guárdalos antes de volver a leer el archivo	Hi ha canvis sense desar: deseu-los abans de tornar a carregar el fitxer
+Herramientas ▾	Eines ▾
+Insertar hoja	Insereix un full
+La presentación no tiene diapositivas.	La presentació no té diapositives.
+Leyendo…	S'està llegint…
+LibreOffice no está instalado	LibreOffice no està instal·lat
+Mayús+F11	Maj+F11
+No es un archivo.	No és un fitxer.
+No hay memoria para abrir el archivo.	No hi ha prou memòria per a obrir el fitxer.
+No se ha podido abrir	No s'ha pogut obrir
+No se puede leer el archivo: {}	No es pot llegir el fitxer: {}
+No se puede mostrar este archivo.	Aquest fitxer no es pot mostrar.
+No tienes permiso para leer este archivo.	No teniu permís per a llegir aquest fitxer.
+Notas	Notes
+Otro programa ha cambiado el archivo: aquí siguen tus cambios	Un altre programa ha canviat el fitxer: els vostres canvis continuen aquí
+Preparando el PDF…	S'està preparant el PDF…
+Preparando páginas…	S'estan preparant les pàgines…
+Presentar	Inicia la presentació
+Reemplazar	Reemplaça
+Reemplazar por	Reemplaça per
+RustyOffice todavía no tiene vista propia para este formato.	RustyOffice encara no pot mostrar aquest format pel seu compte.
+Se ha cancelado la conversión para volver a leer el archivo	S'ha cancel·lat la conversió per a tornar a carregar el fitxer
+Sin resultados	No hi ha resultats
+Sin vista propia	Sense visualitzador propi
+Suelta para abrir	Deixeu anar per a obrir
+Tema claro	Tema clar
+Tema oscuro	Tema fosc
+Toda la hoja	Tot el full
+Todo	Tot
+Ver con LibreOffice	Obre amb LibreOffice
+Ver con LibreOffice: {}	Obre amb LibreOffice: {}
+la fuente {} no está instalada: se usa {}	la lletra tipogràfica {} no està instal·lada: s'utilitza {}
+y {} más	i {} més
+{} de {}	{} de {}
+# Saving
+Guardar	Desa
+Archivo ▾	Fitxer ▾
+Página {} de {}	Pàgina {} de {}
+Diapositiva {} de {}	Diapositiva {} de {}
+Copia {} guardada en {}	S'ha desat la còpia {} a {}
+El archivo ha cambiado: se vuelve a leer	El fitxer ha canviat: s'està tornant a carregar
+El archivo no se ha podido leer entero: no se edita para no estropearlo	El fitxer no s'ha pogut llegir sencer: no s'edita per a no fer-lo malbé
+El archivo ya no está en su sitio	El fitxer ja no és al seu lloc
+Espera a que termine de leerse para editar	Espereu que acabi de carregar-se per a editar-lo
+Guardado	Desat
+Guardado, aunque puede faltar algo: {}	S'ha desat, tot i que pot faltar alguna cosa: {}
+Libro {}	Full de càlcul {}
+No guardar	No desis
+No hay cambios que guardar	No hi ha canvis per desar
+No se ha exportado: ya existe {}	No s'ha exportat: ja existeix {}
+No se ha guardado: ese archivo está abierto en otra pestaña	No s'ha desat: aquest fitxer està obert en una altra pestanya
+No se ha guardado: ya existe {}	No s'ha desat: ja existeix {}
+No se ha guardado: {}	No s'ha desat: {}
+No se puede editar: {}	No es pot editar: {}
+Otro programa ha cambiado el archivo	Un altre programa ha canviat el fitxer
+Si lo sobrescribes se pierde lo que tenga ahora.	Si el sobreescriviu, es perdrà el que conté ara.
+Si no los guardas, se pierden.	Si no els deseu, es perdran.
+Sobrescribir	Sobreescriu
+de esta hoja	d'aquest full
+del documento	del document
+no hay cambios	no hi ha canvis
+no hay nada que guardar	no hi ha res per desar
+no se pudieron leer	no s'han pogut llegir
+¿Guardar los cambios de «{}»?	Voleu desar els canvis de «{}»?
+Documento {}	Document {}
+Presentación {}	Presentació {}
+# Toolbar, tooltips and menus
+Ajustar el texto a la celda	Ajusta el text
+Ajustar la hoja a una página	Ajusta el full a una pàgina
+Ajustar las columnas a una página	Ajusta totes les columnes a una pàgina
+Alinear a la derecha	Alinea a la dreta
+Alinear a la izquierda	Alinea a l'esquerra
+Automático	Automàtic
+Borde exterior	Vores exteriors
+Borde inferior	Vora inferior
+Borde superior	Vora superior
+Bordes	Vores
+Centrar	Centra
+Color de fondo	Color de fons
+Color de la letra	Color de la lletra
+Combinar o separar celdas	Combina o separa les cel·les
+Configurar página…	Configuració de la pàgina…
+Ctrl+Intro	Ctrl+Retorn
+Cursiva (Ctrl+K)	Cursiva (Ctrl+I)
+Deshacer (Ctrl+Z)	Desfés (Ctrl+Z)
+Ecuación…	Objecte de fórmula…
+Encabezado…	Capçalera…
+Espacio entre líneas	Interlineat
+Estilo del párrafo	Estil de paràgraf
+Euros	Euro
+Exportar a PDF…	Exporta com a PDF…
+Formato de número	Format numèric
+Horizontal	Horitzontal
+Imagen…	Imatge…
+Imprimir las líneas de la cuadrícula	Imprimeix les línies de la graella
+Imprimir…	Imprimeix…
+Insertar	Insereix
+Insertar gráfico	Insereix un diagrama
+Insertar tabla, imagen o salto	Insereix una taula, una imatge o un salt
+Justificar	Justificat
+Letra más grande	Augmenta la mida de la lletra
+Lista con viñetas	Llista de pics
+Lista numerada	Llista numerada
+Menos decimales	Suprimeix un decimal
+Menos sangría	Redueix el sagnat
+Más decimales	Afegeix un decimal
+Más sangría	Augmenta el sagnat
+Negrita (Ctrl+N)	Negreta (Ctrl+B)
+Ordenar de mayor a menor	Ordena de manera descendent
+Ordenar de menor a mayor	Ordena de manera ascendent
+Pie y número de página…	Peu i número de pàgina…
+Porcentaje	Percentatge
+Rehacer (Ctrl+Y)	Refés (Ctrl+Y)
+Revisar	Revisió
+Salto de página	Salt de pàgina
+Sin bordes	Sense vores
+Sin relleno	Sense emplenament
+Subrayado (Ctrl+U)	Subratllat (Ctrl+U)
+Tabla…	Taula…
+Tamaño de la letra	Mida de la lletra
+Tamaño de la tabla	Mida de la taula
+Tamaño real	Mida real
+Tipo de letra	Nom de la lletra
+Todos los bordes	Totes les vores
+Vertical	Vertical
+{} filas × {} columnas	{} files × {} columnes
+las páginas empiezan en 1	les pàgines comencen per l'1
+no hay páginas	no hi ha pàgines
+Aceptar	D'acord
+Formato condicional…	Formatació condicional…
+Formato de celdas…	Formata les cel·les…
+Nueva regla condicional…	Regla condicional nova…
+Sin color	Sense color
+Validación de datos…	Validesa…
+# Context-dependent: paper orientation
+papel::Vertical	Vertical
+papel::Horizontal	Horitzontal
+# Comments and hyperlinks
+Borrar comentario	Suprimeix el comentari
+Comentario de {}	Comentari de {}
+Dirección 	Adreça    
+Editar comentario…	Edita el comentari…
+En la hoja se abre con Ctrl+clic.	Al full s'obre amb Ctrl+clic.
+Hipervínculo de {}	Enllaç a {}
+Insertar comentario…	Insereix un comentari…
+Insertar hipervínculo…	Insereix un enllaç…
+La hoja está protegida	El full està protegit
+Mostrar comentario	Mostra el comentari
+Ocultar comentario	Amaga el comentari
+Quitar el hipervínculo	Suprimeix l'enllaç
+Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passa a la línia següent. Si no hi ha text, se suprimeix.
+Texto       	Text          
+Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Un lloc web (https://…), un correu (ana@…) o un lloc del full de càlcul (#Full2!A1).
+# Conditional formatting
+2 colores	2 colors
+3 banderas	3 banderes
+3 colores	3 colors
+3 flechas	3 fletxes
+3 flechas grises	3 fletxes grises
+3 semáforos	3 semàfors
+3 semáforos con marco	3 semàfors amb vora
+3 señales	3 senyals
+3 símbolos	3 símbols
+3 símbolos en círculo	3 símbols en cercle
+4 barras	4 barres
+4 de rojo a negro	4 de vermell a negre
+4 flechas	4 fletxes
+4 flechas grises	4 fletxes grises
+4 semáforos	4 semàfors
+5 barras	5 barres
+5 cuartos	5 quarts
+5 flechas	5 fletxes
+5 flechas grises	5 fletxes grises
+Al revés	Inverteix
+Bajar	Mou avall
+Barra de datos	Barra de dades
+Celdas	Cel·les
+Color de la barra	Color de la barra
+Comparado con la media	Comparat amb la mitjana
+Conjunto de iconos	Joc d'icones
+Dar formato a las celdas con	Formata les cel·les amb
+Detener si se cumple	Atura si és cert
+Duplicados o únicos	Duplicats o únics
+Editar regla	Edita la regla
+Esa fórmula no se entiende	Aquesta fórmula no és vàlida
+Escala de colores	Escala de colors
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Escriviu quants, d'1 a 1000 (o fins al 100 %)
+Escribe el texto que se busca	Escriviu el text que es cerca
+Escribe una fórmula que dé VERDADERO o FALSO	Escriviu una fórmula que doni VERTADER o FALS
+Ese rango no vale: escríbelo como A1:B10	Aquest interval no és vàlid: escriviu-lo com A1:B10
+Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.	Aquest full no té regles. Premeu «Nova» per a crear-ne una.
+Falta un valor	Falta un valor
+Fecha de	La data és
+Fechas	Dates
+Formato	Format
+Formato condicional	Formatació condicional
+Fórmula	Fórmula
+Iconos	Icones
+Igual o 	Igual o 
+Inferiores	Inferiors
+Medio	Mitjà
+Máximo	Màxim
+Mínimo	Mínim
+Negrita	Negreta
+No se ha podido hacer	No s'ha pogut fer
+Nueva regla	Regla nova
+Nueva…	Nova…
+Personalizado	Personalitzat
+Por tramos iguales entre el mínimo y el máximo del rango	En trams iguals entre el mínim i el màxim de l'interval
+Relleno	Emplenament
+Relleno amarillo y texto marrón	Emplenament groc i text groc fosc
+Relleno rojo claro	Emplenament vermell clar
+Relleno rojo claro y texto rojo oscuro	Emplenament vermell clar i text vermell fosc
+Relleno verde y texto verde oscuro	Emplenament verd i text verd fosc
+Se aplica a	S'aplica a
+Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.	Les regles s'apliquen de dalt a baix; si dues donen el mateix format, mana la primera.
+Solo el icono	Mostra només la icona
+Subir	Mou amunt
+Superiores	Superiors
+Superiores o inferiores	Superiors o inferiors
+Texto que	Text que
+Texto rojo	Text vermell
+Vacías o con errores	Buides o amb errors
+Valor	Valor
+Valor de la celda	Valor de la cel·la
+Valores	Valors
+Valores duplicados	Valors duplicats
+Valores únicos	Valors únics
+con errores	amb errors
+distinto de	diferent de
+el mes pasado	el mes passat
+el mes que viene	el mes vinent
+empieza por	comença per
+en %	en %
+esta semana	aquesta setmana
+este mes	aquest mes
+igual a	igual a
+igual o por debajo	igual o per sota
+igual o por encima	igual o per sobre
+la semana pasada	la setmana passada
+la semana que viene	la setmana vinent
+mayor o igual que	major o igual que
+mayor que	major que
+mañana	demà
+menor o igual que	menor o igual que
+menor que	menor que
+no contiene	no conté
+no entre	no entre
+no vacías	no buides
+por debajo	per sota
+por debajo de la media	per sota de la mitjana
+por encima	per sobre
+por encima de la media	per sobre de la mitjana
+sin errores	sense errors
+termina en	acaba en
+vacías	buides
+últimos 7 días	últims 7 dies
+únicos	únics
+Valor {} {} y {}	Valor {} {} i {}
+Valor {} {}	Valor {} {}
+Texto que {} «{}»	Text que {} «{}»
+Fecha de {}	La data és {}
+{}{} de la media	{}{} de la mitjana
+Celdas {}	Cel·les {}
+Fórmula: {}	Fórmula: {}
+Escala de {} colores	Escala de {} colors
+Iconos: {}	Icones: {}
+Regla «{}» (se conserva)	Regla «{}» (es conserva)
+# Data menu dialogs
+(al final)	(mou al final)
+Ascendente	Ascendent
+Año	Any
+Color 	Color 
+Color de la pestaña «{}»	Color de la pestanya «{}»
+Color de pestaña…	Color de la pestanya…
+Columna {}	Columna {}
+Coma	Coma
+Definir área de impresión	Defineix l'àrea d'impressió
+Delante de:	Insereix abans de:
+Descendente	Descendent
+Dirección    	Direcció    
+Día	Dia
+Día laborable	Dia feiner
+El incremento tiene que ser un número	L'increment ha de ser un nombre
+El límite tiene que ser un número o una fecha	El valor final ha de ser un nombre o una data
+Elige hasta dónde llenar o pon un límite	Seleccioneu fins on cal emplenar o introduïu un valor final
+Elige un separador	Trieu un separador
+Elige una sola columna para separar su texto	Seleccioneu una sola columna per a dividir-ne el text
+Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.	Comença a la primera cel·la seleccionada. Sense valor final, emplena la selecció.
+Espacio	Espai
+Geométrica	Geomètrica
+Hacer una copia	Fes una còpia
+Hacia abajo	Avall
+Hacia la derecha	Dreta
+Hoja desprotegida	Full desprotegit
+Hoja protegida: las celdas bloqueadas no se pueden cambiar	Full protegit: les cel·les blocades no es poden canviar
+Incremento  	Increment  
+Juntar los separadores seguidos	Fusiona els delimitadors
+La copia no lleva gráficos, imágenes, comentarios ni tablas	La còpia no inclou diagrames, imatges, comentaris ni taules
+La primera fila es el encabezado	L'interval conté etiquetes de columna
+Lineal	Lineal
+Lo de la derecha de la columna se sobrescribe.	El que hi hagi a la dreta de la columna se sobreescriu.
+Luego por      	Després per   
+Límite          	Valor final 
+Mes	Mes
+Mostrar hoja oculta	Mostra el full amagat
+Mostrar hojas ocultas…	Mostra els fulls amagats…
+Mover o copiar «{}»	Mou o copia «{}»
+Mover o copiar…	Mou o copia…
+No había filas repetidas	No hi havia files duplicades
+No hay hojas ocultas	No hi ha fulls amagats
+Ocultar hoja	Amaga el full
+Ordenar por  	Ordena per  
+Ordenar {}	Ordena {}
+Ordenar…	Ordena…
+Otro 	Altre 
+Punto y coma	Punt i coma
+Quitada 1 fila repetida	S'ha suprimit 1 fila duplicada
+Quitadas {} filas repetidas	S'han suprimit {} files duplicades
+Quitar duplicados de {}	Suprimeix els duplicats de {}
+Quitar duplicados…	Suprimeix els duplicats…
+Quitar área de impresión	Esborra l'àrea d'impressió
+Rellenar serie	Emplena la sèrie
+Rellenar serie…	Emplena la sèrie…
+Separar por:	Separat per:
+Sin área de impresión: se imprime toda la hoja	Sense àrea d'impressió: s'imprimeix tot el full
+Tabulación	Tabulació
+Texto en columnas	Text a columnes
+Texto en columnas…	Text a columnes…
+Tipo             	Tipus           
+Una fila se repite si coincide en estas columnas:	Una fila és duplicada si coincideix en aquestes columnes:
+Unidad         	Unitat de temps 
+Y luego por   	I després per 
+Área de impresión: {}	Àrea d'impressió: {}
+# Format Cells
+(1.234,10) en rojo	(1.234,10) en vermell
+-1.234,10 en rojo	-1.234,10 en vermell
+Abajo	Inferior
+Ajustar texto	Ajusta el text automàticament
+Arriba	Superior
+Bloqueada	Protegida
+Centrar en la selección	Centra en la selecció
+Centro	Centre
+Científico	Científic
+Color	Color
+Contabilidad	Comptabilitat
+Contorno	Contorn
+Cursiva	Cursiva
+Código	Codi de format
+Decimales	Decimals
+Diagonal ↗	Diagonal ↗
+Diagonal ↘	Diagonal ↘
+Doble	Doble
+El giro va de -90 a 90 grados	El gir va de -90 a 90 graus
+El tamaño va de 1 a 409 puntos	La mida va d'1 a 409 punts
+Escribe un código de formato	Escriviu un codi de format
+Ese código de formato no se entiende	Aquest codi de format no és vàlid
+Fino	Fina
+Formato de celdas	Formata les cel·les
+Fracción	Fracció
+Fuente	Lletra
+Girar (grados, de -90 a 90)	Gira (graus, de -90 a 90)
+Grueso	Gruixuda
+Interior	Interior
+Interior horizontal	Interior horitzontal
+Interior vertical	Interior vertical
+La sangría va de 0 a 250	El sagnat va de 0 a 250
+Línea	Línia
+Negativos	Nombres negatius
+Negativos en rojo	Negatius en vermell
+Ninguno	Cap
+No se ha podido aplicar	No s'ha pogut aplicar
+Normal	Normal
+Números	Nombres
+Ocultar la fórmula	Amaga la fórmula
+Posición	Posició
+Protección	Protecció de cel·les
+Puntos	Puntejat
+Rayas	Traçat
+Reducir hasta ajustar	Redueix per a ajustar a la cel·la
+Rellenar	Emplenat
+Sangría	Sagnat
+Separador de miles	Separador de milers
+Sin símbolo	Sense símbol
+Solo tiene efecto cuando la hoja está protegida.	Només té efecte quan el full està protegit.
+Subrayado	Subratllat
+Subíndice	Subíndex
+Superíndice	Superíndex
+Símbolo	Símbol
+Tamaño	Mida
+Texto apilado	Apilat verticalment
+Todos	Tots
+Vertical    	Vertical    
+Izquierda	Esquerra
+Derecha	Dreta
+Alineación	Alineació
+General	General
+Número	Nombre
+Moneda	Moneda
+Fecha	Data
+Hora	Hora
+Texto	Text
+# Charts
+Colores de las series	Colors de les sèries
+Datos     	Dades     
+Editar gráfico	Edita el diagrama
+Editar gráfico…	Edita el diagrama…
+Eje X     	Eix X     
+Eje Y     	Eix Y     
+Elige antes un gráfico pulsando en él	Primer seleccioneu un diagrama fent-hi clic
+Escribe los datos como A1:C10 o Hoja2!A1:C10	Escriviu les dades com A1:C10 o Full2!A1:C10
+Leyenda 	Llegenda 
+Sin leyenda	Sense llegenda
+Tipo      	Tipus     
+Título    	Títol     
+Serie {}	Sèrie {}
+Barras	Barres
+Circular	Circular
+Columnas	Columnes
+Dispersión	XY (dispersió)
+Líneas	Línies
+Áreas	Àrees
+No hay números que dibujar en lo seleccionado	No hi ha nombres per a representar a la selecció
+Para un gráfico de dispersión hacen falta dos columnas: X e Y	Un diagrama XY (dispersió) necessita dues columnes: X i Y
+Son demasiados datos para un gráfico	Hi ha massa dades per a un diagrama
+Un CSV no guarda gráficos: guárdalo como Excel para crearlos	Un fitxer CSV no conserva diagrames: deseu-lo com a Excel per a crear-ne
+ese objeto ya no está	aquest objecte ja no hi és
+este objeto no se puede cambiar	aquest objecte no es pot canviar
+no se encuentra el dibujo	no es troba el dibuix
+# Paste Special
+Dividir	Divideix
+Fórmulas, sin formatos	Fórmules, sense formats
+Lo cortado solo se pega entero: cópialo para el pegado especial	Les cel·les retallades només s'enganxen senceres: copieu-les per a fer servir l'enganxament especial
+Multiplicar	Multiplica
+Ninguna	Cap
+Operación	Operació
+Pegado especial	Enganxament especial
+Restar	Resta
+Saltar las celdas vacías	Omet les cel·les buides
+Solo formatos	Només els formats
+Solo valores	Només els valors
+Sumar	Suma
+Trasponer	Transposa
+Valores y formatos	Valors i formats
+# Validity
+Advertencia	Avís
+Avisar al escribir un valor que no vale	Mostra un missatge d'error quan s'introdueixen valors no vàlids
+Criterio	Criteris
+Cualquier valor	Tots els valors
+Datos	Dades
+Dejar en blanco	Permet cel·les buides
+Detener	Atura
+El valor no cumple la validación de esta celda.	El valor no compleix la regla de validesa d'aquesta cel·la.
+Escribe la fórmula	Escriviu la fórmula
+Estilo 	Acció 
+Flecha para desplegar la lista en la celda	Mostra la llista de selecció
+Fórmula propia	Personalitzat
+Horas como 9:30	Hores com 9:30
+Información	Informació
+La lista de esta celda está vacía	La llista d'aquesta cel·la és buida
+La lista escrita no puede pasar de 255 caracteres: usa un rango	Una llista escrita no pot passar de 255 caràcters: utilitzeu un interval
+Lista	Llista
+Longitud del texto	Longitud del text
+Mensaje	Missatge
+Mensaje de entrada	Ajuda d'entrada
+Mensaje de error	Alerta d'error
+Mostrar este mensaje al elegir la celda	Mostra l'ajuda d'entrada en seleccionar la cel·la
+No deja escribirlo.	No permet introduir-lo.
+Número de caracteres	Nombre de caràcters
+Número decimal	Decimal
+Número entero	Nombres enters
+Origen	Origen
+Permitir	Permet
+Pregunta si se quiere dejar así.	Pregunta si es vol mantenir.
+Quitar la validación	Esborra la validesa
+Reintentar	Torna-ho a provar
+Se puede escribir cualquier cosa.	Es pot introduir qualsevol cosa.
+Sí	Sí
+Título 	Títol 
+Validación de datos	Validesa
+Valor no válido	Valor no vàlid
+¿Quieres dejarlo así?	Voleu mantenir-lo?
+«{}» no es un número, una fecha ni una hora	«{}» no és un nombre, una data ni una hora
+# Equations
+Cambiar ecuación	Edita la fórmula
+Insertar ecuación	Insereix una fórmula
+Sintaxis de LibreOffice Math	Sintaxi del LibreOffice Math
+# Outline and filter
+no es un documento de texto	no és un document de text
+(Todo lo encontrado)	(Tots els resultats)
+(Todos)	(Tot)
+(Vacías)	(Buides)
+Hay más de 10.000 valores distintos: busca los que quieras dejar	Hi ha més de 10.000 valors diferents: cerqueu els que voleu mantenir
+No queda ningún valor elegido	No hi ha cap valor seleccionat
+Solo se enseñan los 10.000 primeros	Només es mostren els 10.000 primers
+# RustyWriter
+{} columnas	{} columnes
+A aguda mayúscula	A majúscula amb accent tancat
+Aceptar el cambio	Accepta el canvi
+Aceptar este cambio	Accepta aquest canvi
+Aceptar todos	Accepta-ho tot
+Añadir marcador	Afegeix una adreça d'interès
+Borde alrededor	Vora al voltant
+Cambio anterior	Canvi anterior
+Campos y primera página…	Camps i primera pàgina…
+Caracteres especiales	Caràcters especials
+Caracteres especiales…	Caràcter especial…
+Ce cedilla mayúscula	C trencada majúscula
+Centrada	Centrat
+Columnas…	Columnes…
+Comentario…	Comentari…
+Control de viudas y huérfanas	Control de vídues i orfes
+Ctrl+Mayús+C	Ctrl+Maj+C
+Ctrl+Mayús+Intro	Ctrl+Maj+Retorn
+Dirección	Adreça
+E aguda mayúscula	E majúscula amb accent tancat
+Editar el comentario	Edita el comentari
+Editar el comentario…	Edita el comentari…
+Editar hipervínculo…	Edita l'enllaç…
+Editar…	Edita…
+Eliminar	Suprimeix
+Eliminar el comentario	Suprimeix el comentari
+Encabezado	Capçalera
+Ese marcador no está en el documento	Aquesta adreça d'interès no és al document
+Espacio antes (pt)	Espai a sobre (pt)
+Espacio después (pt)	Espai a sota (pt)
+Eñe mayúscula	Enya majúscula
+Hipervínculo	Enllaç
+Hipervínculo…	Enllaç…
+I aguda mayúscula	I majúscula amb accent tancat
+Interlineado (veces)	Interlineat (vegades)
+Ir	Ves-hi
+Justificada	Justificat
+Mantener con el siguiente	Manté amb el paràgraf següent
+Marcador y referencia…	Adreça d'interès i referència…
+Marcadores del documento	Adreces d'interès del document
+Marcadores y referencias	Adreces d'interès i referències
+Mayús+Intro: otra línea	Maj+Retorn: línia nova
+No hay cambios registrados	No hi ha canvis enregistrats
+No hay ninguno con ese nombre	No n'hi ha cap amb aquest nom
+Nombre	Nom
+Nota al final	Nota final
+Nota al pie	Nota al peu
+Nuevo comentario	Comentari nou
+Nuevo comentario…	Comentari nou…
+Número de página	Número de pàgina
+O aguda mayúscula	O majúscula amb accent tancat
+Pie de página	Peu de pàgina
+Pon el cursor en el texto del documento	Poseu el cursor al text del document
+Primera línea (cm)	Primera línia (cm)
+Párrafo	Paràgraf
+Párrafo…	Paràgraf…
+Quitar hipervínculo	Suprimeix l'enllaç
+Reabrir	Torna a obrir
+Rechazar el cambio	Rebutja el canvi
+Rechazar este cambio	Rebutja aquest canvi
+Rechazar todos	Rebutja-ho tot
+Registrar cambios	Enregistra els canvis
+Resolver	Resol
+Resolver o reabrir	Resol o torna a obrir
+Responder	Respon
+Responder al comentario	Respon al comentari
+Responder al comentario…	Respon al comentari…
+Responder…	Respon…
+Resuelto	Resolt
+Revisa los números del párrafo	Reviseu els números del paràgraf
+Salto de columna	Salt de columna
+Salto de sección	Salt de secció
+Sangría derecha (cm)	Sagnat després del text (cm)
+Sangría izquierda (cm)	Sagnat abans del text (cm)
+Se registran los cambios	S'estan enregistrant els canvis
+Siguiente cambio	Canvi següent
+Sin dirección se quita el enlace	Sense adreça, se suprimeix l'enllaç
+Sombreado	Ombrejat
+Su página	La seva pàgina
+Su texto	El seu text
+Total de páginas	Nombre de pàgines
+U aguda mayúscula	U majúscula amb accent tancat
+U diéresis mayúscula	U majúscula amb dièresi
+Una columna	Una columna
+Ver los cambios	Mostra els canvis
+Ya no se registran los cambios	Ja no s'enregistren els canvis
+Índice	Taula de continguts
+a aguda	a amb accent tancat
+a grave	a amb accent obert
+abrir exclamación	signe d'exclamació obert
+abrir interrogación	signe d'interrogació obert
+aproximadamente igual	aproximadament igual
+aspa cruz	creu aspa
+calderón marca de párrafo	calderó marca de paràgraf
+casilla marcada	casella marcada
+casilla vacía	casella buida
+ce cedilla	c trencada
+comilla simple abrir	cometa simple d'obertura
+comilla simple cerrar apóstrofo	cometa simple de tancament apòstrof
+comillas angulares abrir	cometes angulars d'obertura
+comillas angulares cerrar	cometes angulars de tancament
+comillas inglesas abrir	cometes altes d'obertura
+comillas inglesas cerrar	cometes altes de tancament
+copyright derechos de autor	copyright drets d'autor
+corazón	cor
+cruz obelisco	daga obelisc
+cuadrado blanco	quadrat blanc
+cuadrado negro	quadrat negre
+círculo blanco	cercle blanc
+círculo negro	cercle negre
+derivada parcial	derivada parcial
+distinto no igual	diferent no igual
+dividido división	signe de divisió
+doble cruz	daga doble
+doble prima segundo	doble prima segons
+dólar	dòlar
+e aguda	e amb accent tancat
+e grave	e amb accent obert
+equivale si y solo si	equivalent si i només si
+espacio de ancho cero	espai d'amplada zero
+espacio de no separación duro	espai no separable
+espacio fino	espai fi
+estrella vacía	estrella blanca
+eñe	enya
+flecha abajo	fletxa avall
+flecha arriba	fletxa amunt
+flecha derecha	fletxa dreta
+flecha doble	fletxa doble esquerra dreta
+flecha izquierda	fletxa esquerra
+guion de no separación	guionet no separable
+guion opcional	guionet opcional
+i aguda	i amb accent tancat
+i diéresis	i amb dièresi
+implica flecha doble derecha	implica fletxa doble dreta
+incremento delta	increment delta
+marca comercial	marca comercial
+marca de verificación visto	marca de verificació
+marca registrada	marca registrada
+mayor o igual	major o igual
+menor o igual	menor o igual
+más menos	més menys
+no se ha podido crear	no s'ha pogut crear
+nota musical	nota musical
+o aguda	o amb accent tancat
+o grave	o amb accent obert
+omega ohmio	omega ohm
+ordinal femenino	indicador ordinal femení
+ordinal masculino	indicador ordinal masculí
+por ciento	per cent
+por mil	per mil
+por multiplicación	signe de multiplicació
+prima minuto	prima minuts
+punto volado ele geminada	punt volat ela geminada
+puntos suspensivos	punts suspensius
+párrafo sección	signe de secció paràgraf
+raya guion largo	guió llarg
+raíz cuadrada	arrel quadrada
+semirraya guion medio	guió mitjà
+sin editor	sense editor
+superíndice dos al cuadrado	superíndex dos al quadrat
+superíndice ene	superíndex n
+superíndice tres al cubo	superíndex tres al cub
+superíndice uno	superíndex u
+tres cuartos	tres quarts
+triángulo derecha	triangle cap a la dreta
+u aguda	u amb accent tancat
+u diéresis	u amb dièresi
+un cuarto	un quart
+un medio	un mig
+viñeta punto	pic punt
+1 cambio	1 canvi
+{} cambios	{} canvis
+Eliminar columna	Suprimeix la columna
+Eliminar fila	Suprimeix la fila
+Eliminar tabla	Suprimeix la taula
+Insertar columna a la derecha	Insereix una columna després
+Insertar fila debajo	Insereix una fila a sota
+no es un documento	no és un document
+tiene algo que RustyOffice no sabe cambiar	té alguna cosa que RustyOffice no pot canviar
+No se ha insertado: {}	No s'ha inserit: {}
+Sustituye al actual, que lleva más cosas.	Substitueix l'actual, que conté més coses.
+los encabezados, pies y notas no se editan aquí	les capçaleres, els peus i les notes no s'editen aquí
+sin cambios	sense canvis
+sin resultados	no hi ha resultats
+el documento no se puede leer para exportarlo	el document no es pot llegir per a exportar-lo
+{} y {} caracteres elegidos, de {}	{} i {} caràcters seleccionats, de {}
+{}, {} caracteres	{}, {} caràcters
+palabra	paraula
+palabras	paraules
+Aquí no se puede cambiar el texto	Aquí no es pot canviar el text
+El texto ha cambiado: vuelve a pulsar sobre la palabra	El text ha canviat: torneu a fer clic a la paraula
+diccionario dañado	diccionari malmès
+# RustyCalc
+1 celda cambiada	1 cel·la canviada
+{} celdas cambiadas	{} cel·les canviades
+{} de {}: el resto es el resultado de una fórmula o un formato	{} de {}: la resta són el resultat d'una fórmula o d'un format
+Hoja «{}» eliminada (Ctrl+Z la recupera)	S'ha suprimit el full «{}» (Ctrl+Z el recupera)
+Alinear arriba	Alinea a la part superior
+Borrar contenido	Suprimeix el contingut
+Centrar en vertical	Centra verticalment
+Contabilidad  €	Comptabilitat  €
+Copiar	Copia
+Cortar	Retalla
+Ctrl+Mayús+L	Ctrl+Maj+L
+Ctrl+Mayús+V	Ctrl+Maj+V
+El contenido de esta celda es demasiado largo para editarlo aquí	El contingut d'aquesta cel·la és massa llarg per a editar-lo aquí
+Eliminar columnas	Suprimeix les columnes
+Eliminar filas	Suprimeix les files
+Entero  1.235	Enter  1.235
+Euros  1.234,50 €	Euro  1.234,50 €
+Fecha  17/12/2026	Data  17/12/2026
+Fecha larga	Data llarga
+Filtrar	Filtre automàtic
+Hay datos al lado de lo seleccionado	Hi ha dades al costat de la selecció
+Hora  14:30	Hora  14:30
+Inmovilizar hasta aquí	Congela files i columnes
+Insertar columnas a la derecha	Insereix columnes després
+Insertar columnas a la izquierda	Insereix columnes abans
+Insertar filas debajo	Insereix files a sota
+Insertar filas encima	Insereix files a sobre
+Insertar gráfico…	Insereix un diagrama…
+La hoja está protegida: esta celda no se puede cambiar	El full està protegit: aquesta cel·la no es pot canviar
+Mostrar	Mostra
+Movilizar filas y columnas	Descongela files i columnes
+Número  1.234,50	Nombre  1.234,50
+Ocultar	Amaga
+Ordenar toda la tabla	Ordena tota la taula
+Pegado especial…	Enganxament especial…
+Pegar	Enganxa
+Pegar sin formato	Enganxa text sense format
+Porcentaje  12,50 %	Percentatge  12,50 %
+Quitar el filtro	Suprimeix el filtre automàtic
+Quitar formato	Neteja la formatació directa
+Selecciona solo las filas o columnas que quieras cambiar	Seleccioneu només les files o columnes que voleu canviar
+Seleccionar todo	Selecciona-ho tot
+Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Si ordeneu només la selecció, les seves files deixaran de coincidir amb la resta.
+Solo la selección	Només la selecció actual
+Tachado	Ratllat
+Promedio: {}    Recuento: {}    Suma: {}	Mitjana: {}    Recompte: {}    Suma: {}
+Recuento: {}	Recompte: {}
+# Printing
+CUPS no contesta	CUPS no respon
+CUPS no está instalado	CUPS no està instal·lat
+Carta	Carta
+Oficio	Legal
+error desconocido	error desconegut
+este sistema no imprime con CUPS	aquest sistema no imprimeix amb CUPS
+ (solo las primeras 3000 páginas)	 (només les primeres 3000 pàgines)
+ (predeterminada)	 (predeterminada)
+1 hoja de papel	1 full de paper
+{} hojas de papel	{} fulls de paper
+150 ppp	150 ppp
+300 ppp	300 ppp
+3 por página	3 per pàgina
+6 por página	6 per pàgina
+Abrir en el visor	Obre al visualitzador
+Abrir en el visor de PDF	Obre al visualitzador de PDF
+Asunto	Assumpte
+Autor	Autor
+Buscando impresoras…	S'estan cercant impressores…
+Caras	Cares
+Comentarios como notas del PDF	Comentaris com a anotacions PDF
+Con notas	Amb notes
+Contenido	Contingut
+Copias	Còpies
+Diapositivas	Diapositives
+Doble: borde corto	Doble cara: vora curta
+Doble: borde largo	Doble cara: vora llarga
+Enlaces activos (web e índice)	Enllaços actius (web i índex)
+Enviado a la impresora	S'ha enviat a la impressora
+Espera a que termine de leerse	Espereu que acabi de carregar-se
+Estas:	Aquestes:
+Exportar como PDF	Exporta com a PDF
+Exportar…	Exporta…
+Hoja activa	Full actiu
+Impresora	Impressora
+Imprimir	Imprimeix
+Intercaladas	Intercala
+La actual	L'actual
+La que se ve	Diapositiva actual
+Lo elegido	Selecció
+Marcadores con las diapositivas	Adreces d'interès per a les diapositives
+Marcadores con las hojas	Adreces d'interès per als fulls
+Marcadores con los títulos	Adreces d'interès per als títols
+Nada que imprimir	No hi ha res per imprimir
+No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	No hi ha impressores de CUPS: podeu obrir-lo al visualitzador de PDF i imprimir des d'allà.
+No hay ninguna impresora	No hi ha cap impressora
+Orientación	Orientació
+Papel	Paper
+Por hoja	Per full
+Preparando la vista previa…	S'està preparant la previsualització…
+Páginas	Pàgines
+Resolución	Resolució
+Selección	Selecció
+Sin pérdidas	Sense pèrdues
+Todas	Totes
+Todo el libro	Tot el full de càlcul
+Título	Títol
+Una cara	Una cara
+Imágenes	Imatges
+Márgenes anchos (5 cm a los lados)	Marges amples (5 cm als costats)
+Márgenes estrechos (1,27 cm)	Marges estrets (1,27 cm)
+Márgenes normales (2,5 cm)	Marges normals (2,5 cm)
+Abierto en el visor de PDF: imprime desde ahí{}	S'ha obert al visualitzador de PDF: imprimiu des d'allà{}
+Espera a que termine el PDF anterior	Espereu que acabi el PDF anterior
+Exportado a {}{}	S'ha exportat a {}{}
+hay algo en el archivo que no se puede pasar a PDF	hi ha alguna cosa al fitxer que no es pot passar a PDF
+no hay nada que imprimir	no hi ha res per imprimir
+# RustyImpress
+Fin de la presentación. Pulsa para salir.	Fi de la presentació. Feu clic per a sortir.
+Amarillo	Groc
+Aplicar a todas	Aplica a totes les diapositives
+Azul	Blau
+Blanco	Blanc
+Color del contorno	Color de la línia
+Cuadro de texto	Quadre de text
+Diapositiva nueva	Diapositiva nova
+Diapositiva nueva (Ctrl+M)	Diapositiva nova (Ctrl+M)
+Duplicar	Duplica la diapositiva
+Enviar al fondo	Envia al fons
+Gris	Gris
+Insertar cuadro de texto, imagen, forma o tabla	Insereix un quadre de text, una imatge, una forma o una taula
+Mayús+F5	Maj+F5
+Naranja	Taronja
+Negro	Negre
+No hay nada que deshacer	No hi ha res per desfer
+No hay nada que rehacer	No hi ha res per refer
+Presentar desde aquí	Comença des de la diapositiva actual
+Presentar desde el principio	Comença des de la primera diapositiva
+Rojo	Vermell
+Sin contorno	Sense línia
+Traer al frente	Porta al davant
+Traer al frente o enviar al fondo	Porta al davant o envia al fons
+Transición al llegar a esta diapositiva	Transició quan aparegui aquesta diapositiva
+Transición…	Transició…
+Verde	Verd
+ese archivo no es una imagen PNG, JPEG, GIF o BMP	aquest fitxer no és una imatge PNG, JPEG, GIF o BMP
+hay algo en la presentación que no se puede guardar	hi ha alguna cosa a la presentació que no es pot desar
+la imagen es demasiado grande	la imatge és massa gran
+no es una presentación	no és una presentació
+no hay nada abierto	no hi ha res obert
+no se está escribiendo	no s'està editant text
+no se ha podido hacer	no s'ha pogut fer
+no se puede editar	no es pot editar
+tiene algo que no se sabe cambiar	té alguna cosa que no es pot canviar
+Haga clic para añadir notas	Feu clic per a afegir notes
+Nueva	Nova
+Organizar	Organitza
+Transición	Transició
+# Spelling
+(Sin sugerencias)	(Sense suggeriments)
+Alemania	Alemanya
+Alemán	Alemany
+Aragonés	Aragonès
+Argentina	Argentina
+Asturiano	Asturià
+Autocorrección al escribir	Correcció automàtica mentre s'escriu
+Añadir al diccionario	Afegeix al diccionari
+Brasil	Brasil
+Buscando sugerencias…	S'estan cercant suggeriments…
+Cambiar	Corregeix
+Cargando el diccionario…	S'està carregant el diccionari…
+Catalán	Català
+El de cada texto	El de cada text
+España	Espanya
+Español	Espanyol
+Estados Unidos	Estats Units
+Euskera	Basc
+Francia	França
+Francés	Francès
+Gallego	Gallec
+Idioma del documento…	Llengua del document…
+Ignorar	Ignora-ho un cop
+Ignorar todo	Ignora-ho tot
+Inglés	Anglès
+Italia	Itàlia
+Italiano	Italià
+México	Mèxic
+Neerlandés	Neerlandès
+No está en el diccionario:	No és al diccionari:
+No hay diccionarios instalados	No hi ha cap diccionari instal·lat
+No quedan palabras por revisar.	S'ha completat la verificació ortogràfica.
+Ortografía	Ortografia
+Ortografía…	Ortografia…
+Portugal	Portugal
+Portugués	Portuguès
+Reino Unido	Regne Unit
+Revisar al escribir	Verificació ortogràfica automàtica
+Sugerencias:	Suggeriments:
+Ortografía: {}	Ortografia: {}
+# LibreOffice and file dialogs
+LibreOffice ha tardado demasiado	LibreOffice ha tardat massa
+LibreOffice no pudo convertir el archivo	LibreOffice no ha pogut convertir el fitxer
+no hay carpeta de caché	no hi ha carpeta de memòria cau
+ (primer contenido)	 (primer contingut)
+CSV (solo esta hoja)	CSV (només aquest full)
+Documento de Word	Document de Word
+Documento de texto ODF	Document de text ODF
+Exportar a PDF	Exporta com a PDF
+Guardar como	Anomena i desa
+Hoja de cálculo ODF	Full de càlcul ODF
+Insertar imagen	Insereix una imatge
+Libro de Excel	Llibre d'Excel
+Mismo formato	Mateix format
+Página web	Pàgina web
+Texto sin formato	Text sense format
+Todos los archivos	Tots els fitxers
+Todos los documentos	Tots els documents
+ (trabajo {})	 (tasca {})
+Enviado a {}{}{}	S'ha enviat a {}{}{}
+Borrar	Suprimeix
+Debe dar VERDADERO; como si fuera la de la primera celda	Ha de donar VERTADER; s'escriu com per a la primera cel·la
+Solo lo dice; se puede dejar o cancelar.	Només informa; el valor es pot mantenir o cancel·lar.
+Hoja1	Full1
+Haga clic para añadir un título	Feu clic per a afegir un títol
+Haga clic para añadir un subtítulo	Feu clic per a afegir text
+Haga clic para añadir texto	Feu clic per a afegir text
+Haga clic para añadir una imagen	Feu clic per a afegir una imatge
+Supr	Supr
+Intro	Retorn
+Inicio	Inici
+Fin	Fi
+RePag	RePàg
+AvPag	AvPàg
+Código: {}	Codi de format: {}
+no se puede abrir {}: {}	no es pot obrir {}: {}
+no se pudo preparar la conversión: {}	no s'ha pogut preparar la conversió: {}
+no se pudo iniciar LibreOffice: {}	no s'ha pogut iniciar LibreOffice: {}
+no se pudo abrir: {}	no s'ha pogut obrir: {}
+no se ha guardado: {}	no s'ha desat: {}
+Primera página distinta	Primera pàgina diferent
+No se ha impreso: {}	No s'ha imprès: {}
+Sin impresoras: {}	No hi ha impressores: {}
+ × {} copias	 × {} còpies
+«{}» no es un número de página	«{}» no és un número de pàgina
+escribe páginas entre 1 y {}, como 1-3, 5	escriviu pàgines entre 1 i {}, com ara 1-3, 5
+[{} formas]	[{} formes]
+# Preferences, donate, help
+no se sabe dónde guardar las preferencias	no hi ha on desar les preferències
+ruta sin carpeta	camí sense carpeta
+Donar	Fes un donatiu
+No volver a mostrar	No ho tornis a mostrar
+RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	RustyOffice és un paquet ofimàtic lliure, fet per a ser ràpid i lleuger.
+Si te resulta útil, un donativo ayuda a seguir desarrollándola.	Si us és útil, un donatiu ajuda a continuar desenvolupant-lo.
+Ver ▾	Visualitza ▾
+Ver {}%	Visualitza {}%
+Acerca de RustyOffice…	Quant al RustyOffice…
+Ayuda ▾	Ajuda ▾
+Código fuente	Codi font
+Preferencias…	Preferències…
+Preferencias	Preferències
+Cada minuto	Cada minut
+Cada {} minutos	Cada {} minuts
+Centímetros	Centímetres
+Claro	Clar
+Oscuro	Fosc
+Copia de recuperación	Còpia de recuperació
+Del sistema	Del sistema
+Guardar automáticamente los que ya tienen nombre	Desa automàticament els documents que ja tenen nom
+Idioma del corrector	Llengua del corrector
+Letra de los nuevos	Lletra dels documents nous
+Nunca	Mai
+Para comentarios y control de cambios	Per als comentaris i el control de canvis
+Pulgadas	Polzades
+Revisar la ortografía al escribir	Revisa l'ortografia mentre s'escriu
+Tema	Tema
+Tu nombre	El vostre nom
+Unidades	Unitats
+Idioma de la interfaz	Llengua de la interfície
+# Templates and recovery
+Guardar como plantilla…	Desa com a plantilla…
+Nuevo desde plantilla…	Nou des d'una plantilla…
+Desde plantilla…	Des d'una plantilla…
+La plantilla es demasiado grande.	La plantilla és massa gran.
+este tipo de documento no se puede crear aquí	aquest tipus de document no es pot crear aquí
+no se ha podido leer entero	no s'ha pogut llegir sencer
+tiene algo que RustyOffice no sabe leer	té alguna cosa que RustyOffice no pot llegir
+Abrir la carpeta	Obre la carpeta
+Guardar como plantilla	Desa com a plantilla
+Nuevo desde plantilla	Nou des d'una plantilla
+el documento se ha cerrado	el document s'ha tancat
+falta el nombre	falta el nom
+no hay carpeta de plantillas	no hi ha carpeta de plantilles
+no se puede leer entero	no es pot llegir sencer
+un CSV no puede ser plantilla: guárdalo antes como libro de Excel	un fitxer CSV no pot ser una plantilla: deseu-lo primer com a llibre d'Excel
+ya hay demasiadas con ese nombre	ja n'hi ha massa amb aquest nom
+Plantillas	Plantilles
+Carta formal	Carta formal
+Currículum	Currículum
+Informe	Informe
+Fax o nota	Fax o nota
+Factura	Factura
+Presupuesto	Pressupost
+Gastos mensuales	Pressupost mensual
+Horario semanal	Horari setmanal
+Presentación clara	Presentació clara
+Presentación oscura	Presentació fosca
+el archivo está dañado	el fitxer està malmès
+este documento no se puede guardar como plantilla	aquest document no es pot desar com a plantilla
+no es una plantilla que se sepa abrir	no és una plantilla que es pugui obrir
+Descartar todos	Descarta-ho tot
+Documento nuevo, nunca guardado	Document nou, mai desat
+Guardar en…	Desa a…
+Más tarde	Més tard
+Recuperar	Recupera
+Recuperar documentos	Recuperació de documents
+Recuperar todos	Recupera-ho tot
+no se ha abierto	no s'ha obert
+sin carpeta de recuperación	sense carpeta de recuperació
+Sin título	Sense títol
+otra ventana ya la ha recuperado	una altra finestra ja l'ha recuperat
+# Subtotals, pivot tables, goal seek, CSV
+(sin título)	(sense títol)
+Agrupar por	Agrupa per
+Función	Funció
+La hoja no tiene grupos	El full no té grups
+Pon el cursor en un grupo o en su fila de total	Poseu el cursor en un grup o en la seva fila de total
+Pon el cursor en una tabla con títulos y datos, o elígela entera	Poseu el cursor en una taula amb títols i dades, o seleccioneu-la sencera
+Subtotales	Subtotals
+Sumar en:	Calcula els subtotals per a:
+Actualizar la tabla dinámica	Actualitza la taula dinàmica
+Agrupar columnas	Agrupa les columnes
+Agrupar filas	Agrupa les files
+Alt+Mayús+←	Alt+Maj+←
+Alt+Mayús+→	Alt+Maj+→
+Buscar objetivo…	Cerca de l'objectiu…
+Cambiar la tabla dinámica…	Edita la taula dinàmica…
+Desagrupar columnas	Desagrupa les columnes
+Desagrupar filas	Desagrupa les files
+Estadísticas descriptivas	Estadístiques descriptives
+Importar CSV…	Importa un CSV…
+Mostrar detalle	Mostra els detalls
+Mostrar u ocultar el detalle	Mostra o amaga els detalls
+Ocultar detalle	Amaga els detalls
+Opciones al guardar como CSV…	Opcions per a desar com a CSV…
+Quitar el esquema	Suprimeix l'esquema
+Quitar la tabla dinámica	Suprimeix la taula dinàmica
+Subtotales…	Subtotals…
+Tabla dinámica…	Taula dinàmica…
+Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arrossegueu els camps a les caixes, o seleccioneu-ne un i premeu de l'1 al 4. Feu clic en un camp d'una caixa per a triar-ne els elements.
+Cambiar la tabla dinámica	Edita la taula dinàmica
+Campos	Camps
+Dónde:	On:
+En la celda	A la cel·la
+Escribe la celda donde va la tabla, como H1	Escriviu la cel·la on va la taula, com ara H1
+Filas	Files
+Filtros	Filtres
+Hoja nueva	Full nou
+Pon el cursor en una tabla dinámica	Poseu el cursor en una taula dinàmica
+Tabla dinámica	Taula dinàmica
+Tabla dinámica actualizada	S'ha actualitzat la taula dinàmica
+Total de columnas	Totals de columnes
+Total de filas	Totals de files
+← Campos	← Camps
+Aplicar	Aplica
+Buscar objetivo	Cerca de l'objectiu
+Celda con la fórmula	Cel·la de la fórmula
+Celda variable	Cel·la de la variable
+Descartar	Descarta
+Escribe el valor buscado, un número	Escriviu el valor de l'objectiu, un nombre
+Escribe la celda de la fórmula, como B5	Escriviu la cel·la de la fórmula, com ara B5
+Escribe la celda variable, como B2	Escriviu la cel·la de la variable, com ara B2
+Valor buscado	Valor de l'objectiu
+Codificación:	Joc de caràcters:
+Comillas en todos los textos	Posa totes les cel·les de text entre cometes
+Comillas:	Delimitador de cadenes:
+Decimales con punto (1.5)	Decimals amb punt (1.5)
+Desde la fila:	Des de la fila:
+Dobles "	Dobles "
+Escribe el separador, un solo carácter	Escriviu el separador, un sol caràcter
+Juntar separadores	Fusiona els delimitadors
+Las hojas se guardarán así como CSV	Els fulls es desaran així com a CSV
+No hay nada que leer con estas opciones	No hi ha res per llegir amb aquestes opcions
+Opciones al guardar como CSV	Opcions per a desar com a CSV
+Otro	Altre
+Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Feu clic a la capçalera d'una columna, o premeu Espai, per a canviar-ne el tipus. ← → seleccionen una columna.
+Separador:	Separador:
+Simples '	Simples '
+Tabulador	Tabulació
+# Mail merge
+(vacía)	(buida)
+1 copia	1 còpia
+Aviso:	Avís:
+Aviso: el documento no tiene campos, todas las copias serán iguales	Avís: el document no té camps, totes les còpies seran iguals
+Campos (se ponen en el cursor)	Camps (s'insereixen al cursor)
+Cancelado	S'ha cancel·lat
+Combinar correspondencia	Combinació de correspondència
+Combinar correspondencia es para documentos de texto	La combinació de correspondència és per a documents de text
+Combinar correspondencia…	Combinació de correspondència…
+Componiendo las páginas…	S'estan compaginant les pàgines…
+Documento	Document
+Elegir…	Tria…
+Excel, ODS o CSV	Excel, ODS o CSV
+Filtrar…	Filtre…
+Generar	Genera
+La primera fila da los nombres de los campos	La primera fila dona els noms dels camps
+Leyendo los datos…	S'estan llegint les dades…
+Ningún registro coincide	Cap registre coincideix
+No hay registros elegidos	No hi ha registres seleccionats
+Nombre de cada PDF:	Nom de cada PDF:
+PDF por registro…	Un PDF per registre…
+Primero elige los datos	Primer trieu les dades
+Registros	Registres
+Ver con datos	Previsualitza amb dades
+Vista previa	Previsualització
+hacer el PDF	fer el PDF
+no se ha podido leer ese archivo	no s'ha pogut llegir aquest fitxer
+Carpeta para los PDF	Carpeta per als PDF
+Datos para combinar	Dades per combinar
+El archivo de datos es demasiado grande	El fitxer de dades és massa gran
+El libro no tiene hojas visibles	El full de càlcul no té fulls visibles
+Ese archivo no es una hoja de cálculo	Aquest fitxer no és un full de càlcul
+Guardar el PDF combinado	Desa el PDF combinat
+Hojas de cálculo y CSV	Fulls de càlcul i CSV
+No es un archivo	No és un fitxer
+hay algo en el documento que no se puede combinar	hi ha alguna cosa al document que no es pot combinar
+no se ha podido empezar	no s'ha pogut començar
+El documento no tiene campos de combinación: ponlos con los botones del panel	El document no té camps de combinació: afegiu-los amb els botons del quadre
+Pon el cursor en el documento para poder combinarlo	Poseu el cursor al document per a poder-lo combinar
+# Writer: styles, navigator, objects, tables, page
+Estilos	Estils
+Navegador	Navegador
+Azul claro	Blau clar
+(el mismo)	(el mateix)
+1,5 líneas	1,5 línies
+Actualizando…	S'està actualitzant…
+Basado en	Hereta de
+Carácter	Caràcter
+El estilo necesita un nombre	L'estil necessita un nom
+El tamaño va de 1 a 1638 puntos	La mida va d'1 a 1638 punts
+En uso	Estils aplicats
+Espacio antes	Espai a sobre
+Espacio después	Espai a sota
+Estilo siguiente	Estil següent
+Interlineado	Interlineat
+Mi estilo	El meu estil
+Nuevo desde la selección…	Estil nou a partir de la selecció…
+Nuevo estilo desde la selección	Estil nou a partir de la selecció
+Pon un nombre al estilo	Doneu un nom a l'estil
+Primera línea	Primera línia
+Sangría derecha	Sagnat després del text
+Sangría izquierda	Sagnat abans del text
+Sencillo	Senzill
+Tamaño (pt)	Mida (pt)
+Tipo	Tipus
+Triple	Triple
+Ya hay un estilo con ese nombre	Ja hi ha un estil amb aquest nom
+Comentarios	Comentaris
+Imágenes y objetos	Imatges i objectes
+Marcadores	Adreces d'interès
+No hay títulos, tablas ni imágenes.	No hi ha títols, taules ni imatges.
+Tablas	Taules
+Títulos	Títols
+Ajuste del texto…	Ajustament…
+Alto	Alçada
+Alto (cm)	Alçada (cm)
+Ancho	Amplada
+Ancho (cm)	Amplada (cm)
+Arriba y abajo	A dalt i a baix
+Borde	Vora
+Borde…	Vora…
+Cada lado va de 0 a 90 y tiene que quedar algo que ver	Cada costat va de 0 a 90 i n'ha de quedar alguna cosa visible
+Contorno…	Línia…
+Convertir texto en tabla	Converteix el text en una taula
+Cuadrado	Quadrat
+Cuadro de texto…	Quadre de text…
+Delante del texto	Davant del text
+Descripción	Descripció
+Detrás del texto	Darrere del text
+El grosor va de 0,25 a 20 puntos	L'amplada va de 0,25 a 20 punts
+Elipse	El·lipse
+En línea con el texto (como carácter)	En línia amb el text (com a caràcter)
+Ese tamaño no cabe en una página	Aquesta mida no cap en una pàgina
+Ese tamaño no vale	Aquesta mida no és vàlida
+Esta imagen no se puede girar	Aquesta imatge no es pot girar
+Estrecho	Estret
+Flecha	Fletxa
+Forma…	Forma…
+Girar 90° a la derecha	Gira 90° a la dreta
+Girar 90° a la izquierda	Gira 90° a l'esquerra
+Grosor	Amplada
+Grosor (pt)	Amplada (pt)
+Mantener la proporción	Mantén la proporció
+Recortar (en % de la imagen)	Escapça (en % de la imatge)
+Recortar…	Escapça…
+Rectángulo	Rectangle
+Rectángulo redondeado	Rectangle arrodonit
+Relleno…	Emplenament…
+Tamaño…	Mida…
+Texto alternativo	Text alternatiu
+Texto alternativo…	Text alternatiu…
+Texto de la forma (Mayús+Intro: otra línea)	Text de la forma (Maj+Retorn: línia nova)
+Texto de la forma…	Text de la forma…
+     Color de página ▸	     Color de la pàgina ▸
+Dos columnas	Dues columnes
+Tres columnas	Tres columnes
+Alinear abajo	Alinea a la part inferior
+Alinear al centro	Alinea al mig
+Bordes: ninguno	Vores: cap
+Bordes: solo el contorno	Vores: només les exteriors
+Bordes: todos	Vores: totes
+Combinar celdas	Fusiona les cel·les
+Convertir tabla en texto	Converteix la taula en text
+De mayor a menor	Descendent
+De menor a mayor	Ascendent
+Dividir celda	Divideix les cel·les
+El cursor no está en una tabla	El cursor no és en una taula
+Insertar columna a la izquierda	Insereix una columna abans
+Insertar fila encima	Insereix una fila a sobre
+La primera fila es la cabecera	La primera fila és la capçalera
+No partir la fila entre páginas	No divideixis la fila entre pàgines
+Orden	Ordre
+Ordenar filas	Ordena les files
+Ordenar filas…	Ordena les files…
+Por la columna	Per la columna
+Propiedades de celda ▸	Propietats de la cel·la ▸
+Repetir como cabecera en cada página	Repeteix la fila de capçalera a cada pàgina
+# Messages of the merged features
+Datos: {}	Dades: {}
+# Pivot table functions
+Suma	Suma
+Cuenta	Recompte
+Promedio	Mitjana
+Máx	Màx.
+Mín	Mín.
+Producto	Producte
+Contar números	Compta els nombres
+DesvEst	DesvEst
+DesvEstP	DesvEstP
+Parte de {} · 	Part de {} · 
+No se puede leer la plantilla: {}	No es pot llegir la plantilla: {}
+no se puede editar: {}	no es pot editar: {}
+Documento combinado con {}: guárdalo donde quieras	Document combinat amb {}: deseu-lo on vulgueu
+Hecho: «Combinado {}», {}	Fet: «Combinat {}», {}
+Hoja: {}	Full: {}
+No se encuentra {}: elige dónde están los datos	No es troba {}: trieu on són les dades
+No se ha podido enlazar: {}	No s'ha pogut enllaçar: {}
+No se puede combinar: {}	No es pot combinar: {}
+PDF de {} páginas guardado en {}	S'ha desat un PDF de {} pàgines a {}
+{} PDF guardados en {}	S'han desat {} PDF a {}
+No se encuentra {}	No es troba {}
+Solo se usan los primeros {} registros	Només s'utilitzen els primers {} registres
+{} no tiene datos	{} no té dades
+Guardado como plantilla en {}	S'ha desat com a plantilla a {}
+No se ha creado el documento: {}	No s'ha creat el document: {}
+No se ha guardado la plantilla: {}	No s'ha desat la plantilla: {}
+No se puede crear {}: {}	No es pot crear {}: {}
+Se guarda en {}	Es desa a {}
+Tus plantillas: {}	Les vostres plantilles: {}
+Importar {}	Importa {}
+Modificar el estilo «{}»	Modifica l'estil «{}»
+{} Otros estilos ({})	{} Altres estils ({})
+{}: escribe un número	{}: escriviu un nombre
+Sombreado: {}	Ombrejat: {}
+La fórmula da {}. ¿Poner ese valor en la celda?	La fórmula dona {}. Voleu posar aquest valor a la cel·la?
+No se ha podido hacer la copia de recuperación: {}	No s'ha pogut fer la còpia de recuperació: {}
+No se ha recuperado «{}»: {}	No s'ha recuperat «{}»: {}
+Recuperado de la copia {}: revísalo y guárdalo	S'ha recuperat de la còpia {}: reviseu-lo i deseu-lo
+de ayer a las {}	d'ahir a les {}
+de hoy a las {}	d'avui a les {}
+del {}-{}-{} a las {}	del {}-{}-{} a les {}
+y {} más: aparecerán al recuperar o descartar estos	i {} més: apareixeran quan recupereu o descarteu aquests
+{} no se cerró bien. Tenías estos cambios sin guardar:	{} no es va tancar correctament. Teníeu aquests canvis sense desar:
+Versión {}	Versió {}
+Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Aquí també apareixeran les vostres plantilles: deseu-les amb Fitxer > Desa com a plantilla
+# Impress: presenter console, slide sorter, master, animation
+Exportar diapositiva como PNG…	Exporta la diapositiva com a PNG…
+Actual	Actual
+Cambiar pantallas	Intercanvia les pantalles
+Esta diapositiva no tiene notas	Aquesta diapositiva no té notes
+Fin de la presentación	Fi de la presentació
+Pantalla negra	Pantalla negra
+Pausa	Pausa
+Reiniciar	Reinicia
+Seguir	Reprèn
+Siguiente	Següent
+Siguiente  ▶	Següent  ▶
+Siguiente: fin de la presentación	Següent: fi de la presentació
+Terminar	Finalitza
+Ver la presentación (C)	Mostra la diapositiva (C)
+Volver de negro	Surt de la pantalla negra
+◀  Anterior	◀  Anterior
+Anterior	Anterior
+Consola del presentador (C)	Consola del presentador (C)
+Diapositiva	Diapositiva
+Ir a la diapositiva ›	Ves a la diapositiva ›
+Terminar la presentación	Finalitza la presentació
+Agrupar	Agrupa
+Animación…	Animació…
+Desagrupar	Desagrupa
+Diseño de esta diapositiva	Disposició d'aquesta diapositiva
+Diseño…	Disposició…
+Efecto de entrada o salida de lo elegido	Efecte d'entrada o de sortida de la selecció
+Exportar como imagen PNG…	Exporta com a imatge PNG…
+Normal, clasificador de diapositivas, patrón y zoom	Normal, classificador de diapositives, mestre i zoom
+Patrón de diapositivas (solo lectura)	Diapositiva mestra (només lectura)
+Acercar	Apropa
+Ajustar a la ventana	Ajusta a la finestra
+Alejar	Allunya
+Clasificador de diapositivas	Classificador de diapositives
+Ctrl+−	Ctrl+−
+Elige antes una forma para animarla	Primer seleccioneu una forma per a animar-la
+Elige una forma para animarla	Seleccioneu una forma per a animar-la
+Entrada	Entrada
+Patrón de diapositivas	Diapositiva mestra
+Pulsa antes en una celda de la tabla	Primer feu clic en una cel·la de la taula
+Quitar animación	Suprimeix l'animació
+Salida	Sortida
+elige un grupo	seleccioneu un grup
+Animación	Animació
+Diseño	Disposició
+Diapositiva {} de {} · pantalla negra	Diapositiva {} de {} · pantalla negra
+Diapositiva {} de {} · pantalla blanca	Diapositiva {} de {} · pantalla blanca
+Diapositiva {} de {} · clic {} de {}	Diapositiva {} de {} · clic {} de {}
+Exportada la diapositiva {} a {}	S'ha exportat la diapositiva {} a {}
+No se ha exportado: {}	No s'ha exportat: {}
+# RustyDraw
+RustyDraw	RustyDraw
+Dibujo	Dibuix
+Dibujos	Dibuixos
+Dibujo {}	Dibuix {}
+Nuevo dibujo	Dibuix nou
+un dibujo	un dibuix
+Hacer dibujos, esquemas y diagramas	Feu dibuixos, esbossos i diagrames
+Dibujo ODF	Dibuix ODF
+Imagen PNG	Imatge PNG
+Imagen SVG	Imatge SVG
+Imagen PNG (esta página)	Imatge PNG (aquesta pàgina)
+Imagen SVG (esta página)	Imatge SVG (aquesta pàgina)
+Exportada la página {} a {}	S'ha exportat la pàgina {} a {}
+Exportar la página como PNG…	Exporta la pàgina com a PNG…
+Exportar la página como SVG…	Exporta la pàgina com a SVG…
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg	l'OpenDocument pla no es pot escriure: utilitzeu Anomena i desa per a triar .odt, .ods, .odp o .odg
+Página nueva	Pàgina nova
+Duplicar página	Duplica la pàgina
+Eliminar página	Suprimeix la pàgina
+Ver la página entera	Pàgina sencera
+Elegir y mover (Esc)	Selecciona i mou (Esc)
+Conector: une dos formas y las sigue al moverlas	Connector: uneix dues formes i les segueix quan es mouen
+Línea a mano alzada	Línia de forma lliure
+Formas	Formes
+Formas básicas	Formes bàsiques
+Trazo	Estil
+Estilo de la línea	Estil de la línia
+Grosor de la línea	Amplada de la línia
+Puntas	Fletxes
+Puntas de flecha	Extrems de fletxa
+Sin puntas	Sense fletxes
+Flecha al final	Fletxa al final
+Flecha al principio	Fletxa al principi
+Flechas en los dos extremos	Fletxes als dos extrems
+Flecha abierta al final	Fletxa oberta al final
+Flecha fina al final	Fletxa fina al final
+Círculo al final	Cercle al final
+Rombo al final	Rombe al final
+Voltear horizontalmente	Inverteix horitzontalment
+Voltear verticalmente	Inverteix verticalment
+Alinear	Alinea
+Alinear…	Alinea…
+Alinear y distribuir	Alinea i distribueix
+Alinear y distribuir…	Alinea i distribueix…
+Distribuir en horizontal	Distribueix horitzontalment
+Distribuir en vertical	Distribueix verticalment
+Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear	Porta al davant o envia al fons, agrupa, gira, inverteix i alinea
+Ajustar a la rejilla	Ajusta a la graella
+Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Ajusta a la graella (i els girs, de 15 en 15 graus)
+Elige antes una forma	Primer seleccioneu una forma
+Para distribuir hacen falta tres formas o más	Per a distribuir calen tres formes o més
+Triángulo	Triangle
+Triángulo rectángulo	Triangle rectangle
+Rombo	Rombe
+Paralelogramo	Paral·lelogram
+Trapecio	Trapezi
+Pentágono	Pentàgon
+Hexágono	Hexàgon
+Octágono	Octàgon
+Estrella	Estrella
+Flecha a la derecha	Fletxa a la dreta
+Flecha a la izquierda	Fletxa a l'esquerra
+Flecha arriba	Fletxa amunt
+Flecha abajo	Fletxa avall
+Corazón	Cor
+Nube	Núvol
+Cubo	Cub
+Cilindro	Cilindre
+# Spelling in Calc and Impress, AutoCorrect
+Opciones de autocorrección	Opcions de correcció automàtica
+Opciones de autocorrección…	Opcions de correcció automàtica…
+Opciones	Opcions
+Idioma	Llengua
+Añadir o cambiar	Afegeix o canvia
+Restaurar la tabla	Restaura la taula
+Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Enllaços i compleció: només RustyWriter. Negreta i subratllat: Writer i Impress.
+Poner en mayúscula la primera letra de cada frase	Posa en majúscula la primera lletra de cada frase
+Corregir DOs MAyúsculas iniciales	Corregeix DUes MAjúscules inicials
+Usar la tabla de reemplazo	Utilitza la taula de reemplaçament
+Comillas dobles tipográficas	Cometes dobles tipogràfiques
+Comillas simples y apóstrofo tipográficos	Cometes simples i apòstrof tipogràfics
+Reemplazar guiones (-- y « - » por –)	Reemplaça els guions (-- i « - » per –)
+*Negrita* y _subrayado_ automáticos	*Negreta* i _subratllat_ automàtics
+Reconocer direcciones web y de correo	Reconeix les adreces web i de correu
+Completar palabras	Compleció de paraules
+no se ha podido guardar la tabla de reemplazo: {}	no s'ha pogut desar la taula de reemplaçament: {}
+El predeterminado ({})	El predeterminat ({})
+sin carpeta	sense carpeta
+el texto ha cambiado	el text ha canviat
+la celda ha cambiado	la cel·la ha canviat
+la celda no se puede cambiar	la cel·la no es pot canviar
+la hoja ya no está	el full ja no hi és
+no es una hoja	no és un full de càlcul
+no se ha podido cambiar la celda	no s'ha pogut canviar la cel·la
+ya no se está escribiendo	ja no s'està editant
+las notas han cambiado	les notes han canviat
+# Common tools: find options and results
+1 resultado	1 resultat
+{} resultados	{} resultats
+Corchete sin cerrar	Claudàtor sense tancar
+Diapositiva {}	Diapositiva {}
+Página {}	Pàgina {}
+Distinguir mayúsculas (Alt+C)	Distingeix entre majúscules i minúscules (Alt+C)
+Solo palabras completas (Alt+W)	Només paraules senceres (Alt+W)
+Expresiones regulares (Alt+R)	Expressions regulars (Alt+R)
+Escape desconocido	Seqüència d'escapament desconeguda
+Expresión demasiado larga	Expressió massa llarga
+Falta un paréntesis	Falta un parèntesi
+Repetición sin nada antes	No hi ha res a repetir
+# Common tools: document properties
+Propiedades…	Propietats…
+ por {}	 per {}
+1 diapositiva	1 diapositiva
+1 hoja	1 full
+1 página	1 pàgina
+Creado: {}	Creat: {}
+Estadísticas: {}	Estadístiques: {}
+Los cambios se guardan con el documento.	Els canvis es desen amb el document.
+Modificado: {}	Modificat: {}
+Palabras clave	Paraules clau
+Propiedades cambiadas: se guardan con el documento	S'han canviat les propietats: es desen amb el document
+Propiedades del documento	Propietats del document
+Tamaño: {} KB	Mida: {} KB
+las propiedades del documento no se han podido guardar	no s'han pogut desar les propietats del document
+no hay documento	no hi ha cap document
+{} celdas con datos en esta	{} cel·les amb dades en aquest
+{} diapositivas	{} diapositives
+{} hojas	{} fulls
+{} páginas	{} pàgines
+Categoría	Categoria
+# Common tools: special characters
+Buscar por nombre o código (U+20AC)	Cerca per nom o codi (U+20AC)
+Flechas para elegir, Intro inserta y Esc cierra.	Fletxes per a triar, Retorn insereix i Esc tanca.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	Els primers són els darrers utilitzats. Retorn insereix; Esc tanca.
+Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	Per a inserir un caràcter, escriviu dins d'un quadre de text o d'una forma
+# Common tools: accessibility
+Alto contraste	Alt contrast
+# Common tools: export
+Exportar diapositiva como SVG…	Exporta la diapositiva com a SVG…
+Presentación ODF	Presentació ODF
+Presentación de PowerPoint	Presentació de PowerPoint
+Texto enriquecido (RTF)	Text enriquit (RTF)
+# Common tools: hyperlinks in slides and drawings
+Abrir hipervínculo	Obre l'enllaç
+Para poner un enlace, escribe o elige texto dentro de un cuadro	Per a afegir un enllaç, escriviu o seleccioneu text dins d'un quadre
+Solo se admiten enlaces a páginas web y a correos	Només s'admeten enllaços a pàgines web i a adreces de correu
+Una página web o un correo. Sin dirección se quita el enlace.	Una pàgina web o una adreça de correu. Sense adreça, se suprimeix l'enllaç.
+el texto ya no está	el text ja no hi és
+# RustyImpress: master view, backgrounds and designs
+Colores y fuentes…	Colors i lletres…
+Colores y fuentes de toda la presentación	Colors i lletres de tota la presentació
+Editar el patrón	Edita el mestre
+Fondo…	Fons…
+Fondo de la diapositiva	Fons de la diapositiva
+Cerrar vista de patrón	Tanca la visualització mestra
+Patrón: {}	Mestre: {}
+Diseño: {}	Disposició: {}
+Patrón	Mestre
+Este fondo en todas las diapositivas	Aquest fons a totes les diapositives
+Sin fondo propio	Sense fons propi
+Esto se hace en las diapositivas: cierra antes la vista de patrón	Això es fa a les diapositives: primer tanqueu la visualització mestra
+No se ha puesto el fondo: {}	No s'ha posat el fons: {}
+esta diapositiva no tiene un color de fondo propio	aquesta diapositiva no té un color de fons propi
+la presentación no tiene patrón	la presentació no té mestre
+esto no tiene fondo	això no té fons
+no existe ese diseño	aquest disseny no existeix
+la presentación no tiene tema	la presentació no té tema
+el tema está dañado	el tema està malmès
+Azul oscuro	Blau fosc
+Crema	Crema
+Granate	Granat
+Gris claro	Gris clar
+Gris oscuro	Gris fosc
+Verde claro	Verd clar
+Verde oscuro	Verd fosc
+Cálido	Càlid
+Violeta	Violeta
+Mar	Mar
+Clásico	Clàssic
+Grises	Grisos
+Más menús	Més menús
+Ver	Visualitza
+Encabezado y pie de página…	Capçalera i peu de pàgina…
+Encabezado y pie de página	Capçalera i peu de pàgina
+Aplicar solo a esta	Aplica només a aquesta
+No mostrar en la diapositiva de título	No ho mostris a la diapositiva de títol
+Número de diapositiva	Número de diapositiva
+Se actualiza sola	S'actualitza automàticament
+# RustyImpress: animation effects
+Empezar al hacer clic	Inicia en fer clic
+Empezar con la anterior	Inicia amb l'anterior
+Empezar después de la anterior	Inicia després de l'anterior
+Énfasis	Èmfasi
+Aparecer	Apareix
+Desvanecer	Esvaïment
+Volar	Vola cap a dins
+Barrido	Escombrat
+Zoom	Zoom
+Pulso	Pulsació
+Girar	Gira
+Trayectoria a la derecha	Trajectòria: dreta
+Trayectoria a la izquierda	Trajectòria: esquerra
+Trayectoria hacia abajo	Trajectòria: avall
+Trayectoria hacia arriba	Trajectòria: amunt
+Exportar todas como PNG…	Exporta totes les diapositives com a PNG…
+Exportadas {} diapositivas como {}-N.png	S'han exportat {} diapositives com a {}-N.png
+Este tiempo en todas	Aquest temps a totes les diapositives
+Pasar al hacer clic	Avança en fer clic
+Pasar sola a los {} s	Avança després de {} s
+Pares e impares distintos	Pàgines senars i parells diferents
+Página X de Y	Pàgina X de Y
+     Bordes de página…	     Vores de la pàgina…
+     Formato de página…	     Format de la pàgina…
+     Marca de agua…	     Marca d'aigua…
+ de 	 de 
+Página 	Pàgina 
+Alineación vertical	Alineació vertical
+BORRADOR	ESBORRANY
+Bordes de página	Vores de la pàgina
+Con borde	Amb vora
+Continuo	Contínua
+Diagonal	Diagonal
+Distancia	Distància
+Distancia al texto (pt)	Distància al text (pt)
+El grosor va de 0,25 a 12 puntos	L'amplada va de 0,25 a 12 punts
+El número de la primera página va de 0 a 99999	El número de la primera pàgina va de 0 a 99999
+Empezar en (vacío: seguir)	Comença a (buit: continua)
+Encabezado desde el borde (cm)	Capçalera des de la vora (cm)
+Estilo	Estil
+Formato de página	Format de la pàgina
+La distancia va de 0 a 31 puntos	La distància va de 0 a 31 punts
+La transparencia va de 0 a 100	La transparència va de 0 a 100
+Línea entre columnas	Línia entre columnes
+Marca de agua	Marca d'aigua
+Margen derecho	Marge dret
+Margen derecho (cm)	Marge dret (cm)
+Margen inferior	Marge inferior
+Margen inferior (cm)	Marge inferior (cm)
+Margen izquierdo	Marge esquerre
+Margen izquierdo (cm)	Marge esquerre (cm)
+Margen superior	Marge superior
+Margen superior (cm)	Marge superior (cm)
+No se pudo cambiar la página	No s'ha pogut canviar la pàgina
+Números de página	Números de pàgina
+Pie	Peu de pàgina
+Pie desde el borde (cm)	Peu des de la vora (cm)
+Texto (vacío: sin marca)	Text (buit: sense marca d'aigua)
+Transparencia	Transparència
+Transparencia (%)	Transparència (%)
+Interlineado (veces, pt o mín pt)	Interlineat (vegades, pt o mín. pt)
+No dividir el párrafo	Mantén les línies juntes
+Salto de página antes	Salt de pàgina abans
+Tabulaciones…	Tabulacions…
+Decimal	Decimal
+Escribe la posición de la tabulación	Escriviu la posició de la tabulació
+Guiones ------	Guionets ------
+La posición va de 0 a 50 cm	La posició va de 0 a 50 cm
+Posición (cm)	Posició (cm)
+Puntos ......	Punts ......
+Quitar las que hay	Suprimeix les existents
+Tabulaciones	Tabulacions
+hay	definides
+mín	mín.
+ninguna	cap
+Reiniciar la numeración	Reinicia la numeració
+Seguir la numeración anterior	Continua la numeració anterior
+Empezar la numeración en…	Comença la numeració a…
+Empezar la numeración en	Comença la numeració a
+El número va de 0 a 99999	El número va de 0 a 99999
+Leyenda…	Llegenda…
+Índice de ilustraciones…	Taula de figures…
+Ecuación	Equació
+Etiqueta	Etiqueta
+Ilustración	Figura
+Leyenda	Llegenda
+Tabla	Taula
+Índice de ilustraciones	Taula de figures
+Cambiar el alto de las filas	Canviar l'alçada de les files
+Cambiar el ancho de las columnas	Canviar l'amplada de les columnes
+Contraseña	Contrasenya
+Dar formato a las celdas	Formatar les cel·les
+Desproteger hoja…	Desprotegeix el full…
+Desproteger la estructura del libro	Desprotegeix l'estructura del llibre
+Desproteger la estructura del libro…	Desprotegeix l'estructura del llibre…
+Desproteger la hoja	Desprotegeix el full
+Estructura del libro desprotegida	S'ha desprotegit l'estructura del llibre
+Estructura del libro protegida	S'ha protegit l'estructura del llibre
+Insertar columnas	Inserir columnes
+Insertar filas	Inserir files
+Insertar hipervínculos	Inserir enllaços
+Las contraseñas no coinciden	Les contrasenyes no coincideixen
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	No es podran afegir, suprimir, moure, amagar ni canviar de nom els fulls.
+Ordenar	Ordenar
+Proteger hoja…	Protegeix el full…
+Proteger la estructura del libro	Protegeix l'estructura del llibre
+Proteger la estructura del libro…	Protegeix l'estructura del llibre…
+Proteger la hoja «{}»	Protegeix el full «{}»
+Repetir contraseña	Confirmeu la contrasenya
+Seleccionar celdas protegidas	Seleccionar les cel·les protegides
+Seleccionar celdas sin proteger	Seleccionar les cel·les desprotegides
+Sin contraseña, cualquiera puede quitar la protección.	Sense contrasenya, qualsevol pot treure la protecció.
+Todos los usuarios de esta hoja pueden:	Tots els usuaris d'aquest full poden:
+Usar el filtro automático	Utilitzar el filtre automàtic
+Gestionar nombres…	Gestiona els noms…
+(no hay nombres)	(no hi ha noms)
+Añadir	Afegeix
+Elige en la lista el nombre que quieres cambiar	Trieu a la llista el nom que voleu canviar
+Elige en la lista el nombre que quieres eliminar	Trieu a la llista el nom que voleu suprimir
+Está en una hoja oculta	És en un full amagat
+Gestionar nombres	Gestiona els noms
+Libro	Llibre
+Nombre «{}» definido para {}	S'ha definit el nom «{}» per a {}
+Se refiere a	Fa referència a
+«{}» no es una referencia ni un nombre válido	«{}» no és una referència ni un nom vàlid
+«{}» no se refiere a un rango	«{}» no fa referència a un interval
+Ámbito	Àmbit
+(ninguna)	(cap)
+Columna	Columna
+El filtro necesita una fila de títulos y datos debajo	El filtre necessita una fila de títols i dades a sota
+En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».	En els textos, * és qualsevol text i ? qualsevol lletra amb «és igual a» i «no és igual a».
+Escribe cuántos, con un número entero	Escriviu quants, amb un nombre enter
+Filtro estándar	Filtre estàndard
+Quitar el filtro de esta columna	Suprimeix el filtre d'aquesta columna
+el N % mayor	el N % més gran
+el N % menor	el N % més petit
+es igual a	és igual a
+es mayor o igual que	és major o igual que
+es mayor que	és major que
+es menor o igual que	és menor o igual que
+es menor que	és menor que
+los N mayores	els N més grans
+los N menores	els N més petits
+no empieza por	no comença per
+no es igual a	no és igual a
+no termina en	no acaba en
+o bien	o bé
+y además	i a més
+Filtro estándar…	Filtre estàndard…
+Impresión de la hoja…	Impressió del full…
+Ajustar a páginas	Ajusta a pàgines
+Columnas que se repiten	Columnes que es repeteixen
+Escala	Escala
+Escala (%)	Escala (%)
+Escribe la escala	Escriviu l'escala
+Escribe las columnas así: A:B	Escriviu les columnes així: A:B
+Escribe las filas así: 1:2	Escriviu les files així: 1:2
+Escribe un número	Escriviu un nombre
+Filas que se repiten	Files que es repeteixen
+Impresión de «{}»	Impressió de «{}»
+Páginas de alto	Pàgines d'alçada
+Páginas de ancho	Pàgines d'amplada
+Quitar el salto de página de esta columna	Suprimeix el salt de pàgina d'aquesta columna
+Quitar el salto de página de esta fila	Suprimeix el salt de pàgina d'aquesta fila
+Salto de página antes de esta columna	Salt de pàgina abans d'aquesta columna
+Salto de página antes de esta fila	Salt de pàgina abans d'aquesta fila
+por ejemplo, 1:2	per exemple, 1:2
+por ejemplo, A:B	per exemple, A:B
+vacío: las que hagan falta	buit: les que calguin
+Insertar imagen…	Insereix una imatge…
+Esa imagen no es PNG, JPEG, GIF ni BMP	Aquesta imatge no és PNG, JPEG, GIF ni BMP
+La imagen está vacía	La imatge és buida
+Un CSV no guarda imágenes: guárdalo como Excel	Un CSV no conserva imatges: deseu-lo com a Excel
+# Spreadsheet locale
+Configuración regional	Configuració regional
+Predeterminada: {}	Predeterminada: {}
+Español (España)	Espanyol (Espanya)
+Inglés (Estados Unidos)	Anglès (EUA)
+Inglés (Reino Unido)	Anglès (Regne Unit)
+El archivo cifrado está dañado o se ha modificado.	El fitxer xifrat està malmès o s'ha modificat.
+Este archivo está protegido con contraseña.	Aquest fitxer està protegit amb contrasenya.
+Este archivo usa un cifrado que RustyOffice no conoce ({}).	Aquest fitxer utilitza un xifratge que RustyOffice no coneix ({}).
+La contraseña no es correcta.	La contrasenya és incorrecta.
+no se ha podido cifrar: {}	no s'ha pogut xifrar: {}
+Contraseña de «{}»	Contrasenya de «{}»
+Escribe la contraseña	Escriviu la contrasenya
+Escribir la contraseña…	Introduïu la contrasenya…
+Guardado sin contraseña	S'ha desat sense contrasenya
+Guardar con contraseña	Desa amb contrasenya
+Guardar con contraseña…	Desa amb contrasenya…
+Quitar la contraseña	Suprimeix la contrasenya
+Si la olvidas, no hay forma de recuperar el archivo.	Si l'oblideu, no hi ha manera de recuperar el fitxer.
+Protegido con contraseña	Protegit amb contrasenya
+Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Els fitxers amb contrasenya no es passen a LibreOffice: obriu-los directament allà
+El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.	El fitxer xifrat no té comprovació d'integritat: no es pot saber si algú l'ha canviat.
+Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.	Aquest format no admet contrasenya: deseu-lo com a .docx, .xlsx, .pptx, .odt, .ods, .odp o .odg.
+Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Aquest format no es pot xifrar: qualsevol podrà llegir la còpia.
+Guardar sin contraseña	Desa sense contrasenya
+«{}» se guardará sin contraseña	«{}» es desarà sense contrasenya
+Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Un document amb contrasenya no es pot desar com a plantilla: les plantilles no es xifren. Primer suprimiu-ne la contrasenya.
+Ese formato no se puede cifrar: cualquiera podrá leerlos.	Aquest format no es pot xifrar: qualsevol els podrà llegir.
+Hacer los PDF sin contraseña	Fes els PDF sense contrasenya
+Los PDF combinados quedarán sin contraseña	Els PDF combinats quedaran sense contrasenya
+Conector curvo	Connector corbat
+Conector estándar	Connector estàndard
+Conector recto	Connector directe
+Tipo de conector: estándar, recto o curvo	Tipus de connector: estàndard, directe o corbat
+Almacenamiento interno	Emmagatzematge intern
+Anillo	Anell
+Arco de bloque	Arc en bloc
+Bisel	Bisell
+Cara sonriente	Cara somrient
+Cheurón	Galó
+Cinta perforada	Cinta perforada
+Combinar	Fusiona
+Conector	Connector
+Conector fuera de página	Connector fora de pàgina
+Corchete derecho	Claudàtor dret
+Corchete izquierdo	Claudàtor esquerre
+Cruz	Creu
+Cuerda	Corda
+Decisión	Decisió
+Decágono	Decàgon
+Diagrama de flujo	Diagrama de flux
+Disco magnético	Disc magnètic
+Dobles corchetes	Claudàtors dobles
+Dobles llaves	Claus dobles
+Entrada manual	Entrada manual
+Esquina doblada	Cantonada doblegada
+Estrella de 10 puntas	Estrella de 10 puntes
+Estrella de 12 puntas	Estrella de 12 puntes
+Estrella de 16 puntas	Estrella de 16 puntes
+Estrella de 24 puntas	Estrella de 24 puntes
+Estrella de 32 puntas	Estrella de 32 puntes
+Estrella de 4 puntas	Estrella de 4 puntes
+Estrella de 5 puntas	Estrella de 5 puntes
+Estrella de 6 puntas	Estrella de 6 puntes
+Estrella de 7 puntas	Estrella de 7 puntes
+Estrella de 8 puntas	Estrella de 8 puntes
+Estrellas	Estrelles
+Explosión 1	Explosió 1
+Explosión 2	Explosió 2
+Extraer	Extreu
+Flecha a rayas	Fletxa ratllada
+Flecha arriba y abajo	Fletxa amunt i avall
+Flecha con muesca	Fletxa amb osca
+Flecha doblada	Fletxa doblegada
+Flecha doblada hacia arriba	Fletxa doblegada cap amunt
+Flecha en cuatro direcciones	Fletxa de 4 direccions
+Flecha izquierda y derecha	Fletxa esquerra i dreta
+Flechas de bloque	Fletxes de bloc
+Formas de símbolo	Formes de símbol
+Heptágono	Heptàgon
+Igual	Igual
+Intercalar	Intercala
+Llamada de flecha a la derecha	Llegenda de fletxa dreta
+Llamada de flecha a la izquierda	Llegenda de fletxa esquerra
+Llamada de flecha abajo	Llegenda de fletxa avall
+Llamada de flecha arriba	Llegenda de fletxa amunt
+Llamada de nube	Llegenda de núvol
+Llamada ovalada	Llegenda ovalada
+Llamada rectangular	Llegenda rectangular
+Llamada rectangular redondeada	Llegenda rectangular arrodonida
+Llamadas	Llegendes
+Llave derecha	Clau dreta
+Llave izquierda	Clau esquerra
+Luna	Lluna
+Lágrima	Llàgrima
+Marco	Marc
+Menos	Menys
+Más	Més
+Onda	Ona
+Operación manual	Operació manual
+Pentágono de flecha	Fletxa pentagonal
+Preparación	Preparació
+Proceso	Procés
+Proceso alternativo	Procés alternatiu
+Proceso predefinido	Procés predefinit
+Prohibido	Prohibit
+Rayo	Llamp
+Rectángulo con esquina cortada	Rectangle amb cantonada retallada
+Retraso	Retard
+Sector circular	Sector circular
+Sol	Sol
+Tarjeta	Targeta
+Terminador	Terminador
+Unión	Unió de suma
+Estilo de relleno: degradado, trama o transparencia	Estil d'emplenament: degradat, trama o transparència
+Color liso	Color pla
+Degradado diagonal	Degradat diagonal
+Degradado horizontal	Degradat horitzontal
+Degradado radial	Degradat radial
+Degradado vertical	Degradat vertical
+Las formas se quedan donde están	Les formes es queden on són
+Pantalla 16:9	Pantalla 16:9
+Página	Pàgina
+Sin transparencia	Sense transparència
+Transparencia del 50 %	Transparència del 50 %
+Transparencia del 75 %	Transparència del 75 %
+el ancho y el alto van en centímetros	l'amplada i l'alçada són en centímetres
+Estilo de relleno…	Estil d'emplenament…
+Página…	Pàgina…
+Líneas horizontales	Línies horitzontals
+Líneas verticales	Línies verticals
+Diagonales ascendentes	Diagonals ascendents
+Diagonales descendentes	Diagonals descendents
+Cuadrícula	Graella
+Cuadrícula diagonal	Graella diagonal
+Capa nueva	Capa nova
+Capa por defecto	Capa per defecte
+Capas	Capes
+Elige antes las formas que quieres mover	Primer seleccioneu les formes que voleu moure
+Escribe antes el nombre de la capa	Primer escriviu el nom de la capa
+Mover aquí	Mou aquí
+No caben más capas	No hi caben més capes
+Para mover formas a una capa, elígelas antes de abrir esto	Per a moure formes a una capa, seleccioneu-les abans d'obrir això
+Se imprime	S'imprimeix
+Siempre visible	Sempre visible
+Visible	Visible
+Ya hay una capa con ese nombre	Ja hi ha una capa amb aquest nom
+Capas…	Capes…
+Capa…	Capa…
+Línea de cota: mide lo que va de un punto a otro	Línia de cota: mesura la distància d'un punt a un altre
+Elige antes las formas que quieres exportar	Primer seleccioneu les formes que voleu exportar
+Exportada la selección a {}	S'ha exportat la selecció a {}
+las formas ya no están	les formes ja no hi són
+seleccion	seleccio
+Exportar la selección como PNG…	Exporta la selecció com a PNG…
+Exportar la selección como SVG…	Exporta la selecció com a SVG…
+Ajustar a las formas	Ajusta a les formes
+Reglas	Regles
+Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	S'ha inserit; {} elements de l'SVG (textos, imatges…) no s'han pogut importar
+el SVG es demasiado grande	l'SVG és massa gran
+Al hacer clic	En fer clic
+Con la anterior	Amb l'anterior
+Desde abajo	Des de baix
+Desde arriba	Des de dalt
+Desde la derecha	Des de la dreta
+Desde la izquierda	Des de l'esquerra
+Después de la anterior	Després de l'anterior
+Duración (s)	Durada (s)
+Efecto	Efecte
+Entrada: Aparecer	Entrada: Apareix
+Entrada: Barrido	Entrada: Escombrat
+Entrada: Desvanecer	Entrada: Esvaïment
+Entrada: Volar	Entrada: Vola cap a dins
+Entrada: Zoom	Entrada: Zoom
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	Aquesta diapositiva no té animacions. Seleccioneu una forma i utilitzeu el menú Animació.
+Forma	Forma
+Otro efecto	Un altre efecte
+Otro efecto (se conserva tal cual)	Un altre efecte (es conserva tal com és)
+Panel de animación	Quadre d'animació
+Quitar	Suprimeix
+Retraso (s)	Retard (s)
+Salida: Barrido	Sortida: Escombrat
+Salida: Desaparecer	Sortida: Desapareix
+Salida: Desvanecer	Sortida: Esvaïment
+Salida: Volar	Sortida: Vola cap a fora
+Salida: Zoom	Sortida: Zoom
+el retraso tiene que ser un número de segundos	el retard ha de ser un nombre de segons
+esta diapositiva tiene animaciones que aquí no se saben cambiar	aquesta diapositiva té animacions que aquí no es poden canviar
+la duración tiene que ser un número de segundos	la durada ha de ser un nombre de segons
+Énfasis: Girar	Èmfasi: Gira
+Énfasis: Pulso	Èmfasi: Pulsació
+Efectos de la diapositiva en orden	Efectes de la diapositiva en ordre
+Presentar, ensayar los tiempos y configurar la presentación	Presenta, assaja els cronometratges i configura la presentació
+Esquema	Esquema
+Panel de animación…	Quadre d'animació…
+Página de notas	Pàgina de notes
+esta diapositiva no tiene sitio para este texto	aquesta diapositiva no té lloc per a aquest text
+solo un título sin texto puede pasar a la diapositiva anterior	només un títol sense text pot passar a la diapositiva anterior
+Presentación	Presentació de diapositives
+Configuración de la presentación	Paràmetres de la presentació de diapositives
+Configuración de la presentación…	Paràmetres de la presentació de diapositives…
+Desde el principio	Des del començament
+Desde la diapositiva	Des de la diapositiva
+Desde la diapositiva actual	Des de la diapositiva actual
+Ensayar los tiempos	Assaja els cronometratges
+Guardar cambios	Desa els canvis
+Números del 1 al {}, por ejemplo 1, 3, 5-7	Números de l'1 al {}, per exemple 1, 3, 5-7
+Pasar las diapositivas con sus tiempos	Avança les diapositives amb els cronometratges
+Personalizada: {}	Personalitzada: {}
+Presentaciones personalizadas	Presentacions personalitzades
+Presentaciones personalizadas…	Presentacions personalitzades…
+Presentar «{}»	Presenta «{}»
+Repetir hasta pulsar Esc	Repeteix fins que es premi Esc
+Todas las diapositivas	Totes les diapositives
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	Encara no n'hi ha cap. Escriviu un nom i les seves diapositives i premeu «Nova».
+demasiadas diapositivas	massa diapositives
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	escriviu quines diapositives, per exemple 1, 3, 5-7
+escribe un nombre	escriviu un nom
+escribe un número de diapositiva entre 1 y {}	escriviu un número de diapositiva entre 1 i {}
+«{}» no es una diapositiva entre 1 y {}	«{}» no és una diapositiva entre 1 i {}
+Tiempos guardados en {} diapositivas	S'han desat els cronometratges a {} diapositives
+no se puede leer el vídeo o sonido	no es pot llegir el vídeo o el so
+Descubrir	Descobreix
+Disolver	Dissol
+Total	Total
+Cubrir	Cobreix
+Este vídeo o sonido no se puede reproducir por seguridad	Per seguretat, aquest vídeo o so no es pot reproduir
+no hay dónde dejar el vídeo o sonido	no hi ha on desar el vídeo o el so
+Letra capital…	Caplletra…
+Cada página	Cada pàgina
+Cada sección	Cada secció
+Continua	Continu
+Distancia al texto (cm)	Distància al text (cm)
+Distancia al texto (cm, 0: automática)	Distància al text (cm, 0: automàtica)
+Empezar en	Comença a
+Escribe un número de 1 a 100 y un comienzo de 1 a 100000	Escriviu un nombre d'1 a 100 i un inici d'1 a 100000
+La letra capital ocupa de 2 a 10 líneas	La caplletra ocupa de 2 a 10 línies
+La letra capital tiene de 1 a 20 letras	La caplletra té d'1 a 20 lletres
+Letra capital	Caplletra
+Letras	Lletres
+Mostrar cada	Mostra cada
+Mostrar cada (líneas)	Mostra cada (línies)
+No hay diccionario de sinónimos para {}	No hi ha cap tesaurus instal·lat per a {}
+No hay sinónimos de «{}»	No hi ha sinònims de «{}»
+No se pudo cambiar la numeración	No s'ha pogut canviar la numeració de línies
+Nombre del archivo	Nom del fitxer
+Numeración de líneas	Numeració de línies
+Numeración de líneas…	Numeració de línies…
+Numerar las líneas	Numera les línies
+Numerar las líneas de este párrafo	Numera les línies d'aquest paràgraf
+Palabra	Paraula
+Pon el cursor en una palabra	Poseu el cursor en una paraula
+Separación silábica automática	Partició automàtica de mots
+Separar sílabas en este párrafo	Partició de mots en aquest paràgraf
+Sinónimos	Tesaurus
+Sinónimos…	Tesaurus…
+Volver a empezar	Torna a començar
+Marca de agua con imagen…	Marca d'aigua amb imatge…
+Marca de agua con imagen	Marca d'aigua amb imatge
+Archivo de la imagen	Fitxer de la imatge
+Desvaída	Esvaïda
+Quitar la marca de agua	Suprimeix la marca d'aigua
+Escribe dónde está la imagen	Escriviu on és la imatge
+La imagen es demasiado grande	La imatge és massa gran
+Ese archivo no es una imagen PNG, JPEG, GIF o BMP	Aquest fitxer no és una imatge PNG, JPEG, GIF o BMP
+No se pudo poner la marca de agua	No s'ha pogut posar la marca d'aigua
+     Marca de agua con imagen…	     Marca d'aigua amb imatge…
+# RustyCalc: Function Wizard
+Asistente de funciones (Ctrl+F2)	Auxiliar de funcions (Ctrl+F2)
+Asistente de funciones	Auxiliar de funcions
+Base de datos	Base de dades
+Búsqueda y referencia	Cerca i referència
+El texto de la celda ha cambiado	El text de la cel·la ha canviat
+Elige una función	Trieu una funció
+Escribe los argumentos y pulsa Intro	Escriviu els arguments i premeu Retorn
+Estadística	Estadística
+Fecha y hora	Data i hora
+Financieras	Financeres
+Ingeniería	Enginyeria
+Lógicas	Lògiques
+Matemáticas y trigonometría	Matemàtiques i trigonometria
+Ninguna función coincide	Cap funció coincideix
+Resultado: no se puede calcular todavía	Resultat: encara no es pot calcular
+Resultado: {}	Resultat: {}
+Usadas recientemente	Utilitzades recentment
+Entrada automática	Entrada automàtica
+Dividir ventana	Divideix la finestra
+Quitar la división	Suprimeix la divisió
+# RustyCalc: split window and cell styles
+Estilo de la celda	Estil de la cel·la
+Actualizar el estilo con la selección	Actualitza l'estil a partir de la selecció
+Borrar el estilo «{}»	Suprimeix l'estil «{}»
+Bueno	Bo
+Crear	Crea
+Cálculo	Càlcul
+Encabezado 1	Encapçalament 1
+Encabezado 2	Encapçalament 2
+Entrada de datos	Entrada
+Escribe un nombre para el estilo	Escriviu un nom per a l'estil
+Malo	Dolent
+Neutral	Neutre
+Nombre del estilo	Nom de l'estil
+Nota	Nota
+Nuevo estilo a partir de la selección…	Estil nou a partir de la selecció…
+Nuevo estilo de celda	Estil de cel·la nou
+Predeterminado	Per defecte
+Salida de datos	Sortida
+Texto de advertencia	Text d'avís
+Toma el formato de la celda activa y se aplica a la selección	Agafa el format de la cel·la activa i s'aplica a la selecció
+Énfasis 1	Èmfasi 1
+Énfasis 2	Èmfasi 2
+Énfasis 3	Èmfasi 3
+La celda no tiene un estilo con nombre	La cel·la no té cap estil amb nom
+El estilo predeterminado no se puede borrar	L'estil per defecte no es pot suprimir
+El libro ya tiene demasiados estilos	El llibre ja té massa estils
+La primera columna tiene los rótulos	La primera columna té les etiquetes
+De arriba abajo (filas)	De dalt a baix (files)
+De izquierda a derecha (columnas)	D'esquerra a dreta (columnes)
+Dirección                   	Direcció                    
+Distinguir mayúsculas y minúsculas	Distingeix entre majúscules i minúscules
+Fila {}	Fila {}
+Orden natural (2 antes que 10)	Ordre natural (2 abans que 10)
+Orden personalizado 	Ordre personalitzat 
+(ninguno)	(cap)
