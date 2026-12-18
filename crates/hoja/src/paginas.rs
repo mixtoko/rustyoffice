@@ -139,6 +139,12 @@ mod pruebas {
         let (m, x) = releer(&mut e, &l);
         let h = &m.hojas[0];
         assert_eq!(h.impresion.ajustar, Some((2, 0)));
+        // LibreOffice writes `man="true"`.
+        let mut q = ooxml::Paquete::de_bytes(e.bytes(&l).unwrap()).unwrap();
+        let y = x.replace("man=\"1\"", "man=\"true\"");
+        q.poner("xl/worksheets/sheet1.xml", y.into_bytes());
+        let mut q = ooxml::Paquete::de_bytes(q.escribir().unwrap()).unwrap();
+        assert_eq!(Libro::de_paquete(&mut q, &mut |_| {}).unwrap().hojas[0].impresion.saltos.0, [10, 20]);
         assert_eq!(h.impresion.saltos, (vec![10, 20], vec![3]));
         assert_eq!((m.zona_impresa(0).1, m.columnas_impresas(0)), (Some((0, 1)), Some((0, 0))));
         assert!(x.contains(r#"<rowBreaks count="2" manualBreakCount="2"><brk id="10" max="16383" man="1"/><brk id="20" max="16383" man="1"/></rowBreaks>"#), "{x}");
