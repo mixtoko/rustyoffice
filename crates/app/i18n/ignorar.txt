@@ -211,3 +211,4 @@ Válido hasta
 heading 1
 heading 2
 ☐ Urgente     ☐ Para revisar     ☐ Responder     ☐ Para su información
+echo 'no system default destination'
