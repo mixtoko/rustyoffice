@@ -17,7 +17,7 @@ mod estructura;
 pub mod filtro;
 pub mod nuevo;
 pub mod trozos;
-pub use estilizar::Estilizar;
+pub use estilizar::{Estilizar, LadoBorde};
 pub mod volcar;
 
 use estilos::{AlinH, Estilos, Fuente};
