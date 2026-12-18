@@ -1273,8 +1273,14 @@ impl Xlsx {
             if let Some(k) = d.breaks.0.range(f + 1..).next() {
                 end = end.min(*k);
             }
+            // Inside merged ranges the rows are alike (covered cells) until one of them ends; the
+            // row where one starts has its spanning cell.
+            for i in &e.comb {
+                end = end.min(d.merged[*i].2.saturating_add(1));
+            }
             let end = end.max(f + 1);
-            let single = !e.comb.is_empty() || d.comments.range((f, 0)..(f + 1, 0)).next().is_some() || d.breaks.0.contains(&f);
+            let starts = e.comb.iter().any(|i| d.merged[*i].0 == f);
+            let single = starts || d.comments.range((f, 0)..(f + 1, 0)).next().is_some() || d.breaks.0.contains(&f);
             let n = if single { 1 } else { end - f };
             let mut empty = vec![];
             self.row(t, e, f, n, None, false, &mut empty);
