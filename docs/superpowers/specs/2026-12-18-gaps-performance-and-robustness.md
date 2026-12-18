@@ -23,10 +23,15 @@ causes, won the memory back and more, and cleaned up the tests.
    The bisect over the 21 first-parent merges found no step worth reverting.
 3. **The window-time "regressions" in the first fair bench were outliers**: the bench took the
    median of three single window starts, and one start in a busy second is twice as slow. It
-   now does as many rounds as `--runs`.
+   now does as many rounds as `--runs`. Window times are also quantised by the compositor's
+   repaint: `grande.pptx` 48 → 64 ms is exactly one frame of weston's 60 Hz clock, and the same
+   binary measures 49 or 65 ms from one bench to the next.
 4. **The binary did grow 1.6 MB** (`.text` 16.2 → 17.6 MB): RustCrypto for password-protected
    files, the draw tools, the function wizard, typography. That is the cost of the features;
-   see "Tried and rejected" for what the compiler settings can do about it.
+   see "Tried and rejected" for what the compiler settings can do about it. Wave 6 added
+   4.2 MB more (23.5 → 27.7 MB): the AT-SPI accessibility stack alone (zbus, zvariant,
+   accesskit_unix, accesskit_consumer, async-io) is 1.6 MB, plus TIFF and WebP images, the
+   translations and the dictionary installer.
 
 ## The real cause of most of the PSS: startup code spread over the binary
 
@@ -57,6 +62,21 @@ matched too. `RUSTYOFFICE_NO_STARTUP_ORDER=1` turns it off.
 Code pages mapped after opening pequeno.docx: 7.0 MB → 3.5 MB (2.3 of the 2.7 MB startup
 section, 1.2 MB of the rest).
 
+After merging wave 6 (accessibility, clipboard, eight languages, dictionary installer) the
+startup code grew to 1648 functions (3.3 MB section). Same build with and without the script:
+
+| Small file, PSS (MB, median of 3) | develop ef58ebb, plain | this branch |
+|---|---|---|
+| pequeno.xlsx | 25.9 | 17.5 |
+| pequeno.csv | 25.1 | 16.9 |
+| pequeno.docx | 25.5 | 17.7 |
+| pequeno.pptx | 25.9 | 18.0 |
+
+Code mapped for pequeno.docx: 11.8 MB of `.text` → 2.9 MB of the startup section plus 2.5 MB
+of the rest. `tools/startup_order.py --continue` adds passes on top of the current script;
+once all aliases of a traced function are listed, opening a document touches only about ten
+code pages outside the section.
+
 ## Tried and rejected
 
 | Change | Binary | Speed | Verdict |
@@ -82,10 +102,13 @@ section, 1.2 MB of the rest).
 
 ## Remaining gaps
 
-1. More startup passes or a coverage-guided list could pull the last 1.2 MB of scattered code
-   pages in; `.rodata` (2 MB mapped, mostly the bundled Carlito faces) is not ordered.
+1. `.rodata` (3 MB mapped, mostly the bundled Carlito faces) is not ordered. The AT-SPI
+   adapter connects to D-Bus at startup on Linux (its thread and code are mapped even when no
+   screen reader runs).
 2. The first keystroke and the first click still fault scattered pages; a scenario with
    `--script` in the startup trace would cover typing too.
 3. `startup.ld` has to be refreshed after big changes to startup (`tools/startup_order.py`,
    about 5 minutes a pass); nothing breaks when it is stale, it just helps less.
-4. softbuffer's `kms` feature (DRM backend) is compiled in but never used by winit windows.
+4. The baseline in `tools/baseline.txt` (11:26, before waves 5 and 6) was not rewritten: memory
+   is 2 to 4 MB lower than it, times are equal within a frame, but the binary is 32 % larger
+   because of the features since then.
