@@ -66,6 +66,7 @@ dependencies = [
  "image",
  "libc",
  "maquetacion",
+ "odf",
  "ooxml",
  "pdf",
  "presentacion",
@@ -1215,6 +1216,14 @@ dependencies = [
  "objc2 0.5.3",
  "objc2-core-location",
  "objc2-foundation 0.2.2",
+]
+
+[[package]]
+name = "odf"
+version = "0.1.0"
+dependencies = [
+ "ooxml",
+ "zip",
 ]
 
 [[package]]

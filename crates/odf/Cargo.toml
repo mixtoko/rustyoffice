@@ -1,0 +1,7 @@
+[package]
+name="odf"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+ooxml.workspace=true
+zip.workspace=true
