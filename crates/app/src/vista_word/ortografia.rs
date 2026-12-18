@@ -246,10 +246,11 @@ impl Revisor {
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let v = std::panic::catch_unwind(|| d.sugerencias(&w, max)).unwrap_or_default();
-            let _ = tx.send(v.clone());
+            // Primero a la memoria: quien reciba por el canal ya las encuentra allí.
             if let Ok(mut b) = buzon.lock() {
-                b.push(Llegada::Sugerencias(k, v));
+                b.push(Llegada::Sugerencias(k, v.clone()));
             }
+            let _ = tx.send(v);
             if let Some(e) = em {
                 e(Evento::Ortografia);
             }

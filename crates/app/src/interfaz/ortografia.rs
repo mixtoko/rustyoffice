@@ -518,6 +518,16 @@ mod pruebas {
         }
         b.pintar();
     }
+    /// Clic derecho y, si las sugerencias no llegaron a tiempo (máquina cargada), se esperan.
+    fn derecho(b: &mut Banco, x: f32, y: f32) {
+        b.app.pulsar_derecho(x, y);
+        esperar_sug(b);
+    }
+    fn esperar_sug(b: &mut Banco) {
+        while b.app.orto.palabra.as_ref().is_some_and(|p| p.sug.is_none()) {
+            b.esperar_evento();
+        }
+    }
     fn texto(b: &mut Banco) -> String {
         b.app.hacer(Accion::Todo);
         let s = vw(b).copiar();
@@ -532,7 +542,7 @@ mod pruebas {
         // La última se está escribiendo, pero ya cuenta como desconocida.
         assert_eq!(vw(&mut b).marcadas(), ["camion", "casaa"]);
         let (x, y) = vw(&mut b).punto_errata(0).unwrap();
-        b.app.pulsar_derecho(x, y);
+        derecho(&mut b, x, y);
         let Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) = &b.app.menu else { panic!("sin menú") };
         assert_eq!(v[0].texto, "camión");
         assert!(v.iter().any(|o| o.texto == "Ignorar todo") && v.iter().any(|o| o.texto == "Añadir al diccionario"));
@@ -554,7 +564,7 @@ mod pruebas {
         let mut b = banco();
         teclea(&mut b, "hola camion ");
         let (x, y) = vw(&mut b).punto_errata(0).unwrap();
-        b.app.pulsar_derecho(x, y);
+        derecho(&mut b, x, y);
         // Como si no hubieran llegado a tiempo: el menú lo dice y se rehace al llegar.
         b.app.orto.palabra.as_mut().unwrap().sug = None;
         let (mx, my) = b.app.orto.en_menu.unwrap();
@@ -564,6 +574,7 @@ mod pruebas {
             _ => String::new(),
         };
         assert_eq!(primera(&b), "Buscando sugerencias…");
+        // Ya están en la memoria del revisor: llegan con el aviso.
         b.app.ortografia_lista();
         assert_eq!(primera(&b), "camión");
         // Si el menú ya se cerró, no se vuelve a abrir.
@@ -579,11 +590,11 @@ mod pruebas {
         teclea(&mut b, "xyzzy qwerty hola ");
         assert_eq!(vw(&mut b).marcadas(), ["xyzzy", "qwerty"]);
         let (x, y) = vw(&mut b).punto_errata(0).unwrap();
-        b.app.pulsar_derecho(x, y);
+        derecho(&mut b, x, y);
         b.accion(Accion::Orto(Oo::IgnorarTodo));
         assert_eq!(vw(&mut b).marcadas(), ["qwerty"]);
         let (x, y) = vw(&mut b).punto_errata(0).unwrap();
-        b.app.pulsar_derecho(x, y);
+        derecho(&mut b, x, y);
         b.accion(Accion::Orto(Oo::Anadir));
         assert!(vw(&mut b).marcadas().is_empty());
         let r = crate::vista_word::ortografia::pruebas::ruta_de_pruebas();
@@ -639,10 +650,12 @@ mod pruebas {
         teclea(&mut b, "uno camion dos casaa uno");
         vw(&mut b).al_principio();
         b.tecla(Tecla::F7, false);
+        esperar_sug(&mut b);
         assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("camion"));
         // Lo elegido en el documento es la palabra.
         assert_eq!(vw(&mut b).copiar(), "camion");
         b.tecla(Tecla::Intro, false);
+        esperar_sug(&mut b);
         assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("casaa"));
         b.accion(Accion::Orto(Oo::Ignorar));
         assert_eq!(b.app.orto.panel.as_ref().and_then(|p| p.mensaje), Some(TERMINADO));
@@ -651,6 +664,7 @@ mod pruebas {
         assert_eq!(vw(&mut b).marcadas(), ["casaa"]);
         // Con el cursor en otro sitio, Intro es del documento.
         b.tecla(Tecla::F7, false);
+        esperar_sug(&mut b);
         assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("casaa"));
         vw(&mut b).al_principio();
         b.tecla(Tecla::Intro, false);
