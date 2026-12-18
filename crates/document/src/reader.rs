@@ -413,7 +413,7 @@ impl DocReader<'_> {
                 }
                 "cr" => self.put(v, c, RunContent::LineBreak, x.id, false),
                 "noBreakHyphen" => self.put(v, c, RunContent::Text("\u{2011}".into()), x.id, false),
-                "softHyphen" => {}
+                "softHyphen" => self.put(v, c, RunContent::Text("\u{AD}".into()), x.id, false),
                 "sym" => {
                     let k = x.attr("char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32);
                     if let Some(k) = k {
@@ -1359,6 +1359,7 @@ impl Document {
             track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
             even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
             hyphenation: aj.as_ref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
+            hyphen_options: aj.as_ref().map(crate::typography::hyphen_options).unwrap_or_default(),
             default_tab: aj
                 .as_ref()
                 .and_then(|a| a.child("defaultTabStop"))

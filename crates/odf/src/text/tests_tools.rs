@@ -51,3 +51,25 @@ fn index_from_libreoffice() {
     let t: Vec<String> = e.doc.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { Some(p.text()) } else { None }).collect();
     assert_eq!(t, ["Índice", "A", "agua, 1", "El agua y la pera."]);
 }
+
+#[test]
+fn hyphenation_options_both_ways() {
+    use document::typography::HyphenOptions;
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "Hola\u{AD}mundo", &[]).unwrap();
+    e.set_hyphenation(s, true).unwrap();
+    e.set_hyphen_options(s, HyphenOptions { zone: 12., limit: 3, no_caps: true }).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let st = part(&o.bytes, "styles.xml");
+    assert!(st.contains("fo:hyphenation-ladder-count=\"3\"") && st.contains("loext:hyphenation-zone=\"12pt\"") && st.contains("loext:hyphenation-no-caps=\"true\""), "{st}");
+    assert!(part(&o.bytes, "content.xml").contains("Hola\u{AD}mundo"));
+    let f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    assert_eq!(f.doc.hyphen_options, HyphenOptions { zone: 12., limit: 3, no_caps: true });
+    // A LibreOffice file without a zone keeps LibreOffice's, which is none.
+    let styles = r#"<style:default-style style:family="paragraph"><style:paragraph-properties fo:hyphenation-ladder-count="no-limit"/><style:text-properties fo:hyphenate="true"/></style:default-style>"#;
+    let b = odt(styles, "", "<text:p>Hola</text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#);
+    let f = editor(&to_docx(&b).unwrap().bytes);
+    assert_eq!(f.doc.hyphen_options, HyphenOptions { zone: 0., limit: 0, no_caps: false });
+}

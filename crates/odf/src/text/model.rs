@@ -546,6 +546,16 @@ pub struct Doc {
     pub warnings: Vec<String>,
     pub hyphenation: bool,
     pub line_numbering: Option<LineNumbering>,
+    pub hyphen: HyphenSettings,
+}
+/// Hyphenation options of the whole document.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HyphenSettings {
+    /// Hyphenation zone in points; `None` is the format's default (Word's quarter inch, ODF's 0).
+    pub zone: Option<f32>,
+    /// Most lines in a row ending with a hyphen; 0 is no limit.
+    pub limit: u8,
+    pub no_caps: bool,
 }
 impl Doc {
     pub fn warn(&mut self, s: &str) {

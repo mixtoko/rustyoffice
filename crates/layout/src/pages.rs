@@ -106,6 +106,8 @@ pub(crate) struct Engine<'a> {
     until: usize,
     /// A drop cap waiting for its paragraph.
     drop: Option<drop_cap::Pending>,
+    /// Lines in a row ending with a hyphen: paragraph, where the next line starts, and how many.
+    pub(crate) hyphen_run: (usize, usize, u8),
 }
 
 /// Boxes relative to which floating objects are placed.
@@ -162,6 +164,7 @@ impl<'a> Engine<'a> {
             found: None,
             until: MAX_PAGES,
             drop: None,
+            hyphen_run: (0, 0, 0),
         }
     }
 

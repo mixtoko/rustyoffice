@@ -2082,3 +2082,10 @@ Escribe el texto de la entrada	Type the text of the entry
 Separadores alfabéticos	Alphabetical delimiters
 Subentrada (opcional)	Subentry (optional)
 Índice alfabético	Alphabetical Index
+Guiones seguidos como máximo (0: sin límite)	Most hyphens in a row (0: no limit)
+La zona va de 0 a 5 cm	The zone goes from 0 to 5 cm
+Los guiones seguidos van de 0 a 99	Hyphens in a row go from 0 to 99
+No separar palabras en MAYÚSCULAS	Do not hyphenate words in CAPS
+Opciones de separación silábica	Hyphenation Options
+Zona de separación (cm)	Hyphenation zone (cm)
+Opciones de separación silábica…	Hyphenation Options…

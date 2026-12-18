@@ -86,3 +86,26 @@ fn index_of_word_with_section_break() {
     assert!(x.contains("w:num=\"2\""), "{x}");
     assert_eq!(x.matches("INDEX").count(), 1);
 }
+
+#[test]
+fn hyphenation_options_and_soft_hyphens() {
+    use crate::typography::HyphenOptions;
+    let mut e = editor_with(&format!("{}<w:p><w:r><w:t>Ca</w:t><w:softHyphen/><w:t>sa</w:t></w:r></w:p>", p("Uno")));
+    let s = (e.start(), e.start());
+    assert_eq!(e.doc.hyphen_options, HyphenOptions::default());
+    e.set_hyphenation(s, true).unwrap();
+    e.set_hyphen_options(s, HyphenOptions { zone: 9., limit: 2, no_caps: true }).unwrap();
+    assert_eq!(e.doc.hyphen_options, HyphenOptions { zone: 9., limit: 2, no_caps: true });
+    let x = part(&mut e, "word/settings.xml");
+    let order = ["autoHyphenation", "consecutiveHyphenLimit w:val=\"2\"", "hyphenationZone w:val=\"180\"", "doNotHyphenateCaps"];
+    let at: Vec<usize> = order.iter().map(|k| x.find(k).unwrap_or_else(|| panic!("{k} {x}"))).collect();
+    assert!(at.windows(2).all(|w| w[0] < w[1]), "{x}");
+    // Changing them again does not repeat them.
+    e.set_hyphen_options(s, HyphenOptions { zone: 18., limit: 0, no_caps: false }).unwrap();
+    let x = part(&mut e, "word/settings.xml");
+    assert_eq!(x.matches("hyphenationZone").count(), 1);
+    assert!(!x.contains("doNotHyphenateCaps") && !x.contains("consecutiveHyphenLimit"), "{x}");
+    // Word's soft hyphen is in the text, as a character that is not seen.
+    let second = e.neighbor(e.start().p, 1).unwrap();
+    assert_eq!(e.paragraph(second).unwrap().text(), "Ca\u{AD}sa");
+}

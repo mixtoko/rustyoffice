@@ -13,6 +13,7 @@ pub(super) mod paragraph_extra;
 mod tables;
 mod typography_ui;
 mod index_ui;
+mod hyphen_ui;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod tests;
@@ -93,6 +94,7 @@ pub(super) enum Am {
     // Alphabetical index: an entry, or the index.
     IndexEntry,
     AlphabeticalIndex,
+    HyphenOptions,
     // Dialog.
     Focus(u8),
     Change(u8, i8),
@@ -195,6 +197,7 @@ impl App {
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
             Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
             Am::IndexEntry | Am::AlphabeticalIndex => self.index_dialog(a == Am::AlphabeticalIndex),
+            Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }
@@ -207,6 +210,9 @@ impl App {
         }
         if !self.is_word_layout() {
             return None;
+        }
+        if self.special_character_key(k, m) {
+            return Some(None);
         }
         match k {
             Key::F11 if !m.shift => self.toggle_styles(),

@@ -26,6 +26,33 @@ pub fn drop_cap(frame: &Node) -> Option<DropCap> {
     Some(DropCap { lines, distance, margin })
 }
 
+/// How words are hyphenated (`w:settings`, ODF paragraph and text properties).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HyphenOptions {
+    /// Room left at the end of a line below which a word is not split (`w:hyphenationZone`),
+    /// in points.
+    pub zone: f32,
+    /// Most lines in a row that end with a hyphen; 0 is no limit (`w:consecutiveHyphenLimit`).
+    pub limit: u8,
+    /// Words in capitals are not split (`w:doNotHyphenateCaps`).
+    pub no_caps: bool,
+}
+impl Default for HyphenOptions {
+    fn default() -> HyphenOptions {
+        // Word's defaults: a quarter of an inch.
+        HyphenOptions { zone: 18., limit: 0, no_caps: false }
+    }
+}
+/// The hyphenation options of `w:settings`.
+pub fn hyphen_options(settings: &Node) -> HyphenOptions {
+    let d = HyphenOptions::default();
+    HyphenOptions {
+        zone: settings.child("hyphenationZone").and_then(|z| twips(z, "val")).map_or(d.zone, |z| z.clamp(0., 200.)),
+        limit: settings.child("consecutiveHyphenLimit").and_then(|z| z.num::<u32>("val")).map_or(0, |n| n.min(99) as u8),
+        no_caps: settings.child("doNotHyphenateCaps").is_some_and(|x| x.active()),
+    }
+}
+
 /// When the count of line numbers starts again.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum LineRestart {

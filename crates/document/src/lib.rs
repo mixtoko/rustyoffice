@@ -507,6 +507,7 @@ pub struct Document {
     pub background: Option<Color>,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
+    pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
 }

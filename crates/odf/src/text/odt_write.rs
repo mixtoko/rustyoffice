@@ -436,8 +436,9 @@ impl OdtWriter<'_> {
         let mut o = String::new();
         let (pa, ph) = self.para_props(&d.default_pp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
-        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d);
-        let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
+        let (hp, ht) = super::typography::odt_hyphen_attrs(d);
+        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d) + &ht;
+        let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}{hp}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
         if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
             o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
         }
