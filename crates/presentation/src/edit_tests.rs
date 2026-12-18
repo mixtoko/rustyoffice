@@ -255,3 +255,34 @@ fn broken_data_does_not_break() {
     assert_eq!(relative("ppt/slides", "ppt/media/a.png"), "../media/a.png");
     assert_eq!(relative("ppt", "ppt/slides/s.xml"), "slides/s.xml");
 }
+
+/// Found by the fuzzer: a slide or relationship identifier at the top of the range overflowed
+/// when the editor worked out the next free one.
+#[test]
+fn identifiers_at_the_top_are_refused() {
+    let mut e = Editor::blank();
+    e.new_slide(None, 0).unwrap();
+    let b = e.bytes().unwrap();
+    let pres = part(&b, "ppt/presentation.xml");
+    let rels = part(&b, "ppt/_rels/presentation.xml.rels");
+    let sid = pres.split("<p:sldId id=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let rid = rels.split("Id=\"rId").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let with = |pres: &str, rels: &str| {
+        let mut q = Package::from_bytes(b.clone()).unwrap();
+        q.set("ppt/presentation.xml", pres.as_bytes().to_vec());
+        q.set("ppt/_rels/presentation.xml.rels", rels.as_bytes().to_vec());
+        Editor::from_package(Package::from_bytes(q.write().unwrap()).unwrap())
+    };
+    for n in ["4294967295", "4294967294", "4293967296"] {
+        let p = pres.replacen(&format!("id=\"{sid}\""), &format!("id=\"{n}\""), 1);
+        assert!(with(&p, &rels).is_err(), "sldId {n}");
+        let r = rels.replace(&format!("\"rId{rid}\""), &format!("\"rId{n}\""));
+        let p = pres.replace(&format!("\"rId{rid}\""), &format!("\"rId{n}\""));
+        assert!(with(&p, &r).is_err(), "rId{n}");
+    }
+    // Large identifiers that leave room are fine.
+    let p = pres.replacen(&format!("id=\"{sid}\""), "id=\"2147483647\"", 1);
+    let mut e = with(&p, &rels).unwrap();
+    e.new_slide(None, 0).unwrap();
+    assert_eq!(reread(e.bytes().unwrap()).pages.len(), 3);
+}

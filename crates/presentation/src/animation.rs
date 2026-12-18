@@ -399,6 +399,26 @@ pub(crate) fn click_xml(p: &str, ids: &[String], effect: Effect, output: bool, n
     format!("<{p}:par><{p}:cTn id=\"{root}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"indefinite\"/></{p}:stCondLst><{p}:childTnLst><{p}:par><{p}:cTn id=\"{group}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{inside}</{p}:childTnLst></{p}:cTn></{p}:par></{p}:childTnLst></{p}:cTn></{p}:par>")
 }
 
+/// New `cTn` ids one edit of a slide's timing may need, at most.
+const ID_ROOM: u32 = 1 << 20;
+
+/// The first free `cTn` id of a slide's timing: one more than the largest. An error when the
+/// ids are so large that new ones would not fit in 32 bits (only a broken file has them).
+pub(crate) fn first_free_id(root: &Elem) -> Result<u32, String> {
+    let mut n = 1u32;
+    if let Some(t) = root.child("timing") {
+        t.walk(&mut |e| {
+            if e.is("cTn") {
+                n = n.max(e.attr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0).saturating_add(1));
+            }
+        });
+    }
+    if n > u32::MAX - ID_ROOM {
+        return Err("las animaciones de esta diapositiva tienen identificadores dañados".into());
+    }
+    Ok(n)
+}
+
 /// Adds a click at the end of the main sequence that brings in (or takes out, or emphasises)
 /// these shapes, replacing the entrance (or exit) they already had.
 pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool) -> Result<(), String> {
@@ -420,14 +440,7 @@ pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool)
     if !effect.emphasis() {
         remove_class(&mut a.root, &remove, Some(effect.class(output)));
     }
-    let mut n = 1;
-    if let Some(tm) = a.root.child("timing") {
-        tm.walk(&mut |e| {
-            if e.is("cTn") {
-                n = n.max(e.attr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0) + 1);
-            }
-        });
-    }
+    let mut n = first_free_id(&a.root)?;
     let only: Vec<String> = ids.iter().map(|x| x.0.clone()).collect();
     if a.root.child("timing").is_none() {
         let mut n = n.max(3);
@@ -470,12 +483,8 @@ pub(crate) fn set_start(a: &mut Tree, shape: u32, start: Start) -> Result<(), St
     let p = a.root.prefix().to_string();
     let t = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
     let cid = ids_of(t, &[shape]);
-    let mut n = 1u32;
-    a.root.child("timing").ok_or("esa forma no tiene animación")?.walk(&mut |e| {
-        if e.is("cTn") {
-            n = n.max(e.attr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0) + 1);
-        }
-    });
+    a.root.child("timing").ok_or("esa forma no tiene animación")?;
+    let mut n = first_free_id(&a.root)?;
     let list = main_list(&mut a.root).ok_or("esta diapositiva tiene animaciones que aquí no se saben cambiar")?;
     // The last effect of the shape: click, group and effect positions.
     let mut position = None;

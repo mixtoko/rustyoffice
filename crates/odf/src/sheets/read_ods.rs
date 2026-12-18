@@ -487,7 +487,8 @@ fn date_serial(s: &str, f1904: bool) -> Option<f64> {
     let neg = d.starts_with('-');
     let d = d.trim_start_matches('-');
     let mut it = d.splitn(3, '-');
-    let y: i64 = it.next()?.parse().ok()?;
+    // Far beyond what a spreadsheet dates (and what fits in the day arithmetic).
+    let y: i64 = it.next()?.parse().ok().filter(|y: &i64| *y < 1_000_000)?;
     let m: u32 = it.next()?.parse().ok().filter(|m| (1..=12).contains(m))?;
     let dd: u32 = it.next()?.get(..2)?.parse().ok().filter(|d| (1..=31).contains(d))?;
     let y = if neg { -y } else { y };
@@ -2861,6 +2862,13 @@ mod tests {
         assert_eq!(date_serial("2024-03-15", false), Some(45366.));
         assert_eq!(date_serial("1899-12-30T12:00:00", false), Some(0.5));
         assert_eq!(date_serial("1904-01-02", true), Some(1.));
+        // Years that overflowed the day arithmetic.
+        for d in ["9223372036854775807-01-01", "-9223372036854775807-12-31", "1000000-01-01"] {
+            assert_eq!(date_serial(d, false), None, "{d}");
+        }
+        for d in ["999999-12-31", "-999999-01-01"] {
+            assert!(date_serial(d, false).is_some_and(f64::is_finite), "{d}");
+        }
         assert_eq!(time_serial("PT12H00M00S"), Some(0.5));
         assert_eq!(time_serial("PT36H"), Some(1.5));
         assert_eq!(time_serial("-PT6H"), Some(-0.25));

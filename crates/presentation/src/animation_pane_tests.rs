@@ -278,3 +278,25 @@ fn drawn_shapes_know_their_paragraphs() {
     }
     assert!(f.paragraphs[1].2[1] > f.paragraphs[0].2[1]);
 }
+
+/// Found by the fuzzer: a `cTn` id near 2^32 made the next id overflow when the pane rebuilt
+/// the clicks around the effects.
+#[test]
+fn huge_ctn_ids_are_refused_not_overflowed() {
+    for id in ["4294967295", "4294967294", "4294000000"] {
+        let (a, ids) = three();
+        let x = String::from_utf8(a.write()).unwrap().replacen("<p:cTn id=\"1\"", &format!("<p:cTn id=\"{id}\""), 1);
+        let mut a = Tree::read(x.as_bytes()).unwrap();
+        assert_eq!(list(&a.root).len(), 3);
+        assert!(set_timing(&mut a, 0, 10, Some(20)).is_err());
+        assert!(move_effect(&mut a, 2, 0).is_err());
+        assert!(set_effect(&mut a, 0, Effect::Zoom, false).is_err());
+        assert!(add(&mut a, &[ids[1]], Effect::Fade, true).is_err());
+        assert!(crate::animation::set_start(&mut a, ids[1], Start::WithPrevious).is_err());
+        // Ids that leave room still work.
+        let x = String::from_utf8(three().0.write()).unwrap().replacen("<p:cTn id=\"1\"", "<p:cTn id=\"4000000000\"", 1);
+        let mut a = Tree::read(x.as_bytes()).unwrap();
+        set_timing(&mut a, 0, 10, Some(20)).unwrap();
+        unique_ctn_ids(&a);
+    }
+}

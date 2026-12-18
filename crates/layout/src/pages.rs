@@ -109,6 +109,9 @@ pub(crate) struct Engine<'a> {
     drop: Option<drop_cap::Pending>,
     /// Lines in a row ending with a hyphen: paragraph, where the next line starts, and how many.
     pub(crate) hyphen_run: (usize, usize, u8),
+    /// Height beyond which the next `stack_up` stops (a header or footer is not laid out
+    /// beyond the page, where it cannot be seen). Taken by that call; nested ones have no limit.
+    room: f32,
 }
 
 /// Boxes relative to which floating objects are placed.
@@ -166,6 +169,7 @@ impl<'a> Engine<'a> {
             until: MAX_PAGES,
             drop: None,
             hyphen_run: (0, 0, 0),
+            room: f32::INFINITY,
         }
     }
 
@@ -210,6 +214,7 @@ impl<'a> Engine<'a> {
             return *h;
         }
         let s = &self.doc.sections[p.sec];
+        self.room = s.height;
         let h = self.stack_up(&z, s.width - s.margin[1] - s.margin[3]).iter().map(|p| p.height).sum();
         self.heights.insert(k, h);
         h
@@ -282,18 +287,25 @@ impl<'a> Engine<'a> {
     pub(crate) fn stack_up(&mut self, b: &[Block], w: f32) -> Vec<Piece> {
         self.depth += 1;
         let cell = std::mem::take(&mut self.in_cell);
+        let room = std::mem::replace(&mut self.room, f32::INFINITY);
+        let (mut used, mut counted) = (0f32, 0);
         let mut v: Vec<Piece> = vec![];
         if self.depth < 60 {
             let en = std::mem::replace(&mut self.in_body, false);
             let mut ant: Option<&Paragraph> = None;
             for (i, x) in b.iter().enumerate() {
+                used += v[counted..].iter().map(|p| p.height).sum::<f32>();
+                counted = v.len();
+                if used > room {
+                    break;
+                }
                 match x {
                     Block::Paragraph(p) => {
                         let next = b.get(i + 1);
                         // Word requires an empty paragraph after a table at the end of a cell: it is not shown.
                         let excess = cell && i + 1 == b.len() && i > 0 && p.chunks.is_empty() && matches!(b[i - 1], Block::Table(_));
                         if !excess {
-                            self.stack_paragraph(p, ant, next, w, &mut v);
+                            self.stack_paragraph(p, ant, next, w, room - used, &mut v);
                         }
                         ant = Some(p);
                     }
@@ -319,18 +331,31 @@ impl<'a> Engine<'a> {
         v
     }
 
-    fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, v: &mut Vec<Piece>) {
+    /// Lines of `p` until they pass `room` in height.
+    fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, room: f32, v: &mut Vec<Piece>) {
         let (before, after) = spaces(p, ant, next);
-        let mut at = self.atoms(p);
-        let mut i = 0;
+        // With a limit, the text is taken in growing pieces: only what reaches it is shaped.
+        let mut budget = if room.is_finite() { 16 << 10 } else { usize::MAX };
         let mut ls: Vec<Line> = vec![];
         loop {
-            let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, 0., w, w) };
-            ls.push(l);
-            i = j;
-            if i >= at.len() {
+            let (mut at, complete) = self.atoms_upto(p, budget);
+            let mut i = 0;
+            let mut height = before;
+            ls.clear();
+            loop {
+                let (l, j) = if at.is_empty() { (self.empty_line(p, w), 1) } else { self.line(p, &mut at, i, 0., w, w) };
+                height += l.height;
+                ls.push(l);
+                i = j;
+                if i >= at.len() || height > room {
+                    break;
+                }
+            }
+            // The lines are those of the whole text if more atoms than the next one were left.
+            if complete || i + 1 < at.len() {
                 break;
             }
+            budget = budget.saturating_mul(4);
         }
         let n = ls.len();
         let (su, sd) = visible_borders(p, ant, next);
@@ -749,7 +774,7 @@ impl<'a> Engine<'a> {
                 None => {}
             }
             let mut v = vec![];
-            self.stack_paragraph(current, None, None, w, &mut v);
+            self.stack_paragraph(current, None, None, w, f32::INFINITY, &mut v);
             if k > 0 && !current.prop.keep_next {
                 return h + v.iter().take(2).map(|z| z.height).sum::<f32>();
             }
@@ -1144,9 +1169,13 @@ impl<'a> Engine<'a> {
         let mut starts = vec![];
         for (i, _) in clean.iter().enumerate() {
             starts.push(y);
-            y += self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>();
+            if y <= s.height {
+                self.room = s.height - y;
+                y += self.stack_up(&clean[i..i + 1], w).iter().map(|p| p.height).sum::<f32>();
+            }
         }
         let mut yy = 0.;
+        self.room = s.height;
         for p in self.stack_up(&clean, w) {
             d.put(p.d, 0., yy);
             yy += p.height;

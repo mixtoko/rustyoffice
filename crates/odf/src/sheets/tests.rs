@@ -145,6 +145,52 @@ fn huge_repeats_are_cheap() {
     assert_eq!(show(&l, 1, "A1000001"), "fin");
 }
 
+/// Found by the fuzzer: a merged range down to the last row was written as a million single
+/// rows of covered cells; a 5 KB XLSX took 450 MB to save as ODS.
+#[test]
+fn tall_merge_is_written_in_repeated_rows() {
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let sheet = format!(r#"<worksheet xmlns="{M}"><sheetData><row r="1"><c r="A1"><v>1</v></c></row><row r="2"><c r="C2"><v>2</v></c></row></sheetData><mergeCells><mergeCell ref="C2:D1048576"/><mergeCell ref="F5:F9"/><mergeCell ref="E7:E8"/></mergeCells></worksheet>"#);
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let mut q = Package::new(&[
+        ("_rels/.rels", &format!("<Relationships><Relationship Id=\"a\" Type=\"{r}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{r}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"h\"/></sheets></workbook>")),
+        ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"h\" Type=\"{r}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>")),
+        ("xl/worksheets/sheet1.xml", &sheet),
+    ]);
+    let o = from_xlsx(&q.write().unwrap()).unwrap();
+    let content = Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap();
+    assert!(content.len() < 20_000, "{} bytes", content.len());
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let h = &l.sheets[0];
+    assert_eq!(show(&l, 0, "C2"), "2");
+    for (cell, range) in [("D1048576", "C2:D1048576"), ("F7", "F5:F9"), ("E8", "E7:E8")] {
+        let (f, c) = spreadsheet::cell_ref(cell).unwrap();
+        assert_eq!(h.merged_at(f, c).map(|r| r.a1()).as_deref(), Some(range), "{cell}");
+    }
+    assert_eq!(h.merged_at(9, 5), None);
+}
+
+/// Found by the fuzzer: a huge number in a cell with a date format overflowed while it was
+/// written as an ODS date.
+#[test]
+fn huge_number_with_date_format() {
+    const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let sheet = format!(r#"<worksheet xmlns="{M}"><sheetData><row r="1"><c r="A1" s="1"><v>1e308</v></c><c r="B1" s="1"><v>inf</v></c><c r="C1" s="1"><v>45366</v></c></row></sheetData></worksheet>"#);
+    let mut q = Package::new(&[
+        ("_rels/.rels", &format!("<Relationships><Relationship Id=\"a\" Type=\"{r}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>")),
+        ("xl/workbook.xml", &format!("<workbook xmlns=\"{M}\" xmlns:r=\"{r}\"><sheets><sheet name=\"H\" sheetId=\"1\" r:id=\"h\"/></sheets></workbook>")),
+        ("xl/_rels/workbook.xml.rels", &format!("<Relationships><Relationship Id=\"h\" Type=\"{r}/worksheet\" Target=\"worksheets/sheet1.xml\"/><Relationship Id=\"s\" Type=\"{r}/styles\" Target=\"styles.xml\"/></Relationships>")),
+        ("xl/worksheets/sheet1.xml", &sheet),
+        ("xl/styles.xml", &format!("<styleSheet xmlns=\"{M}\"><cellXfs><xf/><xf numFmtId=\"14\"/></cellXfs></styleSheet>")),
+    ]);
+    let o = from_xlsx(&q.write().unwrap()).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.contains("office:date-value=\"2024-03-15\""), "{content}");
+    assert!(content.contains("office:value=\"1e308\"") || content.contains("office:value=\"1E308\""), "{content}");
+}
+
 /// Hand-made XLSX with the most common features.
 pub(super) fn xlsx() -> Vec<u8> {
     const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";

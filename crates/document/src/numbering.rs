@@ -25,12 +25,16 @@ pub struct Numbering {
     started: HashSet<(i64, usize)>,
 }
 
+/// Longest level text kept, in characters: Word's are a few placeholders and punctuation. A
+/// marker is laid out as one unbreakable word, which a huge one turns into a hang.
+const MAX_LEVEL_TEXT: usize = 255;
+
 fn level(n: &Node) -> Level {
     let v = |k: &str| n.child(k).and_then(|x| x.attr("val"));
     Level {
         start: v("start").and_then(|s| s.parse().ok()).unwrap_or(0),
         format: v("numFmt").unwrap_or("decimal").into(),
-        text: v("lvlText").unwrap_or("").into(),
+        text: v("lvlText").unwrap_or("").chars().take(MAX_LEVEL_TEXT).collect(),
         align: match v("lvlJc") {
             Some("right" | "end") => Align::Right,
             Some("center") => Align::Center,
@@ -206,6 +210,16 @@ mod tests {
         let mut s = |i, l| n.next(i, l).unwrap();
         assert_eq!([s(1, 0), s(1, 1), s(1, 1), s(1, 0), s(1, 1), s(2, 0), s(2, 0)], ["1.", "1.a.", "1.b.", "2.", "2.a.", "5.", "6."]);
         assert_eq!(n.next(9, 0), None);
+    }
+    /// Found by the fuzzer: a level text of a megabyte made the marker a single unbreakable
+    /// word that the layout took seconds to break, line by line.
+    #[test]
+    fn huge_level_text_is_cut() {
+        for f in ["decimal", "bullet", "none"] {
+            let x = format!("<n><abstractNum abstractNumId='0'><lvl ilvl='0'><numFmt val='{f}'/><lvlText val='{}'/></lvl></abstractNum><num numId='1'><abstractNumId val='0'/></num></n>", "1e9 %1".repeat(100_000));
+            let mut n = Numbering::read(&Node::read(x.as_bytes()).unwrap());
+            assert!(n.next(1, 0).unwrap().chars().count() <= 2 * MAX_LEVEL_TEXT, "{f}");
+        }
     }
     #[test]
     fn formats() {

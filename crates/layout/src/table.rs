@@ -69,8 +69,9 @@ impl Engine<'_> {
             for f in &t.rows {
                 let mut c = f.before;
                 for k in &f.cells {
-                    if let (1, Some(w)) = (k.columns, k.width) {
-                        p[c] = p[c].max(w);
+                    // Columns beyond the 1000 laid out have no width of their own.
+                    if let (1, Some(w), Some(x)) = (k.columns, k.width, p.get_mut(c)) {
+                        *x = x.max(w);
                     }
                     c += k.columns;
                 }
