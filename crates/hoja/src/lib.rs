@@ -3,6 +3,7 @@ pub mod analizar;
 pub mod condicional;
 pub mod reglas;
 pub mod minigraficos;
+pub mod validacion;
 pub mod csv;
 pub mod entrada;
 pub mod estilos;
@@ -271,6 +272,7 @@ pub struct Hoja {
     pub ancho: Eje,
     pub combinadas: Vec<Rango>,
     pub condicional: Vec<condicional::Regla>,
+    pub validaciones: Vec<validacion::Validacion>,
     /// Minigráficos, por celda.
     pub minigraficos: Vec<minigraficos::Minigrafico>,
     pub enlaces: Vec<Enlace>,
@@ -318,6 +320,7 @@ impl Default for Hoja {
             combinadas: vec![],
             condicional: vec![],
             minigraficos: vec![],
+            validaciones: vec![],
             enlaces: vec![],
             comentarios: Default::default(),
             objetos: vec![],

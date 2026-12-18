@@ -449,7 +449,7 @@ impl Lectura<'_> {
                         if !matches!(
                             &nombre[..],
                             b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
-                                | b"conditionalFormatting" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
+                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
                         ) {
@@ -569,6 +569,7 @@ impl Lectura<'_> {
                                 let v = condicional::leer(&n, &|c| self.e.color(c), &mut h.avisos, &mut orden_cf);
                                 h.condicional.extend(v);
                             }
+                            b"dataValidations" => h.validaciones = crate::validacion::leer(&n),
                             b"autoFilter" => h.filtro = crate::filtro::Filtro::leer(&n),
                             b"drawing" => dibujo = n.rel("id").map(String::from),
                             b"tableParts" => tablas = n.todos("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),

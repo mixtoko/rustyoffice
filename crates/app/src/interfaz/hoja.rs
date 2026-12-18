@@ -141,7 +141,7 @@ impl App {
             }
             v.ir_a_celda(f, col);
             let igual = v.hoja().is_some_and(|h| v.libro.para_editar(&h, f, col) == texto);
-            if !igual && self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() {
+            if !igual && (self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() || !self.validar_escrito(c.hoja, f, col)) {
                 // Sigue abierta para corregirla.
                 if let Some(p) = self.pestanas.get_mut(self.actual) {
                     p.celda = Some(EditaCelda { punta: None, directa: false, ..c });
