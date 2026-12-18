@@ -1,4 +1,4 @@
-//! Lector XML en flujo, pequeño y con límites, y un árbol ligero para partes pequeñas.
+//! Small streaming XML reader with limits, and a light tree for small parts.
 use crate::Error;
 use memchr::{memchr, memchr2, memmem};
 use std::borrow::Cow;
@@ -8,7 +8,7 @@ use std::ops::Range;
 const BLOQUE: usize = 64 * 1024;
 const MAX_FICHA: usize = 64 << 20;
 pub const MAX_PROFUNDIDAD: usize = 256;
-/// Elementos y atributos que se guardan en árboles por cada parte (unos 600 MB).
+/// Elements and attributes kept in trees per part (about 600 MB).
 const MAX_NODOS: usize = 6_000_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -19,7 +19,7 @@ pub enum Ev {
     Fin,
 }
 
-/// Cada `sig` invalida los datos del evento anterior.
+/// Each `sig` invalidates the data of the previous event.
 pub struct Lector<R> {
     r: R,
     buf: Vec<u8>,
@@ -119,7 +119,7 @@ impl<R: Read> Lector<R> {
         Ok(())
     }
 
-    /// Añade datos al final sin mover lo ya leído.
+    /// Appends data at the end without moving what was already read.
     fn leer_mas(&mut self) -> Result<(), Error> {
         let n = self.buf.len();
         if n - self.pos.min(n) > MAX_FICHA {
@@ -161,7 +161,7 @@ impl<R: Read> Lector<R> {
         }
     }
 
-    /// Posición del `>` que cierra la etiqueta, sin confundirse con las comillas.
+    /// Position of the `>` that closes the tag, without being fooled by quotes.
     fn fin_etiqueta(&mut self) -> Result<usize, Error> {
         let mut i = self.pos + 1;
         let mut comilla = 0u8;
@@ -246,7 +246,7 @@ impl<R: Read> Lector<R> {
             } else if r.starts_with(b"<?") {
                 self.pos = self.buscar(self.pos + 2, b"?>")? + 2;
             } else if r.starts_with(b"<!") {
-                // OOXML prohíbe DOCTYPE: evita entidades expansivas.
+                // OOXML forbids DOCTYPE: this avoids entity expansion.
                 return Err(Error::Danado("XML con DOCTYPE".into()));
             } else {
                 let f = self.fin_etiqueta()?;
@@ -283,7 +283,7 @@ impl<R: Read> Lector<R> {
         }
     }
 
-    /// Nombre sin prefijo.
+    /// Name without prefix.
     pub fn nombre(&self) -> &[u8] {
         &self.buf[self.nombre.clone()]
     }
@@ -301,7 +301,7 @@ impl<R: Read> Lector<R> {
         Atributos(&self.buf[self.datos.clone()])
     }
 
-    /// Valor sin desescapar; para números y referencias.
+    /// Unescaped raw value; for numbers and references.
     pub fn atr_b(&self, n: &[u8]) -> Option<&[u8]> {
         self.atributos().find(|(k, _)| *k == n).map(|(_, v)| v)
     }
@@ -314,7 +314,7 @@ impl<R: Read> Lector<R> {
         std::str::from_utf8(self.atr_b(n.as_bytes())?).ok()?.trim().parse().ok()
     }
 
-    /// Tras un `Abre`, reúne el texto hasta su cierre.
+    /// After an `Abre`, gathers the text up to its end tag.
     pub fn texto_hasta_cierre(&mut self) -> Result<String, Error> {
         let mut o = String::new();
         let mut p = 1;
@@ -329,7 +329,7 @@ impl<R: Read> Lector<R> {
         Ok(o)
     }
 
-    /// Tras un `Abre`, construye el árbol de ese elemento.
+    /// After an `Abre`, builds the tree of that element.
     pub fn nodo(&mut self) -> Result<Nodo, Error> {
         let mut n = Nodo {
             nombre: String::from_utf8_lossy(self.nombre()).into(),
@@ -378,7 +378,7 @@ pub struct Nodo {
     atributos: Vec<(Box<str>, Box<str>)>,
     pub hijos: Vec<Nodo>,
     pub texto: String,
-    /// Del elemento editable del que sale, o cero.
+    /// Of the editable element it comes from, or zero.
     pub id: u32,
 }
 
@@ -408,7 +408,7 @@ impl Nodo {
     pub fn ruta(&self, p: &[&str]) -> Option<&Nodo> {
         p.iter().try_fold(self, |n, x| n.hijo(x))
     }
-    /// Primer descendiente con ese nombre, en orden del documento.
+    /// First descendant with that name, in document order.
     pub fn buscar(&self, n: &str) -> Option<&Nodo> {
         self.hijos.iter().find_map(|h| if h.es(n) { Some(h) } else { h.buscar(n) })
     }
@@ -416,7 +416,7 @@ impl Nodo {
         f(self);
         self.hijos.iter().for_each(|h| h.recorrer(f));
     }
-    /// Atributo por nombre, con o sin prefijo (`val` encuentra `w:val`).
+    /// Attribute by name, with or without prefix (`val` finds `w:val`).
     pub fn atr(&self, n: &str) -> Option<&str> {
         self.atributos
             .iter()
@@ -424,7 +424,7 @@ impl Nodo {
             .or_else(|| self.atributos.iter().find(|(k, _)| local(k.as_bytes()) == n.as_bytes()))
             .map(|(_, v)| &**v)
     }
-    /// Identificador de relación: solo atributos con prefijo (`r:id`, no `id`).
+    /// Relationship id: only prefixed attributes (`r:id`, not `id`).
     pub fn rel(&self, n: &str) -> Option<&str> {
         self.atributos
             .iter()
@@ -434,7 +434,7 @@ impl Nodo {
     pub fn num<T: std::str::FromStr>(&self, n: &str) -> Option<T> {
         self.atr(n)?.trim().parse().ok()
     }
-    /// Valor booleano al estilo OOXML: elemento presente sin `val` es verdadero.
+    /// OOXML-style boolean: an element present without `val` is true.
     pub fn activo(&self) -> bool {
         !matches!(self.atr("val"), Some("0" | "false" | "off" | "none"))
     }
