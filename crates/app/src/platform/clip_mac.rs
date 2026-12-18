@@ -232,7 +232,6 @@ impl Clipboard {
     pub fn read_primary(&mut self) -> Option<String> {
         None
     }
-    pub fn answer_primary(&mut self, _: Option<String>) {}
     pub fn has_primary(&self) -> bool {
         false
     }

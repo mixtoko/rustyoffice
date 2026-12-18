@@ -65,6 +65,8 @@ impl Offer {
         let made = extra.as_ref().map(|e| e.formats()).unwrap_or_default().into_iter().map(|m| (m, OnceLock::new())).collect();
         Arc::new(Offer { text, extra, made })
     }
+    /// Plain text only (the X11 clipboard's own conversions, and tests).
+    #[cfg(any(test, all(unix, not(target_os = "macos"))))]
     pub fn text(text: impl Into<String>) -> Arc<Offer> {
         Self::new(text.into(), None)
     }

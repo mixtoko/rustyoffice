@@ -618,6 +618,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             self.activation(e, t);
             return;
         }
+        #[cfg(all(unix, not(target_os = "macos")))]
         if let Event::PrimaryRequested = ev {
             return self.answer_primary();
         }
