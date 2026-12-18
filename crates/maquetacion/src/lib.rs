@@ -227,6 +227,12 @@ pub fn retocar(d: &Documento, f: &mut Fuentes, sec: usize, bloque: usize, p: &mu
     paginas::Motor::nuevo(d, f, None).retocar(sec, bloque, p, &mut h.0)
 }
 
+/// The pages from `desde` (at most `n`) laid out at once from the closest milestone, as an
+/// approximation while the whole document is laid out again in another thread.
+pub fn vistazo(d: &Documento, f: &mut Fuentes, desde: usize, n: usize, h: &Hitos) -> Option<(usize, Vec<Pagina>)> {
+    paginas::Motor::nuevo(d, f, None).vistazo(desde, n, &h.0)
+}
+
 #[cfg(test)]
 mod pruebas;
 #[cfg(test)]

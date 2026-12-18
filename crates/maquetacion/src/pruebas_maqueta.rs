@@ -32,3 +32,20 @@ fn objetos_con_su_sitio() {
     // The arrow is a filled polygon with its outline.
     assert!(p[0].ordenes.iter().any(|x| matches!(x, dibujo::Orden::Poligono { color: 0xFF0000, puntos } if puntos.len() == 7)));
 }
+
+#[test]
+fn vistazo_igual_que_entero() {
+    let b: Vec<Bloque> = (0..400).map(|i| Bloque::Parrafo(par(&format!("párrafo {i} con algo de texto para llenar la línea entera y un poco más"), i + 1))).collect();
+    let d = Documento { secciones: vec![Seccion { ancho: 300., alto: 300., margen: [20.; 4], bloques: b, ..Default::default() }], tab_defecto: 36., ..Default::default() };
+    let mut f = dibujo::Fuentes::default();
+    let (p, h) = maquetar_editable(&d, &mut f);
+    assert!(p.len() > 20);
+    let (desde, v) = vistazo(&d, &mut f, 12, 3, &h).unwrap();
+    assert_eq!((desde, v.len()), (12, 3));
+    for (a, b) in v.iter().zip(&p[12..15]) {
+        assert_eq!(a.texto(), b.texto());
+    }
+    // Near the end there are fewer.
+    let (_, v) = vistazo(&d, &mut f, p.len() - 1, 3, &h).unwrap();
+    assert_eq!(v.len(), 1);
+}
