@@ -26,6 +26,7 @@ impl VistaLaminas {
             mini: (mw, mh),
             paso: mh + 16.,
         };
+        self.encuadrar();
         let total = 10. + self.num() as f32 * self.sitio.paso;
         self.desp = self.desp.min((total - h + 10.).max(0.)).max(0.);
     }
@@ -33,10 +34,15 @@ impl VistaLaminas {
         self.asegurar(f);
         self.medir(area);
         self.pintar_panel(l, pintor, f, e, t);
+        // A zoomed drawing may be larger than the canvas.
+        let c = self.sitio.lienzo;
+        l.meter_recorte(c[0] * e, c[1] * e, c[2] * e, c[3] * e);
         self.pintar_diapo(l, pintor, e);
         let mut o = vec![];
         self.capa(&mut o, t);
+        self.capa_dibujo(&mut o, t);
         pintor.pintar(l, &o, e, 0., 0.);
+        l.sacar_recorte();
     }
     fn pintar_panel(&mut self, l: &mut Lienzo, pintor: &mut Pintor, f: &mut Fuentes, e: f32, t: &Tema) {
         let s = self.sitio;
@@ -160,6 +166,15 @@ impl VistaLaminas {
         for fv in self.formas() {
             let escribe = self.texto.as_ref().is_some_and(|x| x.forma == fv.id);
             if !self.sel.contains(&fv.id) && !escribe {
+                continue;
+            }
+            if fv.linea && !escribe {
+                // A line is taken by its ends.
+                for (px, py) in self.extremos_pantalla(fv) {
+                    let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
+                    o.push(Orden::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.acento });
+                    o.push(Orden::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
+                }
                 continue;
             }
             let [x, y, w, h] = fv.caja;

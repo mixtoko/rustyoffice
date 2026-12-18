@@ -9,6 +9,9 @@ use std::collections::HashMap;
 
 mod pintar;
 mod raton;
+mod svg;
+mod trazo;
+pub(super) use trazo::{archivo_dibujo, Dibujo, OpD};
 
 /// Órdenes propias de las presentaciones.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -33,6 +36,8 @@ pub(super) enum Op {
     TransicionTodas,
     /// Pulsar en las notas sin estar escribiendo en ellas.
     Notas,
+    /// Drawing tools (RustyDraw), also usable on slides.
+    Dibujo(OpD),
 }
 pub(super) fn ayuda_op(o: Op) -> &'static str {
     match o {
@@ -41,6 +46,7 @@ pub(super) fn ayuda_op(o: Op) -> &'static str {
         Op::MenuOrden => "Traer al frente o enviar al fondo",
         Op::MenuTransicion => "Transición al llegar a esta diapositiva",
         Op::MenuContorno => "Color del contorno",
+        Op::Dibujo(d) => trazo::ayuda(d),
         _ => "",
     }
 }
@@ -114,6 +120,14 @@ pub(super) enum Gesto {
     Texto,
     /// Llevando una miniatura a otro sitio.
     Mini { de: usize, a: usize, movida: bool },
+    /// Drawing a new shape or line with a tool, from one corner (or end) to the other.
+    Crear { desde: (f32, f32), hasta: (f32, f32) },
+    /// Drawing a freehand line.
+    Libre { puntos: Vec<(f32, f32)> },
+    /// Turning a shape by its rotation handle; angles in degrees.
+    Girar { id: u32, centro: (f32, f32), a0: f32, giro0: f32, giro: f32 },
+    /// Moving end `k` (0 start, 1 end) of a line.
+    Extremo { id: u32, k: u8, otro: (f32, f32), punto: (f32, f32) },
 }
 /// Dónde quedó cada cosa en el último dibujo.
 #[derive(Clone, Copy, Debug, Default)]
@@ -153,6 +167,8 @@ pub struct VistaLaminas {
     recorte: Option<Recorte>,
     pub(super) foco_panel: bool,
     pub(super) sin_notas: bool,
+    /// Drawing mode (RustyDraw): tools, grid and zoom. `None` for presentations.
+    pub(super) dib: Option<Box<Dibujo>>,
 }
 
 impl VistaLaminas {
@@ -179,6 +195,7 @@ impl VistaLaminas {
             recorte: None,
             foco_panel: false,
             sin_notas: false,
+            dib: None,
         }
     }
     pub fn nueva(e: Editor) -> VistaLaminas {
@@ -447,12 +464,13 @@ impl App {
     pub(super) fn poner_laminas(&mut self, i: usize, p: presentacion::Presentacion) {
         let Some(t) = self.pestanas.get_mut(i) else { return };
         t.recargando = false;
-        let actual = match &t.vista {
-            Vista::Laminas(v) => v.actual,
-            _ => 0,
+        let (actual, dib) = match &mut t.vista {
+            Vista::Laminas(v) => (v.actual, v.dib.take()),
+            _ => (0, None),
         };
         let mut v = VistaLaminas::de_leida(p);
         v.actual = actual.min(v.num().saturating_sub(1));
+        v.poner_dibujo(dib.or_else(|| trazo::es_dibujo(&t.ruta).then(Box::default)));
         t.vista = Vista::Laminas(Box::new(v));
     }
     pub(super) fn laminas(&mut self) -> Option<&mut VistaLaminas> {
@@ -635,6 +653,10 @@ impl App {
             self.nueva_presentacion();
             return None;
         }
+        if o == Op::Dibujo(OpD::Nuevo) {
+            self.nuevo_dibujo();
+            return None;
+        }
         self.laminas()?;
         match o {
             Op::NuevaPresentacion => {}
@@ -760,6 +782,7 @@ impl App {
                 });
             }
             Op::Notas => self.empezar_notas(),
+            Op::Dibujo(d) => return self.op_dibujo(d),
         }
         None
     }
@@ -962,6 +985,9 @@ impl App {
     }
     /// Menú del botón derecho sobre la presentación.
     pub(super) fn menu_laminas(&mut self, x: f32, y: f32) {
+        if self.es_dibujo_actual() {
+            return self.menu_dibujo(x, y);
+        }
         if dentro(self.laminas().map_or([0.; 4], |v| v.sitio.lienzo), x, y) {
             if let Err(e) = self.preparar_laminas() {
                 self.anotar(e);
@@ -1030,3 +1056,6 @@ fn tipo_de(k: u8) -> Tipo {
 #[cfg(test)]
 #[path = "pruebas_proyector.rs"]
 mod pruebas;
+#[cfg(test)]
+#[path = "pruebas_dibujo.rs"]
+mod pruebas_dibujo;

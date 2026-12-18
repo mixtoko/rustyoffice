@@ -847,7 +847,9 @@ impl App {
         self.pintar_zona_folio(&mut o, t);
         self.barras(&mut o, t);
         self.arriba(&mut o, aw, t);
-        if laminas {
+        if laminas && self.es_dibujo_actual() {
+            self.barra_dibujo(&mut o, aw, t);
+        } else if laminas {
             self.barra_laminas(&mut o, aw, t);
         } else if con_formato {
             self.formato(&mut o, aw, t);
@@ -981,9 +983,12 @@ impl App {
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
             let es_hoja = matches!(p.vista, Vista::Hoja(_));
             let (es_lam, otra) = (matches!(p.vista, Vista::Laminas(_)), matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)));
+            let dibujo = matches!(&p.vista, Vista::Laminas(v) if v.es_dibujo());
             if es_lam {
                 x += self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) + 2.;
-                x += self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) + 2.;
+                if !dibujo {
+                    x += self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) + 2.;
+                }
             }
             if otra {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
@@ -1127,6 +1132,7 @@ impl App {
         let zoom = match self.vista() {
             Some(Vista::Hoja(v)) => Some(v.zoom()),
             Some(Vista::Word(v)) => Some(v.zoom),
+            Some(Vista::Laminas(v)) if v.es_dibujo() => Some(v.sitio.k),
             _ => None,
         };
         if let Some(z) = zoom {
@@ -1143,7 +1149,7 @@ impl App {
                 }
             }
         }
-        if self.es_presentacion() {
+        if self.es_presentacion() && !self.es_dibujo_actual() {
             der -= self.ancho("Notas", TAM, false) + 20.;
             self.boton(o, "Notas", der, y + 1., ALTO_PIE - 2., Accion::Notas, t);
         }
@@ -1166,7 +1172,7 @@ impl App {
         let cuenta = self.recuento_folio().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.vista() {
             Some(Vista::Word(v)) => Some(format!("{} {} de {}{cuenta}", if v.laminas.is_some() { "Diapositiva" } else { "Página" }, v.pagina_actual() + 1, v.paginas.len())),
-            Some(Vista::Laminas(v)) => Some(format!("Diapositiva {} de {}", v.actual + 1, v.num())),
+            Some(Vista::Laminas(v)) => Some(format!("{} {} de {}", if v.es_dibujo() { "Página" } else { "Diapositiva" }, v.actual + 1, v.num())),
             _ => None,
         };
         if let Some(s) = word {
@@ -1428,7 +1434,9 @@ impl App {
             d if d > 0 => PASOS.iter().copied().find(|p| *p > z + 0.01).unwrap_or(4.),
             _ => PASOS.iter().rev().copied().find(|p| *p < z - 0.01).unwrap_or(0.25),
         };
+        let raton = self.raton;
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            Some(Vista::Laminas(v)) => v.acercar(d, raton),
             Some(Vista::Hoja(v)) => v.poner_zoom(nuevo(v.zoom())),
             Some(Vista::Word(v)) => v.poner_zoom(nuevo(v.zoom)),
             _ => {}
@@ -1981,7 +1989,7 @@ impl App {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => v.desplazar(dx, dy),
             Some(Vista::Word(v)) => v.desplazar(dx, dy),
-            Some(Vista::Laminas(_)) => self.rueda_laminas(dy),
+            Some(Vista::Laminas(_)) => self.rueda_laminas(dx, dy),
             _ => {}
         }
         let (x, y) = self.raton;
@@ -2199,7 +2207,7 @@ impl App {
         let propia = match self.vista() {
             Some(Vista::Hoja(_)) => self.tecla_hoja(k, m, texto),
             Some(Vista::Word(_)) => self.tecla_word(k, m, texto),
-            Some(Vista::Laminas(_)) => self.tecla_laminas(k, m, texto),
+            Some(Vista::Laminas(_)) => self.tecla_dibujo(k) || self.tecla_laminas(k, m, texto),
             _ => false,
         };
         if !propia {

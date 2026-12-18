@@ -294,7 +294,9 @@ impl App {
         let v = match a {
             Accion::MenuArchivo => {
                 let mut v = self.opciones_nuevo();
-                if self.es_presentacion() {
+                if self.es_dibujo_actual() {
+                    v.extend(super::proyector::archivo_dibujo());
+                } else if self.es_presentacion() {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
