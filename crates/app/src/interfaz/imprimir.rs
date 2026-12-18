@@ -495,7 +495,7 @@ impl App {
                     trf!("Enviado a {}{}{}", imp, t, crate::idioma::tr(resto))
                 }
                 Ok(_) => "Enviado a la impresora".into(),
-                Err(e) => format!("No se ha impreso: {e}"),
+                Err(e) => trf!("No se ha impreso: {}", e),
             });
             return;
         }
@@ -878,7 +878,7 @@ impl App {
                 Fila::Impresora => {
                     let (s, estado) = match &d.impresoras {
                         None => ("Buscando impresoras…".to_string(), None),
-                        Some(i) if i.lista.is_empty() => (i.fallo.clone().map_or("No hay ninguna impresora".to_string(), |e| format!("Sin impresoras: {e}")), None),
+                        Some(i) if i.lista.is_empty() => (i.fallo.clone().map_or("No hay ninguna impresora".to_string(), |e| trf!("Sin impresoras: {}", e)), None),
                         Some(i) => {
                             let p = &i.lista[d.impresora.min(i.lista.len() - 1)];
                             let pred = if i.predeterminada.as_ref() == Some(&p.nombre) { crate::idioma::tr(" (predeterminada)") } else { "" };
@@ -979,7 +979,7 @@ impl App {
             (Some(_), _) if n == 1 => "1 hoja de papel".to_string(),
             _ => trf!("{} hojas de papel", n),
         };
-        let copias = if d.copias > 1 { format!(" × {} copias", d.copias) } else { String::new() };
+        let copias = if d.copias > 1 { trf!(" × {} copias", d.copias) } else { String::new() };
         self.rotulo(o, &format!("{titulo}{copias}"), c[0] + 10., c[1] + 14., 13., t.tenue, false);
         let Some(plan) = d.plan.clone() else { return };
         let (hw, hh) = plan.hoja;

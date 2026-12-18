@@ -38,7 +38,7 @@ fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
 impl App {
     pub fn nuevo_libro(&mut self) {
         let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Libro {}", n))).unwrap_or(1);
-        let mut q = ::hoja::nuevo::plantilla("Hoja1");
+        let mut q = ::hoja::nuevo::plantilla(crate::idioma::tr("Hoja1"));
         let l = Libro::de_paquete(&mut q, &mut |_| {});
         let (Ok(l), Ok(e)) = (l, Editor::de_paquete(q)) else { return };
         self.anadir_nueva(trf!("Libro {}", n), Vista::Hoja(Box::new(VistaHoja::nueva(l))));

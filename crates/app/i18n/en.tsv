@@ -989,3 +989,27 @@ Enviado a {}{}{}	Sent to {}{}{}
 Borrar	Delete
 Debe dar VERDADERO; como si fuera la de la primera celda	Must return TRUE; written as for the first cell
 Solo lo dice; se puede dejar o cancelar.	Only informs; the value can be kept or cancelled.
+Hoja1	Sheet1
+Haga clic para añadir un título	Click to add Title
+Haga clic para añadir un subtítulo	Click to add Text
+Haga clic para añadir texto	Click to add Text
+Haga clic para añadir una imagen	Click to add an Image
+Supr	Del
+Intro	Enter
+Inicio	Home
+Fin	End
+RePag	PgUp
+AvPag	PgDn
+Código: {}	Format code: {}
+no se puede abrir {}: {}	cannot open {}: {}
+no se pudo preparar la conversión: {}	could not prepare the conversion: {}
+no se pudo iniciar LibreOffice: {}	could not start LibreOffice: {}
+no se pudo abrir: {}	could not open: {}
+no se ha guardado: {}	not saved: {}
+Primera página distinta	Different First Page
+No se ha impreso: {}	Not printed: {}
+Sin impresoras: {}	No printers: {}
+ × {} copias	 × {} copies
+«{}» no es un número de página	“{}” is not a page number
+escribe páginas entre 1 y {}, como 1-3, 5	enter pages between 1 and {}, like 1-3, 5
+[{} formas]	[{} shapes]

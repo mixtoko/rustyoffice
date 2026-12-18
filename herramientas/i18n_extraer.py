@@ -188,7 +188,7 @@ def extraer():
                 ui.setdefault(s, rel)
                 continue
             if nombre in FORMATO:
-                if ESPANOL.search(s) and re.search(r'[a-záéíóúñ]{3,} ', s):
+                if re.search(r'[A-Za-zÁÉÍÓÚÑáéíóúñ]{3,}(:? )', s) and not re.search(r'<|\[Desktop|oor:|--|=', s):
                     plantillas.setdefault(s, rel)
                 continue
             if nombre == 'tr' or parece_ui(s):

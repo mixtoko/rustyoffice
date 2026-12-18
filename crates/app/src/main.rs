@@ -422,6 +422,7 @@ fn main() {
     let inicio = std::time::Instant::now();
     // SAFETY: todavía no hay otros hilos. Pocas arenas: menos memoria retenida.
     unsafe { libc::mallopt(libc::M_ARENA_MAX, 2) };
+    let _ = presentacion::TRADUCIR.set(idioma::tr);
     let mut a = std::env::args_os();
     let programa = a.next().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
     let a: Vec<OsString> = a.collect();
