@@ -667,6 +667,14 @@ impl Editor {
         self.cerrar_grupo();
         self.guardado = self.hechos.last().map_or(self.base, |p| p.id);
     }
+    /// Número del estado actual: cambia con cada edición, también al teclear seguido.
+    pub fn version(&self) -> u64 {
+        self.hechos.last().map_or(self.base, |p| p.id)
+    }
+    /// Queda con cambios sin guardar aunque no se haya editado (un documento recuperado).
+    pub fn sin_guardar(&mut self) {
+        self.guardado = u64::MAX;
+    }
     pub fn cerrar_grupo(&mut self) {
         if let Some(p) = self.hechos.last_mut() {
             p.abierto = false;

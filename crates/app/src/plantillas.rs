@@ -197,7 +197,7 @@ pub fn hoy() -> (i64, u32, u32) {
     civil((s + ooxml::desfase_local(s)).div_euclid(86_400))
 }
 /// Días desde 1970 a fecha (algoritmo de Howard Hinnant).
-fn civil(z: i64) -> (i64, u32, u32) {
+pub fn civil(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
