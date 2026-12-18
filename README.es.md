@@ -19,7 +19,7 @@ Es un solo programa: `folio`, `abaco` y `proyector` son enlaces a `oficina` (o `
 | | Ver | Editar |
 |---|---|---|
 | Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional, comentarios, filtros | valores, 149 funciones con recálculo, formato, filas y columnas, hojas, combinar, inmovilizar, ordenar, filtrar, rellenar, crear, mover y quitar gráficos, configurar página |
-| Word (`.docx`, `.docm`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie |
+| Word (`.docx`, `.docm`) y texto de OpenDocument (`.odt`, `.ott`, `.fodt`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie, ortografía con los diccionarios del sistema (subrayado, sugerencias, F7) y autocorrección |
 | PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
 
 Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor de PDF.
@@ -40,19 +40,22 @@ Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor
 | Ctrl+Tab, Ctrl+W, Ctrl+Q | Cambiar pestaña, cerrarla, salir |
 | F2, Alt+=, Ctrl+Mayús+L | Excel: editar celda, autosuma, filtro |
 | Ctrl+AvPág / RePág, Ctrl+flechas | Excel: cambiar de hoja, saltar por los datos |
+| F7 | Word: revisar la ortografía palabra por palabra |
 
 ## Qué no hace
-Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver con LibreOffice" es la salida para eso y para `.doc`, `.xls`, `.ppt`, `.odt`, `.ods` y `.odp`.
+Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver con LibreOffice" es la salida para eso y para `.doc`, `.xls`, `.ppt`, `.ods` y `.odp`.
 - No abre archivos con contraseña ni ejecuta macros (las conserva).
 - **Fuentes:** incluye equivalentes de Calibri y Cambria. Las demás que falten se sustituyen, y entonces los cortes de línea y de página no coinciden con Office.
 - **Excel:** no se editan hojas protegidas, tablas dinámicas, cabeceras de tablas ni fórmulas matriciales de varias celdas. Los filtros de las tablas y los especiales (por color, por condición) se respetan, pero no se cambian. Los gráficos se crean con sus datos (columnas, barras, líneas, áreas, circular o dispersión), pero luego no se les cambian el título, los colores ni el tipo. Sin minigráficos ni iconos condicionales; los gráficos 3D salen en plano.
 - **Word:** los encabezados y pies solo se ponen de nuevo (texto y número de página), no se editan con formato; las notas se ven pero no se editan. Sin ecuaciones con formato ni SmartArt. El control de cambios se ve como aceptado.
+- **ODT:** se traduce a Word al abrirlo y de vuelta al guardar, así que no se conserva tal cual: lo que no se traduce (formas de dibujo, objetos incrustados, formularios, campos poco comunes) se avisa al abrir y al guardar. Los índices se ven como texto. Un `.fodt` se abre, pero se guarda con Guardar como.
+- **Ortografía:** solo en Word y solo ortografía, sin gramática ni sinónimos. Usa los diccionarios Hunspell instalados (`hunspell-es_es`, `hunspell-en_us`…); un texto en un idioma sin diccionario no se marca. El idioma elegido para el documento no se guarda en el archivo.
 - **PowerPoint:** sin animaciones, transiciones ni sombras.
 - **Componentes:** Proyector todavía no crea presentaciones nuevas (el botón lo avisa).
 - **Escritorio:** pensado para Wayland. En X11 copiar necesita `xclip` y no se puede pegar.
 
 ## Piezas
-`ooxml` (ZIP, XML, temas, formatos) → `hoja`, `documento` y `presentacion` → `maquetacion` (páginas) → `dibujo` (CPU, sin GPU) y `pdf` → `app` (ventana).
+`ooxml` (ZIP, XML, temas, formatos) → `hoja`, `documento` y `presentacion` → `maquetacion` (páginas) → `dibujo` (CPU, sin GPU) y `pdf` → `app` (ventana). `ortografia` busca los diccionarios Hunspell del sistema y revisa palabras con `spellbook`.
 
 ## Comprobaciones
 - `cargo test --workspace`

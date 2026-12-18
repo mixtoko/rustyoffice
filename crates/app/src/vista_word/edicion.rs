@@ -72,7 +72,7 @@ impl VistaWord {
     // ---------- Entre lo que se ve y el documento ----------
 
     /// Sitio del documento de un punto de la página. En lo que no se edita no hay.
-    fn sitio(&self, p: Pos) -> Option<Sitio> {
+    pub(super) fn sitio(&self, p: Pos) -> Option<Sitio> {
         let v = &self.paginas.get(p.pag)?.textos;
         let t = v.get(p.txt)?;
         if t.sale.p != 0 {
@@ -134,7 +134,7 @@ impl VistaWord {
         (a == b && self.edita.is_some() && self.sitio(b).is_some()).then(|| (b.pag, [t.x + x_de(t, b.byte), t.y, 0., t.h]))
     }
     /// Desplaza lo justo para que se vea el cursor.
-    fn ver_cursor(&mut self) {
+    pub(super) fn ver_cursor(&mut self) {
         let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
         let Some(t) = self.paginas.get(b.pag).and_then(|g| g.textos.get(b.txt)) else { return };
         let k = self.k();

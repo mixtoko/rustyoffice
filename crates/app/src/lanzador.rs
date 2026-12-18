@@ -1,4 +1,4 @@
-//! Ventana de Oficina sin archivos: documento nuevo, abrir y recientes.
+//! Ventana de RustyOffice sin archivos: documento nuevo, abrir y recientes.
 //! Lo que se elija se abre en su componente y el lanzador se cierra.
 use crate::componente::{Componente, EDITORES};
 use crate::interfaz::{Cursor, Emisor, Evento, Mods, Orden2, Tecla};
@@ -306,6 +306,26 @@ fn icono(o: &mut Vec<Orden>, c: Componente, x: f32, y: f32, s: f32) {
             }
         }
     }
+    // Solo en el grande: en los pequeños de la lista sería ruido.
+    if s >= 30. {
+        engranaje(o, x, y, k);
+    }
+}
+/// El engranaje oxidado de los iconos, en la esquina; `k` es la escala de 128.
+fn engranaje(o: &mut Vec<Orden>, x: f32, y: f32, k: f32) {
+    let (cx, cy) = (x + 106. * k, y + 106. * k);
+    let circulo = |r: f32| redondo(cx - r * k, cy - r * k, 2. * r * k, 2. * r * k, r * k);
+    o.push(Orden::Poligono { puntos: circulo(21.), color: 0xFFFFFF });
+    // Ocho dientes: cada uno, dos puntos fuera y dos dentro.
+    let puntos = (0..32)
+        .map(|i| {
+            let a = (i as f32 * 11.25 + 5.6).to_radians();
+            let r = if (i / 2) % 2 == 0 { 19. } else { 12. };
+            (cx + r * k * a.cos(), cy + r * k * a.sin())
+        })
+        .collect();
+    o.push(Orden::Poligono { puntos, color: 0xB7410E });
+    o.push(Orden::Poligono { puntos: circulo(4.5), color: 0xFFFFFF });
 }
 /// Carpeta sencilla para «Abrir» y para lo que no es de ningún componente.
 fn carpeta(o: &mut Vec<Orden>, x: f32, y: f32, s: f32, color: u32) {
@@ -501,7 +521,7 @@ mod pruebas {
         // Proyector todavía no crea: lo dice y no se cierra.
         let (x, y) = centro(&l, Boton::Nuevo(Componente::Proyector));
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
-        assert!(l.nota.as_deref().unwrap().contains("Proyector"));
+        assert!(l.nota.as_deref().unwrap().contains(Componente::Proyector.nombre()));
         let (x, y) = centro(&l, Boton::Abrir);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Dialogo));
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));
