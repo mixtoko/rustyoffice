@@ -1,7 +1,8 @@
-"""Compara páginas y palabras con LibreOffice. No enseña el contenido, solo recuentos."""
+"""Compares pages and words with LibreOffice. Shows no content, only counts.
+Usage: comparar_word.py target/release/examples/pintar FILE.docx...   (SALIDA=DIR keeps the pages)"""
 import sys,os,subprocess,tempfile,re,collections,shutil
 BIN=sys.argv[1]
-if os.path.basename(BIN)!='pintar': sys.exit('BINARIO debe ser target/release/examples/pintar')
+if os.path.basename(BIN)!='pintar': sys.exit('BINARY must be target/release/examples/pintar')
 SAL=os.environ.get('SALIDA')
 pal=lambda s:collections.Counter(re.findall(r'\w+',s.replace('\u00ad','').lower()))
 with tempfile.TemporaryDirectory() as t:
@@ -15,5 +16,5 @@ with tempfile.TemporaryDirectory() as t:
         lo=subprocess.run(['pdftotext','-layout',pdf,'-'],capture_output=True,text=True).stdout
         n=lo.count('\f'); a=pal(open(d+'/texto.txt').read()); b=pal(lo)
         f=b-a; s=a-b
-        print(f'  LO {n} páginas | {sum(a.values())} palabras, faltan {sum(f.values())}, sobran {sum(s.values())}')
+        print(f'  LO {n} pages | {sum(a.values())} words, {sum(f.values())} missing, {sum(s.values())} extra')
         if SAL: subprocess.run(['pdftoppm','-r','72','-png',pdf,d+'/lo'])

@@ -105,8 +105,8 @@ def ventana(b, archivos):
         out = ejecutar(["bash", os.path.join(RAIZ, "herramientas", "medir.sh"), b, "--componente", c] + grupo, tiempo=120 * len(grupo))[0]
         for linea in out.splitlines():
             m = re.match(r"#(\d+) (.*)", linea)
-            if not m or "CERRADO" in linea:
-                if "CERRADO" in linea:
+            if not m or "CLOSED" in linea:
+                if "CLOSED" in linea:
                     print(f"  warning: {c}: {linea}", file=sys.stderr)
                 continue
             d = r.setdefault(grupo[int(m.group(1)) - 1], {})
@@ -116,7 +116,7 @@ def ventana(b, archivos):
                 d.setdefault("window_done_ms", []).append(float(tiempos[-1][0]))
             if p := re.search(r"PSS (\d+) MB", linea):
                 d.setdefault("pss_MB", []).append(float(p.group(1)))
-            if t := re.search(r"CPU en 2 s: (\d+) tics", linea):
+            if t := re.search(r"CPU over 2 s: (\d+) ticks", linea):
                 d.setdefault("idle_cpu_ticks", []).append(float(t.group(1)))
     return {f: {k: statistics.median(v) for k, v in d.items()} for f, d in r.items()}
 

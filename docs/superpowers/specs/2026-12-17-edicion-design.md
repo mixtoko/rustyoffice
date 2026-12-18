@@ -1,25 +1,25 @@
-# Fases 2 a 4: edición, PowerPoint y PDF
+# Phases 2 to 4: editing, PowerPoint and PDF
 
-El usuario pidió el 17-12-2026 terminar el producto sin más preguntas. Decisiones tomadas por quien construye.
+On 17-12-2026 the user asked for the product to be finished without further questions. Decisions taken by the builder.
 
-## Regla principal
-Guardar nunca pierde lo que no se entiende. Se parte siempre del archivo original: se reescriben solo las partes cambiadas y, dentro de ellas, solo lo editado. El resto del ZIP se copia byte a byte. Se escribe en un temporal de la misma carpeta, se vuelve a abrir para comprobarlo y se cambia por el original de forma atómica, conservando permisos. Si el archivo cambió fuera desde que se leyó, se avisa y no se pisa sin confirmar.
+## Main rule
+Saving never loses what is not understood. It always starts from the original file: only the changed parts are rewritten and, within them, only what was edited. The rest of the ZIP is copied byte for byte. It is written to a temporary file in the same folder, reopened to check it, and swapped for the original atomically, keeping permissions. If the file changed on disk since it was read, the user is warned and it is not overwritten without confirmation.
 
 ## Excel
-- Editar valores y fórmulas (en español, con `;` y coma), borrar, pegar, deshacer y rehacer, autosuma.
-- Negrita, cursiva, subrayado, color de fondo y de letra, alineación, formato de número, ancho de columna.
-- Insertar y borrar filas y columnas, añadir y renombrar hojas.
-- Recalcular lo que depende de lo editado. Lo que no se sepa calcular se guarda sin resultado y con recálculo al abrir, nunca con un valor viejo.
-- Libro nuevo; guardar como xlsx o csv.
+- Edit values and formulas (in Spanish, with `;` and decimal comma), delete, paste, undo and redo, AutoSum.
+- Bold, italic, underline, fill and font colour, alignment, number format, column width.
+- Insert and delete rows and columns, add and rename sheets.
+- Recalculate whatever depends on the edit. Anything that cannot be calculated is saved without a result and with recalculation on open, never with a stale value.
+- New workbook; save as xlsx or csv.
 
 ## Word
-- Se edita el árbol XML original. Cada texto dibujado recuerda de qué nodo sale; tras cada cambio se vuelve a leer y maquetar.
-- Escribir, borrar, partir y unir párrafos, pegar, negrita, cursiva, subrayado, tamaño, color, alineación, títulos, listas con viñeta y número si el documento las tiene, deshacer y rehacer.
-- Se edita el cuerpo, las tablas y los cuadros de texto. Cabeceras y notas, solo lectura.
-- Documento nuevo.
+- The original XML tree is edited. Every drawn piece of text remembers which node it comes from; after each change it is read and laid out again.
+- Type, delete, split and join paragraphs, paste, bold, italic, underline, size, colour, alignment, headings, bulleted and numbered lists if the document has them, undo and redo.
+- The body, tables and text boxes are editable. Headers and notes are read-only.
+- New document.
 
 ## PowerPoint
-- Vista propia: herencia patrón, diseño y diapositiva; texto, formas, imágenes, tablas, gráficos y fondos. Sin edición ni animaciones.
+- Its own view: master, layout and slide inheritance; text, shapes, images, tables, charts and backgrounds. No editing or animations.
 
-## PDF e impresión
-- Exportar a PDF desde las mismas órdenes de dibujo, con texto seleccionable y fuentes incrustadas. Imprimir abre ese PDF en el visor.
+## PDF and printing
+- Export to PDF from the same drawing commands, with selectable text and embedded fonts. Printing opens that PDF in the viewer.
