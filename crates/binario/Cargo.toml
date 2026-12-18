@@ -1,0 +1,8 @@
+[package]
+name="binario"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+ooxml.workspace=true
+odf.workspace=true
+zip.workspace=true
