@@ -140,8 +140,7 @@ pub(super) fn generar(id: u64, p: Plantilla, d: Arc<Datos>, filas: Vec<usize>, d
         }))
         .unwrap_or_else(|_| Err("hay algo en el documento que no se puede combinar".into()));
         em(Evento::Combinar(Mensaje::Hecho(id, r)));
-        // SAFETY: glibc function without preconditions.
-        unsafe { libc::malloc_trim(0) };
+        crate::plataforma::soltar_memoria();
     };
     if std::thread::Builder::new().stack_size(16 << 20).spawn(hilo).is_err() {
         em2(Evento::Combinar(Mensaje::Hecho(id, Err("no se ha podido empezar".into()))));

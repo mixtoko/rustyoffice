@@ -1,16 +1,23 @@
 //! Trae al frente una ventana ya abierta con el testigo de quien pidió el archivo
 //! (xdg-activation). winit no lo ofrece: en Wayland su `focus_window` no hace nada.
-use std::ffi::c_void;
-use wayland_backend::client::{Backend, ObjectId};
-use wayland_client::globals::{registry_queue_init, GlobalListContents};
-use wayland_client::protocol::{wl_registry, wl_surface::WlSurface};
-use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
-use wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1;
+// Wayland only exists on Linux and the BSDs; elsewhere only the token handling remains.
+#[cfg(all(unix, not(target_os = "macos")))]
+use {
+    std::ffi::c_void,
+    wayland_backend::client::{Backend, ObjectId},
+    wayland_client::globals::{registry_queue_init, GlobalListContents},
+    wayland_client::protocol::{wl_registry, wl_surface::WlSurface},
+    wayland_client::{Connection, Dispatch, Proxy, QueueHandle},
+    wayland_protocols::xdg::activation::v1::client::xdg_activation_v1::XdgActivationV1,
+};
 
+#[cfg(all(unix, not(target_os = "macos")))]
 struct Nada;
+#[cfg(all(unix, not(target_os = "macos")))]
 impl Dispatch<wl_registry::WlRegistry, GlobalListContents> for Nada {
     fn event(_: &mut Self, _: &wl_registry::WlRegistry, _: wl_registry::Event, _: &GlobalListContents, _: &Connection, _: &QueueHandle<Self>) {}
 }
+#[cfg(all(unix, not(target_os = "macos")))]
 wayland_client::delegate_noop!(Nada: ignore XdgActivationV1);
 
 /// Prefijo del testigo entre las rutas que llegan por el socket: nunca es una ruta absoluta.
@@ -32,6 +39,7 @@ pub fn separar(v: Vec<std::path::PathBuf>) -> (Option<String>, Vec<std::path::Pa
     (t, v)
 }
 
+#[cfg(all(unix, not(target_os = "macos")))]
 /// # Safety
 /// `pantalla` y `superficie` son el `wl_display` y el `wl_surface` vivos de la ventana.
 pub unsafe fn activar(pantalla: *mut c_void, superficie: *mut c_void, testigo: String) -> Option<()> {

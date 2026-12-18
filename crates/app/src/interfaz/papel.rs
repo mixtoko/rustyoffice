@@ -108,8 +108,7 @@ impl App {
             } else {
                 em(Evento::Pdf(id, r.map(|x| (x.0, x.1)), imprime));
             }
-            // SAFETY: función de glibc sin condiciones previas.
-            unsafe { libc::malloc_trim(0) };
+            crate::plataforma::soltar_memoria();
         };
         if std::thread::Builder::new().stack_size(16 << 20).spawn(hilo).is_err() {
             p.conversion = None;

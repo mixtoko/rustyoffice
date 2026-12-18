@@ -43,7 +43,34 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 ## In progress
 Windows and macOS packages. See the [design document](docs/superpowers/specs/2026-12-18-suite-design.md) (in Spanish).
 
-## Install (Linux, from source)
+## Install
+Pre-release packages for Linux, Windows and macOS are on the [releases page](https://github.com/mixtoko/rustyoffice/releases). None of them changes your default applications: RustyWriter, RustyCalc and RustyImpress appear in "Open with". `SHA256SUMS` lists the checksum of every file.
+
+### Windows (10 and 11, x64 or Arm64)
+- **Installer:** run `rustyoffice-VERSION-windows-x64-setup.exe` (or `-arm64-`). It installs for your user only, with no administrator rights, and adds RustyOffice, RustyWriter, RustyCalc and RustyImpress to the Start menu. The installer is not code-signed yet, so SmartScreen may say the publisher is unknown: click *More info*, then *Run anyway*. Uninstall it from *Settings > Apps*.
+- **Portable:** unzip `rustyoffice-VERSION-windows-x64.zip` anywhere and run `rustyoffice.exe`. `rustyoffice.exe --componente rustywriter` (or `rustycalc`, `rustyimpress`) opens a component directly.
+
+### macOS (11 Big Sur or later, Apple silicon and Intel)
+Open `rustyoffice-VERSION-macos-universal.dmg` and drag **RustyOffice** to *Applications*. One app holds the whole suite: it opens the launcher, and documents open in RustyWriter, RustyCalc or RustyImpress windows.
+
+RustyOffice is signed ad hoc but not by an Apple Developer ID, so Gatekeeper blocks it the first time:
+- **macOS 14 and earlier:** Control-click (or right-click) RustyOffice in *Applications*, choose *Open*, then *Open* again.
+- **macOS 15 and later:** open it once and dismiss the warning, then go to *System Settings > Privacy & Security*, scroll down and click *Open Anyway*.
+- **Or, in Terminal:** `xattr -dr com.apple.quarantine /Applications/RustyOffice.app`
+
+You only need to do this once.
+
+### Linux (x86_64 or aarch64)
+| Distribution | Package | Install with |
+|---|---|---|
+| Debian, Ubuntu, Mint | `rustyoffice_VERSION_amd64.deb` (`_arm64.deb`) | `sudo apt install ./rustyoffice_*.deb` |
+| Fedora, openSUSE, RHEL | `rustyoffice-VERSION.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| Any distribution | `RustyOffice-VERSION-x86_64.AppImage` | `chmod +x RustyOffice-*.AppImage`, then run it |
+| Any distribution, no root | `rustyoffice-VERSION-linux-x86_64.tar.gz` | unpack it and run `./install.sh` (into `~/.local`; `./install.sh --uninstall` removes it) |
+
+It is designed for Wayland; on X11, copying needs `xclip` and pasting is not available yet. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+
+### From source (Linux)
 You need a recent stable Rust toolchain.
 
 ```sh
@@ -53,7 +80,7 @@ cd rustyoffice
 ./instalar.sh --quitar   # uninstalls
 ```
 
-It does not change your default applications: RustyOffice appears in "Open with". It is designed for Wayland; on X11, copying needs `xclip` and pasting is not available yet.
+On Windows and macOS, `cargo build --release -p app` builds `target/release/rustyoffice`; the packages are made by `herramientas/paquetes/` (see `.github/workflows/release.yml`).
 
 ## Development
 - `cargo test --workspace`

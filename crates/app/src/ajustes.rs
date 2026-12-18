@@ -17,18 +17,13 @@ pub const MINUTOS_DEFECTO: u32 = 10;
 pub const FUENTE_DEFECTO: &str = "Calibri";
 pub const TAM_DEFECTO: f32 = 11.;
 
-pub(crate) fn xdg(var: &str, resto: &str) -> Option<PathBuf> {
-    // The spec asks for absolute paths: a relative one is ignored.
-    let d = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute());
-    d.or_else(|| std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|h| PathBuf::from(h).join(resto)))
-}
 /// The suite's configuration folder (migrated from the old name by `componente::carpeta`).
 pub fn dir_config() -> Option<PathBuf> {
-    xdg("XDG_CONFIG_HOME", ".config").map(|d| crate::componente::carpeta(&d))
+    crate::plataforma::base_config().map(|d| crate::componente::carpeta(&d))
 }
 /// State that must survive a crash (recovery copies).
 pub fn dir_estado() -> Option<PathBuf> {
-    xdg("XDG_STATE_HOME", ".local/state").map(|d| crate::componente::carpeta(&d))
+    crate::plataforma::base_estado().map(|d| crate::componente::carpeta(&d))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -252,27 +247,14 @@ pub fn poner_tema(t: Option<bool>) {
 
 /// Nombre real de la cuenta (el campo GECOS), o el de usuario.
 pub fn nombre_del_sistema() -> String {
-    // SAFETY: getpwuid_r escribe en el búfer que le damos y deja `r` a nulo si no encuentra nada.
-    let de_passwd = unsafe {
-        let mut pw: libc::passwd = std::mem::zeroed();
-        let mut b = vec![0 as libc::c_char; 4096];
-        let mut r: *mut libc::passwd = std::ptr::null_mut();
-        if libc::getpwuid_r(libc::getuid(), &mut pw, b.as_mut_ptr(), b.len(), &mut r) == 0 && !r.is_null() {
-            let s = |p: *const libc::c_char| if p.is_null() { String::new() } else { std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned() };
-            let real = s(pw.pw_gecos).split(',').next().unwrap_or("").trim().to_string();
-            Some(if real.is_empty() { s(pw.pw_name) } else { real })
-        } else {
-            None
-        }
-    };
-    de_passwd.filter(|s| !s.is_empty()).or_else(|| std::env::var("USER").ok()).unwrap_or_default()
+    crate::plataforma::nombre_usuario().filter(|s| !s.is_empty()).or_else(|| std::env::var("USER").ok()).unwrap_or_default()
 }
 /// `es_ES.UTF-8` → `es-ES`. Without a clear locale (and in tests), Spanish.
 pub fn idioma_del_sistema() -> String {
     if cfg!(test) {
         return crate::vista_word::ortografia::IDIOMA_DEFECTO.into();
     }
-    let l = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).unwrap_or_default();
+    let l = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).or_else(crate::idioma::del_sistema).unwrap_or_default();
     codigo(&l).unwrap_or_else(|| crate::vista_word::ortografia::IDIOMA_DEFECTO.into())
 }
 fn codigo(l: &str) -> Option<String> {

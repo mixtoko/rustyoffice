@@ -1,6 +1,5 @@
 //! Conversión a PDF con LibreOffice, aislada y sin macros.
-use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
-use std::os::unix::process::CommandExt;
+use crate::plataforma;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
@@ -11,12 +10,11 @@ const TIEMPO: Duration = Duration::from_secs(60);
 static TURNO: Mutex<()> = Mutex::new(());
 
 pub fn cache() -> Option<PathBuf> {
-    let d = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    d.or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cache"))).map(|d| crate::componente::carpeta(&d))
+    plataforma::base_cache().map(|d| crate::componente::carpeta(&d))
 }
 
 fn carpeta(p: &Path) -> std::io::Result<()> {
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p)
+    plataforma::carpeta_privada(p)
 }
 
 /// Carpeta propia y privada para un archivo temporal. Se borra al cabo de un día.
@@ -62,10 +60,7 @@ fn ajustes(macros: bool) -> String {
 }
 
 pub fn programa() -> Option<PathBuf> {
-    let p = std::env::var_os("PATH")?;
-    std::env::split_paths(&p).map(|d| d.join("soffice")).find(|f| {
-        f.is_absolute() && f.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-    })
+    plataforma::soffice()
 }
 
 pub fn convertir(archivo: &Path, base: &Path, cancelar: &AtomicBool) -> Result<PathBuf, String> {
@@ -92,19 +87,19 @@ fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &Atomic
     let ext: String = archivo.extension().map(|x| x.to_string_lossy().chars().filter(char::is_ascii_alphanumeric).take(8).collect()).unwrap_or_default();
     let copia = dir.join(format!("documento.{ext}"));
     std::fs::copy(archivo, &copia).map_err(e)?;
-    let _ = std::fs::set_permissions(&copia, std::fs::Permissions::from_mode(0o600));
-    let mut perfil_uri = "-env:UserInstallation=file://".to_string();
-    perfil_uri += &uri(&perfil);
-    let mut h = Command::new(programa)
-        .arg(perfil_uri)
-        .args(["--headless", "--norestore", "--nolockcheck", "--convert-to", "pdf", "--outdir"])
-        .arg(&dir)
-        .arg(&copia)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
+    plataforma::privado(&copia);
+    let perfil_uri = format!("-env:UserInstallation={}", plataforma::url_archivo(&perfil));
+    let mut h = plataforma::grupo_propio(
+        Command::new(programa)
+            .arg(perfil_uri)
+            .args(["--headless", "--norestore", "--nolockcheck", "--convert-to", "pdf", "--outdir"])
+            .arg(&dir)
+            .arg(&copia)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null()),
+    )
+    .spawn()
         .map_err(|e| trf!("no se pudo iniciar LibreOffice: {}", e))?;
     let t = Instant::now();
     let fin = loop {
@@ -117,8 +112,7 @@ fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &Atomic
         }
     };
     if fin.is_err() {
-        // SAFETY: el grupo lo hemos creado nosotros y el hijo aún no se ha recogido.
-        unsafe { libc::kill(-(h.id() as i32), libc::SIGKILL) };
+        plataforma::matar_grupo(&mut h);
         let _ = h.wait();
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -134,33 +128,13 @@ fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &Atomic
     Ok(if std::fs::rename(&pdf, &fin).is_ok() { fin } else { pdf })
 }
 
-fn uri(p: &Path) -> String {
-    use std::os::unix::ffi::OsStrExt;
-    let mut s = String::new();
-    for b in p.as_os_str().as_bytes() {
-        match b {
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' => s.push(*b as char),
-            _ => s += &format!("%{b:02X}"),
-        }
-    }
-    s
-}
-
 /// Abre con el programa predeterminado, sin esperar.
 pub fn abrir_fuera(que: &std::ffi::OsStr) -> Result<(), String> {
-    let mut h = Command::new("xdg-open")
-        .arg(que)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .process_group(0)
-        .spawn()
-        .map_err(|e| trf!("no se pudo abrir: {}", e))?;
-    std::thread::spawn(move || h.wait());
-    Ok(())
+    plataforma::abrir_fuera(que)
 }
 
-#[cfg(test)]
+// A shell script, process groups and /proc: Linux only.
+#[cfg(all(test, target_os = "linux"))]
 mod pruebas {
     use super::*;
     fn base(n: &str) -> PathBuf {
@@ -171,6 +145,7 @@ mod pruebas {
     }
     #[test]
     fn se_cancela_y_no_deja_procesos() {
+        use std::os::unix::fs::PermissionsExt;
         let d = base("cancela");
         let falso = d.join("soffice");
         std::fs::write(&falso, format!("#!/bin/sh\nsleep 30 &\necho $! > {}/pid\nwait\n", d.display())).unwrap();
@@ -198,6 +173,7 @@ mod pruebas {
     }
     #[test]
     fn macros_desactivadas() {
+        use std::os::unix::process::CommandExt;
         let Some(p) = programa() else { return };
         let d = base("macros");
         let testigo = d.join("testigo");
@@ -211,7 +187,7 @@ mod pruebas {
         let abrir = |macros, segundos| {
             std::fs::write(perfil.join("registrymodifications.xcu"), ajustes(macros)).unwrap();
             let mut h = Command::new(&p)
-                .arg(format!("-env:UserInstallation=file://{}", uri(&d.join("perfil"))))
+                .arg(format!("-env:UserInstallation={}", plataforma::url_archivo(&d.join("perfil"))))
                 .args(["--headless", "--norestore"])
                 .arg(d.join("m.odt"))
                 .env("OFICINA_TESTIGO", &testigo)
