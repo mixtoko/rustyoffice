@@ -21,3 +21,11 @@ Branch `feature/impress-masters-and-views`, 18-12-2026.
 9. Editable charts on slides (reusing RustyCalc's chart editor) and merged cells in slide tables.
 
 Items 8 and 9 are the least used and the largest; they go last.
+
+## Status at the end of the branch
+- 1 done: View > Master edits masters and layouts on the canvas (panel of masters and layouts, undo shared with the slides); Design > Background (colours, picture, no own background, this background on all slides) and Colours and Fonts (eight built-in designs written to the theme). Saved in PPTX rewriting only the changed parts, and through ODP. The toolbar's last menus go into a "»" menu when the window is narrow.
+- 2 done: Insert > Header and Footer (date automatic or fixed, slide number, footer text, not on the title slide, this slide or all), in PPTX and ODP (fixed dates as `presentation:date-time-decl`).
+- 3 partly: Pulse and Spin emphasis, straight motion paths (four directions), start on click, with previous or after previous; read, written and played in the show. Not yet: delay and duration editing, reordering, an animation list, triggers, and object animations in ODP (still dropped with a warning).
+- 4 partly: advance after N seconds (one slide or all), in PPTX and ODP, played in the show. Not yet: rehearse timings, loop, custom shows.
+- 7 done: File > Export All Slides as PNG.
+- 5, 6, 8 and 9: not started.
