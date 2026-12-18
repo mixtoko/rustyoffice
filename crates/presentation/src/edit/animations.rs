@@ -27,4 +27,21 @@ impl Editor {
     pub fn set_animation_effect(&mut self, i: usize, k: usize, effect: Effect, output: bool) -> R<()> {
         self.make(None, |ed| pane::set_effect(&mut ed.touch(i)?.0, k, effect, output))
     }
+    /// Builds the text of effect `k`'s shape as one object (`None`) or paragraph by paragraph
+    /// down to that level.
+    pub fn set_text_build(&mut self, i: usize, k: usize, level: Option<u8>) -> R<()> {
+        self.make(None, |ed| pane::set_text_build(&mut ed.touch(i)?.0, k, level))
+    }
+    /// Starts effect `k` with a click on shape `trigger` (`None`: with the slide's clicks).
+    pub fn set_animation_trigger(&mut self, i: usize, k: usize, trigger: Option<u32>) -> R<()> {
+        self.make(None, |ed| pane::set_trigger(&mut ed.touch(i)?.0, k, trigger))
+    }
+    /// Top-level shapes of slide `i` with their names.
+    pub fn shape_names(&mut self, i: usize) -> Vec<(u32, String)> {
+        self.xml(i).map(|x| pane::shape_names(&x.0.root)).unwrap_or_default()
+    }
+    /// Effects started by a click on a shape: (shape, its clicks), for the show.
+    pub fn triggers(&mut self, i: usize) -> Vec<(u32, crate::animation::Steps)> {
+        self.xml(i).map(|x| crate::animation::triggers(&x.0.root)).unwrap_or_default()
+    }
 }

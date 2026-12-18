@@ -400,6 +400,8 @@ impl Slide<'_, '_> {
         d.pars.extend(ps.iter_mut().filter_map(|p| p.info.take()));
         let y0 = y + if cols == 1 { (a - total) * if total > a && anchor == 0.5 { 0.5 } else if total > a { 0. } else { anchor } } else { 0. };
         let (mut yy, mut col) = (y0, 0);
+        // Where the paragraph being drawn started: its first order and its top.
+        let mut began = (0usize, y0);
         for (k, (i, j, before, al)) in rows.into_iter().enumerate() {
             yy += before;
             if cols > 1 && col + 1 < cols && yy + al > y + a + 0.5 {
@@ -408,11 +410,15 @@ impl Slide<'_, '_> {
             }
             let (p, l) = (&ps[i], &line_para(&ps, i, j));
             let xc = x + dx + (wc + stub) * col as f32;
+            if j == 0 {
+                began = (d.cmds.len(), yy);
+            }
             p.paint(l, (j == 0, k, self.m.edit), xc, wc, yy, al, &mut self.m.fonts, &mut d);
             if j + 1 == p.lines.len() {
                 if let Some(t) = d.texts.last_mut() {
                     t.following = After::Paragraph;
                 }
+                d.para_marks.push((p.para as u32, (began.0, d.cmds.len()), [xc, began.1, wc, (yy + al - began.1).max(0.)]));
             }
             yy += al;
         }

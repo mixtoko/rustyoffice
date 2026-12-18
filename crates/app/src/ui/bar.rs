@@ -594,10 +594,13 @@ impl App {
         o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
         o.push(Command::EndClip);
         super::access::field(bbox, &c.text);
-        DrawnField { bbox, dx, y0, step, size, face: face.clone() }
+        DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![] }
     }
     /// Position in the text under the mouse.
     pub(super) fn byte_at(&mut self, c: &TextField, e: &DrawnField, x: f32, y: f32) -> usize {
+        if !e.wrap.is_empty() {
+            return super::impress::wrap::byte_at(&mut self.fonts, &c.text, e, x, y);
+        }
         let l = ((y - e.y0) / e.step).floor().max(0.) as usize;
         let mut begin = 0;
         let n = c.text.matches('\n').count();
@@ -620,6 +623,8 @@ pub(super) struct DrawnField {
     pub step: f32,
     pub size: f32,
     pub face: Arc<Face>,
+    /// Where its rows start when wrapped; empty, one row per line.
+    pub wrap: Vec<usize>,
 }
 
 /// Format of the selection, for the bar.

@@ -508,6 +508,14 @@ impl<P: Screen> Frame<P> {
                     }
                 });
             }
+            Some(WindowCommand::Media(id)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
+                        em(Event::Media(id, r))
+                    }
+                });
+            }
             Some(WindowCommand::Fullscreen(b)) => {
                 if b && self.separate.is_none() {
                     self.open_presenter(e);

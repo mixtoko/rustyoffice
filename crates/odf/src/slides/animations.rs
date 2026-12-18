@@ -1,7 +1,9 @@
-//! Object animations of a slide's main sequence, between PPTX (`p:timing`) and ODP (SMIL
-//! `anim:` nodes): the common entrance and exit effects, pulse and spin, straight motion paths,
-//! each with its start (on click, with or after the previous one), delay and duration. Effects
-//! that are not one of these become the closest one, with a warning.
+//! Object animations of a slide, between PPTX (`p:timing`) and ODP (SMIL `anim:` nodes): the
+//! main sequence and the sequences started by a click on a shape (triggers), with the common
+//! entrance and exit effects, pulse and spin, straight motion paths, each with its start (on
+//! click, with or after the previous one), delay and duration, on a whole shape or on one
+//! paragraph of its text. Effects that are not one of these become the closest one, with a
+//! warning.
 use super::dom::El;
 use ooxml::xml::Node;
 use std::collections::HashMap;
@@ -47,6 +49,10 @@ pub struct Anim {
     pub start: Start,
     pub delay_ms: u32,
     pub dur_ms: u32,
+    /// Only this paragraph of the shape's text.
+    pub para: Option<u32>,
+    /// Model id of the shape whose click starts it, if it is not in the main sequence.
+    pub trigger: Option<u32>,
 }
 impl Kind {
     fn emphasis(self) -> bool {
@@ -129,48 +135,65 @@ fn pptx_kind(c: &Node) -> Option<(Kind, bool, bool)> {
     })
 }
 
-/// The main sequence of a PowerPoint slide; the flag says some effect was approximated or left out.
+/// The effects of a PowerPoint slide (main sequence, then triggers); the flag says some effect
+/// was approximated or left out.
 pub fn from_pptx(sld: &Node) -> (Vec<Anim>, bool) {
     let mut v = vec![];
     let mut approx = false;
     let Some(t) = sld.child("timing") else { return (v, approx) };
-    let mut seqs = vec![];
+    // (trigger, list) of each sequence: the main one first.
+    let mut seqs: Vec<(Option<u32>, &Node)> = vec![];
+    let mut others = vec![];
     t.walk(&mut |e| {
-        if e.is("seq") {
-            seqs.push((e.child("cTn").and_then(|c| c.attr("nodeType")) == Some("mainSeq"), e));
+        if !e.is("seq") {
+            return;
+        }
+        let Some(c) = e.child("cTn") else { return };
+        match c.attr("nodeType") {
+            Some("mainSeq") => seqs.extend(c.child("childTnLst").map(|l| (None, l))),
+            Some("interactiveSeq") => {
+                let trig = c.child("stCondLst").and_then(|l| l.all_items("cond").find(|x| x.attr("evt") == Some("onClick"))).and_then(|x| x.path(&["tgtEl", "spTgt"])).and_then(|x| x.num::<u32>("spid"));
+                match (trig, c.child("childTnLst")) {
+                    (Some(tr), Some(l)) => others.push((Some(tr), l)),
+                    _ => approx = true,
+                }
+            }
+            _ => approx = true,
         }
     });
-    // Triggers and other sequences have no place here.
-    approx |= seqs.iter().any(|s| !s.0);
-    let Some(list) = seqs.iter().find(|s| s.0).and_then(|s| s.1.path(&["cTn", "childTnLst"])) else { return (v, approx) };
-    for (k, click) in list.all_items("par").enumerate() {
-        for (g, group) in click.path(&["cTn", "childTnLst"]).into_iter().flat_map(|l| l.all_items("par")).enumerate() {
-            for (j, ef) in group.path(&["cTn", "childTnLst"]).into_iter().flat_map(|l| l.all_items("par")).enumerate() {
-                let Some(c) = ef.child("cTn") else { continue };
-                let Some((kind, exit, exact)) = pptx_kind(c) else {
-                    approx = true;
-                    continue;
-                };
-                approx |= !exact;
-                let start = match (k, g, j) {
-                    (0, 0, 0) => match c.attr("nodeType") {
-                        Some("withEffect") => Start::With,
-                        Some("afterEffect") => Start::After,
-                        _ => Start::Click,
-                    },
-                    (_, 0, 0) => Start::Click,
-                    (_, _, 0) => Start::After,
-                    _ => Start::With,
-                };
-                let mut target = None;
-                ef.walk(&mut |e| {
-                    if target.is_none() && e.is("spTgt") {
-                        target = e.num::<u32>("spid");
+    seqs.truncate(1);
+    seqs.extend(others.into_iter().take(64));
+    for (trigger, list) in seqs {
+        for (k, click) in list.all_items("par").enumerate() {
+            for (g, group) in click.path(&["cTn", "childTnLst"]).into_iter().flat_map(|l| l.all_items("par")).enumerate() {
+                for (j, ef) in group.path(&["cTn", "childTnLst"]).into_iter().flat_map(|l| l.all_items("par")).enumerate() {
+                    let Some(c) = ef.child("cTn") else { continue };
+                    let Some((kind, exit, exact)) = pptx_kind(c) else {
+                        approx = true;
+                        continue;
+                    };
+                    approx |= !exact;
+                    let start = match (k, g, j) {
+                        (0, 0, 0) if trigger.is_none() => match c.attr("nodeType") {
+                            Some("withEffect") => Start::With,
+                            Some("afterEffect") => Start::After,
+                            _ => Start::Click,
+                        },
+                        (_, 0, 0) => Start::Click,
+                        (_, _, 0) => Start::After,
+                        _ => Start::With,
+                    };
+                    let mut target = None;
+                    ef.walk(&mut |e| {
+                        if target.is_none() && e.is("spTgt") {
+                            let para = e.path(&["txEl", "pRg"]).and_then(|r| r.num::<u32>("st")).map(|n| n.min(100_000));
+                            target = e.num::<u32>("spid").map(|s| (s, para));
+                        }
+                    });
+                    let Some((target, para)) = target else { continue };
+                    if v.len() < MAX {
+                        v.push(Anim { target, kind, exit, start, delay_ms: ctn_delay(ef), dur_ms: pptx_duration(ef), para, trigger });
                     }
-                });
-                let Some(target) = target else { continue };
-                if v.len() < MAX {
-                    v.push(Anim { target, kind, exit, start, delay_ms: ctn_delay(ef), dur_ms: pptx_duration(ef) });
                 }
             }
         }
@@ -194,7 +217,10 @@ fn pptx_effect(a: &Anim, spid: u32, kind: &str, n: &mut u32) -> String {
         *n - 1
     };
     let dur = a.dur_ms.max(1);
-    let tgt = format!("<p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl>");
+    let tgt = match a.para {
+        Some(k) => format!("<p:tgtEl><p:spTgt spid=\"{spid}\"><p:txEl><p:pRg st=\"{k}\" end=\"{k}\"/></p:txEl></p:spTgt></p:tgtEl>"),
+        None => format!("<p:tgtEl><p:spTgt spid=\"{spid}\"/></p:tgtEl>"),
+    };
     let exit = a.exit && !a.kind.emphasis();
     let vis = if exit { "hidden" } else { "visible" };
     let set = |id: u32, delay: u32| format!("<p:set><p:cBhvr><p:cTn id=\"{id}\" dur=\"1\" fill=\"hold\"><p:stCondLst><p:cond delay=\"{delay}\"/></p:stCondLst></p:cTn>{tgt}<p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"{vis}\"/></p:to></p:set>");
@@ -269,21 +295,27 @@ fn grouping(v: &[Anim]) -> Vec<(bool, bool)> {
     }).collect()
 }
 
-/// `p:timing` of a slide, with its shapes renamed by `ids` (model id to `cNvPr` id); empty if
-/// there is nothing to animate.
-pub fn to_pptx(v: &[Anim], ids: &HashMap<u32, u32>) -> String {
-    let v: Vec<(Anim, u32)> = v.iter().filter_map(|a| Some((*a, *ids.get(&a.target)?))).take(MAX).collect();
-    if v.is_empty() {
-        return String::new();
+/// Effect group id PowerPoint gives each kind (it pairs effects with their build entries).
+fn grp_of(a: &Anim) -> u32 {
+    match a.kind {
+        Kind::Pulse | Kind::Spin => 2,
+        Kind::Path(..) => 3,
+        _ if a.exit => 1,
+        _ => 0,
     }
+}
+
+/// The clicks of one sequence; `interactive`: started by a click on a shape.
+fn pptx_clicks(v: &[(Anim, u32)], n: &mut u32, interactive: bool) -> String {
     let anims: Vec<Anim> = v.iter().map(|x| x.0).collect();
-    let mut n = 3u32;
     let mut clics: Vec<Vec<(u32, String)>> = vec![];
     let (mut begin, mut end) = (0u32, 0u32);
     for ((a, spid), (click, group)) in v.iter().zip(grouping(&anims)) {
         let kind = match (a.start, click) {
-            (Start::With, _) => "withEffect",
-            (Start::After, _) => "afterEffect",
+            (Start::With, false) => "withEffect",
+            (Start::After, false) => "afterEffect",
+            (Start::With, true) if !interactive => "withEffect",
+            (Start::After, true) if !interactive => "afterEffect",
             _ => "clickEffect",
         };
         if click {
@@ -296,23 +328,68 @@ pub fn to_pptx(v: &[Anim], ids: &HashMap<u32, u32>) -> String {
             c.push((begin, String::new()));
         }
         end = end.max(begin.saturating_add(a.delay_ms.min(MAX_MS)).saturating_add(a.dur_ms.min(MAX_MS)));
-        let e = pptx_effect(a, *spid, kind, &mut n);
+        let e = pptx_effect(a, *spid, kind, n);
         if let Some(g) = c.last_mut() {
             g.1 += &e;
         }
     }
-    let mut s = String::from("<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst><p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst>");
+    let mut s = String::new();
     for (k, c) in clics.into_iter().enumerate() {
-        let auto = if k == 0 && anims[0].start != Start::Click { "<p:cond evt=\"onBegin\" delay=\"0\"><p:tn val=\"2\"/></p:cond>" } else { "" };
-        let _ = write!(s, "<p:par><p:cTn id=\"{}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/>{auto}</p:stCondLst><p:childTnLst>", n);
-        n += 1;
+        let auto = if k == 0 && !interactive && anims[0].start != Start::Click { "<p:cond evt=\"onBegin\" delay=\"0\"><p:tn val=\"2\"/></p:cond>" } else { "" };
+        let wait = if interactive { "0" } else { "indefinite" };
+        let _ = write!(s, "<p:par><p:cTn id=\"{}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"{wait}\"/>{auto}</p:stCondLst><p:childTnLst>", n);
+        *n += 1;
         for (begin, g) in c {
             let _ = write!(s, "<p:par><p:cTn id=\"{n}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"{begin}\"/></p:stCondLst><p:childTnLst>{g}</p:childTnLst></p:cTn></p:par>");
-            n += 1;
+            *n += 1;
         }
         s += "</p:childTnLst></p:cTn></p:par>";
     }
-    s += "</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>";
+    s
+}
+
+/// `p:timing` of a slide, with its shapes renamed by `ids` (model id to `cNvPr` id); empty if
+/// there is nothing to animate.
+pub fn to_pptx(v: &[Anim], ids: &HashMap<u32, u32>) -> String {
+    let v: Vec<(Anim, u32)> = v.iter().filter_map(|a| Some((*a, *ids.get(&a.target)?))).filter(|(a, _)| a.trigger.is_none_or(|t| ids.contains_key(&t))).take(MAX).collect();
+    if v.is_empty() {
+        return String::new();
+    }
+    // `cTn` 1 is the root, 2 the main sequence.
+    let mut n = 3u32;
+    let main: Vec<(Anim, u32)> = v.iter().filter(|x| x.0.trigger.is_none()).copied().collect();
+    let mut s = String::from("<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst>");
+    if !main.is_empty() {
+        let clicks = pptx_clicks(&main, &mut n, false);
+        let _ = write!(s, "<p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst>{clicks}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq>");
+    }
+    let mut order: Vec<u32> = vec![];
+    for t in v.iter().filter_map(|x| x.0.trigger) {
+        if !order.contains(&t) {
+            order.push(t);
+        }
+    }
+    for t in order {
+        let mine: Vec<(Anim, u32)> = v.iter().filter(|x| x.0.trigger == Some(t)).copied().collect();
+        let id = n;
+        n += 1;
+        let clicks = pptx_clicks(&mine, &mut n, true);
+        let cond = format!("<p:cond evt=\"onClick\" delay=\"0\"><p:tgtEl><p:spTgt spid=\"{}\"/></p:tgtEl></p:cond>", ids[&t]);
+        let _ = write!(s, "<p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"{id}\" restart=\"whenNotActive\" fill=\"hold\" evtFilter=\"cancelBubble\" nodeType=\"interactiveSeq\"><p:stCondLst>{cond}</p:stCondLst><p:endSync evt=\"end\" delay=\"0\"><p:rtn val=\"all\"/></p:endSync><p:childTnLst>{clicks}</p:childTnLst></p:cTn><p:nextCondLst>{cond}</p:nextCondLst></p:seq>");
+    }
+    s += "</p:childTnLst></p:cTn></p:par></p:tnLst>";
+    // Texts built paragraph by paragraph say so in the build list.
+    let mut built: Vec<(u32, u32)> = v.iter().filter(|x| x.0.para.is_some()).map(|x| (x.1, grp_of(&x.0))).collect();
+    built.sort_unstable();
+    built.dedup();
+    if !built.is_empty() {
+        s += "<p:bldLst>";
+        for (spid, g) in built {
+            let _ = write!(s, "<p:bldP spid=\"{spid}\" grpId=\"{g}\" build=\"p\"/>");
+        }
+        s += "</p:bldLst>";
+    }
+    s += "</p:timing>";
     s
 }
 
@@ -361,18 +438,39 @@ fn odp_kind(ef: &El) -> Option<(Kind, bool, bool)> {
     }
 }
 
-/// The main sequence of an ODP page, with its shapes named through `id`; the flag says some
-/// effect was approximated or left out.
-pub fn from_odp(page: &El, id: &dyn Fn(&str) -> u32) -> (Vec<Anim>, bool) {
+/// Shape id of a trigger: `id4.click` or `id4.click+0s`.
+fn odp_trigger(begin: Option<&str>) -> Option<&str> {
+    let b = begin?.trim();
+    let (id, rest) = b.split_once('.')?;
+    (rest.starts_with("click") && !id.is_empty()).then_some(id)
+}
+
+/// The effects of an ODP page (main sequence, then triggers), with its shapes named through
+/// `id` and its paragraphs through `para` (to the shape and the paragraph's position); the flag
+/// says some effect was approximated or left out.
+pub fn from_odp(page: &El, id: &dyn Fn(&str) -> u32, para: &dyn Fn(&str) -> Option<(u32, u32)>) -> (Vec<Anim>, bool) {
     let mut v = vec![];
     let mut approx = false;
     let Some(root) = page.all_items("anim:par").find(|a| a.attr("presentation:node-type") == Some("timing-root")) else { return (v, approx) };
-    for s in root.elems().filter(|e| e.is("anim:seq")) {
-        if s.attr("presentation:node-type") != Some("main-sequence") {
-            approx = true;
-            continue;
-        }
+    let seqs: Vec<&El> = root.elems().filter(|e| e.is("anim:seq")).collect();
+    let main = seqs.iter().filter(|s| s.attr("presentation:node-type") == Some("main-sequence"));
+    let interactive = seqs.iter().filter(|s| s.attr("presentation:node-type") == Some("interactive-sequence"));
+    approx |= seqs.iter().any(|s| !matches!(s.attr("presentation:node-type"), Some("main-sequence" | "interactive-sequence")));
+    for (s, is_main) in main.map(|s| (s, true)).chain(interactive.map(|s| (s, false))) {
+        // A trigger names its shape on the sequence or on its clicks.
+        let seq_trigger = odp_trigger(s.attr("smil:begin"));
         for click in s.all_items("anim:par") {
+            let trigger = if is_main {
+                None
+            } else {
+                match odp_trigger(click.attr("smil:begin")).or(seq_trigger) {
+                    Some(t) => Some(id(t)),
+                    None => {
+                        approx = true;
+                        continue;
+                    }
+                }
+            };
             for (g, group) in click.all_items("anim:par").enumerate() {
                 for (j, ef) in group.all_items("anim:par").enumerate() {
                     let Some((kind, exit, exact)) = odp_kind(ef) else {
@@ -397,8 +495,12 @@ pub fn from_odp(page: &El, id: &dyn Fn(&str) -> u32) -> (Vec<Anim>, bool) {
                         target = target.or(b.attr("smil:targetElement"));
                     }
                     let Some(t) = target else { continue };
+                    let (target, para) = match para(t) {
+                        Some((shape, k)) => (shape, Some(k)),
+                        None => (id(t), None),
+                    };
                     if v.len() < MAX {
-                        v.push(Anim { target: id(t), kind, exit, start, delay_ms: odp_time(ef.attr("smil:begin")), dur_ms: dur.min(MAX_MS) });
+                        v.push(Anim { target, kind, exit, start, delay_ms: odp_time(ef.attr("smil:begin")), dur_ms: dur.min(MAX_MS), para, trigger });
                     }
                 }
             }
@@ -476,14 +578,15 @@ fn odp_effect(a: &Anim, t: &str, start: &str) -> String {
     format!("<anim:par smil:begin=\"{}\" smil:fill=\"hold\" presentation:node-type=\"{start}\" presentation:preset-class=\"{class}\" presentation:preset-id=\"{preset}\"{sub}>{body}</anim:par>", secs(a.delay_ms.min(MAX_MS)))
 }
 
-/// The main sequence of an ODP page, with each shape named by `id`; empty if there is nothing.
-pub fn to_odp(v: &[Anim], id: &dyn Fn(u32) -> Option<String>) -> String {
-    let v: Vec<(Anim, String)> = v.iter().filter_map(|a| Some((*a, id(a.target)?))).take(MAX).collect();
-    if v.is_empty() {
-        return String::new();
-    }
+/// Name of a paragraph of a shape named `shape` (its `xml:id`).
+pub fn para_id(shape: &str, k: u32) -> String {
+    format!("{shape}p{k}")
+}
+
+/// The clicks of one sequence; `trigger`: the shape whose click plays them.
+fn odp_clicks(v: &[(Anim, String)], trigger: Option<&str>) -> String {
     let anims: Vec<Anim> = v.iter().map(|x| x.0).collect();
-    let mut s = String::from("<anim:seq smil:dur=\"indefinite\" presentation:node-type=\"main-sequence\">");
+    let mut s = String::new();
     let (mut begin, mut end) = (0u32, 0u32);
     let mut opened = (false, false);
     for ((a, t), (click, group)) in v.iter().zip(grouping(&anims)) {
@@ -495,7 +598,11 @@ pub fn to_odp(v: &[Anim], id: &dyn Fn(u32) -> Option<String>) -> String {
         }
         if click {
             // The first effects start with the slide when they do not wait for a click.
-            let when = if a.start == Start::Click { "next" } else { "0s" };
+            let when = match trigger {
+                Some(tr) => format!("{tr}.click"),
+                None if a.start == Start::Click => "next".into(),
+                None => "0s".into(),
+            };
             let _ = write!(s, "<anim:par smil:begin=\"{when}\" smil:fill=\"hold\">");
             (begin, end) = (0, 0);
         }
@@ -506,13 +613,48 @@ pub fn to_odp(v: &[Anim], id: &dyn Fn(u32) -> Option<String>) -> String {
         opened = (true, true);
         end = end.max(begin.saturating_add(a.delay_ms.min(MAX_MS)).saturating_add(a.dur_ms.min(MAX_MS)));
         let start = match a.start {
-            Start::Click => "on-click",
-            Start::With => "with-previous",
-            Start::After => "after-previous",
+            Start::With if !click => "with-previous",
+            Start::After if !click => "after-previous",
+            Start::With if trigger.is_none() => "with-previous",
+            Start::After if trigger.is_none() => "after-previous",
+            _ => "on-click",
         };
         s += &odp_effect(a, t, start);
     }
-    s += "</anim:par></anim:par></anim:seq>";
+    s += "</anim:par></anim:par>";
+    s
+}
+
+/// The sequences of an ODP page, with each shape named by `id`; empty if there is nothing.
+pub fn to_odp(v: &[Anim], id: &dyn Fn(u32) -> Option<String>) -> String {
+    let v: Vec<(Anim, String)> = v
+        .iter()
+        .filter(|a| a.trigger.is_none_or(|t| id(t).is_some()))
+        .filter_map(|a| {
+            let s = id(a.target)?;
+            Some((*a, a.para.map_or(s.clone(), |k| para_id(&s, k))))
+        })
+        .take(MAX)
+        .collect();
+    if v.is_empty() {
+        return String::new();
+    }
+    let main: Vec<(Anim, String)> = v.iter().filter(|x| x.0.trigger.is_none()).cloned().collect();
+    let mut s = String::new();
+    if !main.is_empty() {
+        let _ = write!(s, "<anim:seq smil:dur=\"indefinite\" presentation:node-type=\"main-sequence\">{}</anim:seq>", odp_clicks(&main, None));
+    }
+    let mut order: Vec<u32> = vec![];
+    for t in v.iter().filter_map(|x| x.0.trigger) {
+        if !order.contains(&t) {
+            order.push(t);
+        }
+    }
+    for t in order {
+        let mine: Vec<(Anim, String)> = v.iter().filter(|x| x.0.trigger == Some(t)).cloned().collect();
+        let Some(tr) = id(t) else { continue };
+        let _ = write!(s, "<anim:seq smil:fill=\"hold\" smil:restart=\"whenNotActive\" smil:endsync=\"all\" presentation:node-type=\"interactive-sequence\">{}</anim:seq>", odp_clicks(&mine, Some(&tr)));
+    }
     s
 }
 
@@ -535,5 +677,10 @@ pub fn targets(v: &[Anim], shapes: &[super::model::Shape]) -> Vec<u32> {
     }
     let mut any = std::collections::HashSet::new();
     collect(shapes, &mut any);
-    v.iter().map(|a| a.target).filter(|t| any.contains(t)).collect()
+    v.iter().flat_map(|a| [Some(a.target), a.trigger]).flatten().filter(|t| any.contains(t)).collect()
+}
+
+/// (shape, paragraph) pairs some effect builds by themselves.
+pub fn paragraph_targets(v: &[Anim]) -> std::collections::HashSet<(u32, u32)> {
+    v.iter().filter_map(|a| Some((a.target, a.para?))).collect()
 }
