@@ -206,6 +206,7 @@ impl App {
         let nombre = ruta.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match r {
             Ok(true) => {
+                crate::recientes::apuntar(&ruta);
                 p.sello = sello(&ruta);
                 p.ruta = ruta;
                 p.titulo = nombre;
