@@ -566,4 +566,20 @@ mod pruebas {
         assert_eq!((ve(&l, "A4"), ve(&l, "A7")), ("Sur".into(), "fin".into()));
         assert!(l.hojas[0].esquema.filas.vacio());
     }
+
+    /// cargo test --release -p hoja tiempo_subtotales -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn tiempo_subtotales() {
+        let filas: Vec<String> = std::iter::once("Grupo;Valor".to_string()).chain((0..20_000).map(|i| format!("g{:03};{i}", i / 400))).collect();
+        let v: Vec<&str> = filas.iter().map(String::as_str).collect();
+        let (l, mut e) = libro(&v);
+        let b = e.bytes(&l).unwrap();
+        let mut l = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::nuevo(b, false).unwrap();
+        let t = std::time::Instant::now();
+        let s = Subtotales { rango: Rango { f0: 0, c0: 0, f1: 20_000, c1: 1 }, por: 0, funcion: 9, columnas: vec![1] };
+        e.subtotales(&mut l, 0, &s).unwrap();
+        eprintln!("subtotales de 20.000 filas en 50 grupos: {:?}", t.elapsed());
+    }
 }

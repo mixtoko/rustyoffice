@@ -579,7 +579,7 @@ impl Default for Salida {
         Salida { sep: b';', codigo: Codificacion::Utf8, comillas_siempre: false }
     }
 }
-/// Una hoja como CSV con las opciones dadas, con lo que se ve en cada celda.
+/// A sheet as CSV with the given options, with what each cell shows.
 pub fn exportar_con(l: &Libro, i: usize, o: &Salida) -> Vec<u8> {
     let h = &l.hojas[i];
     let sep = o.sep as char;
