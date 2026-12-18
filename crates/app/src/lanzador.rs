@@ -297,6 +297,12 @@ fn icono(o: &mut Vec<Orden>, c: Componente, x: f32, y: f32, s: f32) {
             raya(o, 60., 96., 8., 16., ficha.color);
             r(o, 40., 110., 48., 8., ficha.color);
         }
+        Componente::Trazo => {
+            r(o, 10., 10., 108., 108., ficha.color);
+            o.push(Orden::Poligono { puntos: redondo(x + 26. * k, y + 26. * k, 44. * k, 44. * k, 22. * k), color: 0xFFFFFF });
+            o.push(Orden::Poligono { puntos: vec![(x + 82. * k, y + 50. * k), (x + 106. * k, y + 94. * k), (x + 58. * k, y + 94. * k)], color: 0xFFFFFF });
+            raya(o, 24., 92., 40., 8., 0xFFFFFF);
+        }
         Componente::Oficina => {
             r(o, 48., 4., 70., 88., Componente::Proyector.ficha().color);
             r(o, 32., 16., 72., 92., Componente::Abaco.ficha().color);

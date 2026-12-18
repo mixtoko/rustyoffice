@@ -307,7 +307,7 @@ impl Editor {
                 let mut ln = String::new();
                 for (k, t) in ["headEnd", "tailEnd"].iter().zip(puntas) {
                     if t != "none" {
-                        ln += &format!("<{a}:{k} type=\"{t}\"/>");
+                        ln += &format!("<{a}:{k} type=\"{t}\" w=\"lg\" len=\"lg\"/>");
                     }
                 }
                 let (nombre, geo) = if conector { ("Conector", "straightConnector1") } else if puntas.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
@@ -475,6 +475,9 @@ impl Editor {
                 if v != "none" {
                     let mut e = a.nuevo(&format!("{pa}:{k}"));
                     e.poner_atr("type", v);
+                    // Large heads: the medium ones are hard to see on thin lines.
+                    e.poner_atr("w", "lg");
+                    e.poner_atr("len", "lg");
                     insertar(ln, e, ORDEN_LN);
                 }
             }

@@ -291,6 +291,9 @@ impl<P: Pantalla> Marco<P> {
                         "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("CSV (solo esta hoja)", &["csv"]),
                         "ods" => d.add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
                         "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
+                        "odg" => d.add_filter("Dibujo ODF", &["odg"]).add_filter("PDF", &["pdf"]).add_filter("Imagen PNG (esta página)", &["png"]).add_filter("Imagen SVG (esta página)", &["svg"]),
+                        "png" => d.add_filter("Imagen PNG", &["png"]).add_filter("Imagen SVG", &["svg"]),
+                        "svg" => d.add_filter("Imagen SVG", &["svg"]).add_filter("Imagen PNG", &["png"]),
                         e => d.add_filter("Mismo formato", &[e]),
                     };
                     if let Some(c) = carpeta {

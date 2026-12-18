@@ -19,7 +19,7 @@ refrescar() {
 }
 # Componentes que conoce el programa; sin programa, los de siempre.
 componentes() {
-  if [ -x "$1" ]; then "$1" --componentes; else printf '%s\n' rustyoffice rustywriter rustycalc rustyimpress; fi
+  if [ -x "$1" ]; then "$1" --componentes; else printf '%s\n' rustyoffice rustywriter rustycalc rustyimpress rustydraw; fi
 }
 # Borra un archivo instalado; los enlaces solo si son nuestros.
 borrar() {
