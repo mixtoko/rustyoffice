@@ -15,7 +15,7 @@ pub fn ajena(e: &str) -> Option<String> {
     e.strip_prefix(AJENA).map(String::from)
 }
 
-const ODF_PLANO: &[&str] = &["fodt", "fods", "fodp"];
+const ODF_PLANO: &[&str] = &["fodt", "fods", "fodp", "fodg"];
 
 /// Legacy binary formats: read, never written.
 const ANTIGUAS: &[&str] = &["doc", "dot", "xls", "xlt", "ppt", "pps", "pot"];
@@ -39,11 +39,11 @@ pub fn odf(p: &Path) -> Option<odf::Tipo> {
         return Some(t);
     }
     let ext = extension(p);
-    if ini.starts_with(b"PK") && matches!(ext.as_str(), "odt" | "ott" | "ods" | "ots" | "odp" | "otp") {
+    if ini.starts_with(b"PK") && matches!(ext.as_str(), "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg") {
         // `mimetype` comprimido o no el primero: hay que abrir el ZIP.
         let m = Paquete::abrir(p).ok()?.parte("mimetype").ok()?;
         let m = String::from_utf8_lossy(&m);
-        return [("text", odf::Tipo::Texto), ("spreadsheet", odf::Tipo::Hoja), ("presentation", odf::Tipo::Presentacion)]
+        return [("text", odf::Tipo::Texto), ("spreadsheet", odf::Tipo::Hoja), ("presentation", odf::Tipo::Presentacion), ("graphics", odf::Tipo::Dibujo)]
             .into_iter()
             .find(|(k, _)| m.trim().starts_with(&format!("application/vnd.oasis.opendocument.{k}")))
             .map(|x| x.1);
@@ -54,6 +54,7 @@ pub fn odf(p: &Path) -> Option<odf::Tipo> {
             return Some(match ext.as_str() {
                 "fodt" => odf::Tipo::Texto,
                 "fods" => odf::Tipo::Hoja,
+                "fodg" => odf::Tipo::Dibujo,
                 _ => odf::Tipo::Presentacion,
             });
         }
@@ -108,7 +109,7 @@ pub fn leer(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
             let c = match t {
                 odf::Tipo::Texto => odf::texto::a_docx(&b),
                 odf::Tipo::Hoja => odf::hojas::a_xlsx(&b),
-                odf::Tipo::Presentacion => odf::laminas::a_pptx(&b),
+                odf::Tipo::Presentacion | odf::Tipo::Dibujo => odf::laminas::a_pptx(&b),
             }
             .map_err(|e| format!("{AJENA}{e}"))?;
             Ok((c.bytes, c.avisos))
@@ -137,6 +138,7 @@ fn tipo_destino(destino: &Path, propio: &Path) -> Option<odf::Tipo> {
         "odt" | "ott" => Some(odf::Tipo::Texto),
         "ods" | "ots" => Some(odf::Tipo::Hoja),
         "odp" | "otp" => Some(odf::Tipo::Presentacion),
+        "odg" | "otg" => Some(odf::Tipo::Dibujo),
         _ if destino == propio => odf(propio),
         _ => None,
     }
@@ -148,7 +150,7 @@ pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Ve
         return Err("los formatos antiguos de Office no se escriben: usa Guardar como".into());
     }
     if ODF_PLANO.contains(&extension(destino).as_str()) {
-        return Err("no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp".into());
+        return Err("no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg".into());
     }
     match tipo_destino(destino, propio) {
         Some(t) => {
@@ -156,6 +158,7 @@ pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Ve
                 odf::Tipo::Texto => odf::texto::de_docx(&ooxml),
                 odf::Tipo::Hoja => odf::hojas::de_xlsx(&ooxml),
                 odf::Tipo::Presentacion => odf::laminas::de_pptx(&ooxml),
+                odf::Tipo::Dibujo => odf::laminas::de_pptx_dibujo(&ooxml),
             }?;
             let mut avisos = c.avisos;
             // Lo que no se tradujo al abrir tampoco llega al archivo nuevo.
@@ -213,6 +216,8 @@ pub fn avisar_una_vez(destino: &Path, avisos: &[String]) -> Option<String> {
 pub const DE_TEXTO: &[&str] = &["docx", "odt", "txt", "html", "htm"];
 pub const DE_HOJA: &[&str] = &["xlsx", "ods", "csv"];
 pub const DE_LAMINAS: &[&str] = &["pptx", "odp"];
+/// Drawings only save as ODG; PDF, PNG and SVG go through export.
+pub const DE_DIBUJO: &[&str] = &["odg"];
 
 #[cfg(test)]
 mod pruebas {
