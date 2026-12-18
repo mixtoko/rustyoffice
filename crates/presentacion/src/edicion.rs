@@ -13,7 +13,9 @@ use ooxml::{resolver, Paquete, Relacion, Relaciones};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+mod patron;
 mod trazo;
+pub use patron::{Clase as ClasePatron, Fondo, InfoPatron, PATRON, TEMAS};
 pub use trazo::{Union, GUIONES, PUNTAS};
 
 type R<T> = Result<T, String>;
@@ -48,6 +50,10 @@ struct Diapo {
 #[derive(Clone, Default)]
 struct Estado {
     diapos: Vec<Arc<Diapo>>,
+    /// Masters, layouts and themes, edited as pseudo-slides from `PATRON` on.
+    patrones: Vec<Arc<Diapo>>,
+    /// Bumped by every change to a master, layout or theme: every slide looks different then.
+    gen: u64,
 }
 struct Paso {
     id: u64,
@@ -95,6 +101,12 @@ pub struct Editor {
     escritas: Vec<String>,
     /// Diapositivas que había al abrir.
     originales: Vec<String>,
+    /// What each pseudo-slide from `PATRON` on is.
+    info_patrones: Vec<patron::InfoPatron>,
+    /// Version of each master, layout or theme last put in the package for drawing.
+    sincro: std::collections::HashMap<String, u64>,
+    /// What the package had for each edited master, layout or theme (and its relations) before.
+    previos: std::collections::HashMap<String, [Option<(String, Option<Arc<Vec<u8>>>)>; 2]>,
 }
 
 fn clave(n: &str) -> String {
@@ -233,7 +245,7 @@ impl Editor {
             pres,
             pres_rels,
             tipos,
-            estado: Estado { diapos },
+            estado: Estado { diapos, ..Default::default() },
             hechos: vec![],
             deshechos: vec![],
             sig: 1,
@@ -247,8 +259,12 @@ impl Editor {
             usadas,
             escritas: vec![],
             originales,
+            info_patrones: vec![],
+            sincro: Default::default(),
+            previos: Default::default(),
         };
         e.disenos = e.leer_disenos();
+        e.leer_patrones();
         Ok(e)
     }
     fn leer_disenos(&mut self) -> Vec<Diseno> {
@@ -281,7 +297,7 @@ impl Editor {
         self.estado.diapos.len()
     }
     pub fn version(&self, i: usize) -> u64 {
-        self.estado.diapos.get(i).map_or(0, |d| d.ver)
+        self.d(i).map_or(0, |d| d.ver + (self.estado.gen << 32))
     }
     /// Final del texto de un cuerpo.
     pub fn fin_texto(&mut self, i: usize, cuerpo: u32) -> PosT {
@@ -289,7 +305,7 @@ impl Editor {
         PosT { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
     }
     pub fn versiones(&self) -> Vec<u64> {
-        self.estado.diapos.iter().map(|d| d.ver).collect()
+        self.estado.diapos.iter().chain(&self.estado.patrones).map(|d| d.ver + (self.estado.gen << 32)).collect()
     }
     pub fn disenos(&self) -> Vec<String> {
         self.disenos.iter().map(|d| d.nombre.clone()).collect()
@@ -297,32 +313,55 @@ impl Editor {
     pub fn medidas(&self) -> (f32, f32) {
         (self.lector.ancho, self.lector.alto)
     }
+    /// A slide, or a master, layout or theme from `PATRON` on.
+    fn d(&self, i: usize) -> Option<&Arc<Diapo>> {
+        match i.checked_sub(PATRON) {
+            Some(k) => self.estado.patrones.get(k),
+            None => self.estado.diapos.get(i),
+        }
+    }
+    fn d_mut(&mut self, i: usize) -> &mut Arc<Diapo> {
+        match i.checked_sub(PATRON) {
+            Some(k) => &mut self.estado.patrones[k],
+            None => &mut self.estado.diapos[i],
+        }
+    }
     fn cargar(&mut self, i: usize) -> R<()> {
-        let d = self.estado.diapos.get(i).ok_or("no existe esa diapositiva")?;
+        let d = self.d(i).ok_or("no existe esa diapositiva")?;
         if d.x.is_some() {
             return Ok(());
         }
+        let parte = d.parte.clone();
+        // A master read from the package must be the original, not an edit put there to draw it.
+        if i >= PATRON && self.sincro.contains_key(&parte) {
+            self.restaurar(&parte);
+            self.lector.olvidar(&parte);
+        }
         self.q.renovar();
-        let a = Arbol::leer(&self.q.parte(&d.parte).map_err(err)?).map_err(err)?;
-        if !a.raiz.es("sld") || arbol_de(&a.raiz).is_none() {
+        let a = Arbol::leer(&self.q.parte(&parte).map_err(err)?).map_err(err)?;
+        let raiz_vale = if i >= PATRON { a.raiz.es("sldMaster") || a.raiz.es("sldLayout") || a.raiz.es("theme") } else { a.raiz.es("sld") };
+        if !raiz_vale || (!a.raiz.es("theme") && arbol_de(&a.raiz).is_none()) {
             return Err("la diapositiva está dañada".into());
         }
-        let r = self.q.parte(&rels_de(&d.parte)).ok().and_then(|b| Arbol::leer(&b).ok()).unwrap_or_else(rels_vacias);
-        let mut n = (**d).clone();
+        let r = self.q.parte(&rels_de(&parte)).ok().and_then(|b| Arbol::leer(&b).ok()).unwrap_or_else(rels_vacias);
+        let mut n = (**self.d(i).expect("existe")).clone();
         n.x = Some(Box::new((a, r)));
-        self.estado.diapos[i] = Arc::new(n);
+        *self.d_mut(i) = Arc::new(n);
         Ok(())
     }
     fn xml(&mut self, i: usize) -> R<&(Arbol, Arbol)> {
         self.cargar(i)?;
-        Ok(self.estado.diapos[i].x.as_deref().expect("cargada"))
+        Ok(self.d(i).expect("existe").x.as_deref().expect("cargada"))
     }
     /// Diapositiva que se va a cambiar.
     fn tocar(&mut self, i: usize) -> R<&mut (Arbol, Arbol)> {
         self.cargar(i)?;
         let v = self.sig_ver;
         self.sig_ver += 1;
-        let d = Arc::make_mut(&mut self.estado.diapos[i]);
+        if i >= PATRON {
+            self.estado.gen += 1;
+        }
+        let d = Arc::make_mut(self.d_mut(i));
         d.cambiada = true;
         d.ver = v;
         Ok(d.x.as_deref_mut().expect("cargada"))
@@ -338,6 +377,9 @@ impl Editor {
         self.xml(i).map(|x| transicion::leer(&x.0.raiz.a_nodo())).unwrap_or_default()
     }
     pub fn notas(&mut self, i: usize) -> String {
+        if i >= PATRON {
+            return String::new();
+        }
         if let Some(n) = self.estado.diapos.get(i).and_then(|d| d.notas.clone()) {
             return n;
         }
@@ -346,7 +388,7 @@ impl Editor {
         self.q.xml(&p).map(|n| crate::texto_notas(&n)).unwrap_or_default()
     }
     fn parte_notas(&mut self, i: usize) -> Option<String> {
-        let parte = self.estado.diapos.get(i)?.parte.clone();
+        let parte = self.d(i)?.parte.clone();
         let x = self.xml(i).ok()?;
         lista_rels(&x.1, dir_de(&parte)).into_values().find(|r| r.tipo == "notesSlide" && !r.externa).map(|r| r.destino)
     }
@@ -365,22 +407,23 @@ impl Editor {
     }
     /// Diseño que usa una diapositiva.
     pub fn diseno_de(&mut self, i: usize) -> Option<usize> {
-        let parte = self.estado.diapos.get(i)?.parte.clone();
+        let parte = self.d(i)?.parte.clone();
         let x = self.xml(i).ok()?;
         let d = lista_rels(&x.1, dir_de(&parte)).into_values().find(|r| r.tipo == "slideLayout")?.destino;
         self.disenos.iter().position(|x| x.parte == d)
     }
     fn rels(&mut self, i: usize) -> R<Relaciones> {
-        let parte = self.estado.diapos.get(i).ok_or("no existe esa diapositiva")?.parte.clone();
+        let parte = self.d(i).ok_or("no existe esa diapositiva")?.parte.clone();
         Ok(lista_rels(&self.xml(i)?.1, dir_de(&parte)))
     }
 
     // ---------- Dibujo ----------
 
     pub fn dibujar(&mut self, i: usize, f: &mut Fuentes) -> R<(Pagina, Vec<FormaVista>)> {
+        self.sincronizar();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.raiz.a_nodo();
-        let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, i, true, None);
+        let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, numero(i), true, None);
         Ok((p, v))
     }
     /// Solo una forma, con lo que la rodea: para escribir sin recomponer la diapositiva.
@@ -389,9 +432,10 @@ impl Editor {
     }
     /// Same, with the shape's texts as placed on the page (for spell checking).
     pub fn dibujar_forma_y_textos(&mut self, i: usize, id: u32, f: &mut Fuentes) -> R<(Vec<Orden>, FormaVista, Vec<maquetacion::TextoPag>)> {
+        self.sincronizar();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.raiz.a_nodo();
-        let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, i, true, Some(id));
+        let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, numero(i), true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.ordenes.get(fv.ordenes.0..fv.ordenes.1).map(|s| s.to_vec()).unwrap_or_default();
         fv.ordenes = (0, o.len());
@@ -399,16 +443,17 @@ impl Editor {
     }
     /// La página de una diapositiva tal como se presenta.
     pub fn pagina(&mut self, i: usize, f: &mut Fuentes) -> R<Pagina> {
+        self.sincronizar();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.raiz.a_nodo();
-        Ok(self.lector.dibujar(&mut self.q, f, &n, rels, i, false, None).0)
+        Ok(self.lector.dibujar(&mut self.q, f, &n, rels, numero(i), false, None).0)
     }
 
     // ---------- Deshacer ----------
 
     /// Guarda cómo estaba todo antes de un cambio. `abierto`: se escribe en ese cuerpo.
     fn paso(&mut self, abierto: Option<(usize, u32)>) {
-        let clave = abierto.and_then(|(i, c)| Some((self.estado.diapos.get(i)?.sid as u64, c)));
+        let clave = abierto.and_then(|(i, c)| Some((self.d(i)?.sid as u64, c)));
         self.deshechos.clear();
         if let Some(u) = self.hechos.last_mut().filter(|u| clave.is_some() && u.abierto == clave) {
             u.id = self.sig;
@@ -518,6 +563,11 @@ impl Editor {
     }
     /// Diapositiva vacía con un diseño, detrás de `tras` (o al principio). Devuelve su posición.
     pub fn nueva_diapositiva(&mut self, tras: Option<usize>, diseno: usize) -> R<usize> {
+        // Edited layouts may have other placeholders now.
+        if self.estado.gen > 0 {
+            self.sincronizar();
+            self.disenos = self.leer_disenos();
+        }
         let d = self.disenos.get(diseno).cloned().or_else(|| self.disenos.first().cloned()).ok_or("la presentación no tiene diseños")?;
         self.hacer(None, |e| {
             let xml = Arbol::leer(plantilla::diapositiva(&d.marcadores).as_bytes()).map_err(err)?;
@@ -786,7 +836,7 @@ impl Editor {
     }
     /// Pega formas copiadas. Devuelve las nuevas.
     pub fn pegar(&mut self, i: usize, r: &Recorte) -> R<Vec<u32>> {
-        let parte = self.estado.diapos.get(i).ok_or("no existe esa diapositiva")?.parte.clone();
+        let parte = self.d(i).ok_or("no existe esa diapositiva")?.parte.clone();
         self.cargar(i)?;
         // Lo que no se comparte entre diapositivas se copia antes.
         let mut copias = vec![];
@@ -883,7 +933,7 @@ impl Editor {
     }
     /// Imagen centrada, sin pasar de dos tercios de la diapositiva.
     pub fn insertar_imagen(&mut self, i: usize, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<u32> {
-        let parte = self.estado.diapos.get(i).ok_or("no existe esa diapositiva")?.parte.clone();
+        let parte = self.d(i).ok_or("no existe esa diapositiva")?.parte.clone();
         let ext = if ext == "jpeg" { "jpg" } else { ext };
         let media = self.parte_libre("ppt/media", "imagen", ext);
         let tipo = if ext == "jpg" { "image/jpeg".to_string() } else { format!("image/{ext}") };
@@ -1004,6 +1054,8 @@ impl Editor {
         for n in std::mem::take(&mut self.escritas) {
             self.q.cambios.remove(&clave(&n));
         }
+        // Edited masters, layouts and themes are already in the package, as they are drawn.
+        self.sincronizar();
         let mut escritas: Vec<String> = vec![];
         let mut pres = self.pres.clone();
         let mut pres_rels = self.pres_rels.clone();
@@ -1149,6 +1201,10 @@ impl Editor {
     }
 }
 
+/// Position used for the slide number field: masters and layouts show the first.
+fn numero(i: usize) -> usize {
+    if i >= PATRON { 0 } else { i }
+}
 fn pon(q: &mut Paquete, escritas: &mut Vec<String>, n: &str, b: Vec<u8>) {
     q.poner(n, b);
     escritas.push(n.to_string());
