@@ -14,7 +14,7 @@
 | **RustyImpress** | presentations | `.pptx`, `.ppsx`, `.potx` (view and present) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-OpenDocument (`.odt`, `.ods`, `.odp`) and legacy Office (`.doc`, `.xls`, `.ppt`) support is being built. Until then those files open through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. Password-protected files do not open yet. OpenDocument (`.odt`, `.ods`, `.odp`) support is being built; whatever cannot be translated opens through LibreOffice, if it is installed.
 
 ## Why
 | | LibreOffice | RustyOffice |
