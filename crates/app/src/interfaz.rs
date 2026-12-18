@@ -1,7 +1,11 @@
 //! Estado de la aplicación y su interfaz, sin depender de la ventana.
 mod archivo;
 mod barra;
+mod compaginar;
 mod dialogo;
+mod esquema;
+mod imprenta;
+mod imprimir;
 mod filtro;
 mod folio;
 mod formulas;
@@ -49,6 +53,8 @@ pub enum Evento {
     Oscuro(bool),
     Arrastrando(bool),
     Combinar(correspondencia::Mensaje),
+    /// Printers, print preview and print jobs.
+    Imprenta(imprimir::Aviso),
     /// Qué recientes siguen en su sitio, para el lanzador.
     Existen(Vec<bool>),
     /// Testigo de xdg-activation de quien pidió abrir algo aquí.
@@ -265,6 +271,8 @@ enum Accion {
     MenuTabla,
     MenuPagina,
     Pagina(ooxml::papel::Pagina),
+    /// In the print or export dialog.
+    Impresion(imprimir::Pulsa),
     Tabla(u8, u8),
     /// Filas o columnas; insertar detrás o quitar.
     CeldasTabla(bool, bool),
@@ -294,6 +302,8 @@ enum Cual {
     NombreHoja,
     Filtro,
     Combinar,
+    /// Fields of the print dialog.
+    Impresion(u8),
     /// Campo de un diálogo de Folio.
     Folio(u8),
     Notas,
@@ -361,6 +371,7 @@ pub struct App {
     ver_avisos: bool,
     soltando: bool,
     pase: Option<laminas::Pase>,
+    imp: imprimir::Estado,
     ver_notas: bool,
     /// El diálogo de guardar que está abierto es para un PDF.
     pide_pdf: bool,
@@ -536,6 +547,7 @@ impl App {
             ver_avisos: false,
             soltando: false,
             pase: None,
+            imp: Default::default(),
             ver_notas: false,
             pide_pdf: false,
             primera_hoja: 0,
@@ -778,6 +790,7 @@ impl App {
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
             Evento::Combinar(m) => return self.evento_combinar(m),
+            Evento::Imprenta(a) => self.aviso_imprimir(a),
             Evento::Existen(_) | Evento::Activar(_) => {}
             Evento::Ortografia => self.ortografia_lista(),
         }
@@ -877,6 +890,7 @@ impl App {
         self.pintar_dialogo_folio(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
         self.pintar_dialogo(&mut o, aw, ah, t);
+        self.pintar_imprimir(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -1461,6 +1475,7 @@ impl App {
             Accion::Correspondencia(o) => return self.orden_combinar(o),
             Accion::AbrirZona(pie) => self.abrir_zona(pie),
             Accion::ZonaNumero => self.marcar_numero(),
+            Accion::Impresion(p) => return self.pulsar_impresion(p),
             Accion::Zona(si) => self.cerrar_zona(si),
             Accion::MenuFiltro(c) => {
                 if self.confirmar_celda(0, 0) {
@@ -1597,6 +1612,7 @@ impl App {
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
             Cual::Combinar => self.combinar.as_mut().map(|p| &mut p.filtro),
+            Cual::Impresion(k) => self.campo_imprimir(k),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
             Cual::Folio(i) => self.campo_folio(i),
             Cual::Notas => self.laminas()?.notas_campo.as_mut(),
@@ -1759,6 +1775,9 @@ impl App {
             if matches!(c, Cual::Busca | Cual::Reemplazo | Cual::Combinar) {
                 self.confirmar_celda(0, 0);
                 self.foco = Some(c);
+            }
+            if let Cual::Impresion(k) = c {
+                self.enfocar_imprimir(k);
             }
             self.enfocar_folio(c);
             if let (Cual::Dialogo(i), Some(d)) = (c, &mut self.dialogo) {
@@ -1932,6 +1951,9 @@ impl App {
             }
             return;
         }
+        if self.imp.dialogo.is_some() {
+            return self.rueda_imprimir(dy);
+        }
         if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.folio.dialogo.is_some() {
             return;
         }
@@ -1967,7 +1989,7 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_dialogo_folio(s) || self.pegar_combinar(s) {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) || self.pegar_combinar(s) {
             return;
         }
         if self.dialogo.is_some() {
@@ -2017,6 +2039,9 @@ impl App {
         if self.menu.is_some() {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
+        }
+        if self.imp.dialogo.is_some() {
+            return self.tecla_imprimir(k, m, texto);
         }
         if self.dialogo.is_some() {
             return self.tecla_dialogo(k, m, texto);

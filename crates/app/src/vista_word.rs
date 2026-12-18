@@ -1,6 +1,7 @@
 //! Vista de un documento de Word: hojas separadas con desplazamiento continuo.
 mod edicion;
 pub mod mas;
+mod papel;
 pub mod ortografia;
 use crate::{Caja, Tema};
 use dibujo::{Lienzo, Orden, Pintor};
