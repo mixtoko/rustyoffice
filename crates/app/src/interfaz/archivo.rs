@@ -67,6 +67,7 @@ impl App {
             editor: None,
             celda: None,
             pdf: false,
+            props: None,
         });
         self.elegir(self.pestanas.len() - 1);
     }
@@ -226,7 +227,7 @@ impl App {
                 _ => return Err("no hay nada que guardar".into()),
             };
             let b;
-            (b, perdidas) = crate::formatos::para_guardar(&ruta, &p.ruta, ooxml)?;
+            (b, perdidas) = super::herramientas::propiedades::para_guardar(&ruta, &p.ruta, p.props.as_ref().map(|x| &x.0), ooxml)?;
             ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
             Ok(true)
         })();
@@ -396,13 +397,17 @@ impl Pestana {
         Ok(r)
     }
     pub(super) fn cambiado(&self) -> bool {
-        match &self.vista {
+        self.props.as_ref().is_some_and(|x| x.1)
+            || match &self.vista {
             Vista::Word(v) => v.cambiado(),
             Vista::Laminas(v) => v.cambiado(),
             _ => self.editor.as_ref().is_some_and(|e| e.cambiado()),
         }
     }
     fn marcar_guardado(&mut self) {
+        if let Some(x) = &mut self.props {
+            x.1 = false;
+        }
         match &mut self.vista {
             Vista::Word(v) => v.marcar_guardado(),
             Vista::Laminas(v) => v.marcar_guardado(),

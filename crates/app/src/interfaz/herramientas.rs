@@ -4,6 +4,8 @@
 use super::*;
 use busqueda::{Fallo, Opciones, Patron};
 
+pub(super) mod propiedades;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Hr {
     /// Find option: match case (0), whole words (1) or regular expression (2).
@@ -12,6 +14,8 @@ pub(super) enum Hr {
     BuscarTodo,
     /// A row of that list.
     Resultado(u32),
+    /// File > Properties.
+    Propiedades,
 }
 
 #[derive(Default)]
@@ -88,6 +92,7 @@ impl App {
                 }
             }
             Hr::Resultado(k) => self.ir_a_resultado(k as usize),
+            Hr::Propiedades => self.abrir_propiedades(),
         }
         None
     }
@@ -107,6 +112,14 @@ impl App {
                 l.desde = k + 1 - FILAS_LISTA;
             }
         }
+    }
+    /// Entries of the File menu for every app.
+    pub(super) fn archivo_herr(&self) -> Vec<barra::Opcion> {
+        let doc = self.pestanas.get(self.actual).is_some_and(|p| !p.leyendo && matches!(p.vista, Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_)));
+        if !doc {
+            return vec![];
+        }
+        vec![barra::op("Propiedades…", "", Accion::Herr(Hr::Propiedades))]
     }
     /// Results and the current one, in any kind of document.
     pub(super) fn cuantos_hallazgos(&self) -> (usize, usize) {
