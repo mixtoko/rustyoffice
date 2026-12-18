@@ -499,6 +499,7 @@ impl<'a> Motor<'a> {
             let d = self.objeto(&o.dibujo, o.ancho, o.alto);
             let g = self.pag();
             if an.detras { &mut g.detras } else { &mut g.delante }.meter(d, x, y);
+            g.delante.objetos.push(crate::ObjetoPag { caja: [x, y, o.ancho, o.alto], sale: a.sale, flotante: true });
             if an.ajuste != Ajuste::Ninguno {
                 let k = an.distancia;
                 g.excl.push(Excluida {
@@ -1009,7 +1010,7 @@ impl<'a> Motor<'a> {
         let mut vistos = std::collections::HashSet::new();
         d.globos.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.globos.retain(|g| vistos.insert(g.comentario));
-        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios, globos: d.globos }
+        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios, globos: d.globos, objetos: d.objetos }
     }
 
     /// Cabecera o pie. Sus objetos flotantes se colocan respecto a la hoja, en `fondo`.
