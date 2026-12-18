@@ -12,7 +12,7 @@ Suite ofimática ligera para Linux, escrita en Rust: abre y edita Word y Excel, 
 | Word (`.docx`, `.docm`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie |
 | PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
 
-Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor de PDF.
+Todo lo anterior se imprime con su propio diálogo (impresora de CUPS, copias, intervalo como "1-3, 5", doble cara, papel, orientación, 1, 2 o 4 páginas por hoja y vista previa; en Excel la selección, la hoja o el libro; en PowerPoint con notas o 3 y 6 por página) o, sin impresoras, desde el visor de PDF. También se exporta a PDF con texto buscable, marcadores (títulos, hojas o diapositivas), enlaces activos también al índice, comentarios como notas, título, autor y asunto, e imágenes sin pérdidas o en JPEG a 300 o 150 ppp.
 
 **Guardar no pierde nada.** Lo que Oficina no entiende se conserva tal cual. Antes de sustituir el archivo se comprueba la copia nueva volviéndola a leer, y se cambia de una vez. Si otro programa modificó el archivo mientras tanto, pregunta.
 
@@ -20,7 +20,7 @@ Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor
 | Atajo | Acción |
 |---|---|
 | Ctrl+O, arrastrar o `oficina archivo...` | Abrir (siempre en la misma ventana) |
-| Ctrl+S, Ctrl+Mayús+S, Ctrl+P | Guardar, guardar como, imprimir |
+| Ctrl+S, Ctrl+Mayús+S, Ctrl+P | Guardar, guardar como, imprimir (en el diálogo: flechas, Tab, espacio, Intro y Esc) |
 | Ctrl+Z, Ctrl+Y | Deshacer, rehacer |
 | Ctrl+F, Ctrl+H | Buscar, reemplazar |
 | Ctrl+N o B, Ctrl+K o I, Ctrl+U, Ctrl+5 | Negrita, cursiva, subrayado, tachado |
@@ -37,6 +37,7 @@ Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver 
 - **Excel:** no se editan hojas protegidas, tablas dinámicas, cabeceras de tablas ni fórmulas matriciales de varias celdas. Los filtros de las tablas y los especiales (por color, por condición) se respetan, pero no se cambian. Los gráficos se crean con sus datos (columnas, barras, líneas, áreas, circular o dispersión), pero luego no se les cambian el título, los colores ni el tipo. Sin minigráficos ni iconos condicionales; los gráficos 3D salen en plano.
 - **Word:** los encabezados y pies solo se ponen de nuevo (texto y número de página), no se editan con formato; las notas se ven pero no se editan. Sin ecuaciones con formato ni SmartArt. El control de cambios se ve como aceptado.
 - **PowerPoint:** sin animaciones, transiciones ni sombras.
+- **Imprimir:** solo con CUPS (`lp`); en otros sistemas, desde el visor de PDF. Los saltos del índice al PDF salen de los documentos de Word sin editar.
 - **Escritorio:** pensado para Wayland. En X11 copiar necesita `xclip` y no se puede pegar.
 
 ## Piezas
