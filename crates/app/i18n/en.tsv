@@ -1018,6 +1018,7 @@ No volver a mostrar	Don't show again
 RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	RustyOffice is a free office suite, made to be fast and light.
 Si te resulta útil, un donativo ayuda a seguir desarrollándola.	If you find it useful, a donation helps keep it going.
 Ver ▾	View ▾
+Ver {}%	View {}%
 Acerca de RustyOffice…	About RustyOffice…
 Ayuda ▾	Help ▾
 Código fuente	Source Code
@@ -1291,6 +1292,16 @@ Propiedades de celda ▸	Cell Properties ▸
 Repetir como cabecera en cada página	Repeat heading row on each page
 # Messages of the merged features
 Datos: {}	Data: {}
+# Pivot table functions
+Suma	Sum
+Cuenta	Count
+Promedio	Average
+Máx	Max
+Mín	Min
+Producto	Product
+Contar números	Count Numbers
+DesvEst	StdDev
+DesvEstP	StdDevP
 Parte de {} · 	Part of {} · 
 No se puede leer la plantilla: {}	Cannot read the template: {}
 no se puede editar: {}	cannot edit: {}
