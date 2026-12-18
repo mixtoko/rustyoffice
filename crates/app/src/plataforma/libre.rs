@@ -146,10 +146,19 @@ impl Portapapeles {
             unsafe {
                 self.0 = Some(smithay_clipboard::Clipboard::new(d.display.as_ptr()));
                 crate::arrastre::escuchar(d.display.as_ptr(), emisor);
+                crate::portapapeles::escuchar(d.display.as_ptr());
             }
         }
     }
-    pub fn copiar(&mut self, s: String) {
+    /// Can carry HTML as well as text (Wayland only).
+    pub fn con_formato(&self) -> bool {
+        self.0.is_some()
+    }
+    /// Copies the text, and the HTML with it when there is some.
+    pub fn copiar(&mut self, s: String, html: Option<String>) {
+        if html.is_some_and(|h| crate::portapapeles::copiar(s.clone(), h)) {
+            return;
+        }
         match &self.0 {
             Some(p) => p.store(s),
             None => copiar_x11(s),
@@ -157,6 +166,10 @@ impl Portapapeles {
     }
     pub fn pegar(&mut self) -> Option<String> {
         self.0.as_ref().and_then(|p| p.load().ok())
+    }
+    /// The HTML another program left on the clipboard, if any.
+    pub fn html(&mut self) -> Option<String> {
+        crate::portapapeles::html()
     }
     /// Before the connection the other threads use is closed.
     pub fn soltar(&mut self) {

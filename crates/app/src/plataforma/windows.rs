@@ -243,7 +243,14 @@ impl Portapapeles {
         }
         false
     }
-    pub fn copiar(&mut self, s: String) {
+    /// Only text for now.
+    pub fn con_formato(&self) -> bool {
+        false
+    }
+    pub fn html(&mut self) -> Option<String> {
+        None
+    }
+    pub fn copiar(&mut self, s: String, _: Option<String>) {
         let t: Vec<u16> = s.replace("\r\n", "\n").replace('\n', "\r\n").encode_utf16().chain([0]).collect();
         if !self.abrir() {
             return;

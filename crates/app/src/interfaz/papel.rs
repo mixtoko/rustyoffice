@@ -29,8 +29,9 @@ impl App {
             return;
         }
         let imprime = ruta.is_none();
-        let (origen, archivo) = match &p.vista {
+        let (origen, archivo) = match &mut p.vista {
             Vista::Word(v) => (Origen::Paginas(v.paginas.clone()), p.titulo.clone()),
+            Vista::Laminas(v) => (Origen::Paginas(v.todas(&mut self.fuentes)), p.titulo.clone()),
             Vista::Hoja(v) => {
                 let visibles = (0..v.libro.hojas.len()).filter(|i| !v.libro.hojas[*i].oculta).collect();
                 // Al imprimir, solo la hoja que se ve.
