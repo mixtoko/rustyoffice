@@ -12,6 +12,8 @@ mod formulas;
 mod notes;
 mod paragraph;
 mod clipboard;
+mod excerpt;
+pub use excerpt::Excerpt;
 pub use changes::now;
 mod outline;
 mod doc_styles;

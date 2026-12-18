@@ -141,18 +141,6 @@ impl Editor {
     }
     /// The selection as HTML, to paste it with format in other applications.
     pub fn html_of(&self, sel: Selection) -> String {
-        let (a, b) = self.normalized(sel);
-        let mut o = String::new();
-        for p in self.spans((a, b)) {
-            let Some(para) = self.paragraph(p) else { continue };
-            let (d, h) = (if p == a.p { a.i as usize } else { 0 }, if p == b.p { b.i as usize } else { usize::MAX });
-            let x = crate::export::paragraph_html(para, d, h);
-            let et = match para.prop.outline {
-                Some(n) if n < 6 && (a.p != b.p) => format!("h{}", n + 1),
-                _ => "p".into(),
-            };
-            o.push_str(&format!("<{et}>{x}</{et}>"));
-        }
-        format!("<html><head><meta charset=\"utf-8\"></head><body><!--StartFragment-->{o}<!--EndFragment--></body></html>")
+        self.excerpt(sel).html()
     }
 }
