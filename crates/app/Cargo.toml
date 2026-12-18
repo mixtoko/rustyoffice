@@ -14,12 +14,16 @@ pdf.workspace=true
 presentacion.workspace=true
 odf.workspace=true
 binario.workspace=true
-winit={version="0.30",default-features=false,features=["wayland","wayland-dlopen","x11","rwh_06"]}
+winit={version="0.30",default-features=false,features=["rwh_06"]}
 softbuffer="0.4"
-smithay-clipboard="0.7"
-rfd={version="0.18",default-features=false,features=["xdg-portal"]}
+rfd={version="0.18",default-features=false}
 image={version="0.25",default-features=false,features=["png"]}
 libc="0.2"
+# Wayland y X11 solo en Linux y BSD. Windows y macOS usan lo suyo (ver plataforma.rs).
+[target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
+winit={version="0.30",default-features=false,features=["wayland","wayland-dlopen","x11","rwh_06"]}
+smithay-clipboard="0.7"
+rfd={version="0.18",default-features=false,features=["xdg-portal"]}
 wayland-client="0.31"
 wayland-backend={version="0.3",features=["client_system"]}
 # Ya la compila winit; aquí solo para xdg-activation.
