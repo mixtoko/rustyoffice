@@ -156,7 +156,7 @@ pub fn soffice() -> Option<PathBuf> {
             v.push(d.join(sub).join("soffice.exe"));
         }
     }
-    v.into_iter().find(|f| f.is_absolute() && f.is_file())
+    v.into_iter().find(|f| f.is_absolute() && ejecutable(f))
 }
 
 /// File with the port and the token of the component's single window.
