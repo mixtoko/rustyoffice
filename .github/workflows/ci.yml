@@ -68,7 +68,8 @@ jobs:
           for _ in $(seq 50); do [ -e /tmp/.X11-unix/X99 ] && break; sleep .1; done
           RUSTYOFFICE_X11_TEST_DISPLAY=:99 cargo test --locked -p app x11_clipboard -- --test-threads=1
           kill %1
-      # The Wayland ones on a headless weston that the script starts and stops.
-      - name: Wayland clipboard against a headless weston
+      # The Wayland ones on a weston that the script starts and stops: headless with a fake seat
+      # on weston 15+, else (weston 14 here) its X11 backend in a private Xvfb.
+      - name: Wayland clipboard against a weston of its own
         shell: bash
         run: tools/wayland_clipboard_tests.sh --locked

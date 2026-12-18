@@ -35,6 +35,7 @@ extern "system" {
 #[link(name = "ole32")]
 extern "system" {
     fn CoInitializeEx(reserved: *mut c_void, mode: u32) -> i32;
+    fn CoUninitialize();
 }
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
@@ -151,8 +152,12 @@ pub fn open_external(what: &OsStr) -> Result<(), String> {
         // SAFETY: plain Win32 calls with NUL-terminated strings that outlive them.
         unsafe {
             // Some handlers are COM objects. 0x2 | 0x4: apartment threaded, without OLE1 DDE.
-            CoInitializeEx(std::ptr::null_mut(), 0x6);
+            let com = CoInitializeEx(std::ptr::null_mut(), 0x6) >= 0;
             ShellExecuteW(std::ptr::null_mut(), width("open").as_ptr(), what.as_ptr(), std::ptr::null(), std::ptr::null(), 1);
+            // Left on this thread before it ends, and only if it was entered.
+            if com {
+                CoUninitialize();
+            }
         }
     });
     Ok(())
