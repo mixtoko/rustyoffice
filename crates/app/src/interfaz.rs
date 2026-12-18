@@ -10,6 +10,7 @@ mod filtro;
 mod folio;
 mod formulas;
 mod zona;
+mod ecuacion;
 mod hoja;
 mod laminas;
 mod ortografia;
@@ -274,6 +275,10 @@ enum Accion {
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    /// Equation panel: open it, close it (accepting or not), palette button.
+    Ecuacion,
+    CerrarEcuacion(bool),
+    TrozoEcuacion(u8),
     /// Lo que añade Folio: revisar, comentarios, notas, índice, enlaces…
     Folio(folio::Mas),
     Proyector(proyector::Op),
@@ -289,6 +294,7 @@ enum Accion {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
     Zona,
+    Ecuacion,
     Celda,
     Formula,
     Busca,
@@ -343,6 +349,7 @@ pub struct App {
     menu: Option<barra::Menu>,
     filtro: Option<filtro::Panel>,
     zona_papel: Option<zona::PanelZona>,
+    ecuacion: Option<ecuacion::PanelEcuacion>,
     dialogo: Option<dialogo::Dialogo>,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
@@ -523,6 +530,7 @@ impl App {
             menu: None,
             filtro: None,
             zona_papel: None,
+            ecuacion: None,
             dialogo: None,
             pregunta: None,
             tras: Tras::Nada,
@@ -875,6 +883,7 @@ impl App {
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
+        self.pintar_ecuacion(&mut o, aw, ah, t);
         self.pintar_dialogo_folio(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
         self.pintar_dialogo(&mut o, aw, ah, t);
@@ -1464,6 +1473,11 @@ impl App {
             Accion::ZonaNumero => self.marcar_numero(),
             Accion::Impresion(p) => return self.pulsar_impresion(p),
             Accion::Zona(si) => self.cerrar_zona(si),
+            Accion::Ecuacion => {
+                self.abrir_ecuacion(false);
+            }
+            Accion::CerrarEcuacion(si) => self.cerrar_ecuacion(si),
+            Accion::TrozoEcuacion(i) => self.trozo_ecuacion(i),
             Accion::MenuFiltro(c) => {
                 if self.confirmar_celda(0, 0) {
                     self.abrir_filtro(c)
@@ -1599,6 +1613,7 @@ impl App {
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
             Cual::Impresion(k) => self.campo_imprimir(k),
+            Cual::Ecuacion => self.ecuacion.as_mut().map(|p| &mut p.campo),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
             Cual::Folio(i) => self.campo_folio(i),
             Cual::Notas => self.laminas()?.notas_campo.as_mut(),
@@ -1827,6 +1842,9 @@ impl App {
                 let _ = self.preparar_word();
                 self.folio.ctrl = m.ctrl;
                 if veces == 2 {
+                    if self.abrir_ecuacion(true) {
+                        return None;
+                    }
                     self.doble_clic_folio(x, y);
                 }
             }
@@ -1940,7 +1958,7 @@ impl App {
         if self.imp.dialogo.is_some() {
             return self.rueda_imprimir(dy);
         }
-        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.folio.dialogo.is_some() {
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.ecuacion.is_some() || self.folio.dialogo.is_some() {
             return;
         }
         if let Some(p) = &mut self.filtro {
@@ -1975,7 +1993,9 @@ impl App {
         if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) {
             return;
         }
-        if self.dialogo.is_some() {
+        if let Some(p) = &mut self.ecuacion {
+            p.campo.insertar(&linea());
+        } else if self.dialogo.is_some() {
             self.pegar_dialogo(s);
         } else if let Some(p) = &mut self.zona_papel {
             p.campo.insertar(&linea());
@@ -2031,6 +2051,9 @@ impl App {
         }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);
+        }
+        if self.ecuacion.is_some() {
+            return self.tecla_ecuacion(k, m, texto);
         }
         if self.folio.dialogo.is_some() {
             return self.tecla_dialogo_folio(k, m, texto);
@@ -2261,6 +2284,8 @@ impl App {
 mod pruebas_hoja;
 #[cfg(test)]
 mod pruebas_word;
+#[cfg(test)]
+mod pruebas_ecuacion;
 #[cfg(test)]
 mod pruebas_folio;
 #[cfg(test)]

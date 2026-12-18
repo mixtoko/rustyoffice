@@ -1,5 +1,6 @@
 //! Modelo de un documento de Word con todas las propiedades ya resueltas. Medidas en puntos.
 mod estilos;
+mod formulas;
 pub mod idioma;
 mod lector;
 pub mod edicion;
@@ -10,6 +11,7 @@ pub mod html;
 #[cfg(test)]
 mod edicion_pruebas;
 
+pub use ecuaciones;
 pub use ooxml::grafico::Grafico;
 pub use ooxml::tema::Color;
 pub use ooxml::Error;
@@ -197,6 +199,7 @@ pub enum Cont {
     /// Llamada a una nota: índice en `Documento::notas`.
     Nota(usize),
     Objeto(Arc<Objeto>),
+    Ecuacion(Arc<ecuaciones::Ecuacion>),
 }
 #[derive(Clone, Debug)]
 pub struct Trozo {

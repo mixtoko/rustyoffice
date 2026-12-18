@@ -1108,6 +1108,9 @@ impl<'a> Lector<'a> {
             let borde = ga("fo:border").and_then(borde);
             return Some(Ins::Cuadro(Box::new(Cuadro { ancho, alto, ancla, fondo, borde, bloques })));
         }
+        if let Some(i) = super::formulas::de_marco(f, self.q.as_mut()) {
+            return Some(i);
+        }
         // Entre varias versiones de la imagen, la que se sabe pintar.
         let imgs: Vec<&E> = f.hijos("draw:image").collect();
         let img = imgs.iter().find(|i| !es_svg(i.atr("xlink:href").unwrap_or(""))).or(imgs.first()).copied();

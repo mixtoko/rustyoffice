@@ -591,6 +591,7 @@ impl L {
                         self.en_linea(c, o);
                     }
                 }
+                "m:oMath" | "m:oMathPara" if super::formulas::de_omml(x, o) => {}
                 "m:oMath" | "m:oMathPara" => {
                     self.doc.avisar("Las ecuaciones se convierten en texto sencillo.");
                     let mut t = String::new();
