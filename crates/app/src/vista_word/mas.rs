@@ -130,9 +130,11 @@ impl Cuentas {
 fn miles(n: u32) -> String {
     let s = n.to_string();
     let mut o = String::new();
+    // English groups thousands with a comma, Spanish with a dot.
+    let sep = if crate::idioma::ingles() { ',' } else { '.' };
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
-            o.push('.');
+            o.push(sep);
         }
         o.push(c);
     }
@@ -374,5 +376,13 @@ mod pruebas {
         assert_eq!(contar(" — ¿y? "), Cuenta { palabras: 1, letras: 7 });
         assert_eq!(contar(""), Cuenta::default());
         assert_eq!(miles(1234567), "1.234.567");
+    }
+    #[test]
+    fn miles_en_ingles() {
+        crate::idioma::fijar(crate::idioma::Idioma::En);
+        assert_eq!(miles(1695), "1,695");
+        assert_eq!(miles(999), "999");
+        crate::idioma::fijar(crate::idioma::Idioma::Es);
+        assert_eq!(miles(1695), "1.695");
     }
 }
