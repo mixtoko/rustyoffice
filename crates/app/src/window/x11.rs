@@ -30,6 +30,7 @@ impl<P: Screen> Frame<P> {
         true
     }
     /// Another program asked for the text selected here.
+    #[cfg(all(unix, not(target_os = "macos")))]
     pub(super) fn answer_primary(&mut self) {
         if self.clipboard.has_primary() {
             let t = self.app.primary_text();

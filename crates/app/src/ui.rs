@@ -91,6 +91,7 @@ pub enum Event {
     /// Whole layout of a document made in another thread.
     WriterLayout(u64),
     /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
+    #[cfg(all(unix, not(target_os = "macos")))]
     PrimaryRequested,
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
@@ -908,7 +909,9 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Printer(a) => self.print_notice(a),
-            Event::Exist(_) | Event::Activate(_) | Event::PrimaryRequested | Event::Access(_) => {}
+            Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
+            #[cfg(all(unix, not(target_os = "macos")))]
+            Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Recover => self.recovery_tick(),
             Event::WriterLayout(id) => self.layout_ready(id),
