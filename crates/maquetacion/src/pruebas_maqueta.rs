@@ -30,7 +30,7 @@ fn objetos_con_su_sitio() {
     let f = o.iter().find(|x| x.flotante).unwrap();
     assert_eq!((f.sale.p, f.sale.ini, f.caja[0]), (9, 8, 100.));
     // The arrow is a filled polygon with its outline.
-    assert!(p[0].ordenes.iter().any(|x| matches!(x, dibujo::Orden::Poligono { color: 0xFF0000, puntos } if puntos.len() == 7)));
+    assert!(p[0].ordenes.iter().any(|x| matches!(x, dibujo::Orden::Figura(f) if matches!(f.relleno, Some(dibujo::Pintura::Liso(0xFF0000, _))))));
 }
 
 #[test]
