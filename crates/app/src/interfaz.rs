@@ -2,10 +2,16 @@
 mod archivo;
 mod ayuda;
 mod barra;
+mod compaginar;
+mod dialogo;
+mod esquema;
+mod imprenta;
+mod imprimir;
 mod filtro;
 mod folio;
 mod formulas;
 mod zona;
+mod ecuacion;
 mod hoja;
 mod laminas;
 mod ortografia;
@@ -46,6 +52,8 @@ pub enum Evento {
     Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
     Arrastrando(bool),
+    /// Printers, print preview and print jobs.
+    Imprenta(imprimir::Aviso),
     /// Qué recientes siguen en su sitio, para el lanzador.
     Existen(Vec<bool>),
     /// Testigo de xdg-activation de quien pidió abrir algo aquí.
@@ -260,15 +268,23 @@ enum Accion {
     MenuTabla,
     MenuPagina,
     Pagina(ooxml::papel::Pagina),
+    /// In the print or export dialog.
+    Impresion(imprimir::Pulsa),
     Tabla(u8, u8),
     /// Filas o columnas; insertar detrás o quitar.
     CeldasTabla(bool, bool),
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    /// Equation panel: open it, close it (accepting or not), palette button.
+    Ecuacion,
+    CerrarEcuacion(bool),
+    TrozoEcuacion(u8),
     /// Lo que añade Folio: revisar, comentarios, notas, índice, enlaces…
     Folio(folio::Mas),
     Proyector(proyector::Op),
+    /// Controles de los diálogos.
+    Dialogo(dialogo::Act),
     // Componentes.
     NuevoPropio,
     /// Desde el botón de la ventana vacía, o desde el menú.
@@ -280,15 +296,19 @@ enum Accion {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
     Zona,
+    Ecuacion,
     Celda,
     Formula,
     Busca,
     Reemplazo,
     NombreHoja,
     Filtro,
+    /// Fields of the print dialog.
+    Impresion(u8),
     /// Campo de un diálogo de Folio.
     Folio(u8),
     Notas,
+    Dialogo(u8),
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -319,6 +339,8 @@ pub struct App {
     raton: (f32, f32),
     arrastre: Arrastre,
     pulsado: (f32, f32),
+    /// Con Ctrl: en las hojas, solo así se abre un enlace.
+    pulsado_ctrl: bool,
     busca: Option<Campo>,
     /// Texto de sustitución, si se está reemplazando.
     reemplazo: Option<Campo>,
@@ -329,6 +351,8 @@ pub struct App {
     menu: Option<barra::Menu>,
     filtro: Option<filtro::Panel>,
     zona_papel: Option<zona::PanelZona>,
+    ecuacion: Option<ecuacion::PanelEcuacion>,
+    dialogo: Option<dialogo::Dialogo>,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -348,6 +372,7 @@ pub struct App {
     ver_avisos: bool,
     soltando: bool,
     pase: Option<laminas::Pase>,
+    imp: imprimir::Estado,
     ver_notas: bool,
     /// El diálogo de guardar que está abierto es para un PDF.
     pide_pdf: bool,
@@ -501,6 +526,7 @@ impl App {
             raton: (-1., -1.),
             arrastre: Arrastre::No,
             pulsado: (0., 0.),
+            pulsado_ctrl: false,
             busca: None,
             reemplazo: None,
             foco: None,
@@ -509,6 +535,8 @@ impl App {
             menu: None,
             filtro: None,
             zona_papel: None,
+            ecuacion: None,
+            dialogo: None,
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -523,6 +551,7 @@ impl App {
             ver_avisos: false,
             soltando: false,
             pase: None,
+            imp: Default::default(),
             ver_notas: false,
             pide_pdf: false,
             primera_hoja: 0,
@@ -766,6 +795,7 @@ impl App {
             }
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
+            Evento::Imprenta(a) => self.aviso_imprimir(a),
             Evento::Existen(_) | Evento::Activar(_) => {}
             Evento::Ortografia => self.ortografia_lista(),
         }
@@ -856,12 +886,17 @@ impl App {
             o.extend(dibujo::marco(0., y, aw, ah - y, 3., t.acento));
             self.rotulo(&mut o, "Suelta para abrir", aw / 2., y + (ah - y) / 2., 20., t.texto, true);
         }
+        self.pintar_comentarios_fijos(&mut o, t);
+        self.pintar_validacion(&mut o, aw, ah, t);
         self.pintar_comentario(&mut o, aw, ah, t);
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
-        self.pintar_dialogo(&mut o, aw, ah, t);
+        self.pintar_ecuacion(&mut o, aw, ah, t);
+        self.pintar_dialogo_folio(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
+        self.pintar_dialogo(&mut o, aw, ah, t);
+        self.pintar_imprimir(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -954,6 +989,7 @@ impl App {
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
+            let es_hoja = matches!(p.vista, Vista::Hoja(_));
             let (es_lam, otra) = (matches!(p.vista, Vista::Laminas(_)), matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)));
             if es_lam {
                 x += self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) + 2.;
@@ -965,6 +1001,9 @@ impl App {
                 if !laminas && !matches!(self.vista(), Some(Vista::Hoja(_))) {
                     x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
                 }
+            }
+            if es_hoja {
+                x += self.boton(o, "Datos ▾", x, y, h, Accion::Dialogo(dialogo::Act::MenuDatos), t) + 2.;
             }
             if conv {
                 x += self.boton(o, "Cancelar", x, y, h, Accion::Cancelar, t) + 8.;
@@ -1439,10 +1478,17 @@ impl App {
         }
         match a {
             Accion::Folio(m) => return self.hacer_folio(m),
+            Accion::Dialogo(d) => self.tocar_dialogo(d),
             Accion::Filtro => self.alternar_filtro(),
             Accion::AbrirZona(pie) => self.abrir_zona(pie),
             Accion::ZonaNumero => self.marcar_numero(),
+            Accion::Impresion(p) => return self.pulsar_impresion(p),
             Accion::Zona(si) => self.cerrar_zona(si),
+            Accion::Ecuacion => {
+                self.abrir_ecuacion(false);
+            }
+            Accion::CerrarEcuacion(si) => self.cerrar_ecuacion(si),
+            Accion::TrozoEcuacion(i) => self.trozo_ecuacion(i),
             Accion::MenuFiltro(c) => {
                 if self.confirmar_celda(0, 0) {
                     self.abrir_filtro(c)
@@ -1578,9 +1624,12 @@ impl App {
             Cual::Reemplazo => self.reemplazo.as_mut(),
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
+            Cual::Impresion(k) => self.campo_imprimir(k),
+            Cual::Ecuacion => self.ecuacion.as_mut().map(|p| &mut p.campo),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
             Cual::Folio(i) => self.campo_folio(i),
             Cual::Notas => self.laminas()?.notas_campo.as_mut(),
+            Cual::Dialogo(i) => self.dialogo.as_mut().map(|d| d.campos.entry(i).or_default()),
         }
     }
     /// Pone el cursor de un campo donde está el ratón.
@@ -1712,6 +1761,7 @@ impl App {
         }
         self.raton = (x, y);
         self.pulsado = (x, y);
+        self.pulsado_ctrl = m.ctrl;
         let a = self.zona(x, y);
         if a.is_none() && self.pregunta.is_some() {
             return None;
@@ -1739,7 +1789,13 @@ impl App {
                 self.confirmar_celda(0, 0);
                 self.foco = Some(c);
             }
+            if let Cual::Impresion(k) = c {
+                self.enfocar_imprimir(k);
+            }
             self.enfocar_folio(c);
+            if let (Cual::Dialogo(i), Some(d)) = (c, &mut self.dialogo) {
+                d.foco = i;
+            }
             self.apuntar(c, x, y, m.mayus);
             if veces >= 2 {
                 if let Some(c) = self.campo(c) {
@@ -1798,6 +1854,9 @@ impl App {
                 let _ = self.preparar_word();
                 self.folio.ctrl = m.ctrl;
                 if veces == 2 {
+                    if self.abrir_ecuacion(true) {
+                        return None;
+                    }
                     self.doble_clic_folio(x, y);
                 }
             }
@@ -1835,7 +1894,7 @@ impl App {
             return None;
         }
         let d = match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Hoja(v)) => {
+            Some(Vista::Hoja(v)) if self.pulsado_ctrl => {
                 let d = v.enlace_en(x, y)?;
                 if d.starts_with('#') {
                     v.ir_a_referencia(&d);
@@ -1872,7 +1931,7 @@ impl App {
             return;
         }
         self.raton = (x, y);
-        if self.pregunta.is_some() || !self.confirmar_celda(0, 0) {
+        if self.pregunta.is_some() || self.dialogo.is_some() || !self.confirmar_celda(0, 0) {
             return;
         }
         self.menu = None;
@@ -1884,7 +1943,10 @@ impl App {
             }
             Some(Accion::Hoja(i)) => {
                 self.hacer(Accion::Hoja(i));
-                self.abrir_menu(x, y, vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja), raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
+                let mut v = vec![op("Cambiar nombre…", "", Accion::RenombrarHoja(i)), op("Insertar hoja", "Mayús+F11", Accion::NuevaHoja)];
+                self.opciones_hoja(i, &mut v);
+                v.extend([raya(), op("Eliminar hoja", "", Accion::QuitarHoja(i))]);
+                self.abrir_menu(x, y, v);
             }
             None if dentro(self.contenido, x, y) => {
                 if !self.menu_palabra(x, y) {
@@ -1905,12 +1967,18 @@ impl App {
             }
             return;
         }
-        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.folio.dialogo.is_some() {
+        if self.imp.dialogo.is_some() {
+            return self.rueda_imprimir(dy);
+        }
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.ecuacion.is_some() || self.folio.dialogo.is_some() {
             return;
         }
         if let Some(p) = &mut self.filtro {
             p.rodar(dy);
             return;
+        }
+        if self.dialogo.is_some() {
+            return self.rodar_dialogo(dy);
         }
         if m.ctrl {
             if dy != 0. {
@@ -1934,10 +2002,14 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_dialogo(s) {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_imprimir(s) || self.pegar_dialogo_folio(s) {
             return;
         }
-        if let Some(p) = &mut self.zona_papel {
+        if let Some(p) = &mut self.ecuacion {
+            p.campo.insertar(&linea());
+        } else if self.dialogo.is_some() {
+            self.pegar_dialogo(s);
+        } else if let Some(p) = &mut self.zona_papel {
             p.campo.insertar(&linea());
         } else if let Some(p) = &mut self.filtro {
             p.campo.insertar(&linea());
@@ -1983,11 +2055,20 @@ impl App {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
         }
+        if self.imp.dialogo.is_some() {
+            return self.tecla_imprimir(k, m, texto);
+        }
+        if self.dialogo.is_some() {
+            return self.tecla_dialogo(k, m, texto);
+        }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);
         }
+        if self.ecuacion.is_some() {
+            return self.tecla_ecuacion(k, m, texto);
+        }
         if self.folio.dialogo.is_some() {
-            return self.tecla_dialogo(k, m, texto);
+            return self.tecla_dialogo_folio(k, m, texto);
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);
@@ -2215,6 +2296,8 @@ impl App {
 mod pruebas_hoja;
 #[cfg(test)]
 mod pruebas_word;
+#[cfg(test)]
+mod pruebas_ecuacion;
 #[cfg(test)]
 mod pruebas_folio;
 #[cfg(test)]

@@ -1,0 +1,10 @@
+[package]
+name="ecuaciones"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+ooxml.workspace=true
+dibujo.workspace=true
+swash="0.2.11"
+[dev-dependencies]
+image={version="0.25",default-features=false,features=["png"]}

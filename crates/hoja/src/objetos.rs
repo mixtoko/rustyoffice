@@ -45,7 +45,7 @@ pub fn caja(h: &Hoja, a: &Ancla) -> [f64; 4] {
 }
 
 /// XML del gráfico. Cada columna es una serie; si hay más columnas que filas, cada fila.
-fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
+pub(crate) fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
     let dispersion = tipo == 5;
     let tumbado = r.c1 - r.c0 > r.f1 - r.f0 && !dispersion;
     // Todo en términos de series (s) y puntos (p).
@@ -171,12 +171,12 @@ fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
 }
 
 /// Anclas del dibujo, en el orden en que se leen.
-fn ancla(a: &mut Arbol, n: usize) -> Option<&mut Elem> {
+pub(crate) fn ancla(a: &mut Arbol, n: usize) -> Option<&mut Elem> {
     a.raiz.elems_mut().nth(n)
 }
 
 impl Editor {
-    fn dibujo(&mut self, i: usize) -> Option<String> {
+    pub(crate) fn dibujo(&mut self, i: usize) -> Option<String> {
         self.paquete.relaciones(&self.partes[i]).values().find(|r| r.tipo == "drawing" && !r.externa).map(|r| r.destino.clone())
     }
     /// Dibuja los datos del rango en un gráfico nuevo, al lado. Devuelve su número.

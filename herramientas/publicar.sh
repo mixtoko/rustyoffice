@@ -33,14 +33,19 @@ if [ -z "$DESTINO" ]; then
   sin=$(python3 -I - "${RAMAS[@]}" <<'PY'
 import json, os, re, subprocess, sys
 tabla = json.load(open(os.environ["MENSAJES"])) if os.path.exists(os.environ["MENSAJES"]) else {}
-esp = re.compile(r"[áéíóúñÁÉÍÓÚÑ¿¡]|\b(de|la|el|los|las|y|con|para|que|en|una|un|sin|por|al|del|se|ya|más)\b")
+tilde = re.compile(r"[áéíóúñÁÉÍÓÚÑ¿¡]")
+palabra = re.compile(r"(?<![-\w])(de|la|el|los|las|y|con|para|que|una|sin|por|al|del|se|ya|como|pero|cuando)(?![-\w])")
+codigo = re.compile(r"`[^`]*`")
+def es_espanol(m):
+    m = codigo.sub("", m)
+    return bool(tilde.search(m)) or len(palabra.findall(m)) >= 3
 ramas = [r for r in sys.argv[1:] if subprocess.run(["git", "show-ref", "-q", "--verify", "refs/heads/" + r]).returncode == 0]
 log = subprocess.run(["git", "log", "--format=%H%x00%B%x1e", *ramas], capture_output=True, text=True).stdout
 for b in log.split("\x1e"):
     b = b.strip("\n")
     if b:
         h, m = b.split("\x00", 1)
-        if h not in tabla and esp.search(m):
+        if h not in tabla and es_espanol(m):
             print(h[:9], m.splitlines()[0][:70])
 PY
 )

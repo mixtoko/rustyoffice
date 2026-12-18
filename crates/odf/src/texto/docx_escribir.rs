@@ -662,6 +662,7 @@ impl Esc<'_> {
                     let x = self.cuadro(c, rels);
                     self.run(o, "", &x);
                 }
+                Ins::Formula(e) => o.push_str(&super::formulas::a_omml(e)),
                 Ins::ComentIni(i) => {
                     let _ = write!(o, "<w:commentRangeStart w:id=\"{i}\"/>");
                 }
