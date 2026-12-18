@@ -780,7 +780,7 @@ impl App {
                 self.pestanas[i].leyendo = false;
                 let p = &mut self.pestanas[i];
                 if let (Vista::Hoja(v), None) = (&mut p.vista, &p.editor) {
-                    v.grafo = ::hoja::recalculo::preparar(&v.libro);
+                    v.preparar_grafo = true;
                 }
                 crate::recientes::apuntar(&self.pestanas[i].ruta);
                 if self.busca.is_some() && i == self.actual {
