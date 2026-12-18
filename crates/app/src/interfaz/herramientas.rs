@@ -241,7 +241,7 @@ impl App {
     pub(super) fn pintar_resultados(&mut self, o: &mut Vec<Orden>, x: f32, y: f32, w: f32, t: &Tema) {
         let Some(desde) = self.herr.lista.as_ref().map(|l| l.desde) else { return };
         let (n, cual) = self.cuantos_hallazgos();
-        let filas = n.min(FILAS_LISTA).max(1);
+        let filas = n.clamp(1, FILAS_LISTA.max(1));
         let h = 28. + filas as f32 * ALTO_FILA + 6.;
         o.push(Orden::Velo { x: x + 2., y: y + 3., w, h, color: 0, alfa: 0.15 });
         o.push(Orden::Rect { x, y, w, h, color: t.barra });

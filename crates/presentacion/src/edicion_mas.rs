@@ -356,7 +356,8 @@ impl Editor {
         self.reemplazar_cada(v)
     }
     fn reemplazar_cada(&mut self, mut v: Vec<(Hallazgo, String)>) -> R<usize> {
-        v.sort_by(|(a, _), (b, _)| (b.diapo, b.cuerpo, b.desde.p, b.desde.i).cmp(&(a.diapo, a.cuerpo, a.desde.p, a.desde.i)));
+        // From the last to the first, so earlier places stay where they were.
+        v.sort_by_key(|(a, _)| std::cmp::Reverse((a.diapo, a.cuerpo, a.desde.p, a.desde.i)));
         self.agrupar(|e| {
             for (x, por) in &v {
                 e.escribir(x.diapo, x.forma, x.cuerpo, x.desde, x.hasta, por, &[])?;

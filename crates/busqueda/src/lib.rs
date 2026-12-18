@@ -561,7 +561,8 @@ impl Patron {
         let mut m = Maquina::nueva(self, &x);
         let mut desde = 0;
         'fuera: while desde <= n && r.len() < max {
-            for s in desde..=n {
+            let inicio = desde;
+            for s in inicio..=n {
                 let fin = m.probar(self, &x, s);
                 if m.agotada() {
                     break 'fuera;
