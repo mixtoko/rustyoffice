@@ -127,13 +127,16 @@ impl SlidesView {
 
 impl App {
     fn slides_mode(&mut self) -> Option<Mode> {
-        self.slides().map(|v| v.extra.mode).filter(|m| *m != Mode::Normal)
+        self.slides().map(|v| v.extra.mode).filter(|m| !matches!(m, Mode::Normal | Mode::NotesPage))
     }
     /// Mouse down in the sorter or master. None if the normal view should answer.
     pub(super) fn mode_click(&mut self, x: f32, y: f32, times: u32) -> Option<()> {
         let mode = self.slides_mode()?;
         if mode == Mode::Master {
             return self.press_master(x, y);
+        }
+        if mode == Mode::Outline {
+            return self.outline_click(x, y);
         }
         let v = self.slides()?;
         if let Some(i) = v.grid_thumb_at(x, y) {
@@ -152,7 +155,7 @@ impl App {
         Some(())
     }
     pub(super) fn mode_drag(&mut self, x: f32, y: f32) -> Option<(bool, Cursor)> {
-        self.slides_mode().filter(|m| *m != Mode::Master)?;
+        self.slides_mode().filter(|m| *m == Mode::Sorter)?;
         let still = (x - self.pressed.0).abs() < 4. && (y - self.pressed.1).abs() < 4.;
         let v = self.slides()?;
         if let Gesture::Mini { de, moved, .. } = v.gesture {
@@ -174,12 +177,18 @@ impl App {
             self.master_wheel(dx, dy);
             return Some(());
         }
+        if self.outline_wheel(dy).is_some() {
+            return Some(());
+        }
         let v = self.slides()?;
         v.extra.grid.scroll_off = (v.extra.grid.scroll_off + dy as f32).max(0.);
         Some(())
     }
     pub(super) fn mode_key(&mut self, k: Key) -> Option<bool> {
         let mode = self.slides_mode()?;
+        if mode == Mode::Outline {
+            return Some(false);
+        }
         if mode == Mode::Master {
             return self.master_key(k);
         }
@@ -222,6 +231,9 @@ impl App {
     /// Right click in the sorter: the slide's menu.
     pub(super) fn mode_menu(&mut self, x: f32, y: f32) -> Option<()> {
         let mode = self.slides_mode()?;
+        if mode == Mode::Outline {
+            return Some(());
+        }
         if mode == Mode::Master {
             // On the canvas, the normal menu; in the panel, none.
             return self.slides().filter(|v| inside(v.position.panel, x, y)).map(|_| ());

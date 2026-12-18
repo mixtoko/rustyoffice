@@ -24,29 +24,6 @@ pub(in crate::ui) enum Herr {
 }
 const TOOLS: [Herr; 9] = [Herr::Choose, Herr::Line, Herr::Arrow, Herr::Connector, Herr::Freehand, Herr::Rect, Herr::Ellipse, Herr::Shape, Herr::Text];
 
-/// Shapes of the shapes menu: name and preset geometry.
-pub(in crate::ui) const DRAWING_SHAPES: [(&str, &str); 20] = [
-    ("Rectángulo", "rect"),
-    ("Rectángulo redondeado", "roundRect"),
-    ("Elipse", "ellipse"),
-    ("Triángulo", "triangle"),
-    ("Triángulo rectángulo", "rtTriangle"),
-    ("Rombo", "diamond"),
-    ("Paralelogramo", "parallelogram"),
-    ("Trapecio", "trapezoid"),
-    ("Pentágono", "pentagon"),
-    ("Hexágono", "hexagon"),
-    ("Octágono", "octagon"),
-    ("Estrella", "star5"),
-    ("Flecha a la derecha", "rightArrow"),
-    ("Flecha a la izquierda", "leftArrow"),
-    ("Flecha arriba", "upArrow"),
-    ("Flecha abajo", "downArrow"),
-    ("Nube", "cloud"),
-    ("Corazón", "heart"),
-    ("Cilindro", "can"),
-    ("Cubo", "cube"),
-];
 /// Line widths of the menu, in points.
 const WIDTHS: [f32; 7] = [0.5, 1., 1.5, 2., 3., 4.5, 6.];
 /// Line ends of the menu: name, start and end.
@@ -68,7 +45,6 @@ pub(in crate::ui) enum OpD {
     New,
     Herr(u8),
     ShapesMenu,
-    Shape(u8),
     WidthMenu,
     Width(u8),
     DashMenu,
@@ -82,6 +58,8 @@ pub(in crate::ui) enum OpD {
     Grid,
     NewPage,
     Export(bool),
+    /// Commands of `draw_cmds`.
+    Tool(draw_cmds::DrawCmd),
 }
 pub(super) fn help(d: OpD) -> &'static str {
     match d {
@@ -102,6 +80,7 @@ pub(super) fn help(d: OpD) -> &'static str {
         OpD::ArrowheadsMenu => "Puntas de flecha",
         OpD::AlignMenu => "Alinear y distribuir",
         OpD::Grid => "Ajustar a la rejilla (y los giros, de 15 en 15 grados)",
+        OpD::Tool(c) => draw_cmds::help(c),
         _ => "",
     }
 }
@@ -110,10 +89,24 @@ pub(super) fn help(d: OpD) -> &'static str {
 #[derive(Default, Debug)]
 pub(in crate::ui) struct Drawing {
     pub herr: Herr,
-    /// Shape of `DRAWING_SHAPES` for the shapes tool.
-    pub shape: u8,
     /// Snap to the grid, and show it.
     pub grid: bool,
+    /// Kind of the new connectors.
+    pub connector: presentation::edit::ConnectorKind,
+    /// Shape of the library (`draw_shapes`) for the shapes tool, instead of `shape`.
+    pub forma_lib: Option<(&'static str, &'static str)>,
+    /// Group of the library shown last.
+    pub grupo_formas: u8,
+    /// The line tool draws dimension lines.
+    pub measure: bool,
+    /// Shapes waiting for the save dialog to be exported as an image.
+    pub export_sel: Vec<u32>,
+    /// Moving shapes snaps to the others and to the page (`draw_snap`); off by default, as in
+    /// LibreOffice.
+    pub snap: bool,
+    /// Guide lines of the snap under way, in page points: vertical or not, and where.
+    pub guides: Vec<(bool, f32)>,
+    pub hide_rulers: bool,
 }
 
 /// File menu of a drawing, after the new and open entries.
@@ -126,6 +119,10 @@ pub(in crate::ui) fn drawing_file_menu() -> Vec<bar::Choice> {
         op("Exportar a PDF…", "", Action::ExportPdf),
         op("Exportar la página como PNG…", "", od(OpD::Export(false))),
         op("Exportar la página como SVG…", "", od(OpD::Export(true))),
+        op("Exportar la selección como PNG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(false)))),
+        op("Exportar la selección como SVG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(true)))),
+        op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))),
+        op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))),
         op("Imprimir…", "Ctrl+P", Action::Print),
     ]
 }
@@ -409,18 +406,11 @@ impl App {
                 v.leave_text();
                 let drawing = v.drawing.as_mut()?;
                 drawing.herr = TOOLS.get(k as usize).copied().unwrap_or_default();
+                drawing.measure = false;
             }
             OpD::ShapesMenu => {
-                let current = self.slides().and_then(|v| v.drawing.as_ref().map(|d| d.shape)).unwrap_or(0);
-                let v = list(DRAWING_SHAPES.iter().enumerate().map(|(k, f)| (format!("{}{}", if k as u8 == current { "✓ " } else { "     " }, crate::lang::tr(f.0)), od(OpD::Shape(k as u8)))).collect());
-                self.menu_op(Op::Drawing(d), v);
-            }
-            OpD::Shape(k) => {
-                let v = self.slides()?;
-                if let Some(drawing) = v.drawing.as_mut() {
-                    drawing.shape = k.min(DRAWING_SHAPES.len() as u8 - 1);
-                    drawing.herr = Herr::Shape;
-                }
+                let group = self.slides().and_then(|v| v.drawing.as_ref().map(|d| d.grupo_formas)).unwrap_or(0);
+                self.open_shape_gallery(group);
             }
             OpD::WidthMenu => {
                 let v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Width(k as u8)))).collect());
@@ -480,7 +470,13 @@ impl App {
                     v.go_to(i)
                 });
             }
-            OpD::Export(svg) => return self.request_image(svg),
+            OpD::Export(svg) => {
+                if let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()) {
+                    d.export_sel.clear();
+                }
+                return self.request_image(svg);
+            }
+            OpD::Tool(c) => return self.draw_cmd(c),
         }
         None
     }
@@ -531,7 +527,9 @@ impl App {
         let Some(v) = self.slides() else { return };
         let k = v.position.k.max(0.01);
         let herr = v.tool().unwrap_or_default();
-        let shape = v.drawing.as_ref().map_or(0, |d| d.shape) as usize;
+        let forma_lib = v.drawing.as_ref().and_then(|d| d.forma_lib);
+        let connector = v.drawing.as_ref().map(|d| d.connector).unwrap_or_default();
+        let measure = v.drawing.as_ref().is_some_and(|d| d.measure);
         match g {
             Gesture::Create { from, until } => {
                 let short = (until.0 - from.0).hypot(until.1 - from.1) * k < 4.;
@@ -562,12 +560,14 @@ impl App {
                     let i = v.current;
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
                     let id = match herr {
+                        Herr::Line if measure => e.insertar_cota(i, a, b)?,
                         Herr::Line => e.insert_line(i, a, b, ["none", "none"], [None, None])?,
-                        Herr::Arrow | Herr::Connector => e.insert_line(i, a, b, ["none", "triangle"], joins)?,
+                        Herr::Arrow => e.insert_line(i, a, b, ["none", "triangle"], joins)?,
+                        Herr::Connector => e.insertar_conector(i, a, b, ["none", "triangle"], joins, connector)?,
                         Herr::Rect => e.insert_geometry(i, "Rectángulo", "rect", bbox)?,
                         Herr::Ellipse => e.insert_geometry(i, "Elipse", "ellipse", bbox)?,
                         Herr::Shape => {
-                            let (n, g) = DRAWING_SHAPES[shape.min(DRAWING_SHAPES.len() - 1)];
+                            let (n, g) = forma_lib.unwrap_or(draw_shapes::DEFAULT);
                             e.insert_geometry(i, n, g, bbox)?
                         }
                         Herr::Text => e.insert_text_box(i, bbox)?,
@@ -584,6 +584,7 @@ impl App {
                     // Like Draw: one shape per tool pick.
                     if let Some(d) = v.drawing.as_mut() {
                         d.herr = Herr::Choose;
+                        d.measure = false;
                     }
                     if text {
                         v.ensure(fonts);
@@ -643,7 +644,7 @@ impl App {
             if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog)))]);
             }
         } else {
             v.panel_focus = false;
@@ -655,6 +656,9 @@ impl App {
                         v.sel = vec![id];
                     }
                     let multiline = v.sel.len() > 1;
+                    o.extend(draw_cmds::context_items(v, id));
+                    o.push(op("Estilo de relleno…", "", od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))));
+                    o.push(op("Capa…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))));
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
                     o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
@@ -664,7 +668,8 @@ impl App {
                     v.leave_text();
                     v.sel.clear();
                     let grid = v.grid();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op(format!("{}{}", if grid { "✓ " } else { "" }, crate::lang::tr("Ajustar a la rejilla")), "", od(OpD::Grid)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0))]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op(format!("{}{}", if grid { "✓ " } else { "" }, crate::lang::tr("Ajustar a la rejilla")), "", od(OpD::Grid)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
+                    o.splice(4..4, draw_cmds::view_items(v));
                 }
             }
         }
@@ -683,6 +688,8 @@ impl App {
         let Some(v) = self.slides() else { return };
         let e = v.appearance();
         let (herr, grid) = v.drawing.as_ref().map_or((Herr::Choose, false), |d| (d.herr, d.grid));
+        let connector = v.drawing.as_ref().map(|d| d.connector).unwrap_or_default();
+        let measure = v.drawing.as_ref().is_some_and(|d| d.measure);
         let m = y + height / 2.;
         enum B {
             I(Icon, Action),
@@ -695,11 +702,18 @@ impl App {
         let od = |d: OpD| Action::Impress(Op::Drawing(d));
         let mut v = vec![I(Icon::Undo, Action::Undo), I(Icon::Redo, Action::Redo), Separator];
         v.extend(TOOLS.iter().map(|h| H(*h)));
+        // The connector tool's kind menu, right after it.
+        let k = 1 + v.iter().position(|b| matches!(b, H(Herr::Connector))).unwrap_or(v.len() - 1);
+        v.insert(k, D("v", false, od(OpD::Tool(draw_cmds::DrawCmd::ConnectorMenu))));
+        // The dimension line tool, after the arrow.
+        let k = 1 + v.iter().position(|b| matches!(b, H(Herr::Arrow))).unwrap_or(v.len() - 1);
+        v.insert(k, D("cota", measure && herr == Herr::Line, od(OpD::Tool(draw_cmds::DrawCmd::MeasureTool))));
         v.extend([
             L("Formas".into(), 74., od(OpD::ShapesMenu)),
             D("img", false, Action::Image),
             Separator,
             I(Icon::Fill(None), Action::MenuColor(true)),
+            D("v", false, od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))),
             D("color", false, Action::Impress(Op::OutlineMenu)),
             L("Grosor".into(), 70., od(OpD::WidthMenu)),
             L("Trazo".into(), 62., od(OpD::DashMenu)),
@@ -737,13 +751,21 @@ impl App {
                 H(h) => {
                     let k = TOOLS.iter().position(|x| *x == h).unwrap_or(0) as u8;
                     let a = od(OpD::Herr(k));
-                    let c = self.checkbox(o, x, 28., herr == h, a, t);
-                    tool_icon(o, h, c[0] + 14., m, t.text);
+                    let c = self.checkbox(o, x, 28., herr == h && !(measure && h == Herr::Line), a, t);
+                    if h == Herr::Connector {
+                        draw_cmds::connector_icon(o, connector, c[0] + 14., m, t.text);
+                    } else {
+                        tool_icon(o, h, c[0] + 14., m, t.text);
+                    }
                     x += 29.;
                     (c, a)
                 }
                 D(s, active, a) => {
-                    let w = if matches!(s, "N" | "K" | "S") { 26. } else { 28. };
+                    let w = match s {
+                        "N" | "K" | "S" => 26.,
+                        "v" => 12.,
+                        _ => 28.,
+                    };
                     let c = self.checkbox(o, x, w, active, a, t);
                     let (cx, cy) = (c[0] + w / 2., m);
                     // B, I and U in English, like the other toolbars.
@@ -756,6 +778,12 @@ impl App {
                         "color" => {
                             o.extend(render::frame(cx - 6., cy - 7., 12., 10., 1.6, t.text));
                             o.push(Command::Rect { x: cx - 7., y: cy + 5., w: 14., h: 3., color: 0x2F6FB3 });
+                        }
+                        "cota" => draw_cmds::measure_icon(o, cx, cy, t.text),
+                        "v" => {
+                            for (a0, b0) in [((cx - 3., m - 1.5), (cx, m + 1.5)), ((cx, m + 1.5), (cx + 3., m - 1.5))] {
+                                o.push(Command::Line { x0: a0.0, y0: a0.1, x1: b0.0, y1: b0.1, thickness: 1.3, color: t.muted, dash: Dash::Solid });
+                            }
                         }
                         "rejilla" => {
                             for i in 0..4 {
@@ -869,6 +897,26 @@ pub(in crate::ui) fn simplify(v: &[(f32, f32)], tol: f32) -> Vec<(f32, f32)> {
     }
     v.iter().zip(save).filter(|x| x.1).map(|x| *x.0).collect()
 }
+
+#[path = "draw_export.rs"]
+mod draw_export;
+#[path = "draw_layers.rs"]
+mod draw_layers;
+#[path = "draw_page.rs"]
+mod draw_page;
+#[path = "draw_cmds.rs"]
+mod draw_cmds;
+pub(in crate::ui) use draw_cmds::connector_distance;
+#[cfg(test)]
+pub(in crate::ui) use draw_cmds::DrawCmd;
+#[path = "draw_svg.rs"]
+mod draw_svg;
+#[path = "draw_snap.rs"]
+mod draw_snap;
+#[path = "draw_shapes.rs"]
+mod draw_shapes;
+#[cfg(test)]
+pub(in crate::ui) use draw_shapes::LIBRARY;
 
 #[cfg(test)]
 mod tests {

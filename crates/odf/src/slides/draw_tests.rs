@@ -1,0 +1,116 @@
+//! ODG features added for RustyDraw: layers, hatches, dimension lines; each read, carried through
+//! the in-memory PPTX and written back.
+use super::*;
+use std::io::{Read, Write};
+
+const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3""#;
+const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>";
+
+/// A one-page ODG: `objects` go in `office:styles`, `layers` in the master styles, `auto` are
+/// the automatic styles of the content and `page` its shapes.
+pub(super) fn odg(objects: &str, layers: &str, auto: &str, page: &str) -> Vec<u8> {
+    let styles = format!(r#"{HEADER}<office:document-styles {NS}><office:styles>{objects}<style:style style:name="standard" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="none"/></style:style></office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="29.7cm" fo:page-height="21cm"/></style:page-layout></office:automatic-styles><office:master-styles>{layers}<style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#);
+    let content = format!(r#"{HEADER}<office:document-content {NS}><office:automatic-styles>{auto}</office:automatic-styles><office:body><office:drawing><draw:page draw:name="P" draw:master-page-name="M">{page}</draw:page></office:drawing></office:body></office:document-content>"#);
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let o = zip::write::SimpleFileOptions::default();
+    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.graphics"[..]), ("content.xml", content.as_bytes()), ("styles.xml", styles.as_bytes())] {
+        w.start_file(n, o).unwrap();
+        w.write_all(b).unwrap();
+    }
+    w.finish().unwrap().into_inner()
+}
+pub(super) fn part(b: &[u8], n: &str) -> String {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+    let mut s = String::new();
+    z.by_name(n).unwrap().read_to_string(&mut s).unwrap();
+    s
+}
+/// ODG to PPTX and back to ODG.
+pub(super) fn round_trip(b: &[u8]) -> (Vec<u8>, Vec<u8>) {
+    let pptx = to_pptx(b).unwrap().bytes;
+    let back = from_pptx_drawing(&pptx).unwrap().bytes;
+    (pptx, back)
+}
+
+#[test]
+fn layers_survive_the_round_trip() {
+    let layers = r#"<draw:layer-set><draw:layer draw:name="layout"/><draw:layer draw:name="background"/><draw:layer draw:name="backgroundobjects"/><draw:layer draw:name="controls"/><draw:layer draw:name="measurelines"/><draw:layer draw:name="Notas" draw:display="screen"/><draw:layer draw:name="Oculta" draw:display="none" draw:protected="true"/></draw:layer-set>"#;
+    let page = r#"<draw:rect draw:name="A" draw:layer="layout" svg:x="1cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/><draw:rect draw:name="B" draw:layer="Notas" svg:x="4cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/><draw:ellipse draw:name="C" draw:layer="Oculta" svg:x="7cm" svg:y="1cm" svg:width="2cm" svg:height="2cm"/>"#;
+    let (pptx, back) = round_trip(&odg("", layers, "", page));
+    let slide = part(&pptx, "ppt/slides/slide1.xml");
+    assert!(slide.contains("layer=\"Notas\"") && slide.contains("layer=\"Oculta\""), "{slide}");
+    assert!(part(&pptx, "ppt/presentation.xml").contains("<ro:layer name=\"Oculta\" visible=\"0\" printable=\"0\" locked=\"1\"/>"));
+    let content = part(&back, "content.xml");
+    assert!(content.contains("draw:name=\"B\"") && content.contains("draw:layer=\"Notas\""), "{content}");
+    assert!(content.contains("draw:layer=\"Oculta\""));
+    let styles = part(&back, "styles.xml");
+    assert!(styles.contains("<draw:layer draw:name=\"Notas\" draw:display=\"screen\"/>") && styles.contains("<draw:layer draw:name=\"Oculta\" draw:display=\"none\" draw:protected=\"true\"/>"), "{styles}");
+    // A third pass changes nothing.
+    let (_, again) = round_trip(&back);
+    assert_eq!(part(&again, "styles.xml").matches("draw:layer ").count(), styles.matches("draw:layer ").count());
+}
+
+#[test]
+fn hatches_are_kept_exactly() {
+    let objects = r##"<draw:hatch draw:name="H1" draw:style="triple" draw:color="#ff0000" draw:distance="0.15cm" draw:rotation="300"/><draw:hatch draw:name="H2" draw:style="single" draw:color="#000080" draw:distance="0.1cm" draw:rotation="900"/>"##;
+    let auto = r##"<style:style style:name="g1" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="hatch" draw:fill-hatch-name="H1" draw:fill-hatch-solid="true" draw:fill-color="#ffff00"/></style:style><style:style style:name="g2" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:fill="hatch" draw:fill-hatch-name="H2"/></style:style>"##;
+    let page = r#"<draw:rect draw:name="A" draw:style-name="g1" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/><draw:ellipse draw:name="B" draw:style-name="g2" svg:x="6cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/>"#;
+    let b = odg(objects, "", auto, page);
+    let c = to_pptx(&b).unwrap();
+    assert!(c.warnings.iter().all(|a| !a.contains("tramas")), "{:?}", c.warnings);
+    let slide = part(&c.bytes, "ppt/slides/slide1.xml");
+    assert!(slide.contains("<a:pattFill prst=\"diagCross\"><a:fgClr><a:srgbClr val=\"FF0000\"/></a:fgClr><a:bgClr><a:srgbClr val=\"FFFF00\"/>"), "{slide}");
+    assert!(slide.contains("<a:pattFill prst=\"vert\">") && slide.contains("<a:alpha val=\"0\"/>"));
+    let back = from_pptx_drawing(&c.bytes).unwrap().bytes;
+    let styles = part(&back, "styles.xml");
+    assert!(styles.contains("draw:style=\"triple\" draw:color=\"#ff0000\" draw:distance=\"0.150cm\" draw:rotation=\"300\""), "{styles}");
+    assert!(styles.contains("draw:style=\"single\" draw:color=\"#000080\" draw:distance=\"0.100cm\" draw:rotation=\"900\""));
+    let content = part(&back, "content.xml");
+    assert!(content.contains("draw:fill=\"hatch\"") && content.contains("draw:fill-hatch-solid=\"true\" draw:fill-color=\"#ffff00\"") && content.contains("draw:fill-hatch-solid=\"false\""), "{content}");
+}
+
+/// What RustyDraw's editor changes (page size and name, layers, fill styles) reaches the ODG.
+#[test]
+fn editor_changes_reach_the_odg() {
+    use presentation::edit::{Editor, FillStyle, Layer};
+    let page = r#"<draw:rect draw:name="A" svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/><draw:rect draw:name="B" svg:x="6cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/><draw:rect draw:name="C" svg:x="11cm" svg:y="1cm" svg:width="4cm" svg:height="3cm"/>"#;
+    let auto = "";
+    let pptx = to_pptx(&odg("", "", auto, page)).unwrap().bytes;
+    let mut e = Editor::new(pptx).unwrap();
+    let ids: Vec<u32> = e.draw(0, &mut render::Fonts::default()).unwrap().1.iter().map(|f| f.id).collect();
+    assert_eq!(ids.len(), 3);
+    // A4 portrait, in points.
+    e.poner_tamano(595.3, 841.9).unwrap();
+    e.poner_nombre_pagina(0, "Planta").unwrap();
+    e.poner_capas(vec![Layer { name: "Cotas".into(), visible: true, printable: false, locked: true }]).unwrap();
+    e.poner_estilo_relleno(0, &ids[..1], FillStyle::Gradient(3)).unwrap();
+    e.poner_capa(0, &ids[..1], Some("Cotas")).unwrap();
+    e.poner_estilo_relleno(0, &ids[1..2], FillStyle::Hatch("cross")).unwrap();
+    e.poner_estilo_relleno(0, &ids[2..], FillStyle::Transparency(50)).unwrap();
+    let back = from_pptx_drawing(&e.bytes().unwrap()).unwrap().bytes;
+    let (content, styles) = (part(&back, "content.xml"), part(&back, "styles.xml"));
+    assert!(styles.contains("fo:page-width=\"21cm\"") || styles.contains("fo:page-width=\"21.0"), "{styles}");
+    assert!(content.contains("draw:name=\"Planta\""), "{content}");
+    assert!(styles.contains("<draw:layer draw:name=\"Cotas\" draw:display=\"screen\" draw:protected=\"true\"/>"), "{styles}");
+    assert!(styles.contains("draw:style=\"radial\"") && styles.contains("<draw:hatch "), "{styles}");
+    assert!(content.contains("draw:opacity=\"50%\""), "{content}");
+    assert_eq!(content.matches("draw:layer=\"Cotas\"").count(), 1, "{content}");
+}
+
+#[test]
+fn dimension_lines_are_kept_and_drawn_with_their_length() {
+    let objects = r#"<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>"#;
+    let auto = r##"<style:style style:name="g1" style:family="graphic" style:parent-style-name="standard"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#000000" draw:marker-start="Arrow" draw:marker-end="Arrow"/></style:style>"##;
+    let page = r#"<draw:measure draw:name="M" draw:style-name="g1" draw:layer="measurelines" svg:x1="2cm" svg:y1="9cm" svg:x2="8cm" svg:y2="9cm"><text:p/></draw:measure>"#;
+    let b = odg(objects, "", auto, page);
+    let c = to_pptx(&b).unwrap();
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    // Drawn with its length.
+    let mut e = presentation::edit::Editor::new(c.bytes.clone()).unwrap();
+    let p = e.page(0, &mut render::Fonts::default()).unwrap();
+    assert!(p.commands.iter().any(|o| matches!(o, render::Command::Text { shape, .. } if &*shape.text == "6,00 cm")));
+    let back = from_pptx_drawing(&c.bytes).unwrap().bytes;
+    let content = part(&back, "content.xml");
+    assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
+    assert!(content.contains("svg:x2=\"8cm\""), "{content}");
+}

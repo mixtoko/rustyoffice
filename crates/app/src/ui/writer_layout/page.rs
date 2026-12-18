@@ -36,6 +36,7 @@ impl App {
             op("     Bordes de página…", "", Action::WriterLayout(Am::PageBorders)),
             op("     Color de página ▸", "", Action::WriterLayout(Am::PageColorMenu)),
             op("     Marca de agua…", "", Action::WriterLayout(Am::Watermark)),
+            op("     Marca de agua con imagen…", "", Action::WriterLayout(Am::PictureWatermark)),
         ]);
         o
     }
@@ -92,7 +93,7 @@ impl App {
         });
     }
 
-    fn current_section(&mut self) -> Option<document::Section> {
+    pub(super) fn current_section(&mut self) -> Option<document::Section> {
         if let Err(e) = self.prepare_word() {
             self.notify(e);
             return None;

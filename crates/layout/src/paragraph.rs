@@ -17,6 +17,8 @@ pub(crate) enum Kind {
     ColumnBreak,
     /// No size: it only carries the note or the floating object.
     Anchor,
+    /// The hyphen of a word split by hyphenation: drawn only if it ends the line.
+    Hyphen(Arc<Shape>),
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Atom {
@@ -45,9 +47,11 @@ pub(crate) struct Line {
     pub notes: Vec<usize>,
     pub brk: Option<Break>,
     pub floats: Vec<Arc<Object>>,
+    /// Baseline, from the top of the line.
+    pub base: f32,
 }
 
-fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
+pub(crate) fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
     if e == 0. {
         return f.clone();
     }
@@ -270,6 +274,10 @@ impl Engine<'_> {
                     let c = face(self);
                     v.push(crate::formula::atom(self, e, &t.prop, c));
                 }
+                RunContent::Field(c) => {
+                    let s = c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.lang));
+                    self.text(&s, &t.prop, source, &mut v)
+                }
             }
             for a in &mut v[from..] {
                 if source.fixed {
@@ -362,10 +370,33 @@ impl Engine<'_> {
                     after_tab = j;
                     continue;
                 }
+                Kind::Hyphen(_) => {
+                    // Left by an earlier layout: it only counts if the line ends here.
+                    pos.push(x);
+                    j += 1;
+                    if v.get(j).is_some_and(|n| x + n.width <= right + 0.05) {
+                        cut = Some(j);
+                        continue;
+                    }
+                    x += v[j - 1].width;
+                    break;
+                }
                 _ => {}
             }
             let hanging = matches!(a.kind, Kind::Space(_));
             if x + a.width > right + 0.05 && !hanging && a.width > 0. {
+                // The word that starts here does not fit: part of it, with a hyphen.
+                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation {
+                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x) {
+                        pos.push(x);
+                        pos.push(x + m.width);
+                        v[j] = m;
+                        v.insert(j + 1, g);
+                        v.insert(j + 2, n);
+                        j += 2;
+                        break;
+                    }
+                }
                 if let Some(c) = cut.filter(|c| *c > i) {
                     j = c;
                     pos.truncate(c - i);
@@ -464,7 +495,7 @@ impl Engine<'_> {
             }
             _ => line_height(&pr.line_spacing, asc, desc),
         };
-        let mut l = Line { height, brk, ..Default::default() };
+        let mut l = Line { height, brk, base, ..Default::default() };
         let mut shift = moves;
         let mut changed = false;
         let nothing = {
@@ -476,6 +507,9 @@ impl Engine<'_> {
             let mut w = a.width;
             if matches!(a.kind, Kind::Tab) {
                 w = pos.get(k + 1).map_or(0., |s| s - pos[k]);
+            }
+            if matches!(a.kind, Kind::Hyphen(_)) && k + 1 < at.len() {
+                w = 0.;
             }
             if extra > 0. && k < useful && k + i >= after_tab && matches!(a.kind, Kind::Space(_)) {
                 w += extra;
@@ -519,6 +553,12 @@ impl Engine<'_> {
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),
+                Kind::Hyphen(f) => {
+                    if k + 1 == at.len() {
+                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+                        l.d.cmds.push(Command::Text { x, y: base - a.rise, size: a.size, color, shape: f.clone(), rotation: 0. });
+                    }
+                }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
             }
             if k >= useful && useful > 0 {

@@ -214,7 +214,9 @@ fn odg_to_pptx_keeps_shapes() {
     let id = |n: &str| shape(&m, 0, n).id.unwrap();
     assert_ne!(id("Caja"), id("Elipse"));
     let c1 = shape(&m, 0, "Con1");
-    assert!(matches!(&c1.kind, Kind::Connector(p) if p == "bentConnector3"));
+    // Down from the bottom, then across to the right side: one bend, turned a quarter.
+    assert!(matches!(&c1.kind, Kind::Connector(p) if p == "bentConnector2"));
+    assert_eq!(c1.bbox.rot, 90.);
     assert_eq!(c1.link, Some(Link { begin: Some((id("Caja"), 2)), end: Some((id("Elipse"), 3)) }));
     // Without a connection point, the side nearest to each end.
     let c2 = shape(&m, 0, "Con2");

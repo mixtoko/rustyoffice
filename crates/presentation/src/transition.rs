@@ -10,6 +10,16 @@ pub enum Kind {
     Push,
     Wipe,
     Cover,
+    /// The new slide opens from the middle (or closes in from the edges).
+    Split,
+    /// The old slide moves away, uncovering the new one (PowerPoint's `pull`).
+    Uncover,
+    /// Random blocks of the new slide appear.
+    Dissolve,
+    /// The new slide grows from the middle.
+    Zoom,
+    /// A growing circle shows the new slide.
+    Shape,
 }
 /// Which way what comes in moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -27,7 +37,18 @@ pub struct Transition {
     /// Duration in milliseconds.
     pub ms: u32,
 }
-pub const KINDS: [(Kind, &str); 5] = [(Kind::Nothing, "Sin transición"), (Kind::Fade, "Desvanecer"), (Kind::Push, "Empujar"), (Kind::Wipe, "Barrido"), (Kind::Cover, "Cubrir")];
+pub const KINDS: [(Kind, &str); 10] = [
+    (Kind::Nothing, "Sin transición"),
+    (Kind::Fade, "Desvanecer"),
+    (Kind::Push, "Empujar"),
+    (Kind::Wipe, "Barrido"),
+    (Kind::Cover, "Cubrir"),
+    (Kind::Uncover, "Descubrir"),
+    (Kind::Split, "Dividir"),
+    (Kind::Dissolve, "Disolver"),
+    (Kind::Zoom, "Zoom"),
+    (Kind::Shape, "Forma"),
+];
 
 fn dir(s: Option<&str>) -> Direction {
     match s {
@@ -55,12 +76,24 @@ pub fn read(sld: &Node) -> Transition {
         "push" => Kind::Push,
         "wipe" => Kind::Wipe,
         "cover" => Kind::Cover,
+        "pull" => Kind::Uncover,
+        "split" => Kind::Split,
+        "dissolve" => Kind::Dissolve,
+        "zoom" => Kind::Zoom,
+        "circle" | "diamond" | "plus" | "wedge" => Kind::Shape,
         // The others are shown as the closest one we have.
         _ => Kind::Fade,
     };
     let d = match &*e.name {
         // By default, push goes up from the bottom.
         "push" if e.attr("dir").is_none() => Direction::Up,
+        // Split: left or right is vertical, up or down horizontal; left and up close in.
+        "split" => match (e.attr("orient") == Some("horz"), e.attr("dir") == Some("in")) {
+            (false, true) => Direction::Left,
+            (false, false) => Direction::Right,
+            (true, true) => Direction::Up,
+            (true, false) => Direction::Down,
+        },
         _ => dir(e.attr("dir")),
     };
     Transition { kind, dir: d, ms: ms.clamp(50, 10_000) }
@@ -115,6 +148,11 @@ fn set_without_advance(a: &mut Tree, t: Transition) {
         Kind::Push => ("push", true),
         Kind::Wipe => ("wipe", true),
         Kind::Cover => ("cover", true),
+        Kind::Uncover => ("pull", true),
+        Kind::Split => ("split", false),
+        Kind::Dissolve => ("dissolve", false),
+        Kind::Zoom => ("zoom", false),
+        Kind::Shape => ("circle", false),
         _ => ("fade", false),
     };
     let mut c = a.new(&n(k));
@@ -125,6 +163,10 @@ fn set_without_advance(a: &mut Tree, t: Transition) {
             Direction::Up => "u",
             Direction::Down => "d",
         });
+    }
+    if t.kind == Kind::Split {
+        c.set_attr("orient", if matches!(t.dir, Direction::Up | Direction::Down) { "horz" } else { "vert" });
+        c.set_attr("dir", if matches!(t.dir, Direction::Left | Direction::Up) { "in" } else { "out" });
     }
     e.children.push(Child::E(c));
     insert(&mut a.root, e, &["cSld", "clrMapOvr", "transition", "timing", "extLst"]);
