@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 mod condicional;
 mod formato;
+mod validacion;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Act {
@@ -23,12 +24,16 @@ pub(super) enum Act {
     Abrir(Abre),
     /// El menú «Datos» de las hojas.
     MenuDatos,
+    /// La flecha de la lista de validación, y el valor elegido de ella.
+    Lista,
+    Valor(u16),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Abre {
     Formato,
     Condicional,
     NuevaCondicional,
+    Validacion,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -95,6 +100,8 @@ pub(super) trait Contenido {
     fn tocar(&mut self, _app: &mut App, _d: &mut Dialogo, _a: Act) {}
     /// Aplica lo elegido; con error, el diálogo sigue abierto y lo dice.
     fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String>;
+    /// Al cancelarlo, antes de cerrarse.
+    fn cancelar(&mut self, _app: &mut App, _d: &mut Dialogo) {}
     /// Lo que devuelve, al aceptarse, un diálogo abierto encima de este.
     fn recibir(&mut self, _app: &mut App, _d: &mut Dialogo, _x: Box<dyn std::any::Any>) {}
 }
@@ -182,13 +189,13 @@ impl App {
     /// Entradas propias del menú de las celdas.
     pub(super) fn opciones_celda(&mut self, v: &mut Vec<barra::Opcion>) {
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        v.extend([op("Formato condicional…", "", abre(Abre::Condicional)), raya()]);
+        v.extend([op("Formato condicional…", "", abre(Abre::Condicional)), op("Validación de datos…", "", abre(Abre::Validacion)), raya()]);
     }
     /// Menú «Datos» de la barra: lo que trabaja con rangos y hojas enteras.
     fn menu_datos(&mut self) {
         let Some(c) = self.zonas.iter().find(|z| z.1 == Accion::Dialogo(Act::MenuDatos)).map(|z| z.0) else { return };
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        let v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional))];
+        let v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional)), op("Validación de datos…", "", abre(Abre::Validacion))];
         self.abrir_menu(c[0], c[1] + c[3] + 1., v);
     }
     pub(super) fn abrir_dialogo(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
@@ -233,20 +240,24 @@ impl App {
         }
     }
     pub(super) fn tocar_dialogo(&mut self, a: Act) {
-        if a == Act::MenuDatos {
-            return self.menu_datos();
+        match a {
+            Act::MenuDatos => return self.menu_datos(),
+            Act::Lista => return self.desplegar_lista(),
+            Act::Valor(k) => return self.elegir_de_lista(k),
+            _ => {}
         }
         if let Act::Abrir(x) = a {
             match x {
                 Abre::Formato => self.abrir_formato(),
                 Abre::Condicional => self.abrir_condicional(false),
                 Abre::NuevaCondicional => self.abrir_condicional(true),
+                Abre::Validacion => self.abrir_validacion(),
             }
             return;
         }
         let Some(mut d) = self.dialogo.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) | Act::MenuDatos => {}
+            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) => {}
             Act::Aceptar => {
                 self.dialogo = Some(d);
                 return self.aceptar_dialogo();
@@ -256,6 +267,7 @@ impl App {
                     self.dialogo = Some(d);
                     return;
                 }
+                d.con(|q, d| q.cancelar(self, d));
                 self.dialogo = Some(d);
                 return self.cerrar_dialogo();
             }

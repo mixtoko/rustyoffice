@@ -778,6 +778,7 @@ impl App {
             o.extend(dibujo::marco(0., y, aw, ah - y, 3., t.acento));
             self.rotulo(&mut o, "Suelta para abrir", aw / 2., y + (ah - y) / 2., 20., t.texto, true);
         }
+        self.pintar_validacion(&mut o, aw, ah, t);
         self.pintar_comentario(&mut o, aw, ah, t);
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);

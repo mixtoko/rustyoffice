@@ -165,6 +165,12 @@ impl Editor {
             }
         }
     }
+    /// Deshace el último paso sin dejarlo para rehacer: lo que no debía hacerse.
+    pub fn anular(&mut self, l: &mut Libro) -> Option<(usize, Rango)> {
+        let r = self.deshacer(l, false);
+        self.deshechos.pop();
+        r
+    }
     /// Hace varias operaciones sin dejar un paso por cada una.
     pub(crate) fn sin_apuntar<T>(&mut self, f: impl FnOnce(&mut Editor) -> T) -> T {
         let (hechos, id) = (std::mem::take(&mut self.hechos), self.id);
