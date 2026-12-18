@@ -357,7 +357,7 @@ impl<'a> Motor<'a> {
                 Alin::Derecha => libre,
                 _ => 0.,
             };
-        let sale = crate::Sale { p: p.id, ini: 0, fijo: false };
+        let sale = crate::Sale { p: p.id, ..Default::default() };
         l.d.textos.push(crate::TextoPag { x, y: 0., w: 0., h: alto, tam: p.fin.tam, forma, tras: Tras::Parrafo, sale });
         l
     }

@@ -133,7 +133,7 @@ fn fecha_corta(f: &str) -> String {
 }
 
 impl App {
-    fn vista_word(&mut self) -> Option<&mut VistaWord> {
+    fn vista_texto(&mut self) -> Option<&mut VistaWord> {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Word(v)) if v.laminas.is_none() => Some(v),
             _ => None,
@@ -255,7 +255,7 @@ impl App {
                 self.editar_word(|e, s| e.insertar_referencia(s, &n, pag));
             }
             Mas::Buscar(i) => {
-                if let Some(v) = self.vista_word() {
+                if let Some(v) = self.vista_texto() {
                     if i == 0 {
                         v.busqueda.mayusculas = !v.busqueda.mayusculas;
                     } else {
@@ -280,7 +280,7 @@ impl App {
                 self.foco = None;
             }
             Mas::SalirZona => {
-                if let Some(v) = self.vista_word() {
+                if let Some(v) = self.vista_texto() {
                     v.salir_de_zona();
                 }
             }
@@ -938,10 +938,10 @@ impl App {
         self.folio.copiado.take()
     }
     pub(super) fn copiar_html(&mut self) {
-        self.folio.copiado = self.vista_word().and_then(|v| v.html_de_seleccion());
+        self.folio.copiado = self.vista_texto().and_then(|v| v.html_de_seleccion());
     }
     /// Palabras y caracteres, para la barra de abajo.
     pub(super) fn recuento_folio(&mut self) -> Option<String> {
-        self.vista_word()?.recuento()
+        self.vista_texto()?.recuento()
     }
 }

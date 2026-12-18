@@ -1,4 +1,4 @@
-//! Una sola ventana: la segunda ejecución le pasa sus archivos a la primera.
+//! Una sola ventana por componente: la segunda ejecución le pasa sus archivos a la primera.
 use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -17,11 +17,12 @@ pub enum Papel {
     Suelta,
 }
 
-pub fn ruta() -> Option<PathBuf> {
-    std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join("oficina.sock"))
+/// Cada componente tiene la suya: Folio no recibe hojas de cálculo.
+pub fn ruta(c: crate::componente::Componente) -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join(format!("{}.sock", c.id())))
 }
 
-fn enviar(s: &Path, archivos: &[PathBuf]) -> std::io::Result<()> {
+pub fn enviar(s: &Path, archivos: &[PathBuf]) -> std::io::Result<()> {
     let mut c = UnixStream::connect(s)?;
     c.set_read_timeout(Some(ESPERA))?;
     c.set_write_timeout(Some(ESPERA))?;
@@ -29,6 +30,12 @@ fn enviar(s: &Path, archivos: &[PathBuf]) -> std::io::Result<()> {
     for a in archivos {
         v.push(0);
         v.extend(a.as_os_str().as_bytes());
+    }
+    // Con el testigo de quien lo pidió, la ventana puede ponerse delante.
+    if let Some(t) = std::env::var_os("XDG_ACTIVATION_TOKEN").filter(|t| !t.is_empty() && !t.as_bytes().contains(&0)) {
+        v.push(0);
+        v.extend(crate::activar::PREFIJO.as_bytes());
+        v.extend(t.as_bytes());
     }
     c.write_all(&v)?;
     c.shutdown(std::net::Shutdown::Write)?;

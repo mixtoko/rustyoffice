@@ -291,7 +291,7 @@ impl App {
         let hay = matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_)));
         let v = match a {
             Accion::MenuArchivo => {
-                let mut v = vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Abrir…", "Ctrl+O", Accion::Abrir)];
+                let mut v = self.opciones_nuevo();
                 if self.es_presentacion() {
                     v.extend([raya(), op("Presentar", "F5", Accion::Presentar)]);
                 } else if hay {
