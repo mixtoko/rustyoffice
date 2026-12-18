@@ -394,7 +394,13 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
             }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.repintar(),
             WindowEvent::DroppedFile(p) => {
+                self.app.evento(Evento::Arrastrando(false));
                 self.app.evento(Evento::Abrir(vec![p]));
+                self.repintar();
+            }
+            // Windows, macOS and X11 say when files are dragged over; Wayland goes through `arrastre`.
+            WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => {
+                self.app.evento(Evento::Arrastrando(matches!(ev, WindowEvent::HoveredFile(_))));
                 self.repintar();
             }
             WindowEvent::ModifiersChanged(m) => {
