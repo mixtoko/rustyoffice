@@ -12,6 +12,29 @@ pub enum Regional {
     EsEs,
     EnUs,
     EnGb,
+    FrFr,
+    DeDe,
+    ItIt,
+    PtPt,
+    PtBr,
+    CaEs,
+    EsMx,
+    EnAu,
+    EnCa,
+    EnIn,
+}
+
+/// Language of function names, booleans and error names (as LibreOffice shows them).
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Language {
+    Es,
+    En,
+    Fr,
+    De,
+    It,
+    Pt,
+    PtBr,
+    Ca,
 }
 
 /// Everything that depends on the locale, decided once.
@@ -28,23 +51,36 @@ pub struct Conventions {
     pub column: char,
     /// Day before month in dates typed or shown with numbers.
     pub day_first: bool,
+    /// What separates day, month and year in the short date (`/`, `.` in German).
+    pub date_separator: char,
     pub months: [&'static str; 12],
     pub days: [&'static str; 7],
+    /// `mmm` and `ddd`.
+    pub months_short: [&'static str; 12],
+    pub days_short: [&'static str; 7],
     pub true_word: &'static str,
     pub fake: &'static str,
+    /// Error names, in the order of the engine's error codes
+    /// (`#NULL!`, `#DIV/0!`, `#VALUE!`, `#REF!`, `#NAME?`, `#NUM!`, `#N/A`, `#SPILL!`, `#CALC!`).
+    pub errors: [&'static str; 9],
     /// Currency symbol and whether it goes before the number.
     pub currency: &'static str,
     pub currency_first: bool,
     /// Function names, errors and messages in English.
     pub english: bool,
+    /// Language of function names, booleans and errors.
+    pub language: Language,
     /// Code of a date typed back into a cell (`dd/mm/yyyy` or `m/d/yyyy`).
     pub short_date: &'static str,
+    /// The long date of the quick formats (`d" de "mmmm" de "yyyy`, `mmmm d, yyyy`).
+    pub long_date: &'static str,
 }
 
 const MONTHS_ES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const DAYS_ES: [&str; 7] = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const ERRORS_EN: [&str; 9] = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!"];
 
 pub static ES_ES: Conventions = Conventions {
     regional: Regional::EsEs,
@@ -54,14 +90,20 @@ pub static ES_ES: Conventions = Conventions {
     separator: ';',
     column: '\\',
     day_first: true,
+    date_separator: '/',
     months: MONTHS_ES,
     days: DAYS_ES,
+    months_short: ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"],
+    days_short: ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"],
     true_word: "VERDADERO",
     fake: "FALSO",
+    errors: ["#¡NULO!", "#¡DIV/0!", "#¡VALOR!", "#¡REF!", "#¿NOMBRE?", "#¡NUM!", "#N/D", "#¡DESBORDAMIENTO!", "#¡CALC!"],
     currency: "€",
     currency_first: false,
     english: false,
+    language: Language::Es,
     short_date: "dd/mm/yyyy",
+    long_date: "d\" de \"mmmm\" de \"yyyy",
 };
 pub static EN_US: Conventions = Conventions {
     regional: Regional::EnUs,
@@ -71,14 +113,20 @@ pub static EN_US: Conventions = Conventions {
     separator: ',',
     column: ',',
     day_first: false,
+    date_separator: '/',
     months: MONTHS,
     days: DAYS,
+    months_short: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    days_short: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
     true_word: "TRUE",
     fake: "FALSE",
+    errors: ERRORS_EN,
     currency: "$",
     currency_first: true,
     english: true,
+    language: Language::En,
     short_date: "m/d/yyyy",
+    long_date: "mmmm d, yyyy",
 };
 pub static EN_GB: Conventions = Conventions {
     regional: Regional::EnGb,
@@ -86,31 +134,169 @@ pub static EN_GB: Conventions = Conventions {
     day_first: true,
     currency: "£",
     short_date: "dd/mm/yyyy",
+    long_date: "d mmmm yyyy",
     ..EN_US
+};
+pub static EN_AU: Conventions = Conventions { regional: Regional::EnAu, code: "en-AU", currency: "$", ..EN_GB };
+/// Canada writes ISO dates; typed numeric dates are read month first, as in the US.
+pub static EN_CA: Conventions = Conventions { regional: Regional::EnCa, code: "en-CA", short_date: "yyyy-mm-dd", long_date: "mmmm d, yyyy", ..EN_US };
+/// India: the rupee before the number. Thousands are grouped by three (not lakhs).
+pub static EN_IN: Conventions = Conventions { regional: Regional::EnIn, code: "en-IN", currency: "₹", ..EN_GB };
+/// Mexico: Spanish names with a decimal point, so arguments are separated by commas.
+pub static ES_MX: Conventions = Conventions {
+    regional: Regional::EsMx,
+    code: "es-MX",
+    decimal: '.',
+    thousands: ',',
+    separator: ',',
+    column: ',',
+    currency: "$",
+    currency_first: true,
+    ..ES_ES
+};
+pub static FR_FR: Conventions = Conventions {
+    regional: Regional::FrFr,
+    code: "fr-FR",
+    // A no-break space, as LibreOffice groups French thousands; a plain space is read too.
+    thousands: '\u{a0}',
+    months: ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    days: ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"],
+    months_short: ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."],
+    days_short: ["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."],
+    true_word: "VRAI",
+    fake: "FAUX",
+    errors: ["#NULL !", "#DIV/0 !", "#VALEUR !", "#REF !", "#NOM ?", "#NUM !", "#N/D", "#SPILL!", "#CALC!"],
+    language: Language::Fr,
+    long_date: "d mmmm yyyy",
+    ..ES_ES
+};
+pub static DE_DE: Conventions = Conventions {
+    regional: Regional::DeDe,
+    code: "de-DE",
+    date_separator: '.',
+    months: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"],
+    days: ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"],
+    months_short: ["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"],
+    days_short: ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"],
+    true_word: "WAHR",
+    fake: "FALSCH",
+    errors: ["#NULL!", "#DIV/0!", "#WERT!", "#BEZUG!", "#NAME?", "#ZAHL!", "#NV", "#ÜBERLAUF!", "#CALC!"],
+    language: Language::De,
+    short_date: "dd.mm.yyyy",
+    long_date: "d. mmmm yyyy",
+    ..ES_ES
+};
+pub static IT_IT: Conventions = Conventions {
+    regional: Regional::ItIt,
+    code: "it-IT",
+    months: ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
+    days: ["domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato"],
+    months_short: ["gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"],
+    days_short: ["dom", "lun", "mar", "mer", "gio", "ven", "sab"],
+    true_word: "VERO",
+    fake: "FALSO",
+    errors: ["#NULL!", "#DIV/0!", "#VALORE!", "#RIF!", "#NOME?", "#NUM!", "#N/D", "#ESPANSIONE!", "#CALC!"],
+    language: Language::It,
+    long_date: "d mmmm yyyy",
+    ..ES_ES
+};
+const MONTHS_PT: [&str; 12] = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const DAYS_PT: [&str; 7] = ["domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"];
+pub static PT_PT: Conventions = Conventions {
+    regional: Regional::PtPt,
+    code: "pt-PT",
+    thousands: '\u{a0}',
+    months: MONTHS_PT,
+    days: DAYS_PT,
+    months_short: ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"],
+    days_short: ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"],
+    true_word: "VERDADEIRO",
+    fake: "FALSO",
+    errors: ["#NULO!", "#DIV/0!", "#VALOR!", "#REF!", "#NOME?", "#NUM!", "#N/D", "#SPILL!", "#CALC!"],
+    language: Language::Pt,
+    ..ES_ES
+};
+pub static PT_BR: Conventions = Conventions {
+    regional: Regional::PtBr,
+    code: "pt-BR",
+    thousands: '.',
+    errors: ["#NULO!", "#DIV/0!", "#VALOR!", "#REF!", "#NOME?", "#NÚM!", "#N/DISP", "#DERRAME!", "#CALC!"],
+    currency: "R$",
+    currency_first: true,
+    language: Language::PtBr,
+    ..PT_PT
+};
+pub static CA_ES: Conventions = Conventions {
+    regional: Regional::CaEs,
+    code: "ca-ES",
+    months: ["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"],
+    days: ["diumenge", "dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte"],
+    months_short: ["gen", "feb", "mar", "abr", "mai", "jun", "jul", "ago", "set", "oct", "nov", "des"],
+    days_short: ["dg", "dl", "dt", "dc", "dj", "dv", "ds"],
+    true_word: "CERT",
+    fake: "FALS",
+    errors: ["#NUL!", "#DIV/0!", "#VALOR!", "#REF!", "#NOM?", "#NUM!", "#N/D", "#DESBORDAMENT!", "#CALC!"],
+    language: Language::Ca,
+    ..ES_ES
 };
 
 impl Regional {
-    pub const ALL: [Regional; 3] = [Regional::EsEs, Regional::EnUs, Regional::EnGb];
+    pub const ALL: [Regional; 13] = [
+        Regional::EsEs,
+        Regional::EnUs,
+        Regional::EnGb,
+        Regional::FrFr,
+        Regional::DeDe,
+        Regional::ItIt,
+        Regional::PtPt,
+        Regional::PtBr,
+        Regional::CaEs,
+        Regional::EsMx,
+        Regional::EnAu,
+        Regional::EnCa,
+        Regional::EnIn,
+    ];
     pub fn conventions(self) -> &'static Conventions {
         match self {
             Regional::EsEs => &ES_ES,
             Regional::EnUs => &EN_US,
             Regional::EnGb => &EN_GB,
+            Regional::FrFr => &FR_FR,
+            Regional::DeDe => &DE_DE,
+            Regional::ItIt => &IT_IT,
+            Regional::PtPt => &PT_PT,
+            Regional::PtBr => &PT_BR,
+            Regional::CaEs => &CA_ES,
+            Regional::EsMx => &ES_MX,
+            Regional::EnAu => &EN_AU,
+            Regional::EnCa => &EN_CA,
+            Regional::EnIn => &EN_IN,
         }
     }
-    /// `es-ES`, `en_US.UTF-8`, `en-GB`, `es`... Other Spanish-speaking regions get es-ES;
-    /// English ones get en-US unless they write dates day first, like the UK.
+    /// `es-ES`, `en_US.UTF-8`, `fr-BE`, `ca_ES@valencia`, `pt-BR`... Each language gets its
+    /// closest locale: other Spanish-speaking regions es-ES (es-MX for Mexico), English ones
+    /// en-US unless they write dates day first, French, German and Italian ones their
+    /// country's, Portuguese pt-PT (pt-BR for Brazil).
     pub fn from_code(s: &str) -> Option<Regional> {
         let s = s.trim();
         let mut p = s.split(|c: char| matches!(c, '-' | '_' | '.' | '@'));
         let language = p.next()?.to_ascii_lowercase();
         let country = p.next().unwrap_or("").to_ascii_uppercase();
         match language.as_str() {
-            "es" | "spa" => Some(Regional::EsEs),
+            "es" | "spa" => Some(if country == "MX" { Regional::EsMx } else { Regional::EsEs }),
             "en" | "eng" => Some(match country.as_str() {
-                "GB" | "IE" | "AU" | "NZ" | "IN" | "ZA" => Regional::EnGb,
+                "GB" | "IE" | "ZA" => Regional::EnGb,
+                "AU" | "NZ" => Regional::EnAu,
+                "CA" => Regional::EnCa,
+                "IN" => Regional::EnIn,
                 _ => Regional::EnUs,
             }),
+            "fr" | "fra" | "fre" => Some(Regional::FrFr),
+            "de" | "deu" | "ger" => Some(Regional::DeDe),
+            "it" | "ita" => Some(Regional::ItIt),
+            "pt" | "por" => Some(if country == "BR" { Regional::PtBr } else { Regional::PtPt }),
+            // Valencian (`ca-ES-valencia`, `ca_ES@valencia`) writes numbers and dates alike.
+            "ca" | "cat" | "va" => Some(Regional::CaEs),
             _ => None,
         }
     }
@@ -130,10 +316,9 @@ thread_local! {
 pub fn current() -> &'static Conventions {
     let h = THREAD_LOCALE.with(Cell::get);
     let b = if h != 0 { h } else { GLOBAL.load(Relaxed) };
-    match b {
-        2 => &EN_US,
-        3 => &EN_GB,
-        _ => &ES_ES,
+    match Regional::ALL.get((b as usize).wrapping_sub(1)) {
+        Some(r) => r.conventions(),
+        None => &ES_ES,
     }
 }
 /// For the whole process: what the app decides at start and on Preferences.
@@ -158,10 +343,16 @@ pub fn selected() -> Regional {
 
 /// Built-in number formats that Excel draws with the system locale (short date, currency…),
 /// as the locale writes them. `None`: the same in every locale.
-pub(crate) fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
+pub fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
     match r {
-        Regional::EsEs => None,
-        Regional::EnUs => Some(match id {
+        Regional::EsEs | Regional::FrFr | Regional::ItIt | Regional::PtPt | Regional::CaEs => None,
+        Regional::DeDe => Some(match id {
+            14 => "dd.mm.yyyy",
+            22 => "dd.mm.yyyy hh:mm",
+            _ => return None,
+        }),
+        Regional::EnCa if matches!(id, 14 | 22) => Some(if id == 14 { "yyyy-mm-dd" } else { "yyyy-mm-dd h:mm" }),
+        Regional::EnUs | Regional::EnCa => Some(match id {
             5 => "\"$\"#,##0_);\\(\"$\"#,##0\\)",
             6 => "\"$\"#,##0_);[Red]\\(\"$\"#,##0\\)",
             7 => "\"$\"#,##0.00_);\\(\"$\"#,##0.00\\)",
@@ -178,6 +369,34 @@ pub(crate) fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
             42 => "_(\"$\"* #,##0_);_(\"$\"* \\(#,##0\\);_(\"$\"* \"-\"_);_(@_)",
             43 => "_(* #,##0.00_);_(* \\(#,##0.00\\);_(* \"-\"??_);_(@_)",
             44 => "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)",
+            _ => return None,
+        }),
+        // Symbol first, a minus before it, day-first dates: as en-GB with another symbol.
+        Regional::EnAu | Regional::EsMx => Some(match id {
+            5 => "\"$\"#,##0;\\-\"$\"#,##0",
+            6 => "\"$\"#,##0;[Red]\\-\"$\"#,##0",
+            7 => "\"$\"#,##0.00;\\-\"$\"#,##0.00",
+            8 => "\"$\"#,##0.00;[Red]\\-\"$\"#,##0.00",
+            42 => "_-\"$\"* #,##0_-;\\-\"$\"* #,##0_-;_-\"$\"* \"-\"_-;_-@_-",
+            44 => "_-\"$\"* #,##0.00_-;\\-\"$\"* #,##0.00_-;_-\"$\"* \"-\"??_-;_-@_-",
+            _ => return None,
+        }),
+        Regional::EnIn => Some(match id {
+            5 => "\"₹\"#,##0;\\-\"₹\"#,##0",
+            6 => "\"₹\"#,##0;[Red]\\-\"₹\"#,##0",
+            7 => "\"₹\"#,##0.00;\\-\"₹\"#,##0.00",
+            8 => "\"₹\"#,##0.00;[Red]\\-\"₹\"#,##0.00",
+            42 => "_-\"₹\"* #,##0_-;\\-\"₹\"* #,##0_-;_-\"₹\"* \"-\"_-;_-@_-",
+            44 => "_-\"₹\"* #,##0.00_-;\\-\"₹\"* #,##0.00_-;_-\"₹\"* \"-\"??_-;_-@_-",
+            _ => return None,
+        }),
+        Regional::PtBr => Some(match id {
+            5 => "\"R$\" #,##0;\\-\"R$\" #,##0",
+            6 => "\"R$\" #,##0;[Red]\\-\"R$\" #,##0",
+            7 => "\"R$\" #,##0.00;\\-\"R$\" #,##0.00",
+            8 => "\"R$\" #,##0.00;[Red]\\-\"R$\" #,##0.00",
+            42 => "_-\"R$\" * #,##0_-;\\-\"R$\" * #,##0_-;_-\"R$\" * \"-\"_-;_-@_-",
+            44 => "_-\"R$\" * #,##0.00_-;\\-\"R$\" * #,##0.00_-;_-\"R$\" * \"-\"??_-;_-@_-",
             _ => return None,
         }),
         Regional::EnGb => Some(match id {
@@ -206,14 +425,38 @@ mod tests {
     #[test]
     fn codes() {
         assert_eq!(Regional::from_code("es_ES.UTF-8"), Some(Regional::EsEs));
-        assert_eq!(Regional::from_code("es-MX"), Some(Regional::EsEs));
+        assert_eq!(Regional::from_code("es-MX"), Some(Regional::EsMx));
+        assert_eq!(Regional::from_code("es_AR.UTF-8"), Some(Regional::EsEs));
+        assert_eq!(Regional::from_code("fr_BE.UTF-8"), Some(Regional::FrFr));
+        assert_eq!(Regional::from_code("de-CH"), Some(Regional::DeDe));
+        assert_eq!(Regional::from_code("pt_BR.UTF-8"), Some(Regional::PtBr));
+        assert_eq!(Regional::from_code("pt"), Some(Regional::PtPt));
+        assert_eq!(Regional::from_code("ca_ES@valencia"), Some(Regional::CaEs));
+        assert_eq!(Regional::from_code("en_NZ"), Some(Regional::EnAu));
+        assert_eq!(Regional::from_code("en-IN"), Some(Regional::EnIn));
         assert_eq!(Regional::from_code("en_US.UTF-8"), Some(Regional::EnUs));
         assert_eq!(Regional::from_code("en-GB"), Some(Regional::EnGb));
         assert_eq!(Regional::from_code("en"), Some(Regional::EnUs));
-        assert_eq!((Regional::from_code("de_DE"), Regional::from_code("")), (None, None));
+        assert_eq!((Regional::from_code("ja_JP"), Regional::from_code("")), (None, None));
         for r in Regional::ALL {
             assert_eq!(Regional::from_code(r.conventions().code), Some(r));
             assert_eq!(with_regional(r, selected), r);
+        }
+    }
+    /// Every locale: a comma decimal separates arguments with `;`, a point with `,`;
+    /// separators differ; every list is full; codes are distinct.
+    #[test]
+    fn coherent_tables() {
+        let mut codes = std::collections::HashSet::new();
+        for r in Regional::ALL {
+            let c = r.conventions();
+            assert_eq!(c.regional, r);
+            assert!(codes.insert(c.code));
+            assert_eq!(c.separator, if c.decimal == ',' { ';' } else { ',' }, "{r:?}");
+            assert_ne!(c.decimal, c.thousands, "{r:?}");
+            assert!(c.months.iter().chain(&c.days).chain(&c.months_short).chain(&c.days_short).all(|m| !m.is_empty()), "{r:?}");
+            assert!(c.errors.iter().all(|e| e.starts_with('#')), "{r:?}");
+            assert_eq!(c.english, c.language == Language::En, "{r:?}");
         }
     }
     #[test]
