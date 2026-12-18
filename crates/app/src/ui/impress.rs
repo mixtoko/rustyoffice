@@ -802,27 +802,31 @@ impl App {
             Op::Duplicate => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
-                    let i = v.editor.as_mut().ok_or("no se puede editar")?.duplicate(v.current)?;
-                    v.go_to(i)
+                    let p = v.picked();
+                    let c = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_slides(&p)?;
+                    v.extra.picked = if c.len() > 1 { c.clone() } else { vec![] };
+                    v.go_to(c.first().copied().unwrap_or(v.current))
                 });
             }
             Op::DeleteSlide => {
                 self.with_slides(|v, _| {
                     v.leave_notes()?;
                     v.leave_text();
-                    v.editor.as_mut().ok_or("no se puede editar")?.delete_slide(v.current)?;
+                    let p = v.picked();
+                    v.editor.as_mut().ok_or("no se puede editar")?.delete_slides(&p)?;
                     v.sel.clear();
-                    let i = v.current.min(v.num().saturating_sub(1));
+                    v.extra.picked.clear();
+                    let i = p[0].min(v.num().saturating_sub(1));
                     v.current = usize::MAX;
                     v.go_to(i)
                 });
             }
             Op::Hide => {
                 self.with_slides(|v, _| {
-                    let i = v.current;
+                    let p = v.picked();
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let o = e.hidden(i);
-                    e.hide(i, !o)
+                    let all = p.iter().all(|i| e.hidden(*i));
+                    e.hide_slides(&p, !all)
                 });
             }
             Op::TextBox | Op::Shape(_) => {

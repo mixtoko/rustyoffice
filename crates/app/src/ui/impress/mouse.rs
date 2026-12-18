@@ -202,7 +202,7 @@ impl App {
         }
     }
     pub(in crate::ui) fn slides_click(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
-        if self.mode_click(x, y, times).is_some() {
+        if self.mode_click(x, y, m, times).is_some() {
             return None;
         }
         let (v, _) = self.slides_view()?;
@@ -214,7 +214,7 @@ impl App {
         if inside(s.panel, x, y) {
             v.panel_focus = true;
             if let Some(i) = v.thumb_at(x, y) {
-                if let Err(e) = v.go_to(i) {
+                if let Err(e) = v.pick(i, m) {
                     self.notify(e);
                 }
                 let (v, _) = self.slides_view()?;
@@ -428,6 +428,17 @@ impl App {
                     v.sel = v.shapes().iter().filter(|f| f.bbox[0] >= x0 && f.bbox[1] >= y0 && f.bbox[0] + f.bbox[2] <= x1 && f.bbox[1] + f.bbox[3] <= y1).map(|f| f.id).collect();
                 }
             }
+            Gesture::Mini { a, moved: true, .. } if v.picked().len() > 1 => {
+                v.extra.pick_one = false;
+                let p = v.picked();
+                let k = p.iter().position(|j| *j == v.current).unwrap_or(0);
+                self.with_slides(|v, _| {
+                    let at = v.editor.as_mut().ok_or("no se puede editar")?.move_slides(&p, a)?;
+                    (v.current, v.extra.picked, v.extra.anchor) = (at + k, (at..at + p.len()).collect(), at);
+                    Ok(())
+                });
+            }
+            Gesture::Mini { moved: false, .. } => v.pick_released(),
             Gesture::Mini { de, a, moved: true } if a != de && a != de + 1 => {
                 let target = if a > de { a - 1 } else { a };
                 self.with_slides(|v, _| {
