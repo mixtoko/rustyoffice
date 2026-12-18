@@ -5,8 +5,6 @@ name: Release
 on:
   push:
     tags: ['v*']
-    # TEMPORARY: test the packages from this branch until the workflow is on develop.
-    branches: ['feature/portability']
   workflow_dispatch:
 permissions:
   contents: read

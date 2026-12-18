@@ -340,7 +340,10 @@ pub fn guardar_atomico(destino: &Path, b: &[u8]) -> Result<(), Error> {
         return Err(Error::Io("el archivo es de solo lectura".into()));
     }
     let nombre = destino.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = destino.with_file_name(format!(".{}.oficina-{}", nombre.chars().take(60).collect::<String>(), std::process::id()));
+    // Process and call number: two threads saving the same file must not share the temporary one.
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = destino.with_file_name(format!(".{}.oficina-{}-{n}", nombre.chars().take(60).collect::<String>(), std::process::id()));
     let r = (|| {
         let mut f = File::create(&tmp)?;
         f.write_all(b)?;
