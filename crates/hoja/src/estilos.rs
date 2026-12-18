@@ -86,6 +86,8 @@ pub struct Estilo {
     pub libre: bool,
     /// With the sheet protected the formula is not shown.
     pub oculta: bool,
+    /// Its named style (`xfId`, position in `cellStyleXfs`).
+    pub named: u16,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Diferencial {
@@ -107,6 +109,8 @@ pub struct Estilos {
     pub dif: Vec<Diferencial>,
     pub indexados: Vec<Color>,
     pub desconocidos: usize,
+    /// Named cell styles.
+    pub cell_styles: Vec<crate::cell_styles::NamedStyle>,
     vacio: Estilo,
     fuente0: Fuente,
     borde0: Borde,
@@ -284,6 +288,7 @@ impl Estilos {
                 sangria: a.and_then(|a| a.num("indent")).unwrap_or(0).min(250),
                 libre: x.hijo("protection").is_some_and(|p| matches!(p.atr("locked"), Some("0" | "false"))),
                 oculta: x.hijo("protection").is_some_and(|p| matches!(p.atr("hidden"), Some("1" | "true"))),
+                named: x.num("xfId").unwrap_or(0),
                 giro: match giro {
                     91..=180 => 90 - giro,
                     0..=90 | 255 => giro,
@@ -291,6 +296,7 @@ impl Estilos {
                 },
             });
         }
+        e.cell_styles = crate::cell_styles::read(n);
         e.dif = lista("dxfs")
             .iter()
             .map(|d| {

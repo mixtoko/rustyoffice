@@ -202,6 +202,8 @@ impl App {
         let mut v = vec![I(Icono::Deshacer, false, Accion::Deshacer), I(Icono::Rehacer, false, Accion::Rehacer), Raya];
         if let Some(n) = &e.parrafo {
             v.push(L(n.clone(), 120., Accion::MenuEstilos));
+        } else if let Some(n) = self.cell_style_label().filter(|_| aw >= 1120.) {
+            v.push(L(n, 122., Accion::MenuEstilos));
         }
         v.push(L(e.fuente.clone(), 120., Accion::MenuFuentes));
         v.extend([
@@ -287,6 +289,9 @@ impl App {
                 }
             }
         }
+        if let Some(a) = self.ayuda.as_mut().filter(|a| a.0 == "Estilo del párrafo" && e.parrafo.is_none()) {
+            a.0 = "Estilo de la celda";
+        }
     }
     /// What the button under the mouse does.
     pub(super) fn pintar_ayuda(&mut self, o: &mut Vec<Orden>, aw: f32, t: &Tema) {
@@ -342,6 +347,7 @@ impl App {
             Accion::MenuGrafico => ::hoja::objetos::GRAFICOS.iter().enumerate().map(|(i, s)| op(*s, "", Accion::Grafico(i as u8))).collect(),
             Accion::MenuEstilos => match self.vista() {
                 Some(Vista::Word(v)) => v.estilos().into_iter().enumerate().map(|(i, s)| op(s, "", Accion::Estilo(i as u8))).collect(),
+                Some(Vista::Hoja(_)) => self.cell_style_menu(),
                 _ => return,
             },
             Accion::MenuInterlinea => super::word::INTERLINEAS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Accion::Interlinea(i as u8))).collect(),
