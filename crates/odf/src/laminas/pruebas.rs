@@ -41,3 +41,22 @@ fn odp_de_libreoffice_a_pptx() {
     assert_eq!(p.notas[1], "Notas del orador uno");
     eprintln!("{:?} {:?}", c.avisos, p.avisos);
 }
+
+#[test]
+fn pptx_a_odp_y_vuelta() {
+    let orig = fijo("laminas.pptx");
+    let c = de_pptx(&orig).unwrap();
+    eprintln!("avisos: {:?}", c.avisos);
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(PathBuf::from(d).join("b.odp"), &c.bytes);
+    }
+    let vuelta = a_pptx(&c.bytes).unwrap();
+    let a = abrir(&orig, "orig.pptx");
+    let b = abrir(&vuelta.bytes, "vuelta.pptx");
+    assert_eq!(a.paginas.len(), b.paginas.len());
+    for (x, y) in a.paginas.iter().zip(&b.paginas) {
+        assert_eq!(x.texto(), y.texto());
+    }
+    assert_eq!(a.ocultas, b.ocultas);
+    assert_eq!(a.notas, b.notas);
+}
