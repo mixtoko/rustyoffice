@@ -62,7 +62,10 @@ impl Lector {
             }
         }
         let mut d = Deps::default();
-        if let Some(t) = hoja.formula(f, c) {
+        // Own formulas are read in place: copying each one was a good part of the time.
+        if let Ok(Formula::Propia(t)) = k.map(|k| &hoja.formulas[k].2) {
+            dependencias(l, h, (f, c), t, 0, &mut d);
+        } else if let Some(t) = hoja.formula(f, c) {
             dependencias(l, h, (f, c), &t, 0, &mut d);
         }
         de(&d, 0, 0)
@@ -259,33 +262,44 @@ fn sin_resultado(l: &mut Libro, p: Pos) -> Vec<Foto> {
     v
 }
 
-/// Quién depende de quién. Se construye con la primera edición.
+/// A cell in 64 bits: sheet, row (20 bits) and column (14 bits). Sorts like `Pos`.
+fn clave((h, f, c): Pos) -> u64 {
+    (h as u64) << 34 | (f.min(crate::MAX_FILAS - 1) as u64) << 14 | c.min(crate::MAX_COLS - 1) as u64
+}
+fn de_clave(k: u64) -> Pos {
+    ((k >> 34) as usize, (k >> 14 & 0xF_FFFF) as u32, (k & 0x3FFF) as u32)
+}
+
+/// Quién depende de quién. Compact: sorted arrays for what was built at once, hash maps only
+/// for the formulas changed afterwards. A sheet with 200,000 formulas takes a few MB.
 #[derive(Default)]
 pub struct Grafo {
-    nodos: Vec<(Pos, bool)>,
+    /// Formula cells; the first `base` are sorted, the rest were added by `cambiar`.
+    nodos: Vec<u64>,
+    vivos: Vec<bool>,
+    base: usize,
+    /// Where the formulas added later are.
     de: HashMap<Pos, u32>,
+    /// Single cells read by the first `base` formulas, sorted, with who reads them.
+    leidas: Vec<u64>,
+    lectoras: Vec<u32>,
+    /// The same for formulas added later.
     sueltas: HashMap<Pos, Vec<u32>>,
     grandes: Vec<HashMap<(u32, u32, u32, u32), Vec<u32>>>,
     siempre: Vec<u32>,
 }
 const SUELTAS: u64 = 12;
 
-impl Grafo {
-    pub fn nuevo(l: &Libro) -> Grafo {
-        let mut g = Grafo::default();
-        let mut lector = Lector::default();
-        for (i, h) in l.hojas.iter().enumerate() {
-            for (f, c, _) in &h.formulas {
-                g.meter(l, (i, *f, *c as u32), &mut lector);
-            }
-        }
-        g
-    }
-    fn meter(&mut self, l: &Libro, p: Pos, lector: &mut Lector) {
+/// What one thread finds while building a graph.
+#[derive(Default)]
+struct Parte {
+    sueltas: Vec<(u64, u32)>,
+    grandes: Vec<(usize, (u32, u32, u32, u32), u32)>,
+    siempre: Vec<u32>,
+}
+impl Parte {
+    fn leer(&mut self, l: &Libro, p: Pos, n: u32, lector: &mut Lector) {
         let (v, siempre) = lector.leer(l, p);
-        let n = self.nodos.len() as u32;
-        self.nodos.push((p, true));
-        self.de.insert(p, n);
         if siempre {
             self.siempre.push(n);
         }
@@ -293,21 +307,80 @@ impl Grafo {
             if (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 <= SUELTAS {
                 for f in r.f0..=r.f1 {
                     for c in r.c0..=r.c1 {
-                        self.sueltas.entry((h, f, c)).or_default().push(n);
+                        self.sueltas.push((clave((h, f, c)), n));
                     }
                 }
             } else {
-                if self.grandes.len() <= h {
-                    self.grandes.resize_with(h + 1, Default::default);
-                }
-                self.grandes[h].entry((r.f0, r.c0, r.f1, r.c1)).or_default().push(n);
+                self.grandes.push((h, (r.f0, r.c0, r.f1, r.c1), n));
             }
+        }
+    }
+}
+
+impl Grafo {
+    pub fn nuevo(l: &Libro) -> Grafo {
+        let nodos: Vec<u64> = l.hojas.iter().enumerate().flat_map(|(i, h)| h.formulas.iter().map(move |(f, c, _)| clave((i, *f, *c as u32)))).collect();
+        // Reading formulas is most of the work and each one is independent: big books use
+        // several threads, so even the first edit of a huge sheet answers at once.
+        let hilos = if nodos.len() < 20_000 { 1 } else { std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8) };
+        let trozo = nodos.len().div_ceil(hilos).max(1);
+        let leer = |ini: usize, v: &[u64]| {
+            let (mut p, mut lector) = (Parte::default(), Lector::default());
+            for (j, k) in v.iter().enumerate() {
+                p.leer(l, de_clave(*k), (ini + j) as u32, &mut lector);
+            }
+            p.sueltas.sort_unstable();
+            p
+        };
+        let partes: Vec<Parte> = if hilos == 1 {
+            vec![leer(0, &nodos)]
+        } else {
+            let leer = &leer;
+            std::thread::scope(|s| {
+                let hs: Vec<_> = nodos.chunks(trozo).enumerate().map(|(k, v)| s.spawn(move || leer(k * trozo, v))).collect();
+                hs.into_iter().map(|h| h.join().unwrap_or_else(|e| std::panic::resume_unwind(e))).collect()
+            })
+        };
+        let mut g = Grafo { vivos: vec![true; nodos.len()], base: nodos.len(), nodos, ..Default::default() };
+        let mut sueltas = Vec::with_capacity(partes.iter().map(|p| p.sueltas.len()).sum());
+        for p in partes {
+            sueltas.extend(p.sueltas);
+            for (h, r, n) in p.grandes {
+                if g.grandes.len() <= h {
+                    g.grandes.resize_with(h + 1, Default::default);
+                }
+                g.grandes[h].entry(r).or_default().push(n);
+            }
+            g.siempre.extend(p.siempre);
+        }
+        // Sorted runs, one per thread: a stable sort merges them quickly.
+        sueltas.sort();
+        (g.leidas, g.lectoras) = sueltas.into_iter().unzip();
+        g
+    }
+    fn meter(&mut self, l: &Libro, p: Pos, lector: &mut Lector) {
+        let n = self.nodos.len() as u32;
+        let mut parte = Parte::default();
+        parte.leer(l, p, n, lector);
+        self.nodos.push(clave(p));
+        self.vivos.push(true);
+        self.de.insert(p, n);
+        self.siempre.extend(parte.siempre);
+        for (k, n) in parte.sueltas {
+            self.sueltas.entry(de_clave(k)).or_default().push(n);
+        }
+        for (h, r, n) in parte.grandes {
+            if self.grandes.len() <= h {
+                self.grandes.resize_with(h + 1, Default::default);
+            }
+            self.grandes[h].entry(r).or_default().push(n);
         }
     }
     /// La fórmula de esa celda ha cambiado, o ya no está.
     pub fn cambiar(&mut self, l: &Libro, p: Pos) {
-        if let Some(n) = self.de.remove(&p) {
-            self.nodos[n as usize].1 = false;
+        let n = self.de.remove(&p).map(|n| n as usize).or_else(|| self.nodos[..self.base].binary_search(&clave(p)).ok());
+        if let Some(n) = n {
+            self.vivos[n] = false;
         }
         if l.hojas[p.0].celda(p.1, p.2).is_some_and(|c| c.formula) {
             self.meter(l, p, &mut Lector::default());
@@ -321,8 +394,8 @@ impl Grafo {
         let mut grandes: Vec<Vec<(Rango, &Vec<u32>)>> =
             self.grandes.iter().map(|m| m.iter().map(|(k, v)| (Rango { f0: k.0, c0: k.1, f1: k.2, c1: k.3 }, v)).collect()).collect();
         let mut marcar = |n: u32, pila: &mut Vec<Pos>| {
-            if !std::mem::replace(&mut vistos[n as usize], true) && self.nodos[n as usize].1 {
-                let p = self.nodos[n as usize].0;
+            if !std::mem::replace(&mut vistos[n as usize], true) && self.vivos[n as usize] {
+                let p = de_clave(self.nodos[n as usize]);
                 r.push(p);
                 pila.push(p);
                 // Lo que cambia en una fórmula matricial son todas sus celdas.
@@ -337,6 +410,11 @@ impl Grafo {
             self.siempre.iter().for_each(|n| marcar(*n, &mut pila));
         }
         while let Some(p) = pila.pop() {
+            let k = clave(p);
+            let i = self.leidas.partition_point(|x| *x < k);
+            for j in (i..self.leidas.len()).take_while(|j| self.leidas[*j] == k) {
+                marcar(self.lectoras[j], &mut pila);
+            }
             if let Some(v) = self.sueltas.get(&p) {
                 v.iter().for_each(|n| marcar(*n, &mut pila));
             }
@@ -354,5 +432,39 @@ impl Grafo {
             }
         }
         r
+    }
+}
+
+/// A graph being built in another thread as soon as a workbook is read, so that its first
+/// edit does not wait for it. It keeps its own copy of the workbook until it is collected:
+/// any change made meanwhile has to copy the sheet it touches, so the copy tells whether
+/// the graph still describes the workbook.
+pub struct GrafoEnCurso {
+    hilo: std::thread::JoinHandle<(Grafo, Libro)>,
+}
+/// Fewer formulas than this are read at the first edit, which takes a few milliseconds.
+const PREPARAR_DESDE: usize = 5_000;
+
+/// Starts building the graph of `l` in another thread, if it is worth it.
+pub fn preparar(l: &Libro) -> Option<GrafoEnCurso> {
+    if l.hojas.iter().map(|h| h.formulas.len()).sum::<usize>() < PREPARAR_DESDE {
+        return None;
+    }
+    let copia = l.clone();
+    let hilo = std::thread::Builder::new().name("grafo".into()).spawn(move || (Grafo::nuevo(&copia), copia)).ok()?;
+    Some(GrafoEnCurso { hilo })
+}
+impl GrafoEnCurso {
+    /// Waits for the graph; `None` if the workbook is no longer the one it was made from.
+    pub(crate) fn recoger(self, l: &Libro) -> Option<Grafo> {
+        let (g, copia) = self.hilo.join().ok()?;
+        let igual = copia.hojas.len() == l.hojas.len()
+            && copia.hojas.iter().zip(&l.hojas).all(|(a, b)| Arc::ptr_eq(a, b))
+            && Arc::ptr_eq(&copia.nombres, &l.nombres);
+        igual.then_some(g)
+    }
+    /// Waits for the thread and throws its work away, so no copy of the sheets is left behind.
+    pub(crate) fn descartar(self) {
+        let _ = self.hilo.join();
     }
 }

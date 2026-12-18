@@ -113,6 +113,24 @@ fn quien_depende() {
     assert_eq!(g.afectadas(&l, &[(0, 9, 5)]).len(), 0);
 }
 #[test]
+fn grafo_en_hilos() {
+    use crate::recalculo::{preparar, Grafo};
+    // Enough formulas to be read by several threads: each B adds its A to the B above.
+    let (mut l, _) = con_formulas(30_000, |i| if i == 0 { "A1".into() } else { format!("A{}+B{}", i + 1, i) });
+    let g = Grafo::nuevo(&l);
+    assert_eq!(g.afectadas(&l, &[(0, 0, 0)]).len(), 30_000);
+    let mut v = g.afectadas(&l, &[(0, 29_998, 0)]);
+    v.sort();
+    assert_eq!(v, [(0, 29_998, 1), (0, 29_999, 1)]);
+    assert!(g.afectadas(&l, &[(0, 30_000, 0)]).is_empty());
+    // Built in the background: kept while the workbook is untouched, dropped once it changes.
+    assert!(preparar(&l).unwrap().recoger(&l).is_some());
+    let e = preparar(&l).unwrap();
+    Arc::make_mut(&mut l.hojas[0]).cargada = true;
+    assert!(e.recoger(&l).is_none());
+    assert!(preparar(&con_formulas(100, |_| "A1".into()).0).is_none());
+}
+#[test]
 fn de_espanol() {
     let e = crate::funciones::a_ingles;
     assert_eq!(e("=SUMA(A1;b2:c3)").unwrap(), "SUM(A1,B2:C3)");
