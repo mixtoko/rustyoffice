@@ -59,3 +59,26 @@ fn index_entry_and_index_from_menu() {
     accept(&mut b);
     assert_eq!(texts(&mut b).len(), 4);
 }
+
+#[test]
+fn hyphenation_options_and_special_characters() {
+    let mut b = bench("Ca");
+    let ctrl = Mods { ctrl: true, ..Default::default() };
+    b.app.key(Key::Char('-'), ctrl, Some("-"));
+    b.app.key(Key::Char('s'), Mods::default(), Some("s"));
+    b.app.key(Key::Char('-'), Mods { ctrl: true, shift: true, ..Default::default() }, Some("_"));
+    b.app.key(Key::Char(' '), Mods { ctrl: true, shift: true, ..Default::default() }, Some(" "));
+    b.app.key(Key::Char('a'), Mods::default(), Some("a"));
+    assert_eq!(texts(&mut b), ["Ca\u{AD}s\u{2011}\u{A0}a"]);
+    assert!(b.app.typography_tools(&|_, s| s.to_string()).iter().any(|o| o.order == Some(Action::WriterLayout(Am::HyphenOptions))));
+    b.app.writer_layout_cmd(Am::HyphenOptions);
+    set(&mut b, 0, "9");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, "0,5");
+    set(&mut b, 1, "2");
+    accept(&mut b);
+    let o = vw(&mut b).document().unwrap().hyphen_options;
+    assert_eq!((o.limit, o.no_caps), (2, false));
+    assert!((o.zone - 0.5 * 72. / 2.54).abs() < 0.1, "{}", o.zone);
+}

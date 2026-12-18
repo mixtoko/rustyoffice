@@ -270,3 +270,5 @@ mod tests;
 mod layout_object_tests;
 #[cfg(test)]
 mod tests_typography;
+#[cfg(test)]
+mod tests_tools;

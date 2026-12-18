@@ -317,6 +317,7 @@ impl DocxWriter<'_> {
         if self.d.hyphenation {
             o.push_str("<w:autoHyphenation/>");
         }
+        o.push_str(&super::typography::docx_hyphen_settings(self.d));
         if self.even_pages {
             o.push_str("<w:evenAndOddHeaders/>");
         }

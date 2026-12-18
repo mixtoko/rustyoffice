@@ -241,6 +241,7 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
             self.doc.hyphenation = super::typography::odt_hyphenate(d.child("style:text-properties")) == Some(true);
+            self.doc.hyphen = super::typography::odt_hyphen_settings(d.child("style:paragraph-properties"), d.child("style:text-properties"));
         }
         if let Some(s) = styles.child("office:styles") {
             self.doc.line_numbering = super::typography::odt_line_numbering(s);
