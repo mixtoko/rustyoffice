@@ -110,6 +110,30 @@ pub fn saved(old: &Path, new: &Path, protection: Option<&Protection>) {
     }
 }
 
+/// Name of the mark left in a cache folder holding a PDF made from a protected document.
+const PROTECTED_MARK: &str = "protected";
+
+/// A PDF made from a protected document for the viewer: its folder is marked, so the cache
+/// cleaning at the next start removes it at once (if this run ends without removing it).
+pub fn mark_protected_copy(f: &Path) {
+    if let Some(d) = f.parent() {
+        let _ = std::fs::write(d.join(PROTECTED_MARK), b"");
+    }
+}
+
+/// Removes such a PDF, with its folder when it is the marked one.
+pub fn remove_protected_copy(f: &Path) {
+    let _ = std::fs::remove_file(f);
+    if let Some(d) = f.parent().filter(|d| is_protected_copy(d)) {
+        let _ = std::fs::remove_dir_all(d);
+    }
+}
+
+/// Whether a cache folder holds a copy of a protected document.
+pub fn is_protected_copy(dir: &Path) -> bool {
+    dir.join(PROTECTED_MARK).is_file()
+}
+
 /// Whether the file on disk is encrypted (an OOXML compound file or an encrypted ODF).
 pub fn is_encrypted_file(path: &Path) -> bool {
     let Ok(b) = std::fs::read(path) else { return false };

@@ -33,14 +33,14 @@ pub(super) struct State {
     /// That copy was confirmed: the next answer for the tab goes on.
     confirmed: Option<u64>,
     /// PDFs of protected documents made for the viewer, in the cache: removed with their tab
-    /// (by its file) or when the application ends.
+    /// (by its file) or when the application ends (`password_exit`, or the next start).
     printed: Vec<(PathBuf, PathBuf)>,
 }
 
 impl Drop for State {
     fn drop(&mut self) {
         for (_, f) in self.printed.drain(..) {
-            let _ = std::fs::remove_file(&f);
+            crate::encrypted::remove_protected_copy(&f);
         }
     }
 }
@@ -213,13 +213,27 @@ impl App {
     pub(super) fn password_closed(&mut self, p: &Tab) {
         crate::encrypted::forget(&p.path);
         if p.password.is_some() {
-            self.password.printed.retain(|(of, f)| of != &p.path || std::fs::remove_file(f).is_err() && f.exists());
+            self.password.printed.retain(|(of, f)| {
+                if of != &p.path {
+                    return true;
+                }
+                crate::encrypted::remove_protected_copy(f);
+                f.exists()
+            });
+        }
+    }
+    /// The application ends (it exits without dropping its state): the PDFs made for the
+    /// viewer from protected documents go now.
+    pub(crate) fn password_exit(&mut self) {
+        for (_, f) in self.password.printed.drain(..) {
+            crate::encrypted::remove_protected_copy(&f);
         }
     }
     /// A PDF for the viewer was made in the cache: if the document is protected, it is
     /// removed with the tab instead of staying there until the cache is cleaned.
     pub(super) fn password_printed(&mut self, id: u64, f: &Path) {
         let Some(p) = self.tabs.iter().find(|p| p.id == id && p.password.is_some()) else { return };
+        crate::encrypted::mark_protected_copy(f);
         self.password.printed.push((p.path.clone(), f.to_path_buf()));
     }
     /// A tab could not be read for lack of the right password: it says so and asks for it.
@@ -603,17 +617,40 @@ mod tests {
         b.app.key(Key::Esc, Mods::default(), None);
         assert!(b.app.prompt.is_none() && !txt.exists());
         b.app.handle_event(Event::Save(id, Some(txt.clone())));
-        b.app.make(Action::Password(Op::SavePlain));
+        b.app.reply(Action::Password(Op::SavePlain));
         assert_eq!(std::fs::read_to_string(&txt).unwrap().trim(), "Hola");
         // The document itself is still the protected one.
         assert_eq!(b.app.tabs[0].path, p);
         assert!(b.app.tabs[0].password.is_some());
-        // The PDF for the viewer goes with the tab.
-        let pdf = d.join("vista.pdf");
+        // The PDF for the viewer goes with the tab, folder and all.
+        let copy = d.join("copy-1");
+        std::fs::create_dir_all(&copy).unwrap();
+        let pdf = copy.join("vista.pdf");
         std::fs::write(&pdf, b"%PDF").unwrap();
         b.app.password_printed(b.app.tabs[0].id, &pdf);
+        assert!(crate::encrypted::is_protected_copy(&copy));
         b.app.close(0);
-        assert!(!pdf.exists());
+        assert!(!pdf.exists() && !copy.exists());
+        // On quitting, the window only flushes (no drop): the PDFs go there too.
+        open(&mut b, &p);
+        type_in(&mut b, "buena");
+        enter(&mut b);
+        b.wait();
+        std::fs::create_dir_all(&copy).unwrap();
+        std::fs::write(&pdf, b"%PDF").unwrap();
+        b.app.password_printed(b.app.tabs[0].id, &pdf);
+        b.app.password_exit();
+        assert!(!copy.exists());
+        // And if a run ended without that, the next start removes them at once.
+        let cache = d.join("cache");
+        let (marked, fresh) = (cache.join("pdf/copy-7-0"), cache.join("pdf/copy-7-1"));
+        for f in [&marked, &fresh] {
+            std::fs::create_dir_all(f).unwrap();
+            std::fs::write(f.join("x.pdf"), b"%PDF").unwrap();
+        }
+        crate::encrypted::mark_protected_copy(&marked.join("x.pdf"));
+        crate::libreoffice::clear(&cache);
+        assert!(!marked.exists() && fresh.exists());
         done(&d);
     }
 }
