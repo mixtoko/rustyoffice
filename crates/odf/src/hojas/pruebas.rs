@@ -640,3 +640,34 @@ fn proteccion_de_excel_a_ods() {
     let o = de_xlsx(&q.escribir().unwrap()).unwrap();
     assert_eq!(o.avisos.len(), 1);
 }
+
+#[test]
+fn filtros_con_condiciones() {
+    use hoja::filtro::{Comparar, Condicion, Criterio};
+    let mut q = hoja::nuevo::plantilla("H");
+    let mut l = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
+    let mut e = hoja::edicion::Editor::de_paquete(q).unwrap();
+    let datos = [["Nombre", "Importe", "Otro", "Color"], ["Ana", "50", "1", "rojo"], ["Berta", "10", "2", ""], ["Carlos", "30", "3", "azul"], ["Andrés", "40", "4", "rojo"]];
+    let v: Vec<(u32, u32, String)> = datos.iter().enumerate().flat_map(|(f, x)| x.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect();
+    e.escribir(&mut l, 0, v).unwrap();
+    let c = |op, v: &str| Condicion { op, valor: v.into() };
+    let r = hoja::Rango { f0: 0, c0: 0, f1: 4, c1: 3 };
+    e.filtrar_por(&mut l, 0, 0, Some(Criterio::Condiciones { y: false, lista: vec![c(Comparar::Igual, "a*"), c(Comparar::Igual, "*os")] }), Some(r)).unwrap();
+    e.filtrar_por(&mut l, 0, 1, Some(Criterio::Condiciones { y: true, lista: vec![c(Comparar::MayorIgual, "20"), c(Comparar::Menor, "50")] }), None).unwrap();
+    e.filtrar_por(&mut l, 0, 2, Some(Criterio::Mejores { arriba: false, porcentaje: true, n: 75. }), None).unwrap();
+    e.filtrar_columna(&mut l, 0, 3, Some(vec!["rojo".into(), "azul".into(), "".into()])).unwrap();
+    let antes = l.hojas[0].filtro.clone();
+    let vistas = |l: &Libro| (1..5).filter(|f| l.hojas[0].alto.tam(*f) > 0.).collect::<Vec<u32>>();
+    assert_eq!(vistas(&l), [3]);
+    let x = e.bytes(&l).unwrap();
+    let o = de_xlsx(&x).unwrap();
+    assert!(o.avisos.is_empty(), "{:?}", o.avisos);
+    let contenido = String::from_utf8(Paquete::de_bytes(o.bytes.clone()).unwrap().parte("content.xml").unwrap().to_vec()).unwrap();
+    assert!(contenido.contains("<table:filter><table:filter-or><table:filter-and>"), "{contenido}");
+    assert!(contenido.contains("table:operator=\"bottom percent\""), "{contenido}");
+    // ODF's names for text conditions, the ones LibreOffice understands.
+    assert!(contenido.contains("table:value=\"a\" table:operator=\"begins-with\"") && contenido.contains("table:operator=\"ends-with\""), "{contenido}");
+    let m = libro(&a_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(m.hojas[0].filtro, antes);
+    assert_eq!(vistas(&m), [3]);
+}

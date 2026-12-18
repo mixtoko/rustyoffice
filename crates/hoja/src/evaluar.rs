@@ -218,7 +218,7 @@ impl Criterio {
 }
 
 /// Comodines `*`, `?` y `~`, con los dos textos en minúsculas.
-fn encaja(t: &[char], patron: &[char]) -> bool {
+pub(crate) fn encaja(t: &[char], patron: &[char]) -> bool {
     let (mut i, mut j) = (0, 0);
     let mut vuelta: Option<(usize, usize)> = None;
     loop {
