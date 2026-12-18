@@ -269,7 +269,25 @@ fn odt_plano() {
 }
 
 #[test]
-fn depurar_vuelta() {
+fn tabulaciones_desde_el_margen() {
+    let o = rico();
+    let docx = a_docx(&o).unwrap().bytes;
+    let tab = |d: &modelo::Doc| -> Vec<f32> {
+        d.secciones.iter().flat_map(|s| &s.bloques).filter_map(|b| if let modelo::Bloque::P(p) = b { p.pp.tabs.clone() } else { None }).flatten().map(|t| t.pos).collect()
+    };
+    let a = tab(&odt_leer::leer(&o).unwrap());
+    // 2 cm de tabulación más 1 cm de sangría del párrafo.
+    assert!(a.iter().any(|p| (p - 85.04).abs() < 0.1), "{a:?}");
+    let vuelta = odt_leer::leer(&de_docx(&docx).unwrap().bytes).unwrap();
+    let b = tab(&vuelta);
+    assert_eq!(a.len(), b.len());
+    for (x, y) in a.iter().zip(&b) {
+        assert!((x - y).abs() < 0.1, "{a:?} {b:?}");
+    }
+}
+
+#[test]
+fn textos_iguales_en_la_vuelta() {
     let docx = a_docx(&rico()).unwrap().bytes;
     let d = docx_leer::leer(&docx).unwrap();
     let b = odt_escribir::escribir(&d).unwrap();

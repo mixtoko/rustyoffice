@@ -21,6 +21,7 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
         }
         let vacio = E::default();
         let mut l = Lector::nuevo(&raiz, &raiz, &raiz, None);
+        l.tabs_absolutos = tabs_absolutos(b);
         l.leer_todo(&vacio)?;
         return Ok(l.doc);
     }
@@ -35,9 +36,18 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
     let contenido = parte(&mut q, "content.xml")?.ok_or("Al documento le falta su contenido (content.xml).")?;
     let estilos = parte(&mut q, "styles.xml").ok().flatten().unwrap_or_default();
     let meta = parte(&mut q, "meta.xml").ok().flatten().unwrap_or_default();
+    let ajustes = if q.existe("settings.xml") { q.parte("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Lector::nuevo(&contenido, &estilos, &meta, Some(q));
+    l.tabs_absolutos = tabs_absolutos(&ajustes);
     l.leer_todo(&estilos)?;
     Ok(l.doc)
+}
+
+/// LibreOffice mide las tabulaciones desde la sangría salvo que el documento diga lo
+/// contrario (como hacen Word y los ODT que se escriben aquí).
+fn tabs_absolutos(ajustes: &[u8]) -> bool {
+    let s = String::from_utf8_lossy(ajustes);
+    s.find("\"TabsRelativeToIndent\"").is_some_and(|i| s[i..].split('<').next().is_some_and(|v| v.ends_with(">false")))
 }
 
 #[derive(Clone, Default)]
@@ -47,6 +57,7 @@ struct Ctx {
 }
 
 struct Lector<'a> {
+    tabs_absolutos: bool,
     doc: Doc,
     q: Option<ooxml::Paquete>,
     contenido: &'a E,
@@ -89,6 +100,7 @@ fn familia_nombre(e: &E) -> Option<(&str, &str)> {
 impl<'a> Lector<'a> {
     fn nuevo(contenido: &'a E, estilos: &'a E, meta: &'a E, q: Option<ooxml::Paquete>) -> Lector<'a> {
         let mut l = Lector {
+            tabs_absolutos: false,
             doc: Doc::default(),
             q,
             contenido,
@@ -382,7 +394,7 @@ impl<'a> Lector<'a> {
             a("style:line-spacing").and_then(medida).map(|e| Interl::Prop(1. + e / 14.))
         };
         if let Some(t) = p.hijo("style:tab-stops") {
-            let base = r.izq.unwrap_or(izq);
+            let base = if self.tabs_absolutos { 0. } else { r.izq.unwrap_or(izq) };
             r.tabs = Some(
                 t.hijos("style:tab-stop")
                     .filter_map(|x| {
