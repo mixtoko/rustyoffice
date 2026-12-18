@@ -136,23 +136,23 @@ pub(super) fn texto_rangos(v: &[Rango]) -> String {
 
 /// Cómo se lee la regla en la lista.
 fn describir(d: &Definicion) -> String {
-    let busca = |v: &[(&str, &str)], k: &str| v.iter().find(|x| x.1 == k).map_or(k.to_string(), |x| x.0.to_string());
+    let busca = |v: &[(&str, &str)], k: &str| v.iter().find(|x| x.1 == k).map_or(k.to_string(), |x| crate::idioma::tr(x.0).to_string());
     let f = |i: usize| d.formulas.get(i).map(|x| de_formula(x)).unwrap_or_default();
     match d.tipo.as_str() {
-        "cellIs" if matches!(d.operador.as_str(), "between" | "notBetween") => format!("Valor {} {} y {}", busca(&OPERADORES, &d.operador), f(0), f(1)),
-        "cellIs" => format!("Valor {} {}", busca(&OPERADORES, &d.operador), f(0)),
-        "containsText" | "notContainsText" | "beginsWith" | "endsWith" => format!("Texto que {} «{}»", busca(&TEXTOS, &d.tipo), d.texto),
-        "timePeriod" => format!("Fecha de {}", busca(&PERIODOS, &d.operador)),
+        "cellIs" if matches!(d.operador.as_str(), "between" | "notBetween") => trf!("Valor {} {} y {}", busca(&OPERADORES, &d.operador), f(0), f(1)),
+        "cellIs" => trf!("Valor {} {}", busca(&OPERADORES, &d.operador), f(0)),
+        "containsText" | "notContainsText" | "beginsWith" | "endsWith" => trf!("Texto que {} «{}»", busca(&TEXTOS, &d.tipo), d.texto),
+        "timePeriod" => trf!("Fecha de {}", busca(&PERIODOS, &d.operador)),
         "duplicateValues" => "Valores duplicados".into(),
         "uniqueValues" => "Valores únicos".into(),
-        "top10" => format!("{} {}{}", if d.abajo { "Inferiores" } else { "Superiores" }, d.rango, if d.pct { " %" } else { "" }),
-        "aboveAverage" => format!("{}{} de la media", if d.igual { "Igual o " } else { "" }, if d.encima { "por encima" } else { "por debajo" }),
-        "containsBlanks" | "notContainsBlanks" | "containsErrors" | "notContainsErrors" => format!("Celdas {}", busca(&VACIAS, &d.tipo)),
-        "expression" => format!("Fórmula: {}", f(0)),
-        "colorScale" => format!("Escala de {} colores", d.colores.len().max(2)),
+        "top10" => format!("{} {}{}", crate::idioma::tr(if d.abajo { "Inferiores" } else { "Superiores" }), d.rango, if d.pct { " %" } else { "" }),
+        "aboveAverage" => trf!("{}{} de la media", crate::idioma::tr(if d.igual { "Igual o " } else { "" }), crate::idioma::tr(if d.encima { "por encima" } else { "por debajo" })),
+        "containsBlanks" | "notContainsBlanks" | "containsErrors" | "notContainsErrors" => trf!("Celdas {}", busca(&VACIAS, &d.tipo)),
+        "expression" => trf!("Fórmula: {}", f(0)),
+        "colorScale" => trf!("Escala de {} colores", d.colores.len().max(2)),
         "dataBar" => "Barra de datos".into(),
-        "iconSet" => format!("Iconos: {}", ICONOS.iter().position(|x| x.0 == d.iconos).map_or(d.iconos.as_str(), |i| NOMBRES_ICONOS[i])),
-        t => format!("Regla «{t}» (se conserva)"),
+        "iconSet" => trf!("Iconos: {}", crate::idioma::tr(ICONOS.iter().position(|x| x.0 == d.iconos).map_or(d.iconos.as_str(), |i| NOMBRES_ICONOS[i]))),
+        t => trf!("Regla «{}» (se conserva)", t),
     }
 }
 

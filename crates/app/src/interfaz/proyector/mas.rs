@@ -437,7 +437,8 @@ impl App {
         let svg = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
         let fuentes = &mut self.fuentes;
         let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return None };
-        let (i, que) = (v.actual, if v.es_dibujo() { "la página" } else { "la diapositiva" });
+        let (i, dibujo) = (v.actual, v.es_dibujo());
+        let nombre = ruta.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let (sw, sh) = v.medidas();
         let Some(p) = v.pagina(i, fuentes) else { return None };
         let r = if svg {
@@ -447,8 +448,8 @@ impl App {
             guardar_png(&Mapa::de(&p, ANCHO_PNG, h, 0xFFFFFF, &mut self.pintor), &ruta)
         };
         match r {
-            Ok(()) => self.anotar(format!("Exportada {que} {} a {}", i + 1, ruta.file_name().unwrap_or_default().to_string_lossy())),
-            Err(e) => self.anotar(format!("No se ha exportado: {e}")),
+            Ok(()) => self.anotar(if dibujo { trf!("Exportada la página {} a {}", i + 1, nombre) } else { trf!("Exportada la diapositiva {} a {}", i + 1, nombre) }),
+            Err(e) => self.anotar(trf!("No se ha exportado: {}", e)),
         }
         None
     }

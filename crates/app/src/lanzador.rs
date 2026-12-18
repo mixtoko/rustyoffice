@@ -102,7 +102,7 @@ impl Lanzador {
         self.nota = None;
         match b {
             Boton::Nuevo(c) if !c.ficha().crea => {
-                self.nota = Some(format!("{} todavía no sabe crear documentos nuevos", c.nombre()));
+                self.nota = Some(trf!("{} todavía no sabe crear documentos nuevos", c.nombre()));
                 None
             }
             Boton::Nuevo(c) => self.entregar(vec![(c, vec![reparto::NUEVO.into()])]),
@@ -126,7 +126,7 @@ impl Lanzador {
                     if let Some(e) = self.existe.get_mut(i) {
                         *e = false;
                     }
-                    self.nota = Some("Ese archivo ya no está en su sitio: quítalo de la lista con ×".into());
+                    self.nota = Some(crate::idioma::tr("Ese archivo ya no está en su sitio: quítalo de la lista con ×").into());
                     return None;
                 }
                 self.repartir(vec![r])
@@ -162,7 +162,14 @@ impl Lanzador {
 
     // ---------- Dibujo ----------
 
+    /// Interface string, in the interface language.
+    #[allow(clippy::too_many_arguments)]
     fn rotulo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, tam: f32, color: u32, negrita: bool) -> f32 {
+        self.rotulo_crudo(o, crate::idioma::tr(s), x, y, tam, color, negrita)
+    }
+    /// File names, folders and dates: drawn as they are.
+    #[allow(clippy::too_many_arguments)]
+    fn rotulo_crudo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, tam: f32, color: u32, negrita: bool) -> f32 {
         let c = self.fuentes.buscar("Carlito", negrita, false);
         let forma = self.fuentes.formar(&c, s);
         let w = forma.ancho * tam;
@@ -171,15 +178,16 @@ impl Lanzador {
     }
     fn ancho(&mut self, s: &str, tam: f32) -> f32 {
         let c = self.fuentes.buscar("Carlito", false, false);
-        self.fuentes.ancho(&c, s) * tam
+        self.fuentes.ancho(&c, crate::idioma::tr(s)) * tam
     }
-    /// Texto que no pasa de `w`, cortado con puntos suspensivos.
+    /// Texto que no pasa de `w`, cortado con puntos suspensivos. Never translated: names and paths.
+    #[allow(clippy::too_many_arguments)]
     fn recortado(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, tam: f32, color: u32, negrita: bool) {
         let s: String = s.chars().take(300).map(|c| if c.is_control() { ' ' } else { c }).collect();
         let c = self.fuentes.buscar("Carlito", negrita, false);
         let f = self.fuentes.formar(&c, &s);
         if f.ancho * tam <= w {
-            self.rotulo(o, &s, x, y, tam, color, negrita);
+            self.rotulo_crudo(o, &s, x, y, tam, color, negrita);
             return;
         }
         let mut b = f.byte_en(((w - tam * 0.8) / tam).max(0.)).min(s.len());
@@ -187,7 +195,7 @@ impl Lanzador {
             b -= 1;
         }
         let s = format!("{}…", s[..b].trim_end());
-        self.rotulo(o, &s, x, y, tam, color, negrita);
+        self.rotulo_crudo(o, &s, x, y, tam, color, negrita);
     }
 
     fn panel(&mut self, o: &mut Vec<Orden>, ah: f32, t: &Tema) {
@@ -225,7 +233,7 @@ impl Lanzador {
     /// Version and, if there is one, the donate link: small, at the bottom, never in the way.
     fn pie(&mut self, o: &mut Vec<Orden>, ah: f32, t: &Tema) {
         let y = ah - 22.;
-        let v = format!("Versión {}", apoyo::VERSION);
+        let v = trf!("Versión {}", apoyo::VERSION);
         self.rotulo(o, &v, 22., y, 12.5, t.tenue, false);
         let Some(_) = self.donar else { return };
         let w = self.ancho(apoyo::ROTULO, 12.5);
@@ -278,12 +286,13 @@ impl Lanzador {
                 o.push(Orden::Velo { x: x0 + 20., y: y + 10., w: 30., h: 30., color: t.campo, alfa: 0.6 });
             }
             let fecha = recientes::fecha_local(r.cuando);
-            let wf = self.ancho(&fecha, 12.5);
+            let cara = self.fuentes.buscar("Carlito", false, false);
+            let wf = self.fuentes.ancho(&cara, &fecha) * 12.5;
             let derecha = x0 + w - 24.;
             let nombre = r.ruta.file_name().map_or_else(|| r.ruta.display().to_string(), |n| n.to_string_lossy().into_owned());
             let hueco = (derecha - wf - 16. - (x0 + 62.)).max(10.);
             self.recortado(o, &nombre, x0 + 62., y + 18., hueco, 15., if esta { t.texto } else { t.tenue }, false);
-            let donde = if esta { recientes::carpeta(&r.ruta) } else { format!("No está · {}", recientes::carpeta(&r.ruta)) };
+            let donde = if esta { recientes::carpeta(&r.ruta) } else { trf!("No está · {}", recientes::carpeta(&r.ruta)) };
             self.recortado(o, &donde, x0 + 62., y + 36., hueco, 12.5, t.tenue, false);
             if encima || self.elegida == Some(i) {
                 // Para quitarlo de la lista.
@@ -295,7 +304,7 @@ impl Lanzador {
                 self.zonas.push((c, Boton::Fila(i)));
                 self.zonas.push((q, Boton::Quitar(i)));
             } else {
-                self.rotulo(o, &fecha, derecha - wf, y + 26., 12.5, t.tenue, false);
+                self.rotulo_crudo(o, &fecha, derecha - wf, y + 26., 12.5, t.tenue, false);
                 self.zonas.push((c, Boton::Fila(i)));
             }
         }

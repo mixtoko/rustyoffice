@@ -109,7 +109,7 @@ pub fn documento_en_blanco(a: &Ajustes) -> Paquete {
 }
 /// Blank RustyCalc workbook with the preferred font.
 pub fn libro_en_blanco(a: &Ajustes) -> Paquete {
-    let mut q = hoja::nuevo::plantilla("Hoja1");
+    let mut q = hoja::nuevo::plantilla(crate::idioma::tr("Hoja1"));
     let (f, t) = (a.fuente(), a.tam());
     if f != crate::ajustes::FUENTE_DEFECTO || t != crate::ajustes::TAM_DEFECTO {
         if let Ok(s) = q.parte("xl/styles.xml").map(|s| String::from_utf8_lossy(&s).into_owned()) {

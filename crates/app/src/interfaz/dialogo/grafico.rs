@@ -72,7 +72,7 @@ impl App {
             .flat_map(|x| &x.series)
             .enumerate()
             .take(MAX_SERIES)
-            .map(|(i, s)| (if s.nombre.is_empty() { format!("Serie {}", i + 1) } else { s.nombre.clone() }, s.color.unwrap_or(g.colores.get(i % g.colores.len().max(1)).copied().unwrap_or(0x4472C4))))
+            .map(|(i, s)| (if s.nombre.is_empty() { trf!("Serie {}", i + 1) } else { s.nombre.clone() }, s.color.unwrap_or(g.colores.get(i % g.colores.len().max(1)).copied().unwrap_or(0x4472C4))))
             .collect();
         let campos = vec![
             // De la misma hoja, sin su nombre.

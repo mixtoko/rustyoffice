@@ -775,8 +775,15 @@ impl Lamina<'_, '_> {
     }
 }
 
+/// Translates the interface strings this crate draws (the prompts below); the app sets it.
+pub static TRADUCIR: std::sync::OnceLock<fn(&'static str) -> &'static str> = std::sync::OnceLock::new();
+
 /// Lo que se enseña en un marcador vacío mientras se edita.
 fn texto_de_ejemplo(tipo: &str) -> Option<&'static str> {
+    let s = texto_de_ejemplo_es(tipo)?;
+    Some(TRADUCIR.get().map_or(s, |t| t(s)))
+}
+fn texto_de_ejemplo_es(tipo: &str) -> Option<&'static str> {
     Some(match tipo {
         "title" | "ctrTitle" => "Haga clic para añadir un título",
         "subTitle" => "Haga clic para añadir un subtítulo",

@@ -38,11 +38,11 @@ fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
 
 impl App {
     pub fn nuevo_libro(&mut self) {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Libro {n}"))).unwrap_or(1);
+        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Libro {}", n))).unwrap_or(1);
         let mut q = crate::plantillas::libro_en_blanco(&crate::ajustes::actuales());
         let l = Libro::de_paquete(&mut q, &mut |_| {});
         let (Ok(l), Ok(e)) = (l, Editor::de_paquete(q)) else { return };
-        self.anadir_nueva(format!("Libro {n}"), Vista::Hoja(Box::new(VistaHoja::nueva(l))));
+        self.anadir_nueva(trf!("Libro {}", n), Vista::Hoja(Box::new(VistaHoja::nueva(l))));
         if let Some(p) = self.pestanas.last_mut() {
             p.editor = Some(e);
         }
@@ -142,7 +142,7 @@ impl App {
             n.push(".pdf");
             let ruta = PathBuf::from(n);
             if ruta.exists() {
-                self.anotar(format!("No se ha exportado: ya existe {}", ruta.file_name().unwrap_or_default().to_string_lossy()));
+                self.anotar(trf!("No se ha exportado: ya existe {}", ruta.file_name().unwrap_or_default().to_string_lossy()));
                 return None;
             }
             return self.exportar_pdf(ruta);
@@ -175,7 +175,7 @@ impl App {
             n.push(format!(".{e}"));
             ruta = n.into();
             if ruta.exists() {
-                self.anotar(format!("No se ha guardado: ya existe {}", ruta.file_name().unwrap_or_default().to_string_lossy()));
+                self.anotar(trf!("No se ha guardado: ya existe {}", ruta.file_name().unwrap_or_default().to_string_lossy()));
                 self.tras = Tras::Nada;
                 return None;
             }
@@ -236,7 +236,7 @@ impl App {
                 crate::recientes::apuntar(&ruta);
                 p.sello = sello(&ruta);
                 p.nota = Some(match crate::formatos::avisar_una_vez(&ruta, &perdidas) {
-                    Some(a) => format!("Guardado, aunque puede faltar algo: {a}"),
+                    Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
                     None => "Guardado".into(),
                 });
                 p.ruta = ruta;
@@ -250,11 +250,11 @@ impl App {
             }
             Ok(false) => {
                 let que = if matches!(p.vista, Vista::Word(_)) { "del documento" } else { "de esta hoja" };
-                p.nota = Some(format!("Copia {que} guardada en {nombre}"));
+                p.nota = Some(trf!("Copia {} guardada en {}", crate::idioma::tr(que), nombre));
                 None
             }
             Err(e) => {
-                p.nota = Some(format!("No se ha guardado: {e}"));
+                p.nota = Some(trf!("No se ha guardado: {}", e));
                 None
             }
         }
@@ -289,7 +289,7 @@ impl App {
     fn preguntar_guardar(&mut self, no: Accion, si: Accion) {
         let Some(p) = self.pestanas.get(self.actual) else { return };
         let t = p.titulo.clone();
-        self.pregunta = Some(Pregunta { de: Some(p.id), texto: format!("¿Guardar los cambios de «{t}»?"), detalle: "Si no los guardas, se pierden.".into(), botones: vec![("Guardar", si), ("No guardar", no), ("Cancelar", Accion::Cancelado)] });
+        self.pregunta = Some(Pregunta { de: Some(p.id), texto: trf!("¿Guardar los cambios de «{}»?", t), detalle: "Si no los guardas, se pierden.".into(), botones: vec![("Guardar", si), ("No guardar", no), ("Cancelar", Accion::Cancelado)] });
     }
     /// Sale si no queda nada sin guardar; si queda, lo enseña y pregunta.
     pub fn salir(&mut self) -> Option<Orden2> {
@@ -347,7 +347,7 @@ impl App {
                 match b.map_err(|e| e.to_string()).and_then(|b| Editor::nuevo(b, csv).map_err(|e| e.to_string())) {
                     Ok(e) => p.editor = Some(e),
                     Err(e) => {
-                        p.nota = Some(format!("No se puede editar: {e}"));
+                        p.nota = Some(trf!("No se puede editar: {}", e));
                         return false;
                     }
                 }

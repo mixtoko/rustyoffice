@@ -1267,8 +1267,8 @@ impl VistaHoja {
         let g = |v| ooxml::formato::general(v, 11);
         match (n, k) {
             (0, _) => None,
-            (n, 0) => Some(format!("Recuento: {n}")),
-            _ => Some(format!("Promedio: {}    Recuento: {n}    Suma: {}", g(s / k as f64), g(s))),
+            (n, 0) => Some(trf!("Recuento: {}", n)),
+            _ => Some(trf!("Promedio: {}    Recuento: {}    Suma: {}", g(s / k as f64), n, g(s))),
         }
     }
 
