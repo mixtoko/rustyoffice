@@ -133,10 +133,15 @@ type ClaveCara = (String, bool, bool);
 /// Characters of numbers, dates and times. Shaped once each per face: a sheet has thousands
 /// of different numbers, and shaping every one was a good part of exporting it.
 const RAPIDOS: &[u8; 20] = b"0123456789.,-+%:/() ";
-/// Those glyphs alone, and the advance of each one before each other (kerning).
+const NR: usize = RAPIDOS.len();
+/// Those glyphs alone, and the advance of each one before each other (kerning), shaped the
+/// first time they are needed: a face only pays for the pairs its numbers use.
 struct Rapida {
-    solos: [Glifo; RAPIDOS.len()],
-    antes: [[f32; RAPIDOS.len()]; RAPIDOS.len()],
+    /// `None` until needed; `Some(None)` if that character needs swash (missing, several glyphs).
+    solos: [Option<Option<Glifo>>; NR],
+    /// NaN until needed; infinite if that pair is shaped in some other way (a ligature, an
+    /// alternate) and needs swash.
+    antes: [[f32; NR]; NR],
 }
 
 /// Built by `herramientas/simbolos.py`.
@@ -163,7 +168,7 @@ pub struct Fuentes {
     cx: ShapeContext,
     formas: HashMap<u64, HashMap<Box<str>, Arc<Forma>>>,
     /// Per face: the glyph of each character of `RAPIDOS`, if they never affect each other.
-    rapidas: HashMap<u64, Option<Box<Rapida>>>,
+    rapidas: HashMap<u64, Box<Rapida>>,
     num_formas: usize,
     /// Fuentes pedidas que no están, con la que se usa en su lugar.
     pub sustituidas: BTreeSet<(String, String)>,
@@ -375,51 +380,52 @@ impl Fuentes {
         sh.shape_with(|g| v.extend_from_slice(g.glyphs));
         v
     }
-    /// The glyphs of `RAPIDOS` in `cara`, if next to any other each one only changes its
-    /// advance (kerning; no ligatures or alternates); checked once per face.
-    fn rapida(&mut self, cara: &Cara) -> Option<&Rapida> {
-        if !self.rapidas.contains_key(&cara.clave) {
-            let mut solos = [Glifo { id: 0, x: 0., y: 0., avance: 0., byte: 0, cara: 0 }; RAPIDOS.len()];
-            let mut vale = true;
-            for (i, c) in RAPIDOS.iter().enumerate() {
-                let c = *c as char;
-                match self.tramo(cara, c.encode_utf8(&mut [0; 4]))[..] {
-                    [q] if c == ' ' || cara.tiene(c) => solos[i] = Glifo { id: q.id, x: q.x, y: q.y, avance: q.advance, byte: 0, cara: 0 },
-                    _ => vale = false,
-                }
-            }
-            let mut antes = [[0f32; RAPIDOS.len()]; RAPIDOS.len()];
-            'pares: for a in 0..RAPIDOS.len() {
-                for b in 0..RAPIDOS.len() {
-                    if !vale {
-                        break 'pares;
-                    }
-                    let par = [RAPIDOS[a], RAPIDOS[b]];
-                    let v = self.tramo(cara, std::str::from_utf8(&par).unwrap_or_default());
-                    let igual = |q: &swash::shape::cluster::Glyph, g: &Glifo, avance: bool| {
-                        q.id == g.id && q.x.to_bits() == g.x.to_bits() && q.y.to_bits() == g.y.to_bits() && (!avance || q.advance.to_bits() == g.avance.to_bits())
-                    };
-                    vale = v.len() == 2 && igual(&v[0], &solos[a], false) && igual(&v[1], &solos[b], true);
-                    antes[a][b] = v.first().map_or(0., |q| q.advance);
-                }
-            }
-            self.rapidas.insert(cara.clave, vale.then(|| Box::new(Rapida { solos, antes })));
+    /// The glyph of `RAPIDOS[a]` alone in `cara`, if swash gives one glyph for it.
+    fn solo(&mut self, cara: &Cara, r: &mut Rapida, a: usize) -> Option<Glifo> {
+        if r.solos[a].is_none() {
+            let c = RAPIDOS[a] as char;
+            r.solos[a] = Some(match self.tramo(cara, c.encode_utf8(&mut [0; 4]))[..] {
+                [q] if c == ' ' || cara.tiene(c) => Some(Glifo { id: q.id, x: q.x, y: q.y, avance: q.advance, byte: 0, cara: 0 }),
+                _ => None,
+            });
         }
-        self.rapidas.get(&cara.clave)?.as_deref()
+        r.solos[a].flatten()
+    }
+    /// The advance of `RAPIDOS[a]` before `RAPIDOS[b]`, if the pair is shaped as the two
+    /// glyphs alone and only that advance changes (kerning).
+    fn antes(&mut self, cara: &Cara, r: &mut Rapida, a: usize, b: usize) -> Option<f32> {
+        if r.antes[a][b].is_nan() {
+            let (ga, gb) = (self.solo(cara, r, a), self.solo(cara, r, b));
+            let par = [RAPIDOS[a], RAPIDOS[b]];
+            let v = self.tramo(cara, std::str::from_utf8(&par).unwrap_or_default());
+            let igual = |q: &swash::shape::cluster::Glyph, g: Option<Glifo>, avance: bool| {
+                g.is_some_and(|g| q.id == g.id && q.x.to_bits() == g.x.to_bits() && q.y.to_bits() == g.y.to_bits() && (!avance || q.advance.to_bits() == g.avance.to_bits()))
+            };
+            let vale = v.len() == 2 && igual(&v[0], ga, false) && igual(&v[1], gb, true);
+            r.antes[a][b] = if vale { v[0].advance } else { f32::INFINITY };
+        }
+        r.antes[a][b].is_finite().then_some(r.antes[a][b])
+    }
+    /// `texto` (only `RAPIDOS`) from the glyphs alone and the kerning of each pair, without
+    /// shaping it. Pairs are checked; no default feature of these faces looks further.
+    fn rapida(&mut self, cara: &Cara, texto: &str) -> Option<(Vec<Glifo>, f32)> {
+        let mut r = self.rapidas.remove(&cara.clave).unwrap_or_else(|| Box::new(Rapida { solos: [None; NR], antes: [[f32::NAN; NR]; NR] }));
+        let k: Vec<usize> = texto.bytes().map(|b| RAPIDOS.iter().position(|r| *r == b).unwrap_or(0)).collect();
+        let mut glifos = Vec::with_capacity(k.len());
+        let mut x = 0.;
+        for (i, a) in k.iter().enumerate() {
+            let Some(g) = self.solo(cara, &mut r, *a) else { break };
+            let Some(avance) = k.get(i + 1).map_or(Some(g.avance), |b| self.antes(cara, &mut r, *a, *b)) else { break };
+            glifos.push(Glifo { x: g.x + x, byte: i as u32, avance, ..g });
+            x += avance;
+        }
+        self.rapidas.insert(cara.clave, r);
+        (glifos.len() == k.len()).then_some((glifos, x))
     }
 
     fn formar_nuevo(&mut self, cara: &Arc<Cara>, texto: &str) -> Forma {
         if !texto.is_empty() && texto.len() <= 64 && texto.bytes().all(|b| RAPIDOS.contains(&b)) {
-            if let Some(t) = self.rapida(cara) {
-                let mut glifos = Vec::with_capacity(texto.len());
-                let mut x = 0.;
-                let k: Vec<usize> = texto.bytes().map(|b| RAPIDOS.iter().position(|r| *r == b).unwrap_or(0)).collect();
-                for (i, a) in k.iter().enumerate() {
-                    let g = t.solos[*a];
-                    let avance = k.get(i + 1).map_or(g.avance, |b| t.antes[*a][*b]);
-                    glifos.push(Glifo { x: g.x + x, byte: i as u32, avance, ..g });
-                    x += avance;
-                }
+            if let Some((glifos, x)) = self.rapida(cara, texto) {
                 return Forma { texto: texto.into(), caras: vec![cara.clone()], glifos, ancho: x };
             }
         }
@@ -540,14 +546,14 @@ mod pruebas {
         for (n, b, i) in [("Carlito", false, false), ("Carlito", true, false), ("Caladea", false, true)] {
             let c = f.buscar(n, b, i);
             for t in ["12.345,67", "-0,5 %", "01/02/2024 10:30", "(3)", " 7 ", "9", "1.-2", "++3", "-.5", "0123456789.,-+%:/() "] {
-                let rapida = f.formar_nuevo(&c, t);
-                f.rapidas.insert(c.clave, None);
+                let (glifos, ancho) = f.rapida(&c, t).unwrap_or_else(|| panic!("{n} {t}"));
+                // A table where every character needs swash: the ordinary path.
+                let tabla = f.rapidas.insert(c.clave, Box::new(Rapida { solos: [Some(None); NR], antes: [[f32::NAN; NR]; NR] }));
                 let lenta = f.formar_nuevo(&c, t);
-                f.rapidas.remove(&c.clave);
-                assert_eq!(format!("{:?}", rapida.glifos), format!("{:?}", lenta.glifos), "{n} {t}");
-                assert_eq!(rapida.ancho.to_bits(), lenta.ancho.to_bits(), "{n} {t}");
+                f.rapidas.insert(c.clave, tabla.unwrap());
+                assert_eq!(format!("{glifos:?}"), format!("{:?}", lenta.glifos), "{n} {t}");
+                assert_eq!(ancho.to_bits(), lenta.ancho.to_bits(), "{n} {t}");
             }
-            assert!(f.rapida(&c).is_some(), "{n}");
         }
     }
     #[test]
