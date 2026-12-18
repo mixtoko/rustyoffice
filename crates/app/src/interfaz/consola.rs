@@ -145,10 +145,10 @@ impl App {
         o.push(Orden::Rect { x: 0., y: 0., w: aw, h: ALTO_ARRIBA, color: PANEL });
         let donde = match (k, pantalla) {
             (None, _) => "Fin de la presentación".to_string(),
-            (Some(_), Some(0)) => format!("Diapositiva {} de {n} · pantalla negra", i + 1),
-            (Some(_), Some(_)) => format!("Diapositiva {} de {n} · pantalla blanca", i + 1),
-            (Some(_), None) if pasos > 0 => format!("Diapositiva {} de {n} · clic {clic} de {pasos}", i + 1),
-            (Some(_), None) => format!("Diapositiva {} de {n}", i + 1),
+            (Some(_), Some(0)) => trf!("Diapositiva {} de {} · pantalla negra", i + 1, n),
+            (Some(_), Some(_)) => trf!("Diapositiva {} de {} · pantalla blanca", i + 1, n),
+            (Some(_), None) if pasos > 0 => trf!("Diapositiva {} de {} · clic {} de {}", i + 1, n, clic, pasos),
+            (Some(_), None) => trf!("Diapositiva {} de {}", i + 1, n),
         };
         self.recortado(&mut o, &donde, 16., ALTO_ARRIBA / 2., (aw * 0.33).max(40.), 18., TEXTO);
         let crono = reloj(pasado);
