@@ -829,6 +829,15 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<text:alphabetical-index-mark text:string-value=\"{}\" text:key1=\"{}\"/>", xml_escape(sub), xml_escape(main));
                     }
                 }
+                // The formula goes on the cell (`table:formula`); here, its result.
+                Ins::Field { field: Field::Formula(_), text: t, pc } => match self.text_style_name(None, pc) {
+                    Some(n) => {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(&n));
+                        text(o, t, &mut spacing);
+                        o.push_str("</text:span>");
+                    }
+                    None => text(o, t, &mut spacing),
+                },
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -846,7 +855,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -1193,6 +1202,7 @@ impl OdtWriter<'_> {
         // Position of each cell in the grid, for cells merged downwards.
         let pos: Vec<Vec<usize>> = t.rows.iter().map(|f| f.cells.iter().scan(0usize, |c, x| { let p = *c; *c += x.span.max(1) as usize; Some(p) }).collect()).collect();
         let header = t.rows.iter().take_while(|f| f.header).count();
+        let t_rows = t.rows.len();
         if header > 0 && header < t.rows.len() {
             o.push_str("<table:table-header-rows>");
         }
@@ -1260,7 +1270,11 @@ impl OdtWriter<'_> {
                     let _ = write!(cp, " style:vertical-align=\"{v}\"");
                 }
                 let st = self.pool().set("table-cell", "TCel", None, "", &format!("<style:table-cell-properties{cp}/>"));
-                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\" office:value-type=\"string\"{a}>");
+                let value = match cell_formula(&c.blocks).and_then(|(f, t)| Some((ooxml::word_fields::word_to_lo(&f, i, pos[i][j], t_rows, ncols)?, t))) {
+                    Some((f, t)) => format!(" office:value-type=\"float\" office:value=\"{}\" table:formula=\"ooow:{}\"", ooxml::word_fields::parse_number(&t).unwrap_or(0.), xml_escape(&f)),
+                    None => " office:value-type=\"string\"".into(),
+                };
+                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\"{value}{a}>");
                 let mut b = String::new();
                 self.blocks(&c.blocks, &mut b);
                 if b.is_empty() {
@@ -1282,6 +1296,15 @@ impl OdtWriter<'_> {
         }
         o.push_str("</table:table>");
     }
+}
+
+/// The formula of a cell and the text of its result, if the cell is one.
+fn cell_formula(b: &[Block]) -> Option<(String, String)> {
+    let Some(Block::P(p)) = b.first() else { return None };
+    p.ins.iter().find_map(|i| match i {
+        Ins::Field { field: Field::Formula(f), text, .. } => Some((f.clone(), text.clone())),
+        _ => None,
+    })
 }
 
 /// Comments: paragraphs only.

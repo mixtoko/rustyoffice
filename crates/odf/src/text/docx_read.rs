@@ -1152,6 +1152,9 @@ fn texts(v: &[Ins]) -> String {
 }
 
 fn field_kind(instr: &str) -> Option<Field> {
+    if let Some(f) = instr.trim_start().strip_prefix('=') {
+        return Some(Field::Formula(f.trim().chars().take(500).collect()));
+    }
     let p = instr.split_whitespace().next()?.to_ascii_uppercase();
     Some(match p.as_str() {
         "PAGE" => Field::Page,

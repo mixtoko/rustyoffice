@@ -8,49 +8,7 @@
 const MAX_DEPTH: usize = 32;
 const MAX_TOKENS: usize = 2000;
 
-/// A number written in a cell: `1.234,56`, `1,234.56`, `-12`, `(3)`, `15 %`, `12 €`, `$7`.
-pub fn parse_number(s: &str) -> Option<f64> {
-    let t = s.trim();
-    if t.is_empty() || t.len() > 64 {
-        return None;
-    }
-    let (neg, t) = match t.strip_prefix('(').and_then(|x| x.strip_suffix(')')) {
-        Some(x) => (true, x.trim()),
-        None => (false, t),
-    };
-    let t = t.trim_start_matches(['$', '€', '£']).trim_end_matches(['€', '$', '£']).trim();
-    let (pct, t) = match t.strip_suffix('%') {
-        Some(x) => (true, x.trim()),
-        None => (false, t),
-    };
-    let (neg2, t) = match t.strip_prefix('-').or_else(|| t.strip_prefix('−')) {
-        Some(x) => (true, x.trim_start()),
-        None => (false, t.strip_prefix('+').unwrap_or(t)),
-    };
-    let t: String = t.chars().filter(|c| !matches!(c, ' ' | '\u{a0}' | '\u{202f}' | '\'')).collect();
-    if t.is_empty() || !t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',') || !t.starts_with(|c: char| c.is_ascii_digit() || c == '.' || c == ',') {
-        return None;
-    }
-    let (dots, commas) = (t.matches('.').count(), t.matches(',').count());
-    // The last separator is the decimal one when both appear; a separator repeated groups thousands.
-    let normal = match (dots, commas) {
-        (0, 0) => t.clone(),
-        (_, 0) if dots > 1 => t.replace('.', ""),
-        (0, _) if commas > 1 => t.replace(',', ""),
-        (_, 0) => t.clone(),
-        (0, _) => t.replace(',', "."),
-        _ => {
-            if t.rfind('.') > t.rfind(',') {
-                t.replace(',', "")
-            } else {
-                t.replace('.', "").replace(',', ".")
-            }
-        }
-    };
-    let v: f64 = normal.parse().ok().filter(|v: &f64| v.is_finite())?;
-    let v = if pct { v / 100. } else { v };
-    Some(if neg != neg2 { -v } else { v })
-}
+pub use ooxml::word_fields::parse_number;
 
 /// Cell values of a table: row and column (from 0) to the number in the cell, if it has one.
 pub trait Grid {
@@ -117,29 +75,7 @@ fn tokens(s: &str) -> Result<Vec<Tok>, String> {
     Ok(v)
 }
 
-/// A cell name (`B3`) as row and column from 0.
-pub fn cell_ref(s: &str) -> Option<(usize, usize)> {
-    let k = s.find(|c: char| c.is_ascii_digit())?;
-    let (l, n) = s.split_at(k);
-    if l.is_empty() || l.len() > 3 || !l.chars().all(|c| c.is_ascii_alphabetic()) {
-        return None;
-    }
-    let col = l.chars().fold(0usize, |a, c| a * 26 + (c.to_ascii_uppercase() as usize - 'A' as usize + 1)) - 1;
-    let row = n.parse::<usize>().ok().filter(|r| *r >= 1)? - 1;
-    Some((row, col))
-}
-/// Column letters of a column from 0: `A`, `Z`, `AA`.
-pub fn column_name(mut c: usize) -> String {
-    let mut s = vec![];
-    loop {
-        s.push((b'A' + (c % 26) as u8) as char);
-        if c < 26 {
-            break;
-        }
-        c = c / 26 - 1;
-    }
-    s.iter().rev().collect()
-}
+pub use ooxml::word_fields::{cell_ref, column_name};
 
 struct Eval<'a> {
     t: Vec<Tok>,
