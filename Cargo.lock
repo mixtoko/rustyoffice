@@ -95,6 +95,7 @@ dependencies = [
  "busqueda",
  "dibujo",
  "documento",
+ "encryption",
  "hoja",
  "image",
  "libc",

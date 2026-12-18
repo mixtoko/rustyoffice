@@ -23,7 +23,7 @@ pub fn antigua(p: &Path) -> bool {
     ANTIGUAS.contains(&extension(p).as_str())
 }
 
-const CIFRADO: &str = "El archivo tiene contraseña: todavía no se pueden abrir archivos cifrados.";
+const CIFRADO: &str = "El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.";
 
 fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
@@ -93,7 +93,7 @@ pub fn leer(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
     if b.starts_with(&binario::FIRMA) {
         let c = match binario::tipo(&b) {
-            Some(binario::Tipo::Cifrado) => return Err(CIFRADO.into()),
+            Some(binario::Tipo::Cifrado) => return crate::encrypted::open_office(p, &b).unwrap_or_else(|| Err(CIFRADO.into())),
             Some(binario::Tipo::Texto) => binario::doc::a_docx(&b),
             Some(binario::Tipo::Hoja) => binario::xls::a_xlsx(&b),
             Some(binario::Tipo::Presentacion) => binario::ppt::a_pptx(&b),
@@ -106,6 +106,7 @@ pub fn leer(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     match odf(p) {
         None => Ok((b, vec![])),
         Some(t) => {
+            let b = crate::encrypted::open_odf(p, b)?;
             let c = match t {
                 odf::Tipo::Texto => odf::texto::a_docx(&b),
                 odf::Tipo::Hoja => odf::hojas::a_xlsx(&b),

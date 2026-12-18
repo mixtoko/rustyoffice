@@ -28,6 +28,7 @@ mod autocorreccion;
 mod maqueta;
 mod ortografia;
 mod papel;
+mod password;
 mod proyector;
 pub(crate) mod suite;
 mod word;
@@ -324,6 +325,8 @@ enum Accion {
     Orto(ortografia::Oo),
     /// Preferences, recovery and templates.
     Comun(comun::Op),
+    /// Passwords of protected files.
+    Password(password::Op),
     Maq(maqueta::Am),
     Ayuda(ayuda::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -436,6 +439,7 @@ pub struct App {
     comun: comun::Comun,
     maq: maqueta::Maqueta,
     herr: herramientas::Herramientas,
+    password: password::State,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -617,6 +621,7 @@ impl App {
             comun: Default::default(),
             maq: Default::default(),
             herr: Default::default(),
+            password: Default::default(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -743,6 +748,7 @@ impl App {
             return;
         }
         let p = self.pestanas.remove(i);
+        crate::encrypted::forget(&p.ruta);
         self.olvidar_copia(p.id);
         p.cerrada.store(true, Relaxed);
         if let Some(c) = &p.conversion {
@@ -812,6 +818,10 @@ impl App {
                     p.nota = Some("El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)".into());
                     return None;
                 }
+                if self.password_failed(i, &e) {
+                    return None;
+                }
+                let p = &mut self.pestanas[i];
                 if e.is_empty() {
                     crate::recientes::apuntar(&p.ruta);
                 }
@@ -840,6 +850,7 @@ impl App {
                 return match r {
                     Some(r) => self.guardar_en(id, r),
                     None => {
+                        self.password_cancelled(id);
                         self.tras = Tras::Nada;
                         self.pide_pdf = false;
                         None
@@ -1174,6 +1185,7 @@ impl App {
             Some(Vista::Ajena(e)) => ("Sin vista propia".into(), e.clone(), true),
             _ => return,
         };
+        let titulo = if self.password_button().is_some() { "Protegido con contraseña".into() } else { titulo };
         self.rotulo(o, &titulo, cx, cy - 20., 22., t.texto, true);
         for (i, l) in detalle.lines().take(5).enumerate() {
             self.rotulo(o, l, cx, cy + 10. + i as f32 * 20., 15., t.tenue, true);
@@ -1181,6 +1193,7 @@ impl App {
         if ver {
             v = vec![("Ver con LibreOffice", Accion::Libreoffice)];
         }
+        v.extend(self.password_button());
         let anchos: Vec<f32> = v.iter().map(|b| self.ancho(b.0, TAM, false) + 20.).collect();
         let mut x = cx - (anchos.iter().sum::<f32>() + 8. * (v.len().max(1) - 1) as f32) / 2.;
         for ((s, a), w) in v.iter().zip(anchos) {
@@ -1670,6 +1683,7 @@ impl App {
             Accion::Barra(_) | Accion::Campo(_) => {}
             Accion::Orto(o) => return self.orden_orto(o),
             Accion::Comun(o) => return self.hacer_comun(o),
+            Accion::Password(o) => return self.password_action(o),
             Accion::Maq(m) => return self.orden_maq(m),
             Accion::Ayuda(a) => return self.orden_ayuda(a),
             Accion::Completar(i) => {

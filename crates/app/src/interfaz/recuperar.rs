@@ -93,7 +93,8 @@ impl App {
     fn pendiente(&self, p: &Pestana) -> bool {
         let r = &self.comun.recup;
         let Some(a) = &r.almacen else { return false };
-        if p.leyendo {
+        // A protected document is never copied in the clear.
+        if p.leyendo || crate::encrypted::is_protected(&p.ruta) {
             return false;
         }
         if p.cambiado() {

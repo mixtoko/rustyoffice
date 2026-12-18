@@ -16,6 +16,8 @@ odf.workspace=true
 binario.workspace=true
 ortografia.workspace=true
 busqueda.workspace=true
+# Password-protected files (RustCrypto, pure Rust).
+encryption.workspace=true
 winit={version="0.30",default-features=false,features=["rwh_06"]}
 softbuffer="0.4"
 rfd={version="0.18",default-features=false}

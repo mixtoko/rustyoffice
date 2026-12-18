@@ -330,6 +330,7 @@ impl App {
                     v.extend([op("Configurar página…", "", Accion::MenuPagina), op("Encabezado…", "", Accion::AbrirZona(false)), op("Pie y número de página…", "", Accion::AbrirZona(true)), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 }
                 v.extend(self.archivo_herr());
+                v.extend(self.password_menu());
                 if !self.pestanas.is_empty() {
                     v.extend([raya(), op("Ver con LibreOffice", "", Accion::Libreoffice), op("Cerrar", "Ctrl+W", Accion::CerrarActual)]);
                 }
