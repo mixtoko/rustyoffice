@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Builds crates/dibujo/fuentes/Simbolos.ttf, the small symbol font bundled with RustyOffice.
+"""Builds crates/render/fonts/Symbols.ttf, the small symbol font bundled with RustyOffice.
 
 The bundled UI font (Carlito) lacks the arrows, triangles, check marks and boxes the interface
 uses. Without this font each of them sends the app to fontconfig, which costs 10 to 20 ms
 before the first frame. Every outline here is drawn from simple geometry in this script, so
 the font is part of RustyOffice and shares its license (MPL-2.0).
 
-Needs fontTools. Run: python3 herramientas/simbolos.py
+Needs fontTools. Run: python3 tools/symbols.py
 """
 import math, os
 from fontTools.fontBuilder import FontBuilder
@@ -15,7 +15,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 EM = 2048
 # Centre of Carlito's minus sign: symbols that sit on the math axis are centred on it.
 EJE = 620
-SALIDA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crates", "dibujo", "fuentes", "Simbolos.ttf")
+SALIDA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crates", "dibujo", "fuentes", "Symbols.ttf")
 
 
 def area(p):

@@ -548,7 +548,7 @@ mod tests {
         e.outline_level(&mut l, 0, true, 2).unwrap();
         assert_eq!((l.sheets[0].height.size(1), l.sheets[0].height.size(3) > 0.), (0., true));
         let b = e.bytes(&l).unwrap();
-        // To open it with other programs: ESQUEMA=/path/file.xlsx cargo test subtotales_con_esquema
+        // To open it with other programs: ESQUEMA=/path/file.xlsx cargo test subtotals_with_outline
         if let Ok(p) = std::env::var("ESQUEMA") {
             std::fs::write(p, &b).unwrap();
         }
@@ -562,7 +562,7 @@ mod tests {
         assert!(l.sheets[0].outline.rows.empty());
     }
 
-    /// cargo test --release -p hoja tiempo_subtotales -- --ignored --nocapture
+    /// cargo test --release -p spreadsheet time_subtotals -- --ignored --nocapture
     #[test]
     #[ignore]
     fn time_subtotals() {

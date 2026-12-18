@@ -15,7 +15,7 @@ const IDLE: Duration = Duration::from_secs(2);
 
 #[derive(Default)]
 pub(crate) struct Recovery {
-    /// Without a store nothing is copied (tests, `--captura`, `--pdf`).
+    /// Without a store nothing is copied (tests, `--screenshot`, `--pdf`).
     pub storage: Option<Store>,
     /// Copied version of each tab.
     copied: HashMap<u64, u64>,

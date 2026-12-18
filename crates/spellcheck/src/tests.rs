@@ -48,7 +48,7 @@ fn system_and_latin1_dictionaries() {
     std::fs::write(d.join("xx_XX.aff"), AFF.chars().map(|c| c as u32 as u8).collect::<Vec<u8>>()).unwrap();
     std::fs::write(d.join("xx_XX.dic"), dict).unwrap();
     std::fs::write(d.join("hyph_xx_XX.dic"), "x").unwrap();
-    std::env::set_var("OFICINA_DICCIONARIOS", &d);
+    std::env::set_var("RUSTYOFFICE_DICTIONARIES", &d);
     assert_eq!(available(), ["xx_XX"]);
     // Another variant of the same language works; another language does not.
     assert!(find("xx-YY").is_some());
@@ -62,7 +62,7 @@ fn system_and_latin1_dictionaries() {
     assert!(x.suggestions("cancion", 5).contains(&"canción".to_string()));
     let mut c = SpellChecker::new(std::sync::Arc::new(x));
     assert!(c.is_correct("casa") && c.is_correct("casa") && !c.is_correct("cosa"));
-    std::env::remove_var("OFICINA_DICCIONARIOS");
+    std::env::remove_var("RUSTYOFFICE_DICTIONARIES");
     let _ = std::fs::remove_dir_all(&d);
 }
 

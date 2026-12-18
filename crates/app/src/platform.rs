@@ -58,7 +58,7 @@ mod tests {
         assert_eq!(program_name("rustywriter".as_ref()), "rustywriter");
         let far = if cfg!(windows) { "C:\\Program Files\\RustyOffice\\rustycalc.exe" } else { "/usr/bin/rustycalc" };
         assert_eq!(program_name(far.as_ref()), "rustycalc");
-        assert!(!is_system_arg("--nuevo".as_ref()));
+        assert!(!is_system_arg("--new".as_ref()));
     }
     #[test]
     fn distinct_sentinels() {

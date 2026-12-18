@@ -23,6 +23,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Command line
 - English options and help: `--help`, `--version`, `--new`, `--templates`, `--component`; release builds report their full version.
+- The development options are English too: `--screenshot`, `--components`, `--desktop-entry`, `--package`, `--size`, `--scale`, `--sheet`, `--scroll`, `--find`, `--dark`, `--script` (with English key names), `--donation-banner`, `--recover`. The Spanish spellings still work. `install.sh --uninstall` replaces `--quitar`.
+- Environment variables `RUSTYOFFICE_DICTIONARIES` and `RUSTYOFFICE_MEASURE`; the old `OFICINA_DICCIONARIOS` and `OFICINA_MEDIR` are still read.
+- The personal dictionary is now `dictionary.txt` and the recent files list `recent`; the old files are renamed on first use.
 
 ### Packages
 - Every package is installed and run before a release is published: the `.deb`, `.rpm`, Arch package, `.tar.gz` and AppImage on Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora, openSUSE Leap and Tumbleweed and Arch Linux (x86_64 and aarch64), the Flatpak, the Windows `.zip` and installer on x64 and Arm64, and the `.dmg` on Apple silicon and Intel Macs.

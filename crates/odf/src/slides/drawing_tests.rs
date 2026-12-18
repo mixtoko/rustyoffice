@@ -239,8 +239,8 @@ fn editing_engine_accepts_drawing_pptx() {
 fn pptx_to_odg_and_back() {
     let c = to_pptx(&odg()).unwrap();
     let d = from_pptx_drawing(&c.bytes).unwrap();
-    // To inspect it by hand: ODF_VOLCAR=folder cargo test.
-    if let Ok(c) = std::env::var("ODF_VOLCAR") {
+    // To inspect it by hand: RUSTYOFFICE_ODF_DUMP=folder cargo test.
+    if let Ok(c) = std::env::var("RUSTYOFFICE_ODF_DUMP") {
         let _ = std::fs::write(std::path::PathBuf::from(c).join("dibujo.odg"), &d.bytes);
     }
     assert!(d.warnings.is_empty(), "{:?}", d.warnings);

@@ -46,7 +46,7 @@ fn warnings_in_tab(b: &Bench, warnings: Vec<String>) {
 #[test]
 fn xls_is_edited_and_saved_as_xlsx() {
     let d = folder("xls");
-    let (mut b, p) = open(&d, "variado.xls", XLS);
+    let (mut b, p) = open(&d, "mixed.xls", XLS);
     assert_eq!(class(&p), Class::Sheet);
     assert!(matches!(b.app.view(), Some(View::Sheet(_))), "{:?}", b.app.tabs[0].note);
     warnings_in_tab(&b, binary::xls::to_xlsx(XLS).unwrap().warnings);
@@ -58,7 +58,7 @@ fn xls_is_edited_and_saved_as_xlsx() {
     }
     b.key(Key::Enter, false);
     assert!(b.app.tabs[0].is_modified());
-    let new = save_as_modern(&mut b, &p, "variado.xlsx");
+    let new = save_as_modern(&mut b, &p, "mixed.xlsx");
     assert_eq!(std::fs::read(&p).unwrap(), XLS, "the original is untouched");
     let l = ::spreadsheet::Workbook::open(&new, &mut |_| {}).unwrap();
     let h = &l.sheets[0];
@@ -69,7 +69,7 @@ fn xls_is_edited_and_saved_as_xlsx() {
 #[test]
 fn doc_is_edited_and_saved_as_docx() {
     let d = folder("doc");
-    let (mut b, p) = open(&d, "variado.doc", DOC);
+    let (mut b, p) = open(&d, "mixed.doc", DOC);
     assert_eq!(class(&p), Class::Word);
     let Some(View::Word(v)) = b.app.view() else { panic!("{:?}", b.app.tabs[0].note) };
     assert!(v.slides.is_none());
@@ -79,7 +79,7 @@ fn doc_is_edited_and_saved_as_docx() {
     b.app.key(Key::Char('x'), Mods::default(), Some("añadido"));
     b.paint();
     assert!(b.app.tabs[0].is_modified());
-    let new = save_as_modern(&mut b, &p, "variado.docx");
+    let new = save_as_modern(&mut b, &p, "mixed.docx");
     let doc = document::Document::open(&new).unwrap();
     let mut all = String::new();
     for s in &doc.sections {
@@ -93,7 +93,7 @@ fn doc_is_edited_and_saved_as_docx() {
 #[test]
 fn ppt_renders() {
     let d = folder("ppt");
-    let (b, p) = open(&d, "variado.ppt", PPT);
+    let (b, p) = open(&d, "mixed.ppt", PPT);
     assert_eq!(class(&p), Class::Presentations);
     assert!(b.app.is_presentation(), "{:?}", b.app.tabs[0].note);
     warnings_in_tab(&b, binary::ppt::to_pptx(PPT).unwrap().warnings);

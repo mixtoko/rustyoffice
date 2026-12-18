@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Montages and optimisation for the README images (run by herramientas/capturas.sh).
+"""Montages and optimisation for the README images (run by tools/screenshots.sh).
 
-  montaje.py DIR                      hero.png and social-preview.png from the screenshots
+  montage.py DIR                      hero.png and social-preview.png from the screenshots
                                       in DIR, then every PNG in DIR is optimised
-  montaje.py DIR --chart RESULTS.md   also performance.png, from the table printed by
-                                      herramientas/comparar_libreoffice.py
+  montage.py DIR --chart RESULTS.md   also performance.png, from the table printed by
+                                      tools/compare_libreoffice.py
 
 Needs Pillow; the chart needs matplotlib, the logo rsvg-convert.
 """
