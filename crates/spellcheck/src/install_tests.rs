@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::Write;
+use std::sync::atomic::AtomicBool;
 
 /// A temporary folder of its own for each test.
 fn folder(n: &str) -> PathBuf {
@@ -268,4 +269,14 @@ fn windows_device_names_are_never_written() {
     assert!(install_oxt(&d.join("d.oxt"), &root).is_err());
     assert!(remove(&root, "com1").is_err());
     std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn downloads_only_over_https_and_can_be_cancelled() {
+    // Refused before anything runs: no network in tests.
+    for u in ["http://example.com/a.dic", "file:///etc/passwd", "https://a b", "-K/etc/x"] {
+        assert_eq!(curl(u, 10).unwrap_err(), "dirección no válida", "{u}");
+    }
+    let cancel = AtomicBool::new(true);
+    assert_eq!(curl_cancellable("https://example.invalid/x.dic", 10, &cancel).unwrap_err(), CANCELLED);
 }

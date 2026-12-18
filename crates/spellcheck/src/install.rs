@@ -13,13 +13,16 @@ use crate::{normalize, MAX_FILE};
 use sha2::{Digest, Sha256};
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Where the dictionaries come from, for the dialog.
 pub const REPOSITORY: &str = "https://github.com/LibreOffice/dictionaries";
 const RAW: &str = "https://raw.githubusercontent.com/LibreOffice/dictionaries";
-/// Largest `.oxt` accepted, and the most it may unpack to.
-const MAX_ARCHIVE: u64 = 300 << 20;
+/// Largest `.oxt` accepted (the biggest LibreOffice ships is far smaller; a bigger central
+/// directory would be indexed whole before its entries are counted), and the most it may unpack to.
+const MAX_ARCHIVE: u64 = 96 << 20;
 const MAX_UNPACKED: u64 = 400 << 20;
 const MAX_ENTRIES: usize = 5000;
 
@@ -450,13 +453,22 @@ pub fn installed_in(folders: &[PathBuf], user: Option<&Path>, system: &[String])
 /// Downloads with the system's `curl` (Windows 10 and later, macOS and nearly every Linux have
 /// it): HTTPS only, also after redirects, with time and size limits. No TLS stack of our own.
 pub fn curl(url: &str, max: u64) -> Result<Vec<u8>, String> {
-    use std::process::{Command, Stdio};
+    curl_cancellable(url, max, &AtomicBool::new(false))
+}
+/// The same, stopped as soon as `cancel` is set (from any thread).
+pub fn curl_cancellable(url: &str, max: u64, cancel: &AtomicBool) -> Result<Vec<u8>, String> {
     if !url.starts_with("https://") || url.bytes().any(|b| b <= b' ' || b == b'"') {
         return Err("dirección no válida".into());
     }
+    if cancel.load(Ordering::Relaxed) {
+        return Err(CANCELLED.into());
+    }
     let exe = curl_path().ok_or("no se encuentra el programa curl para descargar")?;
     let mut c = Command::new(exe);
-    c.args(["--fail", "--silent", "--show-error", "--location", "--max-redirs", "5", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2", "--connect-timeout", "20", "--max-time", "900"])
+    // `-q` first: no `.curlrc` can add options (verbose output, other protocols, a proxy).
+    c.args(["-q", "--globoff", "--fail", "--silent", "--show-error", "--location", "--max-redirs", "5", "--proto", "=https", "--proto-redir", "=https", "--tlsv1.2"])
+        // A stalled server gives up after a minute below 1 KB/s, instead of holding the job.
+        .args(["--connect-timeout", "20", "--speed-limit", "1024", "--speed-time", "60", "--max-time", "900"])
         .arg("--max-filesize")
         .arg(max.to_string())
         .arg(url)
@@ -470,31 +482,74 @@ pub fn curl(url: &str, max: u64) -> Result<Vec<u8>, String> {
         c.creation_flags(0x0800_0000);
     }
     let mut ch = c.spawn().map_err(|e| format!("no se pudo descargar: {e}"))?;
-    let mut out = Vec::new();
-    let read = ch.stdout.take().map(|o| o.take(max + 1).read_to_end(&mut out));
+    let (stdout, stderr) = (ch.stdout.take(), ch.stderr.take());
+    // Its messages on a thread of their own, so a full pipe can never stop it; only the start
+    // is kept.
+    let err = std::thread::spawn(move || {
+        let mut keep = Vec::new();
+        if let Some(mut e) = stderr {
+            let mut buf = [0u8; 4096];
+            while let Ok(n) = e.read(&mut buf) {
+                if n == 0 {
+                    break;
+                }
+                let room = 4096usize.saturating_sub(keep.len());
+                keep.extend_from_slice(&buf[..n.min(room)]);
+            }
+        }
+        String::from_utf8_lossy(&keep).into_owned()
+    });
+    // Cancelling kills it, which ends the read below.
+    let ch = Arc::new(Mutex::new(ch));
+    let done = Arc::new(AtomicBool::new(false));
+    let (ch2, done2) = (ch.clone(), done.clone());
+    let watcher = std::thread::scope(|s| {
+        let w = s.spawn(move || {
+            while !done2.load(Ordering::Relaxed) {
+                if cancel.load(Ordering::Relaxed) {
+                    if let Ok(mut c) = ch2.lock() {
+                        let _ = c.kill();
+                    }
+                    return true;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            false
+        });
+        let mut out = Vec::new();
+        let read = stdout.map(|o| o.take(max + 1).read_to_end(&mut out));
+        if out.len() as u64 > max {
+            if let Ok(mut c) = ch.lock() {
+                let _ = c.kill();
+            }
+        }
+        done.store(true, Ordering::Relaxed);
+        (w.join().unwrap_or(false), out, read)
+    });
+    let (killed, out, read) = watcher;
+    let st = ch.lock().map_err(|_| "error interno".to_string())?.wait().map_err(|e| e.to_string())?;
+    let err = err.join().unwrap_or_default();
+    if killed || cancel.load(Ordering::Relaxed) {
+        return Err(CANCELLED.into());
+    }
     if out.len() as u64 > max {
-        let _ = ch.kill();
-        let _ = ch.wait();
         return Err("la descarga es más grande de lo esperado".into());
     }
-    let mut err = String::new();
-    if let Some(e) = ch.stderr.take() {
-        let _ = e.take(4096).read_to_string(&mut err);
-    }
-    let st = ch.wait().map_err(|e| e.to_string())?;
     if let Some(Err(e)) = read {
         return Err(e.to_string());
     }
     match st.code() {
         Some(0) => Ok(out),
         Some(6 | 7) => Err("sin conexión: no se puede llegar al servidor de diccionarios".into()),
-        Some(28) => Err("la descarga tardó demasiado".into()),
+        Some(28) => Err("la descarga tardó demasiado o se quedó parada".into()),
         Some(22) => Err(format!("el servidor no tiene ese archivo ({})", err.trim())),
         Some(35 | 51 | 58 | 60) => Err("conexión segura rechazada (certificado)".into()),
         Some(63) => Err("la descarga es más grande de lo esperado".into()),
         _ => Err(format!("no se pudo descargar: {}", err.trim())),
     }
 }
+/// What a cancelled download says.
+pub const CANCELLED: &str = "cancelado";
 fn curl_path() -> Option<PathBuf> {
     let mut v: Vec<PathBuf> = vec![];
     if cfg!(windows) {
