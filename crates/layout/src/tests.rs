@@ -50,6 +50,21 @@ fn long_word_is_split() {
     assert_eq!(p.iter().map(|p| p.text()).collect::<String>().trim(), t);
     assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.x + t.w <= 281.));
 }
+/// Found by the fuzzer: every line split off a long word shaped the rest of its 4000-byte
+/// piece again; in a narrow column a 13 KB DOCX with a megabyte-long word took 8 s.
+#[test]
+fn megabyte_word_in_a_narrow_column() {
+    let t: String = (0..60_000).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+    let mut d = doc(vec![Block::Paragraph(para(&t))]);
+    d.sections[0].margin = [20., 20., 20., 240.];
+    let time = std::time::Instant::now();
+    let p = build(&d);
+    let took = time.elapsed();
+    assert_eq!(p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<String>(), t);
+    assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.x + t.w <= 281.));
+    // 0.05 s now, 2.8 s before.
+    assert!(took.as_secs_f64() < 1., "{took:?}");
+}
 #[test]
 fn justified_reaches_margin() {
     let mut q = para(&"una frase cualquiera ".repeat(20));
