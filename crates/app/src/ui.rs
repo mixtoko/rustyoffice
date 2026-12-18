@@ -2,6 +2,7 @@
 mod file;
 mod help;
 mod bar;
+mod clipboard;
 mod common;
 mod gallery;
 mod preferences;
@@ -82,6 +83,8 @@ pub enum Event {
     Recover,
     /// Whole layout of a document made in another thread.
     WriterLayout(u64),
+    /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
+    PrimaryRequested,
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -532,7 +535,8 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
         }
         Class::Word => {
             let (mut q, conv) = crate::formats::package(path)?;
-            let d = document::Document::from_package(&mut q).map_err(e)?;
+            let mut d = document::Document::from_package(&mut q).map_err(e)?;
+            d.field_data.path = Some(path.to_string_lossy().into());
             let mut f = Fonts::default();
             let p = layout::layout_with(&d, &mut f, &mut |p| sender(Event::Word(id, p)));
             let mut warnings = conv;
@@ -860,7 +864,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Printer(a) => self.print_notice(a),
-            Event::Exist(_) | Event::Activate(_) => {}
+            Event::Exist(_) | Event::Activate(_) | Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Recover => self.recovery_tick(),
             Event::WriterLayout(id) => self.layout_ready(id),

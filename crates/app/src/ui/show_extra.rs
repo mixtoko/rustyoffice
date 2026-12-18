@@ -203,7 +203,7 @@ impl App {
         true
     }
     /// A window order the show decided while painting or from a dialog.
-    pub fn orden_pase(&mut self) -> Option<WindowCommand> {
+    pub fn show_command(&mut self) -> Option<WindowCommand> {
         match self.show.as_mut()?.extra.pending.take()? {
             true => Some(WindowCommand::Fullscreen(true)),
             false => self.end_show(),

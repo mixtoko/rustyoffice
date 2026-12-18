@@ -335,6 +335,9 @@ impl Styles {
                 "pageBreakBefore" => p.page_break_before = x.active(),
                 "widowControl" => p.widow_control = x.active(),
                 "outlineLvl" => p.outline = x.num::<u8>("val").filter(|n| *n < 9),
+                "framePr" => p.drop_cap = crate::typography::drop_cap(x),
+                "suppressAutoHyphens" => p.no_hyphenation = x.active(),
+                "suppressLineNumbers" => p.no_line_numbers = x.active(),
                 "shd" => p.background = shadow(x, &self.theme),
                 "pBdr" => {
                     for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {

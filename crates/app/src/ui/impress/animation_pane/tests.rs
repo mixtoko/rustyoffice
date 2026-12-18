@@ -78,13 +78,13 @@ fn preview_plays_the_slide_and_leaves() {
     b.app.make(Action::Impress(Op::Extra(super::super::OpX::AnimationPane)));
     b.app.dialog_action(Act::Button(PREVIEW));
     assert!(b.app.dialog.is_none());
-    assert_eq!(b.app.orden_pase(), Some(WindowCommand::Fullscreen(true)));
+    assert_eq!(b.app.show_command(), Some(WindowCommand::Fullscreen(true)));
     let mut px = vec![0u32; 320 * 180];
     let mut l = Canvas::new(&mut px, 320, 180);
     // Each step goes on by itself; at the end the show closes.
     for _ in 0..400 {
         b.app.paint_show(&mut l, 320, 180, 1.);
-        if let Some(o) = b.app.orden_pase() {
+        if let Some(o) = b.app.show_command() {
             assert_eq!(o, WindowCommand::Fullscreen(false));
             assert!(b.app.show.is_none());
             return;

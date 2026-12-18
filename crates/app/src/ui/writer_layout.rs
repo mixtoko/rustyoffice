@@ -11,10 +11,14 @@ mod objects;
 mod page;
 pub(super) mod paragraph_extra;
 mod tables;
+mod typography_ui;
+pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod page_tests;
+#[cfg(test)]
+mod tests_typography;
 
 /// Width of the side panels.
 const PANEL_WIDTH: f32 = 260.;
@@ -75,6 +79,14 @@ pub(super) enum Am {
     StartList,
     Legend,
     FiguresIndex,
+    // Typography.
+    DropCap,
+    Hyphenation,
+    ParagraphHyphenation,
+    LineNumbering,
+    ParagraphLineNumbers,
+    Thesaurus,
+    PictureWatermark,
     // Dialog.
     Focus(u8),
     Change(u8, i8),
@@ -176,6 +188,7 @@ impl App {
             Am::TabStops => self.tabs_dialog(),
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
             Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
+            Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
         }
         None
@@ -191,6 +204,7 @@ impl App {
         match k {
             Key::F11 if !m.shift => self.toggle_styles(),
             Key::F5 if m.ctrl => self.toggle_nav(),
+            Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
             _ => {

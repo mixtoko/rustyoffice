@@ -403,6 +403,8 @@ impl OdtWriter<'_> {
         if let Some(n) = page_num {
             let _ = write!(o, " style:page-number=\"{n}\"");
         }
+        let (a, h) = super::typography::odt_paragraph_props(p);
+        o.push_str(&a);
         if let Some(t) = &p.tabs {
             children.push_str("<style:tab-stops>");
             for x in t {
@@ -425,6 +427,7 @@ impl OdtWriter<'_> {
             }
             children.push_str("</style:tab-stops>");
         }
+        children.push_str(&h);
         (o, children)
     }
 
@@ -433,7 +436,7 @@ impl OdtWriter<'_> {
         let mut o = String::new();
         let (pa, ph) = self.para_props(&d.default_pp, None);
         let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
-        let tp = self.text_props(&d.default_rp);
+        let tp = self.text_props(&d.default_rp) + super::typography::odt_default_hyphens(d);
         let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
         if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
             o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
@@ -470,7 +473,10 @@ impl OdtWriter<'_> {
                     let _ = write!(o, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
                 }
             }
-            let t = self.text_props(&s.pc);
+            let mut t = self.text_props(&s.pc);
+            if s.kind == StyleKind::Paragraph {
+                t.push_str(super::typography::odt_hyphens(&s.pp));
+            }
             if !t.is_empty() {
                 let _ = write!(o, "<style:text-properties{t}/>");
             }
@@ -485,6 +491,7 @@ impl OdtWriter<'_> {
                 let _ = write!(o, "<text:list-style style:name=\"{}\">{levels}</text:list-style>", xml_escape(&self.lists[i]));
             }
         }
+        o.push_str(&super::typography::odt_line_numbering_xml(d));
         o.push_str("<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/><text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\"/>");
         o
     }
@@ -577,6 +584,7 @@ impl OdtWriter<'_> {
         pages.push('>');
         if p.columns > 1 {
             let _ = write!(pages, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\">", p.columns, pt(p.column_gap));
+            pages.push_str(&super::typography::odt_columns_xml(p));
             if p.col_separator {
                 pages.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
             }
@@ -728,7 +736,7 @@ impl OdtWriter<'_> {
         if column {
             a.push_str(" fo:break-before=\"column\"");
         }
-        let tp = if empty { self.text_props(&p.pc) } else { String::new() };
+        let tp = if empty { self.text_props(&p.pc) } else { String::new() } + super::typography::odt_hyphens(pp);
         let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() {
             style.clone()
         } else {
@@ -1028,7 +1036,7 @@ impl OdtWriter<'_> {
     }
     fn image(&mut self, im: &Image, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };
-        let (st, attrs) = self.frame(im.anchor.as_ref(), "");
+        let (st, attrs) = self.frame(im.anchor.as_ref(), if im.washout { " draw:color-mode=\"watermark\"" } else { "" });
         let n = self.next_frame;
         self.next_frame += 1;
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Imagen{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
