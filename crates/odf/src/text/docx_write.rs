@@ -885,7 +885,12 @@ impl DocxWriter<'_> {
         };
         let fitting = match a.fitting {
             Wrap::Behind | Wrap::InFront => "<wp:wrapNone/>",
-            Wrap::Square => "<wp:wrapSquare wrapText=\"bothSides\"/>",
+            Wrap::Square => match a.side {
+                WrapSide::Both => "<wp:wrapSquare wrapText=\"bothSides\"/>",
+                WrapSide::Left => "<wp:wrapSquare wrapText=\"left\"/>",
+                WrapSide::Right => "<wp:wrapSquare wrapText=\"right\"/>",
+                WrapSide::Largest => "<wp:wrapSquare wrapText=\"largest\"/>",
+            },
             Wrap::TopAndBottom => "<wp:wrapTopAndBottom/>",
         };
         format!("<w:drawing><wp:anchor distT=\"{m}\" distB=\"{m}\" distL=\"{m}\" distR=\"{m}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", 251658240 + n, behind as u8)

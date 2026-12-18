@@ -199,3 +199,29 @@ fn table_properties_styles_split_and_join() {
     assert_eq!(tables, [3]);
     assert!(e.join_tables(at(cells(&e)[0], 0)).is_err());
 }
+
+#[test]
+fn frame_position_and_wrap_side() {
+    use crate::edit::{FramePosition, NewShape, ShapeKind};
+    use crate::{RelativeTo, WrapSide};
+    let mut e = editor_with(&p("texto"));
+    let a = e.start();
+    let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
+    let c = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
+    let s = e.insert_shape(s, &c).unwrap();
+    let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
+    let f = e.frame_position(id).unwrap();
+    assert_eq!(f.side, WrapSide::Both);
+    let new = FramePosition { h: (RelativeTo::Margin, 72.), v: (RelativeTo::Page, 144.), side: WrapSide::Left };
+    e.set_frame_position(s, id, &new).unwrap();
+    let f = e.frame_position(id).unwrap();
+    assert_eq!(f.h.0, RelativeTo::Margin);
+    assert_eq!(f.v.0, RelativeTo::Page);
+    assert!((f.h.1 - 72.).abs() < 0.01 && (f.v.1 - 144.).abs() < 0.01 && f.side == WrapSide::Left);
+    // The model sees it as the layout will.
+    let crate::Block::Paragraph(q) = &e.doc.sections[0].blocks[0] else { panic!() };
+    let an = q.chunks.iter().find_map(|r| if let crate::RunContent::Object(o) = &r.content { o.anchor.clone() } else { None }).unwrap();
+    assert_eq!((an.h.0, an.v.0, an.side), (RelativeTo::Margin, RelativeTo::Page, WrapSide::Left));
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("wrapText=\"left\"") && x.contains("relativeFrom=\"margin\""), "{x}");
+}

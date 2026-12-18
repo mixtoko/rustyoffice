@@ -28,6 +28,8 @@ mod alpha_index;
 mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
+mod frames;
+pub use frames::FramePosition;
 pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
