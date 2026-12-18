@@ -1,5 +1,6 @@
-//! Como el `pintar` de `maquetacion`, pero traduciendo antes el .doc: así sirve
-//! `herramientas/comparar_word.py target/release/examples/pintar archivo.doc`.
+//! Como el `pintar` de `maquetacion`, pero traduciendo antes el .doc (o el .ppt). Para
+//! `herramientas/comparar_word.py`, que exige que el programa se llame `pintar`, enlázalo con
+//! ese nombre en otra carpeta: `ln -s $PWD/target/release/examples/pintar_binario DIR/pintar`.
 use std::time::Instant;
 fn main() {
     let a: Vec<String> = std::env::args().collect();

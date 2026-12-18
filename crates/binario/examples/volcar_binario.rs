@@ -1,5 +1,6 @@
-//! Como el `volcar` de `hoja`, pero traduciendo antes el .xls: así sirve
-//! `herramientas/comparar_hojas.py target/release/examples/volcar archivo.xls`.
+//! Como el `volcar` de `hoja`, pero traduciendo antes el .xls. Para
+//! `herramientas/comparar_hojas.py`, que exige que el programa se llame `volcar`, enlázalo con
+//! ese nombre en otra carpeta: `ln -s $PWD/target/release/examples/volcar_binario DIR/volcar`.
 use std::io::Write;
 fn main() {
     let a: Vec<String> = std::env::args().collect();

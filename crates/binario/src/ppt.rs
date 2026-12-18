@@ -695,6 +695,8 @@ impl Contexto {
     /// Lee una forma. Devuelve (¿se dibuja?, ¿es el fondo?).
     fn forma(&mut self, x: &[u8], p: &mut Props, f: &mut Forma, tr: Option<Tr>, txt: &[Texto], avisar: bool) -> (bool, bool) {
         let mut banderas = 0;
+        // Lo que dice la propia forma, aparte de lo heredado del dibujo.
+        let mut propias = Props::default();
         let mut anclaje = None;
         for (i, t, d) in hijos(x) {
             match t {
@@ -702,7 +704,10 @@ impl Contexto {
                     f.tipo = i;
                     banderas = u32_(d, 4);
                 }
-                0xF00B | 0xF122 => p.leer(i, d),
+                0xF00B | 0xF122 => {
+                    p.leer(i, d);
+                    propias.leer(i, d);
+                }
                 0xF011 => {
                     if let Some(a) = hijo(d, 0x0BC3) {
                         f.marcador = a.get(4).copied();
@@ -753,9 +758,9 @@ impl Contexto {
         }
         // Marcadores y cuadros de texto no se rellenan si no lo dicen; el resto, como OfficeArt.
         let vacio = f.marcador.is_some() || f.tipo == 202 || f.tipo == 75;
-        let relleno = p.relleno.unwrap_or(!vacio || p.relleno_color.is_some() && p.relleno == Some(true));
+        let relleno = propias.relleno.unwrap_or(!vacio && p.relleno.unwrap_or(true));
         let tipo_relleno = p.relleno_tipo.unwrap_or(0);
-        f.relleno = if !relleno || p.relleno.is_none() && vacio {
+        f.relleno = if !relleno {
             Relleno::Nada
         } else if matches!(tipo_relleno, 2 | 3) {
             p.relleno_imagen.map_or(Relleno::Nada, Relleno::Imagen)
@@ -765,7 +770,7 @@ impl Contexto {
             }
             Relleno::Color(p.relleno_color.unwrap_or(0xFFFFFF))
         };
-        if p.linea.unwrap_or(!vacio) && !(p.linea.is_none() && vacio) {
+        if propias.linea.unwrap_or(!vacio && p.linea.unwrap_or(true)) {
             f.linea = Some((p.linea_color.unwrap_or(0), p.linea_ancho.unwrap_or(9525) as i64));
         }
         if f.tipo == 75 {
