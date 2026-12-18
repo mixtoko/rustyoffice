@@ -201,6 +201,10 @@ impl App {
                     Some(Vista::Word(v)) => (v.pagina_del_cursor(), v.paginas.len()),
                     _ => (1, 1),
                 };
+                if let Some(k) = super::maqueta::MORE_FIELDS.get((c as usize).wrapping_sub(3)) {
+                    self.insert_more_field(k.1);
+                    return None;
+                }
                 let c = [CampoNuevo::Pagina, CampoNuevo::Paginas, CampoNuevo::Fecha][c as usize % 3];
                 self.editar_word(|e, s| e.insertar_campo(s, c, pag, total));
             }
@@ -305,15 +309,19 @@ impl App {
             Mas::MenuCampos => {
                 let primera = matches!(self.vista(), Some(Vista::Word(v)) if v.seccion().is_some_and(|s| s.primera_distinta));
                 let pares = matches!(self.vista(), Some(Vista::Word(v)) if v.documento().is_some_and(|d| d.pares_impares));
-                vec![
+                let mut v = vec![
                     op("Número de página", "", f(Mas::Campo(0))),
                     op("Total de páginas", "", f(Mas::Campo(1))),
                     op("Fecha", "", f(Mas::Campo(2))),
+                ];
+                v.extend(super::maqueta::MORE_FIELDS.iter().enumerate().map(|(i, k)| op(k.0, "", f(Mas::Campo(i as u8 + 3)))));
+                v.extend([
                     op("Página X de Y", "", Accion::Maq(super::maqueta::Am::PaginaDe)),
                     raya(),
                     op(format!("{}{}", if primera { "✓ " } else { "     " }, crate::idioma::tr("Primera página distinta")), "", f(Mas::PrimeraDistinta)),
                     op(format!("{}{}", if pares { "✓ " } else { "     " }, crate::idioma::tr("Pares e impares distintos")), "", Accion::Maq(super::maqueta::Am::ParesImpares)),
-                ]
+                ]);
+                v
             }
             Mas::MenuColumnas => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Mas::Columnas(n)))).collect(),
             _ => return,
@@ -344,6 +352,7 @@ impl App {
             raya(),
             op("Párrafo…", "", f(Mas::Parrafo)),
             op("Tabulaciones…", "", Accion::Maq(super::maqueta::Am::Tabulaciones)),
+            op("Letra capital…", "", Accion::Maq(super::maqueta::Am::DropCap)),
         ]
     }
     /// What RustyWriter adds to the right-click menu.

@@ -11,10 +11,14 @@ mod objetos;
 mod pagina;
 pub(super) mod parrafo_mas;
 mod tablas;
+mod typography_ui;
+pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod pruebas;
 #[cfg(test)]
 mod pruebas_pagina;
+#[cfg(test)]
+mod tests_typography;
 
 /// Width of the side panels.
 const ANCHO_PANEL: f32 = 260.;
@@ -75,6 +79,13 @@ pub(super) enum Am {
     EmpezarLista,
     Leyenda,
     IndiceIlustraciones,
+    // Typography.
+    DropCap,
+    Hyphenation,
+    ParagraphHyphenation,
+    LineNumbering,
+    ParagraphLineNumbers,
+    Thesaurus,
     // Dialog.
     Foco(u8),
     Cambiar(u8, i8),
@@ -176,6 +187,7 @@ impl App {
             Am::Tabulaciones => self.dialogo_tabuladores(),
             Am::ReiniciarLista | Am::SeguirLista | Am::EmpezarLista => self.orden_lista(a),
             Am::Leyenda | Am::IndiceIlustraciones => self.dialogo_leyenda(a == Am::IndiceIlustraciones),
+            Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus => self.typography_order(a),
             _ => self.orden_objeto(a),
         }
         None
@@ -191,6 +203,7 @@ impl App {
         match k {
             Tecla::F11 if !m.mayus => self.alternar_estilos(),
             Tecla::F5 if m.ctrl => self.alternar_nav(),
+            Tecla::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Tecla::Supr | Tecla::Borrar if self.objeto_elegido() => self.orden_objeto(Am::BorrarObjeto),
             Tecla::Esc if self.objeto_elegido() => self.maq.objeto = None,
             _ => {
