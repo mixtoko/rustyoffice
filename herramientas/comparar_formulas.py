@@ -1,10 +1,10 @@
-"""Calcula muchas fórmulas con RustyOffice y con LibreOffice y enseña las diferencias.
-Uso: python3 -I comparar_formulas.py VOLCAR CARPETA [-v]"""
+"""Calculates many formulas with RustyOffice and with LibreOffice and shows the differences.
+Usage: python3 -I comparar_formulas.py VOLCAR FOLDER [-v]   (VOLCAR = target/release/examples/volcar)"""
 import csv, subprocess, sys, zipfile, pathlib, re, html
 volcar, d = sys.argv[1], pathlib.Path(sys.argv[2])
 NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
 T = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
-datos = [  # A numero, B texto, C fecha, D mezcla
+datos = [  # A number, B text, C date, D mixed
     (3, 'pera', 45292, 10), (7.5, 'Manzana', 45350, 'x'), (-2, 'uva', 45410.75, True), (12, 'pera', 45500, 4),
     (0, 'kiwi', 45657, None), (7.5, 'melón', 45658, 2.25), (100, 'PERA', 45000, 'y'), (1.005, 'limón', 44986, -8)]
 F = r'''SUM(A1:A8)|AVERAGE(A1:A8)|COUNT(A1:D8)|COUNTA(A1:D8)|COUNTBLANK(A1:D9)|MAX(A:A)|MIN(A1:A8)|PRODUCT(A1:A4)|MEDIAN(A1:A8)|MODE(A1:A8)
@@ -84,7 +84,7 @@ lo = {i: r for i, r in enumerate(csv.reader(open(next(d.glob('formulas-*.csv')),
 of = {i: r for i, r in enumerate(csv.reader(open(d / '0.csv', encoding='utf-8')))}
 def n(s):
     s = s.strip()
-    # LibreOffice da formato al resultado: porcentajes, fechas y horas.
+    # LibreOffice formats the result: percentages, dates and times.
     if s.endswith('%'):
         x = n(s[:-1])
         return None if x is None else x / 100
@@ -92,34 +92,34 @@ def n(s):
     if m:
         import datetime
         d = (datetime.date(int(m[3]), int(m[2]), int(m[1])) - datetime.date(1899, 12, 30)).days
-        return float(d - (d < 61))  # Excel cuenta un 29-2-1900 que no existió
+        return float(d - (d < 61))  # Excel counts a 29-2-1900 that never existed
     m = re.fullmatch(r'(\d+):(\d\d)(?::(\d\d))?', s)
     if m:
         return (int(m[1]) * 3600 + int(m[2]) * 60 + int(m[3] or 0)) / 86400
     try: return float(s.replace('.', '').replace(',', '.').replace('E+', 'e') if s.count('.') and s.count(',') else s.replace(',', '.').replace('E+', 'e'))
     except ValueError: return None
-# Códigos de error propios de LibreOffice y su equivalente de Excel.
+# LibreOffice's own error codes and their Excel equivalent (as RustyOffice's es-ES output shows them).
 ERR = {'Err:502': '#¡NUM!', 'Err:504': '#¡VALOR!', 'Err:533': '#¡CALC!'}
-# Diferencias sabidas: Oficina hace lo que Excel, que es quien escribió el archivo.
+# Known differences: RustyOffice does what Excel does, since Excel is what wrote the file.
 SABIDAS = {
-    'COUNT(A1:D8)': 'LibreOffice cuenta VERDADERO como número; Excel no',
-    'MROUND(-10,3)': 'Excel da #¡NUM! con signos distintos; LibreOffice redondea',
-    'WEEKNUM(C5)': 'Excel cuenta la semana 53 del 31-12-2024; LibreOffice, la 1',
-    'WEEKNUM(C5,2)': 'Excel cuenta la semana 53 del 31-12-2024; LibreOffice, la 1',
-    'CODE("ñ")': 'Excel usa Windows-1252; LibreOffice, el primer byte de UTF-8',
-    'CODE("€")': 'Excel usa Windows-1252; LibreOffice, el primer byte de UTF-8',
-    'TRUE>5': 'Excel pone los lógicos por encima de los números',
-    'SUM(A1,"2",TRUE)': 'Excel convierte los argumentos escritos a mano',
-    'MAX("a",1)': 'Excel da #¡VALOR!; LibreOffice, Err:504',
-    'PERCENTRANK(A1:A8,200)': 'Excel da #N/D fuera del intervalo',
-    'NORMSINV(1)': 'Excel da #¡NUM!',
-    '_xlfn.PERCENTRANK.EXC(A1:A8,5)': 'Excel trunca a 3 cifras (0,493); LibreOffice redondea',
-    '_xlfn.PERCENTILE.EXC(A1:A8,0.05)': 'Excel da #¡NUM!',
-    '_xlfn.NUMBERVALUE("1.234,5")': 'Excel toma los separadores del idioma (español); LibreOffice, los del documento',
-    '_xlfn.VALUETOTEXT("hola",1)': 'LibreOffice no la tiene',
-    'TYPE(A1:A3)': 'Excel da 64 (matriz); LibreOffice, #¡VALOR!',
-    'TYPE(TRUE)': 'LibreOffice guarda los lógicos como números',
-    'COUNTIF(A1:A8,"<>7.5")': 'criterio con punto decimal: depende del idioma de quien lo escribió, no se calcula',
+    'COUNT(A1:D8)': 'LibreOffice counts TRUE as a number; Excel does not',
+    'MROUND(-10,3)': 'Excel gives #NUM! with different signs; LibreOffice rounds',
+    'WEEKNUM(C5)': 'Excel counts 31-12-2024 as week 53; LibreOffice, as week 1',
+    'WEEKNUM(C5,2)': 'Excel counts 31-12-2024 as week 53; LibreOffice, as week 1',
+    'CODE("ñ")': 'Excel uses Windows-1252; LibreOffice, the first UTF-8 byte',
+    'CODE("€")': 'Excel uses Windows-1252; LibreOffice, the first UTF-8 byte',
+    'TRUE>5': 'Excel ranks logical values above numbers',
+    'SUM(A1,"2",TRUE)': 'Excel converts arguments typed by hand',
+    'MAX("a",1)': 'Excel gives #VALUE!; LibreOffice, Err:504',
+    'PERCENTRANK(A1:A8,200)': 'Excel gives #N/A outside the range',
+    'NORMSINV(1)': 'Excel gives #NUM!',
+    '_xlfn.PERCENTRANK.EXC(A1:A8,5)': 'Excel truncates to 3 digits (0.493); LibreOffice rounds',
+    '_xlfn.PERCENTILE.EXC(A1:A8,0.05)': 'Excel gives #NUM!',
+    '_xlfn.NUMBERVALUE("1.234,5")': 'Excel takes the separators from the locale (Spanish); LibreOffice, from the document',
+    '_xlfn.VALUETOTEXT("hola",1)': 'LibreOffice does not have it',
+    'TYPE(A1:A3)': 'Excel gives 64 (array); LibreOffice, #VALUE!',
+    'TYPE(TRUE)': 'LibreOffice stores logical values as numbers',
+    'COUNTIF(A1:A8,"<>7.5")': 'criterion with a decimal point: depends on the locale of whoever wrote it, not calculated',
 }
 dif = sab = 0
 for i, f in enumerate(formulas):
@@ -129,8 +129,8 @@ for i, f in enumerate(formulas):
     if a == b or x1 is not None and x2 is not None and abs(x1 - x2) <= 1e-8 * max(1, abs(x1)): continue
     if f in SABIDAS:
         sab += 1
-        if '-v' in sys.argv: print(f'{f:50} sabida: {SABIDAS[f]}')
+        if '-v' in sys.argv: print(f'{f:50} known: {SABIDAS[f]}')
         continue
     dif += 1
     print(f'{f:50} LibreOffice {a!r:28} RustyOffice {b!r}')
-print(f'{len(formulas)} fórmulas, {dif} diferencias, {sab} sabidas (-v las enseña)')
+print(f'{len(formulas)} formulas, {dif} differences, {sab} known (-v shows them)')

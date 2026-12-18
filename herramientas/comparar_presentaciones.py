@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Compara el PDF de RustyOffice con el de LibreOffice. Solo enseña cifras: ni nombres ni textos.
-Uso: comparar_presentaciones.py BINARIO archivo.pptx...   (necesita soffice, pdftotext y pdftoppm)"""
+"""Compares RustyOffice's PDF with LibreOffice's. Shows only figures: no names or text.
+Usage: comparar_presentaciones.py BINARY FILE.pptx...   (needs soffice, pdftotext and pdftoppm)"""
 import collections, os, shutil, subprocess, sys, tempfile
 
 def palabras(p, n):
@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as d:
         r = subprocess.run([binario, "--pdf", c, f"{d}/n.pdf"], capture_output=True)
         subprocess.run(["soffice", f"-env:UserInstallation=file://{d}/perfil", "--headless", "--convert-to", "pdf", "--outdir", d, c], capture_output=True)
         if r.returncode or not os.path.exists(f"{d}/a.pdf"):
-            print(f"#{i}: no se pudo comparar")
+            print(f"#{i}: could not compare")
             continue
         n = [int(l.split()[1]) for f in ("n", "a") for l in subprocess.run(["pdfinfo", f"{d}/{f}.pdf"], capture_output=True, text=True).stdout.splitlines() if l.startswith("Pages")]
         faltan = total = 0
@@ -31,5 +31,5 @@ with tempfile.TemporaryDirectory() as d:
             p, q = pixeles(f"{d}/n.pdf", k), pixeles(f"{d}/a.pdf", k)
             dif.append((sum(abs(u - v) for u, v in zip(p, q)) / max(len(p), 1) / 2.55, k))
         peor = sorted(dif, reverse=True)[:4]
-        print(f"#{i}: páginas {n[0]}/{n[1]}, palabras que faltan {faltan} de {total}, diferencia media {sum(x[0] for x in dif) / max(len(dif), 1):.1f} %, peores " + ", ".join(f"p{k} {v:.0f} %" for v, k in peor))
+        print(f"#{i}: pages {n[0]}/{n[1]}, missing words {faltan} of {total}, mean difference {sum(x[0] for x in dif) / max(len(dif), 1):.1f} %, worst " + ", ".join(f"p{k} {v:.0f} %" for v, k in peor))
         os.remove(f"{d}/a.pdf")
