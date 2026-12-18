@@ -10,6 +10,8 @@ pub mod nuevo;
 pub mod exportar;
 pub mod rtf;
 pub mod html;
+pub mod fields;
+pub mod typography;
 #[cfg(test)]
 mod edicion_pruebas;
 #[cfg(test)]
@@ -167,6 +169,12 @@ pub struct PropP {
     pub num: Option<(i64, usize)>,
     /// Outline level (0 is that of the main headings), for the table of contents.
     pub esquema: Option<u8>,
+    /// This paragraph is the frame of a drop cap for the next one.
+    pub drop_cap: Option<typography::DropCap>,
+    /// `w:suppressAutoHyphens`: never hyphenated.
+    pub no_hyphenation: bool,
+    /// `w:suppressLineNumbers`: its lines are not numbered.
+    pub no_line_numbers: bool,
 }
 impl Default for PropP {
     fn default() -> Self {
@@ -189,6 +197,9 @@ impl Default for PropP {
             fondo: None,
             num: None,
             esquema: None,
+            drop_cap: None,
+            no_hyphenation: false,
+            no_line_numbers: false,
         }
     }
 }
@@ -206,6 +217,8 @@ pub enum Cont {
     Nota(usize),
     Objeto(Arc<Objeto>),
     Ecuacion(Arc<ecuaciones::Ecuacion>),
+    /// Date, time, author, title… worked out when it is laid out.
+    Field(Arc<fields::Field>),
 }
 #[derive(Clone, Debug)]
 pub struct Trozo {
@@ -440,6 +453,9 @@ pub struct Seccion {
     pub bordes_texto: bool,
     /// A line between the columns.
     pub linea_columnas: bool,
+    /// Widths and gaps of unequal columns; empty if they are equal.
+    pub column_widths: Vec<(f32, f32)>,
+    pub line_numbers: Option<typography::LineNumbers>,
     pub bloques: Vec<Bloque>,
 }
 impl Default for Seccion {
@@ -462,6 +478,8 @@ impl Default for Seccion {
             bordes: [None; 4],
             bordes_texto: false,
             linea_columnas: false,
+            column_widths: vec![],
+            line_numbers: None,
             bloques: vec![],
         }
     }
@@ -482,6 +500,10 @@ pub struct Documento {
     pub registrar: bool,
     /// Colour of the pages (`w:background`).
     pub fondo: Option<Color>,
+    /// Automatic hyphenation (`w:autoHyphenation`).
+    pub hyphenation: bool,
+    /// Title, author… and file name, for the fields that show them.
+    pub field_data: fields::FieldData,
 }
 impl Documento {
     /// Text of some comments to show it on hover.
@@ -540,3 +562,5 @@ pub fn parrafos<'a>(b: &'a [Bloque], f: &mut dyn FnMut(&'a Parrafo)) {
         }
     }
 }
+#[cfg(test)]
+mod tests_typography;

@@ -7,6 +7,9 @@ use documento::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+mod drop_cap;
+mod line_numbers;
+
 /// Indivisible piece of a content stack.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Pieza {
@@ -30,6 +33,9 @@ struct Pag {
     notas: Vec<Pieza>,
     alto_notas: f32,
     excl: Vec<Excluida>,
+    /// Body lines to number, and the number of the first one.
+    lines: Vec<line_numbers::Numbered>,
+    first_line: u32,
 }
 
 /// State when starting the first block of a page: layout can continue from here.
@@ -98,6 +104,8 @@ pub(crate) struct Motor<'a> {
     hallado: Option<usize>,
     /// Stops the body once this many pages are open (a quick look at a few pages).
     hasta: usize,
+    /// A drop cap waiting for its paragraph.
+    drop: Option<drop_cap::Pending>,
 }
 
 /// Boxes relative to which floating objects are placed.
@@ -153,6 +161,7 @@ impl<'a> Motor<'a> {
             busca: None,
             hallado: None,
             hasta: MAX_PAGINAS,
+            drop: None,
         }
     }
 
@@ -161,11 +170,11 @@ impl<'a> Motor<'a> {
     }
     fn ancho_col(&self) -> f32 {
         let s = self.s();
-        let w = s.ancho - s.margen[1] - s.margen[3];
-        ((w - s.entre_columnas * (s.columnas - 1) as f32) / s.columnas as f32).max(10.)
+        documento::typography::column_box(&s.column_widths, s.columnas, s.entre_columnas, s.ancho - s.margen[1] - s.margen[3], self.col).1
     }
     fn x_col(&self) -> f32 {
-        self.s().margen[3] + self.col as f32 * (self.ancho_col() + self.s().entre_columnas)
+        let s = self.s();
+        s.margen[3] + documento::typography::column_box(&s.column_widths, s.columnas, s.entre_columnas, s.ancho - s.margen[1] - s.margen[3], self.col).0
     }
     fn pag(&mut self) -> &mut Pag {
         self.pags.last_mut().expect("siempre hay una página abierta")
@@ -208,7 +217,8 @@ impl<'a> Motor<'a> {
             Some(p) if p.sec != self.sec => (self.s().num_inicial.unwrap_or(p.num + 1), true),
             Some(p) => (p.num + 1, false),
         };
-        self.pags.push(Pag { sec: self.sec, num, primera, ..Default::default() });
+        let first_line = self.first_line_number();
+        self.pags.push(Pag { sec: self.sec, num, primera, first_line, ..Default::default() });
         self.num_pagina = numero(num, &self.s().num_formato);
         let en = std::mem::replace(&mut self.en_cuerpo, false);
         let (hc, hp) = (self.alto_zona(false), self.alto_zona(true));
@@ -357,6 +367,7 @@ impl<'a> Motor<'a> {
         let alto = self.alto_vacio(p);
         let mut l = Linea { alto, ..Default::default() };
         let c = self.cara_de(&p.fin);
+        l.base = (alto - c.descenso * p.fin.tam).max(0.);
         let forma = self.f.formar(&c, "");
         let ini = p.prop.izq + p.prop.primera;
         let libre = (w - p.prop.der - ini).max(0.);
@@ -532,6 +543,11 @@ impl<'a> Motor<'a> {
 
     fn parrafo(&mut self, p: &'a Parrafo, ant: Option<&'a Parrafo>, resto: &'a [Bloque]) {
         let sig = resto.first();
+        if let Some(Bloque::Parrafo(q)) = sig.filter(|_| p.prop.drop_cap.is_some()) {
+            if self.prepare_drop_cap(p, q) {
+                return;
+            }
+        }
         if p.prop.salto_antes && !self.vacia {
             self.nueva_pagina();
         }
@@ -556,11 +572,13 @@ impl<'a> Motor<'a> {
             self.flotantes(&at, self.y + antes);
         }
         let (su, sd) = bordes_visibles(p, ant, sig);
-        let w = self.ancho_col();
+        let mut w;
         let mut i = 0;
         let mut comienzo = true;
         let mut y = self.y + antes;
         loop {
+            // Unequal columns: each one has its width.
+            w = self.ancho_col();
             // With objects around, line by line; without them, the whole paragraph at once.
             let libre = !self.pag().excl.iter().any(|e| e.caja[1] + e.caja[3] > y);
             let mut ls: Vec<(Linea, f32, usize)> = vec![];
@@ -573,7 +591,8 @@ impl<'a> Motor<'a> {
                 let mut yy = y;
                 let tope = self.s().alto;
                 loop {
-                    let (l, j) = self.linea(p, &mut at, k, 0., w, w);
+                    let x0 = self.drop_cap_left(p, ls.len());
+                    let (l, j) = self.linea(p, &mut at, k, x0, w, w);
                     let h = l.alto;
                     let corta = l.salto.is_some();
                     ls.push((l, yy, j));
@@ -590,6 +609,7 @@ impl<'a> Motor<'a> {
                 let guia = self.alto_vacio(p);
                 loop {
                     let (y2, a, b) = self.franja(yy, guia);
+                    let a = a.max(self.drop_cap_left(p, ls.len()));
                     let (l, j) = self.linea(p, &mut at, k, a, b, w);
                     let h = l.alto;
                     let corta = l.salto.is_some();
@@ -645,13 +665,23 @@ impl<'a> Motor<'a> {
                 let x = self.x_col();
                 let mut ord = vec![];
                 adornos(p, &mut ord, x, y0, w, y1 - y0, comienzo && su, fin_parrafo && sd);
+                self.pag().cuerpo.ord.append(&mut ord);
+                let fondo_letra = if self.drop.is_some() {
+                    let v: Vec<(f32, f32)> = ls.iter().map(|(l, yy, _)| (*yy, yy + l.base)).collect();
+                    self.place_drop_cap(p, x, &v)
+                } else {
+                    None
+                };
+                let bases: Vec<f32> = ls[..n].iter().map(|(l, yy, _)| yy + l.base).collect();
+                self.number_lines(p, x, &bases);
                 let g = self.pag();
-                g.cuerpo.ord.append(&mut ord);
                 i = ls[n - 1].2;
                 let salto = ls[n - 1].0.salto;
                 for (l, yy, _) in ls.into_iter().take(n) {
                     g.cuerpo.meter(l.d, x, yy);
                 }
+                // A paragraph shorter than its drop cap does not let the next one under the letter.
+                let y1 = if i >= at.len() { fondo_letra.map_or(y1, |f| y1.max(f)) } else { y1 };
                 self.poner_notas(notas);
                 self.y = y1;
                 self.vacia = false;
@@ -795,7 +825,7 @@ impl<'a> Motor<'a> {
     fn apuntar(&mut self, bloque: usize) -> bool {
         let Some(v) = &self.hitos else { return false };
         let n = self.pags.len();
-        if v.last().is_some_and(|h| h.pags == n) || !self.resto_notas.is_empty() || self.limite.is_some() {
+        if v.last().is_some_and(|h| h.pags == n) || !self.resto_notas.is_empty() || self.limite.is_some() || self.drop.is_some() {
             return false;
         }
         let Some(p) = self.pags.last().filter(|p| p.notas.is_empty() && p.excl.is_empty() && p.detras.ord.is_empty() && p.delante.ord.is_empty()) else { return false };
@@ -1053,6 +1083,9 @@ impl<'a> Motor<'a> {
             let libre = (s.alto - s.margen[2] - fin).max(0.);
             baja = if s.vertical == Vertical::Centro { libre / 2. } else { libre };
         }
+        let mut numeros = Dibujado::default();
+        self.line_number_marks(p.sec, p.first_line, &p.lines, &mut numeros.ord);
+        d.meter(numeros, 0., baja);
         d.meter(p.cuerpo, 0., baja);
         if !p.notas.is_empty() {
             let hp = self.zona(true, &Pag { sec: p.sec, num: p.num, primera: p.primera, ..Default::default() })
@@ -1143,9 +1176,10 @@ fn bordes_pagina(o: &mut Vec<Orden>, s: &Seccion, [cabecera, pie]: [bool; 2]) {
 
 /// The line between columns, as tall as the text of the columns after the first one.
 fn lineas_columnas(o: &mut Vec<Orden>, s: &Seccion, textos: &[crate::TextoPag]) {
-    let n = s.columnas as f32;
-    let w = ((s.ancho - s.margen[1] - s.margen[3] - s.entre_columnas * (n - 1.)) / n).max(10.);
-    let segunda = s.margen[3] + w + s.entre_columnas / 2.;
+    let caja = |k: usize| documento::typography::column_box(&s.column_widths, s.columnas, s.entre_columnas, s.ancho - s.margen[1] - s.margen[3], k);
+    // Halfway between the end of a column and the start of the next.
+    let entre = |k: usize| s.margen[3] + (caja(k - 1).0 + caja(k - 1).1 + caja(k).0) / 2.;
+    let segunda = entre(1);
     let (mut y0, mut y1) = (f32::MAX, f32::MIN);
     for t in textos.iter().filter(|t| t.x >= segunda) {
         y0 = y0.min(t.y);
@@ -1155,7 +1189,7 @@ fn lineas_columnas(o: &mut Vec<Orden>, s: &Seccion, textos: &[crate::TextoPag]) 
         return;
     }
     for k in 1..s.columnas {
-        let x = s.margen[3] + k as f32 * (w + s.entre_columnas) - s.entre_columnas / 2.;
+        let x = entre(k);
         o.push(Orden::Linea { x0: x, y0, x1: x, y1, grosor: 0.5, color: 0, patron: Patron::Continuo });
     }
 }

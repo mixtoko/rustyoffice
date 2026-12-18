@@ -22,6 +22,8 @@ mod leyendas;
 pub use leyendas::nombre_secuencia;
 pub use disposicion::{DatosPagina, MarcaAgua, FORMATOS_NUMERO};
 mod tablas_maq;
+mod typography_edit;
+pub use typography_edit::{DropCapSettings, FieldKind};
 pub use esquema::{Entrada, TipoEntrada};
 pub use estilos_doc::{nombre_visible, DatosEstilo, InfoEstilo};
 pub use objetos::{Envoltura, FormaNueva, InfoObjeto, TipoForma};
@@ -819,7 +821,9 @@ impl Editor {
         let x = self.partes_leidas();
         let (ver, registrar) = (self.doc.ver_cambios, self.doc.registrar);
         let primera = self.doc.secciones.is_empty();
+        let ruta = self.doc.field_data.path.take();
         self.doc = Documento::leer_con(&mut self.q, &self.parte, &n, &mut self.imagenes, &x).map_err(err)?;
+        self.doc.field_data.path = ruta;
         if !primera {
             (self.doc.ver_cambios, self.doc.registrar) = (ver, registrar);
         }

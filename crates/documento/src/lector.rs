@@ -17,6 +17,8 @@ const MAX_ANIDADO: usize = 40;
 enum TipoCampo {
     Pagina,
     Paginas,
+    /// Shown with its value of now (`fields`).
+    Vivo,
     Otro,
 }
 struct Campo {
@@ -27,6 +29,8 @@ struct Campo {
     enlace: Option<Arc<str>>,
     /// What a form checkbox or drop-down shows.
     control: Option<String>,
+    /// The result saved in the file, for a live field.
+    cache: String,
 }
 
 /// Style of a VML shape: `width:10pt;height:5pt`.
@@ -239,9 +243,14 @@ impl Lec<'_> {
             let k = self.campos.drain(i..).next();
             self.avisar("campo sin cerrar: puede faltar o sobrar texto");
             let c = Arc::new(base.clone());
-            match k.map_or(TipoCampo::Otro, |k| tipo_campo(&k.instr)) {
+            match k.as_ref().map_or(TipoCampo::Otro, |k| tipo_campo(&k.instr)) {
                 TipoCampo::Pagina => self.pon(&mut trozos, &c, Cont::NumPagina, 0, false),
                 TipoCampo::Paginas => self.pon(&mut trozos, &c, Cont::NumPaginas, 0, false),
+                TipoCampo::Vivo => {
+                    if let Some(k) = k {
+                        self.pon(&mut trozos, &c, campo_vivo(&k.instr, k.cache), 0, false)
+                    }
+                }
                 TipoCampo::Otro => {}
             }
         }
@@ -307,7 +316,12 @@ impl Lec<'_> {
                             if let Some(r) = x.buscar("rPr") {
                                 self.e.aplicar_c(&mut c, r);
                             }
-                            self.pon(v, &c.into(), if t == TipoCampo::Pagina { Cont::NumPagina } else { Cont::NumPaginas }, 0, false);
+                            let k = match t {
+                                TipoCampo::Pagina => Cont::NumPagina,
+                                TipoCampo::Vivo => campo_vivo(&i, x.todos("r").flat_map(|r| r.todos("t")).map(|t| t.texto.as_str()).collect()),
+                                _ => Cont::NumPaginas,
+                            };
+                            self.pon(v, &c.into(), k, 0, false);
                         }
                     }
                 }
@@ -344,7 +358,7 @@ impl Lec<'_> {
             match &*x.nombre {
                 "fldChar" => match x.atr("fldCharType") {
                     Some("begin") if self.campos.len() < 100 => {
-                        self.campos.push(Campo { instr: String::new(), resultado: false, tipo: TipoCampo::Otro, enlace: None, control: x.hijo("ffData").and_then(control) })
+                        self.campos.push(Campo { instr: String::new(), resultado: false, tipo: TipoCampo::Otro, enlace: None, control: x.hijo("ffData").and_then(control), cache: String::new() })
                     }
                     Some("separate") => {
                         if let Some(k) = self.campos.last_mut() {
@@ -360,6 +374,7 @@ impl Lec<'_> {
                                 _ if self.borrado || c.oculto => {}
                                 TipoCampo::Pagina if dentro => self.pon(v, c, Cont::NumPagina, 0, false),
                                 TipoCampo::Paginas if dentro => self.pon(v, c, Cont::NumPaginas, 0, false),
+                                TipoCampo::Vivo if dentro => self.pon(v, c, campo_vivo(&k.instr, k.cache), 0, false),
                                 TipoCampo::Otro if dentro => {
                                     if let Some(t) = k.control {
                                         self.pon(v, c, Cont::Texto(t), 0, false);
@@ -374,6 +389,11 @@ impl Lec<'_> {
                 "instrText" | "delInstrText" => {
                     if let Some(k) = self.campos.last_mut().filter(|k| !k.resultado && k.instr.len() < 10_000) {
                         k.instr.push_str(&x.texto);
+                    }
+                }
+                "t" if matches!(self.campos.last(), Some(k) if k.resultado && k.tipo == TipoCampo::Vivo) => {
+                    if let Some(k) = self.campos.last_mut().filter(|k| k.cache.len() < 2000) {
+                        k.cache.push_str(&x.texto);
                     }
                 }
                 // Inside the instructions of a field, or the result of one that is recalculated.
@@ -1032,9 +1052,7 @@ impl Lec<'_> {
             s.columnas = c.num::<usize>("num").unwrap_or(1).clamp(1, 12);
             s.entre_columnas = twips(c, "space").unwrap_or(36.).clamp(0., 200.);
             s.linea_columnas = matches!(c.atr("sep"), Some("1" | "true" | "on"));
-            if c.hijo("col").is_some() && matches!(c.atr("equalWidth"), Some("0" | "false")) {
-                self.avisar("columnas de distinto ancho mostradas iguales");
-            }
+            s.column_widths = crate::typography::column_widths(c);
         }
         if let Some(b) = n.hijo("pgBorders") {
             for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
@@ -1043,6 +1061,7 @@ impl Lec<'_> {
             s.bordes_texto = b.atr("offsetFrom") != Some("page");
         }
         s.primera_distinta = n.hijo("titlePg").is_some_and(|t| t.activo());
+        s.line_numbers = n.hijo("lnNumType").and_then(crate::typography::line_numbers);
         if let Some(p) = n.hijo("pgNumType") {
             s.num_inicial = p.num("start");
             if let Some(f) = p.atr("fmt") {
@@ -1220,7 +1239,15 @@ fn tipo_campo(i: &str) -> TipoCampo {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
         "PAGE" => TipoCampo::Pagina,
         "NUMPAGES" | "SECTIONPAGES" => TipoCampo::Paginas,
+        _ if crate::fields::parse(i).is_some() => TipoCampo::Vivo,
         _ => TipoCampo::Otro,
+    }
+}
+/// A field that shows its value of now, with the result the file had.
+fn campo_vivo(instr: &str, cache: String) -> Cont {
+    match crate::fields::parse(instr) {
+        Some(kind) => Cont::Field(Arc::new(crate::fields::Field { kind, cached: cache, case: crate::fields::case_of(instr) })),
+        None => Cont::Texto(cache),
     }
 }
 fn enlace_campo(i: &str) -> Option<Arc<str>> {
@@ -1325,6 +1352,7 @@ impl Documento {
             ver_cambios: true,
             registrar: aj.as_ref().and_then(|a| a.hijo("trackRevisions")).is_some_and(|x| x.activo()),
             pares_impares: aj.as_ref().and_then(|a| a.hijo("evenAndOddHeaders")).is_some_and(|x| x.activo()),
+            hyphenation: aj.as_ref().and_then(|a| a.hijo("autoHyphenation")).is_some_and(|x| x.activo()),
             tab_defecto: aj
                 .as_ref()
                 .and_then(|a| a.hijo("defaultTabStop"))
@@ -1358,6 +1386,13 @@ impl Documento {
         *imagenes = l.imagenes;
         d.notas = l.notas;
         d.hay_cambios = l.hay_cambios;
+        // Title, subject and author only matter to the fields that show them.
+        let mut vivos = false;
+        todos_los_parrafos(&d, &mut |p| vivos |= p.trozos.iter().any(|t| matches!(t.cont, Cont::Field(_))));
+        if vivos {
+            let p = ooxml::propiedades::leer(l.q);
+            d.field_data = crate::fields::FieldData { title: p.titulo, subject: p.asunto, author: p.autor, path: None };
+        }
         d.avisos = l.avisos.into_iter().collect();
         Ok(d)
     }
@@ -1435,7 +1470,7 @@ mod pruebas {
     fn cambios_y_campos() {
         let d = doc(
             "<w:p><w:r><w:t>a</w:t></w:r><w:ins><w:r><w:t>b</w:t></w:r></w:ins><w:del><w:r><w:delText>x</w:delText></w:r></w:del>\
-             <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>\
+             <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> SAVEDATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>\
              <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p>",
             &[],
         );
