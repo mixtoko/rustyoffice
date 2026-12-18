@@ -13,7 +13,11 @@ pub struct Personal {
 
 impl Personal {
     /// `$XDG_CONFIG_HOME/rustyoffice/diccionario.txt` o `~/.config/rustyoffice/diccionario.txt`.
+    /// On Windows, `%APPDATA%\rustyoffice\diccionario.txt`.
     pub fn ruta_por_defecto() -> Option<PathBuf> {
+        if cfg!(windows) {
+            return std::env::var_os("APPDATA").map(PathBuf::from).filter(|p| p.is_absolute()).map(|d| d.join("rustyoffice").join("diccionario.txt"));
+        }
         let d = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
         d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))).map(|d| d.join("rustyoffice/diccionario.txt"))
     }
