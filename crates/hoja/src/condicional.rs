@@ -2,6 +2,7 @@
 use crate::estilos::Diferencial;
 use crate::analizar::Expr;
 use crate::evaluar::{comparar, compilar, hoy, valor_celda, Ctx, Valor};
+use crate::reglas::Definicion;
 use crate::{Hoja, Libro, Rango, Tipo};
 use ooxml::tema::{mezclar, Color};
 use ooxml::xml::Nodo;
@@ -31,6 +32,8 @@ enum Clase {
     Periodo(String),
     Escala(Vec<(Umbral, Color)>),
     Barra(Umbral, Umbral, Color),
+    /// Conjunto (en `reglas::ICONOS`), umbrales con si valen iguales, al revés y sin el valor.
+    Iconos { conjunto: u8, umbrales: Vec<(Umbral, bool)>, invertir: bool, solo: bool },
 }
 #[derive(Debug, Default)]
 struct Resumen {
@@ -40,10 +43,14 @@ struct Resumen {
 #[derive(Clone, Debug)]
 pub struct Regla {
     pub rangos: Vec<Rango>,
-    clase: Clase,
-    dif: Option<usize>,
+    /// Sin clase, la regla no se entiende: se guarda pero no se aplica.
+    clase: Option<Clase>,
+    pub dif: Option<usize>,
     prioridad: i64,
     parar: bool,
+    /// Número de la regla en el XML de la hoja, para copiarla tal cual al guardar.
+    pub orden: u32,
+    pub def: Definicion,
     resumen: Arc<OnceLock<Resumen>>,
 }
 #[derive(Clone, Debug, Default)]
@@ -51,6 +58,10 @@ pub struct Efecto {
     pub dif: Diferencial,
     /// Fracción del ancho y color.
     pub barra: Option<(f32, Color)>,
+    /// Conjunto de iconos y cuál, del más bajo al más alto.
+    pub icono: Option<(u8, u8)>,
+    /// Solo el icono, sin el valor.
+    pub sin_valor: bool,
 }
 
 fn clave(v: &Valor) -> Option<String> {
@@ -63,13 +74,14 @@ fn clave(v: &Valor) -> Option<String> {
 }
 
 /// Lee un bloque `conditionalFormatting`; lo que no se entiende va a `avisos`.
-pub fn leer(n: &Nodo, color: &dyn Fn(&Nodo) -> Option<Color>, avisos: &mut Vec<String>) -> Vec<Regla> {
+pub fn leer(n: &Nodo, color: &dyn Fn(&Nodo) -> Option<Color>, avisos: &mut Vec<String>, orden: &mut u32) -> Vec<Regla> {
     let rangos = Rango::lista(n.atr("sqref").unwrap_or(""));
     let mut v = vec![];
     if rangos.is_empty() {
         return v;
     }
     for r in n.todos("cfRule") {
+        *orden += 1;
         let formulas: Vec<&str> = r.todos("formula").map(|f| f.texto.trim()).collect();
         let si = |k: &str, d: bool| r.atr(k).map_or(d, |x| x == "1" || x == "true");
         let umbral = |c: &Nodo| {
@@ -127,19 +139,28 @@ pub fn leer(n: &Nodo, color: &dyn Fn(&Nodo) -> Option<Color>, avisos: &mut Vec<S
                     let mut u = e.todos("cfvo").map(umbral);
                     Clase::Barra(u.next()??, u.next()??, color(e.hijo("color")?)?)
                 }
-                _ => return None,
+                "iconSet" => {
+                let e = r.hijo("iconSet")?;
+                let nombre = e.atr("iconSet").unwrap_or("3TrafficLights1");
+                let conjunto = crate::reglas::ICONOS.iter().position(|x| x.0 == nombre)? as u8;
+                let umbrales: Vec<_> = e.todos("cfvo").map(|c| Some((umbral(c)?, c.atr("gte").is_none_or(|g| g == "1" || g == "true")))).collect::<Option<_>>()?;
+                if umbrales.len() != crate::reglas::ICONOS[conjunto as usize].1 as usize {
+                    return None;
+                }
+                let no = |k: &str| e.atr(k).is_some_and(|x| x == "0" || x == "false");
+                Clase::Iconos { conjunto, umbrales, invertir: !no("reverse") && e.atr("reverse").is_some(), solo: no("showValue") }
+            }
+            _ => return None,
             })
         })();
-        let Some(clase) = clase else {
-            avisos.push(
-                if tipo == "iconSet" { "iconos de formato condicional no visibles" } else { "regla de formato condicional no compatible" }
-                    .into(),
-            );
-            continue;
-        };
+        if clase.is_none() {
+            avisos.push("regla de formato condicional no compatible".into());
+        }
         v.push(Regla {
             rangos: rangos.clone(),
             clase,
+            orden: *orden - 1,
+            def: Definicion::leer(r, color),
             dif: r.num("dxfId"),
             prioridad: r.num("priority").unwrap_or(i64::MAX),
             parar: si("stopIfTrue", false),
@@ -161,7 +182,7 @@ impl Regla {
     fn resumen(&self, l: &Libro, h: &Hoja) -> &Resumen {
         self.resumen.get_or_init(|| {
             let mut r = Resumen::default();
-            let dup = matches!(self.clase, Clase::Duplicados(_));
+            let dup = matches!(self.clase, Some(Clase::Duplicados(_)));
             for g in &self.rangos {
                 for (f, c) in h.en_rango(*g) {
                     if dup {
@@ -200,6 +221,7 @@ impl Regla {
 pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
     let mut sal: Option<Efecto> = None;
     for r in &h.condicional {
+        let Some(clase) = &r.clase else { continue };
         if !r.rangos.iter().any(|g| g.contiene(f, c)) {
             continue;
         }
@@ -210,7 +232,7 @@ pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
         let x = Ctx::nuevo(l, h, (f, c), base);
         let v = valor_celda(l, h, f, c);
         let num = if let Valor::Num(n) = v { Some(n) } else { None };
-        let cumple = match &r.clase {
+        let cumple = match clase {
             Clase::Comparar(op, e) => {
                 use std::cmp::Ordering::*;
                 let a = x.eval(&e[0]);
@@ -319,6 +341,24 @@ pub fn efecto(l: &Libro, h: &Hoja, f: u32, c: u32) -> Option<Efecto> {
                     let b0 = r.umbral(b, s, &x);
                     let t = if b0 > a0 { ((y - a0) / (b0 - a0)).clamp(0., 1.) } else { 0. };
                     sal.get_or_insert_with(Default::default).barra.get_or_insert((t as f32, *col));
+                }
+                continue;
+            }
+            Clase::Iconos { conjunto, umbrales, invertir, solo } => {
+                if let Some(y) = num {
+                    let s = r.resumen(l, h);
+                    // El primer umbral no cuenta: el icono es el del último que se pasa.
+                    let k = umbrales.iter().skip(1).take_while(|(u, igual)| {
+                        let t = r.umbral(u, s, &x);
+                        if *igual { y >= t } else { y > t }
+                    });
+                    let k = k.count() as u8;
+                    let n = umbrales.len() as u8;
+                    let e = sal.get_or_insert_with(Default::default);
+                    if e.icono.is_none() {
+                        e.icono = Some((*conjunto, if *invertir { n - 1 - k } else { k }));
+                        e.sin_valor = *solo;
+                    }
                 }
                 continue;
             }

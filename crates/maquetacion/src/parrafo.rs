@@ -11,6 +11,7 @@ pub(crate) enum Tipo {
     Espacio(Arc<Forma>),
     Tab,
     Objeto(Arc<Objeto>),
+    Ecuacion(Arc<ecuaciones::Dibujada>),
     SaltoLinea,
     SaltoPagina,
     SaltoColumna,
@@ -265,6 +266,10 @@ impl Motor<'_> {
                     }
                     v.push(a);
                 }
+                Cont::Ecuacion(e) => {
+                    let c = cara(self);
+                    v.push(crate::formula::atomo(self, e, &t.prop, c));
+                }
             }
             for a in &mut v[desde..] {
                 if sale.fijo {
@@ -287,6 +292,7 @@ impl Motor<'_> {
     fn metricas(a: &Atomo) -> (f32, f32) {
         match &a.tipo {
             Tipo::Objeto(o) if o.ancla.is_none() => (o.alto, 0.),
+            Tipo::Ecuacion(e) => (e.alto, e.prof),
             Tipo::Objeto(_) | Tipo::Ancla => (0., 0.),
             _ => {
                 let t = a.prop.tam;
@@ -501,6 +507,10 @@ impl Motor<'_> {
                 Tipo::Objeto(o) if o.ancla.is_none() => {
                     let d = self.objeto(&o.dibujo, o.ancho, o.alto);
                     l.d.meter(d, x, base - o.alto - a.prop.elevacion);
+                    vacio(&mut l, w, Tras::Nada);
+                }
+                Tipo::Ecuacion(e) => {
+                    crate::formula::dibujar(&mut l.d, e, x, base);
                     vacio(&mut l, w, Tras::Nada);
                 }
                 Tipo::Objeto(o) => {
