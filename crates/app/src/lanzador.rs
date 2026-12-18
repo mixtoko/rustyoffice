@@ -306,6 +306,26 @@ fn icono(o: &mut Vec<Orden>, c: Componente, x: f32, y: f32, s: f32) {
             }
         }
     }
+    // Solo en el grande: en los pequeños de la lista sería ruido.
+    if s >= 30. {
+        engranaje(o, x, y, k);
+    }
+}
+/// El engranaje oxidado de los iconos, en la esquina; `k` es la escala de 128.
+fn engranaje(o: &mut Vec<Orden>, x: f32, y: f32, k: f32) {
+    let (cx, cy) = (x + 106. * k, y + 106. * k);
+    let circulo = |r: f32| redondo(cx - r * k, cy - r * k, 2. * r * k, 2. * r * k, r * k);
+    o.push(Orden::Poligono { puntos: circulo(21.), color: 0xFFFFFF });
+    // Ocho dientes: cada uno, dos puntos fuera y dos dentro.
+    let puntos = (0..32)
+        .map(|i| {
+            let a = (i as f32 * 11.25 + 5.6).to_radians();
+            let r = if (i / 2) % 2 == 0 { 19. } else { 12. };
+            (cx + r * k * a.cos(), cy + r * k * a.sin())
+        })
+        .collect();
+    o.push(Orden::Poligono { puntos, color: 0xB7410E });
+    o.push(Orden::Poligono { puntos: circulo(4.5), color: 0xFFFFFF });
 }
 /// Carpeta sencilla para «Abrir» y para lo que no es de ningún componente.
 fn carpeta(o: &mut Vec<Orden>, x: f32, y: f32, s: f32, color: u32) {
