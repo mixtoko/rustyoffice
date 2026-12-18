@@ -1756,6 +1756,136 @@ Predeterminada: {}	Default: {}
 Español (España)	Spanish (Spain)
 Inglés (Estados Unidos)	English (USA)
 Inglés (Reino Unido)	English (UK)
+Conector curvo	Curved connector
+Conector estándar	Standard connector
+Conector recto	Straight connector
+Tipo de conector: estándar, recto o curvo	Connector type: standard, straight or curved
+Almacenamiento interno	Internal storage
+Anillo	Ring
+Arco de bloque	Block arc
+Bisel	Bevel
+Cara sonriente	Smiley face
+Cheurón	Chevron
+Cinta perforada	Punched tape
+Combinar	Merge
+Conector	Connector
+Conector fuera de página	Off-page connector
+Corchete derecho	Right bracket
+Corchete izquierdo	Left bracket
+Cruz	Cross
+Cuerda	Chord
+Decisión	Decision
+Decágono	Decagon
+Diagrama de flujo	Flowchart
+Disco magnético	Magnetic disk
+Dobles corchetes	Double bracket
+Dobles llaves	Double brace
+Entrada manual	Manual input
+Esquina doblada	Folded corner
+Estrella de 10 puntas	10-point star
+Estrella de 12 puntas	12-point star
+Estrella de 16 puntas	16-point star
+Estrella de 24 puntas	24-point star
+Estrella de 32 puntas	32-point star
+Estrella de 4 puntas	4-point star
+Estrella de 5 puntas	5-point star
+Estrella de 6 puntas	6-point star
+Estrella de 7 puntas	7-point star
+Estrella de 8 puntas	8-point star
+Estrellas	Stars
+Explosión 1	Explosion 1
+Explosión 2	Explosion 2
+Extraer	Extract
+Flecha a rayas	Striped arrow
+Flecha arriba y abajo	Up and down arrow
+Flecha con muesca	Notched arrow
+Flecha doblada	Bent arrow
+Flecha doblada hacia arriba	Bent up arrow
+Flecha en cuatro direcciones	4-way arrow
+Flecha izquierda y derecha	Left and right arrow
+Flechas de bloque	Block arrows
+Formas de símbolo	Symbol shapes
+Heptágono	Heptagon
+Igual	Equal
+Intercalar	Collate
+Llamada de flecha a la derecha	Right arrow callout
+Llamada de flecha a la izquierda	Left arrow callout
+Llamada de flecha abajo	Down arrow callout
+Llamada de flecha arriba	Up arrow callout
+Llamada de nube	Cloud callout
+Llamada ovalada	Oval callout
+Llamada rectangular	Rectangular callout
+Llamada rectangular redondeada	Rounded rectangular callout
+Llamadas	Callouts
+Llave derecha	Right brace
+Llave izquierda	Left brace
+Luna	Moon
+Lágrima	Teardrop
+Marco	Frame
+Menos	Minus
+Más	Plus
+Onda	Wave
+Operación manual	Manual operation
+Pentágono de flecha	Pentagon arrow
+Preparación	Preparation
+Proceso	Process
+Proceso alternativo	Alternate process
+Proceso predefinido	Predefined process
+Prohibido	Prohibited
+Rayo	Lightning bolt
+Rectángulo con esquina cortada	Snipped rectangle
+Retraso	Delay
+Sector circular	Circle pie
+Sol	Sun
+Tarjeta	Card
+Terminador	Terminator
+Unión	Summing junction
+Estilo de relleno: degradado, trama o transparencia	Fill style: gradient, hatch or transparency
+Color liso	Plain colour
+Degradado diagonal	Diagonal gradient
+Degradado horizontal	Horizontal gradient
+Degradado radial	Radial gradient
+Degradado vertical	Vertical gradient
+Las formas se quedan donde están	Shapes stay where they are
+Pantalla 16:9	Screen 16:9
+Página	Page
+Sin transparencia	No transparency
+Transparencia del 50 %	50% transparency
+Transparencia del 75 %	75% transparency
+el ancho y el alto van en centímetros	width and height are in centimetres
+Estilo de relleno…	Fill style…
+Página…	Page…
+Líneas horizontales	Horizontal lines
+Líneas verticales	Vertical lines
+Diagonales ascendentes	Upward diagonals
+Diagonales descendentes	Downward diagonals
+Cuadrícula	Grid
+Cuadrícula diagonal	Diagonal grid
+Capa nueva	New layer
+Capa por defecto	Default layer
+Capas	Layers
+Elige antes las formas que quieres mover	Choose the shapes to move first
+Escribe antes el nombre de la capa	Type the layer's name first
+Mover aquí	Move here
+No caben más capas	There is no room for more layers
+Para mover formas a una capa, elígelas antes de abrir esto	To move shapes to a layer, choose them before opening this
+Se imprime	Printed
+Siempre visible	Always visible
+Visible	Visible
+Ya hay una capa con ese nombre	There is already a layer with that name
+Capas…	Layers…
+Capa…	Layer…
+Línea de cota: mide lo que va de un punto a otro	Dimension line: measures from one point to another
+Elige antes las formas que quieres exportar	Choose the shapes to export first
+Exportada la selección a {}	Selection exported to {}
+las formas ya no están	the shapes are no longer there
+seleccion	selection
+Exportar la selección como PNG…	Export the selection as PNG…
+Exportar la selección como SVG…	Export the selection as SVG…
+Ajustar a las formas	Snap to shapes
+Reglas	Rulers
+Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserted; {} SVG elements (texts, images…) could not be imported
+el SVG es demasiado grande	the SVG is too large
 Al hacer clic	On click
 Con la anterior	With previous
 Desde abajo	From bottom

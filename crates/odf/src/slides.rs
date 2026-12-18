@@ -3,10 +3,14 @@
 //! Each format is read into a common model (`model`) and written from it. Images are not
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
+mod connectors;
 mod dom;
+pub mod extras;
+pub mod svg_import;
 mod write_odp;
 mod write_pptx;
 mod geometry;
+mod hatch;
 mod read_odp;
 mod read_pptx;
 mod model;
@@ -16,6 +20,8 @@ mod media;
 mod tests;
 #[cfg(test)]
 mod drawing_tests;
+#[cfg(test)]
+mod draw_tests;
 
 use crate::{Converted, ConvResult};
 use model::Transition;

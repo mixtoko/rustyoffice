@@ -14,6 +14,7 @@ use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
 mod animations;
+mod page;
 mod master;
 mod show;
 pub use show::{CustomShow, ShowRange, ShowSettings};
@@ -23,9 +24,10 @@ pub use media::MediaClip;
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
+pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub use footer::{today_date, FooterDate, Footer};
-pub use stroke::{Union, DASHES, ARROWHEADS};
+pub use stroke::{ConnectorKind, FillStyle, Union, DASHES, HATCHES, ARROWHEADS};
 
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {
@@ -63,6 +65,8 @@ struct State {
     masters: Vec<Arc<Slide>>,
     /// Bumped by every change to a master, layout or theme: every slide looks different then.
     generation: u64,
+    /// Page size and layers changed here (`page`).
+    doc: Option<Arc<page::Doc>>,
     /// Slide show settings, once changed.
     show: Option<Arc<show::Stored>>,
 }
@@ -110,6 +114,9 @@ pub struct Editor {
     used: HashSet<String>,
     /// Parts the save rewrites, which have to be cleaned up before saving again.
     written: Vec<String>,
+    /// Parts that only lived in memory when it was opened (a new document): cleaning up after a
+    /// save puts them back instead of losing them.
+    en_memoria: ooxml::Changes,
     /// Slides there were when the file was opened.
     originals: Vec<String>,
     /// What each pseudo-slide from `MASTER` on is.
@@ -273,6 +280,7 @@ impl Editor {
             added: vec![],
             used,
             written: vec![],
+            en_memoria: Default::default(),
             originals,
             master_info: vec![],
             parsed_masters: false,
@@ -281,6 +289,7 @@ impl Editor {
             show_file: None,
         };
         e.layouts = e.read_layouts();
+        e.en_memoria = e.q.changes.clone();
         Ok(e)
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
@@ -539,6 +548,7 @@ impl Editor {
     pub fn undo(&mut self, redo: bool) -> bool {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
         let other = Step { id: p.id, before: std::mem::replace(&mut self.state, p.before), opened: None };
+        self.sync_doc();
         // A step from before the masters were listed has none: they were as in the file.
         self.complete_masters();
         // The step saves the state of the other side and keeps its number.
@@ -1122,12 +1132,16 @@ impl Editor {
     pub fn bytes(&mut self) -> R<Vec<u8>> {
         self.q.refresh();
         for n in std::mem::take(&mut self.written) {
-            self.q.changes.remove(&key(&n));
+            match self.en_memoria.get(&key(&n)) {
+                Some(c) => self.q.changes.insert(key(&n), c.clone()),
+                None => self.q.changes.remove(&key(&n)),
+            };
         }
         // Edited masters, layouts and themes are already in the package, as they are drawn.
         self.synchronize();
         let mut written: Vec<String> = vec![];
         let mut pres = self.pres.clone();
+        self.apply_doc(&mut pres);
         let mut pres_rels = self.pres_rels.clone();
         let mut kinds = self.kinds.clone();
         let pp = pres.root.prefix().to_string();

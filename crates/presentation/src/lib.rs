@@ -3,6 +3,10 @@ pub mod animation;
 pub mod animation_pane;
 pub mod edit;
 mod text_edit;
+mod hatch;
+mod layers;
+mod measure;
+pub use layers::LayerState;
 pub mod template;
 mod table;
 mod text;
@@ -57,6 +61,8 @@ pub struct ShapeView {
     pub track: Vec<Command>,
     /// A table's cells, each with its own text.
     pub cells: Vec<CellView>,
+    /// Preset of an elbow or curved connector, whose path is not the straight line between its ends.
+    pub connector_preset: Option<String>,
 }
 /// A table cell as drawn, for writing in it.
 #[derive(Clone, Debug, Default)]
@@ -224,11 +230,12 @@ pub(crate) struct Engine<'a> {
     pub edit: bool,
     /// When typing: only that shape of the slide.
     only: Option<u32>,
+    layers: LayerState,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None }
+        Engine { q, fonts, parts, images, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images) = (self.parts, self.images);
@@ -418,6 +425,8 @@ impl Slide<'_, '_> {
                 let alpha = b.child("alphaModFix").and_then(|a| a.num::<f32>("amt")).map_or(1., |a| (a / 100_000.).clamp(0., 1.));
                 Some(Paint::Image { data, clip: rec, m, alpha })
             }
+            // A hatch: its background here, its lines with the shape (`hatch::lines`).
+            "pattFill" if f.attr("prst").is_some_and(hatch::is_hatch) => f.child("bgClr").and_then(|c| self.theme.color_alpha(c, ph)).filter(|c| c.1 > 0.).map(|(c, a)| Paint::Solid(c, a as f32)),
             "pattFill" => {
                 let c = |k: &str| f.child(k).and_then(|c| self.theme.color_dml(c));
                 let t = f.attr("prst").and_then(|p| p.strip_prefix("pct")).and_then(|p| p.parse::<f64>().ok()).map_or(0.35, |p| p / 100.);
@@ -465,11 +474,12 @@ impl Slide<'_, '_> {
                 continue;
             }
             let hidden = s.children.first().and_then(|n| n.child("cNvPr")).is_some_and(|c| is_true(c.attr("hidden")));
-            if hidden {
+            let (shown, editable) = self.m.layers.of(s);
+            if hidden || !shown {
                 continue;
             }
             self.m.shapes -= 1;
-            let points = self.m.edit && bookmarks && depth == 0;
+            let points = self.m.edit && bookmarks && depth == 0 && editable;
             let (o0, h0, p0) = (o.cmds.len(), o.checkpoints.len(), o.pars.len());
             self.last = None;
             self.cells.clear();
@@ -500,7 +510,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()) });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -615,7 +625,9 @@ impl Slide<'_, '_> {
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
         let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let mut d = Batch::default();
+        let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         for t in v {
+            let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && matches!(geo.and_then(|g| g.attr("prst")), None | Some("rect"));
             let re = if t.fill { fill.clone() } else { None };
             let tr = stroke.filter(|_| t.line);
@@ -636,6 +648,13 @@ impl Slide<'_, '_> {
                     d.cmds.push(Command::Figure(Box::new(Figure { contours: t.contours, fill: re, stroke: tr })));
                 }
             }
+            if let Some((h, c)) = lines {
+                hatch::lines(&c, h, &mut d.cmds);
+            }
+        }
+        if let (Some(tr), true) = (stroke, measure::is_measure(s)) {
+            let (a, b) = ((g.x + if g.fh { g.w } else { 0. }, g.y + if g.fv { g.h } else { 0. }), (g.x + if g.fh { 0. } else { g.w }, g.y + if g.fv { 0. } else { g.h }));
+            measure::decorate(a, b, tr.thickness, tr.color, self.m.fonts, &mut d.cmds);
         }
         if let Some(u) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| rels.get(i)).filter(|r| r.external) {
             d.links.push(PageLink { bbox, target: u.target.as_str().into() });
@@ -884,6 +903,8 @@ pub struct Reader {
     pub width: f32,
     pub height: f32,
     pub first: i64,
+    /// Hidden and locked layers of a drawing.
+    pub layers: LayerState,
 }
 impl Reader {
     /// Forgets a master, layout or theme read before, because it was edited.
@@ -895,7 +916,7 @@ impl Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
         let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, ..Default::default() };
-        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1) }
+        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x) }
     }
     /// Draws a slide from its tree. When editing, records its shapes.
     #[allow(clippy::too_many_arguments)]
@@ -903,6 +924,7 @@ impl Reader {
         q.refresh();
         let mut m = Engine::with_cache(q, f, &mut self.cache, edit);
         m.only = only;
+        m.layers = self.layers.clone();
         let mut page_idx = Page { width: self.width, height: self.height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: self.width, h: self.height, color: 0xFFFFFF });
         let p = Arc::new(Part { node: x.clone(), rels: Arc::new(rels) });

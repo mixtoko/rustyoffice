@@ -1,5 +1,5 @@
 //! RustyDraw from the user's side: tools, gestures, menus, zoom and export.
-use super::stroke::{ends, shape_pos, GRID};
+use super::stroke::{ends, shape_pos, DrawCmd, GRID};
 use super::*;
 use crate::ui::tests::Bench;
 
@@ -161,7 +161,7 @@ fn freehand_text_and_basic_shapes() {
     let s = slide(&mut b);
     assert!(s.contains("<a:custGeom>") && s.contains("<a:close/>"), "un trazo que vuelve a su principio se cierra");
     // Shapes menu: a star.
-    b.app.drawing_op(OpD::Shape(11));
+    b.app.drawing_op(OpD::Tool(DrawCmd::Shape(5, 1)));
     let p = pant(&mut b, (500., 100.));
     let q = pant(&mut b, (600., 200.));
     drag(&mut b, p, q, 3);
@@ -354,7 +354,7 @@ fn save_odg_and_reopen_it() {
     vd(&mut b).sel = vec![r];
     b.app.make(Action::Impress(Op::Rotate(30)));
     b.app.drawing_op(OpD::NewPage);
-    b.app.drawing_op(OpD::Shape(11));
+    b.app.drawing_op(OpD::Tool(DrawCmd::Shape(5, 1)));
     let (p, q) = (pant(&mut b, (300., 200.)), pant(&mut b, (400., 300.)));
     drag(&mut b, p, q, 3);
     let d = std::env::temp_dir().join(format!("oficina-dibujo-odg-{}", std::process::id()));
