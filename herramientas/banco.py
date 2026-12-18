@@ -32,13 +32,13 @@ def ms(texto):
     return n * {"ns": 1e-6, "µs": 1e-3, "us": 1e-3, "ms": 1.0, "s": 1e3}[v.group(2)]
 
 
-def ejecutar(args, tiempo=300):
+def ejecutar(args, tiempo=300, entorno=None):
     """Output, wall milliseconds, exit code, CPU milliseconds and peak memory (MB) of the process."""
     import threading
     with tempfile.TemporaryFile("w+") as o:
         t = time.perf_counter()
         # Own process group: on timeout all of it goes, medir.sh's compositor included.
-        p = subprocess.Popen(args, stdout=o, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, start_new_session=True)
+        p = subprocess.Popen(args, stdout=o, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, start_new_session=True, env=entorno)
         reloj_fin = threading.Timer(tiempo, lambda: os.killpg(p.pid, 9))
         reloj_fin.start()
         # wait4 gives the usage of this process alone, not of every child.
@@ -52,7 +52,8 @@ def ejecutar(args, tiempo=300):
 
 def captura(b, f, tmp, guion=None):
     a = [b, "--captura", f, os.path.join(tmp, "c.png")] + (["--guion", guion] if guion else [])
-    out, reloj, rc, cpu, rss = ejecutar(a)
+    # Every step too, to tell the first click (which prepares the editor) and Enter apart.
+    out, reloj, rc, cpu, rss = ejecutar(a, entorno=dict(os.environ, GUION_PASOS="1") if guion else None)
     r = {}
     if rc != 0:
         print(f"  warning: {os.path.basename(f)} failed: {out.strip()[-200:]}", file=sys.stderr)
@@ -66,6 +67,14 @@ def captura(b, f, tmp, guion=None):
     m = re.search(r"steps \d+, mean ([\d.]+) ms, max ([\d.]+) ms", out)
     if m:
         r["key_mean_ms"], r["key_max_ms"] = float(m.group(1)), float(m.group(2))
+    m = re.search(r"each step \(ms\): ([\d. ]+)", out)
+    if m and guion:
+        pasos = [float(x) for x in m.group(1).split()]
+        nombres = guion.split("|")
+        if len(pasos) == len(nombres):
+            r["first_click_ms"] = pasos[0]
+            r["enter_max_ms"] = max((x for x, n in zip(pasos, nombres) if n == "k:Intro"), default=0.)
+            r["letter_max_ms"] = max((x for x, n in zip(pasos[1:], nombres[1:]) if n.startswith("t:")), default=0.)
     if not guion:
         r["capture_wall_ms"], r["capture_cpu_ms"], r["capture_peak_rss_MB"] = reloj, cpu, rss
     return r
