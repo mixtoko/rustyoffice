@@ -131,7 +131,6 @@ macro_rules! incluida {
 type ClaveCara = (String, bool, bool);
 
 pub struct Fuentes {
-    fc: OnceLock<Option<Fontconfig>>,
     caras: HashMap<ClaveCara, Arc<Cara>>,
     reserva: HashMap<(u32, bool), Option<Arc<Cara>>>,
     cx: ShapeContext,
@@ -144,7 +143,6 @@ pub struct Fuentes {
 impl Default for Fuentes {
     fn default() -> Self {
         Fuentes {
-            fc: OnceLock::new(),
             caras: HashMap::new(),
             reserva: HashMap::new(),
             cx: ShapeContext::with_max_entries(16),
@@ -153,6 +151,35 @@ impl Default for Fuentes {
             sustituidas: BTreeSet::new(),
         }
     }
+}
+
+/// Fontconfig, shared by every `Fuentes`: loading its configuration takes 10 to 20 ms.
+fn fc() -> Option<&'static Fontconfig> {
+    static FC: OnceLock<Option<Fontconfig>> = OnceLock::new();
+    FC.get_or_init(Fontconfig::new).as_ref()
+}
+
+/// A font that may have a character the requested one lacks.
+struct Candidata {
+    ruta: Option<String>,
+    indice: usize,
+    familia: Option<String>,
+}
+/// System fonts sorted by closeness to sans-serif, as fontconfig gives them; computed once.
+fn candidatas(negrita: bool) -> &'static [Candidata] {
+    static C: [OnceLock<Vec<Candidata>>; 2] = [OnceLock::new(), OnceLock::new()];
+    C[negrita as usize].get_or_init(|| {
+        let Some(fc) = fc() else { return vec![] };
+        let mut p = Pattern::new(fc);
+        p.add_string(FC_FAMILY, c"sans-serif");
+        p.add_integer(FC_WEIGHT, if negrita { 200 } else { 80 });
+        p.font_match();
+        let s = fontconfig::sort_fonts(&p, true);
+        s.iter()
+            .take(400)
+            .map(|m| Candidata { ruta: m.filename().map(String::from), indice: (m.face_index().unwrap_or(0) & 0xFFFF) as usize, familia: m.get_string(FC_FAMILY).map(String::from) })
+            .collect()
+    })
 }
 
 fn abrir(p: &str) -> Option<Datos> {
@@ -186,12 +213,8 @@ impl Fuentes {
         })
     }
 
-    fn fc(&self) -> Option<&Fontconfig> {
-        self.fc.get_or_init(Fontconfig::new).as_ref()
-    }
-
     fn sistema(&self, n: &str, b: bool, i: bool) -> Option<(Arc<Cara>, bool)> {
-        let fc = self.fc()?;
+        let fc = fc()?;
         let mut p = Pattern::new(fc);
         p.add_string(FC_FAMILY, &CString::new(n).ok()?);
         p.add_integer(FC_WEIGHT, if b { 200 } else { 80 });
@@ -249,7 +272,7 @@ impl Fuentes {
         }
         // The family is checked before opening anything: a substitute is not wanted here.
         let igual = {
-            let mut p = Pattern::new(self.fc()?);
+            let mut p = Pattern::new(fc()?);
             p.add_string(FC_FAMILY, &CString::new(nombre).ok()?);
             let m = p.font_match();
             let si = m.get_string(FC_FAMILY).is_some_and(|f| f.eq_ignore_ascii_case(nombre));
@@ -273,19 +296,11 @@ impl Fuentes {
         }
         let ya = self.reserva.values().flatten().find(|f| f.tiene(c)).cloned();
         let r = ya.or_else(|| {
-            let fc = self.fc()?;
-            let mut p = Pattern::new(fc);
-            p.add_string(FC_FAMILY, c"sans-serif");
-            p.add_integer(FC_WEIGHT, if negrita { 200 } else { 80 });
-            p.font_match();
-            let s = fontconfig::sort_fonts(&p, true);
-            let r = s.iter().take(400).find_map(|m| {
-                let d = abrir(m.filename()?)?;
-                let i = (m.face_index().unwrap_or(0) & 0xFFFF) as usize;
-                let cara = Cara::nueva(d, i, m.get_string(FC_FAMILY)?.into(), negrita, false)?;
+            candidatas(negrita).iter().find_map(|m| {
+                let d = abrir(m.ruta.as_deref()?)?;
+                let cara = Cara::nueva(d, m.indice, m.familia.clone()?, negrita, false)?;
                 cara.tiene(c).then(|| Arc::new(cara))
-            });
-            r
+            })
         });
         if self.reserva.len() > 4096 {
             self.reserva.clear();
