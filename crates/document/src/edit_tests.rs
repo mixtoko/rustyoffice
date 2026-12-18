@@ -318,9 +318,9 @@ fn new_header_and_footer() {
 }
 #[test]
 fn next_to_a_field_types_outside() {
-    let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
-    let one = "<w:r><w:fldChar w:fldCharType=\"begin\"/><w:instrText> DATE </w:instrText><w:fldChar w:fldCharType=\"separate\"/><w:t>hoy</w:t><w:fldChar w:fldCharType=\"end\"/></w:r>";
-    let simple = "<w:fldSimple w:instr=\"DATE\"><w:r><w:t>hoy</w:t></w:r></w:fldSimple>";
+    let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> SAVEDATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let one = "<w:r><w:fldChar w:fldCharType=\"begin\"/><w:instrText> SAVEDATE </w:instrText><w:fldChar w:fldCharType=\"separate\"/><w:t>hoy</w:t><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let simple = "<w:fldSimple w:instr=\"SAVEDATE\"><w:r><w:t>hoy</w:t></w:r></w:fldSimple>";
     for (k, c) in [field, one, simple].iter().enumerate() {
         for (before, following) in [("", ""), ("<w:r><w:t>A</w:t></w:r>", "<w:r><w:t>B</w:t></w:r>"), ("<w:r><w:tab/></w:r>", "")] {
             for s in ["x", "x\ty"] {

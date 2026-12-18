@@ -33,6 +33,7 @@ impl SlidesView {
             step: mh + 16.,
         };
         self.place(k);
+        self.notes_page_layout();
         let total = 10. + self.num() as f32 * self.position.step;
         self.scroll_off = self.scroll_off.min((total - h + 10.).max(0.)).max(0.);
     }
@@ -40,6 +41,9 @@ impl SlidesView {
         self.ensure(f);
         if self.extra.mode == Mode::Sorter {
             return self.paint_mode(l, painter, f, area, e, t);
+        }
+        if self.extra.mode == Mode::Outline {
+            return self.paint_outline(l, painter, f, area, e, t);
         }
         self.measure(area);
         if self.in_master() {
@@ -50,10 +54,12 @@ impl SlidesView {
         // Zoomed in, the slide stays inside its area.
         let lz = self.position.canvas;
         l.push_clip(lz[0] * e, lz[1] * e, lz[2] * e, lz[3] * e);
+        self.paint_notes_page(l, e, t);
         self.paint_slide(l, painter, e);
         let mut o = vec![];
         self.layer(&mut o, t);
         self.badges(&mut o, f, t);
+        self.media_marks(&mut o);
         self.drawing_layer(&mut o, t);
         self.draw_overlays(&mut o, f, t);
         painter.paint(l, &o, e, 0., 0.);
@@ -458,6 +464,7 @@ impl App {
             L("Diseño".into(), 72., p(Op::LayoutMenu)),
             L("Animación".into(), 94., p(Op::AnimationMenu)),
             L("Transición".into(), 94., p(Op::TransitionMenu)),
+            L("Presentación".into(), 108., p(Op::Extra(super::OpX::MenuShow))),
             L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::ViewMenu)),
         ];
         // The menus at the end that do not fit go into a "»" menu.

@@ -13,8 +13,15 @@ use ooxml::{resolve, Package, Relationship, Relationships};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+mod animations;
 mod page;
 mod master;
+mod show;
+pub use show::{CustomShow, ShowRange, ShowSettings};
+mod outline;
+mod media;
+pub use media::MediaClip;
+pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 pub use page::Layer;
@@ -60,6 +67,8 @@ struct State {
     generation: u64,
     /// Page size and layers changed here (`page`).
     doc: Option<Arc<page::Doc>>,
+    /// Slide show settings, once changed.
+    show: Option<Arc<show::Stored>>,
 }
 struct Step {
     id: u64,
@@ -118,6 +127,8 @@ pub struct Editor {
     sync_state: std::collections::HashMap<String, u64>,
     /// What the package had for each edited master, layout or theme (and its relations) before.
     previous: std::collections::HashMap<String, [Option<(String, Option<Arc<Vec<u8>>>)>; 2]>,
+    /// Slide show settings as the file had them, read the first time they are needed.
+    show_file: Option<show::Stored>,
 }
 
 fn key(n: &str) -> String {
@@ -275,6 +286,7 @@ impl Editor {
             parsed_masters: false,
             sync_state: Default::default(),
             previous: Default::default(),
+            show_file: None,
         };
         e.layouts = e.read_layouts();
         e.en_memoria = e.q.changes.clone();
@@ -1227,6 +1239,7 @@ impl Editor {
         if !list.children.is_empty() {
             insert(&mut pres.root, list, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz"]);
         }
+        self.write_show(&mut pres, &mut pres_rels, &mut new_ct, &mut written)?;
         // Content types.
         let tp = kinds.root.prefix().to_string();
         let name = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };

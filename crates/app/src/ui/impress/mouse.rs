@@ -47,7 +47,10 @@ impl SlidesView {
         Some((f.id, k as u8))
     }
     pub fn cursor(&self, x: f32, y: f32) -> Cursor {
-        if self.extra.mode != Mode::Normal {
+        if self.extra.mode == Mode::Outline {
+            return Cursor::Text;
+        }
+        if !matches!(self.extra.mode, Mode::Normal | Mode::NotesPage) {
             return if self.grid_thumb_at(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow };
         }
         if !inside(self.position.canvas, x, y) {
@@ -471,6 +474,9 @@ impl App {
         }
     }
     pub(in crate::ui) fn slides_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
+        if let Some(r) = self.outline_key(k, m, text).filter(|r| *r || !m.ctrl) {
+            return r;
+        }
         // In the sorter, Ctrl shortcuts (new slide, duplicate) still work.
         if let Some(r) = self.mode_key(k) {
             if r || !m.ctrl {

@@ -14,6 +14,7 @@ use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::component::Component;
 
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
+mod x11;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -92,6 +93,21 @@ pub trait Screen {
     fn take_change(&mut self) -> bool {
         false
     }
+    /// A window order the show decided by itself (a preview starting or ending).
+    fn show_command(&mut self) -> Option<WindowCommand> {
+        None
+    }
+    /// PRIMARY selection and pasted images (X11), see `ui/clipboard.rs`.
+    fn has_text_selection(&mut self) -> bool {
+        false
+    }
+    fn primary_text(&mut self) -> Option<String> {
+        None
+    }
+    fn place_for_primary_paste(&mut self, _x: f32, _y: f32) -> bool {
+        false
+    }
+    fn paste_image(&mut self, _png: Vec<u8>) {}
 }
 
 impl Screen for App {
@@ -171,6 +187,18 @@ impl Screen for App {
     fn flush(&mut self) {
         self.tabs.clear()
     }
+    fn has_text_selection(&mut self) -> bool {
+        App::has_text_selection(self)
+    }
+    fn primary_text(&mut self) -> Option<String> {
+        App::primary_text(self)
+    }
+    fn place_for_primary_paste(&mut self, x: f32, y: f32) -> bool {
+        App::place_for_primary_paste(self, x, y)
+    }
+    fn paste_image(&mut self, b: Vec<u8>) {
+        App::paste_image(self, b)
+    }
     fn separate_show(&mut self, on: bool) {
         App::separate_show(self, on)
     }
@@ -200,6 +228,9 @@ impl Screen for App {
     }
     fn take_change(&mut self) -> bool {
         App::take_change(self)
+    }
+    fn show_command(&mut self) -> Option<WindowCommand> {
+        App::show_command(self)
     }
 }
 
@@ -312,7 +343,10 @@ impl<P: Screen> Frame<P> {
             }
         }
     }
-    fn activation(&self, e: &ActiveEventLoop, t: String) {
+    fn activation(&mut self, e: &ActiveEventLoop, t: String) {
+        if self.activate_x11(&t) {
+            return;
+        }
         let Some((w, _)) = &self.window else { return };
         if crate::platform::activation(e, w, t) {
             return;
@@ -411,6 +445,8 @@ impl<P: Screen> Frame<P> {
                 if let Some(s) = self.clipboard.paste() {
                     let h = if self.app.wants_html() { self.clipboard.html() } else { None };
                     self.app.paste_with(&s, h);
+                } else {
+                    self.paste_image();
                 }
             }
             Some(WindowCommand::OpenExternal(d)) => {
@@ -562,6 +598,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             self.activation(e, t);
             return;
         }
+        if let Event::PrimaryRequested = ev {
+            return self.answer_primary();
+        }
         if matches!(&ev, Event::Open(_)) {
             if let Some((w, _)) = &self.window {
                 w.focus_window();
@@ -574,6 +613,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         self.run_request(e, o);
     }
     fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+        if let Some(o) = self.app.show_command() {
+            self.run_request(e, Some(o));
+        }
         // Idle means no timer at all; the presenter console asks for one tick a second.
         e.set_control_flow(match self.app.next_tick() {
             Some(t) => ControlFlow::WaitUntil(t),
@@ -677,9 +719,12 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         self.button = false;
                         let o = self.app.release(x, y);
                         self.run_request(e, o);
+                        self.selection_changed();
                     }
                     (MouseButton::Middle, ElementState::Pressed) => {
-                        self.app.press_middle(x, y);
+                        if !self.paste_primary(x, y) {
+                            self.app.press_middle(x, y);
+                        }
                         self.redraw();
                     }
                     (MouseButton::Right, ElementState::Pressed) => {
@@ -736,6 +781,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                 };
                 let o = self.app.key(k, self.mods, text);
                 self.run_request(e, o);
+                self.selection_changed();
             }
             _ => {}
         }

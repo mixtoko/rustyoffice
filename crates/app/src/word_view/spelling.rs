@@ -28,6 +28,7 @@ pub fn default_lang() -> Arc<str> {
 }
 pub fn refresh_default_lang() -> Arc<str> {
     let s: Arc<str> = crate::settings::lang().into();
+    ::spellcheck::hyphen::set_default_language(&s);
     *DEFAULT_LANG_CACHE.write().unwrap_or_else(|e| e.into_inner()) = Some(s.clone());
     s
 }

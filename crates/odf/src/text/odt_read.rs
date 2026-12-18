@@ -211,6 +211,7 @@ impl<'a> Reader<'a> {
             self.set(vec![Block::P(Paragraph { ins, ..Default::default() })]);
         }
         self.doc.sections = std::mem::take(&mut self.sections);
+        super::typography::settle_hyphenation(&mut self.doc);
         if self.doc.sections.iter().all(|s| s.blocks.is_empty()) {
             self.doc.sections.last_mut().unwrap().blocks.push(Block::P(Paragraph::default()));
         }
@@ -236,6 +237,10 @@ impl<'a> Reader<'a> {
                 self.doc.default_pp = self.para_props_of(p, 0.);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
+            self.doc.hyphenation = super::typography::odt_hyphenate(d.child("style:text-properties")) == Some(true);
+        }
+        if let Some(s) = styles.child("office:styles") {
+            self.doc.line_numbering = super::typography::odt_line_numbering(s);
         }
         if let Some(o) = styles.path(&["office:styles", "text:outline-style"]) {
             let l = self.list_of(o);
@@ -261,6 +266,7 @@ impl<'a> Reader<'a> {
             }
             let left = self.left_of(e.attr("style:parent-style-name"), 0);
             let mut pp = e.child("style:paragraph-properties").map(|p| self.para_props_of(p, left)).unwrap_or_default();
+            pp.hyphenate = super::typography::odt_hyphenate(e.child("style:text-properties"));
             let level = e.attr("style:default-outline-level").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=10).contains(n));
             if let Some(n) = level {
                 pp.outline = Some(n.min(9));
@@ -433,6 +439,7 @@ impl<'a> Reader<'a> {
         r.background = a("fo:background-color").and_then(hex);
         r.borders = borders_of(p);
         r.rtl = a("style:writing-mode").map(|w| w.starts_with("rl"));
+        super::typography::odt_paragraph(p, &mut r);
         r
     }
 
@@ -544,6 +551,10 @@ impl<'a> Reader<'a> {
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);
+                p.col_widths = super::typography::odt_columns(c, p.width - mg[1] - mg[3]);
+                if !p.col_widths.is_empty() {
+                    p.columns = p.col_widths.len() as u32;
+                }
                 p.col_separator = c.child("style:column-sep").is_some_and(|l| l.attr("style:style") != Some("none") && l.attr("style:width").and_then(length).is_none_or(|w| w > 0.));
             }
             p.page_num_format = match x.attr("style:num-format") {
@@ -843,7 +854,8 @@ impl<'a> Reader<'a> {
             let parent = a.attr("style:parent-style-name").map(String::from);
             let size = parent.as_deref().map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
             let left = self.left_of(parent.as_deref(), 0);
-            let pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, left)).unwrap_or_default();
+            let mut pp = a.child("style:paragraph-properties").map(|p| self.para_props_of(p, left)).unwrap_or_default();
+            pp.hyphenate = super::typography::odt_hyphenate(a.child("style:text-properties"));
             let pc = a.child("style:text-properties").map(|t| self.rp_of(t, size)).unwrap_or_default();
             return (parent, pp, pc, Some(a));
         }
@@ -882,7 +894,9 @@ impl<'a> Reader<'a> {
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
             ins.insert(0, Ins::Break(Break::Column));
         }
-        Paragraph { style, pp, pc, list, ins }
+        let mut p = Paragraph { style, pp, pc, list, ins };
+        super::typography::odt_word_letters(&mut p);
+        p
     }
 
     fn inline(&mut self, e: &'a E, ctx: &Ctx, o: &mut Vec<Ins>, spacing: &mut bool) {
@@ -1033,6 +1047,7 @@ impl<'a> Reader<'a> {
             }
             "text:page-number" => field(o, Field::Page, x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
+            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") => text(o, x.text(), ctx),
             "text:date" => field(o, Field::Date, x, ctx),
             "text:time" => field(o, Field::Hour, x, ctx),
             "text:title" => field(o, Field::Title, x, ctx),
@@ -1205,7 +1220,8 @@ impl<'a> Reader<'a> {
             }
         };
         let middle = self.middle(img)?;
-        Some(Ins::Image(Image { middle, width, height, anchor, description }))
+        let washout = ga("draw:color-mode") == Some("watermark");
+        Some(Ins::Image(Image { middle, width, height, anchor, description, washout }))
     }
 
     fn middle(&mut self, img: &E) -> Option<usize> {
