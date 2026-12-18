@@ -355,7 +355,6 @@ Coma	Comma
 Definir área de impresión	Define Print Range
 Delante de:	Insert before:
 Descendente	Descending
-Desproteger hoja	Unprotect Sheet
 Dirección    	Direction   
 Día	Day
 Día laborable	Weekday
@@ -392,7 +391,6 @@ Ordenar por  	Sort by
 Ordenar {}	Sort {}
 Ordenar…	Sort…
 Otro 	Other 
-Proteger hoja	Protect Sheet
 Punto y coma	Semicolon
 Quitada 1 fila repetida	Removed 1 duplicate row
 Quitadas {} filas repetidas	Removed {} duplicate rows
@@ -1478,3 +1476,29 @@ no es una hoja	not a spreadsheet
 no se ha podido cambiar la celda	the cell could not be changed
 ya no se está escribiendo	no longer being edited
 las notas han cambiado	the notes have changed
+Cambiar el alto de las filas	Change the height of rows
+Cambiar el ancho de las columnas	Change the width of columns
+Contraseña	Password
+Dar formato a las celdas	Format cells
+Desproteger hoja…	Unprotect Sheet…
+Desproteger la estructura del libro	Unprotect Workbook Structure
+Desproteger la estructura del libro…	Unprotect Workbook Structure…
+Desproteger la hoja	Unprotect Sheet
+Estructura del libro desprotegida	Workbook structure unprotected
+Estructura del libro protegida	Workbook structure protected
+Insertar columnas	Insert columns
+Insertar filas	Insert rows
+Insertar hipervínculos	Insert hyperlinks
+Las contraseñas no coinciden	The passwords do not match
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	Sheets cannot be added, deleted, moved, hidden or renamed.
+Ordenar	Sort
+Proteger hoja…	Protect Sheet…
+Proteger la estructura del libro	Protect Workbook Structure
+Proteger la estructura del libro…	Protect Workbook Structure…
+Proteger la hoja «{}»	Protect Sheet “{}”
+Repetir contraseña	Confirm password
+Seleccionar celdas protegidas	Select protected cells
+Seleccionar celdas sin proteger	Select unprotected cells
+Sin contraseña, cualquiera puede quitar la protección.	Without a password, anyone can remove the protection.
+Todos los usuarios de esta hoja pueden:	All users of this sheet can:
+Usar el filtro automático	Use AutoFilter

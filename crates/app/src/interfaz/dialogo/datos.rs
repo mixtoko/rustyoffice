@@ -62,7 +62,6 @@ fn nombres_columnas(l: &::hoja::Libro, h: &Hoja, r: Rango, encabezado: bool) -> 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in super::super) enum HaceHoja {
     Ocultar(u16),
-    Proteger(u16, bool),
     Area(bool),
 }
 
@@ -70,7 +69,9 @@ impl App {
     /// Extra entries for the sheet tab menu.
     pub(in super::super) fn opciones_hoja(&mut self, i: usize, v: &mut Vec<barra::Opcion>) {
         let Some(vh) = self.vista_hoja() else { return };
-        let Some(h) = vh.libro.hojas.get(i).cloned() else { return };
+        if vh.libro.hojas.get(i).is_none() {
+            return;
+        }
         let ocultas = vh.libro.hojas.iter().any(|h| h.oculta);
         let i16 = i.min(u16::MAX as usize) as u16;
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
@@ -79,7 +80,7 @@ impl App {
         if ocultas {
             v.push(op("Mostrar hojas ocultas…", "", abre(Abre::MostrarHojas)));
         }
-        v.push(op(if h.protegida { "Desproteger hoja" } else { "Proteger hoja" }, "", hace(HaceHoja::Proteger(i16, !h.protegida))));
+        v.extend(self.opcion_proteger(Some(i)));
     }
     /// Entries of the «Datos» menu that belong to this module.
     pub(in super::super) fn opciones_datos(&mut self, v: &mut Vec<barra::Opcion>) {
@@ -98,6 +99,10 @@ impl App {
         if area {
             v.push(op("Quitar área de impresión", "", hace(HaceHoja::Area(false))));
         }
+        let activa = self.vista_hoja().map(|v| v.idx);
+        v.push(raya());
+        v.extend(self.opcion_proteger(activa));
+        v.extend(self.opcion_proteger(None));
     }
     pub(in super::super) fn hacer_hoja(&mut self, a: HaceHoja) {
         if !self.poder_editar() || !self.confirmar_celda(0, 0) {
@@ -112,11 +117,6 @@ impl App {
                         let j = v.libro.activa;
                         v.ir_a_hoja(j);
                     }
-                }
-            }
-            HaceHoja::Proteger(i, si) => {
-                if self.editar(|e, v| e.proteger(&mut v.libro, i as usize, si)).is_some() {
-                    self.anotar(if si { "Hoja protegida: las celdas bloqueadas no se pueden cambiar" } else { "Hoja desprotegida" });
                 }
             }
             HaceHoja::Area(si) => {

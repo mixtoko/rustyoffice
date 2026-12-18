@@ -10,6 +10,7 @@ mod datos;
 mod formato;
 mod grafico;
 mod pegado;
+mod proteger;
 mod validacion;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -51,6 +52,9 @@ pub(super) enum Abre {
     MoverHoja(u16),
     ColorHoja(u16),
     MostrarHojas,
+    /// Protect or unprotect a sheet; `None` is the workbook structure.
+    Proteger(Option<u16>),
+    Desproteger(Option<u16>),
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -59,6 +63,8 @@ pub(super) enum Control {
     /// Texto gris que ocupa el resto de la fila.
     Tenue(String),
     Campo { id: u8, ancho: f32 },
+    /// A field that shows dots instead of what is typed.
+    Clave { id: u8, ancho: f32 },
     Casilla { id: u8, texto: String, si: bool },
     Desplegable { id: u8, ancho: f32, opciones: Vec<String>, elegida: usize },
     Lista { id: u8, ancho: f32, filas: usize, opciones: Vec<String>, elegida: usize },
@@ -274,6 +280,8 @@ impl App {
                 Abre::Grafico => self.abrir_grafico(),
                 Abre::Nota => self.abrir_nota(),
                 Abre::Enlace => self.abrir_enlace(),
+                Abre::Proteger(i) => self.abrir_proteger(i, true),
+                Abre::Desproteger(i) => self.abrir_proteger(i, false),
                 x => self.abrir_datos(x),
             }
             return;
@@ -512,6 +520,28 @@ impl App {
                     self.escritos.push((Cual::Dialogo(id), e));
                 } else {
                     self.recortado_crudo(o, &campo.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
+                }
+                self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
+                d.orden.push((id, Tipo::Campo, 0, 0));
+                d.cajas.insert(id, c);
+                ancho + 8.
+            }
+            Control::Clave { id, ancho } => {
+                let c = [xx, yy, ancho, ch];
+                let foco = d.foco == id;
+                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
+                o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
+                let campo = d.campos.get(&id).cloned().unwrap_or_default();
+                // Dots, one per character; the cursor keeps its place among them.
+                let puntos = |i: usize| campo.texto.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
+                let oculto = Campo { texto: "•".repeat(campo.texto.chars().count()), cur: puntos(campo.cur), ancla: puntos(campo.ancla) };
+                let caja = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
+                if foco {
+                    let cara = self.fuentes.buscar("Carlito", false, false);
+                    // Not in `escritos`: a click places no cursor in the hidden text.
+                    self.pintar_campo(o, &oculto, caja, &cara, TAM, t.texto, t);
+                } else {
+                    self.recortado_crudo(o, &oculto.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
                 }
                 self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
                 d.orden.push((id, Tipo::Campo, 0, 0));
