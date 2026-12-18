@@ -1,5 +1,5 @@
-//! Lo que se hace con una hoja entera: ocultarla, moverla, copiarla, su color de pestaña,
-//! su área de impresión y su protección.
+//! What is done with a whole sheet: hide it, move it, copy it, its tab color,
+//! its print area and its protection.
 use crate::edicion::{err, Editor, R};
 use crate::funciones::citar_hoja;
 use crate::volcar::{alrededor, insertar, ORDEN};
@@ -12,7 +12,7 @@ pub(crate) const LIBRO: &[&str] = &[
     "fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups", "externalReferences", "definedNames", "calcPr",
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];
-/// Lo que una copia de hoja no se lleva: apunta a partes que no pueden compartirse.
+/// What a sheet copy does not take along: it points to parts that cannot be shared.
 const NO_SE_COPIA: &[&str] = &["drawing", "legacyDrawing", "legacyDrawingHF", "picture", "oleObjects", "controls", "tableParts", "webPublishItems"];
 const AREA: &str = "_xlnm.Print_Area";
 
@@ -21,7 +21,7 @@ impl Editor {
         let p = self.parte_libro.clone();
         editar(&mut self.paquete, &p, |a| Ok(f(a))).map_err(err)
     }
-    /// Las posiciones de hojas que guarda el libro, con otro orden.
+    /// The sheet positions stored by the workbook, with a different order.
     fn permutar(&mut self, nueva: &dyn Fn(usize) -> usize) -> R<()> {
         self.libro_xml(|a| {
             let mover = |e: &mut Elem, k: &str| {
@@ -64,7 +64,7 @@ impl Editor {
                     }
                 }
             })?;
-            // La pestaña activa al abrir no puede ser una oculta.
+            // The tab active on opening cannot be a hidden one.
             s.libro_xml(|a| {
                 if let Some(v) = a.raiz.hijo_mut("bookViews") {
                     for e in v.elems_mut() {
@@ -85,7 +85,7 @@ impl Editor {
         })
     }
 
-    /// Lleva la hoja `i` a la posición `a`.
+    /// Moves sheet `i` to position `a`.
     pub fn mover_hoja(&mut self, l: &mut Libro, i: usize, a: usize) -> R<()> {
         let n = l.hojas.len();
         if i >= n || a >= n {
@@ -118,8 +118,8 @@ impl Editor {
         })
     }
 
-    /// Copia la hoja `i` detrás de ella, con otro nombre. Devuelve su posición.
-    /// Gráficos, imágenes, comentarios y tablas no van en la copia: se avisa.
+    /// Copies sheet `i` right after it, with another name. Returns its position.
+    /// Charts, images, comments and tables do not go into the copy: a warning is given.
     pub fn copiar_hoja(&mut self, l: &mut Libro, i: usize) -> R<(usize, bool)> {
         if self.es_csv() {
             return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
@@ -136,7 +136,7 @@ impl Editor {
             s.volcar(l)?;
             let origen = s.partes[i].clone();
             let x = crate::trozos::texto(&s.paquete.parte(&origen).map_err(err)?).map_err(err)?;
-            // Los enlaces de fuera necesitan su relación en la copia.
+            // External links need their relationship in the copy.
             let rels = s.paquete.relaciones(&origen);
             let mut fuera = vec![];
             let mut perdido = false;
@@ -146,7 +146,7 @@ impl Editor {
                     for k in NO_SE_COPIA {
                         perdido |= a.raiz.quitar(k);
                     }
-                    // Lo de extLst que apunta a otras partes (segmentaciones, escalas de tiempo).
+                    // The extLst entries that point to other parts (slicers, timelines).
                     if let Some(ext) = a.raiz.hijo_mut("extLst") {
                         let antes = ext.hijos.len();
                         ext.hijos.retain(|h| {
@@ -171,7 +171,7 @@ impl Editor {
                             }
                         }
                     }
-                    // Una sola hoja elegida en el libro: la copia no.
+                    // A single selected sheet in the workbook: not the copy.
                     if let Some(v) = a.raiz.hijo_mut("sheetViews") {
                         v.elems_mut().for_each(|e| e.quitar_atr("tabSelected"));
                     }
@@ -207,7 +207,7 @@ impl Editor {
                 v.insert(tras, e);
             })?;
             s.permutar(&|k| if k >= tras { k + 1 } else { k })?;
-            // Área de impresión y títulos, con el nombre nuevo.
+            // Print area and titles, with the new name.
             let (viejo, nuevo) = (citar_hoja(&base), citar_hoja(&nombre));
             s.libro_xml(|a| {
                 let Some(n) = a.raiz.hijo("definedNames") else { return };
@@ -233,7 +233,7 @@ impl Editor {
         })
     }
 
-    /// Color de la pestaña; `None` lo quita.
+    /// Tab color; `None` removes it.
     pub fn color_pestana(&mut self, l: &mut Libro, i: usize, color: Option<u32>) -> R<()> {
         if self.es_csv() {
             return Err("Un CSV no guarda colores".into());
@@ -277,7 +277,7 @@ impl Editor {
         })
     }
 
-    /// Protege la hoja sin contraseña, o la desprotege si no la tiene.
+    /// Protects the sheet without a password, or unprotects it if it has none.
     pub fn proteger(&mut self, l: &mut Libro, i: usize, si: bool) -> R<()> {
         if l.hojas.get(i).ok_or("No existe esa hoja")?.protegida == si {
             return Ok(());
@@ -291,7 +291,7 @@ impl Editor {
         }
     }
 
-    /// Área de impresión de la hoja; `None` la quita.
+    /// Print area of the sheet; `None` removes it.
     pub fn area_impresion(&mut self, l: &mut Libro, i: usize, r: Option<Rango>) -> R<()> {
         if self.es_csv() {
             return Err("Un CSV no guarda el área de impresión".into());
@@ -376,7 +376,7 @@ mod pruebas {
         assert!(e.ocultar_hoja(&mut l, 2, true).is_err());
         e.ocultar_hoja(&mut l, 0, false).unwrap();
         e.ocultar_hoja(&mut l, 1, false).unwrap();
-        // Mover A al final: su área de impresión la sigue.
+        // Move A to the end: its print area follows it.
         e.mover_hoja(&mut l, 0, 2).unwrap();
         assert_eq!(nombres(&l), ["B", "C", "A"]);
         let r = releer(&mut e, &l);
@@ -384,7 +384,7 @@ mod pruebas {
         assert_eq!(r.zona_impresa(2).0, vec![Rango::leer("A1:C9").unwrap()]);
         assert!(r.zona_impresa(0).0.is_empty());
         assert_eq!(r.visible(&r.hojas[2], 0, 0), "soy A");
-        // Copiar A, con su área.
+        // Copy A, with its area.
         let (k, _) = e.copiar_hoja(&mut l, 2).unwrap();
         assert_eq!(nombres(&l), ["B", "C", "A", "A (2)"]);
         let r = releer(&mut e, &l);
@@ -392,7 +392,7 @@ mod pruebas {
         assert_eq!(r.zona_impresa(k).0, vec![Rango::leer("A1:C9").unwrap()]);
         let n = r.nombres.iter().find(|x| x.hoja == Some(k)).unwrap();
         assert!(n.formula.starts_with("'A (2)'!"));
-        // Cada paso se deshace.
+        // Each step is undone.
         e.deshacer(&mut l, false).unwrap();
         e.deshacer(&mut l, false).unwrap();
         assert_eq!(nombres(&l), ["A", "B", "C"]);

@@ -1,4 +1,4 @@
-//! Libro en blanco.
+//! Blank workbook.
 use ooxml::arbol::escapar;
 use ooxml::Paquete;
 

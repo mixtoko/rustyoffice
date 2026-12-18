@@ -1,7 +1,7 @@
-//! Recorre XML sin convertirlo en árbol, para copiar tal cual lo que no cambia.
+//! Walks through XML without turning it into a tree, to copy what does not change as it is.
 use ooxml::Error;
 
-/// Un elemento dentro de un texto mayor. Las posiciones son del texto entero.
+/// An element inside a larger text. Positions are relative to the whole text.
 #[derive(Clone, Copy, Debug)]
 pub struct Trozo<'a> {
     pub nombre: &'a str,
@@ -21,7 +21,7 @@ impl<'a> Trozo<'a> {
         &s[self.ini..self.fin]
     }
 }
-/// Pares nombre y valor, sin deshacer las entidades.
+/// Name and value pairs, without decoding the entities.
 pub fn atributos(a: &str) -> impl Iterator<Item = (&str, &str)> {
     let mut r = a;
     std::iter::from_fn(move || {
@@ -35,7 +35,7 @@ pub fn atributos(a: &str) -> impl Iterator<Item = (&str, &str)> {
         Some((k, v))
     })
 }
-/// Los atributos con esos cambiados, añadidos o quitados (sin valor).
+/// The attributes with those changed, added or removed (no value).
 pub fn con_atributos(a: &str, cambios: &[(&str, Option<String>)]) -> String {
     let mut o = String::with_capacity(a.len() + 16);
     for (k, v) in atributos(a).filter(|x| !cambios.iter().any(|c| c.0 == x.0)) {
@@ -53,7 +53,7 @@ pub fn con_atributos(a: &str, cambios: &[(&str, Option<String>)]) -> String {
 fn mal() -> Error {
     Error::Danado("XML mal formado".into())
 }
-/// Fin de la etiqueta que empieza en `i`, incluido el `>`.
+/// End of the tag that starts at `i`, including the `>`.
 fn etiqueta(b: &[u8], i: usize) -> Result<usize, Error> {
     let mut q = 0u8;
     for (k, c) in b[i..].iter().enumerate() {
@@ -86,8 +86,8 @@ fn saltar(s: &str, i: usize) -> Result<Option<usize>, Error> {
     }
 }
 
-/// Siguiente elemento a partir de `i`, con todo lo que tiene dentro. `None` al acabar o al
-/// llegar al cierre del padre.
+/// Next element from `i` on, with everything it has inside. `None` at the end or on
+/// reaching the parent's closing tag.
 pub fn siguiente(s: &str, mut i: usize) -> Result<Option<Trozo<'_>>, Error> {
     let b = s.as_bytes();
     loop {
@@ -130,7 +130,7 @@ pub fn siguiente(s: &str, mut i: usize) -> Result<Option<Trozo<'_>>, Error> {
         p = f;
     }
 }
-/// Hijos directos de un fragmento.
+/// Direct children of a fragment.
 pub fn hijos(s: &str) -> Result<Vec<Trozo<'_>>, Error> {
     let mut v = vec![];
     let mut i = 0;
@@ -141,9 +141,9 @@ pub fn hijos(s: &str) -> Result<Vec<Trozo<'_>>, Error> {
     Ok(v)
 }
 
-/// Una hoja partida en lo de antes y después de las celdas, y sus filas.
+/// A sheet split into what comes before and after the cells, and its rows.
 pub struct Partes<'a> {
-    /// Prefijo de los nombres, con los dos puntos.
+    /// Prefix of the names, with the colon.
     pub pre: &'a str,
     pub antes: &'a str,
     pub attrs: &'a str,
@@ -189,7 +189,7 @@ pub fn partir(s: &str) -> Result<Partes<'_>, Error> {
     }
     Err(Error::Danado("la hoja no tiene celdas".into()))
 }
-/// Texto de una parte, sea cual sea su codificación.
+/// Text of a part, whatever its encoding.
 pub fn texto(b: &[u8]) -> Result<String, Error> {
     if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) {
         return Ok(String::from_utf8_lossy(&ooxml::arbol::Arbol::leer(b)?.escribir()).into_owned());

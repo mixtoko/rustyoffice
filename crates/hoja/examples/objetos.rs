@@ -1,4 +1,4 @@
-//! En memoria: pone un gráfico en la primera hoja, mueve y quita lo que hay, y lo vuelve a abrir. No escribe nada.
+//! In memory: puts a chart on the first sheet, moves and removes what is there, and opens it again. Writes nothing.
 use hoja::{edicion::Editor, Libro, Rango};
 fn main() {
     for (n, p) in std::env::args().skip(1).enumerate() {

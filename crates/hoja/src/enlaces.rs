@@ -1,4 +1,4 @@
-//! Hipervínculos de las celdas: a una web, a un correo o a otro sitio del libro.
+//! Cell hyperlinks: to a web page, to an email address or to another place in the workbook.
 use crate::edicion::{err, Editor, R};
 use crate::validacion::restar;
 use crate::volcar::{alrededor, insertar, ORDEN};
@@ -11,7 +11,7 @@ use std::sync::Arc;
 const TIPO: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-/// Lo que se guarda de un destino escrito: web o correo fuera, `#Hoja!A1` dentro.
+/// What is stored for a typed target: web or email outside, `#Hoja!A1` inside.
 pub fn destino_valido(d: &str) -> Result<String, String> {
     let d = d.trim();
     if d.is_empty() {
@@ -30,7 +30,7 @@ pub fn destino_valido(d: &str) -> Result<String, String> {
 }
 
 impl Editor {
-    /// Pone (`Some`) o quita (`None`) el enlace de una celda; con texto, lo escribe en ella.
+    /// Sets (`Some`) or removes (`None`) the link of a cell; with text, writes it into the cell.
     pub fn enlazar(&mut self, l: &mut Libro, i: usize, (f, c): (u32, u32), destino: Option<String>, texto: Option<String>) -> R<()> {
         if self.es_csv() {
             return Err("Un CSV no guarda enlaces: guárdalo como Excel".into());
@@ -48,7 +48,7 @@ impl Editor {
             let x = crate::trozos::texto(&s.paquete.parte(&parte).map_err(err)?).map_err(err)?;
             let mut quitados: BTreeSet<String> = BTreeSet::new();
             let mut nuevo_id = None;
-            // Una relación nueva para el destino de fuera.
+            // A new relationship for the external target.
             if let Some(d) = destino.as_ref().filter(|d| !d.starts_with('#')) {
                 let r = rels_de(&parte);
                 if !s.paquete.existe(&r) {
@@ -76,7 +76,7 @@ impl Editor {
                     let mut viejos: Vec<Elem> = a.raiz.hijo("hyperlinks").map(|b| b.elems().filter(|e| e.es("hyperlink")).cloned().collect()).unwrap_or_default();
                     let bloque = a.raiz.hijo("hyperlinks").map(|b| b.sin_hijos());
                     a.raiz.quitar("hyperlinks");
-                    // Los que tapan la celda se quedan con el resto de su rango.
+                    // The ones that cover the cell keep the rest of their range.
                     let mut quedan = vec![];
                     for e in viejos.drain(..) {
                         let Some(r) = e.atr("ref").and_then(|r| Rango::leer(&r)) else {
@@ -119,7 +119,7 @@ impl Editor {
                         Some(b) => a.copia(&b),
                         None => a.nuevo(&format!("{pre}hyperlinks")),
                     };
-                    // El prefijo r: tiene que estar declarado en la hoja.
+                    // The r: prefix has to be declared in the sheet.
                     if !a.raiz.atr("xmlns:r").is_some_and(|v| v == REL) && nuevo_id.is_some() {
                         b.poner_atr("xmlns:r", REL);
                     }
@@ -131,7 +131,7 @@ impl Editor {
             )
             .map_err(err)?;
             s.paquete.poner(&parte, n.into_bytes());
-            // Las relaciones que ya nadie usa.
+            // The relationships nobody uses any more.
             if !quitados.is_empty() {
                 let usados: BTreeSet<String> = {
                     let t = String::from_utf8_lossy(&s.paquete.parte(&parte).map_err(err)?).into_owned();
@@ -162,7 +162,7 @@ impl Editor {
             if let Some(t) = texto.filter(|t| !t.is_empty()) {
                 s.sin_apuntar(|s| s.escribir(l, i, vec![(f, c, t)]))?;
             }
-            // Con la pinta de enlace, como lo dejan Excel y Calc.
+            // With the look of a link, as Excel and Calc leave it.
             if destino.is_some() && !habia {
                 s.sin_apuntar(|s| s.estilo(l, i, celda, &|_, _| vec![Estilizar::Color(Some(0x0563C1)), Estilizar::Subrayado(true)]))?;
             }
@@ -203,7 +203,7 @@ mod pruebas {
         assert_eq!(r.hojas[0].enlace(0, 0), Some("https://ejemplo.es/a?b=1&c=2"));
         assert_eq!(r.hojas[0].enlace(1, 0), Some("#Hoja1!C5"));
         assert_eq!(r.visible(&r.hojas[0], 0, 0), "Web");
-        // Cambiar deja una sola relación; quitar la borra.
+        // Changing leaves a single relationship; removing deletes it.
         e.enlazar(&mut l, 0, (0, 0), Some("mailto:ana@ejemplo.es".into()), None).unwrap();
         let r = releer(&mut e, &l);
         assert_eq!(r.hojas[0].enlace(0, 0), Some("mailto:ana@ejemplo.es"));
@@ -214,7 +214,7 @@ mod pruebas {
         e.enlazar(&mut l, 0, (1, 0), None, None).unwrap();
         let r = releer(&mut e, &l);
         assert!(r.hojas[0].enlaces.is_empty());
-        // Deshacer en un paso, con el texto.
+        // Undo in one step, together with the text.
         for _ in 0..5 {
             e.deshacer(&mut l, false).unwrap();
         }

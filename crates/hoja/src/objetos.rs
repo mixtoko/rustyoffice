@@ -1,4 +1,4 @@
-//! Gráficos nuevos, y mover o quitar lo que flota sobre la hoja.
+//! New charts, and moving or removing what floats over the sheet.
 use crate::edicion::{Editor, R};
 use crate::{letras, Ancla, Contenido, Hoja, Libro, Objeto, Punto, Rango, Tipo, MAX_COLS, MAX_FILAS};
 use ooxml::arbol::{escapar, Arbol, Elem};
@@ -10,7 +10,7 @@ use std::sync::Arc;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
 const EMU: f64 = 9525.;
-/// Tamaño de un gráfico nuevo, en píxeles.
+/// Size of a new chart, in pixels.
 const TAM: (f64, f64) = (480., 290.);
 
 pub const GRAFICOS: [&str; 6] = ["Columnas", "Barras", "Líneas", "Áreas", "Circular", "Dispersión"];
@@ -21,7 +21,7 @@ fn err(e: ooxml::Error) -> String {
 fn texto(h: &Hoja, f: u32, c: u32) -> bool {
     h.celda(f, c).is_some_and(|x| matches!(x.tipo, Tipo::Compartido | Tipo::Propio))
 }
-/// El punto de la hoja en esos píxeles.
+/// The point of the sheet at those pixels.
 pub(crate) fn punto(h: &Hoja, x: f64, y: f64) -> Punto {
     let (x, y) = (x.max(0.), y.max(0.));
     let (col, fila) = (h.ancho.indice(x, MAX_COLS), h.alto.indice(y, MAX_FILAS));
@@ -30,7 +30,7 @@ pub(crate) fn punto(h: &Hoja, x: f64, y: f64) -> Punto {
 fn en_px(h: &Hoja, p: &Punto) -> (f64, f64) {
     (h.ancho.pos(p.col) + p.dx.clamp(0., h.ancho.tam(p.col)), h.alto.pos(p.fila) + p.dy.clamp(0., h.alto.tam(p.fila)))
 }
-/// Izquierda, arriba, ancho y alto en píxeles de hoja.
+/// Left, top, width and height in sheet pixels.
 pub fn caja(h: &Hoja, a: &Ancla) -> [f64; 4] {
     match a {
         Ancla::Dos(a, b) => {
@@ -44,11 +44,11 @@ pub fn caja(h: &Hoja, a: &Ancla) -> [f64; 4] {
     }
 }
 
-/// XML del gráfico. Cada columna es una serie; si hay más columnas que filas, cada fila.
+/// XML of the chart. Each column is a series; if there are more columns than rows, each row.
 pub(crate) fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
     let dispersion = tipo == 5;
     let tumbado = r.c1 - r.c0 > r.f1 - r.f0 && !dispersion;
-    // Todo en términos de series (s) y puntos (p).
+    // Everything in terms of series (s) and points (p).
     let (ns, np) = if tumbado { (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1) } else { (r.c1 - r.c0 + 1, r.f1 - r.f0 + 1) };
     let celda = |s: u32, p: u32| if tumbado { (r.f0 + s, r.c0 + p) } else { (r.f0 + p, r.c0 + s) };
     let es_texto = |s: u32, p: u32| texto(h, celda(s, p).0, celda(s, p).1);
@@ -57,7 +57,7 @@ pub(crate) fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
         h.celda(f, c).is_some_and(|x| x.tipo == Tipo::Num && l.estilos.formato(x.estilo).es_fecha())
     };
     let esquina = h.celda(r.f0, r.c0).is_none_or(|x| x.tipo == Tipo::Vacia);
-    // La primera serie son las categorías si lleva textos, fechas o una esquina vacía.
+    // The first series is the categories if it holds texts, dates or an empty corner.
     let cab = (ns > 1 || np > 1) && np > 1 && (0..ns).any(|s| es_texto(s, 0)) && (0..ns).all(|s| es_texto(s, 0) || s == 0);
     let p0 = cab as u32;
     let cat = ns > 1 && (dispersion || cab && esquina || (p0..np).take(200).any(|p| es_texto(0, p) || fecha(0, p)));
@@ -107,7 +107,7 @@ pub(crate) fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
         if cab {
             let _ = write!(series, "<c:tx>{}</c:tx>", cadenas(s, 0, 0));
         }
-        // El color va escrito: no todos los programas lo sacan del tema.
+        // The color is written out: not every program takes it from the theme.
         let color = |i: usize| format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", l.estilos.tema.por_nombre(&format!("accent{}", i % 6 + 1)).unwrap_or(0x4472C4));
         let c = color(i);
         series += &match tipo {
@@ -162,7 +162,7 @@ pub(crate) fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
         _ => eje("catAx", 111111, 222222, pa, "<c:numFmt formatCode=\"General\" sourceLinked=\"1\"/>") + &eje("valAx", 222222, 111111, pb, rejilla),
     };
     let leyenda = if circular || hasta - s0 > 1 { "<c:legend><c:legendPos val=\"b\"/><c:overlay val=\"0\"/></c:legend>" } else { "" };
-    // Con una sola serie con nombre, el nombre es el título.
+    // With a single named series, the name is the title.
     let titulo = if cab && hasta - s0 == 1 { "<c:title><c:overlay val=\"0\"/></c:title><c:autoTitleDeleted val=\"0\"/>".to_string() } else { "<c:autoTitleDeleted val=\"1\"/>".into() };
     let titulo = if cab && hasta - s0 == 1 { titulo.replace("<c:title>", &format!("<c:title><c:tx>{}</c:tx>", cadenas(s0, 0, 0))) } else { titulo };
     Ok(format!(
@@ -170,7 +170,7 @@ pub(crate) fn chart(l: &Libro, h: &Hoja, r: Rango, tipo: usize) -> R<String> {
     ))
 }
 
-/// Anclas del dibujo, en el orden en que se leen.
+/// Anchors of the drawing, in the order they are read.
 pub(crate) fn ancla(a: &mut Arbol, n: usize) -> Option<&mut Elem> {
     a.raiz.elems_mut().nth(n)
 }
@@ -179,7 +179,7 @@ impl Editor {
     pub(crate) fn dibujo(&mut self, i: usize) -> Option<String> {
         self.paquete.relaciones(&self.partes[i]).values().find(|r| r.tipo == "drawing" && !r.externa).map(|r| r.destino.clone())
     }
-    /// Dibuja los datos del rango en un gráfico nuevo, al lado. Devuelve su número.
+    /// Plots the data of the range in a new chart, beside it. Returns its number.
     pub fn insertar_grafico(&mut self, l: &mut Libro, i: usize, r: Rango, tipo: usize) -> R<usize> {
         if self.es_csv() {
             return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
@@ -190,7 +190,7 @@ impl Editor {
         }
         let r = Rango { f1: r.f1.min(h.usadas.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.usadas.1.max(1) - 1).max(r.c0), ..r };
         let xml = chart(l, &h, r, tipo)?;
-        // A la derecha de los datos, sin tapar otro.
+        // To the right of the data, without covering another one.
         let (x, mut y) = (h.ancho.pos(r.c1 + 1) + 20., h.alto.pos(r.f0) + 4.);
         while let Some(c) = h.objetos.iter().map(|o| caja(&h, &o.ancla)).find(|c| c[0] < x + TAM.0 && c[0] + c[2] > x && c[1] < y + TAM.1 && c[1] + c[3] > y) {
             y = c[1] + c[3] + 12.;
@@ -312,7 +312,7 @@ impl Editor {
             Some(())
         })
     }
-    /// Lo coloca en otra posición y tamaño, en píxeles de hoja.
+    /// Puts it in another position and size, in sheet pixels.
     pub fn mover_objeto(&mut self, l: &mut Libro, i: usize, k: usize, c: [f64; 4]) -> R<()> {
         self.tocar_objeto(l, i, k, |a, n, h| {
             let (w, al) = (c[2].max(16.), c[3].max(16.));
@@ -378,7 +378,7 @@ mod pruebas {
         assert_eq!((g[0].grupos[0].tipo, g[0].grupos[0].series.len(), g[0].grupos[0].series[1].nombre.as_str()), (T::Barras { horizontal: false }, 2, "Agua"));
         assert_eq!(g[0].grupos[0].series[0].categorias, ["ene", "feb", "mar"]);
         assert_eq!((g[4].grupos[0].series.len(), g[4].titulo.as_deref()), (1, Some("Luz")));
-        // Ninguno tapa a otro.
+        // None covers another.
         let c: Vec<_> = l.hojas[0].objetos.iter().map(|o| caja(&l.hojas[0], &o.ancla)).collect();
         assert!((1..6).all(|i| c[i][1] >= c[i - 1][1] + c[i - 1][3]));
         e.mover_objeto(&mut l, 0, 1, [300., 500., 200., 100.]).unwrap();

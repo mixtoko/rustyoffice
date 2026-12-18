@@ -1,6 +1,6 @@
-//! Índices de los rangos en los que se busca, para que miles de BUSCARV, COINCIDIR o
-//! CONTAR.SI sobre la misma tabla no la recorran entera cada vez. Viven lo que dura un
-//! recálculo y se tiran en cuanto cambia una celda de su rango.
+//! Indexes of the ranges being searched, so that thousands of BUSCARV, COINCIDIR or
+//! CONTAR.SI over the same table do not walk through all of it every time. They live for one
+//! recalculation and are thrown away as soon as a cell of their range changes.
 use super::*;
 use std::cell::OnceCell;
 use std::collections::HashMap;
@@ -11,7 +11,7 @@ fn caja_de(r: &Rango) -> Caja {
     (r.f0, r.c0, r.f1, r.c1)
 }
 
-/// Valor reducido a lo que cuenta para «es igual»: textos sin mayúsculas y números con 15 cifras.
+/// Value reduced to what matters for "is equal": texts without case and numbers with 15 digits.
 #[derive(Hash, PartialEq, Eq, Clone, Debug)]
 pub(super) enum Clave {
     Num(u64),
@@ -20,7 +20,7 @@ pub(super) enum Clave {
     Error(u8),
 }
 fn clave_num(x: f64) -> Clave {
-    // Excel compara con 15 cifras significativas.
+    // Excel compares with 15 significant digits.
     let r: f64 = format!("{x:.14e}").parse().unwrap_or(x);
     Clave::Num(if r == 0. { 0 } else { r.to_bits() })
 }
@@ -34,12 +34,12 @@ pub(super) fn clave(v: &Valor) -> Option<Clave> {
     })
 }
 
-/// Una fila o columna en la que se busca.
+/// A row or column being searched.
 pub(super) struct Lista {
     pub(super) v: Vec<Valor>,
-    /// Primera y última posición de cada valor.
+    /// First and last position of each value.
     exacto: OnceCell<HashMap<Clave, (usize, usize)>>,
-    /// Posiciones de los números y de los textos, y si van de menor a mayor.
+    /// Positions of the numbers and of the texts, and whether they are in ascending order.
     orden: OnceCell<[(Vec<usize>, bool); 2]>,
 }
 impl Lista {
@@ -55,7 +55,7 @@ impl Lista {
         });
         m.get(&clave(x)?).map(|p| if ultimo { p.1 } else { p.0 })
     }
-    /// Búsqueda aproximada (el mayor que no pasa de `x`) si los de su clase están en orden.
+    /// Approximate search (the largest one not above `x`) if those of its kind are in order.
     pub(super) fn aproximado(&self, x: &Valor) -> Option<Result<usize, u8>> {
         let k = match x {
             Num(_) => 0,
@@ -79,7 +79,7 @@ impl Lista {
     }
 }
 
-/// Lo que cumple cada valor posible de un criterio de igualdad: CONTAR.SI, SUMAR.SI…
+/// What each possible value of an equality criterion matches: CONTAR.SI, SUMAR.SI…
 #[derive(Default)]
 pub(super) struct Grupo {
     pub(super) cuenta: u64,
@@ -87,17 +87,17 @@ pub(super) struct Grupo {
     pub(super) error: Option<u8>,
 }
 
-/// Hoja y rango de los criterios, y los de lo que se suma.
+/// Sheet and range of the criteria, and those of what is summed.
 type LlaveGrupos = (usize, Caja, Option<(usize, Caja)>);
 
-/// Índices de un recálculo.
+/// Indexes of one recalculation.
 #[derive(Default)]
 pub struct Cache {
     listas: RefCell<HashMap<(usize, Caja), Rc<Lista>>>,
     grupos: RefCell<HashMap<LlaveGrupos, Rc<HashMap<Clave, Grupo>>>>,
 }
 impl Cache {
-    /// Esa celda ha cambiado: lo que la incluía ya no vale.
+    /// That cell has changed: whatever included it is no longer valid.
     pub fn invalidar(&self, (h, f, c): (usize, u32, u32)) {
         let dentro = |k: &Caja| (k.0..=k.2).contains(&f) && (k.1..=k.3).contains(&c);
         let mut l = self.listas.borrow_mut();
@@ -115,7 +115,7 @@ impl<'a> Ctx<'a> {
     fn indice_de(&self, h: &Hoja) -> usize {
         self.libro.hojas.iter().position(|x| std::ptr::eq(&**x, h)).unwrap_or(usize::MAX)
     }
-    /// La lista de un rango, guardada para las siguientes fórmulas.
+    /// The list of a range, kept for the following formulas.
     pub(super) fn lista_guardada(&self, h: &Hoja, r: Rango) -> Result<Rc<Lista>, u8> {
         let nueva = |v| Rc::new(Lista { v, exacto: OnceCell::new(), orden: OnceCell::new() });
         let Some(c) = self.cache else { return Ok(nueva(self.lista(h, r)?)) };
@@ -128,7 +128,7 @@ impl<'a> Ctx<'a> {
         c.listas.borrow_mut().insert(k, l.clone());
         Ok(l)
     }
-    /// Como `situar`, pero con los índices de la lista.
+    /// Like `situar`, but with the indexes of the list.
     pub(super) fn situar_en(&self, x: &Valor, l: &Lista, modo: i32, comodines: bool, ultimo: bool) -> Result<usize, u8> {
         if let Error(e) = x {
             return Err(*e);
@@ -154,7 +154,7 @@ impl<'a> Ctx<'a> {
         }
         self.situar(x, &l.v, modo, comodines)
     }
-    /// CONTAR.SI, SUMAR.SI, PROMEDIO.SI, MAX.SI.CONJUNTO… con un solo criterio de igualdad.
+    /// CONTAR.SI, SUMAR.SI, PROMEDIO.SI, MAX.SI.CONJUNTO… with a single equality criterion.
     pub(super) fn condicional_rapido(&self, n: &str, que: Option<&Expr>, rango: &Expr, crit: &Criterio) -> Option<R> {
         let c = self.cache?;
         if !matches!(crit.op, "" | "=") || crit.val == Vacio || crit.patron.iter().any(|c| matches!(c, '*' | '?' | '~')) {

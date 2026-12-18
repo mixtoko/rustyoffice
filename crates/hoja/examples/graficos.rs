@@ -1,4 +1,4 @@
-//! Crea un libro con un gráfico de cada clase: graficos SALIDA.xlsx
+//! Creates a workbook with one chart of each kind: graficos OUTPUT.xlsx
 use hoja::{edicion::Editor, Libro, Rango};
 fn main() {
     let mut q = hoja::nuevo::plantilla("Datos");

@@ -1,5 +1,5 @@
-//! Herramientas de datos: rellenar series, ordenar por varias columnas, quitar duplicados
-//! y repartir un texto en columnas.
+//! Data tools: fill series, sort by several columns, remove duplicates
+//! and split a text into columns.
 use crate::edicion::{Contenido, Editor, R, MAX_CELDAS};
 use crate::evaluar::{comparar, valor_celda, Valor};
 use crate::{funciones, Libro, Rango};
@@ -21,13 +21,13 @@ pub enum Serie {
     Fecha(Unidad),
 }
 
-/// El paso `n` de una serie de fechas.
+/// Step `n` of a date series.
 fn fecha_mas(d: f64, u: Unidad, n: f64, f1904: bool) -> Option<f64> {
     let n = n.round() as i64;
     match u {
         Unidad::Dia => Some(d + n as f64),
         Unidad::Laborable => {
-            // Se salta sábados y domingos.
+            // Skips Saturdays and Sundays.
             let (mut x, mut k) = (d.floor() as i64, n.abs());
             let paso = n.signum();
             while k > 0 {
@@ -42,12 +42,12 @@ fn fecha_mas(d: f64, u: Unidad, n: f64, f1904: bool) -> Option<f64> {
             let (a, m, dia, _) = fecha(d.floor() as i64, f1904);
             let meses = a * 12 + m as i64 - 1 + if u == Unidad::Mes { n } else { n * 12 };
             let (a, m) = (meses.div_euclid(12), meses.rem_euclid(12) as u32 + 1);
-            // El 31 de un mes corto se queda en su último día.
+            // The 31st of a short month stays on its last day.
             (0..4).find_map(|k| serie(a, m, dia.saturating_sub(k).max(1), f1904)).map(|s| s + d.fract())
         }
     }
 }
-/// Valor que ordena: vacías al final, errores antes que ellas.
+/// Sort value: empty ones last, errors just before them.
 fn orden(a: &Valor, b: &Valor) -> Ordering {
     use Ordering::*;
     match (a, b) {
@@ -60,7 +60,7 @@ fn orden(a: &Valor, b: &Valor) -> Ordering {
         (x, y) => comparar(x, y).unwrap_or(Equal),
     }
 }
-/// Clave para comparar sin distinguir mayúsculas.
+/// Key to compare case-insensitively.
 fn clave(v: &Valor) -> String {
     match v {
         Valor::Num(n) => format!("n{n}"),
@@ -72,13 +72,13 @@ fn clave(v: &Valor) -> String {
 }
 
 impl Editor {
-    /// Rellena el rango con una serie que empieza en su primera fila (o columna).
+    /// Fills the range with a series that starts in its first row (or column).
     pub fn rellenar_serie(&mut self, l: &mut Libro, i: usize, r: Rango, en_filas: bool, tipo: Serie, paso: f64, limite: Option<f64>) -> R<Rango> {
         if !paso.is_finite() || paso == 0. && tipo != Serie::Lineal {
             return Err("El incremento no vale".into());
         }
         let h = &l.hojas[i];
-        // Sin límite, una columna entera no se llena hasta abajo.
+        // Without a limit, a whole column is not filled to the bottom.
         let largo = if en_filas { r.c1 - r.c0 + 1 } else { r.f1 - r.f0 + 1 };
         let lineas = if en_filas { r.f1 - r.f0 + 1 } else { r.c1 - r.c0 + 1 };
         if lineas as u64 * largo as u64 > MAX_CELDAS && limite.is_none() {
@@ -122,7 +122,7 @@ impl Editor {
         Ok(hasta)
     }
 
-    /// Ordena las filas del rango por varias columnas, la primera la que más manda.
+    /// Sorts the rows of the range by several columns, the first one taking precedence.
     pub fn ordenar_por(&mut self, l: &mut Libro, i: usize, r: Rango, claves: &[(u32, bool)], encabezado: bool) -> R<()> {
         let h = &l.hojas[i];
         if claves.is_empty() {
@@ -141,7 +141,7 @@ impl Editor {
         filas.sort_by(|a, b| {
             for (k, (_, desc)) in claves.iter().enumerate() {
                 let o = orden(&a.1[k], &b.1[k]);
-                // Las vacías van al final también de mayor a menor.
+                // Empty ones go last in descending order too.
                 let vacia = matches!(a.1[k], Valor::Vacio) || matches!(b.1[k], Valor::Vacio);
                 let o = if *desc && !vacia { o.reverse() } else { o };
                 if o != Ordering::Equal {
@@ -153,7 +153,7 @@ impl Editor {
         let orden: Vec<u32> = filas.into_iter().map(|x| x.0).collect();
         self.reponer(l, i, r, &sitios, &orden)
     }
-    /// Pone en cada fila de `sitios` la fila `de` correspondiente, dentro de las columnas de `r`.
+    /// Puts in each row of `sitios` the matching row `de`, within the columns of `r`.
     fn reponer(&mut self, l: &mut Libro, i: usize, r: Rango, sitios: &[u32], de: &[u32]) -> R<()> {
         let h = &l.hojas[i];
         let mut v = vec![];
@@ -172,7 +172,7 @@ impl Editor {
                         x.formula = x.formula.map(|t| funciones::desplazar(&t, f as i64 - d as i64, 0));
                         v.push((f, c, Some(x), Some(h.estilo(d, c))));
                     }
-                    // Lo que sobra al final, vacío y con el formato de su columna.
+                    // What is left over at the end, empty and with the format of its column.
                     None if h.celda(f, c).is_some() => v.push((f, c, Some(Contenido::vacio()), None)),
                     None => {}
                 }
@@ -184,7 +184,7 @@ impl Editor {
         self.cambiar(l, i, v, r)
     }
 
-    /// Quita las filas repetidas en esas columnas; se queda la primera. Devuelve cuántas.
+    /// Removes rows repeated in those columns; the first one stays. Returns how many.
     pub fn quitar_duplicados(&mut self, l: &mut Libro, i: usize, r: Rango, cols: &[u32], encabezado: bool) -> R<usize> {
         let h = &l.hojas[i];
         if cols.is_empty() {
@@ -208,7 +208,7 @@ impl Editor {
         Ok(n)
     }
 
-    /// Reparte el texto de una columna en las de su derecha. `separadores` vacío: por espacios.
+    /// Splits the text of a column into the columns on its right. Empty `separadores`: by spaces.
     pub fn texto_en_columnas(&mut self, l: &mut Libro, i: usize, r: Rango, separadores: &[char], juntar: bool) -> R<Rango> {
         if r.c0 != r.c1 {
             return Err("Elige una sola columna".into());
@@ -241,7 +241,7 @@ impl Editor {
         if r.c0 as u64 + ancho as u64 > crate::MAX_COLS as u64 {
             return Err("No cabe en la hoja".into());
         }
-        // Se escribe como si se tecleara: los números y las fechas lo son.
+        // Written as if typed: numbers and dates become so.
         self.escribir(l, i, v)?;
         Ok(Rango { c1: r.c0 + ancho - 1, ..r })
     }
@@ -277,10 +277,10 @@ mod pruebas {
         assert_eq!(col(&l, "B1:B4"), ["31/01/2024", "29/02/2024", "31/03/2024", "30/04/2024"]);
         e.rellenar_serie(&mut l, 0, Rango::leer("C1:C3").unwrap(), false, Serie::Fecha(Unidad::Anio), 1., None).unwrap();
         assert_eq!(col(&l, "C1:C3"), ["29/02/2024", "28/02/2025", "28/02/2026"]);
-        // Viernes: el siguiente laborable es el lunes.
+        // Friday: the next working day is Monday.
         e.rellenar_serie(&mut l, 0, Rango::leer("D1:D3").unwrap(), false, Serie::Fecha(Unidad::Laborable), 1., None).unwrap();
         assert_eq!(col(&l, "D1:D3"), ["05/01/2024", "08/01/2024", "09/01/2024"]);
-        // Con límite, en una columna entera, y en filas.
+        // With a limit, in a whole column, and in rows.
         let hasta = e.rellenar_serie(&mut l, 0, Rango { f0: 0, c0: 4, f1: crate::MAX_FILAS - 1, c1: 4 }, false, Serie::Lineal, 10., Some(35.)).unwrap_err();
         assert!(hasta.contains("primera celda"));
         e.escribir(&mut l, 0, vec![(0, 4, "5".into())]).unwrap();
