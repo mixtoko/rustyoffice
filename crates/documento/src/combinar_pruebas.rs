@@ -146,6 +146,15 @@ fn sustituye_para_la_vista_previa() {
     let n = sustituir(&p, &[(0, 23, "x".into())]);
     assert_eq!(n.logico(), "x");
     assert_eq!(sustituir(&p, &[]).logico(), p.logico());
+    let n = sustituir(&p, &[(5, 15, "a\nb\tc".into())]);
+    assert_eq!(n.logico(), "Hola a\nb\tc\t«C»!");
+    // Inside a table, by paragraph id.
+    let celda = Celda { columnas: 1, union: UnionV::No, bloques: vec![Bloque::Parrafo(Parrafo { id: 7, ..p.clone() })], fondo: None, bordes: [None; 4], margen: [0.; 4], vertical: Vertical::Arriba, ancho: None };
+    let mut b = vec![Bloque::Tabla(Tabla { rejilla: vec![], filas: vec![Fila { celdas: vec![celda], ..Default::default() }], alin: Alin::Izquierda, sangria: 0., ancho: AnchoT::Auto, fija: false })];
+    sustituir_bloques(&mut b, &[(7, vec![(5, 15, "Eva".to_string())])].into_iter().collect());
+    let mut v = vec![];
+    parrafos(&b, &mut |p| v.push(p.logico()));
+    assert_eq!(v, ["Hola Eva\t«C»!"]);
 }
 
 #[test]

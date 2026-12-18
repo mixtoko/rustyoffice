@@ -351,8 +351,8 @@ pub fn sustituir(p: &Parrafo, cambios: &[(u32, u32, String)]) -> Parrafo {
             let hasta = match cambios.get(k) {
                 Some(c) if c.0 <= i => {
                     // Dentro de un campo: su valor va una vez, con el formato de su principio.
-                    if c.0 == i && !c.2.is_empty() {
-                        v.push(Trozo { prop: t.prop.clone(), cont: Cont::Texto(c.2.clone()) });
+                    if c.0 == i {
+                        valor(&mut v, &t.prop, &c.2);
                     }
                     i = c.1.min(b);
                     continue;
@@ -372,6 +372,54 @@ pub fn sustituir(p: &Parrafo, cambios: &[(u32, u32, String)]) -> Parrafo {
         }
     }
     Parrafo { trozos: v, fuentes: vec![], ..p.clone() }
+}
+
+/// A value as runs: line breaks and tabs inside a cell show too.
+fn valor(v: &mut Vec<Trozo>, prop: &Arc<PropC>, s: &str) {
+    for (i, l) in s.split('\n').enumerate() {
+        if i > 0 {
+            v.push(Trozo { prop: prop.clone(), cont: Cont::SaltoLinea });
+        }
+        for (j, x) in l.split('\t').enumerate() {
+            if j > 0 {
+                v.push(Trozo { prop: prop.clone(), cont: Cont::Tab });
+            }
+            if !x.is_empty() {
+                v.push(Trozo { prop: prop.clone(), cont: Cont::Texto(x.replace('\r', "")) });
+            }
+        }
+    }
+}
+/// Replaces the fields in the paragraphs of some blocks, tables and text boxes included.
+/// `cambios` is keyed by paragraph id, as in `sustituir`.
+pub fn sustituir_bloques(b: &mut [Bloque], cambios: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
+    fn dibujo(d: &mut Dibujo, c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>) {
+        match d {
+            Dibujo::Caja { bloques, .. } => sustituir_bloques(bloques, c),
+            Dibujo::Grupo(v) => v.iter_mut().for_each(|x| dibujo(&mut x.1, c)),
+            _ => {}
+        }
+    }
+    for x in b {
+        match x {
+            Bloque::Parrafo(p) => {
+                if let Some(v) = c_de(cambios, p.id) {
+                    *p = sustituir(p, v);
+                }
+                for t in &mut p.trozos {
+                    if let Cont::Objeto(o) = &mut t.cont {
+                        if matches!(o.dibujo, Dibujo::Caja { .. } | Dibujo::Grupo(_)) {
+                            dibujo(&mut Arc::make_mut(o).dibujo, cambios);
+                        }
+                    }
+                }
+            }
+            Bloque::Tabla(t) => t.filas.iter_mut().flat_map(|f| &mut f.celdas).for_each(|c| sustituir_bloques(&mut c.bloques, cambios)),
+        }
+    }
+}
+fn c_de(c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>, id: u32) -> Option<&[(u32, u32, String)]> {
+    c.get(&id).map(|v| v.as_slice()).filter(|_| id != 0)
 }
 
 // ---------- Origen de datos en los ajustes ----------

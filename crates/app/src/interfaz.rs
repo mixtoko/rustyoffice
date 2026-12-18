@@ -7,6 +7,8 @@ mod hoja;
 mod laminas;
 mod papel;
 mod word;
+mod correspondencia;
+pub(crate) use correspondencia::dialogo as dialogo_combinar;
 use crate::campo::Campo;
 use crate::vista_hoja::VistaHoja;
 use crate::vista_word::VistaWord;
@@ -40,6 +42,7 @@ pub enum Evento {
     Hallado(u64, Vec<(u32, u32)>),
     Oscuro(bool),
     Arrastrando(bool),
+    Combinar(correspondencia::Mensaje),
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -55,6 +58,8 @@ pub enum Orden2 {
     Imagen(u64),
     /// Entrar o salir de la pantalla completa.
     Completa(bool),
+    /// Mail merge dialog.
+    Combinar(correspondencia::Pide),
     Salir,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -250,6 +255,7 @@ enum Accion {
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    Correspondencia(correspondencia::Oc),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -260,6 +266,7 @@ enum Cual {
     Reemplazo,
     NombreHoja,
     Filtro,
+    Combinar,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -299,6 +306,7 @@ pub struct App {
     menu: Option<barra::Menu>,
     filtro: Option<filtro::Panel>,
     zona_papel: Option<zona::PanelZona>,
+    combinar: Option<Box<correspondencia::Panel>>,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -458,6 +466,7 @@ impl App {
             menu: None,
             filtro: None,
             zona_papel: None,
+            combinar: None,
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -486,7 +495,7 @@ impl App {
         self.pestanas.get(self.actual).map_or("Oficina".into(), |p| format!("{}{} - Oficina", if p.cambiado() { "• " } else { "" }, p.titulo))
     }
     pub fn leyendo(&self) -> bool {
-        self.buscando.is_some() || self.pestanas.iter().any(|p| p.leyendo || p.conversion.is_some())
+        self.buscando.is_some() || self.combinando() || self.pestanas.iter().any(|p| p.leyendo || p.conversion.is_some())
     }
     /// Falta algo por dibujar: hay que volver a pintar en cuanto se pueda.
     pub fn incompleto(&self) -> bool {
@@ -569,7 +578,7 @@ impl App {
                 Err(_) => Evento::Fallo(id, "El archivo tiene algo que Oficina no sabe leer.".into()),
             });
             // Devuelve al sistema la memoria usada solo durante la lectura.
-            // SAFETY: función de glibc sin condiciones previas.
+            // SAFETY: glibc function without preconditions.
             unsafe { libc::malloc_trim(0) };
         };
         let creado = std::thread::Builder::new().stack_size(64 << 20).spawn(hilo);
@@ -603,7 +612,7 @@ impl App {
         drop(p);
         self.pintor.vaciar_imagenes();
         self.resumen = None;
-        // SAFETY: función de glibc sin condiciones previas.
+        // SAFETY: glibc function without preconditions.
         unsafe { libc::malloc_trim(0) };
         self.nombre_hoja = None;
         self.actual = if i < self.actual { self.actual - 1 } else { self.actual };
@@ -694,11 +703,12 @@ impl App {
             }
             Evento::Oscuro(o) => self.oscuro = o,
             Evento::Arrastrando(b) => self.soltando = b,
+            Evento::Combinar(m) => return self.evento_combinar(m),
         }
         None
     }
 
-    // ---------- Dibujo ----------
+    // ---------- Drawing ----------
 
     pub fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         self.e = e;
@@ -723,7 +733,8 @@ impl App {
             y += ALTO_FORMULA;
         }
         let pie = if self.pestanas.is_empty() { 0. } else { ALTO_PIE };
-        self.contenido = [0., y, (aw - ANCHO_DESP).max(1.), (ah - y - pie - ANCHO_DESP).max(1.)];
+        let lado = self.ancho_correspondencia(aw);
+        self.contenido = [0., y, (aw - ANCHO_DESP - lado).max(1.), (ah - y - pie - ANCHO_DESP).max(1.)];
         l.rect(0., y * e, w as f32, (ah - y) * e, t.mesa);
         let area = self.contenido;
         // Un fallo al dibujar solo afecta a su pestaña.
@@ -753,6 +764,7 @@ impl App {
         if pie > 0. {
             self.pie(&mut o, aw, ah, t);
         }
+        self.pintar_combinar(&mut o, aw, ah, t);
         if self.busca.is_some() {
             self.cuadro_busqueda(&mut o, aw, y, t);
         }
@@ -867,9 +879,13 @@ impl App {
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
+            let texto = !laminas && matches!(p.vista, Vista::Word(_));
             if matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
+                if texto {
+                    x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Correspondencia(correspondencia::Oc::Menu), t) + 2.;
+                }
             }
             if conv {
                 x += self.boton(o, "Cancelar", x, y, h, Accion::Cancelar, t) + 8.;
@@ -1224,7 +1240,7 @@ impl App {
         self.zonas.push(([x, y, w, h], Accion::Avisos));
     }
 
-    // ---------- Entrada ----------
+    // ---------- Input ----------
 
     fn rebuscar(&mut self) {
         self.num_busca += 1;
@@ -1335,6 +1351,7 @@ impl App {
         }
         match a {
             Accion::Filtro => self.alternar_filtro(),
+            Accion::Correspondencia(o) => return self.orden_combinar(o),
             Accion::AbrirZona(pie) => self.abrir_zona(pie),
             Accion::ZonaNumero => self.marcar_numero(),
             Accion::Zona(si) => self.cerrar_zona(si),
@@ -1464,6 +1481,7 @@ impl App {
             Cual::Reemplazo => self.reemplazo.as_mut(),
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
+            Cual::Combinar => self.combinar.as_mut().map(|p| &mut p.filtro),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
         }
     }
@@ -1614,7 +1632,7 @@ impl App {
             if c == Cual::Formula && !self.editando() && !self.empezar_celda(None) {
                 return None;
             }
-            if matches!(c, Cual::Busca | Cual::Reemplazo) {
+            if matches!(c, Cual::Busca | Cual::Reemplazo | Cual::Combinar) {
                 self.confirmar_celda(0, 0);
                 self.foco = Some(c);
             }
@@ -1770,6 +1788,9 @@ impl App {
             p.rodar(dy);
             return;
         }
+        if self.rodar_combinar(dy) {
+            return;
+        }
         if m.ctrl {
             if dy != 0. {
                 self.zoom(if dy < 0. { 1 } else { -1 });
@@ -1791,7 +1812,7 @@ impl App {
     pub fn pegar(&mut self, s: &str) {
         let valores = std::mem::take(&mut self.solo_valores);
         let linea = || s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>();
-        if self.menu.is_some() || self.pregunta.is_some() {
+        if self.menu.is_some() || self.pregunta.is_some() || self.pegar_combinar(s) {
             return;
         }
         if let Some(p) = &mut self.zona_papel {
@@ -1888,6 +1909,9 @@ impl App {
             if a != Accion::Barra(false) {
                 return self.hacer(a);
             }
+        }
+        if self.foco == Some(Cual::Combinar) {
+            return self.tecla_combinar(k, m, texto);
         }
         if self.editando() {
             return self.tecla_celda(k, m, texto);

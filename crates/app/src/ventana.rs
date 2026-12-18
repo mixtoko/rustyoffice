@@ -156,6 +156,7 @@ impl Marco {
                     w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
                 }
             }
+            Some(Orden2::Combinar(p)) => crate::interfaz::dialogo_combinar(p, self.emisor.clone()),
             Some(Orden2::Salir) => e.exit(),
             None => {}
         }
