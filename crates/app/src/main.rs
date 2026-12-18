@@ -115,10 +115,15 @@ presentaciones de PowerPoint (.pptx).
 fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
+    // Latencia de cada paso hasta tenerlo dibujado, para el banco de medidas.
+    let mut lat: Vec<std::time::Duration> = vec![];
+    let mut t = None::<std::time::Instant>;
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
         pintar(app);
+        lat.extend(t.map(|t| t.elapsed()));
+        t = Some(std::time::Instant::now());
         match (k.trim(), xy) {
             ("c" | "d", Some((x, y))) => {
                 app.mover(x, y);
@@ -156,6 +161,13 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
             }
             _ => {}
         }
+    }
+    if let Some(t) = t {
+        pintar(app);
+        lat.push(t.elapsed());
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+        let max = lat.iter().copied().max().unwrap_or_default();
+        println!("pasos {}, media {:.2} ms, máximo {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
     }
 }
 
@@ -200,6 +212,7 @@ fn captura(a: &[String]) -> Result<(), String> {
         let _ = tx.lock().map(|t| t.send(e));
     });
     let mut app = App::nueva(em, a.iter().any(|x| x == "--oscuro"));
+    let ini = std::time::Instant::now();
     match archivo.as_str() {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
@@ -208,9 +221,11 @@ fn captura(a: &[String]) -> Result<(), String> {
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
+    let leido = ini.elapsed();
     let mut px = vec![0u32; w * h];
     let e = num("--escala").unwrap_or(1.);
     app.pintar(&mut px, w, h, e);
+    println!("lectura {leido:.1?}, primer dibujo {:.1?}", ini.elapsed() - leido);
     app.preparar(num("--hoja").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--baja").unwrap_or(0.) as f64, op("--buscar"));
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
