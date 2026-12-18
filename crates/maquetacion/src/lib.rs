@@ -64,6 +64,14 @@ pub struct Globo {
     pub comentario: usize,
     pub datos: Arc<documento::Comentario>,
 }
+/// Image, shape or chart placed on the page, to select it and change it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ObjetoPag {
+    pub caja: [f32; 4],
+    /// Paragraph and position of the object in it.
+    pub sale: Sale,
+    pub flotante: bool,
+}
 #[derive(Clone, Debug, Default)]
 pub struct Pagina {
     pub ancho: f32,
@@ -75,6 +83,7 @@ pub struct Pagina {
     pub comentarios: Vec<EnlacePag>,
     /// Comentarios que empiezan en la página, uno por comentario y en orden.
     pub globos: Vec<Globo>,
+    pub objetos: Vec<ObjetoPag>,
 }
 impl Pagina {
     pub fn texto(&self) -> String {
@@ -99,6 +108,7 @@ pub(crate) struct Dibujado {
     pub enlaces: Vec<EnlacePag>,
     pub comentarios: Vec<EnlacePag>,
     pub globos: Vec<Globo>,
+    pub objetos: Vec<ObjetoPag>,
 }
 
 /// Color de cada autor de cambios, como los de LibreOffice.
@@ -160,6 +170,11 @@ impl Dibujado {
             g.y += dy;
         });
         self.globos.append(&mut d.globos);
+        d.objetos.iter_mut().for_each(|o| {
+            o.caja[0] += dx;
+            o.caja[1] += dy;
+        });
+        self.objetos.append(&mut d.objetos);
         self.ord.append(&mut d.ord);
         self.textos.append(&mut d.textos);
         self.enlaces.append(&mut d.enlaces);
@@ -214,3 +229,5 @@ pub fn retocar(d: &Documento, f: &mut Fuentes, sec: usize, bloque: usize, p: &mu
 
 #[cfg(test)]
 mod pruebas;
+#[cfg(test)]
+mod pruebas_maqueta;
