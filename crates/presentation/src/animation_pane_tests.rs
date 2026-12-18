@@ -258,3 +258,23 @@ fn sample_builds() {
     e.set_animation_trigger(k, n - 1, Some(button)).unwrap();
     std::fs::write(out, e.bytes().unwrap()).unwrap();
 }
+
+#[test]
+fn drawn_shapes_know_their_paragraphs() {
+    let mut e = crate::edit::Editor::blank();
+    let k = e.new_slide(Some(0), 1).unwrap();
+    let o = crate::edit::OutlineSlide { title: Some("T".into()), body: Some(vec![(0, "One".into()), (1, "One a".into()), (0, "Two".into())]) };
+    e.set_outline(k, &o, false).unwrap();
+    let body = e.outline_shapes(k).1.unwrap();
+    let (_, shapes) = e.draw(k, &mut render::Fonts::default()).unwrap();
+    let f = shapes.iter().find(|f| f.id == body).unwrap();
+    assert_eq!(f.paragraphs.iter().map(|p| p.0).collect::<Vec<_>>(), [0, 1, 2]);
+    let mut last = f.commands.0;
+    for (_, (a, b), bbox) in &f.paragraphs {
+        // In order, inside the shape's orders, one under the other.
+        assert!(*a >= last && a < b && *b <= f.commands.1, "{:?} in {:?}", f.paragraphs, f.commands);
+        assert!(bbox[3] > 0.);
+        last = *b;
+    }
+    assert!(f.paragraphs[1].2[1] > f.paragraphs[0].2[1]);
+}
