@@ -532,7 +532,8 @@ fn leer(id: u64, ruta: &Path, emisor: &Emisor, cerrada: &AtomicBool) -> Result<O
         }
         Clase::Word => {
             let (mut q, conv) = crate::formatos::paquete(ruta)?;
-            let d = documento::Documento::de_paquete(&mut q).map_err(e)?;
+            let mut d = documento::Documento::de_paquete(&mut q).map_err(e)?;
+            d.field_data.path = Some(ruta.to_string_lossy().into());
             let mut f = Fuentes::default();
             let p = maquetacion::maquetar_con(&d, &mut f, &mut |p| emisor(Evento::Word(id, p)));
             let mut avisos = conv;

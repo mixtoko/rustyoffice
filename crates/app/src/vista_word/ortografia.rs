@@ -28,6 +28,7 @@ pub fn idioma_defecto() -> Arc<str> {
 }
 pub fn refrescar_idioma_defecto() -> Arc<str> {
     let s: Arc<str> = crate::ajustes::idioma().into();
+    ::ortografia::hyphen::set_default_language(&s);
     *DEFECTO.write().unwrap_or_else(|e| e.into_inner()) = Some(s.clone());
     s
 }

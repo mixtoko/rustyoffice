@@ -57,8 +57,12 @@ impl App {
         }
         // An odd document must not bring the application down.
         let fuentes = &mut self.fuentes;
+        let path: std::sync::Arc<str> = p.ruta.to_string_lossy().into();
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
-            catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|e| v.poner_editor(e, fuentes)))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
+            catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|mut e| {
+                e.doc.field_data.path = Some(path);
+                v.poner_editor(e, fuentes)
+            }))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
         if let Err(e) = &r {
             v.no_editable = Some(trf!("No se puede editar: {}", e));

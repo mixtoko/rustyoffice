@@ -150,7 +150,9 @@ impl App {
         if !matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_))) {
             return vec![];
         }
-        vec![barra::op(marca(false, "Caracteres especiales…"), "", Accion::Herr(Hr::Especiales))]
+        let mut v = vec![barra::op(marca(false, "Caracteres especiales…"), "", Accion::Herr(Hr::Especiales))];
+        v.extend(self.typography_tools(marca));
+        v
     }
     /// Panels of this module that take every key, before anything else.
     pub(super) fn tecla_panel_herr(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
