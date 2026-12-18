@@ -64,5 +64,6 @@ Anything not done by the end of the branch stays here as the next steps.
 8. Not done: an undo list needs every engine to name its steps (the Writer, Calc and
    Impress editors keep unnamed snapshots); next step.
 
-Not touched: zoom and status bar were already the same in all four; the Calc hyperlink
-shortcut stays Ctrl+Alt+K (Ctrl+K is taken there).
+Shortcuts: the hyperlink dialog is Ctrl+Alt+K in RustyWriter, RustyCalc, RustyImpress and
+RustyDraw, as in LibreOffice in Spanish (Ctrl+K is italic there and here). Zoom and status
+bar were already the same in all four.
