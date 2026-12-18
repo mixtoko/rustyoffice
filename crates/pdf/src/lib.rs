@@ -1,5 +1,7 @@
 //! Escribe páginas ya compuestas en un PDF con texto que se puede buscar y copiar.
+mod opciones;
 mod tipos;
+pub use opciones::{Calidad, Imagenes, Marcador, Nota, Opciones};
 use dibujo::{Figura, Orden, Patron, Pintura};
 use maquetacion::Pagina;
 use std::collections::{BTreeMap, HashMap};
@@ -96,7 +98,8 @@ impl Escritor {
     fn flujo(&mut self, dic: &str, b: &[u8]) -> usize {
         self.flujo_hecho(&format!("{dic}/Filter/FlateDecode"), &comprimido(b))
     }
-    fn imagen_rgba(&mut self, w: u32, h: u32, d: &[u8]) -> usize {
+    /// Con `calidad`, el color va en JPEG; la transparencia, siempre sin pérdidas.
+    fn imagen_rgba(&mut self, w: u32, h: u32, d: &[u8], calidad: Option<u8>) -> usize {
         let opaca = d.chunks_exact(4).all(|p| p[3] == 255);
         let mut dic = format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8");
         if !opaca {
@@ -105,13 +108,23 @@ impl Escritor {
             let _ = write!(dic, "/SMask {m} 0 R");
         }
         let c: Vec<u8> = d.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        if let Some(q) = calidad {
+            let mut j = vec![];
+            let e = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, q.clamp(1, 100));
+            if image::ImageEncoder::write_image(e, &c, w, h, image::ExtendedColorType::Rgb8).is_ok() {
+                return self.flujo_hecho(&format!("{dic}/ColorSpace/DeviceRGB/Filter/DCTDecode"), &j);
+            }
+        }
         self.flujo(&format!("{dic}/ColorSpace/DeviceRGB"), &c)
     }
 }
 
 type ClaveImagen = (usize, [u32; 4], u32, u32);
-struct Estado {
+struct Estado<'a> {
     w: Escritor,
+    op: &'a Opciones,
+    /// Objeto y alto de cada página, reservados de antemano para los saltos internos.
+    paginas: Vec<(usize, f32)>,
     fuentes: Vec<Fuente>,
     por_clave: HashMap<u64, usize>,
     imagenes: HashMap<ClaveImagen, Option<(usize, bool)>>,
@@ -141,22 +154,32 @@ fn cadena(s: &str) -> String {
 
 /// `None` si se cancela.
 pub fn crear(pags: &[Pagina], titulo: &str, cancelar: &AtomicBool) -> Option<Vec<u8>> {
-    let mut e = Estado { w: Escritor { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), sitios: vec![] }, fuentes: vec![], por_clave: HashMap::new(), imagenes: HashMap::new() };
+    crear_con(pags, &Opciones::con_titulo(titulo), cancelar)
+}
+
+/// Como `crear`, con marcadores, metadatos y lo demás que se elija.
+pub fn crear_con(pags: &[Pagina], op: &Opciones, cancelar: &AtomicBool) -> Option<Vec<u8>> {
+    let w = Escritor { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), sitios: vec![] };
+    let mut e = Estado { w, op, paginas: vec![], fuentes: vec![], por_clave: HashMap::new(), imagenes: HashMap::new() };
     let catalogo = e.w.reservar();
     let raiz = e.w.reservar();
-    let mut hijas = vec![];
-    for p in pags {
+    e.paginas = pags.iter().map(|p| (e.w.reservar(), p.alto)).collect();
+    for (i, p) in pags.iter().enumerate() {
         if cancelar.load(Relaxed) {
             return None;
         }
-        hijas.push(e.pagina(p, raiz));
+        e.pagina(p, i, raiz);
     }
-    let Estado { mut w, mut fuentes, .. } = e;
+    let Estado { mut w, mut fuentes, paginas, .. } = e;
     fuentes.iter_mut().for_each(|f| f.escribir(&mut w));
-    let lista: String = hijas.iter().map(|h| format!("{h} 0 R ")).collect();
-    w.poner(raiz, &format!("<</Type/Pages/Count {}/Kids[{lista}]>>", hijas.len()));
-    w.poner(catalogo, &format!("<</Type/Catalog/Pages {raiz} 0 R/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
-    let info = w.objeto(&format!("<</Title {}/Producer(RustyOffice)>>", cadena(titulo)));
+    let lista: String = paginas.iter().map(|h| format!("{} 0 R ", h.0)).collect();
+    w.poner(raiz, &format!("<</Type/Pages/Count {}/Kids[{lista}]>>", paginas.len()));
+    let indice = match opciones::esquema(&mut w, &op.marcadores, &paginas) {
+        Some(i) => format!("/Outlines {i} 0 R/PageMode/UseOutlines"),
+        None => String::new(),
+    };
+    w.poner(catalogo, &format!("<</Type/Catalog/Pages {raiz} 0 R{indice}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
+    let info = w.objeto(&opciones::info(op));
     let fin = w.o.len();
     let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.sitios.len() + 1);
     for s in &w.sitios {
@@ -166,8 +189,8 @@ pub fn crear(pags: &[Pagina], titulo: &str, cancelar: &AtomicBool) -> Option<Vec
     Some(w.o)
 }
 
-impl Estado {
-    fn pagina(&mut self, p: &Pagina, raiz: usize) -> usize {
+impl Estado<'_> {
+    fn pagina(&mut self, p: &Pagina, num: usize, raiz: usize) {
         let h = p.alto;
         let mut s = String::new();
         // Color de relleno y de trazo en curso, y los de fuera de cada recorte.
@@ -279,20 +302,31 @@ impl Estado {
         pila.iter().for_each(|_| s += "Q\n");
         let contenido = self.w.flujo("", s.as_bytes());
         let mut enlaces = String::new();
-        for l in p.enlaces.iter().filter(|l| ooxml::enlace_seguro(&l.destino)) {
+        for l in p.enlaces.iter().filter(|_| self.op.enlaces) {
             let [x, y, w, a] = l.caja;
-            // La dirección solo lleva los caracteres que admite.
-            let d: String = l.destino.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
-            let _ = write!(enlaces, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]/A<</S/URI/URI({d})>>>>", n(x), n(h - y - a), n(x + w), n(h - y));
+            let accion = if ooxml::enlace_seguro(&l.destino) {
+                // La dirección solo lleva los caracteres que admite.
+                let d: String = l.destino.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+                format!("/A<</S/URI/URI({d})>>")
+            } else {
+                match self.op.destinos.get(&*l.destino).and_then(|d| opciones::destino(&self.paginas, d.0, d.1)) {
+                    Some(d) => format!("/Dest{d}"),
+                    None => continue,
+                }
+            };
+            let _ = write!(enlaces, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]{accion}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+        }
+        for c in self.op.notas.iter().filter(|c| c.pagina == num).take(500) {
+            enlaces += &opciones::nota(c.caja, &c.texto, h);
         }
         let f: String = letras.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = velos.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
         let sh: String = sombras.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = dibujos.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
-        self.w.objeto(&format!(
+        self.w.poner(self.paginas[num].0, &format!(
             "<</Type/Page/Parent {raiz} 0 R/MediaBox[0 0 {} {}]/Contents {contenido} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{enlaces}]>>",
             n(p.ancho), n(h)
-        ))
+        ));
     }
     #[allow(clippy::too_many_arguments)]
     fn figura(&mut self, s: &mut String, g: &Figura, h: f32, velos: &mut BTreeMap<u32, f32>, dibujos: &mut BTreeMap<usize, ()>, sombras: &mut Vec<usize>) {
@@ -497,13 +531,17 @@ impl Estado {
     }
     /// Objeto de la imagen, y si va entera.
     fn imagen(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
-        let directo = d.starts_with(&[0xFF, 0xD8]);
-        // Más de 300 puntos por pulgada no se nota.
-        let (pw, ph) = ((w / 72. * 300.).clamp(1., 6000.) as u32, (h / 72. * 300.).clamp(1., 6000.) as u32);
-        let k = if directo { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
+        let jpeg = d.starts_with(&[0xFF, 0xD8]);
+        let ppp = self.op.imagenes.ppp.clamp(36, 1200) as f32;
+        let (pw, ph) = ((w / 72. * ppp).clamp(1., 6000.) as u32, (h / 72. * ppp).clamp(1., 6000.) as u32);
+        let tal_cual = jpeg && self.op.imagenes.calidad == Calidad::SinPerdidas;
+        let k = if tal_cual { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
         if let Some(i) = self.imagenes.get(&k) {
             return *i;
         }
+        // Una JPEG que no sobra no se vuelve a comprimir: perdería calidad sin ganar nada.
+        let cabe = || dibujo::lienzo::medidas_imagen(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
+        let directo = tal_cual || jpeg && cabe();
         let i = self.imagen_nueva(d, r, pw, ph, directo);
         self.imagenes.insert(k, i);
         i
@@ -533,9 +571,13 @@ impl Estado {
         lim.max_alloc = Some(512 << 20);
         l.limits(lim);
         let im = l.decode().ok()?;
+        let calidad = match self.op.imagenes.calidad {
+            Calidad::Jpeg(q) => Some(q),
+            Calidad::SinPerdidas => None,
+        };
         if directo {
             let p = im.into_rgba8();
-            return Some((self.w.imagen_rgba(iw, ih, &p), true));
+            return Some((self.w.imagen_rgba(iw, ih, &p, calidad), true));
         }
         let c = |v: f32, n: u32| (v * n as f32) as u32;
         let (x, y) = (c(r[0], iw), c(r[1], ih));
@@ -545,7 +587,7 @@ impl Estado {
             im = im.thumbnail_exact(pw, ph);
         }
         let p = im.into_rgba8();
-        Some((self.w.imagen_rgba(p.width(), p.height(), &p), false))
+        Some((self.w.imagen_rgba(p.width(), p.height(), &p, calidad), false))
     }
 }
 
@@ -568,6 +610,8 @@ fn componentes_jpeg(d: &[u8]) -> Option<u8> {
     }
 }
 
+#[cfg(test)]
+mod pruebas_opciones;
 #[cfg(test)]
 mod pruebas {
     #[test]

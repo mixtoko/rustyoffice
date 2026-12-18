@@ -160,7 +160,7 @@ impl Fuente {
                 let im = Render::new(&[Source::ColorOutline(0), Source::ColorBitmap(StrikeWith::BestFit)]).render(&mut e, *g);
                 if let Some(im) = im.filter(|i| i.content == Content::Color && i.placement.width > 0 && i.placement.height > 0) {
                     let p = im.placement;
-                    let o = w.imagen_rgba(p.width, p.height, &im.data);
+                    let o = w.imagen_rgba(p.width, p.height, &im.data, None);
                     let _ = write!(imagenes, "/i{i} {o} 0 R");
                     let z = 1000. / T;
                     let _ = write!(s, "{} 0 d0 q {} 0 0 {} {} {} cm /i{i} Do Q", n(a), n(p.width as f32 * z), n(p.height as f32 * z), n(p.left as f32 * z), n((p.top as f32 - p.height as f32) * z));
