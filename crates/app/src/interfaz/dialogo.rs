@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 mod celda;
 mod condicional;
+mod datos;
 mod formato;
 mod grafico;
 mod pegado;
@@ -32,6 +33,7 @@ pub(super) enum Act {
     Valor(u16),
     /// Una orden de menú que no abre diálogo.
     Hacer(celda::Hace),
+    HacerHoja(datos::HaceHoja),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Abre {
@@ -42,6 +44,13 @@ pub(super) enum Abre {
     Grafico,
     Nota,
     Enlace,
+    Serie,
+    Ordenar,
+    Duplicados,
+    Columnas,
+    MoverHoja(u16),
+    ColorHoja(u16),
+    MostrarHojas,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -201,7 +210,8 @@ impl App {
     fn menu_datos(&mut self) {
         let Some(c) = self.zonas.iter().find(|z| z.1 == Accion::Dialogo(Act::MenuDatos)).map(|z| z.0) else { return };
         let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        let v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional)), op("Validación de datos…", "", abre(Abre::Validacion))];
+        let mut v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional)), op("Validación de datos…", "", abre(Abre::Validacion))];
+        self.opciones_datos(&mut v);
         self.abrir_menu(c[0], c[1] + c[3] + 1., v);
     }
     pub(super) fn abrir_dialogo(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
@@ -251,6 +261,7 @@ impl App {
             Act::Lista => return self.desplegar_lista(),
             Act::Valor(k) => return self.elegir_de_lista(k),
             Act::Hacer(h) => return self.hacer_celda(h),
+            Act::HacerHoja(h) => return self.hacer_hoja(h),
             _ => {}
         }
         if let Act::Abrir(x) = a {
@@ -262,12 +273,13 @@ impl App {
                 Abre::Grafico => self.abrir_grafico(),
                 Abre::Nota => self.abrir_nota(),
                 Abre::Enlace => self.abrir_enlace(),
+                x => self.abrir_datos(x),
             }
             return;
         }
         let Some(mut d) = self.dialogo.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) => {}
+            Act::Nada | Act::Abrir(_) | Act::MenuDatos | Act::Lista | Act::Valor(_) | Act::Hacer(_) | Act::HacerHoja(_) => {}
             Act::Aceptar => {
                 self.dialogo = Some(d);
                 return self.aceptar_dialogo();
