@@ -1,4 +1,5 @@
 //! Presentaciones de PowerPoint: cada diapositiva se dibuja como una página.
+pub mod animacion;
 pub mod edicion;
 mod escritura;
 pub mod plantilla;

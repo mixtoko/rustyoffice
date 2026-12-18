@@ -327,6 +327,10 @@ impl Editor {
     pub fn oculta(&mut self, i: usize) -> bool {
         self.xml(i).is_ok_and(|x| matches!(x.0.raiz.atr("show").as_deref(), Some("0" | "false")))
     }
+    /// Simple entrance animations of a slide, in click order.
+    pub fn entradas(&mut self, i: usize) -> crate::animacion::Pasos {
+        self.xml(i).map(|x| crate::animacion::entradas(&x.0.raiz)).unwrap_or_default()
+    }
     pub fn transicion(&mut self, i: usize) -> Transicion {
         self.xml(i).map(|x| transicion::leer(&x.0.raiz.a_nodo())).unwrap_or_default()
     }
@@ -629,7 +633,9 @@ impl Editor {
         self.hacer(None, |e| {
             let x = e.tocar(i)?;
             let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
+            let quitadas = crate::animacion::ids_de(t, ids);
             t.hijos.retain(|h| !matches!(h, Hijo::E(f) if ids.contains(&f.id)));
+            crate::animacion::podar(&mut x.0.raiz, &quitadas);
             Ok(())
         })
     }

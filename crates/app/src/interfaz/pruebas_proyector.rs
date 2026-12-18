@@ -280,3 +280,56 @@ fn una_nueva_se_guarda_como_pptx() {
     assert!(presentacion::abrir(&ruta, &mut b.app.fuentes, &mut |_| {}).is_ok_and(|p| p.paginas.len() == 1));
     std::fs::remove_file(ruta).unwrap();
 }
+
+/// Blank deck whose first slide shows the title on the first click and fades in the subtitle on the second.
+fn animada() -> Vec<u8> {
+    let mut q = ooxml::Paquete::de_bytes(Editor::en_blanco().bytes().unwrap()).unwrap();
+    let s = String::from_utf8(q.parte("ppt/slides/slide1.xml").unwrap()).unwrap();
+    let efecto = |n: u32, id: u32, preset: u32| format!(r#"<p:par><p:cTn id="{n}" fill="hold"><p:childTnLst><p:par><p:cTn id="{}" presetID="{preset}" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:set><p:cBhvr><p:cTn id="{}" dur="1"/><p:tgtEl><p:spTgt spid="{id}"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val="visible"/></p:to></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par>"#, n + 1, n + 2);
+    let timing = format!(r#"<p:timing><p:tnLst><p:par><p:cTn id="1" dur="indefinite" restart="never" nodeType="tmRoot"><p:childTnLst><p:seq concurrent="1" nextAc="seek"><p:cTn id="2" dur="indefinite" nodeType="mainSeq"><p:childTnLst>{}{}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt="onPrev" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt="onNext" delay="0"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"#, efecto(3, 2, 1), efecto(6, 3, 10));
+    let s = s.replace("</p:sld>", &format!("{timing}</p:sld>"));
+    q.poner("ppt/slides/slide1.xml", s.into_bytes());
+    q.escribir().unwrap()
+}
+
+#[test]
+fn entradas_en_orden_de_clic_al_presentar() {
+    let ruta = std::env::temp_dir().join(format!("oficina-anim-{}.pptx", std::process::id()));
+    std::fs::write(&ruta, animada()).unwrap();
+    let mut b = Banco::nuevo();
+    b.app.abrir(ruta.clone());
+    b.esperar();
+    // Placeholders with text, so that there is something to hide.
+    for i in 0..2 {
+        let id = b.ids()[i];
+        let c = b.centro_de(id);
+        b.clic(c.0, c.1);
+        b.escribe("algo");
+        b.pulsa(Tecla::Esc, false, false);
+    }
+    b.pulsa(Tecla::Letra('m'), true, false);
+    b.vl().ir(0).unwrap();
+    assert_eq!(b.pulsa(Tecla::F5, false, false), Some(Orden2::Completa(true)));
+    let n = |b: &mut Banco, c: usize| b.app.pagina_pase(0, c).unwrap().ordenes.len();
+    assert_eq!(b.app.pasos_pase(0), 2);
+    assert!(n(&mut b, 0) < n(&mut b, 1) && n(&mut b, 1) < n(&mut b, 2));
+    // Two clicks stay on the first slide; the second one fades.
+    b.pulsa(Tecla::Der, false, false);
+    assert!(!b.app.animando());
+    b.pulsa(Tecla::Der, false, false);
+    assert!(b.app.animando());
+    assert_eq!(b.app.pase.as_ref().map(|p| (p.i, p.clic)), Some((0, 2)));
+    b.pulsa(Tecla::Der, false, false);
+    assert_eq!(b.app.pase.as_ref().map(|p| (p.i, p.clic)), Some((1, 0)));
+    // Going back shows the first slide complete.
+    b.pulsa(Tecla::Izq, false, false);
+    assert_eq!(b.app.pase.as_ref().map(|p| (p.i, p.clic)), Some((0, 2)));
+    // Deleting the title drops its effect, so PowerPoint does not see a damaged file.
+    b.pulsa(Tecla::Esc, false, false);
+    let id = b.ids()[0];
+    b.vl().sel = vec![id];
+    b.pulsa(Tecla::Supr, false, false);
+    let mut e = b.releer();
+    assert_eq!(e.entradas(0).len(), 1);
+    std::fs::remove_file(ruta).unwrap();
+}
