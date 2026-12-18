@@ -46,12 +46,22 @@ fn a_nombre_excel(n: &str) -> String {
     if NUEVAS.contains(&u.as_str()) {
         return format!("_xlfn.{u}");
     }
-    n.into()
+    // Excel guarda las funciones en mayúsculas y no reconoce otra cosa.
+    u
 }
 
 fn a_nombre_odf(n: &str) -> String {
     let u = n.to_ascii_uppercase();
-    if let Some(r) = RENOMBRADAS.iter().find(|r| r.1 == u && !r.0.starts_with("CEIL") && !r.0.starts_with("FLOOR")) {
+    // Con o sin `_xlfn.`: quien guarda el XLSX no siempre lo pone.
+    fn sin(x: &str) -> &str {
+        let mut x = x;
+        while x.len() > 6 && (x[..6].eq_ignore_ascii_case("_xlfn.") || x[..6].eq_ignore_ascii_case("_xlws.")) {
+            x = &x[6..];
+        }
+        x
+    }
+    let base = sin(&u);
+    if let Some(r) = RENOMBRADAS.iter().find(|r| sin(r.1).eq_ignore_ascii_case(base) && !r.0.starts_with("CEIL") && !r.0.starts_with("FLOOR")) {
         return r.0.into();
     }
     if matches!(u.as_str(), "CEILING" | "FLOOR") {
@@ -702,6 +712,7 @@ mod pruebas {
         assert_eq!(t("B1 B2"), "of:=[.B1]![.B2]");
         assert_eq!(t("SUM(Hoja1:Hoja3!A1)"), "of:=SUM([$Hoja1.A1:$Hoja3.A1])");
         assert_eq!(t("LOG10(A1)+Total+$1:$1"), "of:=LOG10([.A1])+Total+[.$1:.$1]");
+        assert_eq!(t("_xlfn.FORMULATEXT(B1)&FORMULATEXT(B1)&_xlfn.SKEW.P(B1:B4)"), "of:=FORMULA([.B1])&FORMULA([.B1])&SKEWP([.B1:.B4])");
         assert_eq!(t("#REF!+1"), "of:=#REF!+1");
         assert_eq!(t("'It''s'!A1"), "of:=[$'It''s'.A1]");
         assert!(a_odf("Tabla1[Col]", 0, 0).is_err());

@@ -151,11 +151,11 @@ pub(super) fn xlsx() -> Vec<u8> {
     const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     let hoja1 = format!(
         r#"<worksheet xmlns="{M}" xmlns:r="{R}"><sheetPr><tabColor rgb="FF0000FF"/></sheetPr><sheetViews><sheetView tabSelected="1" workbookViewId="0"><pane xSplit="1" ySplit="2" topLeftCell="B3" activePane="bottomRight" state="frozen"/><selection pane="bottomRight" activeCell="C4" sqref="C4"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="20" customWidth="1"/><col min="3" max="4" width="5" hidden="1" customWidth="1"/></cols><sheetData>
-<row r="1" ht="30" customHeight="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1"><v>1.5</v></c><c r="C1"><f>SUM(B1:B3)*2</f><v>9</v></c><c r="D1" t="s"><v>1</v></c></row>
+<row r="1" ht="30" customHeight="1"><c r="A1" s="1" t="s"><v>0</v></c><c r="B1"><v>1.5</v></c><c r="C1"><f>SUM(B1:B3)*2</f><v>5.5</v></c><c r="D1" t="s"><v>1</v></c></row>
 <row r="2"><c r="A2" s="2"><v>45366</v></c><c r="B2" s="3"><v>0.25</v></c><c r="C2" t="b"><v>1</v></c><c r="E2" t="e"><v>#N/A</v></c></row>
-<row r="3"><c r="A3" t="inlineStr"><is><t>  dos  espacios</t></is></c><c r="B3"><f t="shared" ref="B3:B5" si="0">A2+1</f><v>45367</v></c></row>
-<row r="4" hidden="1"><c r="B4"><f t="shared" si="0"/><v>1</v></c><c r="F4" s="4"><v>-1234.5</v></c></row>
-<row r="5"><c r="B5"><f t="shared" si="0"/><v>1</v></c><c r="C5" t="str"><f>_xlfn.CONCAT("a","b")</f><v>ab</v></c><c r="D5"><f>'Hoja dos'!A1+Total</f><v>3</v></c></row>
+<row r="3"><c r="A3" t="inlineStr"><is><t>  dos  espacios</t></is></c><c r="B3"><f t="shared" ref="B3:B5" si="0">F3+1</f><v>1</v></c></row>
+<row r="4" hidden="1"><c r="B4"><f t="shared" si="0"/><v>-1233.5</v></c><c r="F4" s="4"><v>-1234.5</v></c></row>
+<row r="5"><c r="B5"><f t="shared" si="0"/><v>1</v></c><c r="C5" t="str"><f>_xlfn.CONCAT("a","b")</f><v>ab</v></c><c r="D5"><f>'Hoja dos'!A1+Total</f><v>3.5</v></c></row>
 <row r="8"><c r="A8" s="5"><v>0.5</v></c></row>
 </sheetData><autoFilter ref="A1:C5"/><mergeCells count="1"><mergeCell ref="A6:B7"/></mergeCells><conditionalFormatting sqref="B1:B5"><cfRule type="cellIs" dxfId="0" priority="1" operator="greaterThan"><formula>1</formula></cfRule><cfRule type="colorScale" priority="2"><colorScale><cfvo type="min"/><cfvo type="max"/><color rgb="FFF8696B"/><color rgb="FF63BE7B"/></colorScale></cfRule></conditionalFormatting><dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="G1:G4"><formula1>"uno,dos"</formula1></dataValidation></dataValidations><hyperlinks><hyperlink ref="D1" r:id="rId1"/></hyperlinks><pageMargins left="0.5" right="0.5" top="1" bottom="1" header="0.4" footer="0.4"/><pageSetup paperSize="9" orientation="landscape" scale="80"/><headerFooter><oddHeader>&amp;CInforme &amp;A</oddHeader><oddFooter>&amp;RPágina &amp;P de &amp;N</oddFooter></headerFooter></worksheet>"#
     );
@@ -186,14 +186,14 @@ fn comprobar_xlsx(l: &Libro) {
     assert_eq!(ver(l, 0, "A1"), "Título normal");
     assert_eq!(ver(l, 0, "B1"), "1,5");
     assert_eq!(formula(l, 0, "C1").as_deref(), Some("SUM(B1:B3)*2"));
-    assert_eq!(ver(l, 0, "C1"), "9");
+    assert_eq!(ver(l, 0, "C1"), "5,5");
     assert_eq!(ver(l, 0, "A2"), "15/03/2024");
     assert_eq!(ver(l, 0, "B2"), "25,00%");
     assert_eq!(ver(l, 0, "C2"), "VERDADERO");
     assert_eq!(ver(l, 0, "E2"), "#N/D");
     assert_eq!(ver(l, 0, "A3"), "  dos  espacios");
-    assert_eq!(formula(l, 0, "B4").as_deref(), Some("A3+1"));
-    assert_eq!(formula(l, 0, "B5").as_deref(), Some("A4+1"));
+    assert_eq!(formula(l, 0, "B4").as_deref(), Some("F4+1"));
+    assert_eq!(formula(l, 0, "B5").as_deref(), Some("F5+1"));
     assert_eq!(ver(l, 0, "F4"), "-1.234,50 €");
     assert_eq!(formula(l, 0, "C5").as_deref(), Some("_xlfn.CONCAT(\"a\",\"b\")"));
     assert_eq!(ver(l, 0, "C5"), "ab");
@@ -355,17 +355,205 @@ fn rendimiento() {
     }
     c.push_str("</table:table>");
     let o = ods("", &c, "", "");
+    drop(c);
     println!("ODS: {} bytes", o.len());
+    // Memoria: pico de cada paso por encima de lo que había al empezarlo (Linux).
+    let mem = |k: &str| -> f64 {
+        let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        s.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()).unwrap_or(0.) / 1024.
+    };
+    let reiniciar = || {
+        let _ = std::fs::write("/proc/self/clear_refs", "5");
+        mem("VmRSS:")
+    };
+    let base = reiniciar();
     let t = std::time::Instant::now();
     let x = a_xlsx(&o).unwrap();
     let t1 = t.elapsed();
+    println!("ODS→XLSX {t1:?} ({} bytes), pico +{:.0} MB", x.bytes.len(), mem("VmHWM:") - base);
+    let base = reiniciar();
+    let t = std::time::Instant::now();
     let l = libro(&x.bytes);
     let t2 = t.elapsed();
-    println!("ODS→XLSX {:?} ({} bytes), abrir con hoja {:?}", t1, x.bytes.len(), t2 - t1);
+    println!("abrir con hoja {t2:?}, pico +{:.0} MB", mem("VmHWM:") - base);
     assert_eq!(l.hojas[0].num_celdas(), 1_000_000);
+    drop(l);
+    let base = reiniciar();
     let t = std::time::Instant::now();
     let o2 = de_xlsx(&x.bytes).unwrap();
-    println!("XLSX→ODS {:?} ({} bytes)", t.elapsed(), o2.bytes.len());
-    assert!(t1.as_secs_f64() + (t2 - t1).as_secs_f64() < 1.5);
+    println!("XLSX→ODS {:?} ({} bytes), pico +{:.0} MB", t.elapsed(), o2.bytes.len(), mem("VmHWM:") - base);
+    assert!(t1.as_secs_f64() + t2.as_secs_f64() < 1.5);
     let _ = Tipo::Num;
+}
+
+/// LibreOffice abre los ODS que se escriben y ve lo mismo. Lento (arranca soffice): se lanza con
+/// `cargo test -p odf -- --ignored libreoffice`. Usa un perfil temporal propio y nunca abre ventanas.
+#[test]
+#[ignore]
+fn libreoffice_abre_los_ods() {
+    let dir = std::env::var("ODF_TMP").unwrap_or_else(|_| format!("{}/.cache/claude-tmp/odf-lo-{}", std::env::var("HOME").unwrap_or_default(), std::process::id()));
+    let dir = std::path::PathBuf::from(dir);
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sal")).unwrap();
+    let perfil = format!("file://{}", dir.join("perfil").display());
+    let soffice = |formato: &str, entradas: &[std::path::PathBuf]| {
+        std::process::Command::new("timeout")
+            .args(["120", "soffice", &format!("-env:UserInstallation={perfil}"), "--headless", "--norestore", "--convert-to", formato, "--outdir"])
+            .arg(dir.join("sal"))
+            .args(entradas)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status()
+    };
+    // Un ODS hecho por LibreOffice a partir de un XLSX.
+    std::fs::write(dir.join("hecho_por_lo.xlsx"), xlsx()).unwrap();
+    let Ok(st) = soffice("ods", &[dir.join("hecho_por_lo.xlsx")]) else {
+        eprintln!("sin soffice: se salta");
+        return;
+    };
+    assert!(st.success(), "soffice falló");
+    let ods_lo = std::fs::read(dir.join("sal/hecho_por_lo.ods")).unwrap();
+    // Los ODS escritos aquí; LibreOffice los pasa a XLSX y se comparan con lo que se le dio.
+    let casos = [("de_xlsx", xlsx()), ("de_ods", a_xlsx(&ejemplo()).unwrap().bytes)];
+    let mut entradas = vec![dir.join("sal/hecho_por_lo.ods")];
+    for (n, x) in &casos {
+        std::fs::write(dir.join(format!("{n}.ods")), de_xlsx(x).unwrap().bytes).unwrap();
+        entradas.push(dir.join(format!("{n}.ods")));
+    }
+    assert!(soffice("xlsx", &entradas).unwrap().success(), "soffice falló");
+    let mut pares = vec![];
+    for (n, x) in &casos {
+        let b = std::fs::read(dir.join("sal").join(format!("{n}.xlsx"))).unwrap_or_else(|_| panic!("LibreOffice no convirtió {n}.ods"));
+        pares.push((n.to_string(), libro(x), libro(&b)));
+    }
+    // El ODS de LibreOffice traducido aquí frente al XLSX que saca él mismo.
+    let x = a_xlsx(&ods_lo).unwrap();
+    pares.push(("ods_de_lo".into(), libro(&x.bytes), libro(&std::fs::read(dir.join("sal/hecho_por_lo.xlsx")).unwrap())));
+    for (n, a, lo) in &pares {
+        assert_eq!(a.hojas.len(), lo.hojas.len(), "{n}");
+        for (i, (ha, hb)) in a.hojas.iter().zip(&lo.hojas).enumerate() {
+            assert_eq!(ha.nombre, hb.nombre);
+            assert_eq!(ha.oculta, hb.oculta, "{n} hoja {i}");
+            assert_eq!(ha.combinadas, hb.combinadas, "{n} hoja {i}");
+            assert_eq!(ha.comentarios.len(), hb.comentarios.len(), "{n} hoja {i}");
+            for f in 0..8 {
+                for c in 0..7 {
+                    let (va, vb) = (a.visible(ha, f, c), lo.visible(hb, f, c));
+                    assert_eq!(va, vb, "{n} hoja {i} celda {}", hoja::Rango::una(f, c).a1());
+                    // LibreOffice escribe TRUE() y quita prefijos; se comparan sin espacios ni `_xlfn.`.
+                    let limpia = |s: Option<String>| s.map(|s| s.replace("_xlfn.", "").replace(' ', ""));
+                    // En los textos con formato LibreOffice saca la letra de la celda de los tramos; los enlaces los pinta él.
+                    if let Some((x, y)) = ha.celda(f, c).zip(hb.celda(f, c)).filter(|(x, _)| a.ricos(x).is_none() && ha.enlace(f, c).is_none()) {
+                        let (ea, eb) = (a.estilos.estilo(x.estilo), lo.estilos.estilo(y.estilo));
+                        let (fa, fb) = (a.estilos.fuente(ea), lo.estilos.fuente(eb));
+                        let celda = hoja::Rango::una(f, c).a1();
+                        assert_eq!((fa.negrita, fa.cursiva, fa.subrayado, fa.color.unwrap_or(0), fa.tam), (fb.negrita, fb.cursiva, fb.subrayado, fb.color.unwrap_or(0), fb.tam), "{n} hoja {i} {celda}");
+                        assert_eq!((ea.relleno, ea.ajustar, ea.giro), (eb.relleno, eb.ajustar, eb.giro), "{n} hoja {i} {celda}");
+                        assert_eq!(a.estilos.borde(ea).aba.is_some(), lo.estilos.borde(eb).aba.is_some(), "{n} hoja {i} {celda}");
+                    }
+                    // Un error escrito sin fórmula solo puede ser una fórmula en ODF (`NA()`).
+                    let error_suelto = ha.formula(f, c).is_none() && ha.celda(f, c).is_some_and(|x| x.tipo == Tipo::Error);
+                    if !error_suelto {
+                        assert_eq!(limpia(ha.formula(f, c)), limpia(hb.formula(f, c)), "{n} hoja {i} celda {}", hoja::Rango::una(f, c).a1());
+                    }
+                }
+            }
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Diferencias de valores visibles, fórmulas y letra entre dos libros (las primeras `max` filas y columnas).
+fn diferencias(a: &Libro, b: &Libro, max: u32) -> Vec<String> {
+    let mut v = vec![];
+    if a.hojas.len() != b.hojas.len() {
+        v.push(format!("hojas: {} frente a {}", a.hojas.len(), b.hojas.len()));
+    }
+    let limpia = |s: Option<String>| s.map(|s| s.replace("_xlfn.", "").replace("_xlws.", "").replace(' ', "").to_uppercase());
+    for (ha, hb) in a.hojas.iter().zip(&b.hojas) {
+        for (k, x, y) in [("combinadas", ha.combinadas.len(), hb.combinadas.len()), ("comentarios", ha.comentarios.len(), hb.comentarios.len()), ("condicional", ha.condicional.len(), hb.condicional.len())] {
+            if x != y {
+                v.push(format!("{} {k}: {x} frente a {y}", ha.nombre));
+            }
+        }
+        for f in 0..max.min(ha.usadas.0.max(hb.usadas.0) + 1) {
+            for c in 0..max.min(ha.usadas.1.max(hb.usadas.1) + 1) {
+                let celda = format!("{}!{}", ha.nombre, hoja::Rango::una(f, c).a1());
+                let (va, vb) = (a.visible(ha, f, c), b.visible(hb, f, c));
+                if va != vb {
+                    v.push(format!("{celda}: «{va}» frente a «{vb}»"));
+                }
+                let (fa, fb) = (limpia(ha.formula(f, c)), limpia(hb.formula(f, c)));
+                if fa != fb && !(fa.is_none() && ha.celda(f, c).is_some_and(|x| x.tipo == Tipo::Error)) {
+                    v.push(format!("{celda}: ={} frente a ={}", fa.unwrap_or_default(), fb.unwrap_or_default()));
+                }
+                if let Some((x, y)) = ha.celda(f, c).zip(hb.celda(f, c)).filter(|(x, _)| a.ricos(x).is_none() && ha.enlace(f, c).is_none()) {
+                    let (ea, eb) = (a.estilos.estilo(x.estilo), b.estilos.estilo(y.estilo));
+                    let (fa, fb) = (a.estilos.fuente(ea), b.estilos.fuente(eb));
+                    if (fa.negrita, fa.cursiva, fa.color.unwrap_or(0), fa.tam, ea.relleno) != (fb.negrita, fb.cursiva, fb.color.unwrap_or(0), fb.tam, eb.relleno) {
+                        v.push(format!("{celda}: letra o relleno distintos"));
+                    }
+                }
+            }
+        }
+    }
+    v
+}
+
+/// Compara la traducción de ODS reales con lo que saca LibreOffice: `ODF_COMPARAR=a.ods:b.ods cargo test -p odf
+/// -- --ignored comparar_con_libreoffice --nocapture`. Para cada ODS: ODS→XLSX aquí frente a LibreOffice, y
+/// XLSX de LibreOffice→ODS aquí→XLSX de LibreOffice frente al de partida.
+#[test]
+#[ignore]
+fn comparar_con_libreoffice() {
+    let Ok(lista) = std::env::var("ODF_COMPARAR") else { return };
+    let dir = std::path::PathBuf::from(format!("{}/.cache/claude-tmp/odf-cmp-{}", std::env::var("HOME").unwrap_or_default(), std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("vuelta")).unwrap();
+    let perfil = format!("file://{}", dir.join("perfil").display());
+    let soffice = |formato: &str, sal: &std::path::Path, entradas: &[std::path::PathBuf]| {
+        let st = std::process::Command::new("timeout")
+            .args(["120", "soffice", &format!("-env:UserInstallation={perfil}"), "--headless", "--norestore", "--convert-to", formato, "--outdir"])
+            .arg(sal)
+            .args(entradas)
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+        assert!(st.is_ok_and(|s| s.success()), "soffice falló");
+    };
+    let rutas: Vec<std::path::PathBuf> = lista.split(':').map(Into::into).collect();
+    soffice("xlsx", &dir, &rutas);
+    let mut total = 0;
+    let mut vueltas = vec![];
+    for r in &rutas {
+        let n = r.file_stem().unwrap().to_string_lossy().to_string();
+        let t = std::time::Instant::now();
+        let x = a_xlsx(&std::fs::read(r).unwrap()).unwrap();
+        let ms = t.elapsed().as_millis();
+        let lo_xlsx = std::fs::read(dir.join(format!("{n}.xlsx"))).unwrap();
+        let d = diferencias(&libro(&lo_xlsx), &libro(&x.bytes), 200);
+        println!("{n}: ODS→XLSX {ms} ms, {} diferencias, avisos {:?}", d.len(), x.avisos);
+        for l in d.iter().take(40) {
+            println!("  {l}");
+        }
+        total += d.len();
+        let o = de_xlsx(&lo_xlsx).unwrap();
+        println!("{n}: XLSX→ODS avisos {:?}", o.avisos);
+        std::fs::write(dir.join("vuelta").join(format!("{n}.ods")), o.bytes).unwrap();
+        vueltas.push((n, lo_xlsx));
+    }
+    let entradas: Vec<_> = vueltas.iter().map(|(n, _)| dir.join("vuelta").join(format!("{n}.ods"))).collect();
+    std::fs::create_dir_all(dir.join("vuelta2")).unwrap();
+    soffice("xlsx", &dir.join("vuelta2"), &entradas);
+    for (n, lo_xlsx) in &vueltas {
+        let b = std::fs::read(dir.join("vuelta2").join(format!("{n}.xlsx"))).unwrap();
+        let d = diferencias(&libro(lo_xlsx), &libro(&b), 200);
+        println!("{n}: vuelta por ODS propio, {} diferencias", d.len());
+        for l in d.iter().take(40) {
+            println!("  {l}");
+        }
+        total += d.len();
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(total, 0);
 }

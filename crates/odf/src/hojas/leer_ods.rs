@@ -449,6 +449,24 @@ fn parrafos(n: &Nodo) -> String {
     o
 }
 
+/// Código de error de Excel para el texto de un error de LibreOffice en varios idiomas.
+fn codigo_error(t: &str) -> Option<&'static str> {
+    let t: String = t.trim().chars().filter(|c| !matches!(c, '¡' | '¿')).collect::<String>().to_uppercase();
+    Some(match t.as_str() {
+        "#NULL!" | "#NULO!" | "#NUL!" => "#NULL!",
+        "#DIV/0!" => "#DIV/0!",
+        "#VALUE!" | "#VALOR!" | "#VALEUR!" | "#WERT!" | "#VALORE!" => "#VALUE!",
+        "#REF!" | "#BEZUG!" | "#RIF!" => "#REF!",
+        "#NAME?" | "#NOMBRE?" | "#NOM?" | "#NOME?" => "#NAME?",
+        "#NUM!" | "#NOMBRE!" | "#ZAHL!" => "#NUM!",
+        "#N/A" | "#N/D" | "#NV" => "#N/A",
+        // Los errores propios de LibreOffice, como los pasa él a Excel.
+        "ERR:502" | "ERR:503" => "#NUM!",
+        _ if t.starts_with("ERR:") => "#N/A",
+        _ => return None,
+    })
+}
+
 /// Serie de Excel de una fecha ISO (`2024-03-15` o `2024-03-15T10:30:00`).
 fn serie_fecha(s: &str, f1904: bool) -> Option<f64> {
     let s = s.trim();
@@ -782,6 +800,9 @@ impl Ods {
         if con_defecto {
             if let Some(d) = &self.defecto {
                 p.aplicar(d);
+                // LibreOffice no ajusta el texto por lo que diga el estilo por defecto (lo pone al
+                // importar de Excel y luego no lo aplica): se hace igual.
+                p.p.remove("wrap-option");
             }
         }
         for x in cadena.iter().rev() {
@@ -1507,8 +1528,9 @@ impl Ods {
         let formula = !x.f.is_empty();
         if a.calc == "error" {
             x.tipo = Tipo::Error;
-            let t = c.texto.trim().to_ascii_uppercase();
-            x.v = ["#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A"].iter().find(|e| **e == t).unwrap_or(&"#VALUE!").to_string();
+            // El texto viene en el idioma de quien guardó; si la fórmula es el propio error, mejor.
+            let f = x.f.trim();
+            x.v = codigo_error(f).or_else(|| codigo_error(&c.texto)).unwrap_or("#VALUE!").to_string();
             return true;
         }
         match a.tipo.as_str() {
