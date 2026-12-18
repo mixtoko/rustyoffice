@@ -202,6 +202,9 @@ pub fn aceptar(e: &Escucha) -> std::io::Result<Flujo> {
     }
 }
 
+pub fn preparar_bucle(b: &mut winit::event_loop::EventLoopBuilder<crate::interfaz::Evento>) -> &mut winit::event_loop::EventLoopBuilder<crate::interfaz::Evento> {
+    b
+}
 /// Each component is its own app for the taskbar, though they are the same program.
 pub fn atributos(a: WindowAttributes, _: &ActiveEventLoop, id: &'static str) -> WindowAttributes {
     let id = ancho(format!("RustyOffice.{id}"));

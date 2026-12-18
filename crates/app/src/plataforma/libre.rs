@@ -98,6 +98,9 @@ pub fn ruta_instancia(id: &str) -> Option<PathBuf> {
     std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty()).map(|d| Path::new(&d).join(format!("{id}.sock")))
 }
 
+pub fn preparar_bucle(b: &mut winit::event_loop::EventLoopBuilder<crate::interfaz::Evento>) -> &mut winit::event_loop::EventLoopBuilder<crate::interfaz::Evento> {
+    b
+}
 /// Window name (Wayland app_id, X11 WM_CLASS) and the launcher's activation token.
 pub fn atributos(a: WindowAttributes, e: &ActiveEventLoop, id: &'static str) -> WindowAttributes {
     use winit::platform::startup_notify::{EventLoopExtStartupNotify, WindowAttributesExtStartupNotify};
