@@ -22,6 +22,8 @@ use x11rb::{CURRENT_TIME, NONE};
 const MAX_READ: usize = 64 << 20;
 /// How long another program may stay silent before a paste gives up.
 const PATIENCE: Duration = Duration::from_millis(1000);
+/// The most one read may take in all, however the owner trickles its pieces.
+const READ_LIMIT: Duration = Duration::from_secs(4);
 /// A transfer in pieces nobody asks to continue is dropped after this.
 const STALE: Duration = Duration::from_secs(10);
 
@@ -394,6 +396,9 @@ impl Inner {
     /// Asks the owner of `selection` for `target` and waits for it, as long as the owner keeps
     /// sending within `patience`.
     fn convert(&self, selection: Atom, target: Atom, patience: Duration) -> Option<(Atom, Vec<u8>)> {
+        self.convert_until(selection, target, patience, Instant::now() + READ_LIMIT)
+    }
+    fn convert_until(&self, selection: Atom, target: Atom, patience: Duration, end: Instant) -> Option<(Atom, Vec<u8>)> {
         let _one = lock(&self.reading);
         lock(&self.state).read = Some(Read { selection, incr: false, kind: NONE, data: vec![], last: Instant::now(), done: None });
         let sent = self.conn.delete_property(self.window, self.atoms.TRANSFER).is_ok() && self.conn.convert_selection(self.window, selection, target, self.atoms.TRANSFER, CURRENT_TIME).is_ok() && self.conn.flush().is_ok();
@@ -404,7 +409,7 @@ impl Inner {
                 st.read = None;
                 return d;
             }
-            let left = patience.saturating_sub(r.last.elapsed());
+            let left = patience.saturating_sub(r.last.elapsed()).min(end.saturating_duration_since(Instant::now()));
             if !sent || left.is_zero() {
                 st.read = None;
                 return None;
