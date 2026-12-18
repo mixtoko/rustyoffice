@@ -2048,6 +2048,7 @@ impl App {
         }
         if self.datos.abierto() {
             return self.rueda_datos(dy);
+        }
         if self.rueda_maq(dy) {
             return;
         }
