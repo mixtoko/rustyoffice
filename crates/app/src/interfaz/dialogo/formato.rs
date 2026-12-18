@@ -202,7 +202,7 @@ impl Formato {
         };
         k.numero(v, self.f1904).texto
     }
-    pub fn filas(&self, c: &HashMap<u8, Campo>) -> Vec<Vec<Control>> {
+    fn filas_de(&self, c: &HashMap<u8, Campo>) -> Vec<Vec<Control>> {
         let v = &self.v;
         let mut f = vec![vec![Control::Pestanas { id: 0, opciones: PAGINAS.to_vec(), elegida: self.pagina }]];
         let rot = |s: &str| Control::Rotulo(s.into());
@@ -370,25 +370,40 @@ impl App {
         let trazo = v.lados.iter().flatten().next().map_or(0, |x| TRAZOS.iter().position(|t| t.1 == x.0).unwrap_or(0));
         let color_borde = v.lados.iter().flatten().next().map_or(0, |x| x.1);
         let fmt = Formato { hoja, rango, pagina: 0, antes: v.clone(), v, campos0: campos.clone(), tocados: [false; 8], trazo, color_borde, fuentes, codigo0, valor, texto, f1904: l.f1904 };
-        self.abrir_dialogo(Que::Formato(Box::new(fmt)), campos, 10);
+        self.abrir_dialogo(Box::new(fmt), campos, 10);
     }
 }
 
-pub(super) fn tocar(_: &mut App, d: &mut Dialogo, a: Act) {
-    let (antes_cat, cat, codigo) = cambiar(d, a);
-    if cat != antes_cat {
-        if cat == 10 {
-            // Lo que había, para retocarlo.
-            d.poner(CODIGO, &codigo);
-        }
-        if matches!(cat, 1 | 2 | 3 | 6 | 8) && d.texto(DECIMALES).trim().is_empty() {
-            d.poner(DECIMALES, "2");
+impl Contenido for Formato {
+    fn titulo(&self) -> String {
+        "Formato de celdas".into()
+    }
+    fn ancho(&self) -> f32 {
+        560.
+    }
+    fn filas(&self, d: &Dialogo) -> Vec<Vec<Control>> {
+        self.filas_de(&d.campos)
+    }
+    fn tocar(&mut self, _: &mut App, d: &mut Dialogo, a: Act) {
+        let (antes_cat, cat, codigo) = self.cambiar(d, a);
+        if cat != antes_cat {
+            if cat == 10 {
+                // Lo que había, para retocarlo.
+                d.poner(CODIGO, &codigo);
+            }
+            if matches!(cat, 1 | 2 | 3 | 6 | 8) && d.texto(DECIMALES).trim().is_empty() {
+                d.poner(DECIMALES, "2");
+            }
         }
     }
+    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
+        aceptar(app, self, d)
+    }
 }
+impl Formato {
 /// Devuelve la categoría de antes y la de ahora, y el código que había.
-fn cambiar(d: &mut Dialogo, a: Act) -> (usize, usize, String) {
-    let Que::Formato(f) = &mut d.que else { return (0, 0, String::new()) };
+fn cambiar(&mut self, d: &mut Dialogo, a: Act) -> (usize, usize, String) {
+    let f = self;
     let antes_cat = f.v.categoria;
     let codigo = f.codigo(&d.campos);
     let v = &mut f.v;
@@ -462,8 +477,9 @@ fn cambiar(d: &mut Dialogo, a: Act) -> (usize, usize, String) {
     }
     (antes_cat, f.v.categoria, codigo)
 }
+}
 
-pub(super) fn aceptar(app: &mut App, f: &Formato, d: &Dialogo) -> Result<(), String> {
+fn aceptar(app: &mut App, f: &Formato, d: &Dialogo) -> Result<(), String> {
     let (v, a) = (&f.v, &f.antes);
     let mut x: Vec<Estilizar> = vec![];
     let campo = |id: u8| d.texto(id).trim().to_string();

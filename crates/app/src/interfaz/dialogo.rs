@@ -4,6 +4,7 @@ use super::*;
 use ::hoja::estilos::Trazo;
 use std::collections::HashMap;
 
+mod condicional;
 mod formato;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -20,10 +21,14 @@ pub(super) enum Act {
     Cancelar,
     /// Abre un diálogo desde un menú.
     Abrir(Abre),
+    /// El menú «Datos» de las hojas.
+    MenuDatos,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Abre {
     Formato,
+    Condicional,
+    NuevaCondicional,
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -76,13 +81,40 @@ enum Tipo {
     Pestanas,
 }
 
-pub(super) enum Que {
-    Formato(Box<formato::Formato>),
+/// Lo propio de cada diálogo.
+pub(super) trait Contenido {
+    fn titulo(&self) -> String;
+    fn ancho(&self) -> f32 {
+        480.
+    }
+    fn filas(&self, d: &Dialogo) -> Vec<Vec<Control>>;
+    /// Rótulo del botón de aceptar; sin él, solo hay «Cerrar».
+    fn boton(&self) -> Option<&'static str> {
+        Some("Aceptar")
+    }
+    fn tocar(&mut self, _app: &mut App, _d: &mut Dialogo, _a: Act) {}
+    /// Aplica lo elegido; con error, el diálogo sigue abierto y lo dice.
+    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String>;
+    /// Lo que devuelve, al aceptarse, un diálogo abierto encima de este.
+    fn recibir(&mut self, _app: &mut App, _d: &mut Dialogo, _x: Box<dyn std::any::Any>) {}
+}
+/// Ocupa el sitio del contenido mientras se le presta el diálogo.
+struct Vacio;
+impl Contenido for Vacio {
+    fn titulo(&self) -> String {
+        String::new()
+    }
+    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
+        vec![]
+    }
+    fn aceptar(&mut self, _: &mut App, _: &mut Dialogo) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 pub(super) struct Dialogo {
     pestana: u64,
-    pub que: Que,
+    que: Box<dyn Contenido>,
     pub campos: HashMap<u8, Campo>,
     pub foco: u8,
     pub paleta: Option<u8>,
@@ -96,6 +128,10 @@ pub(super) struct Dialogo {
     /// Lo pide un control: abrir otro encima.
     pub siguiente: Option<Box<Dialogo>>,
     pub cerrar: bool,
+    /// Para el diálogo de debajo, al aceptar.
+    pub devolver: Option<Box<dyn std::any::Any>>,
+    /// Solo está para el de encima: si este se cancela, se cierra también.
+    pub solo_encima: bool,
 }
 
 pub(super) const COLORES: [u32; 40] = [
@@ -106,32 +142,28 @@ pub(super) const COLORES: [u32; 40] = [
 ];
 const ALTO: f32 = 28.;
 
-impl Que {
-    fn titulo(&self) -> &'static str {
-        match self {
-            Que::Formato(_) => "Formato de celdas",
-        }
-    }
-    fn ancho(&self) -> f32 {
-        match self {
-            Que::Formato(_) => 560.,
-        }
-    }
-    fn filas(&self, c: &HashMap<u8, Campo>) -> Vec<Vec<Control>> {
-        match self {
-            Que::Formato(f) => f.filas(c),
-        }
-    }
-    /// Rótulo del botón de aceptar; sin él, solo hay «Cerrar».
-    fn aceptar(&self) -> Option<&'static str> {
-        Some("Aceptar")
-    }
-}
-
 impl Dialogo {
-    pub fn nuevo(pestana: u64, que: Que, campos: Vec<(u8, String)>, foco: u8) -> Dialogo {
+    pub fn nuevo(pestana: u64, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) -> Dialogo {
         let campos = campos.into_iter().map(|(i, s)| (i, Campo::nuevo(&s))).collect();
-        Dialogo { pestana, que, campos, foco, paleta: None, desde: HashMap::new(), nota: None, orden: vec![], cajas: HashMap::new(), anterior: None, siguiente: None, cerrar: false }
+        let mut d = Dialogo { pestana, que, campos, foco, paleta: None, desde: HashMap::new(), nota: None, orden: vec![], cajas: HashMap::new(), anterior: None, siguiente: None, cerrar: false, devolver: None, solo_encima: false };
+        if let Some(c) = d.campos.get_mut(&foco) {
+            c.todo();
+        }
+        d
+    }
+    /// Otro diálogo encima de este, de la misma pestaña.
+    pub fn encima(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
+        self.siguiente = Some(Box::new(Dialogo::nuevo(self.pestana, que, campos, foco)));
+    }
+    /// Presta el diálogo a su contenido.
+    fn con<T>(&mut self, f: impl FnOnce(&mut dyn Contenido, &mut Dialogo) -> T) -> T {
+        let mut q = std::mem::replace(&mut self.que, Box::new(Vacio));
+        let r = f(&mut *q, self);
+        self.que = q;
+        r
+    }
+    pub fn numero(&self, id: u8) -> Option<f64> {
+        numero(self.texto(id))
     }
     pub fn texto(&self, id: u8) -> &str {
         self.campos.get(&id).map_or("", |c| c.texto.as_str())
@@ -147,24 +179,39 @@ pub(super) fn numero(s: &str) -> Option<f64> {
 }
 
 impl App {
-    pub(super) fn abrir_dialogo(&mut self, que: Que, campos: Vec<(u8, String)>, foco: u8) {
+    /// Entradas propias del menú de las celdas.
+    pub(super) fn opciones_celda(&mut self, v: &mut Vec<barra::Opcion>) {
+        let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
+        v.extend([op("Formato condicional…", "", abre(Abre::Condicional)), raya()]);
+    }
+    /// Menú «Datos» de la barra: lo que trabaja con rangos y hojas enteras.
+    fn menu_datos(&mut self) {
+        let Some(c) = self.zonas.iter().find(|z| z.1 == Accion::Dialogo(Act::MenuDatos)).map(|z| z.0) else { return };
+        let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
+        let v = vec![op("Formato de celdas…", "Ctrl+1", abre(Abre::Formato)), op("Formato condicional…", "", abre(Abre::Condicional)), op("Nueva regla condicional…", "", abre(Abre::NuevaCondicional))];
+        self.abrir_menu(c[0], c[1] + c[3] + 1., v);
+    }
+    pub(super) fn abrir_dialogo(&mut self, que: Box<dyn Contenido>, campos: Vec<(u8, String)>, foco: u8) {
         let Some(p) = self.pestanas.get(self.actual) else { return };
         self.menu = None;
-        let mut d = Dialogo::nuevo(p.id, que, campos, foco);
-        if let Some(c) = d.campos.get_mut(&foco) {
-            c.todo();
-        }
-        self.dialogo = Some(d);
+        self.dialogo = Some(Dialogo::nuevo(p.id, que, campos, foco));
     }
-    /// Cierra el de encima; si salió de otro, vuelve a él.
+    /// Cierra el de encima; si salió de otro, vuelve a él con lo que devuelva.
     pub(super) fn cerrar_dialogo(&mut self) {
-        let Some(d) = self.dialogo.take() else { return };
-        if let Some(a) = d.anterior {
+        let Some(mut d) = self.dialogo.take() else { return };
+        if let Some(mut a) = d.anterior.take() {
+            let x = d.devolver.take();
+            let hubo = x.is_some();
+            if let Some(x) = x {
+                a.con(|q, a| q.recibir(self, a, x));
+            }
+            let cerrar = a.cerrar || a.solo_encima && !hubo;
             self.dialogo = Some(*a);
-            self.al_volver();
+            if cerrar {
+                self.cerrar_dialogo();
+            }
         }
     }
-    fn al_volver(&mut self) {}
     /// Aplica lo elegido. Si falla, el diálogo sigue abierto con el motivo.
     fn aceptar_dialogo(&mut self) {
         let Some(mut d) = self.dialogo.take() else { return };
@@ -172,9 +219,8 @@ impl App {
         if aqui != Some(d.pestana) {
             return;
         }
-        let r = match &d.que {
-            Que::Formato(f) => formato::aceptar(self, f, &d),
-        };
+        d.nota = None;
+        let r = d.con(|q, d| q.aceptar(self, d));
         match r {
             Ok(()) => {
                 self.dialogo = Some(d);
@@ -187,15 +233,20 @@ impl App {
         }
     }
     pub(super) fn tocar_dialogo(&mut self, a: Act) {
+        if a == Act::MenuDatos {
+            return self.menu_datos();
+        }
         if let Act::Abrir(x) = a {
             match x {
                 Abre::Formato => self.abrir_formato(),
+                Abre::Condicional => self.abrir_condicional(false),
+                Abre::NuevaCondicional => self.abrir_condicional(true),
             }
             return;
         }
         let Some(mut d) = self.dialogo.take() else { return };
         match a {
-            Act::Nada | Act::Abrir(_) => {}
+            Act::Nada | Act::Abrir(_) | Act::MenuDatos => {}
             Act::Aceptar => {
                 self.dialogo = Some(d);
                 return self.aceptar_dialogo();
@@ -214,7 +265,7 @@ impl App {
             }
             Act::Desplegar(i) => {
                 d.foco = i;
-                let filas = d.que.filas(&d.campos);
+                let filas = d.que.filas(&d);
                 let ops = filas.iter().flatten().find_map(|c| match c {
                     Control::Desplegable { id, opciones, .. } if *id == i => Some(opciones.clone()),
                     _ => None,
@@ -231,9 +282,7 @@ impl App {
                 d.foco = i;
                 d.paleta = None;
                 d.nota = None;
-                match &d.que {
-                    Que::Formato(_) => formato::tocar(self, &mut d, a),
-                }
+                d.con(|q, d| q.tocar(self, d, a));
             }
         }
         if d.cerrar {
@@ -337,7 +386,7 @@ impl App {
     }
     pub(super) fn pintar_dialogo(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(mut d) = self.dialogo.take() else { return };
-        let filas = d.que.filas(&d.campos);
+        let filas = d.que.filas(&d);
         let w = d.que.ancho().min(aw - 8.).max(200.);
         let cuerpo: f32 = filas.iter().map(Self::alto_fila).sum();
         let h = 46. + cuerpo + if d.nota.is_some() { 24. } else { 0. } + 50.;
@@ -348,7 +397,7 @@ impl App {
         o.push(Orden::Velo { x: x + 2., y: y + 3., w, h, color: 0, alfa: 0.18 });
         o.push(Orden::Rect { x, y, w, h, color: t.barra });
         o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
-        self.rotulo(o, d.que.titulo(), x + 16., y + 22., 16., t.texto, false);
+        self.rotulo(o, &d.que.titulo(), x + 16., y + 22., 16., t.texto, false);
         d.orden.clear();
         d.cajas.clear();
         let yy = self.filas_dialogo(o, &mut d, filas, x + 16., y + 46., [x, w], t);
@@ -358,7 +407,7 @@ impl App {
         // Botones abajo a la derecha: el primero es el de aceptar.
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
-        let botones: Vec<(&str, Act)> = match d.que.aceptar() {
+        let botones: Vec<(&str, Act)> = match d.que.boton() {
             Some(s) => vec![(s, Act::Aceptar), ("Cancelar", Act::Cancelar)],
             None => vec![("Cerrar", Act::Cancelar)],
         };
