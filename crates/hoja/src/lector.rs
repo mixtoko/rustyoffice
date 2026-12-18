@@ -408,6 +408,14 @@ impl Lectura<'_> {
                 h.comentarios.insert(q, recortar(&t));
             }
         }
+        // Las que se ven siempre lo dicen en su dibujo.
+        if !h.comentarios.is_empty() {
+            for r in self.rels.values().filter(|r| r.tipo == "vmlDrawing") {
+                if let Ok(n) = p.xml(&r.destino) {
+                    h.notas_visibles.extend(crate::notas::visibles(&n).into_iter().filter(|q| h.comentarios.contains_key(q)));
+                }
+            }
+        }
         // Los comentarios modernos traen además una copia antigua con un texto de relleno.
         let personas: std::collections::HashMap<String, String> = match self.rels.values().any(|r| r.tipo == "threadedComment") {
             true => p.xml("xl/persons/person.xml").ok().iter().flat_map(|n| n.todos("person")).filter_map(|x| Some((x.atr("id")?.to_string(), x.atr("displayName")?.to_string()))).collect(),
