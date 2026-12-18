@@ -12,8 +12,6 @@ use std::time::{Duration, Instant};
 #[path = "pase_efectos.rs"]
 mod efectos;
 
-/// Length of a shape effect.
-const EFECTO_MS: u32 = 500;
 /// The pointer hides after this long without moving.
 pub(super) const CURSOR_QUIETO: Duration = Duration::from_secs(3);
 /// Right-click menu of the show, in logical pixels.
@@ -81,6 +79,8 @@ pub(super) struct Pase {
     /// Since when the current step is shown, and after how long it goes on by itself.
     llegada: Option<((usize, usize), Instant, Option<Duration>)>,
     cambiar: bool,
+    /// Show position whose first effects already started by themselves.
+    auto_hecho: Option<usize>,
 }
 struct Anim {
     k: usize,
@@ -207,6 +207,7 @@ impl App {
             tam: (0., 0.),
             llegada: None,
             cambiar: false,
+            auto_hecho: None,
         });
         Some(Orden2::Completa(true))
     }
@@ -268,10 +269,12 @@ impl App {
                 p.clic += 1;
                 let mueven: Vec<Animo> = efectos.iter().filter(|a| a.efecto.enfasis() || matches!(a.efecto, Efecto::Volar(_) | Efecto::Barrido(_) | Efecto::Zoom)).copied().collect();
                 let funde = efectos.iter().any(|a| a.efecto == Efecto::Desvanecer);
-                // Paths and turns take longer; waits for the previous effect add up.
-                let largo = if efectos.iter().any(|a| matches!(a.efecto, Efecto::Girar | Efecto::Trayecto(..))) { EFECTO_MS * 3 } else { EFECTO_MS };
-                let t = Transicion { tipo: Tipo::Desvanecer, dir: Dir::Izq, ms: largo * efectos::fases(&efectos) };
-                p.paso = (funde || !mueven.is_empty()).then_some(Paso { de: Some((k, clic)), a: (k, clic + 1), t, formas: if mueven.is_empty() { vec![] } else { efectos }, mapas: None });
+                // Each effect plays at its own delay and for its own length, as the file says.
+                let largo = efectos::largo(&efectos).max(1);
+                let juntos = efectos.iter().all(|a| a.ini_ms == 0);
+                let t = Transicion { tipo: Tipo::Desvanecer, dir: Dir::Izq, ms: largo };
+                let solo_fundido = mueven.is_empty() && juntos;
+                p.paso = (funde || !solo_fundido).then_some(Paso { de: Some((k, clic)), a: (k, clic + 1), t, formas: if solo_fundido { vec![] } else { efectos }, mapas: None });
                 return None;
             }
             if d < 0 && clic > 0 {
@@ -496,6 +499,17 @@ impl App {
     fn avanzar_solo(&mut self) {
         let Some(p) = self.pase.as_ref() else { return };
         let (pos, k) = ((p.i, p.clic), p.orden.get(p.i).copied());
+        // The first effects of a slide can start by themselves when it comes in (once).
+        if let Some(k) = k.filter(|_| pos.1 == 0 && p.paso.is_none() && p.auto_hecho != Some(pos.0)) {
+            self.pasos_pase(k);
+            let p = self.pase.as_mut().expect("show");
+            p.auto_hecho = Some(pos.0);
+            if p.anim.as_ref().filter(|a| a.k == k).and_then(|a| a.pasos.first()?.first()).is_some_and(|x| x.inicio != animacion::Inicio::Clic) {
+                self.mover_pase(1);
+                return;
+            }
+        }
+        let Some(p) = self.pase.as_ref() else { return };
         if p.llegada.is_none_or(|l| l.0 != pos) {
             let d = k.and_then(|k| self.vista_pase()?.editor.as_mut()?.avance(k)).map(|ms| Duration::from_millis(ms as u64));
             if let Some(p) = self.pase.as_mut() {
@@ -593,7 +607,7 @@ impl App {
         let s = (wf / pw).min(hf / ph);
         let (x0, y0) = (((wf - pw * s) / 2.).round(), ((hf - ph * s) / 2.).round());
         l.meter_recorte(x0, y0, pw * s, ph * s);
-        let n = efectos::fases(formas);
+        let n = t.ms;
         // Shapes emphasised in this click, drawn once with all their effects.
         let mut hechas: Vec<u32> = vec![];
         for f in formas {
