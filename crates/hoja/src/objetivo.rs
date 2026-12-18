@@ -48,7 +48,10 @@ impl Editor {
                     _ => f64::NAN,
                 }
             };
-            hallado = resolver(&mut f, x0, objetivo).map(|x| Hallado { x, resultado: f(x) + objetivo });
+            hallado = resolver(&mut f, x0, objetivo).map(|x| {
+                let x = redondo(&mut f, x, objetivo);
+                Hallado { x, resultado: f(x) + objetivo }
+            });
             Err(String::new())
         });
         hallado
@@ -110,6 +113,22 @@ impl Editor {
             Ok(i)
         })
     }
+}
+
+/// The roundest value near `x` that is as good: 25 rather than 25.000000011.
+fn redondo(f: &mut dyn FnMut(f64) -> f64, x: f64, objetivo: f64) -> f64 {
+    let bueno = f(x).abs().max(1e-9 * objetivo.abs().max(1.));
+    for d in 0..=12 {
+        let k = 10f64.powi(d);
+        let c = (x * k).round() / k;
+        if c.is_finite() && c != x && f(c).abs() <= bueno {
+            return c;
+        }
+        if c == x {
+            break;
+        }
+    }
+    x
 }
 
 /// A root of `f` near `x0`: Newton with a numerical slope, and if that fails,
