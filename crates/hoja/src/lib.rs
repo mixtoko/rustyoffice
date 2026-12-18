@@ -1,6 +1,8 @@
 //! Modelo compacto de un libro de Excel, solo lectura.
 pub mod analizar;
 pub mod condicional;
+pub mod reglas;
+pub mod minigraficos;
 pub mod csv;
 pub mod entrada;
 pub mod estilos;
@@ -269,6 +271,8 @@ pub struct Hoja {
     pub ancho: Eje,
     pub combinadas: Vec<Rango>,
     pub condicional: Vec<condicional::Regla>,
+    /// Minigráficos, por celda.
+    pub minigraficos: Vec<minigraficos::Minigrafico>,
     pub enlaces: Vec<Enlace>,
     /// Comentarios por celda, en orden.
     pub comentarios: std::collections::BTreeMap<(u32, u32), String>,
@@ -313,6 +317,7 @@ impl Default for Hoja {
             ancho: Eje::nuevo(64., vec![]),
             combinadas: vec![],
             condicional: vec![],
+            minigraficos: vec![],
             enlaces: vec![],
             comentarios: Default::default(),
             objetos: vec![],
