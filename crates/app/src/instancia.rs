@@ -31,6 +31,12 @@ pub fn enviar(s: &Path, archivos: &[PathBuf]) -> std::io::Result<()> {
         v.push(0);
         v.extend(a.as_os_str().as_bytes());
     }
+    // Con el testigo de quien lo pidió, la ventana puede ponerse delante.
+    if let Some(t) = std::env::var_os("XDG_ACTIVATION_TOKEN").filter(|t| !t.is_empty() && !t.as_bytes().contains(&0)) {
+        v.push(0);
+        v.extend(crate::activar::PREFIJO.as_bytes());
+        v.extend(t.as_bytes());
+    }
     c.write_all(&v)?;
     c.shutdown(std::net::Shutdown::Write)?;
     let mut r = [0; 2];
