@@ -45,12 +45,12 @@ fn vertical(site: u8) -> bool {
 /// Box and preset of a connector of `kind` from `a` to `b`, glued at sites `s0` and `s1` (a free
 /// end takes the direction of the other one).
 pub(crate) fn route(kind: ConnectorKind, a: (f32, f32), b: (f32, f32), s0: Option<u8>, s1: Option<u8>) -> (Xf, String) {
-    let Some(family) = kind.family() else { return (Xf::de_extremos(a, b), "straightConnector1".into()) };
+    let Some(family) = kind.family() else { return (Xf::from_ends(a, b), "straightConnector1".into()) };
     let v0 = s0.or(s1).is_some_and(vertical);
     let v1 = s1.or(s0).is_some_and(vertical);
     let prst = format!("{family}{}", if v0 == v1 { 3 } else { 2 });
     if !v0 {
-        return (Xf::de_extremos(a, b), prst);
+        return (Xf::from_ends(a, b), prst);
     }
     // A quarter turn clockwise: the preset's first (horizontal) leg becomes vertical. The flips
     // put the start of the unrotated box where, once turned, it lands on `a`.
@@ -61,62 +61,62 @@ pub(crate) fn route(kind: ConnectorKind, a: (f32, f32), b: (f32, f32), s0: Optio
 
 /// Preset geometry of a shape element (`prstGeom prst`).
 pub(crate) fn preset_of(e: &Elem) -> Option<String> {
-    e.hijo("spPr")?.hijo("prstGeom")?.atr("prst")
+    e.child("spPr")?.child("prstGeom")?.attr("prst")
 }
 
 /// Sets the preset geometry of a shape element that has one.
 pub(crate) fn set_preset(e: &mut Elem, prst: &str) {
-    if let Some(g) = e.hijo_mut("spPr").and_then(|s| s.hijo_mut("prstGeom")) {
-        g.poner_atr("prst", prst);
+    if let Some(g) = e.child_mut("spPr").and_then(|s| s.child_mut("prstGeom")) {
+        g.set_attr("prst", prst);
         // Adjust values of another preset would bend it wrongly.
-        if let Some(av) = g.hijo_mut("avLst") {
-            av.hijos.clear();
+        if let Some(av) = g.child_mut("avLst") {
+            av.children.clear();
         }
     }
 }
 
 impl Editor {
-    /// A connector of `kind` from `a` to `b` (slide points), with arrowheads `puntas` and its ends
-    /// glued to shapes if `uniones` says so.
-    pub fn insertar_conector(&mut self, i: usize, a: (f32, f32), b: (f32, f32), puntas: [&str; 2], uniones: [Option<Union>; 2], kind: ConnectorKind) -> R<u32> {
-        let sites = uniones.map(|u| u.map(|u| u.sitio % 4));
+    /// A connector of `kind` from `a` to `b` (slide points), with arrowheads `arrowheads` and its ends
+    /// glued to shapes if `joins` says so.
+    pub fn insertar_conector(&mut self, i: usize, a: (f32, f32), b: (f32, f32), arrowheads: [&str; 2], joins: [Option<Union>; 2], kind: ConnectorKind) -> R<u32> {
+        let sites = joins.map(|u| u.map(|u| u.position % 4));
         let (_, prst) = route(kind, a, b, sites[0], sites[1]);
-        self.insertar_linea_geo(i, a, b, puntas, uniones, Some(&prst))
+        self.insertar_linea_geo(i, a, b, arrowheads, joins, Some(&prst))
     }
     /// Kind of a connector or line shape, if it is one.
     pub fn tipo_conector(&mut self, i: usize, id: u32) -> Option<ConnectorKind> {
         let x = self.xml(i).ok()?;
-        let e = arbol_de(&x.0.raiz)?.elems().find(|e| e.id == id)?;
-        if !e.es("cxnSp") {
+        let e = tree_of(&x.0.root)?.elems().find(|e| e.id == id)?;
+        if !e.is("cxnSp") {
             return None;
         }
         ConnectorKind::of_preset(&preset_of(e)?)
     }
     /// Changes the kind of the connectors (and lines) among `ids`; other shapes are left alone.
     pub fn poner_tipo_conector(&mut self, i: usize, ids: &[u32], kind: ConnectorKind) -> R<()> {
-        self.hacer(None, |e| {
-            let x = e.tocar(i)?;
-            let pa = prefijo(&mut x.0.raiz, A, "a");
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pa = prefix(&mut x.0.root, A, "a");
             let mut n = 0;
             for id in ids {
-                let Ok(f) = Self::forma_mut(&mut x.0, *id) else { continue };
-                if !f.es("cxnSp") || preset_of(f).and_then(|p| ConnectorKind::of_preset(&p)).is_none() {
+                let Ok(f) = Self::shape_mut(&mut x.0, *id) else { continue };
+                if !f.is("cxnSp") || preset_of(f).and_then(|p| ConnectorKind::of_preset(&p)).is_none() {
                     continue;
                 }
                 let mut f = f.clone();
-                let Some(g) = xf_de(&f) else { continue };
-                let [a, b] = g.extremos();
-                let sites = uniones_de(&f).map(|u| u.map(|u| u.1));
+                let Some(g) = xf_of(&f) else { continue };
+                let [a, b] = g.ends();
+                let sites = joins_of(&f).map(|u| u.map(|u| u.1));
                 let (g, prst) = route(kind, a, b, sites[0], sites[1]);
                 set_preset(&mut f, &prst);
-                poner_xf(&mut x.0, &mut f, g, &pa);
-                *Self::forma_mut(&mut x.0, *id)? = f;
+                set_xf(&mut x.0, &mut f, g, &pa);
+                *Self::shape_mut(&mut x.0, *id)? = f;
                 n += 1;
             }
             if n == 0 {
                 return Err("elige antes un conector".into());
             }
-            reconectar(&mut x.0);
+            reconnect(&mut x.0);
             Ok(())
         })
     }
@@ -130,12 +130,12 @@ mod tests {
         (a.0 - b.0).abs() < 0.05 && (a.1 - b.1).abs() < 0.05
     }
     fn ends(e: &mut Editor, id: u32) -> [(f32, f32); 2] {
-        let (c, rot, fh, fv) = e.sitio_de(0, id).unwrap();
-        Xf { x: c[0], y: c[1], w: c[2], h: c[3], rot, fh, fv }.extremos()
+        let (c, rot, fh, fv) = e.site_of(0, id).unwrap();
+        Xf { x: c[0], y: c[1], w: c[2], h: c[3], rot, fh, fv }.ends()
     }
     fn preset(e: &mut Editor, id: u32) -> String {
         let x = e.xml(0).unwrap();
-        preset_of(arbol_de(&x.0.raiz).unwrap().elems().find(|f| f.id == id).unwrap()).unwrap()
+        preset_of(tree_of(&x.0.root).unwrap().elems().find(|f| f.id == id).unwrap()).unwrap()
     }
 
     #[test]
@@ -144,7 +144,7 @@ mod tests {
             for (s0, s1) in [(None, None), (Some(1), Some(3)), (Some(0), Some(2)), (Some(3), Some(0)), (Some(2), Some(1)), (Some(2), None)] {
                 for kind in ConnectorKind::ALL {
                     let (g, prst) = route(kind, a, b, s0, s1);
-                    let [p, q] = g.extremos();
+                    let [p, q] = g.ends();
                     assert!(near(p, a) && near(q, b), "{kind:?} {s0:?} {s1:?}: {p:?} {q:?} instead of {a:?} {b:?}");
                     assert_eq!(ConnectorKind::of_preset(&prst), Some(kind), "{prst}");
                 }
@@ -158,20 +158,20 @@ mod tests {
 
     #[test]
     fn elbow_connectors_follow_and_turn() {
-        let mut e = Editor::dibujo_en_blanco();
-        let a = e.insertar_geometria(0, "Rectángulo", "rect", [100., 100., 100., 50.]).unwrap();
-        let b = e.insertar_geometria(0, "Elipse", "ellipse", [400., 300., 100., 50.]).unwrap();
-        let glue = [Some(Union { forma: a, sitio: 3 }), Some(Union { forma: b, sitio: 1 })];
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "Rectángulo", "rect", [100., 100., 100., 50.]).unwrap();
+        let b = e.insert_geometry(0, "Elipse", "ellipse", [400., 300., 100., 50.]).unwrap();
+        let glue = [Some(Union { shape: a, position: 3 }), Some(Union { shape: b, position: 1 })];
         let c = e.insertar_conector(0, (0., 0.), (1., 1.), ["none", "triangle"], glue, ConnectorKind::Standard).unwrap();
         let [p, q] = ends(&mut e, c);
         assert!(near(p, (200., 125.)) && near(q, (400., 325.)), "{p:?} {q:?}");
         assert_eq!(preset(&mut e, c), "bentConnector3");
         assert_eq!(e.tipo_conector(0, c), Some(ConnectorKind::Standard));
         // B straight below A: the elbow now leaves A's bottom vertically.
-        e.poner_cajas(0, &[(b, [120., 400., 100., 50.])]).unwrap();
+        e.set_boxes(0, &[(b, [120., 400., 100., 50.])]).unwrap();
         let [p, q] = ends(&mut e, c);
         assert!(near(p, (150., 150.)) && near(q, (170., 400.)), "{p:?} {q:?}");
-        assert_eq!(e.sitio_de(0, c).unwrap().1, 90.);
+        assert_eq!(e.site_of(0, c).unwrap().1, 90.);
         // Curved, then straight: one undo step each.
         e.poner_tipo_conector(0, &[c], ConnectorKind::Curved).unwrap();
         assert!(preset(&mut e, c).starts_with("curvedConnector"));
@@ -179,13 +179,13 @@ mod tests {
         assert_eq!(preset(&mut e, c), "straightConnector1");
         let [p, q] = ends(&mut e, c);
         assert!(near(p, (150., 150.)) && near(q, (170., 400.)), "{p:?} {q:?}");
-        assert!(e.deshacer(false));
+        assert!(e.undo(false));
         assert!(preset(&mut e, c).starts_with("curvedConnector"));
         assert!(e.poner_tipo_conector(0, &[a], ConnectorKind::Curved).is_err(), "not a connector");
         // Drawn, it goes through the corner of the elbow.
-        let mut f = dibujo::Fuentes::default();
+        let mut f = render::Fonts::default();
         e.poner_tipo_conector(0, &[c], ConnectorKind::Standard).unwrap();
-        let (_, v) = e.dibujar(0, &mut f).unwrap();
-        assert!(v.iter().any(|x| x.id == c && x.linea));
+        let (_, v) = e.draw(0, &mut f).unwrap();
+        assert!(v.iter().any(|x| x.id == c && x.line));
     }
 }

@@ -21,128 +21,128 @@ pub const HATCHES: [(&str, &str); 6] = [("Líneas horizontales", "horz"), ("Lín
 /// Colour element (`srgbClr`, `schemeClr`…) of the fill a shape shows, from its own fill or from
 /// its theme style.
 fn fill_color(s: &Elem) -> Option<Elem> {
-    let sp = s.hijo("spPr")?;
+    let sp = s.child("spPr")?;
     let es_color = |e: &&Elem| matches!(e.local(), "srgbClr" | "schemeClr" | "sysClr" | "prstClr" | "scrgbClr" | "hslClr");
-    let propio = sp.hijo("solidFill").and_then(|f| f.elems().find(es_color)).or_else(|| sp.hijo("gradFill").and_then(|g| g.hijo("gsLst")).and_then(|l| l.elems().next()).and_then(|g| g.elems().find(es_color))).or_else(|| sp.hijo("pattFill").and_then(|p| p.hijo("fgClr")).and_then(|c| c.elems().find(es_color)));
-    if sp.hijo("noFill").is_some() {
+    let own = sp.child("solidFill").and_then(|f| f.elems().find(es_color)).or_else(|| sp.child("gradFill").and_then(|g| g.child("gsLst")).and_then(|l| l.elems().next()).and_then(|g| g.elems().find(es_color))).or_else(|| sp.child("pattFill").and_then(|p| p.child("fgClr")).and_then(|c| c.elems().find(es_color)));
+    if sp.child("noFill").is_some() {
         return None;
     }
-    propio.or_else(|| s.hijo("style")?.hijo("fillRef")?.elems().find(es_color)).cloned()
+    own.or_else(|| s.child("style")?.child("fillRef")?.elems().find(es_color)).cloned()
 }
 
 /// `c` with `alpha` (0 to 100 000), or without it.
-fn with_alpha(a: &mut Arbol, c: &Elem, alpha: Option<u32>, pa: &str) -> Elem {
-    let mut c = a.copia(c);
-    c.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("alpha")));
+fn with_alpha(a: &mut Tree, c: &Elem, alpha: Option<u32>, pa: &str) -> Elem {
+    let mut c = a.copy(c);
+    c.children.retain(|h| !matches!(h, Child::E(e) if e.is("alpha")));
     if let Some(v) = alpha {
-        let mut e = a.nuevo(&format!("{pa}:alpha"));
-        e.poner_atr("val", &v.to_string());
-        c.hijos.push(Hijo::E(e));
+        let mut e = a.new(&format!("{pa}:alpha"));
+        e.set_attr("val", &v.to_string());
+        c.children.push(Child::E(e));
     }
     c
 }
 /// Alpha of a colour element (100 000 if opaque).
 fn alpha_of(c: &Elem) -> Option<u32> {
-    c.elems().find(|e| e.es("alpha")).and_then(|e| e.atr("val")).and_then(|v| v.parse().ok())
+    c.elems().find(|e| e.is("alpha")).and_then(|e| e.attr("val")).and_then(|v| v.parse().ok())
 }
 
 impl Editor {
     /// Changes the fill style of the shapes (pictures and lines are left alone).
-    pub fn poner_estilo_relleno(&mut self, i: usize, ids: &[u32], estilo: FillStyle) -> R<()> {
-        self.hacer(None, |e| {
-            let x = e.tocar(i)?;
-            let pa = prefijo(&mut x.0.raiz, A, "a");
+    pub fn poner_estilo_relleno(&mut self, i: usize, ids: &[u32], style: FillStyle) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pa = prefix(&mut x.0.root, A, "a");
             let mut n = 0;
             for id in ids {
-                let mut f = Self::forma_mut(&mut x.0, *id)?.clone();
-                for s in sitios_mut(&mut f) {
-                    if !s.es("sp") || s.hijo("spPr").is_none() {
+                let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
+                for s in sites_mut(&mut f) {
+                    if !s.is("sp") || s.child("spPr").is_none() {
                         continue;
                     }
-                    let base = fill_color(s).unwrap_or_else(|| x.0.de_texto(&format!("<{pa}:srgbClr val=\"4472C4\"/>")));
+                    let base = fill_color(s).unwrap_or_else(|| x.0.from_text(&format!("<{pa}:srgbClr val=\"4472C4\"/>")));
                     let alpha = alpha_of(&base);
-                    let blanco = x.0.de_texto(&format!("<{pa}:srgbClr val=\"FFFFFF\"/>"));
-                    let txt = |a: &mut Arbol, nombre: &str| a.nuevo(&format!("{pa}:{nombre}"));
-                    let nuevo = match estilo {
+                    let blank = x.0.from_text(&format!("<{pa}:srgbClr val=\"FFFFFF\"/>"));
+                    let txt = |a: &mut Tree, name: &str| a.new(&format!("{pa}:{name}"));
+                    let new = match style {
                         FillStyle::Transparency(t) => {
                             let v = (100 - t.min(100) as u32) * 1000;
                             let alpha = (v < 100_000).then_some(v);
-                            let sp = s.hijo("spPr").expect("spPr");
-                            if let Some(g) = sp.hijo("gradFill") {
+                            let sp = s.child("spPr").expect("spPr");
+                            if let Some(g) = sp.child("gradFill") {
                                 // Every stop gets the same transparency.
                                 let mut g = g.clone();
-                                for gs in g.hijo_mut("gsLst").into_iter().flat_map(|l| l.elems_mut()) {
-                                    let colores: Vec<Elem> = gs.elems().cloned().collect();
-                                    gs.hijos.clear();
-                                    for c in colores {
+                                for gs in g.child_mut("gsLst").into_iter().flat_map(|l| l.elems_mut()) {
+                                    let colors: Vec<Elem> = gs.elems().cloned().collect();
+                                    gs.children.clear();
+                                    for c in colors {
                                         let c = with_alpha(&mut x.0, &c, alpha, &pa);
-                                        gs.hijos.push(Hijo::E(c));
+                                        gs.children.push(Child::E(c));
                                     }
                                 }
                                 g
                             } else {
                                 let mut sf = txt(&mut x.0, "solidFill");
                                 let c = with_alpha(&mut x.0, &base, alpha, &pa);
-                                sf.hijos.push(Hijo::E(c));
+                                sf.children.push(Child::E(c));
                                 sf
                             }
                         }
                         FillStyle::Gradient(k) => {
                             let a0 = with_alpha(&mut x.0, &base, alpha, &pa);
-                            let a1 = with_alpha(&mut x.0, &blanco, alpha, &pa);
-                            let pos = |a: &mut Arbol, p: &str, c: Elem| {
-                                let mut gs = a.nuevo(&format!("{pa}:gs"));
-                                gs.poner_atr("pos", p);
-                                gs.hijos.push(Hijo::E(c));
+                            let a1 = with_alpha(&mut x.0, &blank, alpha, &pa);
+                            let pos = |a: &mut Tree, p: &str, c: Elem| {
+                                let mut gs = a.new(&format!("{pa}:gs"));
+                                gs.set_attr("pos", p);
+                                gs.children.push(Child::E(c));
                                 gs
                             };
                             let mut l = txt(&mut x.0, "gsLst");
                             // Radial: white in the middle, the colour outside.
                             let (p0, p1) = if k == 3 { ("100000", "0") } else { ("0", "100000") };
-                            l.hijos.push(Hijo::E(pos(&mut x.0, p0, a0)));
-                            l.hijos.push(Hijo::E(pos(&mut x.0, p1, a1)));
-                            l.hijos.sort_by_key(|h| if let Hijo::E(e) = h { e.atr("pos").and_then(|p| p.parse::<u32>().ok()).unwrap_or(0) } else { 0 });
+                            l.children.push(Child::E(pos(&mut x.0, p0, a0)));
+                            l.children.push(Child::E(pos(&mut x.0, p1, a1)));
+                            l.children.sort_by_key(|h| if let Child::E(e) = h { e.attr("pos").and_then(|p| p.parse::<u32>().ok()).unwrap_or(0) } else { 0 });
                             let mut g = txt(&mut x.0, "gradFill");
-                            g.poner_atr("rotWithShape", "1");
-                            g.hijos.push(Hijo::E(l));
+                            g.set_attr("rotWithShape", "1");
+                            g.children.push(Child::E(l));
                             let dir = match k {
                                 3 => format!("<{pa}:path path=\"circle\"><{pa}:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></{pa}:path>"),
                                 1 => format!("<{pa}:lin ang=\"5400000\" scaled=\"0\"/>"),
                                 2 => format!("<{pa}:lin ang=\"2700000\" scaled=\"0\"/>"),
                                 _ => format!("<{pa}:lin ang=\"0\" scaled=\"0\"/>"),
                             };
-                            let d = x.0.de_texto(&dir);
-                            g.hijos.push(Hijo::E(d));
+                            let d = x.0.from_text(&dir);
+                            g.children.push(Child::E(d));
                             g
                         }
                         FillStyle::Hatch(prst) => {
                             let prst = HATCHES.iter().find(|h| h.1 == prst).map_or("horz", |h| h.1);
                             let mut p = txt(&mut x.0, "pattFill");
-                            p.poner_atr("prst", prst);
+                            p.set_attr("prst", prst);
                             let mut fg = txt(&mut x.0, "fgClr");
                             let c = with_alpha(&mut x.0, &base, None, &pa);
-                            fg.hijos.push(Hijo::E(c));
+                            fg.children.push(Child::E(c));
                             let mut bg = txt(&mut x.0, "bgClr");
-                            bg.hijos.push(Hijo::E(blanco));
-                            p.hijos.push(Hijo::E(fg));
-                            p.hijos.push(Hijo::E(bg));
+                            bg.children.push(Child::E(blank));
+                            p.children.push(Child::E(fg));
+                            p.children.push(Child::E(bg));
                             p
                         }
                         FillStyle::Solid => {
                             let mut sf = txt(&mut x.0, "solidFill");
                             let c = with_alpha(&mut x.0, &base, alpha, &pa);
-                            sf.hijos.push(Hijo::E(c));
+                            sf.children.push(Child::E(c));
                             sf
                         }
                     };
-                    let sp = s.hijo_mut("spPr").expect("spPr");
+                    let sp = s.child_mut("spPr").expect("spPr");
                     for k in ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"] {
-                        sp.quitar(k);
+                        sp.remove(k);
                     }
-                    insertar(sp, nuevo, ORDEN_SPPR);
+                    insert(sp, new, SPPR_ORDER);
                     n += 1;
                 }
-                *Self::forma_mut(&mut x.0, *id)? = f;
+                *Self::shape_mut(&mut x.0, *id)? = f;
             }
             if n == 0 {
                 return Err("elige antes una forma con relleno".into());
@@ -157,18 +157,18 @@ mod tests {
     use super::*;
 
     fn xml(e: &mut Editor) -> String {
-        String::from_utf8(e.xml(0).unwrap().0.escribir()).unwrap()
+        String::from_utf8(e.xml(0).unwrap().0.write()).unwrap()
     }
 
     #[test]
     fn transparency_gradients_and_hatches() {
-        let mut e = Editor::dibujo_en_blanco();
-        let a = e.insertar_geometria(0, "Rectángulo", "rect", [100., 100., 100., 50.]).unwrap();
+        let mut e = Editor::blank_drawing();
+        let a = e.insert_geometry(0, "Rectángulo", "rect", [100., 100., 100., 50.]).unwrap();
         // From the theme style's colour.
         e.poner_estilo_relleno(0, &[a], FillStyle::Transparency(40)).unwrap();
         let s = xml(&mut e);
         assert!(s.contains("<a:solidFill><a:schemeClr val=\"accent1\"><a:alpha val=\"60000\"/></a:schemeClr></a:solidFill>"), "{s}");
-        e.poner_color(0, &[a], false, Some(0x336699)).unwrap();
+        e.set_color(0, &[a], false, Some(0x336699)).unwrap();
         e.poner_estilo_relleno(0, &[a], FillStyle::Gradient(1)).unwrap();
         let s = xml(&mut e);
         assert!(s.contains("<a:gs pos=\"0\"><a:srgbClr val=\"336699\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"FFFFFF\"/></a:gs>") && s.contains("ang=\"5400000\""), "{s}");
@@ -182,17 +182,17 @@ mod tests {
         let s = xml(&mut e);
         assert!(s.contains("<a:pattFill prst=\"diagCross\"><a:fgClr><a:srgbClr val=\"336699\"/></a:fgClr><a:bgClr><a:srgbClr val=\"FFFFFF\"/></a:bgClr></a:pattFill>"), "{s}");
         // Drawn as lines.
-        let mut f = dibujo::Fuentes::default();
-        let (p, _) = e.dibujar(0, &mut f).unwrap();
-        assert!(p.ordenes.iter().filter(|o| matches!(o, Orden::Linea { color: 0x336699, .. })).count() > 10);
+        let mut f = render::Fonts::default();
+        let (p, _) = e.draw(0, &mut f).unwrap();
+        assert!(p.commands.iter().filter(|o| matches!(o, Command::Line { color: 0x336699, .. })).count() > 10);
         e.poner_estilo_relleno(0, &[a], FillStyle::Solid).unwrap();
         assert!(xml(&mut e).contains("<a:solidFill><a:srgbClr val=\"336699\"/></a:solidFill>"));
         // Radial and undo.
         e.poner_estilo_relleno(0, &[a], FillStyle::Gradient(3)).unwrap();
         assert!(xml(&mut e).contains("path=\"circle\""));
-        assert!(e.deshacer(false));
+        assert!(e.undo(false));
         assert!(!xml(&mut e).contains("path=\"circle\""));
-        let l = e.insertar_linea(0, (0., 0.), (10., 10.), ["none", "none"], [None, None]).unwrap();
+        let l = e.insert_line(0, (0., 0.), (10., 10.), ["none", "none"], [None, None]).unwrap();
         assert!(e.poner_estilo_relleno(0, &[l], FillStyle::Gradient(0)).is_err());
     }
 }

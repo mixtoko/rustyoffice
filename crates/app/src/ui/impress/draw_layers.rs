@@ -1,8 +1,8 @@
 //! RustyDraw layers dialog: show, print or lock each layer, add layers, and move the chosen
 //! shapes to one. Shapes of a hidden layer are not drawn; those of a locked one cannot be chosen.
-use super::super::dialogo::{Act, Contenido, Control, Dialogo};
+use super::super::dialog::{Act, Content, Control, Dialog};
 use super::*;
-use presentacion::edicion::Layer;
+use presentation::edit::Layer;
 
 const NEW: u8 = 10;
 const ADD: u8 = 11;
@@ -20,14 +20,14 @@ struct LayersDialog {
 
 impl App {
     pub(super) fn open_layers_dialog(&mut self) {
-        if let Err(e) = self.preparar_laminas() {
-            self.anotar(e);
+        if let Err(e) = self.prepare_slides() {
+            self.notify(e);
             return;
         }
-        let ids: Vec<u32> = self.elegidas().iter().map(|x| x.0).collect();
-        let Some(e) = self.laminas().and_then(|v| v.editor.as_mut()) else { return };
-        let layers = e.capas();
-        self.abrir_dialogo(Box::new(LayersDialog { layers, ids }), vec![(NEW, String::new())], NEW);
+        let ids: Vec<u32> = self.selected().iter().map(|x| x.0).collect();
+        let Some(e) = self.slides().and_then(|v| v.editor.as_mut()) else { return };
+        let layers = e.layers();
+        self.open_dialog(Box::new(LayersDialog { layers, ids }), vec![(NEW, String::new())], NEW);
     }
 }
 
@@ -35,14 +35,14 @@ impl LayersDialog {
     /// Puts the layer list in the drawing (one undo step) if it changed.
     fn apply(&self, app: &mut App) -> Result<(), String> {
         let layers = self.layers.clone();
-        app.en_laminas(|v, _| {
+        app.with_slides(|v, _| {
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            if e.capas() != layers {
+            if e.layers() != layers {
                 e.poner_capas(layers)?;
             }
             Ok(())
         })
-        .ok_or_else(|| app.pestanas.get(app.actual).and_then(|p| p.nota.clone()).unwrap_or_default())
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
     fn move_to(&self, app: &mut App, layer: Option<String>) -> Result<(), String> {
         if self.ids.is_empty() {
@@ -50,82 +50,82 @@ impl LayersDialog {
         }
         self.apply(app)?;
         let ids = self.ids.clone();
-        app.en_laminas(|v, _| {
-            let i = v.actual;
+        app.with_slides(|v, _| {
+            let i = v.current;
             v.editor.as_mut().ok_or("no se puede editar")?.poner_capa(i, &ids, layer.as_deref())?;
             // A shape moved to a hidden or locked layer can no longer be chosen.
             v.sel.clear();
             Ok(())
         })
-        .ok_or_else(|| app.pestanas.get(app.actual).and_then(|p| p.nota.clone()).unwrap_or_default())
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }
 
-impl Contenido for LayersDialog {
-    fn titulo(&self) -> String {
+impl Content for LayersDialog {
+    fn title(&self) -> String {
         "Capas".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         620.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let mover = !self.ids.is_empty();
-        let name = |s: String| Control::Columna(170., vec![vec![Control::Rotulo(s)]]);
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let move_to = !self.ids.is_empty();
+        let name = |s: String| Control::Column(170., vec![vec![Control::Label(s)]]);
         let mut v = vec![];
-        let mut fila = vec![name(crate::idioma::tr("Capa por defecto").to_string()), Control::Tenue("Siempre visible".into())];
-        if mover {
-            fila.insert(1, Control::Boton { id: TO_DEFAULT, texto: "Mover aquí".into() });
+        let mut row = vec![name(crate::lang::tr("Capa por defecto").to_string()), Control::Muted("Siempre visible".into())];
+        if move_to {
+            row.insert(1, Control::Button { id: TO_DEFAULT, text: "Mover aquí".into() });
         }
-        v.push(fila);
+        v.push(row);
         for (k, l) in self.layers.iter().take(MAX).enumerate() {
             let id = FIRST + 4 * k as u8;
-            let mut fila = vec![
+            let mut row = vec![
                 name(l.name.chars().take(40).collect()),
-                Control::Casilla { id, texto: "Visible".into(), si: l.visible },
-                Control::Casilla { id: id + 1, texto: "Se imprime".into(), si: l.printable },
-                Control::Casilla { id: id + 2, texto: "Bloqueada".into(), si: l.locked },
+                Control::Checkbox { id, text: "Visible".into(), on: l.visible },
+                Control::Checkbox { id: id + 1, text: "Se imprime".into(), on: l.printable },
+                Control::Checkbox { id: id + 2, text: "Bloqueada".into(), on: l.locked },
             ];
-            if mover {
-                fila.push(Control::Boton { id: id + 3, texto: "Mover aquí".into() });
+            if move_to {
+                row.push(Control::Button { id: id + 3, text: "Mover aquí".into() });
             }
-            v.push(fila);
+            v.push(row);
         }
-        v.push(vec![Control::Rotulo("Capa nueva".into()), Control::Campo { id: NEW, ancho: 220. }, Control::Boton { id: ADD, texto: "Añadir".into() }]);
-        if !mover {
-            v.push(vec![Control::Tenue("Para mover formas a una capa, elígelas antes de abrir esto".into())]);
+        v.push(vec![Control::Label("Capa nueva".into()), Control::TextField { id: NEW, width: 220. }, Control::Button { id: ADD, text: "Añadir".into() }]);
+        if !move_to {
+            v.push(vec![Control::Muted("Para mover formas a una capa, elígelas antes de abrir esto".into())]);
         }
         v
     }
-    fn tocar(&mut self, app: &mut App, d: &mut Dialogo, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         let r = match a {
-            Act::Boton(ADD) => {
-                let n: String = d.texto(NEW).chars().filter(|c| !c.is_control()).take(80).collect();
+            Act::Button(ADD) => {
+                let n: String = d.text(NEW).chars().filter(|c| !c.is_control()).take(80).collect();
                 let n = n.trim();
                 if n.is_empty() {
                     Err("Escribe antes el nombre de la capa".into())
-                } else if self.layers.iter().any(|l| l.name == n) || odf::laminas::extras::STANDARD_LAYERS.contains(&n) {
+                } else if self.layers.iter().any(|l| l.name == n) || odf::slides::extras::STANDARD_LAYERS.contains(&n) {
                     Err("Ya hay una capa con ese nombre".into())
                 } else if self.layers.len() >= MAX {
                     Err("No caben más capas".into())
                 } else {
                     self.layers.push(Layer { name: n.to_string(), visible: true, printable: true, locked: false });
-                    d.poner(NEW, "");
+                    d.set(NEW, "");
                     Ok(())
                 }
             }
-            Act::Boton(TO_DEFAULT) => self.move_to(app, None).map(|_| d.cerrar = true),
-            Act::Marcar(id) | Act::Boton(id) if id >= FIRST => {
+            Act::Button(TO_DEFAULT) => self.move_to(app, None).map(|_| d.close = true),
+            Act::Toggle(id) | Act::Button(id) if id >= FIRST => {
                 let (k, c) = (((id - FIRST) / 4) as usize, (id - FIRST) % 4);
                 let Some(l) = self.layers.get_mut(k) else { return };
                 match (a, c) {
-                    (Act::Marcar(_), 0) => l.visible = !l.visible,
-                    (Act::Marcar(_), 1) => l.printable = !l.printable,
-                    (Act::Marcar(_), 2) => l.locked = !l.locked,
-                    (Act::Boton(_), 3) => {
+                    (Act::Toggle(_), 0) => l.visible = !l.visible,
+                    (Act::Toggle(_), 1) => l.printable = !l.printable,
+                    (Act::Toggle(_), 2) => l.locked = !l.locked,
+                    (Act::Button(_), 3) => {
                         let name = l.name.clone();
                         return match self.move_to(app, Some(name)) {
-                            Ok(()) => d.cerrar = true,
-                            Err(e) => d.nota = Some(e),
+                            Ok(()) => d.close = true,
+                            Err(e) => d.note = Some(e),
                         };
                     }
                     _ => {}
@@ -135,10 +135,10 @@ impl Contenido for LayersDialog {
             _ => Ok(()),
         };
         if let Err(e) = r {
-            d.nota = Some(e);
+            d.note = Some(e);
         }
     }
-    fn aceptar(&mut self, app: &mut App, _d: &mut Dialogo) -> Result<(), String> {
+    fn accept(&mut self, app: &mut App, _d: &mut Dialog) -> Result<(), String> {
         self.apply(app)
     }
 }

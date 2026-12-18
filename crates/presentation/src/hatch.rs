@@ -1,8 +1,8 @@
 //! Hatch fills drawn as hatches: the lines of an OOXML `pattFill` preset (or the exact ODF hatch a
 //! RustyDraw shape carries) clipped to the shape's contours, as plain line orders so the screen,
 //! PDF and SVG all show them.
-use dibujo::{Color, Orden, Patron};
-use ooxml::xml::Nodo;
+use render::{Color, Command, Dash};
+use ooxml::xml::Node;
 
 /// Lines of a hatch: angles in degrees (counterclockwise), distance and width in points.
 #[derive(Clone, Debug, PartialEq)]
@@ -17,9 +17,9 @@ pub(crate) struct Hatch {
 const MAX_LINES: usize = 4000;
 
 /// The hatch of a `pattFill` preset, exact if the shape carries it (`urn:rustyoffice:odf`).
-pub(crate) fn of_pattern(prst: &str, color: Color, shape: &Nodo) -> Option<Hatch> {
+pub(crate) fn of_pattern(prst: &str, color: Color, shape: &Node) -> Option<Hatch> {
     let (mut angle, mut distance, mut lines) = preset(prst)?;
-    let exact = crate::layers::odf_ext(shape).and_then(|o| o.atr("hatch"));
+    let exact = crate::layers::odf_ext(shape).and_then(|o| o.attr("hatch"));
     if let Some(v) = exact {
         let mut it = v.split_whitespace();
         if let (Some(a), Some(d), Some(l)) = (it.next().and_then(|x| x.parse::<f32>().ok()), it.next().and_then(|x| x.parse::<f32>().ok()), it.next().and_then(|x| x.parse::<u8>().ok())) {
@@ -62,7 +62,7 @@ pub(crate) fn is_hatch(prst: &str) -> bool {
 }
 
 /// The hatch lines inside `contours` (even-odd), as line orders.
-pub(crate) fn lines(contours: &[(Vec<(f32, f32)>, bool)], h: &Hatch, o: &mut Vec<Orden>) {
+pub(crate) fn lines(contours: &[(Vec<(f32, f32)>, bool)], h: &Hatch, o: &mut Vec<Command>) {
     let mut n = 0;
     for a in &h.angles {
         let (s, c) = a.to_radians().sin_cos();
@@ -96,7 +96,7 @@ pub(crate) fn lines(contours: &[(Vec<(f32, f32)>, bool)], h: &Hatch, o: &mut Vec
             for w in ts.chunks_exact(2) {
                 let at = |t: f32| (u.0 * t + v.0 * d, u.1 * t + v.1 * d);
                 let (a, b) = (at(w[0]), at(w[1]));
-                o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: h.width, color: h.color, patron: Patron::Continuo });
+                o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: h.width, color: h.color, dash: Dash::Solid });
             }
             k += 1.;
         }
@@ -114,12 +114,12 @@ mod tests {
         let mut o = vec![];
         lines(&square, &h, &mut o);
         // Lines at y = 10 and 20 (0 and 30 are on the border and may or may not count).
-        let ys: Vec<f32> = o.iter().filter_map(|x| if let Orden::Linea { y0, x0, x1, .. } = x { assert!((x1 - x0).abs() > 29.); Some(*y0) } else { None }).collect();
+        let ys: Vec<f32> = o.iter().filter_map(|x| if let Command::Line { y0, x0, x1, .. } = x { assert!((x1 - x0).abs() > 29.); Some(*y0) } else { None }).collect();
         assert!(ys.contains(&10.) && ys.contains(&20.), "{ys:?}");
         let mut o = vec![];
         lines(&square, &Hatch { angles: vec![45., 135.], ..h.clone() }, &mut o);
         for x in &o {
-            let Orden::Linea { x0, y0, x1, y1, .. } = x else { panic!() };
+            let Command::Line { x0, y0, x1, y1, .. } = x else { panic!() };
             for p in [(x0, y0), (x1, y1)] {
                 assert!((-0.01..=30.01).contains(p.0) && (-0.01..=30.01).contains(p.1), "{x:?}");
             }
@@ -129,7 +129,7 @@ mod tests {
         let mut o = vec![];
         lines(&square, &Hatch { distance: 0.0001, ..h.clone() }, &mut o);
         assert!(o.len() <= MAX_LINES);
-        let shape = Nodo::leer(b"<sp><nvSpPr><nvPr><extLst><ext uri='urn:rustyoffice:odf'><odf hatch='30 63500 3'/></ext></extLst></nvPr></nvSpPr></sp>").unwrap();
+        let shape = Node::read(b"<sp><nvSpPr><nvPr><extLst><ext uri='urn:rustyoffice:odf'><odf hatch='30 63500 3'/></ext></extLst></nvPr></nvSpPr></sp>").unwrap();
         let h = of_pattern("diagCross", 0, &shape).unwrap();
         assert_eq!((h.angles, h.distance), (vec![30., 75., 120.], 5.));
         assert_eq!(of_pattern("horz", 0, &shape).unwrap().angles, vec![0.]);

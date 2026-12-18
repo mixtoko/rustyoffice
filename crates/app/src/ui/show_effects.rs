@@ -1,81 +1,81 @@
 //! Emphasis and motion paths in the slideshow: drawing orders moved, turned or scaled around a
 //! shape's centre, and how far into its click each effect is when some wait for others.
-use dibujo::Orden;
-use presentacion::animacion::{Animo, Efecto};
+use render::Command;
+use presentation::animation::{Animation, Effect};
 
 /// The drawing orders of a shape with every point passed through `f`. Text and rectangles
-/// turn by `giro` degrees (counter-clockwise, as `Orden::Texto` counts them).
-pub(super) fn transformar(ord: &[Orden], f: &dyn Fn((f32, f32)) -> (f32, f32), giro: f32) -> Vec<Orden> {
-    ord.iter()
+/// turn by `rotation` degrees (counter-clockwise, as `Command::Text` counts them).
+pub(super) fn transform(cmds: &[Command], f: &dyn Fn((f32, f32)) -> (f32, f32), rotation: f32) -> Vec<Command> {
+    cmds.iter()
         .map(|o| match o {
-            Orden::Rect { x, y, w, h, color } if giro != 0. => Orden::Poligono { puntos: [(*x, *y), (x + w, *y), (x + w, y + h), (*x, y + h)].map(f).to_vec(), color: *color },
-            Orden::Rect { x, y, w, h, color } => {
+            Command::Rect { x, y, w, h, color } if rotation != 0. => Command::Polygon { points: [(*x, *y), (x + w, *y), (x + w, y + h), (*x, y + h)].map(f).to_vec(), color: *color },
+            Command::Rect { x, y, w, h, color } => {
                 let (a, b) = (f((*x, *y)), f((x + w, y + h)));
-                Orden::Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color: *color }
+                Command::Rect { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color: *color }
             }
-            Orden::Velo { x, y, w, h, color, alfa } => {
+            Command::Overlay { x, y, w, h, color, alpha } => {
                 let (a, b) = (f((*x, *y)), f((x + w, y + h)));
-                Orden::Velo { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color: *color, alfa: *alfa }
+                Command::Overlay { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), color: *color, alpha: *alpha }
             }
-            Orden::Linea { x0, y0, x1, y1, grosor, color, patron } => {
+            Command::Line { x0, y0, x1, y1, thickness, color, dash } => {
                 let (a, b) = (f((*x0, *y0)), f((*x1, *y1)));
-                Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: *grosor, color: *color, patron: *patron }
+                Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: *thickness, color: *color, dash: *dash }
             }
-            Orden::Poligono { puntos, color } => Orden::Poligono { puntos: puntos.iter().map(|p| f(*p)).collect(), color: *color },
-            Orden::Figura(g) => {
+            Command::Polygon { points, color } => Command::Polygon { points: points.iter().map(|p| f(*p)).collect(), color: *color },
+            Command::Figure(g) => {
                 let mut g = g.clone();
-                g.transformar(f);
-                Orden::Figura(g)
+                g.transform(f);
+                Command::Figure(g)
             }
-            Orden::Texto { x, y, tam, color, forma, giro: g } => {
+            Command::Text { x, y, size, color, shape, rotation: g } => {
                 let p = f((*x, *y));
                 // The size follows the scale: the distance between two moved points.
                 let q = f((x + 1., *y));
                 let k = ((q.0 - p.0).powi(2) + (q.1 - p.1).powi(2)).sqrt();
-                Orden::Texto { x: p.0, y: p.1, tam: tam * k, color: *color, forma: forma.clone(), giro: g + giro }
+                Command::Text { x: p.0, y: p.1, size: size * k, color: *color, shape: shape.clone(), rotation: g + rotation }
             }
-            Orden::Imagen { x, y, w, h, datos, recorte } => {
+            Command::Image { x, y, w, h, data, clip } => {
                 let (a, b) = (f((*x, *y)), f((x + w, y + h)));
-                Orden::Imagen { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), datos: datos.clone(), recorte: *recorte }
+                Command::Image { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs(), data: data.clone(), clip: *clip }
             }
-            Orden::Recorte { x, y, w, h } => {
+            Command::Clip { x, y, w, h } => {
                 let (a, b) = (f((*x, *y)), f((x + w, y + h)));
-                Orden::Recorte { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs() }
+                Command::Clip { x: a.0.min(b.0), y: a.1.min(b.1), w: (b.0 - a.0).abs(), h: (b.1 - a.1).abs() }
             }
-            Orden::FinRecorte => Orden::FinRecorte,
+            Command::EndClip => Command::EndClip,
         })
         .collect()
 }
 
 /// Moved by `(dx, dy)` page units.
-pub(super) fn trasladar(ord: &[Orden], dx: f32, dy: f32) -> Vec<Orden> {
-    transformar(ord, &|(x, y)| (x + dx, y + dy), 0.)
+pub(super) fn translate(cmds: &[Command], dx: f32, dy: f32) -> Vec<Command> {
+    transform(cmds, &|(x, y)| (x + dx, y + dy), 0.)
 }
 
 /// How many phases a click has (one plus each "after previous" wait).
-pub(super) fn fases(efectos: &[Animo]) -> u32 {
-    efectos.iter().map(|a| a.fase as u32 + 1).max().unwrap_or(1)
+pub(super) fn phases(effects: &[Animation]) -> u32 {
+    effects.iter().map(|a| a.phase as u32 + 1).max().unwrap_or(1)
 }
 /// Progress of one effect, from 0 to 1, when the whole click is at `k` (0 to 1).
-pub(super) fn progreso(a: &Animo, k: f32, n: u32) -> f32 {
-    (k * n as f32 - a.fase as f32).clamp(0., 1.)
+pub(super) fn progress(a: &Animation, k: f32, n: u32) -> f32 {
+    (k * n as f32 - a.phase as f32).clamp(0., 1.)
 }
 
 /// The orders of a shape as an emphasis or motion path draws them at progress `q`, around
-/// `centro`; `(pw, ph)` is the page size.
-pub(super) fn enfasis(ord: &[Orden], e: Efecto, q: f32, centro: (f32, f32), pw: f32, ph: f32) -> Vec<Orden> {
-    let (cx, cy) = centro;
+/// `center`; `(pw, ph)` is the page size.
+pub(super) fn emphasis(cmds: &[Command], e: Effect, q: f32, center: (f32, f32), pw: f32, ph: f32) -> Vec<Command> {
+    let (cx, cy) = center;
     match e {
-        Efecto::Pulso => {
+        Effect::Pulse => {
             let s = 1. + 0.08 * (q * std::f32::consts::PI).sin();
-            transformar(ord, &|(x, y)| (cx + (x - cx) * s, cy + (y - cy) * s), 0.)
+            transform(cmds, &|(x, y)| (cx + (x - cx) * s, cy + (y - cy) * s), 0.)
         }
-        Efecto::Girar => {
+        Effect::Rotate => {
             let a = q * std::f32::consts::TAU;
             let (sn, cs) = a.sin_cos();
             // Clockwise on screen (y grows downwards); text counts the other way.
-            transformar(
-                ord,
+            transform(
+                cmds,
                 &|(x, y)| {
                     let (dx, dy) = (x - cx, y - cy);
                     (cx + dx * cs - dy * sn, cy + dx * sn + dy * cs)
@@ -83,29 +83,29 @@ pub(super) fn enfasis(ord: &[Orden], e: Efecto, q: f32, centro: (f32, f32), pw: 
                 -a.to_degrees(),
             )
         }
-        Efecto::Trayecto(x, y) => trasladar(ord, x as f32 / 1000. * pw * q, y as f32 / 1000. * ph * q),
-        _ => ord.to_vec(),
+        Effect::MotionPath(x, y) => translate(cmds, x as f32 / 1000. * pw * q, y as f32 / 1000. * ph * q),
+        _ => cmds.to_vec(),
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
 
     #[test]
-    fn mover_y_girar_ordenes() {
-        let o = vec![Orden::Rect { x: 0., y: 0., w: 10., h: 10., color: 0 }];
-        let m = trasladar(&o, 5., 2.);
-        assert!(matches!(m[0], Orden::Rect { x, y, w, h, .. } if (x, y, w, h) == (5., 2., 10., 10.)));
-        let g = enfasis(&o, Efecto::Girar, 0.25, (5., 5.), 100., 100.);
-        let Orden::Poligono { puntos, .. } = &g[0] else { panic!() };
+    fn move_and_rotate_commands() {
+        let o = vec![Command::Rect { x: 0., y: 0., w: 10., h: 10., color: 0 }];
+        let m = translate(&o, 5., 2.);
+        assert!(matches!(m[0], Command::Rect { x, y, w, h, .. } if (x, y, w, h) == (5., 2., 10., 10.)));
+        let g = emphasis(&o, Effect::Rotate, 0.25, (5., 5.), 100., 100.);
+        let Command::Polygon { points, .. } = &g[0] else { panic!() };
         // A quarter turn around (5, 5) takes the top left corner to the top right.
-        assert!((puntos[0].0 - 10.).abs() < 1e-3 && (puntos[0].1 - 0.).abs() < 1e-3, "{puntos:?}");
-        let t = enfasis(&o, Efecto::Trayecto(500, 0), 1., (5., 5.), 100., 100.);
-        assert!(matches!(t[0], Orden::Rect { x, .. } if x == 50.));
-        let a = Animo { id: 1, efecto: Efecto::Pulso, salida: false, inicio: Default::default(), fase: 1 };
-        assert_eq!(fases(&[a]), 2);
-        assert_eq!(progreso(&a, 0.25, 2), 0.);
-        assert_eq!(progreso(&a, 0.75, 2), 0.5);
+        assert!((points[0].0 - 10.).abs() < 1e-3 && (points[0].1 - 0.).abs() < 1e-3, "{points:?}");
+        let t = emphasis(&o, Effect::MotionPath(500, 0), 1., (5., 5.), 100., 100.);
+        assert!(matches!(t[0], Command::Rect { x, .. } if x == 50.));
+        let a = Animation { id: 1, effect: Effect::Pulse, output: false, start: Default::default(), phase: 1 };
+        assert_eq!(phases(&[a]), 2);
+        assert_eq!(progress(&a, 0.25, 2), 0.);
+        assert_eq!(progress(&a, 0.75, 2), 0.5);
     }
 }

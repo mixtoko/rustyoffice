@@ -2,130 +2,130 @@
 //!
 //! Their dialogs are modal and live here; the rest of the interface only has one-line hooks.
 use super::*;
-use crate::plantillas::{self, Tipo};
+use crate::templates::{self, Kind};
 
 /// Commands of the common dialogs.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Op {
     /// Clicking inside the dialog, outside its buttons: nothing.
-    Fondo,
-    Cerrar,
+    Background,
+    Close,
     // Preferences.
-    Preferencias,
-    PrefAceptar,
+    Preferences,
+    PrefsAccept,
     PrefAuto,
-    PrefRevisar,
-    PrefAutocorreccion,
+    PrefsCheck,
+    PrefsAutocorrect,
     /// Light, dark or the system one.
-    PrefTema(u8),
-    PrefContraste,
-    PrefPulgadas(bool),
-    MenuMinutos,
-    Minutos(u8),
-    MenuIdioma,
-    Idioma(u8),
-    MenuFuente,
-    Fuente(u8),
-    MenuTam,
-    Tam(u8),
-    /// Locale of RustyCalc: 0 the default, then `Regional::TODAS`.
+    PrefsTheme(u8),
+    PrefsContrast,
+    PrefInches(bool),
+    MenuMinutes,
+    Minutes(u8),
+    LangMenu,
+    Lang(u8),
+    FontMenu,
+    Font(u8),
+    MenuSize,
+    Size(u8),
+    /// Locale of RustyCalc: 0 the default, then `Regional::ALL`.
     MenuRegional,
     Regional(u8),
     // Templates.
-    Plantillas,
-    Grupo(u8),
-    Integrada(u8),
-    Propia(u16),
-    CarpetaPlantillas,
-    GuardarPlantilla,
-    PlantillaAceptar,
+    Templates,
+    Group(u8),
+    Builtin(u8),
+    Own(u16),
+    TemplatesFolder,
+    SaveTemplate,
+    TemplateAccept,
     // Recovery.
-    Recuperar(u16),
-    GuardarEn(u16),
-    Descartar(u16),
-    RecuperarTodo,
-    DescartarTodo,
-    MasTarde,
+    Recover(u16),
+    SaveIn(u16),
+    Discard(u16),
+    RecoverAll,
+    DiscardAll,
+    Later,
 }
 
-pub(super) enum Dialogo {
-    Preferencias(Box<super::preferencias::Pref>),
-    Plantillas(super::galeria::Galeria),
-    NombrePlantilla { pestana: u64, campo: Campo },
-    Recuperar(Vec<crate::recuperacion::Huerfana>),
+pub(super) enum Dialog {
+    Preferences(Box<super::preferences::Pref>),
+    Templates(super::gallery::Gallery),
+    TemplateName { tab: u64, field: TextField },
+    Recover(Vec<crate::recovery::Orphan>),
 }
 
 #[derive(Default)]
-pub(super) struct Comun {
-    pub dialogo: Option<Dialogo>,
-    pub recup: super::recuperar::Recup,
+pub(super) struct Common {
+    pub dialog: Option<Dialog>,
+    pub recovery: super::recover::Recovery,
 }
 
 impl App {
     /// Our entries in the Tools menu.
-    pub(super) fn opciones_comunes(&self) -> Vec<barra::Opcion> {
-        vec![op("Preferencias…", "", Accion::Comun(Op::Preferencias))]
+    pub(super) fn common_options(&self) -> Vec<bar::Choice> {
+        vec![op("Preferencias…", "", Action::Common(Op::Preferences))]
     }
-    pub(super) fn hacer_comun(&mut self, o: Op) -> Option<Orden2> {
+    pub(super) fn common_op(&mut self, o: Op) -> Option<WindowCommand> {
         match o {
-            Op::Fondo => {}
-            Op::Cerrar => {
-                if matches!(self.comun.dialogo, Some(Dialogo::Recuperar(_))) {
-                    return self.hacer_comun(Op::MasTarde);
+            Op::Background => {}
+            Op::Close => {
+                if matches!(self.common.dialog, Some(Dialog::Recover(_))) {
+                    return self.common_op(Op::Later);
                 }
-                self.cerrar_comun();
+                self.close_common();
             }
-            Op::Preferencias => self.abrir_preferencias(),
-            Op::PrefAceptar | Op::PrefAuto | Op::PrefRevisar | Op::PrefAutocorreccion | Op::PrefTema(_) | Op::PrefContraste | Op::PrefPulgadas(_) | Op::Minutos(_) | Op::Idioma(_) | Op::Fuente(_) | Op::Tam(_) | Op::Regional(_) => self.cambiar_preferencia(o),
-            Op::MenuMinutos | Op::MenuIdioma | Op::MenuFuente | Op::MenuTam | Op::MenuRegional => self.desplegar_preferencia(o),
-            Op::Plantillas => self.abrir_plantillas(None),
-            Op::Grupo(_) | Op::Integrada(_) | Op::Propia(_) => return self.elegir_plantilla(o),
-            Op::CarpetaPlantillas => return self.carpeta_plantillas(),
-            Op::GuardarPlantilla => self.pedir_nombre_plantilla(),
-            Op::PlantillaAceptar => self.guardar_plantilla(),
-            Op::Recuperar(_) | Op::GuardarEn(_) | Op::Descartar(_) | Op::RecuperarTodo | Op::DescartarTodo | Op::MasTarde => return self.responder_recuperacion(o),
+            Op::Preferences => self.open_preferences(),
+            Op::PrefsAccept | Op::PrefAuto | Op::PrefsCheck | Op::PrefsAutocorrect | Op::PrefsTheme(_) | Op::PrefsContrast | Op::PrefInches(_) | Op::Minutes(_) | Op::Lang(_) | Op::Font(_) | Op::Size(_) | Op::Regional(_) => self.change_preference(o),
+            Op::MenuMinutes | Op::LangMenu | Op::FontMenu | Op::MenuSize | Op::MenuRegional => self.drop_down_preference(o),
+            Op::Templates => self.open_templates(None),
+            Op::Group(_) | Op::Builtin(_) | Op::Own(_) => return self.choose_template(o),
+            Op::TemplatesFolder => return self.templates_folder(),
+            Op::SaveTemplate => self.ask_template_name(),
+            Op::TemplateAccept => self.save_template(),
+            Op::Recover(_) | Op::SaveIn(_) | Op::Discard(_) | Op::RecoverAll | Op::DiscardAll | Op::Later => return self.answer_recovery(o),
         }
         None
     }
-    pub(super) fn cerrar_comun(&mut self) {
-        self.comun.dialogo = None;
-        if self.foco == Some(Cual::Comun) {
-            self.foco = None;
+    pub(super) fn close_common(&mut self) {
+        self.common.dialog = None;
+        if self.focus == Some(FieldId::Common) {
+            self.focus = None;
         }
     }
-    pub(super) fn campo_comun(&mut self) -> Option<&mut Campo> {
-        match &mut self.comun.dialogo {
-            Some(Dialogo::Preferencias(p)) => Some(&mut p.nombre),
-            Some(Dialogo::NombrePlantilla { campo, .. }) => Some(campo),
+    pub(super) fn common_field(&mut self) -> Option<&mut TextField> {
+        match &mut self.common.dialog {
+            Some(Dialog::Preferences(p)) => Some(&mut p.name),
+            Some(Dialog::TemplateName { field, .. }) => Some(field),
             _ => None,
         }
     }
     /// Keys while a common dialog is open: it takes them all.
-    pub(super) fn tecla_comun(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
-        let d = self.comun.dialogo.as_ref()?;
-        let aceptar = match d {
-            Dialogo::Preferencias(_) => Some(Op::PrefAceptar),
-            Dialogo::NombrePlantilla { .. } => Some(Op::PlantillaAceptar),
-            Dialogo::Recuperar(_) => Some(Op::RecuperarTodo),
-            Dialogo::Plantillas(_) => None,
+    pub(super) fn common_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
+        let d = self.common.dialog.as_ref()?;
+        let accept = match d {
+            Dialog::Preferences(_) => Some(Op::PrefsAccept),
+            Dialog::TemplateName { .. } => Some(Op::TemplateAccept),
+            Dialog::Recover(_) => Some(Op::RecoverAll),
+            Dialog::Templates(_) => None,
         };
         let r = match k {
-            Tecla::Esc => self.hacer_comun(Op::Cerrar),
-            Tecla::Intro => aceptar.and_then(|o| self.hacer_comun(o)),
-            Tecla::Letra('v') if m.ctrl => self.campo_comun().map(|_| Orden2::Pegar),
-            Tecla::Letra('c' | 'x') if m.ctrl => {
-                let c = self.campo_comun()?;
-                let s = c.elegido().to_string();
-                if k == Tecla::Letra('x') {
-                    c.insertar("");
+            Key::Esc => self.common_op(Op::Close),
+            Key::Enter => accept.and_then(|o| self.common_op(o)),
+            Key::Char('v') if m.ctrl => self.common_field().map(|_| WindowCommand::Paste),
+            Key::Char('c' | 'x') if m.ctrl => {
+                let c = self.common_field()?;
+                let s = c.selected().to_string();
+                if k == Key::Char('x') {
+                    c.insert("");
                 }
-                (!s.is_empty()).then_some(Orden2::Copiar(s))
+                (!s.is_empty()).then_some(WindowCommand::Copy(s))
             }
             _ => {
-                if let Some(c) = self.campo_comun() {
-                    c.tecla(k, m, texto);
-                } else if let Some(Dialogo::Plantillas(g)) = &mut self.comun.dialogo {
-                    g.tecla(k);
+                if let Some(c) = self.common_field() {
+                    c.key(k, m, text);
+                } else if let Some(Dialog::Templates(g)) = &mut self.common.dialog {
+                    g.key(k);
                 }
                 None
             }
@@ -133,180 +133,180 @@ impl App {
         Some(r)
     }
     /// Mouse wheel over a common dialog.
-    pub(super) fn rueda_comun(&mut self, dy: f64) -> bool {
-        match &mut self.comun.dialogo {
-            Some(Dialogo::Plantillas(g)) => {
-                g.desplazar(dy as f32);
+    pub(super) fn common_wheel(&mut self, dy: f64) -> bool {
+        match &mut self.common.dialog {
+            Some(Dialog::Templates(g)) => {
+                g.shift(dy as f32);
                 true
             }
             Some(_) => true,
             None => false,
         }
     }
-    pub(super) fn pintar_comun(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        self.vigilar_recuperacion();
-        if self.comun.dialogo.is_none() {
+    pub(super) fn paint_common(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        self.watch_recovery();
+        if self.common.dialog.is_none() {
             return;
         }
         // Modal: what lies underneath cannot be clicked.
-        o.push(Orden::Velo { x: 0., y: 0., w: aw, h: ah, color: 0, alfa: 0.3 });
-        self.zonas.push(([0., 0., aw, ah], Accion::Comun(Op::Fondo)));
-        match &self.comun.dialogo {
-            Some(Dialogo::Preferencias(_)) => self.pintar_preferencias(o, aw, ah, t),
-            Some(Dialogo::Plantillas(_)) => self.pintar_plantillas(o, aw, ah, t),
-            Some(Dialogo::NombrePlantilla { .. }) => self.pintar_nombre_plantilla(o, aw, ah, t),
-            Some(Dialogo::Recuperar(_)) => self.pintar_recuperacion(o, aw, ah, t),
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.3 });
+        self.areas.push(([0., 0., aw, ah], Action::Common(Op::Background)));
+        match &self.common.dialog {
+            Some(Dialog::Preferences(_)) => self.paint_preferences(o, aw, ah, t),
+            Some(Dialog::Templates(_)) => self.paint_templates(o, aw, ah, t),
+            Some(Dialog::TemplateName { .. }) => self.paint_template_name(o, aw, ah, t),
+            Some(Dialog::Recover(_)) => self.paint_recovery(o, aw, ah, t),
             None => {}
         }
     }
-    /// A command from `--guion` (`o:plantillas`, `o:preferencias`, `o:guardar-plantilla`).
-    pub fn orden_comun(&mut self, s: &str) -> Option<Orden2> {
+    /// A command from `--guion` (`o:templates`, `o:preferences`, `o:save-plantilla`).
+    pub fn common_cmd(&mut self, s: &str) -> Option<WindowCommand> {
         let o = match s.trim() {
-            "plantillas" => Op::Plantillas,
-            "preferencias" => Op::Preferencias,
-            "guardar-plantilla" => Op::GuardarPlantilla,
+            "plantillas" => Op::Templates,
+            "preferencias" => Op::Preferences,
+            "guardar-plantilla" => Op::SaveTemplate,
             _ => return None,
         };
-        self.hacer_comun(o)
+        self.common_op(o)
     }
 
     // ---------- Dialog parts ----------
 
     /// Dialog frame; returns its corner.
-    pub(super) fn marco_dialogo(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, w: f32, h: f32, titulo: &str, t: &Tema) -> (f32, f32) {
+    pub(super) fn dialog_frame(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, w: f32, h: f32, title: &str, t: &Theme) -> (f32, f32) {
         let (w, h) = (w.min(aw - 8.).max(10.), h.min(ah - 8.).max(10.));
         let (x, y) = (((aw - w) / 2.).max(4.), ((ah - h) / 2.).max(4.));
-        o.push(Orden::Velo { x: x + 2., y: y + 3., w, h, color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x, y, w, h, color: t.barra });
-        o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
-        let c = self.fuentes.buscar("Carlito", true, false);
-        let forma = self.fuentes.formar(&c, crate::idioma::tr(titulo));
-        o.push(Orden::Texto { x: x + 20., y: y + 30., tam: 17., color: t.texto, forma, giro: 0. });
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w, h, color: t.bar });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+        let c = self.fonts.find("Carlito", true, false);
+        let shape = self.fonts.shape_text(&c, crate::lang::tr(title));
+        o.push(Command::Text { x: x + 20., y: y + 30., size: 17., color: t.text, shape, rotation: 0. });
         (x, y)
     }
     /// Button with a border; the main one is filled. Returns its width.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn boton_dialogo(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, principal: bool, a: Accion, t: &Tema) -> f32 {
-        let w = self.ancho(s, TAM, false) + 28.;
+    pub(super) fn dialog_button(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, primary: bool, a: Action, t: &Theme) -> f32 {
+        let w = self.width(s, SIZE, false) + 28.;
         let c = [x, y, w, 30.];
-        let encima = dentro(c, self.raton.0, self.raton.1);
-        o.push(Orden::Rect { x, y, w, h: 30., color: if principal { t.acento } else if encima { t.encima } else { t.campo } });
-        o.extend(dibujo::marco(x, y, w, 30., 1., if encima { t.texto } else if principal { t.acento } else { t.linea }));
-        self.rotulo(o, s, x + w / 2., y + 15., TAM, if principal { 0xFFFFFF } else { t.texto }, true);
-        self.zonas.push((c, a));
+        let over = inside(c, self.mouse.0, self.mouse.1);
+        o.push(Command::Rect { x, y, w, h: 30., color: if primary { t.accent } else if over { t.over } else { t.field } });
+        o.extend(render::frame(x, y, w, 30., 1., if over { t.text } else if primary { t.accent } else { t.line }));
+        self.label(o, s, x + w / 2., y + 15., SIZE, if primary { 0xFFFFFF } else { t.text }, true);
+        self.areas.push((c, a));
         w
     }
     /// Button that drops down a list: «valor ▾».
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn desplegable(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, a: Accion, t: &Tema) {
+    pub(super) fn dropdown(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, w: f32, a: Action, t: &Theme) {
         let c = [x, y, w, 26.];
-        let encima = dentro(c, self.raton.0, self.raton.1);
-        o.push(Orden::Rect { x, y, w, h: 26., color: if encima { t.encima } else { t.campo } });
-        o.extend(dibujo::marco(x, y, w, 26., 1., t.linea));
-        self.recortado(o, s, x + 8., y + 13., w - 30., TAM, t.texto);
-        self.rotulo(o, "▾", x + w - 18., y + 13., TAM, t.tenue, false);
-        self.zonas.push((c, a));
+        let over = inside(c, self.mouse.0, self.mouse.1);
+        o.push(Command::Rect { x, y, w, h: 26., color: if over { t.over } else { t.field } });
+        o.extend(render::frame(x, y, w, 26., 1., t.line));
+        self.clipped(o, s, x + 8., y + 13., w - 30., SIZE, t.text);
+        self.label(o, "▾", x + w - 18., y + 13., SIZE, t.muted, false);
+        self.areas.push((c, a));
     }
     /// Radio option with its text. Returns the width it takes.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn redonda(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, si: bool, a: Accion, t: &Tema) -> f32 {
-        let w = self.ancho(s, TAM, false) + 30.;
+    pub(super) fn radio(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, on: bool, a: Action, t: &Theme) -> f32 {
+        let w = self.width(s, SIZE, false) + 30.;
         let (cx, cy) = (x + 8., y + 13.);
-        let circulo = |r: f32| (0..24).map(|i| (i as f32 / 24. * std::f32::consts::TAU).sin_cos()).map(|(s, c)| (cx + c * r, cy + s * r)).collect::<Vec<_>>();
-        o.push(Orden::Poligono { puntos: circulo(7.), color: if si { t.acento } else { t.tenue } });
-        o.push(Orden::Poligono { puntos: circulo(5.8), color: t.campo });
-        if si {
-            o.push(Orden::Poligono { puntos: circulo(3.5), color: t.acento });
+        let circle = |r: f32| (0..24).map(|i| (i as f32 / 24. * std::f32::consts::TAU).sin_cos()).map(|(s, c)| (cx + c * r, cy + s * r)).collect::<Vec<_>>();
+        o.push(Command::Polygon { points: circle(7.), color: if on { t.accent } else { t.muted } });
+        o.push(Command::Polygon { points: circle(5.8), color: t.field });
+        if on {
+            o.push(Command::Polygon { points: circle(3.5), color: t.accent });
         }
-        self.rotulo(o, s, x + 22., y + 13., TAM, t.texto, false);
-        self.zonas.push(([x, y, w, 26.], a));
+        self.label(o, s, x + 22., y + 13., SIZE, t.text, false);
+        self.areas.push(([x, y, w, 26.], a));
         w
     }
     /// Single-line text field of a dialog.
-    pub(super) fn pintar_campo_comun(&mut self, o: &mut Vec<Orden>, c: &Campo, caja: Caja, t: &Tema) {
-        o.push(Orden::Rect { x: caja[0], y: caja[1], w: caja[2], h: caja[3], color: t.campo });
-        o.extend(dibujo::marco(caja[0], caja[1], caja[2], caja[3], 1., t.acento));
-        let cara = self.fuentes.buscar("Carlito", false, false);
-        let e = self.pintar_campo(o, c, [caja[0] + 6., caja[1] + 1., caja[2] - 12., caja[3] - 2.], &cara, TAM, t.texto, t);
-        self.escritos.push((Cual::Comun, e));
-        self.zonas.push((caja, Accion::Campo(Cual::Comun)));
+    pub(super) fn paint_common_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, t: &Theme) {
+        o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
+        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., t.accent));
+        let face = self.fonts.find("Carlito", false, false);
+        let e = self.paint_field(o, c, [bbox[0] + 6., bbox[1] + 1., bbox[2] - 12., bbox[3] - 2.], &face, SIZE, t.text, t);
+        self.drawn_fields.push((FieldId::Common, e));
+        self.areas.push((bbox, Action::TextField(FieldId::Common)));
     }
 
     // ---------- New documents from bytes ----------
 
     /// New tab with the document held in `b` (a docx, an xlsx or a csv). Returns its number.
-    pub(super) fn pestana_de_bytes(&mut self, titulo: String, ext: &str, b: Vec<u8>) -> Result<u64, String> {
+    pub(super) fn tab_from_bytes(&mut self, title: String, ext: &str, b: Vec<u8>) -> Result<u64, String> {
         let ext = ext.to_ascii_lowercase();
         // A drawing's recovery copy: its PPTX, tagged `odg`.
-        let dibujo = ext == "odg";
-        let tipo = if ext == "csv" { Some(Tipo::Abaco) } else if dibujo { Some(Tipo::Proyector) } else { Tipo::de_ext(&ext) };
-        let fuentes = &mut self.fuentes;
+        let drawing = ext == "odg";
+        let kind = if ext == "csv" { Some(Kind::Calc) } else if drawing { Some(Kind::Impress) } else { Kind::from_ext(&ext) };
+        let fonts = &mut self.fonts;
         // An odd file must not bring the application down.
-        let r = catch_unwind(AssertUnwindSafe(|| -> Result<(Vista, Option<::hoja::edicion::Editor>), String> {
-            match tipo {
-                Some(Tipo::Folio) => {
-                    let e = documento::edicion::Editor::nuevo(b).map_err(|e| trf!("no se puede editar: {}", e))?;
-                    let mut v = VistaWord::nueva(vec![]);
-                    v.poner_editor(e, fuentes);
-                    v.al_principio();
-                    Ok((Vista::Word(Box::new(v)), None))
+        let r = catch_unwind(AssertUnwindSafe(|| -> Result<(View, Option<::spreadsheet::edit::Editor>), String> {
+            match kind {
+                Some(Kind::Writer) => {
+                    let e = document::edit::Editor::new(b).map_err(|e| trf!("no se puede editar: {}", e))?;
+                    let mut v = WordView::fresh(vec![]);
+                    v.set_editor(e, fonts);
+                    v.to_start();
+                    Ok((View::Word(Box::new(v)), None))
                 }
-                Some(Tipo::Abaco) if ext == "csv" => {
-                    let l = ::hoja::csv::leer(::hoja::csv::decodificar(b.clone()), titulo.clone());
-                    let e = ::hoja::edicion::Editor::nuevo(b, true).map_err(|e| e.to_string())?;
-                    Ok((Vista::Hoja(Box::new(VistaHoja::nueva(l))), Some(e)))
+                Some(Kind::Calc) if ext == "csv" => {
+                    let l = ::spreadsheet::csv::read(::spreadsheet::csv::decode(b.clone()), title.clone());
+                    let e = ::spreadsheet::edit::Editor::new(b, true).map_err(|e| e.to_string())?;
+                    Ok((View::Sheet(Box::new(SheetView::fresh(l))), Some(e)))
                 }
-                Some(Tipo::Abaco) => {
-                    let mut q = ooxml::Paquete::de_bytes(b.clone()).map_err(|e| e.to_string())?;
-                    let l = Libro::de_paquete(&mut q, &mut |_| {}).map_err(|e| e.to_string())?;
-                    if l.hojas.iter().any(|h| h.incompleta) {
+                Some(Kind::Calc) => {
+                    let mut q = ooxml::Package::from_bytes(b.clone()).map_err(|e| e.to_string())?;
+                    let l = Workbook::from_package(&mut q, &mut |_| {}).map_err(|e| e.to_string())?;
+                    if l.sheets.iter().any(|h| h.truncated) {
                         return Err("no se ha podido leer entero".into());
                     }
-                    let e = ::hoja::edicion::Editor::nuevo(b, false).map_err(|e| e.to_string())?;
-                    Ok((Vista::Hoja(Box::new(VistaHoja::nueva(l))), Some(e)))
+                    let e = ::spreadsheet::edit::Editor::new(b, false).map_err(|e| e.to_string())?;
+                    Ok((View::Sheet(Box::new(SheetView::fresh(l))), Some(e)))
                 }
-                Some(Tipo::Proyector) => {
-                    let e = presentacion::edicion::Editor::nuevo(b).map_err(|e| trf!("no se puede editar: {}", e))?;
-                    let mut v = super::proyector::VistaLaminas::nueva(e);
-                    if dibujo {
-                        v.poner_dibujo(Some(Box::default()));
+                Some(Kind::Impress) => {
+                    let e = presentation::edit::Editor::new(b).map_err(|e| trf!("no se puede editar: {}", e))?;
+                    let mut v = super::impress::SlidesView::fresh(e);
+                    if drawing {
+                        v.set_drawing(Some(Box::default()));
                     }
-                    Ok((Vista::Laminas(Box::new(v)), None))
+                    Ok((View::Slides(Box::new(v)), None))
                 }
                 None => Err("este tipo de documento no se puede crear aquí".into()),
             }
         }))
         .unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe leer".into()))?;
-        let id = self.sig;
-        self.anadir_nueva(titulo, r.0);
-        if let Some(p) = self.pestanas.last_mut() {
+        let id = self.next;
+        self.add_tab(title, r.0);
+        if let Some(p) = self.tabs.last_mut() {
             p.editor = r.1;
         }
         Ok(id)
     }
     /// Free title for a new document: «Factura 1», «Factura 2»…
-    pub(super) fn titulo_libre(&self, base: &str) -> String {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo.starts_with(&format!("{base} {n}")))).unwrap_or(1);
+    pub(super) fn free_title(&self, base: &str) -> String {
+        let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title.starts_with(&format!("{base} {n}")))).unwrap_or(1);
         format!("{base} {n}")
     }
     /// Opens a template (or a document used as a base) as a new untitled document.
-    pub(super) fn desde_plantilla(&mut self, ruta: &Path) {
-        let base = ruta.file_stem().map_or("Sin título".into(), |s| s.to_string_lossy().into_owned());
-        let titulo = self.titulo_libre(&base);
-        let ext = ruta.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+    pub(super) fn from_template(&mut self, path: &Path) {
+        let base = path.file_stem().map_or("Sin título".into(), |s| s.to_string_lossy().into_owned());
+        let title = self.free_title(&base);
+        let ext = path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let r = (|| {
             use std::io::Read;
-            let f = std::fs::File::open(ruta).map_err(|e| trf!("No se puede leer la plantilla: {}", e))?;
+            let f = std::fs::File::open(path).map_err(|e| trf!("No se puede leer la plantilla: {}", e))?;
             let mut b = vec![];
-            f.take(plantillas::MAX_PLANTILLA + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
-            if b.len() as u64 > plantillas::MAX_PLANTILLA {
+            f.take(templates::MAX_TEMPLATE + 1).read_to_end(&mut b).map_err(|e| e.to_string())?;
+            if b.len() as u64 > templates::MAX_TEMPLATE {
                 return Err("La plantilla es demasiado grande.".to_string());
             }
-            let (b, ext) = plantillas::a_documento(b, &ext)?;
-            self.pestana_de_bytes(titulo.clone(), ext, b).map(|_| ())
+            let (b, ext) = templates::to_document(b, &ext)?;
+            self.tab_from_bytes(title.clone(), ext, b).map(|_| ())
         })();
         if let Err(e) = r {
-            self.anadir_nueva(titulo, Vista::Error(e));
+            self.add_tab(title, View::Error(e));
         }
     }
 }

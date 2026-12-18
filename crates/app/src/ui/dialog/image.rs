@@ -2,31 +2,31 @@
 use super::*;
 
 impl App {
-    /// Asks for the file; the answer comes back as `Evento::Imagen`.
-    pub(in super::super) fn pedir_imagen_hoja(&mut self) -> Option<Orden2> {
-        if !self.poder_editar() {
+    /// Asks for the file; the answer comes back as `Event::Image`.
+    pub(in super::super) fn request_sheet_image(&mut self) -> Option<WindowCommand> {
+        if !self.can_edit() {
             return None;
         }
-        Some(Orden2::Imagen(self.pestanas.get(self.actual)?.id))
+        Some(WindowCommand::Image(self.tabs.get(self.current)?.id))
     }
-    pub(in super::super) fn poner_imagen_hoja(&mut self, id: u64, ruta: PathBuf) {
-        let Some(i) = self.pestanas.iter().position(|p| p.id == id) else { return };
-        self.elegir(i);
-        let leida = (|| {
-            let m = std::fs::metadata(&ruta).map_err(|e| e.to_string())?;
+    pub(in super::super) fn set_sheet_image(&mut self, id: u64, path: PathBuf) {
+        let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
+        self.choose(i);
+        let read_back = (|| {
+            let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
             if m.len() > 50 << 20 {
                 return Err("la imagen es demasiado grande".to_string());
             }
-            let b = std::fs::read(&ruta).map_err(|e| e.to_string())?;
-            let (w, h, ext) = dibujo::medir_imagen(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+            let b = std::fs::read(&path).map_err(|e| e.to_string())?;
+            let (w, h, ext) = render::image_size(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
             Ok((b, w, h, ext))
         })();
-        let Some((hoja, _, celda)) = self.activa() else { return };
-        match leida {
+        let Some((sheet, _, cell)) = self.active() else { return };
+        match read_back {
             Ok((b, w, h, ext)) => {
-                self.editar(|e, v| e.insertar_imagen(&mut v.libro, hoja, celda, b, ext, (w, h)));
+                self.edit(|e, v| e.insert_image(&mut v.workbook, sheet, cell, b, ext, (w, h)));
             }
-            Err(e) => self.anotar(trf!("No se ha insertado: {}", e)),
+            Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
         }
     }
 }

@@ -1,6 +1,6 @@
 //! Number formats: ODF data styles (`number:*-style`) ↔ Excel codes.
-use ooxml::arbol::escapar;
-use ooxml::xml::Nodo;
+use ooxml::tree::escape;
+use ooxml::xml::Node;
 use std::collections::HashMap;
 
 /// Most common languages: (language, country, Windows LCID).
@@ -26,41 +26,41 @@ const LOCALES: &[(&str, &str, u32)] = &[
 ];
 
 /// Excel code for an ODF data style; `None` if it is the general one.
-pub fn a_excel(nombre: &str, estilos: &HashMap<String, Nodo>) -> Option<String> {
-    let n = estilos.get(nombre)?;
-    let mapas: Vec<(String, String)> = n
-        .todos("map")
-        .filter_map(|m| Some((m.atr("condition")?.replace(' ', ""), m.atr("apply-style-name")?.to_string())))
+pub fn to_excel(name: &str, styles: &HashMap<String, Node>) -> Option<String> {
+    let n = styles.get(name)?;
+    let maps: Vec<(String, String)> = n
+        .all_items("map")
+        .filter_map(|m| Some((m.attr("condition")?.replace(' ', ""), m.attr("apply-style-name")?.to_string())))
         .take(3)
         .collect();
-    let propia = seccion(n);
-    if mapas.is_empty() {
-        return propia.filter(|c| c != "General");
+    let custom = section(n);
+    if maps.is_empty() {
+        return custom.filter(|c| c != "General");
     }
-    let otra = |k: &str| estilos.get(k).and_then(seccion).unwrap_or_else(|| "General".into());
+    let another = |k: &str| styles.get(k).and_then(section).unwrap_or_else(|| "General".into());
     let cond = |c: &str| c.strip_prefix("value()").map(String::from);
-    let propia = propia.unwrap_or_else(|| "General".into());
-    let cs: Vec<String> = mapas.iter().filter_map(|m| cond(&m.0)).collect();
-    if cs.len() != mapas.len() {
-        return Some(propia);
+    let custom = custom.unwrap_or_else(|| "General".into());
+    let cs: Vec<String> = maps.iter().filter_map(|m| cond(&m.0)).collect();
+    if cs.len() != maps.len() {
+        return Some(custom);
     }
-    let codigo = match cs.iter().map(|s| s.as_str()).collect::<Vec<_>>()[..] {
+    let code = match cs.iter().map(|s| s.as_str()).collect::<Vec<_>>()[..] {
         // What Calc writes for "positive;negative" and "positive;negative;zero".
-        [">=0"] | [">0"] => format!("{};{}", otra(&mapas[0].1), propia),
-        [">0", "<0"] => format!("{};{};{}", otra(&mapas[0].1), otra(&mapas[1].1), propia),
+        [">=0"] | [">0"] => format!("{};{}", another(&maps[0].1), custom),
+        [">0", "<0"] => format!("{};{};{}", another(&maps[0].1), another(&maps[1].1), custom),
         _ => {
-            let mut v: Vec<String> = mapas.iter().zip(&cs).take(2).map(|(m, c)| format!("[{c}]{}", otra(&m.1))).collect();
-            v.push(propia);
+            let mut v: Vec<String> = maps.iter().zip(&cs).take(2).map(|(m, c)| format!("[{c}]{}", another(&m.1))).collect();
+            v.push(custom);
             v.join(";")
         }
     };
-    Some(codigo)
+    Some(code)
 }
 
 fn color_excel(c: &str) -> Option<&'static str> {
-    let c = ooxml::tema::hex(c)?;
+    let c = ooxml::theme::hex(c)?;
     let (r, g, b) = ((c >> 16) as i32, (c >> 8 & 255) as i32, (c & 255) as i32);
-    let colores = [
+    let colors = [
         ("Black", 0, 0, 0),
         ("White", 255, 255, 255),
         ("Red", 255, 0, 0),
@@ -70,15 +70,15 @@ fn color_excel(c: &str) -> Option<&'static str> {
         ("Magenta", 255, 0, 255),
         ("Cyan", 0, 255, 255),
     ];
-    colores.iter().min_by_key(|x| (x.1 - r).pow(2) + (x.2 - g).pow(2) + (x.3 - b).pow(2)).map(|x| x.0)
+    colors.iter().min_by_key(|x| (x.1 - r).pow(2) + (x.2 - g).pow(2) + (x.3 - b).pow(2)).map(|x| x.0)
 }
 
 /// Literal text in an Excel code.
-fn literal(t: &str, o: &mut String, pct: bool, fecha: bool) {
+fn literal(t: &str, o: &mut String, pct: bool, date: bool) {
     for ch in t.chars() {
         match ch {
             '%' if pct => o.push('%'),
-            '/' if fecha => o.push('/'),
+            '/' if date => o.push('/'),
             ' ' | '-' | '(' | ')' | ':' | '+' | '$' | '€' | '£' | '¥' => o.push(ch),
             '"' => o.push_str("\\\""),
             _ => {
@@ -89,12 +89,12 @@ fn literal(t: &str, o: &mut String, pct: bool, fecha: bool) {
         }
     }
     // Consecutive quotes: "a""b" is read as two pieces; they are joined.
-    let junto = o.replace("\"\"", "");
-    *o = junto;
+    let together = o.replace("\"\"", "");
+    *o = together;
 }
 
-fn entero(min: usize, grupos: bool) -> String {
-    if !grupos {
+fn whole(min: usize, groups: bool) -> String {
+    if !groups {
         return if min == 0 { "#".into() } else { "0".repeat(min) };
     }
     let mut s = "#".repeat(4usize.saturating_sub(min)) + &"0".repeat(min);
@@ -103,50 +103,50 @@ fn entero(min: usize, grupos: bool) -> String {
     s
 }
 
-fn seccion(n: &Nodo) -> Option<String> {
-    let tipo = &*n.nombre;
-    if tipo == "boolean-style" {
+fn section(n: &Node) -> Option<String> {
+    let kind = &*n.name;
+    if kind == "boolean-style" {
         return Some("General".into());
     }
     let mut o = String::new();
-    if let Some(c) = n.hijo("text-properties").and_then(|t| t.atr("color")).and_then(color_excel) {
+    if let Some(c) = n.child("text-properties").and_then(|t| t.attr("color")).and_then(color_excel) {
         o.push_str(&format!("[{c}]"));
     }
-    let pct = tipo == "percentage-style";
-    let fecha = tipo == "date-style" || tipo == "time-style";
-    let sin_tope = n.atr("truncate-on-overflow") == Some("false");
-    let mut horas_vistas = false;
-    let mut algo = false;
-    for h in &n.hijos {
+    let pct = kind == "percentage-style";
+    let date = kind == "date-style" || kind == "time-style";
+    let no_cap = n.attr("truncate-on-overflow") == Some("false");
+    let mut hours_seen = false;
+    let mut found_any = false;
+    for h in &n.children {
         let num = |k: &str| h.num::<usize>(k);
-        let largo = h.atr("style") == Some("long");
-        match &*h.nombre {
+        let len = h.attr("style") == Some("long");
+        match &*h.name {
             "number" => {
                 let d = num("decimal-places").unwrap_or(0).min(30);
                 let m = num("min-decimal-places").unwrap_or(d).min(d);
-                let mut e = entero(num("min-integer-digits").unwrap_or(1).min(30), h.atr("grouping") == Some("true"));
+                let mut e = whole(num("min-integer-digits").unwrap_or(1).min(30), h.attr("grouping") == Some("true"));
                 // Text placed among the digits (`number:embedded-text`).
-                let mut incrustado: Vec<(usize, String)> =
-                    h.todos("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, t.texto.clone()))).collect();
-                incrustado.sort_by_key(|x| std::cmp::Reverse(x.0));
-                for (p, t) in incrustado {
-                    let cifras = e.chars().filter(|c| matches!(c, '0' | '#')).count();
-                    if p <= cifras {
+                let mut embedded: Vec<(usize, String)> =
+                    h.all_items("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, t.text.clone()))).collect();
+                embedded.sort_by_key(|x| std::cmp::Reverse(x.0));
+                for (p, t) in embedded {
+                    let digits = e.chars().filter(|c| matches!(c, '0' | '#')).count();
+                    if p <= digits {
                         // Position counting digits from the right.
-                        let mut vistas = 0;
-                        let mut corte = 0;
+                        let mut views = 0;
+                        let mut cut = 0;
                         for (i, c) in e.char_indices().rev() {
                             if matches!(c, '0' | '#') {
-                                vistas += 1;
+                                views += 1;
                             }
-                            if vistas == p {
-                                corte = i;
+                            if views == p {
+                                cut = i;
                                 break;
                             }
                         }
                         let mut l = String::new();
                         literal(&t, &mut l, false, false);
-                        e.insert_str(corte, &l);
+                        e.insert_str(cut, &l);
                     }
                 }
                 o.push_str(&e);
@@ -160,7 +160,7 @@ fn seccion(n: &Nodo) -> Option<String> {
                     Some(f) if (f - 1e6).abs() < 0.5 => o.push_str(",,"),
                     _ => {}
                 }
-                algo = true;
+                found_any = true;
             }
             "scientific-number" => {
                 let d = num("decimal-places").unwrap_or(0).min(30);
@@ -171,7 +171,7 @@ fn seccion(n: &Nodo) -> Option<String> {
                 }
                 o.push_str("E+");
                 o.push_str(&"0".repeat(num("min-exponent-digits").unwrap_or(2).clamp(1, 5)));
-                algo = true;
+                found_any = true;
             }
             "fraction" => {
                 if let Some(e) = num("min-integer-digits") {
@@ -184,14 +184,14 @@ fn seccion(n: &Nodo) -> Option<String> {
                     Some(v) if v > 0 => o.push_str(&v.to_string()),
                     _ => o.push_str(&"?".repeat(num("min-denominator-digits").unwrap_or(1).clamp(1, 5))),
                 }
-                algo = true;
+                found_any = true;
             }
-            "text" => literal(&h.texto, &mut o, pct, fecha),
+            "text" => literal(&h.text, &mut o, pct, date),
             "currency-symbol" => {
-                let s = h.texto.trim();
+                let s = h.text.trim();
                 let lcid = LOCALES
                     .iter()
-                    .find(|l| Some(l.0) == h.atr("language") && Some(l.1) == h.atr("country"))
+                    .find(|l| Some(l.0) == h.attr("language") && Some(l.1) == h.attr("country"))
                     .map(|l| format!("-{:X}", l.2))
                     .unwrap_or_default();
                 if s.is_empty() && lcid.is_empty() {
@@ -201,43 +201,43 @@ fn seccion(n: &Nodo) -> Option<String> {
             }
             "text-content" => {
                 o.push('@');
-                algo = true;
+                found_any = true;
             }
             "fill-character" => {
-                if let Some(c) = h.texto.chars().next() {
+                if let Some(c) = h.text.chars().next() {
                     o.push('*');
                     o.push(c);
                 }
             }
-            "day" => o.push_str(if largo { "dd" } else { "d" }),
-            "month" => o.push_str(match (h.atr("textual") == Some("true"), largo) {
+            "day" => o.push_str(if len { "dd" } else { "d" }),
+            "month" => o.push_str(match (h.attr("textual") == Some("true"), len) {
                 (true, true) => "mmmm",
                 (true, false) => "mmm",
                 (false, true) => "mm",
                 (false, false) => "m",
             }),
-            "year" => o.push_str(if largo { "yyyy" } else { "yy" }),
-            "day-of-week" => o.push_str(if largo { "dddd" } else { "ddd" }),
+            "year" => o.push_str(if len { "yyyy" } else { "yy" }),
+            "day-of-week" => o.push_str(if len { "dddd" } else { "ddd" }),
             "hours" => {
-                let t = if largo { "hh" } else { "h" };
-                if sin_tope && !horas_vistas {
+                let t = if len { "hh" } else { "h" };
+                if no_cap && !hours_seen {
                     o.push_str(&format!("[{t}]"));
                 } else {
                     o.push_str(t);
                 }
-                horas_vistas = true;
+                hours_seen = true;
             }
             "minutes" => {
-                let t = if largo { "mm" } else { "m" };
-                if sin_tope && !horas_vistas {
+                let t = if len { "mm" } else { "m" };
+                if no_cap && !hours_seen {
                     o.push_str(&format!("[{t}]"));
-                    horas_vistas = true;
+                    hours_seen = true;
                 } else {
                     o.push_str(t);
                 }
             }
             "seconds" => {
-                o.push_str(if largo { "ss" } else { "s" });
+                o.push_str(if len { "ss" } else { "s" });
                 let d = num("decimal-places").unwrap_or(0).min(3);
                 if d > 0 {
                     o.push('.');
@@ -247,16 +247,16 @@ fn seccion(n: &Nodo) -> Option<String> {
             "am-pm" => o.push_str("AM/PM"),
             _ => {}
         }
-        if fecha {
-            algo = true;
+        if date {
+            found_any = true;
         }
     }
-    if !algo {
+    if !found_any {
         // Only text, or empty: Excel needs something to show.
         if o.is_empty() {
             return None;
         }
-        if tipo == "number-style" || tipo == "currency-style" {
+        if kind == "number-style" || kind == "currency-style" {
             o.push_str("General");
         }
     }
@@ -265,52 +265,52 @@ fn seccion(n: &Nodo) -> Option<String> {
 
 /// What is known about an Excel code, to choose the ODF value type.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Clase {
-    Numero,
-    Porcentaje,
-    Moneda,
-    Fecha,
-    Hora,
-    Texto,
+pub enum Class {
+    Number,
+    Percent,
+    Currency,
+    Date,
+    Hour,
+    Text,
 }
 
 /// A piece of a section of an Excel code.
 #[derive(Clone, Debug, PartialEq)]
-enum Pieza {
+enum Piece {
     Lit(String),
-    Cifras { ent: usize, grupos: bool, dec: usize, min_dec: usize, factor: u32 },
-    Cientifico { ent: usize, dec: usize, exp: usize },
-    Fraccion { ent: Option<usize>, num: usize, den: Result<u32, usize> },
-    Moneda(String, Option<u32>),
-    Fecha(&'static str, bool),
-    Segundos(usize),
+    Digits { int_part: usize, groups: bool, dec: usize, min_dec: usize, factor: u32 },
+    Scientific { int_part: usize, dec: usize, exp: usize },
+    Fraction { int_part: Option<usize>, num: usize, den: Result<u32, usize> },
+    Currency(String, Option<u32>),
+    Date(&'static str, bool),
+    Seconds(usize),
     AmPm,
-    Arroba,
-    Relleno(char),
+    At,
+    Fill(char),
 }
 
-struct Seccion {
+struct Section {
     color: Option<&'static str>,
     cond: Option<String>,
-    piezas: Vec<Pieza>,
+    pieces: Vec<Piece>,
     pct: bool,
-    horas_sin_tope: bool,
+    elapsed_hours: bool,
 }
 
-fn partir(c: &str) -> Vec<String> {
-    let (mut v, mut a, mut q, mut esc, mut cor) = (vec![], String::new(), false, false, false);
+fn split(c: &str) -> Vec<String> {
+    let (mut v, mut a, mut q, mut xml_escape, mut in_brackets) = (vec![], String::new(), false, false, false);
     for ch in c.chars() {
-        if esc {
-            esc = false;
+        if xml_escape {
+            xml_escape = false;
         } else if q {
             q = ch != '"';
         } else {
             match ch {
-                '\\' => esc = true,
+                '\\' => xml_escape = true,
                 '"' => q = true,
-                '[' => cor = true,
-                ']' => cor = false,
-                ';' if !cor => {
+                '[' => in_brackets = true,
+                ']' => in_brackets = false,
+                ';' if !in_brackets => {
                     v.push(std::mem::take(&mut a));
                     continue;
                 }
@@ -323,18 +323,18 @@ fn partir(c: &str) -> Vec<String> {
     v
 }
 
-fn leer_seccion(s: &str) -> Seccion {
-    let mut x = Seccion { color: None, cond: None, piezas: vec![], pct: false, horas_sin_tope: false };
+fn parse_section(s: &str) -> Section {
+    let mut x = Section { color: None, cond: None, pieces: vec![], pct: false, elapsed_hours: false };
     let c: Vec<char> = s.chars().collect();
     let mut i = 0;
     let mut lit = String::new();
-    let fin_lit = |lit: &mut String, p: &mut Vec<Pieza>| {
+    let flush_literal = |lit: &mut String, p: &mut Vec<Piece>| {
         if !lit.is_empty() {
-            p.push(Pieza::Lit(std::mem::take(lit)));
+            p.push(Piece::Lit(std::mem::take(lit)));
         }
     };
     // To tell minutes from months.
-    let mut tras_hora = false;
+    let mut after_hour = false;
     while i < c.len() {
         let ch = c[i];
         match ch {
@@ -360,40 +360,40 @@ fn leer_seccion(s: &str) -> Seccion {
                 continue;
             }
             '*' => {
-                fin_lit(&mut lit, &mut x.piezas);
+                flush_literal(&mut lit, &mut x.pieces);
                 if let Some(n) = c.get(i + 1) {
-                    x.piezas.push(Pieza::Relleno(*n));
+                    x.pieces.push(Piece::Fill(*n));
                 }
                 i += 2;
                 continue;
             }
             '[' => {
                 let j = c[i..].iter().position(|&k| k == ']').map_or(c.len(), |p| i + p);
-                let dentro: String = c[i + 1..j.min(c.len())].iter().collect();
-                let l = dentro.to_ascii_lowercase();
-                if let Some(m) = dentro.strip_prefix('$') {
-                    let (sim, loc) = m.split_once('-').unwrap_or((m, ""));
+                let inside: String = c[i + 1..j.min(c.len())].iter().collect();
+                let l = inside.to_ascii_lowercase();
+                if let Some(m) = inside.strip_prefix('$') {
+                    let (symbol, loc) = m.split_once('-').unwrap_or((m, ""));
                     let lcid = u32::from_str_radix(loc.trim(), 16).ok().map(|v| v & 0xFFFF);
-                    if !sim.is_empty() {
-                        fin_lit(&mut lit, &mut x.piezas);
-                        x.piezas.push(Pieza::Moneda(sim.into(), lcid));
+                    if !symbol.is_empty() {
+                        flush_literal(&mut lit, &mut x.pieces);
+                        x.pieces.push(Piece::Currency(symbol.into(), lcid));
                     }
                 } else if matches!(l.as_str(), "h" | "hh" | "m" | "mm" | "s" | "ss") {
-                    fin_lit(&mut lit, &mut x.piezas);
-                    x.horas_sin_tope = true;
+                    flush_literal(&mut lit, &mut x.pieces);
+                    x.elapsed_hours = true;
                     let t = match &l[..1] {
                         "h" => ("hh", "h"),
                         "m" => ("mm", "m"),
                         _ => ("ss", "s"),
                     };
                     if t.0 == "ss" {
-                        x.piezas.push(Pieza::Segundos(0));
+                        x.pieces.push(Piece::Seconds(0));
                     } else {
-                        x.piezas.push(Pieza::Fecha(if l.len() > 1 { t.0 } else { t.1 }, true));
+                        x.pieces.push(Piece::Date(if l.len() > 1 { t.0 } else { t.1 }, true));
                     }
-                    tras_hora = true;
+                    after_hour = true;
                 } else if l.starts_with(['<', '>', '=']) {
-                    x.cond = Some(dentro.clone());
+                    x.cond = Some(inside.clone());
                 } else if let Some(k) = ["black", "white", "red", "green", "blue", "yellow", "magenta", "cyan"].iter().position(|k| *k == l) {
                     x.color = Some(["Black", "White", "Red", "Green", "Blue", "Yellow", "Magenta", "Cyan"][k]);
                 } else if let Some(n) = l.strip_prefix("color") {
@@ -408,8 +408,8 @@ fn leer_seccion(s: &str) -> Seccion {
                 continue;
             }
             '@' => {
-                fin_lit(&mut lit, &mut x.piezas);
-                x.piezas.push(Pieza::Arroba);
+                flush_literal(&mut lit, &mut x.pieces);
+                x.pieces.push(Piece::At);
             }
             '%' => {
                 x.pct = true;
@@ -417,7 +417,7 @@ fn leer_seccion(s: &str) -> Seccion {
             }
             '0' | '#' | '?' | '.' | ',' => {
                 // A block of digits: integer, decimals, exponent or fraction.
-                let ini = i;
+                let begin = i;
                 let mut j = i;
                 while j < c.len() && matches!(c[j], '0' | '#' | '?' | '.' | ',' | '/' | 'E' | 'e' | '+' | '-' | ' ' | '1'..='9') {
                     if matches!(c[j], 'E' | 'e') && !matches!(c.get(j + 1), Some('+' | '-')) {
@@ -431,14 +431,14 @@ fn leer_seccion(s: &str) -> Seccion {
                     }
                     j += 1;
                 }
-                if c[ini..j].iter().all(|k| matches!(k, '.' | ',')) {
-                    lit.extend(&c[ini..j]);
+                if c[begin..j].iter().all(|k| matches!(k, '.' | ',')) {
+                    lit.extend(&c[begin..j]);
                     i = j;
                     continue;
                 }
-                fin_lit(&mut lit, &mut x.piezas);
-                let b: String = c[ini..j].iter().collect();
-                x.piezas.push(bloque(&b));
+                flush_literal(&mut lit, &mut x.pieces);
+                let b: String = c[begin..j].iter().collect();
+                x.pieces.push(block(&b));
                 i = j;
                 continue;
             }
@@ -447,14 +447,14 @@ fn leer_seccion(s: &str) -> Seccion {
                 if matches!(l, 'y' | 'd' | 'h' | 's' | 'm' | 'e' | 'b' | 'g') || (l == 'a' && (c[i..].starts_with(&['A', 'M']) || c[i..].starts_with(&['a', 'm']) || c[i..].starts_with(&['A', '/']) || c[i..].starts_with(&['a', '/']))) {
                     let rep = c[i..].iter().take_while(|k| k.to_ascii_lowercase() == l).count();
                     if l == 'g' && c[i..].iter().collect::<String>().to_ascii_lowercase().starts_with("general") {
-                        fin_lit(&mut lit, &mut x.piezas);
-                        x.piezas.push(Pieza::Cifras { ent: 1, grupos: false, dec: 0, min_dec: 0, factor: 0 });
+                        flush_literal(&mut lit, &mut x.pieces);
+                        x.pieces.push(Piece::Digits { int_part: 1, groups: false, dec: 0, min_dec: 0, factor: 0 });
                         i += 7;
                         continue;
                     }
                     if l == 'a' {
-                        fin_lit(&mut lit, &mut x.piezas);
-                        x.piezas.push(Pieza::AmPm);
+                        flush_literal(&mut lit, &mut x.pieces);
+                        x.pieces.push(Piece::AmPm);
                         let s: String = c[i..].iter().take(5).collect();
                         i += if s.to_ascii_uppercase() == "AM/PM" { 5 } else { 3 };
                         continue;
@@ -464,13 +464,13 @@ fn leer_seccion(s: &str) -> Seccion {
                         i += 1;
                         continue;
                     }
-                    fin_lit(&mut lit, &mut x.piezas);
+                    flush_literal(&mut lit, &mut x.pieces);
                     let p = match l {
-                        'y' | 'e' => Pieza::Fecha(if rep > 2 { "yyyy" } else { "yy" }, false),
-                        'd' => Pieza::Fecha(["d", "dd", "ddd", "dddd"][rep.clamp(1, 4) - 1], false),
+                        'y' | 'e' => Piece::Date(if rep > 2 { "yyyy" } else { "yy" }, false),
+                        'd' => Piece::Date(["d", "dd", "ddd", "dddd"][rep.clamp(1, 4) - 1], false),
                         'h' => {
-                            tras_hora = true;
-                            Pieza::Fecha(if rep > 1 { "hh" } else { "h" }, false)
+                            after_hour = true;
+                            Piece::Date(if rep > 1 { "hh" } else { "h" }, false)
                         }
                         's' => {
                             // Tenths: `ss.00`.
@@ -478,22 +478,22 @@ fn leer_seccion(s: &str) -> Seccion {
                             if c.get(i + rep) == Some(&'.') {
                                 d = c[i + rep + 1..].iter().take_while(|k| **k == '0').count();
                             }
-                            x.piezas.push(Pieza::Segundos(d));
+                            x.pieces.push(Piece::Seconds(d));
                             i += rep + if d > 0 { d + 1 } else { 0 };
                             continue;
                         }
                         _ => {
-                            if tras_hora || c[i + rep..].iter().find(|k| k.is_ascii_alphabetic()).is_some_and(|k| k.eq_ignore_ascii_case(&'s')) {
-                                Pieza::Fecha(if rep > 1 { "min2" } else { "min1" }, false)
+                            if after_hour || c[i + rep..].iter().find(|k| k.is_ascii_alphabetic()).is_some_and(|k| k.eq_ignore_ascii_case(&'s')) {
+                                Piece::Date(if rep > 1 { "min2" } else { "min1" }, false)
                             } else {
-                                Pieza::Fecha(["m", "mm", "mmm", "mmmm", "mmmmm"][rep.clamp(1, 5) - 1], false)
+                                Piece::Date(["m", "mm", "mmm", "mmmm", "mmmmm"][rep.clamp(1, 5) - 1], false)
                             }
                         }
                     };
                     if !matches!(l, 'h' | 'm') {
-                        tras_hora = false;
+                        after_hour = false;
                     }
-                    x.piezas.push(p);
+                    x.pieces.push(p);
                     i += rep;
                     continue;
                 }
@@ -502,97 +502,97 @@ fn leer_seccion(s: &str) -> Seccion {
         }
         i += 1;
     }
-    fin_lit(&mut lit, &mut x.piezas);
+    flush_literal(&mut lit, &mut x.pieces);
     x
 }
 
-fn bloque(b: &str) -> Pieza {
-    let cuenta = |s: &str| s.chars().filter(|k| matches!(k, '0' | '#' | '?')).count();
-    let ceros = |s: &str| s.chars().filter(|k| *k == '0').count();
+fn block(b: &str) -> Piece {
+    let count = |s: &str| s.chars().filter(|k| matches!(k, '0' | '#' | '?')).count();
+    let zeros = |s: &str| s.chars().filter(|k| *k == '0').count();
     if let Some(p) = b.find(['E', 'e']) {
         let (m, e) = (&b[..p], &b[p + 2..]);
-        let (ent, dec) = m.split_once('.').unwrap_or((m, ""));
-        return Pieza::Cientifico { ent: ceros(ent).max(1), dec: cuenta(dec), exp: cuenta(e).max(1) };
+        let (int_part, dec) = m.split_once('.').unwrap_or((m, ""));
+        return Piece::Scientific { int_part: zeros(int_part).max(1), dec: count(dec), exp: count(e).max(1) };
     }
-    if let Some((izq, den)) = b.split_once('/') {
-        let (ent, num) = match izq.trim().rsplit_once(' ') {
-            Some((e, n)) => (Some(ceros(e)), n),
-            None => (None, izq.trim()),
+    if let Some((left, den)) = b.split_once('/') {
+        let (int_part, num) = match left.trim().rsplit_once(' ') {
+            Some((e, n)) => (Some(zeros(e)), n),
+            None => (None, left.trim()),
         };
         let den = den.trim();
         let den = match den.parse::<u32>() {
             Ok(v) if v > 0 => Ok(v),
-            _ => Err(cuenta(den).max(1)),
+            _ => Err(count(den).max(1)),
         };
-        return Pieza::Fraccion { ent, num: cuenta(num).max(1), den };
+        return Piece::Fraction { int_part, num: count(num).max(1), den };
     }
     let factor = b.len() - b.trim_end_matches(',').len();
     let b = b.trim_end_matches(',');
-    let (ent, dec) = b.split_once('.').unwrap_or((b, ""));
-    Pieza::Cifras { ent: ceros(ent), grupos: ent.contains(','), dec: cuenta(dec), min_dec: ceros(dec), factor: factor as u32 }
+    let (int_part, dec) = b.split_once('.').unwrap_or((b, ""));
+    Piece::Digits { int_part: zeros(int_part), groups: int_part.contains(','), dec: count(dec), min_dec: zeros(dec), factor: factor as u32 }
 }
 
-impl Seccion {
-    fn clase(&self) -> Clase {
-        let mut fecha = false;
-        let mut hora = false;
-        for p in &self.piezas {
+impl Section {
+    fn class(&self) -> Class {
+        let mut date = false;
+        let mut time = false;
+        for p in &self.pieces {
             match p {
-                Pieza::Fecha(t, _) => {
+                Piece::Date(t, _) => {
                     if t.starts_with('h') || t.starts_with("min") {
-                        hora = true;
+                        time = true;
                     } else {
-                        fecha = true;
+                        date = true;
                     }
                 }
-                Pieza::Segundos(_) | Pieza::AmPm => hora = true,
-                Pieza::Arroba => return Clase::Texto,
-                Pieza::Moneda(..) => return Clase::Moneda,
+                Piece::Seconds(_) | Piece::AmPm => time = true,
+                Piece::At => return Class::Text,
+                Piece::Currency(..) => return Class::Currency,
                 _ => {}
             }
         }
-        if fecha {
-            Clase::Fecha
-        } else if hora {
-            Clase::Hora
+        if date {
+            Class::Date
+        } else if time {
+            Class::Hour
         } else if self.pct {
-            Clase::Porcentaje
-        } else if self.piezas.iter().any(|p| matches!(p, Pieza::Lit(l) if l.contains(['€', '$', '£', '¥']))) {
-            Clase::Moneda
+            Class::Percent
+        } else if self.pieces.iter().any(|p| matches!(p, Piece::Lit(l) if l.contains(['€', '$', '£', '¥']))) {
+            Class::Currency
         } else {
-            Clase::Numero
+            Class::Number
         }
     }
 }
 
 /// Value kind of an Excel code (to choose the `office:value-type`).
-pub fn clase(codigo: &str) -> Clase {
-    let s = partir(codigo);
-    leer_seccion(s.first().map_or("", |s| s.as_str())).clase()
+pub fn class(code: &str) -> Class {
+    let s = split(code);
+    parse_section(s.first().map_or("", |s| s.as_str())).class()
 }
 
 /// ODF data style for an Excel code: the XML of one or more elements, the main one
-/// named `nombre`. `None` if it is the general one.
-pub fn a_odf(nombre: &str, codigo: &str) -> Option<String> {
-    let codigo = codigo.trim();
-    if codigo.is_empty() || codigo.eq_ignore_ascii_case("general") {
+/// named `name`. `None` if it is the general one.
+pub fn to_odf(name: &str, code: &str) -> Option<String> {
+    let code = code.trim();
+    if code.is_empty() || code.eq_ignore_ascii_case("general") {
         return None;
     }
-    let mut secs: Vec<Seccion> = partir(codigo).iter().map(|s| leer_seccion(s)).collect();
+    let mut secs: Vec<Section> = split(code).iter().map(|s| parse_section(s)).collect();
     // The fourth section is for text: ODF does not have it.
     secs.truncate(3);
-    let explicitas = secs.iter().any(|s| s.cond.is_some());
+    let explicit = secs.iter().any(|s| s.cond.is_some());
     let mut o = String::new();
     let n = secs.len();
     if n == 1 {
-        escribir_estilo(&mut o, nombre, &secs[0], &[]);
+        write_style(&mut o, name, &secs[0], &[]);
         return Some(o);
     }
     // The first sections go separately, and the last one is the main one and links them.
-    let mut mapas = vec![];
+    let mut maps = vec![];
     for (k, s) in secs[..n - 1].iter().enumerate() {
-        let sub = format!("{nombre}P{k}");
-        let cond = match (&s.cond, k, n, explicitas) {
+        let sub = format!("{name}P{k}");
+        let cond = match (&s.cond, k, n, explicit) {
             (Some(c), ..) => format!("value(){c}"),
             (None, 0, 2, _) => "value()>=0".into(),
             (None, 0, _, _) => "value()>0".into(),
@@ -600,30 +600,30 @@ pub fn a_odf(nombre: &str, codigo: &str) -> Option<String> {
             _ => continue,
         };
         // Excel shows the absolute value in the negative section.
-        escribir_estilo(&mut o, &sub, s, &[]);
-        mapas.push((cond, sub));
+        write_style(&mut o, &sub, s, &[]);
+        maps.push((cond, sub));
     }
-    let ultimo = &secs[n - 1];
-    escribir_estilo(&mut o, nombre, ultimo, &mapas);
+    let last = &secs[n - 1];
+    write_style(&mut o, name, last, &maps);
     Some(o)
 }
 
-fn idioma(lcid: u32) -> Option<(&'static str, &'static str)> {
+fn lang(lcid: u32) -> Option<(&'static str, &'static str)> {
     LOCALES.iter().find(|l| l.2 == lcid).map(|l| (l.0, l.1))
 }
 
-fn escribir_estilo(o: &mut String, nombre: &str, s: &Seccion, mapas: &[(String, String)]) {
-    let clase = s.clase();
-    let tag = match clase {
-        Clase::Fecha => "date-style",
-        Clase::Hora => "time-style",
-        Clase::Porcentaje => "percentage-style",
-        Clase::Moneda => "currency-style",
-        Clase::Texto => "text-style",
-        Clase::Numero => "number-style",
+fn write_style(o: &mut String, name: &str, s: &Section, maps: &[(String, String)]) {
+    let class = s.class();
+    let tag = match class {
+        Class::Date => "date-style",
+        Class::Hour => "time-style",
+        Class::Percent => "percentage-style",
+        Class::Currency => "currency-style",
+        Class::Text => "text-style",
+        Class::Number => "number-style",
     };
-    o.push_str(&format!("<number:{tag} style:name=\"{}\"", escapar(nombre)));
-    if s.horas_sin_tope {
+    o.push_str(&format!("<number:{tag} style:name=\"{}\"", escape(name)));
+    if s.elapsed_hours {
         o.push_str(" number:truncate-on-overflow=\"false\"");
     }
     o.push('>');
@@ -640,42 +640,42 @@ fn escribir_estilo(o: &mut String, nombre: &str, s: &Seccion, mapas: &[(String, 
         };
         o.push_str(&format!("<style:text-properties fo:color=\"{hex}\"/>"));
     }
-    let mut texto = String::new();
-    let cerrar = |o: &mut String, t: &mut String| {
+    let mut text = String::new();
+    let close = |o: &mut String, t: &mut String| {
         if !t.is_empty() {
-            o.push_str(&format!("<number:text>{}</number:text>", escapar(t)));
+            o.push_str(&format!("<number:text>{}</number:text>", escape(t)));
             t.clear();
         }
     };
-    let mut ya_numero = false;
-    for p in &s.piezas {
+    let mut number_done = false;
+    for p in &s.pieces {
         match p {
-            Pieza::Lit(l) => texto.push_str(l),
-            Pieza::Relleno(c) => {
-                cerrar(o, &mut texto);
-                o.push_str(&format!("<number:fill-character>{}</number:fill-character>", escapar(&c.to_string())));
+            Piece::Lit(l) => text.push_str(l),
+            Piece::Fill(c) => {
+                close(o, &mut text);
+                o.push_str(&format!("<number:fill-character>{}</number:fill-character>", escape(&c.to_string())));
             }
-            Pieza::Cifras { ent, grupos, dec, min_dec, factor } if !ya_numero && !matches!(clase, Clase::Fecha | Clase::Hora | Clase::Texto) => {
-                cerrar(o, &mut texto);
-                o.push_str(&format!("<number:number number:decimal-places=\"{dec}\" number:min-decimal-places=\"{min_dec}\" number:min-integer-digits=\"{ent}\""));
-                if *grupos {
+            Piece::Digits { int_part, groups, dec, min_dec, factor } if !number_done && !matches!(class, Class::Date | Class::Hour | Class::Text) => {
+                close(o, &mut text);
+                o.push_str(&format!("<number:number number:decimal-places=\"{dec}\" number:min-decimal-places=\"{min_dec}\" number:min-integer-digits=\"{int_part}\""));
+                if *groups {
                     o.push_str(" number:grouping=\"true\"");
                 }
                 if *factor > 0 {
                     o.push_str(&format!(" number:display-factor=\"{}\"", 1000u64.pow((*factor).min(3))));
                 }
                 o.push_str("/>");
-                ya_numero = true;
+                number_done = true;
             }
-            Pieza::Cientifico { ent, dec, exp } if !ya_numero => {
-                cerrar(o, &mut texto);
-                o.push_str(&format!("<number:scientific-number number:decimal-places=\"{dec}\" number:min-integer-digits=\"{ent}\" number:min-exponent-digits=\"{exp}\"/>"));
-                ya_numero = true;
+            Piece::Scientific { int_part, dec, exp } if !number_done => {
+                close(o, &mut text);
+                o.push_str(&format!("<number:scientific-number number:decimal-places=\"{dec}\" number:min-integer-digits=\"{int_part}\" number:min-exponent-digits=\"{exp}\"/>"));
+                number_done = true;
             }
-            Pieza::Fraccion { ent, num, den } if !ya_numero => {
-                cerrar(o, &mut texto);
+            Piece::Fraction { int_part, num, den } if !number_done => {
+                close(o, &mut text);
                 o.push_str("<number:fraction");
-                if let Some(e) = ent {
+                if let Some(e) = int_part {
                     o.push_str(&format!(" number:min-integer-digits=\"{e}\""));
                 }
                 o.push_str(&format!(" number:min-numerator-digits=\"{num}\""));
@@ -684,72 +684,72 @@ fn escribir_estilo(o: &mut String, nombre: &str, s: &Seccion, mapas: &[(String, 
                     Err(d) => o.push_str(&format!(" number:min-denominator-digits=\"{d}\"")),
                 }
                 o.push_str("/>");
-                ya_numero = true;
+                number_done = true;
             }
-            Pieza::Moneda(sim, lcid) => {
-                cerrar(o, &mut texto);
+            Piece::Currency(symbol, lcid) => {
+                close(o, &mut text);
                 o.push_str("<number:currency-symbol");
-                if let Some((l, p)) = lcid.and_then(idioma) {
+                if let Some((l, p)) = lcid.and_then(lang) {
                     o.push_str(&format!(" number:language=\"{l}\" number:country=\"{p}\""));
                 }
-                o.push_str(&format!(">{}</number:currency-symbol>", escapar(sim)));
+                o.push_str(&format!(">{}</number:currency-symbol>", escape(symbol)));
             }
-            Pieza::Arroba => {
-                cerrar(o, &mut texto);
+            Piece::At => {
+                close(o, &mut text);
                 o.push_str("<number:text-content/>");
             }
-            Pieza::Fecha(t, _) => {
-                cerrar(o, &mut texto);
-                let largo = |b: bool| if b { " number:style=\"long\"" } else { "" };
+            Piece::Date(t, _) => {
+                close(o, &mut text);
+                let len = |b: bool| if b { " number:style=\"long\"" } else { "" };
                 let e = match *t {
-                    "d" | "dd" => format!("<number:day{}/>", largo(*t == "dd")),
-                    "ddd" | "dddd" => format!("<number:day-of-week{}/>", largo(*t == "dddd")),
-                    "m" | "mm" => format!("<number:month{}/>", largo(*t == "mm")),
-                    "mmm" | "mmmm" | "mmmmm" => format!("<number:month number:textual=\"true\"{}/>", largo(*t != "mmm")),
-                    "yy" | "yyyy" => format!("<number:year{}/>", largo(*t == "yyyy")),
-                    "h" | "hh" => format!("<number:hours{}/>", largo(*t == "hh")),
-                    "min1" | "min2" => format!("<number:minutes{}/>", largo(*t != "min1")),
+                    "d" | "dd" => format!("<number:day{}/>", len(*t == "dd")),
+                    "ddd" | "dddd" => format!("<number:day-of-week{}/>", len(*t == "dddd")),
+                    "m" | "mm" => format!("<number:month{}/>", len(*t == "mm")),
+                    "mmm" | "mmmm" | "mmmmm" => format!("<number:month number:textual=\"true\"{}/>", len(*t != "mmm")),
+                    "yy" | "yyyy" => format!("<number:year{}/>", len(*t == "yyyy")),
+                    "h" | "hh" => format!("<number:hours{}/>", len(*t == "hh")),
+                    "min1" | "min2" => format!("<number:minutes{}/>", len(*t != "min1")),
                     _ => String::new(),
                 };
                 // Within a time, `mm` means minutes.
-                let e = if clase == Clase::Hora && e.starts_with("<number:month") && !e.contains("textual") {
+                let e = if class == Class::Hour && e.starts_with("<number:month") && !e.contains("textual") {
                     e.replace("number:month", "number:minutes")
                 } else {
                     e
                 };
                 o.push_str(&e);
             }
-            Pieza::Segundos(d) => {
-                cerrar(o, &mut texto);
+            Piece::Seconds(d) => {
+                close(o, &mut text);
                 o.push_str(&format!("<number:seconds number:style=\"long\" number:decimal-places=\"{d}\"/>"));
             }
-            Pieza::AmPm => {
-                cerrar(o, &mut texto);
+            Piece::AmPm => {
+                close(o, &mut text);
                 o.push_str("<number:am-pm/>");
             }
             _ => {}
         }
     }
-    cerrar(o, &mut texto);
-    for (c, a) in mapas {
-        o.push_str(&format!("<style:map style:condition=\"{}\" style:apply-style-name=\"{}\"/>", escapar(c), escapar(a)));
+    close(o, &mut text);
+    for (c, a) in maps {
+        o.push_str(&format!("<style:map style:condition=\"{}\" style:apply-style-name=\"{}\"/>", escape(c), escape(a)));
     }
     o.push_str(&format!("</number:{tag}>"));
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    fn estilos(xml: &str) -> HashMap<String, Nodo> {
-        let n = Nodo::leer(format!("<r>{xml}</r>").as_bytes()).unwrap();
-        n.hijos.into_iter().map(|h| (h.atr("name").unwrap().to_string(), h)).collect()
+    fn styles(xml: &str) -> HashMap<String, Node> {
+        let n = Node::read(format!("<r>{xml}</r>").as_bytes()).unwrap();
+        n.children.into_iter().map(|h| (h.attr("name").unwrap().to_string(), h)).collect()
     }
     fn ida(xml: &str) -> String {
-        let e = estilos(xml);
-        a_excel("N", &e).unwrap_or_default()
+        let e = styles(xml);
+        to_excel("N", &e).unwrap_or_default()
     }
     #[test]
-    fn de_odf_a_excel() {
+    fn odf_to_excel() {
         assert_eq!(ida("<number:number-style style:name='N'><number:number number:decimal-places='2' number:min-decimal-places='2' number:min-integer-digits='1' number:grouping='true'/></number:number-style>"), "#,##0.00");
         assert_eq!(ida("<number:percentage-style style:name='N'><number:number number:decimal-places='1' number:min-integer-digits='1'/><number:text>%</number:text></number:percentage-style>"), "0.0%");
         assert_eq!(ida("<number:date-style style:name='N'><number:day number:style='long'/><number:text>/</number:text><number:month number:style='long'/><number:text>/</number:text><number:year number:style='long'/></number:date-style>"), "dd/mm/yyyy");
@@ -762,20 +762,20 @@ mod pruebas {
         assert_eq!(ida(m), "#,##0.00 [$€-C0A];[Red]-#,##0.00 [$€-C0A]");
     }
     #[test]
-    fn de_excel_a_odf_y_vuelta() {
+    fn excel_to_odf_and_back() {
         for c in ["0.00", "#,##0", "0%", "0.00E+00", "# ?/?", "@", "#,##0.00 [$€-C0A];[Red]-#,##0.00 [$€-C0A]", "[h]:mm:ss", "yyyy-mm-dd hh:mm", "dddd, d mmmm yyyy", "0.0,", "[>=100]0;[<0]-0.0;0.00"] {
-            let x = a_odf("N", c).unwrap();
-            let n = Nodo::leer(format!("<r>{x}</r>").as_bytes()).unwrap_or_else(|e| panic!("{c}: {e} {x}"));
-            let e: HashMap<String, Nodo> = n.hijos.into_iter().map(|h| (h.atr("name").unwrap().to_string(), h)).collect();
-            let v = a_excel("N", &e).unwrap();
+            let x = to_odf("N", c).unwrap();
+            let n = Node::read(format!("<r>{x}</r>").as_bytes()).unwrap_or_else(|e| panic!("{c}: {e} {x}"));
+            let e: HashMap<String, Node> = n.children.into_iter().map(|h| (h.attr("name").unwrap().to_string(), h)).collect();
+            let v = to_excel("N", &e).unwrap();
             // Literals come out in quotes: they are compared without them.
             assert_eq!(v.replace('"', ""), c, "{x}");
         }
-        assert_eq!(clase("dd/mm/yyyy"), Clase::Fecha);
-        assert_eq!(clase("h:mm"), Clase::Hora);
-        assert_eq!(clase("0.00%"), Clase::Porcentaje);
-        assert_eq!(clase("#,##0 \"€\""), Clase::Moneda);
-        assert_eq!(clase("#,##0.00"), Clase::Numero);
-        assert!(a_odf("N", "General").is_none());
+        assert_eq!(class("dd/mm/yyyy"), Class::Date);
+        assert_eq!(class("h:mm"), Class::Hour);
+        assert_eq!(class("0.00%"), Class::Percent);
+        assert_eq!(class("#,##0 \"€\""), Class::Currency);
+        assert_eq!(class("#,##0.00"), Class::Number);
+        assert!(to_odf("N", "General").is_none());
     }
 }

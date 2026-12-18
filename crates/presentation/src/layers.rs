@@ -1,14 +1,14 @@
 //! Drawing layers on the page: shapes of hidden layers are not drawn, and those of locked layers
 //! are drawn but not offered for editing. The layer of a shape is in its ODF extension
-//! (`urn:rustyoffice:odf`, see `odf::laminas::extras`); without one it is on the default layer.
-use ooxml::xml::Nodo;
+//! (`urn:rustyoffice:odf`, see `odf::slides::extras`); without one it is on the default layer.
+use ooxml::xml::Node;
 
 /// The `ro:odf` element a shape carries in `p:nvPr`, if any.
-pub(crate) fn odf_ext(shape: &Nodo) -> Option<&Nodo> {
-    shape.hijos.first()?.hijo("nvPr")?.hijo("extLst")?.todos("ext").find(|e| e.atr("uri") == Some("urn:rustyoffice:odf"))?.hijo("odf")
+pub(crate) fn odf_ext(shape: &Node) -> Option<&Node> {
+    shape.children.first()?.child("nvPr")?.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")
 }
-pub(crate) fn layer_of(shape: &Nodo) -> Option<&str> {
-    odf_ext(shape)?.atr("layer")
+pub(crate) fn layer_of(shape: &Node) -> Option<&str> {
+    odf_ext(shape)?.attr("layer")
 }
 
 /// Layers that change how shapes are shown.
@@ -19,7 +19,7 @@ pub struct LayerState {
 }
 impl LayerState {
     /// Whether the shape is drawn, and whether it can be edited.
-    pub(crate) fn of(&self, shape: &Nodo) -> (bool, bool) {
+    pub(crate) fn of(&self, shape: &Node) -> (bool, bool) {
         if self.hidden.is_empty() && self.locked.is_empty() {
             return (true, true);
         }
@@ -31,15 +31,15 @@ impl LayerState {
 }
 impl LayerState {
     /// From the layer set `p:presentation` carries.
-    pub(crate) fn of_presentation(pres: &Nodo) -> LayerState {
+    pub(crate) fn of_presentation(pres: &Node) -> LayerState {
         let mut s = LayerState::default();
-        let Some(l) = pres.hijo("extLst").and_then(|l| l.todos("ext").find(|e| e.atr("uri") == Some("urn:rustyoffice:odf"))).and_then(|e| e.hijo("layers")) else { return s };
-        for c in l.todos("layer").take(256) {
-            let Some(n) = c.atr("name").filter(|n| !n.is_empty()) else { continue };
-            if c.atr("visible") == Some("0") {
+        let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))).and_then(|e| e.child("layers")) else { return s };
+        for c in l.all_items("layer").take(256) {
+            let Some(n) = c.attr("name").filter(|n| !n.is_empty()) else { continue };
+            if c.attr("visible") == Some("0") {
                 s.hidden.push(n.to_string());
             }
-            if c.atr("locked") == Some("1") {
+            if c.attr("locked") == Some("1") {
                 s.locked.push(n.to_string());
             }
         }

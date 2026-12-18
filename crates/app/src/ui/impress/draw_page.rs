@@ -1,8 +1,8 @@
 //! RustyDraw: fill styles of the chosen shapes, and the page dialog (name, size and orientation).
-use super::super::dialogo::{Act, Contenido, Control, Dialogo};
+use super::super::dialog::{Act, Content, Control, Dialog};
 use super::draw_cmds::DrawCmd;
 use super::*;
-use presentacion::edicion::{FillStyle, HATCHES};
+use presentation::edit::{FillStyle, HATCHES};
 
 /// Entries of the fill menu, in order; `None` is a separator.
 const FILLS: [Option<(&str, FillStyle)>; 16] = [
@@ -28,35 +28,35 @@ const FILLS: [Option<(&str, FillStyle)>; 16] = [
 pub(super) const SIZES: [(&str, f32, f32); 6] = [("A3", 297., 420.), ("A4", 210., 297.), ("A5", 148., 210.), ("Carta", 215.9, 279.4), ("Legal", 215.9, 355.6), ("Pantalla 16:9", 190.5, 338.67)];
 const PT_MM: f32 = 72. / 25.4;
 
-fn cmd(c: DrawCmd) -> Accion {
-    Accion::Proyector(Op::Dibujo(OpD::Tool(c)))
+fn cmd(c: DrawCmd) -> Action {
+    Action::Impress(Op::Drawing(OpD::Tool(c)))
 }
 
 impl App {
     pub(super) fn fill_menu(&mut self) {
-        let v = FILLS.iter().enumerate().map(|(k, e)| e.map_or_else(raya, |(n, _)| op(n, "", cmd(DrawCmd::Fill(k as u8))))).collect();
-        self.menu_op(Op::Dibujo(OpD::Tool(DrawCmd::FillMenu)), v);
+        let v = FILLS.iter().enumerate().map(|(k, e)| e.map_or_else(rule, |(n, _)| op(n, "", cmd(DrawCmd::Fill(k as u8))))).collect();
+        self.menu_op(Op::Drawing(OpD::Tool(DrawCmd::FillMenu)), v);
     }
     pub(super) fn set_fill(&mut self, k: u8, ids: Vec<u32>) {
         let Some(Some((_, s))) = FILLS.get(k as usize) else { return };
         let s = *s;
-        self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_estilo_relleno(v.actual, &ids, s));
+        self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_estilo_relleno(v.current, &ids, s));
     }
     pub(super) fn open_page_dialog(&mut self) {
-        if let Err(e) = self.preparar_laminas() {
-            self.anotar(e);
+        if let Err(e) = self.prepare_slides() {
+            self.notify(e);
             return;
         }
-        let Some(v) = self.laminas() else { return };
-        let i = v.actual;
-        let (w, h) = v.medidas();
+        let Some(v) = self.slides() else { return };
+        let i = v.current;
+        let (w, h) = v.sizes();
         let Some(e) = v.editor.as_mut() else { return };
         let name = e.nombre_pagina(i).unwrap_or_default();
         let (a, b) = (w.min(h) / PT_MM, w.max(h) / PT_MM);
         let size = SIZES.iter().position(|s| (s.1 - a).abs() < 1. && (s.2 - b).abs() < 1.).unwrap_or(SIZES.len());
         let d = PageDialog { size, landscape: w > h };
         let cm = |x: f32| format!("{:.2}", x / PT_MM / 10.).replace('.', ",");
-        self.abrir_dialogo(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h))], NAME);
+        self.open_dialog(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h))], NAME);
     }
 }
 
@@ -74,11 +74,11 @@ struct PageDialog {
 
 impl PageDialog {
     /// Size in points of the choice.
-    fn size(&self, d: &Dialogo) -> Result<(f32, f32), String> {
+    fn size(&self, d: &Dialog) -> Result<(f32, f32), String> {
         let (w, h) = match SIZES.get(self.size) {
             Some(s) => (s.1 * PT_MM, s.2 * PT_MM),
             None => {
-                let n = |id| super::super::dialogo::numero(d.texto(id)).map(|x| x as f32 * 10. * PT_MM).ok_or_else(|| "el ancho y el alto van en centímetros".to_string());
+                let n = |id| super::super::dialog::number(d.text(id)).map(|x| x as f32 * 10. * PT_MM).ok_or_else(|| "el ancho y el alto van en centímetros".to_string());
                 return Ok((n(WIDTH)?, n(HEIGHT)?));
             }
         };
@@ -86,52 +86,52 @@ impl PageDialog {
     }
 }
 
-impl Contenido for PageDialog {
-    fn titulo(&self) -> String {
+impl Content for PageDialog {
+    fn title(&self) -> String {
         "Página".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         440.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut sizes: Vec<String> = SIZES.iter().map(|s| s.0.to_string()).collect();
         sizes.push("Personalizado".into());
         let mut v = vec![
-            vec![Control::Rotulo("Nombre".into()), Control::Campo { id: NAME, ancho: 280. }],
-            vec![Control::Rotulo("Tamaño".into()), Control::Desplegable { id: SIZE, ancho: 180., opciones: sizes, elegida: self.size }],
+            vec![Control::Label("Nombre".into()), Control::TextField { id: NAME, width: 280. }],
+            vec![Control::Label("Tamaño".into()), Control::Dropdown { id: SIZE, width: 180., options: sizes, selected: self.size }],
         ];
         if self.size < SIZES.len() {
-            v.push(vec![Control::Rotulo("Orientación".into()), Control::Desplegable { id: ORIENTATION, ancho: 180., opciones: vec!["Vertical".into(), "Horizontal".into()], elegida: self.landscape as usize }]);
+            v.push(vec![Control::Label("Orientación".into()), Control::Dropdown { id: ORIENTATION, width: 180., options: vec!["Vertical".into(), "Horizontal".into()], selected: self.landscape as usize }]);
         } else {
-            v.push(vec![Control::Rotulo("Ancho (cm)".into()), Control::Campo { id: WIDTH, ancho: 80. }, Control::Rotulo("Alto (cm)".into()), Control::Campo { id: HEIGHT, ancho: 80. }]);
+            v.push(vec![Control::Label("Ancho (cm)".into()), Control::TextField { id: WIDTH, width: 80. }, Control::Label("Alto (cm)".into()), Control::TextField { id: HEIGHT, width: 80. }]);
         }
-        v.push(vec![Control::Tenue("Las formas se quedan donde están".into())]);
+        v.push(vec![Control::Muted("Las formas se quedan donde están".into())]);
         v
     }
-    fn tocar(&mut self, _app: &mut App, _d: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _app: &mut App, _d: &mut Dialog, a: Act) {
         match a {
-            Act::Elegir(SIZE, k) => self.size = (k as usize).min(SIZES.len()),
-            Act::Elegir(ORIENTATION, k) => self.landscape = k == 1,
+            Act::Choose(SIZE, k) => self.size = (k as usize).min(SIZES.len()),
+            Act::Choose(ORIENTATION, k) => self.landscape = k == 1,
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let (w, h) = self.size(d)?;
-        let name = d.texto(NAME).to_string();
-        app.en_laminas(|v, _| {
-            let i = v.actual;
+        let name = d.text(NAME).to_string();
+        app.with_slides(|v, _| {
+            let i = v.current;
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            let before = e.medidas();
+            let before = e.sizes();
             // One undo step, all or nothing.
-            let r = e.agrupar(|e| {
+            let r = e.group(|e| {
                 e.poner_tamano(w, h)?;
                 e.poner_nombre_pagina(i, &name)
             });
-            if r.is_err() && e.medidas() != before {
-                e.deshacer(false);
+            if r.is_err() && e.sizes() != before {
+                e.undo(false);
             }
             r
         })
-        .ok_or_else(|| app.pestanas.get(app.actual).and_then(|p| p.nota.clone()).unwrap_or_default())
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
     }
 }

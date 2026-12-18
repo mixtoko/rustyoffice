@@ -1,53 +1,53 @@
-//! RustyDraw tools added in `proyector/draw_*.rs`, from the user's side.
-use super::trazo::{extremos, DrawCmd};
+//! RustyDraw tools added in `impress/draw_*.rs`, from the user's side.
+use super::stroke::{ends, DrawCmd};
 use super::*;
-use crate::interfaz::pruebas::Banco;
+use crate::ui::tests::Bench;
 
-fn drawing() -> Banco {
-    let mut b = Banco::nuevo();
-    b.app.nuevo_dibujo();
-    b.pintar();
+fn drawing() -> Bench {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    b.paint();
     b
 }
-fn vd(b: &mut Banco) -> &mut VistaLaminas {
-    b.app.laminas().expect("not a drawing")
+fn vd(b: &mut Bench) -> &mut SlidesView {
+    b.app.slides().expect("not a drawing")
 }
-fn screen(b: &mut Banco, p: (f32, f32)) -> (f32, f32) {
-    let s = vd(b).sitio;
+fn screen(b: &mut Bench, p: (f32, f32)) -> (f32, f32) {
+    let s = vd(b).position;
     (s.ox + p.0 * s.k, s.oy + p.1 * s.k)
 }
-fn drag(b: &mut Banco, a: (f32, f32), z: (f32, f32)) {
+fn drag(b: &mut Bench, a: (f32, f32), z: (f32, f32)) {
     let (a, z) = (screen(b, a), screen(b, z));
-    b.app.mover(a.0, a.1);
-    b.app.pulsar(a.0, a.1, Mods::default(), 1);
+    b.app.move_to(a.0, a.1);
+    b.app.press(a.0, a.1, Mods::default(), 1);
     for k in 1..=5 {
         let t = k as f32 / 5.;
-        b.app.mover(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
-        b.pintar();
+        b.app.move_to(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
+        b.paint();
     }
-    b.app.soltar(z.0, z.1);
-    b.pintar();
+    b.app.release(z.0, z.1);
+    b.paint();
 }
-fn tool(b: &mut Banco, k: u8) {
-    b.app.hacer(Accion::Proyector(Op::Dibujo(OpD::Herr(k))));
+fn tool(b: &mut Bench, k: u8) {
+    b.app.make(Action::Impress(Op::Drawing(OpD::Herr(k))));
 }
-fn cmd(c: DrawCmd) -> Accion {
-    Accion::Proyector(Op::Dibujo(OpD::Tool(c)))
+fn cmd(c: DrawCmd) -> Action {
+    Action::Impress(Op::Drawing(OpD::Tool(c)))
 }
-fn slide(b: &mut Banco) -> String {
-    let bytes = b.app.pestanas[b.app.actual].bytes().unwrap();
-    let mut q = ooxml::Paquete::de_bytes(bytes).unwrap();
-    let i = vd(b).actual + 1;
-    String::from_utf8(q.parte(&format!("ppt/slides/slide{i}.xml")).unwrap()).unwrap()
+fn slide(b: &mut Bench) -> String {
+    let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+    let mut q = ooxml::Package::from_bytes(bytes).unwrap();
+    let i = vd(b).current + 1;
+    String::from_utf8(q.part(&format!("ppt/slides/slide{i}.xml")).unwrap()).unwrap()
 }
-fn menu_texts(b: &Banco) -> Vec<String> {
+fn menu_texts(b: &Bench) -> Vec<String> {
     match &b.app.menu {
-        Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) => v.iter().map(|o| o.texto.clone()).collect(),
+        Some(bar::Menu { what: bar::List::Options(v), .. }) => v.iter().map(|o| o.text.clone()).collect(),
         _ => vec![],
     }
 }
 /// Two rectangles side by side; returns their ids.
-fn two_boxes(b: &mut Banco) -> (u32, u32) {
+fn two_boxes(b: &mut Bench) -> (u32, u32) {
     tool(b, 5);
     drag(b, (100., 100.), (250., 200.));
     let r1 = vd(b).sel[0];
@@ -66,67 +66,67 @@ fn connector_kinds_from_the_toolbar_and_the_context_menu() {
     let c = vd(&mut b).sel[0];
     assert!(slide(&mut b).contains("prst=\"bentConnector3\""), "{}", slide(&mut b));
     // The kind menu next to the tool: curved, and the tool is picked.
-    b.accion(cmd(DrawCmd::ConnectorMenu));
+    b.action(cmd(DrawCmd::ConnectorMenu));
     assert_eq!(menu_texts(&b).len(), 3);
     assert!(menu_texts(&b)[0].starts_with('✓'));
     vd(&mut b).sel.clear();
-    b.accion(cmd(DrawCmd::Connector(2)));
-    assert!(vd(&mut b).herramienta().is_some(), "the connector tool is on");
+    b.action(cmd(DrawCmd::Connector(2)));
+    assert!(vd(&mut b).tool().is_some(), "the connector tool is on");
     drag(&mut b, (240., 110.), (520., 320.));
     let c2 = vd(&mut b).sel[0];
     assert_ne!(c, c2);
     assert!(slide(&mut b).contains("curvedConnector"));
     // Right click on the first connector offers the kinds; straight changes it in one step.
-    b.pintar();
-    let f = vd(&mut b).forma(c).unwrap().clone();
-    let [p, q] = extremos(&f);
+    b.paint();
+    let f = vd(&mut b).shape(c).unwrap().clone();
+    let [p, q] = ends(&f);
     let mid = screen(&mut b, ((p.0 + q.0) / 2., p.1));
     vd(&mut b).sel = vec![c];
-    b.app.pulsar_derecho(mid.0, mid.1);
+    b.app.right_click(mid.0, mid.1);
     assert!(menu_texts(&b).iter().any(|t| t.contains("Conector recto")), "{:?}", menu_texts(&b));
     b.app.menu = None;
     vd(&mut b).sel = vec![c];
-    b.app.op_dibujo(OpD::Tool(DrawCmd::Connector(1)));
+    b.app.drawing_op(OpD::Tool(DrawCmd::Connector(1)));
     let s = slide(&mut b);
     assert_eq!(s.matches("straightConnector1").count(), 1, "{s}");
     // Moving a box keeps both connectors glued.
     vd(&mut b).sel = vec![r2];
-    b.app.op_dibujo(OpD::Alinear(0));
-    assert!(slide(&mut b).contains("stCxn") && vd(&mut b).forma(r1).is_some());
-    b.tecla(Tecla::Letra('z'), true);
-    b.tecla(Tecla::Letra('z'), true);
+    b.app.drawing_op(OpD::Align(0));
+    assert!(slide(&mut b).contains("stCxn") && vd(&mut b).shape(r1).is_some());
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
     assert!(slide(&mut b).contains("bentConnector3"));
 }
 
 #[test]
 fn shape_gallery_picks_any_group() {
     let mut b = drawing();
-    b.accion(Accion::Proyector(Op::Dibujo(OpD::MenuFormas)));
-    assert!(matches!(b.app.menu, Some(barra::Menu { que: barra::Lista::Galeria(0), .. })));
+    b.action(Action::Impress(Op::Drawing(OpD::ShapesMenu)));
+    assert!(matches!(b.app.menu, Some(bar::Menu { what: bar::List::Gallery(0), .. })));
     // Another group keeps the gallery open, on that group.
-    b.accion(cmd(DrawCmd::Gallery(3)));
-    assert!(matches!(b.app.menu, Some(barra::Menu { que: barra::Lista::Galeria(3), .. })));
-    b.accion(cmd(DrawCmd::Shape(3, 2)));
+    b.action(cmd(DrawCmd::Gallery(3)));
+    assert!(matches!(b.app.menu, Some(bar::Menu { what: bar::List::Gallery(3), .. })));
+    b.action(cmd(DrawCmd::Shape(3, 2)));
     assert!(b.app.menu.is_none());
     drag(&mut b, (300., 200.), (400., 280.));
     assert!(slide(&mut b).contains("prst=\"flowChartDecision\""));
     // The gallery opens again on the last group, with that shape marked.
-    b.accion(Accion::Proyector(Op::Dibujo(OpD::MenuFormas)));
-    assert!(matches!(b.app.menu, Some(barra::Menu { que: barra::Lista::Galeria(3), .. })));
+    b.action(Action::Impress(Op::Drawing(OpD::ShapesMenu)));
+    assert!(matches!(b.app.menu, Some(bar::Menu { what: bar::List::Gallery(3), .. })));
     // Every shape of the library is drawn by the geometry engine.
-    for (g, (_, v)) in super::trazo::LIBRARY.iter().enumerate() {
+    for (g, (_, v)) in super::stroke::LIBRARY.iter().enumerate() {
         for (k, (n, prst)) in v.iter().enumerate() {
-            assert!(dibujo::geometria::prefijada(prst, &|_| None, 40., 30.).is_some_and(|t| !t.is_empty()), "{g}.{k} {n} {prst}");
+            assert!(render::geometry::preset(prst, &|_| None, 40., 30.).is_some_and(|t| !t.is_empty()), "{g}.{k} {n} {prst}");
         }
     }
 }
 
 /// Opens the fill menu from the toolbar and clicks the entry with that text.
-fn fill(b: &mut Banco, text: &str) {
-    b.accion(cmd(DrawCmd::FillMenu));
-    b.pintar();
+fn fill(b: &mut Bench, text: &str) {
+    b.action(cmd(DrawCmd::FillMenu));
+    b.paint();
     let k = menu_texts(b).iter().position(|t| t == text).unwrap_or_else(|| panic!("{text} not in the menu")) as u8;
-    b.accion(cmd(DrawCmd::Fill(k)));
+    b.action(cmd(DrawCmd::Fill(k)));
 }
 
 #[test]
@@ -140,105 +140,105 @@ fn fill_styles_from_the_toolbar_menu() {
     assert_eq!(slide(&mut b).matches("<a:alpha val=\"50000\"/>").count(), 2);
     fill(&mut b, "Cuadrícula diagonal");
     assert!(slide(&mut b).contains("prst=\"diagCross\""));
-    b.pintar();
+    b.paint();
     // One undo step each.
-    b.app.hacer(Accion::Deshacer);
+    b.app.make(Action::Undo);
     assert!(!slide(&mut b).contains("diagCross"));
     // Nothing chosen: says so.
     vd(&mut b).sel.clear();
     fill(&mut b, "Color liso");
-    assert!(b.app.pestanas[b.app.actual].nota.is_some());
+    assert!(b.app.tabs[b.app.current].note.is_some());
 }
 #[test]
 fn page_dialog_names_and_resizes_the_page() {
-    use super::super::dialogo::Act;
+    use super::super::dialog::Act;
     let mut b = drawing();
-    let (w, h) = vd(&mut b).medidas();
+    let (w, h) = vd(&mut b).sizes();
     assert!(w > h, "landscape by default");
-    b.app.hacer(cmd(DrawCmd::PageDialog));
-    let d = b.app.dialogo.as_mut().expect("dialog open");
-    d.poner(10, "Planta baja");
+    b.app.make(cmd(DrawCmd::PageDialog));
+    let d = b.app.dialog.as_mut().expect("dialog open");
+    d.set(10, "Planta baja");
     // A4, portrait.
-    b.app.tocar_dialogo(Act::Elegir(11, 1));
-    b.app.tocar_dialogo(Act::Elegir(12, 0));
-    b.pintar();
-    b.app.tocar_dialogo(Act::Aceptar);
-    assert!(b.app.dialogo.is_none());
-    let (w, h) = vd(&mut b).medidas();
+    b.app.dialog_action(Act::Choose(11, 1));
+    b.app.dialog_action(Act::Choose(12, 0));
+    b.paint();
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let (w, h) = vd(&mut b).sizes();
     assert!((w - 595.3).abs() < 0.5 && (h - 841.9).abs() < 0.5, "{w}x{h}");
     assert!(slide(&mut b).contains("<p:cSld name=\"Planta baja\""));
-    b.pintar();
+    b.paint();
     // Custom size in centimetres.
-    b.app.hacer(cmd(DrawCmd::PageDialog));
-    b.app.tocar_dialogo(Act::Elegir(11, 6));
-    let d = b.app.dialogo.as_mut().unwrap();
-    d.poner(13, "30");
-    d.poner(14, "20,5");
-    b.app.tocar_dialogo(Act::Aceptar);
-    let (w, h) = vd(&mut b).medidas();
+    b.app.make(cmd(DrawCmd::PageDialog));
+    b.app.dialog_action(Act::Choose(11, 6));
+    let d = b.app.dialog.as_mut().unwrap();
+    d.set(13, "30");
+    d.set(14, "20,5");
+    b.app.dialog_action(Act::Accept);
+    let (w, h) = vd(&mut b).sizes();
     assert!((w - 850.4).abs() < 0.5 && (h - 581.1).abs() < 0.5, "{w}x{h}");
     // Too small: the dialog stays open.
-    b.app.hacer(cmd(DrawCmd::PageDialog));
-    b.app.tocar_dialogo(Act::Elegir(11, 6));
-    b.app.dialogo.as_mut().unwrap().poner(13, "1");
-    b.app.tocar_dialogo(Act::Aceptar);
-    assert!(b.app.dialogo.is_some());
-    b.app.tocar_dialogo(Act::Cancelar);
+    b.app.make(cmd(DrawCmd::PageDialog));
+    b.app.dialog_action(Act::Choose(11, 6));
+    b.app.dialog.as_mut().unwrap().set(13, "1");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_some());
+    b.app.dialog_action(Act::Cancel);
     // Undo goes back, a dialog at a time.
-    b.app.hacer(Accion::Deshacer);
+    b.app.make(Action::Undo);
     assert!(slide(&mut b).contains("Planta baja"));
-    b.app.hacer(Accion::Deshacer);
+    b.app.make(Action::Undo);
     assert!(!slide(&mut b).contains("Planta baja"));
-    assert!(vd(&mut b).medidas().0 > vd(&mut b).medidas().1);
+    assert!(vd(&mut b).sizes().0 > vd(&mut b).sizes().1);
 }
 
 #[test]
 fn layers_dialog_hides_locks_and_moves_shapes() {
-    use super::super::dialogo::Act;
+    use super::super::dialog::Act;
     let mut b = drawing();
     let (r1, r2) = two_boxes(&mut b);
     vd(&mut b).sel = vec![r1];
-    b.app.hacer(cmd(DrawCmd::LayersDialog));
-    b.app.dialogo.as_mut().expect("dialog open").poner(10, "Bocetos");
-    b.app.tocar_dialogo(Act::Boton(11));
-    b.app.dialogo.as_mut().unwrap().poner(10, "Bocetos");
-    b.app.tocar_dialogo(Act::Boton(11));
-    assert!(b.app.dialogo.as_ref().unwrap().nota.is_some(), "no two layers with one name");
+    b.app.make(cmd(DrawCmd::LayersDialog));
+    b.app.dialog.as_mut().expect("dialog open").set(10, "Bocetos");
+    b.app.dialog_action(Act::Button(11));
+    b.app.dialog.as_mut().unwrap().set(10, "Bocetos");
+    b.app.dialog_action(Act::Button(11));
+    assert!(b.app.dialog.as_ref().unwrap().note.is_some(), "no two layers with one name");
     // Move the first box to the new layer: one step, and the dialog closes.
-    b.app.tocar_dialogo(Act::Boton(23));
-    assert!(b.app.dialogo.is_none());
+    b.app.dialog_action(Act::Button(23));
+    assert!(b.app.dialog.is_none());
     assert!(slide(&mut b).contains("layer=\"Bocetos\""), "{}", slide(&mut b));
-    b.pintar();
-    let n = vd(&mut b).formas().len();
+    b.paint();
+    let n = vd(&mut b).shapes().len();
     // Hide it: the box is neither drawn nor chosen.
-    b.app.hacer(cmd(DrawCmd::LayersDialog));
-    b.app.tocar_dialogo(Act::Marcar(20));
-    b.app.tocar_dialogo(Act::Aceptar);
-    b.pintar();
-    assert_eq!(vd(&mut b).formas().len(), n - 1);
-    assert!(vd(&mut b).formas().iter().all(|f| f.id != r1));
-    b.app.hacer(Accion::Todo);
+    b.app.make(cmd(DrawCmd::LayersDialog));
+    b.app.dialog_action(Act::Toggle(20));
+    b.app.dialog_action(Act::Accept);
+    b.paint();
+    assert_eq!(vd(&mut b).shapes().len(), n - 1);
+    assert!(vd(&mut b).shapes().iter().all(|f| f.id != r1));
+    b.app.make(Action::All);
     assert_eq!(vd(&mut b).sel, vec![r2]);
     // Undo shows it again.
-    b.app.hacer(Accion::Deshacer);
-    b.pintar();
-    assert_eq!(vd(&mut b).formas().len(), n);
+    b.app.make(Action::Undo);
+    b.paint();
+    assert_eq!(vd(&mut b).shapes().len(), n);
 }
 
 #[test]
 fn dimension_line_tool() {
     let mut b = drawing();
-    b.accion(cmd(DrawCmd::MeasureTool));
-    assert!(vd(&mut b).herramienta().is_some());
+    b.action(cmd(DrawCmd::MeasureTool));
+    assert!(vd(&mut b).tool().is_some());
     drag(&mut b, (100., 300.), (100. + 72. / 2.54 * 5., 300.));
     let s = slide(&mut b);
     assert!(s.contains("measure=\"1\"") && s.matches("type=\"triangle\"").count() == 2, "{s}");
-    b.pintar();
-    let mut f = dibujo::Fuentes::default();
-    let p = vd(&mut b).pagina(0, &mut f).unwrap();
-    assert!(p.ordenes.iter().any(|o| matches!(o, Orden::Texto { forma, .. } if &*forma.texto == "5,00 cm")));
+    b.paint();
+    let mut f = render::Fonts::default();
+    let p = vd(&mut b).page(0, &mut f).unwrap();
+    assert!(p.commands.iter().any(|o| matches!(o, Command::Text { shape, .. } if &*shape.text == "5,00 cm")));
     // One per pick, like the other tools; then the line tool draws plain lines again.
-    assert!(vd(&mut b).herramienta().is_none());
+    assert!(vd(&mut b).tool().is_none());
     tool(&mut b, 1);
     drag(&mut b, (100., 400.), (300., 400.));
     assert_eq!(slide(&mut b).matches("measure=\"1\"").count(), 1);
@@ -250,25 +250,25 @@ fn export_the_selection_cropped() {
     let (r1, _) = two_boxes(&mut b);
     let d = std::env::temp_dir().join(format!("rustyoffice-draw-sel-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
-    let id = b.app.pestanas[0].id;
+    let id = b.app.tabs[0].id;
     // Nothing chosen: says so and asks nothing.
     vd(&mut b).sel.clear();
-    assert!(b.app.op_dibujo(OpD::Tool(DrawCmd::ExportSelection(false))).is_none());
+    assert!(b.app.drawing_op(OpD::Tool(DrawCmd::ExportSelection(false))).is_none());
     vd(&mut b).sel = vec![r1];
-    let Some(Orden2::GuardarComo { nombre, .. }) = b.app.op_dibujo(OpD::Tool(DrawCmd::ExportSelection(false))) else { panic!("asks where") };
-    assert!(nombre.ends_with("-seleccion.png"), "{nombre}");
-    b.app.guardar_en(id, d.join("a.png"));
+    let Some(WindowCommand::SaveAs { name, .. }) = b.app.drawing_op(OpD::Tool(DrawCmd::ExportSelection(false))) else { panic!("asks where") };
+    assert!(name.ends_with("-seleccion.png"), "{name}");
+    b.app.save_to(id, d.join("a.png"));
     let im = image::load_from_memory(&std::fs::read(d.join("a.png")).unwrap()).unwrap();
     // The first box is 150 x 100 points; 300 dpi with a small margin.
     let k = 300. / 72.;
     assert_eq!((im.width(), im.height()), (((150. + 12.) * k as f32).round() as u32, ((100. + 12.) * k as f32).round() as u32));
-    b.app.op_dibujo(OpD::Tool(DrawCmd::ExportSelection(true)));
-    b.app.guardar_en(id, d.join("a.svg"));
+    b.app.drawing_op(OpD::Tool(DrawCmd::ExportSelection(true)));
+    b.app.save_to(id, d.join("a.svg"));
     let svg = std::fs::read_to_string(d.join("a.svg")).unwrap();
     assert!(svg.contains("width=\"162") || svg.contains("162pt") || svg.contains("viewBox=\"0 0 162"), "{}", &svg[..svg.len().min(300)]);
     // The page export after it is the whole page again.
-    b.app.op_dibujo(OpD::Exportar(false));
-    b.app.guardar_en(id, d.join("b.png"));
+    b.app.drawing_op(OpD::Export(false));
+    b.app.save_to(id, d.join("b.png"));
     assert_eq!(image::load_from_memory(&std::fs::read(d.join("b.png")).unwrap()).unwrap().width(), 1920);
     std::fs::remove_dir_all(&d).unwrap();
 }
@@ -277,29 +277,29 @@ fn export_the_selection_cropped() {
 fn moving_snaps_to_other_shapes_with_guides() {
     let mut b = drawing();
     let (r1, r2) = two_boxes(&mut b);
-    b.app.op_dibujo(OpD::Tool(DrawCmd::Snap));
+    b.app.drawing_op(OpD::Tool(DrawCmd::Snap));
     // Box 2 (500, 300) is dragged left so its left edge lands 2 points off box 1's (100).
     vd(&mut b).sel = vec![r2];
     let (a, z) = (screen(&mut b, (560., 350.)), screen(&mut b, (162., 392.)));
-    b.app.mover(a.0, a.1);
-    b.app.pulsar(a.0, a.1, Mods::default(), 1);
+    b.app.move_to(a.0, a.1);
+    b.app.press(a.0, a.1, Mods::default(), 1);
     for k in 1..=5 {
         let t = k as f32 / 5.;
-        b.app.mover(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
+        b.app.move_to(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
     }
-    assert!(vd(&mut b).dib.as_ref().unwrap().guides.iter().any(|g| g.0 && (g.1 - 100.).abs() < 0.01), "a vertical guide at x = 100");
-    b.pintar();
-    b.app.soltar(z.0, z.1);
-    b.pintar();
-    let c = vd(&mut b).forma(r2).unwrap().caja;
+    assert!(vd(&mut b).drawing.as_ref().unwrap().guides.iter().any(|g| g.0 && (g.1 - 100.).abs() < 0.01), "a vertical guide at x = 100");
+    b.paint();
+    b.app.release(z.0, z.1);
+    b.paint();
+    let c = vd(&mut b).shape(r2).unwrap().bbox;
     assert!((c[0] - 100.).abs() < 0.01, "snapped: {c:?}");
     assert!((c[1] - 342.).abs() < 0.01, "nothing to snap to vertically: {c:?}");
     // Switched off, it stays where it is dropped.
-    b.app.hacer(Accion::Deshacer);
-    b.app.op_dibujo(OpD::Tool(DrawCmd::Snap));
+    b.app.make(Action::Undo);
+    b.app.drawing_op(OpD::Tool(DrawCmd::Snap));
     vd(&mut b).sel = vec![r2];
     drag(&mut b, (560., 350.), (162., 392.));
-    let c = vd(&mut b).forma(r2).unwrap().caja;
+    let c = vd(&mut b).shape(r2).unwrap().bbox;
     assert!((c[0] - 102.).abs() < 0.5, "{c:?}");
     let _ = r1;
 }
@@ -309,24 +309,24 @@ fn svg_files_come_in_as_editable_shapes() {
     let mut b = drawing();
     let r = std::env::temp_dir().join(format!("rustyoffice-draw-{}.svg", std::process::id()));
     std::fs::write(&r, br##"<svg xmlns="http://www.w3.org/2000/svg" width="4000" height="1000"><rect width="1000" height="1000" fill="#336699"/><circle cx="3500" cy="500" r="500" fill="none" stroke="red"/><text>t</text></svg>"##).unwrap();
-    let id = b.app.pestanas[0].id;
-    let Some(Orden2::Imagen(t)) = b.app.hacer(Accion::Imagen) else { panic!("asks for a file") };
+    let id = b.app.tabs[0].id;
+    let Some(WindowCommand::Image(t)) = b.app.make(Action::Image) else { panic!("asks for a file") };
     assert_eq!(t, id);
-    b.app.evento(Evento::Imagen(id, r.clone()));
+    b.app.handle_event(Event::Image(id, r.clone()));
     std::fs::remove_file(&r).unwrap();
-    b.pintar();
+    b.paint();
     let sel = vd(&mut b).sel.clone();
     assert_eq!(sel.len(), 2, "both shapes, chosen");
     let s = slide(&mut b);
     assert_eq!(s.matches("<a:custGeom>").count(), 2, "{s}");
     assert!(s.contains("336699") && s.contains("FF0000"));
     // Shrunk to fit the page, and centred.
-    let (sw, sh) = vd(&mut b).medidas();
-    let cajas: Vec<[f32; 4]> = sel.iter().map(|i| vd(&mut b).forma(*i).unwrap().caja).collect();
-    let (x0, x1) = (cajas.iter().map(|c| c[0]).fold(f32::MAX, f32::min), cajas.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max));
-    assert!((x1 - x0 - sw * 0.9).abs() < 1. && ((x0 + x1) / 2. - sw / 2.).abs() < 1., "{cajas:?} {sw}x{sh}");
-    assert!(b.app.pestanas[0].nota.as_deref().is_some_and(|n| n.contains('1')), "one element skipped: {:?}", b.app.pestanas[0].nota);
+    let (sw, sh) = vd(&mut b).sizes();
+    let bboxes: Vec<[f32; 4]> = sel.iter().map(|i| vd(&mut b).shape(*i).unwrap().bbox).collect();
+    let (x0, x1) = (bboxes.iter().map(|c| c[0]).fold(f32::MAX, f32::min), bboxes.iter().map(|c| c[0] + c[2]).fold(f32::MIN, f32::max));
+    assert!((x1 - x0 - sw * 0.9).abs() < 1. && ((x0 + x1) / 2. - sw / 2.).abs() < 1., "{bboxes:?} {sw}x{sh}");
+    assert!(b.app.tabs[0].note.as_deref().is_some_and(|n| n.contains('1')), "one element skipped: {:?}", b.app.tabs[0].note);
     // One undo step.
-    b.app.hacer(Accion::Deshacer);
+    b.app.make(Action::Undo);
     assert!(!slide(&mut b).contains("custGeom"));
 }

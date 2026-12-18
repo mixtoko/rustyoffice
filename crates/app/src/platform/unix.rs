@@ -10,27 +10,27 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 
 /// A path as it is written in our own files and messages.
-pub fn bytes_de_ruta(p: &Path) -> Option<Cow<'_, [u8]>> {
+pub fn path_to_bytes(p: &Path) -> Option<Cow<'_, [u8]>> {
     Some(Cow::Borrowed(p.as_os_str().as_bytes()))
 }
-pub fn ruta_de_bytes(b: &[u8]) -> Option<PathBuf> {
+pub fn path_from_bytes(b: &[u8]) -> Option<PathBuf> {
     (!b.contains(&0)).then(|| PathBuf::from(OsStr::from_bytes(b)))
 }
 
 /// Folder only the user can read.
-pub fn carpeta_privada(p: &Path) -> std::io::Result<()> {
+pub fn private_dir(p: &Path) -> std::io::Result<()> {
     std::fs::DirBuilder::new().recursive(true).mode(0o700).create(p)
 }
 /// File only the user can read.
-pub fn privado(p: &Path) {
+pub fn make_private(p: &Path) {
     let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600));
 }
-pub fn ejecutable(p: &Path) -> bool {
+pub fn executable(p: &Path) -> bool {
     p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
 /// `file://` address of an absolute path.
-pub fn url_archivo(p: &Path) -> String {
+pub fn file_url(p: &Path) -> String {
     let mut s = String::from("file://");
     for b in p.as_os_str().as_bytes() {
         match b {
@@ -42,11 +42,11 @@ pub fn url_archivo(p: &Path) -> String {
 }
 
 /// The child gets its own process group, so it can be killed with everything it started.
-pub fn grupo_propio(c: &mut Command) -> &mut Command {
+pub fn own_process_group(c: &mut Command) -> &mut Command {
     c.process_group(0)
 }
 /// Real name of the account (the GECOS field), or the user name.
-pub fn nombre_usuario() -> Option<String> {
+pub fn user_name() -> Option<String> {
     // SAFETY: getpwuid_r writes into the buffer we give it and leaves `r` null if it finds nothing.
     unsafe {
         let mut pw: libc::passwd = std::mem::zeroed();
@@ -62,24 +62,24 @@ pub fn nombre_usuario() -> Option<String> {
     }
 }
 /// Whether a process with this number is running (for the recovery copies of other windows).
-pub fn proceso_vivo(pid: u32) -> bool {
+pub fn process_alive(pid: u32) -> bool {
     // SAFETY: signal 0 only checks. EPERM: it exists but belongs to someone else.
     unsafe { libc::kill(pid as i32, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }
-pub fn matar_grupo(h: &mut Child) {
+pub fn kill_group(h: &mut Child) {
     // SAFETY: we created the group and the child has not been reaped yet.
     unsafe { libc::kill(-(h.id() as i32), libc::SIGKILL) };
 }
 
 /// Single instance: a Unix socket in a folder that only the user can enter.
-pub type Escucha = UnixListener;
-pub type Flujo = UnixStream;
-pub fn conectar(s: &Path) -> std::io::Result<Flujo> {
+pub type Listener = UnixListener;
+pub type Stream = UnixStream;
+pub fn connect(s: &Path) -> std::io::Result<Stream> {
     UnixStream::connect(s)
 }
-pub fn ligar(s: &Path) -> std::io::Result<Escucha> {
+pub fn bind(s: &Path) -> std::io::Result<Listener> {
     UnixListener::bind(s)
 }
-pub fn aceptar(l: &Escucha) -> std::io::Result<Flujo> {
+pub fn accept(l: &Listener) -> std::io::Result<Stream> {
     l.accept().map(|c| c.0)
 }
