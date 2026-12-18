@@ -114,7 +114,7 @@ jobs:
           "$T/deb/usr/bin/rustyoffice" --components
           rpm -qpi dist/*.rpm
           rpm -qpR dist/*.rpm
-          rpm -qpl dist/*.rpm | head -20
+          rpm -qpl dist/*.rpm | sed -n 1,20p
           A=$(ls dist/*.AppImage)
           (cd "$T" && "$OLDPWD/$A" --appimage-extract >/dev/null && squashfs-root/AppRun --components)
           ls -l dist
@@ -215,7 +215,7 @@ jobs:
           hdiutil attach -nobrowse -readonly -mountpoint "$M" dist/rustyoffice-$V-macos-universal.dmg
           A="$M/RustyOffice.app"
           codesign --verify --strict --verbose=2 "$A"
-          plutil -p "$A/Contents/Info.plist" | head -20
+          plutil -p "$A/Contents/Info.plist" | sed -n 1,20p
           ls "$A/Contents/Resources"
           "$A/Contents/MacOS/rustyoffice" --components
           "$A/Contents/MacOS/rustyoffice" --screenshot +docx "$RUNNER_TEMP/w.png" --component rustywriter
