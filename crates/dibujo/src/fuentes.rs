@@ -238,6 +238,19 @@ impl Fuentes {
         cara
     }
 
+    /// Una fuente del sistema solo si está instalada con ese nombre. No apunta sustituciones.
+    pub fn exacta(&mut self, nombre: &str) -> Option<Arc<Cara>> {
+        let k = (format!("={}", nombre.to_lowercase()), false, false);
+        if let Some(c) = self.caras.get(&k) {
+            return Some(c.clone());
+        }
+        let (c, exacta) = self.sistema(nombre, false, false)?;
+        exacta.then(|| {
+            self.caras.insert(k, c.clone());
+            c
+        })
+    }
+
     /// Otra fuente del sistema que tenga el carácter.
     fn reserva(&mut self, c: char, negrita: bool) -> Option<Arc<Cara>> {
         let k = (c as u32, negrita);
