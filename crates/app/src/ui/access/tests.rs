@@ -102,6 +102,16 @@ fn writer_lines_cursor_and_words() {
     let t = tree(&mut b);
     let f = t.state().focus().unwrap();
     assert_eq!(f.text_selection().unwrap().text(), "Se");
+    // A heading style makes the paragraph a heading with its level.
+    b.app.key(Key::Up, Mods::default(), None);
+    b.action(Action::StylesMenu);
+    b.action(Action::Style(1));
+    let t = tree(&mut b);
+    let doc = t.state().focus().unwrap();
+    let h: Vec<_> = doc.children().filter(|n| n.role() == Role::Heading).collect();
+    assert_eq!(h.len(), 1);
+    assert_eq!(h[0].level(), Some(1));
+    assert!(h[0].children().next().unwrap().value().unwrap_or_default().starts_with("Hola mundo"));
 }
 
 #[test]
