@@ -132,7 +132,25 @@ enum Mode {
     Thread { jobs: Mutex<mpsc::Sender<Job>>, done: Arc<Mutex<Vec<(Box<str>, bool)>>>, pending: Arc<AtomicUsize> },
     /// Only the thread that made it may call it: words wait in a queue until that thread
     /// collects.
-    Inline { native: Box<dyn Native + Send + Sync>, queue: Mutex<Vec<Box<str>>>, owner: std::thread::ThreadId },
+    Inline { native: Box<dyn Native + Send + Sync + std::panic::RefUnwindSafe>, queue: Mutex<Vec<Box<str>>>, owner: Owner },
+}
+
+/// The only thread an inline checker may be called from.
+#[derive(Clone, Copy, PartialEq)]
+enum Owner {
+    /// The process's main thread (AppKit), wherever the checker was made: dictionaries are
+    /// loaded on another thread.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Main,
+    Thread(std::thread::ThreadId),
+}
+impl Owner {
+    fn here(self) -> bool {
+        match self {
+            Owner::Main => native::usable_here(),
+            Owner::Thread(t) => std::thread::current().id() == t,
+        }
+    }
 }
 
 /// A system checker for one language.
@@ -155,7 +173,7 @@ impl Checker {
             return Err("corrector del sistema desactivado".into());
         }
         #[cfg(target_os = "macos")]
-        return Ok(Checker::inline(native::open(tag)?));
+        return Ok(Checker::with_owner(native::open(tag)?, Owner::Main));
         #[cfg(not(target_os = "macos"))]
         {
             let t = tag.to_string();
@@ -190,8 +208,11 @@ impl Checker {
         Ok(Checker { mode: Mode::Thread { jobs: Mutex::new(tx), done, pending }, waker })
     }
     /// A checker that must only be called from this thread.
-    pub fn inline(native: Box<dyn Native + Send + Sync>) -> Checker {
-        Checker { mode: Mode::Inline { native, queue: Mutex::default(), owner: std::thread::current().id() }, waker: Arc::default() }
+    pub fn inline(native: Box<dyn Native + Send + Sync + std::panic::RefUnwindSafe>) -> Checker {
+        Checker::with_owner(native, Owner::Thread(std::thread::current().id()))
+    }
+    fn with_owner(native: Box<dyn Native + Send + Sync + std::panic::RefUnwindSafe>, owner: Owner) -> Checker {
+        Checker { mode: Mode::Inline { native, queue: Mutex::default(), owner }, waker: Arc::default() }
     }
     pub fn set_waker(&self, w: Waker) {
         if let Ok(mut g) = self.waker.lock() {
@@ -233,7 +254,7 @@ impl Checker {
                 }
             }
             Mode::Inline { native, queue, owner } => {
-                if std::thread::current().id() != *owner {
+                if !owner.here() {
                     return;
                 }
                 let t = Instant::now();
@@ -284,7 +305,7 @@ impl Checker {
                 vec![false; words.len()]
             }
             Mode::Inline { native, owner, .. } => {
-                if std::thread::current().id() != *owner {
+                if !owner.here() {
                     return vec![false; words.len()];
                 }
                 let clean: Vec<String> = words.iter().map(|w| crate::clear(w)).collect();
@@ -303,7 +324,7 @@ impl Checker {
                 vec![]
             }
             Mode::Inline { native, owner, .. } => {
-                if std::thread::current().id() != *owner {
+                if !owner.here() {
                     return vec![];
                 }
                 std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| native.suggest(&crate::clear(w), max))).unwrap_or_default()
