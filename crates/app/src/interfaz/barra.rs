@@ -441,6 +441,10 @@ impl App {
                         if dentro(c, self.raton.0, self.raton.1) || m.cual == Some(k * por + i) {
                             o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
                         }
+                        // The keyboard's entry, visible as such.
+                        if m.cual == Some(k * por + i) {
+                            o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1.5, t.acento));
+                        }
                         if de_documento(q.orden) {
                             self.rotulo_crudo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);
                         } else {
