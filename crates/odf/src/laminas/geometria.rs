@@ -1,9 +1,9 @@
-//! Contornos: `draw:enhanced-geometry` de ODF a caminos y de vuelta, y arcos a curvas.
+//! Outlines: ODF `draw:enhanced-geometry` to paths and back, and arcs to curves.
 use super::modelo::{Camino, Cmd};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 
-/// Formas nativas de LibreOffice que tienen una prefijada equivalente en OOXML sin ajustes.
+/// LibreOffice native shapes that have an equivalent OOXML preset with no adjust values.
 pub const NATIVAS: &[(&str, &str)] = &[
     ("rectangle", "rect"),
     ("ellipse", "ellipse"),
@@ -33,12 +33,12 @@ pub const NATIVAS: &[(&str, &str)] = &[
     ("flowchart-extract", "flowChartExtract"),
 ];
 
-/// Las formas que LibreOffice dibuja él solo y no necesitan camino.
+/// The shapes LibreOffice draws by itself, which need no path.
 pub fn nativa_de(prst: &str) -> Option<&'static str> {
     NATIVAS.iter().find(|n| n.1 == prst && n.0 != "circle").map(|n| n.0)
 }
 
-/// Nombres de los ajustes de una prefijada de OOXML, en orden.
+/// Names of the adjust values of an OOXML preset, in order.
 pub fn nombres_ajustes(prst: &str, n: usize) -> Vec<String> {
     let fijos: &[&str] = match prst {
         "star5" | "star7" => &["adj", "hf", "vf"],
@@ -55,7 +55,7 @@ pub fn nombres_ajustes(prst: &str, n: usize) -> Vec<String> {
         .collect()
 }
 
-/// Expresiones de `draw:equation` y coordenadas del camino.
+/// `draw:equation` expressions and path coordinates.
 pub struct Calculo<'a> {
     pub vars: HashMap<&'static str, f64>,
     pub ecuaciones: HashMap<&'a str, &'a str>,
@@ -84,7 +84,7 @@ impl<'a> Calculo<'a> {
         Calculo { vars, ecuaciones, ajustes, hechas: HashMap::new(), prof: 0 }
     }
 
-    /// Valor de un parámetro del camino: número, `?f3`, `$0` o nombre.
+    /// Value of a path parameter: number, `?f3`, `$0` or name.
     pub fn valor(&mut self, s: &str) -> f64 {
         if let Ok(v) = s.parse::<f64>() {
             return v;
@@ -103,7 +103,7 @@ impl<'a> Calculo<'a> {
             return *v;
         }
         let Some((k, f)) = self.ecuaciones.get_key_value(n).map(|(k, f)| (*k, *f)) else { return 0. };
-        // Una ecuación que se llama a sí misma no puede colgar la conversión.
+        // An equation that refers to itself cannot hang the conversion.
         if self.prof > 64 {
             return 0.;
         }
@@ -245,7 +245,7 @@ impl Expr<'_, '_, '_> {
     }
 }
 
-/// Curvas de un arco de elipse; ángulos en radianes, en el sentido de la pantalla (y hacia abajo).
+/// Curves of an elliptical arc; angles in radians, in screen orientation (y pointing down).
 pub fn arco(cx: f64, cy: f64, rx: f64, ry: f64, a0: f64, barrido: f64, o: &mut Vec<Cmd>) {
     let n = ((barrido.abs() / (PI / 2.)).ceil() as usize).clamp(1, 16);
     let paso = barrido / n as f64;
@@ -267,12 +267,12 @@ pub fn arco(cx: f64, cy: f64, rx: f64, ry: f64, a0: f64, barrido: f64, o: &mut V
     }
 }
 
-/// Ángulo de un punto visto desde el centro de una elipse.
+/// Angle of a point seen from the centre of an ellipse.
 fn angulo(cx: f64, cy: f64, rx: f64, ry: f64, x: f64, y: f64) -> f64 {
     ((y - cy) / ry.max(1e-9)).atan2((x - cx) / rx.max(1e-9))
 }
 
-/// Evalúa `draw:enhanced-path` y devuelve los caminos en el espacio de `vista`.
+/// Evaluates `draw:enhanced-path` and returns the paths in the space of `vista`.
 pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
     let fichas: Vec<&str> = ruta.split(|ch: char| ch.is_ascii_whitespace() || ch == ',').filter(|t| !t.is_empty()).collect();
     let mut caminos = vec![];
@@ -346,7 +346,7 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                 pos = (x, y);
             }
             'T' | 'U' => {
-                // Centro, radios y ángulos en grados (al revés de las agujas, y hacia arriba).
+                // Centre, radii and angles in degrees (anticlockwise, with y pointing up).
                 let v: Vec<f64> = (0..6).filter_map(|_| num(c, &mut i)).collect();
                 let [x, y, rx, ry, a0, a1] = v[..] else { break };
                 let (a0, a1) = (-a0.to_radians(), -a1.to_radians());
@@ -365,7 +365,7 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                 pos = (x + rx * a1.cos(), y + ry * a1.sin());
             }
             'A' | 'B' | 'W' | 'V' => {
-                // Elipse por su caja, del punto 3 al 4; A y B al revés de las agujas.
+                // Ellipse by its bounding box, from point 3 to 4; A and B anticlockwise.
                 let v: Vec<f64> = (0..8).filter_map(|_| num(c, &mut i)).collect();
                 let [x1, y1, x2, y2, x3, y3, x4, y4] = v[..] else { break };
                 let (cx, cy, rx, ry) = ((x1 + x2) / 2., (y1 + y2) / 2., (x2 - x1).abs() / 2., (y2 - y1).abs() / 2.);
@@ -390,7 +390,7 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                 pos = (cx + rx * a1.cos(), cy + ry * a1.sin());
             }
             'X' | 'Y' => {
-                // Cuarto de elipse que empieza en horizontal (X) o en vertical (Y); alternan.
+                // Quarter ellipse that starts horizontal (X) or vertical (Y); they alternate.
                 let (Some(x), Some(y)) = (num(c, &mut i), num(c, &mut i)) else { break };
                 let k = 0.5523;
                 let (dx, dy) = (x - pos.0, y - pos.1);
@@ -404,7 +404,7 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
                 orden = if orden == 'X' { 'Y' } else { 'X' };
             }
             'G' => {
-                // arcTo de OOXML: radios, ángulo de inicio y barrido en grados.
+                // OOXML arcTo: radii, start angle and sweep in degrees.
                 let v: Vec<f64> = (0..4).filter_map(|_| num(c, &mut i)).collect();
                 let [rx, ry, a0, b] = v[..] else { break };
                 let (a0, b) = (a0.to_radians(), b.to_radians());
@@ -426,7 +426,7 @@ pub fn camino_odf(ruta: &str, c: &mut Calculo, w: f64, h: f64) -> Vec<Camino> {
     caminos
 }
 
-/// Camino de ODF (`draw:enhanced-path` sin ecuaciones) para un camino del modelo.
+/// ODF path (`draw:enhanced-path` without equations) for a model path.
 pub fn ruta_odf(c: &Camino, sx: f64, sy: f64) -> String {
     use std::fmt::Write;
     let mut o = String::new();
@@ -450,7 +450,7 @@ pub fn ruta_odf(c: &Camino, sx: f64, sy: f64) -> String {
     o
 }
 
-/// Camino SVG (`svg:d`) de ODF para polígonos y trazados: solo M, L, C, Q, Z y sus minúsculas, H y V.
+/// ODF SVG path (`svg:d`) for polygons and paths: only M, L, C, Q, Z and their lower-case forms, H and V.
 pub fn camino_svg(d: &str, w: f64, h: f64) -> Camino {
     let mut cmds = vec![];
     let b = d.as_bytes();
@@ -564,7 +564,7 @@ mod pruebas {
         assert_eq!(v.len(), 2);
         assert_eq!(v[0].cmds, vec![Cmd::M(0., 0.), Cmd::L(50., 0.), Cmd::L(100., 50.), Cmd::Z]);
         assert!(!v[1].relleno && v[1].linea);
-        // Elipse entera con un arco por su caja.
+        // Whole ellipse with one arc through its bounding box.
         let v = camino_odf("U 50 25 50 25 0 360 Z N", &mut c, 100., 50.);
         let fin = match v[0].cmds.iter().rev().nth(1) {
             Some(Cmd::C(p)) => (p[4], p[5]),

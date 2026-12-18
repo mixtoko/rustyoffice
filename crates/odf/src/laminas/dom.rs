@@ -1,7 +1,7 @@
-//! Árbol XML pequeño que conserva el orden del texto mezclado con elementos (lo pide ODF).
+//! Small XML tree that keeps the order of text mixed with elements (ODF requires it).
 //!
-//! Los prefijos se normalizan por su espacio de nombres: `draw:frame` es siempre `draw:frame`
-//! aunque el archivo lo declare con otro prefijo.
+//! Prefixes are normalised by their namespace: `draw:frame` is always `draw:frame`
+//! even if the file declares it with another prefix.
 use ooxml::xml::desescapar;
 
 const MAX_PROF: usize = 200;
@@ -9,7 +9,7 @@ const MAX_NODOS: usize = 4_000_000;
 
 #[derive(Debug, Clone, Default)]
 pub struct El {
-    /// Con prefijo normalizado.
+    /// With the normalised prefix.
     pub n: String,
     pub a: Vec<(String, String)>,
     pub h: Vec<Nodo>,
@@ -20,7 +20,7 @@ pub enum Nodo {
     T(String),
 }
 
-/// Prefijos de siempre para cada espacio de nombres conocido.
+/// Usual prefixes for each known namespace.
 const ESPACIOS: &[(&str, &str)] = &[
     ("urn:oasis:names:tc:opendocument:xmlns:office:1.0", "office"),
     ("urn:oasis:names:tc:opendocument:xmlns:style:1.0", "style"),
@@ -67,11 +67,11 @@ impl El {
     pub fn ruta(&self, p: &[&str]) -> Option<&El> {
         p.iter().try_fold(self, |e, n| e.hijo(n))
     }
-    /// Primer descendiente con ese nombre.
+    /// First descendant with that name.
     pub fn buscar(&self, n: &str) -> Option<&El> {
         self.elems().find_map(|e| if e.n == n { Some(e) } else { e.buscar(n) })
     }
-    /// Todo el texto de dentro, seguido.
+    /// All the text inside, concatenated.
     pub fn texto(&self) -> String {
         let mut o = String::new();
         self.juntar(&mut o);
@@ -87,13 +87,13 @@ impl El {
     }
 }
 
-/// Lee un XML entero. Los datos no son de fiar: límites de profundidad y de nodos, sin DOCTYPE.
+/// Reads a whole XML document. The data is untrusted: depth and node limits, no DOCTYPE.
 pub fn leer(b: &[u8]) -> Result<El, String> {
     let s = String::from_utf8_lossy(b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b));
     let s: &str = &s;
     let mal = || "XML dañado".to_string();
     let mut pila: Vec<El> = vec![];
-    // Prefijo del archivo → prefijo normalizado. Casi siempre todo se declara en la raíz.
+    // File prefix → normalised prefix. Almost always everything is declared on the root.
     let mut prefijos: Vec<(String, String)> = vec![];
     let mut nodos = 0usize;
     let mut i = 0;
@@ -133,7 +133,7 @@ pub fn leer(b: &[u8]) -> Result<El, String> {
                 None => return Ok(e),
             }
         } else {
-            // Etiqueta de apertura: hay que saltar las comillas de los atributos.
+            // Opening tag: the quotes of the attributes must be skipped.
             let mut q = 0u8;
             let f = r.bytes().position(|c| {
                 if q != 0 {
@@ -214,7 +214,7 @@ fn atributos(mut r: &str) -> Vec<(String, String)> {
     v
 }
 
-/// Texto escapado para XML (contenido y atributos).
+/// Text escaped for XML (content and attributes).
 pub fn esc(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     for c in s.chars() {
@@ -224,7 +224,7 @@ pub fn esc(s: &str) -> String {
             '>' => o.push_str("&gt;"),
             '"' => o.push_str("&quot;"),
             '\t' | '\n' => o.push(c),
-            // XML 1.0 no admite los demás controles.
+            // XML 1.0 does not allow the other control characters.
             c if (c as u32) < 32 || matches!(c as u32, 0xFFFE | 0xFFFF) => {}
             c => o.push(c),
         }
@@ -232,7 +232,7 @@ pub fn esc(s: &str) -> String {
     o
 }
 
-/// Texto XML que se va escribiendo.
+/// XML text being written.
 #[derive(Default)]
 pub struct Xml(pub String);
 impl Xml {

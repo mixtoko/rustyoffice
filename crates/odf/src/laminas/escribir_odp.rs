@@ -1,4 +1,4 @@
-//! Modelo a ODP.
+//! Model to ODP.
 use super::dom::esc;
 use super::geometria;
 use super::modelo::*;
@@ -32,7 +32,7 @@ fn hex(c: u32) -> String {
     format!("#{:06x}", c & 0xFFFFFF)
 }
 
-/// Estilos automáticos sin repetir: misma familia y mismas propiedades, mismo nombre.
+/// Automatic styles without repeats: same family and same properties, same name.
 #[derive(Default)]
 struct Auto {
     v: Vec<(String, String, String)>,
@@ -62,7 +62,7 @@ impl Auto {
     }
 }
 
-/// Lo que se escribe en `office:styles` desde cualquier parte: degradados, imágenes, puntas, guiones.
+/// What is written to `office:styles` from anywhere: gradients, images, arrowheads, dashes.
 #[derive(Default)]
 struct Comunes {
     degradados: Vec<String>,
@@ -78,14 +78,14 @@ struct Ctx<'a> {
     com: &'a mut Comunes,
     medios: &'a [String],
     tamanos: &'a HashMap<usize, (Emu, Emu)>,
-    /// Patrón de la diapositiva que se escribe.
+    /// Master of the slide being written.
     patron: usize,
     en_patron: bool,
-    /// Se escribe un dibujo (ODG): sin marcadores, notas, transiciones ni pies.
+    /// A drawing (ODG) is being written: no placeholders, notes, transitions or footers.
     dibujo: bool,
-    /// Número de la página que se escribe (para sus `draw:id`).
+    /// Number of the page being written (for its `draw:id`s).
     pag: usize,
-    /// Formas de la página que algún conector nombra: las únicas que llevan `draw:id`.
+    /// Shapes of the page that some connector names: the only ones that get a `draw:id`.
     vivos: std::collections::HashSet<u32>,
 }
 impl Ctx<'_> {
@@ -94,7 +94,7 @@ impl Ctx<'_> {
     }
 }
 
-/// `dibujo`: ODG en vez de ODP.
+/// `dibujo`: ODG instead of ODP.
 pub fn escribir(p: &Pres, z: &mut Zip, dibujo: bool) -> Result<Vec<u8>, String> {
     let mimetype = if dibujo { "application/vnd.oasis.opendocument.graphics" } else { "application/vnd.oasis.opendocument.presentation" };
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(1 << 20)));
@@ -103,7 +103,7 @@ pub fn escribir(p: &Pres, z: &mut Zip, dibujo: bool) -> Result<Vec<u8>, String> 
     let mal = |e: zip::result::ZipError| e.to_string();
     w.start_file("mimetype", guardado).map_err(mal)?;
     w.write_all(mimetype.as_bytes()).map_err(|e| e.to_string())?;
-    // Imágenes, copiadas sin descomprimir; el tamaño natural solo hace falta para recortar.
+    // Images, copied without decompressing; the natural size is only needed for cropping.
     let mut medios = vec![];
     let mut manifiesto = String::new();
     let mut tamanos = HashMap::new();
@@ -148,7 +148,7 @@ pub fn escribir(p: &Pres, z: &mut Zip, dibujo: bool) -> Result<Vec<u8>, String> 
     Ok(w.finish().map_err(mal)?.into_inner())
 }
 
-/// Todas las formas, también las de dentro de grupos y patrones.
+/// All the shapes, including those inside groups and masters.
 fn todas(p: &Pres) -> impl Iterator<Item = &Forma> {
     fn mete<'a>(v: &'a [Forma], o: &mut Vec<&'a Forma>) {
         for f in v {
@@ -179,12 +179,12 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
     for (i, l) in p.laminas.iter().enumerate() {
         ctx.patron = l.patron.min(p.patrones.len().saturating_sub(1));
         let id = format!("pagina{}", i + 1);
-        // Estilo de la página: fondo, oculta, transición y qué enseña del patrón.
+        // Page style: background, hidden, transition and what it shows from the master.
         ctx.pag = i + 1;
         ctx.vivos = vivos(&l.formas);
         let mut dp = String::from("<style:drawing-page-properties");
         if dibujo {
-            // Lo único de `presentation:` que un dibujo necesita: no enseñar los objetos del patrón.
+            // The only `presentation:` thing a drawing needs: not showing the master's objects.
             if !l.con_patron {
                 dp += " presentation:background-objects-visible=\"false\"";
             }
@@ -248,7 +248,7 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
                 continue;
             }
             if dibujo && f.marcador.is_some() {
-                // Un dibujo no tiene marcadores: lo que tienen dentro pasa a ser una forma corriente.
+                // A drawing has no placeholders: what they hold becomes an ordinary shape.
                 if f.vacio {
                     continue;
                 }
@@ -267,7 +267,7 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
             cuerpo += "</draw:page>";
             continue;
         }
-        // Notas del orador.
+        // Speaker notes.
         let notas_dp = ctx.auto.poner("drawing-page", "dp", "><style:drawing-page-properties presentation:display-header=\"false\" presentation:display-footer=\"false\" presentation:display-page-number=\"false\" presentation:display-date-time=\"false\"/>".into());
         let _ = write!(cuerpo, "<presentation:notes draw:style-name=\"{notas_dp}\"><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"14.848cm\" svg:height=\"{}\" svg:x=\"3.075cm\" svg:y=\"2.257cm\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm((14.848 * CM * p.alto as f64 / p.ancho.max(1) as f64) as Emu), i + 1);
         let mut n = Forma::nueva(Tipo::Geom { prst: "rect".into(), aj: vec![] });
@@ -286,7 +286,7 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
     )
 }
 
-/// Ids de las formas de una página que algún conector nombra y que están en la página.
+/// Ids of the shapes of a page that some connector names and that are on the page.
 fn vivos(v: &[Forma]) -> std::collections::HashSet<u32> {
     fn mete(v: &[Forma], existen: &mut std::collections::HashSet<u32>, citados: &mut Vec<u32>) {
         for f in v {
@@ -305,8 +305,8 @@ fn vivos(v: &[Forma]) -> std::collections::HashSet<u32> {
     citados.into_iter().collect()
 }
 
-/// Punto de conexión de OOXML (0 arriba, 1 izquierda, 2 abajo, 3 derecha) al de ODF (0 arriba,
-/// 1 derecha, 2 abajo, 3 izquierda): el mismo cambio de ida y de vuelta. Los demás no se traducen.
+/// OOXML connection point (0 top, 1 left, 2 bottom, 3 right) to the ODF one (0 top,
+/// 1 right, 2 bottom, 3 left): the same swap both ways. The others are not translated.
 fn punto_odf(idx: u32) -> Option<u32> {
     [0, 3, 2, 1].get(idx as usize).copied()
 }
@@ -344,7 +344,7 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
             }
             forma(&mut maestras, f, &mut ctx);
         }
-        // LibreOffice coloca los marcadores nuevos donde dice el patrón.
+        // LibreOffice places new placeholders where the master says.
         for (c, hay) in [(Clase::Titulo, hay_titulo), (Clase::Cuerpo, hay_cuerpo)] {
             if !hay && !dibujo {
                 let mut f = Forma::nueva(Tipo::Geom { prst: "rect".into(), aj: vec![] });
@@ -360,7 +360,7 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
             continue;
         }
         let _ = write!(maestras, "<presentation:notes style:page-layout-name=\"PM0\"><draw:page-thumbnail presentation:style-name=\"{n}-title\" draw:layer=\"backgroundobjects\" svg:width=\"14.848cm\" svg:height=\"8.35cm\" svg:x=\"3.075cm\" svg:y=\"2.257cm\" presentation:class=\"page\"/><draw:frame presentation:style-name=\"{n}-notes\" draw:layer=\"backgroundobjects\" svg:width=\"16.799cm\" svg:height=\"13.364cm\" svg:x=\"2.1cm\" svg:y=\"14.107cm\" presentation:class=\"notes\" presentation:placeholder=\"true\"><draw:text-box/></draw:frame></presentation:notes></style:master-page>");
-        // Estilos de presentación del patrón.
+        // Presentation styles of the master.
         let ancla = |c: Clase| pat.formas.iter().find(|f| f.marcador.is_some_and(|m| m.clase == c)).and_then(|f| f.texto.as_ref()).and_then(|t| t.anclaje);
         let va = |a: Option<Anclaje>, d: &str| match a {
             Some(Anclaje::Medio) => "middle".to_string(),
@@ -401,7 +401,7 @@ fn estilos(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<usi
     let fuentes: String = ctx.com.fuentes.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", esc(f), esc(&comillas(f)))).collect();
     let (pw, ph) = (cm(p.ancho), cm(p.alto));
     let orient = if p.ancho >= p.alto { "landscape" } else { "portrait" };
-    // La página de las notas solo hace falta en una presentación.
+    // The notes page is only needed in a presentation.
     let pm0 = if dibujo { "" } else { "<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"21cm\" fo:page-height=\"29.7cm\" style:print-orientation=\"portrait\"/></style:page-layout>" };
     format!(
         "{CAB}<office:document-styles {NS}><office:font-face-decls>{fuentes}</office:font-face-decls><office:styles>{objetos}\
@@ -462,7 +462,7 @@ fn relleno_atrs(f: &Relleno, ctx: &mut Ctx) -> String {
             if paradas.is_empty() {
                 return " draw:fill=\"none\"".into();
             }
-            // En ODF el radial empieza por fuera.
+            // In ODF the radial gradient starts from the outside.
             if g.radial {
                 paradas = paradas.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
             }
@@ -551,7 +551,7 @@ fn cuerpo_atrs(t: &Cuerpo, caja_texto: bool) -> String {
     s
 }
 
-/// Propiedades de párrafo y de letra de un nivel de un patrón (o de un estilo).
+/// Paragraph and font properties of one level of a master (or of a style).
 fn props_nivel(n: &Nivel, ctx: &mut Ctx, completo: bool) -> String {
     let mut o = String::new();
     let pp = parrafo_atrs(n, completo);
@@ -593,7 +593,7 @@ fn parrafo_atrs(p: &Parrafo, con_margen: bool) -> String {
     if let Some(e) = &p.interlineado {
         let _ = write!(s, " fo:line-height=\"{}\"", espacio_atr(e));
     }
-    // Los espacios antes y después en porcentaje no existen en ODF: se toman de 18 puntos.
+    // Percentage spacing before and after does not exist in ODF: it is taken relative to 18 points.
     let dist = |e: &Espacio| match e {
         Espacio::Pt(p) => pt(*p),
         Espacio::Pct(p) => pt(p * 18.),
@@ -639,7 +639,7 @@ fn letra_atrs(l: &Letra, ctx: &mut Ctx) -> String {
     s
 }
 
-/// Un nivel de un estilo de lista.
+/// One level of a list style.
 fn nivel_lista(k: usize, n: &Parrafo, v: Option<&Vineta>, ctx: &mut Ctx) -> String {
     let marg = n.marg_izq.unwrap_or((k as f64 * 0.9 * CM) as Emu + (0.6 * CM) as Emu);
     let sang = n.sangria.unwrap_or(-(0.6 * CM) as Emu);
@@ -674,7 +674,7 @@ fn nivel_lista(k: usize, n: &Parrafo, v: Option<&Vineta>, ctx: &mut Ctx) -> Stri
     }
 }
 
-/// Formato, prefijo y sufijo de ODF para un `buAutoNum`.
+/// ODF format, prefix and suffix for a `buAutoNum`.
 fn numeracion(t: &str) -> (&'static str, &'static str, &'static str) {
     let f = if t.starts_with("alphaLc") {
         "a"
@@ -701,7 +701,7 @@ fn numeracion(t: &str) -> (&'static str, &'static str, &'static str) {
     (f, pre, suf)
 }
 
-/// Caja con giro: `svg:x`... o `draw:transform`.
+/// Box with rotation: `svg:x`... or `draw:transform`.
 fn sitio(c: &Caja) -> String {
     let mut s = format!(" svg:width=\"{}\" svg:height=\"{}\"", cm(c.w.max(0)), cm(c.h.max(0)));
     if c.rot.abs() < 0.01 || (c.rot - 360.).abs() < 0.01 {
@@ -752,7 +752,7 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
         let _ = write!(nombre, " draw:id=\"{}\"", ctx.id_odf(k));
     }
     let descr = f.descripcion.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", esc(d))).unwrap_or_default();
-    // Propiedades gráficas.
+    // Graphic properties.
     let mut g = String::new();
     if let Some(r) = &f.relleno {
         g += &relleno_atrs(r, ctx);
@@ -767,7 +767,7 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
         let est = if g.is_empty() { pres } else { ctx.auto.poner("presentation", "pr", format!(" style:parent-style-name=\"{pres}\"><style:graphic-properties{g}/>")) };
         let marc = if f.vacio { " presentation:placeholder=\"true\"" } else { "" };
         let _ = write!(o, "<draw:frame{nombre} presentation:style-name=\"{est}\"{capa}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", sitio(&f.caja), clase_odf(m.clase));
-        // Imágenes y tablas dentro de un marcador.
+        // Images and tables inside a placeholder.
         match &f.tipo {
             Tipo::Imagen { medio, .. } => {
                 let h = ctx.medios.get(*medio).cloned().unwrap_or_default();
@@ -874,7 +874,7 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
             let c = &v[0];
             let t = f.texto.clone().unwrap_or_default();
             if !c.relleno {
-                // Camino sin relleno (línea abierta): ni el color de la forma lo rellena.
+                // Path without fill (open line): not even the shape's colour fills it.
                 g = " draw:fill=\"none\"".into();
                 if let Some(l) = &f.linea {
                     g += &linea_atrs(l, ctx);
@@ -918,9 +918,9 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
     }
 }
 
-/// Un camino de una sola pieza como `draw:polyline`, `draw:polygon` o `draw:path`: lo que Draw
-/// enseña como línea poligonal o curva editable, no como forma personalizada. Devuelve el nombre
-/// del elemento y sus atributos de geometría (en centésimas de milímetro, con los volteos aplicados).
+/// A single-piece path as `draw:polyline`, `draw:polygon` or `draw:path`: what Draw
+/// shows as an editable polyline or curve, not as a custom shape. Returns the element name
+/// and its geometry attributes (in hundredths of a millimetre, with flips applied).
 fn camino_dibujo(c: &Camino, caja: &Caja) -> (&'static str, String) {
     let (w, h) = ((caja.w as f64 / 360.).round().max(1.), (caja.h as f64 / 360.).round().max(1.));
     let (sx, sy) = (w / c.w.max(1e-6), h / c.h.max(1e-6));
@@ -958,7 +958,7 @@ fn camino_dibujo(c: &Camino, caja: &Caja) -> (&'static str, String) {
                 let _ = write!(d, "C{} {} {} {} {} {} ", a.0, a.1, b.0, b.1, e.0, e.1);
             }
             Cmd::Q(p) => {
-                // Curva cuadrática como cúbica: los puntos de control van a dos tercios.
+                // Quadratic curve as a cubic one: the control points go at two thirds.
                 let (p0, q1, q2) = (act, (p[0], p[1]), (p[2], p[3]));
                 let c1 = (p0.0 + 2. / 3. * (q1.0 - p0.0), p0.1 + 2. / 3. * (q1.1 - p0.1));
                 let c2 = (q2.0 + 2. / 3. * (q1.0 - q2.0), q2.1 + 2. / 3. * (q1.1 - q2.1));
@@ -975,10 +975,10 @@ fn camino_dibujo(c: &Camino, caja: &Caja) -> (&'static str, String) {
     ("draw:path", format!("{vista} svg:d=\"{}\"", d.trim_end()))
 }
 
-/// `draw:enhanced-geometry` con un camino explícito, para que LibreOffice no dependa de sus formas.
+/// `draw:enhanced-geometry` with an explicit path, so LibreOffice does not depend on its own shapes.
 fn geometria_odf(f: &Forma) -> String {
     let espejo = format!(" draw:mirror-horizontal=\"{}\" draw:mirror-vertical=\"{}\"", f.caja.fh, f.caja.fv);
-    // Centésimas de milímetro.
+    // Hundredths of a millimetre.
     let (w, h) = ((f.caja.w as f64 / 360.).max(1.), (f.caja.h as f64 / 360.).max(1.));
     match &f.tipo {
         Tipo::Caminos(v) if !v.is_empty() => {
@@ -988,7 +988,7 @@ fn geometria_odf(f: &Forma) -> String {
             format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\" draw:type=\"non-primitive\"{espejo} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), ruta.join(" "))
         }
         Tipo::Geom { prst, aj } => {
-            // Con ajustes, el tipo de LibreOffice los leería en sus unidades: mejor el de OOXML.
+            // With adjust values, LibreOffice's type would read them in its own units: better the OOXML one.
             let tipo = match geometria::nativa_de(prst).filter(|_| aj.is_empty()) {
                 Some(n) => n.to_string(),
                 None => format!("ooxml-{prst}"),
@@ -1083,7 +1083,7 @@ fn tabla(o: &mut String, t: &Tabla, ctx: &mut Ctx) {
     o.push_str("</table:table>");
 }
 
-/// Párrafos; en un marcador de cuerpo van dentro de listas anidadas que dan el nivel.
+/// Paragraphs; in a body placeholder they go inside nested lists that give the level.
 fn parrafos(o: &mut String, v: &[Parrafo], ctx: &mut Ctx, cuerpo: bool, niveles: &[Option<Parrafo>]) {
     if v.is_empty() {
         o.push_str("<text:p/>");
@@ -1093,8 +1093,8 @@ fn parrafos(o: &mut String, v: &[Parrafo], ctx: &mut Ctx, cuerpo: bool, niveles:
         let base = niveles.get(p.nivel as usize).cloned().flatten();
         let vineta = p.vineta.clone().or_else(|| base.as_ref().and_then(|b| b.vineta.clone()));
         let en_lista = if cuerpo { !matches!(vineta, Some(Vineta::Nada)) || p.nivel > 0 } else { matches!(vineta, Some(Vineta::Car { .. } | Vineta::Num { .. })) };
-        // Estilo de lista propio si la viñeta o sus márgenes no son los del patrón.
-        // LibreOffice no hereda bien la lista del estilo de presentación: cada lista lleva la suya.
+        // Own list style if the bullet or its margins are not the master's.
+        // LibreOffice does not inherit the list from the presentation style properly: each list carries its own.
         let propio = en_lista;
         let lista = if propio {
             let mut niv = String::new();
@@ -1172,7 +1172,7 @@ fn tramos(o: &mut String, v: &[Tramo], ctx: &mut Ctx) {
     }
 }
 
-/// Texto con los espacios seguidos, tabuladores y saltos que ODF pide escribir aparte.
+/// Text with the consecutive spaces, tabs and line breaks that ODF requires to be written separately.
 fn texto_odf(s: &str, inicio: &mut bool) -> String {
     let mut o = String::with_capacity(s.len());
     let mut espacios = 0usize;
@@ -1180,7 +1180,7 @@ fn texto_odf(s: &str, inicio: &mut bool) -> String {
         if *n == 0 {
             return;
         }
-        // Un espacio suelto vale tal cual salvo al principio; los demás, con `text:s`.
+        // A single space is kept as is except at the start; the rest, with `text:s`.
         if *inicio {
             let _ = write!(o, "<text:s{}/>", if *n > 1 { format!(" text:c=\"{n}\"") } else { String::new() });
         } else {

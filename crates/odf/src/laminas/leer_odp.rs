@@ -1,4 +1,4 @@
-//! ODP (y OTP) al modelo.
+//! ODP (and OTP) to the model.
 use super::dom::{self, El, Nodo};
 use super::geometria::{self, Calculo};
 use super::modelo::*;
@@ -18,22 +18,22 @@ struct Odp<'a, 'b> {
     comunes: HashMap<(&'a str, &'a str), &'a El>,
     defecto: HashMap<&'a str, &'a El>,
     listas: HashMap<(u8, &'a str), &'a El>,
-    /// `draw:gradient`, `draw:fill-image`, `draw:marker`, `draw:stroke-dash` por nombre.
+    /// `draw:gradient`, `draw:fill-image`, `draw:marker`, `draw:stroke-dash` by name.
     objetos: HashMap<(&'a str, &'a str), &'a El>,
     fuentes: HashMap<&'a str, String>,
     pies: HashMap<&'a str, String>,
     zip: RefCell<&'a mut Zip<'b>>,
-    /// `draw:id` o `xml:id` de ODF a un número, para que los conectores nombren sus formas.
+    /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
     ids: RefCell<HashMap<String, u32>>,
 }
 
-/// Lo que hereda el texto de su forma.
+/// What the text inherits from its shape.
 #[derive(Clone)]
 struct Base<'a> {
     cadena: Vec<&'a El>,
     lista: Option<&'a El>,
     ambito: Ambito,
-    /// Texto de un marcador de cuerpo: fuera de una lista no lleva viñeta.
+    /// Text of a body placeholder: outside a list it has no bullet.
     cuerpo: bool,
 }
 
@@ -44,7 +44,7 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
     leer_arboles(&contenido, &estilos, meta.as_ref(), z)
 }
 
-/// Lo mismo desde los árboles ya leídos. En un ODF plano son todos el mismo (`office:document`).
+/// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
 pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
     let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), comunes: HashMap::new(), defecto: HashMap::new(), listas: HashMap::new(), objetos: HashMap::new(), fuentes: HashMap::new(), pies: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()) };
     for (raiz, amb) in [(estilos, 1u8), (contenido, 0u8)] {
@@ -79,7 +79,7 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
             }
         }
     }
-    // Un dibujo (ODG) es lo mismo sin marcadores, notas ni transiciones.
+    // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = contenido.ruta(&["office:body", "office:presentation"]).or_else(|| contenido.ruta(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     for d in pres_el.todos("presentation:footer-decl") {
         if let Some(n) = d.atr("presentation:name") {
@@ -98,7 +98,7 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
         p.titulo = m.hijo("dc:title").map(|t| t.texto()).filter(|t| !t.is_empty());
         p.autor = m.hijo("dc:creator").or(m.hijo("meta:initial-creator")).map(|t| t.texto()).filter(|t| !t.is_empty());
     }
-    // Patrones.
+    // Masters.
     let paginas_maestras: Vec<&El> = estilos.ruta(&["office:master-styles"]).into_iter().flat_map(|m| m.todos("style:master-page")).collect();
     let mut tamanos = vec![];
     for m in &paginas_maestras {
@@ -158,7 +158,7 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
                 let auto = a("presentation:duration").and_then(duracion_ms).unwrap_or(0);
                 l.transicion.get_or_insert_with(|| Transicion { nombre: String::new(), atrs: vec![], dur_ms: None, auto_ms: None }).auto_ms = Some(auto);
             }
-            // Pie, fecha y número que el patrón enseña en esta diapositiva.
+            // Footer, date and number that the master shows on this slide.
             let pat = p.patrones.get(patron).cloned().unwrap_or_default();
             for (k, clase) in [("presentation:display-footer", Clase::Pie), ("presentation:display-page-number", Clase::Numero), ("presentation:display-date-time", Clase::Fecha)] {
                 if a(k) != Some("true") {
@@ -189,7 +189,7 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
                 }
             }
         }
-        // La transición también puede venir en la animación de la página.
+        // The transition can also come in the page's animation.
         if let Some(f) = pg.todos("anim:par").flat_map(|a| a.elems()).find_map(|a| a.buscar("anim:transitionFilter")) {
             let t = transicion_de_smil(f.atr("smil:type"), f.atr("smil:subtype"), f.atr("smil:direction"), f.atr("smil:fadeColor"));
             if let Some(mut t) = t {
@@ -225,11 +225,11 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
     Ok(p)
 }
 
-/// Extremo de un conector pegado a una forma sin decir a qué punto.
+/// End of a connector glued to a shape without saying at which point.
 const SIN_PUNTO: u32 = u32::MAX;
 
-/// Da punto de conexión a los extremos que no lo tienen (el lado más cercano de la forma) y quita
-/// los que apuntan a una forma que no está en la página.
+/// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
+/// those that point to a shape that is not on the page.
 fn resolver_enlaces(formas: &mut [Forma]) {
     fn cajas(v: &[Forma], m: &mut HashMap<u32, Caja>) {
         for f in v {
@@ -269,7 +269,7 @@ fn resolver_enlaces(formas: &mut [Forma]) {
     sigue(formas, &m);
 }
 
-/// LibreOffice llama `pageN` a las diapositivas sin nombre.
+/// LibreOffice calls unnamed slides `pageN`.
 fn es_nombre_auto(n: &str) -> bool {
     n.strip_prefix("page").is_some_and(|r| r.parse::<u32>().is_ok())
 }
@@ -278,7 +278,7 @@ pub fn sin_comillas(s: &str) -> String {
     s.split(',').next().unwrap_or("").trim().trim_matches(|c| c == '\'' || c == '"').to_string()
 }
 
-/// Longitud de ODF (`2.5cm`, `10mm`, `12pt`, `1in`) en EMU.
+/// ODF length (`2.5cm`, `10mm`, `12pt`, `1in`) in EMU.
 pub fn medida(s: &str) -> Option<Emu> {
     let s = s.trim();
     let i = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
@@ -332,7 +332,7 @@ pub fn duracion_ms(s: &str) -> Option<u32> {
     v.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v * f).clamp(0., 3.6e6) as u32)
 }
 
-/// Ángulo de ODF en grados (sin unidad, décimas de grado como escribía LibreOffice).
+/// ODF angle in degrees (without a unit, tenths of a degree as LibreOffice used to write).
 fn grados(s: &str) -> f64 {
     let s = s.trim();
     let v = |x: &str| x.trim().parse::<f64>().unwrap_or(0.);
@@ -347,20 +347,20 @@ fn grados(s: &str) -> f64 {
     }
 }
 
-/// Primer valor de un atributo de propiedades a lo largo de la cadena de estilos.
+/// First value of a property attribute along the style chain.
 fn prop<'x>(c: &[&'x El], tipo: &str, k: &str) -> Option<&'x str> {
     c.iter().find_map(|e| {
         e.hijo(tipo).and_then(|p| p.atr(k)).or_else(|| if tipo == "style:graphic-properties" { e.hijo("loext:graphic-properties").and_then(|p| p.atr(k)) } else { None })
     })
 }
 
-/// `draw:id` o `xml:id` de una forma.
+/// `draw:id` or `xml:id` of a shape.
 fn id_odf(e: &El) -> Option<&str> {
     e.atr("draw:id").or(e.atr("xml:id")).filter(|i| !i.is_empty())
 }
 
 impl<'a, 'b> Odp<'a, 'b> {
-    /// Número de un id de ODF (el mismo para quien lo define y quien lo nombra).
+    /// Number of an ODF id (the same for whoever defines it and whoever names it).
     fn id(&self, s: &str) -> u32 {
         let mut m = self.ids.borrow_mut();
         let n = m.len() as u32 + 1;
@@ -370,7 +370,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         let auto = if amb == Ambito::Contenido { &self.auto_c } else { &self.auto_e };
         auto.get(&(fam, n)).or_else(|| self.comunes.get(&(fam, n))).copied()
     }
-    /// El estilo, sus padres y el predeterminado de la familia. `todo` falso: solo el propio.
+    /// The style, its parents and the family's default. `todo` false: only the style itself.
     fn cadena(&self, fam: &str, n: Option<&str>, amb: Ambito, todo: bool) -> Vec<&'a El> {
         let mut v = vec![];
         let mut e = n.and_then(|n| self.estilo(fam, n, amb));
@@ -477,7 +477,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(e) = m.atr("draw:style-name").and_then(|n| self.estilo("drawing-page", n, Ambito::Estilos)) {
             pat.fondo = self.relleno(&[e], "style:drawing-page-properties", p);
         }
-        // Fondo al estilo antiguo, en el estilo de presentación «-background».
+        // Old-style background, in the "-background" presentation style.
         if pat.fondo.is_none() {
             let c = self.cadena("presentation", Some(&format!("{nombre}-background")), Ambito::Estilos, true);
             pat.fondo = self.relleno(&c, "style:graphic-properties", p);
@@ -581,7 +581,7 @@ impl<'a, 'b> Odp<'a, 'b> {
 
     fn forma(&self, e: &El, amb: Ambito, p: &mut Pres) -> Option<Forma> {
         let clase = e.atr("presentation:class").and_then(clase_de);
-        // En las notas del patrón y en los folletos sobran.
+        // In the master's notes and in handouts they are not needed.
         if matches!(clase, Some(Clase::MiniDiapo)) {
             return None;
         }
@@ -592,7 +592,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             _ => ("graphic", e.atr("draw:style-name")),
         };
         let cadena = self.cadena(fam, est, amb, true);
-        // Los marcadores de las diapositivas heredan del patrón: solo cuenta su estilo automático.
+        // Slide placeholders inherit from the master: only their automatic style counts.
         let auto = if amb == Ambito::Contenido { &self.auto_c } else { &self.auto_e };
         let propia: Vec<&El> = if marcador.is_some() && amb == Ambito::Contenido { est.and_then(|n| auto.get(&(fam, n)).copied()).into_iter().collect() } else { cadena.clone() };
         let mut f = Forma::nueva(Tipo::Geom { prst: "rect".into(), aj: vec![] });
@@ -692,9 +692,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 f.tipo = Tipo::Conector(prst.into());
                 f.relleno = None;
                 if e.es("draw:connector") {
-                    // Punto de conexión de ODF (0 arriba, 1 derecha, 2 abajo, 3 izquierda) al de OOXML
-                    // (0 arriba, 1 izquierda, 2 abajo, 3 derecha). Sin punto propio, se elige luego el
-                    // lado más cercano (`SIN_PUNTO`).
+                    // ODF connection point (0 top, 1 right, 2 bottom, 3 left) to the OOXML one
+                    // (0 top, 1 left, 2 bottom, 3 right). Without a point of its own, the nearest
+                    // side is chosen later (`SIN_PUNTO`).
                     let lado = |forma: &str, punto: &str| {
                         let id = self.id(e.atr(forma)?);
                         let idx = match e.atr(punto).and_then(|v| v.trim().parse::<u32>().ok()) {
@@ -761,7 +761,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         Some(f)
     }
 
-    /// `rect(arriba, derecha, abajo, izquierda)` en fracciones del tamaño natural de la imagen.
+    /// `rect(top, right, bottom, left)` in fractions of the image's natural size.
     fn recorte(&self, c: &str, h: &str) -> Option<[f64; 4]> {
         let v: Vec<Emu> = c.trim().strip_prefix("rect(")?.strip_suffix(')')?.split([',', ' ']).filter(|x| !x.trim().is_empty()).filter_map(|x| if x.trim() == "auto" { Some(0) } else { medida(x) }).collect();
         let [t, r, b, l] = v[..] else { return None };
@@ -798,7 +798,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             return Tipo::Geom { prst: "rect".into(), aj: vec![] };
         }
         let vb: Vec<f64> = g.atr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
-        // Sin caja propia, el camino va en centésimas de milímetro de la forma (o en `sub-view-size`).
+        // Without its own box, the path is in hundredths of a millimetre of the shape (or in `sub-view-size`).
         let logico = ((caja.w as f64 / 360.).max(1.), (caja.h as f64 / 360.).max(1.));
         let vista = match vb[..] {
             [x, y, w, h] if w > 0. && h > 0. => [x, y, w, h],
@@ -917,7 +917,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
     }
 
-    /// `lista` con estilo: el párrafo lleva su viñeta; `sin` y fuera de lista: explícitamente ninguna.
+    /// `lista` with a style: the paragraph carries its bullet; `sin` and outside a list: explicitly none.
     fn parrafo(&self, e: &El, b: &Base<'a>, nivel: u8, lista: Option<&'a El>, sin: bool) -> Parrafo {
         let cad = self.cadena("paragraph", e.atr("text:style-name"), b.ambito, true);
         let cad: Vec<&El> = cad.into_iter().filter(|x| !x.es("style:default-style")).collect();
@@ -940,7 +940,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         p.fin = letra.clone();
         let mut espacio = true;
         self.tramos(e, &letra, None, &mut p.tramos, &mut espacio, 0, b.ambito);
-        // Los espacios del final no se ven.
+        // Trailing spaces are not visible.
         if let Some(Tramo::Texto(t, _)) = p.tramos.last_mut() {
             let n = t.trim_end_matches(' ').len();
             t.truncate(n);
@@ -1034,7 +1034,7 @@ fn poner(o: &mut Vec<Tramo>, s: String, l: Letra) {
     o.push(Tramo::Texto(s, l));
 }
 
-/// `_20_` y compañía en los nombres de estilo.
+/// `_20_` and friends in style names.
 fn decodificar(n: &str) -> String {
     let mut o = String::new();
     let mut r = n;
@@ -1075,7 +1075,7 @@ fn clase_de(c: &str) -> Option<Clase> {
     })
 }
 
-/// Primera imagen que se puede ver de un marco (salta SVG y metarchivos si hay otra).
+/// First viewable image of a frame (skips SVG and metafiles if there is another one).
 fn imagen_de(e: &El) -> Option<&El> {
     let mut imgs: Vec<&El> = e.todos("draw:image").collect();
     for o in e.todos("draw:object").chain(e.todos("draw:object-ole")) {
@@ -1088,7 +1088,7 @@ fn imagen_de(e: &El) -> Option<&El> {
     imgs.iter().find(|i| !malo(i)).or(imgs.first()).copied()
 }
 
-/// Ruta dentro del paquete, solo si existe en él.
+/// Path inside the package, only if it exists there.
 fn interna(h: &str, nombres: &[String]) -> Option<String> {
     let h = h.trim().trim_start_matches("./");
     if h.contains("://") || h.starts_with('/') || h.contains("..") {
@@ -1138,13 +1138,13 @@ pub fn caja_de(v: &[Forma]) -> Caja {
     Caja { x: x0, y: y0, w: x1 - x0, h: y1 - y0, ..Default::default() }
 }
 
-/// Sitio de una forma, con su giro (`draw:transform`).
+/// Position of a shape, with its rotation (`draw:transform`).
 fn caja_odf(e: &El) -> Caja {
     let v = |k: &str| e.atr(k).and_then(medida).unwrap_or(0);
     let (w, h) = (v("svg:width").max(0), v("svg:height").max(0));
     let mut c = Caja { x: v("svg:x"), y: v("svg:y"), w, h, ..Default::default() };
     let Some(t) = e.atr("draw:transform") else { return c };
-    // Matriz [a b; d e] y traslación (tx, ty): x' = a x + b y + tx.
+    // Matrix [a b; d e] and translation (tx, ty): x' = a x + b y + tx.
     let (mut a, mut b, mut d, mut ee, mut tx, mut ty) = (1f64, 0f64, 0f64, 1f64, c.x as f64, c.y as f64);
     let mut r = t;
     let mut vueltas = 0;
@@ -1162,7 +1162,7 @@ fn caja_odf(e: &El) -> Caja {
             "rotate" => {
                 let al = args.first().and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.);
                 let (s, co) = al.sin_cos();
-                // Gira lo hecho hasta ahora: x' = x cos + y sin, y' = -x sin + y cos.
+                // Rotates what has been built so far: x' = x cos + y sin, y' = -x sin + y cos.
                 let m = |x: f64, y: f64| (x * co + y * s, -x * s + y * co);
                 let (na, nd) = m(a, d);
                 let (nb, ne) = m(b, ee);
@@ -1250,7 +1250,7 @@ fn parrafo_props(c: &[&El]) -> Parrafo {
     }
 }
 
-/// Viñeta, margen izquierdo y sangría de un nivel (de 0) de un estilo de lista.
+/// Bullet, left margin and indent of one level (0-based) of a list style.
 fn vineta(l: &El, nivel: usize, o: &Odp<'_, '_>) -> (Option<Vineta>, Option<Emu>, Option<Emu>) {
     let n = (nivel + 1).to_string();
     let Some(x) = l.elems().find(|e| e.atr("text:level") == Some(&n)) else { return (None, None, None) };
@@ -1319,7 +1319,7 @@ fn degradado(g: &El, alfa: f32) -> Degradado {
     if paradas.len() < 2 {
         paradas = vec![(0., c(ini)), (1., c(fin))];
     }
-    // El borde es la parte del principio sin mezclar.
+    // The border is the unblended part at the start.
     if borde > 0. {
         for p in &mut paradas {
             p.0 = borde + p.0 * (1. - borde);
@@ -1334,7 +1334,7 @@ fn degradado(g: &El, alfa: f32) -> Degradado {
             Degradado { paradas: v, angulo: angulo as f32, radial: false }
         }
         "radial" | "ellipsoid" | "square" | "rectangular" => {
-            // En ODF el color inicial queda fuera; en OOXML la primera parada es el centro.
+            // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = paradas.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
             Degradado { paradas: v, angulo: 0., radial: true }
         }
@@ -1342,7 +1342,7 @@ fn degradado(g: &El, alfa: f32) -> Degradado {
     }
 }
 
-/// `0.5pt solid #000000` a línea.
+/// `0.5pt solid #000000` to a line.
 fn borde_odf(s: &str) -> Option<Linea> {
     let t: Vec<&str> = s.split_whitespace().collect();
     if t.is_empty() || t[0] == "none" || t.contains(&"none") {
