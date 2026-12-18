@@ -1,128 +1,128 @@
 //! Tools > Goal seek, and descriptive statistics.
-use super::datos::{Acc, Panel};
+use super::data::{DataAction, Panel};
 use super::*;
-use ::hoja::objetivo::{Hallado, Sitio};
+use ::spreadsheet::goal::{Found, CellPos};
 
-pub(super) struct PanelObjetivo {
-    pub pestana: u64,
-    pub foco: u8,
+pub(super) struct GoalSeekPanel {
+    pub tab: u64,
+    pub focus: u8,
     /// Formula cell, target value and variable cell.
-    pub campos: Vec<Campo>,
-    hallado: Option<(Hallado, Sitio)>,
+    pub fields: Vec<TextField>,
+    found: Option<(Found, CellPos)>,
 }
-const ANCHO: f32 = 420.;
-const ROTULOS: [&str; 3] = ["Celda con la fórmula", "Valor buscado", "Celda variable"];
+const WIDTH: f32 = 420.;
+const LABELS: [&str; 3] = ["Celda con la fórmula", "Valor buscado", "Celda variable"];
 
 impl App {
-    pub(super) fn abrir_objetivo(&mut self) {
-        let Some((hoja, _, (f, c))) = self.hoja_y_seleccion() else { return };
-        let Some(v) = self.vista_hoja() else { return };
+    pub(super) fn open_goal_seek(&mut self) {
+        let Some((sheet, _, (f, c))) = self.sheet_and_selection() else { return };
+        let Some(v) = self.sheet_view() else { return };
         // The cursor on a formula is the usual start; the variable is left to the user.
-        let formula = v.libro.hojas[hoja].celda(f, c).is_some_and(|x| x.formula);
-        let a1 = format!("{}{}", ::hoja::letras(c), f + 1);
-        let campos = vec![Campo::nuevo(if formula { &a1 } else { "" }), Campo::nuevo(""), Campo::nuevo(if formula { "" } else { &a1 })];
-        let foco = if formula { 1 } else { 0 };
-        self.datos.panel = Some(Panel::Objetivo(PanelObjetivo { pestana: self.pestana_actual(), foco, campos, hallado: None }));
-        if let Some(Panel::Objetivo(p)) = &mut self.datos.panel {
-            p.campos[foco as usize].todo();
+        let formula = v.workbook.sheets[sheet].cell(f, c).is_some_and(|x| x.formula);
+        let a1 = format!("{}{}", ::spreadsheet::letters(c), f + 1);
+        let fields = vec![TextField::new(if formula { &a1 } else { "" }), TextField::new(""), TextField::new(if formula { "" } else { &a1 })];
+        let focus = if formula { 1 } else { 0 };
+        self.data.panel = Some(Panel::GoalSeek(GoalSeekPanel { tab: self.current_tab(), focus, fields, found: None }));
+        if let Some(Panel::GoalSeek(p)) = &mut self.data.panel {
+            p.fields[focus as usize].all();
         }
     }
     /// A cell typed as `B2` or `Sheet!B2`.
-    fn sitio(&mut self, t: &str) -> Option<Sitio> {
-        let v = self.vista_hoja()?;
+    fn position(&mut self, t: &str) -> Option<CellPos> {
+        let v = self.sheet_view()?;
         let t = t.trim().trim_start_matches('=');
         let (h, r) = match t.rsplit_once('!') {
-            Some((n, r)) => (v.libro.indice_hoja(n.trim_matches('\''))?, r),
+            Some((n, r)) => (v.workbook.sheet_index(n.trim_matches('\''))?, r),
             None => (v.idx, t),
         };
-        let (f, c) = ::hoja::referencia(&r.replace('$', ""))?;
+        let (f, c) = ::spreadsheet::cell_ref(&r.replace('$', ""))?;
         Some((h, f, c))
     }
-    pub(super) fn aceptar_objetivo(&mut self) {
-        let Some(Panel::Objetivo(p)) = &self.datos.panel else { return };
-        if let Some((h, (vh, vf, vc))) = p.hallado {
+    pub(super) fn accept_goal_seek(&mut self) {
+        let Some(Panel::GoalSeek(p)) = &self.data.panel else { return };
+        if let Some((h, (vh, vf, vc))) = p.found {
             // Apply: the value goes into the variable cell, as one undo step.
             let t = crate::regional::decimal(h.x.to_string());
-            if self.editar(|e, v| e.escribir(&mut v.libro, vh, vec![(vf, vc, t)])).is_some() {
-                self.datos.panel = None;
+            if self.edit(|e, v| e.write(&mut v.workbook, vh, vec![(vf, vc, t)])).is_some() {
+                self.data.panel = None;
             }
             return;
         }
-        let textos: Vec<String> = p.campos.iter().map(|c| c.texto.clone()).collect();
-        let Some(formula) = self.sitio(&textos[0]) else { return self.anotar("Escribe la celda de la fórmula, como B5") };
-        let Some(variable) = self.sitio(&textos[2]) else { return self.anotar("Escribe la celda variable, como B2") };
-        let Some(objetivo) = ::hoja::entrada::numero(&textos[1], 0., false).map(|x| x.0) else { return self.anotar("Escribe el valor buscado, un número") };
-        if let Some(h) = self.editar(|e, v| e.buscar_objetivo(&mut v.libro, formula, objetivo, variable)) {
-            if let Some(Panel::Objetivo(p)) = &mut self.datos.panel {
-                p.hallado = Some((h, variable));
+        let texts: Vec<String> = p.fields.iter().map(|c| c.text.clone()).collect();
+        let Some(formula) = self.position(&texts[0]) else { return self.notify("Escribe la celda de la fórmula, como B5") };
+        let Some(variable) = self.position(&texts[2]) else { return self.notify("Escribe la celda variable, como B2") };
+        let Some(goal) = ::spreadsheet::input::number(&texts[1], 0., false).map(|x| x.0) else { return self.notify("Escribe el valor buscado, un número") };
+        if let Some(h) = self.edit(|e, v| e.goal_seek(&mut v.workbook, formula, goal, variable)) {
+            if let Some(Panel::GoalSeek(p)) = &mut self.data.panel {
+                p.found = Some((h, variable));
             }
         }
     }
-    pub(super) fn tecla_objetivo(&mut self, k: Tecla, m: Mods, texto: Option<&str>) {
-        let Some(Panel::Objetivo(p)) = &mut self.datos.panel else { return };
+    pub(super) fn goal_seek_key(&mut self, k: Key, m: Mods, text: Option<&str>) {
+        let Some(Panel::GoalSeek(p)) = &mut self.data.panel else { return };
         match k {
-            Tecla::Esc => self.datos.panel = None,
-            Tecla::Intro => self.aceptar_objetivo(),
-            Tecla::Tab | Tecla::Aba | Tecla::Arr if p.hallado.is_none() => {
-                let atras = m.mayus || k == Tecla::Arr;
-                p.foco = if atras { (p.foco + 2) % 3 } else { (p.foco + 1) % 3 };
-                let i = p.foco as usize;
-                p.campos[i].todo();
+            Key::Esc => self.data.panel = None,
+            Key::Enter => self.accept_goal_seek(),
+            Key::Tab | Key::Down | Key::Up if p.found.is_none() => {
+                let back = m.shift || k == Key::Up;
+                p.focus = if back { (p.focus + 2) % 3 } else { (p.focus + 1) % 3 };
+                let i = p.focus as usize;
+                p.fields[i].all();
             }
-            _ if p.hallado.is_none() => {
-                let i = (p.foco as usize).min(2);
-                p.campos[i].tecla(k, m, texto);
+            _ if p.found.is_none() => {
+                let i = (p.focus as usize).min(2);
+                p.fields[i].key(k, m, text);
             }
             _ => {}
         }
     }
-    pub(super) fn pintar_objetivo(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(Panel::Objetivo(p)) = &self.datos.panel else { return };
-        let (campos, foco, hallado) = (p.campos.clone(), p.foco, p.hallado);
-        let alto = 40. + 3. * 32. + if hallado.is_some() { 48. } else { 0. } + 50.;
-        let (x, y) = self.marco_panel(o, aw, ah, ANCHO, alto, "Buscar objetivo", t);
+    pub(super) fn paint_goal_seek(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(Panel::GoalSeek(p)) = &self.data.panel else { return };
+        let (fields, focus, found) = (p.fields.clone(), p.focus, p.found);
+        let height = 40. + 3. * 32. + if found.is_some() { 48. } else { 0. } + 50.;
+        let (x, y) = self.panel_frame(o, aw, ah, WIDTH, height, "Buscar objetivo", t);
         let mut yy = y + 36.;
-        for (i, c) in campos.iter().enumerate() {
-            self.rotulo(o, ROTULOS[i], x + 12., yy + 12., TAM, t.tenue, false);
-            let caja = [x + 170., yy, ANCHO - 182., 24.];
-            if hallado.is_some() {
-                self.recortado(o, &c.texto, caja[0] + 5., caja[1] + 12., caja[2] - 10., TAM, t.texto);
+        for (i, c) in fields.iter().enumerate() {
+            self.label(o, LABELS[i], x + 12., yy + 12., SIZE, t.muted, false);
+            let bbox = [x + 170., yy, WIDTH - 182., 24.];
+            if found.is_some() {
+                self.clipped(o, &c.text, bbox[0] + 5., bbox[1] + 12., bbox[2] - 10., SIZE, t.text);
             } else {
-                self.campo_panel(o, c, caja, i as u8, foco == i as u8, t);
+                self.panel_field(o, c, bbox, i as u8, focus == i as u8, t);
             }
             yy += 32.;
         }
-        let (si, no) = match hallado {
+        let (on, no) = match found {
             Some((h, _)) => {
-                let x_txt = corto(h.x);
-                let r_txt = corto(h.resultado);
-                self.rotulo(o, &format!("Hallado: {} = {x_txt}", campos[2].texto.trim().to_uppercase()), x + 12., yy + 10., TAM, t.texto, false);
-                self.rotulo(o, &trf!("La fórmula da {}. ¿Poner ese valor en la celda?", r_txt), x + 12., yy + 30., TAM, t.tenue, false);
+                let x_txt = short(h.x);
+                let r_txt = short(h.result);
+                self.label(o, &format!("Hallado: {} = {x_txt}", fields[2].text.trim().to_uppercase()), x + 12., yy + 10., SIZE, t.text, false);
+                self.label(o, &trf!("La fórmula da {}. ¿Poner ese valor en la celda?", r_txt), x + 12., yy + 30., SIZE, t.muted, false);
                 ("Aplicar", "Descartar")
             }
             None => ("Buscar", "Cancelar"),
         };
-        let w = self.boton(o, si, x + 8., y + alto - 38., 30., Accion::Datos(Acc::Aceptar), t);
-        self.boton(o, no, x + 14. + w, y + alto - 38., 30., Accion::Datos(Acc::Cancelar), t);
+        let w = self.button(o, on, x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);
+        self.button(o, no, x + 14. + w, y + height - 38., 30., Action::Data(DataAction::Cancel), t);
     }
-    pub(super) fn estadisticas(&mut self) {
-        let Some((hoja, r, (f, c))) = self.hoja_y_seleccion() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let Some(h) = v.hoja() else { return };
-        let r = if (r.f0, r.c0) == (r.f1, r.c1) { super::hoja::bloque_entero(&h, f, c) } else { r };
+    pub(super) fn statistics(&mut self) {
+        let Some((sheet, r, (f, c))) = self.sheet_and_selection() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        let r = if (r.f0, r.c0) == (r.f1, r.c1) { super::sheet::whole_block(&h, f, c) } else { r };
         // Titles if the first row has text over numbers.
-        let texto = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo != ::hoja::Tipo::Num && x.tipo != ::hoja::Tipo::Vacia);
-        let titulos = r.f1 > r.f0 && (r.c0..=r.c1).any(|c| texto(r.f0, c)) && (r.c0..=r.c1).any(|c| !texto(r.f0 + 1, c));
-        if let Some(i) = self.editar(|e, v| e.estadisticas(&mut v.libro, hoja, r, titulos)) {
-            if let Some(v) = self.vista_hoja() {
-                v.ir_a_hoja(i);
+        let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != ::spreadsheet::Kind::Num && x.kind != ::spreadsheet::Kind::Blank);
+        let titles = r.f1 > r.f0 && (r.c0..=r.c1).any(|c| text(r.f0, c)) && (r.c0..=r.c1).any(|c| !text(r.f0 + 1, c));
+        if let Some(i) = self.edit(|e, v| e.statistics(&mut v.workbook, sheet, r, titles)) {
+            if let Some(v) = self.sheet_view() {
+                v.go_to_sheet(i);
             }
         }
     }
 }
 
 /// A number with at most ten decimals and the locale's decimal separator.
-fn corto(x: f64) -> String {
+fn short(x: f64) -> String {
     let s = format!("{x:.10}");
     let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.') } else { &s };
     if s == "-0" { "0".into() } else { crate::regional::decimal(s.to_string()) }

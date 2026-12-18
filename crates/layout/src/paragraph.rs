@@ -1,395 +1,395 @@
 //! From a paragraph to lines.
-use crate::paginas::Motor;
-use crate::{color_autor, mayusculas, Dibujado, EnlacePag, Globo, Sale, TextoPag, Tras};
-use dibujo::{Cara, Forma, Orden, Patron};
-use documento::*;
+use crate::pages::Engine;
+use crate::{author_color, caps, DrawList, PageLink, Balloon, SourcePos, PageText, After};
+use render::{Face, Shape, Command, Dash};
+use document::*;
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
-pub(crate) enum Tipo {
-    Texto(Arc<Forma>),
-    Espacio(Arc<Forma>),
+pub(crate) enum Kind {
+    Text(Arc<Shape>),
+    Space(Arc<Shape>),
     Tab,
-    Objeto(Arc<Objeto>),
-    Ecuacion(Arc<ecuaciones::Dibujada>),
-    SaltoLinea,
-    SaltoPagina,
-    SaltoColumna,
+    Object(Arc<Object>),
+    Equation(Arc<equations::Drawn>),
+    LineBreak,
+    PageBreak,
+    ColumnBreak,
     /// No size: it only carries the note or the floating object.
-    Ancla,
+    Anchor,
     /// The hyphen of a word split by hyphenation: drawn only if it ends the line.
-    Guion(Arc<Forma>),
+    Hyphen(Arc<Shape>),
 }
 #[derive(Clone, Debug)]
-pub(crate) struct Atomo {
-    pub tipo: Tipo,
-    pub ancho: f32,
+pub(crate) struct Atom {
+    pub kind: Kind,
+    pub width: f32,
     /// The line can be broken after it.
-    pub corte: bool,
+    pub cut: bool,
     pub prop: Arc<PropC>,
-    pub cara: Arc<Cara>,
-    pub tam: f32,
-    pub sube: f32,
-    pub nota: Option<usize>,
+    pub face: Arc<Face>,
+    pub size: f32,
+    pub rise: f32,
+    pub note: Option<usize>,
     /// Offset when drawing (list markers to the right).
-    pub desv: f32,
-    pub sale: Sale,
+    pub offset: f32,
+    pub source: SourcePos,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) enum Salto {
-    Pagina,
-    Columna,
+pub(crate) enum Break {
+    Page,
+    Column,
 }
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Linea {
-    pub alto: f32,
-    pub d: Dibujado,
-    pub notas: Vec<usize>,
-    pub salto: Option<Salto>,
-    pub flotantes: Vec<Arc<Objeto>>,
+pub(crate) struct Line {
+    pub height: f32,
+    pub d: DrawList,
+    pub notes: Vec<usize>,
+    pub brk: Option<Break>,
+    pub floats: Vec<Arc<Object>>,
     /// Baseline, from the top of the line.
     pub base: f32,
 }
 
-pub(crate) fn espaciar(f: &Arc<Forma>, e: f32) -> Arc<Forma> {
+pub(crate) fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
     if e == 0. {
         return f.clone();
     }
     let mut x = 0.;
-    let glifos = f
-        .glifos
+    let glyphs = f
+        .glyphs
         .iter()
         .map(|g| {
             let mut g = *g;
             g.x += x;
-            g.avance += e;
+            g.advance += e;
             x += e;
             g
         })
         .collect();
-    Arc::new(Forma { texto: f.texto.clone(), caras: f.caras.clone(), glifos, ancho: f.ancho + x })
+    Arc::new(Shape { text: f.text.clone(), faces: f.faces.clone(), glyphs, width: f.width + x })
 }
 
-fn ideograma(c: char) -> bool {
+fn ideograph(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
 }
 
-impl Motor<'_> {
-    pub(crate) fn cara_de(&mut self, c: &PropC) -> Arc<Cara> {
-        self.f.buscar(&c.fuente, c.negrita, c.cursiva)
+impl Engine<'_> {
+    pub(crate) fn face_of(&mut self, c: &PropC) -> Arc<Face> {
+        self.f.find(&c.font, c.bold, c.italic)
     }
 
-    fn texto(&mut self, s: &str, prop: &Arc<PropC>, sale: Sale, v: &mut Vec<Atomo>) {
-        let cara = self.cara_de(prop);
-        let mut tam = prop.tam;
-        let mut sube = prop.elevacion;
-        if prop.posicion != 0 {
-            sube += tam * if prop.posicion > 0 { 0.34 } else { -0.14 };
-            tam *= 0.65;
+    fn text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {
+        let face = self.face_of(prop);
+        let mut size = prop.size;
+        let mut rise = prop.raise;
+        if prop.position != 0 {
+            rise += size * if prop.position > 0 { 0.34 } else { -0.14 };
+            size *= 0.65;
         }
-        let mayus;
-        let s = if prop.mayusculas {
-            mayus = mayusculas(s);
-            &mayus
+        let shift;
+        let s = if prop.caps {
+            shift = caps(s);
+            &shift
         } else {
             s
         };
-        let mut ini = 0;
-        let mut trozos: Vec<(usize, usize, bool, bool)> = vec![];
+        let mut begin = 0;
+        let mut chunks: Vec<(usize, usize, bool, bool)> = vec![];
         let mut it = s.char_indices().peekable();
-        let mut esp = None;
+        let mut spacing = None;
         while let Some((i, c)) = it.next() {
-            let fin = i + c.len_utf8();
+            let end = i + c.len_utf8();
             let es = c == ' ' || c == '\u{2003}' || c == '\u{2002}' || c == '\u{3000}';
-            if esp.is_some_and(|e| e != es) && i > ini {
-                trozos.push((ini, i, esp == Some(true), esp == Some(true)));
-                ini = i;
+            if spacing.is_some_and(|e| e != es) && i > begin {
+                chunks.push((begin, i, spacing == Some(true), spacing == Some(true)));
+                begin = i;
             }
-            esp = Some(es);
-            let sig = it.peek().map(|x| x.1);
-            let guion = matches!(c, '-' | '–' | '—') && i > ini && sig.is_some_and(|x| x.is_alphabetic());
-            if !es && (guion || ideograma(c) || sig.is_some_and(ideograma) || c == '\u{200b}') || fin - ini > 4000 {
-                trozos.push((ini, fin, es, true));
-                ini = fin;
-                esp = None;
+            spacing = Some(es);
+            let next = it.peek().map(|x| x.1);
+            let dash = matches!(c, '-' | '–' | '—') && i > begin && next.is_some_and(|x| x.is_alphabetic());
+            if !es && (dash || ideograph(c) || next.is_some_and(ideograph) || c == '\u{200b}') || end - begin > 4000 {
+                chunks.push((begin, end, es, true));
+                begin = end;
+                spacing = None;
             }
         }
-        if ini < s.len() {
-            trozos.push((ini, s.len(), esp == Some(true), esp == Some(true)));
+        if begin < s.len() {
+            chunks.push((begin, s.len(), spacing == Some(true), spacing == Some(true)));
         }
-        for (a, b, es, corte) in trozos {
+        for (a, b, es, cut) in chunks {
             let t = &s[a..b];
-            if prop.versalitas && !es && t.chars().any(char::is_lowercase) {
+            if prop.small_caps && !es && t.chars().any(char::is_lowercase) {
                 // Lower case as small capitals.
                 let mut k = 0;
                 while k < t.len() {
                     let min = t[k..].chars().next().is_some_and(char::is_lowercase);
                     let n = t[k..].char_indices().find(|(_, c)| c.is_lowercase() != min).map_or(t.len() - k, |x| x.0);
-                    let u = mayusculas(&t[k..k + n]);
-                    let s = Sale { ini: sale.ini + if sale.fijo { 0 } else { (a + k) as u32 }, ..sale };
+                    let u = caps(&t[k..k + n]);
+                    let s = SourcePos { begin: source.begin + if source.fixed { 0 } else { (a + k) as u32 }, ..source };
                     k += n;
-                    let tt = if min { tam * 0.8 } else { tam };
-                    self.poner_texto(&u, false, corte && k >= t.len(), prop, &cara, tt, sube, s, v);
+                    let tt = if min { size * 0.8 } else { size };
+                    self.set_text(&u, false, cut && k >= t.len(), prop, &face, tt, rise, s, v);
                 }
             } else {
-                let s = Sale { ini: sale.ini + if sale.fijo { 0 } else { a as u32 }, ..sale };
-                self.poner_texto(t, es, corte, prop, &cara, tam, sube, s, v);
+                let s = SourcePos { begin: source.begin + if source.fixed { 0 } else { a as u32 }, ..source };
+                self.set_text(t, es, cut, prop, &face, size, rise, s, v);
             }
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn poner_texto(&mut self, t: &str, es: bool, corte: bool, prop: &Arc<PropC>, cara: &Arc<Cara>, tam: f32, sube: f32, sale: Sale, v: &mut Vec<Atomo>) {
-        let f = self.f.formar(cara, t);
-        let f = espaciar(&f, prop.espaciado / tam);
-        v.push(Atomo {
-            ancho: f.ancho * tam,
-            tipo: if es { Tipo::Espacio(f) } else { Tipo::Texto(f) },
-            corte,
+    fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, v: &mut Vec<Atom>) {
+        let f = self.f.shape_text(face, t);
+        let f = letter_space(&f, prop.char_spacing / size);
+        v.push(Atom {
+            width: f.width * size,
+            kind: if es { Kind::Space(f) } else { Kind::Text(f) },
+            cut,
             prop: prop.clone(),
-            cara: cara.clone(),
-            tam,
-            sube,
-            nota: None,
-            desv: 0.,
-            sale,
+            face: face.clone(),
+            size,
+            rise,
+            note: None,
+            offset: 0.,
+            source,
         });
     }
 
-    pub(crate) fn atomos(&mut self, p: &Parrafo) -> Vec<Atomo> {
+    pub(crate) fn atoms(&mut self, p: &Paragraph) -> Vec<Atom> {
         let mut v = vec![];
-        let suelto = |tipo, prop: &Arc<PropC>, cara: Arc<Cara>, corte| Atomo {
-            tipo,
-            ancho: 0.,
-            corte,
+        let loose = |kind, prop: &Arc<PropC>, face: Arc<Face>, cut| Atom {
+            kind,
+            width: 0.,
+            cut,
             prop: prop.clone(),
-            cara,
-            tam: prop.tam,
-            sube: 0.,
-            nota: None,
-            desv: 0.,
-            sale: Sale::default(),
+            face,
+            size: prop.size,
+            rise: 0.,
+            note: None,
+            offset: 0.,
+            source: SourcePos::default(),
         };
-        if let Some(m) = &p.marca {
+        if let Some(m) = &p.mark {
             let n = v.len();
-            self.texto(&m.texto, &m.prop, Sale::default(), &mut v);
-            let an: f32 = v[n..].iter().map(|a| a.ancho).sum();
-            let k = match m.alin {
-                Alin::Derecha => 1.,
-                Alin::Centro => 0.5,
+            self.text(&m.text, &m.prop, SourcePos::default(), &mut v);
+            let an: f32 = v[n..].iter().map(|a| a.width).sum();
+            let k = match m.align {
+                Align::Right => 1.,
+                Align::Center => 0.5,
                 _ => 0.,
             };
             for a in &mut v[n..] {
-                a.desv = -an * k;
-                a.corte = false;
+                a.offset = -an * k;
+                a.cut = false;
                 if k == 1. {
-                    a.desv += 0.;
+                    a.offset += 0.;
                 }
             }
             if k > 0. {
                 // The marker is drawn towards the left: it does not take its whole width.
                 if let Some(u) = v.last_mut() {
-                    u.ancho -= an * k;
+                    u.width -= an * k;
                 }
             }
-            let cara = self.cara_de(&m.prop);
+            let face = self.face_of(&m.prop);
             if m.tab {
-                v.push(suelto(Tipo::Tab, &m.prop, cara, false));
-            } else if m.espacio {
-                self.texto(" ", &m.prop, Sale::default(), &mut v);
+                v.push(loose(Kind::Tab, &m.prop, face, false));
+            } else if m.space {
+                self.text(" ", &m.prop, SourcePos::default(), &mut v);
             }
         }
         let mut pos = 0;
-        for t in &p.trozos {
-            let sale = Sale { p: p.id, ini: pos, fijo: !matches!(t.cont, Cont::Texto(_)), idioma: t.prop.idioma };
-            pos += t.cont.largo() as u32;
+        for t in &p.chunks {
+            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), lang: t.prop.lang };
+            pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
-            if !self.doc.ver_cambios && t.prop.cambio.as_ref().is_some_and(|c| c.tipo == TipoRev::Borrado) {
+            if !self.doc.show_changes && t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted) {
                 continue;
             }
-            let desde = v.len();
-            let cara = |s: &mut Self| s.cara_de(&t.prop);
-            match &t.cont {
-                Cont::Texto(s) => {
+            let from = v.len();
+            let face = |s: &mut Self| s.face_of(&t.prop);
+            match &t.content {
+                RunContent::Text(s) => {
                     // Tabs and stray breaks inside the text count as spaces.
                     if s.contains(['\n', '\r', '\t']) {
-                        self.texto(&s.replace(['\n', '\r', '\t'], " "), &t.prop, sale, &mut v)
+                        self.text(&s.replace(['\n', '\r', '\t'], " "), &t.prop, source, &mut v)
                     } else {
-                        self.texto(s, &t.prop, sale, &mut v)
+                        self.text(s, &t.prop, source, &mut v)
                     }
                 }
-                Cont::Tab => {
-                    let c = cara(self);
-                    v.push(suelto(Tipo::Tab, &t.prop, c, true))
+                RunContent::Tab => {
+                    let c = face(self);
+                    v.push(loose(Kind::Tab, &t.prop, c, true))
                 }
-                Cont::SaltoLinea => {
-                    let c = cara(self);
-                    v.push(suelto(Tipo::SaltoLinea, &t.prop, c, true))
+                RunContent::LineBreak => {
+                    let c = face(self);
+                    v.push(loose(Kind::LineBreak, &t.prop, c, true))
                 }
-                Cont::SaltoPagina => {
-                    let c = cara(self);
-                    v.push(suelto(Tipo::SaltoPagina, &t.prop, c, true))
+                RunContent::PageBreak => {
+                    let c = face(self);
+                    v.push(loose(Kind::PageBreak, &t.prop, c, true))
                 }
-                Cont::SaltoColumna => {
-                    let c = cara(self);
-                    v.push(suelto(Tipo::SaltoColumna, &t.prop, c, true))
+                RunContent::ColumnBreak => {
+                    let c = face(self);
+                    v.push(loose(Kind::ColumnBreak, &t.prop, c, true))
                 }
-                Cont::NumPagina => {
-                    let s = self.num_pagina.clone();
-                    self.texto(&s, &t.prop, sale, &mut v)
+                RunContent::PageNum => {
+                    let s = self.page_num.clone();
+                    self.text(&s, &t.prop, source, &mut v)
                 }
-                Cont::NumPaginas => {
-                    self.usa_total |= self.en_cuerpo;
+                RunContent::PageCount => {
+                    self.uses_total |= self.in_body;
                     let s = self.total.to_string();
-                    self.texto(&s, &t.prop, sale, &mut v)
+                    self.text(&s, &t.prop, source, &mut v)
                 }
-                Cont::Nota(i) => {
+                RunContent::Note(i) => {
                     let mut q = (*t.prop).clone();
-                    q.posicion = 1;
+                    q.position = 1;
                     let n = v.len();
-                    let s = self.doc.notas.get(*i).map(|n| n.marca.clone()).unwrap_or_default();
+                    let s = self.doc.notes.get(*i).map(|n| n.mark.clone()).unwrap_or_default();
                     let q = Arc::new(q);
                     if s.is_empty() {
-                        let c = cara(self);
-                        v.push(suelto(Tipo::Ancla, &q, c, false));
+                        let c = face(self);
+                        v.push(loose(Kind::Anchor, &q, c, false));
                     } else {
-                        self.texto(&s, &q, sale, &mut v);
+                        self.text(&s, &q, source, &mut v);
                     }
                     if let Some(a) = v.get_mut(n) {
-                        a.nota = Some(*i);
+                        a.note = Some(*i);
                     }
                 }
-                Cont::Objeto(o) => {
-                    let c = cara(self);
-                    let mut a = suelto(Tipo::Objeto(o.clone()), &t.prop, c, true);
-                    if o.ancla.is_none() {
-                        a.ancho = o.ancho;
+                RunContent::Object(o) => {
+                    let c = face(self);
+                    let mut a = loose(Kind::Object(o.clone()), &t.prop, c, true);
+                    if o.anchor.is_none() {
+                        a.width = o.width;
                         if let Some(u) = v.last_mut() {
-                            u.corte = true;
+                            u.cut = true;
                         }
                     }
                     v.push(a);
                 }
-                Cont::Ecuacion(e) => {
-                    let c = cara(self);
-                    v.push(crate::formula::atomo(self, e, &t.prop, c));
+                RunContent::Equation(e) => {
+                    let c = face(self);
+                    v.push(crate::formula::atom(self, e, &t.prop, c));
                 }
-                Cont::Field(c) => {
-                    let s = c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.idioma));
-                    self.texto(&s, &t.prop, sale, &mut v)
+                RunContent::Field(c) => {
+                    let s = c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.lang));
+                    self.text(&s, &t.prop, source, &mut v)
                 }
             }
-            for a in &mut v[desde..] {
-                if sale.fijo {
-                    a.sale = sale;
+            for a in &mut v[from..] {
+                if source.fixed {
+                    a.source = source;
                 }
             }
         }
         // A place for the cursor in a list with no text or after a final line break.
-        let salto = matches!(p.trozos.last(), Some(Trozo { cont: Cont::SaltoLinea, .. }));
-        if salto || p.trozos.is_empty() && !v.is_empty() {
-            let c = self.cara_de(&p.fin);
-            let mut a = suelto(Tipo::Ancla, &p.fin, c, false);
-            a.sale = Sale { p: p.id, ini: pos, ..Default::default() };
+        let brk = matches!(p.chunks.last(), Some(Run { content: RunContent::LineBreak, .. }));
+        if brk || p.chunks.is_empty() && !v.is_empty() {
+            let c = self.face_of(&p.end);
+            let mut a = loose(Kind::Anchor, &p.end, c, false);
+            a.source = SourcePos { p: p.id, begin: pos, ..Default::default() };
             v.push(a);
         }
         v
     }
 
     /// Natural height: ascent and descent.
-    fn metricas(a: &Atomo) -> (f32, f32) {
-        match &a.tipo {
-            Tipo::Objeto(o) if o.ancla.is_none() => (o.alto, 0.),
-            Tipo::Ecuacion(e) => (e.alto, e.prof),
-            Tipo::Objeto(_) | Tipo::Ancla => (0., 0.),
+    fn metrics(a: &Atom) -> (f32, f32) {
+        match &a.kind {
+            Kind::Object(o) if o.anchor.is_none() => (o.height, 0.),
+            Kind::Equation(e) => (e.height, e.depth),
+            Kind::Object(_) | Kind::Anchor => (0., 0.),
             _ => {
-                let t = a.prop.tam;
-                let (mut s, mut b) = ((a.cara.ascenso + a.cara.entrelinea) * t, a.cara.descenso * t);
-                if a.prop.elevacion > 0. {
-                    s += a.prop.elevacion;
+                let t = a.prop.size;
+                let (mut s, mut b) = ((a.face.ascent + a.face.line_gap) * t, a.face.descent * t);
+                if a.prop.raise > 0. {
+                    s += a.prop.raise;
                 } else {
-                    b -= a.prop.elevacion;
+                    b -= a.prop.raise;
                 }
                 (s, b)
             }
         }
     }
 
-    pub(crate) fn alto_vacio(&mut self, p: &Parrafo) -> f32 {
-        let c = self.cara_de(&p.fin);
-        altura(&p.prop.interlinea, (c.ascenso + c.entrelinea) * p.fin.tam, c.descenso * p.fin.tam).0
+    pub(crate) fn empty_height(&mut self, p: &Paragraph) -> f32 {
+        let c = self.face_of(&p.end);
+        line_height(&p.prop.line_spacing, (c.ascent + c.line_gap) * p.end.size, c.descent * p.end.size).0
     }
 
     /// Lays out the line that starts at atom `i`. `x0` and `x1`: limits relative to the column.
-    pub(crate) fn linea(&mut self, p: &Parrafo, v: &mut Vec<Atomo>, i: usize, x0: f32, x1: f32, ancho_col: f32) -> (Linea, usize) {
+    pub(crate) fn line(&mut self, p: &Paragraph, v: &mut Vec<Atom>, i: usize, x0: f32, x1: f32, col_width: f32) -> (Line, usize) {
         let pr = &p.prop;
-        let primera = i == 0;
-        let izq = x0.max(pr.izq);
-        let ini = if primera { (pr.izq + pr.primera).max(x0.min(pr.izq + pr.primera)) } else { izq };
-        let ini = if x0 > 0. { ini.max(x0) } else { ini };
-        let der = (ancho_col - pr.der).min(x1);
-        let der = if der - ini < 6. { ini + 6f32.max((x1 - ini).min(36.)) } else { der };
+        let first_line = i == 0;
+        let left = x0.max(pr.left);
+        let begin = if first_line { (pr.left + pr.first_line).max(x0.min(pr.left + pr.first_line)) } else { left };
+        let begin = if x0 > 0. { begin.max(x0) } else { begin };
+        let right = (col_width - pr.right).min(x1);
+        let right = if right - begin < 6. { begin + 6f32.max((x1 - begin).min(36.)) } else { right };
         let mut pos: Vec<f32> = vec![];
-        let mut x = ini;
+        let mut x = begin;
         let mut j = i;
         // Last possible break: next atom.
-        let mut corte: Option<usize> = None;
-        let mut tras_tab = 0;
-        let mut lideres: Vec<(f32, f32, char, usize)> = vec![];
-        let mut fin_forzado = false;
-        let mut salto = None;
+        let mut cut: Option<usize> = None;
+        let mut after_tab = 0;
+        let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
+        let mut forced_end = false;
+        let mut brk = None;
         while j < v.len() {
             let a = &v[j];
-            match &a.tipo {
-                Tipo::SaltoLinea => {
+            match &a.kind {
+                Kind::LineBreak => {
                     pos.push(x);
                     j += 1;
-                    fin_forzado = true;
+                    forced_end = true;
                     break;
                 }
-                Tipo::SaltoPagina | Tipo::SaltoColumna => {
-                    salto = Some(if matches!(a.tipo, Tipo::SaltoPagina) { Salto::Pagina } else { Salto::Columna });
+                Kind::PageBreak | Kind::ColumnBreak => {
+                    brk = Some(if matches!(a.kind, Kind::PageBreak) { Break::Page } else { Break::Column });
                     pos.push(x);
                     j += 1;
-                    fin_forzado = true;
+                    forced_end = true;
                     break;
                 }
-                Tipo::Tab => {
-                    let (hasta, lider) = self.tabulador(pr, v, j, x, der);
-                    if hasta > der + 0.5 && j > i && x > izq + 1. && corte.is_some() {
+                Kind::Tab => {
+                    let (until, leader) = self.tab_stop(pr, v, j, x, right);
+                    if until > right + 0.5 && j > i && x > left + 1. && cut.is_some() {
                         // Does not fit: moves to the next line.
                         break;
                     }
-                    if let Some(l) = lider {
-                        lideres.push((x, hasta, l, j));
+                    if let Some(l) = leader {
+                        leaders.push((x, until, l, j));
                     }
                     pos.push(x);
-                    x = hasta;
+                    x = until;
                     j += 1;
-                    corte = Some(j);
-                    tras_tab = j;
+                    cut = Some(j);
+                    after_tab = j;
                     continue;
                 }
-                Tipo::Guion(_) => {
+                Kind::Hyphen(_) => {
                     // Left by an earlier layout: it only counts if the line ends here.
                     pos.push(x);
                     j += 1;
-                    if v.get(j).is_some_and(|n| x + n.ancho <= der + 0.05) {
-                        corte = Some(j);
+                    if v.get(j).is_some_and(|n| x + n.width <= right + 0.05) {
+                        cut = Some(j);
                         continue;
                     }
-                    x += v[j - 1].ancho;
+                    x += v[j - 1].width;
                     break;
                 }
                 _ => {}
             }
-            let colgado = matches!(a.tipo, Tipo::Espacio(_));
-            if x + a.ancho > der + 0.05 && !colgado && a.ancho > 0. {
+            let hanging = matches!(a.kind, Kind::Space(_));
+            if x + a.width > right + 0.05 && !hanging && a.width > 0. {
                 // The word that starts here does not fit: part of it, with a hyphen.
-                if (corte == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation {
-                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], der - x) {
+                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation {
+                    if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x) {
                         pos.push(x);
-                        pos.push(x + m.ancho);
+                        pos.push(x + m.width);
                         v[j] = m;
                         v.insert(j + 1, g);
                         v.insert(j + 2, n);
@@ -397,33 +397,33 @@ impl Motor<'_> {
                         break;
                     }
                 }
-                if let Some(c) = corte.filter(|c| *c > i) {
+                if let Some(c) = cut.filter(|c| *c > i) {
                     j = c;
                     pos.truncate(c - i);
                     break;
                 }
                 // Nowhere to break: the word is split.
-                let solo = j == i || pos.iter().zip(&v[i..]).all(|(_, a)| a.ancho == 0.);
-                if let Tipo::Texto(f) = &a.tipo {
+                let only = j == i || pos.iter().zip(&v[i..]).all(|(_, a)| a.width == 0.);
+                if let Kind::Text(f) = &a.kind {
                     let f = f.clone();
-                    let t = f.texto.to_string();
-                    let mut b = f.byte_en(((der - x) / a.tam - 0.3).max(0.)).min(t.len());
+                    let t = f.text.to_string();
+                    let mut b = f.byte_at(((right - x) / a.size - 0.3).max(0.)).min(t.len());
                     while b > 0 && !t.is_char_boundary(b) {
                         b -= 1;
                     }
-                    if b == 0 && solo {
+                    if b == 0 && only {
                         b = t.chars().next().map_or(0, char::len_utf8);
                     }
                     if b > 0 && b < t.len() {
                         let base = v[j].clone();
-                        let mut mitad = |s: &str, desde: usize| {
-                            let f = self.f.formar(&base.cara, s);
-                            let f = espaciar(&f, base.prop.espaciado / base.tam);
-                            Atomo { ancho: f.ancho * base.tam, tipo: Tipo::Texto(f), corte: true, sale: Sale { ini: base.sale.ini + if base.sale.fijo { 0 } else { desde as u32 }, ..base.sale }, ..base.clone() }
+                        let mut half = |s: &str, from: usize| {
+                            let f = self.f.shape_text(&base.face, s);
+                            let f = letter_space(&f, base.prop.char_spacing / base.size);
+                            Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
-                        let (m, mut n) = (mitad(&t[..b], 0), mitad(&t[b..], b));
-                        n.corte = base.corte;
-                        n.nota = None;
+                        let (m, mut n) = (half(&t[..b], 0), half(&t[b..], b));
+                        n.cut = base.cut;
+                        n.note = None;
                         v[j] = m;
                         v.insert(j + 1, n);
                         pos.push(x);
@@ -431,15 +431,15 @@ impl Motor<'_> {
                         break;
                     }
                 }
-                if !solo {
+                if !only {
                     break;
                 }
             }
             pos.push(x);
-            x += v[j].ancho;
+            x += v[j].width;
             j += 1;
-            if v[j - 1].corte {
-                corte = Some(j);
+            if v[j - 1].cut {
+                cut = Some(j);
             }
         }
         if j == i {
@@ -448,265 +448,265 @@ impl Motor<'_> {
             j = i + 1;
         }
         pos.truncate(j - i);
-        lideres.retain(|l| l.3 < j);
-        let ultima = j >= v.len();
+        leaders.retain(|l| l.3 < j);
+        let last = j >= v.len();
         let at = &v[i..j];
         // Usable width, without the trailing spaces.
-        let mut util = at.len();
-        while util > 0 && (matches!(at[util - 1].tipo, Tipo::Espacio(_) | Tipo::SaltoLinea | Tipo::SaltoPagina | Tipo::SaltoColumna)) {
-            util -= 1;
+        let mut useful = at.len();
+        while useful > 0 && (matches!(at[useful - 1].kind, Kind::Space(_) | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak)) {
+            useful -= 1;
         }
-        let fin = if util > 0 { pos[util - 1] + at[util - 1].ancho } else { ini };
-        let sobra = der - fin;
+        let end = if useful > 0 { pos[useful - 1] + at[useful - 1].width } else { begin };
+        let excess = right - end;
         let mut extra = 0.;
-        let mut mueve = 0.;
-        if lideres.is_empty() && sobra > 0. {
-            match pr.alin {
-                Alin::Centro => mueve = sobra / 2.,
-                Alin::Derecha => mueve = sobra,
-                Alin::Justificado if !ultima && !fin_forzado => {
-                    let n = at[tras_tab.max(i) - i..util.max(tras_tab.max(i) - i)].iter().filter(|a| matches!(a.tipo, Tipo::Espacio(_))).count();
+        let mut moves = 0.;
+        if leaders.is_empty() && excess > 0. {
+            match pr.align {
+                Align::Center => moves = excess / 2.,
+                Align::Right => moves = excess,
+                Align::Justified if !last && !forced_end => {
+                    let n = at[after_tab.max(i) - i..useful.max(after_tab.max(i) - i)].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
                     if n > 0 {
-                        extra = sobra / n as f32;
+                        extra = excess / n as f32;
                     }
                 }
                 _ => {}
             }
         }
         let (mut asc, mut desc) = (0f32, 0f32);
-        for a in at.iter().filter(|a| !matches!(a.tipo, Tipo::SaltoPagina)) {
-            let (s, b) = Self::metricas(a);
+        for a in at.iter().filter(|a| !matches!(a.kind, Kind::PageBreak)) {
+            let (s, b) = Self::metrics(a);
             asc = asc.max(s);
             desc = desc.max(b);
         }
         if asc + desc == 0. {
-            let c = self.cara_de(&p.fin);
-            (asc, desc) = ((c.ascenso + c.entrelinea) * p.fin.tam, c.descenso * p.fin.tam);
+            let c = self.face_of(&p.end);
+            (asc, desc) = ((c.ascent + c.line_gap) * p.end.size, c.descent * p.end.size);
         }
-        let hay_objeto = at.iter().any(|a| matches!(&a.tipo, Tipo::Objeto(o) if o.ancla.is_none()));
-        let (alto, base) = match pr.interlinea {
+        let has_object = at.iter().any(|a| matches!(&a.kind, Kind::Object(o) if o.anchor.is_none()));
+        let (height, base) = match pr.line_spacing {
             // Images are not clipped by an exact line spacing.
-            Interlinea::Exacto(e) if hay_objeto && asc > e => (asc + desc, asc),
+            LineRule::Exact(e) if has_object && asc > e => (asc + desc, asc),
             // Multiple line spacing only enlarges the text, not the image.
-            Interlinea::Multiple(m) if hay_objeto => {
-                let c = self.cara_de(&p.fin);
-                let extra = (c.alto() * p.fin.tam * (m - 1.)).max(0.);
+            LineRule::Multiple(m) if has_object => {
+                let c = self.face_of(&p.end);
+                let extra = (c.height() * p.end.size * (m - 1.)).max(0.);
                 (asc + desc + extra, asc + extra)
             }
-            _ => altura(&pr.interlinea, asc, desc),
+            _ => line_height(&pr.line_spacing, asc, desc),
         };
-        let mut l = Linea { alto, salto, base, ..Default::default() };
-        let mut corre = mueve;
-        let mut cambiada = false;
-        let nada = {
-            let c = self.cara_de(&p.fin);
-            self.f.formar(&c, "")
+        let mut l = Line { height, brk, base, ..Default::default() };
+        let mut shift = moves;
+        let mut changed = false;
+        let nothing = {
+            let c = self.face_of(&p.end);
+            self.f.shape_text(&c, "")
         };
         for (k, (a, x)) in at.iter().zip(&pos).enumerate() {
-            let x = x + corre + a.desv;
-            let mut w = a.ancho;
-            if matches!(a.tipo, Tipo::Tab) {
+            let x = x + shift + a.offset;
+            let mut w = a.width;
+            if matches!(a.kind, Kind::Tab) {
                 w = pos.get(k + 1).map_or(0., |s| s - pos[k]);
             }
-            if matches!(a.tipo, Tipo::Guion(_)) && k + 1 < at.len() {
+            if matches!(a.kind, Kind::Hyphen(_)) && k + 1 < at.len() {
                 w = 0.;
             }
-            if extra > 0. && k < util && k + i >= tras_tab && matches!(a.tipo, Tipo::Espacio(_)) {
+            if extra > 0. && k < useful && k + i >= after_tab && matches!(a.kind, Kind::Space(_)) {
                 w += extra;
-                corre += extra;
+                shift += extra;
             }
-            l.notas.extend(a.nota);
-            if let Some(c) = a.prop.fondo.filter(|_| w > 0. && k < util.max(1)) {
-                l.d.ord.push(Orden::Rect { x, y: base - asc, w, h: asc + desc, color: c });
+            l.notes.extend(a.note);
+            if let Some(c) = a.prop.background.filter(|_| w > 0. && k < useful.max(1)) {
+                l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
             // What is not text also takes a place, for the cursor and for copying.
-            let vacio = |l: &mut Linea, w: f32, tras| l.d.textos.push(TextoPag { x, y: 0., w, h: alto, tam: a.tam, forma: nada.clone(), tras, sale: a.sale });
-            match &a.tipo {
-                Tipo::Texto(f) | Tipo::Espacio(f) => {
-                    if k >= util && matches!(a.tipo, Tipo::Espacio(_)) {
-                        w = w.min((der - x).max(0.));
+            let empty = |l: &mut Line, w: f32, following| l.d.texts.push(PageText { x, y: 0., w, h: height, size: a.size, shape: nothing.clone(), following, source: a.source });
+            match &a.kind {
+                Kind::Text(f) | Kind::Space(f) => {
+                    if k >= useful && matches!(a.kind, Kind::Space(_)) {
+                        w = w.min((right - x).max(0.));
                     }
-                    if matches!(a.tipo, Tipo::Texto(_)) {
-                        l.d.ord.push(Orden::Texto {
+                    if matches!(a.kind, Kind::Text(_)) {
+                        l.d.cmds.push(Command::Text {
                             x,
-                            y: base - a.sube,
-                            tam: a.tam,
-                            color: self.color_cambio(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo))),
-                            forma: f.clone(),
-                            giro: 0.,
+                            y: base - a.rise,
+                            size: a.size,
+                            color: self.change_color(a).or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background))),
+                            shape: f.clone(),
+                            rotation: 0.,
                         });
                     }
-                    l.d.textos.push(TextoPag { x, y: 0., w, h: alto, tam: a.tam, forma: f.clone(), tras: Tras::Nada, sale: a.sale });
+                    l.d.texts.push(PageText { x, y: 0., w, h: height, size: a.size, shape: f.clone(), following: After::Nothing, source: a.source });
                 }
-                Tipo::Objeto(o) if o.ancla.is_none() => {
-                    let d = self.objeto(&o.dibujo, o.ancho, o.alto);
-                    l.d.meter(d, x, base - o.alto - a.prop.elevacion);
-                    l.d.objetos.push(crate::ObjetoPag { caja: [x, base - o.alto - a.prop.elevacion, o.ancho, o.alto], sale: a.sale, flotante: false });
-                    vacio(&mut l, w, Tras::Nada);
+                Kind::Object(o) if o.anchor.is_none() => {
+                    let d = self.object(&o.drawing, o.width, o.height);
+                    l.d.put(d, x, base - o.height - a.prop.raise);
+                    l.d.objects.push(crate::PageObject { bbox: [x, base - o.height - a.prop.raise, o.width, o.height], source: a.source, floating: false });
+                    empty(&mut l, w, After::Nothing);
                 }
-                Tipo::Ecuacion(e) => {
-                    crate::formula::dibujar(&mut l.d, e, x, base);
-                    vacio(&mut l, w, Tras::Nada);
+                Kind::Equation(e) => {
+                    crate::formula::draw(&mut l.d, e, x, base);
+                    empty(&mut l, w, After::Nothing);
                 }
-                Tipo::Objeto(o) => {
-                    l.flotantes.push(o.clone());
-                    vacio(&mut l, 0., Tras::Nada);
+                Kind::Object(o) => {
+                    l.floats.push(o.clone());
+                    empty(&mut l, 0., After::Nothing);
                 }
-                Tipo::Tab => vacio(&mut l, w, Tras::Tab),
-                Tipo::Guion(f) => {
+                Kind::Tab => empty(&mut l, w, After::Tab),
+                Kind::Hyphen(f) => {
                     if k + 1 == at.len() {
-                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo)));
-                        l.d.ord.push(Orden::Texto { x, y: base - a.sube, tam: a.tam, color, forma: f.clone(), giro: 0. });
+                        let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+                        l.d.cmds.push(Command::Text { x, y: base - a.rise, size: a.size, color, shape: f.clone(), rotation: 0. });
                     }
                 }
-                Tipo::Ancla | Tipo::SaltoLinea | Tipo::SaltoPagina | Tipo::SaltoColumna => vacio(&mut l, 0., Tras::Nada),
+                Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),
             }
-            if k >= util && util > 0 {
+            if k >= useful && useful > 0 {
                 continue;
             }
-            let rev = self.color_cambio(a);
-            cambiada |= a.prop.cambio.is_some() && self.doc.ver_cambios;
-            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.fondo.or(pr.fondo)));
-            let g = (a.prop.tam / 16.).max(0.5);
-            let mut raya = |y: f32, patron| {
+            let rev = self.change_color(a);
+            changed |= a.prop.change.is_some() && self.doc.show_changes;
+            let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
+            let g = (a.prop.size / 16.).max(0.5);
+            let mut rule = |y: f32, dash| {
                 if w > 0. {
-                    l.d.ord.push(Orden::Linea { x0: x, y0: y, x1: x + w, y1: y, grosor: g, color, patron });
+                    l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness: g, color, dash });
                 }
             };
-            if let Some(s) = a.prop.subrayado {
-                let y = base + a.prop.tam * 0.12;
+            if let Some(s) = a.prop.underline {
+                let y = base + a.prop.size * 0.12;
                 let pt = match s {
-                    Subrayado::Puntos => Patron::Puntos,
-                    Subrayado::Rayas => Patron::Rayas,
-                    _ => Patron::Continuo,
+                    Underline::Points => Dash::Points,
+                    Underline::Dashed => Dash::Dashed,
+                    _ => Dash::Solid,
                 };
-                raya(y, pt);
-                if s == Subrayado::Doble {
-                    raya(y + g * 2., pt);
+                rule(y, pt);
+                if s == Underline::Double {
+                    rule(y + g * 2., pt);
                 }
             }
-            let tipo = a.prop.cambio.as_ref().filter(|_| rev.is_some()).map(|c| c.tipo);
-            if tipo == Some(TipoRev::Insertado) && a.prop.subrayado.is_none() {
-                raya(base + a.prop.tam * 0.12, Patron::Continuo);
+            let kind = a.prop.change.as_ref().filter(|_| rev.is_some()).map(|c| c.kind);
+            if kind == Some(RevisionKind::Inserted) && a.prop.underline.is_none() {
+                rule(base + a.prop.size * 0.12, Dash::Solid);
             }
-            if a.prop.tachado || tipo == Some(TipoRev::Borrado) {
-                raya(base - a.sube - a.tam * 0.26, Patron::Continuo);
+            if a.prop.strike || kind == Some(RevisionKind::Deleted) {
+                rule(base - a.rise - a.size * 0.26, Dash::Solid);
             }
-            if let Some(d) = a.prop.enlace.as_ref().filter(|_| w > 0.) {
-                match l.d.enlaces.last_mut() {
-                    Some(e) if e.destino == *d && (e.caja[0] + e.caja[2] - x).abs() < 1. => e.caja[2] = x + w - e.caja[0],
-                    _ => l.d.enlaces.push(EnlacePag { caja: [x, 0., w, alto], destino: d.clone() }),
+            if let Some(d) = a.prop.link.as_ref().filter(|_| w > 0.) {
+                match l.d.links.last_mut() {
+                    Some(e) if e.target == *d && (e.bbox[0] + e.bbox[2] - x).abs() < 1. => e.bbox[2] = x + w - e.bbox[0],
+                    _ => l.d.links.push(PageLink { bbox: [x, 0., w, height], target: d.clone() }),
                 }
             }
-            if let Some(d) = a.prop.comentario.as_ref().filter(|_| w > 0.) {
-                match l.d.comentarios.last_mut() {
-                    Some(e) if e.destino == *d && (e.caja[0] + e.caja[2] - x).abs() < 1. => e.caja[2] = x + w - e.caja[0],
+            if let Some(d) = a.prop.comment.as_ref().filter(|_| w > 0.) {
+                match l.d.comments.last_mut() {
+                    Some(e) if e.target == *d && (e.bbox[0] + e.bbox[2] - x).abs() < 1. => e.bbox[2] = x + w - e.bbox[0],
                     _ => {
-                        l.d.comentarios.push(EnlacePag { caja: [x, 0., w, alto], destino: d.clone() });
+                        l.d.comments.push(PageLink { bbox: [x, 0., w, height], target: d.clone() });
                         for i in d.split(' ').filter_map(|i| i.parse::<usize>().ok()) {
-                            if let Some(c) = self.doc.comentarios.get(i).filter(|_| !l.d.globos.iter().any(|g| g.comentario == i)) {
-                                l.d.globos.push(Globo { x, y: 0., h: alto, comentario: i, datos: Arc::new(c.clone()) });
+                            if let Some(c) = self.doc.comments.get(i).filter(|_| !l.d.balloons.iter().any(|g| g.comment == i)) {
+                                l.d.balloons.push(Balloon { x, y: 0., h: height, comment: i, data: Arc::new(c.clone()) });
                             }
                         }
                     }
                 }
             }
         }
-        for (a, b, c, k) in lideres {
+        for (a, b, c, k) in leaders {
             let at = &v[k];
-            let f = self.f.formar(&at.cara, &c.to_string());
-            let paso = f.ancho * at.tam;
-            if paso <= 0. {
+            let f = self.f.shape_text(&at.face, &c.to_string());
+            let step = f.width * at.size;
+            if step <= 0. {
                 continue;
             }
             // Aligned across lines: positions that are multiples of the step.
-            let (ia, ib) = ((a / paso).ceil() as i32 + 1, (b / paso).floor() as i32 - 1);
+            let (ia, ib) = ((a / step).ceil() as i32 + 1, (b / step).floor() as i32 - 1);
             let n = (ib - ia).clamp(0, 600) as usize;
             if n > 0 {
-                let f = self.f.formar(&at.cara, &c.to_string().repeat(n));
-                l.d.ord.push(Orden::Texto {
-                    x: ia as f32 * paso + mueve,
+                let f = self.f.shape_text(&at.face, &c.to_string().repeat(n));
+                l.d.cmds.push(Command::Text {
+                    x: ia as f32 * step + moves,
                     y: base,
-                    tam: at.tam,
+                    size: at.size,
                     color: at.prop.color.unwrap_or(0),
-                    forma: f,
-                    giro: 0.,
+                    shape: f,
+                    rotation: 0.,
                 });
             }
         }
-        if cambiada || p.cambio_marca.is_some() && self.doc.ver_cambios && ultima {
+        if changed || p.mark_revision.is_some() && self.doc.show_changes && last {
             // Bar in the margin, like in LibreOffice.
-            l.d.ord.push(Orden::Linea { x0: -10., y0: 0., x1: -10., y1: alto, grosor: 1., color: 0x404040, patron: Patron::Continuo });
+            l.d.cmds.push(Command::Line { x0: -10., y0: 0., x1: -10., y1: height, thickness: 1., color: 0x404040, dash: Dash::Solid });
         }
-        if let Some(t) = l.d.textos.last_mut() {
-            t.tras = if ultima {
-                Tras::Parrafo
-            } else if fin_forzado {
-                Tras::Linea
+        if let Some(t) = l.d.texts.last_mut() {
+            t.following = if last {
+                After::Paragraph
+            } else if forced_end {
+                After::Line
             } else {
-                Tras::Nada
+                After::Nothing
             };
         }
         (l, j)
     }
 
     /// Colour of the author of a change, if they are shown.
-    fn color_cambio(&self, a: &Atomo) -> Option<u32> {
-        let c = a.prop.cambio.as_ref().filter(|c| c.tipo != TipoRev::Formato && self.doc.ver_cambios)?;
-        Some(color_autor(&c.autor))
+    fn change_color(&self, a: &Atom) -> Option<u32> {
+        let c = a.prop.change.as_ref().filter(|c| c.kind != RevisionKind::Format && self.doc.show_changes)?;
+        Some(author_color(&c.author))
     }
 
-    fn tabulador(&self, p: &PropP, v: &[Atomo], j: usize, x: f32, der: f32) -> (f32, Option<char>) {
-        let francesa = (p.primera < 0. && x < p.izq - 0.5).then_some(p.izq);
+    fn tab_stop(&self, p: &PropP, v: &[Atom], j: usize, x: f32, right: f32) -> (f32, Option<char>) {
+        let french = (p.first_line < 0. && x < p.left - 0.5).then_some(p.left);
         let t = p.tabs.iter().find(|t| t.pos > x + 0.5);
-        if let Some(i) = francesa.filter(|i| t.is_none_or(|t| t.pos > *i)) {
+        if let Some(i) = french.filter(|i| t.is_none_or(|t| t.pos > *i)) {
             return (i, None);
         }
         let Some(t) = t else {
-            let d = self.doc.tab_defecto.max(1.);
+            let d = self.doc.default_tab.max(1.);
             return (((x + 0.5) / d).floor() * d + d, None);
         };
         // Some indexes put the tab beyond the margin: it is brought inside so the number shows.
-        let pos = if t.pos > der && t.tipo != Alin::Izquierda { der.max(x) } else { t.pos };
-        if t.tipo == Alin::Izquierda && !t.decimal {
-            return (pos, t.lider);
+        let pos = if t.pos > right && t.kind != Align::Left { right.max(x) } else { t.pos };
+        if t.kind == Align::Left && !t.decimal {
+            return (pos, t.leader);
         }
         let mut w = 0.;
         for a in &v[j + 1..] {
-            match &a.tipo {
-                Tipo::Tab | Tipo::SaltoLinea | Tipo::SaltoPagina | Tipo::SaltoColumna => break,
-                Tipo::Texto(f) if t.decimal => {
-                    if let Some(i) = f.texto.find([',', '.']) {
-                        w += f.x_de(i) * a.tam;
+            match &a.kind {
+                Kind::Tab | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => break,
+                Kind::Text(f) if t.decimal => {
+                    if let Some(i) = f.text.find([',', '.']) {
+                        w += f.x_of(i) * a.size;
                         break;
                     }
-                    w += a.ancho;
+                    w += a.width;
                 }
-                _ => w += a.ancho,
+                _ => w += a.width,
             }
         }
-        let k = if t.tipo == Alin::Centro { 0.5 } else { 1. };
-        ((pos - w * k).max(x), t.lider)
+        let k = if t.kind == Align::Center { 0.5 } else { 1. };
+        ((pos - w * k).max(x), t.leader)
     }
 }
 
 /// Automatic colour: white on dark backgrounds.
-fn auto(fondo: Option<Color>) -> Color {
-    match fondo {
+fn auto(background: Option<Color>) -> Color {
+    match background {
         Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,
         _ => 0,
     }
 }
 
 /// Line height and baseline position.
-fn altura(i: &Interlinea, asc: f32, desc: f32) -> (f32, f32) {
+fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
     let n = asc + desc;
     match i {
-        Interlinea::Multiple(m) => {
+        LineRule::Multiple(m) => {
             let h = n * m;
             (h, if *m >= 1. { h - desc } else { h - desc * m })
         }
-        Interlinea::Minimo(v) => (n.max(*v), n.max(*v) - desc),
-        Interlinea::Exacto(v) => (*v, v - (desc + (v - n).min(0.) * 0.2).max(v * 0.15)),
+        LineRule::AtLeast(v) => (n.max(*v), n.max(*v) - desc),
+        LineRule::Exact(v) => (*v, v - (desc + (v - n).min(0.) * 0.2).max(v * 0.15)),
     }
 }

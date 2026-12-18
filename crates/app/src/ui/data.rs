@@ -3,323 +3,323 @@
 use super::*;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(super) enum Acc {
+pub(super) enum DataAction {
     // Pivot tables.
-    Dinamica,
-    Actualizar,
-    QuitarDinamica,
-    Plegar,
+    Pivot,
+    Refresh,
+    RemovePivot,
+    Collapse,
     /// Field of the list: select it or grab it.
-    DCampo(u16),
+    DField(u16),
     /// Filters, columns, rows or values box.
-    DCaja(u8),
-    DQuitar(u8, u16),
-    DFuncion(u16),
+    DBox(u8),
+    DRemove(u8, u16),
+    DFunction(u16),
     /// Item of a field: shown or not. Without a number, all of them.
-    DElemento(Option<u16>),
-    DVolver,
-    DOpcion(u8),
+    DItem(Option<u16>),
+    DBack,
+    DOption(u8),
     // Outline.
-    Agrupar(bool),
-    Desagrupar(bool),
-    Detalle(bool),
-    QuitarEsquema,
+    Group(bool),
+    Ungroup(bool),
+    Detail(bool),
+    RemoveOutline,
     /// Margin buttons: level, and plus or minus of a group.
-    Nivel(bool, u8),
-    Grupo(bool, u32),
-    Subtotales,
-    SFuncion,
-    SColumna(u16),
-    SPor,
-    SOpcion(u8),
+    Level(bool, u8),
+    GroupButton(bool, u32),
+    Subtotals,
+    SFunction,
+    SColumn(u16),
+    SBy,
+    SOption(u8),
     // CSV.
-    ImportarCsv,
+    ImportCsv,
     CsvSep(u8),
-    CsvOpcion(u8),
-    CsvCodigo,
-    CsvTipo(u16),
-    CsvSalida,
+    CsvOption(u8),
+    CsvEncoding,
+    CsvKind(u16),
+    CsvOutput,
     // Tools.
-    Objetivo,
-    Estadisticas,
+    GoalSeek,
+    Statistics,
     /// Text field of a panel.
-    Foco(u8),
-    Aceptar,
-    Cancelar,
+    Focus(u8),
+    Accept,
+    Cancel,
 }
 
 pub(super) enum Panel {
-    Dinamica(super::dinamica::PanelDinamica),
-    Subtotales(super::agrupar::PanelSubtotales),
-    Csv(Box<super::importar::PanelCsv>),
-    Objetivo(super::objetivo::PanelObjetivo),
+    Pivot(super::pivot::PivotPanel),
+    Subtotals(super::group::SubtotalsPanel),
+    Csv(Box<super::import::PanelCsv>),
+    GoalSeek(super::goal::GoalSeekPanel),
 }
 #[derive(Default)]
-pub(super) struct Datos {
+pub(super) struct Data {
     pub panel: Option<Panel>,
     /// The next CSV opened goes through the import dialog.
-    pub importar: bool,
+    pub import: bool,
     /// How sheets are written as CSV.
-    pub salida: ::hoja::csv::Salida,
+    pub output: ::spreadsheet::csv::Output,
     /// The Name Box while it is being typed in.
-    pub caja: Option<crate::campo::Campo>,
+    pub bbox: Option<crate::text_field::TextField>,
 }
-impl Datos {
-    pub fn abierto(&self) -> bool {
+impl Data {
+    pub fn opened(&self) -> bool {
         self.panel.is_some()
     }
 }
 
 /// Shared panel sizes.
-pub(super) const FILA: f32 = 22.;
+pub(super) const ROW_H: f32 = 22.;
 
 impl App {
-    pub(super) fn hacer_datos(&mut self, a: Acc) -> Option<Orden2> {
-        if self.datos.panel.is_some() && !self.es_del_panel(a) {
+    pub(super) fn data_op(&mut self, a: DataAction) -> Option<WindowCommand> {
+        if self.data.panel.is_some() && !self.belongs_to_panel(a) {
             return None;
         }
         match a {
-            Acc::Dinamica => self.abrir_dinamica(),
-            Acc::Actualizar => self.actualizar_dinamica(),
-            Acc::QuitarDinamica => self.quitar_dinamica(),
-            Acc::Plegar => self.plegar_dinamica(),
-            Acc::DCampo(_) | Acc::DCaja(_) | Acc::DQuitar(..) | Acc::DFuncion(_) | Acc::DElemento(_) | Acc::DVolver | Acc::DOpcion(_) => self.accion_dinamica(a),
-            Acc::Agrupar(f) => self.agrupar(f, true),
-            Acc::Desagrupar(f) => self.agrupar(f, false),
-            Acc::Detalle(ver) => self.detalle(ver),
-            Acc::QuitarEsquema => self.quitar_esquema(),
-            Acc::Nivel(f, n) => self.nivel_esquema(f, n),
-            Acc::Grupo(f, i) => self.boton_grupo(f, i),
-            Acc::Subtotales => self.abrir_subtotales(),
-            Acc::SFuncion | Acc::SColumna(_) | Acc::SPor | Acc::SOpcion(_) => self.accion_subtotales(a),
-            Acc::ImportarCsv => return self.pedir_csv(),
-            Acc::CsvSep(_) | Acc::CsvOpcion(_) | Acc::CsvCodigo | Acc::CsvTipo(_) => self.accion_csv(a),
-            Acc::CsvSalida => self.opciones_salida(),
-            Acc::Objetivo => self.abrir_objetivo(),
-            Acc::Estadisticas => self.estadisticas(),
-            Acc::Foco(i) => self.foco_datos(i),
-            Acc::Aceptar => self.aceptar_datos(),
-            Acc::Cancelar => self.cerrar_datos(),
+            DataAction::Pivot => self.open_pivot(),
+            DataAction::Refresh => self.refresh_pivot(),
+            DataAction::RemovePivot => self.remove_pivot(),
+            DataAction::Collapse => self.toggle_pivot_item(),
+            DataAction::DField(_) | DataAction::DBox(_) | DataAction::DRemove(..) | DataAction::DFunction(_) | DataAction::DItem(_) | DataAction::DBack | DataAction::DOption(_) => self.pivot_action(a),
+            DataAction::Group(f) => self.group(f, true),
+            DataAction::Ungroup(f) => self.group(f, false),
+            DataAction::Detail(show) => self.detail(show),
+            DataAction::RemoveOutline => self.remove_outline(),
+            DataAction::Level(f, n) => self.outline_level(f, n),
+            DataAction::GroupButton(f, i) => self.group_button(f, i),
+            DataAction::Subtotals => self.open_subtotals(),
+            DataAction::SFunction | DataAction::SColumn(_) | DataAction::SBy | DataAction::SOption(_) => self.subtotals_action(a),
+            DataAction::ImportCsv => return self.request_csv(),
+            DataAction::CsvSep(_) | DataAction::CsvOption(_) | DataAction::CsvEncoding | DataAction::CsvKind(_) => self.csv_action(a),
+            DataAction::CsvOutput => self.output_options(),
+            DataAction::GoalSeek => self.open_goal_seek(),
+            DataAction::Statistics => self.statistics(),
+            DataAction::Focus(i) => self.data_focus(i),
+            DataAction::Accept => self.accept_data(),
+            DataAction::Cancel => self.close_data(),
         }
         None
     }
-    fn es_del_panel(&self, a: Acc) -> bool {
-        !matches!(a, Acc::Dinamica | Acc::Actualizar | Acc::QuitarDinamica | Acc::Plegar | Acc::Agrupar(_) | Acc::Desagrupar(_) | Acc::Detalle(_) | Acc::QuitarEsquema | Acc::Nivel(..) | Acc::Grupo(..) | Acc::Subtotales | Acc::ImportarCsv | Acc::CsvSalida | Acc::Objetivo | Acc::Estadisticas)
+    fn belongs_to_panel(&self, a: DataAction) -> bool {
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::GoalSeek | DataAction::Statistics)
     }
     /// Id of the visible tab: a panel belongs to one tab.
-    pub(super) fn pestana_actual(&self) -> u64 {
-        self.pestanas.get(self.actual).map_or(0, |p| p.id)
+    pub(super) fn current_tab(&self) -> u64 {
+        self.tabs.get(self.current).map_or(0, |p| p.id)
     }
     /// Entries of the «Datos» menu that belong to this module.
-    pub(super) fn entradas_datos(&mut self) -> Vec<barra::Opcion> {
-        let mut v = vec![raya()];
-        let en_dinamica = self.dinamica_aqui().is_some();
-        v.push(op(if en_dinamica { "Cambiar la tabla dinámica…" } else { "Tabla dinámica…" }, "", Accion::Datos(Acc::Dinamica)));
-        if en_dinamica {
-            v.extend([op("Actualizar la tabla dinámica", "", Accion::Datos(Acc::Actualizar)), op("Mostrar u ocultar el detalle", "", Accion::Datos(Acc::Plegar)), op("Quitar la tabla dinámica", "", Accion::Datos(Acc::QuitarDinamica))]);
+    pub(super) fn data_entries(&mut self) -> Vec<bar::Choice> {
+        let mut v = vec![rule()];
+        let in_pivot = self.pivot_here().is_some();
+        v.push(op(if in_pivot { "Cambiar la tabla dinámica…" } else { "Tabla dinámica…" }, "", Action::Data(DataAction::Pivot)));
+        if in_pivot {
+            v.extend([op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), op("Quitar la tabla dinámica", "", Action::Data(DataAction::RemovePivot))]);
         }
         v.extend([
-            raya(),
-            op("Agrupar filas", "Alt+Mayús+→", Accion::Datos(Acc::Agrupar(true))),
-            op("Agrupar columnas", "", Accion::Datos(Acc::Agrupar(false))),
-            op("Desagrupar filas", "Alt+Mayús+←", Accion::Datos(Acc::Desagrupar(true))),
-            op("Desagrupar columnas", "", Accion::Datos(Acc::Desagrupar(false))),
-            op("Ocultar detalle", "", Accion::Datos(Acc::Detalle(false))),
-            op("Mostrar detalle", "", Accion::Datos(Acc::Detalle(true))),
-            op("Quitar el esquema", "", Accion::Datos(Acc::QuitarEsquema)),
-            op("Subtotales…", "", Accion::Datos(Acc::Subtotales)),
-            raya(),
-            op("Importar CSV…", "", Accion::Datos(Acc::ImportarCsv)),
-            op("Opciones al guardar como CSV…", "", Accion::Datos(Acc::CsvSalida)),
-            op("Estadísticas descriptivas", "", Accion::Datos(Acc::Estadisticas)),
-            op("Buscar objetivo…", "", Accion::Datos(Acc::Objetivo)),
+            rule(),
+            op("Agrupar filas", "Alt+Mayús+→", Action::Data(DataAction::Group(true))),
+            op("Agrupar columnas", "", Action::Data(DataAction::Group(false))),
+            op("Desagrupar filas", "Alt+Mayús+←", Action::Data(DataAction::Ungroup(true))),
+            op("Desagrupar columnas", "", Action::Data(DataAction::Ungroup(false))),
+            op("Ocultar detalle", "", Action::Data(DataAction::Detail(false))),
+            op("Mostrar detalle", "", Action::Data(DataAction::Detail(true))),
+            op("Quitar el esquema", "", Action::Data(DataAction::RemoveOutline)),
+            op("Subtotales…", "", Action::Data(DataAction::Subtotals)),
+            rule(),
+            op("Importar CSV…", "", Action::Data(DataAction::ImportCsv)),
+            op("Opciones al guardar como CSV…", "", Action::Data(DataAction::CsvOutput)),
+            op("Estadísticas descriptivas", "", Action::Data(DataAction::Statistics)),
+            op("Buscar objetivo…", "", Action::Data(DataAction::GoalSeek)),
         ]);
         v
     }
     /// Data entries for the right-click menu.
-    pub(super) fn opciones_dinamica(&mut self) -> Vec<barra::Opcion> {
-        if self.dinamica_aqui().is_none() {
+    pub(super) fn pivot_options(&mut self) -> Vec<bar::Choice> {
+        if self.pivot_here().is_none() {
             return vec![];
         }
-        vec![op("Actualizar la tabla dinámica", "", Accion::Datos(Acc::Actualizar)), op("Cambiar la tabla dinámica…", "", Accion::Datos(Acc::Dinamica)), op("Mostrar u ocultar el detalle", "", Accion::Datos(Acc::Plegar)), raya()]
+        vec![op("Actualizar la tabla dinámica", "", Action::Data(DataAction::Refresh)), op("Cambiar la tabla dinámica…", "", Action::Data(DataAction::Pivot)), op("Mostrar u ocultar el detalle", "", Action::Data(DataAction::Collapse)), rule()]
     }
-    pub(super) fn cerrar_datos(&mut self) {
-        self.datos.panel = None;
+    pub(super) fn close_data(&mut self) {
+        self.data.panel = None;
     }
-    fn aceptar_datos(&mut self) {
-        match &self.datos.panel {
-            Some(Panel::Dinamica(_)) => self.aceptar_dinamica(),
-            Some(Panel::Subtotales(_)) => self.aceptar_subtotales(),
-            Some(Panel::Csv(_)) => self.aceptar_csv(),
-            Some(Panel::Objetivo(_)) => self.aceptar_objetivo(),
+    fn accept_data(&mut self) {
+        match &self.data.panel {
+            Some(Panel::Pivot(_)) => self.accept_pivot(),
+            Some(Panel::Subtotals(_)) => self.accept_subtotals(),
+            Some(Panel::Csv(_)) => self.accept_csv(),
+            Some(Panel::GoalSeek(_)) => self.accept_goal_seek(),
             None => {}
         }
     }
-    fn foco_datos(&mut self, i: u8) {
+    fn data_focus(&mut self, i: u8) {
         // Clicking the panel background takes the focus away from the field.
-        let si = i != u8::MAX;
-        match &mut self.datos.panel {
-            Some(Panel::Dinamica(p)) => p.foco = si,
-            Some(Panel::Csv(p)) => p.foco = si.then_some(i),
-            Some(Panel::Objetivo(p)) => p.foco = i,
+        let on = i != u8::MAX;
+        match &mut self.data.panel {
+            Some(Panel::Pivot(p)) => p.focus = on,
+            Some(Panel::Csv(p)) => p.focus = on.then_some(i),
+            Some(Panel::GoalSeek(p)) => p.focus = i,
             _ => {}
         }
-        if let Some(c) = self.campo_datos(i).filter(|_| si) {
-            c.todo();
+        if let Some(c) = self.data_field(i).filter(|_| on) {
+            c.all();
         }
     }
     /// Text field being typed in a panel.
-    pub(super) fn campo_datos(&mut self, i: u8) -> Option<&mut Campo> {
-        match self.datos.panel.as_mut()? {
-            Panel::Dinamica(p) => {
-                p.foco = true;
-                Some(&mut p.celda)
+    pub(super) fn data_field(&mut self, i: u8) -> Option<&mut TextField> {
+        match self.data.panel.as_mut()? {
+            Panel::Pivot(p) => {
+                p.focus = true;
+                Some(&mut p.cell)
             }
             Panel::Csv(p) => {
-                p.foco = Some(i);
-                Some(if i == 0 { &mut p.otro } else { &mut p.fila })
+                p.focus = Some(i);
+                Some(if i == 0 { &mut p.other } else { &mut p.row })
             }
-            Panel::Objetivo(p) => {
-                p.foco = i;
-                p.campos.get_mut(i as usize)
+            Panel::GoalSeek(p) => {
+                p.focus = i;
+                p.fields.get_mut(i as usize)
             }
-            Panel::Subtotales(_) => None,
+            Panel::Subtotals(_) => None,
         }
     }
-    pub(super) fn tecla_datos(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
-        if m.ctrl && k == Tecla::Letra('v') {
-            return Some(Orden2::Pegar);
+    pub(super) fn data_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        if m.ctrl && k == Key::Char('v') {
+            return Some(WindowCommand::Paste);
         }
-        match &self.datos.panel {
-            Some(Panel::Dinamica(_)) => self.tecla_dinamica(k, m, texto),
-            Some(Panel::Subtotales(_)) => self.tecla_subtotales(k),
-            Some(Panel::Csv(_)) => self.tecla_csv(k, m, texto),
-            Some(Panel::Objetivo(_)) => self.tecla_objetivo(k, m, texto),
+        match &self.data.panel {
+            Some(Panel::Pivot(_)) => self.pivot_key(k, m, text),
+            Some(Panel::Subtotals(_)) => self.subtotals_key(k),
+            Some(Panel::Csv(_)) => self.csv_key(k, m, text),
+            Some(Panel::GoalSeek(_)) => self.goal_seek_key(k, m, text),
             None => {}
         }
         None
     }
-    pub(super) fn pegar_datos(&mut self, s: &str) {
-        let i = match &self.datos.panel {
-            Some(Panel::Dinamica(p)) if p.foco => 0,
-            Some(Panel::Csv(p)) => match p.foco {
+    pub(super) fn paste_data(&mut self, s: &str) {
+        let i = match &self.data.panel {
+            Some(Panel::Pivot(p)) if p.focus => 0,
+            Some(Panel::Csv(p)) => match p.focus {
                 Some(i) => i,
                 None => return,
             },
-            Some(Panel::Objetivo(p)) => p.foco,
+            Some(Panel::GoalSeek(p)) => p.focus,
             _ => return,
         };
-        if let Some(c) = self.campo_datos(i) {
-            c.insertar(s);
+        if let Some(c) = self.data_field(i) {
+            c.insert(s);
         }
     }
-    pub(super) fn rueda_datos(&mut self, dy: f64) {
-        match &mut self.datos.panel {
-            Some(Panel::Dinamica(p)) => p.rodar(dy),
-            Some(Panel::Csv(p)) => p.rodar(dy),
-            Some(Panel::Subtotales(p)) => p.rodar(dy),
+    pub(super) fn data_wheel(&mut self, dy: f64) {
+        match &mut self.data.panel {
+            Some(Panel::Pivot(p)) => p.scroll(dy),
+            Some(Panel::Csv(p)) => p.scroll(dy),
+            Some(Panel::Subtotals(p)) => p.scroll(dy),
             _ => {}
         }
     }
     /// Mouse released after grabbing something in a panel. Tells whether it was handled.
-    pub(super) fn soltar_datos(&mut self, x: f32, y: f32) -> bool {
-        let destino = self.zona(x, y);
-        let Some(Panel::Dinamica(p)) = &mut self.datos.panel else { return false };
-        let Some(c) = p.agarrado.take() else { return false };
-        let lejos = (x - self.pulsado.0).abs() >= 4. || (y - self.pulsado.1).abs() >= 4.;
-        if !lejos {
+    pub(super) fn data_release(&mut self, x: f32, y: f32) -> bool {
+        let target = self.area(x, y);
+        let Some(Panel::Pivot(p)) = &mut self.data.panel else { return false };
+        let Some(c) = p.grabbed.take() else { return false };
+        let far = (x - self.pressed.0).abs() >= 4. || (y - self.pressed.1).abs() >= 4.;
+        if !far {
             return false;
         }
-        match destino {
-            Some(Accion::Datos(Acc::DCaja(k) | Acc::DQuitar(k, _))) => p.poner(c, k),
-            Some(Accion::Datos(Acc::DCampo(_))) => p.def.quitar(c),
+        match target {
+            Some(Action::Data(DataAction::DBox(k) | DataAction::DRemove(k, _))) => p.set(c, k),
+            Some(Action::Data(DataAction::DField(_))) => p.def.remove(c),
             _ => {}
         }
         true
     }
     /// Keyboard shortcuts of the Data menu, with a sheet in view.
-    pub(super) fn atajo_datos(&mut self, k: Tecla, m: Mods) -> bool {
-        if !(m.alt && m.mayus) || !matches!(self.vista(), Some(Vista::Hoja(_))) || self.editando() {
+    pub(super) fn data_shortcut(&mut self, k: Key, m: Mods) -> bool {
+        if !(m.alt && m.shift) || !matches!(self.view(), Some(View::Sheet(_))) || self.is_editing() {
             return false;
         }
         match k {
-            Tecla::Der => self.agrupar(true, true),
-            Tecla::Izq => self.agrupar(true, false),
+            Key::Right => self.group(true, true),
+            Key::Left => self.group(true, false),
             _ => return false,
         }
         true
     }
-    pub(super) fn pintar_datos(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let aqui = self.pestana_actual();
-        let suyo = match &self.datos.panel {
-            Some(Panel::Dinamica(p)) => p.pestana,
-            Some(Panel::Subtotales(p)) => p.pestana,
-            Some(Panel::Csv(p)) => p.pestana,
-            Some(Panel::Objetivo(p)) => p.pestana,
+    pub(super) fn paint_data(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let here = self.current_tab();
+        let own = match &self.data.panel {
+            Some(Panel::Pivot(p)) => p.tab,
+            Some(Panel::Subtotals(p)) => p.tab,
+            Some(Panel::Csv(p)) => p.tab,
+            Some(Panel::GoalSeek(p)) => p.tab,
             None => return,
         };
-        if suyo != aqui {
-            self.datos.panel = None;
+        if own != here {
+            self.data.panel = None;
             return;
         }
-        match &self.datos.panel {
-            Some(Panel::Dinamica(_)) => self.pintar_dinamica(o, aw, ah, t),
-            Some(Panel::Subtotales(_)) => self.pintar_subtotales(o, aw, ah, t),
-            Some(Panel::Csv(_)) => self.pintar_csv(o, aw, ah, t),
-            Some(Panel::Objetivo(_)) => self.pintar_objetivo(o, aw, ah, t),
+        match &self.data.panel {
+            Some(Panel::Pivot(_)) => self.paint_pivot(o, aw, ah, t),
+            Some(Panel::Subtotals(_)) => self.paint_subtotals(o, aw, ah, t),
+            Some(Panel::Csv(_)) => self.paint_csv(o, aw, ah, t),
+            Some(Panel::GoalSeek(_)) => self.paint_goal_seek(o, aw, ah, t),
             None => {}
         }
     }
     /// Frame of a centered panel. Returns its corner.
-    pub(super) fn marco_panel(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, w: f32, h: f32, titulo: &str, t: &Tema) -> (f32, f32) {
+    pub(super) fn panel_frame(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, w: f32, h: f32, title: &str, t: &Theme) -> (f32, f32) {
         let (x, y) = (((aw - w) / 2.).max(2.), ((ah - h) / 3.).max(2.));
-        self.zonas.push(([0., 0., aw, ah], Accion::Datos(Acc::Cancelar)));
-        o.push(Orden::Velo { x: x + 2., y: y + 3., w, h, color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x, y, w, h, color: t.barra });
-        o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
+        self.areas.push(([0., 0., aw, ah], Action::Data(DataAction::Cancel)));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w, h, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w, h, color: t.bar });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
         // Clicking inside, outside the controls, does nothing.
-        self.zonas.push(([x, y, w, h], Accion::Datos(Acc::Foco(u8::MAX))));
-        self.rotulo(o, titulo, x + 12., y + 18., TAM, t.texto, false);
+        self.areas.push(([x, y, w, h], Action::Data(DataAction::Focus(u8::MAX))));
+        self.label(o, title, x + 12., y + 18., SIZE, t.text, false);
         (x, y)
     }
     /// Text field of a panel, with its click zone.
     #[allow(clippy::too_many_arguments)]
-    pub(super) fn campo_panel(&mut self, o: &mut Vec<Orden>, c: &Campo, caja: Caja, i: u8, foco: bool, t: &Tema) {
-        o.push(Orden::Rect { x: caja[0], y: caja[1], w: caja[2], h: caja[3], color: t.campo });
-        o.extend(dibujo::marco(caja[0], caja[1], caja[2], caja[3], 1., if foco { t.acento } else { t.linea }));
-        let cara = self.fuentes.buscar("Carlito", false, false);
-        if foco {
-            let e = self.pintar_campo(o, c, [caja[0] + 5., caja[1] + 1., caja[2] - 10., caja[3] - 2.], &cara, TAM, t.texto, t);
-            self.escritos.push((Cual::Datos(i), e));
-            self.zonas.push((caja, Accion::Campo(Cual::Datos(i))));
+    pub(super) fn panel_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, i: u8, focus: bool, t: &Theme) {
+        o.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: t.field });
+        o.extend(render::frame(bbox[0], bbox[1], bbox[2], bbox[3], 1., if focus { t.accent } else { t.line }));
+        let face = self.fonts.find("Carlito", false, false);
+        if focus {
+            let e = self.paint_field(o, c, [bbox[0] + 5., bbox[1] + 1., bbox[2] - 10., bbox[3] - 2.], &face, SIZE, t.text, t);
+            self.drawn_fields.push((FieldId::Data(i), e));
+            self.areas.push((bbox, Action::TextField(FieldId::Data(i))));
         } else {
-            self.recortado(o, &c.texto, caja[0] + 5., caja[1] + caja[3] / 2., caja[2] - 10., TAM, t.texto);
-            self.zonas.push((caja, Accion::Datos(Acc::Foco(i))));
+            self.clipped(o, &c.text, bbox[0] + 5., bbox[1] + bbox[3] / 2., bbox[2] - 10., SIZE, t.text);
+            self.areas.push((bbox, Action::Data(DataAction::Focus(i))));
         }
     }
     /// Checkbox with its label. Returns the width.
-    pub(super) fn casilla_panel(&mut self, o: &mut Vec<Orden>, x: f32, y: f32, s: &str, si: bool, a: Accion, t: &Tema) -> f32 {
-        self.pintar_marca(o, [x, y + 4., 14., 14.], si, t);
-        let w = self.rotulo(o, s, x + 20., y + 11., TAM, t.texto, false);
-        self.zonas.push(([x - 2., y, w + 26., FILA], a));
+    pub(super) fn panel_checkbox(&mut self, o: &mut Vec<Command>, x: f32, y: f32, s: &str, on: bool, a: Action, t: &Theme) -> f32 {
+        self.paint_check(o, [x, y + 4., 14., 14.], on, t);
+        let w = self.label(o, s, x + 20., y + 11., SIZE, t.text, false);
+        self.areas.push(([x - 2., y, w + 26., ROW_H], a));
         w + 34.
     }
     /// Radio button. Returns the width.
-    pub(super) fn opcion_panel(&mut self, o: &mut Vec<Orden>, x: f32, y: f32, s: &str, si: bool, a: Accion, t: &Tema) -> f32 {
-        o.push(Orden::Rect { x, y: y + 4., w: 14., h: 14., color: t.campo });
-        o.extend(dibujo::marco(x, y + 4., 14., 14., 1., if si { t.acento } else { t.tenue }));
-        if si {
-            o.push(Orden::Rect { x: x + 4., y: y + 8., w: 6., h: 6., color: t.acento });
+    pub(super) fn panel_option(&mut self, o: &mut Vec<Command>, x: f32, y: f32, s: &str, on: bool, a: Action, t: &Theme) -> f32 {
+        o.push(Command::Rect { x, y: y + 4., w: 14., h: 14., color: t.field });
+        o.extend(render::frame(x, y + 4., 14., 14., 1., if on { t.accent } else { t.muted }));
+        if on {
+            o.push(Command::Rect { x: x + 4., y: y + 8., w: 6., h: 6., color: t.accent });
         }
-        let w = self.rotulo(o, s, x + 20., y + 11., TAM, t.texto, false);
-        self.zonas.push(([x - 2., y, w + 26., FILA], a));
+        let w = self.label(o, s, x + 20., y + 11., SIZE, t.text, false);
+        self.areas.push(([x - 2., y, w + 26., ROW_H], a));
         w + 30.
     }
     /// Selection in the sheet, after closing any cell edit.
-    pub(super) fn hoja_y_seleccion(&mut self) -> Option<(usize, ::hoja::Rango, (u32, u32))> {
-        if !self.confirmar_celda(0, 0) {
+    pub(super) fn sheet_and_selection(&mut self) -> Option<(usize, ::spreadsheet::Range, (u32, u32))> {
+        if !self.confirm_cell(0, 0) {
             return None;
         }
-        self.activa()
+        self.active()
     }
 }

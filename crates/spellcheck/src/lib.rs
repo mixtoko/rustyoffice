@@ -1,42 +1,42 @@
 //! Spell checker with the Hunspell dictionaries installed on the system.
 //! The engine is `spellbook`; this crate finds the dictionaries, converts them to UTF-8,
 //! splits texts into words and stores the personal dictionary.
-pub mod autocorreccion;
+pub mod autocorrect;
 pub mod dictionaries;
 pub mod hyphen;
 pub mod thesaurus;
-mod palabras;
+mod words;
 mod personal;
 
-pub use palabras::{palabras, revisable};
+pub use words::{words, revisable};
 pub use personal::Personal;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// The largest size accepted when reading a dictionary.
-const MAX_ARCHIVO: u64 = 64 << 20;
+const MAX_FILE: u64 = 64 << 20;
 /// Longer words are not checked: they are usually garbage and suggestions would be slow.
-pub const MAX_PALABRA: usize = 80;
+pub const MAX_WORD: usize = 80;
 
 /// Folders to look for dictionaries in, in order of preference.
-pub fn carpetas() -> Vec<PathBuf> {
+pub fn dirs() -> Vec<PathBuf> {
     // For tests: only the given folders.
     if let Some(v) = std::env::var_os("OFICINA_DICCIONARIOS") {
         return std::env::split_paths(&v).collect();
     }
     let mut v = vec![];
-    let datos = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    if let Some(d) = datos.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))) {
+    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+    if let Some(d) = data.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))) {
         v.push(d.join("hunspell"));
     }
     v.extend(["/usr/share/hunspell", "/usr/share/myspell/dicts", "/usr/share/myspell", "/usr/local/share/hunspell"].map(PathBuf::from));
-    v.extend(de_libreoffice());
+    v.extend(from_libreoffice());
     v
 }
 
 /// Windows and macOS have no system dictionaries: LibreOffice's are used, if it is installed
 /// (one `dict-xx` folder per language), and on macOS also ~/Library/Spelling.
-fn de_libreoffice() -> Vec<PathBuf> {
+fn from_libreoffice() -> Vec<PathBuf> {
     let mut bases: Vec<PathBuf> = vec![];
     if cfg!(windows) {
         for var in ["ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA"] {
@@ -62,8 +62,8 @@ fn de_libreoffice() -> Vec<PathBuf> {
 }
 
 /// `es-ES`, `es_es` or `ES-es` become `es_ES`.
-pub fn normalizar(idioma: &str) -> String {
-    let mut p = idioma.trim().split(['-', '_']);
+pub fn normalize(lang: &str) -> String {
+    let mut p = lang.trim().split(['-', '_']);
     let a = p.next().unwrap_or("").to_ascii_lowercase();
     match p.next() {
         Some(b) if !b.is_empty() => format!("{a}_{}", b.to_ascii_uppercase()),
@@ -72,8 +72,8 @@ pub fn normalizar(idioma: &str) -> String {
 }
 
 /// Installed dictionaries (`es_ES`, `en_US`…), without duplicates and sorted.
-pub fn disponibles() -> Vec<String> {
-    let mut v: Vec<String> = carpetas()
+pub fn available() -> Vec<String> {
+    let mut v: Vec<String> = dirs()
         .iter()
         .filter_map(|c| std::fs::read_dir(c).ok())
         .flatten()
@@ -90,29 +90,29 @@ pub fn disponibles() -> Vec<String> {
     v
 }
 
-/// `.aff` and `.dic` files for a language: the exact one or, failing that, another variant of
+/// `.aff` and `.dict` files for a language: the exact one or, failing that, another variant of
 /// the same language (`es_ES` works for `es_MX`).
-pub fn buscar(idioma: &str) -> Option<(PathBuf, PathBuf)> {
-    let n = normalizar(idioma);
-    let lengua = n.split('_').next().unwrap_or("").to_string();
-    if lengua.is_empty() || !lengua.chars().all(|c| c.is_ascii_alphabetic()) || n.len() > 20 {
+pub fn find(lang: &str) -> Option<(PathBuf, PathBuf)> {
+    let n = normalize(lang);
+    let language = n.split('_').next().unwrap_or("").to_string();
+    if language.is_empty() || !language.chars().all(|c| c.is_ascii_alphabetic()) || n.len() > 20 {
         return None;
     }
-    let par = |c: &Path, nombre: &str| {
-        let d = c.join(format!("{nombre}.dic"));
-        let a = c.join(format!("{nombre}.aff"));
+    let para = |c: &Path, name: &str| {
+        let d = c.join(format!("{name}.dic"));
+        let a = c.join(format!("{name}.aff"));
         (d.is_file() && a.is_file()).then_some((a, d))
     };
-    let cs = carpetas();
-    if let Some(r) = cs.iter().find_map(|c| par(c, &n)) {
+    let cs = dirs();
+    if let Some(r) = cs.iter().find_map(|c| para(c, &n)) {
         return Some(r);
     }
     // The "main" variant first: es_ES, ca_ES, de_DE, fr_FR; then any.
-    let todos = disponibles();
-    let principal = format!("{lengua}_{}", lengua.to_ascii_uppercase());
-    let candidatos = std::iter::once(principal.clone()).chain(todos.into_iter().filter(|x| x.split('_').next() == Some(&lengua) && *x != principal));
-    for nombre in candidatos {
-        if let Some(r) = cs.iter().find_map(|c| par(c, &nombre)) {
+    let all_items = available();
+    let primary = format!("{language}_{}", language.to_ascii_uppercase());
+    let candidates = std::iter::once(primary.clone()).chain(all_items.into_iter().filter(|x| x.split('_').next() == Some(&language) && *x != primary));
+    for name in candidates {
+        if let Some(r) = cs.iter().find_map(|c| para(c, &name)) {
             return Some(r);
         }
     }
@@ -120,8 +120,8 @@ pub fn buscar(idioma: &str) -> Option<(PathBuf, PathBuf)> {
 }
 
 /// Converts to UTF-8 according to the `SET` line of the `.aff`.
-fn texto(b: Vec<u8>, codificacion: &str) -> Result<String, String> {
-    let c = codificacion.to_ascii_uppercase().replace('_', "-");
+fn text(b: Vec<u8>, encoding: &str) -> Result<String, String> {
+    let c = encoding.to_ascii_uppercase().replace('_', "-");
     match c.as_str() {
         "" | "UTF-8" | "UTF8" => Ok(String::from_utf8(b).unwrap_or_else(|e| String::from_utf8_lossy(e.as_bytes()).into_owned())),
         "ISO8859-1" | "ISO-8859-1" | "LATIN1" => Ok(b.iter().map(|&x| x as char).collect()),
@@ -139,99 +139,99 @@ fn texto(b: Vec<u8>, codificacion: &str) -> Result<String, String> {
                 _ => x as char,
             })
             .collect()),
-        _ => Err(format!("codificación {codificacion} no admitida")),
+        _ => Err(format!("codificación {encoding} no admitida")),
     }
 }
 
-fn sin_bom(mut b: Vec<u8>) -> Vec<u8> {
+fn strip_bom(mut b: Vec<u8>) -> Vec<u8> {
     if b.starts_with(b"\xEF\xBB\xBF") {
         b.drain(..3);
     }
     b
 }
 
-fn leer(p: &Path) -> Result<Vec<u8>, String> {
+fn read(p: &Path) -> Result<Vec<u8>, String> {
     let m = std::fs::metadata(p).map_err(|e| e.to_string())?;
-    if m.len() > MAX_ARCHIVO {
+    if m.len() > MAX_FILE {
         return Err("diccionario demasiado grande".into());
     }
     std::fs::read(p).map_err(|e| e.to_string())
 }
 
-pub struct Diccionario {
-    dic: spellbook::Dictionary,
+pub struct Dictionary {
+    dict: spellbook::Dictionary,
     /// File name, such as `es_ES`.
-    pub nombre: String,
+    pub name: String,
 }
 
-impl Diccionario {
+impl Dictionary {
     /// Reads the dictionary of a language. It takes a few milliseconds: better on another thread.
-    pub fn cargar(idioma: &str) -> Result<Diccionario, String> {
-        let (a, d) = buscar(idioma).ok_or_else(|| format!("no hay diccionario para {idioma}"))?;
-        Self::de_archivos(&a, &d)
+    pub fn load(lang: &str) -> Result<Dictionary, String> {
+        let (a, d) = find(lang).ok_or_else(|| format!("no hay diccionario para {lang}"))?;
+        Self::from_files(&a, &d)
     }
-    pub fn de_archivos(aff: &Path, dic: &Path) -> Result<Diccionario, String> {
-        let a = sin_bom(leer(aff)?);
+    pub fn from_files(aff: &Path, dict: &Path) -> Result<Dictionary, String> {
+        let a = strip_bom(read(aff)?);
         let set = a
             .split(|&c| c == b'\n')
             .find_map(|l| l.strip_prefix(b"SET").filter(|r| r.first().is_some_and(u8::is_ascii_whitespace)))
             .map(|r| String::from_utf8_lossy(r).trim().to_string())
             .unwrap_or_default();
-        let a = texto(a, &set)?;
-        let d = texto(sin_bom(leer(dic)?), &set)?;
-        let dic = spellbook::Dictionary::new(&a, &d).map_err(|e| format!("diccionario dañado: {e}"))?;
-        let nombre = dic_nombre(aff);
-        Ok(Diccionario { dic, nombre })
+        let a = text(a, &set)?;
+        let d = text(strip_bom(read(dict)?), &set)?;
+        let dict = spellbook::Dictionary::new(&a, &d).map_err(|e| format!("diccionario dañado: {e}"))?;
+        let name = dict_name(aff);
+        Ok(Dictionary { dict, name })
     }
-    pub fn de_textos(aff: &str, dic: &str) -> Result<Diccionario, String> {
-        let dic = spellbook::Dictionary::new(aff, dic).map_err(|e| format!("diccionario dañado: {e}"))?;
-        Ok(Diccionario { dic, nombre: String::new() })
+    pub fn from_strs(aff: &str, dict: &str) -> Result<Dictionary, String> {
+        let dict = spellbook::Dictionary::new(aff, dict).map_err(|e| format!("diccionario dañado: {e}"))?;
+        Ok(Dictionary { dict, name: String::new() })
     }
     /// The word is spelled correctly. Also tries with the straight apostrophe.
-    pub fn correcta(&self, w: &str) -> bool {
-        let limpia = limpiar(w);
-        let w = limpia.as_str();
-        if self.dic.check(w) {
+    pub fn is_correct(&self, w: &str) -> bool {
+        let clean = clear(w);
+        let w = clean.as_str();
+        if self.dict.check(w) {
             return true;
         }
-        w.contains('’') && self.dic.check(&w.replace('’', "'"))
+        w.contains('’') && self.dict.check(&w.replace('’', "'"))
     }
     /// Up to `max` suggestions. The fast ones first; the similarity ones (slow) only if there are none.
-    pub fn sugerencias(&self, w: &str, max: usize) -> Vec<String> {
-        let limpia = limpiar(w);
-        let w = limpia.as_str();
-        if w.len() > MAX_PALABRA {
+    pub fn suggestions(&self, w: &str, max: usize) -> Vec<String> {
+        let clean = clear(w);
+        let w = clean.as_str();
+        if w.len() > MAX_WORD {
             return vec![];
         }
         let mut v = vec![];
-        self.dic.suggester().with_ngram_suggestions(false).suggest(w, &mut v);
+        self.dict.suggester().with_ngram_suggestions(false).suggest(w, &mut v);
         if v.is_empty() && w.contains('’') {
-            self.dic.suggester().with_ngram_suggestions(false).suggest(&w.replace('’', "'"), &mut v);
+            self.dict.suggester().with_ngram_suggestions(false).suggest(&w.replace('’', "'"), &mut v);
         }
         if v.is_empty() {
-            self.dic.suggest(w, &mut v);
+            self.dict.suggest(w, &mut v);
         }
-        let mut vistas = std::collections::HashSet::new();
-        v.retain(|s| s != w && vistas.insert(s.clone()));
+        let mut views = std::collections::HashSet::new();
+        v.retain(|s| s != w && views.insert(s.clone()));
         v.truncate(max);
         v
     }
 }
 
-fn dic_nombre(aff: &Path) -> String {
+fn dict_name(aff: &Path) -> String {
     aff.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 /// Removes soft hyphens and invisible joiners, which do not change the word.
-fn limpiar(w: &str) -> String {
+fn clear(w: &str) -> String {
     w.chars().filter(|c| !matches!(c, '\u{ad}' | '\u{200d}' | '\u{2060}')).map(|c| if c == '\u{2011}' { '-' } else { c }).collect()
 }
 
 /// Fast hash for short keys (FxHash's): the cache is queried for every word that is drawn
 /// and SipHash would cost more than everything else.
 #[derive(Default, Clone, Copy)]
-pub struct Rapido(u64);
-impl std::hash::Hasher for Rapido {
+pub struct FastHasher(u64);
+impl std::hash::Hasher for FastHasher {
     fn finish(&self) -> u64 {
         self.0
     }
@@ -251,30 +251,30 @@ impl std::hash::Hasher for Rapido {
         self.write_u64(x as u64)
     }
 }
-type Mezcla = std::hash::BuildHasherDefault<Rapido>;
+type FastBuildHasher = std::hash::BuildHasherDefault<FastHasher>;
 
 /// Dictionary with a cache of what was already checked: each word is looked up only once.
-pub struct Corrector {
-    pub dic: std::sync::Arc<Diccionario>,
-    vistas: HashMap<Box<str>, bool, Mezcla>,
+pub struct SpellChecker {
+    pub dict: std::sync::Arc<Dictionary>,
+    views: HashMap<Box<str>, bool, FastBuildHasher>,
 }
-impl Corrector {
-    pub fn nuevo(dic: std::sync::Arc<Diccionario>) -> Corrector {
-        Corrector { dic, vistas: HashMap::default() }
+impl SpellChecker {
+    pub fn new(dict: std::sync::Arc<Dictionary>) -> SpellChecker {
+        SpellChecker { dict, views: HashMap::default() }
     }
-    pub fn correcta(&mut self, w: &str) -> bool {
-        if let Some(b) = self.vistas.get(w) {
+    pub fn is_correct(&mut self, w: &str) -> bool {
+        if let Some(b) = self.views.get(w) {
             return *b;
         }
         // So that it does not grow without end with huge documents.
-        if self.vistas.len() > 200_000 {
-            self.vistas.clear();
+        if self.views.len() > 200_000 {
+            self.views.clear();
         }
-        let b = self.dic.correcta(w);
-        self.vistas.insert(w.into(), b);
+        let b = self.dict.is_correct(w);
+        self.views.insert(w.into(), b);
         b
     }
 }
 
 #[cfg(test)]
-mod pruebas;
+mod tests;

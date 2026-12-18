@@ -1,10 +1,10 @@
 //! Conditional formatting: the sheet's list of rules and the editor for each one.
 use super::*;
-use ::hoja::funciones::{a_espanol, a_ingles};
-use ::hoja::reglas::{De, Definicion, Formato as Dxf, ReglaNueva, ICONOS};
-use ::hoja::Rango;
+use ::spreadsheet::functions::{to_spanish, to_english};
+use ::spreadsheet::rules::{RuleSource, Definition, Format as RuleFormat, NewRule, ICONS};
+use ::spreadsheet::Range;
 
-const TIPOS: [&str; 11] = [
+const KINDS: [&str; 11] = [
     "Valor de la celda",
     "Texto",
     "Fechas",
@@ -17,7 +17,7 @@ const TIPOS: [&str; 11] = [
     "Barra de datos",
     "Conjunto de iconos",
 ];
-const OPERADORES: [(&str, &str); 8] = [
+const OPERATORS: [(&str, &str); 8] = [
     ("entre", "between"),
     ("no entre", "notBetween"),
     ("igual a", "equal"),
@@ -27,8 +27,8 @@ const OPERADORES: [(&str, &str); 8] = [
     ("mayor o igual que", "greaterThanOrEqual"),
     ("menor o igual que", "lessThanOrEqual"),
 ];
-const TEXTOS: [(&str, &str); 4] = [("contiene", "containsText"), ("no contiene", "notContainsText"), ("empieza por", "beginsWith"), ("termina en", "endsWith")];
-const PERIODOS: [(&str, &str); 10] = [
+const TEXTS: [(&str, &str); 4] = [("contiene", "containsText"), ("no contiene", "notContainsText"), ("empieza por", "beginsWith"), ("termina en", "endsWith")];
+const PERIODS: [(&str, &str); 10] = [
     ("hoy", "today"),
     ("ayer", "yesterday"),
     ("mañana", "tomorrow"),
@@ -40,12 +40,12 @@ const PERIODOS: [(&str, &str); 10] = [
     ("el mes pasado", "lastMonth"),
     ("el mes que viene", "nextMonth"),
 ];
-const DUPLICADOS: [(&str, &str); 2] = [("duplicados", "duplicateValues"), ("únicos", "uniqueValues")];
-const EXTREMOS: [&str; 2] = ["superiores", "inferiores"];
-const MEDIAS: [&str; 4] = ["por encima de la media", "por debajo de la media", "igual o por encima", "igual o por debajo"];
-const VACIAS: [(&str, &str); 4] = [("vacías", "containsBlanks"), ("no vacías", "notContainsBlanks"), ("con errores", "containsErrors"), ("sin errores", "notContainsErrors")];
-const ESCALAS: [&str; 2] = ["2 colores", "3 colores"];
-const NOMBRES_ICONOS: [&str; 17] = [
+const DUPLICATES: [(&str, &str); 2] = [("duplicados", "duplicateValues"), ("únicos", "uniqueValues")];
+const ENDS: [&str; 2] = ["superiores", "inferiores"];
+const AVERAGES: [&str; 4] = ["por encima de la media", "por debajo de la media", "igual o por encima", "igual o por debajo"];
+const EMPTY: [(&str, &str); 4] = [("vacías", "containsBlanks"), ("no vacías", "notContainsBlanks"), ("con errores", "containsErrors"), ("sin errores", "notContainsErrors")];
+const SCALES: [&str; 2] = ["2 colores", "3 colores"];
+const ICON_NAMES: [&str; 17] = [
     "3 flechas",
     "3 flechas grises",
     "3 banderas",
@@ -64,7 +64,7 @@ const NOMBRES_ICONOS: [&str; 17] = [
     "5 barras",
     "5 cuartos",
 ];
-const ESTILOS: [(&str, Option<u32>, Option<u32>, bool); 7] = [
+const STYLES: [(&str, Option<u32>, Option<u32>, bool); 7] = [
     ("Relleno rojo claro y texto rojo oscuro", Some(0xFFC7CE), Some(0x9C0006), false),
     ("Relleno amarillo y texto marrón", Some(0xFFEB9C), Some(0x9C5700), false),
     ("Relleno verde y texto verde oscuro", Some(0xC6EFCE), Some(0x006100), false),
@@ -75,15 +75,15 @@ const ESTILOS: [(&str, Option<u32>, Option<u32>, bool); 7] = [
 ];
 
 // Fields.
-const RANGO: u8 = 1;
+const RANGE: u8 = 1;
 const V1: u8 = 2;
 const V2: u8 = 3;
-const TEXTO: u8 = 4;
-const CUANTOS: u8 = 5;
+const TEXT: u8 = 4;
+const COUNT: u8 = 5;
 const FORMULA: u8 = 6;
 
-fn tipo_de(d: &Definicion) -> usize {
-    match d.tipo.as_str() {
+fn kind_of(d: &Definition) -> usize {
+    match d.kind.as_str() {
         "cellIs" => 0,
         "containsText" | "notContainsText" | "beginsWith" | "endsWith" => 1,
         "timePeriod" => 2,
@@ -100,142 +100,142 @@ fn tipo_de(d: &Definicion) -> usize {
 }
 
 /// Value of a comparison as the user types it.
-fn de_formula(f: &str) -> String {
+fn from_formula(f: &str) -> String {
     if let Ok(n) = f.trim().parse::<f64>() {
         return crate::regional::decimal(n.to_string());
     }
     if let Some(t) = f.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
         return t.replace("\"\"", "\"");
     }
-    format!("={}", a_espanol(f))
+    format!("={}", to_spanish(f))
 }
 /// And the other way round: number, quoted text or formula in English.
-fn a_formula(s: &str) -> Result<String, String> {
+fn to_formula(s: &str) -> Result<String, String> {
     let t = s.trim();
     if t.is_empty() {
         return Err("Falta un valor".into());
     }
     if let Some(f) = t.strip_prefix('=') {
-        let f = a_ingles(f)?;
-        ::hoja::evaluar::compilar(&f).ok_or("Esa fórmula no se entiende")?;
+        let f = to_english(f)?;
+        ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
         return Ok(f);
     }
-    if let Some(n) = numero(t) {
+    if let Some(n) = number(t) {
         return Ok(n.to_string());
     }
     Ok(format!("\"{}\"", t.replace('"', "\"\"")))
 }
-pub(super) fn leer_rangos(s: &str) -> Result<Vec<Rango>, String> {
+pub(super) fn read_ranges(s: &str) -> Result<Vec<Range>, String> {
     let t = s.replace(['$'], "").replace([';', ','], " ").to_uppercase();
-    let v: Option<Vec<Rango>> = t.split_whitespace().map(Rango::leer).collect();
+    let v: Option<Vec<Range>> = t.split_whitespace().map(Range::read).collect();
     v.filter(|v| !v.is_empty() && v.len() <= 1000).ok_or_else(|| "Ese rango no vale: escríbelo como A1:B10".into())
 }
-pub(super) fn texto_rangos(v: &[Rango]) -> String {
+pub(super) fn ranges_text(v: &[Range]) -> String {
     v.iter().map(|r| r.a1()).collect::<Vec<_>>().join(" ")
 }
 
 /// How the rule reads in the list.
-fn describir(d: &Definicion) -> String {
-    let busca = |v: &[(&str, &str)], k: &str| v.iter().find(|x| x.1 == k).map_or(k.to_string(), |x| crate::idioma::tr(x.0).to_string());
-    let f = |i: usize| d.formulas.get(i).map(|x| de_formula(x)).unwrap_or_default();
-    match d.tipo.as_str() {
-        "cellIs" if matches!(d.operador.as_str(), "between" | "notBetween") => trf!("Valor {} {} y {}", busca(&OPERADORES, &d.operador), f(0), f(1)),
-        "cellIs" => trf!("Valor {} {}", busca(&OPERADORES, &d.operador), f(0)),
-        "containsText" | "notContainsText" | "beginsWith" | "endsWith" => trf!("Texto que {} «{}»", busca(&TEXTOS, &d.tipo), d.texto),
-        "timePeriod" => trf!("Fecha de {}", busca(&PERIODOS, &d.operador)),
+fn describe(d: &Definition) -> String {
+    let query = |v: &[(&str, &str)], k: &str| v.iter().find(|x| x.1 == k).map_or(k.to_string(), |x| crate::lang::tr(x.0).to_string());
+    let f = |i: usize| d.formulas.get(i).map(|x| from_formula(x)).unwrap_or_default();
+    match d.kind.as_str() {
+        "cellIs" if matches!(d.operator.as_str(), "between" | "notBetween") => trf!("Valor {} {} y {}", query(&OPERATORS, &d.operator), f(0), f(1)),
+        "cellIs" => trf!("Valor {} {}", query(&OPERATORS, &d.operator), f(0)),
+        "containsText" | "notContainsText" | "beginsWith" | "endsWith" => trf!("Texto que {} «{}»", query(&TEXTS, &d.kind), d.text),
+        "timePeriod" => trf!("Fecha de {}", query(&PERIODS, &d.operator)),
         "duplicateValues" => "Valores duplicados".into(),
         "uniqueValues" => "Valores únicos".into(),
-        "top10" => format!("{} {}{}", crate::idioma::tr(if d.abajo { "Inferiores" } else { "Superiores" }), d.rango, if d.pct { " %" } else { "" }),
-        "aboveAverage" => trf!("{}{} de la media", crate::idioma::tr(if d.igual { "Igual o " } else { "" }), crate::idioma::tr(if d.encima { "por encima" } else { "por debajo" })),
-        "containsBlanks" | "notContainsBlanks" | "containsErrors" | "notContainsErrors" => trf!("Celdas {}", busca(&VACIAS, &d.tipo)),
+        "top10" => format!("{} {}{}", crate::lang::tr(if d.bottom { "Inferiores" } else { "Superiores" }), d.range, if d.pct { " %" } else { "" }),
+        "aboveAverage" => trf!("{}{} de la media", crate::lang::tr(if d.same { "Igual o " } else { "" }), crate::lang::tr(if d.over { "por encima" } else { "por debajo" })),
+        "containsBlanks" | "notContainsBlanks" | "containsErrors" | "notContainsErrors" => trf!("Celdas {}", query(&EMPTY, &d.kind)),
         "expression" => trf!("Fórmula: {}", f(0)),
-        "colorScale" => trf!("Escala de {} colores", d.colores.len().max(2)),
-        "dataBar" => crate::idioma::tr("Barra de datos").into(),
-        "iconSet" => trf!("Iconos: {}", crate::idioma::tr(ICONOS.iter().position(|x| x.0 == d.iconos).map_or(d.iconos.as_str(), |i| NOMBRES_ICONOS[i]))),
+        "colorScale" => trf!("Escala de {} colores", d.colors.len().max(2)),
+        "dataBar" => crate::lang::tr("Barra de datos").into(),
+        "iconSet" => trf!("Iconos: {}", crate::lang::tr(ICONS.iter().position(|x| x.0 == d.icons).map_or(d.icons.as_str(), |i| ICON_NAMES[i]))),
         t => trf!("Regla «{}» (se conserva)", t),
     }
 }
 
 #[derive(Clone)]
 struct Item {
-    rangos: Vec<Rango>,
+    ranges: Vec<Range>,
     /// Number in the file, if it is one of the rules that were already there.
-    orden: Option<u32>,
-    def: Definicion,
-    formato: Option<Dxf>,
+    order: Option<u32>,
+    def: Definition,
+    format: Option<RuleFormat>,
     /// No longer as it was read.
-    cambiada: bool,
+    changed: bool,
 }
 
-pub(in super::super) struct Gestor {
-    hoja: usize,
+pub(in super::super) struct Manager {
+    sheet: usize,
     items: Vec<Item>,
-    elegida: usize,
-    cambiado: bool,
+    selected: usize,
+    is_modified: bool,
     /// What was selected on opening, for new rules.
-    seleccion: Rango,
+    selection: Range,
     /// Opened only to create one: it is applied as soon as it returns.
-    directo: bool,
+    direct: bool,
 }
 
-fn formato_de(d: &::hoja::estilos::Diferencial) -> Dxf {
-    Dxf { relleno: d.relleno, color: d.color, negrita: d.negrita == Some(true), cursiva: d.cursiva == Some(true), subrayado: d.subrayado, tachado: d.tachado }
+fn format_of(d: &::spreadsheet::styles::Dxf) -> RuleFormat {
+    RuleFormat { fill: d.fill, color: d.color, bold: d.bold == Some(true), italic: d.italic == Some(true), underline: d.underline, strike: d.strike }
 }
 
 impl App {
     /// The sheet's list of rules, with the first one that touches the selection chosen.
-    pub(in super::super) fn abrir_condicional(&mut self, nueva: bool) {
-        if !self.poder_editar() || !self.confirmar_celda(0, 0) {
+    pub(in super::super) fn open_conditional(&mut self, fresh: bool) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((hoja, rango, _)) = self.activa() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let Some(h) = v.hoja() else { return };
-        if h.protegida {
-            self.avisar("La hoja está protegida");
+        let Some((sheet, range, _)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        if h.protected {
+            self.warn("La hoja está protegida");
             return;
         }
-        let dif = &v.libro.estilos.dif;
+        let dxf = &v.workbook.styles.dxf;
         let items: Vec<Item> = h
-            .condicional
+            .conditional
             .iter()
-            .map(|r| Item { rangos: r.rangos.clone(), orden: Some(r.orden), def: r.def.clone(), formato: r.dif.and_then(|i| dif.get(i)).map(formato_de), cambiada: false })
+            .map(|r| Item { ranges: r.ranges.clone(), order: Some(r.order), def: r.def.clone(), format: r.dxf.and_then(|i| dxf.get(i)).map(format_of), changed: false })
             .collect();
-        let toca = |r: &Rango| r.f0 <= rango.f1 && r.f1 >= rango.f0 && r.c0 <= rango.c1 && r.c1 >= rango.c0;
-        let elegida = items.iter().position(|x| x.rangos.iter().any(toca)).unwrap_or(0);
-        let g = Gestor { hoja, items, elegida, cambiado: false, seleccion: rango, directo: nueva };
-        self.abrir_dialogo(Box::new(g), vec![], 1);
-        if nueva {
-            if let Some(d) = &mut self.dialogo {
-                d.solo_encima = true;
+        let touches = |r: &Range| r.f0 <= range.f1 && r.f1 >= range.f0 && r.c0 <= range.c1 && r.c1 >= range.c0;
+        let selected = items.iter().position(|x| x.ranges.iter().any(touches)).unwrap_or(0);
+        let g = Manager { sheet, items, selected, is_modified: false, selection: range, direct: fresh };
+        self.open_dialog(Box::new(g), vec![], 1);
+        if fresh {
+            if let Some(d) = &mut self.dialog {
+                d.only_on_top = true;
             }
-            self.tocar_dialogo(Act::Boton(2));
+            self.dialog_action(Act::Button(2));
         }
     }
-    pub(in super::super) fn avisar(&mut self, s: &str) {
-        if let Some(p) = self.pestanas.get_mut(self.actual) {
-            p.nota = Some(s.into());
+    pub(in super::super) fn warn(&mut self, s: &str) {
+        if let Some(p) = self.tabs.get_mut(self.current) {
+            p.note = Some(s.into());
         }
     }
 }
 
-impl Contenido for Gestor {
-    fn titulo(&self) -> String {
+impl Content for Manager {
+    fn title(&self) -> String {
         "Formato condicional".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         600.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let ops: Vec<String> = self.items.iter().map(|x| format!("{}  —  {}", describir(&x.def), texto_rangos(&x.rangos))).collect();
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let ops: Vec<String> = self.items.iter().map(|x| format!("{}  —  {}", describe(&x.def), ranges_text(&x.ranges))).collect();
         let mut f = vec![];
         if ops.is_empty() {
-            f.push(vec![Control::Tenue("Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.".into())]);
+            f.push(vec![Control::Muted("Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.".into())]);
         } else {
-            f.push(vec![Control::Lista { id: 1, ancho: 568., filas: 8, opciones: ops, elegida: self.elegida }]);
-            f.push(vec![Control::Tenue("Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.".into())]);
+            f.push(vec![Control::List { id: 1, width: 568., rows: 8, options: ops, selected: self.selected }]);
+            f.push(vec![Control::Muted("Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.".into())]);
         }
-        let b = |id: u8, s: &str| Control::Boton { id, texto: s.into() };
+        let b = |id: u8, s: &str| Control::Button { id, text: s.into() };
         let mut v = vec![b(2, "Nueva…")];
         if !self.items.is_empty() {
             v.extend([b(3, "Editar…"), b(4, "Borrar"), b(5, "Subir"), b(6, "Bajar")]);
@@ -243,405 +243,405 @@ impl Contenido for Gestor {
         f.push(v);
         f
     }
-    fn tocar(&mut self, _: &mut App, d: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
         let n = self.items.len();
         match a {
-            Act::Elegir(1, i) => self.elegida = (i as usize).min(n.saturating_sub(1)),
-            Act::Boton(2) => {
-                let (r, c) = Regla::nueva(self.seleccion);
-                d.encima(Box::new(r), c, V1);
+            Act::Choose(1, i) => self.selected = (i as usize).min(n.saturating_sub(1)),
+            Act::Button(2) => {
+                let (r, c) = CfRule::fresh(self.selection);
+                d.over(Box::new(r), c, V1);
             }
-            Act::Boton(3) if n > 0 => {
-                let x = self.items[self.elegida].clone();
-                let (r, c) = Regla::editar(self.elegida, x);
-                d.encima(Box::new(r), c, RANGO);
+            Act::Button(3) if n > 0 => {
+                let x = self.items[self.selected].clone();
+                let (r, c) = CfRule::edit(self.selected, x);
+                d.over(Box::new(r), c, RANGE);
             }
-            Act::Boton(4) if n > 0 => {
-                self.items.remove(self.elegida);
-                self.elegida = self.elegida.min(self.items.len().saturating_sub(1));
-                self.cambiado = true;
+            Act::Button(4) if n > 0 => {
+                self.items.remove(self.selected);
+                self.selected = self.selected.min(self.items.len().saturating_sub(1));
+                self.is_modified = true;
             }
-            Act::Boton(5) if self.elegida > 0 => {
-                self.items.swap(self.elegida, self.elegida - 1);
-                self.elegida -= 1;
-                self.cambiado = true;
+            Act::Button(5) if self.selected > 0 => {
+                self.items.swap(self.selected, self.selected - 1);
+                self.selected -= 1;
+                self.is_modified = true;
             }
-            Act::Boton(6) if self.elegida + 1 < n => {
-                self.items.swap(self.elegida, self.elegida + 1);
-                self.elegida += 1;
-                self.cambiado = true;
+            Act::Button(6) if self.selected + 1 < n => {
+                self.items.swap(self.selected, self.selected + 1);
+                self.selected += 1;
+                self.is_modified = true;
             }
             _ => {}
         }
     }
-    fn recibir(&mut self, app: &mut App, d: &mut Dialogo, x: Box<dyn std::any::Any>) {
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
         let Ok(x) = x.downcast::<(Option<usize>, Item)>() else { return };
         let (i, item) = *x;
         match i {
             Some(i) if i < self.items.len() => {
                 self.items[i] = item;
-                self.elegida = i;
+                self.selected = i;
             }
             // New ones go first: they take precedence over the existing ones.
             _ => {
                 self.items.insert(0, item);
-                self.elegida = 0;
+                self.selected = 0;
             }
         }
-        self.cambiado = true;
-        if self.directo {
-            match self.aceptar(app, d) {
-                Ok(()) => d.cerrar = true,
-                Err(e) => d.nota = Some(e),
+        self.is_modified = true;
+        if self.direct {
+            match self.accept(app, d) {
+                Ok(()) => d.close = true,
+                Err(e) => d.note = Some(e),
             }
         }
     }
-    fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
-        if !self.cambiado {
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        if !self.is_modified {
             return Ok(());
         }
-        let v: Vec<ReglaNueva> = self
+        let v: Vec<NewRule> = self
             .items
             .iter()
-            .map(|x| ReglaNueva {
-                rangos: x.rangos.clone(),
-                de: match x.orden {
-                    Some(o) if !x.cambiada => De::Igual(o),
-                    _ => De::Nueva(x.def.clone(), x.formato.clone()),
+            .map(|x| NewRule {
+                ranges: x.ranges.clone(),
+                source: match x.order {
+                    Some(o) if !x.changed => RuleSource::Equals(o),
+                    _ => RuleSource::New(x.def.clone(), x.format.clone()),
                 },
             })
             .collect();
-        let hoja = self.hoja;
-        app.editar(|e, w| e.condicional(&mut w.libro, hoja, v)).map(|_| ()).ok_or_else(|| nota(app))
+        let sheet = self.sheet;
+        app.edit(|e, w| e.conditional(&mut w.workbook, sheet, v)).map(|_| ()).ok_or_else(|| note(app))
     }
 }
 
 /// The reason for the last failure, or a general one.
-pub(super) fn nota(app: &App) -> String {
-    app.pestanas.get(app.actual).and_then(|p| p.nota.clone()).unwrap_or_else(|| "No se ha podido hacer".into())
+pub(super) fn note(app: &App) -> String {
+    app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido hacer".into())
 }
 
 /// Editor for one rule.
-struct Regla {
+struct CfRule {
     /// The rule being edited; without it, the rule is new.
-    indice: Option<usize>,
-    orden: Option<u32>,
-    tipo: usize,
+    index: Option<usize>,
+    order: Option<u32>,
+    kind: usize,
     op: usize,
     pct: bool,
-    colores: [u32; 3],
-    iconos: usize,
-    invertir: bool,
-    solo: bool,
-    parar: bool,
-    estilo: usize,
-    formato: Dxf,
+    colors: [u32; 3],
+    icons: usize,
+    reverse: bool,
+    only: bool,
+    stop: bool,
+    style: usize,
+    format: RuleFormat,
     /// As it was on opening, so a rule that does not change is not rewritten.
-    inicial: Option<(Definicion, Option<Dxf>)>,
+    initial: Option<(Definition, Option<RuleFormat>)>,
 }
 
-impl Regla {
-    fn base() -> Regla {
-        Regla {
-            indice: None,
-            orden: None,
-            tipo: 0,
+impl CfRule {
+    fn base() -> CfRule {
+        CfRule {
+            index: None,
+            order: None,
+            kind: 0,
             op: 4,
             pct: false,
-            colores: [0xF8696B, 0xFFEB84, 0x63BE7B],
-            iconos: 0,
-            invertir: false,
-            solo: false,
-            parar: false,
-            estilo: 0,
-            formato: Dxf { relleno: ESTILOS[0].1, color: ESTILOS[0].2, ..Default::default() },
-            inicial: None,
+            colors: [0xF8696B, 0xFFEB84, 0x63BE7B],
+            icons: 0,
+            reverse: false,
+            only: false,
+            stop: false,
+            style: 0,
+            format: RuleFormat { fill: STYLES[0].1, color: STYLES[0].2, ..Default::default() },
+            initial: None,
         }
     }
-    fn nueva(r: Rango) -> (Regla, Vec<(u8, String)>) {
-        (Regla::base(), vec![(RANGO, r.a1()), (CUANTOS, "10".into())])
+    fn fresh(r: Range) -> (CfRule, Vec<(u8, String)>) {
+        (CfRule::base(), vec![(RANGE, r.a1()), (COUNT, "10".into())])
     }
-    fn editar(i: usize, x: Item) -> (Regla, Vec<(u8, String)>) {
+    fn edit(i: usize, x: Item) -> (CfRule, Vec<(u8, String)>) {
         let d = &x.def;
-        let mut r = Regla::base();
-        r.indice = Some(i);
-        r.orden = x.orden;
-        r.tipo = tipo_de(d);
+        let mut r = CfRule::base();
+        r.index = Some(i);
+        r.order = x.order;
+        r.kind = kind_of(d);
         let pos = |v: &[(&str, &str)], k: &str| v.iter().position(|x| x.1 == k).unwrap_or(0);
-        r.op = match r.tipo {
-            0 => pos(&OPERADORES, &d.operador),
-            1 => pos(&TEXTOS, &d.tipo),
-            2 => pos(&PERIODOS, &d.operador),
-            3 => pos(&DUPLICADOS, &d.tipo),
-            4 => d.abajo as usize,
-            5 => (!d.encima) as usize + 2 * d.igual as usize,
-            6 => pos(&VACIAS, &d.tipo),
-            8 => (d.colores.len() >= 3) as usize,
+        r.op = match r.kind {
+            0 => pos(&OPERATORS, &d.operator),
+            1 => pos(&TEXTS, &d.kind),
+            2 => pos(&PERIODS, &d.operator),
+            3 => pos(&DUPLICATES, &d.kind),
+            4 => d.bottom as usize,
+            5 => (!d.over) as usize + 2 * d.same as usize,
+            6 => pos(&EMPTY, &d.kind),
+            8 => (d.colors.len() >= 3) as usize,
             _ => 0,
         };
         r.pct = d.pct;
-        match (r.tipo, &d.colores[..]) {
-            (8, [a, b, c, ..]) => r.colores = [*a, *b, *c],
-            (8, [a, c]) => (r.colores[0], r.colores[2]) = (*a, *c),
-            (9, [a, ..]) => r.colores[0] = *a,
+        match (r.kind, &d.colors[..]) {
+            (8, [a, b, c, ..]) => r.colors = [*a, *b, *c],
+            (8, [a, c]) => (r.colors[0], r.colors[2]) = (*a, *c),
+            (9, [a, ..]) => r.colors[0] = *a,
             _ => {}
         }
-        if r.tipo == 9 && d.colores.is_empty() {
-            r.colores[0] = 0x638EC6;
+        if r.kind == 9 && d.colors.is_empty() {
+            r.colors[0] = 0x638EC6;
         }
-        r.iconos = ICONOS.iter().position(|x| x.0 == d.iconos).unwrap_or(0);
-        (r.invertir, r.solo, r.parar) = (d.invertir, d.solo_icono, d.parar);
-        r.formato = x.formato.clone().unwrap_or_default();
-        r.estilo = ESTILOS.iter().position(|e| e.1 == r.formato.relleno && e.2 == r.formato.color && e.3 == r.formato.negrita && !r.formato.cursiva && !r.formato.subrayado && !r.formato.tachado).unwrap_or(ESTILOS.len() - 1);
-        let f = |k: usize| d.formulas.get(k).map(|x| de_formula(x)).unwrap_or_default();
-        let campos = vec![
-            (RANGO, texto_rangos(&x.rangos)),
-            (V1, if r.tipo == 0 { f(0) } else { String::new() }),
-            (V2, if r.tipo == 0 { f(1) } else { String::new() }),
-            (TEXTO, d.texto.clone()),
-            (CUANTOS, crate::regional::decimal(d.rango.to_string())),
-            (FORMULA, if r.tipo == 7 { f(0) } else { String::new() }),
+        r.icons = ICONS.iter().position(|x| x.0 == d.icons).unwrap_or(0);
+        (r.reverse, r.only, r.stop) = (d.reverse, d.icon_only, d.stop);
+        r.format = x.format.clone().unwrap_or_default();
+        r.style = STYLES.iter().position(|e| e.1 == r.format.fill && e.2 == r.format.color && e.3 == r.format.bold && !r.format.italic && !r.format.underline && !r.format.strike).unwrap_or(STYLES.len() - 1);
+        let f = |k: usize| d.formulas.get(k).map(|x| from_formula(x)).unwrap_or_default();
+        let fields = vec![
+            (RANGE, ranges_text(&x.ranges)),
+            (V1, if r.kind == 0 { f(0) } else { String::new() }),
+            (V2, if r.kind == 0 { f(1) } else { String::new() }),
+            (TEXT, d.text.clone()),
+            (COUNT, crate::regional::decimal(d.range.to_string())),
+            (FORMULA, if r.kind == 7 { f(0) } else { String::new() }),
         ];
         // What would come out without touching anything: if it is the same on accepting, the original is copied.
-        let c: HashMap<u8, Campo> = campos.iter().map(|(k, s)| (*k, Campo::nuevo(s))).collect();
-        r.inicial = r.definicion(&c).ok().map(|d| (d, r.con_formato()));
-        if x.cambiada {
-            r.inicial = None;
+        let c: HashMap<u8, TextField> = fields.iter().map(|(k, s)| (*k, TextField::new(s))).collect();
+        r.initial = r.definition(&c).ok().map(|d| (d, r.with_format()));
+        if x.changed {
+            r.initial = None;
         }
-        (r, campos)
+        (r, fields)
     }
-    fn con_formato(&self) -> Option<Dxf> {
-        (self.tipo < 8).then(|| self.formato.clone())
+    fn with_format(&self) -> Option<RuleFormat> {
+        (self.kind < 8).then(|| self.format.clone())
     }
-    fn definicion(&self, c: &HashMap<u8, Campo>) -> Result<Definicion, String> {
-        let t = |k: u8| c.get(&k).map_or("", |x| x.texto.as_str());
-        let mut d = Definicion { parar: self.parar, ..Default::default() };
-        match self.tipo {
+    fn definition(&self, c: &HashMap<u8, TextField>) -> Result<Definition, String> {
+        let t = |k: u8| c.get(&k).map_or("", |x| x.text.as_str());
+        let mut d = Definition { stop: self.stop, ..Default::default() };
+        match self.kind {
             0 => {
-                let (_, op) = OPERADORES[self.op % OPERADORES.len()];
-                d.tipo = "cellIs".into();
-                d.operador = op.into();
-                d.formulas.push(a_formula(t(V1))?);
+                let (_, op) = OPERATORS[self.op % OPERATORS.len()];
+                d.kind = "cellIs".into();
+                d.operator = op.into();
+                d.formulas.push(to_formula(t(V1))?);
                 if self.op < 2 {
-                    d.formulas.push(a_formula(t(V2))?);
+                    d.formulas.push(to_formula(t(V2))?);
                 }
             }
             1 => {
-                if t(TEXTO).is_empty() {
+                if t(TEXT).is_empty() {
                     return Err("Escribe el texto que se busca".into());
                 }
-                d.tipo = TEXTOS[self.op % 4].1.into();
-                d.texto = t(TEXTO).into();
+                d.kind = TEXTS[self.op % 4].1.into();
+                d.text = t(TEXT).into();
             }
             2 => {
-                d.tipo = "timePeriod".into();
-                d.operador = PERIODOS[self.op % PERIODOS.len()].1.into();
+                d.kind = "timePeriod".into();
+                d.operator = PERIODS[self.op % PERIODS.len()].1.into();
             }
-            3 => d.tipo = DUPLICADOS[self.op % 2].1.into(),
+            3 => d.kind = DUPLICATES[self.op % 2].1.into(),
             4 => {
-                d.tipo = "top10".into();
-                let n = numero(t(CUANTOS)).filter(|n| *n >= 1. && *n <= if self.pct { 100. } else { 1000. }).ok_or("Escribe cuántos, de 1 a 1000 (o a 100 %)")?;
-                (d.rango, d.pct, d.abajo) = (n.round(), self.pct, self.op % 2 == 1);
+                d.kind = "top10".into();
+                let n = number(t(COUNT)).filter(|n| *n >= 1. && *n <= if self.pct { 100. } else { 1000. }).ok_or("Escribe cuántos, de 1 a 1000 (o a 100 %)")?;
+                (d.range, d.pct, d.bottom) = (n.round(), self.pct, self.op % 2 == 1);
             }
             5 => {
-                d.tipo = "aboveAverage".into();
-                (d.encima, d.igual) = (self.op % 2 == 0, self.op >= 2);
+                d.kind = "aboveAverage".into();
+                (d.over, d.same) = (self.op % 2 == 0, self.op >= 2);
             }
-            6 => d.tipo = VACIAS[self.op % 4].1.into(),
+            6 => d.kind = EMPTY[self.op % 4].1.into(),
             7 => {
-                d.tipo = "expression".into();
+                d.kind = "expression".into();
                 let f = t(FORMULA).trim();
                 if f.is_empty() {
                     return Err("Escribe una fórmula que dé VERDADERO o FALSO".into());
                 }
-                let f = a_ingles(f.trim_start_matches('='))?;
-                ::hoja::evaluar::compilar(&f).ok_or("Esa fórmula no se entiende")?;
+                let f = to_english(f.trim_start_matches('='))?;
+                ::spreadsheet::eval::compile(&f).ok_or("Esa fórmula no se entiende")?;
                 d.formulas.push(f);
             }
             8 => {
-                d.tipo = "colorScale".into();
-                d.colores = if self.op % 2 == 1 { self.colores.to_vec() } else { vec![self.colores[0], self.colores[2]] };
+                d.kind = "colorScale".into();
+                d.colors = if self.op % 2 == 1 { self.colors.to_vec() } else { vec![self.colors[0], self.colors[2]] };
             }
             9 => {
-                d.tipo = "dataBar".into();
-                d.colores = vec![self.colores[0]];
+                d.kind = "dataBar".into();
+                d.colors = vec![self.colors[0]];
             }
             _ => {
-                d.tipo = "iconSet".into();
-                d.iconos = ICONOS[self.iconos % ICONOS.len()].0.into();
-                (d.invertir, d.solo_icono) = (self.invertir, self.solo);
+                d.kind = "iconSet".into();
+                d.icons = ICONS[self.icons % ICONS.len()].0.into();
+                (d.reverse, d.icon_only) = (self.reverse, self.only);
             }
         }
         Ok(d)
     }
 }
 
-impl Contenido for Regla {
-    fn titulo(&self) -> String {
-        if self.indice.is_some() { "Editar regla" } else { "Nueva regla" }.into()
+impl Content for CfRule {
+    fn title(&self) -> String {
+        if self.index.is_some() { "Editar regla" } else { "Nueva regla" }.into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         560.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let lista = |id: u8, ancho: f32, v: Vec<&str>, e: usize| Control::Desplegable { id, ancho, opciones: v.into_iter().map(String::from).collect(), elegida: e };
-        let nombres = |v: &[(&'static str, &'static str)]| v.iter().map(|x| x.0).collect::<Vec<_>>();
-        let rot = |s: &str| Control::Rotulo(s.into());
-        let campo = |id: u8, ancho: f32| Control::Campo { id, ancho };
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let list = |id: u8, width: f32, v: Vec<&str>, e: usize| Control::Dropdown { id, width, options: v.into_iter().map(String::from).collect(), selected: e };
+        let names = |v: &[(&'static str, &'static str)]| v.iter().map(|x| x.0).collect::<Vec<_>>();
+        let rot = |s: &str| Control::Label(s.into());
+        let field = |id: u8, width: f32| Control::TextField { id, width };
         let mut f = vec![
-            vec![rot("Se aplica a"), campo(RANGO, 200.), Control::Casilla { id: 19, texto: "Detener si se cumple".into(), si: self.parar }],
-            vec![rot("Dar formato a las celdas con"), lista(10, 250., TIPOS.to_vec(), self.tipo)],
+            vec![rot("Se aplica a"), field(RANGE, 200.), Control::Checkbox { id: 19, text: "Detener si se cumple".into(), on: self.stop }],
+            vec![rot("Dar formato a las celdas con"), list(10, 250., KINDS.to_vec(), self.kind)],
         ];
         let op = self.op;
-        match self.tipo {
+        match self.kind {
             0 => {
-                let mut v = vec![rot("Valor"), lista(11, 170., nombres(&OPERADORES), op % 8), campo(V1, 110.)];
+                let mut v = vec![rot("Valor"), list(11, 170., names(&OPERATORS), op % 8), field(V1, 110.)];
                 if op < 2 {
-                    v.extend([rot("y"), campo(V2, 110.)]);
+                    v.extend([rot("y"), field(V2, 110.)]);
                 }
                 f.push(v);
-                f.push(vec![Control::Tenue("Un número, un texto o una fórmula que empiece por =".into())]);
+                f.push(vec![Control::Muted("Un número, un texto o una fórmula que empiece por =".into())]);
             }
-            1 => f.push(vec![rot("Texto que"), lista(11, 150., nombres(&TEXTOS), op % 4), campo(TEXTO, 220.)]),
-            2 => f.push(vec![rot("Fecha de"), lista(11, 210., nombres(&PERIODOS), op % 10)]),
-            3 => f.push(vec![rot("Valores"), lista(11, 150., nombres(&DUPLICADOS), op % 2)]),
-            4 => f.push(vec![lista(11, 130., EXTREMOS.to_vec(), op % 2), campo(CUANTOS, 70.), Control::Casilla { id: 12, texto: "en %".into(), si: self.pct }]),
-            5 => f.push(vec![rot("Valores"), lista(11, 220., MEDIAS.to_vec(), op % 4)]),
-            6 => f.push(vec![rot("Celdas"), lista(11, 150., nombres(&VACIAS), op % 4)]),
+            1 => f.push(vec![rot("Texto que"), list(11, 150., names(&TEXTS), op % 4), field(TEXT, 220.)]),
+            2 => f.push(vec![rot("Fecha de"), list(11, 210., names(&PERIODS), op % 10)]),
+            3 => f.push(vec![rot("Valores"), list(11, 150., names(&DUPLICATES), op % 2)]),
+            4 => f.push(vec![list(11, 130., ENDS.to_vec(), op % 2), field(COUNT, 70.), Control::Checkbox { id: 12, text: "en %".into(), on: self.pct }]),
+            5 => f.push(vec![rot("Valores"), list(11, 220., AVERAGES.to_vec(), op % 4)]),
+            6 => f.push(vec![rot("Celdas"), list(11, 150., names(&EMPTY), op % 4)]),
             7 => {
-                f.push(vec![rot("Fórmula"), campo(FORMULA, 420.)]);
-                f.push(vec![Control::Tenue("Como si fuera la de la primera celda del rango, p. ej. =$B2>100".into())]);
+                f.push(vec![rot("Fórmula"), field(FORMULA, 420.)]);
+                f.push(vec![Control::Muted("Como si fuera la de la primera celda del rango, p. ej. =$B2>100".into())]);
             }
             8 => {
-                let mut v = vec![lista(11, 120., ESCALAS.to_vec(), op % 2), rot("Mínimo"), Control::Color { id: 13, color: Some(self.colores[0]) }];
+                let mut v = vec![list(11, 120., SCALES.to_vec(), op % 2), rot("Mínimo"), Control::Color { id: 13, color: Some(self.colors[0]) }];
                 if op % 2 == 1 {
-                    v.extend([rot("Medio"), Control::Color { id: 14, color: Some(self.colores[1]) }]);
+                    v.extend([rot("Medio"), Control::Color { id: 14, color: Some(self.colors[1]) }]);
                 }
-                v.extend([rot("Máximo"), Control::Color { id: 15, color: Some(self.colores[2]) }]);
+                v.extend([rot("Máximo"), Control::Color { id: 15, color: Some(self.colors[2]) }]);
                 f.push(v);
             }
-            9 => f.push(vec![rot("Color de la barra"), Control::Color { id: 13, color: Some(self.colores[0]) }]),
+            9 => f.push(vec![rot("Color de la barra"), Control::Color { id: 13, color: Some(self.colors[0]) }]),
             _ => {
-                f.push(vec![rot("Iconos"), lista(16, 220., NOMBRES_ICONOS.to_vec(), self.iconos)]);
-                f.push(vec![Control::Casilla { id: 17, texto: "Al revés".into(), si: self.invertir }, Control::Casilla { id: 18, texto: "Solo el icono".into(), si: self.solo }]);
-                f.push(vec![Control::Tenue("Por tramos iguales entre el mínimo y el máximo del rango".into())]);
+                f.push(vec![rot("Iconos"), list(16, 220., ICON_NAMES.to_vec(), self.icons)]);
+                f.push(vec![Control::Checkbox { id: 17, text: "Al revés".into(), on: self.reverse }, Control::Checkbox { id: 18, text: "Solo el icono".into(), on: self.only }]);
+                f.push(vec![Control::Muted("Por tramos iguales entre el mínimo y el máximo del rango".into())]);
             }
         }
-        if self.tipo < 8 {
-            let x = &self.formato;
-            f.push(vec![rot("Formato"), lista(30, 330., ESTILOS.iter().map(|e| e.0).collect(), self.estilo)]);
+        if self.kind < 8 {
+            let x = &self.format;
+            f.push(vec![rot("Formato"), list(30, 330., STYLES.iter().map(|e| e.0).collect(), self.style)]);
             f.push(vec![
                 rot("Relleno"),
-                Control::Color { id: 31, color: x.relleno },
+                Control::Color { id: 31, color: x.fill },
                 rot("Texto"),
                 Control::Color { id: 32, color: x.color },
-                Control::Casilla { id: 33, texto: "N".into(), si: x.negrita },
-                Control::Casilla { id: 34, texto: "K".into(), si: x.cursiva },
-                Control::Casilla { id: 35, texto: "S".into(), si: x.subrayado },
+                Control::Checkbox { id: 33, text: "N".into(), on: x.bold },
+                Control::Checkbox { id: 34, text: "K".into(), on: x.italic },
+                Control::Checkbox { id: 35, text: "S".into(), on: x.underline },
             ]);
-            f.push(vec![Control::Muestra(Box::new(Muestra {
-                ancho: 260.,
-                alto: 36.,
-                texto: "AaBbCc 123".into(),
-                fuente: "Carlito".into(),
-                tam: 11.,
-                negrita: x.negrita,
-                cursiva: x.cursiva,
-                subrayado: x.subrayado,
-                tachado: x.tachado,
+            f.push(vec![Control::Preview(Box::new(Preview {
+                width: 260.,
+                height: 36.,
+                text: "AaBbCc 123".into(),
+                font: "Carlito".into(),
+                size: 11.,
+                bold: x.bold,
+                italic: x.italic,
+                underline: x.underline,
+                strike: x.strike,
                 color: x.color,
-                relleno: x.relleno,
-                alin: 1,
+                fill: x.fill,
+                align: 1,
                 ..Default::default()
             }))]);
         }
         f
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
-        let personal = |r: &mut Regla| r.estilo = ESTILOS.len() - 1;
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        let personal = |r: &mut CfRule| r.style = STYLES.len() - 1;
         match a {
-            Act::Elegir(10, i) => {
-                self.tipo = i as usize % TIPOS.len();
-                self.op = match self.tipo {
+            Act::Choose(10, i) => {
+                self.kind = i as usize % KINDS.len();
+                self.op = match self.kind {
                     0 => 4,
                     _ => 0,
                 };
             }
-            Act::Elegir(11, i) => self.op = i as usize,
-            Act::Marcar(12) => self.pct = !self.pct,
-            Act::Color(k @ 13..=15, Some(c)) => self.colores[(k - 13) as usize] = c,
-            Act::Elegir(16, i) => self.iconos = i as usize % ICONOS.len(),
-            Act::Marcar(17) => self.invertir = !self.invertir,
-            Act::Marcar(18) => self.solo = !self.solo,
-            Act::Marcar(19) => self.parar = !self.parar,
-            Act::Elegir(30, i) => {
-                self.estilo = i as usize % ESTILOS.len();
-                let e = ESTILOS[self.estilo];
-                if self.estilo + 1 < ESTILOS.len() {
-                    self.formato = Dxf { relleno: e.1, color: e.2, negrita: e.3, ..Default::default() };
+            Act::Choose(11, i) => self.op = i as usize,
+            Act::Toggle(12) => self.pct = !self.pct,
+            Act::Color(k @ 13..=15, Some(c)) => self.colors[(k - 13) as usize] = c,
+            Act::Choose(16, i) => self.icons = i as usize % ICONS.len(),
+            Act::Toggle(17) => self.reverse = !self.reverse,
+            Act::Toggle(18) => self.only = !self.only,
+            Act::Toggle(19) => self.stop = !self.stop,
+            Act::Choose(30, i) => {
+                self.style = i as usize % STYLES.len();
+                let e = STYLES[self.style];
+                if self.style + 1 < STYLES.len() {
+                    self.format = RuleFormat { fill: e.1, color: e.2, bold: e.3, ..Default::default() };
                 }
             }
             Act::Color(31, c) => {
-                self.formato.relleno = c;
+                self.format.fill = c;
                 personal(self);
             }
             Act::Color(32, c) => {
-                self.formato.color = c;
+                self.format.color = c;
                 personal(self);
             }
-            Act::Marcar(33) => {
-                self.formato.negrita = !self.formato.negrita;
+            Act::Toggle(33) => {
+                self.format.bold = !self.format.bold;
                 personal(self);
             }
-            Act::Marcar(34) => {
-                self.formato.cursiva = !self.formato.cursiva;
+            Act::Toggle(34) => {
+                self.format.italic = !self.format.italic;
                 personal(self);
             }
-            Act::Marcar(35) => {
-                self.formato.subrayado = !self.formato.subrayado;
+            Act::Toggle(35) => {
+                self.format.underline = !self.format.underline;
                 personal(self);
             }
             _ => {}
         }
     }
-    fn aceptar(&mut self, _: &mut App, d: &mut Dialogo) -> Result<(), String> {
-        let rangos = leer_rangos(d.texto(RANGO))?;
-        let def = self.definicion(&d.campos)?;
-        let formato = self.con_formato();
-        let igual = self.inicial.as_ref().is_some_and(|(a, b)| *a == def && *b == formato);
-        let item = Item { rangos, orden: self.orden, def, formato, cambiada: !igual || self.orden.is_none() };
-        d.devolver = Some(Box::new((self.indice, item)));
+    fn accept(&mut self, _: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let ranges = read_ranges(d.text(RANGE))?;
+        let def = self.definition(&d.fields)?;
+        let format = self.with_format();
+        let same = self.initial.as_ref().is_some_and(|(a, b)| *a == def && *b == format);
+        let item = Item { ranges, order: self.order, def, format, changed: !same || self.order.is_none() };
+        d.returns = Some(Box::new((self.index, item)));
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn valores_y_rangos() {
-        assert_eq!(a_formula("1,5").unwrap(), "1.5");
-        assert_eq!(a_formula("hola").unwrap(), "\"hola\"");
-        assert_eq!(a_formula("=SUMA(A1:A3)").unwrap(), "SUM(A1:A3)");
-        assert!(a_formula("").is_err());
-        assert_eq!(de_formula("1.5"), "1,5");
-        assert_eq!(de_formula("\"hola\""), "hola");
-        assert_eq!(de_formula("SUM(A1:A3)"), "=SUMA(A1:A3)");
-        assert_eq!(leer_rangos("a1:b2; $C$3").unwrap().len(), 2);
-        assert!(leer_rangos("hola").is_err());
+    fn values_and_ranges() {
+        assert_eq!(to_formula("1,5").unwrap(), "1.5");
+        assert_eq!(to_formula("hola").unwrap(), "\"hola\"");
+        assert_eq!(to_formula("=SUMA(A1:A3)").unwrap(), "SUM(A1:A3)");
+        assert!(to_formula("").is_err());
+        assert_eq!(from_formula("1.5"), "1,5");
+        assert_eq!(from_formula("\"hola\""), "hola");
+        assert_eq!(from_formula("SUM(A1:A3)"), "=SUMA(A1:A3)");
+        assert_eq!(read_ranges("a1:b2; $C$3").unwrap().len(), 2);
+        assert!(read_ranges("hola").is_err());
     }
     #[test]
-    fn la_regla_que_no_cambia_se_copia() {
+    fn unchanged_rule_is_copied() {
         let item = Item {
-            rangos: vec![Rango::leer("A1:A5").unwrap()],
-            orden: Some(3),
-            def: Definicion { tipo: "cellIs".into(), operador: "greaterThan".into(), formulas: vec!["5".into()], encima: true, rango: 10., ..Default::default() },
-            formato: Some(Dxf { relleno: Some(0xFFC7CE), color: Some(0x9C0006), ..Default::default() }),
-            cambiada: false,
+            ranges: vec![Range::read("A1:A5").unwrap()],
+            order: Some(3),
+            def: Definition { kind: "cellIs".into(), operator: "greaterThan".into(), formulas: vec!["5".into()], over: true, range: 10., ..Default::default() },
+            format: Some(RuleFormat { fill: Some(0xFFC7CE), color: Some(0x9C0006), ..Default::default() }),
+            changed: false,
         };
-        let (r, c) = Regla::editar(0, item);
-        let c: HashMap<u8, Campo> = c.into_iter().map(|(k, s)| (k, Campo::nuevo(&s))).collect();
-        assert_eq!(r.estilo, 0);
-        assert_eq!(r.inicial.as_ref().map(|x| &x.0), r.definicion(&c).ok().as_ref());
+        let (r, c) = CfRule::edit(0, item);
+        let c: HashMap<u8, TextField> = c.into_iter().map(|(k, s)| (k, TextField::new(&s))).collect();
+        assert_eq!(r.style, 0);
+        assert_eq!(r.initial.as_ref().map(|x| &x.0), r.definition(&c).ok().as_ref());
     }
 }

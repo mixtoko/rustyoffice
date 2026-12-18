@@ -1,33 +1,33 @@
 //! File > New from template (a gallery of thumbnails) and File > Save as template.
-use super::comun::{Dialogo, Op};
+use super::common::{Dialog, Op};
 use super::*;
-use crate::componente::Componente;
-use crate::plantillas::{self, Boceto, Propia, Tipo, INTEGRADAS};
+use crate::component::Component;
+use crate::templates::{self, Sketch, Own, Kind, BUILTIN};
 
-const TARJETA: (f32, f32) = (150., 196.);
-const HUECO: f32 = 16.;
+const CARD: (f32, f32) = (150., 196.);
+const FIGURE_SPACE: f32 = 16.;
 
-pub(super) struct Galeria {
-    pub grupo: Tipo,
+pub(super) struct Gallery {
+    pub group: Kind,
     /// Whether the other components' templates can be chosen too (only outside a component window).
-    pestanas: bool,
-    propias: Vec<Propia>,
+    tabs: bool,
+    own_templates: Vec<Own>,
     /// Scrolled, in pixels, and the most it can scroll.
-    desde: f32,
+    from: f32,
     max: f32,
 }
-impl Galeria {
-    pub fn desplazar(&mut self, dy: f32) {
-        self.desde = (self.desde + dy).clamp(0., self.max.max(0.));
+impl Gallery {
+    pub fn shift(&mut self, dy: f32) {
+        self.from = (self.from + dy).clamp(0., self.max.max(0.));
     }
-    pub fn tecla(&mut self, k: Tecla) {
+    pub fn key(&mut self, k: Key) {
         match k {
-            Tecla::Aba | Tecla::AvPag => self.desplazar(if k == Tecla::Aba { 60. } else { 300. }),
-            Tecla::Arr | Tecla::RePag => self.desplazar(if k == Tecla::Arr { -60. } else { -300. }),
-            Tecla::Izq | Tecla::Der if self.pestanas => {
-                let i = Tipo::TODOS.iter().position(|t| *t == self.grupo).unwrap_or(0) as i32 + if k == Tecla::Der { 1 } else { -1 };
-                self.grupo = Tipo::TODOS[i.rem_euclid(3) as usize];
-                self.desde = 0.;
+            Key::Down | Key::PageDown => self.shift(if k == Key::Down { 60. } else { 300. }),
+            Key::Up | Key::PageUp => self.shift(if k == Key::Up { -60. } else { -300. }),
+            Key::Left | Key::Right if self.tabs => {
+                let i = Kind::ALL.iter().position(|t| *t == self.group).unwrap_or(0) as i32 + if k == Key::Right { 1 } else { -1 };
+                self.group = Kind::ALL[i.rem_euclid(3) as usize];
+                self.from = 0.;
             }
             _ => {}
         }
@@ -37,563 +37,563 @@ impl Galeria {
 impl App {
     /// Opens the template gallery: for the window's component, or (in a window without one, like
     /// the launcher's) with a tab per component. `None` picks the obvious one.
-    pub fn abrir_plantillas(&mut self, tipo: Option<Tipo>) {
-        let propio = match self.suite.componente {
-            Componente::Folio => Some(Tipo::Folio),
-            Componente::Abaco => Some(Tipo::Abaco),
-            Componente::Proyector => Some(Tipo::Proyector),
+    pub fn open_templates(&mut self, kind: Option<Kind>) {
+        let own = match self.suite.component {
+            Component::Writer => Some(Kind::Writer),
+            Component::Calc => Some(Kind::Calc),
+            Component::Impress => Some(Kind::Impress),
             // No drawing templates yet: every kind, each to its own window.
-            Componente::Oficina | Componente::Trazo => None,
+            Component::Office | Component::Draw => None,
         };
-        let actual = match self.vista() {
-            Some(Vista::Hoja(_)) => Tipo::Abaco,
-            Some(Vista::Word(v)) if v.laminas.is_some() => Tipo::Proyector,
-            Some(Vista::Laminas(_)) => Tipo::Proyector,
-            _ => Tipo::Folio,
+        let current = match self.view() {
+            Some(View::Sheet(_)) => Kind::Calc,
+            Some(View::Word(v)) if v.slides.is_some() => Kind::Impress,
+            Some(View::Slides(_)) => Kind::Impress,
+            _ => Kind::Writer,
         };
-        let grupo = propio.or(tipo).unwrap_or(actual);
+        let group = own.or(kind).unwrap_or(current);
         // The user's folder is only read now, never at startup.
-        let propias = plantillas::del_usuario();
-        self.comun.dialogo = Some(Dialogo::Plantillas(Galeria { grupo, pestanas: propio.is_none(), propias, desde: 0., max: 0. }));
+        let own_templates = templates::user_templates();
+        self.common.dialog = Some(Dialog::Templates(Gallery { group, tabs: own.is_none(), own_templates, from: 0., max: 0. }));
     }
     /// The gallery with every component's templates (asked for by the launcher). One of another
     /// component goes to its own window.
-    pub(super) fn abrir_plantillas_todas(&mut self) {
-        self.abrir_plantillas(None);
-        if let Some(Dialogo::Plantillas(g)) = &mut self.comun.dialogo {
-            g.pestanas = true;
+    pub(super) fn open_all_templates(&mut self) {
+        self.open_templates(None);
+        if let Some(Dialog::Templates(g)) = &mut self.common.dialog {
+            g.tabs = true;
         }
     }
     /// Whether a template of this kind is created in another component's window.
-    fn de_otro(&self, t: Tipo) -> bool {
-        let propio = match self.suite.componente {
-            Componente::Folio => Tipo::Folio,
-            Componente::Abaco => Tipo::Abaco,
-            Componente::Proyector => Tipo::Proyector,
-            Componente::Oficina => return false,
-            Componente::Trazo => return true,
+    fn is_other_kind(&self, t: Kind) -> bool {
+        let own = match self.suite.component {
+            Component::Writer => Kind::Writer,
+            Component::Calc => Kind::Calc,
+            Component::Impress => Kind::Impress,
+            Component::Office => return false,
+            Component::Draw => return true,
         };
-        t != propio
+        t != own
     }
-    pub(super) fn elegir_plantilla(&mut self, o: Op) -> Option<Orden2> {
-        let Some(Dialogo::Plantillas(g)) = &mut self.comun.dialogo else { return None };
+    pub(super) fn choose_template(&mut self, o: Op) -> Option<WindowCommand> {
+        let Some(Dialog::Templates(g)) = &mut self.common.dialog else { return None };
         match o {
-            Op::Grupo(i) => {
-                g.grupo = Tipo::TODOS[i as usize % 3];
-                g.desde = 0.;
+            Op::Group(i) => {
+                g.group = Kind::ALL[i as usize % 3];
+                g.from = 0.;
                 return None;
             }
-            Op::Integrada(i) => {
-                let p = INTEGRADAS.get(i as usize)?;
-                self.cerrar_comun();
-                let b = plantillas::integrada(p.boceto, &crate::ajustes::actuales());
-                if self.de_otro(p.tipo) {
+            Op::Builtin(i) => {
+                let p = BUILTIN.get(i as usize)?;
+                self.close_common();
+                let b = templates::builtin(p.sketch, &crate::settings::current());
+                if self.is_other_kind(p.kind) {
                     // Handed over as a template file: the other window makes an untitled document of it.
                     let r = (|| {
-                        let (b, ext) = plantillas::a_plantilla(b, p.tipo.ext())?;
-                        let r = libreoffice::carpeta_nueva().map_err(|e| e.to_string())?.join(format!("{}.{ext}", p.nombre));
-                        crate::ajustes::escribir_atomico(&r, &b).map_err(|e| e.to_string())?;
+                        let (b, ext) = templates::to_template(b, p.kind.ext())?;
+                        let r = libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.{ext}", p.name));
+                        crate::settings::write_atomic(&r, &b).map_err(|e| e.to_string())?;
                         Ok::<_, String>(r)
                     })();
                     match r {
-                        Ok(r) => self.abrir(r),
-                        Err(e) => self.anotar(trf!("No se ha creado el documento: {}", e)),
+                        Ok(r) => self.open(r),
+                        Err(e) => self.notify(trf!("No se ha creado el documento: {}", e)),
                     }
                     return None;
                 }
-                let titulo = self.titulo_libre(p.nombre);
-                let r = self.pestana_de_bytes(titulo, p.tipo.ext(), b);
+                let title = self.free_title(p.name);
+                let r = self.tab_from_bytes(title, p.kind.ext(), b);
                 if let Err(e) = r {
-                    self.anotar(trf!("No se ha creado el documento: {}", e));
+                    self.notify(trf!("No se ha creado el documento: {}", e));
                 }
             }
-            Op::Propia(i) => {
-                let r = g.propias.get(i as usize)?.ruta.clone();
-                self.cerrar_comun();
-                // Through `abrir`: one of another component goes to its window.
-                self.abrir(r);
+            Op::Own(i) => {
+                let r = g.own_templates.get(i as usize)?.path.clone();
+                self.close_common();
+                // Through `open`: one of another component goes to its window.
+                self.open(r);
             }
             _ => {}
         }
         None
     }
-    pub(super) fn carpeta_plantillas(&mut self) -> Option<Orden2> {
-        let d = plantillas::carpeta()?;
+    pub(super) fn templates_folder(&mut self) -> Option<WindowCommand> {
+        let d = templates::folder()?;
         if let Err(e) = std::fs::create_dir_all(&d) {
-            self.anotar(trf!("No se puede crear {}: {}", d.display(), e));
+            self.notify(trf!("No se puede crear {}: {}", d.display(), e));
             return None;
         }
-        Some(Orden2::Fuera(d.to_string_lossy().into_owned()))
+        Some(WindowCommand::OpenExternal(d.to_string_lossy().into_owned()))
     }
 
     // ---------- Save as template ----------
 
-    pub(super) fn pedir_nombre_plantilla(&mut self) {
-        let Some(p) = self.pestanas.get(self.actual) else { return };
-        if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_)) || p.leyendo {
+    pub(super) fn ask_template_name(&mut self) {
+        let Some(p) = self.tabs.get(self.current) else { return };
+        if !matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)) || p.is_loading {
             return;
         }
-        let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
-        let mut campo = Campo::nuevo(base);
-        campo.todo();
-        self.comun.dialogo = Some(Dialogo::NombrePlantilla { pestana: p.id, campo });
-        self.foco = Some(Cual::Comun);
+        let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
+        let mut field = TextField::new(base);
+        field.all();
+        self.common.dialog = Some(Dialog::TemplateName { tab: p.id, field });
+        self.focus = Some(FieldId::Common);
     }
-    pub(super) fn guardar_plantilla(&mut self) {
-        let Some(Dialogo::NombrePlantilla { pestana, campo }) = self.comun.dialogo.take() else { return };
-        self.foco = None;
-        match self.escribir_plantilla(pestana, &campo.texto) {
-            Ok(r) => self.anotar(trf!("Guardado como plantilla en {}", r.display())),
-            Err(e) => self.anotar(trf!("No se ha guardado la plantilla: {}", e)),
+    pub(super) fn save_template(&mut self) {
+        let Some(Dialog::TemplateName { tab, field }) = self.common.dialog.take() else { return };
+        self.focus = None;
+        match self.write_template(tab, &field.text) {
+            Ok(r) => self.notify(trf!("Guardado como plantilla en {}", r.display())),
+            Err(e) => self.notify(trf!("No se ha guardado la plantilla: {}", e)),
         }
     }
-    fn escribir_plantilla(&mut self, pestana: u64, nombre: &str) -> Result<PathBuf, String> {
-        let nombre: String = nombre.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\')).take(120).collect();
-        let nombre = nombre.trim().trim_start_matches('.');
-        if nombre.is_empty() {
+    fn write_template(&mut self, tab: u64, name: &str) -> Result<PathBuf, String> {
+        let name: String = name.chars().filter(|c| !c.is_control() && !matches!(c, '/' | '\\')).take(120).collect();
+        let name = name.trim().trim_start_matches('.');
+        if name.is_empty() {
             return Err("falta el nombre".into());
         }
-        let i = self.pestanas.iter().position(|p| p.id == pestana).ok_or("el documento se ha cerrado")?;
-        if i != self.actual {
-            self.elegir(i);
+        let i = self.tabs.iter().position(|p| p.id == tab).ok_or("el documento se ha cerrado")?;
+        if i != self.current {
+            self.choose(i);
         }
-        let p = &self.pestanas[i];
-        let propia = p.ruta.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-        let (b, ext) = match &p.vista {
-            Vista::Laminas(_) => {
-                self.preparar_laminas()?;
-                let p = &mut self.pestanas[i];
-                let Vista::Laminas(v) = &mut p.vista else { unreachable!() };
-                (v.bytes()?, if matches!(propia.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" })
+        let p = &self.tabs[i];
+        let custom = p.path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
+        let (b, ext) = match &p.view {
+            View::Slides(_) => {
+                self.prepare_slides()?;
+                let p = &mut self.tabs[i];
+                let View::Slides(v) = &mut p.view else { unreachable!() };
+                (v.bytes()?, if matches!(custom.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" })
             }
             // Presentations shown read-only: the template is the file as it is.
-            Vista::Word(v) if v.laminas.is_some() => {
-                let ext = if matches!(propia.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" };
-                (std::fs::read(&p.ruta).map_err(|e| e.to_string())?, ext)
+            View::Word(v) if v.slides.is_some() => {
+                let ext = if matches!(custom.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" };
+                (std::fs::read(&p.path).map_err(|e| e.to_string())?, ext)
             }
-            Vista::Word(_) => {
-                self.preparar_word()?;
-                (self.pestanas[i].bytes()?, if matches!(propia.as_str(), "docm" | "dotm") { "docm" } else { "docx" })
+            View::Word(_) => {
+                self.prepare_word()?;
+                (self.tabs[i].bytes()?, if matches!(custom.as_str(), "docm" | "dotm") { "docm" } else { "docx" })
             }
-            Vista::Hoja(_) => {
-                if !self.poder_editar() {
-                    return Err(self.pestanas[i].nota.clone().unwrap_or_else(|| "no se puede leer entero".into()));
+            View::Sheet(_) => {
+                if !self.can_edit() {
+                    return Err(self.tabs[i].note.clone().unwrap_or_else(|| "no se puede leer entero".into()));
                 }
-                if self.pestanas[i].editor.as_ref().is_some_and(|e| e.es_csv()) {
+                if self.tabs[i].editor.as_ref().is_some_and(|e| e.is_csv()) {
                     return Err("un CSV no puede ser plantilla: guárdalo antes como libro de Excel".into());
                 }
-                (self.pestanas[i].bytes()?, if matches!(propia.as_str(), "xlsm" | "xltm") { "xlsm" } else { "xlsx" })
+                (self.tabs[i].bytes()?, if matches!(custom.as_str(), "xlsm" | "xltm") { "xlsm" } else { "xlsx" })
             }
             _ => return Err("este documento no se puede guardar como plantilla".into()),
         };
-        let (b, ext) = plantillas::a_plantilla(b, ext)?;
-        let d = plantillas::carpeta().ok_or("no hay carpeta de plantillas")?;
+        let (b, ext) = templates::to_template(b, ext)?;
+        let d = templates::folder().ok_or("no hay carpeta de plantillas")?;
         std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
         // Never overwrites another template.
-        let destino = (1..1000).map(|n| if n == 1 { d.join(format!("{nombre}.{ext}")) } else { d.join(format!("{nombre} ({n}).{ext}")) }).find(|r| !r.exists()).ok_or("ya hay demasiadas con ese nombre")?;
-        crate::ajustes::escribir_atomico(&destino, &b).map_err(|e| e.to_string())?;
-        Ok(destino)
+        let target = (1..1000).map(|n| if n == 1 { d.join(format!("{name}.{ext}")) } else { d.join(format!("{name} ({n}).{ext}")) }).find(|r| !r.exists()).ok_or("ya hay demasiadas con ese nombre")?;
+        crate::settings::write_atomic(&target, &b).map_err(|e| e.to_string())?;
+        Ok(target)
     }
 
     // ---------- Drawing ----------
 
-    pub(super) fn pintar_nombre_plantilla(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(Dialogo::NombrePlantilla { campo, .. }) = &self.comun.dialogo else { return };
-        let campo = campo.clone();
+    pub(super) fn paint_template_name(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(Dialog::TemplateName { field, .. }) = &self.common.dialog else { return };
+        let field = field.clone();
         let (w, h) = (480., 196.);
-        let (x, y) = self.marco_dialogo(o, aw, ah, w, h, "Guardar como plantilla", t);
-        self.rotulo(o, "Nombre", x + 22., y + 69., TAM, t.texto, false);
-        self.pintar_campo_comun(o, &campo, [x + 96., y + 56., w - 118., 26.], t);
-        let donde = plantillas::carpeta().map(|d| trf!("Se guarda en {}", d.display())).unwrap_or_default();
-        self.recortado(o, &donde, x + 22., y + 104., w - 44., 12.5, t.tenue);
+        let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Guardar como plantilla", t);
+        self.label(o, "Nombre", x + 22., y + 69., SIZE, t.text, false);
+        self.paint_common_field(o, &field, [x + 96., y + 56., w - 118., 26.], t);
+        let place = templates::folder().map(|d| trf!("Se guarda en {}", d.display())).unwrap_or_default();
+        self.clipped(o, &place, x + 22., y + 104., w - 44., 12.5, t.muted);
         let mut bx = x + w - 20.;
-        for (s, a, principal) in [("Cancelar", Op::Cerrar, false), ("Guardar", Op::PlantillaAceptar, true)] {
-            bx -= self.ancho(s, TAM, false) + 28.;
-            self.boton_dialogo(o, s, bx, y + h - 46., principal, Accion::Comun(a), t);
+        for (s, a, primary) in [("Cancelar", Op::Close, false), ("Guardar", Op::TemplateAccept, true)] {
+            bx -= self.width(s, SIZE, false) + 28.;
+            self.dialog_button(o, s, bx, y + h - 46., primary, Action::Common(a), t);
             bx -= 8.;
         }
     }
-    pub(super) fn pintar_plantillas(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(Dialogo::Plantillas(g)) = &self.comun.dialogo else { return };
-        let (grupo, pestanas, desde) = (g.grupo, g.pestanas, g.desde);
+    pub(super) fn paint_templates(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(Dialog::Templates(g)) = &self.common.dialog else { return };
+        let (group, tabs, from) = (g.group, g.tabs, g.from);
         // Built-in first, then the user's.
-        let tarjetas: Vec<(String, Option<Boceto>, Op)> = INTEGRADAS
+        let cards: Vec<(String, Option<Sketch>, Op)> = BUILTIN
             .iter()
             .enumerate()
-            .filter(|(_, p)| p.tipo == grupo)
-            .map(|(i, p)| (p.nombre.to_string(), Some(p.boceto), Op::Integrada(i as u8)))
-            .chain(g.propias.iter().enumerate().filter(|(_, p)| p.tipo == grupo).take(u16::MAX as usize).map(|(i, p)| (p.nombre.clone(), None, Op::Propia(i as u16))))
+            .filter(|(_, p)| p.kind == group)
+            .map(|(i, p)| (p.name.to_string(), Some(p.sketch), Op::Builtin(i as u8)))
+            .chain(g.own_templates.iter().enumerate().filter(|(_, p)| p.kind == group).take(u16::MAX as usize).map(|(i, p)| (p.name.clone(), None, Op::Own(i as u16))))
             .collect();
-        let exts: Vec<String> = g.propias.iter().filter(|p| p.tipo == grupo).map(|p| p.ruta.extension().map(|e| e.to_string_lossy().to_ascii_uppercase()).unwrap_or_default()).collect();
+        let exts: Vec<String> = g.own_templates.iter().filter(|p| p.kind == group).map(|p| p.path.extension().map(|e| e.to_string_lossy().to_ascii_uppercase()).unwrap_or_default()).collect();
         let (w, h) = ((aw - 40.).min(860.), (ah - 40.).min(600.));
-        let (x, y) = self.marco_dialogo(o, aw, ah, w, h, "Nuevo desde plantilla", t);
-        let mut arriba = y + 50.;
-        if pestanas {
+        let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Nuevo desde plantilla", t);
+        let mut top = y + 50.;
+        if tabs {
             let mut bx = x + 20.;
-            for (i, tp) in Tipo::TODOS.iter().enumerate() {
-                let s = tp.nombre();
-                let bw = self.ancho(s, TAM, false) + 24.;
-                let c = [bx, arriba, bw, 28.];
-                let si = *tp == grupo;
-                if si || dentro(c, self.raton.0, self.raton.1) {
-                    o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if si { t.cabecera_activa } else { t.encima } });
+            for (i, tp) in Kind::ALL.iter().enumerate() {
+                let s = tp.name();
+                let bw = self.width(s, SIZE, false) + 24.;
+                let c = [bx, top, bw, 28.];
+                let on = *tp == group;
+                if on || inside(c, self.mouse.0, self.mouse.1) {
+                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if on { t.active_header } else { t.over } });
                 }
-                if si {
-                    o.push(Orden::Rect { x: c[0], y: c[1] + 26., w: c[2], h: 2., color: t.acento });
+                if on {
+                    o.push(Command::Rect { x: c[0], y: c[1] + 26., w: c[2], h: 2., color: t.accent });
                 }
-                self.rotulo(o, s, bx + 12., arriba + 14., TAM, t.texto, false);
-                self.zonas.push((c, Accion::Comun(Op::Grupo(i as u8))));
+                self.label(o, s, bx + 12., top + 14., SIZE, t.text, false);
+                self.areas.push((c, Action::Common(Op::Group(i as u8))));
                 bx += bw + 6.;
             }
-            arriba += 40.;
+            top += 40.;
         }
-        let area = [x + 12., arriba, w - 24., (y + h - 62. - arriba).max(10.)];
-        let cols = (((area[2] + HUECO) / (TARJETA.0 + HUECO)).floor() as usize).max(1);
-        let margen = (area[2] - cols as f32 * (TARJETA.0 + HUECO) + HUECO) / 2.;
-        let filas = tarjetas.len().div_ceil(cols) + if exts.is_empty() { 1 } else { 0 };
-        let total = filas as f32 * (TARJETA.1 + HUECO);
-        if let Some(Dialogo::Plantillas(g)) = &mut self.comun.dialogo {
+        let area = [x + 12., top, w - 24., (y + h - 62. - top).max(10.)];
+        let cols = (((area[2] + FIGURE_SPACE) / (CARD.0 + FIGURE_SPACE)).floor() as usize).max(1);
+        let margin = (area[2] - cols as f32 * (CARD.0 + FIGURE_SPACE) + FIGURE_SPACE) / 2.;
+        let rows = cards.len().div_ceil(cols) + if exts.is_empty() { 1 } else { 0 };
+        let total = rows as f32 * (CARD.1 + FIGURE_SPACE);
+        if let Some(Dialog::Templates(g)) = &mut self.common.dialog {
             g.max = total - area[3];
-            g.desde = g.desde.min(g.max.max(0.));
+            g.from = g.from.min(g.max.max(0.));
         }
-        o.push(Orden::Recorte { x: area[0], y: area[1], w: area[2], h: area[3] });
-        for (k, (nombre, boceto, op)) in tarjetas.iter().enumerate() {
+        o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
+        for (k, (name, sketch, op)) in cards.iter().enumerate() {
             let (f, c) = (k / cols, k % cols);
-            let cx = area[0] + margen + c as f32 * (TARJETA.0 + HUECO);
-            let cy = area[1] + 6. + f as f32 * (TARJETA.1 + HUECO) - desde;
-            if cy + TARJETA.1 < area[1] || cy > area[1] + area[3] {
+            let cx = area[0] + margin + c as f32 * (CARD.0 + FIGURE_SPACE);
+            let cy = area[1] + 6. + f as f32 * (CARD.1 + FIGURE_SPACE) - from;
+            if cy + CARD.1 < area[1] || cy > area[1] + area[3] {
                 continue;
             }
-            let caja = [cx, cy, TARJETA.0, TARJETA.1];
-            let encima = dentro(caja, self.raton.0, self.raton.1) && dentro(area, self.raton.0, self.raton.1);
-            if encima {
-                o.push(Orden::Rect { x: cx - 4., y: cy - 4., w: TARJETA.0 + 8., h: TARJETA.1 + 8., color: t.encima });
+            let bbox = [cx, cy, CARD.0, CARD.1];
+            let over = inside(bbox, self.mouse.0, self.mouse.1) && inside(area, self.mouse.0, self.mouse.1);
+            if over {
+                o.push(Command::Rect { x: cx - 4., y: cy - 4., w: CARD.0 + 8., h: CARD.1 + 8., color: t.over });
             }
-            let miniatura = [cx, cy, TARJETA.0, 156.];
-            match boceto {
-                Some(b) => boceto_de(o, *b, miniatura, &mut self.fuentes),
+            let thumbnail = [cx, cy, CARD.0, 156.];
+            match sketch {
+                Some(b) => draw_sketch(o, *b, thumbnail, &mut self.fonts),
                 None => {
                     let e = match op {
-                        Op::Propia(_) => exts.get(k - tarjetas.iter().filter(|x| x.1.is_some()).count()).cloned().unwrap_or_default(),
+                        Op::Own(_) => exts.get(k - cards.iter().filter(|x| x.1.is_some()).count()).cloned().unwrap_or_default(),
                         _ => String::new(),
                     };
-                    propia(o, miniatura, &e, &mut self.fuentes);
+                    custom(o, thumbnail, &e, &mut self.fonts);
                 }
             }
-            self.recortado(o, nombre, cx + 4., cy + 176., TARJETA.0 - 8., TAM, t.texto);
+            self.clipped(o, name, cx + 4., cy + 176., CARD.0 - 8., SIZE, t.text);
             // Only the visible part can be clicked.
-            let y0 = caja[1].max(area[1]);
-            let y1 = (caja[1] + caja[3]).min(area[1] + area[3]);
+            let y0 = bbox[1].max(area[1]);
+            let y1 = (bbox[1] + bbox[3]).min(area[1] + area[3]);
             if y1 > y0 {
-                self.zonas.push(([caja[0], y0, caja[2], y1 - y0], Accion::Comun(*op)));
+                self.areas.push(([bbox[0], y0, bbox[2], y1 - y0], Action::Common(*op)));
             }
         }
         if exts.is_empty() {
-            let yy = area[1] + 6. + tarjetas.len().div_ceil(cols) as f32 * (TARJETA.1 + HUECO) - desde;
-            self.rotulo(o, "Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla", area[0] + margen, yy + 12., 13., t.tenue, false);
+            let yy = area[1] + 6. + cards.len().div_ceil(cols) as f32 * (CARD.1 + FIGURE_SPACE) - from;
+            self.label(o, "Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla", area[0] + margin, yy + 12., 13., t.muted, false);
         }
-        o.push(Orden::FinRecorte);
-        let carpeta = plantillas::carpeta().map(|d| trf!("Tus plantillas: {}", d.display())).unwrap_or_default();
+        o.push(Command::EndClip);
+        let folder = templates::folder().map(|d| trf!("Tus plantillas: {}", d.display())).unwrap_or_default();
         let yb = y + h - 46.;
         let mut bx = x + w - 20.;
-        for (s, a) in [("Cancelar", Op::Cerrar), ("Abrir la carpeta", Op::CarpetaPlantillas)] {
-            bx -= self.ancho(s, TAM, false) + 28.;
-            self.boton_dialogo(o, s, bx, yb, false, Accion::Comun(a), t);
+        for (s, a) in [("Cancelar", Op::Close), ("Abrir la carpeta", Op::TemplatesFolder)] {
+            bx -= self.width(s, SIZE, false) + 28.;
+            self.dialog_button(o, s, bx, yb, false, Action::Common(a), t);
             bx -= 8.;
         }
-        self.recortado(o, &carpeta, x + 22., yb + 15., (bx - x - 30.).max(10.), 12.5, t.tenue);
+        self.clipped(o, &folder, x + 22., yb + 15., (bx - x - 30.).max(10.), 12.5, t.muted);
     }
 }
 
 // ---------- Thumbnails ----------
 // Drawn with a few strokes: they say what each template looks like without opening it.
 
-const PAPEL: u32 = 0xFFFFFF;
-const BORDE: u32 = 0xC3C8CE;
-const LINEA: u32 = 0xC4CAD2;
-const OSCURO: u32 = 0x1F3864;
-const ACENTO: u32 = 0x2F5496;
-const CLARITO: u32 = 0xDDEBF7;
+const PAPER: u32 = 0xFFFFFF;
+const BORDER: u32 = 0xC3C8CE;
+const LINE: u32 = 0xC4CAD2;
+const DARK: u32 = 0x1F3864;
+const ACCENT: u32 = 0x2F5496;
+const VERY_LIGHT: u32 = 0xDDEBF7;
 
-fn rect(o: &mut Vec<Orden>, x: f32, y: f32, w: f32, h: f32, color: u32) {
-    o.push(Orden::Rect { x, y, w, h, color });
+fn rect(o: &mut Vec<Command>, x: f32, y: f32, w: f32, h: f32, color: u32) {
+    o.push(Command::Rect { x, y, w, h, color });
 }
 /// Lines of text of a paragraph, the last one shorter.
-fn parrafo(o: &mut Vec<Orden>, x: f32, y: f32, w: f32, n: usize) -> f32 {
+fn paragraph(o: &mut Vec<Command>, x: f32, y: f32, w: f32, n: usize) -> f32 {
     for i in 0..n {
-        let ancho = if i + 1 == n && n > 1 { w * 0.6 } else { w };
-        rect(o, x, y + i as f32 * 5., ancho, 2., LINEA);
+        let width = if i + 1 == n && n > 1 { w * 0.6 } else { w };
+        rect(o, x, y + i as f32 * 5., width, 2., LINE);
     }
     y + n as f32 * 5. + 3.
 }
-fn rejilla(o: &mut Vec<Orden>, x: f32, y: f32, w: f32, filas: usize, cols: &[f32], alto: f32, cabecera: u32) {
-    rect(o, x, y, w, alto, cabecera);
-    for f in 0..=filas {
-        rect(o, x, y + f as f32 * alto, w, 0.7, BORDE);
+fn grid(o: &mut Vec<Command>, x: f32, y: f32, w: f32, rows: usize, cols: &[f32], height: f32, header: u32) {
+    rect(o, x, y, w, height, header);
+    for f in 0..=rows {
+        rect(o, x, y + f as f32 * height, w, 0.7, BORDER);
     }
     let mut cx = x;
     for c in cols {
-        rect(o, cx, y, 0.7, filas as f32 * alto, BORDE);
+        rect(o, cx, y, 0.7, rows as f32 * height, BORDER);
         cx += w * c;
     }
-    rect(o, x + w - 0.7, y, 0.7, filas as f32 * alto, BORDE);
+    rect(o, x + w - 0.7, y, 0.7, rows as f32 * height, BORDER);
 }
-fn letras(o: &mut Vec<Orden>, f: &mut Fuentes, s: &str, x: f32, y: f32, tam: f32, color: u32) {
-    let c = f.buscar("Carlito", true, false);
-    let forma = f.formar(&c, s);
-    o.push(Orden::Texto { x, y, tam, color, forma, giro: 0. });
+fn letters(o: &mut Vec<Command>, f: &mut Fonts, s: &str, x: f32, y: f32, size: f32, color: u32) {
+    let c = f.find("Carlito", true, false);
+    let shape = f.shape_text(&c, s);
+    o.push(Command::Text { x, y, size, color, shape, rotation: 0. });
 }
-/// A sheet of paper centred in `caja`; `apaisada` for landscape. Returns its box.
-fn hoja_de_papel(o: &mut Vec<Orden>, caja: Caja, apaisada: bool, fondo: u32) -> Caja {
-    let (w, h) = if apaisada { (caja[2] - 6., (caja[2] - 6.) * 0.62) } else { (caja[3] * 0.72, caja[3] - 4.) };
-    let (x, y) = (caja[0] + (caja[2] - w) / 2., caja[1] + (caja[3] - h) / 2.);
-    o.push(Orden::Velo { x: x + 2., y: y + 2., w, h, color: 0, alfa: 0.12 });
-    rect(o, x, y, w, h, fondo);
-    o.extend(dibujo::marco(x, y, w, h, 1., BORDE));
+/// A sheet of paper centred in `bbox`; `landscape` for landscape. Returns its box.
+fn paper_sheet(o: &mut Vec<Command>, bbox: Rect, landscape: bool, background: u32) -> Rect {
+    let (w, h) = if landscape { (bbox[2] - 6., (bbox[2] - 6.) * 0.62) } else { (bbox[3] * 0.72, bbox[3] - 4.) };
+    let (x, y) = (bbox[0] + (bbox[2] - w) / 2., bbox[1] + (bbox[3] - h) / 2.);
+    o.push(Command::Overlay { x: x + 2., y: y + 2., w, h, color: 0, alpha: 0.12 });
+    rect(o, x, y, w, h, background);
+    o.extend(render::frame(x, y, w, h, 1., BORDER));
     [x, y, w, h]
 }
-fn boceto_de(o: &mut Vec<Orden>, b: Boceto, caja: Caja, f: &mut Fuentes) {
-    let apaisada = matches!(b, Boceto::Gastos | Boceto::Horario | Boceto::Clara | Boceto::Oscura);
-    let fondo = if b == Boceto::Oscura { 0x1E2430 } else { PAPEL };
-    let [x, y, w, h] = hoja_de_papel(o, caja, apaisada, fondo);
+fn draw_sketch(o: &mut Vec<Command>, b: Sketch, bbox: Rect, f: &mut Fonts) {
+    let landscape = matches!(b, Sketch::Expenses | Sketch::Timetable | Sketch::Light | Sketch::Dark);
+    let background = if b == Sketch::Dark { 0x1E2430 } else { PAPER };
+    let [x, y, w, h] = paper_sheet(o, bbox, landscape, background);
     let (m, an) = (w * 0.1, w * 0.8);
     match b {
-        Boceto::Carta => {
+        Sketch::Letter => {
             for i in 0..3 {
-                rect(o, x + w - m - 38., y + 10. + i as f32 * 5., 38., 2., LINEA);
+                rect(o, x + w - m - 38., y + 10. + i as f32 * 5., 38., 2., LINE);
             }
             for i in 0..4 {
-                rect(o, x + m, y + 32. + i as f32 * 5., 44., 2., LINEA);
+                rect(o, x + m, y + 32. + i as f32 * 5., 44., 2., LINE);
             }
-            rect(o, x + w - m - 32., y + 56., 32., 2., LINEA);
-            rect(o, x + m, y + 64., 50., 2.5, OSCURO);
+            rect(o, x + w - m - 32., y + 56., 32., 2., LINE);
+            rect(o, x + m, y + 64., 50., 2.5, DARK);
             let mut yy = y + 74.;
             for n in [3, 4, 3] {
-                yy = parrafo(o, x + m, yy, an, n);
+                yy = paragraph(o, x + m, yy, an, n);
             }
-            rect(o, x + m, y + h - 14., 30., 2., LINEA);
+            rect(o, x + m, y + h - 14., 30., 2., LINE);
         }
-        Boceto::Curriculum => {
-            rect(o, x + m, y + 10., an * 0.7, 6., OSCURO);
+        Sketch::Curriculum => {
+            rect(o, x + m, y + 10., an * 0.7, 6., DARK);
             rect(o, x + m, y + 20., an * 0.5, 2.5, 0x7F8790);
-            rect(o, x + m, y + 26., an, 1.5, LINEA);
+            rect(o, x + m, y + 26., an, 1.5, LINE);
             let mut yy = y + 36.;
             for n in [2, 4, 2, 2] {
-                rect(o, x + m, yy, 28., 3., OSCURO);
-                rect(o, x + m, yy + 5., an, 0.8, ACENTO);
+                rect(o, x + m, yy, 28., 3., DARK);
+                rect(o, x + m, yy + 5., an, 0.8, ACCENT);
                 yy += 9.;
                 for i in 0..n {
-                    rect(o, x + m, yy + i as f32 * 5. - 0.5, 2.5, 2.5, ACENTO);
-                    rect(o, x + m + 5., yy + i as f32 * 5., an - 5. - (i % 2) as f32 * 14., 2., LINEA);
+                    rect(o, x + m, yy + i as f32 * 5. - 0.5, 2.5, 2.5, ACCENT);
+                    rect(o, x + m + 5., yy + i as f32 * 5., an - 5. - (i % 2) as f32 * 14., 2., LINE);
                 }
                 yy += n as f32 * 5. + 6.;
             }
         }
-        Boceto::Informe => {
-            rect(o, x + m, y + 12., an * 0.75, 6., OSCURO);
+        Sketch::Report => {
+            rect(o, x + m, y + 12., an * 0.75, 6., DARK);
             rect(o, x + m, y + 22., an * 0.5, 2.5, 0x7F8790);
             let mut yy = y + 32.;
             for (k, n) in [2, 2].iter().enumerate() {
-                rect(o, x + m, yy, 34., 3., ACENTO);
-                yy = parrafo(o, x + m, yy + 6., an, *n);
+                rect(o, x + m, yy, 34., 3., ACCENT);
+                yy = paragraph(o, x + m, yy + 6., an, *n);
                 if k == 1 {
-                    rejilla(o, x + m, yy, an, 4, &[0.33, 0.33], 5., CLARITO);
+                    grid(o, x + m, yy, an, 4, &[0.33, 0.33], 5., VERY_LIGHT);
                     yy += 24.;
                 }
             }
-            rect(o, x + m, yy, 34., 3., ACENTO);
-            yy = parrafo(o, x + m, yy + 6., an, 3);
-            rect(o, x + m, yy, 34., 3., ACENTO);
-            parrafo(o, x + m, yy + 6., an, 2);
+            rect(o, x + m, yy, 34., 3., ACCENT);
+            yy = paragraph(o, x + m, yy + 6., an, 3);
+            rect(o, x + m, yy, 34., 3., ACCENT);
+            paragraph(o, x + m, yy + 6., an, 2);
         }
-        Boceto::Fax => {
-            letras(o, f, "FAX", x + m, y + 22., 15., OSCURO);
-            rect(o, x + m, y + 26., an, 1.2, OSCURO);
-            rejilla(o, x + m, y + 32., an, 6, &[0.3], 6., PAPEL);
-            rect(o, x + m, y + 72., an, 2., LINEA);
-            rect(o, x + m, y + 82., 30., 3., ACENTO);
-            parrafo(o, x + m, y + 90., an, 5);
+        Sketch::Fax => {
+            letters(o, f, "FAX", x + m, y + 22., 15., DARK);
+            rect(o, x + m, y + 26., an, 1.2, DARK);
+            grid(o, x + m, y + 32., an, 6, &[0.3], 6., PAPER);
+            rect(o, x + m, y + 72., an, 2., LINE);
+            rect(o, x + m, y + 82., 30., 3., ACCENT);
+            paragraph(o, x + m, y + 90., an, 5);
         }
-        Boceto::Factura | Boceto::Presupuesto => {
-            let t = if b == Boceto::Factura { "FACTURA" } else { "PRESUPUESTO" };
-            letras(o, f, t, x + m, y + 15., 8., OSCURO);
+        Sketch::Invoice | Sketch::Quote => {
+            let t = if b == Sketch::Invoice { "FACTURA" } else { "PRESUPUESTO" };
+            letters(o, f, t, x + m, y + 15., 8., DARK);
             for i in 0..2 {
-                rect(o, x + w - m - 26., y + 8. + i as f32 * 6., 26., 3.5, BORDE);
+                rect(o, x + w - m - 26., y + 8. + i as f32 * 6., 26., 3.5, BORDER);
             }
             for i in 0..4 {
-                rect(o, x + m, y + 24. + i as f32 * 4.5, 36., 1.8, LINEA);
+                rect(o, x + m, y + 24. + i as f32 * 4.5, 36., 1.8, LINE);
             }
             for i in 0..3 {
-                rect(o, x + m, y + 46. + i as f32 * 4.5, 30., 1.8, LINEA);
+                rect(o, x + m, y + 46. + i as f32 * 4.5, 30., 1.8, LINE);
             }
-            let cols: &[f32] = if b == Boceto::Factura { &[0.5, 0.15, 0.17] } else { &[0.42, 0.14, 0.16, 0.12] };
-            rejilla(o, x + m, y + 64., an, 12, cols, 4.8, OSCURO);
+            let cols: &[f32] = if b == Sketch::Invoice { &[0.5, 0.15, 0.17] } else { &[0.42, 0.14, 0.16, 0.12] };
+            grid(o, x + m, y + 64., an, 12, cols, 4.8, DARK);
             for i in 0..4 {
-                rect(o, x + m + an * 0.6, y + 126. + i as f32 * 4.5, an * 0.4, 3.5, if i == 3 { CLARITO } else { PAPEL });
-                o.extend(dibujo::marco(x + m + an * 0.6, y + 126. + i as f32 * 4.5, an * 0.4, 3.5, 0.5, BORDE));
+                rect(o, x + m + an * 0.6, y + 126. + i as f32 * 4.5, an * 0.4, 3.5, if i == 3 { VERY_LIGHT } else { PAPER });
+                o.extend(render::frame(x + m + an * 0.6, y + 126. + i as f32 * 4.5, an * 0.4, 3.5, 0.5, BORDER));
             }
         }
-        Boceto::Gastos => {
-            rect(o, x + 6., y + 6., w * 0.45, 4., OSCURO);
+        Sketch::Expenses => {
+            rect(o, x + 6., y + 6., w * 0.45, 4., DARK);
             let cols: Vec<f32> = std::iter::once(0.2).chain(std::iter::repeat_n(0.8 / 14., 13)).collect();
-            rejilla(o, x + 6., y + 16., w - 12., 17, &cols, 3.8, OSCURO);
-            rect(o, x + 6.7, y + 16. + 3.8, w - 13.4, 3.1, CLARITO);
+            grid(o, x + 6., y + 16., w - 12., 17, &cols, 3.8, DARK);
+            rect(o, x + 6.7, y + 16. + 3.8, w - 13.4, 3.1, VERY_LIGHT);
             for k in 14..17 {
-                rect(o, x + 6.7, y + 16. + k as f32 * 3.8 + 0.7, w - 13.4, 3.1, CLARITO);
+                rect(o, x + 6.7, y + 16. + k as f32 * 3.8 + 0.7, w - 13.4, 3.1, VERY_LIGHT);
             }
         }
-        Boceto::Horario => {
-            rect(o, x + 6., y + 6., w * 0.4, 4., OSCURO);
+        Sketch::Timetable => {
+            rect(o, x + 6., y + 6., w * 0.4, 4., DARK);
             let cols: Vec<f32> = std::iter::once(0.1).chain(std::iter::repeat_n(0.9 / 7., 7)).collect();
-            rejilla(o, x + 6., y + 16., w - 12., 14, &cols, 4.6, OSCURO);
-            let paso = (w - 12.) * 0.9 / 7.;
+            grid(o, x + 6., y + 16., w - 12., 14, &cols, 4.6, DARK);
+            let step = (w - 12.) * 0.9 / 7.;
             for (d, f0, n, color) in [(0, 2, 2, 0xF4B6B6), (2, 2, 2, 0xF4B6B6), (1, 5, 3, 0xC6E0B4), (3, 5, 3, 0xC6E0B4), (4, 1, 2, 0xFFE699), (5, 8, 3, 0xBDD7EE)] {
-                rect(o, x + 6. + (w - 12.) * 0.1 + d as f32 * paso + 1., y + 16. + f0 as f32 * 4.6 + 1., paso - 2., n as f32 * 4.6 - 2., color);
+                rect(o, x + 6. + (w - 12.) * 0.1 + d as f32 * step + 1., y + 16. + f0 as f32 * 4.6 + 1., step - 2., n as f32 * 4.6 - 2., color);
             }
         }
-        Boceto::Clara | Boceto::Oscura => {
-            let (titulo, sub, acento) = if b == Boceto::Clara { (0x404040, 0xA6A6A6, 0x1F6FD4) } else { (0xFFFFFF, 0x8C96A5, 0x4FA3E0) };
-            rect(o, x + w * 0.2, y + h * 0.36, w * 0.6, 7., titulo);
+        Sketch::Light | Sketch::Dark => {
+            let (title, sub, accent) = if b == Sketch::Light { (0x404040, 0xA6A6A6, 0x1F6FD4) } else { (0xFFFFFF, 0x8C96A5, 0x4FA3E0) };
+            rect(o, x + w * 0.2, y + h * 0.36, w * 0.6, 7., title);
             rect(o, x + w * 0.3, y + h * 0.36 + 13., w * 0.4, 3., sub);
-            rect(o, x, y + h - 4., w, 4., acento);
+            rect(o, x, y + h - 4., w, 4., accent);
         }
     }
 }
 /// The user's template: a sheet with its corner folded and its extension.
-fn propia(o: &mut Vec<Orden>, caja: Caja, ext: &str, f: &mut Fuentes) {
-    let [x, y, w, h] = hoja_de_papel(o, caja, false, PAPEL);
+fn custom(o: &mut Vec<Command>, bbox: Rect, ext: &str, f: &mut Fonts) {
+    let [x, y, w, h] = paper_sheet(o, bbox, false, PAPER);
     let d = 18.;
-    o.push(Orden::Poligono { puntos: vec![(x + w - d, y), (x + w, y + d), (x + w - d, y + d)], color: 0xE6E8EB });
-    o.push(Orden::Rect { x: x + w - d, y: y - 1., w: d + 1., h: 1., color: 0xF0F2F5 });
+    o.push(Command::Polygon { points: vec![(x + w - d, y), (x + w, y + d), (x + w - d, y + d)], color: 0xE6E8EB });
+    o.push(Command::Rect { x: x + w - d, y: y - 1., w: d + 1., h: 1., color: 0xF0F2F5 });
     for i in 0..6 {
-        rect(o, x + w * 0.15, y + 30. + i as f32 * 7., w * if i % 3 == 2 { 0.45 } else { 0.7 }, 2., LINEA);
+        rect(o, x + w * 0.15, y + 30. + i as f32 * 7., w * if i % 3 == 2 { 0.45 } else { 0.7 }, 2., LINE);
     }
-    let c = f.buscar("Carlito", true, false);
-    let forma = f.formar(&c, ext);
-    let ancho = forma.ancho * 13.;
-    o.push(Orden::Rect { x: x + (w - ancho) / 2. - 6., y: y + h - 34., w: ancho + 12., h: 18., color: ACENTO });
-    o.push(Orden::Texto { x: x + (w - ancho) / 2., y: y + h - 20.5, tam: 13., color: 0xFFFFFF, forma, giro: 0. });
+    let c = f.find("Carlito", true, false);
+    let shape = f.shape_text(&c, ext);
+    let width = shape.width * 13.;
+    o.push(Command::Rect { x: x + (w - width) / 2. - 6., y: y + h - 34., w: width + 12., h: 18., color: ACCENT });
+    o.push(Command::Text { x: x + (w - width) / 2., y: y + h - 20.5, size: 13., color: 0xFFFFFF, shape, rotation: 0. });
 }
 
 #[cfg(test)]
-mod pruebas {
-    use super::super::pruebas::Banco;
+mod tests {
+    use super::super::tests::Bench;
     use super::*;
 
     #[test]
-    fn galeria_y_documentos_nuevos() {
-        let mut b = Banco::nuevo();
-        b.app.abrir_plantillas(Some(Tipo::Abaco));
-        b.pintar();
+    fn gallery_and_new_documents() {
+        let mut b = Bench::new();
+        b.app.open_templates(Some(Kind::Calc));
+        b.paint();
         // Outside a component window, a tab for each one.
-        assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Grupo(2))));
-        let factura = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Factura).unwrap() as u8;
-        b.accion(Accion::Comun(Op::Integrada(factura)));
-        assert!(b.app.comun.dialogo.is_none());
-        let p = &b.app.pestanas[0];
-        assert_eq!(p.titulo, "Factura 1");
-        assert!(p.ruta.as_os_str().is_empty(), "sin título: guardar pregunta dónde");
-        assert!(matches!(p.vista, Vista::Hoja(_)) && p.editor.is_some() && !p.cambiado());
+        assert!(b.app.areas.iter().any(|z| z.1 == Action::Common(Op::Group(2))));
+        let invoice = BUILTIN.iter().position(|p| p.sketch == Sketch::Invoice).unwrap() as u8;
+        b.action(Action::Common(Op::Builtin(invoice)));
+        assert!(b.app.common.dialog.is_none());
+        let p = &b.app.tabs[0];
+        assert_eq!(p.title, "Factura 1");
+        assert!(p.path.as_os_str().is_empty(), "sin título: guardar pregunta dónde");
+        assert!(matches!(p.view, View::Sheet(_)) && p.editor.is_some() && !p.is_modified());
         // RustyWriter, from the tab.
-        b.app.abrir_plantillas(None);
-        b.pintar();
-        b.accion(Accion::Comun(Op::Grupo(0)));
-        let carta = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Carta).unwrap() as u8;
-        b.accion(Accion::Comun(Op::Integrada(carta)));
-        assert_eq!(b.app.pestanas[1].titulo, "Carta formal 1");
-        assert!(matches!(b.app.pestanas[1].vista, Vista::Word(_)));
+        b.app.open_templates(None);
+        b.paint();
+        b.action(Action::Common(Op::Group(0)));
+        let letter_doc = BUILTIN.iter().position(|p| p.sketch == Sketch::Letter).unwrap() as u8;
+        b.action(Action::Common(Op::Builtin(letter_doc)));
+        assert_eq!(b.app.tabs[1].title, "Carta formal 1");
+        assert!(matches!(b.app.tabs[1].view, View::Word(_)));
         // In a component window, only its own.
-        b.app.suite.componente = Componente::Folio;
-        b.app.abrir_plantillas(Some(Tipo::Abaco));
-        b.pintar();
-        assert!(!b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Grupo(1))));
-        assert!(!b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Integrada(factura))));
-        assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Integrada(carta))));
-        b.tecla(Tecla::Esc, false);
-        assert!(b.app.comun.dialogo.is_none());
+        b.app.suite.component = Component::Writer;
+        b.app.open_templates(Some(Kind::Calc));
+        b.paint();
+        assert!(!b.app.areas.iter().any(|z| z.1 == Action::Common(Op::Group(1))));
+        assert!(!b.app.areas.iter().any(|z| z.1 == Action::Common(Op::Builtin(invoice))));
+        assert!(b.app.areas.iter().any(|z| z.1 == Action::Common(Op::Builtin(letter_doc))));
+        b.key(Key::Esc, false);
+        assert!(b.app.common.dialog.is_none());
     }
 
     #[test]
-    fn desde_el_lanzador_cada_una_a_su_ventana() {
-        let mut b = Banco::nuevo();
-        b.app.suite.componente = Componente::Folio;
-        b.app.abrir(crate::reparto::PLANTILLAS.into());
-        b.pintar();
-        assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Grupo(1))), "con una pestaña por componente");
+    fn from_launcher_each_to_its_window() {
+        let mut b = Bench::new();
+        b.app.suite.component = Component::Writer;
+        b.app.open(crate::dispatch::TEMPLATES.into());
+        b.paint();
+        assert!(b.app.areas.iter().any(|z| z.1 == Action::Common(Op::Group(1))), "con una pestaña por componente");
         // A RustyWriter one stays here.
-        let carta = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Carta).unwrap() as u8;
-        b.accion(Accion::Comun(Op::Integrada(carta)));
-        assert_eq!(b.app.pestanas.len(), 1);
+        let letter_doc = BUILTIN.iter().position(|p| p.sketch == Sketch::Letter).unwrap() as u8;
+        b.action(Action::Common(Op::Builtin(letter_doc)));
+        assert_eq!(b.app.tabs.len(), 1);
         // A RustyCalc one goes to its window as a template file.
-        b.app.abrir(crate::reparto::PLANTILLAS.into());
-        b.pintar();
-        b.accion(Accion::Comun(Op::Grupo(1)));
-        let factura = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Factura).unwrap() as u8;
-        b.accion(Accion::Comun(Op::Integrada(factura)));
-        assert_eq!(b.app.pestanas.len(), 1);
-        let pasado = (0..200).find_map(|_| {
-            let v = crate::reparto::PASADOS.lock().unwrap().iter().find(|(c, v)| *c == Componente::Abaco && v.iter().any(|r| r.ends_with("Factura.xltx"))).map(|x| x.1[0].clone());
+        b.app.open(crate::dispatch::TEMPLATES.into());
+        b.paint();
+        b.action(Action::Common(Op::Group(1)));
+        let invoice = BUILTIN.iter().position(|p| p.sketch == Sketch::Invoice).unwrap() as u8;
+        b.action(Action::Common(Op::Builtin(invoice)));
+        assert_eq!(b.app.tabs.len(), 1);
+        let elapsed = (0..200).find_map(|_| {
+            let v = crate::dispatch::FORWARDED.lock().unwrap().iter().find(|(c, v)| *c == Component::Calc && v.iter().any(|r| r.ends_with("Factura.xltx"))).map(|x| x.1[0].clone());
             v.or_else(|| {
                 std::thread::sleep(std::time::Duration::from_millis(10));
                 None
             })
         });
-        let r = pasado.expect("la factura va a RustyCalc");
-        assert!(plantillas::es_plantilla(&r) && r.is_file());
+        let r = elapsed.expect("la factura va a RustyCalc");
+        assert!(templates::is_template(&r) && r.is_file());
         std::fs::remove_dir_all(r.parent().unwrap()).ok();
     }
 
     #[test]
-    fn presentaciones_desde_plantilla_y_su_copia() {
+    fn presentations_from_template_and_their_copy() {
         let d = std::env::temp_dir().join(format!("oficina-ui-recup-laminas-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
-        let mut b = Banco::nuevo();
-        b.app.iniciar_recuperacion_con(crate::recuperacion::Almacen::nuevo(d.clone()));
-        b.app.abrir_plantillas(Some(Tipo::Proyector));
-        let oscura = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Oscura).unwrap() as u8;
-        b.accion(Accion::Comun(Op::Integrada(oscura)));
-        let p = &b.app.pestanas[0];
-        assert_eq!(p.titulo, "Presentación oscura 1");
-        assert!(p.ruta.as_os_str().is_empty() && !p.cambiado());
-        let Vista::Laminas(v) = &p.vista else { panic!("no es una presentación editable") };
+        let mut b = Bench::new();
+        b.app.start_recovery_with(crate::recovery::Store::new(d.clone()));
+        b.app.open_templates(Some(Kind::Impress));
+        let dark = BUILTIN.iter().position(|p| p.sketch == Sketch::Dark).unwrap() as u8;
+        b.action(Action::Common(Op::Builtin(dark)));
+        let p = &b.app.tabs[0];
+        assert_eq!(p.title, "Presentación oscura 1");
+        assert!(p.path.as_os_str().is_empty() && !p.is_modified());
+        let View::Slides(v) = &p.view else { panic!("no es una presentación editable") };
         assert_eq!(v.num(), 1);
         // A new slide is a change: it gets its recovery copy.
-        b.app.tecla(Tecla::Letra('m'), Mods { ctrl: true, ..Default::default() }, None);
-        assert!(b.app.pestanas[0].cambiado());
-        b.pintar();
-        b.app.comun.recup.actividad = None;
-        b.app.recuperacion_tick();
-        b.app.comun.recup.almacen.as_mut().unwrap().esperar(std::time::Duration::from_secs(5));
-        let id = b.app.pestanas[0].id;
+        b.app.key(Key::Char('m'), Mods { ctrl: true, ..Default::default() }, None);
+        assert!(b.app.tabs[0].is_modified());
+        b.paint();
+        b.app.common.recovery.activity = None;
+        b.app.recovery_tick();
+        b.app.common.recovery.storage.as_mut().unwrap().wait(std::time::Duration::from_secs(5));
+        let id = b.app.tabs[0].id;
         assert!(d.join(format!("{}-{id}.pptx", std::process::id())).exists());
         // Saving asks where, as a .pptx.
-        let o = b.app.guardar(Tras::Nada);
-        assert!(matches!(&o, Some(Orden2::GuardarComo { nombre, .. }) if nombre == "Presentación oscura 1.pptx"), "{o:?}");
-        b.app.terminar_recuperacion();
+        let o = b.app.save(After::Nothing);
+        assert!(matches!(&o, Some(WindowCommand::SaveAs { name, .. }) if name == "Presentación oscura 1.pptx"), "{o:?}");
+        b.app.finish_recovery();
         std::fs::remove_dir_all(&d).ok();
     }
 
     #[test]
-    fn abrir_una_plantilla_crea_un_documento_nuevo() {
+    fn opening_a_template_creates_a_new_document() {
         let d = std::env::temp_dir().join(format!("oficina-ui-plantilla-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        let (pl, ext) = plantillas::a_plantilla(plantillas::integrada(Boceto::Informe, &Default::default()), "docx").unwrap();
+        let (pl, ext) = templates::to_template(templates::builtin(Sketch::Report, &Default::default()), "docx").unwrap();
         let r = d.join(format!("Mi informe.{ext}"));
         std::fs::write(&r, &pl).unwrap();
-        let mut b = Banco::nuevo();
-        b.app.abrir(r.clone());
-        let p = &b.app.pestanas[0];
-        assert_eq!(p.titulo, "Mi informe 1");
-        assert!(p.ruta.as_os_str().is_empty());
+        let mut b = Bench::new();
+        b.app.open(r.clone());
+        let p = &b.app.tabs[0];
+        assert_eq!(p.title, "Mi informe 1");
+        assert!(p.path.as_os_str().is_empty());
         // Saving asks where: the template is never overwritten.
-        let o = b.app.guardar(Tras::Nada);
-        assert!(matches!(&o, Some(Orden2::GuardarComo { nombre, .. }) if nombre == "Mi informe 1.docx"), "{o:?}");
+        let o = b.app.save(After::Nothing);
+        assert!(matches!(&o, Some(WindowCommand::SaveAs { name, .. }) if name == "Mi informe 1.docx"), "{o:?}");
         assert_eq!(std::fs::read(&r).unwrap(), pl);
         // A broken template says so in its own tab.
-        let roto = d.join("rota.xltx");
-        std::fs::write(&roto, b"no es un zip").unwrap();
-        b.app.abrir(roto);
-        assert!(matches!(b.app.pestanas[1].vista, Vista::Error(_)));
+        let broken = d.join("rota.xltx");
+        std::fs::write(&broken, b"no es un zip").unwrap();
+        b.app.open(broken);
+        assert!(matches!(b.app.tabs[1].view, View::Error(_)));
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

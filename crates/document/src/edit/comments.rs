@@ -4,36 +4,36 @@ use super::*;
 
 const W14: &str = "http://schemas.microsoft.com/office/word/2010/wordml";
 const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
-const CABECERA: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 
 /// Inserts elements at a position of the paragraph, between two runs. Keeps `f` up to date.
-pub(super) fn meter_en(a: &mut Arbol, p: &mut Elem, f: &mut Vec<Fuente>, i: u32, nuevos: Vec<Elem>) {
-    aislar(a, p, f, i);
-    let izq = tramos(f).filter(|(x, y)| y.id != 0 && x + y.largo == i && y.largo > 0).last().and_then(|(_, y)| camino(p, y.id));
-    let der = tramos(f).find(|(x, y)| y.id != 0 && *x == i && y.largo > 0).and_then(|(_, y)| camino(p, y.id));
-    let tras = izq.is_some();
-    let (mut padre, mut k) = match (izq, der) {
+pub(super) fn put_at(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32, new_ones: Vec<Elem>) {
+    isolate(a, p, f, i);
+    let left = runs(f).filter(|(x, y)| y.id != 0 && x + y.len == i && y.len > 0).last().and_then(|(_, y)| path(p, y.id));
+    let right = runs(f).find(|(x, y)| y.id != 0 && *x == i && y.len > 0).and_then(|(_, y)| path(p, y.id));
+    let following = left.is_some();
+    let (mut parent, mut k) = match (left, right) {
         (Some(c), _) => (c[..c.len() - 2].to_vec(), c[c.len() - 2] + 1),
         (_, Some(c)) => (c[..c.len() - 2].to_vec(), c[c.len() - 2]),
-        _ if i == 0 => (vec![], tras_ppr(p)),
-        _ => (vec![], p.hijos.len()),
+        _ if i == 0 => (vec![], after_ppr(p)),
+        _ => (vec![], p.children.len()),
     };
     // Nothing new inside deleted text: it steps out of the wrapper.
-    while p.en(&padre).is_some_and(|x| matches!(x.local(), "del" | "moveFrom")) {
-        let Some(u) = padre.pop() else { break };
-        k = if tras { u + 1 } else { u };
+    while p.at_path(&parent).is_some_and(|x| matches!(x.local(), "del" | "moveFrom")) {
+        let Some(u) = parent.pop() else { break };
+        k = if following { u + 1 } else { u };
     }
-    if let Some(x) = p.en_mut(&padre) {
-        for (n, e) in nuevos.into_iter().enumerate() {
-            x.hijos.insert(k + n, Hijo::E(e));
+    if let Some(x) = p.at_path_mut(&parent) {
+        for (n, e) in new_ones.into_iter().enumerate() {
+            x.children.insert(k + n, Child::E(e));
         }
     }
 }
 
 /// Word paragraph identifier (`w14:paraId`): eight hexadecimal digits below 0x80000000.
-pub(super) fn id_parrafo(semilla: u64) -> String {
+pub(super) fn make_para_id(seed: u64) -> String {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
-    let mut x = t ^ semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    let mut x = t ^ seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
     x ^= x << 13;
     x ^= x >> 7;
     x ^= x << 17;
@@ -42,110 +42,110 @@ pub(super) fn id_parrafo(semilla: u64) -> String {
 
 impl Editor {
     /// Part related to the document, created empty if it is missing, and loaded to edit it.
-    pub(super) fn parte_editable(&mut self, tipo: &str, nombre: &str, contenido: &str, vacia: &str, rel: Option<&str>) -> R<usize> {
-        if let Some(p) = self.parte_de(tipo) {
-            return self.cargar_parte(&p).ok_or_else(|| "no se puede leer una parte del documento".into());
+    pub(super) fn editable_part(&mut self, kind: &str, name: &str, content: &str, is_blank: &str, rel: Option<&str>) -> R<usize> {
+        if let Some(p) = self.part_of(kind) {
+            return self.load_part(&p).ok_or_else(|| "no se puede leer una parte del documento".into());
         }
-        self.q.renovar();
-        let dir = self.parte.rsplit_once('/').map_or("word", |d| d.0).to_string();
-        let p = format!("{dir}/{nombre}.xml");
-        if self.q.existe(&p) {
+        self.q.refresh();
+        let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
+        let p = format!("{dir}/{name}.xml");
+        if self.q.exists(&p) {
             return Err("el documento tiene una parte suelta con ese nombre".into());
         }
-        let parte = self.parte.clone();
-        let id = ooxml::partes::anadir_parte(&mut self.q, &parte, &p, vacia.as_bytes().to_vec(), tipo, contenido).map_err(err)?;
+        let part = self.part.clone();
+        let id = ooxml::parts::add_part(&mut self.q, &part, &p, is_blank.as_bytes().to_vec(), kind, content).map_err(err)?;
         if let Some(t) = rel {
-            let r = ooxml::partes::rels_de(&parte);
-            ooxml::partes::editar(&mut self.q, &r, |a| {
-                for e in a.raiz.elems_mut() {
-                    if e.atr("Id").as_deref() == Some(id.as_str()) {
-                        e.poner_atr("Type", t);
+            let r = ooxml::parts::rels_path(&part);
+            ooxml::parts::edit(&mut self.q, &r, |a| {
+                for e in a.root.elems_mut() {
+                    if e.attr("Id").as_deref() == Some(id.as_str()) {
+                        e.set_attr("Type", t);
                     }
                 }
                 Ok(())
             })
             .map_err(err)?;
         }
-        self.cargar_parte(&p).ok_or_else(|| "no se puede leer una parte nueva".into())
+        self.load_part(&p).ok_or_else(|| "no se puede leer una parte nueva".into())
     }
-    fn partes_comentarios(&mut self) -> R<usize> {
-        let vacia = format!("{CABECERA}<w:comments xmlns:w=\"{W}\" xmlns:w14=\"{W14}\"/>");
-        self.parte_editable("comments", "comments", "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml", &vacia, None)
+    fn comment_parts(&mut self) -> R<usize> {
+        let is_blank = format!("{HEADER}<w:comments xmlns:w=\"{W}\" xmlns:w14=\"{W14}\"/>");
+        self.editable_part("comments", "comments", "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml", &is_blank, None)
     }
-    fn partes_extendidas(&mut self) -> R<usize> {
-        let vacia = format!("{CABECERA}<w15:commentsEx xmlns:w15=\"{W15}\"/>");
-        self.parte_editable(
+    fn extended_parts(&mut self) -> R<usize> {
+        let is_blank = format!("{HEADER}<w15:commentsEx xmlns:w15=\"{W15}\"/>");
+        self.editable_part(
             "commentsExtended",
             "commentsExtended",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtended+xml",
-            &vacia,
+            &is_blank,
             Some("http://schemas.microsoft.com/office/2011/relationships/commentsExtended"),
         )
     }
     /// Adds a child at the end of the root of another part, so it can be undone.
-    fn anadir_a_parte(&mut self, k: usize, e: Elem) {
-        let r = &self.otras[k].arbol.raiz;
-        let (id, n) = (r.id, r.hijos.len());
-        self.sust(id, n, 0, vec![Hijo::E(e)]);
+    fn add_to_part(&mut self, k: usize, e: Elem) {
+        let r = &self.others[k].tree.root;
+        let (id, n) = (r.id, r.children.len());
+        self.subst(id, n, 0, vec![Child::E(e)]);
     }
     /// Replaces an element, wherever it is.
-    pub(super) fn cambiar_elem(&mut self, id: u32, nuevo: Option<Elem>) {
-        let r = self.raiz(id);
-        let Some(c) = r.camino(id) else { return };
-        let Some((k, resto)) = c.split_last() else { return };
-        let Some(padre) = r.en(resto).map(|x| x.id) else { return };
-        self.sust(padre, *k, 1, nuevo.into_iter().map(Hijo::E).collect());
+    pub(super) fn change_elem(&mut self, id: u32, new: Option<Elem>) {
+        let r = self.root(id);
+        let Some(c) = r.path(id) else { return };
+        let Some((k, rest)) = c.split_last() else { return };
+        let Some(parent) = r.at_path(rest).map(|x| x.id) else { return };
+        self.subst(parent, *k, 1, new.into_iter().map(Child::E).collect());
     }
     /// Paragraphs of a comment with its text.
-    fn parrafos_comentario(&mut self, texto: &str, para_id: &str) -> Vec<Hijo> {
-        let lineas: Vec<&str> = texto.split('\n').collect();
-        let n = lineas.len();
+    fn comment_paragraphs(&mut self, text: &str, para_id: &str) -> Vec<Child> {
+        let lines: Vec<&str> = text.split('\n').collect();
+        let n = lines.len();
         let mut v = vec![];
-        for (i, l) in lineas.into_iter().enumerate() {
+        for (i, l) in lines.into_iter().enumerate() {
             let mut p = self.e("p", &[]);
             if i + 1 == n {
-                p.poner_atr("w14:paraId", para_id);
+                p.set_attr("w14:paraId", para_id);
             }
             let pp = self.xml("<w:pPr><w:pStyle w:val=\"CommentText\"/></w:pPr>");
-            p.hijos.push(Hijo::E(pp));
+            p.children.push(Child::E(pp));
             if i == 0 {
                 let r = self.xml("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:annotationRef/></w:r>");
-                p.hijos.push(Hijo::E(r));
+                p.children.push(Child::E(r));
             }
             if !l.is_empty() {
-                let r = self.tirada(l, None);
-                p.hijos.push(Hijo::E(r));
+                let r = self.run(l, None);
+                p.children.push(Child::E(r));
             }
-            v.push(Hijo::E(p));
+            v.push(Child::E(p));
         }
         v
     }
-    fn nuevo_comentario(&mut self, k: usize, id: &str, texto: &str) -> String {
-        let para = id_parrafo(self.sig_rev + self.sig);
+    fn new_comment(&mut self, k: usize, id: &str, text: &str) -> String {
+        let para = make_para_id(self.next_rev + self.next);
         // The root has to know what `w14` is.
-        let raiz = &mut self.otras[k].arbol.raiz;
-        if raiz.atr("xmlns:w14").is_none() {
-            raiz.poner_atr("xmlns:w14", W14);
-            self.otras[k].sucia = true;
+        let root = &mut self.others[k].tree.root;
+        if root.attr("xmlns:w14").is_none() {
+            root.set_attr("xmlns:w14", W14);
+            self.others[k].dirty = true;
         }
         let pre = self.pre.clone();
         let mut c = self.e("comment", &[("id", id)]);
-        c.poner_atr(&format!("{pre}:author"), &self.autor.clone());
-        c.poner_atr(&format!("{pre}:date"), &ahora());
-        let ini: String = self.autor.split_whitespace().filter_map(|p| p.chars().next()).take(3).collect();
-        c.poner_atr(&format!("{pre}:initials"), &ini);
-        let t: String = texto.replace("\r\n", "\n").chars().filter(|c| !c.is_control() || *c == '\n').take(20_000).collect();
-        c.hijos = self.parrafos_comentario(&t, &para);
-        self.anadir_a_parte(k, c);
+        c.set_attr(&format!("{pre}:author"), &self.author.clone());
+        c.set_attr(&format!("{pre}:date"), &now());
+        let begin: String = self.author.split_whitespace().filter_map(|p| p.chars().next()).take(3).collect();
+        c.set_attr(&format!("{pre}:initials"), &begin);
+        let t: String = text.replace("\r\n", "\n").chars().filter(|c| !c.is_control() || *c == '\n').take(20_000).collect();
+        c.children = self.comment_paragraphs(&t, &para);
+        self.add_to_part(k, c);
         para
     }
     /// Comment on the selection; with nothing selected, on the word at the cursor.
-    pub fn comentar(&mut self, sel: Seleccion, texto: &str) -> R<Seleccion> {
-        let (mut a, mut b) = self.ordenada(sel);
+    pub fn set_comment(&mut self, sel: Selection, text: &str) -> R<Selection> {
+        let (mut a, mut b) = self.normalized(sel);
         if a == b {
-            let t = self.logico(a.p);
-            a.i = saltar(&t, (a.i as usize + 1).min(t.len()), -1, true) as u32;
-            b.i = saltar(&t, a.i as usize, 1, true) as u32;
+            let t = self.logical(a.p);
+            a.i = skip(&t, (a.i as usize + 1).min(t.len()), -1, true) as u32;
+            b.i = skip(&t, a.i as usize, 1, true) as u32;
             while b.i > a.i && t[..b.i as usize].ends_with(' ') {
                 b.i -= 1;
             }
@@ -153,188 +153,188 @@ impl Editor {
         if a == b {
             return Err("elige el texto que quieres comentar".into());
         }
-        let k = self.partes_comentarios()?;
-        self.paso(sel, false, |e| {
-            let id = e.id_anotacion();
-            let ini = e.e("commentRangeStart", &[("id", &id)]);
-            let fin = e.e("commentRangeEnd", &[("id", &id)]);
+        let k = self.comment_parts()?;
+        self.step(sel, false, |e| {
+            let id = e.annotation_id();
+            let begin = e.e("commentRangeStart", &[("id", &id)]);
+            let end = e.e("commentRangeEnd", &[("id", &id)]);
             let r = e.xml(&format!("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"{id}\"/></w:r>"));
-            let (pb, ib, mut x) = e.donde(b.p)?;
-            let mut f = e.fuentes(b.p);
-            meter_en(&mut e.arbol, &mut x, &mut f, b.i, vec![fin, r]);
+            let (pb, ib, mut x) = e.place(b.p)?;
+            let mut f = e.fonts(b.p);
+            put_at(&mut e.tree, &mut x, &mut f, b.i, vec![end, r]);
             if a.p == b.p {
-                meter_en(&mut e.arbol, &mut x, &mut f, a.i, vec![ini]);
-                e.poner_parrafo(pb, ib, x);
+                put_at(&mut e.tree, &mut x, &mut f, a.i, vec![begin]);
+                e.set_paragraph(pb, ib, x);
             } else {
-                e.poner_parrafo(pb, ib, x);
-                let (pa, ia, mut y) = e.donde(a.p)?;
-                let mut f = e.fuentes(a.p);
-                meter_en(&mut e.arbol, &mut y, &mut f, a.i, vec![ini]);
-                e.poner_parrafo(pa, ia, y);
+                e.set_paragraph(pb, ib, x);
+                let (pa, ia, mut y) = e.place(a.p)?;
+                let mut f = e.fonts(a.p);
+                put_at(&mut e.tree, &mut y, &mut f, a.i, vec![begin]);
+                e.set_paragraph(pa, ia, y);
             }
-            e.nuevo_comentario(k, &id, texto);
+            e.new_comment(k, &id, text);
             Ok((a, b))
         })
     }
     /// Elements of the documents that carry a comment identifier.
-    fn marcas_comentario(&self, id: &str) -> Vec<(u32, &'static str)> {
+    fn comment_marks(&self, id: &str) -> Vec<(u32, &'static str)> {
         let mut v = vec![];
-        let mut mirar = |r: &Elem| {
-            r.recorrer(&mut |x| {
-                let que = match x.local() {
+        let mut inspect = |r: &Elem| {
+            r.walk(&mut |x| {
+                let what = match x.local() {
                     "commentRangeStart" => "ini",
                     "commentRangeEnd" => "fin",
                     "commentReference" => "ref",
                     _ => return,
                 };
-                if x.atr("id").as_deref() == Some(id) {
-                    v.push((x.id, que));
+                if x.attr("id").as_deref() == Some(id) {
+                    v.push((x.id, what));
                 }
             })
         };
-        mirar(&self.arbol.raiz);
-        self.otras.iter().filter(|p| !p.nombre.contains("comments")).for_each(|p| mirar(&p.arbol.raiz));
+        inspect(&self.tree.root);
+        self.others.iter().filter(|p| !p.name.contains("comments")).for_each(|p| inspect(&p.tree.root));
         v
     }
-    fn elem_comentario(&self, idx: usize) -> R<(String, u32, usize)> {
-        let c = self.doc.comentarios.get(idx).ok_or("ese comentario ya no está")?;
-        let k = self.otras.iter().position(|p| p.arbol.raiz.local() == "comments").ok_or("no hay comentarios")?;
+    fn comment_elem(&self, idx: usize) -> R<(String, u32, usize)> {
+        let c = self.doc.comments.get(idx).ok_or("ese comentario ya no está")?;
+        let k = self.others.iter().position(|p| p.tree.root.local() == "comments").ok_or("no hay comentarios")?;
         let mut e = None;
-        self.otras[k].arbol.raiz.recorrer(&mut |x| {
-            if e.is_none() && x.es("comment") && x.atr("id").as_deref() == Some(c.id.as_str()) {
+        self.others[k].tree.root.walk(&mut |x| {
+            if e.is_none() && x.is("comment") && x.attr("id").as_deref() == Some(c.id.as_str()) {
                 e = Some(x.id);
             }
         });
         Ok((c.id.clone(), e.ok_or("ese comentario ya no está")?, k))
     }
     /// `w14:paraId` of the last paragraph of a comment, setting it if it has none.
-    fn para_id_de(&mut self, elem: u32) -> String {
-        let Some(mut c) = self.raiz(elem).buscar(elem).cloned() else { return String::new() };
-        if let Some(p) = c.elems().filter(|x| x.es("p")).last() {
-            if let Some(i) = p.atr("paraId") {
+    fn para_id_of(&mut self, elem: u32) -> String {
+        let Some(mut c) = self.root(elem).find(elem).cloned() else { return String::new() };
+        if let Some(p) = c.elems().filter(|x| x.is("p")).last() {
+            if let Some(i) = p.attr("paraId") {
                 return i;
             }
         }
-        let nuevo = id_parrafo(elem as u64);
-        let Some(p) = c.elems_mut().filter(|x| x.es("p")).last() else { return String::new() };
-        p.poner_atr("w14:paraId", &nuevo);
-        if let Some(k) = self.parte_de_id(elem) {
-            let raiz = &mut self.otras[k].arbol.raiz;
-            if raiz.atr("xmlns:w14").is_none() {
-                raiz.poner_atr("xmlns:w14", W14);
-                self.otras[k].sucia = true;
+        let new = make_para_id(elem as u64);
+        let Some(p) = c.elems_mut().filter(|x| x.is("p")).last() else { return String::new() };
+        p.set_attr("w14:paraId", &new);
+        if let Some(k) = self.part_of_id(elem) {
+            let root = &mut self.others[k].tree.root;
+            if root.attr("xmlns:w14").is_none() {
+                root.set_attr("xmlns:w14", W14);
+                self.others[k].dirty = true;
             }
         }
-        self.cambiar_elem(elem, Some(c));
-        nuevo
+        self.change_elem(elem, Some(c));
+        new
     }
     /// Sets or changes the entry of a comment in `commentsExtended`.
-    fn extender(&mut self, para: &str, padre: Option<&str>, hecho: Option<bool>) -> R<()> {
-        let k = self.partes_extendidas()?;
-        let mut existe = None;
-        self.otras[k].arbol.raiz.recorrer(&mut |x| {
-            if x.es("commentEx") && x.atr("paraId").as_deref() == Some(para) {
-                existe = Some(x.clone());
+    fn set_extended(&mut self, para: &str, parent: Option<&str>, done: Option<bool>) -> R<()> {
+        let k = self.extended_parts()?;
+        let mut exists = None;
+        self.others[k].tree.root.walk(&mut |x| {
+            if x.is("commentEx") && x.attr("paraId").as_deref() == Some(para) {
+                exists = Some(x.clone());
             }
         });
-        let pre = self.otras[k].arbol.raiz.prefijo().to_string();
-        let mut e = match &existe {
+        let pre = self.others[k].tree.root.prefix().to_string();
+        let mut e = match &exists {
             Some(x) => x.clone(),
             None => {
-                let mut e = self.arbol.nuevo(&format!("{pre}:commentEx"));
-                e.poner_atr(&format!("{pre}:paraId"), para);
-                e.poner_atr(&format!("{pre}:done"), "0");
+                let mut e = self.tree.new(&format!("{pre}:commentEx"));
+                e.set_attr(&format!("{pre}:paraId"), para);
+                e.set_attr(&format!("{pre}:done"), "0");
                 e
             }
         };
-        if let Some(p) = padre {
-            e.poner_atr(&format!("{pre}:paraIdParent"), p);
+        if let Some(p) = parent {
+            e.set_attr(&format!("{pre}:paraIdParent"), p);
         }
-        if let Some(h) = hecho {
-            e.poner_atr(&format!("{pre}:done"), if h { "1" } else { "0" });
+        if let Some(h) = done {
+            e.set_attr(&format!("{pre}:done"), if h { "1" } else { "0" });
         }
-        match existe {
-            Some(x) => self.cambiar_elem(x.id, Some(e)),
-            None => self.anadir_a_parte(k, e),
+        match exists {
+            Some(x) => self.change_elem(x.id, Some(e)),
+            None => self.add_to_part(k, e),
         }
         Ok(())
     }
     /// Replies to a comment: another one on the same marked text.
-    pub fn responder(&mut self, sel: Seleccion, idx: usize, texto: &str) -> R<Seleccion> {
-        let raiz = self.doc.comentarios.get(idx).and_then(|c| c.padre).unwrap_or(idx);
-        let (cid, elem, k) = self.elem_comentario(raiz)?;
-        self.paso(sel, false, |e| {
-            let id = e.id_anotacion();
+    pub fn reply(&mut self, sel: Selection, idx: usize, text: &str) -> R<Selection> {
+        let root = self.doc.comments.get(idx).and_then(|c| c.parent).unwrap_or(idx);
+        let (cid, elem, k) = self.comment_elem(root)?;
+        self.step(sel, false, |e| {
+            let id = e.annotation_id();
             // The marks go next to those of the comment it replies to.
-            for (m, que) in e.marcas_comentario(&cid) {
-                let nuevo = match que {
+            for (m, what) in e.comment_marks(&cid) {
+                let new = match what {
                     "ini" => e.e("commentRangeStart", &[("id", &id)]),
                     "fin" => e.e("commentRangeEnd", &[("id", &id)]),
                     _ => e.xml(&format!("<w:r><w:rPr><w:rStyle w:val=\"CommentReference\"/></w:rPr><w:commentReference w:id=\"{id}\"/></w:r>")),
                 };
-                let r = e.raiz(m);
-                let Some(c) = r.camino(m) else { continue };
+                let r = e.root(m);
+                let Some(c) = r.path(m) else { continue };
                 // The reference goes in its run: the new one, after it.
-                let c = if que == "ref" && c.len() > 1 { c[..c.len() - 1].to_vec() } else { c };
-                let Some((i, resto)) = c.split_last() else { continue };
-                let Some(padre) = r.en(resto).map(|x| x.id) else { continue };
-                e.sust(padre, i + 1, 0, vec![Hijo::E(nuevo)]);
+                let c = if what == "ref" && c.len() > 1 { c[..c.len() - 1].to_vec() } else { c };
+                let Some((i, rest)) = c.split_last() else { continue };
+                let Some(parent) = r.at_path(rest).map(|x| x.id) else { continue };
+                e.subst(parent, i + 1, 0, vec![Child::E(new)]);
             }
-            let padre = e.para_id_de(elem);
-            let para = e.nuevo_comentario(k, &id, texto);
-            e.extender(&padre, None, None)?;
-            e.extender(&para, Some(&padre), None)?;
+            let parent = e.para_id_of(elem);
+            let para = e.new_comment(k, &id, text);
+            e.set_extended(&parent, None, None)?;
+            e.set_extended(&para, Some(&parent), None)?;
             Ok(sel)
         })
     }
-    pub fn cambiar_comentario(&mut self, sel: Seleccion, idx: usize, texto: &str) -> R<Seleccion> {
-        let (_, elem, _) = self.elem_comentario(idx)?;
-        self.paso(sel, false, |e| {
-            let mut c = e.raiz(elem).buscar(elem).cloned().ok_or("ese comentario ya no está")?;
-            let para = c.elems().filter(|x| x.es("p")).last().and_then(|p| p.atr("paraId")).unwrap_or_else(|| id_parrafo(elem as u64));
-            let t: String = texto.replace("\r\n", "\n").chars().filter(|c| !c.is_control() || *c == '\n').take(20_000).collect();
-            c.hijos = e.parrafos_comentario(&t, &para);
-            e.cambiar_elem(elem, Some(c));
+    pub fn edit_comment(&mut self, sel: Selection, idx: usize, text: &str) -> R<Selection> {
+        let (_, elem, _) = self.comment_elem(idx)?;
+        self.step(sel, false, |e| {
+            let mut c = e.root(elem).find(elem).cloned().ok_or("ese comentario ya no está")?;
+            let para = c.elems().filter(|x| x.is("p")).last().and_then(|p| p.attr("paraId")).unwrap_or_else(|| make_para_id(elem as u64));
+            let t: String = text.replace("\r\n", "\n").chars().filter(|c| !c.is_control() || *c == '\n').take(20_000).collect();
+            c.children = e.comment_paragraphs(&t, &para);
+            e.change_elem(elem, Some(c));
             Ok(sel)
         })
     }
-    pub fn resolver_comentario(&mut self, sel: Seleccion, idx: usize, hecho: bool) -> R<Seleccion> {
-        let (_, elem, _) = self.elem_comentario(idx)?;
-        self.paso(sel, false, |e| {
-            let para = e.para_id_de(elem);
-            e.extender(&para, None, Some(hecho))?;
+    pub fn resolve_comment(&mut self, sel: Selection, idx: usize, done: bool) -> R<Selection> {
+        let (_, elem, _) = self.comment_elem(idx)?;
+        self.step(sel, false, |e| {
+            let para = e.para_id_of(elem);
+            e.set_extended(&para, None, Some(done))?;
             Ok(sel)
         })
     }
     /// Removes a comment with its replies and its marks in the text.
-    pub fn borrar_comentario(&mut self, sel: Seleccion, idx: usize) -> R<Seleccion> {
-        let mut todos = vec![idx];
-        todos.extend((0..self.doc.comentarios.len()).filter(|i| self.doc.comentarios[*i].padre == Some(idx)));
-        let v: Vec<(String, u32)> = todos.iter().filter_map(|i| self.elem_comentario(*i).ok()).map(|x| (x.0, x.1)).collect();
-        self.paso(sel, false, |e| {
+    pub fn delete_comment(&mut self, sel: Selection, idx: usize) -> R<Selection> {
+        let mut all_items = vec![idx];
+        all_items.extend((0..self.doc.comments.len()).filter(|i| self.doc.comments[*i].parent == Some(idx)));
+        let v: Vec<(String, u32)> = all_items.iter().filter_map(|i| self.comment_elem(*i).ok()).map(|x| (x.0, x.1)).collect();
+        self.step(sel, false, |e| {
             for (cid, elem) in v {
-                let para = e.raiz(elem).buscar(elem).and_then(|c| c.elems().filter(|x| x.es("p")).last().and_then(|p| p.atr("paraId")));
-                for (m, que) in e.marcas_comentario(&cid) {
+                let para = e.root(elem).find(elem).and_then(|c| c.elems().filter(|x| x.is("p")).last().and_then(|p| p.attr("paraId")));
+                for (m, what) in e.comment_marks(&cid) {
                     // The reference takes its run along if the run holds nothing else.
-                    let r = e.raiz(m);
-                    let quita = match r.camino(m) {
-                        Some(c) if que == "ref" && c.len() > 1 => r.en(&c[..c.len() - 1]).filter(|t| t.es("r") && t.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))).map_or(m, |t| t.id),
+                    let r = e.root(m);
+                    let removes = match r.path(m) {
+                        Some(c) if what == "ref" && c.len() > 1 => r.at_path(&c[..c.len() - 1]).filter(|t| t.is("r") && t.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))).map_or(m, |t| t.id),
                         _ => m,
                     };
-                    e.cambiar_elem(quita, None);
+                    e.change_elem(removes, None);
                 }
-                e.cambiar_elem(elem, None);
+                e.change_elem(elem, None);
                 if let Some(p) = para {
                     let mut ex = None;
-                    for o in &e.otras {
-                        o.arbol.raiz.recorrer(&mut |x| {
-                            if x.es("commentEx") && x.atr("paraId").as_deref() == Some(p.as_str()) {
+                    for o in &e.others {
+                        o.tree.root.walk(&mut |x| {
+                            if x.is("commentEx") && x.attr("paraId").as_deref() == Some(p.as_str()) {
                                 ex = Some(x.id);
                             }
                         });
                     }
                     if let Some(x) = ex {
-                        e.cambiar_elem(x, None);
+                        e.change_elem(x, None);
                     }
                 }
             }
@@ -342,22 +342,22 @@ impl Editor {
         })
     }
     /// Comment that spans a position.
-    pub fn comentario_en(&self, s: Sitio) -> Option<usize> {
-        let p = self.parrafo(s.p)?;
+    pub fn comment_at(&self, s: TextPos) -> Option<usize> {
+        let p = self.paragraph(s.p)?;
         let mut q = 0;
-        let mut ultimo = None;
-        for t in &p.trozos {
-            let fin = q + t.cont.largo() as u32;
-            if let Some(c) = &t.prop.comentario {
-                if q <= s.i && s.i <= fin {
-                    ultimo = c.split(' ').filter_map(|i| i.parse().ok()).next();
-                    if s.i < fin {
+        let mut last = None;
+        for t in &p.chunks {
+            let end = q + t.content.len() as u32;
+            if let Some(c) = &t.prop.comment {
+                if q <= s.i && s.i <= end {
+                    last = c.split(' ').filter_map(|i| i.parse().ok()).next();
+                    if s.i < end {
                         break;
                     }
                 }
             }
-            q = fin;
+            q = end;
         }
-        ultimo
+        last
     }
 }

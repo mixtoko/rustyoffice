@@ -4,428 +4,428 @@ use super::*;
 
 /// Borders for the chosen cells.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum BordesCelda {
-    Todos,
+pub enum CellBorders {
+    All,
     Exterior,
-    Ninguno,
+    Nothing,
 }
 /// What changes in the chosen cells; `None` leaves it as it is.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct PropCeldas {
+pub struct CellProps {
     /// Shading; `Some(None)` takes it away.
-    pub sombreado: Option<Option<u32>>,
+    pub shading: Option<Option<u32>>,
     pub vertical: Option<Vertical>,
-    pub bordes: Option<BordesCelda>,
+    pub borders: Option<CellBorders>,
     /// Repeat the row at the top of each page.
-    pub cabecera: Option<bool>,
+    pub header: Option<bool>,
     /// The row is not split between pages.
-    pub no_partir: Option<bool>,
+    pub cant_split: Option<bool>,
 }
 
-const ORDEN_TCPR: &[&str] = &["cnfStyle", "tcW", "gridSpan", "hMerge", "vMerge", "tcBorders", "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign", "hideMark"];
-const ORDEN_TRPR: &[&str] = &["cnfStyle", "divId", "gridBefore", "gridAfter", "wBefore", "wAfter", "cantSplit", "trHeight", "tblHeader", "tblCellSpacing", "jc", "hidden"];
+const TCPR_ORDER: &[&str] = &["cnfStyle", "tcW", "gridSpan", "hMerge", "vMerge", "tcBorders", "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign", "hideMark"];
+const TRPR_ORDER: &[&str] = &["cnfStyle", "divId", "gridBefore", "gridAfter", "wBefore", "wAfter", "cantSplit", "trHeight", "tblHeader", "tblCellSpacing", "jc", "hidden"];
 
 /// Where a paragraph is in its table: the table, the row among the table's children and the
 /// cell among the row's cells.
-struct EnTabla {
-    padre: u32,
+struct InTable {
+    parent: u32,
     i: usize,
-    tabla: Elem,
-    fila: usize,
-    celda: usize,
+    table: Elem,
+    row: usize,
+    cell: usize,
 }
-fn celdas(f: &Elem) -> impl Iterator<Item = &Elem> {
-    f.elems().filter(|x| x.es("tc"))
+fn cells(f: &Elem) -> impl Iterator<Item = &Elem> {
+    f.elems().filter(|x| x.is("tc"))
 }
-fn filas(t: &Elem) -> impl Iterator<Item = (usize, &Elem)> {
-    t.hijos.iter().enumerate().filter_map(|(i, h)| if let Hijo::E(x) = h { x.es("tr").then_some((i, x)) } else { None })
+fn rows(t: &Elem) -> impl Iterator<Item = (usize, &Elem)> {
+    t.children.iter().enumerate().filter_map(|(i, h)| if let Child::E(x) = h { x.is("tr").then_some((i, x)) } else { None })
 }
 fn span(c: &Elem) -> usize {
-    c.hijo("tcPr").and_then(|p| p.hijo("gridSpan")).and_then(|g| g.atr("val")).and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 64)
+    c.child("tcPr").and_then(|p| p.child("gridSpan")).and_then(|g| g.attr("val")).and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 64)
 }
 fn vmerge(c: &Elem) -> Option<bool> {
-    c.hijo("tcPr").and_then(|p| p.hijo("vMerge")).map(|m| m.atr("val").as_deref() == Some("restart"))
+    c.child("tcPr").and_then(|p| p.child("vMerge")).map(|m| m.attr("val").as_deref() == Some("restart"))
 }
 /// Text of a cell or a row, for sorting.
-fn texto_de(e: &Elem) -> String {
+fn text_of(e: &Elem) -> String {
     let mut s = String::new();
-    e.recorrer(&mut |x| {
-        if x.es("t") {
-            s.push_str(&x.texto())
+    e.walk(&mut |x| {
+        if x.is("t") {
+            s.push_str(&x.text())
         }
     });
     s
 }
 
 impl Editor {
-    fn en_tabla_de(&self, p: u32) -> R<EnTabla> {
-        let fuera = "el cursor no está en una tabla";
-        let r = self.raiz(p);
-        let c = r.camino(p).ok_or(fuera)?;
-        let sube = |n: &str, c: &[usize]| (0..c.len()).rev().find(|k| r.en(&c[..*k]).is_some_and(|x| x.es(n)));
-        let kf = sube("tr", &c).ok_or(fuera)?;
-        let kc = sube("tc", &c).ok_or(fuera)?;
-        let kt = sube("tbl", &c[..kf]).ok_or(fuera)?;
+    fn in_table_of(&self, p: u32) -> R<InTable> {
+        let outside = "el cursor no está en una tabla";
+        let r = self.root(p);
+        let c = r.path(p).ok_or(outside)?;
+        let rise = |n: &str, c: &[usize]| (0..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is(n)));
+        let kf = rise("tr", &c).ok_or(outside)?;
+        let kc = rise("tc", &c).ok_or(outside)?;
+        let kt = rise("tbl", &c[..kf]).ok_or(outside)?;
         if kf != kt + 1 || kc != kf + 1 {
             return Err("esta tabla tiene una estructura que no se puede cambiar aquí".into());
         }
-        Ok(EnTabla { padre: r.en(&c[..kt - 1]).ok_or(fuera)?.id, i: c[kt - 1], tabla: r.en(&c[..kt]).ok_or(fuera)?.clone(), fila: c[kt], celda: r.en(&c[..kf]).ok_or(fuera)?.hijos[..c[kf]].iter().filter(|h| matches!(h, Hijo::E(x) if x.es("tc"))).count() })
+        Ok(InTable { parent: r.at_path(&c[..kt - 1]).ok_or(outside)?.id, i: c[kt - 1], table: r.at_path(&c[..kt]).ok_or(outside)?.clone(), row: c[kt], cell: r.at_path(&c[..kf]).ok_or(outside)?.children[..c[kf]].iter().filter(|h| matches!(h, Child::E(x) if x.is("tc"))).count() })
     }
     /// A cell like this one, empty.
-    fn celda_vacia(&mut self, tc: &Elem) -> Elem {
-        let mut n = self.arbol.copia(tc);
-        let pp = n.hijo("p").and_then(|p| p.hijo("pPr")).cloned();
-        n.hijos.retain(|h| matches!(h, Hijo::E(x) if x.es("tcPr")));
-        if let Some(p) = n.hijo_mut("tcPr") {
-            p.quitar("vMerge");
+    fn empty_cell(&mut self, tc: &Elem) -> Elem {
+        let mut n = self.tree.copy(tc);
+        let pp = n.child("p").and_then(|p| p.child("pPr")).cloned();
+        n.children.retain(|h| matches!(h, Child::E(x) if x.is("tcPr")));
+        if let Some(p) = n.child_mut("tcPr") {
+            p.remove("vMerge");
         }
         let mut p = self.e("p", &[]);
-        p.hijos.extend(pp.map(Hijo::E));
-        n.hijos.push(Hijo::E(p));
+        p.children.extend(pp.map(Child::E));
+        n.children.push(Child::E(p));
         n
     }
     fn tcpr_mut<'a>(&mut self, c: &'a mut Elem) -> &'a mut Elem {
-        if c.hijo("tcPr").is_none() {
+        if c.child("tcPr").is_none() {
             let p = self.e("tcPr", &[]);
-            c.hijos.insert(0, Hijo::E(p));
+            c.children.insert(0, Child::E(p));
         }
-        c.hijo_mut("tcPr").expect("recién puesto")
+        c.child_mut("tcPr").expect("recién puesto")
     }
-    fn poner_en(&mut self, padre: &mut Elem, n: &str, attrs: &[(&str, &str)], orden: &[&str]) {
-        padre.quitar(n);
+    fn set_in(&mut self, parent: &mut Elem, n: &str, attrs: &[(&str, &str)], order: &[&str]) {
+        parent.remove(n);
         let x = self.e(n, attrs);
-        insertar(padre, x, orden);
+        insert(parent, x, order);
     }
 
     /// Whether the row of the cursor repeats as a header and whether it may not be split.
-    pub fn fila_tabla(&self, p: u32) -> Option<(bool, bool)> {
-        let t = self.en_tabla_de(p).ok()?;
-        let Hijo::E(f) = t.tabla.hijos.get(t.fila)? else { return None };
-        let pr = f.hijo("trPr");
-        Some((pr.is_some_and(|x| x.hijo("tblHeader").is_some()), pr.is_some_and(|x| x.hijo("cantSplit").is_some())))
+    pub fn table_row(&self, p: u32) -> Option<(bool, bool)> {
+        let t = self.in_table_of(p).ok()?;
+        let Child::E(f) = t.table.children.get(t.row)? else { return None };
+        let pr = f.child("trPr");
+        Some((pr.is_some_and(|x| x.child("tblHeader").is_some()), pr.is_some_and(|x| x.child("cantSplit").is_some())))
     }
     /// Position of the cursor's cell in its row.
-    pub fn columna_de(&self, p: u32) -> Option<usize> {
-        self.en_tabla_de(p).ok().map(|t| t.celda)
+    pub fn column_of(&self, p: u32) -> Option<usize> {
+        self.in_table_of(p).ok().map(|t| t.cell)
     }
     /// Text of the cells of the first row, to name the columns.
-    pub fn columnas_tabla(&self, p: u32) -> Vec<String> {
-        let Ok(t) = self.en_tabla_de(p) else { return vec![] };
-        let v = filas(&t.tabla).next().map(|(_, f)| celdas(f).map(|c| texto_de(c).chars().take(40).collect()).collect()).unwrap_or_default();
+    pub fn table_columns(&self, p: u32) -> Vec<String> {
+        let Ok(t) = self.in_table_of(p) else { return vec![] };
+        let v = rows(&t.table).next().map(|(_, f)| cells(f).map(|c| text_of(c).chars().take(40).collect()).collect()).unwrap_or_default();
         v
     }
     /// Row above or column to the left of the cursor.
-    pub fn tabla_antes(&mut self, cur: Sitio, columna: bool) -> R<Seleccion> {
-        let t = self.en_tabla_de(cur.p)?;
-        self.paso((cur, cur), false, |e| {
-            let EnTabla { padre, i, mut tabla, fila, celda } = t;
-            let mut destino = None;
-            if columna {
-                let simple = filas(&tabla).all(|(_, f)| celdas(f).all(|c| span(c) == 1) && f.hijo("trPr").is_none_or(|p| p.hijo("gridBefore").is_none() && p.hijo("gridAfter").is_none()));
-                if !simple || tabla.elems().any(|x| x.es("sdt")) {
+    pub fn table_before(&mut self, cur: TextPos, column: bool) -> R<Selection> {
+        let t = self.in_table_of(cur.p)?;
+        self.step((cur, cur), false, |e| {
+            let InTable { parent, i, mut table, row, cell } = t;
+            let mut target = None;
+            if column {
+                let simple = rows(&table).all(|(_, f)| cells(f).all(|c| span(c) == 1) && f.child("trPr").is_none_or(|p| p.child("gridBefore").is_none() && p.child("gridAfter").is_none()));
+                if !simple || table.elems().any(|x| x.is("sdt")) {
                     return Err("la tabla tiene celdas combinadas: sus columnas no se cambian aquí".into());
                 }
-                for f in tabla.elems_mut().filter(|x| x.es("tr") || x.es("tblGrid")) {
-                    let que = if f.es("tr") { "tc" } else { "gridCol" };
-                    let Some(j) = f.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(x) if x.es(que))).map(|x| x.0).nth(celda) else { continue };
-                    if let Hijo::E(x) = f.hijos[j].clone() {
-                        let x = if que == "tc" { e.celda_vacia(&x) } else { e.arbol.copia(&x) };
-                        if que == "tc" && destino.is_none() {
-                            destino = x.hijo("p").map(|p| p.id);
+                for f in table.elems_mut().filter(|x| x.is("tr") || x.is("tblGrid")) {
+                    let what = if f.is("tr") { "tc" } else { "gridCol" };
+                    let Some(j) = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is(what))).map(|x| x.0).nth(cell) else { continue };
+                    if let Child::E(x) = f.children[j].clone() {
+                        let x = if what == "tc" { e.empty_cell(&x) } else { e.tree.copy(&x) };
+                        if what == "tc" && target.is_none() {
+                            target = x.child("p").map(|p| p.id);
                         }
-                        f.hijos.insert(j, Hijo::E(x));
+                        f.children.insert(j, Child::E(x));
                     }
                 }
-            } else if let Hijo::E(f) = tabla.hijos[fila].clone() {
-                let mut n = e.arbol.copia(&f);
-                n.quitar_atr("paraId");
-                n.quitar_atr("textId");
-                let v: Vec<Elem> = celdas(&n).cloned().collect();
-                n.hijos.retain(|h| matches!(h, Hijo::E(x) if x.es("trPr") || x.es("tblPrEx")));
+            } else if let Child::E(f) = table.children[row].clone() {
+                let mut n = e.tree.copy(&f);
+                n.remove_attr("paraId");
+                n.remove_attr("textId");
+                let v: Vec<Elem> = cells(&n).cloned().collect();
+                n.children.retain(|h| matches!(h, Child::E(x) if x.is("trPr") || x.is("tblPrEx")));
                 for c in &v {
-                    let c = e.celda_vacia(c);
-                    destino = destino.or(c.hijo("p").map(|p| p.id));
-                    n.hijos.push(Hijo::E(c));
+                    let c = e.empty_cell(c);
+                    target = target.or(c.child("p").map(|p| p.id));
+                    n.children.push(Child::E(c));
                 }
                 // The merges that went through the old row start in the new one.
-                if let Hijo::E(f) = &mut tabla.hijos[fila] {
+                if let Child::E(f) = &mut table.children[row] {
                     let pre = e.pre.clone();
-                    for (c, nueva) in f.elems_mut().filter(|x| x.es("tc")).zip(n.elems_mut().filter(|x| x.es("tc"))) {
+                    for (c, fresh) in f.elems_mut().filter(|x| x.is("tc")).zip(n.elems_mut().filter(|x| x.is("tc"))) {
                         if vmerge(c) == Some(true) {
-                            if let Some(m) = c.hijo_mut("tcPr").and_then(|p| p.hijo_mut("vMerge")) {
-                                m.quitar_atr(&format!("{pre}:val"));
+                            if let Some(m) = c.child_mut("tcPr").and_then(|p| p.child_mut("vMerge")) {
+                                m.remove_attr(&format!("{pre}:val"));
                             }
                             let m = e.e("vMerge", &[("val", "restart")]);
-                            let p = e.tcpr_mut(nueva);
-                            insertar(p, m, ORDEN_TCPR);
+                            let p = e.tcpr_mut(fresh);
+                            insert(p, m, TCPR_ORDER);
                         }
                     }
                 }
-                tabla.hijos.insert(fila, Hijo::E(n));
+                table.children.insert(row, Child::E(n));
             }
-            e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
-            e.cerca(cur, destino)
+            e.subst(parent, i, 1, vec![Child::E(table)]);
+            e.near(cur, target)
         })
     }
 
     /// Cells between two places of the same table: rows (children of the table) and range of
     /// cells, by their position in the row.
-    fn rango_celdas(&self, sel: Seleccion) -> R<(EnTabla, Vec<usize>, usize, usize)> {
-        let (a, b) = self.ordenada(sel);
-        let ta = self.en_tabla_de(a.p)?;
-        let tb = self.en_tabla_de(b.p)?;
-        if ta.tabla.id != tb.tabla.id {
+    fn cell_range(&self, sel: Selection) -> R<(InTable, Vec<usize>, usize, usize)> {
+        let (a, b) = self.normalized(sel);
+        let ta = self.in_table_of(a.p)?;
+        let tb = self.in_table_of(b.p)?;
+        if ta.table.id != tb.table.id {
             return Err("elige celdas de una misma tabla".into());
         }
-        let (f0, f1) = (ta.fila.min(tb.fila), ta.fila.max(tb.fila));
-        let (c0, c1) = (ta.celda.min(tb.celda), ta.celda.max(tb.celda));
-        let fs = filas(&ta.tabla).map(|x| x.0).filter(|i| (f0..=f1).contains(i)).collect();
+        let (f0, f1) = (ta.row.min(tb.row), ta.row.max(tb.row));
+        let (c0, c1) = (ta.cell.min(tb.cell), ta.cell.max(tb.cell));
+        let fs = rows(&ta.table).map(|x| x.0).filter(|i| (f0..=f1).contains(i)).collect();
         Ok((ta, fs, c0, c1))
     }
     /// Shading, vertical alignment and borders of the chosen cells, and whether their rows
     /// repeat as headers and may be split.
-    pub fn propiedades_celdas(&mut self, sel: Seleccion, p: &PropCeldas) -> R<Seleccion> {
-        let (t, fs, c0, c1) = self.rango_celdas(sel)?;
+    pub fn cell_props(&mut self, sel: Selection, p: &CellProps) -> R<Selection> {
+        let (t, fs, c0, c1) = self.cell_range(sel)?;
         let p = p.clone();
-        self.paso(sel, false, |e| {
-            let EnTabla { padre, i, mut tabla, .. } = t;
-            let (primera, ultima) = (fs.first().copied().unwrap_or(0), fs.last().copied().unwrap_or(0));
+        self.step(sel, false, |e| {
+            let InTable { parent, i, mut table, .. } = t;
+            let (first_line, last) = (fs.first().copied().unwrap_or(0), fs.last().copied().unwrap_or(0));
             for &k in &fs {
-                let Hijo::E(f) = &mut tabla.hijos[k] else { continue };
-                for v in [(p.cabecera, "tblHeader"), (p.no_partir, "cantSplit")] {
-                    let (Some(si), n) = v else { continue };
-                    if f.hijo("trPr").is_none() {
+                let Child::E(f) = &mut table.children[k] else { continue };
+                for v in [(p.header, "tblHeader"), (p.cant_split, "cantSplit")] {
+                    let (Some(on), n) = v else { continue };
+                    if f.child("trPr").is_none() {
                         let x = e.e("trPr", &[]);
-                        let j = f.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("tc"))).unwrap_or(f.hijos.len());
-                        f.hijos.insert(j, Hijo::E(x));
+                        let j = f.children.iter().position(|h| matches!(h, Child::E(x) if x.is("tc"))).unwrap_or(f.children.len());
+                        f.children.insert(j, Child::E(x));
                     }
-                    let tr = f.hijo_mut("trPr").expect("recién puesto");
-                    if si {
-                        e.poner_en(tr, n, &[], ORDEN_TRPR);
+                    let tr = f.child_mut("trPr").expect("recién puesto");
+                    if on {
+                        e.set_in(tr, n, &[], TRPR_ORDER);
                     } else {
-                        tr.quitar(n);
+                        tr.remove(n);
                     }
                 }
-                let cs: Vec<usize> = f.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(x) if x.es("tc"))).map(|x| x.0).collect();
+                let cs: Vec<usize> = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is("tc"))).map(|x| x.0).collect();
                 for (j, &h) in cs.iter().enumerate().filter(|(j, _)| (c0..=c1).contains(j)) {
-                    let Hijo::E(c) = &mut f.hijos[h] else { continue };
+                    let Child::E(c) = &mut f.children[h] else { continue };
                     let pr = e.tcpr_mut(c);
-                    if let Some(s) = p.sombreado {
+                    if let Some(s) = p.shading {
                         match s {
-                            Some(color) => e.poner_en(pr, "shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{color:06X}"))], ORDEN_TCPR),
+                            Some(color) => e.set_in(pr, "shd", &[("val", "clear"), ("color", "auto"), ("fill", &format!("{color:06X}"))], TCPR_ORDER),
                             None => {
-                                pr.quitar("shd");
+                                pr.remove("shd");
                             }
                         }
                     }
                     if let Some(v) = p.vertical {
                         let val = match v {
-                            Vertical::Arriba => "top",
-                            Vertical::Centro => "center",
-                            Vertical::Abajo => "bottom",
+                            Vertical::Top => "top",
+                            Vertical::Center => "center",
+                            Vertical::Bottom => "bottom",
                         };
-                        e.poner_en(pr, "vAlign", &[("val", val)], ORDEN_TCPR);
+                        e.set_in(pr, "vAlign", &[("val", val)], TCPR_ORDER);
                     }
-                    if let Some(b) = p.bordes {
-                        pr.quitar("tcBorders");
+                    if let Some(b) = p.borders {
+                        pr.remove("tcBorders");
                         let mut x = e.e("tcBorders", &[]);
-                        for (lado, fuera) in [("top", k == primera), ("left", j == c0), ("bottom", k == ultima), ("right", j == c1)] {
-                            let linea = match b {
-                                BordesCelda::Todos => true,
-                                BordesCelda::Exterior => fuera,
-                                BordesCelda::Ninguno => false,
+                        for (side, outside) in [("top", k == first_line), ("left", j == c0), ("bottom", k == last), ("right", j == c1)] {
+                            let line = match b {
+                                CellBorders::All => true,
+                                CellBorders::Exterior => outside,
+                                CellBorders::Nothing => false,
                             };
-                            let l = if linea { e.e(lado, &[("val", "single"), ("sz", "4"), ("space", "0"), ("color", "000000")]) } else { e.e(lado, &[("val", "nil")]) };
-                            x.hijos.push(Hijo::E(l));
+                            let l = if line { e.e(side, &[("val", "single"), ("sz", "4"), ("space", "0"), ("color", "000000")]) } else { e.e(side, &[("val", "nil")]) };
+                            x.children.push(Child::E(l));
                         }
                         // Exterior only touches the outside of the cells in the middle.
-                        if b == BordesCelda::Exterior {
-                            x.hijos.retain(|h| !matches!(h, Hijo::E(l) if l.atr("val").as_deref() == Some("nil")));
+                        if b == CellBorders::Exterior {
+                            x.children.retain(|h| !matches!(h, Child::E(l) if l.attr("val").as_deref() == Some("nil")));
                         }
-                        insertar(pr, x, ORDEN_TCPR);
+                        insert(pr, x, TCPR_ORDER);
                     }
                 }
             }
-            e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
+            e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok(sel)
         })
     }
     /// Merges the chosen cells of one row or of one column.
-    pub fn combinar_celdas(&mut self, sel: Seleccion) -> R<Seleccion> {
-        let (t, fs, c0, c1) = self.rango_celdas(sel)?;
+    pub fn merge_cells(&mut self, sel: Selection) -> R<Selection> {
+        let (t, fs, c0, c1) = self.cell_range(sel)?;
         if fs.len() > 1 && c0 != c1 || fs.len() == 1 && c0 == c1 {
             return Err("elige varias celdas de una misma fila o de una misma columna".into());
         }
-        self.paso(sel, false, |e| {
-            let EnTabla { padre, i, mut tabla, .. } = t;
-            let mut destino = None;
+        self.step(sel, false, |e| {
+            let InTable { parent, i, mut table, .. } = t;
+            let mut target = None;
             if fs.len() == 1 {
-                let Hijo::E(f) = &mut tabla.hijos[fs[0]] else { return Err("fila no válida".into()) };
-                let cs: Vec<usize> = f.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(x) if x.es("tc"))).map(|x| x.0).collect();
-                let quitar: Vec<usize> = cs[c0 + 1..=c1.min(cs.len() - 1)].to_vec();
+                let Child::E(f) = &mut table.children[fs[0]] else { return Err("fila no válida".into()) };
+                let cs: Vec<usize> = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is("tc"))).map(|x| x.0).collect();
+                let remove: Vec<usize> = cs[c0 + 1..=c1.min(cs.len() - 1)].to_vec();
                 let mut total = 0;
-                let mut contenido = vec![];
+                let mut content = vec![];
                 for &h in &cs[c0..=c1.min(cs.len() - 1)] {
-                    if let Hijo::E(c) = &f.hijos[h] {
+                    if let Child::E(c) = &f.children[h] {
                         total += span(c);
-                        if h != cs[c0] && !texto_de(c).trim().is_empty() {
-                            contenido.extend(c.hijos.iter().filter(|x| !matches!(x, Hijo::E(y) if y.es("tcPr"))).cloned());
+                        if h != cs[c0] && !text_of(c).trim().is_empty() {
+                            content.extend(c.children.iter().filter(|x| !matches!(x, Child::E(y) if y.is("tcPr"))).cloned());
                         }
                     }
                 }
-                for h in quitar.iter().rev() {
-                    f.hijos.remove(*h);
+                for h in remove.iter().rev() {
+                    f.children.remove(*h);
                 }
-                let Hijo::E(c) = &mut f.hijos[cs[c0]] else { return Err("celda no válida".into()) };
-                c.hijos.extend(contenido);
-                destino = c.hijo("p").map(|p| p.id);
+                let Child::E(c) = &mut f.children[cs[c0]] else { return Err("celda no válida".into()) };
+                c.children.extend(content);
+                target = c.child("p").map(|p| p.id);
                 let pr = e.tcpr_mut(c);
-                pr.quitar("tcW");
-                e.poner_en(pr, "gridSpan", &[("val", &total.to_string())], ORDEN_TCPR);
+                pr.remove("tcW");
+                e.set_in(pr, "gridSpan", &[("val", &total.to_string())], TCPR_ORDER);
             } else {
-                let mut contenido = vec![];
+                let mut content = vec![];
                 for (n, &k) in fs.iter().enumerate() {
-                    let Hijo::E(f) = &mut tabla.hijos[k] else { continue };
-                    let Some(h) = f.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(x) if x.es("tc"))).map(|x| x.0).nth(c0) else { return Err("las filas no tienen esa celda".into()) };
-                    let Hijo::E(c) = &mut f.hijos[h] else { continue };
+                    let Child::E(f) = &mut table.children[k] else { continue };
+                    let Some(h) = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is("tc"))).map(|x| x.0).nth(c0) else { return Err("las filas no tienen esa celda".into()) };
+                    let Child::E(c) = &mut f.children[h] else { continue };
                     if n > 0 {
-                        if !texto_de(c).trim().is_empty() {
-                            contenido.extend(c.hijos.iter().filter(|x| !matches!(x, Hijo::E(y) if y.es("tcPr"))).cloned());
-                            let pp = c.hijo("p").and_then(|p| p.hijo("pPr")).cloned();
-                            c.hijos.retain(|x| matches!(x, Hijo::E(y) if y.es("tcPr")));
+                        if !text_of(c).trim().is_empty() {
+                            content.extend(c.children.iter().filter(|x| !matches!(x, Child::E(y) if y.is("tcPr"))).cloned());
+                            let pp = c.child("p").and_then(|p| p.child("pPr")).cloned();
+                            c.children.retain(|x| matches!(x, Child::E(y) if y.is("tcPr")));
                             let mut p = e.e("p", &[]);
-                            p.hijos.extend(pp.map(Hijo::E));
-                            c.hijos.push(Hijo::E(p));
+                            p.children.extend(pp.map(Child::E));
+                            c.children.push(Child::E(p));
                         }
                         let pr = e.tcpr_mut(c);
-                        e.poner_en(pr, "vMerge", &[], ORDEN_TCPR);
+                        e.set_in(pr, "vMerge", &[], TCPR_ORDER);
                     } else {
-                        destino = c.hijo("p").map(|p| p.id);
+                        target = c.child("p").map(|p| p.id);
                         let pr = e.tcpr_mut(c);
-                        e.poner_en(pr, "vMerge", &[("val", "restart")], ORDEN_TCPR);
+                        e.set_in(pr, "vMerge", &[("val", "restart")], TCPR_ORDER);
                     }
                 }
-                if let Some(Hijo::E(f)) = tabla.hijos.get_mut(fs[0]) {
-                    if let Some(c) = f.elems_mut().filter(|x| x.es("tc")).nth(c0) {
-                        c.hijos.extend(contenido);
+                if let Some(Child::E(f)) = table.children.get_mut(fs[0]) {
+                    if let Some(c) = f.elems_mut().filter(|x| x.is("tc")).nth(c0) {
+                        c.children.extend(content);
                     }
                 }
             }
-            e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
-            e.cerca(sel.0, destino)
+            e.subst(parent, i, 1, vec![Child::E(table)]);
+            e.near(sel.0, target)
         })
     }
     /// Undoes a merge: the cell goes back to one column and one row.
-    pub fn dividir_celda(&mut self, cur: Sitio) -> R<Seleccion> {
-        let t = self.en_tabla_de(cur.p)?;
-        self.paso((cur, cur), false, |e| {
-            let EnTabla { padre, i, mut tabla, fila, celda } = t;
-            let Hijo::E(f) = &tabla.hijos[fila] else { return Err("fila no válida".into()) };
-            let c = celdas(f).nth(celda).ok_or("celda no válida")?.clone();
+    pub fn split_cell(&mut self, cur: TextPos) -> R<Selection> {
+        let t = self.in_table_of(cur.p)?;
+        self.step((cur, cur), false, |e| {
+            let InTable { parent, i, mut table, row, cell } = t;
+            let Child::E(f) = &table.children[row] else { return Err("fila no válida".into()) };
+            let c = cells(f).nth(cell).ok_or("celda no válida")?.clone();
             let n = span(&c);
             if n > 1 {
-                let Hijo::E(f) = &mut tabla.hijos[fila] else { return Err("fila no válida".into()) };
-                let h = f.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(x) if x.es("tc"))).map(|x| x.0).nth(celda).ok_or("celda no válida")?;
-                let mut nuevas = vec![];
+                let Child::E(f) = &mut table.children[row] else { return Err("fila no válida".into()) };
+                let h = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is("tc"))).map(|x| x.0).nth(cell).ok_or("celda no válida")?;
+                let mut new_items = vec![];
                 for _ in 1..n {
-                    let mut v = e.celda_vacia(&c);
-                    if let Some(p) = v.hijo_mut("tcPr") {
-                        p.quitar("gridSpan");
+                    let mut v = e.empty_cell(&c);
+                    if let Some(p) = v.child_mut("tcPr") {
+                        p.remove("gridSpan");
                     }
-                    nuevas.push(Hijo::E(v));
+                    new_items.push(Child::E(v));
                 }
-                if let Hijo::E(x) = &mut f.hijos[h] {
-                    if let Some(p) = x.hijo_mut("tcPr") {
-                        p.quitar("gridSpan");
+                if let Child::E(x) = &mut f.children[h] {
+                    if let Some(p) = x.child_mut("tcPr") {
+                        p.remove("gridSpan");
                     }
                 }
-                f.hijos.splice(h + 1..h + 1, nuevas);
+                f.children.splice(h + 1..h + 1, new_items);
             } else if vmerge(&c).is_some() {
                 // From the first cell of the merge down, while they continue it.
-                let ks: Vec<usize> = filas(&tabla).map(|x| x.0).collect();
-                let desde = ks.iter().position(|k| *k == fila).unwrap_or(0);
-                let sigue = |k: usize| matches!(&tabla.hijos[k], Hijo::E(f) if celdas(f).nth(celda).is_some_and(|x| vmerge(x) == Some(false)));
-                let mut ini = desde;
-                while ini > 0 && sigue(ks[ini]) {
-                    ini -= 1;
+                let ks: Vec<usize> = rows(&table).map(|x| x.0).collect();
+                let from = ks.iter().position(|k| *k == row).unwrap_or(0);
+                let continues = |k: usize| matches!(&table.children[k], Child::E(f) if cells(f).nth(cell).is_some_and(|x| vmerge(x) == Some(false)));
+                let mut begin = from;
+                while begin > 0 && continues(ks[begin]) {
+                    begin -= 1;
                 }
-                for (n, &k) in ks.iter().enumerate().skip(ini) {
-                    let Hijo::E(f) = &mut tabla.hijos[k] else { continue };
-                    let Some(x) = f.elems_mut().filter(|x| x.es("tc")).nth(celda) else { break };
+                for (n, &k) in ks.iter().enumerate().skip(begin) {
+                    let Child::E(f) = &mut table.children[k] else { continue };
+                    let Some(x) = f.elems_mut().filter(|x| x.is("tc")).nth(cell) else { break };
                     let m = vmerge(x);
-                    if n > ini && m != Some(false) {
+                    if n > begin && m != Some(false) {
                         break;
                     }
-                    if let Some(p) = x.hijo_mut("tcPr") {
-                        p.quitar("vMerge");
+                    if let Some(p) = x.child_mut("tcPr") {
+                        p.remove("vMerge");
                     }
                 }
             } else {
                 return Err("esa celda no está combinada".into());
             }
-            e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
+            e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok((cur, cur))
         })
     }
     /// New widths of the grid columns, in points: the grid, the cells and the table follow.
-    pub fn anchos_columnas(&mut self, cur: Sitio, anchos: &[f32]) -> R<Seleccion> {
-        let t = self.en_tabla_de(cur.p)?;
-        if anchos.is_empty() || anchos.len() > 63 || anchos.iter().any(|w| !w.is_finite() || *w < 1.) {
+    pub fn column_widths(&mut self, cur: TextPos, widths: &[f32]) -> R<Selection> {
+        let t = self.in_table_of(cur.p)?;
+        if widths.is_empty() || widths.len() > 63 || widths.iter().any(|w| !w.is_finite() || *w < 1.) {
             return Err("anchos no válidos".into());
         }
-        let tw: Vec<i64> = anchos.iter().map(|w| (w * 20.).round() as i64).collect();
-        self.paso((cur, cur), false, |e| {
-            let EnTabla { padre, i, mut tabla, .. } = t;
+        let tw: Vec<i64> = widths.iter().map(|w| (w * 20.).round() as i64).collect();
+        self.step((cur, cur), false, |e| {
+            let InTable { parent, i, mut table, .. } = t;
             let mut g = e.e("tblGrid", &[]);
             for w in &tw {
-                g.hijos.push(Hijo::E(e.e("gridCol", &[("w", &w.to_string())])));
+                g.children.push(Child::E(e.e("gridCol", &[("w", &w.to_string())])));
             }
-            match tabla.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("tblGrid"))) {
-                Some(k) => tabla.hijos[k] = Hijo::E(g),
+            match table.children.iter().position(|h| matches!(h, Child::E(x) if x.is("tblGrid"))) {
+                Some(k) => table.children[k] = Child::E(g),
                 None => {
-                    let k = tabla.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.es("tblPr"))).map_or(0, |k| k + 1);
-                    tabla.hijos.insert(k, Hijo::E(g));
+                    let k = table.children.iter().position(|h| matches!(h, Child::E(x) if x.is("tblPr"))).map_or(0, |k| k + 1);
+                    table.children.insert(k, Child::E(g));
                 }
             }
             let total: i64 = tw.iter().sum();
             let pre = e.pre.clone();
-            if let Some(w) = tabla.hijo_mut("tblPr").and_then(|p| p.hijo_mut("tblW")) {
-                if w.atr("type").as_deref() == Some("dxa") {
-                    w.poner_atr(&format!("{pre}:w"), &total.to_string());
+            if let Some(w) = table.child_mut("tblPr").and_then(|p| p.child_mut("tblW")) {
+                if w.attr("type").as_deref() == Some("dxa") {
+                    w.set_attr(&format!("{pre}:w"), &total.to_string());
                 }
             }
-            for f in tabla.elems_mut().filter(|x| x.es("tr")) {
-                let antes = f.hijo("trPr").and_then(|p| p.hijo("gridBefore")).and_then(|g| g.atr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
-                let mut c = antes;
-                for x in f.elems_mut().filter(|x| x.es("tc")) {
+            for f in table.elems_mut().filter(|x| x.is("tr")) {
+                let before = f.child("trPr").and_then(|p| p.child("gridBefore")).and_then(|g| g.attr("val")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+                let mut c = before;
+                for x in f.elems_mut().filter(|x| x.is("tc")) {
                     let n = span(x);
                     let w: i64 = tw.iter().skip(c).take(n).sum();
                     c += n;
                     let pr = e.tcpr_mut(x);
-                    e.poner_en(pr, "tcW", &[("w", &w.to_string()), ("type", "dxa")], ORDEN_TCPR);
+                    e.set_in(pr, "tcW", &[("w", &w.to_string()), ("type", "dxa")], TCPR_ORDER);
                 }
             }
-            e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
+            e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok((cur, cur))
         })
     }
     /// Sorts the rows by the text of a column (numbers as numbers). Header rows stay on top.
-    pub fn ordenar_tabla(&mut self, cur: Sitio, columna: usize, descendente: bool, cabecera: bool) -> R<Seleccion> {
-        let t = self.en_tabla_de(cur.p)?;
-        if t.tabla.elems().filter(|x| x.es("tr")).any(|f| celdas(f).any(|c| vmerge(c).is_some())) {
+    pub fn sort_table(&mut self, cur: TextPos, column: usize, descending: bool, header: bool) -> R<Selection> {
+        let t = self.in_table_of(cur.p)?;
+        if t.table.elems().filter(|x| x.is("tr")).any(|f| cells(f).any(|c| vmerge(c).is_some())) {
             return Err("la tabla tiene celdas combinadas en vertical: no se puede ordenar".into());
         }
-        self.paso((cur, cur), false, |e| {
-            let EnTabla { padre, i, mut tabla, .. } = t;
-            let ks: Vec<usize> = filas(&tabla).map(|x| x.0).collect();
-            let fija = |f: &Elem| f.hijo("trPr").is_some_and(|p| p.hijo("tblHeader").is_some());
-            let mut n = ks.iter().take_while(|k| matches!(&tabla.hijos[**k], Hijo::E(f) if fija(f))).count();
-            if cabecera {
+        self.step((cur, cur), false, |e| {
+            let InTable { parent, i, mut table, .. } = t;
+            let ks: Vec<usize> = rows(&table).map(|x| x.0).collect();
+            let fixed_layout = |f: &Elem| f.child("trPr").is_some_and(|p| p.child("tblHeader").is_some());
+            let mut n = ks.iter().take_while(|k| matches!(&table.children[**k], Child::E(f) if fixed_layout(f))).count();
+            if header {
                 n = n.max(1);
             }
-            let clave = |f: &Elem| celdas(f).nth(columna).map(texto_de).unwrap_or_default().trim().to_lowercase();
-            let mut v: Vec<(String, Hijo)> = ks[n.min(ks.len())..].iter().map(|k| match &tabla.hijos[*k] {
-                Hijo::E(f) => (clave(f), tabla.hijos[*k].clone()),
+            let key = |f: &Elem| cells(f).nth(column).map(text_of).unwrap_or_default().trim().to_lowercase();
+            let mut v: Vec<(String, Child)> = ks[n.min(ks.len())..].iter().map(|k| match &table.children[*k] {
+                Child::E(f) => (key(f), table.children[*k].clone()),
                 h => (String::new(), h.clone()),
             }).collect();
             let num = |s: &str| s.replace('.', "").replace(',', ".").parse::<f64>().ok();
@@ -434,159 +434,159 @@ impl Editor {
                     (Some(x), Some(y)) => x.total_cmp(&y),
                     _ => a.0.cmp(&b.0),
                 };
-                if descendente { o.reverse() } else { o }
+                if descending { o.reverse() } else { o }
             });
             for (k, (_, h)) in ks[n.min(ks.len())..].iter().zip(v) {
-                tabla.hijos[*k] = h;
+                table.children[*k] = h;
             }
-            e.sust(padre, i, 1, vec![Hijo::E(tabla)]);
+            e.subst(parent, i, 1, vec![Child::E(table)]);
             Ok((cur, cur))
         })
     }
     /// The table becomes paragraphs, one per row, with tabs between the cells.
-    pub fn tabla_a_texto(&mut self, cur: Sitio) -> R<Seleccion> {
-        let t = self.en_tabla_de(cur.p)?;
-        self.paso((cur, cur), false, |e| {
-            let EnTabla { padre, i, tabla, .. } = t;
+    pub fn table_to_text(&mut self, cur: TextPos) -> R<Selection> {
+        let t = self.in_table_of(cur.p)?;
+        self.step((cur, cur), false, |e| {
+            let InTable { parent, i, table, .. } = t;
             let mut v = vec![];
-            let mut destino = None;
-            for (_, f) in filas(&tabla) {
+            let mut target = None;
+            for (_, f) in rows(&table) {
                 let mut p = e.e("p", &[]);
                 let mut ppr = None;
-                for (j, c) in celdas(f).enumerate() {
+                for (j, c) in cells(f).enumerate() {
                     if j > 0 {
                         let mut r = e.e("r", &[]);
-                        r.hijos.push(Hijo::E(e.e("tab", &[])));
-                        p.hijos.push(Hijo::E(r));
+                        r.children.push(Child::E(e.e("tab", &[])));
+                        p.children.push(Child::E(r));
                     }
-                    for (k, q) in c.elems().filter(|x| x.es("p")).enumerate() {
+                    for (k, q) in c.elems().filter(|x| x.is("p")).enumerate() {
                         if ppr.is_none() {
-                            ppr = q.hijo("pPr").cloned();
+                            ppr = q.child("pPr").cloned();
                         }
                         if k > 0 {
                             let mut r = e.e("r", &[]);
                             let mut w = e.e("t", &[]);
-                            w.hijos.push(Hijo::T(" ".into()));
-                            w.poner_atr("xml:space", "preserve");
-                            r.hijos.push(Hijo::E(w));
-                            p.hijos.push(Hijo::E(r));
+                            w.children.push(Child::T(" ".into()));
+                            w.set_attr("xml:space", "preserve");
+                            r.children.push(Child::E(w));
+                            p.children.push(Child::E(r));
                         }
-                        p.hijos.extend(q.hijos.iter().filter(|h| !matches!(h, Hijo::E(x) if x.es("pPr"))).map(|h| match h {
-                            Hijo::E(x) => Hijo::E(e.arbol.copia(x)),
+                        p.children.extend(q.children.iter().filter(|h| !matches!(h, Child::E(x) if x.is("pPr"))).map(|h| match h {
+                            Child::E(x) => Child::E(e.tree.copy(x)),
                             o => o.clone(),
                         }));
                     }
                 }
                 if let Some(x) = ppr {
-                    let x = e.arbol.copia(&x);
-                    p.hijos.insert(0, Hijo::E(x));
+                    let x = e.tree.copy(&x);
+                    p.children.insert(0, Child::E(x));
                 }
-                destino = destino.or(Some(p.id));
-                v.push(Hijo::E(p));
+                target = target.or(Some(p.id));
+                v.push(Child::E(p));
             }
-            e.sust(padre, i, 1, v);
-            e.cerca(cur, destino)
+            e.subst(parent, i, 1, v);
+            e.near(cur, target)
         })
     }
     /// Chosen paragraphs of the body become a table; the tabs separate the cells.
-    pub fn texto_a_tabla(&mut self, sel: Seleccion) -> R<Seleccion> {
-        let (a, b) = self.ordenada(sel);
-        let cuerpo = self.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
-        let pos = |p: u32| cuerpo.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.id == p));
+    pub fn text_to_table(&mut self, sel: Selection) -> R<Selection> {
+        let (a, b) = self.normalized(sel);
+        let body = self.tree.root.child("body").ok_or("el documento no tiene cuerpo")?;
+        let pos = |p: u32| body.children.iter().position(|h| matches!(h, Child::E(x) if x.id == p));
         let (Some(i0), Some(i1)) = (pos(a.p), pos(b.p)) else { return Err("solo se convierten párrafos del cuerpo, fuera de las tablas".into()) };
-        let ps: Vec<Elem> = cuerpo.hijos[i0..=i1].iter().filter_map(|h| if let Hijo::E(x) = h { Some(x.clone()) } else { None }).collect();
-        if ps.iter().any(|x| !x.es("p") || x.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some())) {
+        let ps: Vec<Elem> = body.children[i0..=i1].iter().filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect();
+        if ps.iter().any(|x| !x.is("p") || x.child("pPr").is_some_and(|q| q.child("sectPr").is_some())) {
             return Err("en lo elegido hay algo que no es un párrafo de texto".into());
         }
         // Each paragraph, cut at its tabs.
-        let partes: Vec<Vec<Vec<Hijo>>> = ps.iter().map(cortar_en_tabs).collect();
-        let n = partes.iter().map(Vec::len).max().unwrap_or(1).clamp(1, 63);
-        let s = &self.doc.secciones[self.seccion_de(a.p).min(self.doc.secciones.len().saturating_sub(1))];
-        let util = (s.ancho - s.margen[1] - s.margen[3]).max(72.);
-        let ancho = ((util / n as f32) * 20.) as i64;
-        let id = cuerpo.id;
-        self.paso(sel, false, |e| {
+        let parts: Vec<Vec<Vec<Child>>> = ps.iter().map(split_at_tabs).collect();
+        let n = parts.iter().map(Vec::len).max().unwrap_or(1).clamp(1, 63);
+        let s = &self.doc.sections[self.section_of(a.p).min(self.doc.sections.len().saturating_sub(1))];
+        let useful = (s.width - s.margin[1] - s.margin[3]).max(72.);
+        let width = ((useful / n as f32) * 20.) as i64;
+        let id = body.id;
+        self.step(sel, false, |e| {
             let mut t = e.e("tbl", &[]);
             let mut pr = e.e("tblPr", &[]);
-            pr.hijos.push(Hijo::E(e.e("tblW", &[("w", "0"), ("type", "auto")])));
-            let mut bordes = e.e("tblBorders", &[]);
+            pr.children.push(Child::E(e.e("tblW", &[("w", "0"), ("type", "auto")])));
+            let mut borders = e.e("tblBorders", &[]);
             for l in ["top", "left", "bottom", "right", "insideH", "insideV"] {
-                bordes.hijos.push(Hijo::E(e.e(l, &[("val", "single"), ("sz", "4"), ("space", "0"), ("color", "000000")])));
+                borders.children.push(Child::E(e.e(l, &[("val", "single"), ("sz", "4"), ("space", "0"), ("color", "000000")])));
             }
-            pr.hijos.push(Hijo::E(bordes));
-            pr.hijos.push(Hijo::E(e.e("tblLook", &[("val", "04A0")])));
-            t.hijos.push(Hijo::E(pr));
+            pr.children.push(Child::E(borders));
+            pr.children.push(Child::E(e.e("tblLook", &[("val", "04A0")])));
+            t.children.push(Child::E(pr));
             let mut g = e.e("tblGrid", &[]);
             for _ in 0..n {
-                g.hijos.push(Hijo::E(e.e("gridCol", &[("w", &ancho.to_string())])));
+                g.children.push(Child::E(e.e("gridCol", &[("w", &width.to_string())])));
             }
-            t.hijos.push(Hijo::E(g));
-            let mut destino = None;
-            for (p, celdas) in ps.iter().zip(partes) {
+            t.children.push(Child::E(g));
+            let mut target = None;
+            for (p, cells) in ps.iter().zip(parts) {
                 let mut f = e.e("tr", &[]);
-                let ppr = p.hijo("pPr").cloned();
+                let ppr = p.child("pPr").cloned();
                 for k in 0..n {
                     let mut c = e.e("tc", &[]);
                     let mut cp = e.e("tcPr", &[]);
-                    cp.hijos.push(Hijo::E(e.e("tcW", &[("w", &ancho.to_string()), ("type", "dxa")])));
-                    c.hijos.push(Hijo::E(cp));
+                    cp.children.push(Child::E(e.e("tcW", &[("w", &width.to_string()), ("type", "dxa")])));
+                    c.children.push(Child::E(cp));
                     let mut q = e.e("p", &[]);
                     if let Some(x) = &ppr {
-                        q.hijos.push(Hijo::E(e.arbol.copia(x)));
+                        q.children.push(Child::E(e.tree.copy(x)));
                     }
-                    for h in celdas.get(k).into_iter().flatten() {
-                        q.hijos.push(match h {
-                            Hijo::E(x) => Hijo::E(e.arbol.copia(x)),
+                    for h in cells.get(k).into_iter().flatten() {
+                        q.children.push(match h {
+                            Child::E(x) => Child::E(e.tree.copy(x)),
                             o => o.clone(),
                         });
                     }
-                    destino = destino.or(Some(q.id));
-                    c.hijos.push(Hijo::E(q));
-                    f.hijos.push(Hijo::E(c));
+                    target = target.or(Some(q.id));
+                    c.children.push(Child::E(q));
+                    f.children.push(Child::E(c));
                 }
-                t.hijos.push(Hijo::E(f));
+                t.children.push(Child::E(f));
             }
             // Word needs a paragraph after a table at the end.
-            let mut v = vec![Hijo::E(t)];
-            let ultimo = e.arbol.raiz.hijo("body").is_some_and(|c| c.hijos[i1 + 1..].iter().all(|h| !matches!(h, Hijo::E(x) if x.es("p") || x.es("tbl"))));
-            if ultimo {
-                v.push(Hijo::E(e.e("p", &[])));
+            let mut v = vec![Child::E(t)];
+            let last = e.tree.root.child("body").is_some_and(|c| c.children[i1 + 1..].iter().all(|h| !matches!(h, Child::E(x) if x.is("p") || x.is("tbl"))));
+            if last {
+                v.push(Child::E(e.e("p", &[])));
             }
-            e.sust(id, i0, i1 - i0 + 1, v);
-            e.cerca(a, destino)
+            e.subst(id, i0, i1 - i0 + 1, v);
+            e.near(a, target)
         })
     }
 }
 
 /// The content of a paragraph cut at its tabs: runs before the first, between them and after.
-fn cortar_en_tabs(p: &Elem) -> Vec<Vec<Hijo>> {
-    let mut v: Vec<Vec<Hijo>> = vec![vec![]];
-    for h in &p.hijos {
+fn split_at_tabs(p: &Elem) -> Vec<Vec<Child>> {
+    let mut v: Vec<Vec<Child>> = vec![vec![]];
+    for h in &p.children {
         match h {
-            Hijo::E(x) if x.es("pPr") => {}
-            Hijo::E(r) if r.es("r") && r.elems().any(|y| y.es("tab")) => {
-                let rpr = r.hijo("rPr").cloned();
-                let nueva = |hijos: Vec<Hijo>| {
-                    let mut n = r.sin_hijos();
-                    n.hijos.extend(rpr.clone().map(Hijo::E));
-                    n.hijos.extend(hijos);
+            Child::E(x) if x.is("pPr") => {}
+            Child::E(r) if r.is("r") && r.elems().any(|y| y.is("tab")) => {
+                let rpr = r.child("rPr").cloned();
+                let fresh = |children: Vec<Child>| {
+                    let mut n = r.childless();
+                    n.children.extend(rpr.clone().map(Child::E));
+                    n.children.extend(children);
                     n
                 };
-                let mut actual = vec![];
-                for y in &r.hijos {
+                let mut current = vec![];
+                for y in &r.children {
                     match y {
-                        Hijo::E(z) if z.es("rPr") => {}
-                        Hijo::E(z) if z.es("tab") => {
-                            if !actual.is_empty() {
-                                v.last_mut().expect("hay una").push(Hijo::E(nueva(std::mem::take(&mut actual))));
+                        Child::E(z) if z.is("rPr") => {}
+                        Child::E(z) if z.is("tab") => {
+                            if !current.is_empty() {
+                                v.last_mut().expect("hay una").push(Child::E(fresh(std::mem::take(&mut current))));
                             }
                             v.push(vec![]);
                         }
-                        o => actual.push(o.clone()),
+                        o => current.push(o.clone()),
                     }
                 }
-                if !actual.is_empty() {
-                    v.last_mut().expect("hay una").push(Hijo::E(nueva(actual)));
+                if !current.is_empty() {
+                    v.last_mut().expect("hay una").push(Child::E(fresh(current)));
                 }
             }
             o => v.last_mut().expect("hay una").push(o.clone()),

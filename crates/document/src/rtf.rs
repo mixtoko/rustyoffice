@@ -10,11 +10,11 @@ use std::fmt::Write;
 fn tw(pt: f32) -> i64 {
     (pt * 20.).round().clamp(-1e7, 1e7) as i64
 }
-fn borrado(t: &Trozo) -> bool {
-    t.prop.cambio.as_ref().is_some_and(|c| c.tipo == TipoRev::Borrado)
+fn deleted(t: &Run) -> bool {
+    t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted)
 }
 /// Text with the RTF specials escaped and everything past ASCII as `\uN?`.
-fn escapar(s: &str, o: &mut String) {
+fn escape(s: &str, o: &mut String) {
     for c in s.chars() {
         match c {
             '\\' | '{' | '}' => {
@@ -34,190 +34,190 @@ fn escapar(s: &str, o: &mut String) {
         }
     }
 }
-fn enlace_seguro(d: &str) -> bool {
+fn is_safe_link(d: &str) -> bool {
     let l = d.trim().to_lowercase();
     l.starts_with("http://") || l.starts_with("https://") || l.starts_with("mailto:")
 }
 
 /// Fonts and colours, numbered in order of appearance.
 #[derive(Default)]
-struct Tablas {
-    fuentes: Vec<Arc<str>>,
-    colores: Vec<Color>,
-    de_fuente: HashMap<Arc<str>, usize>,
-    de_color: HashMap<Color, usize>,
+struct Tables {
+    fonts: Vec<Arc<str>>,
+    colors: Vec<Color>,
+    from_font: HashMap<Arc<str>, usize>,
+    from_color: HashMap<Color, usize>,
 }
-impl Tablas {
-    fn fuente(&mut self, f: &Arc<str>) -> usize {
-        if let Some(i) = self.de_fuente.get(f) {
+impl Tables {
+    fn font(&mut self, f: &Arc<str>) -> usize {
+        if let Some(i) = self.from_font.get(f) {
             return *i;
         }
-        if self.fuentes.len() >= 500 {
+        if self.fonts.len() >= 500 {
             return 0;
         }
-        self.fuentes.push(f.clone());
-        self.de_fuente.insert(f.clone(), self.fuentes.len() - 1);
-        self.fuentes.len() - 1
+        self.fonts.push(f.clone());
+        self.from_font.insert(f.clone(), self.fonts.len() - 1);
+        self.fonts.len() - 1
     }
     /// Index in the colour table; 0 is the automatic colour.
     fn color(&mut self, c: Color) -> usize {
-        if let Some(i) = self.de_color.get(&c) {
+        if let Some(i) = self.from_color.get(&c) {
             return *i;
         }
-        if self.colores.len() >= 500 {
+        if self.colors.len() >= 500 {
             return 0;
         }
-        self.colores.push(c);
-        self.de_color.insert(c, self.colores.len());
-        self.colores.len()
+        self.colors.push(c);
+        self.from_color.insert(c, self.colors.len());
+        self.colors.len()
     }
 }
 
 struct Rtf<'a> {
-    d: &'a Documento,
-    t: Tablas,
+    d: &'a Document,
+    t: Tables,
     o: String,
 }
 impl Rtf<'_> {
-    fn trozo(&mut self, p: &PropC, texto: &str) {
-        let f = self.t.fuente(&p.fuente);
-        let _ = write!(self.o, "{{\\f{f}\\fs{}", (p.tam * 2.).round().clamp(2., 3276.) as i64);
-        for (si, k) in [(p.negrita, "\\b"), (p.cursiva, "\\i"), (p.subrayado.is_some(), "\\ul"), (p.tachado, "\\strike"), (p.mayusculas, "\\caps"), (p.versalitas, "\\scaps"), (p.oculto, "\\v"), (p.posicion > 0, "\\super"), (p.posicion < 0, "\\sub")] {
-            if si {
+    fn chunk(&mut self, p: &PropC, text: &str) {
+        let f = self.t.font(&p.font);
+        let _ = write!(self.o, "{{\\f{f}\\fs{}", (p.size * 2.).round().clamp(2., 3276.) as i64);
+        for (on, k) in [(p.bold, "\\b"), (p.italic, "\\i"), (p.underline.is_some(), "\\ul"), (p.strike, "\\strike"), (p.caps, "\\caps"), (p.small_caps, "\\scaps"), (p.hidden, "\\v"), (p.position > 0, "\\super"), (p.position < 0, "\\sub")] {
+            if on {
                 self.o.push_str(k);
             }
         }
         if let Some(c) = p.color {
             let _ = write!(self.o, "\\cf{}", self.t.color(c));
         }
-        if let Some(c) = p.fondo {
+        if let Some(c) = p.background {
             let _ = write!(self.o, "\\chcbpat{}", self.t.color(c));
         }
         self.o.push(' ');
-        escapar(texto, &mut self.o);
+        escape(text, &mut self.o);
         self.o.push('}');
     }
-    fn parrafo(&mut self, p: &Parrafo, en_tabla: bool, ultimo_de_celda: bool, nivel: u8) {
+    fn paragraph(&mut self, p: &Paragraph, in_table: bool, last_in_cell: bool, level: u8) {
         self.o.push_str("\\pard\\plain");
-        if en_tabla {
+        if in_table {
             self.o.push_str("\\intbl");
         }
-        if p.prop.salto_antes && !en_tabla {
+        if p.prop.page_break_before && !in_table {
             self.o.push_str("\\pagebb");
         }
-        self.o.push_str(match p.prop.alin {
-            Alin::Centro => "\\qc",
-            Alin::Derecha => "\\qr",
-            Alin::Justificado => "\\qj",
-            Alin::Izquierda => "\\ql",
+        self.o.push_str(match p.prop.align {
+            Align::Center => "\\qc",
+            Align::Right => "\\qr",
+            Align::Justified => "\\qj",
+            Align::Left => "\\ql",
         });
-        let _ = write!(self.o, "\\li{}\\ri{}\\fi{}\\sb{}\\sa{}", tw(p.prop.izq), tw(p.prop.der), tw(p.prop.primera), tw(p.prop.antes), tw(p.prop.despues));
-        match p.prop.interlinea {
-            Interlinea::Multiple(m) if (m - 1.).abs() > 0.01 => {
+        let _ = write!(self.o, "\\li{}\\ri{}\\fi{}\\sb{}\\sa{}", tw(p.prop.left), tw(p.prop.right), tw(p.prop.first_line), tw(p.prop.before), tw(p.prop.after));
+        match p.prop.line_spacing {
+            LineRule::Multiple(m) if (m - 1.).abs() > 0.01 => {
                 let _ = write!(self.o, "\\sl{}\\slmult1", (m.clamp(0.1, 20.) * 240.).round() as i64);
             }
-            Interlinea::Minimo(v) => {
+            LineRule::AtLeast(v) => {
                 let _ = write!(self.o, "\\sl{}\\slmult0", tw(v));
             }
-            Interlinea::Exacto(v) => {
+            LineRule::Exact(v) => {
                 let _ = write!(self.o, "\\sl-{}\\slmult0", tw(v));
             }
             _ => {}
         }
-        if let Some(n) = p.prop.esquema.filter(|n| *n < 9) {
+        if let Some(n) = p.prop.outline.filter(|n| *n < 9) {
             let _ = write!(self.o, "\\outlinelevel{n}");
         }
-        if let Some(c) = p.prop.fondo {
+        if let Some(c) = p.prop.background {
             let _ = write!(self.o, "\\cbpat{}", self.t.color(c));
         }
         self.o.push(' ');
-        if let Some(m) = p.marca.as_ref().filter(|_| p.prop.num.is_some()) {
+        if let Some(m) = p.mark.as_ref().filter(|_| p.prop.num.is_some()) {
             let prop = m.prop.clone();
-            self.trozo(&prop, &format!("{}\t", m.texto.trim()));
+            self.chunk(&prop, &format!("{}\t", m.text.trim()));
         }
-        for t in &p.trozos {
-            if borrado(t) {
+        for t in &p.chunks {
+            if deleted(t) {
                 continue;
             }
-            match &t.cont {
-                Cont::Texto(x) => match t.prop.enlace.as_deref().filter(|d| enlace_seguro(d)) {
+            match &t.content {
+                RunContent::Text(x) => match t.prop.link.as_deref().filter(|d| is_safe_link(d)) {
                     Some(d) => {
                         self.o.push_str("{\\field{\\*\\fldinst HYPERLINK \"");
-                        escapar(&d.replace(['"', '\\'], ""), &mut self.o);
+                        escape(&d.replace(['"', '\\'], ""), &mut self.o);
                         self.o.push_str("\"}{\\fldrslt ");
-                        self.trozo(&t.prop, x);
+                        self.chunk(&t.prop, x);
                         self.o.push_str("}}");
                     }
-                    None => self.trozo(&t.prop, x),
+                    None => self.chunk(&t.prop, x),
                 },
-                Cont::Tab => self.o.push_str("\\tab "),
-                Cont::SaltoLinea => self.o.push_str("\\line "),
-                Cont::SaltoPagina if !en_tabla => self.o.push_str("\\page "),
-                Cont::SaltoColumna if !en_tabla => self.o.push_str("\\column "),
-                Cont::NumPagina => self.o.push_str("{\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}"),
-                Cont::NumPaginas => self.o.push_str("{\\field{\\*\\fldinst NUMPAGES}{\\fldrslt 1}}"),
-                Cont::Field(f) => self.trozo(&t.prop, &f.value(&self.d.field_data, crate::idioma::nombre(t.prop.idioma).as_deref().unwrap_or("es-ES"))),
+                RunContent::Tab => self.o.push_str("\\tab "),
+                RunContent::LineBreak => self.o.push_str("\\line "),
+                RunContent::PageBreak if !in_table => self.o.push_str("\\page "),
+                RunContent::ColumnBreak if !in_table => self.o.push_str("\\column "),
+                RunContent::PageNum => self.o.push_str("{\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}"),
+                RunContent::PageCount => self.o.push_str("{\\field{\\*\\fldinst NUMPAGES}{\\fldrslt 1}}"),
+                RunContent::Field(f) => self.chunk(&t.prop, &f.value(&self.d.field_data, crate::lang::name(t.prop.lang).as_deref().unwrap_or("es-ES"))),
                 // Notes inside notes or too deep are left out.
-                Cont::Nota(i) if nivel == 0 => {
-                    if let Some(n) = self.d.notas.get(*i) {
+                RunContent::Note(i) if level == 0 => {
+                    if let Some(n) = self.d.notes.get(*i) {
                         let _ = write!(self.o, "{{\\super\\chftn}}{{\\footnote{} \\pard\\plain{{\\super\\chftn}} ", if n.final_ { "\\ftnalt" } else { "" });
-                        self.bloques(&n.bloques, false, 1);
+                        self.blocks(&n.blocks, false, 1);
                         self.o.push('}');
                     }
                 }
                 _ => {}
             }
         }
-        self.o.push_str(if ultimo_de_celda { "\\cell\n" } else { "\\par\n" });
+        self.o.push_str(if last_in_cell { "\\cell\n" } else { "\\par\n" });
     }
-    fn tabla(&mut self, t: &Tabla, nivel: u8) {
-        for f in t.filas.iter().take(10_000) {
+    fn table(&mut self, t: &Table, level: u8) {
+        for f in t.rows.iter().take(10_000) {
             self.o.push_str("\\trowd\\trgaph108");
-            if f.cabecera {
+            if f.header {
                 self.o.push_str("\\trhdr");
             }
-            if f.alto > 0. {
-                let _ = write!(self.o, "\\trrh{}{}", if f.exacto { "-" } else { "" }, tw(f.alto));
+            if f.height > 0. {
+                let _ = write!(self.o, "\\trrh{}{}", if f.exact { "-" } else { "" }, tw(f.height));
             }
             // Right edge of each cell, from the grid.
-            let mut col = f.antes;
-            let mut x: f32 = t.rejilla.iter().take(col).sum();
-            let mut bordes = vec![];
-            for c in &f.celdas {
-                let w: f32 = t.rejilla.iter().skip(col).take(c.columnas.max(1)).sum();
-                x += if w > 0. { w } else { c.ancho.unwrap_or(72.) };
-                col += c.columnas.max(1);
-                bordes.push((x, c.fondo, c.union));
+            let mut col = f.before;
+            let mut x: f32 = t.grid.iter().take(col).sum();
+            let mut borders = vec![];
+            for c in &f.cells {
+                let w: f32 = t.grid.iter().skip(col).take(c.columns.max(1)).sum();
+                x += if w > 0. { w } else { c.width.unwrap_or(72.) };
+                col += c.columns.max(1);
+                borders.push((x, c.background, c.union));
             }
-            for (x, fondo, union) in bordes {
+            for (x, background, union) in borders {
                 self.o.push_str("\\clbrdrt\\brdrs\\brdrw10\\clbrdrl\\brdrs\\brdrw10\\clbrdrb\\brdrs\\brdrw10\\clbrdrr\\brdrs\\brdrw10");
                 match union {
-                    UnionV::Inicio => self.o.push_str("\\clvmgf"),
-                    UnionV::Sigue => self.o.push_str("\\clvmrg"),
+                    UnionV::Start => self.o.push_str("\\clvmgf"),
+                    UnionV::Continue => self.o.push_str("\\clvmrg"),
                     UnionV::No => {}
                 }
-                if let Some(c) = fondo {
+                if let Some(c) = background {
                     let _ = write!(self.o, "\\clcbpat{}", self.t.color(c));
                 }
                 let _ = write!(self.o, "\\cellx{}", tw(x));
             }
             self.o.push('\n');
-            for c in &f.celdas {
-                let ps: Vec<&Bloque> = c.bloques.iter().collect();
+            for c in &f.cells {
+                let ps: Vec<&Block> = c.blocks.iter().collect();
                 if ps.is_empty() {
                     self.o.push_str("\\pard\\plain\\intbl \\cell\n");
                 }
                 for (k, b) in ps.iter().enumerate() {
-                    let ultimo = k + 1 == ps.len();
+                    let last = k + 1 == ps.len();
                     match b {
-                        Bloque::Parrafo(p) => self.parrafo(p, true, ultimo, nivel),
+                        Block::Paragraph(p) => self.paragraph(p, true, last, level),
                         // RTF nests tables in its own way: these go as text, a row per line.
-                        Bloque::Tabla(t) => {
+                        Block::Table(t) => {
                             let mut s = String::new();
-                            texto_de_tabla(t, &mut s, 0);
+                            table_text(t, &mut s, 0);
                             self.o.push_str("\\pard\\plain\\intbl ");
-                            escapar(s.trim_end(), &mut self.o);
-                            self.o.push_str(if ultimo { "\\cell\n" } else { "\\par\n" });
+                            escape(s.trim_end(), &mut self.o);
+                            self.o.push_str(if last { "\\cell\n" } else { "\\par\n" });
                         }
                     }
                 }
@@ -226,38 +226,38 @@ impl Rtf<'_> {
         }
         self.o.push_str("\\pard\n");
     }
-    fn bloques(&mut self, v: &[Bloque], en_tabla: bool, nivel: u8) {
+    fn blocks(&mut self, v: &[Block], in_table: bool, level: u8) {
         for b in v {
             match b {
-                Bloque::Parrafo(p) => self.parrafo(p, en_tabla, false, nivel),
-                Bloque::Tabla(t) => self.tabla(t, nivel),
+                Block::Paragraph(p) => self.paragraph(p, in_table, false, level),
+                Block::Table(t) => self.table(t, level),
             }
         }
     }
 }
 /// A nested table as text: cells by tabs, rows by lines.
-fn texto_de_tabla(t: &Tabla, s: &mut String, nivel: u8) {
-    for f in t.filas.iter().take(10_000) {
-        for (i, c) in f.celdas.iter().enumerate() {
+fn table_text(t: &Table, s: &mut String, level: u8) {
+    for f in t.rows.iter().take(10_000) {
+        for (i, c) in f.cells.iter().enumerate() {
             if i > 0 {
                 s.push('\t');
             }
-            for (k, b) in c.bloques.iter().enumerate() {
+            for (k, b) in c.blocks.iter().enumerate() {
                 if k > 0 {
                     s.push(' ');
                 }
                 match b {
-                    Bloque::Parrafo(p) => p.trozos.iter().filter(|t| !borrado(t)).for_each(|t| match &t.cont {
-                        Cont::Texto(x) => s.push_str(x),
-                        Cont::Tab | Cont::SaltoLinea => s.push(' '),
+                    Block::Paragraph(p) => p.chunks.iter().filter(|t| !deleted(t)).for_each(|t| match &t.content {
+                        RunContent::Text(x) => s.push_str(x),
+                        RunContent::Tab | RunContent::LineBreak => s.push(' '),
                         _ => {}
                     }),
-                    Bloque::Tabla(t) if nivel < 8 => {
+                    Block::Table(t) if level < 8 => {
                         let mut x = String::new();
-                        texto_de_tabla(t, &mut x, nivel + 1);
+                        table_text(t, &mut x, level + 1);
                         s.push_str(&x.replace(['\n', '\t'], " "));
                     }
-                    Bloque::Tabla(_) => {}
+                    Block::Table(_) => {}
                 }
             }
         }
@@ -266,58 +266,58 @@ fn texto_de_tabla(t: &Tabla, s: &mut String, nivel: u8) {
 }
 
 /// The whole document in RTF.
-pub fn rtf(d: &Documento) -> String {
-    let mut r = Rtf { d, t: Tablas::default(), o: String::new() };
-    if let Some(s) = d.secciones.first() {
-        let _ = writeln!(r.o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}", tw(s.ancho), tw(s.alto), tw(s.margen[0]), tw(s.margen[1]), tw(s.margen[2]), tw(s.margen[3]));
+pub fn rtf(d: &Document) -> String {
+    let mut r = Rtf { d, t: Tables::default(), o: String::new() };
+    if let Some(s) = d.sections.first() {
+        let _ = writeln!(r.o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}", tw(s.width), tw(s.height), tw(s.margin[0]), tw(s.margin[1]), tw(s.margin[2]), tw(s.margin[3]));
     }
-    for (i, s) in d.secciones.iter().enumerate() {
+    for (i, s) in d.sections.iter().enumerate() {
         if i > 0 {
-            let _ = write!(r.o, "\\sect\\sectd\\pgwsxn{}\\pghsxn{}\\margtsxn{}\\margrsxn{}\\margbsxn{}\\marglsxn{}", tw(s.ancho), tw(s.alto), tw(s.margen[0]), tw(s.margen[1]), tw(s.margen[2]), tw(s.margen[3]));
+            let _ = write!(r.o, "\\sect\\sectd\\pgwsxn{}\\pghsxn{}\\margtsxn{}\\margrsxn{}\\margbsxn{}\\marglsxn{}", tw(s.width), tw(s.height), tw(s.margin[0]), tw(s.margin[1]), tw(s.margin[2]), tw(s.margin[3]));
         }
-        if s.columnas > 1 {
-            let _ = write!(r.o, "\\cols{}\\colsx{}", s.columnas.min(20), tw(s.entre_columnas));
+        if s.columns > 1 {
+            let _ = write!(r.o, "\\cols{}\\colsx{}", s.columns.min(20), tw(s.column_gap));
         }
         r.o.push('\n');
-        r.bloques(&s.bloques, false, 0);
+        r.blocks(&s.blocks, false, 0);
     }
-    let mut cab = String::from("{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1\n{\\fonttbl");
-    if r.t.fuentes.is_empty() {
-        r.t.fuentes.push("Calibri".into());
+    let mut header = String::from("{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1\n{\\fonttbl");
+    if r.t.fonts.is_empty() {
+        r.t.fonts.push("Calibri".into());
     }
-    for (i, f) in r.t.fuentes.iter().enumerate() {
-        let _ = write!(cab, "{{\\f{i}\\fnil ");
-        escapar(&f.replace(';', ""), &mut cab);
-        cab.push_str(";}");
+    for (i, f) in r.t.fonts.iter().enumerate() {
+        let _ = write!(header, "{{\\f{i}\\fnil ");
+        escape(&f.replace(';', ""), &mut header);
+        header.push_str(";}");
     }
-    cab.push_str("}\n{\\colortbl;");
-    for c in &r.t.colores {
-        let _ = write!(cab, "\\red{}\\green{}\\blue{};", c >> 16 & 255, c >> 8 & 255, c & 255);
+    header.push_str("}\n{\\colortbl;");
+    for c in &r.t.colors {
+        let _ = write!(header, "\\red{}\\green{}\\blue{};", c >> 16 & 255, c >> 8 & 255, c & 255);
     }
-    cab.push_str("}\n\\viewkind4\n");
-    cab.push_str(&r.o);
-    cab.push_str("}\n");
-    cab
+    header.push_str("}\n\\viewkind4\n");
+    header.push_str(&r.o);
+    header.push_str("}\n");
+    header
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    use crate::edicion::{Editor, FormatoC};
+    use crate::edit::{Editor, CharFormat};
 
     #[test]
-    fn formato_tablas_notas_y_letras() {
-        let mut e = Editor::en_blanco();
-        let s = e.inicio();
-        let s = e.escribir((s, s), "Hola ", &[]).unwrap();
-        let s = e.escribir(s, "negrita", &[FormatoC::Negrita(true), FormatoC::Color(Some(0xC00000))]).unwrap();
-        let s = e.escribir(s, " {año} \\ 日€", &[FormatoC::Negrita(false), FormatoC::Color(None)]).unwrap();
-        let s = e.insertar_nota(s, false).unwrap();
-        let s = e.escribir(s, "La nota", &[]).unwrap();
+    fn format_tables_notes_and_letters() {
+        let mut e = Editor::blank();
+        let s = e.start();
+        let s = e.write((s, s), "Hola ", &[]).unwrap();
+        let s = e.write(s, "negrita", &[CharFormat::Bold(true), CharFormat::Color(Some(0xC00000))]).unwrap();
+        let s = e.write(s, " {año} \\ 日€", &[CharFormat::Bold(false), CharFormat::Color(None)]).unwrap();
+        let s = e.insert_note(s, false).unwrap();
+        let s = e.write(s, "La nota", &[]).unwrap();
         let _ = s;
-        let ini = e.inicio();
-        let s = e.insertar_tabla((ini, ini), 2, 2).unwrap();
-        e.escribir(s, "celda", &[]).unwrap();
+        let begin = e.start();
+        let s = e.insert_table((begin, begin), 2, 2).unwrap();
+        e.write(s, "celda", &[]).unwrap();
         let r = rtf(&e.doc);
         assert!(r.starts_with("{\\rtf1") && r.ends_with("}\n"));
         assert_eq!(r.matches('{').count() - r.matches("\\{").count(), r.matches('}').count() - r.matches("\\}").count(), "balanced groups");
@@ -331,9 +331,9 @@ mod pruebas {
     }
 
     #[test]
-    fn letras_fuera_del_plano_basico() {
+    fn chars_outside_basic_plane() {
         let mut o = String::new();
-        escapar("😀", &mut o);
+        escape("😀", &mut o);
         assert_eq!(o, "\\u-10179?\\u-8704?");
     }
 }

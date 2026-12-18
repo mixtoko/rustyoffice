@@ -85,7 +85,7 @@ fn cache() -> &'static Mutex<HashMap<String, Option<Arc<Thesaurus>>>> {
 
 /// The thesaurus of a language (`es-ES`), read the first time; `None` if none is installed.
 pub fn for_language(language: &str) -> Option<Arc<Thesaurus>> {
-    let key = crate::normalizar(language);
+    let key = crate::normalize(language);
     if let Some(t) = cache().lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
         return t.clone();
     }
@@ -111,7 +111,7 @@ pub fn synonyms(language: &str, word: &str, max: usize) -> Vec<String> {
 
 /// Uses a thesaurus for a language, as if it had been found installed (tests).
 pub fn install(language: &str, t: Thesaurus) {
-    cache().lock().unwrap_or_else(|e| e.into_inner()).insert(crate::normalizar(language), Some(Arc::new(t)));
+    cache().lock().unwrap_or_else(|e| e.into_inner()).insert(crate::normalize(language), Some(Arc::new(t)));
 }
 
 /// Writes a small MyThes pair for tests: `entries` are a word and its meanings.

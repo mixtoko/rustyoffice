@@ -1,4 +1,4 @@
-//! Automatic hyphenation with the TeX/LibreOffice patterns (`hyph_*.dic`, libhyphen's format),
+//! Automatic hyphenation with the TeX/LibreOffice patterns (`hyph_*.dict`, libhyphen's format),
 //! with Liang's algorithm.
 //!
 //! The patterns are loaded once per language and the hyphenation points of each word are kept,
@@ -29,7 +29,7 @@ impl Hyphenator {
     pub fn load(p: &Path) -> Result<Hyphenator, String> {
         Self::parse(dictionaries::read(p)?)
     }
-    /// Reads a `hyph_*.dic`: the encoding on the first line, then options and patterns.
+    /// Reads a `hyph_*.dict`: the encoding on the first line, then options and patterns.
     pub fn parse(b: Vec<u8>) -> Result<Hyphenator, String> {
         let first = b.split(|c| *c == b'\n').next().map(|l| String::from_utf8_lossy(l).trim().to_string()).unwrap_or_default();
         let text = dictionaries::decode(b, &first);
@@ -92,7 +92,7 @@ impl Hyphenator {
         if n < self.left_min + self.right_min || n > MAX_WORD || !chars.iter().all(|(_, c)| c.is_alphabetic() || matches!(c, '\'' | '’')) {
             return vec![];
         }
-        // `.palabra.` in lower case, one char for each char of the word.
+        // `.word.` in lower case, one char for each char of the word.
         let mut dotted = String::with_capacity(core.len() + 2);
         dotted.push('.');
         for (_, c) in &chars {
@@ -153,7 +153,7 @@ fn cache() -> &'static Mutex<Cache> {
 
 /// Patterns for a language, loaded the first time they are asked for.
 pub fn for_language(language: &str) -> Option<Arc<Hyphenator>> {
-    let key = crate::normalizar(language);
+    let key = crate::normalize(language);
     {
         let c = cache().lock().unwrap_or_else(|e| e.into_inner());
         if let Some(h) = c.languages.get(&key) {
@@ -192,8 +192,8 @@ pub fn hyphenate(language: &str, word: &str) -> Points {
 /// that come with a document).
 pub fn install(language: &str, h: Hyphenator) {
     let mut c = cache().lock().unwrap_or_else(|e| e.into_inner());
-    c.languages.insert(crate::normalizar(language), Some(Arc::new(h)));
-    c.words.retain(|k, _| crate::normalizar(&k.0) != crate::normalizar(language));
+    c.languages.insert(crate::normalize(language), Some(Arc::new(h)));
+    c.words.retain(|k, _| crate::normalize(&k.0) != crate::normalize(language));
 }
 
 /// Forgets the loaded patterns, so newly installed ones are found.

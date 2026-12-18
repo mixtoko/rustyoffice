@@ -1,209 +1,209 @@
 //! Help while typing formulas, in the cell and in the bar: a list of the functions that
 //! start with what has been typed and, inside the parentheses, the syntax with the current
-//! argument highlighted. The data comes from `hoja::catalogo`.
+//! argument highlighted. The data comes from `sheet::catalog`.
 //! Names and separators follow the engine's locale; arguments and help, the interface language.
-use super::hoja::{palabra, EditaCelda};
+use super::sheet::{word, CellEdit};
 use super::*;
-use ::hoja::catalogo::{self, Funcion};
+use ::spreadsheet::catalog::{self, Function};
 
 /// What the help remembers while a cell is being typed.
 #[derive(Clone, Default)]
-pub(super) struct Ayuda {
+pub(super) struct Help {
     /// Word for which a choice was made with the arrows, and which one.
-    palabra: String,
-    elegida: usize,
+    word: String,
+    selected: usize,
     /// Text for which the list was closed with Esc: it does not come back until it changes.
-    cerrada: Option<String>,
+    closed: Option<String>,
     /// Typing happens in the formula bar and not in the cell.
-    barra: bool,
+    bar: bool,
 }
 
 const MAX: usize = 8;
-const FILA: f32 = 22.;
+const ROW_H: f32 = 22.;
 
 impl App {
-    fn edita(&self) -> Option<&EditaCelda> {
-        self.pestanas.get(self.actual).and_then(|p| p.celda.as_ref())
+    fn editing(&self) -> Option<&CellEdit> {
+        self.tabs.get(self.current).and_then(|p| p.cell.as_ref())
     }
-    fn edita_mut(&mut self) -> Option<&mut EditaCelda> {
-        self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut())
+    fn cell_edit_mut(&mut self) -> Option<&mut CellEdit> {
+        self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut())
     }
     /// Word that can be completed, the functions that start with it and the chosen one.
-    fn candidatas(&self) -> Option<(Vec<&'static Funcion>, usize)> {
-        let c = self.edita()?;
-        let t = &c.campo.texto;
-        if !t.starts_with('=') || c.campo.cur != c.campo.ancla || c.punta.is_some() || c.ayuda.cerrada.as_deref() == Some(t) {
+    fn candidates(&self) -> Option<(Vec<&'static Function>, usize)> {
+        let c = self.editing()?;
+        let t = &c.field.text;
+        if !t.starts_with('=') || c.field.cur != c.field.anchor || c.arrowhead.is_some() || c.help.closed.as_deref() == Some(t) {
             return None;
         }
-        if t[..c.campo.cur].matches('"').count() % 2 == 1 {
+        if t[..c.field.cur].matches('"').count() % 2 == 1 {
             return None;
         }
-        let p = palabra(&t[..c.campo.cur]);
-        if p.chars().count() < 2 || t[c.campo.cur..].starts_with(|c: char| c.is_alphanumeric() || c == '(') {
+        let p = word(&t[..c.field.cur]);
+        if p.chars().count() < 2 || t[c.field.cur..].starts_with(|c: char| c.is_alphanumeric() || c == '(') {
             return None;
         }
-        let v = catalogo::sugerencias(p, MAX);
+        let v = catalog::suggestions(p, MAX);
         if v.is_empty() {
             return None;
         }
-        let i = if c.ayuda.palabra == p { c.ayuda.elegida.min(v.len() - 1) } else { 0 };
+        let i = if c.help.word == p { c.help.selected.min(v.len() - 1) } else { 0 };
         Some((v, i))
     }
     /// Functions that start with what is being typed.
-    pub(super) fn sugeridas(&self) -> Vec<String> {
-        self.candidatas().map_or(vec![], |(v, _)| v.iter().map(|f| f.nombre().to_string()).collect())
+    pub(super) fn suggested(&self) -> Vec<String> {
+        self.candidates().map_or(vec![], |(v, _)| v.iter().map(|f| f.name().to_string()).collect())
     }
-    pub(super) fn completar(&mut self, f: &str) {
-        let Some(c) = self.edita_mut() else { return };
-        let n = palabra(&c.campo.texto[..c.campo.cur]).len();
-        c.campo.ancla = c.campo.cur - n;
-        c.campo.insertar(&format!("{f}("));
-        self.marcar();
+    pub(super) fn complete(&mut self, f: &str) {
+        let Some(c) = self.cell_edit_mut() else { return };
+        let n = word(&c.field.text[..c.field.cur]).len();
+        c.field.anchor = c.field.cur - n;
+        c.field.insert(&format!("{f}("));
+        self.mark();
     }
     /// A click on the cell or on the formula bar while typing.
-    pub(super) fn escribir_en_barra(&mut self, barra: bool) {
-        if let Some(c) = self.edita_mut() {
-            c.ayuda.barra = barra;
+    pub(super) fn type_in_bar(&mut self, bar: bool) {
+        if let Some(c) = self.cell_edit_mut() {
+            c.help.bar = bar;
         }
     }
     /// Arrows, Tab, Enter and Esc while the list is open. Returns whether they were its own.
-    pub(super) fn tecla_ayuda(&mut self, k: Tecla, m: Mods) -> bool {
-        if m.ctrl || m.alt || (m.mayus && k != Tecla::Tab) {
+    pub(super) fn help_key(&mut self, k: Key, m: Mods) -> bool {
+        if m.ctrl || m.alt || (m.shift && k != Key::Tab) {
             return false;
         }
-        let Some((v, i)) = self.candidatas() else { return false };
+        let Some((v, i)) = self.candidates() else { return false };
         let n = v.len();
         match k {
-            Tecla::Tab | Tecla::Intro => self.completar(v[i].nombre()),
-            Tecla::Arr | Tecla::Aba => {
-                let Some(c) = self.edita_mut() else { return false };
-                c.ayuda.palabra = palabra(&c.campo.texto[..c.campo.cur]).to_string();
-                c.ayuda.elegida = if k == Tecla::Aba { (i + 1) % n } else { (i + n - 1) % n };
+            Key::Tab | Key::Enter => self.complete(v[i].name()),
+            Key::Up | Key::Down => {
+                let Some(c) = self.cell_edit_mut() else { return false };
+                c.help.word = word(&c.field.text[..c.field.cur]).to_string();
+                c.help.selected = if k == Key::Down { (i + 1) % n } else { (i + n - 1) % n };
             }
-            Tecla::Esc => {
-                let Some(c) = self.edita_mut() else { return false };
-                c.ayuda.cerrada = Some(c.campo.texto.clone());
+            Key::Esc => {
+                let Some(c) = self.cell_edit_mut() else { return false };
+                c.help.closed = Some(c.field.text.clone());
             }
             _ => return false,
         }
-        self.marcar();
+        self.mark();
         true
     }
 
-    /// Draws the list or the syntax next to what is being typed: under the cell (`celda`,
+    /// Draws the list or the syntax next to what is being typed: under the cell (`cell`,
     /// if visible) or under the formula bar.
-    pub(super) fn pintar_ayuda_formula(&mut self, o: &mut Vec<Orden>, t: &Tema, celda: Option<Caja>) {
-        let Some(c) = self.edita() else { return };
-        if !c.campo.texto.starts_with('=') {
+    pub(super) fn paint_formula_help(&mut self, o: &mut Vec<Command>, t: &Theme, cell: Option<Rect>) {
+        let Some(c) = self.editing() else { return };
+        if !c.field.text.starts_with('=') {
             return;
         }
-        let (texto, cur, barra) = (c.campo.texto.clone(), c.campo.cur, c.ayuda.barra);
-        let Some(z) = self.vista_hoja().map(|v| v.cuerpo()) else { return };
-        let ancla = if barra || celda.is_none() {
+        let (text, cur, bar) = (c.field.text.clone(), c.field.cur, c.help.bar);
+        let Some(z) = self.sheet_view().map(|v| v.body()) else { return };
+        let anchor = if bar || cell.is_none() {
             // Below the bar, near the cursor; the bar leaves 136 px on the left.
-            let antes = &texto[..cur - palabra(&texto[..cur]).len()];
-            let ancho = (z[2] - 146.).max(10.);
-            let dx = (self.ancho(&texto[..cur], TAM, false) - ancho + 4.).max(0.);
-            let x = (136. + self.ancho(antes, TAM, false) - dx).clamp(136., (z[0] + z[2] - 120.).max(136.));
-            [x - 8., z[1] - ALTO_FORMULA - 1., 0., ALTO_FORMULA]
+            let before = &text[..cur - word(&text[..cur]).len()];
+            let width = (z[2] - 146.).max(10.);
+            let dx = (self.width(&text[..cur], SIZE, false) - width + 4.).max(0.);
+            let x = (136. + self.width(before, SIZE, false) - dx).clamp(136., (z[0] + z[2] - 120.).max(136.));
+            [x - 8., z[1] - FORMULA_HEIGHT - 1., 0., FORMULA_HEIGHT]
         } else {
-            celda.unwrap_or_default()
+            cell.unwrap_or_default()
         };
-        if let Some((v, i)) = self.candidatas() {
-            self.pintar_lista(o, t, &v, i, ancla, z);
-        } else if let Some((f, n)) = texto.get(..cur).and_then(catalogo::abierta) {
-            self.pintar_sintaxis(o, t, f, n, ancla, z);
+        if let Some((v, i)) = self.candidates() {
+            self.paint_list(o, t, &v, i, anchor, z);
+        } else if let Some((f, n)) = text.get(..cur).and_then(catalog::open_call) {
+            self.paint_syntax(o, t, f, n, anchor, z);
         }
     }
 
-    fn pintar_lista(&mut self, o: &mut Vec<Orden>, t: &Tema, v: &[&'static Funcion], elegida: usize, b: Caja, z: Caja) {
-        let w = v.iter().map(|f| self.ancho_crudo(f.nombre(), TAM, false)).fold(0f32, f32::max) + 70.;
-        let alto = v.len() as f32 * FILA + 4.;
+    fn paint_list(&mut self, o: &mut Vec<Command>, t: &Theme, v: &[&'static Function], selected: usize, b: Rect, z: Rect) {
+        let w = v.iter().map(|f| self.raw_width(f.name(), SIZE, false)).fold(0f32, f32::max) + 70.;
+        let height = v.len() as f32 * ROW_H + 4.;
         let x = b[0].min(z[0] + z[2] - w - 2.).max(z[0]);
-        let abajo = b[1] + b[3] + alto + 4. < z[1] + z[3];
-        let y = if abajo { b[1] + b[3] + 3. } else { (b[1] - alto - 3.).max(z[1]) };
-        o.push(Orden::Rect { x, y, w, h: alto, color: t.barra });
-        o.extend(dibujo::marco(x, y, w, alto, 1., t.linea));
+        let bottom = b[1] + b[3] + height + 4. < z[1] + z[3];
+        let y = if bottom { b[1] + b[3] + 3. } else { (b[1] - height - 3.).max(z[1]) };
+        o.push(Command::Rect { x, y, w, h: height, color: t.bar });
+        o.extend(render::frame(x, y, w, height, 1., t.line));
         for (i, f) in v.iter().enumerate() {
-            let c = [x + 1., y + 2. + i as f32 * FILA, w - 2., FILA];
-            if i == elegida || dentro(c, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
+            let c = [x + 1., y + 2. + i as f32 * ROW_H, w - 2., ROW_H];
+            if i == selected || inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
             }
-            self.rotulo_crudo(o, f.nombre(), c[0] + 8., c[1] + FILA / 2., TAM, t.texto, false);
-            if i == elegida {
-                self.rotulo(o, "Tab", c[0] + w - 34., c[1] + FILA / 2., 12., t.tenue, false);
+            self.raw_label(o, f.name(), c[0] + 8., c[1] + ROW_H / 2., SIZE, t.text, false);
+            if i == selected {
+                self.label(o, "Tab", c[0] + w - 34., c[1] + ROW_H / 2., 12., t.muted, false);
             }
-            self.zonas.push((c, Accion::Completar(i as u8)));
+            self.areas.push((c, Action::Complete(i as u8)));
         }
         // Beside it, what the chosen one does.
-        let f = v[elegida];
-        let ancho = 300f32.min(z[0] + z[2] - x - w - 12.);
-        let (cx, ancho) = if ancho >= 160. { (x + w + 4., ancho) } else { (x, w.max(220.).min(z[2] - 4.)) };
-        let cy = if ancho >= 160. && cx > x { y } else if abajo { y + alto + 3. } else { y - 3. };
-        self.pintar_ficha(o, t, f, None, [cx, cy, ancho, 0.], !(cx == x && !abajo), z);
+        let f = v[selected];
+        let width = 300f32.min(z[0] + z[2] - x - w - 12.);
+        let (cx, width) = if width >= 160. { (x + w + 4., width) } else { (x, w.max(220.).min(z[2] - 4.)) };
+        let cy = if width >= 160. && cx > x { y } else if bottom { y + height + 3. } else { y - 3. };
+        self.paint_card(o, t, f, None, [cx, cy, width, 0.], !(cx == x && !bottom), z);
     }
 
-    fn pintar_sintaxis(&mut self, o: &mut Vec<Orden>, t: &Tema, f: &'static Funcion, n: usize, b: Caja, z: Caja) {
-        let ancho = 420f32.min(z[2] - 4.);
-        let x = b[0].min(z[0] + z[2] - ancho - 2.).max(z[0]);
-        let abajo = b[1] + b[3] + 90. < z[1] + z[3];
-        let y = if abajo { b[1] + b[3] + 3. } else { b[1] - 3. };
-        self.pintar_ficha(o, t, f, Some(n), [x, y, ancho, 0.], abajo, z);
+    fn paint_syntax(&mut self, o: &mut Vec<Command>, t: &Theme, f: &'static Function, n: usize, b: Rect, z: Rect) {
+        let width = 420f32.min(z[2] - 4.);
+        let x = b[0].min(z[0] + z[2] - width - 2.).max(z[0]);
+        let bottom = b[1] + b[3] + 90. < z[1] + z[3];
+        let y = if bottom { b[1] + b[3] + 3. } else { b[1] - 3. };
+        self.paint_card(o, t, f, Some(n), [x, y, width, 0.], bottom, z);
     }
 
     /// Box with the syntax (argument `n` highlighted) and what the function does.
-    /// `c[1]` is the top edge if `abajo` and the bottom edge otherwise.
+    /// `c[1]` is the top edge if `bottom` and the bottom edge otherwise.
     #[allow(clippy::too_many_arguments)]
-    fn pintar_ficha(&mut self, o: &mut Vec<Orden>, t: &Tema, f: &'static Funcion, n: Option<usize>, c: Caja, abajo: bool, z: Caja) {
-        let ingles = crate::idioma::ingles();
-        let sintaxis = if ingles { f.sintaxis_en } else { f.sintaxis };
-        let args: Vec<&str> = if sintaxis.is_empty() { vec![] } else { sintaxis.split(';').collect() };
-        let actual = n.and_then(|n| f.argumento_actual(n));
-        let separador = format!("{} ", ::ooxml::regional::actual().separador);
-        let normal = self.fuentes.buscar("Carlito", false, false);
-        let negrita = self.fuentes.buscar("Carlito", true, false);
+    fn paint_card(&mut self, o: &mut Vec<Command>, t: &Theme, f: &'static Function, n: Option<usize>, c: Rect, bottom: bool, z: Rect) {
+        let english = crate::lang::english();
+        let syntax = if english { f.syntax_at } else { f.syntax };
+        let args: Vec<&str> = if syntax.is_empty() { vec![] } else { syntax.split(';').collect() };
+        let current = n.and_then(|n| f.current_argument(n));
+        let separator = format!("{} ", ::ooxml::regional::current().separator);
+        let normal = self.fonts.find("Carlito", false, false);
+        let bold = self.fonts.find("Carlito", true, false);
         // Pieces of the syntax and where to break the line if it does not fit.
-        let mut trozos: Vec<(String, bool)> = vec![(format!("{}(", f.nombre()), false)];
+        let mut chunks: Vec<(String, bool)> = vec![(format!("{}(", f.name()), false)];
         for (i, a) in args.iter().enumerate() {
-            trozos.push((a.to_string(), Some(i) == actual));
+            chunks.push((a.to_string(), Some(i) == current));
             if i + 1 < args.len() {
-                trozos.push((separador.clone(), false));
+                chunks.push((separator.clone(), false));
             }
         }
-        trozos.push((")".into(), false));
-        let mut lineas: Vec<Vec<(String, bool)>> = vec![vec![]];
+        chunks.push((")".into(), false));
+        let mut lines: Vec<Vec<(String, bool)>> = vec![vec![]];
         let mut x = 0.;
-        for (s, r) in trozos {
-            let w = self.fuentes.ancho(if r { &negrita } else { &normal }, &s) * TAM;
+        for (s, r) in chunks {
+            let w = self.fonts.width(if r { &bold } else { &normal }, &s) * SIZE;
             if x + w > c[2] - 16. && x > 0. {
-                lineas.push(vec![]);
+                lines.push(vec![]);
                 x = 0.;
             }
             x += w;
-            if let Some(l) = lineas.last_mut() {
+            if let Some(l) = lines.last_mut() {
                 l.push((s, r));
             }
         }
-        let texto = self.lineas(if ingles { f.ayuda_en } else { f.ayuda }, c[2] - 16., 13., 4);
-        let alto = lineas.len() as f32 * 19. + texto.len() as f32 * 17. + 14.;
-        let y = if abajo { c[1] } else { (c[1] - alto).max(z[1]) };
-        o.push(Orden::Rect { x: c[0], y, w: c[2], h: alto, color: t.campo });
-        o.extend(dibujo::marco(c[0], y, c[2], alto, 1., t.linea));
+        let text = self.lines(if english { f.help_at } else { f.help }, c[2] - 16., 13., 4);
+        let height = lines.len() as f32 * 19. + text.len() as f32 * 17. + 14.;
+        let y = if bottom { c[1] } else { (c[1] - height).max(z[1]) };
+        o.push(Command::Rect { x: c[0], y, w: c[2], h: height, color: t.field });
+        o.extend(render::frame(c[0], y, c[2], height, 1., t.line));
         let mut yy = y + 7. + 19. / 2.;
-        for l in lineas {
+        for l in lines {
             let mut xx = c[0] + 8.;
             for (s, r) in l {
-                let cara = if r { &negrita } else { &normal };
-                let forma = self.fuentes.formar(cara, &s);
-                let w = forma.ancho * TAM;
-                o.push(Orden::Texto { x: xx, y: yy + cara.altura_x * TAM * 0.62, tam: TAM, color: if r { t.acento } else { t.texto }, forma, giro: 0. });
+                let face = if r { &bold } else { &normal };
+                let shape = self.fonts.shape_text(face, &s);
+                let w = shape.width * SIZE;
+                o.push(Command::Text { x: xx, y: yy + face.x_height * SIZE * 0.62, size: SIZE, color: if r { t.accent } else { t.text }, shape, rotation: 0. });
                 xx += w;
             }
             yy += 19.;
         }
         yy += 17. / 2. - 19. / 2. + 2.;
-        for l in texto {
-            self.rotulo_crudo(o, &l, c[0] + 8., yy, 13., t.tenue, false);
+        for l in text {
+            self.raw_label(o, &l, c[0] + 8., yy, 13., t.muted, false);
             yy += 17.;
         }
     }

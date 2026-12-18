@@ -1,28 +1,28 @@
-use crate::edicion::*;
+use crate::edit::*;
 use crate::typography::{LineNumbers, LineRestart};
 use crate::*;
-use ooxml::Paquete;
+use ooxml::Package;
 
 fn with(body: &str) -> Editor {
-    let mut q = crate::nuevo::plantilla();
-    q.poner("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
-    Editor::nuevo(q.escribir().unwrap()).unwrap()
+    let mut q = crate::blank::template();
+    q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    Editor::new(q.write().unwrap()).unwrap()
 }
 fn part(e: &mut Editor, name: &str) -> String {
     let b = e.bytes().unwrap();
-    String::from_utf8(Paquete::de_bytes(b).unwrap().parte(name).unwrap().to_vec()).unwrap()
+    String::from_utf8(Package::from_bytes(b).unwrap().part(name).unwrap().to_vec()).unwrap()
 }
 fn texts(e: &Editor) -> Vec<String> {
     let mut v = vec![];
-    for s in &e.doc.secciones {
-        parrafos(&s.bloques, &mut |p| v.push(p.logico()));
+    for s in &e.doc.sections {
+        paragraphs(&s.blocks, &mut |p| v.push(p.logical()));
     }
     v
 }
-fn nth(e: &Editor, n: usize) -> Sitio {
-    let mut s = e.inicio();
+fn nth(e: &Editor, n: usize) -> TextPos {
+    let mut s = e.start();
     for _ in 0..n {
-        s.p = e.vecino(s.p, 1).unwrap();
+        s.p = e.neighbor(s.p, 1).unwrap();
     }
     s
 }
@@ -33,7 +33,7 @@ fn p(s: &str) -> String {
 #[test]
 fn drop_cap_made_changed_and_removed() {
     let mut e = with(&(p("Antes") + &p("Erase una vez un rey") + &p("Después")));
-    let s = Sitio { i: 3, ..nth(&e, 1) };
+    let s = TextPos { i: 3, ..nth(&e, 1) };
     let s = e.set_drop_cap((s, s), Some(DropCapSettings { lines: 3, letters: 1, distance: 6. })).unwrap();
     assert_eq!(texts(&e), ["Antes", "E", "rase una vez un rey", "Después"]);
     // The cursor stays on the same letter.
@@ -41,7 +41,7 @@ fn drop_cap_made_changed_and_removed() {
     let x = part(&mut e, "word/document.xml");
     assert!(x.contains("w:dropCap=\"drop\"") && x.contains("w:lines=\"3\"") && x.contains("w:hSpace=\"120\""), "{x}");
     let frame = nth(&e, 1).p;
-    let d = e.parrafo(frame).unwrap().prop.drop_cap.unwrap();
+    let d = e.paragraph(frame).unwrap().prop.drop_cap.unwrap();
     assert_eq!(d.lines, 3);
     assert_eq!(e.drop_cap_frame(nth(&e, 2).p), Some(frame));
     assert_eq!(e.drop_cap_at(nth(&e, 2).p), Some(DropCapSettings { lines: 3, letters: 1, distance: 6. }));
@@ -52,13 +52,13 @@ fn drop_cap_made_changed_and_removed() {
     // Away: the letters go back with the paragraph's format.
     e.set_drop_cap((nth(&e, 2), nth(&e, 2)), None).unwrap();
     assert_eq!(texts(&e), ["Antes", "Erase una vez un rey", "Después"]);
-    assert!(e.parrafo(nth(&e, 1).p).unwrap().trozos.iter().all(|t| t.prop.tam == 12.));
+    assert!(e.paragraph(nth(&e, 1).p).unwrap().chunks.iter().all(|t| t.prop.size == 12.));
     assert!(!part(&mut e, "word/document.xml").contains("dropCap"));
     // Undo brings everything back, step by step.
-    e.deshacer(false).unwrap();
+    e.undo(false).unwrap();
     assert_eq!(texts(&e)[1], "Er");
-    e.deshacer(false).unwrap();
-    e.deshacer(false).unwrap();
+    e.undo(false).unwrap();
+    e.undo(false).unwrap();
     assert_eq!(texts(&e), ["Antes", "Erase una vez un rey", "Después"]);
 }
 
@@ -72,10 +72,10 @@ fn hyphenation_switches() {
     let x = part(&mut e, "word/settings.xml");
     assert!(x.contains("autoHyphenation"));
     e.set_paragraph_hyphenation((nth(&e, 1), nth(&e, 1)), false).unwrap();
-    assert!(e.parrafo(nth(&e, 1).p).unwrap().prop.no_hyphenation);
-    assert!(!e.parrafo(nth(&e, 0).p).unwrap().prop.no_hyphenation);
+    assert!(e.paragraph(nth(&e, 1).p).unwrap().prop.no_hyphenation);
+    assert!(!e.paragraph(nth(&e, 0).p).unwrap().prop.no_hyphenation);
     e.set_paragraph_hyphenation((nth(&e, 1), nth(&e, 1)), true).unwrap();
-    assert!(!e.parrafo(nth(&e, 1).p).unwrap().prop.no_hyphenation);
+    assert!(!e.paragraph(nth(&e, 1).p).unwrap().prop.no_hyphenation);
     e.set_hyphenation(s, false).unwrap();
     assert!(!e.doc.hyphenation && !part(&mut e, "word/settings.xml").contains("autoHyphenation"));
 }
@@ -86,12 +86,12 @@ fn line_numbers_in_the_section() {
     let s = (nth(&e, 0), nth(&e, 0));
     let l = LineNumbers { count_by: 5, start: 1, distance: 0., restart: LineRestart::Continuous };
     e.set_line_numbers(s, Some(l)).unwrap();
-    assert_eq!(e.doc.secciones[0].line_numbers, Some(l));
+    assert_eq!(e.doc.sections[0].line_numbers, Some(l));
     assert!(part(&mut e, "word/document.xml").contains("<w:lnNumType w:countBy=\"5\" w:restart=\"continuous\"/>"));
     e.set_paragraph_line_numbers((nth(&e, 1), nth(&e, 1)), false).unwrap();
-    assert!(e.parrafo(nth(&e, 1).p).unwrap().prop.no_line_numbers);
+    assert!(e.paragraph(nth(&e, 1).p).unwrap().prop.no_line_numbers);
     e.set_line_numbers(s, None).unwrap();
-    assert_eq!(e.doc.secciones[0].line_numbers, None);
+    assert_eq!(e.doc.sections[0].line_numbers, None);
 }
 
 #[test]
@@ -100,7 +100,7 @@ fn live_fields_read_and_inserted() {
     let simple = "<w:p><w:fldSimple w:instr=\" FILENAME \"><w:r><w:t>viejo.docx</w:t></w:r></w:fldSimple></w:p>";
     let mut e = with(&format!("{date}{simple}"));
     let field = |e: &Editor, n: usize| {
-        e.parrafo(nth(e, n).p).unwrap().trozos.iter().find_map(|t| if let Cont::Field(f) = &t.cont { Some((**f).clone()) } else { None })
+        e.paragraph(nth(e, n).p).unwrap().chunks.iter().find_map(|t| if let RunContent::Field(f) = &t.content { Some((**f).clone()) } else { None })
     };
     let f = field(&e, 0).unwrap();
     assert_eq!(f.cached, "1999");
@@ -110,9 +110,9 @@ fn live_fields_read_and_inserted() {
     e.doc.field_data.path = Some("/tmp/nuevo.docx".into());
     assert_eq!(field(&e, 1).unwrap().value(&e.doc.field_data, "es"), "nuevo.docx");
     // A field counts as one character, as page numbers do.
-    assert_eq!(e.logico(nth(&e, 0).p), "\u{1}");
+    assert_eq!(e.logical(nth(&e, 0).p), "\u{1}");
     let s = (nth(&e, 1), nth(&e, 1));
-    e.insert_field(s, FieldKind::Time, 1, 1).unwrap();
+    e.insert_field_of_kind(s, FieldKind::Time, 1, 1).unwrap();
     assert!(part(&mut e, "word/document.xml").contains("TIME \\@ &quot;H:mm&quot;") || part(&mut e, "word/document.xml").contains("TIME \\@ \"H:mm\""));
     // The path is kept when the document is read again.
     assert_eq!(e.doc.field_data.path.as_deref(), Some("/tmp/nuevo.docx"));
@@ -122,12 +122,12 @@ fn live_fields_read_and_inserted() {
 #[test]
 fn word_under_the_cursor() {
     let e = with(&p("Hola, mundo bonito"));
-    let s = Sitio { i: 8, ..nth(&e, 0) };
+    let s = TextPos { i: 8, ..nth(&e, 0) };
     let ((a, b), w) = e.word_at(s).unwrap();
     assert_eq!((a.i, b.i, w.as_str()), (6, 11, "mundo"));
-    assert_eq!(e.word_at(Sitio { i: 0, ..s }).unwrap().1, "Hola");
-    assert!(e.word_at(Sitio { i: 4, ..s }).is_some_and(|x| x.1 == "Hola"));
-    assert!(e.word_at(Sitio { i: 5, ..s }).is_none());
+    assert_eq!(e.word_at(TextPos { i: 0, ..s }).unwrap().1, "Hola");
+    assert!(e.word_at(TextPos { i: 4, ..s }).is_some_and(|x| x.1 == "Hola"));
+    assert!(e.word_at(TextPos { i: 5, ..s }).is_none());
 }
 
 /// A 1x1 PNG.
@@ -145,27 +145,27 @@ fn picture_watermark_in_every_header() {
     e.set_picture_watermark(s, Some(PictureWatermark { bytes: PNG.to_vec(), ext: "png", width: 200, height: 100, washout: true })).unwrap();
     assert_eq!(e.picture_watermark(), Some(true));
     let b = e.bytes().unwrap();
-    let q = Paquete::de_bytes(b.clone()).unwrap();
-    let header = q.nombres().find(|n| (n.contains("header") || n.contains("encabezado")) && n.ends_with(".xml") && !n.contains("_rels")).map(String::from).unwrap();
+    let q = Package::from_bytes(b.clone()).unwrap();
+    let header = q.names().find(|n| (n.contains("header") || n.contains("encabezado")) && n.ends_with(".xml") && !n.contains("_rels")).map(String::from).unwrap();
     let mut q = q;
-    let x = String::from_utf8(q.parte(&header).unwrap().to_vec()).unwrap();
+    let x = String::from_utf8(q.part(&header).unwrap().to_vec()).unwrap();
     assert!(x.contains("WordPictureWatermark1") && x.contains("gain=\"19661f\"") && x.contains("z-index:-"), "{x}");
     // Read again from the file: the same.
-    let d = Documento::de_paquete(&mut Paquete::de_bytes(b).unwrap()).unwrap();
+    let d = Document::from_package(&mut Package::from_bytes(b).unwrap()).unwrap();
     let mut found = false;
-    for z in d.secciones[0].cabeceras.iter().flatten() {
-        parrafos(z, &mut |p| found |= p.trozos.iter().any(|t| matches!(&t.cont, Cont::Objeto(o) if matches!(o.dibujo, Dibujo::Washout(_)))));
+    for z in d.sections[0].headers.iter().flatten() {
+        paragraphs(z, &mut |p| found |= p.chunks.iter().any(|t| matches!(&t.content, RunContent::Object(o) if matches!(o.drawing, Drawing::Washout(_)))));
     }
     assert!(found);
     // A text watermark takes its place, and None takes everything away.
-    let m = MarcaAgua { texto: "BORRADOR".into(), fuente: "Carlito".into(), color: 0xC0C0C0, opacidad: 0.5, diagonal: true };
-    e.marca_agua(s, Some(&m)).unwrap();
+    let m = Watermark { text: "BORRADOR".into(), font: "Carlito".into(), color: 0xC0C0C0, opacity: 0.5, diagonal: true };
+    e.watermark(s, Some(&m)).unwrap();
     assert_eq!(e.picture_watermark(), None);
     e.set_picture_watermark(s, Some(PictureWatermark { bytes: PNG.to_vec(), ext: "png", width: 10, height: 10, washout: false })).unwrap();
     assert_eq!(e.picture_watermark(), Some(false));
-    assert!(e.marca_agua_actual().is_none());
+    assert!(e.current_watermark().is_none());
     e.set_picture_watermark(s, None).unwrap();
     assert_eq!(e.picture_watermark(), None);
-    e.deshacer(false).unwrap();
+    e.undo(false).unwrap();
     assert_eq!(e.picture_watermark(), Some(false));
 }

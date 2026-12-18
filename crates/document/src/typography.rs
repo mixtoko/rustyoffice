@@ -1,6 +1,6 @@
 //! Drop caps, hyphenation, line numbering and unequal columns as Word stores them.
-use crate::estilos::twips;
-use ooxml::xml::Nodo;
+use crate::styles::twips;
+use ooxml::xml::Node;
 
 /// A drop cap. As in Word, it is a paragraph of its own (a frame with `w:dropCap`) that holds
 /// the big letters, and the paragraph after it flows around them.
@@ -15,8 +15,8 @@ pub struct DropCap {
 }
 
 /// `w:framePr` of a drop cap; any other frame is not one.
-pub fn drop_cap(frame: &Nodo) -> Option<DropCap> {
-    let margin = match frame.atr("dropCap") {
+pub fn drop_cap(frame: &Node) -> Option<DropCap> {
+    let margin = match frame.attr("dropCap") {
         Some("drop") => false,
         Some("margin") => true,
         _ => return None,
@@ -52,11 +52,11 @@ impl Default for LineNumbers {
 }
 
 /// `w:lnNumType`. Without `countBy`, Word shows no numbers.
-pub fn line_numbers(n: &Nodo) -> Option<LineNumbers> {
+pub fn line_numbers(n: &Node) -> Option<LineNumbers> {
     let count_by = n.num::<u32>("countBy").filter(|c| *c > 0)?.min(100);
     let start = n.num::<u32>("start").unwrap_or(0).saturating_add(1).min(100_000);
     let distance = twips(n, "distance").unwrap_or(0.).clamp(0., 200.);
-    let restart = match n.atr("restart") {
+    let restart = match n.attr("restart") {
         Some("continuous") => LineRestart::Continuous,
         Some("newSection") => LineRestart::Section,
         _ => LineRestart::Page,
@@ -66,11 +66,11 @@ pub fn line_numbers(n: &Nodo) -> Option<LineNumbers> {
 
 /// Widths of unequal columns (`w:col` children of `w:cols` with `equalWidth="0"`): width and
 /// space after each one, in points.
-pub fn column_widths(cols: &Nodo) -> Vec<(f32, f32)> {
-    if !matches!(cols.atr("equalWidth"), Some("0" | "false" | "off")) {
+pub fn column_widths(cols: &Node) -> Vec<(f32, f32)> {
+    if !matches!(cols.attr("equalWidth"), Some("0" | "false" | "off")) {
         return vec![];
     }
-    let v: Vec<(f32, f32)> = cols.todos("col").take(12).map(|c| (twips(c, "w").unwrap_or(0.).clamp(0., 3000.), twips(c, "space").unwrap_or(0.).clamp(0., 3000.))).collect();
+    let v: Vec<(f32, f32)> = cols.all_items("col").take(12).map(|c| (twips(c, "w").unwrap_or(0.).clamp(0., 3000.), twips(c, "space").unwrap_or(0.).clamp(0., 3000.))).collect();
     if v.len() < 2 || v.iter().any(|c| c.0 < 1.) {
         return vec![];
     }
@@ -93,8 +93,8 @@ pub fn column_box(widths: &[(f32, f32)], n: usize, gap: f32, w: f32, i: usize) -
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn node(x: &str) -> Nodo {
-        Nodo::leer(format!("<w:x xmlns:w=\"w\">{x}</w:x>").as_bytes()).unwrap().hijos.remove(0)
+    fn node(x: &str) -> Node {
+        Node::read(format!("<w:x xmlns:w=\"w\">{x}</w:x>").as_bytes()).unwrap().children.remove(0)
     }
     #[test]
     fn reads_word_attributes() {

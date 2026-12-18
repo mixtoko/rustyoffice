@@ -1,12 +1,12 @@
 //! Equations: tree model, Word's OMML, ODF's MathML, LibreOffice Math syntax and a math
-//! layout engine of our own that emits `dibujo` commands.
-pub mod fuente;
-pub mod letras;
-pub mod maquetar;
+//! layout engine of our own that emits `render` commands.
+pub mod font;
+pub mod letters;
+pub mod layout;
 pub mod mathml;
-pub mod modelo;
+pub mod model;
 pub mod omml;
-pub mod sintaxis;
+pub mod syntax;
 
-pub use modelo::{Ecuacion, Elem, Estilo, Familia, Fila, Letra, Limites, TipoFrac};
-pub use maquetar::{maquetar, Dibujada};
+pub use model::{Equation, Elem, Style, Family, Row, Char, Limits, FracKind};
+pub use layout::{layout, Drawn};
