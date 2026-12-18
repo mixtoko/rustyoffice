@@ -1,5 +1,5 @@
-//! Cambiar un gráfico que ya existe: tipo, datos, títulos, leyenda y colores.
-//! Títulos, leyenda y colores se tocan en su XML; el tipo y los datos lo rehacen.
+//! Changing a chart that already exists: kind, data, titles, legend and colors.
+//! Titles, legend and colors are edited in its XML; the kind and the data rebuild it.
 use crate::edicion::{err, Editor, R};
 use crate::objetos::{ancla, chart};
 use crate::{Contenido, Libro, Rango};
@@ -14,24 +14,24 @@ const ORDEN_GRAFICO: &[&str] = &["title", "autoTitleDeleted", "pivotFmts", "view
 const ORDEN_EJE: &[&str] = &["axId", "scaling", "delete", "axPos", "majorGridlines", "minorGridlines", "title", "numFmt", "majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx", "crosses", "crossesAt"];
 const ORDEN_SERIE: &[&str] = &["idx", "order", "tx", "spPr"];
 
-/// Lo que se cambia; lo que va en `None` se deja como está.
+/// What is changed; whatever is `None` is left as it is.
 #[derive(Clone, Debug, Default)]
 pub struct CambioGrafico {
-    /// Uno de `objetos::GRAFICOS`.
+    /// One of `objetos::GRAFICOS`.
     pub tipo: Option<usize>,
-    /// Hoja (por su nombre, o la misma) y rango de los datos.
+    /// Sheet (by its name, or the same one) and range of the data.
     pub datos: Option<(Option<String>, Rango)>,
-    /// Vacío quita el título.
+    /// Empty removes the title.
     pub titulo: Option<String>,
     pub eje_x: Option<String>,
     pub eje_y: Option<String>,
-    /// `Some(None)` quita la leyenda.
+    /// `Some(None)` removes the legend.
     pub leyenda: Option<Option<Pos>>,
-    /// Color de cada serie, por su orden.
+    /// Color of each series, in their order.
     pub colores: Vec<(usize, u32)>,
 }
 
-/// Tipo de `objetos::GRAFICOS` que más se parece al del gráfico.
+/// Kind from `objetos::GRAFICOS` closest to the chart's own.
 pub fn tipo_de(g: &Grafico) -> usize {
     match g.grupos.first().map(|x| x.tipo) {
         Some(Tipo::Barras { horizontal: true }) => 1,
@@ -43,7 +43,7 @@ pub fn tipo_de(g: &Grafico) -> usize {
     }
 }
 
-/// Hoja y rango que abarcan los datos de todas las series.
+/// Sheet and range that cover the data of all the series.
 pub fn datos_de(g: &Grafico) -> Option<(Option<String>, Rango)> {
     let mut hoja: Option<Option<String>> = None;
     let mut r: Option<Rango> = None;
@@ -74,7 +74,7 @@ fn prefijo(a: &Arbol) -> String {
     let p = a.raiz.prefijo();
     if p.is_empty() { String::new() } else { format!("{p}:") }
 }
-/// Título con su texto, para el gráfico o para un eje.
+/// Title with its text, for the chart or for an axis.
 fn titulo(a: &mut Arbol, pre: &str, s: &str) -> Elem {
     let parrafos: String = s.lines().map(|l| format!("<a:p><a:r><a:t>{}</a:t></a:r></a:p>", escapar(l))).collect();
     a.de_texto(&format!("<{pre}title><{pre}tx><{pre}rich xmlns:a=\"{DML}\"><a:bodyPr/><a:lstStyle/>{parrafos}</{pre}rich></{pre}tx><{pre}overlay val=\"0\"/></{pre}title>"))
@@ -91,7 +91,7 @@ fn poner_titulo(a: &mut Arbol, s: &str) {
     }
     crate::volcar::insertar(c, auto, ORDEN_GRAFICO);
 }
-/// Ejes: el horizontal es el primero salvo en las barras tumbadas.
+/// Axes: the horizontal one is the first except in horizontal bar charts.
 fn poner_eje(a: &mut Arbol, x: bool, s: &str) {
     let pre = prefijo(a);
     let nuevo = (!s.trim().is_empty()).then(|| titulo(a, &pre, s.trim()));
@@ -117,7 +117,7 @@ fn poner_leyenda(a: &mut Arbol, p: Option<Pos>) {
         a.de_texto(&format!("<{pre}legend><{pre}legendPos val=\"{v}\"/><{pre}overlay val=\"0\"/></{pre}legend>"))
     });
     let Some(c) = a.raiz.hijo_mut("chart") else { return };
-    // La que había conserva su formato; solo cambia el sitio.
+    // The existing one keeps its formatting; only its place changes.
     match (c.hijo_mut("legend"), nueva) {
         (Some(l), Some(n)) => {
             let pos = n.hijo("legendPos").cloned();
@@ -146,7 +146,7 @@ fn poner_color(a: &mut Arbol, k: usize, color: u32) {
             if n == k {
                 s.quitar("spPr");
                 crate::volcar::insertar(s, if es_linea { linea.clone() } else { lleno.clone() }, ORDEN_SERIE);
-                // Los marcadores, del mismo color.
+                // The markers, in the same color.
                 if let Some(m) = s.hijo_mut("marker").and_then(|m| m.hijo_mut("spPr")) {
                     m.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("solidFill")));
                     if let Ok(x) = Arbol::leer(format!("<x xmlns:a=\"{DML}\">{relleno}</x>").as_bytes()) {
@@ -161,7 +161,7 @@ fn poner_color(a: &mut Arbol, k: usize, color: u32) {
 }
 
 impl Editor {
-    /// Parte del gráfico que es el objeto `k` de la hoja.
+    /// Chart part that is object `k` of the sheet.
     fn parte_grafico(&mut self, l: &Libro, i: usize, k: usize) -> R<String> {
         let n = l.hojas[i].objetos.get(k).filter(|o| matches!(o.contenido, Contenido::Grafico(_))).ok_or("Eso no es un gráfico")?.n;
         let d = self.dibujo(i).ok_or("no se encuentra el dibujo")?;
@@ -185,7 +185,7 @@ impl Editor {
         let parte = self.parte_grafico(l, i, k)?;
         let Contenido::Grafico(g) = &l.hojas[i].objetos[k].contenido else { return Err("Eso no es un gráfico".into()) };
         let g = g.clone();
-        // Rehacerlo, si cambia el tipo o los datos.
+        // Rebuild it, if the kind or the data change.
         let nuevo = if c.tipo.is_some_and(|t| t != tipo_de(&g)) || c.datos.is_some() {
             let (hoja, r) = c.datos.clone().or_else(|| datos_de(&g)).ok_or("No se sabe de dónde salen los datos de este gráfico: elige el rango")?;
             let j = match &hoja {
@@ -203,7 +203,7 @@ impl Editor {
             s.paquete.renovar();
             if let Some(x) = nuevo {
                 s.paquete.poner(&parte, x.into_bytes());
-                // Lo que tenía y no se ha cambiado, se conserva.
+                // Whatever it had and was not changed is kept.
                 if c.titulo.is_none() {
                     if let Some(t) = &g.titulo {
                         editar(&mut s.paquete, &parte, |a| Ok(poner_titulo(a, t))).map_err(err)?;
@@ -263,18 +263,18 @@ mod pruebas {
         let x = g(&l);
         assert_eq!((x.titulo.as_deref(), x.titulo_cat.as_deref(), x.titulo_val.as_deref(), x.leyenda), (Some("Resumen"), Some("Mes"), Some("Euros"), Some(Pos::Derecha)));
         assert_eq!(x.grupos[0].series[1].color, Some(0xFF0000));
-        // Se guarda y se relee igual.
+        // It is saved and read back the same.
         let b = e.bytes(&l).unwrap();
         let mut q = ooxml::Paquete::de_bytes(b).unwrap();
         let r = Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
         let Contenido::Grafico(y) = &r.hojas[0].objetos[0].contenido else { panic!() };
         assert_eq!((y.titulo.as_deref(), y.titulo_val.as_deref(), y.leyenda), (Some("Resumen"), Some("Euros"), Some(Pos::Derecha)));
-        // Otro tipo: líneas, con el mismo título; y sin leyenda ni título.
+        // Another kind: lines, with the same title; and with no legend or title.
         e.editar_grafico(&mut l, 0, k, CambioGrafico { tipo: Some(2), ..Default::default() }).unwrap();
         assert_eq!((tipo_de(&g(&l)), g(&l).titulo.as_deref()), (2, Some("Resumen")));
         e.editar_grafico(&mut l, 0, k, CambioGrafico { titulo: Some(String::new()), leyenda: Some(None), ..Default::default() }).unwrap();
         assert_eq!((g(&l).titulo.clone(), g(&l).leyenda), (None, None));
-        // Menos datos.
+        // Less data.
         e.editar_grafico(&mut l, 0, k, CambioGrafico { datos: Some((None, Rango::leer("A1:B5").unwrap())), ..Default::default() }).unwrap();
         assert_eq!(g(&l).grupos[0].series.len(), 1);
         e.deshacer(&mut l, false).unwrap();

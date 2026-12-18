@@ -1,4 +1,4 @@
-//! Cálculo de fórmulas. Ante la duda no da resultado: nunca uno inventado.
+//! Formula evaluation. When in doubt it gives no result: never a made-up one.
 pub use crate::analizar::compilar;
 use crate::analizar::{caja, da_ref, Esq, Expr, Refe};
 use crate::entrada;
@@ -7,9 +7,9 @@ use ooxml::formato::{fecha, serie};
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 
-/// Lo más largo que admite Excel en una celda.
+/// The longest text Excel accepts in a cell.
 const MAX_TEXTO: usize = 32_767;
-/// Posiciones en la lista de errores de `lib.rs`.
+/// Positions in the list of errors in `lib.rs`.
 pub const DIV0: u8 = 1;
 pub const VALOR: u8 = 2;
 pub const REF: u8 = 3;
@@ -34,7 +34,7 @@ pub enum Valor {
 }
 use Valor::*;
 
-/// Contexto: celda evaluada y celda para la que se escribió la fórmula.
+/// Context: the cell being evaluated and the cell the formula was written for.
 pub struct Ctx<'a> {
     pub libro: &'a Libro,
     pub hoja: &'a Hoja,
@@ -42,21 +42,21 @@ pub struct Ctx<'a> {
     pub base: (u32, u32),
     pub cuenta: Cuenta,
     pub(crate) pendientes: Option<&'a crate::recalculo::Mapas>,
-    /// Nombres de LET en vigor.
+    /// LET names in scope.
     vars: RefCell<Vec<(String, mas::Ligado<'a>)>>,
-    /// Fórmula matricial: los rangos dentro de operaciones se calculan elemento a elemento.
+    /// Array formula: ranges inside operations are computed element by element.
     pub(crate) matricial: bool,
-    /// Índices de las tablas en que se busca, durante un recálculo.
+    /// Indexes of the tables being searched, during a recalculation.
     pub(crate) cache: Option<&'a Cache>,
 }
-/// Lo gastado en un cálculo.
+/// What a calculation has spent.
 #[derive(Default)]
 pub struct Cuenta {
     pub(crate) celdas: Cell<u64>,
-    /// El resultado no es de fiar: hay que enseñar la fórmula.
+    /// The result cannot be trusted: the formula has to be shown.
     dudoso: Cell<bool>,
     prof: Cell<u32>,
-    /// Celda sin calcular todavía que hacía falta.
+    /// A cell not yet computed that was needed.
     pub(crate) falta: Cell<Option<(usize, u32, u32)>>,
 }
 const MAX_CELDAS: u64 = 5_000_000;
@@ -76,7 +76,7 @@ fn valor(l: &Libro, h: &Hoja, x: &crate::Celda) -> Valor {
 
 fn numero(t: &str) -> Option<f64> {
     let t = t.trim();
-    // `parse` también admite «inf» y «nan».
+    // `parse` also accepts «inf» and «nan».
     t.bytes().all(|b| b.is_ascii_digit() || b"+-.eE".contains(&b)).then(|| t.parse().ok()).flatten().filter(|x: &f64| x.is_finite())
 }
 
@@ -110,7 +110,7 @@ impl Valor {
     }
 }
 
-/// Orden del diccionario: las tildes no cuentan y la eñe va tras la ene.
+/// Dictionary order: accents do not count and ñ goes after n.
 fn alfabetico(s: &str) -> impl Iterator<Item = (char, bool)> + '_ {
     s.chars().map(|c| match c {
         'á' | 'à' | 'ä' | 'â' | 'ã' => ('a', false),
@@ -142,7 +142,7 @@ pub fn comparar(a: &Valor, b: &Valor) -> Option<Ordering> {
         }
         (Log(x), Log(y)) => Some(x.cmp(y)),
         _ if orden(a) == orden(b) => {
-            // Excel compara con 15 cifras: 0,1+0,2 es igual a 0,3.
+            // Excel compares with 15 digits: 0.1+0.2 equals 0.3.
             let (x, y) = (a.num()?, b.num()?);
             if (x - y).abs() <= 4. * f64::EPSILON * x.abs().max(y.abs()) {
                 return Some(Ordering::Equal);
@@ -161,14 +161,14 @@ struct Mat {
     v: Vec<Valor>,
 }
 impl Mat {
-    /// Con repetición de las filas o columnas únicas.
+    /// Repeating single rows or columns.
     fn en(&self, f: usize, c: usize) -> Valor {
         let (f, c) = (if self.f == 1 { 0 } else { f }, if self.c == 1 { 0 } else { c });
         if f >= self.f || c >= self.c { Error(ND) } else { self.v[f * self.c + c].clone() }
     }
 }
 
-/// Redondeo de Excel: 1,005 se guarda como 1,00499… y cuenta como 1,005.
+/// Excel rounding: 1.005 is stored as 1.00499… and counts as 1.005.
 fn red(x: f64) -> f64 {
     (x * (1. + 4. * f64::EPSILON)).round()
 }
@@ -183,7 +183,7 @@ fn redondear(x: f64, d: f64, modo: i8) -> f64 {
     if r.is_finite() { r } else { x }
 }
 
-/// Condición de CONTAR.SI y compañía.
+/// Condition of CONTAR.SI and company.
 struct Criterio {
     op: &'static str,
     val: Valor,
@@ -192,10 +192,10 @@ struct Criterio {
 impl Criterio {
     fn cumple(&self, x: &Valor) -> bool {
         let igual = || match (&self.val, x) {
-            // Sin valor: «=» busca vacías y «<>» las que tienen algo.
+            // Without a value: «=» looks for empty cells and «<>» for those that hold something.
             (Vacio, x) => *x == Vacio || self.op == "" && *x == Txt(String::new()),
             (Txt(_), Txt(t)) => encaja(&t.to_lowercase().chars().collect::<Vec<_>>(), &self.patron),
-            // Un texto con forma de número también cuenta como ese número.
+            // A text shaped like a number also counts as that number.
             (Num(n), Txt(t)) => entrada::numero(t, 0., false).is_some_and(|y| y.0 == *n),
             (v, x) => std::mem::discriminant(v) == std::mem::discriminant(x) && (v == x || comparar(v, x) == Some(Ordering::Equal)),
         };
@@ -217,7 +217,7 @@ impl Criterio {
     }
 }
 
-/// Comodines `*`, `?` y `~`, con los dos textos en minúsculas.
+/// Wildcards `*`, `?` and `~`, with both texts in lower case.
 pub(crate) fn encaja(t: &[char], patron: &[char]) -> bool {
     let (mut i, mut j) = (0, 0);
     let mut vuelta: Option<(usize, usize)> = None;
@@ -278,7 +278,7 @@ impl<'a> Ctx<'a> {
     fn dudar(&self) {
         self.cuenta.dudoso.set(true);
     }
-    /// Celdas a las que se refiere la expresión, si es una referencia.
+    /// Cells the expression refers to, if it is a reference.
     fn rango(&self, e: &Expr) -> Option<Result<(&'a Hoja, Rango), u8>> {
         match e {
             Expr::R(r) => Some(self.refe(r)),
@@ -299,7 +299,7 @@ impl<'a> Ctx<'a> {
             }
             Expr::F(n, a) if da_ref(e) => {
                 let r = self.prof(|| self.f_ref(n, a)).unwrap_or(Some(Err(VALOR)));
-                // Adónde lleva DESREF solo se sabe ahora: puede estar sin calcular.
+                // Where DESREF leads is only known now: it may not be computed yet.
                 if let (Some(Ok((h, g))), Some(p)) = (&r, self.pendientes) {
                     let i = self.libro.hojas.iter().position(|x| std::ptr::eq(&**x, *h)).unwrap_or(0);
                     if let Some((f, c)) = p.alguna(i, g) {
@@ -312,7 +312,7 @@ impl<'a> Ctx<'a> {
             _ => None,
         }
     }
-    /// Para nombres definidos: sus referencias no se desplazan.
+    /// For defined names: their references do not shift.
     fn abs(&self) -> Ctx<'a> {
         let mut c = Ctx::nuevo(self.libro, self.hoja, self.celda, self.celda);
         c.pendientes = self.pendientes;
@@ -325,7 +325,7 @@ impl<'a> Ctx<'a> {
         }
         self.rango(e)
     }
-    /// Evita la recursión sin fin de nombres que se llaman entre sí.
+    /// Avoids endless recursion of names that call each other.
     fn prof<T>(&self, f: impl FnOnce() -> T) -> Option<T> {
         let p = self.cuenta.prof.get();
         if p > 200 {
@@ -393,7 +393,7 @@ impl<'a> Ctx<'a> {
         let (Some(f), Some(c)) = (lado(g.f0, df, al, MAX_FILAS), lado(g.c0, dc, an, MAX_COLS)) else { return Some(Err(REF)) };
         Some(Ok((h, Rango { f0: f.0, c0: c.0, f1: f.1, c1: c.1 })))
     }
-    /// Valores de los argumentos, y si están escritos en la propia fórmula.
+    /// Values of the arguments, and whether they are written in the formula itself.
     fn valores(&self, a: &[Expr]) -> Vec<(Valor, bool)> {
         let mut v = vec![];
         for e in a {
@@ -434,12 +434,12 @@ impl<'a> Ctx<'a> {
             v => v.num().ok_or(VALOR),
         }
     }
-    /// «1,5» o «3/4/2024» son números en español.
+    /// «1,5» or «3/4/2024» are numbers in Spanish.
     fn de_texto(&self, t: &str) -> Option<f64> {
         if let Some((v, _)) = entrada::numero(t, hoy(self.libro.f1904), self.libro.f1904) {
             return Some(v);
         }
-        // Con punto decimal depende del idioma de quien lo escribió.
+        // With a decimal point it depends on the language of whoever wrote it.
         if numero(t).is_some() {
             self.dudar();
         }
@@ -452,7 +452,7 @@ impl<'a> Ctx<'a> {
         self.gastar(t.len() as u64 / 16);
         Txt(t)
     }
-    /// Números de una lista de argumentos; el primer error manda.
+    /// Numbers of a list of arguments; the first error wins.
     fn nums(&self, a: &[Expr]) -> Result<Vec<f64>, u8> {
         let mut r = vec![];
         for (x, directo) in self.valores(a) {
@@ -465,14 +465,14 @@ impl<'a> Ctx<'a> {
         }
         Ok(r)
     }
-    /// Resultado, o nada si no es de fiar.
+    /// Result, or nothing if it cannot be trusted.
     pub fn calcular(&self, e: &Expr) -> Option<Valor> {
         let v = if self.matricial && self.da_matriz(e) { self.matriz(e).map_or_else(Error, |m| m.en(0, 0)) } else { self.eval(e) };
         (!self.cuenta.dudoso.get()).then_some(v)
     }
-    /// Valores de una fórmula matricial de `filas`×`cols` celdas, fila a fila: una fila o
-    /// columna única se repite, como en Excel. Nada si no es de fiar o si el resultado
-    /// tiene otro tamaño (una matriz dinámica que crece o mengua).
+    /// Values of an array formula of `filas`×`cols` cells, row by row: a single row or
+    /// column is repeated, as in Excel. Nothing if it cannot be trusted or if the result
+    /// has another size (a dynamic array that grows or shrinks).
     pub fn calcular_matriz(&self, e: &Expr, filas: usize, cols: usize) -> Option<Vec<Valor>> {
         let m = if self.da_matriz(e) { self.matriz(e) } else { Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }) };
         let m = m.unwrap_or_else(|x| Mat { f: 1, c: 1, v: vec![Error(x)] });
@@ -508,7 +508,7 @@ impl<'a> Ctx<'a> {
             },
         }
     }
-    /// Nombre definido que no es una referencia.
+    /// Defined name that is not a reference.
     fn nombre(&self, e: &Expr) -> Valor {
         let Expr::Nombre(n) = e else {
             self.dudar();
@@ -562,7 +562,7 @@ impl<'a> Ctx<'a> {
             let r = match o {
                 "+" | "-" => {
                     let r = if o == "+" { x + y } else { x - y };
-                    // Como Excel, un resto que es solo ruido de redondeo vale cero.
+                    // Like Excel, a remainder that is only rounding noise is zero.
                     if r.abs() < x.abs().max(y.abs()) * 1e-15 { 0. } else { r }
                 }
                 "*" => x * y,
@@ -585,7 +585,7 @@ impl<'a> Ctx<'a> {
             }),
         }
     }
-    /// Valor de una expresión con rangos, elemento a elemento.
+    /// Value of an expression with ranges, element by element.
     fn matriz(&self, e: &Expr) -> Result<Mat, u8> {
         const MAX: u64 = 2_000_000;
         if let Expr::Nombre(n) = e {
@@ -597,7 +597,7 @@ impl<'a> Ctx<'a> {
         }
         if let Some(r) = self.rango(e) {
             let (h, mut r) = r?;
-            // Columnas enteras: basta hasta donde hay datos en algún sitio.
+            // Whole columns: going as far as there is data anywhere is enough.
             if r.f1 - r.f0 == MAX_FILAS - 1 {
                 r.f1 = self.libro.hojas.iter().map(|h| h.usadas.0).max().unwrap_or(1).max(self.hoja.usadas.0).max(1) - 1;
             }
@@ -676,7 +676,7 @@ impl<'a> Ctx<'a> {
         }
         Ok(Criterio { op, val, patron })
     }
-    /// Posiciones (fila, columna) dentro del primer rango que cumplen todos los criterios.
+    /// Positions (row, column) inside the first range that meet all the criteria.
     fn cumplen(&self, pares: &[Expr]) -> Result<Vec<(u32, u32)>, u8> {
         let mut quedan: Option<Vec<(u32, u32)>> = None;
         let mut forma = None;
@@ -690,7 +690,7 @@ impl<'a> Ctx<'a> {
             }
             let vacias = c.cumple(&Vacio);
             quedan = Some(match quedan {
-                // Solo se recorren las celdas con algo, salvo que el criterio acepte vacías.
+                // Only cells with something are visited, unless the criterion accepts empty ones.
                 None if !vacias => {
                     let mut v = vec![];
                     for (f, x) in h.en_rango(g) {
@@ -707,7 +707,7 @@ impl<'a> Ctx<'a> {
                     let q = match q {
                         Some(q) => q,
                         None => {
-                            // Más allá de lo usado en cualquier hoja no hay nada que sumar.
+                            // Beyond what is used in any sheet there is nothing to add up.
                             let tope = self.libro.hojas.iter().map(|h| h.usadas.0).max().unwrap_or(0).max(self.hoja.usadas.0);
                             let n = (t.0 + 1).min(if t.0 == MAX_FILAS - 1 { tope } else { u32::MAX });
                             if !self.gastar(n as u64 * (t.1 + 1) as u64) {
@@ -723,10 +723,10 @@ impl<'a> Ctx<'a> {
         }
         Ok(quedan.unwrap_or_default())
     }
-    /// SUMAR.SI y familia: `n` es SUM, AVERAGE, MAX, MIN o COUNT.
+    /// SUMAR.SI and family: `n` is SUM, AVERAGE, MAX, MIN or COUNT.
     fn condicional(&self, n: &str, que: Option<&Expr>, pares: &[Expr]) -> R {
         if n == "COUNT" {
-            // Contar vacías en una columna entera no necesita recorrerla.
+            // Counting empty cells in a whole column does not need to walk through it.
             if let [r, c] = pares {
                 let (h, g) = self.rango(r).ok_or(VALOR)??;
                 let c = self.criterio(&self.eval(c))?;
@@ -798,7 +798,7 @@ impl<'a> Ctx<'a> {
         };
         if r.is_finite() { Ok(Num(r)) } else { Err(NUM) }
     }
-    /// Dónde está `x` en la lista. `modo`: 0 exacto, 1 el mayor que no pasa, -1 el menor que no baja.
+    /// Where `x` is in the list. `modo`: 0 exact, 1 the largest not above, -1 the smallest not below.
     fn situar(&self, x: &Valor, v: &[Valor], modo: i32, comodines: bool) -> Result<usize, u8> {
         if let Error(e) = x {
             return Err(*e);
@@ -819,7 +819,7 @@ impl<'a> Ctx<'a> {
         let mut mejor = None;
         let mut previo: Option<&Valor> = None;
         for (i, y) in v.iter().enumerate().filter(|(_, y)| mismo(y)) {
-            // Excel busca por mitades: sin orden, su resultado no se puede predecir.
+            // Excel searches by halves: without order, its result cannot be predicted.
             if previo.is_some_and(|p| comparar(p, y) == Some(quiero.reverse())) {
                 self.dudar();
             }
@@ -836,7 +836,7 @@ impl<'a> Ctx<'a> {
         }
         mejor.ok_or(ND)
     }
-    /// Fila o columna de un rango como lista, recortada a lo usado.
+    /// Row or column of a range as a list, trimmed to what is used.
     fn lista(&self, h: &Hoja, r: Rango) -> Result<Vec<Valor>, u8> {
         let vertical = r.c0 == r.c1;
         if !vertical && r.f0 != r.f1 {
@@ -893,7 +893,7 @@ impl<'a> Ctx<'a> {
                 Ok(Num(self.situar_en(&x, &*self.lista_guardada(h, g)?, if m > 0. { 1 } else if m < 0. { -1 } else { 0 }, true, false)? as f64 + 1.))
             }
             "LOOKUP" => {
-                // Con una tabla, se busca en el lado largo y se devuelve el último.
+                // With a table, it searches along the long side and returns the last one.
                 let (busca, da) = if a.len() > 2 {
                     let r = self.rango(&a[2]).ok_or(VALOR)??;
                     (g, r)
@@ -919,7 +919,7 @@ impl<'a> Ctx<'a> {
                         if orden < 0 {
                             v.reverse();
                         }
-                        // No hace falta que esté ordenado: se elige el más cercano.
+                        // It does not need to be sorted: the closest one is chosen.
                         let lado = if m < 0 { Ordering::Less } else { Ordering::Greater };
                         let mut mejor: Option<usize> = None;
                         for (i, y) in v.iter().enumerate() {
@@ -948,7 +948,7 @@ impl<'a> Ctx<'a> {
                 }
                 let (h2, r) = self.rango(&a[2]).ok_or(VALOR)??;
                 let vertical = g.c0 == g.c1;
-                // Devolver varias celdas a la vez necesita desbordar.
+                // Returning several cells at once needs to spill.
                 if if vertical { r.c0 != r.c1 || r.f1 - r.f0 != g.f1 - g.f0 } else { r.f0 != r.f1 || r.c1 - r.c0 != g.c1 - g.c0 } {
                     self.dudar();
                     return Err(VALOR);
@@ -963,7 +963,7 @@ impl<'a> Ctx<'a> {
             None => self.escalar(n, &a.iter().map(|e| self.eval(e)).collect::<Vec<_>>()),
         }
     }
-    /// Funciones con rangos, o que no siempre evalúan todos sus argumentos.
+    /// Functions with ranges, or that do not always evaluate all their arguments.
     fn especial(&self, n: &str, a: &[Expr]) -> Option<R> {
         let v = |i: usize| a.get(i).map_or(Vacio, |e| self.eval(e));
         let num = |i: usize| self.numero(&v(i));
@@ -1191,7 +1191,7 @@ impl<'a> Ctx<'a> {
                             if !self.gastar(1) {
                                 return Err(VALOR);
                             }
-                            // Ni los otros subtotales ni las filas escondidas por un filtro.
+                            // Neither the other subtotals nor the rows hidden by a filter.
                             if (todas || h.filtro.as_ref().is_some_and(|g| y >= g.rango.f0 && y <= g.rango.f1)) && h.alto.tam(y) == 0. || c.formula && h.formula(y, c.col as u32).is_some_and(|t| t.to_ascii_uppercase().contains("SUBTOTAL(")) {
                                 continue;
                             }
@@ -1277,7 +1277,7 @@ impl<'a> Ctx<'a> {
         })();
         (r != Err(u8::MAX)).then_some(r)
     }
-    /// Funciones de valores sueltos.
+    /// Functions of single values.
     fn escalar(&self, n: &str, v: &[Valor]) -> Valor {
         self.escalar_r(n, v).unwrap_or_else(Error)
     }
@@ -1300,12 +1300,12 @@ impl<'a> Ctx<'a> {
             }
             _ => {}
         }
-        // Un error en cualquier argumento es el resultado.
+        // An error in any argument is the result.
         if let Some(Error(e)) = v.iter().find(|x| x.es_error()) {
             return Err(*e);
         }
         let num = |i: usize| self.numero(v.get(i).unwrap_or(&Vacio));
-        // Omitido o vacío: el valor por defecto.
+        // Omitted or empty: the default value.
         let opc = |i: usize, d: f64| if v.len() > i { num(i) } else { Ok(d) };
         let txt = |i: usize| v.get(i).map(Valor::txt).unwrap_or_default();
         let f1904 = self.libro.f1904;
@@ -1644,7 +1644,7 @@ impl<'a> Ctx<'a> {
                     0 | 2 | 4 => 360.,
                     3 => 365.,
                     _ => {
-                        // Media de los años que toca.
+                        // Average of the years involved.
                         let bis = |y: i64| y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
                         if q.0 - p.0 > 1 || q.0 != p.0 && (q.1, q.2) > (p.1, p.2) {
                             (p.0..=q.0).map(|y| 365. + bis(y) as u8 as f64).sum::<f64>() / (q.0 - p.0 + 1) as f64
@@ -1668,7 +1668,7 @@ impl<'a> Ctx<'a> {
                     "M" => meses as f64,
                     "Y" => meses.div_euclid(12) as f64,
                     "YM" => meses.rem_euclid(12) as f64,
-                    // Como LibreOffice: el día que no existe pasa al mes siguiente.
+                    // Like LibreOffice: a day that does not exist moves to the next month.
                     "MD" if q.2 >= p.2 => (q.2 - p.2) as f64,
                     "MD" => {
                         let (y, m) = if q.1 == 1 { (q.0 - 1, 12) } else { (q.0, q.1 - 1) };
@@ -1684,7 +1684,7 @@ impl<'a> Ctx<'a> {
             "ISOWEEKNUM" | "WEEKNUM" => {
                 let d = dia(0)?;
                 let tipo = if n == "ISOWEEKNUM" { 21 } else { opc(1, 1.)? as i64 };
-                // Días transcurridos del año de esa fecha.
+                // Days elapsed in the year of that date.
                 let del_anio = |d: i64| (1..=366).find(|k| fecha(d - k, f1904).0 != fecha(d, f1904).0).unwrap_or(1) - 1;
                 match tipo {
                     21 => {
@@ -1710,7 +1710,7 @@ impl<'a> Ctx<'a> {
                     1 => s + 1.,
                     2 => (s + 6.) % 7. + 1.,
                     3 => (s + 6.) % 7.,
-                    // 11 es lunes = 1; 17, domingo = 1.
+                    // 11 is Monday = 1; 17, Sunday = 1.
                     t @ 11..=17 => (s - (t - 10) as f64).rem_euclid(7.) + 1.,
                     _ => return Err(NUM),
                 }))
@@ -1758,7 +1758,7 @@ impl<'a> Ctx<'a> {
             "RATE" => {
                 let (np, c, pv) = (num(0)?, num(1)?, num(2)?);
                 let (fv, t) = (opc(3, 0.)?, if opc(4, 0.)? != 0. { 1. } else { 0. });
-                // futuro(r, np, c, pv) da el saldo con signo contrario.
+                // futuro(r, np, c, pv) gives the balance with the opposite sign.
                 o(raiz(&|r| futuro(r, np, c, pv, t) - fv, opc(5, 0.1)?)?)
             }
             _ => self.mas_escalar(n, v),
@@ -1766,7 +1766,7 @@ impl<'a> Ctx<'a> {
     }
 }
 
-/// Suma compensada: 0,1 diez veces da 1.
+/// Compensated sum: 0.1 ten times gives 1.
 fn suma(v: &[f64]) -> f64 {
     let (mut s, mut c) = (0f64, 0f64);
     for x in v {
@@ -1797,7 +1797,7 @@ fn futuro(r: f64, n: f64, c: f64, pv: f64, t: f64) -> f64 {
     let k = (1. + r).powf(n);
     -(pv * k + c * (1. + r * t) * (k - 1.) / r)
 }
-/// Raíz por Newton y, si se escapa, por bisección.
+/// Root by Newton and, if it escapes, by bisection.
 fn raiz(f: &dyn Fn(f64) -> f64, x0: f64) -> Result<f64, u8> {
     let mut x = x0;
     for _ in 0..60 {
@@ -1830,7 +1830,7 @@ fn raiz(f: &dyn Fn(f64) -> f64, x0: f64) -> Result<f64, u8> {
     }
     Err(NUM)
 }
-/// El formato de TEXTO se escribe en el idioma de quien lo hizo: «dd/mm/aaaa», «#.##0,00».
+/// The format of TEXTO is written in the language of whoever made it: «dd/mm/aaaa», «#.##0,00».
 fn formato_escrito(f: &str) -> String {
     let sin: String = {
         let mut q = false;
@@ -1846,7 +1846,7 @@ fn formato_escrito(f: &str) -> String {
     let es = ultimo.is_some_and(|i| {
         let tras = sin[i + 1..].chars().take_while(|c| cifra(Some(*c))).count();
         let coma = sin.as_bytes()[i] == b',';
-        // Tres cifras tras el separador con «#» delante son millares.
+        // Three digits after the separator with «#» in front are thousands.
         let miles = tras == 3 && sin[..i].ends_with('#') && sin[i + 1..].starts_with('#');
         coma != miles
     });
@@ -1869,7 +1869,7 @@ fn azar() -> f64 {
     let h = std::collections::hash_map::RandomState::new().build_hasher().finish();
     (h >> 11) as f64 / (1u64 << 53) as f64
 }
-/// Segundos de la hora local.
+/// Seconds of local time.
 fn local() -> i64 {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     s + ooxml::desfase_local(s)

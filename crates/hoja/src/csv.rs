@@ -1,11 +1,11 @@
-//! CSV: se enseña el texto tal cual, con los números a la derecha.
+//! CSV: the text is shown as it is, with numbers on the right.
 use crate::estilos::{AlinH, Estilo, Estilos};
 use crate::{Celda, Eje, Error, Fila, Hoja, Libro, Tipo, MAX_COLS, MAX_FILAS};
 use std::path::Path;
 use std::sync::Arc;
 
 const MAX: u64 = 512 << 20;
-/// Windows-1252, posiciones 0x80 a 0x9F.
+/// Windows-1252, positions 0x80 to 0x9F.
 const W1252: [char; 32] = [
     '€', '\u{81}', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u{8d}', 'Ž', '\u{8f}', '\u{90}', '‘',
     '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u{9d}', 'ž', 'Ÿ',
@@ -14,7 +14,7 @@ const W1252: [char; 32] = [
 pub(crate) fn decodificar_byte(b: u8) -> char {
     if (0x80..0xA0).contains(&b) { W1252[b as usize - 0x80] } else { b as char }
 }
-/// Windows-1252, si el carácter existe.
+/// Windows-1252, if the character exists.
 pub(crate) fn codificar_char(c: char) -> Option<u8> {
     match c as u32 {
         n @ (0..=0x7F | 0xA0..=0xFF) => Some(n as u8),
@@ -44,7 +44,7 @@ pub fn decodificar(b: Vec<u8>) -> String {
     }
 }
 
-/// El separador que más se repite, de forma constante, en las primeras líneas.
+/// The separator that repeats most, consistently, in the first lines.
 fn separador(s: &str) -> u8 {
     separador_y_duda(s).0
 }
@@ -77,7 +77,7 @@ fn separador_y_duda(s: &str) -> (u8, bool) {
         let min = *v.iter().min().unwrap_or(&0);
         (min, v.iter().sum::<usize>(), v.iter().all(|x| *x == min))
     };
-    // Con coma decimal hay tantas comas como cifras: un `;` constante manda.
+    // With a decimal comma there are as many commas as digits: a consistent `;` wins.
     if matches!(cuenta(b';'), (1.., _, true)) {
         return (b';', false);
     }
@@ -181,7 +181,7 @@ pub fn leer(s: String, nombre: String) -> Libro {
     Libro { hojas: vec![Arc::new(h)], estilos: Arc::new(e), csv: true, ..Default::default() }
 }
 
-/// Dónde acaba el campo que empieza en `i`, sin el separador ni el salto de línea.
+/// Where the field that starts at `i` ends, without the separator or the line break.
 fn fin_campo(b: &[u8], mut i: usize, sep: u8) -> usize {
     if b.get(i) == Some(&b'"') {
         i += 1;
@@ -195,14 +195,14 @@ fn fin_campo(b: &[u8], mut i: usize, sep: u8) -> usize {
     }
     b[i..].iter().position(|x| *x == sep || *x == b'\n').map_or(b.len(), |k| i + k)
 }
-/// Filas de texto pegado, sin comillas ni separadores.
+/// Rows of pasted text, without quotes or separators.
 pub(crate) fn tabla(s: &str, sep: u8) -> Vec<Vec<String>> {
     let b = s.as_bytes();
     let (mut v, mut i) = (vec![vec![]], 0);
     while i < b.len() {
         let z = fin_campo(b, i, sep);
         let t = s[i..z].trim_end_matches('\r');
-        // Unas comillas sueltas al empezar son texto normal.
+        // A stray quote at the start is normal text.
         let t = match t.strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
             Some(d) if d.contains(['\n', '\t', '"']) || sep != b'\t' => d.replace("\"\"", "\""),
             _ => t.to_string(),
@@ -224,7 +224,7 @@ enum Codigo {
     Utf16(bool),
     Windows,
 }
-/// El archivo de partida, para cambiar solo las líneas que toque.
+/// The original file, to change only the lines that need it.
 pub struct Origen {
     s: String,
     codigo: Codigo,
@@ -289,7 +289,7 @@ impl Origen {
             i += 1;
             f += 1;
         }
-        // Filas nuevas, por debajo de lo que había.
+        // New rows, below what was there.
         for n in filas {
             let t = fila(n, &[]);
             if t.is_empty() {
@@ -311,7 +311,7 @@ impl Origen {
                 if let Some(v) = o.chars().map(codificar_char).collect::<Option<Vec<u8>>>() {
                     return v;
                 }
-                // Hay letras que no caben en la codificación de antes.
+                // There are letters that do not fit in the previous encoding.
                 [&[0xEF, 0xBB, 0xBF], o.as_bytes()].concat()
             }
             Codigo::Utf8(marca) => [if marca { &[0xEF, 0xBB, 0xBF][..] } else { &[] }, o.as_bytes()].concat(),
@@ -327,7 +327,7 @@ impl Origen {
 pub fn separador_local() -> u8 {
     if ooxml::regional::actual().decimal == ',' { b';' } else { b',' }
 }
-/// Una hoja como CSV, con lo que se ve en cada celda.
+/// A sheet as CSV, with what is shown in each cell.
 pub fn exportar(l: &Libro, i: usize) -> Vec<u8> {
     let h = &l.hojas[i];
     let sep = separador_local() as char;

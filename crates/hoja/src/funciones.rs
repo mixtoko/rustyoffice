@@ -28,9 +28,9 @@ pub fn error_local(i: usize) -> &'static str {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Ficha {
-    /// Texto entre comillas dobles, con ellas.
+    /// Text between double quotes, quotes included.
     Cadena(String),
-    /// Identificador, referencia o hoja entrecomillada (incluye `!`).
+    /// Identifier, reference or quoted sheet (includes `!`).
     Ident(String),
     Num(String),
     Error(String),
@@ -189,7 +189,7 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
     let c: Vec<char> = f.trim().trim_start_matches('=').chars().collect();
     let (mut q, mut llaves, mut corchetes) = (None, 0, 0);
     let mut i = 0;
-    // Primero la puntuación; los nombres, después.
+    // Punctuation first; names afterwards.
     while i < c.len() {
         let x = c[i];
         if let Some(y) = q {
@@ -234,7 +234,7 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
             '\\' if llaves > 0 => t.push(','),
             ';' => t.push(if llaves > 0 { ';' } else { ',' }),
             ',' if coma_decimal => {
-                // Decimal solo si lo de antes es un número suelto: «SUMA(A1,5)» no lo es.
+                // Decimal only if what comes before is a lone number: «SUMA(A1,5)» is not.
                 let cifras = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
                 let previo = t[..t.len() - cifras].chars().next_back();
                 let suelto = !previo.is_some_and(|p| p.is_alphanumeric() || matches!(p, '$' | '_' | '.' | ':'));
@@ -259,7 +259,7 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
                 let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
                 let u = n.to_uppercase();
                 if func {
-                    // Con o sin tilde: ÍNDICE también vale; y también el nombre en inglés.
+                    // With or without accent: ÍNDICE is valid too; and so is the English name.
                     let Some(f) = por_nombre(&u, cv) else {
                         if u.starts_with("_XLFN.") {
                             o.push_str(n);
@@ -288,7 +288,7 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
             Ficha::Cadena(t) | Ficha::Num(t) | Ficha::Error(t) | Ficha::Op(t) => o.push_str(t),
         }
     }
-    // Los paréntesis que faltan al final se cierran solos, como en Excel.
+    // Missing parentheses at the end are closed automatically, as in Excel.
     let abiertos = fichas(&o).iter().fold(0i32, |n, x| match x {
         Ficha::Op(p) if p == "(" => n + 1,
         Ficha::Op(p) if p == ")" => n - 1,
@@ -301,10 +301,10 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
     argumentos(&e, cv)?;
     Ok(o)
 }
-/// Nombres que da LET, que en el archivo llevan `_xlpm.` delante.
+/// Names given by LET, which in the file have `_xlpm.` in front.
 fn parametros_let(v: &[Ficha]) -> Vec<String> {
     let mut r = vec![];
-    // Por cada LET abierto: profundidad de sus paréntesis y argumento en curso.
+    // For each open LET: depth of its parentheses and current argument.
     let mut pila: Vec<(usize, usize)> = vec![];
     let mut prof = 0;
     for (i, x) in v.iter().enumerate() {
@@ -337,7 +337,7 @@ fn parametros_let(v: &[Ficha]) -> Vec<String> {
     }
     r
 }
-/// Excel da por dañado un archivo con un número imposible de argumentos.
+/// Excel considers a file with an impossible number of arguments damaged.
 fn argumentos(e: &crate::analizar::Expr, cv: &Convenciones) -> Result<(), String> {
     use crate::analizar::Expr::*;
     match e {
@@ -363,7 +363,7 @@ pub fn que_empiezan(p: &str) -> Vec<String> {
     v.truncate(8);
     v
 }
-/// Formato que conviene al resultado de una fórmula, si es una fecha o una hora.
+/// Format that suits the result of a formula, if it is a date or a time.
 pub(crate) fn da_fecha(f: &str) -> Option<&'static str> {
     let n = f.split('(').next().unwrap_or("").to_ascii_uppercase();
     match n.as_str() {
@@ -373,13 +373,13 @@ pub(crate) fn da_fecha(f: &str) -> Option<&'static str> {
         _ => None,
     }
 }
-/// Nombre de hoja listo para una fórmula, con comillas si las necesita.
+/// Sheet name ready for a formula, with quotes if it needs them.
 pub fn citar_hoja(n: &str) -> String {
     let simple = n.chars().all(|c| c.is_alphanumeric() || c == '_') && n.chars().next().is_some_and(|c| c.is_alphabetic()) && ref_a1(n).is_none() && crate::analizar::col_a1(n).is_none();
     if simple { n.into() } else { format!("'{}'", n.replace('\'', "''")) }
 }
 
-/// Referencia A1 con sus marcas `$`: (columna, fija, fila, fija), desde cero.
+/// A1 reference with its `$` marks: (column, absolute, row, absolute), from zero.
 pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
     let cf = t.starts_with('$');
     let r = &t[cf as usize..];
@@ -397,7 +397,7 @@ pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
     Some((c, cf, f, ff))
 }
 
-/// Mueve las referencias relativas, como al copiar la fórmula a otra celda.
+/// Moves relative references, as when copying the formula to another cell.
 pub fn desplazar(f: &str, df: i64, dc: i64) -> String {
     let v = fichas(f);
     let mut o = String::with_capacity(f.len() + 8);
@@ -410,7 +410,7 @@ pub fn desplazar(f: &str, df: i64, dc: i64) -> String {
         if i < saltar {
             continue;
         }
-        // Columnas o filas enteras: `A:B` y `1:3`.
+        // Whole columns or rows: `A:B` and `1:3`.
         let suelta = |x: &Ficha| matches!(x, Ficha::Ident(t) if ref_a1(t).is_none()) || matches!(x, Ficha::Num(_));
         if let Some((a, b, 3)) = crate::analizar::leer_ref(&v, i).filter(|r| r.2 == 3 && suelta(x) && suelta(&v[i + 2])) {
             let d = |b: bool| if b { "$" } else { "" };

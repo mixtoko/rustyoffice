@@ -1,15 +1,15 @@
-//! De texto de fórmula (en inglés, como en el archivo) a expresión.
+//! From formula text (in English, as in the file) to an expression.
 use crate::evaluar::Valor;
 use crate::funciones::{fichas, ref_a1, Ficha};
 use crate::{Libro, Rango, MAX_COLS, MAX_FILAS};
 
 const MAX_FORMULA: usize = 8_192;
 
-/// Esquina de una referencia: columna, fija, fila, fija.
+/// Corner of a reference: column, absolute, row, absolute.
 pub(crate) type Esq = (u32, bool, u32, bool);
 #[derive(Clone, Debug, PartialEq)]
 pub struct Refe {
-    /// Nombre de la hoja; sin él, la de la fórmula.
+    /// Name of the sheet; without it, the formula's own sheet.
     pub(crate) hoja: Option<Box<str>>,
     pub(crate) a: Esq,
     pub(crate) b: Esq,
@@ -18,7 +18,7 @@ pub struct Refe {
 pub enum Expr {
     V(Valor),
     R(Refe),
-    /// Nombre definido o referencia a tabla.
+    /// Defined name or table reference.
     Nombre(String),
     Neg(Box<Expr>),
     Pct(Box<Expr>),
@@ -27,7 +27,7 @@ pub enum Expr {
     Matriz(Vec<Vec<Valor>>),
 }
 
-/// Mínimo, máximo y tipo de argumentos (ver `catalogo`).
+/// Minimum, maximum and kind of arguments (see `catalogo`).
 pub(crate) fn firma(n: &str) -> Option<(usize, usize, char)> {
     crate::catalogo::por_ingles(n).map(|f| (f.min, f.max, f.tipo))
 }
@@ -39,7 +39,7 @@ struct Analizador {
     ops: usize,
 }
 
-/// `$A` o `A`: columna y si es fija.
+/// `$A` or `A`: column and whether it is absolute.
 pub(crate) fn col_a1(t: &str) -> Option<(u32, bool)> {
     let r = t.strip_prefix('$').unwrap_or(t);
     if r.is_empty() || r.len() > 3 || !r.bytes().all(|b| b.is_ascii_alphabetic()) {
@@ -55,7 +55,7 @@ pub(crate) fn fila_a1(t: &str) -> Option<(u32, bool)> {
     let n: u32 = r.parse().ok()?;
     (1..=MAX_FILAS).contains(&n).then_some((n - 1, r.len() != t.len()))
 }
-/// Quita las comillas y el `!` de un nombre de hoja.
+/// Removes the quotes and the `!` from a sheet name.
 pub(crate) fn nombre_hoja(t: &str) -> String {
     let t = t.strip_suffix('!').unwrap_or(t);
     match t.strip_prefix('\'').and_then(|t| t.strip_suffix('\'')) {
@@ -70,7 +70,7 @@ fn texto(f: &Ficha) -> Option<&str> {
         _ => None,
     }
 }
-/// Referencia que empieza en la ficha `i`, y cuántas fichas ocupa (sin contar la hoja).
+/// Reference that starts at token `i`, and how many tokens it takes (not counting the sheet).
 pub(crate) fn leer_ref(v: &[Ficha], i: usize) -> Option<(Esq, Esq, usize)> {
     let a = texto(v.get(i)?)?;
     let dos = v.get(i + 1) == Some(&Ficha::Op(":".into()));
@@ -115,7 +115,7 @@ impl Analizador {
         let mut a = self.nivel(n + 1)?;
         while let Some(o) = self.op().filter(|o| N[n].contains(o)).map(String::from) {
             self.i += 1;
-            // Cada operador encadenado es un nivel más al evaluar.
+            // Each chained operator is one more level when evaluating.
             self.ops += 1;
             if self.ops > 1000 {
                 return None;
@@ -197,7 +197,7 @@ impl Analizador {
             }
             Ficha::Op(_) => return None,
             Ficha::Ident(t) if t.ends_with('!') => {
-                // Otro libro, o varias hojas a la vez.
+                // Another workbook, or several sheets at once.
                 if t.contains(['[', ':']) {
                     return None;
                 }
@@ -214,7 +214,7 @@ impl Analizador {
                     let mut a = vec![];
                     if self.toma(")").is_none() {
                         loop {
-                            // Un argumento vacío cuenta: SI(A1;;3).
+                            // An empty argument counts: SI(A1;;3).
                             a.push(if matches!(self.op(), Some("," | ")")) { Expr::V(Valor::Vacio) } else { self.nivel(0)? });
                             if self.toma(",").is_none() {
                                 break;
@@ -237,7 +237,7 @@ fn cadena(s: &str) -> Option<Valor> {
     (s.len() > 1 && s.ends_with('"')).then(|| Valor::Txt(s[1..s.len() - 1].replace("\"\"", "\"")))
 }
 
-/// Solo la gramática: puede tener funciones que no se saben calcular.
+/// Only the grammar: it may contain functions that cannot be computed.
 pub fn analizar(f: &str) -> Option<Expr> {
     if f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
         return None;
@@ -251,11 +251,11 @@ pub fn analizar(f: &str) -> Option<Expr> {
     (a.i == a.v.len()).then_some(e)
 }
 
-/// Funciones que devuelven una referencia.
+/// Functions that return a reference.
 pub(crate) fn da_ref(e: &Expr) -> bool {
     matches!(e, Expr::F(n, _) if matches!(n.as_str(), "INDEX" | "OFFSET" | "INDIRECT"))
 }
-/// Un rango donde va un solo valor es una fórmula matricial: no se sabe calcular.
+/// A range where a single value goes is an array formula: it cannot be computed.
 fn valida(e: &Expr, matriz: bool) -> bool {
     match e {
         Expr::V(_) | Expr::Nombre(_) => true,
@@ -287,22 +287,22 @@ fn valida(e: &Expr, matriz: bool) -> bool {
     }
 }
 
-/// `None` si usa algo que no se sabe calcular.
+/// `None` if it uses something that cannot be computed.
 pub fn compilar(f: &str) -> Option<Expr> {
     analizar(f).filter(|e| valida(e, false))
 }
-/// Para una fórmula matricial ({=…} en Excel), donde los rangos operan celda a celda.
+/// For an array formula ({=…} in Excel), where ranges operate cell by cell.
 pub fn compilar_matriz(f: &str) -> Option<Expr> {
     analizar(f).filter(|e| valida(e, true))
 }
 
-/// Celdas de las que depende una fórmula, aunque no se sepa calcular.
+/// Cells a formula depends on, even if it cannot be computed.
 #[derive(Default, Debug, PartialEq)]
 pub struct Deps {
     pub(crate) rangos: Vec<(usize, Esq, Esq)>,
-    /// Usa algo que cambia de una fila a otra sin ser una referencia relativa.
+    /// Uses something that changes from one row to another without being a relative reference.
     pub(crate) fila: bool,
-    /// No se puede saber: depende de cualquier cambio.
+    /// Cannot be known: it depends on any change.
     pub siempre: bool,
 }
 pub(crate) fn caja(a: &Esq, b: &Esq) -> Rango {

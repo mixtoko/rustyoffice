@@ -1,4 +1,4 @@
-//! Todas las funciones que conoce Ábaco: nombre en el archivo y en español, argumentos y ayuda.
+//! Every function RustyCalc knows: name in the file and in Spanish, arguments and help.
 //! What is shown (name, arguments, help) follows the locale: [`Funcion::nombre`] and company.
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -6,12 +6,12 @@ use std::sync::OnceLock;
 /// English arguments and help, one line per line of `TABLA`: `NAME|syntax|help`.
 const TABLA_EN: &str = include_str!("catalogo_en.txt");
 
-/// Una línea por función: inglés|español|prefijo|mín|máx|tipo|categoría|sintaxis|ayuda.
-/// Prefijo con que se guarda: `-` ninguno, `f` `_xlfn.`, `w` `_xlfn._xlws.`.
-/// Tipo de argumentos: `e` ninguno admite rangos, `r` todos, `m` también operaciones entre
-/// rangos, una cifra los primeros; con `x`, Oficina no la calcula.
-/// Categoría: M matemáticas, E estadística, B búsqueda, T texto, F fecha, L lógica,
-/// I información, $ financieras, D bases de datos, G ingeniería.
+/// One line per function: english|spanish|prefix|min|max|kind|category|syntax|help.
+/// Prefix it is saved with: `-` none, `f` `_xlfn.`, `w` `_xlfn._xlws.`.
+/// Kind of arguments: `e` none accepts ranges, `r` all, `m` also operations between
+/// ranges, a digit the first ones; with `x`, RustyOffice does not compute it.
+/// Category: M math, E statistics, B lookup, T text, F date, L logical,
+/// I information, $ financial, D database, G engineering.
 const TABLA: &str = "\
 SUM|SUMA|-|1|255|r|M|número1;[número2];…|Suma todos los números.
 SUMIF|SUMAR.SI|-|2|3|r|M|rango;criterio;[rango_suma]|Suma las celdas que cumplen un criterio.
@@ -331,25 +331,25 @@ HEX2DEC|HEX.A.DEC|-|1|1|e|G|número|Hexadecimal a decimal.
 DEC2OCT|DEC.A.OCT|-|1|2|e|G|número;[caracteres]|Decimal a octal.
 OCT2DEC|OCT.A.DEC|-|1|1|e|G|número|Octal a decimal.";
 
-/// Una función del catálogo.
+/// A function of the catalog.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Funcion {
     pub ingles: &'static str,
     pub espanol: &'static str,
-    /// Lo que va delante en el archivo: `_xlfn.` en las de Excel 2010 en adelante.
+    /// What goes in front in the file: `_xlfn.` in those from Excel 2010 onwards.
     pub prefijo: &'static str,
     pub min: usize,
     pub max: usize,
     pub tipo: char,
     pub categoria: char,
-    /// Argumentos separados por `;`; los opcionales, entre corchetes.
+    /// Arguments separated by `;`; optional ones in brackets.
     pub sintaxis: &'static str,
     pub ayuda: &'static str,
     pub sintaxis_en: &'static str,
     pub ayuda_en: &'static str,
 }
 impl Funcion {
-    /// Se puede calcular.
+    /// It can be computed.
     pub fn calculable(&self) -> bool {
         self.tipo != 'x'
     }
@@ -364,12 +364,12 @@ impl Funcion {
     pub fn ayuda_local(&self) -> &'static str {
         if ooxml::regional::actual().ingles { self.ayuda_en } else { self.ayuda }
     }
-    /// Argumentos sueltos, para enseñar cuál se está escribiendo.
+    /// Separate arguments, to show which one is being typed.
     pub fn argumentos(&self) -> Vec<&'static str> {
         let s = self.sintaxis_local();
         if s.is_empty() { vec![] } else { s.split(';').collect() }
     }
-    /// Cuál de los argumentos es el número `i` (desde cero): los que se repiten (`…`) se alargan.
+    /// Which of the arguments is number `i` (from zero): the repeating ones (`…`) are extended.
     pub fn argumento_actual(&self, i: usize) -> Option<usize> {
         // The Spanish list decides: both languages have the same shape.
         let a: Vec<&str> = if self.sintaxis.is_empty() { vec![] } else { self.sintaxis.split(';').collect() };
@@ -379,11 +379,11 @@ impl Funcion {
         if i < a.len() && a[i] != "…" {
             return Some(i);
         }
-        // Con «…» se repite el grupo que empieza en el primer argumento numerado.
+        // With «…» the group that starts at the first numbered argument is repeated.
         let k = a.iter().position(|x| *x == "…")?;
         let p = a[..k].iter().position(|x| x.trim_end_matches(']').ends_with('1'))?;
         let raiz = |x: &str| x.trim_matches(['[', ']']).trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
-        // «número1;[número2];…» es uno solo que se repite: el último.
+        // «número1;[número2];…» is a single one that repeats: the last one.
         if a[p..k].iter().all(|x| raiz(x) == raiz(a[p])) {
             return Some(k - 1);
         }
@@ -394,7 +394,7 @@ impl Funcion {
 struct Indice {
     todas: Vec<Funcion>,
     ingles: HashMap<&'static str, usize>,
-    /// En mayúsculas y sin tildes.
+    /// In upper case and without accents.
     espanol: HashMap<String, usize>,
 }
 
@@ -452,12 +452,12 @@ pub(crate) fn sin_tildes(s: &str) -> String {
         .collect()
 }
 
-/// Por su nombre en el archivo, sin prefijos y en mayúsculas.
+/// By its name in the file, without prefixes and in upper case.
 pub fn por_ingles(n: &str) -> Option<&'static Funcion> {
     let i = indice();
     i.ingles.get(n).map(|k| &i.todas[*k])
 }
-/// Por su nombre en español, con o sin tildes.
+/// By its Spanish name, with or without accents.
 pub fn por_espanol(n: &str) -> Option<&'static Funcion> {
     let i = indice();
     i.espanol.get(&sin_tildes(n)).map(|k| &i.todas[*k])
@@ -476,12 +476,12 @@ pub fn por_nombre(n: &str, cv: &ooxml::regional::Convenciones) -> Option<&'stati
     }
     if cv.ingles { por_ingles(u) } else { por_espanol(u).or_else(|| por_ingles(u)) }
 }
-/// Todas, en el orden de la tabla.
+/// All of them, in table order.
 pub fn todas() -> &'static [Funcion] {
     &indice().todas
 }
 
-/// Las más usadas, primero en la lista de sugerencias.
+/// The most used ones, first in the list of suggestions.
 const POPULARES: &[&str] = &[
     "SUM", "IF", "AVERAGE", "COUNT", "COUNTA", "VLOOKUP", "MAX", "MIN", "ROUND", "SUMIF", "COUNTIF", "IFERROR", "AND", "OR", "TODAY", "NOW", "CONCATENATE", "LEFT", "RIGHT", "MID", "LEN",
     "TEXT", "DATE", "YEAR", "MONTH", "DAY", "INDEX", "MATCH", "XLOOKUP", "SUMIFS", "COUNTIFS", "AVERAGEIF", "SUMPRODUCT", "INT", "ABS", "MOD", "TRIM", "UPPER", "LOWER", "SUBSTITUTE",
@@ -489,8 +489,8 @@ const POPULARES: &[&str] = &[
     "HLOOKUP", "OFFSET", "INDIRECT", "ROW", "COLUMN", "ISBLANK", "ISERROR", "ISNUMBER", "NOT", "IFS", "SWITCH", "FILTER", "SORT", "UNIQUE", "TEXTJOIN", "CONCAT", "RAND", "RANDBETWEEN",
 ];
 
-/// Funciones que empiezan por `p` (con o sin tildes) en la lengua de la configuración regional:
-/// las más usadas primero.
+/// Functions that start with `p` (with or without accents) in the locale's language:
+/// the most used first.
 pub fn sugerencias(p: &str, max: usize) -> Vec<&'static Funcion> {
     let p = sin_tildes(p);
     if p.is_empty() {
@@ -507,8 +507,8 @@ pub fn sugerencias(p: &str, max: usize) -> Vec<&'static Funcion> {
     v.into_iter().take(max).map(|x| x.2).collect()
 }
 
-/// Función dentro de cuyos paréntesis está el final de `t` (lo escrito hasta el cursor),
-/// y en qué argumento, desde cero.
+/// Function inside whose parentheses the end of `t` (what is typed up to the cursor) is,
+/// and in which argument, from zero.
 pub fn abierta(t: &str) -> Option<(&'static Funcion, usize)> {
     let sep = ooxml::regional::actual().separador;
     let mut pila: Vec<(Option<&'static Funcion>, usize)> = vec![];
