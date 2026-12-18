@@ -182,6 +182,8 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
         // Page style: background, hidden, transition and what it shows from the master.
         ctx.page_idx = i + 1;
         ctx.alive = alive(&l.shapes);
+        // Animated shapes are named by their effects.
+        ctx.alive.extend(super::animations::targets(&l.animations, &l.shapes));
         let mut dp = String::from("<style:drawing-page-properties");
         if drawing {
             // The only `presentation:` thing a drawing needs: not showing the master's objects.
@@ -212,10 +214,17 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
                     Some(d) if d < 700 => "fast",
                     _ => "medium",
                 };
-                let _ = write!(dp, " presentation:transition-speed=\"{speed}\" smil:type=\"{kind}\" smil:subtype=\"{sub}\"{}", if reverse { " smil:direction=\"reverse\"" } else { "" });
+                let sub = if sub.is_empty() { String::new() } else { format!(" smil:subtype=\"{sub}\"") };
+                let _ = write!(dp, " presentation:transition-speed=\"{speed}\" smil:type=\"{kind}\"{sub}{}", if reverse { " smil:direction=\"reverse\"" } else { "" });
                 let dur = t.dur_ms.unwrap_or(750) as f64 / 1000.;
-                let _ = write!(anim, "<anim:par presentation:node-type=\"timing-root\"><anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{kind}\" smil:subtype=\"{sub}\"{}/></anim:par></anim:par>", if reverse { " smil:direction=\"reverse\"" } else { "" });
+                let _ = write!(anim, "<anim:par smil:begin=\"{id}.begin\"><anim:transitionFilter smil:dur=\"{dur}s\" smil:type=\"{kind}\"{sub}{}/></anim:par>", if reverse { " smil:direction=\"reverse\"" } else { "" });
             }
+        }
+        if !drawing {
+            anim += &super::animations::to_odp(&l.animations, &|t| ctx.alive.contains(&t).then(|| ctx.id_odf(t)));
+        }
+        if !anim.is_empty() {
+            anim = format!("<anim:par presentation:node-type=\"timing-root\">{anim}</anim:par>");
         }
         dp += "/>";
         let style = ctx.auto.set("drawing-page", "dp", format!(">{dp}"));
@@ -282,7 +291,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
     format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
         ctx.auto.xml(),
-        if drawing { format!("<office:drawing>{body}</office:drawing>") } else { format!("<office:presentation>{footers}{body}<presentation:settings presentation:mouse-visible=\"true\"/></office:presentation>") }
+        if drawing { format!("<office:drawing>{body}</office:drawing>") } else { format!("<office:presentation>{footers}{body}{}</office:presentation>", super::show::to_odp(&p.show, &|k| p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1))))) }
     )
 }
 
@@ -825,7 +834,8 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
             }
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{description}</draw:frame>", position(&f.bbox));
+            let plugin = f.clip.and_then(|c| ctx.media.get(c.middle)).map(|m| super::media::odp_plugin(m)).unwrap_or_default();
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{description}</draw:frame>", position(&f.bbox));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());

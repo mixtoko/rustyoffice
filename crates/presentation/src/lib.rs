@@ -1,5 +1,6 @@
 //! PowerPoint presentations: each slide is drawn as a page.
 pub mod animation;
+pub mod animation_pane;
 pub mod edit;
 mod text_edit;
 pub mod template;

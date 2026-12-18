@@ -195,10 +195,12 @@ pub struct Shape {
     pub id: Option<u32>,
     /// Shapes a connector is glued to.
     pub link: Option<Link>,
+    /// A picture that is the poster frame of a video or sound.
+    pub clip: Option<super::media::Clip>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, clip: None }
     }
 }
 
@@ -381,6 +383,8 @@ pub struct Slide {
     /// Whether the master's shapes are shown.
     pub show_master_shapes: bool,
     pub transition: Option<Transition>,
+    /// Object animations of the main sequence, in order.
+    pub animations: Vec<super::animations::Anim>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -401,6 +405,8 @@ pub struct Pres {
     pub title: Option<String>,
     pub author: Option<String>,
     pub warnings: std::collections::BTreeSet<String>,
+    /// Slide show settings and custom shows.
+    pub show: super::show::Show,
 }
 impl Pres {
     /// Index of the media item, without repeating it.

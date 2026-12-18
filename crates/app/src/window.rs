@@ -89,6 +89,10 @@ pub trait Screen {
     fn take_change(&mut self) -> bool {
         false
     }
+    /// A window order the show decided by itself (a preview starting or ending).
+    fn show_command(&mut self) -> Option<WindowCommand> {
+        None
+    }
     /// PRIMARY selection and pasted images (X11), see `ui/clipboard.rs`.
     fn has_text_selection(&mut self) -> bool {
         false
@@ -217,6 +221,9 @@ impl Screen for App {
     }
     fn take_change(&mut self) -> bool {
         App::take_change(self)
+    }
+    fn show_command(&mut self) -> Option<WindowCommand> {
+        App::show_command(self)
     }
 }
 
@@ -598,6 +605,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         self.run_request(e, o);
     }
     fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+        if let Some(o) = self.app.show_command() {
+            self.run_request(e, Some(o));
+        }
         // Idle means no timer at all; the presenter console asks for one tick a second.
         e.set_control_flow(match self.app.next_tick() {
             Some(t) => ControlFlow::WaitUntil(t),
