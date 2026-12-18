@@ -176,7 +176,7 @@ impl App {
         o.push(Orden::Rect { x, y, w, h, color: t.barra });
         o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
         let c = self.fuentes.buscar("Carlito", true, false);
-        let forma = self.fuentes.formar(&c, titulo);
+        let forma = self.fuentes.formar(&c, crate::idioma::tr(titulo));
         o.push(Orden::Texto { x: x + 20., y: y + 30., tam: 17., color: t.texto, forma, giro: 0. });
         (x, y)
     }
