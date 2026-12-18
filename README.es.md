@@ -171,11 +171,15 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 <details>
 <summary>Todo lo que hace hoy RustyDraw</summary>
 
-- Páginas A4 apaisadas con panel de miniaturas (añadir, duplicar, borrar, reordenar).
-- Herramientas de líneas, flechas, conectores que siguen pegados a sus formas cuando se mueven, mano alzada (que se cierra si termina donde empezó), rectángulos, elipses y 20 formas básicas, cuadros de texto e imágenes.
+- Páginas con panel de miniaturas (añadir, duplicar, borrar, reordenar); Archivo > Página para nombre, tamaño (A3, A4, A5, Carta, Legal, 16:9 o a medida) y orientación.
+- Herramientas de líneas, flechas, conectores (estándar en codo, rectos y curvos) que siguen pegados a sus formas cuando se mueven, mano alzada (que se cierra si termina donde empezó), líneas de cota, cuadros de texto e imágenes.
+- Una galería con unas 100 formas: básicas, símbolos, flechas, diagrama de flujo, llamadas y estrellas.
+- Rellenos: color liso, degradados lineales y radiales, tramas y transparencia.
+- Capas: mostrar u ocultar, bloquear, añadir y mover formas entre ellas (se guardan en ODG).
+- Reglas en centímetros, ajuste a otras formas y a la página con líneas guía.
 - Grosor, trazo y puntas de línea, color de relleno y de contorno, giro con el tirador o de 90 en 90°, volteos, agrupar, alinear y distribuir, ajustar a la rejilla (también el giro, de 15 en 15°).
 - Zoom con Ctrl+rueda y desplazamiento, deshacer y rehacer para todo.
-- Guarda ODG; exporta a PDF (todas las páginas) y la página actual a PNG o SVG.
+- Guarda ODG; exporta a PDF (todas las páginas) y la página actual o la selección a PNG o SVG; Insertar > Imagen también acepta SVG como formas editables.
 </details>
 
 ### En todos los programas
