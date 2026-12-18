@@ -1330,3 +1330,54 @@ y {} más: aparecerán al recuperar o descartar estos	and {} more: they will app
 {} no se cerró bien. Tenías estos cambios sin guardar:	{} did not close properly. You had these unsaved changes:
 Versión {}	Version {}
 Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Your own templates will appear here too: save them with File > Save as Template
+# Impress: presenter console, slide sorter, master, animation
+Exportar diapositiva como PNG…	Export Slide as PNG…
+Actual	Current
+Cambiar pantallas	Switch Screens
+Esta diapositiva no tiene notas	This slide has no notes
+Fin de la presentación	End of presentation
+Pantalla negra	Black Screen
+Pausa	Pause
+Reiniciar	Restart
+Seguir	Resume
+Siguiente	Next
+Siguiente  ▶	Next  ▶
+Siguiente: fin de la presentación	Next: end of presentation
+Terminar	End
+Ver la presentación (C)	Show the Slide (C)
+Volver de negro	Leave Black Screen
+◀  Anterior	◀  Previous
+Anterior	Previous
+Consola del presentador (C)	Presenter Console (C)
+Diapositiva	Slide
+Ir a la diapositiva ›	Go to Slide ›
+Terminar la presentación	End Show
+Agrupar	Group
+Animación…	Animation…
+Desagrupar	Ungroup
+Diseño de esta diapositiva	Layout of this slide
+Diseño…	Layout…
+Efecto de entrada o salida de lo elegido	Entrance or exit effect of the selection
+Exportar como imagen PNG…	Export as PNG Image…
+Normal, clasificador de diapositivas, patrón y zoom	Normal, slide sorter, master and zoom
+Patrón de diapositivas (solo lectura)	Slide Master (read-only)
+Acercar	Zoom In
+Ajustar a la ventana	Fit to Window
+Alejar	Zoom Out
+Clasificador de diapositivas	Slide Sorter
+Ctrl+−	Ctrl+−
+Elige antes una forma para animarla	Select a shape to animate first
+Elige una forma para animarla	Select a shape to animate it
+Entrada	Entrance
+Patrón de diapositivas	Slide Master
+Pulsa antes en una celda de la tabla	Click a table cell first
+Quitar animación	Remove Animation
+Salida	Exit
+elige un grupo	select a group
+Animación	Animation
+Diseño	Layout
+Diapositiva {} de {} · pantalla negra	Slide {} of {} · black screen
+Diapositiva {} de {} · pantalla blanca	Slide {} of {} · white screen
+Diapositiva {} de {} · clic {} de {}	Slide {} of {} · click {} of {}
+Exportada la diapositiva {} a {}	Slide {} exported to {}
+No se ha exportado: {}	Not exported: {}
