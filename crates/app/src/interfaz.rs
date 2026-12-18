@@ -1261,6 +1261,7 @@ impl App {
         let cuenta = self.recuento_folio().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.vista() {
             Some(Vista::Word(v)) => Some(if v.laminas.is_some() { trf!("Diapositiva {} de {}", v.pagina_actual() + 1, v.paginas.len()) } else { trf!("Página {} de {}", v.pagina_actual() + 1, v.paginas.len()) } + &cuenta),
+            Some(Vista::Laminas(v)) if v.en_patron() => v.estado_patron(),
             Some(Vista::Laminas(v)) => Some(if v.es_dibujo() { trf!("Página {} de {}", v.actual + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.actual + 1, v.num()) }),
             _ => None,
         };

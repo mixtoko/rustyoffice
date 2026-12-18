@@ -1489,6 +1489,67 @@ no es una hoja	not a spreadsheet
 no se ha podido cambiar la celda	the cell could not be changed
 ya no se está escribiendo	no longer being edited
 las notas han cambiado	the notes have changed
+# RustyImpress: master view, backgrounds and designs
+Colores y fuentes…	Colours and Fonts…
+Colores y fuentes de toda la presentación	Colours and fonts of the whole presentation
+Editar el patrón	Edit Master
+Fondo…	Background…
+Fondo de la diapositiva	Slide background
+Cerrar vista de patrón	Close Master View
+Patrón: {}	Master: {}
+Diseño: {}	Layout: {}
+Patrón	Master
+Este fondo en todas las diapositivas	This Background on All Slides
+Sin fondo propio	No Background of Its Own
+Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
+No se ha puesto el fondo: {}	The background was not set: {}
+esta diapositiva no tiene un color de fondo propio	this slide has no background colour of its own
+la presentación no tiene patrón	the presentation has no master
+esto no tiene fondo	this has no background
+no existe ese diseño	that design does not exist
+la presentación no tiene tema	the presentation has no theme
+el tema está dañado	the theme is damaged
+Azul oscuro	Dark Blue
+Crema	Cream
+Granate	Maroon
+Gris claro	Light Grey
+Gris oscuro	Dark Grey
+Verde claro	Light Green
+Verde oscuro	Dark Green
+Cálido	Warm
+Violeta	Violet
+Mar	Sea
+Clásico	Classic
+Grises	Greys
+Más menús	More menus
+Ver	View
+Encabezado y pie de página…	Header and Footer…
+Encabezado y pie de página	Header and Footer
+Aplicar solo a esta	Apply to This Slide Only
+No mostrar en la diapositiva de título	Don't show on title slide
+Número de diapositiva	Slide number
+Se actualiza sola	Update automatically
+# RustyImpress: animation effects
+Empezar al hacer clic	Start on Click
+Empezar con la anterior	Start With Previous
+Empezar después de la anterior	Start After Previous
+Énfasis	Emphasis
+Aparecer	Appear
+Desvanecer	Fade
+Volar	Fly In
+Barrido	Wipe
+Zoom	Zoom
+Pulso	Pulse
+Girar	Spin
+Trayectoria a la derecha	Motion Path: Right
+Trayectoria a la izquierda	Motion Path: Left
+Trayectoria hacia abajo	Motion Path: Down
+Trayectoria hacia arriba	Motion Path: Up
+Exportar todas como PNG…	Export All Slides as PNG…
+Exportadas {} diapositivas como {}-N.png	Exported {} slides as {}-N.png
+Este tiempo en todas	This Timing on All Slides
+Pasar al hacer clic	Advance on Click
+Pasar sola a los {} s	Advance After {} s
 Pares e impares distintos	Different Odd and Even Pages
 Página X de Y	Page X of Y
      Bordes de página…	     Page Borders…

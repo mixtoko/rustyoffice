@@ -10,7 +10,13 @@ impl VistaLaminas {
     fn medir(&mut self, area: Caja) {
         let [x, y, w, h] = area;
         let pw = (w * 0.16).clamp(110., 210.).min(w * 0.45);
-        let nh = if self.sin_notas { 0. } else { (h * 0.2).clamp(54., 170.).min(h * 0.4) };
+        let nh = if self.en_patron() {
+            super::patron::ALTO_BARRA_PATRON
+        } else if self.sin_notas {
+            0.
+        } else {
+            (h * 0.2).clamp(54., 170.).min(h * 0.4)
+        };
         let (sw, sh) = self.medidas();
         let lienzo = [x + pw, y, (w - pw).max(1.), (h - nh).max(1.)];
         let k = ((lienzo[2] - 40.) / sw).min((lienzo[3] - 36.) / sh).max(0.01);
@@ -32,11 +38,15 @@ impl VistaLaminas {
     }
     pub fn pintar(&mut self, l: &mut Lienzo, pintor: &mut Pintor, f: &mut Fuentes, area: Caja, e: f32, t: &Tema) {
         self.asegurar(f);
-        if self.extra.modo != Modo::Normal {
+        if self.extra.modo == Modo::Clasificador {
             return self.pintar_modo(l, pintor, f, area, e, t);
         }
         self.medir(area);
-        self.pintar_panel(l, pintor, f, e, t);
+        if self.en_patron() {
+            self.pintar_panel_patron(l, pintor, f, e, t);
+        } else {
+            self.pintar_panel(l, pintor, f, e, t);
+        }
         // Zoomed in, the slide stays inside its area.
         let lz = self.sitio.lienzo;
         l.meter_recorte(lz[0] * e, lz[1] * e, lz[2] * e, lz[3] * e);
@@ -347,6 +357,9 @@ impl App {
     /// Notas del orador bajo la diapositiva.
     pub(in crate::interfaz) fn sobre_laminas(&mut self, o: &mut Vec<Orden>, t: &Tema) {
         let Some(v) = self.laminas() else { return };
+        if v.en_patron() {
+            return self.barra_patron(o, t);
+        }
         let n = v.sitio.notas;
         if n[3] < 10. {
             return;
@@ -446,8 +459,20 @@ impl App {
             L("Transición".into(), 94., p(Op::MenuTransicion)),
             L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::MenuVer)),
         ];
+        // The menus at the end that do not fit go into a "»" menu.
+        let fin = v.len() - super::patron::MENUS_FIN.len();
+        let anchos: Vec<f32> = v[fin..].iter().map(|b| if let L(_, w, _) = b { *w + 2. } else { 0. }).collect();
         let mut x = 6.;
-        for b in v {
+        for (k, b) in v.into_iter().enumerate() {
+            if k >= fin {
+                let quedan: f32 = anchos[k - fin..].iter().sum();
+                if x + quedan > aw - 6. && x + anchos[k - fin] + 34. > aw - 6. {
+                    let a = p(Op::Patron(super::OpP::Mas((anchos.len() - (k - fin)) as u8)));
+                    let c = self.casilla(o, x, 30., false, a, t);
+                    self.rotulo(o, "»", c[0] + 15., m, 16., t.texto, true);
+                    break;
+                }
+            }
             if x > aw - 30. {
                 break;
             }
