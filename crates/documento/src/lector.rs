@@ -9,6 +9,8 @@ use std::path::Path;
 const EMU: f32 = 12700.;
 /// Imágenes ya leídas, por parte.
 pub type Imagenes = HashMap<String, Option<Arc<Vec<u8>>>>;
+/// Partes ya analizadas, con los identificadores de sus elementos para poder editarlas.
+pub type Partes = HashMap<String, Nodo>;
 const MAX_ANIDADO: usize = 40;
 
 #[derive(PartialEq)]
@@ -64,6 +66,10 @@ fn pareja(n: &Nodo, k: &str) -> Option<(f32, f32)> {
 
 struct Lec<'a> {
     q: &'a mut Paquete,
+    extra: &'a Partes,
+    /// Cambio registrado en el que está lo que se lee.
+    revision: Option<Arc<Revision>>,
+    hay_cambios: bool,
     e: Estilos,
     n: Numeracion,
     rels: Relaciones,
@@ -75,7 +81,8 @@ struct Lec<'a> {
     cuenta_notas: [i64; 2],
     formato_notas: [String; 2],
     marca_nota: Option<String>,
-    comentarios: HashMap<String, String>,
+    /// Identificador de cada comentario y su posición en la lista.
+    comentarios: HashMap<String, usize>,
     /// Los que abarcan lo que se lee.
     abiertos: Vec<String>,
     imagenes: Imagenes,
@@ -192,7 +199,7 @@ impl Lec<'_> {
     fn pon(&mut self, v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont, id: u32, texto: bool) {
         let largo = c.largo() as u32;
         if largo > 0 {
-            self.fuentes.push(Fuente { id, largo, texto });
+            self.fuentes.push(Fuente { id, largo, texto, borrado: self.borrado });
         }
         poner(v, p, c);
     }
@@ -224,6 +231,10 @@ impl Lec<'_> {
         self.e.aplicar_p(&mut p, pp);
         p.num = num;
         let mut fin = base.clone();
+        let cambio_marca = pp.hijo("rPr").and_then(|r| r.hijo("ins").or(r.hijo("del"))).map(|x| {
+            self.hay_cambios = true;
+            Arc::new(revision(x, if x.es("ins") { TipoRev::Insertado } else { TipoRev::Borrado }))
+        });
         if let Some(r) = pp.hijo("rPr") {
             if let Some(s) = r.hijo("rStyle").and_then(|s| s.atr("val")) {
                 self.e.caracter(&mut fin, s);
@@ -260,7 +271,7 @@ impl Lec<'_> {
         let fuentes = std::mem::replace(&mut self.fuentes, antes);
         // Solo hacen falta para editar.
         let fuentes = if n.id == 0 { vec![] } else { fuentes };
-        Parrafo { prop: p, trozos, fin: fin.into(), marca, id: n.id, fuentes }
+        Parrafo { prop: p, trozos, fin: fin.into(), marca, id: n.id, fuentes, cambio_marca }
     }
 
     fn contenido(&mut self, n: &Nodo, base: &PropC, enlace: Option<&Arc<str>>, v: &mut Vec<Trozo>) {
@@ -273,8 +284,15 @@ impl Lec<'_> {
         for x in &n.hijos {
             match &*x.nombre {
                 "r" => self.tirada(x, base, enlace, v),
-                "commentRangeStart" => self.abiertos.extend(x.atr("id").filter(|i| self.comentarios.contains_key(*i)).map(String::from)),
-                "commentRangeEnd" => self.abiertos.retain(|i| Some(i.as_str()) != x.atr("id")),
+                "commentRangeStart" => {
+                    if let Some(i) = x.atr("id").and_then(|i| self.comentarios.get(i)).filter(|i| !self.abiertos.contains(&i.to_string())) {
+                        self.abiertos.push(i.to_string());
+                    }
+                }
+                "commentRangeEnd" => {
+                    let k = x.atr("id").and_then(|i| self.comentarios.get(i)).map(|i| i.to_string());
+                    self.abiertos.retain(|i| Some(i) != k.as_ref());
+                }
                 "hyperlink" => {
                     let d: Option<Arc<str>> = x
                         .rel("id")
@@ -284,21 +302,18 @@ impl Lec<'_> {
                         .map(Into::into);
                     self.contenido(x, base, d.as_ref().or(enlace), v);
                 }
-                "ins" | "moveTo" => {
-                    self.avisar("control de cambios mostrado como aceptado");
+                "ins" | "moveTo" | "del" | "moveFrom" => {
+                    self.hay_cambios = true;
+                    let borra = x.es("del") || x.es("moveFrom");
+                    let r = Arc::new(revision(x, if borra { TipoRev::Borrado } else { TipoRev::Insertado }));
+                    // Lo borrado dentro de algo insertado sigue siendo borrado.
+                    let antes = (self.revision.clone(), self.borrado);
+                    if borra || !self.borrado {
+                        self.revision = Some(r);
+                    }
+                    self.borrado |= borra;
                     self.contenido(x, base, enlace, v);
-                }
-                "del" | "moveFrom" => {
-                    self.avisar("control de cambios mostrado como aceptado");
-                    let mut r = vec![];
-                    x.recorrer(&mut |y| {
-                        if y.es("r") {
-                            r.push(y);
-                        }
-                    });
-                    let (antes, c) = (std::mem::replace(&mut self.borrado, true), Arc::new(base.clone()));
-                    r.into_iter().for_each(|y| self.piezas(y, &c, v));
-                    self.borrado = antes;
+                    (self.revision, self.borrado) = antes;
                 }
                 "sdt" => {
                     if let Some(c) = x.hijo("sdtContent") {
@@ -335,9 +350,13 @@ impl Lec<'_> {
             self.e.aplicar_c(&mut c, r);
         }
         if !self.abiertos.is_empty() {
-            let t: Vec<&str> = self.abiertos.iter().filter_map(|i| self.comentarios.get(i)).map(String::as_str).collect();
-            c.comentario = Some(t.join("\n\n").into());
+            c.comentario = Some(self.abiertos.join(" ").into());
         }
+        c.cambio = self.revision.clone().or_else(|| {
+            let x = n.hijo("rPr")?.hijo("rPrChange")?;
+            self.hay_cambios = true;
+            Some(Arc::new(revision(x, TipoRev::Formato)))
+        });
         c.enlace = enlace.cloned().or_else(|| self.campos.iter().rev().find_map(|k| k.enlace.clone()));
         let c = Arc::new(c);
         self.piezas(n, &c, v);
@@ -382,6 +401,8 @@ impl Lec<'_> {
                 }
                 // Dentro de las instrucciones de un campo, o del resultado de uno que se recalcula.
                 _ if self.campos.iter().any(|k| !k.resultado || k.tipo != TipoCampo::Otro) => {}
+                "delText" if self.borrado && !c.oculto => self.pon(v, c, Cont::Texto(x.texto.clone()), x.id, true),
+                "tab" if self.borrado && !c.oculto => self.pon(v, c, Cont::Tab, x.id, false),
                 _ if c.oculto || self.borrado => {}
                 "t" => self.pon(v, c, Cont::Texto(x.texto.clone()), x.id, true),
                 "tab" | "ptab" => self.pon(v, c, Cont::Tab, x.id, false),
@@ -457,12 +478,16 @@ impl Lec<'_> {
         let campos = std::mem::take(&mut self.campos);
         self.marca_nota = Some(marca.clone());
         self.en_nota = true;
+        // La nota es otro texto: no está dentro de los comentarios ni de los cambios de su referencia.
+        let abiertos = std::mem::take(&mut self.abiertos);
+        let revision = self.revision.take();
         let bloques = self.bloques(&n, &[]);
+        (self.abiertos, self.revision) = (abiertos, revision);
         self.en_nota = false;
         self.marca_nota = None;
         self.campos = campos;
         self.rels = rels;
-        self.notas.push(Nota { marca, bloques, final_: fin });
+        self.notas.push(Nota { marca, bloques, final_: fin, id: n.atr("id").unwrap_or("").to_string() });
         self.pon(v, c, Cont::Nota(self.notas.len() - 1), nodo, false);
     }
 
@@ -1053,7 +1078,7 @@ impl Lec<'_> {
             let z = match zonas.get(&r) {
                 Some(z) => z.clone(),
                 None => {
-                    let b = match self.q.xml(&r) {
+                    let b = match self.extra.get(&r).cloned().map(Ok).unwrap_or_else(|| self.q.xml(&r)) {
                         Ok(h) => {
                             let nuevas = self.q.relaciones(&r);
                             let ant = std::mem::replace(&mut self.rels, nuevas);
@@ -1121,6 +1146,38 @@ fn poner(v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont) {
     v.push(Trozo { prop: p.clone(), cont: c });
 }
 
+fn revision(x: &Nodo, tipo: TipoRev) -> Revision {
+    let t = |k: &str| -> Arc<str> { x.atr(k).unwrap_or("").chars().take(200).collect::<String>().into() };
+    Revision { tipo, autor: t("author"), fecha: t("date") }
+}
+
+/// Comentarios por identificador, y su lista con respuestas y si están resueltos.
+fn leer_comentarios(c: Option<Nodo>, ext: Option<Nodo>) -> (HashMap<String, usize>, Vec<Comentario>) {
+    let (mut ids, mut v, mut por_parrafo) = (HashMap::new(), vec![], HashMap::new());
+    for c in c.iter().flat_map(|c| c.todos("comment")) {
+        let Some(id) = c.atr("id").filter(|i| v.len() < 20_000 && !ids.contains_key(*i)) else { continue };
+        let mut t = String::new();
+        c.recorrer(&mut |n| match &*n.nombre {
+            "p" => t.push('\n'),
+            "t" => t.push_str(&n.texto),
+            "tab" | "br" => t.push(' '),
+            _ => {}
+        });
+        let x = |k: &str| c.atr(k).unwrap_or("").trim().chars().take(200).collect::<String>();
+        if let Some(p) = c.todos("p").last().and_then(|p| p.atr("w14:paraId").or(p.atr("paraId"))) {
+            por_parrafo.insert(p.to_string(), v.len());
+        }
+        ids.insert(id.to_string(), v.len());
+        v.push(Comentario { id: id.into(), autor: x("author"), iniciales: x("initials"), fecha: x("date"), texto: t.trim().chars().take(4000).collect(), padre: None, resuelto: false });
+    }
+    for e in ext.iter().flat_map(|e| e.todos("commentEx")) {
+        let Some(&i) = e.atr("paraId").and_then(|p| por_parrafo.get(p)) else { continue };
+        v[i].resuelto = matches!(e.atr("done"), Some("1" | "true"));
+        v[i].padre = e.atr("paraIdParent").and_then(|p| por_parrafo.get(p)).copied().filter(|p| *p != i);
+    }
+    (ids, v)
+}
+
 fn tipo_campo(i: &str) -> TipoCampo {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
         "PAGE" => TipoCampo::Pagina,
@@ -1137,13 +1194,27 @@ fn enlace_campo(i: &str) -> Option<Arc<str>> {
 
 impl Documento {
     pub fn abrir(p: &Path) -> Result<Documento, Error> {
-        let mut q = Paquete::abrir(p)?;
+        Self::de_paquete(&mut Paquete::abrir(p)?)
+    }
+    /// Lee el documento de un paquete ya abierto (por ejemplo, uno traducido en memoria).
+    pub fn de_paquete(q: &mut Paquete) -> Result<Documento, Error> {
         let parte = q.principal()?;
         let n = q.xml(&parte)?;
-        Self::leer(&mut q, &parte, &n, &mut HashMap::new())
+        Self::leer(q, &parte, &n, &mut HashMap::new())
     }
     /// Lee el documento a partir de su contenido ya analizado. Las imágenes se reutilizan.
     pub fn leer(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes) -> Result<Documento, Error> {
+        Self::leer_con(q, parte, n, imagenes, &HashMap::new())
+    }
+    /// Solo los comentarios, para cuando cambian sin tocar el texto.
+    pub fn comentarios_con(q: &mut Paquete, parte: &str, extra: &Partes) -> Vec<Comentario> {
+        let rels = q.relaciones(parte);
+        let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
+        let xml_de = |q: &mut Paquete, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
+        leer_comentarios(xml_de(q, "comments"), xml_de(q, "commentsExtended")).1
+    }
+    /// Como `leer`, con otras partes ya analizadas (notas, comentarios, encabezados) que mandan sobre las del paquete.
+    pub fn leer_con(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes, extra: &Partes) -> Result<Documento, Error> {
         let cuerpo = n.hijo("body").filter(|_| n.es("document")).ok_or_else(|| Error::Danado("no es un documento de Word".into()))?;
         let rels = q.relaciones(parte);
         let tema = q.tema(&rels);
@@ -1151,7 +1222,7 @@ impl Documento {
         let mut avisos = BTreeSet::new();
         let mut leer = |q: &mut Paquete, t: &str, que: &str| {
             let p = de(t)?;
-            let x = q.xml(&p);
+            let x = extra.get(&p).cloned().map(Ok).unwrap_or_else(|| q.xml(&p));
             if x.is_err() {
                 avisos.insert(format!("no se pudieron leer {que}"));
             }
@@ -1171,19 +1242,8 @@ impl Documento {
                 }
             }
         }
-        let mut comentarios = HashMap::new();
-        for c in de("comments").and_then(|c| q.xml(&c).ok()).iter().flat_map(|c| c.todos("comment")) {
-            let mut t = c.atr("author").map(|a| format!("{}:", a.trim())).unwrap_or_default();
-            c.recorrer(&mut |n| match &*n.nombre {
-                "p" => t.push('\n'),
-                "t" => t.push_str(&n.texto),
-                "tab" | "br" => t.push(' '),
-                _ => {}
-            });
-            if let Some(id) = c.atr("id").filter(|_| comentarios.len() < 20_000) {
-                comentarios.insert(id.to_string(), t.trim().chars().take(4000).collect());
-            }
-        }
+        let xml_de = |q: &mut Paquete, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
+        let (comentarios, lista) = leer_comentarios(xml_de(q, "comments"), xml_de(q, "commentsExtended"));
         if q.nombres().any(|n| n.ends_with("vbaproject.bin")) {
             avisos.insert("las macros no se ejecutan".into());
         }
@@ -1210,6 +1270,9 @@ impl Documento {
             formato_notas: [fmt("footnotePr", "decimal"), fmt("endnotePr", "lowerRoman")],
             marca_nota: None,
             comentarios,
+            extra,
+            revision: None,
+            hay_cambios: false,
             abiertos: vec![],
             imagenes: std::mem::take(imagenes),
             avisos,
@@ -1219,6 +1282,9 @@ impl Documento {
             fuentes: vec![],
         };
         let mut d = Documento {
+            comentarios: lista,
+            ver_cambios: true,
+            registrar: aj.as_ref().and_then(|a| a.hijo("trackRevisions")).is_some_and(|x| x.activo()),
             pares_impares: aj.as_ref().and_then(|a| a.hijo("evenAndOddHeaders")).is_some_and(|x| x.activo()),
             tab_defecto: aj
                 .as_ref()
@@ -1252,6 +1318,7 @@ impl Documento {
         }
         *imagenes = l.imagenes;
         d.notas = l.notas;
+        d.hay_cambios = l.hay_cambios;
         d.avisos = l.avisos.into_iter().collect();
         Ok(d)
     }
@@ -1301,7 +1368,8 @@ mod pruebas {
         let c = "<w:p><w:r><w:t>a</w:t></w:r><w:commentRangeStart w:id='3'/><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r><w:commentRangeEnd w:id='3'/><w:r><w:t>d</w:t></w:r></w:p>";
         let d = doc(c, &[("comments", "c.xml", "<w:comments><w:comment w:id='3' w:author='Ana'><w:p><w:r><w:t>Ojo</w:t></w:r></w:p></w:comment></w:comments>")]);
         let v: Vec<Option<&str>> = (0..2).flat_map(|i| &par(&d, i).trozos).map(|t| t.prop.comentario.as_deref()).collect();
-        assert_eq!(v, [None, Some("Ana:\nOjo"), Some("Ana:\nOjo"), None]);
+        assert_eq!(v, [None, Some("0"), Some("0"), None]);
+        assert_eq!(d.texto_comentarios("0"), "Ana: Ojo");
     }
     #[test]
     fn herencia_y_ciclos() {
@@ -1323,9 +1391,13 @@ mod pruebas {
             &[],
         );
         let p = par(&d, 0);
-        assert_eq!(p.texto(), "abhoy");
+        // Lo borrado se lee, marcado, para enseñarlo tachado.
+        assert_eq!(p.texto(), "abxhoy");
+        let t: Vec<_> = p.trozos.iter().take(3).map(|t| t.prop.cambio.as_ref().map(|c| c.tipo)).collect();
+        assert_eq!(t, [None, Some(TipoRev::Insertado), Some(TipoRev::Borrado)]);
+        assert!(d.hay_cambios);
         assert!(matches!(p.trozos.last().unwrap().cont, Cont::NumPagina));
-        assert_eq!(d.avisos, ["control de cambios mostrado como aceptado"]);
+        assert!(d.avisos.is_empty());
     }
     #[test]
     fn campo_sin_cerrar_no_oculta() {
