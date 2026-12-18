@@ -124,6 +124,9 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Validación de datos con listas desplegables.
 - Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño.
 - Comentarios, hipervínculos y pegado especial.
+- Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
+- Dividir la ventana en dos o cuatro paneles con barras que se arrastran; estilos de celda con nombre (Bueno, Malo, Título, Énfasis, Nota…) para aplicar, crear, actualizar y borrar; ambos se guardan en XLSX y ODS.
+- El controlador de relleno continúa días de la semana y meses (Ctrl al arrastrar alterna entre serie y copia); opciones de ordenar por mayúsculas, orden natural, orden de días o meses y de izquierda a derecha.
 - Filtros (autofiltro, filtro estándar con una o dos condiciones unidas por Y u O, los N mayores o menores o el N %), ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
 - Cuadro de nombres y Gestionar nombres (Ctrl+F3) para rangos con nombre de ámbito de libro o de hoja.
 - Combinar celdas, inmovilizar paneles; insertar, ocultar, mover y copiar filas, columnas y hojas, color de pestaña. Proteger la hoja o la estructura del libro con contraseña opcional y eligiendo qué se sigue permitiendo; se entienden y conservan las contraseñas de Excel y LibreOffice, nunca guardadas en claro.
@@ -253,7 +256,7 @@ En Windows y macOS, `cargo build --release -p app` deja el programa en `target/r
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
 - Las macros se conservan al guardar, pero nunca se ejecutan. Los `.doc`, `.xls` y `.ppt` antiguos con contraseña aún no se abren, y la «contraseña para modificar» no se respeta.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
-- RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US. Aún no hay Asistente de funciones: las funciones se escriben con autocompletado y ayuda.
+- RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US.
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 
 ## Contribuir
