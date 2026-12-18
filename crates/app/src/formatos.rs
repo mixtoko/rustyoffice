@@ -101,7 +101,15 @@ pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Ve
                 odf::Tipo::Hoja => odf::hojas::de_xlsx(&ooxml),
                 odf::Tipo::Presentacion => odf::laminas::de_pptx(&ooxml),
             }?;
-            Ok((c.bytes, c.avisos))
+            let mut avisos = c.avisos;
+            // Lo que no se tradujo al abrir tampoco llega al archivo nuevo.
+            if odf(propio).is_some() {
+                if let Ok((_, mut antes)) = leer(propio) {
+                    antes.retain(|a| !avisos.contains(a));
+                    avisos.splice(0..0, antes);
+                }
+            }
+            Ok((c.bytes, avisos))
         }
         // Lo traducido al abrir va sin comprimir, para abrir rápido; en disco, comprimido.
         None if odf(propio).is_some() => Ok((recomprimir(&ooxml)?, vec![])),
