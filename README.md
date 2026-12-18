@@ -88,6 +88,10 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back.
 - Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes.
 - Page, column and section breaks; page setup, including columns and page colour.
+- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; so a landscape page in the middle of a document is a section break away.
+- Different odd and even headers and footers, "Page X of Y" in one step, page borders, a line between columns and a text watermark (saved as Word and LibreOffice do).
+- Line spacing (multiple, exact, at least), keep lines together and page break before, a Tabs dialog with leaders, and restart, continue or start numbering at N.
+- Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
 - A navigator (Ctrl+F5) with headings, tables, images, comments and bookmarks that also moves whole chapters.
 - Headers and footers edited in place (double-click) with page number, page count and date fields.
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all) and comments in the margin (add, reply, edit, resolve, delete).
