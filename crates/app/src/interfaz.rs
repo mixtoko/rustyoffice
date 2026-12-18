@@ -34,11 +34,12 @@ mod word;
 mod correspondencia;
 /// Find options and results, and the other tools every app shares.
 mod herramientas;
+pub(crate) use herramientas::contraste::tema as tema_de;
 pub(crate) use correspondencia::dialogo as dialogo_combinar;
 use crate::campo::Campo;
 use crate::vista_hoja::VistaHoja;
 use crate::vista_word::VistaWord;
-use crate::{dentro, libreoffice, Caja, Tema, CLARO, OSCURO};
+use crate::{dentro, libreoffice, Caja, Tema, OSCURO};
 use dibujo::{Fuentes, Lienzo, Orden, Pintor};
 use ::hoja::Libro;
 use maquetacion::Pagina;
@@ -617,7 +618,7 @@ impl App {
         }
     }
     fn tema(&self) -> &'static Tema {
-        if self.oscuro { &OSCURO } else { &CLARO }
+        herramientas::contraste::tema(self.oscuro)
     }
     pub fn titulo(&self) -> String {
         let n = self.suite.componente.nombre();
@@ -2205,12 +2206,12 @@ impl App {
             }?;
             return self.responder(a);
         }
+        if let Some(r) = self.tecla_panel_herr(k, m, texto) {
+            return r;
+        }
         if self.menu.is_some() {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
-        }
-        if let Some(r) = self.tecla_panel_herr(k, m, texto) {
-            return r;
         }
         if self.imp.dialogo.is_some() {
             return self.tecla_imprimir(k, m, texto);

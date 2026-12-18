@@ -4,8 +4,10 @@
 use super::*;
 use busqueda::{Fallo, Opciones, Patron};
 
+pub(super) mod contraste;
 pub(super) mod especiales;
 pub(super) mod propiedades;
+mod teclado;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Hr {
@@ -144,7 +146,7 @@ impl App {
     }
     /// Panels of this module that take every key, before anything else.
     pub(super) fn tecla_panel_herr(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Option<Orden2>> {
-        self.tecla_especiales(k, m, texto)
+        self.tecla_barra(k, m).or_else(|| self.tecla_especiales(k, m, texto))
     }
     pub(super) fn pintar_herr(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         self.pintar_especiales(o, aw, ah, t);
