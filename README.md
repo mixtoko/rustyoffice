@@ -244,7 +244,7 @@ RustyOffice is an alpha: it is used for real documents every day, but expect rou
 - On X11, pasting is not available yet (Wayland is the main target).
 - Windows and macOS builds are new and less tested than Linux.
 
-The [design document](docs/superpowers/specs/2026-12-18-suite-design.md) (in Spanish) describes where the suite is going.
+The [design document](docs/superpowers/specs/2026-12-18-suite-design.md) (written while the apps still had their Spanish working names) describes where the suite is going.
 
 ## Contributing
 Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md). Development follows git flow: **pull requests go to `develop`**. Identifiers and older comments are still in Spanish while they are being translated to English.
