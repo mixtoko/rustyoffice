@@ -89,7 +89,7 @@ dependencies = [
 
 [[package]]
 name = "app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "binary",
  "document",
@@ -156,7 +156,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "binary"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "document",
  "image",
@@ -540,7 +540,7 @@ dependencies = [
 
 [[package]]
 name = "document"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "equations",
  "ooxml",
@@ -608,7 +608,7 @@ checksum = "edf234dd1594d6dd434a8fb8cada51ddbbc593e40e4a01556a0b31c62da2775b"
 
 [[package]]
 name = "encryption"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "equations"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
  "ooxml",
@@ -978,7 +978,7 @@ dependencies = [
 
 [[package]]
 name = "layout"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "document",
  "image",
@@ -1451,7 +1451,7 @@ dependencies = [
 
 [[package]]
 name = "odf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "document",
  "equations",
@@ -1471,7 +1471,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "ooxml"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "image",
  "libc",
@@ -1510,7 +1510,7 @@ dependencies = [
 
 [[package]]
 name = "pdf"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "document",
  "flate2",
@@ -1622,7 +1622,7 @@ dependencies = [
 
 [[package]]
 name = "presentation"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "document",
  "layout",
@@ -1734,7 +1734,7 @@ dependencies = [
 
 [[package]]
 name = "render"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "fontconfig",
  "image",
@@ -1817,7 +1817,7 @@ checksum = "e1cf6437eb19a8f4a6cc0f7dca544973b0b78843adbfeb3683d1a94a0024a294"
 
 [[package]]
 name = "search"
-version = "0.1.0"
+version = "0.2.0"
 
 [[package]]
 name = "semver"
@@ -2044,14 +2044,14 @@ dependencies = [
 
 [[package]]
 name = "spellcheck"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "spellbook",
 ]
 
 [[package]]
 name = "spreadsheet"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "ooxml",
  "search",
