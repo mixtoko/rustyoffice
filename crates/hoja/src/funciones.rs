@@ -1,16 +1,29 @@
-//! Traducción de fórmulas al español y desplazamiento de referencias.
+//! Formulas as the locale shows and types them (`=SUMA(A1;1,5)` or `=SUM(A1,1.5)`),
+//! to and from the file's canonical form, and moving references.
 use crate::{letras, MAX_COLS, MAX_FILAS};
 
-use crate::catalogo::{por_espanol, por_ingles, sin_tildes};
+use crate::catalogo::{por_ingles, por_local, sin_tildes};
+use ooxml::regional::{actual, Convenciones};
 
-/// Nombre en español de una función del archivo.
-fn nombre(n: &str) -> String {
+/// Name of a function of the file as the locale writes it.
+fn nombre(n: &str, cv: &Convenciones) -> String {
     let mut n = n;
     while let Some(r) = n.strip_prefix("_xlfn.").or(n.strip_prefix("_xlws.")) {
         n = r;
     }
     let u = n.to_ascii_uppercase();
-    por_ingles(&u).map_or(u, |f| f.espanol.to_string())
+    match por_ingles(&u) {
+        Some(f) if !cv.ingles => f.espanol.to_string(),
+        _ => u,
+    }
+}
+/// The message in the locale's language: the app shows it as it comes.
+fn msj(es: String, en: String) -> String {
+    if actual().ingles { en } else { es }
+}
+/// Error name as the locale writes it (`#N/D` or `#N/A`), from its index.
+pub fn error_local(i: usize) -> &'static str {
+    crate::ERRORES.get(i).map_or("#¿?", |e| if actual().ingles { e.0 } else { e.1 })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -109,25 +122,37 @@ pub(crate) fn fichas(f: &str) -> Vec<Ficha> {
     v
 }
 
+/// Old name of [`a_local`]: it follows the locale too.
 pub fn a_espanol(f: &str) -> String {
+    a_local(f)
+}
+/// A formula of the file (without `=`) as the locale shows it.
+pub fn a_local(f: &str) -> String {
+    a_regional(f, actual())
+}
+/// A formula of the file as those conventions show it.
+pub fn a_regional(f: &str, cv: &Convenciones) -> String {
     let v = fichas(f);
-    let mut o = String::new();
+    let mut o = String::with_capacity(f.len() + 8);
     let mut llaves = 0;
     for (i, x) in v.iter().enumerate() {
         match x {
             Ficha::Cadena(t) => o.push_str(t),
-            Ficha::Num(n) => o.push_str(&n.replace('.', ",")),
+            Ficha::Num(n) if cv.decimal != '.' => o.push_str(&n.replace('.', cv.decimal.encode_utf8(&mut [0; 4]))),
+            Ficha::Num(n) => o.push_str(n),
             Ficha::Error(e) => {
                 let u = e.to_ascii_uppercase();
-                o.push_str(crate::ERRORES.iter().find(|x| x.0 == u).map_or(e, |x| x.1))
+                o.push_str(crate::ERRORES.iter().find(|x| x.0 == u).map_or(e, |x| if cv.ingles { x.0 } else { x.1 }))
             }
             Ficha::Ident(t) => {
                 let func = v.get(i + 1) == Some(&Ficha::Op("(".into()));
                 let u = t.to_ascii_uppercase();
                 if let Some(x) = t.get(6..).filter(|_| u.starts_with("_XLPM.")) {
                     o.push_str(x);
-                } else if func || u == "TRUE" || u == "FALSE" {
-                    o.push_str(&nombre(t));
+                } else if func {
+                    o.push_str(&nombre(t, cv));
+                } else if u == "TRUE" || u == "FALSE" {
+                    o.push_str(if u == "TRUE" { cv.verdadero } else { cv.falso });
                 } else {
                     o.push_str(t);
                 }
@@ -141,7 +166,7 @@ pub fn a_espanol(f: &str) -> String {
                     llaves -= 1;
                     o.push('}');
                 }
-                "," => o.push(if llaves > 0 { '\\' } else { ';' }),
+                "," => o.push(if llaves > 0 { cv.columna } else { cv.separador }),
                 p => o.push_str(p),
             },
         }
@@ -149,8 +174,17 @@ pub fn a_espanol(f: &str) -> String {
     o
 }
 
-/// Lo que escribe el usuario, pasado al inglés del archivo.
+/// Old name of [`de_local`]: it follows the locale too.
 pub fn a_ingles(f: &str) -> Result<String, String> {
+    de_local(f)
+}
+/// What the user types, in the locale's conventions, as the file writes it.
+pub fn de_local(f: &str) -> Result<String, String> {
+    de_regional(f, actual())
+}
+/// What the user types with those conventions, as the file writes it.
+pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
+    let coma_decimal = cv.decimal == ',';
     let mut t = String::with_capacity(f.len());
     let c: Vec<char> = f.trim().trim_start_matches('=').chars().collect();
     let (mut q, mut llaves, mut corchetes) = (None, 0, 0);
@@ -199,7 +233,7 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
             }
             '\\' if llaves > 0 => t.push(','),
             ';' => t.push(if llaves > 0 { ';' } else { ',' }),
-            ',' => {
+            ',' if coma_decimal => {
                 // Decimal solo si lo de antes es un número suelto: «SUMA(A1,5)» no lo es.
                 let cifras = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
                 let previo = t[..t.len() - cifras].chars().next_back();
@@ -214,7 +248,7 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
         i += 1;
     }
     if q.is_some() {
-        return Err("falta cerrar unas comillas".into());
+        return Err(msj("falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
     }
     let v = fichas(&t);
     let params = parametros_let(&v);
@@ -226,24 +260,23 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
                 let u = n.to_uppercase();
                 if func {
                     // Con o sin tilde: ÍNDICE también vale; y también el nombre en inglés.
-                    let f = por_espanol(&u).or_else(|| por_ingles(&sin_prefijo(&u)));
-                    let Some(f) = f else {
+                    let Some(f) = por_local(&u) else {
                         if u.starts_with("_XLFN.") {
                             o.push_str(n);
                             continue;
                         }
-                        return Err(format!("no existe la función {u}"));
+                        return Err(msj(format!("no existe la función {u}"), format!("there is no function called {u}")));
                     };
                     if !f.calculable() && f.ingles == "LAMBDA" {
-                        return Err(format!("{u} todavía no se puede escribir en RustyOffice"));
+                        return Err(msj(format!("{u} todavía no se puede escribir en RustyOffice"), format!("{u} cannot be typed in RustyOffice yet")));
                     }
                     o.push_str(f.prefijo);
                     o.push_str(f.ingles);
                 } else if params.contains(&u) {
                     o.push_str("_xlpm.");
                     o.push_str(n);
-                } else if u == "VERDADERO" || u == "FALSO" {
-                    o.push_str(if u == "FALSO" { "FALSE" } else { "TRUE" });
+                } else if u == cv.verdadero || u == cv.falso || u == "TRUE" || u == "FALSE" {
+                    o.push_str(if u == cv.falso || u == "FALSE" { "FALSE" } else { "TRUE" });
                 } else if crate::analizar::leer_ref(&v, i).is_some() || ref_a1(n).is_some() {
                     o.push_str(&u);
                 } else if i > 0 && crate::analizar::leer_ref(&v, i.saturating_sub(2)).is_some_and(|r| r.2 == 3) {
@@ -264,7 +297,7 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
     if (1..60).contains(&abiertos) {
         o.push_str(&")".repeat(abiertos as usize));
     }
-    let e = crate::analizar::analizar(&o).ok_or("la fórmula no está bien escrita")?;
+    let e = crate::analizar::analizar(&o).ok_or_else(|| msj("la fórmula no está bien escrita".into(), "the formula is not well formed".into()))?;
     argumentos(&e)?;
     Ok(o)
 }
@@ -313,7 +346,8 @@ fn argumentos(e: &crate::analizar::Expr) -> Result<(), String> {
         F(n, a) => {
             if let Some((min, max, _)) = crate::analizar::firma(n) {
                 if !(min..=max).contains(&a.len()) {
-                    return Err(format!("{} tiene {} argumentos", nombre(n), if a.len() < min { "pocos" } else { "demasiados" }));
+                    let (n, pocos) = (nombre(n, actual()), a.len() < min);
+                    return Err(msj(format!("{n} tiene {} argumentos", if pocos { "pocos" } else { "demasiados" }), format!("{n} has too {} arguments", if pocos { "few" } else { "many" })));
                 }
             }
             a.iter().try_for_each(argumentos)
@@ -321,17 +355,10 @@ fn argumentos(e: &crate::analizar::Expr) -> Result<(), String> {
         _ => Ok(()),
     }
 }
-fn sin_prefijo(n: &str) -> String {
-    let mut n = n;
-    while let Some(r) = n.strip_prefix("_XLFN.").or(n.strip_prefix("_XLWS.")) {
-        n = r;
-    }
-    n.to_string()
-}
-/// Nombres en español de las funciones que empiezan así, para completar mientras se escribe.
+/// Names (as the locale writes them) of the functions that start like this, to complete while typing.
 pub fn que_empiezan(p: &str) -> Vec<String> {
     let p = sin_tildes(p);
-    let mut v: Vec<String> = crate::catalogo::todas().iter().filter(|f| f.calculable() && sin_tildes(f.espanol).starts_with(&p)).map(|f| f.espanol.to_string()).collect();
+    let mut v: Vec<String> = crate::catalogo::todas().iter().filter(|f| f.calculable() && sin_tildes(f.nombre()).starts_with(&p)).map(|f| f.nombre().to_string()).collect();
     v.sort_by_key(|x| (x.len(), x.clone()));
     v.truncate(8);
     v
