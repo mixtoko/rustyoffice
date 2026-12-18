@@ -6,16 +6,16 @@ license.workspace=true
 repository.workspace=true
 [dependencies]
 ooxml.workspace=true
-dibujo.workspace=true
-documento.workspace=true
-hoja.workspace=true
-maquetacion.workspace=true
+render.workspace=true
+document.workspace=true
+spreadsheet.workspace=true
+layout.workspace=true
 pdf.workspace=true
-presentacion.workspace=true
+presentation.workspace=true
 odf.workspace=true
-binario.workspace=true
-ortografia.workspace=true
-busqueda.workspace=true
+binary.workspace=true
+spellcheck.workspace=true
+search.workspace=true
 # Password-protected files (RustCrypto, pure Rust).
 encryption.workspace=true
 winit={version="0.30",default-features=false,features=["rwh_06"]}
