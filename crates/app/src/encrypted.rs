@@ -80,6 +80,12 @@ pub fn forget(path: &Path) {
     k.retain(|x| x.path != path);
 }
 
+/// Forgets the password of `path` if it is still `tried` (another may have been typed since).
+fn forget_if(path: &Path, tried: &Protection) {
+    let path = normal(path);
+    keys().retain(|x| x.path != path || x.protection.password.as_str() != tried.password.as_str());
+}
+
 fn lookup(path: &Path) -> Option<Protection> {
     let k = keys();
     if k.is_empty() || path.as_os_str().is_empty() {
@@ -167,10 +173,14 @@ pub fn for_save(pending: Option<Password>, tab: Option<&Protection>, dest: &Path
     Ok(pending.map(|password| Protection { password, whole: tab.is_some_and(|t| t.whole) }).or_else(|| tab.cloned()))
 }
 
-fn failure(e: Error) -> String {
+/// A read failed: the message for the tab. A wrong password leaves the key ring at once (the
+/// tab that had the right one keeps its protection in `Tab::password`).
+fn failure(e: Error, path: &Path, tried: &Protection) -> String {
     match e {
-        // The wrong password stays known for the file: a tab that had the right one keeps it.
-        Error::WrongPassword => format!("{WRONG}{WRONG_TEXT}"),
+        Error::WrongPassword => {
+            forget_if(path, tried);
+            format!("{WRONG}{WRONG_TEXT}")
+        }
         Error::Unsupported(s) => trf!("Este archivo usa un cifrado que RustyOffice no conoce ({}).", s),
         Error::Damaged(_) => "El archivo cifrado está dañado o se ha modificado.".into(),
     }
@@ -186,7 +196,7 @@ pub fn open_office(path: &Path, b: &[u8]) -> Option<Result<(Vec<u8>, Vec<String>
     if !office::is_encrypted_package(b) {
         return None;
     }
-    let r = password_for(path).and_then(|k| office::decrypt_checked(b, k.password.as_str()).map_err(failure));
+    let r = password_for(path).and_then(|k| office::decrypt_checked(b, k.password.as_str()).map_err(|e| failure(e, path, &k)));
     Some(r.map(|(z, integrity)| (z, if integrity == office::Integrity::Missing { vec![NO_INTEGRITY.to_string()] } else { vec![] })))
 }
 
@@ -196,7 +206,7 @@ pub fn open_odf(path: &Path, b: Vec<u8>) -> Result<Vec<u8>, String> {
         return Ok(b);
     }
     let k = password_for(path)?;
-    let d = odf::decrypt(&b, k.password.as_str()).map_err(failure)?;
+    let d = odf::decrypt(&b, k.password.as_str()).map_err(|e| failure(e, path, &k))?;
     let props = ooxml::Package::from_bytes(d.bytes.clone()).ok().map(|mut q| ooxml::properties::read(&mut q));
     let path = normal(path);
     if let Some(x) = keys().iter_mut().find(|x| x.path == path) {
@@ -288,8 +298,8 @@ mod tests {
         remember(&b, pw("tres"));
         let e = open_office(&b, &sealed).unwrap().unwrap_err();
         assert_eq!(prompt(&e), Some((WRONG_TEXT, true)));
-        // A wrong password does not take the file's protection away.
-        assert!(lookup(&b).is_some());
+        // A wrong password leaves the key ring at once.
+        assert!(lookup(&b).is_none());
         remember(&b, pw("dos"));
         assert_eq!(open_office(&b, &sealed).unwrap().unwrap(), (plain, vec![]));
         forget(&b);

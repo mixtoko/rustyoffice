@@ -460,6 +460,8 @@ mod tests {
         b.wait();
         assert_eq!(b.app.dialog.as_ref().and_then(|d| d.note.clone()).as_deref(), Some(crate::encrypted::WRONG_TEXT));
         assert!(b.app.tabs[0].password.is_none());
+        // The wrong one is not kept anywhere.
+        assert!(crate::encrypted::opened(&p).is_none());
         type_in(&mut b, "buena");
         enter(&mut b);
         b.wait();
