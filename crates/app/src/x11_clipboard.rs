@@ -6,7 +6,7 @@
 //! sent to one of its windows would be lost there. A single thread sleeps on the socket and only
 //! wakes for selection traffic, so being idle costs nothing. Nothing is opened until the first
 //! copy, paste or selection (see `Lazy`).
-use crate::interfaz::{Emisor, Evento};
+use crate::ui::{EventSender, Event};
 use std::ffi::CString;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
@@ -286,7 +286,7 @@ impl Clipboard {
         }
         let i = &self.0;
         let (_, v) = i.convert(i.selection(s), i.atoms.HTML, PATIENCE)?;
-        crate::portapapeles::decodificar(&v)
+        crate::clipboard::decode(&v)
     }
     /// The image of the selection (PNG, JPEG, GIF or BMP, as the owner gives it).
     pub fn image(&self, s: Selection, av: &Available) -> Option<Vec<u8>> {
@@ -659,15 +659,15 @@ impl Inner {
 pub struct Lazy {
     on: bool,
     clip: Option<Clipboard>,
-    emisor: Option<Emisor>,
+    sender: Option<EventSender>,
     /// Formats of the paste in progress: the text is read first, then HTML or the image.
     paste: Option<Available>,
 }
 impl Lazy {
     /// The window is on X11.
-    pub fn enable(&mut self, emisor: Emisor) {
+    pub fn enable(&mut self, sender: EventSender) {
         self.on = true;
-        self.emisor = Some(emisor);
+        self.sender = Some(sender);
     }
     pub fn on(&self) -> bool {
         self.on
@@ -675,10 +675,10 @@ impl Lazy {
     fn get(&mut self) -> Option<&Clipboard> {
         if self.clip.is_none() && self.on {
             self.clip = Clipboard::connect(None);
-            match (&self.clip, &self.emisor) {
+            match (&self.clip, &self.sender) {
                 (Some(c), Some(em)) => {
                     let em = em.clone();
-                    c.on_deferred(move || em(Evento::PrimaryRequested));
+                    c.on_deferred(move || em(Event::PrimaryRequested));
                 }
                 // Without a server there is nothing to retry.
                 (None, _) => self.on = false,

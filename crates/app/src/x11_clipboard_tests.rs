@@ -149,11 +149,11 @@ fn the_clipboard_manager_keeps_a_copy_on_exit() {
     m.set_selection_owner(w, manager, CURRENT_TIME).unwrap();
     m.sync().unwrap();
     let saved = std::thread::spawn(move || {
-        let next = |pred: &dyn Fn(&Event) -> bool| -> Event {
+        let next = |default_mark: &dyn Fn(&Event) -> bool| -> Event {
             let t = Instant::now();
             loop {
                 if let Some(e) = m.poll_for_event().unwrap() {
-                    if pred(&e) {
+                    if default_mark(&e) {
                         return e;
                     }
                 } else if t.elapsed() > Duration::from_secs(3) {

@@ -1,164 +1,164 @@
 //! Export to PDF and print: the job done in another thread.
-use super::compaginar::{self, Contenido};
-use super::esquema::Esquema;
-use super::imprenta::{Envio, Programas};
+use super::imposition::{self, Content};
+use super::outline::Outline;
+use super::printer::{Submission, Programs};
 use super::*;
 use std::collections::HashMap;
 
 /// What is needed to lay out the pages in another thread.
-pub(super) enum Origen {
+pub(super) enum Origin {
     /// Ready pages and, for a workbook, each sheet's name and first page.
-    Paginas(Arc<Vec<Pagina>>, Vec<(String, usize)>),
-    Libro { libro: Libro, editado: bool, hojas: Vec<usize>, solo: Option<::hoja::Rango> },
+    Pages(Arc<Vec<Page>>, Vec<(String, usize)>),
+    Workbook { workbook: Workbook, edited: bool, sheets: Vec<usize>, only: Option<::spreadsheet::Range> },
 }
 /// Which source pages come out.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) enum Eleccion {
-    Todas,
-    Lista(Vec<usize>),
+pub(super) enum Choice {
+    All,
+    List(Vec<usize>),
     /// As typed by the user, from 1.
-    Intervalo(String),
+    PageRange(String),
 }
 /// Where the PDF bookmarks come from.
-pub(super) enum Marcas {
-    Ninguna,
+pub(super) enum Marks {
+    Nothing,
     /// Text headings: already placed, to be read from the file or, when editing, the styled paragraphs.
-    Texto(Option<Esquema>, Option<PathBuf>, Vec<(u32, String)>),
-    Hojas,
-    Laminas,
+    Text(Option<Outline>, Option<PathBuf>, Vec<(u32, String)>),
+    Sheets,
+    Slides,
 }
-pub(super) enum Destino {
-    Archivo(PathBuf),
+pub(super) enum Target {
+    File(PathBuf),
     /// To the system PDF viewer, to print from there.
     Visor,
-    Impresora(Envio, Programas),
+    Printer(Submission, Programs),
 }
-pub(super) struct Trabajo {
-    pub origen: Origen,
-    pub eleccion: Eleccion,
-    pub contenido: Contenido,
+pub(super) struct Job {
+    pub origin: Origin,
+    pub choice: Choice,
+    pub content: Content,
     /// Notes of each slide.
-    pub notas: Arc<Vec<String>>,
-    pub marcas: Marcas,
-    pub comentarios: bool,
-    /// Outline in the PDF; `marcas` may still be read for the internal link targets.
-    pub marcadores: bool,
-    pub op: pdf::Opciones,
-    pub destino: Destino,
+    pub notes: Arc<Vec<String>>,
+    pub marks: Marks,
+    pub comments: bool,
+    /// Outline in the PDF; `marks` may still be read for the internal link targets.
+    pub bookmarks: bool,
+    pub op: pdf::Options,
+    pub target: Target,
 }
 
 impl App {
     /// Opens the PDF export options; the file is chosen afterwards.
-    pub(super) fn pedir_pdf(&mut self) -> Option<Orden2> {
-        self.confirmar_celda(0, 0);
-        self.abrir_imprimir(super::imprimir::Modo::Pdf);
+    pub(super) fn request_pdf(&mut self) -> Option<WindowCommand> {
+        self.confirm_cell(0, 0);
+        self.open_print(super::print::Mode::Pdf);
         None
     }
     /// The save dialog, for a PDF.
-    pub(super) fn elegir_pdf(&mut self) -> Option<Orden2> {
-        let p = self.pestanas.get(self.actual)?;
-        if p.leyendo {
-            self.anotar("Espera a que termine de leerse");
+    pub(super) fn choose_pdf(&mut self) -> Option<WindowCommand> {
+        let p = self.tabs.get(self.current)?;
+        if p.is_loading {
+            self.notify("Espera a que termine de leerse");
             return None;
         }
-        let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
-        let carpeta = p.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        self.pide_pdf = true;
-        Some(Orden2::GuardarComo { id: p.id, nombre: format!("{base}.pdf"), carpeta, pdf: true })
+        let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
+        let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+        self.wants_pdf = true;
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.pdf"), folder, pdf: true })
     }
     /// The plain job: every page (in a workbook, the visible sheets or the one in view).
-    pub(super) fn trabajo_basico(&mut self, destino: Destino) -> Option<Trabajo> {
-        let p = self.pestanas.get_mut(self.actual)?;
-        let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0).to_string();
-        let imprime = !matches!(destino, Destino::Archivo(_));
-        let (origen, notas) = match &mut p.vista {
-            Vista::Word(v) => (Origen::Paginas(Arc::new(v.paginas.clone()), vec![]), Arc::<Vec<String>>::default()),
-            Vista::Laminas(v) => (Origen::Paginas(Arc::new(v.todas(&mut self.fuentes)), vec![]), Arc::new((0..v.num()).map(|i| v.notas_de(i)).collect())),
-            Vista::Hoja(v) => {
-                let visibles = (0..v.libro.hojas.len()).filter(|i| !v.libro.hojas[*i].oculta).collect();
+    pub(super) fn basic_job(&mut self, target: Target) -> Option<Job> {
+        let p = self.tabs.get_mut(self.current)?;
+        let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
+        let prints = !matches!(target, Target::File(_));
+        let (origin, notes) = match &mut p.view {
+            View::Word(v) => (Origin::Pages(Arc::new(v.pages.clone()), vec![]), Arc::<Vec<String>>::default()),
+            View::Slides(v) => (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new((0..v.num()).map(|i| v.notes_of(i)).collect())),
+            View::Sheet(v) => {
+                let visible = (0..v.workbook.sheets.len()).filter(|i| !v.workbook.sheets[*i].hidden).collect();
                 // When printing, only the sheet in view.
-                let hojas = if imprime { vec![v.idx] } else { visibles };
-                (Origen::Libro { libro: v.libro.clone(), editado: p.editor.is_some(), hojas, solo: None }, Arc::default())
+                let sheets = if prints { vec![v.idx] } else { visible };
+                (Origin::Workbook { workbook: v.workbook.clone(), edited: p.editor.is_some(), sheets, only: None }, Arc::default())
             }
             _ => return None,
         };
-        Some(Trabajo { origen, eleccion: Eleccion::Todas, contenido: Contenido::Paginas, notas, marcas: Marcas::Ninguna, comentarios: false, marcadores: false, op: pdf::Opciones::con_titulo(&base), destino })
+        Some(Job { origin, choice: Choice::All, content: Content::Pages, notes, marks: Marks::Nothing, comments: false, bookmarks: false, op: pdf::Options::with_title(&base), target })
     }
     /// Runs the job in another thread.
-    pub(super) fn hacer_trabajo(&mut self, t: Trabajo) {
-        let em = self.emisor.clone();
-        let Some(p) = self.pestanas.get_mut(self.actual) else { return };
-        if p.leyendo {
-            p.nota = Some("Espera a que termine de leerse".into());
+    pub(super) fn run_job(&mut self, t: Job) {
+        let em = self.sender.clone();
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        if p.is_loading {
+            p.note = Some("Espera a que termine de leerse".into());
             return;
         }
         if p.conversion.is_some() {
-            p.nota = Some("Espera a que termine el PDF anterior".into());
+            p.note = Some("Espera a que termine el PDF anterior".into());
             return;
         }
         let c = Arc::new(AtomicBool::new(false));
-        (p.conversion, p.nota, p.pdf) = (Some(c.clone()), None, true);
-        let (id, archivo) = (p.id, p.titulo.clone());
-        let hilo = move || {
-            let imprime = matches!(t.destino, Destino::Visor);
-            let a_lp = matches!(t.destino, Destino::Impresora(..));
-            let r = catch_unwind(AssertUnwindSafe(|| componer(t, &archivo, &c))).unwrap_or_else(|_| Err("hay algo en el archivo que no se puede pasar a PDF".into()));
-            if a_lp {
-                em(Evento::Imprenta(super::imprimir::Aviso::Impreso(id, r)));
+        (p.conversion, p.note, p.pdf) = (Some(c.clone()), None, true);
+        let (id, file) = (p.id, p.title.clone());
+        let thread = move || {
+            let prints = matches!(t.target, Target::Visor);
+            let to_lp = matches!(t.target, Target::Printer(..));
+            let r = catch_unwind(AssertUnwindSafe(|| compose(t, &file, &c))).unwrap_or_else(|_| Err("hay algo en el archivo que no se puede pasar a PDF".into()));
+            if to_lp {
+                em(Event::Printer(super::print::Warning::Printed(id, r)));
             } else {
-                em(Evento::Pdf(id, r.map(|x| (x.0, x.1)), imprime));
+                em(Event::Pdf(id, r.map(|x| (x.0, x.1)), prints));
             }
-            crate::plataforma::soltar_memoria();
+            crate::platform::release_memory();
         };
-        if std::thread::Builder::new().stack_size(16 << 20).spawn(hilo).is_err() {
+        if std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_err() {
             p.conversion = None;
         }
     }
-    pub(super) fn exportar_pdf(&mut self, ruta: PathBuf) -> Option<Orden2> {
+    pub(super) fn export_pdf(&mut self, path: PathBuf) -> Option<WindowCommand> {
         // With the dialog options, if they were just chosen for this tab.
-        let id = self.pestanas.get(self.actual)?.id;
-        let t = match self.imp.pendiente.take() {
+        let id = self.tabs.get(self.current)?.id;
+        let t = match self.imp.pending.take() {
             Some((i, mut t)) if i == id => {
-                t.destino = Destino::Archivo(ruta);
+                t.target = Target::File(path);
                 Some(t)
             }
-            _ => self.trabajo_basico(Destino::Archivo(ruta)),
+            _ => self.basic_job(Target::File(path)),
         };
         if let Some(t) = t {
-            self.hacer_trabajo(t);
+            self.run_job(t);
         }
         None
     }
     /// For the command line.
-    pub fn exportar(&mut self, ruta: PathBuf) {
-        if let Some(t) = self.trabajo_basico(Destino::Archivo(ruta)) {
-            self.hacer_trabajo(t);
+    pub fn export(&mut self, path: PathBuf) {
+        if let Some(t) = self.basic_job(Target::File(path)) {
+            self.run_job(t);
         }
     }
     /// Failure of the last export.
-    pub fn resultado(&self) -> Result<(), String> {
-        match self.pestanas.first().and_then(|p| p.nota.as_deref()) {
+    pub fn result(&self) -> Result<(), String> {
+        match self.tabs.first().and_then(|p| p.note.as_deref()) {
             Some(n) if n.starts_with("PDF: ") => Err(n[5..].to_string()),
             _ => Ok(()),
         }
     }
-    pub(super) fn imprimir(&mut self) {
-        self.confirmar_celda(0, 0);
-        self.abrir_imprimir(super::imprimir::Modo::Imprimir);
+    pub(super) fn print(&mut self) {
+        self.confirm_cell(0, 0);
+        self.open_print(super::print::Mode::Print);
     }
-    pub(super) fn pdf_hecho(&mut self, id: u64, r: Result<(PathBuf, bool), String>, imprime: bool) {
-        let Some(p) = self.pestanas.iter_mut().find(|p| p.id == id) else { return };
+    pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) {
+        let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         p.conversion = None;
-        p.nota = Some(match r {
-            Ok((f, cortado)) => {
-                let resto = if cortado { " (solo las primeras 3000 páginas)" } else { "" };
-                if imprime {
-                    match libreoffice::abrir_fuera(f.as_os_str()) {
-                        Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", crate::idioma::tr(resto)),
+        p.note = Some(match r {
+            Ok((f, cut)) => {
+                let rest = if cut { " (solo las primeras 3000 páginas)" } else { "" };
+                if prints {
+                    match libreoffice::open_external(f.as_os_str()) {
+                        Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", crate::lang::tr(rest)),
                         Err(e) => e,
                     }
                 } else {
-                    trf!("Exportado a {}{}", f.file_name().unwrap_or_default().to_string_lossy(), crate::idioma::tr(resto))
+                    trf!("Exportado a {}{}", f.file_name().unwrap_or_default().to_string_lossy(), crate::lang::tr(rest))
                 }
             }
             Err(e) => format!("PDF: {e}"),
@@ -167,104 +167,104 @@ impl App {
 }
 
 /// First text of a page, to name its bookmark.
-fn primer_texto(p: &Pagina) -> Option<String> {
-    let t = p.textos.iter().map(|t| t.forma.texto.trim()).find(|t| !t.is_empty())?;
+fn first_text(p: &Page) -> Option<String> {
+    let t = p.texts.iter().map(|t| t.shape.text.trim()).find(|t| !t.is_empty())?;
     Some(t.chars().take(80).collect())
 }
 
 /// Path of the PDF, whether it was truncated and, if printed, printer and job id.
-pub(super) type Hecho = (PathBuf, bool, Option<(String, String)>);
+pub(super) type Done = (PathBuf, bool, Option<(String, String)>);
 
-pub(super) fn componer(t: Trabajo, archivo: &str, c: &AtomicBool) -> Result<Hecho, String> {
-    let (fuente, hojas, cortado) = match t.origen {
-        Origen::Paginas(p, h) => (p, h, false),
-        Origen::Libro { libro, editado, hojas, solo } => {
-            let nombres: Vec<String> = libro.hojas.iter().map(|h| h.nombre.clone()).collect();
-            let (p, cortado, primeras) = VistaHoja::paginas_con(libro, editado, &hojas, archivo, &mut Fuentes::default(), c, solo);
-            let h = primeras.into_iter().filter_map(|(i, k)| Some((nombres.get(i)?.clone(), k))).collect();
-            (Arc::new(p), h, cortado)
+pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String> {
+    let (font, sheets, cut) = match t.origin {
+        Origin::Pages(p, h) => (p, h, false),
+        Origin::Workbook { workbook, edited, sheets, only } => {
+            let names: Vec<String> = workbook.sheets.iter().map(|h| h.name.clone()).collect();
+            let (p, cut, first) = SheetView::pages_with(workbook, edited, &sheets, file, &mut Fonts::default(), c, only);
+            let h = first.into_iter().filter_map(|(i, k)| Some((names.get(i)?.clone(), k))).collect();
+            (Arc::new(p), h, cut)
         }
     };
-    let n = fuente.len();
-    let elegidas: Vec<usize> = match t.eleccion {
-        Eleccion::Todas => (0..n).collect(),
-        Eleccion::Lista(v) => v.into_iter().filter(|i| *i < n).collect(),
-        Eleccion::Intervalo(s) => compaginar::intervalo(&s, n)?,
+    let n = font.len();
+    let selected: Vec<usize> = match t.choice {
+        Choice::All => (0..n).collect(),
+        Choice::List(v) => v.into_iter().filter(|i| *i < n).collect(),
+        Choice::PageRange(s) => imposition::page_range(&s, n)?,
     };
-    if elegidas.is_empty() && !c.load(Relaxed) {
+    if selected.is_empty() && !c.load(Relaxed) {
         return Err("no hay nada que imprimir".into());
     }
     // Output page of each source page (its first appearance).
-    let mut sale: HashMap<usize, usize> = HashMap::new();
-    for (k, i) in elegidas.iter().enumerate() {
-        sale.entry(*i).or_insert(t.contenido.donde(k));
+    let mut source: HashMap<usize, usize> = HashMap::new();
+    for (k, i) in selected.iter().enumerate() {
+        source.entry(*i).or_insert(t.content.place(k));
     }
-    let directas = t.contenido == Contenido::Paginas;
+    let direct = t.content == Content::Pages;
     let mut op = t.op;
-    match t.marcas {
-        Marcas::Ninguna => {}
-        Marcas::Texto(listo, archivo, editado) => {
-            let e = match (listo, archivo) {
+    match t.marks {
+        Marks::Nothing => {}
+        Marks::Text(ready, file, edited) => {
+            let e = match (ready, file) {
                 (Some(e), _) => e,
-                (None, r) if !editado.is_empty() => super::esquema::de_editado(&editado, r.as_deref(), &fuente),
-                (None, Some(r)) => std::fs::read(r).map_err(|e| e.to_string()).and_then(super::esquema::de_archivo).unwrap_or_default(),
-                _ => Esquema::default(),
+                (None, r) if !edited.is_empty() => super::outline::from_edited(&edited, r.as_deref(), &font),
+                (None, Some(r)) => std::fs::read(r).map_err(|e| e.to_string()).and_then(super::outline::from_file).unwrap_or_default(),
+                _ => Outline::default(),
             };
-            let poner = |p: usize, y: f32| if directas { sale.get(&p).map(|q| (*q, y)) } else { sale.get(&p).map(|q| (*q, 0.)) };
-            if t.marcadores {
-                op.marcadores = e.titulos.iter().filter_map(|a| poner(a.pagina, a.y).map(|(pagina, y)| pdf::Marcador { titulo: a.titulo.clone(), nivel: a.nivel, pagina, y })).collect();
+            let set = |p: usize, y: f32| if direct { source.get(&p).map(|q| (*q, y)) } else { source.get(&p).map(|q| (*q, 0.)) };
+            if t.bookmarks {
+                op.bookmarks = e.titles.iter().filter_map(|a| set(a.page, a.y).map(|(page, y)| pdf::Bookmark { title: a.title.clone(), level: a.level, page, y })).collect();
             }
-            op.destinos = e.destinos.into_iter().filter_map(|(k, (p, y))| Some((k, poner(p, y)?))).collect();
+            op.targets = e.targets.into_iter().filter_map(|(k, (p, y))| Some((k, set(p, y)?))).collect();
         }
-        Marcas::Hojas => {
-            op.marcadores = hojas.iter().filter_map(|(nombre, p)| {
+        Marks::Sheets => {
+            op.bookmarks = sheets.iter().filter_map(|(name, p)| {
                 // The first chosen page of that sheet.
-                let fin = hojas.iter().map(|h| h.1).filter(|q| q > p).min().unwrap_or(n);
-                let q = (*p..fin).filter_map(|i| sale.get(&i)).min()?;
-                Some(pdf::Marcador { titulo: nombre.clone(), nivel: 1, pagina: *q, y: 0. })
+                let end = sheets.iter().map(|h| h.1).filter(|q| q > p).min().unwrap_or(n);
+                let q = (*p..end).filter_map(|i| source.get(&i)).min()?;
+                Some(pdf::Bookmark { title: name.clone(), level: 1, page: *q, y: 0. })
             }).collect();
         }
-        Marcas::Laminas => {
-            let contenido = t.contenido;
-            op.marcadores = elegidas.iter().enumerate().map(|(k, i)| {
-                let titulo = primer_texto(&fuente[*i]).map_or(format!("Diapositiva {}", i + 1), |s| format!("{}. {s}", i + 1));
-                pdf::Marcador { titulo, nivel: 1, pagina: contenido.donde(k), y: 0. }
+        Marks::Slides => {
+            let content = t.content;
+            op.bookmarks = selected.iter().enumerate().map(|(k, i)| {
+                let title = first_text(&font[*i]).map_or(format!("Diapositiva {}", i + 1), |s| format!("{}. {s}", i + 1));
+                pdf::Bookmark { title, level: 1, page: content.place(k), y: 0. }
             }).collect();
         }
     }
-    if t.comentarios && directas {
+    if t.comments && direct {
         // One note per comment, where it starts, signed by its author.
-        op.notas = elegidas.iter().enumerate().flat_map(|(k, i)| fuente[*i].globos.iter().map(move |g| {
-            let c = &g.datos;
-            let texto = if c.autor.trim().is_empty() { c.texto.clone() } else { format!("{}: {}", c.autor.trim(), c.texto) };
-            pdf::Nota { pagina: k, caja: [g.x, g.y, 14., g.h.max(14.)], texto }
+        op.notes = selected.iter().enumerate().flat_map(|(k, i)| font[*i].balloons.iter().map(move |g| {
+            let c = &g.data;
+            let text = if c.author.trim().is_empty() { c.text.clone() } else { format!("{}: {}", c.author.trim(), c.text) };
+            pdf::Note { page: k, bbox: [g.x, g.y, 14., g.h.max(14.)], text }
         })).collect();
     }
     // Pages are only copied when they do not all come out as they are.
-    let todas_tal_cual = directas && elegidas.len() == n && elegidas.iter().enumerate().all(|(k, i)| k == *i);
-    let hechas: Vec<Pagina>;
-    let paginas: &[Pagina] = if todas_tal_cual {
-        &fuente
+    let all_as_is = direct && selected.len() == n && selected.iter().enumerate().all(|(k, i)| k == *i);
+    let finished: Vec<Page>;
+    let pages: &[Page] = if all_as_is {
+        &font
     } else {
-        let mut f = Fuentes::default();
-        hechas = (0..t.contenido.cuantas(elegidas.len())).filter_map(|i| compaginar::salida(&fuente, &t.notas, &elegidas, t.contenido, i, &mut f)).collect();
-        &hechas
+        let mut f = Fonts::default();
+        finished = (0..t.content.how_many(selected.len())).filter_map(|i| imposition::output(&font, &t.notes, &selected, t.content, i, &mut f)).collect();
+        &finished
     };
-    let b = pdf::crear_con(paginas, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
-    let base = archivo.rsplit_once('.').map_or(archivo, |x| x.0);
-    let ruta = match &t.destino {
-        Destino::Archivo(r) => r.clone(),
-        _ => libreoffice::carpeta_nueva().map_err(|e| e.to_string())?.join(format!("{}.pdf", base.replace('/', "-"))),
+    let b = pdf::create_with(pages, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
+    let base = file.rsplit_once('.').map_or(file, |x| x.0);
+    let path = match &t.target {
+        Target::File(r) => r.clone(),
+        _ => libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.pdf", base.replace('/', "-"))),
     };
-    ooxml::guardar_atomico(&ruta, &b).map_err(|e| trf!("no se ha guardado: {}", e))?;
-    let enviado = match &t.destino {
-        Destino::Impresora(e, prog) => {
-            let r = prog.enviar(e, &ruta);
+    ooxml::save_atomic(&path, &b).map_err(|e| trf!("no se ha guardado: {}", e))?;
+    let sent = match &t.target {
+        Target::Printer(e, prog) => {
+            let r = prog.send(e, &path);
             // CUPS already has its own copy.
-            let _ = std::fs::remove_file(&ruta);
-            Some((e.impresora.clone(), r?))
+            let _ = std::fs::remove_file(&path);
+            Some((e.printer.clone(), r?))
         }
         _ => None,
     };
-    Ok((ruta, cortado, enviado))
+    Ok((path, cut, sent))
 }

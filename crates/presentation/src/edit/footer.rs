@@ -4,40 +4,40 @@ use super::*;
 
 /// Date on the slides.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum FechaPie {
+pub enum FooterDate {
     /// Today's date, updated whenever the presentation is shown.
     Auto,
     /// A fixed text.
-    Fija(String),
+    Fixed(String),
 }
 /// What the footer of a slide shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Pie {
-    pub fecha: Option<FechaPie>,
-    pub numero: bool,
-    pub texto: Option<String>,
+pub struct Footer {
+    pub date: Option<FooterDate>,
+    pub number: bool,
+    pub text: Option<String>,
 }
 
-const TIPOS_PIE: [&str; 3] = ["dt", "ftr", "sldNum"];
+const FOOTER_TYPES: [&str; 3] = ["dt", "ftr", "sldNum"];
 
 /// Placeholder type of a shape of the tree, if it is one.
-fn tipo_ph(f: &Elem) -> Option<String> {
-    f.elems().find(|h| h.local().starts_with("nv"))?.hijo("nvPr")?.hijo("ph").map(|p| p.atr("type").unwrap_or_else(|| "obj".into()))
+fn ph_type(f: &Elem) -> Option<String> {
+    f.elems().find(|h| h.local().starts_with("nv"))?.child("nvPr")?.child("ph").map(|p| p.attr("type").unwrap_or_else(|| "obj".into()))
 }
 
 impl Editor {
     /// The footer of slide `i` as it is now.
-    pub fn pie(&mut self, i: usize) -> Pie {
-        let mut p = Pie::default();
+    pub fn footer(&mut self, i: usize) -> Footer {
+        let mut p = Footer::default();
         let Ok(x) = self.xml(i) else { return p };
-        for f in arbol_de(&x.0.raiz).into_iter().flat_map(|t| t.elems()) {
-            match tipo_ph(f).as_deref() {
-                Some("sldNum") => p.numero = true,
-                Some("ftr") => p.texto = Some(texto_de(f)),
+        for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
+            match ph_type(f).as_deref() {
+                Some("sldNum") => p.number = true,
+                Some("ftr") => p.text = Some(text_of(f)),
                 Some("dt") => {
                     let mut auto = false;
-                    f.recorrer(&mut |e| auto |= e.es("fld") && e.atr("type").is_some_and(|t| t.starts_with("datetime")));
-                    p.fecha = Some(if auto { FechaPie::Auto } else { FechaPie::Fija(texto_de(f)) });
+                    f.walk(&mut |e| auto |= e.is("fld") && e.attr("type").is_some_and(|t| t.starts_with("datetime")));
+                    p.date = Some(if auto { FooterDate::Auto } else { FooterDate::Fixed(text_of(f)) });
                 }
                 _ => {}
             }
@@ -45,57 +45,57 @@ impl Editor {
         p
     }
     /// Whether slide `i` is a title slide (its layout is, or it has a centred title).
-    pub fn es_portada(&mut self, i: usize) -> bool {
-        let tiene = self.xml(i).is_ok_and(|x| arbol_de(&x.0.raiz).is_some_and(|t| t.elems().any(|f| tipo_ph(f).as_deref() == Some("ctrTitle"))));
-        tiene || self.diseno_de(i).and_then(|k| self.disenos.get(k)).is_some_and(|d| d.marcadores.iter().any(|m| m.0 == "ctrTitle"))
+    pub fn is_title_slide(&mut self, i: usize) -> bool {
+        let has = self.xml(i).is_ok_and(|x| tree_of(&x.0.root).is_some_and(|t| t.elems().any(|f| ph_type(f).as_deref() == Some("ctrTitle"))));
+        has || self.layout_of(i).and_then(|k| self.layouts.get(k)).is_some_and(|d| d.bookmarks.iter().any(|m| m.0 == "ctrTitle"))
     }
-    /// Puts the footer on the slides listed (all in one undo step). With `sin_portada`, title
+    /// Puts the footer on the slides listed (all in one undo step). With `skip_title_slide`, title
     /// slides get none.
-    pub fn poner_pie(&mut self, diapos: &[usize], p: &Pie, sin_portada: bool) -> R<()> {
-        if self.estado.gen > 0 {
-            self.sincronizar();
+    pub fn set_footer(&mut self, slides: &[usize], p: &Footer, skip_title_slide: bool) -> R<()> {
+        if self.state.generation > 0 {
+            self.synchronize();
         }
-        let hoy = fecha_de_hoy();
+        let today = today_date();
         let n = self.num();
-        let diapos: Vec<usize> = diapos.iter().copied().filter(|i| *i < n).collect();
-        self.agrupar(|e| {
-            for i in diapos {
-                let pie = if sin_portada && e.es_portada(i) { Pie::default() } else { p.clone() };
-                let idx = e.idx_pie(i);
-                e.hacer(None, |e| {
-                    let x = e.tocar(i)?;
-                    let pp = x.0.raiz.prefijo().to_string();
-                    let pa = prefijo(&mut x.0.raiz, A, "a");
-                    let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
-                    t.hijos.retain(|h| !matches!(h, Hijo::E(f) if tipo_ph(f).is_some_and(|t| TIPOS_PIE.contains(&t.as_str()))));
-                    let mut n = siguiente_cnv(&x.0.raiz);
-                    let mut nuevas = vec![];
-                    let ph = |tipo: &str, nombre: &str, n: u32, cuerpo: String| {
-                        let idx = idx.iter().find(|x| x.0 == tipo).and_then(|x| x.1.clone()).map_or(String::new(), |k| format!(" idx=\"{k}\""));
-                        let tam = if tipo == "ftr" { "quarter" } else { "half" };
-                        format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{nombre} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{tipo}\" sz=\"{tam}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/><{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p>{cuerpo}</{pa}:p></{pp}:txBody></{pp}:sp>")
+        let slides: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
+        self.group(|e| {
+            for i in slides {
+                let footer = if skip_title_slide && e.is_title_slide(i) { Footer::default() } else { p.clone() };
+                let idx = e.footer_idx(i);
+                e.make(None, |e| {
+                    let x = e.touch(i)?;
+                    let pp = x.0.root.prefix().to_string();
+                    let pa = prefix(&mut x.0.root, A, "a");
+                    let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+                    t.children.retain(|h| !matches!(h, Child::E(f) if ph_type(f).is_some_and(|t| FOOTER_TYPES.contains(&t.as_str()))));
+                    let mut n = next_cnv(&x.0.root);
+                    let mut new_items = vec![];
+                    let ph = |kind: &str, name: &str, n: u32, body: String| {
+                        let idx = idx.iter().find(|x| x.0 == kind).and_then(|x| x.1.clone()).map_or(String::new(), |k| format!(" idx=\"{k}\""));
+                        let size = if kind == "ftr" { "quarter" } else { "half" };
+                        format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/><{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")
                     };
-                    let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::arbol::escapar(s));
-                    if let Some(f) = &pie.fecha {
+                    let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
+                    if let Some(f) = &footer.date {
                         let c = match f {
-                            FechaPie::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{hoy}</{pa}:t></{pa}:fld>"),
-                            FechaPie::Fija(s) => r(s),
+                            FooterDate::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{today}</{pa}:t></{pa}:fld>"),
+                            FooterDate::Fixed(s) => r(s),
                         };
-                        nuevas.push(ph("dt", "Fecha", n, c));
+                        new_items.push(ph("dt", "Fecha", n, c));
                         n += 1;
                     }
-                    if let Some(s) = pie.texto.as_deref().filter(|s| !s.is_empty()) {
-                        nuevas.push(ph("ftr", "Pie de página", n, r(s)));
+                    if let Some(s) = footer.text.as_deref().filter(|s| !s.is_empty()) {
+                        new_items.push(ph("ftr", "Pie de página", n, r(s)));
                         n += 1;
                     }
-                    if pie.numero {
-                        nuevas.push(ph("sldNum", "Número de diapositiva", n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
+                    if footer.number {
+                        new_items.push(ph("sldNum", "Número de diapositiva", n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
                     }
-                    for s in nuevas {
-                        let f = x.0.de_texto(&s);
-                        let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
-                        let k = t.hijos.iter().position(|h| matches!(h, Hijo::E(f) if f.es("extLst"))).unwrap_or(t.hijos.len());
-                        t.hijos.insert(k, Hijo::E(f));
+                    for s in new_items {
+                        let f = x.0.from_text(&s);
+                        let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+                        let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
+                        t.children.insert(k, Child::E(f));
                     }
                     Ok(())
                 })?;
@@ -104,35 +104,35 @@ impl Editor {
         })
     }
     /// `idx` of the date, footer and number placeholders of the slide's layout.
-    fn idx_pie(&mut self, i: usize) -> Vec<(String, Option<String>)> {
-        self.asegurar_patrones();
-        let Some(parte) = self.diseno_de(i).and_then(|k| self.disenos.get(k)).map(|d| d.parte.clone()) else { return vec![] };
-        let Some(k) = self.info_patrones.iter().position(|p| p.parte == parte) else { return vec![] };
-        let Ok(x) = self.xml(PATRON + k) else { return vec![] };
+    fn footer_idx(&mut self, i: usize) -> Vec<(String, Option<String>)> {
+        self.ensure_masters();
+        let Some(part) = self.layout_of(i).and_then(|k| self.layouts.get(k)).map(|d| d.part.clone()) else { return vec![] };
+        let Some(k) = self.master_info.iter().position(|p| p.part == part) else { return vec![] };
+        let Ok(x) = self.xml(MASTER + k) else { return vec![] };
         let mut v = vec![];
-        for f in arbol_de(&x.0.raiz).into_iter().flat_map(|t| t.elems()) {
-            let Some(p) = f.elems().find(|h| h.local().starts_with("nv")).and_then(|n| n.hijo("nvPr")?.hijo("ph")) else { continue };
-            let t = p.atr("type").unwrap_or_default();
-            if TIPOS_PIE.contains(&t.as_str()) {
-                v.push((t, p.atr("idx")));
+        for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
+            let Some(p) = f.elems().find(|h| h.local().starts_with("nv")).and_then(|n| n.child("nvPr")?.child("ph")) else { continue };
+            let t = p.attr("type").unwrap_or_default();
+            if FOOTER_TYPES.contains(&t.as_str()) {
+                v.push((t, p.attr("idx")));
             }
         }
         v
     }
 }
 
-fn texto_de(f: &Elem) -> String {
+fn text_of(f: &Elem) -> String {
     let mut s = String::new();
-    f.recorrer(&mut |e| {
-        if e.es("t") {
-            s.push_str(&e.texto());
+    f.walk(&mut |e| {
+        if e.is("t") {
+            s.push_str(&e.text());
         }
     });
     s
 }
 
 /// Today as day/month/year, in local time if the system says so (UTC otherwise).
-pub fn fecha_de_hoy() -> String {
+pub fn today_date() -> String {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
     let (a, m, d) = civil(s.div_euclid(86_400));
     format!("{d}/{m}/{a}")
@@ -151,5 +151,5 @@ fn civil(z: i64) -> (i64, u32, u32) {
 }
 
 #[cfg(test)]
-#[path = "pruebas_pie.rs"]
-mod pruebas;
+#[path = "footer_tests.rs"]
+mod tests;

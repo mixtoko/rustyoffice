@@ -1,51 +1,51 @@
 //! Numbered and bulleted lists.
-use crate::Alin;
-use ooxml::xml::Nodo;
+use crate::Align;
+use ooxml::xml::Node;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug)]
-pub struct Nivel {
-    inicio: i64,
-    formato: String,
-    texto: String,
-    pub alin: Alin,
+pub struct Level {
+    start: i64,
+    format: String,
+    text: String,
+    pub align: Align,
     pub tab: bool,
-    pub espacio: bool,
-    pub ppr: Option<Nodo>,
-    pub rpr: Option<Nodo>,
-    pub estilo: Option<String>,
+    pub space: bool,
+    pub ppr: Option<Node>,
+    pub rpr: Option<Node>,
+    pub style: Option<String>,
     legal: bool,
 }
 #[derive(Default)]
-pub struct Numeracion {
-    abstractas: HashMap<i64, HashMap<usize, Nivel>>,
-    enlazadas: HashMap<i64, String>,
-    nums: HashMap<i64, (i64, HashMap<usize, (Option<i64>, Option<Nivel>)>)>,
-    cuentas: HashMap<i64, [Option<i64>; 9]>,
-    empezadas: HashSet<(i64, usize)>,
+pub struct Numbering {
+    abstract_nums: HashMap<i64, HashMap<usize, Level>>,
+    linked: HashMap<i64, String>,
+    nums: HashMap<i64, (i64, HashMap<usize, (Option<i64>, Option<Level>)>)>,
+    counts: HashMap<i64, [Option<i64>; 9]>,
+    started: HashSet<(i64, usize)>,
 }
 
-fn nivel(n: &Nodo) -> Nivel {
-    let v = |k: &str| n.hijo(k).and_then(|x| x.atr("val"));
-    Nivel {
-        inicio: v("start").and_then(|s| s.parse().ok()).unwrap_or(0),
-        formato: v("numFmt").unwrap_or("decimal").into(),
-        texto: v("lvlText").unwrap_or("").into(),
-        alin: match v("lvlJc") {
-            Some("right" | "end") => Alin::Derecha,
-            Some("center") => Alin::Centro,
-            _ => Alin::Izquierda,
+fn level(n: &Node) -> Level {
+    let v = |k: &str| n.child(k).and_then(|x| x.attr("val"));
+    Level {
+        start: v("start").and_then(|s| s.parse().ok()).unwrap_or(0),
+        format: v("numFmt").unwrap_or("decimal").into(),
+        text: v("lvlText").unwrap_or("").into(),
+        align: match v("lvlJc") {
+            Some("right" | "end") => Align::Right,
+            Some("center") => Align::Center,
+            _ => Align::Left,
         },
         tab: !matches!(v("suff"), Some("space" | "nothing")),
-        espacio: v("suff") == Some("space"),
-        ppr: n.hijo("pPr").cloned(),
-        rpr: n.hijo("rPr").cloned(),
-        estilo: v("pStyle").map(Into::into),
-        legal: n.hijo("isLgl").is_some_and(|x| x.activo()),
+        space: v("suff") == Some("space"),
+        ppr: n.child("pPr").cloned(),
+        rpr: n.child("rPr").cloned(),
+        style: v("pStyle").map(Into::into),
+        legal: n.child("isLgl").is_some_and(|x| x.active()),
     }
 }
 
-fn letra(n: i64) -> String {
+fn letter(n: i64) -> String {
     // Word repeats the letter: a..z, aa, bb...
     if n < 1 {
         return String::new();
@@ -53,7 +53,7 @@ fn letra(n: i64) -> String {
     let c = (b'a' + ((n - 1) % 26) as u8) as char;
     c.to_string().repeat((((n - 1) / 26) + 1).min(20) as usize)
 }
-fn romano(mut n: i64) -> String {
+fn roman(mut n: i64) -> String {
     if !(1..=3999).contains(&n) {
         return n.to_string();
     }
@@ -69,12 +69,12 @@ fn romano(mut n: i64) -> String {
     }
     s
 }
-pub fn numero(n: i64, f: &str) -> String {
+pub fn number(n: i64, f: &str) -> String {
     match f {
-        "lowerLetter" => letra(n),
-        "upperLetter" => letra(n).to_uppercase(),
-        "lowerRoman" => romano(n),
-        "upperRoman" => romano(n).to_uppercase(),
+        "lowerLetter" => letter(n),
+        "upperLetter" => letter(n).to_uppercase(),
+        "lowerRoman" => roman(n),
+        "upperRoman" => roman(n).to_uppercase(),
         "decimalZero" => format!("{n:02}"),
         "ordinal" => format!("{n}.º"),
         "numberInDash" => format!("- {n} -"),
@@ -85,7 +85,7 @@ pub fn numero(n: i64, f: &str) -> String {
 }
 
 /// Symbol and Wingdings symbols in Unicode.
-pub fn simbolo(c: char) -> char {
+pub fn symbol(c: char) -> char {
     let k = c as u32;
     if !(0xF000..=0xF0FF).contains(&k) {
         return c;
@@ -108,25 +108,25 @@ pub fn simbolo(c: char) -> char {
     }
 }
 
-impl Numeracion {
-    pub fn leer(n: &Nodo) -> Numeracion {
-        let mut s = Numeracion::default();
-        for a in n.todos("abstractNum") {
+impl Numbering {
+    pub fn read(n: &Node) -> Numbering {
+        let mut s = Numbering::default();
+        for a in n.all_items("abstractNum") {
             let Some(id) = a.num("abstractNumId") else { continue };
-            let v = a.todos("lvl").filter_map(|l| Some((l.num::<usize>("ilvl").filter(|i| *i < 9)?, nivel(l)))).collect();
-            s.abstractas.insert(id, v);
-            if let Some(e) = a.hijo("numStyleLink").and_then(|x| x.atr("val")) {
-                s.enlazadas.insert(id, e.into());
+            let v = a.all_items("lvl").filter_map(|l| Some((l.num::<usize>("ilvl").filter(|i| *i < 9)?, level(l)))).collect();
+            s.abstract_nums.insert(id, v);
+            if let Some(e) = a.child("numStyleLink").and_then(|x| x.attr("val")) {
+                s.linked.insert(id, e.into());
             }
         }
-        for x in n.todos("num") {
-            let (Some(id), Some(a)) = (x.num("numId"), x.hijo("abstractNumId").and_then(|a| a.num("val"))) else { continue };
+        for x in n.all_items("num") {
+            let (Some(id), Some(a)) = (x.num("numId"), x.child("abstractNumId").and_then(|a| a.num("val"))) else { continue };
             let o = x
-                .todos("lvlOverride")
+                .all_items("lvlOverride")
                 .filter_map(|o| {
                     Some((
                         o.num::<usize>("ilvl").filter(|i| *i < 9)?,
-                        (o.hijo("startOverride").and_then(|s| s.num("val")), o.hijo("lvl").map(nivel)),
+                        (o.child("startOverride").and_then(|s| s.num("val")), o.child("lvl").map(level)),
                     ))
                 })
                 .collect();
@@ -135,59 +135,59 @@ impl Numeracion {
         s
     }
     /// Follows the links to list styles.
-    pub fn enlazar(&mut self, num_de_estilo: &dyn Fn(&str) -> Option<i64>) {
-        for (a, e) in std::mem::take(&mut self.enlazadas) {
-            let otra = num_de_estilo(&e).and_then(|n| self.nums.get(&n)).map(|n| n.0);
-            if let Some(v) = otra.and_then(|o| self.abstractas.get(&o)).cloned() {
-                self.abstractas.insert(a, v);
+    pub fn link(&mut self, style_num_of: &dyn Fn(&str) -> Option<i64>) {
+        for (a, e) in std::mem::take(&mut self.linked) {
+            let another = style_num_of(&e).and_then(|n| self.nums.get(&n)).map(|n| n.0);
+            if let Some(v) = another.and_then(|o| self.abstract_nums.get(&o)).cloned() {
+                self.abstract_nums.insert(a, v);
             }
         }
     }
-    pub fn nivel(&self, num: i64, l: usize) -> Option<&Nivel> {
+    pub fn level(&self, num: i64, l: usize) -> Option<&Level> {
         let (a, o) = self.nums.get(&num)?;
-        o.get(&l).and_then(|x| x.1.as_ref()).or_else(|| self.abstractas.get(a)?.get(&l))
+        o.get(&l).and_then(|x| x.1.as_ref()).or_else(|| self.abstract_nums.get(a)?.get(&l))
     }
     /// Level the list assigns to a paragraph style.
-    pub fn nivel_de_estilo(&self, num: i64, estilo: &str) -> Option<usize> {
-        (0..9).find(|l| self.nivel(num, *l).is_some_and(|n| n.estilo.as_deref() == Some(estilo)))
+    pub fn level_for_style(&self, num: i64, style: &str) -> Option<usize> {
+        (0..9).find(|l| self.level(num, *l).is_some_and(|n| n.style.as_deref() == Some(style)))
     }
     /// Advances the count and returns the paragraph's marker.
-    pub fn siguiente(&mut self, num: i64, l: usize) -> Option<String> {
+    pub fn next(&mut self, num: i64, l: usize) -> Option<String> {
         let l = l.min(8);
         let abs = self.nums.get(&num)?.0;
-        let forzado = self.nums.get(&num)?.1.get(&l).and_then(|o| o.0);
-        let inicio = |s: &Self, i: usize| s.nivel(num, i).map_or(1, |n| n.inicio);
-        let n0 = inicio(self, l);
-        let mut c = self.cuentas.get(&abs).copied().unwrap_or([None; 9]);
-        if forzado.is_some() && self.empezadas.insert((num, l)) {
-            c[l] = forzado;
+        let forced = self.nums.get(&num)?.1.get(&l).and_then(|o| o.0);
+        let start = |s: &Self, i: usize| s.level(num, i).map_or(1, |n| n.start);
+        let n0 = start(self, l);
+        let mut c = self.counts.get(&abs).copied().unwrap_or([None; 9]);
+        if forced.is_some() && self.started.insert((num, l)) {
+            c[l] = forced;
         } else {
             c[l] = Some(c[l].map_or(n0, |x| x.saturating_add(1)));
         }
         c[l + 1..].fill(None);
         for (i, x) in c.iter_mut().enumerate().take(l) {
             if x.is_none() {
-                *x = Some(inicio(self, i));
+                *x = Some(start(self, i));
             }
         }
-        self.cuentas.insert(abs, c);
-        let nv = self.nivel(num, l)?;
-        if nv.formato == "bullet" {
-            return Some(nv.texto.chars().map(simbolo).collect());
+        self.counts.insert(abs, c);
+        let nv = self.level(num, l)?;
+        if nv.format == "bullet" {
+            return Some(nv.text.chars().map(symbol).collect());
         }
-        if nv.formato == "none" && !nv.texto.contains('%') {
-            return Some(nv.texto.clone());
+        if nv.format == "none" && !nv.text.contains('%') {
+            return Some(nv.text.clone());
         }
         let mut o = String::new();
-        let mut it = nv.texto.chars().peekable();
+        let mut it = nv.text.chars().peekable();
         while let Some(ch) = it.next() {
             match it.peek().and_then(|d| d.to_digit(10)) {
                 Some(d @ 1..=9) if ch == '%' => {
                     it.next();
                     let i = d as usize - 1;
-                    let f = self.nivel(num, i).map_or("decimal", |n| n.formato.as_str());
+                    let f = self.level(num, i).map_or("decimal", |n| n.format.as_str());
                     let f = if nv.legal && i < l { "decimal" } else { f };
-                    o.push_str(&numero(c[i].unwrap_or(1), f));
+                    o.push_str(&number(c[i].unwrap_or(1), f));
                 }
                 _ => o.push(ch),
             }
@@ -197,21 +197,21 @@ impl Numeracion {
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn multinivel() {
+    fn multilevel() {
         let x = "<n><abstractNum abstractNumId='0'><lvl ilvl='0'><start val='1'/><numFmt val='decimal'/><lvlText val='%1.'/></lvl><lvl ilvl='1'><start val='1'/><numFmt val='lowerLetter'/><lvlText val='%1.%2.'/></lvl></abstractNum><num numId='1'><abstractNumId val='0'/></num><num numId='2'><abstractNumId val='0'/><lvlOverride ilvl='0'><startOverride val='5'/></lvlOverride></num></n>";
-        let mut n = Numeracion::leer(&Nodo::leer(x.as_bytes()).unwrap());
-        let mut s = |i, l| n.siguiente(i, l).unwrap();
+        let mut n = Numbering::read(&Node::read(x.as_bytes()).unwrap());
+        let mut s = |i, l| n.next(i, l).unwrap();
         assert_eq!([s(1, 0), s(1, 1), s(1, 1), s(1, 0), s(1, 1), s(2, 0), s(2, 0)], ["1.", "1.a.", "1.b.", "2.", "2.a.", "5.", "6."]);
-        assert_eq!(n.siguiente(9, 0), None);
+        assert_eq!(n.next(9, 0), None);
     }
     #[test]
-    fn formatos() {
-        assert_eq!((numero(28, "lowerLetter"), numero(1994, "upperRoman"), numero(0, "lowerLetter")), ("bb".into(), "MCMXCIV".into(), "".into()));
-        numero(0, "chicago");
-        numero(i64::MAX, "lowerLetter");
-        assert_eq!(simbolo('\u{F0B7}'), '•');
+    fn formats() {
+        assert_eq!((number(28, "lowerLetter"), number(1994, "upperRoman"), number(0, "lowerLetter")), ("bb".into(), "MCMXCIV".into(), "".into()));
+        number(0, "chicago");
+        number(i64::MAX, "lowerLetter");
+        assert_eq!(symbol('\u{F0B7}'), '•');
     }
 }
