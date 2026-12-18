@@ -1298,6 +1298,7 @@ name = "pdf"
 version = "0.1.0"
 dependencies = [
  "dibujo",
+ "documento",
  "flate2",
  "image",
  "maquetacion",

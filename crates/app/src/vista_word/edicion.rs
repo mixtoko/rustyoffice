@@ -4,6 +4,7 @@ use crate::interfaz::{Aspecto, Tecla};
 use dibujo::Fuentes;
 use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
+pub(super) mod combinar;
 
 mod ecuacion;
 

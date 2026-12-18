@@ -212,13 +212,15 @@ impl App {
     fn opciones_herramientas(&self) -> Vec<barra::Opcion> {
         let (activa, auto) = (self.rev().activa, self.orto.autocorreccion);
         let marca = |si: bool, s: &str| format!("{}{s}", if si { "✓ " } else { "     " });
-        vec![
+        let mut v = vec![
             op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
             op(marca(activa, "Revisar al escribir"), "", Accion::Orto(Oo::Activar)),
             op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
             raya(),
             op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
-        ]
+        ];
+        v.extend(self.opciones_correspondencia(&marca));
+        v
     }
     pub(super) fn orden_orto(&mut self, o: Oo) -> Option<Orden2> {
         match o {
