@@ -186,18 +186,6 @@ fn extract_effect(mut click: Elem) -> Option<Elem> {
     ef
 }
 
-fn next_id(root: &Elem) -> u32 {
-    let mut n = 1u32;
-    if let Some(t) = root.child("timing") {
-        t.walk(&mut |e| {
-            if e.is("cTn") {
-                n = n.max(e.attr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0).saturating_add(1));
-            }
-        });
-    }
-    n
-}
-
 /// Sets the delay of an effect on its own `cTn`.
 fn set_delay(ef: &mut Elem, ms: u32) {
     let Some(c) = ef.child_mut("cTn") else { return };
@@ -239,7 +227,7 @@ fn edit(a: &mut Tree, f: impl FnOnce(&mut Vec<(Elem, Start)>, &mut Tree, &mut u3
     let list = primary(&a.root).and_then(children_of).ok_or(CANNOT)?;
     let starts: Vec<Start> = flat(list).ok_or(CANNOT)?.into_iter().map(|x| x.1).collect();
     let lista_id = list.id;
-    let mut n = next_id(&a.root);
+    let mut n = crate::animation::first_free_id(&a.root)?;
     // Out of the tree: clicks, then groups, then effects.
     let path = a.root.path(lista_id).ok_or(CANNOT)?;
     let clics: Vec<Elem> = a.root.at_path_mut(&path).ok_or(CANNOT)?.children.drain(..).filter_map(|h| match h {
