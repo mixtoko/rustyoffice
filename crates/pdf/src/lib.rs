@@ -14,12 +14,12 @@ use tipos::Fuente;
 /// Número corto para el PDF.
 fn n(x: f32) -> String {
     let mut s = String::new();
-    num(&mut s, x);
+    cifra(&mut s, x);
     s
 }
 /// Escribe el número con dos decimales como mucho y sin ceros de sobra, sin pasar por `format!`:
 /// es lo que más se repite al exportar.
-fn num(s: &mut String, x: f32) {
+fn cifra(s: &mut String, x: f32) {
     if !x.is_finite() {
         s.push('0');
         return;
@@ -55,9 +55,9 @@ fn num(s: &mut String, x: f32) {
     s.push_str(std::str::from_utf8(&b[i..]).unwrap_or("0"));
 }
 /// Varios números, cada uno seguido de un espacio.
-fn nums(s: &mut String, v: &[f32]) {
+fn cifras(s: &mut String, v: &[f32]) {
     for x in v {
-        num(s, *x);
+        cifra(s, *x);
         s.push(' ');
     }
 }
@@ -216,7 +216,7 @@ impl Estado<'_> {
             match o {
                 Orden::Rect { x, y, w, h: a, color } => {
                     relleno(&mut s, &mut col, *color);
-                    nums(&mut s, &[*x, h - y - a, *w, *a]);
+                    cifras(&mut s, &[*x, h - y - a, *w, *a]);
                     s.push_str("re f\n");
                 }
                 Orden::Velo { x, y, w, h: a, color, alfa } => {
@@ -225,7 +225,7 @@ impl Estado<'_> {
                     let _ = write!(s, "q /V{k} gs ");
                     rgb_en(&mut s, *color);
                     s.push_str(" rg ");
-                    nums(&mut s, &[*x, h - y - a, *w, *a]);
+                    cifras(&mut s, &[*x, h - y - a, *w, *a]);
                     s.push_str("re f Q\n");
                 }
                 Orden::Linea { x0, y0, x1, y1, grosor, color, patron } => {
@@ -238,14 +238,14 @@ impl Estado<'_> {
                     };
                     if let Some(r) = raya {
                         s.push('[');
-                        num(&mut s, r);
+                        cifra(&mut s, r);
                         s.push_str("] 0 d ");
                     }
-                    num(&mut s, g);
+                    cifra(&mut s, g);
                     s.push_str(" w ");
-                    nums(&mut s, &[*x0, h - y0]);
+                    cifras(&mut s, &[*x0, h - y0]);
                     s.push_str("m ");
-                    nums(&mut s, &[*x1, h - y1]);
+                    cifras(&mut s, &[*x1, h - y1]);
                     s.push_str("l S\n");
                     if raya.is_some() {
                         s += "[] 0 d\n";
@@ -254,7 +254,7 @@ impl Estado<'_> {
                 Orden::Poligono { puntos, color } if puntos.len() > 2 => {
                     relleno(&mut s, &mut col, *color);
                     for (i, q) in puntos.iter().enumerate() {
-                        nums(&mut s, &[q.0, h - q.1]);
+                        cifras(&mut s, &[q.0, h - q.1]);
                         s.push_str(if i == 0 { "m " } else { "l " });
                     }
                     s += "h f\n";
@@ -288,7 +288,7 @@ impl Estado<'_> {
                 Orden::Recorte { x, y, w, h: a } => {
                     pila.push(col);
                     s.push_str("q ");
-                    nums(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
+                    cifras(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
                     s.push_str("re W n\n");
                 }
                 Orden::FinRecorte => {
@@ -333,7 +333,7 @@ impl Estado<'_> {
         let camino = |s: &mut String| {
             for (v, cierra) in &g.contornos {
                 for (i, q) in v.iter().enumerate() {
-                    nums(s, &[q.0, h - q.1]);
+                    cifras(s, &[q.0, h - q.1]);
                     s.push_str(if i == 0 { "m " } else { "l " });
                 }
                 if *cierra {
@@ -484,7 +484,7 @@ impl Estado<'_> {
                     let d = ((*fin - g.x) * 1000.).round();
                     if d != 0. {
                         s.push('>');
-                        num(s, d);
+                        cifra(s, d);
                         s.push('<');
                     }
                     s.push_str(codigo.como_str());
@@ -503,24 +503,24 @@ impl Estado<'_> {
                     let inclina = if c.cursiva_falsa { 12f32.to_radians().tan() } else { 0. };
                     let (px, py) = (x + (g.x * cs - g.y * sn) * tam, y + (g.x * sn + g.y * cs) * tam);
                     s.push(' ');
-                    num(s, tam);
+                    cifra(s, tam);
                     s.push_str(" Tf ");
                     if c.negrita_falsa && !fu.dibujada() {
                         s.push_str("2 Tr ");
-                        num(s, tam / 25.);
+                        cifra(s, tam / 25.);
                         s.push_str(" w ");
                     } else {
                         s.push_str("0 Tr ");
                     }
                     for v in [cs, sn, cs * inclina - sn, sn * inclina + cs] {
                         if giro == 0. {
-                            num(s, v);
+                            cifra(s, v);
                         } else {
                             let _ = write!(s, "{v:.5}");
                         }
                         s.push(' ');
                     }
-                    nums(s, &[px, py]);
+                    cifras(s, &[px, py]);
                     s.push_str("Tm [<");
                     s.push_str(codigo.como_str());
                     abierta = Some((k, grupo, g.y, g.x + ancho));
