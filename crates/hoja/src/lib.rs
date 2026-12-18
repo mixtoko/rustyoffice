@@ -8,6 +8,8 @@ pub mod editar_grafico;
 pub mod notas;
 pub mod enlaces;
 pub mod pegado;
+pub mod pestanas;
+pub mod datos;
 pub mod csv;
 pub mod entrada;
 pub mod estilos;
