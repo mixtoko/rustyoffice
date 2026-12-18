@@ -131,7 +131,7 @@ fn enlaces_internos_externos_y_notas() {
     let l = crear_ya(&p, &Opciones { enlaces: false, notas: vec![], ..op.clone() });
     let t = l.todos().join("\n");
     assert!(!t.contains("/Subtype/Link") && !t.contains("/Subtype/Text"));
-    if let Some(s) = herramienta("pdftotext", &crear_con(&p, &op, &AtomicBool::new(false)).unwrap(), &["-f", "2", "-l", "2"]) {
+    if let Some(s) = herramienta("pdftotext", &crear_con(&p, &op, &AtomicBool::new(false)).unwrap(), &["-enc", "UTF-8", "-f", "2", "-l", "2"]) {
         assert!(s.contains("Página 2") && !s.contains("Página 1"), "{s}");
     }
 }
