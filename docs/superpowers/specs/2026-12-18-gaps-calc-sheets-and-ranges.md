@@ -35,3 +35,12 @@ is missing. Find and replace, hyperlinks and export belong to the "common functi
 8. **Split window** into two or four panes.
 
 Whatever is not done at the end is listed in the report.
+
+## Status at the end of this branch
+- Done: 1 to 5. Along the way: ODS named ranges, print ranges and conditional formats on
+  sheets whose name has a space were lost; ODS text filter conditions used names LibreOffice
+  does not read (`begins` instead of `begins-with`); manual page breaks were lost through ODS
+  and those LibreOffice writes in XLSX (`man="true"`) were not read; pictures with an absolute
+  position were drawn in the first cell.
+- Not done: 6 (formulas that point to other workbooks keep the value saved in the file until
+  they are recalculated), 7 and 8.
