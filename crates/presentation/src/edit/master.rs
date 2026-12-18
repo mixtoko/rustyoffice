@@ -1,45 +1,45 @@
-//! Masters, layouts and themes edited like slides. Each one is a pseudo-slide from `PATRON` on,
+//! Masters, layouts and themes edited like slides. Each one is a pseudo-slide from `MASTER` on,
 //! so moving, resizing, typing, inserting and deleting work on them unchanged, and they share
 //! the slides' undo. An edited one is put back in the package as soon as something is drawn, so
 //! every slide that inherits from it shows the change; undoing it restores the original part.
 use super::*;
 
 /// Index of the first pseudo-slide: masters, layouts and themes.
-pub const PATRON: usize = 1 << 24;
+pub const MASTER: usize = 1 << 24;
 /// At most this many masters and layouts, so a damaged file cannot make the list endless.
-const MAX_PATRONES: usize = 400;
+const MAX_MASTERS: usize = 400;
 
 /// What a pseudo-slide is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clase {
-    Patron,
-    Diseno,
-    Tema,
+pub enum Class {
+    Master,
+    Layout,
+    Theme,
 }
 /// A master, layout or theme of the presentation.
 #[derive(Clone, Debug)]
-pub struct InfoPatron {
-    pub parte: String,
-    pub nombre: String,
-    pub clase: Clase,
+pub struct MasterInfo {
+    pub part: String,
+    pub name: String,
+    pub class: Class,
     /// Position of its master in the list (its own, for a master).
-    pub patron: usize,
+    pub master: usize,
 }
 
 /// A slide or master background.
 #[derive(Clone, Debug, PartialEq)]
-pub enum Fondo {
+pub enum Background {
     /// The one of the layout or master underneath.
-    Heredado,
+    Inherited,
     Color(u32),
     /// Picture bytes and their extension (`png`, `jpg`...), stretched over the slide.
-    Imagen(Vec<u8>, String),
+    Image(Vec<u8>, String),
 }
 
 /// A built-in design: name, the twelve theme colours (dk1, lt1, dk2, lt2, accent1-6, hlink,
 /// folHlink) and the heading and body fonts.
-pub type Tema = (&'static str, [u32; 12], &'static str, &'static str);
-pub const TEMAS: [Tema; 8] = [
+pub type Theme = (&'static str, [u32; 12], &'static str, &'static str);
+pub const THEMES: [Theme; 8] = [
     ("Office", [0x000000, 0xFFFFFF, 0x44546A, 0xE7E6E6, 0x4472C4, 0xED7D31, 0xA5A5A5, 0xFFC000, 0x5B9BD5, 0x70AD47, 0x0563C1, 0x954F72], "Calibri Light", "Calibri"),
     ("Azul", [0x000000, 0xFFFFFF, 0x17406D, 0xDBEFF9, 0x0F6FC6, 0x009DD9, 0x0BD0D9, 0x10CF9B, 0x7CCA62, 0xA5C249, 0x0563C1, 0x5B4F9B], "Calibri", "Calibri"),
     ("Verde", [0x000000, 0xFFFFFF, 0x455F51, 0xE3DED1, 0x549E39, 0x8AB833, 0xC0CF3A, 0x029676, 0x4AB5C4, 0x0989B1, 0x6B9F25, 0xBA6906], "Georgia", "Calibri"),
@@ -49,198 +49,198 @@ pub const TEMAS: [Tema; 8] = [
     ("Clásico", [0x000000, 0xFFFFFF, 0x1F497D, 0xEEECE1, 0x4F81BD, 0xC0504D, 0x9BBB59, 0x8064A2, 0x4BACC6, 0xF79646, 0x0000FF, 0x800080], "Cambria", "Cambria"),
     ("Grises", [0x000000, 0xFFFFFF, 0x000000, 0xF8F8F8, 0xDDDDDD, 0xB2B2B2, 0x969696, 0x808080, 0x5F5F5F, 0x4D4D4D, 0x5F5F5F, 0x919191], "Arial", "Arial"),
 ];
-const NOMBRES_COLOR: [&str; 12] = ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"];
-const ORDEN_CSLD: &[&str] = &["bg", "spTree", "custDataLst", "controls", "extLst"];
+const COLOR_NAMES: [&str; 12] = ["dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6", "hlink", "folHlink"];
+const CSLD_ORDER: &[&str] = &["bg", "spTree", "custDataLst", "controls", "extLst"];
 
 impl Editor {
     /// Lists the masters, layouts and themes the first time they are needed.
-    pub fn asegurar_patrones(&mut self) {
-        if !self.patrones_leidos {
-            self.patrones_leidos = true;
-            self.leer_patrones();
+    pub fn ensure_masters(&mut self) {
+        if !self.parsed_masters {
+            self.parsed_masters = true;
+            self.read_masters();
         }
     }
     /// After undoing to a state from before the masters were listed: they come back unedited.
-    pub(super) fn completar_patrones(&mut self) {
-        if self.estado.patrones.is_empty() && !self.info_patrones.is_empty() {
-            let base = self.sig_ver;
-            self.estado.patrones = self.info_patrones.iter().enumerate().map(|(k, i)| Arc::new(Diapo { parte: i.parte.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notas: None, nueva: false, cambiada: false, ver: base + k as u64 })).collect();
-            self.sig_ver += self.info_patrones.len() as u64;
+    pub(super) fn complete_masters(&mut self) {
+        if self.state.masters.is_empty() && !self.master_info.is_empty() {
+            let base = self.next_version;
+            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, fresh: false, changed: false, show: base + k as u64 })).collect();
+            self.next_version += self.master_info.len() as u64;
         }
     }
     /// Lists the masters with their layouts and themes, as pseudo-slides.
-    fn leer_patrones(&mut self) {
-        let rels = lista_rels(&self.pres_rels, dir_de(&self.pres_parte));
-        let ids: Vec<String> = self.pres.raiz.hijo("sldMasterIdLst").into_iter().flat_map(|l| l.elems()).filter_map(|m| m.atr("r:id")).collect();
-        let mut v: Vec<InfoPatron> = vec![];
-        let mut temas = vec![];
-        for p in ids.iter().filter_map(|i| rels.get(i)).map(|r| r.destino.clone()) {
+    fn read_masters(&mut self) {
+        let rels = list_rels(&self.pres_rels, dir_of(&self.pres_part));
+        let ids: Vec<String> = self.pres.root.child("sldMasterIdLst").into_iter().flat_map(|l| l.elems()).filter_map(|m| m.attr("r:id")).collect();
+        let mut v: Vec<MasterInfo> = vec![];
+        let mut themes = vec![];
+        for p in ids.iter().filter_map(|i| rels.get(i)).map(|r| r.target.clone()) {
             let Ok(x) = self.q.xml(&p) else { continue };
-            if v.len() >= MAX_PATRONES || v.iter().any(|i| clave(&i.parte) == clave(&p)) {
+            if v.len() >= MAX_MASTERS || v.iter().any(|i| key(&i.part) == key(&p)) {
                 continue;
             }
-            let rp = self.q.relaciones(&p);
+            let rp = self.q.relationships(&p);
             let k = v.len();
-            let n_patron = v.iter().filter(|i| i.clase == Clase::Patron).count() + 1;
-            let nombre = x.hijo("cSld").and_then(|c| c.atr("name")).filter(|n| !n.is_empty()).map_or_else(|| format!("{} {n_patron}", tr("Patrón")), String::from);
-            v.push(InfoPatron { parte: p.clone(), nombre, clase: Clase::Patron, patron: k });
-            for l in x.hijo("sldLayoutIdLst").into_iter().flat_map(|l| l.todos("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
-                if v.len() >= MAX_PATRONES || l.externa || !self.q.existe(&l.destino) {
+            let n_master = v.iter().filter(|i| i.class == Class::Master).count() + 1;
+            let name = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map_or_else(|| format!("{} {n_master}", tr("Patrón")), String::from);
+            v.push(MasterInfo { part: p.clone(), name, class: Class::Master, master: k });
+            for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
+                if v.len() >= MAX_MASTERS || l.external || !self.q.exists(&l.target) {
                     continue;
                 }
-                let nombre = self.disenos.iter().find(|d| clave(&d.parte) == clave(&l.destino)).map_or_else(|| tr("Diseño").to_string(), |d| d.nombre.clone());
-                v.push(InfoPatron { parte: l.destino.clone(), nombre, clase: Clase::Diseno, patron: k });
+                let name = self.layouts.iter().find(|d| key(&d.part) == key(&l.target)).map_or_else(|| tr("Diseño").to_string(), |d| d.name.clone());
+                v.push(MasterInfo { part: l.target.clone(), name, class: Class::Layout, master: k });
             }
-            if let Some(t) = rp.values().find(|r| r.tipo == "theme" && !r.externa && self.q.existe(&r.destino)) {
-                if !temas.iter().any(|x: &InfoPatron| clave(&x.parte) == clave(&t.destino)) {
-                    temas.push(InfoPatron { parte: t.destino.clone(), nombre: tr("Tema").into(), clase: Clase::Tema, patron: k });
+            if let Some(t) = rp.values().find(|r| r.kind == "theme" && !r.external && self.q.exists(&r.target)) {
+                if !themes.iter().any(|x: &MasterInfo| key(&x.part) == key(&t.target)) {
+                    themes.push(MasterInfo { part: t.target.clone(), name: tr("Tema").into(), class: Class::Theme, master: k });
                 }
             }
         }
-        v.extend(temas);
-        let mut diapos = vec![];
+        v.extend(themes);
+        let mut slides = vec![];
         for (k, i) in v.iter().enumerate() {
-            diapos.push(Arc::new(Diapo { parte: i.parte.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notas: None, nueva: false, cambiada: false, ver: self.sig_ver }));
-            self.sig_ver += 1;
+            slides.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, fresh: false, changed: false, show: self.next_version }));
+            self.next_version += 1;
         }
-        self.info_patrones = v;
-        self.estado.patrones = diapos;
+        self.master_info = v;
+        self.state.masters = slides;
     }
-    /// Masters, layouts and themes; pseudo-slide `PATRON + k` is entry `k`. Empty until
-    /// [`Editor::asegurar_patrones`] (or [`Editor::patron_de`]) lists them.
-    pub fn patrones(&self) -> &[InfoPatron] {
-        &self.info_patrones
+    /// Masters, layouts and themes; pseudo-slide `MASTER + k` is entry `k`. Empty until
+    /// [`Editor::ensure_masters`] (or [`Editor::master_of`]) lists them.
+    pub fn masters(&self) -> &[MasterInfo] {
+        &self.master_info
     }
     /// The pseudo-slide of the layout a slide uses, or of the first master.
-    pub fn patron_de(&mut self, i: usize) -> Option<usize> {
-        self.asegurar_patrones();
-        let parte = self.d(i)?.parte.clone();
-        let destino = lista_rels(&self.xml(i).ok()?.1, dir_de(&parte)).into_values().find(|r| r.tipo == "slideLayout").map(|r| r.destino);
-        let k = destino.and_then(|d| self.info_patrones.iter().position(|x| clave(&x.parte) == clave(&d))).or_else(|| self.info_patrones.iter().position(|x| x.clase == Clase::Patron))?;
-        Some(PATRON + k)
+    pub fn master_of(&mut self, i: usize) -> Option<usize> {
+        self.ensure_masters();
+        let part = self.d(i)?.part.clone();
+        let target = list_rels(&self.xml(i).ok()?.1, dir_of(&part)).into_values().find(|r| r.kind == "slideLayout").map(|r| r.target);
+        let k = target.and_then(|d| self.master_info.iter().position(|x| key(&x.part) == key(&d))).or_else(|| self.master_info.iter().position(|x| x.class == Class::Master))?;
+        Some(MASTER + k)
     }
     /// Puts edited masters, layouts and themes in the package and forgets what was drawn from
     /// them; those back as they were (after undoing) return to the original part.
-    pub(super) fn sincronizar(&mut self) {
-        if self.estado.gen == 0 && self.sincro.is_empty() {
+    pub(super) fn synchronize(&mut self) {
+        if self.state.generation == 0 && self.sync_state.is_empty() {
             return;
         }
-        for k in 0..self.estado.patrones.len() {
-            let d = self.estado.patrones[k].clone();
-            let quiere = d.x.as_ref().filter(|_| d.cambiada).map(|_| d.ver);
-            if self.sincro.get(&d.parte).copied() == quiere {
+        for k in 0..self.state.masters.len() {
+            let d = self.state.masters[k].clone();
+            let wants = d.x.as_ref().filter(|_| d.changed).map(|_| d.show);
+            if self.sync_state.get(&d.part).copied() == wants {
                 continue;
             }
-            match (quiere, d.x.as_deref()) {
+            match (wants, d.x.as_deref()) {
                 (Some(v), Some((a, r))) => {
-                    // What was there first (a new presentation lives in `cambios`), to go back to it.
-                    if !self.previos.contains_key(&d.parte) {
-                        let p = [d.parte.clone(), rels_de(&d.parte)].map(|n| self.q.cambios.get(&clave(&n)).cloned());
-                        self.previos.insert(d.parte.clone(), p);
+                    // What was there first (a new presentation lives in `changes`), to go back to it.
+                    if !self.previous.contains_key(&d.part) {
+                        let p = [d.part.clone(), rels_path(&d.part)].map(|n| self.q.changes.get(&key(&n)).cloned());
+                        self.previous.insert(d.part.clone(), p);
                     }
-                    self.q.poner(&d.parte, a.escribir());
-                    self.q.poner(&rels_de(&d.parte), r.escribir());
-                    self.sincro.insert(d.parte.clone(), v);
+                    self.q.set(&d.part, a.write());
+                    self.q.set(&rels_path(&d.part), r.write());
+                    self.sync_state.insert(d.part.clone(), v);
                 }
-                _ => self.restaurar(&d.parte),
+                _ => self.restore(&d.part),
             }
-            self.lector.olvidar(&d.parte);
+            self.reader.forget(&d.part);
         }
     }
     /// Puts back a master, layout or theme as it was before it was edited.
-    pub(super) fn restaurar(&mut self, parte: &str) {
-        self.sincro.remove(parte);
-        let Some(p) = self.previos.get(parte).cloned() else { return };
-        for (n, antes) in [parte.to_string(), rels_de(parte)].into_iter().zip(p) {
-            match antes {
-                Some(c) => self.q.cambios.insert(clave(&n), c),
-                None => self.q.cambios.remove(&clave(&n)),
+    pub(super) fn restore(&mut self, part: &str) {
+        self.sync_state.remove(part);
+        let Some(p) = self.previous.get(part).cloned() else { return };
+        for (n, before) in [part.to_string(), rels_path(part)].into_iter().zip(p) {
+            match before {
+                Some(c) => self.q.changes.insert(key(&n), c),
+                None => self.q.changes.remove(&key(&n)),
             };
         }
     }
     /// Background of a slide, layout or master.
-    pub fn poner_fondo(&mut self, i: usize, f: Fondo) -> R<()> {
-        self.asegurar_patrones();
-        if i >= PATRON && self.info_patrones.get(i - PATRON).is_none_or(|x| x.clase == Clase::Tema) {
+    pub fn set_background(&mut self, i: usize, f: Background) -> R<()> {
+        self.ensure_masters();
+        if i >= MASTER && self.master_info.get(i - MASTER).is_none_or(|x| x.class == Class::Theme) {
             return Err("esto no tiene fondo".into());
         }
-        let parte = self.d(i).ok_or("no existe esa diapositiva")?.parte.clone();
-        self.cargar(i)?;
+        let part = self.d(i).ok_or("no existe esa diapositiva")?.part.clone();
+        self.load(i)?;
         let media = match &f {
-            Fondo::Imagen(b, ext) => {
-                if dibujo::medir_imagen(b).is_none() {
+            Background::Image(b, ext) => {
+                if render::image_size(b).is_none() {
                     return Err("ese archivo no es una imagen PNG, JPEG, GIF o BMP".into());
                 }
                 let ext = if ext == "jpeg" { "jpg" } else { ext.as_str() };
-                let m = self.parte_libre("ppt/media", "fondo", ext);
-                self.q.poner(&m, b.clone());
-                self.anadidas.push((m.clone(), if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") }));
+                let m = self.free_part("ppt/media", "fondo", ext);
+                self.q.set(&m, b.clone());
+                self.added.push((m.clone(), if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") }));
                 Some(m)
             }
             _ => None,
         };
-        self.hacer(None, |e| {
-            let x = e.tocar(i)?;
-            let pp = x.0.raiz.prefijo().to_string();
-            let pa = prefijo(&mut x.0.raiz, A, "a");
-            let rp = prefijo(&mut x.0.raiz, RNS, "r");
-            let relleno = match &f {
-                Fondo::Heredado => None,
-                Fondo::Color(c) => Some(format!("<{pa}:solidFill><{pa}:srgbClr val=\"{:06X}\"/></{pa}:solidFill>", c & 0xFFFFFF)),
-                Fondo::Imagen(..) => {
-                    let rid = anadir_rel(&mut x.1, dir_de(&parte), "image", media.as_deref().unwrap_or_default(), false);
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pp = x.0.root.prefix().to_string();
+            let pa = prefix(&mut x.0.root, A, "a");
+            let rp = prefix(&mut x.0.root, RNS, "r");
+            let fill = match &f {
+                Background::Inherited => None,
+                Background::Color(c) => Some(format!("<{pa}:solidFill><{pa}:srgbClr val=\"{:06X}\"/></{pa}:solidFill>", c & 0xFFFFFF)),
+                Background::Image(..) => {
+                    let rid = add_rel(&mut x.1, dir_of(&part), "image", media.as_deref().unwrap_or_default(), false);
                     Some(format!("<{pa}:blipFill dpi=\"0\" rotWithShape=\"1\"><{pa}:blip {rp}:embed=\"{rid}\"/><{pa}:srcRect/><{pa}:stretch><{pa}:fillRect/></{pa}:stretch></{pa}:blipFill>"))
                 }
             };
-            let bg = relleno.map(|r| x.0.de_texto(&format!("<{pp}:bg><{pp}:bgPr>{r}<{pa}:effectLst/></{pp}:bgPr></{pp}:bg>")));
-            let c = x.0.raiz.hijo_mut("cSld").ok_or("diapositiva dañada")?;
-            c.quitar("bg");
+            let bg = fill.map(|r| x.0.from_text(&format!("<{pp}:bg><{pp}:bgPr>{r}<{pa}:effectLst/></{pp}:bgPr></{pp}:bg>")));
+            let c = x.0.root.child_mut("cSld").ok_or("diapositiva dañada")?;
+            c.remove("bg");
             if let Some(bg) = bg {
-                insertar(c, bg, ORDEN_CSLD);
+                insert(c, bg, CSLD_ORDER);
             }
             Ok(())
         })
     }
     /// Whether a slide, layout or master has a background of its own.
-    pub fn tiene_fondo(&mut self, i: usize) -> bool {
-        self.xml(i).is_ok_and(|x| x.0.raiz.hijo("cSld").is_some_and(|c| c.hijo("bg").is_some()))
+    pub fn has_background(&mut self, i: usize) -> bool {
+        self.xml(i).is_ok_and(|x| x.0.root.child("cSld").is_some_and(|c| c.child("bg").is_some()))
     }
     /// Own background colour of a slide, layout or master, if it is a plain colour.
-    pub fn color_fondo(&mut self, i: usize) -> Option<u32> {
+    pub fn background_color(&mut self, i: usize) -> Option<u32> {
         let x = self.xml(i).ok()?;
-        let s = x.0.raiz.hijo("cSld")?.hijo("bg")?.hijo("bgPr")?.hijo("solidFill")?.hijo("srgbClr")?.atr("val")?;
+        let s = x.0.root.child("cSld")?.child("bg")?.child("bgPr")?.child("solidFill")?.child("srgbClr")?.attr("val")?;
         u32::from_str_radix(&s, 16).ok()
     }
     /// Applies a built-in design (colours and fonts) to every theme of the presentation.
-    pub fn poner_tema(&mut self, k: usize) -> R<()> {
-        self.asegurar_patrones();
-        let (nombre, colores, titulos, texto) = *TEMAS.get(k).ok_or("no existe ese diseño")?;
-        let temas: Vec<usize> = (0..self.info_patrones.len()).filter(|j| self.info_patrones[*j].clase == Clase::Tema).map(|j| PATRON + j).collect();
-        if temas.is_empty() {
+    pub fn set_theme(&mut self, k: usize) -> R<()> {
+        self.ensure_masters();
+        let (name, colors, titles, text) = *THEMES.get(k).ok_or("no existe ese diseño")?;
+        let themes: Vec<usize> = (0..self.master_info.len()).filter(|j| self.master_info[*j].class == Class::Theme).map(|j| MASTER + j).collect();
+        if themes.is_empty() {
             return Err("la presentación no tiene tema".into());
         }
-        self.hacer(None, |e| {
-            for i in temas {
-                let x = e.tocar(i)?;
-                let pa = x.0.raiz.nombre_espacio(A).unwrap_or_else(|| x.0.raiz.prefijo().to_string());
+        self.make(None, |e| {
+            for i in themes {
+                let x = e.touch(i)?;
+                let pa = x.0.root.namespace(A).unwrap_or_else(|| x.0.root.prefix().to_string());
                 let n = |l: &str| if pa.is_empty() { l.to_string() } else { format!("{pa}:{l}") };
-                let hijos: Vec<Elem> = NOMBRES_COLOR.iter().zip(colores).map(|(k, c)| x.0.de_texto(&format!("<{}><{} val=\"{:06X}\"/></{}>", n(k), n("srgbClr"), c, n(k)))).collect();
-                let fuente = |a: &mut Arbol, f: &str| a.de_texto(&format!("<{} typeface=\"{}\"/>", n("latin"), ooxml::arbol::escapar(f)));
-                let (lat_t, lat_x) = (fuente(&mut x.0, titulos), fuente(&mut x.0, texto));
-                let el = x.0.raiz.hijo_mut("themeElements").ok_or("el tema está dañado")?;
-                let cs = el.hijo_mut("clrScheme").ok_or("el tema está dañado")?;
-                cs.poner_atr("name", nombre);
+                let children: Vec<Elem> = COLOR_NAMES.iter().zip(colors).map(|(k, c)| x.0.from_text(&format!("<{}><{} val=\"{:06X}\"/></{}>", n(k), n("srgbClr"), c, n(k)))).collect();
+                let font = |a: &mut Tree, f: &str| a.from_text(&format!("<{} typeface=\"{}\"/>", n("latin"), ooxml::tree::escape(f)));
+                let (lat_t, lat_x) = (font(&mut x.0, titles), font(&mut x.0, text));
+                let el = x.0.root.child_mut("themeElements").ok_or("el tema está dañado")?;
+                let cs = el.child_mut("clrScheme").ok_or("el tema está dañado")?;
+                cs.set_attr("name", name);
                 // Extra children (extLst) go after the colours.
-                cs.hijos.retain(|h| matches!(h, Hijo::E(c) if !NOMBRES_COLOR.contains(&c.local())));
-                for (j, h) in hijos.into_iter().enumerate() {
-                    cs.hijos.insert(j, Hijo::E(h));
+                cs.children.retain(|h| matches!(h, Child::E(c) if !COLOR_NAMES.contains(&c.local())));
+                for (j, h) in children.into_iter().enumerate() {
+                    cs.children.insert(j, Child::E(h));
                 }
-                if let Some(fs) = el.hijo_mut("fontScheme") {
-                    fs.poner_atr("name", nombre);
+                if let Some(fs) = el.child_mut("fontScheme") {
+                    fs.set_attr("name", name);
                     for (k, l) in [("majorFont", lat_t), ("minorFont", lat_x)] {
-                        if let Some(m) = fs.hijo_mut(k) {
-                            m.quitar("latin");
-                            m.hijos.insert(0, Hijo::E(l));
+                        if let Some(m) = fs.child_mut(k) {
+                            m.remove("latin");
+                            m.children.insert(0, Child::E(l));
                         }
                     }
                 }
@@ -251,9 +251,9 @@ impl Editor {
 }
 
 fn tr(s: &'static str) -> &'static str {
-    crate::TRADUCIR.get().map_or(s, |t| t(s))
+    crate::TRANSLATE.get().map_or(s, |t| t(s))
 }
 
 #[cfg(test)]
-#[path = "pruebas_patron.rs"]
-mod pruebas;
+#[path = "master_tests.rs"]
+mod tests;

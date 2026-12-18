@@ -1,37 +1,37 @@
 //! Unicode mathematical letters (italic, bold, calligraphic…) and the class of each symbol.
-use crate::modelo::{Familia, Letra};
+use crate::model::{Family, Char};
 
 /// Atom class, as in TeX: it decides the spacing between neighbours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Clase {
+pub enum Class {
     Ord,
     Op,
     Bin,
     Rel,
-    Abre,
-    Cierra,
+    Open,
+    Close,
     Punt,
     Interior,
 }
 
-pub fn clase(c: char) -> Clase {
+pub fn class(c: char) -> Class {
     match c {
-        '+' | '−' | '-' | '±' | '∓' | '×' | '÷' | '⋅' | '·' | '∗' | '∘' | '∙' | '∪' | '∩' | '∧' | '∨' | '⊕' | '⊖' | '⊗' | '⊘' | '⊙' | '∖' | '⊎' | '⊓' | '⊔' | '⋄' | '⋆' | '†' | '‡' | '⨯' | '*' | '⨁' | '⨂' => Clase::Bin,
-        '=' | '<' | '>' | '≠' | '≤' | '≥' | '⩽' | '⩾' | '≪' | '≫' | '≈' | '∼' | '≃' | '≅' | '≡' | '≢' | '∝' | '∥' | '⊥' | '∣' | '∤' | '→' | '←' | '↔' | '⇒' | '⇐' | '⇔' | '↦' | '⟶' | '⟵' | '⟹' | '⟸' | '⟺' | '↑' | '↓' | '∈' | '∉' | '∋' | '∌' | '⊂' | '⊃' | '⊆' | '⊇' | '⊄' | '⊅' | '⊈' | '⊉' | '≺' | '≻' | '≼' | '≽' | '⊷' | '⊶' | '≝' | '≜' | '∶' | '≔' | '⊢' | '⊨' | '≍' | '≐' | '≮' | '≯' | '↗' | '↘' | ':' => Clase::Rel,
-        '(' | '[' | '{' | '⟨' | '⌊' | '⌈' | '⟦' | '⦃' | '〈' => Clase::Abre,
-        ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '⟧' | '⦄' | '〉' | '!' => Clase::Cierra,
-        ',' | ';' => Clase::Punt,
-        '∑' | '∏' | '∐' | '∫' | '∬' | '∭' | '∮' | '∯' | '∰' | '⋃' | '⋂' | '⋁' | '⋀' | '⨀' | '⨄' | '⨆' => Clase::Op,
-        _ => Clase::Ord,
+        '+' | '−' | '-' | '±' | '∓' | '×' | '÷' | '⋅' | '·' | '∗' | '∘' | '∙' | '∪' | '∩' | '∧' | '∨' | '⊕' | '⊖' | '⊗' | '⊘' | '⊙' | '∖' | '⊎' | '⊓' | '⊔' | '⋄' | '⋆' | '†' | '‡' | '⨯' | '*' | '⨁' | '⨂' => Class::Bin,
+        '=' | '<' | '>' | '≠' | '≤' | '≥' | '⩽' | '⩾' | '≪' | '≫' | '≈' | '∼' | '≃' | '≅' | '≡' | '≢' | '∝' | '∥' | '⊥' | '∣' | '∤' | '→' | '←' | '↔' | '⇒' | '⇐' | '⇔' | '↦' | '⟶' | '⟵' | '⟹' | '⟸' | '⟺' | '↑' | '↓' | '∈' | '∉' | '∋' | '∌' | '⊂' | '⊃' | '⊆' | '⊇' | '⊄' | '⊅' | '⊈' | '⊉' | '≺' | '≻' | '≼' | '≽' | '⊷' | '⊶' | '≝' | '≜' | '∶' | '≔' | '⊢' | '⊨' | '≍' | '≐' | '≮' | '≯' | '↗' | '↘' | ':' => Class::Rel,
+        '(' | '[' | '{' | '⟨' | '⌊' | '⌈' | '⟦' | '⦃' | '〈' => Class::Open,
+        ')' | ']' | '}' | '⟩' | '⌋' | '⌉' | '⟧' | '⦄' | '〉' | '!' => Class::Close,
+        ',' | ';' => Class::Punt,
+        '∑' | '∏' | '∐' | '∫' | '∬' | '∭' | '∮' | '∯' | '∰' | '⋃' | '⋂' | '⋁' | '⋀' | '⨀' | '⨄' | '⨆' => Class::Op,
+        _ => Class::Ord,
     }
 }
 
 /// Symbols that can be an n-ary operator (`m:nary`).
-pub fn es_nario(c: char) -> bool {
-    clase(c) == Clase::Op
+pub fn is_nary(c: char) -> bool {
+    class(c) == Class::Op
 }
 /// Integrals: their limits go to the side.
-pub fn es_integral(c: char) -> bool {
+pub fn is_integral(c: char) -> bool {
     matches!(c, '∫' | '∬' | '∭' | '∮' | '∯' | '∰' | '∱' | '∲' | '∳' | '⨌')
 }
 
@@ -39,26 +39,26 @@ const MAY: u32 = 0;
 const MIN: u32 = 26;
 
 /// Start of the Latin letter block for each style: (bold, italic, family).
-fn bloque_latino(negrita: bool, cursiva: bool, f: Familia) -> Option<u32> {
-    Some(match (f, negrita, cursiva) {
-        (Familia::Romana, true, false) => 0x1D400,
-        (Familia::Romana, false, true) => 0x1D434,
-        (Familia::Romana, true, true) => 0x1D468,
-        (Familia::Caligrafica, false, _) => 0x1D49C,
-        (Familia::Caligrafica, true, _) => 0x1D4D0,
-        (Familia::Fraktur, false, _) => 0x1D504,
-        (Familia::Fraktur, true, _) => 0x1D56C,
-        (Familia::DobleTrazo, _, _) => 0x1D538,
-        (Familia::Palo, false, false) => 0x1D5A0,
-        (Familia::Palo, true, false) => 0x1D5D4,
-        (Familia::Palo, false, true) => 0x1D608,
-        (Familia::Palo, true, true) => 0x1D63C,
-        (Familia::Fija, _, _) => 0x1D670,
+fn latin_block(bold: bool, italic: bool, f: Family) -> Option<u32> {
+    Some(match (f, bold, italic) {
+        (Family::Roman, true, false) => 0x1D400,
+        (Family::Roman, false, true) => 0x1D434,
+        (Family::Roman, true, true) => 0x1D468,
+        (Family::Script, false, _) => 0x1D49C,
+        (Family::Script, true, _) => 0x1D4D0,
+        (Family::Fraktur, false, _) => 0x1D504,
+        (Family::Fraktur, true, _) => 0x1D56C,
+        (Family::DoubleStruck, _, _) => 0x1D538,
+        (Family::SansSerif, false, false) => 0x1D5A0,
+        (Family::SansSerif, true, false) => 0x1D5D4,
+        (Family::SansSerif, false, true) => 0x1D608,
+        (Family::SansSerif, true, true) => 0x1D63C,
+        (Family::Fixed, _, _) => 0x1D670,
         _ => return None,
     })
 }
 /// Holes in the blocks: letters that already existed earlier in Unicode.
-const HUECOS: [(u32, char); 24] = [
+const GAPS: [(u32, char); 24] = [
     (0x1D455, 'ℎ'),
     (0x1D49D, 'ℬ'),
     (0x1D4A0, 'ℰ'),
@@ -84,86 +84,86 @@ const HUECOS: [(u32, char); 24] = [
     (0x1D549, 'ℝ'),
     (0x1D551, 'ℤ'),
 ];
-fn bloque_griego(negrita: bool, cursiva: bool, f: Familia) -> Option<u32> {
-    Some(match (f, negrita, cursiva) {
-        (Familia::Romana, true, false) => 0x1D6A8,
-        (Familia::Romana, false, true) => 0x1D6E2,
-        (Familia::Romana, true, true) => 0x1D71C,
-        (Familia::Palo, true, false) => 0x1D756,
-        (Familia::Palo, true, true) => 0x1D790,
+fn greek_block(bold: bool, italic: bool, f: Family) -> Option<u32> {
+    Some(match (f, bold, italic) {
+        (Family::Roman, true, false) => 0x1D6A8,
+        (Family::Roman, false, true) => 0x1D6E2,
+        (Family::Roman, true, true) => 0x1D71C,
+        (Family::SansSerif, true, false) => 0x1D756,
+        (Family::SansSerif, true, true) => 0x1D790,
         _ => return None,
     })
 }
-fn bloque_cifras(negrita: bool, f: Familia) -> Option<u32> {
-    Some(match (f, negrita) {
-        (Familia::Romana, true) => 0x1D7CE,
-        (Familia::DobleTrazo, _) => 0x1D7D8,
-        (Familia::Palo, false) => 0x1D7E2,
-        (Familia::Palo, true) => 0x1D7EC,
-        (Familia::Fija, _) => 0x1D7F6,
+fn digit_block(bold: bool, f: Family) -> Option<u32> {
+    Some(match (f, bold) {
+        (Family::Roman, true) => 0x1D7CE,
+        (Family::DoubleStruck, _) => 0x1D7D8,
+        (Family::SansSerif, false) => 0x1D7E2,
+        (Family::SansSerif, true) => 0x1D7EC,
+        (Family::Fixed, _) => 0x1D7F6,
         _ => return None,
     })
 }
 
 /// Effective bold and italic of a character.
-pub fn forma(c: char, l: Letra) -> (bool, bool) {
+pub fn shape(c: char, l: Char) -> (bool, bool) {
     match l {
-        Letra::Auto => (false, c.is_ascii_alphabetic() || ('α'..='ω').contains(&c) || matches!(c, 'ϑ' | 'ϕ' | 'ϖ' | 'ϵ' | 'ϱ' | 'ϰ' | 'ı' | 'ȷ')),
-        Letra::Recta => (false, false),
-        Letra::Cursiva => (false, true),
-        Letra::Negrita => (true, false),
-        Letra::NegritaCursiva => (true, true),
+        Char::Auto => (false, c.is_ascii_alphabetic() || ('α'..='ω').contains(&c) || matches!(c, 'ϑ' | 'ϕ' | 'ϖ' | 'ϵ' | 'ϱ' | 'ϰ' | 'ı' | 'ȷ')),
+        Char::Upright => (false, false),
+        Char::Italic => (false, true),
+        Char::Bold => (true, false),
+        Char::BoldItalic => (true, true),
     }
 }
 
 /// The character drawn for a letter with that style.
-pub fn estilizar(c: char, l: Letra, f: Familia) -> char {
-    let (b, i) = forma(c, l);
-    if !b && !i && f == Familia::Romana {
+pub fn stylize(c: char, l: Char, f: Family) -> char {
+    let (b, i) = shape(c, l);
+    if !b && !i && f == Family::Roman {
         return c;
     }
     let u = c as u32;
     let r = if c.is_ascii_alphabetic() {
-        bloque_latino(b, i, f).map(|k| k + if c.is_ascii_uppercase() { MAY + u - 'A' as u32 } else { MIN + u - 'a' as u32 })
+        latin_block(b, i, f).map(|k| k + if c.is_ascii_uppercase() { MAY + u - 'A' as u32 } else { MIN + u - 'a' as u32 })
     } else if c.is_ascii_digit() {
-        bloque_cifras(b, f).map(|k| k + u - '0' as u32)
+        digit_block(b, f).map(|k| k + u - '0' as u32)
     } else if (0x391..=0x3A9).contains(&u) || c == 'ϴ' {
         let k = if c == 'ϴ' { 17 } else { u - 0x391 };
-        bloque_griego(b, i, f).map(|x| x + k)
+        greek_block(b, i, f).map(|x| x + k)
     } else if (0x3B1..=0x3C9).contains(&u) {
-        bloque_griego(b, i, f).map(|x| x + 26 + u - 0x3B1)
-    } else if c == 'ı' && i && !b && f == Familia::Romana {
+        greek_block(b, i, f).map(|x| x + 26 + u - 0x3B1)
+    } else if c == 'ı' && i && !b && f == Family::Roman {
         Some(0x1D6A4)
-    } else if c == 'ȷ' && i && !b && f == Familia::Romana {
+    } else if c == 'ȷ' && i && !b && f == Family::Roman {
         Some(0x1D6A5)
     } else {
         None
     };
     let Some(r) = r else { return c };
-    if let Some((_, h)) = HUECOS.iter().find(|(k, _)| *k == r) {
+    if let Some((_, h)) = GAPS.iter().find(|(k, _)| *k == r) {
         return *h;
     }
     char::from_u32(r).unwrap_or(c)
 }
 
-/// The opposite of `estilizar`: the plain letter, bold, italic and family.
-pub fn desestilizar(c: char) -> Option<(char, bool, bool, Familia)> {
+/// The opposite of `stylize`: the plain letter, bold, italic and family.
+pub fn unstyle(c: char) -> Option<(char, bool, bool, Family)> {
     let mut u = c as u32;
-    if let Some((k, _)) = HUECOS.iter().find(|(_, h)| *h == c) {
+    if let Some((k, _)) = GAPS.iter().find(|(_, h)| *h == c) {
         u = *k;
     }
     if !(0x1D400..=0x1D7FF).contains(&u) {
         return None;
     }
-    let fam = [Familia::Romana, Familia::Caligrafica, Familia::Fraktur, Familia::DobleTrazo, Familia::Palo, Familia::Fija];
-    for f in fam {
+    let family = [Family::Roman, Family::Script, Family::Fraktur, Family::DoubleStruck, Family::SansSerif, Family::Fixed];
+    for f in family {
         for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
-            if let Some(k) = bloque_latino(b, i, f).filter(|k| (*k..k + 52).contains(&u)) {
+            if let Some(k) = latin_block(b, i, f).filter(|k| (*k..k + 52).contains(&u)) {
                 let n = u - k;
                 let l = if n < 26 { 'A' as u32 + n } else { 'a' as u32 + n - 26 };
-                return Some((char::from_u32(l)?, b, i && !matches!(f, Familia::Caligrafica | Familia::Fraktur), f));
+                return Some((char::from_u32(l)?, b, i && !matches!(f, Family::Script | Family::Fraktur), f));
             }
-            if let Some(k) = bloque_griego(b, i, f).filter(|k| (*k..k + 51).contains(&u)) {
+            if let Some(k) = greek_block(b, i, f).filter(|k| (*k..k + 51).contains(&u)) {
                 let n = u - k;
                 let l = match n {
                     0..=24 if n == 17 => 'ϴ' as u32,
@@ -173,20 +173,20 @@ pub fn desestilizar(c: char) -> Option<(char, bool, bool, Familia)> {
                 };
                 return Some((char::from_u32(l)?, b, i, f));
             }
-            if let Some(k) = bloque_cifras(b, f).filter(|k| (*k..k + 10).contains(&u)) {
+            if let Some(k) = digit_block(b, f).filter(|k| (*k..k + 10).contains(&u)) {
                 return Some((char::from_u32('0' as u32 + u - k)?, b, false, f));
             }
         }
     }
     match u {
-        0x1D6A4 => Some(('ı', false, true, Familia::Romana)),
-        0x1D6A5 => Some(('ȷ', false, true, Familia::Romana)),
+        0x1D6A4 => Some(('ı', false, true, Family::Roman)),
+        0x1D6A5 => Some(('ȷ', false, true, Family::Roman)),
         _ => None,
     }
 }
 
 /// The text symbols that have a character of their own in a formula.
-pub fn signo(c: char) -> char {
+pub fn symbol(c: char) -> char {
     match c {
         '-' => '−',
         '\'' => '′',
@@ -195,35 +195,35 @@ pub fn signo(c: char) -> char {
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn cursivas_y_huecos() {
-        assert_eq!(estilizar('x', Letra::Auto, Familia::Romana), '𝑥');
-        assert_eq!(estilizar('h', Letra::Auto, Familia::Romana), 'ℎ');
-        assert_eq!(estilizar('2', Letra::Auto, Familia::Romana), '2');
-        assert_eq!(estilizar('α', Letra::Auto, Familia::Romana), '𝛼');
-        assert_eq!(estilizar('Γ', Letra::Auto, Familia::Romana), 'Γ');
-        assert_eq!(estilizar('R', Letra::Recta, Familia::DobleTrazo), 'ℝ');
-        assert_eq!(estilizar('A', Letra::Recta, Familia::Caligrafica), '𝒜');
-        assert_eq!(estilizar('v', Letra::Negrita, Familia::Romana), '𝐯');
+    fn italics_and_gaps() {
+        assert_eq!(stylize('x', Char::Auto, Family::Roman), '𝑥');
+        assert_eq!(stylize('h', Char::Auto, Family::Roman), 'ℎ');
+        assert_eq!(stylize('2', Char::Auto, Family::Roman), '2');
+        assert_eq!(stylize('α', Char::Auto, Family::Roman), '𝛼');
+        assert_eq!(stylize('Γ', Char::Auto, Family::Roman), 'Γ');
+        assert_eq!(stylize('R', Char::Upright, Family::DoubleStruck), 'ℝ');
+        assert_eq!(stylize('A', Char::Upright, Family::Script), '𝒜');
+        assert_eq!(stylize('v', Char::Bold, Family::Roman), '𝐯');
         for c in ['𝑥', 'ℎ', 'ℝ', '𝒜', '𝐯', '𝛼', '𝟙', '𝔤'] {
-            let (p, b, i, f) = desestilizar(c).unwrap();
+            let (p, b, i, f) = unstyle(c).unwrap();
             let l = match (b, i) {
-                (false, false) => Letra::Recta,
-                (true, false) => Letra::Negrita,
-                (false, true) => Letra::Cursiva,
-                _ => Letra::NegritaCursiva,
+                (false, false) => Char::Upright,
+                (true, false) => Char::Bold,
+                (false, true) => Char::Italic,
+                _ => Char::BoldItalic,
             };
-            assert_eq!(estilizar(p, l, f), c, "{c}");
+            assert_eq!(stylize(p, l, f), c, "{c}");
         }
-        assert_eq!(desestilizar('x'), None);
+        assert_eq!(unstyle('x'), None);
     }
     #[test]
-    fn clases() {
-        assert_eq!(clase('+'), Clase::Bin);
-        assert_eq!(clase('='), Clase::Rel);
-        assert_eq!(clase('∑'), Clase::Op);
-        assert_eq!(clase('a'), Clase::Ord);
+    fn classes() {
+        assert_eq!(class('+'), Class::Bin);
+        assert_eq!(class('='), Class::Rel);
+        assert_eq!(class('∑'), Class::Op);
+        assert_eq!(class('a'), Class::Ord);
     }
 }

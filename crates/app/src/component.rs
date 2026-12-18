@@ -1,72 +1,72 @@
 //! The suite's components: names, identifiers, icons and file types.
-//! Everything that tells them apart lives in `FICHAS`: renaming one means changing its line.
-use crate::interfaz::{clase, Clase};
+//! Everything that tells them apart lives in `COMPONENT_INFO`: renaming one means changing its line.
+use crate::ui::{class, Class};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
-pub enum Componente {
+pub enum Component {
     /// The launcher. Inside the app (screenshots, PDF, tests) it opens everything.
     #[default]
-    Oficina,
-    Folio,
-    Abaco,
-    Proyector,
+    Office,
+    Writer,
+    Calc,
+    Impress,
     /// RustyDraw: drawings, on the presentation editor.
-    Trazo,
+    Draw,
 }
 
-pub struct Ficha {
+pub struct ComponentInfo {
     /// Name of the link, Wayland app_id, WM_CLASS, icon, `.desktop` and socket.
     pub id: &'static str,
     /// The one it had before, to understand old commands and old `.desktop` files.
-    pub antes: &'static str,
-    pub nombre: &'static str,
-    pub generico: &'static str,
+    pub before: &'static str,
+    pub name: &'static str,
+    pub generic: &'static str,
     /// What it opens, for the filter of the open dialog.
-    pub tipos: &'static str,
-    pub comentario: &'static str,
+    pub kinds: &'static str,
+    pub comment: &'static str,
     /// For the launcher button and the file menu.
-    pub nuevo: &'static str,
+    pub new: &'static str,
     /// It can already create a blank document.
-    pub crea: bool,
+    pub creates: bool,
     /// Main colour of the icon.
     pub color: u32,
-    pub categorias: &'static str,
-    pub palabras: &'static str,
+    pub categories: &'static str,
+    pub words: &'static str,
     /// Its own, to dispatch what is not recognised by its content.
-    pub extensiones: &'static [&'static str],
+    pub extensions: &'static [&'static str],
     pub mime: &'static [&'static str],
 }
 
-const FICHAS: [Ficha; 5] = [
-    Ficha {
+const COMPONENT_INFO: [ComponentInfo; 5] = [
+    ComponentInfo {
         id: "rustyoffice",
-        antes: "oficina",
-        nombre: "RustyOffice",
-        generico: "Documentos, hojas de cálculo y presentaciones",
-        tipos: "Documentos",
-        comentario: "Crear documentos y abrir los recientes",
-        nuevo: "",
-        crea: false,
+        before: "oficina",
+        name: "RustyOffice",
+        generic: "Documentos, hojas de cálculo y presentaciones",
+        kinds: "Documentos",
+        comment: "Crear documentos y abrir los recientes",
+        new: "",
+        creates: false,
         color: 0x1A6FD4,
-        categorias: "Office;",
-        palabras: "documento;hoja;presentación;recientes;",
-        extensiones: &[],
+        categories: "Office;",
+        words: "documento;hoja;presentación;recientes;",
+        extensions: &[],
         mime: &[],
     },
-    Ficha {
+    ComponentInfo {
         id: "rustywriter",
-        antes: "folio",
-        nombre: "RustyWriter",
-        generico: "Procesador de textos",
-        tipos: "Textos",
-        comentario: "Escribir y editar documentos de texto",
-        nuevo: "Nuevo texto",
-        crea: true,
+        before: "folio",
+        name: "RustyWriter",
+        generic: "Procesador de textos",
+        kinds: "Textos",
+        comment: "Escribir y editar documentos de texto",
+        new: "Nuevo texto",
+        creates: true,
         color: 0x1A6FD4,
-        categorias: "Office;WordProcessor;",
-        palabras: "word;docx;odt;rtf;texto;documento;carta;",
-        extensiones: &["docx", "docm", "dotx", "dotm", "odt", "ott", "fodt", "doc", "dot", "rtf"],
+        categories: "Office;WordProcessor;",
+        words: "word;docx;odt;rtf;texto;documento;carta;",
+        extensions: &["docx", "docm", "dotx", "dotm", "odt", "ott", "fodt", "doc", "dot", "rtf"],
         mime: &[
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.template",
@@ -79,19 +79,19 @@ const FICHAS: [Ficha; 5] = [
             "text/rtf",
         ],
     },
-    Ficha {
+    ComponentInfo {
         id: "rustycalc",
-        antes: "abaco",
-        nombre: "RustyCalc",
-        generico: "Hoja de cálculo",
-        tipos: "Hojas de cálculo",
-        comentario: "Hacer cuentas, tablas y gráficos",
-        nuevo: "Nueva hoja",
-        crea: true,
+        before: "abaco",
+        name: "RustyCalc",
+        generic: "Hoja de cálculo",
+        kinds: "Hojas de cálculo",
+        comment: "Hacer cuentas, tablas y gráficos",
+        new: "Nueva hoja",
+        creates: true,
         color: 0x1F9D63,
-        categorias: "Office;Spreadsheet;",
-        palabras: "excel;xlsx;ods;csv;hoja;cálculo;tabla;",
-        extensiones: &["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods", "csv", "tsv", "xls", "xlt", "xlsb"],
+        categories: "Office;Spreadsheet;",
+        words: "excel;xlsx;ods;csv;hoja;cálculo;tabla;",
+        extensions: &["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods", "csv", "tsv", "xls", "xlt", "xlsb"],
         mime: &[
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
@@ -104,19 +104,19 @@ const FICHAS: [Ficha; 5] = [
             "application/vnd.ms-excel",
         ],
     },
-    Ficha {
+    ComponentInfo {
         id: "rustyimpress",
-        antes: "proyector",
-        nombre: "RustyImpress",
-        generico: "Presentaciones",
-        tipos: "Presentaciones",
-        comentario: "Crear, editar y presentar diapositivas",
-        nuevo: "Nueva presentación",
-        crea: true,
+        before: "proyector",
+        name: "RustyImpress",
+        generic: "Presentaciones",
+        kinds: "Presentaciones",
+        comment: "Crear, editar y presentar diapositivas",
+        new: "Nueva presentación",
+        creates: true,
         color: 0xD9622B,
-        categorias: "Office;Presentation;",
-        palabras: "powerpoint;pptx;odp;presentación;diapositivas;",
-        extensiones: &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "odp", "otp", "fodp", "ppt", "pps", "pot"],
+        categories: "Office;Presentation;",
+        words: "powerpoint;pptx;odp;presentación;diapositivas;",
+        extensions: &["pptx", "pptm", "ppsx", "ppsm", "potx", "potm", "odp", "otp", "fodp", "ppt", "pps", "pot"],
         mime: &[
             "application/vnd.openxmlformats-officedocument.presentationml.presentation",
             "application/vnd.openxmlformats-officedocument.presentationml.slideshow",
@@ -128,89 +128,89 @@ const FICHAS: [Ficha; 5] = [
             "application/vnd.ms-powerpoint",
         ],
     },
-    Ficha {
+    ComponentInfo {
         id: "rustydraw",
-        antes: "trazo",
-        nombre: "RustyDraw",
-        generico: "Dibujo",
-        tipos: "Dibujos",
-        comentario: "Hacer dibujos, esquemas y diagramas",
-        nuevo: "Nuevo dibujo",
-        crea: true,
+        before: "trazo",
+        name: "RustyDraw",
+        generic: "Dibujo",
+        kinds: "Dibujos",
+        comment: "Hacer dibujos, esquemas y diagramas",
+        new: "Nuevo dibujo",
+        creates: true,
         color: 0x8A4FC7,
-        categorias: "Office;Graphics;VectorGraphics;",
-        palabras: "draw;odg;dibujo;diagrama;esquema;flecha;",
-        extensiones: &["odg", "otg", "fodg"],
+        categories: "Office;Graphics;VectorGraphics;",
+        words: "draw;odg;dibujo;diagrama;esquema;flecha;",
+        extensions: &["odg", "otg", "fodg"],
         mime: &["application/vnd.oasis.opendocument.graphics", "application/vnd.oasis.opendocument.graphics-template"],
     },
 ];
 
-pub const TODOS: [Componente; 5] = [Componente::Oficina, Componente::Folio, Componente::Abaco, Componente::Proyector, Componente::Trazo];
+pub const ALL: [Component; 5] = [Component::Office, Component::Writer, Component::Calc, Component::Impress, Component::Draw];
 /// The ones that open documents.
-pub const EDITORES: [Componente; 4] = [Componente::Folio, Componente::Abaco, Componente::Proyector, Componente::Trazo];
+pub const EDITORS: [Component; 4] = [Component::Writer, Component::Calc, Component::Impress, Component::Draw];
 
-impl Componente {
-    pub fn ficha(self) -> &'static Ficha {
-        &FICHAS[self as usize]
+impl Component {
+    pub fn token(self) -> &'static ComponentInfo {
+        &COMPONENT_INFO[self as usize]
     }
     pub fn id(self) -> &'static str {
-        self.ficha().id
+        self.token().id
     }
-    pub fn nombre(self) -> &'static str {
-        self.ficha().nombre
+    pub fn name(self) -> &'static str {
+        self.token().name
     }
     /// By its identifier or its display name, ignoring case.
-    pub fn de_id(s: &str) -> Option<Componente> {
+    pub fn from_id(s: &str) -> Option<Component> {
         let s = s.trim().to_lowercase();
-        TODOS.into_iter().find(|c| c.id() == s || c.nombre().to_lowercase() == s || c.ficha().antes == s)
+        ALL.into_iter().find(|c| c.id() == s || c.name().to_lowercase() == s || c.token().before == s)
     }
     /// By the name the program was called by (`rustywriter`, `/ruta/rustycalc`…).
-    pub fn de_programa(argv0: &str) -> Componente {
+    pub fn from_program(argv0: &str) -> Component {
         let n = Path::new(argv0).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        Componente::de_id(&n).unwrap_or_default()
+        Component::from_id(&n).unwrap_or_default()
     }
     /// Which component the file belongs to. `None` if unknown.
-    pub fn de_ruta(p: &Path) -> Option<Componente> {
+    pub fn from_path(p: &Path) -> Option<Component> {
         // Content first: some .xls and .doc files are modern inside.
-        match clase(p) {
-            Clase::Hoja | Clase::Csv => return Some(Componente::Abaco),
-            Clase::Word => return Some(Componente::Folio),
+        match class(p) {
+            Class::Sheet | Class::Csv => return Some(Component::Calc),
+            Class::Word => return Some(Component::Writer),
             // ODG is read with the presentation engine, but it is a drawing.
-            Clase::Diapositivas if crate::formatos::odf(p) == Some(odf::Tipo::Dibujo) => return Some(Componente::Trazo),
-            Clase::Diapositivas => return Some(Componente::Proyector),
+            Class::Presentations if crate::formats::odf(p) == Some(odf::Kind::Drawing) => return Some(Component::Draw),
+            Class::Presentations => return Some(Component::Impress),
             _ => {}
         }
-        Componente::de_extension(p)
+        Component::from_extension(p)
     }
     /// By extension only, without reading the file: for lists that are drawn.
-    pub fn de_extension(p: &Path) -> Option<Componente> {
+    pub fn from_extension(p: &Path) -> Option<Component> {
         let ext = p.extension()?.to_string_lossy().to_lowercase();
-        EDITORES.into_iter().find(|c| c.ficha().extensiones.contains(&ext.as_str()))
+        EDITORS.into_iter().find(|c| c.token().extensions.contains(&ext.as_str()))
     }
 }
 
 /// The suite's folder inside `base` (`~/.config`, `~/.local/state`, `~/.cache`).
 /// The first time, the folder with the old name is renamed: neither the theme nor the recent files are lost.
-pub fn carpeta(base: &Path) -> PathBuf {
-    let f = Componente::Oficina.ficha();
-    let nueva = base.join(f.id);
-    if std::fs::symlink_metadata(&nueva).is_err() {
-        let vieja = base.join(f.antes);
-        if vieja.is_dir() {
+pub fn folder(base: &Path) -> PathBuf {
+    let f = Component::Office.token();
+    let fresh = base.join(f.id);
+    if std::fs::symlink_metadata(&fresh).is_err() {
+        let former = base.join(f.before);
+        if former.is_dir() {
             // If another window gets there first, it just fails: the folder will already be in place.
-            let _ = std::fs::rename(&vieja, &nueva);
+            let _ = std::fs::rename(&former, &fresh);
         }
     }
-    nueva
+    fresh
 }
 
 /// Extensions of all components.
-pub fn todas_las_extensiones() -> Vec<&'static str> {
-    EDITORES.iter().flat_map(|c| c.ficha().extensiones.iter().copied()).collect()
+pub fn all_extensions() -> Vec<&'static str> {
+    EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).collect()
 }
 
 /// Quotes a path for `Exec=`, as the `.desktop` specification requires.
-fn comillas(s: &str) -> String {
+fn quotes(s: &str) -> String {
     let mut r = String::from("\"");
     for c in s.chars() {
         if matches!(c, '"' | '`' | '$' | '\\') {
@@ -223,111 +223,111 @@ fn comillas(s: &str) -> String {
     r.replace('\\', "\\\\")
 }
 
-/// Text of the component's `.desktop` file, which runs `programa`.
-pub fn escritorio(c: Componente, programa: &str) -> String {
-    let f = c.ficha();
-    let mut exe = comillas(programa);
+/// Text of the component's `.desktop` file, which runs `program`.
+pub fn desktop_entry(c: Component, program: &str) -> String {
+    let f = c.token();
+    let mut exe = quotes(program);
     // If it cannot be called by its name (another program owns the link), the component is passed explicitly.
-    if Componente::de_programa(programa) != c {
+    if Component::from_program(program) != c {
         exe += &format!(" --componente {}", f.id);
     }
     let mut s = format!(
         "[Desktop Entry]\nType=Application\nName={}\nGenericName={}\nComment={}\nExec={exe} %F\nIcon={}\nTerminal=false\nCategories={}\nKeywords={}\nStartupWMClass={}\nStartupNotify=true\n",
-        f.nombre, f.generico, f.comentario, f.id, f.categorias, f.palabras, f.id
+        f.name, f.generic, f.comment, f.id, f.categories, f.words, f.id
     );
     if !f.mime.is_empty() {
         s += &format!("MimeType={};\n", f.mime.join(";"));
     }
     // Right click on the icon: new document.
-    let nuevos: Vec<Componente> = if c == Componente::Oficina { EDITORES.into_iter().filter(|c| c.ficha().crea).collect() } else if f.crea { vec![c] } else { vec![] };
-    if !nuevos.is_empty() {
-        s += &format!("Actions={};\n", nuevos.iter().map(|c| format!("nuevo-{}", c.id())).collect::<Vec<_>>().join(";"));
+    let new_ones: Vec<Component> = if c == Component::Office { EDITORS.into_iter().filter(|c| c.token().creates).collect() } else if f.creates { vec![c] } else { vec![] };
+    if !new_ones.is_empty() {
+        s += &format!("Actions={};\n", new_ones.iter().map(|c| format!("nuevo-{}", c.id())).collect::<Vec<_>>().join(";"));
     }
-    for n in nuevos {
-        let exe = if n == c { exe.clone() } else { format!("{} --componente {}", comillas(programa), n.id()) };
-        s += &format!("\n[Desktop Action nuevo-{}]\nName={}\nExec={exe} --nuevo\n", n.id(), n.ficha().nuevo);
+    for n in new_ones {
+        let exe = if n == c { exe.clone() } else { format!("{} --componente {}", quotes(program), n.id()) };
+        s += &format!("\n[Desktop Action nuevo-{}]\nName={}\nExec={exe} --nuevo\n", n.id(), n.token().new);
     }
     s
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn por_nombre_del_programa() {
-        assert_eq!(Componente::de_programa("/home/x/.local/bin/rustywriter"), Componente::Folio);
-        assert_eq!(Componente::de_programa("rustycalc"), Componente::Abaco);
-        assert_eq!(Componente::de_programa("rustyimpress"), Componente::Proyector);
-        assert_eq!(Componente::de_programa("/usr/bin/rustydraw"), Componente::Trazo);
-        assert_eq!(Componente::de_id("RustyDraw"), Some(Componente::Trazo));
-        assert_eq!(Componente::de_programa("rustyoffice"), Componente::Oficina);
-        assert_eq!(Componente::de_programa("target/release/app"), Componente::Oficina);
-        assert_eq!(Componente::de_id("RustyCalc"), Some(Componente::Abaco));
+    fn by_program_name() {
+        assert_eq!(Component::from_program("/home/x/.local/bin/rustywriter"), Component::Writer);
+        assert_eq!(Component::from_program("rustycalc"), Component::Calc);
+        assert_eq!(Component::from_program("rustyimpress"), Component::Impress);
+        assert_eq!(Component::from_program("/usr/bin/rustydraw"), Component::Draw);
+        assert_eq!(Component::from_id("RustyDraw"), Some(Component::Draw));
+        assert_eq!(Component::from_program("rustyoffice"), Component::Office);
+        assert_eq!(Component::from_program("target/release/app"), Component::Office);
+        assert_eq!(Component::from_id("RustyCalc"), Some(Component::Calc));
         // Old names are still understood.
-        assert_eq!(Componente::de_id("abaco"), Some(Componente::Abaco));
-        assert_eq!(Componente::de_programa("/x/folio"), Componente::Folio);
-        assert_eq!(Componente::de_id("nada"), None);
+        assert_eq!(Component::from_id("abaco"), Some(Component::Calc));
+        assert_eq!(Component::from_program("/x/folio"), Component::Writer);
+        assert_eq!(Component::from_id("nada"), None);
     }
     #[test]
-    fn reparto_por_extension() {
-        let d = |s: &str| Componente::de_ruta(Path::new(s));
-        assert_eq!(d("/no/existe/a.docx"), Some(Componente::Folio));
-        assert_eq!(d("/no/existe/a.XLSX"), Some(Componente::Abaco));
-        assert_eq!(d("/no/existe/a.csv"), Some(Componente::Abaco));
-        assert_eq!(d("/no/existe/a.ppsx"), Some(Componente::Proyector));
-        for (e, c) in [("odt", Componente::Folio), ("ott", Componente::Folio), ("rtf", Componente::Folio), ("doc", Componente::Folio), ("ods", Componente::Abaco), ("ots", Componente::Abaco), ("xls", Componente::Abaco), ("odp", Componente::Proyector), ("otp", Componente::Proyector), ("ppt", Componente::Proyector), ("odg", Componente::Trazo), ("otg", Componente::Trazo), ("fodg", Componente::Trazo)] {
+    fn dispatch_by_extension() {
+        let d = |s: &str| Component::from_path(Path::new(s));
+        assert_eq!(d("/no/existe/a.docx"), Some(Component::Writer));
+        assert_eq!(d("/no/existe/a.XLSX"), Some(Component::Calc));
+        assert_eq!(d("/no/existe/a.csv"), Some(Component::Calc));
+        assert_eq!(d("/no/existe/a.ppsx"), Some(Component::Impress));
+        for (e, c) in [("odt", Component::Writer), ("ott", Component::Writer), ("rtf", Component::Writer), ("doc", Component::Writer), ("ods", Component::Calc), ("ots", Component::Calc), ("xls", Component::Calc), ("odp", Component::Impress), ("otp", Component::Impress), ("ppt", Component::Impress), ("odg", Component::Draw), ("otg", Component::Draw), ("fodg", Component::Draw)] {
             assert_eq!(d(&format!("/no/existe/a.{e}")), Some(c), "{e}");
         }
         assert_eq!(d("/no/existe/a.txt"), None);
         assert_eq!(d("/no/existe/sin_extension"), None);
-        assert_eq!(Componente::de_extension(Path::new("/a/b.ODS")), Some(Componente::Abaco));
+        assert_eq!(Component::from_extension(Path::new("/a/b.ODS")), Some(Component::Calc));
     }
     #[test]
-    fn manda_el_contenido() {
+    fn content_decides() {
         // An Excel workbook named as a .doc goes to the spreadsheets.
         let p = std::env::temp_dir().join(format!("oficina-componente-{}.doc", std::process::id()));
-        let mut q = ::hoja::nuevo::plantilla("Hoja1");
-        std::fs::write(&p, q.escribir().unwrap()).unwrap();
-        assert_eq!(Componente::de_ruta(&p), Some(Componente::Abaco));
+        let mut q = ::spreadsheet::blank::template("Hoja1");
+        std::fs::write(&p, q.write().unwrap()).unwrap();
+        assert_eq!(Component::from_path(&p), Some(Component::Calc));
         std::fs::remove_file(&p).unwrap();
     }
     #[test]
-    fn tabla_coherente() {
-        for (i, c) in TODOS.into_iter().enumerate() {
+    fn consistent_table() {
+        for (i, c) in ALL.into_iter().enumerate() {
             assert_eq!(c as usize, i);
             assert!(c.id().bytes().all(|b| b.is_ascii_lowercase()), "el id va en rutas y en el app_id");
-            assert!(c.ficha().extensiones.iter().all(|e| *e == e.to_lowercase()));
+            assert!(c.token().extensions.iter().all(|e| *e == e.to_lowercase()));
         }
         // One extension, a single owner.
-        let mut vistas = std::collections::HashSet::new();
-        for c in EDITORES {
-            for e in c.ficha().extensiones {
-                assert!(vistas.insert(*e), "{e} repetida");
+        let mut views = std::collections::HashSet::new();
+        for c in EDITORS {
+            for e in c.token().extensions {
+                assert!(views.insert(*e), "{e} repetida");
             }
         }
         for m in ["application/vnd.oasis.opendocument.text-template", "application/vnd.oasis.opendocument.spreadsheet-template", "application/vnd.oasis.opendocument.presentation-template", "application/msword", "application/vnd.ms-excel", "application/vnd.ms-powerpoint", "application/rtf"] {
-            assert!(EDITORES.iter().any(|c| c.ficha().mime.contains(&m)), "{m}");
+            assert!(EDITORS.iter().any(|c| c.token().mime.contains(&m)), "{m}");
         }
     }
     #[test]
-    fn carpeta_vieja_se_renombra() {
+    fn old_folder_is_renamed() {
         let base = std::env::temp_dir().join(format!("oficina-carpeta-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         std::fs::create_dir_all(base.join("oficina")).unwrap();
         std::fs::write(base.join("oficina/recientes"), "1\t/a.docx\n").unwrap();
-        let c = carpeta(&base);
+        let c = folder(&base);
         assert_eq!(c, base.join("rustyoffice"));
         assert_eq!(std::fs::read_to_string(c.join("recientes")).unwrap(), "1\t/a.docx\n");
         assert!(!base.join("oficina").exists());
         // If the new one already exists, the old one is left alone.
         std::fs::create_dir_all(base.join("oficina")).unwrap();
-        carpeta(&base);
+        folder(&base);
         assert!(base.join("oficina").exists() && c.join("recientes").exists());
         std::fs::remove_dir_all(&base).unwrap();
     }
     #[test]
-    fn archivo_de_escritorio() {
-        let s = escritorio(Componente::Folio, "/home/a b/.local/bin/rustywriter");
+    fn desktop_file() {
+        let s = desktop_entry(Component::Writer, "/home/a b/.local/bin/rustywriter");
         assert!(s.starts_with("[Desktop Entry]\n"));
         assert!(s.contains("\nName=RustyWriter\n"));
         assert!(s.contains("\nExec=\"/home/a b/.local/bin/rustywriter\" %F\n"));
@@ -335,17 +335,17 @@ mod pruebas {
         assert!(s.contains("\nIcon=rustywriter\n"));
         assert!(s.contains("application/vnd.oasis.opendocument.text;"));
         assert!(s.contains("[Desktop Action nuevo-rustywriter]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/rustywriter\" --nuevo\n"));
-        let l = escritorio(Componente::Oficina, "/o/rustyoffice");
+        let l = desktop_entry(Component::Office, "/o/rustyoffice");
         assert!(l.contains("\nExec=\"/o/rustyoffice\" %F\n"));
         assert!(l.contains("Exec=\"/o/rustyoffice\" --componente rustycalc --nuevo\n"));
         // Without a link with its name, the component is passed explicitly.
-        assert!(escritorio(Componente::Abaco, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --componente rustycalc %F\n"));
+        assert!(desktop_entry(Component::Calc, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --componente rustycalc %F\n"));
         assert!(!l.contains("MimeType"), "el lanzador no se ofrece en «Abrir con»");
         assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;nuevo-rustyimpress;nuevo-rustydraw;\n"));
-        let d = escritorio(Componente::Trazo, "/o/rustydraw");
+        let d = desktop_entry(Component::Draw, "/o/rustydraw");
         assert!(d.contains("\nStartupWMClass=rustydraw\n") && d.contains("MimeType=application/vnd.oasis.opendocument.graphics;"));
         assert!(d.contains("[Desktop Action nuevo-rustydraw]\nName=Nuevo dibujo\n"));
-        assert!(escritorio(Componente::Proyector, "/p").contains("Actions=nuevo-rustyimpress;\n"));
-        assert_eq!(comillas("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");
+        assert!(desktop_entry(Component::Impress, "/p").contains("Actions=nuevo-rustyimpress;\n"));
+        assert_eq!(quotes("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");
     }
 }

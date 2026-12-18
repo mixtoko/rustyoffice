@@ -1,6 +1,6 @@
 //! Common ODF `table-cell` styles ("Good", "Heading 1"…) as named cell styles of the XLSX:
 //! `cellStyleXfs`, `cellStyles` and the `xfId` of the cell styles based on them.
-use super::{escapado, Ods};
+use super::{escaped, Ods};
 
 /// No workbook needs more; the rest are read as plain formatting.
 const MAX_STYLES: usize = 1000;
@@ -42,9 +42,9 @@ impl Ods {
         for _ in 0..20 {
             let k = format!("table-cell/{n}");
             if let Some(a) = self.auto.get(&k) {
-                n = a.atr("parent-style-name")?.to_string();
+                n = a.attr("parent-style-name")?.to_string();
             } else {
-                return (self.comunes.contains_key(&k) && n != "Default").then_some(n);
+                return (self.common.contains_key(&k) && n != "Default").then_some(n);
             }
         }
         None
@@ -61,7 +61,7 @@ impl Ods {
         let k = self.named.xfs.len() as u32 + 1;
         self.named.ids.insert(n.clone(), k);
         self.named.xfs.push(String::new());
-        let display = self.comunes.get(&format!("table-cell/{n}")).and_then(|s| s.atr("display-name")).unwrap_or(&n).to_string();
+        let display = self.common.get(&format!("table-cell/{n}")).and_then(|s| s.attr("display-name")).unwrap_or(&n).to_string();
         self.named.names.push(display);
         // Its own cell style already says `xfId="k"`: the style xf is the same without it.
         let j = self.xf(&n) as usize;
@@ -70,7 +70,7 @@ impl Ods {
     }
     /// Also the named styles no cell uses, so that they are not lost.
     pub(super) fn import_named_styles(&mut self) {
-        let mut v: Vec<String> = self.comunes.keys().filter_map(|k| k.strip_prefix("table-cell/").map(String::from)).collect();
+        let mut v: Vec<String> = self.common.keys().filter_map(|k| k.strip_prefix("table-cell/").map(String::from)).collect();
         v.sort();
         for n in v.into_iter().filter(|n| n != "Default" && !n.starts_with("Excel_Condicional_")) {
             self.style_id(&n);
@@ -87,7 +87,7 @@ impl Ods {
         for (i, n) in self.named.names.iter().enumerate() {
             let n = if n.eq_ignore_ascii_case("Normal") { "Normal 2" } else { n };
             let b = BUILTIN.iter().find(|b| b.0 == n).map(|b| format!(" builtinId=\"{}\"", b.1)).unwrap_or_default();
-            o.push_str(&format!("<cellStyle name=\"{}\" xfId=\"{}\"{b}/>", escapado(n), i + 1));
+            o.push_str(&format!("<cellStyle name=\"{}\" xfId=\"{}\"{b}/>", escaped(n), i + 1));
         }
         o.push_str("</cellStyles>");
         o

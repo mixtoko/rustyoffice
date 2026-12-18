@@ -1,7 +1,7 @@
 //! BIFF formula functions by number (Excel's `ftab` table) and their arguments.
 
 /// Name and fixed number of arguments (-1 if variable). `-` is a gap in the table.
-pub const FUNCIONES: [(&str, i8); 380] = [
+pub const FUNCTIONS: [(&str, i8); 380] = [
     ("COUNT", -1), ("IF", -1), ("ISNA", 1), ("ISERROR", 1), ("SUM", -1), ("AVERAGE", -1), ("MIN", -1),
     ("MAX", -1), ("ROW", -1), ("COLUMN", -1), ("NA", 0), ("NPV", -1), ("STDEV", -1), ("DOLLAR", -1),
     ("FIXED", -1), ("SIN", 1), ("COS", 1), ("TAN", 1), ("ATAN", 1), ("PI", 0), ("SQRT", 1), ("EXP", 1),

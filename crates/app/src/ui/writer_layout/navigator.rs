@@ -1,190 +1,190 @@
 //! Navigator (Ctrl+F5): headings, tables, images, comments and bookmarks of the body. It is
 //! built once and then changed by blocks, as they are edited.
 use super::*;
-use crate::vista_word::CambiosNav;
-use documento::edicion::{Entrada, TipoEntrada};
+use crate::word_view::NavChanges;
+use document::edit::{Entry, EntryKind};
 use std::collections::HashSet;
 
 pub(super) struct Nav {
-    pub desde: usize,
-    entradas: Vec<Entrada>,
+    pub from: usize,
+    entries: Vec<Entry>,
     /// Groups folded: headings, tables, objects, comments and bookmarks.
-    plegado: [bool; 5],
-    pestana: u64,
+    folded: [bool; 5],
+    tab: u64,
 }
-const GRUPOS: [&str; 5] = ["Títulos", "Tablas", "Imágenes y objetos", "Comentarios", "Marcadores"];
+const GROUPS: [&str; 5] = ["Títulos", "Tablas", "Imágenes y objetos", "Comentarios", "Marcadores"];
 
-fn grupo(t: TipoEntrada) -> usize {
+fn group(t: EntryKind) -> usize {
     match t {
-        TipoEntrada::Titulo(_) => 0,
-        TipoEntrada::Tabla => 1,
-        TipoEntrada::Imagen => 2,
-        TipoEntrada::Comentario => 3,
-        TipoEntrada::Marcador => 4,
+        EntryKind::Title(_) => 0,
+        EntryKind::Table => 1,
+        EntryKind::Image => 2,
+        EntryKind::Comment => 3,
+        EntryKind::Bookmark => 4,
     }
 }
-enum Fila {
-    Grupo(usize, usize),
-    Entrada(usize),
+enum Row {
+    Group(usize, usize),
+    Entry(usize),
 }
 
 impl App {
-    pub(in crate::interfaz) fn alternar_nav(&mut self) {
-        if self.maq.nav.take().is_some() {
+    pub(in crate::ui) fn toggle_nav(&mut self) {
+        if self.writer_layout.nav.take().is_some() {
             return;
         }
-        if let Err(e) = self.preparar_word() {
-            return self.anotar(e);
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
         }
-        self.maq.nav = Some(Nav { desde: 0, entradas: vec![], plegado: [false, true, true, true, true], pestana: 0 });
+        self.writer_layout.nav = Some(Nav { from: 0, entries: vec![], folded: [false, true, true, true, true], tab: 0 });
     }
     /// Brings the list up to date with what changed since it was last drawn.
-    fn al_dia_nav(&mut self) {
-        let id = self.pestana_maq();
-        let Some(mut n) = self.maq.nav.take() else { return };
-        if let Some(v) = self.vw_maq() {
-            let c = if n.pestana != id { CambiosNav::Todo } else { v.cambios_nav() };
+    fn refresh_nav(&mut self) {
+        let id = self.layout_tab();
+        let Some(mut n) = self.writer_layout.nav.take() else { return };
+        if let Some(v) = self.vw_layout() {
+            let c = if n.tab != id { NavChanges::All } else { v.nav_changes() };
             match c {
-                CambiosNav::Ninguno => {}
-                CambiosNav::Todo => n.entradas = v.con_ed(|e| e.esquema()).unwrap_or_default(),
-                CambiosNav::Bloques(b) => {
+                NavChanges::Nothing => {}
+                NavChanges::All => n.entries = v.with_editor(|e| e.outline()).unwrap_or_default(),
+                NavChanges::Blocks(b) => {
                     for (s, k) in b {
-                        if !Self::bloque_nav(v, &mut n.entradas, s, k) {
-                            n.entradas = v.con_ed(|e| e.esquema()).unwrap_or_default();
+                        if !Self::nav_block(v, &mut n.entries, s, k) {
+                            n.entries = v.with_editor(|e| e.outline()).unwrap_or_default();
                             break;
                         }
                     }
                 }
             }
-            n.pestana = id;
+            n.tab = id;
         }
-        self.maq.nav = Some(n);
+        self.writer_layout.nav = Some(n);
     }
     /// Changes the entries of one block. `false` if numbers after it change (rebuild).
-    fn bloque_nav(v: &VistaWord, entradas: &mut Vec<Entrada>, s: usize, k: usize) -> bool {
-        v.con_ed(|e| {
-            let Some((ids, _)) = e.esquema_bloque(s, k, 0, 0) else { return false };
-            let Some(primero) = ids.iter().find_map(|i| e.orden_de(*i)) else { return true };
+    fn nav_block(v: &WordView, entries: &mut Vec<Entry>, s: usize, k: usize) -> bool {
+        v.with_editor(|e| {
+            let Some((ids, _)) = e.block_outline(s, k, 0, 0) else { return false };
+            let Some(first) = ids.iter().find_map(|i| e.order_of(*i)) else { return true };
             let ids: HashSet<u32> = ids.into_iter().collect();
-            let a = entradas.partition_point(|x| x.orden < primero);
-            let cuenta = |v: &[Entrada], t: TipoEntrada| v.iter().filter(|x| x.tipo == t).count();
-            let (tablas, imagenes) = (cuenta(&entradas[..a], TipoEntrada::Tabla), cuenta(&entradas[..a], TipoEntrada::Imagen));
-            let Some((_, nuevas)) = e.esquema_bloque(s, k, tablas, imagenes) else { return false };
-            let viejas: Vec<Entrada> = entradas.iter().filter(|x| ids.contains(&x.sitio.p)).cloned().collect();
-            if cuenta(&viejas, TipoEntrada::Tabla) != cuenta(&nuevas, TipoEntrada::Tabla) || cuenta(&viejas, TipoEntrada::Imagen) != cuenta(&nuevas, TipoEntrada::Imagen) {
+            let a = entries.partition_point(|x| x.order < first);
+            let count = |v: &[Entry], t: EntryKind| v.iter().filter(|x| x.kind == t).count();
+            let (tables, images) = (count(&entries[..a], EntryKind::Table), count(&entries[..a], EntryKind::Image));
+            let Some((_, new_items)) = e.block_outline(s, k, tables, images) else { return false };
+            let old: Vec<Entry> = entries.iter().filter(|x| ids.contains(&x.position.p)).cloned().collect();
+            if count(&old, EntryKind::Table) != count(&new_items, EntryKind::Table) || count(&old, EntryKind::Image) != count(&new_items, EntryKind::Image) {
                 return false;
             }
-            entradas.retain(|x| !ids.contains(&x.sitio.p));
-            let a = entradas.partition_point(|x| x.orden < primero);
-            entradas.splice(a..a, nuevas);
+            entries.retain(|x| !ids.contains(&x.position.p));
+            let a = entries.partition_point(|x| x.order < first);
+            entries.splice(a..a, new_items);
             true
         })
         .unwrap_or(false)
     }
-    fn filas_nav(n: &Nav) -> Vec<Fila> {
+    fn nav_rows(n: &Nav) -> Vec<Row> {
         let mut v = vec![];
-        for g in 0..GRUPOS.len() {
-            let es: Vec<usize> = n.entradas.iter().enumerate().filter(|x| grupo(x.1.tipo) == g).map(|x| x.0).collect();
+        for g in 0..GROUPS.len() {
+            let es: Vec<usize> = n.entries.iter().enumerate().filter(|x| group(x.1.kind) == g).map(|x| x.0).collect();
             if es.is_empty() {
                 continue;
             }
-            v.push(Fila::Grupo(g, es.len()));
-            if !n.plegado[g] {
-                v.extend(es.into_iter().map(Fila::Entrada));
+            v.push(Row::Group(g, es.len()));
+            if !n.folded[g] {
+                v.extend(es.into_iter().map(Row::Entry));
             }
         }
         v
     }
     /// The heading the cursor is under.
-    fn titulo_actual(&self, n: &Nav) -> Option<usize> {
-        let Some(Vista::Word(v)) = self.vista() else { return None };
-        let s = v.sitio_cursor()?;
-        let o = v.con_ed(|e| e.orden_de(s.p)).flatten()?;
-        let k = n.entradas.partition_point(|x| x.orden <= o);
-        n.entradas[..k].iter().rposition(|x| matches!(x.tipo, TipoEntrada::Titulo(_)))
+    fn current_heading(&self, n: &Nav) -> Option<usize> {
+        let Some(View::Word(v)) = self.view() else { return None };
+        let s = v.cursor_pos()?;
+        let o = v.with_editor(|e| e.order_of(s.p)).flatten()?;
+        let k = n.entries.partition_point(|x| x.order <= o);
+        n.entries[..k].iter().rposition(|x| matches!(x.kind, EntryKind::Title(_)))
     }
-    pub(in crate::interfaz) fn pintar_nav(&mut self, o: &mut Vec<Orden>, c: Caja, t: &Tema) {
-        self.al_dia_nav();
-        self.cabecera_panel(o, c, "Navegador", Am::Navegador, t);
-        let Some(n) = self.maq.nav.take() else { return };
-        let actual = self.titulo_actual(&n);
+    pub(in crate::ui) fn paint_nav(&mut self, o: &mut Vec<Command>, c: Rect, t: &Theme) {
+        self.refresh_nav();
+        self.panel_header(o, c, "Navegador", Am::Navigator, t);
+        let Some(n) = self.writer_layout.nav.take() else { return };
+        let current = self.current_heading(&n);
         let mut y = c[1] + 32.;
-        o.push(Orden::Rect { x: c[0], y, w: c[2], h: 1. / self.e, color: t.linea });
+        o.push(Command::Rect { x: c[0], y, w: c[2], h: 1. / self.e, color: t.line });
         y += 4.;
-        let filas = Self::filas_nav(&n);
-        if filas.is_empty() {
-            self.rotulo(o, "No hay títulos, tablas ni imágenes.", c[0] + 12., y + FILA / 2., 12., t.tenue, false);
+        let rows = Self::nav_rows(&n);
+        if rows.is_empty() {
+            self.label(o, "No hay títulos, tablas ni imágenes.", c[0] + 12., y + ROW_H / 2., 12., t.muted, false);
         }
-        let caben = ((c[1] + c[3] - y) / FILA).floor().max(1.) as usize;
-        let desde = n.desde.min(filas.len().saturating_sub(caben));
-        for f in filas.iter().skip(desde).take(caben) {
-            let r = [c[0] + 2., y, c[2] - 4., FILA];
-            let encima = dentro(r, self.raton.0, self.raton.1);
+        let fit = ((c[1] + c[3] - y) / ROW_H).floor().max(1.) as usize;
+        let from = n.from.min(rows.len().saturating_sub(fit));
+        for f in rows.iter().skip(from).take(fit) {
+            let r = [c[0] + 2., y, c[2] - 4., ROW_H];
+            let over = inside(r, self.mouse.0, self.mouse.1);
             match f {
-                Fila::Grupo(g, k) => {
-                    if encima {
-                        o.push(Orden::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.encima });
+                Row::Group(g, k) => {
+                    if over {
+                        o.push(Command::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.over });
                     }
-                    let s = format!("{} {} ({k})", if n.plegado[*g] { "▸" } else { "▾" }, GRUPOS[*g]);
-                    self.rotulo(o, &s, c[0] + 8., y + FILA / 2., 13., t.tenue, false);
-                    self.zonas.push((r, Accion::Maq(Am::Plegar(*g as u8))));
+                    let s = format!("{} {} ({k})", if n.folded[*g] { "▸" } else { "▾" }, GROUPS[*g]);
+                    self.label(o, &s, c[0] + 8., y + ROW_H / 2., 13., t.muted, false);
+                    self.areas.push((r, Action::WriterLayout(Am::Collapse(*g as u8))));
                 }
-                Fila::Entrada(i) => {
-                    let e = &n.entradas[*i];
-                    let es = actual == Some(*i);
+                Row::Entry(i) => {
+                    let e = &n.entries[*i];
+                    let es = current == Some(*i);
                     if es {
-                        o.push(Orden::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.cabecera_activa });
-                    } else if encima {
-                        o.push(Orden::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.encima });
+                        o.push(Command::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.active_header });
+                    } else if over {
+                        o.push(Command::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.over });
                     }
-                    let sangria = match e.tipo {
-                        TipoEntrada::Titulo(k) => 8. + 12. * k.min(6) as f32,
+                    let indent = match e.kind {
+                        EntryKind::Title(k) => 8. + 12. * k.min(6) as f32,
                         _ => 8.,
                     };
-                    let botones = if es { 50. } else { 0. };
-                    self.recortado(o, &e.texto, c[0] + 12. + sangria, y + FILA / 2., c[2] - 20. - sangria - botones, if matches!(e.tipo, TipoEntrada::Titulo(0)) { TAM } else { 13. }, t.texto);
-                    self.zonas.push((r, Accion::Maq(Am::Ir(*i as u32))));
+                    let buttons = if es { 50. } else { 0. };
+                    self.clipped(o, &e.text, c[0] + 12. + indent, y + ROW_H / 2., c[2] - 20. - indent - buttons, if matches!(e.kind, EntryKind::Title(0)) { SIZE } else { 13. }, t.text);
+                    self.areas.push((r, Action::WriterLayout(Am::GoTo(*i as u32))));
                     if es {
                         // Move the whole chapter.
                         let mut bx = c[0] + c[2] - 54.;
-                        for (s, arriba) in [("▲", true), ("▼", false)] {
-                            let b = [bx, y + 1., 24., FILA - 2.];
-                            if dentro(b, self.raton.0, self.raton.1) {
-                                o.push(Orden::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.linea });
+                        for (s, top) in [("▲", true), ("▼", false)] {
+                            let b = [bx, y + 1., 24., ROW_H - 2.];
+                            if inside(b, self.mouse.0, self.mouse.1) {
+                                o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.line });
                             }
-                            self.rotulo(o, s, b[0] + 12., b[1] + b[3] / 2., 11., t.texto, true);
-                            self.zonas.push((b, Accion::Maq(Am::Capitulo(arriba))));
+                            self.label(o, s, b[0] + 12., b[1] + b[3] / 2., 11., t.text, true);
+                            self.areas.push((b, Action::WriterLayout(Am::Chapter(top))));
                             bx += 26.;
                         }
                     }
                 }
             }
-            y += FILA;
+            y += ROW_H;
         }
-        self.maq.nav = Some(Nav { desde, ..n });
+        self.writer_layout.nav = Some(Nav { from, ..n });
     }
-    pub(in crate::interfaz) fn orden_nav(&mut self, a: Am) {
+    pub(in crate::ui) fn nav_cmd(&mut self, a: Am) {
         match a {
-            Am::Plegar(g) => {
-                if let Some(p) = self.maq.nav.as_mut().and_then(|n| n.plegado.get_mut(g as usize)) {
+            Am::Collapse(g) => {
+                if let Some(p) = self.writer_layout.nav.as_mut().and_then(|n| n.folded.get_mut(g as usize)) {
                     *p = !*p;
                 }
             }
-            Am::Ir(i) => {
-                let Some(s) = self.maq.nav.as_ref().and_then(|n| n.entradas.get(i as usize)).map(|e| e.sitio) else { return };
-                if let Some(v) = self.vw_maq() {
-                    v.ir_a(s);
+            Am::GoTo(i) => {
+                let Some(s) = self.writer_layout.nav.as_ref().and_then(|n| n.entries.get(i as usize)).map(|e| e.position) else { return };
+                if let Some(v) = self.vw_layout() {
+                    v.go_to(s);
                 }
             }
-            Am::Capitulo(arriba) => {
-                let Some(n) = self.maq.nav.take() else { return };
-                let t = self.titulo_actual(&n).map(|i| n.entradas[i].sitio);
-                self.maq.nav = Some(n);
+            Am::Chapter(top) => {
+                let Some(n) = self.writer_layout.nav.take() else { return };
+                let t = self.current_heading(&n).map(|i| n.entries[i].position);
+                self.writer_layout.nav = Some(n);
                 let Some(t) = t else { return };
-                self.editar_word(|e, s| e.mover_capitulo(s, t.p, if arriba { -1 } else { 1 }));
+                self.edit_word(|e, s| e.move_chapter(s, t.p, if top { -1 } else { 1 }));
                 // The cursor stays on the heading that moved.
-                if let Some(v) = self.vw_maq() {
-                    v.ir_a(t);
+                if let Some(v) = self.vw_layout() {
+                    v.go_to(t);
                 }
             }
             _ => {}
@@ -194,8 +194,8 @@ impl App {
 
 #[cfg(test)]
 impl App {
-    pub(super) fn textos_nav(&self) -> Vec<String> {
-        self.maq.nav.iter().flat_map(|n| &n.entradas).map(|e| e.texto.clone()).collect()
+    pub(super) fn nav_texts(&self) -> Vec<String> {
+        self.writer_layout.nav.iter().flat_map(|n| &n.entries).map(|e| e.text.clone()).collect()
     }
 }
 

@@ -2,7 +2,7 @@
 //! as LibreOffice Calc does. The index of a column is built once (when typing starts in it)
 //! and bounded: only rows near the one being typed and a limited number of distinct texts,
 //! so a key never costs a scan of the whole column.
-use crate::{Libro, Rango, Tipo, MAX_FILAS};
+use crate::{Workbook, Range, Kind, MAX_ROWS};
 
 /// Rows looked at above and below the row being typed.
 pub const RADIUS: u32 = 3_000;
@@ -20,15 +20,15 @@ pub struct ColumnIndex {
 impl ColumnIndex {
     /// Texts (not formulas) of column `col` of sheet `sheet` within [`RADIUS`] rows of `row`,
     /// leaving that row out.
-    pub fn build(l: &Libro, sheet: usize, col: u32, row: u32) -> ColumnIndex {
-        let Some(h) = l.hojas.get(sheet) else { return ColumnIndex::default() };
-        let r = Rango { f0: row.saturating_sub(RADIUS), f1: row.saturating_add(RADIUS).min(MAX_FILAS - 1), c0: col, c1: col };
+    pub fn build(l: &Workbook, sheet: usize, col: u32, row: u32) -> ColumnIndex {
+        let Some(h) = l.sheets.get(sheet) else { return ColumnIndex::default() };
+        let r = Range { f0: row.saturating_sub(RADIUS), f1: row.saturating_add(RADIUS).min(MAX_ROWS - 1), c0: col, c1: col };
         let mut entries: Vec<(String, String)> = vec![];
-        for (f, c) in h.en_rango(r) {
-            if f == row || c.formula || !matches!(c.tipo, Tipo::Compartido | Tipo::Propio) {
+        for (f, c) in h.in_range(r) {
+            if f == row || c.formula || !matches!(c.kind, Kind::SharedStr | Kind::Inline) {
                 continue;
             }
-            let t = l.crudo(h, c);
+            let t = l.raw(h, c);
             if t.is_empty() || t.len() > MAX_LEN || t.contains('\n') {
                 continue;
             }
@@ -80,13 +80,13 @@ pub fn extend(typed: &str, entry: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::edicion::Editor;
+    use crate::edit::Editor;
 
-    fn book(cells: &[(u32, u32, &str)]) -> Libro {
-        let b = crate::nuevo::plantilla("Hoja1").escribir().unwrap();
-        let mut l = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
-        let mut e = Editor::nuevo(b, false).unwrap();
-        e.escribir(&mut l, 0, cells.iter().map(|(f, c, t)| (*f, *c, t.to_string())).collect()).unwrap();
+    fn book(cells: &[(u32, u32, &str)]) -> Workbook {
+        let b = crate::blank::template("Hoja1").write().unwrap();
+        let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        e.write(&mut l, 0, cells.iter().map(|(f, c, t)| (*f, *c, t.to_string())).collect()).unwrap();
         l
     }
 

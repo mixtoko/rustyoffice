@@ -1,35 +1,35 @@
 //! ODS ↔ XLSX.
 //!
 //! On open, the ODS is read as a stream (never as a tree of the whole `content.xml`) and a complete
-//! XLSX is written that the `hoja` engine reads and edits like any other. On save, the edited XLSX is
+//! XLSX is written that the `spreadsheet` engine reads and edits like any other. On save, the edited XLSX is
 //! translated back. ODF repetitions (`number-rows-repeated`…) are not expanded blindly:
 //! repeated empty rows and cells cost nothing.
-use crate::Resultado;
+use crate::ConvResult;
 
 mod formulas;
-mod leer_ods;
-mod escribir_ods;
-mod proteccion;
-mod numeros;
+mod read_ods;
+mod write_ods;
+mod protection;
+mod numbers;
 #[cfg(test)]
-mod pruebas;
+mod tests;
 #[cfg(test)]
-mod pruebas_regional;
+mod regional_tests;
 #[cfg(test)]
 mod tests_calc_tools;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
-pub fn a_xlsx(odf: &[u8]) -> Resultado {
-    leer_ods::convertir(odf)
+pub fn to_xlsx(odf: &[u8]) -> ConvResult {
+    read_ods::convert(odf)
 }
 
 /// XLSX to ODS, in memory.
-pub fn de_xlsx(ooxml: &[u8]) -> Resultado {
-    escribir_ods::convertir(ooxml)
+pub fn from_xlsx(ooxml: &[u8]) -> ConvResult {
+    write_ods::convert(ooxml)
 }
 
 /// Zero-based column to letters: 0 gives `A`.
-pub(crate) fn col_letras(mut c: u32) -> String {
+pub(crate) fn col_letters(mut c: u32) -> String {
     let mut v = [0u8; 4];
     let mut n = 0;
     loop {
@@ -45,7 +45,7 @@ pub(crate) fn col_letras(mut c: u32) -> String {
 }
 
 /// Letters to zero-based column; `None` if they are not letters or exceed 16,384.
-pub(crate) fn col_numero(s: &str) -> Option<u32> {
+pub(crate) fn col_number(s: &str) -> Option<u32> {
     if s.is_empty() || s.len() > 3 {
         return None;
     }
@@ -60,8 +60,8 @@ pub(crate) fn col_numero(s: &str) -> Option<u32> {
 }
 
 /// Writes `A1`.
-pub(crate) fn celda(o: &mut String, f: u32, c: u32) {
-    o.push_str(&col_letras(c));
+pub(crate) fn cell(o: &mut String, f: u32, c: u32) {
+    o.push_str(&col_letters(c));
     push_num(o, f + 1);
 }
 
@@ -81,7 +81,7 @@ pub(crate) fn push_num(o: &mut String, n: u32) {
 }
 
 /// Appends `s` escaped for XML (also valid inside attributes).
-pub(crate) fn esc(o: &mut String, s: &str) {
+pub(crate) fn xml_escape(o: &mut String, s: &str) {
     if !s.bytes().any(|b| matches!(b, b'&' | b'<' | b'>' | b'"' | b'\n' | b'\r' | b'\t') || b < 32) {
         o.push_str(s);
         return;
@@ -100,18 +100,18 @@ pub(crate) fn esc(o: &mut String, s: &str) {
         }
     }
 }
-pub(crate) fn escapado(s: &str) -> String {
+pub(crate) fn escaped(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
-    esc(&mut o, s);
+    xml_escape(&mut o, s);
     o
 }
 
 /// ODF measurement (`2.5cm`, `10pt`, `0.4in`, `3mm`, `12px`) in points.
-pub(crate) fn puntos(s: &str) -> Option<f64> {
+pub(crate) fn points(s: &str) -> Option<f64> {
     let s = s.trim();
-    let fin = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
-    let v: f64 = s[..fin].trim().parse().ok()?;
-    let k = match &s[fin..] {
+    let end = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
+    let v: f64 = s[..end].trim().parse().ok()?;
+    let k = match &s[end..] {
         "pt" | "" => 1.,
         "cm" => 72. / 2.54,
         "mm" => 72. / 25.4,
@@ -125,7 +125,7 @@ pub(crate) fn puntos(s: &str) -> Option<f64> {
 }
 
 /// Short number for the XML: without extra zeros.
-pub(crate) fn corto(v: f64) -> String {
+pub(crate) fn short(v: f64) -> String {
     let s = format!("{:.4}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" { "0".into() } else { s.into() }
@@ -138,7 +138,7 @@ pub(crate) fn color_hex(s: &str) -> Option<String> {
 }
 
 /// Civil days since 1970-01-01 (Howard Hinnant's algorithm).
-pub(crate) fn dias(y: i64, m: u32, d: u32) -> i64 {
+pub(crate) fn days(y: i64, m: u32, d: u32) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
     let yoe = y - era * 400;
@@ -163,22 +163,22 @@ pub(crate) fn civil(z: i64) -> (i64, u32, u32) {
 }
 
 #[cfg(test)]
-mod comun {
+mod common {
     use super::*;
     #[test]
-    fn columnas_y_medidas() {
+    fn columns_and_measures() {
         for (c, l) in [(0, "A"), (25, "Z"), (26, "AA"), (701, "ZZ"), (702, "AAA"), (16_383, "XFD")] {
-            assert_eq!(col_letras(c), l);
-            assert_eq!(col_numero(l), Some(c));
+            assert_eq!(col_letters(c), l);
+            assert_eq!(col_number(l), Some(c));
         }
-        assert_eq!(col_numero("XFE"), None);
-        assert_eq!(puntos("2.54cm"), Some(72.));
-        assert_eq!(puntos("10pt"), Some(10.));
-        assert_eq!(corto(12.80000001), "12.8");
-        assert_eq!(dias(1970, 1, 1), 0);
-        assert_eq!(civil(dias(2024, 2, 29)), (2024, 2, 29));
+        assert_eq!(col_number("XFE"), None);
+        assert_eq!(points("2.54cm"), Some(72.));
+        assert_eq!(points("10pt"), Some(10.));
+        assert_eq!(short(12.80000001), "12.8");
+        assert_eq!(days(1970, 1, 1), 0);
+        assert_eq!(civil(days(2024, 2, 29)), (2024, 2, 29));
         let mut s = String::new();
-        celda(&mut s, 9, 27);
+        cell(&mut s, 9, 27);
         assert_eq!(s, "AB10");
     }
 }

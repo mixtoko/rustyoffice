@@ -1,11 +1,11 @@
 //! Panel to write an equation in LibreOffice Math syntax, with a live preview and a palette.
 use super::*;
-use documento::ecuaciones::{maquetar, sintaxis, Dibujada, Ecuacion};
+use document::equations::{layout, syntax, Drawn, Equation};
 
-const ANCHO: f32 = 600.;
-const ALTO: f32 = 344.;
+const WIDTH: f32 = 600.;
+const HEIGHT: f32 = 344.;
 /// Palette: what the button shows and what it writes.
-const TROZOS: [(&str, &str); 18] = [
+const PIECES: [(&str, &str); 18] = [
     ("{a} over {b}", "{} over {}"),
     ("sqrt{x}", "sqrt{}"),
     ("nroot{n}{x}", "nroot{}{}"),
@@ -26,78 +26,78 @@ const TROZOS: [(&str, &str); 18] = [
     ("+-", "+- "),
 ];
 /// Not a palette button: the backdrop, which does nothing.
-const FONDO: u8 = u8::MAX;
+const BACKGROUND: u8 = u8::MAX;
 
-pub(super) struct PanelEcuacion {
-    pestana: u64,
-    pub campo: Campo,
+pub(super) struct EquationPanel {
+    tab: u64,
+    pub field: TextField,
     /// The equation being changed, or none to insert one.
     id: Option<u32>,
     original: String,
-    bloque: bool,
+    block: bool,
     /// Last text read, so that it is not read again on every frame.
-    leida: Option<(String, Ecuacion)>,
+    read_back: Option<(String, Equation)>,
 }
 
 impl App {
-    /// Opens the panel for the selected equation, or for a new one. With `solo_existente`
+    /// Opens the panel for the selected equation, or for a new one. With `existing_only`
     /// (a double click) it only opens on an equation, and says whether it did.
-    pub(super) fn abrir_ecuacion(&mut self, solo_existente: bool) -> bool {
-        if let Err(e) = self.preparar_word() {
-            if !solo_existente {
-                self.anotar(e);
+    pub(super) fn open_equation(&mut self, existing_only: bool) -> bool {
+        if let Err(e) = self.prepare_word() {
+            if !existing_only {
+                self.notify(e);
             }
             return false;
         }
-        let Some(Vista::Word(v)) = self.vista() else { return false };
-        let hay = v.ecuacion_elegida(solo_existente);
-        if solo_existente && hay.is_none() {
+        let Some(View::Word(v)) = self.view() else { return false };
+        let any = v.selected_equation(existing_only);
+        if existing_only && any.is_none() {
             return false;
         }
-        let (id, texto, bloque) = match hay {
-            Some((id, e)) => (Some(id), sintaxis::escribir(&e.raiz), e.bloque),
+        let (id, text, block) = match any {
+            Some((id, e)) => (Some(id), syntax::write(&e.root), e.block),
             None => (None, String::new(), false),
         };
-        let mut campo = Campo::nuevo(&texto);
-        campo.todo();
-        self.ecuacion = Some(PanelEcuacion { pestana: self.pestanas[self.actual].id, campo, id, original: texto, bloque, leida: None });
-        self.foco = Some(Cual::Ecuacion);
+        let mut field = TextField::new(&text);
+        field.all();
+        self.equation = Some(EquationPanel { tab: self.tabs[self.current].id, field, id, original: text, block, read_back: None });
+        self.focus = Some(FieldId::Equation);
         true
     }
-    pub(super) fn cerrar_ecuacion(&mut self, aceptar: bool) {
-        self.foco = None;
-        let Some(p) = self.ecuacion.take().filter(|p| aceptar && self.pestanas.get(self.actual).is_some_and(|x| x.id == p.pestana)) else { return };
-        let t = p.campo.texto.trim();
+    pub(super) fn close_equation(&mut self, accept: bool) {
+        self.focus = None;
+        let Some(p) = self.equation.take().filter(|p| accept && self.tabs.get(self.current).is_some_and(|x| x.id == p.tab)) else { return };
+        let t = p.field.text.trim();
         // Untouched, the equation stays exactly as it was.
         if p.id.is_some() && t == p.original.trim() {
             return;
         }
-        let fila = sintaxis::leer(t);
+        let row = syntax::read(t);
         match p.id {
-            Some(id) => self.editar_word(|e, s| e.cambiar_ecuacion(s, id, &fila)),
-            None if !fila.is_empty() => self.editar_word(|e, s| e.insertar_ecuacion(s, &fila)),
+            Some(id) => self.edit_word(|e, s| e.change_equation(s, id, &row)),
+            None if !row.is_empty() => self.edit_word(|e, s| e.insert_equation(s, &row)),
             None => {}
         }
     }
-    pub(super) fn trozo_ecuacion(&mut self, i: u8) {
-        let (Some(p), Some((_, s))) = (&mut self.ecuacion, TROZOS.get(i as usize)) else { return };
-        let c = &mut p.campo;
-        let ini = c.rango().0;
-        c.insertar(s);
-        let dentro = s.find("{}").map(|k| k + 1).or_else(|| s.starts_with("left").then(|| s.find(' ').map_or(s.len(), |k| k + 1)));
-        if let Some(k) = dentro {
-            (c.cur, c.ancla) = (ini + k, ini + k);
+    pub(super) fn equation_piece(&mut self, i: u8) {
+        let (Some(p), Some((_, s))) = (&mut self.equation, PIECES.get(i as usize)) else { return };
+        let c = &mut p.field;
+        let begin = c.range().0;
+        c.insert(s);
+        let inside = s.find("{}").map(|k| k + 1).or_else(|| s.starts_with("left").then(|| s.find(' ').map_or(s.len(), |k| k + 1)));
+        if let Some(k) = inside {
+            (c.cur, c.anchor) = (begin + k, begin + k);
         }
-        self.foco = Some(Cual::Ecuacion);
+        self.focus = Some(FieldId::Equation);
     }
-    pub(super) fn tecla_ecuacion(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+    pub(super) fn equation_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         match k {
-            Tecla::Esc => self.cerrar_ecuacion(false),
-            Tecla::Intro => self.cerrar_ecuacion(true),
-            Tecla::Letra('v') if m.ctrl => return Some(Orden2::Pegar),
+            Key::Esc => self.close_equation(false),
+            Key::Enter => self.close_equation(true),
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                if let Some(p) = &mut self.ecuacion {
-                    p.campo.tecla(k, m, texto);
+                if let Some(p) = &mut self.equation {
+                    p.field.key(k, m, text);
                 }
             }
         }
@@ -105,76 +105,76 @@ impl App {
     }
     /// Draws `e` with its left end at `x` and its baseline at `y`, no wider than `w` nor taller than `h`.
     #[allow(clippy::too_many_arguments)]
-    fn dibujar_ecuacion(&mut self, o: &mut Vec<Orden>, e: &Ecuacion, x: f32, y: f32, w: f32, h: f32, tam: f32, color: u32) -> Arc<Dibujada> {
-        let mut d = maquetar(e, tam, color, &mut self.fuentes);
-        let alto = d.alto + d.prof;
-        if d.ancho > w || alto > h {
-            let k = (w / d.ancho.max(1.)).min(h / alto.max(1.)).max(0.2);
-            d = maquetar(e, tam * k, color, &mut self.fuentes);
+    fn draw_equation(&mut self, o: &mut Vec<Command>, e: &Equation, x: f32, y: f32, w: f32, h: f32, size: f32, color: u32) -> Arc<Drawn> {
+        let mut d = layout(e, size, color, &mut self.fonts);
+        let height = d.height + d.depth;
+        if d.width > w || height > h {
+            let k = (w / d.width.max(1.)).min(h / height.max(1.)).max(0.2);
+            d = layout(e, size * k, color, &mut self.fonts);
         }
-        for p in &d.ordenes {
+        for p in &d.commands {
             let mut p = p.clone();
-            maquetacion::mover(&mut p, x, y);
+            ::layout::translate(&mut p, x, y);
             o.push(p);
         }
         d
     }
-    pub(super) fn pintar_ecuacion(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(p) = &mut self.ecuacion else { return };
-        if p.leida.as_ref().is_none_or(|l| l.0 != p.campo.texto) {
-            let e = Ecuacion::nueva(sintaxis::leer(&p.campo.texto), p.bloque);
-            p.leida = Some((p.campo.texto.clone(), e));
+    pub(super) fn paint_equation(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(p) = &mut self.equation else { return };
+        if p.read_back.as_ref().is_none_or(|l| l.0 != p.field.text) {
+            let e = Equation::fresh(syntax::read(&p.field.text), p.block);
+            p.read_back = Some((p.field.text.clone(), e));
         }
-        let (campo, nueva, e) = (p.campo.clone(), p.id.is_none(), p.leida.as_ref().map(|l| l.1.clone()).unwrap_or_else(|| Ecuacion::nueva(vec![], false)));
-        let (x, y) = (((aw - ANCHO) / 2.).max(2.), ((ah - ALTO) / 3.).max(2.));
-        self.zonas.push(([0., 0., aw, ah], Accion::TrozoEcuacion(FONDO)));
-        o.push(Orden::Velo { x: x + 2., y: y + 3., w: ANCHO, h: ALTO, color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x, y, w: ANCHO, h: ALTO, color: t.barra });
-        o.extend(dibujo::marco(x, y, ANCHO, ALTO, 1., t.linea));
-        self.zonas.push(([x, y, ANCHO, ALTO], Accion::Campo(Cual::Ecuacion)));
-        self.rotulo(o, if nueva { "Insertar ecuación" } else { "Cambiar ecuación" }, x + 12., y + 18., TAM, t.texto, false);
-        let c = [x + 12., y + 34., ANCHO - 24., 28.];
-        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., t.acento));
-        let cara = self.fuentes.buscar("DejaVu Sans Mono", false, false);
-        let es = self.pintar_campo(o, &campo, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, 13., t.texto, t);
-        self.escritos.push((Cual::Ecuacion, es));
-        self.zonas.push((c, Accion::Campo(Cual::Ecuacion)));
+        let (field, fresh, e) = (p.field.clone(), p.id.is_none(), p.read_back.as_ref().map(|l| l.1.clone()).unwrap_or_else(|| Equation::fresh(vec![], false)));
+        let (x, y) = (((aw - WIDTH) / 2.).max(2.), ((ah - HEIGHT) / 3.).max(2.));
+        self.areas.push(([0., 0., aw, ah], Action::EquationPiece(BACKGROUND)));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: HEIGHT, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w: WIDTH, h: HEIGHT, color: t.bar });
+        o.extend(render::frame(x, y, WIDTH, HEIGHT, 1., t.line));
+        self.areas.push(([x, y, WIDTH, HEIGHT], Action::TextField(FieldId::Equation)));
+        self.label(o, if fresh { "Insertar ecuación" } else { "Cambiar ecuación" }, x + 12., y + 18., SIZE, t.text, false);
+        let c = [x + 12., y + 34., WIDTH - 24., 28.];
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
+        let face = self.fonts.find("DejaVu Sans Mono", false, false);
+        let es = self.paint_field(o, &field, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, 13., t.text, t);
+        self.drawn_fields.push((FieldId::Equation, es));
+        self.areas.push((c, Action::TextField(FieldId::Equation)));
         // Palette: two rows of buttons, each showing what it writes.
-        let (bw, bh) = ((ANCHO - 24.) / 9., 38.);
-        for (i, (muestra, _)) in TROZOS.iter().enumerate() {
+        let (bw, bh) = ((WIDTH - 24.) / 9., 38.);
+        for (i, (sample, _)) in PIECES.iter().enumerate() {
             let (bx, by) = (x + 12. + (i % 9) as f32 * bw, y + 72. + (i / 9) as f32 * (bh + 4.));
             let b = [bx + 2., by, bw - 4., bh];
-            let encima = dentro(b, self.raton.0, self.raton.1);
-            o.push(Orden::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: if encima { t.encima } else { t.campo } });
-            o.extend(dibujo::marco(b[0], b[1], b[2], b[3], 1., t.linea));
-            let m = Ecuacion::nueva(sintaxis::leer(muestra), false);
-            let d = maquetar(&m, 15., t.texto, &mut self.fuentes);
-            let k = ((b[2] - 8.) / d.ancho.max(1.)).min((bh - 6.) / (d.alto + d.prof).max(1.)).min(1.);
-            let tam = 15. * k;
-            let d = maquetar(&m, tam, t.texto, &mut self.fuentes);
-            let base = b[1] + (bh + d.alto - d.prof) / 2.;
-            self.dibujar_ecuacion(o, &m, b[0] + (b[2] - d.ancho) / 2., base, b[2], bh, tam, t.texto);
-            self.zonas.push((b, Accion::TrozoEcuacion(i as u8)));
+            let over = inside(b, self.mouse.0, self.mouse.1);
+            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: if over { t.over } else { t.field } });
+            o.extend(render::frame(b[0], b[1], b[2], b[3], 1., t.line));
+            let m = Equation::fresh(syntax::read(sample), false);
+            let d = layout(&m, 15., t.text, &mut self.fonts);
+            let k = ((b[2] - 8.) / d.width.max(1.)).min((bh - 6.) / (d.height + d.depth).max(1.)).min(1.);
+            let size = 15. * k;
+            let d = layout(&m, size, t.text, &mut self.fonts);
+            let base = b[1] + (bh + d.height - d.depth) / 2.;
+            self.draw_equation(o, &m, b[0] + (b[2] - d.width) / 2., base, b[2], bh, size, t.text);
+            self.areas.push((b, Action::EquationPiece(i as u8)));
         }
         // Preview.
-        let v = [x + 12., y + 160., ANCHO - 24., ALTO - 210.];
-        o.push(Orden::Rect { x: v[0], y: v[1], w: v[2], h: v[3], color: 0xFFFFFF });
-        o.extend(dibujo::marco(v[0], v[1], v[2], v[3], 1., t.linea));
-        if e.raiz.is_empty() {
-            self.rotulo(o, "Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i", v[0] + 10., v[1] + v[3] / 2., 13., t.tenue, false);
+        let v = [x + 12., y + 160., WIDTH - 24., HEIGHT - 210.];
+        o.push(Command::Rect { x: v[0], y: v[1], w: v[2], h: v[3], color: 0xFFFFFF });
+        o.extend(render::frame(v[0], v[1], v[2], v[3], 1., t.line));
+        if e.root.is_empty() {
+            self.label(o, "Escribe, por ejemplo: {a} over {b}, sqrt{x}, x^2, sum from{i=1} to{n} i", v[0] + 10., v[1] + v[3] / 2., 13., t.muted, false);
         } else {
-            let tam = 22.;
-            let d = maquetar(&e, tam, 0, &mut self.fuentes);
+            let size = 22.;
+            let d = layout(&e, size, 0, &mut self.fonts);
             let (w, h) = (v[2] - 20., v[3] - 16.);
-            let k = (w / d.ancho.max(1.)).min(h / (d.alto + d.prof).max(1.)).min(1.);
-            let (aw2, al, pr) = (d.ancho * k, d.alto * k, d.prof * k);
+            let k = (w / d.width.max(1.)).min(h / (d.height + d.depth).max(1.)).min(1.);
+            let (aw2, al, pr) = (d.width * k, d.height * k, d.depth * k);
             let base = v[1] + (v[3] + al - pr) / 2.;
-            self.dibujar_ecuacion(o, &e, v[0] + (v[2] - aw2) / 2., base, w, h, tam, 0);
+            self.draw_equation(o, &e, v[0] + (v[2] - aw2) / 2., base, w, h, size, 0);
         }
-        let yb = y + ALTO - 40.;
-        let w = self.boton(o, "Aceptar", x + 8., yb, 30., Accion::CerrarEcuacion(true), t);
-        self.boton(o, "Cancelar", x + 14. + w, yb, 30., Accion::CerrarEcuacion(false), t);
-        self.rotulo(o, "Sintaxis de LibreOffice Math", x + ANCHO - 200., yb + 15., 12., t.tenue, false);
+        let yb = y + HEIGHT - 40.;
+        let w = self.button(o, "Aceptar", x + 8., yb, 30., Action::CloseEquation(true), t);
+        self.button(o, "Cancelar", x + 14. + w, yb, 30., Action::CloseEquation(false), t);
+        self.label(o, "Sintaxis de LibreOffice Math", x + WIDTH - 200., yb + 15., 12., t.muted, false);
     }
 }

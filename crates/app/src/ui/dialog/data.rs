@@ -1,274 +1,274 @@
 //! Data and sheet tools: fill series, multi-column sort, remove duplicates, text to
 //! columns, and the sheet tab menu (hide, move or copy, tab colour, protection).
 use super::*;
-use ::hoja::datos::{Serie, Unidad};
-use ::hoja::{letras, Hoja, Rango, Tipo as TipoCelda, MAX_COLS, MAX_FILAS};
+use ::spreadsheet::data::{Series, Unit};
+use ::spreadsheet::{letters, Sheet, Range, Kind as CellKind, MAX_COLS, MAX_ROWS};
 
-const TIPOS: [&str; 3] = ["Lineal", "Geométrica", "Fecha"];
-const UNIDADES: [(&str, Unidad); 4] = [("Día", Unidad::Dia), ("Día laborable", Unidad::Laborable), ("Mes", Unidad::Mes), ("Año", Unidad::Anio)];
+const KINDS: [&str; 3] = ["Lineal", "Geométrica", "Fecha"];
+const UNITS: [(&str, Unit); 4] = [("Día", Unit::Day), ("Día laborable", Unit::Workday), ("Mes", Unit::Month), ("Año", Unit::Year)];
 /// At most this many sort keys and duplicate columns in the dialogs.
-const CLAVES: usize = 3;
-const MAX_COLUMNAS: usize = 16;
+const KEYS: usize = 3;
+const MAX_COLUMNS: usize = 16;
 
 mod sort_dialog;
 
 /// The contiguous block of data around a cell, bounded by the used area.
-fn region(h: &Hoja, f: u32, c: u32) -> Rango {
-    let llena = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo != TipoCelda::Vacia || x.formula);
-    let (fm, cm) = (h.usadas.0.max(1) - 1, h.usadas.1.max(1) - 1);
-    let mut r = Rango::una(f.min(fm), c.min(cm));
+fn region(h: &Sheet, f: u32, c: u32) -> Range {
+    let filled = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != CellKind::Blank || x.formula);
+    let (fm, cm) = (h.used.0.max(1) - 1, h.used.1.max(1) - 1);
+    let mut r = Range::single(f.min(fm), c.min(cm));
     // Grows while the next row or column has something; capped to the used area.
     loop {
-        let antes = r;
-        if r.f1 < fm && (r.c0..=r.c1).any(|c| llena(r.f1 + 1, c)) {
+        let before = r;
+        if r.f1 < fm && (r.c0..=r.c1).any(|c| filled(r.f1 + 1, c)) {
             r.f1 += 1;
         }
-        if r.f0 > 0 && (r.c0..=r.c1).any(|c| llena(r.f0 - 1, c)) {
+        if r.f0 > 0 && (r.c0..=r.c1).any(|c| filled(r.f0 - 1, c)) {
             r.f0 -= 1;
         }
-        if r.c1 < cm && (r.f0..=r.f1.min(r.f0 + 2000)).any(|f| llena(f, r.c1 + 1)) {
+        if r.c1 < cm && (r.f0..=r.f1.min(r.f0 + 2000)).any(|f| filled(f, r.c1 + 1)) {
             r.c1 += 1;
         }
-        if r.c0 > 0 && (r.f0..=r.f1.min(r.f0 + 2000)).any(|f| llena(f, r.c0 - 1)) {
+        if r.c0 > 0 && (r.f0..=r.f1.min(r.f0 + 2000)).any(|f| filled(f, r.c0 - 1)) {
             r.c0 -= 1;
         }
-        if r == antes {
+        if r == before {
             return r;
         }
     }
 }
 /// The range a data tool works on: the selection, or the block around the cell.
-fn rango_datos(h: &Hoja, r: Rango, a: (u32, u32)) -> Rango {
+fn data_range(h: &Sheet, r: Range, a: (u32, u32)) -> Range {
     if r.f0 == r.f1 && r.c0 == r.c1 {
         return region(h, a.0, a.1);
     }
-    let (fm, cm) = (h.usadas.0.max(1) - 1, h.usadas.1.max(1) - 1);
-    Rango { f1: r.f1.min(fm).max(r.f0), c1: r.c1.min(cm).max(r.c0), ..r }
+    let (fm, cm) = (h.used.0.max(1) - 1, h.used.1.max(1) - 1);
+    Range { f1: r.f1.min(fm).max(r.f0), c1: r.c1.min(cm).max(r.c0), ..r }
 }
 /// A first row of texts over a row that is not all text looks like a header.
-fn tiene_encabezado(h: &Hoja, r: Rango) -> bool {
-    let texto = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| matches!(x.tipo, TipoCelda::Compartido | TipoCelda::Propio));
-    r.f1 > r.f0 && (r.c0..=r.c1).all(|c| texto(r.f0, c)) && (r.c0..=r.c1).any(|c| !texto(r.f0 + 1, c))
+fn has_header(h: &Sheet, r: Range) -> bool {
+    let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| matches!(x.kind, CellKind::SharedStr | CellKind::Inline));
+    r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c)) && (r.c0..=r.c1).any(|c| !text(r.f0 + 1, c))
 }
-fn nombres_columnas(l: &::hoja::Libro, h: &Hoja, r: Rango, encabezado: bool) -> Vec<String> {
+fn column_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, header: bool) -> Vec<String> {
     (r.c0..=r.c1)
-        .take(MAX_COLUMNAS)
+        .take(MAX_COLUMNS)
         .map(|c| {
-            let t = if encabezado { l.visible(h, r.f0, c) } else { String::new() };
-            if t.trim().is_empty() { trf!("Columna {}", letras(c)) } else { t.chars().take(30).collect() }
+            let t = if header { l.visible(h, r.f0, c) } else { String::new() };
+            if t.trim().is_empty() { trf!("Columna {}", letters(c)) } else { t.chars().take(30).collect() }
         })
         .collect()
 }
 
 /// Sheet tab and data menu commands with no dialog.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(in super::super) enum HaceHoja {
-    Ocultar(u16),
+pub(in super::super) enum SheetOp {
+    Hide(u16),
     Area(bool),
     /// Row (or column) page break at the cursor: put or take away.
-    Salto(bool, bool),
+    Break(bool, bool),
 }
 
 impl App {
     /// Extra entries for the sheet tab menu.
-    pub(in super::super) fn opciones_hoja(&mut self, i: usize, v: &mut Vec<barra::Opcion>) {
-        let Some(vh) = self.vista_hoja() else { return };
-        if vh.libro.hojas.get(i).is_none() {
+    pub(in super::super) fn sheet_options(&mut self, i: usize, v: &mut Vec<bar::Choice>) {
+        let Some(vh) = self.sheet_view() else { return };
+        if vh.workbook.sheets.get(i).is_none() {
             return;
         }
-        let ocultas = vh.libro.hojas.iter().any(|h| h.oculta);
+        let hidden_items = vh.workbook.sheets.iter().any(|h| h.hidden);
         let i16 = i.min(u16::MAX as usize) as u16;
-        let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        let hace = |a: HaceHoja| Accion::Dialogo(Act::HacerHoja(a));
-        v.extend([op("Mover o copiar…", "", abre(Abre::MoverHoja(i16))), op("Color de pestaña…", "", abre(Abre::ColorHoja(i16))), op("Ocultar hoja", "", hace(HaceHoja::Ocultar(i16)))]);
-        if ocultas {
-            v.push(op("Mostrar hojas ocultas…", "", abre(Abre::MostrarHojas)));
+        let opener = |a: Open| Action::Dialog(Act::Open(a));
+        let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
+        v.extend([op("Mover o copiar…", "", opener(Open::MoveSheet(i16))), op("Color de pestaña…", "", opener(Open::SheetColor(i16))), op("Ocultar hoja", "", cmd(SheetOp::Hide(i16)))]);
+        if hidden_items {
+            v.push(op("Mostrar hojas ocultas…", "", opener(Open::ShowSheets)));
         }
-        v.extend(self.opcion_proteger(Some(i)));
+        v.extend(self.protect_option(Some(i)));
     }
     /// Entries of the «Datos» menu that belong to this module.
-    pub(in super::super) fn opciones_datos(&mut self, v: &mut Vec<barra::Opcion>) {
-        let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        let hace = |a: HaceHoja| Accion::Dialogo(Act::HacerHoja(a));
-        let area = self.vista_hoja().is_some_and(|v| !v.libro.zona_impresa(v.idx).0.is_empty());
+    pub(in super::super) fn data_options(&mut self, v: &mut Vec<bar::Choice>) {
+        let opener = |a: Open| Action::Dialog(Act::Open(a));
+        let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
+        let area = self.sheet_view().is_some_and(|v| !v.workbook.print_area(v.idx).0.is_empty());
         v.extend([
-            raya(),
-            op("Ordenar…", "", abre(Abre::Ordenar)),
-            op("Rellenar serie…", "", abre(Abre::Serie)),
-            op("Quitar duplicados…", "", abre(Abre::Duplicados)),
-            op("Texto en columnas…", "", abre(Abre::Columnas)),
-            op("Filtro estándar…", "", abre(Abre::Estandar(u16::MAX))),
-            op("Gestionar nombres…", "Ctrl+F3", abre(Abre::Nombres)),
-            op("Insertar imagen…", "", Accion::Imagen),
-            raya(),
-            op("Definir área de impresión", "", hace(HaceHoja::Area(true))),
+            rule(),
+            op("Ordenar…", "", opener(Open::Sort)),
+            op("Rellenar serie…", "", opener(Open::Series)),
+            op("Quitar duplicados…", "", opener(Open::Duplicates)),
+            op("Texto en columnas…", "", opener(Open::Columns)),
+            op("Filtro estándar…", "", opener(Open::Standard(u16::MAX))),
+            op("Gestionar nombres…", "Ctrl+F3", opener(Open::Names)),
+            op("Insertar imagen…", "", Action::Image),
+            rule(),
+            op("Definir área de impresión", "", cmd(SheetOp::Area(true))),
         ]);
         if area {
-            v.push(op("Quitar área de impresión", "", hace(HaceHoja::Area(false))));
+            v.push(op("Quitar área de impresión", "", cmd(SheetOp::Area(false))));
         }
-        v.push(op("Impresión de la hoja…", "", abre(Abre::ImpresionHoja)));
-        let saltos = self.opciones_saltos();
-        v.extend(saltos);
-        let activa = self.vista_hoja().map(|v| v.idx);
-        v.push(raya());
-        v.extend(self.opcion_proteger(activa));
-        v.extend(self.opcion_proteger(None));
+        v.push(op("Impresión de la hoja…", "", opener(Open::SheetPrint)));
+        let breaks = self.break_options();
+        v.extend(breaks);
+        let active = self.sheet_view().map(|v| v.idx);
+        v.push(rule());
+        v.extend(self.protect_option(active));
+        v.extend(self.protect_option(None));
     }
-    pub(in super::super) fn hacer_hoja(&mut self, a: HaceHoja) {
-        if !self.poder_editar() || !self.confirmar_celda(0, 0) {
+    pub(in super::super) fn sheet_op(&mut self, a: SheetOp) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((hoja, r, _)) = self.activa() else { return };
+        let Some((sheet, r, _)) = self.active() else { return };
         match a {
-            HaceHoja::Ocultar(i) => {
+            SheetOp::Hide(i) => {
                 let i = i as usize;
-                if self.editar(|e, v| e.ocultar_hoja(&mut v.libro, i, true)).is_some() {
-                    if let Some(v) = self.vista_hoja().filter(|v| v.idx == i) {
-                        let j = v.libro.activa;
-                        v.ir_a_hoja(j);
+                if self.edit(|e, v| e.hide_sheet(&mut v.workbook, i, true)).is_some() {
+                    if let Some(v) = self.sheet_view().filter(|v| v.idx == i) {
+                        let j = v.workbook.active;
+                        v.go_to_sheet(j);
                     }
                 }
             }
-            HaceHoja::Salto(filas, poner) => self.poner_salto(filas, poner),
-            HaceHoja::Area(si) => {
-                let r = si.then_some(r);
-                if self.editar(|e, v| e.area_impresion(&mut v.libro, hoja, r)).is_some() {
-                    self.anotar(if si { trf!("Área de impresión: {}", r.map(|r| r.a1()).unwrap_or_default()) } else { "Sin área de impresión: se imprime toda la hoja".into() });
+            SheetOp::Break(rows, set) => self.set_break(rows, set),
+            SheetOp::Area(on) => {
+                let r = on.then_some(r);
+                if self.edit(|e, v| e.set_print_area(&mut v.workbook, sheet, r)).is_some() {
+                    self.notify(if on { trf!("Área de impresión: {}", r.map(|r| r.a1()).unwrap_or_default()) } else { "Sin área de impresión: se imprime toda la hoja".into() });
                 }
             }
         }
     }
     /// Opens the dialogs of this module.
-    pub(in super::super) fn abrir_datos(&mut self, a: Abre) {
-        if !self.poder_editar() || !self.confirmar_celda(0, 0) {
+    pub(in super::super) fn open_data(&mut self, a: Open) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((hoja, r, celda)) = self.activa() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let Some(h) = v.hoja() else { return };
-        let l = &v.libro;
-        let protegida = h.protegida && !matches!(a, Abre::MoverHoja(_) | Abre::MostrarHojas);
-        if protegida {
-            return self.avisar("La hoja está protegida");
+        let Some((sheet, r, cell)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        let l = &v.workbook;
+        let protected = h.protected && !matches!(a, Open::MoveSheet(_) | Open::ShowSheets);
+        if protected {
+            return self.warn("La hoja está protegida");
         }
-        let (que, campos, foco): (Box<dyn Contenido>, Vec<(u8, String)>, u8) = match a {
-            Abre::Serie => {
-                let en_filas = r.f0 == r.f1 && r.c1 > r.c0;
-                let fecha = h.celda(r.f0, r.c0).is_some_and(|x| x.tipo == TipoCelda::Num && l.estilos.formato(x.estilo).es_fecha());
-                let d = RellenarSerie { hoja, rango: r, en_filas, tipo: if fecha { 2 } else { 0 }, unidad: 0, f1904: l.f1904 };
+        let (what, fields, focus): (Box<dyn Content>, Vec<(u8, String)>, u8) = match a {
+            Open::Series => {
+                let in_rows = r.f0 == r.f1 && r.c1 > r.c0;
+                let date = h.cell(r.f0, r.c0).is_some_and(|x| x.kind == CellKind::Num && l.styles.format(x.style).is_date());
+                let d = FillSeries { sheet, range: r, in_rows, kind: if date { 2 } else { 0 }, unit: 0, f1904: l.f1904 };
                 (Box::new(d), vec![(1, "1".into()), (2, String::new())], 1)
             }
-            Abre::Ordenar => {
-                let r = rango_datos(&h, r, celda);
-                let encabezado = tiene_encabezado(&h, r);
-                let col = (celda.1.clamp(r.c0, r.c1) - r.c0) as usize;
+            Open::Sort => {
+                let r = data_range(&h, r, cell);
+                let header = has_header(&h, r);
+                let col = (cell.1.clamp(r.c0, r.c1) - r.c0) as usize;
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
-                let d = Ordenar { hoja, rango: r, encabezado, nombres: [nombres_columnas(l, &h, r, false), nombres_columnas(l, &h, r, true)], claves: [(col + 1, false), (0, false), (0, false)], options: Default::default(), rows };
+                let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: [(col + 1, false), (0, false), (0, false)], options: Default::default(), rows };
                 (Box::new(d), vec![], 10)
             }
-            Abre::Duplicados => {
-                let r = rango_datos(&h, r, celda);
-                let encabezado = tiene_encabezado(&h, r);
-                let n = ((r.c1 - r.c0 + 1) as usize).min(MAX_COLUMNAS);
-                let d = Duplicados { hoja, rango: r, encabezado, nombres: [nombres_columnas(l, &h, r, false), nombres_columnas(l, &h, r, true)], marcadas: vec![true; n] };
+            Open::Duplicates => {
+                let r = data_range(&h, r, cell);
+                let header = has_header(&h, r);
+                let n = ((r.c1 - r.c0 + 1) as usize).min(MAX_COLUMNS);
+                let d = Duplicates { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], marked: vec![true; n] };
                 (Box::new(d), vec![], 10)
             }
-            Abre::Columnas => {
+            Open::Columns => {
                 if r.c0 != r.c1 {
-                    return self.avisar("Elige una sola columna para separar su texto");
+                    return self.warn("Elige una sola columna para separar su texto");
                 }
-                let d = TextoColumnas { hoja, rango: r, seps: [false, true, false, false], juntar: false };
+                let d = TextToColumns { sheet, range: r, seps: [false, true, false, false], join: false };
                 (Box::new(d), vec![(1, String::new())], 11)
             }
-            Abre::MoverHoja(i) => {
-                let nombres = l.hojas.iter().map(|h| h.nombre.clone()).collect();
-                (Box::new(MoverHoja { hoja: i as usize, nombres, destino: (i as usize + 1).min(l.hojas.len()), copiar: false }), vec![], 10)
+            Open::MoveSheet(i) => {
+                let names = l.sheets.iter().map(|h| h.name.clone()).collect();
+                (Box::new(MoveSheet { sheet: i as usize, names, target: (i as usize + 1).min(l.sheets.len()), copy: false }), vec![], 10)
             }
-            Abre::ColorHoja(i) => {
-                let color = l.hojas.get(i as usize).and_then(|h| h.color_pestana);
-                (Box::new(ColorHoja { hoja: i as usize, color, nombre: l.hojas.get(i as usize).map(|h| h.nombre.clone()).unwrap_or_default() }), vec![], 10)
+            Open::SheetColor(i) => {
+                let color = l.sheets.get(i as usize).and_then(|h| h.tab_color);
+                (Box::new(SheetColor { sheet: i as usize, color, name: l.sheets.get(i as usize).map(|h| h.name.clone()).unwrap_or_default() }), vec![], 10)
             }
-            Abre::MostrarHojas => {
-                let ocultas: Vec<(usize, String)> = l.hojas.iter().enumerate().filter(|x| x.1.oculta).map(|(i, h)| (i, h.nombre.clone())).collect();
-                if ocultas.is_empty() {
-                    return self.avisar("No hay hojas ocultas");
+            Open::ShowSheets => {
+                let hidden_items: Vec<(usize, String)> = l.sheets.iter().enumerate().filter(|x| x.1.hidden).map(|(i, h)| (i, h.name.clone())).collect();
+                if hidden_items.is_empty() {
+                    return self.warn("No hay hojas ocultas");
                 }
-                (Box::new(MostrarHojas { ocultas, elegida: 0 }), vec![], 10)
+                (Box::new(ShowSheets { hidden_items, selected: 0 }), vec![], 10)
             }
             _ => return,
         };
-        self.abrir_dialogo(que, campos, foco);
+        self.open_dialog(what, fields, focus);
     }
 }
 
 // ---------- Fill series ----------
 
-struct RellenarSerie {
-    hoja: usize,
-    rango: Rango,
-    en_filas: bool,
-    tipo: usize,
-    unidad: usize,
+struct FillSeries {
+    sheet: usize,
+    range: Range,
+    in_rows: bool,
+    kind: usize,
+    unit: usize,
     f1904: bool,
 }
-impl Contenido for RellenarSerie {
-    fn titulo(&self) -> String {
+impl Content for FillSeries {
+    fn title(&self) -> String {
         "Rellenar serie".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         420.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let rot = |s: &str| Control::Rotulo(s.into());
-        let des = |id, v: Vec<String>, e| Control::Desplegable { id, ancho: 180., opciones: v, elegida: e };
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let rot = |s: &str| Control::Label(s.into());
+        let dropdown = |id, v: Vec<String>, e| Control::Dropdown { id, width: 180., options: v, selected: e };
         let mut f = vec![
-            vec![rot("Dirección    "), des(10, vec!["Hacia abajo".into(), "Hacia la derecha".into()], self.en_filas as usize)],
-            vec![rot("Tipo             "), des(11, TIPOS.iter().map(|s| s.to_string()).collect(), self.tipo)],
+            vec![rot("Dirección    "), dropdown(10, vec!["Hacia abajo".into(), "Hacia la derecha".into()], self.in_rows as usize)],
+            vec![rot("Tipo             "), dropdown(11, KINDS.iter().map(|s| s.to_string()).collect(), self.kind)],
         ];
-        if self.tipo == 2 {
-            f.push(vec![rot("Unidad         "), des(12, UNIDADES.iter().map(|x| x.0.to_string()).collect(), self.unidad)]);
+        if self.kind == 2 {
+            f.push(vec![rot("Unidad         "), dropdown(12, UNITS.iter().map(|x| x.0.to_string()).collect(), self.unit)]);
         }
-        f.push(vec![rot("Incremento  "), Control::Campo { id: 1, ancho: 180. }]);
-        f.push(vec![rot("Límite          "), Control::Campo { id: 2, ancho: 180. }]);
-        f.push(vec![Control::Tenue("Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.".into())]);
+        f.push(vec![rot("Incremento  "), Control::TextField { id: 1, width: 180. }]);
+        f.push(vec![rot("Límite          "), Control::TextField { id: 2, width: 180. }]);
+        f.push(vec![Control::Muted("Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.".into())]);
         f
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Elegir(10, i) => self.en_filas = i == 1,
-            Act::Elegir(11, i) => self.tipo = i as usize % TIPOS.len(),
-            Act::Elegir(12, i) => self.unidad = i as usize % UNIDADES.len(),
+            Act::Choose(10, i) => self.in_rows = i == 1,
+            Act::Choose(11, i) => self.kind = i as usize % KINDS.len(),
+            Act::Choose(12, i) => self.unit = i as usize % UNITS.len(),
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
-        let paso = numero(d.texto(1)).ok_or("El incremento tiene que ser un número")?;
-        let lim = d.texto(2).trim();
-        let limite = match lim {
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let step = number(d.text(1)).ok_or("El incremento tiene que ser un número")?;
+        let lim = d.text(2).trim();
+        let limit = match lim {
             "" => None,
-            t => Some(::hoja::entrada::numero(t, ::hoja::evaluar::hoy(self.f1904), self.f1904).map(|x| x.0).ok_or("El límite tiene que ser un número o una fecha")?),
+            t => Some(::spreadsheet::input::number(t, ::spreadsheet::eval::today(self.f1904), self.f1904).map(|x| x.0).ok_or("El límite tiene que ser un número o una fecha")?),
         };
-        let tipo = match self.tipo {
-            0 => Serie::Lineal,
-            1 => Serie::Geometrica,
-            _ => Serie::Fecha(UNIDADES[self.unidad].1),
+        let kind = match self.kind {
+            0 => Series::Linear,
+            1 => Series::Geometric,
+            _ => Series::Date(UNITS[self.unit].1),
         };
         // Without a limit, a single cell fills nothing: take the rest of the column or row.
-        let mut r = self.rango;
+        let mut r = self.range;
         if r.f0 == r.f1 && r.c0 == r.c1 {
-            if limite.is_none() {
+            if limit.is_none() {
                 return Err("Elige hasta dónde llenar o pon un límite".into());
             }
-            if self.en_filas {
+            if self.in_rows {
                 r.c1 = MAX_COLS - 1;
             } else {
-                r.f1 = MAX_FILAS - 1;
+                r.f1 = MAX_ROWS - 1;
             }
         }
-        let (hoja, en_filas) = (self.hoja, self.en_filas);
-        let hecho = app.editar(|e, v| e.rellenar_serie(&mut v.libro, hoja, r, en_filas, tipo, paso, limite)).ok_or_else(|| condicional::nota(app))?;
-        if let Some(v) = app.vista_hoja() {
-            v.elegir(hecho);
+        let (sheet, in_rows) = (self.sheet, self.in_rows);
+        let done = app.edit(|e, v| e.fill_series(&mut v.workbook, sheet, r, in_rows, kind, step, limit)).ok_or_else(|| conditional::note(app))?;
+        if let Some(v) = app.sheet_view() {
+            v.choose(done);
         }
         Ok(())
     }
@@ -276,72 +276,72 @@ impl Contenido for RellenarSerie {
 
 // ---------- Sort ----------
 
-struct Ordenar {
-    hoja: usize,
-    rango: Rango,
-    encabezado: bool,
+struct Sort {
+    sheet: usize,
+    range: Range,
+    header: bool,
     /// Column names without and with the header.
-    nombres: [Vec<String>; 2],
+    names: [Vec<String>; 2],
     /// Column (0 = none) and descending, for each key.
-    claves: [(usize, bool); CLAVES],
+    keys: [(usize, bool); KEYS],
     /// Options, and the row names for sorting left to right (without and with labels).
-    options: ::hoja::sort_options::SortOptions,
+    options: ::spreadsheet::sort_options::SortOptions,
     rows: [Vec<String>; 2],
 }
-impl Contenido for Ordenar {
-    fn titulo(&self) -> String {
-        trf!("Ordenar {}", self.rango.a1())
+impl Content for Sort {
+    fn title(&self) -> String {
+        trf!("Ordenar {}", self.range.a1())
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         460.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut cols = vec!["(ninguna)".to_string()];
-        cols.extend(if self.options.columns { &self.rows } else { &self.nombres }[self.encabezado as usize].iter().cloned());
+        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
         let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
-        let mut f = vec![vec![Control::Casilla { id: 9, texto: header.into(), si: self.encabezado }]];
-        for (k, (c, desc)) in self.claves.iter().enumerate() {
+        let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
+        for (k, (c, desc)) in self.keys.iter().enumerate() {
             let rot = ["Ordenar por  ", "Luego por      ", "Y luego por   "][k];
-            let mut opciones = cols.clone();
+            let mut options = cols.clone();
             if k == 0 {
-                opciones.remove(0);
+                options.remove(0);
             }
-            let elegida = if k == 0 { c.saturating_sub(1) } else { *c };
+            let selected = if k == 0 { c.saturating_sub(1) } else { *c };
             f.push(vec![
-                Control::Rotulo(rot.into()),
-                Control::Desplegable { id: 10 + k as u8 * 2, ancho: 180., opciones, elegida },
-                Control::Desplegable { id: 11 + k as u8 * 2, ancho: 130., opciones: vec!["Ascendente".into(), "Descendente".into()], elegida: *desc as usize },
+                Control::Label(rot.into()),
+                Control::Dropdown { id: 10 + k as u8 * 2, width: 180., options, selected },
+                Control::Dropdown { id: 11 + k as u8 * 2, width: 130., options: vec!["Ascendente".into(), "Descendente".into()], selected: *desc as usize },
             ]);
         }
         f.extend(sort_dialog::option_rows(&self.options));
         f
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Marcar(9) => self.encabezado = !self.encabezado,
-            Act::Elegir(id @ 10..=15, i) => {
+            Act::Toggle(9) => self.header = !self.header,
+            Act::Choose(id @ 10..=15, i) => {
                 let k = ((id - 10) / 2) as usize;
                 if (id - 10) % 2 == 0 {
-                    self.claves[k].0 = if k == 0 { i as usize + 1 } else { i as usize };
+                    self.keys[k].0 = if k == 0 { i as usize + 1 } else { i as usize };
                 } else {
-                    self.claves[k].1 = i == 1;
+                    self.keys[k].1 = i == 1;
                 }
             }
             a => {
                 if sort_dialog::touch(&mut self.options, a) {
-                    self.claves = [(1, false), (0, false), (0, false)];
+                    self.keys = [(1, false), (0, false), (0, false)];
                 }
             }
         }
     }
-    fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
-        let r = self.rango;
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        let r = self.range;
         let first = if self.options.columns { r.f0 } else { r.c0 };
-        let claves: Vec<(u32, bool)> = self.claves.iter().filter(|x| x.0 > 0).map(|x| (first + x.0 as u32 - 1, x.1)).collect();
-        let (hoja, enc, o) = (self.hoja, self.encabezado, self.options);
-        app.editar(|e, v| e.sort_with(&mut v.libro, hoja, r, &claves, enc, o)).ok_or_else(|| condicional::nota(app))?;
-        if let Some(v) = app.vista_hoja() {
-            v.elegir(r);
+        let keys: Vec<(u32, bool)> = self.keys.iter().filter(|x| x.0 > 0).map(|x| (first + x.0 as u32 - 1, x.1)).collect();
+        let (sheet, enc, o) = (self.sheet, self.header, self.options);
+        app.edit(|e, v| e.sort_with(&mut v.workbook, sheet, r, &keys, enc, o)).ok_or_else(|| conditional::note(app))?;
+        if let Some(v) = app.sheet_view() {
+            v.choose(r);
         }
         Ok(())
     }
@@ -349,53 +349,53 @@ impl Contenido for Ordenar {
 
 // ---------- Remove duplicates ----------
 
-struct Duplicados {
-    hoja: usize,
-    rango: Rango,
-    encabezado: bool,
-    nombres: [Vec<String>; 2],
-    marcadas: Vec<bool>,
+struct Duplicates {
+    sheet: usize,
+    range: Range,
+    header: bool,
+    names: [Vec<String>; 2],
+    marked: Vec<bool>,
 }
-impl Contenido for Duplicados {
-    fn titulo(&self) -> String {
-        trf!("Quitar duplicados de {}", self.rango.a1())
+impl Content for Duplicates {
+    fn title(&self) -> String {
+        trf!("Quitar duplicados de {}", self.range.a1())
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         460.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut f = vec![
-            vec![Control::Casilla { id: 9, texto: "La primera fila es el encabezado".into(), si: self.encabezado }],
-            vec![Control::Tenue("Una fila se repite si coincide en estas columnas:".into())],
+            vec![Control::Checkbox { id: 9, text: "La primera fila es el encabezado".into(), on: self.header }],
+            vec![Control::Muted("Una fila se repite si coincide en estas columnas:".into())],
         ];
-        let n = &self.nombres[self.encabezado as usize];
-        for par in self.marcadas.chunks(2).enumerate() {
-            let fila = par.1.iter().enumerate().map(|(j, si)| {
-                let k = par.0 * 2 + j;
+        let n = &self.names[self.header as usize];
+        for para in self.marked.chunks(2).enumerate() {
+            let row = para.1.iter().enumerate().map(|(j, on)| {
+                let k = para.0 * 2 + j;
                 let t: String = n.get(k).cloned().unwrap_or_default();
-                Control::Casilla { id: 20 + k as u8, texto: format!("{t:<28}"), si: *si }
+                Control::Checkbox { id: 20 + k as u8, text: format!("{t:<28}"), on: *on }
             });
-            f.push(fila.collect());
+            f.push(row.collect());
         }
         f
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Marcar(9) => self.encabezado = !self.encabezado,
-            Act::Marcar(k @ 20..=60) => {
-                if let Some(x) = self.marcadas.get_mut((k - 20) as usize) {
+            Act::Toggle(9) => self.header = !self.header,
+            Act::Toggle(k @ 20..=60) => {
+                if let Some(x) = self.marked.get_mut((k - 20) as usize) {
                     *x = !*x;
                 }
             }
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
-        let r = self.rango;
-        let cols: Vec<u32> = self.marcadas.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
-        let (hoja, enc) = (self.hoja, self.encabezado);
-        let n = app.editar(|e, v| e.quitar_duplicados(&mut v.libro, hoja, r, &cols, enc)).ok_or_else(|| condicional::nota(app))?;
-        app.anotar(match n {
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        let r = self.range;
+        let cols: Vec<u32> = self.marked.iter().enumerate().filter(|x| *x.1).map(|(k, _)| r.c0 + k as u32).collect();
+        let (sheet, enc) = (self.sheet, self.header);
+        let n = app.edit(|e, v| e.remove_duplicates(&mut v.workbook, sheet, r, &cols, enc)).ok_or_else(|| conditional::note(app))?;
+        app.notify(match n {
             0 => "No había filas repetidas".to_string(),
             1 => "Quitada 1 fila repetida".to_string(),
             n => trf!("Quitadas {} filas repetidas", n),
@@ -406,47 +406,47 @@ impl Contenido for Duplicados {
 
 // ---------- Text to columns ----------
 
-struct TextoColumnas {
-    hoja: usize,
-    rango: Rango,
+struct TextToColumns {
+    sheet: usize,
+    range: Range,
     /// Tab, semicolon, comma, space.
     seps: [bool; 4],
-    juntar: bool,
+    join: bool,
 }
-impl Contenido for TextoColumnas {
-    fn titulo(&self) -> String {
+impl Content for TextToColumns {
+    fn title(&self) -> String {
         "Texto en columnas".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         440.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let caja = |id: u8, t: &str, si: bool| Control::Casilla { id, texto: t.into(), si };
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let bbox = |id: u8, t: &str, on: bool| Control::Checkbox { id, text: t.into(), on };
         vec![
-            vec![Control::Tenue("Separar por:".into())],
-            vec![caja(10, "Tabulación", self.seps[0]), caja(11, "Punto y coma", self.seps[1]), caja(12, "Coma", self.seps[2]), caja(13, "Espacio", self.seps[3])],
-            vec![Control::Rotulo("Otro ".into()), Control::Campo { id: 1, ancho: 60. }],
-            vec![caja(14, "Juntar los separadores seguidos", self.juntar)],
-            vec![Control::Tenue("Lo de la derecha de la columna se sobrescribe.".into())],
+            vec![Control::Muted("Separar por:".into())],
+            vec![bbox(10, "Tabulación", self.seps[0]), bbox(11, "Punto y coma", self.seps[1]), bbox(12, "Coma", self.seps[2]), bbox(13, "Espacio", self.seps[3])],
+            vec![Control::Label("Otro ".into()), Control::TextField { id: 1, width: 60. }],
+            vec![bbox(14, "Juntar los separadores seguidos", self.join)],
+            vec![Control::Muted("Lo de la derecha de la columna se sobrescribe.".into())],
         ]
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Marcar(k @ 10..=13) => self.seps[(k - 10) as usize] = !self.seps[(k - 10) as usize],
-            Act::Marcar(14) => self.juntar = !self.juntar,
+            Act::Toggle(k @ 10..=13) => self.seps[(k - 10) as usize] = !self.seps[(k - 10) as usize],
+            Act::Toggle(14) => self.join = !self.join,
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let mut seps: Vec<char> = ['\t', ';', ',', ' '].iter().zip(self.seps).filter(|x| x.1).map(|x| *x.0).collect();
-        seps.extend(d.texto(1).chars().filter(|c| !c.is_control()).take(4));
+        seps.extend(d.text(1).chars().filter(|c| !c.is_control()).take(4));
         if seps.is_empty() {
             return Err("Elige un separador".into());
         }
-        let (hoja, r, juntar) = (self.hoja, self.rango, self.juntar);
-        let hecho = app.editar(|e, v| e.texto_en_columnas(&mut v.libro, hoja, r, &seps, juntar)).ok_or_else(|| condicional::nota(app))?;
-        if let Some(v) = app.vista_hoja() {
-            v.elegir(hecho);
+        let (sheet, r, join) = (self.sheet, self.range, self.join);
+        let done = app.edit(|e, v| e.text_to_columns(&mut v.workbook, sheet, r, &seps, join)).ok_or_else(|| conditional::note(app))?;
+        if let Some(v) = app.sheet_view() {
+            v.choose(done);
         }
         Ok(())
     }
@@ -454,135 +454,135 @@ impl Contenido for TextoColumnas {
 
 // ---------- Sheets ----------
 
-struct MoverHoja {
-    hoja: usize,
-    nombres: Vec<String>,
+struct MoveSheet {
+    sheet: usize,
+    names: Vec<String>,
     /// Position before which it goes; the last one is «al final».
-    destino: usize,
-    copiar: bool,
+    target: usize,
+    copy: bool,
 }
-impl Contenido for MoverHoja {
-    fn titulo(&self) -> String {
-        trf!("Mover o copiar «{}»", self.nombres.get(self.hoja).cloned().unwrap_or_default())
+impl Content for MoveSheet {
+    fn title(&self) -> String {
+        trf!("Mover o copiar «{}»", self.names.get(self.sheet).cloned().unwrap_or_default())
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         380.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let mut v = self.nombres.clone();
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = self.names.clone();
         v.push("(al final)".into());
         vec![
-            vec![Control::Tenue("Delante de:".into())],
-            vec![Control::Lista { id: 10, ancho: 340., filas: 7, opciones: v, elegida: self.destino }],
-            vec![Control::Casilla { id: 11, texto: "Hacer una copia".into(), si: self.copiar }],
+            vec![Control::Muted("Delante de:".into())],
+            vec![Control::List { id: 10, width: 340., rows: 7, options: v, selected: self.target }],
+            vec![Control::Checkbox { id: 11, text: "Hacer una copia".into(), on: self.copy }],
         ]
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Elegir(10, i) => self.destino = (i as usize).min(self.nombres.len()),
-            Act::Marcar(11) => self.copiar = !self.copiar,
+            Act::Choose(10, i) => self.target = (i as usize).min(self.names.len()),
+            Act::Toggle(11) => self.copy = !self.copy,
             _ => {}
         }
     }
-    fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
-        let i = self.hoja;
-        let ir = if self.copiar {
-            let (k, perdido) = app.editar(|e, v| e.copiar_hoja(&mut v.libro, i)).ok_or_else(|| condicional::nota(app))?;
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        let i = self.sheet;
+        let go_to = if self.copy {
+            let (k, lost) = app.edit(|e, v| e.copy_sheet(&mut v.workbook, i)).ok_or_else(|| conditional::note(app))?;
             // The copy is born right after the original; then it goes where asked.
-            let (d, n) = (self.destino, self.nombres.len());
+            let (d, n) = (self.target, self.names.len());
             let p = if d >= n { n + 1 } else if d <= i { d } else { d + 1 };
             let a = if p > k { p - 1 } else { p };
             if a != k {
-                app.editar(|e, v| e.mover_hoja(&mut v.libro, k, a)).ok_or_else(|| condicional::nota(app))?;
+                app.edit(|e, v| e.move_sheet(&mut v.workbook, k, a)).ok_or_else(|| conditional::note(app))?;
             }
-            if perdido {
-                app.anotar("La copia no lleva gráficos, imágenes, comentarios ni tablas");
+            if lost {
+                app.notify("La copia no lleva gráficos, imágenes, comentarios ni tablas");
             }
             a
         } else {
-            let a = if self.destino > i { self.destino - 1 } else { self.destino };
-            let a = a.min(self.nombres.len() - 1);
-            app.editar(|e, v| e.mover_hoja(&mut v.libro, i, a)).ok_or_else(|| condicional::nota(app))?;
+            let a = if self.target > i { self.target - 1 } else { self.target };
+            let a = a.min(self.names.len() - 1);
+            app.edit(|e, v| e.move_sheet(&mut v.workbook, i, a)).ok_or_else(|| conditional::note(app))?;
             a
         };
-        if let Some(v) = app.vista_hoja() {
-            v.ir_a_hoja(ir);
+        if let Some(v) = app.sheet_view() {
+            v.go_to_sheet(go_to);
         }
         Ok(())
     }
 }
 
-struct ColorHoja {
-    hoja: usize,
-    nombre: String,
+struct SheetColor {
+    sheet: usize,
+    name: String,
     color: Option<u32>,
 }
-impl Contenido for ColorHoja {
-    fn titulo(&self) -> String {
-        trf!("Color de la pestaña «{}»", self.nombre)
+impl Content for SheetColor {
+    fn title(&self) -> String {
+        trf!("Color de la pestaña «{}»", self.name)
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         340.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        vec![vec![Control::Rotulo("Color ".into()), Control::Color { id: 10, color: self.color }]]
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![vec![Control::Label("Color ".into()), Control::Color { id: 10, color: self.color }]]
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         if let Act::Color(10, c) = a {
             self.color = c;
         }
     }
-    fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
-        let (i, c) = (self.hoja, self.color);
-        app.editar(|e, v| e.color_pestana(&mut v.libro, i, c)).map(|_| ()).ok_or_else(|| condicional::nota(app))
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        let (i, c) = (self.sheet, self.color);
+        app.edit(|e, v| e.tab_color(&mut v.workbook, i, c)).map(|_| ()).ok_or_else(|| conditional::note(app))
     }
 }
 
-struct MostrarHojas {
-    ocultas: Vec<(usize, String)>,
-    elegida: usize,
+struct ShowSheets {
+    hidden_items: Vec<(usize, String)>,
+    selected: usize,
 }
-impl Contenido for MostrarHojas {
-    fn titulo(&self) -> String {
+impl Content for ShowSheets {
+    fn title(&self) -> String {
         "Mostrar hoja oculta".into()
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         340.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        vec![vec![Control::Lista { id: 10, ancho: 300., filas: 6, opciones: self.ocultas.iter().map(|x| x.1.clone()).collect(), elegida: self.elegida }]]
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![vec![Control::List { id: 10, width: 300., rows: 6, options: self.hidden_items.iter().map(|x| x.1.clone()).collect(), selected: self.selected }]]
     }
-    fn tocar(&mut self, _: &mut App, _: &mut Dialogo, a: Act) {
-        if let Act::Elegir(10, i) = a {
-            self.elegida = (i as usize).min(self.ocultas.len() - 1);
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        if let Act::Choose(10, i) = a {
+            self.selected = (i as usize).min(self.hidden_items.len() - 1);
         }
     }
-    fn aceptar(&mut self, app: &mut App, _: &mut Dialogo) -> Result<(), String> {
-        let i = self.ocultas[self.elegida].0;
-        app.editar(|e, v| e.ocultar_hoja(&mut v.libro, i, false)).ok_or_else(|| condicional::nota(app))?;
-        if let Some(v) = app.vista_hoja() {
-            v.ir_a_hoja(i);
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        let i = self.hidden_items[self.selected].0;
+        app.edit(|e, v| e.hide_sheet(&mut v.workbook, i, false)).ok_or_else(|| conditional::note(app))?;
+        if let Some(v) = app.sheet_view() {
+            v.go_to_sheet(i);
         }
         Ok(())
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
 
     #[test]
-    fn region_y_encabezado() {
-        let mut q = ::hoja::nuevo::plantilla("H");
-        let mut l = ::hoja::Libro::de_paquete(&mut q, &mut |_| {}).unwrap();
-        let mut e = ::hoja::edicion::Editor::de_paquete(q).unwrap();
+    fn region_and_header() {
+        let mut q = ::spreadsheet::blank::template("H");
+        let mut l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = ::spreadsheet::edit::Editor::from_package(q).unwrap();
         let v = [(1, 1, "Nombre"), (1, 2, "Edad"), (2, 1, "Ana"), (2, 2, "3"), (3, 1, "Eva"), (3, 2, "4"), (6, 6, "lejos")];
-        e.escribir(&mut l, 0, v.iter().map(|x| (x.0, x.1, x.2.to_string())).collect()).unwrap();
-        let h = l.hojas[0].clone();
+        e.write(&mut l, 0, v.iter().map(|x| (x.0, x.1, x.2.to_string())).collect()).unwrap();
+        let h = l.sheets[0].clone();
         let r = region(&h, 2, 2);
-        assert_eq!(r, Rango::leer("B2:C4").unwrap());
-        assert!(tiene_encabezado(&h, r));
-        assert_eq!(nombres_columnas(&l, &h, r, true), ["Nombre", "Edad"]);
-        assert_eq!(rango_datos(&h, Rango { f0: 0, c0: 1, f1: MAX_FILAS - 1, c1: 1 }, (0, 1)), Rango::leer("B1:B7").unwrap());
+        assert_eq!(r, Range::read("B2:C4").unwrap());
+        assert!(has_header(&h, r));
+        assert_eq!(column_names(&l, &h, r, true), ["Nombre", "Edad"]);
+        assert_eq!(data_range(&h, Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 }, (0, 1)), Range::read("B1:B7").unwrap());
     }
 }

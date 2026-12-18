@@ -1,104 +1,104 @@
 //! Mail merge in the view: preview with a record's data, and access to the editor.
 use super::*;
-use documento::combinar::{sustituir_bloques, CampoVisto, Datos, Origen, Plantilla};
-use documento::{parrafos, Bloque, Documento};
+use document::merge::{replace_blocks, FieldView, Data, Origin, Template};
+use document::{paragraphs, Block, Document};
 use std::collections::HashMap;
 
 /// Pages showing a record's data. The document's own pages wait aside, untouched.
-pub(crate) struct Previa {
-    originales: Vec<Pagina>,
+pub(crate) struct Preview {
+    originals: Vec<Page>,
     sel: Option<(Pos, Pos)>,
-    doc: Documento,
-    hitos: maquetacion::Hitos,
-    campos: HashMap<u32, Vec<CampoVisto>>,
+    doc: Document,
+    checkpoints: layout::Checkpoints,
+    fields: HashMap<u32, Vec<FieldView>>,
     /// Body blocks that hold fields, as they are: section, index and content.
-    bloques: Vec<(usize, usize, Bloque)>,
-    fila: usize,
+    blocks: Vec<(usize, usize, Block)>,
+    row: usize,
 }
 
 /// Replacements for one record, by paragraph.
-fn cambios(c: &HashMap<u32, Vec<CampoVisto>>, d: &Datos, fila: usize) -> HashMap<u32, Vec<(u32, u32, String)>> {
-    c.iter().map(|(p, v)| (*p, v.iter().map(|x| (x.a, x.b, x.campo.de(d, fila))).collect())).collect()
+fn changes(c: &HashMap<u32, Vec<FieldView>>, d: &Data, row: usize) -> HashMap<u32, Vec<(u32, u32, String)>> {
+    c.iter().map(|(p, v)| (*p, v.iter().map(|x| (x.a, x.b, x.field.value_in(d, row))).collect())).collect()
 }
 
-impl VistaWord {
+impl WordView {
     /// Shows the document with a record's data without changing it. Only blocks holding fields
     /// are laid out again, starting where they begin.
-    pub fn poner_previa(&mut self, f: &mut Fuentes, d: &Datos, fila: usize) -> Result<(), String> {
-        if let Some(p) = &mut self.previa {
-            if p.fila == fila {
+    pub fn set_preview(&mut self, f: &mut Fonts, d: &Data, row: usize) -> Result<(), String> {
+        if let Some(p) = &mut self.preview {
+            if p.row == row {
                 return Ok(());
             }
-            p.fila = fila;
-            let c = cambios(&p.campos, d, fila);
-            let mut pags = std::mem::take(&mut self.paginas);
-            let mut todo = false;
-            for (s, b, x) in &p.bloques {
+            p.row = row;
+            let c = changes(&p.fields, d, row);
+            let mut page_list = std::mem::take(&mut self.pages);
+            let mut all = false;
+            for (s, b, x) in &p.blocks {
                 let mut x = x.clone();
-                sustituir_bloques(std::slice::from_mut(&mut x), &c);
-                p.doc.secciones[*s].bloques[*b] = x;
+                replace_blocks(std::slice::from_mut(&mut x), &c);
+                p.doc.sections[*s].blocks[*b] = x;
                 // If a partial relayout fails, lay out everything at the end.
-                todo = todo || !maquetacion::retocar(&p.doc, f, *s, *b, &mut pags, &mut p.hitos);
+                all = all || !layout::relayout(&p.doc, f, *s, *b, &mut page_list, &mut p.checkpoints);
             }
-            if todo {
-                (pags, p.hitos) = maquetacion::maquetar_editable(&p.doc, f);
+            if all {
+                (page_list, p.checkpoints) = layout::layout_editable(&p.doc, f);
             }
             let (x, y) = (self.x, self.y);
-            self.poner_paginas(pags);
+            self.set_pages(page_list);
             (self.x, self.y) = (x, y);
             return Ok(());
         }
-        let e = self.edita.as_ref().ok_or("Pon el cursor en el documento para poder combinarlo")?;
-        let mut campos: HashMap<u32, Vec<CampoVisto>> = HashMap::new();
-        for c in e.ed.campos_combinar() {
-            campos.entry(c.p).or_default().push(c);
+        let e = self.editing.as_ref().ok_or("Pon el cursor en el documento para poder combinarlo")?;
+        let mut fields: HashMap<u32, Vec<FieldView>> = HashMap::new();
+        for c in e.ed.merge_fields() {
+            fields.entry(c.p).or_default().push(c);
         }
-        if campos.is_empty() {
+        if fields.is_empty() {
             return Err("El documento no tiene campos de combinación: ponlos con los botones del panel".into());
         }
         let mut doc = e.ed.doc.clone();
-        let mut bloques = vec![];
-        for (s, sec) in doc.secciones.iter().enumerate() {
-            for (b, x) in sec.bloques.iter().enumerate() {
-                let mut hay = false;
-                parrafos(std::slice::from_ref(x), &mut |p| hay |= campos.contains_key(&p.id));
-                if hay {
-                    bloques.push((s, b, x.clone()));
+        let mut blocks = vec![];
+        for (s, sec) in doc.sections.iter().enumerate() {
+            for (b, x) in sec.blocks.iter().enumerate() {
+                let mut any = false;
+                paragraphs(std::slice::from_ref(x), &mut |p| any |= fields.contains_key(&p.id));
+                if any {
+                    blocks.push((s, b, x.clone()));
                 }
             }
         }
-        let c = cambios(&campos, d, fila);
-        for (s, b, _) in &bloques {
-            sustituir_bloques(std::slice::from_mut(&mut doc.secciones[*s].bloques[*b]), &c);
+        let c = changes(&fields, d, row);
+        for (s, b, _) in &blocks {
+            replace_blocks(std::slice::from_mut(&mut doc.sections[*s].blocks[*b]), &c);
         }
-        let (pags, hitos) = maquetacion::maquetar_editable(&doc, f);
+        let (page_list, checkpoints) = layout::layout_editable(&doc, f);
         let (x, y) = (self.x, self.y);
-        let originales = std::mem::take(&mut self.paginas);
+        let originals = std::mem::take(&mut self.pages);
         let sel = self.sel.take();
-        self.poner_paginas(pags);
+        self.set_pages(page_list);
         (self.x, self.y) = (x, y);
-        self.previa = Some(Box::new(Previa { originales, sel, doc, hitos, campos, bloques, fila }));
+        self.preview = Some(Box::new(Preview { originals, sel, doc, checkpoints, fields, blocks, row }));
         Ok(())
     }
     /// Back to the document as is, with the cursor where it was.
-    pub fn salir_previa(&mut self) {
-        if let Some(p) = self.previa.take() {
+    pub fn exit_preview(&mut self) {
+        if let Some(p) = self.preview.take() {
             let (x, y) = (self.x, self.y);
-            self.poner_paginas(p.originales);
+            self.set_pages(p.originals);
             (self.x, self.y, self.sel) = (x, y, p.sel);
         }
     }
     /// Record shown, if previewing.
-    pub fn fila_previa(&self) -> Option<usize> {
-        self.previa.as_ref().map(|p| p.fila)
+    pub fn preview_row(&self) -> Option<usize> {
+        self.preview.as_ref().map(|p| p.row)
     }
-    pub fn origen_combinar(&mut self) -> Option<Origen> {
-        self.edita.as_mut()?.ed.origen_combinar()
+    pub fn merge_source(&mut self) -> Option<Origin> {
+        self.editing.as_mut()?.ed.merge_source()
     }
-    pub fn poner_origen_combinar(&mut self, o: Option<&Origen>) -> Result<(), String> {
-        self.edita.as_mut().ok_or("sin editor")?.ed.poner_origen_combinar(o)
+    pub fn set_merge_source(&mut self, o: Option<&Origin>) -> Result<(), String> {
+        self.editing.as_mut().ok_or("sin editor")?.ed.set_merge_source(o)
     }
-    pub fn plantilla_combinar(&mut self) -> Result<Plantilla, String> {
-        self.edita.as_mut().ok_or("sin editor")?.ed.plantilla_combinar()
+    pub fn merge_template(&mut self) -> Result<Template, String> {
+        self.editing.as_mut().ok_or("sin editor")?.ed.merge_template()
     }
 }
