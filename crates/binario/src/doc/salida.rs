@@ -1,5 +1,5 @@
-//! Escribe el documento leído de Word 97 como DOCX: cuerpo, estilos, listas, notas,
-//! encabezados y pies, e imágenes en línea.
+//! Writes the document read from Word 97 as DOCX: body, styles, lists, notes,
+//! headers and footers, and inline images.
 use super::imagen;
 use super::prop::{Borde, Car, Conmuta, Fila, Par, Sec, CURSIVA, DOBLE, MAYUS, NEGRITA, OCULTO, TACHADO, VERSALITAS};
 use super::Doc;
@@ -12,7 +12,7 @@ const CAB: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>
 const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture""#;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 
-/// Relaciones de una parte: tipo y destino.
+/// Relationships of a part: type and target.
 type Rels = Vec<(&'static str, String)>;
 
 struct Escritor<'d, 'a> {
@@ -23,7 +23,7 @@ struct Escritor<'d, 'a> {
     llamadas: HashMap<u32, (bool, usize)>,
     dibujos: usize,
     avisos: Vec<String>,
-    /// Estado de los campos abiertos: ¿ya pasó el separador?
+    /// State of the open fields: has the separator already been passed?
     campos: Vec<bool>,
     anidadas: bool,
 }
@@ -60,7 +60,7 @@ pub fn docx(d: &Doc) -> Resultado {
         rels.push(("numbering", "numbering.xml".into()));
         z.poner("word/numbering.xml", numeracion(&e).as_bytes())?;
     }
-    // Notas: cada una es un trozo de su historia.
+    // Notes: each one is a slice of its story.
     for (k, (nombre, raiz, et)) in [("footnotes", "w:footnotes", "w:footnote"), ("endnotes", "w:endnotes", "w:endnote")].iter().enumerate() {
         if d.notas[k].is_empty() {
             continue;
@@ -83,7 +83,7 @@ pub fn docx(d: &Doc) -> Resultado {
         z.poner(&format!("word/{nombre}.xml"), o.as_bytes())?;
         poner_rels(&mut z, &format!("word/_rels/{nombre}.xml.rels"), &r)?;
     }
-    // Encabezados y pies: una parte por historia; las vacías heredan de la sección anterior.
+    // Headers and footers: one part per story; empty ones inherit from the previous section.
     let mut partes: HashMap<usize, String> = HashMap::new();
     let mut heredadas = [None; 6];
     let mut zonas: Vec<[Option<String>; 6]> = vec![];
@@ -98,7 +98,7 @@ pub fn docx(d: &Doc) -> Resultado {
                     heredadas[j] = Some(k);
                 }
             }
-            // Solo se escriben las que se usan: pares si hay páginas enfrentadas, primera si la pide.
+            // Only the ones in use are written: even ones if there are facing pages, first if it is asked for.
             let usada = match j {
                 0 | 2 => d.pares,
                 4 | 5 => primera,
@@ -117,7 +117,7 @@ pub fn docx(d: &Doc) -> Resultado {
             let mut r: Rels = vec![];
             let mut o = format!("{CAB}<{raiz} {W}>");
             let n = o.len();
-            // La última marca de párrafo de cada historia es de relleno.
+            // The last paragraph mark of each story is padding.
             let b = if b > a + 1 && d.texto.get(b as usize - 1) == Some(&13) && d.texto.get(b as usize - 2) == Some(&13) { b - 1 } else { b };
             e.campos.clear();
             e.bloques(&mut o, &mut r, a, b, None, None);
@@ -136,7 +136,7 @@ pub fn docx(d: &Doc) -> Resultado {
         }
         zonas.push(z6);
     }
-    // Cuerpo: cada sección lleva sus propiedades en el último párrafo, la última al final.
+    // Body: each section carries its properties in its last paragraph, the last one at the end.
     let mut cuerpo = format!("{CAB}<w:document {W}><w:body>");
     let total = d.fib.ccp[0].min(d.texto.len() as u32);
     let n = d.secciones.len();
@@ -162,7 +162,7 @@ pub fn docx(d: &Doc) -> Resultado {
     if e.anidadas {
         aviso(&mut e.avisos, "las tablas dentro de tablas se aplanan");
     }
-    // Las relaciones del cuerpo van detrás de estilos, notas y cabeceras.
+    // The body relationships go after styles, notes and headers.
     let base = rels.len();
     let cuerpo = if drels.is_empty() { cuerpo } else { renumerar(&cuerpo, base) };
     rels.extend(drels);
@@ -179,8 +179,8 @@ pub fn docx(d: &Doc) -> Resultado {
     Ok(Convertido { bytes: z.fin()?, avisos: e.avisos })
 }
 
-/// En el cuerpo las relaciones se numeran desde 1 mientras se escribe (marca `rIdD`): al
-/// final se desplazan tras las de estilos y cabeceras.
+/// In the body, relationships are numbered from 1 while writing (marked `rIdD`): at
+/// the end they are shifted to come after those of styles and headers.
 fn renumerar(x: &str, base: usize) -> String {
     let mut o = String::with_capacity(x.len() + 64);
     let mut resto = x;
@@ -216,7 +216,7 @@ fn aviso(v: &mut Vec<String>, a: &str) {
     }
 }
 
-/// Identificadores de estilo a partir del nombre, sin repetir.
+/// Style identifiers derived from the name, without repeats.
 fn ids_estilo(d: &Doc) -> Vec<String> {
     let mut usados = std::collections::HashSet::new();
     d.estilos
@@ -271,7 +271,7 @@ fn borde(o: &mut String, et: &str, b: &Borde) {
     o.push_str("\"/>");
 }
 
-/// Propiedades de carácter. `base` es el estilo, para las conmutables relativas.
+/// Character properties. `base` is the style, for the relative toggle properties.
 fn rpr(e: &Escritor, c: &Car, base: &Car) -> String {
     let d = e.d;
     let mut o = String::new();
@@ -356,7 +356,7 @@ fn rpr(e: &Escritor, c: &Car, base: &Car) -> String {
     o
 }
 
-/// Propiedades de párrafo (sin estilo ni lista, que se ponen aparte).
+/// Paragraph properties (without style or list, which are set separately).
 fn ppr(o: &mut String, p: &Par) {
     if p.junto_siguiente {
         o.push_str("<w:keepNext/>");
@@ -448,7 +448,7 @@ fn ppr2(o: &mut String, p: &Par) {
 
 fn sect_pr(s: &Sec, zonas: &[Option<String>; 6], pares: bool) -> String {
     let mut o = String::from("<w:sectPr>");
-    // Encabezado par, impar, pie par, impar, primera página (encabezado y pie).
+    // Even header, odd header, even footer, odd footer, first page (header and footer).
     for (j, et, t) in [(1, "headerReference", "default"), (0, "headerReference", "even"), (4, "headerReference", "first"), (3, "footerReference", "default"), (2, "footerReference", "even"), (5, "footerReference", "first")] {
         if (t == "even" && !pares) || (t == "first" && !s.primera) {
             continue;
@@ -486,7 +486,7 @@ fn sect_pr(s: &Sec, zonas: &[Option<String>; 6], pares: bool) -> String {
     o
 }
 
-/// Una fila de tabla en construcción: celdas (XML de sus párrafos) y propiedades.
+/// A table row under construction: cells (XML of their paragraphs) and properties.
 #[derive(Default)]
 struct Tabla {
     filas: Vec<(Vec<String>, Fila)>,
@@ -495,7 +495,7 @@ struct Tabla {
 }
 
 impl Escritor<'_, '_> {
-    /// Propiedades de carácter de un tramo, con caché: los mismos grpprl se repiten mucho.
+    /// Character properties of a span, with a cache: the same grpprls repeat a lot.
     fn car(&mut self, g: &[u8], prm: &[u8], estilo: u16) -> &(String, Car) {
         let k = (g.as_ptr() as usize, g.len(), prm.as_ptr() as usize, prm.len(), estilo);
         if !self.rpr.contains_key(&k) {
@@ -517,8 +517,8 @@ impl Escritor<'_, '_> {
         &self.rpr[&k]
     }
 
-    /// Escribe los párrafos y tablas de `[a, b)`. `fin` va en el último párrafo (propiedades de
-    /// sección). `nota` dice si es el texto de una nota (y de cuál) para su marca.
+    /// Writes the paragraphs and tables of `[a, b)`. `fin` goes in the last paragraph (section
+    /// properties). `nota` says whether this is the text of a note (and which one) for its mark.
     fn bloques(&mut self, o: &mut String, rels: &mut Rels, a: u32, b: u32, fin: Option<&str>, nota: Option<bool>) {
         let d = self.d;
         let b = b.min(d.texto.len() as u32);
@@ -540,7 +540,7 @@ impl Escritor<'_, '_> {
             let par = if con_marca { d.parrafo(m) } else { Par::default() };
             let ultimo = m + 1 >= b;
             let profundidad = if par.en_tabla { par.profundidad.unwrap_or(1).max(1) } else { 0 };
-            // Fin de fila de una tabla de primer nivel: sus propiedades cierran la fila.
+            // End of a row of a top-level table: its properties close the row.
             if profundidad == 1 && par.fin_fila {
                 let t = tabla.get_or_insert_with(Default::default);
                 let celdas = std::mem::take(&mut t.celdas);
@@ -572,7 +572,7 @@ impl Escritor<'_, '_> {
                 let _ = write!(pp, "<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{l}\"/></w:numPr>", par.nivel_lista.unwrap_or(0).min(8));
             }
             ppr2(&mut pp, &par);
-            // Formato de la marca de párrafo: da el alto a los párrafos vacíos.
+            // Formatting of the paragraph mark: gives empty paragraphs their height.
             if con_marca {
                 while ti < tramos.len() && tramos[ti].1 <= m {
                     ti += 1;
@@ -583,7 +583,7 @@ impl Escritor<'_, '_> {
                         let _ = write!(pp, "<w:rPr>{r}</w:rPr>");
                     }
                 }
-                // Vuelve atrás para recorrer el texto desde el principio del párrafo.
+                // Goes back to walk the text from the start of the paragraph.
                 ti = tramos.partition_point(|t| t.1 <= cp);
             }
             if ultimo {
@@ -622,14 +622,14 @@ impl Escritor<'_, '_> {
                 t.filas.push((c, Fila::default()));
             }
             self.tabla(o, t);
-            // Una sección no puede acabar en tabla: hace falta un párrafo para sus propiedades.
+            // A section cannot end in a table: a paragraph is needed for its properties.
             if let Some(f) = fin {
                 let _ = write!(o, "<w:p><w:pPr>{f}</w:pPr></w:p>");
             }
         }
     }
 
-    /// Runs del texto `[a, m)` de un párrafo.
+    /// Runs of the text `[a, m)` of a paragraph.
     #[allow(clippy::too_many_arguments)]
     fn texto(&mut self, x: &mut String, rels: &mut Rels, tramos: &[(u32, u32, &[u8], &[u8])], ti: &mut usize, a: u32, m: u32, estilo: u16, primera_marca: &mut bool) {
         let d = self.d;
@@ -649,7 +649,7 @@ impl Escritor<'_, '_> {
             }
             let rpr = if r.is_empty() { String::new() } else { format!("<w:rPr>{r}</w:rPr>") };
             let mut t = String::new();
-            // El texto de las instrucciones de campo va aparte, en `instrText`.
+            // The text of field instructions goes separately, in `instrText`.
             let mut ins = String::new();
             let abre = |x: &mut String, t: &mut String| {
                 if !t.is_empty() {
@@ -690,7 +690,7 @@ impl Escritor<'_, '_> {
                         let _ = write!(x, "<w:r>{rpr}<w:fldChar w:fldCharType=\"end\"/></w:r>");
                     }
                     _ if instr(self) => {
-                        // Texto de la instrucción del campo.
+                        // Text of the field instruction.
                         if let Some(ch) = char::from_u32(ch as u32).filter(|c| *c >= ' ') {
                             esc(&mut ins, ch.encode_utf8(&mut [0; 4]));
                         }
@@ -740,7 +740,7 @@ impl Escritor<'_, '_> {
                     }
                     c if c < 0x20 => {}
                     c => {
-                        // Pares sustitutos: se juntan con el siguiente.
+                        // Surrogate pairs: joined with the next one.
                         if (0xD800..0xDC00).contains(&c) {
                             if let Some(&b) = d.texto.get(k as usize + 1) {
                                 if let Some(ch) = char::decode_utf16([c, b]).next().and_then(|r| r.ok()) {
@@ -772,7 +772,7 @@ impl Escritor<'_, '_> {
                 let n = self.dibujos;
                 let nombre = format!("imagen{n}.{}", i.ext);
                 rels.push(("image", format!("media/{nombre}")));
-                // En el cuerpo se marca para renumerar; en las demás partes ya vale.
+                // In the body it is marked for renumbering; in the other parts it is already valid.
                 let id = format!("rIdD{}", rels.len());
                 let _ = write!(x, "<w:r>{rpr}<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{0}\" cy=\"{1}\"/><wp:docPr id=\"{n}\" name=\"Imagen {n}\"/><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{nombre}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{id}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{0}\" cy=\"{1}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>", i.ancho, i.alto);
                 self.medios.push((nombre, i.bytes));
@@ -785,7 +785,7 @@ impl Escritor<'_, '_> {
         if t.filas.is_empty() {
             return;
         }
-        // Rejilla: todos los bordes de celda de todas las filas.
+        // Grid: all the cell borders of all the rows.
         let mut rejilla: Vec<i32> = t.filas.iter().flat_map(|f| f.1.bordes_celda.iter().map(|&x| x as i32)).collect();
         rejilla.sort_unstable();
         rejilla.dedup();
@@ -836,7 +836,7 @@ impl Escritor<'_, '_> {
             let mut k = 0;
             while k < celdas.len() {
                 let p = f.celdas.get(k).cloned().unwrap_or_default();
-                // Fusión horizontal antigua: la primera se queda con las que la siguen.
+                // Old-style horizontal merge: the first cell takes over the ones that follow it.
                 let mut fin = k + 1;
                 if p.fusion_h & 1 != 0 {
                     while fin < celdas.len() && f.celdas.get(fin).is_some_and(|c| c.fusion_h & 2 != 0 && c.fusion_h & 1 == 0) {
@@ -895,14 +895,14 @@ impl Escritor<'_, '_> {
     }
 }
 
-/// Llamada a una nota en el texto, o la marca al principio del texto de la nota.
+/// Note reference in the text, or the mark at the start of the note text.
 fn nota_de(e: &Escritor, cp: u32, primera_marca: &mut bool) -> Option<String> {
     if let Some(&(fin, id)) = e.llamadas.get(&cp) {
         return Some(format!("<w:{}Reference w:id=\"{id}\"/>", if fin { "endnote" } else { "footnote" }));
     }
     if *primera_marca {
         *primera_marca = false;
-        // Dentro del texto de las notas al final no hay llamadas de pie: se sabe por el rango.
+        // Inside the endnote text there are no footnote references: this is known from the range.
         let final_ = e.d.notas[1].iter().any(|(_, (a, b))| (*a..*b).contains(&cp));
         return Some(if final_ { "<w:endnoteRef/>".into() } else { "<w:footnoteRef/>".into() });
     }

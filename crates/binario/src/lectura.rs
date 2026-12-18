@@ -1,4 +1,4 @@
-//! Lectura de enteros y cadenas en binarios little-endian, sin pánicos: todo da `Option`.
+//! Reading integers and strings from little-endian binaries, without panics: everything returns `Option`.
 
 #[derive(Clone, Copy)]
 pub struct L<'a> {
@@ -39,7 +39,7 @@ impl<'a> L<'a> {
     pub fn f64(&mut self) -> Option<f64> {
         self.bytes(8).map(|s| f64::from_le_bytes(s.try_into().unwrap_or([0; 8])))
     }
-    /// `n` caracteres UTF-16 o de un byte (Latin-1, que es lo que BIFF8 llama comprimido).
+    /// `n` UTF-16 or single-byte characters (Latin-1, which is what BIFF8 calls compressed).
     pub fn chars(&mut self, n: usize, anchos: bool) -> Option<String> {
         if anchos {
             Some(utf16(self.bytes(n.checked_mul(2)?)?))
@@ -68,7 +68,7 @@ pub fn latin1(b: &[u8]) -> String {
     b.iter().map(|&c| c as char).collect()
 }
 
-/// Página de códigos de Windows 1252 (la de casi todos los archivos de Europa occidental).
+/// Windows code page 1252 (the one used by almost all Western European files).
 pub fn cp1252(b: &[u8]) -> String {
     const ALTOS: [u16; 32] = [
         0x20AC, 0x81, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021, 0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x8D,

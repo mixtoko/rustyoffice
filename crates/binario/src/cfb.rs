@@ -1,17 +1,17 @@
-//! Contenedor compuesto de OLE (CFB, [MS-CFB]): lector propio, pequeño y con límites.
+//! OLE compound file container (CFB, [MS-CFB]): our own small reader, with limits.
 //!
-//! No se usa el crate `cfb` porque trae dependencias (uuid, fnv) y escritura que no hacen
-//! falta; aquí solo se leen flujos, y cada cadena de sectores está acotada contra bucles.
+//! The `cfb` crate is not used because it brings dependencies (uuid, fnv) and writing support
+//! we do not need; here we only read streams, and every sector chain is bounded against loops.
 use std::borrow::Cow;
 
-/// Fin de cadena y sectores libres o especiales: todo lo que no apunta a un sector.
+/// End of chain and free or special sectors: anything that does not point to a sector.
 const FIN: u32 = 0xFFFF_FFFA;
 const MAX_ENTRADAS: usize = 100_000;
 
 #[derive(Debug, Clone)]
 pub struct Entrada {
     pub nombre: String,
-    /// 1 almacén, 2 flujo, 5 raíz.
+    /// 1 storage, 2 stream, 5 root.
     pub tipo: u8,
     inicio: u32,
     pub tam: u64,
@@ -27,7 +27,7 @@ pub struct Cfb<'a> {
     minifat: Vec<u32>,
     corte: u64,
     pub entradas: Vec<Entrada>,
-    /// Flujo mini (de la raíz), leído al pedir el primer flujo pequeño.
+    /// Mini stream (of the root), read when the first small stream is requested.
     mini: std::cell::OnceCell<Vec<u8>>,
 }
 
@@ -52,10 +52,10 @@ impl<'a> Cfb<'a> {
         let total = (b.len().saturating_sub(ss)).div_ceil(ss) as u32;
         let sector = |n: u32| -> Option<&[u8]> {
             let i = (n as usize).checked_add(1)?.checked_mul(ss)?;
-            // El último sector puede venir corto: se lee lo que haya.
+            // The last sector may be short: read whatever is there.
             b.get(i..(i + ss).min(b.len())).filter(|s| !s.is_empty())
         };
-        // DIFAT: 109 entradas en la cabecera y luego una cadena de sectores.
+        // DIFAT: 109 entries in the header and then a chain of sectors.
         let mut difat: Vec<u32> = (0..109).map(|k| u32_(b, 76 + 4 * k)).filter(|&s| s < FIN).collect();
         let mut s = u32_(b, 68);
         let mut vistos = 0u32;
@@ -94,7 +94,7 @@ impl<'a> Cfb<'a> {
                 der: u32_(e, 72),
                 hijo: u32_(e, 76),
                 inicio: u32_(e, 116),
-                // En la versión 3 la parte alta puede traer basura.
+                // In version 3 the high part may contain garbage.
                 tam: if ss == 512 { u32_(e, 120) as u64 } else { u32_(e, 120) as u64 | (u32_(e, 124) as u64) << 32 },
             });
         }
@@ -106,13 +106,13 @@ impl<'a> Cfb<'a> {
         Ok(c)
     }
 
-    /// Bytes de una cadena de sectores, hasta `tam`. Si los sectores son seguidos no copia.
+    /// Bytes of a sector chain, up to `tam`. If the sectors are contiguous it does not copy.
     fn cadena(&self, ini: u32, tam: u64, mini: bool) -> Option<Cow<'a, [u8]>> {
         let (tabla, ss) = if mini { (&self.minifat, 64) } else { (&self.fat, self.ss) };
         let limite = tam.min(self.b.len() as u64) as usize;
         let mut trozos: Vec<u32> = vec![];
         let mut s = ini;
-        // Una cadena nunca tiene más eslabones que sectores hay: así se cortan los bucles.
+        // A chain never has more links than there are sectors: that is how loops are cut.
         while s < FIN && trozos.len() * ss < limite {
             if trozos.len() > tabla.len() {
                 return None;
@@ -149,7 +149,7 @@ impl<'a> Cfb<'a> {
         Some(Cow::Owned(o))
     }
 
-    /// Índices de los hijos de un almacén, recorriendo su árbol sin repetir nodos.
+    /// Indices of the children of a storage, walking its tree without repeating nodes.
     pub fn hijos(&self, almacen: usize) -> Vec<usize> {
         let mut o = vec![];
         let mut visto = vec![false; self.entradas.len()];
@@ -167,7 +167,7 @@ impl<'a> Cfb<'a> {
         o
     }
 
-    /// Entrada hija de la raíz con ese nombre (sin distinguir mayúsculas, como OLE).
+    /// Child entry of the root with that name (case-insensitive, like OLE).
     pub fn buscar(&self, nombre: &str) -> Option<usize> {
         self.buscar_en(0, nombre)
     }
@@ -175,13 +175,13 @@ impl<'a> Cfb<'a> {
         self.hijos(almacen).into_iter().find(|&i| self.entradas[i].nombre.eq_ignore_ascii_case(nombre))
     }
 
-    /// Contenido de un flujo de la raíz.
+    /// Contents of a root stream.
     pub fn flujo(&self, nombre: &str) -> Option<Cow<'a, [u8]>> {
         self.leer(self.buscar(nombre)?)
     }
     pub fn leer(&self, i: usize) -> Option<Cow<'a, [u8]>> {
         let e = self.entradas.get(i).filter(|e| e.tipo == 2)?;
-        // Un tamaño mayor que el archivo es mentira: se corta en lo que haya.
+        // A size larger than the file is a lie: it is cut to whatever is there.
         let tam = e.tam.min(self.b.len() as u64);
         if tam == 0 {
             return Some(Cow::Borrowed(&[]));
@@ -192,10 +192,10 @@ impl<'a> Cfb<'a> {
 
 #[cfg(test)]
 pub(crate) mod pruebas {
-    /// Escribe un CFB mínimo (versión 3) con flujos en la raíz, para las pruebas.
+    /// Writes a minimal CFB (version 3) with streams in the root, for the tests.
     pub fn crear(flujos: &[(&str, &[u8])]) -> Vec<u8> {
         let ss = 512;
-        // Todo va al FAT normal: se rellenan los flujos hasta 4096 para no usar el mini.
+        // Everything goes to the normal FAT: streams are padded to 4096 so the mini stream is not used.
         let mut datos: Vec<Vec<u8>> = vec![];
         for (_, b) in flujos {
             let mut v = b.to_vec();
@@ -265,7 +265,7 @@ pub(crate) mod pruebas {
             let der = if k + 1 < flujos.len() { k as u32 + 2 } else { 0xFFFF_FFFF };
             let d = &mut dir[(k + 1) * 128..(k + 2) * 128];
             entrada(d, n, 2, 0xFFFF_FFFF, der, inicios[k] as u32, b.len().max(4096) as u32);
-            // Tamaño real: el relleno hasta 4096 se ve en los datos, no en la entrada.
+            // Real size: the padding up to 4096 shows in the data, not in the entry.
             d[120..124].copy_from_slice(&(b.len().max(4096) as u32).to_le_bytes());
         }
         o.extend_from_slice(&dir);
@@ -284,14 +284,14 @@ pub(crate) mod pruebas {
         assert_eq!(&c.flujo("workbook").unwrap()[..], &a[..]);
         assert_eq!(&c.flujo("Otro").unwrap()[..4], b"hola");
         assert!(c.flujo("Nada").is_none());
-        // Una cadena que se apunta a sí misma no cuelga.
+        // A chain that points to itself does not hang.
         let mut g = f.clone();
         let fat0 = 512;
         let ini = u32_(&g, 512 + 512 + 128 + 116) as usize;
         g[fat0 + 4 * ini..fat0 + 4 * ini + 4].copy_from_slice(&(ini as u32).to_le_bytes());
         let c = Cfb::abrir(&g).unwrap();
         let _ = c.flujo("Workbook");
-        // Cabeceras rotas: errores, no pánicos.
+        // Broken headers: errors, not panics.
         for k in 0..600 {
             let mut h = f.clone();
             h[k % 512] ^= 0x5A;

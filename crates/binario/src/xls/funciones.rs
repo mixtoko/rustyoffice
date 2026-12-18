@@ -1,6 +1,6 @@
-//! Funciones de las fórmulas de BIFF por su número (tabla `ftab` de Excel) y sus argumentos.
+//! BIFF formula functions by number (Excel's `ftab` table) and their arguments.
 
-/// Nombre y número fijo de argumentos (-1 si es variable). `-` es un hueco de la tabla.
+/// Name and fixed number of arguments (-1 if variable). `-` is a gap in the table.
 pub const FUNCIONES: [(&str, i8); 380] = [
     ("COUNT", -1), ("IF", -1), ("ISNA", 1), ("ISERROR", 1), ("SUM", -1), ("AVERAGE", -1), ("MIN", -1),
     ("MAX", -1), ("ROW", -1), ("COLUMN", -1), ("NA", 0), ("NPV", -1), ("STDEV", -1), ("DOLLAR", -1),
