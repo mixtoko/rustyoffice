@@ -1,0 +1,173 @@
+use super::*;
+use crate::edit::Editor;
+use crate::eval::cell_value;
+use ooxml::Package;
+
+fn empty() -> (Workbook, Editor) {
+    let b = crate::blank::template("Hoja1").write().unwrap();
+    let l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    (l, Editor::new(b, false).unwrap())
+}
+fn put(e: &mut Editor, l: &mut Workbook, v: &[(&str, &str)]) {
+    for (c, t) in v {
+        let p = crate::cell_ref(c).unwrap();
+        e.write(l, 0, vec![(p.0, p.1, t.to_string())]).unwrap();
+    }
+}
+fn at(c: &str) -> (u32, u32) {
+    crate::cell_ref(c).unwrap()
+}
+fn shown(l: &Workbook, c: &str) -> String {
+    let p = at(c);
+    l.visible(&l.sheets[0], p.0, p.1)
+}
+fn look(l: &Workbook, c: &str) -> (crate::styles::Font, Option<u32>, HAlign) {
+    let p = at(c);
+    let e = l.styles.style(l.sheets[0].style(p.0, p.1));
+    (l.styles.font(e).clone(), e.fill, e.h)
+}
+fn sample() -> (Workbook, Editor) {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "nombre"), ("B1", "total"), ("A2", "uno"), ("B2", "1234,5"), ("A3", "con \"tab\"\tx"), ("B3", "12,50 €"), ("C4", "a<b>&c")]);
+    let r = Range::read("A1:B1").unwrap();
+    e.style(&mut l, 0, r, &|_, _| vec![Restyle::Bold(true), Restyle::Fill(Some(0xFFFF00))]).unwrap();
+    e.style(&mut l, 0, Range::read("B2").unwrap(), &|_, _| vec![Restyle::Color(Some(0xC00000)), Restyle::Italic(true)]).unwrap();
+    (l, e)
+}
+
+#[test]
+fn copied_range_as_tab_separated_text() {
+    let (l, _) = sample();
+    let t = Table::copy(&l, &l.sheets[0], Range::read("A1:C4").unwrap());
+    assert_eq!(t.tsv(), "nombre\ttotal\t\nuno\t1234,5\t\n\"con \"\"tab\"\"\tx\"\t12,50 €\t\n\t\ta<b>&c\n");
+    let one = Table::copy(&l, &l.sheets[0], Range::read("A3").unwrap());
+    assert_eq!(one.tsv(), "con \"tab\"\tx", "a single cell goes as it is");
+    // A whole column stops at the last row used.
+    let col = Table::copy(&l, &l.sheets[0], Range { f0: 0, c0: 1, f1: MAX_ROWS - 1, c1: 1 });
+    assert_eq!(col.tsv(), "total\n1234,5\n12,50 €\n\n");
+}
+
+#[test]
+fn copied_range_as_an_html_table() {
+    let (l, _) = sample();
+    let h = Table::copy(&l, &l.sheets[0], Range::read("A1:C4").unwrap()).html();
+    assert!(h.contains("<!--StartFragment--><table"), "{h}");
+    assert!(h.contains("<td style=\"font-weight:bold;background:#FFFF00;\">nombre</td>"), "{h}");
+    assert!(h.contains("sdval=\"1234.5\" x:num=\"1234.5\" style=\"font-style:italic;color:#C00000;text-align:right;\">1234,5</td>"), "{h}");
+    assert!(h.contains(">a&lt;b&gt;&amp;c</td>"), "escaped: {h}");
+    assert_eq!(h.matches("<tr>").count(), 4);
+    assert_eq!(h.matches("<col ").count(), 3);
+    // What another spreadsheet reads back is the same.
+    let p = read_html(&h).unwrap();
+    assert_eq!(p.rows.len(), 4);
+    let c = p.rows[1][1].as_ref().unwrap();
+    assert_eq!((c.text.as_str(), c.number), ("1234,5", Some(1234.5)));
+    assert!(c.look.italic && c.look.color == Some(0xC00000) && !c.look.bold);
+    let n = p.rows[0][0].as_ref().unwrap();
+    assert!(n.look.bold && n.look.fill == Some(0xFFFF00));
+    assert_eq!(p.rows[2][0].as_ref().unwrap().text, "con \"tab\"\tx");
+}
+
+#[test]
+fn merged_cells_become_spans_and_back() {
+    let (mut l, mut e) = sample();
+    e.merge(&mut l, 0, Range::read("A3:A4").unwrap()).unwrap();
+    let t = Table::copy(&l, &l.sheets[0], Range::read("A1:B4").unwrap());
+    let h = t.html();
+    assert!(h.contains("<td rowspan=\"2\" style=\"text-align:center;\">con &quot;tab&quot;&#9;x</td>"), "{h}");
+    let rows: Vec<&str> = h.split("<tr>").skip(1).collect();
+    assert_eq!(rows[3].matches("<td").count(), 1, "the covered cell is left out: {}", rows[3]);
+    let p = read_html(&h).unwrap();
+    assert_eq!(p.rows[2][0].as_ref().unwrap().text, "con \"tab\"\tx");
+    assert!(p.rows[3][0].is_none());
+}
+
+#[test]
+fn tables_from_other_programs() {
+    // LibreOffice: sdval, <font>, <b>, bgcolor.
+    let lo = r##"<html><body><table cellspacing="0" border="0"><colgroup width="85"></colgroup>
+        <tr><td height="17" align="left"><b>Mes</b></td><td align="right" sdval="0.25" sdnum="3082;0;0%">25%</td></tr>
+        <tr><td bgcolor="#FFFF00"><font color="#FF0000">Rojo</font></td><td sdval="1234.5">1234,5</td></tr></table></body></html>"##;
+    let p = read_html(lo).unwrap();
+    let c = |f: usize, k: usize| p.rows[f][k].clone().unwrap();
+    assert!(c(0, 0).look.bold && c(0, 0).look.align == Some(HAlign::Left));
+    assert_eq!((c(0, 1).text.as_str(), c(0, 1).number), ("25%", Some(0.25)));
+    assert_eq!((c(1, 0).look.fill, c(1, 0).look.color), (Some(0xFFFF00), Some(0xFF0000)));
+    // Excel: classes in a style block, x:num, &nbsp;.
+    let xl = r##"<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><style><!--
+        .xl65 {font-weight:700; background:yellow; mso-pattern:black none;}
+        td.xl66 {color:red; font-style:italic;}
+        --></style></head><body><!--StartFragment--><table><tr><td class=xl65>Total&nbsp;neto</td><td class="xl66" x:num="0.5">50%</td></tr><!--EndFragment--></table></body></html>"##;
+    let p = read_html(xl).unwrap();
+    let a = p.rows[0][0].as_ref().unwrap();
+    assert_eq!(a.text, "Total neto");
+    assert!(a.look.bold && a.look.fill == Some(0xFFFF00));
+    let b = p.rows[0][1].as_ref().unwrap();
+    assert!(b.look.italic && b.look.color == Some(0xFF0000) && b.number == Some(0.5));
+    // Google Sheets: data-sheets-value, styles inline, rgb().
+    let gs = r##"<google-sheets-html-origin><table><tbody><tr><td style="font-weight:bold;color:rgb(0,0,255);" data-sheets-value="{&quot;1&quot;:3,&quot;3&quot;:3.14159}">3,14</td><th>Cab</th></tr></tbody></table>"##;
+    let p = read_html(gs).unwrap();
+    let a = p.rows[0][0].as_ref().unwrap();
+    assert_eq!((a.number, a.look.color, a.look.bold), (Some(3.14159), Some(0x0000FF), true));
+    assert!(p.rows[0][1].as_ref().unwrap().look.bold, "headers are bold");
+    // A web page: nested tags, <br>, a table inside a cell, spans.
+    let web = "<p>intro</p><table><thead><tr><th colspan=2>Dos</th><th rowspan=2>Alto</th></tr></thead><tr><td>x <i>y</i></td><td>l1<br>l2</td></tr>\
+               <tr><td><table><tr><td>in</td><td>ner</td></tr></table></td><td><p>p1</p><p>p2</p></td><td>z</td></tr></table>";
+    let p = read_html(web).unwrap();
+    assert_eq!(p.rows.len(), 3);
+    assert_eq!(p.rows[0].len(), 3);
+    assert!(p.rows[0][1].is_none() && p.rows[1].get(2).is_none_or(Option::is_none), "covered by spans");
+    let t = |f: usize, k: usize| p.rows[f][k].as_ref().map(|c| c.text.clone()).unwrap_or_default();
+    assert_eq!((t(1, 0), t(1, 1)), ("x y".into(), "l1\nl2".into()));
+    assert!(!p.rows[1][0].as_ref().unwrap().look.italic, "only part is italic");
+    assert_eq!((t(2, 0), t(2, 1), t(2, 2)), ("in ner".into(), "p1\np2".into(), "z".into()));
+    assert!(read_html("<p>no table</p>").is_none());
+}
+
+#[test]
+fn broken_html_does_not_panic() {
+    for h in ["<table", "<table><tr><td", "<table><td colspan=99999999 rowspan=99999999>x", "<table><tr><td style='color:#'>a</td></tr></table>", "<table>&#xFFFFFFFF;<td>&#0;", &"<table>".repeat(100), "<table><tr><td>ñ</td><td>\u{a0}</td></table>", "<table><style>.a{</style><td class=a>x"] {
+        let _ = read_html(h);
+    }
+    let p = read_html("<table><td colspan=99999999 rowspan=3>x</td><td>y</td></table>").unwrap();
+    assert!(p.rows[0].len() as u32 <= MAX_COLS);
+}
+
+#[test]
+fn pasting_a_table_writes_values_and_formats_in_one_step() {
+    let (mut l, mut e) = empty();
+    let before = look(&l, "C2").0.color;
+    let html = r##"<table><tr><th>Fecha</th><td style="color:#00FF00;text-align:center">12,50 €</td><td sdval="1234.5678">1234,57</td></tr>
+        <tr><td>17/12/2026</td><td><b>25 %</b></td><td x:num="7">siete</td></tr><tr><td>=1+1</td><td>texto</td></tr></table>"##;
+    let p = read_html(html).unwrap();
+    let r = e.paste_table(&mut l, 0, at("B2"), &p, true).unwrap();
+    assert_eq!(r, Range::read("B2:D4").unwrap());
+    assert_eq!(shown(&l, "B2"), "Fecha");
+    assert!(look(&l, "B2").0.bold);
+    assert_eq!(shown(&l, "C2"), "12,50 €", "currency read as typed");
+    assert_eq!((look(&l, "C2").0.color, look(&l, "C2").2), (Some(0x00FF00), HAlign::Center));
+    let v = |c: &str| {
+        let p = at(c);
+        cell_value(&l, &l.sheets[0], p.0, p.1)
+    };
+    assert_eq!(v("D2"), Value::Num(1234.5678), "the exact value beats the rounded text");
+    assert_eq!(v("B3"), Value::Num(46373.), "a date in the language set");
+    assert_eq!((v("C3"), look(&l, "C3").0.bold), (Value::Num(0.25), true));
+    assert_eq!(v("D3"), Value::Num(7.));
+    assert_eq!(shown(&l, "B4"), "2", "formulas in the text are typed like the rest");
+    assert!(e.undo(&mut l, false).is_some());
+    assert_eq!(shown(&l, "B2"), "", "one step undoes it all");
+    assert_eq!(look(&l, "C2").0.color, before);
+    // Without formats only the values go in.
+    e.paste_table(&mut l, 0, at("A1"), &p, false).unwrap();
+    assert!(!look(&l, "A1").0.bold && shown(&l, "A1") == "Fecha");
+}
+
+#[test]
+fn pasting_too_much_is_refused() {
+    let (mut l, mut e) = empty();
+    let p = Pasted { rows: vec![vec![Some(PastedCell { text: "x".into(), ..Default::default() })]] };
+    assert!(e.paste_table(&mut l, 0, (MAX_ROWS - 1, MAX_COLS - 1), &p, true).is_ok());
+    let wide = Pasted { rows: vec![vec![None; 3]] };
+    assert!(e.paste_table(&mut l, 0, (0, MAX_COLS - 2), &wide, true).is_err());
+}
