@@ -1,6 +1,6 @@
 //! RustyDraw: the slide editor as a drawing program. Tools for lines, arrows, connectors,
-//! freehand lines, shapes and text; line style, rotation, grouping, alignment, snap to grid
-//! and zoom. A drawing is a presentation-like document whose pages are slides without
+//! freehand lines, shapes and text; line style, flips, alignment and snap to grid. Zoom,
+//! rotation and groups are the editor's own (`mas`), shared with RustyImpress. A drawing is a presentation-like document whose pages are slides without
 //! placeholders, so pages, undo, saving and printing are the ones RustyImpress has.
 use super::*;
 use dibujo::Patron;
@@ -8,10 +8,6 @@ use presentacion::edicion::{Union, GUIONES};
 
 /// Grid step: half a centimetre, in points.
 pub(in crate::interfaz) const REJILLA: f32 = 72. / 2.54 * 0.5;
-/// Zoom steps: screen pixels per page point.
-const ZOOMS: [f32; 14] = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1., 1.25, 1.5, 2., 3., 4., 6., 8.];
-/// Distance of the rotation handle above the shape, in screen pixels.
-const GIRO_ASA: f32 = 22.;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub(in crate::interfaz) enum Herr {
@@ -79,13 +75,7 @@ pub(in crate::interfaz) enum OpD {
     Guion(u8),
     MenuPuntas,
     Puntas(u8),
-    MenuGirar,
-    /// Degrees, clockwise.
-    Girar(i16),
     Voltear(bool),
-    MenuOrganizar,
-    Agrupar,
-    Desagrupar,
     MenuAlinear,
     Alinear(u8),
     Distribuir(bool),
@@ -110,8 +100,6 @@ pub(super) fn ayuda(d: OpD) -> &'static str {
         OpD::MenuGrosor => "Grosor de la línea",
         OpD::MenuGuion => "Estilo de la línea",
         OpD::MenuPuntas => "Puntas de flecha",
-        OpD::MenuGirar => "Girar y voltear",
-        OpD::MenuOrganizar => "Agrupar, traer al frente o enviar al fondo",
         OpD::MenuAlinear => "Alinear y distribuir",
         OpD::Rejilla => "Ajustar a la rejilla (y los giros, de 15 en 15 grados)",
         _ => "",
@@ -126,10 +114,6 @@ pub(in crate::interfaz) struct Dibujo {
     pub forma: u8,
     /// Snap to the grid, and show it.
     pub rejilla: bool,
-    /// Screen pixels per page point; `None` fits the page.
-    pub zoom: Option<f32>,
-    /// Where the page starts inside the canvas when zoomed, in pixels.
-    pub desp: (f32, f32),
 }
 
 /// File menu of a drawing, after the new and open entries.
@@ -246,55 +230,7 @@ impl VistaLaminas {
     pub(super) fn herramienta(&self) -> Option<Herr> {
         self.dib.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Elegir)
     }
-    /// Zoom over the fitted page: scale and where the page goes in the canvas.
-    pub(super) fn encuadrar(&mut self) {
-        let (sw, sh) = self.medidas();
-        let Some(d) = &mut self.dib else { return };
-        let Some(z) = d.zoom else { return };
-        let l = self.sitio.lienzo;
-        let eje = |lo: f32, ancho: f32, tam: f32, desp: &mut f32| {
-            if tam + 40. <= ancho {
-                lo + ((ancho - tam) / 2.).round()
-            } else {
-                *desp = desp.clamp(ancho - tam - 20., 20.);
-                lo + desp.round()
-            }
-        };
-        let (mut dx, mut dy) = d.desp;
-        let ox = eje(l[0], l[2], sw * z, &mut dx);
-        let oy = eje(l[1], l[3], sh * z, &mut dy);
-        d.desp = (dx, dy);
-        (self.sitio.k, self.sitio.ox, self.sitio.oy) = (z, ox, oy);
-    }
-    /// Zoom in (`d` > 0), out (< 0) or fit the page (0), keeping the point under the mouse.
-    pub(in crate::interfaz) fn acercar(&mut self, d: i32, raton: (f32, f32)) {
-        let s = self.sitio;
-        let Some(dib) = &mut self.dib else { return };
-        let z = dib.zoom.unwrap_or(s.k);
-        let nuevo = match d {
-            0 => {
-                dib.zoom = None;
-                return;
-            }
-            d if d > 0 => ZOOMS.iter().copied().find(|p| *p > z * 1.01).unwrap_or(ZOOMS[ZOOMS.len() - 1]),
-            _ => ZOOMS.iter().rev().copied().find(|p| *p < z * 0.99).unwrap_or(ZOOMS[0]),
-        };
-        let m = if dentro(s.lienzo, raton.0, raton.1) { raton } else { (s.lienzo[0] + s.lienzo[2] / 2., s.lienzo[1] + s.lienzo[3] / 2.) };
-        let p = ((m.0 - s.ox) / s.k.max(0.01), (m.1 - s.oy) / s.k.max(0.01));
-        dib.desp = (m.0 - s.lienzo[0] - p.0 * nuevo, m.1 - s.lienzo[1] - p.1 * nuevo);
-        dib.zoom = Some(nuevo);
-    }
-    /// Scrolls a zoomed page. Without zoom it says no, and the wheel changes page.
-    pub(super) fn desplazar_dibujo(&mut self, dx: f32, dy: f32) -> bool {
-        match self.dib.as_mut().filter(|d| d.zoom.is_some()) {
-            Some(d) => {
-                d.desp = (d.desp.0 - dx, d.desp.1 - dy);
-                true
-            }
-            None => false,
-        }
-    }
-    fn rejilla(&self) -> bool {
+    pub(super) fn rejilla(&self) -> bool {
         self.dib.as_ref().is_some_and(|d| d.rejilla)
     }
     pub(super) fn ajustar(&self, p: (f32, f32)) -> (f32, f32) {
@@ -331,35 +267,13 @@ impl VistaLaminas {
         }
         [x0, y0, (x1 - x0).max(1.), (y1 - y0).max(1.)]
     }
-    /// Rotation handle of the selected shape, on the screen.
-    fn asa_giro(&self) -> Option<(u32, (f32, f32))> {
-        if self.sel.len() != 1 || self.texto.is_some() || self.dib.is_none() {
-            return None;
-        }
-        let f = self.forma(self.sel[0]).filter(|f| !f.linea)?;
-        let [x, y, w, _] = f.caja;
-        let arriba = self.a_pantalla(Some(f), (x + w / 2., y));
-        let centro = self.a_pantalla(Some(f), (x + w / 2., y + f.caja[3] / 2.));
-        let (dx, dy) = (arriba.0 - centro.0, arriba.1 - centro.1);
-        let l = dx.hypot(dy).max(0.01);
-        Some((f.id, (arriba.0 + dx / l * GIRO_ASA, arriba.1 + dy / l * GIRO_ASA)))
-    }
     /// Line ends of the selected line, on the screen.
     pub(in crate::interfaz) fn extremos_pantalla(&self, f: &FormaVista) -> [(f32, f32); 2] {
         let s = self.sitio;
         extremos(f).map(|p| (s.ox + p.0 * s.k, s.oy + p.1 * s.k))
     }
-    /// What starts a drag at a screen point: the rotation handle or a line end.
+    /// What starts a drag at a screen point: a line end.
     pub(super) fn agarre_en(&self, x: f32, y: f32) -> Option<Gesto> {
-        if let Some((id, p)) = self.asa_giro() {
-            if (p.0 - x).hypot(p.1 - y) <= 7. {
-                let f = self.forma(id)?;
-                let c = (f.caja[0] + f.caja[2] / 2., f.caja[1] + f.caja[3] / 2.);
-                let (sx, sy) = self.a_diapo(x, y);
-                let a0 = (sy - c.1).atan2(sx - c.0).to_degrees();
-                return Some(Gesto::Girar { id, centro: c, a0, giro0: f.giro, giro: f.giro });
-            }
-        }
         if self.sel.len() != 1 || self.texto.is_some() {
             return None;
         }
@@ -383,7 +297,7 @@ impl VistaLaminas {
         let k = sitio_cercano(f, p);
         Some((Union { forma: f.id, sitio: k }, sitio_forma(f, k)))
     }
-    /// Marks of the drawing tools: grid, rotation handle and what is being drawn.
+    /// Marks of the drawing tools: grid and what is being drawn.
     pub(super) fn capa_dibujo(&self, o: &mut Vec<Orden>, t: &Tema) {
         let Some(d) = &self.dib else { return };
         let s = self.sitio;
@@ -413,16 +327,6 @@ impl VistaLaminas {
                 o.push(Orden::Rect { x: q.0 - 3., y: q.1 - 3., w: 6., h: 6., color: 0xD9622B });
             }
         };
-        if let Some((_, q)) = self.asa_giro().filter(|_| self.gesto == Gesto::Nada) {
-            let f = self.forma(self.sel[0]);
-            if let Some(f) = f {
-                let arriba = self.a_pantalla(Some(f), (f.caja[0] + f.caja[2] / 2., f.caja[1]));
-                linea(o, arriba, q, Patron::Continuo);
-            }
-            let c: Vec<(f32, f32)> = (0..12).map(|i| (i as f32 / 12. * std::f32::consts::TAU).sin_cos()).map(|(a, b)| (q.0 + 5. * b, q.1 + 5. * a)).collect();
-            o.push(Orden::Poligono { puntos: c.clone(), color: t.acento });
-            o.push(Orden::Poligono { puntos: c.iter().map(|x| (q.0 + (x.0 - q.0) * 0.55, q.1 + (x.1 - q.1) * 0.55)).collect(), color: 0xFFFFFF });
-        }
         match &self.gesto {
             Gesto::Crear { desde, hasta } => {
                 let (a, b) = (p(*desde), p(*hasta));
@@ -457,17 +361,6 @@ impl VistaLaminas {
             Gesto::Libre { puntos } => {
                 for w in puntos.windows(2) {
                     linea(o, p(w[0]), p(w[1]), Patron::Continuo);
-                }
-            }
-            Gesto::Girar { id, giro, .. } => {
-                if let Some(f) = self.forma(*id) {
-                    let mut g = f.clone();
-                    g.giro = *giro;
-                    let [x, y, w, h] = g.caja;
-                    let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|q| self.a_pantalla(Some(&g), *q)).collect();
-                    for k in 0..4 {
-                        linea(o, c[k], c[(k + 1) % 4], Patron::Rayas);
-                    }
                 }
             }
             Gesto::Extremo { id, otro, punto: q, .. } => {
@@ -553,59 +446,8 @@ impl App {
                 let (_, a, b) = EXTREMOS[k as usize % EXTREMOS.len()];
                 self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_puntas(v.actual, &ids, Some(a), Some(b)));
             }
-            OpD::MenuGirar => {
-                let v = vec![
-                    op("Girar 90° a la derecha", "", od(OpD::Girar(90))),
-                    op("Girar 90° a la izquierda", "", od(OpD::Girar(-90))),
-                    op("Girar 180°", "", od(OpD::Girar(180))),
-                    raya(),
-                    op("Voltear horizontalmente", "", od(OpD::Voltear(true))),
-                    op("Voltear verticalmente", "", od(OpD::Voltear(false))),
-                ];
-                self.menu_op(Op::Dibujo(d), v);
-            }
-            OpD::Girar(g) => {
-                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.girar(v.actual, &ids, g as f32, true));
-            }
             OpD::Voltear(h) => {
                 self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.voltear(v.actual, &ids, h));
-            }
-            OpD::MenuOrganizar => {
-                let v = vec![
-                    op("Agrupar", "", od(OpD::Agrupar)),
-                    op("Desagrupar", "", od(OpD::Desagrupar)),
-                    raya(),
-                    op("Traer al frente", "", Accion::Proyector(Op::Frente(true))),
-                    op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false))),
-                    raya(),
-                    op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas)),
-                ];
-                self.menu_op(Op::Dibujo(d), v);
-            }
-            OpD::Agrupar => {
-                let cajas = self.elegidas();
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
-                    let g = v.editor.as_mut().ok_or("no se puede editar")?.agrupar_formas(v.actual, &cajas)?;
-                    v.sel = vec![g];
-                    Ok(())
-                });
-            }
-            OpD::Desagrupar => {
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
-                    let i = v.actual;
-                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let mut sueltas = vec![];
-                    e.agrupar(|e| {
-                        for id in &ids {
-                            sueltas.extend(e.desagrupar(i, *id)?);
-                        }
-                        Ok(())
-                    })?;
-                    v.sel = sueltas;
-                    Ok(())
-                });
             }
             OpD::MenuAlinear => {
                 let mut v: Vec<barra::Opcion> = ALINEAR.iter().enumerate().map(|(k, n)| op(*n, "", od(OpD::Alinear(k as u8)))).collect();
@@ -638,14 +480,7 @@ impl App {
                     v.ir(i)
                 });
             }
-            OpD::Exportar(svg) => {
-                let (num, actual) = self.laminas().map(|v| (v.num(), v.actual))?;
-                let p = self.pestanas.get(self.actual)?;
-                let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0).to_string();
-                let carpeta = p.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-                let n = if num > 1 { format!("{base}-{}", actual + 1) } else { base };
-                return Some(Orden2::GuardarComo { id: p.id, nombre: format!("{n}.{}", if svg { "svg" } else { "png" }), carpeta, pdf: false });
-            }
+            OpD::Exportar(svg) => return self.pedir_imagen(svg),
         }
         None
     }
@@ -676,7 +511,6 @@ impl App {
     /// Drag of the drawing gestures.
     pub(super) fn arrastrar_dibujo(&mut self, sx: f32, sy: f32) -> Cursor {
         let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return Cursor::Flecha };
-        let rejilla = v.rejilla();
         let k = v.sitio.k.max(0.01);
         let p = v.ajustar((sx, sy));
         match &mut v.gesto {
@@ -686,11 +520,6 @@ impl App {
                 if (u.0 - sx).hypot(u.1 - sy) * k >= 2. && puntos.len() < 20_000 {
                     puntos.push((sx, sy));
                 }
-            }
-            Gesto::Girar { centro, a0, giro0, giro, .. } => {
-                let a = (sy - centro.1).atan2(sx - centro.0).to_degrees();
-                let g = (*giro0 + a - *a0).rem_euclid(360.);
-                *giro = if rejilla { ((g / 15.).round() * 15.).rem_euclid(360.) } else { (g * 10.).round() / 10. };
             }
             Gesto::Extremo { punto, .. } => *punto = p,
             _ => {}
@@ -784,9 +613,6 @@ impl App {
                     d.herr = Herr::Elegir;
                 }
             }
-            Gesto::Girar { id, giro, giro0, .. } if giro != giro0 => {
-                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.girar(v.actual, &[id], giro, false));
-            }
             Gesto::Extremo { id, k: lado, otro, punto } => {
                 let i = v.actual;
                 let antes = v.editor.as_mut().map(|e| e.uniones(i, id)).unwrap_or_default();
@@ -804,33 +630,6 @@ impl App {
             }
             _ => {}
         }
-    }
-    /// Page as PNG (150 dpi) or SVG: a copy, the drawing stays as it was.
-    pub(in crate::interfaz) fn exportar_imagen(&mut self, ruta: &Path, svg: bool) -> Option<Orden2> {
-        let f = &mut self.fuentes;
-        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return None };
-        let i = v.actual;
-        let r = (|| -> Result<Vec<u8>, String> {
-            let pag = v.pagina(i, f).ok_or("la página no se puede dibujar")?;
-            if svg {
-                return Ok(super::svg::de_pagina(&pag).into_bytes());
-            }
-            let k = 150. / 72.;
-            let (w, h) = ((pag.ancho * k).round() as usize, (pag.alto * k).round() as usize);
-            let m = Mapa::de(&pag, w, h, 0xFFFFFF, &mut self.pintor);
-            let rgb: Vec<u8> = m.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
-            let mut b = vec![];
-            let e = image::codecs::png::PngEncoder::new(&mut b);
-            image::ImageEncoder::write_image(e, &rgb, m.w as u32, m.h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())?;
-            Ok(b)
-        })();
-        let p = self.pestanas.get_mut(self.actual)?;
-        let nombre = ruta.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        p.nota = Some(match r.and_then(|b| ooxml::guardar_atomico(ruta, &b).map_err(|e| e.to_string())) {
-            Ok(()) => format!("Exportada la página {} a {nombre}", i + 1),
-            Err(e) => format!("No se ha exportado: {e}"),
-        });
-        None
     }
     /// Right-click menu of a drawing.
     pub(super) fn menu_dibujo(&mut self, x: f32, y: f32) {
@@ -857,8 +656,8 @@ impl App {
                     }
                     let varias = v.sel.len() > 1;
                     o.extend([op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar), raya()]);
-                    o.push(if varias { op("Agrupar", "", od(OpD::Agrupar)) } else { op("Desagrupar", "", od(OpD::Desagrupar)) });
-                    o.extend([op("Girar 90° a la derecha", "", od(OpD::Girar(90))), op("Voltear horizontalmente", "", od(OpD::Voltear(true))), op("Alinear…", "", od(OpD::MenuAlinear)), raya()]);
+                    o.push(if varias { op("Agrupar", "", Accion::Proyector(Op::Agrupar)) } else { op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)) });
+                    o.extend([op("Girar 90° a la derecha", "", Accion::Proyector(Op::Girar(90))), op("Voltear horizontalmente", "", od(OpD::Voltear(true))), op("Alinear…", "", od(OpD::MenuAlinear)), raya()]);
                     o.extend([op("Traer al frente", "", Accion::Proyector(Op::Frente(true))), op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false))), op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas))]);
                 }
                 None => {
@@ -906,8 +705,7 @@ impl App {
             L("Trazo".into(), 62., od(OpD::MenuGuion)),
             L("Puntas".into(), 68., od(OpD::MenuPuntas)),
             Raya,
-            L("Girar".into(), 60., od(OpD::MenuGirar)),
-            L("Organizar".into(), 88., od(OpD::MenuOrganizar)),
+            L("Organizar".into(), 88., Accion::Proyector(Op::MenuOrden)),
             L("Alinear".into(), 72., od(OpD::MenuAlinear)),
             Raya,
             D("rejilla", rejilla, od(OpD::Rejilla)),

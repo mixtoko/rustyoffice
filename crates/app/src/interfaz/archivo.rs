@@ -153,7 +153,7 @@ impl App {
             return self.exportar_pdf(ruta);
         }
         if matches!(p.vista, Vista::Laminas(_)) && (ext == "png" || ext == "svg") {
-            return self.exportar_imagen(&ruta, ext == "svg");
+            return self.exportar_imagen(ruta);
         }
         let propia = p.ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let hoja = matches!(p.vista, Vista::Hoja(_));
