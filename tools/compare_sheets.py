@@ -1,5 +1,5 @@
 """Compares the visible cells with LibreOffice. Masks the content: it only shows its shape.
-Usage: comparar_hojas.py target/release/examples/volcar FILE.xlsx...
+Usage: compare_sheets.py target/release/examples/volcar FILE.xlsx...
 With RECALCULAR=1 LibreOffice recalculates every formula."""
 import sys,os,csv,subprocess,tempfile,glob,html.parser,re,collections
 csv.field_size_limit(10**9)

@@ -174,7 +174,7 @@ fn new_functions() {
         x => panic!("{f}: {x:?}"),
     };
     let near = |f: &str, y: f64| assert!((n(f) - y).abs() <= 1e-9 * y.abs().max(1.), "{f}: {} ≠ {y}", n(f));
-    // Checked against LibreOffice (herramientas/comparar_formulas.py).
+    // Checked against LibreOffice (tools/compare_formulas.py).
     near("KURT(A1:A8)", 7.562_007_295_517_99);
     near("SKEW(A1:A8)", 2.726_268_714_977_25);
     near("TRIMMEAN(A1:A8,0.3)", 5.1675);

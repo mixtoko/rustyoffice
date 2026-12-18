@@ -1,4 +1,4 @@
-# Baseline of herramientas/banco.sh (lower is better). Rewrite with --save.
+# Baseline of tools/bench.sh (lower is better). Rewrite with --save.
 # 2026-12-18 11:26, commit 32433f2, 5 runs, load 1.2, 24 cores
 binary size_KB 21020.99
 grande.csv capture_cpu_ms 56.63

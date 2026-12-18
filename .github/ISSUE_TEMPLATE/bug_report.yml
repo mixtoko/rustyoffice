@@ -24,7 +24,7 @@ body:
     validations:
       required: true
   - type: textarea
-    id: archivo
+    id: sample_file
     attributes:
       label: Sample file / Archivo de ejemplo
       description: If a file shows the problem, attach a small one with nothing private in it.

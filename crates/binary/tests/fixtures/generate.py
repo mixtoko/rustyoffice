@@ -1,6 +1,6 @@
 """Genera los archivos antiguos de prueba: escribe a mano un XLSX, DOCX y PPTX pequeños y los
 pasa a .xls, .doc y .ppt con LibreOffice (perfil temporal, sin ventanas).
-Uso: python3 -I generar.py [DESTINO]   (por defecto, esta carpeta)."""
+Uso: python3 -I generate.py [DESTINO]   (por defecto, esta carpeta)."""
 import sys, os, zipfile, subprocess, tempfile, shutil
 from html import escape
 
@@ -392,18 +392,18 @@ if __name__ == '__main__':
     try:
         que = set(sys.argv[2:]) or {'hojas'}
         if 'hojas' in que:
-            libro_variado(f'{t}/variado.xlsx')
-            shutil.copy(f'{t}/variado.xlsx', f'{DEST}/variado.xlsx')
-            lo(f'{t}/variado.xlsx', 'MS Excel 97', 'xls', t, f'{DEST}/variado.xls')
+            libro_variado(f'{t}/mixed.xlsx')
+            shutil.copy(f'{t}/mixed.xlsx', f'{DEST}/mixed.xlsx')
+            lo(f'{t}/mixed.xlsx', 'MS Excel 97', 'xls', t, f'{DEST}/mixed.xls')
         if 'textos' in que:
-            doc_variado(f'{t}/variado.docx')
-            shutil.copy(f'{t}/variado.docx', f'{DEST}/variado.docx')
-            lo(f'{t}/variado.docx', 'MS Word 97', 'doc', t, f'{DEST}/variado.doc')
+            doc_variado(f'{t}/mixed.docx')
+            shutil.copy(f'{t}/mixed.docx', f'{DEST}/mixed.docx')
+            lo(f'{t}/mixed.docx', 'MS Word 97', 'doc', t, f'{DEST}/mixed.doc')
         if 'presentaciones' in que:
-            ppt_variado(f'{t}/variado.pptx')
-            shutil.copy(f'{t}/variado.pptx', f'{DEST}/variado.pptx')
-            lo(f'{t}/variado.pptx', 'MS PowerPoint 97', 'ppt', t, f'{DEST}/variado.ppt')
-            sin_miniatura(f'{DEST}/variado.ppt')
+            ppt_variado(f'{t}/mixed.pptx')
+            shutil.copy(f'{t}/mixed.pptx', f'{DEST}/mixed.pptx')
+            lo(f'{t}/mixed.pptx', 'MS PowerPoint 97', 'ppt', t, f'{DEST}/mixed.ppt')
+            sin_miniatura(f'{DEST}/mixed.ppt')
         if 'textogrande' in que:
             doc_grande(f'{t}/grande.docx')
             lo(f'{t}/grande.docx', 'MS Word 97', 'doc', t, f'{DEST}/grande.doc')
