@@ -27,6 +27,9 @@ pub(crate) enum Op {
     Fuente(u8),
     MenuTam,
     Tam(u8),
+    /// Locale of RustyCalc: 0 the default, then `Regional::TODAS`.
+    MenuRegional,
+    Regional(u8),
     // Plantillas.
     Plantillas,
     Grupo(u8),
@@ -72,8 +75,8 @@ impl App {
                 self.cerrar_comun();
             }
             Op::Preferencias => self.abrir_preferencias(),
-            Op::PrefAceptar | Op::PrefAuto | Op::PrefRevisar | Op::PrefAutocorreccion | Op::PrefTema(_) | Op::PrefPulgadas(_) | Op::Minutos(_) | Op::Idioma(_) | Op::Fuente(_) | Op::Tam(_) => self.cambiar_preferencia(o),
-            Op::MenuMinutos | Op::MenuIdioma | Op::MenuFuente | Op::MenuTam => self.desplegar_preferencia(o),
+            Op::PrefAceptar | Op::PrefAuto | Op::PrefRevisar | Op::PrefAutocorreccion | Op::PrefTema(_) | Op::PrefPulgadas(_) | Op::Minutos(_) | Op::Idioma(_) | Op::Fuente(_) | Op::Tam(_) | Op::Regional(_) => self.cambiar_preferencia(o),
+            Op::MenuMinutos | Op::MenuIdioma | Op::MenuFuente | Op::MenuTam | Op::MenuRegional => self.desplegar_preferencia(o),
             Op::Plantillas => self.abrir_plantillas(None),
             Op::Grupo(_) | Op::Integrada(_) | Op::Propia(_) => return self.elegir_plantilla(o),
             Op::CarpetaPlantillas => return self.carpeta_plantillas(),
