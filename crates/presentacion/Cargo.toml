@@ -6,6 +6,7 @@ license.workspace=true
 repository.workspace=true
 [dependencies]
 ooxml.workspace=true
+busqueda.workspace=true
 dibujo.workspace=true
 documento.workspace=true
 maquetacion.workspace=true

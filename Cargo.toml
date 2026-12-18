@@ -18,6 +18,7 @@ odf={path="crates/odf"}
 binario={path="crates/binario"}
 ecuaciones={path="crates/ecuaciones"}
 ortografia={path="crates/ortografia"}
+busqueda={path="crates/busqueda"}
 zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
 [profile.release]
 lto="fat"

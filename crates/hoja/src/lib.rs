@@ -772,17 +772,23 @@ impl Libro {
     }
     /// Se interrumpe en cuanto `parar` es cierto.
     pub fn buscar_con(&self, h: &Hoja, aguja: &str, parar: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
-        let a = aguja.to_lowercase();
-        if a.is_empty() {
+        match busqueda::Patron::nuevo(aguja, Default::default()) {
+            Ok(p) => self.buscar_patron(h, &p, parar),
+            Err(_) => vec![],
+        }
+    }
+    /// Cells whose text as shown matches; stops as soon as `parar` is true.
+    pub fn buscar_patron(&self, h: &Hoja, p: &busqueda::Patron, parar: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
+        if p.vacio() {
             return vec![];
         }
         let todo = Rango { f0: 0, c0: 0, f1: MAX_FILAS, c1: MAX_COLS };
         h.en_rango(todo)
             .take_while(|_| !parar.load(std::sync::atomic::Ordering::Relaxed))
             .filter(|(_, c)| c.tipo != Tipo::Vacia)
-            .filter(|(_, c)| self.texto(h, c).formateado.texto.to_lowercase().contains(&a))
+            .filter(|(_, c)| p.hay(&self.texto(h, c).formateado.texto))
             .map(|(f, c)| (f, c.col as u32))
-            .take(100_000)
+            .take(busqueda::MAX_HALLAZGOS)
             .collect()
     }
 }
