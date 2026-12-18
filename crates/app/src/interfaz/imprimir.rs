@@ -220,7 +220,11 @@ impl Dialogo {
         let i = i.min(v.len() - 1);
         match f {
             Fila::Que => self.que = i as u8,
-            Fila::Contenido => self.contenido = [Contenido::Paginas, Contenido::Notas, Contenido::Folleto(3), Contenido::Folleto(6)][i],
+            Fila::Contenido => {
+                self.contenido = [Contenido::Paginas, Contenido::Notas, Contenido::Folleto(3), Contenido::Folleto(6)][i];
+                // Notes pages and handouts are portrait A4; slides are landscape.
+                self.apaisado = i == 0;
+            }
             Fila::Paginas => self.alcance = self.alcances[i],
             Fila::Caras => self.caras = [Caras::Una, Caras::Largo, Caras::Corto][i],
             Fila::Orientacion => self.apaisado = i == 1,
@@ -628,7 +632,8 @@ impl App {
                     copias: d.copias,
                     intercaladas: d.intercaladas,
                     caras: d.caras,
-                    apaisado: (d.apaisado != d.natural).then_some(d.apaisado),
+                    // Notes pages and handouts come out portrait whatever the slides are.
+                    apaisado: (d.apaisado != (d.natural && d.contenido == Contenido::Paginas)).then_some(d.apaisado),
                     papel: d.papel,
                     por_hoja: d.por_hoja,
                     titulo: self.pestanas[self.actual].titulo.clone(),
@@ -763,6 +768,18 @@ impl App {
 
     // ---------- Drawing ----------
 
+    /// Text field: with caret and editing only when focused.
+    #[allow(clippy::too_many_arguments)]
+    fn campo_dialogo(&mut self, o: &mut Vec<Orden>, campo: &Campo, c: Caja, foco: bool, cual: Cual, cara: &Arc<dibujo::Cara>, t: &Tema) {
+        if foco {
+            let e = self.pintar_campo(o, campo, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], cara, 13., t.texto, t);
+            self.escritos.push((cual, e));
+        } else {
+            o.push(Orden::Recorte { x: c[0], y: c[1], w: c[2] - 4., h: c[3] });
+            self.rotulo(o, &campo.texto, c[0] + 6., c[1] + 12., 13., t.texto, false);
+            o.push(Orden::FinRecorte);
+        }
+    }
     #[allow(clippy::too_many_arguments)]
     fn pastilla(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, si: bool, foco: bool, a: Accion, t: &Tema) -> f32 {
         let w = self.ancho(s, 13., false) + 18.;
@@ -843,10 +860,7 @@ impl App {
                     if campo.texto.is_empty() && !(activo && foco) {
                         self.rotulo(o, "1-3, 5", c[0] + 6., c[1] + 12., 13., t.tenue, false);
                     } else {
-                        let e = self.pintar_campo(o, &campo, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, 13., t.texto, t);
-                        if activo && foco {
-                            self.escritos.push((Cual::Impresion(0), e));
-                        }
+                        self.campo_dialogo(o, &campo, c, activo && foco, Cual::Impresion(0), &cara, t);
                     }
                     self.zonas.push((c, Accion::Campo(Cual::Impresion(0))));
                 }
@@ -907,10 +921,7 @@ impl App {
                     o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
                     o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
                     let campo = d.campo(k).cloned().unwrap_or_default();
-                    let e = self.pintar_campo(o, &campo, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, 13., t.texto, t);
-                    if foco {
-                        self.escritos.push((Cual::Impresion(k), e));
-                    }
+                    self.campo_dialogo(o, &campo, c, foco, Cual::Impresion(k), &cara, t);
                     self.zonas.push((c, Accion::Campo(Cual::Impresion(k))));
                 }
                 _ => {}

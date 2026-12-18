@@ -111,7 +111,7 @@ presentaciones de PowerPoint (.pptx).
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), separadas por `|`.
+/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`.
 fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
@@ -129,6 +129,7 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
             ("m", Some((x, y))) => {
                 app.mover(x, y);
             }
+            ("w", _) => std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000))),
             ("t", _) => v.chars().for_each(|c| {
                 app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
             }),
@@ -216,7 +217,16 @@ fn captura(a: &[String]) -> Result<(), String> {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
     if let Some(g) = op("--guion") {
-        guion(&mut app, g, &mut |a| a.pintar(&mut px, w, h, e));
+        // Background results (previews, printers) arrive between steps.
+        guion(&mut app, g, &mut |a| {
+            while let Ok(ev) = rx.try_recv() {
+                a.evento(ev);
+            }
+            a.pintar(&mut px, w, h, e)
+        });
+        while let Ok(ev) = rx.try_recv() {
+            app.evento(ev);
+        }
     }
     let t = std::time::Instant::now();
     app.pintar(&mut px, w, h, e);
