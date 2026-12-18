@@ -297,7 +297,7 @@ fn medir_arrastre() {
         let (x, y) = (20. + (i % 12) as f32 * 66., 20. + (i / 12) as f32 * 56.);
         ids.push(trazar(&mut b, [5, 6, 2][i % 3], (x, y), (x + 50., y + 40.)));
     }
-    let mut medir = |b: &mut Banco, que: &str, a: (f32, f32), z: (f32, f32)| {
+    let medir = |b: &mut Banco, que: &str, a: (f32, f32), z: (f32, f32)| {
         b.app.mover(a.0, a.1);
         b.app.pulsar(a.0, a.1, Mods::default(), 1);
         let mut t = vec![];
