@@ -105,6 +105,9 @@ impl Editor {
         h.poner_atr(&format!("{pre}:history"), "1");
         Ok(h)
     }
+    pub(super) fn elem_enlace_pub(&mut self, destino: &str) -> R<Elem> {
+        self.elem_enlace(destino)
+    }
     /// Hipervínculo sobre lo elegido; sin nada elegido, cambia el del cursor o escribe `texto` enlazado.
     pub fn poner_enlace(&mut self, sel: Seleccion, destino: &str, texto: &str) -> R<Seleccion> {
         let d = destino_valido(destino).ok_or("esa dirección no vale: pon una web (https://…), un correo o un marcador")?;
@@ -162,6 +165,16 @@ impl Editor {
             Ok((a, b))
         })
     }
+    /// Da formato a una tirada suelta.
+    pub(super) fn formatear_tirada(&mut self, r: &mut Elem, v: &[FormatoC]) {
+        let mut pr = match r.hijo("rPr") {
+            Some(p) => p.clone(),
+            None => self.e("rPr", &[]),
+        };
+        self.caracter(&mut pr, v);
+        r.quitar("rPr");
+        r.hijos.insert(0, Hijo::E(pr));
+    }
     /// Color y subrayado de enlace en las tiradas.
     fn pintar_enlace(&mut self, h: &mut Elem) {
         let mut v = vec![];
@@ -172,7 +185,7 @@ impl Editor {
         });
         for id in v {
             let Some(mut r) = h.buscar(id).cloned() else { continue };
-            self.caracter(&mut r, &[FormatoC::Color(Some(0x0563C1)), FormatoC::Subrayado(true)]);
+            self.formatear_tirada(&mut r, &[FormatoC::Color(Some(0x0563C1)), FormatoC::Subrayado(true)]);
             if let Some(x) = h.buscar_mut(id) {
                 *x = r;
             }

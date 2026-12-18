@@ -9,6 +9,7 @@ mod comentarios;
 mod enlaces;
 mod notas;
 mod parrafo;
+mod portapapeles;
 pub use cambios::ahora;
 pub use enlaces::{destino_valido, nombre_marcador, CampoNuevo};
 pub use parrafo::DatosParrafo;

@@ -681,3 +681,48 @@ fn parrafo_columnas_y_secciones() {
     e.primera_distinta((e.inicio(), e.inicio()), true).unwrap();
     assert!(e.doc.secciones[0].primera_distinta && e.doc.secciones[0].cabeceras[1].is_some());
 }
+
+#[test]
+fn pegar_html_y_exportar() {
+    let mut e = con(&p("Antes después"));
+    let h = "<h2>Tema</h2><p>Texto <b>fuerte</b> y <a href='https://a.es'>web</a></p><ul><li>uno</li><li>dos</li></ul><table><tr><td>x</td><td>y</td></tr></table>";
+    e.pegar_html((en(&e, 0, 6), en(&e, 0, 6)), h).unwrap();
+    let v = textos(&e);
+    assert_eq!(v[0], "Antes Tema");
+    assert!(v.contains(&"Texto fuerte y web".to_string()) && v.contains(&"uno".to_string()) && v.contains(&"x".to_string()), "{v:?}");
+    assert!(v.last().unwrap().ends_with("después"));
+    let txt = crate::exportar::texto_plano(&e.doc);
+    assert!(txt.contains("x\ty\n") && txt.contains("Texto fuerte y web\n"), "{txt}");
+    let html = crate::exportar::html(&e.doc, "Prueba <1>");
+    assert!(html.contains("<title>Prueba &lt;1&gt;</title>") && html.contains("<b>fuerte</b>") && html.contains("<a href=\"https://a.es\">web</a>") && html.contains("<ul>") && html.contains("<table"), "{html}");
+    // Copiar lo elegido como HTML.
+    let k = v.iter().position(|x| x.starts_with("Texto")).unwrap();
+    let c = e.html_de((en(&e, k, 6), en(&e, k, 12)));
+    assert!(c.contains("<p><b>fuerte</b></p>"), "{c}");
+    e.deshacer(false).unwrap();
+    assert_eq!(textos(&e), ["Antes después"]);
+}
+
+/// Deja documentos con cambios, comentarios, notas e índice en `FOLIO_MUESTRAS` para abrirlos con LibreOffice.
+#[test]
+#[ignore]
+fn muestras_para_libreoffice() {
+    let Ok(dir) = std::env::var("FOLIO_MUESTRAS") else { return };
+    let t = |n: u8, s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>");
+    let mut e = con(&format!("{}{}{}{}", t(0, "Capítulo uno"), p("Hola mundo cruel y bello"), t(1, "Sección"), p("Otro párrafo")));
+    e.autor = "Ana Pi".into();
+    e.doc.registrar = true;
+    let s = e.escribir((en(&e, 1, 5), en(&e, 1, 5)), "nuevo ", &[]).unwrap();
+    e.borrar((en(&e, 1, 0), en(&e, 1, 4))).unwrap();
+    let _ = s;
+    e.partir((en(&e, 3, 5), en(&e, 3, 5))).unwrap();
+    e.doc.registrar = false;
+    e.comentar((en(&e, 1, 11), en(&e, 1, 16)), "Comentario de prueba").unwrap();
+    e.responder((e.inicio(), e.inicio()), 0, "Respuesta").unwrap();
+    let n = e.insertar_nota((en(&e, 1, 3), en(&e, 1, 3)), false).unwrap();
+    e.escribir(n, "Texto de la nota", &[]).unwrap();
+    e.insertar_nota((en(&e, 3, 2), en(&e, 3, 2)), true).unwrap();
+    e.insertar_indice((e.inicio(), e.inicio()), &|_| Some(1)).unwrap();
+    e.poner_enlace((en(&e, 0, 0), en(&e, 0, 0)), "https://ejemplo.org", "web").unwrap_or((e.inicio(), e.inicio()));
+    std::fs::write(format!("{dir}/muestra.docx"), e.bytes().unwrap()).unwrap();
+}
