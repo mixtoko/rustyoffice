@@ -101,6 +101,9 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
     let fin = cuerpo.hijo("w:sectPr");
     let s = l.seccion(fin, std::mem::take(&mut bloques), &mut cabs);
     l.doc.secciones.push(s);
+    for s in &mut l.doc.secciones {
+        super::typography::join_drop_caps(&mut s.bloques);
+    }
     Ok(l.doc)
 }
 
@@ -121,6 +124,7 @@ impl L {
         if let Some(s) = self.de_tipo("settings").and_then(|p| self.xml(&p)) {
             self.pares = s.hijo("w:evenAndOddHeaders").is_some_and(activo);
             self.doc.tab_defecto = val(&s, "w:defaultTabStop").and_then(tw);
+            super::typography::docx_settings(&s, &mut self.doc);
         }
         if let Some(n) = self.de_tipo("numbering").and_then(|p| self.xml(&p)) {
             self.numeracion(&n);
@@ -429,6 +433,7 @@ impl L {
     fn seccion(&mut self, s: Option<&E>, bloques: Vec<Bloque>, cabs: &mut [Option<String>; 6]) -> Seccion {
         let Some(s) = s else { return Seccion { pagina: Pagina::default(), continua: false, bloques } };
         let mut p = self.pagina_basica(s);
+        super::typography::docx_section(s, &mut p, &mut self.doc);
         if val(s, "w:vAlign").is_some_and(|v| v != "top") {
             self.doc.avisar("La alineación vertical de la página no se guarda en ODT.");
         }
@@ -1124,7 +1129,7 @@ fn tipo_campo(instr: &str) -> Option<Campo> {
     Some(match p.as_str() {
         "PAGE" => Campo::Pagina,
         "NUMPAGES" | "SECTIONPAGES" => Campo::Paginas,
-        "DATE" | "CREATEDATE" | "SAVEDATE" | "PRINTDATE" => Campo::Fecha,
+        "DATE" => Campo::Fecha,
         "TIME" => Campo::Hora,
         "TITLE" => Campo::Titulo,
         "SUBJECT" => Campo::Asunto,
@@ -1251,7 +1256,7 @@ pub fn pp_de(p: &E) -> PropP {
                 r.bordes = Some([b[0].clone(), b[1].clone(), b[2].clone(), b[3].clone()]);
             }
             "w:outlineLvl" => r.esquema = x.atr("w:val").and_then(|v| v.parse::<u8>().ok()).filter(|v| *v < 9).map(|v| v + 1),
-            _ => {}
+            _ => super::typography::docx_paragraph(x, &mut r),
         }
     }
     r

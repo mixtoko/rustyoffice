@@ -3,6 +3,7 @@
 //! Each format is read into this model and written from it: that way each format's rules live in
 //! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
 //! Tab positions count from the page margin, as in Word.
+pub use super::typography::{DropCap, LineNumbering};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sub {
@@ -126,6 +127,9 @@ pub struct PropP {
     /// Outline level, 1 to 9.
     pub esquema: Option<u8>,
     pub dcha_izq: Option<bool>,
+    pub drop_cap: Option<DropCap>,
+    pub hyphenate: Option<bool>,
+    pub line_numbers: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -472,6 +476,8 @@ pub struct Pagina {
     pub num_formato: Option<String>,
     /// Page borders, top, bottom, left, right; `espacio` is the gap to the text.
     pub bordes: [Option<Borde>; 4],
+    /// Width of each column and the gap after it, when they differ.
+    pub col_widths: Vec<(f32, f32)>,
 }
 impl Default for Pagina {
     fn default() -> Pagina {
@@ -492,6 +498,7 @@ impl Default for Pagina {
             fondo: None,
             num_formato: None,
             bordes: Default::default(),
+            col_widths: vec![],
         }
     }
 }
@@ -525,6 +532,8 @@ pub struct Doc {
     pub autor: Option<String>,
     pub tab_defecto: Option<f32>,
     pub avisos: Vec<String>,
+    pub hyphenation: bool,
+    pub line_numbering: Option<LineNumbering>,
 }
 impl Doc {
     pub fn avisar(&mut self, s: &str) {

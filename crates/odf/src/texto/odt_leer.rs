@@ -211,6 +211,7 @@ impl<'a> Lector<'a> {
             self.poner(vec![Bloque::P(Parrafo { ins, ..Default::default() })]);
         }
         self.doc.secciones = std::mem::take(&mut self.secciones);
+        super::typography::settle_hyphenation(&mut self.doc);
         if self.doc.secciones.iter().all(|s| s.bloques.is_empty()) {
             self.doc.secciones.last_mut().unwrap().bloques.push(Bloque::P(Parrafo::default()));
         }
@@ -236,6 +237,10 @@ impl<'a> Lector<'a> {
                 self.doc.defecto_p = self.pp_de(p, 0.);
                 self.doc.tab_defecto = p.atr("style:tab-stop-distance").and_then(medida);
             }
+            self.doc.hyphenation = super::typography::odt_hyphenate(d.hijo("style:text-properties")) == Some(true);
+        }
+        if let Some(s) = estilos.hijo("office:styles") {
+            self.doc.line_numbering = super::typography::odt_line_numbering(s);
         }
         if let Some(o) = estilos.ruta(&["office:styles", "text:outline-style"]) {
             let l = self.lista_de(o);
@@ -261,6 +266,7 @@ impl<'a> Lector<'a> {
             }
             let izq = self.izq_de(e.atr("style:parent-style-name"), 0);
             let mut pp = e.hijo("style:paragraph-properties").map(|p| self.pp_de(p, izq)).unwrap_or_default();
+            pp.hyphenate = super::typography::odt_hyphenate(e.hijo("style:text-properties"));
             let nivel = e.atr("style:default-outline-level").and_then(|n| n.parse::<u8>().ok()).filter(|n| (1..=10).contains(n));
             if let Some(n) = nivel {
                 pp.esquema = Some(n.min(9));
@@ -433,6 +439,7 @@ impl<'a> Lector<'a> {
         r.fondo = a("fo:background-color").and_then(hex);
         r.bordes = bordes_de(p);
         r.dcha_izq = a("style:writing-mode").map(|w| w.starts_with("rl"));
+        super::typography::odt_paragraph(p, &mut r);
         r
     }
 
@@ -544,6 +551,10 @@ impl<'a> Lector<'a> {
             if let Some(c) = x.hijo("style:columns") {
                 p.columnas = c.atr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.espacio_col = c.atr("fo:column-gap").and_then(medida).unwrap_or(p.espacio_col);
+                p.col_widths = super::typography::odt_columns(c, p.ancho - mg[1] - mg[3]);
+                if !p.col_widths.is_empty() {
+                    p.columnas = p.col_widths.len() as u32;
+                }
                 p.linea_col = c.hijo("style:column-sep").is_some_and(|l| l.atr("style:style") != Some("none") && l.atr("style:width").and_then(medida).is_none_or(|w| w > 0.));
             }
             p.num_formato = match x.atr("style:num-format") {
@@ -843,7 +854,8 @@ impl<'a> Lector<'a> {
             let padre = a.atr("style:parent-style-name").map(String::from);
             let tam = padre.as_deref().map_or(self.doc.defecto_c.tam.unwrap_or(12.), |p| self.tam_de(p, 0));
             let izq = self.izq_de(padre.as_deref(), 0);
-            let pp = a.hijo("style:paragraph-properties").map(|p| self.pp_de(p, izq)).unwrap_or_default();
+            let mut pp = a.hijo("style:paragraph-properties").map(|p| self.pp_de(p, izq)).unwrap_or_default();
+            pp.hyphenate = super::typography::odt_hyphenate(a.hijo("style:text-properties"));
             let pc = a.hijo("style:text-properties").map(|t| self.pc_de(t, tam)).unwrap_or_default();
             return (padre, pp, pc, Some(a));
         }
@@ -882,7 +894,9 @@ impl<'a> Lector<'a> {
         if auto.and_then(|a| a.hijo("style:paragraph-properties")).and_then(|p| p.atr("fo:break-before")) == Some("column") {
             ins.insert(0, Ins::Salto(Salto::Columna));
         }
-        Parrafo { estilo, pp, pc, lista, ins }
+        let mut p = Parrafo { estilo, pp, pc, lista, ins };
+        super::typography::odt_word_letters(&mut p);
+        p
     }
 
     fn en_linea(&mut self, e: &'a E, ctx: &Ctx, o: &mut Vec<Ins>, esp: &mut bool) {
@@ -1033,6 +1047,7 @@ impl<'a> Lector<'a> {
             }
             "text:page-number" => campo(o, Campo::Pagina, x, ctx),
             "text:page-count" => campo(o, Campo::Paginas, x, ctx),
+            "text:date" | "text:time" if x.atr("text:fixed") == Some("true") => texto(o, x.texto(), ctx),
             "text:date" => campo(o, Campo::Fecha, x, ctx),
             "text:time" => campo(o, Campo::Hora, x, ctx),
             "text:title" => campo(o, Campo::Titulo, x, ctx),

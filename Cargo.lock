@@ -836,6 +836,7 @@ dependencies = [
  "dibujo",
  "documento",
  "image",
+ "ortografia",
 ]
 
 [[package]]
