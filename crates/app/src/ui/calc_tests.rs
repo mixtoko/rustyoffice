@@ -1,225 +1,225 @@
 //! UI tests of RustyCalc's sheet tools: protection, names, filters and printing.
-use super::dialogo::{Abre, Act};
-use super::pruebas::Banco;
+use super::dialog::{Open, Act};
+use super::tests::Bench;
 use super::*;
-use ::hoja::Rango;
+use ::spreadsheet::Range;
 
-fn escribir(b: &mut Banco, s: &str) {
+fn write(b: &mut Bench, s: &str) {
     for c in s.chars() {
         let t = c.to_string();
-        b.app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap_or(c)), Mods::default(), Some(&t));
+        b.app.key(Key::Char(c.to_lowercase().next().unwrap_or(c)), Mods::default(), Some(&t));
     }
 }
-fn hoja(b: &Banco) -> &::hoja::Hoja {
-    let Some(Vista::Hoja(v)) = b.app.vista() else { panic!("not a sheet") };
-    &v.libro.hojas[v.idx]
+fn sheet(b: &Bench) -> &::spreadsheet::Sheet {
+    let Some(View::Sheet(v)) = b.app.view() else { panic!("not a sheet") };
+    &v.workbook.sheets[v.idx]
 }
-fn libro(b: &Banco) -> &::hoja::Libro {
-    let Some(Vista::Hoja(v)) = b.app.vista() else { panic!("not a sheet") };
-    &v.libro
+fn workbook(b: &Bench) -> &::spreadsheet::Workbook {
+    let Some(View::Sheet(v)) = b.app.view() else { panic!("not a sheet") };
+    &v.workbook
 }
-fn abrir(b: &mut Banco, a: Abre) {
-    b.pintar();
-    b.app.tocar_dialogo(Act::Abrir(a));
-    b.pintar();
+fn open(b: &mut Bench, a: Open) {
+    b.paint();
+    b.app.dialog_action(Act::Open(a));
+    b.paint();
 }
 
 #[test]
-fn proteger_hoja_con_contrasena() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
-    abrir(&mut b, Abre::Proteger(Some(0)));
-    assert!(b.app.dialogo.is_some());
-    escribir(&mut b, "clave");
-    b.tecla(Tecla::Tab, false);
-    escribir(&mut b, "otra");
-    b.tecla(Tecla::Intro, false);
+fn protect_sheet_with_password() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    open(&mut b, Open::Protect(Some(0)));
+    assert!(b.app.dialog.is_some());
+    write(&mut b, "clave");
+    b.key(Key::Tab, false);
+    write(&mut b, "otra");
+    b.key(Key::Enter, false);
     // Different passwords: the dialog stays and says so.
-    assert!(b.app.dialogo.as_ref().is_some_and(|d| d.nota.as_deref() == Some("Las contraseñas no coinciden")));
-    escribir(&mut b, "clave");
-    b.tecla(Tecla::Intro, false);
-    assert!(b.app.dialogo.is_none());
-    assert!(hoja(&b).protegida && hoja(&b).claves.hay());
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("Las contraseñas no coinciden")));
+    write(&mut b, "clave");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    assert!(sheet(&b).protected && sheet(&b).keys.any());
     // The typed text is never drawn.
-    escribir(&mut b, "x");
-    assert!(!b.app.editando(), "locked cells cannot be edited");
+    write(&mut b, "x");
+    assert!(!b.app.is_editing(), "locked cells cannot be edited");
     // The menu now offers to unprotect; a wrong password keeps it.
-    abrir(&mut b, Abre::Desproteger(Some(0)));
-    escribir(&mut b, "mala");
-    b.tecla(Tecla::Intro, false);
-    assert!(b.app.dialogo.is_some() && hoja(&b).protegida);
-    escribir(&mut b, "clave");
-    b.tecla(Tecla::Intro, false);
-    assert!(b.app.dialogo.is_none() && !hoja(&b).protegida);
+    open(&mut b, Open::Unprotect(Some(0)));
+    write(&mut b, "mala");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_some() && sheet(&b).protected);
+    write(&mut b, "clave");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none() && !sheet(&b).protected);
 }
 
 #[test]
-fn proteger_estructura_sin_contrasena() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
-    abrir(&mut b, Abre::Proteger(None));
-    b.tecla(Tecla::Intro, false);
-    assert!(libro(&b).estructura);
-    let n = libro(&b).hojas.len();
-    b.app.hacer(Accion::NuevaHoja);
-    assert_eq!(libro(&b).hojas.len(), n, "no sheet can be added");
+fn protect_structure_without_password() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    open(&mut b, Open::Protect(None));
+    b.key(Key::Enter, false);
+    assert!(workbook(&b).structure);
+    let n = workbook(&b).sheets.len();
+    b.app.make(Action::NewSheet);
+    assert_eq!(workbook(&b).sheets.len(), n, "no sheet can be added");
     // Without a password it is removed at once.
-    abrir(&mut b, Abre::Desproteger(None));
-    assert!(b.app.dialogo.is_none() && !libro(&b).estructura);
+    open(&mut b, Open::Unprotect(None));
+    assert!(b.app.dialog.is_none() && !workbook(&b).structure);
 }
 
-fn seleccion(b: &Banco) -> Rango {
-    let Some(Vista::Hoja(v)) = b.app.vista() else { panic!("not a sheet") };
-    v.seleccion().unwrap().0
+fn selection(b: &Bench) -> Range {
+    let Some(View::Sheet(v)) = b.app.view() else { panic!("not a sheet") };
+    v.selection().unwrap().0
 }
 /// Clicks the Name Box and types into it.
-fn caja(b: &mut Banco, s: &str) {
-    b.pintar();
-    b.app.tocar_dialogo(Act::Nombre(super::dialogo::HaceNombre::Caja));
-    assert_eq!(b.app.foco, Some(Cual::Caja));
-    escribir(b, s);
-    b.tecla(Tecla::Intro, false);
-    b.pintar();
+fn bbox(b: &mut Bench, s: &str) {
+    b.paint();
+    b.app.dialog_action(Act::Name(super::dialog::NameOp::Rect));
+    assert_eq!(b.app.focus, Some(FieldId::Rect));
+    write(b, s);
+    b.key(Key::Enter, false);
+    b.paint();
 }
 
 #[test]
-fn cuadro_de_nombres() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn name_box() {
+    let mut b = Bench::new();
+    b.action(Action::New);
     // A reference goes there.
-    caja(&mut b, "c3:d5");
-    assert_eq!(seleccion(&b), Rango::leer("C3:D5").unwrap());
+    bbox(&mut b, "c3:d5");
+    assert_eq!(selection(&b), Range::read("C3:D5").unwrap());
     // A new name is defined for the selection, and then shown in the box.
-    caja(&mut b, "Zona");
-    assert_eq!(libro(&b).nombre("Zona", 0).map(|n| n.formula.as_str()), Some("Hoja1!$C$3:$D$5"));
-    caja(&mut b, "a1");
-    assert_eq!(seleccion(&b), Rango::una(0, 0));
-    caja(&mut b, "zona");
-    assert_eq!(seleccion(&b), Rango::leer("C3:D5").unwrap());
+    bbox(&mut b, "Zona");
+    assert_eq!(workbook(&b).name("Zona", 0).map(|n| n.formula.as_str()), Some("Hoja1!$C$3:$D$5"));
+    bbox(&mut b, "a1");
+    assert_eq!(selection(&b), Range::single(0, 0));
+    bbox(&mut b, "zona");
+    assert_eq!(selection(&b), Range::read("C3:D5").unwrap());
     // Something that is neither says so and changes nothing.
-    caja(&mut b, "1x");
-    assert_eq!(seleccion(&b), Rango::leer("C3:D5").unwrap());
-    assert_eq!(libro(&b).nombres.len(), 1);
+    bbox(&mut b, "1x");
+    assert_eq!(selection(&b), Range::read("C3:D5").unwrap());
+    assert_eq!(workbook(&b).names.len(), 1);
     // Typed in a formula, the name gives its value.
-    caja(&mut b, "a1");
-    escribir(&mut b, "=SUMA(Zona)+1");
-    b.tecla(Tecla::Intro, false);
-    assert_eq!(libro(&b).visible(hoja(&b), 0, 0), "1");
+    bbox(&mut b, "a1");
+    write(&mut b, "=SUMA(Zona)+1");
+    b.key(Key::Enter, false);
+    assert_eq!(workbook(&b).visible(sheet(&b), 0, 0), "1");
 }
 
 #[test]
-fn gestionar_nombres() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
-    b.app.tecla(Tecla::F3, Mods { ctrl: true, ..Default::default() }, None);
-    b.pintar();
-    assert!(b.app.dialogo.is_some());
+fn manage_names() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.key(Key::F3, Mods { ctrl: true, ..Default::default() }, None);
+    b.paint();
+    assert!(b.app.dialog.is_some());
     // Name first; what it refers to is the selection already.
-    escribir(&mut b, "Tasa");
-    b.app.tocar_dialogo(Act::Boton(20));
-    assert_eq!(libro(&b).nombre("Tasa", 0).map(|n| n.formula.as_str()), Some("Hoja1!$A$1"));
+    write(&mut b, "Tasa");
+    b.app.dialog_action(Act::Button(20));
+    assert_eq!(workbook(&b).name("Tasa", 0).map(|n| n.formula.as_str()), Some("Hoja1!$A$1"));
     // Change its scope to the sheet.
-    b.app.tocar_dialogo(Act::Elegir(10, 0));
-    b.app.tocar_dialogo(Act::Elegir(3, 1));
-    b.app.tocar_dialogo(Act::Boton(21));
-    let n = libro(&b).nombres.iter().find(|n| n.nombre == "Tasa").cloned();
-    assert_eq!(n.map(|n| n.hoja), Some(Some(0)));
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.app.dialog_action(Act::Choose(3, 1));
+    b.app.dialog_action(Act::Button(21));
+    let n = workbook(&b).names.iter().find(|n| n.name == "Tasa").cloned();
+    assert_eq!(n.map(|n| n.sheet), Some(Some(0)));
     // A name already there cannot be added again.
-    b.app.tocar_dialogo(Act::Boton(20));
-    assert!(b.app.dialogo.as_ref().is_some_and(|d| d.nota.is_some()));
-    b.app.tocar_dialogo(Act::Elegir(10, 0));
-    b.app.tocar_dialogo(Act::Boton(22));
-    assert!(libro(&b).nombres.is_empty());
-    b.tecla(Tecla::Esc, false);
-    assert!(b.app.dialogo.is_none());
+    b.app.dialog_action(Act::Button(20));
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.app.dialog_action(Act::Button(22));
+    assert!(workbook(&b).names.is_empty());
+    b.key(Key::Esc, false);
+    assert!(b.app.dialog.is_none());
 }
 
 #[test]
-fn filtro_estandar() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
+fn standard_filter() {
+    let mut b = Bench::new();
+    b.action(Action::New);
     for t in ["Nombre", "Ana", "Berta", "Carlos", "Bea"] {
-        escribir(&mut b, t);
-        b.tecla(Tecla::Intro, false);
+        write(&mut b, t);
+        b.key(Key::Enter, false);
     }
-    caja(&mut b, "a2");
+    bbox(&mut b, "a2");
     // Without a filter, the data around the cursor gets one.
-    abrir(&mut b, Abre::Estandar(u16::MAX));
-    escribir(&mut b, "b");
-    b.app.tocar_dialogo(Act::Elegir(2, 6));
-    b.tecla(Tecla::Intro, false);
-    assert!(b.app.dialogo.is_none(), "{:?}", b.app.dialogo.as_ref().and_then(|d| d.nota.clone()));
-    let vistas = |b: &Banco| (1..5).filter(|f| hoja(b).alto.tam(*f) > 0.).collect::<Vec<u32>>();
-    assert_eq!(vistas(&b), [2, 4]);
+    open(&mut b, Open::Standard(u16::MAX));
+    write(&mut b, "b");
+    b.app.dialog_action(Act::Choose(2, 6));
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    let views = |b: &Bench| (1..5).filter(|f| sheet(b).height.size(*f) > 0.).collect::<Vec<u32>>();
+    assert_eq!(views(&b), [2, 4]);
     // Opened again it shows the condition, and a second one narrows it.
-    abrir(&mut b, Abre::Estandar(0));
-    assert_eq!(b.app.dialogo.as_ref().map(|d| d.texto(3).to_string()).as_deref(), Some("b"));
-    b.app.tocar_dialogo(Act::Elegir(5, 2));
-    b.app.dialogo.as_mut().unwrap().poner(6, "BEA");
-    b.app.tocar_dialogo(Act::Aceptar);
-    assert!(b.app.dialogo.is_none());
-    assert_eq!(vistas(&b), [2]);
+    open(&mut b, Open::Standard(0));
+    assert_eq!(b.app.dialog.as_ref().map(|d| d.text(3).to_string()).as_deref(), Some("b"));
+    b.app.dialog_action(Act::Choose(5, 2));
+    b.app.dialog.as_mut().unwrap().set(6, "BEA");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none());
+    assert_eq!(views(&b), [2]);
     // The largest values need a whole number.
-    abrir(&mut b, Abre::Estandar(0));
-    b.app.tocar_dialogo(Act::Elegir(2, 12));
-    b.app.dialogo.as_mut().unwrap().poner(3, "dos");
-    b.app.tocar_dialogo(Act::Aceptar);
-    assert!(b.app.dialogo.as_ref().is_some_and(|d| d.nota.is_some()));
-    b.tecla(Tecla::Esc, false);
+    open(&mut b, Open::Standard(0));
+    b.app.dialog_action(Act::Choose(2, 12));
+    b.app.dialog.as_mut().unwrap().set(3, "dos");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    b.key(Key::Esc, false);
     // Removing it from the column shows all.
-    abrir(&mut b, Abre::Estandar(0));
-    b.app.tocar_dialogo(Act::Boton(20));
-    assert!(b.app.dialogo.is_none());
-    assert_eq!(vistas(&b), [1, 2, 3, 4]);
+    open(&mut b, Open::Standard(0));
+    b.app.dialog_action(Act::Button(20));
+    assert!(b.app.dialog.is_none());
+    assert_eq!(views(&b), [1, 2, 3, 4]);
 }
 
 #[test]
-fn impresion_de_la_hoja() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
-    escribir(&mut b, "x");
-    b.tecla(Tecla::Intro, false);
-    abrir(&mut b, Abre::ImpresionHoja);
-    b.app.tocar_dialogo(Act::Elegir(1, 2));
+fn sheet_printing() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    write(&mut b, "x");
+    b.key(Key::Enter, false);
+    open(&mut b, Open::SheetPrint);
+    b.app.dialog_action(Act::Choose(1, 2));
     {
-        let d = b.app.dialogo.as_mut().unwrap();
-        d.poner(3, "1");
-        d.poner(5, "$1:$2");
-        d.poner(6, "a");
+        let d = b.app.dialog.as_mut().unwrap();
+        d.set(3, "1");
+        d.set(5, "$1:$2");
+        d.set(6, "a");
     }
-    b.app.tocar_dialogo(Act::Aceptar);
-    assert!(b.app.dialogo.is_none(), "{:?}", b.app.dialogo.as_ref().and_then(|d| d.nota.clone()));
-    assert_eq!(hoja(&b).impresion.ajustar, Some((1, 0)));
-    assert_eq!((libro(&b).zona_impresa(0).1, libro(&b).columnas_impresas(0)), (Some((0, 1)), Some((0, 0))));
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    assert_eq!(sheet(&b).print.fit, Some((1, 0)));
+    assert_eq!((workbook(&b).print_area(0).1, workbook(&b).repeated_columns(0)), (Some((0, 1)), Some((0, 0))));
     // Wrong rows keep the dialog open.
-    abrir(&mut b, Abre::ImpresionHoja);
-    b.app.dialogo.as_mut().unwrap().poner(5, "x");
-    b.app.tocar_dialogo(Act::Aceptar);
-    assert!(b.app.dialogo.as_ref().is_some_and(|d| d.nota.is_some()));
-    b.tecla(Tecla::Esc, false);
+    open(&mut b, Open::SheetPrint);
+    b.app.dialog.as_mut().unwrap().set(5, "x");
+    b.app.dialog_action(Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    b.key(Key::Esc, false);
     // A page break before the cursor's row, and away again.
-    caja(&mut b, "c5");
-    b.app.poner_salto(true, true);
-    assert_eq!(hoja(&b).impresion.saltos, (vec![4], vec![]));
-    b.app.poner_salto(false, true);
-    b.app.poner_salto(true, false);
-    assert_eq!(hoja(&b).impresion.saltos, (vec![], vec![2]));
+    bbox(&mut b, "c5");
+    b.app.set_break(true, true);
+    assert_eq!(sheet(&b).print.breaks, (vec![4], vec![]));
+    b.app.set_break(false, true);
+    b.app.set_break(true, false);
+    assert_eq!(sheet(&b).print.breaks, (vec![], vec![2]));
 }
 
 #[test]
-fn insertar_imagen() {
-    let mut b = Banco::nuevo();
-    b.accion(Accion::Nuevo);
-    caja(&mut b, "b3");
+fn insert_image() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    bbox(&mut b, "b3");
     let mut png = vec![];
     image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
     let r = std::env::temp_dir().join(format!("oficina-calc-im-{}.png", std::process::id()));
     std::fs::write(&r, &png).unwrap();
-    let Some(Orden2::Imagen(id)) = b.app.hacer(Accion::Imagen) else { panic!("no file is asked for") };
-    b.app.evento(Evento::Imagen(id, r.clone()));
+    let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!("no file is asked for") };
+    b.app.handle_event(Event::Image(id, r.clone()));
     std::fs::remove_file(&r).unwrap();
-    let o = &hoja(&b).objetos;
+    let o = &sheet(&b).objects;
     assert_eq!(o.len(), 1);
-    assert!(matches!(o[0].ancla, ::hoja::Ancla::Una(p, w, h) if (p.col, p.fila) == (1, 2) && w == 8. && h == 4.));
-    b.pintar();
+    assert!(matches!(o[0].anchor, ::spreadsheet::Anchor::OneCell(p, w, h) if (p.col, p.row) == (1, 2) && w == 8. && h == 4.));
+    b.paint();
 }

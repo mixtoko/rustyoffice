@@ -1,10 +1,10 @@
 //! Every function RustyCalc knows: name in the file and in Spanish, arguments and help.
-//! What is shown (name, arguments, help) follows the locale: [`Funcion::nombre`] and company.
+//! What is shown (name, arguments, help) follows the locale: [`Function::name`] and company.
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// English arguments and help, one line per line of `TABLA`: `NAME|syntax|help`.
-const TABLA_EN: &str = include_str!("catalogo_en.txt");
+/// English arguments and help, one line per line of `TABLE`: `NAME|syntax|help`.
+const TABLE_EN: &str = include_str!("catalogo_en.txt");
 
 /// One line per function: english|spanish|prefix|min|max|kind|category|syntax|help.
 /// Prefix it is saved with: `-` none, `f` `_xlfn.`, `w` `_xlfn._xlws.`.
@@ -12,7 +12,7 @@ const TABLA_EN: &str = include_str!("catalogo_en.txt");
 /// ranges, a digit the first ones; with `x`, RustyOffice does not compute it.
 /// Category: M math, E statistics, B lookup, T text, F date, L logical,
 /// I information, $ financial, D database, G engineering.
-const TABLA: &str = "\
+const TABLE: &str = "\
 SUM|SUMA|-|1|255|r|M|número1;[número2];…|Suma todos los números.
 SUMIF|SUMAR.SI|-|2|3|r|M|rango;criterio;[rango_suma]|Suma las celdas que cumplen un criterio.
 SUMIFS|SUMAR.SI.CONJUNTO|-|3|255|r|M|rango_suma;rango_criterios1;criterio1;…|Suma las celdas que cumplen todos los criterios.
@@ -333,46 +333,46 @@ OCT2DEC|OCT.A.DEC|-|1|1|e|G|número|Octal a decimal.";
 
 /// A function of the catalog.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Funcion {
-    pub ingles: &'static str,
-    pub espanol: &'static str,
+pub struct Function {
+    pub english: &'static str,
+    pub es_name: &'static str,
     /// What goes in front in the file: `_xlfn.` in those from Excel 2010 onwards.
-    pub prefijo: &'static str,
+    pub prefix: &'static str,
     pub min: usize,
     pub max: usize,
-    pub tipo: char,
-    pub categoria: char,
+    pub kind: char,
+    pub category: char,
     /// Arguments separated by `;`; optional ones in brackets.
-    pub sintaxis: &'static str,
-    pub ayuda: &'static str,
-    pub sintaxis_en: &'static str,
-    pub ayuda_en: &'static str,
+    pub syntax: &'static str,
+    pub help: &'static str,
+    pub syntax_at: &'static str,
+    pub help_at: &'static str,
 }
-impl Funcion {
+impl Function {
     /// It can be computed.
     pub fn calculable(&self) -> bool {
-        self.tipo != 'x'
+        self.kind != 'x'
     }
     /// Name as the locale writes it: `SUMA` or `SUM`.
-    pub fn nombre(&self) -> &'static str {
-        if ooxml::regional::actual().ingles { self.ingles } else { self.espanol }
+    pub fn name(&self) -> &'static str {
+        if ooxml::regional::current().english { self.english } else { self.es_name }
     }
     /// Arguments separated by `;`, in the locale's language.
-    pub fn sintaxis_local(&self) -> &'static str {
-        if ooxml::regional::actual().ingles { self.sintaxis_en } else { self.sintaxis }
+    pub fn local_syntax(&self) -> &'static str {
+        if ooxml::regional::current().english { self.syntax_at } else { self.syntax }
     }
-    pub fn ayuda_local(&self) -> &'static str {
-        if ooxml::regional::actual().ingles { self.ayuda_en } else { self.ayuda }
+    pub fn local_help(&self) -> &'static str {
+        if ooxml::regional::current().english { self.help_at } else { self.help }
     }
     /// Separate arguments, to show which one is being typed.
-    pub fn argumentos(&self) -> Vec<&'static str> {
-        let s = self.sintaxis_local();
+    pub fn arguments(&self) -> Vec<&'static str> {
+        let s = self.local_syntax();
         if s.is_empty() { vec![] } else { s.split(';').collect() }
     }
     /// Which of the arguments is number `i` (from zero): the repeating ones (`…`) are extended.
-    pub fn argumento_actual(&self, i: usize) -> Option<usize> {
+    pub fn current_argument(&self, i: usize) -> Option<usize> {
         // The Spanish list decides: both languages have the same shape.
-        let a: Vec<&str> = if self.sintaxis.is_empty() { vec![] } else { self.sintaxis.split(';').collect() };
+        let a: Vec<&str> = if self.syntax.is_empty() { vec![] } else { self.syntax.split(';').collect() };
         if a.is_empty() {
             return None;
         }
@@ -382,64 +382,64 @@ impl Funcion {
         // With «…» the group that starts at the first numbered argument is repeated.
         let k = a.iter().position(|x| *x == "…")?;
         let p = a[..k].iter().position(|x| x.trim_end_matches(']').ends_with('1'))?;
-        let raiz = |x: &str| x.trim_matches(['[', ']']).trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
+        let root = |x: &str| x.trim_matches(['[', ']']).trim_end_matches(|c: char| c.is_ascii_digit()).to_string();
         // «número1;[número2];…» is a single one that repeats: the last one.
-        if a[p..k].iter().all(|x| raiz(x) == raiz(a[p])) {
+        if a[p..k].iter().all(|x| root(x) == root(a[p])) {
             return Some(k - 1);
         }
         Some(p + (i - p) % (k - p))
     }
 }
 
-struct Indice {
-    todas: Vec<Funcion>,
-    ingles: HashMap<&'static str, usize>,
+struct Index {
+    every: Vec<Function>,
+    english: HashMap<&'static str, usize>,
     /// In upper case and without accents.
-    espanol: HashMap<String, usize>,
+    es_name: HashMap<String, usize>,
 }
 
-fn indice() -> &'static Indice {
-    static I: OnceLock<Indice> = OnceLock::new();
+fn index() -> &'static Index {
+    static I: OnceLock<Index> = OnceLock::new();
     I.get_or_init(|| {
-        let en: HashMap<&'static str, (&'static str, &'static str)> = TABLA_EN
+        let en: HashMap<&'static str, (&'static str, &'static str)> = TABLE_EN
             .lines()
             .filter_map(|l| {
                 let mut p = l.splitn(3, '|');
                 Some((p.next()?, (p.next()?, p.next()?)))
             })
             .collect();
-        let todas: Vec<Funcion> = TABLA
+        let every: Vec<Function> = TABLE
             .lines()
             .filter_map(|l| {
                 let p: Vec<&'static str> = l.split('|').collect();
-                let [ingles, espanol, prefijo, min, max, tipo, categoria, sintaxis, ayuda] = p[..] else { return None };
-                let (sintaxis_en, ayuda_en) = en.get(ingles).copied().unwrap_or((sintaxis, ayuda));
-                Some(Funcion {
-                    ingles,
-                    espanol,
-                    prefijo: match prefijo {
+                let [english, es_name, prefix, min, max, kind, category, syntax, help] = p[..] else { return None };
+                let (syntax_at, help_at) = en.get(english).copied().unwrap_or((syntax, help));
+                Some(Function {
+                    english,
+                    es_name,
+                    prefix: match prefix {
                         "f" => "_xlfn.",
                         "w" => "_xlfn._xlws.",
                         _ => "",
                     },
                     min: min.parse().ok()?,
                     max: max.parse().ok()?,
-                    tipo: tipo.chars().next()?,
-                    categoria: categoria.chars().next()?,
-                    sintaxis,
-                    ayuda,
-                    sintaxis_en,
-                    ayuda_en,
+                    kind: kind.chars().next()?,
+                    category: category.chars().next()?,
+                    syntax,
+                    help,
+                    syntax_at,
+                    help_at,
                 })
             })
             .collect();
-        let ingles = todas.iter().enumerate().map(|(i, f)| (f.ingles, i)).collect();
-        let espanol = todas.iter().enumerate().map(|(i, f)| (sin_tildes(f.espanol), i)).collect();
-        Indice { todas, ingles, espanol }
+        let english = every.iter().enumerate().map(|(i, f)| (f.english, i)).collect();
+        let es_name = every.iter().enumerate().map(|(i, f)| (strip_accents(f.es_name), i)).collect();
+        Index { every, english, es_name }
     })
 }
 
-pub(crate) fn sin_tildes(s: &str) -> String {
+pub(crate) fn strip_accents(s: &str) -> String {
     s.chars()
         .map(|c| match c {
             'Á' | 'á' => 'A',
@@ -453,36 +453,36 @@ pub(crate) fn sin_tildes(s: &str) -> String {
 }
 
 /// By its name in the file, without prefixes and in upper case.
-pub fn por_ingles(n: &str) -> Option<&'static Funcion> {
-    let i = indice();
-    i.ingles.get(n).map(|k| &i.todas[*k])
+pub fn by_en_name(n: &str) -> Option<&'static Function> {
+    let i = index();
+    i.english.get(n).map(|k| &i.every[*k])
 }
 /// By its Spanish name, with or without accents.
-pub fn por_espanol(n: &str) -> Option<&'static Funcion> {
-    let i = indice();
-    i.espanol.get(&sin_tildes(n)).map(|k| &i.todas[*k])
+pub fn by_es_name(n: &str) -> Option<&'static Function> {
+    let i = index();
+    i.es_name.get(&strip_accents(n)).map(|k| &i.every[*k])
 }
 /// By the name the locale uses: Spanish (with or without accents) or the file's English
 /// name in es-ES, which also takes English; only English in the English locales.
-pub fn por_local(n: &str) -> Option<&'static Funcion> {
-    por_nombre(n, ooxml::regional::actual())
+pub fn by_locale_name(n: &str) -> Option<&'static Function> {
+    by_name(n, ooxml::regional::current())
 }
-/// [`por_local`] with those conventions.
-pub fn por_nombre(n: &str, cv: &ooxml::regional::Convenciones) -> Option<&'static Funcion> {
+/// [`by_locale_name`] with those conventions.
+pub fn by_name(n: &str, cv: &ooxml::regional::Conventions) -> Option<&'static Function> {
     let u = n.to_uppercase();
     let mut u = u.as_str();
     while let Some(r) = u.strip_prefix("_XLFN.").or(u.strip_prefix("_XLWS.")) {
         u = r;
     }
-    if cv.ingles { por_ingles(u) } else { por_espanol(u).or_else(|| por_ingles(u)) }
+    if cv.english { by_en_name(u) } else { by_es_name(u).or_else(|| by_en_name(u)) }
 }
 /// All of them, in table order.
-pub fn todas() -> &'static [Funcion] {
-    &indice().todas
+pub fn every() -> &'static [Function] {
+    &index().every
 }
 
 /// The most used ones, first in the list of suggestions.
-const POPULARES: &[&str] = &[
+const POPULAR: &[&str] = &[
     "SUM", "IF", "AVERAGE", "COUNT", "COUNTA", "VLOOKUP", "MAX", "MIN", "ROUND", "SUMIF", "COUNTIF", "IFERROR", "AND", "OR", "TODAY", "NOW", "CONCATENATE", "LEFT", "RIGHT", "MID", "LEN",
     "TEXT", "DATE", "YEAR", "MONTH", "DAY", "INDEX", "MATCH", "XLOOKUP", "SUMIFS", "COUNTIFS", "AVERAGEIF", "SUMPRODUCT", "INT", "ABS", "MOD", "TRIM", "UPPER", "LOWER", "SUBSTITUTE",
     "SUBTOTAL", "ROUNDUP", "ROUNDDOWN", "NETWORKDAYS", "WEEKDAY", "EOMONTH", "EDATE", "DATEDIF", "PMT", "RANK", "LARGE", "SMALL", "MEDIAN", "STDEV", "FIND", "SEARCH", "VALUE",
@@ -491,17 +491,17 @@ const POPULARES: &[&str] = &[
 
 /// Functions that start with `p` (with or without accents) in the locale's language:
 /// the most used first.
-pub fn sugerencias(p: &str, max: usize) -> Vec<&'static Funcion> {
-    let p = sin_tildes(p);
+pub fn suggestions(p: &str, max: usize) -> Vec<&'static Function> {
+    let p = strip_accents(p);
     if p.is_empty() {
         return vec![];
     }
-    let ingles = ooxml::regional::actual().ingles;
-    let mut v: Vec<(usize, usize, &'static Funcion)> = todas()
+    let english = ooxml::regional::current().english;
+    let mut v: Vec<(usize, usize, &'static Function)> = every()
         .iter()
         .enumerate()
-        .filter(|(_, f)| f.calculable() && if ingles { f.ingles.starts_with(&p) } else { sin_tildes(f.espanol).starts_with(&p) })
-        .map(|(i, f)| (POPULARES.iter().position(|x| *x == f.ingles).unwrap_or(usize::MAX), i, f))
+        .filter(|(_, f)| f.calculable() && if english { f.english.starts_with(&p) } else { strip_accents(f.es_name).starts_with(&p) })
+        .map(|(i, f)| (POPULAR.iter().position(|x| *x == f.english).unwrap_or(usize::MAX), i, f))
         .collect();
     v.sort_by_key(|x| (x.0, x.1));
     v.into_iter().take(max).map(|x| x.2).collect()
@@ -509,93 +509,93 @@ pub fn sugerencias(p: &str, max: usize) -> Vec<&'static Funcion> {
 
 /// Function inside whose parentheses the end of `t` (what is typed up to the cursor) is,
 /// and in which argument, from zero.
-pub fn abierta(t: &str) -> Option<(&'static Funcion, usize)> {
-    let sep = ooxml::regional::actual().separador;
-    let mut pila: Vec<(Option<&'static Funcion>, usize)> = vec![];
-    let (mut comillas, mut hoja, mut llaves) = (false, false, 0);
-    let mut nombre = String::new();
+pub fn open_call(t: &str) -> Option<(&'static Function, usize)> {
+    let sep = ooxml::regional::current().separator;
+    let mut stack: Vec<(Option<&'static Function>, usize)> = vec![];
+    let (mut quotes, mut sheet, mut braces) = (false, false, 0);
+    let mut name = String::new();
     for c in t.chars() {
-        if comillas {
-            comillas = c != '"';
+        if quotes {
+            quotes = c != '"';
             continue;
         }
-        if hoja {
-            hoja = c != '\'';
+        if sheet {
+            sheet = c != '\'';
             continue;
         }
         match c {
-            '"' => comillas = true,
-            '\'' => hoja = true,
-            '{' => llaves += 1,
-            '}' => llaves -= 1,
+            '"' => quotes = true,
+            '\'' => sheet = true,
+            '{' => braces += 1,
+            '}' => braces -= 1,
             '(' => {
-                let f = por_local(&nombre);
-                pila.push((f, 0));
-                if pila.len() > 200 {
+                let f = by_locale_name(&name);
+                stack.push((f, 0));
+                if stack.len() > 200 {
                     return None;
                 }
             }
             ')' => {
-                pila.pop();
+                stack.pop();
             }
             // `;` always separates arguments too, as in LibreOffice.
-            c if (c == sep || c == ';') && llaves <= 0 => {
-                if let Some(p) = pila.last_mut() {
+            c if (c == sep || c == ';') && braces <= 0 => {
+                if let Some(p) = stack.last_mut() {
                     p.1 += 1;
                 }
             }
             _ => {}
         }
         if c.is_alphanumeric() || matches!(c, '.' | '_') {
-            nombre.push(c);
+            name.push(c);
         } else {
-            nombre.clear();
+            name.clear();
         }
     }
-    pila.into_iter().rev().find_map(|(f, i)| Some((f?, i)))
+    stack.into_iter().rev().find_map(|(f, i)| Some((f?, i)))
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn tabla_bien_formada() {
-        let n = TABLA.lines().count();
-        assert_eq!(todas().len(), n, "alguna línea no se entiende");
-        assert_eq!(indice().ingles.len(), n, "nombre en inglés repetido");
-        assert_eq!(indice().espanol.len(), n, "nombre en español repetido");
-        let mut malas = vec![];
-        for f in todas() {
-            assert!(f.min <= f.max && f.max <= 255, "{}", f.ingles);
-            assert!("erm123x".contains(f.tipo), "{}", f.ingles);
-            assert!(f.ayuda.ends_with('.') || f.ayuda.ends_with('…'), "{}", f.ingles);
-            let fijos = f.argumentos().iter().filter(|a| !a.starts_with('[')).count();
-            if !(fijos == f.min && f.argumentos().len() == f.max || f.sintaxis.contains('…')) {
-                malas.push(f.ingles);
+    fn well_formed_table() {
+        let n = TABLE.lines().count();
+        assert_eq!(every().len(), n, "alguna línea no se entiende");
+        assert_eq!(index().english.len(), n, "nombre en inglés repetido");
+        assert_eq!(index().es_name.len(), n, "nombre en español repetido");
+        let mut bad = vec![];
+        for f in every() {
+            assert!(f.min <= f.max && f.max <= 255, "{}", f.english);
+            assert!("erm123x".contains(f.kind), "{}", f.english);
+            assert!(f.help.ends_with('.') || f.help.ends_with('…'), "{}", f.english);
+            let fixed = f.arguments().iter().filter(|a| !a.starts_with('[')).count();
+            if !(fixed == f.min && f.arguments().len() == f.max || f.syntax.contains('…')) {
+                bad.push(f.english);
             }
         }
-        assert!(malas.is_empty(), "sintaxis que no casa con el número de argumentos: {malas:?}");
+        assert!(bad.is_empty(), "sintaxis que no casa con el número de argumentos: {bad:?}");
     }
     #[test]
-    fn argumento_que_toca() {
-        let s = por_espanol("suma").unwrap();
-        assert_eq!((s.argumento_actual(0), s.argumento_actual(1), s.argumento_actual(2), s.argumento_actual(7)), (Some(0), Some(1), Some(1), Some(1)));
-        let s = por_espanol("SUMAR.SI.CONJUNTO").unwrap();
-        assert_eq!((s.argumento_actual(0), s.argumento_actual(2), s.argumento_actual(3), s.argumento_actual(4)), (Some(0), Some(2), Some(1), Some(2)));
-        let s = por_espanol("si").unwrap();
-        assert_eq!(s.argumento_actual(2), Some(2));
-        assert_eq!(por_espanol("año").unwrap().ingles, "YEAR");
-        assert_eq!(por_espanol("indice").unwrap().ingles, "INDEX");
+    fn current_argument_index() {
+        let s = by_es_name("suma").unwrap();
+        assert_eq!((s.current_argument(0), s.current_argument(1), s.current_argument(2), s.current_argument(7)), (Some(0), Some(1), Some(1), Some(1)));
+        let s = by_es_name("SUMAR.SI.CONJUNTO").unwrap();
+        assert_eq!((s.current_argument(0), s.current_argument(2), s.current_argument(3), s.current_argument(4)), (Some(0), Some(2), Some(1), Some(2)));
+        let s = by_es_name("si").unwrap();
+        assert_eq!(s.current_argument(2), Some(2));
+        assert_eq!(by_es_name("año").unwrap().english, "YEAR");
+        assert_eq!(by_es_name("indice").unwrap().english, "INDEX");
     }
     #[test]
-    fn sugerir_y_seguir() {
-        let n = |p: &str| sugerencias(p, 4).iter().map(|f| f.espanol).collect::<Vec<_>>();
+    fn suggest_and_continue() {
+        let n = |p: &str| suggestions(p, 4).iter().map(|f| f.es_name).collect::<Vec<_>>();
         assert_eq!(n("su"), ["SUMA", "SUMAR.SI", "SUMAR.SI.CONJUNTO", "SUMAPRODUCTO"]);
         assert_eq!(n("bus"), ["BUSCARV", "BUSCARX", "BUSCARH", "BUSCAR"]);
         assert_eq!(n("añ"), ["AÑO"]);
         assert_eq!(n("indi"), ["INDICE", "INDIRECTO"]);
         assert!(n("").is_empty() && n("zzz").is_empty());
-        let a = |t: &str| abierta(t).map(|(f, i)| (f.espanol, i));
+        let a = |t: &str| open_call(t).map(|(f, i)| (f.es_name, i));
         assert_eq!(a("=SUMA(A1;"), Some(("SUMA", 1)));
         assert_eq!(a("=SI(A1>0;SUMA(B1:B3);"), Some(("SI", 2)));
         assert_eq!(a("=SI(A1>0;SUMA(B1:B3"), Some(("SUMA", 0)));

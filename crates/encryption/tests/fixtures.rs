@@ -62,8 +62,8 @@ fn libreoffice_opens_what_we_encrypt() {
     let odt = odf::decrypt(include_bytes!("fixtures/whole_package_libreoffice.odt"), "secret").unwrap().bytes;
     let xlsx = office::decrypt(include_bytes!("fixtures/standard_libreoffice.xlsx"), "secret").unwrap();
     // What RustyOffice's own ODF writer produces, encrypted both ways.
-    let our_odt = ::odf::texto::de_docx(&docx).unwrap().bytes;
-    let our_ods = ::odf::hojas::de_xlsx(&xlsx).unwrap().bytes;
+    let our_odt = ::odf::text::from_docx(&docx).unwrap().bytes;
+    let our_ods = ::odf::sheets::from_xlsx(&xlsx).unwrap().bytes;
     let files = [
         ("e.odt", odf::encrypt(&our_odt, "clave ñ", odf::Scheme::PerEntry).unwrap(), "Text"),
         ("f.ods", odf::encrypt(&our_ods, "clave ñ", odf::Scheme::WholePackage).unwrap(), "Text - txt - csv (StarCalc)"),

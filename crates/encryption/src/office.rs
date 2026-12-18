@@ -7,7 +7,7 @@
 use crate::cfb_writer::{self, Node};
 use crate::primitives::{base64_decode, base64_encode, fit, random, Aes, Hash, Secret};
 use crate::{xml, Error, Result, MAX_SIZE};
-use binario::cfb::Cfb;
+use binary::cfb::Cfb;
 use zeroize::Zeroizing;
 
 /// Block keys of the Agile password key encryptor and data integrity ([MS-OFFCRYPTO] 2.3.4.11-14).
@@ -27,7 +27,7 @@ fn damaged(what: &str) -> Error {
 
 /// Whether a compound file is an encrypted OOXML package (and not a legacy binary).
 pub fn is_encrypted_package(b: &[u8]) -> bool {
-    Cfb::abrir(b).is_ok_and(|c| c.buscar("EncryptedPackage").is_some() && c.buscar("EncryptionInfo").is_some())
+    Cfb::open(b).is_ok_and(|c| c.find("EncryptedPackage").is_some() && c.find("EncryptionInfo").is_some())
 }
 
 fn utf16(password: &str) -> Zeroizing<Vec<u8>> {
@@ -52,9 +52,9 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Vec<u8>> {
 
 /// The plain ZIP inside an encrypted OOXML file, and whether its integrity was checked.
 pub fn decrypt_checked(b: &[u8], password: &str) -> Result<(Vec<u8>, Integrity)> {
-    let c = Cfb::abrir(b).map_err(|_| damaged("compound file"))?;
-    let info = c.flujo("EncryptionInfo").ok_or_else(|| damaged("no EncryptionInfo"))?;
-    let package = c.flujo("EncryptedPackage").ok_or_else(|| damaged("no EncryptedPackage"))?;
+    let c = Cfb::open(b).map_err(|_| damaged("compound file"))?;
+    let info = c.stream("EncryptionInfo").ok_or_else(|| damaged("no EncryptionInfo"))?;
+    let package = c.stream("EncryptedPackage").ok_or_else(|| damaged("no EncryptedPackage"))?;
     if info.len() < 8 || package.len() < 8 {
         return Err(damaged("short streams"));
     }
@@ -163,10 +163,10 @@ fn agile(xml_bytes: &[u8], package: &[u8], size: usize, password: &str) -> Resul
     let aes = Aes::new(&secret)?;
     let data = &package[8..];
     let mut out = Vec::with_capacity(data.len());
-    for (i, seg) in data.chunks(SEGMENT).enumerate() {
+    for (i, segment) in data.chunks(SEGMENT).enumerate() {
         let iv = fit(&key_data.hash.digest(&[&key_data.salt, &(i as u32).to_le_bytes()]), key_data.block, 0);
         let start = out.len();
-        out.extend_from_slice(&seg[..seg.len() / 16 * 16]);
+        out.extend_from_slice(&segment[..segment.len() / 16 * 16]);
         aes.cbc_decrypt(&iv, &mut out[start..]);
     }
     if out.len() < size {
@@ -206,11 +206,11 @@ fn standard(info: &[u8], package: &[u8], size: usize, password: &str) -> Result<
     let verifier_hash = info.get(v + 40..v + 72).ok_or_else(|| damaged("verifier hash"))?;
     let key = standard_key(salt, password, key_bytes);
     let aes = Aes::new(&key)?;
-    let mut ver = Zeroizing::new(verifier.to_vec());
-    aes.ecb_decrypt(&mut ver);
+    let mut plain_verifier = Zeroizing::new(verifier.to_vec());
+    aes.ecb_decrypt(&mut plain_verifier);
     let mut vh = Zeroizing::new(verifier_hash.to_vec());
     aes.ecb_decrypt(&mut vh);
-    if Hash::Sha1.digest(&[&ver])[..] != vh[..20] {
+    if Hash::Sha1.digest(&[&plain_verifier])[..] != vh[..20] {
         return Err(Error::WrongPassword);
     }
     let data = &package[8..];
@@ -227,10 +227,10 @@ fn standard(info: &[u8], package: &[u8], size: usize, password: &str) -> Result<
 /// CryptDeriveKey expansion.
 fn standard_key(salt: &[u8], password: &str, key_bytes: usize) -> Secret {
     let h = spun(Hash::Sha1, salt, password, 50_000);
-    let fin = Hash::Sha1.digest(&[&h, &0u32.to_le_bytes()]);
+    let last = Hash::Sha1.digest(&[&h, &0u32.to_le_bytes()]);
     let mut b1 = Zeroizing::new([0x36u8; 64]);
     let mut b2 = Zeroizing::new([0x5Cu8; 64]);
-    for (k, x) in fin.iter().enumerate() {
+    for (k, x) in last.iter().enumerate() {
         b1[k] ^= x;
         b2[k] ^= x;
     }
@@ -254,11 +254,11 @@ fn encrypt_with(package: &[u8], password: &str, spin: u32) -> Result<Vec<u8>> {
     let mut stream = Vec::with_capacity(8 + package.len().div_ceil(16) * 16);
     stream.extend_from_slice(&(package.len() as u64).to_le_bytes());
     let aes = Aes::new(&secret)?;
-    for (i, seg) in package.chunks(SEGMENT).enumerate() {
+    for (i, segment) in package.chunks(SEGMENT).enumerate() {
         let iv = fit(&hash.digest(&[&key_salt, &(i as u32).to_le_bytes()]), block, 0);
         let start = stream.len();
-        stream.extend_from_slice(seg);
-        stream.resize(start + seg.len().div_ceil(16) * 16, 0);
+        stream.extend_from_slice(segment);
+        stream.resize(start + segment.len().div_ceil(16) * 16, 0);
         aes.cbc_encrypt(&iv, &mut stream[start..]);
     }
     let cbc = |key: &[u8], iv: &[u8], plain: &[u8]| -> Result<String> {
@@ -382,22 +382,22 @@ mod tests {
         let plain = zip_like();
         let f = encrypt(&plain, "contraseña ñ").unwrap();
         assert!(is_encrypted_package(&f));
-        assert!(binario::tipo(&f) == Some(binario::Tipo::Cifrado));
+        assert!(binary::kind(&f) == Some(binary::Kind::Encrypted));
         assert_eq!(decrypt_checked(&f, "contraseña ñ").unwrap(), (plain.clone(), Integrity::Checked));
         assert_eq!(decrypt(&f, "contrasena n"), Err(Error::WrongPassword));
         // Without its dataIntegrity element it still opens, but says nothing was checked.
-        let c = Cfb::abrir(&f).unwrap();
-        let info = c.flujo("EncryptionInfo").unwrap();
+        let c = Cfb::open(&f).unwrap();
+        let info = c.stream("EncryptionInfo").unwrap();
         let text = String::from_utf8_lossy(&info[8..]).into_owned();
         let (a, b) = (text.find("<dataIntegrity").unwrap(), text.find("<keyEncryptors").unwrap());
         let stripped = format!("{}{}", &text[..a], &text[b..]);
         let mut info2 = info[..8].to_vec();
         info2.extend_from_slice(stripped.as_bytes());
-        let g = crate::cfb_writer::write(&[crate::cfb_writer::Node::Stream("EncryptionInfo", &info2), crate::cfb_writer::Node::Stream("EncryptedPackage", &c.flujo("EncryptedPackage").unwrap())]);
+        let g = crate::cfb_writer::write(&[crate::cfb_writer::Node::Stream("EncryptionInfo", &info2), crate::cfb_writer::Node::Stream("EncryptedPackage", &c.stream("EncryptedPackage").unwrap())]);
         assert_eq!(decrypt_checked(&g, "contraseña ñ").unwrap(), (plain.clone(), Integrity::Missing));
         // A changed byte in the package is caught by the HMAC.
-        let c = Cfb::abrir(&f).unwrap();
-        let pkg = c.flujo("EncryptedPackage").unwrap();
+        let c = Cfb::open(&f).unwrap();
+        let pkg = c.stream("EncryptedPackage").unwrap();
         let at = f.windows(64).position(|w| w == &pkg[100..164]).unwrap();
         let mut g = f.clone();
         g[at] ^= 1;

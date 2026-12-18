@@ -38,7 +38,7 @@
   bounded work factors, and fixtures written by LibreOffice 26.8 (Standard OOXML, per-entry and
   whole-package ODF) and by msoffcrypto-tool (Agile SHA-512).
 - `cargo test -p encryption -- --ignored libreoffice`: LibreOffice (headless, throwaway profile,
-  through `herramientas/lo_password.py` and Python UNO) opens what RustyOffice encrypts, both from
+  through `tools/lo_password.py` and Python UNO) opens what RustyOffice encrypts, both from
   fixtures and from RustyOffice's own ODF writer, and refuses a wrong password.
 - `cargo test -p app password`: the dialog flow end to end (ask, wrong, retry, edit, save, Save
   with Password, Remove Password, whole-package scheme kept).

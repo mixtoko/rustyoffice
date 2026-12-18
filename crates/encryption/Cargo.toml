@@ -7,7 +7,7 @@ repository.workspace=true
 # Password-protected documents (MS-OFFCRYPTO and ODF package encryption). RustCrypto crates:
 # pure Rust, MIT/Apache, no default features.
 [dependencies]
-binario.workspace=true
+binary.workspace=true
 zip.workspace=true
 flate2={version="1.1",default-features=false,features=["zlib-rs"]}
 aes={version="0.9",default-features=false,features=["zeroize"]}

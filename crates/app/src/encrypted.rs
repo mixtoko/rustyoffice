@@ -1,6 +1,6 @@
 //! Password-protected files: decrypting them on reading and encrypting them again on saving.
 //!
-//! Whether a document is protected is kept in its tab (`Pestana::password`): set when the file
+//! Whether a document is protected is kept in its tab (`Tab::password`): set when the file
 //! is decrypted or saved with a password, cleared only by «Quitar la contraseña». Saving a
 //! protected tab never writes it in the clear: `seal` encrypts it or fails.
 //!
@@ -42,7 +42,7 @@ struct Key {
     protection: Protection,
     /// Properties of the ODF package just decrypted (the translation leaves them out), so
     /// saving does not decrypt the file again to read them.
-    props: Option<ooxml::propiedades::Propiedades>,
+    props: Option<ooxml::properties::Properties>,
 }
 
 static KEYS: Mutex<Vec<Key>> = Mutex::new(Vec::new());
@@ -90,7 +90,7 @@ fn lookup(path: &Path) -> Option<Protection> {
 
 /// After reading a tab: its protection (if a password was used for the file) and the
 /// properties of the decrypted ODF package, if any.
-pub fn opened(path: &Path) -> Option<(Protection, Option<ooxml::propiedades::Propiedades>)> {
+pub fn opened(path: &Path) -> Option<(Protection, Option<ooxml::properties::Properties>)> {
     let mut k = keys();
     if k.is_empty() || path.as_os_str().is_empty() {
         return None;
@@ -172,7 +172,7 @@ pub fn open_odf(path: &Path, b: Vec<u8>) -> Result<Vec<u8>, String> {
     }
     let k = password_for(path)?;
     let d = odf::decrypt(&b, k.password.as_str()).map_err(failure)?;
-    let props = ooxml::Paquete::de_bytes(d.bytes.clone()).ok().map(|mut q| ooxml::propiedades::leer(&mut q));
+    let props = ooxml::Package::from_bytes(d.bytes.clone()).ok().map(|mut q| ooxml::properties::read(&mut q));
     let path = normal(path);
     if let Some(x) = keys().iter_mut().find(|x| x.path == path) {
         x.protection.whole = d.scheme == odf::Scheme::WholePackage;
@@ -187,7 +187,7 @@ pub fn open_odf(path: &Path, b: Vec<u8>) -> Result<Vec<u8>, String> {
 pub fn seal(protection: Option<&Protection>, b: Vec<u8>) -> Result<Vec<u8>, String> {
     let Some(k) = protection else { return Ok(b) };
     let fail = |e: Error| trf!("no se ha podido cifrar: {}", e);
-    if ::odf::tipo(&b).is_some() {
+    if ::odf::kind(&b).is_some() {
         let scheme = if k.whole { odf::Scheme::WholePackage } else { odf::Scheme::PerEntry };
         // Checked inside, with the key it derives.
         odf::encrypt(&b, k.password.as_str(), scheme).map_err(fail)
@@ -249,11 +249,11 @@ mod tests {
     fn sealing_and_opening() {
         let d = std::env::temp_dir().join(format!("rustyoffice-sealing-{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
-        let mut q = ooxml::Paquete::nuevo(&[]);
-        q.poner("[Content_Types].xml", b"<Types/>".to_vec());
-        let plain = q.escribir().unwrap();
+        let mut q = ooxml::Package::new(&[]);
+        q.set("[Content_Types].xml", b"<Types/>".to_vec());
+        let plain = q.write().unwrap();
         let sealed = seal(Some(&pw("dos")), plain.clone()).unwrap();
-        assert!(sealed.starts_with(&binario::FIRMA));
+        assert!(sealed.starts_with(&binary::CFB_MAGIC));
         // Without a protection it is written as it is; a protected text file is refused.
         assert_eq!(seal(None, plain.clone()).unwrap(), plain);
         assert_eq!(seal(Some(&pw("dos")), b"plain text".to_vec()).unwrap_err(), NO_ENCRYPTION);
