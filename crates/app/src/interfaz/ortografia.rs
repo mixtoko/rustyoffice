@@ -188,9 +188,9 @@ impl App {
         let (activa, auto) = (self.rev().activa, self.orto.autocorreccion);
         let marca = |si: bool, s: &str| format!("{}{s}", if si { "✓ " } else { "     " });
         vec![
-            op("Ortografía…", "F7", Accion::Orto(Oo::Revisar)),
+            op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
             op(marca(activa, "Revisar al escribir"), "", Accion::Orto(Oo::Activar)),
-            op("Idioma del documento…", "", Accion::Orto(Oo::MenuIdioma)),
+            op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
             raya(),
             op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
         ]
@@ -365,6 +365,22 @@ impl App {
     }
     /// Teclas con el panel abierto. Devuelve si eran suyas.
     pub(super) fn tecla_orto(&mut self, k: Tecla) -> bool {
+        if self.orto.panel.is_none() {
+            return false;
+        }
+        // Si se ha vuelto al documento (otro cursor), las teclas son suyas; Esc cierra igual.
+        let en_panel = match (&self.orto.palabra, self.pestanas.get(self.actual).map(|p| &p.vista)) {
+            (Some(p), Some(Vista::Word(v))) => v.errata_elegida(p.pag, &p.errata),
+            _ => false,
+        };
+        if k == Tecla::F7 && !en_panel {
+            // Empieza otra vez desde donde esté ahora el cursor.
+            self.abrir_panel();
+            return true;
+        }
+        if !en_panel && k != Tecla::Esc {
+            return false;
+        }
         let Some(p) = &mut self.orto.panel else { return false };
         let n = self.orto.palabra.as_ref().and_then(|p| p.sug.as_ref()).map_or(0, Vec::len);
         match k {
@@ -633,6 +649,12 @@ mod pruebas {
         assert_eq!(texto(&mut b), "uno camión dos casaa uno");
         // Ignorar una vez no la quita del documento.
         assert_eq!(vw(&mut b).marcadas(), ["casaa"]);
+        // Con el cursor en otro sitio, Intro es del documento.
+        b.tecla(Tecla::F7, false);
+        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("casaa"));
+        vw(&mut b).al_principio();
+        b.tecla(Tecla::Intro, false);
+        assert_eq!(texto(&mut b), "\nuno camión dos casaa uno");
         b.tecla(Tecla::Esc, false);
         assert!(b.app.orto.panel.is_none());
     }
