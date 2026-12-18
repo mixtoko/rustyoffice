@@ -206,7 +206,7 @@ impl Dialogo {
             ),
             Fila::Paginas => (self.alcances.iter().map(|a| self.nombre_alcance(*a).to_string()).collect(), self.alcances.iter().position(|a| *a == self.alcance).unwrap_or(0)),
             Fila::Caras => (v(&["Una cara", "Doble: borde largo", "Doble: borde corto"]), self.caras as usize),
-            Fila::Orientacion => (v(&["Vertical", "Horizontal"]), self.apaisado as usize),
+            Fila::Orientacion => (v(&[crate::idioma::trc("papel", "Vertical"), crate::idioma::trc("papel", "Horizontal")]), self.apaisado as usize),
             Fila::Papel => (Papel::TODOS.iter().map(|p| p.nombre().to_string()).collect(), Papel::TODOS.iter().position(|p| *p == self.papel).unwrap_or(0)),
             Fila::PorHoja => (v(&["1", "2", "4"]), [1, 2, 4].iter().position(|n| *n == self.por_hoja).unwrap_or(0)),
             Fila::Imagenes => (CALIDADES.iter().map(|c| c.map_or("Sin pérdidas".into(), |q| format!("JPEG {q} %"))).collect(), self.calidad),
@@ -491,8 +491,8 @@ impl App {
             p.nota = Some(match r {
                 Ok((_, cortado, Some((imp, trabajo)))) => {
                     let resto = if cortado { " (solo las primeras 3000 páginas)" } else { "" };
-                    let t = if trabajo.is_empty() { String::new() } else { format!(" (trabajo {trabajo})") };
-                    format!("Enviado a {imp}{t}{resto}")
+                    let t = if trabajo.is_empty() { String::new() } else { trf!(" (trabajo {})", trabajo) };
+                    trf!("Enviado a {}{}{}", imp, t, crate::idioma::tr(resto))
                 }
                 Ok(_) => "Enviado a la impresora".into(),
                 Err(e) => format!("No se ha impreso: {e}"),
@@ -784,7 +784,7 @@ impl App {
             self.escritos.push((cual, e));
         } else {
             o.push(Orden::Recorte { x: c[0], y: c[1], w: c[2] - 4., h: c[3] });
-            self.rotulo(o, &campo.texto, c[0] + 6., c[1] + 12., 13., t.texto, false);
+            self.rotulo_crudo(o, &campo.texto, c[0] + 6., c[1] + 12., 13., t.texto, false);
             o.push(Orden::FinRecorte);
         }
     }
@@ -881,7 +881,7 @@ impl App {
                         Some(i) if i.lista.is_empty() => (i.fallo.clone().map_or("No hay ninguna impresora".to_string(), |e| format!("Sin impresoras: {e}")), None),
                         Some(i) => {
                             let p = &i.lista[d.impresora.min(i.lista.len() - 1)];
-                            let pred = if i.predeterminada.as_ref() == Some(&p.nombre) { " (predeterminada)" } else { "" };
+                            let pred = if i.predeterminada.as_ref() == Some(&p.nombre) { crate::idioma::tr(" (predeterminada)") } else { "" };
                             (format!("{}{pred}", p.nombre), p.estado.clone())
                         }
                     };
@@ -977,7 +977,7 @@ impl App {
             (_, false) => "Preparando la vista previa…".to_string(),
             (None, _) => "Nada que imprimir".to_string(),
             (Some(_), _) if n == 1 => "1 hoja de papel".to_string(),
-            _ => format!("{n} hojas de papel"),
+            _ => trf!("{} hojas de papel", n),
         };
         let copias = if d.copias > 1 { format!(" × {} copias", d.copias) } else { String::new() };
         self.rotulo(o, &format!("{titulo}{copias}"), c[0] + 10., c[1] + 14., 13., t.tenue, false);

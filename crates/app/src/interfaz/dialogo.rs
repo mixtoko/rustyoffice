@@ -510,7 +510,7 @@ impl App {
                     let e = self.pintar_campo(o, &campo, caja, &cara, TAM, t.texto, t);
                     self.escritos.push((Cual::Dialogo(id), e));
                 } else {
-                    self.recortado(o, &campo.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
+                    self.recortado_crudo(o, &campo.texto, caja[0], c[1] + ch / 2., caja[2], TAM, t.texto);
                 }
                 self.zonas.push((c, Accion::Campo(Cual::Dialogo(id))));
                 d.orden.push((id, Tipo::Campo, 0, 0));

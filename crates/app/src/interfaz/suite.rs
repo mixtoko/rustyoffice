@@ -73,7 +73,7 @@ impl App {
         }
         v.push(("Recientes", Accion::MenuRecientes(true)));
         let detalle = if c.ficha().crea { "Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N" } else { "Pulsa Ctrl+O o arrastra aquí tus archivos" };
-        (format!("Abre {que}"), detalle.into(), v)
+        (trf!("Abre {}", crate::idioma::tr(que)), detalle.into(), v)
     }
     pub(super) fn orden_suite(&mut self, a: Accion) -> Option<Orden2> {
         match a {
