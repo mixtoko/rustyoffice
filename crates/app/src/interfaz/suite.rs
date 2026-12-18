@@ -61,7 +61,7 @@ impl App {
     pub(super) fn opciones_nuevo(&self) -> Vec<barra::Opcion> {
         match self.suite.componente {
             Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Abrir…", "Ctrl+O", Accion::Abrir)],
-            c => vec![op(c.ficha().nuevo, "Ctrl+Mayús+N", Accion::NuevoPropio), op("Abrir…", "Ctrl+O", Accion::Abrir), op("Recientes", "", Accion::MenuRecientes(false))],
+            c => vec![op(c.ficha().nuevo, "Ctrl+Mayús+N", Accion::NuevoPropio), op("Abrir…", "Ctrl+O", Accion::Abrir), op("Recientes", "›", Accion::MenuRecientes(false))],
         }
     }
     /// Título, explicación y botones de la ventana vacía.
