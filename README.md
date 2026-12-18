@@ -9,7 +9,7 @@ Suite ofimática ligera para Linux, escrita en Rust: abre y edita Word y Excel, 
 | | Ver | Editar |
 |---|---|---|
 | Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional, comentarios, filtros | valores, 149 funciones con recálculo, formato, filas y columnas, hojas, combinar, inmovilizar, ordenar, filtrar, rellenar, crear, mover y quitar gráficos, configurar página |
-| Word (`.docx`, `.docm`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie |
+| Word (`.docx`, `.docm`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie, combinar correspondencia (datos de Excel, ODS o CSV; vista previa; documento, PDF o un PDF por registro) |
 | PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
 
 Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor de PDF.
