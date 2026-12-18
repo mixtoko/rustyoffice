@@ -239,7 +239,7 @@ impl Editor {
             }
         }
         if !que.is_empty() {
-            let g = self.grafo.take().unwrap_or_else(|| crate::recalculo::Grafo::nuevo(l));
+            let g = self.tomar_grafo(l);
             que.extend(g.afectadas(l, &que));
             que.sort_unstable();
             que.dedup();

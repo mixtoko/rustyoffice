@@ -53,6 +53,8 @@ pub struct VistaHoja {
     pub elegido: Option<usize>,
     /// Dónde quedaría al soltarlo.
     pub fantasma: Option<Caja>,
+    /// Dependency graph built in the background once read, for the editor.
+    pub grafo: Option<hoja::recalculo::GrafoEnCurso>,
 }
 /// Lado del tirador de tamaño de un objeto.
 const TIRADOR: f32 = 9.;
@@ -111,7 +113,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None, grafo: None };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -144,6 +146,7 @@ impl VistaHoja {
             *self = Self::nueva(l);
             return;
         }
+        self.grafo = None;
         self.libro = l;
         self.editado = false;
         self.elegido = None;

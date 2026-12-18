@@ -471,3 +471,24 @@ fn formulas_matriciales_al_dia() {
     e.deshacer(&mut l, false);
     assert_eq!(v(&l), "6 2 4 14 1 2 3 12");
 }
+
+#[test]
+fn primera_edicion_con_grafo_preparado() {
+    let (mut l, mut e) = vacio();
+    let n = 6_000u32;
+    let v: Vec<(u32, u32, String)> = (0..n).flat_map(|i| [(i, 0, format!("{i}")), (i, 1, format!("=A{}*2", i + 1))]).collect();
+    e.escribir(&mut l, 0, v).unwrap();
+    let b = e.bytes(&l).unwrap();
+    let (mut l, mut e) = abrir(&b);
+    e.recibir_grafo(crate::recalculo::preparar(&l));
+    pon(&mut e, &mut l, &[("A10", "100")]);
+    assert_eq!((ve(&l, 0, "B10"), ve(&l, 0, "B11")), ("200".into(), "20".into()));
+    // A graph made from a workbook that changed since is not used.
+    let (mut l, mut e) = abrir(&b);
+    let pendiente = crate::recalculo::preparar(&l);
+    pon(&mut e, &mut l, &[("A1", "7")]);
+    e.recibir_grafo(pendiente);
+    pon(&mut e, &mut l, &[("A2", "8"), ("B3", "=A1+A2")]);
+    pon(&mut e, &mut l, &[("A1", "1")]);
+    assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "B2"), ve(&l, 0, "B3")), ("2".into(), "16".into(), "9".into()));
+}
