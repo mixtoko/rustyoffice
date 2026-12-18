@@ -113,6 +113,27 @@ or keyboard-only user missed, by priority, and what the branch did about it.
   bar) and pressing "Archivo" through AT-SPI opened the menu with its items. Not tried with Orca
   speaking.
 
+## Performance (no screen reader running)
+
+Measured against a release build of `develop` (c0d0e02) on the same machine, alternating runs:
+
+| | develop | this branch |
+|---|---|---|
+| `bench.sh --quick --against` (capture, keys, PDF) | | within noise (load 16 on 24 cores; a direct rerun of the Calc keystroke script gave 0.6 ms per key on both) |
+| Window startup, small docx and xlsx (`measure.sh`) | 9-19 ms | 12-19 ms |
+| Idle CPU over 2 s | 0 ticks | 0 ticks |
+| PSS, small docx | 21.6-22.0 MB | 23.9-24.9 MB (22.9 MB with `RUSTYOFFICE_NO_ACCESSIBILITY=1`) |
+| Threads | 3 | 6 |
+| Binary | 23.0 MiB | 25.8 MiB (+13 %) |
+
+The memory and thread cost is the AT-SPI watcher of `accesskit_unix`: a session bus connection
+(zbus) that waits for `IsEnabled`, as GTK and Qt do; about 1-1.5 MB of its code gets paged in.
+The other ~1 MB is the bigger binary. No tree, no notes and no accessibility-bus connection
+exist until a reader turns up. `RUSTYOFFICE_NO_ACCESSIBILITY=1` (or `NO_AT_BRIDGE=1`) skips the
+watcher. A hand-written watcher (raw D-Bus over the socket, creating the AccessKit adapter only
+once `IsEnabled` is true) could save that megabyte and the threads; not done, as a protocol
+mistake there would leave a blind user with a silent window.
+
 ## Tests
 
 `crates/app/src/ui/access/tests.rs` and the launcher's tests build the tree with
