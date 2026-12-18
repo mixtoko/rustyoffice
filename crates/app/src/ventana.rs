@@ -44,6 +44,18 @@ pub trait Pantalla {
     fn con_testigo(&mut self) -> Option<Orden2> {
         None
     }
+    /// Whether pasting here would use the clipboard's HTML.
+    fn quiere_html(&self) -> bool {
+        false
+    }
+    /// Pastes with the clipboard's HTML, when there is any.
+    fn pegar_con(&mut self, s: &str, _html: Option<String>) {
+        self.pegar(s)
+    }
+    /// HTML of what was just copied, to offer it next to the text.
+    fn tomar_html(&mut self) -> Option<String> {
+        None
+    }
 }
 
 impl Pantalla for App {
@@ -95,6 +107,15 @@ impl Pantalla for App {
     }
     fn pegar(&mut self, s: &str) {
         App::pegar(self, s)
+    }
+    fn quiere_html(&self) -> bool {
+        App::quiere_html(self)
+    }
+    fn pegar_con(&mut self, s: &str, html: Option<String>) {
+        App::pegar_con(self, s, html)
+    }
+    fn tomar_html(&mut self) -> Option<String> {
+        App::tomar_html(self)
     }
     fn coma_decimal(&self) -> bool {
         App::coma_decimal(self)
@@ -235,10 +256,15 @@ impl<P: Pantalla> Marco<P> {
                     }
                 });
             }
-            Some(Orden2::Copiar(s)) => self.portapapeles.copiar(s),
+            Some(Orden2::Copiar(s)) => {
+                // De un documento se copia también con formato.
+                let html = self.app.tomar_html().filter(|_| self.portapapeles.con_formato());
+                self.portapapeles.copiar(s, html);
+            }
             Some(Orden2::Pegar) => {
                 if let Some(s) = self.portapapeles.pegar() {
-                    self.app.pegar(&s);
+                    let h = if self.app.quiere_html() { self.portapapeles.html() } else { None };
+                    self.app.pegar_con(&s, h);
                 }
             }
             Some(Orden2::Fuera(d)) => {
@@ -251,7 +277,7 @@ impl<P: Pantalla> Marco<P> {
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter("PDF", &["pdf"]),
-                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Documento de texto ODF", &["odt"]),
+                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Documento de texto ODF", &["odt"]).add_filter("Texto sin formato", &["txt"]).add_filter("Página web", &["html"]),
                         "odt" => d.add_filter("Documento de texto ODF", &["odt"]).add_filter("Documento de Word", &["docx"]),
                         "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("CSV (solo esta hoja)", &["csv"]),
                         "ods" => d.add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),

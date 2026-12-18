@@ -150,7 +150,14 @@ pub fn documentos_de_fuera(em: Emisor) {
 pub struct Portapapeles;
 impl Portapapeles {
     pub fn conectar(&mut self, _: &ActiveEventLoop, _: &Window, _: Emisor) {}
-    pub fn copiar(&mut self, s: String) {
+    /// Only text for now.
+    pub fn con_formato(&self) -> bool {
+        false
+    }
+    pub fn html(&mut self) -> Option<String> {
+        None
+    }
+    pub fn copiar(&mut self, s: String, _: Option<String>) {
         // SAFETY: AppKit messages with their documented signatures; the string is released afterwards.
         unsafe {
             let pb = mensaje!(objc_getClass(c"NSPasteboard".as_ptr()), c"generalPasteboard"; Id);
