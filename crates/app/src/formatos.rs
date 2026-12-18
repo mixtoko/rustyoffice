@@ -210,7 +210,7 @@ pub fn avisar_una_vez(destino: &Path, avisos: &[String]) -> Option<String> {
 }
 
 /// Formatos en los que se puede guardar cada clase de pestaña con Guardar como.
-pub const DE_TEXTO: &[&str] = &["docx", "odt"];
+pub const DE_TEXTO: &[&str] = &["docx", "odt", "txt", "html", "htm"];
 pub const DE_HOJA: &[&str] = &["xlsx", "ods", "csv"];
 
 #[cfg(test)]

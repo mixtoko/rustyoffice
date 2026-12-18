@@ -5,6 +5,8 @@ mod lector;
 pub mod edicion;
 mod numeracion;
 pub mod nuevo;
+pub mod exportar;
+pub mod html;
 #[cfg(test)]
 mod edicion_pruebas;
 
@@ -39,10 +41,37 @@ pub struct PropC {
     pub oculto: bool,
     pub espaciado: f32,
     pub enlace: Option<Arc<str>>,
-    /// Comentarios que abarcan este texto, con su autor.
+    /// Comentarios que abarcan este texto: sus posiciones en `Documento::comentarios`, separadas por espacios.
     pub comentario: Option<Arc<str>>,
+    /// Cambio registrado del que forma parte.
+    pub cambio: Option<Arc<Revision>>,
     /// Idioma para la ortografía: ver `idioma`.
     pub idioma: u16,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TipoRev {
+    Insertado,
+    Borrado,
+    Formato,
+}
+/// Cambio registrado: quién y cuándo.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Revision {
+    pub tipo: TipoRev,
+    pub autor: Arc<str>,
+    pub fecha: Arc<str>,
+}
+/// Comentario con su texto ya leído.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Comentario {
+    pub id: String,
+    pub autor: String,
+    pub iniciales: String,
+    pub fecha: String,
+    pub texto: String,
+    /// Posición del comentario al que responde.
+    pub padre: Option<usize>,
+    pub resuelto: bool,
 }
 impl Default for PropC {
     fn default() -> Self {
@@ -63,6 +92,7 @@ impl Default for PropC {
             espaciado: 0.,
             enlace: None,
             comentario: None,
+            cambio: None,
             idioma: idioma::SIN_INDICAR,
         }
     }
@@ -127,6 +157,8 @@ pub struct PropP {
     pub bordes: Bordes,
     pub fondo: Option<Color>,
     pub num: Option<(i64, usize)>,
+    /// Nivel de esquema (0 es el de los títulos principales), para el índice.
+    pub esquema: Option<u8>,
 }
 impl Default for PropP {
     fn default() -> Self {
@@ -148,6 +180,7 @@ impl Default for PropP {
             bordes: [None; 4],
             fondo: None,
             num: None,
+            esquema: None,
         }
     }
 }
@@ -190,6 +223,8 @@ pub struct Parrafo {
     pub id: u32,
     /// De dónde sale cada parte de `logico()`, en orden y sin huecos.
     pub fuentes: Vec<Fuente>,
+    /// La marca de párrafo es un cambio registrado.
+    pub cambio_marca: Option<Arc<Revision>>,
 }
 /// Trozo del texto de un párrafo.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -199,6 +234,8 @@ pub struct Fuente {
     pub largo: u32,
     /// Es texto tal cual, y no un elemento que vale por un carácter.
     pub texto: bool,
+    /// Texto borrado con el control de cambios: se ve, pero no se escribe en él.
+    pub borrado: bool,
 }
 impl Cont {
     /// Lo que ocupa en `Parrafo::logico`.
@@ -342,6 +379,8 @@ pub struct Nota {
     pub bloques: Vec<Bloque>,
     /// Va al final del documento y no al pie.
     pub final_: bool,
+    /// Identificador en su parte.
+    pub id: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Inicio {
@@ -399,10 +438,46 @@ pub struct Documento {
     pub pares_impares: bool,
     pub tab_defecto: f32,
     pub avisos: Vec<String>,
+    pub comentarios: Vec<Comentario>,
+    /// Hay cambios registrados.
+    pub hay_cambios: bool,
+    /// Se enseñan los cambios (insertado subrayado, borrado tachado); si no, como aceptados.
+    pub ver_cambios: bool,
+    /// Lo que se escriba queda registrado como cambio.
+    pub registrar: bool,
+}
+impl Documento {
+    /// Texto de unos comentarios para enseñarlo al pasar por encima.
+    pub fn texto_comentarios(&self, ids: &str) -> String {
+        let v: Vec<String> = ids
+            .split(' ')
+            .filter_map(|i| self.comentarios.get(i.parse::<usize>().ok()?))
+            .map(|c| if c.autor.is_empty() { c.texto.clone() } else { format!("{}: {}", c.autor, c.texto) })
+            .collect();
+        v.join("\n\n")
+    }
 }
 
-pub use lector::Imagenes;
+pub use lector::{Imagenes, Partes};
 pub use numeracion::{numero, simbolo};
+
+/// Recorre todos los párrafos del documento: cuerpo, notas, encabezados y pies.
+pub fn todos_los_parrafos<'a>(d: &'a Documento, f: &mut dyn FnMut(&'a Parrafo)) {
+    for s in &d.secciones {
+        parrafos(&s.bloques, f);
+    }
+    for n in &d.notas {
+        parrafos(&n.bloques, f);
+    }
+    let mut vistas = std::collections::HashSet::new();
+    for s in &d.secciones {
+        for z in s.cabeceras.iter().chain(&s.pies).flatten() {
+            if vistas.insert(Arc::as_ptr(z)) {
+                parrafos(z, f);
+            }
+        }
+    }
+}
 
 /// Recorre todos los párrafos de unos bloques, también dentro de tablas y cajas.
 pub fn parrafos<'a>(b: &'a [Bloque], f: &mut dyn FnMut(&'a Parrafo)) {

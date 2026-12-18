@@ -743,6 +743,7 @@ impl App {
             if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                 v.extend(super::word::opciones_tabla());
             }
+            v.extend(self.contexto_folio());
             return self.abrir_menu(x, y, v);
         }
         let Some(vh) = self.vista_hoja() else { return };
