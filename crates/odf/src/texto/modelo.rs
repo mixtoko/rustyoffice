@@ -220,6 +220,8 @@ pub enum Campo {
     Autor,
     Archivo,
     Palabras,
+    /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
+    Secuencia(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelH {

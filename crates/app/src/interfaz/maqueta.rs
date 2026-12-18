@@ -73,6 +73,8 @@ pub(super) enum Am {
     ReiniciarLista,
     SeguirLista,
     EmpezarLista,
+    Leyenda,
+    IndiceIlustraciones,
     // Dialog.
     Foco(u8),
     Cambiar(u8, i8),
@@ -173,6 +175,7 @@ impl App {
             Am::Columnas(_) | Am::MenuColorPagina | Am::ColorPagina(_) | Am::LineaColumnas | Am::ParesImpares | Am::PaginaDe | Am::FormatoPagina | Am::BordesPagina | Am::MarcaAgua => self.orden_pagina_maq(a),
             Am::Tabulaciones => self.dialogo_tabuladores(),
             Am::ReiniciarLista | Am::SeguirLista | Am::EmpezarLista => self.orden_lista(a),
+            Am::Leyenda | Am::IndiceIlustraciones => self.dialogo_leyenda(a == Am::IndiceIlustraciones),
             _ => self.orden_objeto(a),
         }
         None

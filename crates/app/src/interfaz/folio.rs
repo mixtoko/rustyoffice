@@ -366,6 +366,8 @@ impl App {
             op("Hipervínculo…", "", f(Mas::Enlace)),
             op("Marcador y referencia…", "", f(Mas::Marcadores)),
             op("Índice", "", f(Mas::Indice)),
+            op("Leyenda…", "", Accion::Maq(super::maqueta::Am::Leyenda)),
+            op("Índice de ilustraciones…", "", Accion::Maq(super::maqueta::Am::IndiceIlustraciones)),
             op("Caracteres especiales…", "", f(Mas::Especiales)),
             op("Campos y primera página…", "", f(Mas::MenuCampos)),
             raya(),

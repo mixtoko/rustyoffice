@@ -580,7 +580,12 @@ impl Esc<'_> {
                     self.run(o, "", x);
                 }
                 Ins::Campo { campo, texto, pc } => {
+                    let seq;
                     let instr = match campo {
+                        Campo::Secuencia(n) => {
+                            seq = format!(" SEQ {n} \\* ARABIC ");
+                            seq.as_str()
+                        }
                         Campo::Pagina => " PAGE ",
                         Campo::Paginas => " NUMPAGES ",
                         Campo::Fecha => " DATE ",

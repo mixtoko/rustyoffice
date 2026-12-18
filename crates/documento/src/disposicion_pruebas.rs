@@ -218,3 +218,42 @@ fn reiniciar_y_seguir_listas() {
     let f = Editor::nuevo(b).unwrap();
     assert_eq!(marcas(&f), ["1.", "2.", "", "3.", "7."]);
 }
+
+#[test]
+fn leyendas_e_indice_de_ilustraciones() {
+    let mut e = con(&format!("{}{}", p("imagen uno"), p("imagen dos")));
+    let uno = e.inicio().p;
+    let dos = e.vecino(uno, 1).unwrap();
+    let s = |p: u32| (Sitio { p, i: 0 }, Sitio { p, i: 0 });
+    let textos = |e: &Editor| {
+        let mut v = vec![];
+        let mut q = Some(e.inicio().p);
+        while let Some(x) = q {
+            v.push(e.parrafo(x).unwrap().texto());
+            q = e.vecino(x, 1);
+        }
+        v
+    };
+    e.insertar_leyenda(s(dos), "Ilustración", "Segunda").unwrap();
+    e.insertar_leyenda(s(uno), "Ilustración", "Primera").unwrap();
+    assert_eq!(textos(&e), ["imagen uno", "Ilustración 1: Primera", "imagen dos", "Ilustración 2: Segunda"]);
+    let x = parte(&mut e, "word/document.xml");
+    assert!(x.contains("SEQ Ilustración \\* ARABIC"), "{x}");
+    let st = parte(&mut e, "word/styles.xml");
+    assert!(st.contains("w:val=\"Caption\""), "{st}");
+    // The table of figures goes before the cursor and is updated in place.
+    let ini = e.inicio().p;
+    e.insertar_tabla_ilustraciones(s(ini), "Ilustración", "Índice de ilustraciones", &|_| Some(3)).unwrap();
+    let t = textos(&e);
+    assert_eq!(t[..3], ["Índice de ilustraciones", "Ilustración 1: Primera\t3", "Ilustración 2: Segunda\t3"]);
+    let ini = e.inicio().p;
+    e.insertar_tabla_ilustraciones(s(ini), "Ilustración", "Índice de ilustraciones", &|_| Some(4)).unwrap();
+    let t = textos(&e);
+    assert_eq!(t.len(), 7);
+    assert_eq!(t[1], "Ilustración 1: Primera\t4");
+    // Undo takes the caption away.
+    e.deshacer(false);
+    e.deshacer(false);
+    e.deshacer(false);
+    assert_eq!(textos(&e), ["imagen uno", "imagen dos", "Ilustración 1: Segunda"]);
+}

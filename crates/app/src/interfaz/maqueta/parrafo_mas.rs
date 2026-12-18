@@ -127,3 +127,46 @@ impl App {
         Ok(())
     }
 }
+
+/// Caption labels, as LibreOffice and Word offer them.
+const ETIQUETAS: [&str; 4] = ["Ilustración", "Tabla", "Ecuación", "Dibujo"];
+
+impl App {
+    /// The caption dialog, or the table of figures one.
+    pub(super) fn dialogo_leyenda(&mut self, indice: bool) {
+        if let Err(e) = self.preparar_word() {
+            return self.anotar(e);
+        }
+        let mut campos = vec![("Etiqueta", Valor::Elige(0, ETIQUETAS.iter().map(|s| s.to_string()).collect()))];
+        if !indice {
+            campos.push(("Texto", Valor::Texto(Campo::nuevo(""))));
+        }
+        let pestana = self.pestana_maq();
+        let mut d = Dialogo::nuevo(if indice { "Índice de ilustraciones" } else { "Leyenda" }, Para::Leyenda(indice), campos, pestana);
+        d.foco = if indice { 0 } else { 1 };
+        self.abrir_dlg_maq(d);
+    }
+
+    pub(super) fn aceptar_leyenda(&mut self, d: &Dialogo, indice: bool) -> Result<(), String> {
+        let etiqueta = crate::idioma::tr(ETIQUETAS[d.elegido(0).min(ETIQUETAS.len() - 1)]).to_string();
+        if !indice {
+            let texto = d.texto(1);
+            self.editar_word(|e, s| e.insertar_leyenda(s, &etiqueta, &texto));
+            return Ok(());
+        }
+        let titulo = crate::idioma::tr("Índice de ilustraciones").to_string();
+        self.en_word(|v, f| {
+            let mapa = v.paginas_de_parrafos();
+            v.editar(f, |e, s| e.insertar_tabla_ilustraciones(s, &etiqueta, &titulo, &|p| mapa.get(&p).copied()))?;
+            // With the table in, pages move: update it with the pages as they are now.
+            let mapa = v.paginas_de_parrafos();
+            let antes = v.editor().map(|e| e.contador_pasos());
+            v.editar(f, |e, s| e.insertar_tabla_ilustraciones(s, &etiqueta, &titulo, &|p| mapa.get(&p).copied()))?;
+            if let Some(e) = v.editor_mut().filter(|e| Some(e.contador_pasos()) != antes) {
+                e.juntar_pasos();
+            }
+            Ok(())
+        });
+        Ok(())
+    }
+}

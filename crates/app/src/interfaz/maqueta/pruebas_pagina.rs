@@ -150,3 +150,25 @@ fn reiniciar_la_numeracion_desde_el_menu() {
     b.app.orden_maq(Am::SeguirLista);
     assert_eq!(marca(&mut b), "2.");
 }
+
+#[test]
+fn leyenda_e_indice_de_ilustraciones_desde_el_menu() {
+    let mut b = banco();
+    b.app.orden_maq(Am::Leyenda);
+    elegir(&mut b, 0, 1);
+    poner(&mut b, 1, "Ventas");
+    aceptar(&mut b);
+    b.app.orden_maq(Am::IndiceIlustraciones);
+    elegir(&mut b, 0, 1);
+    aceptar(&mut b);
+    let mut t = vec![];
+    if let Some(e) = vw(&mut b).editor() {
+        let mut q = Some(e.inicio().p);
+        while let Some(x) = q {
+            t.push(e.parrafo(x).unwrap().texto());
+            q = e.vecino(x, 1);
+        }
+    }
+    assert!(t.iter().any(|x| x == "Tabla 1: Ventas"), "{t:?}");
+    assert!(t.iter().any(|x| x == "Tabla 1: Ventas\t1"), "{t:?}");
+}
