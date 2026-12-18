@@ -6,6 +6,7 @@ pub mod nombres;
 pub mod paginas;
 pub mod catalogo;
 pub mod wizard;
+pub mod autoinput;
 pub mod condicional;
 pub mod reglas;
 pub mod rotulos;

@@ -281,6 +281,7 @@ impl App {
                 c.campo.tecla(k, m, texto);
                 if !m.ctrl && !m.alt {
                     self.autocorregir_celda(texto.unwrap_or(""));
+                    self.autoinput_after_key(k, texto);
                 }
                 self.marcar();
             }
@@ -686,7 +687,9 @@ impl App {
                 if t.is_empty() {
                     return false;
                 }
-                self.empezar_celda(Some(&t));
+                if self.empezar_celda(Some(&t)) {
+                    self.autoinput_after_key(k, Some(&t));
+                }
             }
             _ => return false,
         }

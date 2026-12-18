@@ -1,7 +1,30 @@
 //! RustyCalc everyday tools that hook into the shared interface: the fx button of the
-//! formula bar and the Function Wizard shortcut (Ctrl+F2).
+//! formula bar, the Function Wizard shortcut (Ctrl+F2) and AutoInput.
 use super::dialogo::{Abre, Act};
 use super::*;
+use ::hoja::autoinput::{self, ColumnIndex};
+
+/// Preference key of AutoInput ("0" turns it off).
+const AUTOINPUT_KEY: &str = "entrada_automatica";
+
+fn autoinput_preference() -> bool {
+    crate::ajustes::actuales().valor(AUTOINPUT_KEY) != Some("0")
+}
+
+/// Menu commands of these tools.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum CalcAct {
+    ToggleAutoInput,
+}
+
+/// State of these tools that lives with the window.
+#[derive(Default)]
+pub(super) struct CalcState {
+    /// AutoInput on; read from the preferences the first time.
+    autoinput: Option<bool>,
+    /// Index of the column being typed: tab, sheet, column, row and editor version it is for.
+    index: Option<((u64, usize, u32, u32, u64), ColumnIndex)>,
+}
 
 /// Where the text of the formula bar starts: after the Name Box and the fx button.
 pub(super) const FORMULA_X: f32 = 160.;
@@ -21,6 +44,56 @@ impl App {
         o.push(Orden::Texto { x: c[0] + (c[2] - w) / 2., y: y + ALTO_FORMULA / 2. + face.altura_x * TAM * 0.55, tam: TAM, color: t.texto, forma, giro: 0. });
         self.zonas.push((c, Accion::Dialogo(Act::Abrir(Abre::FunctionWizard))));
         FORMULA_X
+    }
+    pub(super) fn calc_act(&mut self, a: CalcAct) {
+        match a {
+            CalcAct::ToggleAutoInput => self.toggle_autoinput(),
+        }
+    }
+    /// Entries of the Tools menu for sheets.
+    pub(super) fn calc_tools_entries(&self, marca: &dyn Fn(bool, &str) -> String) -> Vec<barra::Opcion> {
+        if !matches!(self.vista(), Some(Vista::Hoja(_))) {
+            return vec![];
+        }
+        let on = self.calc.autoinput.unwrap_or_else(autoinput_preference);
+        vec![raya(), barra::op(marca(on, "Entrada automática"), "", Accion::Dialogo(Act::Calc(CalcAct::ToggleAutoInput)))]
+    }
+    pub(super) fn autoinput_on(&mut self) -> bool {
+        *self.calc.autoinput.get_or_insert_with(autoinput_preference)
+    }
+    /// Tools > AutoInput: switches it and keeps the choice in the preferences.
+    pub(super) fn toggle_autoinput(&mut self) {
+        let on = !self.autoinput_on();
+        self.calc.autoinput = Some(on);
+        self.calc.index = None;
+        if let Err(e) = crate::ajustes::cambiar(|a| a.poner(AUTOINPUT_KEY, if on { "1" } else { "0" })) {
+            self.anotar(e);
+        }
+    }
+    /// After a character typed in a cell: proposes the rest of a text of the same column,
+    /// selected, so that typing on replaces it and Enter accepts it.
+    pub(super) fn autoinput_after_key(&mut self, k: Tecla, texto: Option<&str>) {
+        if !matches!(k, Tecla::Letra(_)) || texto.is_none_or(|t| t.is_empty() || t.chars().any(char::is_control)) || !self.autoinput_on() {
+            return;
+        }
+        let Some(p) = self.pestanas.get(self.actual) else { return };
+        let (Vista::Hoja(v), Some(c), Some(e)) = (&p.vista, &p.celda, &p.editor) else { return };
+        let t = &c.campo.texto;
+        let at_end = c.campo.cur == t.len() && c.campo.ancla == t.len();
+        if !at_end || t.trim().is_empty() || t.starts_with(['=', '+', '-', '\'']) || t.contains('\n') {
+            return;
+        }
+        let key = (p.id, c.hoja, c.pos.1, c.pos.0, e.version());
+        if self.calc.index.as_ref().is_none_or(|x| x.0 != key) {
+            let x = ColumnIndex::build(&v.libro, c.hoja, c.pos.1, c.pos.0);
+            self.calc.index = Some((key, x));
+        }
+        let Some(full) = self.calc.index.as_ref().and_then(|x| x.1.complete(t)).and_then(|m| autoinput::extend(t, m)) else { return };
+        let Some(c) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut()) else { return };
+        let typed = c.campo.texto.len();
+        c.campo.texto = full;
+        c.campo.ancla = typed;
+        c.campo.cur = c.campo.texto.len();
     }
     /// Spreadsheet shortcuts that also work while a cell is being typed. Returns whether
     /// the key was one of them.
@@ -113,5 +186,43 @@ mod tests {
         b.accion(Accion::Nuevo);
         b.accion(Accion::Dialogo(Act::Abrir(Abre::FunctionWizard)));
         assert!(b.app.dialogo.is_some());
+    }
+
+    #[test]
+    fn autoinput_completes_from_the_column() {
+        let mut b = Banco::nuevo();
+        b.accion(Accion::Nuevo);
+        b.app.calc.autoinput = Some(true);
+        for (i, x) in ["Manzana", "Pera", "Mango"].iter().enumerate() {
+            go(&mut b, i as u32, 0);
+            type_text(&mut b, x);
+            b.tecla(Tecla::Intro, false);
+        }
+        go(&mut b, 3, 0);
+        type_text(&mut b, "p");
+        let edit = |b: &Banco| b.app.pestanas[b.app.actual].celda.as_ref().map(|c| (c.campo.texto.clone(), c.campo.elegido().to_string()));
+        assert_eq!(edit(&b), Some(("pera".into(), "era".into())));
+        // Typing on replaces the proposal; a letter that does not match takes it away.
+        type_text(&mut b, "x");
+        assert_eq!(edit(&b), Some(("px".into(), String::new())));
+        b.tecla(Tecla::Borrar, false);
+        b.tecla(Tecla::Borrar, false);
+        type_text(&mut b, "man");
+        assert_eq!(edit(&b), Some(("mango".into(), "go".into())));
+        // Backspace removes the proposal and does not bring it back.
+        b.tecla(Tecla::Borrar, false);
+        assert_eq!(edit(&b), Some(("man".into(), String::new())));
+        type_text(&mut b, "z");
+        assert_eq!(edit(&b), Some(("manzana".into(), "ana".into())));
+        b.tecla(Tecla::Intro, false);
+        assert_eq!(shown(&b, 3, 0), "manzana");
+        // Formulas and numbers are never completed; switched off, nothing is proposed.
+        go(&mut b, 4, 0);
+        type_text(&mut b, "=p");
+        assert_eq!(edit(&b), Some(("=p".into(), String::new())));
+        b.tecla(Tecla::Esc, false);
+        b.app.calc_act(CalcAct::ToggleAutoInput);
+        type_text(&mut b, "p");
+        assert_eq!(edit(&b), Some(("p".into(), String::new())));
     }
 }
