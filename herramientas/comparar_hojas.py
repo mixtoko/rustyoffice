@@ -1,9 +1,10 @@
-"""Compara las celdas visibles con LibreOffice. Enmascara el contenido: solo enseña su forma.
-Con RECALCULAR=1 LibreOffice calcula de nuevo todas las fórmulas."""
+"""Compares the visible cells with LibreOffice. Masks the content: it only shows its shape.
+Usage: comparar_hojas.py target/release/examples/volcar FILE.xlsx...
+With RECALCULAR=1 LibreOffice recalculates every formula."""
 import sys,os,csv,subprocess,tempfile,glob,html.parser,re,collections
 csv.field_size_limit(10**9)
 BIN=sys.argv[1]
-if os.path.basename(BIN)!='volcar': sys.exit('BINARIO debe ser target/release/examples/volcar')
+if os.path.basename(BIN)!='volcar': sys.exit('BINARY must be target/release/examples/volcar')
 tot=dif=0
 def forma(s): return re.sub(r'[^\W\d_]','a',re.sub(r'\d','9',s))[:40]
 def lee(p):
@@ -48,5 +49,5 @@ with tempfile.TemporaryDirectory() as t:
         del x[''],y['']
         solo_x,solo_y=x-y,y-x; n=sum(x.values()); m=sum(solo_x.values()); tot+=n; dif+=m
         g=lambda d:collections.Counter(forma(k) for k in d.elements()).most_common(10)
-        print(f'  {n} celdas, {m} solo nuestras',g(solo_x),'| solo LO',g(solo_y))
-print('TOTAL',tot,'distintas',dif)
+        print(f'  {n} cells, {m} only ours',g(solo_x),'| only LO',g(solo_y))
+print('TOTAL',tot,'different',dif)

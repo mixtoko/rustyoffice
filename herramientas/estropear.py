@@ -1,5 +1,5 @@
-"""Estropea archivos válidos y comprueba que el visor no se cae, no se cuelga y no agota la memoria.
-Uso: estropear.py BINARIO CASOS SEMILLA archivo..."""
+"""Breaks valid files and checks that the viewer does not crash, hang or run out of memory.
+Usage: estropear.py BINARY CASES SEED FILE...   (PDF=1 tests PDF export instead)"""
 import sys,random,zipfile,io,re,subprocess,os,tempfile,resource,collections
 from concurrent.futures import ThreadPoolExecutor
 B,N,SEM=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); F=sys.argv[4:]
@@ -45,13 +45,13 @@ def uno(i):
     r=random.Random(f'{SEM}-{i}'); f=r.choice(F); q=f'{D}/{i}{os.path.splitext(f)[1]}'
     open(q,'wb').write(mutar(f,r))
     try:
-        # Con PDF=1 se prueba la exportación en vez del dibujo.
+        # With PDF=1 export is tested instead of drawing.
         o=['--pdf',q,f'{D}/{i}.png'] if os.environ.get('PDF') else ['--captura',q,f'{D}/{i}.png','--baja',str(r.choice([0,500,50000])),'--zoom',r.choice(['1','0.3','3'])]
         x=subprocess.run([B,*o],capture_output=True,text=True,timeout=20,preexec_fn=lim)
         e=x.stderr
         m=re.search(r"panicked at ([^\n]+)\n([^\n]*)",e)
-        res=('PANICO '+m[1]+' '+m[2][:90]) if m else ('error' if x.returncode==1 and e.startswith('rustyoffice: ') and os.environ.get('PDF') else f'SALIDA {x.returncode} {e[-200:]}' if x.returncode else ('error' if 'error:' in x.stdout else 'ok'))
-    except subprocess.TimeoutExpired: res='COLGADO'
+        res=('PANIC '+m[1]+' '+m[2][:90]) if m else ('error' if x.returncode==1 and e.startswith('rustyoffice: ') and os.environ.get('PDF') else f'EXIT {x.returncode} {e[-200:]}' if x.returncode else ('error' if 'error:' in x.stdout else 'ok'))
+    except subprocess.TimeoutExpired: res='HUNG'
     if os.path.exists(f'{D}/{i}.png'): os.unlink(f'{D}/{i}.png')
     if res in('ok','error'): os.unlink(q)
     return res,q
