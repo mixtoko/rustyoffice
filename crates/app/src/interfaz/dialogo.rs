@@ -9,7 +9,9 @@ mod condicional;
 mod datos;
 mod formato;
 mod grafico;
+mod filtrar;
 mod nombres;
+#[cfg(test)]
 pub(super) use nombres::Hace as HaceNombre;
 mod pegado;
 mod proteger;
@@ -61,6 +63,8 @@ pub(super) enum Abre {
     Desproteger(Option<u16>),
     /// Manage Names.
     Nombres,
+    /// Standard filter on a column; `u16::MAX` is the cursor's.
+    Estandar(u16),
 }
 
 /// Lo que dibuja un diálogo, fila a fila.
@@ -290,6 +294,7 @@ impl App {
                 Abre::Proteger(i) => self.abrir_proteger(i, true),
                 Abre::Desproteger(i) => self.abrir_proteger(i, false),
                 Abre::Nombres => self.abrir_nombres(),
+                Abre::Estandar(c) => self.abrir_estandar(c),
                 x => self.abrir_datos(x),
             }
             return;
