@@ -454,7 +454,7 @@ impl Editor {
             String::new()
         } else {
             let t: String = f.texto.chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
-            let v: Vec<String> = t.split('\n').map(|l| format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{}</w:pPr>{}</w:p>", if f.tipo == TipoForma::Cuadro { "" } else { "<w:jc w:val=\"center\"/>" }, if l.is_empty() { String::new() } else { format!("<w:r><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::arbol::escapar(l)) })).collect();
+            let v: Vec<String> = t.split('\n').map(|l| format!("<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/>{}</w:pPr>{}</w:p>", if f.tipo == TipoForma::Cuadro { "" } else { "<w:jc w:val=\"center\"/>" }, if l.is_empty() { String::new() } else { format!("<w:r><w:rPr><w:color w:val=\"000000\"/></w:rPr><w:t xml:space=\"preserve\">{}</w:t></w:r>", ooxml::arbol::escapar(l)) })).collect();
             format!("<wps:txbx><w:txbxContent>{}</w:txbxContent></wps:txbx>", v.join(""))
         };
         let cuerpo = format!("<wps:bodyPr rot=\"0\" vert=\"horz\" wrap=\"square\" lIns=\"91440\" tIns=\"45720\" rIns=\"91440\" bIns=\"45720\" anchor=\"{}\" anchorCtr=\"0\"><a:noAutofit/></wps:bodyPr>", if f.tipo == TipoForma::Cuadro { "t" } else { "ctr" });
