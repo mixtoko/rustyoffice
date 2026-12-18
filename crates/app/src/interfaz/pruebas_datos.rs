@@ -86,3 +86,36 @@ fn tabla_dinamica_desde_el_menu() {
     b.accion(Accion::Datos(Acc::Aceptar));
     assert_eq!((b.celda("B1"), b.celda("B5")), ("Cuenta de Ventas".into(), "4".into()));
 }
+
+#[test]
+fn agrupar_plegar_y_subtotales() {
+    let mut b = Banco::tabla();
+    b.a("A2");
+    b.app.tecla(Tecla::Aba, Mods { mayus: true, ..Default::default() }, None);
+    b.app.tecla(Tecla::Der, Mods { alt: true, mayus: true, ..Default::default() }, None);
+    b.pintar();
+    let nivel = |b: &Banco, f: u32| b.libro_datos().hoja().unwrap().esquema.filas.nivel(f);
+    assert_eq!((nivel(&b, 0), nivel(&b, 1), nivel(&b, 2), nivel(&b, 3)), (0, 1, 1, 0));
+    // The minus button sits on the summary row, below the group.
+    b.accion(Accion::Datos(Acc::Grupo(true, 3)));
+    let alto = |b: &Banco, f: u32| b.libro_datos().hoja().unwrap().alto.tam(f);
+    assert_eq!((alto(&b, 1), alto(&b, 2)), (0., 0.));
+    b.accion(Accion::Datos(Acc::Nivel(true, 2)));
+    assert!(alto(&b, 1) > 0. && alto(&b, 2) > 0.);
+    // Ungrouping with the keyboard leaves no outline.
+    b.a("A2");
+    b.app.tecla(Tecla::Aba, Mods { mayus: true, ..Default::default() }, None);
+    b.app.tecla(Tecla::Izq, Mods { alt: true, mayus: true, ..Default::default() }, None);
+    assert!(b.libro_datos().hoja().unwrap().esquema.filas.vacio());
+    // Subtotals by region on Ventas, with the panel.
+    b.a("A1");
+    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Datos(Acc::Subtotales));
+    assert!(matches!(b.app.datos.panel, Some(Panel::Subtotales(_))));
+    b.tecla(Tecla::Intro, false);
+    assert!(b.app.datos.panel.is_none());
+    assert_eq!((b.celda("A3"), b.celda("B3")), ("Norte Total".into(), "10".into()));
+    assert_eq!((b.celda("A10"), b.celda("B10")), ("Total general".into(), "42".into()));
+    b.tecla(Tecla::Letra('z'), true);
+    assert_eq!(b.celda("A3"), "Sur");
+}

@@ -352,7 +352,7 @@ pub struct Subtotales {
     pub funcion: u8,
     pub columnas: Vec<u32>,
 }
-/// Name shown in the label of each total, by SUBTOTAL code.
+/// Functions offered, by SUBTOTAL code.
 pub const FUNCIONES: [(u8, &str); 6] = [(9, "Suma"), (3, "Cuenta"), (1, "Promedio"), (4, "Máx."), (5, "Mín."), (6, "Producto")];
 const MAX_GRUPOS: usize = 2000;
 
@@ -385,7 +385,6 @@ impl Editor {
             }
         }
         let n = grupos.len() as u32;
-        let nombre = FUNCIONES.iter().find(|x| x.0 == s.funcion).map_or("Total", |x| x.1);
         let foco = Rango { f1: r.f1 + n + 1, ..r };
         self.entero(l, (i, foco), |e, l| {
             e.sin_apuntar(|e| -> R<()> {
@@ -412,12 +411,12 @@ impl Editor {
             let mut nivel = Niveles::default();
             for (j, g) in grupos.iter().enumerate() {
                 let (a, b) = (g.0 + j as u32, g.1 + j as u32);
-                let titulo = if g.2.is_empty() { format!("(vacío) Total {nombre}") } else { format!("{} Total {nombre}", g.2) };
+                let titulo = if g.2.is_empty() { "(vacío) Total".to_string() } else { format!("{} Total", g.2) };
                 total(e, l, &mut v, b + 1, titulo, a, b)?;
                 nivel.cambiar(a, b, 1);
             }
             let fin = r.f1 + n;
-            total(e, l, &mut v, fin + 1, format!("Total general {nombre}"), r.f0 + 1, fin)?;
+            total(e, l, &mut v, fin + 1, "Total general".to_string(), r.f0 + 1, fin)?;
             e.cambiar_sin_apuntar(l, vec![(i, v)])?;
             let h = Arc::make_mut(&mut l.hojas[i]);
             h.esquema.filas.cambiar(r.f0 + 1, fin, 1);
@@ -543,17 +542,21 @@ mod pruebas {
             let p = crate::referencia(a).unwrap();
             l.visible(&l.hojas[0], p.0, p.1)
         };
-        assert_eq!((ve(&l, "A4"), ve(&l, "B4"), ve(&l, "C4")), ("Norte Total Suma".into(), "15".into(), "3".into()));
-        assert_eq!((ve(&l, "A6"), ve(&l, "B6")), ("Sur Total Suma".into(), "20".into()));
-        assert_eq!((ve(&l, "A9"), ve(&l, "B9")), ("Este Total Suma".into(), "8".into()));
+        assert_eq!((ve(&l, "A4"), ve(&l, "B4"), ve(&l, "C4")), ("Norte Total".into(), "15".into(), "3".into()));
+        assert_eq!((ve(&l, "A6"), ve(&l, "B6")), ("Sur Total".into(), "20".into()));
+        assert_eq!((ve(&l, "A9"), ve(&l, "B9")), ("Este Total".into(), "8".into()));
         // The grand total skips the other subtotals.
-        assert_eq!((ve(&l, "A10"), ve(&l, "B10"), ve(&l, "A11")), ("Total general Suma".into(), "43".into(), "fin".into()));
+        assert_eq!((ve(&l, "A10"), ve(&l, "B10"), ve(&l, "A11")), ("Total general".into(), "43".into(), "fin".into()));
         let n = &l.hojas[0].esquema.filas;
         assert_eq!((0..11).map(|f| n.nivel(f)).collect::<Vec<_>>(), vec![0, 2, 2, 1, 2, 1, 2, 2, 1, 0, 0]);
         // Level 2 leaves only the totals.
         e.nivel_esquema(&mut l, 0, true, 2).unwrap();
         assert_eq!((l.hojas[0].alto.tam(1), l.hojas[0].alto.tam(3) > 0.), (0., true));
         let b = e.bytes(&l).unwrap();
+        // To open it with other programs: ESQUEMA=/path/file.xlsx cargo test subtotales_con_esquema
+        if let Ok(p) = std::env::var("ESQUEMA") {
+            std::fs::write(p, &b).unwrap();
+        }
         let l2 = Libro::de_paquete(&mut ooxml::Paquete::de_bytes(b).unwrap(), &mut |_| {}).unwrap();
         assert_eq!(l2.hojas[0].esquema.filas, l.hojas[0].esquema.filas);
         assert_eq!(ve(&l2, "B10"), "43");
