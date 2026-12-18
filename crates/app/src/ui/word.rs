@@ -92,6 +92,9 @@ impl App {
     }
     pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         if matches!(a, Action::Copy | Action::Cut) {
+            if let Some(r) = self.copy_writer_object(a == Action::Cut) {
+                return r;
+            }
             let id = self.tabs.get(self.current)?.id;
             let Some(View::Word(v)) = self.view() else { return None };
             let s = v.copy();

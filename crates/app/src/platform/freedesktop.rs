@@ -138,9 +138,9 @@ pub fn ctrl(m: ModifiersState) -> bool {
 /// Files opened from outside arrive as arguments here.
 pub fn external_documents(_: EventSender) {}
 
-/// Wayland clipboard (smithay-clipboard and `clipboard`); on X11, `x11_clipboard`.
+/// The clipboard and PRIMARY: `clipboard` on Wayland, `x11_clipboard` on X11.
 #[derive(Default)]
-pub struct Clipboard(Option<smithay_clipboard::Clipboard>, crate::x11_clipboard::Lazy);
+pub struct Clipboard(Option<crate::clipboard::Wayland>, crate::x11_clipboard::Lazy);
 impl Clipboard {
     /// Once the window exists. Also listens for files dropped on it, which winit does not do on Wayland.
     pub fn connect(&mut self, e: &ActiveEventLoop, _: &Window, sender: EventSender) {
@@ -148,9 +148,8 @@ impl Clipboard {
             Ok(RawDisplayHandle::Wayland(d)) => {
                 // SAFETY: the connection lives until `exiting`, which ends the process.
                 unsafe {
-                    self.0 = Some(smithay_clipboard::Clipboard::new(d.display.as_ptr()));
+                    self.0 = Some(crate::clipboard::Wayland::listen(d.display.as_ptr(), sender.clone()));
                     crate::dnd::listen(d.display.as_ptr(), sender);
-                    crate::clipboard::listen(d.display.as_ptr());
                 }
             }
             // Nothing is opened yet: the first copy, paste or selection does it.
@@ -158,43 +157,77 @@ impl Clipboard {
             _ => {}
         }
     }
-    /// Can carry HTML as well as text.
-    pub fn with_format(&self) -> bool {
-        self.0.is_some() || self.1.on()
-    }
-    /// Copies the text, and the HTML with it when there is some.
-    pub fn copy(&mut self, s: String, html: Option<String>) {
+    /// Takes the clipboard with what was copied: its text now, the rest when asked.
+    pub fn copy(&mut self, o: std::sync::Arc<crate::clip::Offer>) {
         if self.1.on() {
-            return self.1.copy(s, html);
+            return self.1.copy(o);
         }
-        if html.is_some_and(|h| crate::clipboard::copy(s.clone(), h)) {
-            return;
+        if let Some(w) = &self.0 {
+            w.copy(o);
         }
-        if let Some(p) = &self.0 {
-            p.store(s);
-        }
-    }
-    pub fn paste(&mut self) -> Option<String> {
-        if self.1.on() {
-            return self.1.paste_text();
-        }
-        self.0.as_ref().and_then(|p| p.load().ok())
-    }
-    /// The HTML another program left on the clipboard, if any.
-    pub fn html(&mut self) -> Option<String> {
-        if self.1.on() {
-            return self.1.paste_html();
-        }
-        crate::clipboard::html()
     }
     /// Before the connection the other threads use is closed. On X11 the clipboard manager,
     /// if there is one, takes a copy of what was copied here.
     pub fn release(&mut self) {
-        self.0 = None;
         self.1.hand_over();
     }
-    /// The X11 clipboard, for what only X11 has: PRIMARY, images and activation.
+    /// The X11 clipboard, for bringing the window forward.
     pub fn x11(&mut self) -> Option<&mut crate::x11_clipboard::Lazy> {
         self.1.on().then_some(&mut self.1)
+    }
+    /// PRIMARY follows whether something is selected in the window.
+    pub fn selection_changed(&mut self, has: bool) {
+        if self.1.on() {
+            self.1.selection_changed(has);
+        } else if let Some(w) = &self.0 {
+            w.selection_changed(has);
+        }
+    }
+    pub fn owns_primary(&self) -> bool {
+        if self.1.on() {
+            self.1.owns_primary()
+        } else {
+            self.0.as_ref().is_some_and(|w| w.owns_primary())
+        }
+    }
+    /// What another program has selected.
+    pub fn read_primary(&mut self) -> Option<String> {
+        if self.1.on() {
+            self.1.read_primary()
+        } else {
+            self.0.as_ref()?.read_primary()
+        }
+    }
+    /// Another program asked for the text selected here: this is it.
+    pub fn answer_primary(&mut self, text: Option<String>) {
+        if self.1.on() {
+            self.1.answer_primary(text);
+        } else if let Some(w) = &self.0 {
+            w.answer_primary(text);
+        }
+    }
+    /// Whether PRIMARY can be asked for: on X11 always, on Wayland if the compositor has it.
+    pub fn has_primary(&self) -> bool {
+        self.1.on() || self.0.as_ref().is_some_and(|w| w.has_primary())
+    }
+}
+impl crate::clip::Source for Clipboard {
+    fn text(&mut self) -> Option<String> {
+        if self.1.on() {
+            return self.1.text();
+        }
+        self.0.as_mut()?.text()
+    }
+    fn has(&mut self, mime: &str) -> bool {
+        if self.1.on() {
+            return self.1.has(mime);
+        }
+        self.0.as_mut().is_some_and(|w| w.has(mime))
+    }
+    fn read(&mut self, mime: &str) -> Option<Vec<u8>> {
+        if self.1.on() {
+            return self.1.read(mime);
+        }
+        self.0.as_mut()?.read(mime)
     }
 }

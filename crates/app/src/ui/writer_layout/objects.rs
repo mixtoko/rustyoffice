@@ -70,6 +70,11 @@ fn stretch(c: Rect, t: u8, dx: f32, dy: f32, proportional: bool) -> Rect {
 }
 
 impl App {
+    /// Bytes and extension of the chosen picture, for copying it.
+    pub(in crate::ui) fn selected_image(&mut self) -> Option<(Vec<u8>, String)> {
+        let id = self.writer_layout.object.as_ref().filter(|o| o.tab == self.layout_tab())?.ov.id;
+        self.vw_layout()?.with_editor_mut(|e| e.image_data(id)).flatten()
+    }
     pub(in crate::ui) fn object_selected(&self) -> bool {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }
