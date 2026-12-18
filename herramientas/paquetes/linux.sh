@@ -98,9 +98,10 @@ Section: editors
 Priority: optional
 Homepage: https://github.com/mixtoko/rustyoffice
 Description: fast, lightweight office suite (pre-alpha)
- RustyOffice opens and edits Word, Excel and PowerPoint files, starts in a
- few dozen milliseconds and uses no CPU while idle. It comes as RustyWriter,
- RustyCalc, RustyImpress and a launcher. Pre-alpha: keep backups.
+ RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files,
+ starts in a few dozen milliseconds and uses no CPU while idle. It comes as
+ RustyWriter, RustyCalc, RustyImpress, RustyDraw and a launcher. Pre-alpha:
+ keep backups.
 CONTROL
 dpkg-deb --root-owner-group -Zxz --build "$D" "$OUT/${NAME}_${DV}_$DA.deb" >/dev/null
 
@@ -117,9 +118,9 @@ License: MPL-2.0 AND OFL-1.1
 URL: https://github.com/mixtoko/rustyoffice
 Recommends: xdg-utils
 %description
-RustyOffice opens and edits Word, Excel and PowerPoint files, starts in a few dozen
-milliseconds and uses no CPU while idle. It comes as RustyWriter, RustyCalc,
-RustyImpress and a launcher. Pre-alpha: keep backups.
+RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files, starts in a
+few dozen milliseconds and uses no CPU while idle. It comes as RustyWriter, RustyCalc,
+RustyImpress, RustyDraw and a launcher. Pre-alpha: keep backups.
 %install
 cp -a $T/rpmtree/. %{buildroot}/
 %files
@@ -140,7 +141,7 @@ cat > "$A/AppRun" <<'APPRUN'
 # Called through a link named after a component (rustywriter…), open that component.
 HERE=$(dirname "$(readlink -f "$0")")
 n=$(basename "${ARGV0:-rustyoffice}"); n=${n%%.AppImage}; n=${n%%-*}
-case $n in rustywriter|rustycalc|rustyimpress) set -- --componente "$n" "$@" ;; esac
+case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --componente "$n" "$@" ;; esac
 exec "$HERE/usr/bin/rustyoffice" "$@"
 APPRUN
 chmod 755 "$A/AppRun"

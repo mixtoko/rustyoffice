@@ -28,9 +28,9 @@ modules:
     buildsystem: simple
     build-commands:
       - install -Dm755 bin/rustyoffice /app/bin/rustyoffice
-      - for c in rustywriter rustycalc rustyimpress; do ln -s rustyoffice /app/bin/\$c; done
-      - for c in rustyoffice rustywriter rustycalc rustyimpress; do install -Dm644 share/icons/hicolor/scalable/apps/\$c.svg /app/share/icons/hicolor/scalable/apps/io.github.mixtoko.\$c.svg; done
-      - for c in rustyoffice rustywriter rustycalc rustyimpress; do bin/rustyoffice --escritorio \$c \$c | sed "s/^Icon=.*/Icon=io.github.mixtoko.\$c/" > \$c.desktop; install -Dm644 \$c.desktop /app/share/applications/io.github.mixtoko.\$c.desktop; done
+      - for c in rustywriter rustycalc rustyimpress rustydraw; do ln -s rustyoffice /app/bin/\$c; done
+      - for c in rustyoffice rustywriter rustycalc rustyimpress rustydraw; do install -Dm644 share/icons/hicolor/scalable/apps/\$c.svg /app/share/icons/hicolor/scalable/apps/io.github.mixtoko.\$c.svg; done
+      - for c in rustyoffice rustywriter rustycalc rustyimpress rustydraw; do bin/rustyoffice --escritorio \$c \$c | sed "s/^Icon=.*/Icon=io.github.mixtoko.\$c/" > \$c.desktop; install -Dm644 \$c.desktop /app/share/applications/io.github.mixtoko.\$c.desktop; done
       - install -Dm644 share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml /app/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml
     sources:
       - type: archive
