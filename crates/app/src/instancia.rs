@@ -107,7 +107,8 @@ mod pruebas {
         atender(l, move |v| tx.send(v).unwrap());
         let v = vec![PathBuf::from("/a b/ñ.docx"), PathBuf::from("/c.xlsx")];
         assert!(matches!(papel(&s, &v), Papel::Enviado));
-        assert_eq!(rx.recv_timeout(ESPERA).unwrap(), v);
+        // A launch token inherited from the environment travels too; it is not a path.
+        assert_eq!(crate::activar::separar(rx.recv_timeout(ESPERA).unwrap()).1, v);
         std::fs::remove_file(&s).unwrap();
     }
     #[cfg(unix)]
