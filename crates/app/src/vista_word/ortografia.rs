@@ -224,6 +224,12 @@ impl Revisor {
         self.personal_pedido = true;
         self.version += 1;
     }
+    /// For tests: behave as if no dictionary for this code were installed, whatever the
+    /// machine has (CI runners ship an English dictionary, this machine does not).
+    #[cfg(test)]
+    pub fn sin_diccionario(&mut self, codigo: &str) {
+        self.alias.insert(codigo.into(), None);
+    }
     pub fn ignorar(&mut self, w: &str) {
         self.ignoradas.insert(w.to_string());
         self.version += 1;
@@ -632,6 +638,7 @@ pub mod pruebas {
     fn idiomas_trozos_y_sin_revision() {
         let r = revisor();
         let mut r = r.lock().unwrap();
+        r.sin_diccionario("en-US");
         let en = idioma::numero("en-US");
         let es = idioma::numero("es-ES");
         let g = pagina(&[

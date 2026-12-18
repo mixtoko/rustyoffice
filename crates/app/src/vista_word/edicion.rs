@@ -6,10 +6,13 @@ use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
 mod maqueta;
 pub use maqueta::{BordeColumna, CambiosNav, ObjetoVisto};
+pub(super) mod combinar;
+
+mod ecuacion;
 
 /// Lo necesario para editar. Existe desde que se pone el cursor.
 pub(super) struct Edita {
-    ed: Editor,
+    pub(super) ed: Editor,
     estilos: Vec<(String, String)>,
     /// Formato elegido para lo próximo que se escriba.
     pendiente: Vec<FormatoC>,
@@ -49,6 +52,10 @@ impl VistaWord {
     }
     pub fn con_editor(&self) -> bool {
         self.edita.is_some()
+    }
+    /// The document being edited, whose paragraphs carry ids.
+    pub fn documento(&self) -> Option<&documento::Documento> {
+        self.edita.as_ref().map(|e| &e.ed.doc)
     }
     pub fn cambiado(&self) -> bool {
         self.edita.as_ref().is_some_and(|e| e.ed.cambiado())
@@ -99,7 +106,14 @@ impl VistaWord {
     }
     fn posicion_de(&self, s: Sitio) -> Option<Pos> {
         let mut mejor: Option<(u32, Pos)> = None;
-        for (pag, g) in self.paginas.iter().enumerate() {
+        // Un encabezado sale en muchas páginas: se busca primero en la del cursor.
+        let n = self.paginas.len();
+        let desde = match &self.edita {
+            Some(e) if e.ed.en_zona(s.p) => self.sel.map_or(0, |x| x.1.pag.min(n.saturating_sub(1))),
+            _ => 0,
+        };
+        for pag in (desde..n).chain(0..desde) {
+            let g = &self.paginas[pag];
             for (txt, t) in g.textos.iter().enumerate().filter(|x| x.1.sale.p == s.p) {
                 let (a, b) = (t.sale.ini, t.hasta());
                 let byte = |i: u32| if t.sale.fijo { (i > a) as usize } else { (i - a) as usize };
@@ -117,8 +131,8 @@ impl VistaWord {
         }
         mejor.map(|m| m.1)
     }
-    fn seleccion(&self) -> Result<Seleccion, String> {
-        const M: &str = "Pon el cursor en el texto del documento: los encabezados, pies y notas no se editan aquí";
+    pub(super) fn seleccion(&self) -> Result<Seleccion, String> {
+        const M: &str = "Pon el cursor en el texto del documento";
         let (a, b) = self.sel.ok_or(M)?;
         if a == b {
             let s = self.sitio(a).ok_or(M)?;
@@ -127,7 +141,7 @@ impl VistaWord {
         let (x, y) = (self.sitio_cerca(a, a > b).ok_or(M)?, self.sitio_cerca(b, b > a).ok_or(M)?);
         Ok((x, y))
     }
-    fn poner_sel(&mut self, s: Seleccion) {
+    pub(super) fn poner_sel(&mut self, s: Seleccion) {
         self.sel = self.posicion_de(s.0).zip(self.posicion_de(s.1));
         self.ver_cursor();
     }
@@ -169,14 +183,19 @@ impl VistaWord {
         self.rehacer(f, r);
         Ok(())
     }
-    fn rehacer(&mut self, f: &mut Fuentes, s: Seleccion) {
+    pub(super) fn rehacer(&mut self, f: &mut Fuentes, s: Seleccion) {
         let Some(e) = &mut self.edita else { return };
         let mut p = std::mem::take(&mut self.paginas);
         let c = e.ed.tomar_cambio();
         e.fondo.cambio(c);
+        self.cuenta.cambio(c, &e.ed.doc);
         let hecho = match c {
             Cambio::Nada => true,
             Cambio::Parrafo(i, b) => maquetacion::retocar(&e.ed.doc, f, i, b, &mut p, &mut e.hitos),
+            Cambio::Comentarios => {
+                maquetacion::refrescar_globos(&e.ed.doc, &mut p);
+                true
+            }
             Cambio::Todo => false,
         };
         if !hecho {
@@ -226,6 +245,7 @@ impl VistaWord {
             Some(self.sitio(Pos { pag: *i, txt: q.0, byte: q.1 }).ok_or("los encabezados, pies y notas no se editan aquí")?)
         };
         let e = self.edita.as_mut().ok_or("sin editor")?;
+        e.ed.busqueda = self.busqueda;
         let s = solo.unwrap_or(e.ed.inicio());
         let (n, s) = e.ed.reemplazar(de, a, solo, (s, s))?;
         let (x, y, sel) = (self.x, self.y, self.sel);

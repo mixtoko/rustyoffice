@@ -270,7 +270,7 @@ impl App {
             v.push(("Ancho (cm)", Valor::Texto(Campo::nuevo(if linea { "6" } else { "5" }))));
             v.push(("Alto (cm)", Valor::Texto(Campo::nuevo(if linea { "0" } else { "3" }))));
             let d = Dialogo::nuevo(&format!("Insertar: {}", nombre.to_lowercase()), Para::Forma(tipo), v, pestana);
-            return self.abrir_dialogo(d);
+            return self.abrir_dlg_maq(d);
         }
         let Some(ov) = self.elegido_al_dia() else { return };
         let id = ov.id;
@@ -298,30 +298,30 @@ impl App {
             }
             Am::Tam => {
                 let d = Dialogo::nuevo("Tamaño", Para::Tam(id, i.ancho / i.alto.max(0.01)), vec![("Ancho (cm)", Valor::Texto(Campo::nuevo(&cm(i.ancho)))), ("Alto (cm)", Valor::Texto(Campo::nuevo(&cm(i.alto)))), ("Mantener la proporción", Valor::Si(i.imagen))], pestana);
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             Am::Recortar => {
                 let p = |v: f32| format!("{}", (v * 100.).round());
                 let d = Dialogo::nuevo("Recortar (en % de la imagen)", Para::Recorte(id), vec![("Izquierda", Valor::Texto(Campo::nuevo(&p(i.recorte[0])))), ("Arriba", Valor::Texto(Campo::nuevo(&p(i.recorte[1])))), ("Derecha", Valor::Texto(Campo::nuevo(&p(i.recorte[2])))), ("Abajo", Valor::Texto(Campo::nuevo(&p(i.recorte[3]))))], pestana);
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             Am::Borde => {
                 let (g, c) = i.borde.map_or((0.75, None), |b| (b.0, Some(b.1)));
                 let d = Dialogo::nuevo(if i.forma { "Contorno" } else { "Borde" }, Para::Borde(id), vec![("Color", elige_color(c)), ("Grosor (pt)", Valor::Texto(Campo::nuevo(&format!("{g}").replace('.', ","))))], pestana);
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             Am::Relleno => {
                 let d = Dialogo::nuevo("Relleno", Para::Relleno(id), vec![("Color", elige_color(i.relleno))], pestana);
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             Am::Alternativo => {
                 let d = Dialogo::nuevo("Texto alternativo", Para::Alternativo(id), vec![("Descripción", Valor::Texto(Campo::nuevo(&i.alternativo)))], pestana);
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             Am::TextoForma => {
                 let s = self.vw_maq().and_then(|v| v.con_ed(|e| e.texto_forma(id))).flatten().unwrap_or_default();
                 let d = Dialogo::nuevo("Texto de la forma (Mayús+Intro: otra línea)", Para::TextoForma(id), vec![("Texto", Valor::Lineas(Campo::nuevo(&s)))], pestana);
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             _ => {}
         }

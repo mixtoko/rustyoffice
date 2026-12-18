@@ -153,12 +153,12 @@ impl App {
             }
             Am::NuevoEstilo => {
                 let d = Dialogo::nuevo("Nuevo estilo desde la selección", Para::NuevoEstilo, vec![("Nombre", Valor::Texto(Campo::nuevo("Mi estilo"))), ("Tipo", Valor::Elige(0, vec!["Párrafo".into(), "Carácter".into()]))], self.pestana_maq());
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             Am::Modificar(i) => {
                 let Some(e) = info(i) else { return };
                 let d = self.dialogo_estilo(&e);
-                self.abrir_dialogo(d);
+                self.abrir_dlg_maq(d);
             }
             _ => {}
         }

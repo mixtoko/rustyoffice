@@ -84,6 +84,8 @@ pub struct Estilo {
     pub giro: i16,
     /// Se puede cambiar aunque la hoja esté protegida.
     pub libre: bool,
+    /// Con la hoja protegida no se enseña la fórmula.
+    pub oculta: bool,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Diferencial {
@@ -278,6 +280,7 @@ impl Estilos {
                 reducir: si("shrinkToFit"),
                 sangria: a.and_then(|a| a.num("indent")).unwrap_or(0).min(250),
                 libre: x.hijo("protection").is_some_and(|p| matches!(p.atr("locked"), Some("0" | "false"))),
+                oculta: x.hijo("protection").is_some_and(|p| matches!(p.atr("hidden"), Some("1" | "true"))),
                 giro: match giro {
                     91..=180 => 90 - giro,
                     0..=90 | 255 => giro,

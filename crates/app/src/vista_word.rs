@@ -1,5 +1,7 @@
 //! Vista de un documento de Word: hojas separadas con desplazamiento continuo.
 mod edicion;
+pub mod mas;
+mod papel;
 pub mod ortografia;
 pub use edicion::{BordeColumna, CambiosNav, ObjetoVisto};
 use crate::{Caja, Tema};
@@ -16,10 +18,8 @@ struct Pos {
     txt: usize,
     byte: usize,
 }
-pub struct Laminas {
-    pub ocultas: Vec<bool>,
-    pub notas: Vec<String>,
-}
+/// Las presentaciones ya tienen vista propia (`interfaz::proyector`).
+pub struct Laminas;
 #[derive(Default)]
 pub struct VistaWord {
     pub paginas: Vec<Pagina>,
@@ -33,6 +33,8 @@ pub struct VistaWord {
     sel: Option<(Pos, Pos)>,
     pub hallazgos: Vec<(usize, Vec<(usize, usize, usize)>)>,
     pub cual: usize,
+    /// Distinguir mayúsculas y solo palabras completas.
+    pub busqueda: documento::edicion::Busqueda,
     /// Zoom puesto por el usuario: no se vuelve a ajustar al ancho.
     tocado: bool,
     edita: Option<Box<edicion::Edita>>,
@@ -40,6 +42,13 @@ pub struct VistaWord {
     pub laminas: Option<Laminas>,
     /// Por qué no se puede editar.
     pub no_editable: Option<String>,
+    /// Mail merge preview.
+    previa: Option<Box<edicion::combinar::Previa>>,
+    /// Columna de comentarios a la derecha de las páginas, en puntos.
+    extra: f32,
+    /// Se editan los encabezados y pies, y no el cuerpo.
+    en_zona: bool,
+    cuenta: mas::Cuentas,
     /// Palabras desconocidas de cada página.
     pub erratas: ortografia::Erratas,
 }
@@ -52,7 +61,7 @@ impl VistaWord {
     }
     /// Páginas de una lectura nueva del archivo.
     pub fn actualizar(&mut self, p: Vec<Pagina>) {
-        (self.edita, self.no_editable) = (None, None);
+        (self.edita, self.no_editable, self.previa) = (None, None, None);
         self.poner_paginas(p);
     }
     fn poner_paginas(&mut self, p: Vec<Pagina>) {
@@ -67,6 +76,7 @@ impl VistaWord {
         self.paginas = p;
         self.sel = None;
         self.hallazgos.clear();
+        self.medir_globos();
     }
     fn k(&self) -> f32 {
         self.zoom * PPP
@@ -84,7 +94,7 @@ impl VistaWord {
     }
     pub fn ajustar_ancho(&mut self) {
         if self.ancho > 0. {
-            self.poner_zoom((self.area[2] - 2. * HUECO) / (self.ancho * PPP));
+            self.poner_zoom((self.area[2] - 2. * HUECO) / ((self.ancho + self.extra) * PPP));
             self.x = 0.;
         }
     }
@@ -111,7 +121,7 @@ impl VistaWord {
         if vertical {
             (self.y, self.area[3] as f64, self.arriba(self.paginas.len()).max(self.area[3] as f64))
         } else {
-            (self.x, self.area[2] as f64, ((self.ancho * self.k() + 2. * HUECO) as f64).max(self.area[2] as f64))
+            (self.x, self.area[2] as f64, (((self.ancho + self.extra) * self.k() + 2. * HUECO) as f64).max(self.area[2] as f64))
         }
     }
     pub fn ir(&mut self, vertical: bool, p: f64) {
@@ -135,7 +145,7 @@ impl VistaWord {
     }
     fn origen(&self, i: usize) -> (f32, f32) {
         let w = self.paginas[i].ancho * self.k();
-        let libre = self.area[2] - (self.ancho * self.k()).max(w);
+        let libre = self.area[2] - ((self.ancho + self.extra) * self.k()).max(w);
         let x = self.area[0] + (libre / 2.).max(HUECO) + (self.ancho * self.k() - w) / 2. - self.x as f32;
         (x, self.area[1] + (self.arriba(i) - self.y) as f32)
     }
@@ -234,7 +244,7 @@ impl VistaWord {
             .textos
             .iter()
             .enumerate()
-            .filter(|t| !editable || t.1.sale.p != 0)
+            .filter(|t| (!editable || t.1.sale.p != 0) && self.admite(t.1.sale.p))
             .min_by(|(_, a), (_, b)| {
                 let d = |t: &TextoPag| lejos(y, t.y, t.h) * 100. + lejos(x, t.x, t.w);
                 d(a).total_cmp(&d(b))
@@ -242,6 +252,8 @@ impl VistaWord {
         Some(Pos { pag, txt, byte: self.byte_en(t, x) })
     }
     pub fn pulsar(&mut self, x: f32, y: f32, ampliar: bool, veces: u32) {
+        self.salir_previa();
+        self.tocar_zona(x, y, veces);
         let Some(p) = self.posicion(x, y) else { return };
         self.cursor_movido();
         self.sel = Some(match (ampliar, self.sel) {
@@ -352,17 +364,23 @@ impl VistaWord {
     fn hallar(&mut self, que: &str) {
         self.hallazgos.clear();
         self.cual = 0;
-        let aguja: Vec<char> = que.chars().flat_map(char::to_lowercase).collect();
+        let o = self.busqueda;
+        let baja = |c: char| -> Vec<char> { if o.mayusculas { vec![c] } else { c.to_lowercase().collect() } };
+        let aguja: Vec<char> = que.chars().flat_map(baja).collect();
         if aguja.is_empty() {
             return;
         }
+        let suelta = |v: &[(char, usize, usize, usize)], k: usize, n: usize| {
+            let borde = |c: Option<&(char, usize, usize, usize)>| c.is_none_or(|c| !documento::edicion::de_palabra(c.0));
+            !o.palabra || borde(k.checked_sub(1).and_then(|k| v.get(k))) && borde(v.get(k + n))
+        };
         for (i, p) in self.paginas.iter().enumerate() {
             // Cada carácter en minúscula con el sitio del que procede.
             let mut v: Vec<(char, usize, usize, usize)> = vec![];
             for (q, t) in p.textos.iter().enumerate() {
                 for (b, c) in t.forma.texto.char_indices() {
                     let c = if c == '\u{a0}' { ' ' } else { c };
-                    v.extend(c.to_lowercase().map(|m| (m, q, b, b + c.len_utf8())));
+                    v.extend(baja(c).into_iter().map(|m| (m, q, b, b + c.len_utf8())));
                 }
                 if t.tras != Tras::Nada {
                     v.push(('\n', q, usize::MAX, 0));
@@ -370,7 +388,7 @@ impl VistaWord {
             }
             let mut k = 0;
             while k + aguja.len() <= v.len() && self.hallazgos.len() < 100_000 {
-                if !aguja.iter().zip(&v[k..]).all(|(a, b)| *a == b.0) {
+                if !aguja.iter().zip(&v[k..]).all(|(a, b)| *a == b.0) || !suelta(&v, k, aguja.len()) {
                     k += 1;
                     continue;
                 }

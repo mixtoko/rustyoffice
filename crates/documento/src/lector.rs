@@ -163,36 +163,12 @@ impl Lec<'_> {
     }
 
     fn ecuacion(&mut self, n: &Nodo, prop: &Arc<PropC>, v: &mut Vec<Trozo>) {
-        self.avisar("ecuaciones mostradas como texto simple");
-        fn texto(n: &Nodo, o: &mut String) {
-            match &*n.nombre {
-                "t" => o.push_str(&n.texto),
-                "f" => {
-                    o.push('(');
-                    n.hijo("num").iter().for_each(|x| texto(x, o));
-                    o.push_str(")/(");
-                    n.hijo("den").iter().for_each(|x| texto(x, o));
-                    o.push(')');
-                }
-                "sup" => {
-                    o.push('^');
-                    n.hijos.iter().for_each(|x| texto(x, o));
-                }
-                "sub" => {
-                    o.push('_');
-                    n.hijos.iter().for_each(|x| texto(x, o));
-                }
-                "rad" => {
-                    o.push_str("√(");
-                    n.hijo("e").iter().for_each(|x| texto(x, o));
-                    o.push(')');
-                }
-                _ => n.hijos.iter().for_each(|x| texto(x, o)),
+        for (i, (e, id)) in crate::formulas::leer(n).into_iter().enumerate() {
+            if i > 0 {
+                self.pon(v, prop, Cont::SaltoLinea, 0, false);
             }
+            self.pon(v, prop, Cont::Ecuacion(Arc::new(e)), id, false);
         }
-        let mut s = String::new();
-        texto(n, &mut s);
-        self.pon(v, prop, Cont::Texto(s), 0, false);
     }
 
     /// Añade contenido y apunta de qué elemento sale.
@@ -257,6 +233,7 @@ impl Lec<'_> {
         });
         let mut trozos = vec![];
         self.contenido(n, &base, None, &mut trozos);
+        crate::formulas::ajustar(n, &mut p, &trozos);
         // Un campo que no se cierra ocultaría el resto del documento.
         if let Some(i) = self.campos.iter().position(|k| !k.resultado || k.tipo != TipoCampo::Otro) {
             let k = self.campos.drain(i..).next();
@@ -478,7 +455,11 @@ impl Lec<'_> {
         let campos = std::mem::take(&mut self.campos);
         self.marca_nota = Some(marca.clone());
         self.en_nota = true;
+        // La nota es otro texto: no está dentro de los comentarios ni de los cambios de su referencia.
+        let abiertos = std::mem::take(&mut self.abiertos);
+        let revision = self.revision.take();
         let bloques = self.bloques(&n, &[]);
+        (self.abiertos, self.revision) = (abiertos, revision);
         self.en_nota = false;
         self.marca_nota = None;
         self.campos = campos;
@@ -1209,6 +1190,13 @@ impl Documento {
     /// Lee el documento a partir de su contenido ya analizado. Las imágenes se reutilizan.
     pub fn leer(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes) -> Result<Documento, Error> {
         Self::leer_con(q, parte, n, imagenes, &HashMap::new())
+    }
+    /// Solo los comentarios, para cuando cambian sin tocar el texto.
+    pub fn comentarios_con(q: &mut Paquete, parte: &str, extra: &Partes) -> Vec<Comentario> {
+        let rels = q.relaciones(parte);
+        let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
+        let xml_de = |q: &mut Paquete, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
+        leer_comentarios(xml_de(q, "comments"), xml_de(q, "commentsExtended")).1
     }
     /// Como `leer`, con otras partes ya analizadas (notas, comentarios, encabezados) que mandan sobre las del paquete.
     pub fn leer_con(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes, extra: &Partes) -> Result<Documento, Error> {
