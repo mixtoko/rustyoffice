@@ -1,0 +1,337 @@
+use super::*;
+use super::modelo::*;
+use dibujo::Fuentes;
+use std::path::PathBuf;
+
+/// ODP hecho por LibreOffice a partir de `pruebas/hacer_pptx.py`.
+fn fijo(n: &str) -> Vec<u8> {
+    std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pruebas").join(n)).unwrap()
+}
+
+fn temporal(n: &str, b: &[u8]) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("oficina-odf-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join(n);
+    std::fs::write(&p, b).unwrap();
+    p
+}
+
+fn abrir(b: &[u8], n: &str) -> presentacion::Presentacion {
+    // Para mirarlo a mano: ODF_VOLCAR=carpeta cargo test.
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(PathBuf::from(d).join(n), b);
+    }
+    let p = temporal(n, b);
+    let r = presentacion::abrir(&p, &mut Fuentes::default(), &mut |_| {}).unwrap();
+    let _ = std::fs::remove_file(p);
+    r
+}
+
+#[test]
+fn odp_de_libreoffice_a_pptx() {
+    let c = a_pptx(&fijo("laminas.odp")).unwrap();
+    let p = abrir(&c.bytes, "a.pptx");
+    assert_eq!(p.paginas.len(), 6, "{:?}", c.avisos);
+    let textos: Vec<String> = p.paginas.iter().map(|g| g.texto()).collect();
+    for (i, t) in textos.iter().enumerate() {
+        eprintln!("--- {i}\n{t}");
+    }
+    assert!(textos[0].contains("Presentación de prueba") && textos[0].contains("ñandú"));
+    assert!(textos[1].contains("Segundo nivel") && textos[1].contains("negrita"));
+    assert_eq!(p.ocultas, [false, false, false, true, false, false]);
+    assert_eq!(p.notas[1], "Notas del orador uno");
+    eprintln!("{:?} {:?}", c.avisos, p.avisos);
+}
+
+#[test]
+fn pptx_a_odp_y_vuelta() {
+    let orig = fijo("laminas.pptx");
+    let c = de_pptx(&orig).unwrap();
+    eprintln!("avisos: {:?}", c.avisos);
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(PathBuf::from(d).join("b.odp"), &c.bytes);
+    }
+    let vuelta = a_pptx(&c.bytes).unwrap();
+    let a = abrir(&orig, "orig.pptx");
+    let b = abrir(&vuelta.bytes, "vuelta.pptx");
+    assert_eq!(a.paginas.len(), b.paginas.len());
+    for (x, y) in a.paginas.iter().zip(&b.paginas) {
+        assert_eq!(x.texto(), y.texto());
+    }
+    assert_eq!(a.ocultas, b.ocultas);
+    assert_eq!(a.notas, b.notas);
+}
+
+/// Un ODP con los elementos nativos de LibreOffice (rect, elipse, polígono, camino...).
+fn odp_nativo() -> Vec<u8> {
+    use std::io::{Read, Write};
+    let mut png = vec![];
+    zip::ZipArchive::new(std::io::Cursor::new(fijo("laminas.pptx"))).unwrap().by_name("ppt/media/a.png").unwrap().read_to_end(&mut png).unwrap();
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:smil="urn:oasis:names:tc:opendocument:xmlns:smil-compatible:1.0" office:version="1.3""#;
+    let estilos = format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {ns}><office:styles>
+<draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/>
+<style:style style:name="Fondo-title" style:family="presentation"><style:graphic-properties draw:fill="none" draw:stroke="none"/><style:paragraph-properties fo:text-align="center"/><style:text-properties fo:font-size="40pt" fo:color="#202020"/></style:style>
+<style:style style:name="Fondo-outline1" style:family="presentation"><style:graphic-properties draw:fill="none" draw:stroke="none"><text:list-style style:name="Fondo-outline1"><text:list-level-style-bullet text:level="1" text:bullet-char="●"><style:list-level-properties text:space-before="0.3cm" text:min-label-width="0.9cm"/></text:list-level-style-bullet><text:list-level-style-bullet text:level="2" text:bullet-char="–"><style:list-level-properties text:space-before="1.6cm" text:min-label-width="0.8cm"/></text:list-level-style-bullet></text:list-style></style:graphic-properties><style:text-properties fo:font-size="28pt"/></style:style>
+<style:style style:name="Fondo-outline2" style:family="presentation" style:parent-style-name="Fondo-outline1"><style:text-properties fo:font-size="24pt"/></style:style>
+</office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm" style:print-orientation="landscape"/></style:page-layout>
+<style:style style:name="Mdp1" style:family="drawing-page"><style:drawing-page-properties draw:fill="solid" draw:fill-color="#fff8e0"/></style:style></office:automatic-styles>
+<office:master-styles><style:master-page style:name="Fondo" style:page-layout-name="PM1" draw:style-name="Mdp1">
+<draw:frame presentation:style-name="Fondo-title" presentation:class="title" svg:x="1cm" svg:y="0.5cm" svg:width="26cm" svg:height="2.5cm"><draw:text-box/></draw:frame>
+<draw:frame presentation:style-name="Fondo-outline1" presentation:class="outline" svg:x="1cm" svg:y="3.5cm" svg:width="26cm" svg:height="11cm"><draw:text-box/></draw:frame>
+</style:master-page></office:master-styles></office:document-styles>"##
+    );
+    let contenido = format!(
+        r##"<?xml version="1.0" encoding="UTF-8"?><office:document-content {ns}><office:automatic-styles>
+<style:style style:name="dp1" style:family="drawing-page"><style:drawing-page-properties presentation:transition-speed="slow" smil:type="barWipe" smil:subtype="topToBottom"/></style:style>
+<style:style style:name="dp2" style:family="drawing-page"><style:drawing-page-properties presentation:visibility="hidden"/></style:style>
+<style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff0000" draw:stroke="solid" svg:stroke-color="#000000" svg:stroke-width="0.05cm"/></style:style>
+<style:style style:name="gr2" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#0000ff" draw:stroke="none"/></style:style>
+<style:style style:name="gr3" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#008000" svg:stroke-width="0.1cm" draw:marker-end="Arrow" draw:marker-end-width="0.3cm"/></style:style>
+<style:style style:name="T1" style:family="text"><style:text-properties fo:font-weight="bold" fo:color="#00a000"/></style:style>
+</office:automatic-styles><office:body><office:presentation>
+<draw:page draw:name="Portada" draw:style-name="dp1" draw:master-page-name="Fondo">
+<draw:frame presentation:style-name="Fondo-title" presentation:class="title" svg:x="1cm" svg:y="0.5cm" svg:width="26cm" svg:height="2.5cm"><draw:text-box><text:p>Título nativo</text:p></draw:text-box></draw:frame>
+<draw:frame presentation:style-name="Fondo-outline1" presentation:class="outline" svg:x="1cm" svg:y="3.5cm" svg:width="26cm" svg:height="11cm"><draw:text-box><text:list><text:list-item><text:p>Uno <text:span text:style-name="T1">verde</text:span></text:p><text:list><text:list-item><text:p>Dos</text:p></text:list-item></text:list></text:list-item></text:list></draw:text-box></draw:frame>
+</draw:page>
+<draw:page draw:name="page2" draw:master-page-name="Fondo">
+<draw:rect draw:name="Caja" draw:style-name="gr1" svg:x="2cm" svg:y="3cm" svg:width="4cm" svg:height="2cm"><text:p>Caja</text:p></draw:rect>
+<draw:ellipse draw:style-name="gr2" svg:x="7cm" svg:y="3cm" svg:width="3cm" svg:height="3cm"/>
+<draw:polygon draw:style-name="gr1" svg:x="11cm" svg:y="3cm" svg:width="3cm" svg:height="3cm" svg:viewBox="0 0 3000 3000" draw:points="0,3000 1500,0 3000,3000"/>
+<draw:path draw:style-name="gr3" svg:x="15cm" svg:y="3cm" svg:width="3cm" svg:height="3cm" svg:viewBox="0 0 3000 3000" svg:d="M0 0C1000 3000 2000 0 3000 3000"/>
+<draw:line draw:style-name="gr3" svg:x1="2cm" svg:y1="8cm" svg:x2="10cm" svg:y2="9cm"><text:p/></draw:line>
+<draw:custom-shape draw:style-name="gr2" svg:x="19cm" svg:y="3cm" svg:width="3cm" svg:height="3cm"><text:p>Rombo</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:type="diamond" draw:enhanced-path="M 10800 0 L 21600 10800 10800 21600 0 10800 10800 0 Z N"/></draw:custom-shape>
+<draw:frame svg:x="2cm" svg:y="10cm" svg:width="3cm" svg:height="3cm"><draw:image xlink:href="Pictures/p.png"/></draw:frame>
+<draw:frame svg:x="12cm" svg:y="10cm" svg:width="8cm" svg:height="2cm"><table:table><table:table-column/><table:table-column/><table:table-row><table:table-cell><text:p>A1</text:p></table:table-cell><table:table-cell><text:p>B1</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell table:number-columns-spanned="2"><text:p>Unida</text:p></table:table-cell><table:covered-table-cell/></table:table-row></table:table></draw:frame>
+<draw:g><draw:rect draw:style-name="gr2" svg:x="22cm" svg:y="10cm" svg:width="1cm" svg:height="1cm"/><draw:rect draw:style-name="gr1" svg:x="24cm" svg:y="12cm" svg:width="1cm" svg:height="1cm"/></draw:g>
+</draw:page>
+<draw:page draw:name="page3" draw:style-name="dp2" draw:master-page-name="Fondo">
+<draw:frame presentation:style-name="Fondo-title" presentation:class="title" svg:x="1cm" svg:y="0.5cm" svg:width="26cm" svg:height="2.5cm"><draw:text-box><text:p>Oculta</text:p></draw:text-box></draw:frame>
+<presentation:notes><draw:frame presentation:class="notes" svg:x="2cm" svg:y="14cm" svg:width="17cm" svg:height="13cm"><draw:text-box><text:p>Nota nativa</text:p></draw:text-box></draw:frame></presentation:notes>
+</draw:page>
+</office:presentation></office:body></office:document-content>"##
+    );
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let o = zip::write::SimpleFileOptions::default();
+    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.presentation"[..]), ("content.xml", contenido.as_bytes()), ("styles.xml", estilos.as_bytes()), ("Pictures/p.png", &png)] {
+        w.start_file(n, o).unwrap();
+        w.write_all(b).unwrap();
+    }
+    w.finish().unwrap().into_inner()
+}
+
+fn modelo_odp(b: &[u8]) -> Pres {
+    leer_odp::leer(&mut Zip::de(b).unwrap()).unwrap()
+}
+fn modelo_pptx(b: &[u8]) -> Pres {
+    leer_pptx::leer(&mut Zip::de(b).unwrap()).unwrap()
+}
+
+#[test]
+fn odp_nativo_a_pptx() {
+    let odp = odp_nativo();
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(PathBuf::from(d).join("nativo.odp"), &odp);
+    }
+    let m = modelo_odp(&odp);
+    assert_eq!((m.ancho, m.alto), (10_080_000, 5_670_000));
+    let c = a_pptx(&odp).unwrap();
+    eprintln!("avisos: {:?}", c.avisos);
+    let p = abrir(&c.bytes, "nativo.pptx");
+    assert_eq!(p.paginas.len(), 3);
+    let t: Vec<String> = p.paginas.iter().map(|g| g.texto()).collect();
+    assert!(t[0].contains("Título nativo") && t[0].contains("Uno verde") && t[0].contains("Dos"), "{}", t[0]);
+    for s in ["Caja", "Rombo", "A1", "B1", "Unida"] {
+        assert!(t[1].contains(s), "{s}: {}", t[1]);
+    }
+    assert_eq!(p.ocultas, [false, false, true]);
+    assert_eq!(p.notas[2], "Nota nativa");
+    // Sitios y tamaños: los del ODP, también al volver a leer el PPTX.
+    let v = modelo_pptx(&c.bytes);
+    let caja = |m: &Pres, n: &str| m.laminas[1].formas.iter().find(|f| f.nombre == n).map(|f| f.caja).unwrap();
+    for m in [&m, &v] {
+        let k = caja(m, "Caja");
+        assert_eq!((k.x, k.y, k.w, k.h), (720_000, 1_080_000, 1_440_000, 720_000));
+    }
+    let tipos: Vec<String> = v.laminas[1].formas.iter().map(|f| match &f.tipo {
+        Tipo::Geom { prst, .. } => prst.clone(),
+        Tipo::Caminos(_) => "camino".into(),
+        Tipo::Imagen { .. } => "imagen".into(),
+        Tipo::Tabla(_) => "tabla".into(),
+        Tipo::Grupo(h) => format!("grupo{}", h.len()),
+        Tipo::Conector(c) => c.clone(),
+    }).collect();
+    assert_eq!(tipos, ["rect", "ellipse", "camino", "camino", "line", "diamond", "imagen", "tabla", "grupo2"]);
+    let linea = v.laminas[1].formas[4].linea.clone().unwrap();
+    assert_eq!(linea.fin, Some(Punta::Triangulo));
+    assert_eq!(linea.color.unwrap().rgb, 0x008000);
+    let tr = v.laminas[0].transicion.clone().unwrap();
+    assert_eq!((tr.nombre.as_str(), tr.dur_ms), ("wipe", Some(1000)));
+    // Y otra vez a ODP sin perder texto.
+    let odp2 = de_pptx(&c.bytes).unwrap();
+    let p2 = abrir(&a_pptx(&odp2.bytes).unwrap().bytes, "nativo2.pptx");
+    let t2: Vec<String> = p2.paginas.iter().map(|g| g.texto()).collect();
+    assert_eq!(t, t2);
+    assert_eq!(p2.notas, p.notas);
+    assert_eq!(p2.ocultas, p.ocultas);
+    let k = caja(&modelo_odp(&odp2.bytes), "Caja");
+    assert_eq!((k.x, k.y, k.w, k.h), (720_000, 1_080_000, 1_440_000, 720_000));
+}
+
+/// Páginas de texto del PDF que saca LibreOffice de un ODP; `None` si no está instalado.
+fn libreoffice(odp: &[u8], n: &str) -> Option<Vec<String>> {
+    use std::process::{Command, Stdio};
+    let hay = |p: &str| Command::new("which").arg(p).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
+    if !hay("soffice") || !hay("pdftotext") || !hay("timeout") {
+        eprintln!("sin soffice o pdftotext: no se comprueba con LibreOffice");
+        return None;
+    }
+    let f = temporal(n, odp);
+    let d = f.parent().unwrap().to_path_buf();
+    let perfil = d.join("perfil-lo");
+    let ok = Command::new("timeout")
+        .args(["120", "soffice", &format!("-env:UserInstallation=file://{}", perfil.display()), "--headless", "--convert-to", "pdf", "--outdir"])
+        .arg(&d)
+        .arg(&f)
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()
+        .unwrap();
+    assert!(ok.success(), "LibreOffice no pudo convertir {n}");
+    let pdf = f.with_extension("pdf");
+    assert!(pdf.exists(), "LibreOffice no pudo abrir {n}");
+    let t = Command::new("pdftotext").arg(&pdf).arg("-").output().unwrap();
+    let _ = std::fs::remove_file(&pdf);
+    let _ = std::fs::remove_file(&f);
+    let s = String::from_utf8_lossy(&t.stdout).to_string();
+    let mut v: Vec<String> = s.split('\u{c}').map(String::from).collect();
+    if v.last().is_some_and(|x| x.trim().is_empty()) {
+        v.pop();
+    }
+    Some(v)
+}
+
+/// Palabras, sin viñetas ni números de lista.
+fn palabras(s: &str) -> Vec<String> {
+    s.split_whitespace().filter(|w| w.chars().any(|c| c.is_alphabetic())).map(|w| w.trim_start_matches(|c: char| !c.is_alphanumeric()).to_string()).collect()
+}
+
+#[test]
+fn libreoffice_abre_el_odp() {
+    for (n, orig) in [("de_pptx.odp", fijo("laminas.pptx")), ("nativo.odp", de_pptx(&a_pptx(&odp_nativo()).unwrap().bytes).unwrap().bytes)] {
+        let odp = if n == "de_pptx.odp" { de_pptx(&orig).unwrap().bytes } else { orig.clone() };
+        let Some(paginas) = libreoffice(&odp, n) else { return };
+        // El PDF no lleva las ocultas.
+        let p = abrir(&a_pptx(&odp).unwrap().bytes, "lo.pptx");
+        let visibles: Vec<String> = p.paginas.iter().zip(&p.ocultas).filter(|x| !*x.1).map(|x| x.0.texto()).collect();
+        assert_eq!(paginas.len(), visibles.len(), "{n}");
+        for (lo, nuestro) in paginas.iter().zip(&visibles) {
+            let mut a = palabras(lo);
+            let mut b = palabras(nuestro);
+            a.sort();
+            b.sort();
+            assert_eq!(a, b, "{n}");
+        }
+    }
+}
+
+/// Mide con presentaciones grandes de `ODF_MEDIR` (grande.odp y grande.pptx, de `hacer_pptx.py --grande 50`):
+/// `ODF_MEDIR=carpeta cargo test --release -p odf -- --ignored --nocapture medir`.
+#[test]
+#[ignore]
+fn medir() {
+    let d = PathBuf::from(std::env::var("ODF_MEDIR").unwrap());
+    let odp = std::fs::read(d.join("grande.odp")).unwrap();
+    let pptx = std::fs::read(d.join("grande.pptx")).unwrap();
+    let t = std::time::Instant::now();
+    let a = a_pptx(&odp).unwrap();
+    let t_a = t.elapsed();
+    let t = std::time::Instant::now();
+    let b = de_pptx(&pptx).unwrap();
+    let t_b = t.elapsed();
+    let f = temporal("medir.pptx", &a.bytes);
+    let t = std::time::Instant::now();
+    let p = presentacion::abrir(&f, &mut Fuentes::default(), &mut |_| {}).unwrap();
+    let t_abrir = t.elapsed();
+    eprintln!("ODP {} KB -> PPTX {} KB en {:?}; PPTX {} KB -> ODP {} KB en {:?}; abrir el PPTX ({} diapositivas): {:?}", odp.len() / 1024, a.bytes.len() / 1024, t_a, pptx.len() / 1024, b.bytes.len() / 1024, t_b, p.paginas.len(), t_abrir);
+}
+
+/// Rehace un zip cambiando el texto de sus XML.
+fn retocar(b: &[u8], f: &dyn Fn(&str, String) -> String) -> Vec<u8> {
+    use std::io::{Read, Write};
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
+    let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    for i in 0..z.len() {
+        let mut e = z.by_index(i).unwrap();
+        let n = e.name().unwrap().to_string();
+        let mut v = vec![];
+        e.read_to_end(&mut v).unwrap();
+        if n.ends_with(".xml") || n.ends_with(".rels") {
+            v = f(&n, String::from_utf8(v).unwrap()).into_bytes();
+        }
+        w.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
+        w.write_all(&v).unwrap();
+    }
+    w.finish().unwrap().into_inner()
+}
+
+#[test]
+fn entradas_rotas_no_revientan() {
+    assert!(a_pptx(b"").is_err() && de_pptx(b"basura").is_err());
+    let odps = [odp_nativo(), fijo("laminas.odp")];
+    let pptxs = [fijo("laminas.pptx"), a_pptx(&odp_nativo()).unwrap().bytes];
+    // Números disparatados en todos los atributos numéricos.
+    let disparates = ["99999999999999cm", "-1e308cm", "NaN", "1e400", "-99999999999999999999", "0", "inf"];
+    let num = regex_simple;
+    for d in disparates {
+        for b in &odps {
+            let r = retocar(b, &|_, s| num(&s, d));
+            let _ = a_pptx(&r);
+        }
+        for b in &pptxs {
+            let r = retocar(b, &|_, s| num(&s, d));
+            let _ = de_pptx(&r);
+        }
+    }
+    // Recortes: cada XML cortado por varios sitios.
+    for k in 1..12 {
+        let cortar = |_: &str, s: String| {
+            let mut c = s.len() * k / 12;
+            while !s.is_char_boundary(c) {
+                c -= 1;
+            }
+            s[..c].to_string()
+        };
+        for b in &odps {
+            let _ = a_pptx(&retocar(b, &cortar));
+        }
+        for b in &pptxs {
+            let _ = de_pptx(&retocar(b, &cortar));
+        }
+    }
+    // Referencias a partes que no existen y relaciones en bucle.
+    let r = retocar(&pptxs[0], &|_, s| s.replace("slideLayout1.xml", "noexiste.xml").replace("../media/a.png", "../slides/slide1.xml"));
+    let _ = de_pptx(&r);
+    let r = retocar(&odps[0], &|_, s| s.replace("Pictures/p.png", "../../etc/passwd").replace("draw:master-page-name=\"Fondo\"", "draw:master-page-name=\"Nada\""));
+    let _ = a_pptx(&r);
+}
+
+/// Cambia cada valor de atributo que empieza por cifra o signo por `d`.
+fn regex_simple(s: &str, d: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut resto = s;
+    while let Some(i) = resto.find("=\"") {
+        o.push_str(&resto[..i + 2]);
+        resto = &resto[i + 2..];
+        let fin = resto.find('"').unwrap_or(resto.len());
+        let v = &resto[..fin];
+        if v.starts_with(|c: char| c.is_ascii_digit() || c == '-') && !v.contains(' ') {
+            o.push_str(d);
+        } else {
+            o.push_str(v);
+        }
+        resto = &resto[fin..];
+    }
+    o.push_str(resto);
+    o
+}
