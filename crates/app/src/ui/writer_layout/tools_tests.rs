@@ -82,3 +82,44 @@ fn hyphenation_options_and_special_characters() {
     assert_eq!((o.limit, o.no_caps), (2, false));
     assert!((o.zone - 0.5 * 72. / 2.54).abs() < 0.1, "{}", o.zone);
 }
+
+#[test]
+fn table_formula_properties_and_styles_from_menu() {
+    let mut b = bench("");
+    // Outside a table the formula says where to go.
+    b.app.writer_layout_cmd(Am::TableFormula);
+    assert!(b.app.writer_layout.dialog.is_none());
+    b.app.make(Action::Table(3, 2));
+    b.paint();
+    assert!(App::layout_table_options().iter().any(|o| o.order == Some(Action::WriterLayout(Am::TableFormula))));
+    // B1 and B2: 4 and 6; the cursor goes from A1 with Tab.
+    for k in ["\t", "4", "\t", "\t", "6", "\t", "\t"] {
+        let key = if k == "\t" { Key::Tab } else { Key::Char(k.chars().next().unwrap()) };
+        b.app.key(key, Mods::default(), (k != "\t").then_some(k));
+    }
+    b.app.writer_layout_cmd(Am::TableFormula);
+    set(&mut b, 0, "=SUM(");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, "=SUM(ABOVE)");
+    accept(&mut b);
+    assert!(texts(&mut b).contains(&"10".to_string()), "{:?}", texts(&mut b));
+    // Table properties: centred with a header row.
+    b.app.writer_layout_cmd(Am::TableProps);
+    if let Some((_, Value::Choose(k, _))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(1) {
+        *k = 1;
+    }
+    if let Some((_, Value::Check(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(3) {
+        *c = true;
+    }
+    accept(&mut b);
+    let s = vw(&mut b).current_selection().unwrap();
+    let p = vw(&mut b).editor().unwrap().table_props(s.1.p).unwrap();
+    assert!(p.header && p.align == document::Align::Center);
+    b.app.writer_layout_cmd(Am::TableAutoFormat);
+    accept(&mut b);
+    b.app.writer_layout_cmd(Am::SplitTable);
+    b.paint();
+    let tables = vw(&mut b).document().unwrap().sections[0].blocks.iter().filter(|x| matches!(x, document::Block::Table(_))).count();
+    assert_eq!(tables, 2);
+}
