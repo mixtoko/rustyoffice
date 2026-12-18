@@ -127,9 +127,27 @@ macro_rules! incluida {
 
 type ClaveCara = (String, bool, bool);
 
+/// Built by `herramientas/simbolos.py`.
+const SIMBOLOS: &[u8] = incluida!("Simbolos.ttf");
+
+/// Whether the bundled symbol font draws `c`.
+pub fn tiene_simbolo(c: char) -> bool {
+    static S: OnceLock<Option<FontRef<'static>>> = OnceLock::new();
+    S.get_or_init(|| FontRef::from_index(SIMBOLOS, 0)).is_some_and(|f| f.charmap().map(c) != 0)
+}
+
+/// Whether the interface can draw `c` with the bundled fonts alone, without fontconfig.
+pub fn sin_reserva(c: char) -> bool {
+    static C: OnceLock<Option<FontRef<'static>>> = OnceLock::new();
+    let carlito = C.get_or_init(|| FontRef::from_index(incluida!("Carlito-Regular.ttf"), 0));
+    carlito.is_some_and(|f| f.charmap().map(c) != 0) || tiene_simbolo(c)
+}
+
 pub struct Fuentes {
     caras: HashMap<ClaveCara, Arc<Cara>>,
     reserva: HashMap<(u32, bool), Option<Arc<Cara>>>,
+    /// The bundled symbol font, regular and bold, opened on first use.
+    simbolos: [Option<Arc<Cara>>; 2],
     cx: ShapeContext,
     formas: HashMap<u64, HashMap<Box<str>, Arc<Forma>>>,
     num_formas: usize,
@@ -142,6 +160,7 @@ impl Default for Fuentes {
         Fuentes {
             caras: HashMap::new(),
             reserva: HashMap::new(),
+            simbolos: [None, None],
             cx: ShapeContext::with_max_entries(16),
             formas: HashMap::new(),
             num_formas: 0,
@@ -285,8 +304,19 @@ impl Fuentes {
         })
     }
 
+    /// The bundled symbol font (arrows, triangles, check marks, boxes): the interface uses
+    /// them and asking fontconfig for them would delay the first frame by 10 to 20 ms.
+    fn simbolos(&mut self, negrita: bool) -> Arc<Cara> {
+        self.simbolos[negrita as usize]
+            .get_or_insert_with(|| Arc::new(Cara::nueva(Datos::Fijos(SIMBOLOS), 0, "RustyOffice Symbols".into(), negrita, false).expect("la fuente incluida es válida")))
+            .clone()
+    }
+
     /// Otra fuente del sistema que tenga el carácter.
     fn reserva(&mut self, c: char, negrita: bool) -> Option<Arc<Cara>> {
+        if tiene_simbolo(c) {
+            return Some(self.simbolos(negrita));
+        }
         let k = (c as u32, negrita);
         if let Some(r) = self.reserva.get(&k) {
             return r.clone();
@@ -420,6 +450,19 @@ mod pruebas {
         for t in ["", "\n", "日本", "שלום", "😀", "\u{301}", "\0"] {
             f.formar(&c, t);
         }
+    }
+    #[test]
+    fn simbolos_incluidos() {
+        let mut f = Fuentes::default();
+        let c = f.buscar("Carlito", true, false);
+        let g = f.formar(&c, "Archivo ▾ ✓ ☐ ⇄");
+        for (i, ch) in g.texto.char_indices().filter(|x| !x.1.is_ascii()) {
+            let gl = g.glifos.iter().find(|x| x.byte as usize == i).unwrap();
+            assert_eq!(g.caras[gl.cara as usize].familia, "RustyOffice Symbols", "{ch}");
+            assert_ne!(gl.id, 0, "{ch}");
+            assert!(gl.avance > 0.3, "{ch}");
+        }
+        assert!(sin_reserva('▾') && sin_reserva('á') && !sin_reserva('日'));
     }
     #[test]
     fn fuente_inexistente() {
