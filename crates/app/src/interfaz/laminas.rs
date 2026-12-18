@@ -13,6 +13,8 @@ use std::time::{Duration, Instant};
 mod efectos;
 #[path = "show_extra.rs"]
 mod extra;
+#[path = "transitions.rs"]
+mod transitions;
 
 /// The pointer hides after this long without moving.
 pub(super) const CURSOR_QUIETO: Duration = Duration::from_secs(3);
@@ -833,6 +835,9 @@ impl App {
 
 /// One frame of the transition, with `k` from 0 to 1.
 pub(super) fn fotograma(l: &mut Lienzo, m0: &Mapa, m1: &Mapa, t: &Transicion, k: f32) {
+    if transitions::frame(l, m0, m1, t, k) {
+        return;
+    }
     let (w, h) = (m0.w as f32, m0.h as f32);
     // What comes in moves towards `dir`: it comes from the opposite side.
     let (ux, uy) = match t.dir {
@@ -871,6 +876,7 @@ pub(super) fn fotograma(l: &mut Lienzo, m0: &Mapa, m1: &Mapa, t: &Transicion, k:
             l.volcar(0, 0, m1.w, m1.h, &m1.px);
             l.sacar_recorte();
         }
+        _ => {}
     }
 }
 

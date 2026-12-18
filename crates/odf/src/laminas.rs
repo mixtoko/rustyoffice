@@ -286,10 +286,11 @@ const TRANSICIONES: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("cover", "dir", "ru", "slideWipe", "fromBottomLeft", false),
     ("cover", "dir", "ld", "slideWipe", "fromTopRight", false),
     ("cover", "dir", "rd", "slideWipe", "fromTopLeft", false),
-    ("pull", "dir", "l", "slideWipe", "fromRight", true),
-    ("pull", "dir", "r", "slideWipe", "fromLeft", true),
-    ("pull", "dir", "u", "slideWipe", "fromBottom", true),
-    ("pull", "dir", "d", "slideWipe", "fromTop", true),
+    // Uncover: the old slide leaves towards that side (as LibreOffice writes it).
+    ("pull", "dir", "l", "slideWipe", "fromLeft", true),
+    ("pull", "dir", "r", "slideWipe", "fromRight", true),
+    ("pull", "dir", "u", "slideWipe", "fromTop", true),
+    ("pull", "dir", "d", "slideWipe", "fromBottom", true),
     ("split", "orient", "horz", "barnDoorWipe", "horizontal", false),
     ("split", "orient", "vert", "barnDoorWipe", "vertical", false),
     ("dissolve", "", "", "dissolve", "default", false),
@@ -307,6 +308,7 @@ const TRANSICIONES: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("randomBar", "dir", "vert", "randomBarWipe", "vertical", false),
     ("randomBar", "dir", "horz", "randomBarWipe", "horizontal", false),
     ("random", "", "", "random", "random", false),
+    ("zoom", "", "", "zoom", "", false),
 ];
 
 /// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`) to the model.
@@ -316,9 +318,14 @@ pub(crate) fn transicion_de_smil(tipo: Option<&str>, sub: Option<&str>, dir: Opt
     let fila = TRANSICIONES
         .iter()
         .find(|t| t.3 == tipo && sub.is_none_or(|s| s == t.4) && t.5 == reves)
+        .or_else(|| TRANSICIONES.iter().find(|t| t.3 == tipo && sub.is_none_or(|s| s == t.4)))
         .or_else(|| TRANSICIONES.iter().find(|t| t.3 == tipo))
         .unwrap_or(&TRANSICIONES[0]);
-    let atrs = if fila.1.is_empty() { vec![] } else { vec![(fila.1.to_string(), fila.2.to_string())] };
+    let mut atrs = if fila.1.is_empty() { vec![] } else { vec![(fila.1.to_string(), fila.2.to_string())] };
+    // Split closes in when reversed.
+    if fila.0 == "split" {
+        atrs.push(("dir".into(), if reves { "in" } else { "out" }.into()));
+    }
     Some(Transicion { nombre: fila.0.into(), atrs, dur_ms: None, auto_ms: None })
 }
 
@@ -331,5 +338,8 @@ pub(crate) fn smil_de_transicion(t: &Transicion) -> (&'static str, &'static str,
         .or_else(|| TRANSICIONES.iter().find(|f| f.0 == t.nombre && (f.1.is_empty() || atr(f.1).is_none())))
         .or_else(|| TRANSICIONES.iter().find(|f| f.0 == t.nombre))
         .unwrap_or(&TRANSICIONES[0]);
+    if t.nombre == "split" {
+        return (f.3, f.4, atr("dir") == Some("in"));
+    }
     (f.3, f.4, f.5)
 }

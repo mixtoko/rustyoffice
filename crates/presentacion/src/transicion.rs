@@ -10,6 +10,16 @@ pub enum Tipo {
     Empujar,
     Barrido,
     Cubrir,
+    /// The new slide opens from the middle (or closes in from the edges).
+    Split,
+    /// The old slide moves away, uncovering the new one (PowerPoint's `pull`).
+    Uncover,
+    /// Random blocks of the new slide appear.
+    Dissolve,
+    /// The new slide grows from the middle.
+    Zoom,
+    /// A growing circle shows the new slide.
+    Shape,
 }
 /// Which way what comes in moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -27,7 +37,18 @@ pub struct Transicion {
     /// Duration in milliseconds.
     pub ms: u32,
 }
-pub const TIPOS: [(Tipo, &str); 5] = [(Tipo::Ninguna, "Sin transición"), (Tipo::Desvanecer, "Desvanecer"), (Tipo::Empujar, "Empujar"), (Tipo::Barrido, "Barrido"), (Tipo::Cubrir, "Cubrir")];
+pub const TIPOS: [(Tipo, &str); 10] = [
+    (Tipo::Ninguna, "Sin transición"),
+    (Tipo::Desvanecer, "Desvanecer"),
+    (Tipo::Empujar, "Empujar"),
+    (Tipo::Barrido, "Barrido"),
+    (Tipo::Cubrir, "Cubrir"),
+    (Tipo::Uncover, "Descubrir"),
+    (Tipo::Split, "Dividir"),
+    (Tipo::Dissolve, "Disolver"),
+    (Tipo::Zoom, "Zoom"),
+    (Tipo::Shape, "Forma"),
+];
 
 fn dir(s: Option<&str>) -> Dir {
     match s {
@@ -55,12 +76,24 @@ pub fn leer(sld: &Nodo) -> Transicion {
         "push" => Tipo::Empujar,
         "wipe" => Tipo::Barrido,
         "cover" => Tipo::Cubrir,
+        "pull" => Tipo::Uncover,
+        "split" => Tipo::Split,
+        "dissolve" => Tipo::Dissolve,
+        "zoom" => Tipo::Zoom,
+        "circle" | "diamond" | "plus" | "wedge" => Tipo::Shape,
         // The others are shown as the closest one we have.
         _ => Tipo::Desvanecer,
     };
     let d = match &*e.nombre {
         // By default, push goes up from the bottom.
         "push" if e.atr("dir").is_none() => Dir::Arr,
+        // Split: left or right is vertical, up or down horizontal; left and up close in.
+        "split" => match (e.atr("orient") == Some("horz"), e.atr("dir") == Some("in")) {
+            (false, true) => Dir::Izq,
+            (false, false) => Dir::Der,
+            (true, true) => Dir::Arr,
+            (true, false) => Dir::Aba,
+        },
         _ => dir(e.atr("dir")),
     };
     Transicion { tipo, dir: d, ms: ms.clamp(50, 10_000) }
@@ -115,6 +148,11 @@ fn poner_sin_avance(a: &mut Arbol, t: Transicion) {
         Tipo::Empujar => ("push", true),
         Tipo::Barrido => ("wipe", true),
         Tipo::Cubrir => ("cover", true),
+        Tipo::Uncover => ("pull", true),
+        Tipo::Split => ("split", false),
+        Tipo::Dissolve => ("dissolve", false),
+        Tipo::Zoom => ("zoom", false),
+        Tipo::Shape => ("circle", false),
         _ => ("fade", false),
     };
     let mut c = a.nuevo(&n(k));
@@ -125,6 +163,10 @@ fn poner_sin_avance(a: &mut Arbol, t: Transicion) {
             Dir::Arr => "u",
             Dir::Aba => "d",
         });
+    }
+    if t.tipo == Tipo::Split {
+        c.poner_atr("orient", if matches!(t.dir, Dir::Arr | Dir::Aba) { "horz" } else { "vert" });
+        c.poner_atr("dir", if matches!(t.dir, Dir::Izq | Dir::Arr) { "in" } else { "out" });
     }
     e.hijos.push(Hijo::E(c));
     insertar(&mut a.raiz, e, &["cSld", "clrMapOvr", "transition", "timing", "extLst"]);

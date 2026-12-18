@@ -25,3 +25,27 @@ fn show_settings_survive_odp_both_ways() {
     let mut g = Editor::nuevo(a_pptx(&de_pptx(&f.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
     assert_eq!(g.show_settings(), s2);
 }
+
+#[test]
+fn new_transitions_survive_odp() {
+    use presentacion::transicion::{Dir, Tipo, Transicion};
+    let tipos = [(Tipo::Uncover, Dir::Der), (Tipo::Split, Dir::Izq), (Tipo::Split, Dir::Aba), (Tipo::Dissolve, Dir::Izq), (Tipo::Zoom, Dir::Izq), (Tipo::Shape, Dir::Izq)];
+    let mut e = Editor::en_blanco();
+    for k in 1..tipos.len() {
+        e.nueva_diapositiva(Some(k - 1), 1).unwrap();
+    }
+    for (k, (t, d)) in tipos.iter().enumerate() {
+        e.poner_transicion(k, Transicion { tipo: *t, dir: *d, ms: 1000 }).unwrap();
+    }
+    if let Some(d) = std::env::var_os("ODF_VOLCAR") {
+        std::fs::write(std::path::Path::new(&d).join("trans.pptx"), e.bytes().unwrap()).unwrap();
+    }
+    let mut f = Editor::nuevo(a_pptx(&de_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
+    for (k, (t, d)) in tipos.iter().enumerate() {
+        let x = f.transicion(k);
+        assert_eq!(x.tipo, *t, "slide {k}");
+        if matches!(t, Tipo::Uncover | Tipo::Split) {
+            assert_eq!(x.dir, *d, "slide {k}");
+        }
+    }
+}
