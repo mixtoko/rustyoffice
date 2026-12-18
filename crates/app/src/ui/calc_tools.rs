@@ -48,7 +48,7 @@ impl App {
             o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
             self.help = Some(("Asistente de funciones (Ctrl+F2)", c[0], c[1] + c[3]));
         }
-        let face = self.fonts.find("Carlito", false, true);
+        let face = self.fonts.find("Carlito", false, false);
         let shape = self.fonts.shape_text(&face, "fx");
         let w = shape.width * SIZE;
         o.push(Command::Text { x: c[0] + (c[2] - w) / 2., y: y + FORMULA_HEIGHT / 2. + face.x_height * SIZE * 0.55, size: SIZE, color: t.text, shape, rotation: 0. });
@@ -127,7 +127,8 @@ impl App {
         let (View::Sheet(v), Some(c), Some(e)) = (&p.view, &p.cell, &p.editor) else { return };
         let t = &c.field.text;
         let at_end = c.field.cur == t.len() && c.field.anchor == t.len();
-        if !at_end || t.trim().is_empty() || t.starts_with(['=', '+', '-', '\'']) || t.contains('\n') {
+        // Numbers, dates and amounts are never completed: no index is built while typing them.
+        if !at_end || !t.chars().any(char::is_alphabetic) || t.starts_with(['=', '+', '-', '\'']) || t.contains('\n') {
             return;
         }
         let key = (p.id, c.sheet, c.pos.1, c.pos.0, e.version());
