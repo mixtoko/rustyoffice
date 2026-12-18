@@ -97,6 +97,22 @@ pub struct Glyph {
     pub byte: u32,
     pub face: u8,
 }
+/// Most bytes of a font name looked up. Names come from files; real families are far shorter,
+/// and fontconfig takes seconds to match a name of a megabyte.
+const MAX_FONT_NAME: usize = 256;
+
+/// `n` cut to `MAX_FONT_NAME` bytes, at a character boundary.
+fn font_name(n: &str) -> &str {
+    if n.len() <= MAX_FONT_NAME {
+        return n;
+    }
+    let mut i = MAX_FONT_NAME;
+    while !n.is_char_boundary(i) {
+        i -= 1;
+    }
+    &n[..i]
+}
+
 #[derive(Debug)]
 pub struct Shape {
     pub text: Box<str>,
@@ -273,6 +289,7 @@ impl Fonts {
 
     /// The requested font or the best substitute.
     pub fn find(&mut self, name: &str, bold: bool, italic: bool) -> Arc<Face> {
+        let name = font_name(name);
         let k = (name.to_lowercase(), bold, italic);
         if let Some(c) = self.faces.get(&k) {
             return c.clone();
@@ -311,6 +328,7 @@ impl Fonts {
 
     /// A system font only if it is installed under that name. Does not record substitutions.
     pub fn exact(&mut self, name: &str) -> Option<Arc<Face>> {
+        let name = font_name(name);
         let k = (format!("={}", name.to_lowercase()), false, false);
         if let Some(c) = self.faces.get(&k) {
             return Some(c.clone());
@@ -525,6 +543,22 @@ mod tests {
         // Width of a digit in Calibri: 1038/2048.
         let r = f.find("calibri", false, false);
         assert!((f.width(&r, "0000") - 4. * 1038. / 2048.).abs() < 0.002);
+    }
+    /// Found by the fuzzer: a DOCX whose font name was a megabyte long took minutes in
+    /// fontconfig's matching.
+    #[test]
+    fn huge_font_name_is_cut() {
+        let mut f = Fonts::default();
+        let n = "ñ".repeat(500_000);
+        let t = std::time::Instant::now();
+        for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
+            f.find(&n, b, i);
+        }
+        f.exact(&n);
+        assert!(t.elapsed().as_secs_f64() < 2., "{:?}", t.elapsed());
+        assert!(f.substituted.iter().all(|(a, _)| a.len() <= MAX_FONT_NAME));
+        assert_eq!(font_name(&n).len(), MAX_FONT_NAME);
+        assert_eq!(font_name(&format!("a{}", "ñ".repeat(200))).len(), 255);
     }
     #[test]
     fn positions() {
