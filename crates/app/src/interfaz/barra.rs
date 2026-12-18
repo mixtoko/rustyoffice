@@ -605,11 +605,11 @@ impl App {
 #[derive(Clone)]
 pub(super) struct Escrito {
     pub caja: Caja,
-    dx: f32,
-    y0: f32,
-    paso: f32,
-    tam: f32,
-    cara: Arc<Cara>,
+    pub dx: f32,
+    pub y0: f32,
+    pub paso: f32,
+    pub tam: f32,
+    pub cara: Arc<Cara>,
 }
 
 /// Formato de lo seleccionado, para la barra.

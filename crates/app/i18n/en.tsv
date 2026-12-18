@@ -1450,3 +1450,31 @@ Corazón	Heart
 Nube	Cloud
 Cubo	Cube
 Cilindro	Cylinder
+# Spelling in Calc and Impress, AutoCorrect
+Opciones de autocorrección	AutoCorrect Options
+Opciones de autocorrección…	AutoCorrect Options…
+Opciones	Options
+Idioma	Language
+Añadir o cambiar	Add or change
+Restaurar la tabla	Restore the table
+Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links and completion: RustyWriter only. Bold and underline: Writer and Impress.
+Poner en mayúscula la primera letra de cada frase	Capitalize the first letter of every sentence
+Corregir DOs MAyúsculas iniciales	Correct TWo INitial CApitals
+Usar la tabla de reemplazo	Use the replacement table
+Comillas dobles tipográficas	Typographic double quotes
+Comillas simples y apóstrofo tipográficos	Typographic single quotes and apostrophe
+Reemplazar guiones (-- y « - » por –)	Replace dashes (-- and " - " with –)
+*Negrita* y _subrayado_ automáticos	Automatic *bold* and _underline_
+Reconocer direcciones web y de correo	Recognize web and mail addresses
+Completar palabras	Word completion
+no se ha podido guardar la tabla de reemplazo: {}	the replacement table could not be saved: {}
+El predeterminado ({})	The default ({})
+sin carpeta	no folder
+el texto ha cambiado	the text has changed
+la celda ha cambiado	the cell has changed
+la celda no se puede cambiar	the cell cannot be changed
+la hoja ya no está	the sheet is no longer there
+no es una hoja	not a spreadsheet
+no se ha podido cambiar la celda	the cell could not be changed
+ya no se está escribiendo	no longer being edited
+las notas han cambiado	the notes have changed
