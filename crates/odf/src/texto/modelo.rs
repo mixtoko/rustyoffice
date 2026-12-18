@@ -310,6 +310,8 @@ pub enum Ins {
     ComentFin(usize),
     CambioIni { id: usize, tipo: TipoCambio, autor: String, fecha: String },
     CambioFin(usize),
+    /// An equation (MathML in ODF, OMML in Word).
+    Formula(Box<ecuaciones::Ecuacion>),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
