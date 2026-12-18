@@ -43,6 +43,7 @@ pub mod filtro;
 pub mod nuevo;
 pub mod trozos;
 pub use estilizar::{Estilizar, LadoBorde};
+pub use estilizar::cell_styles;
 pub mod volcar;
 
 use estilos::{AlinH, Estilos, Fuente};

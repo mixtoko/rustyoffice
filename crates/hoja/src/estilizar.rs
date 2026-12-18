@@ -4,6 +4,8 @@ use crate::volcar::insertar;
 use ooxml::arbol::{Arbol, Elem, Hijo};
 use ooxml::{Error, Paquete};
 
+pub mod cell_styles;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Estilizar {
     Negrita(bool),
@@ -35,6 +37,8 @@ pub enum Estilizar {
     Bloqueada(bool),
     OcultarFormula(bool),
     Limpiar,
+    /// The named style at that position of `cellStyleXfs`, instead of the whole format.
+    NamedStyle(u16),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum LadoBorde {
@@ -193,6 +197,7 @@ impl Hojas {
         use Estilizar::*;
         match que {
             Limpiar => return Ok(0),
+            NamedStyle(k) => return self.named_xf(*k).map(|i| i as u16),
             Negrita(_) | Cursiva(_) | Subrayado(_) | Tachado(_) | Tam(_) | Fuente(_) | Color(_) | Posicion(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
                 let mut marca = |n: &str, si: bool, v: Option<(&str, String)>| {

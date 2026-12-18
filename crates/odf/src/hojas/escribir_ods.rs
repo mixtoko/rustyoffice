@@ -12,6 +12,8 @@ use ooxml::Paquete;
 use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Write};
 
+mod cell_styles;
+
 const MAX_COLS: u32 = 16_384;
 const MAX_FILAS: u32 = 1_048_576;
 const MAX_AVISOS: usize = 40;
@@ -52,12 +54,16 @@ struct Xf {
     borde: usize,
     alin: Option<Nodo>,
     prot: Option<Nodo>,
+    /// Its named style (`xfId`).
+    estilo: u32,
 }
 
 #[derive(Default)]
 struct Xlsx {
     /// Attributes of `office:spreadsheet` when the structure is protected.
     estructura: Option<String>,
+    /// Named cell styles.
+    named: cell_styles::NamedStyles,
     tema: Tema,
     paleta: Vec<Color>,
     f1904: bool,
@@ -428,8 +434,10 @@ impl Xlsx {
                 borde: x.num("borderId").unwrap_or(0),
                 alin: x.hijo("alignment").cloned(),
                 prot: x.hijo("protection").cloned(),
+                estilo: x.num("xfId").unwrap_or(0),
             });
         }
+        self.read_cell_styles(n);
         self.dxfs = n.hijo("dxfs").iter().flat_map(|x| x.todos("dxf")).cloned().collect();
     }
 
@@ -709,7 +717,7 @@ impl Xlsx {
             }
             let x = self.xfs[i].clone();
             let datos = self.estilo_datos(x.formato);
-            o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"Default\""));
+            o.push_str(&format!("<style:style style:name=\"ce{i}\" style:family=\"table-cell\" style:parent-style-name=\"{}\"", self.parent_style(&x)));
             if let Some(d) = datos {
                 o.push_str(&format!(" style:data-style-name=\"{d}\""));
             }
@@ -2037,6 +2045,7 @@ impl Xlsx {
             }
             comunes.push_str("</style:style>");
         }
+        comunes.push_str(&self.named_styles_xml());
         let estilos = format!(
             "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles><style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{texto0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{texto0}/></style:style>{comunes}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{maestras}</office:master-styles></office:document-styles>",
             datos0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),

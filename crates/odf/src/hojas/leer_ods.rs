@@ -10,6 +10,8 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::io::{Cursor, Read, Write};
 
+mod cell_styles;
+
 const MAX_COLS: u32 = 16_384;
 const MAX_FILAS: u32 = 1_048_576;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
@@ -121,6 +123,8 @@ struct Ods {
     medios: Vec<(String, String)>,
     imagenes_leidas: Vec<(String, Vec<u8>)>,
     tamano_defecto: f64,
+    /// Common cell styles that become named styles.
+    named: cell_styles::NamedStyles,
 }
 
 #[derive(Default)]
@@ -964,6 +968,7 @@ impl Ods {
         if self.x.xfs.is_empty() {
             self.tamano_defecto = p.get("font-size").and_then(puntos).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
         }
+        let style_id = self.style_id(nombre);
         let fuente = self.fuente_xml(&p, false);
         let f = self.x.en(b'f', fuente);
         let r = Self::relleno_xml(&p, false).map_or(0, |s| self.x.en(b'r', s));
@@ -971,7 +976,7 @@ impl Ods {
         let codigo = p.datos.as_deref().and_then(|d| numeros::a_excel(d, &self.datos));
         let nf = codigo.map_or(0, |c| self.x.formato(&c));
         let al = Self::alineacion(&p);
-        let mut xf = format!("<xf numFmtId=\"{nf}\" fontId=\"{f}\" fillId=\"{r}\" borderId=\"{b}\" xfId=\"0\"");
+        let mut xf = format!("<xf numFmtId=\"{nf}\" fontId=\"{f}\" fillId=\"{r}\" borderId=\"{b}\" xfId=\"{style_id}\"");
         if nf > 0 {
             xf.push_str(" applyNumberFormat=\"1\"");
         }
@@ -1911,6 +1916,7 @@ impl Ods {
         poner(&mut z, "_rels/.rels", format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>").as_bytes(), true)?;
         poner(&mut z, "xl/workbook.xml", libro.as_bytes(), true)?;
         poner(&mut z, "xl/_rels/workbook.xml.rels", libro_rels.as_bytes(), true)?;
+        self.import_named_styles();
         poner(&mut z, "xl/styles.xml", self.estilos_xml().as_bytes(), true)?;
         let sst = format!("{X}<sst xmlns=\"{M}\" count=\"{}\" uniqueCount=\"{}\">", self.sst.usos, self.sst.mapa.len());
         z.start_file("xl/sharedStrings.xml", rapido).map_err(|e| mal(&e))?;
@@ -2371,9 +2377,9 @@ impl Ods {
         lista(&mut o, "fonts", &x.fuentes);
         lista(&mut o, "fills", &x.rellenos);
         lista(&mut o, "borders", &x.bordes);
-        o.push_str("<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
+        o.push_str(&self.cell_style_xfs_xml());
         lista(&mut o, "cellXfs", &x.xfs);
-        o.push_str("<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>");
+        o.push_str(&self.cell_styles_xml());
         lista(&mut o, "dxfs", &x.dxfs);
         o.push_str("</styleSheet>");
         o

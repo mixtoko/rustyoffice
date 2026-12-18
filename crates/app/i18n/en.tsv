@@ -1777,3 +1777,30 @@ Usadas recientemente	Recently used
 Entrada automática	AutoInput
 Dividir ventana	Split window
 Quitar la división	Remove split
+# RustyCalc: split window and cell styles
+Estilo de la celda	Cell style
+Actualizar el estilo con la selección	Update style from selection
+Borrar el estilo «{}»	Delete style “{}”
+Bueno	Good
+Crear	Create
+Cálculo	Calculation
+Encabezado 1	Heading 1
+Encabezado 2	Heading 2
+Entrada de datos	Input
+Escribe un nombre para el estilo	Type a name for the style
+Malo	Bad
+Neutral	Neutral
+Nombre del estilo	Style name
+Nota	Note
+Nuevo estilo a partir de la selección…	New style from selection…
+Nuevo estilo de celda	New cell style
+Predeterminado	Default
+Salida de datos	Output
+Texto de advertencia	Warning text
+Toma el formato de la celda activa y se aplica a la selección	Takes the format of the active cell and is applied to the selection
+Énfasis 1	Accent 1
+Énfasis 2	Accent 2
+Énfasis 3	Accent 3
+La celda no tiene un estilo con nombre	The cell has no named style
+El estilo predeterminado no se puede borrar	The default style cannot be deleted
+El libro ya tiene demasiados estilos	The workbook already has too many styles

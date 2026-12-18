@@ -17,6 +17,11 @@ pub(super) enum CalcAct {
     ToggleAutoInput,
     /// Window > Split, or remove the split.
     Split,
+    /// Cell styles: apply the one at that position of the style list, update the active
+    /// cell's style from its format, delete it.
+    ApplyStyle(u16),
+    UpdateStyle,
+    DeleteStyle,
 }
 
 /// State of these tools that lives with the window.
@@ -51,6 +56,7 @@ impl App {
         match a {
             CalcAct::ToggleAutoInput => self.toggle_autoinput(),
             CalcAct::Split => self.split_window(),
+            CalcAct::ApplyStyle(_) | CalcAct::UpdateStyle | CalcAct::DeleteStyle => self.cell_style_act(a),
         }
     }
     /// «Split window» or «Remove split», for the menus.
@@ -309,5 +315,35 @@ mod tests {
         let (l, i) = book(&b);
         assert_eq!(l.hojas[i].division, (0., 0.));
         assert!(!view(&mut b).is_split());
+    }
+
+    #[test]
+    fn cell_styles_from_the_toolbar_box() {
+        let mut b = Banco::nuevo();
+        b.accion(Accion::Nuevo);
+        go(&mut b, 1, 1);
+        b.pintar();
+        assert_eq!(b.app.cell_style_label().as_deref(), Some("Predeterminado"));
+        let menu = b.app.cell_style_menu();
+        let good = menu.iter().position(|o| o.texto.ends_with("Bueno")).expect("Good is offered");
+        b.app.calc_act(CalcAct::ApplyStyle(good as u16));
+        let named = |b: &mut Banco| {
+            let (_, _, (f, c)) = b.app.activa().unwrap();
+            let (l, i) = book(b);
+            l.estilos.named_style(l.hojas[i].estilo(f, c)).map(|s| s.name.clone())
+        };
+        assert_eq!(named(&mut b).as_deref(), Some("Good"));
+        assert_eq!(b.app.cell_style_label().as_deref(), Some("Bueno"));
+        // A new style from the cell, named in the dialog.
+        b.accion(Accion::Negrita);
+        b.app.open_new_cell_style();
+        b.pintar();
+        type_text(&mut b, "Mine");
+        b.tecla(Tecla::Intro, false);
+        assert!(b.app.dialogo.is_none());
+        assert_eq!(named(&mut b).as_deref(), Some("Mine"));
+        assert!(b.app.cell_style_menu().iter().any(|o| o.texto.contains("Borrar el estilo «Mine»")));
+        b.app.calc_act(CalcAct::DeleteStyle);
+        assert_eq!(named(&mut b).as_deref(), Some("Normal"));
     }
 }
