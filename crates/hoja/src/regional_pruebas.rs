@@ -221,3 +221,21 @@ fn fecha_corta_del_sistema() {
     let (l, _) = abrir(&b);
     assert_eq!(ve(&l, "A1"), "31/12/2026");
 }
+
+#[test]
+fn tabla_dinamica_en_ingles() {
+    use crate::dinamica::{calcular, pruebas::{libro, VENTAS}, Definicion, Funcion::*};
+    use crate::evaluar::Valor;
+    let textos = || {
+        let (l, _) = libro(VENTAS);
+        let mut d = Definicion::nueva(0, Rango::leer("A1:D7").unwrap());
+        d.filas = vec![0];
+        d.valores = vec![(2, Suma), (3, Max)];
+        let c = calcular(&l, &d).unwrap();
+        c.celdas.iter().filter_map(|x| if let Valor::Txt(t) = &x.2 { Some(t.clone()) } else { None }).collect::<Vec<_>>()
+    };
+    let en = con(EnUs, textos);
+    assert!(en.contains(&"Sum of Ventas".into()) && en.contains(&"Max of Unidades".into()) && en.contains(&"Grand Total".into()) && en.contains(&"Values".into()), "{en:?}");
+    let es = textos();
+    assert!(es.contains(&"Suma de Ventas".into()) && es.contains(&"Total general".into()), "{es:?}");
+}
