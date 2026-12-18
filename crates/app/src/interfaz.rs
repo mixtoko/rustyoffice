@@ -412,7 +412,7 @@ pub fn clase(p: &Path) -> Clase {
         return match t {
             odf::Tipo::Texto => Clase::Word,
             odf::Tipo::Hoja => Clase::Hoja,
-            odf::Tipo::Presentacion => Clase::Diapositivas,
+            odf::Tipo::Presentacion | odf::Tipo::Dibujo => Clase::Diapositivas,
         };
     }
     // Con otra extensión manda el contenido: hay .xls y .doc que por dentro son modernos.
@@ -428,7 +428,7 @@ pub fn clase(p: &Path) -> Clase {
         }
     }
     match ext.as_str() {
-        "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "ppt" | "pps"
+        "doc" | "dot" | "xls" | "xlt" | "xlsb" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg" | "fodg" | "ppt" | "pps"
         | "rtf" | "fodt" | "fods" | "fodp" => Clase::Ajena,
         _ => Clase::Desconocida,
     }

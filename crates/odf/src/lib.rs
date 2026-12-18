@@ -22,6 +22,8 @@ pub enum Tipo {
     Texto,
     Hoja,
     Presentacion,
+    /// OpenDocument Drawing (ODG): pages of free shapes, read with the presentation translator.
+    Dibujo,
 }
 
 /// Tipo de un ODF empaquetado por su contenido (la entrada `mimetype`), o `None` si no lo es.
@@ -47,6 +49,7 @@ pub fn tipo(b: &[u8]) -> Option<Tipo> {
         ("application/vnd.oasis.opendocument.text", Tipo::Texto),
         ("application/vnd.oasis.opendocument.spreadsheet", Tipo::Hoja),
         ("application/vnd.oasis.opendocument.presentation", Tipo::Presentacion),
+        ("application/vnd.oasis.opendocument.graphics", Tipo::Dibujo),
     ] {
         // También las plantillas: `…text-template`, etc.
         if m.starts_with(p) {
@@ -66,5 +69,7 @@ mod pruebas {
         let mut q = ooxml::Paquete::nuevo(&[("[Content_Types].xml", "<Types/>")]);
         assert_eq!(tipo(&q.escribir().unwrap()), None);
         assert_eq!(tipo(b"no es un zip"), None);
+        let mut q = ooxml::Paquete::nuevo(&[("mimetype", "application/vnd.oasis.opendocument.graphics-template")]);
+        assert_eq!(tipo(&q.escribir().unwrap()), Some(Tipo::Dibujo));
     }
 }

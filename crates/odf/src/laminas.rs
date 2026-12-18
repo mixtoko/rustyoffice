@@ -35,6 +35,12 @@ pub fn de_pptx(ooxml: &[u8]) -> Resultado {
     Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
 }
 
+/// PPTX a ODG (OpenDocument Drawing), en memoria: las diapositivas pasan a ser páginas de dibujo.
+pub fn de_pptx_dibujo(ooxml: &[u8]) -> Resultado {
+    let _ = ooxml;
+    Err("todavía no se escribe ODG".into())
+}
+
 fn mayuscula(s: String) -> String {
     let mut c = s.chars();
     match c.next() {
