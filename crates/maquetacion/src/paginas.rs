@@ -381,6 +381,7 @@ impl<'a> Motor<'a> {
             }
             Dibujo::Grafico(g) => r.ord = dibujo::graficos::dibujar(g, 0., 0., w, h, self.f),
             Dibujo::Hueco(s) => dibujo::hueco(&mut r.ord, self.f, 0., 0., w, h, s),
+            Dibujo::Rotulo(t) => rotulo(&mut r.ord, self.f, t, w, h),
             Dibujo::Linea { grosor, color, sube } => {
                 let (y0, y1) = if *sube { (h, 0.) } else { (0., h) };
                 r.ord.push(Orden::Linea { x0: 0., y0, x1: w, y1, grosor: *grosor, color: *color, patron: Patron::Continuo });
@@ -1027,6 +1028,10 @@ impl<'a> Motor<'a> {
         if let Some(color) = self.doc.fondo.filter(|c| *c != 0xFFFFFF) {
             d.ord.push(Orden::Rect { x: 0., y: 0., w: s.ancho, h: s.alto, color });
         }
+        bordes_pagina(&mut d.ord, s);
+        if s.linea_columnas && s.columnas > 1 {
+            lineas_columnas(&mut d.ord, s, &p.cuerpo.textos);
+        }
         let (mut sobre, mut textos) = (Dibujado::default(), Dibujado::default());
         for pie in [false, true] {
             let Some(z) = self.zona(pie, &p) else { continue };
@@ -1111,6 +1116,66 @@ impl<'a> Motor<'a> {
         }
         (d, yy)
     }
+}
+
+/// Page borders, measured from the edge of the paper or from the text.
+fn bordes_pagina(o: &mut Vec<Orden>, s: &Seccion) {
+    if s.bordes.iter().all(Option::is_none) {
+        return;
+    }
+    let e = |i: usize| s.bordes[i].map_or(0., |b| b.espacio + b.grosor / 2.);
+    let (x0, y0, x1, y1) = if s.bordes_texto {
+        (s.margen[3] - e(3), s.margen[0] - e(0), s.ancho - s.margen[1] + e(1), s.alto - s.margen[2] + e(2))
+    } else {
+        (e(3), e(0), s.ancho - e(1), s.alto - e(2))
+    };
+    // Never off the paper.
+    let (x0, y0, x1, y1) = (x0.max(0.), y0.max(0.), x1.min(s.ancho), y1.min(s.alto));
+    lado(o, &s.bordes[0], x0, y0, x1, y0);
+    lado(o, &s.bordes[2], x0, y1, x1, y1);
+    lado(o, &s.bordes[3], x0, y0, x0, y1);
+    lado(o, &s.bordes[1], x1, y0, x1, y1);
+}
+
+/// The line between columns, as tall as the text of the columns after the first one.
+fn lineas_columnas(o: &mut Vec<Orden>, s: &Seccion, textos: &[crate::TextoPag]) {
+    let n = s.columnas as f32;
+    let w = ((s.ancho - s.margen[1] - s.margen[3] - s.entre_columnas * (n - 1.)) / n).max(10.);
+    let segunda = s.margen[3] + w + s.entre_columnas / 2.;
+    let (mut y0, mut y1) = (f32::MAX, f32::MIN);
+    for t in textos.iter().filter(|t| t.x >= segunda) {
+        y0 = y0.min(t.y);
+        y1 = y1.max(t.y + t.h);
+    }
+    if y1 <= y0 {
+        return;
+    }
+    for k in 1..s.columnas {
+        let x = s.margen[3] + k as f32 * (w + s.entre_columnas) - s.entre_columnas / 2.;
+        o.push(Orden::Linea { x0: x, y0, x1: x, y1, grosor: 0.5, color: 0, patron: Patron::Continuo });
+    }
+}
+
+/// Text stretched across its box and turned about the centre (watermarks, WordArt).
+fn rotulo(o: &mut Vec<Orden>, f: &mut dibujo::Fuentes, t: &Rotulo, w: f32, h: f32) {
+    if t.texto.trim().is_empty() || w <= 0. || h <= 0. {
+        return;
+    }
+    let cara = f.buscar(&t.fuente, false, false);
+    let forma = f.formar(&cara, &t.texto);
+    if forma.ancho <= 0. {
+        return;
+    }
+    let tam = (w / forma.ancho).min(h).clamp(1., 1000.);
+    // No transparency in text orders: the colour is mixed with the white paper.
+    let a = t.opacidad.clamp(0., 1.);
+    let mezcla = |k: u32| ((((t.color >> k) & 0xFF) as f32) * a + 255. * (1. - a)).round() as u32;
+    let color = (mezcla(16) << 16) | (mezcla(8) << 8) | mezcla(0);
+    let (cx, cy) = (w / 2., h / 2.);
+    let (dx, dy) = (-forma.ancho * tam / 2., tam * 0.35);
+    let (sn, cs) = t.giro.to_radians().sin_cos();
+    let (x, y) = (cx + dx * cs + dy * sn, cy - dx * sn + dy * cs);
+    o.push(Orden::Texto { x, y, tam, color, forma, giro: t.giro });
 }
 
 trait Pipe: Sized {
