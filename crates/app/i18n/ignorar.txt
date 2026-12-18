@@ -217,3 +217,9 @@ Liberation Sans
 Liberation Serif
 al menos
 at least
+d mmmm yyyy
+mmmm d, yyyy
+dd/mm/yyyy hh:mm
+dddd, d mmmm yyyy
+dddd, mmmm d, yyyy
+m/d/yyyy h:mm

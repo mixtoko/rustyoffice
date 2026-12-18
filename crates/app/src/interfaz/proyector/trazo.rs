@@ -746,6 +746,8 @@ impl App {
                     let w = if matches!(s, "N" | "K" | "S") { 26. } else { 28. };
                     let c = self.casilla(o, x, w, activo, a, t);
                     let (cx, cy) = (c[0] + w / 2., m);
+                    // B, I and U in English, like the other toolbars.
+                    let letra = crate::interfaz::barra::letra_de_formato(s, a);
                     match s {
                         "img" => {
                             o.extend(dibujo::marco(cx - 7., cy - 6., 14., 12., 1.3, t.texto));
@@ -764,11 +766,11 @@ impl App {
                         }
                         "N" | "K" => {
                             let cara = self.fuentes.buscar("Carlito", s == "N", s == "K");
-                            let forma = self.fuentes.formar(&cara, s);
+                            let forma = self.fuentes.formar(&cara, letra);
                             o.push(Orden::Texto { x: cx - forma.ancho * 7.5, y: cy + 5., tam: 15., color: t.texto, forma, giro: 0. });
                         }
                         _ => {
-                            self.rotulo(o, s, cx, cy, 15., t.texto, true);
+                            self.rotulo(o, letra, cx, cy, 15., t.texto, true);
                         }
                     }
                     x += w + 1.;
