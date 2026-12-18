@@ -15,6 +15,8 @@ mod tests;
 mod page_tests;
 #[cfg(test)]
 mod tests_typography;
+#[cfg(test)]
+mod tests_tools;
 use crate::{Converted, ConvResult};
 pub(crate) use odt_read::{base64, extension};
 

@@ -79,7 +79,7 @@ impl App {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }
     /// The chosen object, with its place brought up to date.
-    fn refreshed_selection(&mut self) -> Option<ObjectView> {
+    pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
         let e = self.writer_layout.object.as_ref().filter(|o| o.tab == id)?.ov;
         let v = self.vw_layout()?;
@@ -231,6 +231,9 @@ impl App {
             m.extend([op("Girar 90° a la derecha", "", Action::WriterLayout(Am::Rotate(true))), op("Girar 90° a la izquierda", "", Action::WriterLayout(Am::Rotate(false)))]);
         }
         m.extend([rule(), op("Tamaño…", "", Action::WriterLayout(Am::Size))]);
+        if i.wrapper != Wrapper::Inline {
+            m.push(op("Posición…", "", Action::WriterLayout(Am::FramePosition)));
+        }
         if i.image {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
         }

@@ -130,8 +130,8 @@ impl WordCounts {
 fn thousands(n: u32) -> String {
     let s = n.to_string();
     let mut o = String::new();
-    // English groups thousands with a comma, Spanish with a dot.
-    let sep = if crate::lang::english() { ',' } else { '.' };
+    // As the locale groups thousands: a dot in Spanish, a comma in English, a space in French.
+    let sep = ::ooxml::regional::current().thousands;
     for (i, c) in s.chars().enumerate() {
         if i > 0 && (s.len() - i) % 3 == 0 {
             o.push(sep);
@@ -382,10 +382,12 @@ mod tests {
     }
     #[test]
     fn thousands_in_english() {
-        crate::lang::set_global(crate::lang::Lang::En);
-        assert_eq!(thousands(1695), "1,695");
-        assert_eq!(thousands(999), "999");
-        crate::lang::set_global(crate::lang::Lang::Es);
+        use ::ooxml::regional::{with_regional, Regional};
+        with_regional(Regional::EnUs, || {
+            assert_eq!(thousands(1695), "1,695");
+            assert_eq!(thousands(999), "999");
+        });
+        assert_eq!(with_regional(Regional::FrFr, || thousands(1695)), "1\u{a0}695");
         assert_eq!(thousands(1695), "1.695");
     }
 }

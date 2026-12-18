@@ -317,7 +317,7 @@ impl Editor {
         })
     }
     /// Complex field with its last result already set.
-    fn field(&mut self, instr: &str, result: &str, rpr: Option<&Elem>) -> Vec<Elem> {
+    pub(super) fn field(&mut self, instr: &str, result: &str, rpr: Option<&Elem>) -> Vec<Elem> {
         let mut v = vec![];
         let pr = |e: &mut Self| rpr.map(|r| e.tree.copy(r));
         for (k, x) in [("begin", ""), ("instr", instr), ("separate", ""), ("res", result), ("end", "")] {

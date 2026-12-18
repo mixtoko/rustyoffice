@@ -40,17 +40,9 @@ pub(super) fn rule() -> Choice {
 pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu))
 }
-/// N, K, S on the bold, italic and underline buttons are B, I, U in English.
+/// N, K, S on the bold, italic and underline buttons: their initials in each language.
 pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
-    if !crate::lang::english() {
-        return s;
-    }
-    match a {
-        Action::Bold => "B",
-        Action::Italic => "I",
-        Action::Underline => "U",
-        _ => s,
-    }
+    crate::ui::locale_ui::format_letter(s, a)
 }
 
 const COLORS: [u32; 40] = [
@@ -183,6 +175,7 @@ impl App {
         if over {
             self.help = Some((help(a), x, c[1] + c[3]));
         }
+        super::access::pressed(c, active);
         self.areas.push((c, a));
         c
     }
@@ -426,7 +419,7 @@ impl App {
             List::Options(v) => {
                 let mut w = 120f32;
                 for x in &v {
-                    let a = if x.shortcut.is_empty() { 0. } else { self.width(x.shortcut, 13., false) + 24. };
+                    let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
                     let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
                     w = w.max(tw + a + 32.);
                 }
@@ -460,8 +453,9 @@ impl App {
                             self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
                         }
                         if !q.shortcut.is_empty() {
-                            let a = self.width(q.shortcut, 13., false);
-                            self.label(o, q.shortcut, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
+                            let k = crate::lang::shortcut(q.shortcut);
+                            let a = self.width(&k, 13., false);
+                            self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
                         }
                         self.areas.push((c, a));
                         yy += ROW_H;
@@ -599,10 +593,14 @@ impl App {
         }
         o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
         o.push(Command::EndClip);
-        DrawnField { bbox, dx, y0, step, size, face: face.clone() }
+        super::access::field(bbox, &c.text);
+        DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![] }
     }
     /// Position in the text under the mouse.
     pub(super) fn byte_at(&mut self, c: &TextField, e: &DrawnField, x: f32, y: f32) -> usize {
+        if !e.wrap.is_empty() {
+            return super::impress::wrap::byte_at(&mut self.fonts, &c.text, e, x, y);
+        }
         let l = ((y - e.y0) / e.step).floor().max(0.) as usize;
         let mut begin = 0;
         let n = c.text.matches('\n').count();
@@ -625,6 +623,8 @@ pub(super) struct DrawnField {
     pub step: f32,
     pub size: f32,
     pub face: Arc<Face>,
+    /// Where its rows start when wrapped; empty, one row per line.
+    pub wrap: Vec<usize>,
 }
 
 /// Format of the selection, for the bar.
@@ -649,7 +649,7 @@ pub(crate) struct Appearance {
     pub can: (bool, bool),
 }
 
-fn help(a: Action) -> &'static str {
+pub(super) fn help(a: Action) -> &'static str {
     match a {
         Action::Undo => "Deshacer (Ctrl+Z)",
         Action::Redo => "Rehacer (Ctrl+Y)",

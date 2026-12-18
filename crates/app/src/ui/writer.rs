@@ -345,6 +345,8 @@ impl App {
             op("Índice", "", f(Extra::Index)),
             op("Leyenda…", "", Action::WriterLayout(super::writer_layout::Am::Legend)),
             op("Índice de ilustraciones…", "", Action::WriterLayout(super::writer_layout::Am::FiguresIndex)),
+            op("Entrada de índice…", "", Action::WriterLayout(super::writer_layout::Am::IndexEntry)),
+            op("Índice alfabético…", "", Action::WriterLayout(super::writer_layout::Am::AlphabeticalIndex)),
             op("Caracteres especiales…", "", f(Extra::SpecialChars)),
             op("Campos y primera página…", "", f(Extra::FieldsMenu)),
             rule(),

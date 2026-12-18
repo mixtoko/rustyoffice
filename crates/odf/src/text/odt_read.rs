@@ -100,6 +100,8 @@ struct Reader<'a> {
     auto_c: Option<&'a E>,
     /// Open insertions: the file's identifier and our own.
     open: Vec<(String, usize)>,
+    /// Open index marks that span text: identifier, where the text starts and the keys.
+    index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
 }
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
@@ -138,6 +140,7 @@ impl<'a> Reader<'a> {
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
+            index_marks: vec![],
         };
         for root in [styles, content] {
             if let Some(f) = root.child("office:font-face-decls") {
@@ -238,6 +241,7 @@ impl<'a> Reader<'a> {
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
             self.doc.hyphenation = super::typography::odt_hyphenate(d.child("style:text-properties")) == Some(true);
+            self.doc.hyphen = super::typography::odt_hyphen_settings(d.child("style:paragraph-properties"), d.child("style:text-properties"));
         }
         if let Some(s) = styles.child("office:styles") {
             self.doc.line_numbering = super::typography::odt_line_numbering(s);
@@ -691,7 +695,7 @@ impl<'a> Reader<'a> {
                     self.cut(p, true);
                 }
             }
-            "text:table-of-content" | "text:alphabetical-index" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
+            "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 if let Some(b) = c.child("text:index-body") {
                     for x in b.elems() {
@@ -751,7 +755,12 @@ impl<'a> Reader<'a> {
             }
             "table:table" => vec![Block::T(self.table(c))],
             "text:section" | "text:index-body" | "text:index-title" => self.blocks(c),
-            "text:table-of-content" | "text:alphabetical-index" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
+            "text:alphabetical-index" => {
+                let letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetic-separators")) == Some("true");
+                let blocks = c.child("text:index-body").map(|b| self.blocks(b)).unwrap_or_default();
+                vec![Block::Index(Index { letters, blocks })]
+            }
+            "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");
                 c.child("text:index-body").map(|b| self.blocks(b)).unwrap_or_default()
             }
@@ -1064,8 +1073,28 @@ impl<'a> Reader<'a> {
                     self.inline(b, ctx, o, spacing);
                 }
             }
-            "text:hidden-text" | "text:hidden-paragraph" | "text:alphabetical-index-mark-end" | "text:toc-mark-end" | "text:user-index-mark-end" => {}
-            "text:alphabetical-index-mark" | "text:toc-mark" | "text:user-index-mark" => {}
+            "text:alphabetical-index-mark" => {
+                if let Some(f) = index_entry(x.attr("text:key1"), x.attr("text:key2"), x.attr("text:string-value").unwrap_or("")) {
+                    o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
+                }
+            }
+            "text:alphabetical-index-mark-start" if self.index_marks.len() < 100 => {
+                let key = |k: &str| x.attr(k).map(String::from);
+                self.index_marks.push((x.attr("text:id").unwrap_or("").to_string(), plain(o).len(), key("text:key1"), key("text:key2")));
+            }
+            "text:alphabetical-index-mark-end" => {
+                let id = x.attr("text:id").unwrap_or("");
+                if let Some(k) = self.index_marks.iter().rposition(|m| m.0 == id) {
+                    let (_, from, k1, k2) = self.index_marks.remove(k);
+                    // Text joins the run before it, so the mark keeps how much text there was.
+                    let t = plain(o).get(from..).unwrap_or_default().to_string();
+                    if let Some(f) = index_entry(k1.as_deref(), k2.as_deref(), &t) {
+                        o.push(Ins::Field { field: f, text: String::new(), pc: ctx.pc.clone() });
+                    }
+                }
+            }
+            "text:hidden-text" | "text:hidden-paragraph" | "text:toc-mark-end" | "text:user-index-mark-end" => {}
+            "text:toc-mark" | "text:user-index-mark" => {}
             "draw:object" | "draw:object-ole" => {}
             "text:sequence-decls" | "text:variable-decls" | "text:user-field-decls" | "office:forms" | "text:tracked-changes" => {}
             _ => self.inline(x, ctx, o, spacing),
@@ -1137,8 +1166,14 @@ impl<'a> Reader<'a> {
                 Some("none") | None => Wrap::TopAndBottom,
                 Some(_) => Wrap::Square,
             };
+            let side = match ga("style:wrap") {
+                Some("left") => WrapSide::Left,
+                Some("right") => WrapSide::Right,
+                Some("dynamic" | "biggest") => WrapSide::Largest,
+                _ => WrapSide::Both,
+            };
             let margin = ["fo:margin-left", "fo:margin-right", "fo:margin-top", "fo:margin-bottom"].iter().filter_map(|k| ga(k).and_then(length)).fold(0f32, f32::max);
-            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, margin })
+            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin })
         }
     }
 
@@ -1372,6 +1407,15 @@ impl<'a> Reader<'a> {
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
+                // A cell formula becomes Word's formula field, with the text as its result.
+                if let Some(f) = c.attr("table:formula").and_then(ooxml::word_fields::lo_to_word) {
+                    if let Some(Block::P(p)) = cell.blocks.first_mut() {
+                        let pc = p.ins.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
+                        let text = p.text();
+                        p.ins.retain(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(_)));
+                        p.ins.insert(0, Ins::Field { field: Field::Formula(f), text, pc });
+                    }
+                }
                 row.cells.push(cell);
                 skip = cs - 1;
                 col += 1;
@@ -1411,6 +1455,20 @@ fn text(o: &mut Vec<Ins>, s: String, ctx: &Ctx) {
     }
     o.push(Ins::Text { t: s, style: ctx.style.clone(), pc: ctx.pc.clone() });
 }
+/// The text of some pieces, to cut the one that a range index mark spans.
+fn plain(o: &[Ins]) -> String {
+    o.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect()
+}
+/// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
+fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str) -> Option<Field> {
+    let clean = ooxml::word_fields::clean;
+    let (main, sub) = match key1.map(clean).filter(|k| !k.is_empty()) {
+        Some(k) => (k, [key2.map(clean).unwrap_or_default(), clean(value)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),
+        None => (clean(value), String::new()),
+    };
+    (!main.is_empty()).then_some(Field::IndexEntry { main, sub })
+}
+
 fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {
     o.push(Ins::Field { field: c, text: x.text(), pc: ctx.pc.clone() });
 }
