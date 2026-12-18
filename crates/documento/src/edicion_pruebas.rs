@@ -666,7 +666,7 @@ fn indice_con_titulos() {
 #[test]
 fn parrafo_columnas_y_secciones() {
     let mut e = con(&format!("{}{}", p("uno"), p("dos")));
-    let d = DatosParrafo { izq: 36., der: 0., primera: -18., antes: 6., despues: 12., interlinea: 1.5, alin: Alin::Justificado, con_siguiente: true, viudas: false, borde: true, fondo: Some(0xFFEE00) };
+    let d = DatosParrafo { izq: 36., der: 0., primera: -18., antes: 6., despues: 12., interlinea: Interlinea::Multiple(1.5), alin: Alin::Justificado, con_siguiente: true, viudas: false, borde: true, fondo: Some(0xFFEE00), juntas: true, salto_antes: false };
     e.parrafos_con((en(&e, 0, 1), en(&e, 0, 1)), &FormatoP::Datos(d.clone())).unwrap();
     let pr = &e.parrafo(en(&e, 0, 0).p).unwrap().prop;
     assert_eq!(DatosParrafo::de(pr), d);

@@ -9,6 +9,7 @@ mod estilos;
 mod navegador;
 mod objetos;
 mod pagina;
+pub(super) mod parrafo_mas;
 mod tablas;
 #[cfg(test)]
 mod pruebas;
@@ -67,6 +68,7 @@ pub(super) enum Am {
     FormatoPagina,
     BordesPagina,
     MarcaAgua,
+    Tabulaciones,
     // Dialog.
     Foco(u8),
     Cambiar(u8, i8),
@@ -165,6 +167,7 @@ impl App {
             Am::Foco(_) | Am::Cambiar(..) | Am::Aceptar | Am::Cancelar => self.orden_dialogo(a),
             Am::TablaAntes(_) | Am::Combinar | Am::Dividir | Am::MenuCeldas | Am::Celdas(..) | Am::Ordenar | Am::TablaTexto | Am::TextoTabla => self.orden_tabla_maq(a),
             Am::Columnas(_) | Am::MenuColorPagina | Am::ColorPagina(_) | Am::LineaColumnas | Am::ParesImpares | Am::PaginaDe | Am::FormatoPagina | Am::BordesPagina | Am::MarcaAgua => self.orden_pagina_maq(a),
+            Am::Tabulaciones => self.dialogo_tabuladores(),
             _ => self.orden_objeto(a),
         }
         None

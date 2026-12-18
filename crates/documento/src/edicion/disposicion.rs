@@ -201,6 +201,61 @@ impl Editor {
         Ok(sel)
     }
 
+    /// The tab stops of the chosen paragraphs become exactly `tabs` (those of the style that
+    /// are not wanted are cleared).
+    pub fn tabuladores(&mut self, sel: Seleccion, tabs: &[Tabulador]) -> R<Seleccion> {
+        let v = self.abarca(self.ordenada(sel));
+        if v.is_empty() {
+            return Err("pon el cursor en un párrafo".into());
+        }
+        let mut tabs: Vec<Tabulador> = tabs.iter().copied().filter(|t| (0. ..=1500.).contains(&t.pos)).take(64).collect();
+        tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        tabs.dedup_by(|a, b| (a.pos - b.pos).abs() < 0.5);
+        self.paso(sel, false, |e| {
+            for p in v {
+                let antes = e.parrafo(p).map(|x| x.prop.tabs.clone()).unwrap_or_default();
+                let (pp, i, mut x) = e.donde(p)?;
+                if x.hijo("pPr").is_none() {
+                    let q = e.e("pPr", &[]);
+                    x.hijos.insert(0, Hijo::E(q));
+                }
+                let mut t = e.e("tabs", &[]);
+                for a in antes.iter().filter(|a| !tabs.iter().any(|b| (a.pos - b.pos).abs() < 0.5)) {
+                    let c = e.e("tab", &[("val", "clear"), ("pos", &tw(a.pos))]);
+                    t.hijos.push(Hijo::E(c));
+                }
+                for b in &tabs {
+                    let val = match (b.decimal, b.tipo) {
+                        (true, _) => "decimal",
+                        (_, Alin::Centro) => "center",
+                        (_, Alin::Derecha) => "right",
+                        _ => "left",
+                    };
+                    let lider = match b.lider {
+                        Some('.') => Some("dot"),
+                        Some('-') => Some("hyphen"),
+                        Some('_') => Some("underscore"),
+                        _ => None,
+                    };
+                    let pos = tw(b.pos);
+                    let mut c = e.e("tab", &[("val", val), ("pos", &pos)]);
+                    if let Some(l) = lider {
+                        let pre = e.pre.clone();
+                        c.poner_atr(&format!("{pre}:leader"), l);
+                    }
+                    t.hijos.push(Hijo::E(c));
+                }
+                let Some(q) = x.hijo_mut("pPr") else { continue };
+                q.quitar("tabs");
+                if !t.hijos.is_empty() {
+                    insertar(q, t, ORDEN_P);
+                }
+                e.poner_parrafo(pp, i, x);
+            }
+            Ok(sel)
+        })
+    }
+
     /// The watermark of the whole document: in every header, like Word; `None` takes it away.
     pub fn marca_agua(&mut self, sel: Seleccion, m: Option<&MarcaAgua>) -> R<Seleccion> {
         if let Some(m) = m {
