@@ -44,3 +44,21 @@ Branch `feature/draw-tools`, 18-12-2026.
 11. Enter a group to edit its members without ungrouping; custom glue points.
 
 Items 10 and 11 are the largest and least used; they go last.
+
+## Status at the end of the branch
+- Done, with tests: 1 (connector kinds, toolbar menu and right-click), 2 (shape gallery with six
+  groups, about 100 shapes), 3 (fill menu: plain, four gradients, five hatches, 0/50/75 %
+  transparency; ODG hatches drawn and kept exactly), 4 (File > Page…: name, A3/A4/A5/Letter/Legal/
+  16:9 or custom size, orientation; undoable), 5 (File > Export the selection as PNG or SVG),
+  6 (snap to shapes and page with guides, off by default as in LibreOffice; page right-click
+  menu), 7 (rulers in cm, selection extent marked, can be hidden), 8 (layers kept; File >
+  Layers…: visible, printed, locked, add, move the selection; hidden layers not drawn, locked
+  ones not selectable), 9 (dimension lines read, drawn with their length, kept, and a tool),
+  10 (SVG import of paths and basic shapes with transforms and styles).
+- Checked with LibreOffice 25 (headless, temporary profile): a drawing saved by RustyDraw with
+  a new layer, a dimension line, a radial gradient, a hatch and a page name opens with all of
+  them.
+- Also fixed: saving a new document after undoing back to its start dropped its parts.
+- Still missing: 11 (enter a group, custom glue points); the "printed" switch of a layer is
+  kept but printing does not yet leave those shapes out; `draw:control` and 3D scenes are
+  still dropped with a warning; snapping applies to moving, not to resizing.
