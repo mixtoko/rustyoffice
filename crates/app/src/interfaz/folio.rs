@@ -81,6 +81,8 @@ pub(super) struct Folio {
     pub html: Option<String>,
     /// Ctrl estaba pulsado al hacer clic.
     pub ctrl: bool,
+    /// Lo último copiado de un documento, en HTML.
+    pub copiado: Option<String>,
 }
 
 /// Caracteres especiales habituales con su nombre, para buscarlos.
@@ -920,6 +922,23 @@ impl App {
             bx += w + 2.;
         }
         bx - x
+    }
+    /// Se va a pegar en un documento con formato: vale la pena leer el HTML del portapapeles.
+    pub fn quiere_html(&self) -> bool {
+        self.es_folio() && !self.solo_valores && self.folio.dialogo.is_none() && self.busca.is_none() && self.menu.is_none()
+    }
+    /// Pega con el HTML del portapapeles, si lo hay.
+    pub fn pegar_con(&mut self, s: &str, html: Option<String>) {
+        self.folio.html = html;
+        self.pegar(s);
+        self.folio.html = None;
+    }
+    /// HTML de lo último copiado de un documento.
+    pub fn tomar_html(&mut self) -> Option<String> {
+        self.folio.copiado.take()
+    }
+    pub(super) fn copiar_html(&mut self) {
+        self.folio.copiado = self.vista_word().and_then(|v| v.html_de_seleccion());
     }
     /// Palabras y caracteres, para la barra de abajo.
     pub(super) fn recuento_folio(&mut self) -> Option<String> {

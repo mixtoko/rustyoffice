@@ -1,5 +1,6 @@
 //! Oficina: visor rápido de documentos de Word y Excel.
 mod arrastre;
+mod portapapeles;
 mod campo;
 mod instancia;
 mod interfaz;
