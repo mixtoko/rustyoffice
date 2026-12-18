@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 /// Folders to look in, in order of preference.
 pub fn folders() -> Vec<PathBuf> {
     // Tests give their own folders and nothing else.
-    if std::env::var_os("OFICINA_DICCIONARIOS").is_some() {
+    if std::env::var_os("RUSTYOFFICE_DICTIONARIES").or_else(|| std::env::var_os("OFICINA_DICCIONARIOS")).is_some() {
         return crate::dirs();
     }
     let mut v = vec![];
