@@ -464,12 +464,16 @@ pub fn por_espanol(n: &str) -> Option<&'static Funcion> {
 /// By the name the locale uses: Spanish (with or without accents) or the file's English
 /// name in es-ES, which also takes English; only English in the English locales.
 pub fn por_local(n: &str) -> Option<&'static Funcion> {
+    por_nombre(n, ooxml::regional::actual())
+}
+/// [`por_local`] with those conventions.
+pub fn por_nombre(n: &str, cv: &ooxml::regional::Convenciones) -> Option<&'static Funcion> {
     let u = n.to_uppercase();
     let mut u = u.as_str();
     while let Some(r) = u.strip_prefix("_XLFN.").or(u.strip_prefix("_XLWS.")) {
         u = r;
     }
-    if ooxml::regional::actual().ingles { por_ingles(u) } else { por_espanol(u).or_else(|| por_ingles(u)) }
+    if cv.ingles { por_ingles(u) } else { por_espanol(u).or_else(|| por_ingles(u)) }
 }
 /// Todas, en el orden de la tabla.
 pub fn todas() -> &'static [Funcion] {

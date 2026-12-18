@@ -28,6 +28,8 @@ pub mod recalculo;
 pub mod edicion;
 #[cfg(test)]
 mod edicion_pruebas;
+#[cfg(test)]
+mod regional_pruebas;
 mod estilizar;
 mod estructura;
 pub mod filtro;

@@ -2,7 +2,7 @@
 //! to and from the file's canonical form, and moving references.
 use crate::{letras, MAX_COLS, MAX_FILAS};
 
-use crate::catalogo::{por_ingles, por_local, sin_tildes};
+use crate::catalogo::{por_ingles, por_nombre, sin_tildes};
 use ooxml::regional::{actual, Convenciones};
 
 /// Name of a function of the file as the locale writes it.
@@ -18,8 +18,8 @@ fn nombre(n: &str, cv: &Convenciones) -> String {
     }
 }
 /// The message in the locale's language: the app shows it as it comes.
-fn msj(es: String, en: String) -> String {
-    if actual().ingles { en } else { es }
+fn msj(cv: &Convenciones, es: String, en: String) -> String {
+    if cv.ingles { en } else { es }
 }
 /// Error name as the locale writes it (`#N/D` or `#N/A`), from its index.
 pub fn error_local(i: usize) -> &'static str {
@@ -248,7 +248,7 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
         i += 1;
     }
     if q.is_some() {
-        return Err(msj("falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
+        return Err(msj(cv, "falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
     }
     let v = fichas(&t);
     let params = parametros_let(&v);
@@ -260,15 +260,15 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
                 let u = n.to_uppercase();
                 if func {
                     // Con o sin tilde: ÍNDICE también vale; y también el nombre en inglés.
-                    let Some(f) = por_local(&u) else {
+                    let Some(f) = por_nombre(&u, cv) else {
                         if u.starts_with("_XLFN.") {
                             o.push_str(n);
                             continue;
                         }
-                        return Err(msj(format!("no existe la función {u}"), format!("there is no function called {u}")));
+                        return Err(msj(cv, format!("no existe la función {u}"), format!("there is no function called {u}")));
                     };
                     if !f.calculable() && f.ingles == "LAMBDA" {
-                        return Err(msj(format!("{u} todavía no se puede escribir en RustyOffice"), format!("{u} cannot be typed in RustyOffice yet")));
+                        return Err(msj(cv, format!("{u} todavía no se puede escribir en RustyOffice"), format!("{u} cannot be typed in RustyOffice yet")));
                     }
                     o.push_str(f.prefijo);
                     o.push_str(f.ingles);
@@ -297,8 +297,8 @@ pub fn de_regional(f: &str, cv: &Convenciones) -> Result<String, String> {
     if (1..60).contains(&abiertos) {
         o.push_str(&")".repeat(abiertos as usize));
     }
-    let e = crate::analizar::analizar(&o).ok_or_else(|| msj("la fórmula no está bien escrita".into(), "the formula is not well formed".into()))?;
-    argumentos(&e)?;
+    let e = crate::analizar::analizar(&o).ok_or_else(|| msj(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()))?;
+    argumentos(&e, cv)?;
     Ok(o)
 }
 /// Nombres que da LET, que en el archivo llevan `_xlpm.` delante.
@@ -338,19 +338,19 @@ fn parametros_let(v: &[Ficha]) -> Vec<String> {
     r
 }
 /// Excel da por dañado un archivo con un número imposible de argumentos.
-fn argumentos(e: &crate::analizar::Expr) -> Result<(), String> {
+fn argumentos(e: &crate::analizar::Expr, cv: &Convenciones) -> Result<(), String> {
     use crate::analizar::Expr::*;
     match e {
-        Neg(a) | Pct(a) => argumentos(a),
-        Bin(_, a, b) => argumentos(a).and(argumentos(b)),
+        Neg(a) | Pct(a) => argumentos(a, cv),
+        Bin(_, a, b) => argumentos(a, cv).and(argumentos(b, cv)),
         F(n, a) => {
             if let Some((min, max, _)) = crate::analizar::firma(n) {
                 if !(min..=max).contains(&a.len()) {
-                    let (n, pocos) = (nombre(n, actual()), a.len() < min);
-                    return Err(msj(format!("{n} tiene {} argumentos", if pocos { "pocos" } else { "demasiados" }), format!("{n} has too {} arguments", if pocos { "few" } else { "many" })));
+                    let (n, pocos) = (nombre(n, cv), a.len() < min);
+                    return Err(msj(cv, format!("{n} tiene {} argumentos", if pocos { "pocos" } else { "demasiados" }), format!("{n} has too {} arguments", if pocos { "few" } else { "many" })));
                 }
             }
-            a.iter().try_for_each(argumentos)
+            a.iter().try_for_each(|x| argumentos(x, cv))
         }
         _ => Ok(()),
     }
