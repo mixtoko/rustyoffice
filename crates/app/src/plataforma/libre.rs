@@ -9,7 +9,7 @@ use winit::window::{Window, WindowAttributes};
 
 fn xdg(var: &str, defecto: &str) -> Option<PathBuf> {
     let d = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute());
-    d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(defecto)))
+    d.or_else(|| std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|h| PathBuf::from(h).join(defecto)))
 }
 /// Where the settings go (the suite's own folder is added by `componente::carpeta`).
 pub fn base_config() -> Option<PathBuf> {
@@ -22,6 +22,10 @@ pub fn base_estado() -> Option<PathBuf> {
 /// What can be thrown away: the PDFs converted with LibreOffice.
 pub fn base_cache() -> Option<PathBuf> {
     xdg("XDG_CACHE_HOME", ".cache")
+}
+/// The language comes from LANG and friends only.
+pub fn idioma() -> Option<String> {
+    None
 }
 /// The user's home, shown as `~`.
 pub fn casa() -> Option<PathBuf> {

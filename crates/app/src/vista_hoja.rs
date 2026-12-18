@@ -10,6 +10,8 @@ use hoja::{letras, Ancla, Celda, Contenido, Eje, Hoja, Intensidad, Libro, Punto,
 use ooxml::tema::mezclar;
 use std::sync::Arc;
 
+mod adornos;
+
 #[derive(Clone, Debug)]
 struct Estado {
     /// Desplazamiento de la zona móvil, en píxeles de hoja.
@@ -43,6 +45,8 @@ pub struct VistaHoja {
     papel: bool,
     /// Botones de filtro a la vista, con su columna.
     pub botones: Vec<(Caja, u32)>,
+    /// Outline buttons in view.
+    pub botones_esquema: Vec<(Caja, BotonEsquema)>,
     /// Imágenes y gráficos a la vista.
     cajas: Vec<(Caja, usize)>,
     /// El que está elegido.
@@ -53,6 +57,8 @@ pub struct VistaHoja {
 /// Lado del tirador de tamaño de un objeto.
 const TIRADOR: f32 = 9.;
 mod papel;
+mod esquema;
+pub use esquema::BotonEsquema;
 type Efectos = HashMap<(u32, u32), Option<hoja::condicional::Efecto>>;
 type Tramos = Vec<(u32, f64, f64)>;
 
@@ -94,6 +100,8 @@ struct Geo {
     /// Tamaño en pantalla de la zona inmovilizada.
     fijo: (f32, f32),
     z: f32,
+    /// Outline margin beside the row headers and above the column headers.
+    margen: (f32, f32),
 }
 
 impl VistaHoja {
@@ -103,7 +111,7 @@ impl VistaHoja {
         if libro.hojas.get(idx).is_some_and(|h| h.oculta) {
             idx = libro.hojas.iter().position(|h| !h.oculta).unwrap_or(idx);
         }
-        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], cajas: vec![], elegido: None, fantasma: None };
+        let mut v = VistaHoja { libro, idx, est, hallazgos: vec![], cual: 0, area: [0.; 4], e: 1., graficos: HashMap::new(), efectos: Default::default(), incompleto: false, marcas: vec![], relleno: None, editado: false, papel: false, botones: vec![], botones_esquema: vec![], cajas: vec![], elegido: None, fantasma: None };
         for i in 0..v.est.len() {
             v.empezar(i);
         }
@@ -317,7 +325,8 @@ impl VistaHoja {
     fn geo(&self, h: &Hoja) -> Geo {
         let z = self.zoom();
         let cifras = (h.alto.indice(self.est[self.idx].y + self.area[3] as f64 / z as f64 + h.alto.pos(h.fijas.0), MAX_FILAS) + 1).to_string().len().max(3);
-        let cab = ((cifras as f32 * 7.5 + 12.) * z.max(0.7), 20. * z.max(0.7));
+        let margen = esquema::margen(h, z);
+        let cab = ((cifras as f32 * 7.5 + 12.) * z.max(0.7) + margen.0, 20. * z.max(0.7) + margen.1);
         let mut fijas = h.fijas;
         let mut fijo = ((h.ancho.pos(fijas.1) * z as f64) as f32, (h.alto.pos(fijas.0) * z as f64) as f32);
         // Una inmovilización que llena la ventana impediría ver el resto.
@@ -327,7 +336,7 @@ impl VistaHoja {
         if fijo.1 > (self.area[3] - cab.1) * 0.8 {
             (fijas.0, fijo.1) = (0, 0.);
         }
-        Geo { cab, fijas, fijo, z }
+        Geo { cab, fijas, fijo, z, margen }
     }
 
     /// Posición, parte visible y total, en píxeles de hoja.
@@ -424,6 +433,7 @@ impl VistaHoja {
             o.push(Orden::Rect { x: ax, y: y - 1. / e, w: aw, h: 1. / e, color: 0x9AA0A6 });
         }
         self.cabeceras(&g, &s, [&ff, &mf], [&fc, &mc], &x_de, &y_de, f, &mut o, t);
+        self.pintar_esquema(&h, &g, [&ff, &mf], [&fc, &mc], &x_de, &y_de, f, &mut o, t);
         o.push(Orden::FinRecorte);
         p.pintar(l, &o, e, 0., 0.);
     }
@@ -461,14 +471,14 @@ impl VistaHoja {
             o.push(Orden::Recorte { x, y: ay, w, h: ch });
             for (c, p, q) in vc[k] {
                 let (a, b) = (x_de(fija, *p), x_de(fija, p + q));
-                una(o, [a, ay, b - a, ch], letras(*c), *c >= r.c0 && *c <= r.c1, true);
+                una(o, [a, ay + g.margen.1, b - a, ch - g.margen.1], letras(*c), *c >= r.c0 && *c <= r.c1, true);
             }
             o.push(Orden::FinRecorte);
             let (y, h) = if fija { (ay + ch, g.fijo.1) } else { (ay + ch + g.fijo.1, ah - ch - g.fijo.1) };
             o.push(Orden::Recorte { x: ax, y, w: cw, h });
             for (n, p, q) in vf[k] {
                 let (a, b) = (y_de(fija, *p), y_de(fija, p + q));
-                una(o, [ax, a, cw, b - a], (n + 1).to_string(), *n >= r.f0 && *n <= r.f1, false);
+                una(o, [ax + g.margen.0, a, cw - g.margen.0, b - a], (n + 1).to_string(), *n >= r.f0 && *n <= r.f1, false);
             }
             o.push(Orden::FinRecorte);
         }
@@ -500,6 +510,7 @@ impl VistaHoja {
             h.combinadas.iter().filter(|r| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0).copied().collect();
         let en_comb = |f, c| comb.iter().find(|r| r.contiene(f, c)).copied();
         let l = self.libro.clone();
+        let idx = self.idx;
         // Una regla puede mirar miles de celdas: se guarda lo calculado, y lo que no da tiempo
         // a calcular en este fotograma se deja para el siguiente.
         let (hechos, falta) = (RefCell::new(std::mem::take(&mut self.efectos)), Cell::new(false));
@@ -530,9 +541,15 @@ impl VistaHoja {
             if let Some(color) = color.or(forzar.then_some(0xFFFFFF)) {
                 o.push(Orden::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
             }
-            if let Some((k, color)) = ef.and_then(|e| e.barra) {
+            if let Some((k, color)) = ef.as_ref().and_then(|e| e.barra) {
                 let w = (b[2] - 4. * px) * k.clamp(0., 1.);
                 o.push(Orden::Rect { x: b[0] + px, y: b[1] + px, w, h: b[3] - 3. * px, color });
+            }
+            if let Some((k, i)) = ef.and_then(|e| e.icono) {
+                adornos::icono(o, k, i, b, px);
+            }
+            if let Some(m) = h.minigraficos.is_empty().then_some(None).unwrap_or_else(|| h.minigrafico(fi, c)) {
+                adornos::minigrafico(o, &l, idx, m, b, px, z);
             }
         };
         for (fi, p, q) in vf {
@@ -715,6 +732,9 @@ impl VistaHoja {
         let tc = l.texto(h, c);
         let mut texto = tc.formateado.texto;
         if texto.is_empty() {
+            return;
+        }
+        if ef.as_ref().is_some_and(|e| e.sin_valor) {
             return;
         }
         let dif = ef.map(|e| e.dif);

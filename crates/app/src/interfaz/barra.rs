@@ -280,6 +280,8 @@ impl App {
 
     pub(super) fn abrir_menu(&mut self, x: f32, y: f32, v: Vec<Opcion>) {
         self.menu = Some(Menu { x, y, que: Lista::Opciones(v), cual: None });
+        // Lo que se despliega desde él sale en su mismo sitio.
+        self.pos_menu = (x, y);
     }
     /// Abre el menú de un botón, justo debajo.
     pub(super) fn desplegar(&mut self, a: Accion) {
@@ -292,10 +294,14 @@ impl App {
         let v = match a {
             Accion::MenuArchivo => {
                 let mut v = self.opciones_nuevo();
+                v.insert(1, op("Nuevo desde plantilla…", "", Accion::Comun(super::comun::Op::Plantillas)));
                 if self.es_presentacion() {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
+                }
+                if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
+                    v.push(op("Guardar como plantilla…", "", Accion::Comun(super::comun::Op::GuardarPlantilla)));
                 }
                 if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
                     v.extend([op("Configurar página…", "", Accion::MenuPagina), op("Encabezado…", "", Accion::AbrirZona(false)), op("Pie y número de página…", "", Accion::AbrirZona(true)), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
@@ -316,7 +322,7 @@ impl App {
             },
             Accion::MenuInterlinea => super::word::INTERLINEAS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Accion::Interlinea(i as u8))).collect(),
             Accion::MenuInsertar => {
-                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
+                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Ecuación…", "", Accion::Ecuacion), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
                 v.extend(self.insertar_folio());
                 if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                     v.extend(super::word::opciones_tabla());

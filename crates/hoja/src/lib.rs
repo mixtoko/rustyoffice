@@ -2,7 +2,21 @@
 pub mod analizar;
 pub mod catalogo;
 pub mod condicional;
+pub mod reglas;
+pub mod minigraficos;
+pub mod validacion;
+pub mod editar_grafico;
+pub mod notas;
+pub mod enlaces;
+pub mod pegado;
+pub mod pestanas;
+pub mod datos;
 pub mod csv;
+pub mod dinamica;
+pub mod esquema;
+pub mod objetivo;
+mod dinamica_libro;
+pub use dinamica_libro::Destino;
 pub mod entrada;
 pub mod estilos;
 pub mod evaluar;
@@ -18,7 +32,7 @@ mod estructura;
 pub mod filtro;
 pub mod nuevo;
 pub mod trozos;
-pub use estilizar::Estilizar;
+pub use estilizar::{Estilizar, LadoBorde};
 pub mod volcar;
 
 use estilos::{AlinH, Estilos, Fuente};
@@ -270,9 +284,14 @@ pub struct Hoja {
     pub ancho: Eje,
     pub combinadas: Vec<Rango>,
     pub condicional: Vec<condicional::Regla>,
+    pub validaciones: Vec<validacion::Validacion>,
+    /// Minigráficos, por celda.
+    pub minigraficos: Vec<minigraficos::Minigrafico>,
     pub enlaces: Vec<Enlace>,
     /// Comentarios por celda, en orden.
     pub comentarios: std::collections::BTreeMap<(u32, u32), String>,
+    /// Notas que se ven siempre, no solo al pasar por encima.
+    pub notas_visibles: std::collections::BTreeSet<(u32, u32)>,
     pub objetos: Vec<Objeto>,
     pub tablas: Vec<Tabla>,
     /// Filas y columnas inmovilizadas.
@@ -292,6 +311,10 @@ pub struct Hoja {
     pub incompleta: bool,
     /// Sitio de las tablas dinámicas.
     pub(crate) dinamicas: Vec<Rango>,
+    /// Parte de cada tabla dinámica, en el mismo orden.
+    pub(crate) partes_dinamicas: Vec<String>,
+    /// Grouped rows and columns.
+    pub esquema: esquema::Esquema,
     pub avisos: Vec<String>,
 }
 
@@ -314,8 +337,11 @@ impl Default for Hoja {
             ancho: Eje::nuevo(64., vec![]),
             combinadas: vec![],
             condicional: vec![],
+            minigraficos: vec![],
+            validaciones: vec![],
             enlaces: vec![],
             comentarios: Default::default(),
+            notas_visibles: Default::default(),
             objetos: vec![],
             tablas: vec![],
             fijas: (0, 0),
@@ -330,6 +356,8 @@ impl Default for Hoja {
             impresion: Impresion::default(),
             incompleta: false,
             dinamicas: vec![],
+            partes_dinamicas: vec![],
+            esquema: Default::default(),
             avisos: vec![],
         }
     }
