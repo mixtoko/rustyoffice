@@ -58,7 +58,7 @@ jobs:
         with:
           persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends librsvg2-bin imagemagick
-      - run: herramientas/paquetes/iconos.sh icons
+      - run: tools/packaging/icons.sh icons
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: icons
@@ -91,8 +91,8 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --release --locked -p app
       - name: glibc baseline and shared libraries
-        run: herramientas/paquetes/elf-check.sh target/release/rustyoffice 2.35
-      - run: herramientas/paquetes/linux.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} target/release/rustyoffice dist
+        run: tools/packaging/elf-check.sh target/release/rustyoffice 2.35
+      - run: tools/packaging/linux.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} target/release/rustyoffice dist
       - name: Check the packages without installing them
         shell: bash
         env:
@@ -102,8 +102,8 @@ jobs:
           T=$(mktemp -d)
           tar -C "$T" -xzf dist/rustyoffice-$V-linux-${{ matrix.arch }}.tar.gz
           D=$T/rustyoffice-$V-linux-${{ matrix.arch }}
-          "$D/bin/rustyoffice" --ayuda | head -2
-          "$D/bin/rustywriter" --captura +docx "$T/w.png" | head -2
+          "$D/bin/rustyoffice" --help | head -2
+          "$D/bin/rustywriter" --screenshot +docx "$T/w.png" | head -2
           test -s "$T/w.png"
           "$D/install.sh" --prefix "$T/prefix"
           grep -q "^Exec=\"$T/prefix/bin/rustycalc\" %F" "$T/prefix/share/applications/rustycalc.desktop"
@@ -111,12 +111,12 @@ jobs:
           test ! -e "$T/prefix/bin/rustyoffice" || test -z "$(ls "$T/prefix/share/applications")"
           dpkg-deb -I dist/*.deb
           dpkg-deb -x dist/*.deb "$T/deb"
-          "$T/deb/usr/bin/rustyoffice" --componentes
+          "$T/deb/usr/bin/rustyoffice" --components
           rpm -qpi dist/*.rpm
           rpm -qpR dist/*.rpm
           rpm -qpl dist/*.rpm | head -20
           A=$(ls dist/*.AppImage)
-          (cd "$T" && "$OLDPWD/$A" --appimage-extract >/dev/null && squashfs-root/AppRun --componentes)
+          (cd "$T" && "$OLDPWD/$A" --appimage-extract >/dev/null && squashfs-root/AppRun --components)
           ls -l dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -162,7 +162,7 @@ jobs:
       - name: Inno Setup
         run: |
           if [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
-      - run: herramientas/paquetes/windows.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} target/${{ matrix.target }}/release/rustyoffice.exe icons/ico dist target/x86_64-pc-windows-msvc/release/rustyoffice.exe
+      - run: tools/packaging/windows.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} target/${{ matrix.target }}/release/rustyoffice.exe icons/ico dist target/x86_64-pc-windows-msvc/release/rustyoffice.exe
       - name: Check the packages without installing them
         if: matrix.arch == 'x64'
         env:
@@ -171,8 +171,8 @@ jobs:
           set -euo pipefail
           7z x -bso0 -o"$RUNNER_TEMP/zip" dist/rustyoffice-$V-windows-x64.zip
           Z=$RUNNER_TEMP/zip/rustyoffice-$V-windows-x64
-          "$Z/rustyoffice.exe" --componentes
-          "$Z/rustyoffice.exe" --captura +xlsx "$RUNNER_TEMP/c.png" --componente rustycalc
+          "$Z/rustyoffice.exe" --components
+          "$Z/rustyoffice.exe" --screenshot +xlsx "$RUNNER_TEMP/c.png" --component rustycalc
           test -s "$RUNNER_TEMP/c.png"
           ls -l dist
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -205,7 +205,7 @@ jobs:
           mkdir -p target/universal
           lipo -create -output target/universal/rustyoffice target/aarch64-apple-darwin/release/rustyoffice target/x86_64-apple-darwin/release/rustyoffice
           lipo -info target/universal/rustyoffice
-      - run: herramientas/paquetes/macos.sh "${{ needs.version.outputs.version }}" target/universal/rustyoffice icons/png dist
+      - run: tools/packaging/macos.sh "${{ needs.version.outputs.version }}" target/universal/rustyoffice icons/png dist
       - name: Check the disk image without installing it
         env:
           V: ${{ needs.version.outputs.version }}
@@ -217,8 +217,8 @@ jobs:
           codesign --verify --strict --verbose=2 "$A"
           plutil -p "$A/Contents/Info.plist" | head -20
           ls "$A/Contents/Resources"
-          "$A/Contents/MacOS/rustyoffice" --componentes
-          "$A/Contents/MacOS/rustyoffice" --captura +docx "$RUNNER_TEMP/w.png" --componente rustywriter
+          "$A/Contents/MacOS/rustyoffice" --components
+          "$A/Contents/MacOS/rustyoffice" --screenshot +docx "$RUNNER_TEMP/w.png" --component rustywriter
           test -s "$RUNNER_TEMP/w.png"
           hdiutil detach "$M"
           ls -l dist
@@ -234,7 +234,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 herramientas/muestras.py samples
+      - run: python3 tools/samples.py samples
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: samples
@@ -253,7 +253,7 @@ jobs:
           pattern: 'linux-{x86_64,aarch64}'
           path: dist
           merge-multiple: true
-      - run: herramientas/paquetes/arch.sh "$V" dist out
+      - run: tools/packaging/arch.sh "$V" dist out
         env:
           V: ${{ needs.version.outputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -286,7 +286,7 @@ jobs:
           name: samples
           path: samples
       # Builds the bundle, then installs it and runs the smoke test through `flatpak run`.
-      - run: herramientas/paquetes/flatpak.sh "$V" "$ARCH" dist out samples
+      - run: tools/packaging/flatpak.sh "$V" "$ARCH" dist out samples
         env:
           V: ${{ needs.version.outputs.version }}
           ARCH: ${{ matrix.arch }}
@@ -323,7 +323,7 @@ jobs:
           name: samples
           path: samples
       # The distribution's own package on a bare system, then the .tar.gz and the AppImage.
-      - run: herramientas/paquetes/install-test.sh --docker "$IMAGE" dist samples
+      - run: tools/packaging/install-test.sh --docker "$IMAGE" dist samples
         env:
           IMAGE: ${{ matrix.image }}
           EXPECT_VERSION: ${{ needs.version.outputs.version }}
@@ -356,7 +356,7 @@ jobs:
           name: samples
           path: samples
       # The .zip, then the installer run silently (/VERYSILENT /CURRENTUSER) and uninstalled.
-      - run: herramientas/paquetes/windows-test.sh "$V" "$ARCH" dist samples
+      - run: tools/packaging/windows-test.sh "$V" "$ARCH" dist samples
         env:
           V: ${{ needs.version.outputs.version }}
           ARCH: ${{ matrix.arch }}
@@ -386,7 +386,7 @@ jobs:
         with:
           name: samples
           path: samples
-      - run: herramientas/paquetes/macos-test.sh "$V" dist samples
+      - run: tools/packaging/macos-test.sh "$V" dist samples
         env:
           V: ${{ needs.version.outputs.version }}
           EXPECT_VERSION: ${{ needs.version.outputs.version }}

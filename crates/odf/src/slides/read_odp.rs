@@ -1,0 +1,1355 @@
+//! ODP (and OTP) to the model.
+use super::dom::{self, El, Node};
+use super::geometry::{self, Calc};
+use super::model::*;
+use super::{transition_from_smil, Zip};
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Scope {
+    Content,
+    Styles,
+}
+
+struct Odp<'a, 'b> {
+    auto_c: HashMap<(&'a str, &'a str), &'a El>,
+    auto_e: HashMap<(&'a str, &'a str), &'a El>,
+    common: HashMap<(&'a str, &'a str), &'a El>,
+    default: HashMap<&'a str, &'a El>,
+    lists: HashMap<(u8, &'a str), &'a El>,
+    /// `draw:gradient`, `draw:fill-image`, `draw:marker`, `draw:stroke-dash` by name.
+    objects: HashMap<(&'a str, &'a str), &'a El>,
+    fonts: HashMap<&'a str, String>,
+    footers: HashMap<&'a str, String>,
+    zip: RefCell<&'a mut Zip<'b>>,
+    /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
+    ids: RefCell<HashMap<String, u32>>,
+}
+
+/// What the text inherits from its shape.
+#[derive(Clone)]
+struct Base<'a> {
+    string: Vec<&'a El>,
+    list: Option<&'a El>,
+    scope: Scope,
+    /// Text of a body placeholder: outside a list it has no bullet.
+    body: bool,
+}
+
+pub fn read(z: &mut Zip) -> Result<Pres, String> {
+    let content = dom::read(&z.read("content.xml").ok_or("falta content.xml")?)?;
+    let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
+    let meta = z.read("meta.xml").and_then(|b| dom::read(&b).ok());
+    read_trees(&content, &styles, meta.as_ref(), z)
+}
+
+/// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
+pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()) };
+    for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
+        for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
+            if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
+                o.fonts.insert(n, unquote(family));
+            }
+        }
+        for (sec, mapping) in [("office:automatic-styles", style_scope), ("office:styles", 2)] {
+            for e in root.all_items(sec).flat_map(|s| s.elems()) {
+                let name = e.attr("style:name").or(e.attr("draw:name"));
+                match (e.n.as_str(), name) {
+                    ("style:style", Some(n)) => {
+                        let k = (e.attr("style:family").unwrap_or(""), n);
+                        match mapping {
+                            0 => o.auto_c.insert(k, e),
+                            1 => o.auto_e.insert(k, e),
+                            _ => o.common.insert(k, e),
+                        };
+                    }
+                    ("style:default-style", _) => {
+                        o.default.insert(e.attr("style:family").unwrap_or(""), e);
+                    }
+                    ("text:list-style", Some(n)) => {
+                        o.lists.insert((mapping, n), e);
+                    }
+                    (k @ ("draw:gradient" | "draw:fill-image" | "draw:marker" | "draw:stroke-dash" | "draw:hatch" | "draw:opacity"), Some(n)) => {
+                        o.objects.insert((k, n), e);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    // A drawing (ODG) is the same without placeholders, notes or transitions.
+    let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
+    for d in pres_el.all_items("presentation:footer-decl") {
+        if let Some(n) = d.attr("presentation:name") {
+            o.footers.insert(n, d.text());
+        }
+    }
+    // Fixed dates; the current date is the master's field.
+    let mut dates: HashMap<&str, String> = HashMap::new();
+    for d in pres_el.all_items("presentation:date-time-decl").filter(|d| d.attr("presentation:source") != Some("current-date")) {
+        if let Some(n) = d.attr("presentation:name") {
+            dates.insert(n, d.text());
+        }
+    }
+    let mut p = Pres::default();
+    if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
+        p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
+        p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
+    }
+    // Masters.
+    let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
+    let mut sizes = vec![];
+    for m in &master_pages {
+        let mut t = (0, 0);
+        if let Some(pl) = m.attr("style:page-layout-name").and_then(|n| styles.path(&["office:automatic-styles"])?.all_items("style:page-layout").find(|l| l.attr("style:name") == Some(n))) {
+            let pp = pl.child("style:page-layout-properties");
+            t = (pp.and_then(|x| length(x.attr("fo:page-width")?)).unwrap_or(0), pp.and_then(|x| length(x.attr("fo:page-height")?)).unwrap_or(0));
+        }
+        sizes.push(t);
+        if p.width == 0 {
+            (p.width, p.height) = t;
+        }
+        let master_def = o.master(m, &mut p);
+        p.masters.push(master_def);
+    }
+    if p.masters.is_empty() {
+        let master_def = o.master(&El::new("style:master-page"), &mut p);
+        p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
+    }
+    if p.width <= 0 || p.height <= 0 {
+        (p.width, p.height) = (10_080_000, 5_670_000);
+    }
+    let (width0, height0) = (p.width, p.height);
+    (p.width, p.height) = (p.width.clamp(914_400, 51_206_400), p.height.clamp(914_400, 51_206_400));
+    if (width0, height0) != (p.width, p.height) {
+        p.warnings.insert("el tamaño de la página no cabe en el motor y se ha ajustado".into());
+    }
+    let master_names: Vec<&str> = master_pages.iter().map(|m| m.attr("style:name").unwrap_or("")).collect();
+    for (i, pg) in pres_el.all_items("draw:page").enumerate() {
+        if i >= 5000 {
+            p.warnings.insert("solo se convierten las primeras 5000 diapositivas".into());
+            break;
+        }
+        let master = pg.attr("draw:master-page-name").and_then(|n| master_names.iter().position(|x| *x == n)).unwrap_or(0);
+        if sizes.get(master).is_some_and(|t| *t != (0, 0) && *t != (width0, height0)) {
+            p.warnings.insert("las páginas con otro tamaño usan el de la primera".into());
+        }
+        let mut l = Slide { master, name: pg.attr("draw:name").filter(|n| !is_auto_name(n)).map(String::from), show_master_shapes: true, ..Default::default() };
+        if let Some(e) = pg.attr("draw:style-name").and_then(|n| o.auto_c.get(&("drawing-page", n))) {
+            let dp = e.child("style:drawing-page-properties");
+            let a = |k: &str| dp.and_then(|d| d.attr(k));
+            l.hidden = matches!(a("presentation:visibility"), Some("hidden"));
+            l.show_master_shapes = !matches!(a("presentation:background-objects-visible"), Some("false"));
+            if a("presentation:background-visible") != Some("false") {
+                l.background = o.fill(&[e], "style:drawing-page-properties", &mut p).filter(|f| *f != Fill::Nothing);
+            }
+            l.transition = transition_from_smil(a("smil:type"), a("smil:subtype"), a("smil:direction"), a("smil:fadeColor"));
+            if let Some(t) = &mut l.transition {
+                t.dur_ms = match a("presentation:transition-speed") {
+                    Some("slow") => Some(1000),
+                    Some("fast") => Some(500),
+                    Some(_) => Some(750),
+                    None => None,
+                };
+            }
+            if a("presentation:transition-type") == Some("automatic") {
+                let auto = a("presentation:duration").and_then(duration_ms).unwrap_or(0);
+                l.transition.get_or_insert_with(|| Transition { name: String::new(), attrs: vec![], dur_ms: None, auto_ms: None }).auto_ms = Some(auto);
+            }
+            // Footer, date and number that the master shows on this slide.
+            let master_def = p.masters.get(master).cloned().unwrap_or_default();
+            for (k, class) in [("presentation:display-footer", Class::Footer), ("presentation:display-page-number", Class::Number), ("presentation:display-date-time", Class::Date)] {
+                if a(k) != Some("true") {
+                    continue;
+                }
+                if let Some(mut f) = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class)).cloned() {
+                    if class == Class::Footer {
+                        let t = pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).cloned().unwrap_or_default();
+                        if t.is_empty() {
+                            continue;
+                        }
+                        f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![Run::Text(t, Char::default())], ..Default::default() }], ..Default::default() });
+                    }
+                    if class == Class::Date {
+                        let letter = f.text.as_ref().and_then(|c| c.paragraphs.first()).map(|p| p.end.clone()).unwrap_or_default();
+                        let field = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().flat_map(|p| &p.runs).any(|t| matches!(t, Run::Field(..))));
+                        // A fixed date, or else the current one (also when the master's frame is empty).
+                        let run = match pg.attr("presentation:use-date-time-name").and_then(|n| dates.get(n)) {
+                            Some(t) => Some(Run::Text(t.clone(), letter)),
+                            None => (!field).then(|| Run::Field(Field::Date, String::new(), letter)),
+                        };
+                        if let Some(t) = run {
+                            f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![t], ..Default::default() }], ..Default::default() });
+                        }
+                    }
+                    f.empty = false;
+                    l.shapes.push(f);
+                }
+            }
+        }
+        // The transition can also come in the page's animation.
+        if let Some(f) = pg.all_items("anim:par").flat_map(|a| a.elems()).find_map(|a| a.find("anim:transitionFilter")) {
+            let t = transition_from_smil(f.attr("smil:type"), f.attr("smil:subtype"), f.attr("smil:direction"), f.attr("smil:fadeColor"));
+            if let Some(mut t) = t {
+                t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));
+                t.auto_ms = l.transition.as_ref().and_then(|x| x.auto_ms);
+                l.transition = Some(t);
+            }
+        }
+        if pg.all_items("anim:par").any(|a| a.find("anim:animate").is_some() || a.find("anim:set").is_some() || a.find("anim:transitionFilter").is_some_and(|_| a.elems().count() > 1)) {
+            p.warnings.insert("las animaciones de los objetos no se conservan".into());
+        }
+        let master_def = p.masters.get(master).cloned().unwrap_or_default();
+        let mut shapes = vec![];
+        o.shapes(pg, Scope::Content, &mut p, &mut shapes, 0);
+        resolve_links(&mut shapes);
+        for f in &mut shapes {
+            super::model::shrink(f, &master_def);
+        }
+        l.shapes.splice(0..0, shapes);
+        if let Some(n) = pg.child("presentation:notes") {
+            for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
+                if let Some(tb) = fr.child("draw:text-box") {
+                    let b = Base { string: vec![], list: None, scope: Scope::Content, body: false };
+                    l.notes.extend(o.paragraphs(tb, &b));
+                }
+            }
+        }
+        p.slides.push(l);
+    }
+    if p.slides.is_empty() {
+        p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
+    }
+    Ok(p)
+}
+
+/// End of a connector glued to a shape without saying at which point.
+const NO_POINT: u32 = u32::MAX;
+
+/// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
+/// those that point to a shape that is not on the page.
+fn resolve_links(shapes: &mut [Shape]) {
+    fn bboxes(v: &[Shape], m: &mut HashMap<u32, Rect>) {
+        for f in v {
+            if let Some(i) = f.id {
+                m.insert(i, f.bbox);
+            }
+            if let Kind::Group(h) = &f.kind {
+                bboxes(h, m);
+            }
+        }
+    }
+    fn continues(v: &mut [Shape], m: &HashMap<u32, Rect>) {
+        for f in v {
+            if let Kind::Group(h) = &mut f.kind {
+                continues(h, m);
+            }
+            let Some(en) = f.link else { continue };
+            let (a, b) = f.bbox.ends();
+            let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
+                let (id, idx) = l?;
+                let c = m.get(&id)?;
+                if idx != NO_POINT {
+                    return Some((id, idx));
+                }
+                let d = |k: u32| c.connection(k).map_or(f64::MAX, |q| (q.0 - p.0).powi(2) + (q.1 - p.1).powi(2));
+                Some((id, (0..4).min_by(|x, y| d(*x).total_cmp(&d(*y))).unwrap_or(0)))
+            };
+            let new = Link { begin: fix_end(en.begin, a), end: fix_end(en.end, b) };
+            f.link = (new.begin.is_some() || new.end.is_some()).then_some(new);
+        }
+    }
+    if !shapes.iter().any(|f| f.link.is_some() || matches!(f.kind, Kind::Group(_))) {
+        return;
+    }
+    let mut m = HashMap::new();
+    bboxes(shapes, &mut m);
+    continues(shapes, &m);
+}
+
+/// LibreOffice calls unnamed slides `pageN`.
+fn is_auto_name(n: &str) -> bool {
+    n.strip_prefix("page").is_some_and(|r| r.parse::<u32>().is_ok())
+}
+
+pub fn unquote(s: &str) -> String {
+    s.split(',').next().unwrap_or("").trim().trim_matches(|c| c == '\'' || c == '"').to_string()
+}
+
+/// ODF length (`2.5cm`, `10mm`, `12pt`, `1in`) in EMU.
+pub fn length(s: &str) -> Option<Emu> {
+    let s = s.trim();
+    let i = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
+    let v: f64 = s[..i].trim().parse().ok().filter(|v: &f64| v.is_finite())?;
+    let f = match &s[i..] {
+        "cm" => CM,
+        "mm" => CM / 10.,
+        "in" | "inch" => 914_400.,
+        "pt" => PT,
+        "pc" => PT * 12.,
+        "px" => 9525.,
+        "" => CM / 100.,
+        _ => return None,
+    };
+    Some((v * f).clamp(-1e12, 1e12) as Emu)
+}
+
+fn pct(s: &str) -> Option<f32> {
+    s.trim().strip_suffix('%')?.trim().parse::<f32>().ok().filter(|v| v.is_finite())
+}
+
+pub fn color(s: &str) -> Option<u32> {
+    let h = s.trim().strip_prefix('#')?;
+    if h.len() != 6 {
+        return None;
+    }
+    u32::from_str_radix(h, 16).ok()
+}
+
+/// `PT3S`, `PT0.5S`, `1s`, `0.75s`, `PT1M2S`.
+pub fn duration_ms(s: &str) -> Option<u32> {
+    let s = s.trim();
+    if let Some(r) = s.strip_prefix("PT").or(s.strip_prefix("P0DT")) {
+        let mut ms = 0f64;
+        let mut n = String::new();
+        for c in r.chars() {
+            match c {
+                'H' => ms += n.parse::<f64>().ok()? * 3_600_000.,
+                'M' => ms += n.parse::<f64>().ok()? * 60_000.,
+                'S' => ms += n.parse::<f64>().ok()? * 1000.,
+                _ => {
+                    n.push(c);
+                    continue;
+                }
+            }
+            n.clear();
+        }
+        return Some(ms.clamp(0., 3.6e6) as u32);
+    }
+    let (v, f) = if let Some(v) = s.strip_suffix("ms") { (v, 1.) } else if let Some(v) = s.strip_suffix('s') { (v, 1000.) } else { (s, 1000.) };
+    v.trim().parse::<f64>().ok().filter(|v| v.is_finite()).map(|v| (v * f).clamp(0., 3.6e6) as u32)
+}
+
+/// ODF angle in degrees (without a unit, tenths of a degree as LibreOffice used to write).
+fn degrees(s: &str) -> f64 {
+    let s = s.trim();
+    let v = |x: &str| x.trim().parse::<f64>().unwrap_or(0.);
+    if let Some(x) = s.strip_suffix("deg") {
+        v(x)
+    } else if let Some(x) = s.strip_suffix("grad") {
+        v(x) * 0.9
+    } else if let Some(x) = s.strip_suffix("rad") {
+        v(x).to_degrees()
+    } else {
+        v(s) / 10.
+    }
+}
+
+/// First value of a property attribute along the style chain.
+fn prop<'x>(c: &[&'x El], kind: &str, k: &str) -> Option<&'x str> {
+    c.iter().find_map(|e| {
+        e.child(kind).and_then(|p| p.attr(k)).or_else(|| if kind == "style:graphic-properties" { e.child("loext:graphic-properties").and_then(|p| p.attr(k)) } else { None })
+    })
+}
+
+/// `draw:id` or `xml:id` of a shape.
+fn id_odf(e: &El) -> Option<&str> {
+    e.attr("draw:id").or(e.attr("xml:id")).filter(|i| !i.is_empty())
+}
+
+impl<'a, 'b> Odp<'a, 'b> {
+    /// Number of an ODF id (the same for whoever defines it and whoever names it).
+    fn id(&self, s: &str) -> u32 {
+        let mut m = self.ids.borrow_mut();
+        let n = m.len() as u32 + 1;
+        *m.entry(s.to_string()).or_insert(n)
+    }
+    fn style(&self, family: &str, n: &str, style_scope: Scope) -> Option<&'a El> {
+        let auto = if style_scope == Scope::Content { &self.auto_c } else { &self.auto_e };
+        auto.get(&(family, n)).or_else(|| self.common.get(&(family, n))).copied()
+    }
+    /// The style, its parents and the family's default. `all` false: only the style itself.
+    fn string(&self, family: &str, n: Option<&str>, style_scope: Scope, all: bool) -> Vec<&'a El> {
+        let mut v = vec![];
+        let mut e = n.and_then(|n| self.style(family, n, style_scope));
+        while let Some(x) = e {
+            v.push(x);
+            if !all || v.len() > 20 {
+                break;
+            }
+            e = x.attr("style:parent-style-name").and_then(|p| self.common.get(&(family, p)).copied());
+        }
+        if all {
+            if let Some(d) = self.default.get(family) {
+                v.push(d);
+            }
+        }
+        v
+    }
+    fn list(&self, n: &str, style_scope: Scope) -> Option<&'a El> {
+        let a = if style_scope == Scope::Content { 0 } else { 1 };
+        self.lists.get(&(a, n)).or_else(|| self.lists.get(&(2, n))).copied()
+    }
+
+    fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
+        let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
+        Some(match prop(c, kind, "draw:fill")? {
+            "none" => Fill::Nothing,
+            "solid" => Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }),
+            "gradient" => {
+                let Some(g) = prop(c, kind, "draw:fill-gradient-name").and_then(|n| self.objects.get(&("draw:gradient", n))) else {
+                    return Some(Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }));
+                };
+                Fill::Gradient(gradient(g, alpha))
+            }
+            "bitmap" => {
+                let img = prop(c, kind, "draw:fill-image-name").and_then(|n| self.objects.get(&("draw:fill-image", n))).and_then(|i| i.attr("xlink:href"));
+                match img.and_then(|h| internal_part(h, &self.zip.borrow().names)) {
+                    Some(h) => Fill::Image { middle: p.middle(&h), tile: !matches!(prop(c, kind, "style:repeat"), Some("stretch" | "no-repeat")) },
+                    None => Fill::Nothing,
+                }
+            }
+            "hatch" => {
+                p.warnings.insert("las tramas de relleno se ven como color liso".into());
+                let h = prop(c, kind, "draw:fill-hatch-name").and_then(|n| self.objects.get(&("draw:hatch", n))).and_then(|h| h.attr("draw:color")).and_then(color);
+                Fill::Solid(Color { rgb: h.unwrap_or(0x808080), alpha })
+            }
+            _ => return None,
+        })
+    }
+
+    fn line(&self, c: &[&El]) -> Option<Line> {
+        let t = "style:graphic-properties";
+        let stroke = prop(c, t, "draw:stroke")?;
+        if stroke == "none" {
+            return Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None });
+        }
+        let alpha = prop(c, t, "svg:stroke-opacity").and_then(|v| pct(v).map(|p| p / 100.).or_else(|| v.parse().ok())).unwrap_or(1f32).clamp(0., 1.);
+        let col = Color { rgb: prop(c, t, "svg:stroke-color").and_then(color).unwrap_or(0x3465A4), alpha };
+        let width = prop(c, t, "svg:stroke-width").and_then(length).filter(|w| *w > 0).unwrap_or(9525).min(20 * 12_700 * 100);
+        let dash = if stroke == "dash" {
+            match prop(c, t, "draw:stroke-dash").and_then(|n| self.objects.get(&("draw:stroke-dash", n))) {
+                Some(d) => {
+                    let n1 = d.attr("draw:dots1").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+                    let n2 = d.attr("draw:dots2").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+                    let len = |k: &str| d.attr(k).map(|v| pct(v).map(|p| p as f64 / 100. * width as f64).or(length(v).map(|m| m as f64)).unwrap_or(0.)).unwrap_or(0.);
+                    let (l1, l2) = (len("draw:dots1-length"), len("draw:dots2-length"));
+                    if n1 > 0 && n2 > 0 && (l1 - l2).abs() > width as f64 * 0.5 {
+                        DashStyle::DashDot
+                    } else if l1.max(l2) <= width as f64 * 1.5 {
+                        DashStyle::Point
+                    } else if l1.max(l2) > width as f64 * 6. {
+                        DashStyle::LongDash
+                    } else {
+                        DashStyle::Dash
+                    }
+                }
+                None => DashStyle::Dash,
+            }
+        } else {
+            DashStyle::Solid
+        };
+        let arrowhead = |k: &str| prop(c, t, k).filter(|n| !n.is_empty()).map(|n| self.arrowhead(n));
+        Some(Line { color: Some(col), width, dash, begin: arrowhead("draw:marker-start"), end: arrowhead("draw:marker-end") })
+    }
+
+    fn arrowhead(&self, n: &str) -> ArrowHead {
+        let d = self.objects.get(&("draw:marker", n)).and_then(|m| m.attr("draw:display-name")).unwrap_or(n).to_ascii_lowercase();
+        if d.contains("circle") || d.contains("oval") {
+            ArrowHead::Oval
+        } else if d.contains("square") || d.contains("diamond") {
+            ArrowHead::Diamond
+        } else if d.contains("line") || d.contains("open") {
+            ArrowHead::Arrow
+        } else if d.contains("concave") || d.contains("stealth") {
+            ArrowHead::Stealth
+        } else {
+            ArrowHead::Triangle
+        }
+    }
+
+    fn master(&self, m: &El, p: &mut Pres) -> Master {
+        let name = m.attr("style:name").unwrap_or("Predeterminado");
+        let visible = m.attr("style:display-name").map(String::from).unwrap_or_else(|| decode(name));
+        let mut master_def = Master { name: visible, ..Default::default() };
+        if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {
+            master_def.background = self.fill(&[e], "style:drawing-page-properties", p);
+        }
+        // Old-style background, in the "-background" presentation style.
+        if master_def.background.is_none() {
+            let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
+            master_def.background = self.fill(&c, "style:graphic-properties", p);
+        }
+        let level = |suffix: &str| -> Level {
+            let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);
+            let mut n = para_props(&c);
+            n.end = self.letter(&c);
+            n
+        };
+        master_def.title = level("title");
+        master_def.subtitle = level("subtitle");
+        let list = self.string("presentation", Some(&format!("{name}-outline1")), Scope::Styles, true).iter().find_map(|e| e.child("style:graphic-properties")?.child("text:list-style"));
+        master_def.body = (1..=9)
+            .map(|i| {
+                let mut n = level(&format!("outline{i}"));
+                if let Some(l) = list {
+                    let (v, margin, sang) = bullet(l, i - 1, self);
+                    n.bullet = v.or(Some(Bullet::Nothing));
+                    n.margin_left = margin.or(n.margin_left);
+                    n.indent = sang.or(n.indent);
+                }
+                n
+            })
+            .collect();
+        let c = self.string("graphic", Some("standard"), Scope::Styles, true);
+        master_def.other = para_props(&c);
+        master_def.other.end = self.letter(&c);
+        self.shapes(m, Scope::Styles, p, &mut master_def.shapes, 0);
+        master_def
+    }
+
+    fn letter(&self, c: &[&El]) -> Char {
+        let t = "style:text-properties";
+        let a = |k: &str| prop(c, t, k);
+        let font = a("fo:font-family").map(unquote).or_else(|| a("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))).filter(|f| !f.is_empty());
+        let alpha = a("loext:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
+        let col = match (a("style:use-window-font-color"), a("fo:color").and_then(color)) {
+            (Some("true"), _) => None,
+            (_, c) => c.map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } }),
+        };
+        Char {
+            font,
+            size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
+            bold: a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)),
+            italic: a("fo:font-style").map(|s| s != "normal"),
+            underline: a("style:text-underline-style").map(|s| s != "none"),
+            strike: a("style:text-line-through-style").map(|s| s != "none"),
+            color: col,
+            base: a("style:text-position").map(|s| {
+                let p = s.split_whitespace().next().unwrap_or("0");
+                match p {
+                    "super" => 33,
+                    "sub" => -33,
+                    x => pct(x).unwrap_or(0.) as i32,
+                }
+            }),
+            link: None,
+        }
+    }
+
+    fn shapes(&self, content: &El, style_scope: Scope, p: &mut Pres, o: &mut Vec<Shape>, depth: usize) {
+        if depth > 30 {
+            return;
+        }
+        for e in content.elems() {
+            if o.len() > 20_000 {
+                p.warnings.insert("hay demasiadas formas en una diapositiva".into());
+                return;
+            }
+            match e.n.as_str() {
+                "draw:g" => {
+                    let mut children = vec![];
+                    self.shapes(e, style_scope, p, &mut children, depth + 1);
+                    if children.is_empty() {
+                        continue;
+                    }
+                    let mut f = Shape::fresh(Kind::Group(vec![]));
+                    f.name = e.attr("draw:name").unwrap_or("").into();
+                    f.id = id_odf(e).map(|i| self.id(i));
+                    f.bbox = box_of(&children);
+                    f.kind = Kind::Group(children);
+                    o.push(f);
+                }
+                "draw:a" => self.shapes(e, style_scope, p, o, depth + 1),
+                "dr3d:scene" => {
+                    p.warnings.insert("los objetos 3D no se convierten".into());
+                }
+                "draw:control" | "draw:measure" => {
+                    p.warnings.insert("los controles y las cotas no se convierten".into());
+                }
+                n if n.starts_with("draw:") && !matches!(n, "draw:page-thumbnail" | "draw:layer-set") => {
+                    if let Some(f) = self.shape(e, style_scope, p) {
+                        o.push(f);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn shape(&self, e: &El, style_scope: Scope, p: &mut Pres) -> Option<Shape> {
+        let class = e.attr("presentation:class").and_then(class_of);
+        // In the master's notes and in handouts they are not needed.
+        if matches!(class, Some(Class::SlideImage)) {
+            return None;
+        }
+        let placeholder = class.map(|c| Bookmark { class: c, idx: None });
+        let (family, est) = match e.attr("presentation:style-name") {
+            Some(s) if class.is_some() => ("presentation", Some(s)),
+            Some(s) if e.attr("draw:style-name").is_none() => ("presentation", Some(s)),
+            _ => ("graphic", e.attr("draw:style-name")),
+        };
+        let string = self.string(family, est, style_scope, true);
+        // Slide placeholders inherit from the master: only their automatic style counts.
+        let auto = if style_scope == Scope::Content { &self.auto_c } else { &self.auto_e };
+        let custom: Vec<&El> = if placeholder.is_some() && style_scope == Scope::Content { est.and_then(|n| auto.get(&(family, n)).copied()).into_iter().collect() } else { string.clone() };
+        let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
+        f.name = e.attr("draw:name").unwrap_or("").into();
+        f.id = id_odf(e).map(|i| self.id(i));
+        f.placeholder = placeholder;
+        f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
+        f.fill = self.fill(&custom, "style:graphic-properties", p);
+        f.line = self.line(&custom);
+        f.bbox = odf_box(e);
+        let shape_list = e
+            .attr("draw:style-name")
+            .and_then(|n| self.style("graphic", n, style_scope))
+            .and_then(|s| s.attr("style:list-style-name"))
+            .and_then(|n| self.list(n, style_scope))
+            .or_else(|| string.iter().find_map(|x| x.child("style:graphic-properties")?.child("text:list-style")));
+        let base = Base { string: if placeholder.is_some() { custom.clone() } else { string.clone() }, list: shape_list, scope: style_scope, body: matches!(class, Some(Class::Body | Class::Object)) };
+        let with_text = |f: &mut Shape, content: &El| {
+            let pars = self.paragraphs(content, &base);
+            let mut cu = body_props(&custom);
+            cu.paragraphs = pars;
+            f.text = Some(cu);
+        };
+        match e.n.as_str() {
+            "draw:frame" => {
+                if let Some(tb) = e.child("draw:text-box") {
+                    with_text(&mut f, tb);
+                    f.empty = e.attr("presentation:placeholder") == Some("true") && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.text().is_empty()));
+                    if placeholder.is_none() && f.fill.is_none() {
+                        f.fill = Some(Fill::Nothing);
+                    }
+                } else if let Some(t) = e.child("table:table") {
+                    f.kind = Kind::Table(self.table(t, style_scope, p));
+                } else if let Some(img) = image_of(e) {
+                    let Some(h) = img.attr("xlink:href").and_then(|h| internal_part(h, &self.zip.borrow().names)) else {
+                        p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
+                        return None;
+                    };
+                    if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() {
+                        p.warnings.insert("los gráficos y objetos incrustados se convierten en imágenes".into());
+                    }
+                    let m = p.middle(&h);
+                    let clip = prop(&string, "style:graphic-properties", "fo:clip").and_then(|c| self.clip(c, &h)).unwrap_or([0.; 4]);
+                    f.kind = Kind::Image { middle: m, clip };
+                    if placeholder.is_none() {
+                        f.fill = f.fill.filter(|r| *r != Fill::Nothing);
+                        f.line = f.line.filter(|l| l.color.is_some());
+                    }
+                } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {
+                    p.warnings.insert("los gráficos, objetos y vídeos sin imagen de muestra no se convierten".into());
+                    return None;
+                } else if placeholder.is_some() {
+                    f.empty = true;
+                } else {
+                    return None;
+                }
+            }
+            "draw:custom-shape" => {
+                with_text(&mut f, e);
+                let g = e.child("draw:enhanced-geometry");
+                f.kind = g.map(|g| self.geometry(g, &f.bbox, p)).unwrap_or(Kind::Geom { prst: "rect".into(), aj: vec![] });
+                if let Some(g) = g {
+                    f.bbox.fh ^= g.attr("draw:mirror-horizontal") == Some("true");
+                    f.bbox.fv ^= g.attr("draw:mirror-vertical") == Some("true");
+                }
+            }
+            "draw:rect" | "draw:caption" => {
+                with_text(&mut f, e);
+                if let Some(r) = e.attr("draw:corner-radius").and_then(length).filter(|r| *r > 0) {
+                    let ss = f.bbox.w.min(f.bbox.h).max(1);
+                    f.kind = Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (r * 100_000 / ss).clamp(0, 50_000))] };
+                }
+            }
+            "draw:ellipse" | "draw:circle" => {
+                with_text(&mut f, e);
+                let kind = e.attr("draw:kind").unwrap_or("full");
+                let (a0, a1) = (e.attr("draw:start-angle").map(degrees).unwrap_or(0.), e.attr("draw:end-angle").map(degrees).unwrap_or(360.));
+                let ooxml = |g: f64| (((360. - g) % 360. + 360.) % 360. * 60_000.) as i64;
+                f.kind = match kind {
+                    "section" => Kind::Geom { prst: "pie".into(), aj: vec![("adj1".into(), ooxml(a1)), ("adj2".into(), ooxml(a0))] },
+                    "cut" => Kind::Geom { prst: "chord".into(), aj: vec![("adj1".into(), ooxml(a1)), ("adj2".into(), ooxml(a0))] },
+                    "arc" => Kind::Geom { prst: "arc".into(), aj: vec![("adj1".into(), ooxml(a1)), ("adj2".into(), ooxml(a0))] },
+                    _ => Kind::Geom { prst: "ellipse".into(), aj: vec![] },
+                };
+            }
+            "draw:line" | "draw:connector" => {
+                with_text(&mut f, e);
+                let v = |k: &str| e.attr(k).and_then(length).unwrap_or(0);
+                let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
+                f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };
+                let prst = match (e.n.as_str(), e.attr("draw:type")) {
+                    ("draw:line", _) => "line",
+                    (_, Some("line")) => "straightConnector1",
+                    (_, Some("curve")) => "curvedConnector3",
+                    _ => "bentConnector3",
+                };
+                f.kind = Kind::Connector(prst.into());
+                f.fill = None;
+                if e.is("draw:connector") {
+                    // ODF connection point (0 top, 1 right, 2 bottom, 3 left) to the OOXML one
+                    // (0 top, 1 left, 2 bottom, 3 right). Without a point of its own, the nearest
+                    // side is chosen later (`NO_POINT`).
+                    let side = |shape: &str, point: &str| {
+                        let id = self.id(e.attr(shape)?);
+                        let idx = match e.attr(point).and_then(|v| v.trim().parse::<u32>().ok()) {
+                            Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
+                            _ => NO_POINT,
+                        };
+                        Some((id, idx))
+                    };
+                    let en = Link { begin: side("draw:start-shape", "draw:start-glue-point"), end: side("draw:end-shape", "draw:end-glue-point") };
+                    if en.begin.is_some() || en.end.is_some() {
+                        f.link = Some(en);
+                    }
+                }
+            }
+            "draw:polygon" | "draw:polyline" | "draw:path" => {
+                with_text(&mut f, e);
+                let vb: Vec<f64> = e.attr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
+                let [vx, vy, vw, vh] = vb[..] else { return None };
+                let mut c = if e.is("draw:path") {
+                    geometry::svg_path(e.attr("svg:d").unwrap_or(""), vw, vh)
+                } else {
+                    let pts: Vec<(f64, f64)> = e.attr("draw:points").unwrap_or("").split_whitespace().filter_map(|p| {
+                        let (x, y) = p.split_once(',')?;
+                        Some((x.parse().ok()?, y.parse().ok()?))
+                    }).take(50_000).collect();
+                    let mut cmds: Vec<Cmd> = pts.iter().enumerate().map(|(i, &(x, y))| if i == 0 { Cmd::M(x, y) } else { Cmd::L(x, y) }).collect();
+                    if e.is("draw:polygon") {
+                        cmds.push(Cmd::Z);
+                    }
+                    Path { w: vw, h: vh, cmds, fill: true, line: true }
+                };
+                if e.is("draw:polyline") {
+                    c.fill = false;
+                }
+                move_to(&mut c, -vx, -vy);
+                f.kind = Kind::Custom(vec![c]);
+            }
+            "draw:regular-polygon" => {
+                with_text(&mut f, e);
+                let n = e.attr("draw:corners").and_then(|v| v.parse::<usize>().ok()).unwrap_or(5).clamp(3, 100);
+                let star = e.attr("draw:concave") == Some("true");
+                let ratio = e.attr("draw:sharpness").and_then(pct).map_or(0.5, |v| 1. - v as f64 / 100.);
+                let (w, h) = (f.bbox.w as f64, f.bbox.h as f64);
+                let mut cmds = vec![];
+                let k = if star { n * 2 } else { n };
+                for i in 0..k {
+                    let a = -std::f64::consts::FRAC_PI_2 + i as f64 * std::f64::consts::TAU / k as f64;
+                    let r = if star && i % 2 == 1 { ratio } else { 1. };
+                    let (x, y) = (w / 2. * (1. + r * a.cos()), h / 2. * (1. + r * a.sin()));
+                    cmds.push(if i == 0 { Cmd::M(x, y) } else { Cmd::L(x, y) });
+                }
+                cmds.push(Cmd::Z);
+                f.kind = Kind::Custom(vec![Path { w, h, cmds, fill: true, line: true }]);
+            }
+            _ => return None,
+        }
+        if let Some(t) = &mut f.text {
+            if t.paragraphs.iter().all(|p| p.runs.is_empty()) && placeholder.is_none() {
+                f.text = None;
+            } else if placeholder.is_some() && t.paragraphs.iter().all(|p| p.text().is_empty()) && e.attr("presentation:placeholder") == Some("true") {
+                f.empty = true;
+            }
+        }
+        Some(f)
+    }
+
+    /// `rect(top, right, bottom, left)` in fractions of the image's natural size.
+    fn clip(&self, c: &str, h: &str) -> Option<[f64; 4]> {
+        let v: Vec<Emu> = c.trim().strip_prefix("rect(")?.strip_suffix(')')?.split([',', ' ']).filter(|x| !x.trim().is_empty()).filter_map(|x| if x.trim() == "auto" { Some(0) } else { length(x) }).collect();
+        let [t, r, b, l] = v[..] else { return None };
+        if t == 0 && r == 0 && b == 0 && l == 0 {
+            return None;
+        }
+        let (w, hh) = self.zip.borrow_mut().natural_size(h)?;
+        let f = |x: Emu, d: Emu| (x as f64 / d as f64).clamp(-1., 1.);
+        Some([f(l, w), f(t, hh), f(r, w), f(b, hh)])
+    }
+
+    fn geometry(&self, g: &El, bbox: &Rect, p: &mut Pres) -> Kind {
+        let kind = g.attr("draw:type").unwrap_or("non-primitive");
+        let mods: Vec<f64> = g.attr("draw:modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
+        if let Some(prst) = kind.strip_prefix("ooxml-").filter(|t| *t != "non-primitive") {
+            let names = geometry::adjust_names(prst, mods.len());
+            return Kind::Geom { prst: prst.into(), aj: names.into_iter().zip(mods.iter().map(|m| *m as i64)).collect() };
+        }
+        if let Some((_, prst)) = geometry::NATIVE.iter().find(|n| n.0 == kind) {
+            return Kind::Geom { prst: prst.to_string(), aj: vec![] };
+        }
+        if kind == "round-rectangle" || kind == "round-quadrat" {
+            let m = mods.first().copied().unwrap_or(3600.);
+            return Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (m / 21600. * 100_000.).clamp(0., 50_000.) as i64)] };
+        }
+        if (kind == "isosceles-triangle" || kind == "triangle") && mods.first().is_none_or(|m| (*m - 10800.).abs() < 1.) {
+            return Kind::Geom { prst: "triangle".into(), aj: vec![] };
+        }
+        let path = g.attr("drawooo:enhanced-path").or(g.attr("draw:enhanced-path")).unwrap_or("");
+        if path.trim().is_empty() || path.trim() == "M" {
+            if kind != "non-primitive" && kind != "ooxml-non-primitive" && !kind.is_empty() {
+                p.warnings.insert(format!("la forma «{kind}» se ve como un rectángulo"));
+            }
+            return Kind::Geom { prst: "rect".into(), aj: vec![] };
+        }
+        let vb: Vec<f64> = g.attr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
+        // Without its own box, the path is in hundredths of a millimetre of the shape (or in `sub-view-size`).
+        let logical = ((bbox.w as f64 / 360.).max(1.), (bbox.h as f64 / 360.).max(1.));
+        let view = match vb[..] {
+            [x, y, w, h] if w > 0. && h > 0. => [x, y, w, h],
+            _ => match g.attr("drawooo:sub-view-size").map(|s| s.split_whitespace().filter_map(|x| x.parse::<f64>().ok()).collect::<Vec<_>>()).as_deref() {
+                Some([w, h, ..]) if *w > 0. && *h > 0. => [0., 0., *w, *h],
+                _ => [0., 0., logical.0, logical.1],
+            },
+        };
+        let equations_map: HashMap<&str, &str> = g.all_items("draw:equation").filter_map(|e| Some((e.attr("draw:name")?, e.attr("draw:formula")?))).take(2000).collect();
+        let mut c = Calc::new(view, logical, equations_map, mods);
+        let mut v = geometry::odf_path(path, &mut c, view[2], view[3]);
+        for x in &mut v {
+            move_to(x, -view[0], -view[1]);
+        }
+        if v.is_empty() {
+            return Kind::Geom { prst: "rect".into(), aj: vec![] };
+        }
+        Kind::Custom(v)
+    }
+
+    fn table(&self, t: &El, style_scope: Scope, p: &mut Pres) -> Table {
+        let mut tb = Table::default();
+        let width = |e: &El| e.attr("table:style-name").and_then(|n| self.style("table-column", n, style_scope)).and_then(|s| s.child("style:table-column-properties")?.attr("style:column-width")).and_then(length).unwrap_or(2 * CM as Emu);
+        for c in t.all_items("table:table-column").chain(t.all_items("table:table-columns").flat_map(|x| x.all_items("table:table-column"))) {
+            let n = c.attr("table:number-columns-repeated").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 200);
+            for _ in 0..n {
+                tb.cols.push(width(c));
+            }
+        }
+        tb.first_row = t.attr("table:use-first-row-styles") == Some("true");
+        tb.bands = t.attr("table:use-banding-rows-styles") == Some("true");
+        let rows = t.all_items("table:table-row").chain(t.all_items("table:table-rows").flat_map(|x| x.all_items("table:table-row"))).chain(t.all_items("table:table-header-rows").flat_map(|x| x.all_items("table:table-row")));
+        for (i, r) in rows.enumerate() {
+            if i >= 1000 {
+                break;
+            }
+            let height = r.attr("table:style-name").and_then(|n| self.style("table-row", n, style_scope)).and_then(|s| s.child("style:table-row-properties")?.attr("style:row-height").or(s.child("style:table-row-properties")?.attr("style:min-row-height"))).and_then(length).unwrap_or(CM as Emu);
+            let default = r.attr("table:default-cell-style-name");
+            let mut cells = vec![];
+            for c in r.elems().filter(|c| c.is("table:table-cell") || c.is("table:covered-table-cell")).take(200) {
+                let rep = c.attr("table:number-columns-repeated").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 200);
+                let style_chain = self.string("table-cell", c.attr("table:style-name").or(default), style_scope, true);
+                for _ in 0..rep {
+                    let mut ce = Cell { cols: 1, rows: 1, ..Default::default() };
+                    ce.covered = c.is("table:covered-table-cell");
+                    ce.cols = c.attr("table:number-columns-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 200);
+                    ce.rows = c.attr("table:number-rows-spanned").and_then(|v| v.parse().ok()).unwrap_or(1u32).clamp(1, 1000);
+                    ce.fill = self.fill(&style_chain, "style:graphic-properties", p);
+                    let mut cu = body_props(&style_chain);
+                    let base = Base { string: style_chain.clone(), list: None, scope: style_scope, body: false };
+                    cu.paragraphs = self.paragraphs(c, &base);
+                    ce.body = cu;
+                    let border = |k: &str| prop(&style_chain, "style:paragraph-properties", k).or(prop(&style_chain, "style:table-cell-properties", k)).and_then(odf_border);
+                    let all = border("fo:border");
+                    ce.borders = [border("fo:border-left").or(all.clone()), border("fo:border-right").or(all.clone()), border("fo:border-top").or(all.clone()), border("fo:border-bottom").or(all)];
+                    cells.push(ce);
+                }
+            }
+            tb.rows.push((height, cells));
+        }
+        let n = tb.rows.iter().map(|f| f.1.len()).max().unwrap_or(0);
+        while tb.cols.len() < n {
+            tb.cols.push(2 * CM as Emu);
+        }
+        tb
+    }
+
+    fn paragraphs(&self, content: &El, b: &Base<'a>) -> Vec<Paragraph> {
+        let mut v = vec![];
+        self.block(content, b, 0, None, &mut v);
+        v
+    }
+
+    fn block(&self, content: &El, b: &Base<'a>, level: u8, list: Option<&'a El>, o: &mut Vec<Paragraph>) {
+        for e in content.elems() {
+            if o.len() > 10_000 {
+                return;
+            }
+            match e.n.as_str() {
+                "text:p" | "text:h" => o.push(self.paragraph(e, b, 0, None, b.body)),
+                "text:list" => {
+                    let l = e.attr("text:style-name").and_then(|n| self.list(n, b.scope)).or(list).or(b.list);
+                    self.items(e, b, level, l, o);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn items(&self, lst: &El, b: &Base<'a>, level: u8, l: Option<&'a El>, o: &mut Vec<Paragraph>) {
+        if level > 9 {
+            return;
+        }
+        for it in lst.elems() {
+            let header = it.is("text:list-header");
+            if !header && !it.is("text:list-item") {
+                continue;
+            }
+            let start = it.attr("text:start-value").and_then(|v| v.parse::<u32>().ok());
+            for e in it.elems() {
+                match e.n.as_str() {
+                    "text:p" | "text:h" => {
+                        let mut p = self.paragraph(e, b, level.min(8), if header { None } else { l }, header);
+                        if let (Some(i), Some(Bullet::Num { start, .. })) = (start, &mut p.bullet) {
+                            *start = i;
+                        }
+                        o.push(p);
+                    }
+                    "text:list" => {
+                        let l2 = e.attr("text:style-name").and_then(|n| self.list(n, b.scope)).or(l);
+                        self.items(e, b, level + 1, l2, o);
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    /// `list` with a style: the paragraph carries its bullet; `sin` and outside a list: explicitly none.
+    fn paragraph(&self, e: &El, b: &Base<'a>, level: u8, list: Option<&'a El>, sin: bool) -> Paragraph {
+        let style_chain = self.string("paragraph", e.attr("text:style-name"), b.scope, true);
+        let style_chain: Vec<&El> = style_chain.into_iter().filter(|x| !x.is("style:default-style")).collect();
+        let mut p = para_props(&style_chain);
+        let mut all: Vec<&El> = style_chain.clone();
+        all.extend(b.string.iter().copied());
+        p.overlay(&para_props(&b.string));
+        p.level = level;
+        if let Some(l) = list {
+            let (v, margin, sang) = bullet(l, level as usize, self);
+            p.bullet = v;
+            if p.bullet.as_ref().is_some_and(|v| *v != Bullet::Nothing) {
+                p.margin_left = margin.or(p.margin_left);
+                p.indent = sang.or(p.indent);
+            }
+        } else if sin {
+            p.bullet = Some(Bullet::Nothing);
+        }
+        let letter = self.letter(&all);
+        p.end = letter.clone();
+        let mut space = true;
+        self.runs(e, &letter, None, &mut p.runs, &mut space, 0, b.scope);
+        // Trailing spaces are not visible.
+        if let Some(Run::Text(t, _)) = p.runs.last_mut() {
+            let n = t.trim_end_matches(' ').len();
+            t.truncate(n);
+        }
+        p.runs.retain(|t| !matches!(t, Run::Text(s, _) if s.is_empty()));
+        p
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn runs(&self, e: &El, letter: &Char, link: Option<&str>, o: &mut Vec<Run>, space: &mut bool, depth: usize, style_scope: Scope) {
+        if depth > 20 {
+            return;
+        }
+        let con = |l: &Char| {
+            let mut l = l.clone();
+            if let Some(h) = link {
+                l.link = Some(h.into());
+            }
+            l
+        };
+        for h in &e.h {
+            match h {
+                Node::T(t) => {
+                    let mut s = String::with_capacity(t.len());
+                    for c in t.chars() {
+                        if matches!(c, ' ' | '\t' | '\n' | '\r') {
+                            if !*space {
+                                s.push(' ');
+                                *space = true;
+                            }
+                        } else {
+                            s.push(c);
+                            *space = false;
+                        }
+                    }
+                    set(o, s, con(letter));
+                }
+                Node::E(x) => match x.n.as_str() {
+                    "text:span" => {
+                        let mut l = self.letter(&self.string("text", x.attr("text:style-name"), style_scope, true));
+                        l.overlay(letter);
+                        self.runs(x, &l, link, o, space, depth + 1, style_scope);
+                    }
+                    "text:a" => {
+                        let h = x.attr("xlink:href").filter(|h| ooxml::is_safe_link(h));
+                        self.runs(x, letter, h.or(link), o, space, depth + 1, style_scope);
+                    }
+                    "text:s" => {
+                        let n = x.attr("text:c").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
+                        set(o, " ".repeat(n), con(letter));
+                        *space = false;
+                    }
+                    "text:tab" => {
+                        set(o, "\t".into(), con(letter));
+                        *space = false;
+                    }
+                    "text:line-break" => {
+                        o.push(Run::Break(con(letter)));
+                        *space = true;
+                    }
+                    "text:page-number" => {
+                        o.push(Run::Field(Field::Number, x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:date" | "presentation:date-time" => {
+                        o.push(Run::Field(Field::Date, x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:time" => {
+                        o.push(Run::Field(Field::Hour, x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:note" | "office:annotation" | "office:annotation-end" | "text:bookmark" | "text:bookmark-start" | "text:bookmark-end" | "text:soft-page-break" => {}
+                    _ => self.runs(x, letter, link, o, space, depth + 1, style_scope),
+                },
+            }
+        }
+    }
+}
+
+fn set(o: &mut Vec<Run>, s: String, l: Char) {
+    if s.is_empty() {
+        return;
+    }
+    if let Some(Run::Text(t, l0)) = o.last_mut() {
+        if *l0 == l {
+            t.push_str(&s);
+            return;
+        }
+    }
+    o.push(Run::Text(s, l));
+}
+
+/// `_20_` and friends in style names.
+fn decode(n: &str) -> String {
+    let mut o = String::new();
+    let mut r = n;
+    while let Some(i) = r.find('_') {
+        o.push_str(&r[..i]);
+        let rest = &r[i + 1..];
+        match rest.find('_').and_then(|f| u32::from_str_radix(&rest[..f], 16).ok().and_then(char::from_u32).map(|c| (c, f))) {
+            Some((c, f)) => {
+                o.push(c);
+                r = &rest[f + 1..];
+            }
+            None => {
+                o.push('_');
+                r = rest;
+            }
+        }
+    }
+    o.push_str(r);
+    o
+}
+
+fn class_of(c: &str) -> Option<Class> {
+    Some(match c {
+        "title" => Class::Title,
+        "subtitle" => Class::Subtitle,
+        "outline" => Class::Body,
+        "notes" => Class::Notes,
+        "graphic" => Class::Image,
+        "object" | "orgchart" => Class::Object,
+        "chart" => Class::Chart,
+        "table" => Class::Table,
+        "page" | "handout" => Class::SlideImage,
+        "header" => Class::Header,
+        "footer" => Class::Footer,
+        "date-time" => Class::Date,
+        "page-number" => Class::Number,
+        _ => return None,
+    })
+}
+
+/// First viewable image of a frame (skips SVG and metafiles if there is another one).
+fn image_of(e: &El) -> Option<&El> {
+    let mut imgs: Vec<&El> = e.all_items("draw:image").collect();
+    for o in e.all_items("draw:object").chain(e.all_items("draw:object-ole")) {
+        imgs.extend(o.all_items("draw:image"));
+    }
+    let bad = |i: &&El| i.attr("xlink:href").is_none_or(|h| {
+        let h = h.to_ascii_lowercase();
+        h.ends_with(".svg") || h.ends_with(".svm") || h.ends_with(".wmf") || h.ends_with(".emf")
+    });
+    imgs.iter().find(|i| !bad(i)).or(imgs.first()).copied()
+}
+
+/// Path inside the package, only if it exists there.
+fn internal_part(h: &str, names: &[String]) -> Option<String> {
+    let h = h.trim().trim_start_matches("./");
+    if h.contains("://") || h.starts_with('/') || h.contains("..") {
+        return None;
+    }
+    names.iter().find(|n| n.as_str() == h).cloned()
+}
+
+fn move_to(c: &mut Path, dx: f64, dy: f64) {
+    if dx == 0. && dy == 0. {
+        return;
+    }
+    for m in &mut c.cmds {
+        match m {
+            Cmd::M(x, y) | Cmd::L(x, y) => {
+                *x += dx;
+                *y += dy;
+            }
+            Cmd::C(p) => {
+                for i in 0..3 {
+                    p[i * 2] += dx;
+                    p[i * 2 + 1] += dy;
+                }
+            }
+            Cmd::Q(p) => {
+                for i in 0..2 {
+                    p[i * 2] += dx;
+                    p[i * 2 + 1] += dy;
+                }
+            }
+            Cmd::Z => {}
+        }
+    }
+}
+
+pub fn box_of(v: &[Shape]) -> Rect {
+    let (mut x0, mut y0, mut x1, mut y1) = (Emu::MAX, Emu::MAX, Emu::MIN, Emu::MIN);
+    for f in v {
+        x0 = x0.min(f.bbox.x);
+        y0 = y0.min(f.bbox.y);
+        x1 = x1.max(f.bbox.x + f.bbox.w);
+        y1 = y1.max(f.bbox.y + f.bbox.h);
+    }
+    if x0 > x1 {
+        return Rect::default();
+    }
+    Rect { x: x0, y: y0, w: x1 - x0, h: y1 - y0, ..Default::default() }
+}
+
+/// Position of a shape, with its rotation (`draw:transform`).
+fn odf_box(e: &El) -> Rect {
+    let v = |k: &str| e.attr(k).and_then(length).unwrap_or(0);
+    let (w, h) = (v("svg:width").max(0), v("svg:height").max(0));
+    let mut c = Rect { x: v("svg:x"), y: v("svg:y"), w, h, ..Default::default() };
+    let Some(t) = e.attr("draw:transform") else { return c };
+    // Matrix [a b; d e] and translation (tx, ty): x' = a x + b y + tx.
+    let (mut a, mut b, mut d, mut ee, mut tx, mut ty) = (1f64, 0f64, 0f64, 1f64, c.x as f64, c.y as f64);
+    let mut r = t;
+    let mut turns = 0;
+    while let Some(i) = r.find('(') {
+        turns += 1;
+        if turns > 20 {
+            break;
+        }
+        let op = r[..i].trim().trim_start_matches(',').trim();
+        let Some(f) = r[i..].find(')') else { break };
+        let args: Vec<&str> = r[i + 1..i + f].split(|c: char| c.is_ascii_whitespace() || c == ',').filter(|x| !x.is_empty()).collect();
+        r = &r[i + f + 1..];
+        let num = |k: usize| args.get(k).map(|s| length(s).map(|m| m as f64).unwrap_or_else(|| s.parse::<f64>().unwrap_or(0.)));
+        match op {
+            "rotate" => {
+                let al = args.first().and_then(|s| s.parse::<f64>().ok()).unwrap_or(0.);
+                let (s, co) = al.sin_cos();
+                // Rotates what has been built so far: x' = x cos + y sin, y' = -x sin + y cos.
+                let m = |x: f64, y: f64| (x * co + y * s, -x * s + y * co);
+                let (na, nd) = m(a, d);
+                let (nb, ne) = m(b, ee);
+                let (ntx, nty) = m(tx, ty);
+                (a, d, b, ee, tx, ty) = (na, nd, nb, ne, ntx, nty);
+            }
+            "translate" => {
+                tx += num(0).unwrap_or(0.);
+                ty += num(1).unwrap_or(0.);
+            }
+            "scale" => {
+                let sx = args.first().and_then(|s| s.parse::<f64>().ok()).unwrap_or(1.);
+                let sy = args.get(1).and_then(|s| s.parse::<f64>().ok()).unwrap_or(sx);
+                (a, b, tx) = (a * sx, b * sx, tx * sx);
+                (d, ee, ty) = (d * sy, ee * sy, ty * sy);
+            }
+            _ => {}
+        }
+    }
+    let (sx, sy) = ((a * a + d * d).sqrt(), (b * b + ee * ee).sqrt());
+    let (w2, h2) = (w as f64 * sx, h as f64 * sy);
+    let (cx, cy) = (a * w as f64 / 2. + b * h as f64 / 2. + tx, d * w as f64 / 2. + ee * h as f64 / 2. + ty);
+    let al = (b / sy.max(1e-9)).atan2(a / sx.max(1e-9));
+    let rot = ((-al.to_degrees()) % 360. + 360.) % 360.;
+    c.w = w2 as Emu;
+    c.h = h2 as Emu;
+    c.x = (cx - w2 / 2.).round() as Emu;
+    c.y = (cy - h2 / 2.).round() as Emu;
+    c.rot = if rot.abs() < 0.01 || (360. - rot).abs() < 0.01 { 0. } else { rot };
+    c
+}
+
+fn body_props(c: &[&El]) -> Body {
+    let t = "style:graphic-properties";
+    let a = |k: &str| prop(c, t, k);
+    let mut cu = Body {
+        anchor: a("draw:textarea-vertical-align").map(|v| match v {
+            "middle" => TextAnchor::Medium,
+            "bottom" => TextAnchor::Bottom,
+            _ => TextAnchor::Top,
+        }),
+        ..Default::default()
+    };
+    let m = |k: &str| a(k).and_then(length);
+    if let (Some(l), Some(t), Some(r), Some(b)) = (m("fo:padding-left"), m("fo:padding-top"), m("fo:padding-right"), m("fo:padding-bottom")) {
+        cu.margins = Some([l, t, r, b]);
+    } else if let Some(p) = m("fo:padding") {
+        cu.margins = Some([p; 4]);
+    }
+    if a("style:shrink-to-fit") == Some("true") || matches!(a("draw:fit-to-size"), Some("shrink-to-fit" | "true")) {
+        cu.fitting = Some(Wrap::Shrink(1.));
+    } else if a("draw:auto-grow-height") == Some("true") {
+        cu.fitting = Some(Wrap::Shape);
+    } else if a("draw:auto-grow-height") == Some("false") {
+        cu.fitting = Some(Wrap::Nothing);
+    }
+    cu.wrap = a("fo:wrap-option").map(|w| w != "no-wrap");
+    cu.vertical = matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
+    cu
+}
+
+fn space(s: &str) -> Option<Space> {
+    if let Some(p) = pct(s) {
+        return Some(Space::Pct(p / 100.));
+    }
+    length(s).map(|m| Space::Pt(m as f32 / PT as f32))
+}
+
+fn para_props(c: &[&El]) -> Paragraph {
+    let t = "style:paragraph-properties";
+    let a = |k: &str| prop(c, t, k);
+    Paragraph {
+        align: a("fo:text-align").map(|v| match v {
+            "center" => Align::Center,
+            "end" | "right" => Align::Right,
+            "justify" => Align::Just,
+            _ => Align::Left,
+        }),
+        margin_left: a("fo:margin-left").and_then(length),
+        indent: a("fo:text-indent").and_then(length),
+        line_spacing: a("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| a("style:line-height-at-least").and_then(space)),
+        before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
+        after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
+        ..Default::default()
+    }
+}
+
+/// Bullet, left margin and indent of one level (0-based) of a list style.
+fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>, Option<Emu>) {
+    let n = (level + 1).to_string();
+    let Some(x) = l.elems().find(|e| e.attr("text:level") == Some(&n)) else { return (None, None, None) };
+    let props = x.child("style:list-level-properties");
+    let (mut margin, mut sang) = (None, None);
+    if let Some(pp) = props {
+        if let Some(al) = pp.child("style:list-level-label-alignment") {
+            margin = al.attr("fo:margin-left").and_then(length);
+            sang = al.attr("fo:text-indent").and_then(length);
+        } else {
+            let before = pp.attr("text:space-before").and_then(length).unwrap_or(0);
+            let width = pp.attr("text:min-label-width").and_then(length).unwrap_or(0);
+            margin = Some(before + width);
+            sang = Some(-width);
+        }
+    }
+    let tp = x.child("style:text-properties");
+    let col = tp.filter(|t| t.attr("style:use-window-font-color") != Some("true")).and_then(|t| t.attr("fo:color")).and_then(color).map(Color::from_rgb);
+    let size = tp.and_then(|t| t.attr("fo:font-size")).and_then(pct).map(|p| p / 100.);
+    let font = tp.and_then(|t| t.attr("fo:font-family").map(unquote).or_else(|| t.attr("style:font-name").map(|n| o.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))));
+    let v = match x.n.as_str() {
+        "text:list-level-style-bullet" => match x.attr("text:bullet-char") {
+            Some(c) if !c.is_empty() => Bullet::CharProps { c: c.chars().next().map(String::from).unwrap_or_default(), font, color: col, size },
+            _ => Bullet::Nothing,
+        },
+        "text:list-level-style-number" => {
+            let f = x.attr("style:num-format").unwrap_or("");
+            if f.is_empty() {
+                Bullet::Nothing
+            } else {
+                let suf = x.attr("style:num-suffix").unwrap_or("");
+                let pre = x.attr("style:num-prefix").unwrap_or("");
+                let base = match f {
+                    "a" => "alphaLc",
+                    "A" => "alphaUc",
+                    "i" => "romanLc",
+                    "I" => "romanUc",
+                    _ => "arabic",
+                };
+                let end = match (pre, suf) {
+                    ("(", ")") => "ParenBoth",
+                    (_, ")") => "ParenR",
+                    (_, "") if base == "arabic" => "Plain",
+                    _ => "Period",
+                };
+                Bullet::Num { kind: format!("{base}{end}"), start: x.attr("text:start-value").and_then(|v| v.parse().ok()).unwrap_or(1) }
+            }
+        }
+        "text:list-level-style-image" => Bullet::CharProps { c: "•".into(), font: None, color: col, size },
+        _ => return (None, margin, sang),
+    };
+    (Some(v), margin, sang)
+}
+
+fn gradient(g: &El, alpha: f32) -> Gradient {
+    let style = g.attr("draw:style").unwrap_or("linear");
+    let begin = g.attr("draw:start-color").and_then(color).unwrap_or(0);
+    let end = g.attr("draw:end-color").and_then(color).unwrap_or(0xFFFFFF);
+    let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
+    let c = |rgb| Color { rgb, alpha };
+    let mut stops: Vec<(f32, Color)> = g
+        .all_items("loext:gradient-stop")
+        .filter_map(|s| Some((s.attr("svg:offset")?.parse::<f32>().ok()?.clamp(0., 1.), c(color(s.attr("loext:color-value")?)?))))
+        .take(50)
+        .collect();
+    if stops.len() < 2 {
+        stops = vec![(0., c(begin)), (1., c(end))];
+    }
+    // The border is the unblended part at the start.
+    if border > 0. {
+        for p in &mut stops {
+            p.0 = border + p.0 * (1. - border);
+        }
+        stops.insert(0, (0., stops[0].1));
+    }
+    let angle = ((90. - degrees(g.attr("draw:angle").unwrap_or("0"))) % 360. + 360.) % 360.;
+    match style {
+        "axial" => {
+            let mut v: Vec<(f32, Color)> = stops.iter().map(|(p, c)| (p / 2., *c)).collect();
+            v.extend(stops.iter().rev().map(|(p, c)| (1. - p / 2., *c)));
+            Gradient { stops: v, angle: angle as f32, radial: false }
+        }
+        "radial" | "ellipsoid" | "square" | "rectangular" => {
+            // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
+            let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
+            Gradient { stops: v, angle: 0., radial: true }
+        }
+        _ => Gradient { stops, angle: angle as f32, radial: false },
+    }
+}
+
+/// `0.5pt solid #000000` to a line.
+fn odf_border(s: &str) -> Option<Line> {
+    let t: Vec<&str> = s.split_whitespace().collect();
+    if t.is_empty() || t[0] == "none" || t.contains(&"none") {
+        return Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None });
+    }
+    let width = t.iter().find_map(|x| length(x)).unwrap_or(9525);
+    let col = t.iter().find_map(|x| color(x)).unwrap_or(0);
+    let dash = if t.contains(&"dotted") { DashStyle::Point } else if t.contains(&"dashed") { DashStyle::Dash } else { DashStyle::Solid };
+    Some(Line { color: Some(Color::from_rgb(col)), width, dash, begin: None, end: None })
+}

@@ -1,25 +1,25 @@
 //! Writes already laid-out pages into a PDF with text that can be searched and copied.
-mod opciones;
-mod tipos;
-pub use opciones::{Calidad, Imagenes, Marcador, Nota, Opciones};
-use dibujo::{Figura, Orden, Patron, Pintura};
-use maquetacion::Pagina;
+mod options;
+mod fonts;
+pub use options::{Quality, Images, Bookmark, Note, Options};
+use render::{Figure, Command, Dash, Paint};
+use layout::Page;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
 use std::io::{Cursor, Write as _};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
-use tipos::Fuente;
+use fonts::Font;
 
 /// Short number for the PDF.
 fn n(x: f32) -> String {
     let mut s = String::new();
-    cifra(&mut s, x);
+    digit(&mut s, x);
     s
 }
 /// Writes the number with two decimals at most and no extra zeros, without going through
 /// `format!`: it is what repeats most when exporting.
-fn cifra(s: &mut String, x: f32) {
+fn digit(s: &mut String, x: f32) {
     if !x.is_finite() {
         s.push('0');
         return;
@@ -55,90 +55,90 @@ fn cifra(s: &mut String, x: f32) {
     s.push_str(std::str::from_utf8(&b[i..]).unwrap_or("0"));
 }
 /// Several numbers, each followed by a space.
-fn cifras(s: &mut String, v: &[f32]) {
+fn digits(s: &mut String, v: &[f32]) {
     for x in v {
-        cifra(s, *x);
+        digit(s, *x);
         s.push(' ');
     }
 }
-fn comprimido(b: &[u8]) -> Vec<u8> {
+fn compressed(b: &[u8]) -> Vec<u8> {
     let mut z = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::new(6));
     // It cannot fail in memory.
     let _ = z.write_all(b);
     z.finish().unwrap_or_default()
 }
 
-pub struct Escritor {
+pub struct Writer {
     o: Vec<u8>,
     /// Where each object starts. Zero if it is only reserved.
-    sitios: Vec<usize>,
+    positions: Vec<usize>,
 }
-impl Escritor {
-    fn reservar(&mut self) -> usize {
-        self.sitios.push(0);
-        self.sitios.len()
+impl Writer {
+    fn reserve(&mut self) -> usize {
+        self.positions.push(0);
+        self.positions.len()
     }
-    fn poner(&mut self, id: usize, s: &str) {
-        self.sitios[id - 1] = self.o.len();
+    fn set(&mut self, id: usize, s: &str) {
+        self.positions[id - 1] = self.o.len();
         let _ = write!(self.o, "{id} 0 obj\n{s}\nendobj\n");
     }
-    fn objeto(&mut self, s: &str) -> usize {
-        let id = self.reservar();
-        self.poner(id, s);
+    fn object(&mut self, s: &str) -> usize {
+        let id = self.reserve();
+        self.set(id, s);
         id
     }
-    fn flujo_hecho(&mut self, dic: &str, b: &[u8]) -> usize {
-        let id = self.reservar();
-        self.sitios[id - 1] = self.o.len();
-        let _ = write!(self.o, "{id} 0 obj\n<<{dic}/Length {}>>\nstream\n", b.len());
+    fn finish_stream(&mut self, dict: &str, b: &[u8]) -> usize {
+        let id = self.reserve();
+        self.positions[id - 1] = self.o.len();
+        let _ = write!(self.o, "{id} 0 obj\n<<{dict}/Length {}>>\nstream\n", b.len());
         self.o.extend_from_slice(b);
         self.o.extend_from_slice(b"\nendstream\nendobj\n");
         id
     }
-    fn flujo(&mut self, dic: &str, b: &[u8]) -> usize {
-        self.flujo_hecho(&format!("{dic}/Filter/FlateDecode"), &comprimido(b))
+    fn stream(&mut self, dict: &str, b: &[u8]) -> usize {
+        self.finish_stream(&format!("{dict}/Filter/FlateDecode"), &compressed(b))
     }
-    /// With `calidad`, colour goes as JPEG; transparency is always lossless.
-    fn imagen_rgba(&mut self, w: u32, h: u32, d: &[u8], calidad: Option<u8>) -> usize {
-        let opaca = d.chunks_exact(4).all(|p| p[3] == 255);
-        let mut dic = format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8");
-        if !opaca {
+    /// With `quality`, colour goes as JPEG; transparency is always lossless.
+    fn image_rgba(&mut self, w: u32, h: u32, d: &[u8], quality: Option<u8>) -> usize {
+        let opaque = d.chunks_exact(4).all(|p| p[3] == 255);
+        let mut dict = format!("/Type/XObject/Subtype/Image/Width {w}/Height {h}/BitsPerComponent 8");
+        if !opaque {
             let a: Vec<u8> = d.chunks_exact(4).map(|p| p[3]).collect();
-            let m = self.flujo(&format!("{dic}/ColorSpace/DeviceGray"), &a);
-            let _ = write!(dic, "/SMask {m} 0 R");
+            let m = self.stream(&format!("{dict}/ColorSpace/DeviceGray"), &a);
+            let _ = write!(dict, "/SMask {m} 0 R");
         }
         let c: Vec<u8> = d.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
-        if let Some(q) = calidad {
+        if let Some(q) = quality {
             let mut j = vec![];
             let e = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, q.clamp(1, 100));
             if image::ImageEncoder::write_image(e, &c, w, h, image::ExtendedColorType::Rgb8).is_ok() {
-                return self.flujo_hecho(&format!("{dic}/ColorSpace/DeviceRGB/Filter/DCTDecode"), &j);
+                return self.finish_stream(&format!("{dict}/ColorSpace/DeviceRGB/Filter/DCTDecode"), &j);
             }
         }
-        self.flujo(&format!("{dic}/ColorSpace/DeviceRGB"), &c)
+        self.stream(&format!("{dict}/ColorSpace/DeviceRGB"), &c)
     }
 }
 
-type ClaveImagen = (usize, [u32; 4], u32, u32);
-struct Estado<'a> {
-    w: Escritor,
-    op: &'a Opciones,
+type ImageKey = (usize, [u32; 4], u32, u32);
+struct State<'a> {
+    w: Writer,
+    op: &'a Options,
     /// Object and height of each page, reserved in advance for internal links.
-    paginas: Vec<(usize, f32)>,
-    fuentes: Vec<Fuente>,
-    por_clave: HashMap<u64, usize>,
-    imagenes: HashMap<ClaveImagen, Option<(usize, bool)>>,
+    pages: Vec<(usize, f32)>,
+    fonts: Vec<Font>,
+    by_key: HashMap<u64, usize>,
+    images: HashMap<ImageKey, Option<(usize, bool)>>,
 }
 
 fn rgb(c: u32) -> String {
     let mut s = String::new();
-    rgb_en(&mut s, c);
+    rgb_at(&mut s, c);
     s
 }
 /// The three components from 0 to 1, from a table: there are only 256 possible values.
-fn rgb_en(s: &mut String, c: u32) {
-    static TABLA: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
-    let t = TABLA.get_or_init(|| (0..256).map(|x| format!("{:.3}", x as f32 / 255.).replace(".000", "")).collect());
+fn rgb_at(s: &mut String, c: u32) {
+    static TABLE: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let t = TABLE.get_or_init(|| (0..256).map(|x| format!("{:.3}", x as f32 / 255.).replace(".000", "")).collect());
     for (i, x) in [c >> 16, c >> 8, c].into_iter().enumerate() {
         if i > 0 {
             s.push(' ');
@@ -147,286 +147,286 @@ fn rgb_en(s: &mut String, c: u32) {
     }
 }
 /// Text for the info dictionary.
-fn cadena(s: &str) -> String {
+fn string(s: &str) -> String {
     let h: String = s.encode_utf16().map(|u| format!("{u:04X}")).collect();
     format!("<FEFF{h}>")
 }
 
 /// `None` if cancelled.
-pub fn crear(pags: &[Pagina], titulo: &str, cancelar: &AtomicBool) -> Option<Vec<u8>> {
-    crear_con(pags, &Opciones::con_titulo(titulo), cancelar)
+pub fn create(page_list: &[Page], title: &str, cancel: &AtomicBool) -> Option<Vec<u8>> {
+    create_with(page_list, &Options::with_title(title), cancel)
 }
 
-/// Like `crear`, with bookmarks, metadata and whatever else is chosen.
-pub fn crear_con(pags: &[Pagina], op: &Opciones, cancelar: &AtomicBool) -> Option<Vec<u8>> {
-    let w = Escritor { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), sitios: vec![] };
-    let mut e = Estado { w, op, paginas: vec![], fuentes: vec![], por_clave: HashMap::new(), imagenes: HashMap::new() };
-    let catalogo = e.w.reservar();
-    let raiz = e.w.reservar();
-    e.paginas = pags.iter().map(|p| (e.w.reservar(), p.alto)).collect();
-    for (i, p) in pags.iter().enumerate() {
-        if cancelar.load(Relaxed) {
+/// Like `create`, with bookmarks, metadata and whatever else is chosen.
+pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
+    let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![] };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new() };
+    let catalog = e.w.reserve();
+    let root = e.w.reserve();
+    e.pages = page_list.iter().map(|p| (e.w.reserve(), p.height)).collect();
+    for (i, p) in page_list.iter().enumerate() {
+        if cancel.load(Relaxed) {
             return None;
         }
-        e.pagina(p, i, raiz);
+        e.page(p, i, root);
     }
-    let Estado { mut w, mut fuentes, paginas, .. } = e;
-    fuentes.iter_mut().for_each(|f| f.escribir(&mut w));
-    let lista: String = paginas.iter().map(|h| format!("{} 0 R ", h.0)).collect();
-    w.poner(raiz, &format!("<</Type/Pages/Count {}/Kids[{lista}]>>", paginas.len()));
-    let indice = match opciones::esquema(&mut w, &op.marcadores, &paginas) {
+    let State { mut w, mut fonts, pages, .. } = e;
+    fonts.iter_mut().for_each(|f| f.write(&mut w));
+    let list: String = pages.iter().map(|h| format!("{} 0 R ", h.0)).collect();
+    w.set(root, &format!("<</Type/Pages/Count {}/Kids[{list}]>>", pages.len()));
+    let index = match options::outline(&mut w, &op.bookmarks, &pages) {
         Some(i) => format!("/Outlines {i} 0 R/PageMode/UseOutlines"),
         None => String::new(),
     };
-    w.poner(catalogo, &format!("<</Type/Catalog/Pages {raiz} 0 R{indice}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
-    let info = w.objeto(&opciones::info(op));
-    let fin = w.o.len();
-    let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.sitios.len() + 1);
-    for s in &w.sitios {
+    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
+    let info = w.object(&options::info(op));
+    let end = w.o.len();
+    let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.positions.len() + 1);
+    for s in &w.positions {
         let _ = write!(w.o, "{s:010} 00000 n \n");
     }
-    let _ = write!(w.o, "trailer\n<</Size {}/Root {catalogo} 0 R/Info {info} 0 R>>\nstartxref\n{fin}\n%%EOF\n", w.sitios.len() + 1);
+    let _ = write!(w.o, "trailer\n<</Size {}/Root {catalog} 0 R/Info {info} 0 R>>\nstartxref\n{end}\n%%EOF\n", w.positions.len() + 1);
     Some(w.o)
 }
 
-impl Estado<'_> {
-    fn pagina(&mut self, p: &Pagina, num: usize, raiz: usize) {
-        let h = p.alto;
+impl State<'_> {
+    fn page(&mut self, p: &Page, num: usize, root: usize) {
+        let h = p.height;
         let mut s = String::new();
         // Current fill and stroke colours, and the ones outside each clip.
         let mut col: (Option<u32>, Option<u32>) = (None, None);
-        let mut pila = vec![];
-        let (mut letras, mut velos, mut dibujos): (BTreeMap<String, usize>, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
-        let mut sombras: Vec<usize> = vec![];
-        fn relleno(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
+        let mut stack = vec![];
+        let (mut letters, mut overlays, mut drawings): (BTreeMap<String, usize>, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
+        let mut shadows: Vec<usize> = vec![];
+        fn fill(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
             if col.0 != Some(c) {
-                rgb_en(s, c);
+                rgb_at(s, c);
                 s.push_str(" rg\n");
                 col.0 = Some(c);
             }
         }
-        fn trazo(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
+        fn stroke(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
             if col.1 != Some(c) {
-                rgb_en(s, c);
+                rgb_at(s, c);
                 s.push_str(" RG\n");
                 col.1 = Some(c);
             }
         }
-        for o in &p.ordenes {
+        for o in &p.commands {
             match o {
-                Orden::Rect { x, y, w, h: a, color } => {
-                    relleno(&mut s, &mut col, *color);
-                    cifras(&mut s, &[*x, h - y - a, *w, *a]);
+                Command::Rect { x, y, w, h: a, color } => {
+                    fill(&mut s, &mut col, *color);
+                    digits(&mut s, &[*x, h - y - a, *w, *a]);
                     s.push_str("re f\n");
                 }
-                Orden::Velo { x, y, w, h: a, color, alfa } => {
-                    let k = (alfa.clamp(0., 1.) * 100.).round() as u32;
-                    velos.insert(k, k as f32 / 100.);
+                Command::Overlay { x, y, w, h: a, color, alpha } => {
+                    let k = (alpha.clamp(0., 1.) * 100.).round() as u32;
+                    overlays.insert(k, k as f32 / 100.);
                     let _ = write!(s, "q /V{k} gs ");
-                    rgb_en(&mut s, *color);
+                    rgb_at(&mut s, *color);
                     s.push_str(" rg ");
-                    cifras(&mut s, &[*x, h - y - a, *w, *a]);
+                    digits(&mut s, &[*x, h - y - a, *w, *a]);
                     s.push_str("re f Q\n");
                 }
-                Orden::Linea { x0, y0, x1, y1, grosor, color, patron } => {
-                    trazo(&mut s, &mut col, *color);
-                    let g = grosor.max(0.25);
-                    let raya = match patron {
-                        Patron::Continuo => None,
-                        Patron::Puntos => Some(g.max(1.)),
-                        Patron::Rayas => Some(g * 3.),
+                Command::Line { x0, y0, x1, y1, thickness, color, dash } => {
+                    stroke(&mut s, &mut col, *color);
+                    let g = thickness.max(0.25);
+                    let rule = match dash {
+                        Dash::Solid => None,
+                        Dash::Points => Some(g.max(1.)),
+                        Dash::Dashed => Some(g * 3.),
                     };
-                    if let Some(r) = raya {
+                    if let Some(r) = rule {
                         s.push('[');
-                        cifra(&mut s, r);
+                        digit(&mut s, r);
                         s.push_str("] 0 d ");
                     }
-                    cifra(&mut s, g);
+                    digit(&mut s, g);
                     s.push_str(" w ");
-                    cifras(&mut s, &[*x0, h - y0]);
+                    digits(&mut s, &[*x0, h - y0]);
                     s.push_str("m ");
-                    cifras(&mut s, &[*x1, h - y1]);
+                    digits(&mut s, &[*x1, h - y1]);
                     s.push_str("l S\n");
-                    if raya.is_some() {
+                    if rule.is_some() {
                         s += "[] 0 d\n";
                     }
                 }
-                Orden::Poligono { puntos, color } if puntos.len() > 2 => {
-                    relleno(&mut s, &mut col, *color);
-                    for (i, q) in puntos.iter().enumerate() {
-                        cifras(&mut s, &[q.0, h - q.1]);
+                Command::Polygon { points, color } if points.len() > 2 => {
+                    fill(&mut s, &mut col, *color);
+                    for (i, q) in points.iter().enumerate() {
+                        digits(&mut s, &[q.0, h - q.1]);
                         s.push_str(if i == 0 { "m " } else { "l " });
                     }
                     s += "h f\n";
                 }
-                Orden::Poligono { .. } => {}
-                Orden::Texto { x, y, tam, color, forma, giro } => {
-                    relleno(&mut s, &mut col, *color);
-                    if forma.caras.iter().any(|c| c.negrita_falsa) {
-                        trazo(&mut s, &mut col, *color);
+                Command::Polygon { .. } => {}
+                Command::Text { x, y, size, color, shape, rotation } => {
+                    fill(&mut s, &mut col, *color);
+                    if shape.faces.iter().any(|c| c.fake_bold) {
+                        stroke(&mut s, &mut col, *color);
                     }
-                    self.texto(&mut s, &mut letras, (*x, h - y), *tam, forma, *giro);
+                    self.text(&mut s, &mut letters, (*x, h - y), *size, shape, *rotation);
                 }
-                Orden::Imagen { x, y, w, h: a, datos, recorte } if *w > 0. && *a > 0. => {
-                    let r = recorte.map(|v| v.clamp(0., 0.99));
-                    let Some((id, entera)) = self.imagen(datos, r, *w, *a) else {
+                Command::Image { x, y, w, h: a, data, clip } if *w > 0. && *a > 0. => {
+                    let r = clip.map(|v| v.clamp(0., 0.99));
+                    let Some((id, whole)) = self.image(data, r, *w, *a) else {
                         let _ = writeln!(s, "q .91 .91 .91 rg {} {} {} {} re f Q", n(*x), n(h - y - a), n(*w), n(*a));
                         continue;
                     };
-                    dibujos.insert(id, ());
-                    let (mut q, mut recorta) = ([*x, h - y - a, *w, *a], String::new());
-                    if entera && r != [0.; 4] {
+                    drawings.insert(id, ());
+                    let (mut q, mut clips) = ([*x, h - y - a, *w, *a], String::new());
+                    if whole && r != [0.; 4] {
                         // The image is embedded whole: it is scaled up and the excess is clipped.
-                        recorta = format!("{} {} {} {} re W n ", n(q[0]), n(q[1]), n(q[2]), n(q[3]));
+                        clips = format!("{} {} {} {} re W n ", n(q[0]), n(q[1]), n(q[2]), n(q[3]));
                         let (fw, fh) = (w / (1. - r[0] - r[2]).max(0.01), a / (1. - r[1] - r[3]).max(0.01));
                         q = [x - r[0] * fw, h - y - a - r[3] * fh, fw, fh];
                     }
-                    let _ = writeln!(s, "q {recorta}{} 0 0 {} {} {} cm /I{id} Do Q", n(q[2]), n(q[3]), n(q[0]), n(q[1]));
+                    let _ = writeln!(s, "q {clips}{} 0 0 {} {} {} cm /I{id} Do Q", n(q[2]), n(q[3]), n(q[0]), n(q[1]));
                 }
-                Orden::Imagen { .. } => {}
-                Orden::Figura(g) => self.figura(&mut s, g, h, &mut velos, &mut dibujos, &mut sombras),
-                Orden::Recorte { x, y, w, h: a } => {
-                    pila.push(col);
+                Command::Image { .. } => {}
+                Command::Figure(g) => self.figure(&mut s, g, h, &mut overlays, &mut drawings, &mut shadows),
+                Command::Clip { x, y, w, h: a } => {
+                    stack.push(col);
                     s.push_str("q ");
-                    cifras(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
+                    digits(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
                     s.push_str("re W n\n");
                 }
-                Orden::FinRecorte => {
-                    if let Some(c) = pila.pop() {
+                Command::EndClip => {
+                    if let Some(c) = stack.pop() {
                         col = c;
                         s += "Q\n";
                     }
                 }
             }
         }
-        pila.iter().for_each(|_| s += "Q\n");
-        let contenido = self.w.flujo("", s.as_bytes());
-        let mut enlaces = String::new();
-        for l in p.enlaces.iter().filter(|_| self.op.enlaces) {
-            let [x, y, w, a] = l.caja;
-            let accion = if ooxml::enlace_seguro(&l.destino) {
+        stack.iter().for_each(|_| s += "Q\n");
+        let content = self.w.stream("", s.as_bytes());
+        let mut links = String::new();
+        for l in p.links.iter().filter(|_| self.op.links) {
+            let [x, y, w, a] = l.bbox;
+            let action = if ooxml::is_safe_link(&l.target) {
                 // The address only carries the characters it allows.
-                let d: String = l.destino.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
+                let d: String = l.target.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
                 format!("/A<</S/URI/URI({d})>>")
             } else {
-                match self.op.destinos.get(&*l.destino).and_then(|d| opciones::destino(&self.paginas, d.0, d.1)) {
+                match self.op.targets.get(&*l.target).and_then(|d| options::target(&self.pages, d.0, d.1)) {
                     Some(d) => format!("/Dest{d}"),
                     None => continue,
                 }
             };
-            let _ = write!(enlaces, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]{accion}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+            let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
         }
-        for c in self.op.notas.iter().filter(|c| c.pagina == num).take(500) {
-            enlaces += &opciones::nota(c.caja, &c.texto, h);
+        for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
+            links += &options::note(c.bbox, &c.text, h);
         }
-        let f: String = letras.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
-        let g: String = velos.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
-        let sh: String = sombras.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
-        let i: String = dibujos.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
-        self.w.poner(self.paginas[num].0, &format!(
-            "<</Type/Page/Parent {raiz} 0 R/MediaBox[0 0 {} {}]/Contents {contenido} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{enlaces}]>>",
-            n(p.ancho), n(h)
+        let f: String = letters.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
+        let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
+        let sh: String = shadows.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
+        let i: String = drawings.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
+        self.w.set(self.pages[num].0, &format!(
+            "<</Type/Page/Parent {root} 0 R/MediaBox[0 0 {} {}]/Contents {content} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{links}]>>",
+            n(p.width), n(h)
         ));
     }
     #[allow(clippy::too_many_arguments)]
-    fn figura(&mut self, s: &mut String, g: &Figura, h: f32, velos: &mut BTreeMap<u32, f32>, dibujos: &mut BTreeMap<usize, ()>, sombras: &mut Vec<usize>) {
-        let camino = |s: &mut String| {
-            for (v, cierra) in &g.contornos {
+    fn figure(&mut self, s: &mut String, g: &Figure, h: f32, overlays: &mut BTreeMap<u32, f32>, drawings: &mut BTreeMap<usize, ()>, shadows: &mut Vec<usize>) {
+        let path = |s: &mut String| {
+            for (v, closes) in &g.contours {
                 for (i, q) in v.iter().enumerate() {
-                    cifras(s, &[q.0, h - q.1]);
+                    digits(s, &[q.0, h - q.1]);
                     s.push_str(if i == 0 { "m " } else { "l " });
                 }
-                if *cierra {
+                if *closes {
                     s.push_str("h ");
                 }
             }
         };
-        let mut velo = |s: &mut String, a: f32| {
+        let mut overlay = |s: &mut String, a: f32| {
             let k = (a.clamp(0., 1.) * 100.).round() as u32;
             if k < 100 {
-                velos.insert(k, k as f32 / 100.);
+                overlays.insert(k, k as f32 / 100.);
                 let _ = write!(s, "/V{k} gs ");
             }
         };
-        if g.contornos.iter().all(|c| c.0.len() < 2) {
+        if g.contours.iter().all(|c| c.0.len() < 2) {
             return;
         }
-        match &g.relleno {
+        match &g.fill {
             None => {}
-            Some(Pintura::Liso(c, a)) => {
+            Some(Paint::Solid(c, a)) => {
                 s.push_str("q ");
-                velo(s, *a);
+                overlay(s, *a);
                 let _ = write!(s, "{} rg ", rgb(*c));
-                camino(s);
+                path(s);
                 s.push_str("f* Q\n");
             }
-            Some(p @ (Pintura::Lineal { paradas, .. } | Pintura::Radial { paradas, .. })) if !paradas.is_empty() => {
+            Some(p @ (Paint::Linear { stops, .. } | Paint::Radial { stops, .. })) if !stops.is_empty() => {
                 s.push_str("q ");
-                camino(s);
+                path(s);
                 s.push_str("W* n ");
                 // If the opacity changes, one band with its own opacity per slice.
-                let igual = paradas.iter().all(|q| q.2 == paradas[0].2);
-                let bandas = if igual { 1 } else { 32 };
-                for i in 0..bandas {
-                    let (t0, t1) = (i as f32 / bandas as f32, (i + 1) as f32 / bandas as f32);
-                    let v: Vec<_> = if igual { paradas.clone() } else { [(0., t0), (1., t1)].map(|(k, t)| { let (c, a) = dibujo::figura::en_parada(paradas, t); (k, c, a) }).to_vec() };
-                    let funcion = self.funcion(&v);
-                    let (tipo, sitio) = match p {
-                        Pintura::Lineal { a, b, .. } => {
+                let same = stops.iter().all(|q| q.2 == stops[0].2);
+                let bands = if same { 1 } else { 32 };
+                for i in 0..bands {
+                    let (t0, t1) = (i as f32 / bands as f32, (i + 1) as f32 / bands as f32);
+                    let v: Vec<_> = if same { stops.clone() } else { [(0., t0), (1., t1)].map(|(k, t)| { let (c, a) = render::figure::color_at(stops, t); (k, c, a) }).to_vec() };
+                    let function = self.function(&v);
+                    let (kind, position) = match p {
+                        Paint::Linear { a, b, .. } => {
                             let e = |t: f32| format!("{} {}", n(a.0 + (b.0 - a.0) * t), n(h - a.1 - (b.1 - a.1) * t));
                             (2, format!("{} {}", e(t0), e(t1)))
                         }
-                        Pintura::Radial { centro, radio, .. } => {
-                            let c = format!("{} {}", n(centro.0), n(h - centro.1));
+                        Paint::Radial { center, radio, .. } => {
+                            let c = format!("{} {}", n(center.0), n(h - center.1));
                             (3, format!("{c} {} {c} {}", n(radio * t0), n(radio * t1)))
                         }
                         _ => continue,
                     };
-                    let o = self.w.objeto(&format!("<</ShadingType {tipo}/ColorSpace/DeviceRGB/Coords[{sitio}]/Function {funcion}/Extend[{} {}]>>", i == 0 && tipo == 2 || igual, i + 1 == bandas));
-                    sombras.push(o);
+                    let o = self.w.object(&format!("<</ShadingType {kind}/ColorSpace/DeviceRGB/Coords[{position}]/Function {function}/Extend[{} {}]>>", i == 0 && kind == 2 || same, i + 1 == bands));
+                    shadows.push(o);
                     s.push_str("q ");
-                    velo(s, (v[0].2 + v[v.len() - 1].2) / 2.);
+                    overlay(s, (v[0].2 + v[v.len() - 1].2) / 2.);
                     let _ = write!(s, "/S{o} sh Q ");
                 }
                 s.push_str("Q\n");
             }
-            Some(Pintura::Imagen { datos, recorte, m, alfa }) => {
+            Some(Paint::Image { data, clip, m, alpha }) => {
                 let (w, a) = (m[0].hypot(m[1]), m[2].hypot(m[3]));
-                let r = recorte.map(|v| v.clamp(0., 0.99));
-                if let Some((id, entera)) = self.imagen(datos, r, w, a) {
-                    dibujos.insert(id, ());
+                let r = clip.map(|v| v.clamp(0., 0.99));
+                if let Some((id, whole)) = self.image(data, r, w, a) {
+                    drawings.insert(id, ());
                     // With a crop, the unit square is only part of the whole image.
-                    let (kx, ky) = if entera { (1. / (1. - r[0] - r[2]).max(0.01), 1. / (1. - r[1] - r[3]).max(0.01)) } else { (1., 1.) };
-                    let (ox, oy) = if entera { (-r[0] * kx, -r[1] * ky) } else { (0., 0.) };
+                    let (kx, ky) = if whole { (1. / (1. - r[0] - r[2]).max(0.01), 1. / (1. - r[1] - r[3]).max(0.01)) } else { (1., 1.) };
+                    let (ox, oy) = if whole { (-r[0] * kx, -r[1] * ky) } else { (0., 0.) };
                     let e = |u: f32, v: f32| (m[0] * u + m[2] * v + m[4], h - (m[1] * u + m[3] * v + m[5]));
                     let (o, x, y) = (e(ox, oy + ky), e(ox + kx, oy + ky), e(ox, oy));
                     s.push_str("q ");
-                    velo(s, *alfa);
-                    camino(s);
+                    overlay(s, *alpha);
+                    path(s);
                     let _ = writeln!(s, "W* n {} {} {} {} {} {} cm /I{id} Do Q", n(x.0 - o.0), n(x.1 - o.1), n(y.0 - o.0), n(y.1 - o.1), n(o.0), n(o.1));
                 }
             }
             Some(_) => {}
         }
-        if let Some(t) = &g.trazo {
+        if let Some(t) = &g.stroke {
             s.push_str("q ");
-            velo(s, t.alfa);
-            let g2 = t.grosor.max(0.25);
-            let raya = match t.patron {
-                Patron::Continuo => String::new(),
-                Patron::Puntos => format!("[{}] 0 d ", n(g2)),
-                Patron::Rayas => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
+            overlay(s, t.alpha);
+            let g2 = t.thickness.max(0.25);
+            let rule = match t.dash {
+                Dash::Solid => String::new(),
+                Dash::Points => format!("[{}] 0 d ", n(g2)),
+                Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
             };
-            let _ = write!(s, "{} RG {} w {raya}", rgb(t.color), n(g2));
-            camino(s);
+            let _ = write!(s, "{} RG {} w {rule}", rgb(t.color), n(g2));
+            path(s);
             s.push_str("S Q\n");
         }
     }
     /// Colour function of a gradient.
-    fn funcion(&mut self, v: &[dibujo::figura::Parada]) -> String {
-        let una = |a: u32, b: u32| format!("<</FunctionType 2/Domain[0 1]/N 1/C0[{}]/C1[{}]>>", rgb(a), rgb(b));
+    fn function(&mut self, v: &[render::figure::GradientStop]) -> String {
+        let single = |a: u32, b: u32| format!("<</FunctionType 2/Domain[0 1]/N 1/C0[{}]/C1[{}]>>", rgb(a), rgb(b));
         if v.len() < 2 {
-            return una(v[0].1, v[0].1);
+            return single(v[0].1, v[0].1);
         }
         let mut v = v.to_vec();
         if v[0].0 > 0. {
@@ -442,142 +442,142 @@ impl Estado<'_> {
         }
         let f = v[v.len() - 1].0;
         v.iter_mut().for_each(|p| p.0 /= f);
-        let trozos: String = v.windows(2).map(|p| una(p[0].1, p[1].1)).collect();
+        let chunks: String = v.windows(2).map(|p| single(p[0].1, p[1].1)).collect();
         let lim: String = v[1..v.len() - 1].iter().map(|p| format!("{:.4} ", p.0)).collect();
-        format!("<</FunctionType 3/Domain[0 1]/Functions[{trozos}]/Bounds[{lim}]/Encode[{}]>>", "0 1 ".repeat(v.len() - 1))
+        format!("<</FunctionType 3/Domain[0 1]/Functions[{chunks}]/Bounds[{lim}]/Encode[{}]>>", "0 1 ".repeat(v.len() - 1))
     }
-    fn texto(&mut self, s: &mut String, letras: &mut BTreeMap<String, usize>, (x, y): (f32, f32), tam: f32, forma: &dibujo::Forma, giro: f32) {
-        if tam <= 0. || forma.glifos.is_empty() {
+    fn text(&mut self, s: &mut String, letters: &mut BTreeMap<String, usize>, (x, y): (f32, f32), size: f32, shape: &render::Shape, rotation: f32) {
+        if size <= 0. || shape.glyphs.is_empty() {
             return;
         }
-        let (sn, cs) = giro.to_radians().sin_cos();
+        let (sn, cs) = rotation.to_radians().sin_cos();
         s.push_str("BT ");
         // Font, group, height and expected advance of the open run.
-        let mut abierta: Option<(usize, usize, f32, f32)> = None;
+        let mut open_call: Option<(usize, usize, f32, f32)> = None;
         // Start byte of each glyph, sorted, to find the next one without walking them all.
-        let mut inicios: Vec<u32> = forma.glifos.iter().map(|g| g.byte).collect();
-        inicios.sort_unstable();
+        let mut starts: Vec<u32> = shape.glyphs.iter().map(|g| g.byte).collect();
+        starts.sort_unstable();
         // Font of the previous glyph: almost always the same one.
-        let mut ultima = (u64::MAX, 0);
-        for (i, g) in forma.glifos.iter().enumerate() {
-            let cara = &forma.caras[g.cara as usize];
-            let k = if ultima.0 == cara.clave {
-                ultima.1
+        let mut last = (u64::MAX, 0);
+        for (i, g) in shape.glyphs.iter().enumerate() {
+            let face = &shape.faces[g.face as usize];
+            let k = if last.0 == face.key {
+                last.1
             } else {
-                let k = *self.por_clave.entry(cara.clave).or_insert_with(|| {
-                    self.fuentes.push(Fuente::nueva(cara, &mut self.w));
-                    self.fuentes.len() - 1
+                let k = *self.by_key.entry(face.key).or_insert_with(|| {
+                    self.fonts.push(Font::fresh(face, &mut self.w));
+                    self.fonts.len() - 1
                 });
-                ultima = (cara.clave, k);
+                last = (face.key, k);
                 k
             };
             // What it spans up to the next glyph of another character.
             let a = g.byte as usize;
-            let repetido = i > 0 && forma.glifos[i - 1].byte == g.byte;
-            let b = inicios.get(inicios.partition_point(|o| *o <= g.byte)).map_or(forma.texto.len(), |o| *o as usize);
-            let t = if repetido { "" } else { forma.texto.get(a..b).unwrap_or("") };
-            let fu = &mut self.fuentes[k];
-            let (grupo, codigo) = fu.usar(g.id, t, &mut self.w);
-            let ancho = fu.ancho(g.id);
-            match &mut abierta {
-                Some((f, q, alto, fin)) if (*f, *q) == (k, grupo) && *alto == g.y => {
-                    let d = ((*fin - g.x) * 1000.).round();
+            let repeated = i > 0 && shape.glyphs[i - 1].byte == g.byte;
+            let b = starts.get(starts.partition_point(|o| *o <= g.byte)).map_or(shape.text.len(), |o| *o as usize);
+            let t = if repeated { "" } else { shape.text.get(a..b).unwrap_or("") };
+            let fu = &mut self.fonts[k];
+            let (group, code) = fu.use_glyphs(g.id, t, &mut self.w);
+            let width = fu.width(g.id);
+            match &mut open_call {
+                Some((f, q, height, end)) if (*f, *q) == (k, group) && *height == g.y => {
+                    let d = ((*end - g.x) * 1000.).round();
                     if d != 0. {
                         s.push('>');
-                        cifra(s, d);
+                        digit(s, d);
                         s.push('<');
                     }
-                    s.push_str(codigo.como_str());
-                    *fin = g.x + ancho - if d == 0. { g.x - *fin } else { 0. };
+                    s.push_str(code.as_str());
+                    *end = g.x + width - if d == 0. { g.x - *end } else { 0. };
                 }
                 _ => {
-                    if abierta.is_some() {
+                    if open_call.is_some() {
                         s.push_str(">]TJ ");
                     }
-                    let ini = s.len();
-                    let _ = write!(s, "/F{k}x{grupo}");
-                    if !letras.contains_key(&s[ini + 1..]) {
-                        letras.insert(s[ini + 1..].to_string(), fu.objetos[grupo]);
+                    let begin = s.len();
+                    let _ = write!(s, "/F{k}x{group}");
+                    if !letters.contains_key(&s[begin + 1..]) {
+                        letters.insert(s[begin + 1..].to_string(), fu.objects[group]);
                     }
-                    let c = fu.cara();
-                    let inclina = if c.cursiva_falsa { 12f32.to_radians().tan() } else { 0. };
-                    let (px, py) = (x + (g.x * cs - g.y * sn) * tam, y + (g.x * sn + g.y * cs) * tam);
+                    let c = fu.face();
+                    let skew = if c.fake_italic { 12f32.to_radians().tan() } else { 0. };
+                    let (px, py) = (x + (g.x * cs - g.y * sn) * size, y + (g.x * sn + g.y * cs) * size);
                     s.push(' ');
-                    cifra(s, tam);
+                    digit(s, size);
                     s.push_str(" Tf ");
-                    if c.negrita_falsa && !fu.dibujada() {
+                    if c.fake_bold && !fu.drawn() {
                         s.push_str("2 Tr ");
-                        cifra(s, tam / 25.);
+                        digit(s, size / 25.);
                         s.push_str(" w ");
                     } else {
                         s.push_str("0 Tr ");
                     }
-                    for v in [cs, sn, cs * inclina - sn, sn * inclina + cs] {
-                        if giro == 0. {
-                            cifra(s, v);
+                    for v in [cs, sn, cs * skew - sn, sn * skew + cs] {
+                        if rotation == 0. {
+                            digit(s, v);
                         } else {
                             let _ = write!(s, "{v:.5}");
                         }
                         s.push(' ');
                     }
-                    cifras(s, &[px, py]);
+                    digits(s, &[px, py]);
                     s.push_str("Tm [<");
-                    s.push_str(codigo.como_str());
-                    abierta = Some((k, grupo, g.y, g.x + ancho));
+                    s.push_str(code.as_str());
+                    open_call = Some((k, group, g.y, g.x + width));
                 }
             }
         }
         s.push_str(">]TJ ET\n");
     }
     /// Object of the image, and whether it is embedded whole.
-    fn imagen(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
+    fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
         let jpeg = d.starts_with(&[0xFF, 0xD8]);
-        let ppp = self.op.imagenes.ppp.clamp(36, 1200) as f32;
-        let (pw, ph) = ((w / 72. * ppp).clamp(1., 6000.) as u32, (h / 72. * ppp).clamp(1., 6000.) as u32);
-        let tal_cual = jpeg && self.op.imagenes.calidad == Calidad::SinPerdidas;
-        let k = if tal_cual { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
-        if let Some(i) = self.imagenes.get(&k) {
+        let dpi = self.op.images.dpi.clamp(36, 1200) as f32;
+        let (pw, ph) = ((w / 72. * dpi).clamp(1., 6000.) as u32, (h / 72. * dpi).clamp(1., 6000.) as u32);
+        let as_is = jpeg && self.op.images.quality == Quality::Lossless;
+        let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
+        if let Some(i) = self.images.get(&k) {
             return *i;
         }
         // A JPEG that is not oversized is not recompressed: it would lose quality for nothing.
-        let cabe = || dibujo::lienzo::medidas_imagen(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
-        let directo = tal_cual || jpeg && cabe();
-        let i = self.imagen_nueva(d, r, pw, ph, directo);
-        self.imagenes.insert(k, i);
+        let fits = || render::canvas::image_dims(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
+        let direct = as_is || jpeg && fits();
+        let i = self.new_image(d, r, pw, ph, direct);
+        self.images.insert(k, i);
         i
     }
-    fn imagen_nueva(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, directo: bool) -> Option<(usize, bool)> {
+    fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool) -> Option<(usize, bool)> {
         use image::{DynamicImage, ExtendedColorType as C, ImageDecoder};
-        let (iw, ih) = dibujo::lienzo::medidas_imagen(d)?;
+        let (iw, ih) = render::canvas::image_dims(d)?;
         if iw == 0 || ih == 0 || iw as u64 * ih as u64 > 100_000_000 {
             return None;
         }
-        let lector = || image::ImageReader::new(Cursor::new(d)).with_guessed_format().ok();
-        if directo {
-            let dec = lector()?.into_decoder().ok()?;
-            let espacio = match dec.original_color_type() {
+        let reader = || image::ImageReader::new(Cursor::new(d)).with_guessed_format().ok();
+        if direct {
+            let dec = reader()?.into_decoder().ok()?;
+            let space = match dec.original_color_type() {
                 // A print JPEG (CMYK) is shown as RGB, but it is not RGB inside.
-                _ if !matches!(componentes_jpeg(d), Some(1 | 3)) => None,
+                _ if !matches!(jpeg_components(d), Some(1 | 3)) => None,
                 C::Rgb8 => Some("DeviceRGB"),
                 C::L8 => Some("DeviceGray"),
                 _ => None,
             };
-            if let Some(e) = espacio {
-                return Some((self.w.flujo_hecho(&format!("/Type/XObject/Subtype/Image/Width {iw}/Height {ih}/BitsPerComponent 8/ColorSpace/{e}/Filter/DCTDecode"), d), true));
+            if let Some(e) = space {
+                return Some((self.w.finish_stream(&format!("/Type/XObject/Subtype/Image/Width {iw}/Height {ih}/BitsPerComponent 8/ColorSpace/{e}/Filter/DCTDecode"), d), true));
             }
         }
-        let mut l = lector()?;
+        let mut l = reader()?;
         let mut lim = image::Limits::default();
         lim.max_alloc = Some(512 << 20);
         l.limits(lim);
         let im = l.decode().ok()?;
-        let calidad = match self.op.imagenes.calidad {
-            Calidad::Jpeg(q) => Some(q),
-            Calidad::SinPerdidas => None,
+        let quality = match self.op.images.quality {
+            Quality::Jpeg(q) => Some(q),
+            Quality::Lossless => None,
         };
-        if directo {
+        if direct {
             let p = im.into_rgba8();
-            return Some((self.w.imagen_rgba(iw, ih, &p, calidad), true));
+            return Some((self.w.image_rgba(iw, ih, &p, quality), true));
         }
         let c = |v: f32, n: u32| (v * n as f32) as u32;
         let (x, y) = (c(r[0], iw), c(r[1], ih));
@@ -587,12 +587,12 @@ impl Estado<'_> {
             im = im.thumbnail_exact(pw, ph);
         }
         let p = im.into_rgba8();
-        Some((self.w.imagen_rgba(p.width(), p.height(), &p, calidad), false))
+        Some((self.w.image_rgba(p.width(), p.height(), &p, quality), false))
     }
 }
 
 /// Colour channels of a JPEG, according to its header.
-fn componentes_jpeg(d: &[u8]) -> Option<u8> {
+fn jpeg_components(d: &[u8]) -> Option<u8> {
     let mut i = 2;
     loop {
         while *d.get(i)? != 0xFF {
@@ -611,21 +611,21 @@ fn componentes_jpeg(d: &[u8]) -> Option<u8> {
 }
 
 #[cfg(test)]
-mod pruebas_opciones;
+mod options_tests;
 #[cfg(test)]
-mod pruebas {
+mod tests {
     #[test]
-    fn canales_de_jpeg() {
+    fn jpeg_channels() {
         let j = |m: u8, n: u8| [&[0xFF, 0xD8, 0xFF, 0xE0, 0, 4, 1, 2, 0xFF, m, 0, 11, 8, 0, 1, 0, 1, n][..]].concat();
-        assert_eq!([j(0xC0, 4), j(0xC2, 3), j(0xC4, 1)].map(|d| componentes_jpeg(&d)), [Some(4), Some(3), None]);
-        assert_eq!(componentes_jpeg(b"\xFF\xD8\xFF"), None);
+        assert_eq!([j(0xC0, 4), j(0xC2, 3), j(0xC4, 1)].map(|d| jpeg_components(&d)), [Some(4), Some(3), None]);
+        assert_eq!(jpeg_components(b"\xFF\xD8\xFF"), None);
     }
     use super::*;
     #[test]
-    fn numeros() {
+    fn numbers() {
         assert_eq!([n(1.), n(-0.001), n(2.5), n(f32::NAN), n(100.)], ["1", "0", "2.5", "0", "100"]);
         // The same as with `format!`, which is how it used to be done: ties, signs, limits and random values.
-        let antes = |x: f32| {
+        let before = |x: f32| {
             if !x.is_finite() {
                 return "0".to_string();
             }
@@ -645,35 +645,35 @@ mod pruebas {
             v.push((a % 2_000_000_000) as f32 / 1000. - 1e6);
         }
         for x in v {
-            assert_eq!(n(x), antes(x), "{x:e}");
+            assert_eq!(n(x), before(x), "{x:e}");
         }
         for c in [0, 0xFFFFFF, 0x123456, 0x808080, 0x010203] {
-            let antes = [c >> 16, c >> 8, c].map(|x| format!("{:.3}", (x & 255) as f32 / 255.)).join(" ").replace(".000", "");
-            assert_eq!(rgb(c), antes);
+            let before = [c >> 16, c >> 8, c].map(|x| format!("{:.3}", (x & 255) as f32 / 255.)).join(" ").replace(".000", "");
+            assert_eq!(rgb(c), before);
         }
     }
     #[test]
-    fn estructura_valida() {
-        let mut f = dibujo::Fuentes::default();
-        let mut p = Pagina { ancho: 200., alto: 100., ..Default::default() };
+    fn valid_structure() {
+        let mut f = render::Fonts::default();
+        let mut p = Page { width: 200., height: 100., ..Default::default() };
         for (i, (c, t)) in [("Carlito", "Hola ñ fi"), ("Liberation Serif", "Otra 😀 €")].iter().enumerate() {
-            let c = f.buscar(c, i == 1, i == 1);
-            p.ordenes.push(Orden::Texto { x: 10., y: 20. + 30. * i as f32, tam: 12., color: 0xFF, forma: f.formar(&c, t), giro: 30. * i as f32 });
+            let c = f.find(c, i == 1, i == 1);
+            p.commands.push(Command::Text { x: 10., y: 20. + 30. * i as f32, size: 12., color: 0xFF, shape: f.shape_text(&c, t), rotation: 30. * i as f32 });
         }
-        p.ordenes.push(Orden::Recorte { x: 0., y: 0., w: 5., h: 5. });
-        p.ordenes.push(Orden::Velo { x: 0., y: 0., w: 9., h: 9., color: 1, alfa: 0.5 });
+        p.commands.push(Command::Clip { x: 0., y: 0., w: 5., h: 5. });
+        p.commands.push(Command::Overlay { x: 0., y: 0., w: 9., h: 9., color: 1, alpha: 0.5 });
         let mut png = vec![];
         image::RgbaImage::from_pixel(3, 3, image::Rgba([1, 2, 3, 128])).write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
-        p.ordenes.push(Orden::Imagen { x: 0., y: 0., w: 9., h: 9., datos: Arc::new(png), recorte: [0., 0.5, 0., 0.] });
-        let b = crear(&[p.clone(), p], "Título", &AtomicBool::new(false)).unwrap();
+        p.commands.push(Command::Image { x: 0., y: 0., w: 9., h: 9., data: Arc::new(png), clip: [0., 0.5, 0., 0.] });
+        let b = create(&[p.clone(), p], "Título", &AtomicBool::new(false)).unwrap();
         // Each object is where the index says.
         let t = String::from_utf8_lossy(&b).into_owned();
         let x: usize = t.rsplit("startxref\n").next().unwrap().lines().next().unwrap().parse().unwrap();
-        let tabla = std::str::from_utf8(&b[x..]).unwrap();
-        for (i, l) in tabla.lines().skip(3).take_while(|l| l.ends_with("n ")).enumerate() {
+        let table = std::str::from_utf8(&b[x..]).unwrap();
+        for (i, l) in table.lines().skip(3).take_while(|l| l.ends_with("n ")).enumerate() {
             let s: usize = l[..10].parse().unwrap();
             assert!(b[s..].starts_with(format!("{} 0 obj", i + 1).as_bytes()), "objeto {}", i + 1);
         }
-        assert!(crear(&[], "", &AtomicBool::new(true)).is_some());
+        assert!(create(&[], "", &AtomicBool::new(true)).is_some());
     }
 }

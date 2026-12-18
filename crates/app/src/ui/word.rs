@@ -1,0 +1,256 @@
+//! Word document editing.
+use super::*;
+use document::edit::{Editor, CharFormat, ParaFormat, Clip, Selection};
+use document::Align;
+
+/// What was copied from a document, with its format.
+pub(super) struct CopiedDoc {
+    tab: u64,
+    text: String,
+    clip: Clip,
+}
+pub(super) const LINE_SPACINGS: [f32; 5] = [1., 1.15, 1.5, 2., 3.];
+
+pub(super) fn table_options() -> Vec<bar::Choice> {
+    vec![
+        rule(),
+        op("Insertar fila debajo", "", Action::TableCells(false, false)),
+        op("Insertar columna a la derecha", "", Action::TableCells(true, false)),
+        op("Eliminar fila", "", Action::TableCells(false, true)),
+        op("Eliminar columna", "", Action::TableCells(true, true)),
+        op("Eliminar tabla", "", Action::RemoveTable),
+    ]
+    .into_iter()
+    .chain(App::layout_table_options())
+    .collect()
+}
+
+impl App {
+    pub fn new_document(&mut self) {
+        let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Documento {}", n))).unwrap_or(1);
+        let mut v = WordView::fresh(vec![]);
+        let e = Editor::from_package(crate::templates::blank_document(&crate::settings::current())).unwrap_or_else(|_| Editor::blank());
+        v.set_editor(e, &mut self.fonts);
+        v.to_start();
+        self.add_tab(trf!("Documento {}", n), View::Word(Box::new(v)));
+    }
+    /// Prepares editing when the cursor is placed. If it cannot, the reason is recorded.
+    pub(super) fn prepare_word(&mut self) -> Result<(), String> {
+        let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
+        let View::Word(v) = &mut p.view else { return Err("no es un documento".into()) };
+        // Edits apply to the real document, not to the mail merge preview.
+        v.exit_preview();
+        if p.is_loading {
+            return Err("Espera a que termine de leerse para editar".into());
+        }
+        if v.is_editing() {
+            return Ok(());
+        }
+        if let Some(e) = &v.read_only {
+            return Err(e.clone());
+        }
+        let before = stamp(&p.path);
+        let b = crate::formats::read(&p.path).map(|x| x.0);
+        if before.is_none() || before != p.stamp || before != stamp(&p.path) {
+            self.reload();
+            return Err("El archivo ha cambiado: se vuelve a leer".into());
+        }
+        // An odd document must not bring the application down.
+        let fonts = &mut self.fonts;
+        let r = b.map_err(|e| e.to_string()).and_then(|b| {
+            catch_unwind(AssertUnwindSafe(|| Editor::new(b).map(|e| v.set_editor(e, fonts)))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
+        });
+        if let Err(e) = &r {
+            v.read_only = Some(trf!("No se puede editar: {}", e));
+        }
+        r.map_err(|e| trf!("No se puede editar: {}", e))
+    }
+    /// Changes the current document and shows the failure, if any.
+    pub(super) fn in_word<T>(&mut self, f: impl FnOnce(&mut WordView, &mut Fonts) -> Result<T, String>) -> Option<T> {
+        let r = self.prepare_word();
+        let p = self.tabs.get_mut(self.current)?;
+        let View::Word(v) = &mut p.view else { return None };
+        let r = r.and_then(|_| f(v, &mut self.fonts));
+        match r {
+            Ok(x) => {
+                p.note = None;
+                self.find_again_here();
+                Some(x)
+            }
+            Err(e) => {
+                p.note = Some(e);
+                None
+            }
+        }
+    }
+    pub(super) fn edit_word(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) {
+        self.in_word(|v, f| v.edit(f, op));
+    }
+    pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
+        if matches!(a, Action::Copy | Action::Cut) {
+            let id = self.tabs.get(self.current)?.id;
+            let Some(View::Word(v)) = self.view() else { return None };
+            let s = v.copy();
+            let r = v.crop();
+            if s.is_empty() {
+                return None;
+            }
+            self.copy = r.map(|r| CopiedDoc { tab: id, text: s.clone(), clip: r });
+            self.copy_html();
+            if a == Action::Cut {
+                self.edit_word(|e, s| e.delete(s));
+            }
+            return Some(WindowCommand::Copy(s));
+        }
+        if a == Action::Image {
+            self.prepare_word().map_err(|e| self.notify(e)).ok()?;
+            return Some(WindowCommand::Image(self.tabs[self.current].id));
+        }
+        // Needed to know the state of the selection.
+        if let Err(e) = self.prepare_word() {
+            self.notify(e);
+            return None;
+        }
+        let Some(View::Word(v)) = self.view() else { return None };
+        let x = v.appearance();
+        let character = match a {
+            Action::Bold => Some(CharFormat::Bold(!x.bold)),
+            Action::Italic => Some(CharFormat::Italic(!x.italic)),
+            Action::Underline => Some(CharFormat::Underline(!x.underline)),
+            Action::Strike => Some(CharFormat::Strike(!x.strike)),
+            Action::Size(d) => Some(CharFormat::Size(sheet::other_size(x.size, d))),
+            Action::SetSize(i) => Some(CharFormat::Size(sheet::SIZES[i as usize % sheet::SIZES.len()])),
+            Action::Font(i) => Some(CharFormat::Font(sheet::FONTS[i as usize % sheet::FONTS.len()].into())),
+            Action::Color(false, c) => Some(CharFormat::Color(c)),
+            Action::Color(true, c) => Some(CharFormat::Background(c)),
+            Action::ClearFormat => Some(CharFormat::Clear),
+            _ => None,
+        };
+        if let Some(c) = character {
+            self.in_word(|v, f| v.format_value(f, c));
+            return None;
+        }
+        let paragraph = match a {
+            Action::HAlign(i) => Some(ParaFormat::Align([Align::Left, Align::Center, Align::Right, Align::Justified][i as usize % 4])),
+            Action::Style(i) => v.style(i as usize).map(ParaFormat::Style),
+            Action::ListText(n) => Some(ParaFormat::List((x.list != 1 + n as u8).then_some(n))),
+            Action::Indent(d) => Some(ParaFormat::Level(d as i32)),
+            Action::LineRule(i) => Some(ParaFormat::LineSpacing(LINE_SPACINGS[i as usize % LINE_SPACINGS.len()])),
+            _ => None,
+        };
+        if let Some(p) = paragraph {
+            let style = matches!(p, ParaFormat::Style(_));
+            self.in_word(|v, f| {
+                v.edit(f, |e, s| e.paragraphs_with(s, &p))?;
+                if style {
+                    v.refresh_styles();
+                }
+                Ok(())
+            });
+            return None;
+        }
+        match a {
+            Action::Undo | Action::Redo => {
+                self.in_word(|v, f| {
+                    v.undo(f, a == Action::Redo);
+                    Ok(())
+                });
+            }
+            Action::Backspace => self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, 1, false) } else { e.delete(s) }),
+            Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),
+            Action::PageBreak => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
+            Action::Table(f, c) => self.edit_word(|e, s| e.insert_table(s, f as usize, c as usize)),
+            Action::TableCells(column, removes) => self.edit_word(|e, s| e.table(s.1, column, removes)),
+            Action::RemoveTable => self.edit_word(|e, s| e.remove_table(s.1)),
+            _ => {}
+        }
+        None
+    }
+    pub(super) fn set_image(&mut self, id: u64, path: PathBuf) {
+        let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
+        self.choose(i);
+        let read_back = (|| {
+            let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
+            if m.len() > 50 << 20 {
+                return Err("la imagen es demasiado grande".to_string());
+            }
+            let b = std::fs::read(&path).map_err(|e| e.to_string())?;
+            let (w, h, ext) = render::image_size(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+            Ok((b, w, h, ext))
+        })();
+        match read_back {
+            Ok((b, w, h, ext)) => self.edit_word(|e, s| e.insert_image(s, b, ext, w, h)),
+            Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
+        }
+    }
+    pub(super) fn word_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
+        let Some(View::Word(v)) = self.view() else { return false };
+        if v.slides.is_some() {
+            return false;
+        }
+        // Without a cursor, keys move the page.
+        if !v.with_cursor() {
+            return false;
+        }
+        let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::PageUp | Key::PageDown | Key::Home | Key::End);
+        if moves {
+            if self.prepare_word().is_err() {
+                return false;
+            }
+            let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+            return v.move_cursor(k, m.shift, m.ctrl);
+        }
+        let (in_table, in_list, at_line_start) = (v.in_table(), v.in_list(), v.at_line_start());
+        match k {
+            Key::Esc => return false,
+            Key::Backspace | Key::Delete => {
+                let d = if k == Key::Backspace { -1 } else { 1 };
+                self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else { e.delete(s) });
+            }
+            Key::Enter if m.ctrl => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
+            Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
+            Key::Enter => {
+                if !self.accept_completion() {
+                    self.autocorrect_word("", true);
+                    self.edit_word(|e, s| e.split(s));
+                }
+            }
+            Key::Tab if in_table => self.edit_word(|e, s| e.adjacent_cell(s.1, if m.shift { -1 } else { 1 })),
+            Key::Tab if in_list && at_line_start || m.shift => self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Level(if m.shift { -1 } else { 1 }))),
+            Key::Tab => {
+                self.in_word(|v, f| v.write(f, "\t"));
+            }
+            Key::Char(_) if !m.ctrl => {
+                let s: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
+                if s.is_empty() {
+                    return false;
+                }
+                self.in_word(|v, f| v.write(f, &s));
+                self.autocorrect(&s);
+            }
+            _ => return false,
+        }
+        true
+    }
+    pub(super) fn paste_word(&mut self, s: &str, values: bool) {
+        let id = self.tabs.get(self.current).map(|p| p.id);
+        // What is copied right here keeps its format.
+        let custom = self.copy.as_ref().filter(|c| !values && Some(c.tab) == id && c.text.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| c.clip.clone());
+        let html = self.writer.html.take().filter(|_| !values && custom.is_none());
+        self.edit_word(|e, sel| match (custom, html) {
+            (Some(r), _) => e.paste(sel, &r),
+            // With format if possible; otherwise, as text.
+            (None, Some(h)) => e.paste_html(sel, &h).or_else(|_| e.paste_text(sel, s)),
+            (None, None) => e.paste_text(sel, s),
+        });
+    }
+    pub(super) fn word_replace(&mut self, a: &str, all: bool) {
+        let Some(de) = self.query.as_ref().map(|b| b.text.clone()) else { return };
+        let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, all)) else { return };
+        if all {
+            self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
+        } else if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            v.next_after_cursor();
+        }
+    }
+}

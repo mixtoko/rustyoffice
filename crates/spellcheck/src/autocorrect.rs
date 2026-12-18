@@ -1,0 +1,651 @@
+//! AutoCorrect while typing, with LibreOffice's rules and defaults: pure functions on the
+//! text before the cursor, so every app (Writer, Calc cells, Impress text) shares them.
+//! They only look at the end of that text, never at the whole document.
+use std::collections::{BTreeMap, BTreeSet};
+
+/// Which rules are on. Everything but word completion, as in LibreOffice.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Options {
+    pub sentence_case: bool,
+    pub two_initial_caps: bool,
+    pub replace: bool,
+    pub double_quotes: bool,
+    pub single_quotes: bool,
+    pub dashes: bool,
+    /// `*bold*` and `_underline_` (only in text documents).
+    pub bold_underline: bool,
+    /// Web and mail addresses become hyperlinks (only in text documents).
+    pub links: bool,
+    /// Word completion (only in text documents): off by default, like a quiet editor.
+    pub complete: bool,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false }
+    }
+}
+/// Settings keys, in the order the options dialog lists them, with their labels.
+pub const KEYS: [(&str, &str); 9] = [
+    ("mayuscula_frase", "Poner en mayúscula la primera letra de cada frase"),
+    ("dos_mayusculas", "Corregir DOs MAyúsculas iniciales"),
+    ("reemplazar", "Usar la tabla de reemplazo"),
+    ("comillas_dobles", "Comillas dobles tipográficas"),
+    ("comillas_simples", "Comillas simples y apóstrofo tipográficos"),
+    ("guiones", "Reemplazar guiones (-- y « - » por –)"),
+    ("negrita_subrayado", "*Negrita* y _subrayado_ automáticos"),
+    ("enlaces", "Reconocer direcciones web y de correo"),
+    ("completar", "Completar palabras"),
+];
+impl Options {
+    pub fn field(&mut self, key: &str) -> Option<&mut bool> {
+        Some(match key {
+            "mayuscula_frase" => &mut self.sentence_case,
+            "dos_mayusculas" => &mut self.two_initial_caps,
+            "reemplazar" => &mut self.replace,
+            "comillas_dobles" => &mut self.double_quotes,
+            "comillas_simples" => &mut self.single_quotes,
+            "guiones" => &mut self.dashes,
+            "negrita_subrayado" => &mut self.bold_underline,
+            "enlaces" => &mut self.links,
+            "completar" => &mut self.complete,
+            _ => return None,
+        })
+    }
+    pub fn value(&self, key: &str) -> bool {
+        self.clone().field(key).is_some_and(|b| *b)
+    }
+    /// Reads `clave=on|no` lines; unknown keys and lines are ignored.
+    pub fn read(&mut self, text: &str) {
+        for l in text.lines() {
+            if let Some((k, v)) = l.trim().split_once('=') {
+                if let Some(b) = self.field(k.trim()) {
+                    *b = v.trim() != "no";
+                }
+            }
+        }
+    }
+    pub fn write(&self) -> String {
+        KEYS.iter().map(|(k, _)| format!("{k}={}\n", if self.value(k) { "si" } else { "no" })).collect()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Style {
+    Bold,
+    Underline,
+}
+/// Replace bytes `from..until` of the text given to `on_type` with `text`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Change {
+    pub from: usize,
+    pub until: usize,
+    pub text: String,
+    pub style: Option<Style>,
+    /// The new text becomes a hyperlink to this address.
+    pub link: Option<String>,
+}
+/// Where the text is typed: a spreadsheet cell gets neither styles nor links, and is left
+/// alone when it is a formula or looks like a number or a date.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    Text,
+    Cell,
+}
+
+/// Replacement table of one language: what is typed, and what it becomes.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Table {
+    even_pages: BTreeMap<String, String>,
+}
+/// Common to every language (as in LibreOffice's lists).
+const SYMBOLS: [(&str, &str); 14] = [
+    ("(c)", "©"),
+    ("(C)", "©"),
+    ("(r)", "®"),
+    ("(R)", "®"),
+    ("(tm)", "™"),
+    ("(TM)", "™"),
+    ("->", "→"),
+    ("<-", "←"),
+    ("=>", "⇒"),
+    ("<=>", "⇔"),
+    ("1/2", "½"),
+    ("1/4", "¼"),
+    ("3/4", "¾"),
+    ("+-", "±"),
+];
+/// Typos and missing accents where the wrong form is never a word of its own.
+const SPANISH: [(&str, &str); 33] = [
+    ("qeu", "que"),
+    ("porqeu", "porque"),
+    ("aunqeu", "aunque"),
+    ("tambien", "también"),
+    ("despues", "después"),
+    ("ademas", "además"),
+    ("atras", "atrás"),
+    ("jamas", "jamás"),
+    ("quizas", "quizás"),
+    ("aqui", "aquí"),
+    ("alli", "allí"),
+    ("asi", "así"),
+    ("facil", "fácil"),
+    ("dificil", "difícil"),
+    ("util", "útil"),
+    ("ningun", "ningún"),
+    ("algun", "algún"),
+    ("tambíen", "también"),
+    ("informacion", "información"),
+    ("situacion", "situación"),
+    ("educacion", "educación"),
+    ("atencion", "atención"),
+    ("razon", "razón"),
+    ("corazon", "corazón"),
+    ("camion", "camión"),
+    ("cancion", "canción"),
+    ("dias", "días"),
+    ("telefono", "teléfono"),
+    ("musica", "música"),
+    ("pagína", "página"),
+    ("hechar", "echar"),
+    ("expontaneo", "espontáneo"),
+    ("ezquema", "esquema"),
+];
+const ENGLISH: [(&str, &str); 30] = [
+    ("teh", "the"),
+    ("adn", "and"),
+    ("i", "I"),
+    ("im", "I'm"),
+    ("ive", "I've"),
+    ("dont", "don't"),
+    ("doesnt", "doesn't"),
+    ("didnt", "didn't"),
+    ("isnt", "isn't"),
+    ("cant", "can't"),
+    ("couldnt", "couldn't"),
+    ("wouldnt", "wouldn't"),
+    ("shouldnt", "shouldn't"),
+    ("youre", "you're"),
+    ("thier", "their"),
+    ("wich", "which"),
+    ("becuase", "because"),
+    ("untill", "until"),
+    ("accross", "across"),
+    ("recieve", "receive"),
+    ("beleive", "believe"),
+    ("seperate", "separate"),
+    ("definately", "definitely"),
+    ("occured", "occurred"),
+    ("tommorow", "tomorrow"),
+    ("tomorow", "tomorrow"),
+    ("acheive", "achieve"),
+    ("goverment", "government"),
+    ("wierd", "weird"),
+    ("alot", "a lot"),
+];
+
+/// `es-ES`, `es_ES` or `ES` → `es`.
+pub fn language(lang: &str) -> String {
+    lang.trim().split(['-', '_']).next().unwrap_or("").to_ascii_lowercase()
+}
+
+impl Table {
+    /// The table that ships for a language (`es`, `en`…); others get the symbols only.
+    pub fn default_value(lang: &str) -> Table {
+        let mut t = Table::default();
+        let own: &[(&str, &str)] = match language(lang).as_str() {
+            "es" => &SPANISH,
+            "en" => &ENGLISH,
+            _ => &[],
+        };
+        for (a, b) in SYMBOLS.iter().chain(own) {
+            if a != b && !a.contains(' ') {
+                t.even_pages.insert(a.to_string(), b.to_string());
+            }
+        }
+        t
+    }
+    /// One `typed<TAB>replacement` per line; bad lines are skipped.
+    pub fn from_text(s: &str) -> Table {
+        let mut t = Table::default();
+        for l in s.lines().take(20_000) {
+            if let Some((a, b)) = l.split_once('\t') {
+                let _ = t.set(a, b);
+            }
+        }
+        t
+    }
+    pub fn to_text(&self) -> String {
+        self.even_pages.iter().map(|(a, b)| format!("{a}\t{b}\n")).collect()
+    }
+    pub fn find(&self, de: &str) -> Option<&str> {
+        self.even_pages.get(de).map(String::as_str)
+    }
+    pub fn list(&self) -> Vec<(&str, &str)> {
+        self.even_pages.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect()
+    }
+    pub fn len(&self) -> usize {
+        self.even_pages.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.even_pages.is_empty()
+    }
+    /// Adds or changes an entry. What is typed is one word (it is matched when it ends).
+    pub fn set(&mut self, de: &str, a: &str) -> Result<(), String> {
+        let (de, a) = (de.trim(), a.trim());
+        if de.is_empty() || de.contains(char::is_whitespace) {
+            return Err("lo que se escribe debe ser una sola palabra, sin espacios".into());
+        }
+        if a.is_empty() || a.contains(['\t', '\n', '\r']) || de.chars().count() > 80 || a.chars().count() > 200 {
+            return Err("ese reemplazo no vale".into());
+        }
+        self.even_pages.insert(de.to_string(), a.to_string());
+        Ok(())
+    }
+    pub fn remove(&mut self, de: &str) -> bool {
+        self.even_pages.remove(de).is_some()
+    }
+}
+
+/// Opening and closing typographic quotes of a language: double, then single.
+pub fn quotes(lang: &str) -> [char; 4] {
+    match language(lang).as_str() {
+        "de" => ['„', '“', '‚', '‘'],
+        "fr" => ['«', '»', '‹', '›'],
+        // es-ES in LibreOffice uses the English ones too.
+        _ => ['“', '”', '‘', '’'],
+    }
+}
+
+/// The word before the full stop is an abbreviation or an initial: no new sentence.
+pub fn is_abbreviation(before: &str) -> bool {
+    const LIST: [&str; 40] = [
+        "etc", "sr", "sra", "srta", "sres", "dr", "dra", "ud", "uds", "vd", "vds", "d", "dña", "pág", "págs", "núm", "art", "cap", "ej", "aprox", "tel", "av", "avda", "fig", "vol", "ed", "vs", "cf", "pp", "c", "mr", "mrs", "ms", "st", "no", "approx", "dept", "inc", "ltd", "jr",
+    ];
+    let t = before.trim_end_matches('.');
+    let w: String = t.chars().rev().take_while(|c| c.is_alphabetic()).collect::<Vec<_>>().into_iter().rev().collect();
+    w.chars().count() == 1 || LIST.contains(&w.to_lowercase().as_str())
+}
+
+/// Ends a word: the corrections of that word happen when one of these is typed.
+pub fn separator(c: char) -> bool {
+    c.is_whitespace() || ",.;:!?)]}»”’".contains(c)
+}
+const OPENERS: &str = "¿¡([{\"'«“‘„‚‹";
+const CLOSERS: &str = ")]}\"'»”’›.,;:!?…";
+
+/// Address that becomes a link: its destination.
+fn address(s: &str) -> Option<String> {
+    let l = s.to_ascii_lowercase();
+    let body = |p: &str| s.len() > p.len() + 2 && s[p.len()..].contains('.') || p == "mailto:" && s.len() > 9;
+    for p in ["http://", "https://", "ftp://", "mailto:"] {
+        if l.starts_with(p) && body(p) {
+            return Some(s.to_string());
+        }
+    }
+    if l.starts_with("www.") && s.len() > 6 && s[4..].contains('.') {
+        return Some(format!("https://{s}"));
+    }
+    let (u, d) = s.split_once('@')?;
+    let ok = !u.is_empty() && !d.starts_with('.') && !d.ends_with('.') && d.contains('.') && !d.contains('@') && s.chars().all(|c| c.is_alphanumeric() || "._%+-@".contains(c));
+    ok.then(|| format!("mailto:{s}"))
+}
+fn looks_like_address(s: &str) -> bool {
+    s.contains("://") || s.contains('@') || s.contains('\\') || s.to_ascii_lowercase().starts_with("www.") || s.matches('/').count() >= 2
+}
+
+/// Like `Table::find`, also for a capitalised word: `Teh` → `The`.
+fn replacement(t: &Table, w: &str) -> Option<String> {
+    if let Some(r) = t.find(w) {
+        return Some(r.to_string());
+    }
+    let mut c = w.chars();
+    let p = c.next()?;
+    if p.is_uppercase() && c.clone().all(|x| !x.is_uppercase()) {
+        let r = t.find(&w.to_lowercase())?;
+        return Some(capitalize(r));
+    }
+    None
+}
+fn capitalize(s: &str) -> String {
+    let mut c = s.chars();
+    c.next().map_or(String::new(), |p| p.to_uppercase().chain(c).collect())
+}
+
+/// A word is about to end, or a quote was typed: what to change. `s` is the text from the
+/// start of the paragraph (or of the cell) up to the cursor, with what was just typed at
+/// the end; `start` says if `s` really starts a paragraph. Ranges are bytes of `s`.
+pub fn on_type(s: &str, op: &Options, table: &Table, lang: &str, place: Place, start: bool) -> Option<Change> {
+    let last_ch = s.chars().next_back()?;
+    if place == Place::Cell {
+        // Formulas, numbers, dates and the like are typed as they are.
+        let c = s.trim_start().chars().next()?;
+        if c.is_ascii_digit() || "=+-@".contains(c) {
+            return None;
+        }
+    }
+    let change = |from, until, text: String| Some(Change { from, until, text, style: None, link: None });
+    let before = s[..s.len() - last_ch.len_utf8()].chars().next_back();
+    // Quotes change as they are typed.
+    if (last_ch == '"' && op.double_quotes) || (last_ch == '\'' && op.single_quotes) {
+        let [ad, cd, single_open, cs] = quotes(lang);
+        let opener = before.is_none_or(|c| c.is_whitespace() || "([{¿¡-–—/\u{a0}".contains(c) || [ad, single_open, '«', '“', '‘'].contains(&c));
+        let q = match (last_ch, opener) {
+            ('"', true) => ad,
+            ('"', false) => cd,
+            // Apostrophe and closing single quote are the same character.
+            (_, true) => single_open,
+            (_, false) => {
+                if before.is_some_and(char::is_alphanumeric) {
+                    '’'
+                } else {
+                    cs
+                }
+            }
+        };
+        return change(s.len() - 1, s.len(), q.to_string());
+    }
+    if !separator(last_ch) {
+        return None;
+    }
+    let body = &s[..s.len() - last_ch.len_utf8()];
+    if body.is_empty() {
+        return None;
+    }
+    let text = place == Place::Text;
+    // *bold* and _underline_, possibly over several words.
+    if text && op.bold_underline {
+        for (m, style) in [('*', Style::Bold), ('_', Style::Underline)] {
+            if let Some(c) = marked(body, m) {
+                return Some(Change { style: Some(style), ..c });
+            }
+        }
+    }
+    let t0 = body.char_indices().rev().find(|c| c.1.is_whitespace()).map_or(0, |(i, c)| i + c.len_utf8());
+    let token = &body[t0..];
+    if token.is_empty() {
+        return None;
+    }
+    let lead_of = |f: &str| f.chars().take_while(|c| OPENERS.contains(*c)).map(char::len_utf8).sum::<usize>();
+    let core_of = |f: &str| f[lead_of(f)..].trim_end_matches(|c| CLOSERS.contains(c)).to_string();
+    let lead = lead_of(token);
+    let core = core_of(token);
+    if text && op.links {
+        if let Some(d) = address(&core) {
+            let a = t0 + lead;
+            return Some(Change { from: a, until: a + core.len(), text: core, style: None, link: Some(d) });
+        }
+    }
+    if looks_like_address(token) {
+        return None;
+    }
+    let mut fresh = token.to_string();
+    if op.replace {
+        if fresh.ends_with("...") {
+            fresh.truncate(fresh.len() - 3);
+            fresh.push('…');
+        }
+        if let Some(r) = replacement(table, &fresh) {
+            fresh = r;
+        } else {
+            let (l, n) = (lead_of(&fresh), core_of(&fresh));
+            if let Some(r) = replacement(table, &n).filter(|_| !n.is_empty()) {
+                fresh = format!("{}{r}{}", &fresh[..l], &fresh[l + n.len()..]);
+            }
+        }
+    }
+    // Capitals only on words of letters, and not yet after a full stop or a colon: they
+    // may be part of an address, and the next space corrects the word anyway.
+    let (l, n) = (lead_of(&fresh), core_of(&fresh));
+    let letters = !matches!(last_ch, '.' | ':') && !n.is_empty() && n.chars().all(|c| c.is_alphabetic() || "-'’".contains(c)) && n.chars().next().is_some_and(char::is_alphabetic);
+    if letters {
+        let v: Vec<char> = n.chars().collect();
+        let mut w = v.clone();
+        let rest_lower = v.len() >= 3 && v[2..].iter().all(|c| !c.is_alphabetic() || c.is_lowercase());
+        // «PCs» and «CDs» are plurals of acronyms.
+        if op.two_initial_caps && v[0].is_uppercase() && v[1].is_uppercase() && rest_lower && !(v.len() == 3 && v[2] == 's') {
+            w[1] = v[1].to_lowercase().next().unwrap_or(v[1]);
+        }
+        let all_lower = v.iter().all(|c| !c.is_alphabetic() || c.is_lowercase());
+        if op.sentence_case && all_lower {
+            let previous = body[..t0].trim_end_matches(|c: char| c.is_whitespace() || "¿¡\"«“'‘(-—–".contains(c));
+            let starts = previous.is_empty() && start;
+            let after_full_stop = previous.ends_with(['.', '!', '?', '…']) && !is_abbreviation(previous);
+            if starts || after_full_stop {
+                let m: Vec<char> = v[0].to_uppercase().collect();
+                w.splice(0..1, m);
+            }
+        }
+        if w != v {
+            let w: String = w.into_iter().collect();
+            fresh = format!("{}{w}{}", &fresh[..l], &fresh[l + n.len()..]);
+        }
+    }
+    // Dashes: «a - b» and «a -- b» get an en dash, «a--b» an em dash.
+    let mut begin = t0;
+    let mut previous = String::new();
+    if op.dashes {
+        let (l, n) = (lead_of(&fresh), core_of(&fresh));
+        if n.contains("--") {
+            let mut r = String::new();
+            let cs: Vec<char> = n.chars().collect();
+            let mut i = 0;
+            while i < cs.len() {
+                if cs[i] == '-' && i + 1 < cs.len() && cs[i + 1] == '-' && i > 0 && cs[i - 1].is_alphanumeric() && cs.get(i + 2).is_some_and(|c| c.is_alphanumeric()) {
+                    r.push('—');
+                    i += 2;
+                } else {
+                    r.push(cs[i]);
+                    i += 1;
+                }
+            }
+            fresh = format!("{}{r}{}", &fresh[..l], &fresh[l + n.len()..]);
+        }
+        let pre = &body[..t0];
+        let starts_ok = core_of(&fresh).chars().next().is_some_and(char::is_alphanumeric);
+        for dash in [" -- ", " - "] {
+            if let Some(p) = pre.strip_suffix(dash) {
+                if starts_ok && p.chars().next_back().is_some_and(|c| !c.is_whitespace() && c != '-') {
+                    begin = p.len();
+                    previous = " – ".to_string();
+                    break;
+                }
+            }
+        }
+    }
+    let old = &body[begin..];
+    let new = format!("{previous}{fresh}");
+    if old == new {
+        return None;
+    }
+    // Only the part that changes: the rest keeps its formatting.
+    let pre = old.chars().zip(new.chars()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum::<usize>();
+    let (vr, nr) = (&old[pre..], &new[pre..]);
+    let suf = vr.chars().rev().zip(nr.chars().rev()).take_while(|(a, b)| a == b).map(|(a, _)| a.len_utf8()).sum::<usize>();
+    change(begin + pre, begin + old.len() - suf, new[pre..new.len() - suf].to_string())
+}
+
+/// `*text*` (or `_text_`) that ends `s`: the change that leaves only `text`.
+fn marked(s: &str, m: char) -> Option<Change> {
+    let end = s.strip_suffix(m)?;
+    let j = end.rfind(m)?;
+    let inside = &end[j + 1..];
+    let ok_before = s[..j].chars().next_back().is_none_or(|c| c.is_whitespace() || OPENERS.contains(c));
+    let ok = ok_before && !inside.is_empty() && !inside.starts_with(char::is_whitespace) && !inside.ends_with(char::is_whitespace) && inside.chars().any(char::is_alphanumeric);
+    ok.then(|| Change { from: j, until: s.len(), text: inside.to_string(), style: None, link: None })
+}
+
+/// Words worth completing: long enough, letters only.
+pub fn collect(text: &str, min: usize, words: &mut BTreeSet<String>) {
+    for w in text.split(|c: char| !c.is_alphabetic() && c != '-' && c != '\'') {
+        let w = w.trim_matches(['-', '\'']);
+        if w.chars().count() >= min && w.len() <= 60 && words.len() < 20_000 {
+            words.insert(w.to_string());
+        }
+    }
+}
+/// The rest of the first known word that starts with the word being typed (3 letters or more).
+pub fn complete<'a>(prefix: &str, words: &'a BTreeSet<String>) -> Option<&'a str> {
+    if prefix.chars().count() < 3 || !prefix.chars().all(char::is_alphabetic) {
+        return None;
+    }
+    let w = words.range(prefix.to_string()..).next().filter(|w| w.starts_with(prefix) && w.len() > prefix.len())?;
+    Some(&w[prefix.len()..])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Types `s` char by char through the rules, as an editor would.
+    fn type_chars(s: &str, op: &Options, lang: &str, place: Place) -> (String, Vec<Change>) {
+        let t = Table::default_value(lang);
+        let mut text = String::new();
+        let mut v = vec![];
+        for c in s.chars() {
+            text.push(c);
+            if let Some(x) = on_type(&text, op, &t, lang, place, true) {
+                text.replace_range(x.from..x.until, &x.text);
+                v.push(x);
+            }
+        }
+        (text, v)
+    }
+    fn es(s: &str) -> String {
+        type_chars(s, &Options::default(), "es-ES", Place::Text).0
+    }
+    fn only(key: &str) -> Options {
+        let mut o = Options::default();
+        for (k, _) in KEYS {
+            *o.field(k).unwrap() = k == key;
+        }
+        o
+    }
+
+    #[test]
+    fn sentence_capital() {
+        let o = only("mayuscula_frase");
+        let f = |s| type_chars(s, &o, "es", Place::Text).0;
+        assert_eq!(f("hola mundo. que tal? bien! y tú… vale "), "Hola mundo. Que tal? Bien! Y tú… Vale ");
+        // Abbreviations, initials and what is not a word keep their case.
+        assert_eq!(f("vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone "), "Vino el sr. pérez, la j. garcía etc. y más. www.ejemplo.com. 3 pisos. iPhone ");
+        assert_eq!(f("¿qué tal? «bien» "), "¿Qué tal? «Bien» ");
+        // Not at the start of a paragraph if the text does not start one.
+        let t = Table::default();
+        assert_eq!(on_type("hola ", &o, &t, "es", Place::Text, false), None);
+        assert_eq!(on_type("hola ", &o, &t, "es", Place::Text, true).map(|c| c.text), Some("H".into()));
+    }
+
+    #[test]
+    fn two_initial_caps() {
+        let o = only("dos_mayusculas");
+        let f = |s| type_chars(s, &o, "es", Place::Text).0;
+        assert_eq!(f("HOla THe PCs CDs ONU OTan MAdrid, "), "Hola The PCs CDs ONU Otan Madrid, ");
+    }
+
+    #[test]
+    fn replacement_table() {
+        let o = only("reemplazar");
+        let f = |s, i| type_chars(s, &o, i, Place::Text).0;
+        assert_eq!(f("(c) 2026 -> qeu tambien... (r) 1/2 ", "es"), "© 2026 → que también… ® ½ ");
+        assert_eq!(f("teh cat adn i dont know. Teh end ", "en"), "the cat and I don't know. The end ");
+        // Inside punctuation, and only whole words.
+        assert_eq!(f("(tambien) «qeu» tambienes 11/2 ", "es"), "(también) «que» tambienes 11/2 ");
+        // Other languages only get the symbols.
+        assert_eq!(f("teh (c) ", "fr"), "teh © ");
+        let mut t = Table::default_value("es");
+        assert!(t.set("dr", "doctor").is_ok());
+        assert!(t.set("dos palabras", "x").is_err());
+        assert!(t.set("x", "").is_err());
+        assert!(t.remove("qeu"));
+        let t2 = Table::from_text(&t.to_text());
+        assert_eq!(t, t2);
+        assert_eq!(t2.find("dr"), Some("doctor"));
+        assert_eq!(t2.find("qeu"), None);
+    }
+
+    #[test]
+    fn quotes_by_language() {
+        let o = only("comillas_dobles");
+        assert_eq!(type_chars("dijo \"hola\" y (\"no\") ", &o, "es-ES", Place::Text).0, "dijo “hola” y (“no”) ");
+        assert_eq!(type_chars("\"ja\" ", &o, "de-DE", Place::Text).0, "„ja“ ");
+        assert_eq!(type_chars("\"oui\" ", &o, "fr", Place::Text).0, "«oui» ");
+        let o = only("comillas_simples");
+        assert_eq!(type_chars("it's 'so' l'home ", &o, "en", Place::Text).0, "it’s ‘so’ l’home ");
+        // Off: straight quotes stay.
+        let o = only("guiones");
+        assert_eq!(type_chars("\"a\" 'b' ", &o, "es", Place::Text).0, "\"a\" 'b' ");
+    }
+
+    #[test]
+    fn dashes() {
+        let o = only("guiones");
+        let f = |s| type_chars(s, &o, "es", Place::Text).0;
+        assert_eq!(f("uno - dos y tres -- cuatro, a--b, x-y -5 - "), "uno – dos y tres – cuatro, a—b, x-y -5 - ");
+    }
+
+    #[test]
+    fn bold_underline_and_links() {
+        let o = Options::default();
+        let t = Table::default();
+        let c = on_type("es *muy bueno* ", &o, &t, "es", Place::Text, false).unwrap();
+        assert_eq!((c.from, c.until, c.text.as_str(), c.style), (3, 14, "muy bueno", Some(Style::Bold)));
+        let c = on_type("un _dato_.", &o, &t, "es", Place::Text, false).unwrap();
+        assert_eq!((c.text.as_str(), c.style), ("dato", Some(Style::Underline)));
+        // Identifiers and lone marks are left alone.
+        assert_eq!(on_type("mi_var_ ", &o, &t, "es", Place::Text, false), None);
+        assert_eq!(on_type("2 * 3 * ", &o, &t, "es", Place::Text, false), None);
+        assert_eq!(on_type("** ", &o, &t, "es", Place::Text, false), None);
+        let c = on_type("ve a www.ejemplo.com, ", &o, &t, "es", Place::Text, false).unwrap();
+        assert_eq!((c.from, c.text.as_str(), c.link.as_deref()), (5, "www.ejemplo.com", Some("https://www.ejemplo.com")));
+        let c = on_type("(https://a.es/x?y=1) ", &o, &t, "es", Place::Text, false).unwrap();
+        assert_eq!(c.link.as_deref(), Some("https://a.es/x?y=1"));
+        let c = on_type("pepe@correo.es ", &o, &t, "es", Place::Text, false).unwrap();
+        assert_eq!(c.link.as_deref(), Some("mailto:pepe@correo.es"));
+        // In a cell, neither styles nor links.
+        assert_eq!(on_type("*a* www.x.com ", &o, &t, "es", Place::Cell, false), None);
+        assert_eq!(on_type("x@y ", &o, &t, "es", Place::Text, false), None);
+    }
+
+    #[test]
+    fn cells_skip_formulas_and_numbers() {
+        let o = Options::default();
+        let f = |s| type_chars(s, &o, "es", Place::Cell).0;
+        assert_eq!(f("=si(a1=\"x\"; \"hola. que\") "), "=si(a1=\"x\"; \"hola. que\") ");
+        assert_eq!(f("1/2 "), "1/2 ");
+        assert_eq!(f("-3 (c) "), "-3 (c) ");
+        assert_eq!(f("hola qeu (c) \"x\" "), "Hola que © “x” ");
+    }
+
+    #[test]
+    fn all_together_and_minimal() {
+        assert_eq!(es("tambien. teh HOla ... fin "), "También. Teh Hola … Fin ");
+        // The change is only what differs: the separator and the rest stay.
+        let o = Options::default();
+        let c = on_type("la camion ", &o, &Table::default_value("es"), "es", Place::Text, false).unwrap();
+        assert_eq!((c.from, c.until, c.text.as_str()), (7, 8, "ó"));
+        assert_eq!(on_type("", &o, &Table::default(), "es", Place::Text, true), None);
+        assert_eq!(on_type(" ", &o, &Table::default(), "es", Place::Text, true), None);
+        assert_eq!(on_type("hola", &o, &Table::default(), "es", Place::Text, true), None);
+    }
+
+    #[test]
+    fn options_read_and_write() {
+        let mut o = Options::default();
+        o.read("guiones=no\ncompletar=si\nbasura\nzz=no\n");
+        assert!(!o.dashes && o.complete && o.replace);
+        let mut p = Options::default();
+        p.read(&o.write());
+        assert_eq!(o, p);
+    }
+
+    #[test]
+    fn word_completion() {
+        let mut v = BTreeSet::new();
+        collect("La ortografía, ortográfico y extraordinario-mente; no", 8, &mut v);
+        assert!(v.contains("ortografía") && v.contains("extraordinario-mente") && !v.contains("no"));
+        assert_eq!(complete("ortogra", &v), Some("fía"));
+        assert_eq!(complete("or", &v), None);
+        assert_eq!(complete("ortografía", &v), None);
+        assert_eq!(complete("zzz", &v), None);
+    }
+}

@@ -1,0 +1,304 @@
+//! Tools > Preferences: user name, recovery, theme, spell checker, units, the font of new
+//! documents and the locale of spreadsheets.
+use super::common::{Dialog, Op};
+use super::*;
+use crate::settings;
+use ::ooxml::regional::Regional;
+
+/// Choices for the recovery interval, in minutes (0 = never).
+const MINUTES: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
+
+pub(super) struct Pref {
+    pub name: TextField,
+    minutes: u32,
+    auto: bool,
+    /// 0 light, 1 dark, 2 the desktop's.
+    theme: u8,
+    contrast: bool,
+    lang: String,
+    /// Installed dictionaries, as `es-ES`.
+    langs: Vec<String>,
+    inches: bool,
+    font: String,
+    size: f32,
+    check: bool,
+    autocorrect: bool,
+    /// `None`: what the interface language and the system give.
+    regional: Option<Regional>,
+}
+/// Text of the locale choice.
+fn regional_text(r: Option<Regional>) -> String {
+    match r {
+        Some(r) => crate::lang::tr(crate::regional::name(r)).to_string(),
+        None => trf!("Predeterminada: {}", crate::lang::tr(crate::regional::name(crate::regional::default_value()))),
+    }
+}
+
+fn every_text(m: u32) -> String {
+    match m {
+        0 => "Nunca".into(),
+        1 => "Cada minuto".into(),
+        m => trf!("Cada {} minutos", m),
+    }
+}
+fn size_text(t: f32) -> String {
+    format!("{t}").replace('.', ",")
+}
+
+impl App {
+    pub(super) fn open_preferences(&mut self) {
+        // Another window of the suite may have changed them.
+        let a = settings::reread();
+        let (check, autocorrect) = self.spelling_active();
+        let lang = a.lang();
+        let mut langs: Vec<String> = ::spellcheck::available().into_iter().map(|c| c.replace('_', "-")).collect();
+        if !langs.contains(&lang) {
+            langs.insert(0, lang.clone());
+        }
+        let theme = match settings::theme() {
+            Some(false) => 0,
+            Some(true) => 1,
+            None => 2,
+        };
+        let p = Pref {
+            name: TextField::new(&a.name()),
+            minutes: a.minutes(),
+            auto: a.autosave(),
+            theme,
+            contrast: super::tools::contrast::height(),
+            lang,
+            langs,
+            inches: a.units() == settings::Units::Inches,
+            font: a.font(),
+            size: a.size(),
+            check,
+            autocorrect,
+            regional: crate::regional::saved(&a),
+        };
+        self.common.dialog = Some(Dialog::Preferences(Box::new(p)));
+        self.focus = Some(FieldId::Common);
+    }
+    fn pref(&mut self) -> Option<&mut Pref> {
+        match &mut self.common.dialog {
+            Some(Dialog::Preferences(p)) => Some(p),
+            _ => None,
+        }
+    }
+    pub(super) fn drop_down_preference(&mut self, o: Op) {
+        let Some(c) = self.areas.iter().find(|z| z.1 == Action::Common(o)).map(|z| z.0) else { return };
+        let Some(p) = self.pref() else { return };
+        let mark = |on: bool, s: String| format!("{}{s}", if on { "✓ " } else { "     " });
+        let v = match o {
+            Op::MenuMinutes => MINUTES.iter().enumerate().map(|(i, m)| op(mark(*m == p.minutes, every_text(*m)), "", Action::Common(Op::Minutes(i as u8)))).collect(),
+            Op::LangMenu => p.langs.iter().enumerate().take(200).map(|(i, c)| op(mark(*c == p.lang, spelling::lang_name(c)), "", Action::Common(Op::Lang(i as u8)))).collect(),
+            Op::FontMenu => sheet::FONTS.iter().enumerate().map(|(i, f)| op(mark(*f == p.font, f.to_string()), "", Action::Common(Op::Font(i as u8)))).collect(),
+            Op::MenuSize => sheet::SIZES.iter().enumerate().map(|(i, t)| op(mark(*t == p.size, size_text(*t)), "", Action::Common(Op::Size(i as u8)))).collect(),
+            Op::MenuRegional => std::iter::once(None)
+                .chain(Regional::ALL.map(Some))
+                .enumerate()
+                .map(|(i, r)| op(mark(r == p.regional, regional_text(r)), "", Action::Common(Op::Regional(i as u8))))
+                .collect(),
+            _ => return,
+        };
+        self.menu_pos = (c[0], c[1] + c[3] + 1.);
+        self.open_menu(c[0], c[1] + c[3] + 1., v);
+    }
+    pub(super) fn change_preference(&mut self, o: Op) {
+        if o == Op::PrefsAccept {
+            return self.accept_preferences();
+        }
+        let Some(p) = self.pref() else { return };
+        match o {
+            Op::PrefAuto => p.auto = !p.auto,
+            Op::PrefsCheck => p.check = !p.check,
+            Op::PrefsAutocorrect => p.autocorrect = !p.autocorrect,
+            Op::PrefsTheme(t) => p.theme = t.min(2),
+            Op::PrefsContrast => p.contrast = !p.contrast,
+            Op::PrefInches(s) => p.inches = s,
+            Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
+            Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
+            Op::Font(i) => p.font = sheet::FONTS.get(i as usize).map_or(p.font.clone(), |f| f.to_string()),
+            Op::Size(i) => p.size = sheet::SIZES.get(i as usize).copied().unwrap_or(p.size),
+            Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied()),
+            _ => {}
+        }
+    }
+    fn accept_preferences(&mut self) {
+        let Some(Dialog::Preferences(p)) = self.common.dialog.take() else { return };
+        self.focus = None;
+        let name: String = p.name.text.trim().chars().filter(|c| !c.is_control()).take(120).collect();
+        let system = settings::system_name();
+        let old_lang = settings::lang();
+        let r = settings::change(|a| {
+            // The system name is the default: only a different one is stored.
+            if name.is_empty() || name == system {
+                a.remove("nombre");
+            } else {
+                a.set("nombre", &name);
+            }
+            a.set("recuperacion_minutos", p.minutes.to_string());
+            a.set("guardar_automaticamente", if p.auto { "si" } else { "no" });
+            a.set("idioma", &p.lang);
+            a.set("unidades", if p.inches { "pulgadas" } else { "cm" });
+            a.set("fuente", &p.font);
+            a.set("tam", p.size.to_string());
+            match p.regional {
+                Some(r) => a.set(crate::regional::KEY, r.conventions().code),
+                None => a.remove(crate::regional::KEY),
+            }
+            if p.contrast {
+                a.set(super::tools::contrast::KEY, "alto");
+            } else {
+                a.remove(super::tools::contrast::KEY);
+            }
+        });
+        super::tools::contrast::set(p.contrast);
+        // Spreadsheets are drawn with it from the next frame; files do not change.
+        let now = match p.regional {
+            Some(r) => r,
+            None => crate::regional::default_value(),
+        };
+        if cfg!(test) {
+            ::ooxml::regional::set_for_thread(Some(now));
+        } else {
+            ::ooxml::regional::set_global(now);
+        }
+        if let Err(e) = r {
+            self.notify(e);
+        }
+        settings::set_theme(match p.theme {
+            0 => Some(false),
+            1 => Some(true),
+            _ => None,
+        });
+        match p.theme {
+            0 | 1 => self.dark = p.theme == 1,
+            _ => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(o) = crate::system_theme() {
+                        em(Event::Dark(o))
+                    }
+                });
+            }
+        }
+        self.set_spelling(p.check, p.autocorrect);
+        if old_lang != p.lang && !cfg!(test) {
+            // Texts without a language of their own are checked again with the new one.
+            crate::word_view::spelling::refresh_default_lang();
+            for t in &mut self.tabs {
+                match &mut t.view {
+                    View::Word(v) => v.misspellings.forget(),
+                    View::Sheet(v) => v.spell.forget(),
+                    View::Slides(v) => v.misspellings.forget(),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    pub(super) fn paint_preferences(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(Dialog::Preferences(p)) = &self.common.dialog else { return };
+        let (name, minutes, auto, theme, lang, inches, font, size, check, autoc, regional) =
+            (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.inches, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
+        let contrast = p.contrast;
+        const ROW_H: f32 = 36.;
+        let (w, h) = (600., 56. + 11. * ROW_H + 66.);
+        let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
+        let (xl, xc) = (x + 22., x + 210.);
+        let row = |i: f32| y + 56. + i * ROW_H;
+        let tag = |a: &mut App, o: &mut Vec<Command>, s: &str, i: f32| {
+            a.label(o, s, xl, row(i) + 13., SIZE, t.text, false);
+        };
+        // Who you are.
+        tag(self, o, "Tu nombre", 0.);
+        self.paint_common_field(o, &name, [xc, row(0.), w - 242., 26.], t);
+        self.label(o, "Para comentarios y control de cambios", xc, row(0.) + 38., 12., t.muted, false);
+        // Recovery and autosave.
+        tag(self, o, "Copia de recuperación", 1.4);
+        self.dropdown(o, &every_text(minutes), xc, row(1.4), 200., Action::Common(Op::MenuMinutes), t);
+        self.dialog_check(o, "Guardar automáticamente los que ya tienen nombre", xc, row(2.4), auto, Action::Common(Op::PrefAuto), t);
+        // Look.
+        tag(self, o, "Tema", 3.4);
+        let mut xr = xc;
+        for (i, s) in ["Claro", "Oscuro", "Del sistema"].iter().enumerate() {
+            xr += self.radio(o, s, xr, row(3.4), theme == i as u8, Action::Common(Op::PrefsTheme(i as u8)), t) + 8.;
+        }
+        self.dialog_check(o, "Alto contraste", xc, row(4.2), contrast, Action::Common(Op::PrefsContrast), t);
+        // Spell checker.
+        tag(self, o, "Idioma del corrector", 5.2);
+        self.dropdown(o, &spelling::lang_name(&lang), xc, row(5.2), 220., Action::Common(Op::LangMenu), t);
+        self.dialog_check(o, "Revisar la ortografía al escribir", xc, row(6.2), check, Action::Common(Op::PrefsCheck), t);
+        self.dialog_check(o, "Autocorrección al escribir", xc, row(7.), autoc, Action::Common(Op::PrefsAutocorrect), t);
+        // Units and new documents.
+        tag(self, o, "Unidades", 8.);
+        let w1 = self.radio(o, "Centímetros", xc, row(8.), !inches, Action::Common(Op::PrefInches(false)), t);
+        self.radio(o, "Pulgadas", xc + w1 + 8., row(8.), inches, Action::Common(Op::PrefInches(true)), t);
+        tag(self, o, "Letra de los nuevos", 9.);
+        self.dropdown(o, &font, xc, row(9.), 190., Action::Common(Op::FontMenu), t);
+        self.dropdown(o, &size_text(size), xc + 198., row(9.), 70., Action::Common(Op::MenuSize), t);
+        // Numbers, dates and function names in spreadsheets.
+        tag(self, o, "Configuración regional", 10.);
+        self.dropdown(o, &regional_text(regional), xc, row(10.), 300., Action::Common(Op::MenuRegional), t);
+        let yb = y + h - 46.;
+        let mut bx = x + w - 20.;
+        for (s, a, primary) in [("Cancelar", Op::Close, false), ("Aceptar", Op::PrefsAccept, true)] {
+            bx -= self.width(s, SIZE, false) + 28.;
+            self.dialog_button(o, s, bx, yb, primary, Action::Common(a), t);
+            bx -= 8.;
+        }
+    }
+    /// Check box with its label.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn dialog_check(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, on: bool, a: Action, t: &Theme) {
+        self.paint_check(o, [x + 1., y + 6., 14., 14.], on, t);
+        let w = self.label(o, s, x + 24., y + 13., SIZE, t.text, false);
+        self.areas.push(([x, y, w + 30., 26.], a));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Bench;
+    use super::*;
+
+    #[test]
+    fn preferences_dialog() {
+        let mut b = Bench::new();
+        b.app.make(Action::Spell(spelling::Oo::Tools));
+        let m = b.app.menu.clone().expect("menú Herramientas");
+        let bar::List::Options(v) = &m.what else { panic!() };
+        assert!(v.iter().any(|o| o.order == Some(Action::Common(Op::Preferences))));
+        b.app.menu = None;
+        b.app.make(Action::Common(Op::Preferences));
+        b.paint();
+        // Writing the name, choosing in a list and ticking boxes.
+        b.app.key(Key::Char('a'), Mods { ctrl: true, ..Default::default() }, None);
+        for c in "Ana".chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.action(Action::Common(Op::MenuMinutes));
+        assert!(b.app.menu.is_some());
+        b.action(Action::Common(Op::Minutes(3)));
+        b.action(Action::Common(Op::PrefAuto));
+        b.action(Action::Common(Op::PrefsTheme(1)));
+        b.action(Action::Common(Op::PrefInches(true)));
+        let Some(Dialog::Preferences(p)) = &b.app.common.dialog else { panic!() };
+        assert_eq!((p.name.text.as_str(), p.minutes, p.auto, p.theme, p.inches), ("Ana", 5, true, 1, true));
+        // Esc cancels without touching anything.
+        b.key(Key::Esc, false);
+        assert!(b.app.common.dialog.is_none() && !b.app.dark);
+        b.app.make(Action::Common(Op::Preferences));
+        b.paint();
+        b.action(Action::Common(Op::PrefsTheme(1)));
+        b.action(Action::Common(Op::PrefsAccept));
+        assert!(b.app.common.dialog.is_none());
+        assert!(b.app.dark, "el tema se aplica al aceptar");
+        // High contrast: ticked, accepted, painted with it.
+        b.app.make(Action::Common(Op::Preferences));
+        b.paint();
+        b.action(Action::Common(Op::PrefsContrast));
+        b.action(Action::Common(Op::PrefsAccept));
+        assert_eq!((b.app.theme().background, b.app.theme().text), (0x000000, 0xFFFFFF));
+    }
+}

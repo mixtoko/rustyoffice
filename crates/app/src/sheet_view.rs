@@ -1,0 +1,1396 @@
+//! View of an Excel workbook: only what is visible is prepared.
+use std::cell::{Cell as StdCell, RefCell};
+use std::collections::HashMap;
+use std::time::{Duration, Instant};
+use crate::text::{compose, Run};
+use crate::{inside, Rect, Theme};
+use render::{frame, Fonts, Canvas, Command, Dash, Painter};
+use spreadsheet::styles::{HAlign, VAlign, Side, Stroke};
+use spreadsheet::{letters, Anchor, Cell, Content, Axis, Sheet, TableStyleIntensity, Workbook, Point, Range, Kind, MAX_COLS, MAX_ROWS};
+use ooxml::theme::mix;
+use std::sync::Arc;
+
+mod decorations;
+pub mod spelling;
+
+#[derive(Clone, Debug)]
+struct State {
+    /// Scroll offset of the scrolling area, in sheet pixels.
+    x: f64,
+    y: f64,
+    anchor: (u32, u32),
+    cur: (u32, u32),
+    zoom: f32,
+}
+pub struct SheetView {
+    pub workbook: Workbook,
+    pub idx: usize,
+    est: Vec<State>,
+    pub matches: Vec<(u32, u32)>,
+    pub which: usize,
+    area: Rect,
+    e: f32,
+    /// Charts already prepared, by sheet, number and size.
+    charts: HashMap<(usize, usize), (f32, f32, Vec<Command>)>,
+    /// Conditional formatting already computed for the current sheet.
+    effects: CondFormats,
+    /// Some conditional formatting is still to be computed: a repaint is needed.
+    pub partial: bool,
+    /// Ranges marked with a dashed outline: what was copied and the reference being typed.
+    pub marks: Vec<(Range, u32)>,
+    /// How far the fill would reach while dragging.
+    pub fill: Option<Range>,
+    /// Charts keep their data separately: after an edit they are rebuilt from the cells' data.
+    edited: bool,
+    /// Painted for paper: no selection, no grid and no hurry.
+    paper: bool,
+    /// Filter buttons in view, with their column.
+    pub buttons: Vec<(Rect, u32)>,
+    /// Outline buttons in view.
+    pub outline_buttons: Vec<(Rect, OutlineButton)>,
+    /// Images and charts in view.
+    bboxes: Vec<(Rect, usize)>,
+    /// The selected one.
+    pub selected: Option<usize>,
+    /// Where it would land when released.
+    pub ghost: Option<Rect>,
+    /// Dependency graph built in the background once read, for the editor.
+    pub graph: Option<spreadsheet::recalc::PendingGraph>,
+    /// Read entirely: start that graph at the first frame (not when only exporting a PDF).
+    pub build_graph: bool,
+    /// Spelling of the visible text cells.
+    pub spell: spelling::SheetMisspellings,
+}
+/// Side of an object's resize handle.
+const HANDLE_SIZE: f32 = 9.;
+mod paper;
+mod outline;
+pub use outline::OutlineButton;
+type CondFormats = HashMap<(u32, u32), Option<spreadsheet::conditional::Effect>>;
+type Spans = Vec<(u32, f64, f64)>;
+
+/// Visible rows or columns: index, position and size in sheet pixels.
+fn visible(e: &Axis, from: f64, len: f64, cap: u32) -> Spans {
+    let mut v = vec![];
+    if len <= 0. {
+        return v;
+    }
+    let mut i = e.index(from, cap);
+    while i < cap && v.len() < 5000 {
+        let p = e.pos(i);
+        if p >= from + len {
+            break;
+        }
+        let t = e.size(i);
+        if t > 0. {
+            v.push((i, p, t));
+            i += 1;
+        } else {
+            // Skips hidden runs in one go.
+            let j = e.index(p, cap);
+            if j <= i {
+                i += 1;
+                if e.size(i.min(cap - 1)) == 0. && e.pos(cap) <= p {
+                    break;
+                }
+            } else {
+                i = j;
+            }
+        }
+    }
+    v
+}
+
+struct Geo {
+    header: (f32, f32),
+    frozen: (u32, u32),
+    /// On-screen size of the frozen area.
+    fixed: (f32, f32),
+    z: f32,
+    /// Outline margin beside the row headers and above the column headers.
+    margin: (f32, f32),
+}
+
+impl SheetView {
+    pub fn fresh(workbook: Workbook) -> Self {
+        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) }).collect();
+        let mut idx = workbook.active.min(workbook.sheets.len().saturating_sub(1));
+        if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
+            idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
+        }
+        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default() };
+        for i in 0..v.est.len() {
+            v.restore_position(i);
+        }
+        v
+    }
+    /// Positions the sheet where it was saved, if its data is already there.
+    fn restore_position(&mut self, i: usize) {
+        let h = &self.workbook.sheets[i];
+        if !h.loaded {
+            return;
+        }
+        let (f, c) = h.origin;
+        let (mut y, mut x) = (h.height.pos(f) - h.height.pos(h.frozen.0), h.width.pos(c) - h.width.pos(h.frozen.1));
+        // It never opens on an empty area.
+        if f > h.used.0 || c > h.used.1 {
+            (x, y) = (0., 0.);
+        }
+        let s = &mut self.est[i];
+        s.x = x.max(0.);
+        s.y = y.max(0.);
+        s.zoom = h.zoom.clamp(0.25, 4.);
+        let cur = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
+        s.anchor = cur;
+        s.cur = cur;
+    }
+    /// Switches to a more complete version of the same workbook.
+    pub fn update(&mut self, l: Workbook) {
+        let before: Vec<bool> = self.workbook.sheets.iter().map(|h| h.loaded).collect();
+        if l.sheets.len() != self.est.len() {
+            *self = Self::fresh(l);
+            return;
+        }
+        self.graph = None;
+        self.workbook = l;
+        self.edited = false;
+        self.selected = None;
+        self.marks.clear();
+        self.effects.clear();
+        for (i, a) in before.into_iter().enumerate() {
+            if !a {
+                self.restore_position(i);
+            }
+        }
+        self.charts.clear();
+    }
+    /// Sheet names, for `after_edit`.
+    pub fn names(&self) -> Vec<String> {
+        self.workbook.sheets.iter().map(|h| h.name.clone()).collect()
+    }
+    /// Updates whatever depends on the workbook's content.
+    pub fn after_edit(&mut self, before: &[String]) {
+        self.edited = true;
+        self.selected = None;
+        self.effects.clear();
+        self.charts.clear();
+        let now = self.names();
+        if now.len() != before.len() {
+            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.) };
+            self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| new(h))).collect();
+            let i = before.get(self.idx).and_then(|n| now.iter().position(|x| x == n)).unwrap_or(self.idx);
+            self.idx = i.min(now.len().saturating_sub(1));
+        }
+        if self.sheet().is_some_and(|h| h.hidden) {
+            self.idx = self.workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(0);
+        }
+        self.clamp_scroll();
+    }
+    /// On-screen place of a range. It may be outside the view.
+    pub fn bbox(&self, r: Range) -> Rect {
+        let Some(h) = self.sheet() else { return [0.; 4] };
+        let (g, s) = (self.geo(&h), &self.est[self.idx]);
+        let z = g.z as f64;
+        let axis = |e: &Axis, a: u32, b: u32, begin: f32, frozen: u32, fixed: f32, d: f64| {
+            let p = e.pos(a);
+            let x = if a < frozen { begin as f64 + p * z } else { (begin + fixed) as f64 + (p - e.pos(frozen) - d) * z };
+            (x as f32, ((e.pos(b + 1) - p) * z) as f32)
+        };
+        let (x, w) = axis(&h.width, r.c0, r.c1, self.area[0] + g.header.0, g.frozen.1, g.fixed.0, s.x);
+        let (y, a) = axis(&h.height, r.f0, r.f1, self.area[1] + g.header.1, g.frozen.0, g.fixed.1, s.y);
+        [x, y, w, a]
+    }
+    /// Cell area, without the headers.
+    pub fn body(&self) -> Rect {
+        let Some(h) = self.sheet() else { return self.area };
+        let c = self.geo(&h).header;
+        [self.area[0] + c.0, self.area[1] + c.1, self.area[2] - c.0, self.area[3] - c.1]
+    }
+    /// Column (or row) whose end edge is under the mouse, in the headers.
+    pub fn border_at(&self, x: f32, y: f32) -> Option<(bool, u32)> {
+        let c = self.body();
+        if !inside(self.area, x, y) {
+            return None;
+        }
+        let (rows, p) = if y < c[1] && x > c[0] {
+            (false, x)
+        } else if x < c[0] && y > c[1] {
+            (true, y)
+        } else {
+            return None;
+        };
+        for d in [-4., 4.] {
+            let q = if rows { self.place(x, y + d) } else { self.place(x + d, y) };
+            let Some(i) = q.and_then(|q| if rows { q.0 } else { q.1 }) else { continue };
+            let b = self.bbox(if rows { Range { f0: i, c0: 0, f1: i, c1: 0 } } else { Range { f0: 0, c0: i, f1: 0, c1: i } });
+            let end = if rows { b[1] + b[3] } else { b[0] + b[2] };
+            if (end - p).abs() <= 4. {
+                return Some((rows, i));
+            }
+        }
+        None
+    }
+    pub fn on_handle(&self, x: f32, y: f32) -> bool {
+        let Some((r, _)) = self.selection() else { return false };
+        if r.f1 - r.f0 == MAX_ROWS - 1 || r.c1 - r.c0 == MAX_COLS - 1 {
+            return false;
+        }
+        let (b, c) = (self.bbox(r), self.body());
+        inside(c, x, y) && (x - b[0] - b[2]).abs() <= 5. && (y - b[1] - b[3]).abs() <= 5.
+    }
+    /// Object under the mouse, and whether it is by its resize handle.
+    pub fn object_at(&self, x: f32, y: f32) -> Option<(usize, bool)> {
+        if !inside(self.body(), x, y) {
+            return None;
+        }
+        let strip = |c: &Rect| (x - c[0] - c[2]).abs() <= HANDLE_SIZE / 2. + 2. && (y - c[1] - c[3]).abs() <= HANDLE_SIZE / 2. + 2.;
+        if let Some((_, i)) = self.bboxes.iter().find(|c| self.selected == Some(c.1) && strip(&c.0)) {
+            return Some((*i, true));
+        }
+        self.bboxes.iter().rev().find(|c| inside(c.0, x, y)).map(|c| (c.1, false))
+    }
+    /// While dragging: where it would land, on screen and in sheet pixels.
+    pub fn drag_object(&self, i: usize, size: bool, d: (f32, f32)) -> Option<(Rect, [f64; 4])> {
+        let h = self.sheet()?;
+        let c = self.bboxes.iter().find(|c| c.1 == i)?.0;
+        let z = self.geo(&h).z;
+        let mut r = spreadsheet::objects::bbox(&h, &h.objects.get(i)?.anchor);
+        let k = if size { 2 } else { 0 };
+        let min = if size { 24. } else { 0. };
+        let (x, y) = ((r[k] + (d.0 / z) as f64).max(min), (r[k + 1] + (d.1 / z) as f64).max(min));
+        let (dx, dy) = (((x - r[k]) as f32) * z, ((y - r[k + 1]) as f32) * z);
+        (r[k], r[k + 1]) = (x, y);
+        Some((if size { [c[0], c[1], c[2] + dx, c[3] + dy] } else { [c[0] + dx, c[1] + dy, c[2], c[3]] }, r))
+    }
+    /// Scrolls just enough for the object to be visible.
+    pub fn reveal_object(&mut self, i: usize) {
+        let Some(h) = self.sheet() else { return };
+        let Some(o) = h.objects.get(i) else { return };
+        let c = spreadsheet::objects::bbox(&h, &o.anchor);
+        let frozen = self.geo(&h).frozen;
+        for (vertical, a, len, begin) in [(false, c[0], c[2], h.width.pos(frozen.1)), (true, c[1], c[3], h.height.pos(frozen.0))] {
+            let (pos, vis, _) = self.bar(vertical);
+            let a = a - begin;
+            if a < pos || a + len > pos + vis {
+                self.scroll_to(vertical, (a + len + 24. - vis).min(a - 12.).max(0.));
+            }
+        }
+    }
+    /// Width that just fits the contents of a column, in sheet pixels.
+    pub fn autofit_width(&self, c: u32, f: &mut Fonts) -> f32 {
+        let Some(h) = self.sheet() else { return 64. };
+        let (mut w, l) = (0f32, &self.workbook);
+        for (fi, x) in h.in_range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).filter(|x| x.1.kind != Kind::Blank).take(20_000) {
+            if h.merged_at(fi, c).is_some_and(|m| m.c1 > m.c0) {
+                continue;
+            }
+            let e = l.styles.style(x.style);
+            let fu = l.styles.font(e);
+            let face = f.find(&fu.name, fu.bold, fu.italic);
+            let t = l.text(&h, x).formatted.text;
+            let a = t.lines().take(50).map(|s| f.width(&face, s)).fold(0f32, f32::max);
+            w = w.max(a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.);
+        }
+        if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
+    }
+    pub fn choose(&mut self, r: Range) {
+        if let Some(s) = self.est.get_mut(self.idx) {
+            s.anchor = (r.f0, r.c0);
+            s.cur = (r.f1, r.c1);
+        }
+    }
+    pub fn sheet(&self) -> Option<Arc<Sheet>> {
+        self.workbook.sheets.get(self.idx).cloned()
+    }
+    pub fn go_to_sheet(&mut self, i: usize) {
+        if i < self.workbook.sheets.len() {
+            self.idx = i;
+            self.selected = None;
+            self.effects.clear();
+            self.charts.clear();
+        }
+    }
+    pub fn adjacent_sheet(&mut self, d: i32) {
+        let n = self.workbook.sheets.len() as i32;
+        let mut i = self.idx as i32 + d;
+        while i >= 0 && i < n {
+            if !self.workbook.sheets[i as usize].hidden {
+                return self.go_to_sheet(i as usize);
+            }
+            i += d;
+        }
+    }
+    pub fn zoom(&self) -> f32 {
+        self.est.get(self.idx).map_or(1., |e| e.zoom)
+    }
+    pub fn set_zoom(&mut self, z: f32) {
+        if let Some(e) = self.est.get_mut(self.idx) {
+            e.zoom = z.clamp(0.25, 4.);
+        }
+        self.clamp_scroll();
+    }
+
+    fn geo(&self, h: &Sheet) -> Geo {
+        let z = self.zoom();
+        let digits = (h.height.index(self.est[self.idx].y + self.area[3] as f64 / z as f64 + h.height.pos(h.frozen.0), MAX_ROWS) + 1).to_string().len().max(3);
+        let margin = outline::margin(h, z);
+        let header = ((digits as f32 * 7.5 + 12.) * z.max(0.7) + margin.0, 20. * z.max(0.7) + margin.1);
+        let mut frozen = h.frozen;
+        let mut fixed = ((h.width.pos(frozen.1) * z as f64) as f32, (h.height.pos(frozen.0) * z as f64) as f32);
+        // Frozen panes that fill the window would make the rest impossible to see.
+        if fixed.0 > (self.area[2] - header.0) * 0.8 {
+            (frozen.1, fixed.0) = (0, 0.);
+        }
+        if fixed.1 > (self.area[3] - header.1) * 0.8 {
+            (frozen.0, fixed.1) = (0, 0.);
+        }
+        Geo { header, frozen, fixed, z, margin }
+    }
+
+    /// Position, visible part and total, in sheet pixels.
+    pub fn bar(&self, vertical: bool) -> (f64, f64, f64) {
+        let Some(h) = self.sheet() else { return (0., 1., 1.) };
+        let g = self.geo(&h);
+        let s = &self.est[self.idx];
+        let (axis, pos, fixed_layout, in_use, cap, len) = if vertical {
+            (&h.height, s.y, g.frozen.0, h.used.0, MAX_ROWS, self.area[3] - g.header.1 - g.fixed.1)
+        } else {
+            (&h.width, s.x, g.frozen.1, h.used.1, MAX_COLS, self.area[2] - g.header.0 - g.fixed.0)
+        };
+        let vis = (len / g.z).max(1.) as f64;
+        let begin = axis.pos(fixed_layout);
+        let mut end = axis.pos(in_use.min(cap));
+        for o in &h.objects {
+            let (_, b) = ends(o.anchor, &h, vertical);
+            end = end.max(b);
+        }
+        let sheet_extent = (axis.pos(cap) - begin).max(vis);
+        let total = (end - begin + vis * 0.6).max(pos + vis).min(sheet_extent);
+        (pos, vis, total.max(vis))
+    }
+    pub fn scroll_to(&mut self, vertical: bool, p: f64) {
+        let (_, vis, total) = self.bar(vertical);
+        let p = p.clamp(0., (total - vis).max(0.));
+        if let Some(s) = self.est.get_mut(self.idx) {
+            if vertical {
+                s.y = p
+            } else {
+                s.x = p
+            }
+        }
+    }
+    pub fn shift(&mut self, dx: f64, dy: f64) {
+        let z = self.zoom() as f64;
+        let (x, y) = self.est.get(self.idx).map_or((0., 0.), |s| (s.x, s.y));
+        self.scroll_to(false, x + dx / z);
+        self.scroll_to(true, y + dy / z);
+    }
+    fn clamp_scroll(&mut self) {
+        self.shift(0., 0.);
+    }
+
+    pub fn paint(&mut self, l: &mut Canvas, p: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
+        if std::mem::take(&mut self.build_graph) {
+            self.graph = spreadsheet::recalc::prepare(&self.workbook);
+        }
+        self.area = area;
+        self.e = e;
+        self.partial = false;
+        self.spell.start();
+        self.buttons.clear();
+        self.bboxes.clear();
+        if self.effects.len() > 100_000 {
+            self.effects.clear();
+        }
+        let Some(h) = self.sheet() else { return };
+        let g = self.geo(&h);
+        let z = g.z as f64;
+        let s = self.est[self.idx].clone();
+        let mut o: Vec<Command> = vec![];
+        let [ax, ay, aw, ah] = area;
+        o.push(Command::Clip { x: ax, y: ay, w: aw, h: ah });
+        o.push(Command::Rect { x: ax, y: ay, w: aw, h: ah, color: 0xFFFFFF });
+        let (ox, oy) = (ax + g.header.0, ay + g.header.1);
+        let (pf, pc) = (h.height.pos(g.frozen.0), h.width.pos(g.frozen.1));
+        let rest = (aw - g.header.0 - g.fixed.0, ah - g.header.1 - g.fixed.1);
+        let ff = visible(&h.height, 0., g.fixed.1 as f64 / z, g.frozen.0);
+        let fc = visible(&h.width, 0., g.fixed.0 as f64 / z, g.frozen.1);
+        let mf = visible(&h.height, pf + s.y, rest.1 as f64 / z, MAX_ROWS);
+        let mc = visible(&h.width, pc + s.x, rest.0 as f64 / z, MAX_COLS);
+        // On-screen origin of the sheet's position 0, for each area.
+        let red = |v: f64| ((v * e as f64).round() / e as f64) as f32;
+        let y_of = |fixed_layout: bool, p: f64| red(oy as f64 + if fixed_layout { p * z } else { g.fixed.1 as f64 + (p - pf - s.y) * z });
+        let x_of = |fixed_layout: bool, p: f64| red(ox as f64 + if fixed_layout { p * z } else { g.fixed.0 as f64 + (p - pc - s.x) * z });
+        for (vf, vc, kf, kc) in [(&mf, &mc, false, false), (&ff, &mc, true, false), (&mf, &fc, false, true), (&ff, &fc, true, true)] {
+            if vf.is_empty() || vc.is_empty() {
+                continue;
+            }
+            let area = [
+                ox + if kc { 0. } else { g.fixed.0 },
+                oy + if kf { 0. } else { g.fixed.1 },
+                if kc { g.fixed.0 } else { rest.0 },
+                if kf { g.fixed.1 } else { rest.1 },
+            ];
+            o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
+            self.area(&h, vf, vc, &|p| x_of(kc, p), &|p| y_of(kf, p), g.z, f, &mut o, t);
+            o.push(Command::EndClip);
+        }
+        // Separator of the frozen area.
+        if g.fixed.0 > 0. {
+            let x = ox + g.fixed.0;
+            o.push(Command::Rect { x: x - 1. / e, y: ay, w: 1. / e, h: ah, color: 0x9AA0A6 });
+        }
+        if g.fixed.1 > 0. {
+            let y = oy + g.fixed.1;
+            o.push(Command::Rect { x: ax, y: y - 1. / e, w: aw, h: 1. / e, color: 0x9AA0A6 });
+        }
+        self.headers(&g, &s, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+        self.paint_outline(&h, &g, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+        o.push(Command::EndClip);
+        self.partial |= self.spell.is_missing();
+        p.paint(l, &o, e, 0., 0.);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn headers(&self, g: &Geo, s: &State, vf: [&Spans; 2], vc: [&Spans; 2], x_of: &dyn Fn(bool, f64) -> f32, y_of: &dyn Fn(bool, f64) -> f32, f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
+        let [ax, ay, aw, ah] = self.area;
+        let (cw, ch) = g.header;
+        let px = 1. / self.e;
+        let r = range(s);
+        let face = f.find("Carlito", false, false);
+        let size = 13. * g.z.max(0.7);
+        o.push(Command::Rect { x: ax, y: ay, w: aw, h: ch, color: t.bar });
+        o.push(Command::Rect { x: ax, y: ay, w: cw, h: ah, color: t.bar });
+        let mut single = |o: &mut Vec<Command>, c: Rect, text: String, marked: bool, column: bool| {
+            let [x, y, w, h] = c;
+            if marked {
+                o.push(Command::Rect { x, y, w, h, color: t.active_header });
+            }
+            let shape = f.shape_text(&face, &text);
+            let an = shape.width * size;
+            if an <= w + 2. && h > size * 0.6 {
+                let base = y + h / 2. + face.x_height * size * 0.65;
+                o.push(Command::Text { x: x + (w - an) / 2., y: base, size, color: t.text, shape, rotation: 0. });
+            }
+            o.push(if column {
+                Command::Rect { x: x + w - px, y, w: px, h, color: t.line }
+            } else {
+                Command::Rect { x, y: y + h - px, w, h: px, color: t.line }
+            });
+        };
+        for k in [0, 1] {
+            let fixed_layout = k == 0;
+            let (x, w) = if fixed_layout { (ax + cw, g.fixed.0) } else { (ax + cw + g.fixed.0, aw - cw - g.fixed.0) };
+            o.push(Command::Clip { x, y: ay, w, h: ch });
+            for (c, p, q) in vc[k] {
+                let (a, b) = (x_of(fixed_layout, *p), x_of(fixed_layout, p + q));
+                single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], letters(*c), *c >= r.c0 && *c <= r.c1, true);
+            }
+            o.push(Command::EndClip);
+            let (y, h) = if fixed_layout { (ay + ch, g.fixed.1) } else { (ay + ch + g.fixed.1, ah - ch - g.fixed.1) };
+            o.push(Command::Clip { x: ax, y, w: cw, h });
+            for (n, p, q) in vf[k] {
+                let (a, b) = (y_of(fixed_layout, *p), y_of(fixed_layout, p + q));
+                single(o, [ax + g.margin.0, a, cw - g.margin.0, b - a], (n + 1).to_string(), *n >= r.f0 && *n <= r.f1, false);
+            }
+            o.push(Command::EndClip);
+        }
+        o.push(Command::Rect { x: ax, y: ay + ch - px, w: aw, h: px, color: t.line });
+        o.push(Command::Rect { x: ax + cw - px, y: ay, w: px, h: ah, color: t.line });
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn area(&mut self, h: &Arc<Sheet>, vf: &Spans, vc: &Spans, xd: &dyn Fn(f64) -> f32, yd: &dyn Fn(f64) -> f32, z: f32, f: &mut Fonts, o: &mut Vec<Command>, t: &Theme) {
+        let px = 1. / self.e;
+        let vis = Range { f0: vf[0].0, c0: vc[0].0, f1: vf[vf.len() - 1].0, c1: vc[vc.len() - 1].0 };
+        let bbox = |r: &Range| {
+            let (x0, y0) = (xd(h.width.pos(r.c0)), yd(h.height.pos(r.f0)));
+            [x0, y0, xd(h.width.pos(r.c1 + 1)) - x0, yd(h.height.pos(r.f1 + 1)) - y0]
+        };
+        let (x0, y0) = (xd(vc[0].1), yd(vf[0].1));
+        let (x1, y1) = (xd(vc[vc.len() - 1].1 + vc[vc.len() - 1].2), yd(vf[vf.len() - 1].1 + vf[vf.len() - 1].2));
+        let paper = self.paper;
+        let gridlines = if paper { h.print.gridlines } else { h.gridlines };
+        if gridlines {
+            for (_, p, q) in vf {
+                o.push(Command::Rect { x: x0, y: yd(p + q) - px, w: x1 - x0, h: px, color: 0xE1E1E1 });
+            }
+            for (_, p, q) in vc {
+                o.push(Command::Rect { x: xd(p + q) - px, y: y0, w: px, h: y1 - y0, color: 0xE1E1E1 });
+            }
+        }
+        let comb: Vec<Range> =
+            h.merged.iter().filter(|r| r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0).copied().collect();
+        let in_merge = |f, c| comb.iter().find(|r| r.contains(f, c)).copied();
+        let l = self.workbook.clone();
+        let idx = self.idx;
+        // A rule may look at thousands of cells: what is computed is kept, and what there is no time
+        // to compute in this frame is left for the next one.
+        let (done, is_missing) = (RefCell::new(std::mem::take(&mut self.effects)), StdCell::new(false));
+        let start = Instant::now();
+        let effect = |f: u32, c: u32| {
+            if h.conditional.is_empty() {
+                return None;
+            }
+            if let Some(e) = done.borrow().get(&(f, c)) {
+                return e.clone();
+            }
+            if !paper && start.elapsed() > Duration::from_millis(25) {
+                is_missing.set(true);
+                return None;
+            }
+            let e = spreadsheet::conditional::effect(&l, h, f, c);
+            done.borrow_mut().insert((f, c), e.clone());
+            e
+        };
+        // Backgrounds.
+        let paint_fill = |fi: u32, c: u32, b: Rect, o: &mut Vec<Command>, force: bool| {
+            let ef = effect(fi, c);
+            let color = ef
+                .as_ref()
+                .and_then(|e| e.dxf.fill)
+                .or(l.styles.style(h.style(fi, c)).fill)
+                .or_else(|| table(h, fi, c).and_then(|t| t.background));
+            if let Some(color) = color.or(force.then_some(0xFFFFFF)) {
+                o.push(Command::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
+            }
+            if let Some((k, color)) = ef.as_ref().and_then(|e| e.bar) {
+                let w = (b[2] - 4. * px) * k.clamp(0., 1.);
+                o.push(Command::Rect { x: b[0] + px, y: b[1] + px, w, h: b[3] - 3. * px, color });
+            }
+            if let Some((k, i)) = ef.and_then(|e| e.icon) {
+                decorations::icon(o, k, i, b, px);
+            }
+            if let Some(m) = h.sparklines.is_empty().then_some(None).unwrap_or_else(|| h.sparkline(fi, c)) {
+                decorations::sparkline(o, &l, idx, m, b, px, z);
+            }
+        };
+        for (fi, p, q) in vf {
+            let (y, y2) = (yd(*p), yd(p + q));
+            for (c, p, q) in vc {
+                if comb.is_empty() || in_merge(*fi, *c).is_none() {
+                    let x = xd(*p);
+                    paint_fill(*fi, *c, [x, y, xd(p + q) - x, y2 - y], o, false);
+                }
+            }
+        }
+        for r in &comb {
+            let mut b = bbox(r);
+            if gridlines {
+                b[2] -= px;
+                b[3] -= px;
+            }
+            paint_fill(r.f0, r.c0, b, o, true);
+        }
+        // Texts. Also those of neighbouring cells outside the view that overflow into it.
+        for (fi, p, q) in vf {
+            let (y, y2) = (yd(*p), yd(p + q));
+            let v = h.row(*fi);
+            let full = |x: &&Cell| x.kind != Kind::Blank;
+            let a = v.partition_point(|x| (x.col as u32) < vis.c0);
+            let b = v.partition_point(|x| x.col as u32 <= vis.c1);
+            let left = v[..a].iter().rev().find(full);
+            let right = v[b..].iter().find(full);
+            let mut inside: Vec<&Cell> = left.into_iter().chain(v[a..b].iter().filter(full)).chain(right).collect();
+            inside.retain(|x| in_merge(*fi, x.col as u32).is_none());
+            for x in &inside {
+                let c = x.col as u32;
+                let w = h.width.size(c);
+                if w <= 0. {
+                    continue;
+                }
+                let p = h.width.pos(c);
+                let (bx, bx2) = (xd(p), xd(p + w));
+                let i = v.partition_point(|y| (y.col as u32) < c);
+                let next = v[i + 1..].iter().find(full).map_or(f32::INFINITY, |n| xd(h.width.pos(n.col as u32)));
+                let ant = v[..i].iter().rev().find(full).map_or(f32::NEG_INFINITY, |n| xd(h.width.pos(n.col as u32 + 1)));
+                self.cell(h, *fi, x, [bx, y, bx2 - bx, y2 - y], (ant, next), z, effect(*fi, c), f, o);
+            }
+        }
+        for r in &comb {
+            if let Some(x) = h.cell(r.f0, r.c0).filter(|x| x.kind != Kind::Blank) {
+                let b = bbox(r);
+                self.cell(h, r.f0, x, b, (b[0], b[0] + b[2]), z, effect(r.f0, r.c0), f, o);
+            }
+        }
+        // Borders.
+        for (fi, p, q) in vf {
+            let (y, y2) = (yd(*p), yd(p + q));
+            for (c, p, q) in vc {
+                let e = l.styles.style(h.style(*fi, *c));
+                let ef = effect(*fi, *c).and_then(|e| e.dxf.border);
+                let b = ef.as_ref().unwrap_or_else(|| l.styles.border(e));
+                let tb = table(h, *fi, *c).filter(|t| t.lines.is_some());
+                if tb.is_none() && b.left.is_none() && b.right.is_none() && b.up.is_none() && b.bottom.is_none() && b.diag.is_none() {
+                    continue;
+                }
+                let (x, x2) = (xd(*p), xd(p + q));
+                let m = if comb.is_empty() { None } else { in_merge(*fi, *c) };
+                let border = |k: bool| m.is_none() || k;
+                let (x, x2, y, y2) = (x - px / 2., x2 - px / 2., y - px / 2., y2 - px / 2.);
+                if let Some(c) = tb.and_then(|t| t.lines) {
+                    stroke(o, &Some((Stroke::Thin, c)), (x, y), (x2, y), px);
+                    stroke(o, &Some((Stroke::Thin, c)), (x, y2), (x2, y2), px);
+                }
+                if border(m.is_some_and(|m| m.c0 == *c)) {
+                    stroke(o, &b.left, (x, y), (x, y2), px);
+                }
+                if border(m.is_some_and(|m| m.c1 == *c)) {
+                    stroke(o, &b.right, (x2, y), (x2, y2), px);
+                }
+                if border(m.is_some_and(|m| m.f0 == *fi)) {
+                    stroke(o, &b.up, (x, y), (x2, y), px);
+                }
+                if border(m.is_some_and(|m| m.f1 == *fi)) {
+                    stroke(o, &b.bottom, (x, y2), (x2, y2), px);
+                }
+                if m.is_none() && b.diag_down {
+                    stroke(o, &b.diag, (x, y), (x2, y2), px);
+                }
+                if m.is_none() && b.diag_up {
+                    stroke(o, &b.diag, (x, y2), (x2, y), px);
+                }
+            }
+        }
+        self.effects = done.into_inner();
+        self.partial |= is_missing.get();
+        // Search results.
+        let a = self.matches.partition_point(|x| x.0 < vis.f0);
+        let b = self.matches.partition_point(|x| x.0 <= vis.f1);
+        for (i, (fi, c)) in self.matches[a..b].iter().enumerate().filter(|(_, x)| x.1 >= vis.c0 && x.1 <= vis.c1) {
+            let b = bbox(&in_merge(*fi, *c).unwrap_or(Range { f0: *fi, c0: *c, f1: *fi, c1: *c }));
+            let color = if a + i == self.which { 0xFF8C00 } else { 0xFFE000 };
+            o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color, alpha: 0.3 });
+            o.extend(frame(b[0], b[1], b[2] - px, b[3] - px, 1.5, color));
+        }
+        // Objects.
+        for (i, ob) in h.objects.iter().enumerate() {
+            let ((a, b), (c, d)) = (ends(ob.anchor, h, false), ends(ob.anchor, h, true));
+            let (x, y) = (xd(a), yd(c));
+            let (w, hh) = (xd(b) - x, yd(d) - y);
+            if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 1. || hh < 1. {
+                continue;
+            }
+            self.object(i, &ob.content, [x, y, w, hh], z, f, o);
+            if !paper {
+                self.bboxes.push(([x, y, w, hh], i));
+                if self.selected == Some(i) {
+                    o.extend(frame(x - 1., y - 1., w + 2., hh + 2., 2., t.accent));
+                    o.push(Command::Rect { x: x + w - HANDLE_SIZE / 2. - 1., y: y + hh - HANDLE_SIZE / 2. - 1., w: HANDLE_SIZE + 2., h: HANDLE_SIZE + 2., color: 0xFFFFFF });
+                    o.push(Command::Rect { x: x + w - HANDLE_SIZE / 2., y: y + hh - HANDLE_SIZE / 2., w: HANDLE_SIZE, h: HANDLE_SIZE, color: t.accent });
+                }
+            }
+        }
+        if paper {
+            return;
+        }
+        if let Some([x, y, w, hh]) = self.ghost {
+            o.push(Command::Overlay { x, y, w, h: hh, color: t.accent, alpha: 0.12 });
+            o.extend(frame(x, y, w, hh, 1.5, t.accent));
+        }
+        for (p, _) in h.comments.range((vis.f0, 0)..=(vis.f1, u32::MAX)).filter(|x| x.0.1 >= vis.c0 && x.0.1 <= vis.c1) {
+            let b = bbox(&in_merge(p.0, p.1).unwrap_or(Range::single(p.0, p.1)));
+            let (x, y, k) = (b[0] + b[2] - px, b[1], (7. * z).min(b[2]).min(b[3]));
+            o.push(Command::Polygon { points: vec![(x - k, y), (x, y), (x, y + k)], color: 0xE02B20 });
+        }
+        if let Some(g) = h.filter.as_ref().filter(|g| g.range.f0 >= vis.f0 && g.range.f0 <= vis.f1) {
+            for c in g.range.c0.max(vis.c0)..=g.range.c1.min(vis.c1) {
+                let b = bbox(&in_merge(g.range.f0, c).unwrap_or(Range::single(g.range.f0, c)));
+                let k = (16. * z.max(0.8)).min(b[3] - 2.).min(b[2] - 2.);
+                if k < 7. || h.width.size(c) == 0. {
+                    continue;
+                }
+                let q = [b[0] + b[2] - k - 2., b[1] + b[3] - k - 2., k, k];
+                let active = g.criteria.contains_key(&c);
+                o.push(Command::Rect { x: q[0], y: q[1], w: k, h: k, color: if active { t.accent } else { 0xF3F4F6 } });
+                o.extend(frame(q[0], q[1], k, k, px, if active { t.accent } else { 0x9AA0A6 }));
+                let (x, y, u) = (q[0] + k / 2., q[1] + k / 2., k * 0.24);
+                // Arrow, or funnel if the column is filtered.
+                let points = if active { vec![(x - u, y - u), (x + u, y - u), (x + u * 0.3, y + u * 0.1), (x + u * 0.3, y + u * 1.2), (x - u * 0.3, y + u * 0.9), (x - u * 0.3, y + u * 0.1)] } else { vec![(x - u, y - u * 0.5), (x + u, y - u * 0.5), (x, y + u * 0.7)] };
+                o.push(Command::Polygon { points, color: if active { 0xFFFFFF } else { 0x4B5058 } });
+                let [cx, cy, cw, ch] = self.body();
+                if q[0] >= cx && q[1] >= cy && q[0] + k <= cx + cw && q[1] + k <= cy + ch {
+                    self.buttons.push((q, c));
+                }
+            }
+        }
+        // Selection.
+        let s = &self.est[self.idx];
+        let r = self.extend(h, range(s));
+        if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
+            let b = bbox(&r);
+            if r.f0 != r.f1 || r.c0 != r.c1 {
+                o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: 0.14 });
+            }
+            o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, 2., t.accent));
+            o.push(Command::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
+            o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
+        }
+        for (r, color) in self.marks.iter().copied().chain(self.fill.map(|r| (r, t.accent))) {
+            if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
+                let b = bbox(&r);
+                let (x, y, x2, y2) = (b[0], b[1], b[0] + b[2] - px, b[1] + b[3] - px);
+                for (a, b) in [((x, y), (x2, y)), ((x, y2), (x2, y2)), ((x, y), (x, y2)), ((x2, y), (x2, y2))] {
+                    o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 2., color, dash: Dash::Dashed });
+                }
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn cell(&self, h: &Sheet, fi: u32, c: &Cell, b: Rect, lim: (f32, f32), z: f32, ef: Option<spreadsheet::conditional::Effect>, f: &mut Fonts, o: &mut Vec<Command>) {
+        let l = &self.workbook;
+        let est = l.styles.style(c.style);
+        let fu = l.styles.font(est);
+        let tc = l.text(h, c);
+        let mut text = tc.formatted.text;
+        if text.is_empty() {
+            return;
+        }
+        if ef.as_ref().is_some_and(|e| e.no_value) {
+            return;
+        }
+        let dxf = ef.map(|e| e.dxf);
+        let tab = table(h, fi, c.col as u32);
+        let color = tc.formatted.color.or(dxf.as_ref().and_then(|d| d.color)).or(fu.color.filter(|c| *c != 0 || tab.is_none())).or(tab.as_ref().and_then(|t| t.letter)).unwrap_or(0);
+        let pt = |p: f32| p * 96. / 72. * z;
+        let bold = dxf.as_ref().and_then(|d| d.bold).unwrap_or(fu.bold || tab.is_some_and(|t| t.bold));
+        let italic = dxf.as_ref().and_then(|d| d.italic).unwrap_or(fu.italic);
+        let face = f.find(&fu.name, bold, italic);
+        let mut base = Run {
+            text: String::new(),
+            face,
+            size: pt(fu.size),
+            color,
+            underline: fu.underline || dxf.as_ref().is_some_and(|d| d.underline),
+            strike: fu.strike || dxf.as_ref().is_some_and(|d| d.strike),
+            rise: 0.,
+        };
+        if fu.position != 0 {
+            base.size *= 0.65;
+            base.rise = if fu.position > 0 { 0.5 } else { -0.2 };
+        }
+        let pad = 2.5 * z;
+        let indent = est.indent as f32 * 9. * z;
+        let width = (b[2] - 2. * pad - indent).max(1.);
+        let align = match est.h {
+            HAlign::General if est.rotation != 0 && tc.number.is_none() => HAlign::Left,
+            HAlign::General => tc.align,
+            a => a,
+        };
+        if tc.number.is_some() && est.rotation == 0 {
+            let fmt = l.styles.format(c.style);
+            if f.width(&base.face, &text) * base.size > width + pad && !est.shrink {
+                // A number does not overflow: it is rounded or shown as hash marks.
+                let v = tc.number.unwrap_or(0.);
+                let short = fmt.is_general().then(|| (1..15).rev().map(|n| ooxml::format::general(v, n)).find(|s| f.width(&base.face, s) * base.size <= width + pad)).flatten();
+                text = short.unwrap_or_else(|| {
+                    let u = f.width(&base.face, "#") * base.size;
+                    "#".repeat(((width + pad) / u.max(0.1)).floor().clamp(1., 400.) as usize)
+                });
+            } else if let Some((i, ch)) = tc.formatted.fill.filter(|r| text.is_char_boundary(r.0)) {
+                // Accounting format: symbol on one side and figure on the other.
+                let (a, d) = text.split_at(i);
+                let (fa, fd) = (f.shape_text(&base.face, a), f.shape_text(&base.face, d));
+                let y = self.baseline_y(est.v, b, &base);
+                let x = b[0] + pad;
+                let xd = b[0] + b[2] - pad - fd.width * base.size;
+                let stub = xd - x - fa.width * base.size;
+                let w = f.width(&base.face, &ch.to_string()) * base.size;
+                if ch != ' ' && w > 0. && stub > w {
+                    let r = f.shape_text(&base.face, &ch.to_string().repeat((stub / w).min(400.) as usize));
+                    o.push(Command::Text { x: x + fa.width * base.size, y, size: base.size, color, shape: r, rotation: 0. });
+                }
+                o.push(Command::Text { x, y, size: base.size, color, shape: fa, rotation: 0. });
+                o.push(Command::Text { x: xd, y, size: base.size, color, shape: fd, rotation: 0. });
+                return;
+            }
+        }
+        let mut runs = vec![];
+        match l.rich_runs(c).filter(|_| text == l.raw(h, c)) {
+            Some(r) => {
+                let begin = r.first().map_or(0, |x| x.begin);
+                if let Some(s) = text.get(..begin).filter(|s| !s.is_empty()) {
+                    runs.push(Run { text: s.into(), ..base.clone() });
+                }
+                for (i, x) in r.iter().enumerate() {
+                    let end = r.get(i + 1).map_or(text.len(), |y| y.begin);
+                    let Some(s) = text.get(x.begin..end).filter(|s| !s.is_empty()) else { continue };
+                    let q = &x.font;
+                    if q.size <= 0. {
+                        runs.push(Run { text: s.into(), ..base.clone() });
+                        continue;
+                    }
+                    let mut size = pt(q.size);
+                    let mut rise = 0.;
+                    if q.position != 0 {
+                        size *= 0.65;
+                        rise = if q.position > 0 { 0.5 } else { -0.2 };
+                    }
+                    runs.push(Run {
+                        text: s.into(),
+                        face: f.find(&q.name, q.bold, q.italic),
+                        size,
+                        color: q.color.unwrap_or(color),
+                        underline: q.underline,
+                        strike: q.strike,
+                        rise,
+                    });
+                }
+            }
+            None => runs.push(Run { text, ..base.clone() }),
+        }
+        if est.rotation == 255 {
+            let s: String = runs.iter().flat_map(|t| t.text.chars()).filter(|c| *c != '\n').take(500).collect();
+            let step = base.face.height() * base.size;
+            let total = step * s.chars().count() as f32;
+            let mut y = match est.v {
+                VAlign::Top => b[1] + pad,
+                VAlign::Center => b[1] + (b[3] - total) / 2.,
+                VAlign::Bottom => b[1] + b[3] - total - pad,
+            }
+            .max(b[1]);
+            o.push(Command::Clip { x: b[0], y: b[1], w: b[2], h: b[3] });
+            for ch in s.chars() {
+                let shape = f.shape_text(&base.face, &ch.to_string());
+                o.push(Command::Text { x: b[0] + (b[2] - shape.width * base.size) / 2., y: y + base.face.ascent * base.size, size: base.size, color, shape, rotation: 0. });
+                y += step;
+            }
+            o.push(Command::EndClip);
+            return;
+        }
+        if est.rotation != 0 {
+            self.rotated(est.rotation as f32, align, est.v, &runs, &base, b, pad, f, o);
+            return;
+        }
+        let wraps = tc.number.is_none() && (est.wrap_text || align == HAlign::Justify);
+        let mut ls = compose(&runs, wraps.then_some(width), b[3], f);
+        let more = |ls: &[crate::text::Line]| ls.iter().map(|l| l.width).fold(0f32, f32::max);
+        if est.shrink && !wraps && more(&ls) > width {
+            let k = (width / more(&ls)).max(0.1);
+            runs.iter_mut().for_each(|t| t.size *= k);
+            ls = compose(&runs, None, b[3], f);
+        }
+        let (mut bx, mut bw) = (b[0], b[2]);
+        if align == HAlign::CenterContinuous {
+            // Centred across the following empty cells with the same alignment.
+            let mut k = c.col as u32 + 1;
+            while k < MAX_COLS && h.cell(fi, k).is_some_and(|x| x.kind == Kind::Blank && l.styles.style(x.style).h == HAlign::CenterContinuous) {
+                bw += (h.width.size(k) as f32) * z;
+                k += 1;
+            }
+            bx = b[0];
+        }
+        let total: f32 = ls.iter().map(|l| l.height()).sum();
+        let w = more(&ls);
+        let mut y = match est.v {
+            VAlign::Top => b[1] + 0.5 * z,
+            VAlign::Center => b[1] + (b[3] - total) / 2.,
+            VAlign::Bottom => b[1] + b[3] - total - 0.5 * z,
+        };
+        if wraps || ls.len() > 1 {
+            y = y.max(b[1]);
+        }
+        let overflows = w > bw - pad || total > b[3];
+        if overflows {
+            let (a, d) = if wraps || tc.number.is_some() { (b[0], b[0] + b[2]) } else { (lim.0.max(-1e5).min(b[0]), lim.1.min(1e5).max(b[0] + b[2])) };
+            let (a, d) = match align {
+                HAlign::Right => (a, b[0] + b[2]),
+                HAlign::Center | HAlign::CenterContinuous => (a, d),
+                _ => (b[0], d),
+            };
+            o.push(Command::Clip { x: a, y: b[1], w: d - a, h: b[3] });
+        }
+        let marks = (!self.paper && !c.formula && matches!(c.kind, Kind::SharedStr | Kind::Inline)).then(|| self.spell.marks(l.raw(h, c))).flatten();
+        let mut positions = vec![];
+        for n in &ls {
+            let x = match align {
+                HAlign::Right => bx + bw - pad - indent - n.width,
+                HAlign::Center | HAlign::CenterContinuous => bx + (bw - n.width) / 2.,
+                _ => bx + pad + indent,
+            };
+            n.paint(&runs, x, y + n.asc, o);
+            if marks.is_some() {
+                positions.push((x, y + n.asc));
+            }
+            y += n.height();
+        }
+        if let Some(m) = marks.filter(|_| runs.iter().map(|t| t.text.as_str()).collect::<String>() == l.raw(h, c)) {
+            spelling::underline_misspelled(&self.spell, &m, &ls, &runs, &positions, (fi, c.col as u32), 1. / self.e, o);
+        }
+        if overflows {
+            o.push(Command::EndClip);
+        }
+    }
+
+    fn baseline_y(&self, v: VAlign, b: Rect, t: &Run) -> f32 {
+        let (a, d) = ((t.face.ascent + t.face.line_gap) * t.size, t.face.descent * t.size);
+        match v {
+            VAlign::Top => b[1] + a,
+            VAlign::Center => b[1] + (b[3] - a - d) / 2. + a,
+            VAlign::Bottom => b[1] + b[3] - d - 0.5,
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn rotated(&self, rotation: f32, align: HAlign, v: VAlign, runs: &[Run], base: &Run, b: Rect, pad: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+        let s: String = runs.iter().map(|t| t.text.as_str()).collect::<String>().replace(['\n', '\r'], " ");
+        let shape = f.shape_text(&base.face, &s);
+        let (w, asc, desc) = (shape.width * base.size, base.face.ascent * base.size, base.face.descent * base.size);
+        let h = asc + desc;
+        let (sn, cs) = rotation.to_radians().sin_cos();
+        let (bw, bh) = (w * cs.abs() + h * sn.abs(), w * sn.abs() + h * cs.abs());
+        let cx = match align {
+            HAlign::Right => b[0] + b[2] - pad - bw / 2.,
+            HAlign::Center | HAlign::CenterContinuous => b[0] + b[2] / 2.,
+            _ => b[0] + pad + bw / 2.,
+        };
+        let cy = match v {
+            VAlign::Top => b[1] + pad + bh / 2.,
+            VAlign::Center => b[1] + b[3] / 2.,
+            VAlign::Bottom => b[1] + b[3] - pad - bh / 2.,
+        };
+        let (px, py) = (-w / 2., asc - h / 2.);
+        let upright = rotation.abs() == 90.;
+        if upright || bh > b[3] {
+            o.push(Command::Clip { x: if upright { b[0] } else { b[0] - bw }, y: b[1], w: if upright { b[2] } else { b[2] + 2. * bw }, h: b[3] });
+        }
+        o.push(Command::Text { x: cx + px * cs + py * sn, y: cy - px * sn + py * cs, size: base.size, color: base.color, shape, rotation });
+        if upright || bh > b[3] {
+            o.push(Command::EndClip);
+        }
+    }
+
+    fn object(&mut self, i: usize, c: &Content, b: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Command>) {
+        let [x, y, w, h] = b;
+        match c {
+            Content::Image(d) => o.push(Command::Image { x, y, w, h, data: d.clone(), clip: [0.; 4] }),
+            Content::Chart(g) => {
+                // Prepared at natural size and scaled with the zoom.
+                let k = (self.idx, i);
+                if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
+                    let v = if self.edited || Workbook::lacks_cached_values(g) { render::charts::draw(&self.workbook.refreshed_chart(g, self.idx), 0., 0., w, h, f) } else { render::charts::draw(g, 0., 0., w, h, f) };
+                    if self.charts.len() > 60 {
+                        self.charts.clear();
+                    }
+                    self.charts.insert(k, (w, h, v));
+                }
+                if let Some(g) = self.charts.get(&k) {
+                    let mut v = g.2.clone();
+                    v.iter_mut().for_each(|q| layout::translate(q, x, y));
+                    o.extend(v);
+                }
+            }
+            Content::Shape { text, fill, border, color } => {
+                if let Some(c) = fill {
+                    o.push(Command::Rect { x, y, w, h, color: *c });
+                }
+                if let Some(c) = border {
+                    o.extend(frame(x, y, w, h, z, *c));
+                }
+                let face = f.find("Carlito", false, false);
+                let t = [Run { text: text.clone(), face, size: 14.6 * z, color: *color, underline: false, strike: false, rise: 0. }];
+                let ls = compose(&t, Some((w - 12. * z).max(1.)), h, f);
+                o.push(Command::Clip { x, y, w, h });
+                let mut yy = y + 5. * z;
+                for l in ls {
+                    l.paint(&t, x + 6. * z, yy + l.asc, o);
+                    yy += l.height();
+                }
+                o.push(Command::EndClip);
+            }
+            Content::Other(n) => render::stub(o, f, x, y, w, h, n),
+        }
+    }
+
+    // ---------- Selection ----------
+
+    fn extend(&self, h: &Sheet, mut r: Range) -> Range {
+        if h.merged.is_empty() || r.f1 - r.f0 == MAX_ROWS - 1 || r.c1 - r.c0 == MAX_COLS - 1 {
+            return r;
+        }
+        for _ in 0..20 {
+            let a = r;
+            for m in &h.merged {
+                if m.f0 <= r.f1 && m.f1 >= r.f0 && m.c0 <= r.c1 && m.c1 >= r.c0 {
+                    r = Range { f0: r.f0.min(m.f0), c0: r.c0.min(m.c0), f1: r.f1.max(m.f1), c1: r.c1.max(m.c1) };
+                }
+            }
+            if a == r {
+                break;
+            }
+        }
+        r
+    }
+    pub fn selection(&self) -> Option<(Range, (u32, u32))> {
+        let h = self.sheet()?;
+        let s = self.est.get(self.idx)?;
+        Some((self.extend(&h, range(s)), s.anchor))
+    }
+
+    /// Cell under the mouse. `None` on an axis means the header.
+    pub fn place(&self, x: f32, y: f32) -> Option<(Option<u32>, Option<u32>)> {
+        let h = self.sheet()?;
+        let g = self.geo(&h);
+        let s = &self.est[self.idx];
+        let z = g.z as f64;
+        let axis = |p: f32, header: f32, fixed: f32, frozen: u32, e: &Axis, d: f64, max: u32| {
+            if p < header {
+                return None;
+            }
+            let q = p - header;
+            let v = if q < fixed { q as f64 / z } else { e.pos(frozen) + d + (q - fixed) as f64 / z };
+            Some(e.index(v, max))
+        };
+        Some((
+            axis(y - self.area[1], g.header.1, g.fixed.1, g.frozen.0, &h.height, s.y, MAX_ROWS),
+            axis(x - self.area[0], g.header.0, g.fixed.0, g.frozen.1, &h.width, s.x, MAX_COLS),
+        ))
+    }
+    pub fn press(&mut self, x: f32, y: f32, extend: bool) {
+        self.selected = None;
+        let Some(d) = self.place(x, y) else { return };
+        let s = &mut self.est[self.idx];
+        let (a, b) = match d {
+            (None, None) => ((0, 0), (MAX_ROWS - 1, MAX_COLS - 1)),
+            (None, Some(c)) => ((0, c), (MAX_ROWS - 1, c)),
+            (Some(f), None) => ((f, 0), (f, MAX_COLS - 1)),
+            (Some(f), Some(c)) => ((f, c), (f, c)),
+        };
+        if !extend {
+            s.anchor = a;
+        }
+        s.cur = b;
+    }
+    pub fn drag(&mut self, x: f32, y: f32) {
+        let a = self.area;
+        // Past the edge, the sheet scrolls.
+        let outside = |p: f32, i: f32, t: f32| if p < i { p - i } else if p > i + t { p - i - t } else { 0. };
+        let (dx, dy) = (outside(x, a[0], a[2]), outside(y, a[1], a[3]));
+        if dx != 0. || dy != 0. {
+            self.shift(dx as f64 * 0.6, dy as f64 * 0.6);
+        }
+        let Some(h) = self.sheet() else { return };
+        let header = self.geo(&h).header;
+        let (x, y) = (x.clamp(a[0] + header.0, a[0] + a[2] - 2.), y.clamp(a[1] + header.1, a[1] + a[3] - 2.));
+        if let Some((Some(f), Some(c))) = self.place(x, y) {
+            let s = &mut self.est[self.idx];
+            if s.cur.0 != MAX_ROWS - 1 || s.anchor.0 != 0 {
+                s.cur.0 = f;
+            }
+            if s.cur.1 != MAX_COLS - 1 || s.anchor.1 != 0 {
+                s.cur.1 = c;
+            }
+            if s.cur.0 == MAX_ROWS - 1 && s.anchor.0 == 0 {
+                s.cur.1 = c;
+            } else if s.cur.1 == MAX_COLS - 1 && s.anchor.1 == 0 {
+                s.cur.0 = f;
+            }
+        }
+    }
+    pub fn comment_at(&self, x: f32, y: f32) -> Option<String> {
+        let h = self.sheet().filter(|h| !h.comments.is_empty())?;
+        let (Some(f), Some(c)) = self.place(x, y)? else { return None };
+        let p = h.merged_at(f, c).map_or((f, c), |r| (r.f0, r.c0));
+        h.comments.get(&p).cloned()
+    }
+    pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
+        if !inside(self.area, x, y) {
+            return None;
+        }
+        let (f, c) = self.place(x, y)?;
+        let h = self.sheet()?;
+        let (mut f, mut c) = (f?, c?);
+        if let Some(r) = h.merged_at(f, c) {
+            (f, c) = (r.f0, r.c0);
+        }
+        h.link(f, c).map(str::to_string)
+    }
+    pub fn go_to_cell(&mut self, f: u32, c: u32) {
+        if let Some(s) = self.est.get_mut(self.idx) {
+            s.anchor = (f.min(MAX_ROWS - 1), c.min(MAX_COLS - 1));
+            s.cur = s.anchor;
+        }
+        self.focus();
+    }
+    /// Follows an internal link of the form `#Sheet!A1`.
+    pub fn go_to_reference(&mut self, r: &str) {
+        let r = r.trim_start_matches('#');
+        if let Some((n, _)) = r.rsplit_once('!') {
+            let n = n.trim_matches('\'').replace("''", "'");
+            match self.workbook.sheets.iter().position(|h| h.name.eq_ignore_ascii_case(&n)) {
+                Some(i) => self.go_to_sheet(i),
+                None => return,
+            }
+        }
+        if let Some(r) = Range::read(r) {
+            self.go_to_cell(r.f0, r.c0);
+        }
+    }
+    /// Scrolls just enough for the moving end of the selection to be visible.
+    pub fn focus(&mut self) {
+        let Some(h) = self.sheet() else { return };
+        let g = self.geo(&h);
+        let (f, c) = self.est[self.idx].cur;
+        let z = g.z as f64;
+        let show = |e: &Axis, i: u32, frozen: u32, d: f64, vis: f64| {
+            if i < frozen {
+                return d;
+            }
+            let a = e.pos(i) - e.pos(frozen);
+            let b = a + e.size(i);
+            if a < d {
+                a
+            } else if b > d + vis {
+                (b - vis).min(a)
+            } else {
+                d
+            }
+        };
+        let s = &mut self.est[self.idx];
+        if f < MAX_ROWS - 1 || s.anchor.0 != 0 {
+            s.y = show(&h.height, f, g.frozen.0, s.y, ((self.area[3] - g.header.1 - g.fixed.1 - 14.) as f64 / z).max(1.));
+        }
+        if c < MAX_COLS - 1 || s.anchor.1 != 0 {
+            s.x = show(&h.width, c, g.frozen.1, s.x, ((self.area[2] - g.header.0 - g.fixed.0 - 14.) as f64 / z).max(1.));
+        }
+    }
+    pub fn move_to(&mut self, df: i64, dc: i64, extend: bool, brk: bool) {
+        let Some(h) = self.sheet() else { return };
+        let (f, c) = self.est[self.idx].cur;
+        let full = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != Kind::Blank);
+        let step = |i: u32, d: i64, max: u32, e: &Axis| {
+            let mut n = i as i64 + d;
+            let s = d.signum();
+            while n > 0 && n < max as i64 - 1 && e.size(n as u32) == 0. {
+                n += s;
+            }
+            let n = n.clamp(0, max as i64 - 1) as u32;
+            if e.size(n) == 0. { i } else { n }
+        };
+        // Like Excel: jumps to the edge of the data block.
+        let border = |i: u32, d: i64, max: u32, any: &dyn Fn(u32) -> bool, in_use: u32| {
+            let s = d.signum();
+            let mut n = i as i64;
+            let inside = |n: i64| n >= 0 && n < max as i64;
+            if inside(n + s) && any(n as u32) && any((n + s) as u32) {
+                while inside(n + s) && any((n + s) as u32) {
+                    n += s;
+                }
+                return n as u32;
+            }
+            n += s;
+            while inside(n) && !any(n as u32) {
+                if s > 0 && n > in_use as i64 {
+                    return max - 1;
+                }
+                n += s;
+            }
+            n.clamp(0, max as i64 - 1) as u32
+        };
+        // When leaving a merged cell, movement starts from its edge.
+        let m = h.merged_at(f, c).filter(|_| !extend);
+        let (bf, bc) = m.map_or((f, c), |m| (if df > 0 { m.f1 } else { m.f0 }, if dc > 0 { m.c1 } else { m.c0 }));
+        let (mut nf, mut nc) = (f, c);
+        if df != 0 {
+            nf = if brk { border(f, df, MAX_ROWS, &|k| full(k, c), h.used.0) } else { step(bf, df, MAX_ROWS, &h.height) };
+        }
+        if dc != 0 {
+            nc = if brk { border(c, dc, MAX_COLS, &|k| full(f, k), h.used.1) } else { step(bc, dc, MAX_COLS, &h.width) };
+        }
+        self.set_cursor(nf, nc, extend);
+    }
+    pub fn set_cursor(&mut self, f: u32, c: u32, extend: bool) {
+        let s = &mut self.est[self.idx];
+        s.cur = (f, c);
+        if !extend {
+            s.anchor = s.cur;
+        }
+        self.focus();
+    }
+    pub fn page(&mut self, d: i64, extend: bool) {
+        let Some(h) = self.sheet() else { return };
+        let (_, vis, _) = self.bar(true);
+        let (f, c) = self.est[self.idx].cur;
+        let p = (h.height.pos(f) + d as f64 * vis * 0.9).max(0.);
+        self.shift(0., d as f64 * vis * 0.9 * self.zoom() as f64);
+        self.set_cursor(h.height.index(p, MAX_ROWS), c, extend);
+    }
+    pub fn start(&mut self, all: bool, extend: bool) {
+        let f = if all { 0 } else { self.est[self.idx].cur.0 };
+        self.set_cursor(f, 0, extend);
+    }
+    pub fn end(&mut self, extend: bool) {
+        let Some(h) = self.sheet() else { return };
+        self.set_cursor(h.used.0.saturating_sub(1), h.used.1.saturating_sub(1), extend);
+    }
+    pub fn all(&mut self) {
+        let s = &mut self.est[self.idx];
+        s.anchor = (0, 0);
+        s.cur = (MAX_ROWS - 1, MAX_COLS - 1);
+    }
+
+    /// Tab-separated text, as Excel copies it.
+    pub fn copy(&self) -> String {
+        const MAX: usize = 64 << 20;
+        let (Some(h), Some((r, _))) = (self.sheet(), self.selection()) else { return String::new() };
+        let single = r.f0 == r.f1 && r.c0 == r.c1 || self.sheet().and_then(|h| h.merged_at(r.f0, r.c0)) == Some(r);
+        if single {
+            return self.workbook.visible(&h, r.f0, r.c0);
+        }
+        let (f1, c1) = (r.f1.min(h.used.0.saturating_sub(1)), r.c1.min(h.used.1.saturating_sub(1)));
+        let mut s = String::new();
+        for f in r.f0..=f1.max(r.f0) {
+            if f > f1 || s.len() > MAX {
+                break;
+            }
+            // Rows hidden by a filter are not copied.
+            if h.filter.is_some() && h.height.size(f) == 0. {
+                continue;
+            }
+            let mut c = r.c0;
+            for x in h.row(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
+                while c < x.col as u32 {
+                    s.push('\t');
+                    c += 1;
+                }
+                let t = self.workbook.text(&h, x).formatted.text.replace('\u{2007}', " ");
+                if t.contains(['\t', '\n', '"']) {
+                    s.push('"');
+                    s += &t.replace('"', "\"\"");
+                    s.push('"');
+                } else {
+                    s += &t;
+                }
+            }
+            while c < c1 {
+                s.push('\t');
+                c += 1;
+            }
+            s.push('\n');
+        }
+        s
+    }
+    /// Sum, average and count of the selection.
+    pub fn summary(&self) -> Option<String> {
+        let (h, (r, _)) = (self.sheet()?, self.selection()?);
+        if r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r) {
+            return None;
+        }
+        let (mut n, mut k, mut s) = (0u64, 0u64, 0f64);
+        for (_, c) in h.in_range(r) {
+            n += (c.kind != Kind::Blank) as u64;
+            if let Some(v) = self.workbook.number(c) {
+                k += 1;
+                s += v;
+            }
+        }
+        let g = |v| ooxml::format::general(v, 11);
+        match (n, k) {
+            (0, _) => None,
+            (n, 0) => Some(trf!("Recuento: {}", n)),
+            _ => Some(trf!("Promedio: {}    Recuento: {}    Suma: {}", g(s / k as f64), n, g(s))),
+        }
+    }
+
+    /// With the find options (case, whole words, regular expressions).
+    pub fn find_pattern(&mut self, p: &search::Pattern) {
+        let v = self.sheet().map(|h| self.workbook.find_pattern(&h, p, &Default::default())).unwrap_or_default();
+        self.set_matches(v);
+    }
+    pub fn set_matches(&mut self, v: Vec<(u32, u32)>) {
+        self.matches = v;
+        let cur = self.est.get(self.idx).map_or((0, 0), |s| s.cur);
+        self.which = self.matches.partition_point(|x| *x < cur);
+        if self.which >= self.matches.len() {
+            self.which = 0;
+        }
+        self.show();
+    }
+    pub fn next(&mut self, d: i32) {
+        let n = self.matches.len() as i32;
+        if n > 0 {
+            self.which = (self.which as i32 + d).rem_euclid(n) as usize;
+            self.show();
+        }
+    }
+    fn show(&mut self) {
+        if let Some((f, c)) = self.matches.get(self.which).copied() {
+            self.go_to_cell(f, c);
+        }
+    }
+}
+
+fn range(s: &State) -> Range {
+    Range { f0: s.anchor.0.min(s.cur.0), c0: s.anchor.1.min(s.cur.1), f1: s.anchor.0.max(s.cur.0), c1: s.anchor.1.max(s.cur.1) }
+}
+
+/// Start and end of an object on an axis, in sheet pixels.
+fn ends(a: Anchor, h: &Sheet, vertical: bool) -> (f64, f64) {
+    let p = |p: &Point| {
+        let (e, i, d) = if vertical { (&h.height, p.row, p.dy) } else { (&h.width, p.col, p.dx) };
+        e.pos(i) + d.clamp(0., e.size(i))
+    };
+    match &a {
+        Anchor::TwoCell(a, b) => (p(a), p(b)),
+        Anchor::OneCell(a, w, al) => (p(a), p(a) + if vertical { *al } else { *w }),
+    }
+}
+
+fn stroke(o: &mut Vec<Command>, l: &Side, a: (f32, f32), b: (f32, f32), px: f32) {
+    let Some((t, color)) = l else { return };
+    let (g, dash) = match t {
+        Stroke::Thin | Stroke::Double => (1., Dash::Solid),
+        Stroke::Medium => (2., Dash::Solid),
+        Stroke::Thick => (3., Dash::Solid),
+        Stroke::Points => (1., Dash::Points),
+        Stroke::Dashed => (1., Dash::Dashed),
+    };
+    let thickness = f32::max(g, px);
+    let mut put = |d: f32| {
+        let (dx, dy) = if a.0 == b.0 { (d, 0.) } else { (0., d) };
+        o.push(Command::Line { x0: a.0 + dx, y0: a.1 + dy, x1: b.0 + dx, y1: b.1 + dy, thickness, color: *color, dash });
+    };
+    if *t == Stroke::Double {
+        put(-1.);
+        put(1.);
+    } else {
+        put(0.);
+    }
+}
+
+struct TableLook {
+    background: Option<u32>,
+    letter: Option<u32>,
+    bold: bool,
+    lines: Option<u32>,
+}
+/// Approximate look of the built-in table styles.
+fn table(h: &Sheet, f: u32, c: u32) -> Option<TableLook> {
+    let t = h.tables.iter().find(|t| t.range.contains(f, c))?;
+    let (i, color) = t.style?;
+    let header = t.header && f == t.range.f0;
+    let tot = t.totals && f == t.range.f1;
+    let band = t.banded_rows && !header && !tot && (f - t.range.f0 - t.header as u32) % 2 == 0;
+    let light = |k| Some(mix(color, 0xFFFFFF, k));
+    Some(match i {
+        TableStyleIntensity::Light => TableLook {
+            background: band.then(|| light(0.8)).flatten(),
+            letter: None,
+            bold: header || tot,
+            lines: (header || tot).then_some(color),
+        },
+        TableStyleIntensity::Media => TableLook {
+            background: if header { Some(color) } else if band { light(0.8) } else { None },
+            letter: header.then_some(0xFFFFFF),
+            bold: header || tot,
+            lines: light(0.6),
+        },
+        TableStyleIntensity::Dark => TableLook {
+            background: if header { Some(mix(color, 0, 0.6)) } else if band { Some(mix(color, 0, 0.25)) } else { Some(color) },
+            letter: Some(0xFFFFFF),
+            bold: header || tot,
+            lines: None,
+        },
+    })
+}

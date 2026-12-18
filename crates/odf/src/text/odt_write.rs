@@ -1,0 +1,1370 @@
+//! Neutral model to ODT.
+use super::docx_write::KNOWN;
+use super::dom::xml_escape;
+use super::model::*;
+use std::collections::{BTreeSet, HashMap};
+use std::fmt::Write;
+
+const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" office:version=\"1.3\"";
+
+/// Automatic styles without repeats: the same formatting gets the same name.
+#[derive(Default)]
+struct Pool {
+    xml: String,
+    keys: HashMap<String, String>,
+    n: usize,
+}
+impl Pool {
+    fn set(&mut self, family: &str, prefix: &str, parent: Option<&str>, rest: &str, body: &str) -> String {
+        let key = format!("{family}|{parent:?}|{rest}|{body}");
+        if let Some(n) = self.keys.get(&key) {
+            return n.clone();
+        }
+        self.n += 1;
+        let n = format!("{prefix}{}", self.n);
+        let p = parent.map(|p| format!(" style:parent-style-name=\"{}\"", xml_escape(p))).unwrap_or_default();
+        let _ = write!(self.xml, "<style:style style:name=\"{n}\" style:family=\"{family}\"{p}{rest}>{body}</style:style>");
+        self.keys.insert(key, n.clone());
+        n
+    }
+}
+
+struct OdtWriter<'a> {
+    d: &'a Doc,
+    names: HashMap<String, String>,
+    fonts: BTreeSet<String>,
+    /// Sequences used (captions), declared at the start of the text.
+    sequences: BTreeSet<String>,
+    autos_c: Pool,
+    autos_s: Pool,
+    in_styles: bool,
+    lists: Vec<String>,
+    outline: Option<usize>,
+    inst_ids: HashMap<u32, String>,
+    next_list: u32,
+    n_footnotes: u32,
+    n_endnotes: u32,
+    changes: String,
+    next_change: u32,
+    media: HashMap<usize, String>,
+    next_frame: u32,
+    /// MathML of each formula object, in order.
+    formulas: Vec<Vec<u8>>,
+    next_table: u32,
+    next_section: u32,
+    next_comment: u32,
+    /// Page that the next paragraph or table must start, and its first number.
+    master_page: Option<(String, Option<u32>)>,
+    /// Page or column break left at the end of a paragraph.
+    brk: Option<Break>,
+    master_pages: Vec<(Page, String)>,
+    open_comments: HashMap<usize, String>,
+    insertion: Option<u32>,
+    /// Width and height of the text area of the page whose headers are being written.
+    area: (f32, f32),
+}
+
+pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
+    let mut e = OdtWriter {
+        d,
+        names: HashMap::new(),
+        fonts: BTreeSet::new(),
+        sequences: BTreeSet::new(),
+        autos_c: Pool::default(),
+        autos_s: Pool::default(),
+        in_styles: false,
+        lists: vec![],
+        outline: None,
+        inst_ids: HashMap::new(),
+        next_list: 1,
+        n_footnotes: 0,
+        n_endnotes: 0,
+        changes: String::new(),
+        next_change: 1,
+        media: HashMap::new(),
+        next_frame: 1,
+        formulas: vec![],
+        next_table: 1,
+        next_section: 1,
+        next_comment: 1,
+        master_page: None,
+        brk: None,
+        master_pages: vec![],
+        open_comments: HashMap::new(),
+        insertion: None,
+        area: (481.9, 728.5),
+    };
+    e.assign_names();
+    e.find_outline();
+    // Pages first: their headers use the automatic styles of styles.xml.
+    let mut pages = String::new();
+    let mut master_pages = String::new();
+    for s in &d.sections {
+        e.master_page_of(&s.page, &mut pages, &mut master_pages);
+    }
+    let mut body = String::with_capacity(1 << 16);
+    for (i, s) in d.sections.iter().enumerate() {
+        if i == 0 || !s.continuous {
+            let m = e.master_page_of(&s.page, &mut pages, &mut master_pages);
+            e.master_page = Some((m, s.page.page_num_start));
+        }
+        let mut b = String::new();
+        e.blocks(&s.blocks, &mut b);
+        if e.master_page.is_some() {
+            // Empty section: a paragraph to carry the page.
+            let mut p = String::new();
+            e.paragraph(&Paragraph::default(), &mut p);
+            b = p + &b;
+        }
+        if s.continuous && s.page.columns > 1 {
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\"/></style:section-properties>", s.page.columns, pt(s.page.column_gap)));
+            let n = e.next_section;
+            e.next_section += 1;
+            let _ = write!(body, "<text:section text:style-name=\"{st}\" text:name=\"Sección{n}\">{b}</text:section>");
+        } else {
+            body.push_str(&b);
+        }
+    }
+    let common_styles = e.common();
+    let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
+    let changes = if e.changes.is_empty() { String::new() } else { format!("<text:tracked-changes text:track-changes=\"false\">{}</text:tracked-changes>", e.changes) };
+    let changes = if e.sequences.is_empty() {
+        changes
+    } else {
+        let d: String = e.sequences.iter().map(|n| format!("<text:sequence-decl text:display-outline-level=\"0\" text:name=\"{}\"/>", xml_escape(n))).collect();
+        format!("<text:sequence-decls>{d}</text:sequence-decls>{changes}")
+    };
+    let content = format!(
+        "{X}<office:document-content {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:text>{changes}{body}</office:text></office:body></office:document-content>",
+        e.autos_c.xml
+    );
+    let styles = format!(
+        "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+        e.autos_s.xml
+    );
+    let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>Oficina</meta:generator>");
+    if let Some(t) = &d.title {
+        let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
+    }
+    if let Some(t) = &d.author {
+        let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
+    }
+    meta.push_str("</office:meta></office:document-meta>");
+    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item></config:config-item-set></office:settings></office:document-settings>");
+    let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
+    let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
+    for n in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
+        let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"text/xml\"/>");
+    }
+    let mut media: Vec<(&usize, &String)> = e.media.iter().collect();
+    media.sort();
+    for (i, path) in media {
+        let kind = match path.rsplit_once('.').map(|x| x.1) {
+            Some("jpeg" | "jpg") => "image/jpeg",
+            Some("svg") => "image/svg+xml",
+            Some("gif") => "image/gif",
+            Some("bmp") => "image/bmp",
+            Some("tiff" | "tif") => "image/tiff",
+            Some("wmf") => "image/x-wmf",
+            Some("emf") => "image/x-emf",
+            Some("webp") => "image/webp",
+            _ => "image/png",
+        };
+        let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{kind}\"/>", xml_escape(path));
+        parts.push((path.clone(), d.media[*i].1.clone()));
+    }
+    super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
+    manifest.push_str("</manifest:manifest>");
+    parts.push(("content.xml".into(), content.into_bytes()));
+    parts.push(("styles.xml".into(), styles.into_bytes()));
+    parts.push(("meta.xml".into(), meta.into_bytes()));
+    parts.push(("settings.xml".into(), settings.into_bytes()));
+    parts.push(("META-INF/manifest.xml".into(), manifest.into_bytes()));
+    super::zip(parts, true)
+}
+
+/// `Heading 1` → `Heading_20_1`.
+fn encode(s: &str) -> String {
+    let mut o = String::new();
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() || (c == '-' && !o.is_empty()) {
+            o.push(c);
+        } else {
+            let _ = write!(o, "_{:x}_", c as u32);
+        }
+    }
+    if o.is_empty() { "Estilo".into() } else { o }
+}
+
+impl OdtWriter<'_> {
+    fn assign_names(&mut self) {
+        let mut used = std::collections::HashSet::new();
+        for s in &self.d.styles {
+            let n = match KNOWN.iter().find(|c| c.1 == s.id || c.0 == s.id) {
+                Some(c) => c.0.to_string(),
+                None if s.id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') && !s.id.is_empty() => s.id.clone(),
+                None => encode(&s.name),
+            };
+            let mut n2 = n.clone();
+            let mut k = 2;
+            while !used.insert(n2.clone()) {
+                n2 = format!("{n}{k}");
+                k += 1;
+            }
+            self.names.insert(s.id.clone(), n2);
+        }
+        for (i, l) in self.d.lists.iter().enumerate() {
+            let n = l.name.clone().filter(|n| !n.is_empty() && n.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).unwrap_or_else(|| format!("Lista{}", i + 1));
+            let n = if self.lists.contains(&n) { format!("Lista{}", i + 1) } else { n };
+            self.lists.push(n);
+        }
+    }
+    fn name(&self, id: &str) -> String {
+        self.names.get(id).cloned().unwrap_or_else(|| KNOWN.iter().find(|c| c.1 == id).map_or_else(|| encode(id), |c| c.0.to_string()))
+    }
+    /// If the headings share a list by levels, that is the outline numbering.
+    fn find_outline(&mut self) {
+        let mut candidates = None;
+        for s in &self.d.styles {
+            if let (Some(n), Some((l, k))) = (s.pp.outline, s.list) {
+                if k + 1 == n && candidates.is_none_or(|c| c == l) {
+                    candidates = Some(l);
+                } else {
+                    return;
+                }
+            }
+        }
+        self.outline = candidates;
+    }
+    fn pool(&mut self) -> &mut Pool {
+        if self.in_styles { &mut self.autos_s } else { &mut self.autos_c }
+    }
+    fn outline_of(&self, style: Option<&str>, depth: usize) -> Option<u8> {
+        let s = self.d.style(style?)?;
+        s.pp.outline.or_else(|| if depth < 32 { self.outline_of(s.parent.as_deref(), depth + 1) } else { None })
+    }
+
+    // ---------- Properties ----------
+
+    fn text_props(&mut self, c: &PropC) -> String {
+        let mut o = String::new();
+        if let Some(f) = &c.font {
+            self.fonts.insert(f.clone());
+            let _ = write!(o, " style:font-name=\"{}\"", xml_escape(f));
+        }
+        if let Some(f) = &c.font_east_asia {
+            self.fonts.insert(f.clone());
+            let _ = write!(o, " style:font-name-asian=\"{}\"", xml_escape(f));
+        }
+        if let Some(f) = &c.font_complex {
+            self.fonts.insert(f.clone());
+            let _ = write!(o, " style:font-name-complex=\"{}\"", xml_escape(f));
+        }
+        if let Some(t) = c.size {
+            let t = pt(t);
+            let _ = write!(o, " fo:font-size=\"{t}\" style:font-size-asian=\"{t}\" style:font-size-complex=\"{t}\"");
+        }
+        if let Some(b) = c.bold {
+            let v = if b { "bold" } else { "normal" };
+            let _ = write!(o, " fo:font-weight=\"{v}\" style:font-weight-asian=\"{v}\" style:font-weight-complex=\"{v}\"");
+        }
+        if let Some(b) = c.italic {
+            let v = if b { "italic" } else { "normal" };
+            let _ = write!(o, " fo:font-style=\"{v}\" style:font-style-asian=\"{v}\" style:font-style-complex=\"{v}\"");
+        }
+        if let Some(u) = c.underline {
+            let (style, extra) = match u {
+                Sub::No => ("none", ""),
+                Sub::Simple => ("solid", ""),
+                Sub::Double => ("solid", " style:text-underline-type=\"double\""),
+                Sub::Thick => ("solid", " style:text-underline-width=\"bold\""),
+                Sub::Points => ("dotted", ""),
+                Sub::Dashed => ("dash", ""),
+                Sub::Wave => ("wave", ""),
+                Sub::Words => ("solid", " style:text-underline-mode=\"skip-white-space\""),
+            };
+            let _ = write!(o, " style:text-underline-style=\"{style}\"{extra}");
+            if u != Sub::No {
+                o.push_str(" style:text-underline-color=\"font-color\"");
+                if u != Sub::Thick {
+                    o.push_str(" style:text-underline-width=\"auto\"");
+                }
+            }
+        }
+        match c.strike {
+            Some(0) => o.push_str(" style:text-line-through-style=\"none\""),
+            Some(2) => o.push_str(" style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""),
+            Some(_) => o.push_str(" style:text-line-through-style=\"solid\""),
+            None => {}
+        }
+        match c.vertical {
+            Some(Vert::Super) => o.push_str(" style:text-position=\"super 58%\""),
+            Some(Vert::Sub) => o.push_str(" style:text-position=\"sub 58%\""),
+            Some(Vert::Normal) => o.push_str(" style:text-position=\"0% 100%\""),
+            None => {}
+        }
+        match c.color.as_deref() {
+            Some("auto") => o.push_str(" style:use-window-font-color=\"true\""),
+            Some(x) => {
+                let _ = write!(o, " fo:color=\"#{x}\"");
+            }
+            None => {}
+        }
+        match c.highlight.as_deref() {
+            Some("transparent") => o.push_str(" fo:background-color=\"transparent\""),
+            Some(x) => {
+                let _ = write!(o, " fo:background-color=\"#{x}\"");
+            }
+            None => {}
+        }
+        if let Some(v) = c.small_caps {
+            let _ = write!(o, " fo:font-variant=\"{}\"", if v { "small-caps" } else { "normal" });
+        }
+        if let Some(v) = c.caps {
+            let _ = write!(o, " fo:text-transform=\"{}\"", if v { "uppercase" } else { "none" });
+        }
+        if c.hidden == Some(true) {
+            o.push_str(" text:display=\"none\"");
+        }
+        if let Some(v) = c.char_spacing {
+            let _ = write!(o, " fo:letter-spacing=\"{}\"", if v == 0. { "normal".into() } else { pt(v) });
+        }
+        if let Some(v) = c.scale {
+            let _ = write!(o, " style:text-scale=\"{v}%\"");
+        }
+        if let Some(l) = &c.lang {
+            let (a, b) = l.split_once('-').unwrap_or((l, ""));
+            let _ = write!(o, " fo:language=\"{}\"", xml_escape(a));
+            if !b.is_empty() {
+                let _ = write!(o, " fo:country=\"{}\"", xml_escape(b));
+            }
+        }
+        if let Some(v) = c.shape_outline {
+            let _ = write!(o, " style:text-outline=\"{v}\"");
+        }
+        if let Some(v) = c.shadow {
+            let _ = write!(o, " fo:text-shadow=\"{}\"", if v { "1pt 1pt" } else { "none" });
+        }
+        o
+    }
+
+    fn para_props(&self, p: &PropP, page_num: Option<u32>) -> (String, String) {
+        let mut o = String::new();
+        let mut children = String::new();
+        if let Some(a) = p.align {
+            let v = match a {
+                Align::Left => "start",
+                Align::Center => "center",
+                Align::Right => "end",
+                Align::Just => "justify",
+            };
+            let _ = write!(o, " fo:text-align=\"{v}\"");
+        }
+        for (v, k) in [(p.left, "fo:margin-left"), (p.right, "fo:margin-right"), (p.first_line, "fo:text-indent"), (p.before, "fo:margin-top"), (p.after, "fo:margin-bottom")] {
+            if let Some(v) = v {
+                let _ = write!(o, " {k}=\"{}\"", pt(v));
+            }
+        }
+        match p.line_spacing {
+            Some(LineRule::Prop(f)) => {
+                let _ = write!(o, " fo:line-height=\"{}%\"", (f * 100.).round() as i64);
+            }
+            Some(LineRule::Exact(v)) => {
+                let _ = write!(o, " fo:line-height=\"{}\"", pt(v));
+            }
+            Some(LineRule::AtLeast(v)) => {
+                let _ = write!(o, " style:line-height-at-least=\"{}\"", pt(v));
+            }
+            None => {}
+        }
+        if let Some(v) = p.keep_next {
+            let _ = write!(o, " fo:keep-with-next=\"{}\"", if v { "always" } else { "auto" });
+        }
+        if let Some(v) = p.keep_lines {
+            let _ = write!(o, " fo:keep-together=\"{}\"", if v { "always" } else { "auto" });
+        }
+        if let Some(v) = p.widow_control {
+            let n = if v { 2 } else { 0 };
+            let _ = write!(o, " fo:widows=\"{n}\" fo:orphans=\"{n}\"");
+        }
+        if let Some(v) = p.page_break_before {
+            let _ = write!(o, " fo:break-before=\"{}\"", if v { "page" } else { "auto" });
+        }
+        if let Some(f) = &p.background {
+            let _ = write!(o, " fo:background-color=\"#{f}\"");
+        }
+        if let Some(b) = &p.borders {
+            o.push_str(&borders(b, true));
+        }
+        if let Some(v) = p.rtl {
+            let _ = write!(o, " style:writing-mode=\"{}\"", if v { "rl-tb" } else { "lr-tb" });
+        }
+        if let Some(n) = page_num {
+            let _ = write!(o, " style:page-number=\"{n}\"");
+        }
+        if let Some(t) = &p.tabs {
+            children.push_str("<style:tab-stops>");
+            for x in t {
+                let kind = match x.kind {
+                    TabKind::Left => "left",
+                    TabKind::Center => "center",
+                    TabKind::Right => "right",
+                    TabKind::Decimal => "char\" style:char=\",",
+                };
+                let _ = write!(children, "<style:tab-stop style:position=\"{}\" style:type=\"{kind}\"", pt(x.pos));
+                if let Some(r) = x.fill {
+                    let style = match r {
+                        '.' | '·' => "dotted",
+                        '-' => "dash",
+                        _ => "solid",
+                    };
+                    let _ = write!(children, " style:leader-style=\"{style}\" style:leader-text=\"{}\"", xml_escape(&r.to_string()));
+                }
+                children.push_str("/>");
+            }
+            children.push_str("</style:tab-stops>");
+        }
+        (o, children)
+    }
+
+    fn common(&mut self) -> String {
+        let d = self.d;
+        let mut o = String::new();
+        let (pa, ph) = self.para_props(&d.default_pp, None);
+        let tab = d.default_tab.map(|t| format!(" style:tab-stop-distance=\"{}\"", pt(t))).unwrap_or_default();
+        let tp = self.text_props(&d.default_rp);
+        let _ = write!(o, "<style:default-style style:family=\"paragraph\"><style:paragraph-properties{pa}{tab}>{ph}</style:paragraph-properties><style:text-properties{tp}/></style:default-style>");
+        if !d.styles.iter().any(|s| self.name(&s.id) == "Standard") {
+            o.push_str("<style:style style:name=\"Standard\" style:family=\"paragraph\" style:class=\"text\"/>");
+        }
+        for s in &d.styles {
+            let n = self.name(&s.id);
+            let visible = KNOWN.iter().find(|c| c.0 == n).map(|c| {
+                // Known names are shown as in LibreOffice.
+                let mut v = super::odt_read::decode(c.0);
+                if v == "Standard" {
+                    v = "Default Paragraph Style".into();
+                }
+                v
+            });
+            let visible = visible.unwrap_or_else(|| s.name.clone());
+            let family = if s.kind == StyleKind::Paragraph { "paragraph" } else { "text" };
+            let _ = write!(o, "<style:style style:name=\"{}\" style:display-name=\"{}\" style:family=\"{family}\"", xml_escape(&n), xml_escape(&visible));
+            if let Some(p) = s.parent.as_deref().filter(|p| d.style(p).is_some_and(|x| x.kind == s.kind)) {
+                let _ = write!(o, " style:parent-style-name=\"{}\"", xml_escape(&self.name(p)));
+            }
+            if let Some(p) = s.next.as_deref().filter(|p| d.style(p).is_some()) {
+                let _ = write!(o, " style:next-style-name=\"{}\"", xml_escape(&self.name(p)));
+            }
+            if let Some(n) = s.pp.outline.filter(|n| (1..=10).contains(n)) {
+                let _ = write!(o, " style:default-outline-level=\"{n}\"");
+            }
+            if let Some((l, _)) = s.list.filter(|(l, _)| Some(*l) != self.outline && *l < self.lists.len()) {
+                let _ = write!(o, " style:list-style-name=\"{}\"", xml_escape(&self.lists[l]));
+            }
+            o.push('>');
+            if s.kind == StyleKind::Paragraph {
+                let (a, h) = self.para_props(&s.pp, None);
+                if !a.is_empty() || !h.is_empty() {
+                    let _ = write!(o, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
+                }
+            }
+            let t = self.text_props(&s.pc);
+            if !t.is_empty() {
+                let _ = write!(o, "<style:text-properties{t}/>");
+            }
+            o.push_str("</style:style>");
+        }
+        for (i, l) in d.lists.iter().enumerate() {
+            if Some(i) == self.outline {
+                let levels = self.levels(l, true);
+                let _ = write!(o, "<text:outline-style style:name=\"Outline\">{levels}</text:outline-style>");
+            } else {
+                let levels = self.levels(l, false);
+                let _ = write!(o, "<text:list-style style:name=\"{}\">{levels}</text:list-style>", xml_escape(&self.lists[i]));
+            }
+        }
+        o.push_str("<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/><text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\"/>");
+        o
+    }
+
+    fn levels(&mut self, l: &List, outline: bool) -> String {
+        let mut o = String::new();
+        for (k, n) in l.levels.iter().take(10).enumerate() {
+            let level = k + 1;
+            let props = {
+                let continues = match n.continues {
+                    Continue::Tab => "listtab",
+                    Continue::Space => "space",
+                    Continue::Nothing => "nothing",
+                };
+                let tab = n.tab.map(|t| format!(" text:list-tab-stop-position=\"{}\"", pt(t))).unwrap_or_default();
+                let align = match n.align {
+                    Align::Center => " fo:text-align=\"center\"",
+                    Align::Right => " fo:text-align=\"end\"",
+                    _ => "",
+                };
+                format!("<style:list-level-properties text:list-level-position-and-space-mode=\"label-alignment\"{align}><style:list-level-label-alignment text:label-followed-by=\"{continues}\"{tab} fo:text-indent=\"{}\" fo:margin-left=\"{}\"/></style:list-level-properties>", pt(-n.indent), pt(n.left))
+            };
+            let tp = self.text_props(&n.pc);
+            let tp = if tp.is_empty() { String::new() } else { format!("<style:text-properties{tp}/>") };
+            if n.format == NumFormat::Bullet && !outline {
+                let c: String = n.text.chars().next().map_or("•".into(), |c| c.to_string());
+                let _ = write!(o, "<text:list-level-style-bullet text:level=\"{level}\" text:bullet-char=\"{}\">{props}{tp}</text:list-level-style-bullet>", xml_escape(&c));
+                continue;
+            }
+            let fmt = match n.format {
+                NumFormat::Decimal | NumFormat::DecimalZero => "1",
+                NumFormat::LowerLetter => "a",
+                NumFormat::UpperLetter => "A",
+                NumFormat::RomanLower => "i",
+                NumFormat::RomanUpper => "I",
+                NumFormat::Bullet | NumFormat::Nothing => "",
+            };
+            // `%1.%2.` → prefix, displayed levels and suffix.
+            let t = &n.text;
+            let (pre, suf, show) = match (t.find('%'), t.rfind('%')) {
+                (Some(a), Some(b)) => {
+                    let end = b + 1 + t[b + 1..].chars().take_while(|c| c.is_ascii_digit()).map(|c| c.len_utf8()).sum::<usize>();
+                    (&t[..a], &t[end..], t.matches('%').count().max(1))
+                }
+                _ => (t.as_str(), "", 1),
+            };
+            let tag = if outline { "text:outline-level-style" } else { "text:list-level-style-number" };
+            let _ = write!(o, "<{tag} text:level=\"{level}\" style:num-prefix=\"{}\" style:num-suffix=\"{}\" style:num-format=\"{fmt}\"", xml_escape(pre), xml_escape(suf));
+            if show > 1 {
+                let _ = write!(o, " text:display-levels=\"{}\"", show.min(level));
+            }
+            if n.start != 1 {
+                let _ = write!(o, " text:start-value=\"{}\"", n.start);
+            }
+            let _ = write!(o, ">{props}{tp}</{tag}>");
+        }
+        o
+    }
+
+    // ---------- Pages ----------
+
+    fn master_page_of(&mut self, p: &Page, pages: &mut String, master_pages: &mut String) -> String {
+        let mut key = p.clone();
+        key.page_num_start = None;
+        if let Some((_, n)) = self.master_pages.iter().find(|(x, _)| *x == key) {
+            return n.clone();
+        }
+        let i = self.master_pages.len() + 1;
+        let name = if i == 1 { "Standard".to_string() } else { format!("Pagina{i}") };
+        let any = |c: &HeaderSet| c.normal.is_some() || c.first_line.as_ref().is_some_and(|b| !b.is_empty());
+        let (header, footer) = (any(&p.header), any(&p.footer));
+        let m = p.margin;
+        let top = if header { p.header_dist.min(m[0]) } else { m[0] };
+        let bottom = if footer { p.footer_dist.min(m[2]) } else { m[2] };
+        // A border sits between the margin and the text: ODF's margin ends where it starts.
+        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.width);
+        let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
+        let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
+        if let Some(f) = &p.background {
+            let _ = write!(pages, " fo:background-color=\"#{f}\"");
+        }
+        if let Some(f) = p.page_num_format.as_deref().and_then(odf_format) {
+            let _ = write!(pages, " style:num-format=\"{f}\"");
+        }
+        for (k, side) in ["top", "bottom", "left", "right"].iter().enumerate() {
+            if let Some(b) = &p.borders[k] {
+                let _ = write!(pages, " fo:border-{side}=\"{}\" fo:padding-{side}=\"{}\"", border(b), pt(b.space));
+            }
+        }
+        pages.push('>');
+        if p.columns > 1 {
+            let _ = write!(pages, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\">", p.columns, pt(p.column_gap));
+            if p.col_separator {
+                pages.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
+            }
+            pages.push_str("</style:columns>");
+        }
+        pages.push_str("</style:page-layout-properties>");
+        if header {
+            let _ = write!(pages, "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"0pt\" style:dynamic-spacing=\"true\"/></style:header-style>", pt((m[0] - top).max(0.)));
+        }
+        if footer {
+            let _ = write!(pages, "<style:footer-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-top=\"0pt\" style:dynamic-spacing=\"true\"/></style:footer-style>", pt((m[2] - bottom).max(0.)));
+        }
+        pages.push_str("</style:page-layout>");
+        let _ = write!(master_pages, "<style:master-page style:name=\"{name}\" style:page-layout-name=\"pm{i}\">");
+        let before = self.in_styles;
+        self.in_styles = true;
+        self.area = ((p.width - m[1] - m[3]).max(1.), (p.height - m[0] - m[2]).max(1.));
+        for (c, base, visible) in [(&p.header, "header", header), (&p.footer, "footer", footer)] {
+            if !visible {
+                continue;
+            }
+            let empty = vec![Block::P(Paragraph::default())];
+            let normal = c.normal.as_ref().unwrap_or(&empty);
+            let _ = write!(master_pages, "<style:{base}>");
+            self.blocks(normal, master_pages);
+            let _ = write!(master_pages, "</style:{base}>");
+            if let Some(b) = &c.even_pages {
+                let _ = write!(master_pages, "<style:{base}-left>");
+                self.blocks(if b.is_empty() { &empty } else { b }, master_pages);
+                let _ = write!(master_pages, "</style:{base}-left>");
+            }
+            if let Some(b) = &c.first_line {
+                let _ = write!(master_pages, "<style:{base}-first>");
+                self.blocks(if b.is_empty() { &empty } else { b }, master_pages);
+                let _ = write!(master_pages, "</style:{base}-first>");
+            }
+        }
+        self.in_styles = before;
+        master_pages.push_str("</style:master-page>");
+        self.master_pages.push((key, name.clone()));
+        name
+    }
+
+    // ---------- Blocks ----------
+
+    fn blocks(&mut self, bs: &[Block], o: &mut String) {
+        // Open lists: (list, instance) and how many levels; and whether there is an open item at each level.
+        let mut open_call: Option<(usize, u32)> = None;
+        let mut items: Vec<bool> = vec![];
+        let close = |o: &mut String, items: &mut Vec<bool>, until: usize| {
+            while items.len() > until {
+                if items.pop() == Some(true) {
+                    o.push_str("</text:list-item>");
+                }
+                o.push_str("</text:list>");
+                if let Some(x) = items.last_mut() {
+                    // The outer level keeps its item open.
+                    let _ = x;
+                }
+            }
+        };
+        for b in bs {
+            let en = match b {
+                Block::P(p) => p.list.as_ref().filter(|l| l.list < self.d.lists.len()),
+                Block::T(_) => None,
+            };
+            let Some(l) = en else {
+                close(o, &mut items, 0);
+                open_call = None;
+                match b {
+                    Block::P(p) => self.paragraph(p, o),
+                    Block::T(t) => self.table(t, o),
+                }
+                continue;
+            };
+            let p = match b {
+                Block::P(p) => p,
+                Block::T(_) => unreachable!(),
+            };
+            if open_call != Some((l.list, l.instance)) {
+                close(o, &mut items, 0);
+                open_call = Some((l.list, l.instance));
+            }
+            let level = l.level as usize;
+            if items.len() > level + 1 {
+                close(o, &mut items, level + 1);
+            }
+            while items.len() < level + 1 {
+                if items.is_empty() {
+                    let id = format!("lista{}", self.next_list);
+                    self.next_list += 1;
+                    let continues = self.inst_ids.get(&l.instance).map(|x| format!(" text:continue-list=\"{x}\"")).unwrap_or_default();
+                    self.inst_ids.entry(l.instance).or_insert(id.clone());
+                    let _ = write!(o, "<text:list xml:id=\"{id}\" text:style-name=\"{}\"{continues}>", xml_escape(&self.lists[l.list]));
+                } else {
+                    // A deeper level goes inside the open item of the outer level.
+                    if items.last() == Some(&false) {
+                        o.push_str("<text:list-item>");
+                        *items.last_mut().unwrap() = true;
+                    }
+                    o.push_str("<text:list>");
+                }
+                items.push(false);
+            }
+            if items.last() == Some(&true) {
+                o.push_str("</text:list-item>");
+            }
+            if l.unnumbered {
+                o.push_str("<text:list-header>");
+                self.paragraph(p, o);
+                o.push_str("</text:list-header>");
+                *items.last_mut().unwrap() = false;
+                continue;
+            }
+            match l.restart {
+                Some(v) => {
+                    let _ = write!(o, "<text:list-item text:start-value=\"{v}\">");
+                }
+                None => o.push_str("<text:list-item>"),
+            }
+            *items.last_mut().unwrap() = true;
+            self.paragraph(p, o);
+        }
+        close(o, &mut items, 0);
+    }
+
+    fn paragraph(&mut self, p: &Paragraph, o: &mut String) {
+        let chunks = p.chunks();
+        let n = chunks.len();
+        for (k, (before, ins, after)) in chunks.into_iter().enumerate() {
+            let mut pp = p.pp.clone();
+            let before = before.or(self.brk.take());
+            if before == Some(Break::Page) {
+                pp.page_break_before = Some(true);
+            }
+            let last = k + 1 == n;
+            self.single_para(p, &pp, ins, o, before == Some(Break::Column));
+            if last {
+                self.brk = after;
+            }
+        }
+    }
+
+    fn single_para(&mut self, p: &Paragraph, pp: &PropP, ins: &[Ins], o: &mut String, column: bool) {
+        let style = p.style.as_deref().map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
+        let master_page = self.master_page.take();
+        let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
+        let (mut a, h) = self.para_props(pp, master_page.as_ref().and_then(|m| m.1));
+        if column {
+            a.push_str(" fo:break-before=\"column\"");
+        }
+        let tp = if empty { self.text_props(&p.pc) } else { String::new() };
+        let name = if a.is_empty() && h.is_empty() && tp.is_empty() && master_page.is_none() {
+            style.clone()
+        } else {
+            let mp = master_page.as_ref().map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
+            let mut c = String::new();
+            if !a.is_empty() || !h.is_empty() {
+                let _ = write!(c, "<style:paragraph-properties{a}>{h}</style:paragraph-properties>");
+            }
+            if !tp.is_empty() {
+                let _ = write!(c, "<style:text-properties{tp}/>");
+            }
+            self.pool().set("paragraph", "P", Some(&style), &mp, &c)
+        };
+        let outline = pp.outline.or_else(|| self.outline_of(p.style.as_deref(), 0)).filter(|n| (1..=10).contains(n));
+        match outline {
+            Some(n) => {
+                let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\">", xml_escape(&name));
+            }
+            None => {
+                let _ = write!(o, "<text:p text:style-name=\"{}\">", xml_escape(&name));
+            }
+        }
+        self.inline(ins, o);
+        o.push_str(if outline.is_some() { "</text:h>" } else { "</text:p>" });
+    }
+
+    fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
+        let parent = style.map(|s| self.name(s));
+        if pc.empty() {
+            return parent;
+        }
+        let t = self.text_props(pc);
+        Some(self.pool().set("text", "T", parent.as_deref(), "", &format!("<style:text-properties{t}/>")))
+    }
+
+    fn inline(&mut self, ins: &[Ins], o: &mut String) {
+        let mut spacing = true;
+        let mut link = false;
+        // Open deletion: number, author and date, deleted text and its space state.
+        let mut deleted: Option<(u32, String, String, bool)> = None;
+        let mut i = 0;
+        while i < ins.len() {
+            let x = &ins[i];
+            i += 1;
+            if let Some((_, _, b, e)) = &mut deleted {
+                match x {
+                    Ins::Text { t, .. } => {
+                        text(b, t, e);
+                        continue;
+                    }
+                    Ins::Tab { .. } => {
+                        b.push_str("<text:tab/>");
+                        *e = false;
+                        continue;
+                    }
+                    Ins::Break(Break::Line) => {
+                        b.push_str("<text:line-break/>");
+                        *e = false;
+                        continue;
+                    }
+                    _ => {}
+                }
+            }
+            match x {
+                Ins::Text { t, style, pc } => {
+                    match self.text_style_name(style.as_deref(), pc) {
+                        Some(n) => {
+                            let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(&n));
+                            text(o, t, &mut spacing);
+                            o.push_str("</text:span>");
+                        }
+                        None => text(o, t, &mut spacing),
+                    }
+                }
+                Ins::Tab { .. } => {
+                    o.push_str("<text:tab/>");
+                    spacing = false;
+                }
+                Ins::Break(Break::Line) => {
+                    o.push_str("<text:line-break/>");
+                    spacing = false;
+                }
+                Ins::Break(_) => {}
+                Ins::Field { field, text: t, pc } => {
+                    let seq;
+                    let (e, extra) = match field {
+                        Field::Sequence(n) => {
+                            self.sequences.insert(n.clone());
+                            seq = format!(" text:name=\"{0}\" text:formula=\"ooow:{0}+1\" style:num-format=\"1\"", xml_escape(n));
+                            ("text:sequence", seq.as_str())
+                        }
+                        Field::Page => ("text:page-number", " text:select-page=\"current\""),
+                        Field::Pages => ("text:page-count", ""),
+                        Field::Date => ("text:date", ""),
+                        Field::Hour => ("text:time", ""),
+                        Field::Title => ("text:title", ""),
+                        Field::Subject => ("text:subject", ""),
+                        Field::Author => ("text:initial-creator", ""),
+                        Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
+                        Field::Words => ("text:word-count", ""),
+                    };
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    let _ = write!(o, "<{e}{extra}>{}</{e}>", xml_escape(t));
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                }
+                Ins::LinkStart(d) => {
+                    if link {
+                        o.push_str("</text:a>");
+                    }
+                    link = true;
+                    let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
+                }
+                Ins::LinkEnd => {
+                    if link {
+                        o.push_str("</text:a>");
+                        link = false;
+                    }
+                }
+                Ins::BookmarkStart(n) => {
+                    if matches!(ins.get(i), Some(Ins::BookmarkEnd(m)) if m == n) {
+                        i += 1;
+                        let _ = write!(o, "<text:bookmark text:name=\"{}\"/>", xml_escape(n));
+                    } else {
+                        let _ = write!(o, "<text:bookmark-start text:name=\"{}\"/>", xml_escape(n));
+                    }
+                }
+                Ins::BookmarkEnd(n) => {
+                    let _ = write!(o, "<text:bookmark-end text:name=\"{}\"/>", xml_escape(n));
+                }
+                Ins::Note { final_, body, pc } => {
+                    let (n, class, quoted) = if *final_ {
+                        self.n_endnotes += 1;
+                        (self.n_endnotes, "endnote", roman(self.n_endnotes))
+                    } else {
+                        self.n_footnotes += 1;
+                        (self.n_footnotes, "footnote", self.n_footnotes.to_string())
+                    };
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    let id = if *final_ { format!("edn{n}") } else { format!("ftn{n}") };
+                    let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation>{quoted}</text:note-citation><text:note-body>");
+                    let saved = (self.master_page.take(), self.brk.take());
+                    let mut b = String::new();
+                    self.blocks(body, &mut b);
+                    if b.is_empty() {
+                        b.push_str("<text:p/>");
+                    }
+                    (self.master_page, self.brk) = saved;
+                    o.push_str(&b);
+                    o.push_str("</text:note-body></text:note>");
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                    spacing = false;
+                }
+                Ins::Image(im) => self.image(im, o),
+                Ins::Formula(f) => {
+                    let st = self.autos_c.set("graphic", "fr", None, "", super::formulas::STYLE);
+                    let (m, x) = super::formulas::to_odf(f, self.formulas.len() + 1, &st);
+                    self.formulas.push(x);
+                    o.push_str(&m);
+                }
+                Ins::TextBox(c) => self.text_box(c, o),
+                Ins::Label(r) => self.label(r, o),
+                Ins::CommentStart(k) => {
+                    let Some(c) = self.d.comments.get(*k) else { continue };
+                    let point = matches!(ins.get(i), Some(Ins::CommentEnd(m)) if m == k);
+                    let name = format!("__Annotation__{}", self.next_comment);
+                    self.next_comment += 1;
+                    if point {
+                        i += 1;
+                        o.push_str("<office:annotation>");
+                    } else {
+                        let _ = write!(o, "<office:annotation office:name=\"{name}\">");
+                        self.open_comments.insert(*k, name);
+                    }
+                    let _ = write!(o, "<dc:creator>{}</dc:creator>", xml_escape(&c.author));
+                    if !c.date.is_empty() {
+                        let _ = write!(o, "<dc:date>{}</dc:date>", xml_escape(&c.date));
+                    }
+                    if !c.initials.is_empty() {
+                        let _ = write!(o, "<meta:creator-initials>{}</meta:creator-initials>", xml_escape(&c.initials));
+                    }
+                    let saved = (self.master_page.take(), self.brk.take());
+                    let mut b = String::new();
+                    let mut flat = vec![];
+                    flatten(&c.blocks, &mut flat);
+                    self.blocks(&flat, &mut b);
+                    (self.master_page, self.brk) = saved;
+                    if b.is_empty() {
+                        b.push_str("<text:p/>");
+                    }
+                    o.push_str(&b);
+                    o.push_str("</office:annotation>");
+                }
+                Ins::CommentEnd(k) => {
+                    if let Some(n) = self.open_comments.remove(k) {
+                        let _ = write!(o, "<office:annotation-end office:name=\"{n}\"/>");
+                    }
+                }
+                Ins::ChangeStart { id: _, kind, author, date } => {
+                    let n = self.next_change;
+                    self.next_change += 1;
+                    let date = if date.is_empty() { "1970-01-01T00:00:00".to_string() } else { date.clone() };
+                    let info = format!("<office:change-info><dc:creator>{}</dc:creator><dc:date>{}</dc:date></office:change-info>", xml_escape(author), xml_escape(&date));
+                    match kind {
+                        ChangeKind::Insertion => {
+                            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:insertion>{info}</text:insertion></text:changed-region>");
+                            let _ = write!(o, "<text:change-start text:change-id=\"ct{n}\"/>");
+                            self.insertion = Some(n);
+                        }
+                        ChangeKind::Deleted => {
+                            let _ = write!(o, "<text:change text:change-id=\"ct{n}\"/>");
+                            deleted = Some((n, info, String::new(), true));
+                        }
+                    }
+                }
+                Ins::ChangeEnd(_) => {
+                    if let Some((n, info, b, _)) = deleted.take() {
+                        // The deleted text stays in the change region.
+                        let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}<text:p>{b}</text:p></text:deletion></text:changed-region>");
+                    } else if let Some(n) = self.insertion.take() {
+                        let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
+                    }
+                }
+            }
+        }
+        if let Some((n, info, b, _)) = deleted.take() {
+            let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}<text:p>{b}</text:p></text:deletion></text:changed-region>");
+        }
+        if link {
+            o.push_str("</text:a>");
+        }
+        if let Some(n) = self.insertion.take() {
+            let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
+        }
+    }
+}
+
+impl OdtWriter<'_> {
+    fn media_path(&mut self, m: usize) -> Option<String> {
+        let (n, _) = self.d.media.get(m)?;
+        Some(self.media.entry(m).or_insert_with(|| format!("Pictures/{n}")).clone())
+    }
+    /// Style of a frame and its anchor and position attributes.
+    fn frame(&mut self, anchor: Option<&Anchor>, extra: &str) -> (String, String) {
+        let (props, attrs) = match anchor {
+            None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
+            Some(a) => {
+                let wrap = match a.fitting {
+                    Wrap::Square => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    Wrap::TopAndBottom => "style:wrap=\"none\"",
+                    Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
+                    Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",
+                };
+                let hpos = match a.h_align {
+                    Some(HAlign::Left) => "left",
+                    Some(HAlign::Center) => "center",
+                    Some(HAlign::Right) => "right",
+                    None => "from-left",
+                };
+                let hrel = match a.rel_h {
+                    RelH::Page => "page",
+                    RelH::Margin => "page-content",
+                    RelH::Column => "paragraph",
+                    RelH::Character => "char",
+                };
+                let vpos = match a.v_align {
+                    Some(VAlign::Top) => "top",
+                    Some(VAlign::Center) => "middle",
+                    Some(VAlign::Bottom) => "bottom",
+                    None => "from-top",
+                };
+                let vrel = match a.rel_v {
+                    RelV::Page => "page",
+                    RelV::Margin => "page-content",
+                    RelV::Paragraph => "paragraph",
+                    RelV::Line => "line",
+                };
+                let m = if a.margin > 0. { format!(" fo:margin-left=\"{0}\" fo:margin-right=\"{0}\" fo:margin-top=\"{0}\" fo:margin-bottom=\"{0}\"", pt(a.margin)) } else { String::new() };
+                let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
+                (
+                    format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),
+                    format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
+                )
+            }
+        };
+        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
+        (st, attrs)
+    }
+    fn image(&mut self, im: &Image, o: &mut String) {
+        let Some(path) = self.media_path(im.middle) else { return };
+        let (st, attrs) = self.frame(im.anchor.as_ref(), "");
+        let n = self.next_frame;
+        self.next_frame += 1;
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Imagen{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        if !im.description.is_empty() {
+            let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
+        }
+        o.push_str("</draw:frame>");
+    }
+    fn text_box(&mut self, c: &TextBox, o: &mut String) {
+        let mut extra = String::from(" fo:padding=\"2.83pt\"");
+        match &c.background {
+            Some(f) => {
+                let _ = write!(extra, " fo:background-color=\"#{f}\" draw:fill=\"solid\" draw:fill-color=\"#{f}\"");
+            }
+            None => extra.push_str(" fo:background-color=\"transparent\" draw:fill=\"none\""),
+        }
+        match &c.border {
+            Some(b) => {
+                let _ = write!(extra, " fo:border=\"{}\"", border(b));
+            }
+            None => extra.push_str(" fo:border=\"none\""),
+        }
+        let (st, attrs) = self.frame(c.anchor.as_ref(), &extra);
+        let n = self.next_frame;
+        self.next_frame += 1;
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\"><draw:text-box fo:min-height=\"{}\">", pt(c.width), pt(c.height));
+        let saved = (self.master_page.take(), self.brk.take());
+        let mut b = String::new();
+        self.blocks(&c.blocks, &mut b);
+        (self.master_page, self.brk) = saved;
+        if b.is_empty() {
+            b.push_str("<text:p/>");
+        }
+        o.push_str(&b);
+        o.push_str("</draw:text-box></draw:frame>");
+    }
+
+    /// Text as a fontwork shape, the way LibreOffice writes its watermarks.
+    fn label(&mut self, r: &Label, o: &mut String) {
+        let a = r.opacity.clamp(0., 1.);
+        // Without the fixed size LibreOffice shrinks the shape to the text.
+        let extra = format!(
+            " draw:stroke=\"none\" draw:fill=\"solid\" draw:fill-color=\"#{}\" draw:opacity=\"{}%\" draw:auto-grow-height=\"false\" draw:auto-grow-width=\"false\" fo:min-width=\"{}\" fo:min-height=\"{}\"",
+            r.color.to_lowercase(),
+            (a * 100.).round(),
+            pt(r.width),
+            pt(r.height)
+        );
+        let (st, mut attrs) = self.frame(r.anchor.as_ref(), &extra);
+        let pc = PropC { font: Some(r.font.clone()), ..Default::default() };
+        let t = self.text_props(&pc);
+        let ps = self.pool().set("paragraph", "P", None, "", &format!("<style:text-properties{t} fo:font-size=\"1pt\"/>"));
+        let n = self.next_frame;
+        self.next_frame += 1;
+        let name = if r.watermark { format!("PowerPlusWaterMarkObject{n}") } else { format!("Rotulo{n}") };
+        if r.rotation.abs() > 0.01 {
+            // Turned about its centre: the position goes in the transformation, from the text area.
+            if let Some(k) = attrs.find(" svg:x=") {
+                attrs.truncate(k);
+            }
+            let x0 = match r.anchor.as_ref().and_then(|a| a.h_align) {
+                Some(HAlign::Left) => 0.,
+                Some(HAlign::Center) => (self.area.0 - r.width) / 2.,
+                Some(HAlign::Right) => self.area.0 - r.width,
+                None => r.anchor.as_ref().map_or(0., |a| a.x),
+            };
+            let y0 = match r.anchor.as_ref().and_then(|a| a.v_align) {
+                Some(VAlign::Top) => 0.,
+                Some(VAlign::Center) => (self.area.1 - r.height) / 2.,
+                Some(VAlign::Bottom) => self.area.1 - r.height,
+                None => r.anchor.as_ref().map_or(0., |a| a.y),
+            };
+            let g = r.rotation.to_radians();
+            let (sn, cs) = g.sin_cos();
+            let (cx, cy) = (r.width / 2., r.height / 2.);
+            let (tx, ty) = (x0 + cx - (cx * cs + cy * sn), y0 + cy - (-cx * sn + cy * cs));
+            let _ = write!(attrs, " draw:transform=\"rotate ({g}) translate ({} {})\"", pt(tx), pt(ty));
+        }
+        let _ = write!(
+            o,
+            "<draw:custom-shape draw:style-name=\"{st}\" draw:name=\"{name}\" draw:text-style-name=\"{ps}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\"><text:p text:style-name=\"{ps}\">{}</text:p>",
+            pt(r.width),
+            pt(r.height),
+            xml_escape(&r.text)
+        );
+        o.push_str("<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:text-areas=\"0 0 21600 21600\" draw:text-path=\"true\" draw:text-path-mode=\"shape\" draw:text-path-scale=\"path\" draw:text-path-same-letter-heights=\"false\" draw:type=\"fontwork-plain-text\" draw:modifiers=\"10800\" draw:enhanced-path=\"M ?f3 0 L ?f5 0 N M ?f6 21600 L ?f7 21600 N\">");
+        for (k, f) in ["$0 -10800", "?f0 *2", "abs(?f1 )", "if(?f1 ,0,?f2 )", "21600-?f2 ", "if(?f1 ,?f4 ,21600)", "if(?f1 ,?f2 ,0)", "if(?f1 ,21600,?f4 )"].iter().enumerate() {
+            let _ = write!(o, "<draw:equation draw:name=\"f{k}\" draw:formula=\"{f}\"/>");
+        }
+        o.push_str("</draw:enhanced-geometry></draw:custom-shape>");
+    }
+
+    fn table(&mut self, t: &Table, o: &mut String) {
+        let n = self.next_table;
+        self.next_table += 1;
+        let total: f32 = t.columns.iter().sum();
+        let width = t.width.unwrap_or(total).max(1.);
+        let align = match t.align {
+            Some(Align::Center) => "center",
+            Some(Align::Right) => "right",
+            _ => "left",
+        };
+        let mut props = format!(" style:width=\"{}\" table:align=\"{align}\"", pt(width));
+        if let Some(s) = t.indent {
+            let _ = write!(props, " fo:margin-left=\"{}\"", pt(s));
+        }
+        if let Some(f) = &t.background {
+            let _ = write!(props, " fo:background-color=\"#{f}\"");
+        }
+        if self.brk.take() == Some(Break::Page) {
+            props.push_str(" fo:break-before=\"page\"");
+        }
+        let master_page = self.master_page.take();
+        if let Some(Some(num)) = master_page.as_ref().map(|m| m.1) {
+            let _ = write!(props, " style:page-number=\"{num}\"");
+        }
+        let mp = master_page.map(|m| format!(" style:master-page-name=\"{}\"", xml_escape(&m.0))).unwrap_or_default();
+        let st = self.pool().set("table", "Tabla", None, &mp, &format!("<style:table-properties{props}/>"));
+        let _ = write!(o, "<table:table table:name=\"Tabla{n}\" table:style-name=\"{st}\">");
+        let ncols = t.columns.len().max(t.rows.iter().map(|f| f.cells.iter().map(|c| c.span.max(1) as usize).sum::<usize>()).max().unwrap_or(1)).max(1);
+        for k in 0..ncols {
+            let w = t.columns.get(k).copied().unwrap_or(36.).max(1.);
+            let c = self.pool().set("table-column", "TC", None, "", &format!("<style:table-column-properties style:column-width=\"{}\"/>", pt(w)));
+            let _ = write!(o, "<table:table-column table:style-name=\"{c}\"/>");
+        }
+        // Position of each cell in the grid, for cells merged downwards.
+        let pos: Vec<Vec<usize>> = t.rows.iter().map(|f| f.cells.iter().scan(0usize, |c, x| { let p = *c; *c += x.span.max(1) as usize; Some(p) }).collect()).collect();
+        let header = t.rows.iter().take_while(|f| f.header).count();
+        if header > 0 && header < t.rows.len() {
+            o.push_str("<table:table-header-rows>");
+        }
+        for (i, f) in t.rows.iter().enumerate() {
+            let mut rp = String::new();
+            if let Some((a, exact)) = f.height {
+                let _ = write!(rp, " {}=\"{}\"", if exact { "style:row-height" } else { "style:min-row-height" }, pt(a));
+            }
+            if f.cant_split {
+                rp.push_str(" fo:keep-together=\"always\"");
+            }
+            if rp.is_empty() {
+                o.push_str("<table:table-row>");
+            } else {
+                let r = self.pool().set("table-row", "TF", None, "", &format!("<style:table-row-properties{rp}/>"));
+                let _ = write!(o, "<table:table-row table:style-name=\"{r}\">");
+            }
+            let mut used = 0usize;
+            for (j, c) in f.cells.iter().enumerate() {
+                let span = (c.span.max(1) as usize).min(ncols.saturating_sub(used).max(1));
+                used += span;
+                if c.vmerge == VMerge::Continue {
+                    for _ in 0..span {
+                        o.push_str("<table:covered-table-cell/>");
+                    }
+                    continue;
+                }
+                let mut a = String::new();
+                if span > 1 {
+                    let _ = write!(a, " table:number-columns-spanned=\"{span}\"");
+                }
+                if c.vmerge == VMerge::Start {
+                    let col = pos[i][j];
+                    let mut rows = 1;
+                    while let Some(next) = t.rows.get(i + rows) {
+                        let continues = pos[i + rows].iter().position(|p| *p == col).is_some_and(|k| next.cells[k].vmerge == VMerge::Continue);
+                        if !continues {
+                            break;
+                        }
+                        rows += 1;
+                    }
+                    if rows > 1 {
+                        let _ = write!(a, " table:number-rows-spanned=\"{rows}\"");
+                    }
+                }
+                let mut cp = String::new();
+                if let Some(f) = &c.background {
+                    let _ = write!(cp, " fo:background-color=\"#{f}\"");
+                }
+                cp.push_str(&borders(&c.borders, c.fill.is_none()));
+                if !c.borders.iter().any(|b| matches!(b, Some(Some(_)))) {
+                    if !c.borders.iter().any(|b| b.is_some()) {
+                        cp.push_str(" fo:border=\"none\"");
+                    }
+                }
+                if let Some(r) = c.fill {
+                    let _ = write!(cp, " fo:padding-top=\"{}\" fo:padding-bottom=\"{}\" fo:padding-left=\"{}\" fo:padding-right=\"{}\"", pt(r[0]), pt(r[1]), pt(r[2]), pt(r[3]));
+                }
+                if let Some(v) = c.valign {
+                    let v = match v {
+                        CellVAlign::Top => "top",
+                        CellVAlign::Center => "middle",
+                        CellVAlign::Bottom => "bottom",
+                    };
+                    let _ = write!(cp, " style:vertical-align=\"{v}\"");
+                }
+                let st = self.pool().set("table-cell", "TCel", None, "", &format!("<style:table-cell-properties{cp}/>"));
+                let _ = write!(o, "<table:table-cell table:style-name=\"{st}\" office:value-type=\"string\"{a}>");
+                let mut b = String::new();
+                self.blocks(&c.blocks, &mut b);
+                if b.is_empty() {
+                    b.push_str("<text:p/>");
+                }
+                o.push_str(&b);
+                o.push_str("</table:table-cell>");
+                for _ in 1..span {
+                    o.push_str("<table:covered-table-cell/>");
+                }
+            }
+            for _ in used..ncols {
+                o.push_str("<table:table-cell office:value-type=\"string\"><text:p/></table:table-cell>");
+            }
+            o.push_str("</table:table-row>");
+            if i + 1 == header && header < t.rows.len() {
+                o.push_str("</table:table-header-rows>");
+            }
+        }
+        o.push_str("</table:table>");
+    }
+}
+
+/// Comments: paragraphs only.
+fn flatten(b: &[Block], o: &mut Vec<Block>) {
+    for x in b {
+        match x {
+            Block::P(p) => {
+                let mut p = p.clone();
+                p.list = None;
+                p.ins.retain(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Break(Break::Line) | Ins::LinkStart(_) | Ins::LinkEnd));
+                o.push(Block::P(p));
+            }
+            Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),
+        }
+    }
+}
+
+/// ODF's `style:num-format` for a Word number format.
+pub(super) fn odf_format(f: &str) -> Option<&'static str> {
+    Some(match f {
+        "lowerRoman" => "i",
+        "upperRoman" => "I",
+        "lowerLetter" => "a",
+        "upperLetter" => "A",
+        "decimal" => "1",
+        _ => return None,
+    })
+}
+
+fn roman(mut n: u32) -> String {
+    let mut o = String::new();
+    for (v, s) in [(1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"), (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i")] {
+        while n >= v {
+            o.push_str(s);
+            n -= v;
+        }
+    }
+    o
+}
+
+/// Text with spaces as ODF reads them: repeated and leading ones go in `text:s`.
+fn text(o: &mut String, t: &str, spacing: &mut bool) {
+    let mut spaces = 0usize;
+    let release = |o: &mut String, n: &mut usize, spacing: &mut bool| {
+        if *n == 0 {
+            return;
+        }
+        let mut k = *n;
+        if !*spacing {
+            o.push(' ');
+            k -= 1;
+        }
+        if k > 0 {
+            if k == 1 {
+                o.push_str("<text:s/>");
+            } else {
+                let _ = write!(o, "<text:s text:c=\"{k}\"/>");
+            }
+            *spacing = false;
+        } else {
+            *spacing = true;
+        }
+        *n = 0;
+    };
+    for c in t.chars() {
+        match c {
+            ' ' => spaces += 1,
+            '\t' => {
+                release(o, &mut spaces, spacing);
+                o.push_str("<text:tab/>");
+                *spacing = false;
+            }
+            '\n' => {
+                release(o, &mut spaces, spacing);
+                o.push_str("<text:line-break/>");
+                *spacing = false;
+            }
+            '\r' => {}
+            c => {
+                release(o, &mut spaces, spacing);
+                match c {
+                    '&' => o.push_str("&amp;"),
+                    '<' => o.push_str("&lt;"),
+                    '>' => o.push_str("&gt;"),
+                    c if (c as u32) < 32 || matches!(c as u32, 0xFFFE | 0xFFFF) => {}
+                    c => o.push(c),
+                }
+                *spacing = false;
+            }
+        }
+    }
+    release(o, &mut spaces, spacing);
+}
+
+/// With `fill`, the spacing of each border goes as padding on that side.
+fn borders(b: &Borders, fill: bool) -> String {
+    let mut o = String::new();
+    for (i, (k, pad)) in [("fo:border-top", "fo:padding-top"), ("fo:border-bottom", "fo:padding-bottom"), ("fo:border-left", "fo:padding-left"), ("fo:border-right", "fo:padding-right")].iter().enumerate() {
+        match &b[i] {
+            Some(Some(x)) => {
+                let _ = write!(o, " {k}=\"{}\"", border(x));
+                if fill && x.space > 0. {
+                    let _ = write!(o, " {pad}=\"{}\"", pt(x.space));
+                }
+            }
+            Some(None) => {
+                let _ = write!(o, " {k}=\"none\"");
+            }
+            None => {}
+        }
+    }
+    o
+}
+fn border(x: &Border) -> String {
+    let e = match x.style {
+        BorderStyle::Simple => "solid",
+        BorderStyle::Double => "double",
+        BorderStyle::Points => "dotted",
+        BorderStyle::Dashed => "dashed",
+    };
+    format!("{} {e} #{}", pt(x.width), x.color)
+}

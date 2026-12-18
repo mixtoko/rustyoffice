@@ -1,0 +1,136 @@
+use super::*;
+use render::Fonts;
+
+/// A new presentation with its masters listed.
+fn blank() -> Editor {
+    let mut e = Editor::blank();
+    e.ensure_masters();
+    e
+}
+fn reread(b: Vec<u8>) -> crate::Presentation {
+    crate::read(&mut Package::from_bytes(b).unwrap(), &mut Fonts::default(), &mut |_| {}).unwrap()
+}
+fn part(b: &[u8], n: &str) -> String {
+    let mut q = Package::from_bytes(b.to_vec()).unwrap();
+    String::from_utf8(q.part(n).unwrap()).unwrap()
+}
+/// Box of the placeholder of a type on a slide or pseudo-slide.
+fn bbox(e: &mut Editor, i: usize, kind: &str) -> [f32; 4] {
+    let (_, v) = e.draw(i, &mut Fonts::default()).unwrap();
+    v.iter().find(|f| f.placeholder.as_deref() == Some(kind)).unwrap_or_else(|| panic!("{kind}: {:?}", v.iter().map(|f| &f.placeholder).collect::<Vec<_>>())).bbox
+}
+fn id_of(e: &mut Editor, i: usize, kind: &str) -> u32 {
+    let (_, v) = e.draw(i, &mut Fonts::default()).unwrap();
+    v.iter().find(|f| f.placeholder.as_deref() == Some(kind)).unwrap().id
+}
+
+#[test]
+fn list_of_masters_layouts_and_themes() {
+    let e = blank();
+    let v = e.masters();
+    assert_eq!(v.iter().filter(|x| x.class == Class::Master).count(), 1);
+    assert_eq!(v.iter().filter(|x| x.class == Class::Layout).count(), 6);
+    assert_eq!(v.iter().filter(|x| x.class == Class::Theme).count(), 1);
+    assert_eq!(v[0].class, Class::Master);
+    assert!(v[1..7].iter().all(|x| x.master == 0));
+    assert_eq!(v[1].name, "Diapositiva de título");
+}
+
+#[test]
+fn moving_master_title_moves_slide_titles() {
+    let mut e = blank();
+    // "Título y objetos" inherits the title's place from the master.
+    let i = e.new_slide(Some(0), 1).unwrap();
+    let before = bbox(&mut e, i, "title");
+    let show = e.version(i);
+    let id = id_of(&mut e, MASTER, "title");
+    let c = bbox(&mut e, MASTER, "title");
+    assert_eq!(c, before);
+    e.set_boxes(MASTER, &[(id, [c[0] + 50., c[1] + 20., c[2] - 100., c[3]])]).unwrap();
+    assert_ne!(e.version(i), show, "every slide is drawn again");
+    let after = bbox(&mut e, i, "title");
+    assert!((after[0] - before[0] - 50.).abs() < 0.1 && (after[1] - before[1] - 20.).abs() < 0.1, "{before:?} {after:?}");
+    // The layout in between shows it too.
+    let k = e.master_of(i).unwrap();
+    assert!((bbox(&mut e, k, "title")[0] - after[0]).abs() < 0.1);
+    let b = e.bytes().unwrap();
+    assert!(part(&b, "ppt/slideMasters/slideMaster1.xml").contains(&format!("x=\"{}\"", emu(c[0] + 50.))));
+    // Undone, the original master comes back, also in what is saved.
+    assert!(e.undo(false));
+    assert_eq!(bbox(&mut e, i, "title"), before);
+    let b2 = e.bytes().unwrap();
+    assert!(!part(&b2, "ppt/slideMasters/slideMaster1.xml").contains(&format!("x=\"{}\"", emu(c[0] + 50.))));
+    assert!(e.undo(true));
+    assert_eq!(bbox(&mut e, i, "title"), after);
+}
+
+#[test]
+fn text_box_on_master_shows_on_all() {
+    let mut e = blank();
+    e.new_slide(Some(0), 4).unwrap();
+    let id = e.insert_text_box(MASTER, [20., 20., 200., 30.]).unwrap();
+    let (_, v) = e.draw(MASTER, &mut Fonts::default()).unwrap();
+    let c = v.iter().find(|f| f.id == id).and_then(|f| f.text.as_ref()).map(|t| t.body).unwrap();
+    e.write(MASTER, id, c, BodyPos::default(), BodyPos::default(), "Logo", &[]).unwrap();
+    let b = e.bytes().unwrap();
+    let p = reread(b);
+    // Not on the title slide's layout? It shows the master's shapes too.
+    assert!(p.pages.iter().all(|g| g.text().contains("Logo")), "{:?}", p.pages.iter().map(|g| g.text()).collect::<Vec<_>>());
+}
+
+#[test]
+fn slide_and_master_background() {
+    let mut e = blank();
+    e.new_slide(Some(0), 1).unwrap();
+    e.set_background(MASTER, Background::Color(0x203040)).unwrap();
+    e.set_background(0, Background::Color(0xFFEE00)).unwrap();
+    assert_eq!(e.background_color(0), Some(0xFFEE00));
+    let color = |p: &Page| match p.commands.first() {
+        Some(Command::Rect { color, .. }) => *color,
+        o => panic!("{o:?}"),
+    };
+    let f = &mut Fonts::default();
+    assert_eq!(color(&e.page(0, f).unwrap()), 0xFFEE00);
+    assert_eq!(color(&e.page(1, f).unwrap()), 0x203040);
+    e.set_background(0, Background::Inherited).unwrap();
+    assert_eq!(color(&e.page(0, f).unwrap()), 0x203040);
+    assert_eq!(e.background_color(0), None);
+    // A picture as background.
+    let png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
+    e.set_background(1, Background::Image(png, "png".into())).unwrap();
+    assert!(e.page(1, f).unwrap().commands.iter().any(|o| matches!(o, Command::Image { .. })));
+    let b = e.bytes().unwrap();
+    let p = reread(b.clone());
+    assert_eq!(color(&p.pages[0]), 0x203040);
+    assert!(part(&b, "[Content_Types].xml").contains("/ppt/media/fondo1.png") || part(&b, "[Content_Types].xml").contains("Extension=\"png\""));
+    assert!(e.set_background(MASTER + 7, Background::Color(0)).is_err(), "a theme has no background");
+}
+
+#[test]
+fn applying_theme_changes_colors_and_fonts() {
+    let mut e = blank();
+    e.set_theme(2).unwrap();
+    let b = e.bytes().unwrap();
+    let t = part(&b, "ppt/theme/theme1.xml");
+    assert!(t.contains("549E39") && t.contains("typeface=\"Georgia\""), "{t}");
+    assert!(t.contains("<a:dk1><a:srgbClr val=\"000000\"/></a:dk1>"));
+    assert!(t.find("<a:dk1>").unwrap() < t.find("<a:folHlink>").unwrap());
+    assert!(reread(b).warnings.is_empty());
+    assert!(e.undo(false));
+    let b = e.bytes().unwrap();
+    assert!(!part(&b, "ppt/theme/theme1.xml").contains("549E39"));
+}
+
+#[test]
+fn masters_load_lazily_and_survive_undo() {
+    let mut e = Editor::blank();
+    assert!(e.masters().is_empty(), "opening does not parse the masters");
+    e.new_slide(Some(0), 1).unwrap();
+    let k = e.master_of(1).unwrap();
+    assert!(!e.masters().is_empty());
+    // Undoing to a step from before they were listed keeps them drawable.
+    assert!(e.undo(false));
+    assert!(e.draw(k, &mut Fonts::default()).is_ok());
+    assert!(e.undo(true));
+    assert!(e.draw(k, &mut Fonts::default()).is_ok());
+}

@@ -1,0 +1,479 @@
+//! Carries the changes of a sheet into its XML, leaving everything else as it was.
+use crate::chunks::{attributes, with_attrs, children, split, next, Chunk};
+use crate::{letters, cell_ref, Formula, Sheet, Workbook, Kind, ERRORS, MAX_COLS, MAX_ROWS};
+use ooxml::tree::{escape, Tree, Elem, Child};
+use ooxml::Error;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt::Write;
+
+pub const STYLE: u8 = 1;
+/// The result of a formula that is still the same.
+pub const VALUE: u8 = 2;
+pub const CONTENT: u8 = 4;
+
+#[derive(Clone, Debug, Default)]
+pub struct Changes {
+    pub cells: BTreeMap<(u32, u32), u8>,
+    /// Rows with another height (in pixels, and whether the user set it) or another style.
+    pub rows: BTreeMap<u32, (Option<(f32, bool)>, bool)>,
+    /// Columns with another width or another style, in order.
+    pub cols: Vec<(u32, u32, Option<f32>, Option<u16>)>,
+    pub merged: bool,
+    pub frozen: bool,
+    pub filter: bool,
+    pub print: bool,
+    /// The outline changed: rows in `rows` get their levels written again.
+    pub outline: bool,
+    /// Relationship to its drawing, if it is new.
+    pub drawing: Option<String>,
+}
+impl Changes {
+    pub fn empty(&self) -> bool {
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && self.drawing.is_none()
+    }
+}
+
+/// Order the format requires for the parts of a sheet.
+pub(crate) const ORDER: &[&str] = &[
+    "sheetPr", "dimension", "sheetViews", "sheetFormatPr", "cols", "sheetData", "sheetCalcPr", "sheetProtection", "protectedRanges", "scenarios",
+    "autoFilter", "sortState", "dataConsolidate", "customSheetViews", "mergeCells", "phoneticPr", "conditionalFormatting", "dataValidations",
+    "hyperlinks", "printOptions", "pageMargins", "pageSetup", "headerFooter", "rowBreaks", "colBreaks", "customProperties", "cellWatches",
+    "ignoredErrors", "smartTags", "drawing", "legacyDrawing", "legacyDrawingHF", "picture", "oleObjects", "controls", "webPublishItems", "tableParts", "extLst",
+];
+pub(crate) use ooxml::tree::insert;
+
+/// Cell text: control characters go as `_x0001_`.
+fn cell_text(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    let b = s.as_bytes();
+    for (i, c) in s.char_indices() {
+        let looks_like = c == '_' && b.get(i + 1) == Some(&b'x') && b.get(i + 6) == Some(&b'_') && s.get(i + 2..i + 6).is_some_and(|h| h.bytes().all(|b| b.is_ascii_hexdigit()));
+        if looks_like {
+            o.push_str("_x005F_");
+        } else if (c as u32) < 32 && c != '\n' && c != '\t' {
+            let _ = write!(o, "_x{:04X}_", c as u32);
+        } else {
+            o.push(c);
+        }
+    }
+    escape(&o)
+}
+
+fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, c: u32, what: u8, before: Option<&Chunk>) -> Result<(), Error> {
+    let Some(x) = h.cell(f, c) else { return Ok(()) };
+    let style = (x.style > 0).then(|| x.style.to_string());
+    if let Some(t) = before.filter(|_| what == STYLE) {
+        let a = with_attrs(t.attrs, &[("s", style)]);
+        let _ = if t.inside.is_empty() { write!(o, "<{}{a}/>", t.name) } else { write!(o, "<{}{a}>{}</{}>", t.name, t.inside, t.name) };
+        return Ok(());
+    }
+    let no_value = h.no_value.contains(&(f, c));
+    let formula = if !x.formula {
+        String::new()
+    } else {
+        let original = match before {
+            Some(t) if what & CONTENT == 0 => children(t.inside)?.into_iter().find(|e| e.local() == "f").map(|e| e.all(t.inside).to_string()),
+            _ => None,
+        };
+        original.unwrap_or_else(|| h.formula(f, c).map(|t| format!("<{pre}f>{}</{pre}f>", escape(&t))).unwrap_or_default())
+    };
+    let v = |t: &str| format!("<{pre}v>{t}</{pre}v>");
+    let (kind, value) = match x.kind {
+        _ if no_value => ("", String::new()),
+        Kind::Blank => ("", String::new()),
+        Kind::Num => ("", v(&f64::from_bits(x.datum).to_string())),
+        Kind::Bool => ("b", v(if x.datum != 0 { "1" } else { "0" })),
+        Kind::Error => ("e", v(ERRORS.get(x.datum as usize).map_or("#VALUE!", |e| e.0))),
+        _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
+        Kind::SharedStr => ("s", v(&x.datum.to_string())),
+        Kind::Inline => ("inlineStr", format!("<{pre}is><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}is>", cell_text(l.raw(h, x)))),
+    };
+    // A formula that stays the same keeps its marks, like the one of dynamic arrays.
+    let rest = before.filter(|_| x.formula && what & CONTENT == 0).map(|t| with_attrs(t.attrs, &[("r", None), ("s", None), ("t", None), ("vm", None)])).unwrap_or_default();
+    let _ = write!(o, "<{pre}c r=\"{}{}\"", letters(c), f + 1);
+    if let Some(s) = style {
+        let _ = write!(o, " s=\"{s}\"");
+    }
+    if !kind.is_empty() {
+        let _ = write!(o, " t=\"{kind}\"");
+    }
+    o.push_str(&rest);
+    if formula.is_empty() && value.is_empty() {
+        o.push_str("/>");
+    } else {
+        let _ = write!(o, ">{formula}{value}</{pre}c>");
+    }
+    Ok(())
+}
+
+fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, before: Option<&Chunk>) -> Result<(), Error> {
+    let row_change = k.rows.get(&f);
+    let mut v: Vec<(&str, Option<String>)> = vec![("spans", None)];
+    if let Some((height, style)) = row_change {
+        if let Some((a, own)) = height {
+            v.push(("hidden", (*a == 0.).then(|| "1".into())));
+            // When a row is hidden its height is noted, for when it comes back.
+            let a = if *a > 0. { a } else { h.previous_heights.get(&f).unwrap_or(a) };
+            let own = &(*own && (*a == 0. || h.fixed_heights.binary_search(&f).is_ok()));
+            if *a > 0. {
+                v.push(("ht", Some(((*a * 72. / 96. * 100.).round() / 100.).to_string())));
+                v.push(("customHeight", own.then(|| "1".into())));
+            }
+        }
+        if *style {
+            let e = h.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|i| h.rows[i].style);
+            v.push(("s", e.map(|e| e.to_string())));
+            v.push(("customFormat", e.map(|_| "1".into())));
+        }
+    }
+    if k.outline || before.is_none() {
+        v.extend(crate::outline::row_attrs(&h.outline, f));
+    }
+    let a = match before {
+        Some(t) => with_attrs(t.attrs, &v),
+        None => with_attrs(&format!(" r=\"{}\"", f + 1), &v),
+    };
+    let mut changes = k.cells.range((f, 0)..=(f, u32::MAX)).map(|(p, q)| (p.1, *q)).peekable();
+    let mut d = String::new();
+    if let Some(t) = before {
+        let mut col = 0;
+        for x in children(t.inside)? {
+            if x.local() != "c" {
+                d.push_str(x.all(t.inside));
+                continue;
+            }
+            let c = x.attr("r").and_then(cell_ref).map_or(col, |r| r.1);
+            col = c + 1;
+            while let Some((n, q)) = changes.next_if(|n| n.0 < c) {
+                cell(&mut d, l, h, pre, f, n, q, None)?;
+            }
+            match changes.next_if(|n| n.0 == c) {
+                Some((_, q)) => cell(&mut d, l, h, pre, f, c, q, Some(&x))?,
+                None => d.push_str(x.all(t.inside)),
+            }
+        }
+    }
+    for (c, q) in changes {
+        cell(&mut d, l, h, pre, f, c, q, None)?;
+    }
+    if d.is_empty() {
+        // A row that says nothing is not needed.
+        if attributes(&a).any(|x| x.0 != "r") {
+            let _ = write!(o, "<{pre}row{a}/>");
+        }
+    } else {
+        let _ = write!(o, "<{pre}row{a}>{d}</{pre}row>");
+    }
+    Ok(())
+}
+
+/// The rows of the sheet with the changes applied.
+fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes) -> Result<String, Error> {
+    let mut o = String::with_capacity(s.len() + 4096);
+    let touched: BTreeSet<u32> = k.cells.keys().map(|x| x.0).chain(k.rows.keys().copied()).collect();
+    let mut touched = touched.into_iter().peekable();
+    let closing = format!("</{pre}row>");
+    let opener = format!("<{pre}row");
+    let fast = !s.contains("<![CDATA[") && !s.contains("<!--");
+    let (mut i, mut clipboard) = (0, 0);
+    let mut n: Option<u32> = None;
+    loop {
+        // Without looking inside the rows that do not change.
+        let t = if fast && s[i..].starts_with(&opener) {
+            let g = s[i..].find('>').ok_or_else(|| Error::Corrupt("fila incompleta".into()))? + i;
+            if s.as_bytes()[g - 1] == b'/' {
+                Chunk { name: &opener[1..], attrs: &s[i + opener.len()..g - 1], inside: "", begin: i, end: g + 1 }
+            } else {
+                let z = s[g..].find(&closing).ok_or_else(|| Error::Corrupt("fila incompleta".into()))? + g;
+                Chunk { name: &opener[1..], attrs: &s[i + opener.len()..g], inside: &s[g + 1..z], begin: i, end: z + closing.len() }
+            }
+        } else {
+            match next(s, i)? {
+                Some(t) => t,
+                None => break,
+            }
+        };
+        i = t.end;
+        let f = t.attr("r").and_then(|r| r.trim().parse::<u32>().ok()).map_or(n.map_or(0, |n| n + 1), |r| r.saturating_sub(1));
+        if n.is_some_and(|n| f <= n) {
+            return every(l, h, pre);
+        }
+        n = Some(f);
+        while let Some(x) = touched.next_if(|x| *x < f) {
+            o.push_str(&s[clipboard..t.begin]);
+            clipboard = t.begin;
+            row(&mut o, l, h, pre, x, k, None)?;
+        }
+        if touched.next_if_eq(&f).is_some() {
+            o.push_str(&s[clipboard..t.begin]);
+            row(&mut o, l, h, pre, f, k, Some(&t))?;
+            clipboard = t.end;
+        }
+        if touched.peek().is_none() {
+            break;
+        }
+    }
+    o.push_str(&s[clipboard..]);
+    for x in touched {
+        row(&mut o, l, h, pre, x, k, None)?;
+    }
+    Ok(o)
+}
+/// For sheets with rows out of order: all of them are written again.
+fn every(l: &Workbook, h: &Sheet, pre: &str) -> Result<String, Error> {
+    let mut k = Changes::default();
+    for (i, f) in h.rows.iter().enumerate() {
+        k.rows.insert(f.num, (Some((h.height.size(f.num) as f32, false)), f.style.is_some()));
+        for c in h.row_range(i) {
+            k.cells.insert((f.num, c.col as u32), CONTENT);
+        }
+    }
+    let mut o = String::new();
+    for f in k.rows.keys() {
+        row(&mut o, l, h, pre, *f, &k, None)?;
+    }
+    Ok(o)
+}
+
+/// Applies width or style to a span of columns, splitting those that cross it.
+pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f32>, style: Option<u16>) {
+    if a.root.child("cols").is_none() {
+        let e = a.new(&format!("{pre}cols"));
+        insert(&mut a.root, e, ORDER);
+    }
+    let Some(cols) = a.root.child("cols").cloned() else { return };
+    let mut v: Vec<(u32, u32, Elem)> = cols
+        .elems()
+        .filter_map(|c| Some((c.attr("min")?.parse::<u32>().ok()?.checked_sub(1)?, c.attr("max")?.parse::<u32>().ok()?.checked_sub(1)?, c.clone())))
+        .collect();
+    v.sort_by_key(|c| c.0);
+    let change = |e: &mut Elem| {
+        if let Some(w) = width {
+            if w > 0. {
+                e.remove_attr("hidden");
+                e.set_attr("width", &((w / 7. * 1e4).round() / 1e4).to_string());
+                e.set_attr("customWidth", "1");
+                e.remove_attr("bestFit");
+            } else {
+                e.set_attr("hidden", "1");
+            }
+        }
+        if let Some(s) = style {
+            e.set_attr("style", &s.to_string());
+        }
+    };
+    let mut r: Vec<(u32, u32, Elem)> = vec![];
+    let mut free = c0;
+    for (x, y, e) in v {
+        if y < c0 || x > c1 {
+            r.push((x, y, e));
+            continue;
+        }
+        if x < c0 {
+            r.push((x, c0 - 1, e.clone()));
+        }
+        let (m, n) = (x.max(c0), y.min(c1));
+        if free < m {
+            let mut fresh = a.new(&format!("{pre}col"));
+            change(&mut fresh);
+            r.push((free, m - 1, fresh));
+        }
+        let mut another = e.clone();
+        change(&mut another);
+        r.push((m, n, another));
+        free = n + 1;
+        if y > c1 {
+            r.push((c1 + 1, y, e));
+        }
+    }
+    if free <= c1 {
+        let mut fresh = a.new(&format!("{pre}col"));
+        change(&mut fresh);
+        r.push((free, c1, fresh));
+    }
+    r.sort_by_key(|c| c.0);
+    let default = a.root.child("sheetFormatPr").and_then(|f| f.attr("defaultColWidth")).unwrap_or_else(|| "9.140625".into());
+    let children: Vec<Child> = r
+        .into_iter()
+        .map(|(x, y, mut e)| {
+            e.set_attr("min", &(x + 1).to_string());
+            e.set_attr("max", &(y + 1).min(MAX_COLS).to_string());
+            // Excel requires the width even if only the style changes.
+            if e.attr("width").is_none() {
+                e.set_attr("width", &default);
+            }
+            Child::E(e)
+        })
+        .collect();
+    if let Some(c) = a.root.child_mut("cols") {
+        c.children = children;
+    }
+}
+
+/// Head and tail of the sheet as a tree, with a gap where the cells go.
+pub fn around<T>(s: &str, f: impl FnOnce(&mut Tree, &str) -> Result<T, Error>, cells: impl FnOnce(&str, &str) -> Result<String, Error>) -> Result<(String, T), Error> {
+    let p = split(s)?;
+    let stub = format!("<{}sheetData/>", p.pre);
+    let mut a = Tree::read(format!("{}{stub}{}", p.before, p.after).as_bytes())?;
+    let r = f(&mut a, p.pre)?;
+    let t = String::from_utf8(a.write()).map_err(|_| Error::Corrupt("hoja no válida".into()))?;
+    let (x, y) = t.split_once(&stub).ok_or_else(|| Error::Corrupt("hoja no válida".into()))?;
+    let d = cells(p.rows, p.pre)?;
+    let mut o = String::with_capacity(x.len() + d.len() + y.len() + 64);
+    let _ = write!(o, "{x}<{0}sheetData{1}>{d}</{0}sheetData>{y}", p.pre, p.attrs);
+    Ok((o, r))
+}
+
+/// The XML of the sheet with the changes.
+pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Error> {
+    // If the cell that holds a shared formula changes, the others need their own.
+    let mut k = k.clone();
+    let broken: BTreeSet<u32> = h.bases.iter().filter(|(_, b)| k.cells.get(&(b.0, b.1 as u32)).is_some_and(|q| q & CONTENT != 0)).map(|b| *b.0).collect();
+    if !broken.is_empty() {
+        for (f, c, x) in &h.formulas {
+            if matches!(x, Formula::Shared(i) if broken.contains(i)) {
+                *k.cells.entry((*f, *c as u32)).or_default() |= CONTENT;
+            }
+        }
+    }
+    let r = around(
+        s,
+        |a, pre| {
+            if let Some(d) = a.root.child_mut("dimension") {
+                let (f, c) = (h.used.0.clamp(1, MAX_ROWS), h.used.1.clamp(1, MAX_COLS));
+                d.set_attr("ref", &format!("A1:{}{f}", letters(c - 1)));
+            }
+            for (c0, c1, w, e) in &k.cols {
+                columns(a, pre, *c0, *c1, *w, *e);
+            }
+            if k.merged {
+                a.root.remove("mergeCells");
+                if !h.merged.is_empty() {
+                    let mut e = a.new(&format!("{pre}mergeCells"));
+                    e.set_attr("count", &h.merged.len().to_string());
+                    for r in &h.merged {
+                        let mut x = a.new(&format!("{pre}mergeCell"));
+                        x.set_attr("ref", &r.a1());
+                        e.children.push(Child::E(x));
+                    }
+                    insert(&mut a.root, e, ORDER);
+                }
+            }
+            if k.filter {
+                let e = h.filter.as_ref().map(|g| g.write(a, pre));
+                a.root.remove("autoFilter");
+                if let Some(e) = e {
+                    insert(&mut a.root, e, ORDER);
+                }
+            }
+            if k.frozen {
+                set_global(a, pre, h.frozen);
+            }
+            if let Some(d) = &k.drawing {
+                let e = a.from_text(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));
+                insert(&mut a.root, e, ORDER);
+            }
+            if k.print {
+                paper(a, pre, &h.print);
+            }
+            crate::outline::dump(a, pre, &h.outline, &k, ORDER);
+            Ok(())
+        },
+        |f, pre| if k.cells.is_empty() && k.rows.is_empty() { Ok(f.to_string()) } else { rows(f, l, h, pre, &k) },
+    )?;
+    Ok(r.0)
+}
+
+fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
+    crate::pages::write_breaks(a, pre, &p.breaks);
+    for n in ["sheetPr", "printOptions", "pageMargins", "pageSetup", "headerFooter"] {
+        if a.root.child(n).is_none() {
+            let e = a.new(&format!("{pre}{n}"));
+            insert(&mut a.root, e, ORDER);
+        }
+    }
+    let fitting = a.new(&format!("{pre}pageSetUpPr"));
+    if let Some(e) = a.root.child_mut("sheetPr") {
+        if e.child("pageSetUpPr").is_none() && p.fit.is_some() {
+            e.children.push(Child::E(fitting));
+        }
+        if let Some(x) = e.child_mut("pageSetUpPr") {
+            x.remove_attr("fitToPage");
+            if p.fit.is_some() {
+                x.set_attr("fitToPage", "1");
+            }
+        }
+    }
+    if let Some(e) = a.root.child_mut("printOptions") {
+        e.remove_attr("gridLines");
+        if p.gridlines {
+            e.set_attr("gridLines", "1");
+        }
+    }
+    if let Some(e) = a.root.child_mut("pageMargins") {
+        for (i, k) in ["left", "right", "top", "bottom", "header", "footer"].iter().enumerate() {
+            e.set_attr(k, &format!("{:.4}", p.margin[i] / 72.));
+        }
+    }
+    let areas = [("oddHeader", &p.header), ("oddFooter", &p.footer)].map(|(n, s)| {
+        let mut x = a.new(&format!("{pre}{n}"));
+        x.set_text(s);
+        x
+    });
+    if let Some(e) = a.root.child_mut("headerFooter") {
+        for (i, x) in areas.into_iter().enumerate() {
+            e.remove(x.local());
+            if !x.text().is_empty() {
+                e.children.insert(i.min(e.children.len()), Child::E(x));
+            }
+        }
+    }
+    if let Some(e) = a.root.child_mut("pageSetup") {
+        // The printer settings would override the ones here.
+        ["id", "fitToWidth", "fitToHeight", "scale"].iter().for_each(|k| e.remove_attr(k));
+        // A paper that is not in the list stays as it came.
+        if let Some(n) = ooxml::paper::paper(p.paper.0, p.paper.1) {
+            e.set_attr("paperSize", &ooxml::paper::PAPERS[n as usize].3.to_string());
+        }
+        e.set_attr("orientation", if p.paper.0 > p.paper.1 { "landscape" } else { "portrait" });
+        match p.fit {
+            Some((w, h)) => {
+                e.set_attr("fitToWidth", &w.to_string());
+                e.set_attr("fitToHeight", &h.to_string());
+            }
+            None if p.scale != 1. => e.set_attr("scale", &((p.scale * 100.).round() as u32).to_string()),
+            None => {}
+        }
+    }
+}
+fn set_global(a: &mut Tree, pre: &str, (f, c): (u32, u32)) {
+    if a.root.child("sheetViews").is_none() {
+        let e = a.from_text(&format!("<{pre}sheetViews><{pre}sheetView workbookViewId=\"0\"/></{pre}sheetViews>"));
+        insert(&mut a.root, e, ORDER);
+    }
+    let mut pane = a.new(&format!("{pre}pane"));
+    if c > 0 {
+        pane.set_attr("xSplit", &c.to_string());
+    }
+    if f > 0 {
+        pane.set_attr("ySplit", &f.to_string());
+    }
+    pane.set_attr("topLeftCell", &format!("{}{}", letters(c), f + 1));
+    let area = match (f > 0, c > 0) {
+        (true, true) => "bottomRight",
+        (true, false) => "bottomLeft",
+        _ => "topRight",
+    };
+    pane.set_attr("activePane", area);
+    pane.set_attr("state", "frozen");
+    let mut sel = a.new(&format!("{pre}selection"));
+    sel.set_attr("pane", area);
+    let Some(v) = a.root.child_mut("sheetViews").and_then(|v| v.child_mut("sheetView")) else { return };
+    v.remove("pane");
+    v.remove("selection");
+    v.remove_attr("topLeftCell");
+    if f > 0 || c > 0 {
+        v.children.insert(0, Child::E(sel));
+        v.children.insert(0, Child::E(pane));
+    }
+}

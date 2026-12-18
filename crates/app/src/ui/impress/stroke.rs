@@ -1,0 +1,907 @@
+//! RustyDraw: the slide editor as a drawing program. Tools for lines, arrows, connectors,
+//! freehand lines, shapes and text; line style, flips, alignment and snap to grid. Zoom,
+//! rotation and groups are the editor's own (`more`), shared with RustyImpress. A drawing is a presentation-like document whose pages are slides without
+//! placeholders, so pages, undo, saving and printing are the ones RustyImpress has.
+use super::*;
+use render::Dash;
+use presentation::edit::{Union, DASHES};
+
+/// Grid step: half a centimetre, in points.
+pub(in crate::ui) const GRID: f32 = 72. / 2.54 * 0.5;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub(in crate::ui) enum Herr {
+    #[default]
+    Choose,
+    Line,
+    Arrow,
+    Connector,
+    Freehand,
+    Rect,
+    Ellipse,
+    Shape,
+    Text,
+}
+const TOOLS: [Herr; 9] = [Herr::Choose, Herr::Line, Herr::Arrow, Herr::Connector, Herr::Freehand, Herr::Rect, Herr::Ellipse, Herr::Shape, Herr::Text];
+
+/// Shapes of the shapes menu: name and preset geometry.
+pub(in crate::ui) const DRAWING_SHAPES: [(&str, &str); 20] = [
+    ("Rectángulo", "rect"),
+    ("Rectángulo redondeado", "roundRect"),
+    ("Elipse", "ellipse"),
+    ("Triángulo", "triangle"),
+    ("Triángulo rectángulo", "rtTriangle"),
+    ("Rombo", "diamond"),
+    ("Paralelogramo", "parallelogram"),
+    ("Trapecio", "trapezoid"),
+    ("Pentágono", "pentagon"),
+    ("Hexágono", "hexagon"),
+    ("Octágono", "octagon"),
+    ("Estrella", "star5"),
+    ("Flecha a la derecha", "rightArrow"),
+    ("Flecha a la izquierda", "leftArrow"),
+    ("Flecha arriba", "upArrow"),
+    ("Flecha abajo", "downArrow"),
+    ("Nube", "cloud"),
+    ("Corazón", "heart"),
+    ("Cilindro", "can"),
+    ("Cubo", "cube"),
+];
+/// Line widths of the menu, in points.
+const WIDTHS: [f32; 7] = [0.5, 1., 1.5, 2., 3., 4.5, 6.];
+/// Line ends of the menu: name, start and end.
+const ENDS: [(&str, &str, &str); 8] = [
+    ("Sin puntas", "none", "none"),
+    ("Flecha al final", "none", "triangle"),
+    ("Flecha al principio", "triangle", "none"),
+    ("Flechas en los dos extremos", "triangle", "triangle"),
+    ("Flecha abierta al final", "none", "arrow"),
+    ("Flecha fina al final", "none", "stealth"),
+    ("Círculo al final", "none", "oval"),
+    ("Rombo al final", "none", "diamond"),
+];
+const ALIGNMENTS: [&str; 6] = ["Izquierda", "Centro", "Derecha", "Arriba", "Medio", "Abajo"];
+
+/// Drawing orders.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum OpD {
+    New,
+    Herr(u8),
+    ShapesMenu,
+    Shape(u8),
+    WidthMenu,
+    Width(u8),
+    DashMenu,
+    DashStyle(u8),
+    ArrowheadsMenu,
+    Arrowheads(u8),
+    Flip(bool),
+    AlignMenu,
+    Align(u8),
+    Distribute(bool),
+    Grid,
+    NewPage,
+    Export(bool),
+}
+pub(super) fn help(d: OpD) -> &'static str {
+    match d {
+        OpD::Herr(k) => match TOOLS.get(k as usize) {
+            Some(Herr::Choose) => "Elegir y mover (Esc)",
+            Some(Herr::Line) => "Línea",
+            Some(Herr::Arrow) => "Flecha",
+            Some(Herr::Connector) => "Conector: une dos formas y las sigue al moverlas",
+            Some(Herr::Freehand) => "Línea a mano alzada",
+            Some(Herr::Rect) => "Rectángulo",
+            Some(Herr::Ellipse) => "Elipse",
+            Some(Herr::Text) => "Cuadro de texto",
+            _ => "",
+        },
+        OpD::ShapesMenu => "Formas básicas",
+        OpD::WidthMenu => "Grosor de la línea",
+        OpD::DashMenu => "Estilo de la línea",
+        OpD::ArrowheadsMenu => "Puntas de flecha",
+        OpD::AlignMenu => "Alinear y distribuir",
+        OpD::Grid => "Ajustar a la rejilla (y los giros, de 15 en 15 grados)",
+        _ => "",
+    }
+}
+
+/// Drawing state of a view.
+#[derive(Default, Debug)]
+pub(in crate::ui) struct Drawing {
+    pub herr: Herr,
+    /// Shape of `DRAWING_SHAPES` for the shapes tool.
+    pub shape: u8,
+    /// Snap to the grid, and show it.
+    pub grid: bool,
+}
+
+/// File menu of a drawing, after the new and open entries.
+pub(in crate::ui) fn drawing_file_menu() -> Vec<bar::Choice> {
+    let od = |d: OpD| Action::Impress(Op::Drawing(d));
+    vec![
+        rule(),
+        op("Guardar", "Ctrl+S", Action::Save),
+        op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs),
+        op("Exportar a PDF…", "", Action::ExportPdf),
+        op("Exportar la página como PNG…", "", od(OpD::Export(false))),
+        op("Exportar la página como SVG…", "", od(OpD::Export(true))),
+        op("Imprimir…", "Ctrl+P", Action::Print),
+    ]
+}
+/// Whether a file is an OpenDocument drawing (by its content, or a flat one by its root).
+pub(super) fn is_drawing(path: &Path) -> bool {
+    !path.as_os_str().is_empty() && crate::formats::odf(path) == Some(odf::Kind::Drawing)
+}
+
+/// A connection site of a shape as drawn: 0 top, 1 left, 2 bottom, 3 right.
+pub(in crate::ui) fn shape_pos(f: &ShapeView, k: u8) -> (f32, f32) {
+    let [x, y, w, h] = f.bbox;
+    let (cx, cy) = (x + w / 2., y + h / 2.);
+    let p = match k % 4 {
+        0 => (cx, y),
+        1 => (x, cy),
+        2 => (cx, y + h),
+        _ => (x + w, cy),
+    };
+    if f.rotation != 0. {
+        paint::rotate(p, f, f.rotation)
+    } else {
+        p
+    }
+}
+fn nearest_site(f: &ShapeView, p: (f32, f32)) -> u8 {
+    (0..4u8).min_by(|a, b| {
+        let d = |k| {
+            let q = shape_pos(f, k);
+            (q.0 - p.0).hypot(q.1 - p.1)
+        };
+        d(*a).total_cmp(&d(*b))
+    }).unwrap_or(0)
+}
+/// Ends of a line as drawn: its flips say which corner is the start.
+pub(in crate::ui) fn ends(f: &ShapeView) -> [(f32, f32); 2] {
+    let [x, y, w, h] = f.bbox;
+    let (fh, fv) = f.flip;
+    let a = (if fh { x + w } else { x }, if fv { y + h } else { y });
+    let b = (if fh { x } else { x + w }, if fv { y } else { y + h });
+    [a, b].map(|p| if f.rotation != 0. { paint::rotate(p, f, f.rotation) } else { p })
+}
+
+/// New boxes to align (`mode` 0..6 as in `ALIGNMENTS`) or distribute shapes. With one shape, it
+/// aligns to the page.
+pub(in crate::ui) fn align(bboxes: &[(u32, [f32; 4])], mode: u8, page: (f32, f32)) -> Vec<(u32, [f32; 4])> {
+    if bboxes.is_empty() {
+        return vec![];
+    }
+    let (x0, y0, x1, y1) = if bboxes.len() == 1 {
+        (0., 0., page.0, page.1)
+    } else {
+        bboxes.iter().fold((f32::MAX, f32::MAX, f32::MIN, f32::MIN), |m, (_, c)| (m.0.min(c[0]), m.1.min(c[1]), m.2.max(c[0] + c[2]), m.3.max(c[1] + c[3])))
+    };
+    bboxes
+        .iter()
+        .map(|(id, c)| {
+            let mut n = *c;
+            match mode {
+                0 => n[0] = x0,
+                1 => n[0] = (x0 + x1 - c[2]) / 2.,
+                2 => n[0] = x1 - c[2],
+                3 => n[1] = y0,
+                4 => n[1] = (y0 + y1 - c[3]) / 2.,
+                _ => n[1] = y1 - c[3],
+            }
+            (*id, n)
+        })
+        .collect()
+}
+/// Equal gaps between shapes, keeping the first and the last where they are.
+pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool) -> Vec<(u32, [f32; 4])> {
+    if bboxes.len() < 3 {
+        return vec![];
+    }
+    let (a, l) = if horizontal { (0, 2) } else { (1, 3) };
+    let mut v = bboxes.to_vec();
+    v.sort_by(|p, q| (p.1[a] + p.1[l] / 2.).total_cmp(&(q.1[a] + q.1[l] / 2.)));
+    let begin = v[0].1[a];
+    let end = v[v.len() - 1].1[a] + v[v.len() - 1].1[l];
+    let busy: f32 = v.iter().map(|c| c.1[l]).sum();
+    let stub = (end - begin - busy) / (v.len() - 1) as f32;
+    let mut pos = begin;
+    for c in &mut v {
+        c.1[a] = pos;
+        pos += c.1[l] + stub;
+    }
+    v
+}
+fn round(v: f32) -> f32 {
+    (v / GRID).round() * GRID
+}
+
+impl SlidesView {
+    pub(in crate::ui) fn set_drawing(&mut self, d: Option<Box<Drawing>>) {
+        self.without_notes |= d.is_some();
+        self.drawing = d;
+    }
+    pub(in crate::ui) fn is_drawing(&self) -> bool {
+        self.drawing.is_some()
+    }
+    /// The drawing tool in use, if it is not the selection one.
+    pub(super) fn tool(&self) -> Option<Herr> {
+        self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose)
+    }
+    pub(super) fn grid(&self) -> bool {
+        self.drawing.as_ref().is_some_and(|d| d.grid)
+    }
+    pub(super) fn snap(&self, p: (f32, f32)) -> (f32, f32) {
+        if self.grid() {
+            (round(p.0), round(p.1))
+        } else {
+            p
+        }
+    }
+    /// Move that leaves the top-left corner of `bbox` on the grid.
+    pub(super) fn snap_delta(&self, bbox: Option<[f32; 4]>, d: (f32, f32)) -> (f32, f32) {
+        match bbox.filter(|_| self.grid()) {
+            Some(c) => (round(c[0] + d.0) - c[0], round(c[1] + d.1) - c[1]),
+            None => d,
+        }
+    }
+    /// The edges a handle moves, on the grid.
+    pub(super) fn snap_box(&self, c: [f32; 4], handle: u8) -> [f32; 4] {
+        if !self.grid() {
+            return c;
+        }
+        let (mut x0, mut y0, mut x1, mut y1) = (c[0], c[1], c[0] + c[2], c[1] + c[3]);
+        if matches!(handle, 0 | 6 | 7) {
+            x0 = round(x0);
+        }
+        if matches!(handle, 2..=4) {
+            x1 = round(x1);
+        }
+        if matches!(handle, 0..=2) {
+            y0 = round(y0);
+        }
+        if matches!(handle, 4..=6) {
+            y1 = round(y1);
+        }
+        [x0, y0, (x1 - x0).max(1.), (y1 - y0).max(1.)]
+    }
+    /// Line ends of the selected line, on the screen.
+    pub(in crate::ui) fn screen_endpoints(&self, f: &ShapeView) -> [(f32, f32); 2] {
+        let s = self.position;
+        ends(f).map(|p| (s.ox + p.0 * s.k, s.oy + p.1 * s.k))
+    }
+    /// What starts a drag at a screen point: a line end.
+    pub(super) fn grip_at(&self, x: f32, y: f32) -> Option<Gesture> {
+        if self.sel.len() != 1 || self.text.is_some() {
+            return None;
+        }
+        let f = self.shape(self.sel[0]).filter(|f| f.line)?;
+        let e = self.screen_endpoints(f);
+        let k = e.iter().position(|p| (p.0 - x).abs() <= 6. && (p.1 - y).abs() <= 6.)?;
+        let end = ends(f);
+        Some(Gesture::Endpoint { id: f.id, k: k as u8, other: end[1 - k], point: end[k] })
+    }
+    /// Shape under a point other than `except`, to glue a connector end to.
+    fn shape_to_connect(&self, p: (f32, f32), except: Option<u32>) -> Option<&ShapeView> {
+        let tol = 6. / self.position.k.max(0.01);
+        self.shapes().iter().rev().filter(|f| Some(f.id) != except && !f.line).find(|f| {
+            let q = if f.rotation != 0. { paint::rotate(p, f, -f.rotation) } else { p };
+            let [x, y, w, h] = f.bbox;
+            q.0 >= x - tol && q.0 <= x + w + tol && q.1 >= y - tol && q.1 <= y + h + tol
+        })
+    }
+    fn union_at(&self, p: (f32, f32), except: Option<u32>) -> Option<(Union, (f32, f32))> {
+        let f = self.shape_to_connect(p, except)?;
+        let k = nearest_site(f, p);
+        Some((Union { shape: f.id, position: k }, shape_pos(f, k)))
+    }
+    /// Marks of the drawing tools: grid and what is being drawn.
+    pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(d) = &self.drawing else { return };
+        let s = self.position;
+        let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
+        if d.grid {
+            // Only the visible part, and never denser than one dot every 8 pixels.
+            let (sw, sh) = self.sizes();
+            let step = GRID * (8. / (GRID * s.k)).max(1.).ceil();
+            let l = s.canvas;
+            let (i0, i1) = (((l[0] - s.ox) / s.k / step).floor().max(0.) as i32, ((l[0] + l[2] - s.ox) / s.k / step).ceil().min(sw / step) as i32);
+            let (j0, j1) = (((l[1] - s.oy) / s.k / step).floor().max(0.) as i32, ((l[1] + l[3] - s.oy) / s.k / step).ceil().min(sh / step) as i32);
+            for i in i0..=i1 {
+                for j in j0..=j1 {
+                    let q = p((i as f32 * step, j as f32 * step));
+                    o.push(Command::Rect { x: q.0 - 0.5, y: q.1 - 0.5, w: 1.2, h: 1.2, color: 0x8C939D });
+                }
+            }
+        }
+        let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color: t.accent, dash });
+        let point = |o: &mut Vec<Command>, q: (f32, f32)| {
+            o.push(Command::Rect { x: q.0 - 4., y: q.1 - 4., w: 8., h: 8., color: t.accent });
+            o.push(Command::Rect { x: q.0 - 2.5, y: q.1 - 2.5, w: 5., h: 5., color: 0xFFFFFF });
+        };
+        let positions = |o: &mut Vec<Command>, f: &ShapeView| {
+            for k in 0..4 {
+                let q = p(shape_pos(f, k));
+                o.push(Command::Rect { x: q.0 - 3., y: q.1 - 3., w: 6., h: 6., color: 0xD9622B });
+            }
+        };
+        match &self.gesture {
+            Gesture::Create { from, until } => {
+                let (a, b) = (p(*from), p(*until));
+                match d.herr {
+                    Herr::Line | Herr::Arrow | Herr::Connector => {
+                        if d.herr == Herr::Connector {
+                            for q in [*from, *until] {
+                                if let Some(f) = self.shape_to_connect(q, None) {
+                                    positions(o, f);
+                                }
+                            }
+                        }
+                        line(o, a, b, Dash::Solid);
+                    }
+                    Herr::Ellipse => {
+                        let (cx, cy, rx, ry) = ((a.0 + b.0) / 2., (a.1 + b.1) / 2., (b.0 - a.0).abs() / 2., (b.1 - a.1).abs() / 2.);
+                        let v: Vec<(f32, f32)> = (0..=48).map(|i| i as f32 / 48. * std::f32::consts::TAU).map(|t| (cx + rx * t.cos(), cy + ry * t.sin())).collect();
+                        for w in v.windows(2) {
+                            line(o, w[0], w[1], Dash::Solid);
+                        }
+                    }
+                    _ => {
+                        let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs());
+                        o.push(Command::Overlay { x, y, w, h, color: t.accent, alpha: 0.08 });
+                        let dash = if d.herr == Herr::Text { Dash::Dashed } else { Dash::Solid };
+                        for (u, v) in [((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)), ((x + w, y + h), (x, y + h)), ((x, y + h), (x, y))] {
+                            line(o, u, v, dash);
+                        }
+                    }
+                }
+            }
+            Gesture::Freehand { points } => {
+                for w in points.windows(2) {
+                    line(o, p(w[0]), p(w[1]), Dash::Solid);
+                }
+            }
+            Gesture::Endpoint { id, other, point: q, .. } => {
+                if let Some(f) = self.shape_to_connect(*q, Some(*id)) {
+                    positions(o, f);
+                }
+                line(o, p(*other), p(*q), Dash::Dashed);
+                point(o, p(*q));
+            }
+            _ => {}
+        }
+    }
+}
+
+impl App {
+    pub fn new_drawing(&mut self) {
+        let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Dibujo {}", n))).unwrap_or(1);
+        let mut v = SlidesView::fresh(Editor::blank_drawing());
+        v.set_drawing(Some(Box::default()));
+        self.add_tab(trf!("Dibujo {}", n), View::Slides(Box::new(v)));
+    }
+    pub(in crate::ui) fn is_current_drawing(&mut self) -> bool {
+        self.slides().is_some_and(|v| v.is_drawing())
+    }
+    /// Shapes the order applies to, with their boxes as drawn.
+    fn selected(&mut self) -> Vec<(u32, [f32; 4])> {
+        let Some(v) = self.slides() else { return vec![] };
+        let ids: Vec<u32> = match &v.text {
+            Some(t) => vec![t.shape],
+            None => v.sel.clone(),
+        };
+        ids.iter().filter_map(|id| v.shape(*id).map(|f| (*id, f.bbox))).collect()
+    }
+    pub(super) fn drawing_op(&mut self, d: OpD) -> Option<WindowCommand> {
+        let ids: Vec<u32> = self.selected().iter().map(|x| x.0).collect();
+        let list = |v: Vec<(String, Action)>| v.into_iter().map(|(n, a)| op(n, "", a)).collect::<Vec<_>>();
+        let od = |d: OpD| Action::Impress(Op::Drawing(d));
+        match d {
+            OpD::New => self.new_drawing(),
+            OpD::Herr(k) => {
+                if let Err(e) = self.prepare_slides() {
+                    self.notify(e);
+                    return None;
+                }
+                let v = self.slides()?;
+                v.leave_text();
+                let drawing = v.drawing.as_mut()?;
+                drawing.herr = TOOLS.get(k as usize).copied().unwrap_or_default();
+            }
+            OpD::ShapesMenu => {
+                let current = self.slides().and_then(|v| v.drawing.as_ref().map(|d| d.shape)).unwrap_or(0);
+                let v = list(DRAWING_SHAPES.iter().enumerate().map(|(k, f)| (format!("{}{}", if k as u8 == current { "✓ " } else { "     " }, crate::lang::tr(f.0)), od(OpD::Shape(k as u8)))).collect());
+                self.menu_op(Op::Drawing(d), v);
+            }
+            OpD::Shape(k) => {
+                let v = self.slides()?;
+                if let Some(drawing) = v.drawing.as_mut() {
+                    drawing.shape = k.min(DRAWING_SHAPES.len() as u8 - 1);
+                    drawing.herr = Herr::Shape;
+                }
+            }
+            OpD::WidthMenu => {
+                let v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Width(k as u8)))).collect());
+                self.menu_op(Op::Drawing(d), v);
+            }
+            OpD::Width(k) => {
+                let g = WIDTHS[k as usize % WIDTHS.len()];
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_line(v.current, &ids, Some(g), None));
+            }
+            OpD::DashMenu => {
+                let v = list(DASHES.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::DashStyle(k as u8)))).collect());
+                self.menu_op(Op::Drawing(d), v);
+            }
+            OpD::DashStyle(k) => {
+                let g = DASHES[k as usize % DASHES.len()].1;
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_line(v.current, &ids, None, Some(g)));
+            }
+            OpD::ArrowheadsMenu => {
+                let v = list(ENDS.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::Arrowheads(k as u8)))).collect());
+                self.menu_op(Op::Drawing(d), v);
+            }
+            OpD::Arrowheads(k) => {
+                let (_, a, b) = ENDS[k as usize % ENDS.len()];
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_arrowheads(v.current, &ids, Some(a), Some(b)));
+            }
+            OpD::Flip(h) => {
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.flip_shapes(v.current, &ids, h));
+            }
+            OpD::AlignMenu => {
+                let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(*n, "", od(OpD::Align(k as u8)))).collect();
+                v.extend([rule(), op("Distribuir en horizontal", "", od(OpD::Distribute(true))), op("Distribuir en vertical", "", od(OpD::Distribute(false)))]);
+                self.menu_op(Op::Drawing(d), v);
+            }
+            OpD::Align(_) | OpD::Distribute(_) => {
+                let bboxes = self.selected();
+                let page = self.slides()?.sizes();
+                let new_items = match d {
+                    OpD::Align(k) => align(&bboxes, k, page),
+                    OpD::Distribute(h) => distribute(&bboxes, h),
+                    _ => vec![],
+                };
+                if new_items.is_empty() {
+                    self.notify(if matches!(d, OpD::Distribute(_)) { "Para distribuir hacen falta tres formas o más" } else { "Elige antes una forma" });
+                    return None;
+                }
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_boxes(v.current, &new_items));
+            }
+            OpD::Grid => {
+                if let Some(drawing) = self.slides()?.drawing.as_mut() {
+                    drawing.grid = !drawing.grid;
+                }
+            }
+            OpD::NewPage => {
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    let i = v.editor.as_mut().ok_or("no se puede editar")?.new_slide(Some(v.current), 0)?;
+                    v.go_to(i)
+                });
+            }
+            OpD::Export(svg) => return self.request_image(svg),
+        }
+        None
+    }
+    /// Esc drops the drawing tool. Says whether the key was used.
+    pub(in crate::ui) fn drawing_key(&mut self, k: Key) -> bool {
+        let Some(v) = self.slides() else { return false };
+        if k != Key::Esc || v.tool().is_none() {
+            return false;
+        }
+        if let Some(d) = v.drawing.as_mut() {
+            d.herr = Herr::Choose;
+        }
+        v.gesture = Gesture::Nothing;
+        true
+    }
+    /// Press with a drawing tool.
+    pub(super) fn tool_click(&mut self, sx: f32, sy: f32) {
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.leave_text();
+        v.sel.clear();
+        let p = v.snap((sx, sy));
+        v.gesture = match v.tool() {
+            Some(Herr::Freehand) => Gesture::Freehand { points: vec![(sx, sy)] },
+            Some(_) => Gesture::Create { from: p, until: p },
+            None => Gesture::Nothing,
+        };
+    }
+    /// Drag of the drawing gestures.
+    pub(super) fn drawing_drag(&mut self, sx: f32, sy: f32) -> Cursor {
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return Cursor::Arrow };
+        let k = v.position.k.max(0.01);
+        let p = v.snap((sx, sy));
+        match &mut v.gesture {
+            Gesture::Create { until, .. } => *until = p,
+            Gesture::Freehand { points } => {
+                let u = points.last().copied().unwrap_or((sx, sy));
+                if (u.0 - sx).hypot(u.1 - sy) * k >= 2. && points.len() < 20_000 {
+                    points.push((sx, sy));
+                }
+            }
+            Gesture::Endpoint { point, .. } => *point = p,
+            _ => {}
+        }
+        Cursor::Crosshair
+    }
+    /// Release of the drawing gestures.
+    pub(super) fn drawing_release(&mut self, g: Gesture) {
+        let Some(v) = self.slides() else { return };
+        let k = v.position.k.max(0.01);
+        let herr = v.tool().unwrap_or_default();
+        let shape = v.drawing.as_ref().map_or(0, |d| d.shape) as usize;
+        match g {
+            Gesture::Create { from, until } => {
+                let short = (until.0 - from.0).hypot(until.1 - from.1) * k < 4.;
+                let linear = matches!(herr, Herr::Line | Herr::Arrow | Herr::Connector);
+                // A click without dragging leaves a shape of a usual size.
+                let until = if !short {
+                    until
+                } else if linear {
+                    (from.0 + 100., from.1)
+                } else if herr == Herr::Text {
+                    (from.0 + 200., from.1 + 30.)
+                } else {
+                    (from.0 + 100., from.1 + 70.)
+                };
+                let bbox = [from.0.min(until.0), from.1.min(until.1), (until.0 - from.0).abs().max(1.), (until.1 - from.1).abs().max(1.)];
+                let mut joins = [None, None];
+                let (mut a, mut b) = (from, until);
+                if herr == Herr::Connector {
+                    if let Some((u, q)) = v.union_at(from, None) {
+                        (joins[0], a) = (Some(u), q);
+                    }
+                    if let Some((u, q)) = v.union_at(until, None).filter(|x| Some(x.0.shape) != joins[0].map(|u| u.shape)) {
+                        (joins[1], b) = (Some(u), q);
+                    }
+                }
+                let text = herr == Herr::Text;
+                self.with_slides(|v, _| {
+                    let i = v.current;
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    let id = match herr {
+                        Herr::Line => e.insert_line(i, a, b, ["none", "none"], [None, None])?,
+                        Herr::Arrow | Herr::Connector => e.insert_line(i, a, b, ["none", "triangle"], joins)?,
+                        Herr::Rect => e.insert_geometry(i, "Rectángulo", "rect", bbox)?,
+                        Herr::Ellipse => e.insert_geometry(i, "Elipse", "ellipse", bbox)?,
+                        Herr::Shape => {
+                            let (n, g) = DRAWING_SHAPES[shape.min(DRAWING_SHAPES.len() - 1)];
+                            e.insert_geometry(i, n, g, bbox)?
+                        }
+                        Herr::Text => e.insert_text_box(i, bbox)?,
+                        _ => return Ok(()),
+                    };
+                    v.sel = vec![id];
+                    if text {
+                        v.text = Some(InText { shape: id, body: 0, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], x: None });
+                    }
+                    Ok(())
+                });
+                let fonts = &mut self.fonts;
+                if let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    // Like Draw: one shape per tool pick.
+                    if let Some(d) = v.drawing.as_mut() {
+                        d.herr = Herr::Choose;
+                    }
+                    if text {
+                        v.ensure(fonts);
+                        if let Some(t) = v.text.clone() {
+                            let c = v.shape(t.shape).and_then(|f| f.text.as_ref()).map_or(0, |x| x.body);
+                            if let Some(x) = &mut v.text {
+                                x.body = c;
+                            }
+                        }
+                    }
+                }
+            }
+            Gesture::Freehand { points } => {
+                if points.len() < 2 {
+                    return;
+                }
+                // Closed if it ends near where it started.
+                let (a, b) = (points[0], points[points.len() - 1]);
+                let closed = points.len() > 3 && (a.0 - b.0).hypot(a.1 - b.1) * k < 10.;
+                let points = simplify(&points, 0.6 / k);
+                self.with_slides(|v, _| {
+                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_freeform(v.current, &points, closed)?;
+                    v.sel = vec![id];
+                    Ok(())
+                });
+                if let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()) {
+                    d.herr = Herr::Choose;
+                }
+            }
+            Gesture::Endpoint { id, k: side, other, point } => {
+                let i = v.current;
+                let before = v.editor.as_mut().map(|e| e.joins(i, id)).unwrap_or_default();
+                let connector = before.iter().any(Option::is_some);
+                let mut joins = before;
+                let mut point = point;
+                joins[side as usize] = None;
+                if connector {
+                    if let Some((u, q)) = v.union_at(point, Some(id)) {
+                        (joins[side as usize], point) = (Some(u), q);
+                    }
+                }
+                let (a, b) = if side == 0 { (point, other) } else { (other, point) };
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_ends(v.current, id, a, b, joins));
+            }
+            _ => {}
+        }
+    }
+    /// Right-click menu of a drawing.
+    pub(super) fn drawing_menu(&mut self, x: f32, y: f32) {
+        let f = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.ensure(f);
+        let s = v.position;
+        let od = |d: OpD| Action::Impress(Op::Drawing(d));
+        let mut o = vec![];
+        if inside(s.panel, x, y) {
+            if let Some(i) = v.thumb_at(x, y) {
+                let _ = v.go_to(i);
+                v.panel_focus = true;
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide))]);
+            }
+        } else {
+            v.panel_focus = false;
+            let (sx, sy) = v.to_slide(x, y);
+            match v.shape_at(sx, sy) {
+                Some(id) => {
+                    if !v.sel.contains(&id) && v.text.as_ref().is_none_or(|t| t.shape != id) {
+                        v.leave_text();
+                        v.sel = vec![id];
+                    }
+                    let multiline = v.sel.len() > 1;
+                    o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
+                    o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
+                    o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
+                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
+                }
+                None => {
+                    v.leave_text();
+                    v.sel.clear();
+                    let grid = v.grid();
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op(format!("{}{}", if grid { "✓ " } else { "" }, crate::lang::tr("Ajustar a la rejilla")), "", od(OpD::Grid)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0))]);
+                }
+            }
+        }
+        if !o.is_empty() {
+            self.menu_pos = (x, y);
+            self.open_menu(x, y, o);
+        }
+    }
+    /// Toolbar of the drawings.
+    pub(in crate::ui) fn drawing_bar(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        use bar::Icon;
+        let y = TAB_HEIGHT + BAR_HEIGHT;
+        let height = bar::FORMAT_BAR_HEIGHT;
+        o.push(Command::Rect { x: 0., y, w: aw, h: height, color: t.bar });
+        o.push(Command::Rect { x: 0., y: y + height - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
+        let Some(v) = self.slides() else { return };
+        let e = v.appearance();
+        let (herr, grid) = v.drawing.as_ref().map_or((Herr::Choose, false), |d| (d.herr, d.grid));
+        let m = y + height / 2.;
+        enum B {
+            I(Icon, Action),
+            H(Herr),
+            D(&'static str, bool, Action),
+            L(String, f32, Action),
+            Separator,
+        }
+        use B::*;
+        let od = |d: OpD| Action::Impress(Op::Drawing(d));
+        let mut v = vec![I(Icon::Undo, Action::Undo), I(Icon::Redo, Action::Redo), Separator];
+        v.extend(TOOLS.iter().map(|h| H(*h)));
+        v.extend([
+            L("Formas".into(), 74., od(OpD::ShapesMenu)),
+            D("img", false, Action::Image),
+            Separator,
+            I(Icon::Fill(None), Action::MenuColor(true)),
+            D("color", false, Action::Impress(Op::OutlineMenu)),
+            L("Grosor".into(), 70., od(OpD::WidthMenu)),
+            L("Trazo".into(), 62., od(OpD::DashMenu)),
+            L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
+            Separator,
+            L("Organizar".into(), 88., Action::Impress(Op::ArrangeMenu)),
+            L("Alinear".into(), 72., od(OpD::AlignMenu)),
+            Separator,
+            D("rejilla", grid, od(OpD::Grid)),
+            Separator,
+            D("N", e.bold, Action::Bold),
+            D("K", e.italic, Action::Italic),
+            D("S", e.underline, Action::Underline),
+            I(Icon::Char(e.color), Action::MenuColor(false)),
+            L(e.font.clone(), 104., Action::FontsMenu),
+        ]);
+        let mut x = 6.;
+        for b in v {
+            if x > aw - 30. {
+                break;
+            }
+            let (c, a) = match b {
+                Separator => {
+                    o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
+                    x += 7.;
+                    continue;
+                }
+                I(i, a) => {
+                    let c = self.checkbox(o, x, 28., false, a, t);
+                    let gray = a == Action::Undo && !e.can.0 || a == Action::Redo && !e.can.1;
+                    self.icon(o, i, c[0] + 14., m, if gray { t.line } else { t.text }, t);
+                    x += 29.;
+                    (c, a)
+                }
+                H(h) => {
+                    let k = TOOLS.iter().position(|x| *x == h).unwrap_or(0) as u8;
+                    let a = od(OpD::Herr(k));
+                    let c = self.checkbox(o, x, 28., herr == h, a, t);
+                    tool_icon(o, h, c[0] + 14., m, t.text);
+                    x += 29.;
+                    (c, a)
+                }
+                D(s, active, a) => {
+                    let w = if matches!(s, "N" | "K" | "S") { 26. } else { 28. };
+                    let c = self.checkbox(o, x, w, active, a, t);
+                    let (cx, cy) = (c[0] + w / 2., m);
+                    // B, I and U in English, like the other toolbars.
+                    let letter = crate::ui::bar::format_letter(s, a);
+                    match s {
+                        "img" => {
+                            o.extend(render::frame(cx - 7., cy - 6., 14., 12., 1.3, t.text));
+                            o.push(Command::Polygon { points: vec![(cx - 6., cy + 5.), (cx - 1., cy - 1.), (cx + 2., cy + 2.), (cx + 4., cy), (cx + 6., cy + 5.)], color: t.text });
+                        }
+                        "color" => {
+                            o.extend(render::frame(cx - 6., cy - 7., 12., 10., 1.6, t.text));
+                            o.push(Command::Rect { x: cx - 7., y: cy + 5., w: 14., h: 3., color: 0x2F6FB3 });
+                        }
+                        "rejilla" => {
+                            for i in 0..4 {
+                                for j in 0..4 {
+                                    o.push(Command::Rect { x: cx - 6. + i as f32 * 4., y: cy - 6. + j as f32 * 4., w: 1.6, h: 1.6, color: t.text });
+                                }
+                            }
+                        }
+                        "N" | "K" => {
+                            let face = self.fonts.find("Carlito", s == "N", s == "K");
+                            let shape = self.fonts.shape_text(&face, letter);
+                            o.push(Command::Text { x: cx - shape.width * 7.5, y: cy + 5., size: 15., color: t.text, shape, rotation: 0. });
+                        }
+                        _ => {
+                            self.label(o, letter, cx, cy, 15., t.text, true);
+                        }
+                    }
+                    x += w + 1.;
+                    (c, a)
+                }
+                L(s, w, a) => {
+                    let c = self.checkbox(o, x, w, a == od(OpD::ShapesMenu) && herr == Herr::Shape, a, t);
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
+                    self.clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
+                    let fx = x + w - 9.;
+                    for (a0, b0) in [((fx - 3., m - 1.5), (fx, m + 1.5)), ((fx, m + 1.5), (fx + 3., m - 1.5))] {
+                        o.push(Command::Line { x0: a0.0, y0: a0.1, x1: b0.0, y1: b0.1, thickness: 1.3, color: t.muted, dash: Dash::Solid });
+                    }
+                    x += w + 2.;
+                    (c, a)
+                }
+            };
+            if let Action::Impress(op) = a {
+                if inside(c, self.mouse.0, self.mouse.1) {
+                    let s = op_help(op);
+                    if !s.is_empty() {
+                        self.help = Some((s, c[0], c[1] + c[3]));
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Icon of a tool, centred on (x, y).
+fn tool_icon(o: &mut Vec<Command>, h: Herr, x: f32, y: f32, c: u32) {
+    let l = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32)| o.push(Command::Line { x0: x + a.0, y0: y + a.1, x1: x + b.0, y1: y + b.1, thickness: 1.4, color: c, dash: Dash::Solid });
+    match h {
+        Herr::Choose => o.push(Command::Polygon { points: [(-4., -7.), (-4., 6.), (-1., 3.), (2., 8.), (4., 7.), (1., 2.), (5., 2.)].iter().map(|p| (x + p.0, y + p.1)).collect(), color: c }),
+        Herr::Line => l(o, (-7., 6.), (7., -6.)),
+        Herr::Arrow => {
+            l(o, (-7., 6.), (6., -5.));
+            o.push(Command::Polygon { points: [(7., -7.), (1., -5.), (5., -1.)].iter().map(|p| (x + p.0, y + p.1)).collect(), color: c });
+        }
+        Herr::Connector => {
+            o.extend(render::frame(x - 8., y + 2., 6., 5., 1.3, c));
+            o.extend(render::frame(x + 2., y - 7., 6., 5., 1.3, c));
+            l(o, (-5., 2.), (-5., -4.5));
+            l(o, (-5., -4.5), (2., -4.5));
+        }
+        Herr::Freehand => {
+            let v: Vec<(f32, f32)> = (0..=12).map(|i| i as f32 / 12.).map(|t| (-7. + 14. * t, 4. * (t * 9.).sin() - 1.)).collect();
+            for w in v.windows(2) {
+                l(o, w[0], w[1]);
+            }
+        }
+        Herr::Rect => o.extend(render::frame(x - 7., y - 5., 14., 10., 1.4, c)),
+        Herr::Ellipse => {
+            let v: Vec<(f32, f32)> = (0..=20).map(|i| i as f32 / 20. * std::f32::consts::TAU).map(|t| (7.5 * t.cos(), 5.5 * t.sin())).collect();
+            for w in v.windows(2) {
+                l(o, w[0], w[1]);
+            }
+        }
+        Herr::Shape => {
+            let v: Vec<(f32, f32)> = (0..=10).map(|i| {
+                let a = (i as f32 * 36. - 90.).to_radians();
+                let r = if i % 2 == 0 { 7.5 } else { 3.2 };
+                (r * a.cos(), r * a.sin() + 0.8)
+            }).collect();
+            for w in v.windows(2) {
+                l(o, w[0], w[1]);
+            }
+        }
+        Herr::Text => {
+            l(o, (-6., -6.), (6., -6.));
+            l(o, (0., -6.), (0., 7.));
+            l(o, (-2.5, 7.), (2.5, 7.));
+        }
+    }
+}
+
+/// Drops points that add nothing to a freehand line (Ramer-Douglas-Peucker).
+pub(in crate::ui) fn simplify(v: &[(f32, f32)], tol: f32) -> Vec<(f32, f32)> {
+    if v.len() < 3 {
+        return v.to_vec();
+    }
+    let mut save = vec![false; v.len()];
+    save[0] = true;
+    save[v.len() - 1] = true;
+    let mut stack = vec![(0, v.len() - 1)];
+    while let Some((a, b)) = stack.pop() {
+        let (p, q) = (v[a], v[b]);
+        let l = (q.0 - p.0).hypot(q.1 - p.1);
+        let far = |r: (f32, f32)| if l < 1e-6 { (r.0 - p.0).hypot(r.1 - p.1) } else { ((q.0 - p.0) * (p.1 - r.1) - (p.0 - r.0) * (q.1 - p.1)).abs() / l };
+        let Some((k, d)) = (a + 1..b).map(|k| (k, far(v[k]))).max_by(|x, y| x.1.total_cmp(&y.1)) else { continue };
+        if d > tol {
+            save[k] = true;
+            stack.push((a, k));
+            stack.push((k, b));
+        }
+    }
+    v.iter().zip(save).filter(|x| x.1).map(|x| *x.0).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn align_and_distribute() {
+        let c = [(1, [10., 10., 20., 20.]), (2, [50., 30., 10., 40.]), (3, [100., 0., 30., 10.])];
+        let a = align(&c, 0, (500., 400.));
+        assert!(a.iter().all(|x| x.1[0] == 10.));
+        let a = align(&c, 2, (500., 400.));
+        assert!(a.iter().all(|x| x.1[0] + x.1[2] == 130.));
+        let a = align(&c, 4, (500., 400.));
+        assert!(a.iter().all(|x| x.1[1] + x.1[3] / 2. == 35.));
+        // One shape goes to the page.
+        assert_eq!(align(&c[..1], 1, (500., 400.))[0].1, [240., 10., 20., 20.]);
+        let d = distribute(&c, true);
+        let gaps: Vec<f32> = d.windows(2).map(|w| w[1].1[0] - (w[0].1[0] + w[0].1[2])).collect();
+        assert!((gaps[0] - gaps[1]).abs() < 1e-4 && d[0].1[0] == 10. && d[2].1[0] == 100.);
+        assert!(distribute(&c[..2], false).is_empty());
+    }
+    #[test]
+    fn freehand_without_extra_points() {
+        let v: Vec<(f32, f32)> = (0..100).map(|i| (i as f32, 0.)).chain((0..50).map(|i| (99., i as f32))).collect();
+        let s = simplify(&v, 0.5);
+        assert_eq!(s, vec![(0., 0.), (99., 0.), (99., 49.)]);
+    }
+    #[test]
+    fn endpoints_and_spots_of_a_shape() {
+        let f = ShapeView { bbox: [10., 20., 100., 50.], flip: (true, false), line: true, ..Default::default() };
+        assert_eq!(ends(&f), [(110., 20.), (10., 70.)]);
+        let r = ShapeView { bbox: [0., 0., 100., 50.], rotation: 90., ..Default::default() };
+        let p = shape_pos(&r, 0);
+        assert!((p.0 - 75.).abs() < 1e-3 && (p.1 - 25.).abs() < 1e-3, "{p:?}");
+        assert_eq!(nearest_site(&ShapeView { bbox: [0., 0., 10., 10.], ..Default::default() }, (100., 5.)), 3);
+    }
+}
