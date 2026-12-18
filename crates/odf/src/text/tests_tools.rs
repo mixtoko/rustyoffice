@@ -108,3 +108,28 @@ fn table_formulas_both_ways() {
     let x = part(&f.bytes().unwrap(), "word/document.xml");
     assert!(x.contains("=A1*B1") && x.contains("=SUM(A1:B1)"), "{x}");
 }
+
+#[test]
+fn frame_side_and_position_both_ways() {
+    use document::edit::{FramePosition, NewShape, ShapeKind};
+    use document::{RelativeTo, WrapSide};
+    let mut e = Editor::blank();
+    let a = e.start();
+    e.write((a, a), "texto", &[]).unwrap();
+    let s = (TextPos { i: 5, ..a }, TextPos { i: 5, ..a });
+    let c = NewShape { kind: ShapeKind::TextBox, fill: None, shape_outline: Some((0.75, 0)), text: "nota".into(), width: 100., height: 50., x: Some(50.), y: 0. };
+    let s = e.insert_shape(s, &c).unwrap();
+    let id = e.object_at(TextPos { p: a.p, i: 5 }).unwrap();
+    e.set_frame_position(s, id, &FramePosition { h: (RelativeTo::Page, 72.), v: (RelativeTo::Text, 10.), side: WrapSide::Right }).unwrap();
+    let o = from_docx(&e.bytes().unwrap()).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("style:wrap=\"right\"") && c.contains("style:horizontal-rel=\"page\""), "{c}");
+    let mut f = editor(&to_docx(&o.bytes).unwrap().bytes);
+    let x = part(&f.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("wrapText=\"right\""), "{x}");
+    let id = f.object_at(TextPos { p: f.start().p, i: 5 }).or_else(|| f.object_at(TextPos { p: f.start().p, i: 0 })).unwrap();
+    let p = f.frame_position(id).unwrap();
+    assert_eq!((p.h.0, p.side), (RelativeTo::Page, WrapSide::Right));
+    assert!((p.h.1 - 72.).abs() < 0.5, "{p:?}");
+}

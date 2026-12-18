@@ -419,6 +419,7 @@ pub fn vml_picture(shape: &E, style: &str, mut im: Image) -> Image {
             h_align: Some(HAlign::Center),
             v_align: Some(VAlign::Center),
             fitting: if get("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
+            side: WrapSide::Both,
             margin: 0.,
         });
     }

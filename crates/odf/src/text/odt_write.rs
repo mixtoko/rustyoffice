@@ -1013,7 +1013,12 @@ impl OdtWriter<'_> {
             None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
             Some(a) => {
                 let wrap = match a.fitting {
-                    Wrap::Square => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    Wrap::Square => match a.side {
+                        WrapSide::Both => "style:wrap=\"parallel\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Left => "style:wrap=\"left\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Right => "style:wrap=\"right\" style:number-wrapped-paragraphs=\"no-limit\"",
+                        WrapSide::Largest => "style:wrap=\"dynamic\" style:number-wrapped-paragraphs=\"no-limit\"",
+                    },
                     Wrap::TopAndBottom => "style:wrap=\"none\"",
                     Wrap::Behind => "style:wrap=\"run-through\" style:run-through=\"background\"",
                     Wrap::InFront => "style:wrap=\"run-through\" style:run-through=\"foreground\"",

@@ -274,8 +274,19 @@ pub struct Anchor {
     pub h_align: Option<HAlign>,
     pub v_align: Option<VAlign>,
     pub fitting: Wrap,
+    /// For `Square`: the side the text goes on.
+    pub side: WrapSide,
     /// Spacing from the surrounding text.
     pub margin: f32,
+}
+/// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WrapSide {
+    #[default]
+    Both,
+    Left,
+    Right,
+    Largest,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Image {

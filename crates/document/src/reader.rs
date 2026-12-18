@@ -688,6 +688,7 @@ impl DocReader<'_> {
                 h: pos("positionH", RelativeTo::Text),
                 v: pos("positionV", RelativeTo::Text),
                 fitting: aj,
+                side: ["wrapSquare", "wrapTight", "wrapThrough"].iter().find_map(|k| a.child(k)).map_or(WrapSide::Both, |w| crate::wrap_side(w.attr("wrapText"))),
                 behind: matches!(a.attr("behindDoc"), Some("1" | "true")),
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
             }
@@ -742,6 +743,7 @@ impl DocReader<'_> {
                     Some("topAndBottom") => Wrap::TopAndBottom,
                     _ => Wrap::Nothing,
                 },
+                side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
                 behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
                 distance: [0., 9., 0., 9.],
             }

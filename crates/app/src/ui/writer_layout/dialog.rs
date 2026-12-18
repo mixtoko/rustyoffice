@@ -40,6 +40,7 @@ pub(super) enum Target {
     TableFormula,
     TableProps,
     TableAutoFormat,
+    FramePosition(u32),
 }
 pub(super) struct Dialog {
     pub title: String,
@@ -266,6 +267,7 @@ impl App {
             Target::TableFormula => self.accept_formula(&d),
             Target::TableProps => self.accept_table_props(&d),
             Target::TableAutoFormat => self.accept_autoformat(&d),
+            Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
             Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
             _ => self.accept_object(&d),

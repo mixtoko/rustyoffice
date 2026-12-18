@@ -21,6 +21,7 @@ pub(crate) struct Piece {
 struct Excluded {
     bbox: [f32; 4],
     whole: bool,
+    side: WrapSide,
 }
 #[derive(Clone, Default)]
 struct PageState {
@@ -495,9 +496,15 @@ impl<'a> Engine<'a> {
                 }
                 let end = c[1] + c[3];
                 let (left, right) = (c[0] - cx - a, cx + b - c[0] - c[2]);
-                if e.whole || left.max(right) < 40. {
+                // The side the text may take, if it has room.
+                let room = match e.side {
+                    WrapSide::Left => left,
+                    WrapSide::Right => right,
+                    _ => left.max(right),
+                };
+                if e.whole || room < 40. {
                     down = Some(down.map_or(end, |v| v.max(end)));
-                } else if left >= right {
+                } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left >= right {
                     b = c[0] - cx;
                 } else {
                     a = c[0] + c[2] - cx;
@@ -543,6 +550,7 @@ impl<'a> Engine<'a> {
                 g.exclusions.push(Excluded {
                     bbox: [x - k[3], y - k[0], o.width + k[1] + k[3], o.height + k[0] + k[2]],
                     whole: an.fitting == Wrap::TopAndBottom,
+                    side: an.side,
                 });
             }
         }

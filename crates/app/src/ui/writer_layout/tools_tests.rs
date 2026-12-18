@@ -123,3 +123,37 @@ fn table_formula_properties_and_styles_from_menu() {
     let tables = vw(&mut b).document().unwrap().sections[0].blocks.iter().filter(|x| matches!(x, document::Block::Table(_))).count();
     assert_eq!(tables, 2);
 }
+
+#[test]
+fn text_box_position_and_side() {
+    let mut b = bench("Texto");
+    // A text box from Insert > Text box, which is wrapped around.
+    b.app.writer_layout_cmd(Am::Shape(0));
+    if let Some((_, Value::Lines(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(0) {
+        *c = TextField::new("nota");
+    }
+    accept(&mut b);
+    let id = {
+        let e = vw(&mut b).editor().unwrap();
+        let p = e.start().p;
+        (0..10).find_map(|i| e.object_at(document::edit::TextPos { p, i })).expect("el cuadro")
+    };
+    // Its position: against the page across, the paragraph down, text only after it.
+    let tab = b.app.layout_tab();
+    let d = |fields| super::dialog::Dialog::new("Posición", super::dialog::Target::FramePosition(id), fields, tab);
+    let fields = vec![
+        ("Horizontal: desde", Value::Choose(0, vec!["Página".into(), "Margen".into(), "Columna".into()])),
+        ("Distancia horizontal (cm)", Value::Text(TextField::new("3"))),
+        ("Vertical: desde", Value::Choose(2, vec!["Página".into(), "Margen".into(), "Párrafo".into()])),
+        ("Distancia vertical (cm)", Value::Text(TextField::new("x"))),
+        ("El texto va", Value::Choose(2, vec![])),
+    ];
+    b.app.writer_layout.dialog = Some(d(fields));
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 3, "1");
+    accept(&mut b);
+    let f = vw(&mut b).editor().unwrap().frame_position(id).unwrap();
+    assert_eq!((f.h.0, f.v.0, f.side), (document::RelativeTo::Page, document::RelativeTo::Text, document::WrapSide::Right));
+    assert!((f.h.1 - 3. * CM).abs() < 0.1);
+}
