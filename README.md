@@ -1,63 +1,63 @@
-# Oficina
+# RustyOffice
 
-Suite ofimática ligera para Linux, escrita en Rust: abre y edita Word y Excel, enseña PowerPoint y exporta a PDF. Arranca en décimas de segundo y, parada, no gasta CPU.
+**A fast, lightweight office suite written in Rust.** It opens and edits Word, Excel and PowerPoint files, starts in a few dozen milliseconds and uses no CPU while idle.
 
-## Componentes
-| | Para | Abre |
+> **Status: pre-alpha.** RustyOffice is usable for everyday documents on Linux, but it is young and under heavy development. Keep backups of anything important. Windows and macOS builds are on the way.
+
+[Leer en español](README.es.md)
+
+## The suite
+| App | For | Opens and saves |
 |---|---|---|
-| **Folio** (`folio`) | textos | `.docx`, `.docm`, `.dotx`; `.odt`, `.ott`, `.doc` y `.rtf` van a "Ver con LibreOffice" |
-| **Ábaco** (`abaco`) | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`; `.ods`, `.ots` y `.xls` van a "Ver con LibreOffice" |
-| **Proyector** (`proyector`) | presentaciones | `.pptx`, `.ppsx`, `.potx`; `.odp`, `.otp` y `.ppt` van a "Ver con LibreOffice" |
-| **Oficina** (`oficina`) | lanzador | documento nuevo, abrir y recientes |
+| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv` |
+| **RustyImpress** | presentations | `.pptx`, `.ppsx`, `.potx` (view and present) |
+| **RustyOffice** | launcher | new document, open, recent files |
 
-Es un solo programa: `folio`, `abaco` y `proyector` son enlaces a `oficina` (o `oficina --componente folio`). Cada componente tiene su ventana, su icono y sus pestañas, solo de su tipo; lo que se abra de otro tipo pasa a su componente. `oficina archivo...` reparte los archivos sin abrir el lanzador. Los recientes (50 como mucho) son de todos y están en `~/.local/state/oficina/recientes`; en cada componente, en Archivo › Recientes. Los nombres viven en `crates/app/src/componente.rs`.
+OpenDocument (`.odt`, `.ods`, `.odp`) and legacy Office (`.doc`, `.xls`, `.ppt`) support is being built. Until then those files open through LibreOffice, if it is installed.
 
-## Instalar
-`./instalar.sh` la pone en `~/.local` sin root, y también la actualiza (`--quitar` la desinstala, recientes incluidos). No cambia los programas predeterminados: aparece en "Abrir con". Lo que antes se abría con Oficina pasa a su componente, que es el mismo programa.
-
-## Qué hace
-| | Ver | Editar |
+## Why
+| | LibreOffice | RustyOffice |
 |---|---|---|
-| Excel (`.xlsx`, `.xlsm`, `.csv`) | celdas, formatos, gráficos, imágenes, formato condicional, comentarios, filtros | valores, 149 funciones con recálculo, formato, filas y columnas, hojas, combinar, inmovilizar, ordenar, filtrar, rellenar, crear, mover y quitar gráficos, configurar página |
-| Word (`.docx`, `.docm`) | páginas con encabezados, notas, tablas, imágenes, columnas, comentarios | texto, estilos, letra y párrafo, listas, tablas, imágenes, saltos de página, configurar página, encabezado y pie |
-| PowerPoint (`.pptx`, `.ppsx`, `.potx`) | diapositivas, formas, tablas, gráficos, SmartArt, notas del orador, presentación a pantalla completa | no |
+| Time to show a small document | about 0.6 s | about 0.03 s |
+| Memory with a small document | about 380 MB | about 15 MB |
+| CPU while idle | low | 0 % (it only redraws when something changes) |
 
-Todo lo anterior se exporta a PDF con texto buscable o se imprime desde el visor de PDF.
+Measured on the author's Linux PC with a release build. LibreOffice figures are for a headless conversion, so they are a rough guide, not a like-for-like comparison.
 
-**Guardar no pierde nada.** Lo que Oficina no entiende se conserva tal cual. Antes de sustituir el archivo se comprueba la copia nueva volviéndola a leer, y se cambia de una vez. Si otro programa modificó el archivo mientras tanto, pregunta.
+**Saving never loses what RustyOffice does not understand.** Edits are applied to the original file: unknown parts are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 
-## Atajos
-| Atajo | Acción |
-|---|---|
-| Ctrl+O, arrastrar o `oficina archivo...` | Abrir (en la ventana de su componente) |
-| Ctrl+Mayús+N | Documento nuevo del componente (Ctrl+N es negrita) |
-| Ctrl+S, Ctrl+Mayús+S, Ctrl+P | Guardar, guardar como, imprimir |
-| Ctrl+Z, Ctrl+Y | Deshacer, rehacer |
-| Ctrl+F, Ctrl+H | Buscar, reemplazar |
-| Ctrl+N o B, Ctrl+K o I, Ctrl+U, Ctrl+5 | Negrita, cursiva, subrayado, tachado |
-| Ctrl+rueda, Ctrl + / - / 0 | Zoom |
-| F5 | Volver a leer el archivo; en PowerPoint, presentar (Mayús+F5 desde aquí, Esc sale) |
-| Ctrl+Tab, Ctrl+W, Ctrl+Q | Cambiar pestaña, cerrarla, salir |
-| F2, Alt+=, Ctrl+Mayús+L | Excel: editar celda, autosuma, filtro |
-| Ctrl+AvPág / RePág, Ctrl+flechas | Excel: cambiar de hoja, saltar por los datos |
+## What works today
+- **RustyWriter:** pages with headers, footers, footnotes, tables, images, columns and comments. Editing of text, styles, character and paragraph formatting, lists, tables, images, page breaks, page setup, headers and footers.
+- **RustyCalc:** 149 functions with recalculation, number formats, conditional formatting, charts (create, move, resize), images, comments, filters, sorting, fill, merge, freeze panes, rows, columns and sheets, page setup.
+- **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images; full-screen presentation with speaker notes.
+- Everything exports to PDF with searchable text, and prints through your PDF viewer.
 
-## Qué no hace
-Lo que falta al abrir un archivo se avisa abajo a la derecha, en "Avisos". "Ver con LibreOffice" es la salida para eso y para `.doc`, `.xls`, `.ppt`, `.odt`, `.ods` y `.odp`.
-- No abre archivos con contraseña ni ejecuta macros (las conserva).
-- **Fuentes:** incluye equivalentes de Calibri y Cambria. Las demás que falten se sustituyen, y entonces los cortes de línea y de página no coinciden con Office.
-- **Excel:** no se editan hojas protegidas, tablas dinámicas, cabeceras de tablas ni fórmulas matriciales de varias celdas. Los filtros de las tablas y los especiales (por color, por condición) se respetan, pero no se cambian. Los gráficos se crean con sus datos (columnas, barras, líneas, áreas, circular o dispersión), pero luego no se les cambian el título, los colores ni el tipo. Sin minigráficos ni iconos condicionales; los gráficos 3D salen en plano.
-- **Word:** los encabezados y pies solo se ponen de nuevo (texto y número de página), no se editan con formato; las notas se ven pero no se editan. Sin ecuaciones con formato ni SmartArt. El control de cambios se ve como aceptado.
-- **PowerPoint:** sin animaciones, transiciones ni sombras.
-- **Componentes:** Proyector todavía no crea presentaciones nuevas (el botón lo avisa).
-- **Escritorio:** pensado para Wayland. En X11 copiar necesita `xclip` y no se puede pegar.
+## In progress
+Editing presentations, OpenDocument and legacy formats, spell checking, track changes, comments and footnote editing, table of contents, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
 
-## Piezas
-`ooxml` (ZIP, XML, temas, formatos) → `hoja`, `documento` y `presentacion` → `maquetacion` (páginas) → `dibujo` (CPU, sin GPU) y `pdf` → `app` (ventana).
+## Install (Linux, from source)
+You need a recent stable Rust toolchain.
 
-## Comprobaciones
+```sh
+git clone https://github.com/mixtoko/rustyoffice
+cd rustyoffice
+./instalar.sh            # installs into ~/.local, no root needed
+./instalar.sh --quitar   # uninstalls
+```
+
+It does not change your default applications: RustyOffice appears in "Open with". It is designed for Wayland; on X11, copying needs `xclip` and pasting is not available yet.
+
+## Development
 - `cargo test --workspace`
-- `oficina --captura archivo salida.png [--componente C] [--guion …]` dibuja sin ventana y pulsa teclas (`-` es sin archivo; `--componente oficina`, el lanzador); `oficina --pdf entrada salida.pdf` exporta.
-- `herramientas/medir.sh BINARIO [--componente C] archivo...` mide arranque, memoria y CPU en un compositor invisible (necesita weston; `-` es sin archivo).
-- `herramientas/comparar_*.py` comparan con LibreOffice y solo enseñan recuentos.
-- `herramientas/estropear.py` abre miles de archivos corruptos (`PDF=1` los exporta).
-- `cargo run --release --example retocar -p maquetacion -- *.docx` comprueba que escribir recompone las páginas igual que desde cero.
+- `rustyoffice --captura FILE out.png` draws the window into an image without opening it, and can simulate clicks and keys (`--guion`).
+- `rustyoffice --pdf FILE out.pdf` exports without a window.
+- `herramientas/medir.sh` measures startup, memory and idle CPU in an invisible compositor. Performance is a feature: every change is measured before and after.
+
+The code, comments and commit messages are in Spanish. Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Architecture
+A Cargo workspace of small crates: `ooxml` (ZIP, XML, themes, formats) → `hoja` (spreadsheets), `documento` (text documents) and `presentacion` (slides) → `maquetacion` (page layout) → `dibujo` (CPU rendering, no GPU) and `pdf` → `app` (windows, input, the four apps). `odf` and `binario` translate OpenDocument and legacy files to OOXML in memory.
+
+## License
+[Mozilla Public License 2.0](LICENSE), the same license as LibreOffice. The bundled Carlito and Caladea fonts keep their own licenses (in `crates/dibujo/fuentes`).
