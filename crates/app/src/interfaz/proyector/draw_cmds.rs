@@ -15,11 +15,17 @@ pub(in crate::interfaz) enum DrawCmd {
     Gallery(u8),
     /// Shape `k` of a gallery group, for the shapes tool.
     Shape(u8, u8),
+    /// Fill styles (`draw_page`).
+    FillMenu,
+    Fill(u8),
+    /// Name, size and orientation of the page.
+    PageDialog,
 }
 
 pub(super) fn help(c: DrawCmd) -> &'static str {
     match c {
         DrawCmd::ConnectorMenu => "Tipo de conector: estándar, recto o curvo",
+        DrawCmd::FillMenu => "Estilo de relleno: degradado, trama o transparencia",
         _ => "",
     }
 }
@@ -97,6 +103,9 @@ impl App {
                 d.forma_lib = Some(e);
                 d.grupo_formas = cat;
             }
+            DrawCmd::FillMenu => self.fill_menu(),
+            DrawCmd::Fill(k) => self.set_fill(k, ids),
+            DrawCmd::PageDialog => self.open_page_dialog(),
         }
         None
     }

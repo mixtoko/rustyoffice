@@ -109,6 +109,7 @@ pub(in crate::interfaz) fn archivo_dibujo() -> Vec<barra::Opcion> {
         op("Exportar a PDF…", "", Accion::ExportarPdf),
         op("Exportar la página como PNG…", "", od(OpD::Exportar(false))),
         op("Exportar la página como SVG…", "", od(OpD::Exportar(true))),
+        op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))),
         op("Imprimir…", "Ctrl+P", Accion::Imprimir),
     ]
 }
@@ -621,7 +622,7 @@ impl App {
             if let Some(i) = v.mini_en(x, y) {
                 let _ = v.ir(i);
                 v.foco_panel = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op("Duplicar página", "Ctrl+D", Accion::Proyector(Op::Duplicar)), op("Eliminar página", "Supr", Accion::Proyector(Op::Eliminar))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op("Duplicar página", "Ctrl+D", Accion::Proyector(Op::Duplicar)), op("Eliminar página", "Supr", Accion::Proyector(Op::Eliminar)), raya(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog)))]);
             }
         } else {
             v.foco_panel = false;
@@ -634,6 +635,7 @@ impl App {
                     }
                     let varias = v.sel.len() > 1;
                     o.extend(draw_cmds::context_items(v, id));
+                    o.push(op("Estilo de relleno…", "", od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))));
                     o.extend([op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar), raya()]);
                     o.push(if varias { op("Agrupar", "", Accion::Proyector(Op::Agrupar)) } else { op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)) });
                     o.extend([op("Girar 90° a la derecha", "", Accion::Proyector(Op::Girar(90))), op("Voltear horizontalmente", "", od(OpD::Voltear(true))), op("Alinear…", "", od(OpD::MenuAlinear)), raya()]);
@@ -643,7 +645,7 @@ impl App {
                     v.dejar_texto();
                     v.sel.clear();
                     let rejilla = v.rejilla();
-                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op(format!("{}{}", if rejilla { "✓ " } else { "" }, crate::idioma::tr("Ajustar a la rejilla")), "", od(OpD::Rejilla)), op("Ver la página entera", "Ctrl+0", Accion::Zoom(0))]);
+                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op(format!("{}{}", if rejilla { "✓ " } else { "" }, crate::idioma::tr("Ajustar a la rejilla")), "", od(OpD::Rejilla)), op("Ver la página entera", "Ctrl+0", Accion::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog)))]);
                 }
             }
         }
@@ -683,6 +685,7 @@ impl App {
             D("img", false, Accion::Imagen),
             Raya,
             I(Icono::Relleno(None), Accion::MenuColor(true)),
+            D("v", false, od(OpD::Tool(draw_cmds::DrawCmd::FillMenu))),
             D("color", false, Accion::Proyector(Op::MenuContorno)),
             L("Grosor".into(), 70., od(OpD::MenuGrosor)),
             L("Trazo".into(), 62., od(OpD::MenuGuion)),
@@ -866,6 +869,8 @@ pub(in crate::interfaz) fn simplificar(v: &[(f32, f32)], tol: f32) -> Vec<(f32, 
     v.iter().zip(guardar).filter(|x| x.1).map(|x| *x.0).collect()
 }
 
+#[path = "draw_page.rs"]
+mod draw_page;
 #[path = "draw_cmds.rs"]
 mod draw_cmds;
 pub(in crate::interfaz) use draw_cmds::connector_distance;

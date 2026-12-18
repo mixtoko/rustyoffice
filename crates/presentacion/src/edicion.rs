@@ -13,12 +13,14 @@ use ooxml::{resolver, Paquete, Relacion, Relaciones};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+mod page;
 mod patron;
 mod pie;
 mod trazo;
+pub use page::Layer;
 pub use patron::{Clase as ClasePatron, Fondo, InfoPatron, PATRON, TEMAS};
 pub use pie::{fecha_de_hoy, FechaPie, Pie};
-pub use trazo::{ConnectorKind, Union, GUIONES, PUNTAS};
+pub use trazo::{ConnectorKind, FillStyle, Union, GUIONES, HATCHES, PUNTAS};
 
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {
@@ -56,6 +58,8 @@ struct Estado {
     patrones: Vec<Arc<Diapo>>,
     /// Bumped by every change to a master, layout or theme: every slide looks different then.
     gen: u64,
+    /// Page size and layers changed here (`page`).
+    doc: Option<Arc<page::Doc>>,
 }
 struct Paso {
     id: u64,
@@ -101,6 +105,9 @@ pub struct Editor {
     usadas: HashSet<String>,
     /// Parts the save rewrites, which have to be cleaned up before saving again.
     escritas: Vec<String>,
+    /// Parts that only lived in memory when it was opened (a new document): cleaning up after a
+    /// save puts them back instead of losing them.
+    en_memoria: ooxml::Cambios,
     /// Slides there were when the file was opened.
     originales: Vec<String>,
     /// What each pseudo-slide from `PATRON` on is.
@@ -262,6 +269,7 @@ impl Editor {
             anadidas: vec![],
             usadas,
             escritas: vec![],
+            en_memoria: Default::default(),
             originales,
             info_patrones: vec![],
             patrones_leidos: false,
@@ -269,6 +277,7 @@ impl Editor {
             previos: Default::default(),
         };
         e.disenos = e.leer_disenos();
+        e.en_memoria = e.q.cambios.clone();
         Ok(e)
     }
     fn leer_disenos(&mut self) -> Vec<Diseno> {
@@ -527,6 +536,7 @@ impl Editor {
     pub fn deshacer(&mut self, rehacer: bool) -> bool {
         let Some(p) = (if rehacer { self.deshechos.pop() } else { self.hechos.pop() }) else { return false };
         let otro = Paso { id: p.id, antes: std::mem::replace(&mut self.estado, p.antes), abierto: None };
+        self.sync_doc();
         // A step from before the masters were listed has none: they were as in the file.
         self.completar_patrones();
         // The step saves the state of the other side and keeps its number.
@@ -1110,12 +1120,16 @@ impl Editor {
     pub fn bytes(&mut self) -> R<Vec<u8>> {
         self.q.renovar();
         for n in std::mem::take(&mut self.escritas) {
-            self.q.cambios.remove(&clave(&n));
+            match self.en_memoria.get(&clave(&n)) {
+                Some(c) => self.q.cambios.insert(clave(&n), c.clone()),
+                None => self.q.cambios.remove(&clave(&n)),
+            };
         }
         // Edited masters, layouts and themes are already in the package, as they are drawn.
         self.sincronizar();
         let mut escritas: Vec<String> = vec![];
         let mut pres = self.pres.clone();
+        self.apply_doc(&mut pres);
         let mut pres_rels = self.pres_rels.clone();
         let mut tipos = self.tipos.clone();
         let pp = pres.raiz.prefijo().to_string();

@@ -120,3 +120,74 @@ fn shape_gallery_picks_any_group() {
         }
     }
 }
+
+/// Opens the fill menu from the toolbar and clicks the entry with that text.
+fn fill(b: &mut Banco, text: &str) {
+    b.accion(cmd(DrawCmd::FillMenu));
+    b.pintar();
+    let k = menu_texts(b).iter().position(|t| t == text).unwrap_or_else(|| panic!("{text} not in the menu")) as u8;
+    b.accion(cmd(DrawCmd::Fill(k)));
+}
+
+#[test]
+fn fill_styles_from_the_toolbar_menu() {
+    let mut b = drawing();
+    let (r1, _) = two_boxes(&mut b);
+    vd(&mut b).sel = vec![r1];
+    fill(&mut b, "Degradado radial");
+    assert!(slide(&mut b).contains("path=\"circle\""));
+    fill(&mut b, "Transparencia del 50 %");
+    assert_eq!(slide(&mut b).matches("<a:alpha val=\"50000\"/>").count(), 2);
+    fill(&mut b, "Cuadrícula diagonal");
+    assert!(slide(&mut b).contains("prst=\"diagCross\""));
+    b.pintar();
+    // One undo step each.
+    b.app.hacer(Accion::Deshacer);
+    assert!(!slide(&mut b).contains("diagCross"));
+    // Nothing chosen: says so.
+    vd(&mut b).sel.clear();
+    fill(&mut b, "Color liso");
+    assert!(b.app.pestanas[b.app.actual].nota.is_some());
+}
+#[test]
+fn page_dialog_names_and_resizes_the_page() {
+    use super::super::dialogo::Act;
+    let mut b = drawing();
+    let (w, h) = vd(&mut b).medidas();
+    assert!(w > h, "landscape by default");
+    b.app.hacer(cmd(DrawCmd::PageDialog));
+    let d = b.app.dialogo.as_mut().expect("dialog open");
+    d.poner(10, "Planta baja");
+    // A4, portrait.
+    b.app.tocar_dialogo(Act::Elegir(11, 1));
+    b.app.tocar_dialogo(Act::Elegir(12, 0));
+    b.pintar();
+    b.app.tocar_dialogo(Act::Aceptar);
+    assert!(b.app.dialogo.is_none());
+    let (w, h) = vd(&mut b).medidas();
+    assert!((w - 595.3).abs() < 0.5 && (h - 841.9).abs() < 0.5, "{w}x{h}");
+    assert!(slide(&mut b).contains("<p:cSld name=\"Planta baja\""));
+    b.pintar();
+    // Custom size in centimetres.
+    b.app.hacer(cmd(DrawCmd::PageDialog));
+    b.app.tocar_dialogo(Act::Elegir(11, 6));
+    let d = b.app.dialogo.as_mut().unwrap();
+    d.poner(13, "30");
+    d.poner(14, "20,5");
+    b.app.tocar_dialogo(Act::Aceptar);
+    let (w, h) = vd(&mut b).medidas();
+    assert!((w - 850.4).abs() < 0.5 && (h - 581.1).abs() < 0.5, "{w}x{h}");
+    // Too small: the dialog stays open.
+    b.app.hacer(cmd(DrawCmd::PageDialog));
+    b.app.tocar_dialogo(Act::Elegir(11, 6));
+    b.app.dialogo.as_mut().unwrap().poner(13, "1");
+    b.app.tocar_dialogo(Act::Aceptar);
+    assert!(b.app.dialogo.is_some());
+    b.app.tocar_dialogo(Act::Cancelar);
+    // Undo goes back, a dialog at a time.
+    b.app.hacer(Accion::Deshacer);
+    assert!(slide(&mut b).contains("Planta baja"));
+    b.app.hacer(Accion::Deshacer);
+    assert!(!slide(&mut b).contains("Planta baja"));
+    assert!(vd(&mut b).medidas().0 > vd(&mut b).medidas().1);
+}
