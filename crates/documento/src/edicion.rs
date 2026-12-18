@@ -1265,6 +1265,9 @@ impl Editor {
     }
     /// Escribe texto en lugar de lo seleccionado. `\n` es un salto de línea dentro del párrafo.
     pub fn escribir(&mut self, sel: Seleccion, s: &str, formato: &[FormatoC]) -> R<Seleccion> {
+        if s.contains(['\u{c}', '\u{b}']) && !self.en_cuerpo(sel.1.p) {
+            return Err("los saltos de página y de columna van en el texto del documento".into());
+        }
         let teclea = sel.0 == sel.1 && formato.is_empty();
         self.paso(sel, teclea, |e| {
             let (a, b) = e.ordenada(sel);
@@ -1562,7 +1565,36 @@ impl Editor {
         Ok(())
     }
     /// Sección en la que está un párrafo.
+    /// Párrafo del cuerpo que decide la sección de otro: él mismo, la llamada de su nota
+    /// o el primero de la sección de su encabezado o pie.
+    pub(crate) fn del_cuerpo(&self, p: u32) -> u32 {
+        if self.en_cuerpo(p) {
+            return p;
+        }
+        if let Some(s) = self.referencia_de_nota(p) {
+            return s.p;
+        }
+        for s in &self.doc.secciones {
+            let mut esta = false;
+            for z in s.cabeceras.iter().chain(&s.pies).flatten() {
+                parrafos(z, &mut |x| esta |= x.id == p);
+            }
+            if esta {
+                let mut id = None;
+                parrafos(&s.bloques, &mut |x| {
+                    if id.is_none() && x.id != 0 && self.en_cuerpo(x.id) {
+                        id = Some(x.id)
+                    }
+                });
+                if let Some(i) = id {
+                    return i;
+                }
+            }
+        }
+        p
+    }
     pub fn seccion_de(&self, p: u32) -> usize {
+        let p = self.del_cuerpo(p);
         let Some(k) = self.arbol.raiz.camino(p).and_then(|c| Some((*c.first()?, *c.get(1)?))) else { return 0 };
         let Some(Hijo::E(b)) = self.arbol.raiz.hijos.get(k.0) else { return 0 };
         b.hijos[..k.1.min(b.hijos.len())].iter().filter(|h| matches!(h, Hijo::E(e) if e.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()))).count()
@@ -1658,7 +1690,7 @@ impl Editor {
     /// Cambia las propiedades de la sección del cursor.
     fn en_seccion(&mut self, sel: Seleccion, f: impl FnOnce(&mut Self, &mut Elem) -> R<()>) -> R<Seleccion> {
         self.paso(sel, false, |e| {
-            let c = e.arbol.raiz.camino(sel.1.p).ok_or("no se encuentra el párrafo")?;
+            let c = e.arbol.raiz.camino(e.del_cuerpo(sel.1.p)).ok_or("no se encuentra el párrafo")?;
             let cuerpo = e.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
             let (id, desde) = (cuerpo.id, c.get(1).copied().unwrap_or(0));
             // Manda la primera definición que haya desde ahí; la última es la del documento.

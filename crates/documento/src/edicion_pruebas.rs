@@ -765,3 +765,33 @@ fn buscar_con_opciones() {
     e.deshacer(false).unwrap();
     assert_eq!(textos(&e), ["Casa casas casa", "casa"]);
 }
+
+#[test]
+fn nota_tras_comentario_sin_comentario() {
+    let mut e = con(&p("Hola mundo bonito"));
+    e.comentar((en(&e, 0, 11), en(&e, 0, 17)), "Ojo").unwrap();
+    let s = e.insertar_nota((en(&e, 0, 17), en(&e, 0, 17)), false).unwrap();
+    e.escribir(s, "Cita", &[]).unwrap();
+    let mut v = vec![];
+    parrafos(&e.doc.notas[0].bloques, &mut |p| v.extend(p.trozos.iter().map(|t| t.prop.comentario.clone())));
+    assert!(v.iter().all(|c| c.is_none()), "{v:?}");
+}
+
+#[test]
+fn desde_el_encabezado() {
+    let mut e = con(&p("Cuerpo"));
+    let s = (e.inicio(), e.inicio());
+    e.poner_zona(s, false, "Arriba", false).unwrap();
+    let z = e.doc.secciones[0].cabeceras[0].clone().unwrap();
+    let mut id = 0;
+    parrafos(&z, &mut |p| id = p.id);
+    assert!(e.en_zona(id));
+    let s = (Sitio { p: id, i: 6 }, Sitio { p: id, i: 6 });
+    // Campos, primera página distinta y nada de saltos de página en el encabezado.
+    let s = e.insertar_campo(s, CampoNuevo::Pagina, 3, 9).unwrap();
+    assert!(e.escribir(s, "\u{c}", &[]).is_err());
+    e.primera_distinta(s, true).unwrap();
+    assert!(e.doc.secciones[0].primera_distinta);
+    let o = Editor::nuevo(e.bytes().unwrap()).unwrap();
+    assert!(o.doc.secciones[0].primera_distinta && o.doc.secciones[0].cabeceras[1].is_some());
+}

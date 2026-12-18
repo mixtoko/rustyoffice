@@ -478,7 +478,11 @@ impl Lec<'_> {
         let campos = std::mem::take(&mut self.campos);
         self.marca_nota = Some(marca.clone());
         self.en_nota = true;
+        // La nota es otro texto: no está dentro de los comentarios ni de los cambios de su referencia.
+        let abiertos = std::mem::take(&mut self.abiertos);
+        let revision = self.revision.take();
         let bloques = self.bloques(&n, &[]);
+        (self.abiertos, self.revision) = (abiertos, revision);
         self.en_nota = false;
         self.marca_nota = None;
         self.campos = campos;
