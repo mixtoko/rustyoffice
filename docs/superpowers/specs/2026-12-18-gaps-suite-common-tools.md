@@ -42,3 +42,27 @@ RustyCalc, RustyImpress and RustyDraw. Branch `feature/suite-common-tools`.
 8. Undo history with a list (needs named undo steps in every engine).
 
 Anything not done by the end of the branch stays here as the next steps.
+
+## Status at the end of the branch
+1. Done: `crates/busqueda` (literal search without allocations, own backtracking regex
+   engine with a step budget, `$0`-`$9`/`&` replacements); the find bar of all four apps
+   has the three toggles (Alt+C, Alt+W, Alt+R) and reports a bad expression in place.
+2. Done: the list button (☰, Alt+Enter) shows up to every result with its place and
+   context; arrows, Page Up/Down, wheel and Enter/click.
+3. Done: File > Properties in all four; edits are kept in the tab and written with the
+   next save into `docProps/core.xml` or `meta.xml` (only those elements change). ODF files
+   keep subject, keywords and comments across a round trip, which they used to lose.
+4. Done: one panel for all four, search by name or code (`U+20AC`), recents remembered in
+   the settings (read lazily when the panel first opens).
+5. Done: F10 and Alt+letter open the top-bar menus, Left/Right move along them, letters
+   jump to entries, the keyboard entry has an accent outline; high contrast light and dark
+   themes (tested for 7:1 text and 4.5:1 accent). Also fixed a missing-glyph box after the
+   menu check marks.
+6. Done: RTF from RustyWriter (checked by opening it in LibreOffice), SVG of the slide in
+   view from RustyImpress, Save As filters coherent between DOCX/ODT and PPTX/ODP.
+7. Done: insert, edit, open and remove hyperlinks in the text of slides and drawings.
+8. Not done: an undo list needs every engine to name its steps (the Writer, Calc and
+   Impress editors keep unnamed snapshots); next step.
+
+Not touched: zoom and status bar were already the same in all four; the Calc hyperlink
+shortcut stays Ctrl+Alt+K (Ctrl+K is taken there).
