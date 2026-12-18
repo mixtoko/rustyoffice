@@ -7,7 +7,7 @@ use std::fmt::Write;
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const ESPACIOS: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"";
+const ESPACIOS: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"";
 
 /// Nombres de estilo conocidos: ODF, identificador de Word y nombre de Word.
 pub const CONOCIDOS: &[(&str, &str, &str)] = &[
@@ -580,7 +580,12 @@ impl Esc<'_> {
                     self.run(o, "", x);
                 }
                 Ins::Campo { campo, texto, pc } => {
+                    let seq;
                     let instr = match campo {
+                        Campo::Secuencia(n) => {
+                            seq = format!(" SEQ {n} \\* ARABIC ");
+                            seq.as_str()
+                        }
                         Campo::Pagina => " PAGE ",
                         Campo::Paginas => " NUMPAGES ",
                         Campo::Fecha => " DATE ",
@@ -662,6 +667,10 @@ impl Esc<'_> {
                     let x = self.cuadro(c, rels);
                     self.run(o, "", &x);
                 }
+                Ins::Rotulo(r) => {
+                    let x = self.rotulo(r);
+                    self.run(o, "", &x);
+                }
                 Ins::Formula(e) => o.push_str(&super::formulas::a_omml(e)),
                 Ins::ComentIni(i) => {
                     let _ = write!(o, "<w:commentRangeStart w:id=\"{i}\"/>");
@@ -736,6 +745,60 @@ impl Esc<'_> {
         let n = self.docpr;
         let d = self.dibujo(cx, cy, c.ancla.as_ref(), &format!("Cuadro {n}"), "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
+    }
+
+    /// Text as a shape, in VML as Word writes its watermarks.
+    fn rotulo(&mut self, r: &Rotulo) -> String {
+        let n = self.docpr;
+        self.docpr += 1;
+        let nombre = if r.marca_agua { format!("PowerPlusWaterMarkObject{n}") } else { format!("Rotulo{n}") };
+        let mut estilo = format!("position:absolute;margin-left:0;margin-top:0;width:{:.1}pt;height:{:.1}pt;", r.ancho, r.alto);
+        if r.giro.abs() > 0.01 {
+            let _ = write!(estilo, "rotation:{};", ((-r.giro).rem_euclid(360.) * 100.).round() / 100.);
+        }
+        match &r.ancla {
+            Some(a) => {
+                let pos = |al: Option<&str>, rel: &str, eje: &str, d: f32| match al {
+                    Some(v) => format!("mso-position-{eje}:{v};mso-position-{eje}-relative:{rel};"),
+                    None => format!("margin-{}:{:.1}pt;mso-position-{eje}-relative:{rel};", if eje == "horizontal" { "left" } else { "top" }, d),
+                };
+                let ah = a.alin_h.map(|x| match x {
+                    AlinH::Izq => "left",
+                    AlinH::Centro => "center",
+                    AlinH::Der => "right",
+                });
+                let av = a.alin_v.map(|x| match x {
+                    AlinV::Arriba => "top",
+                    AlinV::Centro => "center",
+                    AlinV::Abajo => "bottom",
+                });
+                let rh = match a.rel_h {
+                    RelH::Pagina => "page",
+                    RelH::Margen => "margin",
+                    _ => "text",
+                };
+                let rv = match a.rel_v {
+                    RelV::Pagina => "page",
+                    RelV::Margen => "margin",
+                    _ => "text",
+                };
+                estilo = estilo.replace("margin-left:0;margin-top:0;", "");
+                estilo.push_str(&pos(ah, rh, "horizontal", a.x));
+                estilo.push_str(&pos(av, rv, "vertical", a.y));
+                if a.ajuste == Ajuste::Detras {
+                    estilo.push_str("z-index:-251657216;");
+                }
+            }
+            None => estilo = estilo.replace("position:absolute;margin-left:0;margin-top:0;", ""),
+        }
+        format!(
+            "<w:pict><v:shapetype id=\"_x0000_t136\" coordsize=\"21600,21600\" o:spt=\"136\" adj=\"10800\" path=\"m@7,l@8,m@5,21600l@6,21600e\"><v:path textpathok=\"t\" o:connecttype=\"custom\"/><v:textpath on=\"t\" fitshape=\"t\"/><o:lock v:ext=\"edit\" text=\"t\" shapetype=\"t\"/></v:shapetype><v:shape id=\"{nombre}\" type=\"#_x0000_t136\" style=\"{}\" o:allowincell=\"f\" fillcolor=\"#{}\" stroked=\"f\"><v:fill opacity=\"{:.2}\"/><v:textpath on=\"t\" style=\"font-family:&quot;{}&quot;;font-size:1pt\" string=\"{}\"/></v:shape></w:pict>",
+            esc(estilo.trim_end_matches(';')),
+            r.color,
+            r.opacidad.clamp(0., 1.),
+            esc(&r.fuente),
+            esc(&r.texto)
+        )
     }
 
     fn dibujo(&mut self, cx: i64, cy: i64, ancla: Option<&Ancla>, nombre: &str, descr: &str, g: &str) -> String {
@@ -943,11 +1006,28 @@ impl Esc<'_> {
         let _ = write!(o, "<w:pgSz w:w=\"{}\" w:h=\"{}\"{}/>", tw(p.ancho), tw(p.alto), if p.horizontal { " w:orient=\"landscape\"" } else { "" });
         let m = p.margen;
         let _ = write!(o, "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>", tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.dist_cab), tw(p.dist_pie));
-        if let Some(n) = p.inicio_num {
-            let _ = write!(o, "<w:pgNumType w:start=\"{n}\"/>");
+        if p.bordes.iter().any(Option::is_some) {
+            // ODF measures the gap from the text, as `offsetFrom="text"` does.
+            o.push_str("<w:pgBorders w:offsetFrom=\"text\">");
+            for (k, n) in [(0, "top"), (2, "left"), (1, "bottom"), (3, "right")] {
+                if let Some(b) = &p.bordes[k] {
+                    o.push_str(&borde(n, Some(b)));
+                }
+            }
+            o.push_str("</w:pgBorders>");
+        }
+        if p.inicio_num.is_some() || p.num_formato.is_some() {
+            o.push_str("<w:pgNumType");
+            if let Some(f) = &p.num_formato {
+                let _ = write!(o, " w:fmt=\"{}\"", esc(f));
+            }
+            if let Some(n) = p.inicio_num {
+                let _ = write!(o, " w:start=\"{n}\"");
+            }
+            o.push_str("/>");
         }
         if p.columnas > 1 {
-            let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"/>", p.columnas, tw(p.espacio_col));
+            let _ = write!(o, "<w:cols w:num=\"{}\" w:space=\"{}\"{}/>", p.columnas, tw(p.espacio_col), if p.linea_col { " w:sep=\"1\"" } else { "" });
         }
         if p.cab.primera.is_some() || p.pie.primera.is_some() {
             o.push_str("<w:titlePg/>");

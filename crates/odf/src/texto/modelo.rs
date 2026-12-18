@@ -220,6 +220,8 @@ pub enum Campo {
     Autor,
     Archivo,
     Palabras,
+    /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
+    Secuencia(String),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelH {
@@ -285,6 +287,23 @@ pub struct Cuadro {
     pub borde: Option<Borde>,
     pub bloques: Vec<Bloque>,
 }
+/// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rotulo {
+    pub texto: String,
+    pub fuente: String,
+    /// `RRGGBB`.
+    pub color: String,
+    /// 1 is opaque.
+    pub opacidad: f32,
+    /// Degrees, anticlockwise.
+    pub giro: f32,
+    pub ancho: f32,
+    pub alto: f32,
+    pub ancla: Option<Ancla>,
+    /// Made as the page watermark (Word's `PowerPlusWaterMarkObject`).
+    pub marca_agua: bool,
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TipoCambio {
     Insercion,
@@ -305,6 +324,7 @@ pub enum Ins {
     Nota { final_: bool, cuerpo: Vec<Bloque>, pc: PropC },
     Imagen(Imagen),
     Cuadro(Box<Cuadro>),
+    Rotulo(Box<Rotulo>),
     /// Índice en `Doc::comentarios`.
     ComentIni(usize),
     ComentFin(usize),
@@ -445,12 +465,34 @@ pub struct Pagina {
     pub inicio_num: Option<u32>,
     pub columnas: u32,
     pub espacio_col: f32,
+    /// A line between the columns.
+    pub linea_col: bool,
     pub fondo: Option<String>,
+    /// Page number format as Word names it (`lowerRoman`…); `None` is 1, 2, 3.
+    pub num_formato: Option<String>,
+    /// Page borders, top, bottom, left, right; `espacio` is the gap to the text.
+    pub bordes: [Option<Borde>; 4],
 }
 impl Default for Pagina {
     fn default() -> Pagina {
         // A4 con los márgenes de LibreOffice.
-        Pagina { ancho: 595.3, alto: 841.9, horizontal: false, margen: [56.7; 4], dist_cab: 35.4, dist_pie: 35.4, cab: Default::default(), pie: Default::default(), inicio_num: None, columnas: 1, espacio_col: 36., fondo: None }
+        Pagina {
+            ancho: 595.3,
+            alto: 841.9,
+            horizontal: false,
+            margen: [56.7; 4],
+            dist_cab: 35.4,
+            dist_pie: 35.4,
+            cab: Default::default(),
+            pie: Default::default(),
+            inicio_num: None,
+            columnas: 1,
+            espacio_col: 36.,
+            linea_col: false,
+            fondo: None,
+            num_formato: None,
+            bordes: Default::default(),
+        }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]

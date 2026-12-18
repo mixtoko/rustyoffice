@@ -111,9 +111,9 @@ impl Item {
         match self {
             Item::Num(v) => general(*v, 15),
             Item::Txt(t) => t.clone(),
-            Item::Log(b) => if *b { "VERDADERO" } else { "FALSO" }.into(),
-            Item::Error(e) => crate::ERRORES.get(*e as usize).map_or("#¿?", |x| x.1).into(),
-            Item::Vacio => "(vacío)".into(),
+            Item::Log(b) => crate::logico(*b).into(),
+            Item::Error(e) => crate::funciones::error_local(*e as usize).into(),
+            Item::Vacio => crate::rotulos::rotulo("(vacío)").into(),
         }
     }
     fn clase(&self) -> u8 {
@@ -141,7 +141,7 @@ impl Item {
             Item::Txt(t) => Valor::Txt(t.clone()),
             Item::Log(b) => Valor::Log(*b),
             Item::Error(e) => Valor::Error(*e),
-            Item::Vacio => Valor::Txt("(vacío)".into()),
+            Item::Vacio => Valor::Txt(crate::rotulos::rotulo("(vacío)").into()),
         }
     }
 }
@@ -500,15 +500,15 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
         let todos = &items[campo];
         let vistos: Vec<&Item> = todos.iter().filter(|x| !d.ocultos.get(campo).is_some_and(|s| s.contains(&x.clave()))).collect();
         let t = match vistos.len() {
-            _ if vistos.len() == todos.len() => "(Todo)".into(),
+            _ if vistos.len() == todos.len() => crate::rotulos::rotulo("(Todo)").into(),
             1 => vistos[0].texto(),
-            _ => "(Varios elementos)".into(),
+            _ => crate::rotulos::rotulo("(Varios elementos)").into(),
         };
         pon(i as u32, 1, Valor::Txt(t), NORMAL);
     }
     let titulo = |k: usize| {
         let (campo, f) = d.valores[k];
-        format!("{} de {}", f.nombre().trim_end_matches('.'), nombres[campo])
+        crate::rotulos::de(f.nombre(), &nombres[campo])
     };
     // Cabeceras.
     if kn == 1 {
@@ -517,7 +517,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
     }
     if eje_col {
         for j in 0..niveles_col {
-            let t = if j < cn { nombres[d.columnas[j]].clone() } else { "Valores".into() };
+            let t = if j < cn { nombres[d.columnas[j]].clone() } else { crate::rotulos::rotulo("Valores").into() };
             pon(y0, (lab + j) as u32, Valor::Txt(t), FUERTE);
         }
     }
@@ -577,7 +577,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
                     }
                 }
                 Some(Nodo::General) => {
-                    let t = if kn > 1 { format!("Total {}", titulo(*k)) } else { "Total general".into() };
+                    let t = if kn > 1 { format!("Total {}", titulo(*k)) } else { crate::rotulos::rotulo("Total general").into() };
                     pon(y0 + 1, col, Valor::Txt(t), FUERTE);
                 }
                 None => {}
@@ -623,7 +623,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
                 pon(fila, *nivel as u32, Valor::Txt(format!("{} Total", it.texto())), FUERTE);
                 antes = None;
             }
-            Some(Nodo::General) => pon(fila, 0, Valor::Txt("Total general".into()), FUERTE),
+            Some(Nodo::General) => pon(fila, 0, Valor::Txt(crate::rotulos::rotulo("Total general").into()), FUERTE),
             None if lab > 0 => pon(fila, 0, Valor::Txt(if kn == 1 { titulo(0) } else { "Total".into() }), FUERTE),
             None => {}
         }

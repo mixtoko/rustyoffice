@@ -1,4 +1,4 @@
-use ooxml::formato::{integrado, Formato};
+use ooxml::formato::Formato;
 use ooxml::tema::{hex, mezclar, tintar, Color, Tema};
 use ooxml::xml::Nodo;
 use std::collections::HashMap;
@@ -248,7 +248,10 @@ impl Estilos {
         for x in lista("cellXfs").iter().take(65536) {
             let id = x.num::<u32>("numFmtId").unwrap_or(0);
             let formato = *vistos.entry(id).or_insert_with(|| {
-                let f = Formato::analizar(propios.get(&id).copied().or(integrado(id)).unwrap_or("General"));
+                let f = match propios.get(&id) {
+                    Some(c) => Formato::analizar(c),
+                    None => Formato::integrado(id),
+                };
                 e.desconocidos += f.desconocido as usize;
                 e.formatos.push(f);
                 e.formatos.len() as u32 - 1

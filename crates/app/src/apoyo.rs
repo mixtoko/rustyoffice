@@ -7,7 +7,12 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 /// Where people can support the project. Empty: no donate entry anywhere.
 pub const DONAR: &str = "https://ko-fi.com/mixtoko";
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// The release's version (`0.1.0-alpha`), set by the packaging workflow through
+/// `RUSTYOFFICE_VERSION`; other builds show Cargo's version with `-dev`.
+pub const VERSION: &str = match option_env!("RUSTYOFFICE_VERSION") {
+    Some(v) => v,
+    None => concat!(env!("CARGO_PKG_VERSION"), "-dev"),
+};
 pub const LICENCIA: &str = env!("CARGO_PKG_LICENSE");
 pub const REPOSITORIO: &str = env!("CARGO_PKG_REPOSITORY");
 /// Text of every donate entry: launcher, top bar, Help, About and the banner.

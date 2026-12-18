@@ -323,20 +323,25 @@ impl Origen {
     }
 }
 
+/// The list separator of CSV files in the locale: `;` where the decimal is a comma.
+pub fn separador_local() -> u8 {
+    if ooxml::regional::actual().decimal == ',' { b';' } else { b',' }
+}
 /// Una hoja como CSV, con lo que se ve en cada celda.
 pub fn exportar(l: &Libro, i: usize) -> Vec<u8> {
     let h = &l.hojas[i];
+    let sep = separador_local() as char;
     let mut s = String::from("\u{feff}");
     for f in 0..h.usadas.0 {
         let fila = h.fila(f);
         let n = fila.iter().filter(|c| c.tipo != Tipo::Vacia).map(|c| c.col as u32 + 1).max().unwrap_or(0);
         for c in 0..n {
             if c > 0 {
-                s.push(';');
+                s.push(sep);
             }
             let t = l.visible(h, f, c);
             let t = t.trim();
-            if t.contains([';', '"', '\n', '\r']) {
+            if t.contains([sep, '"', '\n', '\r']) {
                 s += &format!("\"{}\"", t.replace('"', "\"\""));
             } else {
                 s += t;
@@ -438,7 +443,9 @@ pub fn detectar(b: &[u8]) -> (Opciones, bool) {
     let s = decodificar_con(muestra, codigo);
     let (sep, duda) = separador_y_duda(&s);
     let desde = s.starts_with("sep=") as u32;
-    (Opciones { sep, comillas: Some(b'"'), codigo, desde, punto: false, juntar: false, tipos: vec![] }, duda)
+    // With a `;` the decimals are commas (European files); otherwise English ones use points.
+    let punto = ooxml::regional::actual().decimal == '.' && sep != b';';
+    (Opciones { sep, comillas: Some(b'"'), codigo, desde, punto, juntar: false, tipos: vec![] }, duda)
 }
 /// Lines of fields, from `o.desde`, at most `max`.
 pub fn campos(s: &str, o: &Opciones, max: usize) -> Vec<Vec<String>> {
@@ -493,7 +500,8 @@ fn fecha_dma(t: &str, orden: u8) -> Option<String> {
         1 => (b, a, c),
         _ => (c, b, a),
     };
-    Some(format!("{d}/{m}/{y}"))
+    // As the locale types it.
+    Some(if ooxml::regional::actual().dia_primero { format!("{d}/{m}/{y}") } else { format!("{m}/{d}/{y}") })
 }
 /// The text to write in a cell for a field of the given type.
 pub(crate) fn entrada(t: &str, tipo: TipoColumna, punto: bool) -> String {
@@ -510,8 +518,13 @@ pub(crate) fn entrada(t: &str, tipo: TipoColumna, punto: bool) -> String {
                 let s = s.strip_prefix(['-', '+']).unwrap_or(s);
                 !s.is_empty() && s.as_bytes()[0].is_ascii_digit() && s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b','))
             };
+            // From the file's decimal separator to the locale's, which is what typing takes.
+            let decimal = ooxml::regional::actual().decimal;
             if punto && numero(s) {
-                return s.replace(',', "").replace('.', ",");
+                return s.replace(',', "").replace('.', decimal.encode_utf8(&mut [0; 4]));
+            }
+            if !punto && decimal == '.' && numero(s) {
+                return s.replace('.', "").replace(',', ".");
             }
             t.to_string()
         }
@@ -576,7 +589,7 @@ pub struct Salida {
 }
 impl Default for Salida {
     fn default() -> Self {
-        Salida { sep: b';', codigo: Codificacion::Utf8, comillas_siempre: false }
+        Salida { sep: separador_local(), codigo: Codificacion::Utf8, comillas_siempre: false }
     }
 }
 /// A sheet as CSV with the given options, with what each cell shows.

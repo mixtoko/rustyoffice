@@ -227,7 +227,7 @@ impl App {
                 I(Icono::Combinar, e.combinada, Accion::Combinar),
                 Raya,
                 L(e.formato.clone(), 104., Accion::MenuFormato),
-                T("€", false, Accion::Formato(3)),
+                T(::ooxml::regional::actual().moneda, false, Accion::Formato(3)),
                 T("%", false, Accion::Formato(5)),
                 T(",0−", false, Accion::Decimales(-1)),
                 T(",0+", false, Accion::Decimales(1)),
@@ -319,7 +319,7 @@ impl App {
                 if self.es_dibujo_actual() {
                     v.extend(super::proyector::archivo_dibujo());
                 } else if self.es_presentacion() {
-                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Exportar diapositiva como SVG…", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Exportar(true)))), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
+                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Exportar todas como PNG…", "", Accion::Proyector(super::proyector::Op::Patron(super::proyector::OpP::PngTodas))), op("Exportar diapositiva como SVG…", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Exportar(true)))), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
                 }
@@ -337,7 +337,7 @@ impl App {
             }
             Accion::MenuFuentes => super::hoja::FUENTES.iter().enumerate().map(|(i, f)| op(*f, "", Accion::Fuente(i as u8))).collect(),
             Accion::MenuTam => super::hoja::TAMANOS.iter().enumerate().map(|(i, f)| op(f.to_string(), "", Accion::PonerTam(i as u8))).collect(),
-            Accion::MenuFormato => super::hoja::FORMATOS.iter().enumerate().map(|(i, f)| op(f.0, "", Accion::Formato(i as u8))).collect(),
+            Accion::MenuFormato => (0..super::hoja::FORMATOS.len()).map(|i| op(super::hoja::rotulo_formato(i), "", Accion::Formato(i as u8))).collect(),
             Accion::MenuBordes => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Accion::Bordes(i as u8))).collect(),
             Accion::MenuGrafico => ::hoja::objetos::GRAFICOS.iter().enumerate().map(|(i, s)| op(*s, "", Accion::Grafico(i as u8))).collect(),
             Accion::MenuEstilos => match self.vista() {
@@ -657,6 +657,7 @@ fn ayuda(a: Accion) -> &'static str {
         Accion::AjustarTexto => "Ajustar el texto a la celda",
         Accion::Combinar => "Combinar o separar celdas",
         Accion::MenuFormato => "Formato de número",
+        Accion::Formato(3) if ::ooxml::regional::actual().moneda != "€" => "Moneda",
         Accion::Formato(3) => "Euros",
         Accion::Formato(5) => "Porcentaje",
         Accion::Decimales(1) => "Más decimales",

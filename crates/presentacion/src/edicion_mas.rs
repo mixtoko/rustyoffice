@@ -201,6 +201,7 @@ impl Editor {
     }
     /// A layout drawn as an empty slide that uses it, for the master view.
     pub fn pagina_diseno(&mut self, k: usize, f: &mut Fuentes) -> R<(Pagina, Vec<FormaVista>)> {
+        self.sincronizar();
         let d = self.disenos.get(k).cloned().ok_or("no existe ese diseño")?;
         let n = Arbol::leer(plantilla::diapositiva(&d.marcadores).as_bytes()).map_err(err)?.raiz.a_nodo();
         let mut rels = Relaciones::new();

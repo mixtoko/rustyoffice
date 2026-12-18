@@ -58,6 +58,8 @@ jobs:
   linux:
     name: Linux ${{ matrix.arch }}
     needs: version
+    env:
+      RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +115,8 @@ jobs:
   windows:
     name: Windows ${{ matrix.arch }}
     needs: [version, icons]
+    env:
+      RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
     strategy:
       fail-fast: false
       matrix:
@@ -168,6 +172,8 @@ jobs:
   macos:
     name: macOS universal
     needs: [version, icons]
+    env:
+      RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

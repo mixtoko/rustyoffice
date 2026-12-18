@@ -1,7 +1,9 @@
-//! Tools > Preferences: user name, recovery, theme, spell checker, units and the font of new documents.
+//! Tools > Preferences: user name, recovery, theme, spell checker, units, the font of new
+//! documents and the locale of spreadsheets.
 use super::comun::{Dialogo, Op};
 use super::*;
 use crate::ajustes;
+use ::ooxml::regional::Regional;
 
 /// Choices for the recovery interval, in minutes (0 = never).
 const MINUTOS: [u32; 8] = [0, 1, 2, 5, 10, 15, 30, 60];
@@ -21,6 +23,15 @@ pub(super) struct Pref {
     tam: f32,
     revisar: bool,
     autocorreccion: bool,
+    /// `None`: what the interface language and the system give.
+    regional: Option<Regional>,
+}
+/// Text of the locale choice.
+fn regional_texto(r: Option<Regional>) -> String {
+    match r {
+        Some(r) => crate::idioma::tr(crate::regional::nombre(r)).to_string(),
+        None => trf!("Predeterminada: {}", crate::idioma::tr(crate::regional::nombre(crate::regional::por_defecto()))),
+    }
 }
 
 fn cada(m: u32) -> String {
@@ -62,6 +73,7 @@ impl App {
             tam: a.tam(),
             revisar,
             autocorreccion,
+            regional: crate::regional::guardada(&a),
         };
         self.comun.dialogo = Some(Dialogo::Preferencias(Box::new(p)));
         self.foco = Some(Cual::Comun);
@@ -81,6 +93,11 @@ impl App {
             Op::MenuIdioma => p.idiomas.iter().enumerate().take(200).map(|(i, c)| op(marca(*c == p.idioma, ortografia::nombre_idioma(c)), "", Accion::Comun(Op::Idioma(i as u8)))).collect(),
             Op::MenuFuente => hoja::FUENTES.iter().enumerate().map(|(i, f)| op(marca(*f == p.fuente, f.to_string()), "", Accion::Comun(Op::Fuente(i as u8)))).collect(),
             Op::MenuTam => hoja::TAMANOS.iter().enumerate().map(|(i, t)| op(marca(*t == p.tam, tam_texto(*t)), "", Accion::Comun(Op::Tam(i as u8)))).collect(),
+            Op::MenuRegional => std::iter::once(None)
+                .chain(Regional::TODAS.map(Some))
+                .enumerate()
+                .map(|(i, r)| op(marca(r == p.regional, regional_texto(r)), "", Accion::Comun(Op::Regional(i as u8))))
+                .collect(),
             _ => return,
         };
         self.pos_menu = (c[0], c[1] + c[3] + 1.);
@@ -102,6 +119,7 @@ impl App {
             Op::Idioma(i) => p.idioma = p.idiomas.get(i as usize).cloned().unwrap_or_default(),
             Op::Fuente(i) => p.fuente = hoja::FUENTES.get(i as usize).map_or(p.fuente.clone(), |f| f.to_string()),
             Op::Tam(i) => p.tam = hoja::TAMANOS.get(i as usize).copied().unwrap_or(p.tam),
+            Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::TODAS.get(i).copied()),
             _ => {}
         }
     }
@@ -124,6 +142,10 @@ impl App {
             a.poner("unidades", if p.pulgadas { "pulgadas" } else { "cm" });
             a.poner("fuente", &p.fuente);
             a.poner("tam", p.tam.to_string());
+            match p.regional {
+                Some(r) => a.poner(crate::regional::CLAVE, r.convenciones().codigo),
+                None => a.quitar(crate::regional::CLAVE),
+            }
             if p.contraste {
                 a.poner(super::herramientas::contraste::CLAVE, "alto");
             } else {
@@ -131,6 +153,16 @@ impl App {
             }
         });
         super::herramientas::contraste::poner(p.contraste);
+        // Spreadsheets are drawn with it from the next frame; files do not change.
+        let ahora = match p.regional {
+            Some(r) => r,
+            None => crate::regional::por_defecto(),
+        };
+        if cfg!(test) {
+            ::ooxml::regional::fijar_en_hilo(Some(ahora));
+        } else {
+            ::ooxml::regional::fijar(ahora);
+        }
         if let Err(e) = r {
             self.anotar(e);
         }
@@ -153,9 +185,13 @@ impl App {
         self.poner_ortografia(p.revisar, p.autocorreccion);
         if idioma_antes != p.idioma && !cfg!(test) {
             // Texts without a language of their own are checked again with the new one.
+            crate::vista_word::ortografia::refrescar_idioma_defecto();
             for t in &mut self.pestanas {
-                if let Vista::Word(v) = &mut t.vista {
-                    v.erratas.olvidar();
+                match &mut t.vista {
+                    Vista::Word(v) => v.erratas.olvidar(),
+                    Vista::Hoja(v) => v.orto.olvidar(),
+                    Vista::Laminas(v) => v.erratas.olvidar(),
+                    _ => {}
                 }
             }
         }
@@ -163,11 +199,11 @@ impl App {
 
     pub(super) fn pintar_preferencias(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(Dialogo::Preferencias(p)) = &self.comun.dialogo else { return };
-        let (nombre, minutos, auto, tema, idioma, pulgadas, fuente, tam, revisar, autoc) =
-            (p.nombre.clone(), p.minutos, p.auto, p.tema, p.idioma.clone(), p.pulgadas, p.fuente.clone(), p.tam, p.revisar, p.autocorreccion);
+        let (nombre, minutos, auto, tema, idioma, pulgadas, fuente, tam, revisar, autoc, regional) =
+            (p.nombre.clone(), p.minutos, p.auto, p.tema, p.idioma.clone(), p.pulgadas, p.fuente.clone(), p.tam, p.revisar, p.autocorreccion, p.regional);
         let contraste = p.contraste;
         const FILA: f32 = 36.;
-        let (w, h) = (600., 56. + 10. * FILA + 66.);
+        let (w, h) = (600., 56. + 11. * FILA + 66.);
         let (x, y) = self.marco_dialogo(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 210.);
         let fila = |i: f32| y + 56. + i * FILA;
@@ -201,6 +237,9 @@ impl App {
         etiqueta(self, o, "Letra de los nuevos", 9.);
         self.desplegable(o, &fuente, xc, fila(9.), 190., Accion::Comun(Op::MenuFuente), t);
         self.desplegable(o, &tam_texto(tam), xc + 198., fila(9.), 70., Accion::Comun(Op::MenuTam), t);
+        // Numbers, dates and function names in spreadsheets.
+        etiqueta(self, o, "Configuración regional", 10.);
+        self.desplegable(o, &regional_texto(regional), xc, fila(10.), 300., Accion::Comun(Op::MenuRegional), t);
         let yb = y + h - 46.;
         let mut bx = x + w - 20.;
         for (s, a, principal) in [("Cancelar", Op::Cerrar, false), ("Aceptar", Op::PrefAceptar, true)] {
