@@ -139,12 +139,14 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 <summary>Everything RustyImpress does today</summary>
 
 - Slides with shapes, tables, charts, SmartArt, gradients and images.
-- A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder) and a read-only master view.
+- A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder).
+- View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
+- Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides, front and back, fill and outline.
 - In-place text with formatting, bullets and levels; text boxes, images, basic shapes.
 - Tables: write in the cells, Tab to the next one, insert and delete rows and columns.
-- Find and replace across every slide, zoom, speaker notes, undo and redo, export the slide in view as PNG, new presentations from a built-in 16:9 template.
-- Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) and entrance and exit animations (appear, fade, fly in, wipe, zoom) in click order.
+- Find and replace across every slide, zoom, speaker notes, undo and redo, export the slide in view or every slide as PNG, new presentations from a built-in 16:9 template.
+- Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) entrance, emphasis (pulse, spin) and exit animations (appear, fade, fly in, wipe, zoom) and straight motion paths, started on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
 - During the show: a number and Enter jumps to that slide, Home/End, the mouse wheel, B or W for a black or white screen, L for a laser pointer, a right-click menu (next, previous, go to slide, end); the cursor hides after 3 s; Esc ends.
 - Presenter console with the current and next slides, speaker notes in an adjustable size, a timer with pause and reset, the clock, the slide counter and a strip of thumbnails to jump. With two monitors the show goes full screen on one and the console on the other (they can be swapped); with one, C switches between them.
 - Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F5 presents.

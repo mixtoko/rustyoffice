@@ -8,6 +8,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Page Format dialog per section (paper, orientation, margins, page numbering, vertical alignment), different odd and even headers, "Page X of Y", page borders, a line between columns and text watermarks.
 - Line spacing modes, keep lines together, page break before, a Tabs dialog with leaders, and numbering restart, continue or start at N.
 - Captions with SEQ fields and a table of figures.
+### RustyImpress
+- Editable masters and layouts (View > Master), slide backgrounds, theme colours and fonts, header and footer with date, slide number and footer text.
+- Emphasis animations, motion paths, animation start options, timed slide advance; export every slide as PNG.
+
+### Command line
+- English options and help: `--help`, `--version`, `--new`, `--templates`, `--component`; release builds report their full version.
 
 ## [0.1.0-alpha] - 2026-12-18
 
