@@ -207,3 +207,17 @@ fn csv_y_moneda_en_cada_configuracion() {
     assert_eq!(con(EnUs, || dolar("=DOLLAR(-1234.567)")), "($1,234.57)");
     assert_eq!(dolar("=MONEDA(-1234,567)"), "-1.234,57 €");
 }
+
+/// Choosing the locale's short date stores the built-in, which every locale draws its way.
+#[test]
+fn fecha_corta_del_sistema() {
+    let b = con(EnUs, || {
+        let (mut l, mut e) = abrir(&crate::nuevo::plantilla("").escribir().unwrap());
+        pon(&mut e, &mut l, &[("A1", "46387")]);
+        e.estilo(&mut l, 0, Rango::una(0, 0), &|_, _| vec![crate::Estilizar::Formato("m/d/yyyy".into())]).unwrap();
+        assert_eq!(ve(&l, "A1"), "12/31/2026");
+        e.bytes(&l).unwrap()
+    });
+    let (l, _) = abrir(&b);
+    assert_eq!(ve(&l, "A1"), "31/12/2026");
+}
