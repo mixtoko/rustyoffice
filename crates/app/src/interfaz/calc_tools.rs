@@ -3,6 +3,7 @@
 use super::dialogo::{Abre, Act};
 use super::*;
 use ::hoja::autoinput::{self, ColumnIndex};
+use ::hoja::Rango;
 
 /// Preference key of AutoInput ("0" turns it off).
 const AUTOINPUT_KEY: &str = "entrada_automatica";
@@ -31,6 +32,8 @@ pub(super) struct CalcState {
     autoinput: Option<bool>,
     /// Index of the column being typed: tab, sheet, column, row and editor version it is for.
     index: Option<((u64, usize, u32, u32, u64), ColumnIndex)>,
+    /// Ctrl was held when the mouse was pressed: the fill handle copies instead of a series.
+    pub press_ctrl: bool,
 }
 
 /// Where the text of the formula bar starts: after the Name Box and the fx button.
@@ -71,6 +74,15 @@ impl App {
         let d = if v.is_split() { (0., 0.) } else { v.split_here() };
         v.prepare_split(d);
         self.editar(|e, v| e.split(&mut v.libro, sheet, d));
+    }
+    /// The fill handle dropped with Ctrl.
+    pub(super) fn fill_copy(&mut self, from: Rango, to: Rango) {
+        let Some((sheet, ..)) = self.activa() else { return };
+        if from != to && self.editar(|e, v| e.fill_copy(&mut v.libro, sheet, from, to)).is_some() {
+            if let Some(v) = self.vista_hoja() {
+                v.elegir(to);
+            }
+        }
     }
     /// A split bar dropped at (x, y).
     pub(super) fn release_split(&mut self, rows: bool, x: f32, y: f32) {
@@ -345,5 +357,34 @@ mod tests {
         assert!(b.app.cell_style_menu().iter().any(|o| o.texto.contains("Borrar el estilo «Mine»")));
         b.app.calc_act(CalcAct::DeleteStyle);
         assert_eq!(named(&mut b).as_deref(), Some("Normal"));
+    }
+
+    #[test]
+    fn fill_handle_with_ctrl_counts_a_single_number() {
+        let mut b = Banco::nuevo();
+        b.accion(Accion::Nuevo);
+        go(&mut b, 0, 0);
+        type_text(&mut b, "7");
+        b.tecla(Tecla::Intro, false);
+        go(&mut b, 0, 0);
+        b.pintar();
+        let area = b.app.contenido;
+        let handle = (area[1] as i32..(area[1] + 80.) as i32)
+            .flat_map(|y| (0..300).map(move |x| (x as f32, y as f32)))
+            .find(|(x, y)| view(&mut b).en_tirador(*x, *y))
+            .expect("fill handle on screen");
+        let drag = |b: &mut Banco, ctrl: bool, rows: f32| {
+            b.app.mover(handle.0, handle.1);
+            b.app.pulsar(handle.0, handle.1, Mods { ctrl, ..Default::default() }, 1);
+            b.app.mover(handle.0, handle.1 + rows * 20.);
+            b.app.soltar(handle.0, handle.1 + rows * 20.);
+            b.pintar();
+        };
+        drag(&mut b, true, 2.);
+        assert_eq!((shown(&b, 1, 0), shown(&b, 2, 0)), ("8".into(), "9".into()));
+        go(&mut b, 0, 0);
+        b.pintar();
+        drag(&mut b, false, 2.);
+        assert_eq!((shown(&b, 1, 0), shown(&b, 2, 0)), ("7".into(), "7".into()));
     }
 }
