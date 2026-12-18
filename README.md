@@ -169,11 +169,15 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 <details>
 <summary>Everything RustyDraw does today</summary>
 
-- A4 landscape pages with a thumbnail panel (add, duplicate, delete, reorder).
-- Tools for lines, arrows, connectors that stay glued to their shapes when these move, freehand lines (closed when they end where they began), rectangles, ellipses and 20 basic shapes, text boxes and images.
+- Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A3, A4, A5, Letter, Legal, 16:9 or custom) and orientation.
+- Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move, freehand lines (closed when they end where they began), dimension lines, text boxes and images.
+- A shape gallery with about 100 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
+- Fills: plain colour, linear and radial gradients, hatches and transparency.
+- Layers: show or hide, lock, add, and move shapes between them (kept in ODG).
+- Rulers in centimetres, snap to other shapes and to the page with guide lines.
 - Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping, align and distribute, snap to grid (also 15° rotation steps).
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.
-- Saves ODG; exports PDF (all pages) and the current page as PNG or SVG.
+- Saves ODG; exports PDF (all pages), and the current page or the selection as PNG or SVG; Insert > Image also takes SVG files as editable shapes.
 </details>
 
 ### In every app
