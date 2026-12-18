@@ -5,3 +5,6 @@ edition.workspace=true
 [dependencies]
 ooxml.workspace=true
 zip.workspace=true
+memchr="2"
+[dev-dependencies]
+hoja.workspace=true

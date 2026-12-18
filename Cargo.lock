@@ -1222,6 +1222,8 @@ dependencies = [
 name = "odf"
 version = "0.1.0"
 dependencies = [
+ "hoja",
+ "memchr",
  "ooxml",
  "zip",
 ]
