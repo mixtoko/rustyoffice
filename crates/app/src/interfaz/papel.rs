@@ -155,11 +155,11 @@ impl App {
                 let resto = if cortado { " (solo las primeras 3000 páginas)" } else { "" };
                 if imprime {
                     match libreoffice::abrir_fuera(f.as_os_str()) {
-                        Ok(()) => format!("Abierto en el visor de PDF: imprime desde ahí{resto}"),
+                        Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", crate::idioma::tr(resto)),
                         Err(e) => e,
                     }
                 } else {
-                    format!("Exportado a {}{resto}", f.file_name().unwrap_or_default().to_string_lossy())
+                    trf!("Exportado a {}{}", f.file_name().unwrap_or_default().to_string_lossy(), crate::idioma::tr(resto))
                 }
             }
             Err(e) => format!("PDF: {e}"),

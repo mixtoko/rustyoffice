@@ -341,7 +341,7 @@ impl App {
                     op(format!("{}Primera página distinta", if primera { "✓ " } else { "     " }), "", f(Mas::PrimeraDistinta)),
                 ]
             }
-            Mas::MenuColumnas => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { format!("{n} columnas") }, "", f(Mas::Columnas(n)))).collect(),
+            Mas::MenuColumnas => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Mas::Columnas(n)))).collect(),
             _ => return,
         };
         self.abrir_menu(x, y, v);
@@ -724,7 +724,7 @@ impl App {
             self.rotulo(o, "Marcadores del documento", x + 12., yy + 10., 13., t.tenue, false);
             yy += 24.;
             for (i, n) in marcadores.iter().take(8).enumerate() {
-                self.recortado(o, n, x + 12., yy + 13., ancho - 290., TAM, t.texto);
+                self.recortado_crudo(o, n, x + 12., yy + 13., ancho - 290., TAM, t.texto);
                 let mut bx = x + ancho - 272.;
                 bx += self.boton(o, "Ir", bx, yy, 26., Accion::Folio(Mas::IrMarcador(i as u16)), t) + 2.;
                 bx += self.boton(o, "Su texto", bx, yy, 26., Accion::Folio(Mas::Referencia(i as u16, false)), t) + 2.;

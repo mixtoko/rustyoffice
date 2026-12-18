@@ -1,4 +1,6 @@
 //! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
+#[macro_use]
+mod idioma;
 mod activar;
 mod arrastre;
 mod portapapeles;

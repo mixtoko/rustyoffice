@@ -441,8 +441,8 @@ impl VistaLaminas {
 
 impl App {
     pub fn nueva_presentacion(&mut self) {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Presentación {n}"))).unwrap_or(1);
-        self.anadir_nueva(format!("Presentación {n}"), Vista::Laminas(Box::new(VistaLaminas::nueva(Editor::en_blanco()))));
+        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Presentación {}", n))).unwrap_or(1);
+        self.anadir_nueva(trf!("Presentación {}", n), Vista::Laminas(Box::new(VistaLaminas::nueva(Editor::en_blanco()))));
     }
     pub(super) fn poner_laminas(&mut self, i: usize, p: presentacion::Presentacion) {
         let Some(t) = self.pestanas.get_mut(i) else { return };
@@ -494,7 +494,7 @@ impl App {
                 Ok(())
             }
             Err(e) => {
-                let e = format!("No se puede editar: {e}");
+                let e = trf!("No se puede editar: {}", e);
                 v.no_editable = Some(e.clone());
                 Err(e)
             }
@@ -661,7 +661,7 @@ impl App {
                     let i = v.actual;
                     v.transicion(i).tipo
                 });
-                let mut v: Vec<barra::Opcion> = TIPOS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{n}", if actual == Some(*tp) { "✓ " } else { "     " }), "", Accion::Proyector(Op::Transicion(k as u8)))).collect();
+                let mut v: Vec<barra::Opcion> = TIPOS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{}", if actual == Some(*tp) { "✓ " } else { "     " }, crate::idioma::tr(n)), "", Accion::Proyector(Op::Transicion(k as u8)))).collect();
                 v.extend([raya(), op("Aplicar a todas", "", Accion::Proyector(Op::TransicionTodas))]);
                 self.menu_op(o, v);
             }
@@ -957,7 +957,7 @@ impl App {
                     Ok(())
                 });
             }
-            Err(e) => self.anotar(format!("No se ha insertado: {e}")),
+            Err(e) => self.anotar(trf!("No se ha insertado: {}", e)),
         }
     }
     /// Menú del botón derecho sobre la presentación.
