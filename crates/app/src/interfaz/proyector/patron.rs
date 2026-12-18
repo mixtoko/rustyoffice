@@ -316,8 +316,8 @@ impl App {
         self.laminas()?;
         Some(self.op_proyector(o))
     }
-    fn orden_vistas(&mut self, _k: &str, _a: &str) -> Option<Option<Orden2>> {
-        None
+    fn orden_vistas(&mut self, k: &str, a: &str) -> Option<Option<Orden2>> {
+        self.orden_extra(k, a)
     }
     /// Orders of the master view, background and designs.
     pub(super) fn op_patron(&mut self, o: OpP) -> Option<Orden2> {

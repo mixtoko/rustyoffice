@@ -79,6 +79,10 @@ pub fn leer(z: &mut Zip) -> Result<Pres, String> {
     if l.p.laminas.is_empty() {
         l.p.laminas.push(Lamina { con_patron: true, ..Default::default() });
     }
+    // Slide show settings, with the slides by their relationship ids as read above.
+    let rids: Vec<String> = pres.nodo.hijo("sldIdLst").into_iter().flat_map(|x| x.todos("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
+    let props = pres.rels.values().find(|r| r.tipo == "presProps").map(|r| r.destino.clone()).and_then(|d| l.parte(&d));
+    l.p.show = super::show::from_pptx(&pres.nodo, &rids, props.as_ref().map(|p| &p.nodo));
     Ok(l.p)
 }
 

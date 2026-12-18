@@ -13,6 +13,15 @@ pub(super) fn help(o: OpX) -> &'static str {
 }
 
 impl App {
+    /// Text orders of these commands (for `--guion 'o:…'`).
+    pub(super) fn orden_extra(&mut self, k: &str, _a: &str) -> Option<Option<Orden2>> {
+        let o = match k {
+            "panel-animacion" => OpX::AnimationPane,
+            _ => return None,
+        };
+        self.laminas()?;
+        Some(self.op_proyector(Op::Extra(o)))
+    }
     pub(super) fn op_extra(&mut self, o: OpX) -> Option<Orden2> {
         match o {
             OpX::AnimationPane => self.open_animation_pane(),

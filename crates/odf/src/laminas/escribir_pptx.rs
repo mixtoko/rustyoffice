@@ -104,6 +104,7 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         ids_notas = format!("<p:notesMasterIdLst><p:notesMasterId r:id=\"{r}\"/></p:notesMasterIdLst>");
     }
     let mut ids = String::new();
+    let mut rids = vec![];
     for (i, l) in p.laminas.iter().enumerate() {
         let k = i + 1;
         let pat = l.patron.min(n_pat - 1);
@@ -123,18 +124,20 @@ pub fn escribir(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         s.parte(&format!("ppt/slides/_rels/slide{k}.xml.rels"), None, &ctx.rels.xml())?;
         let r = pres_rels.poner("slide", &format!("slides/slide{k}.xml"), false);
         let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"{r}\"/>", 256 + i);
+        rids.push(r);
     }
     pres_rels.poner("presProps", "presProps.xml", false);
     pres_rels.poner("tableStyles", "tableStyles.xml", false);
-    s.parte("ppt/presProps.xml", Some(&format!("{CT}.presProps+xml")), &format!("{CAB}<p:presentationPr {NS}/>"))?;
+    let show_pr = super::show::pptx_show_pr(&p.show, p.laminas.len());
+    s.parte("ppt/presProps.xml", Some(&format!("{CT}.presProps+xml")), &if show_pr.is_empty() { format!("{CAB}<p:presentationPr {NS}/>") } else { format!("{CAB}<p:presentationPr {NS}>{show_pr}</p:presentationPr>") })?;
     s.parte("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{CAB}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>"))?;
     let mut defecto = Xml::default();
     if let Some(pat) = p.patrones.first() {
         estilo_nivel(&mut defecto, "a:lvl1pPr", &pat.otro);
     }
     let x = format!(
-        "{CAB}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{ids_patron}</p:sldMasterIdLst>{ids_notas}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>{}</p:defaultTextStyle></p:presentation>",
-        p.ancho, p.alto, defecto.0
+        "{CAB}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{ids_patron}</p:sldMasterIdLst>{ids_notas}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle></p:presentation>",
+        p.ancho, p.alto, super::show::pptx_custom_shows(&p.show, &rids), defecto.0
     );
     s.parte("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.parte("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
