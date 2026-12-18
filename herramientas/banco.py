@@ -112,32 +112,40 @@ def ventana(b, archivos):
     return {f: {k: statistics.median(v) for k, v in d.items()} for f, d in r.items()}
 
 
-def medir(b, carpeta, veces, rapido):
-    """{(file, metric): value} with the median of `veces` runs."""
+def medir(bins, carpeta, veces, rapido):
+    """One {(file, metric): value} per binary, with the median of `veces` runs. With several
+    binaries every single measurement alternates between them, so load swings hit all alike."""
     archivos = [a for a in ARCHIVOS if not (rapido and a.startswith("grande"))]
-    res = {}
+    res = [{} for _ in bins]
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
         for a in archivos:
             f = os.path.join(carpeta, a)
             print(f"  {a}", file=sys.stderr)
-            v = {}
+            v = [{} for _ in bins]
+            g = GUIONES.get(a.rsplit(".", 1)[1])
+            pasos = [lambda b: captura(b, f, tmp), lambda b: pdf(b, f, tmp)] + ([lambda b: captura(b, f, tmp, g)] if g else [])
             for _ in range(veces):
-                for k, x in captura(b, f, tmp).items():
-                    v.setdefault(k, []).append(x)
-                for k, x in pdf(b, f, tmp).items():
-                    v.setdefault(k, []).append(x)
-                g = GUIONES.get(a.rsplit(".", 1)[1])
-                if g:
-                    for k, x in captura(b, f, tmp, g).items():
-                        v.setdefault(k, []).append(x)
-            for k, x in v.items():
-                res[(a, k)] = statistics.median(x)
+                for paso in pasos:
+                    for i, b in enumerate(bins):
+                        for k, x in paso(b).items():
+                            v[i].setdefault(k, []).append(x)
+            for i in range(len(bins)):
+                for k, x in v[i].items():
+                    res[i][(a, k)] = statistics.median(x)
         if not rapido:
-            os.environ["VECES"] = str(max(1, min(veces, 3)))
-            for a, d in ventana(b, [os.path.join(carpeta, a) for a in archivos]).items():
-                for k, x in d.items():
-                    res[(os.path.basename(a), k)] = x
-    res[("binary", "size_KB")] = os.path.getsize(b) / 1024
+            rutas = [os.path.join(carpeta, a) for a in archivos]
+            v = [{} for _ in bins]
+            for _ in range(max(1, min(veces, 3))):
+                for i, b in enumerate(bins):
+                    os.environ["VECES"] = "1"
+                    for a, d in ventana(b, rutas).items():
+                        for k, x in d.items():
+                            v[i].setdefault((os.path.basename(a), k), []).append(x)
+            for i in range(len(bins)):
+                for k, x in v[i].items():
+                    res[i][k] = statistics.median(x)
+    for i, b in enumerate(bins):
+        res[i][("binary", "size_KB")] = os.path.getsize(b) / 1024
     return res
 
 
@@ -190,19 +198,9 @@ def main():
     carga = os.getloadavg()[0]
     print(f"Measuring {b} ({veces} runs, load {carga:.1f} on {os.cpu_count()} cores)", file=sys.stderr)
     if contra:
-        # Both binaries in the same conditions: one after the other, several rounds.
-        contra = os.path.abspath(contra)
-        ra, rb = {}, {}
-        for i in range(veces):
-            print(f" round {i + 1}: old", file=sys.stderr)
-            for k, v in medir(contra, carpeta, 1, rapido).items():
-                ra.setdefault(k, []).append(v)
-            print(f" round {i + 1}: new", file=sys.stderr)
-            for k, v in medir(b, carpeta, 1, rapido).items():
-                rb.setdefault(k, []).append(v)
-        med = lambda r: {k: statistics.median(v) for k, v in r.items()}
-        sys.exit(1 if comparar(med(ra), med(rb), "old") else 0)
-    res = medir(b, carpeta, veces, rapido)
+        ra, rb = medir([os.path.abspath(contra), b], carpeta, veces, rapido)
+        sys.exit(1 if comparar(ra, rb, "old") else 0)
+    res = medir([b], carpeta, veces, rapido)[0]
     if "--save" in a:
         commit = subprocess.run(["git", "-C", RAIZ, "rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
         cab = (f"# Baseline of herramientas/banco.sh (lower is better). Rewrite with --save.\n"

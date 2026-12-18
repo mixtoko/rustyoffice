@@ -2,7 +2,7 @@
 # Performance bench: builds in release, creates the test files in target/banco and measures.
 #   banco.sh                    measures and prints the figures
 #   banco.sh --compare [BASE]   compares with herramientas/linea_base.txt; red = >10 % worse (exits with 1)
-#   banco.sh --against BINARY   measures BINARY and the new build in turns, in the same conditions
+#   banco.sh --against BINARY   measures BINARY and the new build alternately, in the same conditions
 #   banco.sh --save             rewrites the baseline
 #   --runs N (5)  --quick (small files only, no window)  --bin PATH  JOBS=n to build
 set -e
