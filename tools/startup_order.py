@@ -17,6 +17,7 @@ goes back to its usual place.
 Run it after big changes to what happens at startup (a new toolbar, a new reader...), then
 compare with `tools/bench.sh --against OLD_BINARY`. Needs weston, cc, nm and readelf.
     tools/startup_order.py [--passes 6] [--jobs 8]     (about 5 minutes a pass)
+    tools/startup_order.py --continue [--passes 4]      more passes on top of the last run
 """
 import os, re, shutil, subprocess, sys, tempfile, time
 
@@ -118,7 +119,15 @@ def functions(binary, folder, seen):
     """Adds to `seen[scenario]` the functions of each trace in first-run order."""
     import bisect
     s, base = symbols(binary)
-    starts = [x[0] for x in s]
+    # Several names for one body (LLVM merges identical functions into aliases): the section is
+    # named after one of them, unknown here, so all of them go in.
+    names, starts, ends = {}, [], {}
+    for a, size, n in s:
+        if a not in names:
+            names[a] = []
+            starts.append(a)
+        names[a].append(n)
+        ends[a] = max(ends.get(a, a + 1), a + size)
     for f in sorted(os.listdir(folder)):
         k = int(f.split(".")[0])
         lst = seen.setdefault(k, [])
@@ -126,9 +135,12 @@ def functions(binary, folder, seen):
         for l in open(os.path.join(folder, f)):
             va = base + int(l, 16)
             i = bisect.bisect_right(starts, va) - 1
-            if i >= 0 and s[i][0] <= va < s[i][0] + max(s[i][1], 1) and s[i][2] not in have:
-                have.add(s[i][2])
-                lst.append(s[i][2])
+            if i < 0 or not va < ends[starts[i]]:
+                continue
+            for n in names[starts[i]]:
+                if n not in have:
+                    have.add(n)
+                    lst.append(n)
 
 
 def pattern(name):
@@ -141,7 +153,7 @@ def pattern(name):
     return f".text.{p} .text.unlikely.{p}"
 
 
-def write(seen):
+def write(seen, keep=()):
     """Functions every scenario uses first, then those of fewer scenarios, each group in the order
     they first ran, so each component finds its own startup code next to the shared code."""
     count, first = {}, {}
@@ -150,11 +162,11 @@ def write(seen):
             count[n] = count.get(n, 0) + 1
             first.setdefault(n, (k, i))
     order = sorted(count, key=lambda n: (-count[n], first[n]))
-    pats, done = [], set()
+    pats, done = [f"{k} {k.replace('.text.', '.text.unlikely.', 1)}" for k in keep], set(keep)
     for n in order:
         p = pattern(n)
-        if p not in done:
-            done.add(p)
+        if p.split()[0] not in done:
+            done.add(p.split()[0])
             pats.append(p)
     with open(SCRIPT, "w") as f:
         f.write("/* Code that runs when a component starts, packed at the front of the binary so fewer pages\n"
@@ -177,17 +189,20 @@ def main():
     tracer = os.path.join(WORK, "pagetrace.so")
     run(["cc", "-O2", "-shared", "-fPIC", "-o", tracer, os.path.join(ROOT, "tools", "startup_order", "pagetrace.c")])
     run(["cargo", "run", "--release", "-q", f"-j{jobs}", "--example", "file_bench", "-p", "ooxml", "--", FILES], cwd=ROOT)
-    seen, before = {}, 0
+    # --continue keeps the current script as it is and adds what the new passes find after it.
+    go_on = "--continue" in sys.argv and os.path.exists(SCRIPT)
+    keep = re.findall(r"^    \*\((\S+) ", open(SCRIPT).read(), re.M) if go_on else []
+    seen, before = {}, len(keep)
     for n in range(1, passes + 1):
         print(f"pass {n} of {passes}", file=sys.stderr)
         # The first pass starts from scratch, so functions that no longer run at startup drop out.
-        b = build(jobs, n == 1)
+        b = build(jobs, n == 1 and not go_on)
         folder = os.path.join(WORK, f"pass{n}")
         shutil.rmtree(folder, ignore_errors=True)
         os.makedirs(folder)
         trace(b, tracer, folder)
         functions(b, folder, seen)
-        now = write(seen)
+        now = write(seen, keep)
         print(f"  {now} functions in {os.path.relpath(SCRIPT, ROOT)}", file=sys.stderr)
         # Each pass finds the functions that shared a page with another; stop when few are left.
         if n > 2 and now - before < 25:
