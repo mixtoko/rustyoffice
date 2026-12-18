@@ -1,5 +1,5 @@
-//! MathML, como lo guardan las fórmulas de ODF (`Object N/content.xml`). Si trae la anotación
-//! de LibreOffice Math se usa esa, que es lo que escribió quien la hizo.
+//! MathML, as ODF formulas store it (`Object N/content.xml`). If it carries the LibreOffice
+//! Math annotation, that is used, since it is what the author wrote.
 use crate::letras::{es_nario, Clase};
 use crate::modelo::*;
 use crate::sintaxis;
@@ -10,14 +10,14 @@ use std::fmt::Write;
 pub const ESPACIO_MATHML: &str = "http://www.w3.org/1998/Math/MathML";
 const MAX_PROF: usize = 48;
 
-/// Lee el `content.xml` de una fórmula (o cualquier XML con un `math` dentro).
+/// Reads the `content.xml` of a formula (or any XML with a `math` inside).
 pub fn leer_xml(b: &[u8]) -> Option<Ecuacion> {
     let n = Nodo::leer(b).ok()?;
     let m = if n.es("math") { Some(&n) } else { n.buscar("math") }?;
     Some(leer(m))
 }
 
-/// Lee un elemento `math`.
+/// Reads a `math` element.
 pub fn leer(n: &Nodo) -> Ecuacion {
     let bloque = n.atr("display") == Some("block");
     let mut anotacion = None;
@@ -42,7 +42,7 @@ struct Lec {
     prof: usize,
 }
 
-/// Acentos de MathML (caracteres con espacio) y su combinante.
+/// MathML accents (spacing characters) and their combining form.
 const ACENTOS: &[(char, char)] = &[
     ('^', '\u{302}'),
     ('ˆ', '\u{302}'),
@@ -78,7 +78,7 @@ fn estilo_de(v: Option<&str>, unica: bool) -> Estilo {
         "sans-serif-italic" => (Letra::Cursiva, Familia::Palo),
         "sans-serif-bold-italic" => (Letra::NegritaCursiva, Familia::Palo),
         "monospace" => (Letra::Recta, Familia::Fija),
-        // Sin variante, `mi` de una letra va en cursiva y el de varias en recta.
+        // Without a variant, a one-letter `mi` is italic and a longer one upright.
         _ => (if unica { Letra::Auto } else { Letra::Recta }, Familia::Romana),
     };
     sintaxis::normal(Estilo { letra, familia, normal: false })
@@ -119,7 +119,7 @@ impl Lec {
     fn hijo(&mut self, n: &Nodo, i: usize) -> Fila {
         n.hijos.get(i).map(|h| self.uno(h)).unwrap_or_default()
     }
-    /// Una secuencia: aquí se juntan los paréntesis, las funciones y los operadores con su cuerpo.
+    /// A sequence: this is where parentheses, functions and operators are joined with their body.
     fn fila(&mut self, hs: &[Nodo]) -> Fila {
         let mut v = vec![];
         self.prof += 1;
@@ -128,7 +128,7 @@ impl Lec {
             return v;
         }
         let hs: Vec<&Nodo> = hs.iter().filter(|h| !h.es("annotation") && !h.es("annotation-xml") && !(h.es("mo") && texto_de(h) == "\u{2061}")).collect();
-        // Paréntesis que abren y cierran la secuencia entera.
+        // Parentheses that open and close the whole sequence.
         let fence = |n: &Nodo, abre: bool| {
             op_de(n).filter(|c| {
                 let k = crate::letras::clase(*c);
@@ -165,7 +165,7 @@ impl Lec {
         self.prof -= 1;
         v
     }
-    /// Devuelve si se ha comido también el siguiente.
+    /// Returns whether it also consumed the next one.
     fn elem(&mut self, n: &Nodo, v: &mut Fila, sig: Option<&Nodo>) -> bool {
         let cuerpo = |s: &mut Self| sig.map(|x| s.uno(x)).unwrap_or_default();
         match &*n.nombre {
@@ -273,7 +273,7 @@ impl Lec {
                         }
                         _ => {}
                     }
-                    // Lo de debajo de `lim` va con él, y la función se lleva lo siguiente.
+                    // What is under `lim` goes with it, and the function takes what follows.
                     let lim = self.hijo(n, i);
                     let es_lim = matches!(base.as_slice(), [Elem::Texto(t, _)] if t == "lim" || t == "lim inf" || t == "lim sup");
                     let l = Elem::Limite { base, lim, abajo: !encima };
@@ -338,9 +338,9 @@ impl Lec {
     }
 }
 
-// ---------- Escribir ----------
+// ---------- Writing ----------
 
-/// La fórmula como documento MathML completo, con la anotación de LibreOffice Math.
+/// The formula as a complete MathML document, with the LibreOffice Math annotation.
 pub fn escribir(e: &Ecuacion) -> String {
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     let _ = write!(s, "<math xmlns=\"{ESPACIO_MATHML}\" display=\"{}\"><semantics><mrow>", if e.bloque { "block" } else { "inline" });
@@ -402,7 +402,7 @@ fn texto(t: &str, e: Estilo, s: &mut String) {
             let v = variante(e, false).map(|v| format!(" mathvariant=\"{v}\"")).unwrap_or_default();
             let _ = write!(s, "<mn{v}>{n}</mn>");
         } else if c.is_alphabetic() {
-            // Una letra por `mi`: así cada una lleva la cursiva que le toca.
+            // One letter per `mi`: that way each one gets the italic it should have.
             let v = variante(e, true).map(|v| format!(" mathvariant=\"{v}\"")).unwrap_or_default();
             let _ = write!(s, "<mi{v}>{}</mi>", escapar(&c.to_string()));
         } else if c == ' ' {
@@ -626,7 +626,7 @@ mod pruebas {
         for m in muestras {
             let e = Ecuacion::nueva(sintaxis::leer(m), false);
             let x = escribir(&e);
-            // Con la anotación sale tal cual, y sin ella, del MathML.
+            // With the annotation it comes out as is, and without it, from the MathML.
             assert_eq!(leer_xml(x.as_bytes()).unwrap().raiz, e.raiz, "{m}");
             let mut sin = leer_xml(quitar_anotacion(&x).as_bytes()).unwrap().raiz;
             let mut esperado = e.raiz.clone();

@@ -1,14 +1,14 @@
-//! La fórmula en árbol. Sigue de cerca a OMML, que es lo que se guarda en Word; MathML y la
-//! sintaxis de LibreOffice Math se traducen a esto y desde esto.
+//! The formula as a tree. It closely follows OMML, which is what Word stores; MathML and
+//! LibreOffice Math syntax are translated to and from this.
 use std::hash::{DefaultHasher, Hash, Hasher};
 
-/// Secuencia de elementos: lo que va en un argumento (`m:e`, `m:num`, …).
+/// Sequence of elements: what goes in an argument (`m:e`, `m:num`, …).
 pub type Fila = Vec<Elem>;
 
-/// Forma de las letras de un texto.
+/// Letter style of a text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Letra {
-    /// Cursiva las letras sueltas y recto lo demás, como hace Word.
+    /// Single letters italic and the rest upright, as Word does.
     #[default]
     Auto,
     Recta,
@@ -30,7 +30,7 @@ pub enum Familia {
 pub struct Estilo {
     pub letra: Letra,
     pub familia: Familia,
-    /// Texto corriente dentro de la fórmula (`m:nor`, `"texto"`).
+    /// Ordinary text inside the formula (`m:nor`, `"texto"`).
     pub normal: bool,
 }
 impl Estilo {
@@ -42,17 +42,17 @@ impl Estilo {
 pub enum TipoFrac {
     #[default]
     Barra,
-    /// a⁄b con el numerador arriba a la izquierda.
+    /// a⁄b with the numerator at the top left.
     Sesgada,
-    /// a/b en la línea.
+    /// a/b inline.
     Lineal,
-    /// Uno encima de otro, sin raya (binomios).
+    /// One above the other, without a bar (binomials).
     SinBarra,
 }
-/// Dónde van los límites de una suma o integral.
+/// Where the limits of a sum or integral go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Limites {
-    /// Encima y debajo en las fórmulas de párrafo, al lado en las de línea.
+    /// Above and below in display formulas, to the side in inline ones.
     #[default]
     Debajo,
     Lado,
@@ -62,51 +62,51 @@ pub enum Limites {
 pub enum Elem {
     Texto(String, Estilo),
     Frac { num: Fila, den: Fila, tipo: TipoFrac },
-    /// Subíndice y superíndice a la derecha.
+    /// Subscript and superscript on the right.
     Indices { base: Fila, sub: Option<Fila>, sup: Option<Fila> },
-    /// Subíndice y superíndice a la izquierda.
+    /// Subscript and superscript on the left.
     Previos { base: Fila, sub: Fila, sup: Fila },
     Raiz { grado: Option<Fila>, base: Fila },
-    /// Suma, producto, integral…: el operador, sus límites y lo que abarca.
+    /// Sum, product, integral…: the operator, its limits and what it spans.
     Nario { op: char, sub: Option<Fila>, sup: Option<Fila>, base: Fila, limites: Limites, crece: bool },
-    /// Paréntesis y compañía. Cadena vacía: sin ese lado.
+    /// Parentheses and the like. Empty string: no delimiter on that side.
     Delim { abre: String, cierra: String, sep: String, partes: Vec<Fila>, crece: bool },
     Matriz(Vec<Vec<Fila>>),
-    /// Ecuaciones una encima de otra, alineadas en los `&`.
+    /// Equations stacked one above the other, aligned at the `&`.
     Ecuaciones(Vec<Fila>),
     Funcion { nombre: Fila, arg: Fila },
     Acento { chr: char, base: Fila },
-    /// Raya encima o debajo.
+    /// Bar above or below.
     Barra { arriba: bool, base: Fila },
-    /// Llave o signo que se estira a lo ancho de la base (`m:groupChr`).
+    /// Brace or symbol that stretches across the width of the base (`m:groupChr`).
     Llave { chr: char, arriba: bool, base: Fila },
-    /// Algo pequeño centrado debajo o encima (`lim` con `n→∞`).
+    /// Something small centred below or above (`lim` with `n→∞`).
     Limite { base: Fila, lim: Fila, abajo: bool },
     Caja { base: Fila, borde: bool },
-    /// Ocupa su sitio pero no se ve.
+    /// Takes up its space but is not visible.
     Fantasma(Fila),
 }
 
-/// Una ecuación del documento.
+/// An equation of the document.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Ecuacion {
     pub raiz: Fila,
-    /// Fórmula de párrafo (en grande), no metida en una línea de texto.
+    /// Display formula (large), not set inside a line of text.
     pub bloque: bool,
-    /// Tamaño propio en medios puntos, si el documento lo fija.
+    /// Its own size in half points, if the document sets one.
     pub medios_puntos: Option<u16>,
 }
 impl Ecuacion {
     pub fn nueva(raiz: Fila, bloque: bool) -> Ecuacion {
         Ecuacion { raiz, bloque, medios_puntos: None }
     }
-    /// Resumen del contenido: dos ecuaciones iguales dan lo mismo.
+    /// Digest of the content: two equal equations give the same value.
     pub fn clave(&self) -> u64 {
         let mut h = DefaultHasher::new();
         self.hash(&mut h);
         h.finish()
     }
-    /// Texto plano, para copiar y buscar.
+    /// Plain text, for copying and searching.
     pub fn texto(&self) -> String {
         let mut s = String::new();
         texto_de(&self.raiz, &mut s);
@@ -203,7 +203,7 @@ fn texto_de(f: &Fila, s: &mut String) {
     }
 }
 
-/// Junta los textos seguidos con el mismo estilo.
+/// Merges consecutive texts with the same style.
 pub fn compactar(f: &mut Fila) {
     let mut v: Fila = Vec::with_capacity(f.len());
     for mut e in f.drain(..) {
@@ -217,7 +217,7 @@ pub fn compactar(f: &mut Fila) {
     *f = v;
 }
 
-/// Aplica `g` a cada fila hija de un elemento.
+/// Applies `g` to each child row of an element.
 pub fn hijos_mut(e: &mut Elem, g: &mut dyn FnMut(&mut Fila)) {
     match e {
         Elem::Texto(..) => {}

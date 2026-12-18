@@ -1,4 +1,4 @@
-//! Lectura de gráficos DrawingML a partir de los datos guardados en el archivo.
+//! Reading DrawingML charts from the data stored in the file.
 use crate::formato::Formato;
 use crate::tema::{Color, Tema};
 use crate::xml::Nodo;
@@ -29,7 +29,7 @@ pub struct Serie {
     pub valores: Vec<Option<f64>>,
     pub etiquetas: bool,
     pub linea: bool,
-    /// Celdas de donde salen el nombre, las categorías y los valores.
+    /// Cells the name, categories and values come from.
     pub refs: [Option<String>; 3],
 }
 #[derive(Debug, Clone)]
@@ -57,11 +57,11 @@ pub struct Grafico {
     pub max: Option<f64>,
     pub colores: Vec<Color>,
     pub avisos: Vec<String>,
-    /// No pinta su fondo blanco.
+    /// Does not paint its white background.
     pub transparente: bool,
-    /// Color de las letras, si se ha elegido.
+    /// Text colour, if one was chosen.
     pub texto: Option<Color>,
-    /// Cuerpo de las letras, en puntos.
+    /// Text size, in points.
     pub tam: Option<f32>,
 }
 
@@ -83,7 +83,7 @@ pub fn texto_dml(n: &Nodo) -> String {
     parrafos.join("\n")
 }
 
-/// Nombre literal o el guardado de la celda a la que se refiere.
+/// Literal name or the one cached for the cell it refers to.
 fn nombre(t: &Nodo) -> String {
     match t.hijo("v") {
         Some(v) => v.texto.to_string(),

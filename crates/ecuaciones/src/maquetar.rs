@@ -1,5 +1,5 @@
-//! Maquetación matemática al estilo de TeX con las medidas de la tabla MATH: tamaños de índice,
-//! eje, alturas y profundidades, y espacio entre átomos según su clase.
+//! TeX-style math layout with the measurements of the MATH table: script sizes, axis,
+//! heights and depths, and spacing between atoms by class.
 use crate::fuente::{fuente, k, Mat, Parte};
 use crate::letras::{clase, estilizar, signo, Clase};
 use crate::modelo::*;
@@ -8,13 +8,13 @@ use dibujo::{Color, Forma, Fuentes, Orden};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-/// Una ecuación lista para dibujar: origen en la línea base, `y` hacia abajo.
+/// An equation ready to draw: origin on the baseline, `y` downwards.
 #[derive(Debug, Clone, Default)]
 pub struct Dibujada {
     pub ancho: f32,
-    /// Por encima de la línea base.
+    /// Above the baseline.
     pub alto: f32,
-    /// Por debajo.
+    /// Below.
     pub prof: f32,
     pub ordenes: Vec<Orden>,
 }
@@ -26,7 +26,7 @@ enum Nivel {
     S,
     SS,
 }
-/// Estilo de TeX: tamaño y si está apretado (sin subir tanto los superíndices).
+/// TeX style: size and whether it is cramped (superscripts are not raised as much).
 #[derive(Clone, Copy, Debug)]
 struct Est {
     n: Nivel,
@@ -69,13 +69,13 @@ struct Caja {
     w: f32,
     h: f32,
     d: f32,
-    /// Corrección de cursiva del último glifo.
+    /// Italic correction of the last glyph.
     ic: f32,
-    /// Dónde va un acento, si es un solo glifo que lo dice.
+    /// Where an accent goes, if it is a single glyph that says so.
     acento: Option<f32>,
-    /// Un solo carácter: los índices no miran su alto.
+    /// A single character: scripts do not look at its height.
     simple: bool,
-    /// Posición de los `&` de alineación.
+    /// Position of the `&` alignment marks.
     marcas: Vec<f32>,
     /// Starts with an opening delimiter: no space after a function name.
     abre: bool,
@@ -113,11 +113,11 @@ fn mover(o: &mut Orden, dx: f32, dy: f32) {
 #[derive(Debug)]
 enum Atomo {
     Caja(Clase, Caja),
-    /// Espacio fijo que no cuenta para las reglas de clase.
+    /// Fixed space that does not count for the class rules.
     Hueco(f32),
-    /// Sin espacio entre lo de antes y lo de después.
+    /// No space between what comes before and what comes after.
     Pegado,
-    /// Punto de alineación (`&`).
+    /// Alignment point (`&`).
     Marca,
 }
 
@@ -131,7 +131,7 @@ struct M<'a> {
 
 const MAX_PROF: usize = 40;
 
-/// Espacio entre clases, en 1/18 de cuerpo (3 fino, 4 medio, 5 grueso); negativo solo en tamaño grande.
+/// Space between classes, in 1/18 em (3 thin, 4 medium, 5 thick); negative only at large size.
 fn espacio(a: Clase, b: Clase) -> i8 {
     use Clase::*;
     let fila = match a {
@@ -157,7 +157,7 @@ fn espacio(a: Clase, b: Clase) -> i8 {
     fila[i]
 }
 
-/// Los acentos en su forma de carácter combinante, que es la que tiene sitio en la tabla MATH.
+/// Accents in their combining character form, which is the one that has an attachment in the MATH table.
 fn combinante(c: char) -> char {
     match c {
         '^' | 'ˆ' => '\u{302}',
@@ -184,7 +184,7 @@ impl M<'_> {
             Nivel::SS => self.tam * self.m.k(k::ESCALA_INDICE2).clamp(25., 100.) / 100.,
         }
     }
-    /// De unidades de la fuente a puntos.
+    /// From font units to points.
     fn u(&self, e: Est) -> f32 {
         self.tam(e) / self.m.upem
     }
@@ -195,7 +195,7 @@ impl M<'_> {
         self.c(k::EJE, e)
     }
 
-    /// Un solo glifo, por su número.
+    /// A single glyph, by its number.
     fn glifo(&mut self, g: u16, texto: &str, tam: f32) -> Caja {
         let s = tam / self.m.upem;
         let av = self.m.avance(g);
@@ -218,7 +218,7 @@ impl M<'_> {
             ord: vec![Orden::Texto { x: 0., y: 0., tam, color: self.color, forma, giro: 0. }],
         }
     }
-    /// Texto formado con la fuente matemática (y otras para lo que no tenga).
+    /// Text shaped with the math font (and others for what it lacks).
     fn tirada(&mut self, t: &str, e: Est) -> Caja {
         let tam = self.tam(e);
         let s = tam / self.m.upem;
@@ -249,7 +249,7 @@ impl M<'_> {
         }
     }
 
-    /// Un delimitador u operador al menos tan alto como `alto`.
+    /// A delimiter or operator at least as tall as `alto`.
     fn vertical(&mut self, c: char, alto: f32, e: Est) -> (Caja, bool) {
         let tam = self.tam(e);
         let g = self.m.glifo(c);
@@ -263,7 +263,7 @@ impl M<'_> {
         }
         let s = tam / self.m.upem;
         let Some(con) = self.m.vertical(g).cloned() else {
-            // Sin variantes: se agranda el glifo entero.
+            // No variants: the whole glyph is scaled up.
             let k = (alto / (base.h + base.d).max(0.1)).clamp(1., 5.);
             return (self.glifo(g, &t, tam * k), true);
         };
@@ -278,7 +278,7 @@ impl M<'_> {
         let v = con.variantes.last().map_or(g, |x| x.0);
         (self.glifo(v, &t, tam), true)
     }
-    /// Un signo al menos tan ancho como `ancho`.
+    /// A symbol at least as wide as `ancho`.
     fn horizontal(&mut self, c: char, ancho: f32, e: Est) -> Caja {
         let tam = self.tam(e);
         let g = self.m.glifo(c);
@@ -303,7 +303,7 @@ impl M<'_> {
         let v = con.variantes.last().map_or(g, |x| x.0);
         self.glifo(v, &t, tam)
     }
-    /// Junta piezas hasta medir `obj` (en unidades de la fuente).
+    /// Joins parts until it measures `obj` (in font units).
     fn montar(&mut self, partes: &[Parte], obj: f32, texto: &str, tam: f32, vertical: bool) -> Caja {
         let min = self.m.solape as f32;
         let mut lista: Vec<Parte> = vec![];
@@ -359,9 +359,9 @@ impl M<'_> {
         c
     }
 
-    /// Una secuencia ya convertida en átomos, con sus espacios.
+    /// A sequence already turned into atoms, with its spacing.
     fn hilera(&mut self, mut v: Vec<Atomo>, e: Est) -> Caja {
-        // Un binario sin nada a la izquierda, o antes de una relación, es ordinario.
+        // A binary operator with nothing on its left, or before a relation, is ordinary.
         let mut prev: Option<usize> = None;
         for i in 0..v.len() {
             let Atomo::Caja(c, _) = &v[i] else { continue };
@@ -460,7 +460,7 @@ impl M<'_> {
                 continue;
             }
             let mut k = clase(c);
-            // La coma entre cifras es decimal.
+            // A comma between digits is a decimal comma.
             if c == ',' && i > 0 && cs[i - 1].is_ascii_digit() && cs.get(i + 1).is_some_and(char::is_ascii_digit) {
                 k = Clase::Ord;
             }
@@ -476,7 +476,7 @@ impl M<'_> {
             i = j;
         }
     }
-    /// Operador grande de una fórmula de párrafo, centrado en el eje.
+    /// Large operator of a display formula, centred on the axis.
     fn grande(&mut self, c: char, e: Est) -> Caja {
         let min = if e.n == Nivel::D { self.c(k::OPERADOR_GRANDE_MIN, e) } else { 0. };
         let (mut b, _) = self.vertical(c, min, e);
@@ -552,7 +552,7 @@ impl M<'_> {
                 let n = self.fila(nombre, e);
                 v.push(Atomo::Caja(Clase::Op, n));
                 let a = self.atomos(arg, e);
-                // `sen(x)` va pegado; `sen x`, con un espacio fino.
+                // `sen(x)` goes tight; `sen x`, with a thin space.
                 if matches!(arg.first(), Some(Elem::Delim { .. })) {
                     v.push(Atomo::Pegado);
                 }
@@ -648,7 +648,7 @@ impl M<'_> {
         c
     }
 
-    /// Índices a la derecha de `b`. `op`: la base es un operador grande.
+    /// Scripts to the right of `b`. `op`: the base is a large operator.
     fn indices(&mut self, b: Caja, sub: Option<&Fila>, sup: Option<&Fila>, e: Est, op: bool) -> Caja {
         if sub.is_none() && sup.is_none() {
             return b;
@@ -716,7 +716,7 @@ impl M<'_> {
         c.meter(b, ancho, 0.);
         c
     }
-    /// Límites encima y debajo, centrados.
+    /// Limits above and below, centred.
     fn limites(&mut self, b: Caja, sub: Option<&Fila>, sup: Option<&Fila>, e: Est) -> Caja {
         let sp = sup.map(|f| self.fila(f, e.sup()));
         let sb = sub.map(|f| self.fila(f, e.sub()));
@@ -751,7 +751,7 @@ impl M<'_> {
             hueco += (alto - obj) / 2.;
         }
         let tope = b.h + hueco + raya;
-        // El signo se sube hasta que su punta toque la raya.
+        // The symbol is raised until its tip touches the bar.
         let sube = tope - r.h;
         for o in &mut r.ord {
             mover(o, 0., -sube);
@@ -865,7 +865,7 @@ impl M<'_> {
         r
     }
     fn ecuaciones(&mut self, v: &[Fila], e: Est) -> Caja {
-        // Las filas se alinean en su primer `&`; las que no tienen, centradas.
+        // Rows are aligned at their first `&`; those without one are centred.
         let filas: Vec<Caja> = v.iter().take(500).map(|f| self.fila(f, e)).collect();
         let izq = filas.iter().filter_map(|c| c.marcas.first().copied()).fold(0f32, f32::max);
         let der = filas.iter().filter_map(|c| c.marcas.first().map(|m| c.w - m)).fold(0f32, f32::max);
@@ -893,7 +893,7 @@ impl M<'_> {
         let c = combinante(chr);
         let g = self.m.glifo(c);
         if g == 0 {
-            // Sin el acento en la fuente: una raya, que es lo más corriente.
+            // Without the accent in the font: a bar, which is the most common.
             return self.barra(b, true, e);
         }
         let s = self.u(e);
@@ -902,7 +902,7 @@ impl M<'_> {
             (x1 - x0) * s
         };
         let mut a = if b.w > ancho_glifo * 1.4 && !b.simple { self.horizontal(c, b.w, e) } else { self.glifo(g, &c.to_string(), self.tam(e)) };
-        // El acento se apoya donde dice la fuente; si no, en el centro.
+        // The accent sits where the font says; otherwise, at the centre.
         let id = match a.ord.first() {
             Some(Orden::Texto { forma, .. }) => forma.glifos.first().map_or(g, |x| x.id),
             _ => g,
@@ -961,7 +961,7 @@ impl M<'_> {
 type Clave = (u64, u32, u32, bool);
 static HECHAS: Mutex<Option<HashMap<Clave, Arc<Dibujada>>>> = Mutex::new(None);
 
-/// Maqueta una ecuación con letra de `tam` puntos. Lo ya hecho se guarda: solo se rehace si cambia.
+/// Lays out an equation with `tam`-point text. The result is cached: it is only redone if it changes.
 pub fn maquetar(ec: &Ecuacion, tam: f32, color: Color, f: &mut Fuentes) -> Arc<Dibujada> {
     let tam = match ec.medios_puntos {
         Some(m) => m as f32 / 2.,
@@ -1002,7 +1002,7 @@ mod pruebas {
         assert!(x.ancho > 3. && x.ancho < 12., "{x:?}");
         let fr = hacer("{a} over {b}", false);
         assert!(fr.alto > x.alto && fr.prof > x.prof);
-        // En párrafo, más grande.
+        // In display mode, larger.
         let fd = hacer("{a} over {b}", true);
         assert!(fd.alto > fr.alto);
         let s = hacer("sum from{i=1} to{n} i", true);
@@ -1011,7 +1011,7 @@ mod pruebas {
         assert!(p.alto >= fd.alto, "{} {}", p.alto, fd.alto);
         let r = hacer("sqrt{x^2 + 1}", false);
         assert!(r.alto > x.alto);
-        // Espacio alrededor del igual.
+        // Space around the equals sign.
         let a = hacer("a=b", false);
         let b = hacer("ab", false);
         assert!(a.ancho > b.ancho + 3.);
@@ -1050,7 +1050,7 @@ mod pruebas {
     }
     #[test]
     fn crece_lo_que_hace_falta() {
-        // Un paréntesis alrededor de una matriz alta se monta por piezas.
+        // A parenthesis around a tall matrix is assembled from parts.
         let d = hacer("left( matrix{1 ## 2 ## 3 ## 4 ## 5 ## 6} right)", true);
         assert!(d.alto + d.prof > 60., "{} {}", d.alto, d.prof);
     }

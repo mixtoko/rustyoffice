@@ -1,8 +1,8 @@
-//! Marcadores, enlaces, notas, metadatos e imágenes, comprobados leyendo el PDF.
+//! Bookmarks, links, notes, metadata and images, checked by reading the PDF.
 use super::*;
 use maquetacion::EnlacePag;
 
-/// Lector mínimo: cada objeto por su número, según la tabla del final.
+/// Minimal reader: each object by its number, according to the table at the end.
 struct Leido {
     b: Vec<u8>,
     sitios: Vec<usize>,
@@ -24,7 +24,7 @@ impl Leido {
         let fin = t.windows(6).position(|w| w == b"endobj").unwrap();
         String::from_utf8_lossy(&t[..fin]).into_owned()
     }
-    /// Número que sigue a una clave: `/First 12 0 R` da 12.
+    /// Number that follows a key: `/First 12 0 R` gives 12.
     fn refe(o: &str, k: &str) -> Option<usize> {
         let i = o.find(&format!("{k} "))? + k.len() + 1;
         o[i..].split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
@@ -36,7 +36,7 @@ impl Leido {
         self.todos().into_iter().find(|o| o.contains("/Type/Catalog")).unwrap()
     }
 }
-/// Texto de una cadena `<FEFF…>`.
+/// Text of a `<FEFF…>` string.
 fn texto(o: &str, k: &str) -> String {
     let i = o.find(&format!("{k} <FEFF")).unwrap() + k.len() + 6;
     let h = &o[i..i + o[i..].find('>').unwrap()];
@@ -58,7 +58,7 @@ fn paginas(n: usize) -> Vec<Pagina> {
 fn crear_ya(p: &[Pagina], op: &Opciones) -> Leido {
     Leido::nuevo(crear_con(p, op, &AtomicBool::new(false)).unwrap())
 }
-/// Pasa el PDF a un programa de poppler o qpdf, si está instalado.
+/// Passes the PDF to a poppler or qpdf program, if installed.
 fn herramienta(nombre: &str, b: &[u8], args: &[&str]) -> Option<String> {
     let d = std::env::temp_dir().join(format!("oficina-pdf-{}-{nombre}-{:p}.pdf", std::process::id(), b.as_ptr()));
     std::fs::write(&d, b).unwrap();
@@ -73,7 +73,7 @@ fn metadatos() {
     let l = crear_ya(&paginas(1), &op);
     let info = l.todos().into_iter().find(|o| o.contains("/Producer")).unwrap();
     assert_eq!([texto(&info, "/Title"), texto(&info, "/Author"), texto(&info, "/Subject")], ["Informe", "Ana Pérez", "Cuentas"]);
-    // Sin autor no se pone la clave.
+    // Without an author the key is not written.
     let l = crear_ya(&paginas(1), &Opciones::con_titulo("x"));
     assert!(!l.todos().iter().any(|o| o.contains("/Author")));
     if let Some(s) = herramienta("pdfinfo", &crear_con(&paginas(1), &op, &AtomicBool::new(false)).unwrap(), &[]) {
@@ -89,7 +89,7 @@ fn marcadores_anidados() {
     let cat = l.catalogo();
     assert!(cat.contains("/PageMode/UseOutlines"));
     let raiz = l.obj(Leido::refe(&cat, "/Outlines").unwrap());
-    // Dos en el primer nivel; los que apuntan fuera o no tienen título no salen.
+    // Two at the first level; those pointing outside or without a title are left out.
     assert!(raiz.contains("/Count 2"), "{raiz}");
     let uno = l.obj(Leido::refe(&raiz, "/First").unwrap());
     assert_eq!(texto(&uno, "/Title"), "Uno");
@@ -100,11 +100,11 @@ fn marcadores_anidados() {
     assert_eq!(texto(&a, "/Title"), "Uno.a");
     let b = l.obj(Leido::refe(&a, "/First").unwrap());
     assert_eq!(texto(&b, "/Title"), "Uno.b");
-    // Lleva a la segunda página, 50 puntos por debajo del borde de arriba.
+    // Leads to the second page, 50 points below the top edge.
     let pag2: usize = b.split("/Dest[").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
     assert!(l.obj(pag2).contains("/Type/Page/"));
     assert!(b.contains("/XYZ null 350 null"), "{b}");
-    // Sin marcadores, nada de índice.
+    // Without bookmarks, no outline.
     assert!(!crear_ya(&paginas(1), &Opciones::default()).catalogo().contains("/Outlines"));
     if let Some(s) = herramienta("qpdf", &crear_con(&paginas(3), &op, &AtomicBool::new(false)).unwrap(), &["--check"]) {
         assert!(s.contains("No syntax or stream encoding errors"), "{s}");
@@ -127,7 +127,7 @@ fn enlaces_internos_externos_y_notas() {
     assert!(t.contains(&format!("/Dest[{id2} 0 R/XYZ null 200 null]")), "{t}");
     let nota = paginas[1].split("/Subtype/Text").nth(1).unwrap();
     assert_eq!(texto(nota, "/Contents"), "Ana: revisar esto");
-    // Sin enlaces ni notas.
+    // No links or notes.
     let l = crear_ya(&p, &Opciones { enlaces: false, notas: vec![], ..op.clone() });
     let t = l.todos().join("\n");
     assert!(!t.contains("/Subtype/Link") && !t.contains("/Subtype/Text"));
@@ -145,7 +145,7 @@ fn imagenes_jpeg_y_resolucion() {
     image::DynamicImage::ImageRgba8(im).into_rgb8().write_to(&mut Cursor::new(&mut jpg), image::ImageFormat::Jpeg).unwrap();
     let pag = |d: &Vec<u8>| {
         let mut p = Pagina { ancho: 300., alto: 300., ..Default::default() };
-        // Una pulgada de lado.
+        // One inch per side.
         p.ordenes.push(Orden::Imagen { x: 0., y: 0., w: 72., h: 72., datos: Arc::new(d.clone()), recorte: [0.; 4] });
         p
     };
@@ -161,10 +161,10 @@ fn imagenes_jpeg_y_resolucion() {
     let (w, dct, peso) = ver(&png, j);
     assert!(w == 150 && dct);
     assert!(peso < ver(&png, Imagenes { ppp: 150, ..sin }).2);
-    // La JPEG sin pérdidas pasa tal cual; en JPEG a 150 ppp se reduce.
+    // The lossless JPEG passes through untouched; as JPEG at 150 dpi it is downscaled.
     assert_eq!(ver(&jpg, sin).0, 1000);
     let (w, dct, _) = ver(&jpg, j);
     assert!(w == 150 && dct);
-    // Si ya es pequeña, no se vuelve a comprimir.
+    // If it is already small, it is not recompressed.
     assert_eq!(ver(&jpg, Imagenes { calidad: Calidad::Jpeg(80), ppp: 1200 }).0, 1000);
 }
