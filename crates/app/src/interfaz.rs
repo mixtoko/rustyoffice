@@ -13,6 +13,7 @@ mod zona;
 mod ecuacion;
 mod hoja;
 mod laminas;
+mod autocorreccion;
 mod ortografia;
 mod papel;
 mod proyector;
@@ -886,6 +887,7 @@ impl App {
         self.pintar_ecuacion(&mut o, aw, ah, t);
         self.pintar_dialogo_folio(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
+        self.pintar_completado(&mut o, t);
         self.pintar_dialogo(&mut o, aw, ah, t);
         self.pintar_imprimir(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
@@ -984,11 +986,12 @@ impl App {
             if es_lam {
                 x += self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) + 2.;
                 x += self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) + 2.;
+                x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
             }
             if otra {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
-                if !laminas && !matches!(self.vista(), Some(Vista::Hoja(_))) {
+                if !laminas {
                     x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
                 }
             }
@@ -2070,6 +2073,10 @@ impl App {
                     c.tecla(k, m, texto);
                 }
             }
+            return None;
+        }
+        // Ctrl+Z right after an AutoCorrect change in a text field undoes just that.
+        if m.ctrl && !m.mayus && k == Tecla::Letra('z') && self.deshacer_auto_campo() {
             return None;
         }
         // Lo que vale siempre.

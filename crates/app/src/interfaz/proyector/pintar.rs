@@ -139,6 +139,10 @@ impl VistaLaminas {
                 pintor.pintar(l, &fv.pista, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
             }
         }
+        if d == (0., 0.) {
+            let o = self.subrayado(&pag, ke / e);
+            pintor.pintar(l, &o, ke, x0, y0);
+        }
         l.sacar_recorte();
     }
     /// De la diapositiva a la pantalla, con el giro de la forma.
@@ -291,6 +295,7 @@ impl App {
             Some(k) => {
                 o.extend(dibujo::marco(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.acento));
                 let e = self.pintar_campo(o, &k, c, &cara, TAM_NOTAS, t.texto, t);
+                self.subrayar_campo(o, &k.texto, &e, Some(k.cur), Some(i));
                 self.escritos.push((Cual::Notas, e));
                 self.zonas.push((n, Accion::Campo(Cual::Notas)));
             }
@@ -309,6 +314,8 @@ impl App {
                         let forma = self.fuentes.formar(&cara, s);
                         o.push(Orden::Texto { x: c[0], y: base, tam: TAM_NOTAS, color: t.texto, forma, giro: 0. });
                     }
+                    let e = barra::Escrito { caja: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, paso, tam: TAM_NOTAS, cara: cara.clone() };
+                    self.subrayar_campo(o, &texto, &e, None, Some(i));
                     o.push(Orden::FinRecorte);
                 }
                 self.zonas.push((n, Accion::Proyector(Op::Notas)));

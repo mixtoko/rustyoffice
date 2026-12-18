@@ -382,6 +382,9 @@ impl App {
                 Tecla::Tab => c.insertar("\t"),
                 _ => {
                     c.tecla(k, m, texto);
+                    if !m.ctrl && !m.alt {
+                        self.autocorregir_notas(texto.unwrap_or(""));
+                    }
                 }
             }
             return true;
@@ -644,6 +647,7 @@ impl App {
                     let (a, b) = t.rango();
                     e.escribir(i, t.forma, t.cuerpo, a, b, &s, &t.pendiente)
                 });
+                self.autocorregir_laminas(&s);
             }
             _ => return false,
         }

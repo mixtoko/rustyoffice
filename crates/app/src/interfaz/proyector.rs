@@ -7,6 +7,7 @@ use presentacion::transicion::{Dir, Tipo, Transicion, TIPOS};
 use presentacion::FormaVista;
 use std::collections::HashMap;
 
+mod ortografia;
 mod pintar;
 mod raton;
 
@@ -153,6 +154,8 @@ pub struct VistaLaminas {
     recorte: Option<Recorte>,
     pub(super) foco_panel: bool,
     pub(super) sin_notas: bool,
+    /// Unknown words of each slide.
+    pub erratas: crate::vista_word::ortografia::Erratas,
 }
 
 impl VistaLaminas {
@@ -179,6 +182,7 @@ impl VistaLaminas {
             recorte: None,
             foco_panel: false,
             sin_notas: false,
+            erratas: Default::default(),
         }
     }
     pub fn nueva(e: Editor) -> VistaLaminas {
