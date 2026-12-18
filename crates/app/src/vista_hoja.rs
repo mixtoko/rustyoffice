@@ -1293,8 +1293,9 @@ impl VistaHoja {
         }
     }
 
-    pub fn buscar(&mut self, que: &str) {
-        let v = self.hoja().map(|h| self.libro.buscar(&h, que)).unwrap_or_default();
+    /// With the find options (case, whole words, regular expressions).
+    pub fn buscar_patron(&mut self, p: &busqueda::Patron) {
+        let v = self.hoja().map(|h| self.libro.buscar_patron(&h, p, &Default::default())).unwrap_or_default();
         self.poner_hallazgos(v);
     }
     pub fn poner_hallazgos(&mut self, v: Vec<(u32, u32)>) {

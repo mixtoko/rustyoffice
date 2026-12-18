@@ -114,7 +114,7 @@ fn enlace_parrafo_y_caracteres() {
     escribir(&mut b, "euro");
     tecla(&mut b, Tecla::Intro, false, false);
     tecla(&mut b, Tecla::Esc, false, false);
-    assert!(b.app.folio.dialogo.is_none());
+    assert!(b.app.folio.dialogo.is_none() && b.app.herr.especiales.is_none());
     let mut t = vec![];
     documento::parrafos(&ed(&b).doc.secciones[0].bloques, &mut |p| t.push(p.texto()));
     assert_eq!(t, ["Ver la web€"]);
@@ -154,9 +154,9 @@ fn buscar_palabras_completas_y_pegar_html() {
         _ => 0,
     };
     assert_eq!(n(&b), 3);
-    b.app.hacer(Accion::Folio(Mas::Buscar(1)));
+    b.app.hacer(Accion::Herr(super::herramientas::Hr::Opcion(1)));
     assert_eq!(n(&b), 2);
-    b.app.hacer(Accion::Folio(Mas::Buscar(0)));
+    b.app.hacer(Accion::Herr(super::herramientas::Hr::Opcion(0)));
     assert_eq!(n(&b), 1);
     tecla(&mut b, Tecla::Esc, false, false);
     tecla(&mut b, Tecla::Fin, true, false);

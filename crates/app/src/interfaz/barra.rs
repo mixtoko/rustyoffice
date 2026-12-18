@@ -319,7 +319,7 @@ impl App {
                 if self.es_dibujo_actual() {
                     v.extend(super::proyector::archivo_dibujo());
                 } else if self.es_presentacion() {
-                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Exportar todas como PNG…", "", Accion::Proyector(super::proyector::Op::Patron(super::proyector::OpP::PngTodas))), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
+                    v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo), op("Presentar", "F5", Accion::Presentar), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Exportar diapositiva como PNG…", "", Accion::Proyector(super::proyector::Op::ExportarPng)), op("Exportar todas como PNG…", "", Accion::Proyector(super::proyector::Op::Patron(super::proyector::OpP::PngTodas))), op("Exportar diapositiva como SVG…", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Exportar(true)))), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 } else if hay {
                     v.extend([raya(), op("Guardar", "Ctrl+S", Accion::Guardar), op("Guardar como…", "Ctrl+Mayús+S", Accion::GuardarComo)]);
                 }
@@ -329,6 +329,7 @@ impl App {
                 if matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Word(_))) {
                     v.extend([op("Configurar página…", "", Accion::MenuPagina), op("Encabezado…", "", Accion::AbrirZona(false)), op("Pie y número de página…", "", Accion::AbrirZona(true)), op("Exportar a PDF…", "", Accion::ExportarPdf), op("Imprimir…", "Ctrl+P", Accion::Imprimir)]);
                 }
+                v.extend(self.archivo_herr());
                 if !self.pestanas.is_empty() {
                     v.extend([raya(), op("Ver con LibreOffice", "", Accion::Libreoffice), op("Cerrar", "Ctrl+W", Accion::CerrarActual)]);
                 }
@@ -439,6 +440,10 @@ impl App {
                         let c = [x + 3., yy, w - 6., FILA];
                         if dentro(c, self.raton.0, self.raton.1) || m.cual == Some(k * por + i) {
                             o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.encima });
+                        }
+                        // The keyboard's entry, visible as such.
+                        if m.cual == Some(k * por + i) {
+                            o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1.5, t.acento));
                         }
                         if de_documento(q.orden) {
                             self.rotulo_crudo(o, &q.texto, x + 14., yy + FILA / 2., TAM, t.texto, false);

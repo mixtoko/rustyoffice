@@ -762,16 +762,22 @@ fn buscar_con_opciones() {
     use crate::edicion::{buscar_con, Busqueda};
     let t = "Casa casas CASA, casa";
     assert_eq!(buscar_con(t, "casa", Busqueda::default()).len(), 4);
-    assert_eq!(buscar_con(t, "casa", Busqueda { mayusculas: true, palabra: false }).len(), 2);
-    assert_eq!(buscar_con(t, "casa", Busqueda { mayusculas: false, palabra: true }), [(0, 4), (11, 15), (17, 21)]);
+    assert_eq!(buscar_con(t, "casa", Busqueda { mayusculas: true, palabra: false, regex: false }).len(), 2);
+    assert_eq!(buscar_con(t, "casa", Busqueda { mayusculas: false, palabra: true, regex: false }), [(0, 4), (11, 15), (17, 21)]);
     let mut e = con(&format!("{}{}", p("Casa casas casa"), p("casa")));
-    e.busqueda = Busqueda { mayusculas: true, palabra: true };
+    e.busqueda = Busqueda { mayusculas: true, palabra: true, regex: false };
     let (n, _) = e.reemplazar("casa", "piso", None, (e.inicio(), e.inicio())).unwrap();
     assert_eq!(n, 2);
     assert_eq!(textos(&e), ["Casa casas piso", "piso"]);
     // Todo de una vez se deshace de una vez.
     e.deshacer(false).unwrap();
     assert_eq!(textos(&e), ["Casa casas casa", "casa"]);
+    // With a regular expression each place gets its own replacement.
+    e.busqueda = Busqueda { mayusculas: false, palabra: false, regex: true };
+    let (n, _) = e.reemplazar("(c)(asa)", "$2-$1", None, (e.inicio(), e.inicio())).unwrap();
+    assert_eq!(n, 4);
+    assert_eq!(textos(&e), ["asa-C asa-cs asa-c", "asa-c"]);
+    assert!(e.reemplazar("(", "x", None, (e.inicio(), e.inicio())).is_err());
 }
 
 #[test]

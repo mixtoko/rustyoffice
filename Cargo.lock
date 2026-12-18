@@ -55,6 +55,7 @@ name = "app"
 version = "0.1.0"
 dependencies = [
  "binario",
+ "busqueda",
  "dibujo",
  "documento",
  "hoja",
@@ -144,6 +145,10 @@ name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "87a0cf66fd1eb2fb7b822cb78370d82303750809bc6ba855f3f58e517d3238db"
+
+[[package]]
+name = "busqueda"
+version = "0.1.0"
 
 [[package]]
 name = "bytemuck"
@@ -387,6 +392,7 @@ dependencies = [
 name = "documento"
 version = "0.1.0"
 dependencies = [
+ "busqueda",
  "ecuaciones",
  "ooxml",
  "zip",
@@ -649,6 +655,7 @@ checksum = "e17592d60ebacc7d5e169f4663c5f84f9161cc90328abcfe8456f41e4dfcb284"
 name = "hoja"
 version = "0.1.0"
 dependencies = [
+ "busqueda",
  "ooxml",
  "zip",
 ]
@@ -1383,6 +1390,7 @@ checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
 name = "presentacion"
 version = "0.1.0"
 dependencies = [
+ "busqueda",
  "dibujo",
  "documento",
  "maquetacion",
