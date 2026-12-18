@@ -1771,3 +1771,8 @@ Quitar la contraseña	Remove Password
 Si la olvidas, no hay forma de recuperar el archivo.	If you forget it, there is no way to recover the file.
 Protegido con contraseña	Password Protected
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Password-protected files are not passed to LibreOffice: open the file there directly
+El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.	The encrypted file has no integrity check: there is no way to tell whether someone changed it.
+Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.	This format cannot have a password: save it as .docx, .xlsx, .pptx, .odt, .ods, .odp or .odg.
+Ese formato no se puede cifrar: cualquiera podrá leer la copia.	That format cannot be encrypted: anyone will be able to read the copy.
+Guardar sin contraseña	Save Without Password
+«{}» se guardará sin contraseña	«{}» will be saved without a password

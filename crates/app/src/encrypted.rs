@@ -1,8 +1,14 @@
-//! Password-protected files: the passwords of the open ones and the hooks that decrypt them
-//! on reading and encrypt them again on saving.
+//! Password-protected files: decrypting them on reading and encrypting them again on saving.
 //!
-//! A password lives only in memory, in a buffer wiped when the tab closes; it is never written
-//! to disk, to the settings or to a log. Errors carry a marker, never the password.
+//! Whether a document is protected is kept in its tab (`Pestana::password`): set when the file
+//! is decrypted or saved with a password, cleared only by «Quitar la contraseña». Saving a
+//! protected tab never writes it in the clear: `seal` encrypts it or fails.
+//!
+//! The readers only get a path, so the passwords typed for files being read are also kept in
+//! a small key ring by file, which the tab state refreshes after every save.
+//!
+//! A password lives only in memory, in buffers wiped when dropped; it is never written to
+//! disk, to the settings or to a log. Errors carry a marker, never the password.
 use encryption::{odf, office, Error, Password};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -14,55 +20,94 @@ pub const WRONG: char = '\u{3}';
 
 pub const NEEDS_TEXT: &str = "Este archivo está protegido con contraseña.";
 pub const WRONG_TEXT: &str = "La contraseña no es correcta.";
+pub const NO_INTEGRITY: &str = "El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.";
+pub const NO_ENCRYPTION: &str = "Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.";
+
+/// The password of a protected document and how its file was encrypted.
+#[derive(Clone)]
+pub struct Protection {
+    pub password: Password,
+    /// The ODF file was encrypted as a whole package: saved again the same way.
+    pub whole: bool,
+}
+
+impl std::fmt::Debug for Protection {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Protection(whole: {})", self.whole)
+    }
+}
 
 struct Key {
     path: PathBuf,
-    password: Password,
-    /// The ODF file was encrypted as a whole package: saved again the same way.
-    whole: bool,
+    protection: Protection,
+    /// Properties of the ODF package just decrypted (the translation leaves them out), so
+    /// saving does not decrypt the file again to read them.
+    props: Option<ooxml::propiedades::Propiedades>,
 }
 
 static KEYS: Mutex<Vec<Key>> = Mutex::new(Vec::new());
 
+/// The same file always gives the same key: the folder resolved (links, `\\?\` on Windows)
+/// and the name as it is, so a file that does not exist yet is named as it will be found.
 fn normal(p: &Path) -> PathBuf {
-    p.canonicalize().unwrap_or_else(|_| std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf()))
+    let absolute = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    match (absolute.parent().and_then(|d| d.canonicalize().ok()), absolute.file_name()) {
+        (Some(d), Some(n)) => d.join(n),
+        _ => absolute,
+    }
 }
 
 fn keys() -> std::sync::MutexGuard<'static, Vec<Key>> {
     KEYS.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-pub fn remember(path: &Path, password: Password) {
-    remember_as(path, password, None)
-}
-
-fn remember_as(path: &Path, password: Password, whole: Option<bool>) {
+/// The password to read `path` with (typed in the prompt, or the tab's after a save).
+pub fn remember(path: &Path, protection: Protection) {
     let path = normal(path);
     let mut k = keys();
-    let whole = whole.or_else(|| k.iter().find(|x| x.path == path).map(|x| x.whole)).unwrap_or(false);
     k.retain(|x| x.path != path);
-    k.push(Key { path, password, whole });
+    k.push(Key { path, protection, props: None });
 }
 
-/// The tab is closed or the password removed: it is wiped.
+/// The file is no longer open with its password: it is wiped from the key ring.
 pub fn forget(path: &Path) {
     let mut k = keys();
-    if k.is_empty() {
+    if k.is_empty() || path.as_os_str().is_empty() {
         return;
     }
     let path = normal(path);
     k.retain(|x| x.path != path);
 }
 
-/// Takes the password out (to save without it); `restore` puts it back if that fails.
-pub fn take(path: &Path) -> Option<(Password, bool)> {
-    let found = lookup(path)?;
-    forget(path);
-    Some(found)
+fn lookup(path: &Path) -> Option<Protection> {
+    let k = keys();
+    if k.is_empty() || path.as_os_str().is_empty() {
+        return None;
+    }
+    let path = normal(path);
+    k.iter().find(|x| x.path == path).map(|x| x.protection.clone())
 }
 
-pub fn restore(path: &Path, (password, whole): (Password, bool)) {
-    remember_as(path, password, Some(whole))
+/// After reading a tab: its protection (if a password was used for the file) and the
+/// properties of the decrypted ODF package, if any.
+pub fn opened(path: &Path) -> Option<(Protection, Option<ooxml::propiedades::Propiedades>)> {
+    let mut k = keys();
+    if k.is_empty() || path.as_os_str().is_empty() {
+        return None;
+    }
+    let path = normal(path);
+    k.iter_mut().find(|x| x.path == path).map(|x| (x.protection.clone(), x.props.take()))
+}
+
+/// After a save: the tab's file is now `new`, protected by `protection` (or not).
+pub fn saved(old: &Path, new: &Path, protection: Option<&Protection>) {
+    if normal(old) != normal(new) {
+        forget(old);
+    }
+    match protection {
+        Some(p) => remember(new, p.clone()),
+        None => forget(new),
+    }
 }
 
 /// Whether the file on disk is encrypted (an OOXML compound file or an encrypted ODF).
@@ -71,32 +116,42 @@ pub fn is_encrypted_file(path: &Path) -> bool {
     office::is_encrypted_package(&b) || odf::is_encrypted(&b)
 }
 
-fn lookup(path: &Path) -> Option<(Password, bool)> {
-    let k = keys();
-    if k.is_empty() || path.as_os_str().is_empty() {
-        return None;
+/// Whether a file saved at `path` can carry a password. A name without one of these
+/// extensions is either completed with the document's own (one of them) or is text, a web
+/// page, CSV, PDF or an image, which cannot.
+pub fn can_encrypt(path: &Path) -> bool {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    matches!(
+        ext.as_str(),
+        "docx" | "docm" | "dotx" | "dotm" | "xlsx" | "xlsm" | "xltx" | "xltm" | "pptx" | "pptm" | "potx" | "potm" | "ppsx" | "ppsm" | "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg"
+    )
+}
+
+/// Formats that are saved in the clear: what a protected document must not go to silently.
+pub fn is_plain_format(path: &Path) -> bool {
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    matches!(ext.as_str(), "txt" | "csv" | "tsv" | "html" | "htm" | "xhtml" | "rtf" | "md" | "pdf" | "png" | "svg")
+}
+
+/// The protection a save writes with: the password just chosen (keeping the tab's scheme),
+/// or the tab's own. A password chosen for a file that cannot carry one is refused.
+pub fn for_save(pending: Option<Password>, tab: Option<&Protection>, dest: &Path) -> Result<Option<Protection>, &'static str> {
+    if pending.is_some() && !can_encrypt(dest) {
+        return Err(NO_ENCRYPTION);
     }
-    let path = normal(path);
-    k.iter().find(|x| x.path == path).map(|x| (x.password.clone(), x.whole))
+    Ok(pending.map(|password| Protection { password, whole: tab.is_some_and(|t| t.whole) }).or_else(|| tab.cloned()))
 }
 
-/// Whether the file is saved with a password (then no plain recovery copy is written).
-pub fn is_protected(path: &Path) -> bool {
-    lookup(path).is_some()
-}
-
-fn failure(e: Error, path: &Path) -> String {
+fn failure(e: Error) -> String {
     match e {
-        Error::WrongPassword => {
-            forget(path);
-            format!("{WRONG}{WRONG_TEXT}")
-        }
+        // The wrong password stays known for the file: a tab that had the right one keeps it.
+        Error::WrongPassword => format!("{WRONG}{WRONG_TEXT}"),
         Error::Unsupported(s) => trf!("Este archivo usa un cifrado que RustyOffice no conoce ({}).", s),
         Error::Damaged(_) => "El archivo cifrado está dañado o se ha modificado.".into(),
     }
 }
 
-fn password_for(path: &Path) -> Result<(Password, bool), String> {
+fn password_for(path: &Path) -> Result<Protection, String> {
     lookup(path).ok_or_else(|| format!("{NEEDS}{NEEDS_TEXT}"))
 }
 
@@ -106,7 +161,8 @@ pub fn open_office(path: &Path, b: &[u8]) -> Option<Result<(Vec<u8>, Vec<String>
     if !office::is_encrypted_package(b) {
         return None;
     }
-    Some(password_for(path).and_then(|(pw, _)| office::decrypt(b, pw.as_str()).map(|z| (z, vec![])).map_err(|e| failure(e, path))))
+    let r = password_for(path).and_then(|k| office::decrypt_checked(b, k.password.as_str()).map_err(failure));
+    Some(r.map(|(z, integrity)| (z, if integrity == office::Integrity::Missing { vec![NO_INTEGRITY.to_string()] } else { vec![] })))
 }
 
 /// An OpenDocument package, decrypted if it is encrypted (only its manifest is read otherwise).
@@ -114,47 +170,36 @@ pub fn open_odf(path: &Path, b: Vec<u8>) -> Result<Vec<u8>, String> {
     if !odf::is_encrypted(&b) {
         return Ok(b);
     }
-    let (pw, _) = password_for(path)?;
-    let d = odf::decrypt(&b, pw.as_str()).map_err(|e| failure(e, path))?;
-    remember_as(path, pw, Some(d.scheme == odf::Scheme::WholePackage));
+    let k = password_for(path)?;
+    let d = odf::decrypt(&b, k.password.as_str()).map_err(failure)?;
+    let props = ooxml::Paquete::de_bytes(d.bytes.clone()).ok().map(|mut q| ooxml::propiedades::leer(&mut q));
+    let path = normal(path);
+    if let Some(x) = keys().iter_mut().find(|x| x.path == path) {
+        x.protection.whole = d.scheme == odf::Scheme::WholePackage;
+        x.props = props;
+    }
     Ok(d.bytes)
 }
 
-/// The plain package of an encrypted OpenDocument file whose password is known, to read what
-/// the translation leaves out (its properties). Other files cost nothing here.
-pub fn plain_odf(path: &Path) -> Option<ooxml::Paquete> {
-    let (pw, _) = lookup(path)?;
-    let b = std::fs::read(path).ok()?;
-    if !odf::is_encrypted(&b) {
-        return None;
-    }
-    ooxml::Paquete::de_bytes(odf::decrypt(&b, pw.as_str()).ok()?.bytes).ok()
-}
-
-/// What goes to disk: `b` encrypted if the destination, the tab's own file or the Save As
-/// with password (`pending`) has a password; then the destination keeps it. Before writing,
-/// the result is decrypted again: a file that would not open is never written.
-pub fn seal(dest: &Path, own: &Path, pending: Option<Password>, b: Vec<u8>) -> Result<Vec<u8>, String> {
-    let found = pending.map(|p| (p, None)).or_else(|| lookup(dest).or_else(|| lookup(own)).map(|(p, w)| (p, Some(w))));
-    let Some((pw, whole)) = found else { return Ok(b) };
+/// What goes to disk: `b` encrypted with `protection`, or as it is without one. A protected
+/// document is never written in the clear: a format without encryption is an error. Before
+/// writing, the result is checked to open with the password.
+pub fn seal(protection: Option<&Protection>, b: Vec<u8>) -> Result<Vec<u8>, String> {
+    let Some(k) = protection else { return Ok(b) };
     let fail = |e: Error| trf!("no se ha podido cifrar: {}", e);
-    let out = if ::odf::tipo(&b).is_some() {
-        let scheme = if whole == Some(true) { odf::Scheme::WholePackage } else { odf::Scheme::PerEntry };
-        let out = odf::encrypt(&b, pw.as_str(), scheme).map_err(fail)?;
-        odf::decrypt(&out, pw.as_str()).map_err(fail)?;
-        out
+    if ::odf::tipo(&b).is_some() {
+        let scheme = if k.whole { odf::Scheme::WholePackage } else { odf::Scheme::PerEntry };
+        // Checked inside, with the key it derives.
+        odf::encrypt(&b, k.password.as_str(), scheme).map_err(fail)
     } else if b.starts_with(b"PK") {
-        let out = office::encrypt(&b, pw.as_str()).map_err(fail)?;
-        if office::decrypt(&out, pw.as_str()).map_err(fail)? != b {
+        let out = office::encrypt(&b, k.password.as_str()).map_err(fail)?;
+        if office::decrypt(&out, k.password.as_str()).map_err(fail)? != b {
             return Err(fail(Error::Damaged("check".into())));
         }
-        out
+        Ok(out)
     } else {
-        // Plain text formats (CSV, HTML...) have no encryption.
-        return Ok(b);
-    };
-    remember_as(dest, pw, whole);
-    Ok(out)
+        Err(NO_ENCRYPTION.into())
+    }
 }
 
 /// The message of a read failure about the password, and whether it was a wrong one.
@@ -170,8 +215,8 @@ pub fn prompt(e: &str) -> Option<(&'static str, bool)> {
 mod tests {
     use super::*;
 
-    fn pw(s: &str) -> Password {
-        Password::take(&mut s.to_string())
+    fn pw(s: &str) -> Protection {
+        Protection { password: Password::take(&mut s.to_string()), whole: false }
     }
 
     #[test]
@@ -180,32 +225,51 @@ mod tests {
         std::fs::create_dir_all(&d).unwrap();
         let a = d.join("a.docx");
         std::fs::write(&a, b"x").unwrap();
-        assert!(!is_protected(&a));
+        assert!(lookup(&a).is_none());
         remember(&a, pw("uno"));
         // The same file by another path.
-        assert!(is_protected(&d.join(".").join("a.docx")));
-        assert_eq!(lookup(&a).unwrap().0.as_str(), "uno");
+        assert_eq!(lookup(&d.join(".").join("a.docx")).unwrap().password.as_str(), "uno");
         forget(&a);
-        assert!(!is_protected(&a));
-        // Saving with a pending password encrypts and remembers it for the destination.
+        assert!(lookup(&a).is_none());
+        // A file that does not exist yet is found once written.
+        let b = d.join("b.docx");
+        remember(&b, pw("dos"));
+        std::fs::write(&b, b"x").unwrap();
+        assert_eq!(lookup(&b).unwrap().password.as_str(), "dos");
+        // Saved elsewhere: the old name is forgotten, the new one known.
+        let c = d.join("c.docx");
+        saved(&b, &c, Some(&pw("dos")));
+        assert!(lookup(&b).is_none() && lookup(&c).is_some());
+        saved(&c, &c, None);
+        assert!(lookup(&c).is_none());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn sealing_and_opening() {
+        let d = std::env::temp_dir().join(format!("rustyoffice-sealing-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
         let mut q = ooxml::Paquete::nuevo(&[]);
         q.poner("[Content_Types].xml", b"<Types/>".to_vec());
         let plain = q.escribir().unwrap();
-        let b = d.join("b.docx");
-        let sealed = seal(&b, Path::new(""), Some(pw("dos")), plain.clone()).unwrap();
+        let sealed = seal(Some(&pw("dos")), plain.clone()).unwrap();
         assert!(sealed.starts_with(&binario::FIRMA));
-        assert!(is_protected(&b));
-        assert_eq!(open_office(&b, &sealed).unwrap().unwrap().0, plain);
-        // A file without a password is written as it is.
-        assert_eq!(seal(&d.join("c.docx"), Path::new(""), None, plain.clone()).unwrap(), plain);
-        forget(&b);
+        // Without a protection it is written as it is; a protected text file is refused.
+        assert_eq!(seal(None, plain.clone()).unwrap(), plain);
+        assert_eq!(seal(Some(&pw("dos")), b"plain text".to_vec()).unwrap_err(), NO_ENCRYPTION);
+        let b = d.join("b.docx");
         let e = open_office(&b, &sealed).unwrap().unwrap_err();
         assert_eq!(prompt(&e), Some((NEEDS_TEXT, false)));
         remember(&b, pw("tres"));
         let e = open_office(&b, &sealed).unwrap().unwrap_err();
         assert_eq!(prompt(&e), Some((WRONG_TEXT, true)));
-        // A wrong password is not kept.
-        assert!(!is_protected(&b));
+        // A wrong password does not take the file's protection away.
+        assert!(lookup(&b).is_some());
+        remember(&b, pw("dos"));
+        assert_eq!(open_office(&b, &sealed).unwrap().unwrap(), (plain, vec![]));
+        forget(&b);
+        assert!(can_encrypt(Path::new("x.ODS")) && !can_encrypt(Path::new("x.csv")) && !can_encrypt(Path::new("x")));
+        assert!(is_plain_format(Path::new("x.pdf")) && !is_plain_format(Path::new("x.docx")) && !is_plain_format(Path::new("x")));
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

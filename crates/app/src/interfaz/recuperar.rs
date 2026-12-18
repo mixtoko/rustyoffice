@@ -94,7 +94,7 @@ impl App {
         let r = &self.comun.recup;
         let Some(a) = &r.almacen else { return false };
         // A protected document is never copied in the clear.
-        if p.leyendo || crate::encrypted::is_protected(&p.ruta) {
+        if p.leyendo || p.password.is_some() {
             return false;
         }
         if p.cambiado() {
