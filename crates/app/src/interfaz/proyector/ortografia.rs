@@ -43,6 +43,9 @@ impl VistaLaminas {
     }
     /// Misspelled word under a point of the screen, on the current slide.
     pub(in crate::interfaz) fn errata_en(&mut self, x: f32, y: f32, f: &mut Fuentes) -> Option<Errata> {
+        if self.actual >= presentacion::edicion::PATRON {
+            return None;
+        }
         let pag = self.pagina_editada(f).or_else(|| self.pagina(self.actual, f))?;
         let s = self.sitio;
         if s.k <= 0. {
@@ -55,7 +58,8 @@ impl VistaLaminas {
     /// Red wavy lines under the unknown words of the slide, in page units.
     pub(in crate::interfaz) fn subrayado(&mut self, pag: &Pagina, ke: f32) -> Vec<Orden> {
         let mut o = vec![];
-        if self.erratas.rev.is_none() {
+        // Masters are not checked (and their index would not fit the per-slide list).
+        if self.erratas.rev.is_none() || self.actual >= presentacion::edicion::PATRON {
             return o;
         }
         // The word that ends at the cursor is still being typed.

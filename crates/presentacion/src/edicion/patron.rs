@@ -180,6 +180,10 @@ impl Editor {
             Ok(())
         })
     }
+    /// Whether a slide, layout or master has a background of its own.
+    pub fn tiene_fondo(&mut self, i: usize) -> bool {
+        self.xml(i).is_ok_and(|x| x.0.raiz.hijo("cSld").is_some_and(|c| c.hijo("bg").is_some()))
+    }
     /// Own background colour of a slide, layout or master, if it is a plain colour.
     pub fn color_fondo(&mut self, i: usize) -> Option<u32> {
         let x = self.xml(i).ok()?;

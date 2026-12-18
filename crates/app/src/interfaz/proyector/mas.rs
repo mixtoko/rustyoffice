@@ -12,7 +12,7 @@ pub(in crate::interfaz) enum Modo {
     Normal,
     /// Every slide as a grid of thumbnails, to reorder them.
     Clasificador,
-    /// The layouts of the master, read only.
+    /// The masters and their layouts, edited like slides.
     Patron,
 }
 
@@ -33,10 +33,12 @@ pub(in crate::interfaz) struct Extra {
     /// Effects of the slide in view, by its version.
     pub efectos: Option<(usize, u64, Vec<(u32, usize, bool)>)>,
     pub rejilla: super::clasificador::Rejilla,
-    /// The layout shown in the master view.
-    pub patron: usize,
-    /// Layouts drawn, with the boxes of their placeholders.
-    pub patrones: HashMap<usize, (Arc<Pagina>, Vec<[f32; 4]>)>,
+    /// The slide to go back to when the master view closes.
+    pub volver: usize,
+    /// Scroll of the master view's panel.
+    pub desp_patron: f32,
+    /// The next picture chosen is the background, not a new shape.
+    pub imagen_fondo: bool,
 }
 
 /// Largest zoom, over fit to window.
@@ -213,7 +215,13 @@ impl App {
                 let i = v.actual;
                 let Some(e) = v.editor.as_mut() else { return true };
                 let actual = e.diseno_de(i);
-                let o2 = e.disenos().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{n}", if actual == Some(k) { "✓ " } else { "     " }), "", Accion::Proyector(Op::Diseno(k as u8)))).collect();
+                let mut o2: Vec<barra::Opcion> = e.disenos().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{n}", if actual == Some(k) { "✓ " } else { "     " }), "", Accion::Proyector(Op::Diseno(k as u8)))).collect();
+                o2.extend([
+                    raya(),
+                    op("Fondo…", "", Accion::Proyector(Op::Patron(super::OpP::MenuFondo))),
+                    op("Colores y fuentes…", "", Accion::Proyector(Op::Patron(super::OpP::MenuTema))),
+                    op("Editar el patrón", "", Accion::Proyector(Op::Modo(2))),
+                ]);
                 self.menu_op(o, o2);
             }
             Op::Diseno(k) => {
@@ -251,10 +259,17 @@ impl App {
                     return true;
                 }
                 let Some(v) = self.laminas() else { return true };
+                v.salir_patron();
                 v.dejar_texto();
                 v.sel.clear();
                 v.gesto = Gesto::Nada;
-                v.extra.modo = modo;
+                if modo == Modo::Patron {
+                    if let Err(e) = v.entrar_patron() {
+                        self.anotar(e);
+                    }
+                } else {
+                    v.extra.modo = modo;
+                }
             }
             Op::Tabla(k) => self.tabla_laminas(k),
             _ => return false,

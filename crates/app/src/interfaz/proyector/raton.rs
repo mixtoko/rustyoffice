@@ -435,7 +435,7 @@ impl App {
         None
     }
     pub(in crate::interfaz) fn rueda_laminas(&mut self, dx: f64, dy: f64) {
-        if self.rueda_modo(dy).is_some() {
+        if self.rueda_modo(dx, dy).is_some() {
             return;
         }
         let (x, y) = self.raton;

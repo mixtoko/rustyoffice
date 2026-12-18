@@ -1,5 +1,5 @@
-//! Slide sorter (every slide as a thumbnail, to reorder by dragging) and the read-only master
-//! view (the layouts of the master).
+//! Slide sorter: every slide as a thumbnail, to reorder by dragging. The master view, which
+//! edits on the normal canvas, has its own module (`patron`).
 use super::mas::Modo;
 use super::*;
 
@@ -25,10 +25,7 @@ impl VistaLaminas {
         // Nothing else of the normal view answers while this is shown.
         self.sitio = Sitio { panel: [x, y, 0., h], lienzo: area, notas: [x, y + h, w, 0.], ox: x, oy: y, k: 0., mini: (0., 0.), paso: 0. };
         l.rect(x * e, y * e, w * e, h * e, t.fondo);
-        match self.extra.modo {
-            Modo::Patron => self.pintar_patron(l, pintor, f, area, e, t),
-            _ => self.pintar_rejilla(l, pintor, f, area, e, t),
-        }
+        self.pintar_rejilla(l, pintor, f, area, e, t);
     }
     fn medir_rejilla(&mut self, area: Caja) {
         let [x, y, w, h] = area;
@@ -126,74 +123,6 @@ impl VistaLaminas {
         let c = ((x - r.x0) / r.cw + 0.5).floor().clamp(0., r.n as f32) as usize;
         (f * r.n + c).min(self.num())
     }
-
-    // ---------- Master ----------
-
-    fn pintar_patron(&mut self, l: &mut Lienzo, pintor: &mut Pintor, f: &mut Fuentes, area: Caja, e: f32, t: &Tema) {
-        let [x, y, w, h] = area;
-        let nombres = self.editor.as_ref().map(|e| e.disenos()).unwrap_or_default();
-        let pw = (w * 0.2).clamp(140., 260.).min(w * 0.45);
-        l.rect(x * e, y * e, pw * e, h * e, t.barra);
-        l.rect((x + pw) * e - 1., y * e, 1., h * e, t.linea);
-        self.extra.patron = self.extra.patron.min(nombres.len().saturating_sub(1));
-        let cara = f.buscar("Carlito", false, false);
-        let mut o = vec![];
-        let fila = 30.;
-        for (k, n) in nombres.iter().enumerate() {
-            let ty = y + 40. + k as f32 * fila;
-            if ty > y + h {
-                break;
-            }
-            if k == self.extra.patron {
-                o.push(Orden::Rect { x: x + 4., y: ty - 20., w: pw - 8., h: fila - 2., color: t.acento });
-            }
-            let forma = f.formar(&cara, n);
-            let color = if k == self.extra.patron { 0xFFFFFF } else { t.texto };
-            o.push(Orden::Recorte { x: x + 10., y: ty - 20., w: pw - 20., h: fila });
-            o.push(Orden::Texto { x: x + 12., y: ty, tam: 14., color, forma, giro: 0. });
-            o.push(Orden::FinRecorte);
-        }
-        let negrita = f.buscar("Carlito", true, false);
-        let titulo = f.formar(&negrita, "Patrón de diapositivas (solo lectura)");
-        o.push(Orden::Texto { x: x + 12., y: y + 16., tam: 12., color: t.tenue, forma: titulo, giro: 0. });
-        pintor.pintar(l, &o, e, 0., 0.);
-        // The layout, as a slide that uses it would look.
-        let k = self.extra.patron;
-        if !self.extra.patrones.contains_key(&k) {
-            let p = self.editor.as_mut().and_then(|ed| catch_unwind(AssertUnwindSafe(|| ed.pagina_diseno(k, f))).ok()?.ok()).map(|(p, v)| (Arc::new(p), v.into_iter().filter(|x| x.marcador.is_some()).map(|x| x.caja).collect()));
-            if let Some(p) = p {
-                self.extra.patrones.insert(k, p);
-            }
-        }
-        let Some((p, cajas)) = self.extra.patrones.get(&k).cloned() else { return };
-        let (sw, sh) = self.medidas();
-        let lz = [x + pw, y, w - pw, h];
-        let kk = ((lz[2] - 60.) / sw).min((lz[3] - 60.) / sh).max(0.01);
-        let (ox, oy) = ((lz[0] + (lz[2] - sw * kk) / 2.).round(), (lz[1] + (lz[3] - sh * kk) / 2.).round());
-        let ke = kk * e;
-        l.velo(ox * e + 2. * e, oy * e + 3. * e, sw * ke, sh * ke, 0, 0.2);
-        l.meter_recorte(ox * e, oy * e, sw * ke, sh * ke);
-        l.rect(ox * e, oy * e, sw * ke, sh * ke, 0xFFFFFF);
-        pintor.pintar(l, &p.ordenes, ke, ox * e, oy * e);
-        let mut o = vec![];
-        for [cx, cy, cw, ch] in cajas {
-            let (x0, y0, x1, y1) = (ox + cx * kk, oy + cy * kk, ox + (cx + cw) * kk, oy + (cy + ch) * kk);
-            for (a, b) in [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))] {
-                o.push(Orden::Linea { x0: a.0, y0: a.1, x1: b.0, y1: b.1, grosor: 1., color: t.tenue, patron: dibujo::Patron::Rayas });
-            }
-        }
-        pintor.pintar(l, &o, e, 0., 0.);
-        l.sacar_recorte();
-    }
-    fn patron_en(&self, x: f32, y: f32) -> Option<usize> {
-        let r = self.sitio.lienzo;
-        let pw = (r[2] * 0.2).clamp(140., 260.).min(r[2] * 0.45);
-        if x < r[0] || x > r[0] + pw || y < r[1] + 20. {
-            return None;
-        }
-        let k = ((y - r[1] - 20.) / 30.).floor() as usize;
-        (k < self.editor.as_ref().map_or(0, |e| e.disenos().len())).then_some(k)
-    }
 }
 
 impl App {
@@ -203,33 +132,27 @@ impl App {
     /// Mouse down in the sorter or master. None if the normal view should answer.
     pub(super) fn pulsar_modo(&mut self, x: f32, y: f32, veces: u32) -> Option<()> {
         let modo = self.modo_laminas()?;
+        if modo == Modo::Patron {
+            return self.pulsar_patron(x, y);
+        }
         let v = self.laminas()?;
-        match modo {
-            Modo::Patron => {
-                if let Some(k) = v.patron_en(x, y) {
-                    v.extra.patron = k;
-                }
+        if let Some(i) = v.mini_rejilla(x, y) {
+            if let Err(e) = v.ir(i) {
+                self.anotar(e);
+                return Some(());
             }
-            _ => {
-                if let Some(i) = v.mini_rejilla(x, y) {
-                    if let Err(e) = v.ir(i) {
-                        self.anotar(e);
-                        return Some(());
-                    }
-                    let v = self.laminas()?;
-                    if veces >= 2 {
-                        v.extra.modo = Modo::Normal;
-                        return Some(());
-                    }
-                    v.gesto = Gesto::Mini { de: i, a: i, movida: false };
-                    self.arrastre = Arrastre::Proyector;
-                }
+            let v = self.laminas()?;
+            if veces >= 2 {
+                v.extra.modo = Modo::Normal;
+                return Some(());
             }
+            v.gesto = Gesto::Mini { de: i, a: i, movida: false };
+            self.arrastre = Arrastre::Proyector;
         }
         Some(())
     }
     pub(super) fn arrastrar_modo(&mut self, x: f32, y: f32) -> Option<(bool, Cursor)> {
-        self.modo_laminas()?;
+        self.modo_laminas().filter(|m| *m != Modo::Patron)?;
         let quieto = (x - self.pulsado.0).abs() < 4. && (y - self.pulsado.1).abs() < 4.;
         let v = self.laminas()?;
         if let Gesto::Mini { de, movida, .. } = v.gesto {
@@ -246,25 +169,21 @@ impl App {
         }
         Some((false, Cursor::Flecha))
     }
-    pub(super) fn rueda_modo(&mut self, dy: f64) -> Option<()> {
-        self.modo_laminas()?;
+    pub(super) fn rueda_modo(&mut self, dx: f64, dy: f64) -> Option<()> {
+        if self.modo_laminas()? == Modo::Patron {
+            self.rueda_patron(dx, dy);
+            return Some(());
+        }
         let v = self.laminas()?;
         v.extra.rejilla.desp = (v.extra.rejilla.desp + dy as f32).max(0.);
         Some(())
     }
     pub(super) fn tecla_modo(&mut self, k: Tecla) -> Option<bool> {
         let modo = self.modo_laminas()?;
-        let v = self.laminas()?;
         if modo == Modo::Patron {
-            let n = v.editor.as_ref().map_or(0, |e| e.disenos().len());
-            match k {
-                Tecla::Arr | Tecla::Izq => v.extra.patron = v.extra.patron.saturating_sub(1),
-                Tecla::Aba | Tecla::Der => v.extra.patron = (v.extra.patron + 1).min(n.saturating_sub(1)),
-                Tecla::Esc | Tecla::Intro => v.extra.modo = Modo::Normal,
-                _ => return Some(false),
-            }
-            return Some(true);
+            return self.tecla_patron(k);
         }
+        let v = self.laminas()?;
         let (n, i, c) = (v.num(), v.actual, v.extra.rejilla.n.max(1));
         let ir = match k {
             Tecla::Izq => Some(i.saturating_sub(1)),
@@ -303,8 +222,9 @@ impl App {
     /// Right click in the sorter: the slide's menu.
     pub(super) fn menu_modo(&mut self, x: f32, y: f32) -> Option<()> {
         let modo = self.modo_laminas()?;
-        if modo != Modo::Clasificador {
-            return Some(());
+        if modo == Modo::Patron {
+            // On the canvas, the normal menu; in the panel, none.
+            return self.laminas().filter(|v| dentro(v.sitio.panel, x, y)).map(|_| ());
         }
         let v = self.laminas()?;
         let Some(i) = v.mini_rejilla(x, y) else { return Some(()) };

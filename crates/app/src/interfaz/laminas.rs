@@ -150,6 +150,7 @@ impl App {
         if let Err(e) = v.dejar_notas() {
             p.nota = Some(e);
         }
+        v.salir_patron();
         v.dejar_texto();
         let orden: Vec<usize> = (0..v.num()).filter(|i| !v.oculta(*i)).collect();
         if orden.is_empty() || leyendo {
