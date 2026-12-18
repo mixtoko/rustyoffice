@@ -150,6 +150,17 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     app.con_testigo();
                 }
             }
+            // Drag: a:x0,y0,x1,y1
+            ("a", _) => {
+                let v: Vec<f32> = v.split(',').filter_map(|n| n.trim().parse().ok()).collect();
+                if let [x0, y0, x1, y1] = v[..] {
+                    app.mover(x0, y0);
+                    app.pulsar(x0, y0, n, 1);
+                    app.mover((x0 + x1) / 2., (y0 + y1) / 2.);
+                    app.mover(x1, y1);
+                    app.soltar(x1, y1);
+                }
+            }
             ("r", Some((x, y))) => app.pulsar_derecho(x, y),
             ("m", Some((x, y))) => {
                 app.mover(x, y);
@@ -174,6 +185,7 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     "Supr" => Tecla::Supr,
                     "F5" => Tecla::F5,
                     "F7" => Tecla::F7,
+                    "F11" => Tecla::F11,
                     "AvPag" => Tecla::AvPag,
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
