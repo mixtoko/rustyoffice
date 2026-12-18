@@ -514,6 +514,7 @@ impl Lec<'_> {
             return Dibujo::Hueco("Imagen".into());
         };
         let mut d = self.imagen(id);
+        let washout = f.and_then(|f| f.hijo("blip")).is_some_and(crate::watermark::washed_dml);
         if let (Dibujo::Imagen { recorte, .. }, Some(s)) = (&mut d, f.and_then(|f| f.hijo("srcRect"))) {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
                 recorte[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
@@ -525,6 +526,9 @@ impl Lec<'_> {
         if let (Some(c), false) = (color, matches!(d, Dibujo::Hueco(_))) {
             let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
             return Dibujo::Figura { geometria: "rect".into(), fondo: None, borde: Some((g, c)), dentro: Some(Box::new(d)) };
+        }
+        if washout {
+            return Dibujo::Washout(Box::new(d));
         }
         d
     }
@@ -749,8 +753,10 @@ impl Lec<'_> {
     fn forma_vml(&mut self, s: &Nodo, incrustado: bool) -> Option<Dibujo> {
         let no = |k: &str| matches!(s.atr(k), Some("f" | "false"));
         let col = |k: &str, d| s.atr(k).and_then(|c| ooxml::tema::hex(c.split(' ').next()?)).unwrap_or(d);
-        if let Some(id) = s.hijo("imagedata").and_then(|i| i.rel("id")) {
-            return Some(self.imagen(id));
+        if let Some(i) = s.hijo("imagedata") {
+            if let Some(id) = i.rel("id") {
+                return Some(crate::watermark::washed_vml(s, i, self.imagen(id)));
+            }
         }
         if let Some(t) = s.buscar("txbxContent") {
             let campos = std::mem::take(&mut self.campos);

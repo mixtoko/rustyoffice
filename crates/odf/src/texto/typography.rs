@@ -356,3 +356,33 @@ pub fn settle_hyphenation(d: &mut Doc) {
         d.defecto_p.hyphenate = Some(false);
     }
 }
+
+// ---------- Picture watermark ----------
+
+/// Word's washout in DrawingML.
+pub const DML_WASHOUT: Option<&str> = Some("<a:lum bright=\"70000\" contrast=\"-70000\"/>");
+pub fn dml_washout(blip: &E) -> bool {
+    blip.hijo("a:lum").is_some_and(|l| l.atr("bright").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) > 0 && l.atr("contrast").and_then(|v| v.parse::<i64>().ok()).unwrap_or(0) < 0)
+}
+/// A VML picture: Word's picture watermark sits behind the text, centred on the page.
+pub fn vml_picture(shape: &E, style: &str, mut im: Imagen) -> Imagen {
+    let data = shape.buscar("v:imagedata");
+    im.washout = data.is_some_and(|d| d.atr("gain").is_some() && d.atr("blacklevel").is_some());
+    let get = |k: &str| style.split(';').find_map(|p| p.split_once(':').filter(|x| x.0.trim() == k)).map(|x| x.1.trim());
+    let watermark = shape.atr("id").is_some_and(|i| i.starts_with("WordPictureWatermark"));
+    let centred = get("mso-position-horizontal") == Some("center") && get("mso-position-vertical") == Some("center");
+    if get("position") == Some("absolute") && (watermark || centred) {
+        let rel = |k: &str| get(k) == Some("page");
+        im.ancla = Some(Ancla {
+            x: 0.,
+            y: 0.,
+            rel_h: if rel("mso-position-horizontal-relative") { RelH::Pagina } else { RelH::Margen },
+            rel_v: if rel("mso-position-vertical-relative") { RelV::Pagina } else { RelV::Margen },
+            alin_h: Some(AlinH::Centro),
+            alin_v: Some(AlinV::Centro),
+            ajuste: if get("z-index").is_some_and(|z| z.starts_with('-')) { Ajuste::Detras } else { Ajuste::Delante },
+            margen: 0.,
+        });
+    }
+    im
+}

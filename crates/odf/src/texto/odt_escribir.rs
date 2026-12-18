@@ -1036,7 +1036,7 @@ impl Esc<'_> {
     }
     fn imagen(&mut self, im: &Imagen, o: &mut String) {
         let Some(ruta) = self.ruta_medio(im.medio) else { return };
-        let (st, attrs) = self.marco(im.ancla.as_ref(), "");
+        let (st, attrs) = self.marco(im.ancla.as_ref(), if im.washout { " draw:color-mode=\"watermark\"" } else { "" });
         let n = self.sig_marco;
         self.sig_marco += 1;
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Imagen{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.ancho), pt(im.alto), esc(&ruta));

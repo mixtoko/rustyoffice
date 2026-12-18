@@ -1220,7 +1220,8 @@ impl<'a> Lector<'a> {
             }
         };
         let medio = self.medio(img)?;
-        Some(Ins::Imagen(Imagen { medio, ancho, alto, ancla, descr }))
+        let washout = ga("draw:color-mode") == Some("watermark");
+        Some(Ins::Imagen(Imagen { medio, ancho, alto, ancla, descr, washout }))
     }
 
     fn medio(&mut self, img: &E) -> Option<usize> {

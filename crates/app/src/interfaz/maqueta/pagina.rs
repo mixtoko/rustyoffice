@@ -36,6 +36,7 @@ impl App {
             op("     Bordes de página…", "", Accion::Maq(Am::BordesPagina)),
             op("     Color de página ▸", "", Accion::Maq(Am::MenuColorPagina)),
             op("     Marca de agua…", "", Accion::Maq(Am::MarcaAgua)),
+            op("     Marca de agua con imagen…", "", Accion::Maq(Am::PictureWatermark)),
         ]);
         o
     }

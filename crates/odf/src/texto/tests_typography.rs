@@ -101,3 +101,34 @@ fn columns_of_their_own_width() {
     let v = &again.secciones[0].column_widths;
     assert!(v.len() == 2 && (v[0].0 - w[0].0).abs() < 1. && (v[1].0 - w[1].0).abs() < 1., "{v:?} {w:?}");
 }
+
+#[test]
+fn picture_watermark_through_odt() {
+    // A 1x1 PNG.
+    const PNG: &[u8] = &[
+        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15,
+        0xC4, 0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0, 0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00,
+        0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    let mut e = Editor::en_blanco();
+    let s = (e.inicio(), e.inicio());
+    let s = e.escribir(s, "Texto", &[]).unwrap();
+    e.set_picture_watermark(s, Some(documento::edicion::PictureWatermark { bytes: PNG.to_vec(), ext: "png", width: 100, height: 50, washout: true })).unwrap();
+    let o = de_docx(&e.bytes().unwrap()).unwrap();
+    bien_formado(&o.bytes);
+    let st = part(&o.bytes, "styles.xml");
+    assert!(st.contains("draw:color-mode=\"watermark\"") && st.contains("style:run-through=\"background\""), "{st}");
+    let d = open(&a_docx(&o.bytes).unwrap().bytes);
+    let mut found = None;
+    for z in d.secciones[0].cabeceras.iter().flatten() {
+        documento::parrafos(z, &mut |p| {
+            for t in &p.trozos {
+                if let Cont::Objeto(o) = &t.cont {
+                    found = Some((matches!(o.dibujo, documento::Dibujo::Washout(_)), o.ancla.as_ref().is_some_and(|a| a.detras), o.ancho));
+                }
+            }
+        });
+    }
+    let (washed, behind, w) = found.expect("picture");
+    assert!(washed && behind && w > 300., "{found:?}");
+}

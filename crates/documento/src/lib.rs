@@ -11,6 +11,7 @@ pub mod exportar;
 pub mod rtf;
 pub mod html;
 pub mod fields;
+pub mod watermark;
 pub mod typography;
 #[cfg(test)]
 mod edicion_pruebas;
@@ -397,6 +398,8 @@ pub enum Dibujo {
     /// Text stretched to the box and turned `giro` degrees anticlockwise: watermarks and WordArt.
     Rotulo(Arc<Rotulo>),
     Hueco(String),
+    /// Washed out, as Word's picture watermark (VML `gain`, DrawingML `a:lum`).
+    Washout(Box<Dibujo>),
 }
 
 /// Text drawn as a shape: a watermark or WordArt.

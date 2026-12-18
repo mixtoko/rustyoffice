@@ -33,6 +33,7 @@ pub(super) enum Para {
     LineNumbering,
     /// Where the word is, and the synonyms offered.
     Thesaurus(documento::edicion::Seleccion, Vec<String>),
+    PictureWatermark,
 }
 pub(super) struct Dialogo {
     pub titulo: String,
@@ -255,7 +256,7 @@ impl App {
             Para::Tabulaciones(_) => self.aceptar_tabuladores(&d),
             Para::EmpezarLista => self.aceptar_empezar_lista(&d),
             Para::Leyenda(indice) => self.aceptar_leyenda(&d, *indice),
-            Para::DropCap | Para::LineNumbering | Para::Thesaurus(..) => self.accept_typography(&d),
+            Para::DropCap | Para::LineNumbering | Para::Thesaurus(..) | Para::PictureWatermark => self.accept_typography(&d),
             _ => self.aceptar_objeto(&d),
         };
         if let Err(e) = r {
