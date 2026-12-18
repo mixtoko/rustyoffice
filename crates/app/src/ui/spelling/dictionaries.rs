@@ -12,6 +12,10 @@ const REMOVE: u8 = 2;
 const CATALOG: u8 = 3;
 const DOWNLOAD: u8 = 4;
 const OXT: u8 = 5;
+const CANCEL: u8 = 6;
+
+/// Set by «Cancelar»: the running download stops (curl is killed).
+static CANCELLING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The download or installation running in the background: one at a time.
 #[derive(Default)]
@@ -159,14 +163,19 @@ impl Content for Dictionaries {
                 f.push(vec![Control::Muted(trf!("Licencia ({}): {}", what.join(", "), l))]);
             }
         }
-        f.push(vec![Control::Button { id: DOWNLOAD, text: "Descargar".into() }, Control::Button { id: OXT, text: "Instalar desde un archivo .oxt…".into() }]);
         let j = job();
+        if j.busy {
+            f.push(vec![Control::Button { id: CANCEL, text: "Cancelar la descarga".into() }]);
+        } else {
+            f.push(vec![Control::Button { id: DOWNLOAD, text: "Descargar".into() }, Control::Button { id: OXT, text: "Instalar desde un archivo .oxt…".into() }]);
+        }
         let status = if j.busy {
             let pc = if j.total > 0 { j.done * 100 / j.total } else { 0 };
             trf!("Instalando {}… {} %", j.what, pc)
         } else {
             match &j.outcome {
                 Some(Ok(s)) => s.clone(),
+                Some(Err(e)) if e == install::CANCELLED => crate::lang::tr("Descarga cancelada").into(),
                 Some(Err(e)) => trf!("No se pudo: {}", e),
                 None => String::new(),
             }
@@ -202,11 +211,13 @@ impl Content for Dictionaries {
                     Err(e) => d.note = Some(e),
                 }
             }
+            Act::Button(CANCEL) => CANCELLING.store(true, std::sync::atomic::Ordering::Relaxed),
             Act::Button(DOWNLOAD) => {
                 let Some(p) = self.package() else { return };
                 d.note = start(app, name(&p.code), move |progress| {
                     let root = ::spellcheck::dictionaries::user_root().ok_or("no hay carpeta de datos del usuario")?;
-                    install::install(install::catalog(), p, &root, &install::curl, progress)?;
+                    let fetch = |u: &str, max: u64| install::curl_cancellable(u, max, &CANCELLING);
+                    install::install(install::catalog(), p, &root, &fetch, progress)?;
                     Ok(trf!("Instalado: {}", name(&p.code)))
                 })
                 .err();
@@ -251,6 +262,7 @@ fn start(app: &App, what: String, work: impl FnOnce(&dyn Fn(u64, u64)) -> Result
         if j.busy {
             return Err(crate::lang::tr("Ya se está instalando un diccionario").into());
         }
+        CANCELLING.store(false, std::sync::atomic::Ordering::Relaxed);
         *j = Job { busy: true, what, done: 0, total: 0, outcome: None, generation: j.generation, unseen: j.unseen };
     }
     let em = app.sender.clone();
