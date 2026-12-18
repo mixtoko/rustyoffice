@@ -3,14 +3,14 @@
 # installer, a .deb, an .rpm and an AppImage. None of them changes the default programs:
 # the components only appear in "Open with".
 # Needs dpkg-dev, rpm and squashfs-tools; the AppImage runtime is downloaded and checked.
-# Usage: herramientas/paquetes/linux.sh VERSION ARCH BINARY OUT_DIR   (ARCH: x86_64 or aarch64)
+# Usage: tools/packaging/linux.sh VERSION ARCH BINARY OUT_DIR   (ARCH: x86_64 or aarch64)
 set -euo pipefail
 cd "$(dirname "$(realpath "$0")")/../.."
 V=${1:?version}; ARCH=${2:?arch}; BIN=$(realpath "${3:?binary}"); OUT=$(realpath -m "${4:?out dir}")
 mkdir -p "$OUT"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 NAME=rustyoffice
-IDS=$("$BIN" --componentes)
+IDS=$("$BIN" --components)
 
 # Lays out the program under PREFIX inside ROOT. Desktop files run EXEC_DIR/<component>.
 arbol() {
@@ -18,13 +18,13 @@ arbol() {
   install -Dm755 "$BIN" "$root$prefix/bin/$NAME"
   for id in $IDS; do
     [ "$id" = "$NAME" ] || ln -sfn "$NAME" "$root$prefix/bin/$id"
-    install -Dm644 "instalacion/$id.svg" "$root$prefix/share/icons/hicolor/scalable/apps/$id.svg"
+    install -Dm644 "install/$id.svg" "$root$prefix/share/icons/hicolor/scalable/apps/$id.svg"
     mkdir -p "$root$prefix/share/applications"
-    "$BIN" --escritorio "$id" "$exec_dir$id" > "$root$prefix/share/applications/$id.desktop"
+    "$BIN" --desktop-entry "$id" "$exec_dir$id" > "$root$prefix/share/applications/$id.desktop"
   done
-  "$BIN" --paquete metainfo "$V" > "$T/metainfo.xml"
+  "$BIN" --package metainfo "$V" > "$T/metainfo.xml"
   install -Dm644 "$T/metainfo.xml" "$root$prefix/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml"
-  install -Dm644 -t "$root$prefix/share/doc/$NAME" LICENSE README.md crates/dibujo/fuentes/LICENCIA-*
+  install -Dm644 -t "$root$prefix/share/doc/$NAME" LICENSE README.md crates/render/fonts/LICENSE-*
 }
 
 # Portable .tar.gz: the tree plus install.sh, which writes desktop files with the real path.
@@ -44,7 +44,7 @@ while [ $# -gt 0 ]; do
     *) echo "usage: $0 [--prefix DIR] [--uninstall]" >&2; exit 2 ;;
   esac
 done
-IDS=$("$HERE/bin/rustyoffice" --componentes)
+IDS=$("$HERE/bin/rustyoffice" --components)
 refrescar() {
   command -v update-desktop-database >/dev/null && update-desktop-database -q "$PREFIX/share/applications" || true
   command -v gtk-update-icon-cache >/dev/null && [ -f "$PREFIX/share/icons/hicolor/index.theme" ] && gtk-update-icon-cache -qtf "$PREFIX/share/icons/hicolor" || true
@@ -64,7 +64,7 @@ for id in $IDS; do
   [ "$id" = rustyoffice ] || ln -sfn rustyoffice "$PREFIX/bin/$id"
   cp "$HERE/share/icons/hicolor/scalable/apps/$id.svg" "$PREFIX/share/icons/hicolor/scalable/apps/"
   # Full path: ~/.local/bin is not always in the desktop's PATH.
-  "$PREFIX/bin/rustyoffice" --escritorio "$id" "$PREFIX/bin/$id" > "$PREFIX/share/applications/$id.desktop"
+  "$PREFIX/bin/rustyoffice" --desktop-entry "$id" "$PREFIX/bin/$id" > "$PREFIX/share/applications/$id.desktop"
 done
 cp "$HERE"/share/metainfo/*.xml "$PREFIX/share/metainfo/"
 cp "$HERE"/share/doc/rustyoffice/* "$PREFIX/share/doc/rustyoffice/"
@@ -141,12 +141,12 @@ cat > "$A/AppRun" <<'APPRUN'
 # Called through a link named after a component (rustywriter…), open that component.
 HERE=$(dirname "$(readlink -f "$0")")
 n=$(basename "${ARGV0:-rustyoffice}"); n=${n%%.AppImage}; n=${n%%-*}
-case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --componente "$n" "$@" ;; esac
+case $n in rustywriter|rustycalc|rustyimpress|rustydraw) set -- --component "$n" "$@" ;; esac
 exec "$HERE/usr/bin/rustyoffice" "$@"
 APPRUN
 chmod 755 "$A/AppRun"
 sed 's|^Exec=[^ ]*|Exec=rustyoffice|' "$A/usr/share/applications/$NAME.desktop" > "$A/$NAME.desktop"
-cp "instalacion/$NAME.svg" "$A/$NAME.svg"; ln -s "$NAME.svg" "$A/.DirIcon"
+cp "install/$NAME.svg" "$A/$NAME.svg"; ln -s "$NAME.svg" "$A/.DirIcon"
 case $ARCH in
   x86_64) SUMA=2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d ;;
   aarch64) SUMA=00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444 ;;

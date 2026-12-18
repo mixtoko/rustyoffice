@@ -1,6 +1,6 @@
 # Interface strings: Spanish<TAB>English. Spanish is the source; the English side is drawn instead.
 # Escapes: \n \t \\. Placeholders {} must match ({0} {1} reorder). Keys "context::Spanish" are for trc().
-# Missing lines: herramientas/i18n_extraer.py prints them ready to fill in.
+# Missing lines: tools/i18n_extract.py prints them ready to fill in.
 # Suite and launcher
 Crear documentos y abrir los recientes	Create documents and open recent ones
 Crear, editar y presentar diapositivas	Create, edit and present slides

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Writes the release notes' header: what to download for each system and how to install
-# it. GitHub appends the list of changes. Usage: herramientas/paquetes/notas.sh VERSION DIST_DIR
+# it. GitHub appends the list of changes. Usage: tools/packaging/notes.sh VERSION DIST_DIR
 set -euo pipefail
 V=${1:?version}; D=${2:?dist dir}
 tam() { [ -f "$D/$1" ] && du -h "$D/$1" | cut -f1 || echo "?"; }

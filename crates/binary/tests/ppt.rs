@@ -1,4 +1,4 @@
-//! .ppt made with LibreOffice from a hand-written PPTX (`tests/generar.py`): it is translated
+//! .ppt made with LibreOffice from a hand-written PPTX (`tests/fixtures/generate.py`): it is translated
 //! and what `presentation` shows is checked.
 use ooxml::Package;
 use std::io::Read;

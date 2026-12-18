@@ -1,4 +1,4 @@
-//! .xls files made with LibreOffice from a hand-written XLSX (`tests/generar.py`): they are
+//! .xls files made with LibreOffice from a hand-written XLSX (`tests/fixtures/generate.py`): they are
 //! translated and what `spreadsheet` sees and edits is checked.
 use spreadsheet::edit::Editor;
 use spreadsheet::Workbook;
