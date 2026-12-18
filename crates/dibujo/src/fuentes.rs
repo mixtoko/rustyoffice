@@ -1,4 +1,7 @@
 //! Búsqueda de fuentes y conversión de texto en glifos.
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+use crate::catalogo::{self as fontconfig, Fontconfig, Pattern, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+#[cfg(all(unix, not(target_os = "macos")))]
 use fontconfig::{Fontconfig, Pattern, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;

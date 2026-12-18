@@ -107,15 +107,10 @@ pub(super) fn reloj(d: Duration) -> String {
 }
 /// Hours and minutes of the local time.
 fn hora_local() -> (i32, i32) {
-    // SAFETY: `time` with a null pointer only returns; `localtime_r` writes into our own `tm`.
-    unsafe {
-        let t = libc::time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        if libc::localtime_r(&t, &mut tm).is_null() {
-            return (0, 0);
-        }
-        (tm.tm_hour, tm.tm_min)
-    }
+    let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
+    // The time zone's offset, on any system.
+    let s = (t + ooxml::desfase_local(t)).rem_euclid(86_400);
+    ((s / 3600) as i32, (s / 60 % 60) as i32)
 }
 
 /// Where a page of `pw`×`ph` fits inside a box, centred.

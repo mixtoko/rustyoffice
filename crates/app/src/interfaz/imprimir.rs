@@ -1031,6 +1031,6 @@ impl App {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))]
 #[path = "pruebas_imprimir.rs"]
 mod pruebas;

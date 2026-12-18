@@ -60,7 +60,7 @@ fn crear_ya(p: &[Pagina], op: &Opciones) -> Leido {
 }
 /// Pasa el PDF a un programa de poppler o qpdf, si está instalado.
 fn herramienta(nombre: &str, b: &[u8], args: &[&str]) -> Option<String> {
-    let d = std::env::temp_dir().join(format!("oficina-pdf-{}-{nombre}-{:p}.pdf", std::process::id(), b));
+    let d = std::env::temp_dir().join(format!("oficina-pdf-{}-{nombre}-{:p}.pdf", std::process::id(), b.as_ptr()));
     std::fs::write(&d, b).unwrap();
     let r = std::process::Command::new(nombre).args(args).arg(&d).args(if nombre == "pdftotext" { &["-"][..] } else { &[] }).env("LC_ALL", "C").output().ok();
     let _ = std::fs::remove_file(&d);
@@ -131,7 +131,7 @@ fn enlaces_internos_externos_y_notas() {
     let l = crear_ya(&p, &Opciones { enlaces: false, notas: vec![], ..op.clone() });
     let t = l.todos().join("\n");
     assert!(!t.contains("/Subtype/Link") && !t.contains("/Subtype/Text"));
-    if let Some(s) = herramienta("pdftotext", &crear_con(&p, &op, &AtomicBool::new(false)).unwrap(), &["-f", "2", "-l", "2"]) {
+    if let Some(s) = herramienta("pdftotext", &crear_con(&p, &op, &AtomicBool::new(false)).unwrap(), &["-enc", "UTF-8", "-f", "2", "-l", "2"]) {
         assert!(s.contains("Página 2") && !s.contains("Página 1"), "{s}");
     }
 }

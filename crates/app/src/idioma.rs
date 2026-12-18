@@ -105,7 +105,7 @@ fn de_ajustes(a: &crate::ajustes::Ajustes) -> Option<Idioma> {
 
 /// The system language: on Linux, the variables gettext reads, in its order.
 #[cfg(not(any(windows, target_os = "macos")))]
-fn del_sistema() -> Option<String> {
+pub(crate) fn del_sistema() -> Option<String> {
     let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty());
     let local = var("LC_ALL").or_else(|| var("LC_MESSAGES")).or_else(|| var("LANG"));
     // LANGUAGE is a list and only counts when the locale is not C.
@@ -117,7 +117,7 @@ fn del_sistema() -> Option<String> {
     local
 }
 #[cfg(any(windows, target_os = "macos"))]
-fn del_sistema() -> Option<String> {
+pub(crate) fn del_sistema() -> Option<String> {
     sys_locale::get_locale()
 }
 

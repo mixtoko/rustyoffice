@@ -10,7 +10,6 @@
 //! la interfaz, y un borrado nunca adelanta a una escritura anterior.
 use crate::ajustes::{escribir_atomico, Ajustes};
 use std::collections::HashSet;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{channel, Sender};
@@ -37,7 +36,8 @@ pub struct Info {
 impl Info {
     fn texto(&self) -> String {
         let mut a = Ajustes::default();
-        let r = self.ruta.as_os_str().as_bytes();
+        let r = crate::plataforma::bytes_de_ruta(&self.ruta).unwrap_or_default();
+        let r = &r[..];
         match std::str::from_utf8(r) {
             Ok(s) if !s.chars().any(char::is_control) => a.poner("ruta", s),
             _ => a.poner("ruta_hex", r.iter().map(|b| format!("{b:02x}")).collect::<String>()),
@@ -57,7 +57,7 @@ impl Info {
             (Some(r), _) => PathBuf::from(r),
             (None, Some(h)) if h.len() % 2 == 0 && h.is_ascii() => {
                 let b: Option<Vec<u8>> = (0..h.len()).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).ok()).collect();
-                b.map_or_else(PathBuf::new, |b| PathBuf::from(std::ffi::OsString::from_vec(b)))
+                b.and_then(|b| crate::plataforma::ruta_de_bytes(&b)).unwrap_or_default()
             }
             _ => PathBuf::new(),
         };
@@ -256,9 +256,8 @@ impl Almacen {
         match (arranque(pid), inicio) {
             (Some(a), Some(i)) => a == i,
             // Sin /proc no se sabe: se mira si el proceso existe.
-            // SAFETY: kill con señal 0 solo comprueba.
             (None, _) if Path::new("/proc/self").exists() => false,
-            _ => unsafe { libc::kill(pid as i32, 0) == 0 },
+            _ => crate::plataforma::proceso_vivo(pid),
         }
     }
     /// Se queda con la copia de otra sesión: nadie más la ofrecerá. Devuelve su contenido.
@@ -329,6 +328,7 @@ mod pruebas {
         d
     }
     /// PID de un proceso que ya ha terminado.
+    #[cfg(target_os = "linux")]
     fn pid_muerto() -> u32 {
         let mut h = std::process::Command::new("true").spawn().unwrap();
         let pid = h.id();
@@ -344,9 +344,13 @@ mod pruebas {
         let i = info("/home/x/Documentos/carta=1.docx", "docx");
         assert_eq!(Info::analizar(&i.texto()), Some(i));
         // Un nombre con saltos de línea o bytes que no son UTF-8.
-        let raro = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/a\nb\xff.docx".to_vec()));
-        let i = Info { ruta: raro, ..info("", "xlsx") };
-        assert_eq!(Info::analizar(&i.texto()), Some(i));
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            let raro = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/a\nb\xff.docx".to_vec()));
+            let i = Info { ruta: raro, ..info("", "xlsx") };
+            assert_eq!(Info::analizar(&i.texto()), Some(i));
+        }
         assert_eq!(Info::analizar("ext=../../x\n"), None);
         assert_eq!(Info::analizar("ruta_hex=zz\next=docx\n").map(|i| i.ruta), Some(PathBuf::new()));
     }
@@ -412,6 +416,8 @@ mod pruebas {
         std::fs::remove_dir_all(d).unwrap();
     }
 
+    // Needs /proc and `true`.
+    #[cfg(target_os = "linux")]
     #[test]
     fn cierre_inesperado() {
         let d = carpeta("cierre");
@@ -464,7 +470,9 @@ mod pruebas {
         let mut a = Almacen::con_pid(d.clone(), 1, 12345);
         a.guardar(1, info("/x/a.docx", "docx"), b"x".to_vec());
         a.esperar(Duration::from_secs(5));
-        assert_eq!(Almacen::nuevo(d.clone()).huerfanas().len(), if arranque(1).is_some() { 1 } else { 0 });
+        // Without /proc (macOS, Windows) only whether PID 1 exists can be told.
+        let otro = arranque(1).is_some() || !crate::plataforma::proceso_vivo(1);
+        assert_eq!(Almacen::nuevo(d.clone()).huerfanas().len(), if otro { 1 } else { 0 });
         std::fs::remove_dir_all(d).unwrap();
     }
 }
