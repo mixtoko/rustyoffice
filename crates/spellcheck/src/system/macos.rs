@@ -119,7 +119,7 @@ pub fn languages() -> Vec<String> {
 struct Mac {
     lang: String,
 }
-pub fn open(tag: &str) -> Result<Box<dyn Native + Send + Sync>, String> {
+pub fn open(tag: &str) -> Result<Box<dyn Native + Send + Sync + std::panic::RefUnwindSafe>, String> {
     Ok(Box::new(Mac { lang: tag.to_string() }))
 }
 
