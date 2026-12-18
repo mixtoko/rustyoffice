@@ -4,6 +4,7 @@
 mod docx_escribir;
 mod docx_leer;
 mod dom;
+mod formulas;
 mod modelo;
 mod odt_escribir;
 mod odt_leer;

@@ -261,6 +261,30 @@ impl Fuentes {
         cara
     }
 
+    /// Una fuente del sistema solo si está instalada con ese nombre. No apunta sustituciones.
+    pub fn exacta(&mut self, nombre: &str) -> Option<Arc<Cara>> {
+        let k = (format!("={}", nombre.to_lowercase()), false, false);
+        if let Some(c) = self.caras.get(&k) {
+            return Some(c.clone());
+        }
+        // The family is checked before opening anything: a substitute is not wanted here.
+        let igual = {
+            let mut p = Pattern::new(self.fc()?);
+            p.add_string(FC_FAMILY, &CString::new(nombre).ok()?);
+            let m = p.font_match();
+            let si = m.get_string(FC_FAMILY).is_some_and(|f| f.eq_ignore_ascii_case(nombre));
+            si
+        };
+        if !igual {
+            return None;
+        }
+        let (c, exacta) = self.sistema(nombre, false, false)?;
+        exacta.then(|| {
+            self.caras.insert(k, c.clone());
+            c
+        })
+    }
+
     /// Otra fuente del sistema que tenga el carácter.
     fn reserva(&mut self, c: char, negrita: bool) -> Option<Arc<Cara>> {
         let k = (c as u32, negrita);
