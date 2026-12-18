@@ -208,7 +208,7 @@ fn atributos(mut r: &str) -> Vec<(String, String)> {
         let resto = r[i + 1..].trim_start();
         let Some(q) = resto.chars().next().filter(|c| *c == '"' || *c == '\'') else { break };
         let Some(f) = resto[1..].find(q) else { break };
-        v.push((k.to_string(), desescapar(resto[1..1 + f].as_bytes()).into_owned()));
+        v.push((k.to_string(), desescapar(&resto.as_bytes()[1..1 + f]).into_owned()));
         r = &resto[1 + f + 1..];
     }
     v

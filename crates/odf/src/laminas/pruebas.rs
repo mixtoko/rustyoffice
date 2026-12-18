@@ -130,6 +130,9 @@ fn modelo_pptx(b: &[u8]) -> Pres {
 #[test]
 fn odp_nativo_a_pptx() {
     let odp = odp_nativo();
+    if let Ok(d) = std::env::var("ODF_VOLCAR") {
+        let _ = std::fs::write(PathBuf::from(d).join("nativo.odp"), &odp);
+    }
     let m = modelo_odp(&odp);
     assert_eq!((m.ancho, m.alto), (10_080_000, 5_670_000));
     let c = a_pptx(&odp).unwrap();
