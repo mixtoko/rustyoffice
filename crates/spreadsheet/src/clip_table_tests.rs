@@ -154,7 +154,7 @@ fn pasting_a_table_writes_values_and_formats_in_one_step() {
     assert_eq!(v("B3"), Value::Num(46373.), "a date in the language set");
     assert_eq!((v("C3"), look(&l, "C3").0.bold), (Value::Num(0.25), true));
     assert_eq!(v("D3"), Value::Num(7.));
-    assert_eq!(shown(&l, "B4"), "2", "formulas in the text are typed like the rest");
+    assert_eq!(shown(&l, "B4"), "=1+1", "another program's formulas stay text");
     assert!(e.undo(&mut l, false).is_some());
     assert_eq!(shown(&l, "B2"), "", "one step undoes it all");
     assert_eq!(look(&l, "C2").0.color, before);
@@ -170,4 +170,78 @@ fn pasting_too_much_is_refused() {
     assert!(e.paste_table(&mut l, 0, (MAX_ROWS - 1, MAX_COLS - 1), &p, true).is_ok());
     let wide = Pasted { rows: vec![vec![None; 3]] };
     assert!(e.paste_table(&mut l, 0, (0, MAX_COLS - 2), &wide, true).is_err());
+}
+
+// ---------- Hostile clipboard data (security review of wave 6) ----------
+
+fn quick<T>(what: &str, f: impl FnOnce() -> T) -> T {
+    let t = std::time::Instant::now();
+    let r = f();
+    assert!(t.elapsed() < std::time::Duration::from_secs(3), "{what} took {:?}", t.elapsed());
+    r
+}
+
+#[test]
+fn a_table_inside_a_style_block_does_not_panic() {
+    // 79 bytes that used to slice backwards: the first `<table` is inside the style.
+    let h = "<style>/* <table> */ .x{}</style><table><tr><td class=x>a</td></tr></table>";
+    let p = read_html(h).expect("the real table is read");
+    assert_eq!(p.rows[0][0].as_ref().unwrap().text, "a");
+    for h in ["<style><table>", "<style>.a{}</style", "<!--<table>", "<script><table></script>", "<style>/* <table> */"] {
+        assert!(read_html(h).is_none(), "{h}");
+    }
+}
+
+#[test]
+fn spans_cannot_blow_up_the_grid() {
+    // 4.5 KB: each cell claims a million places.
+    let h = format!("<table>{}</table>", "<tr><td rowspan=1000 colspan=1000>x</td></tr>".repeat(100));
+    assert!(quick("rowspan bomb", || read_html(&h)).is_none());
+    // 310 KB of wide cells: rows of 16 384 places each.
+    let h = format!("<table><tr>{}</tr></table>", "<td colspan=1000>x</td>".repeat(17));
+    let big = format!("<table>{}</table>", ("<tr>".to_string() + &"<td colspan=1000>x</td>".repeat(17) + "</tr>").repeat(500));
+    assert!(read_html(&h).is_some());
+    assert!(quick("colspan bomb", || read_html(&big)).is_none());
+    // Spans that fit still place the cells around them.
+    let p = read_html("<table><tr><td rowspan=2>a</td><td>b</td></tr><tr><td>c</td></tr></table>").unwrap();
+    assert_eq!(p.rows[1][1].as_ref().unwrap().text, "c");
+    assert!(p.rows[1][0].is_none());
+}
+
+#[test]
+fn repeated_class_selectors_are_not_amplified() {
+    // 160 KB of `.a,.a,…{…}` used to take seconds and gigabytes.
+    let style = format!("<style>{}.a{{color:red;font-weight:bold}}</style>", ".a,".repeat(40_000));
+    let classes = "a ".repeat(2_000);
+    let cells = format!("<tr><td class=\"{classes}\"><span class=\"{classes}\">x</span></td></tr>").repeat(200);
+    let h = format!("{style}<table>{cells}</table>");
+    let p = quick("class amplification", || read_html(&h)).unwrap();
+    let c = p.rows[0][0].as_ref().unwrap();
+    assert!(c.look.bold && c.look.color == Some(0xFF0000));
+}
+
+#[test]
+fn line_breaks_stay_within_a_cell() {
+    let h = format!("<table><tr><td>a{}b</td></tr></table>", "<br>".repeat(200_000));
+    let p = quick("line breaks", || read_html(&h)).unwrap();
+    assert!(p.rows[0][0].as_ref().unwrap().text.len() <= MAX_CELL_TEXT);
+    let h = format!("<table><tr><td>{}</td></tr></table>", "ñ".repeat(40_000));
+    assert!(read_html(&h).unwrap().rows[0][0].as_ref().unwrap().text.len() <= MAX_CELL_TEXT);
+}
+
+#[test]
+fn formulas_from_other_programs_are_text() {
+    let (mut l, mut e) = empty();
+    let p = read_html("<table><tr><td>=1+1</td><td>=HYPERLINK(\"http://x\")</td><td>3</td></tr></table>").unwrap();
+    e.paste_table(&mut l, 0, at("A1"), &p, true).unwrap();
+    assert_eq!(shown(&l, "A1"), "=1+1", "not worked out: it is not a formula");
+    assert_eq!(shown(&l, "C1"), "3");
+}
+
+#[test]
+fn many_distinct_formats_paste_quickly() {
+    let (mut l, mut e) = empty();
+    let rows: String = (0..500).map(|i| format!("<tr><td style=\"color:#{:06X}\">{i}</td></tr>", i * 7)).collect();
+    let p = read_html(&format!("<table>{rows}</table>")).unwrap();
+    quick("distinct formats", || e.paste_table(&mut l, 0, at("A1"), &p, true).unwrap());
 }

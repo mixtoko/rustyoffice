@@ -485,23 +485,94 @@ fn apply_css(l: &mut Look, css: &str) {
         }
     }
 }
+/// Most CSS kept for one class, and for all of them: Excel's rules are a few hundred bytes.
+const MAX_CLASS_CSS: usize = 4 << 10;
+const MAX_RULES_CSS: usize = 1 << 20;
+/// Classes of one element that are looked at.
+const MAX_CLASSES: usize = 8;
 /// Simple class rules of a `<style>` block (`.xl65 {…}`, `td.x {…}`), as Excel writes them.
-fn class_rules(css: &str, rules: &mut HashMap<String, String>) {
+fn class_rules(css: &str, rules: &mut HashMap<String, String>, total: &mut usize) {
     let mut r = css;
     while let Some(a) = r.find('{') {
         let Some(b) = r[a..].find('}').map(|b| a + b) else { break };
         let decls = &r[a + 1..b];
+        let mut seen: Vec<&str> = vec![];
         for sel in r[..a].split(',') {
             let sel = sel.trim();
-            if let Some((_, class)) = sel.rsplit_once('.') {
-                if !class.is_empty() && class.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') && rules.len() < 10_000 {
-                    rules.entry(class.to_string()).or_default().push_str(&format!(";{decls}"));
-                }
+            let Some((_, class)) = sel.rsplit_once('.') else { continue };
+            // `.a,.a,.a` is one rule, not three copies of it.
+            if class.is_empty() || !class.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') || seen.contains(&class) || seen.len() >= 64 {
+                continue;
+            }
+            seen.push(class);
+            if rules.len() >= 10_000 && !rules.contains_key(class) {
+                continue;
+            }
+            let e = rules.entry(class.to_string()).or_default();
+            if e.len() + decls.len() < MAX_CLASS_CSS && *total + decls.len() < MAX_RULES_CSS {
+                e.push(';');
+                e.push_str(decls);
+                *total += decls.len() + 1;
             }
         }
         r = &r[b + 1..];
     }
 }
+/// Where the first table starts, past comments, scripts and style blocks (whose rules are
+/// collected): a `<table` inside them is not one.
+fn first_table(html: &str, lower: &str, rules: &mut HashMap<String, String>) -> Option<usize> {
+    let mut total = 0;
+    let mut p = 0;
+    while let Some(k) = lower[p..].find('<').map(|k| p + k) {
+        let r = &lower[k..];
+        if r.starts_with("<table") {
+            return Some(k);
+        }
+        p = if r.starts_with("<!--") {
+            k + r.find("-->")? + 3
+        } else if r.starts_with("<style") || r.starts_with("<script") {
+            let close = if r.starts_with("<style") { "</style" } else { "</script" };
+            let end = k + r.find(close)?;
+            if r.starts_with("<style") {
+                if let Some(g) = lower[k..end].find('>') {
+                    class_rules(&html[k + g + 1..end], rules, &mut total);
+                }
+            }
+            end + close.len()
+        } else {
+            k + 1
+        };
+    }
+    None
+}
+/// What the classes of an element give, worked out once per `class` value.
+fn classes_look(cache: &mut HashMap<(String, bool), Look>, rules: &HashMap<String, String>, classes: &str, th: bool) -> Look {
+    let key = (classes.chars().take(512).collect::<String>(), th);
+    if let Some(l) = cache.get(&key) {
+        return l.clone();
+    }
+    let mut l = Look { bold: th, ..Default::default() };
+    for class in key.0.split_whitespace().take(MAX_CLASSES) {
+        if let Some(r) = rules.get(class) {
+            apply_css(&mut l, r);
+        }
+    }
+    if cache.len() < 10_000 {
+        cache.insert(key, l.clone());
+    }
+    l
+}
+/// Ends the cell's line (`<br>`, a block), within the length a cell holds.
+fn new_line(t: &mut String) {
+    while t.ends_with(' ') {
+        t.pop();
+    }
+    if t.len() < MAX_CELL_TEXT {
+        t.push('\n');
+    }
+}
+/// The most text a cell holds.
+const MAX_CELL_TEXT: usize = 32_767;
 
 /// Numbers written next to the text: `sdval` (LibreOffice), `x:num` (Excel) and
 /// `data-sheets-value` (Google Sheets).
@@ -538,19 +609,15 @@ pub fn read_html(html: &str) -> Option<Pasted> {
     let html = &html[..html.len().min(MAX_HTML)];
     let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
     let lower = html.to_ascii_lowercase();
-    let start = lower.find("<table")?;
-    let mut rules = HashMap::new();
     // Styles before the table (Excel puts its classes in the head).
-    let mut s = 0;
-    while let Some(a) = lower[s..start].find("<style").map(|a| a + s) {
-        let Some(b) = lower[a..].find("</style").map(|b| a + b) else { break };
-        let body = lower[a..b].find('>').map_or("", |k| &html[a + k + 1..b]);
-        class_rules(body, &mut rules);
-        s = b + 7;
-    }
+    let mut rules = HashMap::new();
+    let start = first_table(html, &lower, &mut rules)?;
+    let mut looks_of_classes = HashMap::new();
     let mut grid: Vec<Vec<Option<PastedCell>>> = vec![];
-    // Columns taken by row spans from rows above: (row, column) → taken.
-    let mut taken: std::collections::HashSet<(usize, u32)> = Default::default();
+    // For each column, the first row not covered by a span from above.
+    let mut busy: Vec<usize> = vec![];
+    // Places in the grid so far, spans included: a few bytes of HTML must not become a huge grid.
+    let mut area = 0u64;
     let mut cells = 0u64;
     let mut depth = 0usize;
     let mut row: Option<usize> = None;
@@ -560,7 +627,7 @@ pub fn read_html(html: &str) -> Option<Pasted> {
     let mut skip = 0usize;
     let mut i = start;
     let b = html.as_bytes();
-    let finish = |c: Building, grid: &mut Vec<Vec<Option<PastedCell>>>, taken: &mut std::collections::HashSet<(usize, u32)>, f: usize| {
+    let finish = |c: Building, grid: &mut Vec<Vec<Option<PastedCell>>>, busy: &mut Vec<usize>, area: &mut u64, f: usize| -> bool {
         let mut look = c.look;
         let n = c.shown.max(1);
         // Inline formatting counts when it covers the whole text.
@@ -573,25 +640,32 @@ pub fn read_html(html: &str) -> Option<Pasted> {
         }
         let text = c.text.trim_matches(|c: char| c == ' ' || c == '\n' || c == '\r' || c == '\t').to_string();
         let row = &mut grid[f];
-        let mut col = row.len() as u32;
-        while taken.contains(&(f, col)) {
+        let mut col = row.len();
+        while busy.get(col).is_some_and(|b| *b > f) {
             col += 1;
         }
-        if col >= MAX_COLS {
-            return;
+        if col >= MAX_COLS as usize {
+            return true;
         }
-        let (rs, cs) = (c.span.0.clamp(1, MAX_SPAN), c.span.1.clamp(1, MAX_SPAN).min(MAX_COLS - col));
-        if row.len() < (col + cs) as usize {
-            row.resize((col + cs) as usize, None);
+        let (rs, cs) = (c.span.0.clamp(1, MAX_SPAN) as usize, (c.span.1.clamp(1, MAX_SPAN) as usize).min(MAX_COLS as usize - col));
+        // What the cell covers, and the empty places its row gets before it.
+        *area += (rs * cs + (col - row.len())) as u64;
+        if *area > MAX_CELLS {
+            return false;
         }
-        row[col as usize] = Some(PastedCell { text, number: c.number, look });
-        for df in 0..rs as usize {
-            for dc in 0..cs {
-                if df > 0 || dc > 0 {
-                    taken.insert((f + df, col + dc));
-                }
+        if row.len() < col + cs {
+            row.resize(col + cs, None);
+        }
+        row[col] = Some(PastedCell { text, number: c.number, look });
+        if rs > 1 {
+            if busy.len() < col + cs {
+                busy.resize(col + cs, 0);
+            }
+            for b in &mut busy[col..col + cs] {
+                *b = (*b).max(f + rs);
             }
         }
+        true
     };
     while i < b.len() {
         if b[i] != b'<' {
@@ -619,8 +693,10 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                 if let Some(k) = col {
                     *c.colors.entry(k).or_default() += n;
                 }
-                if c.text.len() < 32_767 {
-                    c.text += &t;
+                if c.text.len() < MAX_CELL_TEXT {
+                    let room = MAX_CELL_TEXT - c.text.len();
+                    let k = (0..=t.len().min(room)).rev().find(|k| t.is_char_boundary(*k)).unwrap_or(0);
+                    c.text += &t[..k];
                 }
             }
             i = e;
@@ -657,14 +733,18 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                 depth = depth.saturating_sub(1);
                 if depth == 0 {
                     if let (Some(c), Some(f)) = (cell.take(), row) {
-                        finish(c, &mut grid, &mut taken, f);
+                        if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
                     }
                     break;
                 }
             }
             ("tr", false) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {
-                    finish(c, &mut grid, &mut taken, f);
+                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
                 }
                 if grid.len() as u32 >= MAX_ROWS {
                     break;
@@ -679,7 +759,9 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                     row = Some(grid.len() - 1);
                 }
                 if let (Some(c), Some(f)) = (cell.take(), row) {
-                    finish(c, &mut grid, &mut taken, f);
+                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
                 }
                 cells += 1;
                 if cells > MAX_CELLS {
@@ -687,12 +769,7 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                 }
                 inline.clear();
                 let a = attributes(tag);
-                let mut look = Look { bold: name == "th", ..Default::default() };
-                for class in attr(&a, "class").unwrap_or("").split_whitespace() {
-                    if let Some(r) = rules.get(class) {
-                        apply_css(&mut look, r);
-                    }
-                }
+                let mut look = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), name == "th");
                 if let Some(c) = attr(&a, "bgcolor").and_then(color) {
                     look.fill = Some(c);
                 }
@@ -712,18 +789,20 @@ pub fn read_html(html: &str) -> Option<Pasted> {
             }
             ("td" | "th", true) if depth == 1 => {
                 if let (Some(c), Some(f)) = (cell.take(), row) {
-                    finish(c, &mut grid, &mut taken, f);
+                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
                 }
             }
             ("br", _) => {
                 if let Some(c) = cell.as_mut() {
-                    c.text = c.text.trim_end_matches(' ').to_string() + "\n";
+                    new_line(&mut c.text);
                 }
             }
             ("p" | "div" | "li" | "tr", false) => {
                 // A block inside a cell (or a nested table's row) starts a new line.
                 if let Some(c) = cell.as_mut().filter(|c| !c.text.trim().is_empty() && !c.text.ends_with('\n')) {
-                    c.text = c.text.trim_end_matches(' ').to_string() + "\n";
+                    new_line(&mut c.text);
                 }
             }
             ("td" | "th", false) => {
@@ -733,7 +812,8 @@ pub fn read_html(html: &str) -> Option<Pasted> {
             }
             (n, false) if cell.is_some() && !tag.ends_with('/') && inline.len() < 256 => {
                 let a = attributes(tag);
-                let mut l = Look::default();
+                // Classes first: the element's own style wins over them, as in CSS.
+                let mut l = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), false);
                 match n {
                     "b" | "strong" => l.bold = true,
                     "i" | "em" => l.italic = true,
@@ -747,11 +827,6 @@ pub fn read_html(html: &str) -> Option<Pasted> {
                 if let Some(s) = attr(&a, "style") {
                     apply_css(&mut l, s);
                 }
-                for class in attr(&a, "class").unwrap_or("").split_whitespace() {
-                    if let Some(r) = rules.get(class) {
-                        apply_css(&mut l, r);
-                    }
-                }
                 inline.push((n.to_string(), [l.bold, l.italic, l.underline, l.strike], l.color));
             }
             (n, true) if cell.is_some() => {
@@ -763,7 +838,9 @@ pub fn read_html(html: &str) -> Option<Pasted> {
         }
     }
     if let (Some(c), Some(f)) = (cell.take(), row) {
-        finish(c, &mut grid, &mut taken, f);
+        if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
     }
     // Rows a span reaches below the last one written are not needed.
     while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
@@ -790,7 +867,8 @@ impl Editor {
         }
         let csv = self.csv.is_some();
         let mut memo: HashMap<(u16, usize, Option<&'static str>), u16> = HashMap::new();
-        let mut looks: Vec<&Look> = vec![];
+        // Formats told apart by what they are: thousands of cells may share a handful.
+        let mut looks: HashMap<String, usize> = HashMap::new();
         let mut v = Vec::with_capacity((rows * cols) as usize);
         for (df, row) in t.rows.iter().enumerate() {
             for (dc, x) in row.iter().enumerate() {
@@ -799,7 +877,8 @@ impl Editor {
                     v.push((f, c, Some(Content::empty()), None));
                     continue;
                 };
-                let (mut content, mut fmt) = self.read(l, i, f, c, &x.text)?;
+                // Another program's `=…` is text: a web page must not write formulas here.
+                let (mut content, mut fmt) = if x.text.starts_with('=') { (Content::from_value(Value::Txt(x.text.clone())), None) } else { self.read(l, i, f, c, &x.text)? };
                 // Where the text read means something else than the value the program wrote
                 // (another language, fewer decimals shown), the value wins.
                 if let Some(n) = x.number {
@@ -810,10 +889,8 @@ impl Editor {
                 }
                 let base = l.sheets[i].style(f, c);
                 let style = if formats || fmt.is_some() {
-                    let k = looks.iter().position(|q| **q == x.look).unwrap_or_else(|| {
-                        looks.push(&x.look);
-                        looks.len() - 1
-                    });
+                    let n = looks.len();
+                    let k = *looks.entry(format!("{:?}", x.look)).or_insert(n);
                     let key = (base, if formats { k } else { usize::MAX }, fmt);
                     match memo.get(&key) {
                         Some(s) => Some(*s),
