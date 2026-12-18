@@ -1,12 +1,12 @@
-use super::super::{a_pptx, de_pptx};
-use presentacion::edicion::Editor;
+use super::super::{to_pptx, from_pptx};
+use presentation::edit::Editor;
 use std::io::{Cursor, Read, Write};
 
 const VIDEO: &[u8] = b"\x00\x00\x00\x18ftypmp42 not really a video";
 
 /// A blank presentation whose first slide has a video with its poster frame.
 fn with_video() -> Vec<u8> {
-    let base = Editor::en_blanco().bytes().unwrap();
+    let base = Editor::blank().bytes().unwrap();
     let mut z = zip::ZipArchive::new(Cursor::new(base)).unwrap();
     let mut w = zip::ZipWriter::new(Cursor::new(vec![]));
     let o = zip::write::SimpleFileOptions::default();
@@ -37,12 +37,12 @@ fn with_video() -> Vec<u8> {
 #[test]
 fn videos_survive_odp_both_ways() {
     let pptx = with_video();
-    let mut e = Editor::nuevo(pptx.clone()).unwrap();
+    let mut e = Editor::new(pptx.clone()).unwrap();
     let clips = e.media(0);
     assert_eq!(clips.len(), 1);
-    assert!(clips[0].video && clips[0].caja == [100., 100., 200., 100.], "{clips:?}");
+    assert!(clips[0].video && clips[0].bbox == [100., 100., 200., 100.], "{clips:?}");
     assert_eq!(e.media_bytes(&clips[0].part).unwrap(), VIDEO);
-    let odp = de_pptx(&pptx).unwrap();
+    let odp = from_pptx(&pptx).unwrap();
     if let Some(d) = std::env::var_os("ODF_VOLCAR") {
         std::fs::write(std::path::Path::new(&d).join("video.pptx"), &pptx).unwrap();
         std::fs::write(std::path::Path::new(&d).join("video.odp"), &odp.bytes).unwrap();
@@ -54,9 +54,9 @@ fn videos_survive_odp_both_ways() {
     let mut m = String::new();
     z.by_name("META-INF/manifest.xml").unwrap().read_to_string(&mut m).unwrap();
     assert!(m.contains("video/mp4"), "{m}");
-    assert!(!odp.avisos.iter().any(|a| a.contains("vídeo")), "{:?}", odp.avisos);
+    assert!(!odp.warnings.iter().any(|a| a.contains("vídeo")), "{:?}", odp.warnings);
     // And back: the clip is still a video with its file.
-    let mut f = Editor::nuevo(a_pptx(&odp.bytes).unwrap().bytes).unwrap();
+    let mut f = Editor::new(to_pptx(&odp.bytes).unwrap().bytes).unwrap();
     let clips = f.media(0);
     assert_eq!(clips.len(), 1, "the clip comes back from ODP");
     assert!(clips[0].video);

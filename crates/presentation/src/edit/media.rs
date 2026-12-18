@@ -10,14 +10,14 @@ pub const MAX_MEDIA: u64 = 2 << 30;
 pub struct MediaClip {
     pub shape: u32,
     /// Place on the slide, in points.
-    pub caja: [f32; 4],
+    pub bbox: [f32; 4],
     /// Part with the media inside the package.
     pub part: String,
     pub video: bool,
 }
 
 fn emu(e: Option<&Elem>, k: &str) -> f32 {
-    e.and_then(|e| e.atr(k)).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.) as f32 / EMU
+    e.and_then(|e| e.attr(k)).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.) as f32 / EMU
 }
 
 impl Editor {
@@ -25,35 +25,35 @@ impl Editor {
     pub fn media(&mut self, i: usize) -> Vec<MediaClip> {
         let Ok(rels) = self.rels(i) else { return vec![] };
         let Ok(x) = self.xml(i) else { return vec![] };
-        let Some(t) = arbol_de(&x.0.raiz) else { return vec![] };
+        let Some(t) = tree_of(&x.0.root) else { return vec![] };
         let mut v = vec![];
-        for f in t.elems().filter(|f| f.es("pic")) {
-            let Some(nv) = f.hijo("nvPicPr").and_then(|n| n.hijo("nvPr")) else { continue };
-            let video = nv.hijo("videoFile").is_some() || nv.hijo("quickTimeFile").is_some();
-            let enlace = nv.elems().find(|e| e.es("videoFile") || e.es("audioFile") || e.es("quickTimeFile"));
+        for f in t.elems().filter(|f| f.is("pic")) {
+            let Some(nv) = f.child("nvPicPr").and_then(|n| n.child("nvPr")) else { continue };
+            let video = nv.child("videoFile").is_some() || nv.child("quickTimeFile").is_some();
+            let link = nv.elems().find(|e| e.is("videoFile") || e.is("audioFile") || e.is("quickTimeFile"));
             // `p14:media` (in the extension list) points at the media part; the older link too.
             let mut ids = vec![];
-            nv.recorrer(&mut |e| {
-                if let Some(r) = e.atr("embed").filter(|_| e.es("media")) {
+            nv.walk(&mut |e| {
+                if let Some(r) = e.attr("embed").filter(|_| e.is("media")) {
                     ids.push(r);
                 }
             });
-            if let Some(r) = enlace.and_then(|e| e.atr("link")) {
+            if let Some(r) = link.and_then(|e| e.attr("link")) {
                 ids.push(r);
             }
-            if enlace.is_none() && ids.is_empty() {
+            if link.is_none() && ids.is_empty() {
                 continue;
             }
-            let Some(part) = ids.iter().filter_map(|r| rels.get(r)).find(|r| !r.externa).map(|r| r.destino.clone()) else { continue };
-            let xf = f.hijo("spPr").and_then(|s| s.hijo("xfrm"));
-            let (off, ext) = (xf.and_then(|x| x.hijo("off")), xf.and_then(|x| x.hijo("ext")));
-            let caja = [emu(off, "x"), emu(off, "y"), emu(ext, "cx"), emu(ext, "cy")];
-            v.push(MediaClip { shape: f.id, caja, part, video: video || enlace.is_none() });
+            let Some(part) = ids.iter().filter_map(|r| rels.get(r)).find(|r| !r.external).map(|r| r.target.clone()) else { continue };
+            let xf = f.child("spPr").and_then(|s| s.child("xfrm"));
+            let (off, ext) = (xf.and_then(|x| x.child("off")), xf.and_then(|x| x.child("ext")));
+            let bbox = [emu(off, "x"), emu(off, "y"), emu(ext, "cx"), emu(ext, "cy")];
+            v.push(MediaClip { shape: f.id, bbox, part, video: video || link.is_none() });
         }
         v
     }
     /// The bytes of a media part, if it is not too big.
     pub fn media_bytes(&mut self, part: &str) -> Option<Vec<u8>> {
-        self.q.parte(part).ok().filter(|b| (b.len() as u64) <= MAX_MEDIA)
+        self.q.part(part).ok().filter(|b| (b.len() as u64) <= MAX_MEDIA)
     }
 }

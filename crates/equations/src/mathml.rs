@@ -1,49 +1,49 @@
 //! MathML, as ODF formulas store it (`Object N/content.xml`). If it carries the LibreOffice
 //! Math annotation, that is used, since it is what the author wrote.
-use crate::letras::{es_nario, Clase};
-use crate::modelo::*;
-use crate::sintaxis;
-use ooxml::arbol::escapar;
-use ooxml::xml::Nodo;
+use crate::letters::{is_nary, Class};
+use crate::model::*;
+use crate::syntax;
+use ooxml::tree::escape;
+use ooxml::xml::Node;
 use std::fmt::Write;
 
-pub const ESPACIO_MATHML: &str = "http://www.w3.org/1998/Math/MathML";
-const MAX_PROF: usize = 48;
+pub const MATHML_SPACE: &str = "http://www.w3.org/1998/Math/MathML";
+const MAX_DEPTH: usize = 48;
 
 /// Reads the `content.xml` of a formula (or any XML with a `math` inside).
-pub fn leer_xml(b: &[u8]) -> Option<Ecuacion> {
-    let n = Nodo::leer(b).ok()?;
-    let m = if n.es("math") { Some(&n) } else { n.buscar("math") }?;
-    Some(leer(m))
+pub fn read_xml(b: &[u8]) -> Option<Equation> {
+    let n = Node::read(b).ok()?;
+    let m = if n.is("math") { Some(&n) } else { n.find("math") }?;
+    Some(read(m))
 }
 
 /// Reads a `math` element.
-pub fn leer(n: &Nodo) -> Ecuacion {
-    let bloque = n.atr("display") == Some("block");
-    let mut anotacion = None;
-    n.recorrer(&mut |x| {
-        if anotacion.is_none() && x.es("annotation") && x.atr("encoding").is_some_and(|e| e.starts_with("StarMath")) {
-            anotacion = Some(x.texto.clone());
+pub fn read(n: &Node) -> Equation {
+    let block = n.attr("display") == Some("block");
+    let mut annotation = None;
+    n.walk(&mut |x| {
+        if annotation.is_none() && x.is("annotation") && x.attr("encoding").is_some_and(|e| e.starts_with("StarMath")) {
+            annotation = Some(x.text.clone());
         }
     });
-    let raiz = match anotacion {
-        Some(a) => sintaxis::leer(&a),
+    let root = match annotation {
+        Some(a) => syntax::read(&a),
         None => {
-            let mut l = Lec { prof: 0 };
-            let mut f = l.fila(&n.hijos);
-            compactar(&mut f);
+            let mut l = DocReader { depth: 0 };
+            let mut f = l.row(&n.children);
+            compact(&mut f);
             f
         }
     };
-    Ecuacion::nueva(raiz, bloque)
+    Equation::fresh(root, block)
 }
 
-struct Lec {
-    prof: usize,
+struct DocReader {
+    depth: usize,
 }
 
 /// MathML accents (spacing characters) and their combining form.
-const ACENTOS: &[(char, char)] = &[
+const ACCENTS: &[(char, char)] = &[
     ('^', '\u{302}'),
     ('ˆ', '\u{302}'),
     ('~', '\u{303}'),
@@ -62,241 +62,241 @@ const ACENTOS: &[(char, char)] = &[
     ('⇀', '\u{20D1}'),
 ];
 
-fn estilo_de(v: Option<&str>, unica: bool) -> Estilo {
-    let (letra, familia) = match v.unwrap_or("") {
-        "normal" => (Letra::Recta, Familia::Romana),
-        "bold" => (Letra::Negrita, Familia::Romana),
-        "italic" => (Letra::Cursiva, Familia::Romana),
-        "bold-italic" => (Letra::NegritaCursiva, Familia::Romana),
-        "double-struck" => (Letra::Auto, Familia::DobleTrazo),
-        "script" => (Letra::Auto, Familia::Caligrafica),
-        "bold-script" => (Letra::Negrita, Familia::Caligrafica),
-        "fraktur" => (Letra::Auto, Familia::Fraktur),
-        "bold-fraktur" => (Letra::Negrita, Familia::Fraktur),
-        "sans-serif" => (Letra::Recta, Familia::Palo),
-        "bold-sans-serif" => (Letra::Negrita, Familia::Palo),
-        "sans-serif-italic" => (Letra::Cursiva, Familia::Palo),
-        "sans-serif-bold-italic" => (Letra::NegritaCursiva, Familia::Palo),
-        "monospace" => (Letra::Recta, Familia::Fija),
+fn style_of(v: Option<&str>, single: bool) -> Style {
+    let (letter, family) = match v.unwrap_or("") {
+        "normal" => (Char::Upright, Family::Roman),
+        "bold" => (Char::Bold, Family::Roman),
+        "italic" => (Char::Italic, Family::Roman),
+        "bold-italic" => (Char::BoldItalic, Family::Roman),
+        "double-struck" => (Char::Auto, Family::DoubleStruck),
+        "script" => (Char::Auto, Family::Script),
+        "bold-script" => (Char::Bold, Family::Script),
+        "fraktur" => (Char::Auto, Family::Fraktur),
+        "bold-fraktur" => (Char::Bold, Family::Fraktur),
+        "sans-serif" => (Char::Upright, Family::SansSerif),
+        "bold-sans-serif" => (Char::Bold, Family::SansSerif),
+        "sans-serif-italic" => (Char::Italic, Family::SansSerif),
+        "sans-serif-bold-italic" => (Char::BoldItalic, Family::SansSerif),
+        "monospace" => (Char::Upright, Family::Fixed),
         // Without a variant, a one-letter `mi` is italic and a longer one upright.
-        _ => (if unica { Letra::Auto } else { Letra::Recta }, Familia::Romana),
+        _ => (if single { Char::Auto } else { Char::Upright }, Family::Roman),
     };
-    sintaxis::normal(Estilo { letra, familia, normal: false })
+    syntax::normal(Style { letter, family, normal: false })
 }
 
-fn texto_de(n: &Nodo) -> String {
-    let mut s = n.texto.clone();
-    for h in &n.hijos {
-        if h.es("mglyph") {
-            s.extend(h.atr("alt"));
+fn text_of(n: &Node) -> String {
+    let mut s = n.text.clone();
+    for h in &n.children {
+        if h.is("mglyph") {
+            s.extend(h.attr("alt"));
         } else {
-            s.push_str(&texto_de(h));
+            s.push_str(&text_of(h));
         }
     }
     s.trim().to_string()
 }
-fn op_de(n: &Nodo) -> Option<char> {
-    let n = if n.es("mrow") && n.hijos.len() == 1 { &n.hijos[0] } else { n };
-    if !n.es("mo") {
+fn op_of(n: &Node) -> Option<char> {
+    let n = if n.is("mrow") && n.children.len() == 1 { &n.children[0] } else { n };
+    if !n.is("mo") {
         return None;
     }
-    let t = texto_de(n);
+    let t = text_of(n);
     let mut c = t.chars();
     let x = c.next()?;
     c.next().is_none().then_some(x)
 }
 
-impl Lec {
-    fn uno(&mut self, n: &Nodo) -> Fila {
+impl DocReader {
+    fn one(&mut self, n: &Node) -> Row {
         let mut v = vec![];
-        self.prof += 1;
-        if self.prof <= MAX_PROF {
+        self.depth += 1;
+        if self.depth <= MAX_DEPTH {
             self.elem(n, &mut v, None);
         }
-        self.prof -= 1;
+        self.depth -= 1;
         v
     }
-    fn hijo(&mut self, n: &Nodo, i: usize) -> Fila {
-        n.hijos.get(i).map(|h| self.uno(h)).unwrap_or_default()
+    fn child(&mut self, n: &Node, i: usize) -> Row {
+        n.children.get(i).map(|h| self.one(h)).unwrap_or_default()
     }
     /// A sequence: this is where parentheses, functions and operators are joined with their body.
-    fn fila(&mut self, hs: &[Nodo]) -> Fila {
+    fn row(&mut self, hs: &[Node]) -> Row {
         let mut v = vec![];
-        self.prof += 1;
-        if self.prof > MAX_PROF {
-            self.prof -= 1;
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            self.depth -= 1;
             return v;
         }
-        let hs: Vec<&Nodo> = hs.iter().filter(|h| !h.es("annotation") && !h.es("annotation-xml") && !(h.es("mo") && texto_de(h) == "\u{2061}")).collect();
+        let hs: Vec<&Node> = hs.iter().filter(|h| !h.is("annotation") && !h.is("annotation-xml") && !(h.is("mo") && text_of(h) == "\u{2061}")).collect();
         // Parentheses that open and close the whole sequence.
-        let fence = |n: &Nodo, abre: bool| {
-            op_de(n).filter(|c| {
-                let k = crate::letras::clase(*c);
-                n.atr("fence") == Some("true") || if abre { k == Clase::Abre || *c == '|' || *c == '‖' } else { k == Clase::Cierra && *c != '!' || *c == '|' || *c == '‖' }
+        let fence = |n: &Node, opener: bool| {
+            op_of(n).filter(|c| {
+                let k = crate::letters::class(*c);
+                n.attr("fence") == Some("true") || if opener { k == Class::Open || *c == '|' || *c == '‖' } else { k == Class::Close && *c != '!' || *c == '|' || *c == '‖' }
             })
         };
         if hs.len() >= 2 {
             if let (Some(a), Some(z)) = (fence(hs[0], true), fence(hs[hs.len() - 1], false)) {
-                let crece = hs[0].atr("stretchy") != Some("false");
-                let mut partes = vec![vec![]];
+                let grows = hs[0].attr("stretchy") != Some("false");
+                let mut parts = vec![vec![]];
                 for h in &hs[1..hs.len() - 1] {
-                    if op_de(h) == Some('|') && h.atr("fence") != Some("true") && a != '|' {
-                        partes.push(vec![]);
+                    if op_of(h) == Some('|') && h.attr("fence") != Some("true") && a != '|' {
+                        parts.push(vec![]);
                         continue;
                     }
                     let mut x = vec![];
                     self.elem(h, &mut x, None);
-                    if let Some(p) = partes.last_mut() {
+                    if let Some(p) = parts.last_mut() {
                         p.extend(x);
                     }
                 }
-                v.push(Elem::Delim { abre: a.to_string(), cierra: z.to_string(), sep: "|".into(), partes, crece });
-                self.prof -= 1;
+                v.push(Elem::Delim { opener: a.to_string(), closes: z.to_string(), sep: "|".into(), parts, grows });
+                self.depth -= 1;
                 return v;
             }
         }
         let mut i = 0;
         while i < hs.len() {
             let h = hs[i];
-            let sig = hs.get(i + 1).copied();
-            let usa = self.elem(h, &mut v, sig);
-            i += 1 + usa as usize;
+            let next = hs.get(i + 1).copied();
+            let uses = self.elem(h, &mut v, next);
+            i += 1 + uses as usize;
         }
-        self.prof -= 1;
+        self.depth -= 1;
         v
     }
     /// Returns whether it also consumed the next one.
-    fn elem(&mut self, n: &Nodo, v: &mut Fila, sig: Option<&Nodo>) -> bool {
-        let cuerpo = |s: &mut Self| sig.map(|x| s.uno(x)).unwrap_or_default();
-        match &*n.nombre {
+    fn elem(&mut self, n: &Node, v: &mut Row, next: Option<&Node>) -> bool {
+        let body = |s: &mut Self| next.map(|x| s.one(x)).unwrap_or_default();
+        match &*n.name {
             "mi" => {
-                let t = texto_de(n);
-                let unica = t.chars().count() == 1;
-                if !unica && (sintaxis::FUNCIONES.contains(&t.as_str()) || t == "lim") && sig.is_some() {
-                    let a = cuerpo(self);
-                    v.push(Elem::Funcion { nombre: vec![Elem::Texto(t, Estilo::RECTO)], arg: a });
+                let t = text_of(n);
+                let single = t.chars().count() == 1;
+                if !single && (syntax::FUNCTIONS.contains(&t.as_str()) || t == "lim") && next.is_some() {
+                    let a = body(self);
+                    v.push(Elem::Function { name: vec![Elem::Text(t, Style::UPRIGHT)], arg: a });
                     return true;
                 }
                 if !t.is_empty() {
-                    v.push(Elem::Texto(t, estilo_de(n.atr("mathvariant"), unica)));
+                    v.push(Elem::Text(t, style_of(n.attr("mathvariant"), single)));
                 }
             }
             "mn" | "mo" => {
-                let t = texto_de(n);
-                if let Some(c) = op_de(n).filter(|c| es_nario(*c)) {
-                    let base = cuerpo(self);
-                    v.push(Elem::Nario { op: c, sub: None, sup: None, base, limites: Limites::Lado, crece: false });
-                    return sig.is_some();
+                let t = text_of(n);
+                if let Some(c) = op_of(n).filter(|c| is_nary(*c)) {
+                    let base = body(self);
+                    v.push(Elem::Nary { op: c, sub: None, sup: None, base, limits: Limits::Side, grows: false });
+                    return next.is_some();
                 }
                 if !t.is_empty() {
-                    let e = n.atr("mathvariant").map_or(Estilo::default(), |m| estilo_de(Some(m), false));
-                    v.push(Elem::Texto(t, e));
+                    let e = n.attr("mathvariant").map_or(Style::default(), |m| style_of(Some(m), false));
+                    v.push(Elem::Text(t, e));
                 }
             }
             "mtext" | "ms" => {
-                let t = texto_de(n);
+                let t = text_of(n);
                 if !t.is_empty() {
-                    v.push(Elem::Texto(t, Estilo::TEXTO));
+                    v.push(Elem::Text(t, Style::TEXT));
                 }
             }
-            "mspace" => v.push(Elem::Texto(" ".into(), Estilo::default())),
+            "mspace" => v.push(Elem::Text(" ".into(), Style::default())),
             "math" | "mrow" | "mstyle" | "mpadded" | "merror" | "semantics" => {
-                if n.es("semantics") {
-                    if let Some(h) = n.hijos.first() {
-                        v.extend(self.uno(h));
+                if n.is("semantics") {
+                    if let Some(h) = n.children.first() {
+                        v.extend(self.one(h));
                     }
                 } else {
-                    v.extend(self.fila(&n.hijos));
+                    v.extend(self.row(&n.children));
                 }
             }
             "maction" => {
-                if let Some(h) = n.hijos.first() {
-                    v.extend(self.uno(h));
+                if let Some(h) = n.children.first() {
+                    v.extend(self.one(h));
                 }
             }
             "mfrac" => {
-                let tipo = if n.atr("bevelled") == Some("true") {
-                    TipoFrac::Sesgada
-                } else if n.atr("linethickness").is_some_and(|g| g.trim_start_matches(['0', '.']).chars().next().is_none_or(|c| !c.is_ascii_digit())) {
-                    TipoFrac::SinBarra
+                let kind = if n.attr("bevelled") == Some("true") {
+                    FracKind::Skewed
+                } else if n.attr("linethickness").is_some_and(|g| g.trim_start_matches(['0', '.']).chars().next().is_none_or(|c| !c.is_ascii_digit())) {
+                    FracKind::NoBar
                 } else {
-                    TipoFrac::Barra
+                    FracKind::Bar
                 };
-                v.push(Elem::Frac { num: self.hijo(n, 0), den: self.hijo(n, 1), tipo });
+                v.push(Elem::Frac { num: self.child(n, 0), den: self.child(n, 1), kind });
             }
-            "msqrt" => v.push(Elem::Raiz { grado: None, base: self.fila(&n.hijos) }),
-            "mroot" => v.push(Elem::Raiz { grado: Some(self.hijo(n, 1)), base: self.hijo(n, 0) }),
+            "msqrt" => v.push(Elem::Root { degree: None, base: self.row(&n.children) }),
+            "mroot" => v.push(Elem::Root { degree: Some(self.child(n, 1)), base: self.child(n, 0) }),
             "msub" | "msup" | "msubsup" => {
-                let (sub, sup) = match &*n.nombre {
-                    "msub" => (Some(self.hijo(n, 1)), None),
-                    "msup" => (None, Some(self.hijo(n, 1))),
-                    _ => (Some(self.hijo(n, 1)), Some(self.hijo(n, 2))),
+                let (sub, sup) = match &*n.name {
+                    "msub" => (Some(self.child(n, 1)), None),
+                    "msup" => (None, Some(self.child(n, 1))),
+                    _ => (Some(self.child(n, 1)), Some(self.child(n, 2))),
                 };
-                if let Some(op) = n.hijos.first().and_then(op_de).filter(|c| es_nario(*c)) {
-                    let base = cuerpo(self);
-                    v.push(Elem::Nario { op, sub, sup, base, limites: Limites::Lado, crece: false });
-                    return sig.is_some();
+                if let Some(op) = n.children.first().and_then(op_of).filter(|c| is_nary(*c)) {
+                    let base = body(self);
+                    v.push(Elem::Nary { op, sub, sup, base, limits: Limits::Side, grows: false });
+                    return next.is_some();
                 }
-                v.push(Elem::Indices { base: self.hijo(n, 0), sub, sup });
+                v.push(Elem::Indices { base: self.child(n, 0), sub, sup });
             }
             "munder" | "mover" | "munderover" => {
-                let (abajo, arriba) = match &*n.nombre {
+                let (bottom, top) = match &*n.name {
                     "munder" => (Some(1), None),
                     "mover" => (None, Some(1)),
                     _ => (Some(1), Some(2)),
                 };
-                if let Some(op) = n.hijos.first().and_then(op_de).filter(|c| es_nario(*c)) {
-                    let sub = abajo.map(|i| self.hijo(n, i));
-                    let sup = arriba.map(|i| self.hijo(n, i));
-                    let base = cuerpo(self);
-                    v.push(Elem::Nario { op, sub, sup, base, limites: Limites::Debajo, crece: false });
-                    return sig.is_some();
+                if let Some(op) = n.children.first().and_then(op_of).filter(|c| is_nary(*c)) {
+                    let sub = bottom.map(|i| self.child(n, i));
+                    let sup = top.map(|i| self.child(n, i));
+                    let base = body(self);
+                    v.push(Elem::Nary { op, sub, sup, base, limits: Limits::Below, grows: false });
+                    return next.is_some();
                 }
-                let base = self.hijo(n, 0);
-                if let (Some(i), None) | (None, Some(i)) = (abajo, arriba) {
-                    let marca = n.hijos.get(i).and_then(op_de);
-                    let encima = arriba.is_some();
-                    match marca {
-                        Some('‾' | '¯' | '_' | '\u{332}') if !encima || marca != Some('¯') || n.atr("accent") != Some("true") => {
-                            v.push(Elem::Barra { arriba: encima, base });
+                let base = self.child(n, 0);
+                if let (Some(i), None) | (None, Some(i)) = (bottom, top) {
+                    let mark = n.children.get(i).and_then(op_of);
+                    let over = top.is_some();
+                    match mark {
+                        Some('‾' | '¯' | '_' | '\u{332}') if !over || mark != Some('¯') || n.attr("accent") != Some("true") => {
+                            v.push(Elem::Bar { top: over, base });
                             return false;
                         }
                         Some(c @ ('⏞' | '⏟' | '⏜' | '⏝' | '⎴' | '⎵')) => {
-                            v.push(Elem::Llave { chr: c, arriba: encima, base });
+                            v.push(Elem::Brace { chr: c, top: over, base });
                             return false;
                         }
-                        Some(c) if encima => {
-                            if let Some((_, k)) = ACENTOS.iter().find(|x| x.0 == c || x.1 == c) {
-                                v.push(Elem::Acento { chr: *k, base });
+                        Some(c) if over => {
+                            if let Some((_, k)) = ACCENTS.iter().find(|x| x.0 == c || x.1 == c) {
+                                v.push(Elem::Accent { chr: *k, base });
                                 return false;
                             }
                         }
                         _ => {}
                     }
                     // What is under `lim` goes with it, and the function takes what follows.
-                    let lim = self.hijo(n, i);
-                    let es_lim = matches!(base.as_slice(), [Elem::Texto(t, _)] if t == "lim" || t == "lim inf" || t == "lim sup");
-                    let l = Elem::Limite { base, lim, abajo: !encima };
-                    if es_lim && sig.is_some() {
-                        let a = cuerpo(self);
-                        v.push(Elem::Funcion { nombre: vec![l], arg: a });
+                    let lim = self.child(n, i);
+                    let is_lim = matches!(base.as_slice(), [Elem::Text(t, _)] if t == "lim" || t == "lim inf" || t == "lim sup");
+                    let l = Elem::Limit { base, lim, bottom: !over };
+                    if is_lim && next.is_some() {
+                        let a = body(self);
+                        v.push(Elem::Function { name: vec![l], arg: a });
                         return true;
                     }
                     v.push(l);
                 } else {
-                    let lim = self.hijo(n, 1);
-                    let alto = self.hijo(n, 2);
-                    v.push(Elem::Limite { base: vec![Elem::Limite { base, lim, abajo: true }], lim: alto, abajo: false });
+                    let lim = self.child(n, 1);
+                    let height = self.child(n, 2);
+                    v.push(Elem::Limit { base: vec![Elem::Limit { base, lim, bottom: true }], lim: height, bottom: false });
                 }
             }
             "mmultiscripts" => {
-                let base = self.hijo(n, 0);
-                let k = n.hijos.iter().position(|h| h.es("mprescripts"));
-                let par = |s: &mut Self, i: usize| n.hijos.get(i).filter(|h| !h.es("none") && !h.es("mprescripts")).map(|h| s.uno(h));
-                let (sub, sup) = (par(self, 1), par(self, 2));
+                let base = self.child(n, 0);
+                let k = n.children.iter().position(|h| h.is("mprescripts"));
+                let para = |s: &mut Self, i: usize| n.children.get(i).filter(|h| !h.is("none") && !h.is("mprescripts")).map(|h| s.one(h));
+                let (sub, sup) = (para(self, 1), para(self, 2));
                 let mut r = base;
                 if let Some(k) = k {
-                    r = vec![Elem::Previos { base: r, sub: par(self, k + 1).unwrap_or_default(), sup: par(self, k + 2).unwrap_or_default() }];
+                    r = vec![Elem::Previous { base: r, sub: para(self, k + 1).unwrap_or_default(), sup: para(self, k + 2).unwrap_or_default() }];
                 }
                 if sub.is_some() || sup.is_some() {
                     r = vec![Elem::Indices { base: r, sub, sup }];
@@ -304,33 +304,33 @@ impl Lec {
                 v.extend(r);
             }
             "mtable" => {
-                let filas: Vec<Vec<Fila>> = n
-                    .hijos
+                let rows: Vec<Vec<Row>> = n
+                    .children
                     .iter()
-                    .filter(|r| r.es("mtr") || r.es("mlabeledtr"))
-                    .map(|r| r.hijos.iter().filter(|c| c.es("mtd")).map(|c| self.fila(&c.hijos)).collect())
+                    .filter(|r| r.is("mtr") || r.is("mlabeledtr"))
+                    .map(|r| r.children.iter().filter(|c| c.is("mtd")).map(|c| self.row(&c.children)).collect())
                     .collect();
-                if filas.iter().all(|f| f.len() <= 1) && filas.len() > 1 {
-                    v.push(Elem::Ecuaciones(filas.into_iter().map(|f| f.into_iter().next().unwrap_or_default()).collect()));
+                if rows.iter().all(|f| f.len() <= 1) && rows.len() > 1 {
+                    v.push(Elem::Equations(rows.into_iter().map(|f| f.into_iter().next().unwrap_or_default()).collect()));
                 } else {
-                    v.push(Elem::Matriz(filas));
+                    v.push(Elem::Matrix(rows));
                 }
             }
             "menclose" => {
-                let b = self.fila(&n.hijos);
-                match n.atr("notation").unwrap_or("longdiv") {
-                    "box" | "roundedbox" => v.push(Elem::Caja { base: b, borde: true }),
-                    "top" => v.push(Elem::Barra { arriba: true, base: b }),
-                    "bottom" => v.push(Elem::Barra { arriba: false, base: b }),
+                let b = self.row(&n.children);
+                match n.attr("notation").unwrap_or("longdiv") {
+                    "box" | "roundedbox" => v.push(Elem::Rect { base: b, border: true }),
+                    "top" => v.push(Elem::Bar { top: true, base: b }),
+                    "bottom" => v.push(Elem::Bar { top: false, base: b }),
                     _ => v.extend(b),
                 }
             }
-            "mphantom" => v.push(Elem::Fantasma(self.fila(&n.hijos))),
+            "mphantom" => v.push(Elem::Phantom(self.row(&n.children))),
             "mfenced" => {
-                let abre = n.atr("open").unwrap_or("(").to_string();
-                let cierra = n.atr("close").unwrap_or(")").to_string();
-                let partes = n.hijos.iter().map(|h| self.uno(h)).collect();
-                v.push(Elem::Delim { abre, cierra, sep: n.atr("separators").unwrap_or(",").chars().next().unwrap_or(',').to_string(), partes, crece: true });
+                let opener = n.attr("open").unwrap_or("(").to_string();
+                let closes = n.attr("close").unwrap_or(")").to_string();
+                let parts = n.children.iter().map(|h| self.one(h)).collect();
+                v.push(Elem::Delim { opener, closes, sep: n.attr("separators").unwrap_or(",").chars().next().unwrap_or(',').to_string(), parts, grows: true });
             }
             _ => {}
         }
@@ -341,54 +341,54 @@ impl Lec {
 // ---------- Writing ----------
 
 /// The formula as a complete MathML document, with the LibreOffice Math annotation.
-pub fn escribir(e: &Ecuacion) -> String {
+pub fn write(e: &Equation) -> String {
     let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    let _ = write!(s, "<math xmlns=\"{ESPACIO_MATHML}\" display=\"{}\"><semantics><mrow>", if e.bloque { "block" } else { "inline" });
-    fila(&e.raiz, &mut s);
-    let _ = write!(s, "</mrow><annotation encoding=\"StarMath 5.0\">{}</annotation></semantics></math>", escapar(&sintaxis::escribir(&e.raiz)));
+    let _ = write!(s, "<math xmlns=\"{MATHML_SPACE}\" display=\"{}\"><semantics><mrow>", if e.block { "block" } else { "inline" });
+    row(&e.root, &mut s);
+    let _ = write!(s, "</mrow><annotation encoding=\"StarMath 5.0\">{}</annotation></semantics></math>", escape(&syntax::write(&e.root)));
     s
 }
 
-fn fila(f: &Fila, s: &mut String) {
+fn row(f: &Row, s: &mut String) {
     for e in f {
         elem(e, s);
     }
 }
-fn grupo(f: &Fila, s: &mut String) {
+fn group(f: &Row, s: &mut String) {
     s.push_str("<mrow>");
-    fila(f, s);
+    row(f, s);
     s.push_str("</mrow>");
 }
 fn mo(c: &str, s: &mut String) {
-    let _ = write!(s, "<mo>{}</mo>", escapar(c));
+    let _ = write!(s, "<mo>{}</mo>", escape(c));
 }
-fn variante(e: Estilo, letra: bool) -> Option<&'static str> {
-    use Familia::*;
-    use Letra::*;
-    let cursiva = matches!(e.letra, Cursiva | NegritaCursiva) || e.letra == Auto && letra;
-    let negrita = matches!(e.letra, Negrita | NegritaCursiva);
-    Some(match (e.familia, negrita, cursiva) {
-        (Romana, false, true) if letra => return None,
-        (Romana, false, false) if !letra => return None,
-        (Romana, false, false) => "normal",
-        (Romana, false, true) => "italic",
-        (Romana, true, false) => "bold",
-        (Romana, true, true) => "bold-italic",
-        (DobleTrazo, ..) => "double-struck",
-        (Caligrafica, false, _) => "script",
-        (Caligrafica, true, _) => "bold-script",
+fn variant(e: Style, letter: bool) -> Option<&'static str> {
+    use Family::*;
+    use Char::*;
+    let italic = matches!(e.letter, Italic | BoldItalic) || e.letter == Auto && letter;
+    let bold = matches!(e.letter, Bold | BoldItalic);
+    Some(match (e.family, bold, italic) {
+        (Roman, false, true) if letter => return None,
+        (Roman, false, false) if !letter => return None,
+        (Roman, false, false) => "normal",
+        (Roman, false, true) => "italic",
+        (Roman, true, false) => "bold",
+        (Roman, true, true) => "bold-italic",
+        (DoubleStruck, ..) => "double-struck",
+        (Script, false, _) => "script",
+        (Script, true, _) => "bold-script",
         (Fraktur, false, _) => "fraktur",
         (Fraktur, true, _) => "bold-fraktur",
-        (Palo, false, false) => "sans-serif",
-        (Palo, true, false) => "bold-sans-serif",
-        (Palo, false, true) => "sans-serif-italic",
-        (Palo, true, true) => "sans-serif-bold-italic",
-        (Fija, ..) => "monospace",
+        (SansSerif, false, false) => "sans-serif",
+        (SansSerif, true, false) => "bold-sans-serif",
+        (SansSerif, false, true) => "sans-serif-italic",
+        (SansSerif, true, true) => "sans-serif-bold-italic",
+        (Fixed, ..) => "monospace",
     })
 }
-fn texto(t: &str, e: Estilo, s: &mut String) {
+fn text(t: &str, e: Style, s: &mut String) {
     if e.normal {
-        let _ = write!(s, "<mtext>{}</mtext>", escapar(t));
+        let _ = write!(s, "<mtext>{}</mtext>", escape(t));
         return;
     }
     let mut cs = t.chars().peekable();
@@ -399,12 +399,12 @@ fn texto(t: &str, e: Estilo, s: &mut String) {
                 n.push(d);
                 cs.next();
             }
-            let v = variante(e, false).map(|v| format!(" mathvariant=\"{v}\"")).unwrap_or_default();
+            let v = variant(e, false).map(|v| format!(" mathvariant=\"{v}\"")).unwrap_or_default();
             let _ = write!(s, "<mn{v}>{n}</mn>");
         } else if c.is_alphabetic() {
             // One letter per `mi`: that way each one gets the italic it should have.
-            let v = variante(e, true).map(|v| format!(" mathvariant=\"{v}\"")).unwrap_or_default();
-            let _ = write!(s, "<mi{v}>{}</mi>", escapar(&c.to_string()));
+            let v = variant(e, true).map(|v| format!(" mathvariant=\"{v}\"")).unwrap_or_default();
+            let _ = write!(s, "<mi{v}>{}</mi>", escape(&c.to_string()));
         } else if c == ' ' {
             s.push_str("<mspace width=\"0.5em\"/>");
         } else {
@@ -414,22 +414,22 @@ fn texto(t: &str, e: Estilo, s: &mut String) {
 }
 fn elem(e: &Elem, s: &mut String) {
     match e {
-        Elem::Texto(t, est) => texto(t, *est, s),
-        Elem::Frac { num, den, tipo } => {
-            if *tipo == TipoFrac::Lineal {
-                grupo(num, s);
+        Elem::Text(t, est) => text(t, *est, s),
+        Elem::Frac { num, den, kind } => {
+            if *kind == FracKind::Linear {
+                group(num, s);
                 mo("/", s);
-                grupo(den, s);
+                group(den, s);
                 return;
             }
-            let a = match tipo {
-                TipoFrac::Sesgada => " bevelled=\"true\"",
-                TipoFrac::SinBarra => " linethickness=\"0\"",
+            let a = match kind {
+                FracKind::Skewed => " bevelled=\"true\"",
+                FracKind::NoBar => " linethickness=\"0\"",
                 _ => "",
             };
             let _ = write!(s, "<mfrac{a}>");
-            grupo(num, s);
-            grupo(den, s);
+            group(num, s);
+            group(den, s);
             s.push_str("</mfrac>");
         }
         Elem::Indices { base, sub, sup } => {
@@ -437,36 +437,36 @@ fn elem(e: &Elem, s: &mut String) {
                 (Some(_), Some(_)) => "msubsup",
                 (Some(_), None) => "msub",
                 (None, Some(_)) => "msup",
-                (None, None) => return grupo(base, s),
+                (None, None) => return group(base, s),
             };
             let _ = write!(s, "<{k}>");
-            grupo(base, s);
-            sub.iter().for_each(|x| grupo(x, s));
-            sup.iter().for_each(|x| grupo(x, s));
+            group(base, s);
+            sub.iter().for_each(|x| group(x, s));
+            sup.iter().for_each(|x| group(x, s));
             let _ = write!(s, "</{k}>");
         }
-        Elem::Previos { base, sub, sup } => {
+        Elem::Previous { base, sub, sup } => {
             s.push_str("<mmultiscripts>");
-            grupo(base, s);
+            group(base, s);
             s.push_str("<none/><none/><mprescripts/>");
-            grupo(sub, s);
-            grupo(sup, s);
+            group(sub, s);
+            group(sup, s);
             s.push_str("</mmultiscripts>");
         }
-        Elem::Raiz { grado: None, base } => {
+        Elem::Root { degree: None, base } => {
             s.push_str("<msqrt>");
-            fila(base, s);
+            row(base, s);
             s.push_str("</msqrt>");
         }
-        Elem::Raiz { grado: Some(g), base } => {
+        Elem::Root { degree: Some(g), base } => {
             s.push_str("<mroot>");
-            grupo(base, s);
-            grupo(g, s);
+            group(base, s);
+            group(g, s);
             s.push_str("</mroot>");
         }
-        Elem::Nario { op, sub, sup, base, limites, .. } => {
-            let debajo = *limites == Limites::Debajo;
-            let k = match (sub, sup, debajo) {
+        Elem::Nary { op, sub, sup, base, limits, .. } => {
+            let below = *limits == Limits::Below;
+            let k = match (sub, sup, below) {
                 (Some(_), Some(_), true) => "munderover",
                 (Some(_), None, true) => "munder",
                 (None, Some(_), true) => "mover",
@@ -479,139 +479,139 @@ fn elem(e: &Elem, s: &mut String) {
             if !k.is_empty() {
                 let _ = write!(s, "<{k}>");
             }
-            let _ = write!(s, "<mo largeop=\"true\" stretchy=\"false\">{}</mo>", escapar(&op.to_string()));
-            sub.iter().for_each(|x| grupo(x, s));
-            sup.iter().for_each(|x| grupo(x, s));
+            let _ = write!(s, "<mo largeop=\"true\" stretchy=\"false\">{}</mo>", escape(&op.to_string()));
+            sub.iter().for_each(|x| group(x, s));
+            sup.iter().for_each(|x| group(x, s));
             if !k.is_empty() {
                 let _ = write!(s, "</{k}>");
             }
-            grupo(base, s);
+            group(base, s);
             s.push_str("</mrow>");
         }
-        Elem::Delim { abre, cierra, sep, partes, crece } => {
+        Elem::Delim { opener, closes, sep, parts, grows } => {
             s.push_str("<mrow>");
-            let st = if *crece { "true" } else { "false" };
-            if !abre.is_empty() {
-                let _ = write!(s, "<mo fence=\"true\" form=\"prefix\" stretchy=\"{st}\">{}</mo>", escapar(abre));
+            let st = if *grows { "true" } else { "false" };
+            if !opener.is_empty() {
+                let _ = write!(s, "<mo fence=\"true\" form=\"prefix\" stretchy=\"{st}\">{}</mo>", escape(opener));
             }
-            for (i, p) in partes.iter().enumerate() {
+            for (i, p) in parts.iter().enumerate() {
                 if i > 0 {
-                    let _ = write!(s, "<mo stretchy=\"{st}\">{}</mo>", escapar(sep));
+                    let _ = write!(s, "<mo stretchy=\"{st}\">{}</mo>", escape(sep));
                 }
-                grupo(p, s);
+                group(p, s);
             }
-            if !cierra.is_empty() {
-                let _ = write!(s, "<mo fence=\"true\" form=\"postfix\" stretchy=\"{st}\">{}</mo>", escapar(cierra));
+            if !closes.is_empty() {
+                let _ = write!(s, "<mo fence=\"true\" form=\"postfix\" stretchy=\"{st}\">{}</mo>", escape(closes));
             }
             s.push_str("</mrow>");
         }
-        Elem::Matriz(m) => {
+        Elem::Matrix(m) => {
             s.push_str("<mtable>");
             for f in m {
                 s.push_str("<mtr>");
                 for c in f {
                     s.push_str("<mtd>");
-                    fila(c, s);
+                    row(c, s);
                     s.push_str("</mtd>");
                 }
                 s.push_str("</mtr>");
             }
             s.push_str("</mtable>");
         }
-        Elem::Ecuaciones(v) => {
+        Elem::Equations(v) => {
             s.push_str("<mtable columnalign=\"left\">");
             for f in v {
                 s.push_str("<mtr><mtd>");
-                fila(f, s);
+                row(f, s);
                 s.push_str("</mtd></mtr>");
             }
             s.push_str("</mtable>");
         }
-        Elem::Funcion { nombre, arg } => {
+        Elem::Function { name, arg } => {
             s.push_str("<mrow>");
-            match nombre.as_slice() {
-                [Elem::Texto(t, _)] => {
-                    let _ = write!(s, "<mi>{}</mi>", escapar(t));
+            match name.as_slice() {
+                [Elem::Text(t, _)] => {
+                    let _ = write!(s, "<mi>{}</mi>", escape(t));
                 }
-                _ => grupo(nombre, s),
+                _ => group(name, s),
             }
             s.push_str("<mo>\u{2061}</mo>");
-            grupo(arg, s);
+            group(arg, s);
             s.push_str("</mrow>");
         }
-        Elem::Acento { chr, base } => {
-            let c = ACENTOS.iter().find(|x| x.1 == *chr).map_or(*chr, |x| x.0);
+        Elem::Accent { chr, base } => {
+            let c = ACCENTS.iter().find(|x| x.1 == *chr).map_or(*chr, |x| x.0);
             s.push_str("<mover accent=\"true\">");
-            grupo(base, s);
+            group(base, s);
             mo(&c.to_string(), s);
             s.push_str("</mover>");
         }
-        Elem::Barra { arriba, base } => {
-            let k = if *arriba { "mover" } else { "munder" };
+        Elem::Bar { top, base } => {
+            let k = if *top { "mover" } else { "munder" };
             let _ = write!(s, "<{k}>");
-            grupo(base, s);
-            mo(if *arriba { "‾" } else { "_" }, s);
+            group(base, s);
+            mo(if *top { "‾" } else { "_" }, s);
             let _ = write!(s, "</{k}>");
         }
-        Elem::Llave { chr, arriba, base } => {
-            let k = if *arriba { "mover" } else { "munder" };
+        Elem::Brace { chr, top, base } => {
+            let k = if *top { "mover" } else { "munder" };
             let _ = write!(s, "<{k}>");
-            grupo(base, s);
+            group(base, s);
             mo(&chr.to_string(), s);
             let _ = write!(s, "</{k}>");
         }
-        Elem::Limite { base, lim, abajo } => {
-            let k = if *abajo { "munder" } else { "mover" };
+        Elem::Limit { base, lim, bottom } => {
+            let k = if *bottom { "munder" } else { "mover" };
             let _ = write!(s, "<{k}>");
-            grupo(base, s);
-            grupo(lim, s);
+            group(base, s);
+            group(lim, s);
             let _ = write!(s, "</{k}>");
         }
-        Elem::Caja { base, borde } => {
-            if *borde {
+        Elem::Rect { base, border } => {
+            if *border {
                 s.push_str("<menclose notation=\"box\">");
-                fila(base, s);
+                row(base, s);
                 s.push_str("</menclose>");
             } else {
-                grupo(base, s);
+                group(base, s);
             }
         }
-        Elem::Fantasma(base) => {
+        Elem::Phantom(base) => {
             s.push_str("<mphantom>");
-            fila(base, s);
+            row(base, s);
             s.push_str("</mphantom>");
         }
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
 
-    fn quitar_anotacion(s: &str) -> String {
+    fn strip_annotation(s: &str) -> String {
         let a = s.find("<annotation").unwrap();
         let b = s.find("</annotation>").unwrap() + "</annotation>".len();
         format!("{}{}", &s[..a], &s[b..])
     }
     #[test]
-    fn con_anotacion_de_libreoffice() {
+    fn with_libreoffice_annotation() {
         let x = r#"<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>x</mi></mrow><annotation encoding="StarMath 5.0">{a} over {b}</annotation></semantics></math>"#;
-        let e = leer_xml(x.as_bytes()).unwrap();
-        assert!(e.bloque);
-        assert!(matches!(e.raiz[0], Elem::Frac { .. }));
+        let e = read_xml(x.as_bytes()).unwrap();
+        assert!(e.block);
+        assert!(matches!(e.root[0], Elem::Frac { .. }));
     }
     #[test]
-    fn presentacion_sin_anotacion() {
+    fn presentation_without_annotation() {
         let x = r#"<math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msup><mi>i</mi><mn>2</mn></msup><mo>+</mo><mi>sin</mi><mo>&#x2061;</mo><mi>x</mi><mo>+</mo><mrow><mo fence="true">(</mo><mfrac><mi>a</mi><mi>b</mi></mfrac><mo fence="true">)</mo></mrow></mrow></math>"#;
-        let e = leer_xml(x.as_bytes()).unwrap();
-        let Elem::Nario { op: '∑', sub: Some(_), sup: Some(_), base, limites: Limites::Debajo, .. } = &e.raiz[0] else { panic!("{:?}", e.raiz) };
+        let e = read_xml(x.as_bytes()).unwrap();
+        let Elem::Nary { op: '∑', sub: Some(_), sup: Some(_), base, limits: Limits::Below, .. } = &e.root[0] else { panic!("{:?}", e.root) };
         assert!(matches!(base[0], Elem::Indices { .. }));
-        assert!(matches!(e.raiz[2], Elem::Funcion { .. }), "{:?}", e.raiz);
-        assert!(matches!(e.raiz.last(), Some(Elem::Delim { .. })), "{:?}", e.raiz);
+        assert!(matches!(e.root[2], Elem::Function { .. }), "{:?}", e.root);
+        assert!(matches!(e.root.last(), Some(Elem::Delim { .. })), "{:?}", e.root);
     }
     #[test]
-    fn ida_y_vuelta() {
-        let muestras = [
+    fn round_trip() {
+        let samples = [
             "{a + b} over {c - d}",
             "x^2 + y^2 = z^2",
             "sum from{k = 0} to{n} {binom n k x^k}",
@@ -623,22 +623,22 @@ mod pruebas {
             "\"si\" x lsub 1 lsup 2",
             "stack{x = 1 # y = 2}",
         ];
-        for m in muestras {
-            let e = Ecuacion::nueva(sintaxis::leer(m), false);
-            let x = escribir(&e);
+        for m in samples {
+            let e = Equation::fresh(syntax::read(m), false);
+            let x = write(&e);
             // With the annotation it comes out as is, and without it, from the MathML.
-            assert_eq!(leer_xml(x.as_bytes()).unwrap().raiz, e.raiz, "{m}");
-            let mut sin = leer_xml(quitar_anotacion(&x).as_bytes()).unwrap().raiz;
-            let mut esperado = e.raiz.clone();
-            sintaxis::normalizar(&mut sin);
-            sintaxis::normalizar(&mut esperado);
-            assert_eq!(sin, esperado, "{m}\n{x}");
+            assert_eq!(read_xml(x.as_bytes()).unwrap().root, e.root, "{m}");
+            let mut sin = read_xml(strip_annotation(&x).as_bytes()).unwrap().root;
+            let mut expected = e.root.clone();
+            syntax::normalize(&mut sin);
+            syntax::normalize(&mut expected);
+            assert_eq!(sin, expected, "{m}\n{x}");
         }
     }
     #[test]
-    fn roto_sin_panico() {
+    fn broken_without_panic() {
         for x in ["<math/>", "<math><mfrac/><msubsup/><mroot/><munderover><mo>∑</mo></munderover><mtable><mtr/></mtable><mmultiscripts/></math>", "<x/>"] {
-            let _ = leer_xml(x.as_bytes());
+            let _ = read_xml(x.as_bytes());
         }
     }
 }

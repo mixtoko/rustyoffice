@@ -51,36 +51,36 @@ pub(super) struct Stored {
 
 impl Editor {
     fn sid_of_rid(&self, rid: &str) -> Option<u32> {
-        self.estado.diapos.iter().find(|d| d.rid == rid).map(|d| d.sid)
+        self.state.slides.iter().find(|d| d.rid == rid).map(|d| d.sid)
     }
     /// The presentation's properties part, if it has one.
     fn props_part(&self) -> Option<String> {
-        lista_rels(&self.pres_rels, dir_de(&self.pres_parte)).into_values().find(|r| r.tipo == "presProps").map(|r| r.destino)
+        list_rels(&self.pres_rels, dir_of(&self.pres_part)).into_values().find(|r| r.kind == "presProps").map(|r| r.target)
     }
     /// The settings as the file has them.
     fn stored_from_file(&mut self) -> Stored {
-        let rp = self.pres.raiz.nombre_espacio(RNS).unwrap_or("r".into());
+        let rp = self.pres.root.namespace(RNS).unwrap_or("r".into());
         let mut s = Stored { use_timings: true, ..Default::default() };
         let mut ids = vec![];
-        for c in self.pres.raiz.hijo("custShowLst").into_iter().flat_map(|l| l.elems()).filter(|e| e.es("custShow")).take(MAX_SHOWS) {
-            let slides = c.hijo("sldLst").into_iter().flat_map(|l| l.elems()).filter_map(|x| x.atr(&format!("{rp}:id"))).filter_map(|r| self.sid_of_rid(&r)).take(MAX_DIAPOS).collect();
-            s.custom.push((c.atr("name").unwrap_or_default(), slides));
-            ids.push(c.atr("id"));
+        for c in self.pres.root.child("custShowLst").into_iter().flat_map(|l| l.elems()).filter(|e| e.is("custShow")).take(MAX_SHOWS) {
+            let slides = c.child("sldLst").into_iter().flat_map(|l| l.elems()).filter_map(|x| x.attr(&format!("{rp}:id"))).filter_map(|r| self.sid_of_rid(&r)).take(MAX_SLIDES).collect();
+            s.custom.push((c.attr("name").unwrap_or_default(), slides));
+            ids.push(c.attr("id"));
         }
         let Some(x) = self.props_part().and_then(|p| self.q.xml(&p).ok()) else { return s };
-        let Some(pr) = x.hijo("showPr") else { return s };
-        s.looping = matches!(pr.atr("loop"), Some("1" | "true"));
-        s.use_timings = !matches!(pr.atr("useTimings"), Some("0" | "false"));
-        if let Some(r) = pr.hijo("sldRg") {
-            s.from = r.num::<usize>("st").filter(|n| *n > 1).and_then(|n| self.estado.diapos.get(n - 1)).map(|d| d.sid);
+        let Some(pr) = x.child("showPr") else { return s };
+        s.looping = matches!(pr.attr("loop"), Some("1" | "true"));
+        s.use_timings = !matches!(pr.attr("useTimings"), Some("0" | "false"));
+        if let Some(r) = pr.child("sldRg") {
+            s.from = r.num::<usize>("st").filter(|n| *n > 1).and_then(|n| self.state.slides.get(n - 1)).map(|d| d.sid);
         }
-        if let Some(c) = pr.hijo("custShow").and_then(|c| c.atr("id")) {
+        if let Some(c) = pr.child("custShow").and_then(|c| c.attr("id")) {
             s.current = ids.iter().position(|i| i.as_deref() == Some(c));
         }
         s
     }
     fn stored(&mut self) -> Stored {
-        match &self.estado.show {
+        match &self.state.show {
             Some(s) => (**s).clone(),
             // Read once: saving rewrites the package, and undoing must go back to the original.
             None => match &self.show_file {
@@ -95,7 +95,7 @@ impl Editor {
     }
     pub fn show_settings(&mut self) -> ShowSettings {
         let s = self.stored();
-        let pos = |sid: &u32| self.estado.diapos.iter().position(|d| d.sid == *sid);
+        let pos = |sid: &u32| self.state.slides.iter().position(|d| d.sid == *sid);
         let custom: Vec<CustomShow> = s.custom.iter().map(|(n, v)| CustomShow { name: n.clone(), slides: v.iter().filter_map(pos).collect() }).collect();
         let range = match (s.current.filter(|c| *c < custom.len()), s.from.and_then(|f| pos(&f))) {
             (Some(c), _) => ShowRange::Custom(c),
@@ -105,7 +105,7 @@ impl Editor {
         ShowSettings { looping: s.looping, use_timings: s.use_timings, range, custom }
     }
     pub fn set_show_settings(&mut self, x: &ShowSettings) -> R<()> {
-        let sid = |k: &usize| self.estado.diapos.get(*k).map(|d| d.sid);
+        let sid = |k: &usize| self.state.slides.get(*k).map(|d| d.sid);
         let custom: Vec<(String, Vec<u32>)> = x.custom.iter().take(MAX_SHOWS).map(|c| (c.name.trim().to_string(), c.slides.iter().filter_map(sid).collect())).collect();
         if custom.iter().any(|c| c.0.is_empty()) {
             return Err("cada presentación personalizada necesita un nombre".into());
@@ -119,80 +119,80 @@ impl Editor {
         if s == self.stored() {
             return Ok(());
         }
-        self.hacer(None, |ed| {
-            ed.estado.show = Some(Arc::new(s));
+        self.make(None, |ed| {
+            ed.state.show = Some(Arc::new(s));
             Ok(())
         })
     }
     /// On saving: the custom shows only name slides that are still there, and changed settings
     /// are written. `pres` and `pres_rels` are the copies being written.
-    pub(super) fn write_show(&mut self, pres: &mut Arbol, pres_rels: &mut Arbol, nuevas_ct: &mut Vec<(String, String)>, escritas: &mut Vec<String>) -> R<()> {
-        let pp = pres.raiz.prefijo().to_string();
-        let rp = pres.raiz.nombre_espacio(RNS).unwrap_or_else(|| prefijo(&mut pres.raiz, RNS, "r"));
-        let Some(s) = self.estado.show.clone() else {
+    pub(super) fn write_show(&mut self, pres: &mut Tree, pres_rels: &mut Tree, new_ct: &mut Vec<(String, String)>, written: &mut Vec<String>) -> R<()> {
+        let pp = pres.root.prefix().to_string();
+        let rp = pres.root.namespace(RNS).unwrap_or_else(|| prefix(&mut pres.root, RNS, "r"));
+        let Some(s) = self.state.show.clone() else {
             // Unchanged: only references to deleted slides go, or PowerPoint repairs the file.
-            let vivas: HashSet<String> = self.estado.diapos.iter().map(|d| d.rid.clone()).collect();
+            let alive: HashSet<String> = self.state.slides.iter().map(|d| d.rid.clone()).collect();
             let attr = format!("{rp}:id");
-            if let Some(l) = pres.raiz.hijo_mut("custShowLst") {
+            if let Some(l) = pres.root.child_mut("custShowLst") {
                 for c in l.elems_mut() {
-                    if let Some(sl) = c.hijo_mut("sldLst") {
-                        sl.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.atr(&attr).is_some_and(|r| !vivas.contains(&r))));
+                    if let Some(sl) = c.child_mut("sldLst") {
+                        sl.children.retain(|h| !matches!(h, Child::E(e) if e.attr(&attr).is_some_and(|r| !alive.contains(&r))));
                     }
                 }
             }
             return Ok(());
         };
         // The custom shows, written again.
-        pres.raiz.quitar("custShowLst");
+        pres.root.remove("custShowLst");
         if !s.custom.is_empty() {
             let mut x = format!("<{pp}:custShowLst>");
             for (k, (n, v)) in s.custom.iter().enumerate() {
-                let _ = write!(x, "<{pp}:custShow name=\"{}\" id=\"{k}\"><{pp}:sldLst>", ooxml::arbol::escapar(n));
-                for d in v.iter().filter_map(|sid| self.estado.diapos.iter().find(|d| d.sid == *sid)) {
+                let _ = write!(x, "<{pp}:custShow name=\"{}\" id=\"{k}\"><{pp}:sldLst>", ooxml::tree::escape(n));
+                for d in v.iter().filter_map(|sid| self.state.slides.iter().find(|d| d.sid == *sid)) {
                     let _ = write!(x, "<{pp}:sld {rp}:id=\"{}\"/>", d.rid);
                 }
                 let _ = write!(x, "</{pp}:sldLst></{pp}:custShow>");
             }
             x += &format!("</{pp}:custShowLst>");
-            let e = pres.de_texto(&x);
-            insertar(&mut pres.raiz, e, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
+            let e = pres.from_text(&x);
+            insert(&mut pres.root, e, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
         }
         // `p:showPr` in the presentation's properties.
-        let parte = match self.props_part() {
+        let part = match self.props_part() {
             Some(p) => p,
             None => {
-                let p = self.parte_libre("ppt", "presProps", "xml");
-                anadir_rel(pres_rels, dir_de(&self.pres_parte), "presProps", &p, false);
-                nuevas_ct.push((p.clone(), "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml".into()));
+                let p = self.free_part("ppt", "presProps", "xml");
+                add_rel(pres_rels, dir_of(&self.pres_part), "presProps", &p, false);
+                new_ct.push((p.clone(), "application/vnd.openxmlformats-officedocument.presentationml.presProps+xml".into()));
                 p
             }
         };
-        let mut a = match self.q.parte(&parte).ok().and_then(|b| Arbol::leer(&b).ok()) {
+        let mut a = match self.q.part(&part).ok().and_then(|b| Tree::read(&b).ok()) {
             Some(a) => a,
-            None => Arbol::leer(format!("<p:presentationPr {NS}/>").as_bytes()).map_err(err)?,
+            None => Tree::read(format!("<p:presentationPr {NS}/>").as_bytes()).map_err(err)?,
         };
-        let p = a.raiz.prefijo().to_string();
-        let mut pr = a.raiz.hijo("showPr").cloned().unwrap_or_else(|| a.nuevo(&format!("{p}:showPr")));
-        a.raiz.quitar("showPr");
+        let p = a.root.prefix().to_string();
+        let mut pr = a.root.child("showPr").cloned().unwrap_or_else(|| a.new(&format!("{p}:showPr")));
+        a.root.remove("showPr");
         match s.looping {
-            true => pr.poner_atr("loop", "1"),
-            false => pr.quitar_atr("loop"),
+            true => pr.set_attr("loop", "1"),
+            false => pr.remove_attr("loop"),
         }
         match s.use_timings {
-            true => pr.quitar_atr("useTimings"),
-            false => pr.poner_atr("useTimings", "0"),
+            true => pr.remove_attr("useTimings"),
+            false => pr.set_attr("useTimings", "0"),
         }
-        pr.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("sldAll") || e.es("sldRg") || e.es("custShow")));
-        let pos = |sid: u32| self.estado.diapos.iter().position(|d| d.sid == sid);
-        let rango = match (s.current, s.from.and_then(pos)) {
+        pr.children.retain(|h| !matches!(h, Child::E(e) if e.is("sldAll") || e.is("sldRg") || e.is("custShow")));
+        let pos = |sid: u32| self.state.slides.iter().position(|d| d.sid == sid);
+        let range = match (s.current, s.from.and_then(pos)) {
             (Some(c), _) => format!("<{p}:custShow id=\"{c}\"/>"),
             (None, Some(k)) => format!("<{p}:sldRg st=\"{}\" end=\"{}\"/>", k + 1, self.num().max(k + 1)),
             _ => format!("<{p}:sldAll/>"),
         };
-        let r = a.de_texto(&rango);
-        insertar(&mut pr, r, &["present", "browse", "kiosk", "sldAll", "sldRg", "custShow", "penClr", "extLst"]);
-        insertar(&mut a.raiz, pr, &["htmlPubPr", "webPr", "prnPr", "showPr", "clrMru", "extLst"]);
-        pon(&mut self.q, escritas, &parte, a.escribir());
+        let r = a.from_text(&range);
+        insert(&mut pr, r, &["present", "browse", "kiosk", "sldAll", "sldRg", "custShow", "penClr", "extLst"]);
+        insert(&mut a.root, pr, &["htmlPubPr", "webPr", "prnPr", "showPr", "clrMru", "extLst"]);
+        put(&mut self.q, written, &part, a.write());
         Ok(())
     }
 }

@@ -3,7 +3,7 @@
 use super::*;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(in crate::interfaz) enum OpX {
+pub(in crate::ui) enum OpX {
     AnimationPane,
     /// The Slide Show menu of the toolbar.
     MenuShow,
@@ -23,15 +23,15 @@ pub(super) fn help(o: OpX) -> &'static str {
 
 impl App {
     /// Text orders of these commands (for `--guion 'o:…'`).
-    pub(super) fn orden_extra(&mut self, k: &str, a: &str) -> Option<Option<Orden2>> {
-        let vista = match k {
+    pub(super) fn orden_extra(&mut self, k: &str, a: &str) -> Option<Option<WindowCommand>> {
+        let view = match k {
             "esquema" => Some(3),
             "pagina-notas" => Some(4),
             _ => None,
         };
-        if let Some(m) = vista {
-            self.laminas()?;
-            return Some(self.op_proyector(Op::Modo(m)));
+        if let Some(m) = view {
+            self.slides()?;
+            return Some(self.impress_op(Op::Mode(m)));
         }
         let o = match k {
             "panel-animacion" => OpX::AnimationPane,
@@ -42,10 +42,10 @@ impl App {
             "ensayar" => OpX::Rehearse,
             _ => return None,
         };
-        self.laminas()?;
-        Some(self.op_proyector(Op::Extra(o)))
+        self.slides()?;
+        Some(self.impress_op(Op::Extra(o)))
     }
-    pub(super) fn op_extra(&mut self, o: OpX) -> Option<Orden2> {
+    pub(super) fn op_extra(&mut self, o: OpX) -> Option<WindowCommand> {
         match o {
             OpX::AnimationPane => self.open_animation_pane(),
             OpX::MenuShow => self.menu_show(),

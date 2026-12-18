@@ -2,170 +2,170 @@
 use super::*;
 
 /// The sequence name of a caption label: what Word and LibreOffice accept as an identifier.
-pub fn nombre_secuencia(etiqueta: &str) -> String {
-    let n: String = etiqueta.trim().chars().take(40).map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+pub fn sequence_name(tag: &str) -> String {
+    let n: String = tag.trim().chars().take(40).map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
     if n.is_empty() { "Ilustracion".into() } else { n }
 }
 
-/// Whether a field instruction is `SEQ nombre`.
-fn es_secuencia(instr: &str, nombre: &str) -> bool {
+/// Whether a field instruction is `SEQ name`.
+fn is_sequence(instr: &str, name: &str) -> bool {
     let mut t = instr.split_whitespace();
-    t.next().is_some_and(|x| x.eq_ignore_ascii_case("SEQ")) && t.next().is_some_and(|x| x.trim_matches('"') == nombre)
+    t.next().is_some_and(|x| x.eq_ignore_ascii_case("SEQ")) && t.next().is_some_and(|x| x.trim_matches('"') == name)
 }
 
-/// Whether the paragraph holds a `SEQ nombre` field, simple or complex.
-fn tiene_secuencia(x: &Elem, nombre: &str) -> bool {
-    let mut si = false;
-    x.recorrer(&mut |y| {
-        if (y.es("fldSimple") && y.atr("instr").is_some_and(|i| es_secuencia(&i, nombre))) || (y.es("instrText") && es_secuencia(&y.texto(), nombre)) {
-            si = true;
+/// Whether the paragraph holds a `SEQ name` field, simple or complex.
+fn has_sequence(x: &Elem, name: &str) -> bool {
+    let mut on = false;
+    x.walk(&mut |y| {
+        if (y.is("fldSimple") && y.attr("instr").is_some_and(|i| is_sequence(&i, name))) || (y.is("instrText") && is_sequence(&y.text(), name)) {
+            on = true;
         }
     });
-    si
+    on
 }
 
 impl Editor {
-    fn parrafos_con_secuencia(&self, nombre: &str) -> Vec<u32> {
-        self.ids.iter().copied().filter(|p| self.donde(*p).is_ok_and(|(_, _, x)| tiene_secuencia(&x, nombre))).collect()
+    fn paragraphs_with_sequence(&self, name: &str) -> Vec<u32> {
+        self.ids.iter().copied().filter(|p| self.place(*p).is_ok_and(|(_, _, x)| has_sequence(&x, name))).collect()
     }
 
     /// Adds a caption paragraph («Ilustración 3: texto») below the paragraph at the cursor,
     /// or below the table it is in, and renumbers the captions after it.
-    pub fn insertar_leyenda(&mut self, sel: Seleccion, etiqueta: &str, texto: &str) -> R<Seleccion> {
-        let etiqueta: String = etiqueta.chars().filter(|c| !c.is_control()).take(40).collect();
-        let texto: String = texto.chars().filter(|c| !c.is_control()).take(1000).collect();
-        let nombre = nombre_secuencia(&etiqueta);
+    pub fn insert_caption(&mut self, sel: Selection, tag: &str, text: &str) -> R<Selection> {
+        let tag: String = tag.chars().filter(|c| !c.is_control()).take(40).collect();
+        let text: String = text.chars().filter(|c| !c.is_control()).take(1000).collect();
+        let name = sequence_name(&tag);
         let p = sel.1.p;
-        let k = *self.orden.get(&p).ok_or("el cursor no está en el documento")?;
+        let k = *self.order.get(&p).ok_or("el cursor no está en el documento")?;
         // Below the outermost table holding the cursor, else below its paragraph.
-        let r = self.raiz(p);
-        let c = r.camino(p).ok_or("el cursor no está en el documento")?;
-        let (padre, i) = match (1..c.len()).find(|n| r.en(&c[..*n]).is_some_and(|x| x.es("tbl"))) {
-            Some(n) => (r.en(&c[..n - 1]).ok_or("tabla sin padre")?.id, c[n - 1]),
+        let r = self.root(p);
+        let c = r.path(p).ok_or("el cursor no está en el documento")?;
+        let (parent, i) = match (1..c.len()).find(|n| r.at_path(&c[..*n]).is_some_and(|x| x.is("tbl"))) {
+            Some(n) => (r.at_path(&c[..n - 1]).ok_or("tabla sin padre")?.id, c[n - 1]),
             None => {
-                let (pp, i, _) = self.donde(p)?;
+                let (pp, i, _) = self.place(p)?;
                 (pp, i)
             }
         };
-        let con = self.parrafos_con_secuencia(&nombre);
-        let antes = con.iter().filter(|q| self.orden.get(q).is_some_and(|o| *o <= k)).count();
-        let despues: Vec<u32> = con.iter().copied().filter(|q| self.orden.get(q).is_some_and(|o| *o > k)).collect();
-        let estilo = self.estilos().into_iter().find(|e| e.0 == "+caption" || e.1 == "Leyenda").map(|e| e.0);
-        self.paso(sel, false, |e| {
+        let con = self.paragraphs_with_sequence(&name);
+        let before = con.iter().filter(|q| self.order.get(q).is_some_and(|o| *o <= k)).count();
+        let after: Vec<u32> = con.iter().copied().filter(|q| self.order.get(q).is_some_and(|o| *o > k)).collect();
+        let style = self.styles().into_iter().find(|e| e.0 == "+caption" || e.1 == "Leyenda").map(|e| e.0);
+        self.step(sel, false, |e| {
             // Later captions move up by one (only simple fields carry a result we can renumber).
-            for (j, q) in despues.iter().enumerate() {
-                let (pp, i, mut x) = e.donde(*q)?;
-                let n = (antes + j + 2).to_string();
-                let mut cambia = false;
-                for f in x.elems_mut().filter(|f| f.es("fldSimple") && f.atr("instr").is_some_and(|i| es_secuencia(&i, &nombre))) {
-                    if let Some(t) = f.elems_mut().filter(|r| r.es("r")).find_map(|r| r.elems_mut().find(|t| t.es("t"))) {
-                        poner_t(t, &n);
-                        cambia = true;
+            for (j, q) in after.iter().enumerate() {
+                let (pp, i, mut x) = e.place(*q)?;
+                let n = (before + j + 2).to_string();
+                let mut changes = false;
+                for f in x.elems_mut().filter(|f| f.is("fldSimple") && f.attr("instr").is_some_and(|i| is_sequence(&i, &name))) {
+                    if let Some(t) = f.elems_mut().filter(|r| r.is("r")).find_map(|r| r.elems_mut().find(|t| t.is("t"))) {
+                        set_t(t, &n);
+                        changes = true;
                     }
                 }
-                if cambia {
-                    e.poner_parrafo(pp, i, x);
+                if changes {
+                    e.set_paragraph(pp, i, x);
                 }
             }
-            let id = match &estilo {
-                Some(k) => Some(e.estilo_id(k)?),
+            let id = match &style {
+                Some(k) => Some(e.style_id(k)?),
                 None => None,
             };
-            let ppr = id.map_or(String::new(), |id| format!("<w:pPr><w:pStyle w:val=\"{}\"/></w:pPr>", ooxml::arbol::escapar(&id)));
-            let resto = if texto.trim().is_empty() { String::new() } else { format!(": {}", texto.trim()) };
+            let ppr = id.map_or(String::new(), |id| format!("<w:pPr><w:pStyle w:val=\"{}\"/></w:pPr>", ooxml::tree::escape(&id)));
+            let rest = if text.trim().is_empty() { String::new() } else { format!(": {}", text.trim()) };
             let x = e.xml(&format!(
-                "<w:p>{ppr}<w:r><w:t xml:space=\"preserve\">{} </w:t></w:r><w:fldSimple w:instr=\" SEQ {nombre} \\* ARABIC \"><w:r><w:t>{}</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
-                ooxml::arbol::escapar(&etiqueta),
-                antes + 1,
-                ooxml::arbol::escapar(&resto)
+                "<w:p>{ppr}<w:r><w:t xml:space=\"preserve\">{} </w:t></w:r><w:fldSimple w:instr=\" SEQ {name} \\* ARABIC \"><w:r><w:t>{}</w:t></w:r></w:fldSimple><w:r><w:t xml:space=\"preserve\">{}</w:t></w:r></w:p>",
+                ooxml::tree::escape(&tag),
+                before + 1,
+                ooxml::tree::escape(&rest)
             ));
-            let nuevo = x.id;
-            e.sust(padre, i + 1, 0, vec![Hijo::E(x)]);
-            let s = Sitio { p: nuevo, i: 0 };
+            let new = x.id;
+            e.subst(parent, i + 1, 0, vec![Child::E(x)]);
+            let s = TextPos { p: new, i: 0 };
             Ok((s, s))
         })
     }
 
-    /// The table of figures that is already there for `nombre`: its element and place in the body.
-    fn tabla_ilustraciones_actual(&self, nombre: &str) -> Option<(u32, usize)> {
-        let cuerpo = self.arbol.raiz.hijo("body")?;
-        cuerpo.hijos.iter().enumerate().find_map(|(i, h)| {
-            let Hijo::E(x) = h else { return None };
-            let g = x.hijo("sdtPr")?.hijo("docPartObj")?.hijo("docPartGallery")?.atr("val")?;
-            let mut suyo = false;
-            x.recorrer(&mut |y| {
-                if y.es("instrText") && y.texto().contains(&format!("\\c \"{nombre}\"")) {
-                    suyo = true;
+    /// The table of figures that is already there for `name`: its element and place in the body.
+    fn current_table_of_figures(&self, name: &str) -> Option<(u32, usize)> {
+        let body = self.tree.root.child("body")?;
+        body.children.iter().enumerate().find_map(|(i, h)| {
+            let Child::E(x) = h else { return None };
+            let g = x.child("sdtPr")?.child("docPartObj")?.child("docPartGallery")?.attr("val")?;
+            let mut own = false;
+            x.walk(&mut |y| {
+                if y.is("instrText") && y.text().contains(&format!("\\c \"{name}\"")) {
+                    own = true;
                 }
             });
-            (x.es("sdt") && g == "Table of Figures" && suyo).then_some((cuerpo.id, i))
+            (x.is("sdt") && g == "Table of Figures" && own).then_some((body.id, i))
         })
     }
 
     /// Puts the table of figures for a caption label before the cursor, or updates it.
-    /// `pagina` gives the page of a paragraph.
-    pub fn insertar_tabla_ilustraciones(&mut self, sel: Seleccion, etiqueta: &str, titulo: &str, pagina: &dyn Fn(u32) -> Option<usize>) -> R<Seleccion> {
-        let nombre = nombre_secuencia(etiqueta);
-        let titulo: String = titulo.chars().filter(|c| !c.is_control()).take(200).collect();
-        let entradas: Vec<(u32, String)> = self.parrafos_con_secuencia(&nombre).into_iter().filter_map(|p| Some((p, self.parrafo(p)?.texto()))).take(5000).collect();
-        let hacer = |e: &mut Editor| -> R<Elem> {
-            let ancho = e.doc.secciones.first().map_or(451., |s| s.ancho - s.margen[1] - s.margen[3]);
-            let pos = ((ancho * 20.) as i32).to_string();
+    /// `page` gives the page of a paragraph.
+    pub fn insert_table_of_figures(&mut self, sel: Selection, tag: &str, title: &str, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        let name = sequence_name(tag);
+        let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
+        let entries: Vec<(u32, String)> = self.paragraphs_with_sequence(&name).into_iter().filter_map(|p| Some((p, self.paragraph(p)?.text()))).take(5000).collect();
+        let make = |e: &mut Editor| -> R<Elem> {
+            let width = e.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
+            let pos = ((width * 20.) as i32).to_string();
             let mut sdt = e.xml("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Figures\"/></w:docPartObj></w:sdtPr><w:sdtContent/></w:sdt>");
-            let mut cont = vec![];
-            if !titulo.trim().is_empty() {
+            let mut content = vec![];
+            if !title.trim().is_empty() {
                 let mut t = e.xml("<w:p><w:pPr><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr></w:p>");
                 let r = e.xml("<w:r><w:rPr><w:b/><w:sz w:val=\"28\"/></w:rPr></w:r>");
                 let mut r = r;
-                r.hijos.extend(e.contenido(titulo.trim()));
-                t.hijos.push(Hijo::E(r));
-                cont.push(t);
+                r.children.extend(e.content(title.trim()));
+                t.children.push(Child::E(r));
+                content.push(t);
             }
-            let mut par = e.xml(&format!("<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/></w:pPr></w:p>"));
-            par.hijos.extend(e.campo_inicio(&format!("TOC \\h \\z \\c \"{nombre}\"")));
-            let n = entradas.len();
-            for (k, (p, texto)) in entradas.iter().enumerate() {
+            let mut para = e.xml(&format!("<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/></w:pPr></w:p>"));
+            para.children.extend(e.field_begin(&format!("TOC \\h \\z \\c \"{name}\"")));
+            let n = entries.len();
+            for (k, (p, text)) in entries.iter().enumerate() {
                 if k > 0 {
-                    par = e.xml(&format!("<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/></w:pPr></w:p>"));
+                    para = e.xml(&format!("<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/></w:pPr></w:p>"));
                 }
-                let marca = e.marca_indice(*p);
-                let mut h = e.e("hyperlink", &[("anchor", &marca), ("history", "1")]);
-                let t = e.tirada(texto, None);
-                let tab = e.tirada("\t", None);
-                let num = e.tirada(&pagina(*p).map_or("?".into(), |n| n.to_string()), None);
-                h.hijos.extend([Hijo::E(t), Hijo::E(tab), Hijo::E(num)]);
-                par.hijos.push(Hijo::E(h));
+                let mark = e.toc_bookmark(*p);
+                let mut h = e.e("hyperlink", &[("anchor", &mark), ("history", "1")]);
+                let t = e.run(text, None);
+                let tab = e.run("\t", None);
+                let num = e.run(&page(*p).map_or("?".into(), |n| n.to_string()), None);
+                h.children.extend([Child::E(t), Child::E(tab), Child::E(num)]);
+                para.children.push(Child::E(h));
                 if k + 1 < n {
-                    cont.push(par.clone());
+                    content.push(para.clone());
                 }
             }
             if n == 0 {
-                let r = e.tirada("No hay leyendas de este tipo.", None);
-                par.hijos.push(Hijo::E(r));
+                let r = e.run("No hay leyendas de este tipo.", None);
+                para.children.push(Child::E(r));
             }
-            let fin = e.xml("<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
-            par.hijos.push(Hijo::E(fin));
-            cont.push(par);
-            if let Some(c) = sdt.hijo_mut("sdtContent") {
-                c.hijos = cont.into_iter().map(Hijo::E).collect();
+            let end = e.xml("<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
+            para.children.push(Child::E(end));
+            content.push(para);
+            if let Some(c) = sdt.child_mut("sdtContent") {
+                c.children = content.into_iter().map(Child::E).collect();
             }
             Ok(sdt)
         };
-        if let Some((cuerpo, i)) = self.tabla_ilustraciones_actual(&nombre) {
-            return self.paso(sel, false, |e| {
-                let x = hacer(e)?;
-                e.sust(cuerpo, i, 1, vec![Hijo::E(x)]);
+        if let Some((body, i)) = self.current_table_of_figures(&name) {
+            return self.step(sel, false, |e| {
+                let x = make(e)?;
+                e.subst(body, i, 1, vec![Child::E(x)]);
                 Ok(sel)
             });
         }
-        let cuerpo = self.arbol.raiz.hijo("body").map(|b| b.id).ok_or("el documento no tiene cuerpo")?;
-        let (padre, i, _) = self.donde(sel.1.p)?;
-        if padre != cuerpo {
+        let body = self.tree.root.child("body").map(|b| b.id).ok_or("el documento no tiene cuerpo")?;
+        let (parent, i, _) = self.place(sel.1.p)?;
+        if parent != body {
             return Err("el índice va fuera de tablas y cuadros".into());
         }
-        self.paso(sel, false, |e| {
-            let x = hacer(e)?;
-            e.sust(cuerpo, i, 0, vec![Hijo::E(x)]);
+        self.step(sel, false, |e| {
+            let x = make(e)?;
+            e.subst(body, i, 0, vec![Child::E(x)]);
             Ok(sel)
         })
     }

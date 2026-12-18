@@ -1,218 +1,218 @@
 //! Comments and hyperlinks of a cell: menu, dialogs and always-visible notes.
 use super::*;
-use ::hoja::{letras, Rango};
+use ::spreadsheet::{letters, Range};
 
 /// Comment lines: one field each.
-const LINEAS: u8 = 8;
-const MAX_NOTAS: usize = 40;
+const LINES: u8 = 8;
+const MAX_NOTES: usize = 40;
 
 /// Standalone menu commands, with no dialog.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub(in super::super) enum Hace {
-    BorrarNota,
-    VerNota(bool),
-    QuitarEnlace,
+pub(in super::super) enum Cmd {
+    DeleteNote,
+    ShowNote(bool),
+    RemoveLink,
 }
 
-struct Nota {
-    hoja: usize,
-    celda: (u32, u32),
-    antes: String,
+struct Note {
+    sheet: usize,
+    cell: (u32, u32),
+    before: String,
 }
-struct Vinculo {
-    hoja: usize,
-    celda: (u32, u32),
-    habia: bool,
-    texto: String,
+struct Hyperlink {
+    sheet: usize,
+    cell: (u32, u32),
+    existing: bool,
+    text: String,
 }
 
-fn nombre(c: (u32, u32)) -> String {
-    format!("{}{}", letras(c.1), c.0 + 1)
+fn name(c: (u32, u32)) -> String {
+    format!("{}{}", letters(c.1), c.0 + 1)
 }
 
 impl App {
     /// Entries of a cell's menu for its comment and its link.
-    pub(super) fn opciones_nota(&mut self, v: &mut Vec<barra::Opcion>) {
-        let Some((_, _, p)) = self.activa() else { return };
-        let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
-        let abre = |a: Abre| Accion::Dialogo(Act::Abrir(a));
-        let hace = |a: Hace| Accion::Dialogo(Act::Hacer(a));
-        if h.comentarios.contains_key(&p) {
-            let ver = h.notas_visibles.contains(&p);
-            v.extend([op("Editar comentario…", "Ctrl+Alt+C", abre(Abre::Nota)), op(if ver { "Ocultar comentario" } else { "Mostrar comentario" }, "", hace(Hace::VerNota(!ver))), op("Borrar comentario", "", hace(Hace::BorrarNota))]);
+    pub(super) fn note_options(&mut self, v: &mut Vec<bar::Choice>) {
+        let Some((_, _, p)) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let opener = |a: Open| Action::Dialog(Act::Open(a));
+        let cmd = |a: Cmd| Action::Dialog(Act::Do(a));
+        if h.comments.contains_key(&p) {
+            let show = h.visible_notes.contains(&p);
+            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(Open::Note)), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
         } else {
-            v.push(op("Insertar comentario…", "Ctrl+Alt+C", abre(Abre::Nota)));
+            v.push(op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Note)));
         }
-        if h.enlace(p.0, p.1).is_some() {
-            v.extend([op("Editar hipervínculo…", "Ctrl+Alt+K", abre(Abre::Enlace)), op("Quitar hipervínculo", "", hace(Hace::QuitarEnlace))]);
+        if h.link(p.0, p.1).is_some() {
+            v.extend([op("Editar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)), op("Quitar hipervínculo", "", cmd(Cmd::RemoveLink))]);
         } else {
-            v.push(op("Insertar hipervínculo…", "Ctrl+Alt+K", abre(Abre::Enlace)));
+            v.push(op("Insertar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)));
         }
     }
     /// Sheet shortcuts that open dialogs.
-    pub(in super::super) fn atajo_hoja(&mut self, k: Tecla, m: Mods) -> bool {
+    pub(in super::super) fn sheet_shortcut(&mut self, k: Key, m: Mods) -> bool {
         match k {
-            Tecla::Letra('1') if m.ctrl && !m.alt => self.abrir_formato(),
+            Key::Char('1') if m.ctrl && !m.alt => self.open_format(),
             // Ctrl+K is italic, as in Calc and Excel in Spanish.
-            Tecla::Letra('k') if m.ctrl && m.alt => self.abrir_enlace(),
-            Tecla::Letra('c') if m.ctrl && m.alt => self.abrir_nota(),
+            Key::Char('k') if m.ctrl && m.alt => self.open_link(),
+            Key::Char('c') if m.ctrl && m.alt => self.open_note(),
             _ => return false,
         }
         true
     }
-    pub(super) fn hacer_celda(&mut self, a: Hace) {
-        if !self.poder_editar() || !self.confirmar_celda(0, 0) {
+    pub(super) fn cell_op(&mut self, a: Cmd) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((hoja, _, p)) = self.activa() else { return };
+        let Some((sheet, _, p)) = self.active() else { return };
         match a {
-            Hace::BorrarNota => self.editar(|e, v| e.comentar(&mut v.libro, hoja, p, None)),
-            Hace::VerNota(si) => self.editar(|e, v| e.ver_comentario(&mut v.libro, hoja, p, si)),
-            Hace::QuitarEnlace => self.editar(|e, v| e.enlazar(&mut v.libro, hoja, p, None, None)),
+            Cmd::DeleteNote => self.edit(|e, v| e.set_comment(&mut v.workbook, sheet, p, None)),
+            Cmd::ShowNote(on) => self.edit(|e, v| e.show_comment(&mut v.workbook, sheet, p, on)),
+            Cmd::RemoveLink => self.edit(|e, v| e.link(&mut v.workbook, sheet, p, None, None)),
         };
     }
-    pub(super) fn abrir_nota(&mut self) {
-        if !self.poder_editar() || !self.confirmar_celda(0, 0) {
+    pub(super) fn open_note(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((hoja, _, p)) = self.activa() else { return };
-        let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
-        if h.protegida {
-            return self.avisar("La hoja está protegida");
+        let Some((sheet, _, p)) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        if h.protected {
+            return self.warn("La hoja está protegida");
         }
-        let antes = h.comentarios.get(&p).cloned().unwrap_or_default();
+        let before = h.comments.get(&p).cloned().unwrap_or_default();
         // Whatever does not fit in the lines goes into the last one.
-        let mut lineas: Vec<String> = antes.split('\n').map(String::from).collect();
-        if lineas.len() > LINEAS as usize {
-            let resto = lineas.split_off(LINEAS as usize - 1).join(" ");
-            lineas.push(resto);
+        let mut lines: Vec<String> = before.split('\n').map(String::from).collect();
+        if lines.len() > LINES as usize {
+            let rest = lines.split_off(LINES as usize - 1).join(" ");
+            lines.push(rest);
         }
-        let campos = (0..LINEAS).map(|i| (i + 1, lineas.get(i as usize).cloned().unwrap_or_default())).collect();
-        let foco = (lineas.len().clamp(1, LINEAS as usize)) as u8;
-        self.abrir_dialogo(Box::new(Nota { hoja, celda: p, antes }), campos, foco);
+        let fields = (0..LINES).map(|i| (i + 1, lines.get(i as usize).cloned().unwrap_or_default())).collect();
+        let focus = (lines.len().clamp(1, LINES as usize)) as u8;
+        self.open_dialog(Box::new(Note { sheet, cell: p, before }), fields, focus);
     }
-    pub(super) fn abrir_enlace(&mut self) {
-        if !self.poder_editar() || !self.confirmar_celda(0, 0) {
+    pub(super) fn open_link(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((hoja, _, p)) = self.activa() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let Some(h) = v.hoja() else { return };
-        if h.protegida {
-            return self.avisar("La hoja está protegida");
+        let Some((sheet, _, p)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        if h.protected {
+            return self.warn("La hoja está protegida");
         }
-        let destino = h.enlace(p.0, p.1).map(String::from);
-        let texto = v.libro.visible(&h, p.0, p.1);
-        let d = Vinculo { hoja, celda: p, habia: destino.is_some(), texto: texto.clone() };
-        self.abrir_dialogo(Box::new(d), vec![(1, texto), (2, destino.unwrap_or_default())], 2);
+        let target = h.link(p.0, p.1).map(String::from);
+        let text = v.workbook.visible(&h, p.0, p.1);
+        let d = Hyperlink { sheet, cell: p, existing: target.is_some(), text: text.clone() };
+        self.open_dialog(Box::new(d), vec![(1, text), (2, target.unwrap_or_default())], 2);
     }
     /// Notes that are always shown, next to their cell.
-    pub(in super::super) fn pintar_comentarios_fijos(&mut self, o: &mut Vec<Orden>, t: &Tema) {
-        let Some(v) = self.vista_hoja() else { return };
-        let Some(h) = v.hoja().filter(|h| !h.notas_visibles.is_empty()) else { return };
-        let cuerpo = v.cuerpo();
-        let mut notas = vec![];
+    pub(in super::super) fn paint_pinned_comments(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet().filter(|h| !h.visible_notes.is_empty()) else { return };
+        let body = v.body();
+        let mut notes = vec![];
         // Only those of the visible cells.
-        for p in h.notas_visibles.iter().take(10_000) {
-            let b = v.caja(h.combinada(p.0, p.1).unwrap_or(Rango::una(p.0, p.1)));
-            if b[0] + b[2] < cuerpo[0] || b[1] + b[3] < cuerpo[1] || b[0] > cuerpo[0] + cuerpo[2] || b[1] > cuerpo[1] + cuerpo[3] {
+        for p in h.visible_notes.iter().take(10_000) {
+            let b = v.bbox(h.merged_at(p.0, p.1).unwrap_or(Range::single(p.0, p.1)));
+            if b[0] + b[2] < body[0] || b[1] + b[3] < body[1] || b[0] > body[0] + body[2] || b[1] > body[1] + body[3] {
                 continue;
             }
-            if let Some(s) = h.comentarios.get(p) {
-                notas.push((b, s.clone()));
+            if let Some(s) = h.comments.get(p) {
+                notes.push((b, s.clone()));
             }
-            if notas.len() >= MAX_NOTAS {
+            if notes.len() >= MAX_NOTES {
                 break;
             }
         }
-        if notas.is_empty() {
+        if notes.is_empty() {
             return;
         }
-        o.push(Orden::Recorte { x: cuerpo[0], y: cuerpo[1], w: cuerpo[2], h: cuerpo[3] });
-        for (b, s) in notas {
-            let v = self.lineas(&s, 200., TAM, 8);
-            let w = v.iter().map(|l| self.ancho_crudo(l, TAM, false)).fold(0f32, f32::max).min(200.) + 16.;
+        o.push(Command::Clip { x: body[0], y: body[1], w: body[2], h: body[3] });
+        for (b, s) in notes {
+            let v = self.lines(&s, 200., SIZE, 8);
+            let w = v.iter().map(|l| self.raw_width(l, SIZE, false)).fold(0f32, f32::max).min(200.) + 16.;
             let hh = v.len() as f32 * 18. + 10.;
             let (x, y) = (b[0] + b[2] + 14., b[1] - 4.);
-            o.push(Orden::Linea { x0: b[0] + b[2], y0: b[1] + 2., x1: x, y1: y + 8., grosor: 1., color: 0x404040, patron: dibujo::Patron::Continuo });
-            o.push(Orden::Velo { x: x + 2., y: y + 3., w, h: hh, color: 0, alfa: 0.15 });
-            o.push(Orden::Rect { x, y, w, h: hh, color: if self.oscuro { t.barra } else { 0xFFFFE1 } });
-            o.extend(dibujo::marco(x, y, w, hh, 1., if self.oscuro { t.linea } else { 0x808080 }));
+            o.push(Command::Line { x0: b[0] + b[2], y0: b[1] + 2., x1: x, y1: y + 8., thickness: 1., color: 0x404040, dash: render::Dash::Solid });
+            o.push(Command::Overlay { x: x + 2., y: y + 3., w, h: hh, color: 0, alpha: 0.15 });
+            o.push(Command::Rect { x, y, w, h: hh, color: if self.dark { t.bar } else { 0xFFFFE1 } });
+            o.extend(render::frame(x, y, w, hh, 1., if self.dark { t.line } else { 0x808080 }));
             for (i, l) in v.iter().enumerate() {
-                self.recortado_crudo(o, l, x + 8., y + 14. + i as f32 * 18., w - 12., TAM, t.texto);
+                self.raw_clipped(o, l, x + 8., y + 14. + i as f32 * 18., w - 12., SIZE, t.text);
             }
         }
-        o.push(Orden::FinRecorte);
+        o.push(Command::EndClip);
     }
 }
 
-impl Contenido for Nota {
-    fn titulo(&self) -> String {
-        trf!("Comentario de {}", nombre(self.celda))
+impl Content for Note {
+    fn title(&self) -> String {
+        trf!("Comentario de {}", name(self.cell))
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         440.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let mut f: Vec<Vec<Control>> = (1..=LINEAS).map(|i| vec![Control::Campo { id: i, ancho: 400. }]).collect();
-        f.push(vec![Control::Tenue("Tab pasa a la línea siguiente. Sin texto, se borra.".into())]);
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut f: Vec<Vec<Control>> = (1..=LINES).map(|i| vec![Control::TextField { id: i, width: 400. }]).collect();
+        f.push(vec![Control::Muted("Tab pasa a la línea siguiente. Sin texto, se borra.".into())]);
         f
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
-        let mut v: Vec<&str> = (1..=LINEAS).map(|i| d.texto(i).trim_end()).collect();
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let mut v: Vec<&str> = (1..=LINES).map(|i| d.text(i).trim_end()).collect();
         while v.last().is_some_and(|x| x.is_empty()) {
             v.pop();
         }
         let s = v.join("\n");
-        if s == self.antes.trim_end() {
+        if s == self.before.trim_end() {
             return Ok(());
         }
-        let (hoja, p) = (self.hoja, self.celda);
+        let (sheet, p) = (self.sheet, self.cell);
         let t = (!s.trim().is_empty()).then_some(s);
-        app.editar(|e, w| e.comentar(&mut w.libro, hoja, p, t)).ok_or_else(|| condicional::nota(app))
+        app.edit(|e, w| e.set_comment(&mut w.workbook, sheet, p, t)).ok_or_else(|| conditional::note(app))
     }
 }
 
-impl Contenido for Vinculo {
-    fn titulo(&self) -> String {
-        trf!("Hipervínculo de {}", nombre(self.celda))
+impl Content for Hyperlink {
+    fn title(&self) -> String {
+        trf!("Hipervínculo de {}", name(self.cell))
     }
-    fn ancho(&self) -> f32 {
+    fn width(&self) -> f32 {
         500.
     }
-    fn filas(&self, _: &Dialogo) -> Vec<Vec<Control>> {
-        let rot = |s: &str| Control::Rotulo(s.into());
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let rot = |s: &str| Control::Label(s.into());
         let mut f = vec![
-            vec![rot("Texto       "), Control::Campo { id: 1, ancho: 360. }],
-            vec![rot("Dirección "), Control::Campo { id: 2, ancho: 360. }],
-            vec![Control::Tenue("Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).".into())],
-            vec![Control::Tenue("En la hoja se abre con Ctrl+clic.".into())],
+            vec![rot("Texto       "), Control::TextField { id: 1, width: 360. }],
+            vec![rot("Dirección "), Control::TextField { id: 2, width: 360. }],
+            vec![Control::Muted("Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).".into())],
+            vec![Control::Muted("En la hoja se abre con Ctrl+clic.".into())],
         ];
-        if self.habia {
-            f.push(vec![Control::Boton { id: 20, texto: "Quitar el hipervínculo".into() }]);
+        if self.existing {
+            f.push(vec![Control::Button { id: 20, text: "Quitar el hipervínculo".into() }]);
         }
         f
     }
-    fn tocar(&mut self, app: &mut App, d: &mut Dialogo, a: Act) {
-        if a == Act::Boton(20) {
-            let (hoja, p) = (self.hoja, self.celda);
-            if app.editar(|e, w| e.enlazar(&mut w.libro, hoja, p, None, None)).is_some() {
-                d.cerrar = true;
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        if a == Act::Button(20) {
+            let (sheet, p) = (self.sheet, self.cell);
+            if app.edit(|e, w| e.link(&mut w.workbook, sheet, p, None, None)).is_some() {
+                d.close = true;
             } else {
-                d.nota = Some(condicional::nota(app));
+                d.note = Some(conditional::note(app));
             }
         }
     }
-    fn aceptar(&mut self, app: &mut App, d: &mut Dialogo) -> Result<(), String> {
-        let destino = ::hoja::enlaces::destino_valido(d.texto(2))?;
-        let t = d.texto(1).trim().to_string();
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let target = ::spreadsheet::links::is_valid_target(d.text(2))?;
+        let t = d.text(1).trim().to_string();
         // With no text, the cell shows the address.
-        let texto = match (t.is_empty(), self.texto.is_empty()) {
-            (true, true) => Some(destino.trim_start_matches("mailto:").to_string()),
-            (false, _) if t != self.texto => Some(t),
+        let text = match (t.is_empty(), self.text.is_empty()) {
+            (true, true) => Some(target.trim_start_matches("mailto:").to_string()),
+            (false, _) if t != self.text => Some(t),
             _ => None,
         };
-        let (hoja, p) = (self.hoja, self.celda);
-        app.editar(|e, w| e.enlazar(&mut w.libro, hoja, p, Some(destino), texto)).ok_or_else(|| condicional::nota(app))
+        let (sheet, p) = (self.sheet, self.cell);
+        app.edit(|e, w| e.link(&mut w.workbook, sheet, p, Some(target), text)).ok_or_else(|| conditional::note(app))
     }
 }

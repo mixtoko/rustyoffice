@@ -2,9 +2,9 @@
 //! a title starts a new slide, Tab and Shift+Tab change a line's level (a title demoted joins the
 //! slide before; a first-level line promoted starts a new slide), and every change goes to the
 //! slide at once, one undo step per slide while typing.
-use super::mas::Modo;
+use super::more::Mode;
 use super::*;
-use presentacion::edicion::{OutlineSlide, MAX_OUTLINE_LEVEL};
+use presentation::edit::{OutlineSlide, MAX_OUTLINE_LEVEL};
 
 const TITLE_SIZE: f32 = 17.;
 const BODY_SIZE: f32 = 14.;
@@ -14,7 +14,7 @@ const INDENT: f32 = 26.;
 const NEW_LAYOUT: usize = 1;
 
 #[derive(Clone, Debug, PartialEq)]
-pub(in crate::interfaz) struct Line {
+pub(in crate::ui) struct Line {
     pub slide: usize,
     /// The slide's title; otherwise a paragraph of its main text.
     pub title: bool,
@@ -22,7 +22,7 @@ pub(in crate::interfaz) struct Line {
     pub text: String,
 }
 #[derive(Default)]
-pub(in crate::interfaz) struct OutlineView {
+pub(in crate::ui) struct OutlineView {
     pub lines: Vec<Line>,
     /// Slide versions the lines come from.
     built: Vec<u64>,
@@ -34,7 +34,7 @@ pub(in crate::interfaz) struct OutlineView {
     scroll: f32,
     /// Top of each line as drawn, and the area.
     tops: Vec<(usize, f32, f32)>,
-    area: Caja,
+    area: Rect,
 }
 
 impl OutlineView {
@@ -59,16 +59,16 @@ fn byte(s: &str, c: usize) -> usize {
     s.char_indices().nth(c).map_or(s.len(), |x| x.0)
 }
 
-impl VistaLaminas {
+impl SlidesView {
     fn outline_ready(&mut self) {
         let Some(e) = self.editor.as_mut() else { return };
-        let ver = e.versiones();
+        let show = e.versions();
         let o = &mut self.extra.outline;
-        if o.built == ver {
+        if o.built == show {
             return;
         }
         // A body line being edited that is now empty is no paragraph of the file: it stays shown.
-        let antes = o.lines.get(o.cur.0).filter(|l| !l.title).map(|l| (l.slide, l.level));
+        let before = o.lines.get(o.cur.0).filter(|l| !l.title).map(|l| (l.slide, l.level));
         o.lines.clear();
         (o.no_title, o.no_body) = (vec![], vec![]);
         for k in 0..e.num() {
@@ -80,8 +80,8 @@ impl VistaLaminas {
                 o.lines.push(Line { slide: k, title: false, level, text });
             }
         }
-        o.built = ver;
-        if let Some((s, level)) = antes {
+        o.built = show;
+        if let Some((s, level)) = before {
             o.empty_line(s, level);
         }
         o.cur.0 = o.cur.0.min(o.lines.len().saturating_sub(1));
@@ -101,22 +101,22 @@ impl VistaLaminas {
         let o = self.outline_of(k);
         let e = self.editor.as_mut().ok_or("no se puede editar")?;
         if !typing {
-            e.cerrar_grupo();
+            e.close_group();
         }
         e.set_outline(k, &o, typing)
     }
-    pub(super) fn paint_outline(&mut self, l: &mut Lienzo, pintor: &mut Pintor, f: &mut Fuentes, area: Caja, e: f32, t: &Tema) {
+    pub(super) fn paint_outline(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.outline_ready();
         let [x, y, w, h] = area;
-        self.sitio = Sitio { panel: [x, y, 0., h], lienzo: area, notas: [x, y + h, w, 0.], ox: x, oy: y, k: 0., mini: (0., 0.), paso: 0. };
-        l.rect(x * e, y * e, w * e, h * e, t.campo);
-        let normal = f.buscar("Carlito", false, false);
-        let negrita = f.buscar("Carlito", true, false);
+        self.position = TextPos { panel: [x, y, 0., h], canvas: area, notes: [x, y + h, w, 0.], ox: x, oy: y, k: 0., mini: (0., 0.), step: 0. };
+        l.rect(x * e, y * e, w * e, h * e, t.field);
+        let normal = f.find("Carlito", false, false);
+        let bold = f.find("Carlito", true, false);
         let o = &mut self.extra.outline;
         o.area = area;
         o.tops.clear();
         // The cursor's line in view.
-        let alto = |l: &Line| if l.title { TITLE_SIZE * 1.9 } else { BODY_SIZE * 1.6 };
+        let height = |l: &Line| if l.title { TITLE_SIZE * 1.9 } else { BODY_SIZE * 1.6 };
         let mut yy = 16.;
         let mut ycur = (0., 0.);
         for (k, ln) in o.lines.iter().enumerate() {
@@ -124,9 +124,9 @@ impl VistaLaminas {
                 yy += 8.;
             }
             if k == o.cur.0 {
-                ycur = (yy, alto(ln));
+                ycur = (yy, height(ln));
             }
-            yy += alto(ln);
+            yy += height(ln);
         }
         if ycur.0 - o.scroll < 0. {
             o.scroll = ycur.0 - 8.;
@@ -134,78 +134,78 @@ impl VistaLaminas {
             o.scroll = ycur.0 + ycur.1 - h + 8.;
         }
         o.scroll = o.scroll.clamp(0., (yy + 16. - h).max(0.));
-        let mut ord = vec![];
+        let mut cmds = vec![];
         let mut yy = y + 16. - o.scroll;
         for (k, ln) in o.lines.iter().enumerate() {
             if ln.title && k > 0 {
                 yy += 8.;
             }
-            let hl = alto(ln);
+            let hl = height(ln);
             if yy > y + h {
                 break;
             }
             let visible = yy + hl >= y;
-            let (tam, cara) = if ln.title { (TITLE_SIZE, &negrita) } else { (BODY_SIZE, &normal) };
+            let (size, face) = if ln.title { (TITLE_SIZE, &bold) } else { (BODY_SIZE, &normal) };
             let x0 = x + LEFT + if ln.title { 0. } else { INDENT * (ln.level as f32 + 1.) };
-            let base = yy + hl / 2. + tam * 0.35;
+            let base = yy + hl / 2. + size * 0.35;
             if visible {
                 if ln.title {
-                    let num = f.formar(&normal, &(ln.slide + 1).to_string());
-                    ord.push(Orden::Texto { x: x + 14., y: base, tam: 12., color: t.tenue, forma: num, giro: 0. });
-                    ord.push(Orden::Rect { x: x + 34., y: base - 11., w: 18., h: 12., color: t.linea });
+                    let num = f.shape_text(&normal, &(ln.slide + 1).to_string());
+                    cmds.push(Command::Text { x: x + 14., y: base, size: 12., color: t.muted, shape: num, rotation: 0. });
+                    cmds.push(Command::Rect { x: x + 34., y: base - 11., w: 18., h: 12., color: t.line });
                 } else {
-                    let p = f.formar(&normal, "•");
-                    ord.push(Orden::Texto { x: x0 - 14., y: base, tam, color: t.texto, forma: p, giro: 0. });
+                    let p = f.shape_text(&normal, "•");
+                    cmds.push(Command::Text { x: x0 - 14., y: base, size, color: t.text, shape: p, rotation: 0. });
                 }
-                let vacio = ln.title && ln.text.is_empty() && o.no_title.get(ln.slide).copied().unwrap_or(false);
-                let s = if vacio { crate::idioma::tr("(sin título)").to_string() } else { ln.text.clone() };
-                let forma = f.formar(cara, &s);
-                ord.push(Orden::Texto { x: x0, y: base, tam, color: if vacio { t.tenue } else { t.texto }, forma, giro: 0. });
+                let empty = ln.title && ln.text.is_empty() && o.no_title.get(ln.slide).copied().unwrap_or(false);
+                let s = if empty { crate::lang::tr("(sin título)").to_string() } else { ln.text.clone() };
+                let shape = f.shape_text(face, &s);
+                cmds.push(Command::Text { x: x0, y: base, size, color: if empty { t.muted } else { t.text }, shape, rotation: 0. });
                 if k == o.cur.0 {
-                    let antes = f.formar(cara, &ln.text[..byte(&ln.text, o.cur.1)]);
-                    ord.push(Orden::Rect { x: x0 + antes.ancho * tam, y: base - tam * 0.9, w: 1.5, h: tam * 1.15, color: t.acento });
+                    let before = f.shape_text(face, &ln.text[..byte(&ln.text, o.cur.1)]);
+                    cmds.push(Command::Rect { x: x0 + before.width * size, y: base - size * 0.9, w: 1.5, h: size * 1.15, color: t.accent });
                 }
             }
             o.tops.push((k, yy, hl));
             yy += hl;
         }
-        l.meter_recorte(x * e, y * e, w * e, h * e);
-        pintor.pintar(l, &ord, e, 0., 0.);
-        l.sacar_recorte();
+        l.push_clip(x * e, y * e, w * e, h * e);
+        painter.paint(l, &cmds, e, 0., 0.);
+        l.pop_clip();
     }
 }
 
 impl App {
-    fn outline_view(&mut self) -> Option<&mut VistaLaminas> {
-        self.laminas().filter(|v| v.extra.modo == Modo::Outline)
+    fn outline_view(&mut self) -> Option<&mut SlidesView> {
+        self.slides().filter(|v| v.extra.mode == Mode::Outline)
     }
     /// Click in the outline: the cursor goes there.
     pub(super) fn outline_click(&mut self, x: f32, y: f32) -> Option<()> {
-        let f = &mut self.fuentes;
-        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return None };
-        if v.extra.modo != Modo::Outline {
+        let f = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
+        if v.extra.mode != Mode::Outline {
             return None;
         }
         let o = &mut v.extra.outline;
         let Some(&(k, _, _)) = o.tops.iter().find(|(_, t, h)| y >= *t && y < t + h).or(o.tops.last().filter(|(_, t, _)| y >= *t)) else { return Some(()) };
         let ln = &o.lines[k];
-        let cara = f.buscar("Carlito", ln.title, false);
-        let tam = if ln.title { TITLE_SIZE } else { BODY_SIZE };
+        let face = f.find("Carlito", ln.title, false);
+        let size = if ln.title { TITLE_SIZE } else { BODY_SIZE };
         let x0 = o.area[0] + LEFT + if ln.title { 0. } else { INDENT * (ln.level as f32 + 1.) };
         // The gap between characters nearest to the click.
         let mut c = chars(&ln.text);
-        let mut antes = 0.;
+        let mut before = 0.;
         for (n, (b, ch)) in ln.text.char_indices().enumerate() {
-            let w = f.formar(&cara, &ln.text[..b + ch.len_utf8()]).ancho * tam;
-            if x < x0 + (antes + w) / 2. {
+            let w = f.shape_text(&face, &ln.text[..b + ch.len_utf8()]).width * size;
+            if x < x0 + (before + w) / 2. {
                 c = n;
                 break;
             }
-            antes = w;
+            before = w;
         }
         o.cur = (k, c);
         let s = ln.slide;
-        v.actual = s.min(v.num().saturating_sub(1));
+        v.current = s.min(v.num().saturating_sub(1));
         Some(())
     }
     pub(super) fn outline_wheel(&mut self, dy: f64) -> Option<()> {
@@ -214,28 +214,28 @@ impl App {
         Some(())
     }
     /// A key in the outline; None if it is not shown.
-    pub(super) fn outline_key(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<bool> {
+    pub(super) fn outline_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<bool> {
         let v = self.outline_view()?;
         v.outline_ready();
         if v.extra.outline.lines.is_empty() {
             return Some(false);
         }
-        let r = match self.outline_edit(k, m, texto) {
+        let r = match self.outline_edit(k, m, text) {
             Ok(r) => r,
             Err(e) => {
-                self.anotar(e);
+                self.notify(e);
                 true
             }
         };
         if let Some(v) = self.outline_view() {
             let o = &v.extra.outline;
             if let Some(ln) = o.lines.get(o.cur.0) {
-                v.actual = ln.slide.min(v.num().saturating_sub(1));
+                v.current = ln.slide.min(v.num().saturating_sub(1));
             }
         }
         Some(r)
     }
-    fn outline_edit(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Result<bool, String> {
+    fn outline_edit(&mut self, k: Key, m: Mods, text: Option<&str>) -> Result<bool, String> {
         let Some(v) = self.outline_view() else { return Ok(false) };
         let o = &mut v.extra.outline;
         let (li, c) = o.cur;
@@ -243,25 +243,25 @@ impl App {
         let n = chars(&ln.text);
         let nl = o.lines.len();
         match k {
-            Tecla::Esc => {
-                v.extra.modo = Modo::Normal;
+            Key::Esc => {
+                v.extra.mode = Mode::Normal;
                 return Ok(true);
             }
-            Tecla::Izq if c > 0 => o.cur.1 -= 1,
-            Tecla::Izq if li > 0 => o.cur = (li - 1, chars(&o.lines[li - 1].text)),
-            Tecla::Der if c < n => o.cur.1 += 1,
-            Tecla::Der if li + 1 < nl => o.cur = (li + 1, 0),
-            Tecla::Arr if li > 0 => o.cur = (li - 1, c.min(chars(&o.lines[li - 1].text))),
-            Tecla::Aba if li + 1 < nl => o.cur = (li + 1, c.min(chars(&o.lines[li + 1].text))),
-            Tecla::Inicio => o.cur = if m.ctrl { (0, 0) } else { (li, 0) },
-            Tecla::Fin => o.cur = if m.ctrl { (nl - 1, chars(&o.lines[nl - 1].text)) } else { (li, n) },
-            Tecla::Izq | Tecla::Der | Tecla::Arr | Tecla::Aba => {}
-            Tecla::Tab if m.mayus => return self.outline_promote().map(|_| true),
-            Tecla::Tab => return self.outline_demote().map(|_| true),
-            Tecla::Intro => return self.outline_enter().map(|_| true),
-            Tecla::Borrar | Tecla::Supr => return self.outline_delete(k == Tecla::Borrar).map(|_| true),
-            Tecla::Letra(_) if !m.ctrl && !m.alt => {
-                let s: String = texto.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
+            Key::Left if c > 0 => o.cur.1 -= 1,
+            Key::Left if li > 0 => o.cur = (li - 1, chars(&o.lines[li - 1].text)),
+            Key::Right if c < n => o.cur.1 += 1,
+            Key::Right if li + 1 < nl => o.cur = (li + 1, 0),
+            Key::Up if li > 0 => o.cur = (li - 1, c.min(chars(&o.lines[li - 1].text))),
+            Key::Down if li + 1 < nl => o.cur = (li + 1, c.min(chars(&o.lines[li + 1].text))),
+            Key::Home => o.cur = if m.ctrl { (0, 0) } else { (li, 0) },
+            Key::End => o.cur = if m.ctrl { (nl - 1, chars(&o.lines[nl - 1].text)) } else { (li, n) },
+            Key::Left | Key::Right | Key::Up | Key::Down => {}
+            Key::Tab if m.shift => return self.outline_promote().map(|_| true),
+            Key::Tab => return self.outline_demote().map(|_| true),
+            Key::Enter => return self.outline_enter().map(|_| true),
+            Key::Backspace | Key::Delete => return self.outline_delete(k == Key::Backspace).map(|_| true),
+            Key::Char(_) if !m.ctrl && !m.alt => {
+                let s: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
                 if s.is_empty() {
                     return Ok(false);
                 }
@@ -280,7 +280,7 @@ impl App {
     }
 }
 
-impl VistaLaminas {
+impl SlidesView {
     /// Whether the line's slide has a placeholder for it.
     fn outline_writable(&self, li: usize) -> bool {
         let o = &self.extra.outline;
@@ -296,21 +296,21 @@ impl App {
         let (li, c) = o.cur;
         let ln = o.lines[li].clone();
         let b = byte(&ln.text, c);
-        let resto = ln.text[b..].to_string();
+        let rest = ln.text[b..].to_string();
         if ln.title {
             // A new slide after this one, with the rest of the title.
             o.lines[li].text.truncate(b);
             let s = ln.slide;
-            let antes = v.outline_of(s);
+            let before = v.outline_of(s);
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            e.cerrar_grupo();
+            e.close_group();
             // One undo step.
-            let k = e.agrupar(|e| {
-                e.set_outline(s, &antes, false)?;
-                let k = e.nueva_diapositiva(Some(s), NEW_LAYOUT)?;
-                if !resto.is_empty() {
+            let k = e.group(|e| {
+                e.set_outline(s, &before, false)?;
+                let k = e.new_slide(Some(s), NEW_LAYOUT)?;
+                if !rest.is_empty() {
                     let mut x = e.outline(k);
-                    x.title = x.title.map(|_| resto.clone());
+                    x.title = x.title.map(|_| rest.clone());
                     e.set_outline(k, &x, false)?;
                 }
                 Ok(k)
@@ -325,7 +325,7 @@ impl App {
         }
         let o = &mut v.extra.outline;
         o.lines[li].text.truncate(b);
-        o.lines.insert(li + 1, Line { text: resto, ..ln.clone() });
+        o.lines.insert(li + 1, Line { text: rest, ..ln.clone() });
         o.cur = (li + 1, 0);
         v.outline_commit(ln.slide, false)
     }
@@ -356,10 +356,10 @@ impl App {
         if x.title || x.slide != y.slide {
             return Ok(());
         }
-        let largo = chars(&y.text);
+        let len = chars(&y.text);
         o.lines[a].text.push_str(&x.text);
         o.lines.remove(de);
-        o.cur = (a, largo);
+        o.cur = (a, len);
         v.outline_commit(x.slide, false)
     }
     /// Tab: a paragraph one level deeper; a title becomes the last paragraph of the slide before.
@@ -376,18 +376,18 @@ impl App {
             return Ok(());
         }
         let s = ln.slide;
-        let solo = !o.lines.iter().any(|l| l.slide == s && !l.title && !l.text.is_empty());
-        if s == 0 || !solo || o.no_body.get(s - 1).copied().unwrap_or(true) {
+        let only = !o.lines.iter().any(|l| l.slide == s && !l.title && !l.text.is_empty());
+        if s == 0 || !only || o.no_body.get(s - 1).copied().unwrap_or(true) {
             return Err("solo un título sin texto puede pasar a la diapositiva anterior".into());
         }
         let e = v.editor.as_mut().ok_or("no se puede editar")?;
-        e.cerrar_grupo();
+        e.close_group();
         let mut prev = e.outline(s - 1);
         let k = prev.body.as_ref().map_or(0, |b| b.len());
         prev.body.get_or_insert_with(Vec::new).push((0, ln.text.clone()));
-        e.agrupar(|e| {
+        e.group(|e| {
             e.set_outline(s - 1, &prev, false)?;
-            e.borrar_diapositiva(s)
+            e.delete_slide(s)
         })?;
         v.outline_ready();
         let o = &mut v.extra.outline;
@@ -414,22 +414,22 @@ impl App {
             return v.outline_commit(ln.slide, false);
         }
         let s = ln.slide;
-        let resto: Vec<(u8, String)> = o.lines[li + 1..].iter().take_while(|l| l.slide == s).map(|l| (l.level, l.text.clone())).collect();
+        let rest: Vec<(u8, String)> = o.lines[li + 1..].iter().take_while(|l| l.slide == s).map(|l| (l.level, l.text.clone())).collect();
         let e = v.editor.as_mut().ok_or("no se puede editar")?;
-        e.cerrar_grupo();
+        e.close_group();
         // Lines from `li` on were taken out of the slide above.
-        let mut arriba = e.outline(s);
-        if let Some(b) = arriba.body.as_mut() {
-            let k = b.len().saturating_sub(resto.len() + 1);
+        let mut top = e.outline(s);
+        if let Some(b) = top.body.as_mut() {
+            let k = b.len().saturating_sub(rest.len() + 1);
             b.truncate(k);
         }
-        let k = e.agrupar(|e| {
-            e.set_outline(s, &arriba, false)?;
-            let k = e.nueva_diapositiva(Some(s), NEW_LAYOUT)?;
+        let k = e.group(|e| {
+            e.set_outline(s, &top, false)?;
+            let k = e.new_slide(Some(s), NEW_LAYOUT)?;
             let mut x = e.outline(k);
             x.title = x.title.map(|_| ln.text.clone());
             if let Some(b) = x.body.as_mut() {
-                *b = resto.clone();
+                *b = rest.clone();
             }
             e.set_outline(k, &x, false)?;
             Ok(k)

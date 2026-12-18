@@ -3,10 +3,10 @@
 //! ODF mixes text and elements inside a paragraph (`a <text:s/>b`), so the exact order of the
 //! children is needed. Prefixes are changed to the usual ones (`text:`, `w:`…) according to the
 //! declared namespace, so we do not depend on what the file's author called them.
-use ooxml::xml::desescapar;
+use ooxml::xml::unescape;
 
-const MAX_PROFUNDIDAD: usize = 256;
-const MAX_NODOS: usize = 8_000_000;
+const MAX_DEPTH: usize = 256;
+const MAX_NODES: usize = 8_000_000;
 
 #[derive(Debug, Default, Clone)]
 pub struct E {
@@ -21,7 +21,7 @@ pub enum H {
     T(String),
 }
 
-const ESPACIOS: &[(&str, &str)] = &[
+const NAMESPACES: &[(&str, &str)] = &[
     ("urn:oasis:names:tc:opendocument:xmlns:office:1.0", "office"),
     ("urn:oasis:names:tc:opendocument:xmlns:style:1.0", "style"),
     ("urn:oasis:names:tc:opendocument:xmlns:text:1.0", "text"),
@@ -56,61 +56,61 @@ const ESPACIOS: &[(&str, &str)] = &[
 ];
 
 impl E {
-    pub fn es(&self, n: &str) -> bool {
+    pub fn is(&self, n: &str) -> bool {
         self.n == n
     }
-    pub fn atr(&self, k: &str) -> Option<&str> {
+    pub fn attr(&self, k: &str) -> Option<&str> {
         self.a.iter().find(|(x, _)| x == k).map(|(_, v)| v.as_str())
     }
     pub fn elems(&self) -> impl Iterator<Item = &E> {
         self.h.iter().filter_map(|h| if let H::E(e) = h { Some(e) } else { None })
     }
-    pub fn hijo(&self, n: &str) -> Option<&E> {
+    pub fn child(&self, n: &str) -> Option<&E> {
         self.elems().find(|e| e.n == n)
     }
-    pub fn hijos<'a>(&'a self, n: &'a str) -> impl Iterator<Item = &'a E> {
+    pub fn children<'a>(&'a self, n: &'a str) -> impl Iterator<Item = &'a E> {
         self.elems().filter(move |e| e.n == n)
     }
-    pub fn ruta(&self, p: &[&str]) -> Option<&E> {
-        p.iter().try_fold(self, |e, n| e.hijo(n))
+    pub fn path(&self, p: &[&str]) -> Option<&E> {
+        p.iter().try_fold(self, |e, n| e.child(n))
     }
     /// First descendant with that name.
-    pub fn buscar(&self, n: &str) -> Option<&E> {
-        self.elems().find_map(|e| if e.n == n { Some(e) } else { e.buscar(n) })
+    pub fn find(&self, n: &str) -> Option<&E> {
+        self.elems().find_map(|e| if e.n == n { Some(e) } else { e.find(n) })
     }
     /// All the text inside, concatenated.
-    pub fn texto(&self) -> String {
+    pub fn text(&self) -> String {
         let mut o = String::new();
-        self.texto_en(&mut o);
+        self.text_into(&mut o);
         o
     }
-    fn texto_en(&self, o: &mut String) {
+    fn text_into(&self, o: &mut String) {
         for h in &self.h {
             match h {
                 H::T(t) => o.push_str(t),
-                H::E(e) => e.texto_en(o),
+                H::E(e) => e.text_into(o),
             }
         }
     }
 }
 
 /// Reads a whole XML document. No DOCTYPE (avoids expanding entities), with depth and size limits.
-pub fn leer(b: &[u8]) -> Result<E, String> {
-    let mal = |s: &str| format!("XML dañado: {s}");
+pub fn read(b: &[u8]) -> Result<E, String> {
+    let bad = |s: &str| format!("XML dañado: {s}");
     let s = String::from_utf8_lossy(b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b));
     let s: &str = &s;
     // File prefix → normal prefix. The declarations are almost always on the root,
     // so one table for the whole file is enough.
-    let mut mapa: Vec<(String, String)> = vec![];
-    let mut pila: Vec<E> = vec![];
-    let mut nodos = 0usize;
+    let mut mapping: Vec<(String, String)> = vec![];
+    let mut stack: Vec<E> = vec![];
+    let mut nodes = 0usize;
     let mut i = 0;
     while i < s.len() {
         let r = &s[i..];
         if !r.starts_with('<') {
             let n = r.find('<').unwrap_or(r.len());
-            if let Some(p) = pila.last_mut() {
-                let t = desescapar(r[..n].as_bytes());
+            if let Some(p) = stack.last_mut() {
+                let t = unescape(r[..n].as_bytes());
                 if let Some(H::T(x)) = p.h.last_mut() {
                     x.push_str(&t);
                 } else {
@@ -121,12 +121,12 @@ pub fn leer(b: &[u8]) -> Result<E, String> {
             continue;
         }
         if r.starts_with("<!--") {
-            i += r.find("-->").ok_or_else(|| mal("comentario sin cerrar"))? + 3;
+            i += r.find("-->").ok_or_else(|| bad("comentario sin cerrar"))? + 3;
             continue;
         }
         if let Some(c) = r.strip_prefix("<![CDATA[") {
-            let f = c.find("]]>").ok_or_else(|| mal("CDATA sin cerrar"))?;
-            if let Some(p) = pila.last_mut() {
+            let f = c.find("]]>").ok_or_else(|| bad("CDATA sin cerrar"))?;
+            if let Some(p) = stack.last_mut() {
                 match p.h.last_mut() {
                     Some(H::T(x)) => x.push_str(&c[..f]),
                     _ => p.h.push(H::T(c[..f].to_string())),
@@ -136,11 +136,11 @@ pub fn leer(b: &[u8]) -> Result<E, String> {
             continue;
         }
         if r.starts_with("<?") {
-            i += r.find("?>").ok_or_else(|| mal("instrucción sin cerrar"))? + 2;
+            i += r.find("?>").ok_or_else(|| bad("instrucción sin cerrar"))? + 2;
             continue;
         }
         if r.starts_with("<!") {
-            return Err(mal("tiene DOCTYPE"));
+            return Err(bad("tiene DOCTYPE"));
         }
         let mut q = 0u8;
         let f = r
@@ -157,27 +157,27 @@ pub fn leer(b: &[u8]) -> Result<E, String> {
                 }
                 false
             })
-            .ok_or_else(|| mal("etiqueta sin cerrar"))?;
+            .ok_or_else(|| bad("etiqueta sin cerrar"))?;
         i += f + 1;
         let t = &r[1..f];
         if let Some(n) = t.strip_prefix('/') {
-            let e = pila.pop().ok_or_else(|| mal("cierre de más"))?;
+            let e = stack.pop().ok_or_else(|| bad("cierre de más"))?;
             let _ = n;
-            match pila.last_mut() {
+            match stack.last_mut() {
                 Some(p) => p.h.push(H::E(e)),
                 None => return Ok(e),
             }
             continue;
         }
-        let (t, vacia) = t.strip_suffix('/').map_or((t, false), |t| (t, true));
+        let (t, is_blank) = t.strip_suffix('/').map_or((t, false), |t| (t, true));
         let k = t.find(|c: char| c.is_ascii_whitespace()).unwrap_or(t.len());
-        let crudos = atributos(&t[k..]);
-        for (a, v) in &crudos {
+        let raw_attrs = attributes(&t[k..]);
+        for (a, v) in &raw_attrs {
             let p = if a == "xmlns" { Some("") } else { a.strip_prefix("xmlns:") };
             if let Some(p) = p {
-                if let Some((_, c)) = ESPACIOS.iter().find(|(u, _)| *u == v.as_str()) {
-                    mapa.retain(|(x, _)| x != p);
-                    mapa.push((p.to_string(), c.to_string()));
+                if let Some((_, c)) = NAMESPACES.iter().find(|(u, _)| *u == v.as_str()) {
+                    mapping.retain(|(x, _)| x != p);
+                    mapping.push((p.to_string(), c.to_string()));
                 }
             }
         }
@@ -187,63 +187,63 @@ pub fn leer(b: &[u8]) -> Result<E, String> {
             if p.is_empty() && !elem {
                 return n.to_string();
             }
-            match mapa.iter().find(|(x, _)| x == p) {
+            match mapping.iter().find(|(x, _)| x == p) {
                 Some((_, c)) if c != p => format!("{c}:{l}"),
                 _ => n.to_string(),
             }
         };
-        let e = E { n: normal(&t[..k], true), a: crudos.into_iter().filter(|(a, _)| !a.starts_with("xmlns")).map(|(a, v)| (normal(&a, false), v)).collect(), h: vec![] };
-        nodos += 1 + e.a.len();
-        if pila.len() >= MAX_PROFUNDIDAD {
+        let e = E { n: normal(&t[..k], true), a: raw_attrs.into_iter().filter(|(a, _)| !a.starts_with("xmlns")).map(|(a, v)| (normal(&a, false), v)).collect(), h: vec![] };
+        nodes += 1 + e.a.len();
+        if stack.len() >= MAX_DEPTH {
             return Err("El documento está anidado demasiado hondo.".into());
         }
-        if nodos > MAX_NODOS {
+        if nodes > MAX_NODES {
             return Err("El documento es demasiado grande.".into());
         }
-        if vacia {
-            match pila.last_mut() {
+        if is_blank {
+            match stack.last_mut() {
                 Some(p) => p.h.push(H::E(e)),
                 None => return Ok(e),
             }
         } else {
-            pila.push(e);
+            stack.push(e);
         }
     }
-    Err(mal("incompleto"))
+    Err(bad("incompleto"))
 }
 
-fn atributos(mut r: &str) -> Vec<(String, String)> {
+fn attributes(mut r: &str) -> Vec<(String, String)> {
     let mut v = vec![];
     while let Some(i) = r.find('=') {
         let k = r[..i].trim();
         let Some(q) = r[i + 1..].find(['"', '\'']) else { break };
-        let ini = i + 1 + q + 1;
-        let Some(f) = r[ini..].find(r.as_bytes()[ini - 1] as char) else { break };
-        v.push((k.to_string(), desescapar(r[ini..ini + f].as_bytes()).into_owned()));
-        r = &r[ini + f + 1..];
+        let begin = i + 1 + q + 1;
+        let Some(f) = r[begin..].find(r.as_bytes()[begin - 1] as char) else { break };
+        v.push((k.to_string(), unescape(r[begin..begin + f].as_bytes()).into_owned()));
+        r = &r[begin + f + 1..];
     }
     v
 }
 
 /// Escapes text and attributes.
-pub fn esc(s: &str) -> String {
-    ooxml::arbol::escapar(s)
+pub fn xml_escape(s: &str) -> String {
+    ooxml::tree::escape(s)
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn mixto_y_prefijos() {
+    fn mixed_and_prefixes() {
         let x = r#"<?xml version="1.0"?><o:doc xmlns:o="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:t="urn:oasis:names:tc:opendocument:xmlns:text:1.0"><t:p t:style-name="P&amp;1">a <t:s t:c="2"/>b<![CDATA[<c>]]></t:p></o:doc>"#;
-        let e = leer(x.as_bytes()).unwrap();
+        let e = read(x.as_bytes()).unwrap();
         assert_eq!(e.n, "office:doc");
-        let p = e.hijo("text:p").unwrap();
-        assert_eq!(p.atr("text:style-name"), Some("P&1"));
+        let p = e.child("text:p").unwrap();
+        assert_eq!(p.attr("text:style-name"), Some("P&1"));
         assert_eq!(p.h.len(), 3);
-        assert_eq!(p.texto(), "a b<c>");
-        assert!(leer(b"<!DOCTYPE x><x/>").is_err());
-        assert!(leer("<a>".repeat(400).as_bytes()).is_err());
-        assert!(leer(b"<a").is_err());
+        assert_eq!(p.text(), "a b<c>");
+        assert!(read(b"<!DOCTYPE x><x/>").is_err());
+        assert!(read("<a>".repeat(400).as_bytes()).is_err());
+        assert!(read(b"<a").is_err());
     }
 }
