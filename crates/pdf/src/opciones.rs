@@ -1,46 +1,46 @@
-//! Opciones de exportación: metadatos, marcadores, enlaces, comentarios e imágenes.
+//! Export options: metadata, bookmarks, links, comments and images.
 use crate::{cadena, n, Escritor};
 use std::collections::HashMap;
 use std::fmt::Write;
 
-/// Cómo se guardan las imágenes.
+/// How images are stored.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Calidad {
-    /// Como vienen; las JPEG pasan tal cual.
+    /// As they come; JPEGs pass through untouched.
     SinPerdidas,
-    /// Se vuelven a comprimir en JPEG con esta calidad (1 a 100).
+    /// Recompressed as JPEG with this quality (1 to 100).
     Jpeg(u8),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Imagenes {
     pub calidad: Calidad,
-    /// Puntos por pulgada como mucho, sobre el tamaño con que se ven.
+    /// Maximum dots per inch, relative to the size they are shown at.
     pub ppp: u32,
 }
 impl Default for Imagenes {
     fn default() -> Self {
-        // Más de 300 puntos por pulgada no se nota.
+        // More than 300 dots per inch is not noticeable.
         Imagenes { calidad: Calidad::SinPerdidas, ppp: 300 }
     }
 }
 
-/// Comentario sobre una parte de una página.
+/// Comment on part of a page.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Nota {
     pub pagina: usize,
-    /// x, y, ancho y alto de lo comentado; y desde arriba.
+    /// x, y, width and height of what is commented; y from the top.
     pub caja: [f32; 4],
     pub texto: String,
 }
 
-/// Entrada del índice lateral del lector de PDF.
+/// Entry of the PDF reader's side outline.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Marcador {
     pub titulo: String,
-    /// 1 es el nivel más alto.
+    /// 1 is the top level.
     pub nivel: u8,
     pub pagina: usize,
-    /// Desde el borde de arriba, en puntos.
+    /// From the top edge, in points.
     pub y: f32,
 }
 
@@ -50,11 +50,11 @@ pub struct Opciones {
     pub autor: String,
     pub asunto: String,
     pub marcadores: Vec<Marcador>,
-    /// Enlaces que se pueden pulsar, a la web y dentro del documento.
+    /// Clickable links, to the web and within the document.
     pub enlaces: bool,
-    /// Destino de los enlaces internos (`#nombre`): página y altura desde arriba.
+    /// Target of internal links (`#nombre`): page and height from the top.
     pub destinos: HashMap<String, (usize, f32)>,
-    /// Comentarios, que van como notas del PDF.
+    /// Comments, which go as PDF notes.
     pub notas: Vec<Nota>,
     pub imagenes: Imagenes,
 }
@@ -69,7 +69,7 @@ impl Opciones {
     }
 }
 
-/// Diccionario de información.
+/// Info dictionary.
 pub(crate) fn info(op: &Opciones) -> String {
     let mut s = format!("<</Title {}/Producer(RustyOffice)", cadena(&op.titulo));
     for (k, v) in [("Author", &op.autor), ("Subject", &op.asunto)] {
@@ -80,22 +80,22 @@ pub(crate) fn info(op: &Opciones) -> String {
     s + ">>"
 }
 
-/// Destino dentro del documento.
+/// Target within the document.
 pub(crate) fn destino(paginas: &[(usize, f32)], pagina: usize, y: f32) -> Option<String> {
     let (id, alto) = *paginas.get(pagina)?;
     Some(format!("[{id} 0 R/XYZ null {} null]", n((alto - y).clamp(0., alto))))
 }
 
-/// Escribe el árbol de marcadores y devuelve su objeto. `paginas`: objeto y alto de cada una.
+/// Writes the bookmark tree and returns its object. `paginas`: object and height of each one.
 pub(crate) fn esquema(w: &mut Escritor, m: &[Marcador], paginas: &[(usize, f32)]) -> Option<usize> {
-    // Solo los que llevan a una página que existe; como mucho 10 000.
+    // Only those that lead to a page that exists; 10,000 at most.
     let m: Vec<&Marcador> = m.iter().filter(|x| x.pagina < paginas.len() && !x.titulo.trim().is_empty()).take(10_000).collect();
     if m.is_empty() {
         return None;
     }
     let raiz = w.reservar();
     let ids: Vec<usize> = m.iter().map(|_| w.reservar()).collect();
-    // Padre de cada uno: el anterior de nivel menor. Los saltos de nivel no dejan huecos.
+    // Parent of each one: the previous one with a lower level. Level jumps leave no gaps.
     let mut padre: Vec<Option<usize>> = vec![None; m.len()];
     let mut pila: Vec<usize> = vec![];
     for i in 0..m.len() {
@@ -120,7 +120,7 @@ pub(crate) fn esquema(w: &mut Escritor, m: &[Marcador], paginas: &[(usize, f32)]
             let _ = write!(s, "/Next {} 0 R", ids[*x]);
         }
         if let Some(h) = por_padre.get(&Some(i)) {
-            // Negativo: el lector lo enseña cerrado. Solo se abre el primer nivel.
+            // Negative: the reader shows it collapsed. Only the first level is expanded.
             let _ = write!(s, "/First {} 0 R/Last {} 0 R/Count -{}", ids[h[0]], ids[h[h.len() - 1]], h.len());
         }
         if let Some(d) = destino(paginas, m[i].pagina, m[i].y) {
@@ -134,7 +134,7 @@ pub(crate) fn esquema(w: &mut Escritor, m: &[Marcador], paginas: &[(usize, f32)]
     Some(raiz)
 }
 
-/// Nota con un comentario, en la esquina de lo comentado.
+/// Note with a comment, at the corner of what is commented.
 pub(crate) fn nota(caja: [f32; 4], texto: &str, alto: f32) -> String {
     let (x, y) = (caja[0] + caja[2], alto - caja[1]);
     let t: String = texto.chars().take(4000).collect();

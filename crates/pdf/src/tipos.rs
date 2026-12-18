@@ -1,4 +1,4 @@
-//! Fuentes dentro del PDF: solo los glifos que se usan.
+//! Fonts inside the PDF: only the glyphs that are used.
 use crate::{comprimido, n, Escritor};
 use dibujo::Cara;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -8,11 +8,11 @@ use swash::scale::{image::Content, Render, ScaleContext, Source, StrikeWith};
 use swash::zeno::{Command, PathData};
 use swash::{tag_from_bytes, FontRef};
 
-/// Cómo se guarda una fuente.
+/// How a font is stored.
 enum Clase {
-    /// TrueType: cada código es el número de glifo.
+    /// TrueType: each code is the glyph number.
     TrueType,
-    /// Las demás se dibujan glifo a glifo, en grupos de 256.
+    /// The others are drawn glyph by glyph, in groups of 256.
     Dibujada { orden: Vec<u16>, codigos: HashMap<u16, (usize, u8)> },
 }
 pub struct Fuente {
@@ -23,11 +23,11 @@ pub struct Fuente {
     con_texto: Vec<bool>,
     /// Advance per glyph; negative until looked up.
     anchos: Vec<f32>,
-    /// Objetos reservados: uno por grupo.
+    /// Reserved objects: one per group.
     pub objetos: Vec<usize>,
 }
 
-/// Código de glifo en hexadecimal, sin reservar memoria: se pide una vez por letra.
+/// Glyph code in hexadecimal, without allocating: it is requested once per letter.
 pub struct Hex([u8; 4], usize);
 impl Hex {
     fn de(v: u32, cifras: usize) -> Hex {
@@ -61,7 +61,7 @@ impl Fuente {
     pub fn cara(&self) -> &Cara {
         &self.cara
     }
-    /// Apunta que se usa un glifo. Devuelve su grupo y su código en hexadecimal.
+    /// Records that a glyph is used. Returns its group and its code in hexadecimal.
     pub fn usar(&mut self, g: u16, texto: &str, w: &mut Escritor) -> (usize, Hex) {
         let i = g as usize;
         if !self.con_texto.get(i).copied().unwrap_or(false) {
@@ -90,7 +90,7 @@ impl Fuente {
             }
         }
     }
-    /// Avance en cuerpos.
+    /// Advance in ems.
     pub fn ancho(&mut self, g: u16) -> f32 {
         let i = g as usize;
         if let Some(a) = self.anchos.get(i).filter(|a| **a >= 0.) {
@@ -126,7 +126,7 @@ impl Fuente {
         let archivo = w.flujo(&format!("/Length1 {}", datos.len()), &datos);
         let m = f.metrics(&[]);
         let k = 1000. / m.units_per_em.max(1) as f32;
-        // Nombre con prefijo: es un subconjunto de la fuente.
+        // Prefixed name: it is a subset of the font.
         let mut p = self.cara.clave;
         let pre: String = (0..6).map(|_| { let c = (b'A' + (p % 26) as u8) as char; p /= 26; c }).collect();
         let fam: String = self.cara.familia.chars().filter(char::is_ascii_alphanumeric).collect();
@@ -214,7 +214,7 @@ fn camino(s: &mut String, v: impl Iterator<Item = Command>) {
     }
 }
 
-/// Qué texto vale cada código, para poder buscar y copiar.
+/// Which text each code stands for, so it can be searched and copied.
 fn unicode<'a>(v: impl Iterator<Item = (String, &'a str)>, bytes: usize, w: &mut Escritor) -> usize {
     let fin = "F".repeat(bytes * 2);
     let mut s = format!("/CIDInit/ProcSet findresource begin 12 dict begin begincmap /CIDSystemInfo<</Registry(Adobe)/Ordering(UCS)/Supplement 0>>def /CMapName/Adobe-Identity-UCS def /CMapType 2 def 1 begincodespacerange <{}><{fin}> endcodespacerange\n", "0".repeat(bytes * 2));
@@ -238,7 +238,7 @@ fn u16_en(b: &[u8], i: usize) -> u16 {
 fn u32_en(b: &[u8], i: usize) -> u32 {
     b.get(i..i + 4).map_or(0, |b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
 }
-/// La fuente con los mismos números de glifo y sin el dibujo de los que no se usan.
+/// The font with the same glyph numbers and without the outlines of those not used.
 fn recortar(f: &FontRef, usados: &[u16]) -> Vec<u8> {
     let t = |n: &[u8; 4]| tabla(f, n).unwrap_or(&[]);
     let (glyf, loca, mut head) = (t(b"glyf"), t(b"loca"), t(b"head").to_vec());
@@ -246,7 +246,7 @@ fn recortar(f: &FontRef, usados: &[u16]) -> Vec<u8> {
     let num = u16_en(t(b"maxp"), 4) as usize;
     let sitio = |g: usize| if largo { u32_en(loca, g * 4) as usize } else { u16_en(loca, g * 2) as usize * 2 };
     let dibujo = |g: usize| if g < num { glyf.get(sitio(g)..sitio(g + 1)).unwrap_or(&[]) } else { &[] };
-    // Los compuestos arrastran a sus partes.
+    // Composite glyphs pull in their components.
     let mut todos: BTreeSet<usize> = [0].into();
     let mut cola: Vec<usize> = usados.iter().map(|g| *g as usize).collect();
     while let Some(g) = cola.pop() {
