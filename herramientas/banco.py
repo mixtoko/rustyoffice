@@ -15,7 +15,7 @@ GUIONES = {
     "xlsx": "c:300,300|" + "|".join(["t:1", "t:2", "t:3", "k:Intro"] * 3),
 }
 # Tolerated on top of the 10 %: the noise of a busy machine on small figures.
-TOLERANCIA = {"ms": 3.0, "MB": 2.0, "ticks": 3.0, "KB": 0.0}
+TOLERANCIA = {"ms": 5.0, "MB": 2.0, "ticks": 3.0, "KB": 0.0}
 ROJO, VERDE, FIN = "\033[31m", "\033[32m", "\033[0m"
 
 
@@ -210,6 +210,10 @@ def main():
     if "--compare" in a:
         ruta = op("--compare")
         ruta = ruta if ruta and not ruta.startswith("--") else BASE
+        cab = "".join(l for l in open(ruta) if l.startswith("#"))
+        if (m := re.search(r"load ([\d.]+)", cab)) and abs(float(m.group(1)) - carga) > 2:
+            print(f"{ROJO}Load was {m.group(1)} for the baseline and is {carga:.1f} now: small timings will not compare well; "
+                  f"use --against OLD_BINARY instead.{FIN}", file=sys.stderr)
         sys.exit(1 if comparar(leer(ruta), res, "base") else 0)
     if "--save" not in a:
         for (ar, m), v in sorted(res.items()):
