@@ -643,3 +643,23 @@ Hojas siguientes	Planilhas seguintes
 Nombre de la hoja	Nome da planilha
 Hoja {} de {}	Planilha {} de {}
 Letra más pequeña	Diminuir tamanho da fonte
+# Languages and Dictionaries
+Checo	Tcheco
+Polaco	Polonês
+Descargar	Baixar
+Diccionarios de LibreOffice para descargar	Dicionários do LibreOffice para baixar
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nada foi baixado para esse idioma: vem do sistema ou deste computador.
+Instalando {}… {} %	Instalando {}… {} %
+Instalar desde un archivo .oxt…	Instalar de um arquivo .oxt…
+Ninguno: descarga uno de la lista de abajo.	Nenhum: baixe um da lista abaixo.
+Quitar el descargado	Remover o baixado
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Só baixa ao clicar em “Baixar”, por HTTPS, de {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	Têm suas próprias licenças livres (GPL, LGPL, MPL…): são baixados à parte, não fazem
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	parte do RustyOffice. Cada arquivo é verificado antes de ser instalado.
+Ya se está instalando un diccionario	Já está sendo instalado um dicionário
+descargado	baixado
+no hay carpeta de datos del usuario	não há pasta de dados do usuário
+sinónimos	sinônimos
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — ortografia: {} · hifenização: {} · sinônimos: {}
+Cancelar la descarga	Cancelar o download
+Descarga cancelada	Download cancelado

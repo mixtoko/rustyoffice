@@ -2105,3 +2105,61 @@ Hoja {} de {}	Foglio {} di {}
 Selección {}{}:{}{}	Selezione {}{}:{}{}
 {} y {} más	{} e altri {}
 Letra más pequeña	Riduci dimensione carattere
+# Languages and Dictionaries
+Australia	Australia
+Austria	Austria
+Canadá	Canada
+Colombia	Colombia
+Suiza	Svizzera
+Idiomas y diccionarios…	Lingue e dizionari…
+Idiomas y diccionarios	Lingue e dizionari
+Checo	Ceco
+Croata	Croato
+Danés	Danese
+Eslovaco	Slovacco
+Esloveno	Sloveno
+Finés	Finlandese
+Griego	Greco
+Hebreo	Ebraico
+Húngaro	Ungherese
+Noruego (bokmål)	Norvegese (bokmål)
+Noruego (nynorsk)	Norvegese (nynorsk)
+Occitano	Occitano
+Polaco	Polacco
+Rumano	Rumeno
+Ruso	Russo
+Sueco	Svedese
+Turco	Turco
+Ucraniano	Ucraino
+Árabe	Arabo
+Descargar	Scarica
+Diccionarios de LibreOffice para descargar	Dizionari di LibreOffice da scaricare
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Per questa lingua non è stato scaricato nulla: la fornisce il sistema o questo computer.
+Extensión de LibreOffice	Estensione di LibreOffice
+Idiomas que se pueden revisar	Lingue che si possono controllare
+Instalado: {}	Installato: {}
+Instalando {}… {} %	Installazione di {}… {} %
+Instalar desde un archivo .oxt…	Installa da un file .oxt…
+Instalar diccionarios	Installa dizionari
+Licencia ({}): {}	Licenza ({}): {}
+Ninguno: descarga uno de la lista de abajo.	Nessuno: scaricane uno dall'elenco qui sotto.
+No se pudo: {}	Non riuscito: {}
+Quitado: {}	Rimosso: {}
+Quitar el descargado	Rimuovi quello scaricato
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Si scarica solo premendo «Scarica», tramite HTTPS, da {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	Hanno licenze libere proprie (GPL, LGPL, MPL…): si scaricano a parte e non fanno
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	parte di RustyOffice. Ogni file viene verificato prima dell'installazione.
+Ya se está instalando un diccionario	È già in corso l'installazione di un dizionario
+del equipo	questo computer
+del sistema	il sistema
+descargado	scaricato
+error interno	errore interno
+guiones	sillabazione
+no hay carpeta de datos del usuario	nessuna cartella dei dati utente
+no se pudo empezar	impossibile avviare
+ortografía	ortografia
+sinónimos	sinonimi
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — ortografia: {} · sillabazione: {} · sinonimi: {}
+{}: {} ({})	{}: {} ({})
+Cancelar la descarga	Annulla il download
+Descarga cancelada	Download annullato

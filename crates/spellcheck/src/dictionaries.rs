@@ -1,15 +1,97 @@
 //! Where hyphenation patterns (`hyph_*.dict`) and thesauri (`th_*.idx` + `.dat`) are looked for:
 //! the spell checker's folders plus the usual system folders for them and LibreOffice's own
-//! dictionary extensions.
+//! dictionary extensions. Dictionaries the user installed from Tools > Languages and
+//! Dictionaries live in a folder of their own (`user_root`), one subfolder per language, and are
+//! looked up first on every system.
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
+
+/// Which family of systems a folder layout is for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum System {
+    Windows,
+    MacOs,
+    /// Linux and the BSDs: the XDG folders.
+    Unix,
+}
+impl System {
+    pub fn current() -> System {
+        if cfg!(windows) {
+            System::Windows
+        } else if cfg!(target_os = "macos") {
+            System::MacOs
+        } else {
+            System::Unix
+        }
+    }
+}
+
+/// `…/rustyoffice/dictionaries`, where the dictionaries manager installs: on Linux and BSD
+/// `$XDG_DATA_HOME/rustyoffice/dictionaries` (`~/.local/share/…`), on Windows
+/// `%LOCALAPPDATA%\rustyoffice\dictionaries` and on macOS
+/// `~/Library/Application Support/rustyoffice/dictionaries`.
+/// `RUSTYOFFICE_USER_DICTIONARIES` replaces it (tests).
+pub fn user_root() -> Option<PathBuf> {
+    if let Some(v) = std::env::var_os("RUSTYOFFICE_USER_DICTIONARIES") {
+        return Some(PathBuf::from(v)).filter(|p| p.is_absolute());
+    }
+    user_root_for(System::current(), &|k| std::env::var_os(k))
+}
+/// The same for a given system and environment.
+pub fn user_root_for(s: System, env: &dyn Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    // A relative value would depend on the current folder: ignored, as XDG says.
+    let abs = |k: &str| env(k).filter(|v| !v.is_empty()).map(PathBuf::from).filter(|p| p.is_absolute());
+    let base = match s {
+        System::Windows => abs("LOCALAPPDATA").or_else(|| abs("APPDATA"))?,
+        System::MacOs => abs("HOME")?.join("Library").join("Application Support"),
+        System::Unix => abs("XDG_DATA_HOME").or_else(|| abs("HOME").map(|h| h.join(".local").join("share")))?,
+    };
+    Some(base.join("rustyoffice").join("dictionaries"))
+}
+/// A folder name that can be a language code (`es_ES`, `ca-valencia`): nothing that walks
+/// out of the folder or hides.
+pub(crate) fn plain_code(n: &str) -> bool {
+    !n.is_empty() && n.len() <= 32 && n.as_bytes()[0].is_ascii_alphabetic() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') && !windows_device(n)
+}
+/// A name Windows takes for a device whatever the folder or extension (`COM1.dic`, `nul.aff`):
+/// opening it would write to a port or wait forever.
+pub(crate) fn windows_device(n: &str) -> bool {
+    let stem = n.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let numbered = |p: &str| stem.strip_prefix(p).is_some_and(|d| matches!(d, "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"));
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
+}
+/// The language subfolders of the user's dictionaries folder, sorted.
+pub fn user_dirs_in(root: &Path) -> Vec<PathBuf> {
+    let Ok(l) = std::fs::read_dir(root) else { return vec![] };
+    let mut v: Vec<PathBuf> = l
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter(|e| e.file_name().to_str().is_some_and(plain_code))
+        .map(|e| e.path())
+        .take(500)
+        .collect();
+    v.sort();
+    v
+}
+/// The user's language folders, or none in tests that give their own folders.
+pub fn user_dirs() -> Vec<PathBuf> {
+    if crate::test_folders().is_some() {
+        return vec![];
+    }
+    let Some(r) = user_root() else { return vec![] };
+    // Once per run: an installation cut short (power cut) is finished or undone.
+    static RECOVER: std::sync::Once = std::sync::Once::new();
+    RECOVER.call_once(|| crate::install::recover(&r));
+    user_dirs_in(&r)
+}
 
 /// Folders to look in, in order of preference.
 pub fn folders() -> Vec<PathBuf> {
     // Tests give their own folders and nothing else.
-    if std::env::var_os("RUSTYOFFICE_DICTIONARIES").or_else(|| std::env::var_os("OFICINA_DICCIONARIOS")).is_some() {
+    if crate::test_folders().is_some() {
         return crate::dirs();
     }
-    let mut v = vec![];
+    let mut v = user_dirs();
     let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
     if let Some(d) = data.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share"))) {
         v.push(d.join("hyphen"));
@@ -25,7 +107,8 @@ pub fn folders() -> Vec<PathBuf> {
         d.sort();
         v.extend(d);
     }
-    v.dedup();
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|p| seen.insert(p.clone()));
     v
 }
 
