@@ -24,6 +24,7 @@ mod ecuacion;
 mod hoja;
 mod consola;
 mod laminas;
+mod autocorreccion;
 mod maqueta;
 mod ortografia;
 mod papel;
@@ -948,6 +949,7 @@ impl App {
         self.pintar_ecuacion(&mut o, aw, ah, t);
         self.pintar_dialogo_folio(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
+        self.pintar_completado(&mut o, t);
         self.pintar_maq(&mut o, aw, ah, t);
         self.pintar_dialogo(&mut o, aw, ah, t);
         self.pintar_comun(&mut o, aw, ah, t);
@@ -2037,6 +2039,9 @@ impl App {
             return;
         }
         self.raton = (x, y);
+        if self.pregunta.is_none() && self.dialogo.is_none() && self.menu_palabra_campo(x, y) {
+            return;
+        }
         if self.pregunta.is_some() || self.dialogo.is_some() || !self.confirmar_celda(0, 0) {
             return;
         }
@@ -2204,6 +2209,10 @@ impl App {
                     c.tecla(k, m, texto);
                 }
             }
+            return None;
+        }
+        // Ctrl+Z right after an AutoCorrect change in a text field undoes just that.
+        if m.ctrl && !m.mayus && k == Tecla::Letra('z') && self.deshacer_auto_campo() {
             return None;
         }
         if let Some(r) = self.tecla_maq(k, m, texto) {

@@ -1,6 +1,7 @@
 //! Corrector ortográfico con los diccionarios de Hunspell instalados en el sistema.
 //! El motor es `spellbook`; aquí se buscan los diccionarios, se pasan a UTF-8,
 //! se cortan los textos en palabras y se guarda el diccionario personal.
+pub mod autocorreccion;
 mod palabras;
 mod personal;
 

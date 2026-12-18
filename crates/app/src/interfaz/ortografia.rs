@@ -1,7 +1,11 @@
-//! Ortografía en Folio: menú de una palabra subrayada, menú Herramientas y revisión con F7.
+//! Ortografía en las tres aplicaciones: menú de una palabra subrayada, menú Herramientas y
+//! revisión con F7. Lo propio de RustyCalc y RustyImpress está en `otras`.
 use super::*;
+use crate::vista_hoja::ortografia::ErratasHoja;
 use crate::vista_word::ortografia::{Compartido, Errata, Revisor};
 use std::time::Duration;
+
+mod otras;
 
 const MAX_SUG: usize = 5;
 /// Lo más que se esperan las sugerencias antes de abrir el menú sin ellas.
@@ -26,14 +30,31 @@ pub(super) enum Oo {
     Elegir(u8),
     Cerrar,
     Autocorreccion,
+    /// The AutoCorrect options dialog.
+    OpcionesAuto,
     Nada,
 }
 
+/// Where a misspelled word is, in each kind of document.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Donde {
+    Word { pag: usize, errata: Errata },
+    /// Bytes of a cell's text.
+    Celda { hoja: usize, f: u32, c: u32, a: usize, b: usize },
+    /// The cell being edited, or the notes being written.
+    Campo { a: usize, b: usize },
+    /// Text of a slide (positions in its page), and once known, its shape and paragraph.
+    Diapo { i: usize, errata: Errata, pos: Option<(u32, u32, presentacion::edicion::PosT, presentacion::edicion::PosT)> },
+    Notas { i: usize, a: usize, b: usize },
+}
+
 /// Palabra del menú o del panel.
-struct Palabra {
+pub(super) struct Palabra {
     pestana: u64,
-    pag: usize,
-    errata: Errata,
+    donde: Donde,
+    palabra: String,
+    /// Código del diccionario con que se miró.
+    idioma: String,
     /// Sin calcular todavía.
     sug: Option<Vec<String>>,
 }
@@ -53,17 +74,26 @@ pub(super) struct Ortografia {
     en_menu: Option<(f32, f32)>,
     panel: Option<Panel>,
     pub autocorreccion: bool,
+    pub auto: super::autocorreccion::Auto,
     idiomas: Vec<String>,
+    /// Checks the text fields: the cell being edited and the speaker notes.
+    campos: ErratasHoja,
+    /// Underlined words of those fields in the last frame, for the right click.
+    vistos: Vec<(Caja, Donde, String)>,
 }
 
 impl Ortografia {
     pub fn nueva(emisor: Emisor) -> Ortografia {
-        let (revisar, auto) = leer_ajustes();
+        let (revisar, auto, reglas) = leer_ajustes();
         let rev = Revisor::compartido(Some(emisor));
         if let Ok(mut r) = rev.lock() {
             r.activa = revisar;
         }
-        Ortografia { rev, palabra: None, en_menu: None, panel: None, autocorreccion: auto, idiomas: vec![] }
+        let mut campos = ErratasHoja::default();
+        campos.rev = Some(rev.clone());
+        let mut auto_ = super::autocorreccion::Auto::default();
+        auto_.reglas = reglas;
+        Ortografia { rev, palabra: None, en_menu: None, panel: None, autocorreccion: auto, auto: auto_, idiomas: vec![], campos, vistos: vec![] }
     }
 }
 
@@ -74,18 +104,13 @@ fn ajustes() -> Option<PathBuf> {
     }
     ::ortografia::Personal::ruta_por_defecto().map(|p| p.with_file_name("ortografia"))
 }
-/// Revisar al escribir y autocorrección; las dos encendidas salvo que se apagaran.
+/// Revisar al escribir, autocorrección y sus reglas; todo encendido salvo que se apagara.
 /// En las pruebas de otras partes la autocorrección no está, para que lo tecleado quede tal cual.
-fn leer_ajustes() -> (bool, bool) {
+fn leer_ajustes() -> (bool, bool, ::ortografia::autocorreccion::Opciones) {
     let t = ajustes().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
-    (!t.lines().any(|l| l.trim() == "revisar=no"), !cfg!(test) && !t.lines().any(|l| l.trim() == "autocorreccion=no"))
-}
-fn guardar_ajustes(revisar: bool, auto: bool) {
-    if let Some(p) = ajustes() {
-        let _ = p.parent().map(std::fs::create_dir_all);
-        let si = |b: bool| if b { "si" } else { "no" };
-        let _ = std::fs::write(p, format!("revisar={}\nautocorreccion={}\n", si(revisar), si(auto)));
-    }
+    let mut reglas = ::ortografia::autocorreccion::Opciones::default();
+    reglas.leer(&t);
+    (!t.lines().any(|l| l.trim() == "revisar=no"), !cfg!(test) && !t.lines().any(|l| l.trim() == "autocorreccion=no"), reglas)
 }
 
 /// `es_ES` → «Español (España)».
@@ -129,27 +154,54 @@ impl App {
         // Un pánico con el revisor tomado no debe dejarlo inservible.
         self.orto.rev.lock().unwrap_or_else(|e| e.into_inner())
     }
+    pub(super) fn guardar_ajustes_orto(&self) {
+        if let Some(p) = ajustes() {
+            let _ = p.parent().map(std::fs::create_dir_all);
+            let si = |b: bool| if b { "si" } else { "no" };
+            let t = format!("revisar={}\nautocorreccion={}\n{}", si(self.rev().activa), si(self.orto.autocorreccion), self.orto.auto.reglas.escribir());
+            let _ = std::fs::write(p, t);
+        }
+    }
     fn vista_word(&mut self) -> Option<&mut VistaWord> {
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Word(v)) if v.laminas.is_none() => Some(v),
             _ => None,
         }
     }
+    /// The tab can be spell checked: a text document, a workbook or a presentation.
+    fn orto_revisable(&self) -> bool {
+        matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none()) || matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Laminas(_)))
+    }
     /// Antes de dibujar: el documento a la vista usa el revisor de la aplicación.
     pub(super) fn enganchar_ortografia(&mut self) {
+        self.orto.vistos.clear();
         let r = self.orto.rev.clone();
-        if let Some(v) = self.vista_word() {
-            v.erratas.rev.get_or_insert(r);
+        match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            Some(Vista::Word(v)) if v.laminas.is_none() => {
+                v.erratas.rev.get_or_insert(r);
+            }
+            Some(Vista::Hoja(v)) => {
+                v.orto.rev.get_or_insert(r);
+            }
+            Some(Vista::Laminas(v)) => {
+                v.erratas.rev.get_or_insert(r);
+            }
+            _ => {}
         }
     }
     /// Ha terminado algo en otro hilo: diccionarios o sugerencias.
     pub(super) fn ortografia_lista(&mut self) {
         self.rev().recoger();
+        // The panel was waiting for a dictionary (and so has no word yet).
+        if self.orto.panel.as_ref().is_some_and(|p| p.mensaje == Some(CARGANDO)) {
+            self.buscar_en_panel();
+            return;
+        }
         let Some(p) = &self.orto.palabra else { return };
         if p.sug.is_some() {
             return;
         }
-        let s = self.rev().sugerencias_ya(&p.errata.idioma, &p.errata.palabra);
+        let s = self.rev().sugerencias_ya(&p.idioma, &p.palabra);
         if let Some(p) = &mut self.orto.palabra {
             p.sug = s;
         }
@@ -160,14 +212,11 @@ impl App {
                 }
             }
         }
-        if self.orto.panel.as_ref().is_some_and(|p| p.mensaje == Some(CARGANDO)) {
-            self.buscar_en_panel();
-        }
     }
     /// Sugerencias al momento si salen pronto; si no, llegan luego por `ortografia_lista`.
     fn sugerir(&mut self) {
         let Some(p) = &self.orto.palabra else { return };
-        let (idioma, w) = (p.errata.idioma.clone(), p.errata.palabra.clone());
+        let (idioma, w) = (p.idioma.clone(), p.palabra.clone());
         let ya = self.rev().sugerencias_ya(&idioma, &w);
         let s = ya.or_else(|| {
             let rx = self.rev().pedir_sugerencias(&idioma, &w, MAX_SUG)?;
@@ -179,20 +228,28 @@ impl App {
     }
     /// Clic derecho sobre una palabra subrayada: su menú. Devuelve si lo era.
     pub(super) fn menu_palabra(&mut self, x: f32, y: f32) -> bool {
-        let id = self.pestanas.get(self.actual).map(|p| p.id);
-        let Some(v) = self.vista_word() else { return false };
-        if v.errata_en(x, y).is_none() {
-            return false;
-        }
-        v.pulsar(x, y, false, 1);
-        // Puede recomponer las páginas: la palabra se busca otra vez.
-        let _ = self.preparar_word();
-        let Some((pag, errata)) = self.vista_word().and_then(|v| v.errata_en(x, y)) else { return false };
-        self.orto.palabra = Some(Palabra { pestana: id.unwrap_or(0), pag, errata, sug: None });
+        let id = self.pestanas.get(self.actual).map_or(0, |p| p.id);
+        let hallada = match self.vista() {
+            Some(Vista::Word(_)) => self.palabra_word_en(x, y),
+            Some(Vista::Hoja(_) | Vista::Laminas(_)) => self.palabra_otra_en(x, y),
+            _ => None,
+        };
+        let Some((donde, palabra, idioma)) = hallada else { return false };
+        self.orto.palabra = Some(Palabra { pestana: id, donde, palabra, idioma, sug: None });
         self.sugerir();
         self.orto.en_menu = Some((x, y));
         self.abrir_menu(x, y, self.opciones_palabra());
         true
+    }
+    fn palabra_word_en(&mut self, x: f32, y: f32) -> Option<(Donde, String, String)> {
+        let v = self.vista_word()?;
+        v.errata_en(x, y)?;
+        v.pulsar(x, y, false, 1);
+        // Puede recomponer las páginas: la palabra se busca otra vez.
+        let _ = self.preparar_word();
+        let (pag, errata) = self.vista_word().and_then(|v| v.errata_en(x, y))?;
+        let (w, i) = (errata.palabra.clone(), errata.idioma.clone());
+        Some((Donde::Word { pag, errata }, w, i))
     }
     fn opciones_palabra(&self) -> Vec<barra::Opcion> {
         let Some(p) = &self.orto.palabra else { return vec![] };
@@ -211,16 +268,18 @@ impl App {
     }
     fn opciones_herramientas(&self) -> Vec<barra::Opcion> {
         let (activa, auto) = (self.rev().activa, self.orto.autocorreccion);
-        let marca = |si: bool, s: &str| format!("{}{s}", if si { "✓ " } else { "     " });
+        let marca = |si: bool, s: &str| format!("{}{}", if si { "✓ " } else { "     " }, crate::idioma::tr(s));
         let mut v = vec![];
-        // Spell checking and mail merge are for texts only; preferences are for everything.
-        if matches!(self.vista(), Some(Vista::Word(w)) if w.laminas.is_none()) {
+        // Spell checking in texts, workbooks and presentations; mail merge in texts;
+        // preferences are for everything.
+        if self.orto_revisable() {
             v = vec![
                 op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
                 op(marca(activa, "Revisar al escribir"), "", Accion::Orto(Oo::Activar)),
                 op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
                 raya(),
                 op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
+                op(marca(false, "Opciones de autocorrección…"), "", Accion::Orto(Oo::OpcionesAuto)),
             ];
         }
         v.extend(self.opciones_correspondencia(&marca));
@@ -243,7 +302,34 @@ impl App {
             }
         }
         self.orto.autocorreccion = auto;
-        guardar_ajustes(revisar, auto);
+        self.guardar_ajustes_orto();
+    }
+    /// Language chosen for the whole document, if any.
+    fn idioma_elegido(&mut self) -> Option<Option<String>> {
+        match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            Some(Vista::Word(v)) if v.laminas.is_none() => Some(v.erratas.idioma.clone()),
+            Some(Vista::Hoja(v)) => Some(v.orto.idioma.clone()),
+            Some(Vista::Laminas(v)) => Some(v.erratas.idioma.clone()),
+            _ => None,
+        }
+    }
+    fn elegir_idioma(&mut self, elegido: Option<String>) {
+        match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            Some(Vista::Word(v)) if v.laminas.is_none() => {
+                v.erratas.idioma = elegido;
+                v.erratas.olvidar();
+            }
+            Some(Vista::Hoja(v)) => {
+                v.orto.idioma = elegido;
+                v.orto.olvidar();
+            }
+            Some(Vista::Laminas(v)) => {
+                v.erratas.idioma = elegido;
+                v.erratas.olvidar();
+            }
+            _ => {}
+        }
+        self.orto.campos.olvidar();
     }
     pub(super) fn orden_orto(&mut self, o: Oo) -> Option<Orden2> {
         match o {
@@ -254,24 +340,23 @@ impl App {
                 self.abrir_menu(self.pos_menu.0, self.pos_menu.1, self.opciones_herramientas());
             }
             Oo::Activar | Oo::Autocorreccion => {
-                let activa = {
+                if o == Oo::Activar {
                     let mut r = self.rev();
-                    if o == Oo::Activar {
-                        r.activa = !r.activa;
-                        r.version += 1;
-                    }
-                    r.activa
-                };
-                if o == Oo::Autocorreccion {
+                    r.activa = !r.activa;
+                    r.version += 1;
+                } else {
                     self.orto.autocorreccion = !self.orto.autocorreccion;
+                    self.orto.auto.sugerida = None;
                 }
-                guardar_ajustes(activa, self.orto.autocorreccion);
+                self.guardar_ajustes_orto();
             }
+            Oo::OpcionesAuto => self.abrir_opciones_auto(),
             Oo::MenuIdioma => {
                 self.orto.idiomas = ::ortografia::disponibles();
-                let actual = self.vista_word().map(|v| v.erratas.idioma.clone()).unwrap_or_default();
-                let marca = |si: bool, s: String| format!("{}{s}", if si { "✓ " } else { "     " });
-                let mut v = vec![op(marca(actual.is_none(), "El de cada texto".into()), "", Accion::Orto(Oo::Idioma(0)))];
+                let actual = self.idioma_elegido().unwrap_or_default();
+                let marca = |si: bool, s: String| format!("{}{}", if si { "✓ " } else { "     " }, crate::idioma::tr(&s));
+                let primero = if matches!(self.vista(), Some(Vista::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", nombre_idioma(crate::vista_word::ortografia::IDIOMA_DEFECTO)) };
+                let mut v = vec![op(marca(actual.is_none(), primero), "", Accion::Orto(Oo::Idioma(0)))];
                 if !self.orto.idiomas.is_empty() {
                     v.push(raya());
                 }
@@ -286,39 +371,29 @@ impl App {
             }
             Oo::Idioma(i) => {
                 let elegido = (i as usize).checked_sub(1).and_then(|i| self.orto.idiomas.get(i)).map(|c| c.replace('_', "-"));
-                if let Some(v) = self.vista_word() {
-                    v.erratas.idioma = elegido;
-                    v.erratas.olvidar();
-                }
+                self.elegir_idioma(elegido);
             }
             Oo::Cambiar(i) => {
                 let Some(p) = self.palabra_aqui() else { return None };
-                let (pag, e) = (p.pag, p.errata.clone());
                 let Some(nueva) = p.sug.as_ref().and_then(|s| s.get(i as usize)).cloned() else { return None };
+                let (donde, w) = (p.donde.clone(), p.palabra.clone());
                 self.orto.palabra = None;
-                let r = self.preparar_word();
-                let f = &mut self.fuentes;
-                let r = match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-                    Some(Vista::Word(v)) => r.and_then(|_| v.cambiar_errata(f, pag, &e, &nueva)),
-                    _ => Ok(()),
-                };
-                if let Err(e) = r {
+                if let Err(e) = self.cambiar_palabra(&donde, &w, &nueva) {
                     self.anotar(e);
                 }
                 if self.orto.panel.is_some() {
-                    if let Some(c) = self.vista_word().and_then(|v| v.donde_cursor()) {
+                    if let Some(c) = self.posicion_tras(&donde, nueva.len() as isize - w.len() as isize) {
                         self.mover_panel(c);
                     }
                 }
             }
             Oo::IgnorarTodo | Oo::Anadir | Oo::Ignorar => {
                 let Some(p) = self.palabra_aqui() else { return None };
-                let e = p.errata.clone();
-                let pag = p.pag;
+                let (w, donde) = (p.palabra.clone(), p.donde.clone());
                 match o {
-                    Oo::IgnorarTodo => self.rev().ignorar(&e.palabra),
+                    Oo::IgnorarTodo => self.rev().ignorar(&w),
                     Oo::Anadir => {
-                        let r = self.rev().anadir(&e.palabra);
+                        let r = self.rev().anadir(&w);
                         if let Err(x) = r {
                             self.anotar(x);
                         }
@@ -327,7 +402,15 @@ impl App {
                 }
                 self.orto.palabra = None;
                 if self.orto.panel.is_some() {
-                    self.mover_panel(if o == Oo::Ignorar { (pag, e.b.0, e.b.1) } else { (pag, e.a.0, e.a.1) });
+                    // Ignorar una vez sigue tras la palabra; lo demás la quita de todas partes.
+                    let c = match &donde {
+                        Donde::Word { pag, errata } if o == Oo::Ignorar => Some((*pag, errata.b.0, errata.b.1)),
+                        _ if o == Oo::Ignorar => self.posicion_tras(&donde, 0),
+                        _ => Some(clave(&donde)),
+                    };
+                    if let Some(c) = c {
+                        self.mover_panel(c);
+                    }
                 }
             }
             Oo::Revisar => self.abrir_panel(),
@@ -343,11 +426,43 @@ impl App {
         }
         None
     }
+    /// Changes a misspelled word, as an edit that can be undone.
+    fn cambiar_palabra(&mut self, donde: &Donde, w: &str, nueva: &str) -> Result<(), String> {
+        match donde {
+            Donde::Word { pag, errata } => {
+                self.preparar_word()?;
+                let f = &mut self.fuentes;
+                match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+                    Some(Vista::Word(v)) => v.cambiar_errata(f, *pag, errata, nueva),
+                    _ => Ok(()),
+                }
+            }
+            _ => self.cambiar_otra(donde, w, nueva),
+        }
+    }
+    /// Where the panel goes on from, after a word (and `d` more bytes if it changed).
+    fn posicion_tras(&mut self, donde: &Donde, d: isize) -> Option<(usize, usize, usize)> {
+        match donde {
+            Donde::Word { .. } => self.vista_word().and_then(|v| v.donde_cursor()),
+            _ => {
+                let (a, b, c) = clave(donde);
+                let fin = match donde {
+                    Donde::Celda { a, b, .. } | Donde::Notas { a, b, .. } => c + (b - a),
+                    Donde::Diapo { errata, .. } if errata.a.0 == errata.b.0 => c + (errata.b.1 - errata.a.1),
+                    _ => c + 1,
+                };
+                Some((a, b, (fin as isize + d).max(0) as usize))
+            }
+        }
+    }
 
     // ---------- Panel de F7 ----------
 
     fn abrir_panel(&mut self) {
-        if self.vista_word().is_none() {
+        if !self.orto_revisable() {
+            return;
+        }
+        if self.editando() && !self.confirmar_celda(0, 0) {
             return;
         }
         let _ = self.preparar_word();
@@ -360,7 +475,10 @@ impl App {
                 r.version += 1;
             }
         }
-        let inicio = self.vista_word().and_then(|v| v.donde_cursor()).unwrap_or_default();
+        let inicio = match self.vista() {
+            Some(Vista::Word(_)) => self.vista_word().and_then(|v| v.donde_cursor()).unwrap_or_default(),
+            _ => self.inicio_otra(),
+        };
         self.orto.panel = Some(Panel { desde: inicio, inicio, vuelta: inicio == (0, 0, 0), elegida: 0, mensaje: None });
         self.buscar_en_panel();
     }
@@ -371,27 +489,41 @@ impl App {
         }
         self.buscar_en_panel();
     }
+    /// Next misspelled word from a point up to another (or the end). `Err` while a
+    /// dictionary is loading.
+    fn siguiente_para_panel(&mut self, desde: (usize, usize, usize), hasta: Option<(usize, usize, usize)>) -> Result<Option<(Donde, String, String)>, ()> {
+        match self.vista() {
+            Some(Vista::Word(_)) => {
+                let Some(v) = self.vista_word() else { return Ok(None) };
+                Ok(v.siguiente_errata(desde, hasta)?.map(|(pag, e)| {
+                    let (w, i) = (e.palabra.clone(), e.idioma.clone());
+                    (Donde::Word { pag, errata: e }, w, i)
+                }))
+            }
+            _ => self.siguiente_otra(desde, hasta),
+        }
+    }
     /// Busca la siguiente palabra desconocida y la elige en el documento.
     fn buscar_en_panel(&mut self) {
         let id = self.pestanas.get(self.actual).map_or(0, |p| p.id);
         let Some(p) = &self.orto.panel else { return };
         let (desde, inicio, vuelta) = (p.desde, p.inicio, p.vuelta);
-        let Some(v) = self.vista_word() else {
+        if !self.orto_revisable() {
             self.orto.panel = None;
             return;
-        };
+        }
         // Primero hasta el final; luego desde el principio hasta donde se empezó.
         let tope = |vuelta: bool| (vuelta && inicio != (0, 0, 0)).then_some(inicio);
-        let mut r = v.siguiente_errata(desde, tope(vuelta));
+        let mut r = self.siguiente_para_panel(desde, tope(vuelta));
         let mut dio_vuelta = false;
         if matches!(r, Ok(None)) && !vuelta && inicio != (0, 0, 0) {
             dio_vuelta = true;
-            r = v.siguiente_errata((0, 0, 0), tope(true));
+            r = self.siguiente_para_panel((0, 0, 0), tope(true));
         }
         let (palabra, mensaje) = match r {
-            Ok(Some((pag, e))) => {
-                v.elegir_errata(pag, &e);
-                (Some(Palabra { pestana: id, pag, errata: e, sug: None }), None)
+            Ok(Some((donde, w, idioma))) => {
+                let donde = self.elegir_palabra(donde);
+                (Some(Palabra { pestana: id, donde, palabra: w, idioma, sug: None }), None)
             }
             Ok(None) => (None, Some(TERMINADO)),
             Err(()) => (None, Some(CARGANDO)),
@@ -407,16 +539,29 @@ impl App {
         self.orto.en_menu = None;
         self.sugerir();
     }
-    /// Tras escribir un espacio o un signo: dos mayúsculas iniciales y principio de frase.
+    /// Shows the word in the document, chosen; returns it with what was learnt on the way.
+    fn elegir_palabra(&mut self, donde: Donde) -> Donde {
+        if let Donde::Word { pag, errata } = &donde {
+            if let Some(v) = self.vista_word() {
+                v.elegir_errata(*pag, errata);
+            }
+            return donde;
+        }
+        self.elegir_otra(donde)
+    }
+    /// The word of the panel is still what is chosen in the document.
+    fn palabra_elegida(&mut self) -> bool {
+        let Some(p) = &self.orto.palabra else { return false };
+        let donde = p.donde.clone();
+        match (&donde, self.pestanas.get(self.actual).map(|p| &p.vista)) {
+            (Donde::Word { pag, errata }, Some(Vista::Word(v))) => v.errata_elegida(*pag, errata),
+            _ => self.elegida_otra(&donde),
+        }
+    }
+    /// Tras escribir un espacio o un signo: la autocorrección (ver `autocorreccion`).
     pub(super) fn autocorregir(&mut self, escrito: &str) {
-        let cierra = escrito.chars().last().is_some_and(|c| c.is_whitespace() || ",.;:!?)»\"".contains(c));
-        if !self.orto.autocorreccion || !cierra {
-            return;
-        }
-        let f = &mut self.fuentes;
-        if let Some(Vista::Word(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            let _ = v.autocorregir(f);
-        }
+        self.autocorregir_word(escrito, false);
+        self.completar_word(escrito);
     }
     pub(super) fn orto_panel_cerrado(&self) -> bool {
         self.orto.panel.is_none()
@@ -427,10 +572,7 @@ impl App {
             return false;
         }
         // Si se ha vuelto al documento (otro cursor), las teclas son suyas; Esc cierra igual.
-        let en_panel = match (&self.orto.palabra, self.pestanas.get(self.actual).map(|p| &p.vista)) {
-            (Some(p), Some(Vista::Word(v))) => v.errata_elegida(p.pag, &p.errata),
-            _ => false,
-        };
+        let en_panel = self.palabra_elegida();
         if k == Tecla::F7 && !en_panel {
             // Empieza otra vez desde donde esté ahora el cursor.
             self.abrir_panel();
@@ -461,12 +603,12 @@ impl App {
         true
     }
     pub(super) fn pintar_orto(&mut self, o: &mut Vec<Orden>, t: &Tema) {
-        if self.vista_word().is_none() {
+        if !self.orto_revisable() {
             return;
         }
         let Some(p) = &self.orto.panel else { return };
         let (elegida, mensaje) = (p.elegida, p.mensaje);
-        let pal = self.orto.palabra.as_ref().map(|p| (p.errata.palabra.clone(), p.errata.idioma.clone(), p.sug.clone()));
+        let pal = self.orto.palabra.as_ref().map(|p| (p.palabra.clone(), p.idioma.clone(), p.sug.clone()));
         let c = self.contenido;
         let n = pal.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
         let alto = if pal.is_some() { 170. + n as f32 * 24. } else { 96. };
@@ -548,6 +690,19 @@ impl App {
         (!v.is_empty()).then(|| v.join(", "))
     }
 }
+
+/// Order of a place in the document, for the F7 panel: page, text and byte in Writer;
+/// sheet, cell and byte in Calc; slide, text (or the notes, after it) and byte in Impress.
+fn clave(d: &Donde) -> (usize, usize, usize) {
+    match d {
+        Donde::Word { pag, errata } | Donde::Diapo { i: pag, errata, .. } => (*pag, errata.a.0, errata.a.1),
+        Donde::Celda { hoja, f, c, a, .. } => (*hoja, (*f as usize) << 16 | *c as usize, *a),
+        Donde::Notas { i, a, .. } => (*i, NOTAS, *a),
+        Donde::Campo { a, .. } => (0, 0, *a),
+    }
+}
+/// The notes come after every text of their slide.
+const NOTAS: usize = 1 << 40;
 
 const CARGANDO: &str = "Cargando el diccionario…";
 const TERMINADO: &str = "No quedan palabras por revisar.";
@@ -709,12 +864,12 @@ mod pruebas {
         vw(&mut b).al_principio();
         b.tecla(Tecla::F7, false);
         esperar_sug(&mut b);
-        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("camion"));
+        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.palabra.as_str()), Some("camion"));
         // Lo elegido en el documento es la palabra.
         assert_eq!(vw(&mut b).copiar(), "camion");
         b.tecla(Tecla::Intro, false);
         esperar_sug(&mut b);
-        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("casaa"));
+        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.palabra.as_str()), Some("casaa"));
         b.accion(Accion::Orto(Oo::Ignorar));
         assert_eq!(b.app.orto.panel.as_ref().and_then(|p| p.mensaje), Some(TERMINADO));
         assert_eq!(texto(&mut b), "uno camión dos casaa uno");
@@ -723,7 +878,7 @@ mod pruebas {
         // Con el cursor en otro sitio, Intro es del documento.
         b.tecla(Tecla::F7, false);
         esperar_sug(&mut b);
-        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.errata.palabra.as_str()), Some("casaa"));
+        assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.palabra.as_str()), Some("casaa"));
         vw(&mut b).al_principio();
         b.tecla(Tecla::Intro, false);
         assert_eq!(texto(&mut b), "\nuno camión dos casaa uno");
