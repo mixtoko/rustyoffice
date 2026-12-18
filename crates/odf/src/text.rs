@@ -8,10 +8,13 @@ mod formulas;
 mod model;
 mod odt_write;
 mod odt_read;
+mod typography;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod page_tests;
+#[cfg(test)]
+mod tests_typography;
 use crate::{Converted, ConvResult};
 pub(crate) use odt_read::{base64, extension};
 

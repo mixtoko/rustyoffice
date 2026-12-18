@@ -10,7 +10,7 @@ const SECTPR_ORDER: &[&str] = &[
 const BEFORE_BACKGROUND: &[&str] = &["writeProtection", "view", "zoom", "removePersonalInformation", "removeDateAndTime", "doNotDisplayPageBoundaries"];
 
 impl Editor {
-    fn settings_part(&mut self) -> R<usize> {
+    pub(super) fn settings_part(&mut self) -> R<usize> {
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"{W}\"/>");
         let p = match self.part_of("settings") {
             Some(p) => p,
