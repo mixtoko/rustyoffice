@@ -163,6 +163,11 @@ def parece_ui(s):
     return True
 
 
+# Files with no interface text: package metadata (English already) and OS bindings, whose
+# literals are registry keys, Objective-C selectors and folder names.
+SIN_INTERFAZ = ('crates/app/src/paquete.rs', 'crates/app/src/plataforma/')
+
+
 def rs_de(rutas):
     for r in rutas:
         r = os.path.join(RAIZ, r)
@@ -171,8 +176,9 @@ def rs_de(rutas):
             continue
         for d, _, fs in os.walk(r):
             for f in sorted(fs):
-                if f.endswith('.rs') and not f.startswith('pruebas'):
-                    yield os.path.join(d, f)
+                ruta = os.path.join(d, f)
+                if f.endswith('.rs') and not f.startswith('pruebas') and not os.path.relpath(ruta, RAIZ).startswith(SIN_INTERFAZ):
+                    yield ruta
 
 
 def extraer():
