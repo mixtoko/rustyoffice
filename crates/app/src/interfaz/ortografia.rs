@@ -192,6 +192,11 @@ impl App {
     /// Ha terminado algo en otro hilo: diccionarios o sugerencias.
     pub(super) fn ortografia_lista(&mut self) {
         self.rev().recoger();
+        // The panel was waiting for a dictionary (and so has no word yet).
+        if self.orto.panel.as_ref().is_some_and(|p| p.mensaje == Some(CARGANDO)) {
+            self.buscar_en_panel();
+            return;
+        }
         let Some(p) = &self.orto.palabra else { return };
         if p.sug.is_some() {
             return;
@@ -206,9 +211,6 @@ impl App {
                     self.abrir_menu(x, y, self.opciones_palabra());
                 }
             }
-        }
-        if self.orto.panel.as_ref().is_some_and(|p| p.mensaje == Some(CARGANDO)) {
-            self.buscar_en_panel();
         }
     }
     /// Sugerencias al momento si salen pronto; si no, llegan luego por `ortografia_lista`.
