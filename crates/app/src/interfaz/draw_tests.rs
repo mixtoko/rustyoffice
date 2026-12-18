@@ -272,3 +272,34 @@ fn export_the_selection_cropped() {
     assert_eq!(image::load_from_memory(&std::fs::read(d.join("b.png")).unwrap()).unwrap().width(), 1920);
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn moving_snaps_to_other_shapes_with_guides() {
+    let mut b = drawing();
+    let (r1, r2) = two_boxes(&mut b);
+    b.app.op_dibujo(OpD::Tool(DrawCmd::Snap));
+    // Box 2 (500, 300) is dragged left so its left edge lands 2 points off box 1's (100).
+    vd(&mut b).sel = vec![r2];
+    let (a, z) = (screen(&mut b, (560., 350.)), screen(&mut b, (162., 392.)));
+    b.app.mover(a.0, a.1);
+    b.app.pulsar(a.0, a.1, Mods::default(), 1);
+    for k in 1..=5 {
+        let t = k as f32 / 5.;
+        b.app.mover(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
+    }
+    assert!(vd(&mut b).dib.as_ref().unwrap().guides.iter().any(|g| g.0 && (g.1 - 100.).abs() < 0.01), "a vertical guide at x = 100");
+    b.pintar();
+    b.app.soltar(z.0, z.1);
+    b.pintar();
+    let c = vd(&mut b).forma(r2).unwrap().caja;
+    assert!((c[0] - 100.).abs() < 0.01, "snapped: {c:?}");
+    assert!((c[1] - 342.).abs() < 0.01, "nothing to snap to vertically: {c:?}");
+    // Switched off, it stays where it is dropped.
+    b.app.hacer(Accion::Deshacer);
+    b.app.op_dibujo(OpD::Tool(DrawCmd::Snap));
+    vd(&mut b).sel = vec![r2];
+    drag(&mut b, (560., 350.), (162., 392.));
+    let c = vd(&mut b).forma(r2).unwrap().caja;
+    assert!((c[0] - 102.).abs() < 0.5, "{c:?}");
+    let _ = r1;
+}

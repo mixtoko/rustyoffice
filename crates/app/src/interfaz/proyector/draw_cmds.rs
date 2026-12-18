@@ -26,6 +26,9 @@ pub(in crate::interfaz) enum DrawCmd {
     MeasureTool,
     /// The chosen shapes as an image: PNG, or SVG if true.
     ExportSelection(bool),
+    /// Switches: snap to other shapes, rulers.
+    Snap,
+    Rulers,
 }
 
 pub(super) fn help(c: DrawCmd) -> &'static str {
@@ -57,6 +60,12 @@ pub(super) fn context_items(v: &mut VistaLaminas, id: u32) -> Vec<barra::Opcion>
     let mut o: Vec<barra::Opcion> = ConnectorKind::ALL.iter().zip(CONNECTORS).map(|(k, n)| op(check(*k == kind, n), "", cmd(DrawCmd::Connector(index_of(*k))))).collect();
     o.push(raya());
     o
+}
+
+/// Right-click entries of the empty page: snapping to shapes and the rulers.
+pub(super) fn view_items(v: &VistaLaminas) -> Vec<barra::Opcion> {
+    let Some(d) = &v.dib else { return vec![] };
+    vec![op(check(d.snap, "Ajustar a las formas"), "", cmd(DrawCmd::Snap)), op(check(!d.hide_rulers, "Reglas"), "", cmd(DrawCmd::Rulers))]
 }
 
 /// Toolbar icon of the connector tool, in the kind that will be drawn.
@@ -115,6 +124,14 @@ impl App {
             DrawCmd::PageDialog => self.open_page_dialog(),
             DrawCmd::LayersDialog => self.open_layers_dialog(),
             DrawCmd::ExportSelection(svg) => return self.ask_export_selection(svg),
+            DrawCmd::Snap | DrawCmd::Rulers => {
+                let d = self.laminas()?.dib.as_mut()?;
+                if c == DrawCmd::Snap {
+                    d.snap = !d.snap;
+                } else {
+                    d.hide_rulers = !d.hide_rulers;
+                }
+            }
             DrawCmd::MeasureTool => {
                 self.op_dibujo(OpD::Herr(HERRAMIENTAS.iter().position(|h| *h == Herr::Linea).unwrap_or(0) as u8));
                 self.laminas()?.dib.as_mut()?.measure = true;

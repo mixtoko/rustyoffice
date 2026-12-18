@@ -101,6 +101,12 @@ pub(in crate::interfaz) struct Dibujo {
     pub measure: bool,
     /// Shapes waiting for the save dialog to be exported as an image.
     pub export_sel: Vec<u32>,
+    /// Moving shapes snaps to the others and to the page (`draw_snap`); off by default, as in
+    /// LibreOffice.
+    pub snap: bool,
+    /// Guide lines of the snap under way, in page points: vertical or not, and where.
+    pub guides: Vec<(bool, f32)>,
+    pub hide_rulers: bool,
 }
 
 /// File menu of a drawing, after the new and open entries.
@@ -663,6 +669,7 @@ impl App {
                     v.sel.clear();
                     let rejilla = v.rejilla();
                     o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op(format!("{}{}", if rejilla { "✓ " } else { "" }, crate::idioma::tr("Ajustar a la rejilla")), "", od(OpD::Rejilla)), op("Ver la página entera", "Ctrl+0", Accion::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
+                    o.splice(4..4, draw_cmds::view_items(v));
                 }
             }
         }
@@ -902,6 +909,8 @@ mod draw_cmds;
 pub(in crate::interfaz) use draw_cmds::connector_distance;
 #[cfg(test)]
 pub(in crate::interfaz) use draw_cmds::DrawCmd;
+#[path = "draw_snap.rs"]
+mod draw_snap;
 #[path = "draw_shapes.rs"]
 mod draw_shapes;
 #[cfg(test)]

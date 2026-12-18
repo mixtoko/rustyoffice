@@ -346,6 +346,7 @@ impl App {
                 // With Shift, only horizontally or vertically.
                 let d = if mayus { if d.0.abs() > d.1.abs() { (d.0, 0.) } else { (0., d.1) } } else { d };
                 let d = v.ajustar_delta(v.sel.first().and_then(|id| v.forma(*id)).map(|f| f.caja), d);
+                let d = if quieto { d } else { v.snap_objects(d) };
                 v.gesto = Gesto::Mover { desde, d, mayus, escribir };
                 Cursor::Mano
             }
