@@ -1,4 +1,4 @@
-//! Presentación nueva, hecha aquí: 16:9, un tema sencillo, su patrón y los diseños de siempre.
+//! New presentation, made here: 16:9, a simple theme, its master and the usual layouts.
 use ooxml::Paquete;
 
 const CAB: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
@@ -32,7 +32,7 @@ fn tema(nombre: &str) -> String {
     )
 }
 
-/// Marcador de posición; sin sitio, lo hereda.
+/// Placeholder; with no place, it inherits it.
 fn ph(id: u32, nombre: &str, tipo: &str, idx: Option<u32>, sitio: Option<(i64, i64, i64, i64)>, mas: &str, texto: &str) -> String {
     let idx = idx.map_or(String::new(), |i| format!(" idx=\"{i}\""));
     let tipo = if tipo == "obj" { String::new() } else { format!(" type=\"{tipo}\"") };
@@ -70,7 +70,7 @@ fn patron(dibujo: bool) -> String {
     )
 }
 
-/// Nombre, tipo y marcadores de cada diseño.
+/// Name, type and placeholders of each layout.
 const DISENOS: [(&str, &str); 6] = [("Diapositiva de título", "title"), ("Título y objetos", "obj"), ("Encabezado de sección", "secHead"), ("Dos objetos", "twoObj"), ("Solo el título", "titleOnly"), ("En blanco", "blank")];
 
 fn diseno(i: usize, dibujo: bool) -> String {
@@ -95,7 +95,7 @@ fn diseno(i: usize, dibujo: bool) -> String {
     format!("{CAB}<p:sldLayout {NS} type=\"{tipo}\" preserve=\"1\">{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>", arbol(nombre, &(formas + &pies)))
 }
 
-/// Patrón de las notas del orador, que hace falta para poder escribirlas.
+/// Speaker notes master, needed to be able to write them.
 pub(crate) fn patron_notas() -> String {
     let formas = ph(2, "Imagen de la diapositiva", "sldImg", Some(2), Some((685_800, 1_143_000, 5_486_400, 3_086_100)), "", "").replace("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>", "")
         + &ph(3, "Notas", "body", Some(3), Some((685_800, 4_400_550, 5_486_400, 3_600_450)), "", "");
@@ -106,7 +106,7 @@ pub(crate) fn tema_notas() -> String {
     tema("Notas")
 }
 
-/// Diapositiva vacía con los marcadores de un diseño. `marcadores`: tipo e índice.
+/// Empty slide with the placeholders of a layout. `marcadores`: type and index.
 pub(crate) fn diapositiva(marcadores: &[(String, Option<String>)]) -> String {
     let mut formas = String::new();
     for (k, (t, idx)) in marcadores.iter().enumerate() {
@@ -125,7 +125,7 @@ pub(crate) fn diapositiva(marcadores: &[(String, Option<String>)]) -> String {
     format!("{CAB}<p:sld {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>", arbol("", &formas))
 }
 
-/// Paquete de una presentación nueva con una diapositiva de título.
+/// Package of a new presentation with a title slide.
 pub fn nueva() -> Paquete {
     construir(ANCHO, ALTO, false)
 }

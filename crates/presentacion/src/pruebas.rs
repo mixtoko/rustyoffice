@@ -1,7 +1,7 @@
 use super::*;
 
 const RELS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-/// Presentación mínima con una diapositiva, su diseño y su patrón.
+/// Minimal presentation with one slide, its layout and its master.
 fn hacer(formas: &str, mas: &str) -> Presentacion {
     let rel = |v: &[(&str, &str)]| {
         let r: String = v.iter().enumerate().map(|(i, (t, d))| format!("<Relationship Id='r{i}' Type='{RELS}/{t}' Target='{d}'/>")).collect();
@@ -40,7 +40,7 @@ fn hereda_sitio_letra_y_color() {
     let p = hacer(&s, "");
     let g = &p.paginas[0];
     assert_eq!((g.ancho, g.alto), (500., 300.));
-    // Viñeta incluida; lo del diseño para rellenar no sale.
+    // Bullet included; what the layout leaves to be filled does not show.
     assert_eq!(g.texto(), "Hola\n•\tUno\n");
     let t = &g.textos[0];
     assert_eq!(t.tam, 44.);
@@ -48,7 +48,7 @@ fn hereda_sitio_letra_y_color() {
     let u = g.textos.last().unwrap();
     assert!(u.tam == 20. && (u.x - 34.2).abs() < 0.2, "{u:?}");
     assert!(u.y > 250., "abajo por el diseño: {}", u.y);
-    // El mapa de colores del patrón cambia claro por oscuro.
+    // The master's colour map swaps light for dark.
     let blanco = g.ordenes.iter().any(|o| matches!(o, Orden::Texto { color: 0xFFFFFF, .. }));
     assert!(blanco);
     assert!(g.ordenes.iter().any(|o| matches!(o, Orden::Rect { w, color: 0, .. } if *w == 1.)), "la forma suelta del patrón sí sale");
@@ -59,7 +59,7 @@ fn giros_y_grupos() {
     let p = hacer(&forma("", &xf("rot='5400000'"), t), "");
     let Some(Orden::Texto { giro, x, y, .. }) = p.paginas[0].ordenes.iter().find(|o| matches!(o, Orden::Texto { .. })) else { panic!() };
     assert_eq!(*giro, 270.);
-    // La esquina de arriba a la izquierda pasa arriba a la derecha.
+    // The top left corner moves to the top right.
     assert!((200. ..250.).contains(x) && (50. ..70.).contains(y), "{x} {y}");
     let g = format!("<p:grpSp><p:nvGrpSpPr/><p:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='1270000' cy='1270000'/><a:chOff x='1270000' y='1270000'/><a:chExt cx='2540000' cy='1270000'/></a:xfrm></p:grpSpPr>{}</p:grpSp>", forma("", &(xf("") + "<a:solidFill><a:srgbClr val='FF0000'/></a:solidFill>"), t));
     let p = hacer(&g, "");
