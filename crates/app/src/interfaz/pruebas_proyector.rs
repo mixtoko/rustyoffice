@@ -28,7 +28,7 @@ impl Banco {
         self.pintar();
         r
     }
-    /// Centro de una forma en la pantalla.
+    /// Centre of a shape on screen.
     fn centro_de(&mut self, id: u32) -> (f32, f32) {
         let v = self.vl();
         let f = v.forma(id).expect("forma").clone();
@@ -46,7 +46,7 @@ impl Banco {
         self.pintar();
     }
     fn ids(&mut self) -> Vec<u32> {
-        // Las formas se conocen al preparar la edición, con el primer clic.
+        // The shapes become known when editing is prepared, with the first click.
         self.app.preparar_laminas().unwrap();
         self.pintar();
         self.vl().formas().iter().map(|f| f.id).collect()
@@ -70,7 +70,7 @@ fn nueva_se_escribe_y_se_guarda() {
     b.pulsa(Tecla::Letra('b'), true, false);
     b.pulsa(Tecla::Esc, false, false);
     assert!(b.app.pestanas[0].cambiado());
-    // Diapositiva nueva con el diseño de contenido tras la portada, y duplicada.
+    // New slide with the content layout after the title slide, and duplicated.
     b.pulsa(Tecla::Letra('m'), true, false);
     assert_eq!((b.vl().num(), b.vl().actual), (2, 1));
     b.pulsa(Tecla::Letra('d'), true, false);
@@ -81,7 +81,7 @@ fn nueva_se_escribe_y_se_guarda() {
     let t = f.iter().find_map(|f| f.texto.as_ref()).unwrap();
     assert_eq!(t.parrafos.len(), 2);
     assert!(t.hitos.iter().any(|h| h.log == "mund" && !h.letra.negrita) && t.hitos.iter().any(|h| h.log == "o" && h.letra.negrita));
-    // Deshacer vuelve atrás de uno en uno, y la marca de cambios se va al guardar.
+    // Undo steps back one at a time, and the changes mark goes away on saving.
     b.pulsa(Tecla::Letra('z'), true, false);
     assert_eq!(b.vl().num(), 2);
     b.vl().marcar_guardado();
@@ -98,19 +98,19 @@ fn formas_se_mueven_redimensionan_copian_y_borran() {
     b.pulsa(Tecla::Der, false, false);
     let c1 = b.vl().forma(id).unwrap().caja;
     assert!((c1[0] - c0[0] - 7.2).abs() < 0.1 && c1[1] == c0[1]);
-    // Arrastrando, a escala de la pantalla.
+    // Dragging, at screen scale.
     let p = b.centro_de(id);
     let k = b.vl().sitio.k;
     b.arrastra(p, (p.0 + 50., p.1 + 20.));
     let c2 = b.vl().forma(id).unwrap().caja;
     assert!((c2[0] - c1[0] - 50. / k).abs() < 0.5 && (c2[1] - c1[1] - 20. / k).abs() < 0.5, "{c1:?} {c2:?}");
-    // Tirador de abajo a la derecha.
+    // Bottom-right handle.
     let f = b.vl().forma(id).unwrap().clone();
     let asa = b.vl().asas(&f)[4];
     b.arrastra(asa, (asa.0 + 30., asa.1 + 10.));
     let c3 = b.vl().forma(id).unwrap().caja;
     assert!((c3[2] - c2[2] - 30. / k).abs() < 0.5 && (c3[3] - c2[3] - 10. / k).abs() < 0.5 && c3[0] == c2[0]);
-    // Copiar y pegar en otra diapositiva.
+    // Copy and paste onto another slide.
     let Some(Orden2::Copiar(s)) = b.pulsa(Tecla::Letra('c'), true, false) else { panic!("no copia") };
     b.pulsa(Tecla::Letra('m'), true, false);
     let antes = b.ids().len();
@@ -119,7 +119,7 @@ fn formas_se_mueven_redimensionan_copian_y_borran() {
     assert_eq!(b.ids().len(), antes + 1);
     let nueva = *b.vl().sel.first().unwrap();
     assert_eq!(b.vl().forma(nueva).unwrap().caja, c3);
-    // Al fondo, borrar y deshacer.
+    // To the back, delete and undo.
     b.app.hacer(Accion::Proyector(Op::Frente(false)));
     b.pintar();
     assert_eq!(b.ids()[0], nueva);
@@ -135,7 +135,7 @@ fn miniaturas_se_reordenan_y_se_ocultan() {
     for _ in 0..2 {
         b.pulsa(Tecla::Letra('m'), true, false);
     }
-    // Se marca cada una por su título.
+    // Each one is labelled by its title.
     for i in 0..3 {
         b.vl().ir(i).unwrap();
         b.pintar();
@@ -147,7 +147,7 @@ fn miniaturas_se_reordenan_y_se_ocultan() {
     }
     let s = b.vl().sitio;
     let mini = |i: usize| (s.panel[0] + 60., s.panel[1] + 10. + i as f32 * s.paso + s.mini.1 / 2.);
-    // La tercera, arriba del todo.
+    // The third one, right at the top.
     let (a, z) = (mini(2), (mini(0).0, s.panel[1] + 6.));
     b.arrastra(a, z);
     assert_eq!(b.vl().actual, 0);
@@ -174,7 +174,7 @@ fn notas_se_escriben_debajo() {
     assert_eq!(b.vl().notas_de(0), "Recordar\nla cifra");
     let mut e = b.releer();
     assert_eq!(e.notas(0), "Recordar\nla cifra");
-    // Se pueden esconder para ganar sitio.
+    // They can be hidden to gain space.
     b.accion(Accion::Notas);
     assert!(b.vl().sitio.notas[3] < 1.);
 }
@@ -208,7 +208,7 @@ fn presenta_con_transiciones_y_vuelve() {
     b.app.poner_laminas(0, presentacion::Presentacion { paginas: (0..4).map(pag).collect(), ocultas: vec![false, true, false, false], notas: vec!["una nota".into(); 4], avisos: vec![], transiciones: vec![tr; 4] });
     b.pintar();
     assert_eq!(b.pulsa(Tecla::F5, false, false), Some(Orden2::Completa(true)));
-    // Salta la oculta y, tras la última, avisa antes de salir.
+    // Skips the hidden one and, after the last, warns before exiting.
     b.pulsa(Tecla::Der, false, false);
     assert!(b.app.animando());
     std::thread::sleep(std::time::Duration::from_millis(5));
@@ -248,7 +248,7 @@ fn abre_edita_guarda_y_pregunta_al_cerrar() {
     b.app.abrir(p.clone());
     b.esperar();
     assert!(matches!(b.app.vista(), Some(Vista::Laminas(_))));
-    // Sin nada elegido, las letras no escriben.
+    // With nothing selected, letters do not type.
     b.escribe("no");
     assert!(!b.app.pestanas[0].cambiado());
     let id = b.ids()[0];
@@ -261,7 +261,7 @@ fn abre_edita_guarda_y_pregunta_al_cerrar() {
     let mut e = Editor::nuevo(std::fs::read(&p).unwrap()).unwrap();
     let (_, f) = e.dibujar(0, &mut b.app.fuentes).unwrap();
     assert!(f.iter().any(|f| f.texto.as_ref().is_some_and(|t| t.hitos.iter().any(|h| h.log == "Guardado"))));
-    // Cerrar con cambios pregunta.
+    // Closing with changes asks first.
     b.escribe("!");
     b.pulsa(Tecla::Letra('w'), true, false);
     assert!(b.app.pregunta.is_some());

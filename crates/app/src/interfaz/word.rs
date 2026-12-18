@@ -1,9 +1,9 @@
-//! Edición de documentos de Word.
+//! Word document editing.
 use super::*;
 use documento::edicion::{Editor, FormatoC, FormatoP, Recorte, Seleccion};
 use documento::Alin;
 
-/// Lo copiado de un documento, con su formato.
+/// What was copied from a document, with its format.
 pub(super) struct Copia {
     pestana: u64,
     texto: String,
@@ -34,7 +34,7 @@ impl App {
         v.al_principio();
         self.anadir_nueva(trf!("Documento {}", n), Vista::Word(Box::new(v)));
     }
-    /// Prepara la edición al poner el cursor. Si no se puede, queda apuntado el porqué.
+    /// Prepares editing when the cursor is placed. If it cannot, the reason is recorded.
     pub(super) fn preparar_word(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Word(v) = &mut p.vista else { return Err("no es un documento".into()) };
@@ -55,7 +55,7 @@ impl App {
             self.recargar();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
         }
-        // Un documento raro no debe tumbar la aplicación.
+        // An odd document must not bring the application down.
         let fuentes = &mut self.fuentes;
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
             catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|e| v.poner_editor(e, fuentes)))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
@@ -65,7 +65,7 @@ impl App {
         }
         r.map_err(|e| trf!("No se puede editar: {}", e))
     }
-    /// Cambia el documento actual y enseña el fallo si lo hay.
+    /// Changes the current document and shows the failure, if any.
     pub(super) fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
         let r = self.preparar_word();
         let p = self.pestanas.get_mut(self.actual)?;
@@ -106,7 +106,7 @@ impl App {
             self.preparar_word().map_err(|e| self.anotar(e)).ok()?;
             return Some(Orden2::Imagen(self.pestanas[self.actual].id));
         }
-        // Hace falta para saber cómo está lo elegido.
+        // Needed to know the state of the selection.
         if let Err(e) = self.preparar_word() {
             self.anotar(e);
             return None;
@@ -188,7 +188,7 @@ impl App {
         if v.laminas.is_some() {
             return false;
         }
-        // Sin cursor, las teclas mueven la página.
+        // Without a cursor, keys move the page.
         if !v.con_cursor() {
             return false;
         }
@@ -234,12 +234,12 @@ impl App {
     }
     pub(super) fn pegar_word(&mut self, s: &str, valores: bool) {
         let id = self.pestanas.get(self.actual).map(|p| p.id);
-        // Lo copiado aquí mismo conserva su formato.
+        // What is copied right here keeps its format.
         let propia = self.copia.as_ref().filter(|c| !valores && Some(c.pestana) == id && c.texto.trim_end() == s.replace("\r\n", "\n").trim_end()).map(|c| c.recorte.clone());
         let html = self.folio.html.take().filter(|_| !valores && propia.is_none());
         self.editar_word(|e, sel| match (propia, html) {
             (Some(r), _) => e.pegar(sel, &r),
-            // Con formato si se puede; si no, como texto.
+            // With format if possible; otherwise, as text.
             (None, Some(h)) => e.pegar_html(sel, &h).or_else(|_| e.pegar_texto(sel, s)),
             (None, None) => e.pegar_texto(sel, s),
         });

@@ -1,4 +1,4 @@
-//! Documentos ODT abiertos, editados y guardados como ODT o DOCX.
+//! ODT documents opened, edited and saved as ODT or DOCX.
 use super::pruebas::Banco;
 use super::*;
 
@@ -31,7 +31,7 @@ fn abre_edita_y_guarda_un_odt() {
     b.app.tecla(Tecla::Letra('x'), Mods::default(), Some(" y adiós"));
     b.pintar();
     assert!(b.app.pestanas[0].cambiado());
-    // Guardar escribe ODT en el mismo archivo, y F5 lo vuelve a leer.
+    // Saving writes ODT to the same file, and F5 reads it again.
     b.app.hacer(Accion::Guardar);
     assert!(!b.app.pestanas[0].cambiado(), "{:?}", b.app.pestanas[0].nota);
     assert_eq!(odf::tipo(&std::fs::read(&p).unwrap()), Some(odf::Tipo::Texto));
@@ -39,7 +39,7 @@ fn abre_edita_y_guarda_un_odt() {
     b.app.tecla(Tecla::F5, Mods::default(), None);
     b.esperar();
     assert!(matches!(b.app.vista(), Some(Vista::Word(_))));
-    // Guardar como propone .odt y deja elegir .docx.
+    // Save As proposes .odt and lets you choose .docx.
     let id = b.app.pestanas[0].id;
     let Some(Orden2::GuardarComo { nombre, .. }) = b.app.hacer(Accion::GuardarComo) else { panic!() };
     assert_eq!(nombre, "carta.odt");

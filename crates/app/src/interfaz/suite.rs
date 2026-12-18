@@ -1,4 +1,4 @@
-//! Lo que cambia según el componente: qué se abre aquí, el documento nuevo y los recientes.
+//! What depends on the component: what is opened here, the new document and the recent files.
 use super::*;
 use crate::componente::Componente;
 use crate::{recientes, reparto};
@@ -6,16 +6,16 @@ use crate::{recientes, reparto};
 #[derive(Default)]
 pub struct Suite {
     pub componente: Componente,
-    /// Lo que enseña el menú de recientes, en su orden.
+    /// What the recent files menu shows, in order.
     recientes: Vec<PathBuf>,
 }
 
-/// Cuántos recientes caben en el menú de un componente.
+/// How many recent files fit in a component's menu.
 const EN_MENU: usize = 12;
 
 impl App {
-    /// Se ocupa de lo que no es abrir aquí un archivo: el documento nuevo pedido
-    /// por otro programa y los archivos de otro componente.
+    /// Takes care of anything other than opening a file here: the new document requested
+    /// by another program and the files of another component.
     pub(super) fn desviar(&mut self, ruta: &Path) -> bool {
         if ruta.as_os_str() == reparto::NUEVO {
             self.nuevo_propio();
@@ -32,7 +32,7 @@ impl App {
         match Componente::de_ruta(ruta) {
             Some(c) if c != propio => {
                 let v = vec![std::path::absolute(ruta).unwrap_or(ruta.to_path_buf())];
-                // Puede tardar si la otra ventana no responde.
+                // May take a while if the other window does not respond.
                 std::thread::spawn(move || {
                     if let Err(e) = reparto::pasar(c, v) {
                         eprintln!("{}: {e}", propio.id());
@@ -43,7 +43,7 @@ impl App {
             _ => false,
         }
     }
-    /// Documento en blanco del tipo del componente.
+    /// Blank document of the component's type.
     pub(super) fn nuevo_propio(&mut self) {
         match self.suite.componente {
             Componente::Folio => self.nuevo_documento(),
@@ -53,14 +53,14 @@ impl App {
             Componente::Oficina => {}
         }
     }
-    /// Lo primero del menú de archivo.
+    /// The first thing in the file menu.
     pub(super) fn opciones_nuevo(&self) -> Vec<barra::Opcion> {
         match self.suite.componente {
             Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Nueva presentación", "", Accion::Proyector(super::proyector::Op::NuevaPresentacion)), op("Nuevo dibujo", "", Accion::Proyector(super::proyector::Op::Dibujo(super::proyector::OpD::Nuevo))), op("Abrir…", "Ctrl+O", Accion::Abrir)],
             c => vec![op(c.ficha().nuevo, "Ctrl+Mayús+N", Accion::NuevoPropio), op("Abrir…", "Ctrl+O", Accion::Abrir), op("Recientes", "›", Accion::MenuRecientes(false))],
         }
     }
-    /// Título, explicación y botones de la ventana vacía.
+    /// Title, explanation and buttons of the empty window.
     pub(super) fn bienvenida(&self) -> (String, String, Vec<(&'static str, Accion)>) {
         let c = self.suite.componente;
         let que = match c {
@@ -96,7 +96,7 @@ impl App {
     }
     fn menu_recientes(&mut self, boton: bool) {
         let c = self.suite.componente;
-        // Solo por la extensión: abrir cada archivo para mirarlo por dentro retrasaría el menú.
+        // Only by extension: opening each file to look inside it would delay the menu.
         self.suite.recientes = recientes::leer().into_iter().map(|r| r.ruta).filter(|p| Componente::de_extension(p) == Some(c)).take(EN_MENU).collect();
         let mut v: Vec<barra::Opcion> = self
             .suite
@@ -111,7 +111,7 @@ impl App {
         if v.is_empty() {
             v.push(op("No hay documentos recientes", "", Accion::CerrarMenu));
         }
-        // Desde el botón de la ventana vacía, debajo de él; desde el menú, en su lugar.
+        // From the button of the empty window, below it; from the menu, in its place.
         let (x, y) = match self.zonas.iter().find(|z| boton && z.1 == Accion::MenuRecientes(true)) {
             Some(z) => (z.0[0], z.0[1] + z.0[3] + 1.),
             None => self.pos_menu,
@@ -120,7 +120,7 @@ impl App {
     }
 }
 
-/// Lo deja en `n` letras quitando del principio, que es lo que menos dice.
+/// Shortens it to `n` letters by cutting from the start, which says the least.
 fn corto(s: &str, n: usize) -> String {
     let k = s.chars().count();
     if k <= n {
@@ -148,7 +148,7 @@ mod pruebas {
         b.app.tecla(Tecla::Letra('n'), Mods { ctrl: true, mayus: true, alt: false }, None);
         assert!(matches!(b.app.vista(), Some(Vista::Hoja(_))));
         assert_eq!(b.app.titulo(), "Libro 1 — RustyCalc");
-        // Ctrl+N sigue siendo negrita.
+        // Ctrl+N is still bold.
         b.tecla(Tecla::Letra('n'), true);
         assert_eq!(b.app.pestanas.len(), 1);
         // Presentations too, from the editable blank template.
@@ -165,7 +165,7 @@ mod pruebas {
         assert_eq!(b.app.pestanas.len(), 1, "el .odt es de los textos");
         b.esperar();
         assert_eq!(b.app.titulo(), "carta.odt — RustyWriter");
-        // El reparto va en otro hilo.
+        // The hand-off runs in another thread.
         // By name: on Windows the path gets a drive.
         let pasado = || reparto::PASADOS.lock().unwrap().iter().any(|(c, v)| *c == Componente::Abaco && v.len() == 1 && v[0].ends_with("cuentas-ajenas.xlsx"));
         let t = std::time::Instant::now();
@@ -173,7 +173,7 @@ mod pruebas {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert!(pasado());
-        // Sin componente (capturas, PDF) se abre todo aquí.
+        // Without a component (screenshots, PDF) everything is opened here.
         let mut b = banco(Componente::Oficina);
         b.app.abrir("/no/existe/cuentas.xlsx".into());
         assert_eq!(b.app.pestanas.len(), 1);

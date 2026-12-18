@@ -1,6 +1,6 @@
-//! Lo que Folio añade a la edición de textos: control de cambios, comentarios en el margen,
-//! notas, encabezados en su sitio, índice, enlaces, párrafo, caracteres especiales,
-//! marcadores, opciones de búsqueda y recuento de palabras.
+//! What RustyWriter adds to text editing: track changes, comments in the margin,
+//! notes, headers in place, table of contents, links, paragraph, special characters,
+//! bookmarks, search options and word count.
 use super::*;
 use crate::vista_word::mas::{GloboVisto, ANCHO_GLOBOS};
 use documento::edicion::{CampoNuevo, DatosParrafo, FormatoP};
@@ -14,7 +14,7 @@ pub(super) enum Mas {
     MenuColumnas,
     Registrar,
     VerCambios,
-    /// El cambio del cursor: aceptar o rechazar.
+    /// The change at the cursor: accept or reject.
     Decidir(bool),
     DecidirTodos(bool),
     SiguienteCambio(i8),
@@ -23,9 +23,9 @@ pub(super) enum Mas {
     EditarComentario(usize),
     Resolver(usize),
     BorrarComentario(usize),
-    /// Pulsado un comentario del margen.
+    /// A margin comment was clicked.
     Globo(usize),
-    /// Al pie (`false`) o al final.
+    /// At the foot of the page (`false`) or at the end.
     Nota(bool),
     Campo(u8),
     PrimeraDistinta,
@@ -39,7 +39,7 @@ pub(super) enum Mas {
     Columnas(u8),
     Marcadores,
     IrMarcador(u16),
-    /// Referencia a un marcador: su texto o su página.
+    /// Reference to a bookmark: its text or its page.
     Referencia(u16, bool),
     Alinear(u8),
     Marca(u8),
@@ -65,7 +65,7 @@ pub(super) struct Dialogo {
     marcas: Vec<(&'static str, bool)>,
     alin: u8,
     foco: usize,
-    /// Lo que no se enseña pero hay que conservar.
+    /// What is not shown but has to be kept.
     fondo: Option<u32>,
     marcadores: Vec<String>,
 }
@@ -73,15 +73,15 @@ pub(super) struct Dialogo {
 #[derive(Default)]
 pub(super) struct Folio {
     pub dialogo: Option<Dialogo>,
-    /// HTML del portapapeles para el pegado que viene.
+    /// Clipboard HTML for the paste that is coming.
     pub html: Option<String>,
-    /// Ctrl estaba pulsado al hacer clic.
+    /// Ctrl was held down when clicking.
     pub ctrl: bool,
-    /// Lo último copiado de un documento, en HTML.
+    /// The last thing copied from a document, as HTML.
     pub copiado: Option<String>,
 }
 
-/// Caracteres especiales habituales con su nombre, para buscarlos.
+/// Common special characters with their names, to search for them.
 pub(super) const ESPECIALES: &[(char, &str)] = &[
     ('á', "a aguda"), ('é', "e aguda"), ('í', "i aguda"), ('ó', "o aguda"), ('ú', "u aguda"), ('ü', "u diéresis"), ('ñ', "eñe"),
     ('Á', "A aguda mayúscula"), ('É', "E aguda mayúscula"), ('Í', "I aguda mayúscula"), ('Ó', "O aguda mayúscula"), ('Ú', "U aguda mayúscula"), ('Ü', "U diéresis mayúscula"), ('Ñ', "Eñe mayúscula"),
@@ -108,7 +108,7 @@ fn cm(pt: f32) -> String {
 fn numero(s: &str) -> Option<f32> {
     s.trim().trim_end_matches(|c: char| c.is_alphabetic() || c == ' ').replace(',', ".").parse::<f32>().ok().filter(|x| x.is_finite())
 }
-/// La fecha de un comentario, en corto.
+/// A comment's date, in short form.
 fn fecha_corta(f: &str) -> String {
     let d = f.get(..10).unwrap_or("");
     let v: Vec<&str> = d.split('-').collect();
@@ -128,7 +128,7 @@ impl App {
     fn es_folio(&self) -> bool {
         matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none())
     }
-    /// Comentario del cursor.
+    /// Comment at the cursor.
     fn comentario_actual(&self) -> Option<usize> {
         let Some(Vista::Word(v)) = self.vista() else { return None };
         let s = v.seleccion_actual()?;
@@ -267,7 +267,7 @@ impl App {
         let _ = r;
     }
 
-    // ---------- Menús ----------
+    // ---------- Menus ----------
 
     pub(super) fn desplegar_folio(&mut self, m: Mas) {
         let a = Accion::Folio(m);
@@ -320,7 +320,7 @@ impl App {
         };
         self.abrir_menu(x, y, v);
     }
-    /// Lo que Folio añade al menú Insertar.
+    /// What RustyWriter adds to the Insert menu.
     pub(super) fn insertar_folio(&self) -> Vec<barra::Opcion> {
         if !self.es_folio() {
             return vec![];
@@ -346,7 +346,7 @@ impl App {
             op("Tabulaciones…", "", Accion::Maq(super::maqueta::Am::Tabulaciones)),
         ]
     }
-    /// Lo que Folio añade al menú del botón derecho.
+    /// What RustyWriter adds to the right-click menu.
     pub(super) fn contexto_folio(&self) -> Vec<barra::Opcion> {
         let Some(Vista::Word(v)) = self.vista() else { return vec![] };
         let Some(s) = v.seleccion_actual() else { return vec![] };
@@ -370,7 +370,7 @@ impl App {
         o.extend(super::maqueta::parrafo_mas::opciones_lista(e, s));
         o
     }
-    /// Atajos propios. Devuelve si la tecla era suya.
+    /// Own shortcuts. Returns whether the key was one of them.
     pub(super) fn tecla_folio(&mut self, k: Tecla, m: Mods) -> Option<Mas> {
         if !m.ctrl || !self.es_folio() {
             return None;
@@ -385,13 +385,13 @@ impl App {
         })
     }
 
-    // ---------- Índice ----------
+    // ---------- Table of contents ----------
 
     fn indice(&mut self) {
         self.en_word(|v, f| {
             let mapa = v.paginas_de_parrafos();
             v.editar(f, |e, s| e.insertar_indice(s, &|p| mapa.get(&p).copied()))?;
-            // Con el índice puesto las páginas se mueven: se actualiza con las de ahora.
+            // With the table of contents in place the pages move: it is updated with the current ones.
             let mapa = v.paginas_de_parrafos();
             let antes = v.editor().map(|e| e.contador_pasos());
             v.editar(f, |e, s| e.insertar_indice(s, &|p| mapa.get(&p).copied()))?;
@@ -402,7 +402,7 @@ impl App {
         });
     }
 
-    // ---------- Diálogos ----------
+    // ---------- Dialogs ----------
 
     fn abrir_dialogo_folio(&mut self, que: Que) {
         if let Err(e) = self.preparar_word() {
@@ -584,7 +584,7 @@ impl App {
         }
         None
     }
-    /// Pega en el diálogo abierto. Devuelve si lo había.
+    /// Pastes into the open dialog. Returns whether there was one.
     pub(super) fn pegar_dialogo_folio(&mut self, s: &str) -> bool {
         let Some(d) = &mut self.folio.dialogo else { return false };
         let varias = matches!(d.que, Que::Comentario | Que::Responder(_) | Que::EditarComentario(_));
@@ -695,7 +695,7 @@ impl App {
         }
     }
 
-    // ---------- Comentarios en el margen ----------
+    // ---------- Comments in the margin ----------
 
     pub(super) fn pintar_globos(&mut self, o: &mut Vec<Orden>, t: &Tema) {
         let Some(Vista::Word(v)) = self.vista() else { return };
@@ -712,7 +712,7 @@ impl App {
         if ancho < 50. {
             return;
         }
-        // Cada comentario una vez, con sus respuestas debajo.
+        // Each comment once, with its replies below it.
         let mut vistos = std::collections::HashSet::new();
         let principales: Vec<&GloboVisto> = globos.iter().filter(|g| vistos.insert(g.comentario) && g.datos.padre.is_none_or(|p| !globos.iter().any(|x| x.comentario == p))).collect();
         let tam = (11. * k.sqrt()).clamp(10., 14.);
@@ -747,7 +747,7 @@ impl App {
             }
             let resuelto = g.datos.resuelto;
             let color = maquetacion::color_autor(&g.datos.autor);
-            // Línea del texto al comentario.
+            // Line from the text to the comment.
             let patron = dibujo::Patron::Rayas;
             o.push(Orden::Linea { x0: g.x, y0: g.y + g.alto, x1: g.derecha, y1: g.y + g.alto, grosor: 1., color, patron });
             o.push(Orden::Linea { x0: g.derecha, y0: g.y + g.alto, x1: bx, y1: y + 10., grosor: 1., color, patron });
@@ -774,9 +774,9 @@ impl App {
         o.push(Orden::FinRecorte);
     }
 
-    // ---------- Encabezados y pies en su sitio ----------
+    // ---------- Headers and footers in place ----------
 
-    /// Doble clic en el margen de arriba o de abajo: edita el encabezado o el pie, y lo crea si no hay.
+    /// Double click in the top or bottom margin: edits the header or the footer, creating it if there is none.
     pub(super) fn doble_clic_folio(&mut self, x: f32, y: f32) {
         let Some(Vista::Word(v)) = self.vista() else { return };
         if v.editando_zona() || v.laminas.is_some() {
@@ -837,26 +837,26 @@ impl App {
         o.push(Orden::FinRecorte);
     }
 
-    // ---------- Búsqueda y barra de abajo ----------
+    // ---------- Search and bottom bar ----------
 
-    /// Se va a pegar en un documento con formato: vale la pena leer el HTML del portapapeles.
+    /// About to paste into a formatted document: reading the clipboard HTML is worth it.
     pub fn quiere_html(&self) -> bool {
         self.es_folio() && !self.solo_valores && self.folio.dialogo.is_none() && self.busca.is_none() && self.menu.is_none()
     }
-    /// Pega con el HTML del portapapeles, si lo hay.
+    /// Pastes with the clipboard HTML, if there is any.
     pub fn pegar_con(&mut self, s: &str, html: Option<String>) {
         self.folio.html = html;
         self.pegar(s);
         self.folio.html = None;
     }
-    /// HTML de lo último copiado de un documento.
+    /// HTML of the last thing copied from a document.
     pub fn tomar_html(&mut self) -> Option<String> {
         self.folio.copiado.take()
     }
     pub(super) fn copiar_html(&mut self) {
         self.folio.copiado = self.vista_texto().and_then(|v| v.html_de_seleccion());
     }
-    /// Palabras y caracteres, para la barra de abajo.
+    /// Words and characters, for the bottom bar.
     pub(super) fn recuento_folio(&mut self) -> Option<String> {
         self.vista_texto()?.recuento()
     }

@@ -1,4 +1,4 @@
-//! Panel del filtro de una columna: lista de valores con casillas y buscador.
+//! Filter panel of a column: list of values with check boxes and a search box.
 use super::*;
 use ::hoja::{filtro::Opcion, Rango};
 
@@ -10,14 +10,14 @@ pub(super) struct Panel {
     sitio: (f32, f32),
     opciones: Vec<Opcion>,
     faltan: bool,
-    /// Primera línea que se ve.
+    /// First visible line.
     pub desde: usize,
 }
 const ANCHO: f32 = 270.;
 const FILAS: usize = 10;
 
 impl Panel {
-    /// Las que casan con lo buscado.
+    /// The ones that match the search.
     fn lista(&self) -> Vec<usize> {
         let q = self.campo.texto.trim().to_lowercase();
         self.opciones.iter().enumerate().filter(|(_, o)| q.is_empty() || o.texto.to_lowercase().contains(&q)).map(|(i, _)| i).collect()
@@ -29,7 +29,7 @@ impl Panel {
 }
 
 impl App {
-    /// Pone o quita el filtro en los datos que rodean al cursor.
+    /// Sets or removes the filter on the data around the cursor.
     pub(super) fn alternar_filtro(&mut self) {
         let Some((hoja, r, (f, c))) = self.activa() else { return };
         let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
@@ -59,7 +59,7 @@ impl App {
                 }
             }
             None => {
-                // Todos los de la lista, o ninguno si ya lo estaban.
+                // All the ones in the list, or none if they all already were.
                 let v = p.lista();
                 let si = !v.iter().all(|i| p.opciones[*i].visible);
                 v.iter().for_each(|i| p.opciones[*i].visible = si);
@@ -71,7 +71,7 @@ impl App {
         let Some(p) = self.filtro.take().filter(|p| Some(p.pestana) == aqui) else { return };
         let mut ver: Vec<bool> = p.opciones.iter().map(|o| o.visible).collect();
         if !p.campo.texto.trim().is_empty() {
-            // Con una búsqueda escrita, se queda lo encontrado.
+            // With a search typed, what was found is kept.
             let v: std::collections::HashSet<usize> = p.lista().into_iter().collect();
             ver.iter_mut().enumerate().for_each(|(i, x)| *x &= v.contains(&i));
         }
@@ -110,7 +110,7 @@ impl App {
         }
         None
     }
-    /// Botones de las cabeceras filtradas.
+    /// Buttons of the filtered headers.
     pub(super) fn botones_filtro(&mut self) {
         let Some(Vista::Hoja(v)) = self.vista() else { return };
         let b = v.botones.clone();
@@ -181,7 +181,7 @@ impl App {
         self.boton(o, "Cancelar", x + 14. + w, y + 5., 28., Accion::FiltroCerrar, t);
     }
 }
-/// El panel mide lo mismo aunque la lista sea corta.
+/// The panel keeps the same size even if the list is short.
 fn p_fin(y: f32, filas: usize, hay: usize) -> f32 {
     y + filas.saturating_sub(hay) as f32 * 22.
 }

@@ -1,4 +1,4 @@
-//! Barra de formato, menús, preguntas y campos de texto.
+//! Format bar, menus, questions and text fields.
 use super::*;
 use dibujo::{Cara, Patron};
 
@@ -9,15 +9,15 @@ const FILA: f32 = 26.;
 pub(super) struct Opcion {
     pub texto: String,
     pub atajo: &'static str,
-    /// Sin orden es una raya de separación.
+    /// Without a command it is a separator line.
     pub orden: Option<Accion>,
 }
 #[derive(Clone, Debug)]
 pub(super) enum Lista {
     Opciones(Vec<Opcion>),
-    /// Colores de letra o de relleno.
+    /// Font or fill colours.
     Paleta(bool),
-    /// Tamaño de una tabla nueva.
+    /// Size of a new table.
     Rejilla,
 }
 #[derive(Clone, Debug)]
@@ -25,7 +25,7 @@ pub(super) struct Menu {
     pub x: f32,
     pub y: f32,
     pub que: Lista,
-    /// Opción señalada con el teclado.
+    /// Option highlighted with the keyboard.
     pub cual: Option<usize>,
 }
 pub(super) fn op(texto: impl Into<String>, atajo: &'static str, orden: Accion) -> Opcion {
@@ -82,7 +82,7 @@ fn linea(o: &mut Vec<Orden>, a: (f32, f32), b: (f32, f32), g: f32, color: u32) {
 }
 
 impl App {
-    /// Dibujo centrado en (x, y), de unos 16 píxeles.
+    /// Icon centred on (x, y), about 16 pixels across.
     pub(super) fn icono(&mut self, o: &mut Vec<Orden>, i: Icono, x: f32, y: f32, color: u32, t: &Tema) {
         let mut filas = |v: [(f32, f32); 4]| v.iter().enumerate().for_each(|(k, (a, b))| linea(o, (x + a, y - 6. + k as f32 * 4.), (x + b, y - 6. + k as f32 * 4.), 1.4, color));
         match i {
@@ -194,7 +194,7 @@ impl App {
         enum B {
             I(Icono, bool, Accion),
             T(&'static str, bool, Accion),
-            /// Texto con su tamaño fijo y una flecha.
+            /// Text with its fixed width and an arrow.
             L(String, f32, Accion),
             Raya,
         }
@@ -288,7 +288,7 @@ impl App {
             }
         }
     }
-    /// Qué hace el botón que hay bajo el ratón.
+    /// What the button under the mouse does.
     pub(super) fn pintar_ayuda(&mut self, o: &mut Vec<Orden>, aw: f32, t: &Tema) {
         let Some((s, x, y)) = self.ayuda.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
         let w = self.ancho(s, 13., false) + 14.;
@@ -297,16 +297,16 @@ impl App {
         self.rotulo(o, s, x + 7., y + 19., 13., t.barra, false);
     }
 
-    // ---------- Menús ----------
+    // ---------- Menus ----------
 
     pub(super) fn abrir_menu(&mut self, x: f32, y: f32, v: Vec<Opcion>) {
         self.menu = Some(Menu { x, y, que: Lista::Opciones(v), cual: None });
-        // Lo que se despliega desde él sale en su mismo sitio.
+        // Whatever drops down from it opens in the same place.
         self.pos_menu = (x, y);
     }
-    /// Abre el menú de un botón, justo debajo.
+    /// Opens a button's menu, just below it.
     pub(super) fn desplegar(&mut self, a: Accion) {
-        // Estos salen de otro menú, en su mismo sitio.
+        // These come out of another menu, in the same place.
         let sigue = matches!(a, Accion::MenuTabla | Accion::MenuPagina | Accion::MenuGrafico);
         let Some(c) = self.zonas.iter().find(|z| z.1 == a).map(|z| z.0).or(sigue.then_some([0.; 4])) else { return };
         let (x, y) = if sigue { self.pos_menu } else { (c[0], c[1] + c[3] + 1.) };
@@ -406,7 +406,7 @@ impl App {
     }
     pub(super) fn pintar_menu(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(m) = self.menu.clone() else { return };
-        // Pulsar fuera lo cierra.
+        // Clicking outside closes it.
         self.zonas.push(([0., 0., aw, ah], Accion::CerrarMenu));
         let marco = |o: &mut Vec<Orden>, c: Caja| {
             o.push(Orden::Velo { x: c[0] + 2., y: c[1] + 3., w: c[2], h: c[3], color: 0, alfa: 0.18 });
@@ -423,7 +423,7 @@ impl App {
                 }
                 let alto = |x: &Opcion| if x.orden.is_some() { FILA } else { 9. };
                 let h: f32 = v.iter().map(alto).sum::<f32>() + 8.;
-                // En dos columnas si no cabe a lo alto.
+                // In two columns if it does not fit vertically.
                 let cols = (h / (ah - 8.)).ceil().max(1.);
                 let por = (v.len() as f32 / cols).ceil() as usize;
                 let h = v.chunks(por.max(1)).map(|c| c.iter().map(alto).sum::<f32>()).fold(0., f32::max) + 8.;
@@ -498,7 +498,7 @@ impl App {
             }
         }
     }
-    /// Teclas con un menú abierto. Devuelve la orden elegida.
+    /// Keys while a menu is open. Returns the chosen command.
     pub(super) fn tecla_menu(&mut self, k: Tecla) -> Option<Accion> {
         let m = self.menu.as_mut()?;
         let Lista::Opciones(v) = &m.que else {
@@ -523,7 +523,7 @@ impl App {
         None
     }
 
-    // ---------- Preguntas ----------
+    // ---------- Questions ----------
 
     pub(super) fn pintar_pregunta(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         let Some(p) = self.pregunta.take() else { return };
@@ -552,9 +552,9 @@ impl App {
         self.pregunta = Some(p);
     }
 
-    // ---------- Campos de texto ----------
+    // ---------- Text fields ----------
 
-    /// Dibuja un texto que se edita, con su selección y su cursor. Devuelve cuánto se desplazó.
+    /// Draws an editable text with its selection and cursor. Returns how far it scrolled.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn pintar_campo(&mut self, o: &mut Vec<Orden>, c: &Campo, caja: Caja, cara: &Arc<Cara>, tam: f32, color: u32, t: &Tema) -> Escrito {
         let [x, y, w, h] = caja;
@@ -562,7 +562,7 @@ impl App {
         let lineas: Vec<&str> = c.texto.split('\n').collect();
         let una = lineas.len() == 1;
         let formas: Vec<_> = lineas.iter().map(|l| self.fuentes.formar(cara, l)).collect();
-        // Línea y posición del cursor.
+        // Line and position of the cursor.
         let sitio = |i: usize| {
             let l = c.texto[..i].matches('\n').count();
             let ini = c.texto[..i].rfind('\n').map_or(0, |k| k + 1);
@@ -591,7 +591,7 @@ impl App {
         o.push(Orden::FinRecorte);
         Escrito { caja, dx, y0, paso, tam, cara: cara.clone() }
     }
-    /// Posición del texto bajo el ratón.
+    /// Position in the text under the mouse.
     pub(super) fn byte_en(&mut self, c: &Campo, e: &Escrito, x: f32, y: f32) -> usize {
         let l = ((y - e.y0) / e.paso).floor().max(0.) as usize;
         let mut ini = 0;
@@ -606,7 +606,7 @@ impl App {
         c.texto.len()
     }
 }
-/// Cómo quedó dibujado un campo, para saber dónde se pulsa.
+/// How a field was drawn, to know where a click lands.
 #[derive(Clone)]
 pub(super) struct Escrito {
     pub caja: Caja,
@@ -617,7 +617,7 @@ pub(super) struct Escrito {
     pub cara: Arc<Cara>,
 }
 
-/// Formato de lo seleccionado, para la barra.
+/// Format of the selection, for the bar.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Aspecto {
     pub fuente: String,
@@ -628,12 +628,12 @@ pub(crate) struct Aspecto {
     pub tachado: bool,
     pub color: Option<u32>,
     pub relleno: Option<u32>,
-    /// 0 izquierda, 1 centro, 2 derecha, 3 justificado.
+    /// 0 left, 1 centre, 2 right, 3 justified.
     pub alin: u8,
     pub ajustar: bool,
     pub combinada: bool,
     pub formato: String,
-    /// Estilo de párrafo, solo en Word.
+    /// Paragraph style, only in Word.
     pub parrafo: Option<String>,
     pub lista: u8,
     pub puede: (bool, bool),

@@ -1,6 +1,6 @@
-//! Proyector: presentaciones con sus miniaturas, la diapositiva que se edita y sus notas.
-//! Lo leído al abrir se enseña tal cual; el editor se crea con el primer cambio y desde
-//! entonces cada diapositiva cambiada se vuelve a dibujar sola, nunca la presentación entera.
+//! RustyImpress: presentations with their thumbnails, the slide being edited and its notes.
+//! What was read on opening is shown as is; the editor is created on the first change and from
+//! then on each changed slide is redrawn on its own, never the whole presentation.
 use super::*;
 use presentacion::edicion::{Editor, FormatoP, FormatoT, PosT, Recorte, FORMAS};
 use presentacion::transicion::{Dir, Tipo, Transicion, TIPOS};
@@ -20,7 +20,7 @@ pub(super) use trazo::{archivo_dibujo, Dibujo, OpD};
 pub(super) use mas::Modo;
 pub(super) use patron::OpP;
 
-/// Órdenes propias de las presentaciones.
+/// Commands specific to presentations.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Op {
     NuevaPresentacion,
@@ -29,7 +29,7 @@ pub(super) enum Op {
     MenuOrden,
     MenuTransicion,
     MenuContorno,
-    /// Diapositiva nueva con ese diseño del patrón.
+    /// New slide with that layout from the master.
     Nueva(u8),
     Duplicar,
     Eliminar,
@@ -41,7 +41,7 @@ pub(super) enum Op {
     Contorno(Option<u32>),
     Transicion(u8),
     TransicionTodas,
-    /// Pulsar en las notas sin estar escribiendo en ellas.
+    /// A click on the notes while not typing in them.
     Notas,
     /// Slideshow and presenter console.
     Pase(super::laminas::Mando),
@@ -93,14 +93,14 @@ const CONTORNOS: [(&str, Option<u32>); 9] = [
     ("Amarillo", Some(0xFFC000)),
 ];
 
-/// Imagen ya dibujada.
+/// Image already drawn.
 pub(super) struct Mapa {
     pub w: usize,
     pub h: usize,
     pub px: Vec<u32>,
 }
 impl Mapa {
-    /// Dibuja una página entera en `w`×`h` puntos.
+    /// Draws a whole page at `w`×`h` points.
     pub(super) fn de(pag: &Pagina, w: usize, h: usize, fondo: u32, pintor: &mut Pintor) -> Mapa {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
         let mut px = vec![fondo; w * h];
@@ -113,23 +113,23 @@ impl Mapa {
     }
 }
 
-/// La diapositiva que se edita, dibujada con sus formas apuntadas.
+/// The slide being edited, drawn with its shapes recorded.
 pub(super) struct Hoja {
     i: usize,
     ver: u64,
     pagina: Arc<Pagina>,
     formas: Vec<FormaVista>,
 }
-/// Escribiendo en una forma.
+/// Typing in a shape.
 #[derive(Clone, Debug)]
 pub(super) struct EnTexto {
     pub forma: u32,
     pub cuerpo: u32,
     pub cur: PosT,
     pub ancla: PosT,
-    /// Formato para lo próximo que se escriba.
+    /// Format for whatever is typed next.
     pub pendiente: Vec<FormatoT>,
-    /// Columna buscada al subir y bajar.
+    /// Column aimed for when going up and down.
     pub x: Option<f32>,
 }
 impl EnTexto {
@@ -141,15 +141,15 @@ impl EnTexto {
 pub(super) enum Gesto {
     #[default]
     Nada,
-    /// Moviendo las formas elegidas: desde dónde y cuánto, en puntos de la diapositiva.
-    /// `escribir`: si se suelta sin mover, se empieza a escribir en esa forma.
+    /// Moving the selected shapes: from where and by how much, in slide points.
+    /// `escribir`: if released without moving, typing starts in that shape.
     Mover { desde: (f32, f32), d: (f32, f32), mayus: bool, escribir: Option<u32> },
-    /// Cambiando el tamaño por un tirador.
+    /// Resizing through a handle.
     Tam { id: u32, asa: u8, caja0: [f32; 4], caja: [f32; 4], desde: (f32, f32), mayus: bool },
-    /// Eligiendo con un marco.
+    /// Selecting with a marquee.
     Marco { desde: (f32, f32), hasta: (f32, f32) },
     Texto,
-    /// Llevando una miniatura a otro sitio.
+    /// Moving a thumbnail somewhere else.
     Mini { de: usize, a: usize, movida: bool },
     /// Turning a shape by its handle: angle before and now.
     Girar { id: u32, g0: f32, g: f32, mayus: bool },
@@ -160,7 +160,7 @@ pub(super) enum Gesto {
     /// Moving end `k` (0 start, 1 end) of a line.
     Extremo { id: u32, k: u8, otro: (f32, f32), punto: (f32, f32) },
 }
-/// Dónde quedó cada cosa en el último dibujo.
+/// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
 pub(super) struct Sitio {
     pub panel: Caja,
@@ -180,7 +180,7 @@ pub struct VistaLaminas {
     transiciones: Vec<Transicion>,
     pub(super) editor: Option<Editor>,
     pub(super) no_editable: Option<String>,
-    /// Páginas de diapositivas cambiadas, por versión.
+    /// Pages of changed slides, by version.
     hechas: HashMap<u64, Arc<Pagina>>,
     pub actual: usize,
     hoja: Option<Hoja>,
@@ -190,9 +190,9 @@ pub struct VistaLaminas {
     pub(super) desp: f32,
     minis: HashMap<u64, Mapa>,
     minis_ancho: (usize, usize),
-    /// Notas que se están escribiendo.
+    /// Notes being typed.
     pub(super) notas_campo: Option<Campo>,
-    /// Notas de la diapositiva que se ve, ya leídas.
+    /// Notes of the slide in view, already read.
     notas_vistas: Option<(usize, String)>,
     pub(super) sitio: Sitio,
     recorte: Option<Recorte>,
@@ -264,7 +264,7 @@ impl VistaLaminas {
             None => self.transiciones.get(i).copied().unwrap_or_default(),
         }
     }
-    /// Notas de una diapositiva, con lo que se esté escribiendo.
+    /// Notes of a slide, including whatever is being typed.
     pub fn notas_de(&mut self, i: usize) -> String {
         if i == self.actual {
             if let Some(c) = &self.notas_campo {
@@ -289,7 +289,7 @@ impl VistaLaminas {
     pub(super) fn titulo(&mut self, i: usize) -> String {
         self.editor.as_mut().map(|e| e.titulo(i)).unwrap_or_default()
     }
-    /// La página de una diapositiva para miniaturas, presentar o exportar.
+    /// The page of a slide, for thumbnails, presenting or exporting.
     pub(super) fn pagina(&mut self, i: usize, f: &mut Fuentes) -> Option<Arc<Pagina>> {
         if i >= self.num() {
             return None;
@@ -313,18 +313,18 @@ impl VistaLaminas {
         if ver as usize <= self.leidas.len() {
             return;
         }
-        // Lo de versiones que ya no están se olvida de vez en cuando.
+        // Anything from versions that no longer exist is forgotten every now and then.
         if self.hechas.len() > self.num() + 64 {
             let vivas: std::collections::HashSet<u64> = self.editor.as_ref().map(|e| e.versiones().into_iter().collect()).unwrap_or_default();
             self.hechas.retain(|v, _| vivas.contains(v));
         }
         self.hechas.insert(ver, p);
     }
-    /// Todas las páginas, para el PDF.
+    /// All the pages, for the PDF.
     pub fn todas(&mut self, f: &mut Fuentes) -> Vec<Pagina> {
         (0..self.num()).filter_map(|i| self.pagina(i, f)).map(|p| (*p).clone()).collect()
     }
-    /// Dibuja para editar la diapositiva actual si ha cambiado.
+    /// Draws the current slide for editing if it has changed.
     pub(super) fn asegurar(&mut self, f: &mut Fuentes) {
         let n = self.num();
         self.acotar();
@@ -359,7 +359,7 @@ impl VistaLaminas {
     pub(super) fn forma(&self, id: u32) -> Option<&FormaVista> {
         self.formas().iter().find(|f| f.id == id)
     }
-    /// Vuelve a componer solo una forma tras escribir en ella.
+    /// Lays out a single shape again after typing in it.
     fn recomponer(&mut self, id: u32, f: &mut Fuentes) {
         let (Some(e), Some(h)) = (&mut self.editor, &mut self.hoja) else { return };
         let ver = e.version(h.i);
@@ -392,7 +392,7 @@ impl VistaLaminas {
             e.marcar_guardado();
         }
     }
-    /// Pasa al editor las notas que se están escribiendo.
+    /// Hands the notes being typed to the editor.
     pub(super) fn dejar_notas(&mut self) -> Result<(), String> {
         let Some(c) = self.notas_campo.take() else { return Ok(()) };
         let i = self.actual;
@@ -413,7 +413,7 @@ impl VistaLaminas {
             e.cerrar_grupo();
         }
     }
-    /// Otra diapositiva a la vista.
+    /// Another slide in view.
     pub(super) fn ir(&mut self, i: usize) -> Result<(), String> {
         let i = i.min(self.num().saturating_sub(1));
         if i != self.actual {
@@ -423,7 +423,7 @@ impl VistaLaminas {
             self.notas_vistas = None;
         }
         self.actual = i;
-        // Que se vea su miniatura.
+        // Make its thumbnail visible.
         let s = self.sitio;
         if s.paso > 0. {
             let y = 10. + i as f32 * s.paso;
@@ -436,12 +436,12 @@ impl VistaLaminas {
         }
         Ok(())
     }
-    /// Tras cualquier cambio en el editor.
+    /// After any change in the editor.
     fn tocado(&mut self) {
         self.notas_vistas = None;
         self.acotar();
     }
-    /// Formato de lo elegido, para la barra.
+    /// Format of the selection, for the bar.
     pub(super) fn aspecto(&self) -> barra::Aspecto {
         let mut a = barra::Aspecto { fuente: "Calibri".into(), tam: 18., ..Default::default() };
         a.puede = self.editor.as_ref().map_or((false, false), |e| e.puede());
@@ -483,7 +483,7 @@ impl VistaLaminas {
         }
         a
     }
-    /// Párrafos del tramo con su nivel y su viñeta, para cambiarlos.
+    /// Paragraphs of the span with their level and bullet, to change them.
     fn parrafos_de(&self, id: u32) -> (usize, usize, Vec<(usize, u8)>) {
         let tv = match &self.texto {
             Some(t) if t.forma == id => self.tv_de(id, t.cuerpo),
@@ -525,7 +525,7 @@ impl App {
             _ => None,
         }
     }
-    /// Prepara la edición: se relee el archivo, que tiene que ser el que se ve.
+    /// Prepares editing: the file is read again, and it has to be the one in view.
     pub(super) fn preparar_laminas(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Laminas(v) = &mut p.vista else { return Err("no es una presentación".into()) };
@@ -548,7 +548,7 @@ impl App {
         let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
         match r {
             Ok(e) => {
-                // Si lo leído no cuadra con el editor, todo se dibuja desde el editor.
+                // If what was read does not match the editor, everything is drawn from the editor.
                 if e.num() != v.leidas.len() {
                     v.leidas.clear();
                     v.minis.clear();
@@ -564,7 +564,7 @@ impl App {
             }
         }
     }
-    /// Cambia la presentación actual y enseña el fallo si lo hay.
+    /// Changes the current presentation and shows the failure, if any.
     pub(super) fn en_laminas<T>(&mut self, f: impl FnOnce(&mut VistaLaminas, &mut Fuentes) -> Result<T, String>) -> Option<T> {
         if let Err(e) = self.preparar_laminas() {
             self.anotar(e);
@@ -585,7 +585,7 @@ impl App {
             }
         }
     }
-    /// Cambia el texto en el que se escribe y recompone solo esa forma.
+    /// Changes the text being typed in and lays out only that shape again.
     pub(super) fn en_texto(&mut self, op: impl FnOnce(&mut Editor, usize, &EnTexto) -> Result<(u32, PosT), String>) {
         self.en_laminas(|v, f| {
             let t = v.texto.clone().ok_or("no se está escribiendo")?;
@@ -594,14 +594,14 @@ impl App {
             let (cuerpo, pos) = op(e, i, &t)?;
             if let Some(x) = &mut v.texto {
                 (x.cuerpo, x.cur, x.ancla, x.x) = (cuerpo, pos, pos, None);
-                // Lo pendiente ya está en lo escrito, y lo que siga lo hereda.
+                // What was pending is now in the text, and whatever follows inherits it.
                 x.pendiente.clear();
             }
             v.recomponer(t.forma, f);
             Ok(())
         });
     }
-    /// Formas a las que afecta un cambio: la del texto o las elegidas.
+    /// Shapes a change affects: the one with the text, or the selected ones.
     fn afectadas(&mut self) -> Vec<u32> {
         let Some(v) = self.laminas() else { return vec![] };
         match &v.texto {
@@ -609,7 +609,7 @@ impl App {
             None => v.sel.clone(),
         }
     }
-    /// Formato de letra: en lo elegido del texto o en todo el texto de las formas elegidas.
+    /// Character format: on the selected text or on all the text of the selected shapes.
     fn formato_texto(&mut self, x: FormatoT) {
         let vacio = self.laminas().and_then(|v| v.texto.as_ref()).is_some_and(|t| t.cur == t.ancla);
         if vacio {
@@ -617,7 +617,7 @@ impl App {
                 t.pendiente.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(&x));
                 t.pendiente.push(x.clone());
             }
-            // En un párrafo vacío, también para su marca de final.
+            // In an empty paragraph, also for its end mark.
             let vacio_par = self.laminas().and_then(|v| {
                 let t = v.texto.as_ref()?;
                 let e = v.editor.as_mut()?;
@@ -692,7 +692,7 @@ impl App {
             Ok(())
         });
     }
-    /// Abre un menú propio debajo de su botón.
+    /// Opens a menu of its own below its button.
     fn menu_op(&mut self, o: Op, v: Vec<barra::Opcion>) {
         let c = self.zonas.iter().find(|z| z.1 == Accion::Proyector(o)).map(|z| z.0);
         let (x, y) = c.map_or(self.raton, |c| (c[0], c[1] + c[3] + 1.));
@@ -821,13 +821,13 @@ impl App {
                         _ => return Ok(()),
                     };
                     v.sel = vec![id];
-                    // En un cuadro de texto se escribe enseguida.
+                    // In a text box, typing starts right away.
                     if o == Op::Cuadro {
                         v.texto = Some(EnTexto { forma: id, cuerpo: 0, cur: PosT::default(), ancla: PosT::default(), pendiente: vec![], x: None });
                     }
                     Ok(())
                 });
-                // El cuerpo del cuadro nuevo se conoce al dibujarlo.
+                // The body of the new box is known when it is drawn.
                 let fuentes = &mut self.fuentes;
                 if let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
                     v.asegurar(fuentes);
@@ -875,7 +875,7 @@ impl App {
         }
         None
     }
-    /// Órdenes comunes (formato, copiar, deshacer…) en una presentación.
+    /// Common commands (format, copy, undo…) in a presentation.
     pub(super) fn orden_laminas(&mut self, a: Accion) -> Option<Orden2> {
         let notas = self.laminas().is_some_and(|v| v.notas_campo.is_some());
         if notas {
@@ -996,7 +996,7 @@ impl App {
         let r = v.editor.as_mut()?.copiar(i, &cajas);
         match r {
             Ok(r) => {
-                // Lo que va al portapapeles del sistema sirve también para reconocerlo al pegar.
+                // What goes to the system clipboard also serves to recognise it when pasting.
                 let s = if r.texto.is_empty() { trf!("[{} formas]", cajas.len()) } else { r.texto.clone() };
                 v.recorte = Some(r);
                 if cortar {
@@ -1074,7 +1074,7 @@ impl App {
             Err(e) => self.anotar(trf!("No se ha insertado: {}", e)),
         }
     }
-    /// Menú del botón derecho sobre la presentación.
+    /// Right-click menu over the presentation.
     pub(super) fn menu_laminas(&mut self, x: f32, y: f32) {
         if self.menu_modo(x, y).is_some() {
             return;
@@ -1133,7 +1133,7 @@ impl App {
             self.abrir_menu(x, y, o);
         }
     }
-    /// Empieza a escribir las notas de la diapositiva que se ve.
+    /// Starts typing the notes of the slide in view.
     fn empezar_notas(&mut self) {
         if let Err(e) = self.preparar_laminas() {
             self.anotar(e);

@@ -1,5 +1,5 @@
-//! Ortografía en las tres aplicaciones: menú de una palabra subrayada, menú Herramientas y
-//! revisión con F7. Lo propio de RustyCalc y RustyImpress está en `otras`.
+//! Spelling in the three applications: menu of an underlined word, Tools menu and
+//! checking with F7. What is specific to RustyCalc and RustyImpress is in `otras`.
 use super::*;
 use crate::vista_hoja::ortografia::ErratasHoja;
 use crate::vista_word::ortografia::{Compartido, Errata, Revisor};
@@ -8,24 +8,24 @@ use std::time::Duration;
 mod otras;
 
 const MAX_SUG: usize = 5;
-/// Lo más que se esperan las sugerencias antes de abrir el menú sin ellas.
+/// Longest wait for the suggestions before opening the menu without them.
 const ESPERA: Duration = Duration::from_millis(30);
 const ANCHO: f32 = 300.;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Oo {
-    /// Sustituir por la sugerencia tal.
+    /// Replace with the suggestion at that index.
     Cambiar(u8),
     IgnorarTodo,
     Anadir,
     Herramientas,
     Activar,
     MenuIdioma,
-    /// 0: el de cada texto; si no, uno de los diccionarios instalados.
+    /// 0: each text's own; otherwise, one of the installed dictionaries.
     Idioma(u8),
-    /// Abre el panel de F7.
+    /// Opens the F7 panel.
     Revisar,
-    /// Esta vez, en el panel.
+    /// This time, in the panel.
     Ignorar,
     Elegir(u8),
     Cerrar,
@@ -48,18 +48,18 @@ pub(super) enum Donde {
     Notas { i: usize, a: usize, b: usize },
 }
 
-/// Palabra del menú o del panel.
+/// Word of the menu or the panel.
 pub(super) struct Palabra {
     pestana: u64,
     donde: Donde,
     palabra: String,
-    /// Código del diccionario con que se miró.
+    /// Code of the dictionary it was checked with.
     idioma: String,
-    /// Sin calcular todavía.
+    /// Not computed yet.
     sug: Option<Vec<String>>,
 }
 struct Panel {
-    /// Por dónde va, dónde empezó, y si ya dio la vuelta al documento.
+    /// Where it is, where it started, and whether it has already wrapped around the document.
     desde: (usize, usize, usize),
     inicio: (usize, usize, usize),
     vuelta: bool,
@@ -70,7 +70,7 @@ struct Panel {
 pub(super) struct Ortografia {
     pub rev: Compartido,
     palabra: Option<Palabra>,
-    /// Posición del menú de la palabra.
+    /// Position of the word's menu.
     en_menu: Option<(f32, f32)>,
     panel: Option<Panel>,
     pub autocorreccion: bool,
@@ -97,15 +97,15 @@ impl Ortografia {
     }
 }
 
-/// `$XDG_CONFIG_HOME/rustyoffice/ortografia`, junto al tema. En las pruebas, ninguno.
+/// `$XDG_CONFIG_HOME/rustyoffice/ortografia`, next to the theme. In tests, none.
 fn ajustes() -> Option<PathBuf> {
     if cfg!(test) {
         return None;
     }
     ::ortografia::Personal::ruta_por_defecto().map(|p| p.with_file_name("ortografia"))
 }
-/// Revisar al escribir, autocorrección y sus reglas; todo encendido salvo que se apagara.
-/// En las pruebas de otras partes la autocorrección no está, para que lo tecleado quede tal cual.
+/// Check while typing, autocorrection and its rules; all on unless they were turned off.
+/// In tests of other parts autocorrection is absent, so what is typed stays as it is.
 fn leer_ajustes() -> (bool, bool, ::ortografia::autocorreccion::Opciones) {
     let t = ajustes().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
     let mut reglas = ::ortografia::autocorreccion::Opciones::default();
@@ -151,7 +151,7 @@ pub(super) fn nombre_idioma(c: &str) -> String {
 
 impl App {
     fn rev(&self) -> std::sync::MutexGuard<'_, Revisor> {
-        // Un pánico con el revisor tomado no debe dejarlo inservible.
+        // A panic while the checker is taken must not leave it unusable.
         self.orto.rev.lock().unwrap_or_else(|e| e.into_inner())
     }
     pub(super) fn guardar_ajustes_orto(&self) {
@@ -172,7 +172,7 @@ impl App {
     fn orto_revisable(&self) -> bool {
         matches!(self.vista(), Some(Vista::Word(v)) if v.laminas.is_none()) || matches!(self.vista(), Some(Vista::Hoja(_) | Vista::Laminas(_)))
     }
-    /// Antes de dibujar: el documento a la vista usa el revisor de la aplicación.
+    /// Before drawing: the document in view uses the application's checker.
     pub(super) fn enganchar_ortografia(&mut self) {
         self.orto.vistos.clear();
         let r = self.orto.rev.clone();
@@ -189,7 +189,7 @@ impl App {
             _ => {}
         }
     }
-    /// Ha terminado algo en otro hilo: diccionarios o sugerencias.
+    /// Something finished in another thread: dictionaries or suggestions.
     pub(super) fn ortografia_lista(&mut self) {
         self.rev().recoger();
         // The panel was waiting for a dictionary (and so has no word yet).
@@ -213,7 +213,7 @@ impl App {
             }
         }
     }
-    /// Sugerencias al momento si salen pronto; si no, llegan luego por `ortografia_lista`.
+    /// Suggestions right away if they come quickly; otherwise they arrive later through `ortografia_lista`.
     fn sugerir(&mut self) {
         let Some(p) = &self.orto.palabra else { return };
         let (idioma, w) = (p.idioma.clone(), p.palabra.clone());
@@ -226,7 +226,7 @@ impl App {
             p.sug = s;
         }
     }
-    /// Clic derecho sobre una palabra subrayada: su menú. Devuelve si lo era.
+    /// Right click on an underlined word: its menu. Returns whether it was one.
     pub(super) fn menu_palabra(&mut self, x: f32, y: f32) -> bool {
         let id = self.pestanas.get(self.actual).map_or(0, |p| p.id);
         let hallada = match self.vista() {
@@ -245,7 +245,7 @@ impl App {
         let v = self.vista_word()?;
         v.errata_en(x, y)?;
         v.pulsar(x, y, false, 1);
-        // Puede recomponer las páginas: la palabra se busca otra vez.
+        // May re-lay out the pages: the word is looked up again.
         let _ = self.preparar_word();
         let (pag, errata) = self.vista_word().and_then(|v| v.errata_en(x, y))?;
         let (w, i) = (errata.palabra.clone(), errata.idioma.clone());
@@ -261,7 +261,7 @@ impl App {
         v.extend([raya(), op("Ignorar todo", "", Accion::Orto(Oo::IgnorarTodo)), op("Añadir al diccionario", "", Accion::Orto(Oo::Anadir)), raya(), op("Ortografía…", "F7", Accion::Orto(Oo::Revisar))]);
         v
     }
-    /// La palabra elegida, si sigue siendo de la pestaña que se ve.
+    /// The chosen word, if it still belongs to the tab in view.
     fn palabra_aqui(&self) -> Option<&Palabra> {
         let id = self.pestanas.get(self.actual)?.id;
         self.orto.palabra.as_ref().filter(|p| p.pestana == id)
@@ -403,7 +403,7 @@ impl App {
                 }
                 self.orto.palabra = None;
                 if self.orto.panel.is_some() {
-                    // Ignorar una vez sigue tras la palabra; lo demás la quita de todas partes.
+                    // Ignore once moves on past the word; the rest removes it everywhere.
                     let c = match &donde {
                         Donde::Word { pag, errata } if o == Oo::Ignorar => Some((*pag, errata.b.0, errata.b.1)),
                         _ if o == Oo::Ignorar => self.posicion_tras(&donde, 0),
@@ -457,7 +457,7 @@ impl App {
         }
     }
 
-    // ---------- Panel de F7 ----------
+    // ---------- F7 panel ----------
 
     fn abrir_panel(&mut self) {
         if !self.orto_revisable() {
@@ -468,7 +468,7 @@ impl App {
         }
         let _ = self.preparar_word();
         self.enganchar_ortografia();
-        // Pedir la revisión la enciende.
+        // Asking for the check turns it on.
         {
             let mut r = self.rev();
             if !r.activa {
@@ -504,7 +504,7 @@ impl App {
             _ => self.siguiente_otra(desde, hasta),
         }
     }
-    /// Busca la siguiente palabra desconocida y la elige en el documento.
+    /// Looks for the next unknown word and selects it in the document.
     fn buscar_en_panel(&mut self) {
         let id = self.pestanas.get(self.actual).map_or(0, |p| p.id);
         let Some(p) = &self.orto.panel else { return };
@@ -513,7 +513,7 @@ impl App {
             self.orto.panel = None;
             return;
         }
-        // Primero hasta el final; luego desde el principio hasta donde se empezó.
+        // First up to the end; then from the beginning up to where it started.
         let tope = |vuelta: bool| (vuelta && inicio != (0, 0, 0)).then_some(inicio);
         let mut r = self.siguiente_para_panel(desde, tope(vuelta));
         let mut dio_vuelta = false;
@@ -559,7 +559,7 @@ impl App {
             _ => self.elegida_otra(&donde),
         }
     }
-    /// Tras escribir un espacio o un signo: la autocorrección (ver `autocorreccion`).
+    /// After typing a space or a punctuation mark: autocorrection (see `autocorreccion`).
     pub(super) fn autocorregir(&mut self, escrito: &str) {
         self.autocorregir_word(escrito, false);
         self.completar_word(escrito);
@@ -567,15 +567,15 @@ impl App {
     pub(super) fn orto_panel_cerrado(&self) -> bool {
         self.orto.panel.is_none()
     }
-    /// Teclas con el panel abierto. Devuelve si eran suyas.
+    /// Keys while the panel is open. Returns whether they were its own.
     pub(super) fn tecla_orto(&mut self, k: Tecla) -> bool {
         if self.orto.panel.is_none() {
             return false;
         }
-        // Si se ha vuelto al documento (otro cursor), las teclas son suyas; Esc cierra igual.
+        // If focus went back to the document (another cursor), the keys are its own; Esc still closes.
         let en_panel = self.palabra_elegida();
         if k == Tecla::F7 && !en_panel {
-            // Empieza otra vez desde donde esté ahora el cursor.
+            // Starts again from wherever the cursor is now.
             self.abrir_panel();
             return true;
         }
@@ -614,7 +614,7 @@ impl App {
         let n = pal.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
         let alto = if pal.is_some() { 170. + n as f32 * 24. } else { 96. };
         let (x, y) = ((c[0] + c[2] - ANCHO - 12.).max(c[0] + 2.), c[1] + 10.);
-        // Lo que cae en el panel no llega al documento.
+        // What lands on the panel does not reach the document.
         self.zonas.push(([x, y, ANCHO, alto], Accion::Orto(Oo::Nada)));
         o.push(Orden::Velo { x: x + 2., y: y + 3., w: ANCHO, h: alto, color: 0, alfa: 0.18 });
         o.push(Orden::Rect { x, y, w: ANCHO, h: alto, color: t.barra });
@@ -674,11 +674,11 @@ impl App {
         let w = self.ancho("Cerrar", TAM, false) + 20.;
         self.boton(o, "Cerrar", x + ANCHO - w - 8., yb + 30., 28., Accion::Orto(Oo::Cerrar), t);
     }
-    /// Para las capturas: hay diccionarios o sugerencias en camino.
+    /// For screenshots: dictionaries or suggestions are on their way.
     pub fn revisando(&self) -> bool {
         self.rev().cargando()
     }
-    /// Para medir: lo que tardó cada diccionario.
+    /// For measuring: how long each dictionary took.
     pub fn informe_ortografia(&self) -> Option<String> {
         use crate::vista_word::ortografia::GASTO;
         use std::sync::atomic::Ordering::Relaxed;
@@ -732,7 +732,7 @@ mod pruebas {
         }
         b.pintar();
     }
-    /// Clic derecho y, si las sugerencias no llegaron a tiempo (máquina cargada), se esperan.
+    /// Right click and, if the suggestions did not arrive in time (busy machine), wait for them.
     fn derecho(b: &mut Banco, x: f32, y: f32) {
         b.app.pulsar_derecho(x, y);
         esperar_sug(b);
@@ -753,7 +753,7 @@ mod pruebas {
     fn menu_de_la_palabra_cambia_y_deshace() {
         let mut b = banco();
         teclea(&mut b, "hola camion mundo casaa");
-        // La última se está escribiendo, pero ya cuenta como desconocida.
+        // The last one is still being typed, but it already counts as unknown.
         assert_eq!(vw(&mut b).marcadas(), ["camion", "casaa"]);
         let (x, y) = vw(&mut b).punto_errata(0).unwrap();
         derecho(&mut b, x, y);
@@ -765,7 +765,7 @@ mod pruebas {
         assert_eq!(vw(&mut b).marcadas(), ["casaa"]);
         b.tecla(Tecla::Letra('z'), true);
         assert_eq!(texto(&mut b), "hola camion mundo casaa");
-        // Fuera de una palabra marcada sale el menú de siempre.
+        // Outside a marked word the usual menu appears.
         b.pintar();
         let c = b.app.contenido;
         b.app.pulsar_derecho(c[0] + 5., c[1] + c[3] - 5.);
@@ -779,7 +779,7 @@ mod pruebas {
         teclea(&mut b, "hola camion ");
         let (x, y) = vw(&mut b).punto_errata(0).unwrap();
         derecho(&mut b, x, y);
-        // Como si no hubieran llegado a tiempo: el menú lo dice y se rehace al llegar.
+        // As if they had not arrived in time: the menu says so and is rebuilt when they arrive.
         b.app.orto.palabra.as_mut().unwrap().sug = None;
         let (mx, my) = b.app.orto.en_menu.unwrap();
         b.app.abrir_menu(mx, my, b.app.opciones_palabra());
@@ -788,10 +788,10 @@ mod pruebas {
             _ => String::new(),
         };
         assert_eq!(primera(&b), "Buscando sugerencias…");
-        // Ya están en la memoria del revisor: llegan con el aviso.
+        // They are already in the checker's memory: they arrive with the notification.
         b.app.ortografia_lista();
         assert_eq!(primera(&b), "camión");
-        // Si el menú ya se cerró, no se vuelve a abrir.
+        // If the menu was already closed, it does not open again.
         b.app.menu = None;
         b.app.orto.palabra.as_mut().unwrap().sug = None;
         b.app.ortografia_lista();
@@ -814,7 +814,7 @@ mod pruebas {
         let r = crate::vista_word::ortografia::pruebas::ruta_de_pruebas();
         assert!(std::fs::read_to_string(&r).unwrap().lines().any(|l| l == "qwerty"));
         let _ = std::fs::remove_dir_all(r.parent().unwrap());
-        // Apagar la revisión quita las marcas; el menú Herramientas lo dice.
+        // Turning checking off removes the marks; the Tools menu says so.
         teclea(&mut b, "zzzq ");
         assert_eq!(vw(&mut b).marcadas(), ["zzzq"]);
         b.accion(Accion::Orto(Oo::Herramientas));
@@ -830,7 +830,7 @@ mod pruebas {
         let mut b = banco();
         teclea(&mut b, "camion ");
         assert_eq!(vw(&mut b).marcadas(), ["camion"]);
-        // Con un idioma sin diccionario no se marca nada.
+        // With a language that has no dictionary nothing is marked.
         vw(&mut b).erratas.idioma = Some("qq-QQ".into());
         vw(&mut b).erratas.olvidar();
         assert!(vw(&mut b).marcadas().is_empty());
@@ -847,7 +847,7 @@ mod pruebas {
         b.app.orden_orto(Oo::Autocorreccion);
         teclea(&mut b, "HOla mundo. que tal etc. y PCs ¿qué? ve a www.ejemplo.com. vale ");
         assert_eq!(texto(&mut b), "Hola mundo. Que tal etc. y PCs ¿qué? Ve a www.ejemplo.com. Vale ");
-        // Se deshace aparte de lo escrito.
+        // Undone separately from what was typed.
         let mut b = banco();
         b.app.orden_orto(Oo::Autocorreccion);
         teclea(&mut b, "HOla ");
@@ -866,7 +866,7 @@ mod pruebas {
         b.tecla(Tecla::F7, false);
         esperar_sug(&mut b);
         assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.palabra.as_str()), Some("camion"));
-        // Lo elegido en el documento es la palabra.
+        // The selection in the document is the word.
         assert_eq!(vw(&mut b).copiar(), "camion");
         b.tecla(Tecla::Intro, false);
         esperar_sug(&mut b);
@@ -874,9 +874,9 @@ mod pruebas {
         b.accion(Accion::Orto(Oo::Ignorar));
         assert_eq!(b.app.orto.panel.as_ref().and_then(|p| p.mensaje), Some(TERMINADO));
         assert_eq!(texto(&mut b), "uno camión dos casaa uno");
-        // Ignorar una vez no la quita del documento.
+        // Ignore once does not remove it from the document.
         assert_eq!(vw(&mut b).marcadas(), ["casaa"]);
-        // Con el cursor en otro sitio, Intro es del documento.
+        // With the cursor somewhere else, Enter belongs to the document.
         b.tecla(Tecla::F7, false);
         esperar_sug(&mut b);
         assert_eq!(b.app.orto.palabra.as_ref().map(|p| p.palabra.as_str()), Some("casaa"));

@@ -1,4 +1,4 @@
-//! Formato de celdas (Ctrl+1): números, alineación, fuente, bordes, relleno y protección.
+//! Format Cells (Ctrl+1): numbers, alignment, font, borders, fill and protection.
 use super::*;
 use ::hoja::estilos::{AlinH, AlinV};
 use ::hoja::{Estilizar, LadoBorde, Rango};
@@ -35,14 +35,14 @@ const TRAZOS: [(&str, Trazo); 6] = [("Fino", Trazo::Fino), ("Medio", Trazo::Medi
 const LADOS: [&str; 8] = ["Izquierda", "Derecha", "Arriba", "Abajo", "Diagonal ↘", "Diagonal ↗", "Interior horizontal", "Interior vertical"];
 const POSICIONES: [&str; 3] = ["Normal", "Superíndice", "Subíndice"];
 
-// Campos.
+// Fields.
 const DECIMALES: u8 = 1;
 const CODIGO: u8 = 2;
 const SANGRIA: u8 = 3;
 const GIRO: u8 = 4;
 const TAMANO: u8 = 5;
 
-/// Todo lo que el diálogo deja elegir. Se compara con cómo estaba para cambiar solo lo tocado.
+/// Everything the dialog lets you choose. Compared with how it was so only what was touched changes.
 #[derive(Clone, PartialEq)]
 struct Valores {
     categoria: usize,
@@ -76,20 +76,20 @@ pub(in super::super) struct Formato {
     pagina: usize,
     v: Valores,
     antes: Valores,
-    /// Campos como estaban al abrir.
+    /// Fields as they were on opening.
     campos0: Vec<(u8, String)>,
     tocados: [bool; 8],
     trazo: usize,
     color_borde: u32,
     fuentes: Vec<String>,
     codigo0: String,
-    /// Valor de la celda para la vista previa.
+    /// Cell value for the preview.
     valor: Option<f64>,
     texto: String,
     f1904: bool,
 }
 
-/// Código del formato con esas opciones.
+/// Format code with those options.
 fn generar(v: &Valores, dec: usize, propio: &str) -> String {
     let d = if dec > 0 { format!(".{}", "0".repeat(dec.min(15))) } else { String::new() };
     let num = format!("{}{d}", if v.miles { "#,##0" } else { "0" });
@@ -133,7 +133,7 @@ fn generar(v: &Valores, dec: usize, propio: &str) -> String {
     }
 }
 
-/// Reconoce un código entre los que el diálogo sabe hacer. Devuelve las opciones y los decimales.
+/// Recognises a code among the ones the dialog can build. Returns the options and the decimals.
 fn reconocer(codigo: &str, base: &Valores) -> Option<(Valores, usize)> {
     let mut v = base.clone();
     for cat in 0..10 {
@@ -304,7 +304,7 @@ impl Formato {
 }
 
 impl App {
-    /// Abre el diálogo con el formato de la celda activa.
+    /// Opens the dialog with the format of the active cell.
     pub(in super::super) fn abrir_formato(&mut self) {
         if !self.poder_editar() || !self.confirmar_celda(0, 0) {
             return;
@@ -359,7 +359,7 @@ impl App {
             oculta: est.oculta,
         };
         if multiple {
-            // Las interiores, como las ve la celda activa por abajo y por la derecha.
+            // The inner ones, as the active cell sees them along its bottom and right edges.
             v.lados[6] = b.aba;
             v.lados[7] = b.der;
         }
@@ -400,7 +400,7 @@ impl Contenido for Formato {
         let (antes_cat, cat, codigo) = self.cambiar(d, a);
         if cat != antes_cat {
             if cat == 10 {
-                // Lo que había, para retocarlo.
+                // What was there, to adjust it.
                 d.poner(CODIGO, &codigo);
             }
             if matches!(cat, 1 | 2 | 3 | 6 | 8) && d.texto(DECIMALES).trim().is_empty() {
@@ -413,7 +413,7 @@ impl Contenido for Formato {
     }
 }
 impl Formato {
-/// Devuelve la categoría de antes y la de ahora, y el código que había.
+/// Returns the old and new category, and the code that was there.
 fn cambiar(&mut self, d: &mut Dialogo, a: Act) -> (usize, usize, String) {
     let f = self;
     let antes_cat = f.v.categoria;
@@ -453,7 +453,7 @@ fn cambiar(&mut self, d: &mut Dialogo, a: Act) -> (usize, usize, String) {
             if let Act::Color(_, Some(c)) = a {
                 f.color_borde = c;
             }
-            // Las líneas puestas toman el trazo y el color nuevos.
+            // Lines that are set take the new stroke and colour.
             let t = (TRAZOS[f.trazo].1, f.color_borde);
             for (i, l) in v.lados.iter_mut().enumerate() {
                 if l.is_some() {
@@ -559,7 +559,7 @@ fn aceptar(app: &mut App, f: &Formato, d: &Dialogo) -> Result<(), String> {
     }
     let que = move |fi: u32, c: u32| {
         let mut y = x.clone();
-        // Cada lado de la celda es el del contorno o el interior, según dónde esté.
+        // Each side of the cell is the outline one or the inner one, depending on where it is.
         let lado = |borde: bool, ext: usize, int: usize| if borde { tocados[ext].then_some(lados[ext]) } else { tocados[int].then_some(lados[int]) };
         for (l, k) in [
             (LadoBorde::Izq, lado(c == r.c0, 0, 7)),
@@ -610,7 +610,7 @@ mod pruebas {
             bloqueada: true,
             oculta: false,
         };
-        // Los de la barra de formato salen con su categoría.
+        // The ones from the format bar come with their category.
         for (k, cat) in [("General", 0), ("#,##0.00", 1), ("#,##0", 1), ("#,##0.00\\ \"€\"", 2), ("0.00%", 6), ("dd/mm/yyyy", 4), ("h:mm", 5), ("@", 9), ("0.00E+00", 8), ("# ?/?", 7)] {
             assert_eq!(reconocer(k, &base).map(|x| x.0.categoria), Some(cat), "{k}");
         }

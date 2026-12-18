@@ -1,4 +1,4 @@
-//! Pegado especial (Ctrl+Mayús+V): qué pegar, con qué operación y si se traspone.
+//! Paste Special (Ctrl+Shift+V): what to paste, with which operation and whether to transpose.
 use super::*;
 use ::hoja::edicion::Copiado;
 use ::hoja::pegado::{Especial, Operacion, Pegar};
@@ -15,7 +15,7 @@ struct PegadoEspecial {
 }
 
 impl App {
-    /// Lo copiado en Oficina se pega eligiendo cómo; lo de fuera, como texto sin más.
+    /// What was copied in Oficina is pasted choosing how; anything from outside, as plain text.
     pub(in super::super) fn abrir_pegado(&mut self, c: Copiado) {
         if c.cortar {
             return self.avisar("Lo cortado solo se pega entero: cópialo para el pegado especial");

@@ -1,5 +1,5 @@
-//! Validación de datos: el diálogo, la flecha de las listas, el mensaje de entrada
-//! y el aviso al escribir un valor que no vale.
+//! Data validation: the dialog, the arrow of the lists, the input message
+//! and the warning when typing a value that is not allowed.
 use super::*;
 use ::hoja::funciones::{a_espanol, a_ingles};
 use ::hoja::validacion::{Aviso, Clase, Validacion};
@@ -49,7 +49,7 @@ struct Validar {
     error: bool,
     aviso: usize,
     f1904: bool,
-    /// Ya había una: se puede quitar.
+    /// There already was one: it can be removed.
     habia: bool,
 }
 
@@ -60,7 +60,7 @@ fn codigo_de(c: Clase) -> &'static str {
         _ => "General",
     }
 }
-/// Un límite tal como se escribe: número, fecha u hora en español, o fórmula.
+/// A limit as it is typed: number, date or time in Spanish, or a formula.
 fn mostrar(f: &str, c: Clase, f1904: bool) -> String {
     if f.is_empty() {
         return String::new();
@@ -84,7 +84,7 @@ fn leer_limite(s: &str, f1904: bool) -> Result<String, String> {
     let hoy = ::hoja::evaluar::hoy(f1904);
     ::hoja::entrada::numero(t, hoy, f1904).map(|x| x.0.to_string()).ok_or_else(|| trf!("«{}» no es un número, una fecha ni una hora", t))
 }
-/// Origen de la lista: valores separados por punto y coma, o un rango con =.
+/// Source of the list: values separated by semicolons, or a range with =.
 fn mostrar_origen(f: &str) -> String {
     match f.trim().strip_prefix('"').and_then(|t| t.strip_suffix('"')) {
         Some(t) => t.replace("\"\"", "\"").split(',').map(str::trim).collect::<Vec<_>>().join(&::ooxml::regional::actual().separador.to_string()),
@@ -276,7 +276,7 @@ impl Contenido for Validar {
     }
 }
 
-/// Aviso tras escribir un valor que no vale.
+/// Warning after typing a value that is not allowed.
 struct Mensaje {
     titulo: String,
     texto: String,
@@ -308,7 +308,7 @@ impl Contenido for Mensaje {
     }
     fn cancelar(&mut self, app: &mut App, _: &mut Dialogo) {
         match self.aviso {
-            // Se deja de escribir y la celda queda como estaba.
+            // Typing stops and the cell stays as it was.
             Aviso::Detener => {
                 if let Some(p) = app.pestanas.get_mut(app.actual) {
                     p.celda = None;
@@ -329,13 +329,13 @@ impl Contenido for Mensaje {
 }
 
 impl App {
-    /// Tras escribir una celda: si su validación no lo admite, avisa. Falso si hay que seguir escribiendo.
+    /// After typing into a cell: if its validation does not allow it, warns. False if typing must go on.
     pub(in super::super) fn validar_escrito(&mut self, hoja: usize, f: u32, c: u32) -> bool {
         let Some(v) = self.vista_hoja() else { return true };
         let Some(h) = v.libro.hojas.get(hoja).cloned() else { return true };
         let Some(x) = h.validacion(f, c) else { return true };
         let valor = ::hoja::evaluar::valor_celda(&v.libro, &h, f, c);
-        // Sin aviso de error, Excel también deja escribir cualquier cosa.
+        // Without an error alert, Excel also lets anything be typed.
         if x.clase == Clase::Cualquiera || x.error.is_none() || x.cumple(&v.libro, &h, (f, c), &valor) {
             return true;
         }
@@ -354,7 +354,7 @@ impl App {
         aviso != Aviso::Detener
     }
 
-    /// Flecha de la lista y mensaje de entrada de la celda activa.
+    /// List arrow and input message of the active cell.
     pub(in super::super) fn pintar_validacion(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
         if self.menu.is_some() || self.dialogo.is_some() || self.filtro.is_some() || self.pregunta.is_some() {
             return;
@@ -410,7 +410,7 @@ impl App {
             }
         }
     }
-    /// Abre la lista de la celda activa.
+    /// Opens the list of the active cell.
     pub(in super::super) fn desplegar_lista(&mut self) {
         let Some(v) = self.vista_hoja() else { return };
         let Some(h) = v.hoja() else { return };
@@ -424,13 +424,13 @@ impl App {
         let v: Vec<barra::Opcion> = ops.into_iter().take(500).enumerate().map(|(k, s)| op(s, "", Accion::Dialogo(Act::Valor(k as u16)))).collect();
         self.abrir_menu(caja[0], caja[1] + caja[3] + 1., v);
     }
-    /// Escribe en la celda activa el valor `k` de su lista.
+    /// Writes the value `k` of its list into the active cell.
     pub(in super::super) fn elegir_de_lista(&mut self, k: u16) {
         let Some((hoja, _, (f, c))) = self.activa() else { return };
         let Some(v) = self.vista_hoja() else { return };
         let Some(h) = v.hoja() else { return };
         let Some(s) = h.validacion(f, c).and_then(|x| x.opciones(&v.libro, &h).into_iter().nth(k as usize)) else { return };
-        // Como texto tal cual: «1/2» de una lista no debe volverse fecha.
+        // As literal text: «1/2» from a list must not turn into a date.
         let s = if ::hoja::entrada::numero(&s, 0., false).is_some() && s.parse::<f64>().is_err() && !s.contains(',') { format!("'{s}") } else { s };
         self.editar(|e, w| e.escribir(&mut w.libro, hoja, vec![(f, c, s)]));
     }

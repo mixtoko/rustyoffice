@@ -55,7 +55,7 @@ impl Banco {
 fn escribe_calcula_y_deshace() {
     let mut b = Banco::con_datos();
     assert!(b.app.titulo().starts_with('•'));
-    // Punteo con el ratón y con las flechas.
+    // Pointing with the mouse and with the arrows.
     b.ir("C1");
     b.escribir("=su");
     b.tecla(Tecla::Tab, false);
@@ -75,7 +75,7 @@ fn escribe_calcula_y_deshace() {
     assert_eq!((b.valor("A1"), b.valor("C1")), ("10".into(), "70,5".into()));
     b.tecla(Tecla::Letra('y'), true);
     assert_eq!(b.valor("C1"), "52,5");
-    // Una fórmula mala se queda abierta para corregirla.
+    // A bad formula stays open so it can be fixed.
     b.ir("D1");
     b.intro("=SUMA(");
     b.ir("E5");
@@ -83,7 +83,7 @@ fn escribe_calcula_y_deshace() {
     assert!(!b.nota().is_empty());
     b.tecla(Tecla::Esc, false);
     assert!(!b.app.editando() && b.valor("D1").is_empty());
-    // Esc no cambia nada; F2 edita lo que hay.
+    // Esc changes nothing; F2 edits what is there.
     b.ir("A3");
     b.tecla(Tecla::F2, false);
     b.tecla(Tecla::Borrar, false);
@@ -106,21 +106,21 @@ fn copia_pega_rellena_y_ajusta() {
     assert_eq!(b.tecla(Tecla::Letra('v'), true), Some(Orden2::Pegar));
     b.app.pegar(&s);
     assert_eq!(b.valor("B2"), "40");
-    // Doble clic en el tirador: hasta donde llegan los datos de al lado.
+    // Double click on the handle: as far as the data next to it goes.
     b.ir("B2");
     let c = b.hoja().caja(::hoja::Rango::leer("B2").unwrap());
     b.pintar();
     b.app.pulsar(c[0] + c[2], c[1] + c[3], Mods::default(), 2);
     b.app.soltar(c[0] + c[2], c[1] + c[3]);
     assert_eq!(b.valor("B3"), "61");
-    // Arrastrar una serie.
+    // Dragging a series.
     let (p, q) = (b.centro("A1"), b.centro("A2"));
     b.arrastrar(p, q);
     let c = b.hoja().caja(::hoja::Rango::leer("A1:A2").unwrap());
     let q = b.centro("A5");
     b.arrastrar((c[0] + c[2], c[1] + c[3]), q);
     assert_eq!((b.valor("A3"), b.valor("A5")), ("30".into(), "50".into()));
-    // Cortar y pegar de fuera.
+    // Cut and paste from outside.
     b.ir("A1");
     b.tecla(Tecla::Letra('x'), true);
     b.ir("D1");
@@ -129,7 +129,7 @@ fn copia_pega_rellena_y_ajusta() {
     b.ir("F1");
     b.app.pegar("uno\t1,5\r\ndos\t2");
     assert_eq!((b.valor("F2"), b.valor("G1")), ("dos".into(), "1,5".into()));
-    // Ancho de columna desde la cabecera.
+    // Column width from the header.
     let c = b.hoja().caja(::hoja::Rango::leer("A1").unwrap());
     let y = c[1] - 5.;
     b.arrastrar((c[0] + c[2], y), (c[0] + c[2] + 50., y));
@@ -154,18 +154,18 @@ fn formato_menus_y_hojas() {
     assert_eq!(b.valor("A1"), "10");
     b.accion(Accion::MenuBordes);
     b.accion(Accion::Bordes(0));
-    // Menú del botón derecho: insertar una fila.
+    // Right-click menu: insert a row.
     let (x, y) = b.centro("A2");
     b.pintar();
     b.app.pulsar_derecho(x, y);
     b.accion(Accion::Filas(1));
     assert_eq!((b.valor("A2"), b.valor("A3")), ("".into(), "20".into()));
-    // Suma automática debajo de los datos.
+    // AutoSum below the data.
     b.ir("A5");
     b.accion(Accion::Suma);
     b.tecla(Tecla::Intro, false);
     assert_eq!(b.valor("A5"), "50,5");
-    // Hojas.
+    // Sheets.
     b.accion(Accion::NuevaHoja);
     assert_eq!(b.hoja().idx, 1);
     b.app.hacer(Accion::RenombrarHoja(1));
@@ -211,20 +211,20 @@ fn guarda_pregunta_y_no_pierde_nada() {
     let mut b = Banco::con_datos();
     let id = b.app.pestanas[0].id;
     assert!(matches!(b.tecla(Tecla::Letra('s'), true), Some(Orden2::GuardarComo { .. })));
-    // El nombre sin extensión la recibe.
+    // A name without an extension gets it added.
     b.app.evento(Evento::Guardar(id, Some(dir.join("libro"))));
     assert!(ruta.exists() && !b.app.pestanas[0].cambiado(), "{}", b.nota());
     assert_eq!(b.app.titulo(), "libro.xlsx — RustyOffice");
     b.app.comprobar();
     assert!(!b.app.leyendo(), "lo guardado por la propia aplicación no se relee");
-    // Cerrar con cambios pregunta.
+    // Closing with changes asks first.
     b.ir("A1");
     b.escribir("99");
     assert_eq!(b.tecla(Tecla::Letra('w'), true), None);
     assert!(b.app.pregunta.is_some());
     b.tecla(Tecla::Esc, false);
     assert_eq!((b.app.pestanas.len(), b.valor("A1")), (1, "99".into()));
-    // Si cambia fuera, se avisa antes de pisarlo.
+    // If it changes outside, there is a warning before overwriting it.
     std::thread::sleep(std::time::Duration::from_millis(20));
     let otro = std::fs::read(&ruta).unwrap();
     std::fs::write(&ruta, [&otro[..], b" "].concat()).unwrap();
@@ -239,7 +239,7 @@ fn guarda_pregunta_y_no_pierde_nada() {
     assert!(!b.app.pestanas[0].cambiado());
     let l = Libro::abrir(&ruta, &mut |_| {}).unwrap();
     assert_eq!(l.visible(&l.hojas[0], 0, 0), "99");
-    // Salir guardando.
+    // Quit saving.
     b.ir("B1");
     b.intro("fin");
     assert_eq!(b.app.salir(), None);
@@ -247,7 +247,7 @@ fn guarda_pregunta_y_no_pierde_nada() {
     assert_eq!(b.accion(Accion::GuardarY(Tras::Salir)), Some(Orden2::Salir));
     let l = Libro::abrir(&ruta, &mut |_| {}).unwrap();
     assert_eq!(l.visible(&l.hojas[0], 0, 1), "fin");
-    // Salir sin guardar.
+    // Quit without saving.
     b.app.nuevo_libro();
     b.intro("x");
     assert_eq!(b.app.salir(), None);
@@ -290,7 +290,7 @@ fn filtro_de_una_columna() {
     b.accion(Accion::FiltroMarca(Some(1)));
     b.accion(Accion::FiltroAceptar);
     assert_eq!(vis(&b), [0, 2, 4]);
-    // Escribir en el buscador y aceptar deja solo lo encontrado.
+    // Typing in the search box and accepting keeps only what was found.
     b.accion(Accion::MenuFiltro(0));
     b.accion(Accion::FiltroMarca(None));
     for c in "ver".chars() {
@@ -352,7 +352,7 @@ fn grafico_se_crea_se_mueve_y_se_quita() {
     b.app.soltar(x + 40., y + 30.);
     assert_eq!(caja(&mut b).unwrap(), [a[0] + 40., a[1] + 30., a[2], a[3]]);
     b.pintar();
-    // Por la esquina cambia de tamaño.
+    // Dragging the corner resizes it.
     let (x, y) = (c[0] + c[2] + 40., c[1] + c[3] + 30.);
     b.app.pulsar(x, y, Mods::default(), 1);
     b.app.soltar(x - 100., y - 50.);
@@ -370,14 +370,14 @@ fn ayuda_al_escribir_formulas() {
     let mut b = Banco::con_datos();
     b.ir("C1");
     let texto = |b: &Banco| b.app.pestanas[0].celda.as_ref().map(|c| c.campo.texto.clone()).unwrap_or_default();
-    // Las flechas eligen en la lista e Intro completa.
+    // The arrows choose in the list and Enter completes.
     b.escribir("=bus");
     assert_eq!(b.app.sugeridas()[..2], ["BUSCARV", "BUSCARX"]);
     b.tecla(Tecla::Aba, false);
     b.tecla(Tecla::Intro, false);
     assert_eq!(texto(&b), "=BUSCARX(");
     assert!(b.app.sugeridas().is_empty());
-    // Esc cierra la lista sin dejar la celda, y vuelve al seguir escribiendo.
+    // Esc closes the list without leaving the cell, and it comes back when typing continues.
     b.escribir("10;a1:a3;a1:a3;0)+su");
     b.tecla(Tecla::Esc, false);
     assert!(b.app.editando() && b.app.sugeridas().is_empty());
