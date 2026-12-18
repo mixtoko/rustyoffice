@@ -29,3 +29,21 @@ Items 8 and 9 are the least used and the largest; they go last.
 - 4 partly: advance after N seconds (one slide or all), in PPTX and ODP, played in the show. Not yet: rehearse timings, loop, custom shows.
 - 7 done: File > Export All Slides as PNG.
 - 5, 6, 8 and 9: not started.
+
+## Wave 5 (branch `feature/impress-animation-pane`)
+
+What is still missing after wave 4, in the order it is tackled:
+1. **Animation pane** (Animation > Animation Pane…): the slide's effects in order, move up or
+   down, remove, change the effect, start (on click, with previous, after previous), delay,
+   duration and direction where it applies, and a preview that plays the slide's effects.
+   The show honours delay and duration. Object animations survive ODP both ways (written and
+   read as SMIL `anim:` nodes) instead of being dropped with a warning.
+2. **Slide show settings**: loop until Esc, start from slide N, custom shows (named subsets of
+   slides; PPTX `custShowLst` + `showPr`, ODP `presentation:settings` / `presentation:show`),
+   rehearse timings (a show that records the time spent on each slide into its advance-after).
+3. **Outline view** (titles and bullet text of every slide, editable, Tab and Shift+Tab change
+   the level) and **Notes Page view** (the slide over its notes on a page, notes editable).
+4. **Audio and video**: kept on save in both formats, drawn as their poster frame or a
+   placeholder with a play mark, and played in the show by handing the file to the system player.
+5. **More transitions**: split, uncover, dissolve, zoom and shape (circle), read, written and
+   played.
