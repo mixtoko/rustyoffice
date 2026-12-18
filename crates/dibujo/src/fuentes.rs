@@ -1,4 +1,4 @@
-//! Búsqueda de fuentes y conversión de texto en glifos.
+//! Font lookup and conversion of text into glyphs.
 #[cfg(not(all(unix, not(target_os = "macos"))))]
 use crate::catalogo::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 #[cfg(all(unix, not(target_os = "macos")))]
@@ -21,11 +21,11 @@ pub struct Cara {
     cache: CacheKey,
     pub clave: u64,
     pub familia: String,
-    /// La familia no tiene negrita o cursiva propia: se simula.
+    /// The family has no bold or italic of its own: it is synthesised.
     pub negrita_falsa: bool,
     pub cursiva_falsa: bool,
     pub peso: Option<f32>,
-    /// Proporciones respecto al cuerpo.
+    /// Proportions relative to the font size.
     pub ascenso: f32,
     pub descenso: f32,
     pub entrelinea: f32,
@@ -89,11 +89,11 @@ impl Cara {
 #[derive(Clone, Copy, Debug)]
 pub struct Glifo {
     pub id: u16,
-    /// Posición y avance en cuerpos (multiplicar por el tamaño).
+    /// Position and advance in ems (multiply by the size).
     pub x: f32,
     pub y: f32,
     pub avance: f32,
-    /// Byte del texto del que procede.
+    /// Byte of the text it comes from.
     pub byte: u32,
     pub cara: u8,
 }
@@ -105,11 +105,11 @@ pub struct Forma {
     pub ancho: f32,
 }
 impl Forma {
-    /// Distancia desde el inicio hasta el byte `b`, en cuerpos.
+    /// Distance from the start to byte `b`, in ems.
     pub fn x_de(&self, b: usize) -> f32 {
         self.glifos.iter().filter(|g| (g.byte as usize) < b).map(|g| g.avance).sum()
     }
-    /// Byte más cercano a la distancia `x`, en cuerpos.
+    /// Byte closest to distance `x`, in ems.
     pub fn byte_en(&self, x: f32) -> usize {
         let mut a = 0.;
         for g in &self.glifos {
@@ -170,7 +170,7 @@ pub struct Fuentes {
     /// Per face: the glyph of each character of `RAPIDOS`, if they never affect each other.
     rapidas: HashMap<u64, Box<Rapida>>,
     num_formas: usize,
-    /// Fuentes pedidas que no están, con la que se usa en su lugar.
+    /// Requested fonts that are missing, with the one used in their place.
     pub sustituidas: BTreeSet<(String, String)>,
 }
 
@@ -229,7 +229,7 @@ fn candidatas(negrita: bool) -> &'static [Candidata] {
 
 fn abrir(p: &str) -> Option<Datos> {
     let f = std::fs::File::open(p).ok()?;
-    // SAFETY: fuentes instaladas, abiertas solo en lectura; no se modifican en uso normal.
+    // SAFETY: installed fonts, opened read-only; they are not modified in normal use.
     unsafe { memmap2::Mmap::map(&f) }.ok().map(Datos::Mapa)
 }
 
@@ -271,7 +271,7 @@ impl Fuentes {
         Some((Arc::new(cara), exacta))
     }
 
-    /// La fuente pedida o la mejor sustituta.
+    /// The requested font or the best substitute.
     pub fn buscar(&mut self, nombre: &str, negrita: bool, cursiva: bool) -> Arc<Cara> {
         let k = (nombre.to_lowercase(), negrita, cursiva);
         if let Some(c) = self.caras.get(&k) {
@@ -283,7 +283,7 @@ impl Fuentes {
             Cara::nueva(Datos::Fijos(d), 0, fam.into(), negrita, cursiva).map(Arc::new)
         };
         let cara = fija(n).or_else(|| {
-            // Equivalentes razonables para fuentes modernas de Office que aquí no existen.
+            // Reasonable equivalents for modern Office fonts that do not exist here.
             let parecida = match n {
                 "aptos" | "aptos narrow" | "aptos display" | "segoe ui" | "candara" | "corbel" => Some("carlito"),
                 "garamond" | "book antiqua" | "palatino linotype" | "georgia" | "constantia" => Some("caladea"),
@@ -297,7 +297,7 @@ impl Fuentes {
                 (Some((c, _)), None) => Some(c),
                 _ => None,
             }?;
-            // Arial, Times y Courier tienen equivalentes con las mismas medidas.
+            // Arial, Times and Courier have metric-compatible equivalents.
             let igual = matches!(n, "arial" | "times new roman" | "courier new") && c.familia.starts_with("Liberation");
             if !igual {
                 self.sustituidas.insert((nombre.to_string(), c.familia.clone()));
@@ -309,7 +309,7 @@ impl Fuentes {
         cara
     }
 
-    /// Una fuente del sistema solo si está instalada con ese nombre. No apunta sustituciones.
+    /// A system font only if it is installed under that name. Does not record substitutions.
     pub fn exacta(&mut self, nombre: &str) -> Option<Arc<Cara>> {
         let k = (format!("={}", nombre.to_lowercase()), false, false);
         if let Some(c) = self.caras.get(&k) {
@@ -341,7 +341,7 @@ impl Fuentes {
             .clone()
     }
 
-    /// Otra fuente del sistema que tenga el carácter.
+    /// Another system font that has the character.
     fn reserva(&mut self, c: char, negrita: bool) -> Option<Arc<Cara>> {
         if tiene_simbolo(c) {
             return Some(self.simbolos(negrita));
@@ -439,7 +439,7 @@ impl Fuentes {
             }
         }
         let mut caras = vec![cara.clone()];
-        // Tramos con la misma fuente y escritura.
+        // Runs with the same font and script.
         let mut tramos: Vec<(usize, usize, usize, Script)> = vec![];
         for (i, c) in texto.char_indices() {
             let fin = i + c.len_utf8();
@@ -522,7 +522,7 @@ mod pruebas {
         let c = f.buscar("Calibri", true, false);
         assert_eq!((c.familia.as_str(), c.negrita_falsa), ("Carlito", false));
         assert!(f.sustituidas.is_empty());
-        // Ancho de una cifra en Calibri: 1038/2048.
+        // Width of a digit in Calibri: 1038/2048.
         let r = f.buscar("calibri", false, false);
         assert!((f.ancho(&r, "0000") - 4. * 1038. / 2048.).abs() < 0.002);
     }

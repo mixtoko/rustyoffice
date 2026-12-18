@@ -1,4 +1,4 @@
-//! Contornos de las formas de Office, prefijadas o propias.
+//! Outlines of Office shapes, preset or custom.
 use ooxml::xml::Nodo;
 use std::collections::HashMap;
 use std::f32::consts::{PI, TAU};
@@ -6,14 +6,14 @@ use std::f32::consts::{PI, TAU};
 pub type Punto = (f32, f32);
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Trazado {
-    /// Puntos, y si se cierra.
+    /// Points, and whether it is closed.
     pub contornos: Vec<(Vec<Punto>, bool)>,
     pub relleno: bool,
     pub linea: bool,
 }
 const MAX_PUNTOS: usize = 60_000;
 
-/// Va apuntando contornos con curvas ya partidas en rectas.
+/// Records contours as it goes, with curves already flattened into straight lines.
 #[derive(Default)]
 struct Pluma {
     v: Vec<(Vec<Punto>, bool)>,
@@ -33,7 +33,7 @@ impl Pluma {
         }
         match self.v.last_mut() {
             Some((c, false)) => c.push((x, y)),
-            // Tras cerrar se sigue desde donde empezó.
+            // After closing, it continues from where it started.
             Some((c, true)) => {
                 let a = c[0];
                 self.v.push((vec![a, (x, y)], false));
@@ -52,9 +52,9 @@ impl Pluma {
             self.linea(k[0] * o.0 + k[1] * a.0 + k[2] * b.0 + k[3] * c.0, k[0] * o.1 + k[1] * a.1 + k[2] * b.1 + k[3] * c.1);
         }
     }
-    /// Arco desde la posición actual. Ángulos en radianes, en el sentido de las agujas del reloj.
+    /// Arc from the current position. Angles in radians, clockwise.
     fn arco(&mut self, rx: f32, ry: f32, desde: f32, giro: f32) {
-        // Los ángulos de Office son los que se ven, no los del parámetro de la elipse.
+        // Office angles are the visible ones, not those of the ellipse parameter.
         let real = |a: f32| if rx == 0. || ry == 0. { a } else { let v = (a.sin() * rx).atan2(a.cos() * ry); v + ((a - v) / TAU).round() * TAU };
         let (a, b) = (real(desde), real(desde + giro));
         let (x, y) = self.pos();
@@ -78,7 +78,7 @@ impl Pluma {
         self.arco(rx, ry, PI, TAU);
         self.cerrar();
     }
-    /// Rectángulo con un radio por esquina, desde arriba a la izquierda. Negativo: corte recto.
+    /// Rectangle with one radius per corner, starting top left. Negative: straight cut.
     fn redondo(&mut self, x: f32, y: f32, w: f32, h: f32, r: [f32; 4]) {
         let esquinas = [(x, y, 0., 1., 1., 0.), (x + w, y, -1., 0., 0., 1.), (x + w, y + h, 0., -1., -1., 0.), (x, y + h, 1., 0., 0., -1.)];
         let mut primera = true;
@@ -113,7 +113,7 @@ fn regular(p: &mut Pluma, w: f32, h: f32, n: usize, hondo: Option<f32>) {
             (w / 2. + a.cos() * r * w / 2., h / 2. + a.sin() * r * h / 2.)
         })
         .collect();
-    // Se estira para llenar su caja, como hace Office.
+    // It is stretched to fill its box, as Office does.
     let lim = |f: fn(&Punto) -> f32| v.iter().map(f).fold((f32::MAX, f32::MIN), |a, b| (a.0.min(b), a.1.max(b)));
     let ((x0, x1), (y0, y1)) = (lim(|p| p.0), lim(|p| p.1));
     let (dx, dy) = ((x1 - x0).max(1e-3), (y1 - y0).max(1e-3));
@@ -121,11 +121,11 @@ fn regular(p: &mut Pluma, w: f32, h: f32, n: usize, hondo: Option<f32>) {
     p.poli(&v);
 }
 
-/// Forma prefijada. `aj` son sus ajustes; `None` si no se conoce.
+/// Preset shape. `aj` are its adjust values; `None` if unknown.
 pub fn prefijada(nombre: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<Vec<Trazado>> {
     let s = w.min(h);
     let a = |n: &str, d: f32| aj(n).unwrap_or(d) / 100_000.;
-    // El primer ajuste se llama de dos maneras.
+    // The first adjust value has two names.
     let a1 = |d: f32| aj("adj").or(aj("adj1")).unwrap_or(d) / 100_000.;
     let ang = |n: &str, d: f32| aj(n).unwrap_or(d) / 60_000. * PI / 180.;
     let mut p = Pluma::default();
@@ -332,7 +332,7 @@ pub fn prefijada(nombre: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32)
             } else {
                 let r = if nombre == "wedgeRoundRectCallout" { s * a("adj3", 16667.).clamp(0., 0.5) } else { 0. };
                 p.redondo(0., 0., w, h, [r; 4]);
-                // El pico sale del lado al que apunta.
+                // The pointer comes out of the side it points to.
                 let (dx, dy) = ((px - cx) / w.max(1e-3), (py - cy) / h.max(1e-3));
                 let c = &mut p.v[0].0;
                 let (lado, en) = if dy.abs() >= dx.abs() { (if dy > 0. { 2 } else { 0 }, if dx < 0. { (w * 7. / 24., w / 2.4 * 0.4) } else { (w * 17. / 24., w / 6.) }) } else { (if dx > 0. { 1 } else { 3 }, if dy < 0. { (h * 7. / 24., h / 6.) } else { (h * 17. / 24., h / 6.) }) };
@@ -344,7 +344,7 @@ pub fn prefijada(nombre: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32)
                     _ => [(0., m + g), (px, py), (0., m - g)],
                 };
                 if (px < 0. || px > w || py < 0. || py > h) && w > 0. && h > 0. {
-                    // Se mete en el tramo recto de ese lado.
+                    // It is inserted into the straight stretch of that side.
                     let toca = |q: Punto| match lado { 0 => q.1 == 0., 1 => q.0 == w, 2 => q.1 == h, _ => q.0 == 0. };
                     let n = c.len();
                     if let Some(i) = (0..n).find(|i| {
@@ -362,7 +362,7 @@ pub fn prefijada(nombre: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32)
             p.mover(c[0].0, c[0].1);
             for k in c.windows(2) {
                 let (dx, dy) = (k[1].0 - k[0].0, k[1].1 - k[0].1);
-                // Cada bulto se separa hacia fuera.
+                // Each bump bulges outwards.
                 let (nx, ny) = (dy * 0.75, -dx * 0.75);
                 p.cubica((k[0].0 + nx, k[0].1 + ny), (k[1].0 + nx, k[1].1 + ny), k[1]);
             }
@@ -373,7 +373,7 @@ pub fn prefijada(nombre: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32)
             let g = (f - i).rem_euclid(TAU);
             let ini = { let t = (i.sin() * cx).atan2(i.cos() * cy); (cx + cx * t.cos(), cy + cy * t.sin()) };
             if nombre == "arc" {
-                // El relleno llega al centro; la línea solo es el arco.
+                // The fill reaches the centre; the line is only the arc.
                 let mut q = Pluma::default();
                 q.mover(ini.0, ini.1);
                 q.arco(cx, cy, i, g);
@@ -549,7 +549,7 @@ pub fn prefijada(nombre: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32)
             return Some(vec![p.fin(true, true), q.fin(false, true)]);
         }
         "leftBracket" | "rightBracket" | "leftBrace" | "rightBrace" | "bracketPair" | "bracePair" => {
-            // La mitad derecha es la izquierda reflejada.
+            // The right half is the left one mirrored.
             let llave = nombre.contains("rac") && nombre.contains("Brace") || nombre == "bracePair";
             let par = nombre.ends_with("Pair");
             let g = if llave && !par { (s * a1(8333.)).min(h / 4.) } else if llave { s * a1(8333.) } else { s * a1(if par { 16667. } else { 8333. }) };
@@ -623,7 +623,7 @@ pub fn prefijada(nombre: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32)
     Some(vec![p.fin(true, true)])
 }
 
-/// Forma propia: caminos con fórmulas.
+/// Custom shape: paths with formulas.
 pub fn propia(g: &Nodo, w: f32, h: f32) -> Vec<Trazado> {
     let mut v: HashMap<String, f64> = HashMap::new();
     let (wd, hd) = (w as f64, h as f64);
@@ -712,7 +712,7 @@ mod pruebas {
             }
         }
         assert!(prefijada("nada", &|_| None, 1., 1.).is_none());
-        // Medidas absurdas no fallan.
+        // Absurd measurements do not fail.
         for (w, h) in [(0., 0.), (0., 50.), (1e6, 1.)] {
             for n in ["wedgeRectCallout", "noSmoking", "mathMultiply", "cloud", "arc", "bentArrow"] {
                 prefijada(n, &|_| Some(-9e9), w, h);
