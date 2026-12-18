@@ -61,6 +61,8 @@ struct Parrafo {
     par: usize,
     logico: String,
     info: Option<ParInfo>,
+    /// La letra de lo que se escriba en un párrafo vacío.
+    vacia: Option<Letra>,
 }
 
 /// Lo que hereda el texto, de lo más concreto a lo más general.
@@ -308,7 +310,7 @@ impl Lamina<'_, '_> {
             _ => 0,
         };
         let info = editar.then(|| ParInfo { alin, nivel: n, vineta: tipo_vin, letra: letras.first().unwrap_or(&final_).info() });
-        let mut q = Parrafo { letras, piezas, lineas: vec![], vineta, izq, sangria, antes, despues, alin, inter, par: 0, logico, info };
+        let mut q = Parrafo { letras, piezas, lineas: vec![], vineta, izq, sangria, antes, despues, alin, inter, par: 0, logico, info, vacia: None };
         q.repartir(ancho, &tabs, tab);
         for l in &mut q.lineas {
             let mut medir = |x: &Letra| {
@@ -325,6 +327,9 @@ impl Lamina<'_, '_> {
             if !hay {
                 medir(q.letras.first().unwrap_or(&final_));
             }
+        }
+        if editar && q.letras.is_empty() {
+            q.vacia = Some(final_);
         }
         q
     }
@@ -527,7 +532,7 @@ impl Parrafo {
         }
         if editar && !l.piezas.iter().any(|q| matches!(self.piezas[q.1], Pieza::Pal { .. })) {
             // Línea vacía: el cursor también tiene que poder estar aquí.
-            let e = self.letras.first();
+            let e = self.letras.first().or(self.vacia.as_ref());
             let (tam, info) = e.map_or((18., Default::default()), |e| (e.tam, e.info()));
             let cara = e.map_or_else(|| f.buscar("Carlito", false, false), |e| e.cara.clone());
             let ini = self.piezas.iter().filter_map(|p| if let Pieza::Pal { fin, .. } = p { Some(*fin) } else { None }).next_back().unwrap_or(0);

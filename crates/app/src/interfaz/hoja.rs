@@ -765,7 +765,7 @@ impl App {
     }
     pub(super) fn menu_contenido(&mut self, x: f32, y: f32) {
         if self.es_presentacion() {
-            return self.abrir_menu(x, y, vec![op("Copiar", "Ctrl+C", Accion::Copiar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Presentar desde el principio", "F5", Accion::Presentar), op("Presentar desde aquí", "Mayús+F5", Accion::PresentarAqui)]);
+            return self.menu_laminas(x, y);
         }
         let mut v = vec![op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar)];
         if let Some(Vista::Word(vw)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {

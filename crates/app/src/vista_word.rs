@@ -14,10 +14,8 @@ struct Pos {
     txt: usize,
     byte: usize,
 }
-pub struct Laminas {
-    pub ocultas: Vec<bool>,
-    pub notas: Vec<String>,
-}
+/// Las presentaciones ya tienen vista propia (`interfaz::proyector`).
+pub struct Laminas;
 #[derive(Default)]
 pub struct VistaWord {
     pub paginas: Vec<Pagina>,
