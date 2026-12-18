@@ -53,8 +53,23 @@ const NOMBRES_COLOR: [&str; 12] = ["dk1", "lt1", "dk2", "lt2", "accent1", "accen
 const ORDEN_CSLD: &[&str] = &["bg", "spTree", "custDataLst", "controls", "extLst"];
 
 impl Editor {
+    /// Lists the masters, layouts and themes the first time they are needed.
+    pub fn asegurar_patrones(&mut self) {
+        if !self.patrones_leidos {
+            self.patrones_leidos = true;
+            self.leer_patrones();
+        }
+    }
+    /// After undoing to a state from before the masters were listed: they come back unedited.
+    pub(super) fn completar_patrones(&mut self) {
+        if self.estado.patrones.is_empty() && !self.info_patrones.is_empty() {
+            let base = self.sig_ver;
+            self.estado.patrones = self.info_patrones.iter().enumerate().map(|(k, i)| Arc::new(Diapo { parte: i.parte.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notas: None, nueva: false, cambiada: false, ver: base + k as u64 })).collect();
+            self.sig_ver += self.info_patrones.len() as u64;
+        }
+    }
     /// Lists the masters with their layouts and themes, as pseudo-slides.
-    pub(super) fn leer_patrones(&mut self) {
+    fn leer_patrones(&mut self) {
         let rels = lista_rels(&self.pres_rels, dir_de(&self.pres_parte));
         let ids: Vec<String> = self.pres.raiz.hijo("sldMasterIdLst").into_iter().flat_map(|l| l.elems()).filter_map(|m| m.atr("r:id")).collect();
         let mut v: Vec<InfoPatron> = vec![];
@@ -91,12 +106,14 @@ impl Editor {
         self.info_patrones = v;
         self.estado.patrones = diapos;
     }
-    /// Masters, layouts and themes; pseudo-slide `PATRON + k` is entry `k`.
+    /// Masters, layouts and themes; pseudo-slide `PATRON + k` is entry `k`. Empty until
+    /// [`Editor::asegurar_patrones`] (or [`Editor::patron_de`]) lists them.
     pub fn patrones(&self) -> &[InfoPatron] {
         &self.info_patrones
     }
     /// The pseudo-slide of the layout a slide uses, or of the first master.
     pub fn patron_de(&mut self, i: usize) -> Option<usize> {
+        self.asegurar_patrones();
         let parte = self.d(i)?.parte.clone();
         let destino = lista_rels(&self.xml(i).ok()?.1, dir_de(&parte)).into_values().find(|r| r.tipo == "slideLayout").map(|r| r.destino);
         let k = destino.and_then(|d| self.info_patrones.iter().position(|x| clave(&x.parte) == clave(&d))).or_else(|| self.info_patrones.iter().position(|x| x.clase == Clase::Patron))?;
@@ -105,6 +122,9 @@ impl Editor {
     /// Puts edited masters, layouts and themes in the package and forgets what was drawn from
     /// them; those back as they were (after undoing) return to the original part.
     pub(super) fn sincronizar(&mut self) {
+        if self.estado.gen == 0 && self.sincro.is_empty() {
+            return;
+        }
         for k in 0..self.estado.patrones.len() {
             let d = self.estado.patrones[k].clone();
             let quiere = d.x.as_ref().filter(|_| d.cambiada).map(|_| d.ver);
@@ -140,6 +160,7 @@ impl Editor {
     }
     /// Background of a slide, layout or master.
     pub fn poner_fondo(&mut self, i: usize, f: Fondo) -> R<()> {
+        self.asegurar_patrones();
         if i >= PATRON && self.info_patrones.get(i - PATRON).is_none_or(|x| x.clase == Clase::Tema) {
             return Err("esto no tiene fondo".into());
         }
@@ -192,6 +213,7 @@ impl Editor {
     }
     /// Applies a built-in design (colours and fonts) to every theme of the presentation.
     pub fn poner_tema(&mut self, k: usize) -> R<()> {
+        self.asegurar_patrones();
         let (nombre, colores, titulos, texto) = *TEMAS.get(k).ok_or("no existe ese diseño")?;
         let temas: Vec<usize> = (0..self.info_patrones.len()).filter(|j| self.info_patrones[*j].clase == Clase::Tema).map(|j| PATRON + j).collect();
         if temas.is_empty() {

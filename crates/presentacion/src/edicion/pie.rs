@@ -105,6 +105,7 @@ impl Editor {
     }
     /// `idx` of the date, footer and number placeholders of the slide's layout.
     fn idx_pie(&mut self, i: usize) -> Vec<(String, Option<String>)> {
+        self.asegurar_patrones();
         let Some(parte) = self.diseno_de(i).and_then(|k| self.disenos.get(k)).map(|d| d.parte.clone()) else { return vec![] };
         let Some(k) = self.info_patrones.iter().position(|p| p.parte == parte) else { return vec![] };
         let Ok(x) = self.xml(PATRON + k) else { return vec![] };
