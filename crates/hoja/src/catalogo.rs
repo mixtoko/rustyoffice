@@ -28,6 +28,7 @@ CEILING.MATH|MULTIPLO.SUPERIOR.MAT|f|1|3|e|M|número;[cifra_significativa];[moda
 FLOOR.MATH|MULTIPLO.INFERIOR.MAT|f|1|3|e|M|número;[cifra_significativa];[moda]|Redondea hacia abajo al múltiplo más cercano.
 CEILING.PRECISE|MULTIPLO.SUPERIOR.EXACTO|f|1|2|e|M|número;[cifra_significativa]|Redondea hacia arriba, sea cual sea el signo.
 FLOOR.PRECISE|MULTIPLO.INFERIOR.EXACTO|f|1|2|e|M|número;[cifra_significativa]|Redondea hacia abajo, sea cual sea el signo.
+ISO.CEILING|MULTIPLO.SUPERIOR.ISO|-|1|2|e|M|número;[cifra_significativa]|Redondea hacia arriba, sea cual sea el signo.
 INT|ENTERO|-|1|1|e|M|número|Redondea hacia abajo al entero.
 TRUNC|TRUNCAR|-|1|2|e|M|número;[núm_decimales]|Quita los decimales sobrantes sin redondear.
 EVEN|REDONDEA.PAR|-|1|1|e|M|número|Redondea hacia arriba al par más próximo.
@@ -249,9 +250,9 @@ ISOWEEKNUM|ISO.NUM.DE.SEMANA|f|1|1|e|F|fecha|Número de semana ISO.
 EDATE|FECHA.MES|-|2|2|e|F|fecha_inicial;meses|La misma fecha unos meses después o antes.
 EOMONTH|FIN.MES|-|2|2|e|F|fecha_inicial;meses|Último día del mes, unos meses después o antes.
 NETWORKDAYS|DIAS.LAB|-|2|3|r|F|fecha_inicial;fecha_final;[festivos]|Días laborables entre dos fechas.
-NETWORKDAYS.INTL|DIAS.LAB.INTL|f|2|4|r|F|fecha_inicial;fecha_final;[fin_de_semana];[festivos]|Días laborables, eligiendo el fin de semana.
+NETWORKDAYS.INTL|DIAS.LAB.INTL|-|2|4|r|F|fecha_inicial;fecha_final;[fin_de_semana];[festivos]|Días laborables, eligiendo el fin de semana.
 WORKDAY|DIA.LAB|-|2|3|r|F|fecha_inicial;días;[festivos]|Fecha tras unos días laborables.
-WORKDAY.INTL|DIA.LAB.INTL|f|2|4|r|F|fecha_inicial;días;[fin_de_semana];[festivos]|Fecha tras unos días laborables, eligiendo el fin de semana.
+WORKDAY.INTL|DIA.LAB.INTL|-|2|4|r|F|fecha_inicial;días;[fin_de_semana];[festivos]|Fecha tras unos días laborables, eligiendo el fin de semana.
 DATEDIF|SIFECHA|-|3|3|e|F|fecha_inicial;fecha_final;unidad|Diferencia entre fechas en días (\"d\"), meses (\"m\") o años (\"y\").
 YEARFRAC|FRAC.AÑO|-|2|3|e|F|fecha_inicial;fecha_final;[base]|Fracción de año entre dos fechas.
 IF|SI|-|2|3|e|L|prueba_lógica;valor_si_verdadero;[valor_si_falso]|Un valor si se cumple la condición y otro si no.
@@ -305,7 +306,7 @@ EFFECT|INT.EFECTIVO|-|2|2|e|$|int_nominal;núm_per_año|Interés efectivo anual.
 NOMINAL|TASA.NOMINAL|-|2|2|e|$|tasa_efectiva;núm_per_año|Interés nominal anual.
 PDURATION|P.DURACION|f|3|3|e|$|tasa;va;vf|Períodos para llegar a un valor.
 RRI|RRI|f|3|3|e|$|nper;va;vf|Interés equivalente al crecimiento de una inversión.
-FVSCHEDULE|VF.PLAN|-|2|2|1|$|capital;plan|Valor futuro con tipos de interés variables.
+FVSCHEDULE|VF.PLAN|-|2|2|r|$|capital;plan|Valor futuro con tipos de interés variables.
 SLN|SLN|-|3|3|e|$|costo;valor_residual;vida|Amortización lineal.
 SYD|SYD|-|4|4|e|$|costo;valor_residual;vida;período|Amortización por suma de dígitos.
 DB|DB|-|4|5|e|$|costo;valor_residual;vida;período;[mes]|Amortización por saldo fijo.
