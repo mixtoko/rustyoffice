@@ -5,6 +5,8 @@ use std::path::PathBuf;
 /// Lo que se pasa en lugar de una ruta para pedir un documento nuevo.
 /// Las rutas de verdad que llegan aquí son absolutas: no se confunde con ninguna.
 pub const NUEVO: &str = "+nuevo";
+/// Asks a component window for the template gallery (the launcher's «Desde plantilla…»).
+pub const PLANTILLAS: &str = "+plantillas";
 
 /// Agrupa por componente, sin cambiar el orden. Lo que no se reconoce va a `resto`.
 pub fn agrupar(archivos: Vec<PathBuf>, resto: Componente) -> Vec<(Componente, Vec<PathBuf>)> {
@@ -54,7 +56,11 @@ fn lanzar(c: Componente, archivos: &[PathBuf]) -> Result<(), String> {
     let mut h = Command::new(exe)
         .arg("--componente")
         .arg(c.id())
-        .args(archivos.iter().map(|a| if a.as_os_str() == NUEVO { "--nuevo".into() } else { a.as_os_str().to_owned() }))
+        .args(archivos.iter().map(|a| match a.to_str() {
+            Some(NUEVO) => "--nuevo".into(),
+            Some(PLANTILLAS) => "--plantillas".into(),
+            _ => a.as_os_str().to_owned(),
+        }))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())

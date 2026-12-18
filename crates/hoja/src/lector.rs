@@ -180,6 +180,13 @@ impl Lectura<'_> {
                     let oculta = si(l.atr_b(b"hidden"));
                     let alto_fijo = si(l.atr_b(b"customHeight"));
                     let ht = l.atr_num::<f32>("ht").filter(|x| x.is_finite());
+                    let nivel = l.atr_num::<u8>("outlineLevel").unwrap_or(0);
+                    if n < MAX_FILAS {
+                        h.esquema.filas.anadir(n, n + 1, nivel);
+                        if si(l.atr_b(b"collapsed")) {
+                            h.esquema.plegadas_f.insert(n);
+                        }
+                    }
                     let fila = Fila { num: n, ini: h.celdas.len() as u32, estilo };
                     let valida = n < MAX_FILAS;
                     let mut col = 0u32;
@@ -468,6 +475,10 @@ impl Lectura<'_> {
                         match &nombre[..] {
                             b"sheetPr" => {
                                 h.color_pestana = n.hijo("tabColor").and_then(|c| self.e.color(c));
+                                if let Some(o) = n.hijo("outlinePr") {
+                                    h.esquema.debajo = !matches!(o.atr("summaryBelow"), Some("0" | "false"));
+                                    h.esquema.derecha = !matches!(o.atr("summaryRight"), Some("0" | "false"));
+                                }
                                 if n.hijo("pageSetUpPr").and_then(|p| p.atr("fitToPage")).is_some_and(|f| f == "1" || f == "true") {
                                     h.impresion.ajustar = Some((1, 1));
                                 }
@@ -554,6 +565,10 @@ impl Lectura<'_> {
                                     if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {
                                         h.estilos_col.push((a - 1, b - 1, s));
                                     }
+                                    h.esquema.columnas.anadir(a - 1, b, c.num::<u8>("outlineLevel").unwrap_or(0));
+                                    if c.atr("collapsed").is_some_and(|x| x == "1" || x == "true") {
+                                        h.esquema.plegadas_c.insert(a - 1);
+                                    }
                                 }
                                 h.ancho = Eje::nuevo(def_ancho, v);
                             }
@@ -608,11 +623,11 @@ impl Lectura<'_> {
         condicional::ordenar(&mut h.condicional);
         self.comentarios(p, h);
         if self.rels.values().any(|r| r.tipo == "pivotTable") {
-            h.avisos.push("tabla dinámica mostrada con sus últimos valores".into());
             for r in self.rels.values().filter(|r| r.tipo == "pivotTable") {
                 // Si no se sabe dónde está, se protege la hoja entera.
                 let g = p.xml(&r.destino).ok().and_then(|n| Rango::leer(n.hijo("location")?.atr("ref")?));
                 h.dinamicas.push(g.unwrap_or(Rango { f0: 0, c0: 0, f1: MAX_FILAS - 1, c1: MAX_COLS - 1 }));
+                h.partes_dinamicas.push(r.destino.clone());
             }
         }
         for t in tablas {

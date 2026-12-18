@@ -46,8 +46,12 @@ pub fn decodificar(b: Vec<u8>) -> String {
 
 /// El separador que más se repite, de forma constante, en las primeras líneas.
 fn separador(s: &str) -> u8 {
+    separador_y_duda(s).0
+}
+/// The separator, and whether the guess is doubtful: some lines have it and others do not.
+fn separador_y_duda(s: &str) -> (u8, bool) {
     if let Some(x) = s.lines().next().and_then(|l| l.strip_prefix("sep=")) {
-        return x.bytes().next().unwrap_or(b',');
+        return (x.bytes().next().unwrap_or(b','), false);
     }
     let cuenta = |c: u8| {
         let mut q = false;
@@ -75,12 +79,14 @@ fn separador(s: &str) -> u8 {
     };
     // Con coma decimal hay tantas comas como cifras: un `;` constante manda.
     if matches!(cuenta(b';'), (1.., _, true)) {
-        return b';';
+        return (b';', false);
     }
-    *[b';', b'\t', b',', b'|'].iter().max_by_key(|c| {
+    let sep = *[b';', b'\t', b',', b'|'].iter().max_by_key(|c| {
         let (m, t, _) = cuenta(**c);
         (m, t, **c == b';')
-    }).unwrap_or(&b',')
+    }).unwrap_or(&b',');
+    let (min, _, igual) = cuenta(sep);
+    (sep, min == 0 && !igual)
 }
 
 pub(crate) fn es_numero(t: &str) -> bool {
@@ -341,6 +347,284 @@ pub fn exportar(l: &Libro, i: usize) -> Vec<u8> {
     s.into_bytes()
 }
 
+// ---------- Import with options, like the dialog of Calc ----------
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Codificacion {
+    Utf8,
+    Windows1252,
+    Iso885915,
+}
+pub const CODIFICACIONES: [(Codificacion, &str); 3] = [(Codificacion::Utf8, "UTF-8"), (Codificacion::Windows1252, "Windows-1252"), (Codificacion::Iso885915, "ISO-8859-15")];
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum TipoColumna {
+    Estandar,
+    Texto,
+    /// Order of the parts: 0 day-month-year, 1 month-day-year, 2 year-month-day.
+    Fecha(u8),
+    /// The column is left out.
+    Ocultar,
+}
+impl TipoColumna {
+    pub const TODOS: [TipoColumna; 6] = [TipoColumna::Estandar, TipoColumna::Texto, TipoColumna::Fecha(0), TipoColumna::Fecha(1), TipoColumna::Fecha(2), TipoColumna::Ocultar];
+    pub fn nombre(self) -> &'static str {
+        match self {
+            TipoColumna::Estandar => "Estándar",
+            TipoColumna::Texto => "Texto",
+            TipoColumna::Fecha(0) => "Fecha (DMA)",
+            TipoColumna::Fecha(1) => "Fecha (MDA)",
+            TipoColumna::Fecha(_) => "Fecha (AMD)",
+            TipoColumna::Ocultar => "Ocultar",
+        }
+    }
+    pub fn siguiente(self) -> TipoColumna {
+        let i = Self::TODOS.iter().position(|x| *x == self).unwrap_or(0);
+        Self::TODOS[(i + 1) % Self::TODOS.len()]
+    }
+}
+
+#[derive(Clone, PartialEq, Debug)]
+pub struct Opciones {
+    pub sep: u8,
+    /// Quote character; none means quotes are plain text.
+    pub comillas: Option<u8>,
+    pub codigo: Codificacion,
+    /// First line to read, from zero.
+    pub desde: u32,
+    /// Numbers come with a decimal point, as in English.
+    pub punto: bool,
+    /// Several separators in a row count as one.
+    pub juntar: bool,
+    /// Type of each column; the missing ones are standard.
+    pub tipos: Vec<TipoColumna>,
+}
+
+/// ISO-8859-15 differs from Latin-1 in eight places.
+fn iso15(b: u8) -> char {
+    match b {
+        0xA4 => '€',
+        0xA6 => 'Š',
+        0xA8 => 'š',
+        0xB4 => 'Ž',
+        0xB8 => 'ž',
+        0xBC => 'Œ',
+        0xBD => 'œ',
+        0xBE => 'Ÿ',
+        _ => b as char,
+    }
+}
+/// The text of the file in the chosen encoding. A byte order mark wins over the choice.
+pub fn decodificar_con(b: &[u8], c: Codificacion) -> String {
+    if b.starts_with(&[0xFF, 0xFE]) || b.starts_with(&[0xFE, 0xFF]) || b.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        return decodificar(b.to_vec());
+    }
+    match c {
+        Codificacion::Utf8 => String::from_utf8_lossy(b).into_owned(),
+        Codificacion::Windows1252 => b.iter().map(|x| decodificar_byte(*x)).collect(),
+        Codificacion::Iso885915 => b.iter().map(|x| iso15(*x)).collect(),
+    }
+}
+/// Guesses the options from the start of the file. True if the guess is doubtful.
+pub fn detectar(b: &[u8]) -> (Opciones, bool) {
+    let muestra = &b[..b.len().min(64 * 1024)];
+    // A cut in the middle of a letter is not a wrong encoding.
+    // Windows-1252 is the usual alternative, so a non UTF-8 file is not a doubt by itself.
+    let utf8 = match std::str::from_utf8(muestra) {
+        Ok(_) => true,
+        Err(e) => e.error_len().is_none(),
+    };
+    let codigo = if utf8 { Codificacion::Utf8 } else { Codificacion::Windows1252 };
+    let s = decodificar_con(muestra, codigo);
+    let (sep, duda) = separador_y_duda(&s);
+    let desde = s.starts_with("sep=") as u32;
+    (Opciones { sep, comillas: Some(b'"'), codigo, desde, punto: false, juntar: false, tipos: vec![] }, duda)
+}
+/// Lines of fields, from `o.desde`, at most `max`.
+pub fn campos(s: &str, o: &Opciones, max: usize) -> Vec<Vec<String>> {
+    let b = s.as_bytes();
+    let (mut v, mut fila, mut i, mut n) = (vec![], vec![], 0, 0u32);
+    let mut t = String::new();
+    while i < b.len() && v.len() < max {
+        t.clear();
+        let mut citado = false;
+        if o.comillas == Some(b[i]) {
+            let q = b[i];
+            citado = true;
+            i += 1;
+            loop {
+                let k = b[i..].iter().position(|x| *x == q).map_or(b.len(), |k| i + k);
+                t.push_str(&s[i..k]);
+                i = (k + 1).min(b.len());
+                if b.get(i) == Some(&q) {
+                    t.push(q as char);
+                    i += 1;
+                } else {
+                    break;
+                }
+            }
+        }
+        let k = b[i..].iter().position(|x| *x == o.sep || *x == b'\n').map_or(b.len(), |k| i + k);
+        t.push_str(s[i..k].trim_end_matches('\r'));
+        i = k;
+        if !(o.juntar && t.is_empty() && !citado && b.get(i) == Some(&o.sep)) {
+            fila.push(t.clone());
+        }
+        if b.get(i) != Some(&o.sep) {
+            if n >= o.desde {
+                v.push(std::mem::take(&mut fila));
+            }
+            fila.clear();
+            n += 1;
+        }
+        i += 1;
+    }
+    v
+}
+/// A date written in the given order, as the day/month/year that the sheet understands.
+fn fecha_dma(t: &str, orden: u8) -> Option<String> {
+    let p: Vec<&str> = t.trim().split(['/', '-', '.']).collect();
+    let [a, b, c] = p[..] else { return None };
+    if [a, b, c].iter().any(|x| x.is_empty() || x.len() > 4 || !x.bytes().all(|y| y.is_ascii_digit())) {
+        return None;
+    }
+    let (d, m, y) = match orden {
+        0 => (a, b, c),
+        1 => (b, a, c),
+        _ => (c, b, a),
+    };
+    Some(format!("{d}/{m}/{y}"))
+}
+/// The text to write in a cell for a field of the given type.
+pub(crate) fn entrada(t: &str, tipo: TipoColumna, punto: bool) -> String {
+    match tipo {
+        TipoColumna::Texto => format!("'{t}"),
+        TipoColumna::Fecha(o) => fecha_dma(t, o).unwrap_or_else(|| format!("'{t}")),
+        _ => {
+            // A field is never taken as a formula: a CSV is data.
+            if t.starts_with('=') {
+                return format!("'{t}");
+            }
+            let s = t.trim();
+            let numero = |s: &str| {
+                let s = s.strip_prefix(['-', '+']).unwrap_or(s);
+                !s.is_empty() && s.as_bytes()[0].is_ascii_digit() && s.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b','))
+            };
+            if punto && numero(s) {
+                return s.replace(',', "").replace('.', ",");
+            }
+            t.to_string()
+        }
+    }
+}
+/// A workbook with the CSV read with these options, ready to edit.
+pub fn importar(b: &[u8], o: &Opciones, nombre: &str) -> Result<(Libro, crate::edicion::Editor), String> {
+    if b.len() as u64 > MAX {
+        return Err("El archivo es demasiado grande".into());
+    }
+    let s = decodificar_con(b, o.codigo);
+    let filas = campos(&s, o, MAX_FILAS as usize);
+    drop(s);
+    let mut q = crate::nuevo::plantilla(nombre);
+    let mut l = Libro::de_paquete(&mut q, &mut |_| {}).map_err(|e| e.to_string())?;
+    let mut e = crate::edicion::Editor::de_paquete(q).map_err(|e| e.to_string())?;
+    let tipo = |c: usize| o.tipos.get(c).copied().unwrap_or(TipoColumna::Estandar);
+    let mut lote: Vec<(u32, u32, String)> = vec![];
+    let mut largos: Vec<usize> = vec![];
+    for (f, v) in filas.into_iter().enumerate() {
+        let mut col = 0u32;
+        for (c, t) in v.into_iter().enumerate() {
+            let k = tipo(c);
+            if k == TipoColumna::Ocultar {
+                continue;
+            }
+            if col >= MAX_COLS {
+                break;
+            }
+            if !t.is_empty() {
+                if f < 1000 {
+                    if largos.len() <= col as usize {
+                        largos.resize(col as usize + 1, 0);
+                    }
+                    largos[col as usize] = largos[col as usize].max(t.chars().take(60).count());
+                }
+                lote.push((f as u32, col, entrada(&t, k, o.punto)));
+            }
+            col += 1;
+        }
+        if lote.len() >= 500_000 {
+            e.sin_apuntar(|e| e.escribir(&mut l, 0, std::mem::take(&mut lote)))?;
+        }
+    }
+    e.sin_apuntar(|e| e.escribir(&mut l, 0, lote))?;
+    for (c, n) in largos.into_iter().enumerate() {
+        let w = (n as f32 * 7. + 12.).clamp(40., 420.);
+        if w > l.hojas[0].ancho.tam(c as u32) as f32 {
+            e.sin_apuntar(|e| e.ancho(&mut l, 0, c as u32, c as u32, w))?;
+        }
+    }
+    Ok((l, e))
+}
+
+/// Options to write a sheet as CSV.
+#[derive(Clone, PartialEq, Debug)]
+pub struct Salida {
+    pub sep: u8,
+    pub codigo: Codificacion,
+    /// Quote every text field, not only those that need it.
+    pub comillas_siempre: bool,
+}
+impl Default for Salida {
+    fn default() -> Self {
+        Salida { sep: b';', codigo: Codificacion::Utf8, comillas_siempre: false }
+    }
+}
+/// A sheet as CSV with the given options, with what each cell shows.
+pub fn exportar_con(l: &Libro, i: usize, o: &Salida) -> Vec<u8> {
+    let h = &l.hojas[i];
+    let sep = o.sep as char;
+    let mut s = String::new();
+    for f in 0..h.usadas.0 {
+        let fila = h.fila(f);
+        let n = fila.iter().filter(|c| c.tipo != Tipo::Vacia).map(|c| c.col as u32 + 1).max().unwrap_or(0);
+        for c in 0..n {
+            if c > 0 {
+                s.push(sep);
+            }
+            let t = l.visible(h, f, c);
+            let t = t.trim();
+            let texto = h.celda(f, c).is_some_and(|x| x.tipo != Tipo::Num);
+            if t.contains([sep, '"', '\n', '\r']) || o.comillas_siempre && texto && !t.is_empty() {
+                s += &format!("\"{}\"", t.replace('"', "\"\""));
+            } else {
+                s += t;
+            }
+        }
+        s += "\r\n";
+    }
+    match o.codigo {
+        Codificacion::Utf8 => [&[0xEF, 0xBB, 0xBF][..], s.as_bytes()].concat(),
+        // Letters that do not exist in the encoding become a question mark.
+        Codificacion::Windows1252 => s.chars().map(|c| codificar_char(c).unwrap_or(b'?')).collect(),
+        Codificacion::Iso885915 => s
+            .chars()
+            .map(|c| match c {
+                '€' => 0xA4,
+                'Š' => 0xA6,
+                'š' => 0xA8,
+                'Ž' => 0xB4,
+                'ž' => 0xB8,
+                'Œ' => 0xBC,
+                'œ' => 0xBD,
+                'Ÿ' => 0xBE,
+                '\u{A4}' | '\u{A6}' | '\u{A8}' | '\u{B4}' | '\u{B8}' | '\u{BC}'..='\u{BE}' => b'?',
+                c if (c as u32) < 0x100 && !(0x80..0xA0).contains(&(c as u32)) => c as u8,
+                _ => b'?',
+            })
+            .collect(),
+    }
+}
+
 pub fn abrir(p: &Path) -> Result<Libro, Error> {
     let io = |e: std::io::Error| Error::Io(e.to_string());
     if std::fs::metadata(p).map_err(io)?.len() > MAX {
@@ -378,6 +662,45 @@ mod pruebas {
     fn codificaciones() {
         assert_eq!(decodificar(b"a\xf1o 5\x80".to_vec()), "año 5€");
         assert_eq!(decodificar("\u{feff}año".as_bytes().to_vec()), "año");
+    }
+    #[test]
+    fn importar_con_opciones() {
+        let b = b"titulo\nfecha|nombre|importe|nota\n03/04/2024|'a|b'|1,234.5|x\n12/31/2023|O\xd1A|-2.5|=1+1\n";
+        let (o, duda) = detectar(b);
+        assert!(duda);
+        assert_eq!(o.codigo, Codificacion::Windows1252);
+        let o = Opciones { sep: b'|', comillas: Some(b'\''), desde: 1, punto: true, tipos: vec![TipoColumna::Fecha(1), TipoColumna::Estandar, TipoColumna::Estandar, TipoColumna::Ocultar], ..o };
+        let s = decodificar_con(b, o.codigo);
+        assert_eq!(campos(&s, &o, 10)[1], vec!["03/04/2024", "a|b", "1,234.5", "x"]);
+        let (l, mut e) = importar(b, &o, "datos").unwrap();
+        let ve = |a: &str| {
+            let p = crate::referencia(a).unwrap();
+            l.visible(&l.hojas[0], p.0, p.1)
+        };
+        assert_eq!((ve("A2"), ve("B2"), ve("A3"), ve("B3"), ve("D2")), ("04/03/2024".into(), "a|b".into(), "31/12/2023".into(), "OÑA".into(), "".into()));
+        assert_eq!(l.hojas[0].celda(1, 2).unwrap().tipo, Tipo::Num);
+        assert_eq!(ve("C3"), "-2,5");
+        // It saves as a normal workbook.
+        assert!(e.bytes(&l).is_ok());
+        let o2 = Opciones { sep: b' ', juntar: true, comillas: None, desde: 0, ..o };
+        assert_eq!(campos("a   b \"c\n", &o2, 5), vec![vec!["a", "b", "\"c"]]);
+        assert_eq!(decodificar_con(b"\xa4", Codificacion::Iso885915), "€");
+    }
+    #[test]
+    fn exportar_opciones() {
+        let l = leer("a;1,5\n\"x\ty\";€\n".into(), "n".into());
+        let o = Salida { sep: b'\t', codigo: Codificacion::Iso885915, comillas_siempre: true };
+        assert_eq!(exportar_con(&l, 0, &o), b"\"a\"\t\"1,5\"\r\n\"x\ty\"\t\"\xa4\"\r\n".to_vec());
+    }
+    /// CSV=/path/file.csv cargo test --release -p hoja tiempo_importar -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn tiempo_importar() {
+        let b = std::fs::read(std::env::var("CSV").unwrap()).unwrap();
+        let t = std::time::Instant::now();
+        let (o, _) = detectar(&b);
+        let (l, _) = importar(&b, &o, "x").unwrap();
+        eprintln!("importar {} filas: {:?}", l.hojas[0].usadas.0, t.elapsed());
     }
     #[test]
     fn basura() {

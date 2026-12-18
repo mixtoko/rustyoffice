@@ -20,13 +20,17 @@ pub(super) fn opciones_tabla() -> Vec<barra::Opcion> {
         op("Eliminar columna", "", Accion::CeldasTabla(true, true)),
         op("Eliminar tabla", "", Accion::QuitarTabla),
     ]
+    .into_iter()
+    .chain(App::opciones_tabla_maq())
+    .collect()
 }
 
 impl App {
     pub fn nuevo_documento(&mut self) {
         let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Documento {}", n))).unwrap_or(1);
         let mut v = VistaWord::nueva(vec![]);
-        v.poner_editor(Editor::en_blanco(), &mut self.fuentes);
+        let e = Editor::de_paquete(crate::plantillas::documento_en_blanco(&crate::ajustes::actuales())).unwrap_or_else(|_| Editor::en_blanco());
+        v.poner_editor(e, &mut self.fuentes);
         v.al_principio();
         self.anadir_nueva(trf!("Documento {}", n), Vista::Word(Box::new(v)));
     }
@@ -34,6 +38,8 @@ impl App {
     pub(super) fn preparar_word(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Word(v) = &mut p.vista else { return Err("no es un documento".into()) };
+        // Edits apply to the real document, not to the mail merge preview.
+        v.salir_previa();
         if p.leyendo {
             return Err("Espera a que termine de leerse para editar".into());
         }
