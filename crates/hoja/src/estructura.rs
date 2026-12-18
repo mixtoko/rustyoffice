@@ -478,7 +478,7 @@ impl Editor {
             }
             // Las notas antiguas repiten su celda en un dibujo aparte.
             for p in colgadas(q, &self.partes[i], "vmlDrawing") {
-                let Ok(mut a) = Arbol::leer(&q.parte(&p).map_err(err)?) else { return Err("Esta hoja tiene notas que Oficina no sabe mover".into()) };
+                let Ok(mut a) = Arbol::leer(&q.parte(&p).map_err(err)?) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
                 a.raiz.recorrer_mut(&mut |e| {
                     if e.es("ClientData") {
                         let k = if filas { "Row" } else { "Column" };
