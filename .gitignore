@@ -1,3 +1,4 @@
 target/
 .claude/
 /o.png
+__pycache__/
