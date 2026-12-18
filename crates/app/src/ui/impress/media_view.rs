@@ -61,22 +61,5 @@ impl SlidesView {
     }
 }
 
-/// Writes a clip where the player can read it; the same clip is written once.
-pub(in crate::ui) fn media_file(part: &str, bytes: &[u8]) -> Result<String, String> {
-    use std::hash::{Hash, Hasher};
-    let mut h = std::collections::hash_map::DefaultHasher::new();
-    bytes.len().hash(&mut h);
-    bytes[..bytes.len().min(1 << 16)].hash(&mut h);
-    let ext: String = part.rsplit_once('.').map(|x| x.1).unwrap_or("bin").chars().filter(|c| c.is_ascii_alphanumeric()).take(5).collect();
-    let dir = std::env::temp_dir().join("rustyoffice-media");
-    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    let f = dir.join(format!("{:016x}.{ext}", h.finish()));
-    if std::fs::metadata(&f).map(|m| m.len()).ok() != Some(bytes.len() as u64) {
-        let tmp = f.with_extension("parcial");
-        std::fs::write(&tmp, bytes).and_then(|_| std::fs::rename(&tmp, &f)).map_err(|e| e.to_string())?;
-    }
-    Ok(f.to_string_lossy().into_owned())
-}
-
 #[cfg(test)]
 mod tests;

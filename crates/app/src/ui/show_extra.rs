@@ -47,6 +47,9 @@ impl ShowExtra {
 impl App {
     /// Applies the presentation's show settings to the show just started.
     pub(super) fn setup_show(&mut self, from_here: bool) {
+        // Clips handed to the player by earlier shows go.
+        #[cfg(not(test))]
+        crate::ui::impress::media_file::clear_clips();
         let Some(v) = self.show_view() else { return };
         let n = v.num();
         let Some(s) = v.editor.as_mut().map(|e| e.show_settings()) else { return };
@@ -177,7 +180,7 @@ impl App {
     pub(super) fn media_click(&mut self, x: f32, y: f32) -> Option<Option<WindowCommand>> {
         let (c, ..) = self.clips_shown().into_iter().find(|(_, cx, cy, w, h)| (x - cx).abs() <= w / 2. && (y - cy).abs() <= h / 2.)?;
         let v = self.show_view()?;
-        let r = v.editor.as_mut().and_then(|e| e.media_bytes(&c.part)).ok_or_else(|| "no se puede leer el vídeo o sonido".to_string()).and_then(|b| crate::ui::impress::media_view::media_file(&c.part, &b));
+        let r = v.editor.as_mut().and_then(|e| e.media_bytes(&c.part)).ok_or_else(|| "no se puede leer el vídeo o sonido".to_string()).and_then(|b| crate::ui::impress::media_file::write_clip(&c.part, &b));
         Some(match r {
             Ok(f) => Some(WindowCommand::OpenExternal(f)),
             Err(e) => {
