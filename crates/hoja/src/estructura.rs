@@ -158,7 +158,7 @@ pub(crate) fn mover_refs(f: &str, propia: bool, hoja: &str, de: Rango, df: i64, 
 use ooxml::partes::{editar, rels_de};
 pub(crate) use ooxml::partes::anadir_parte;
 /// Quita la parte, su tipo y las relaciones que la nombran desde `desde`.
-fn quitar_parte(q: &mut Paquete, desde: &str, parte: &str) -> Result<(), Error> {
+pub(crate) fn quitar_parte(q: &mut Paquete, desde: &str, parte: &str) -> Result<(), Error> {
     q.borrar(parte);
     let dir = desde.rsplit_once('/').map_or("", |d| d.0).to_string();
     editar(q, &rels_de(desde), |a| {
@@ -171,7 +171,7 @@ fn quitar_parte(q: &mut Paquete, desde: &str, parte: &str) -> Result<(), Error> 
     })
 }
 
-const LIBRO: &[&str] = &[
+pub(crate) const LIBRO: &[&str] = &[
     "fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups", "externalReferences", "definedNames", "calcPr",
     "oleSize", "customWorkbookViews", "pivotCaches",
 ];

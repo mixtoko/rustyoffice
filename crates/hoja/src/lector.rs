@@ -598,11 +598,11 @@ impl Lectura<'_> {
         condicional::ordenar(&mut h.condicional);
         self.comentarios(p, h);
         if self.rels.values().any(|r| r.tipo == "pivotTable") {
-            h.avisos.push("tabla dinámica mostrada con sus últimos valores".into());
             for r in self.rels.values().filter(|r| r.tipo == "pivotTable") {
                 // Si no se sabe dónde está, se protege la hoja entera.
                 let g = p.xml(&r.destino).ok().and_then(|n| Rango::leer(n.hijo("location")?.atr("ref")?));
                 h.dinamicas.push(g.unwrap_or(Rango { f0: 0, c0: 0, f1: MAX_FILAS - 1, c1: MAX_COLS - 1 }));
+                h.partes_dinamicas.push(r.destino.clone());
             }
         }
         for t in tablas {

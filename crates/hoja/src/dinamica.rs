@@ -665,7 +665,7 @@ pub fn calcular(l: &Libro, d: &Definicion) -> Result<Calculo, String> {
 }
 
 #[cfg(test)]
-mod pruebas {
+pub(crate) mod pruebas {
     use super::*;
     use crate::edicion::Editor;
 
