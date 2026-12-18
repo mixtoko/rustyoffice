@@ -550,7 +550,11 @@ mod tests {
         for _ in 0..3 {
             tags = native::languages();
         }
-        // Without the Spell Checking API or any language there is nothing more to try.
+        // GitHub's Windows images have the system checker; another machine may have none, and then
+        // there is nothing more to try.
+        if std::env::var_os("GITHUB_ACTIONS").is_some() {
+            assert!(!tags.is_empty(), "the system checker has no languages");
+        }
         let Some(tag) = tags.iter().find(|t| t.starts_with("en")).or(tags.first()).cloned() else { return };
         for _ in 0..3 {
             let t = tag.clone();
