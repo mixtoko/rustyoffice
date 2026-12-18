@@ -16,6 +16,8 @@ mod outline;
 mod notes_page;
 pub(super) mod media_view;
 pub(super) mod media_file;
+mod media_insert;
+pub(crate) use media_insert::EXTENSIONS as MEDIA_EXTENSIONS;
 mod more;
 mod master;
 mod footer;
@@ -753,7 +755,7 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::InsertMenu => {
-                let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Tabla…", "", Action::TableMenu), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
+                let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
                 v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", Action::Impress(Op::Shape(k as u8)))));
                 self.menu_op(o, v);
             }
