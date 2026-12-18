@@ -46,6 +46,7 @@ pub(in crate::interfaz) struct Extra {
     /// The next PNG export writes every slide.
     pub png_todas: bool,
     pub outline: super::outline::OutlineView,
+    pub media: super::media_view::MediaCache,
 }
 
 /// Largest zoom, over fit to window.

@@ -18,6 +18,8 @@ mod patron;
 mod show;
 pub use show::{CustomShow, ShowRange, ShowSettings};
 mod outline;
+mod media;
+pub use media::MediaClip;
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod pie;
 mod trazo;

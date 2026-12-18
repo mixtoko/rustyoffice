@@ -59,6 +59,7 @@ impl VistaLaminas {
         let mut o = vec![];
         self.capa(&mut o, t);
         self.insignias(&mut o, f, t);
+        self.media_marks(&mut o);
         self.capa_dibujo(&mut o, t);
         pintor.pintar(l, &o, e, 0., 0.);
         l.sacar_recorte();

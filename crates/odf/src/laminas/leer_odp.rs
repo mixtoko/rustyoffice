@@ -639,6 +639,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                         p.avisos.insert("los gráficos y objetos incrustados se convierten en imágenes".into());
                     }
                     let m = p.medio(&h);
+                    // A video or sound: LibreOffice's plugin next to its poster frame.
+                    if let Some(c) = e.hijo("draw:plugin").and_then(|x| x.atr("xlink:href")).and_then(|h| interna(h, &self.zip.borrow().nombres)) {
+                        let medio = p.medio(&c);
+                        f.clip = Some(super::media::Clip { medio, video: super::media::is_video(&p.medios[medio].ext) });
+                    }
                     let recorte = prop(&cadena, "style:graphic-properties", "fo:clip").and_then(|c| self.recorte(c, &h)).unwrap_or([0.; 4]);
                     f.tipo = Tipo::Imagen { medio: m, recorte };
                     if marcador.is_none() {

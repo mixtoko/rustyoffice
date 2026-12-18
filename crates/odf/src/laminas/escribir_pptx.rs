@@ -177,7 +177,7 @@ pub fn tipo_imagen(e: &str) -> &'static str {
         "wmf" => "image/x-wmf",
         "emf" => "image/x-emf",
         "webp" => "image/webp",
-        _ => "application/octet-stream",
+        _ => super::media::mime(e).unwrap_or("application/octet-stream"),
     }
 }
 
@@ -604,10 +604,18 @@ fn forma(x: &mut Xml, f: &Forma, ctx: &mut Ctx, rol: Rol) {
     let nombre = if f.nombre.is_empty() { format!("Forma {id}") } else { f.nombre.clone() };
     let descr = f.descripcion.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::esc(d))).unwrap_or_default();
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{descr}/>", super::dom::esc(&nombre));
-    let nvpr = match f.marcador {
+    let mut nvpr = match f.marcador {
         Some(m) => format!("<p:nvPr>{}</p:nvPr>", ph(m.clase, m.idx)),
         None => "<p:nvPr/>".into(),
     };
+    let mut cnv = cnv;
+    if let (Some(c), Tipo::Imagen { .. }) = (&f.clip, &f.tipo) {
+        let d = ctx.medios.get(c.medio).cloned().unwrap_or_default();
+        let link = ctx.rels.poner(if c.video { "video" } else { "audio" }, &d, false);
+        let media = ctx.rels.poner(super::media::REL_MEDIA, &d, false);
+        nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media));
+        cnv = cnv.replacen("/>", &format!(">{}</p:cNvPr>", super::media::PPTX_CLICK), 1);
+    }
     let sitio = |x: &mut Xml| {
         if rol != Rol::Diseno || f.caja.w > 0 {
             xfrm(x, &f.caja, "a:xfrm");

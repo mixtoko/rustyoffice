@@ -195,10 +195,12 @@ pub struct Forma {
     pub id: Option<u32>,
     /// Shapes a connector is glued to.
     pub enlace: Option<Enlace>,
+    /// A picture that is the poster frame of a video or sound.
+    pub clip: Option<super::media::Clip>,
 }
 impl Forma {
     pub fn nueva(tipo: Tipo) -> Forma {
-        Forma { nombre: String::new(), caja: Caja::default(), tipo, relleno: None, linea: None, texto: None, marcador: None, vacio: false, descripcion: None, id: None, enlace: None }
+        Forma { nombre: String::new(), caja: Caja::default(), tipo, relleno: None, linea: None, texto: None, marcador: None, vacio: false, descripcion: None, id: None, enlace: None, clip: None }
     }
 }
 

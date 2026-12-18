@@ -833,7 +833,8 @@ fn forma(o: &mut String, f: &Forma, ctx: &mut Ctx) {
             }
             let est = ctx.auto.poner("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.medios.get(*medio).cloned().unwrap_or_default();
-            let _ = write!(o, "<draw:frame{nombre} draw:style-name=\"{est}\"{capa}{}><draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{descr}</draw:frame>", sitio(&f.caja));
+            let plugin = f.clip.and_then(|c| ctx.medios.get(c.medio)).map(|m| super::media::odp_plugin(m)).unwrap_or_default();
+            let _ = write!(o, "<draw:frame{nombre} draw:style-name=\"{est}\"{capa}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{descr}</draw:frame>", sitio(&f.caja));
         }
         Tipo::Tabla(t) => {
             let est = ctx.auto.poner("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());

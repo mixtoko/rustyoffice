@@ -11,6 +11,7 @@ mod leer_odp;
 mod leer_pptx;
 mod modelo;
 mod show;
+mod media;
 #[cfg(test)]
 mod pruebas;
 #[cfg(test)]
