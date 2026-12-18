@@ -134,7 +134,7 @@ RustyImpress (presentaciones). Los tres son este mismo programa.
   --ayuda   muestra esto";
 
 /// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), separadas por `|`; `s:x,y` es clic con Mayús
+/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`; `s:x,y` es clic con Mayús
 /// y `a:x,y,x2,y2` arrastra (`A:` con Mayús).
 fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
     use interfaz::{Mods, Tecla};
@@ -175,6 +175,7 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
             ("m", Some((x, y))) => {
                 app.mover(x, y);
             }
+            ("w", _) => std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000))),
             ("t", _) => v.chars().for_each(|c| {
                 app.tecla(Tecla::Letra(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
             }),
@@ -312,6 +313,7 @@ fn captura(a: &[String]) -> Result<(), String> {
     };
     esperar(&mut app, &mut px)?;
     if let Some(g) = op("--guion") {
+        // Background results (previews, printers) arrive between steps.
         guion(&mut app, g, &mut |a| {
             while let Ok(ev) = rx.try_recv() {
                 a.evento(ev);
