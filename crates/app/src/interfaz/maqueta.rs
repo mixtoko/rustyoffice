@@ -12,6 +12,8 @@ mod pagina;
 mod tablas;
 #[cfg(test)]
 mod pruebas;
+#[cfg(test)]
+mod pruebas_pagina;
 
 /// Width of the side panels.
 const ANCHO_PANEL: f32 = 260.;
@@ -59,6 +61,12 @@ pub(super) enum Am {
     Columnas(u8),
     MenuColorPagina,
     ColorPagina(u8),
+    LineaColumnas,
+    ParesImpares,
+    PaginaDe,
+    FormatoPagina,
+    BordesPagina,
+    MarcaAgua,
     // Dialog.
     Foco(u8),
     Cambiar(u8, i8),
@@ -156,7 +164,7 @@ impl App {
             Am::Ir(_) | Am::Plegar(_) | Am::Capitulo(_) => self.orden_nav(a),
             Am::Foco(_) | Am::Cambiar(..) | Am::Aceptar | Am::Cancelar => self.orden_dialogo(a),
             Am::TablaAntes(_) | Am::Combinar | Am::Dividir | Am::MenuCeldas | Am::Celdas(..) | Am::Ordenar | Am::TablaTexto | Am::TextoTabla => self.orden_tabla_maq(a),
-            Am::Columnas(_) | Am::MenuColorPagina | Am::ColorPagina(_) => self.orden_pagina_maq(a),
+            Am::Columnas(_) | Am::MenuColorPagina | Am::ColorPagina(_) | Am::LineaColumnas | Am::ParesImpares | Am::PaginaDe | Am::FormatoPagina | Am::BordesPagina | Am::MarcaAgua => self.orden_pagina_maq(a),
             _ => self.orden_objeto(a),
         }
         None

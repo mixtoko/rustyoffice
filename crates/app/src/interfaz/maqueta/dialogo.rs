@@ -21,6 +21,9 @@ pub(super) enum Para {
     TextoForma(u32),
     Forma(TipoForma),
     Ordenar,
+    Pagina(Box<documento::edicion::DatosPagina>),
+    BordesPagina,
+    MarcaAgua,
 }
 pub(super) struct Dialogo {
     pub titulo: String,
@@ -239,6 +242,7 @@ impl App {
         let r = match &d.para {
             Para::NuevoEstilo | Para::ModEstilo(..) => self.aceptar_estilo(&d),
             Para::Ordenar => self.aceptar_tabla(&d),
+            Para::Pagina(_) | Para::BordesPagina | Para::MarcaAgua => self.aceptar_pagina(&d),
             _ => self.aceptar_objeto(&d),
         };
         if let Err(e) = r {
