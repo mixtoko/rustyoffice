@@ -1910,6 +1910,7 @@ impl App {
         }
     }
     pub fn pulsar(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2> {
+        self.calc.press_ctrl = m.ctrl;
         if self.pase.is_some() {
             return self.pulsar_pase_ventana(x, y);
         }
@@ -2046,7 +2047,7 @@ impl App {
                     v.relleno = None;
                 }
                 if let Some(r) = r {
-                    self.rellenar(de, r);
+                    if self.calc.press_ctrl { self.fill_copy(de, r) } else { self.rellenar(de, r) }
                 }
             }
             _ => {}

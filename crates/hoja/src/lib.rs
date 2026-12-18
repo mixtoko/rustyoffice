@@ -8,6 +8,7 @@ pub mod catalogo;
 pub mod wizard;
 pub mod autoinput;
 pub mod split;
+pub mod fill;
 pub mod condicional;
 pub mod reglas;
 pub mod rotulos;
