@@ -49,6 +49,8 @@ pub struct FormaVista {
     pub marcador: Option<String>,
     /// Línea o conector: se agarra por los extremos.
     pub linea: bool,
+    /// Flipped horizontally and vertically: for a line, which corner is its start.
+    pub volteo: (bool, bool),
     pub texto: Option<TextoVista>,
     /// Texto de ejemplo de un marcador vacío, que no se guarda.
     pub pista: Vec<Orden>,
@@ -483,7 +485,7 @@ impl Lamina<'_, '_> {
         }
         o.hitos.truncate(h0);
         o.pars.truncate(p0);
-        self.formas.push(FormaVista { id: s.id, caja: [g.x, g.y, g.w, g.h], giro: g.giro, ordenes: (o0, o.ord.len()), marcador: marcador(s).map(|m| m.0.to_string()), linea, texto, pista });
+        self.formas.push(FormaVista { id: s.id, caja: [g.x, g.y, g.w, g.h], giro: g.giro, ordenes: (o0, o.ord.len()), marcador: marcador(s).map(|m| m.0.to_string()), linea, volteo: (g.fh, g.fv), texto, pista });
     }
     fn una_forma(&mut self, s: &Nodo, rels: &Arc<Relaciones>, paso: Paso, marcadores: bool, prof: usize, o: &mut Lote) {
         {
