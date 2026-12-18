@@ -241,6 +241,7 @@ fn diapositivas_con_notas_y_folletos() {
     tecla(&mut b, Tecla::Der, false, None);
     tecla(&mut b, Tecla::Der, false, None);
     assert_eq!(dialogo(&b).contenido, Contenido::Folleto(6));
+    assert!(!dialogo(&b).apaisado, "los folletos van en vertical");
     assert_eq!(dialogo(&b).hojas_papel(), 2);
     tecla(&mut b, Tecla::Intro, false, None);
     hasta(&mut b, |a| a.pestanas[0].conversion.is_none());
