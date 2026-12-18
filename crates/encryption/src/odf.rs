@@ -47,8 +47,6 @@ const MAX_ARGON_PASSES: u32 = 10;
 /// Work a whole file may ask for: SHA-1 blocks of PBKDF2 over all its keys (LibreOffice's
 /// 100,000 rounds of a 32-byte key, two blocks, for a thousand entries with their own salt).
 const MAX_TOTAL_ITERATIONS: u64 = 200_000_000;
-/// The entries without a declared size are inflated up to this much each.
-const MAX_UNSIZED_ENTRY: usize = 64 << 20;
 /// What LibreOffice writes.
 const PBKDF2_ITERATIONS: u32 = 100_000;
 const ARGON: (u32, u32, u32) = (3, 65_536, 4);
@@ -274,15 +272,41 @@ fn blowfish_cfb(c: &blowfish::Blowfish, iv: &[u8], data: &[u8], encrypt: bool) -
     out
 }
 
-/// Raw deflate: exactly the size the manifest gives, or at most `max`.
-fn inflate(data: &[u8], size: Option<u64>, max: usize) -> Option<Vec<u8>> {
-    let max = size.unwrap_or(max as u64).min(max as u64);
-    let mut v = Vec::with_capacity(size.unwrap_or(0).min(64 << 20) as usize);
-    flate2::read::DeflateDecoder::new(data).take(max + 1).read_to_end(&mut v).ok()?;
-    if v.len() as u64 > max || size.is_some_and(|s| s != v.len() as u64) {
-        return None;
+/// Raw deflate, charged to the room the file has left: a declared size is reserved before
+/// inflating, an undeclared one chunk by chunk as it comes, so the limit depends on what the
+/// entries hold and not on the order threads run. `None`: not deflate data, or not the
+/// declared size (nothing stays charged then).
+fn inflate(data: &[u8], size: Option<u64>, keys: &Keys) -> Result<Option<Vec<u8>>> {
+    let mut d = flate2::read::DeflateDecoder::new(data);
+    if let Some(s) = size {
+        let s = usize::try_from(s).ok().filter(|s| *s <= MAX_SIZE).ok_or_else(|| damaged("too large"))?;
+        keys.reserve(s)?;
+        let mut v = Vec::with_capacity(s.min(64 << 20));
+        if (&mut d).take(s as u64 + 1).read_to_end(&mut v).is_err() || v.len() != s {
+            keys.give_back(s);
+            return Ok(None);
+        }
+        return Ok(Some(v));
     }
-    Some(v)
+    let mut v = Vec::new();
+    let mut chunk = vec![0u8; 64 << 10];
+    loop {
+        match d.read(&mut chunk) {
+            Ok(0) => return Ok(Some(v)),
+            Ok(n) => {
+                if let Err(e) = keys.reserve(n) {
+                    keys.give_back(v.len());
+                    return Err(e);
+                }
+                v.extend_from_slice(&chunk[..n]);
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(_) => {
+                keys.give_back(v.len());
+                return Ok(None);
+            }
+        }
+    }
 }
 
 fn checksum_ok(e: &EntryCrypto, compressed: &[u8]) -> Result<bool> {
@@ -384,19 +408,9 @@ fn open_entry(e: &EntryCrypto, keys: &Keys, data: &[u8]) -> Result<Vec<u8>> {
         if !checksum_ok(e, &compressed)? {
             continue;
         }
-        // The plain size is charged before inflating, so parallel entries cannot together
-        // go past the limit.
-        let want = match e.size {
-            Some(s) if s > MAX_SIZE as u64 => return Err(damaged("too large")),
-            Some(s) => s as usize,
-            None => MAX_UNSIZED_ENTRY,
-        };
-        keys.reserve(want)?;
-        if let Some(v) = inflate(&compressed, Some(want as u64).filter(|_| e.size.is_some()), want) {
-            keys.give_back(want - v.len());
+        if let Some(v) = inflate(&compressed, e.size, keys)? {
             return Ok(v);
         }
-        keys.give_back(want);
         // Stored without compression (some writers do it for images); only when a checksum
         // said the password is right, as the padding alone passes by chance.
         if e.checksum.is_some() && e.size.is_none_or(|s| s == compressed.len() as u64) {
@@ -895,6 +909,29 @@ mod tests {
         assert!(decrypt(&f, "right").is_ok());
         for k in 0..64 {
             assert_eq!(decrypt(&f, &format!("wrong{k}")).err(), Some(Error::WrongPassword), "{k}");
+        }
+    }
+
+    #[test]
+    fn undeclared_sizes_are_charged_as_they_come() {
+        let enc = encrypt_per_entry(&plain_package(), "x", 1).unwrap().0;
+        let m = String::from_utf8(entry(&enc, MANIFEST).unwrap()).unwrap();
+        let mut bare = String::new();
+        for (i, part) in m.split(" manifest:size=\"").enumerate() {
+            bare.push_str(if i == 0 { part } else { &part[part.find('"').unwrap() + 1..] });
+        }
+        assert!(!bare.contains("manifest:size"));
+        let f = rezip(&enc, Some(&bare), &[]);
+        let total: usize = ["content.xml", "styles.xml", "Pictures/a.png"].iter().map(|n| entry(&plain_package(), n).unwrap().len()).sum();
+        // The same answer every time, whatever order the threads take: exactly enough room
+        // is enough, one byte less is not.
+        for _ in 0..20 {
+            let keys = Keys::new("x");
+            keys.room.store(total, std::sync::atomic::Ordering::Relaxed);
+            assert!(decrypt_with(&f, &keys).is_ok());
+            let keys = Keys::new("x");
+            keys.room.store(total - 1, std::sync::atomic::Ordering::Relaxed);
+            assert!(matches!(decrypt_with(&f, &keys), Err(Error::Damaged(_))));
         }
     }
 
