@@ -253,3 +253,4 @@ dddd, d. mmmm yyyy
 mmm yy
 yyyy-mm-dd h:mm
 pt-BR
+Strg
