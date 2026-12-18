@@ -1,142 +1,142 @@
 //! ODP ↔ PPTX.
 //!
-//! Each format is read into a common model (`modelo`) and written from it. Images are not
+//! Each format is read into a common model (`model`) and written from it. Images are not
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod dom;
-mod escribir_odp;
-mod escribir_pptx;
-mod geometria;
-mod leer_odp;
-mod leer_pptx;
-mod modelo;
+mod write_odp;
+mod write_pptx;
+mod geometry;
+mod read_odp;
+mod read_pptx;
+mod model;
 #[cfg(test)]
-mod pruebas;
+mod tests;
 #[cfg(test)]
-mod pruebas_dibujo;
+mod drawing_tests;
 
-use crate::{Convertido, Resultado};
-use modelo::Transicion;
+use crate::{Converted, ConvResult};
+use model::Transition;
 use std::io::{Cursor, Read};
 
 /// Maximum read from one XML part (huge ODP files are almost always images).
 const MAX_XML: u64 = 256 << 20;
 
 /// ODP (or its template) to PPTX, in memory.
-pub fn a_pptx(odf: &[u8]) -> Resultado {
-    if es_plano(odf) {
-        return a_pptx_plano(odf);
+pub fn to_pptx(odf: &[u8]) -> ConvResult {
+    if is_flat(odf) {
+        return flat_to_pptx(odf);
     }
-    let mut z = Zip::de(odf)?;
-    let p = leer_odp::leer(&mut z)?;
-    let bytes = escribir_pptx::escribir(&p, &mut z)?;
-    Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
+    let mut z = Zip::from_bytes(odf)?;
+    let p = read_odp::read(&mut z)?;
+    let bytes = write_pptx::write(&p, &mut z)?;
+    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
 
 /// PPTX to ODP, in memory.
-pub fn de_pptx(ooxml: &[u8]) -> Resultado {
-    let mut z = Zip::de(ooxml)?;
-    let p = leer_pptx::leer(&mut z)?;
-    let bytes = escribir_odp::escribir(&p, &mut z, false)?;
-    Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
+pub fn from_pptx(ooxml: &[u8]) -> ConvResult {
+    let mut z = Zip::from_bytes(ooxml)?;
+    let p = read_pptx::read(&mut z)?;
+    let bytes = write_odp::write(&p, &mut z, false)?;
+    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
 
 /// PPTX to ODG (OpenDocument Drawing), in memory: the slides become drawing pages.
-pub fn de_pptx_dibujo(ooxml: &[u8]) -> Resultado {
-    let mut z = Zip::de(ooxml)?;
-    let mut p = leer_pptx::leer(&mut z)?;
-    avisos_dibujo(&mut p);
-    let bytes = escribir_odp::escribir(&p, &mut z, true)?;
-    Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
+pub fn from_pptx_drawing(ooxml: &[u8]) -> ConvResult {
+    let mut z = Zip::from_bytes(ooxml)?;
+    let mut p = read_pptx::read(&mut z)?;
+    drawing_warnings(&mut p);
+    let bytes = write_odp::write(&p, &mut z, true)?;
+    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
 
 /// What a drawing lacks and is lost when going from slides to pages.
-fn avisos_dibujo(p: &mut modelo::Pres) {
-    use modelo::Clase;
-    let mut avisa = |s: &str| {
-        p.avisos.insert(s.into());
+fn drawing_warnings(p: &mut model::Pres) {
+    use model::Class;
+    let mut warns = |s: &str| {
+        p.warnings.insert(s.into());
     };
-    let (mut ocultas, mut trans, mut notas, mut pies) = (false, false, false, false);
-    for l in &p.laminas {
-        ocultas |= l.oculta;
-        trans |= l.transicion.is_some();
-        notas |= l.notas.iter().any(|n| !n.tramos.is_empty());
-        pies |= l.formas.iter().any(|f| f.marcador.is_some_and(|m| matches!(m.clase, Clase::Pie | Clase::Numero | Clase::Fecha | Clase::Encabezado)));
+    let (mut hidden_items, mut trans, mut notes, mut footers) = (false, false, false, false);
+    for l in &p.slides {
+        hidden_items |= l.hidden;
+        trans |= l.transition.is_some();
+        notes |= l.notes.iter().any(|n| !n.runs.is_empty());
+        footers |= l.shapes.iter().any(|f| f.placeholder.is_some_and(|m| matches!(m.class, Class::Footer | Class::Number | Class::Date | Class::Header)));
     }
-    if ocultas {
-        avisa("un dibujo no tiene páginas ocultas: se ven todas");
+    if hidden_items {
+        warns("un dibujo no tiene páginas ocultas: se ven todas");
     }
     if trans {
-        avisa("las transiciones no se guardan en un dibujo");
+        warns("las transiciones no se guardan en un dibujo");
     }
-    if notas {
-        avisa("las notas del orador no se guardan en un dibujo");
+    if notes {
+        warns("las notas del orador no se guardan en un dibujo");
     }
-    if pies {
-        avisa("los pies, fechas y números de página no se guardan en un dibujo");
+    if footers {
+        warns("los pies, fechas y números de página no se guardan en un dibujo");
     }
 }
 
 /// Maximum accepted for a flat ODF (`.fodg`, `.fodp`), with its images in base64.
-const MAX_PLANO: usize = 512 << 20;
+const MAX_FLAT: usize = 512 << 20;
 /// Maximum decoded from the images of a flat ODF.
-const MAX_BINARIOS: usize = 256 << 20;
+const MAX_BINARIES: usize = 256 << 20;
 
 /// Is it XML and not a ZIP? A flat ODF starts with `<` (or the byte order mark and `<`).
-fn es_plano(b: &[u8]) -> bool {
+fn is_flat(b: &[u8]) -> bool {
     let b = b.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(b);
     b.iter().find(|c| !c.is_ascii_whitespace()) == Some(&b'<')
 }
 
 /// FODG or FODP: the same models are read, with the images extracted into an in-memory ZIP.
-fn a_pptx_plano(odf: &[u8]) -> Resultado {
-    if odf.len() > MAX_PLANO {
+fn flat_to_pptx(odf: &[u8]) -> ConvResult {
+    if odf.len() > MAX_FLAT {
         return Err("El archivo es demasiado grande.".into());
     }
-    let mut raiz = dom::leer(odf)?;
-    if raiz.n != "office:document" {
+    let mut root = dom::read(odf)?;
+    if root.n != "office:document" {
         return Err("No es un dibujo ni una presentación de ODF.".into());
     }
-    let mut imagenes = vec![];
+    let mut images = vec![];
     let mut total = 0;
-    sacar_binarios(&mut raiz, &mut imagenes, &mut total)?;
+    extract_binaries(&mut root, &mut images, &mut total)?;
     let mut w = zip::ZipWriter::new(Cursor::new(Vec::new()));
     let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
-    for (n, b) in &imagenes {
+    for (n, b) in &images {
         std::io::Write::write_all({ w.start_file(n.as_str(), op).map_err(|e| e.to_string())?; &mut w }, b).map_err(|e| e.to_string())?;
     }
-    let paquete = w.finish().map_err(|e| e.to_string())?.into_inner();
-    let mut z = Zip::de(&paquete)?;
-    let p = leer_odp::leer_arboles(&raiz, &raiz, Some(&raiz), &mut z)?;
-    let bytes = escribir_pptx::escribir(&p, &mut z)?;
-    Ok(Convertido { bytes, avisos: p.avisos.into_iter().map(mayuscula).collect() })
+    let package = w.finish().map_err(|e| e.to_string())?.into_inner();
+    let mut z = Zip::from_bytes(&package)?;
+    let p = read_odp::read_trees(&root, &root, Some(&root), &mut z)?;
+    let bytes = write_pptx::write(&p, &mut z)?;
+    Ok(Converted { bytes, warnings: p.warnings.into_iter().map(capitalize).collect() })
 }
 
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
 /// the `xlink:href` of its element, as in a packaged ODF.
-fn sacar_binarios(e: &mut dom::El, fuera: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
-    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Nodo::E(x) if x.n == "office:binary-data")) {
-        if let dom::Nodo::E(b) = e.h.remove(i) {
-            if let Some(datos) = crate::texto::base64(&b.texto()).filter(|d| !d.is_empty()) {
-                *total += datos.len();
-                if *total > MAX_BINARIOS || fuera.len() >= 20_000 {
+fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
+    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.n == "office:binary-data")) {
+        if let dom::Node::E(b) = e.h.remove(i) {
+            if let Some(data) = crate::text::base64(&b.text()).filter(|d| !d.is_empty()) {
+                *total += data.len();
+                if *total > MAX_BINARIES || outside.len() >= 20_000 {
                     return Err("El archivo tiene demasiadas imágenes incrustadas.".into());
                 }
-                let n = format!("Pictures/plano{}.{}", fuera.len() + 1, crate::texto::extension(&datos).unwrap_or("png"));
+                let n = format!("Pictures/plano{}.{}", outside.len() + 1, crate::text::extension(&data).unwrap_or("png"));
                 e.a.retain(|(k, _)| k != "xlink:href");
                 e.a.push(("xlink:href".into(), n.clone()));
-                fuera.push((n, datos));
+                outside.push((n, data));
             }
         }
     }
     for h in &mut e.h {
-        if let dom::Nodo::E(x) = h {
-            sacar_binarios(x, fuera, total)?;
+        if let dom::Node::E(x) = h {
+            extract_binaries(x, outside, total)?;
         }
     }
     Ok(())
 }
 
-fn mayuscula(s: String) -> String {
+fn capitalize(s: String) -> String {
     let mut c = s.chars();
     match c.next() {
         Some(p) => p.to_uppercase().chain(c).collect::<String>() + ".",
@@ -147,43 +147,43 @@ fn mayuscula(s: String) -> String {
 /// Source ZIP: reads parts with limits and copies entries without decompressing them.
 pub(crate) struct Zip<'b> {
     z: zip::ZipArchive<Cursor<&'b [u8]>>,
-    pub nombres: Vec<String>,
-    queda: u64,
+    pub names: Vec<String>,
+    remaining: u64,
 }
 
 impl<'b> Zip<'b> {
-    fn de(b: &'b [u8]) -> Result<Zip<'b>, String> {
+    fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
         let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
-        let mut nombres = vec![];
+        let mut names = vec![];
         for i in 0..z.len().min(100_000) {
             if let Some(Ok(n)) = z.name_for_index(i) {
-                nombres.push(n.to_string());
+                names.push(n.to_string());
             }
         }
-        Ok(Zip { z, nombres, queda: 2 << 30 })
+        Ok(Zip { z, names, remaining: 2 << 30 })
     }
     /// Contents of a part (without the leading slash), or nothing if it is missing, encrypted or huge.
-    pub fn leer(&mut self, n: &str) -> Option<Vec<u8>> {
+    pub fn read(&mut self, n: &str) -> Option<Vec<u8>> {
         let n = n.trim_start_matches('/');
-        let i = self.z.index_for_name(n).or_else(|| self.nombres.iter().position(|x| x.eq_ignore_ascii_case(n)).and_then(|k| self.z.index_for_name(&self.nombres[k].clone())))?;
+        let i = self.z.index_for_name(n).or_else(|| self.names.iter().position(|x| x.eq_ignore_ascii_case(n)).and_then(|k| self.z.index_for_name(&self.names[k].clone())))?;
         let e = self.z.by_index(i).ok()?;
-        if e.encrypted() || e.size() > MAX_XML.max(self.queda.min(1 << 30)) {
+        if e.encrypted() || e.size() > MAX_XML.max(self.remaining.min(1 << 30)) {
             return None;
         }
         let mut v = Vec::with_capacity(e.size().min(64 << 20) as usize);
-        let lim = MAX_XML.min(self.queda);
+        let lim = MAX_XML.min(self.remaining);
         e.take(lim + 1).read_to_end(&mut v).ok()?;
         if v.len() as u64 > lim {
             return None;
         }
-        self.queda = self.queda.saturating_sub(v.len() as u64);
+        self.remaining = self.remaining.saturating_sub(v.len() as u64);
         Some(v)
     }
-    pub fn existe(&self, n: &str) -> bool {
+    pub fn exists(&self, n: &str) -> bool {
         self.z.index_for_name(n.trim_start_matches('/')).is_some()
     }
     /// Copies an entry to the output ZIP under another name, without decompressing it.
-    pub fn copiar(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {
+    pub fn copy(&mut self, n: &str, a: &str, w: &mut zip::ZipWriter<Cursor<Vec<u8>>>) -> bool {
         let Some(i) = self.z.index_for_name(n.trim_start_matches('/')) else { return false };
         match self.z.by_index_raw(i) {
             Ok(e) if !e.encrypted() => w.raw_copy_file_rename(e, a).is_ok(),
@@ -191,19 +191,19 @@ impl<'b> Zip<'b> {
         }
     }
     /// Natural size of an image in EMU, from its header and its resolution (96 dpi if it does not say).
-    pub fn tamano_natural(&mut self, n: &str) -> Option<(i64, i64)> {
+    pub fn natural_size(&mut self, n: &str) -> Option<(i64, i64)> {
         let i = self.z.index_for_name(n)?;
         let e = self.z.by_index(i).ok()?;
         let mut b = Vec::new();
         e.take(256 << 10).read_to_end(&mut b).ok()?;
-        let (w, h, dx, dy) = dimensiones(&b)?;
-        let emu = |px: u32, ppp: f64| (px as f64 / ppp * 914_400.) as i64;
+        let (w, h, dx, dy) = dimensions(&b)?;
+        let emu = |px: u32, dpi: f64| (px as f64 / dpi * 914_400.) as i64;
         Some((emu(w, dx), emu(h, dy)))
     }
 }
 
 /// Pixels and dots per inch of PNG, JPEG, GIF or BMP.
-pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
+pub(crate) fn dimensions(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
     let be32 = |i: usize| Some(u32::from_be_bytes(b.get(i..i + 4)?.try_into().ok()?));
     let be16 = |i: usize| Some(u16::from_be_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
     let le16 = |i: usize| Some(u16::from_le_bytes(b.get(i..i + 2)?.try_into().ok()?) as u32);
@@ -213,7 +213,7 @@ pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
         let (mut dx, mut dy) = (96., 96.);
         let mut i = 8;
         while i + 8 < b.len() {
-            let largo = be32(i)? as usize;
+            let len = be32(i)? as usize;
             if &b[i + 4..i + 8] == b"pHYs" && b.get(i + 16) == Some(&1) {
                 let (x, y) = (be32(i + 8)? as f64 * 0.0254, be32(i + 12)? as f64 * 0.0254);
                 if x > 1. && y > 1. {
@@ -223,7 +223,7 @@ pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
             if &b[i + 4..i + 8] == b"IDAT" {
                 break;
             }
-            i += 12 + largo;
+            i += 12 + len;
         }
         return Some((w, h, dx, dy));
     }
@@ -236,7 +236,7 @@ pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
                 continue;
             }
             let m = b[i + 1];
-            let largo = be16(i + 2)? as usize;
+            let len = be16(i + 2)? as usize;
             if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
                 let (u, x, y) = (b[i + 11], be16(i + 12)? as f64, be16(i + 14)? as f64);
                 if x > 1. && y > 1. && (u == 1 || u == 2) {
@@ -247,7 +247,7 @@ pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
             if matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
                 return Some((be16(i + 7)?, be16(i + 5)?, dx, dy));
             }
-            i += 2 + largo;
+            i += 2 + len;
         }
         return None;
     }
@@ -264,7 +264,7 @@ pub(crate) fn dimensiones(b: &[u8]) -> Option<(u32, u32, f64, f64)> {
 }
 
 /// Common transitions: OOXML element with its attribute, SMIL type and subtype, and whether it is reversed.
-const TRANSICIONES: &[(&str, &str, &str, &str, &str, bool)] = &[
+const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("fade", "", "", "fade", "crossfade", false),
     ("fade", "thruBlk", "1", "fade", "fadeOverColor", false),
     ("push", "dir", "u", "pushWipe", "fromBottom", false),
@@ -307,26 +307,26 @@ const TRANSICIONES: &[(&str, &str, &str, &str, &str, bool)] = &[
 ];
 
 /// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`) to the model.
-pub(crate) fn transicion_de_smil(tipo: Option<&str>, sub: Option<&str>, dir: Option<&str>, _color: Option<&str>) -> Option<Transicion> {
-    let tipo = tipo?;
-    let reves = dir == Some("reverse");
-    let fila = TRANSICIONES
+pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: Option<&str>, _color: Option<&str>) -> Option<Transition> {
+    let kind = kind?;
+    let reverse = dir == Some("reverse");
+    let row = TRANSITIONS
         .iter()
-        .find(|t| t.3 == tipo && sub.is_none_or(|s| s == t.4) && t.5 == reves)
-        .or_else(|| TRANSICIONES.iter().find(|t| t.3 == tipo))
-        .unwrap_or(&TRANSICIONES[0]);
-    let atrs = if fila.1.is_empty() { vec![] } else { vec![(fila.1.to_string(), fila.2.to_string())] };
-    Some(Transicion { nombre: fila.0.into(), atrs, dur_ms: None, auto_ms: None })
+        .find(|t| t.3 == kind && sub.is_none_or(|s| s == t.4) && t.5 == reverse)
+        .or_else(|| TRANSITIONS.iter().find(|t| t.3 == kind))
+        .unwrap_or(&TRANSITIONS[0]);
+    let attrs = if row.1.is_empty() { vec![] } else { vec![(row.1.to_string(), row.2.to_string())] };
+    Some(Transition { name: row.0.into(), attrs, dur_ms: None, auto_ms: None })
 }
 
 /// Model transition to SMIL: type, subtype and whether it is reversed.
-pub(crate) fn smil_de_transicion(t: &Transicion) -> (&'static str, &'static str, bool) {
-    let atr = |k: &str| t.atrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
-    let f = TRANSICIONES
+pub(crate) fn smil_from_transition(t: &Transition) -> (&'static str, &'static str, bool) {
+    let attr = |k: &str| t.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
+    let f = TRANSITIONS
         .iter()
-        .find(|f| f.0 == t.nombre && (f.1.is_empty() || atr(f.1) == Some(f.2)))
-        .or_else(|| TRANSICIONES.iter().find(|f| f.0 == t.nombre && (f.1.is_empty() || atr(f.1).is_none())))
-        .or_else(|| TRANSICIONES.iter().find(|f| f.0 == t.nombre))
-        .unwrap_or(&TRANSICIONES[0]);
+        .find(|f| f.0 == t.name && (f.1.is_empty() || attr(f.1) == Some(f.2)))
+        .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name && (f.1.is_empty() || attr(f.1).is_none())))
+        .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name))
+        .unwrap_or(&TRANSITIONS[0]);
     (f.3, f.4, f.5)
 }

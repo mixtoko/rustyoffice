@@ -6,30 +6,30 @@
 //! LANG) if it has one, and en-US if not. Decided once at start and on Preferences.
 use ooxml::regional::{self, Regional};
 
-/// Key of the preferences file; `sistema` (or nothing) is the default.
-pub const CLAVE: &str = "configuracion_regional";
+/// Key of the preferences file; `system` (or nothing) is the default.
+pub const KEY: &str = "configuracion_regional";
 
 /// Decides and puts in force the engine's locale.
-pub fn aplicar() {
-    regional::fijar(decidir(&crate::ajustes::actuales()));
+pub fn apply() {
+    regional::set_global(decide(&crate::settings::current()));
 }
 
-pub fn decidir(a: &crate::ajustes::Ajustes) -> Regional {
-    if let Some(r) = std::env::var("RUSTYOFFICE_LOCALE").ok().as_deref().and_then(Regional::de_codigo) {
+pub fn decide(a: &crate::settings::Settings) -> Regional {
+    if let Some(r) = std::env::var("RUSTYOFFICE_LOCALE").ok().as_deref().and_then(Regional::from_code) {
         return r;
     }
-    guardada(a).unwrap_or_else(por_defecto)
+    saved(a).unwrap_or_else(default_value)
 }
 /// The one chosen in Preferences, if any.
-pub fn guardada(a: &crate::ajustes::Ajustes) -> Option<Regional> {
-    Regional::de_codigo(a.valor(CLAVE)?)
+pub fn saved(a: &crate::settings::Settings) -> Option<Regional> {
+    Regional::from_code(a.value(KEY)?)
 }
 /// What the interface language and the system give.
-pub fn por_defecto() -> Regional {
-    if !crate::idioma::ingles() {
+pub fn default_value() -> Regional {
+    if !crate::lang::english() {
         return Regional::EsEs;
     }
-    match del_sistema().as_deref().and_then(Regional::de_codigo) {
+    match from_system().as_deref().and_then(Regional::from_code) {
         Some(r @ (Regional::EnUs | Regional::EnGb)) => r,
         _ => Regional::EnUs,
     }
@@ -37,25 +37,25 @@ pub fn por_defecto() -> Regional {
 
 /// The system's numeric locale.
 #[cfg(not(any(windows, target_os = "macos")))]
-fn del_sistema() -> Option<String> {
+fn from_system() -> Option<String> {
     let var = |n: &str| std::env::var(n).ok().filter(|v| !v.is_empty() && v != "C" && v != "POSIX");
     var("LC_ALL").or_else(|| var("LC_NUMERIC")).or_else(|| var("LANG"))
 }
 #[cfg(any(windows, target_os = "macos"))]
-fn del_sistema() -> Option<String> {
+fn from_system() -> Option<String> {
     sys_locale::get_locale()
 }
 
 /// A number written by Rust (`1.5`) with the locale's decimal separator, to be shown or typed.
 pub fn decimal(s: String) -> String {
-    match ooxml::regional::actual().decimal {
+    match ooxml::regional::current().decimal {
         '.' => s,
         d => s.replace('.', d.encode_utf8(&mut [0; 4])),
     }
 }
 
 /// Name for the Preferences list (interface text, translated where it is drawn).
-pub fn nombre(r: Regional) -> &'static str {
+pub fn name(r: Regional) -> &'static str {
     match r {
         Regional::EsEs => "Español (España)",
         Regional::EnUs => "Inglés (Estados Unidos)",
@@ -64,20 +64,20 @@ pub fn nombre(r: Regional) -> &'static str {
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    use crate::ajustes::Ajustes;
+    use crate::settings::Settings;
     #[test]
-    fn eleccion() {
-        let mut a = Ajustes::default();
-        a.poner(CLAVE, "en-GB");
-        assert_eq!(guardada(&a), Some(Regional::EnGb));
-        a.poner(CLAVE, "sistema");
-        assert_eq!(guardada(&a), None);
+    fn choice() {
+        let mut a = Settings::default();
+        a.set(KEY, "en-GB");
+        assert_eq!(saved(&a), Some(Regional::EnGb));
+        a.set(KEY, "sistema");
+        assert_eq!(saved(&a), None);
         // Tests run with the Spanish interface unless they ask for English.
-        assert_eq!(por_defecto(), Regional::EsEs);
-        crate::idioma::fijar(crate::idioma::Idioma::En);
-        assert!(matches!(por_defecto(), Regional::EnUs | Regional::EnGb));
-        crate::idioma::fijar(crate::idioma::Idioma::Es);
+        assert_eq!(default_value(), Regional::EsEs);
+        crate::lang::set_global(crate::lang::Lang::En);
+        assert!(matches!(default_value(), Regional::EnUs | Regional::EnGb));
+        crate::lang::set_global(crate::lang::Lang::Es);
     }
 }

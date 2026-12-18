@@ -1,102 +1,102 @@
 //! Panel for typing the header or the footer.
 use super::*;
 
-const ANCHO: f32 = 380.;
+const WIDTH: f32 = 380.;
 
-pub(super) struct PanelZona {
-    pestana: u64,
-    pie: bool,
-    pub campo: Campo,
-    numero: bool,
+pub(super) struct HeaderFooterPanel {
+    tab: u64,
+    footer: bool,
+    pub field: TextField,
+    number: bool,
     /// What is there has something that cannot be kept here.
-    mas: bool,
+    more: bool,
 }
 
 impl App {
-    pub(super) fn abrir_zona(&mut self, pie: bool) {
-        if matches!(self.vista(), Some(Vista::Word(_))) {
-            if let Err(e) = self.preparar_word() {
-                return self.anotar(e);
+    pub(super) fn open_header_footer(&mut self, footer: bool) {
+        if matches!(self.view(), Some(View::Word(_))) {
+            if let Err(e) = self.prepare_word() {
+                return self.notify(e);
             }
         }
-        let z = match self.vista() {
-            Some(Vista::Hoja(v)) => v.hoja().map(|h| h.impresion.zona(pie)),
-            Some(Vista::Word(v)) => v.zona(pie),
+        let z = match self.view() {
+            Some(View::Sheet(v)) => v.sheet().map(|h| h.print.area(footer)),
+            Some(View::Word(v)) => v.area(footer),
             _ => None,
         };
-        let Some((t, numero, mas)) = z else { return };
-        let mut campo = Campo::nuevo(&t);
-        campo.todo();
-        self.zona_papel = Some(PanelZona { pestana: self.pestanas[self.actual].id, pie, campo, numero, mas });
-        self.foco = Some(Cual::Zona);
+        let Some((t, number, more)) = z else { return };
+        let mut field = TextField::new(&t);
+        field.all();
+        self.header_footer_panel = Some(HeaderFooterPanel { tab: self.tabs[self.current].id, footer, field, number, more });
+        self.focus = Some(FieldId::Story);
     }
-    pub(super) fn marcar_numero(&mut self) {
-        if let Some(z) = &mut self.zona_papel {
-            z.numero = !z.numero;
+    pub(super) fn mark_number(&mut self) {
+        if let Some(z) = &mut self.header_footer_panel {
+            z.number = !z.number;
         }
     }
-    pub(super) fn cerrar_zona(&mut self, aceptar: bool) {
-        self.foco = None;
-        let Some(z) = self.zona_papel.take().filter(|z| aceptar && self.pestanas.get(self.actual).is_some_and(|p| p.id == z.pestana)) else { return };
-        let t = z.campo.texto.trim().to_string();
-        match self.vista() {
-            Some(Vista::Hoja(_)) => {
-                self.editar(|e, v| e.poner_zona(&mut v.libro, v.idx, z.pie, &t, z.numero));
+    pub(super) fn close_header_footer(&mut self, accept: bool) {
+        self.focus = None;
+        let Some(z) = self.header_footer_panel.take().filter(|z| accept && self.tabs.get(self.current).is_some_and(|p| p.id == z.tab)) else { return };
+        let t = z.field.text.trim().to_string();
+        match self.view() {
+            Some(View::Sheet(_)) => {
+                self.edit(|e, v| e.set_header_footer(&mut v.workbook, v.idx, z.footer, &t, z.number));
             }
-            Some(Vista::Word(_)) => self.editar_word(|e, s| e.poner_zona(s, z.pie, &t, z.numero)),
+            Some(View::Word(_)) => self.edit_word(|e, s| e.set_header_footer(s, z.footer, &t, z.number)),
             _ => {}
         }
     }
-    pub(super) fn tecla_zona(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+    pub(super) fn header_footer_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         match k {
-            Tecla::Esc => self.cerrar_zona(false),
-            Tecla::Intro => self.cerrar_zona(true),
-            Tecla::Letra('v') if m.ctrl => return Some(Orden2::Pegar),
+            Key::Esc => self.close_header_footer(false),
+            Key::Enter => self.close_header_footer(true),
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                if let Some(z) = &mut self.zona_papel {
-                    z.campo.tecla(k, m, texto);
+                if let Some(z) = &mut self.header_footer_panel {
+                    z.field.key(k, m, text);
                 }
             }
         }
         None
     }
-    pub(super) fn pintar_zona(&mut self, o: &mut Vec<Orden>, aw: f32, ah: f32, t: &Tema) {
-        let Some(z) = &self.zona_papel else { return };
-        let (pie, campo, numero, mas) = (z.pie, z.campo.clone(), z.numero, z.mas);
-        let alto = 144. + if mas { 24. } else { 0. };
-        let (x, y) = (((aw - ANCHO) / 2.).max(2.), ((ah - alto) / 3.).max(2.));
-        self.zonas.push(([0., 0., aw, ah], Accion::Zona(false)));
-        o.push(Orden::Velo { x: x + 2., y: y + 3., w: ANCHO, h: alto, color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x, y, w: ANCHO, h: alto, color: t.barra });
-        o.extend(dibujo::marco(x, y, ANCHO, alto, 1., t.linea));
-        self.zonas.push(([x, y, ANCHO, alto], Accion::Campo(Cual::Zona)));
-        self.rotulo(o, if pie { "Pie de página" } else { "Encabezado" }, x + 12., y + 18., TAM, t.texto, false);
-        let c = [x + 12., y + 34., ANCHO - 24., 28.];
-        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., t.acento));
-        let cara = self.fuentes.buscar("Carlito", false, false);
-        let e = self.pintar_campo(o, &campo, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &cara, TAM, t.texto, t);
-        self.escritos.push((Cual::Zona, e));
-        self.zonas.push((c, Accion::Campo(Cual::Zona)));
+    pub(super) fn paint_header_footer(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(z) = &self.header_footer_panel else { return };
+        let (footer, field, number, more) = (z.footer, z.field.clone(), z.number, z.more);
+        let height = 144. + if more { 24. } else { 0. };
+        let (x, y) = (((aw - WIDTH) / 2.).max(2.), ((ah - height) / 3.).max(2.));
+        self.areas.push(([0., 0., aw, ah], Action::Story(false)));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w: WIDTH, h: height, color: t.bar });
+        o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
+        self.areas.push(([x, y, WIDTH, height], Action::TextField(FieldId::Story)));
+        self.label(o, if footer { "Pie de página" } else { "Encabezado" }, x + 12., y + 18., SIZE, t.text, false);
+        let c = [x + 12., y + 34., WIDTH - 24., 28.];
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
+        let face = self.fonts.find("Carlito", false, false);
+        let e = self.paint_field(o, &field, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, SIZE, t.text, t);
+        self.drawn_fields.push((FieldId::Story, e));
+        self.areas.push((c, Action::TextField(FieldId::Story)));
         let q = [x + 12., y + 74., 14., 14.];
-        self.pintar_marca(o, q, numero, t);
-        self.rotulo(o, "Número de página", x + 34., y + 81., TAM, t.texto, false);
-        self.zonas.push(([x + 8., y + 68., 200., 26.], Accion::ZonaNumero));
+        self.paint_check(o, q, number, t);
+        self.label(o, "Número de página", x + 34., y + 81., SIZE, t.text, false);
+        self.areas.push(([x + 8., y + 68., 200., 26.], Action::HeaderFooterNumber));
         let mut yb = y + 102.;
-        if mas {
-            self.rotulo(o, "Sustituye al actual, que lleva más cosas.", x + 12., yb + 6., 13., t.tenue, false);
+        if more {
+            self.label(o, "Sustituye al actual, que lleva más cosas.", x + 12., yb + 6., 13., t.muted, false);
             yb += 24.;
         }
-        let w = self.boton(o, "Aceptar", x + 8., yb, 30., Accion::Zona(true), t);
-        self.boton(o, "Cancelar", x + 14. + w, yb, 30., Accion::Zona(false), t);
+        let w = self.button(o, "Aceptar", x + 8., yb, 30., Action::Story(true), t);
+        self.button(o, "Cancelar", x + 14. + w, yb, 30., Action::Story(false), t);
     }
     /// Check box.
-    pub(super) fn pintar_marca(&self, o: &mut Vec<Orden>, q: Caja, si: bool, t: &Tema) {
-        o.push(Orden::Rect { x: q[0], y: q[1], w: 14., h: 14., color: if si { t.acento } else { t.campo } });
-        o.extend(dibujo::marco(q[0], q[1], 14., 14., 1., if si { t.acento } else { t.tenue }));
-        if si {
+    pub(super) fn paint_check(&self, o: &mut Vec<Command>, q: Rect, on: bool, t: &Theme) {
+        o.push(Command::Rect { x: q[0], y: q[1], w: 14., h: 14., color: if on { t.accent } else { t.field } });
+        o.extend(render::frame(q[0], q[1], 14., 14., 1., if on { t.accent } else { t.muted }));
+        if on {
             for (a, b) in [((3., 7.), (6., 10.)), ((6., 10.), (11., 4.))] {
-                o.push(Orden::Linea { x0: q[0] + a.0, y0: q[1] + a.1, x1: q[0] + b.0, y1: q[1] + b.1, grosor: 1.6, color: 0xFFFFFF, patron: dibujo::Patron::Continuo });
+                o.push(Command::Line { x0: q[0] + a.0, y0: q[1] + a.1, x1: q[0] + b.0, y1: q[1] + b.1, thickness: 1.6, color: 0xFFFFFF, dash: render::Dash::Solid });
             }
         }
     }
