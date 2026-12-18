@@ -41,12 +41,14 @@ const MAX_ENTRIES: usize = 20_000;
 const MAX_MANIFEST: u64 = 16 << 20;
 /// Bounds on what a file may ask the key derivation to do.
 const MAX_ITERATIONS: u32 = 10_000_000;
+/// Argon2id: at most four times LibreOffice's memory (64 MiB) and a few times its passes (3).
 const MAX_ARGON_MEMORY_KIB: u32 = 256 << 10;
-const MAX_ARGON_PASSES: u32 = 64;
-/// Work a whole file may ask for: PBKDF2 rounds over all its keys (LibreOffice's 100,000 for
-/// two thousand entries) and distinct Argon2 keys (one is what LibreOffice writes).
+const MAX_ARGON_PASSES: u32 = 10;
+/// Work a whole file may ask for: SHA-1 blocks of PBKDF2 over all its keys (LibreOffice's
+/// 100,000 rounds of a 32-byte key, two blocks, for a thousand entries with their own salt).
 const MAX_TOTAL_ITERATIONS: u64 = 200_000_000;
-const MAX_ARGON_KEYS: u32 = 4;
+/// The entries without a declared size are inflated up to this much each.
+const MAX_UNSIZED_ENTRY: usize = 64 << 20;
 /// What LibreOffice writes.
 const PBKDF2_ITERATIONS: u32 = 100_000;
 const ARGON: (u32, u32, u32) = (3, 65_536, 4);
@@ -85,7 +87,13 @@ pub fn is_encrypted(b: &[u8]) -> bool {
     if z.index_for_name(WHOLE).is_some() {
         return true;
     }
-    read_entry(&mut z, MANIFEST, MAX_MANIFEST).is_some_and(|m| memchr_str(&m, b"encryption-data"))
+    read_entry(&mut z, MANIFEST, MAX_MANIFEST).is_some_and(|m| has_encryption_data(&m))
+}
+
+/// Whether a manifest has an `encryption-data` element (the text alone may be in a name).
+fn has_encryption_data(m: &[u8]) -> bool {
+    // The quick look first: almost every manifest is plain.
+    memchr_str(m, b"encryption-data") && xml::tags(&String::from_utf8_lossy(m)).any(|t| t.name == "encryption-data" && !t.closing)
 }
 
 fn memchr_str(h: &[u8], n: &[u8]) -> bool {
@@ -266,9 +274,9 @@ fn blowfish_cfb(c: &blowfish::Blowfish, iv: &[u8], data: &[u8], encrypt: bool) -
     out
 }
 
-/// Raw deflate, bounded by the size the manifest gives (or the global limit).
-fn inflate(data: &[u8], size: Option<u64>) -> Option<Vec<u8>> {
-    let max = size.unwrap_or(MAX_SIZE as u64).min(MAX_SIZE as u64);
+/// Raw deflate: exactly the size the manifest gives, or at most `max`.
+fn inflate(data: &[u8], size: Option<u64>, max: usize) -> Option<Vec<u8>> {
+    let max = size.unwrap_or(max as u64).min(max as u64);
     let mut v = Vec::with_capacity(size.unwrap_or(0).min(64 << 20) as usize);
     flate2::read::DeflateDecoder::new(data).take(max + 1).read_to_end(&mut v).ok()?;
     if v.len() as u64 > max || size.is_some_and(|s| s != v.len() as u64) {
@@ -307,14 +315,29 @@ struct Keys<'a> {
     known: std::sync::Mutex<Vec<(KeyParams, Secret)>>,
     iterations: std::sync::atomic::AtomicU64,
     argon: std::sync::Mutex<u32>,
+    /// The key just used to encrypt, to check the result without deriving it again.
+    fixed: Option<Secret>,
+    /// Plain bytes the file may still inflate to, reserved before inflating.
+    room: std::sync::atomic::AtomicUsize,
 }
 
 impl<'a> Keys<'a> {
     fn new(password: &'a str) -> Keys<'a> {
         let latin1 = (!password.is_ascii() && password.chars().all(|c| (c as u32) < 256)).then(|| Zeroizing::new(password.chars().map(|c| c as u8).collect()));
-        Keys { password, latin1, known: Default::default(), iterations: Default::default(), argon: Default::default() }
+        Keys { password, latin1, known: Default::default(), iterations: Default::default(), argon: Default::default(), fixed: None, room: MAX_SIZE.into() }
+    }
+    /// Takes `want` bytes of the room left, or says the file is too large.
+    fn reserve(&self, want: usize) -> Result<()> {
+        use std::sync::atomic::Ordering::Relaxed;
+        self.room.try_update(Relaxed, Relaxed, |r| r.checked_sub(want)).map(|_| ()).map_err(|_| damaged("too large"))
+    }
+    fn give_back(&self, n: usize) {
+        self.room.fetch_add(n, std::sync::atomic::Ordering::Relaxed);
     }
     fn get(&self, e: &EntryCrypto, latin1: bool) -> Result<Secret> {
+        if let Some(k) = &self.fixed {
+            return Ok(k.clone());
+        }
         let k = KeyParams { start: e.start_key.clone(), derivation: e.derivation.clone(), iterations: e.iterations, salt: e.salt.clone(), key_size: e.key_size, argon: e.argon, latin1 };
         let known = || self.known.lock().unwrap_or_else(|p| p.into_inner());
         if let Some((_, key)) = known().iter().find(|x| x.0 == k) {
@@ -327,14 +350,18 @@ impl<'a> Keys<'a> {
         let start = start_key(e, pw)?;
         let key = if e.derivation.ends_with("argon2id") {
             // One at a time: each may take hundreds of megabytes.
+            // LibreOffice derives one per file, for the whole package (a second one is allowed
+            // for the Windows-1252 retry).
             let mut n = self.argon.lock().unwrap_or_else(|p| p.into_inner());
             *n += 1;
-            if *n > MAX_ARGON_KEYS {
+            if *n > 1 + latin1 as u32 {
                 return Err(damaged("too many Argon2 keys"));
             }
             derive_key(e, &start)?
         } else {
-            let spent = self.iterations.fetch_add(e.iterations as u64, std::sync::atomic::Ordering::Relaxed) + e.iterations as u64;
+            // PBKDF2 runs its rounds once per block of SHA-1 output (20 bytes) in the key.
+            let work = e.iterations as u64 * e.key_size.div_ceil(20) as u64;
+            let spent = self.iterations.fetch_add(work, std::sync::atomic::Ordering::Relaxed) + work;
             if spent > MAX_TOTAL_ITERATIONS {
                 return Err(damaged("too much key derivation work"));
             }
@@ -357,12 +384,27 @@ fn open_entry(e: &EntryCrypto, keys: &Keys, data: &[u8]) -> Result<Vec<u8>> {
         if !checksum_ok(e, &compressed)? {
             continue;
         }
-        if let Some(v) = inflate(&compressed, e.size) {
+        // The plain size is charged before inflating, so parallel entries cannot together
+        // go past the limit.
+        let want = match e.size {
+            Some(s) if s > MAX_SIZE as u64 => return Err(damaged("too large")),
+            Some(s) => s as usize,
+            None => MAX_UNSIZED_ENTRY,
+        };
+        keys.reserve(want)?;
+        if let Some(v) = inflate(&compressed, Some(want as u64).filter(|_| e.size.is_some()), want) {
+            keys.give_back(want - v.len());
             return Ok(v);
         }
-        // Stored without compression (some writers do it for images).
-        if e.size.is_none_or(|s| s == compressed.len() as u64) {
+        keys.give_back(want);
+        // Stored without compression (some writers do it for images); only when a checksum
+        // said the password is right, as the padding alone passes by chance.
+        if e.checksum.is_some() && e.size.is_none_or(|s| s == compressed.len() as u64) {
+            keys.reserve(compressed.len())?;
             return Ok(compressed);
+        }
+        if e.checksum.is_none() {
+            continue;
         }
         // Right checksum but nothing to inflate: broken, not a wrong password.
         last = damaged("entry does not inflate");
@@ -400,6 +442,29 @@ fn in_parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Result<R> + Sync
 
 /// The plain package of an encrypted OpenDocument file.
 pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
+    decrypt_with(b, &Keys::new(password))
+}
+
+/// Entries that may be in the clear next to encrypted ones; anything else would be content
+/// put there by someone without the password.
+enum Clear {
+    Keep,
+    /// Not content, and not trustworthy: the preview and signatures, which LibreOffice
+    /// does not write in encrypted packages.
+    Drop,
+    Refuse,
+}
+fn clear_entry(name: &str, dir: bool) -> Clear {
+    if dir || name == "mimetype" || name == MANIFEST {
+        Clear::Keep
+    } else if thumbnail(name) || name.starts_with("META-INF/") {
+        Clear::Drop
+    } else {
+        Clear::Refuse
+    }
+}
+
+fn decrypt_with(b: &[u8], keys: &Keys) -> Result<Decrypted> {
     let mut z = archive(b)?;
     let manifest = read_entry(&mut z, MANIFEST, MAX_MANIFEST).ok_or_else(|| damaged("no manifest"))?;
     let text = String::from_utf8_lossy(&manifest).into_owned();
@@ -409,7 +474,7 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
     }
     if let Some(e) = m.entries.iter().find(|e| e.path == WHOLE) {
         let data = read_entry(&mut z, WHOLE, MAX_SIZE as u64).ok_or_else(|| damaged("encrypted-package"))?;
-        let inner = open_entry(e, &Keys::new(password), &data)?;
+        let inner = open_entry(e, keys, &data)?;
         // What is inside must be a package itself.
         archive(&inner)?;
         return Ok(Decrypted { bytes: inner, scheme: Scheme::WholePackage });
@@ -418,22 +483,20 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
     // Read every encrypted entry, then derive and decrypt them in a few threads: each entry
     // may have its own salt, and the key derivation is the slow part.
     let mut work = vec![];
+    let mut read = 0;
     for e in &m.entries {
-        let data = read_entry(&mut z, &e.path, MAX_SIZE as u64).ok_or_else(|| damaged("missing entry"))?;
+        if e.derivation.ends_with("argon2id") {
+            // Only the whole package uses Argon2 (one key); per entry it could ask for many.
+            return Err(Error::Unsupported("Argon2 per entry".into()));
+        }
+        let data = read_entry(&mut z, &e.path, (MAX_SIZE - read) as u64).ok_or_else(|| damaged("missing or too large entry"))?;
+        read += data.len();
         work.push((e, data));
     }
     // A wrong password fails on the first (smallest) entry before trying the rest.
     work.sort_by_key(|w| w.1.len());
-    let keys = Keys::new(password);
-    let first = open_entry(work[0].0, &keys, &work[0].1)?;
-    let total = std::sync::atomic::AtomicUsize::new(first.len());
-    let rest = in_parallel(&work[1..], |(e, d)| {
-        let v = open_entry(e, &keys, d)?;
-        if total.fetch_add(v.len(), std::sync::atomic::Ordering::Relaxed) + v.len() > MAX_SIZE {
-            return Err(damaged("too large"));
-        }
-        Ok(v)
-    })?;
+    let first = open_entry(work[0].0, keys, &work[0].1)?;
+    let rest = in_parallel(&work[1..], |(e, d)| open_entry(e, keys, d))?;
     let mut plain: Vec<(String, Vec<u8>)> = vec![(work[0].0.path.clone(), first)];
     plain.extend(work[1..].iter().map(|w| w.0.path.clone()).zip(rest));
 
@@ -464,8 +527,12 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Decrypted> {
             drop(f);
             w.start_file(name.as_str(), deflated).map_err(ioerr)?;
             w.write_all(&std::mem::take(&mut p.1)).map_err(|_| damaged("entry"))?;
-        } else {
-            w.raw_copy_file(f).map_err(ioerr)?;
+            continue;
+        }
+        match clear_entry(&name, f.is_dir()) {
+            Clear::Keep => w.raw_copy_file(f).map_err(ioerr)?,
+            Clear::Drop => {}
+            Clear::Refuse => return Err(damaged("an entry is not encrypted")),
         }
     }
     w.start_file(MANIFEST, deflated).map_err(ioerr)?;
@@ -499,12 +566,21 @@ fn aes_gcm_encrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Vec<u8>> {
     Ok(v)
 }
 
-/// Encrypts a plain OpenDocument package with `password`.
+/// Encrypts a plain OpenDocument package with `password`. The result is decrypted again
+/// (with the key just derived, so without paying for it twice): a package that would not
+/// open is never returned.
 pub fn encrypt(plain: &[u8], password: &str, scheme: Scheme) -> Result<Vec<u8>> {
-    match scheme {
-        Scheme::PerEntry => encrypt_per_entry(plain, password, PBKDF2_ITERATIONS),
-        Scheme::WholePackage => encrypt_whole(plain, password, ARGON),
-    }
+    let (out, key) = match scheme {
+        Scheme::PerEntry => encrypt_per_entry(plain, password, PBKDF2_ITERATIONS)?,
+        Scheme::WholePackage => encrypt_whole(plain, password, ARGON)?,
+    };
+    verify(&out, password, key)?;
+    Ok(out)
+}
+
+fn verify(out: &[u8], password: &str, key: Secret) -> Result<()> {
+    let keys = Keys { fixed: Some(key), ..Keys::new(password) };
+    decrypt_with(out, &keys).map(|_| ()).map_err(|_| damaged("the encrypted package does not open"))
 }
 
 fn mimetype_of(z: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<String> {
@@ -512,7 +588,7 @@ fn mimetype_of(z: &mut zip::ZipArchive<Cursor<&[u8]>>) -> Result<String> {
     String::from_utf8(m).map(|s| s.trim().to_string()).map_err(|_| damaged("mimetype"))
 }
 
-fn encrypt_whole(plain: &[u8], password: &str, (t, m, p): (u32, u32, u32)) -> Result<Vec<u8>> {
+fn encrypt_whole(plain: &[u8], password: &str, (t, m, p): (u32, u32, u32)) -> Result<(Vec<u8>, Secret)> {
     let mut z = archive(plain)?;
     let mime = mimetype_of(&mut z)?;
     let salt = random(16)?;
@@ -546,7 +622,7 @@ fn encrypt_whole(plain: &[u8], password: &str, (t, m, p): (u32, u32, u32)) -> Re
     w.write_all(&data).map_err(|_| damaged("write"))?;
     w.start_file(MANIFEST, SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)).map_err(ioerr)?;
     w.write_all(manifest.as_bytes()).map_err(|_| damaged("write"))?;
-    Ok(w.finish().map_err(ioerr)?.into_inner())
+    Ok((w.finish().map_err(ioerr)?.into_inner(), key))
 }
 
 /// A start tag without one attribute (by local name), to write it again with a new value.
@@ -572,12 +648,12 @@ fn thumbnail(name: &str) -> bool {
     name.starts_with("Thumbnails/")
 }
 
-fn encrypt_per_entry(plain: &[u8], password: &str, iterations: u32) -> Result<Vec<u8>> {
+fn encrypt_per_entry(plain: &[u8], password: &str, iterations: u32) -> Result<(Vec<u8>, Secret)> {
     let mut z = archive(plain)?;
     let mime = mimetype_of(&mut z)?;
     let manifest = read_entry(&mut z, MANIFEST, MAX_MANIFEST).ok_or_else(|| damaged("no manifest"))?;
     let manifest = String::from_utf8_lossy(&manifest).into_owned();
-    if memchr_str(manifest.as_bytes(), b"encryption-data") {
+    if has_encryption_data(manifest.as_bytes()) {
         return Err(damaged("already encrypted"));
     }
     // Entries to encrypt: every file but the two that must stay readable.
@@ -679,7 +755,7 @@ fn encrypt_per_entry(plain: &[u8], password: &str, iterations: u32) -> Result<Ve
     }
     w.start_file(MANIFEST, SimpleFileOptions::default().compression_method(CompressionMethod::Deflated)).map_err(ioerr)?;
     w.write_all(out_manifest.as_bytes()).map_err(|_| damaged("write"))?;
-    Ok(w.finish().map_err(ioerr)?.into_inner())
+    Ok((w.finish().map_err(ioerr)?.into_inner(), key))
 }
 
 #[cfg(test)]
@@ -720,7 +796,7 @@ mod tests {
     fn per_entry_round_trip() {
         let plain = plain_package();
         assert!(!is_encrypted(&plain));
-        let enc = encrypt_per_entry(&plain, "pässwörd", 1000).unwrap();
+        let enc = encrypt_per_entry(&plain, "pässwörd", 1000).unwrap().0;
         assert!(is_encrypted(&enc));
         // Readable from outside: the type, and nothing of the content.
         assert_eq!(entry(&enc, "mimetype").unwrap(), b"application/vnd.oasis.opendocument.text");
@@ -747,7 +823,7 @@ mod tests {
     #[test]
     fn key_derivation_work_is_bounded() {
         // A file whose keys add up to more rounds than allowed stops with "damaged", not a hang.
-        let enc = encrypt_per_entry(&plain_package(), "x", 1).unwrap();
+        let enc = encrypt_per_entry(&plain_package(), "x", 1).unwrap().0;
         let m = String::from_utf8(entry(&enc, MANIFEST).unwrap()).unwrap();
         let m = m.replace("iteration-count=\"1\"", &format!("iteration-count=\"{MAX_ITERATIONS}\""));
         let parsed = parse_manifest(&m).unwrap();
@@ -756,10 +832,85 @@ mod tests {
         assert!(matches!(keys.get(&parsed.entries[0], false), Err(Error::Damaged(_))));
     }
 
+    /// `b` again, with another manifest and extra entries in the clear.
+    fn rezip(b: &[u8], manifest: Option<&str>, extra: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut z = archive(b).unwrap();
+        let mut w = zip::ZipWriter::new(Cursor::new(vec![]));
+        for i in 0..z.len() {
+            let f = z.by_index(i).unwrap();
+            if manifest.is_some() && f.name().unwrap() == MANIFEST {
+                continue;
+            }
+            w.raw_copy_file(f).unwrap();
+        }
+        let de = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+        for (n, d) in extra.iter().copied().chain(manifest.map(|m| (MANIFEST, m.as_bytes()))) {
+            w.start_file(n, de).unwrap();
+            w.write_all(d).unwrap();
+        }
+        w.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn plain_entries_next_to_encrypted_ones() {
+        let enc = encrypt_per_entry(&plain_package(), "x", 1).unwrap().0;
+        // Content slipped in by someone without the password: refused.
+        let evil = rezip(&enc, None, &[("evil.xml", b"<x/>")]);
+        assert!(matches!(decrypt(&evil, "x"), Err(Error::Damaged(_))));
+        // A preview or a signature in the clear: dropped.
+        let extra = rezip(&enc, None, &[("Thumbnails/thumbnail.png", b"png"), ("META-INF/documentsignatures.xml", b"<s/>")]);
+        let d = decrypt(&extra, "x").unwrap();
+        assert!(entry(&d.bytes, "Thumbnails/thumbnail.png").is_none() && entry(&d.bytes, "META-INF/documentsignatures.xml").is_none());
+        assert!(entry(&d.bytes, "content.xml").is_some());
+    }
+
+    #[test]
+    fn detection_looks_for_the_element() {
+        let plain = plain_package();
+        let m = String::from_utf8(entry(&plain, MANIFEST).unwrap()).unwrap();
+        let named = rezip(&plain, Some(&m.replace("Pictures/a.png", "Pictures/encryption-data.png")), &[]);
+        assert!(!is_encrypted(&named));
+        assert!(is_encrypted(&encrypt_per_entry(&plain, "x", 1).unwrap().0));
+    }
+
+    #[test]
+    fn argon2_per_entry_is_refused() {
+        let enc = encrypt_per_entry(&plain_package(), "x", 1).unwrap().0;
+        let m = String::from_utf8(entry(&enc, MANIFEST).unwrap()).unwrap();
+        let argon = rezip(&enc, Some(&m.replace("key-derivation-name=\"PBKDF2\"", &format!("key-derivation-name=\"{ARGON2ID}\" loext:argon2-iterations=\"1\" loext:argon2-memory=\"64\" loext:argon2-lanes=\"1\""))), &[]);
+        assert!(matches!(decrypt(&argon, "x"), Err(Error::Unsupported(_))));
+    }
+
+    #[test]
+    fn without_checksum_a_wrong_password_never_opens() {
+        let enc = encrypt_per_entry(&plain_package(), "right", 1).unwrap().0;
+        let m = String::from_utf8(entry(&enc, MANIFEST).unwrap()).unwrap();
+        let mut bare = String::new();
+        for (i, part) in m.split(" manifest:checksum-type=").enumerate() {
+            // Each piece after the first starts with the two checksum attributes.
+            bare.push_str(if i == 0 { part } else { &part[part.find('>').unwrap()..] });
+        }
+        assert!(!bare.contains("checksum"));
+        let f = rezip(&enc, Some(&bare), &[]);
+        assert!(decrypt(&f, "right").is_ok());
+        for k in 0..64 {
+            assert_eq!(decrypt(&f, &format!("wrong{k}")).err(), Some(Error::WrongPassword), "{k}");
+        }
+    }
+
+    #[test]
+    fn declared_sizes_are_charged_before_inflating() {
+        let enc = encrypt_per_entry(&plain_package(), "x", 1).unwrap().0;
+        let keys = Keys::new("x");
+        keys.room.store(100, std::sync::atomic::Ordering::Relaxed);
+        assert!(matches!(decrypt_with(&enc, &keys), Err(Error::Damaged(_))));
+        assert!(decrypt(&enc, "x").is_ok());
+    }
+
     #[test]
     fn whole_package_round_trip() {
         let plain = plain_package();
-        let enc = encrypt_whole(&plain, "secret", (1, 64, 1)).unwrap();
+        let enc = encrypt_whole(&plain, "secret", (1, 64, 1)).unwrap().0;
         assert!(is_encrypted(&enc));
         let d = decrypt(&enc, "secret").unwrap();
         assert_eq!(d.scheme, Scheme::WholePackage);
@@ -810,7 +961,7 @@ mod tests {
 
     #[test]
     fn broken_packages_do_not_panic() {
-        let enc = encrypt_per_entry(&plain_package(), "x", 10).unwrap();
+        let enc = encrypt_per_entry(&plain_package(), "x", 10).unwrap().0;
         let mut seed = 99u32;
         for _ in 0..300 {
             let mut g = enc.clone();

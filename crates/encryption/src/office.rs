@@ -34,8 +34,24 @@ fn utf16(password: &str) -> Zeroizing<Vec<u8>> {
     Zeroizing::new(password.encode_utf16().flat_map(|c| c.to_le_bytes()).collect())
 }
 
+/// How much the decryption could tell about changes to the file.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Integrity {
+    /// Agile encryption with its HMAC, which matched.
+    Checked,
+    /// Agile encryption without the `dataIntegrity` element: nothing tells a changed file.
+    Missing,
+    /// Standard encryption, which has no integrity check by design.
+    NotInScheme,
+}
+
 /// The plain ZIP inside an encrypted OOXML file.
 pub fn decrypt(b: &[u8], password: &str) -> Result<Vec<u8>> {
+    decrypt_checked(b, password).map(|d| d.0)
+}
+
+/// The plain ZIP inside an encrypted OOXML file, and whether its integrity was checked.
+pub fn decrypt_checked(b: &[u8], password: &str) -> Result<(Vec<u8>, Integrity)> {
     let c = Cfb::abrir(b).map_err(|_| damaged("compound file"))?;
     let info = c.flujo("EncryptionInfo").ok_or_else(|| damaged("no EncryptionInfo"))?;
     let package = c.flujo("EncryptedPackage").ok_or_else(|| damaged("no EncryptedPackage"))?;
@@ -49,7 +65,7 @@ pub fn decrypt(b: &[u8], password: &str) -> Result<Vec<u8>> {
     let (major, minor) = (u16::from_le_bytes([info[0], info[1]]), u16::from_le_bytes([info[2], info[3]]));
     match (major, minor) {
         (4, 4) => agile(&info[8..], &package, size as usize, password),
-        (2..=4, 2) => standard(&info[8..], &package, size as usize, password),
+        (2..=4, 2) => standard(&info[8..], &package, size as usize, password).map(|v| (v, Integrity::NotInScheme)),
         (3 | 4, 3) => Err(Error::Unsupported("extensible encryption".into())),
         _ => Err(Error::Unsupported(format!("encryption version {major}.{minor}"))),
     }
@@ -100,7 +116,7 @@ fn cbc_decrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Secret> {
     Ok(v)
 }
 
-fn agile(xml_bytes: &[u8], package: &[u8], size: usize, password: &str) -> Result<Vec<u8>> {
+fn agile(xml_bytes: &[u8], package: &[u8], size: usize, password: &str) -> Result<(Vec<u8>, Integrity)> {
     let text = std::str::from_utf8(xml_bytes).map_err(|_| damaged("descriptor"))?;
     let tags: Vec<xml::Tag> = xml::tags(text).collect();
     let key_data = params(tags.iter().find(|t| t.name == "keyData" && !t.closing).ok_or_else(|| damaged("keyData"))?)?;
@@ -128,7 +144,9 @@ fn agile(xml_bytes: &[u8], package: &[u8], size: usize, password: &str) -> Resul
     let secret = fit(&secret, key_data.key_bytes, 0);
 
     // Data integrity: an HMAC of the whole stream, so a tampered package is not opened.
-    if let Some(di) = tags.iter().find(|t| t.name == "dataIntegrity") {
+    let di = tags.iter().find(|t| t.name == "dataIntegrity");
+    let integrity = if di.is_some() { Integrity::Checked } else { Integrity::Missing };
+    if let Some(di) = di {
         let kd = &key_data;
         let block_iv = |k: &[u8]| fit(&kd.hash.digest(&[&kd.salt, k]), kd.block, 0);
         let hmac_key = cbc_decrypt(&secret, &block_iv(&HMAC_KEY), &b64(di, "encryptedHmacKey")?)?;
@@ -155,7 +173,7 @@ fn agile(xml_bytes: &[u8], package: &[u8], size: usize, password: &str) -> Resul
         return Err(damaged("truncated package"));
     }
     out.truncate(size);
-    Ok(out)
+    Ok((out, integrity))
 }
 
 fn standard(info: &[u8], package: &[u8], size: usize, password: &str) -> Result<Vec<u8>> {
@@ -365,8 +383,18 @@ mod tests {
         let f = encrypt(&plain, "contraseña ñ").unwrap();
         assert!(is_encrypted_package(&f));
         assert!(binario::tipo(&f) == Some(binario::Tipo::Cifrado));
-        assert_eq!(decrypt(&f, "contraseña ñ").unwrap(), plain);
+        assert_eq!(decrypt_checked(&f, "contraseña ñ").unwrap(), (plain.clone(), Integrity::Checked));
         assert_eq!(decrypt(&f, "contrasena n"), Err(Error::WrongPassword));
+        // Without its dataIntegrity element it still opens, but says nothing was checked.
+        let c = Cfb::abrir(&f).unwrap();
+        let info = c.flujo("EncryptionInfo").unwrap();
+        let text = String::from_utf8_lossy(&info[8..]).into_owned();
+        let (a, b) = (text.find("<dataIntegrity").unwrap(), text.find("<keyEncryptors").unwrap());
+        let stripped = format!("{}{}", &text[..a], &text[b..]);
+        let mut info2 = info[..8].to_vec();
+        info2.extend_from_slice(stripped.as_bytes());
+        let g = crate::cfb_writer::write(&[crate::cfb_writer::Node::Stream("EncryptionInfo", &info2), crate::cfb_writer::Node::Stream("EncryptedPackage", &c.flujo("EncryptedPackage").unwrap())]);
+        assert_eq!(decrypt_checked(&g, "contraseña ñ").unwrap(), (plain.clone(), Integrity::Missing));
         // A changed byte in the package is caught by the HMAC.
         let c = Cfb::abrir(&f).unwrap();
         let pkg = c.flujo("EncryptedPackage").unwrap();
