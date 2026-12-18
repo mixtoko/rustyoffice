@@ -1,5 +1,5 @@
-//! Edición de una presentación sobre su XML original: cada diapositiva es un árbol que se
-//! cambia en el sitio; al guardar se reescriben solo las partes tocadas y el resto se copia.
+//! Editing of a presentation on top of its original XML: each slide is a tree changed in
+//! place; saving rewrites only the parts touched and copies the rest.
 use crate::escritura::{self, con_cuerpo};
 pub use crate::escritura::{FormatoP, FormatoT, PosT};
 use crate::plantilla::{self, CT_DIAPO, CT_NOTAS, CT_PATRON_NOTAS, CT_TEMA, NS, REL};
@@ -31,22 +31,22 @@ const MAX_DIAPOS: usize = 5000;
 const ORDEN_SPPR: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 const ORDEN_LN: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const ORDEN_SP: &[&str] = &["nvSpPr", "nvCxnSpPr", "nvPicPr", "spPr", "style", "txBody", "extLst"];
-/// Formas que se pueden insertar: nombre a la vista y geometría.
+/// Shapes that can be inserted: display name and geometry.
 pub const FORMAS: [(&str, &str); 7] = [("Rectángulo", "rect"), ("Rectángulo redondeado", "roundRect"), ("Elipse", "ellipse"), ("Triángulo", "triangle"), ("Flecha", "rightArrow"), ("Línea", "line"), ("Conector con flecha", "straightConnector1")];
 
-/// Diapositiva: dónde vive, su árbol y lo cambiado.
+/// Slide: where it lives, its tree and what changed.
 #[derive(Clone)]
 struct Diapo {
     parte: String,
     sid: u32,
     rid: String,
-    /// Árbol y relaciones; sin leer todavía si es como en el archivo.
+    /// Tree and relationships; not read yet if it is as in the file.
     x: Option<Box<(Arbol, Arbol)>>,
-    /// Notas escritas aquí, si se han cambiado.
+    /// Notes written here, if they were changed.
     notas: Option<String>,
     nueva: bool,
     cambiada: bool,
-    /// Cambia con cada cambio: sirve para saber qué hay que volver a dibujar.
+    /// Changes with every change: used to know what has to be drawn again.
     ver: u64,
 }
 #[derive(Clone, Default)]
@@ -60,17 +60,17 @@ struct Estado {
 struct Paso {
     id: u64,
     antes: Estado,
-    /// Escribiendo en este cuerpo: lo siguiente que se teclee se junta.
+    /// Typing in this body: what is typed next is merged.
     abierto: Option<(u64, u32)>,
 }
-/// Diseño del patrón para diapositivas nuevas.
+/// Master layout for new slides.
 #[derive(Clone, Debug)]
 pub struct Diseno {
     pub parte: String,
     pub nombre: String,
     marcadores: Vec<(String, Option<String>)>,
 }
-/// Formas copiadas, con las relaciones que usan.
+/// Copied shapes, with the relationships they use.
 #[derive(Clone)]
 pub struct Recorte {
     formas: Vec<Elem>,
@@ -95,13 +95,13 @@ pub struct Editor {
     sig_sid: u32,
     sig_rid: u32,
     disenos: Vec<Diseno>,
-    /// Partes añadidas al paquete con su tipo de contenido (imágenes, copias de gráficos).
+    /// Parts added to the package with their content type (images, copies of charts).
     anadidas: Vec<(String, String)>,
-    /// Nombres de partes ya usados, para no repetir.
+    /// Part names already used, so none is repeated.
     usadas: HashSet<String>,
-    /// Partes que reescribe el guardado y que hay que limpiar antes de volver a guardar.
+    /// Parts the save rewrites, which have to be cleaned up before saving again.
     escritas: Vec<String>,
-    /// Diapositivas que había al abrir.
+    /// Slides there were when the file was opened.
     originales: Vec<String>,
     /// What each pseudo-slide from `PATRON` on is.
     /// Listed the first time they are needed, so opening a file does not parse its masters.
@@ -119,7 +119,7 @@ fn clave(n: &str) -> String {
 fn dir_de(p: &str) -> &str {
     p.rsplit_once('/').map_or("", |d| d.0)
 }
-/// Ruta de `destino` vista desde la carpeta `dir`.
+/// Path of `destino` as seen from folder `dir`.
 pub(crate) fn relativa(dir: &str, destino: &str) -> String {
     let a: Vec<&str> = dir.split('/').filter(|s| !s.is_empty()).collect();
     let b: Vec<&str> = destino.split('/').filter(|s| !s.is_empty()).collect();
@@ -141,7 +141,7 @@ fn lista_rels(a: &Arbol, dir: &str) -> Relaciones {
         })
         .collect()
 }
-/// Añade una relación a un árbol de relaciones; si ya hay una igual, devuelve la suya.
+/// Adds a relationship to a relationship tree; if an equal one exists, returns that one.
 fn anadir_rel(a: &mut Arbol, dir: &str, tipo: &str, destino: &str, externa: bool) -> String {
     let ya = lista_rels(a, dir).into_iter().find(|(_, r)| r.tipo == tipo && r.destino == destino && r.externa == externa).map(|r| r.0);
     if let Some(id) = ya {
@@ -170,7 +170,7 @@ fn arbol_de(spt: &Elem) -> Option<&Elem> {
 fn arbol_mut(raiz: &mut Elem) -> Option<&mut Elem> {
     raiz.hijo_mut("cSld")?.hijo_mut("spTree")
 }
-/// Prefijo de un espacio de nombres en la raíz; si no está, se declara.
+/// Prefix of a namespace on the root; if it is missing, it is declared.
 fn prefijo(raiz: &mut Elem, uri: &str, propuesto: &str) -> String {
     if let Some(p) = raiz.nombre_espacio(uri) {
         return p;
@@ -179,7 +179,7 @@ fn prefijo(raiz: &mut Elem, uri: &str, propuesto: &str) -> String {
     raiz.poner_atr(&format!("xmlns:{libre}"), uri);
     libre
 }
-/// Formas a las que afecta un cambio de sitio: la propia, o las dos versiones de un contenido alternativo.
+/// Shapes affected by a change of place: the shape itself, or both versions of an alternate content.
 fn sitios_mut(e: &mut Elem) -> Vec<&mut Elem> {
     if e.es("AlternateContent") {
         return e.elems_mut().filter_map(|c| c.elems_mut().next()).collect();
@@ -295,7 +295,7 @@ impl Editor {
         v
     }
 
-    // ---------- Consultas ----------
+    // ---------- Queries ----------
 
     pub fn num(&self) -> usize {
         self.estado.diapos.len()
@@ -303,7 +303,7 @@ impl Editor {
     pub fn version(&self, i: usize) -> u64 {
         self.d(i).map_or(0, |d| d.ver + (self.estado.gen << 32))
     }
-    /// Final del texto de un cuerpo.
+    /// End of the text of a body.
     pub fn fin_texto(&mut self, i: usize, cuerpo: u32) -> PosT {
         let l = self.largos(i, cuerpo);
         PosT { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
@@ -357,7 +357,7 @@ impl Editor {
         self.cargar(i)?;
         Ok(self.d(i).expect("existe").x.as_deref().expect("cargada"))
     }
-    /// Diapositiva que se va a cambiar.
+    /// Slide about to be changed.
     fn tocar(&mut self, i: usize) -> R<&mut (Arbol, Arbol)> {
         self.cargar(i)?;
         let v = self.sig_ver;
@@ -426,7 +426,7 @@ impl Editor {
         }
         s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect()
     }
-    /// Diseño que usa una diapositiva.
+    /// Layout a slide uses.
     pub fn diseno_de(&mut self, i: usize) -> Option<usize> {
         let parte = self.d(i)?.parte.clone();
         let x = self.xml(i).ok()?;
@@ -438,7 +438,7 @@ impl Editor {
         Ok(lista_rels(&self.xml(i)?.1, dir_de(&parte)))
     }
 
-    // ---------- Dibujo ----------
+    // ---------- Drawing ----------
 
     pub fn dibujar(&mut self, i: usize, f: &mut Fuentes) -> R<(Pagina, Vec<FormaVista>)> {
         self.sincronizar();
@@ -447,7 +447,7 @@ impl Editor {
         let (p, v, _) = self.lector.dibujar(&mut self.q, f, &n, rels, numero(i), true, None);
         Ok((p, v))
     }
-    /// Solo una forma, con lo que la rodea: para escribir sin recomponer la diapositiva.
+    /// Only one shape, with what surrounds it: to type without laying out the slide again.
     pub fn dibujar_forma(&mut self, i: usize, id: u32, f: &mut Fuentes) -> R<(Vec<Orden>, FormaVista)> {
         self.dibujar_forma_y_textos(i, id, f).map(|(o, fv, _)| (o, fv))
     }
@@ -462,7 +462,7 @@ impl Editor {
         fv.ordenes = (0, o.len());
         Ok((o, fv, p.textos))
     }
-    /// La página de una diapositiva tal como se presenta.
+    /// The page of a slide as it is shown.
     pub fn pagina(&mut self, i: usize, f: &mut Fuentes) -> R<Pagina> {
         self.sincronizar();
         let rels = self.rels(i)?;
@@ -470,9 +470,9 @@ impl Editor {
         Ok(self.lector.dibujar(&mut self.q, f, &n, rels, numero(i), false, None).0)
     }
 
-    // ---------- Deshacer ----------
+    // ---------- Undo ----------
 
-    /// Guarda cómo estaba todo antes de un cambio. `abierto`: se escribe en ese cuerpo.
+    /// Saves how everything was before a change. `abierto`: typing goes into that body.
     fn paso(&mut self, abierto: Option<(usize, u32)>) {
         let clave = abierto.and_then(|(i, c)| Some((self.d(i)?.sid as u64, c)));
         self.deshechos.clear();
@@ -483,13 +483,13 @@ impl Editor {
         }
         self.hechos.push(Paso { id: self.sig, antes: self.estado.clone(), abierto: clave });
         self.sig += 1;
-        // Muchas diapositivas y muchos pasos ocupan: se guardan menos.
+        // Many slides and many steps take room: fewer are kept.
         let max = (200_000 / self.estado.diapos.len().max(1)).clamp(20, 500);
         while self.hechos.len() > max {
             self.base = self.hechos.remove(0).id;
         }
     }
-    /// Hace un cambio entero; si falla, todo queda como estaba.
+    /// Makes a whole change; if it fails, everything stays as it was.
     fn hacer<T>(&mut self, abierto: Option<(usize, u32)>, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
         let antes = self.estado.clone();
         let sig_ver = self.sig_ver;
@@ -506,7 +506,7 @@ impl Editor {
             }
         }
     }
-    /// Varios cambios que se deshacen de una vez.
+    /// Several changes undone at once.
     pub fn agrupar<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
         self.cerrar_grupo();
         let n = self.hechos.len();
@@ -529,7 +529,7 @@ impl Editor {
         let otro = Paso { id: p.id, antes: std::mem::replace(&mut self.estado, p.antes), abierto: None };
         // A step from before the masters were listed has none: they were as in the file.
         self.completar_patrones();
-        // El paso guarda el estado del otro lado y conserva su número.
+        // The step saves the state of the other side and keeps its number.
         if rehacer {
             self.hechos.push(Paso { id: p.id, ..otro });
         } else {
@@ -559,7 +559,7 @@ impl Editor {
         (!self.hechos.is_empty(), !self.deshechos.is_empty())
     }
 
-    // ---------- Diapositivas ----------
+    // ---------- Slides ----------
 
     fn parte_libre(&mut self, dir: &str, base: &str, ext: &str) -> String {
         let n = (1..).map(|n| format!("{dir}/{base}{n}.{ext}")).find(|p| !self.usadas.contains(&clave(p))).unwrap_or_default();
@@ -584,7 +584,7 @@ impl Editor {
         self.sig_ver += 1;
         Diapo { parte, sid, rid, x: Some(Box::new((xml, rels))), notas, nueva: true, cambiada: true, ver }
     }
-    /// Diapositiva vacía con un diseño, detrás de `tras` (o al principio). Devuelve su posición.
+    /// Empty slide with a layout, after `tras` (or at the beginning). Returns its position.
     pub fn nueva_diapositiva(&mut self, tras: Option<usize>, diseno: usize) -> R<usize> {
         // Edited layouts may have other placeholders now.
         if self.estado.gen > 0 {
@@ -606,7 +606,7 @@ impl Editor {
             Ok(i)
         })
     }
-    /// Copia una parte con sus relaciones, con otro nombre en la misma carpeta.
+    /// Copies a part with its relationships, under another name in the same folder.
     fn copiar_parte(&mut self, p: &str) -> R<String> {
         self.q.renovar();
         let b = self.q.parte(p).map_err(err)?;
@@ -628,7 +628,7 @@ impl Editor {
         let t = &self.tipos.raiz;
         t.elems().find(|e| e.es("Override") && e.atr("PartName").is_some_and(|n| clave(&n) == k)).or_else(|| t.elems().find(|e| e.es("Default") && e.atr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(ext)))).and_then(|e| e.atr("ContentType"))
     }
-    /// Relaciones de una copia: lo que no se puede compartir entre diapositivas se copia.
+    /// Relationships of a copy: what cannot be shared between slides is copied.
     fn rels_para_copia(&mut self, rels: &Arbol, dir: &str) -> R<Arbol> {
         let mut r = rels.clone();
         let quitar: Vec<u32> = r.raiz.elems().filter(|e| e.atr("Type").is_some_and(|t| t.ends_with("/notesSlide"))).map(|e| e.id).collect();
@@ -682,7 +682,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Lleva la diapositiva `de` a la posición `a`.
+    /// Moves slide `de` to position `a`.
     pub fn mover_diapositiva(&mut self, de: usize, a: usize) -> R<()> {
         if de >= self.num() || de == a {
             return Ok(());
@@ -727,12 +727,12 @@ impl Editor {
         })
     }
 
-    // ---------- Formas ----------
+    // ---------- Shapes ----------
 
     fn forma_mut(x: &mut Arbol, id: u32) -> R<&mut Elem> {
         arbol_mut(&mut x.raiz).and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
     }
-    /// Pone el sitio de cada forma, en puntos. Vale para mover y para cambiar de tamaño.
+    /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn poner_cajas(&mut self, i: usize, cajas: &[(u32, [f32; 4])]) -> R<()> {
         self.hacer(None, |e| {
             let x = e.tocar(i)?;
@@ -760,7 +760,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Al frente o al fondo, en el orden en que están.
+    /// To the front or to the back, in the order they are in.
     pub fn orden_z(&mut self, i: usize, ids: &[u32], frente: bool) -> R<()> {
         self.hacer(None, |e| {
             let x = e.tocar(i)?;
@@ -782,7 +782,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Color de relleno (`None`, sin relleno) o de contorno de las formas.
+    /// Fill colour (`None`, no fill) or outline colour of the shapes.
     pub fn poner_color(&mut self, i: usize, ids: &[u32], contorno: bool, c: Option<u32>) -> R<()> {
         self.hacer(None, |e| {
             let x = e.tocar(i)?;
@@ -842,7 +842,7 @@ impl Editor {
         for (id, caja) in formas {
             let Some(f) = t.elems().find(|e| e.id == *id) else { continue };
             let mut c = f.clone();
-            // Con su sitio escrito: en otra diapositiva el heredado sería otro.
+            // With its place written: on another slide the inherited one would be different.
             for s in sitios_mut(&mut c) {
                 if matches!(s.local(), "sp" | "cxnSp" | "pic" | "grpSp" | "graphicFrame") && xfrm_de(s).is_none() {
                     poner_xfrm(&mut a, s, *caja, &pa);
@@ -861,11 +861,11 @@ impl Editor {
         }
         Ok(Recorte { formas: v, rels, texto: texto.trim_end().to_string() })
     }
-    /// Pega formas copiadas. Devuelve las nuevas.
+    /// Pastes copied shapes. Returns the new ones.
     pub fn pegar(&mut self, i: usize, r: &Recorte) -> R<Vec<u32>> {
         let parte = self.d(i).ok_or("no existe esa diapositiva")?.parte.clone();
         self.cargar(i)?;
-        // Lo que no se comparte entre diapositivas se copia antes.
+        // What is not shared between slides is copied first.
         let mut copias = vec![];
         for (id, x) in &r.rels {
             if !x.externa && !["image", "hyperlink", "media", "video", "audio", "slide", "slideLayout"].contains(&x.tipo.as_str()) && self.q.existe(&x.destino) {
@@ -901,7 +901,7 @@ impl Editor {
                         el.poner_atr(&n, &nid);
                     }
                 }
-                // Un marcador repetido deja de serlo.
+                // A repeated placeholder stops being one.
                 if let Some(m) = marcador_de(&c).filter(|m| ocupados.contains(m)) {
                     let _ = m;
                     c.recorrer_mut(&mut |el| {
@@ -918,7 +918,7 @@ impl Editor {
             Ok(nuevos)
         })
     }
-    /// Mete una forma hecha con XML propio al frente. Devuelve su identificador.
+    /// Inserts a shape made from its own XML in front. Returns its identifier.
     fn meter(&mut self, i: usize, hacer: impl FnOnce(&str, &str, &str, u32) -> String) -> R<u32> {
         self.hacer(None, |e| {
             let x = e.tocar(i)?;
@@ -941,7 +941,7 @@ impl Editor {
             format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"CuadroTexto {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
         })
     }
-    /// `k` es la posición en `FORMAS`.
+    /// `k` is the position in `FORMAS`.
     pub fn insertar_forma(&mut self, i: usize, k: usize, c: [f32; 4]) -> R<u32> {
         let (nombre, geo) = FORMAS[k.min(FORMAS.len() - 1)];
         let linea = matches!(geo, "line" | "straightConnector1");
@@ -958,7 +958,7 @@ impl Editor {
             }
         })
     }
-    /// Imagen centrada, sin pasar de dos tercios de la diapositiva.
+    /// Centred image, no larger than two thirds of the slide.
     pub fn insertar_imagen(&mut self, i: usize, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<u32> {
         let parte = self.d(i).ok_or("no existe esa diapositiva")?.parte.clone();
         let ext = if ext == "jpeg" { "jpg" } else { ext };
@@ -972,7 +972,7 @@ impl Editor {
         let (cw, ch) = (aw * k, ah * k);
         let xf = xfrm_xml([(sw - cw) / 2., (sh - ch) / 2., cw, ch]);
         self.cargar(i)?;
-        // La relación y la imagen se deshacen juntas.
+        // The relationship and the image are undone together.
         self.agrupar(|e| {
             let rid = e.hacer(None, |e| Ok(anadir_rel(&mut e.tocar(i)?.1, dir_de(&parte), "image", &media, false)))?;
             e.meter(i, |p, a, r, n| {
@@ -1003,9 +1003,9 @@ impl Editor {
         })
     }
 
-    // ---------- Texto ----------
+    // ---------- Text ----------
 
-    /// Cuerpo de texto de una forma; se crea si no tiene.
+    /// Text body of a shape; created if it has none.
     fn cuerpo(x: &mut Arbol, forma: u32, cuerpo: u32) -> R<u32> {
         if cuerpo != 0 && x.raiz.buscar(cuerpo).is_some_and(|c| c.es("txBody")) {
             return Ok(cuerpo);
@@ -1026,7 +1026,7 @@ impl Editor {
         insertar(f, t, ORDEN_SP);
         Ok(id)
     }
-    /// Cambia el texto de una forma. Devuelve el cuerpo (que puede ser nuevo) y lo que dé `op`.
+    /// Changes the text of a shape. Returns the body (which may be new) and whatever `op` gives.
     pub fn texto<T>(&mut self, i: usize, forma: u32, cuerpo: u32, teclea: bool, op: impl FnOnce(&mut Arbol, &mut Elem, &str) -> T) -> R<(u32, T)> {
         self.cargar(i)?;
         let abierto = (teclea && cuerpo != 0).then_some((i, cuerpo));
@@ -1056,7 +1056,7 @@ impl Editor {
     pub fn formatear(&mut self, i: usize, forma: u32, cuerpo: u32, desde: PosT, hasta: PosT, f: &FormatoT) -> R<u32> {
         self.texto(i, forma, cuerpo, false, |a, t, p| escritura::formatear(a, t, desde, hasta, f, p)).map(|r| r.0)
     }
-    /// `actual`: nivel y viñeta que se ven ahora en cada párrafo del tramo.
+    /// `actual`: level and bullet shown now in each paragraph of the range.
     pub fn parrafos(&mut self, i: usize, forma: u32, cuerpo: u32, desde: usize, hasta: usize, f: FormatoP, actual: &[(usize, u8)]) -> R<u32> {
         self.texto(i, forma, cuerpo, false, |a, t, p| escritura::parrafos_con(a, t, desde, hasta, f, actual, p)).map(|r| r.0)
     }
@@ -1091,11 +1091,11 @@ impl Editor {
         let (id, a, b) = escritura::enlace_en(x.0.raiz.buscar(cuerpo)?, pos)?;
         lista_rels(&x.1, dir_de(&parte)).into_iter().find(|r| r.0 == id).filter(|r| r.1.externa).map(|r| (r.1.destino, a, b))
     }
-    /// Texto entre dos posiciones de un cuerpo.
+    /// Text between two positions of a body.
     pub fn texto_entre(&mut self, i: usize, cuerpo: u32, desde: PosT, hasta: PosT) -> String {
         self.xml(i).ok().and_then(|x| x.0.raiz.buscar(cuerpo)).map_or(String::new(), |t| escritura::texto_entre(t, desde, hasta))
     }
-    /// Párrafos y largo de cada uno.
+    /// Paragraphs and the length of each.
     pub fn largos(&mut self, i: usize, cuerpo: u32) -> Vec<usize> {
         let Some(t) = self.xml(i).ok().and_then(|x| x.0.raiz.buscar(cuerpo)) else { return vec![0] };
         (0..escritura::num_parrafos(t).max(1)).map(|p| escritura::largo(t, p)).collect()
@@ -1104,9 +1104,9 @@ impl Editor {
         self.xml(i).ok().and_then(|x| x.0.raiz.buscar(cuerpo)).and_then(|t| t.elems().filter(|e| e.es("p")).nth(p)).map(escritura::logico).unwrap_or_default()
     }
 
-    // ---------- Guardar ----------
+    // ---------- Save ----------
 
-    /// La presentación entera, comprobada antes de darla por buena.
+    /// The whole presentation, checked before it is accepted.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
         self.q.renovar();
         for n in std::mem::take(&mut self.escritas) {
@@ -1124,7 +1124,7 @@ impl Editor {
         let actuales: HashSet<String> = self.estado.diapos.iter().map(|d| clave(&d.parte)).collect();
         let mut nuevas_ct: Vec<(String, String)> = self.anadidas.clone();
         let mut borradas: Vec<String> = vec![];
-        // Diapositivas que ya no están, con sus notas.
+        // Slides that are no longer there, with their notes.
         for p in self.originales.clone() {
             if actuales.contains(&clave(&p)) {
                 continue;
@@ -1140,11 +1140,11 @@ impl Editor {
                 }
             }
         }
-        // Relaciones de la presentación: fuera las borradas, dentro las nuevas.
+        // Relationships of the presentation: deleted ones out, new ones in.
         let rels_p = lista_rels(&pres_rels, &pdir);
         let quitar: Vec<String> = rels_p.iter().filter(|(_, r)| r.tipo == "slide" && !actuales.contains(&clave(&r.destino))).map(|r| r.0.clone()).collect();
         pres_rels.raiz.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.atr("Id").is_some_and(|i| quitar.contains(&i))));
-        // Patrón de notas, si hacen falta notas nuevas y no lo hay.
+        // Notes master, if new notes are needed and there is none.
         let notas_nuevas = self.estado.diapos.iter().any(|d| d.notas.is_some());
         let mut patron_notas = rels_p.values().find(|r| r.tipo == "notesMaster").map(|r| r.destino.clone());
         if notas_nuevas && patron_notas.is_none() {
@@ -1163,10 +1163,10 @@ impl Editor {
             insertar(&mut pres.raiz, l, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
             patron_notas = Some(pn);
         }
-        // La lista de diapositivas, en su orden.
+        // The list of slides, in order.
         let mut lista = pres.nuevo(&format!("{pp}:sldIdLst"));
         for d in self.estado.diapos.clone() {
-            // `poner_atr` confundiría `id` con `r:id`.
+            // `poner_atr` would confuse `id` with `r:id`.
             let s = pres.de_texto(&format!("<{pp}:sldId id=\"{}\" {rp}:id=\"{}\"/>", d.sid, d.rid));
             lista.hijos.push(Hijo::E(s));
             if d.nueva {
@@ -1213,7 +1213,7 @@ impl Editor {
         if !lista.hijos.is_empty() {
             insertar(&mut pres.raiz, lista, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz"]);
         }
-        // Tipos de contenido.
+        // Content types.
         let tp = tipos.raiz.prefijo().to_string();
         let nombre = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };
         let fuera: HashSet<String> = borradas.iter().map(|b| clave(b)).collect();
@@ -1238,7 +1238,7 @@ impl Editor {
         self.comprobar(&b)?;
         Ok(b)
     }
-    /// Relee lo escrito: la lista de diapositivas tiene que salir igual y cada una leerse.
+    /// Reads back what was written: the slide list must come out the same and each slide must read.
     fn comprobar(&self, b: &[u8]) -> R<()> {
         let mal = || "al comprobar el archivo no salía lo mismo; no se ha tocado el original".to_string();
         let mut q = Paquete::de_bytes(b.to_vec()).map_err(err)?;
@@ -1267,7 +1267,7 @@ fn pon(q: &mut Paquete, escritas: &mut Vec<String>, n: &str, b: Vec<u8>) {
     q.poner(n, b);
     escritas.push(n.to_string());
 }
-/// Siguiente identificador libre de forma (`cNvPr`) en una diapositiva.
+/// Next free shape identifier (`cNvPr`) on a slide.
 fn siguiente_cnv(raiz: &Elem) -> u32 {
     let mut m = 1;
     raiz.recorrer(&mut |e| {
@@ -1291,7 +1291,7 @@ fn xfrm_de(s: &Elem) -> Option<&Elem> {
 fn xfrm_xml(c: [f32; 4]) -> String {
     format!("<a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>", emu(c[0]), emu(c[1]), emu(c[2].max(0.)), emu(c[3].max(0.)))
 }
-/// Escribe el sitio de una forma, creando su `xfrm` si lo heredaba.
+/// Writes the place of a shape, creating its `xfrm` if it was inherited.
 fn poner_xfrm(a: &mut Arbol, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
     let pre = s.prefijo().to_string();
     let n = |p: &str, l: &str| if p.is_empty() { l.to_string() } else { format!("{p}:{l}") };
@@ -1320,7 +1320,7 @@ fn poner_xfrm(a: &mut Arbol, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
             xf.hijos.push(Hijo::E(e));
         }
         if grupo {
-            // Sin sitio propio, sus formas estaban en medidas de la diapositiva.
+            // Without a place of its own, its shapes were in slide measurements.
             for (k, v) in [("chOff", [x, y]), ("chExt", [w, h])] {
                 if let Some(e) = xf.hijo_mut(k) {
                     let (a1, a2) = if k == "chOff" { ("x", "y") } else { ("cx", "cy") };
@@ -1352,7 +1352,7 @@ fn poner_xfrm(a: &mut Arbol, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
     ext.poner_atr("cx", &emu(w.max(0.)));
     ext.poner_atr("cy", &emu(h.max(0.)));
 }
-/// Cambia el texto del marcador de notas de una parte de notas.
+/// Changes the text of the notes placeholder of a notes part.
 fn poner_texto_notas(a: &mut Arbol, texto: &str) {
     let pa = a.raiz.nombre_espacio(A).unwrap_or("a".into());
     let pp = a.raiz.prefijo().to_string();
@@ -1363,7 +1363,7 @@ fn poner_texto_notas(a: &mut Arbol, texto: &str) {
         Some(s) => {
             let antiguo = s.hijo("txBody").cloned();
             let mut n = nuevo;
-            // Se conservan las propiedades del cuadro.
+            // The text box properties are kept.
             if let Some(v) = antiguo {
                 for k in ["bodyPr", "lstStyle"] {
                     if let (Some(x), Some(d)) = (v.hijo(k), n.hijo_mut(k)) {

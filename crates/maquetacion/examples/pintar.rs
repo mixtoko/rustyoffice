@@ -1,4 +1,4 @@
-//! Pinta las páginas de un Word en PNG y vuelca su texto, para compararlo con LibreOffice.
+//! Paints the pages of a Word file to PNG and dumps their text, to compare it with LibreOffice.
 use std::{path::Path, time::Instant};
 fn main() {
     let a: Vec<String> = std::env::args().collect();

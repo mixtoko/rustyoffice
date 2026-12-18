@@ -1,4 +1,4 @@
-//! Listas numeradas y con viñetas.
+//! Numbered and bulleted lists.
 use crate::Alin;
 use ooxml::xml::Nodo;
 use std::collections::{HashMap, HashSet};
@@ -46,7 +46,7 @@ fn nivel(n: &Nodo) -> Nivel {
 }
 
 fn letra(n: i64) -> String {
-    // Word repite la letra: a..z, aa, bb...
+    // Word repeats the letter: a..z, aa, bb...
     if n < 1 {
         return String::new();
     }
@@ -84,7 +84,7 @@ pub fn numero(n: i64, f: &str) -> String {
     }
 }
 
-/// Símbolos de Symbol y Wingdings en Unicode.
+/// Symbol and Wingdings symbols in Unicode.
 pub fn simbolo(c: char) -> char {
     let k = c as u32;
     if !(0xF000..=0xF0FF).contains(&k) {
@@ -134,7 +134,7 @@ impl Numeracion {
         }
         s
     }
-    /// Sigue los enlaces a estilos de lista.
+    /// Follows the links to list styles.
     pub fn enlazar(&mut self, num_de_estilo: &dyn Fn(&str) -> Option<i64>) {
         for (a, e) in std::mem::take(&mut self.enlazadas) {
             let otra = num_de_estilo(&e).and_then(|n| self.nums.get(&n)).map(|n| n.0);
@@ -147,11 +147,11 @@ impl Numeracion {
         let (a, o) = self.nums.get(&num)?;
         o.get(&l).and_then(|x| x.1.as_ref()).or_else(|| self.abstractas.get(a)?.get(&l))
     }
-    /// Nivel que la lista asigna a un estilo de párrafo.
+    /// Level the list assigns to a paragraph style.
     pub fn nivel_de_estilo(&self, num: i64, estilo: &str) -> Option<usize> {
         (0..9).find(|l| self.nivel(num, *l).is_some_and(|n| n.estilo.as_deref() == Some(estilo)))
     }
-    /// Avanza la cuenta y devuelve la marca del párrafo.
+    /// Advances the count and returns the paragraph's marker.
     pub fn siguiente(&mut self, num: i64, l: usize) -> Option<String> {
         let l = l.min(8);
         let abs = self.nums.get(&num)?.0;

@@ -1,8 +1,8 @@
-//! Combinar correspondencia: campos `MERGEFIELD`, la tabla de datos y una copia del documento por registro.
+//! Mail merge: `MERGEFIELD` fields, the data table and one copy of the document per record.
 //!
-//! La generación trabaja sobre el XML: la plantilla se escribe una vez con marcas en el sitio de
-//! cada campo y luego cada registro solo pega trozos de texto. Así 500 cartas tardan lo que tarda
-//! escribirlas, sin volver a analizar nada.
+//! Generation works on the XML: the template is written once with markers in place of each
+//! field and then each record only pastes pieces of text. So 500 letters take as long as it takes
+//! to write them, without parsing anything again.
 use crate::*;
 use ooxml::arbol::{escapar, insertar, Arbol, Elem, Hijo};
 use ooxml::Paquete;
@@ -10,11 +10,11 @@ use std::path::{Path, PathBuf};
 
 pub const MAX_REGISTROS: usize = 100_000;
 pub const MAX_CAMPOS: usize = 256;
-/// Tamaño máximo de los textos de una tabla de datos.
+/// Maximum size of the texts of a data table.
 const MAX_TEXTO: usize = 256 << 20;
-/// Tamaño máximo del documento generado.
+/// Maximum size of the generated document.
 const MAX_SALIDA: usize = 1 << 30;
-/// Marcas en el XML de la plantilla: caracteres de uso privado que no salen en un documento normal.
+/// Markers in the template XML: private-use characters that do not appear in a normal document.
 const CAMPO: char = '\u{E000}';
 const FIN_CAMPO: char = '\u{E001}';
 const ID: char = '\u{E002}';
@@ -23,24 +23,24 @@ const RESERVADOS: [char; 4] = [CAMPO, FIN_CAMPO, ID, CUERPO];
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-// ---------- Datos ----------
+// ---------- Data ----------
 
-/// Tabla de datos: nombres de los campos y un texto por celda.
+/// Data table: field names and one text per cell.
 #[derive(Clone, Debug, Default)]
 pub struct Datos {
     pub campos: Vec<String>,
-    /// Todas las celdas seguidas, fila a fila: una sola reserva aunque haya miles.
+    /// All cells in a row, row by row: a single allocation even if there are thousands.
     texto: String,
     fin: Vec<u32>,
-    /// No cabía todo y se ha cortado.
+    /// Not everything fitted and it was cut.
     pub cortado: bool,
 }
-/// Nombre para comparar: Word cambia los espacios de las cabeceras por rayas bajas.
+/// Name for comparing: Word changes the spaces of headers into underscores.
 pub fn clave(s: &str) -> String {
     s.trim().chars().map(|c| if c.is_whitespace() { '_' } else { c }).flat_map(char::to_lowercase).collect()
 }
 impl Datos {
-    /// La primera fila con algo da los nombres; las filas vacías no cuentan.
+    /// The first row with something gives the names; empty rows do not count.
     pub fn nuevos(filas: impl IntoIterator<Item = Vec<String>>) -> Datos {
         let mut d = Datos::default();
         let mut filas = filas.into_iter().filter(|f| f.iter().any(|c| !c.trim().is_empty()));
@@ -83,23 +83,23 @@ impl Datos {
         let a = if i == 0 { 0 } else { self.fin.get(i - 1).copied().unwrap_or(0) as usize };
         self.fin.get(i).and_then(|b| self.texto.get(a..*b as usize)).unwrap_or("")
     }
-    /// Columna de un campo por su nombre, sin distinguir mayúsculas ni espacios de rayas bajas.
+    /// Column of a field by its name, ignoring case and treating spaces as underscores.
     pub fn columna(&self, nombre: &str) -> Option<usize> {
         let k = clave(nombre);
         self.campos.iter().position(|c| clave(c) == k)
     }
 }
 
-// ---------- Campos ----------
+// ---------- Fields ----------
 
-/// Campo de combinación, leído de sus instrucciones.
+/// Merge field, read from its instructions.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Campo {
     pub nombre: String,
-    /// Texto antes y después del valor si no está vacío (`\b` y `\f`).
+    /// Text before and after the value if it is not empty (`\b` and `\f`).
     pub antes: String,
     pub despues: String,
-    /// `\* Upper`, `Lower`, `FirstCap` o `Caps`.
+    /// `\* Upper`, `Lower`, `FirstCap` or `Caps`.
     pub mayus: Mayus,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -111,7 +111,7 @@ pub enum Mayus {
     Primera,
     Palabras,
 }
-/// Palabras de unas instrucciones de campo: las comillas agrupan y `\"` es una comilla.
+/// Words of some field instructions: quotes group and `\"` is a quote.
 fn palabras(s: &str) -> Vec<String> {
     let mut v = vec![];
     let mut c = s.chars().peekable();
@@ -142,7 +142,7 @@ fn palabras(s: &str) -> Vec<String> {
     }
     v
 }
-/// Lee `MERGEFIELD Nombre \b "Sr. " \* Upper`. `None` si es otro campo.
+/// Reads `MERGEFIELD Nombre \b "Sr. " \* Upper`. `None` if it is another field.
 pub fn leer_campo(instr: &str) -> Option<Campo> {
     let v = palabras(instr);
     if !v.first()?.eq_ignore_ascii_case("MERGEFIELD") {
@@ -178,7 +178,7 @@ pub fn leer_campo(instr: &str) -> Option<Campo> {
     }
     Some(c)
 }
-/// Instrucciones para un campo nuevo, como las escribe Word.
+/// Instructions for a new field, as Word writes them.
 pub fn instruccion(nombre: &str) -> String {
     if nombre.chars().any(|c| c.is_whitespace() || c == '"' || c == '\\') {
         format!(" MERGEFIELD \"{}\" ", nombre.replace('\\', "\\\\").replace('"', "\\\""))
@@ -186,12 +186,12 @@ pub fn instruccion(nombre: &str) -> String {
         format!(" MERGEFIELD {nombre} ")
     }
 }
-/// Lo que enseña un campo sin datos.
+/// What a field without data shows.
 pub fn rotulo(nombre: &str) -> String {
     format!("«{nombre}»")
 }
 impl Campo {
-    /// Texto que sale con el valor de la celda.
+    /// Text shown with the value of the cell.
     pub fn valor(&self, v: &str) -> String {
         if v.is_empty() {
             return String::new();
@@ -220,13 +220,13 @@ impl Campo {
         };
         format!("{}{v}{}", self.antes, self.despues)
     }
-    /// Valor del registro `fila`; vacío si los datos no tienen ese campo.
+    /// Value of record `fila`; empty if the data does not have that field.
     pub fn de(&self, d: &Datos, fila: usize) -> String {
         d.columna(&self.nombre).map(|c| self.valor(d.celda(fila, c))).unwrap_or_default()
     }
 }
 
-/// Campo de combinación tal como se ve: párrafo y trozo de su texto (`Parrafo::logico`) que ocupa.
+/// Merge field as shown: paragraph and the stretch of its text (`Parrafo::logico`) it takes.
 #[derive(Clone, Debug, PartialEq)]
 pub struct CampoVisto {
     pub p: u32,
@@ -235,24 +235,24 @@ pub struct CampoVisto {
     pub campo: Campo,
 }
 
-/// Un campo en el XML de un párrafo.
+/// A field in the XML of a paragraph.
 pub(crate) struct CampoXml {
     pub campo: Campo,
-    /// Elemento que lo empieza: el `fldSimple` o la tirada con la marca de principio.
+    /// Element that starts it: the `fldSimple` or the run with the begin mark.
     pub primero: u32,
-    /// Lo que hay que quitar para cambiarlo por su valor, además del primero.
+    /// What has to be removed to replace it with its value, besides the first one.
     pub resto: Vec<u32>,
-    /// Textos de su resultado, lo que se ve.
+    /// Texts of its result, what is shown.
     pub textos: Vec<u32>,
-    /// Formato del resultado.
+    /// Format of the result.
     pub rpr: Option<Elem>,
 }
-/// Campos de combinación de un párrafo, en orden. Los que van dentro de otros campos no cuentan.
+/// Merge fields of a paragraph, in order. Those inside other fields do not count.
 pub(crate) fn campos_xml(p: &Elem) -> Vec<CampoXml> {
     struct Abierto {
         instr: String,
         resultado: bool,
-        /// Solo el de fuera, si es de combinación.
+        /// Only the outer one, if it is a merge field.
         xml: Option<CampoXml>,
     }
     struct Est {
@@ -335,8 +335,8 @@ pub(crate) fn campos_xml(p: &Elem) -> Vec<CampoXml> {
     z.v
 }
 
-/// Cambia trozos del texto de un párrafo, en bytes de `logico`, por otros. Ordenados y sin solaparse.
-/// Sirve para la vista previa: el párrafo que sale no se edita.
+/// Replaces pieces of the text of a paragraph, in bytes of `logico`, with others. Sorted and not
+/// overlapping. Used for the preview: the resulting paragraph is not edited.
 pub fn sustituir(p: &Parrafo, cambios: &[(u32, u32, String)]) -> Parrafo {
     let mut v: Vec<Trozo> = Vec::with_capacity(p.trozos.len() + cambios.len());
     let (mut pos, mut k) = (0u32, 0usize);
@@ -350,7 +350,7 @@ pub fn sustituir(p: &Parrafo, cambios: &[(u32, u32, String)]) -> Parrafo {
             }
             let hasta = match cambios.get(k) {
                 Some(c) if c.0 <= i => {
-                    // Dentro de un campo: su valor va una vez, con el formato de su principio.
+                    // Inside a field: its value goes once, with the format of its start.
                     if c.0 == i {
                         valor(&mut v, &t.prop, &c.2);
                     }
@@ -422,13 +422,13 @@ fn c_de(c: &std::collections::HashMap<u32, Vec<(u32, u32, String)>>, id: u32) ->
     c.get(&id).map(|v| v.as_slice()).filter(|_| id != 0)
 }
 
-// ---------- Origen de datos en los ajustes ----------
+// ---------- Data source in the settings ----------
 
-/// Archivo de datos enlazado al documento, guardado como lo guarda Word.
+/// Data file linked to the document, saved as Word saves it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Origen {
     pub ruta: PathBuf,
-    /// Hoja, en un libro.
+    /// Sheet, in a workbook.
     pub hoja: Option<String>,
 }
 fn ajustes(q: &mut Paquete, parte: &str) -> Option<String> {
@@ -467,7 +467,7 @@ fn de_url(u: &str) -> Option<PathBuf> {
     let s = String::from_utf8(o).ok()?;
     (!s.is_empty()).then(|| PathBuf::from(s))
 }
-/// El origen de datos que tiene guardado el documento, si es un documento principal de combinación.
+/// The data source the document has saved, if it is a mail merge main document.
 pub fn leer_origen(q: &mut Paquete, parte: &str) -> Option<Origen> {
     let s = ajustes(q, parte)?;
     let n = q.xml(&s).ok()?;
@@ -484,14 +484,14 @@ pub fn leer_origen(q: &mut Paquete, parte: &str) -> Option<Origen> {
     let hoja = consulta.split_once('`').and_then(|x| x.1.split_once('`')).map(|x| x.0.trim_end_matches('$').to_string()).filter(|h| !h.is_empty());
     Some(Origen { ruta, hoja })
 }
-/// Orden de los ajustes que pueden ir antes de `mailMerge`.
+/// Order of the settings that can go before `mailMerge`.
 const ANTES_MAILMERGE: &[&str] = &[
     "writeProtection", "view", "zoom", "removePersonalInformation", "removeDateAndTime", "doNotDisplayPageBoundaries", "displayBackgroundShape", "printPostScriptOverText",
     "printFractionalCharacterWidth", "printFormsData", "embedTrueTypeFonts", "embedSystemFonts", "saveSubsetFonts", "saveFormsData", "mirrorMargins", "alignBordersAndEdges",
     "bordersDoNotSurroundHeader", "bordersDoNotSurroundFooter", "gutterAtTop", "hideSpellingErrors", "hideGrammaticalErrors", "activeWritingStyle", "proofState", "formsDesign",
     "attachedTemplate", "linkStyles", "stylePaneFormatFilter", "stylePaneSortMethod", "documentType", "mailMerge",
 ];
-/// Guarda o quita el origen de datos en los ajustes del documento.
+/// Saves or removes the data source in the document settings.
 pub fn poner_origen(q: &mut Paquete, parte: &str, o: Option<&Origen>) -> Result<(), Error> {
     let s = match ajustes(q, parte) {
         Some(s) => s,
@@ -548,37 +548,37 @@ pub fn poner_origen(q: &mut Paquete, parte: &str, o: Option<&Origen>) -> Result<
     })
 }
 
-// ---------- Generar ----------
+// ---------- Generate ----------
 
 #[derive(Clone, Debug)]
 enum Pieza {
     Xml(String),
     Campo(usize),
-    /// Identificador único de un dibujo.
+    /// Unique identifier of a drawing.
     Id,
 }
-/// Párrafo que solo tiene campos: si todos salen vacíos, se quita (como hace Word con las direcciones).
+/// Paragraph that only has fields: if they all come out empty, it is removed (as Word does with addresses).
 #[derive(Clone, Debug)]
 struct Bloque2 {
     piezas: Vec<Pieza>,
     opcional: Option<Vec<usize>>,
 }
-/// Documento principal preparado para generar copias.
+/// Main document prepared to generate copies.
 #[derive(Clone, Debug)]
 pub struct Plantilla {
     paquete: Arc<Vec<u8>>,
     parte: String,
     pre: String,
-    /// Campos que salen en el cuerpo, en el orden de las marcas.
+    /// Fields that appear in the body, in the order of the markers.
     pub campos: Vec<Campo>,
     antes: String,
     cuerpo: Vec<Bloque2>,
-    /// El último párrafo tal cual, y con el salto de sección que separa una copia de la siguiente.
+    /// The last paragraph as is, and with the section break that separates one copy from the next.
     fin: Vec<Bloque2>,
     fin_salto: Vec<Bloque2>,
     despues: String,
 }
-/// Quita lo que no puede repetirse en cada copia y pone marcas en los identificadores de dibujos.
+/// Removes what cannot be repeated in each copy and puts markers in the drawing identifiers.
 fn limpiar(e: &mut Elem) {
     e.hijos.retain(|h| {
         !matches!(h, Hijo::E(x) if matches!(x.local(), "bookmarkStart" | "bookmarkEnd" | "commentRangeStart" | "commentRangeEnd" | "permStart" | "permEnd")
@@ -591,7 +591,7 @@ fn limpiar(e: &mut Elem) {
     }
     e.elems_mut().for_each(limpiar);
 }
-/// Cambia el elemento `id` por `nuevo`, o lo quita.
+/// Replaces the `id` element with `nuevo`, or removes it.
 fn cambiar(e: &mut Elem, id: u32, nuevo: &mut Option<Elem>) -> bool {
     for i in 0..e.hijos.len() {
         let Hijo::E(x) = &mut e.hijos[i] else { continue };
@@ -610,7 +610,7 @@ fn cambiar(e: &mut Elem, id: u32, nuevo: &mut Option<Elem>) -> bool {
     }
     false
 }
-/// Pone una marca en el sitio de cada campo de combinación de los párrafos de `e`.
+/// Puts a marker in place of each merge field of the paragraphs of `e`.
 fn marcar(e: &mut Elem, pre: &str, campos: &mut Vec<Campo>) {
     if e.es("p") {
         for c in campos_xml(e) {
@@ -630,7 +630,7 @@ fn marcar(e: &mut Elem, pre: &str, campos: &mut Vec<Campo>) {
     }
     e.elems_mut().for_each(|x| marcar(x, pre, campos));
 }
-/// Trozos de XML con sus marcas.
+/// XML pieces with their markers.
 fn piezas(s: &str) -> Vec<Pieza> {
     let mut v = vec![];
     let mut r = s;
@@ -650,7 +650,7 @@ fn piezas(s: &str) -> Vec<Pieza> {
     v.retain(|p| !matches!(p, Pieza::Xml(s) if s.is_empty()));
     v
 }
-/// Párrafo con solo campos y espacios, y los campos que tiene.
+/// Paragraph with only fields and spaces, and the fields it has.
 fn solo_campos(p: &Elem) -> Option<Vec<usize>> {
     if !p.es("p") {
         return None;
@@ -673,7 +673,7 @@ fn bloque(e: &Elem, opcional: bool) -> Bloque2 {
 }
 
 impl Plantilla {
-    /// Desde un documento entero.
+    /// From a whole document.
     pub fn de_docx(b: Vec<u8>) -> Result<Plantilla, String> {
         let e = |e: Error| e.to_string();
         let mut q = Paquete::de_bytes(b.clone()).map_err(e)?;
@@ -681,7 +681,7 @@ impl Plantilla {
         let a = Arbol::leer(&q.parte(&parte).map_err(e)?).map_err(e)?;
         Self::nueva(b, &parte, &a)
     }
-    /// `paquete` es el documento entero; `arbol`, su parte principal tal como está ahora.
+    /// `paquete` is the whole document; `arbol`, its main part as it is now.
     pub fn nueva(paquete: Vec<u8>, parte: &str, arbol: &Arbol) -> Result<Plantilla, String> {
         let mut a = arbol.clone();
         let pre = a.raiz.prefijo().to_string();
@@ -705,7 +705,7 @@ impl Plantilla {
             _ => None,
         }
         .unwrap_or_else(|| Arbol::leer(format!("<{pre}:sectPr/>").as_bytes()).map(|a| a.raiz).expect("XML propio"));
-        // Cada copia empieza en página nueva aunque el documento diga otra cosa.
+        // Each copy starts on a new page even if the document says otherwise.
         let mut quitado = false;
         for e in v.iter_mut() {
             e.recorrer_mut(&mut |x| {
@@ -749,7 +749,7 @@ impl Plantilla {
         let (antes, despues) = todo.split_once(CUERPO).ok_or("el documento no tiene cuerpo")?;
         Ok(Plantilla { paquete: Arc::new(paquete), parte: parte.to_string(), pre, campos, antes: antes.into(), cuerpo, fin, fin_salto, despues: despues.into() })
     }
-    /// Nombres de los campos que usa, sin repetir.
+    /// Names of the fields it uses, without repeats.
     pub fn nombres(&self) -> Vec<String> {
         let mut v: Vec<String> = vec![];
         for c in &self.campos {
@@ -790,7 +790,7 @@ impl Plantilla {
             }
         }
     }
-    /// XML del cuerpo de las copias de unos registros.
+    /// XML of the body of the copies of some records.
     fn documento(&self, d: &Datos, filas: &[usize], avance: &mut dyn FnMut(usize) -> bool) -> Result<String, String> {
         if filas.is_empty() {
             return Err("no hay registros elegidos".into());
@@ -813,14 +813,14 @@ impl Plantilla {
         o.push_str(&self.despues);
         Ok(o)
     }
-    /// Un documento con una copia por registro, en el orden dado, separadas por saltos de página.
-    /// `avance` recibe cuántos van y devuelve `false` para cancelar.
+    /// A document with one copy per record, in the given order, separated by page breaks.
+    /// `avance` receives how many are done and returns `false` to cancel.
     pub fn generar(&self, d: &Datos, filas: &[usize], avance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
         let x = self.documento(d, filas, avance)?;
         let e = |e: Error| e.to_string();
         let mut q = Paquete::de_compartido(self.paquete.clone()).map_err(e)?;
         q.poner(&self.parte, x.into_bytes());
-        // El resultado ya no es un documento principal de combinación.
+        // The result is no longer a mail merge main document.
         poner_origen(&mut q, &self.parte, None).map_err(e)?;
         let b = q.escribir().map_err(e)?;
         avance(filas.len());

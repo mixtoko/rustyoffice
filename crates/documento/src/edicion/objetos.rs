@@ -1,6 +1,6 @@
-//! Imágenes, formas y cuadros de texto: tamaño, posición, ajuste del texto, borde, recorte,
-//! texto alternativo, y formas nuevas. Solo los dibujos de DrawingML (`w:drawing`); los VML
-//! antiguos se ven pero no se cambian.
+//! Images, shapes and text boxes: size, position, text wrapping, border, crop, alternative
+//! text, and new shapes. Only DrawingML drawings (`w:drawing`); old VML ones are shown but
+//! not changed.
 use super::*;
 
 const EMU: f32 = 12700.;
@@ -8,10 +8,10 @@ const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessin
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
 
-/// Cómo se coloca un objeto respecto al texto.
+/// How an object is placed relative to the text.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Envoltura {
-    /// Como un carácter más de la línea.
+    /// Like one more character of the line.
     EnLinea,
     Cuadrado,
     Estrecho,
@@ -21,17 +21,17 @@ pub enum Envoltura {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct InfoObjeto {
-    /// Elemento `w:drawing`.
+    /// `w:drawing` element.
     pub id: u32,
     pub ancho: f32,
     pub alto: f32,
     pub envoltura: Envoltura,
     pub imagen: bool,
-    /// Forma o cuadro de texto: tiene relleno.
+    /// Shape or text box: it has a fill.
     pub forma: bool,
     pub borde: Option<(f32, u32)>,
     pub relleno: Option<u32>,
-    /// Fracciones recortadas: izquierda, arriba, derecha y abajo.
+    /// Cropped fractions: left, top, right and bottom.
     pub recorte: [f32; 4],
     pub alternativo: String,
 }
@@ -42,7 +42,7 @@ pub enum TipoForma {
     Elipse,
     Flecha,
     Linea,
-    /// Cuadro de texto: rectángulo con el texto alrededor.
+    /// Text box: rectangle with the text wrapped around.
     Cuadro,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -65,14 +65,14 @@ fn emu(v: f32) -> String {
 fn de_emu(e: &Elem, k: &str) -> f32 {
     e.atr(k).and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(0., |v| v / EMU)
 }
-/// El `wp:inline` o `wp:anchor` de un dibujo.
+/// The `wp:inline` or `wp:anchor` of a drawing.
 fn marco(d: &Elem) -> Option<&Elem> {
     d.elems().find(|x| x.es("inline") || x.es("anchor"))
 }
 fn marco_mut(d: &mut Elem) -> Option<&mut Elem> {
     d.elems_mut().find(|x| x.es("inline") || x.es("anchor"))
 }
-/// La figura de dentro: `pic:pic`, `wps:wsp`, `wpg:wgp`…
+/// The figure inside: `pic:pic`, `wps:wsp`, `wpg:wgp`…
 fn figura(m: &Elem) -> Option<&Elem> {
     m.hijo("graphic")?.hijo("graphicData")?.elems().next()
 }
@@ -107,7 +107,7 @@ const ORDEN_ANCLA: &[&str] = &["simplePos", "positionH", "positionV", "extent", 
 const ORDEN_SPPR: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 
 impl Editor {
-    /// Elemento `w:drawing` que hay en esa posición de un párrafo.
+    /// `w:drawing` element at that position of a paragraph.
     pub fn objeto_en(&self, s: Sitio) -> Option<u32> {
         let p = self.parrafo(s.p)?;
         let mut i = 0u32;
@@ -155,12 +155,12 @@ impl Editor {
         })
     }
 
-    /// Cambia un dibujo dentro de su párrafo, como un paso que se deshace.
+    /// Changes a drawing inside its paragraph, as one undoable step.
     fn con_dibujo(&mut self, sel: Seleccion, id: u32, f: impl FnOnce(&mut Editor, &mut Elem) -> R<()>) -> R<Seleccion> {
         if self.dibujo(id).is_none() {
             return Err("ese objeto no se puede cambiar aquí".into());
         }
-        // El párrafo más cercano que lo contiene.
+        // The closest paragraph that contains it.
         let raiz = self.raiz(id);
         let c = raiz.camino(id).ok_or("no se encuentra el objeto")?;
         let k = (0..c.len()).rev().find(|k| raiz.en(&c[..*k]).is_some_and(|x| x.es("p"))).ok_or("no se encuentra el párrafo del objeto")?;
@@ -174,7 +174,7 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Elemento nuevo con el prefijo y el espacio de nombres de un elemento que ya está.
+    /// New element with the prefix and namespace of an element that is already there.
     fn elem_como(&mut self, junto: &Elem, s: &str) -> Elem {
         let pre = junto.prefijo().to_string();
         let s = s.replace("<x:", &format!("<{pre}:")).replace("</x:", &format!("</{pre}:"));
@@ -196,8 +196,8 @@ impl Editor {
             Ok(())
         })
     }
-    /// Lleva un objeto flotante a otra posición: `x` desde el borde de la página y `y` desde el
-    /// principio del párrafo `destino`, que pasa a ser su ancla.
+    /// Moves a floating object to another position: `x` from the edge of the page and `y` from the
+    /// start of paragraph `destino`, which becomes its anchor.
     pub fn mover_objeto(&mut self, sel: Seleccion, id: u32, x: f32, destino: u32, y: f32) -> R<Seleccion> {
         let (x, y) = (x.clamp(-2000., 4000.), y.clamp(-4000., 4000.));
         let actual = {
@@ -225,13 +225,13 @@ impl Editor {
         if destino == actual || destino == 0 {
             return self.con_dibujo(sel, id, |e, d| ajustar(e, marco_mut(d).ok_or("dibujo no válido")?));
         }
-        // A otro párrafo: la tirada del dibujo se va al principio de ese.
+        // To another paragraph: the drawing's run goes to the start of that one.
         self.paso(sel, false, |e| {
             let (pa, ia, mut xa) = e.donde(actual)?;
             abrir_alternativa(&mut xa, id);
             let c = camino(&xa, id).ok_or("no se encuentra el objeto")?;
             let r = xa.en(&c[..c.len() - 1]).ok_or("no se encuentra el objeto")?.clone();
-            // Se lleva el mismo elemento, con sus identificadores, y las propiedades de la tirada.
+            // It takes the same element, with its identifiers, and the run properties.
             let mut tirada = r.sin_hijos();
             tirada.id = e.arbol.nuevo_id();
             tirada.hijos = r.hijos.iter().filter(|h| matches!(h, Hijo::E(x) if x.id == id)).cloned().collect();
@@ -241,7 +241,7 @@ impl Editor {
             }
             let d = tirada.elems_mut().find(|x| x.es("drawing")).ok_or("no se encuentra el objeto")?;
             ajustar(e, marco_mut(d).ok_or("dibujo no válido")?)?;
-            // Fuera del sitio viejo.
+            // Out of the old place.
             if let Some(r) = xa.en_mut(&c[..c.len() - 1]) {
                 r.hijos.retain(|h| !matches!(h, Hijo::E(x) if x.id == id));
             }
@@ -258,7 +258,7 @@ impl Editor {
             e.cerca(sel.1, None)
         })
     }
-    /// En línea, con el texto alrededor, detrás o delante.
+    /// In line, with text wrapped around, behind or in front.
     pub fn envolver(&mut self, sel: Seleccion, id: u32, como: Envoltura) -> R<Seleccion> {
         let n = self.max_docpr() + 1;
         self.con_dibujo(sel, id, |e, d| {
@@ -277,7 +277,7 @@ impl Editor {
             } else {
                 m.sin_hijos()
             };
-            // Lo de siempre pasa tal cual: tamaño, nombre y figura.
+            // The usual things carry over as is: size, name and figure.
             for h in m.elems() {
                 let pasa = if nuevo.es("inline") { matches!(h.local(), "extent" | "effectExtent" | "docPr" | "cNvGraphicFramePr" | "graphic") } else { !h.local().starts_with("wrap") };
                 if pasa && nuevo.hijo(h.local()).is_none() {
@@ -294,7 +294,7 @@ impl Editor {
                 };
                 let w = e.elem_como(&m, w);
                 insertar(&mut nuevo, w, ORDEN_ANCLA);
-                // Con el texto apartado hace falta algo de aire.
+                // With the text pushed aside, some space is needed.
                 if matches!(como, Envoltura::Cuadrado | Envoltura::Estrecho) && nuevo.atr("distL").as_deref() == Some("0") {
                     nuevo.poner_atr("distL", "114300");
                     nuevo.poner_atr("distR", "114300");
@@ -305,7 +305,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Mayor identificador de dibujo del documento, que debe ser único.
+    /// Largest drawing identifier of the document, which must be unique.
     fn max_docpr(&self) -> u32 {
         let mut n = 0u32;
         let mut ver = |x: &Elem| {
@@ -331,7 +331,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Borde de una imagen o contorno de una forma; `None` lo quita.
+    /// Border of an image or outline of a shape; `None` removes it.
     pub fn borde_objeto(&mut self, sel: Seleccion, id: u32, borde: Option<(f32, u32)>) -> R<Seleccion> {
         self.con_dibujo(sel, id, |e, d| {
             let s = marco_mut(d).and_then(figura_mut).and_then(sppr_mut).ok_or("este objeto no tiene borde")?;
@@ -346,7 +346,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Relleno de una forma; `None` la deja transparente.
+    /// Fill of a shape; `None` leaves it transparent.
     pub fn relleno_objeto(&mut self, sel: Seleccion, id: u32, color: Option<u32>) -> R<Seleccion> {
         self.con_dibujo(sel, id, |e, d| {
             let f = marco_mut(d).and_then(figura_mut).filter(|f| f.es("wsp")).ok_or("solo las formas tienen relleno")?;
@@ -364,7 +364,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Recorta una imagen por sus lados (fracciones). Lo que se ve conserva su escala.
+    /// Crops an image on its sides (fractions). What is shown keeps its scale.
     pub fn recortar_objeto(&mut self, sel: Seleccion, id: u32, r: [f32; 4]) -> R<Seleccion> {
         let r = r.map(|v| if v.is_finite() { v.clamp(0., 0.9) } else { 0. });
         if r[0] + r[2] > 0.95 || r[1] + r[3] > 0.95 {
@@ -401,7 +401,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Cambia los datos de una imagen (por ejemplo, girada). Con `cruzar`, se cambian el ancho y el alto.
+    /// Changes the data of an image (for example, rotated). With `cruzar`, width and height are swapped.
     pub fn cambiar_imagen(&mut self, sel: Seleccion, id: u32, datos: Vec<u8>, ext: &str, cruzar: bool) -> R<Seleccion> {
         let antes = self.info_objeto(id).ok_or("ese objeto no se puede cambiar aquí")?;
         if !antes.imagen {
@@ -431,7 +431,7 @@ impl Editor {
         })
     }
 
-    /// Mete una forma o un cuadro de texto flotante junto al cursor.
+    /// Inserts a floating shape or text box next to the cursor.
     pub fn insertar_forma(&mut self, sel: Seleccion, f: &FormaNueva) -> R<Seleccion> {
         let n = self.max_docpr() + 1;
         let (w, h) = (f.ancho.clamp(4., 2000.), f.alto.clamp(if f.tipo == TipoForma::Linea { 0. } else { 4. }, 2000.));
@@ -476,7 +476,7 @@ impl Editor {
         );
         self.meter_dibujo(sel, &xml)
     }
-    /// Escribe un dibujo en el cursor, en una tirada propia.
+    /// Writes a drawing at the cursor, in a run of its own.
     pub(super) fn meter_dibujo(&mut self, sel: Seleccion, xml: &str) -> R<Seleccion> {
         let xml = xml.to_string();
         self.paso(sel, false, |e| {
@@ -484,7 +484,7 @@ impl Editor {
             e.releer()?;
             let f = e.fuentes(a.p);
             let (pp, i, mut x) = e.donde(a.p)?;
-            // Se escribe una marca y se cambia por el dibujo.
+            // A marker is written and replaced with the drawing.
             e.insertar_en(&mut x, &f, a.i, "\t");
             let mut tab = None;
             let viejos: HashSet<u32> = f.iter().map(|y| y.id).collect();
@@ -506,14 +506,14 @@ impl Editor {
     pub fn cambio_pendiente(&self) -> Cambio {
         self.cambio
     }
-    /// Párrafo (del árbol) que contiene un elemento.
+    /// Paragraph (of the tree) that contains an element.
     fn parrafo_de(&self, id: u32) -> Option<u32> {
         let raiz = self.raiz(id);
         let c = raiz.camino(id)?;
         let k = (0..c.len()).rev().find(|k| raiz.en(&c[..*k]).is_some_and(|x| x.es("p")))?;
         raiz.en(&c[..k]).map(|p| p.id)
     }
-    /// Quita el dibujo, y su tirada si se queda vacía.
+    /// Removes the drawing, and its run if it is left empty.
     fn sacar_dibujo(x: &mut Elem, id: u32) -> Option<Elem> {
         let c = camino(x, id)?;
         let (k, padre) = c.split_last()?;
@@ -544,7 +544,7 @@ impl Editor {
             e.cerca(sel.1, None)
         })
     }
-    /// Lleva un objeto en línea a otro sitio del texto.
+    /// Moves an inline object to another place in the text.
     pub fn mover_en_linea(&mut self, sel: Seleccion, id: u32, destino: Sitio) -> R<Seleccion> {
         if self.info_objeto(id).is_none_or(|i| i.envoltura != Envoltura::EnLinea) {
             return Err("solo se llevan así los objetos en línea".into());
@@ -558,7 +558,7 @@ impl Editor {
             let d = Self::sacar_dibujo(&mut x, id).ok_or("no se encuentra el objeto")?;
             e.poner_parrafo(pp, i, x);
             e.releer()?;
-            // Lo de detrás del sitio viejo, en el mismo párrafo, se ha corrido uno.
+            // What comes after the old place, in the same paragraph, has shifted by one.
             let a = match viejo {
                 Some(v) if destino.p == p && destino.i > v => Sitio { p, i: destino.i - 1 },
                 _ => destino,
@@ -580,7 +580,7 @@ impl Editor {
             Ok((s, s))
         })
     }
-    /// Bytes de una imagen y su extensión.
+    /// Bytes of an image and its extension.
     pub fn datos_imagen(&mut self, id: u32) -> Option<(Vec<u8>, String)> {
         let m = marco(self.dibujo(id)?)?;
         let b = figura(m)?.hijo("blipFill")?.hijo("blip")?;
@@ -593,7 +593,7 @@ impl Editor {
         let ext = r.destino.rsplit('.').next().unwrap_or("png").to_lowercase();
         Some((self.q.parte(&r.destino).ok()?, ext))
     }
-    /// Texto de una forma o un cuadro de texto, con un párrafo por línea.
+    /// Text of a shape or a text box, with one paragraph per line.
     pub fn texto_forma(&self, id: u32) -> Option<String> {
         let f = figura(marco(self.dibujo(id)?)?)?;
         let c = f.hijo("txbx")?.hijo("txbxContent")?;
@@ -609,7 +609,7 @@ impl Editor {
         }
         Some(v.join("\n"))
     }
-    /// Cambia el texto de una forma conservando el formato del primer párrafo y de su primera tirada.
+    /// Changes the text of a shape, keeping the format of the first paragraph and of its first run.
     pub fn poner_texto_forma(&mut self, sel: Seleccion, id: u32, texto: &str) -> R<Seleccion> {
         let t: String = texto.chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
         self.con_dibujo(sel, id, |e, d| {

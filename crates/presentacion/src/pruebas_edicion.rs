@@ -8,7 +8,7 @@ fn parte(b: &[u8], n: &str) -> String {
     let mut q = Paquete::de_bytes(b.to_vec()).unwrap();
     String::from_utf8(q.parte(n).unwrap()).unwrap()
 }
-/// Primera forma con texto de una diapositiva: (forma, cuerpo).
+/// First shape with text on a slide: (shape, body).
 fn titulo(e: &mut Editor, i: usize) -> (u32, u32) {
     let (_, v) = e.dibujar(i, &mut Fuentes::default()).unwrap();
     let f = v.iter().find(|f| f.texto.is_some()).unwrap();
@@ -28,7 +28,7 @@ fn nueva_se_guarda_y_se_lee() {
     assert_eq!(e.num(), 1);
     assert_eq!(e.disenos().len(), 6);
     assert!(!e.cambiado());
-    // Los marcadores vacíos enseñan su texto de ejemplo, que no se guarda.
+    // Empty placeholders show their sample text, which is not saved.
     let (pag, v) = e.dibujar(0, &mut Fuentes::default()).unwrap();
     assert!(v.iter().any(|f| !f.pista.is_empty() && f.marcador.as_deref() == Some("ctrTitle")), "{:?}", v.iter().map(|f| &f.marcador).collect::<Vec<_>>());
     assert!(pag.textos.is_empty());
@@ -62,7 +62,7 @@ fn diapositivas_nuevas_duplicadas_movidas_y_borradas() {
     assert_eq!(p.transiciones[1].tipo, Tipo::Empujar);
     let tipos = parte(&b, "[Content_Types].xml");
     assert!(tipos.contains("/ppt/slides/slide2.xml") && tipos.contains("/ppt/slides/slide3.xml") && tipos.contains("notesSlide"));
-    // Borrar quita la parte, sus notas y sus relaciones.
+    // Deleting removes the part, its notes and its relationships.
     e.borrar_diapositiva(2).unwrap();
     let b = e.bytes().unwrap();
     let p = releer(b.clone());
@@ -70,7 +70,7 @@ fn diapositivas_nuevas_duplicadas_movidas_y_borradas() {
     let q = Paquete::de_bytes(b).unwrap();
     assert!(!q.existe("ppt/slides/slide1.xml"), "la original, que era «Uno»");
     assert_eq!(q.nombres().filter(|n| n.starts_with("ppt/notesslides/") && !n.contains("_rels")).count(), 2);
-    // Una presentación no se queda sin diapositivas.
+    // A presentation is never left without slides.
     e.borrar_diapositiva(0).unwrap();
     assert!(e.borrar_diapositiva(0).is_err());
 }
@@ -85,7 +85,7 @@ fn deshacer_rehacer_y_marca_de_cambios() {
     }
     assert!(e.cambiado());
     assert_eq!(e.texto_entre(0, c, P0, PosT { p: 0, i: 9 }), "Hola");
-    // Lo tecleado seguido se deshace de una vez.
+    // What is typed in a row is undone at once.
     assert!(e.deshacer(false));
     assert_eq!(e.texto_entre(0, c, P0, PosT { p: 0, i: 9 }), "");
     assert!(!e.cambiado());
@@ -98,7 +98,7 @@ fn deshacer_rehacer_y_marca_de_cambios() {
     e.deshacer(false);
     assert!(!e.cambiado() && e.num() == 1);
     assert_eq!(e.puede(), (true, true));
-    // Un cambio nuevo tira lo deshecho.
+    // A new change discards what was undone.
     e.ocultar(0, true).unwrap();
     assert_eq!(e.puede(), (true, false));
 }
@@ -120,7 +120,7 @@ fn formas_se_mueven_colorean_copian_y_ordenan() {
     assert_eq!(v[0].id, t, "al fondo");
     let pag = e.dibujar(0, &mut Fuentes::default()).unwrap().0;
     assert!(pag.ordenes.iter().any(|o| matches!(o, Orden::Figura(f) if matches!(f.relleno, Some(dibujo::figura::Pintura::Liso(0x00FF00, _))))) || pag.ordenes.iter().any(|o| matches!(o, Orden::Rect { color: 0x00FF00, .. })));
-    // Copiar y pegar en otra diapositiva, con identificadores nuevos.
+    // Copy and paste into another slide, with new identifiers.
     let rec = e.copiar(0, &[(r, fr.caja), (l, [10., 10., 100., 0.])]).unwrap();
     e.nueva_diapositiva(Some(0), 5).unwrap();
     let nuevas = e.pegar(1, &rec).unwrap();
@@ -155,7 +155,7 @@ fn texto_con_formato_y_vinetas() {
     assert!(s.contains("C00000") && s.contains("b=\"1\"") && s.contains("algn=\"r\"") && s.contains("lvl=\"1\"") && s.contains("buChar"), "{s}");
     let p = releer(b);
     assert_eq!(p.paginas[0].texto(), "Hola mundo\n•\tsegunda\n");
-    // Escribir en una forma sin texto le crea el cuerpo.
+    // Typing in a shape without text creates its body.
     let r = e.insertar_forma(0, 2, [0., 0., 100., 100.]).unwrap();
     let (c2, _) = e.escribir(0, r, 0, P0, P0, "Dentro", &[]).unwrap();
     assert_ne!(c2, 0);
@@ -192,7 +192,7 @@ fn enlaces_se_ponen_leen_y_quitan() {
 #[test]
 fn imagen_y_tabla() {
     let mut e = Editor::en_blanco();
-    // PNG de 1×1.
+    // 1×1 PNG.
     let png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
     let n = e.hechos.len();
     e.insertar_imagen(0, png, "png", 400, 300).unwrap();
@@ -220,14 +220,14 @@ fn lo_que_no_se_entiende_se_copia_tal_cual() {
     let b = e.bytes().unwrap();
     assert_eq!(parte(&b, "customXml/item1.xml"), "<raro xmlns='x'><dato/></raro>");
     assert_eq!(parte(&b, "ppt/slideMasters/slideMaster1.xml"), parte(&b0, "ppt/slideMasters/slideMaster1.xml"));
-    // Guardar dos veces seguidas da lo mismo.
+    // Saving twice in a row gives the same result.
     assert_eq!(b, e.bytes().unwrap());
 }
 
 #[test]
 fn notas_sin_patron_de_notas() {
     let mut q = plantilla::nueva();
-    // Sin patrón de notas, como algunos archivos hechos por otros programas.
+    // No notes master, like some files made by other programs.
     let pres = String::from_utf8(q.parte("ppt/presentation.xml").unwrap()).unwrap();
     let pres = pres.replace("<p:notesMasterIdLst><p:notesMasterId r:id=\"rId3\"/></p:notesMasterIdLst>", "");
     q.poner("ppt/presentation.xml", pres.into_bytes());

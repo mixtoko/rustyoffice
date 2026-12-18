@@ -1,4 +1,4 @@
-//! Colocación en páginas: columnas, notas, objetos flotantes, cabeceras y pies.
+//! Placement on pages: columns, notes, floating objects, headers and footers.
 use crate::parrafo::{Atomo, Linea, Salto, Tipo};
 use crate::tabla::lado;
 use crate::{Dibujado, Pagina, Tras};
@@ -7,7 +7,7 @@ use documento::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
-/// Trozo indivisible de una pila de contenido.
+/// Indivisible piece of a content stack.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Pieza {
     pub alto: f32,
@@ -32,12 +32,12 @@ struct Pag {
     excl: Vec<Excluida>,
 }
 
-/// Estado al empezar el primer bloque de una página: desde aquí se puede seguir componiendo.
+/// State when starting the first block of a page: layout can continue from here.
 #[derive(Clone)]
 pub(crate) struct Hito {
     sec: usize,
     bloque: usize,
-    /// Páginas abiertas, contando la actual.
+    /// Open pages, counting the current one.
     pags: usize,
     pag: Pag,
     y: f32,
@@ -48,7 +48,7 @@ pub(crate) struct Hito {
     vacia: bool,
 }
 impl Hito {
-    /// Si a partir de aquí todo sale igual que desde el otro.
+    /// Whether from here on everything comes out the same as from the other one.
     /// Blocks after `bloque` of section `sec` moved by `d` places.
     pub(crate) fn mover(&mut self, sec: usize, bloque: usize, d: isize) {
         if self.sec == sec && self.bloque > bloque {
@@ -62,7 +62,7 @@ impl Hito {
         a(self) == a(o) && p(self) == p(o) && self.pag.cuerpo.textos.iter().zip(&o.pag.cuerpo.textos).all(t)
     }
 }
-/// Bloques siguientes que un título mira para no quedarse solo.
+/// Following blocks that a heading looks at so it is not left alone.
 const CADENA: usize = 8;
 
 const SEPARA_NOTAS: f32 = 10.;
@@ -78,12 +78,12 @@ pub(crate) struct Motor<'a> {
     pub en_cuerpo: bool,
     pags: Vec<Pag>,
     sec: usize,
-    /// Límites verticales del texto en la página y la columna actuales.
+    /// Vertical limits of the text on the current page and column.
     techo: f32,
     suelo: f32,
     y: f32,
     col: usize,
-    /// Aún no se ha puesto nada en la columna.
+    /// Nothing has been placed in the column yet.
     vacia: bool,
     y_max: f32,
     limite: Option<f32>,
@@ -91,16 +91,16 @@ pub(crate) struct Motor<'a> {
     altos: HashMap<(usize, usize, bool), f32>,
     prof: usize,
     pub en_celda: bool,
-    /// Solo se apuntan si se va a editar.
+    /// Only recorded if it is going to be edited.
     pub hitos: Option<Vec<Hito>>,
-    /// Al recomponer: qué sección y bloque cambian, y los hitos de antes.
+    /// When laying out again: which section and block change, and the earlier milestones.
     busca: Option<((usize, usize), Vec<Hito>)>,
     hallado: Option<usize>,
     /// Stops the body once this many pages are open (a quick look at a few pages).
     hasta: usize,
 }
 
-/// Cajas respecto a las que se colocan los objetos flotantes.
+/// Boxes relative to which floating objects are placed.
 struct Marco {
     pagina: [f32; 4],
     margen: [f32; 4],
@@ -217,7 +217,7 @@ impl<'a> Motor<'a> {
         self.techo = if hc > 0. { s.margen[0].max(s.dist_cabecera + hc) } else { s.margen[0] };
         self.suelo = s.alto - if hp > 0. { s.margen[2].max(s.dist_pie + hp) } else { s.margen[2] };
         if self.suelo - self.techo < 30. {
-            // Cabecera desmesurada: el texto manda.
+            // Oversized header: the text wins.
             self.techo = s.margen[0].min(s.alto * 0.4);
             self.suelo = s.alto - s.margen[2].min(s.alto * 0.4);
         }
@@ -263,7 +263,7 @@ impl<'a> Motor<'a> {
             .collect()
     }
 
-    // ---------- Pilas sin paginar: celdas, cajas, cabeceras y notas ----------
+    // ---------- Unpaginated stacks: cells, boxes, headers and notes ----------
 
     pub(crate) fn apilar(&mut self, b: &[Bloque], w: f32) -> Vec<Pieza> {
         self.prof += 1;
@@ -276,7 +276,7 @@ impl<'a> Motor<'a> {
                 match x {
                     Bloque::Parrafo(p) => {
                         let sig = b.get(i + 1);
-                        // Word exige un párrafo vacío tras una tabla al final de una celda: no se ve.
+                        // Word requires an empty paragraph after a table at the end of a cell: it is not shown.
                         let sobra = celda && i + 1 == b.len() && i > 0 && p.trozos.is_empty() && matches!(b[i - 1], Bloque::Tabla(_));
                         if !sobra {
                             self.apilar_parrafo(p, ant, sig, w, &mut v);
@@ -339,7 +339,7 @@ impl<'a> Motor<'a> {
                         z.d.meter(dib, x, y);
                     }
                 } else {
-                    // En una celda, el objeto ocupa su propio sitio.
+                    // In a cell, the object takes its own space.
                     let x = match an.h.1 {
                         Donde::Alineado(k) => (w - o.ancho) * k,
                         Donde::Desplazado(x) => x.clamp(0., (w - o.ancho).max(0.)),
@@ -461,9 +461,9 @@ impl<'a> Motor<'a> {
         r
     }
 
-    // ---------- Cuerpo ----------
+    // ---------- Body ----------
 
-    /// Primer hueco libre desde `y`: (y, x0, x1) respecto a la columna.
+    /// First free gap from `y`: (y, x0, x1) relative to the column.
     fn franja(&self, mut y: f32, alto: f32) -> (f32, f32, f32) {
         let (cx, w) = (self.x_col(), self.ancho_col());
         let excl = &self.pags.last().expect("hay página").excl;
@@ -493,7 +493,7 @@ impl<'a> Motor<'a> {
         (y, 0., w)
     }
 
-    /// Coloca los objetos flotantes del párrafo que empieza en `y`.
+    /// Places the floating objects of the paragraph that starts at `y`.
     fn flotantes(&mut self, at: &[Atomo], y: f32) {
         for a in at {
             let Tipo::Objeto(o) = &a.tipo else { continue };
@@ -507,8 +507,8 @@ impl<'a> Motor<'a> {
                 parrafo: y,
             };
             let (x, mut y) = ubicar(o, an, &m);
-            // No se deja salir de la hoja por abajo. Si va con el texto y lo aparta, tampoco del
-            // margen, como LibreOffice: taparía el pie.
+            // It is not allowed off the bottom of the page. If it is in line with the text and pushes it
+            // aside, not off the margin either, like LibreOffice: it would cover the footer.
             let cuerpo = self.suelo - self.techo;
             if an.v.0 == Respecto::Texto && an.ajuste != Ajuste::Ninguno && o.alto <= cuerpo {
                 y = y.min(self.suelo - o.alto);
@@ -548,7 +548,7 @@ impl<'a> Motor<'a> {
         }
         let hay_flotantes = at.iter().any(|a| matches!(&a.tipo, Tipo::Objeto(o) if o.ancla.is_some()));
         if hay_flotantes {
-            // Si el párrafo no cabe aquí, sus objetos se van con él.
+            // If the paragraph does not fit here, its objects go with it.
             if !self.vacia && self.y + antes + self.alto_vacio(p) > self.fondo() {
                 self.siguiente_columna();
                 antes = 0.;
@@ -561,7 +561,7 @@ impl<'a> Motor<'a> {
         let mut comienzo = true;
         let mut y = self.y + antes;
         loop {
-            // Con objetos alrededor, línea a línea; sin ellos, el párrafo entero de una vez.
+            // With objects around, line by line; without them, the whole paragraph at once.
             let libre = !self.pag().excl.iter().any(|e| e.caja[1] + e.caja[3] > y);
             let mut ls: Vec<(Linea, f32, usize)> = vec![];
             if at.is_empty() {
@@ -579,7 +579,7 @@ impl<'a> Motor<'a> {
                     ls.push((l, yy, j));
                     yy += h;
                     k = j;
-                    // Unas líneas de más bastan para decidir viudas.
+                    // A few extra lines are enough to decide widows.
                     if k >= at.len() || corta || yy > tope + 3. * h {
                         break;
                     }
@@ -603,7 +603,7 @@ impl<'a> Motor<'a> {
             }
             let completo = ls.last().is_some_and(|l| l.2 >= at.len().max(1) || l.0.salto.is_some());
             let total = ls.len();
-            // Cuántas caben, contando las notas que arrastran.
+            // How many fit, counting the notes they drag along.
             let mut n = 0;
             let mut notas: Vec<Pieza> = vec![];
             let mut alto_notas = 0.;
@@ -613,7 +613,7 @@ impl<'a> Motor<'a> {
                 if h > 0. && alto_notas == 0. && self.pag().alto_notas == 0. {
                     h += SEPARA_NOTAS;
                 }
-                // Una nota enorme puede seguir en la página siguiente.
+                // A huge note may continue on the next page.
                 let cuenta = h.min((self.suelo - self.techo) * 0.5);
                 if yy + l.alto > self.fondo() - alto_notas - cuenta + 0.1 {
                     break;
@@ -688,7 +688,7 @@ impl<'a> Motor<'a> {
         }
     }
 
-    /// Altura de un título y de lo que debe ir pegado a él.
+    /// Height of a heading and of what must stay with it.
     fn alto_cadena(&mut self, p: &Parrafo, resto: &[Bloque]) -> f32 {
         let w = self.ancho_col();
         let mut h = 0.;
@@ -724,12 +724,12 @@ impl<'a> Motor<'a> {
         let repite = cab > 0 && alto_cab < (self.suelo - self.techo) * 0.5;
         let mut bordes: Vec<Orden> = vec![];
         let mut i = 0;
-        // Vuelta de seguridad: cada página nueva coloca al menos algo.
+        // Safety net: each new page places at least something.
         while i < t.filas.len() {
             let hueco = self.fondo() - self.y;
             let mut alto = t.filas[i].alto;
             if i < cab {
-                // La cabecera no se queda sola al pie.
+                // The heading is not left alone at the bottom.
                 alto = alto_cab + t.filas.get(cab).map_or(0., |f| f.alto.min(40.));
             }
             if alto <= hueco + 0.1 {
@@ -791,7 +791,7 @@ impl<'a> Motor<'a> {
         self.vacia = false;
     }
 
-    /// Apunta un hito si este es el primer bloque de la página. `true` si ya se puede parar.
+    /// Records a milestone if this is the first block of the page. `true` if it can already stop.
     fn apuntar(&mut self, bloque: usize) -> bool {
         let Some(v) = &self.hitos else { return false };
         let n = self.pags.len();
@@ -801,7 +801,7 @@ impl<'a> Motor<'a> {
         let Some(p) = self.pags.last().filter(|p| p.notas.is_empty() && p.excl.is_empty() && p.detras.ord.is_empty() && p.delante.ord.is_empty()) else { return false };
         let h = Hito { sec: self.sec, bloque, pags: n, pag: p.clone(), y: self.y, y_max: self.y_max, techo: self.techo, suelo: self.suelo, col: self.col, vacia: self.vacia };
         if let Some(((sec, tocado), viejos)) = &self.busca {
-            // El bloque anterior y el siguiente influyen en espacios y bordes.
+            // The previous and the next block affect spacing and borders.
             if self.sec > *sec || bloque > tocado + 1 {
                 self.hallado = viejos.binary_search_by_key(&n, |v| v.pags).ok().filter(|i| viejos[*i].igual(&h));
                 if self.hallado.is_some() {
@@ -843,7 +843,7 @@ impl<'a> Motor<'a> {
         let sigue = s.inicio == Inicio::Continua && ant.is_some_and(|a| a.ancho == s.ancho && a.alto == s.alto);
         self.sec = i;
         if sigue {
-            // Sigue en la misma página, debajo de lo anterior.
+            // Continues on the same page, below what came before.
             self.y = self.y.max(self.y_max);
             self.techo = self.y;
             self.y_max = self.y;
@@ -864,7 +864,7 @@ impl<'a> Motor<'a> {
             self.cuerpo_desde(&s.bloques, 0, true);
             return;
         }
-        // Columnas igualadas: se busca la menor altura en la que cabe todo.
+        // Balanced columns: look for the smallest height at which everything fits.
         let foto = (self.pags.len(), self.pags.last().cloned(), self.y, self.techo, self.suelo, self.vacia);
         let volver = |m: &mut Self| {
             m.pags.truncate(foto.0);
@@ -897,21 +897,21 @@ impl<'a> Motor<'a> {
         self.limite = None;
     }
 
-    /// Recompone solo las páginas a las que afecta el cambio de un párrafo. Si no se puede
-    /// aprovechar lo demás, devuelve `false` sin tocar nada.
+    /// Lays out again only the pages affected by the change of one paragraph. If the rest cannot be
+    /// reused, returns `false` without touching anything.
     pub fn retocar(mut self, sec: usize, bloque: usize, paginas: &mut [Pagina], hitos: &mut Vec<Hito>) -> bool {
-        // Un párrafo nuevo puede cambiar lo que deciden los títulos de antes.
+        // A new paragraph can change what the earlier headings decide.
         let Some(k) = hitos.iter().rposition(|h| h.sec == sec && h.bloque + CADENA <= bloque || h.sec == sec && h.bloque == 0) else { return false };
         let h = hitos[k].clone();
         let s = &self.doc.secciones[sec];
         let base = h.pags - 1;
-        // Las de antes no se usan: solo cuentan para numerar.
+        // The earlier ones are not used: they only count for numbering.
         self.pags = vec![Pag::default(); base];
         self.pags.push(h.pag);
         self.sec = sec;
         (self.y, self.y_max, self.techo, self.suelo, self.col, self.vacia) = (h.y, h.y_max, h.techo, h.suelo, h.col, h.vacia);
         self.num_pagina = numero(self.pag().num, &s.num_formato);
-        // Altos de cabecera y pie, que hacen falta para colocar las notas.
+        // Header and footer heights, needed to place the notes.
         self.alto_zona(false);
         self.alto_zona(true);
         self.en_cuerpo = true;
@@ -926,7 +926,7 @@ impl<'a> Motor<'a> {
             self.seccion(i);
         }
         let viejos = self.busca.take().map(|b| b.1).unwrap_or_default();
-        // Se llega a un hito que no ha cambiado, o al final con las mismas páginas.
+        // A milestone that has not changed is reached, or the end with the same pages.
         let fin = match self.hallado {
             Some(j) => viejos[j].pags - 1,
             None => self.pags.len(),
@@ -1018,7 +1018,7 @@ impl<'a> Motor<'a> {
         (pags.into_iter().map(|p| self.cerrar(p, false)).collect(), usa, hitos)
     }
 
-    /// Junta las capas de una página y añade cabecera, pie y notas.
+    /// Joins the layers of a page and adds header, footer and notes.
     fn cerrar(&mut self, p: Pag, provisional: bool) -> Pagina {
         self.en_cuerpo = false;
         let s = &self.doc.secciones[p.sec];
@@ -1046,7 +1046,7 @@ impl<'a> Motor<'a> {
         }
         d.meter(textos, 0., 0.);
         d.meter(p.detras, 0., 0.);
-        // Margen vertical de la sección: solo para páginas sueltas, como portadas.
+        // Vertical margin of the section: only for single pages, such as covers.
         let mut baja = 0.;
         if s.vertical != Vertical::Arriba && p.notas.is_empty() && p.delante.ord.is_empty() {
             let fin = p.cuerpo.textos.iter().map(|t| t.y + t.h).fold(0f32, f32::max);
@@ -1070,14 +1070,14 @@ impl<'a> Motor<'a> {
         d.meter(p.delante, 0., 0.);
         d.ord.shrink_to_fit();
         d.textos.shrink_to_fit();
-        // Un globo por comentario, en el orden en que aparecen.
+        // One balloon per comment, in the order they appear.
         let mut vistos = std::collections::HashSet::new();
         d.globos.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.globos.retain(|g| vistos.insert(g.comentario));
         Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios, globos: d.globos, objetos: d.objetos, tablas: d.tablas }
     }
 
-    /// Cabecera o pie. Sus objetos flotantes se colocan respecto a la hoja, en `fondo`.
+    /// Header or footer. Its floating objects are placed relative to the page, in `fondo`.
     fn zona_pintada(&mut self, z: &[Bloque], s: &Seccion, pie: bool, w: f32, fondo: &mut Dibujado) -> (Dibujado, f32) {
         let mut limpio = z.to_vec();
         let mut flot: Vec<(usize, Arc<Objeto>)> = vec![];
@@ -1199,7 +1199,7 @@ fn espacios(p: &Parrafo, ant: Option<&Parrafo>, sig: Option<&Bloque>) -> (f32, f
     (antes, despues)
 }
 
-/// Los párrafos seguidos con los mismos bordes forman un solo recuadro.
+/// Consecutive paragraphs with the same borders form a single box.
 fn bordes_visibles(p: &Parrafo, ant: Option<&Parrafo>, sig: Option<&Bloque>) -> (bool, bool) {
     let igual = |q: &Parrafo| q.prop.bordes == p.prop.bordes && q.prop.izq == p.prop.izq;
     (!ant.is_some_and(igual), !matches!(sig, Some(Bloque::Parrafo(q)) if igual(q)))
