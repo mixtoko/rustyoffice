@@ -280,3 +280,29 @@ fn downloads_only_over_https_and_can_be_cancelled() {
     let cancel = AtomicBool::new(true);
     assert_eq!(curl_cancellable("https://example.invalid/x.dic", 10, &cancel).unwrap_err(), CANCELLED);
 }
+
+#[test]
+fn recovers_from_interrupted_installs() {
+    let root = folder("recuperar");
+    // Cut between moving the old copy aside and putting the new one in place.
+    std::fs::create_dir_all(root.join(".old-qx_QX-99")).unwrap();
+    std::fs::write(root.join(".old-qx_QX-99/qx_QX.dic"), DIC).unwrap();
+    // A replaced copy that was not deleted, and a half-written one.
+    std::fs::create_dir_all(root.join("es_ES")).unwrap();
+    std::fs::create_dir_all(root.join(".old-es_ES-98/x")).unwrap();
+    std::fs::create_dir_all(root.join(".partial-fr_FR-97")).unwrap();
+    recover(&root);
+    let mut left: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    left.sort();
+    assert_eq!(left, ["es_ES", "qx_QX"]);
+    assert!(root.join("qx_QX/qx_QX.dic").is_file());
+    // A stale aside copy with this very process number does not stop a reinstall.
+    std::fs::create_dir_all(root.join(format!(".old-qx_QX-{}/stale", std::process::id()))).unwrap();
+    let (c, server) = fake();
+    install(&c, &c.packages[0], &root, &|u, _| Ok(server[u].clone()), &|_, _| {}).unwrap();
+    assert!(root.join("qx_QX/th_qx_QX.idx").is_file());
+    let mut left: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+    left.sort();
+    assert_eq!(left, ["es_ES", "qx_QX"]);
+    std::fs::remove_dir_all(&root).unwrap();
+}

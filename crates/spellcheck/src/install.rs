@@ -271,6 +271,7 @@ fn put(root: &Path, code: &str, mut files: Vec<(Kind, String, Vec<u8>)>) -> Resu
         check(f.0, &f.1, &f.2)?;
     }
     std::fs::create_dir_all(root).map_err(|e| e.to_string())?;
+    recover(root);
     let tmp = root.join(format!(".partial-{code}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     let r = (|| {
@@ -288,6 +289,8 @@ fn put(root: &Path, code: &str, mut files: Vec<(Kind, String, Vec<u8>)>) -> Resu
         }
         let dest = root.join(code);
         let old = root.join(format!(".old-{code}-{}", std::process::id()));
+        // A leftover with the same process number would make the rename fail.
+        let _ = std::fs::remove_dir_all(&old);
         if std::fs::symlink_metadata(&dest).is_ok() {
             std::fs::rename(&dest, &old).map_err(|e| e.to_string())?;
         }
@@ -302,6 +305,25 @@ fn put(root: &Path, code: &str, mut files: Vec<(Kind, String, Vec<u8>)>) -> Resu
         let _ = std::fs::remove_dir_all(&tmp);
     }
     r
+}
+
+/// Cleans up after an installation that was interrupted: half-written folders go, and a
+/// language whose old copy was moved aside but not yet replaced is put back.
+pub fn recover(root: &Path) {
+    let Ok(l) = std::fs::read_dir(root) else { return };
+    for e in l.flatten().take(1000) {
+        let Some(n) = e.file_name().to_str().map(str::to_string) else { continue };
+        if n.starts_with(".partial-") {
+            let _ = std::fs::remove_dir_all(e.path());
+        } else if let Some(code) = n.strip_prefix(".old-").and_then(|r| r.rsplit_once('-')).map(|x| x.0) {
+            let dest = root.join(code);
+            if plain_code(code) && std::fs::symlink_metadata(&dest).is_err() {
+                let _ = std::fs::rename(e.path(), &dest);
+            } else {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
 }
 
 /// The content looks like what its name says: text where text is expected, a word count at the
