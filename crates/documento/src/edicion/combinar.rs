@@ -1,9 +1,9 @@
-//! Combinar correspondencia sobre el documento que se edita.
+//! Mail merge on the document being edited.
 use super::*;
 use crate::combinar::{campos_xml, instruccion, rotulo, CampoVisto, Origen, Plantilla};
 
 impl Editor {
-    /// Mete un campo de combinación en el cursor. Se ve como «Nombre» hasta que se combina.
+    /// Inserts a merge field at the cursor. It shows as «Nombre» until it is merged.
     pub fn insertar_campo_combinar(&mut self, sel: Seleccion, nombre: &str) -> R<Seleccion> {
         let nombre: String = nombre.chars().filter(|c| !c.is_control()).take(100).collect();
         let nombre = nombre.trim().to_string();
@@ -16,7 +16,7 @@ impl Editor {
             e.releer()?;
             let f = e.fuentes(a.p);
             let (pp, i, mut x) = e.donde(a.p)?;
-            // Se escribe un tabulador en una tirada propia, con el formato del sitio, y se cambia por el campo.
+            // A tab is typed in a run of its own, with the format of the place, and replaced with the field.
             e.insertar_en(&mut x, &f, a.i, "\t");
             let viejos: HashSet<u32> = f.iter().map(|y| y.id).collect();
             let mut tab = None;
@@ -47,7 +47,7 @@ impl Editor {
             Ok((s, s))
         })
     }
-    /// Campos de combinación de los párrafos que se editan, en orden.
+    /// Merge fields of the paragraphs being edited, in order.
     pub fn campos_combinar(&self) -> Vec<CampoVisto> {
         let mut por: HashMap<u32, &Parrafo> = HashMap::new();
         for s in &self.doc.secciones {
@@ -73,20 +73,20 @@ impl Editor {
         });
         v
     }
-    /// El documento tal como está, preparado para generar una copia por registro.
+    /// The document as it is, prepared to generate one copy per record.
     pub fn plantilla_combinar(&mut self) -> R<Plantilla> {
         self.q.renovar();
         self.q.poner(&self.parte, self.arbol.escribir());
         let b = self.q.escribir().map_err(err)?;
         Plantilla::nueva(b, &self.parte, &self.arbol)
     }
-    /// Archivo de datos que tiene guardado el documento.
+    /// Data file the document has saved.
     pub fn origen_combinar(&mut self) -> Option<Origen> {
         self.q.renovar();
         let parte = self.parte.clone();
         crate::combinar::leer_origen(&mut self.q, &parte)
     }
-    /// Guarda el archivo de datos en el documento, o lo quita. Queda por guardar, pero no se deshace.
+    /// Saves the data file in the document, or removes it. It is left unsaved, but it is not undoable.
     pub fn poner_origen_combinar(&mut self, o: Option<&Origen>) -> R<()> {
         if self.origen_combinar().as_ref() == o {
             return Ok(());
@@ -96,7 +96,7 @@ impl Editor {
         self.por_guardar();
         Ok(())
     }
-    /// Lo que hay no está guardado en ningún sitio, como un documento generado.
+    /// What there is has not been saved anywhere, like a generated document.
     pub fn por_guardar(&mut self) {
         self.guardado = u64::MAX;
     }

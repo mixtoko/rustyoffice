@@ -13,7 +13,7 @@ fn tabla(v: &[&[&str]]) -> Datos {
 fn datos() -> Datos {
     tabla(&[&["Nombre", "Ciudad", "Dirección 2"], &["Ana", "Madrid", ""], &["", "", ""], &["Luis", "Vigo", "Piso 3"], &["Eva <&>", "Cádiz", ""]])
 }
-/// Textos de los párrafos y número de secciones.
+/// Texts of the paragraphs and number of sections.
 fn leer(b: Vec<u8>) -> (Vec<String>, usize) {
     let mut q = Paquete::de_bytes(b).unwrap();
     let parte = q.principal().unwrap();
@@ -68,7 +68,7 @@ fn inserta_y_genera_tres() {
     assert_eq!(p, "Hola «Nombre», de «Ciudad».");
     let v = e.campos_combinar();
     assert_eq!(v.iter().map(|c| (c.a, c.b, c.campo.nombre.as_str())).collect::<Vec<_>>(), [(5, 15, "Nombre"), (20, 30, "Ciudad")]);
-    // Escribir dentro del párrafo de un campo no obliga a leerlo todo.
+    // Typing inside the paragraph of a field does not force reading everything.
     e.tomar_cambio();
     e.escribir((Sitio { i: 0, ..s.1 }, Sitio { i: 0, ..s.1 }), "¡", &[]).unwrap();
     assert_eq!(e.tomar_cambio(), crate::edicion::Cambio::Parrafo(0, 0));
@@ -89,7 +89,7 @@ fn inserta_y_genera_tres() {
     assert_eq!(t, ["¡Hola Ana, de Madrid.", "Adiós", "¡Hola Luis, de Vigo.", "Adiós", "¡Hola Eva <&>, de Cádiz.", "Adiós"]);
     assert_eq!(n, 3);
     assert_eq!(vistos, [0, 1, 2, 3]);
-    // Sigue siendo el mismo documento, y se puede volver a abrir y combinar.
+    // It is still the same document, and it can be opened and merged again.
     let p2 = Plantilla::de_docx(b).unwrap();
     assert_eq!(leer(p2.generar(&datos(), &[2], &mut sigue).unwrap()).0[0], "¡Hola Eva <&>, de Cádiz.");
     assert!(p.generar(&datos(), &[], &mut sigue).is_err());
@@ -115,13 +115,13 @@ fn campo_complejo_vacio_y_dibujos() {
     assert_eq!(p.nombres(), ["Nombre", "Dirección_2"]);
     let b = p.generar(&datos(), &[0, 1], &mut sigue).unwrap();
     let x = String::from_utf8(Paquete::de_bytes(b.clone()).unwrap().parte("word/document.xml").unwrap()).unwrap();
-    // Sin marcadores ni identificadores repetidos, y con el formato del resultado.
+    // No repeated bookmarks or identifiers, and with the format of the result.
     assert!(!x.contains("_GoBack") && !x.contains("paraId") && !x.contains("fldChar") && !x.contains("continuous"), "{x}");
     assert!(x.contains("<w:r><w:rPr><w:b/></w:rPr><w:t xml:space=\"preserve\">Sra. ANA</w:t></w:r>"), "{x}");
     assert!(x.contains("docPr id=\"100000\"") && x.contains("docPr id=\"100001\"") && !x.contains("id=\"7\""));
     assert_eq!(x.matches("<w:sectPr>").count(), 2);
     let (t, n) = leer(b);
-    // La dirección vacía no deja un párrafo en blanco.
+    // The empty address does not leave a blank paragraph.
     assert_eq!(t, ["Para Sra. ANA", "", "fin", "", "Para Sra. LUIS", "Piso 3", "", "fin"]);
     assert_eq!(n, 2);
 }
@@ -177,12 +177,12 @@ fn origen_en_los_ajustes() {
     let csv = Origen { ruta: "/tmp/d.csv".into(), hoja: None };
     e.poner_origen_combinar(Some(&csv)).unwrap();
     assert_eq!(e.origen_combinar().as_ref(), Some(&csv));
-    // Lo generado ya no está enlazado a los datos.
+    // What was generated is no longer linked to the data.
     let p = e.plantilla_combinar().unwrap();
     let mut g = Paquete::de_bytes(p.generar(&datos(), &[0], &mut sigue).unwrap()).unwrap();
     assert!(!String::from_utf8(g.parte("word/settings.xml").unwrap()).unwrap().contains("mailMerge"));
     assert_eq!(leer_origen(&mut g, "word/document.xml"), None);
-    // Como lo escribe Word, con rutas de Windows: se lee, aunque aquí no exista.
+    // As Word writes it, with Windows paths: it is read, even though it does not exist here.
     let mut q = Paquete::nuevo(&[
         ("word/_rels/document.xml.rels", "<Relationships><Relationship Id=\"rId1\" Type=\"x/settings\" Target=\"settings.xml\"/></Relationships>"),
         ("word/settings.xml", "<w:settings xmlns:w=\"w\"><w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:connectString w:val=\"Provider=Microsoft.ACE.OLEDB.12.0;User ID=Admin;Data Source=C:\\datos.xlsx;Mode=Read\"/><w:query w:val=\"SELECT * FROM `Clientes$`\"/></w:mailMerge></w:settings>"),
@@ -194,7 +194,7 @@ fn origen_en_los_ajustes() {
 fn caracteres_reservados_y_basura() {
     assert!(Plantilla::de_docx(docx("<w:p><w:r><w:t>a\u{E000}0\u{E001}</w:t></w:r></w:p>")).is_err());
     assert!(Plantilla::de_docx(b"no es un zip".to_vec()).is_err());
-    // Un campo sin cerrar no rompe nada.
+    // An unclosed field breaks nothing.
     let p = Plantilla::de_docx(docx("<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText>MERGEFIELD x</w:instrText></w:r><w:r><w:t>y</w:t></w:r></w:p>")).unwrap();
     assert!(p.campos.is_empty());
     assert_eq!(leer(p.generar(&datos(), &[0], &mut sigue).unwrap()).1, 1);

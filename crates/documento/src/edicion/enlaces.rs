@@ -1,10 +1,10 @@
-//! Hipervínculos, marcadores, referencias cruzadas, campos e índice.
+//! Hyperlinks, bookmarks, cross-references, fields and table of contents.
 use super::comentarios::meter_en;
 use super::*;
 
 const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
-/// Campos que se pueden insertar.
+/// Fields that can be inserted.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum CampoNuevo {
     Pagina,
@@ -12,7 +12,7 @@ pub enum CampoNuevo {
     Fecha,
 }
 
-/// Dirección que se acepta para un enlace: web, correo o un marcador (`#nombre`).
+/// Address accepted for a link: web, email or a bookmark (`#nombre`).
 pub fn destino_valido(s: &str) -> Option<String> {
     let s: String = s.trim().chars().filter(|c| !c.is_control()).take(2000).collect();
     if s.is_empty() || s.contains(char::is_whitespace) && !s.starts_with('#') {
@@ -28,10 +28,10 @@ pub fn destino_valido(s: &str) -> Option<String> {
     if s.contains('@') && !s.contains('/') {
         return Some(format!("mailto:{s}"));
     }
-    // Sin esquema, como en el navegador.
+    // Without a scheme, as in the browser.
     (s.contains('.') && !s.contains(':')).then(|| format!("https://{s}"))
 }
-/// Nombre válido de marcador.
+/// Valid bookmark name.
 pub fn nombre_marcador(s: &str) -> String {
     let mut n: String = s.trim().chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).take(40).collect();
     if !n.chars().next().is_some_and(char::is_alphabetic) {
@@ -46,7 +46,7 @@ fn es_enlace_estilo(v: &str) -> bool {
 }
 
 impl Editor {
-    /// Corta el párrafo en una posición hasta arriba del todo. Devuelve el índice donde empieza lo de detrás.
+    /// Splits the paragraph at a position all the way to the top. Returns the index where the second part starts.
     fn cortar_arriba(&mut self, p: &mut Elem, f: &[Fuente], i: u32) -> usize {
         let Some((c, m)) = punto(p, f, i) else {
             return if i == 0 { tras_ppr(p) } else { p.hijos.len() };
@@ -68,7 +68,7 @@ impl Editor {
         }
         pos
     }
-    /// Nueva relación externa del documento.
+    /// New external relationship of the document.
     fn relacion(&mut self, destino: &str) -> R<String> {
         let r = ooxml::partes::rels_de(&self.parte);
         if !self.q.existe(&r) {
@@ -108,7 +108,7 @@ impl Editor {
     pub(super) fn elem_enlace_pub(&mut self, destino: &str) -> R<Elem> {
         self.elem_enlace(destino)
     }
-    /// Hipervínculo sobre lo elegido; sin nada elegido, cambia el del cursor o escribe `texto` enlazado.
+    /// Hyperlink on the selection; with nothing selected, changes the one at the cursor or types `texto` linked.
     pub fn poner_enlace(&mut self, sel: Seleccion, destino: &str, texto: &str) -> R<Seleccion> {
         let d = destino_valido(destino).ok_or("esa dirección no vale: pon una web (https://…), un correo o un marcador")?;
         let (a, b) = self.ordenada(sel);
@@ -121,7 +121,7 @@ impl Editor {
             let f = e.fuentes(a.p);
             let mut b = b;
             if a == b {
-                // El enlace que ya hay en el cursor cambia de destino.
+                // The link already at the cursor changes its target.
                 let dentro = tramos(&f).filter(|(i, y)| y.id != 0 && *i <= a.i && a.i <= i + y.largo).find_map(|(_, y)| {
                     let c = x.camino(y.id)?;
                     (1..c.len()).find_map(|n| x.en(&c[..n]).filter(|z| z.es("hyperlink")).map(|z| z.id))
@@ -154,7 +154,7 @@ impl Editor {
             let medio: Vec<Hijo> = x.hijos.drain(ka..kb).collect();
             for m in medio {
                 match m {
-                    // Sin enlaces dentro de enlaces.
+                    // No links inside links.
                     Hijo::E(y) if y.es("hyperlink") => h.hijos.extend(y.hijos),
                     o => h.hijos.push(o),
                 }
@@ -165,7 +165,7 @@ impl Editor {
             Ok((a, b))
         })
     }
-    /// Da formato a una tirada suelta.
+    /// Formats a single run.
     pub(super) fn formatear_tirada(&mut self, r: &mut Elem, v: &[FormatoC]) {
         let mut pr = match r.hijo("rPr") {
             Some(p) => p.clone(),
@@ -175,7 +175,7 @@ impl Editor {
         r.quitar("rPr");
         r.hijos.insert(0, Hijo::E(pr));
     }
-    /// Color y subrayado de enlace en las tiradas.
+    /// Link colour and underline on the runs.
     fn pintar_enlace(&mut self, h: &mut Elem) {
         let mut v = vec![];
         h.recorrer(&mut |r| {
@@ -191,7 +191,7 @@ impl Editor {
             }
         }
     }
-    /// Quita los enlaces de lo elegido o del cursor, dejando su texto.
+    /// Removes the links from the selection or from the cursor, keeping their text.
     pub fn quitar_enlace(&mut self, sel: Seleccion) -> R<Seleccion> {
         let (a, b) = self.ordenada(sel);
         let ps = self.abarca((a, b));
@@ -247,7 +247,7 @@ impl Editor {
         }
         Ok(r)
     }
-    /// Destino del enlace en una posición.
+    /// Target of the link at a position.
     pub fn enlace_en(&self, s: Sitio) -> Option<String> {
         let p = self.parrafo(s.p)?;
         let mut q = 0;
@@ -261,9 +261,9 @@ impl Editor {
         None
     }
 
-    // ---------- Marcadores y referencias ----------
+    // ---------- Bookmarks and references ----------
 
-    /// Marcadores del documento con el párrafo en el que empiezan; los internos (`_…`) no.
+    /// Bookmarks of the document with the paragraph they start in; not the internal ones (`_…`).
     pub fn marcadores(&self) -> Vec<(String, Sitio)> {
         let mut v = vec![];
         for p in &self.ids {
@@ -278,7 +278,7 @@ impl Editor {
         }
         v
     }
-    /// Dónde está un marcador, también los internos como los del índice.
+    /// Where a bookmark is, including internal ones such as those of the table of contents.
     pub fn ir_a_marcador(&self, nombre: &str) -> Option<Sitio> {
         let nombre = nombre.trim_start_matches('#');
         let p = self.ids.iter().find(|p| {
@@ -316,7 +316,7 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Campo complejo con su último resultado ya puesto.
+    /// Complex field with its last result already set.
     fn campo(&mut self, instr: &str, resultado: &str, rpr: Option<&Elem>) -> Vec<Elem> {
         let mut v = vec![];
         let pr = |e: &mut Self| rpr.map(|r| e.arbol.copia(r));
@@ -342,7 +342,7 @@ impl Editor {
         }
         v
     }
-    /// Número de página, total de páginas o fecha en el cursor.
+    /// Page number, total pages or date at the cursor.
     pub fn insertar_campo(&mut self, sel: Seleccion, c: CampoNuevo, pagina: usize, total: usize) -> R<Seleccion> {
         let (instr, res) = match c {
             CampoNuevo::Pagina => ("PAGE".to_string(), pagina.to_string()),
@@ -367,7 +367,7 @@ impl Editor {
             Ok((s, s))
         })
     }
-    /// Referencia cruzada a un marcador: su texto, o la página donde está.
+    /// Cross-reference to a bookmark: its text, or the page where it is.
     pub fn insertar_referencia(&mut self, sel: Seleccion, nombre: &str, pagina: Option<usize>) -> R<Seleccion> {
         let s = self.ir_a_marcador(nombre).ok_or("ese marcador ya no está")?;
         match pagina {
@@ -380,9 +380,9 @@ impl Editor {
         }
     }
 
-    // ---------- Índice ----------
+    // ---------- Table of contents ----------
 
-    /// Títulos del cuerpo para el índice: párrafo, nivel y texto.
+    /// Headings of the body for the table of contents: paragraph, level and text.
     pub fn titulos(&self) -> Vec<(u32, u8, String)> {
         let mut v = vec![];
         for s in &self.doc.secciones {
@@ -397,7 +397,7 @@ impl Editor {
         }
         v
     }
-    /// El índice que ya hay: su elemento y dónde está en el cuerpo.
+    /// The existing table of contents: its element and where it is in the body.
     fn indice_actual(&self) -> Option<(u32, usize)> {
         let cuerpo = self.arbol.raiz.hijo("body")?;
         cuerpo.hijos.iter().enumerate().find_map(|(i, h)| {
@@ -409,7 +409,7 @@ impl Editor {
     pub fn hay_indice(&self) -> bool {
         self.indice_actual().is_some()
     }
-    /// El índice nuevo, con sus marcadores en los títulos. `pagina` da la página de un párrafo.
+    /// The new table of contents, with its bookmarks on the headings. `pagina` gives the page of a paragraph.
     fn hacer_indice(&mut self, pagina: &dyn Fn(u32) -> Option<usize>) -> R<Elem> {
         let titulos = self.titulos();
         let ancho = self.doc.secciones.first().map_or(451., |s| s.ancho - s.margen[1] - s.margen[3]);
@@ -420,7 +420,7 @@ impl Editor {
         cont.push(tit);
         let n = titulos.len();
         for (k, (p, nivel, texto)) in titulos.into_iter().enumerate() {
-            // Cada título lleva su marcador para que el índice salte a él.
+            // Each heading carries its bookmark so the table of contents jumps to it.
             let marca = self.marca_indice(p);
             let mut par = self.xml(&format!(
                 "<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/><w:ind w:left=\"{}\"/></w:pPr></w:p>",
@@ -455,7 +455,7 @@ impl Editor {
         v.truncate(3);
         v.into_iter().map(Hijo::E).collect()
     }
-    /// Marcador `_Toc…` de un título, poniéndolo si no tiene.
+    /// `_Toc…` bookmark of a heading, setting it if it has none.
     pub(super) fn marca_indice(&mut self, p: u32) -> String {
         let Ok((pp, i, mut x)) = self.donde(p) else { return String::new() };
         if let Some(n) = x.elems().filter(|y| y.es("bookmarkStart")).filter_map(|y| y.atr("name")).find(|n| n.starts_with("_Toc")) {
@@ -471,7 +471,7 @@ impl Editor {
         self.poner_parrafo(pp, i, x);
         nombre
     }
-    /// Pone el índice delante del párrafo del cursor, o lo actualiza si ya hay uno.
+    /// Puts the table of contents before the paragraph at the cursor, or updates it if there is one.
     pub fn insertar_indice(&mut self, sel: Seleccion, pagina: &dyn Fn(u32) -> Option<usize>) -> R<Seleccion> {
         if let Some((cuerpo, i)) = self.indice_actual() {
             return self.paso(sel, false, |e| {

@@ -53,7 +53,7 @@ fn escribir_borrar_y_deshacer() {
     assert!(!e.cambiado());
     while e.deshacer(true).is_some() {}
     assert_eq!(textos(&e), ["Hola ña\tb"]);
-    // Las seis primeras letras son un solo paso.
+    // The first six letters are a single step.
     let mut n = 0;
     while e.deshacer(false).is_some() {
         n += 1;
@@ -70,7 +70,7 @@ fn formato_parte_tiradas() {
     let q = e.parrafo(s.0.p).unwrap();
     let v: Vec<_> = q.trozos.iter().map(|t| (matches!(&t.cont, Cont::Texto(x) if x == "dos"), t.prop.negrita, t.prop.tam)).collect();
     assert_eq!(v, [(false, false, 11.), (true, true, 20.), (false, false, 11.)]);
-    // Lo que se escribe detrás hereda, y quitarlo no deja rastro en el resto.
+    // What is typed after inherits, and removing it leaves no trace in the rest.
     let t = e.escribir((s.1, s.1), "X", &[]).unwrap();
     assert!(e.parrafo(s.0.p).unwrap().trozos.iter().any(|t| matches!(&t.cont, Cont::Texto(x) if x == "dosX")));
     e.escribir(t, "Y", &[FormatoC::Negrita(false)]).unwrap();
@@ -82,7 +82,7 @@ fn formato_parte_tiradas() {
 fn no_se_pierde_nada() {
     let raro = "<w:p w:rsidR=\"00AA\"><w:pPr><w:jc w:val=\"center\"/><w:cosaRara w:val=\"7\"/></w:pPr><w:bookmarkStart w:id=\"1\" w:name=\"aqui\"/><w:r><w:t>antes </w:t></w:r><w:hyperlink r:id=\"rId9\"><w:r><w:t>enlace</w:t></w:r></w:hyperlink><w:bookmarkEnd w:id=\"1\"/><w:r><w:t> después</w:t></w:r></w:p>";
     let mut e = con(raro);
-    // Al final de un enlace se escribe fuera.
+    // At the end of a link, typing goes outside it.
     e.escribir((en(&e, 0, 12), en(&e, 0, 12)), "!", &[]).unwrap();
     let x = xml(&mut e);
     assert!(x.contains("cosaRara") && x.contains("aqui") && x.contains("00AA") && x.contains("<w:t>enlace</w:t>"), "{x}");
@@ -105,7 +105,7 @@ fn secciones_y_tablas() {
     assert_eq!(e.doc.secciones.len(), 2);
     e.partir((en(&e, 0, 3), en(&e, 0, 3))).unwrap();
     assert_eq!((e.doc.secciones.len(), textos(&e)[..2].join("|")), (2, "pri|mera".into()));
-    // Borrar cruzando la tabla entera se la lleva; entre celdas solo vacía.
+    // Deleting across the whole table takes it away; between cells it only empties.
     let (a, b) = (en(&e, 3, 0), en(&e, 4, 1));
     e.borrar((a, b)).unwrap();
     assert_eq!(textos(&e), ["pri", "mera", "medio", "", "", "fin"]);
@@ -118,7 +118,7 @@ fn secciones_y_tablas() {
     e.tabla(en(&e, 4, 0), false, true).unwrap();
     assert_eq!(textos(&e).len(), 6);
     xml(&mut e);
-    // Retroceso detrás de una tabla no la rompe.
+    // Backspace after a table does not break it.
     let f = en(&e, 5, 0);
     assert_eq!(e.borrar_junto(f, -1, false).unwrap().1, f);
     e.borrar((en(&e, 2, 2), f)).unwrap();
@@ -187,7 +187,7 @@ fn saltos_de_palabra() {
     assert_eq!(buscar_en("ÁRBOL árbol", "árbol"), [(0, 6), (7, 13)]);
 }
 
-/// Ediciones al azar: el texto sale como en un modelo simple, se puede deshacer todo y se guarda bien.
+/// Random edits: the text comes out as in a simple model, everything can be undone and it saves well.
 #[test]
 fn azar() {
     let trozos = ["<w:r><w:t>hola </w:t></w:r>", "<w:hyperlink r:id=\"x\"><w:r><w:rPr><w:b/></w:rPr><w:t>enlace ñ</w:t></w:r></w:hyperlink>", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/></w:r>", "<w:ins w:id=\"1\"><w:r><w:t>nuevo</w:t></w:r></w:ins>", "<w:sdt><w:sdtPr><w:id w:val=\"5\"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt>", "<w:r><w:t></w:t></w:r>"];
@@ -333,12 +333,12 @@ fn junto_a_un_campo_se_escribe_fuera() {
                 let a = match n { 0 => "", _ if antes.contains("tab") => "\t", _ => "A" };
                 let b = if tras.is_empty() { "" } else { "B" };
                 assert_eq!(e.logico(p), format!("{a}{s}hoy{s}{b}"), "{k} {antes}");
-                // Sin el campo tiene que quedar todo lo demás.
+                // Without the field, everything else must remain.
                 let x = xml(&mut e);
                 let (ini, fin) = if k == 2 { ("<w:fldSimple", "</w:fldSimple>") } else { ("<w:fldChar w:fldCharType=\"begin\"/>", "<w:fldChar w:fldCharType=\"end\"/>") };
                 let dentro = &x[x.find(ini).unwrap()..x.find(fin).unwrap()];
                 assert!(!dentro.contains(">x"), "{k} {dentro}");
-                // Se puede partir justo ahí y deshacer todo.
+                // It can be split right there and everything undone.
                 e.escribir(en(n + s.len() as u32 + 3), "", &[]).unwrap();
                 while e.puede().0 {
                     e.deshacer(false);
@@ -408,7 +408,7 @@ fn deshacer_hasta_el_tope_sigue_cambiado() {
     assert!(e.cambiado());
 }
 
-// ---------- Control de cambios ----------
+// ---------- Track changes ----------
 
 fn registrando(cuerpo: &str) -> Editor {
     let mut e = con(cuerpo);
@@ -442,7 +442,7 @@ fn registrar_escritura_y_borrado() {
     assert!(e.doc.hay_cambios);
     let x = xml(&mut e);
     assert!(x.contains("w:author=\"Ana\"") && x.matches("<w:ins ").count() == 1, "{x}");
-    // Borrar lo propio lo quita de verdad; lo de antes queda tachado.
+    // Deleting your own text really removes it; earlier text is left struck through.
     s = e.borrar_junto(s.1, -1, false).unwrap();
     assert_eq!(textos(&e), ["Hola nuevomundo"]);
     let mut c = Sitio { i: 4, ..s.1 };
@@ -455,17 +455,17 @@ fn registrar_escritura_y_borrado() {
     let x = xml(&mut e);
     assert_eq!(x.matches("<w:del ").count(), 1, "los borrados seguidos van juntos: {x}");
     assert!(x.contains(">Hola</w:delText>"), "{x}");
-    // Suprimir salta lo borrado.
+    // Delete skips deleted text.
     let d = e.borrar_junto(Sitio { i: 10, ..c }, 1, false).unwrap();
     assert_eq!(d.1.i, 11);
-    // Al releer el archivo guardado sale lo mismo.
+    // Reading the saved file again gives the same.
     let b = e.bytes().unwrap();
     let mut otra = Editor::nuevo(b).unwrap();
     assert_eq!(textos(&otra), ["Hola nuevomundo"]);
     assert_eq!(cambios(&otra), cambios(&e));
     assert!(otra.doc.registrar, "el registro sigue activo al abrirlo");
     otra.doc.registrar = false;
-    // Aceptar todo deja el texto como se ve aceptado.
+    // Accepting everything leaves the text as it looks accepted.
     let s0 = (otra.inicio(), otra.inicio());
     otra.decidir_todos(s0, true).unwrap();
     assert_eq!(textos(&otra), [" nuevoundo"]);
@@ -488,19 +488,19 @@ fn registrar_parrafos_y_decidir_uno() {
     e.escribir(s, "medio", &[]).unwrap();
     assert_eq!(textos(&e), ["uno", "medio", "dos"]);
     assert!(xml(&mut e).contains("<w:rPr><w:ins "));
-    // Borrar entre párrafos marca la marca de párrafo como borrada.
+    // Deleting between paragraphs marks the paragraph mark as deleted.
     e.borrar((en(&e, 1, 5), en(&e, 2, 1))).unwrap();
     assert_eq!(textos(&e), ["uno", "medio", "dos"]);
     assert!(xml(&mut e).contains("<w:rPr><w:del "));
-    // Siguiente cambio desde el principio: el salto de párrafo insertado.
+    // Next change from the beginning: the inserted paragraph break.
     let c = e.siguiente_cambio(e.inicio(), 1).unwrap();
     assert_eq!((c.0.i, c.1.i), (3, 3));
     let c2 = e.siguiente_cambio(c.1, 1).unwrap();
     assert_eq!((c2.0.i, c2.1.i), (0, 5));
-    // Rechazar la inserción del párrafo junta los dos primeros.
+    // Rejecting the paragraph insertion joins the first two.
     e.decidir(c, false).unwrap();
     assert_eq!(textos(&e), ["unomedio", "dos"]);
-    // Aceptar el borrado de la marca junta con el siguiente.
+    // Accepting the deletion of the mark joins with the next one.
     e.decidir_todos((e.inicio(), e.inicio()), true).unwrap();
     assert_eq!(textos(&e), ["unomedioos"]);
     e.deshacer(false).unwrap();
@@ -512,7 +512,7 @@ fn registrar_parrafos_y_decidir_uno() {
 fn escribir_junto_a_lo_borrado_sin_registrar() {
     let mut e = con("<w:p><w:r><w:t>ab</w:t></w:r><w:del w:id='1' w:author='Luis'><w:r><w:delText>XY</w:delText></w:r></w:del><w:r><w:t>cd</w:t></w:r></w:p>");
     assert_eq!(textos(&e), ["abXYcd"]);
-    // Escrito justo detrás de lo borrado no queda borrado.
+    // Typed right after deleted text is not left deleted.
     e.escribir((en(&e, 0, 4), en(&e, 0, 4)), "z", &[]).unwrap();
     e.escribir((en(&e, 0, 3), en(&e, 0, 3)), "q", &[]).unwrap();
     assert_eq!(textos(&e), ["abXqYzcd"]);
@@ -530,7 +530,7 @@ fn copiar_sin_lo_borrado() {
     assert!(!o.contains("XY") && !o.contains("ins") && o.contains("cd"), "{o}");
 }
 
-// ---------- Comentarios, notas, enlaces, marcadores, índice y párrafo ----------
+// ---------- Comments, notes, links, bookmarks, table of contents and paragraph ----------
 
 fn parte(e: &mut Editor, n: &str) -> String {
     let b = e.bytes().unwrap();
@@ -549,7 +549,7 @@ fn comentarios_responder_resolver_y_borrar() {
     assert_eq!((c.autor.as_str(), c.texto.as_str(), c.iniciales.as_str()), ("Ana Pi", "Revisar\nesto", "AP"));
     assert_eq!(e.comentario_en(en(&e, 0, 7)), Some(0));
     assert_eq!(e.comentario_en(en(&e, 0, 12)), None);
-    // Sin nada elegido, la palabra del cursor.
+    // With nothing selected, the word at the cursor.
     e.comentar((en(&e, 0, 13), en(&e, 0, 13)), "otro").unwrap();
     assert_eq!(e.comentario_en(en(&e, 0, 12)), Some(1));
     let s0 = (e.inicio(), e.inicio());
@@ -562,7 +562,7 @@ fn comentarios_responder_resolver_y_borrar() {
     e.cambiar_comentario(s0, 0, "Revisado").unwrap();
     assert_eq!(e.doc.comentarios[0].texto, "Revisado");
     assert!(e.doc.comentarios[0].resuelto, "cambiar el texto no pierde lo resuelto");
-    // Al guardar y volver a abrir sigue todo.
+    // After saving and opening again everything is still there.
     let b = e.bytes().unwrap();
     let mut o = Editor::nuevo(b).unwrap();
     let v: Vec<(String, Option<usize>, bool)> = o.doc.comentarios.iter().map(|c| (c.texto.clone(), c.padre, c.resuelto)).collect();
@@ -570,7 +570,7 @@ fn comentarios_responder_resolver_y_borrar() {
     assert!(v.contains(&("Revisado".into(), None, true)) && v.contains(&("De acuerdo".into(), Some(0), false)));
     let x = parte(&mut o, "word/_rels/document.xml.rels");
     assert!(x.contains("commentsExtended") && x.contains("schemas.microsoft.com/office/2011"), "{x}");
-    // Borrar el primero se lleva su respuesta y sus marcas.
+    // Deleting the first one takes its reply and its marks.
     o.borrar_comentario((o.inicio(), o.inicio()), 0).unwrap();
     assert_eq!(o.doc.comentarios.len(), 1);
     assert_eq!(o.doc.comentarios[0].texto, "otro");
@@ -591,14 +591,14 @@ fn notas_al_pie_y_al_final() {
     let s = e.insertar_nota((en(&e, 0, 7), en(&e, 0, 7)), false).unwrap();
     assert_eq!(e.doc.notas.len(), 1);
     assert_eq!(e.doc.notas[0].marca, "1");
-    // El cursor queda en la nota, y se escribe en ella.
+    // The cursor ends up in the note, and typing goes into it.
     assert!(!e.en_cuerpo(s.1.p));
     e.escribir(s, "Fuente: yo", &[]).unwrap();
     assert_eq!(e.referencia_de_nota(s.1.p).map(|r| r.i), Some(8));
     let t = |e: &Editor| e.doc.notas.iter().map(|n| { let mut v = vec![]; parrafos(&n.bloques, &mut |p| v.push(p.texto())); v.join("|") }).collect::<Vec<_>>();
     assert_eq!(t(&e), ["1 Fuente: yo"]);
     e.insertar_nota((en(&e, 0, 0), en(&e, 0, 0)), false).unwrap();
-    // La numeración sigue el orden del texto.
+    // The numbering follows the order of the text.
     assert_eq!(e.doc.notas.iter().map(|n| n.marca.as_str()).collect::<Vec<_>>().len(), 2);
     e.insertar_nota((en(&e, 1, 7), en(&e, 1, 7)), true).unwrap();
     assert!(e.doc.notas.iter().any(|n| n.final_));
@@ -617,13 +617,13 @@ fn enlaces_marcadores_y_referencias() {
     assert_eq!(e.enlace_en(en(&e, 0, 5)).as_deref(), Some("https://ejemplo.org"));
     assert_eq!(textos(&e)[0], "Ver la web de antes");
     assert!(e.poner_enlace((en(&e, 0, 0), en(&e, 0, 2)), "javascript:alert(1)", "").is_err());
-    // Cambiar el destino desde el cursor.
+    // Change the target from the cursor.
     e.poner_enlace((en(&e, 0, 6), en(&e, 0, 6)), "https://otro.es", "").unwrap();
     assert_eq!(e.enlace_en(en(&e, 0, 5)).as_deref(), Some("https://otro.es"));
     e.quitar_enlace((en(&e, 0, 6), en(&e, 0, 6))).unwrap();
     assert_eq!(e.enlace_en(en(&e, 0, 5)), None);
     assert!(!xml(&mut e).contains("hyperlink"));
-    // Enlace nuevo sin nada elegido: escribe el texto.
+    // New link with nothing selected: types the text.
     e.poner_enlace((en(&e, 1, 5), en(&e, 1, 5)), "ana@correo.es", "").unwrap();
     assert_eq!(textos(&e)[1], "Aquíana@correo.es");
     assert_eq!(e.enlace_en(en(&e, 1, 8)).as_deref(), Some("mailto:ana@correo.es"));
@@ -653,7 +653,7 @@ fn indice_con_titulos() {
     let m = x.split("w:anchor=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
     let destino = e.ir_a_marcador(&m).unwrap();
     assert_eq!(e.logico(destino.p), "Uno");
-    // Actualizar no pone otro: cambia el que hay.
+    // Updating does not add another one: it changes the existing one.
     e.insertar_indice((e.inicio(), e.inicio()), &|_| Some(9)).unwrap();
     let v = textos(&e);
     assert!(v.iter().any(|x| x.contains("Uno\t9")) && !v.iter().any(|x| x.contains("\t4")), "{v:?}");
@@ -695,7 +695,7 @@ fn pegar_html_y_exportar() {
     assert!(txt.contains("x\ty\n") && txt.contains("Texto fuerte y web\n"), "{txt}");
     let html = crate::exportar::html(&e.doc, "Prueba <1>");
     assert!(html.contains("<title>Prueba &lt;1&gt;</title>") && html.contains("<b>fuerte</b>") && html.contains("<a href=\"https://a.es\">web</a>") && html.contains("<ul>") && html.contains("<table"), "{html}");
-    // Copiar lo elegido como HTML.
+    // Copy the selection as HTML.
     let k = v.iter().position(|x| x.starts_with("Texto")).unwrap();
     let c = e.html_de((en(&e, k, 6), en(&e, k, 12)));
     assert!(c.contains("<p><b>fuerte</b></p>"), "{c}");
@@ -703,7 +703,7 @@ fn pegar_html_y_exportar() {
     assert_eq!(textos(&e), ["Antes después"]);
 }
 
-/// Deja documentos con cambios, comentarios, notas e índice en `FOLIO_MUESTRAS` para abrirlos con LibreOffice.
+/// Leaves documents with changes, comments, notes and a table of contents in `FOLIO_MUESTRAS` to open them with LibreOffice.
 #[test]
 #[ignore]
 fn muestras_para_libreoffice() {
@@ -740,13 +740,13 @@ fn nota_en_texto_borrado_y_comentarios_sin_recomponer() {
     let mut e = registrando(&p("Hola mundo"));
     e.borrar((en(&e, 0, 0), en(&e, 0, 4))).unwrap();
     e.doc.registrar = false;
-    // Dentro de lo borrado, la nota va detrás.
+    // Inside deleted text, the note goes after it.
     let s = e.insertar_nota((en(&e, 0, 2), en(&e, 0, 2)), false).unwrap();
     assert!(!e.en_cuerpo(s.1.p));
     assert_eq!(e.doc.notas.len(), 1);
     e.comentar((en(&e, 0, 6), en(&e, 0, 10)), "Uno").unwrap();
     e.tomar_cambio();
-    // Cambiar el texto de un comentario no mueve el documento.
+    // Changing the text of a comment does not move the document.
     e.cambiar_comentario((e.inicio(), e.inicio()), 0, "Dos").unwrap();
     assert_eq!(e.tomar_cambio(), Cambio::Comentarios);
     assert_eq!(e.doc.comentarios[0].texto, "Dos");
@@ -769,7 +769,7 @@ fn buscar_con_opciones() {
     let (n, _) = e.reemplazar("casa", "piso", None, (e.inicio(), e.inicio())).unwrap();
     assert_eq!(n, 2);
     assert_eq!(textos(&e), ["Casa casas piso", "piso"]);
-    // Todo de una vez se deshace de una vez.
+    // Everything done at once is undone at once.
     e.deshacer(false).unwrap();
     assert_eq!(textos(&e), ["Casa casas casa", "casa"]);
     // With a regular expression each place gets its own replacement.
@@ -801,7 +801,7 @@ fn desde_el_encabezado() {
     parrafos(&z, &mut |p| id = p.id);
     assert!(e.en_zona(id));
     let s = (Sitio { p: id, i: 6 }, Sitio { p: id, i: 6 });
-    // Campos, primera página distinta y nada de saltos de página en el encabezado.
+    // Fields, different first page and no page breaks in the header.
     let s = e.insertar_campo(s, CampoNuevo::Pagina, 3, 9).unwrap();
     assert!(e.escribir(s, "\u{c}", &[]).is_err());
     e.primera_distinta(s, true).unwrap();

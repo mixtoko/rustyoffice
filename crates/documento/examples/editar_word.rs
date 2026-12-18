@@ -1,4 +1,4 @@
-//! Edita en memoria copias de los documentos dados y comprueba que se guardan. Solo enseña recuentos.
+//! Edits copies of the given documents in memory and checks that they save. Only shows counts.
 use documento::{edicion::*, parrafos, Documento};
 use std::time::Instant;
 

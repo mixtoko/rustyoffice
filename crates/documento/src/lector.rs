@@ -7,9 +7,9 @@ use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 const EMU: f32 = 12700.;
-/// Imágenes ya leídas, por parte.
+/// Images already read, per part.
 pub type Imagenes = HashMap<String, Option<Arc<Vec<u8>>>>;
-/// Partes ya analizadas, con los identificadores de sus elementos para poder editarlas.
+/// Parts already parsed, with the identifiers of their elements so they can be edited.
 pub type Partes = HashMap<String, Nodo>;
 const MAX_ANIDADO: usize = 40;
 
@@ -21,15 +21,15 @@ enum TipoCampo {
 }
 struct Campo {
     instr: String,
-    /// Ya pasó el separador: lo que sigue es el resultado.
+    /// Already past the separator: what follows is the result.
     resultado: bool,
     tipo: TipoCampo,
     enlace: Option<Arc<str>>,
-    /// Lo que enseña una casilla o un desplegable de formulario.
+    /// What a form checkbox or drop-down shows.
     control: Option<String>,
 }
 
-/// Estilo de una forma VML: `width:10pt;height:5pt`.
+/// Style of a VML shape: `width:10pt;height:5pt`.
 struct EstiloVml<'a>(HashMap<&'a str, &'a str>);
 impl<'a> EstiloVml<'a> {
     fn de(n: &'a Nodo) -> Self {
@@ -38,13 +38,13 @@ impl<'a> EstiloVml<'a> {
     fn es(&self, k: &str, v: &str) -> bool {
         self.0.get(k) == Some(&v)
     }
-    /// Número y unidad.
+    /// Number and unit.
     fn partes(&self, k: &str) -> Option<(f32, &'a str)> {
         let v = self.0.get(k)?;
         let i = v.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(v.len());
         Some((v[..i].trim().parse().ok().filter(|x: &f32| x.is_finite())?, &v[i..]))
     }
-    /// En puntos.
+    /// In points.
     fn medida(&self, k: &str) -> Option<f32> {
         let (x, u) = self.partes(k)?;
         let k = match u {
@@ -57,7 +57,7 @@ impl<'a> EstiloVml<'a> {
         Some((x * k).clamp(-4000., 4000.))
     }
 }
-/// Pareja de números `a,b`.
+/// Pair of numbers `a,b`.
 fn pareja(n: &Nodo, k: &str) -> Option<(f32, f32)> {
     let (a, b) = n.atr(k)?.split_once(',')?;
     let f = |s: &str| s.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse::<f32>().ok().filter(|x| x.is_finite());
@@ -67,7 +67,7 @@ fn pareja(n: &Nodo, k: &str) -> Option<(f32, f32)> {
 struct Lec<'a> {
     q: &'a mut Paquete,
     extra: &'a Partes,
-    /// Cambio registrado en el que está lo que se lee.
+    /// Tracked change containing what is being read.
     revision: Option<Arc<Revision>>,
     hay_cambios: bool,
     e: Estilos,
@@ -75,23 +75,23 @@ struct Lec<'a> {
     rels: Relaciones,
     campos: Vec<Campo>,
     notas: Vec<Nota>,
-    /// Contenido de notas por (final, id), y sus relaciones.
+    /// Note content by (endnote, id), and their relationships.
     origen: HashMap<(bool, String), Nodo>,
     rels_notas: [Relaciones; 2],
     cuenta_notas: [i64; 2],
     formato_notas: [String; 2],
     marca_nota: Option<String>,
-    /// Identificador de cada comentario y su posición en la lista.
+    /// Identifier of each comment and its position in the list.
     comentarios: HashMap<String, usize>,
-    /// Los que abarcan lo que se lee.
+    /// Those that span what is being read.
     abiertos: Vec<String>,
     imagenes: Imagenes,
     avisos: BTreeSet<String>,
     prof: usize,
     en_nota: bool,
-    /// Dentro de texto borrado: solo cuentan los límites de los campos.
+    /// Inside deleted text: only field boundaries count.
     borrado: bool,
-    /// Del párrafo que se lee.
+    /// Of the paragraph being read.
     fuentes: Vec<Fuente>,
 }
 
@@ -171,7 +171,7 @@ impl Lec<'_> {
         }
     }
 
-    /// Añade contenido y apunta de qué elemento sale.
+    /// Adds content and records which element it comes from.
     fn pon(&mut self, v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont, id: u32, texto: bool) {
         let largo = c.largo() as u32;
         if largo > 0 {
@@ -186,7 +186,7 @@ impl Lec<'_> {
         let id = pp.hijo("pStyle").and_then(|s| s.atr("val"));
         let (mut p, base) = self.e.parrafo(id, est);
         let num_estilo = p.num;
-        // Primero el numerado, que cede ante la sangría propia del párrafo.
+        // The numbering one first, which yields to the paragraph's own indent.
         let mut directa = p.clone();
         self.e.aplicar_p(&mut directa, pp);
         p.num = directa.num;
@@ -234,7 +234,7 @@ impl Lec<'_> {
         let mut trozos = vec![];
         self.contenido(n, &base, None, &mut trozos);
         crate::formulas::ajustar(n, &mut p, &trozos);
-        // Un campo que no se cierra ocultaría el resto del documento.
+        // A field that is never closed would hide the rest of the document.
         if let Some(i) = self.campos.iter().position(|k| !k.resultado || k.tipo != TipoCampo::Otro) {
             let k = self.campos.drain(i..).next();
             self.avisar("campo sin cerrar: puede faltar o sobrar texto");
@@ -246,7 +246,7 @@ impl Lec<'_> {
             }
         }
         let fuentes = std::mem::replace(&mut self.fuentes, antes);
-        // Solo hacen falta para editar.
+        // Only needed for editing.
         let fuentes = if n.id == 0 { vec![] } else { fuentes };
         Parrafo { prop: p, trozos, fin: fin.into(), marca, id: n.id, fuentes, cambio_marca }
     }
@@ -283,7 +283,7 @@ impl Lec<'_> {
                     self.hay_cambios = true;
                     let borra = x.es("del") || x.es("moveFrom");
                     let r = Arc::new(revision(x, if borra { TipoRev::Borrado } else { TipoRev::Insertado }));
-                    // Lo borrado dentro de algo insertado sigue siendo borrado.
+                    // What is deleted inside something inserted is still deleted.
                     let antes = (self.revision.clone(), self.borrado);
                     if borra || !self.borrado {
                         self.revision = Some(r);
@@ -376,7 +376,7 @@ impl Lec<'_> {
                         k.instr.push_str(&x.texto);
                     }
                 }
-                // Dentro de las instrucciones de un campo, o del resultado de uno que se recalcula.
+                // Inside the instructions of a field, or the result of one that is recalculated.
                 _ if self.campos.iter().any(|k| !k.resultado || k.tipo != TipoCampo::Otro) => {}
                 "delText" if self.borrado && !c.oculto => self.pon(v, c, Cont::Texto(x.texto.clone()), x.id, true),
                 "tab" if self.borrado && !c.oculto => self.pon(v, c, Cont::Tab, x.id, false),
@@ -455,7 +455,7 @@ impl Lec<'_> {
         let campos = std::mem::take(&mut self.campos);
         self.marca_nota = Some(marca.clone());
         self.en_nota = true;
-        // La nota es otro texto: no está dentro de los comentarios ni de los cambios de su referencia.
+        // The note is another text: it is not inside the comments or changes of its reference.
         let abiertos = std::mem::take(&mut self.abiertos);
         let revision = self.revision.take();
         let bloques = self.bloques(&n, &[]);
@@ -499,7 +499,7 @@ impl Lec<'_> {
                 recorte[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
             }
         }
-        // Con borde, va dentro de un marco.
+        // With a border, it goes inside a frame.
         let ln = n.ruta(&["spPr", "ln"]);
         let color = ln.and_then(|l| l.hijo("solidFill")).and_then(|f| self.e.tema.color_dml(f));
         if let (Some(c), false) = (color, matches!(d, Dibujo::Hueco(_))) {
@@ -546,7 +546,7 @@ impl Lec<'_> {
             }
             None => vec![],
         };
-        // Las formas que no son un rectángulo ni una elipse llevan su contorno aparte.
+        // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let caja = Dibujo::Caja { bloques, fondo: None, borde: None, margen, vertical: vertical_caja(cuerpo), elipse: false };
             return Dibujo::Figura { geometria: geo.into(), fondo, borde: color.map(|c| (grosor, c)), dentro: Some(Box::new(caja)) };
@@ -671,7 +671,7 @@ impl Lec<'_> {
         Some(Objeto { ancho: w, alto: h, ancla, dibujo })
     }
 
-    /// Dibujos antiguos (VML).
+    /// Old drawings (VML).
     fn vml(&mut self, n: &Nodo) -> Option<Objeto> {
         let es = |x: &Nodo| matches!(&*x.nombre, "shape" | "rect" | "roundrect" | "oval" | "line" | "group");
         let s = n.hijos.iter().find(|x| es(x)).or_else(|| {
@@ -725,7 +725,7 @@ impl Lec<'_> {
         Some(Objeto { ancho: w, alto: h, ancla, dibujo })
     }
 
-    /// Contenido de una forma VML, sin su tamaño.
+    /// Content of a VML shape, without its size.
     fn forma_vml(&mut self, s: &Nodo, incrustado: bool) -> Option<Dibujo> {
         let no = |k: &str| matches!(s.atr(k), Some("f" | "false"));
         let col = |k: &str, d| s.atr(k).and_then(|c| ooxml::tema::hex(c.split(' ').next()?)).unwrap_or(d);
@@ -756,7 +756,7 @@ impl Lec<'_> {
         None
     }
 
-    /// Las formas de un grupo van en las unidades de `coordsize`, no en puntos.
+    /// The shapes of a group are in `coordsize` units, not in points.
     fn grupo_vml(&mut self, g: &Nodo, w: f32, h: f32) -> Dibujo {
         let mut v = vec![];
         self.prof += 1;
@@ -802,7 +802,7 @@ impl Lec<'_> {
         let id = tp.hijo("tblStyle").and_then(|s| s.atr("val")).map(String::from).or(self.e.def_tabla.clone());
         let cadena: Vec<Nodo> = id.map(|i| self.e.cadena(&i).into_iter().cloned().collect()).unwrap_or_default();
         let tema = self.e.tema.clone();
-        // Bordes: arriba, derecha, abajo, izquierda, interior horizontal, interior vertical.
+        // Borders: top, right, bottom, left, inside horizontal, inside vertical.
         const LADOS: [&str; 6] = ["top", "right", "bottom", "left", "insideH", "insideV"];
         let leer_bordes = |b: Option<&Nodo>, d: &mut [Option<Lado>; 6]| {
             let Some(b) = b else { return };
@@ -1019,7 +1019,7 @@ impl Lec<'_> {
             s.dist_cabecera = twips(m, "header").unwrap_or(36.).max(0.);
             s.dist_pie = twips(m, "footer").unwrap_or(36.).max(0.);
         }
-        // Márgenes imposibles: siempre queda sitio para el texto.
+        // Impossible margins: there is always room left for the text.
         if s.margen[1] + s.margen[3] > s.ancho - 20. {
             s.margen[1] = 10f32.min(s.ancho / 10.);
             s.margen[3] = s.margen[1];
@@ -1155,7 +1155,7 @@ fn colorear(b: &mut [Bloque], c: Color) {
     }
 }
 
-/// Valor de una casilla o un desplegable; los campos de texto ya traen el suyo.
+/// Value of a checkbox or a drop-down; text fields already bring their own.
 fn control(f: &Nodo) -> Option<String> {
     let num = |n: &Nodo, k: &str| n.hijo(k).and_then(|x| x.num::<usize>("val"));
     if let Some(k) = f.hijo("checkBox") {
@@ -1173,7 +1173,7 @@ fn poner(v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont) {
         if s.is_empty() {
             return;
         }
-        // Word parte el texto en trozos iguales: se juntan.
+        // Word splits the text into identical runs: they are joined.
         if let Some(Trozo { prop, cont: Cont::Texto(u) }) = v.last_mut() {
             if Arc::ptr_eq(prop, p) || prop == p {
                 u.push_str(s);
@@ -1189,7 +1189,7 @@ fn revision(x: &Nodo, tipo: TipoRev) -> Revision {
     Revision { tipo, autor: t("author"), fecha: t("date") }
 }
 
-/// Comentarios por identificador, y su lista con respuestas y si están resueltos.
+/// Comments by identifier, and their list with replies and whether they are resolved.
 fn leer_comentarios(c: Option<Nodo>, ext: Option<Nodo>) -> (HashMap<String, usize>, Vec<Comentario>) {
     let (mut ids, mut v, mut por_parrafo) = (HashMap::new(), vec![], HashMap::new());
     for c in c.iter().flat_map(|c| c.todos("comment")) {
@@ -1234,24 +1234,24 @@ impl Documento {
     pub fn abrir(p: &Path) -> Result<Documento, Error> {
         Self::de_paquete(&mut Paquete::abrir(p)?)
     }
-    /// Lee el documento de un paquete ya abierto (por ejemplo, uno traducido en memoria).
+    /// Reads the document from an already opened package (for example, one translated in memory).
     pub fn de_paquete(q: &mut Paquete) -> Result<Documento, Error> {
         let parte = q.principal()?;
         let n = q.xml(&parte)?;
         Self::leer(q, &parte, &n, &mut HashMap::new())
     }
-    /// Lee el documento a partir de su contenido ya analizado. Las imágenes se reutilizan.
+    /// Reads the document from its already parsed content. Images are reused.
     pub fn leer(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes) -> Result<Documento, Error> {
         Self::leer_con(q, parte, n, imagenes, &HashMap::new())
     }
-    /// Solo los comentarios, para cuando cambian sin tocar el texto.
+    /// Only the comments, for when they change without touching the text.
     pub fn comentarios_con(q: &mut Paquete, parte: &str, extra: &Partes) -> Vec<Comentario> {
         let rels = q.relaciones(parte);
         let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
         let xml_de = |q: &mut Paquete, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
         leer_comentarios(xml_de(q, "comments"), xml_de(q, "commentsExtended")).1
     }
-    /// Como `leer`, con otras partes ya analizadas (notas, comentarios, encabezados) que mandan sobre las del paquete.
+    /// Like `leer`, with other already parsed parts (notes, comments, headers) that take precedence over those of the package.
     pub fn leer_con(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes, extra: &Partes) -> Result<Documento, Error> {
         let cuerpo = n.hijo("body").filter(|_| n.es("document")).ok_or_else(|| Error::Danado("no es un documento de Word".into()))?;
         let rels = q.relaciones(parte);
@@ -1335,7 +1335,7 @@ impl Documento {
         };
         let mut zonas = HashMap::new();
         let mut bloques: Vec<Bloque> = vec![];
-        // Las secciones terminan en el párrafo que lleva sus propiedades.
+        // Sections end at the paragraph that carries their properties.
         for x in &cuerpo.hijos {
             if x.es("sectPr") {
                 let mut s = l.seccion(x, d.secciones.last(), &mut zonas);
@@ -1440,7 +1440,7 @@ mod pruebas {
             &[],
         );
         let p = par(&d, 0);
-        // Lo borrado se lee, marcado, para enseñarlo tachado.
+        // Deleted text is read, marked, to show it struck through.
         assert_eq!(p.texto(), "abxhoy");
         let t: Vec<_> = p.trozos.iter().take(3).map(|t| t.prop.cambio.as_ref().map(|c| c.tipo)).collect();
         assert_eq!(t, [None, Some(TipoRev::Insertado), Some(TipoRev::Borrado)]);
@@ -1457,7 +1457,7 @@ mod pruebas {
         let d = doc(&format!("<w:p>{pag}</w:p><w:p><w:r><w:t>sigue</w:t></w:r></w:p>"), &[]);
         assert!(matches!(par(&d, 0).trozos[0].cont, Cont::NumPagina));
         assert_eq!((par(&d, 1).texto(), d.avisos.len()), ("sigue".into(), 1));
-        // Un campo normal puede ocupar varios párrafos, como un índice.
+        // A normal field can span several paragraphs, like a table of contents.
         let d = doc(&format!("<w:p>{}<w:r><w:instrText>TOC</w:instrText></w:r>{}<w:r><w:t>uno</w:t></w:r></w:p><w:p><w:r><w:t>dos</w:t></w:r>{}</w:p>", fc("begin"), fc("separate"), fc("end")), &[]);
         assert_eq!((par(&d, 0).texto(), par(&d, 1).texto(), d.avisos.len()), ("uno".into(), "dos".into(), 0));
     }

@@ -1,4 +1,4 @@
-//! Edición de un documento sobre su XML original: solo cambia lo que se toca.
+//! Editing of a document on top of its original XML: only what is touched changes.
 use crate::*;
 use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
 use ooxml::Paquete;
@@ -35,13 +35,13 @@ fn err(e: Error) -> String {
 }
 pub(crate) const MAX_PASOS: usize = 500;
 
-/// Posición en un párrafo, en bytes de `Parrafo::logico`.
+/// Position in a paragraph, in bytes of `Parrafo::logico`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct Sitio {
     pub p: u32,
     pub i: u32,
 }
-/// Punto de partida y cursor.
+/// Anchor and cursor.
 pub type Seleccion = (Sitio, Sitio);
 
 #[derive(Clone, Debug, PartialEq)]
@@ -59,17 +59,17 @@ pub enum FormatoC {
 #[derive(Clone, Debug, PartialEq)]
 pub enum FormatoP {
     Alin(Alin),
-    /// Clave de `Editor::estilos`.
+    /// Key of `Editor::estilos`.
     Estilo(String),
-    /// Con viñetas o numerada; sin valor, ninguna.
+    /// Bulleted or numbered; without a value, none.
     Lista(Option<bool>),
     Nivel(i32),
     Interlineado(f32),
-    /// Todo lo del diálogo de párrafo.
+    /// Everything in the paragraph dialog.
     Datos(DatosParrafo),
 }
 
-/// Cambio de unos hijos por otros. Aplicarlo da el contrario.
+/// Replacement of some children with others. Applying it gives the opposite one.
 struct Sust {
     padre: u32,
     i: usize,
@@ -81,19 +81,19 @@ struct Paso {
     cambios: Vec<Sust>,
     antes: Seleccion,
     despues: Seleccion,
-    /// Lo siguiente que se teclee a continuación se junta con este paso.
+    /// What is typed next is merged with this step.
     abierto: bool,
 }
-/// Párrafos copiados con su formato.
+/// Paragraphs copied with their format.
 #[derive(Clone, Debug)]
 pub struct Recorte(pub(crate) Vec<Elem>);
 
-/// Otra parte que se edita junto al documento: notas, comentarios, encabezados y pies.
-/// Sus elementos llevan identificadores del mismo árbol principal, para no repetirlos.
+/// Another part edited together with the document: notes, comments, headers and footers.
+/// Its elements carry identifiers from the same main tree, so they are not repeated.
 pub(crate) struct Parte {
     pub nombre: String,
     pub arbol: Arbol,
-    /// Cambiada desde que se escribió en el paquete.
+    /// Changed since it was written into the package.
     pub sucia: bool,
 }
 
@@ -102,61 +102,61 @@ pub struct Editor {
     pub(crate) parte: String,
     pub(crate) arbol: Arbol,
     pub(crate) otras: Vec<Parte>,
-    /// Grupo de cada párrafo editable: los movimientos no pasan del cuerpo a una nota.
+    /// Group of each editable paragraph: movements do not cross from the body into a note.
     grupos: HashMap<u32, u32>,
-    /// Autor de los cambios registrados.
+    /// Author of the tracked changes.
     pub autor: String,
-    /// Opciones de buscar y reemplazar.
+    /// Find and replace options.
     pub busqueda: Busqueda,
-    /// Siguiente identificador de cambio o comentario; 0 si aún no se ha buscado.
+    /// Next change or comment identifier; 0 if it has not been looked up yet.
     sig_rev: u64,
-    /// Prefijo de los elementos de Word.
+    /// Prefix of the Word elements.
     pre: String,
     imagenes: Imagenes,
     pub doc: Documento,
-    /// Párrafos editables, en orden.
+    /// Editable paragraphs, in order.
     ids: Vec<u32>,
     orden: HashMap<u32, usize>,
-    /// Hay controles con su valor en otra parte, o con un texto de relleno.
+    /// There are controls with their value in another part, or with placeholder text.
     enlazados: bool,
     curso: Vec<Sust>,
     hechos: Vec<Paso>,
     deshechos: Vec<Paso>,
     sig: u64,
-    /// Estado en el que queda el documento al deshacerlo todo.
+    /// State the document is left in when everything is undone.
     base: u64,
     guardado: u64,
     tocados: HashSet<u32>,
-    /// Lo cambiado desde la última lectura.
+    /// What changed since the last read.
     pend: Pendiente,
-    /// Lo cambiado desde la última vez que se preguntó.
+    /// What changed since the last time it was asked.
     cambio: Cambio,
 }
-/// Párrafos sustituidos (antes y después) desde la última lectura, si no hay más cambios.
+/// Paragraphs replaced (before and after) since the last read, if there are no other changes.
 #[derive(Default)]
 struct Pendiente {
     todo: bool,
-    /// Solo ha cambiado el texto o el estado de algún comentario.
+    /// Only the text or the state of some comment has changed.
     comentarios: bool,
     parrafos: Vec<(Elem, Elem)>,
     /// A paragraph cut in two (Enter): before, and the two halves.
     partidos: Vec<(Elem, Elem, Elem)>,
 }
-/// Qué parte del documento hay que volver a componer.
+/// Which part of the document has to be laid out again.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Cambio {
     Nada,
-    /// Un solo párrafo del cuerpo: sección y bloque.
+    /// A single body paragraph: section and block.
     Parrafo(usize, usize),
     /// A body paragraph (section and block) cut in two: it and the next block are new.
     Partido(usize, usize),
-    /// Solo los comentarios, que no mueven el texto.
+    /// Only the comments, which do not move the text.
     Comentarios,
     Todo,
 }
-/// Lo que depende de lo que hay antes en el documento, o influye en lo de después.
+/// What depends on what comes earlier in the document, or affects what comes after.
 fn depende(e: &Elem) -> bool {
-    // Un campo de combinación enseña siempre lo mismo.
+    // A merge field always shows the same.
     if e.es("fldSimple") && e.atr("instr").is_some_and(|i| crate::combinar::leer_campo(&i).is_some()) {
         return e.elems().any(depende);
     }
@@ -176,7 +176,7 @@ const ORDEN_P: &[&str] = &[
     "wordWrap", "overflowPunct", "topLinePunct", "autoSpaceDE", "autoSpaceDN", "bidi", "adjustRightInd", "snapToGrid", "spacing", "ind", "contextualSpacing", "mirrorIndents",
     "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange",
 ];
-/// Nombre interno, nombre a la vista, y propiedades si hay que crearlo.
+/// Internal name, display name, and properties if it has to be created.
 const ESTILOS: [(&str, &str, &str, &str); 8] = [
     ("normal", "Normal", "", ""),
     ("heading 1", "Título 1", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"360\" w:after=\"80\"/><w:outlineLvl w:val=\"0\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"36\"/><w:szCs w:val=\"36\"/>"),
@@ -189,9 +189,9 @@ const ESTILOS: [(&str, &str, &str, &str); 8] = [
 ];
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
-// ---------- Sobre un párrafo suelto ----------
+// ---------- On a single paragraph ----------
 
-/// Segmentos con su principio.
+/// Segments with their start.
 fn tramos(f: &[Fuente]) -> impl Iterator<Item = (u32, Fuente)> + '_ {
     f.iter().scan(0, |p, x| {
         let a = *p;
@@ -208,13 +208,13 @@ fn poner_t(e: &mut Elem, s: &str) {
         e.poner_atr("xml:space", "preserve");
     }
 }
-/// Sin nada dentro más que sus propiedades.
+/// With nothing inside but its properties.
 fn hueco(e: &Elem) -> bool {
     matches!(e.local(), "r" | "hyperlink" | "smartTag" | "ins" | "moveTo" | "del" | "moveFrom" | "Choice" | "AlternateContent" | "fldSimple")
         && e.elems().all(|h| matches!(h.local(), "rPr" | "smartTagPr" | "Fallback" | "bookmarkStart" | "bookmarkEnd" | "proofErr"))
         && e.elems().all(|h| !h.local().starts_with("bookmark"))
 }
-/// Quita un elemento y lo que se quede vacío a su alrededor.
+/// Removes an element and whatever is left empty around it.
 fn quitar(e: &mut Elem, id: u32) -> bool {
     let Some(i) = e.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.buscar(id).is_some())) else { return false };
     let Hijo::E(x) = &mut e.hijos[i] else { return false };
@@ -223,19 +223,19 @@ fn quitar(e: &mut Elem, id: u32) -> bool {
     }
     true
 }
-// Un campo (fecha, referencia, índice…) guarda su último resultado, que se pierde al actualizarlo.
-// Lo que se escribe en sus bordes va fuera.
+// A field (date, reference, table of contents…) keeps its last result, which is lost when it is updated.
+// What is typed at its edges goes outside.
 #[derive(Default)]
 struct Campo {
-    /// Marcas de principio y de final, si están en el párrafo.
+    /// Begin and end marks, if they are in the paragraph.
     ini: Option<u32>,
     fin: Option<u32>,
     simple: bool,
     dentro: HashSet<u32>,
-    /// Marcas e instrucciones.
+    /// Marks and instructions.
     marcas: Vec<u32>,
 }
-/// Campos de un párrafo, sin contar los que van dentro de otros.
+/// Fields of a paragraph, not counting those inside others.
 fn campos(p: &Elem) -> Vec<Campo> {
     struct Est {
         v: Vec<Campo>,
@@ -262,7 +262,7 @@ fn campos(p: &Elem) -> Vec<Campo> {
                     }
                     Some("end") => {
                         if z.hondo == 0 {
-                            // Empezó en otro párrafo.
+                            // It started in another paragraph.
                             z.v.push(Campo { dentro: z.vistos.clone(), ..Default::default() });
                         }
                         z.hondo = z.hondo.saturating_sub(1);
@@ -291,7 +291,7 @@ fn campos(p: &Elem) -> Vec<Campo> {
     mirar(p, &mut z);
     z.v
 }
-/// Si la posición está justo en el borde de un campo, dónde cortar para quedar fuera de él.
+/// If the position is right at the edge of a field, where to cut to stay outside it.
 fn borde(p: &Elem, f: &[Fuente], i: u32) -> Option<(Vec<usize>, Corte)> {
     let v = campos(p);
     if v.is_empty() {
@@ -312,7 +312,7 @@ fn borde(p: &Elem, f: &[Fuente], i: u32) -> Option<(Vec<usize>, Corte)> {
     let c = cd.map(|c| &v[c])?;
     Some((p.camino(c.ini?)?, Corte::Antes))
 }
-/// Abre hueco en un punto, partiendo la tirada si hace falta. Devuelve el padre y el sitio.
+/// Opens a gap at a point, splitting the run if needed. Returns the parent and the place.
 fn separar(a: &mut Arbol, p: &mut Elem, c: &[usize], m: Corte) -> Option<(Vec<usize>, usize)> {
     let r = c.len() - 1;
     if !p.en(&c[..r])?.es("r") {
@@ -334,13 +334,13 @@ fn separar(a: &mut Arbol, p: &mut Elem, c: &[usize], m: Corte) -> Option<(Vec<us
     }
     Some((padre, k))
 }
-/// Camino hasta la alternativa (`AlternateContent`) en la que está un elemento.
+/// Path to the alternative (`AlternateContent`) an element is in.
 fn alternativa(p: &Elem, id: u32) -> Option<(Vec<usize>, usize)> {
     let c = p.camino(id)?;
     let n = (0..c.len()).find(|n| p.en(&c[..*n]).is_some_and(|e| e.es("AlternateContent")))?;
     Some((c[..n].to_vec(), c[n]))
 }
-/// Deja solo la versión que se ve: cambiar una y no la otra enseñaría cosas distintas en cada programa.
+/// Keeps only the version that is shown: changing one and not the other would show different things in each program.
 fn abrir_alternativa(p: &mut Elem, id: u32) {
     let Some((c, rama)) = alternativa(p, id) else { return };
     let Some((k, padre)) = c.split_last() else { return };
@@ -350,7 +350,7 @@ fn abrir_alternativa(p: &mut Elem, id: u32) {
     let v = std::mem::take(&mut r.hijos);
     x.hijos.splice(*k..*k + 1, v);
 }
-/// Lo mismo, si la posición cae en mitad de un texto con alternativas.
+/// The same, if the position falls in the middle of a text with alternatives.
 fn abrir_en(p: &mut Elem, f: &[Fuente], i: u32) {
     if let Some((_, x)) = tramos(f).find(|(a, x)| x.id != 0 && x.texto && i > *a && i < a + x.largo) {
         abrir_alternativa(p, x.id);
@@ -358,7 +358,7 @@ fn abrir_en(p: &mut Elem, f: &[Fuente], i: u32) {
 }
 fn borrar_en(p: &mut Elem, f: &[Fuente], a: u32, b: u32) {
     let rpr = formato_en(p, f, a + 1);
-    // Sin resultado, el campo entero se va.
+    // With no result, the whole field goes.
     let mut marcas = vec![];
     for c in campos(p).into_iter().filter(|c| !c.simple && c.ini.is_some() && c.fin.is_some()) {
         let mut v = tramos(f).filter(|(_, x)| x.largo > 0 && c.dentro.contains(&x.id)).peekable();
@@ -367,7 +367,7 @@ fn borrar_en(p: &mut Elem, f: &[Fuente], a: u32, b: u32) {
         }
     }
     for (_, x) in tramos(f).filter(|(i, x)| x.id != 0 && a.max(*i) < b.min(i + x.largo)) {
-        // Los dibujos se quitan con sus dos versiones; un texto, o lo que venga de la de repuesto, se abre.
+        // Drawings are removed with both versions; a text, or what comes from the fallback, is opened.
         if x.texto || alternativa(p, x.id).is_some_and(|(c, k)| p.en(&c).and_then(|e| e.hijos.get(k)).is_some_and(|h| matches!(h, Hijo::E(e) if e.es("Fallback")))) {
             abrir_alternativa(p, x.id);
         }
@@ -395,7 +395,7 @@ fn borrar_en(p: &mut Elem, f: &[Fuente], a: u32, b: u32) {
         poner_marca(p, rpr);
     }
 }
-/// Deja solo el texto que se ve al aceptar los cambios.
+/// Keeps only the text that is shown when the changes are accepted.
 fn limpiar_cambios(e: &mut Elem) {
     let mut i = 0;
     while i < e.hijos.len() {
@@ -418,13 +418,13 @@ fn limpiar_cambios(e: &mut Elem) {
         }
     }
 }
-/// Formato con el que se escribirá en el párrafo vacío.
+/// Format that will be used to type in the empty paragraph.
 fn poner_marca(p: &mut Elem, rpr: Option<Elem>) {
     let (Some(r), Some(pp)) = (rpr, p.hijo_mut("pPr")) else { return };
     pp.quitar("rPr");
     insertar(pp, r, ORDEN_P);
 }
-/// Camino hasta un elemento, sin bajar más allá de los hijos de su tirada.
+/// Path to an element, without going deeper than the children of its run.
 fn camino(p: &Elem, id: u32) -> Option<Vec<usize>> {
     let mut c = p.camino(id)?;
     let corta = (0..c.len()).rev().find(|n| p.en(&c[..*n]).is_some_and(|e| e.es("r")))?;
@@ -441,10 +441,10 @@ fn limpia_rpr(e: &Elem) -> Elem {
     }
     e
 }
-/// Formato de lo que se escriba en esa posición.
+/// Format of what is typed at that position.
 fn formato_en(p: &Elem, f: &[Fuente], i: u32) -> Option<Elem> {
     let cerca = tramos(f).filter(|(_, x)| x.id != 0).min_by_key(|(a, x)| {
-        // Mejor lo de la izquierda.
+        // Preferably the one on the left.
         if i > *a && i <= a + x.largo { 0 } else if i <= *a { (a - i) * 2 + 1 } else { (i - a - x.largo) * 2 }
     });
     if let Some((_, x)) = cerca {
@@ -459,7 +459,7 @@ enum Corte {
     Tras,
     Dentro(usize),
 }
-/// Parte un elemento en dos por un punto. Devuelve la segunda mitad.
+/// Splits an element in two at a point. Returns the second half.
 fn cortar(a: &mut Arbol, e: &mut Elem, c: &[usize], m: Corte) -> Elem {
     let i = c[0];
     let mut der: Vec<Hijo>;
@@ -499,12 +499,12 @@ fn cortar(a: &mut Arbol, e: &mut Elem, c: &[usize], m: Corte) -> Elem {
         }
         n.hijos.push(Hijo::E(h));
     }
-    // Las propiedades ya están: no se repiten si el corte las dejó a la derecha.
+    // The properties are already there: they are not repeated if the split left them on the right.
     der.retain(|h| !matches!(h, Hijo::E(x) if matches!(x.local(), "rPr" | "pPr" | "sdtPr") && n.hijo(x.local()).is_some()));
     n.hijos.append(&mut der);
     n
 }
-/// Dónde cortar para separar lo que hay antes y después de una posición.
+/// Where to cut to separate what comes before and after a position.
 fn punto(p: &Elem, f: &[Fuente], i: u32) -> Option<(Vec<usize>, Corte)> {
     for (a, x) in tramos(f).filter(|x| x.1.id != 0) {
         if i > a && i < a + x.largo && x.texto {
@@ -518,7 +518,7 @@ fn punto(p: &Elem, f: &[Fuente], i: u32) -> Option<(Vec<usize>, Corte)> {
     let der = tramos(f).find(|(a, x)| x.id != 0 && *a >= i);
     der.and_then(|(_, x)| Some((camino(p, x.id)?, Corte::Antes)))
 }
-/// Separa las tiradas para que una posición quede justo entre dos.
+/// Separates the runs so that a position falls exactly between two.
 fn aislar(a: &mut Arbol, p: &mut Elem, f: &mut Vec<Fuente>, i: u32) {
     abrir_en(p, f, i);
     let Some((c, m)) = punto(p, f, i) else { return };
@@ -562,7 +562,7 @@ fn medida(t: &Elem, k: &str) -> f64 {
 fn apaisado(t: &Elem) -> bool {
     medida(t, "w") > medida(t, "h")
 }
-/// Pone el papel de pie o tumbado.
+/// Sets the paper to portrait or landscape.
 fn girar(t: &mut Elem, tumbado: bool) {
     let p = t.prefijo().to_string();
     if apaisado(t) != tumbado {
@@ -576,7 +576,7 @@ fn girar(t: &mut Elem, tumbado: bool) {
     }
 }
 
-/// Control cuyo contenido volvería a su valor anterior al abrirlo.
+/// Control whose content would go back to its previous value when opened.
 fn suelto(pr: &Elem) -> bool {
     pr.elems().any(|x| matches!(x.local(), "dataBinding" | "showingPlcHdr"))
 }
@@ -646,15 +646,15 @@ impl Editor {
         }
         Ok(e)
     }
-    /// Qué ha cambiado desde la última llamada.
-    /// La próxima vez hay que componerlo todo: ha cambiado cómo se enseña.
+    /// What has changed since the last call.
+    /// Next time everything has to be laid out: how it is shown has changed.
     pub fn forzar_todo(&mut self) {
         self.cambio = Cambio::Todo;
     }
     pub fn tomar_cambio(&mut self) -> Cambio {
         std::mem::replace(&mut self.cambio, Cambio::Nada)
     }
-    /// Relee un solo párrafo si no influye en el resto. Al teclear, lo normal.
+    /// Reads a single paragraph again if it does not affect the rest. The normal case when typing.
     fn releer_parrafo(&mut self, viejo: &Elem, nuevo: &Elem) -> Option<(usize, usize)> {
         let pp = |e: &Elem| e.hijo("pPr").map(|p| format!("{:?}", p.a_nodo()));
         if depende(viejo) || depende(nuevo) || pp(viejo) != pp(nuevo) {
@@ -669,7 +669,7 @@ impl Editor {
         let mut v = std::mem::take(&mut d.secciones.first_mut()?.bloques).into_iter();
         let (Some(Bloque::Parrafo(mut a)), Some(Bloque::Parrafo(mut n)), None) = (v.next(), v.next(), v.next()) else { return None };
         let Bloque::Parrafo(actual) = &mut self.doc.secciones[s].bloques[b] else { return None };
-        // Solo vale si leído a solas sale lo mismo que leído en su sitio.
+        // Only valid if reading it alone gives the same as reading it in place.
         a.marca = actual.marca.clone();
         if format!("{a:?}") != format!("{actual:?}") {
             return None;
@@ -717,7 +717,7 @@ impl Editor {
         }
         Some((s, k))
     }
-    /// Notas, comentarios, encabezados y pies, para editarlos con el documento.
+    /// Notes, comments, headers and footers, to edit them with the document.
     fn cargar_partes(&mut self) {
         let rels = self.q.relaciones(&self.parte);
         let mut v: Vec<String> = rels
@@ -740,11 +740,11 @@ impl Editor {
         self.otras.push(Parte { nombre: n.to_string(), arbol: a, sucia: false });
         Some(self.otras.len() - 1)
     }
-    /// Parte en la que está un elemento; `None` si es el documento.
+    /// Part an element is in; `None` if it is the document.
     pub(crate) fn parte_de_id(&self, id: u32) -> Option<usize> {
         self.otras.iter().position(|p| p.arbol.raiz.buscar(id).is_some())
     }
-    /// Raíz del árbol en el que está un elemento.
+    /// Root of the tree an element is in.
     pub(crate) fn raiz(&self, id: u32) -> &Elem {
         match self.parte_de_id(id) {
             Some(i) => &self.otras[i].arbol.raiz,
@@ -760,7 +760,7 @@ impl Editor {
             None => self.arbol.raiz.buscar_mut(id),
         }
     }
-    /// Las otras partes, con sus identificadores, para leerlas.
+    /// The other parts, with their identifiers, to read them.
     fn partes_leidas(&mut self) -> crate::lector::Partes {
         let mut m = crate::lector::Partes::new();
         for p in &mut self.otras {
@@ -776,7 +776,7 @@ impl Editor {
         let p = std::mem::take(&mut self.pend);
         if !p.todo && p.parrafos.is_empty() && p.partidos.is_empty() {
             if p.comentarios {
-                // El texto no se mueve: basta con leer otra vez los comentarios.
+                // The text does not move: reading the comments again is enough.
                 let x = self.partes_leidas();
                 self.doc.comentarios = Documento::comentarios_con(&mut self.q, &self.parte, &x);
                 #[cfg(debug_assertions)]
@@ -802,7 +802,7 @@ impl Editor {
         }
         if let (false, false, [(a, n)], []) = (p.todo, p.comentarios, &p.parrafos[..], &p.partidos[..]) {
             if let Some((s, b)) = self.releer_parrafo(a, n) {
-                // En las pruebas, el atajo tiene que dar lo mismo que leerlo todo.
+                // In the tests, the shortcut must give the same as reading everything.
                 #[cfg(debug_assertions)]
                 {
                     let x = self.partes_leidas();
@@ -858,11 +858,11 @@ impl Editor {
         });
         r
     }
-    /// Si el párrafo es del cuerpo del documento, y no de una nota, un encabezado o un pie.
+    /// Whether the paragraph is in the body of the document, and not in a note, a header or a footer.
     pub fn en_cuerpo(&self, p: u32) -> bool {
         self.grupos.get(&p) == Some(&0)
     }
-    /// Si el párrafo es de un encabezado o un pie.
+    /// Whether the paragraph is in a header or a footer.
     pub fn en_zona(&self, p: u32) -> bool {
         self.grupos.get(&p).is_some_and(|g| *g > self.doc.notas.len() as u32)
     }
@@ -882,7 +882,7 @@ impl Editor {
         let p = self.ids[self.ids.len() - 1];
         Sitio { p, i: self.largo(p) }
     }
-    /// Párrafo anterior o siguiente.
+    /// Previous or next paragraph.
     pub fn vecino(&self, p: u32, d: i32) -> Option<u32> {
         let i = *self.orden.get(&p)? as i64 + d as i64;
         self.ids.get(usize::try_from(i).ok()?).copied().filter(|q| self.grupos.get(q) == self.grupos.get(&p))
@@ -890,7 +890,7 @@ impl Editor {
     pub fn existe(&self, s: Sitio) -> bool {
         self.orden.contains_key(&s.p) && s.i <= self.largo(s.p)
     }
-    /// La selección en el orden del documento.
+    /// The selection in document order.
     pub fn ordenada(&self, s: Seleccion) -> Seleccion {
         let k = |x: Sitio| (self.orden.get(&x.p).copied().unwrap_or(0), x.i);
         if k(s.0) <= k(s.1) { s } else { (s.1, s.0) }
@@ -902,11 +902,11 @@ impl Editor {
         self.cerrar_grupo();
         self.guardado = self.hechos.last().map_or(self.base, |p| p.id);
     }
-    /// Número del estado actual: cambia con cada edición, también al teclear seguido.
+    /// Number of the current state: changes with each edit, also when typing continuously.
     pub fn version(&self) -> u64 {
         self.hechos.last().map_or(self.base, |p| p.id)
     }
-    /// Queda con cambios sin guardar aunque no se haya editado (un documento recuperado).
+    /// Left with unsaved changes even if it has not been edited (a recovered document).
     pub fn sin_guardar(&mut self) {
         self.guardado = u64::MAX;
     }
@@ -919,7 +919,7 @@ impl Editor {
         (!self.hechos.is_empty(), !self.deshechos.is_empty())
     }
 
-    // ---------- Cambios que se pueden deshacer ----------
+    // ---------- Undoable changes ----------
 
     fn aplicar(&mut self, s: Sust) -> Option<Sust> {
         let comentario = self.parte_de_id(s.padre).is_some_and(|i| self.otras[i].nombre.contains("comments"));
@@ -951,7 +951,7 @@ impl Editor {
             self.curso.extend(x);
         }
     }
-    /// Un control con otro texto deja de estar enlazado a su valor guardado aparte.
+    /// A control with a different text stops being linked to its value saved elsewhere.
     fn soltar_controles(&mut self, c: &Sust) -> Vec<(u32, usize, Elem)> {
         let junto = |v: &[Hijo]| {
             let mut o = String::new();
@@ -999,7 +999,7 @@ impl Editor {
             self.aplicar(s);
         }
     }
-    /// Ejecuta una operación entera: si falla, no queda nada a medias.
+    /// Runs a whole operation: if it fails, nothing is left half done.
     fn paso(&mut self, sel: Seleccion, teclea: bool, f: impl FnOnce(&mut Self) -> R<Seleccion>) -> R<Seleccion> {
         if !self.existe(sel.0) || !self.existe(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
@@ -1012,7 +1012,7 @@ impl Editor {
                 }
                 let cambios = std::mem::take(&mut self.curso);
                 self.deshechos.clear();
-                // Las letras seguidas se deshacen juntas.
+                // Consecutive letters are undone together.
                 if let Some(u) = self.hechos.last_mut().filter(|u| teclea && u.abierto && u.despues == sel && cambios.len() == 1 && u.cambios.len() == 1) {
                     if (u.cambios[0].padre, u.cambios[0].i, u.cambios[0].n) == (cambios[0].padre, cambios[0].i, cambios[0].n) {
                         u.despues = d;
@@ -1047,7 +1047,7 @@ impl Editor {
         self.releer().ok()?;
         self.existe(sel.1).then_some(sel).or_else(|| Some((self.inicio(), self.inicio())))
     }
-    /// Contenedor de un párrafo, su posición en él y una copia.
+    /// Container of a paragraph, its position in it and a copy.
     fn donde(&self, p: u32) -> R<(u32, usize, Elem)> {
         let r = || -> Option<_> {
             let r = self.raiz(p);
@@ -1062,7 +1062,7 @@ impl Editor {
         self.sust(padre, i, 1, vec![Hijo::E(e)]);
     }
 
-    // ---------- Construir ----------
+    // ---------- Building ----------
 
     fn e(&mut self, n: &str, a: &[(&str, &str)]) -> Elem {
         let mut e = self.arbol.nuevo(&format!("{}:{n}", self.pre));
@@ -1071,12 +1071,12 @@ impl Editor {
         }
         e
     }
-    /// XML escrito con el prefijo `w`.
+    /// XML written with the `w` prefix.
     fn xml(&mut self, s: &str) -> Elem {
         let s = if self.pre == "w" { s.to_string() } else { s.replace("<w:", &format!("<{}:", self.pre)).replace("</w:", &format!("</{}:", self.pre)).replace(" w:", &format!(" {}:", self.pre)) };
         self.arbol.de_texto(&s)
     }
-    /// Texto, tabuladores y saltos como hijos de una tirada.
+    /// Text, tabs and breaks as children of a run.
     fn contenido(&mut self, s: &str) -> Vec<Hijo> {
         let mut v = vec![];
         for t in s.split_inclusive(['\t', '\n', '\u{b}', '\u{c}']) {
@@ -1104,16 +1104,16 @@ impl Editor {
         r.hijos.extend(self.contenido(s));
         r
     }
-    /// Escribe en una posición de un párrafo suelto.
+    /// Types at a position of a single paragraph.
     fn insertar_en(&mut self, p: &mut Elem, f: &[Fuente], i: u32, s: &str) {
         self.insertar_como(p, f, i, s, None)
     }
-    /// Con `como`, siempre en una tirada aparte con el formato de esa otra posición.
+    /// With `como`, always in a separate run with the format of that other position.
     fn insertar_como(&mut self, p: &mut Elem, f: &[Fuente], i: u32, s: &str, como: Option<u32>) {
         if s.is_empty() {
             return;
         }
-        // Con el control de cambios, o junto a texto borrado, se escribe fuera de los cambios.
+        // With track changes, or next to deleted text, typing goes outside the changes.
         if self.doc.registrar || tramos(f).any(|(a, x)| x.borrado && i >= a && i <= a + x.largo) {
             let rpr = como.map(|c| formato_en(p, f, c));
             return self.insertar_rev(p, f, i, s, self.doc.registrar, rpr);
@@ -1124,11 +1124,11 @@ impl Editor {
         let izq = tramos(f).find(|(a, x)| i > *a && i <= a + x.largo);
         let der = tramos(f).find(|(a, x)| *a == i && x.largo > 0);
         let en_borde = izq.is_some_and(|(a, x)| i == a + x.largo);
-        // Al final de un enlace se escribe fuera de él.
+        // At the end of a link, typing goes outside it.
         let sale = izq.is_some_and(|(_, x)| en_borde && x.id != 0 && en_enlace(p, x.id)) && !der.is_some_and(|(_, x)| x.id != 0 && en_enlace(p, x.id));
         let especial = como.is_some() || s.contains(['\t', '\n', '\u{b}', '\u{c}']);
         let destino = izq.filter(|(_, x)| texto(x) && !sale).or(der.filter(|(_, x)| texto(x) && (sale || izq.is_none_or(|y| y.1.id == 0)) && !(i == 0 && en_enlace(p, x.id))));
-        // Tras un campo, siempre fuera; delante, en el texto anterior si lo hay.
+        // After a field, always outside; before it, in the previous text if there is any.
         let tras = borde.as_ref().is_some_and(|b| matches!(b.1, Corte::Tras));
         let destino = if tras || borde.is_some() && destino.is_some_and(|d| izq.is_none_or(|y| y.1.id != d.1.id)) { None } else { destino };
         if let Some((a, x)) = destino.filter(|_| !especial) {
@@ -1150,14 +1150,14 @@ impl Editor {
             return;
         }
         if sale {
-            // Justo detrás del enlace, que cuelga del párrafo.
+            // Right after the link, which hangs from the paragraph.
             let k = izq.and_then(|(_, x)| p.camino(x.id)).map_or(p.hijos.len(), |c| c[0] + 1);
             p.hijos.insert(k, Hijo::E(nueva));
             return;
         }
         let mut f = f.to_vec();
         aislar(&mut self.arbol, p, &mut f, i);
-        // Detrás de la tirada de la izquierda, o delante de la de la derecha.
+        // After the run on the left, or before the one on the right.
         let izq = tramos(&f).filter(|(a, x)| x.id != 0 && a + x.largo == i).last().and_then(|(_, x)| camino(p, x.id));
         let der = tramos(&f).find(|(a, x)| x.id != 0 && *a == i).and_then(|(_, x)| camino(p, x.id));
         match (izq, der) {
@@ -1175,7 +1175,7 @@ impl Editor {
             }
         }
     }
-    /// Cambia un trozo por otro texto, con el formato de su principio.
+    /// Replaces a stretch with another text, with the format of its start.
     fn sustituir_en(&mut self, p: &mut Elem, f: &[Fuente], a: u32, b: u32, s: &str) {
         if a == b {
             return self.insertar_en(p, f, a, s);
@@ -1187,7 +1187,7 @@ impl Editor {
             return self.insertar_rev(p, &f, b - q, s, true, Some(rpr));
         }
         let x = tramos(f).find(|(i, x)| a >= *i && a < i + x.largo && x.texto && x.id != 0);
-        // Cambiar un campo entero, o salirse de él, se escribe aparte.
+        // Changing a whole field, or stepping out of it, is written separately.
         let aparte = x.is_some_and(|(_, x)| {
             alternativa(p, x.id).is_some()
                 || campos(p).iter().find(|c| c.dentro.contains(&x.id)).is_some_and(|c| {
@@ -1207,13 +1207,13 @@ impl Editor {
                 }
             }
             None => {
-                // Primero se escribe detrás y aparte: lo que se borra no se mueve.
+                // First it is written after and separately: what is deleted does not move.
                 self.insertar_como(p, f, b, s, Some(a + 1));
                 borrar_en(p, f, a, b);
             }
         }
     }
-    /// Parte un párrafo suelto en dos.
+    /// Splits a single paragraph in two.
     fn partir_en(&mut self, p: &mut Elem, f: &[Fuente], i: u32) -> Elem {
         abrir_en(p, f, i);
         let rpr = formato_en(p, f, i);
@@ -1230,7 +1230,7 @@ impl Editor {
                 n
             }
         };
-        // La sección acaba en el segundo; los identificadores no se repiten.
+        // The section ends in the second one; identifiers are not repeated.
         if let Some(pp) = p.hijo_mut("pPr") {
             pp.quitar("sectPr");
         }
@@ -1249,7 +1249,7 @@ impl Editor {
         }
         d
     }
-    /// Junta el segundo párrafo con el primero.
+    /// Joins the second paragraph to the first one.
     fn unir_en(&mut self, a: &mut Elem, b: &mut Elem, a_vacio: bool, b_vacio: bool) {
         let pa = a.hijo("pPr").cloned();
         let pb = b.hijo("pPr").cloned();
@@ -1270,9 +1270,9 @@ impl Editor {
         a.hijos.append(&mut b.hijos);
     }
 
-    // ---------- Escribir y borrar ----------
+    // ---------- Typing and deleting ----------
 
-    /// Párrafos que abarca la selección, en orden.
+    /// Paragraphs the selection spans, in order.
     fn abarca(&self, s: Seleccion) -> Vec<u32> {
         let (Some(a), Some(b)) = (self.orden.get(&s.0.p), self.orden.get(&s.1.p)) else { return vec![] };
         self.ids[*a..=*b].to_vec()
@@ -1302,7 +1302,7 @@ impl Editor {
             self.sust(pa, ia, ib - ia + 1, vec![Hijo::E(ea)]);
             return Ok(a);
         }
-        // Entre celdas o cuadros distintos solo se vacía el texto.
+        // Between different cells or boxes only the text is emptied.
         for p in self.abarca((a, b)) {
             let f = self.fuentes(p);
             let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { largo(&f) });
@@ -1317,7 +1317,7 @@ impl Editor {
     pub fn borrar(&mut self, s: Seleccion) -> R<Seleccion> {
         self.paso(s, false, |e| e.borrar_sel(s).map(|x| (x, x)))
     }
-    /// Borra un carácter o una palabra hacia atrás (-1) o hacia delante (1).
+    /// Deletes a character or a word backwards (-1) or forwards (1).
     pub fn borrar_junto(&mut self, s: Sitio, d: i32, palabra: bool) -> R<Seleccion> {
         let t = self.logico(s.p);
         let i = s.i as usize;
@@ -1328,7 +1328,7 @@ impl Editor {
             let Some(otro) = self.vecino(s.p, d) else { return Ok((s, s)) };
             let (a, b) = if d < 0 { (otro, s.p) } else { (s.p, otro) };
             let ((pa, ia, _), (pb, ib, _)) = (self.donde(a)?, self.donde(b)?);
-            // Solo si están uno junto a otro: una tabla por medio los separa.
+            // Only if they are next to each other: a table in between separates them.
             let juntos = pa == pb && self.raiz(pa).buscar(pa).is_some_and(|x| x.hijos[ia + 1..ib].iter().all(|h| !matches!(h, Hijo::E(e) if matches!(e.local(), "tbl" | "sdt" | "p"))));
             if !juntos {
                 return Ok((s, s));
@@ -1342,7 +1342,7 @@ impl Editor {
         if tramos(&self.fuentes(s.p)).any(|(x, f)| f.id == 0 && x < b.i && x + f.largo > a.i) {
             return Err("ese campo no se puede borrar aquí".into());
         }
-        // Al registrar, lo borrado se queda y el cursor lo salta hacia delante.
+        // When tracking, the deleted text stays and the cursor skips it forwards.
         let antes = t.len() as u32;
         let r = self.paso((s, s), true, |e| e.borrar_sel((a, b)).map(|x| (x, x)))?;
         if self.doc.registrar && d > 0 && self.largo(s.p) == antes {
@@ -1350,7 +1350,7 @@ impl Editor {
         }
         Ok(r)
     }
-    /// Escribe texto en lugar de lo seleccionado. `\n` es un salto de línea dentro del párrafo.
+    /// Types text in place of the selection. `\n` is a line break inside the paragraph.
     pub fn escribir(&mut self, sel: Seleccion, s: &str, formato: &[FormatoC]) -> R<Seleccion> {
         if s.contains(['\u{c}', '\u{b}']) && !self.en_cuerpo(sel.1.p) {
             return Err("los saltos de página y de columna van en el texto del documento".into());
@@ -1379,7 +1379,7 @@ impl Editor {
             Ok((d, d))
         })
     }
-    /// Pega texto: cada línea es un párrafo.
+    /// Pastes text: each line is a paragraph.
     pub fn pegar_texto(&mut self, sel: Seleccion, s: &str) -> R<Seleccion> {
         let s: String = s.replace("\r\n", "\n").replace('\r', "\n").chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
         if !s.contains('\n') {
@@ -1423,7 +1423,7 @@ impl Editor {
             Ok((d, d))
         })
     }
-    /// Intro: parte el párrafo, o sale de la lista si está vacío.
+    /// Enter: splits the paragraph, or leaves the list if it is empty.
     pub fn partir(&mut self, sel: Seleccion) -> R<Seleccion> {
         if sel.0 == sel.1 && self.largo(sel.0.p) == 0 && self.parrafo(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
             return self.parrafos_con(sel, &FormatoP::Lista(None));
@@ -1435,7 +1435,7 @@ impl Editor {
             let estilo = e.parrafo(a.p).map(|p| p.prop.estilo.clone()).unwrap_or_default();
             let (pp, i, mut x) = e.donde(a.p)?;
             let mut d = e.partir_en(&mut x, &f, a.i);
-            // Tras un título se sigue con texto normal.
+            // After a heading, normal text follows.
             if a.i > 0 && a.i >= largo(&f) {
                 if let Some(sig) = e.siguiente_estilo(&estilo) {
                     let secc = d.hijo("pPr").and_then(|p| p.hijo("sectPr")).cloned();
@@ -1456,10 +1456,10 @@ impl Editor {
             Ok((s, s))
         })
     }
-    /// Copia lo seleccionado con su formato, si está en un mismo sitio.
+    /// Copies the selection with its format, if it is all in one place.
     pub fn copiar(&self, sel: Seleccion) -> Option<Recorte> {
         let mut r = self.copiar_tal_cual(sel)?;
-        // Lo borrado no se copia, y lo insertado pasa a ser texto normal.
+        // Deleted text is not copied, and inserted text becomes normal text.
         for e in &mut r.0 {
             limpiar_cambios(e);
         }
@@ -1507,7 +1507,7 @@ impl Editor {
             let n = v.len();
             let mut ultimo = v.pop().ok_or("no hay nada que pegar")?;
             if n == 1 {
-                // Dentro del mismo párrafo.
+                // Within the same paragraph.
                 ultimo.quitar("pPr");
                 x.hijos.append(&mut ultimo.hijos);
                 let marca = x.id;
@@ -1534,7 +1534,7 @@ impl Editor {
             Ok((s, s))
         })
     }
-    /// Cambia cada aparición de un texto. Con `solo`, la que empieza ahí.
+    /// Replaces each occurrence of a text. With `solo`, the one that starts there.
     pub fn reemplazar(&mut self, de: &str, a: &str, solo: Option<Sitio>, sel: Seleccion) -> R<(usize, Seleccion)> {
         let mut n = 0;
         let patron = busqueda::Patron::nuevo(de, self.busqueda).map_err(|_| "la expresión regular no es válida")?;
@@ -1552,7 +1552,7 @@ impl Editor {
                 }
                 let f = e.fuentes(p);
                 let (pp, i, mut x) = e.donde(p)?;
-                // De atrás adelante: las posiciones anteriores siguen valiendo.
+                // Back to front: the earlier positions remain valid.
                 for (d, h, a) in v.iter().rev() {
                     if a.is_empty() && e.doc.registrar {
                         e.tachar_en(&mut x, &mut f.clone(), *d as u32, *h as u32);
@@ -1578,7 +1578,7 @@ impl Editor {
         Ok((n, s))
     }
 
-    // ---------- Formato ----------
+    // ---------- Format ----------
 
     fn rpr(&mut self, r: &mut Elem, orden: &[&str]) {
         if r.hijo("rPr").is_none() {
@@ -1637,7 +1637,7 @@ impl Editor {
                     self.caracter(k, v);
                 }
             }
-            // La marca de párrafo, si se coge entero.
+            // The paragraph mark, if the whole paragraph is selected.
             if d == 0 && h == n && (p != b.p || n == 0 || a.p != b.p) {
                 if e.hijo("pPr").is_none() {
                     let q = self.e("pPr", &[]);
@@ -1654,9 +1654,9 @@ impl Editor {
         }
         Ok(())
     }
-    /// Sección en la que está un párrafo.
-    /// Párrafo del cuerpo que decide la sección de otro: él mismo, la llamada de su nota
-    /// o el primero de la sección de su encabezado o pie.
+    /// Section a paragraph is in.
+    /// Body paragraph that decides another one's section: itself, the reference of its note
+    /// or the first one of the section of its header or footer.
     pub(crate) fn del_cuerpo(&self, p: u32) -> u32 {
         if self.en_cuerpo(p) {
             return p;
@@ -1689,7 +1689,7 @@ impl Editor {
         let Some(Hijo::E(b)) = self.arbol.raiz.hijos.get(k.0) else { return 0 };
         b.hijos[..k.1.min(b.hijos.len())].iter().filter(|h| matches!(h, Hijo::E(e) if e.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()))).count()
     }
-    /// Cambia el papel o los márgenes de la sección del cursor.
+    /// Changes the paper or the margins of the section at the cursor.
     pub fn pagina(&mut self, sel: Seleccion, que: ooxml::papel::Pagina) -> R<Seleccion> {
         use ooxml::papel::{Pagina, MARGENES, PAPELES};
         self.en_seccion(sel, |e, s| {
@@ -1726,7 +1726,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Texto del encabezado o del pie en un párrafo, si lleva número de página y si tiene algo más que eso.
+    /// Text of the header or footer in a paragraph, whether it has a page number and whether it has anything else.
     pub fn zona(&self, p: u32, pie: bool) -> (String, bool, bool) {
         let Some(s) = self.doc.secciones.get(self.seccion_de(p)) else { return Default::default() };
         let Some(z) = &(if pie { &s.pies } else { &s.cabeceras })[0] else { return Default::default() };
@@ -1748,7 +1748,7 @@ impl Editor {
         }
         (t.trim().to_string(), num, mas)
     }
-    /// Pone un encabezado o un pie nuevos en la sección del cursor.
+    /// Puts a new header or footer in the section at the cursor.
     pub fn poner_zona(&mut self, sel: Seleccion, pie: bool, texto: &str, numero: bool) -> R<Seleccion> {
         let (raiz, nombre, tipo) = if pie { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
         let dir = self.parte.rsplit_once('/').map_or("word", |d| d.0).to_string();
@@ -1777,13 +1777,13 @@ impl Editor {
             Ok(())
         })
     }
-    /// Cambia las propiedades de la sección del cursor.
+    /// Changes the properties of the section at the cursor.
     fn en_seccion(&mut self, sel: Seleccion, f: impl FnOnce(&mut Self, &mut Elem) -> R<()>) -> R<Seleccion> {
         self.paso(sel, false, |e| {
             let c = e.arbol.raiz.camino(e.del_cuerpo(sel.1.p)).ok_or("no se encuentra el párrafo")?;
             let cuerpo = e.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
             let (id, desde) = (cuerpo.id, c.get(1).copied().unwrap_or(0));
-            // Manda la primera definición que haya desde ahí; la última es la del documento.
+            // The first definition from there on wins; the last one is the document's.
             let fin = |h: &Hijo| matches!(h, Hijo::E(x) if x.es("sectPr") || x.es("p") && x.hijo("pPr").is_some_and(|q| q.hijo("sectPr").is_some()));
             let (i, n, mut x) = match cuerpo.hijos.iter().enumerate().skip(desde).find(|h| fin(h.1)) {
                 Some((i, Hijo::E(x))) => (i, 1, x.clone()),
@@ -1828,7 +1828,7 @@ impl Editor {
                         insertar(q, k, ORDEN_P);
                     }
                     FormatoP::Estilo(_) => {
-                        // El estilo manda: fuera lo que lo tapaba.
+                        // The style wins: out with whatever was covering it.
                         for n in ["pStyle", "numPr", "spacing", "ind", "jc", "outlineLvl", "rPr"] {
                             q.quitar(n);
                         }
@@ -1845,7 +1845,7 @@ impl Editor {
                     FormatoP::Lista(_) => {
                         let tenia = q.quitar("numPr");
                         q.quitar("ind");
-                        // Cero anula la lista que ponga el estilo.
+                        // Zero cancels the list the style sets.
                         if let Some(n) = num.or((!tenia && del_estilo).then_some(0)) {
                             let mut k = e.e("numPr", &[]);
                             let l = e.e("ilvl", &[("val", &nivel.unwrap_or(0).to_string())]);
@@ -1890,7 +1890,7 @@ impl Editor {
         self.parrafo(p).map_or(0., |x| x.prop.izq)
     }
 
-    // ---------- Estilos y listas ----------
+    // ---------- Styles and lists ----------
 
     fn parte_de(&mut self, tipo: &str) -> Option<String> {
         self.q.relaciones(&self.parte).into_values().find(|r| r.tipo == tipo).map(|r| r.destino)
@@ -1913,7 +1913,7 @@ impl Editor {
         }
         Ok((parte, a))
     }
-    /// Estilos de párrafo que se ofrecen: clave y nombre.
+    /// Paragraph styles offered: key and name.
     pub fn estilos(&mut self) -> Vec<(String, String)> {
         let n = self.parte_de("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
         self.q.renovar();
@@ -1933,11 +1933,11 @@ impl Editor {
         v.extend(hay.into_iter().filter(|h| h.2).take(25).map(|h| (h.0, h.1)));
         v
     }
-    /// Identificador del estilo, creándolo si el documento no lo tiene.
+    /// Style identifier, creating it if the document does not have it.
     fn estilo_id(&mut self, k: &str) -> R<String> {
         let Some(n) = k.strip_prefix('+') else { return Ok(k.to_string()) };
         let e = ESTILOS.iter().find(|e| e.0 == n).ok_or("no existe ese estilo")?;
-        // En el árbol de estilos, para que se deshaga con el resto.
+        // In the styles tree, so it is undone with the rest.
         let i = self.parte_estilos()?;
         let a = &self.otras[i].arbol;
         let base = a.raiz.elems().find(|s| s.es("style") && s.atr("type").as_deref() == Some("paragraph") && s.atr("default").is_some_and(|d| d == "1" || d == "true")).and_then(|s| s.atr("styleId"));
@@ -1958,7 +1958,7 @@ impl Editor {
         let s = n.todos("style").find(|s| s.atr("styleId") == Some(id))?;
         s.hijo("next")?.atr("val").filter(|x| *x != id).map(String::from)
     }
-    /// Número de lista para unos párrafos: sigue la de encima o empieza una.
+    /// List number for some paragraphs: continues the one above or starts one.
     fn lista(&mut self, numerada: bool, p: Option<u32>) -> R<i64> {
         let vacia = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:numbering xmlns:w=\"{W}\"/>");
         let (parte, mut a) = self.leer_parte("numbering", "numbering", &vacia)?;
@@ -1973,7 +1973,7 @@ impl Editor {
         };
         let abs: HashSet<String> = a.raiz.elems().filter(|x| buena(x)).filter_map(|x| x.atr("abstractNumId")).collect();
         let nums: HashMap<String, String> = a.raiz.elems().filter(|x| x.es("num")).filter_map(|x| Some((x.atr("numId")?, val(x, "abstractNumId")?))).collect();
-        // La del párrafo de encima, si es del mismo tipo.
+        // The one of the paragraph above, if it is of the same kind.
         let encima = p.and_then(|p| self.vecino(p, -1)).and_then(|p| self.parrafo(p)).and_then(|p| p.prop.num).map(|n| n.0.to_string());
         if let Some(n) = encima.filter(|n| nums.get(n).is_some_and(|x| abs.contains(x))) {
             return n.parse().map_err(|_| "lista no válida".into());
@@ -2013,7 +2013,7 @@ impl Editor {
         Ok(n)
     }
 
-    // ---------- Tablas e imágenes ----------
+    // ---------- Tables and images ----------
 
     pub fn insertar_tabla(&mut self, sel: Seleccion, filas: usize, cols: usize) -> R<Seleccion> {
         let cur = sel.1;
@@ -2047,7 +2047,7 @@ impl Editor {
             Ok((s, s))
         })
     }
-    /// Fila o columna de la tabla donde está el cursor: insertar detrás o quitar.
+    /// Row or column of the table the cursor is in: insert after or remove.
     pub fn tabla(&mut self, cur: Sitio, columna: bool, quita: bool) -> R<Seleccion> {
         self.paso((cur, cur), false, |e| {
             let fuera = "el cursor no está en una tabla";
@@ -2070,7 +2070,7 @@ impl Editor {
                 n.hijos.push(Hijo::E(p));
                 n
             };
-            // Las filas pueden ir dentro de un control de contenido: solo se tocan las directas.
+            // Rows may be inside a content control: only the direct ones are touched.
             let i = t.hijos.iter().position(|h| matches!(h, Hijo::E(x) if x.id == fila)).ok_or("esta tabla tiene una estructura que no se puede cambiar aquí")?;
             let mut destino = None;
             let mut borrar = false;
@@ -2106,7 +2106,7 @@ impl Editor {
                     borrar = true;
                 } else {
                     let Hijo::E(vieja) = t.hijos.remove(i) else { return Err(fuera.into()) };
-                    // Las uniones que empezaban aquí pasan a empezar en la siguiente.
+                    // Merges that started here now start in the next one.
                     let une = |c: &Elem| c.hijo("tcPr").and_then(|p| p.hijo("vMerge")).map(|m| m.atr("val").as_deref() == Some("restart"));
                     let empiezan: Vec<bool> = vieja.elems().filter(|x| x.es("tc")).map(|c| une(c) == Some(true)).collect();
                     let pre = e.pre.clone();
@@ -2147,7 +2147,7 @@ impl Editor {
             e.cerca(cur, destino)
         })
     }
-    /// Va a la celda siguiente o a la anterior. Tras la última se añade una fila.
+    /// Goes to the next or the previous cell. After the last one a row is added.
     pub fn otra_celda(&mut self, cur: Sitio, d: i32) -> R<Seleccion> {
         let celda = |p: u32| {
             let r = self.raiz(p);
@@ -2162,7 +2162,7 @@ impl Editor {
             p = q;
             match celda(p) {
                 Some(c) if c == mia => {}
-                // De una tabla de dentro no se cuenta.
+                // Inner tables are not counted.
                 Some(c) if c.starts_with(&mia) => {}
                 Some(c) if c.starts_with(tabla) => {
                     let fin = Sitio { p, i: self.largo(p) };
@@ -2184,7 +2184,7 @@ impl Editor {
             e.cerca(cur, None)
         })
     }
-    /// Sitio para el cursor cuando el suyo puede haber desaparecido.
+    /// Place for the cursor when its own may have disappeared.
     fn cerca(&mut self, cur: Sitio, mejor: Option<u32>) -> R<Seleccion> {
         let antes = self.orden.get(&cur.p).copied().unwrap_or(0);
         self.releer()?;
@@ -2202,7 +2202,7 @@ impl Editor {
         let r = self.raiz(p);
         r.camino(p).is_some_and(|c| (0..c.len()).any(|k| r.en(&c[..k]).is_some_and(|x| x.es("tbl"))))
     }
-    /// Mete una imagen en la línea. Tamaño en píxeles.
+    /// Inserts an image in the line. Size in pixels.
     pub fn insertar_imagen(&mut self, sel: Seleccion, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<Seleccion> {
         let dir = self.parte.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| ["png", "jpg", "jpeg", "gif", "bmp"].iter().all(|e| !self.q.existe(&format!("{dir}/media/imagen{n}.{e}")))).unwrap_or(1);
@@ -2210,7 +2210,7 @@ impl Editor {
         self.q.renovar();
         let parte = self.parte.clone();
         let rel = ooxml::partes::anadir_parte(&mut self.q, &parte, &format!("{dir}/media/imagen{n}.{ext}"), b, "image", &tipo).map_err(err)?;
-        // Nunca más ancha que el texto.
+        // Never wider than the text.
         let max = self.doc.secciones.first().map_or(451., |s| s.ancho - s.margen[1] - s.margen[3]).max(36.);
         let (aw, ah) = (w.max(1) as f32 * 0.75, h.max(1) as f32 * 0.75);
         let k = (max / aw).min(1.).min(600. / ah);
@@ -2221,7 +2221,7 @@ impl Editor {
             e.releer()?;
             let f = e.fuentes(a.p);
             let (pp, i, mut x) = e.donde(a.p)?;
-            // Se escribe una marca y se cambia por la imagen.
+            // A marker is written and replaced with the image.
             e.insertar_en(&mut x, &f, a.i, "\t");
             let mut tab = None;
             let viejos: HashSet<u32> = f.iter().map(|y| y.id).collect();
@@ -2242,11 +2242,11 @@ impl Editor {
         })
     }
 
-    // ---------- Guardar ----------
+    // ---------- Save ----------
 
-    /// El documento completo. Se vuelve a leer para comprobar que dice lo mismo.
+    /// The whole document. It is read again to check that it says the same.
     pub fn bytes(&mut self) -> R<Vec<u8>> {
-        // La versión alternativa para programas antiguos de un cuadro cambiado ya no vale.
+        // The alternative version for old programs of a changed box is no longer valid.
         let tocados = &self.tocados;
         self.arbol.raiz.recorrer_mut(&mut |x| {
             if x.es("AlternateContent") && tocados.iter().any(|t| x.buscar(*t).is_some()) {
@@ -2278,7 +2278,7 @@ impl Editor {
     }
 }
 
-/// Nombre real del usuario del sistema, para firmar los cambios y los comentarios.
+/// Real name of the system user, to sign changes and comments.
 pub fn autor_del_sistema() -> String {
     let usuario = std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).unwrap_or_default();
     let real = std::fs::read_to_string("/etc/passwd").ok().and_then(|t| {
@@ -2289,10 +2289,10 @@ pub fn autor_del_sistema() -> String {
     real.unwrap_or_else(|| "Usuario".into()).chars().filter(|c| !c.is_control()).take(80).collect()
 }
 
-/// Posición tras avanzar o retroceder un carácter o una palabra.
+/// Position after moving forwards or backwards one character or one word.
 pub fn saltar(t: &str, i: usize, d: i32, palabra: bool) -> usize {
     let letra = |c: char| c.is_alphanumeric() || c == '_';
-    // Los acentos sueltos y las uniones van con su letra.
+    // Stray accents and joiners go with their letter.
     let pega = |c: char| matches!(c as u32, 0x300..=0x36F | 0x200D | 0xFE00..=0xFE0F | 0x1F3FB..=0x1F3FF | 0x20D0..=0x20FF);
     if d < 0 {
         let mut fin = i;
@@ -2334,13 +2334,13 @@ pub fn saltar(t: &str, i: usize, d: i32, palabra: bool) -> usize {
     }
     t.len()
 }
-/// Apariciones de un texto sin distinguir mayúsculas, sin solaparse.
+/// Occurrences of a text, case-insensitive and not overlapping.
 pub fn buscar_en(t: &str, que: &str) -> Vec<(usize, usize)> {
     buscar_con(t, que, Busqueda::default())
 }
-/// Cómo se busca: distinguiendo mayúsculas, solo palabras completas o con expresiones regulares.
+/// How to search: case-sensitive, whole words only or with regular expressions.
 pub use busqueda::Opciones as Busqueda;
-/// Letra o cifra: lo que une una palabra.
+/// Letter or digit: what joins a word.
 pub use busqueda::de_palabra;
 /// Byte ranges of `que` in `t`. A regular expression that is not valid finds nothing.
 pub fn buscar_con(t: &str, que: &str, o: Busqueda) -> Vec<(usize, usize)> {

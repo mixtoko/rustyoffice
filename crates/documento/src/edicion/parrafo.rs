@@ -1,12 +1,12 @@
-//! Formato de párrafo completo, saltos de columna y de sección, columnas y primera página.
+//! Full paragraph format, column and section breaks, columns and first page.
 use super::*;
 
-/// Todo lo del diálogo de párrafo, en puntos.
+/// Everything in the paragraph dialog, in points.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DatosParrafo {
     pub izq: f32,
     pub der: f32,
-    /// Negativa si es francesa.
+    /// Negative if it is hanging.
     pub primera: f32,
     pub antes: f32,
     pub despues: f32,
@@ -47,7 +47,7 @@ fn tw(p: f32) -> String {
 }
 
 impl Editor {
-    /// Cambia las propiedades de un párrafo (`pPr`) según los datos.
+    /// Changes the properties of a paragraph (`pPr`) according to the data.
     pub(super) fn poner_datos(&mut self, q: &mut Elem, d: &DatosParrafo) {
         let pre = self.pre.clone();
         let a = |n: &str| format!("{pre}:{n}");
@@ -103,17 +103,17 @@ impl Editor {
             insertar(q, s, ORDEN_P);
         }
     }
-    /// Salto de columna en el cursor.
+    /// Column break at the cursor.
     pub fn salto_columna(&mut self, sel: Seleccion) -> R<Seleccion> {
         self.escribir(sel, "\u{b}", &[])
     }
-    /// Parte el documento en una sección nueva que empieza en otra página, con lo mismo que la actual.
+    /// Splits the document into a new section that starts on another page, with the same settings as the current one.
     pub fn salto_seccion(&mut self, sel: Seleccion) -> R<Seleccion> {
         if !self.en_cuerpo(sel.1.p) || self.en_tabla(sel.1.p) {
             return Err("el salto de sección va en el texto, fuera de tablas".into());
         }
         let s = self.partir(sel)?;
-        // El párrafo de antes del corte cierra una sección con las propiedades de la actual.
+        // The paragraph before the split closes a section with the properties of the current one.
         let antes = self.vecino(s.1.p, -1).ok_or("no se puede partir aquí")?;
         let secc = self.seccion_xml(antes)?;
         self.paso(s, false, |e| {
@@ -126,7 +126,7 @@ impl Editor {
             c.quitar("type");
             let t = e.e("type", &[("val", "nextPage")]);
             insertar(&mut c, t, &["footnotePr", "endnotePr", "type"]);
-            // Los encabezados siguen los de antes.
+            // The headers follow the previous ones.
             c.hijos.retain(|h| !matches!(h, Hijo::E(y) if y.es("headerReference") || y.es("footerReference")));
             if let Some(q) = x.hijo_mut("pPr") {
                 q.quitar("sectPr");
@@ -138,7 +138,7 @@ impl Editor {
         self.juntar_pasos();
         Ok(s)
     }
-    /// La definición de la sección de un párrafo.
+    /// The section definition of a paragraph.
     fn seccion_xml(&self, p: u32) -> R<Elem> {
         let c = self.arbol.raiz.camino(p).ok_or("no se encuentra el párrafo")?;
         let cuerpo = self.arbol.raiz.hijo("body").ok_or("el documento no tiene cuerpo")?;
@@ -154,7 +154,7 @@ impl Editor {
         }
         Ok(self.arbol.raiz.sin_hijos())
     }
-    /// Columnas de la sección del cursor.
+    /// Columns of the section at the cursor.
     pub fn columnas(&mut self, sel: Seleccion, n: u8) -> R<Seleccion> {
         let n = n.clamp(1, 6);
         self.en_seccion(sel, |e, s| {
@@ -164,7 +164,7 @@ impl Editor {
             Ok(())
         })
     }
-    /// Primera página con encabezado y pie propios; al activarla se crean vacíos si no hay.
+    /// First page with its own header and footer; when it is turned on, empty ones are created if there are none.
     pub fn primera_distinta(&mut self, sel: Seleccion, si: bool) -> R<Seleccion> {
         let s = self.doc.secciones.get(self.seccion_de(sel.1.p)).ok_or("no hay sección")?;
         let faltan: Vec<bool> = [false, true].into_iter().filter(|pie| si && (if *pie { &s.pies } else { &s.cabeceras })[1].is_none()).collect();
@@ -195,8 +195,8 @@ impl Editor {
             Ok(())
         })
     }
-    /// Junta los dos últimos pasos en uno, para deshacerlos a la vez.
-    /// Cambia cada vez que se hace algo que se puede deshacer.
+    /// Merges the last two steps into one, to undo them together.
+    /// Changes every time something undoable is done.
     pub fn contador_pasos(&self) -> u64 {
         self.sig
     }
