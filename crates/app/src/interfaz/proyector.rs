@@ -33,6 +33,8 @@ pub(super) enum Op {
     TransicionTodas,
     /// Pulsar en las notas sin estar escribiendo en ellas.
     Notas,
+    /// Slideshow and presenter console.
+    Pase(super::laminas::Mando),
 }
 pub(super) fn ayuda_op(o: Op) -> &'static str {
     match o {
@@ -231,6 +233,10 @@ impl VistaLaminas {
             self.notas_vistas = Some((i, s.clone()));
         }
         s
+    }
+    /// Title of a slide, if it can be read.
+    pub(super) fn titulo(&mut self, i: usize) -> String {
+        self.editor.as_mut().map(|e| e.titulo(i)).unwrap_or_default()
     }
     /// La página de una diapositiva para miniaturas, presentar o exportar.
     pub(super) fn pagina(&mut self, i: usize, f: &mut Fuentes) -> Option<Arc<Pagina>> {
@@ -635,6 +641,9 @@ impl App {
             self.nueva_presentacion();
             return None;
         }
+        if let Op::Pase(_) = o {
+            return self.op_pase(o);
+        }
         self.laminas()?;
         match o {
             Op::NuevaPresentacion => {}
@@ -760,6 +769,7 @@ impl App {
                 });
             }
             Op::Notas => self.empezar_notas(),
+            Op::Pase(_) => {}
         }
         None
     }
