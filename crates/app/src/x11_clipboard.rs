@@ -11,8 +11,8 @@ use std::ffi::CString;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
 use x11rb::connection::{Connection, RequestConnection};
-use x11rb::protocol::xproto::{Atom, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, CreateWindowAux, EventMask, PropMode, Property, SelectionNotifyEvent, SelectionRequestEvent, Window, WindowClass, SELECTION_NOTIFY_EVENT};
-use x11rb::protocol::Event;
+use x11rb::protocol::xproto::{Atom, AtomEnum, ChangeWindowAttributesAux, ConnectionExt as _, CreateWindowAux, EventMask, PropMode, Property, PropertyNotifyEvent, SelectionClearEvent, SelectionNotifyEvent, SelectionRequestEvent, Window, WindowClass, PROPERTY_NOTIFY_EVENT, SELECTION_CLEAR_EVENT, SELECTION_NOTIFY_EVENT, SELECTION_REQUEST_EVENT};
+use x11rb::x11_utils::TryParse;
 use x11rb::xcb_ffi::XCBConnection;
 use x11rb::{CURRENT_TIME, NONE};
 
@@ -180,8 +180,8 @@ impl Clipboard {
             .name("x11-clipboard".into())
             .spawn(move || {
                 // Blocks on the socket: no timer, no CPU while nothing happens.
-                while let Ok(e) = w.conn.wait_for_event() {
-                    w.handle(e);
+                while let Ok(e) = w.conn.wait_for_raw_event() {
+                    w.handle(&e);
                 }
             })
             .ok()?;
@@ -399,10 +399,17 @@ impl Inner {
         self.changed.notify_all();
     }
 
-    fn handle(&self, e: Event) {
-        match e {
-            Event::SelectionRequest(r) => self.request(r),
-            Event::SelectionClear(c) => {
+    /// Only the four selection events are parsed: the generic parser would bring in every
+    /// extension's events, which this thread never sees.
+    fn handle(&self, e: &[u8]) {
+        match e.first().map(|t| t & 0x7f) {
+            Some(SELECTION_REQUEST_EVENT) => {
+                if let Ok((r, _)) = SelectionRequestEvent::try_parse(e) {
+                    self.request(r);
+                }
+            }
+            Some(SELECTION_CLEAR_EVENT) => {
+                let Ok((c, _)) = SelectionClearEvent::try_parse(e) else { return };
                 let mut st = lock(&self.state);
                 if let Some(i) = self.index(c.selection) {
                     // An older loss arriving after a new claim does not count.
@@ -411,15 +418,21 @@ impl Inner {
                     }
                 }
             }
-            Event::SelectionNotify(n) if n.requestor == self.window => self.notified(n),
-            Event::PropertyNotify(p) if p.window == self.window => {
-                if p.atom == self.atoms.STAMP && p.state == Property::NEW_VALUE {
-                    self.take_ownership(p.time);
-                } else if p.atom == self.atoms.TRANSFER && p.state == Property::NEW_VALUE {
-                    self.piece();
+            Some(SELECTION_NOTIFY_EVENT) => match SelectionNotifyEvent::try_parse(e) {
+                Ok((n, _)) if n.requestor == self.window => self.notified(n),
+                _ => {}
+            },
+            Some(PROPERTY_NOTIFY_EVENT) => match PropertyNotifyEvent::try_parse(e) {
+                Ok((p, _)) if p.window == self.window => {
+                    if p.atom == self.atoms.STAMP && p.state == Property::NEW_VALUE {
+                        self.take_ownership(p.time);
+                    } else if p.atom == self.atoms.TRANSFER && p.state == Property::NEW_VALUE {
+                        self.piece();
+                    }
                 }
-            }
-            Event::PropertyNotify(p) if p.state == Property::DELETE => self.send_next(p.window, p.atom),
+                Ok((p, _)) if p.state == Property::DELETE => self.send_next(p.window, p.atom),
+                _ => {}
+            },
             _ => {}
         }
     }

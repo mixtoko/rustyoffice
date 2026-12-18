@@ -1,6 +1,7 @@
 //! The X11 tests need a server of their own: they run only when `RUSTYOFFICE_X11_TEST_DISPLAY`
 //! names one (CI starts Xvfb for them), so they never touch the desktop the tests run in.
 use super::*;
+use x11rb::protocol::Event;
 use x11rb::wrapper::ConnectionExt as _;
 
 fn display() -> Option<String> {
@@ -65,6 +66,8 @@ fn text_and_html_between_programs() {
     let own = a.available(Selection::Clipboard).unwrap();
     assert_eq!(a.text(Selection::Clipboard, &own).as_deref(), Some(t));
     a.clear(Selection::Clipboard);
+    // Two connections are not ordered: the release must reach the server before b asks.
+    a.0.conn.sync().unwrap();
     assert!(b.available(Selection::Clipboard).is_none());
 }
 
