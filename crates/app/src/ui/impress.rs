@@ -2,86 +2,86 @@
 //! What was read on opening is shown as is; the editor is created on the first change and from
 //! then on each changed slide is redrawn on its own, never the whole presentation.
 use super::*;
-use presentacion::edicion::{Editor, FormatoP, FormatoT, PosT, Recorte, FORMAS};
-use presentacion::transicion::{Dir, Tipo, Transicion, TIPOS};
-use presentacion::FormaVista;
+use presentation::edit::{Editor, ParaFormat, TextFormat, BodyPos, Clip, SHAPES};
+use presentation::transition::{Direction, Kind, Transition, KINDS};
+use presentation::ShapeView;
 use std::collections::HashMap;
 
-mod ortografia;
-mod clasificador;
-mod mas;
-mod patron;
-mod pie;
-mod pintar;
-mod raton;
+mod spelling;
+mod sorter;
+mod more;
+mod master;
+mod footer;
+mod paint;
+mod mouse;
 mod svg;
-mod trazo;
-pub(super) use trazo::{archivo_dibujo, Dibujo, OpD};
-pub(super) use mas::Modo;
-pub(super) use patron::OpP;
+mod stroke;
+pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
+pub(super) use more::Mode;
+pub(super) use master::OpP;
 
 /// Commands specific to presentations.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Op {
-    NuevaPresentacion,
-    MenuNueva,
-    MenuInsertar,
-    MenuOrden,
-    MenuTransicion,
-    MenuContorno,
+    NewPresentation,
+    NewSlideMenu,
+    InsertMenu,
+    ArrangeMenu,
+    TransitionMenu,
+    OutlineMenu,
     /// New slide with that layout from the master.
-    Nueva(u8),
-    Duplicar,
-    Eliminar,
-    Ocultar,
-    Cuadro,
-    Forma(u8),
-    Frente(bool),
-    BorrarFormas,
-    Contorno(Option<u32>),
-    Transicion(u8),
-    TransicionTodas,
+    New(u8),
+    Duplicate,
+    DeleteSlide,
+    Hide,
+    TextBox,
+    Shape(u8),
+    ToFront(bool),
+    DeleteShapes,
+    Outline(Option<u32>),
+    Transition(u8),
+    TransitionAll,
     /// A click on the notes while not typing in them.
-    Notas,
+    Notes,
     /// Slideshow and presenter console.
-    Pase(super::laminas::Mando),
-    MenuAnimacion,
-    /// Entrance or exit effect from `EFECTOS`, or removing it.
-    Efecto(u8, bool),
-    Agrupar,
-    Desagrupar,
+    SlideShow(super::slides::ShowCmd),
+    AnimationMenu,
+    /// Entrance or exit effect from `EFFECTS`, or removing it.
+    Effect(u8, bool),
+    Group,
+    Ungroup,
     /// Turns the chosen shapes, in degrees.
-    Girar(i16),
-    MenuDiseno,
+    Rotate(i16),
+    LayoutMenu,
     /// Another layout for the slide in view.
-    Diseno(u8),
-    MenuVer,
+    Layout(u8),
+    ViewMenu,
     /// Normal view, slide sorter or master.
-    Modo(u8),
+    Mode(u8),
     /// Table rows and columns: above, below, remove row; left, right, remove column.
-    Tabla(u8),
-    ExportarPng,
+    Table(u8),
+    ExportPng,
     /// Drawing tools (RustyDraw), also usable on slides.
-    Dibujo(OpD),
+    Drawing(OpD),
     /// Master view, backgrounds and designs.
-    Patron(OpP),
+    Master(OpP),
 }
-pub(super) fn ayuda_op(o: Op) -> &'static str {
+pub(super) fn op_help(o: Op) -> &'static str {
     match o {
-        Op::MenuNueva => "Diapositiva nueva (Ctrl+M)",
-        Op::MenuInsertar => "Insertar cuadro de texto, imagen, forma o tabla",
-        Op::MenuOrden => "Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear",
-        Op::MenuTransicion => "Transición al llegar a esta diapositiva",
-        Op::MenuContorno => "Color del contorno",
-        Op::MenuAnimacion => "Efecto de entrada o salida de lo elegido",
-        Op::MenuDiseno => "Diseño de esta diapositiva",
-        Op::MenuVer => "Normal, clasificador de diapositivas, patrón y zoom",
-        Op::Dibujo(d) => trazo::ayuda(d),
-        Op::Patron(p) => patron::ayuda(p),
+        Op::NewSlideMenu => "Diapositiva nueva (Ctrl+M)",
+        Op::InsertMenu => "Insertar cuadro de texto, imagen, forma o tabla",
+        Op::ArrangeMenu => "Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear",
+        Op::TransitionMenu => "Transición al llegar a esta diapositiva",
+        Op::OutlineMenu => "Color del contorno",
+        Op::AnimationMenu => "Efecto de entrada o salida de lo elegido",
+        Op::LayoutMenu => "Diseño de esta diapositiva",
+        Op::ViewMenu => "Normal, clasificador de diapositivas, patrón y zoom",
+        Op::Drawing(d) => stroke::help(d),
+        Op::Master(p) => master::help(p),
         _ => "",
     }
 }
-const CONTORNOS: [(&str, Option<u32>); 9] = [
+const OUTLINE_COLORS: [(&str, Option<u32>); 9] = [
     ("Sin contorno", None),
     ("Negro", Some(0x000000)),
     ("Gris", Some(0x7F7F7F)),
@@ -94,1079 +94,1079 @@ const CONTORNOS: [(&str, Option<u32>); 9] = [
 ];
 
 /// Image already drawn.
-pub(super) struct Mapa {
+pub(super) struct Map {
     pub w: usize,
     pub h: usize,
     pub px: Vec<u32>,
 }
-impl Mapa {
+impl Map {
     /// Draws a whole page at `w`×`h` points.
-    pub(super) fn de(pag: &Pagina, w: usize, h: usize, fondo: u32, pintor: &mut Pintor) -> Mapa {
+    pub(super) fn from_page(page_idx: &Page, w: usize, h: usize, background: u32, painter: &mut Painter) -> Map {
         let (w, h) = (w.clamp(1, 8000), h.clamp(1, 8000));
-        let mut px = vec![fondo; w * h];
-        let mut l = Lienzo::nuevo(&mut px, w, h);
-        let k = (w as f32 / pag.ancho.max(1.)).min(h as f32 / pag.alto.max(1.));
-        let (x, y) = (((w as f32 - pag.ancho * k) / 2.).round(), ((h as f32 - pag.alto * k) / 2.).round());
-        l.meter_recorte(x, y, pag.ancho * k, pag.alto * k);
-        pintor.pintar(&mut l, &pag.ordenes, k, x, y);
-        Mapa { w, h, px }
+        let mut px = vec![background; w * h];
+        let mut l = Canvas::new(&mut px, w, h);
+        let k = (w as f32 / page_idx.width.max(1.)).min(h as f32 / page_idx.height.max(1.));
+        let (x, y) = (((w as f32 - page_idx.width * k) / 2.).round(), ((h as f32 - page_idx.height * k) / 2.).round());
+        l.push_clip(x, y, page_idx.width * k, page_idx.height * k);
+        painter.paint(&mut l, &page_idx.commands, k, x, y);
+        Map { w, h, px }
     }
 }
 
 /// The slide being edited, drawn with its shapes recorded.
-pub(super) struct Hoja {
+pub(super) struct Sheet {
     i: usize,
-    ver: u64,
-    pagina: Arc<Pagina>,
-    formas: Vec<FormaVista>,
+    show: u64,
+    page: Arc<Page>,
+    shapes: Vec<ShapeView>,
 }
 /// Typing in a shape.
 #[derive(Clone, Debug)]
-pub(super) struct EnTexto {
-    pub forma: u32,
-    pub cuerpo: u32,
-    pub cur: PosT,
-    pub ancla: PosT,
+pub(super) struct InText {
+    pub shape: u32,
+    pub body: u32,
+    pub cur: BodyPos,
+    pub anchor: BodyPos,
     /// Format for whatever is typed next.
-    pub pendiente: Vec<FormatoT>,
+    pub pending: Vec<TextFormat>,
     /// Column aimed for when going up and down.
     pub x: Option<f32>,
 }
-impl EnTexto {
-    fn rango(&self) -> (PosT, PosT) {
-        (self.cur.min(self.ancla), self.cur.max(self.ancla))
+impl InText {
+    fn range(&self) -> (BodyPos, BodyPos) {
+        (self.cur.min(self.anchor), self.cur.max(self.anchor))
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]
-pub(super) enum Gesto {
+pub(super) enum Gesture {
     #[default]
-    Nada,
+    Nothing,
     /// Moving the selected shapes: from where and by how much, in slide points.
-    /// `escribir`: if released without moving, typing starts in that shape.
-    Mover { desde: (f32, f32), d: (f32, f32), mayus: bool, escribir: Option<u32> },
+    /// `write`: if released without moving, typing starts in that shape.
+    Move { from: (f32, f32), d: (f32, f32), shift: bool, write: Option<u32> },
     /// Resizing through a handle.
-    Tam { id: u32, asa: u8, caja0: [f32; 4], caja: [f32; 4], desde: (f32, f32), mayus: bool },
+    Size { id: u32, handle: u8, bbox0: [f32; 4], bbox: [f32; 4], from: (f32, f32), shift: bool },
     /// Selecting with a marquee.
-    Marco { desde: (f32, f32), hasta: (f32, f32) },
-    Texto,
+    Frame { from: (f32, f32), until: (f32, f32) },
+    Text,
     /// Moving a thumbnail somewhere else.
-    Mini { de: usize, a: usize, movida: bool },
+    Mini { de: usize, a: usize, moved: bool },
     /// Turning a shape by its handle: angle before and now.
-    Girar { id: u32, g0: f32, g: f32, mayus: bool },
+    Rotate { id: u32, g0: f32, g: f32, shift: bool },
     /// Drawing a new shape or line with a tool, from one corner (or end) to the other.
-    Crear { desde: (f32, f32), hasta: (f32, f32) },
+    Create { from: (f32, f32), until: (f32, f32) },
     /// Drawing a freehand line.
-    Libre { puntos: Vec<(f32, f32)> },
+    Freehand { points: Vec<(f32, f32)> },
     /// Moving end `k` (0 start, 1 end) of a line.
-    Extremo { id: u32, k: u8, otro: (f32, f32), punto: (f32, f32) },
+    Endpoint { id: u32, k: u8, other: (f32, f32), point: (f32, f32) },
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
-pub(super) struct Sitio {
-    pub panel: Caja,
-    pub lienzo: Caja,
-    pub notas: Caja,
+pub(super) struct TextPos {
+    pub panel: Rect,
+    pub canvas: Rect,
+    pub notes: Rect,
     pub ox: f32,
     pub oy: f32,
     pub k: f32,
     pub mini: (f32, f32),
-    pub paso: f32,
+    pub step: f32,
 }
 
-pub struct VistaLaminas {
-    leidas: Vec<Arc<Pagina>>,
-    ocultas: Vec<bool>,
-    notas: Vec<String>,
-    transiciones: Vec<Transicion>,
+pub struct SlidesView {
+    read_cells: Vec<Arc<Page>>,
+    hidden_items: Vec<bool>,
+    notes: Vec<String>,
+    transitions: Vec<Transition>,
     pub(super) editor: Option<Editor>,
-    pub(super) no_editable: Option<String>,
+    pub(super) read_only: Option<String>,
     /// Pages of changed slides, by version.
-    hechas: HashMap<u64, Arc<Pagina>>,
-    pub actual: usize,
-    hoja: Option<Hoja>,
+    finished: HashMap<u64, Arc<Page>>,
+    pub current: usize,
+    sheet: Option<Sheet>,
     pub(super) sel: Vec<u32>,
-    pub(super) texto: Option<EnTexto>,
-    pub(super) gesto: Gesto,
-    pub(super) desp: f32,
-    minis: HashMap<u64, Mapa>,
-    minis_ancho: (usize, usize),
+    pub(super) text: Option<InText>,
+    pub(super) gesture: Gesture,
+    pub(super) scroll_off: f32,
+    thumbnails: HashMap<u64, Map>,
+    thumbs_width: (usize, usize),
     /// Notes being typed.
-    pub(super) notas_campo: Option<Campo>,
+    pub(super) notes_field: Option<TextField>,
     /// Notes of the slide in view, already read.
-    notas_vistas: Option<(usize, String)>,
-    pub(super) sitio: Sitio,
-    recorte: Option<Recorte>,
-    pub(super) foco_panel: bool,
-    pub(super) sin_notas: bool,
+    shown_notes: Option<(usize, String)>,
+    pub(super) position: TextPos,
+    clip: Option<Clip>,
+    pub(super) panel_focus: bool,
+    pub(super) without_notes: bool,
     /// Unknown words of each slide.
-    pub erratas: crate::vista_word::ortografia::Erratas,
-    pub(super) extra: mas::Extra,
+    pub misspellings: crate::word_view::spelling::Misspellings,
+    pub(super) extra: more::Extra,
     /// Drawing mode (RustyDraw): tools, grid and zoom. `None` for presentations.
-    pub(super) dib: Option<Box<Dibujo>>,
+    pub(super) drawing: Option<Box<Drawing>>,
 }
 
-impl VistaLaminas {
-    pub fn de_leida(p: presentacion::Presentacion) -> VistaLaminas {
-        VistaLaminas {
-            leidas: p.paginas.into_iter().map(Arc::new).collect(),
-            ocultas: p.ocultas,
-            notas: p.notas,
-            transiciones: p.transiciones,
+impl SlidesView {
+    pub fn from_read(p: presentation::Presentation) -> SlidesView {
+        SlidesView {
+            read_cells: p.pages.into_iter().map(Arc::new).collect(),
+            hidden_items: p.hidden_items,
+            notes: p.notes,
+            transitions: p.transitions,
             editor: None,
-            no_editable: None,
-            hechas: HashMap::new(),
-            actual: 0,
-            hoja: None,
+            read_only: None,
+            finished: HashMap::new(),
+            current: 0,
+            sheet: None,
             sel: vec![],
-            texto: None,
-            gesto: Gesto::Nada,
-            desp: 0.,
-            minis: HashMap::new(),
-            minis_ancho: (0, 0),
-            notas_campo: None,
-            notas_vistas: None,
-            sitio: Sitio::default(),
-            recorte: None,
-            foco_panel: false,
-            sin_notas: false,
-            erratas: Default::default(),
-            extra: mas::Extra::default(),
-            dib: None,
+            text: None,
+            gesture: Gesture::Nothing,
+            scroll_off: 0.,
+            thumbnails: HashMap::new(),
+            thumbs_width: (0, 0),
+            notes_field: None,
+            shown_notes: None,
+            position: TextPos::default(),
+            clip: None,
+            panel_focus: false,
+            without_notes: false,
+            misspellings: Default::default(),
+            extra: more::Extra::default(),
+            drawing: None,
         }
     }
-    pub fn nueva(e: Editor) -> VistaLaminas {
-        let mut v = Self::de_leida(presentacion::Presentacion { paginas: vec![], ocultas: vec![], notas: vec![], avisos: vec![], transiciones: vec![] });
+    pub fn fresh(e: Editor) -> SlidesView {
+        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], warnings: vec![], transitions: vec![] });
         v.editor = Some(e);
         v
     }
     pub fn num(&self) -> usize {
-        self.editor.as_ref().map_or(self.leidas.len(), |e| e.num())
+        self.editor.as_ref().map_or(self.read_cells.len(), |e| e.num())
     }
-    pub(super) fn ver(&self, i: usize) -> u64 {
+    pub(super) fn show(&self, i: usize) -> u64 {
         self.editor.as_ref().map_or(i as u64 + 1, |e| e.version(i))
     }
-    pub fn medidas(&self) -> (f32, f32) {
-        match (&self.editor, self.leidas.first()) {
-            (Some(e), _) => e.medidas(),
-            (None, Some(p)) => (p.ancho, p.alto),
+    pub fn sizes(&self) -> (f32, f32) {
+        match (&self.editor, self.read_cells.first()) {
+            (Some(e), _) => e.sizes(),
+            (None, Some(p)) => (p.width, p.height),
             _ => (960., 540.),
         }
     }
-    pub fn oculta(&mut self, i: usize) -> bool {
+    pub fn hidden(&mut self, i: usize) -> bool {
         match &mut self.editor {
-            Some(e) => e.oculta(i),
-            None => self.ocultas.get(i).copied().unwrap_or(false),
+            Some(e) => e.hidden(i),
+            None => self.hidden_items.get(i).copied().unwrap_or(false),
         }
     }
-    pub fn transicion(&mut self, i: usize) -> Transicion {
+    pub fn transition(&mut self, i: usize) -> Transition {
         match &mut self.editor {
-            Some(e) => e.transicion(i),
-            None => self.transiciones.get(i).copied().unwrap_or_default(),
+            Some(e) => e.transition(i),
+            None => self.transitions.get(i).copied().unwrap_or_default(),
         }
     }
     /// Notes of a slide, including whatever is being typed.
-    pub fn notas_de(&mut self, i: usize) -> String {
-        if i == self.actual {
-            if let Some(c) = &self.notas_campo {
-                return c.texto.clone();
+    pub fn notes_of(&mut self, i: usize) -> String {
+        if i == self.current {
+            if let Some(c) = &self.notes_field {
+                return c.text.clone();
             }
-            if let Some((j, s)) = &self.notas_vistas {
+            if let Some((j, s)) = &self.shown_notes {
                 if *j == i {
                     return s.clone();
                 }
             }
         }
         let s = match &mut self.editor {
-            Some(e) => e.notas(i),
-            None => self.notas.get(i).cloned().unwrap_or_default(),
+            Some(e) => e.notes(i),
+            None => self.notes.get(i).cloned().unwrap_or_default(),
         };
-        if i == self.actual {
-            self.notas_vistas = Some((i, s.clone()));
+        if i == self.current {
+            self.shown_notes = Some((i, s.clone()));
         }
         s
     }
     /// Title of a slide, if it can be read.
-    pub(super) fn titulo(&mut self, i: usize) -> String {
-        self.editor.as_mut().map(|e| e.titulo(i)).unwrap_or_default()
+    pub(super) fn title(&mut self, i: usize) -> String {
+        self.editor.as_mut().map(|e| e.title(i)).unwrap_or_default()
     }
     /// The page of a slide, for thumbnails, presenting or exporting.
-    pub(super) fn pagina(&mut self, i: usize, f: &mut Fuentes) -> Option<Arc<Pagina>> {
+    pub(super) fn page(&mut self, i: usize, f: &mut Fonts) -> Option<Arc<Page>> {
         if i >= self.num() {
             return None;
         }
-        let ver = self.ver(i);
-        if ver >= 1 && ver as usize <= self.leidas.len() {
-            return self.leidas.get(ver as usize - 1).cloned();
+        let show = self.show(i);
+        if show >= 1 && show as usize <= self.read_cells.len() {
+            return self.read_cells.get(show as usize - 1).cloned();
         }
-        if let Some(h) = self.hoja.as_ref().filter(|h| h.i == i && h.ver == ver) {
-            return Some(h.pagina.clone());
+        if let Some(h) = self.sheet.as_ref().filter(|h| h.i == i && h.show == show) {
+            return Some(h.page.clone());
         }
-        if let Some(p) = self.hechas.get(&ver) {
+        if let Some(p) = self.finished.get(&show) {
             return Some(p.clone());
         }
         let e = self.editor.as_mut()?;
-        let p = Arc::new(catch_unwind(AssertUnwindSafe(|| e.dibujar(i, f))).ok()?.ok()?.0);
-        self.guardar_hecha(ver, p.clone());
+        let p = Arc::new(catch_unwind(AssertUnwindSafe(|| e.draw(i, f))).ok()?.ok()?.0);
+        self.store_done(show, p.clone());
         Some(p)
     }
-    fn guardar_hecha(&mut self, ver: u64, p: Arc<Pagina>) {
-        if ver as usize <= self.leidas.len() {
+    fn store_done(&mut self, show: u64, p: Arc<Page>) {
+        if show as usize <= self.read_cells.len() {
             return;
         }
         // Anything from versions that no longer exist is forgotten every now and then.
-        if self.hechas.len() > self.num() + 64 {
-            let vivas: std::collections::HashSet<u64> = self.editor.as_ref().map(|e| e.versiones().into_iter().collect()).unwrap_or_default();
-            self.hechas.retain(|v, _| vivas.contains(v));
+        if self.finished.len() > self.num() + 64 {
+            let alive: std::collections::HashSet<u64> = self.editor.as_ref().map(|e| e.versions().into_iter().collect()).unwrap_or_default();
+            self.finished.retain(|v, _| alive.contains(v));
         }
-        self.hechas.insert(ver, p);
+        self.finished.insert(show, p);
     }
     /// All the pages, for the PDF.
-    pub fn todas(&mut self, f: &mut Fuentes) -> Vec<Pagina> {
-        (0..self.num()).filter_map(|i| self.pagina(i, f)).map(|p| (*p).clone()).collect()
+    pub fn every(&mut self, f: &mut Fonts) -> Vec<Page> {
+        (0..self.num()).filter_map(|i| self.page(i, f)).map(|p| (*p).clone()).collect()
     }
     /// Draws the current slide for editing if it has changed.
-    pub(super) fn asegurar(&mut self, f: &mut Fuentes) {
+    pub(super) fn ensure(&mut self, f: &mut Fonts) {
         let n = self.num();
-        self.acotar();
+        self.clamp_scroll();
         let Some(e) = &mut self.editor else {
-            self.hoja = None;
+            self.sheet = None;
             return;
         };
-        let (i, ver) = (self.actual, e.version(self.actual));
-        if self.hoja.as_ref().is_some_and(|h| h.i == i && h.ver == ver) || n == 0 {
+        let (i, show) = (self.current, e.version(self.current));
+        if self.sheet.as_ref().is_some_and(|h| h.i == i && h.show == show) || n == 0 {
             return;
         }
-        let r = catch_unwind(AssertUnwindSafe(|| e.dibujar(i, f)));
-        self.hoja = match r {
-            Ok(Ok((p, formas))) => {
+        let r = catch_unwind(AssertUnwindSafe(|| e.draw(i, f)));
+        self.sheet = match r {
+            Ok(Ok((p, shapes))) => {
                 let p = Arc::new(p);
-                self.guardar_hecha(ver, p.clone());
-                Some(Hoja { i, ver, pagina: p, formas })
+                self.store_done(show, p.clone());
+                Some(Sheet { i, show, page: p, shapes })
             }
             _ => None,
         };
-        let h = self.hoja.as_ref();
-        self.sel.retain(|id| h.is_some_and(|h| h.formas.iter().any(|f| f.id == *id)));
+        let h = self.sheet.as_ref();
+        self.sel.retain(|id| h.is_some_and(|h| h.shapes.iter().any(|f| f.id == *id)));
         // In a table, the cell has to be there still.
-        let vale = |f: &FormaVista, t: &EnTexto| if f.celdas.is_empty() { f.texto.is_some() } else { f.celdas.iter().any(|c| c.texto.cuerpo == t.cuerpo) };
-        if self.texto.as_ref().is_some_and(|t| h.is_none_or(|h| !h.formas.iter().any(|f| f.id == t.forma && vale(f, t)))) {
-            self.texto = None;
+        let valid = |f: &ShapeView, t: &InText| if f.cells.is_empty() { f.text.is_some() } else { f.cells.iter().any(|c| c.text.body == t.body) };
+        if self.text.as_ref().is_some_and(|t| h.is_none_or(|h| !h.shapes.iter().any(|f| f.id == t.shape && valid(f, t)))) {
+            self.text = None;
         }
     }
-    pub(super) fn formas(&self) -> &[FormaVista] {
-        self.hoja.as_ref().map_or(&[], |h| &h.formas)
+    pub(super) fn shapes(&self) -> &[ShapeView] {
+        self.sheet.as_ref().map_or(&[], |h| &h.shapes)
     }
-    pub(super) fn forma(&self, id: u32) -> Option<&FormaVista> {
-        self.formas().iter().find(|f| f.id == id)
+    pub(super) fn shape(&self, id: u32) -> Option<&ShapeView> {
+        self.shapes().iter().find(|f| f.id == id)
     }
     /// Lays out a single shape again after typing in it.
-    fn recomponer(&mut self, id: u32, f: &mut Fuentes) {
-        let (Some(e), Some(h)) = (&mut self.editor, &mut self.hoja) else { return };
-        let ver = e.version(h.i);
-        let Some(k) = h.formas.iter().position(|x| x.id == id) else { return };
-        let Ok((o, mut fv, textos)) = e.dibujar_forma_y_textos(h.i, id, f) else { return };
-        let (a, b) = h.formas[k].ordenes;
-        let p = Arc::make_mut(&mut h.pagina);
-        if b > p.ordenes.len() || a > b {
-            self.hoja = None;
+    fn relayout(&mut self, id: u32, f: &mut Fonts) {
+        let (Some(e), Some(h)) = (&mut self.editor, &mut self.sheet) else { return };
+        let show = e.version(h.i);
+        let Some(k) = h.shapes.iter().position(|x| x.id == id) else { return };
+        let Ok((o, mut fv, texts)) = e.draw_shape_and_texts(h.i, id, f) else { return };
+        let (a, b) = h.shapes[k].commands;
+        let p = Arc::make_mut(&mut h.page);
+        if b > p.commands.len() || a > b {
+            self.sheet = None;
             return;
         }
         let n = o.len();
-        p.ordenes.splice(a..b, o);
-        ortografia::cambiar_textos(p, h.formas[k].texto.as_ref(), textos);
+        p.commands.splice(a..b, o);
+        spelling::replace_texts(p, h.shapes[k].text.as_ref(), texts);
         let d = n as isize - (b - a) as isize;
-        fv.ordenes = (a, a + n);
-        h.formas[k] = fv;
-        for x in h.formas.iter_mut().skip(k + 1) {
-            x.ordenes = ((x.ordenes.0 as isize + d) as usize, (x.ordenes.1 as isize + d) as usize);
+        fv.commands = (a, a + n);
+        h.shapes[k] = fv;
+        for x in h.shapes.iter_mut().skip(k + 1) {
+            x.commands = ((x.commands.0 as isize + d) as usize, (x.commands.1 as isize + d) as usize);
         }
-        h.ver = ver;
-        let p = h.pagina.clone();
-        self.guardar_hecha(ver, p);
+        h.show = show;
+        let p = h.page.clone();
+        self.store_done(show, p);
     }
-    pub fn cambiado(&self) -> bool {
-        self.editor.as_ref().is_some_and(|e| e.cambiado()) || self.notas_campo.as_ref().is_some_and(|c| Some(&c.texto) != self.notas_vistas.as_ref().map(|n| &n.1))
+    pub fn is_modified(&self) -> bool {
+        self.editor.as_ref().is_some_and(|e| e.is_modified()) || self.notes_field.as_ref().is_some_and(|c| Some(&c.text) != self.shown_notes.as_ref().map(|n| &n.1))
     }
-    pub fn marcar_guardado(&mut self) {
+    pub fn mark_saved(&mut self) {
         if let Some(e) = &mut self.editor {
-            e.marcar_guardado();
+            e.mark_saved();
         }
     }
     /// Hands the notes being typed to the editor.
-    pub(super) fn dejar_notas(&mut self) -> Result<(), String> {
-        let Some(c) = self.notas_campo.take() else { return Ok(()) };
-        let i = self.actual;
+    pub(super) fn leave_notes(&mut self) -> Result<(), String> {
+        let Some(c) = self.notes_field.take() else { return Ok(()) };
+        let i = self.current;
         let e = self.editor.as_mut().ok_or("no se puede editar")?;
-        let r = e.poner_notas(i, &c.texto);
-        self.notas_vistas = None;
+        let r = e.set_notes(i, &c.text);
+        self.shown_notes = None;
         r
     }
     pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
-        self.dejar_notas()?;
-        self.dejar_texto();
+        self.leave_notes()?;
+        self.leave_text();
         let e = self.editor.as_mut().ok_or("no hay cambios")?;
         catch_unwind(AssertUnwindSafe(|| e.bytes())).unwrap_or_else(|_| Err("hay algo en la presentación que no se puede guardar".into()))
     }
-    pub(super) fn dejar_texto(&mut self) {
-        self.texto = None;
+    pub(super) fn leave_text(&mut self) {
+        self.text = None;
         if let Some(e) = &mut self.editor {
-            e.cerrar_grupo();
+            e.close_group();
         }
     }
     /// Another slide in view.
-    pub(super) fn ir(&mut self, i: usize) -> Result<(), String> {
+    pub(super) fn go_to(&mut self, i: usize) -> Result<(), String> {
         let i = i.min(self.num().saturating_sub(1));
-        if i != self.actual {
-            self.dejar_notas()?;
-            self.dejar_texto();
+        if i != self.current {
+            self.leave_notes()?;
+            self.leave_text();
             self.sel.clear();
-            self.notas_vistas = None;
+            self.shown_notes = None;
         }
-        self.actual = i;
+        self.current = i;
         // Make its thumbnail visible.
-        let s = self.sitio;
-        if s.paso > 0. {
-            let y = 10. + i as f32 * s.paso;
-            if y < self.desp {
-                self.desp = y - 10.;
-            } else if y + s.paso > self.desp + s.panel[3] {
-                self.desp = y + s.paso - s.panel[3] + 4.;
+        let s = self.position;
+        if s.step > 0. {
+            let y = 10. + i as f32 * s.step;
+            if y < self.scroll_off {
+                self.scroll_off = y - 10.;
+            } else if y + s.step > self.scroll_off + s.panel[3] {
+                self.scroll_off = y + s.step - s.panel[3] + 4.;
             }
-            self.desp = self.desp.max(0.);
+            self.scroll_off = self.scroll_off.max(0.);
         }
         Ok(())
     }
     /// After any change in the editor.
-    fn tocado(&mut self) {
-        self.notas_vistas = None;
-        self.acotar();
+    fn touched(&mut self) {
+        self.shown_notes = None;
+        self.clamp_scroll();
     }
     /// Format of the selection, for the bar.
-    pub(super) fn aspecto(&self) -> barra::Aspecto {
-        let mut a = barra::Aspecto { fuente: "Calibri".into(), tam: 18., ..Default::default() };
-        a.puede = self.editor.as_ref().map_or((false, false), |e| e.puede());
-        let ids: Vec<u32> = match &self.texto {
-            Some(t) => vec![t.forma],
+    pub(super) fn appearance(&self) -> bar::Appearance {
+        let mut a = bar::Appearance { font: "Calibri".into(), size: 18., ..Default::default() };
+        a.can = self.editor.as_ref().map_or((false, false), |e| e.can());
+        let ids: Vec<u32> = match &self.text {
+            Some(t) => vec![t.shape],
             None => self.sel.clone(),
         };
-        let Some(f) = ids.first().and_then(|id| self.forma(*id)) else { return a };
-        let tv = if self.texto.is_some() { self.tv_actual() } else { f.texto.as_ref() };
+        let Some(f) = ids.first().and_then(|id| self.shape(*id)) else { return a };
+        let tv = if self.text.is_some() { self.current_text_view() } else { f.text.as_ref() };
         let Some(tv) = tv else { return a };
-        let (p, letra) = match &self.texto {
+        let (p, letter) = match &self.text {
             Some(t) => {
-                let (d, _) = t.rango();
-                let h = tv.hitos.iter().filter(|h| h.par == d.p && h.ini < h.fin.max(h.ini + 1)).find(|h| h.ini <= d.i.saturating_sub(1).max(h.ini) && d.i.saturating_sub(1) < h.fin.max(h.ini + 1));
-                let letra = h.map(|h| h.letra.clone()).or_else(|| tv.parrafos.get(d.p).map(|p| p.letra.clone()));
-                (d.p, letra)
+                let (d, _) = t.range();
+                let h = tv.checkpoints.iter().filter(|h| h.para == d.p && h.begin < h.end.max(h.begin + 1)).find(|h| h.begin <= d.i.saturating_sub(1).max(h.begin) && d.i.saturating_sub(1) < h.end.max(h.begin + 1));
+                let letter = h.map(|h| h.letter.clone()).or_else(|| tv.paragraphs.get(d.p).map(|p| p.letter.clone()));
+                (d.p, letter)
             }
-            None => (0, tv.hitos.first().map(|h| h.letra.clone()).or_else(|| tv.parrafos.first().map(|p| p.letra.clone()))),
+            None => (0, tv.checkpoints.first().map(|h| h.letter.clone()).or_else(|| tv.paragraphs.first().map(|p| p.letter.clone()))),
         };
-        if let Some(l) = letra {
-            (a.fuente, a.tam, a.negrita, a.cursiva, a.subrayado, a.tachado, a.color) = (l.fuente, l.tam, l.negrita, l.cursiva, l.subrayado, l.tachado, Some(l.color));
+        if let Some(l) = letter {
+            (a.font, a.size, a.bold, a.italic, a.underline, a.strike, a.color) = (l.font, l.size, l.bold, l.italic, l.underline, l.strike, Some(l.color));
         }
-        if let Some(t) = &self.texto {
-            for x in &t.pendiente {
+        if let Some(t) = &self.text {
+            for x in &t.pending {
                 match x {
-                    FormatoT::Negrita(b) => a.negrita = *b,
-                    FormatoT::Cursiva(b) => a.cursiva = *b,
-                    FormatoT::Subrayado(b) => a.subrayado = *b,
-                    FormatoT::Tachado(b) => a.tachado = *b,
-                    FormatoT::Tam(x) => a.tam = *x,
-                    FormatoT::Fuente(n) => a.fuente = n.clone(),
-                    FormatoT::Color(c) => a.color = *c,
-                    FormatoT::Enlace(_) => {}
+                    TextFormat::Bold(b) => a.bold = *b,
+                    TextFormat::Italic(b) => a.italic = *b,
+                    TextFormat::Underline(b) => a.underline = *b,
+                    TextFormat::Strike(b) => a.strike = *b,
+                    TextFormat::Size(x) => a.size = *x,
+                    TextFormat::Font(n) => a.font = n.clone(),
+                    TextFormat::Color(c) => a.color = *c,
+                    TextFormat::Link(_) => {}
                 }
             }
         }
-        if let Some(q) = tv.parrafos.get(p) {
-            (a.alin, a.lista) = (q.alin, q.vineta);
+        if let Some(q) = tv.paragraphs.get(p) {
+            (a.align, a.list) = (q.align, q.bullet);
         }
         a
     }
     /// Paragraphs of the span with their level and bullet, to change them.
-    fn parrafos_de(&self, id: u32) -> (usize, usize, Vec<(usize, u8)>) {
-        let tv = match &self.texto {
-            Some(t) if t.forma == id => self.tv_de(id, t.cuerpo),
-            _ => self.forma(id).and_then(|f| f.texto.as_ref()),
+    fn paragraphs_of(&self, id: u32) -> (usize, usize, Vec<(usize, u8)>) {
+        let tv = match &self.text {
+            Some(t) if t.shape == id => self.tv_of(id, t.body),
+            _ => self.shape(id).and_then(|f| f.text.as_ref()),
         };
         let Some(tv) = tv else { return (0, 0, vec![]) };
-        let (a, b) = match &self.texto {
-            Some(t) if t.forma == id => {
-                let (d, h) = t.rango();
+        let (a, b) = match &self.text {
+            Some(t) if t.shape == id => {
+                let (d, h) = t.range();
                 (d.p, h.p)
             }
-            _ => (0, tv.parrafos.len().saturating_sub(1)),
+            _ => (0, tv.paragraphs.len().saturating_sub(1)),
         };
-        let v = (a..=b).map(|p| tv.parrafos.get(p).map_or((0, 0), |x| (x.nivel, x.vineta))).collect();
+        let v = (a..=b).map(|p| tv.paragraphs.get(p).map_or((0, 0), |x| (x.level, x.bullet))).collect();
         (a, b, v)
     }
 }
 
 impl App {
-    pub fn nueva_presentacion(&mut self) {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Presentación {}", n))).unwrap_or(1);
-        self.anadir_nueva(trf!("Presentación {}", n), Vista::Laminas(Box::new(VistaLaminas::nueva(Editor::en_blanco()))));
+    pub fn new_presentation(&mut self) {
+        let n = (1..).find(|n| !self.tabs.iter().any(|p| p.title == trf!("Presentación {}", n))).unwrap_or(1);
+        self.add_tab(trf!("Presentación {}", n), View::Slides(Box::new(SlidesView::fresh(Editor::blank()))));
     }
-    pub(super) fn poner_laminas(&mut self, i: usize, p: presentacion::Presentacion) {
-        let Some(t) = self.pestanas.get_mut(i) else { return };
-        t.recargando = false;
-        let (actual, dib) = match &mut t.vista {
-            Vista::Laminas(v) => (v.actual, v.dib.take()),
+    pub(super) fn set_slides(&mut self, i: usize, p: presentation::Presentation) {
+        let Some(t) = self.tabs.get_mut(i) else { return };
+        t.reloading = false;
+        let (current, drawing) = match &mut t.view {
+            View::Slides(v) => (v.current, v.drawing.take()),
             _ => (0, None),
         };
-        let mut v = VistaLaminas::de_leida(p);
-        v.actual = actual.min(v.num().saturating_sub(1));
-        v.poner_dibujo(dib.or_else(|| trazo::es_dibujo(&t.ruta).then(Box::default)));
-        t.vista = Vista::Laminas(Box::new(v));
+        let mut v = SlidesView::from_read(p);
+        v.current = current.min(v.num().saturating_sub(1));
+        v.set_drawing(drawing.or_else(|| stroke::is_drawing(&t.path).then(Box::default)));
+        t.view = View::Slides(Box::new(v));
     }
-    pub(super) fn laminas(&mut self) -> Option<&mut VistaLaminas> {
-        match &mut self.pestanas.get_mut(self.actual)?.vista {
-            Vista::Laminas(v) => Some(v),
+    pub(super) fn slides(&mut self) -> Option<&mut SlidesView> {
+        match &mut self.tabs.get_mut(self.current)?.view {
+            View::Slides(v) => Some(v),
             _ => None,
         }
     }
     /// Prepares editing: the file is read again, and it has to be the one in view.
-    pub(super) fn preparar_laminas(&mut self) -> Result<(), String> {
-        let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
-        let Vista::Laminas(v) = &mut p.vista else { return Err("no es una presentación".into()) };
+    pub(super) fn prepare_slides(&mut self) -> Result<(), String> {
+        let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
+        let View::Slides(v) = &mut p.view else { return Err("no es una presentación".into()) };
         if v.editor.is_some() {
             return Ok(());
         }
-        if p.leyendo {
+        if p.is_loading {
             return Err("Espera a que termine de leerse para editar".into());
         }
-        if let Some(e) = &v.no_editable {
+        if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
-        let antes = sello(&p.ruta);
+        let before = stamp(&p.path);
         // ODP is edited through its in-memory PPTX translation, as when it was read.
-        let b = crate::formatos::leer(&p.ruta).map(|x| x.0);
-        if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
-            self.recargar();
+        let b = crate::formats::read(&p.path).map(|x| x.0);
+        if before.is_none() || before != p.stamp || before != stamp(&p.path) {
+            self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
         }
-        let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
+        let r = b.and_then(|b| catch_unwind(AssertUnwindSafe(|| Editor::new(b))).unwrap_or_else(|_| Err("tiene algo que no se sabe cambiar".into())));
         match r {
             Ok(e) => {
                 // If what was read does not match the editor, everything is drawn from the editor.
-                if e.num() != v.leidas.len() {
-                    v.leidas.clear();
-                    v.minis.clear();
+                if e.num() != v.read_cells.len() {
+                    v.read_cells.clear();
+                    v.thumbnails.clear();
                 }
                 v.editor = Some(e);
-                v.hoja = None;
+                v.sheet = None;
                 Ok(())
             }
             Err(e) => {
                 let e = trf!("No se puede editar: {}", e);
-                v.no_editable = Some(e.clone());
+                v.read_only = Some(e.clone());
                 Err(e)
             }
         }
     }
     /// Changes the current presentation and shows the failure, if any.
-    pub(super) fn en_laminas<T>(&mut self, f: impl FnOnce(&mut VistaLaminas, &mut Fuentes) -> Result<T, String>) -> Option<T> {
-        if let Err(e) = self.preparar_laminas() {
-            self.anotar(e);
+    pub(super) fn with_slides<T>(&mut self, f: impl FnOnce(&mut SlidesView, &mut Fonts) -> Result<T, String>) -> Option<T> {
+        if let Err(e) = self.prepare_slides() {
+            self.notify(e);
             return None;
         }
-        let p = self.pestanas.get_mut(self.actual)?;
-        let Vista::Laminas(v) = &mut p.vista else { return None };
-        let r = catch_unwind(AssertUnwindSafe(|| f(v, &mut self.fuentes))).unwrap_or_else(|_| Err("no se ha podido hacer".into()));
-        v.tocado();
+        let p = self.tabs.get_mut(self.current)?;
+        let View::Slides(v) = &mut p.view else { return None };
+        let r = catch_unwind(AssertUnwindSafe(|| f(v, &mut self.fonts))).unwrap_or_else(|_| Err("no se ha podido hacer".into()));
+        v.touched();
         match r {
             Ok(x) => {
-                p.nota = None;
+                p.note = None;
                 Some(x)
             }
             Err(e) => {
-                p.nota = Some(e);
+                p.note = Some(e);
                 None
             }
         }
     }
     /// Changes the text being typed in and lays out only that shape again.
-    pub(super) fn en_texto(&mut self, op: impl FnOnce(&mut Editor, usize, &EnTexto) -> Result<(u32, PosT), String>) {
-        self.en_laminas(|v, f| {
-            let t = v.texto.clone().ok_or("no se está escribiendo")?;
-            let i = v.actual;
+    pub(super) fn in_text(&mut self, op: impl FnOnce(&mut Editor, usize, &InText) -> Result<(u32, BodyPos), String>) {
+        self.with_slides(|v, f| {
+            let t = v.text.clone().ok_or("no se está escribiendo")?;
+            let i = v.current;
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            let (cuerpo, pos) = op(e, i, &t)?;
-            if let Some(x) = &mut v.texto {
-                (x.cuerpo, x.cur, x.ancla, x.x) = (cuerpo, pos, pos, None);
+            let (body, pos) = op(e, i, &t)?;
+            if let Some(x) = &mut v.text {
+                (x.body, x.cur, x.anchor, x.x) = (body, pos, pos, None);
                 // What was pending is now in the text, and whatever follows inherits it.
-                x.pendiente.clear();
+                x.pending.clear();
             }
-            v.recomponer(t.forma, f);
+            v.relayout(t.shape, f);
             Ok(())
         });
     }
     /// Shapes a change affects: the one with the text, or the selected ones.
-    fn afectadas(&mut self) -> Vec<u32> {
-        let Some(v) = self.laminas() else { return vec![] };
-        match &v.texto {
-            Some(t) => vec![t.forma],
+    fn affected(&mut self) -> Vec<u32> {
+        let Some(v) = self.slides() else { return vec![] };
+        match &v.text {
+            Some(t) => vec![t.shape],
             None => v.sel.clone(),
         }
     }
     /// Character format: on the selected text or on all the text of the selected shapes.
-    fn formato_texto(&mut self, x: FormatoT) {
-        let vacio = self.laminas().and_then(|v| v.texto.as_ref()).is_some_and(|t| t.cur == t.ancla);
-        if vacio {
-            if let Some(t) = self.laminas().and_then(|v| v.texto.as_mut()) {
-                t.pendiente.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(&x));
-                t.pendiente.push(x.clone());
+    fn text_format(&mut self, x: TextFormat) {
+        let empty = self.slides().and_then(|v| v.text.as_ref()).is_some_and(|t| t.cur == t.anchor);
+        if empty {
+            if let Some(t) = self.slides().and_then(|v| v.text.as_mut()) {
+                t.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(&x));
+                t.pending.push(x.clone());
             }
             // In an empty paragraph, also for its end mark.
-            let vacio_par = self.laminas().and_then(|v| {
-                let t = v.texto.as_ref()?;
+            let empty_para = self.slides().and_then(|v| {
+                let t = v.text.as_ref()?;
                 let e = v.editor.as_mut()?;
-                Some(e.largos(v.actual, t.cuerpo).get(t.cur.p).copied() == Some(0))
+                Some(e.long(v.current, t.body).get(t.cur.p).copied() == Some(0))
             });
-            if vacio_par != Some(true) {
+            if empty_para != Some(true) {
                 return;
             }
         }
-        let ids = self.afectadas();
-        self.en_laminas(|v, f| {
-            let i = v.actual;
-            let t = v.texto.clone();
+        let ids = self.affected();
+        self.with_slides(|v, f| {
+            let i = v.current;
+            let t = v.text.clone();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            let mut cambiadas = vec![];
-            e.agrupar(|e| {
+            let mut changed = vec![];
+            e.group(|e| {
                 for id in &ids {
-                    let f0 = v.hoja.as_ref().and_then(|h| h.formas.iter().find(|f| f.id == *id));
+                    let f0 = v.sheet.as_ref().and_then(|h| h.shapes.iter().find(|f| f.id == *id));
                     // In a table cell, the cell's own body.
-                    let cuerpo = match (&t, f0.and_then(|f| f.texto.as_ref())) {
-                        (Some(t), _) if t.forma == *id => t.cuerpo,
-                        (_, Some(tv)) => tv.cuerpo,
+                    let body = match (&t, f0.and_then(|f| f.text.as_ref())) {
+                        (Some(t), _) if t.shape == *id => t.body,
+                        (_, Some(tv)) => tv.body,
                         _ => continue,
                     };
                     let (a, b) = match &t {
-                        Some(t) => t.rango(),
-                        None => (PosT::default(), e.fin_texto(i, cuerpo)),
+                        Some(t) => t.range(),
+                        None => (BodyPos::default(), e.text_end(i, body)),
                     };
-                    let c = e.formatear(i, *id, cuerpo, a, b, &x)?;
-                    cambiadas.push((*id, c));
+                    let c = e.format_value(i, *id, body, a, b, &x)?;
+                    changed.push((*id, c));
                 }
                 Ok(())
             })?;
-            for (id, c) in cambiadas {
-                if let Some(t) = v.texto.as_mut().filter(|t| t.forma == id) {
-                    t.cuerpo = c;
+            for (id, c) in changed {
+                if let Some(t) = v.text.as_mut().filter(|t| t.shape == id) {
+                    t.body = c;
                 }
-                v.recomponer(id, f);
+                v.relayout(id, f);
             }
             Ok(())
         });
     }
-    fn formato_parrafo(&mut self, x: impl Fn(&[(usize, u8)]) -> FormatoP) {
-        let ids = self.afectadas();
-        self.en_laminas(|v, f| {
-            let i = v.actual;
-            let datos: Vec<(u32, u32, usize, usize, Vec<(usize, u8)>)> = ids
+    fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
+        let ids = self.affected();
+        self.with_slides(|v, f| {
+            let i = v.current;
+            let data: Vec<(u32, u32, usize, usize, Vec<(usize, u8)>)> = ids
                 .iter()
                 .filter_map(|id| {
-                    let cuerpo = match &v.texto {
-                        Some(t) if t.forma == *id => t.cuerpo,
-                        _ => v.forma(*id)?.texto.as_ref()?.cuerpo,
+                    let body = match &v.text {
+                        Some(t) if t.shape == *id => t.body,
+                        _ => v.shape(*id)?.text.as_ref()?.body,
                     };
-                    let (a, b, act) = v.parrafos_de(*id);
-                    Some((*id, cuerpo, a, b, act))
+                    let (a, b, act) = v.paragraphs_of(*id);
+                    Some((*id, body, a, b, act))
                 })
                 .collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
-            let mut cambiadas = vec![];
-            e.agrupar(|e| {
-                for (id, cuerpo, a, b, act) in &datos {
-                    cambiadas.push((*id, e.parrafos(i, *id, *cuerpo, *a, *b, x(act), act)?));
+            let mut changed = vec![];
+            e.group(|e| {
+                for (id, body, a, b, act) in &data {
+                    changed.push((*id, e.paragraphs(i, *id, *body, *a, *b, x(act), act)?));
                 }
                 Ok(())
             })?;
-            for (id, c) in cambiadas {
-                if let Some(t) = v.texto.as_mut().filter(|t| t.forma == id) {
-                    t.cuerpo = c;
+            for (id, c) in changed {
+                if let Some(t) = v.text.as_mut().filter(|t| t.shape == id) {
+                    t.body = c;
                 }
-                v.recomponer(id, f);
+                v.relayout(id, f);
             }
             Ok(())
         });
     }
     /// Opens a menu of its own below its button.
-    fn menu_op(&mut self, o: Op, v: Vec<barra::Opcion>) {
-        let c = self.zonas.iter().find(|z| z.1 == Accion::Proyector(o)).map(|z| z.0);
-        let (x, y) = c.map_or(self.raton, |c| (c[0], c[1] + c[3] + 1.));
-        self.pos_menu = (x, y);
-        self.abrir_menu(x, y, v);
+    fn menu_op(&mut self, o: Op, v: Vec<bar::Choice>) {
+        let c = self.areas.iter().find(|z| z.1 == Action::Impress(o)).map(|z| z.0);
+        let (x, y) = c.map_or(self.mouse, |c| (c[0], c[1] + c[3] + 1.));
+        self.menu_pos = (x, y);
+        self.open_menu(x, y, v);
     }
-    fn opciones_nueva(&mut self) -> Vec<barra::Opcion> {
-        let nombres = self.laminas().and_then(|v| v.editor.as_ref()).map(|e| e.disenos()).unwrap_or_default();
-        nombres.into_iter().take(40).enumerate().map(|(k, n)| op(n, "", Accion::Proyector(Op::Nueva(k as u8)))).collect()
+    fn new_slide_options(&mut self) -> Vec<bar::Choice> {
+        let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
+        names.into_iter().take(40).enumerate().map(|(k, n)| op(n, "", Action::Impress(Op::New(k as u8)))).collect()
     }
-    pub(super) fn op_proyector(&mut self, o: Op) -> Option<Orden2> {
-        if o == Op::NuevaPresentacion {
-            self.nueva_presentacion();
+    pub(super) fn impress_op(&mut self, o: Op) -> Option<WindowCommand> {
+        if o == Op::NewPresentation {
+            self.new_presentation();
             return None;
         }
-        if o == Op::Dibujo(OpD::Nuevo) {
-            self.nuevo_dibujo();
+        if o == Op::Drawing(OpD::New) {
+            self.new_drawing();
             return None;
         }
-        if let Op::Pase(_) = o {
-            return self.op_pase(o);
+        if let Op::SlideShow(_) = o {
+            return self.show_op(o);
         }
-        self.laminas()?;
-        if self.fuera_del_patron(o) {
+        self.slides()?;
+        if self.outside_master(o) {
             return None;
         }
-        if let Op::Patron(p) = o {
-            return self.op_patron(p);
+        if let Op::Master(p) = o {
+            return self.master_op(p);
         }
-        if o == Op::ExportarPng {
-            return self.pedir_imagen(false);
+        if o == Op::ExportPng {
+            return self.request_image(false);
         }
-        if self.op_mas(o) {
+        if self.extra_op(o) {
             return None;
         }
         match o {
-            Op::NuevaPresentacion => {}
-            Op::MenuNueva => {
-                if let Err(e) = self.preparar_laminas() {
-                    self.anotar(e);
+            Op::NewPresentation => {}
+            Op::NewSlideMenu => {
+                if let Err(e) = self.prepare_slides() {
+                    self.notify(e);
                     return None;
                 }
-                let v = self.opciones_nueva();
+                let v = self.new_slide_options();
                 self.menu_op(o, v);
             }
-            Op::MenuInsertar => {
-                let mut v = vec![op("Cuadro de texto", "", Accion::Proyector(Op::Cuadro)), op("Imagen…", "", Accion::Imagen), op("Tabla…", "", Accion::MenuTabla), op("Encabezado y pie de página…", "", Accion::Proyector(Op::Patron(OpP::Pie))), raya()];
-                v.extend(FORMAS.iter().enumerate().map(|(k, f)| op(f.0, "", Accion::Proyector(Op::Forma(k as u8)))));
+            Op::InsertMenu => {
+                let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Tabla…", "", Action::TableMenu), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
+                v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", Action::Impress(Op::Shape(k as u8)))));
                 self.menu_op(o, v);
             }
-            Op::MenuOrden => self.menu_op(
+            Op::ArrangeMenu => self.menu_op(
                 o,
                 vec![
-                    op("Traer al frente", "", Accion::Proyector(Op::Frente(true))),
-                    op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false))),
-                    raya(),
-                    op("Agrupar", "", Accion::Proyector(Op::Agrupar)),
-                    op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)),
-                    raya(),
-                    op("Girar 90° a la derecha", "", Accion::Proyector(Op::Girar(90))),
-                    op("Girar 90° a la izquierda", "", Accion::Proyector(Op::Girar(-90))),
-                    op("Voltear horizontalmente", "", Accion::Proyector(Op::Dibujo(OpD::Voltear(true)))),
-                    op("Voltear verticalmente", "", Accion::Proyector(Op::Dibujo(OpD::Voltear(false)))),
-                    op("Alinear y distribuir…", "", Accion::Proyector(Op::Dibujo(OpD::MenuAlinear))),
-                    raya(),
-                    op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas)),
+                    op("Traer al frente", "", Action::Impress(Op::ToFront(true))),
+                    op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))),
+                    rule(),
+                    op("Agrupar", "", Action::Impress(Op::Group)),
+                    op("Desagrupar", "", Action::Impress(Op::Ungroup)),
+                    rule(),
+                    op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))),
+                    op("Girar 90° a la izquierda", "", Action::Impress(Op::Rotate(-90))),
+                    op("Voltear horizontalmente", "", Action::Impress(Op::Drawing(OpD::Flip(true)))),
+                    op("Voltear verticalmente", "", Action::Impress(Op::Drawing(OpD::Flip(false)))),
+                    op("Alinear y distribuir…", "", Action::Impress(Op::Drawing(OpD::AlignMenu))),
+                    rule(),
+                    op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ],
             ),
-            Op::MenuContorno => {
-                let v = CONTORNOS.iter().map(|(n, c)| op(*n, "", Accion::Proyector(Op::Contorno(*c)))).collect();
+            Op::OutlineMenu => {
+                let v = OUTLINE_COLORS.iter().map(|(n, c)| op(*n, "", Action::Impress(Op::Outline(*c)))).collect();
                 self.menu_op(o, v);
             }
-            Op::MenuTransicion => {
-                let actual = self.laminas().map(|v| {
-                    let i = v.actual;
-                    v.transicion(i).tipo
+            Op::TransitionMenu => {
+                let current = self.slides().map(|v| {
+                    let i = v.current;
+                    v.transition(i).kind
                 });
-                let mut v: Vec<barra::Opcion> = TIPOS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{}", if actual == Some(*tp) { "✓ " } else { "     " }, crate::idioma::tr(n)), "", Accion::Proyector(Op::Transicion(k as u8)))).collect();
-                v.extend([raya(), op("Aplicar a todas", "", Accion::Proyector(Op::TransicionTodas))]);
-                v.extend(self.opciones_avance());
+                let mut v: Vec<bar::Choice> = KINDS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{}", if current == Some(*tp) { "✓ " } else { "     " }, crate::lang::tr(n)), "", Action::Impress(Op::Transition(k as u8)))).collect();
+                v.extend([rule(), op("Aplicar a todas", "", Action::Impress(Op::TransitionAll))]);
+                v.extend(self.advance_options());
                 self.menu_op(o, v);
             }
-            Op::Nueva(k) => {
-                self.en_laminas(|v, _| {
-                    v.dejar_notas()?;
-                    v.dejar_texto();
-                    let i = v.editor.as_mut().ok_or("no se puede editar")?.nueva_diapositiva(Some(v.actual), k as usize)?;
-                    v.ir(i)
+            Op::New(k) => {
+                self.with_slides(|v, _| {
+                    v.leave_notes()?;
+                    v.leave_text();
+                    let i = v.editor.as_mut().ok_or("no se puede editar")?.new_slide(Some(v.current), k as usize)?;
+                    v.go_to(i)
                 });
             }
-            Op::Duplicar => {
-                self.en_laminas(|v, _| {
-                    v.dejar_notas()?;
-                    let i = v.editor.as_mut().ok_or("no se puede editar")?.duplicar(v.actual)?;
-                    v.ir(i)
+            Op::Duplicate => {
+                self.with_slides(|v, _| {
+                    v.leave_notes()?;
+                    let i = v.editor.as_mut().ok_or("no se puede editar")?.duplicate(v.current)?;
+                    v.go_to(i)
                 });
             }
-            Op::Eliminar => {
-                self.en_laminas(|v, _| {
-                    v.dejar_notas()?;
-                    v.dejar_texto();
-                    v.editor.as_mut().ok_or("no se puede editar")?.borrar_diapositiva(v.actual)?;
+            Op::DeleteSlide => {
+                self.with_slides(|v, _| {
+                    v.leave_notes()?;
+                    v.leave_text();
+                    v.editor.as_mut().ok_or("no se puede editar")?.delete_slide(v.current)?;
                     v.sel.clear();
-                    let i = v.actual.min(v.num().saturating_sub(1));
-                    v.actual = usize::MAX;
-                    v.ir(i)
+                    let i = v.current.min(v.num().saturating_sub(1));
+                    v.current = usize::MAX;
+                    v.go_to(i)
                 });
             }
-            Op::Ocultar => {
-                self.en_laminas(|v, _| {
-                    let i = v.actual;
+            Op::Hide => {
+                self.with_slides(|v, _| {
+                    let i = v.current;
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    let o = e.oculta(i);
-                    e.ocultar(i, !o)
+                    let o = e.hidden(i);
+                    e.hide(i, !o)
                 });
             }
-            Op::Cuadro | Op::Forma(_) => {
-                self.en_laminas(|v, _| {
-                    let (w, h) = v.medidas();
-                    let i = v.actual;
-                    v.dejar_texto();
+            Op::TextBox | Op::Shape(_) => {
+                self.with_slides(|v, _| {
+                    let (w, h) = v.sizes();
+                    let i = v.current;
+                    v.leave_text();
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
                     let id = match o {
-                        Op::Cuadro => e.insertar_cuadro(i, [w * 0.3, h * 0.42, w * 0.4, h * 0.1])?,
-                        Op::Forma(k) => e.insertar_forma(i, k as usize, [w * 0.375, h * 0.35, w * 0.25, h * 0.3])?,
+                        Op::TextBox => e.insert_text_box(i, [w * 0.3, h * 0.42, w * 0.4, h * 0.1])?,
+                        Op::Shape(k) => e.insert_shape(i, k as usize, [w * 0.375, h * 0.35, w * 0.25, h * 0.3])?,
                         _ => return Ok(()),
                     };
                     v.sel = vec![id];
                     // In a text box, typing starts right away.
-                    if o == Op::Cuadro {
-                        v.texto = Some(EnTexto { forma: id, cuerpo: 0, cur: PosT::default(), ancla: PosT::default(), pendiente: vec![], x: None });
+                    if o == Op::TextBox {
+                        v.text = Some(InText { shape: id, body: 0, cur: BodyPos::default(), anchor: BodyPos::default(), pending: vec![], x: None });
                     }
                     Ok(())
                 });
                 // The body of the new box is known when it is drawn.
-                let fuentes = &mut self.fuentes;
-                if let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-                    v.asegurar(fuentes);
-                    if let Some(t) = v.texto.clone() {
-                        let c = v.forma(t.forma).and_then(|f| f.texto.as_ref()).map_or(0, |x| x.cuerpo);
-                        if let Some(x) = &mut v.texto {
-                            x.cuerpo = c;
+                let fonts = &mut self.fonts;
+                if let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    v.ensure(fonts);
+                    if let Some(t) = v.text.clone() {
+                        let c = v.shape(t.shape).and_then(|f| f.text.as_ref()).map_or(0, |x| x.body);
+                        if let Some(x) = &mut v.text {
+                            x.body = c;
                         }
                     }
                 }
             }
-            Op::Frente(frente) => {
-                let ids = self.afectadas();
-                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.orden_z(v.actual, &ids, frente));
+            Op::ToFront(front) => {
+                let ids = self.affected();
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.z_order(v.current, &ids, front));
             }
-            Op::BorrarFormas => {
-                let ids = self.afectadas();
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
-                    v.editor.as_mut().ok_or("no se puede editar")?.borrar_formas(v.actual, &ids)?;
+            Op::DeleteShapes => {
+                let ids = self.affected();
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    v.editor.as_mut().ok_or("no se puede editar")?.delete_shapes(v.current, &ids)?;
                     v.sel.clear();
                     Ok(())
                 });
             }
-            Op::Contorno(c) => {
-                let ids = self.afectadas();
-                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_color(v.actual, &ids, true, c));
+            Op::Outline(c) => {
+                let ids = self.affected();
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_color(v.current, &ids, true, c));
             }
-            Op::Transicion(k) => {
-                self.en_laminas(|v, _| {
-                    let tipo = tipo_de(k);
-                    v.editor.as_mut().ok_or("no se puede editar")?.poner_transicion(v.actual, Transicion { tipo, dir: Dir::Izq, ms: 700 })
+            Op::Transition(k) => {
+                self.with_slides(|v, _| {
+                    let kind = kind_of(k);
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: Direction::Left, ms: 700 })
                 });
             }
-            Op::TransicionTodas => {
-                self.en_laminas(|v, _| {
-                    let t = v.transicion(v.actual);
+            Op::TransitionAll => {
+                self.with_slides(|v, _| {
+                    let t = v.transition(v.current);
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    e.agrupar(|e| (0..e.num()).try_for_each(|i| e.poner_transicion(i, t)))
+                    e.group(|e| (0..e.num()).try_for_each(|i| e.set_transition(i, t)))
                 });
             }
-            Op::Notas => self.empezar_notas(),
-            Op::Dibujo(d) => return self.op_dibujo(d),
+            Op::Notes => self.start_notes(),
+            Op::Drawing(d) => return self.drawing_op(d),
             _ => {}
         }
         None
     }
     /// Common commands (format, copy, undo…) in a presentation.
-    pub(super) fn orden_laminas(&mut self, a: Accion) -> Option<Orden2> {
-        let notas = self.laminas().is_some_and(|v| v.notas_campo.is_some());
-        if notas {
-            let v = self.laminas()?;
-            let c = v.notas_campo.as_mut()?;
+    pub(super) fn slides_cmd(&mut self, a: Action) -> Option<WindowCommand> {
+        let notes = self.slides().is_some_and(|v| v.notes_field.is_some());
+        if notes {
+            let v = self.slides()?;
+            let c = v.notes_field.as_mut()?;
             match a {
-                Accion::Copiar | Accion::Cortar => {
-                    let s = c.elegido().to_string();
-                    if a == Accion::Cortar {
-                        c.insertar("");
+                Action::Copy | Action::Cut => {
+                    let s = c.selected().to_string();
+                    if a == Action::Cut {
+                        c.insert("");
                     }
-                    return (!s.is_empty()).then_some(Orden2::Copiar(s));
+                    return (!s.is_empty()).then_some(WindowCommand::Copy(s));
                 }
-                Accion::Todo => {
-                    c.todo();
+                Action::All => {
+                    c.all();
                     return None;
                 }
-                Accion::Deshacer | Accion::Rehacer => {}
+                Action::Undo | Action::Redo => {}
                 _ => return None,
             }
         }
         match a {
-            Accion::Deshacer | Accion::Rehacer => {
-                self.en_laminas(|v, _| {
-                    v.dejar_notas()?;
-                    v.dejar_texto();
+            Action::Undo | Action::Redo => {
+                self.with_slides(|v, _| {
+                    v.leave_notes()?;
+                    v.leave_text();
                     let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    if !e.deshacer(a == Accion::Rehacer) {
-                        return Err(if a == Accion::Rehacer { "No hay nada que rehacer" } else { "No hay nada que deshacer" }.into());
+                    if !e.undo(a == Action::Redo) {
+                        return Err(if a == Action::Redo { "No hay nada que rehacer" } else { "No hay nada que deshacer" }.into());
                     }
-                    v.acotar();
+                    v.clamp_scroll();
                     Ok(())
                 });
             }
-            Accion::Copiar | Accion::Cortar => return self.copiar_laminas(a == Accion::Cortar),
-            Accion::Todo => {
-                let f = &mut self.fuentes;
-                let v = match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-                    Some(Vista::Laminas(v)) => v,
+            Action::Copy | Action::Cut => return self.copy_slides(a == Action::Cut),
+            Action::All => {
+                let f = &mut self.fonts;
+                let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    Some(View::Slides(v)) => v,
                     _ => return None,
                 };
-                v.asegurar(f);
-                match &mut v.texto {
+                v.ensure(f);
+                match &mut v.text {
                     Some(t) => {
-                        let fin = v.editor.as_mut().map(|e| e.fin_texto(v.actual, t.cuerpo)).unwrap_or_default();
-                        (t.ancla, t.cur) = (PosT::default(), fin);
+                        let end = v.editor.as_mut().map(|e| e.text_end(v.current, t.body)).unwrap_or_default();
+                        (t.anchor, t.cur) = (BodyPos::default(), end);
                     }
-                    None => v.sel = v.formas().iter().map(|f| f.id).collect(),
+                    None => v.sel = v.shapes().iter().map(|f| f.id).collect(),
                 }
             }
-            Accion::Imagen => {
-                if let Err(e) = self.preparar_laminas() {
-                    self.anotar(e);
+            Action::Image => {
+                if let Err(e) = self.prepare_slides() {
+                    self.notify(e);
                     return None;
                 }
-                return Some(Orden2::Imagen(self.pestanas[self.actual].id));
+                return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
-            Accion::Tabla(f, c) => {
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
-                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insertar_tabla(v.actual, f as usize, c as usize)?;
+            Action::Table(f, c) => {
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_table(v.current, f as usize, c as usize)?;
                     v.sel = vec![id];
                     Ok(())
                 });
             }
-            Accion::Color(true, c) => {
-                let ids = self.afectadas();
-                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_color(v.actual, &ids, false, c));
+            Action::Color(true, c) => {
+                let ids = self.affected();
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_color(v.current, &ids, false, c));
             }
-            Accion::Borrar => return self.op_proyector(Op::BorrarFormas),
-            Accion::AlinH(k) => self.formato_parrafo(|_| FormatoP::Alin(k)),
-            Accion::Sangria(d) => self.formato_parrafo(|_| FormatoP::Nivel(d as i32)),
-            Accion::ListaTexto(n) => self.formato_parrafo(|act| {
-                let quiere = 1 + n as u8;
-                FormatoP::Vineta(if act.iter().all(|x| x.1 == quiere) { 0 } else { quiere })
+            Action::Backspace => return self.impress_op(Op::DeleteShapes),
+            Action::HAlign(k) => self.paragraph_format(|_| ParaFormat::Align(k)),
+            Action::Indent(d) => self.paragraph_format(|_| ParaFormat::Level(d as i32)),
+            Action::ListText(n) => self.paragraph_format(|act| {
+                let wants = 1 + n as u8;
+                ParaFormat::Bullet(if act.iter().all(|x| x.1 == wants) { 0 } else { wants })
             }),
             _ => {
-                let x = self.laminas().map(|v| v.aspecto())?;
+                let x = self.slides().map(|v| v.appearance())?;
                 let f = match a {
-                    Accion::Negrita => FormatoT::Negrita(!x.negrita),
-                    Accion::Cursiva => FormatoT::Cursiva(!x.cursiva),
-                    Accion::Subrayado => FormatoT::Subrayado(!x.subrayado),
-                    Accion::Tachado => FormatoT::Tachado(!x.tachado),
-                    Accion::Tam(d) => FormatoT::Tam(super::hoja::otro_tam(x.tam, d)),
-                    Accion::PonerTam(i) => FormatoT::Tam(super::hoja::TAMANOS[i as usize % super::hoja::TAMANOS.len()]),
-                    Accion::Fuente(i) => FormatoT::Fuente(super::hoja::FUENTES[i as usize % super::hoja::FUENTES.len()].into()),
-                    Accion::Color(false, c) => FormatoT::Color(c),
+                    Action::Bold => TextFormat::Bold(!x.bold),
+                    Action::Italic => TextFormat::Italic(!x.italic),
+                    Action::Underline => TextFormat::Underline(!x.underline),
+                    Action::Strike => TextFormat::Strike(!x.strike),
+                    Action::Size(d) => TextFormat::Size(super::sheet::other_size(x.size, d)),
+                    Action::SetSize(i) => TextFormat::Size(super::sheet::SIZES[i as usize % super::sheet::SIZES.len()]),
+                    Action::Font(i) => TextFormat::Font(super::sheet::FONTS[i as usize % super::sheet::FONTS.len()].into()),
+                    Action::Color(false, c) => TextFormat::Color(c),
                     _ => return None,
                 };
-                self.formato_texto(f);
+                self.text_format(f);
             }
         }
         None
     }
-    fn copiar_laminas(&mut self, cortar: bool) -> Option<Orden2> {
-        let f = &mut self.fuentes;
-        let v = match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Laminas(v)) => v,
+    fn copy_slides(&mut self, cut: bool) -> Option<WindowCommand> {
+        let f = &mut self.fonts;
+        let v = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Slides(v)) => v,
             _ => return None,
         };
-        v.asegurar(f);
-        if let Some(t) = v.texto.clone() {
-            let (a, b) = t.rango();
+        v.ensure(f);
+        if let Some(t) = v.text.clone() {
+            let (a, b) = t.range();
             if a == b {
                 return None;
             }
-            let s = v.editor.as_mut()?.texto_entre(v.actual, t.cuerpo, a, b);
-            if cortar {
-                self.en_texto(|e, i, t| e.borrar_texto(i, t.forma, t.cuerpo, a, b));
+            let s = v.editor.as_mut()?.text_between(v.current, t.body, a, b);
+            if cut {
+                self.in_text(|e, i, t| e.delete_text(i, t.shape, t.body, a, b));
             }
-            return Some(Orden2::Copiar(s));
+            return Some(WindowCommand::Copy(s));
         }
-        let cajas: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.forma(*id).map(|f| (*id, f.caja))).collect();
-        if cajas.is_empty() {
+        let bboxes: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.shape(*id).map(|f| (*id, f.bbox))).collect();
+        if bboxes.is_empty() {
             return None;
         }
-        let i = v.actual;
-        let r = v.editor.as_mut()?.copiar(i, &cajas);
+        let i = v.current;
+        let r = v.editor.as_mut()?.copy(i, &bboxes);
         match r {
             Ok(r) => {
                 // What goes to the system clipboard also serves to recognise it when pasting.
-                let s = if r.texto.is_empty() { trf!("[{} formas]", cajas.len()) } else { r.texto.clone() };
-                v.recorte = Some(r);
-                if cortar {
-                    self.op_proyector(Op::BorrarFormas);
+                let s = if r.text.is_empty() { trf!("[{} formas]", bboxes.len()) } else { r.text.clone() };
+                v.clip = Some(r);
+                if cut {
+                    self.impress_op(Op::DeleteShapes);
                 }
-                if let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-                    if let Some(r) = &mut v.recorte {
-                        r.texto = s.clone();
+                if let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    if let Some(r) = &mut v.clip {
+                        r.text = s.clone();
                     }
                 }
-                Some(Orden2::Copiar(s))
+                Some(WindowCommand::Copy(s))
             }
             Err(e) => {
-                self.anotar(e);
+                self.notify(e);
                 None
             }
         }
     }
-    pub(super) fn pegar_laminas(&mut self, s: &str) {
+    pub(super) fn paste_slides(&mut self, s: &str) {
         let s = s.replace("\r\n", "\n");
-        let Some(v) = self.laminas() else { return };
-        if let Some(c) = &mut v.notas_campo {
-            c.insertar(&s);
+        let Some(v) = self.slides() else { return };
+        if let Some(c) = &mut v.notes_field {
+            c.insert(&s);
             return;
         }
-        if v.texto.is_some() {
+        if v.text.is_some() {
             let s2 = s.clone();
-            self.en_texto(|e, i, t| {
-                let (a, b) = t.rango();
-                e.escribir(i, t.forma, t.cuerpo, a, b, &s2, &t.pendiente)
+            self.in_text(|e, i, t| {
+                let (a, b) = t.range();
+                e.write(i, t.shape, t.body, a, b, &s2, &t.pending)
             });
             return;
         }
-        let propia = v.recorte.clone().filter(|r| r.texto.trim_end() == s.trim_end());
-        match propia {
+        let custom = v.clip.clone().filter(|r| r.text.trim_end() == s.trim_end());
+        match custom {
             Some(r) => {
-                self.en_laminas(|v, _| {
-                    let ids = v.editor.as_mut().ok_or("no se puede editar")?.pegar(v.actual, &r)?;
+                self.with_slides(|v, _| {
+                    let ids = v.editor.as_mut().ok_or("no se puede editar")?.paste(v.current, &r)?;
                     v.sel = ids;
                     Ok(())
                 });
             }
             None if !s.trim().is_empty() => {
-                self.op_proyector(Op::Cuadro);
+                self.impress_op(Op::TextBox);
                 let s2 = s.clone();
-                self.en_texto(|e, i, t| e.escribir(i, t.forma, t.cuerpo, t.cur, t.cur, &s2, &[]));
+                self.in_text(|e, i, t| e.write(i, t.shape, t.body, t.cur, t.cur, &s2, &[]));
             }
             None => {}
         }
     }
-    pub(super) fn imagen_laminas(&mut self, id: u64, ruta: PathBuf) {
-        let Some(i) = self.pestanas.iter().position(|p| p.id == id) else { return };
-        self.elegir(i);
-        if self.imagen_de_fondo(&ruta) || self.import_svg(&ruta) {
+    pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
+        let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
+        self.choose(i);
+        if self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
-        let leida = (|| {
-            let m = std::fs::metadata(&ruta).map_err(|e| e.to_string())?;
+        let read_back = (|| {
+            let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
             if m.len() > 50 << 20 {
                 return Err("la imagen es demasiado grande".to_string());
             }
-            let b = std::fs::read(&ruta).map_err(|e| e.to_string())?;
-            let (w, h, ext) = dibujo::medir_imagen(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+            let b = std::fs::read(&path).map_err(|e| e.to_string())?;
+            let (w, h, ext) = render::image_size(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
             Ok((b, w, h, ext))
         })();
-        match leida {
+        match read_back {
             Ok((b, w, h, ext)) => {
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
-                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insertar_imagen(v.actual, b, ext, w, h)?;
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    let id = v.editor.as_mut().ok_or("no se puede editar")?.insert_image(v.current, b, ext, w, h)?;
                     v.sel = vec![id];
                     Ok(())
                 });
             }
-            Err(e) => self.anotar(trf!("No se ha insertado: {}", e)),
+            Err(e) => self.notify(trf!("No se ha insertado: {}", e)),
         }
     }
     /// Right-click menu over the presentation.
-    pub(super) fn menu_laminas(&mut self, x: f32, y: f32) {
-        if self.menu_modo(x, y).is_some() {
+    pub(super) fn slides_menu(&mut self, x: f32, y: f32) {
+        if self.mode_menu(x, y).is_some() {
             return;
         }
-        if self.es_dibujo_actual() {
-            return self.menu_dibujo(x, y);
+        if self.is_current_drawing() {
+            return self.drawing_menu(x, y);
         }
-        if dentro(self.laminas().map_or([0.; 4], |v| v.sitio.lienzo), x, y) {
-            if let Err(e) = self.preparar_laminas() {
-                self.anotar(e);
+        if inside(self.slides().map_or([0.; 4], |v| v.position.canvas), x, y) {
+            if let Err(e) = self.prepare_slides() {
+                self.notify(e);
             }
         }
-        let f = &mut self.fuentes;
-        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return };
-        v.asegurar(f);
-        let s = v.sitio;
+        let f = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.ensure(f);
+        let s = v.position;
         let mut o = vec![];
-        if dentro(s.panel, x, y) {
-            if let Some(i) = v.mini_en(x, y) {
-                let _ = v.ir(i);
-                v.foco_panel = true;
-                let oculta = v.oculta(i);
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Accion::Proyector(Op::MenuNueva)), op("Duplicar", "Ctrl+D", Accion::Proyector(Op::Duplicar)), op("Eliminar", "Supr", Accion::Proyector(Op::Eliminar)), op(if oculta { "Mostrar" } else { "Ocultar" }, "", Accion::Proyector(Op::Ocultar)), raya(), op("Transición…", "", Accion::Proyector(Op::MenuTransicion)), op("Presentar desde aquí", "Mayús+F5", Accion::PresentarAqui)]);
+        if inside(s.panel, x, y) {
+            if let Some(i) = v.thumb_at(x, y) {
+                let _ = v.go_to(i);
+                v.panel_focus = true;
+                let hidden = v.hidden(i);
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), rule(), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
             }
         } else {
-            v.foco_panel = false;
-            let (sx, sy) = v.a_diapo(x, y);
-            match v.forma_en(sx, sy) {
+            v.panel_focus = false;
+            let (sx, sy) = v.to_slide(x, y);
+            match v.shape_at(sx, sy) {
                 Some(id) => {
-                    if !v.sel.contains(&id) && v.texto.as_ref().is_none_or(|t| t.forma != id) {
-                        v.dejar_texto();
+                    if !v.sel.contains(&id) && v.text.as_ref().is_none_or(|t| t.shape != id) {
+                        v.leave_text();
                         v.sel = vec![id];
                     }
-                    let celda = v.celda_en(id, sx, sy).map(|c| (c.fila, c.col));
-                    v.extra.celda_menu = celda;
-                    let varias = v.sel.len() > 1;
-                    o.extend([op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar), raya()]);
-                    if celda.is_some() {
-                        o.extend(self.opciones_tabla());
-                        o.push(raya());
+                    let cell = v.cell_at(id, sx, sy).map(|c| (c.row, c.col));
+                    v.extra.menu_cell = cell;
+                    let multiline = v.sel.len() > 1;
+                    o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
+                    if cell.is_some() {
+                        o.extend(self.table_options());
+                        o.push(rule());
                     }
-                    o.extend([op("Traer al frente", "", Accion::Proyector(Op::Frente(true))), op("Enviar al fondo", "", Accion::Proyector(Op::Frente(false)))]);
-                    o.push(if varias { op("Agrupar", "", Accion::Proyector(Op::Agrupar)) } else { op("Desagrupar", "", Accion::Proyector(Op::Desagrupar)) });
-                    o.extend([op("Animación…", "", Accion::Proyector(Op::MenuAnimacion)), op("Eliminar", "Supr", Accion::Proyector(Op::BorrarFormas))]);
+                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false)))]);
+                    o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
+                    o.extend([op("Animación…", "", Action::Impress(Op::AnimationMenu)), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
-                    v.dejar_texto();
+                    v.leave_text();
                     v.sel.clear();
-                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Diapositiva nueva", "Ctrl+M", Accion::Proyector(Op::MenuNueva)), op("Diseño…", "", Accion::Proyector(Op::MenuDiseno)), op("Transición…", "", Accion::Proyector(Op::MenuTransicion)), op("Exportar como imagen PNG…", "", Accion::Proyector(Op::ExportarPng)), raya(), op("Presentar desde el principio", "F5", Accion::Presentar), op("Presentar desde aquí", "Mayús+F5", Accion::PresentarAqui)]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Diseño…", "", Action::Impress(Op::LayoutMenu)), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Exportar como imagen PNG…", "", Action::Impress(Op::ExportPng)), rule(), op("Presentar desde el principio", "F5", Action::Present), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
                 }
             }
         }
         if !o.is_empty() {
-            o.extend(self.menu_enlace_lamina());
-            self.pos_menu = (x, y);
-            self.abrir_menu(x, y, o);
+            o.extend(self.slide_link_menu());
+            self.menu_pos = (x, y);
+            self.open_menu(x, y, o);
         }
     }
     /// Starts typing the notes of the slide in view.
-    fn empezar_notas(&mut self) {
-        if let Err(e) = self.preparar_laminas() {
-            self.anotar(e);
+    fn start_notes(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            self.notify(e);
             return;
         }
-        let (x, y) = self.raton;
-        let f = &mut self.fuentes;
-        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return };
-        v.dejar_texto();
+        let (x, y) = self.mouse;
+        let f = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.leave_text();
         v.sel.clear();
-        let i = v.actual;
-        let s = v.notas_de(i);
-        let k = pintar::byte_en_notas(&s, v.sitio.notas, x, y, f);
-        let mut c = Campo::nuevo(&s);
-        c.poner(k, false);
-        v.notas_campo = Some(c);
-        v.notas_vistas = Some((i, s));
+        let i = v.current;
+        let s = v.notes_of(i);
+        let k = paint::notes_byte_at(&s, v.position.notes, x, y, f);
+        let mut c = TextField::new(&s);
+        c.set(k, false);
+        v.notes_field = Some(c);
+        v.shown_notes = Some((i, s));
     }
 }
 
-fn tipo_de(k: u8) -> Tipo {
-    [Tipo::Ninguna, Tipo::Desvanecer, Tipo::Empujar, Tipo::Barrido, Tipo::Cubrir][k as usize % 5]
+fn kind_of(k: u8) -> Kind {
+    [Kind::Nothing, Kind::Fade, Kind::Push, Kind::Wipe, Kind::Cover][k as usize % 5]
 }
 
 #[cfg(test)]
-#[path = "pruebas_proyector.rs"]
-mod pruebas;
+#[path = "impress_tests.rs"]
+mod tests;
 #[cfg(test)]
-#[path = "pruebas_dibujo.rs"]
-mod pruebas_dibujo;
+#[path = "drawing_tests.rs"]
+mod drawing_tests;
 #[cfg(test)]
 #[path = "draw_tests.rs"]
 mod draw_tests;
 #[cfg(test)]
-#[path = "pruebas_patron.rs"]
-mod pruebas_patron;
+#[path = "master_tests.rs"]
+mod master_tests;

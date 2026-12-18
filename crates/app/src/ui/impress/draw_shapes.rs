@@ -2,9 +2,9 @@
 //! shapes, block arrows, flowchart, callouts, stars) in a gallery of previews drawn from the
 //! same preset geometry the slides use. Only painted while it is open.
 use super::*;
-use dibujo::figura::{Figura, Pintura, Trazo};
+use render::figure::{Figure, Paint, Stroke};
 
-pub(in crate::interfaz) type Entry = (&'static str, &'static str);
+pub(in crate::ui) type Entry = (&'static str, &'static str);
 
 const BASIC: &[Entry] = &[
     ("Rectángulo", "rect"),
@@ -118,7 +118,7 @@ const STARS: &[Entry] = &[
 ];
 
 /// Groups of the gallery: name and shapes.
-pub(in crate::interfaz) const LIBRARY: [(&str, &[Entry]); 6] = [("Formas básicas", BASIC), ("Formas de símbolo", SYMBOLS), ("Flechas de bloque", ARROWS), ("Diagrama de flujo", FLOWCHART), ("Llamadas", CALLOUTS), ("Estrellas", STARS)];
+pub(in crate::ui) const LIBRARY: [(&str, &[Entry]); 6] = [("Formas básicas", BASIC), ("Formas de símbolo", SYMBOLS), ("Flechas de bloque", ARROWS), ("Diagrama de flujo", FLOWCHART), ("Llamadas", CALLOUTS), ("Estrellas", STARS)];
 
 /// What the shapes tool draws until a shape is picked: the star of its icon.
 pub(super) const DEFAULT: Entry = ("Estrella de 5 puntas", "star5");
@@ -134,7 +134,7 @@ const TABS: f32 = 150.;
 const ROW: f32 = 26.;
 
 /// Box of the gallery when it opens at (x, y), group `cat`.
-fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Caja {
+fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Rect {
     let rows = LIBRARY.iter().map(|g| g.1.len().div_ceil(COLS)).max().unwrap_or(1) as f32;
     let _ = cat;
     let w = TABS + COLS as f32 * CELL + 16.;
@@ -143,13 +143,13 @@ fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Caja {
 }
 
 /// Preview of a preset shape in the box `c`, filled and outlined.
-pub(super) fn preview(o: &mut Vec<Orden>, prst: &str, c: Caja, fill: u32, line: u32) {
-    let Some(v) = dibujo::geometria::prefijada(prst, &|_| None, c[2], c[3]) else { return };
+pub(super) fn preview(o: &mut Vec<Command>, prst: &str, c: Rect, fill: u32, line: u32) {
+    let Some(v) = render::geometry::preset(prst, &|_| None, c[2], c[3]) else { return };
     for t in v {
-        let contornos = t.contornos.into_iter().map(|(p, cerrado)| (p.into_iter().map(|q| (c[0] + q.0, c[1] + q.1)).collect(), cerrado)).collect();
-        let relleno = t.relleno.then_some(Pintura::Liso(fill, 1.));
-        let trazo = t.linea.then_some(Trazo { grosor: 1., color: line, alfa: 1., patron: Patron::Continuo });
-        o.push(Orden::Figura(Box::new(Figura { contornos, relleno, trazo })));
+        let contours = t.contours.into_iter().map(|(p, closed)| (p.into_iter().map(|q| (c[0] + q.0, c[1] + q.1)).collect(), closed)).collect();
+        let fill = t.fill.then_some(Paint::Solid(fill, 1.));
+        let stroke = t.line.then_some(Stroke { thickness: 1., color: line, alpha: 1., dash: Dash::Solid });
+        o.push(Command::Figure(Box::new(Figure { contours, fill, stroke })));
     }
 }
 
@@ -157,49 +157,49 @@ impl App {
     /// Opens the gallery on group `cat`, under the Shapes button or where the last menu was.
     pub(super) fn open_shape_gallery(&mut self, cat: u8) {
         let cat = cat.min(LIBRARY.len() as u8 - 1);
-        if let Some(d) = self.laminas().and_then(|v| v.dib.as_mut()) {
+        if let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()) {
             d.grupo_formas = cat;
         }
-        let boton = self.zonas.iter().find(|z| z.1 == Accion::Proyector(Op::Dibujo(OpD::MenuFormas))).map(|z| z.0);
-        let (x, y) = boton.map_or(self.pos_menu, |c| (c[0], c[1] + c[3] + 1.));
-        self.menu = Some(barra::Menu { x, y, que: barra::Lista::Galeria(cat), cual: None });
-        self.pos_menu = (x, y);
+        let button = self.areas.iter().find(|z| z.1 == Action::Impress(Op::Drawing(OpD::ShapesMenu))).map(|z| z.0);
+        let (x, y) = button.map_or(self.menu_pos, |c| (c[0], c[1] + c[3] + 1.));
+        self.menu = Some(bar::Menu { x, y, what: bar::List::Gallery(cat), which: None });
+        self.menu_pos = (x, y);
     }
-    pub(in crate::interfaz) fn paint_shape_gallery(&mut self, o: &mut Vec<Orden>, x: f32, y: f32, cat: u8, aw: f32, ah: f32, t: &Tema) {
+    pub(in crate::ui) fn paint_shape_gallery(&mut self, o: &mut Vec<Command>, x: f32, y: f32, cat: u8, aw: f32, ah: f32, t: &Theme) {
         let c = frame(x, y, cat, aw, ah);
-        o.push(Orden::Velo { x: c[0] + 2., y: c[1] + 3., w: c[2], h: c[3], color: 0, alfa: 0.18 });
-        o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.barra });
-        o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., t.linea));
+        o.push(Command::Overlay { x: c[0] + 2., y: c[1] + 3., w: c[2], h: c[3], color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         // The whole box catches clicks, so a click between cells does not close it.
-        self.zonas.push((c, Accion::Proyector(Op::Dibujo(OpD::Tool(draw_cmds::DrawCmd::Gallery(cat))))));
-        let actual = self.laminas().and_then(|v| v.dib.as_ref()).and_then(|d| d.forma_lib);
+        self.areas.push((c, Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::Gallery(cat))))));
+        let current = self.slides().and_then(|v| v.drawing.as_ref()).and_then(|d| d.forma_lib);
         for (k, (name, _)) in LIBRARY.iter().enumerate() {
             let q = [c[0] + 4., c[1] + 6. + k as f32 * ROW, TABS - 8., ROW - 2.];
             let on = k as u8 == cat;
-            if on || dentro(q, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: if on { t.cabecera_activa } else { t.encima } });
+            if on || inside(q, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: if on { t.active_header } else { t.over } });
             }
-            self.recortado(o, name, q[0] + 8., q[1] + q[3] / 2., q[2] - 12., TAM, t.texto);
-            self.zonas.push((q, Accion::Proyector(Op::Dibujo(OpD::Tool(draw_cmds::DrawCmd::Gallery(k as u8))))));
+            self.clipped(o, name, q[0] + 8., q[1] + q[3] / 2., q[2] - 12., SIZE, t.text);
+            self.areas.push((q, Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::Gallery(k as u8))))));
         }
-        o.push(Orden::Rect { x: c[0] + TABS, y: c[1] + 6., w: 1. / self.e, h: c[3] - 12., color: t.linea });
-        let mut nombre = "";
+        o.push(Command::Rect { x: c[0] + TABS, y: c[1] + 6., w: 1. / self.e, h: c[3] - 12., color: t.line });
+        let mut name = "";
         for (k, (n, prst)) in LIBRARY[cat as usize].1.iter().enumerate() {
             let (i, j) = (k % COLS, k / COLS);
             let q = [c[0] + TABS + 8. + i as f32 * CELL, c[1] + 6. + j as f32 * CELL, CELL - 2., CELL - 2.];
-            let encima = dentro(q, self.raton.0, self.raton.1);
-            if encima {
-                nombre = n;
+            let over = inside(q, self.mouse.0, self.mouse.1);
+            if over {
+                name = n;
             }
-            if encima || actual == Some((*n, *prst)) {
-                o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: if encima { t.encima } else { t.cabecera_activa } });
+            if over || current == Some((*n, *prst)) {
+                o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: if over { t.over } else { t.active_header } });
             }
-            preview(o, prst, [q[0] + 6., q[1] + 8., q[2] - 12., q[3] - 16.], 0xBFD5EE, t.texto);
-            self.zonas.push((q, Accion::Proyector(Op::Dibujo(OpD::Tool(draw_cmds::DrawCmd::Shape(cat, k as u8))))));
+            preview(o, prst, [q[0] + 6., q[1] + 8., q[2] - 12., q[3] - 16.], 0xBFD5EE, t.text);
+            self.areas.push((q, Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::Shape(cat, k as u8))))));
         }
         // Tooltips are off while a menu is open: the name goes at the foot.
-        if !nombre.is_empty() {
-            self.recortado(o, nombre, c[0] + TABS + 10., c[1] + c[3] - 16., c[2] - TABS - 20., TAM, t.tenue);
+        if !name.is_empty() {
+            self.clipped(o, name, c[0] + TABS + 10., c[1] + c[3] - 16., c[2] - TABS - 20., SIZE, t.muted);
         }
     }
 }

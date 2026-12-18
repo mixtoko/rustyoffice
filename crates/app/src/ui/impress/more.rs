@@ -1,494 +1,494 @@
 //! More of the slide editor: zoom, the animation, layout and view menus, groups, rotation,
 //! table rows and columns, find and replace, and exporting a slide or page as PNG or SVG.
 use super::*;
-use presentacion::animacion::{Animo, EFECTOS};
-use presentacion::edicion::{Hallazgo, Tabla};
-use presentacion::{CeldaVista, TextoVista};
+use presentation::animation::{Animation, EFFECTS};
+use presentation::edit::{Match, Table};
+use presentation::{CellView, TextView};
 
 /// What the editing area shows.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(in crate::interfaz) enum Modo {
+pub(in crate::ui) enum Mode {
     #[default]
     Normal,
     /// Every slide as a grid of thumbnails, to reorder them.
-    Clasificador,
+    Sorter,
     /// The masters and their layouts, edited like slides.
-    Patron,
+    Master,
 }
 
 /// State of the features in this module, kept together so the view stays small.
 #[derive(Default)]
-pub(in crate::interfaz) struct Extra {
+pub(in crate::ui) struct Extra {
     /// Zoom over "fit to window"; `None` is fit.
     pub zoom: Option<f32>,
     /// Scroll of a zoomed slide, in screen points.
-    pub desp: (f32, f32),
+    pub scroll_off: (f32, f32),
     /// Scale that fits the slide in its area, from the last placing.
-    pub ajuste: f32,
-    pub modo: Modo,
-    pub hallazgos: Vec<Hallazgo>,
-    pub cual: usize,
+    pub fitting: f32,
+    pub mode: Mode,
+    pub matches: Vec<Match>,
+    pub which: usize,
     /// Cell a table menu acts on when not writing in one.
-    pub celda_menu: Option<(usize, usize)>,
+    pub menu_cell: Option<(usize, usize)>,
     /// Effects of the slide in view, by its version.
-    pub efectos: Option<(usize, u64, Vec<(u32, usize, bool)>)>,
-    pub rejilla: super::clasificador::Rejilla,
+    pub effects: Option<(usize, u64, Vec<(u32, usize, bool)>)>,
+    pub grid: super::sorter::Grid,
     /// The slide to go back to when the master view closes.
-    pub volver: usize,
+    pub go_back: usize,
     /// Scroll of the master view's panel.
-    pub desp_patron: f32,
+    pub master_scroll: f32,
     /// The next picture chosen is the background, not a new shape.
-    pub imagen_fondo: bool,
+    pub background_image: bool,
     /// The next PNG export writes every slide.
-    pub png_todas: bool,
+    pub png_all: bool,
 }
 
 /// Largest zoom, over fit to window.
 const ZOOM_MAX: f32 = 4.;
 /// Width of an exported slide, in pixels.
-pub(super) const ANCHO_PNG: usize = 1920;
+pub(super) const PNG_WIDTH: usize = 1920;
 
-impl VistaLaminas {
-    pub(in crate::interfaz) fn zoom(&self) -> f32 {
+impl SlidesView {
+    pub(in crate::ui) fn zoom(&self) -> f32 {
         self.extra.zoom.unwrap_or(1.)
     }
-    pub(in crate::interfaz) fn poner_zoom(&mut self, z: f32) {
+    pub(in crate::ui) fn set_zoom(&mut self, z: f32) {
         let z = z.clamp(0.25, ZOOM_MAX);
         self.extra.zoom = ((z - 1.).abs() > 0.001).then_some(z);
         if self.extra.zoom.is_none() {
-            self.extra.desp = (0., 0.);
+            self.extra.scroll_off = (0., 0.);
         }
     }
     /// Zoom that keeps the point under the mouse (if it is over the slide) where it is.
-    pub(in crate::interfaz) fn poner_zoom_en(&mut self, z: f32, raton: (f32, f32)) {
-        let kfit = self.extra.ajuste;
+    pub(in crate::ui) fn set_zoom_at(&mut self, z: f32, mouse: (f32, f32)) {
+        let kfit = self.extra.fitting;
         if kfit <= 0. {
-            return self.poner_zoom(z);
+            return self.set_zoom(z);
         }
         // Several steps may come before the next paint: place the slide as it is now.
-        self.colocar(kfit);
-        let s = self.sitio;
-        self.poner_zoom(z);
-        let l = s.lienzo;
-        if self.extra.zoom.is_some() && dentro(l, raton.0, raton.1) {
-            let p = ((raton.0 - s.ox) / s.k.max(0.01), (raton.1 - s.oy) / s.k.max(0.01));
+        self.place(kfit);
+        let s = self.position;
+        self.set_zoom(z);
+        let l = s.canvas;
+        if self.extra.zoom.is_some() && inside(l, mouse.0, mouse.1) {
+            let p = ((mouse.0 - s.ox) / s.k.max(0.01), (mouse.1 - s.oy) / s.k.max(0.01));
             let k = kfit * self.zoom();
-            // `colocar` puts the slide at margin minus scroll: the scroll that leaves `p` there.
-            self.extra.desp = (l[0] + 20. - (raton.0 - p.0 * k), l[1] + 18. - (raton.1 - p.1 * k));
+            // `place` puts the slide at margin minus scroll: the scroll that leaves `p` there.
+            self.extra.scroll_off = (l[0] + 20. - (mouse.0 - p.0 * k), l[1] + 18. - (mouse.1 - p.1 * k));
         }
-        self.colocar(kfit);
+        self.place(kfit);
     }
     /// Scrolls a slide bigger than its area. Returns false if it fits.
-    pub(in crate::interfaz) fn rodar_zoom(&mut self, dx: f32, dy: f32) -> bool {
-        let (sw, sh) = self.medidas();
-        let s = self.sitio;
+    pub(in crate::ui) fn wheel_zoom(&mut self, dx: f32, dy: f32) -> bool {
+        let (sw, sh) = self.sizes();
+        let s = self.position;
         let (w, h) = (sw * s.k + 40., sh * s.k + 36.);
-        if w <= s.lienzo[2] + 0.5 && h <= s.lienzo[3] + 0.5 {
+        if w <= s.canvas[2] + 0.5 && h <= s.canvas[3] + 0.5 {
             return false;
         }
-        let d = &mut self.extra.desp;
-        d.0 = (d.0 + dx).clamp(0., (w - s.lienzo[2]).max(0.));
-        d.1 = (d.1 + dy).clamp(0., (h - s.lienzo[3]).max(0.));
+        let d = &mut self.extra.scroll_off;
+        d.0 = (d.0 + dx).clamp(0., (w - s.canvas[2]).max(0.));
+        d.1 = (d.1 + dy).clamp(0., (h - s.canvas[3]).max(0.));
         true
     }
     /// Places the slide in its area, zoomed and scrolled. `k` is the fitting scale.
-    pub(super) fn colocar(&mut self, k: f32) {
-        let (sw, sh) = self.medidas();
+    pub(super) fn place(&mut self, k: f32) {
+        let (sw, sh) = self.sizes();
         let z = self.zoom();
-        self.extra.ajuste = k;
-        let s = &mut self.sitio;
+        self.extra.fitting = k;
+        let s = &mut self.position;
         s.k = (k * z).max(0.01);
-        let l = s.lienzo;
+        let l = s.canvas;
         let (w, h) = (sw * s.k, sh * s.k);
-        let d = &mut self.extra.desp;
-        let eje = |x0: f32, ancho: f32, lado: f32, margen: f32, d: &mut f32| {
-            if lado + margen <= ancho {
+        let d = &mut self.extra.scroll_off;
+        let axis = |x0: f32, width: f32, side: f32, margin: f32, d: &mut f32| {
+            if side + margin <= width {
                 *d = 0.;
-                (x0 + (ancho - lado) / 2.).round()
+                (x0 + (width - side) / 2.).round()
             } else {
-                *d = d.clamp(0., lado + margen - ancho);
-                (x0 + margen / 2. - *d).round()
+                *d = d.clamp(0., side + margin - width);
+                (x0 + margin / 2. - *d).round()
             }
         };
-        s.ox = eje(l[0], l[2], w, 40., &mut d.0);
-        s.oy = eje(l[1], l[3], h, 36., &mut d.1);
+        s.ox = axis(l[0], l[2], w, 40., &mut d.0);
+        s.oy = axis(l[1], l[3], h, 36., &mut d.1);
     }
     /// Text view of a body: the shape's own or one of its table cells.
-    pub(in crate::interfaz) fn tv_de(&self, forma: u32, cuerpo: u32) -> Option<&TextoVista> {
-        let f = self.forma(forma)?;
-        match &f.texto {
-            Some(t) if t.cuerpo == cuerpo || f.celdas.is_empty() => Some(t),
-            _ => f.celdas.iter().find(|c| c.texto.cuerpo == cuerpo).map(|c| &c.texto).or(f.texto.as_ref()),
+    pub(in crate::ui) fn tv_of(&self, shape: u32, body: u32) -> Option<&TextView> {
+        let f = self.shape(shape)?;
+        match &f.text {
+            Some(t) if t.body == body || f.cells.is_empty() => Some(t),
+            _ => f.cells.iter().find(|c| c.text.body == body).map(|c| &c.text).or(f.text.as_ref()),
         }
     }
     /// Text view of what is being written in.
-    pub(in crate::interfaz) fn tv_actual(&self) -> Option<&TextoVista> {
-        let t = self.texto.as_ref()?;
-        self.tv_de(t.forma, t.cuerpo)
+    pub(in crate::ui) fn current_text_view(&self) -> Option<&TextView> {
+        let t = self.text.as_ref()?;
+        self.tv_of(t.shape, t.body)
     }
     /// Table cell under a point of the slide.
-    pub(in crate::interfaz) fn celda_en(&self, id: u32, sx: f32, sy: f32) -> Option<&CeldaVista> {
-        let f = self.forma(id)?;
-        let lejos = |c: &&CeldaVista| {
-            let [x, y, w, h] = c.caja;
+    pub(in crate::ui) fn cell_at(&self, id: u32, sx: f32, sy: f32) -> Option<&CellView> {
+        let f = self.shape(id)?;
+        let far = |c: &&CellView| {
+            let [x, y, w, h] = c.bbox;
             (x - sx).max(sx - x - w).max(0.) + (y - sy).max(sy - y - h).max(0.)
         };
-        f.celdas.iter().min_by(|a, b| lejos(a).total_cmp(&lejos(b)))
+        f.cells.iter().min_by(|a, b| far(a).total_cmp(&far(b)))
     }
     /// Cell being written in, as row and column.
-    pub(in crate::interfaz) fn celda_actual(&self) -> Option<(usize, usize)> {
-        let t = self.texto.as_ref()?;
-        self.forma(t.forma)?.celdas.iter().find(|c| c.texto.cuerpo == t.cuerpo).map(|c| (c.fila, c.col))
+    pub(in crate::ui) fn current_cell(&self) -> Option<(usize, usize)> {
+        let t = self.text.as_ref()?;
+        self.shape(t.shape)?.cells.iter().find(|c| c.text.body == t.body).map(|c| (c.row, c.col))
     }
     /// Starts writing in a table cell.
-    pub(in crate::interfaz) fn escribir_celda(&mut self, id: u32, cuerpo: u32, pos: PosT) {
+    pub(in crate::ui) fn write_cell(&mut self, id: u32, body: u32, pos: BodyPos) {
         self.sel = vec![id];
-        self.texto = Some(EnTexto { forma: id, cuerpo, cur: pos, ancla: pos, pendiente: vec![], x: None });
+        self.text = Some(InText { shape: id, body, cur: pos, anchor: pos, pending: vec![], x: None });
     }
     /// Effects of each shape on the slide in view: id, click and whether it is an exit.
-    pub(in crate::interfaz) fn efectos_vistos(&mut self) -> &[(u32, usize, bool)] {
-        let (i, ver) = (self.actual, self.ver(self.actual));
-        if self.extra.efectos.as_ref().is_none_or(|x| x.0 != i || x.1 != ver) {
+    pub(in crate::ui) fn visible_effects(&mut self) -> &[(u32, usize, bool)] {
+        let (i, show) = (self.current, self.show(self.current));
+        if self.extra.effects.as_ref().is_none_or(|x| x.0 != i || x.1 != show) {
             let v = match &mut self.editor {
-                Some(e) => e.efectos(i).into_iter().enumerate().flat_map(|(k, p)| p.into_iter().map(move |a: Animo| (a.id, k, a.salida))).collect(),
+                Some(e) => e.effects(i).into_iter().enumerate().flat_map(|(k, p)| p.into_iter().map(move |a: Animation| (a.id, k, a.output))).collect(),
                 None => vec![],
             };
-            self.extra.efectos = Some((i, ver, v));
+            self.extra.effects = Some((i, show, v));
         }
-        self.extra.efectos.as_ref().map_or(&[], |x| &x.2)
+        self.extra.effects.as_ref().map_or(&[], |x| &x.2)
     }
 }
 
 impl App {
     /// Orders of this module; true if it was one of them.
-    pub(super) fn op_mas(&mut self, o: Op) -> bool {
+    pub(super) fn extra_op(&mut self, o: Op) -> bool {
         match o {
-            Op::MenuAnimacion => self.menu_animacion(),
-            Op::Efecto(k, salida) => {
-                let ids = self.afectadas();
+            Op::AnimationMenu => self.animation_menu(),
+            Op::Effect(k, output) => {
+                let ids = self.affected();
                 if ids.is_empty() {
-                    self.anotar("Elige una forma para animarla");
+                    self.notify("Elige una forma para animarla");
                     return true;
                 }
-                let e = (k != QUITAR).then(|| (EFECTOS[k as usize % EFECTOS.len()].1, salida));
-                self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.poner_efecto(v.actual, &ids, e));
+                let e = (k != REMOVE).then(|| (EFFECTS[k as usize % EFFECTS.len()].1, output));
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_effect(v.current, &ids, e));
             }
-            Op::Agrupar => {
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
-                    let cajas: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.forma(*id).map(|f| (*id, f.caja))).collect();
-                    let g = v.editor.as_mut().ok_or("no se puede editar")?.agrupar_formas(v.actual, &cajas)?;
+            Op::Group => {
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    let bboxes: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.shape(*id).map(|f| (*id, f.bbox))).collect();
+                    let g = v.editor.as_mut().ok_or("no se puede editar")?.group_shapes(v.current, &bboxes)?;
                     v.sel = vec![g];
                     Ok(())
                 });
             }
-            Op::Desagrupar => {
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
+            Op::Ungroup => {
+                self.with_slides(|v, _| {
+                    v.leave_text();
                     if v.sel.is_empty() {
                         return Err("elige un grupo".into());
                     }
-                    let (i, grupos) = (v.actual, v.sel.clone());
-                    let mut sueltas = vec![];
+                    let (i, groups) = (v.current, v.sel.clone());
+                    let mut loose = vec![];
                     // Every selected group, as one step to undo.
-                    v.editor.as_mut().ok_or("no se puede editar")?.agrupar(|e| {
-                        for id in &grupos {
-                            sueltas.extend(e.desagrupar(i, *id)?);
+                    v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                        for id in &groups {
+                            loose.extend(e.ungroup(i, *id)?);
                         }
                         Ok(())
                     })?;
-                    v.sel = sueltas;
+                    v.sel = loose;
                     Ok(())
                 });
             }
-            Op::Girar(d) => {
-                let ids = self.afectadas();
-                self.en_laminas(|v, _| {
-                    let g: Vec<(u32, [f32; 4], f32)> = ids.iter().filter_map(|id| v.forma(*id)).map(|f| (f.id, f.caja, f.giro + d as f32)).collect();
-                    v.editor.as_mut().ok_or("no se puede editar")?.girar_formas(v.actual, &g)
+            Op::Rotate(d) => {
+                let ids = self.affected();
+                self.with_slides(|v, _| {
+                    let g: Vec<(u32, [f32; 4], f32)> = ids.iter().filter_map(|id| v.shape(*id)).map(|f| (f.id, f.bbox, f.rotation + d as f32)).collect();
+                    v.editor.as_mut().ok_or("no se puede editar")?.rotate_shapes(v.current, &g)
                 });
             }
-            Op::MenuDiseno => {
-                if let Err(e) = self.preparar_laminas() {
-                    self.anotar(e);
+            Op::LayoutMenu => {
+                if let Err(e) = self.prepare_slides() {
+                    self.notify(e);
                     return true;
                 }
-                let Some(v) = self.laminas() else { return true };
-                let i = v.actual;
+                let Some(v) = self.slides() else { return true };
+                let i = v.current;
                 let Some(e) = v.editor.as_mut() else { return true };
-                let actual = e.diseno_de(i);
-                let mut o2: Vec<barra::Opcion> = e.disenos().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{n}", if actual == Some(k) { "✓ " } else { "     " }), "", Accion::Proyector(Op::Diseno(k as u8)))).collect();
+                let current = e.layout_of(i);
+                let mut o2: Vec<bar::Choice> = e.layouts().into_iter().take(40).enumerate().map(|(k, n)| op(format!("{}{n}", if current == Some(k) { "✓ " } else { "     " }), "", Action::Impress(Op::Layout(k as u8)))).collect();
                 o2.extend([
-                    raya(),
-                    op("Fondo…", "", Accion::Proyector(Op::Patron(super::OpP::MenuFondo))),
-                    op("Colores y fuentes…", "", Accion::Proyector(Op::Patron(super::OpP::MenuTema))),
-                    op("Editar el patrón", "", Accion::Proyector(Op::Modo(2))),
+                    rule(),
+                    op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))),
+                    op("Colores y fuentes…", "", Action::Impress(Op::Master(super::OpP::ThemeMenu))),
+                    op("Editar el patrón", "", Action::Impress(Op::Mode(2))),
                 ]);
                 self.menu_op(o, o2);
             }
-            Op::Diseno(k) => {
-                self.en_laminas(|v, _| {
-                    v.dejar_texto();
+            Op::Layout(k) => {
+                self.with_slides(|v, _| {
+                    v.leave_text();
                     v.sel.clear();
-                    v.editor.as_mut().ok_or("no se puede editar")?.cambiar_diseno(v.actual, k as usize)
+                    v.editor.as_mut().ok_or("no se puede editar")?.change_layout(v.current, k as usize)
                 });
             }
-            Op::MenuVer => {
-                let modo = self.laminas().map(|v| v.extra.modo).unwrap_or_default();
-                let marca = |m: Modo, s: &str| format!("{}{s}", if m == modo { "✓ " } else { "     " });
+            Op::ViewMenu => {
+                let mode = self.slides().map(|v| v.extra.mode).unwrap_or_default();
+                let mark = |m: Mode, s: &str| format!("{}{s}", if m == mode { "✓ " } else { "     " });
                 let v = vec![
-                    op(marca(Modo::Normal, "Normal"), "", Accion::Proyector(Op::Modo(0))),
-                    op(marca(Modo::Clasificador, "Clasificador de diapositivas"), "", Accion::Proyector(Op::Modo(1))),
-                    op(marca(Modo::Patron, "Patrón de diapositivas"), "", Accion::Proyector(Op::Modo(2))),
-                    raya(),
-                    op("Acercar", "Ctrl++", Accion::Zoom(1)),
-                    op("Alejar", "Ctrl+−", Accion::Zoom(-1)),
-                    op("Ajustar a la ventana", "Ctrl+0", Accion::Zoom(0)),
+                    op(mark(Mode::Normal, "Normal"), "", Action::Impress(Op::Mode(0))),
+                    op(mark(Mode::Sorter, "Clasificador de diapositivas"), "", Action::Impress(Op::Mode(1))),
+                    op(mark(Mode::Master, "Patrón de diapositivas"), "", Action::Impress(Op::Mode(2))),
+                    rule(),
+                    op("Acercar", "Ctrl++", Action::Zoom(1)),
+                    op("Alejar", "Ctrl+−", Action::Zoom(-1)),
+                    op("Ajustar a la ventana", "Ctrl+0", Action::Zoom(0)),
                 ];
                 self.menu_op(o, v);
             }
-            Op::Modo(m) => {
-                let modo = [Modo::Normal, Modo::Clasificador, Modo::Patron][m as usize % 3];
-                if modo == Modo::Patron {
-                    if let Err(e) = self.preparar_laminas() {
-                        self.anotar(e);
+            Op::Mode(m) => {
+                let mode = [Mode::Normal, Mode::Sorter, Mode::Master][m as usize % 3];
+                if mode == Mode::Master {
+                    if let Err(e) = self.prepare_slides() {
+                        self.notify(e);
                         return true;
                     }
                 }
-                let Some(v) = self.laminas() else { return true };
-                if let Err(e) = v.dejar_notas() {
-                    self.anotar(e);
+                let Some(v) = self.slides() else { return true };
+                if let Err(e) = v.leave_notes() {
+                    self.notify(e);
                     return true;
                 }
-                let Some(v) = self.laminas() else { return true };
-                v.salir_patron();
-                v.dejar_texto();
+                let Some(v) = self.slides() else { return true };
+                v.exit_master();
+                v.leave_text();
                 v.sel.clear();
-                v.gesto = Gesto::Nada;
-                if modo == Modo::Patron {
-                    if let Err(e) = v.entrar_patron() {
-                        self.anotar(e);
+                v.gesture = Gesture::Nothing;
+                if mode == Mode::Master {
+                    if let Err(e) = v.enter_master() {
+                        self.notify(e);
                     }
                 } else {
-                    v.extra.modo = modo;
+                    v.extra.mode = mode;
                 }
             }
-            Op::Tabla(k) => self.tabla_laminas(k),
+            Op::Table(k) => self.slides_table(k),
             _ => return false,
         }
         true
     }
-    fn menu_animacion(&mut self) {
-        let ids = self.afectadas();
-        let actual: Vec<(u32, usize, bool)> = self.laminas().map(|v| v.efectos_vistos().to_vec()).unwrap_or_default();
-        let tiene = |s: bool| ids.first().and_then(|id| actual.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
+    fn animation_menu(&mut self) {
+        let ids = self.affected();
+        let current: Vec<(u32, usize, bool)> = self.slides().map(|v| v.visible_effects().to_vec()).unwrap_or_default();
+        let has = |s: bool| ids.first().and_then(|id| current.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
         if ids.is_empty() {
-            self.anotar("Elige antes una forma para animarla");
+            self.notify("Elige antes una forma para animarla");
             return;
         }
-        let mut v: Vec<barra::Opcion> = vec![];
-        for salida in [false, true] {
-            let pre = if salida { "Salida" } else { "Entrada" };
-            v.extend(EFECTOS.iter().enumerate().map(|(k, (n, _))| op(format!("{}: {}", crate::idioma::tr(pre), crate::idioma::tr(n)), "", Accion::Proyector(Op::Efecto(k as u8, salida)))));
-            v.push(raya());
+        let mut v: Vec<bar::Choice> = vec![];
+        for output in [false, true] {
+            let pre = if output { "Salida" } else { "Entrada" };
+            v.extend(EFFECTS.iter().enumerate().map(|(k, (n, _))| op(format!("{}: {}", crate::lang::tr(pre), crate::lang::tr(n)), "", Action::Impress(Op::Effect(k as u8, output)))));
+            v.push(rule());
         }
-        v.extend(super::patron::opciones_enfasis(!actual.iter().any(|a| ids.contains(&a.0))));
-        if tiene(false) || tiene(true) || actual.iter().any(|a| ids.contains(&a.0)) {
-            v.push(op("Quitar animación", "", Accion::Proyector(Op::Efecto(QUITAR, false))));
+        v.extend(super::master::emphasis_options(!current.iter().any(|a| ids.contains(&a.0))));
+        if has(false) || has(true) || current.iter().any(|a| ids.contains(&a.0)) {
+            v.push(op("Quitar animación", "", Action::Impress(Op::Effect(REMOVE, false))));
         } else {
             v.pop();
         }
-        self.menu_op(Op::MenuAnimacion, v);
+        self.menu_op(Op::AnimationMenu, v);
     }
     /// Adds or removes a row or column of the table being edited.
-    fn tabla_laminas(&mut self, k: u8) {
-        let Some(v) = self.laminas() else { return };
-        let celda = v.celda_actual().or(v.extra.celda_menu);
-        let id = v.texto.as_ref().map(|t| t.forma).or(v.sel.first().copied());
-        let (Some((f, c)), Some(id)) = (celda, id) else {
-            self.anotar("Pulsa antes en una celda de la tabla");
+    fn slides_table(&mut self, k: u8) {
+        let Some(v) = self.slides() else { return };
+        let cell = v.current_cell().or(v.extra.menu_cell);
+        let id = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied());
+        let (Some((f, c)), Some(id)) = (cell, id) else {
+            self.notify("Pulsa antes en una celda de la tabla");
             return;
         };
-        let (filas, n, accion) = match k {
-            0 => (true, f, Tabla::Antes),
-            1 => (true, f, Tabla::Detras),
-            2 => (true, f, Tabla::Quitar),
-            3 => (false, c, Tabla::Antes),
-            4 => (false, c, Tabla::Detras),
-            _ => (false, c, Tabla::Quitar),
+        let (rows, n, action) = match k {
+            0 => (true, f, Table::Before),
+            1 => (true, f, Table::Behind),
+            2 => (true, f, Table::Remove),
+            3 => (false, c, Table::Before),
+            4 => (false, c, Table::Behind),
+            _ => (false, c, Table::Remove),
         };
-        self.en_laminas(|v, _| {
-            v.dejar_texto();
+        self.with_slides(|v, _| {
+            v.leave_text();
             v.sel = vec![id];
-            v.editor.as_mut().ok_or("no se puede editar")?.tabla(v.actual, id, filas, n, accion)
+            v.editor.as_mut().ok_or("no se puede editar")?.table(v.current, id, rows, n, action)
         });
     }
     /// Options for a table, in its right-click menu.
-    pub(super) fn opciones_tabla(&self) -> Vec<barra::Opcion> {
-        let t = |k: u8| Accion::Proyector(Op::Tabla(k));
+    pub(super) fn table_options(&self) -> Vec<bar::Choice> {
+        let t = |k: u8| Action::Impress(Op::Table(k));
         vec![op("Insertar fila encima", "", t(0)), op("Insertar fila debajo", "", t(1)), op("Insertar columna a la izquierda", "", t(3)), op("Insertar columna a la derecha", "", t(4)), op("Eliminar fila", "", t(2)), op("Eliminar columna", "", t(5))]
     }
     /// Tab in a table cell: the next one, or a new row after the last.
-    pub(super) fn tab_en_tabla(&mut self, atras: bool) -> bool {
-        let Some(v) = self.laminas() else { return false };
-        let Some(t) = v.texto.clone() else { return false };
-        let Some(f) = v.forma(t.forma) else { return false };
-        if f.celdas.is_empty() {
+    pub(super) fn tab_in_table(&mut self, back: bool) -> bool {
+        let Some(v) = self.slides() else { return false };
+        let Some(t) = v.text.clone() else { return false };
+        let Some(f) = v.shape(t.shape) else { return false };
+        if f.cells.is_empty() {
             return false;
         }
-        let k = f.celdas.iter().position(|c| c.texto.cuerpo == t.cuerpo).unwrap_or(0);
-        let n = f.celdas.len();
-        if !atras && k + 1 == n {
-            let fila = f.celdas[k].fila;
-            self.en_laminas(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.tabla(v.actual, t.forma, true, fila, Tabla::Detras));
-            let fuentes = &mut self.fuentes;
-            let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return true };
-            v.asegurar(fuentes);
-            if let Some(c) = v.forma(t.forma).and_then(|f| f.celdas.get(k + 1)).map(|c| c.texto.cuerpo) {
-                v.escribir_celda(t.forma, c, PosT::default());
+        let k = f.cells.iter().position(|c| c.text.body == t.body).unwrap_or(0);
+        let n = f.cells.len();
+        if !back && k + 1 == n {
+            let row = f.cells[k].row;
+            self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.table(v.current, t.shape, true, row, Table::Behind));
+            let fonts = &mut self.fonts;
+            let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return true };
+            v.ensure(fonts);
+            if let Some(c) = v.shape(t.shape).and_then(|f| f.cells.get(k + 1)).map(|c| c.text.body) {
+                v.write_cell(t.shape, c, BodyPos::default());
             }
             return true;
         }
-        let j = if atras { (k + n - 1) % n } else { k + 1 };
-        let c = f.celdas[j].texto.cuerpo;
-        let fin = v.editor.as_mut().map(|e| e.fin_texto(v.actual, c)).unwrap_or_default();
-        v.escribir_celda(t.forma, c, fin);
-        if let Some(x) = &mut v.texto {
-            x.ancla = PosT::default();
+        let j = if back { (k + n - 1) % n } else { k + 1 };
+        let c = f.cells[j].text.body;
+        let end = v.editor.as_mut().map(|e| e.text_end(v.current, c)).unwrap_or_default();
+        v.write_cell(t.shape, c, end);
+        if let Some(x) = &mut v.text {
+            x.anchor = BodyPos::default();
         }
         true
     }
 
     // ---------- Find and replace ----------
 
-    pub(in crate::interfaz) fn buscar_laminas(&mut self, s: &str) {
-        let Some(v) = self.laminas() else { return };
-        v.extra.hallazgos.clear();
-        v.extra.cual = 0;
+    pub(in crate::ui) fn find_slides(&mut self, s: &str) {
+        let Some(v) = self.slides() else { return };
+        v.extra.matches.clear();
+        v.extra.which = 0;
         if s.is_empty() {
             return;
         }
-        if self.preparar_laminas().is_err() {
+        if self.prepare_slides().is_err() {
             return;
         }
-        let patron = self.patron_de(s);
-        let Some(v) = self.laminas() else { return };
+        let master = self.master_of(s);
+        let Some(v) = self.slides() else { return };
         let Some(e) = v.editor.as_mut() else { return };
-        v.extra.hallazgos = patron.map(|p| e.buscar_patron(&p)).unwrap_or_default();
+        v.extra.matches = master.map(|p| e.find_pattern(&p)).unwrap_or_default();
         // The first one from the slide in view on.
-        let i = v.actual;
-        v.extra.cual = v.extra.hallazgos.iter().position(|h| h.diapo >= i).unwrap_or(0);
-        self.ver_hallazgo();
+        let i = v.current;
+        v.extra.which = v.extra.matches.iter().position(|h| h.slide >= i).unwrap_or(0);
+        self.show_match();
     }
     /// After a change: the results again, without moving.
-    pub(in crate::interfaz) fn rebuscar_laminas(&mut self, s: &str) {
-        let patron = self.patron_de(s);
-        let Some(v) = self.laminas() else { return };
+    pub(in crate::ui) fn find_again_slides(&mut self, s: &str) {
+        let master = self.master_of(s);
+        let Some(v) = self.slides() else { return };
         let Some(e) = v.editor.as_mut() else { return };
-        v.extra.hallazgos = patron.map(|p| e.buscar_patron(&p)).unwrap_or_default();
-        v.extra.cual = v.extra.cual.min(v.extra.hallazgos.len().saturating_sub(1));
+        v.extra.matches = master.map(|p| e.find_pattern(&p)).unwrap_or_default();
+        v.extra.which = v.extra.which.min(v.extra.matches.len().saturating_sub(1));
     }
-    pub(in crate::interfaz) fn siguiente_laminas(&mut self, d: i32) {
+    pub(in crate::ui) fn next_slides_match(&mut self, d: i32) {
         // The text may have changed since the search.
-        let s = self.busca.as_ref().map(|b| b.texto.clone()).unwrap_or_default();
-        self.rebuscar_laminas(&s);
-        let Some(v) = self.laminas() else { return };
-        let n = v.extra.hallazgos.len();
+        let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
+        self.find_again_slides(&s);
+        let Some(v) = self.slides() else { return };
+        let n = v.extra.matches.len();
         if n == 0 {
             return;
         }
-        v.extra.cual = (v.extra.cual as i64 + d as i64).rem_euclid(n as i64) as usize;
-        self.ver_hallazgo();
+        v.extra.which = (v.extra.which as i64 + d as i64).rem_euclid(n as i64) as usize;
+        self.show_match();
     }
     /// Goes to the slide of the current result and selects it.
-    fn ver_hallazgo(&mut self) {
-        let fuentes = &mut self.fuentes;
-        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return };
-        let Some(h) = v.extra.hallazgos.get(v.extra.cual).cloned() else { return };
-        if v.extra.modo != Modo::Normal {
-            v.extra.modo = Modo::Normal;
+    fn show_match(&mut self) {
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let Some(h) = v.extra.matches.get(v.extra.which).cloned() else { return };
+        if v.extra.mode != Mode::Normal {
+            v.extra.mode = Mode::Normal;
         }
-        if let Err(e) = v.ir(h.diapo) {
-            self.anotar(e);
+        if let Err(e) = v.go_to(h.slide) {
+            self.notify(e);
             return;
         }
-        v.asegurar(fuentes);
-        v.escribir_celda(h.forma, h.cuerpo, h.hasta);
-        if let Some(t) = &mut v.texto {
-            t.ancla = h.desde;
+        v.ensure(fonts);
+        v.write_cell(h.shape, h.body, h.until);
+        if let Some(t) = &mut v.text {
+            t.anchor = h.from;
         }
     }
-    pub(in crate::interfaz) fn reemplazar_laminas(&mut self, por: &str, todo: bool) {
-        let s = self.busca.as_ref().map(|b| b.texto.clone()).unwrap_or_default();
-        self.rebuscar_laminas(&s);
-        let Some(v) = self.laminas() else { return };
-        let h: Vec<Hallazgo> = if todo { v.extra.hallazgos.clone() } else { v.extra.hallazgos.get(v.extra.cual).cloned().into_iter().collect() };
+    pub(in crate::ui) fn slides_replace(&mut self, by: &str, all: bool) {
+        let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
+        self.find_again_slides(&s);
+        let Some(v) = self.slides() else { return };
+        let h: Vec<Match> = if all { v.extra.matches.clone() } else { v.extra.matches.get(v.extra.which).cloned().into_iter().collect() };
         if h.is_empty() {
             return;
         }
-        let Some(patron) = self.patron_de(&s) else { return };
-        let Some(n) = self.en_laminas(|v, _| {
-            v.dejar_texto();
-            v.editor.as_mut().ok_or("no se puede editar")?.reemplazar_patron(&h, &patron, por)
+        let Some(master) = self.master_of(&s) else { return };
+        let Some(n) = self.with_slides(|v, _| {
+            v.leave_text();
+            v.editor.as_mut().ok_or("no se puede editar")?.replace_pattern(&h, &master, by)
         }) else {
             return;
         };
-        let s = self.busca.as_ref().map(|b| b.texto.clone()).unwrap_or_default();
-        self.rebuscar_laminas(&s);
-        if todo {
-            self.anotar(if n == 1 { "1 cambio".into() } else { format!("{n} cambios") });
+        let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
+        self.find_again_slides(&s);
+        if all {
+            self.notify(if n == 1 { "1 cambio".into() } else { format!("{n} cambios") });
         } else {
-            self.ver_hallazgo();
+            self.show_match();
         }
     }
 
     // ---------- PNG and SVG ----------
 
     /// The save dialog for the slide or page in view as an image.
-    pub(super) fn pedir_imagen(&mut self, svg: bool) -> Option<Orden2> {
-        let p = self.pestanas.get(self.actual)?;
-        let Vista::Laminas(v) = &p.vista else { return None };
-        let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
-        let carpeta = p.ruta.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        Some(Orden2::GuardarComo { id: p.id, nombre: format!("{base}-{}.{}", v.actual + 1, if svg { "svg" } else { "png" }), carpeta, pdf: false })
+    pub(super) fn request_image(&mut self, svg: bool) -> Option<WindowCommand> {
+        let p = self.tabs.get(self.current)?;
+        let View::Slides(v) = &p.view else { return None };
+        let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
+        let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}-{}.{}", v.current + 1, if svg { "svg" } else { "png" }), folder, pdf: false })
     }
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.
-    pub(in crate::interfaz) fn exportar_imagen(&mut self, ruta: PathBuf) -> Option<Orden2> {
-        if self.exportar_todas(&ruta) || self.export_selection(&ruta) {
+    pub(in crate::ui) fn export_image(&mut self, path: PathBuf) -> Option<WindowCommand> {
+        if self.export_all(&path) || self.export_selection(&path) {
             return None;
         }
-        let svg = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
-        let fuentes = &mut self.fuentes;
-        let Some(Vista::Laminas(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) else { return None };
-        let (i, dibujo) = (v.actual, v.es_dibujo());
-        let nombre = ruta.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        let (sw, sh) = v.medidas();
-        let Some(p) = v.pagina(i, fuentes) else { return None };
+        let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
+        let (i, drawing) = (v.current, v.is_drawing());
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let (sw, sh) = v.sizes();
+        let Some(p) = v.page(i, fonts) else { return None };
         let r = if svg {
-            ooxml::guardar_atomico(&ruta, super::svg::de_pagina(&p).as_bytes()).map_err(|e| e.to_string())
+            ooxml::save_atomic(&path, super::svg::from_page(&p).as_bytes()).map_err(|e| e.to_string())
         } else {
-            let h = ((ANCHO_PNG as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
-            guardar_png(&Mapa::de(&p, ANCHO_PNG, h, 0xFFFFFF, &mut self.pintor), &ruta)
+            let h = ((PNG_WIDTH as f32 * sh / sw.max(1.)).round() as usize).clamp(1, 8000);
+            save_png(&Map::from_page(&p, PNG_WIDTH, h, 0xFFFFFF, &mut self.painter), &path)
         };
         match r {
-            Ok(()) => self.anotar(if dibujo { trf!("Exportada la página {} a {}", i + 1, nombre) } else { trf!("Exportada la diapositiva {} a {}", i + 1, nombre) }),
-            Err(e) => self.anotar(trf!("No se ha exportado: {}", e)),
+            Ok(()) => self.notify(if drawing { trf!("Exportada la página {} a {}", i + 1, name) } else { trf!("Exportada la diapositiva {} a {}", i + 1, name) }),
+            Err(e) => self.notify(trf!("No se ha exportado: {}", e)),
         }
         None
     }
 }
 
 /// Effect index that removes the animation.
-pub(super) const QUITAR: u8 = 255;
+pub(super) const REMOVE: u8 = 255;
 
-pub(super) fn guardar_png(m: &Mapa, ruta: &Path) -> Result<(), String> {
+pub(super) fn save_png(m: &Map, path: &Path) -> Result<(), String> {
     let b: Vec<u8> = m.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
-    let mut tmp = ruta.as_os_str().to_owned();
+    let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
     image::save_buffer_with_format(&tmp, &b, m.w as u32, m.h as u32, image::ExtendedColorType::Rgb8, image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, ruta).map_err(|e| {
+    std::fs::rename(&tmp, path).map_err(|e| {
         let _ = std::fs::remove_file(&tmp);
         e.to_string()
     })

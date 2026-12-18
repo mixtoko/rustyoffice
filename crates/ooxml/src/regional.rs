@@ -2,8 +2,8 @@
 //! are shown and typed. Files never change: they keep the canonical form
 //! (English names, `.` decimal); only what is drawn and what is typed follows this.
 //!
-//! One process-wide choice, read with [`actual`] (an atomic load), so nothing in a
-//! hot loop looks anything up by name. Tests pick theirs per thread with [`fijar_en_hilo`].
+//! One process-wide choice, read with [`current`] (an atomic load), so nothing in a
+//! hot loop looks anything up by name. Tests pick theirs per thread with [`set_for_thread`].
 use std::cell::Cell;
 use std::sync::atomic::{AtomicU8, Ordering::Relaxed};
 
@@ -16,82 +16,82 @@ pub enum Regional {
 
 /// Everything that depends on the locale, decided once.
 #[derive(Debug)]
-pub struct Convenciones {
+pub struct Conventions {
     pub regional: Regional,
     /// BCP 47 tag, as the preferences file stores it.
-    pub codigo: &'static str,
+    pub code: &'static str,
     pub decimal: char,
-    pub miles: char,
+    pub thousands: char,
     /// Between function arguments.
-    pub separador: char,
+    pub separator: char,
     /// Between the columns of an inline array; rows always use `;`.
-    pub columna: char,
+    pub column: char,
     /// Day before month in dates typed or shown with numbers.
-    pub dia_primero: bool,
-    pub meses: [&'static str; 12],
-    pub dias: [&'static str; 7],
-    pub verdadero: &'static str,
-    pub falso: &'static str,
+    pub day_first: bool,
+    pub months: [&'static str; 12],
+    pub days: [&'static str; 7],
+    pub true_word: &'static str,
+    pub fake: &'static str,
     /// Currency symbol and whether it goes before the number.
-    pub moneda: &'static str,
-    pub moneda_delante: bool,
+    pub currency: &'static str,
+    pub currency_first: bool,
     /// Function names, errors and messages in English.
-    pub ingles: bool,
+    pub english: bool,
     /// Code of a date typed back into a cell (`dd/mm/yyyy` or `m/d/yyyy`).
-    pub fecha_corta: &'static str,
+    pub short_date: &'static str,
 }
 
-const MESES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const DIAS: [&str; 7] = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+const MONTHS_ES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const DAYS_ES: [&str; 7] = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const DAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-pub static ES_ES: Convenciones = Convenciones {
+pub static ES_ES: Conventions = Conventions {
     regional: Regional::EsEs,
-    codigo: "es-ES",
+    code: "es-ES",
     decimal: ',',
-    miles: '.',
-    separador: ';',
-    columna: '\\',
-    dia_primero: true,
-    meses: MESES,
-    dias: DIAS,
-    verdadero: "VERDADERO",
-    falso: "FALSO",
-    moneda: "€",
-    moneda_delante: false,
-    ingles: false,
-    fecha_corta: "dd/mm/yyyy",
+    thousands: '.',
+    separator: ';',
+    column: '\\',
+    day_first: true,
+    months: MONTHS_ES,
+    days: DAYS_ES,
+    true_word: "VERDADERO",
+    fake: "FALSO",
+    currency: "€",
+    currency_first: false,
+    english: false,
+    short_date: "dd/mm/yyyy",
 };
-pub static EN_US: Convenciones = Convenciones {
+pub static EN_US: Conventions = Conventions {
     regional: Regional::EnUs,
-    codigo: "en-US",
+    code: "en-US",
     decimal: '.',
-    miles: ',',
-    separador: ',',
-    columna: ',',
-    dia_primero: false,
-    meses: MONTHS,
-    dias: DAYS,
-    verdadero: "TRUE",
-    falso: "FALSE",
-    moneda: "$",
-    moneda_delante: true,
-    ingles: true,
-    fecha_corta: "m/d/yyyy",
+    thousands: ',',
+    separator: ',',
+    column: ',',
+    day_first: false,
+    months: MONTHS,
+    days: DAYS,
+    true_word: "TRUE",
+    fake: "FALSE",
+    currency: "$",
+    currency_first: true,
+    english: true,
+    short_date: "m/d/yyyy",
 };
-pub static EN_GB: Convenciones = Convenciones {
+pub static EN_GB: Conventions = Conventions {
     regional: Regional::EnGb,
-    codigo: "en-GB",
-    dia_primero: true,
-    moneda: "£",
-    fecha_corta: "dd/mm/yyyy",
+    code: "en-GB",
+    day_first: true,
+    currency: "£",
+    short_date: "dd/mm/yyyy",
     ..EN_US
 };
 
 impl Regional {
-    pub const TODAS: [Regional; 3] = [Regional::EsEs, Regional::EnUs, Regional::EnGb];
-    pub fn convenciones(self) -> &'static Convenciones {
+    pub const ALL: [Regional; 3] = [Regional::EsEs, Regional::EnUs, Regional::EnGb];
+    pub fn conventions(self) -> &'static Conventions {
         match self {
             Regional::EsEs => &ES_ES,
             Regional::EnUs => &EN_US,
@@ -100,14 +100,14 @@ impl Regional {
     }
     /// `es-ES`, `en_US.UTF-8`, `en-GB`, `es`... Other Spanish-speaking regions get es-ES;
     /// English ones get en-US unless they write dates day first, like the UK.
-    pub fn de_codigo(s: &str) -> Option<Regional> {
+    pub fn from_code(s: &str) -> Option<Regional> {
         let s = s.trim();
         let mut p = s.split(|c: char| matches!(c, '-' | '_' | '.' | '@'));
-        let lengua = p.next()?.to_ascii_lowercase();
-        let pais = p.next().unwrap_or("").to_ascii_uppercase();
-        match lengua.as_str() {
+        let language = p.next()?.to_ascii_lowercase();
+        let country = p.next().unwrap_or("").to_ascii_uppercase();
+        match language.as_str() {
             "es" | "spa" => Some(Regional::EsEs),
-            "en" | "eng" => Some(match pais.as_str() {
+            "en" | "eng" => Some(match country.as_str() {
                 "GB" | "IE" | "AU" | "NZ" | "IN" | "ZA" => Regional::EnGb,
                 _ => Regional::EnUs,
             }),
@@ -122,13 +122,13 @@ impl Regional {
 /// 0: not chosen, Spanish (what the engine always did).
 static GLOBAL: AtomicU8 = AtomicU8::new(0);
 thread_local! {
-    static HILO: Cell<u8> = const { Cell::new(0) };
+    static THREAD_LOCALE: Cell<u8> = const { Cell::new(0) };
 }
 
 /// The conventions in force on this thread.
 #[inline]
-pub fn actual() -> &'static Convenciones {
-    let h = HILO.with(Cell::get);
+pub fn current() -> &'static Conventions {
+    let h = THREAD_LOCALE.with(Cell::get);
     let b = if h != 0 { h } else { GLOBAL.load(Relaxed) };
     match b {
         2 => &EN_US,
@@ -137,28 +137,28 @@ pub fn actual() -> &'static Convenciones {
     }
 }
 /// For the whole process: what the app decides at start and on Preferences.
-pub fn fijar(r: Regional) {
+pub fn set_global(r: Regional) {
     GLOBAL.store(r.byte(), Relaxed);
 }
 /// Only for this thread (tests run in parallel); `None` follows the process again.
-pub fn fijar_en_hilo(r: Option<Regional>) {
-    HILO.with(|c| c.set(r.map_or(0, Regional::byte)));
+pub fn set_for_thread(r: Option<Regional>) {
+    THREAD_LOCALE.with(|c| c.set(r.map_or(0, Regional::byte)));
 }
 /// What runs `f` with other conventions on this thread, then puts back the old ones.
-pub fn con<T>(r: Regional, f: impl FnOnce() -> T) -> T {
-    let antes = HILO.with(Cell::get);
-    fijar_en_hilo(Some(r));
+pub fn with_regional<T>(r: Regional, f: impl FnOnce() -> T) -> T {
+    let before = THREAD_LOCALE.with(Cell::get);
+    set_for_thread(Some(r));
     let x = f();
-    HILO.with(|c| c.set(antes));
+    THREAD_LOCALE.with(|c| c.set(before));
     x
 }
-pub fn elegida() -> Regional {
-    actual().regional
+pub fn selected() -> Regional {
+    current().regional
 }
 
 /// Built-in number formats that Excel draws with the system locale (short date, currency…),
 /// as the locale writes them. `None`: the same in every locale.
-pub(crate) fn integrado_local(id: u32, r: Regional) -> Option<&'static str> {
+pub(crate) fn local_builtin(id: u32, r: Regional) -> Option<&'static str> {
     match r {
         Regional::EsEs => None,
         Regional::EnUs => Some(match id {
@@ -196,38 +196,38 @@ pub(crate) fn integrado_local(id: u32, r: Regional) -> Option<&'static str> {
     }
 }
 /// Ids whose drawing depends on the locale.
-pub(crate) fn depende(id: u32) -> bool {
+pub(crate) fn depends(id: u32) -> bool {
     matches!(id, 5..=8 | 14..=16 | 22 | 37..=44)
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn codigos() {
-        assert_eq!(Regional::de_codigo("es_ES.UTF-8"), Some(Regional::EsEs));
-        assert_eq!(Regional::de_codigo("es-MX"), Some(Regional::EsEs));
-        assert_eq!(Regional::de_codigo("en_US.UTF-8"), Some(Regional::EnUs));
-        assert_eq!(Regional::de_codigo("en-GB"), Some(Regional::EnGb));
-        assert_eq!(Regional::de_codigo("en"), Some(Regional::EnUs));
-        assert_eq!((Regional::de_codigo("de_DE"), Regional::de_codigo("")), (None, None));
-        for r in Regional::TODAS {
-            assert_eq!(Regional::de_codigo(r.convenciones().codigo), Some(r));
-            assert_eq!(con(r, elegida), r);
+    fn codes() {
+        assert_eq!(Regional::from_code("es_ES.UTF-8"), Some(Regional::EsEs));
+        assert_eq!(Regional::from_code("es-MX"), Some(Regional::EsEs));
+        assert_eq!(Regional::from_code("en_US.UTF-8"), Some(Regional::EnUs));
+        assert_eq!(Regional::from_code("en-GB"), Some(Regional::EnGb));
+        assert_eq!(Regional::from_code("en"), Some(Regional::EnUs));
+        assert_eq!((Regional::from_code("de_DE"), Regional::from_code("")), (None, None));
+        for r in Regional::ALL {
+            assert_eq!(Regional::from_code(r.conventions().code), Some(r));
+            assert_eq!(with_regional(r, selected), r);
         }
     }
     #[test]
-    fn por_hilo() {
-        assert_eq!(elegida(), Regional::EsEs);
-        con(Regional::EnUs, || {
-            assert_eq!(actual().decimal, '.');
-            con(Regional::EnGb, || assert_eq!(actual().moneda, "£"));
-            assert_eq!(elegida(), Regional::EnUs);
+    fn per_thread() {
+        assert_eq!(selected(), Regional::EsEs);
+        with_regional(Regional::EnUs, || {
+            assert_eq!(current().decimal, '.');
+            with_regional(Regional::EnGb, || assert_eq!(current().currency, "£"));
+            assert_eq!(selected(), Regional::EnUs);
         });
-        assert_eq!(elegida(), Regional::EsEs);
+        assert_eq!(selected(), Regional::EsEs);
         // Another thread does not see this one's choice.
-        fijar_en_hilo(Some(Regional::EnUs));
-        assert_eq!(std::thread::spawn(elegida).join().unwrap(), Regional::EsEs);
-        fijar_en_hilo(None);
+        set_for_thread(Some(Regional::EnUs));
+        assert_eq!(std::thread::spawn(selected).join().unwrap(), Regional::EsEs);
+        set_for_thread(None);
     }
 }

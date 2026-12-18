@@ -2,7 +2,7 @@
 //! and OOXML `pattFill` (fixed presets). The nearest preset goes into the PPTX and the exact
 //! hatch travels with the shape (`extras`, key `hatch`), so ODG to ODG loses nothing.
 use super::dom::El;
-use super::modelo::{Color, Emu, Hatch};
+use super::model::{Color, Emu, Hatch};
 
 /// Usual distance between lines: 4 pixels at 96 dpi (LibreOffice's are about 0.1 cm).
 pub const DISTANCE: Emu = 38_100;
@@ -64,15 +64,15 @@ pub fn from_pattern(prst: &str, color: Color, background: Option<Color>, exact: 
 
 /// A `draw:hatch` with the fill colour under it if the style says so.
 pub fn from_odf(h: &El, background: Option<Color>) -> Hatch {
-    let color = h.atr("draw:color").and_then(super::leer_odp::color).unwrap_or(0);
-    let angle = h.atr("draw:rotation").and_then(angle_odf).unwrap_or(0.);
-    let distance = h.atr("draw:distance").and_then(super::leer_odp::medida).unwrap_or(DISTANCE).clamp(1_000, 3_600_000);
-    let lines = match h.atr("draw:style") {
+    let color = h.attr("draw:color").and_then(super::read_odp::color).unwrap_or(0);
+    let angle = h.attr("draw:rotation").and_then(angle_odf).unwrap_or(0.);
+    let distance = h.attr("draw:distance").and_then(super::read_odp::length).unwrap_or(DISTANCE).clamp(1_000, 3_600_000);
+    let lines = match h.attr("draw:style") {
         Some("double") => 2,
         Some("triple") => 3,
         _ => 1,
     };
-    Hatch { color: Color::de(color), background, angle, distance, lines }
+    Hatch { color: Color::from_rgb(color), background, angle, distance, lines }
 }
 /// ODF angle: tenths of a degree without a unit, or with `deg`, `rad` or `grad`.
 fn angle_odf(s: &str) -> Option<f32> {
@@ -105,7 +105,7 @@ mod tests {
 
     #[test]
     fn presets_and_exact_hatches() {
-        let h = |angle, lines| Hatch { color: Color::de(0), background: None, angle, distance: DISTANCE, lines };
+        let h = |angle, lines| Hatch { color: Color::from_rgb(0), background: None, angle, distance: DISTANCE, lines };
         assert_eq!(preset(&h(0., 1)), "horz");
         assert_eq!(preset(&h(44., 1)), "upDiag");
         assert_eq!(preset(&h(315., 1)), "dnDiag");

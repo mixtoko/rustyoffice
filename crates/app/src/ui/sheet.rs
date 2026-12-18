@@ -1,23 +1,23 @@
 //! Spreadsheet editing: keyboard, mouse and commands.
 use super::*;
-use ::hoja::edicion::{Editor, Eje2};
-use ::hoja::estilos::{AlinH, AlinV};
-use ::hoja::{letras, Estilizar, Rango, Tipo, MAX_COLS, MAX_FILAS};
+use ::spreadsheet::edit::{Editor, Axis2};
+use ::spreadsheet::styles::{HAlign, VAlign};
+use ::spreadsheet::{letters, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
 
 /// Cell being typed.
-pub(super) struct EditaCelda {
-    pub campo: Campo,
-    pub hoja: usize,
+pub(super) struct CellEdit {
+    pub field: TextField,
+    pub sheet: usize,
     pub pos: (u32, u32),
     /// Editing started by typing: the arrows end the edit.
-    directa: bool,
+    direct: bool,
     /// Reference being pointed at: its place in the text, and the starting and current cells.
-    pub punta: Option<((usize, usize), (u32, u32), (u32, u32))>,
+    pub arrowhead: Option<((usize, usize), (u32, u32), (u32, u32))>,
     /// List of functions and syntax while typing a formula.
-    pub ayuda: super::formulas::Ayuda,
+    pub help: super::formulas::Help,
 }
 
-pub(super) const FORMATOS: [(&str, &str); 10] = [
+pub(super) const FORMATS: [(&str, &str); 10] = [
     ("General", "General"),
     ("Número  1.234,50", "#,##0.00"),
     ("Entero  1.235", "#,##0"),
@@ -30,10 +30,10 @@ pub(super) const FORMATOS: [(&str, &str); 10] = [
     ("Texto", "@"),
 ];
 /// Code of the quick format `i`: currency and dates as the locale writes them.
-pub(super) fn formato_rapido(i: usize) -> &'static str {
+pub(super) fn quick_format(i: usize) -> &'static str {
     use ::ooxml::regional::Regional::*;
-    let i = i % FORMATOS.len();
-    match (i, ::ooxml::regional::actual().regional) {
+    let i = i % FORMATS.len();
+    match (i, ::ooxml::regional::current().regional) {
         (3, EnUs) => "\"$\"#,##0.00",
         (3, EnGb) => "\"£\"#,##0.00",
         (4, EnUs) => "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)",
@@ -41,264 +41,264 @@ pub(super) fn formato_rapido(i: usize) -> &'static str {
         (6, EnUs) => "m/d/yyyy",
         (7, EnUs) => "mmmm d, yyyy",
         (7, EnGb) => "d mmmm yyyy",
-        _ => FORMATOS[i].1,
+        _ => FORMATS[i].1,
     }
 }
 /// Its name in the menu, with a sample drawn in the locale (the Spanish one is the table's).
-pub(super) fn rotulo_formato(i: usize) -> String {
-    let i = i % FORMATOS.len();
-    if !::ooxml::regional::actual().ingles {
-        return FORMATOS[i].0.to_string();
+pub(super) fn format_label(i: usize) -> String {
+    let i = i % FORMATS.len();
+    if !::ooxml::regional::current().english {
+        return FORMATS[i].0.to_string();
     }
-    let nombre = if i == 3 { "Moneda" } else { FORMATOS[i].0.split("  ").next().unwrap_or("") };
-    let muestra = match i {
+    let name = if i == 3 { "Moneda" } else { FORMATS[i].0.split("  ").next().unwrap_or("") };
+    let sample = match i {
         1..=4 => 1234.5,
         5 => 0.125,
         6 | 7 => 46373.,
         8 => 14.5 / 24.,
-        _ => return crate::idioma::tr(nombre).to_string(),
+        _ => return crate::lang::tr(name).to_string(),
     };
-    let m = ::ooxml::formato::formatear(muestra, formato_rapido(i), false).texto;
-    format!("{}  {}", crate::idioma::tr(nombre), m.trim())
+    let m = ::ooxml::format::format_value(sample, quick_format(i), false).text;
+    format!("{}  {}", crate::lang::tr(name), m.trim())
 }
 
 impl App {
-    pub(super) fn vista_hoja(&mut self) -> Option<&mut VistaHoja> {
-        match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Hoja(v)) if !v.libro.hojas.is_empty() => Some(v),
+    pub(super) fn sheet_view(&mut self) -> Option<&mut SheetView> {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Sheet(v)) if !v.workbook.sheets.is_empty() => Some(v),
             _ => None,
         }
     }
     /// Runs a change on the workbook and refreshes what is shown.
-    pub(super) fn editar<T>(&mut self, f: impl FnOnce(&mut Editor, &mut VistaHoja) -> Result<T, String>) -> Option<T> {
-        if !self.poder_editar() {
+    pub(super) fn edit<T>(&mut self, f: impl FnOnce(&mut Editor, &mut SheetView) -> Result<T, String>) -> Option<T> {
+        if !self.can_edit() {
             return None;
         }
-        let p = self.pestanas.get_mut(self.actual)?;
-        let (Vista::Hoja(v), Some(e)) = (&mut p.vista, &mut p.editor) else { return None };
-        let (antes, version) = (v.nombres(), e.version());
+        let p = self.tabs.get_mut(self.current)?;
+        let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return None };
+        let (before, version) = (v.names(), e.version());
         let r = f(e, v);
         if e.version() != version || r.is_ok() {
-            v.tras_editar(&antes);
+            v.after_edit(&before);
         }
         let r = match r {
             Ok(r) => {
-                p.nota = None;
+                p.note = None;
                 Some(r)
             }
             Err(e) => {
-                p.nota = Some(e);
+                p.note = Some(e);
                 None
             }
         };
         // The cut stops being valid if anything changes.
-        if self.interno.as_ref().is_some_and(|c| c.1.cortar) {
-            self.interno = None;
+        if self.internal.as_ref().is_some_and(|c| c.1.cut) {
+            self.internal = None;
         }
-        self.marcar();
-        self.resumen = None;
-        if self.busca.is_some() {
-            self.rebuscar_aqui();
+        self.mark();
+        self.summary = None;
+        if self.query.is_some() {
+            self.find_again_here();
         }
         r
     }
     /// Lines around what was copied and around the reference being pointed at.
-    pub(super) fn marcar(&mut self) {
-        let acento = self.tema().acento;
-        let Some(p) = self.pestanas.get_mut(self.actual) else { return };
-        let Vista::Hoja(v) = &mut p.vista else { return };
-        v.marcas.clear();
-        if let Some((id, c, hoja)) = self.interno.as_ref().map(|c| (c.0, &c.1, c.2)) {
-            if id == p.id && hoja == v.idx {
-                v.marcas.push((c.marca, acento));
+    pub(super) fn mark(&mut self) {
+        let accent = self.theme().accent;
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let View::Sheet(v) = &mut p.view else { return };
+        v.marks.clear();
+        if let Some((id, c, sheet)) = self.internal.as_ref().map(|c| (c.0, &c.1, c.2)) {
+            if id == p.id && sheet == v.idx {
+                v.marks.push((c.mark, accent));
             }
         }
-        if let Some((_, a, b)) = p.celda.as_ref().and_then(|c| c.punta) {
-            v.marcas.push((Rango { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) }, 0xE8710A));
+        if let Some((_, a, b)) = p.cell.as_ref().and_then(|c| c.arrowhead) {
+            v.marks.push((Range { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) }, 0xE8710A));
         }
     }
-    pub(super) fn activa(&mut self) -> Option<(usize, Rango, (u32, u32))> {
-        let v = self.vista_hoja()?;
-        let (r, a) = v.seleccion()?;
+    pub(super) fn active(&mut self) -> Option<(usize, Range, (u32, u32))> {
+        let v = self.sheet_view()?;
+        let (r, a) = v.selection()?;
         // The cell of a merged one is its corner.
-        let a = v.hoja()?.combinada(a.0, a.1).map_or(a, |m| (m.f0, m.c0));
+        let a = v.sheet()?.merged_at(a.0, a.1).map_or(a, |m| (m.f0, m.c0));
         Some((v.idx, r, a))
     }
 
     // ---------- Typing into a cell ----------
 
     /// Starts typing. With no text, what is there is edited.
-    pub(super) fn empezar_celda(&mut self, texto: Option<&str>) -> bool {
-        if !self.poder_editar() {
+    pub(super) fn start_cell(&mut self, text: Option<&str>) -> bool {
+        if !self.can_edit() {
             return false;
         }
-        let Some((hoja, _, pos)) = self.activa() else { return false };
-        let Some(v) = self.vista_hoja() else { return false };
-        let Some(h) = v.hoja() else { return false };
-        if h.protegida && !v.libro.estilos.estilo(h.estilo(pos.0, pos.1)).libre {
-            self.anotar("La hoja está protegida: esta celda no se puede cambiar");
+        let Some((sheet, _, pos)) = self.active() else { return false };
+        let Some(v) = self.sheet_view() else { return false };
+        let Some(h) = v.sheet() else { return false };
+        if h.protected && !v.workbook.styles.style(h.style(pos.0, pos.1)).unlocked {
+            self.notify("La hoja está protegida: esta celda no se puede cambiar");
             return false;
         }
-        let previo = v.libro.para_editar(&h, pos.0, pos.1);
-        if previo.len() > 32_767 * 4 {
-            self.anotar("El contenido de esta celda es demasiado largo para editarlo aquí");
+        let previous = v.workbook.edit_text(&h, pos.0, pos.1);
+        if previous.len() > 32_767 * 4 {
+            self.notify("El contenido de esta celda es demasiado largo para editarlo aquí");
             return false;
         }
-        v.ir_a_celda(pos.0, pos.1);
-        let p = &mut self.pestanas[self.actual];
-        p.nota = None;
-        p.celda = Some(EditaCelda { campo: Campo::nuevo(texto.unwrap_or(&previo)), hoja, pos, directa: texto.is_some(), punta: None, ayuda: Default::default() });
-        self.interno = None;
-        self.marcar();
+        v.go_to_cell(pos.0, pos.1);
+        let p = &mut self.tabs[self.current];
+        p.note = None;
+        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, direct: text.is_some(), arrowhead: None, help: Default::default() });
+        self.internal = None;
+        self.mark();
         true
     }
-    pub(super) fn editando(&self) -> bool {
-        self.pestanas.get(self.actual).is_some_and(|p| p.celda.is_some())
+    pub(super) fn is_editing(&self) -> bool {
+        self.tabs.get(self.current).is_some_and(|p| p.cell.is_some())
     }
-    pub(super) fn cancelar_celda(&mut self) {
-        if let Some(c) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.take()) {
-            if let Some(v) = self.vista_hoja() {
-                v.ir_a_hoja(c.hoja);
-                v.ir_a_celda(c.pos.0, c.pos.1);
+    pub(super) fn cancel_cell(&mut self) {
+        if let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) {
+            if let Some(v) = self.sheet_view() {
+                v.go_to_sheet(c.sheet);
+                v.go_to_cell(c.pos.0, c.pos.1);
             }
         }
-        self.marcar();
+        self.mark();
     }
     /// Ends the edit and moves the cursor. Returns `false` if what was typed is not valid and must be fixed.
-    pub(super) fn confirmar_celda(&mut self, df: i64, dc: i64) -> bool {
-        let Some(c) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.take()) else { return true };
+    pub(super) fn confirm_cell(&mut self, df: i64, dc: i64) -> bool {
+        let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
-        let texto = c.campo.texto.clone();
-        if let Some(v) = self.vista_hoja() {
-            if v.idx != c.hoja {
-                v.ir_a_hoja(c.hoja);
+        let text = c.field.text.clone();
+        if let Some(v) = self.sheet_view() {
+            if v.idx != c.sheet {
+                v.go_to_sheet(c.sheet);
             }
-            v.ir_a_celda(f, col);
-            let igual = v.hoja().is_some_and(|h| v.libro.para_editar(&h, f, col) == texto);
-            if !igual && (self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() || !self.validar_escrito(c.hoja, f, col)) {
+            v.go_to_cell(f, col);
+            let same = v.sheet().is_some_and(|h| v.workbook.edit_text(&h, f, col) == text);
+            if !same && (self.edit(|e, v| e.write(&mut v.workbook, c.sheet, vec![(f, col, text)])).is_none() || !self.validate_typed(c.sheet, f, col)) {
                 // Stays open so it can be fixed.
-                if let Some(p) = self.pestanas.get_mut(self.actual) {
-                    p.celda = Some(EditaCelda { punta: None, directa: false, ..c });
+                if let Some(p) = self.tabs.get_mut(self.current) {
+                    p.cell = Some(CellEdit { arrowhead: None, direct: false, ..c });
                 }
-                self.marcar();
+                self.mark();
                 return false;
             }
         }
-        self.marcar();
+        self.mark();
         if df != 0 || dc != 0 {
-            if let Some(v) = self.vista_hoja() {
-                v.mover(df, dc, false, false);
+            if let Some(v) = self.sheet_view() {
+                v.move_to(df, dc, false, false);
             }
         }
         true
     }
     /// In a formula, is a reference due where the cursor is?
     pub(super) fn señalando(&self) -> bool {
-        let Some(c) = self.pestanas.get(self.actual).and_then(|p| p.celda.as_ref()) else { return false };
-        c.campo.texto.starts_with('=')
-            && (c.punta.is_some() || c.campo.texto[..c.campo.rango().0].trim_end().ends_with(['=', '+', '-', '*', '/', '^', '&', '(', ';', ':', '<', '>', ',']))
+        let Some(c) = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()) else { return false };
+        c.field.text.starts_with('=')
+            && (c.arrowhead.is_some() || c.field.text[..c.field.range().0].trim_end().ends_with(['=', '+', '-', '*', '/', '^', '&', '(', ';', ':', '<', '>', ',']))
     }
     /// Writes the pointed-at cell or range into the formula.
     fn señalar(&mut self, a: (u32, u32), b: (u32, u32)) {
-        let Some(p) = self.pestanas.get_mut(self.actual) else { return };
-        let (Vista::Hoja(v), Some(c)) = (&mut p.vista, &mut p.celda) else { return };
-        let r = Rango { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) };
-        let mut t = if r.f0 == 0 && r.f1 == MAX_FILAS - 1 {
-            format!("{}:{}", letras(r.c0), letras(r.c1))
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let (View::Sheet(v), Some(c)) = (&mut p.view, &mut p.cell) else { return };
+        let r = Range { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) };
+        let mut t = if r.f0 == 0 && r.f1 == MAX_ROWS - 1 {
+            format!("{}:{}", letters(r.c0), letters(r.c1))
         } else if r.c0 == 0 && r.c1 == MAX_COLS - 1 {
             format!("{}:{}", r.f0 + 1, r.f1 + 1)
         } else {
-            v.hoja().and_then(|h| h.combinada(r.f0, r.c0)).filter(|m| *m == r).map_or(r, |m| Rango::una(m.f0, m.c0)).a1()
+            v.sheet().and_then(|h| h.merged_at(r.f0, r.c0)).filter(|m| *m == r).map_or(r, |m| Range::single(m.f0, m.c0)).a1()
         };
-        if v.idx != c.hoja {
-            t = format!("{}!{t}", ::hoja::funciones::citar_hoja(&v.libro.hojas[v.idx].nombre));
+        if v.idx != c.sheet {
+            t = format!("{}!{t}", ::spreadsheet::functions::quote_sheet(&v.workbook.sheets[v.idx].name));
         }
-        let (x, y) = c.punta.map_or(c.campo.rango(), |p| p.0);
-        c.campo.texto.replace_range(x..y, &t);
-        c.campo.poner(x + t.len(), false);
-        c.punta = Some(((x, x + t.len()), a, b));
-        self.marcar();
+        let (x, y) = c.arrowhead.map_or(c.field.range(), |p| p.0);
+        c.field.text.replace_range(x..y, &t);
+        c.field.set(x + t.len(), false);
+        c.arrowhead = Some(((x, x + t.len()), a, b));
+        self.mark();
     }
-    pub(super) fn tecla_celda(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
-        if self.tecla_ayuda(k, m) {
+    pub(super) fn cell_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        if self.help_key(k, m) {
             return None;
         }
         let señala = self.señalando();
-        let p = self.pestanas.get_mut(self.actual)?;
-        let c = p.celda.as_mut()?;
-        let flecha = match k {
-            Tecla::Izq => Some((0, -1)),
-            Tecla::Der => Some((0, 1)),
-            Tecla::Arr => Some((-1, 0)),
-            Tecla::Aba => Some((1, 0)),
+        let p = self.tabs.get_mut(self.current)?;
+        let c = p.cell.as_mut()?;
+        let arrow = match k {
+            Key::Left => Some((0, -1)),
+            Key::Right => Some((0, 1)),
+            Key::Up => Some((-1, 0)),
+            Key::Down => Some((1, 0)),
             _ => None,
         };
         match k {
-            Tecla::Esc => self.cancelar_celda(),
-            Tecla::Intro if m.alt || m.ctrl => c.campo.insertar("\n"),
-            Tecla::Intro => {
-                self.autocorregir_celda("\n");
-                self.confirmar_celda(if m.mayus { -1 } else { 1 }, 0);
+            Key::Esc => self.cancel_cell(),
+            Key::Enter if m.alt || m.ctrl => c.field.insert("\n"),
+            Key::Enter => {
+                self.autocorrect_cell("\n");
+                self.confirm_cell(if m.shift { -1 } else { 1 }, 0);
             }
-            Tecla::Tab => {
-                self.autocorregir_celda("\n");
-                self.confirmar_celda(0, if m.mayus { -1 } else { 1 });
+            Key::Tab => {
+                self.autocorrect_cell("\n");
+                self.confirm_cell(0, if m.shift { -1 } else { 1 });
             }
-            Tecla::F2 => c.directa = !c.directa,
-            Tecla::F4 => {
-                if c.campo.texto.starts_with('=') {
-                    let i = c.campo.cur;
-                    if let Some((t, a, b)) = fijar(&c.campo.texto, i) {
-                        c.campo.texto = t;
-                        (c.campo.ancla, c.campo.cur) = (b, b);
-                        c.punta = c.punta.map(|p| ((a, b), p.1, p.2));
+            Key::F2 => c.direct = !c.direct,
+            Key::F4 => {
+                if c.field.text.starts_with('=') {
+                    let i = c.field.cur;
+                    if let Some((t, a, b)) = set_global(&c.field.text, i) {
+                        c.field.text = t;
+                        (c.field.anchor, c.field.cur) = (b, b);
+                        c.arrowhead = c.arrowhead.map(|p| ((a, b), p.1, p.2));
                     }
                 }
             }
-            Tecla::Letra('c' | 'x') if m.ctrl => {
-                let s = c.campo.elegido().to_string();
-                if k == Tecla::Letra('x') {
-                    c.campo.insertar("");
-                    c.punta = None;
+            Key::Char('c' | 'x') if m.ctrl => {
+                let s = c.field.selected().to_string();
+                if k == Key::Char('x') {
+                    c.field.insert("");
+                    c.arrowhead = None;
                 }
-                return (!s.is_empty()).then_some(Orden2::Copiar(s));
+                return (!s.is_empty()).then_some(WindowCommand::Copy(s));
             }
-            Tecla::Letra('v') if m.ctrl => return Some(Orden2::Pegar),
-            _ if flecha.is_some() && c.directa => {
-                let (df, dc) = flecha.unwrap_or_default();
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            _ if arrow.is_some() && c.direct => {
+                let (df, dc) = arrow.unwrap_or_default();
                 if señala {
-                    let (ancla, de) = c.punta.map_or((c.pos, c.pos), |p| (p.1, p.2));
-                    let n = ((de.0 as i64 + df).clamp(0, MAX_FILAS as i64 - 1) as u32, (de.1 as i64 + dc).clamp(0, MAX_COLS as i64 - 1) as u32);
-                    self.señalar(if m.mayus { ancla } else { n }, n);
-                } else if !c.campo.texto.starts_with('=') {
-                    self.confirmar_celda(df, dc);
+                    let (anchor, de) = c.arrowhead.map_or((c.pos, c.pos), |p| (p.1, p.2));
+                    let n = ((de.0 as i64 + df).clamp(0, MAX_ROWS as i64 - 1) as u32, (de.1 as i64 + dc).clamp(0, MAX_COLS as i64 - 1) as u32);
+                    self.señalar(if m.shift { anchor } else { n }, n);
+                } else if !c.field.text.starts_with('=') {
+                    self.confirm_cell(df, dc);
                 } else {
-                    c.campo.tecla(k, m, texto);
+                    c.field.key(k, m, text);
                 }
             }
             _ => {
-                c.punta = None;
-                c.campo.tecla(k, m, texto);
+                c.arrowhead = None;
+                c.field.key(k, m, text);
                 if !m.ctrl && !m.alt {
-                    self.autocorregir_celda(texto.unwrap_or(""));
+                    self.autocorrect_cell(text.unwrap_or(""));
                 }
-                self.marcar();
+                self.mark();
             }
         }
         None
     }
     /// A click on the cells while typing. Returns whether it was for the formula.
-    pub(super) fn pulsar_editando(&mut self, x: f32, y: f32) -> bool {
+    pub(super) fn click_while_editing(&mut self, x: f32, y: f32) -> bool {
         if !self.señalando() {
             return false;
         }
-        let Some((a, b)) = self.vista_hoja().and_then(|v| v.donde(x, y)).and_then(|d| extremos(d)) else { return false };
+        let Some((a, b)) = self.sheet_view().and_then(|v| v.place(x, y)).and_then(|d| ends(d)) else { return false };
         self.señalar(a, b);
         true
     }
-    pub(super) fn arrastrar_punta(&mut self, x: f32, y: f32) {
-        let Some(d) = self.vista_hoja().and_then(|v| v.donde(x, y)).and_then(|d| extremos(d)) else { return };
-        if let Some((_, a, _)) = self.pestanas.get(self.actual).and_then(|p| p.celda.as_ref()).and_then(|c| c.punta) {
+    pub(super) fn drag_endpoint(&mut self, x: f32, y: f32) {
+        let Some(d) = self.sheet_view().and_then(|v| v.place(x, y)).and_then(|d| ends(d)) else { return };
+        if let Some((_, a, _)) = self.tabs.get(self.current).and_then(|p| p.cell.as_ref()).and_then(|c| c.arrowhead) {
             self.señalar(a, d.1);
         }
     }
@@ -306,312 +306,312 @@ impl App {
     // ---------- Mouse ----------
 
     /// Header borders and fill handle. Returns the drag that starts.
-    pub(super) fn agarrar(&mut self, x: f32, y: f32, veces: u32) -> Option<Arrastre> {
-        let v = self.vista_hoja()?;
-        if let Some((filas, i)) = v.borde_en(x, y) {
-            if veces == 2 {
-                self.ajustar_tamano(filas, i);
-                return Some(Arrastre::No);
+    pub(super) fn grab(&mut self, x: f32, y: f32, times: u32) -> Option<Drag> {
+        let v = self.sheet_view()?;
+        if let Some((rows, i)) = v.border_at(x, y) {
+            if times == 2 {
+                self.autofit(rows, i);
+                return Some(Drag::No);
             }
-            return Some(Arrastre::Borde { filas, i });
+            return Some(Drag::Border { rows, i });
         }
-        if let Some((i, tam)) = v.objeto_en(x, y) {
-            v.elegido = Some(i);
-            return Some(Arrastre::Objeto { i, tam });
+        if let Some((i, size)) = v.object_at(x, y) {
+            v.selected = Some(i);
+            return Some(Drag::Object { i, size });
         }
-        if v.en_tirador(x, y) {
-            let r = v.seleccion()?.0;
-            if veces == 2 {
-                self.rellenar_abajo(r);
-                return Some(Arrastre::No);
+        if v.on_handle(x, y) {
+            let r = v.selection()?.0;
+            if times == 2 {
+                self.fill_down(r);
+                return Some(Drag::No);
             }
-            return Some(Arrastre::Relleno(r));
+            return Some(Drag::Fill(r));
         }
         None
     }
-    pub(super) fn mover_objeto(&mut self, i: usize, tam: bool, d: (f32, f32)) {
-        let Some((hoja, ..)) = self.activa() else { return };
-        let Some((_, c)) = self.vista_hoja().and_then(|v| v.arrastrar_objeto(i, tam, d)) else { return };
-        self.editar(|e, v| e.mover_objeto(&mut v.libro, hoja, i, c));
-        if let Some(v) = self.vista_hoja() {
-            v.elegido = Some(i);
+    pub(super) fn move_object(&mut self, i: usize, size: bool, d: (f32, f32)) {
+        let Some((sheet, ..)) = self.active() else { return };
+        let Some((_, c)) = self.sheet_view().and_then(|v| v.drag_object(i, size, d)) else { return };
+        self.edit(|e, v| e.move_object(&mut v.workbook, sheet, i, c));
+        if let Some(v) = self.sheet_view() {
+            v.selected = Some(i);
         }
     }
     /// Double click on a border: just the size the content needs.
-    fn ajustar_tamano(&mut self, filas: bool, i: u32) {
-        let Some((hoja, r, _)) = self.activa() else { return };
-        if filas {
-            self.editar(|e, v| {
-                let t = v.libro.hojas[hoja].alto.defecto as f32;
-                e.alto(&mut v.libro, hoja, i, i, t)
+    fn autofit(&mut self, rows: bool, i: u32) {
+        let Some((sheet, r, _)) = self.active() else { return };
+        if rows {
+            self.edit(|e, v| {
+                let t = v.workbook.sheets[sheet].height.default as f32;
+                e.height(&mut v.workbook, sheet, i, i, t)
             });
             return;
         }
         // With several columns selected, all of them.
-        let (a, b) = if r.f1 - r.f0 == MAX_FILAS - 1 && (r.c0..=r.c1).contains(&i) { (r.c0, r.c1.min(r.c0 + 200)) } else { (i, i) };
-        let mut f = std::mem::take(&mut self.fuentes);
-        let w: Vec<f32> = self.vista_hoja().map(|v| (a..=b).map(|c| v.ancho_justo(c, &mut f)).collect()).unwrap_or_default();
-        self.fuentes = f;
-        self.editar(|e, v| (a..=b).zip(w).try_for_each(|(c, w)| e.ancho(&mut v.libro, hoja, c, c, w)));
+        let (a, b) = if r.f1 - r.f0 == MAX_ROWS - 1 && (r.c0..=r.c1).contains(&i) { (r.c0, r.c1.min(r.c0 + 200)) } else { (i, i) };
+        let mut f = std::mem::take(&mut self.fonts);
+        let w: Vec<f32> = self.sheet_view().map(|v| (a..=b).map(|c| v.autofit_width(c, &mut f)).collect()).unwrap_or_default();
+        self.fonts = f;
+        self.edit(|e, v| (a..=b).zip(w).try_for_each(|(c, w)| e.width(&mut v.workbook, sheet, c, c, w)));
     }
-    fn rellenar_abajo(&mut self, r: Rango) {
-        let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
-        let lleno = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo != Tipo::Vacia);
+    fn fill_down(&mut self, r: Range) {
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let full = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != Kind::Blank);
         // As far as the data in the neighbouring column goes.
-        let lado = [r.c0.checked_sub(1), Some(r.c1 + 1)].into_iter().flatten().find(|c| lleno(r.f1 + 1, *c));
-        let Some(c) = lado else { return };
+        let side = [r.c0.checked_sub(1), Some(r.c1 + 1)].into_iter().flatten().find(|c| full(r.f1 + 1, *c));
+        let Some(c) = side else { return };
         let mut f = r.f1;
-        while f + 1 < MAX_FILAS && lleno(f + 1, c) {
+        while f + 1 < MAX_ROWS && full(f + 1, c) {
             f += 1;
         }
-        self.rellenar(r, Rango { f1: f, ..r });
+        self.fill_in(r, Range { f1: f, ..r });
     }
-    pub(super) fn rellenar(&mut self, de: Rango, hasta: Rango) {
-        let Some((hoja, ..)) = self.activa() else { return };
-        if de != hasta && self.editar(|e, v| e.rellenar(&mut v.libro, hoja, de, hasta)).is_some() {
-            if let Some(v) = self.vista_hoja() {
-                v.elegir(hasta);
+    pub(super) fn fill_in(&mut self, de: Range, until: Range) {
+        let Some((sheet, ..)) = self.active() else { return };
+        if de != until && self.edit(|e, v| e.fill_in(&mut v.workbook, sheet, de, until)).is_some() {
+            if let Some(v) = self.sheet_view() {
+                v.choose(until);
             }
         }
     }
     /// Range the fill reaches depending on where the mouse is.
-    pub(super) fn destino_relleno(&mut self, de: Rango, x: f32, y: f32) -> Option<Rango> {
-        let v = self.vista_hoja()?;
-        let c = v.cuerpo();
-        let (f, c) = match v.donde(x.clamp(c[0], c[0] + c[2] - 2.), y.clamp(c[1], c[1] + c[3] - 2.))? {
+    pub(super) fn fill_target(&mut self, de: Range, x: f32, y: f32) -> Option<Range> {
+        let v = self.sheet_view()?;
+        let c = v.body();
+        let (f, c) = match v.place(x.clamp(c[0], c[0] + c[2] - 2.), y.clamp(c[1], c[1] + c[3] - 2.))? {
             (Some(f), Some(c)) => (f, c),
             _ => return None,
         };
-        let fuera = |x: u32, a: u32, b: u32| if x < a { a - x } else { x.saturating_sub(b) };
-        let (df, dc) = (fuera(f, de.f0, de.f1), fuera(c, de.c0, de.c1));
+        let outside = |x: u32, a: u32, b: u32| if x < a { a - x } else { x.saturating_sub(b) };
+        let (df, dc) = (outside(f, de.f0, de.f1), outside(c, de.c0, de.c1));
         Some(if df == 0 && dc == 0 {
             de
         } else if df >= dc {
-            Rango { f0: de.f0.min(f), f1: de.f1.max(f), ..de }
+            Range { f0: de.f0.min(f), f1: de.f1.max(f), ..de }
         } else {
-            Rango { c0: de.c0.min(c), c1: de.c1.max(c), ..de }
+            Range { c0: de.c0.min(c), c1: de.c1.max(c), ..de }
         })
     }
     /// Releases the border of a header: changes the width or the height.
-    pub(super) fn soltar_borde(&mut self, filas: bool, i: u32, x: f32, y: f32) {
-        let Some((hoja, r, _)) = self.activa() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let b = v.caja(if filas { Rango::una(i, 0) } else { Rango::una(0, i) });
-        let t = ((if filas { y - b[1] } else { x - b[0] }) / v.zoom()).max(0.).round();
-        if (t - if filas { b[3] } else { b[2] } / v.zoom()).abs() < 1. {
+    pub(super) fn release_border(&mut self, rows: bool, i: u32, x: f32, y: f32) {
+        let Some((sheet, r, _)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let b = v.bbox(if rows { Range::single(i, 0) } else { Range::single(0, i) });
+        let t = ((if rows { y - b[1] } else { x - b[0] }) / v.zoom()).max(0.).round();
+        if (t - if rows { b[3] } else { b[2] } / v.zoom()).abs() < 1. {
             return;
         }
-        self.editar(|e, v| {
-            if filas {
+        self.edit(|e, v| {
+            if rows {
                 let (a, b) = if r.c1 - r.c0 == MAX_COLS - 1 && (r.f0..=r.f1).contains(&i) { (r.f0, r.f1) } else { (i, i) };
-                e.alto(&mut v.libro, hoja, a, b, t)
+                e.height(&mut v.workbook, sheet, a, b, t)
             } else {
-                let (a, b) = if r.f1 - r.f0 == MAX_FILAS - 1 && (r.c0..=r.c1).contains(&i) { (r.c0, r.c1) } else { (i, i) };
-                e.ancho(&mut v.libro, hoja, a, b, t)
+                let (a, b) = if r.f1 - r.f0 == MAX_ROWS - 1 && (r.c0..=r.c1).contains(&i) { (r.c0, r.c1) } else { (i, i) };
+                e.width(&mut v.workbook, sheet, a, b, t)
             }
         });
     }
 
     // ---------- Commands ----------
 
-    pub(super) fn copiar_hoja(&mut self, cortar: bool) -> Option<Orden2> {
-        let (hoja, r, _) = self.activa()?;
-        let v = self.vista_hoja()?;
-        let s = v.copiar();
-        let c = Editor::copiar(&v.libro, hoja, r, s.clone(), cortar);
-        self.interno = Some((self.pestanas[self.actual].id, c, hoja));
-        self.marcar();
+    pub(super) fn copy_sheet(&mut self, cut: bool) -> Option<WindowCommand> {
+        let (sheet, r, _) = self.active()?;
+        let v = self.sheet_view()?;
+        let s = v.copy();
+        let c = Editor::copy(&v.workbook, sheet, r, s.clone(), cut);
+        self.internal = Some((self.tabs[self.current].id, c, sheet));
+        self.mark();
         // An empty cell can be copied too, to paste its format.
-        Some(Orden2::Copiar(if s.is_empty() { " ".into() } else { s }))
+        Some(WindowCommand::Copy(if s.is_empty() { " ".into() } else { s }))
     }
-    pub(super) fn pegar_hoja(&mut self, s: &str, valores: bool) {
-        let Some((hoja, r, a)) = self.activa() else { return };
-        let limpio = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
-        let id = self.pestanas[self.actual].id;
-        let propio = self.interno.take().filter(|c| c.0 == id && limpio(&c.1.texto) == limpio(s));
+    pub(super) fn paste_sheet(&mut self, s: &str, values: bool) {
+        let Some((sheet, r, a)) = self.active() else { return };
+        let clean = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
+        let id = self.tabs[self.current].id;
+        let own = self.internal.take().filter(|c| c.0 == id && clean(&c.1.text) == clean(s));
         // Ctrl+Shift+V with something copied here: paste special.
-        if let Some(c) = propio.as_ref().filter(|_| valores).map(|c| c.1.clone()) {
-            self.interno = propio;
-            return self.abrir_pegado(c);
+        if let Some(c) = own.as_ref().filter(|_| values).map(|c| c.1.clone()) {
+            self.internal = own;
+            return self.open_paste_special(c);
         }
-        let hecho = match &propio {
-            Some((_, c, _)) => self.editar(|e, v| e.pegar(&mut v.libro, hoja, r, c, valores)),
+        let done = match &own {
+            Some((_, c, _)) => self.edit(|e, v| e.paste(&mut v.workbook, sheet, r, c, values)),
             None if s.is_empty() => None,
-            None => self.editar(|e, v| e.pegar_texto(&mut v.libro, hoja, a, s)),
+            None => self.edit(|e, v| e.paste_text(&mut v.workbook, sheet, a, s)),
         };
-        if let (Some(r), Some(v)) = (hecho, self.vista_hoja()) {
-            v.elegir(r);
+        if let (Some(r), Some(v)) = (done, self.sheet_view()) {
+            v.choose(r);
         }
-        self.interno = propio.filter(|c| !c.1.cortar);
-        self.marcar();
+        self.internal = own.filter(|c| !c.1.cut);
+        self.mark();
     }
-    pub(super) fn deshacer_hoja(&mut self, rehacer: bool) {
-        let Some(p) = self.pestanas.get_mut(self.actual).filter(|p| !p.leyendo) else { return };
-        let (Vista::Hoja(v), Some(e)) = (&mut p.vista, &mut p.editor) else { return };
-        let antes = v.nombres();
-        let Some((hoja, r)) = e.deshacer(&mut v.libro, rehacer) else { return };
-        v.tras_editar(&antes);
-        if v.libro.hojas.get(hoja).is_some_and(|h| !h.oculta) && v.idx != hoja {
-            v.ir_a_hoja(hoja);
+    pub(super) fn sheet_undo(&mut self, redo: bool) {
+        let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading) else { return };
+        let (View::Sheet(v), Some(e)) = (&mut p.view, &mut p.editor) else { return };
+        let before = v.names();
+        let Some((sheet, r)) = e.undo(&mut v.workbook, redo) else { return };
+        v.after_edit(&before);
+        if v.workbook.sheets.get(sheet).is_some_and(|h| !h.hidden) && v.idx != sheet {
+            v.go_to_sheet(sheet);
         }
-        v.elegir(r);
+        v.choose(r);
         if r.f1 - r.f0 < 100 && r.c1 - r.c0 < 50 {
-            v.enfocar();
+            v.focus();
         }
-        p.nota = None;
-        self.interno = None;
-        self.resumen = None;
-        self.marcar();
-        if self.busca.is_some() {
-            self.rebuscar_aqui();
+        p.note = None;
+        self.internal = None;
+        self.summary = None;
+        self.mark();
+        if self.query.is_some() {
+            self.find_again_here();
         }
     }
-    fn estilizar(&mut self, que: &dyn Fn(u32, u32) -> Vec<Estilizar>) {
-        let Some((hoja, r, _)) = self.activa() else { return };
-        self.editar(|e, v| e.estilo(&mut v.libro, hoja, r, que));
+    fn stylize(&mut self, what: &dyn Fn(u32, u32) -> Vec<Restyle>) {
+        let Some((sheet, r, _)) = self.active() else { return };
+        self.edit(|e, v| e.style(&mut v.workbook, sheet, r, what));
     }
     /// Commands from the format bar and the context menu.
-    pub(super) fn orden_hoja(&mut self, a: Accion) -> Option<Orden2> {
-        if !self.confirmar_celda(0, 0) {
+    pub(super) fn sheet_cmd(&mut self, a: Action) -> Option<WindowCommand> {
+        if !self.confirm_cell(0, 0) {
             return None;
         }
-        if a == Accion::Imagen {
-            return self.pedir_imagen_hoja();
+        if a == Action::Image {
+            return self.request_sheet_image();
         }
-        let (hoja, r, (f, c)) = self.activa()?;
-        let v = self.vista_hoja()?;
-        let nombres = v.nombres();
-        let h = v.hoja()?;
-        let est = v.libro.estilos.estilo(h.estilo(f, c)).clone();
-        let fu = v.libro.estilos.fuente(&est).clone();
-        let que = match a {
-            Accion::Negrita => Some(Estilizar::Negrita(!fu.negrita)),
-            Accion::Cursiva => Some(Estilizar::Cursiva(!fu.cursiva)),
-            Accion::Subrayado => Some(Estilizar::Subrayado(!fu.subrayado)),
-            Accion::Tachado => Some(Estilizar::Tachado(!fu.tachado)),
-            Accion::Tam(d) => Some(Estilizar::Tam(otro_tam(fu.tam, d))),
-            Accion::PonerTam(i) => Some(Estilizar::Tam(TAMANOS[i as usize % TAMANOS.len()])),
-            Accion::Fuente(i) => Some(Estilizar::Fuente(FUENTES[i as usize % FUENTES.len()].into())),
-            Accion::Color(false, x) => Some(Estilizar::Color(x)),
-            Accion::Color(true, x) => Some(Estilizar::Relleno(x)),
-            Accion::AlinH(x) => {
-                let x = [AlinH::Izquierda, AlinH::Centro, AlinH::Derecha, AlinH::Justificar][x as usize % 4];
-                Some(Estilizar::AlinH(if est.h == x { AlinH::General } else { x }))
+        let (sheet, r, (f, c)) = self.active()?;
+        let v = self.sheet_view()?;
+        let names = v.names();
+        let h = v.sheet()?;
+        let est = v.workbook.styles.style(h.style(f, c)).clone();
+        let fu = v.workbook.styles.font(&est).clone();
+        let what = match a {
+            Action::Bold => Some(Restyle::Bold(!fu.bold)),
+            Action::Italic => Some(Restyle::Italic(!fu.italic)),
+            Action::Underline => Some(Restyle::Underline(!fu.underline)),
+            Action::Strike => Some(Restyle::Strike(!fu.strike)),
+            Action::Size(d) => Some(Restyle::Size(other_size(fu.size, d))),
+            Action::SetSize(i) => Some(Restyle::Size(SIZES[i as usize % SIZES.len()])),
+            Action::Font(i) => Some(Restyle::Font(FONTS[i as usize % FONTS.len()].into())),
+            Action::Color(false, x) => Some(Restyle::Color(x)),
+            Action::Color(true, x) => Some(Restyle::Fill(x)),
+            Action::HAlign(x) => {
+                let x = [HAlign::Left, HAlign::Center, HAlign::Right, HAlign::Justify][x as usize % 4];
+                Some(Restyle::HAlign(if est.h == x { HAlign::General } else { x }))
             }
-            Accion::AlinV(x) => Some(Estilizar::AlinV([AlinV::Arriba, AlinV::Centro, AlinV::Abajo][x as usize % 3])),
-            Accion::AjustarTexto => Some(Estilizar::Ajustar(!est.ajustar)),
-            Accion::Formato(i) => Some(Estilizar::Formato(formato_rapido(i as usize).into())),
-            Accion::Decimales(d) => Some(Estilizar::Decimales(d)),
-            Accion::QuitarFormato => Some(Estilizar::Limpiar),
+            Action::VAlign(x) => Some(Restyle::VAlign([VAlign::Top, VAlign::Center, VAlign::Bottom][x as usize % 3])),
+            Action::WrapText => Some(Restyle::Fit(!est.wrap_text)),
+            Action::Format(i) => Some(Restyle::Format(quick_format(i as usize).into())),
+            Action::Decimals(d) => Some(Restyle::Decimals(d)),
+            Action::ClearFormat => Some(Restyle::Clear),
             _ => None,
         };
-        if let Some(x) = que {
-            self.estilizar(&|_, _| vec![x.clone()]);
+        if let Some(x) = what {
+            self.stylize(&|_, _| vec![x.clone()]);
             return None;
         }
         match a {
-            Accion::Bordes(k) => self.estilizar(&|f, c| {
+            Action::Borders(k) => self.stylize(&|f, c| {
                 let (i, d, a, b) = (c == r.c0, c == r.c1, f == r.f0, f == r.f1);
-                let si = |x: bool| x.then_some(true);
-                vec![Estilizar::Bordes(match k {
+                let on = |x: bool| x.then_some(true);
+                vec![Restyle::Borders(match k {
                     0 => [Some(true); 4],
-                    1 => [si(i), si(d), si(a), si(b)],
-                    2 => [None, None, None, si(b)],
-                    3 => [None, None, si(a), None],
+                    1 => [on(i), on(d), on(a), on(b)],
+                    2 => [None, None, None, on(b)],
+                    3 => [None, None, on(a), None],
                     _ => [Some(false); 4],
                 })]
             }),
-            Accion::Combinar => {
-                self.editar(|e, v| e.combinar(&mut v.libro, hoja, r));
+            Action::Merge => {
+                self.edit(|e, v| e.merge(&mut v.workbook, sheet, r));
             }
-            Accion::Borrar => {
-                self.editar(|e, v| e.borrar(&mut v.libro, hoja, r));
+            Action::Backspace => {
+                self.edit(|e, v| e.delete(&mut v.workbook, sheet, r));
             }
-            Accion::Filas(d) | Accion::Columnas(d) => {
-                let filas = matches!(a, Accion::Filas(_));
-                let (en, n) = if filas { (r.f0, r.f1 - r.f0 + 1) } else { (r.c0, r.c1 - r.c0 + 1) };
-                let max = if filas { MAX_FILAS } else { MAX_COLS };
+            Action::Rows(d) | Action::Columns(d) => {
+                let rows = matches!(a, Action::Rows(_));
+                let (en, n) = if rows { (r.f0, r.f1 - r.f0 + 1) } else { (r.c0, r.c1 - r.c0 + 1) };
+                let max = if rows { MAX_ROWS } else { MAX_COLS };
                 if n == max {
-                    self.anotar("Selecciona solo las filas o columnas que quieras cambiar");
+                    self.notify("Selecciona solo las filas o columnas que quieras cambiar");
                     return None;
                 }
-                let (eje, en) = (if filas { Eje2::Filas } else { Eje2::Columnas }, if d == 2 { en + n } else { en });
-                self.interno = None;
-                self.editar(|e, v| if filas && d < 0 { e.quitar_filas(&mut v.libro, hoja, en, n) } else { e.insertar(&mut v.libro, hoja, eje, en, n as i64 * d.signum() as i64) });
+                let (axis, en) = (if rows { Axis2::Rows } else { Axis2::Columns }, if d == 2 { en + n } else { en });
+                self.internal = None;
+                self.edit(|e, v| if rows && d < 0 { e.remove_rows(&mut v.workbook, sheet, en, n) } else { e.insert(&mut v.workbook, sheet, axis, en, n as i64 * d.signum() as i64) });
             }
-            Accion::Ocultar(filas, oculta) => {
-                self.editar(|e, v| {
-                    let h = v.libro.hojas[hoja].clone();
-                    if filas {
-                        let t = if oculta { 0. } else { h.alto.defecto.max(20.) as f32 };
-                        e.alto(&mut v.libro, hoja, r.f0, r.f1.min(h.usadas.0.max(r.f0 + 1000)), t)
+            Action::Hide(rows, hidden) => {
+                self.edit(|e, v| {
+                    let h = v.workbook.sheets[sheet].clone();
+                    if rows {
+                        let t = if hidden { 0. } else { h.height.default.max(20.) as f32 };
+                        e.height(&mut v.workbook, sheet, r.f0, r.f1.min(h.used.0.max(r.f0 + 1000)), t)
                     } else {
-                        let t = if oculta { 0. } else { h.ancho.defecto.max(64.) as f32 };
-                        e.ancho(&mut v.libro, hoja, r.c0, r.c1, t)
+                        let t = if hidden { 0. } else { h.width.default.max(64.) as f32 };
+                        e.width(&mut v.workbook, sheet, r.c0, r.c1, t)
                     }
                 });
             }
-            Accion::Ordenar(desc) => {
+            Action::Sort(desc) => {
                 // With a single cell, the block of data around it.
-                let uno = (r.f0, r.c0) == (r.f1, r.c1);
-                let t = bloque(&h, f, c);
-                let z = if uno { t } else { r };
+                let one = (r.f0, r.c0) == (r.f1, r.c1);
+                let t = block(&h, f, c);
+                let z = if one { t } else { r };
                 // Sorting only some columns would break apart the rows of a table.
-                let dentro = r.f0 <= t.f1 && r.f1 >= t.f0;
-                if !uno && dentro && (r.c0 > t.c0 || r.c1 < t.c1) {
-                    self.pregunta = Some(archivo::Pregunta {
-                        de: Some(self.pestanas[self.actual].id),
-                        texto: "Hay datos al lado de lo seleccionado".into(),
-                        detalle: "Si ordenas solo la selección, sus filas dejarán de casar con el resto.".into(),
-                        botones: vec![("Ordenar toda la tabla", Accion::OrdenarYa(desc, true)), ("Solo la selección", Accion::OrdenarYa(desc, false)), ("Cancelar", Accion::Cancelado)],
+                let inside = r.f0 <= t.f1 && r.f1 >= t.f0;
+                if !one && inside && (r.c0 > t.c0 || r.c1 < t.c1) {
+                    self.prompt = Some(file::Prompt {
+                        de: Some(self.tabs[self.current].id),
+                        text: "Hay datos al lado de lo seleccionado".into(),
+                        detail: "Si ordenas solo la selección, sus filas dejarán de casar con el resto.".into(),
+                        buttons: vec![("Ordenar toda la tabla", Action::SortNow(desc, true)), ("Solo la selección", Action::SortNow(desc, false)), ("Cancelar", Action::Cancelled)],
                     });
                     return None;
                 }
-                self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
+                self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
             }
-            Accion::Grafico(tipo) => {
+            Action::Chart(kind) => {
                 // With a single cell, all the data around it.
-                let z = if (r.f0, r.c0) == (r.f1, r.c1) { bloque_entero(&h, f, c) } else { r };
-                let i = self.editar(|e, v| e.insertar_grafico(&mut v.libro, hoja, z, tipo as usize))?;
-                let v = self.vista_hoja()?;
-                v.ver_objeto(i);
-                v.elegido = Some(i);
+                let z = if (r.f0, r.c0) == (r.f1, r.c1) { whole_block(&h, f, c) } else { r };
+                let i = self.edit(|e, v| e.insert_chart(&mut v.workbook, sheet, z, kind as usize))?;
+                let v = self.sheet_view()?;
+                v.reveal_object(i);
+                v.selected = Some(i);
             }
-            Accion::QuitarObjeto => {
-                let i = self.vista_hoja()?.elegido?;
-                self.editar(|e, v| e.quitar_objeto(&mut v.libro, hoja, i));
+            Action::RemoveObject => {
+                let i = self.sheet_view()?.selected?;
+                self.edit(|e, v| e.remove_object(&mut v.workbook, sheet, i));
             }
-            Accion::OrdenarYa(desc, tabla) => {
-                let z = if tabla { bloque(&h, f, c) } else { r };
-                self.editar(|e, v| e.ordenar(&mut v.libro, hoja, z, c, desc));
+            Action::SortNow(desc, table) => {
+                let z = if table { block(&h, f, c) } else { r };
+                self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
             }
-            Accion::Pagina(q) => {
-                self.editar(|e, v| e.pagina(&mut v.libro, hoja, q));
+            Action::Page(q) => {
+                self.edit(|e, v| e.page(&mut v.workbook, sheet, q));
             }
-            Accion::Inmovilizar => {
-                let (f, c) = if h.fijas != (0, 0) { (0, 0) } else if (f, c) == (0, 0) { (1, 0) } else { (f, c) };
-                self.editar(|e, v| e.inmovilizar(&mut v.libro, hoja, f, c));
+            Action::Freeze => {
+                let (f, c) = if h.frozen != (0, 0) { (0, 0) } else if (f, c) == (0, 0) { (1, 0) } else { (f, c) };
+                self.edit(|e, v| e.freeze(&mut v.workbook, sheet, f, c));
             }
-            Accion::Suma => self.autosuma(hoja, r, (f, c)),
-            Accion::NuevaHoja => {
-                if let Some(i) = self.editar(|e, v| e.hoja_nueva(&mut v.libro, v.idx)) {
-                    if let Some(v) = self.vista_hoja() {
-                        v.ir_a_hoja(i);
+            Action::Sum => self.autosum(sheet, r, (f, c)),
+            Action::NewSheet => {
+                if let Some(i) = self.edit(|e, v| e.add_sheet(&mut v.workbook, v.idx)) {
+                    if let Some(v) = self.sheet_view() {
+                        v.go_to_sheet(i);
                     }
                 }
             }
-            Accion::QuitarHoja(i) => {
-                let n = nombres.get(i)?.clone();
-                if self.editar(|e, v| e.quitar_hoja(&mut v.libro, i)).is_some() {
-                    self.anotar(trf!("Hoja «{}» eliminada (Ctrl+Z la recupera)", n));
+            Action::RemoveSheet(i) => {
+                let n = names.get(i)?.clone();
+                if self.edit(|e, v| e.remove_sheet(&mut v.workbook, i)).is_some() {
+                    self.notify(trf!("Hoja «{}» eliminada (Ctrl+Z la recupera)", n));
                 }
             }
-            Accion::RenombrarHoja(i) => {
-                let n = nombres.get(i)?.clone();
-                if self.poder_editar() {
-                    let mut c = Campo::nuevo(&n);
-                    c.todo();
-                    self.nombre_hoja = Some((i, c));
+            Action::RenameSheet(i) => {
+                let n = names.get(i)?.clone();
+                if self.can_edit() {
+                    let mut c = TextField::new(&n);
+                    c.all();
+                    self.sheet_name = Some((i, c));
                 }
             }
             _ => {}
@@ -619,275 +619,275 @@ impl App {
         None
     }
     /// Keys specific to a sheet. Returns whether it was one of them.
-    pub(super) fn tecla_hoja(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
-        let Some((hoja, r, (_, c))) = self.activa() else { return false };
-        if let Some(i) = self.vista_hoja().and_then(|v| v.elegido) {
+    pub(super) fn sheet_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
+        let Some((sheet, r, (_, c))) = self.active() else { return false };
+        if let Some(i) = self.sheet_view().and_then(|v| v.selected) {
             let d = match k {
-                Tecla::Supr | Tecla::Borrar => {
-                    self.orden_hoja(Accion::QuitarObjeto);
+                Key::Delete | Key::Backspace => {
+                    self.sheet_cmd(Action::RemoveObject);
                     return true;
                 }
-                Tecla::Izq => Some((-8., 0.)),
-                Tecla::Der => Some((8., 0.)),
-                Tecla::Arr => Some((0., -8.)),
-                Tecla::Aba => Some((0., 8.)),
+                Key::Left => Some((-8., 0.)),
+                Key::Right => Some((8., 0.)),
+                Key::Up => Some((0., -8.)),
+                Key::Down => Some((0., 8.)),
                 _ => None,
             };
             if let Some(d) = d.filter(|_| !m.ctrl) {
-                self.mover_objeto(i, m.mayus, d);
+                self.move_object(i, m.shift, d);
                 return true;
             }
             if !m.ctrl {
-                if let Some(v) = self.vista_hoja() {
-                    v.elegido = None;
+                if let Some(v) = self.sheet_view() {
+                    v.selected = None;
                 }
-                if k == Tecla::Esc {
+                if k == Key::Esc {
                     return true;
                 }
             }
         }
         match k {
-            _ if self.atajo_hoja(k, m) => {}
-            Tecla::F2 => {
-                self.empezar_celda(None);
+            _ if self.sheet_shortcut(k, m) => {}
+            Key::F2 => {
+                self.start_cell(None);
             }
-            Tecla::Supr => {
-                self.orden_hoja(Accion::Borrar);
+            Key::Delete => {
+                self.sheet_cmd(Action::Backspace);
             }
-            Tecla::Borrar => {
-                self.empezar_celda(Some(""));
+            Key::Backspace => {
+                self.start_cell(Some(""));
             }
             // Ctrl+Shift++ and Ctrl+- belong to zoom; Alt+= sums.
-            Tecla::Letra('=' | '0') if m.alt => {
-                self.orden_hoja(Accion::Suma);
+            Key::Char('=' | '0') if m.alt => {
+                self.sheet_cmd(Action::Sum);
             }
-            Tecla::Letra('d' | 'j') if m.ctrl => {
+            Key::Char('d' | 'j') if m.ctrl => {
                 // Copies the first row of the selection downwards.
                 if r.f1 > r.f0 {
-                    self.rellenar(Rango { f1: r.f0, ..r }, r);
+                    self.fill_in(Range { f1: r.f0, ..r }, r);
                 } else if r.f0 > 0 {
-                    self.rellenar(Rango { f0: r.f0 - 1, f1: r.f0 - 1, ..r }, Rango { f0: r.f0 - 1, ..r });
-                    if let Some(v) = self.vista_hoja() {
-                        v.elegir(r);
+                    self.fill_in(Range { f0: r.f0 - 1, f1: r.f0 - 1, ..r }, Range { f0: r.f0 - 1, ..r });
+                    if let Some(v) = self.sheet_view() {
+                        v.choose(r);
                     }
                 }
             }
-            Tecla::Letra(';' | ',') if m.ctrl => {
+            Key::Char(';' | ',') if m.ctrl => {
                 // Today's date.
-                let d = ::hoja::evaluar::hoy(false) as i64;
-                let hoy = ooxml::formato::formatear(d as f64, ooxml::regional::actual().fecha_corta, false).texto;
+                let d = ::spreadsheet::eval::today(false) as i64;
+                let today = ooxml::format::format_value(d as f64, ooxml::regional::current().short_date, false).text;
                 let f = r.f0;
-                self.editar(|ed, v| ed.escribir(&mut v.libro, hoja, vec![(f, c, hoy)]));
+                self.edit(|ed, v| ed.write(&mut v.workbook, sheet, vec![(f, c, today)]));
             }
-            Tecla::Intro | Tecla::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
-            Tecla::Letra(x) if !m.ctrl && !m.alt => {
-                let t: String = texto.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
+            Key::Enter | Key::Tab if (r.f0, r.c0) != (r.f1, r.c1) => return false,
+            Key::Char(x) if !m.ctrl && !m.alt => {
+                let t: String = text.unwrap_or("").chars().filter(|c| !c.is_control()).collect();
                 let t = if t.is_empty() && x == ' ' { " ".into() } else { t };
                 if t.is_empty() {
                     return false;
                 }
-                self.empezar_celda(Some(&t));
+                self.start_cell(Some(&t));
             }
             _ => return false,
         }
         true
     }
-    pub(super) fn escribir_en_celda(&mut self, s: &str) {
-        if let Some(c) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut()) {
-            c.campo.insertar(s);
-            c.punta = None;
+    pub(super) fn type_in_cell(&mut self, s: &str) {
+        if let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
+            c.field.insert(s);
+            c.arrowhead = None;
         }
-        self.marcar();
+        self.mark();
     }
     /// The cell being typed, on top of the sheet, and the functions that could be completed.
-    pub(super) fn sobre_hoja(&mut self, o: &mut Vec<Orden>, t: &Tema) {
-        let Some(p) = self.pestanas.get(self.actual) else { return };
-        let (Vista::Hoja(v), Some(c)) = (&p.vista, &p.celda) else { return };
-        let Some(h) = v.hoja().filter(|_| v.idx == c.hoja) else { return };
+    pub(super) fn paint_over_sheet(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(p) = self.tabs.get(self.current) else { return };
+        let (View::Sheet(v), Some(c)) = (&p.view, &p.cell) else { return };
+        let Some(h) = v.sheet().filter(|_| v.idx == c.sheet) else { return };
         let (f, col) = c.pos;
-        let b = v.caja(h.combinada(f, col).unwrap_or(Rango::una(f, col)));
-        let z = v.cuerpo();
+        let b = v.bbox(h.merged_at(f, col).unwrap_or(Range::single(f, col)));
+        let z = v.body();
         if b[0] >= z[0] + z[2] || b[1] >= z[1] + z[3] || b[0] + b[2] <= z[0] || b[1] + b[3] <= z[1] {
-            return self.pintar_ayuda_formula(o, t, None);
+            return self.paint_formula_help(o, t, None);
         }
-        let fu = v.libro.estilos.fuente(v.libro.estilos.estilo(h.estilo(f, col))).clone();
-        let (tam, campo) = ((fu.tam * 96. / 72. * v.zoom()).clamp(6., 200.), c.campo.clone());
-        let cara = self.fuentes.buscar(&fu.nombre, fu.negrita, fu.cursiva);
-        let ancho = campo.texto.split('\n').map(|l| self.fuentes.ancho(&cara, l) * tam).fold(0f32, f32::max) + 12.;
-        let n = campo.texto.matches('\n').count() + 1;
-        let w = b[2].max(ancho).min(z[0] + z[2] - b[0]).max(30.);
-        let h = b[3].max(n as f32 * cara.alto() * tam + 4.).min((z[1] + z[3] - b[1]).max(16.));
-        o.push(Orden::Recorte { x: z[0] - 2., y: z[1] - 2., w: z[2] + 2., h: z[3] + 2. });
-        o.push(Orden::Rect { x: b[0], y: b[1], w, h, color: t.campo });
-        let caja = [b[0] + 4., b[1], w - 8., h];
-        let e = self.pintar_campo(o, &campo, caja, &cara, tam, t.texto, t);
-        self.subrayar_campo(o, &campo.texto, &e, Some(campo.cur), None);
-        o.extend(dibujo::marco(b[0] - 1., b[1] - 1., w + 1., h + 1., 2., t.acento));
-        o.push(Orden::FinRecorte);
-        self.escritos.push((Cual::Celda, e));
-        self.zonas.push(([b[0], b[1], w, h], Accion::Campo(Cual::Celda)));
-        self.pintar_ayuda_formula(o, t, Some([b[0], b[1], w, h]));
+        let fu = v.workbook.styles.font(v.workbook.styles.style(h.style(f, col))).clone();
+        let (size, field) = ((fu.size * 96. / 72. * v.zoom()).clamp(6., 200.), c.field.clone());
+        let face = self.fonts.find(&fu.name, fu.bold, fu.italic);
+        let width = field.text.split('\n').map(|l| self.fonts.width(&face, l) * size).fold(0f32, f32::max) + 12.;
+        let n = field.text.matches('\n').count() + 1;
+        let w = b[2].max(width).min(z[0] + z[2] - b[0]).max(30.);
+        let h = b[3].max(n as f32 * face.height() * size + 4.).min((z[1] + z[3] - b[1]).max(16.));
+        o.push(Command::Clip { x: z[0] - 2., y: z[1] - 2., w: z[2] + 2., h: z[3] + 2. });
+        o.push(Command::Rect { x: b[0], y: b[1], w, h, color: t.field });
+        let bbox = [b[0] + 4., b[1], w - 8., h];
+        let e = self.paint_field(o, &field, bbox, &face, size, t.text, t);
+        self.underline_field(o, &field.text, &e, Some(field.cur), None);
+        o.extend(render::frame(b[0] - 1., b[1] - 1., w + 1., h + 1., 2., t.accent));
+        o.push(Command::EndClip);
+        self.drawn_fields.push((FieldId::Cell, e));
+        self.areas.push(([b[0], b[1], w, h], Action::TextField(FieldId::Cell)));
+        self.paint_formula_help(o, t, Some([b[0], b[1], w, h]));
     }
-    pub(super) fn aspecto(&mut self) -> Option<barra::Aspecto> {
-        if let Some(Vista::Word(v)) = self.vista() {
-            return Some(v.aspecto());
+    pub(super) fn appearance(&mut self) -> Option<bar::Appearance> {
+        if let Some(View::Word(v)) = self.view() {
+            return Some(v.appearance());
         }
-        let p = self.pestanas.get(self.actual)?;
-        let puede = p.editor.as_ref().map_or((false, false), |e| e.puede());
-        let (_, _, (f, c)) = self.activa()?;
-        let v = self.vista_hoja()?;
-        let h = v.hoja()?;
-        let e = v.libro.estilos.estilo(h.estilo(f, c));
-        let fu = v.libro.estilos.fuente(e);
-        let k = v.libro.estilos.formato(h.estilo(f, c));
-        let formato = if k.es_general() {
+        let p = self.tabs.get(self.current)?;
+        let can = p.editor.as_ref().map_or((false, false), |e| e.can());
+        let (_, _, (f, c)) = self.active()?;
+        let v = self.sheet_view()?;
+        let h = v.sheet()?;
+        let e = v.workbook.styles.style(h.style(f, c));
+        let fu = v.workbook.styles.font(e);
+        let k = v.workbook.styles.format(h.style(f, c));
+        let format = if k.is_general() {
             "General"
-        } else if k.es_texto() {
+        } else if k.is_text() {
             "Texto"
-        } else if k.es_fecha() {
-            if k.codigo().contains(['d', 'y']) { "Fecha" } else { "Hora" }
-        } else if k.es_porcentaje() {
+        } else if k.is_date() {
+            if k.code().contains(['d', 'y']) { "Fecha" } else { "Hora" }
+        } else if k.is_percent() {
             "Porcentaje"
-        } else if k.codigo().contains(['€', '$', '£']) {
+        } else if k.code().contains(['€', '$', '£']) {
             "Moneda"
         } else {
             "Número"
         };
-        Some(barra::Aspecto {
-            fuente: fu.nombre.clone(),
-            tam: fu.tam,
-            negrita: fu.negrita,
-            cursiva: fu.cursiva,
-            tachado: fu.tachado,
-            subrayado: fu.subrayado,
+        Some(bar::Appearance {
+            font: fu.name.clone(),
+            size: fu.size,
+            bold: fu.bold,
+            italic: fu.italic,
+            strike: fu.strike,
+            underline: fu.underline,
             color: fu.color,
-            relleno: e.relleno,
-            alin: match e.h {
-                AlinH::Izquierda => 0,
-                AlinH::Centro => 1,
-                AlinH::Derecha => 2,
+            fill: e.fill,
+            align: match e.h {
+                HAlign::Left => 0,
+                HAlign::Center => 1,
+                HAlign::Right => 2,
                 _ => 9,
             },
-            ajustar: e.ajustar,
-            combinada: h.combinada(f, c).is_some(),
-            formato: formato.into(),
-            parrafo: None,
-            lista: 0,
-            puede,
+            wrap_text: e.wrap_text,
+            merged_at: h.merged_at(f, c).is_some(),
+            format: format.into(),
+            paragraph: None,
+            list: 0,
+            can,
         })
     }
-    pub(super) fn menu_contenido(&mut self, x: f32, y: f32) {
-        if self.es_presentacion() {
-            return self.menu_laminas(x, y);
+    pub(super) fn content_menu(&mut self, x: f32, y: f32) {
+        if self.is_presentation() {
+            return self.slides_menu(x, y);
         }
-        let mut v = vec![op("Cortar", "Ctrl+X", Accion::Cortar), op("Copiar", "Ctrl+C", Accion::Copiar), op("Pegar", "Ctrl+V", Accion::Pegar)];
-        if let Some(Vista::Word(vw)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            if !vw.en_seleccion(x, y) {
-                vw.pulsar(x, y, false, 1);
+        let mut v = vec![op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste)];
+        if let Some(View::Word(vw)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            if !vw.in_selection(x, y) {
+                vw.press(x, y, false, 1);
             }
-            let _ = self.preparar_word();
-            v.extend([op("Pegar sin formato", "Ctrl+Mayús+V", Accion::PegarValores), raya(), op("Seleccionar todo", "Ctrl+A", Accion::Todo), op("Quitar formato", "", Accion::QuitarFormato), op("Tachado", "Ctrl+5", Accion::Tachado)]);
-            if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
-                v.extend(super::word::opciones_tabla());
+            let _ = self.prepare_word();
+            v.extend([op("Pegar sin formato", "Ctrl+Mayús+V", Action::PasteValues), rule(), op("Seleccionar todo", "Ctrl+A", Action::All), op("Quitar formato", "", Action::ClearFormat), op("Tachado", "Ctrl+5", Action::Strike)]);
+            if matches!(self.view(), Some(View::Word(v)) if v.in_table()) {
+                v.extend(super::word::table_options());
             }
-            v.extend(self.contexto_folio());
-            return self.abrir_menu(x, y, v);
+            v.extend(self.writer_context());
+            return self.open_menu(x, y, v);
         }
-        let Some(vh) = self.vista_hoja() else { return };
-        if let Some((i, _)) = vh.objeto_en(x, y) {
-            vh.elegido = Some(i);
-            let mut v = self.opciones_objeto(i);
-            v.push(op("Eliminar", "Supr", Accion::QuitarObjeto));
-            return self.abrir_menu(x, y, v);
+        let Some(vh) = self.sheet_view() else { return };
+        if let Some((i, _)) = vh.object_at(x, y) {
+            vh.selected = Some(i);
+            let mut v = self.object_options(i);
+            v.push(op("Eliminar", "Supr", Action::RemoveObject));
+            return self.open_menu(x, y, v);
         }
-        let Some((f, c)) = vh.donde(x, y) else { return };
-        let Some((r, _)) = vh.seleccion() else { return };
+        let Some((f, c)) = vh.place(x, y) else { return };
+        let Some((r, _)) = vh.selection() else { return };
         // Outside the selection, what was clicked is selected.
-        if !r.contiene(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_FILAS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
-            vh.pulsar(x, y, false);
+        if !r.contains(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_ROWS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
+            vh.press(x, y, false);
         }
-        let filtrada = vh.hoja().is_some_and(|h| h.filtro.is_some());
-        let fijas = vh.hoja().is_some_and(|h| h.fijas != (0, 0));
-        v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Accion::PegarValores), op("Borrar contenido", "Supr", Accion::Borrar), op("Formato de celdas…", "Ctrl+1", Accion::Dialogo(super::dialogo::Act::Abrir(super::dialogo::Abre::Formato))), op("Quitar formato", "", Accion::QuitarFormato)]);
-        self.opciones_celda(&mut v);
-        v.extend(self.opciones_dinamica());
+        let filtered = vh.sheet().is_some_and(|h| h.filter.is_some());
+        let frozen = vh.sheet().is_some_and(|h| h.frozen != (0, 0));
+        v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Action::PasteValues), op("Borrar contenido", "Supr", Action::Backspace), op("Formato de celdas…", "Ctrl+1", Action::Dialog(super::dialog::Act::Open(super::dialog::Open::Format))), op("Quitar formato", "", Action::ClearFormat)]);
+        self.cell_options(&mut v);
+        v.extend(self.pivot_options());
         if c.is_some() || f.is_some() && c.is_none() {
             if f.is_some() {
-                v.extend([op("Insertar filas encima", "", Accion::Filas(1)), op("Insertar filas debajo", "", Accion::Filas(2)), op("Eliminar filas", "", Accion::Filas(-1))]);
+                v.extend([op("Insertar filas encima", "", Action::Rows(1)), op("Insertar filas debajo", "", Action::Rows(2)), op("Eliminar filas", "", Action::Rows(-1))]);
             }
         }
         if c.is_some() {
-            v.extend([op("Insertar columnas a la izquierda", "", Accion::Columnas(1)), op("Insertar columnas a la derecha", "", Accion::Columnas(2)), op("Eliminar columnas", "", Accion::Columnas(-1))]);
+            v.extend([op("Insertar columnas a la izquierda", "", Action::Columns(1)), op("Insertar columnas a la derecha", "", Action::Columns(2)), op("Eliminar columnas", "", Action::Columns(-1))]);
         }
-        v.push(raya());
+        v.push(rule());
         if f.is_none() || c.is_none() {
-            let filas = f.is_some();
-            v.extend([op("Ocultar", "", Accion::Ocultar(filas, true)), op("Mostrar", "", Accion::Ocultar(filas, false)), raya()]);
+            let rows = f.is_some();
+            v.extend([op("Ocultar", "", Action::Hide(rows, true)), op("Mostrar", "", Action::Hide(rows, false)), rule()]);
         }
         v.extend([
-            op("Ordenar de menor a mayor", "", Accion::Ordenar(false)),
-            op("Ordenar de mayor a menor", "", Accion::Ordenar(true)),
-            op(if filtrada { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Accion::Filtro),
-            op("Insertar gráfico…", "", Accion::MenuGrafico),
-            op("Combinar o separar celdas", "", Accion::Combinar),
-            op("Alinear arriba", "", Accion::AlinV(0)),
-            op("Centrar en vertical", "", Accion::AlinV(1)),
-            op(if fijas { "Movilizar filas y columnas" } else { "Inmovilizar hasta aquí" }, "", Accion::Inmovilizar),
+            op("Ordenar de menor a mayor", "", Action::Sort(false)),
+            op("Ordenar de mayor a menor", "", Action::Sort(true)),
+            op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
+            op("Insertar gráfico…", "", Action::ChartMenu),
+            op("Combinar o separar celdas", "", Action::Merge),
+            op("Alinear arriba", "", Action::VAlign(0)),
+            op("Centrar en vertical", "", Action::VAlign(1)),
+            op(if frozen { "Movilizar filas y columnas" } else { "Inmovilizar hasta aquí" }, "", Action::Freeze),
         ]);
-        self.abrir_menu(x, y, v);
+        self.open_menu(x, y, v);
     }
     /// Replaces the found text with another.
-    pub(super) fn reemplazar(&mut self, todo: bool) {
-        let (Some(de), Some(a)) = (self.busca.as_ref().map(|b| b.texto.clone()), self.reemplazo.as_ref().map(|r| r.texto.clone())) else { return };
-        if de.is_empty() || self.buscando.is_some() {
+    pub(super) fn replace(&mut self, all: bool) {
+        let (Some(de), Some(a)) = (self.query.as_ref().map(|b| b.text.clone()), self.replacement.as_ref().map(|r| r.text.clone())) else { return };
+        if de.is_empty() || self.searching.is_some() {
             return;
         }
-        if matches!(self.vista(), Some(Vista::Word(_))) {
-            return self.reemplazar_word(&a, todo);
+        if matches!(self.view(), Some(View::Word(_))) {
+            return self.word_replace(&a, all);
         }
-        if matches!(self.vista(), Some(Vista::Laminas(_))) {
-            return self.reemplazar_laminas(&a, todo);
+        if matches!(self.view(), Some(View::Slides(_))) {
+            return self.slides_replace(&a, all);
         }
-        let Some(patron) = self.patron() else { return };
-        let Some(v) = self.vista_hoja() else { return };
-        let Some(h) = v.hoja() else { return };
-        let hoja = v.idx;
-        let sitios: Vec<_> = if todo { v.hallazgos.clone() } else { v.hallazgos.get(v.cual).copied().into_iter().collect() };
-        let total = sitios.len();
-        let nuevas: Vec<_> = sitios
+        let Some(master) = self.master() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        let sheet = v.idx;
+        let positions: Vec<_> = if all { v.matches.clone() } else { v.matches.get(v.which).copied().into_iter().collect() };
+        let total = positions.len();
+        let new_items: Vec<_> = positions
             .into_iter()
             .filter_map(|(f, c)| {
-                let t = v.libro.para_editar(&h, f, c);
-                let n = patron.reemplazar(&t, &a).0;
+                let t = v.workbook.edit_text(&h, f, c);
+                let n = master.replace(&t, &a).0;
                 (n != t).then_some((f, c, n))
             })
             .collect();
-        let n = nuevas.len();
-        if n > 0 && self.editar(|e, v| e.escribir(&mut v.libro, hoja, nuevas)).is_none() {
+        let n = new_items.len();
+        if n > 0 && self.edit(|e, v| e.write(&mut v.workbook, sheet, new_items)).is_none() {
             return;
         }
         if n < total {
-            self.anotar(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total));
-        } else if todo {
-            self.anotar(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
+            self.notify(trf!("{} de {}: el resto es el resultado de una fórmula o un formato", n, total));
+        } else if all {
+            self.notify(if n == 1 { "1 celda cambiada".into() } else { trf!("{} celdas cambiadas", n) });
         }
-        if !todo {
+        if !all {
             // The replaced one leaves the list: the next takes its place.
-            self.siguiente(if n > 0 { 0 } else { 1 });
+            self.next(if n > 0 { 0 } else { 1 });
         }
     }
-    pub(super) fn confirmar_nombre(&mut self) {
-        let Some((i, c)) = self.nombre_hoja.take() else { return };
-        self.editar(|e, v| e.renombrar(&mut v.libro, i, c.texto.trim()));
+    pub(super) fn confirm_name(&mut self) {
+        let Some((i, c)) = self.sheet_name.take() else { return };
+        self.edit(|e, v| e.rename(&mut v.workbook, i, c.text.trim()));
     }
-    fn autosuma(&mut self, hoja: usize, r: Rango, (f, c): (u32, u32)) {
-        let Some(h) = self.vista_hoja().and_then(|v| v.hoja()) else { return };
-        let num = |f: u32, c: u32| h.celda(f, c).is_some_and(|x| x.tipo == Tipo::Num);
-        if (r.f0, r.c0) != (r.f1, r.c1) && r.f1 < MAX_FILAS - 1 && r.c1 < MAX_COLS - 1 {
+    fn autosum(&mut self, sheet: usize, r: Range, (f, c): (u32, u32)) {
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let num = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind == Kind::Num);
+        if (r.f0, r.c0) != (r.f1, r.c1) && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
             // A total below each selected column.
-            let suma = suma_local();
-            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("={suma}({})", Rango { c0: c, c1: c, ..r }.a1()))).collect();
-            self.editar(|e, v2| e.escribir(&mut v2.libro, hoja, v));
+            let sum = local_sum();
+            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("={sum}({})", Range { c0: c, c1: c, ..r }.a1()))).collect();
+            self.edit(|e, v2| e.write(&mut v2.workbook, sheet, v));
             return;
         }
         let mut a = f;
@@ -898,42 +898,42 @@ impl App {
         while b > 0 && num(f, b - 1) {
             b -= 1;
         }
-        let t = if a < f { Rango { f0: a, c0: c, f1: f - 1, c1: c }.a1() } else if b < c { Rango { f0: f, c0: b, f1: f, c1: c - 1 }.a1() } else { String::new() };
-        if self.empezar_celda(Some(&format!("={}({t})", suma_local()))) {
-            if let Some(e) = self.pestanas.get_mut(self.actual).and_then(|p| p.celda.as_mut()) {
-                let n = e.campo.texto.len() - 1;
-                e.campo.poner(n, false);
+        let t = if a < f { Range { f0: a, c0: c, f1: f - 1, c1: c }.a1() } else if b < c { Range { f0: f, c0: b, f1: f, c1: c - 1 }.a1() } else { String::new() };
+        if self.start_cell(Some(&format!("={}({t})", local_sum()))) {
+            if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
+                let n = e.field.text.len() - 1;
+                e.field.set(n, false);
             }
         }
     }
 }
 
-pub(super) const TAMANOS: [f32; 18] = [6., 8., 9., 10., 11., 12., 14., 16., 18., 20., 22., 24., 28., 32., 36., 48., 60., 72.];
-pub(super) const FUENTES: [&str; 12] = ["Calibri", "Cambria", "Arial", "Times New Roman", "Courier New", "Georgia", "Verdana", "Tahoma", "Trebuchet MS", "Garamond", "Consolas", "Comic Sans MS"];
-pub(super) fn otro_tam(t: f32, d: i32) -> f32 {
-    if d > 0 { TAMANOS.iter().copied().find(|x| *x > t + 0.01).unwrap_or(t + 8.) } else { TAMANOS.iter().rev().copied().find(|x| *x < t - 0.01).unwrap_or(t) }
+pub(super) const SIZES: [f32; 18] = [6., 8., 9., 10., 11., 12., 14., 16., 18., 20., 22., 24., 28., 32., 36., 48., 60., 72.];
+pub(super) const FONTS: [&str; 12] = ["Calibri", "Cambria", "Arial", "Times New Roman", "Courier New", "Georgia", "Verdana", "Tahoma", "Trebuchet MS", "Garamond", "Consolas", "Comic Sans MS"];
+pub(super) fn other_size(t: f32, d: i32) -> f32 {
+    if d > 0 { SIZES.iter().copied().find(|x| *x > t + 0.01).unwrap_or(t + 8.) } else { SIZES.iter().rev().copied().find(|x| *x < t - 0.01).unwrap_or(t) }
 }
 /// Name being typed right at the end of the text.
-pub(super) fn palabra(t: &str) -> &str {
+pub(super) fn word(t: &str) -> &str {
     let i = t.char_indices().rev().take_while(|(_, c)| c.is_alphabetic() || *c == '.').last().map_or(t.len(), |x| x.0);
     // After a digit or a `$` it is a reference.
     if t[..i].ends_with(|c: char| c.is_ascii_digit() || c == '$' || c == '!') { "" } else { &t[i..] }
 }
-fn extremos(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
+fn ends(d: (Option<u32>, Option<u32>)) -> Option<((u32, u32), (u32, u32))> {
     match d {
         (Some(f), Some(c)) => Some(((f, c), (f, c))),
-        (None, Some(c)) => Some(((0, c), (MAX_FILAS - 1, c))),
+        (None, Some(c)) => Some(((0, c), (MAX_ROWS - 1, c))),
         (Some(f), None) => Some(((f, 0), (f, MAX_COLS - 1))),
         _ => None,
     }
 }
 /// F4: the reference next to the cursor cycles through `A1`, `$A$1`, `A$1` and `$A1`.
-fn fijar(t: &str, cur: usize) -> Option<(String, usize, usize)> {
+fn set_global(t: &str, cur: usize) -> Option<(String, usize, usize)> {
     let es = |c: char| c.is_ascii_alphanumeric() || c == '$';
     let a = t[..cur].char_indices().rev().take_while(|x| es(x.1)).last().map_or(cur, |x| x.0);
     let b = t[cur..].char_indices().find(|x| !es(x.1)).map_or(t.len(), |x| cur + x.0);
     let r = &t[a..b];
-    let (f, c) = ::hoja::referencia(r)?;
+    let (f, c) = ::spreadsheet::cell_ref(r)?;
     let (pc, pf) = (r.starts_with('$'), r[1..].contains('$'));
     let (x, y) = match (pc, pf) {
         (false, false) => ("$", "$"),
@@ -941,26 +941,26 @@ fn fijar(t: &str, cur: usize) -> Option<(String, usize, usize)> {
         (false, true) => ("$", ""),
         (true, false) => ("", ""),
     };
-    let n = format!("{x}{}{y}{}", letras(c), f + 1);
+    let n = format!("{x}{}{y}{}", letters(c), f + 1);
     Some((format!("{}{n}{}", &t[..a], &t[b..]), a, a + n.len()))
 }
 /// Block of cells with data around one, without its header if it seems to have one.
-pub(super) fn bloque_entero(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
-    let mut r = Rango::una(f, c);
-    let hay = |r: Rango| h.en_rango(r).any(|x| x.1.tipo != Tipo::Vacia);
+pub(super) fn whole_block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
+    let mut r = Range::single(f, c);
+    let any = |r: Range| h.in_range(r).any(|x| x.1.kind != Kind::Blank);
     // The rows in one go: looking at a column costs as much as there are rows.
     loop {
         let a = r;
-        while r.f0 > 0 && hay(Rango { f0: r.f0 - 1, f1: r.f0 - 1, ..r }) {
+        while r.f0 > 0 && any(Range { f0: r.f0 - 1, f1: r.f0 - 1, ..r }) {
             r.f0 -= 1;
         }
-        while r.f1 + 1 < MAX_FILAS && hay(Rango { f0: r.f1 + 1, f1: r.f1 + 1, ..r }) {
+        while r.f1 + 1 < MAX_ROWS && any(Range { f0: r.f1 + 1, f1: r.f1 + 1, ..r }) {
             r.f1 += 1;
         }
-        if r.c0 > 0 && hay(Rango { c0: r.c0 - 1, c1: r.c0 - 1, ..r }) {
+        if r.c0 > 0 && any(Range { c0: r.c0 - 1, c1: r.c0 - 1, ..r }) {
             r.c0 -= 1;
         }
-        if r.c1 + 1 < MAX_COLS && hay(Rango { c0: r.c1 + 1, c1: r.c1 + 1, ..r }) {
+        if r.c1 + 1 < MAX_COLS && any(Range { c0: r.c1 + 1, c1: r.c1 + 1, ..r }) {
             r.c1 += 1;
         }
         if a == r {
@@ -970,51 +970,51 @@ pub(super) fn bloque_entero(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
     r
 }
 /// The same without the title row.
-fn bloque(h: &::hoja::Hoja, f: u32, c: u32) -> Rango {
-    let r = bloque_entero(h, f, c);
-    let tipo = |f: u32, c: u32| h.celda(f, c).map_or(Tipo::Vacia, |x| x.tipo);
-    let texto = |t: Tipo| matches!(t, Tipo::Compartido | Tipo::Propio);
-    let cabecera = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| texto(tipo(r.f0, c))) && (r.c0..=r.c1).any(|c| !texto(tipo(r.f0 + 1, c)));
-    Rango { f0: r.f0 + cabecera as u32, ..r }
+fn block(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Range {
+    let r = whole_block(h, f, c);
+    let kind = |f: u32, c: u32| h.cell(f, c).map_or(Kind::Blank, |x| x.kind);
+    let text = |t: Kind| matches!(t, Kind::SharedStr | Kind::Inline);
+    let header = r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(kind(r.f0, c))) && (r.c0..=r.c1).any(|c| !text(kind(r.f0 + 1, c)));
+    Range { f0: r.f0 + header as u32, ..r }
 }
 /// Replaces case-insensitively, the way the box searches.
 #[cfg(test)]
-pub(super) fn cambiar(t: &str, de: &str, a: &str) -> String {
-    let aguja: Vec<char> = de.chars().flat_map(char::to_lowercase).collect();
+pub(super) fn change(t: &str, de: &str, a: &str) -> String {
+    let needle: Vec<char> = de.chars().flat_map(char::to_lowercase).collect();
     // Each character in lower case with the piece it comes from.
     let v: Vec<(char, usize, usize)> = t.char_indices().flat_map(|(i, c)| c.to_lowercase().map(move |m| (m, i, i + c.len_utf8()))).collect();
-    let (mut o, mut i, mut fin) = (String::new(), 0, 0);
+    let (mut o, mut i, mut end) = (String::new(), 0, 0);
     while i < v.len() {
-        if !aguja.is_empty() && i + aguja.len() <= v.len() && aguja.iter().zip(&v[i..]).all(|(a, b)| *a == b.0) && v[i].1 >= fin {
-            o += &t[fin..v[i].1];
+        if !needle.is_empty() && i + needle.len() <= v.len() && needle.iter().zip(&v[i..]).all(|(a, b)| *a == b.0) && v[i].1 >= end {
+            o += &t[end..v[i].1];
             o += a;
-            fin = v[i + aguja.len() - 1].2;
-            i += aguja.len();
+            end = v[i + needle.len() - 1].2;
+            i += needle.len();
         } else {
             i += 1;
         }
     }
-    o + &t[fin..]
+    o + &t[end..]
 }
 /// SUM as the locale writes it, for AutoSum.
-fn suma_local() -> &'static str {
-    ::hoja::catalogo::por_ingles("SUM").map_or("SUM", |f| f.nombre())
+fn local_sum() -> &'static str {
+    ::spreadsheet::catalog::by_en_name("SUM").map_or("SUM", |f| f.name())
 }
 #[cfg(test)]
-mod pruebas_texto {
+mod text_tests {
     use super::*;
     #[test]
-    fn referencias_fijas_y_palabras() {
+    fn absolute_refs_and_words() {
         let mut t = "=SUMA(B12;C3)".to_string();
         let mut v = vec![];
         for _ in 0..4 {
-            let (n, _, _) = fijar(&t, 8).unwrap();
+            let (n, _, _) = set_global(&t, 8).unwrap();
             v.push(n[6..n.find(';').unwrap()].to_string());
             t = n;
         }
         assert_eq!(v, ["$B$12", "B$12", "$B12", "B12"]);
-        assert_eq!((palabra("=A1+PROM"), palabra("=B$SU"), palabra("=A1")), ("PROM", "", ""));
-        assert_eq!(cambiar("Año año AÑOS", "AÑO", "x"), "x x xS");
-        assert_eq!((otro_tam(11., 1), otro_tam(11., -1), otro_tam(6., -1)), (12., 10., 6.));
+        assert_eq!((word("=A1+PROM"), word("=B$SU"), word("=A1")), ("PROM", "", ""));
+        assert_eq!(change("Año año AÑOS", "AÑO", "x"), "x x xS");
+        assert_eq!((other_size(11., 1), other_size(11., -1), other_size(6., -1)), (12., 10., 6.));
     }
 }

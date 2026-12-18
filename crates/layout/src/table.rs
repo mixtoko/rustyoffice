@@ -1,78 +1,78 @@
 //! Tables: widths, heights and splitting across pages.
-use crate::paginas::{Motor, Pieza};
-use crate::Dibujado;
-use dibujo::{Orden, Patron};
-use documento::*;
+use crate::pages::{Engine, Piece};
+use crate::DrawList;
+use render::{Command, Dash};
+use document::*;
 
-pub(crate) struct CeldaM {
+pub(crate) struct LaidCell {
     x: f32,
     w: f32,
-    piezas: Vec<Pieza>,
-    alto: f32,
-    fondo: Option<Color>,
-    bordes: Bordes,
-    margen: [f32; 4],
+    pieces: Vec<Piece>,
+    height: f32,
+    background: Option<Color>,
+    borders: Borders,
+    margin: [f32; 4],
     vertical: Vertical,
     union: UnionV,
     /// Rows it spans if it starts a vertical merge.
-    abarca: usize,
+    spans: usize,
 }
-pub(crate) struct FilaM {
-    pub alto: f32,
-    exacto: bool,
-    pub cabecera: bool,
-    pub no_partir: bool,
-    celdas: Vec<CeldaM>,
+pub(crate) struct LaidRow {
+    pub height: f32,
+    exact: bool,
+    pub header: bool,
+    pub cant_split: bool,
+    cells: Vec<LaidCell>,
 }
-pub(crate) struct TablaM {
+pub(crate) struct LaidTable {
     pub x: f32,
-    pub filas: Vec<FilaM>,
+    pub rows: Vec<LaidRow>,
     /// Column edges from `x`, to change their widths, and the first paragraph of the table.
-    pub bordes: Vec<f32>,
+    pub borders: Vec<f32>,
     pub p: u32,
 }
 
-pub(crate) fn lado(o: &mut Vec<Orden>, l: &Option<Lado>, x0: f32, y0: f32, x1: f32, y1: f32) {
+pub(crate) fn side(o: &mut Vec<Command>, l: &Option<Side>, x0: f32, y0: f32, x1: f32, y1: f32) {
     let Some(l) = l else { return };
-    let patron = match l.estilo {
-        TipoLado::Puntos => Patron::Puntos,
-        TipoLado::Rayas => Patron::Rayas,
-        _ => Patron::Continuo,
+    let dash = match l.style {
+        BorderStyle::Points => Dash::Points,
+        BorderStyle::Dashed => Dash::Dashed,
+        _ => Dash::Solid,
     };
-    let mut pon = |d: f32, g: f32| {
+    let mut put = |d: f32, g: f32| {
         let (dx, dy) = if x0 == x1 { (d, 0.) } else { (0., d) };
-        o.push(Orden::Linea { x0: x0 + dx, y0: y0 + dy, x1: x1 + dx, y1: y1 + dy, grosor: g, color: l.color, patron });
+        o.push(Command::Line { x0: x0 + dx, y0: y0 + dy, x1: x1 + dx, y1: y1 + dy, thickness: g, color: l.color, dash });
     };
-    if l.estilo == TipoLado::Doble {
-        pon(-l.grosor, l.grosor);
-        pon(l.grosor, l.grosor);
+    if l.style == BorderStyle::Double {
+        put(-l.thickness, l.thickness);
+        put(l.thickness, l.thickness);
     } else {
-        pon(0., l.grosor);
+        put(0., l.thickness);
     }
 }
 
-impl Motor<'_> {
-    fn anchos(&mut self, t: &Tabla, disp: f32) -> Vec<f32> {
+impl Engine<'_> {
+    fn widths(&mut self, t: &Table, disp: f32) -> Vec<f32> {
         let n = t
-            .filas
+            .rows
             .iter()
-            .map(|f| f.antes + f.celdas.iter().map(|c| c.columnas).sum::<usize>())
+            .map(|f| f.before + f.cells.iter().map(|c| c.columns).sum::<usize>())
             .max()
             .unwrap_or(1)
             .clamp(1, 1000);
-        let mut v = t.rejilla.clone();
+        let mut v = t.grid.clone();
         v.resize(n.max(v.len()), 0.);
         v.truncate(n);
         if v.iter().any(|w| *w < 1.) {
             // No usable grid: the cell widths are used.
             let mut p = vec![0f32; n];
-            for f in &t.filas {
-                let mut c = f.antes;
-                for k in &f.celdas {
-                    if let (1, Some(w)) = (k.columnas, k.ancho) {
+            for f in &t.rows {
+                let mut c = f.before;
+                for k in &f.cells {
+                    if let (1, Some(w)) = (k.columns, k.width) {
                         p[c] = p[c].max(w);
                     }
-                    c += k.columnas;
+                    c += k.columns;
                 }
             }
             for (a, b) in v.iter_mut().zip(p) {
@@ -80,263 +80,263 @@ impl Motor<'_> {
                     *a = b;
                 }
             }
-            let usado: f32 = v.iter().sum();
-            let faltan = v.iter().filter(|w| **w < 1.).count();
-            if faltan > 0 {
-                let w = ((disp - usado) / faltan as f32).max(20.);
+            let in_use: f32 = v.iter().sum();
+            let missing = v.iter().filter(|w| **w < 1.).count();
+            if missing > 0 {
+                let w = ((disp - in_use) / missing as f32).max(20.);
                 v.iter_mut().filter(|w| **w < 1.).for_each(|x| *x = w);
             }
         }
-        let suma: f32 = v.iter().sum();
-        let quiere = match t.ancho {
-            AnchoT::Auto => suma,
-            AnchoT::Puntos(p) if t.fija || (p - suma).abs() > suma * 0.02 => p,
-            AnchoT::Puntos(_) => suma,
-            AnchoT::Fraccion(k) => disp * k,
+        let sum: f32 = v.iter().sum();
+        let wants = match t.width {
+            TableWidth::Auto => sum,
+            TableWidth::Points(p) if t.fixed_layout || (p - sum).abs() > sum * 0.02 => p,
+            TableWidth::Points(_) => sum,
+            TableWidth::Fraction(k) => disp * k,
         };
         // A table that goes far off the page is shrunk so it can be read whole.
-        let quiere = if quiere > disp * 1.35 { disp } else { quiere };
-        let k = if suma > 0. { quiere / suma } else { 1. };
+        let wants = if wants > disp * 1.35 { disp } else { wants };
+        let k = if sum > 0. { wants / sum } else { 1. };
         v.iter_mut().for_each(|w| *w *= k);
         v
     }
 
-    pub(crate) fn medir_tabla(&mut self, t: &Tabla, disp: f32) -> TablaM {
-        let an = self.anchos(t, disp);
+    pub(crate) fn measure_table(&mut self, t: &Table, disp: f32) -> LaidTable {
+        let an = self.widths(t, disp);
         let total: f32 = an.iter().sum();
-        let x = match t.alin {
-            Alin::Centro => (disp - total) / 2.,
-            Alin::Derecha => disp - total,
-            _ => t.sangria,
+        let x = match t.align {
+            Align::Center => (disp - total) / 2.,
+            Align::Right => disp - total,
+            _ => t.indent,
         };
-        let mut filas: Vec<FilaM> = vec![];
-        for f in &t.filas {
-            let mut c = f.antes;
+        let mut rows: Vec<LaidRow> = vec![];
+        for f in &t.rows {
+            let mut c = f.before;
             let mut cx: f32 = an.iter().take(c).sum();
-            let mut m = FilaM { alto: f.alto, exacto: f.exacto && f.alto > 0., cabecera: f.cabecera, no_partir: f.no_partir, celdas: vec![] };
-            for k in &f.celdas {
-                let w: f32 = an.iter().skip(c).take(k.columnas).sum();
-                let piezas = if k.union == UnionV::Sigue {
+            let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, cells: vec![] };
+            for k in &f.cells {
+                let w: f32 = an.iter().skip(c).take(k.columns).sum();
+                let pieces = if k.union == UnionV::Continue {
                     vec![]
                 } else {
-                    self.en_celda = true;
-                    self.apilar(&k.bloques, (w - k.margen[1] - k.margen[3]).max(4.))
+                    self.in_cell = true;
+                    self.stack_up(&k.blocks, (w - k.margin[1] - k.margin[3]).max(4.))
                 };
-                let alto = piezas.iter().map(|p| p.alto).sum::<f32>() + k.margen[0] + k.margen[2];
-                if !m.exacto && k.union == UnionV::No {
-                    m.alto = m.alto.max(alto);
+                let height = pieces.iter().map(|p| p.height).sum::<f32>() + k.margin[0] + k.margin[2];
+                if !m.exact && k.union == UnionV::No {
+                    m.height = m.height.max(height);
                 }
-                m.celdas.push(CeldaM {
+                m.cells.push(LaidCell {
                     x: cx,
                     w,
-                    piezas,
-                    alto,
-                    fondo: k.fondo,
-                    bordes: k.bordes,
-                    margen: k.margen,
+                    pieces,
+                    height,
+                    background: k.background,
+                    borders: k.borders,
+                    margin: k.margin,
                     vertical: k.vertical,
                     union: k.union,
-                    abarca: 1,
+                    spans: 1,
                 });
                 cx += w;
-                c += k.columnas;
+                c += k.columns;
             }
-            if !m.exacto {
-                m.alto = m.alto.max(2.);
+            if !m.exact {
+                m.height = m.height.max(2.);
             }
-            filas.push(m);
+            rows.push(m);
         }
         // Vertical merges: how many rows they span and whether their text forces the last one to grow.
-        for i in 0..filas.len() {
-            for j in 0..filas[i].celdas.len() {
-                let k = &filas[i].celdas[j];
-                if k.union != UnionV::Inicio {
+        for i in 0..rows.len() {
+            for j in 0..rows[i].cells.len() {
+                let k = &rows[i].cells[j];
+                if k.union != UnionV::Start {
                     continue;
                 }
-                let (x, alto) = (k.x, k.alto);
-                let mut fin = i + 1;
-                while fin < filas.len() && filas[fin].celdas.iter().any(|q| q.union == UnionV::Sigue && (q.x - x).abs() < 0.5) {
-                    fin += 1;
+                let (x, height) = (k.x, k.height);
+                let mut end = i + 1;
+                while end < rows.len() && rows[end].cells.iter().any(|q| q.union == UnionV::Continue && (q.x - x).abs() < 0.5) {
+                    end += 1;
                 }
-                let hay: f32 = filas[i..fin].iter().map(|f| f.alto).sum();
-                if alto > hay && !filas[fin - 1].exacto {
-                    filas[fin - 1].alto += alto - hay;
+                let any: f32 = rows[i..end].iter().map(|f| f.height).sum();
+                if height > any && !rows[end - 1].exact {
+                    rows[end - 1].height += height - any;
                 }
-                let (fondo, ab) = (filas[i].celdas[j].fondo, filas[fin - 1].celdas.iter().find(|q| (q.x - x).abs() < 0.5).map(|q| q.bordes[2]));
-                for (n, f) in filas[i + 1..fin].iter_mut().enumerate() {
-                    if let Some(q) = f.celdas.iter_mut().find(|q| (q.x - x).abs() < 0.5) {
-                        q.fondo = q.fondo.or(fondo);
-                        q.bordes[0] = None;
-                        if i + 1 + n + 1 < fin {
-                            q.bordes[2] = None;
+                let (background, ab) = (rows[i].cells[j].background, rows[end - 1].cells.iter().find(|q| (q.x - x).abs() < 0.5).map(|q| q.borders[2]));
+                for (n, f) in rows[i + 1..end].iter_mut().enumerate() {
+                    if let Some(q) = f.cells.iter_mut().find(|q| (q.x - x).abs() < 0.5) {
+                        q.background = q.background.or(background);
+                        q.borders[0] = None;
+                        if i + 1 + n + 1 < end {
+                            q.borders[2] = None;
                         }
                     }
                 }
-                let q = &mut filas[i].celdas[j];
-                q.abarca = fin - i;
-                if fin > i + 1 {
-                    q.bordes[2] = None;
+                let q = &mut rows[i].cells[j];
+                q.spans = end - i;
+                if end > i + 1 {
+                    q.borders[2] = None;
                     let _ = ab;
                 }
             }
         }
-        let bordes = std::iter::once(0.).chain(an.iter().scan(0., |a, w| {
+        let borders = std::iter::once(0.).chain(an.iter().scan(0., |a, w| {
             *a += w;
             Some(*a)
         })).collect();
-        let p = t.filas.first().and_then(|f| f.celdas.first()).and_then(|c| c.bloques.first()).map_or(0, |b| if let Bloque::Parrafo(p) = b { p.id } else { 0 });
-        TablaM { x, filas, bordes, p }
+        let p = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first()).map_or(0, |b| if let Block::Paragraph(p) = b { p.id } else { 0 });
+        LaidTable { x, rows, borders, p }
     }
 
     /// Splits the content of the vertical merges that start at row `i`: what does not fit in
-    /// `hueco` moves to the first row of the next page.
-    pub(crate) fn repartir_uniones(t: &mut TablaM, i: usize, hueco: f32) {
-        for j in 0..t.filas[i].celdas.len() {
-            let (x, abarca, alto) = (t.filas[i].celdas[j].x, t.filas[i].celdas[j].abarca, t.filas[i].celdas[j].alto);
-            if abarca < 2 || t.filas[i].exacto {
+    /// `stub` moves to the first row of the next page.
+    pub(crate) fn split_merges(t: &mut LaidTable, i: usize, stub: f32) {
+        for j in 0..t.rows[i].cells.len() {
+            let (x, spans, height) = (t.rows[i].cells[j].x, t.rows[i].cells[j].spans, t.rows[i].cells[j].height);
+            if spans < 2 || t.rows[i].exact {
                 continue;
             }
-            let fin = (i + abarca).min(t.filas.len());
+            let end = (i + spans).min(t.rows.len());
             let mut n = i;
-            let mut hay = 0f32;
-            while n < fin && (n == i || hay + t.filas[n].alto <= hueco + 0.1) {
-                hay += t.filas[n].alto;
+            let mut any = 0f32;
+            while n < end && (n == i || any + t.rows[n].height <= stub + 0.1) {
+                any += t.rows[n].height;
                 n += 1;
             }
-            let Some(k) = t.filas.get(n).filter(|_| n < fin).and_then(|f| f.celdas.iter().position(|q| (q.x - x).abs() < 0.5)) else { continue };
-            let c = &mut t.filas[i].celdas[j];
-            c.abarca = n - i;
-            if alto <= hay + 0.1 {
+            let Some(k) = t.rows.get(n).filter(|_| n < end).and_then(|f| f.cells.iter().position(|q| (q.x - x).abs() < 0.5)) else { continue };
+            let c = &mut t.rows[i].cells[j];
+            c.spans = n - i;
+            if height <= any + 0.1 {
                 continue;
             }
-            let m = c.margen[0] + c.margen[2];
-            let mut usado = m;
-            let mut caben = 0;
-            while caben < c.piezas.len() && usado + c.piezas[caben].alto <= hay + 0.1 {
-                usado += c.piezas[caben].alto;
-                caben += 1;
+            let m = c.margin[0] + c.margin[2];
+            let mut in_use = m;
+            let mut fit = 0;
+            while fit < c.pieces.len() && in_use + c.pieces[fit].height <= any + 0.1 {
+                in_use += c.pieces[fit].height;
+                fit += 1;
             }
-            let cola = c.piezas.split_off(caben);
-            (c.alto, c.vertical) = (usado, Vertical::Arriba);
-            let margen = c.margen;
-            let alto = cola.iter().map(|p| p.alto).sum::<f32>() + m;
-            let q = &mut t.filas[n].celdas[k];
-            (q.piezas, q.alto, q.margen, q.vertical) = (cola, alto, margen, Vertical::Arriba);
-            (q.union, q.abarca) = (UnionV::Inicio, fin - n);
-            Self::crecer(t, n, k);
+            let queue = c.pieces.split_off(fit);
+            (c.height, c.vertical) = (in_use, Vertical::Top);
+            let margin = c.margin;
+            let height = queue.iter().map(|p| p.height).sum::<f32>() + m;
+            let q = &mut t.rows[n].cells[k];
+            (q.pieces, q.height, q.margin, q.vertical) = (queue, height, margin, Vertical::Top);
+            (q.union, q.spans) = (UnionV::Start, end - n);
+            Self::grow(t, n, k);
         }
     }
-    pub(crate) fn ajustar_uniones(t: &mut TablaM, i: usize) {
-        for j in 0..t.filas[i].celdas.len() {
-            if t.filas[i].celdas[j].abarca > 1 {
-                Self::crecer(t, i, j);
+    pub(crate) fn fit_merges(t: &mut LaidTable, i: usize) {
+        for j in 0..t.rows[i].cells.len() {
+            if t.rows[i].cells[j].spans > 1 {
+                Self::grow(t, i, j);
             }
         }
     }
     /// The last row of a merge grows if its content does not fit.
-    fn crecer(t: &mut TablaM, i: usize, j: usize) {
-        let c = &t.filas[i].celdas[j];
-        let fin = (i + c.abarca).min(t.filas.len());
-        let falta = c.alto - t.filas[i..fin].iter().map(|f| f.alto).sum::<f32>();
-        if falta > 0. && !t.filas[fin - 1].exacto {
-            t.filas[fin - 1].alto += falta;
+    fn grow(t: &mut LaidTable, i: usize, j: usize) {
+        let c = &t.rows[i].cells[j];
+        let end = (i + c.spans).min(t.rows.len());
+        let is_missing = c.height - t.rows[i..end].iter().map(|f| f.height).sum::<f32>();
+        if is_missing > 0. && !t.rows[end - 1].exact {
+            t.rows[end - 1].height += is_missing;
         }
     }
 
     /// Draws row `i`. Borders go separately so they end up above the shading.
-    pub(crate) fn pintar_fila(&mut self, t: &mut TablaM, i: usize, d: &mut Dibujado, bordes: &mut Vec<Orden>, notas: &mut Vec<usize>, y: f32, repetir: bool) {
-        let altos: Vec<f32> = t.filas[i..].iter().take(1000).map(|f| f.alto).collect();
-        let f = &mut t.filas[i];
-        let h = f.alto;
-        for c in &mut f.celdas {
+    pub(crate) fn paint_row(&mut self, t: &mut LaidTable, i: usize, d: &mut DrawList, borders: &mut Vec<Command>, notes: &mut Vec<usize>, y: f32, repeat: bool) {
+        let heights: Vec<f32> = t.rows[i..].iter().take(1000).map(|f| f.height).collect();
+        let f = &mut t.rows[i];
+        let h = f.height;
+        for c in &mut f.cells {
             let x = t.x + c.x;
             // A merge down takes the shading of its first cell, over all its rows.
-            if let Some(color) = c.fondo.filter(|_| c.union != UnionV::Sigue) {
-                let h = if c.abarca > 1 { altos.iter().take(c.abarca).sum() } else { h };
-                d.ord.push(Orden::Rect { x, y, w: c.w, h, color });
+            if let Some(color) = c.background.filter(|_| c.union != UnionV::Continue) {
+                let h = if c.spans > 1 { heights.iter().take(c.spans).sum() } else { h };
+                d.cmds.push(Command::Rect { x, y, w: c.w, h, color });
             }
-            lado(bordes, &c.bordes[0], x, y, x + c.w, y);
-            lado(bordes, &c.bordes[2], x, y + h, x + c.w, y + h);
-            lado(bordes, &c.bordes[3], x, y, x, y + h);
-            lado(bordes, &c.bordes[1], x + c.w, y, x + c.w, y + h);
-            let total: f32 = altos.iter().take(c.abarca).sum();
-            let libre = (total - c.alto).max(0.);
-            let mut cy = y + c.margen[0]
+            side(borders, &c.borders[0], x, y, x + c.w, y);
+            side(borders, &c.borders[2], x, y + h, x + c.w, y + h);
+            side(borders, &c.borders[3], x, y, x, y + h);
+            side(borders, &c.borders[1], x + c.w, y, x + c.w, y + h);
+            let total: f32 = heights.iter().take(c.spans).sum();
+            let free = (total - c.height).max(0.);
+            let mut cy = y + c.margin[0]
                 + match c.vertical {
-                    Vertical::Arriba => 0.,
-                    Vertical::Centro => libre / 2.,
-                    Vertical::Abajo => libre,
+                    Vertical::Top => 0.,
+                    Vertical::Center => free / 2.,
+                    Vertical::Bottom => free,
                 };
-            if f.exacto {
-                d.ord.push(Orden::Recorte { x, y, w: c.w, h });
+            if f.exact {
+                d.cmds.push(Command::Clip { x, y, w: c.w, h });
             }
-            let piezas = if repetir { c.piezas.clone() } else { std::mem::take(&mut c.piezas) };
-            for p in piezas {
-                notas.extend(&p.notas);
-                let a = p.alto;
-                d.meter(p.d, x + c.margen[3], cy);
+            let pieces = if repeat { c.pieces.clone() } else { std::mem::take(&mut c.pieces) };
+            for p in pieces {
+                notes.extend(&p.notes);
+                let a = p.height;
+                d.put(p.d, x + c.margin[3], cy);
                 cy += a;
             }
-            if f.exacto {
-                d.ord.push(Orden::FinRecorte);
+            if f.exact {
+                d.cmds.push(Command::EndClip);
             }
         }
     }
 
-    /// Separates what fits in `hueco`. The original row keeps the rest. `None` if nothing fits.
-    pub(crate) fn partir_fila(f: &mut FilaM, hueco: f32, obligado: bool) -> Option<FilaM> {
+    /// Separates what fits in `stub`. The original row keeps the rest. `None` if nothing fits.
+    pub(crate) fn split_row(f: &mut LaidRow, stub: f32, forced: bool) -> Option<LaidRow> {
         // With a merge that continues further down, it is only split if there is no other way.
-        let une = f.celdas.iter().any(|c| c.abarca > 1 && !c.piezas.is_empty());
-        if f.exacto || (f.no_partir || une) && !obligado {
+        let joins = f.cells.iter().any(|c| c.spans > 1 && !c.pieces.is_empty());
+        if f.exact || (f.cant_split || joins) && !forced {
             return None;
         }
-        let mut cabe = vec![];
-        for c in &f.celdas {
-            let mut h = c.margen[0] + c.margen[2];
+        let mut fits = vec![];
+        for c in &f.cells {
+            let mut h = c.margin[0] + c.margin[2];
             let mut n = 0;
-            for p in &c.piezas {
-                if h + p.alto > hueco && !(obligado && n == 0) {
+            for p in &c.pieces {
+                if h + p.height > stub && !(forced && n == 0) {
                     break;
                 }
-                h += p.alto;
+                h += p.height;
                 n += 1;
             }
-            if n == 0 && !c.piezas.is_empty() {
+            if n == 0 && !c.pieces.is_empty() {
                 return None;
             }
-            cabe.push((n, h));
+            fits.push((n, h));
         }
-        if cabe.iter().zip(&f.celdas).all(|(k, c)| k.0 == c.piezas.len()) {
+        if fits.iter().zip(&f.cells).all(|(k, c)| k.0 == c.pieces.len()) {
             return None;
         }
-        let alto = cabe.iter().map(|k| k.1).fold(0f32, f32::max).min(hueco.max(1.));
-        let mut parte = FilaM { alto, exacto: false, cabecera: false, no_partir: false, celdas: vec![] };
-        let mut resto = 0f32;
-        for (c, (n, _)) in f.celdas.iter_mut().zip(cabe) {
-            let cola = c.piezas.split_off(n);
-            let piezas = std::mem::replace(&mut c.piezas, cola);
-            let m = c.margen[0] + c.margen[2];
-            parte.celdas.push(CeldaM {
+        let height = fits.iter().map(|k| k.1).fold(0f32, f32::max).min(stub.max(1.));
+        let mut part = LaidRow { height, exact: false, header: false, cant_split: false, cells: vec![] };
+        let mut rest = 0f32;
+        for (c, (n, _)) in f.cells.iter_mut().zip(fits) {
+            let queue = c.pieces.split_off(n);
+            let pieces = std::mem::replace(&mut c.pieces, queue);
+            let m = c.margin[0] + c.margin[2];
+            part.cells.push(LaidCell {
                 x: c.x,
                 w: c.w,
-                alto: piezas.iter().map(|p| p.alto).sum::<f32>() + m,
-                piezas,
-                fondo: c.fondo,
-                bordes: [c.bordes[0], c.bordes[1], c.bordes[2].or(c.bordes[0]), c.bordes[3]],
-                margen: c.margen,
-                vertical: Vertical::Arriba,
+                height: pieces.iter().map(|p| p.height).sum::<f32>() + m,
+                pieces,
+                background: c.background,
+                borders: [c.borders[0], c.borders[1], c.borders[2].or(c.borders[0]), c.borders[3]],
+                margin: c.margin,
+                vertical: Vertical::Top,
                 union: c.union,
-                abarca: 1,
+                spans: 1,
             });
-            c.alto = c.piezas.iter().map(|p| p.alto).sum::<f32>() + m;
-            c.vertical = Vertical::Arriba;
-            c.bordes[0] = c.bordes[0].or(c.bordes[2]);
+            c.height = c.pieces.iter().map(|p| p.height).sum::<f32>() + m;
+            c.vertical = Vertical::Top;
+            c.borders[0] = c.borders[0].or(c.borders[2]);
             // What remains of a merge also gets the following rows.
-            if c.abarca == 1 {
-                resto = resto.max(c.alto);
+            if c.spans == 1 {
+                rest = rest.max(c.height);
             }
         }
-        f.alto = resto.max(2.);
-        Some(parte)
+        f.height = rest.max(2.);
+        Some(part)
     }
 }

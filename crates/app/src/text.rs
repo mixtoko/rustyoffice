@@ -1,173 +1,173 @@
 //! Text with several formats on one or more lines, for cells and the interface.
-use dibujo::{Cara, Forma, Fuentes, Orden, Patron};
+use render::{Face, Shape, Fonts, Command, Dash};
 use std::sync::Arc;
 
 #[derive(Clone, Debug)]
-pub struct Tramo {
-    pub texto: String,
-    pub cara: Arc<Cara>,
-    pub tam: f32,
+pub struct Run {
+    pub text: String,
+    pub face: Arc<Face>,
+    pub size: f32,
     pub color: u32,
-    pub subrayado: bool,
-    pub tachado: bool,
+    pub underline: bool,
+    pub strike: bool,
     /// Fraction of the font size by which the baseline is raised.
-    pub sube: f32,
+    pub rise: f32,
 }
 #[derive(Clone, Debug)]
-struct Pieza {
+struct Piece {
     x: f32,
-    ancho: f32,
-    tramo: usize,
-    forma: Arc<Forma>,
+    width: f32,
+    run: usize,
+    shape: Arc<Shape>,
 }
 #[derive(Clone, Debug, Default)]
-pub struct Linea {
-    piezas: Vec<Pieza>,
-    pub ancho: f32,
+pub struct Line {
+    pieces: Vec<Piece>,
+    pub width: f32,
     pub asc: f32,
     pub desc: f32,
 }
-impl Linea {
-    pub fn alto(&self) -> f32 {
+impl Line {
+    pub fn height(&self) -> f32 {
         self.asc + self.desc
     }
     /// Pieces of the line in order: run, x from the line start, and shaped text.
-    pub fn trozos(&self) -> impl Iterator<Item = (usize, f32, &Arc<Forma>)> {
-        self.piezas.iter().map(|p| (p.tramo, p.x, &p.forma))
+    pub fn chunks(&self) -> impl Iterator<Item = (usize, f32, &Arc<Shape>)> {
+        self.pieces.iter().map(|p| (p.run, p.x, &p.shape))
     }
-    pub fn pintar(&self, t: &[Tramo], x: f32, base: f32, o: &mut Vec<Orden>) {
-        for p in &self.piezas {
-            let t = &t[p.tramo];
-            let y = base - t.sube * t.tam;
-            o.push(Orden::Texto { x: x + p.x, y, tam: t.tam, color: t.color, forma: p.forma.clone(), giro: 0. });
-            let mut raya = |y| {
-                let g = (t.tam / 15.).max(0.6);
-                o.push(Orden::Linea { x0: x + p.x, y0: y, x1: x + p.x + p.ancho, y1: y, grosor: g, color: t.color, patron: Patron::Continuo });
+    pub fn paint(&self, t: &[Run], x: f32, base: f32, o: &mut Vec<Command>) {
+        for p in &self.pieces {
+            let t = &t[p.run];
+            let y = base - t.rise * t.size;
+            o.push(Command::Text { x: x + p.x, y, size: t.size, color: t.color, shape: p.shape.clone(), rotation: 0. });
+            let mut rule = |y| {
+                let g = (t.size / 15.).max(0.6);
+                o.push(Command::Line { x0: x + p.x, y0: y, x1: x + p.x + p.width, y1: y, thickness: g, color: t.color, dash: Dash::Solid });
             };
-            if t.subrayado {
-                raya(base + t.tam * 0.12);
+            if t.underline {
+                rule(base + t.size * 0.12);
             }
-            if t.tachado {
-                raya(y - t.tam * 0.27);
+            if t.strike {
+                rule(y - t.size * 0.27);
             }
         }
     }
-    fn medir(&mut self, t: &[Tramo], defecto: usize) {
-        let m = |s: &mut Self, t: &Tramo| {
-            s.asc = s.asc.max((t.cara.ascenso + t.cara.entrelinea + t.sube.max(0.)) * t.tam);
-            s.desc = s.desc.max((t.cara.descenso - t.sube.min(0.)) * t.tam);
+    fn measure(&mut self, t: &[Run], default: usize) {
+        let m = |s: &mut Self, t: &Run| {
+            s.asc = s.asc.max((t.face.ascent + t.face.line_gap + t.rise.max(0.)) * t.size);
+            s.desc = s.desc.max((t.face.descent - t.rise.min(0.)) * t.size);
         };
-        if self.piezas.is_empty() {
-            if let Some(t) = t.get(defecto) {
+        if self.pieces.is_empty() {
+            if let Some(t) = t.get(default) {
                 m(self, t);
             }
         }
-        for i in 0..self.piezas.len() {
-            m(self, &t[self.piezas[i].tramo]);
+        for i in 0..self.pieces.len() {
+            m(self, &t[self.pieces[i].run]);
         }
-        self.ancho = self.piezas.last().map_or(0., |p| p.x + p.ancho);
+        self.width = self.pieces.last().map_or(0., |p| p.x + p.width);
     }
 }
 
-/// Splits into lines. Without `ancho`, line breaks do not count.
-/// Stops splitting once it goes past `tope` in height: the rest would not be seen.
-pub fn componer(t: &[Tramo], ancho: Option<f32>, tope: f32, f: &mut Fuentes) -> Vec<Linea> {
+/// Splits into lines. Without `width`, line breaks do not count.
+/// Stops splitting once it goes past `cap` in height: the rest would not be seen.
+pub fn compose(t: &[Run], width: Option<f32>, cap: f32, f: &mut Fonts) -> Vec<Line> {
     const MAX: usize = 2000;
-    let mut alto = 0f32;
-    let mut v = vec![Linea::default()];
+    let mut height = 0f32;
+    let mut v = vec![Line::default()];
     let mut x = 0.;
     for (k, r) in t.iter().enumerate() {
-        let Some(w) = ancho else {
-            let s: String = r.texto.chars().filter(|c| *c != '\n' && *c != '\r').take(4000).collect();
+        let Some(w) = width else {
+            let s: String = r.text.chars().filter(|c| *c != '\n' && *c != '\r').take(4000).collect();
             if !s.is_empty() {
-                let forma = f.formar(&r.cara, &s);
-                let a = forma.ancho * r.tam;
-                v[0].piezas.push(Pieza { x, ancho: a, tramo: k, forma });
+                let shape = f.shape_text(&r.face, &s);
+                let a = shape.width * r.size;
+                v[0].pieces.push(Piece { x, width: a, run: k, shape });
                 x += a;
             }
             continue;
         };
-        for (i, parrafo) in r.texto.split('\n').enumerate() {
-            if v.len() > MAX || alto > tope {
+        for (i, paragraph) in r.text.split('\n').enumerate() {
+            if v.len() > MAX || height > cap {
                 break;
             }
             if i > 0 {
                 let u = v.last_mut().expect("hay línea");
-                u.medir(t, k);
-                alto += u.alto();
-                v.push(Linea::default());
+                u.measure(t, k);
+                height += u.height();
+                v.push(Line::default());
                 x = 0.;
             }
-            for pal in parrafo.trim_end_matches('\r').split_inclusive(|c| c == ' ' || c == '-') {
-                let mut resto = pal;
+            for word in paragraph.trim_end_matches('\r').split_inclusive(|c| c == ' ' || c == '-') {
+                let mut rest = word;
                 // A huge word is measured in pieces, always longer than a line.
-                let trozo = ((w / r.tam.max(0.1)) as usize * 4 + 8).clamp(16, 1000);
-                while !resto.is_empty() && v.len() <= MAX && alto <= tope {
-                    let corte = resto.char_indices().nth(trozo).map_or(resto.len(), |c| c.0);
-                    let (todo, cola) = (resto, &resto[corte..]);
-                    let resto_t = &todo[..corte];
-                    let forma = f.formar(&r.cara, resto_t);
-                    let a = forma.ancho * r.tam;
-                    let sin = if resto_t.ends_with(' ') { f.ancho(&r.cara, resto_t.trim_end()) * r.tam } else { a };
-                    let mut pon = |x: &mut f32, forma: Arc<Forma>, a| {
-                        v.last_mut().expect("hay línea").piezas.push(Pieza { x: *x, ancho: a, tramo: k, forma });
+                let chunk = ((w / r.size.max(0.1)) as usize * 4 + 8).clamp(16, 1000);
+                while !rest.is_empty() && v.len() <= MAX && height <= cap {
+                    let cut = rest.char_indices().nth(chunk).map_or(rest.len(), |c| c.0);
+                    let (all, queue) = (rest, &rest[cut..]);
+                    let rest_text = &all[..cut];
+                    let shape = f.shape_text(&r.face, rest_text);
+                    let a = shape.width * r.size;
+                    let sin = if rest_text.ends_with(' ') { f.width(&r.face, rest_text.trim_end()) * r.size } else { a };
+                    let mut put = |x: &mut f32, shape: Arc<Shape>, a| {
+                        v.last_mut().expect("hay línea").pieces.push(Piece { x: *x, width: a, run: k, shape });
                         *x += a;
                     };
                     if x + sin <= w + 0.01 {
-                        pon(&mut x, forma, a);
-                        resto = cola;
+                        put(&mut x, shape, a);
+                        rest = queue;
                         continue;
                     }
                     if x > 0. {
                         let u = v.last_mut().expect("hay línea");
-                        u.medir(t, k);
-                        alto += u.alto();
-                        v.push(Linea::default());
+                        u.measure(t, k);
+                        height += u.height();
+                        v.push(Line::default());
                         x = 0.;
                         continue;
                     }
-                    let mut b = forma.byte_en((w / r.tam - 0.3).max(0.));
-                    b = b.min(resto_t.len());
-                    while b > 0 && !resto.is_char_boundary(b) {
+                    let mut b = shape.byte_at((w / r.size - 0.3).max(0.));
+                    b = b.min(rest_text.len());
+                    while b > 0 && !rest.is_char_boundary(b) {
                         b -= 1;
                     }
-                    let b = if b == 0 { resto.chars().next().map_or(1, char::len_utf8) } else { b };
-                    let forma = f.formar(&r.cara, &resto[..b]);
-                    let a = forma.ancho * r.tam;
-                    pon(&mut x, forma, a);
-                    resto = &resto[b..];
+                    let b = if b == 0 { rest.chars().next().map_or(1, char::len_utf8) } else { b };
+                    let shape = f.shape_text(&r.face, &rest[..b]);
+                    let a = shape.width * r.size;
+                    put(&mut x, shape, a);
+                    rest = &rest[b..];
                 }
             }
         }
     }
-    v.last_mut().expect("hay línea").medir(t, t.len().saturating_sub(1));
+    v.last_mut().expect("hay línea").measure(t, t.len().saturating_sub(1));
     v
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    fn tramo(s: &str, f: &mut Fuentes) -> Vec<Tramo> {
-        vec![Tramo { texto: s.into(), cara: f.buscar("Carlito", false, false), tam: 15., color: 0, subrayado: false, tachado: false, sube: 0. }]
+    fn run(s: &str, f: &mut Fonts) -> Vec<Run> {
+        vec![Run { text: s.into(), face: f.find("Carlito", false, false), size: 15., color: 0, underline: false, strike: false, rise: 0. }]
     }
     #[test]
-    fn palabra_enorme() {
-        let mut f = Fuentes::default();
-        let t = tramo(&"QUJDRE".repeat(5000), &mut f);
+    fn huge_word() {
+        let mut f = Fonts::default();
+        let t = run(&"QUJDRE".repeat(5000), &mut f);
         let i = std::time::Instant::now();
-        let v = componer(&t, Some(80.), 30., &mut f);
-        assert!((2..5).contains(&v.len()) && v.iter().all(|l| l.ancho <= 80.1));
-        let v = componer(&t, Some(80.), f32::INFINITY, &mut f);
-        assert!(v.len() > 1000 && v.iter().all(|l| l.ancho <= 80.1));
+        let v = compose(&t, Some(80.), 30., &mut f);
+        assert!((2..5).contains(&v.len()) && v.iter().all(|l| l.width <= 80.1));
+        let v = compose(&t, Some(80.), f32::INFINITY, &mut f);
+        assert!(v.len() > 1000 && v.iter().all(|l| l.width <= 80.1));
         assert!(i.elapsed().as_secs() < 5);
     }
     #[test]
-    fn no_pierde_letras() {
-        let mut f = Fuentes::default();
+    fn loses_no_letters() {
+        let mut f = Fonts::default();
         let s = format!("iii {} fin\nñandú-{}", "i".repeat(300), "ñ".repeat(90));
-        let t = tramo(&s, &mut f);
-        let v = componer(&t, Some(60.), f32::INFINITY, &mut f);
-        let u: String = v.iter().flat_map(|l| l.piezas.iter().map(|p| p.forma.texto.to_string())).collect();
+        let t = run(&s, &mut f);
+        let v = compose(&t, Some(60.), f32::INFINITY, &mut f);
+        let u: String = v.iter().flat_map(|l| l.pieces.iter().map(|p| p.shape.text.to_string())).collect();
         assert_eq!(u, s.replace('\n', ""));
     }
 }

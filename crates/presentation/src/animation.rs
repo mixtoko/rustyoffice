@@ -2,146 +2,146 @@
 //! slideshow and can be added from the editor, starting on click, with the previous effect or
 //! after it; deleting shapes drops the effects that pointed at them, because PowerPoint reports
 //! as damaged a file that animates missing shapes.
-use crate::transicion::Dir;
-use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
+use crate::transition::Direction;
+use ooxml::tree::{insert, Tree, Elem, Child};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// At most this many click steps per slide.
-const MAX_PASOS: usize = 500;
+const MAX_STEPS: usize = 500;
 
 /// How a shape comes in or goes out.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Efecto {
+pub enum Effect {
     #[default]
-    Aparecer,
-    Desvanecer,
+    Appear,
+    Fade,
     /// Flies in from that side (or out towards it).
-    Volar(Dir),
+    FlyIn(Direction),
     /// Uncovered from that side.
-    Barrido(Dir),
+    Wipe(Direction),
     Zoom,
     /// Emphasis: grows a little and back.
-    Pulso,
+    Pulse,
     /// Emphasis: one full turn.
-    Girar,
+    Rotate,
     /// Motion path in a straight line, in thousandths of the slide's width and height.
-    Trayecto(i16, i16),
+    MotionPath(i16, i16),
 }
-impl Efecto {
+impl Effect {
     /// Emphasis and motion paths: they do not show or hide the shape.
-    pub fn enfasis(self) -> bool {
-        matches!(self, Efecto::Pulso | Efecto::Girar | Efecto::Trayecto(..))
+    pub fn emphasis(self) -> bool {
+        matches!(self, Effect::Pulse | Effect::Rotate | Effect::MotionPath(..))
     }
-    fn clase(self, salida: bool) -> &'static str {
+    fn class(self, output: bool) -> &'static str {
         match self {
-            Efecto::Pulso | Efecto::Girar => "emph",
-            Efecto::Trayecto(..) => "path",
-            _ if salida => "exit",
+            Effect::Pulse | Effect::Rotate => "emph",
+            Effect::MotionPath(..) => "path",
+            _ if output => "exit",
             _ => "entr",
         }
     }
 }
 /// When an effect starts.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Inicio {
+pub enum Start {
     #[default]
-    Clic,
-    ConAnterior,
-    TrasAnterior,
+    Click,
+    WithPrevious,
+    AfterPrevious,
 }
 /// One shape's effect within a click.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Animo {
+pub struct Animation {
     /// Top-level shape tree id.
     pub id: u32,
-    pub efecto: Efecto,
+    pub effect: Effect,
     /// Exit instead of entrance.
-    pub salida: bool,
-    pub inicio: Inicio,
+    pub output: bool,
+    pub start: Start,
     /// Within its click, how many "after previous" waits come before it.
-    pub fase: u8,
+    pub phase: u8,
 }
 /// What happens on each click.
-pub type Pasos = Vec<Vec<Animo>>;
+pub type Steps = Vec<Vec<Animation>>;
 
 /// Effects offered in the editor: name, effect.
-pub const EFECTOS: [(&str, Efecto); 5] = [("Aparecer", Efecto::Aparecer), ("Desvanecer", Efecto::Desvanecer), ("Volar", Efecto::Volar(Dir::Aba)), ("Barrido", Efecto::Barrido(Dir::Izq)), ("Zoom", Efecto::Zoom)];
+pub const EFFECTS: [(&str, Effect); 5] = [("Aparecer", Effect::Appear), ("Desvanecer", Effect::Fade), ("Volar", Effect::FlyIn(Direction::Down)), ("Barrido", Effect::Wipe(Direction::Left)), ("Zoom", Effect::Zoom)];
 /// Emphasis and motion paths offered in the editor.
-pub const ENFASIS: [(&str, Efecto); 6] = [
-    ("Pulso", Efecto::Pulso),
-    ("Girar", Efecto::Girar),
-    ("Trayectoria a la derecha", Efecto::Trayecto(250, 0)),
-    ("Trayectoria a la izquierda", Efecto::Trayecto(-250, 0)),
-    ("Trayectoria hacia abajo", Efecto::Trayecto(0, 250)),
-    ("Trayectoria hacia arriba", Efecto::Trayecto(0, -250)),
+pub const EMPHASIS: [(&str, Effect); 6] = [
+    ("Pulso", Effect::Pulse),
+    ("Girar", Effect::Rotate),
+    ("Trayectoria a la derecha", Effect::MotionPath(250, 0)),
+    ("Trayectoria a la izquierda", Effect::MotionPath(-250, 0)),
+    ("Trayectoria hacia abajo", Effect::MotionPath(0, 250)),
+    ("Trayectoria hacia arriba", Effect::MotionPath(0, -250)),
 ];
 
 /// Side from a PowerPoint preset subtype (1 top, 2 right, 4 bottom, 8 left).
-fn lado(sub: Option<&str>, defecto: Dir) -> Dir {
+fn side(sub: Option<&str>, default: Direction) -> Direction {
     match sub.and_then(|s| s.parse::<u32>().ok()) {
-        Some(1) => Dir::Arr,
-        Some(2) => Dir::Der,
-        Some(4) => Dir::Aba,
-        Some(8) => Dir::Izq,
-        _ => defecto,
+        Some(1) => Direction::Up,
+        Some(2) => Direction::Right,
+        Some(4) => Direction::Down,
+        Some(8) => Direction::Left,
+        _ => default,
     }
 }
-fn subtipo(d: Dir) -> u32 {
+fn subtype(d: Direction) -> u32 {
     match d {
-        Dir::Arr => 1,
-        Dir::Der => 2,
-        Dir::Aba => 4,
-        Dir::Izq => 8,
+        Direction::Up => 1,
+        Direction::Right => 2,
+        Direction::Down => 4,
+        Direction::Left => 8,
     }
 }
 /// End point of a motion path (`M 0 0 L 0.25 0 E`), in thousandths of the slide.
-fn fin_de_camino(d: &str) -> Option<(i16, i16)> {
+fn path_end(d: &str) -> Option<(i16, i16)> {
     let n: Vec<f32> = d.split(|c: char| c.is_whitespace() || c == ',').filter_map(|x| x.parse::<f32>().ok()).filter(|x| x.is_finite()).collect();
     let (x, y) = (n.get(n.len().checked_sub(2)?)?, n.last()?);
     let c = |v: f32| (v * 1000.).round().clamp(-30000., 30000.) as i16;
     Some((c(*x), c(*y)))
 }
 /// The effect of a preset, or `None` for what is not one of ours.
-fn efecto_de(c: &Elem) -> Option<(Efecto, bool)> {
-    let salida = match c.atr("presetClass").as_deref() {
+fn effect_of(c: &Elem) -> Option<(Effect, bool)> {
+    let output = match c.attr("presetClass").as_deref() {
         Some("entr") => false,
         Some("exit") => true,
         Some("emph") => {
             // By what it does: a turn, or else a pulse (its look in the show).
-            let mut gira = false;
-            c.recorrer(&mut |e| gira |= e.es("animRot"));
-            return Some((if gira { Efecto::Girar } else { Efecto::Pulso }, false));
+            let mut rotates = false;
+            c.walk(&mut |e| rotates |= e.is("animRot"));
+            return Some((if rotates { Effect::Rotate } else { Effect::Pulse }, false));
         }
         Some("path") => {
-            let mut fin = None;
-            c.recorrer(&mut |e| {
-                if fin.is_none() && e.es("animMotion") {
-                    fin = e.atr("path").and_then(|d| fin_de_camino(&d));
+            let mut end = None;
+            c.walk(&mut |e| {
+                if end.is_none() && e.is("animMotion") {
+                    end = e.attr("path").and_then(|d| path_end(&d));
                 }
             });
-            return fin.map(|(x, y)| (Efecto::Trayecto(x, y), false));
+            return end.map(|(x, y)| (Effect::MotionPath(x, y), false));
         }
         _ => return None,
     };
-    let sub = c.atr("presetSubtype");
-    let e = match c.atr("presetID").and_then(|p| p.parse::<u32>().ok()) {
-        Some(2 | 7 | 12) => Efecto::Volar(lado(sub.as_deref(), Dir::Aba)),
-        Some(22) => Efecto::Barrido(lado(sub.as_deref(), Dir::Izq)),
-        Some(23 | 53 | 31) => Efecto::Zoom,
-        Some(10 | 9 | 16 | 17 | 18 | 3 | 4 | 5 | 6 | 8 | 13 | 14 | 21 | 26) => Efecto::Desvanecer,
-        _ => Efecto::Aparecer,
+    let sub = c.attr("presetSubtype");
+    let e = match c.attr("presetID").and_then(|p| p.parse::<u32>().ok()) {
+        Some(2 | 7 | 12) => Effect::FlyIn(side(sub.as_deref(), Direction::Down)),
+        Some(22) => Effect::Wipe(side(sub.as_deref(), Direction::Left)),
+        Some(23 | 53 | 31) => Effect::Zoom,
+        Some(10 | 9 | 16 | 17 | 18 | 3 | 4 | 5 | 6 | 8 | 13 | 14 | 21 | 26) => Effect::Fade,
+        _ => Effect::Appear,
     };
-    Some((e, salida))
+    Some((e, output))
 }
 
 /// `cNvPr` ids inside each top-level shape, mapped to that shape's tree id.
-fn formas(raiz: &Elem) -> BTreeMap<String, u32> {
+fn shapes(root: &Elem) -> BTreeMap<String, u32> {
     let mut m = BTreeMap::new();
-    let Some(t) = raiz.hijo("cSld").and_then(|c| c.hijo("spTree")) else { return m };
-    for f in t.elems().filter(|e| !e.es("nvGrpSpPr") && !e.es("grpSpPr")) {
-        f.recorrer(&mut |e| {
-            if e.es("cNvPr") {
-                if let Some(id) = e.atr("id") {
+    let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) else { return m };
+    for f in t.elems().filter(|e| !e.is("nvGrpSpPr") && !e.is("grpSpPr")) {
+        f.walk(&mut |e| {
+            if e.is("cNvPr") {
+                if let Some(id) = e.attr("id") {
                     m.entry(id).or_insert(f.id);
                 }
             }
@@ -152,19 +152,19 @@ fn formas(raiz: &Elem) -> BTreeMap<String, u32> {
 
 fn spids(e: &Elem) -> Vec<String> {
     let mut v = vec![];
-    e.recorrer(&mut |x| {
-        if x.es("spTgt") {
-            v.extend(x.atr("spid"));
+    e.walk(&mut |x| {
+        if x.is("spTgt") {
+            v.extend(x.attr("spid"));
         }
     });
     v
 }
 
 /// Main sequence: the one that advances on clicks.
-fn principal(raiz: &Elem) -> Option<&Elem> {
+fn primary(root: &Elem) -> Option<&Elem> {
     let mut r = None;
-    raiz.hijo("timing")?.recorrer(&mut |e| {
-        if r.is_none() && e.es("seq") && e.hijo("cTn").is_some_and(|c| c.atr("nodeType").as_deref() == Some("mainSeq")) {
+    root.child("timing")?.walk(&mut |e| {
+        if r.is_none() && e.is("seq") && e.child("cTn").is_some_and(|c| c.attr("nodeType").as_deref() == Some("mainSeq")) {
             r = Some(e);
         }
     });
@@ -172,51 +172,51 @@ fn principal(raiz: &Elem) -> Option<&Elem> {
 }
 
 /// Effects in click order.
-pub fn efectos(raiz: &Elem) -> Pasos {
-    let Some(seq) = principal(raiz) else { return vec![] };
-    let mapa = formas(raiz);
-    let Some(lista) = seq.hijo("cTn").and_then(|c| c.hijo("childTnLst")) else { return vec![] };
-    let mut vistas = BTreeSet::new();
-    let mut pasos = vec![];
-    for clic in lista.elems().filter(|e| e.es("par")).take(MAX_PASOS) {
-        let mut paso = vec![];
-        let mut fase = 0u8;
-        clic.recorrer(&mut |e| {
-            let Some(c) = e.hijo("cTn").filter(|_| e.es("par")) else { return };
-            let Some((efecto, salida)) = efecto_de(c) else { return };
-            let inicio = match c.atr("nodeType").as_deref() {
-                Some("withEffect") => Inicio::ConAnterior,
-                Some("afterEffect") => Inicio::TrasAnterior,
-                _ => Inicio::Clic,
+pub fn effects(root: &Elem) -> Steps {
+    let Some(seq) = primary(root) else { return vec![] };
+    let mapping = shapes(root);
+    let Some(list) = seq.child("cTn").and_then(|c| c.child("childTnLst")) else { return vec![] };
+    let mut views = BTreeSet::new();
+    let mut steps = vec![];
+    for click in list.elems().filter(|e| e.is("par")).take(MAX_STEPS) {
+        let mut step = vec![];
+        let mut phase = 0u8;
+        click.walk(&mut |e| {
+            let Some(c) = e.child("cTn").filter(|_| e.is("par")) else { return };
+            let Some((effect, output)) = effect_of(c) else { return };
+            let start = match c.attr("nodeType").as_deref() {
+                Some("withEffect") => Start::WithPrevious,
+                Some("afterEffect") => Start::AfterPrevious,
+                _ => Start::Click,
             };
-            if inicio == Inicio::TrasAnterior && !paso.is_empty() {
-                fase = fase.saturating_add(1).min(20);
+            if start == Start::AfterPrevious && !step.is_empty() {
+                phase = phase.saturating_add(1).min(20);
             }
             for s in spids(e) {
-                if let Some(id) = mapa.get(&s) {
+                if let Some(id) = mapping.get(&s) {
                     // One entrance and one exit per shape: later ones would contradict them.
-                    if efecto.enfasis() || vistas.insert((*id, salida)) {
-                        paso.push(Animo { id: *id, efecto, salida, inicio, fase });
+                    if effect.emphasis() || views.insert((*id, output)) {
+                        step.push(Animation { id: *id, effect, output, start, phase });
                     }
                 }
             }
         });
-        if !paso.is_empty() {
-            pasos.push(paso);
+        if !step.is_empty() {
+            steps.push(step);
         }
     }
-    pasos
+    steps
 }
 
-/// Whether a shape is visible after `clic` clicks of these steps.
-pub fn visible(pasos: &Pasos, id: u32, clic: usize) -> bool {
-    pasos.iter().enumerate().all(|(j, p)| p.iter().filter(|a| a.id == id && !a.efecto.enfasis()).all(|a| if a.salida { j >= clic } else { j < clic }))
+/// Whether a shape is visible after `click` clicks of these steps.
+pub fn visible(steps: &Steps, id: u32, click: usize) -> bool {
+    steps.iter().enumerate().all(|(j, p)| p.iter().filter(|a| a.id == id && !a.effect.emphasis()).all(|a| if a.output { j >= click } else { j < click }))
 }
-/// Where the motion paths of the first `clic` clicks have taken a shape, in thousandths.
-pub fn desplazamiento(pasos: &Pasos, id: u32, clic: usize) -> (i32, i32) {
+/// Where the motion paths of the first `click` clicks have taken a shape, in thousandths.
+pub fn offset(steps: &Steps, id: u32, click: usize) -> (i32, i32) {
     let mut d = (0, 0);
-    for a in pasos.iter().take(clic).flatten().filter(|a| a.id == id) {
-        if let Efecto::Trayecto(x, y) = a.efecto {
+    for a in steps.iter().take(click).flatten().filter(|a| a.id == id) {
+        if let Effect::MotionPath(x, y) = a.effect {
             d = (d.0 + x as i32, d.1 + y as i32);
         }
     }
@@ -224,258 +224,258 @@ pub fn desplazamiento(pasos: &Pasos, id: u32, clic: usize) -> (i32, i32) {
 }
 
 /// XML of one click with one effect per shape. `ids`: `cNvPr` ids; `n`: first free `cTn` id.
-fn clic_xml(p: &str, ids: &[String], efecto: Efecto, salida: bool, n: &mut u32) -> String {
-    let mut sig = || {
+fn click_xml(p: &str, ids: &[String], effect: Effect, output: bool, n: &mut u32) -> String {
+    let mut next = || {
         *n += 1;
         *n - 1
     };
-    let (raiz, grupo) = (sig(), sig());
-    let mut dentro = String::new();
-    let clase = efecto.clase(salida);
-    let vis = if salida { "hidden" } else { "visible" };
-    let (preset, sub) = match efecto {
-        Efecto::Pulso => (26, 0),
-        Efecto::Girar => (8, 0),
-        Efecto::Trayecto(..) => (42, 0),
-        Efecto::Aparecer => (1, 0),
-        Efecto::Desvanecer => (10, 0),
-        Efecto::Volar(d) => (2, subtipo(d)),
-        Efecto::Barrido(d) => (22, subtipo(d)),
-        Efecto::Zoom => (53, 16),
+    let (root, group) = (next(), next());
+    let mut inside = String::new();
+    let class = effect.class(output);
+    let vis = if output { "hidden" } else { "visible" };
+    let (preset, sub) = match effect {
+        Effect::Pulse => (26, 0),
+        Effect::Rotate => (8, 0),
+        Effect::MotionPath(..) => (42, 0),
+        Effect::Appear => (1, 0),
+        Effect::Fade => (10, 0),
+        Effect::FlyIn(d) => (2, subtype(d)),
+        Effect::Wipe(d) => (22, subtype(d)),
+        Effect::Zoom => (53, 16),
     };
     for (k, s) in ids.iter().enumerate() {
         let tgt = format!("<{p}:tgtEl><{p}:spTgt spid=\"{s}\"/></{p}:tgtEl>");
         // Exits hide the shape at the end; entrances show it at the start.
-        let retraso = if salida && efecto != Efecto::Aparecer { 499 } else { 0 };
-        let set = format!("<{p}:set><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"1\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"{retraso}\"/></{p}:stCondLst></{p}:cTn>{tgt}<{p}:attrNameLst><{p}:attrName>style.visibility</{p}:attrName></{p}:attrNameLst></{p}:cBhvr><{p}:to><{p}:strVal val=\"{vis}\"/></{p}:to></{p}:set>", sig());
+        let delay = if output && effect != Effect::Appear { 499 } else { 0 };
+        let set = format!("<{p}:set><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"1\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"{delay}\"/></{p}:stCondLst></{p}:cTn>{tgt}<{p}:attrNameLst><{p}:attrName>style.visibility</{p}:attrName></{p}:attrNameLst></{p}:cBhvr><{p}:to><{p}:strVal val=\"{vis}\"/></{p}:to></{p}:set>", next());
         let anim = |attr: &str, de: &str, a: &str, id: u32| format!("<{p}:anim calcmode=\"lin\" valueType=\"num\"><{p}:cBhvr additive=\"base\"><{p}:cTn id=\"{id}\" dur=\"500\" fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>{attr}</{p}:attrName></{p}:attrNameLst></{p}:cBhvr><{p}:tavLst><{p}:tav tm=\"0\"><{p}:val><{p}:strVal val=\"{de}\"/></{p}:val></{p}:tav><{p}:tav tm=\"100000\"><{p}:val><{p}:strVal val=\"{a}\"/></{p}:val></{p}:tav></{p}:tavLst></{p}:anim>");
-        let filtro = |f: &str, id: u32| format!("<{p}:animEffect transition=\"{}\" filter=\"{f}\"><{p}:cBhvr><{p}:cTn id=\"{id}\" dur=\"500\"/>{tgt}</{p}:cBhvr></{p}:animEffect>", if salida { "out" } else { "in" });
-        let cuerpo = match efecto {
-            Efecto::Pulso => format!("<{p}:animScale><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"250\" autoRev=\"1\" fill=\"hold\"/>{tgt}</{p}:cBhvr><{p}:by x=\"105000\" y=\"105000\"/></{p}:animScale>", sig()),
-            Efecto::Girar => format!("<{p}:animRot by=\"21600000\"><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"2000\" fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>r</{p}:attrName></{p}:attrNameLst></{p}:cBhvr></{p}:animRot>", sig()),
-            Efecto::Trayecto(x, y) => format!(
+        let filter = |f: &str, id: u32| format!("<{p}:animEffect transition=\"{}\" filter=\"{f}\"><{p}:cBhvr><{p}:cTn id=\"{id}\" dur=\"500\"/>{tgt}</{p}:cBhvr></{p}:animEffect>", if output { "out" } else { "in" });
+        let body = match effect {
+            Effect::Pulse => format!("<{p}:animScale><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"250\" autoRev=\"1\" fill=\"hold\"/>{tgt}</{p}:cBhvr><{p}:by x=\"105000\" y=\"105000\"/></{p}:animScale>", next()),
+            Effect::Rotate => format!("<{p}:animRot by=\"21600000\"><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"2000\" fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>r</{p}:attrName></{p}:attrNameLst></{p}:cBhvr></{p}:animRot>", next()),
+            Effect::MotionPath(x, y) => format!(
                 "<{p}:animMotion origin=\"layout\" path=\"M 0 0 L {} {} E\" pathEditMode=\"relative\" ptsTypes=\"\"><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"2000\" fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>ppt_x</{p}:attrName><{p}:attrName>ppt_y</{p}:attrName></{p}:attrNameLst></{p}:cBhvr><{p}:rCtr x=\"{}\" y=\"{}\"/></{p}:animMotion>",
                 x as f32 / 1000.,
                 y as f32 / 1000.,
-                sig(),
+                next(),
                 x as i32 * 50,
                 y as i32 * 50
             ),
-            Efecto::Aparecer => set.clone(),
-            Efecto::Desvanecer => {
-                let f = filtro("fade", sig());
-                if salida { format!("{f}{set}") } else { format!("{set}{f}") }
+            Effect::Appear => set.clone(),
+            Effect::Fade => {
+                let f = filter("fade", next());
+                if output { format!("{f}{set}") } else { format!("{set}{f}") }
             }
-            Efecto::Volar(d) => {
-                let fuera = match d {
-                    Dir::Izq => ("ppt_x", "0-#ppt_w/2"),
-                    Dir::Der => ("ppt_x", "1+#ppt_w/2"),
-                    Dir::Arr => ("ppt_y", "0-#ppt_h/2"),
-                    Dir::Aba => ("ppt_y", "1+#ppt_h/2"),
+            Effect::FlyIn(d) => {
+                let outside = match d {
+                    Direction::Left => ("ppt_x", "0-#ppt_w/2"),
+                    Direction::Right => ("ppt_x", "1+#ppt_w/2"),
+                    Direction::Up => ("ppt_y", "0-#ppt_h/2"),
+                    Direction::Down => ("ppt_y", "1+#ppt_h/2"),
                 };
-                let (otro, quieto) = if fuera.0 == "ppt_x" { ("ppt_y", "#ppt_y") } else { ("ppt_x", "#ppt_x") };
-                let mio = format!("#{}", fuera.0);
-                let (a, b) = if salida { (mio.as_str(), fuera.1) } else { (fuera.1, mio.as_str()) };
-                let m = format!("{}{}", anim(fuera.0, a, b, sig()), anim(otro, quieto, quieto, sig()));
-                if salida { format!("{m}{set}") } else { format!("{set}{m}") }
+                let (other, still) = if outside.0 == "ppt_x" { ("ppt_y", "#ppt_y") } else { ("ppt_x", "#ppt_x") };
+                let is_own = format!("#{}", outside.0);
+                let (a, b) = if output { (is_own.as_str(), outside.1) } else { (outside.1, is_own.as_str()) };
+                let m = format!("{}{}", anim(outside.0, a, b, next()), anim(other, still, still, next()));
+                if output { format!("{m}{set}") } else { format!("{set}{m}") }
             }
-            Efecto::Barrido(d) => {
+            Effect::Wipe(d) => {
                 // The filter names the direction the edge travels.
                 let f = match d {
-                    Dir::Izq => "wipe(right)",
-                    Dir::Der => "wipe(left)",
-                    Dir::Arr => "wipe(down)",
-                    Dir::Aba => "wipe(up)",
+                    Direction::Left => "wipe(right)",
+                    Direction::Right => "wipe(left)",
+                    Direction::Up => "wipe(down)",
+                    Direction::Down => "wipe(up)",
                 };
-                let f = filtro(f, sig());
-                if salida { format!("{f}{set}") } else { format!("{set}{f}") }
+                let f = filter(f, next());
+                if output { format!("{f}{set}") } else { format!("{set}{f}") }
             }
-            Efecto::Zoom => {
-                let (a, b) = if salida { (("#ppt_w", "0"), ("#ppt_h", "0")) } else { (("0", "#ppt_w"), ("0", "#ppt_h")) };
-                let m = format!("{}{}{}", anim("ppt_w", a.0, a.1, sig()), anim("ppt_h", b.0, b.1, sig()), filtro("fade", sig()));
-                if salida { format!("{m}{set}") } else { format!("{set}{m}") }
+            Effect::Zoom => {
+                let (a, b) = if output { (("#ppt_w", "0"), ("#ppt_h", "0")) } else { (("0", "#ppt_w"), ("0", "#ppt_h")) };
+                let m = format!("{}{}{}", anim("ppt_w", a.0, a.1, next()), anim("ppt_h", b.0, b.1, next()), filter("fade", next()));
+                if output { format!("{m}{set}") } else { format!("{set}{m}") }
             }
         };
-        let tipo = if k == 0 { "clickEffect" } else { "withEffect" };
-        let grp = match clase {
+        let kind = if k == 0 { "clickEffect" } else { "withEffect" };
+        let grp = match class {
             "entr" => 0,
             "exit" => 1,
             "emph" => 2,
             _ => 3,
         };
-        dentro += &format!("<{p}:par><{p}:cTn id=\"{}\" presetID=\"{preset}\" presetClass=\"{clase}\" presetSubtype=\"{sub}\" fill=\"hold\" grpId=\"{grp}\" nodeType=\"{tipo}\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{cuerpo}</{p}:childTnLst></{p}:cTn></{p}:par>", sig());
+        inside += &format!("<{p}:par><{p}:cTn id=\"{}\" presetID=\"{preset}\" presetClass=\"{class}\" presetSubtype=\"{sub}\" fill=\"hold\" grpId=\"{grp}\" nodeType=\"{kind}\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{body}</{p}:childTnLst></{p}:cTn></{p}:par>", next());
     }
-    format!("<{p}:par><{p}:cTn id=\"{raiz}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"indefinite\"/></{p}:stCondLst><{p}:childTnLst><{p}:par><{p}:cTn id=\"{grupo}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{dentro}</{p}:childTnLst></{p}:cTn></{p}:par></{p}:childTnLst></{p}:cTn></{p}:par>")
+    format!("<{p}:par><{p}:cTn id=\"{root}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"indefinite\"/></{p}:stCondLst><{p}:childTnLst><{p}:par><{p}:cTn id=\"{group}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{inside}</{p}:childTnLst></{p}:cTn></{p}:par></{p}:childTnLst></{p}:cTn></{p}:par>")
 }
 
 /// Adds a click at the end of the main sequence that brings in (or takes out, or emphasises)
 /// these shapes, replacing the entrance (or exit) they already had.
-pub(crate) fn anadir(a: &mut Arbol, formas_ids: &[u32], efecto: Efecto, salida: bool) -> Result<(), String> {
-    let p = a.raiz.prefijo().to_string();
-    let t = a.raiz.hijo("cSld").and_then(|c| c.hijo("spTree")).ok_or("diapositiva sin formas")?;
+pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool) -> Result<(), String> {
+    let p = a.root.prefix().to_string();
+    let t = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
     // cNvPr id and whether it is a shape with text, for the build list.
     let mut ids = vec![];
-    for f in t.elems().filter(|f| formas_ids.contains(&f.id)) {
-        let c = f.elems().next().and_then(|nv| nv.hijo("cNvPr")).and_then(|c| c.atr("id"));
+    for f in t.elems().filter(|f| shape_ids.contains(&f.id)) {
+        let c = f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("id"));
         if let Some(c) = c {
-            ids.push((c, f.es("sp") && f.hijo("txBody").is_some()));
+            ids.push((c, f.is("sp") && f.child("txBody").is_some()));
         }
     }
     if ids.is_empty() {
         return Err("elige una forma para animarla".into());
     }
-    let quitar: BTreeSet<String> = ids.iter().map(|x| x.0.clone()).collect();
+    let remove: BTreeSet<String> = ids.iter().map(|x| x.0.clone()).collect();
     // A shape comes in and goes out once; emphasis and paths add up.
-    if !efecto.enfasis() {
-        quitar_clase(&mut a.raiz, &quitar, Some(efecto.clase(salida)));
+    if !effect.emphasis() {
+        remove_class(&mut a.root, &remove, Some(effect.class(output)));
     }
     let mut n = 1;
-    if let Some(tm) = a.raiz.hijo("timing") {
-        tm.recorrer(&mut |e| {
-            if e.es("cTn") {
-                n = n.max(e.atr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0) + 1);
+    if let Some(tm) = a.root.child("timing") {
+        tm.walk(&mut |e| {
+            if e.is("cTn") {
+                n = n.max(e.attr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0) + 1);
             }
         });
     }
-    let solo: Vec<String> = ids.iter().map(|x| x.0.clone()).collect();
-    if a.raiz.hijo("timing").is_none() {
+    let only: Vec<String> = ids.iter().map(|x| x.0.clone()).collect();
+    if a.root.child("timing").is_none() {
         let mut n = n.max(3);
-        let clic = clic_xml(&p, &solo, efecto, salida, &mut n);
-        let s = format!("<{p}:timing><{p}:tnLst><{p}:par><{p}:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><{p}:childTnLst><{p}:seq concurrent=\"1\" nextAc=\"seek\"><{p}:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><{p}:childTnLst>{clic}</{p}:childTnLst></{p}:cTn><{p}:prevCondLst><{p}:cond evt=\"onPrev\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:prevCondLst><{p}:nextCondLst><{p}:cond evt=\"onNext\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:nextCondLst></{p}:seq></{p}:childTnLst></{p}:cTn></{p}:par></{p}:tnLst></{p}:timing>");
-        let e = a.de_texto(&s);
-        insertar(&mut a.raiz, e, &["cSld", "clrMapOvr", "transition", "timing", "extLst"]);
+        let click = click_xml(&p, &only, effect, output, &mut n);
+        let s = format!("<{p}:timing><{p}:tnLst><{p}:par><{p}:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><{p}:childTnLst><{p}:seq concurrent=\"1\" nextAc=\"seek\"><{p}:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><{p}:childTnLst>{click}</{p}:childTnLst></{p}:cTn><{p}:prevCondLst><{p}:cond evt=\"onPrev\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:prevCondLst><{p}:nextCondLst><{p}:cond evt=\"onNext\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:nextCondLst></{p}:seq></{p}:childTnLst></{p}:cTn></{p}:par></{p}:tnLst></{p}:timing>");
+        let e = a.from_text(&s);
+        insert(&mut a.root, e, &["cSld", "clrMapOvr", "transition", "timing", "extLst"]);
     } else {
-        let nuevo = a.de_texto(&clic_xml(&p, &solo, efecto, salida, &mut n));
-        let tm = a.raiz.hijo_mut("timing").ok_or("no se puede")?;
-        let mut nuevo = Some(nuevo);
-        tm.recorrer_mut(&mut |e| {
-            if nuevo.is_none() || !e.es("seq") || !e.hijo("cTn").is_some_and(|c| c.atr("nodeType").as_deref() == Some("mainSeq")) {
+        let new = a.from_text(&click_xml(&p, &only, effect, output, &mut n));
+        let tm = a.root.child_mut("timing").ok_or("no se puede")?;
+        let mut new = Some(new);
+        tm.walk_mut(&mut |e| {
+            if new.is_none() || !e.is("seq") || !e.child("cTn").is_some_and(|c| c.attr("nodeType").as_deref() == Some("mainSeq")) {
                 return;
             }
-            if let Some(l) = e.hijo_mut("cTn").and_then(|c| c.hijo_mut("childTnLst")) {
-                l.hijos.extend(nuevo.take().map(Hijo::E));
+            if let Some(l) = e.child_mut("cTn").and_then(|c| c.child_mut("childTnLst")) {
+                l.children.extend(new.take().map(Child::E));
             }
         });
-        if nuevo.is_some() {
+        if new.is_some() {
             return Err("esta diapositiva tiene animaciones que aquí no se saben cambiar".into());
         }
     }
     // Shapes with text are built as one piece, as PowerPoint writes them.
-    let tm = a.raiz.hijo("timing").ok_or("no se puede")?;
-    let ya: BTreeSet<(String, String)> = tm.hijo("bldLst").into_iter().flat_map(|l| l.elems()).filter_map(|b| Some((b.atr("spid")?, b.atr("grpId")?))).collect();
-    let grp = match efecto.clase(salida) {
+    let tm = a.root.child("timing").ok_or("no se puede")?;
+    let already: BTreeSet<(String, String)> = tm.child("bldLst").into_iter().flat_map(|l| l.elems()).filter_map(|b| Some((b.attr("spid")?, b.attr("grpId")?))).collect();
+    let grp = match effect.class(output) {
         "entr" => "0",
         "exit" => "1",
         "emph" => "2",
         _ => "3",
     };
-    let faltan: Vec<Elem> = ids
+    let missing: Vec<Elem> = ids
         .iter()
-        .filter(|x| x.1 && !ya.contains(&(x.0.clone(), grp.to_string())))
-        .map(|x| a.de_texto(&format!("<{p}:bldP spid=\"{}\" grpId=\"{grp}\" animBg=\"1\"/>", x.0)))
+        .filter(|x| x.1 && !already.contains(&(x.0.clone(), grp.to_string())))
+        .map(|x| a.from_text(&format!("<{p}:bldP spid=\"{}\" grpId=\"{grp}\" animBg=\"1\"/>", x.0)))
         .collect();
-    if !faltan.is_empty() {
-        let lista = a.nuevo(&format!("{p}:bldLst"));
-        let tm = a.raiz.hijo_mut("timing").ok_or("no se puede")?;
-        if tm.hijo("bldLst").is_none() {
-            insertar(tm, lista, &["tnLst", "bldLst", "extLst"]);
+    if !missing.is_empty() {
+        let list = a.new(&format!("{p}:bldLst"));
+        let tm = a.root.child_mut("timing").ok_or("no se puede")?;
+        if tm.child("bldLst").is_none() {
+            insert(tm, list, &["tnLst", "bldLst", "extLst"]);
         }
-        let l = tm.hijo_mut("bldLst").ok_or("no se puede")?;
-        l.hijos.extend(faltan.into_iter().map(Hijo::E));
+        let l = tm.child_mut("bldLst").ok_or("no se puede")?;
+        l.children.extend(missing.into_iter().map(Child::E));
     }
     Ok(())
 }
 
 /// Changes when the last effect of a shape starts: on its own click, with the effect before it
 /// or after it. Joining the previous effect moves it to the end of that click.
-pub(crate) fn poner_inicio(a: &mut Arbol, forma: u32, inicio: Inicio) -> Result<(), String> {
-    let p = a.raiz.prefijo().to_string();
-    let t = a.raiz.hijo("cSld").and_then(|c| c.hijo("spTree")).ok_or("diapositiva sin formas")?;
-    let cid = ids_de(t, &[forma]);
+pub(crate) fn set_start(a: &mut Tree, shape: u32, start: Start) -> Result<(), String> {
+    let p = a.root.prefix().to_string();
+    let t = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
+    let cid = ids_of(t, &[shape]);
     let mut n = 1u32;
-    a.raiz.hijo("timing").ok_or("esa forma no tiene animación")?.recorrer(&mut |e| {
-        if e.es("cTn") {
-            n = n.max(e.atr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0) + 1);
+    a.root.child("timing").ok_or("esa forma no tiene animación")?.walk(&mut |e| {
+        if e.is("cTn") {
+            n = n.max(e.attr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0) + 1);
         }
     });
-    let lista = lista_principal(&mut a.raiz).ok_or("esta diapositiva tiene animaciones que aquí no se saben cambiar")?;
+    let list = main_list(&mut a.root).ok_or("esta diapositiva tiene animaciones que aquí no se saben cambiar")?;
     // The last effect of the shape: click, group and effect positions.
-    let mut sitio = None;
-    for (k, clic) in hijos_par(lista).enumerate() {
-        for (g, grupo) in hijos_de(clic).into_iter().flat_map(hijos_par).enumerate() {
-            for (j, ef) in hijos_de(grupo).into_iter().flat_map(hijos_par).enumerate() {
-                if ef.hijo("cTn").is_some_and(|c| c.atr("presetClass").is_some()) && spids(ef).iter().any(|s| cid.contains(s)) {
-                    sitio = Some((k, g, j));
+    let mut position = None;
+    for (k, click) in para_children(list).enumerate() {
+        for (g, group) in children_of(click).into_iter().flat_map(para_children).enumerate() {
+            for (j, ef) in children_of(group).into_iter().flat_map(para_children).enumerate() {
+                if ef.child("cTn").is_some_and(|c| c.attr("presetClass").is_some()) && spids(ef).iter().any(|s| cid.contains(s)) {
+                    position = Some((k, g, j));
                 }
             }
         }
     }
-    let (k, g, j) = sitio.ok_or("esa forma no tiene animación")?;
-    let primero = g == 0 && j == 0;
-    if inicio != Inicio::Clic && primero && k == 0 {
+    let (k, g, j) = position.ok_or("esa forma no tiene animación")?;
+    let first = g == 0 && j == 0;
+    if start != Start::Click && first && k == 0 {
         return Err("es el primer efecto: no hay otro antes".into());
     }
     // Take it out, and whatever is left empty.
     let ef = {
-        let clic = nth_par_mut(lista, k).ok_or("no se puede")?;
-        let grupo = nth_par_mut(hijos_de_mut(clic).ok_or("no se puede")?, g).ok_or("no se puede")?;
-        let l = hijos_de_mut(grupo).ok_or("no se puede")?;
-        quitar_par(l, j).ok_or("no se puede")?
+        let click = nth_para_mut(list, k).ok_or("no se puede")?;
+        let group = nth_para_mut(children_of_mut(click).ok_or("no se puede")?, g).ok_or("no se puede")?;
+        let l = children_of_mut(group).ok_or("no se puede")?;
+        remove_par(l, j).ok_or("no se puede")?
     };
-    let clic = nth_par_mut(lista, k).ok_or("no se puede")?;
-    let grupos = hijos_de_mut(clic).ok_or("no se puede")?;
-    if nth_par_mut(grupos, g).and_then(hijos_de_mut).is_some_and(|l| hijos_par(l).next().is_none()) {
-        quitar_par(grupos, g);
+    let click = nth_para_mut(list, k).ok_or("no se puede")?;
+    let groups = children_of_mut(click).ok_or("no se puede")?;
+    if nth_para_mut(groups, g).and_then(children_of_mut).is_some_and(|l| para_children(l).next().is_none()) {
+        remove_par(groups, g);
     }
-    let clic_vacio = hijos_par(grupos).next().is_none();
-    if clic_vacio {
-        quitar_par(lista, k);
+    let empty_click = para_children(groups).next().is_none();
+    if empty_click {
+        remove_par(list, k);
     }
-    let tipo = match inicio {
-        Inicio::Clic => "clickEffect",
-        Inicio::ConAnterior => "withEffect",
-        Inicio::TrasAnterior => "afterEffect",
+    let kind = match start {
+        Start::Click => "clickEffect",
+        Start::WithPrevious => "withEffect",
+        Start::AfterPrevious => "afterEffect",
     };
     let mut ef = ef;
-    if let Some(c) = ef.hijo_mut("cTn") {
-        c.poner_atr("nodeType", tipo);
+    if let Some(c) = ef.child_mut("cTn") {
+        c.set_attr("nodeType", kind);
     }
-    let mut sig = || {
+    let mut next = || {
         n += 1;
         n - 1
     };
-    match inicio {
-        Inicio::Clic => {
-            let destino = if clic_vacio { k } else { k + 1 };
-            let s = format!("<{p}:par><{p}:cTn id=\"{}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"indefinite\"/></{p}:stCondLst><{p}:childTnLst><{p}:par><{p}:cTn id=\"{}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst/></{p}:cTn></{p}:par></{p}:childTnLst></{p}:cTn></{p}:par>", sig(), sig());
-            let mut nuevo = a.de_texto(&s);
-            meter_en_grupo(&mut nuevo, ef);
-            let lista = lista_principal(&mut a.raiz).ok_or("no se puede")?;
-            insertar_par(lista, destino, nuevo);
+    match start {
+        Start::Click => {
+            let target = if empty_click { k } else { k + 1 };
+            let s = format!("<{p}:par><{p}:cTn id=\"{}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"indefinite\"/></{p}:stCondLst><{p}:childTnLst><{p}:par><{p}:cTn id=\"{}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst/></{p}:cTn></{p}:par></{p}:childTnLst></{p}:cTn></{p}:par>", next(), next());
+            let mut new = a.from_text(&s);
+            put_in_group(&mut new, ef);
+            let list = main_list(&mut a.root).ok_or("no se puede")?;
+            insert_par(list, target, new);
         }
-        Inicio::ConAnterior | Inicio::TrasAnterior => {
+        Start::WithPrevious | Start::AfterPrevious => {
             // The click before it: the previous one if it opened its own click.
-            let destino = if primero { k - 1 } else { k };
-            let s = format!("<{p}:par><{p}:cTn id=\"{}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst/></{p}:cTn></{p}:par>", sig());
-            let mut grupo_nuevo = a.de_texto(&s);
-            let lista = lista_principal(&mut a.raiz).ok_or("no se puede")?;
-            let clic = nth_par_mut(lista, destino).ok_or("no se puede")?;
-            let grupos = hijos_de_mut(clic).ok_or("no se puede")?;
-            let ultimo = hijos_par(grupos).count().checked_sub(1);
-            match (inicio, ultimo) {
-                (Inicio::ConAnterior, Some(u)) => {
-                    let l = nth_par_mut(grupos, u).and_then(hijos_de_mut).ok_or("no se puede")?;
-                    l.hijos.push(Hijo::E(ef));
+            let target = if first { k - 1 } else { k };
+            let s = format!("<{p}:par><{p}:cTn id=\"{}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst/></{p}:cTn></{p}:par>", next());
+            let mut new_group = a.from_text(&s);
+            let list = main_list(&mut a.root).ok_or("no se puede")?;
+            let click = nth_para_mut(list, target).ok_or("no se puede")?;
+            let groups = children_of_mut(click).ok_or("no se puede")?;
+            let last = para_children(groups).count().checked_sub(1);
+            match (start, last) {
+                (Start::WithPrevious, Some(u)) => {
+                    let l = nth_para_mut(groups, u).and_then(children_of_mut).ok_or("no se puede")?;
+                    l.children.push(Child::E(ef));
                 }
                 _ => {
                     // After the previous group ends.
-                    let fin = ultimo.and_then(|u| nth_par_mut(grupos, u)).map_or(0, |g| fin_de_grupo(g));
-                    if let Some(c) = grupo_nuevo.hijo_mut("cTn").and_then(|c| c.hijo_mut("stCondLst")).and_then(|c| c.hijo_mut("cond")) {
-                        c.poner_atr("delay", &fin.to_string());
+                    let end = last.and_then(|u| nth_para_mut(groups, u)).map_or(0, |g| group_end(g));
+                    if let Some(c) = new_group.child_mut("cTn").and_then(|c| c.child_mut("stCondLst")).and_then(|c| c.child_mut("cond")) {
+                        c.set_attr("delay", &end.to_string());
                     }
-                    meter_en_grupo(&mut grupo_nuevo, ef);
-                    // Wrapped in the group directly: `meter_en_grupo` expects a click.
-                    grupos.hijos.push(Hijo::E(grupo_nuevo));
+                    put_in_group(&mut new_group, ef);
+                    // Wrapped in the group directly: `put_in_group` expects a click.
+                    groups.children.push(Child::E(new_group));
                 }
             }
         }
@@ -483,75 +483,75 @@ pub(crate) fn poner_inicio(a: &mut Arbol, forma: u32, inicio: Inicio) -> Result<
     Ok(())
 }
 
-fn lista_principal(raiz: &mut Elem) -> Option<&mut Elem> {
-    let id = principal(raiz)?.hijo("cTn")?.hijo("childTnLst")?.id;
-    let c = raiz.camino(id)?;
-    raiz.en_mut(&c)
+fn main_list(root: &mut Elem) -> Option<&mut Elem> {
+    let id = primary(root)?.child("cTn")?.child("childTnLst")?.id;
+    let c = root.path(id)?;
+    root.at_path_mut(&c)
 }
-fn hijos_par(l: &Elem) -> impl Iterator<Item = &Elem> {
-    l.elems().filter(|e| e.es("par"))
+fn para_children(l: &Elem) -> impl Iterator<Item = &Elem> {
+    l.elems().filter(|e| e.is("par"))
 }
-fn hijos_de(par: &Elem) -> Option<&Elem> {
-    par.hijo("cTn")?.hijo("childTnLst")
+fn children_of(para: &Elem) -> Option<&Elem> {
+    para.child("cTn")?.child("childTnLst")
 }
-fn hijos_de_mut(par: &mut Elem) -> Option<&mut Elem> {
-    par.hijo_mut("cTn")?.hijo_mut("childTnLst")
+fn children_of_mut(para: &mut Elem) -> Option<&mut Elem> {
+    para.child_mut("cTn")?.child_mut("childTnLst")
 }
-fn nth_par_mut(l: &mut Elem, k: usize) -> Option<&mut Elem> {
-    l.elems_mut().filter(|e| e.es("par")).nth(k)
+fn nth_para_mut(l: &mut Elem, k: usize) -> Option<&mut Elem> {
+    l.elems_mut().filter(|e| e.is("par")).nth(k)
 }
-/// Takes out the `k`-th `par` of a list.
-fn quitar_par(l: &mut Elem, k: usize) -> Option<Elem> {
-    let pos = l.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(e) if e.es("par"))).nth(k)?.0;
-    match l.hijos.remove(pos) {
-        Hijo::E(e) => Some(e),
+/// Takes out the `k`-th `para` of a list.
+fn remove_par(l: &mut Elem, k: usize) -> Option<Elem> {
+    let pos = l.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(e) if e.is("par"))).nth(k)?.0;
+    match l.children.remove(pos) {
+        Child::E(e) => Some(e),
         _ => None,
     }
 }
-/// Puts a `par` so that it becomes the `k`-th of the list (or the last).
-fn insertar_par(l: &mut Elem, k: usize, e: Elem) {
-    let pos = l.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(e) if e.es("par"))).nth(k).map_or(l.hijos.len(), |x| x.0);
-    l.hijos.insert(pos, Hijo::E(e));
+/// Puts a `para` so that it becomes the `k`-th of the list (or the last).
+fn insert_par(l: &mut Elem, k: usize, e: Elem) {
+    let pos = l.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(e) if e.is("par"))).nth(k).map_or(l.children.len(), |x| x.0);
+    l.children.insert(pos, Child::E(e));
 }
 /// Puts an effect into the innermost empty list of a new click or group.
-fn meter_en_grupo(nuevo: &mut Elem, ef: Elem) {
+fn put_in_group(new: &mut Elem, ef: Elem) {
     let mut ef = Some(ef);
-    nuevo.recorrer_mut(&mut |e| {
-        if ef.is_some() && e.es("childTnLst") && e.elems().next().is_none() {
-            e.hijos.extend(ef.take().map(Hijo::E));
+    new.walk_mut(&mut |e| {
+        if ef.is_some() && e.is("childTnLst") && e.elems().next().is_none() {
+            e.children.extend(ef.take().map(Child::E));
         }
     });
 }
 /// When a group of effects ends, in milliseconds from its click: its delay and its longest
 /// behaviour (twice if it goes back).
-fn fin_de_grupo(g: &Elem) -> u32 {
-    let num = |e: &Elem, k: &str| e.atr(k).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
-    let retraso = g.hijo("cTn").and_then(|c| c.hijo("stCondLst")).and_then(|c| c.hijo("cond")).map_or(0, |c| num(c, "delay"));
-    let mut fin = 0u32;
-    g.recorrer(&mut |e| {
-        if e.es("cTn") {
-            let d = num(e, "dur").min(600_000) * if e.atr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
-            let r = e.hijo("stCondLst").and_then(|c| c.hijo("cond")).map_or(0, |c| num(c, "delay")).min(600_000);
-            fin = fin.max(d + r);
+fn group_end(g: &Elem) -> u32 {
+    let num = |e: &Elem, k: &str| e.attr(k).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
+    let delay = g.child("cTn").and_then(|c| c.child("stCondLst")).and_then(|c| c.child("cond")).map_or(0, |c| num(c, "delay"));
+    let mut end = 0u32;
+    g.walk(&mut |e| {
+        if e.is("cTn") {
+            let d = num(e, "dur").min(600_000) * if e.attr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
+            let r = e.child("stCondLst").and_then(|c| c.child("cond")).map_or(0, |c| num(c, "delay")).min(600_000);
+            end = end.max(d + r);
         }
     });
-    retraso.saturating_add(fin)
+    delay.saturating_add(end)
 }
 
 /// Removes every effect of these shapes (`ids` are tree ids).
-pub(crate) fn quitar(a: &mut Arbol, formas_ids: &[u32]) {
-    let Some(t) = a.raiz.hijo("cSld").and_then(|c| c.hijo("spTree")) else { return };
-    let q = ids_de(t, formas_ids);
-    podar(&mut a.raiz, &q);
+pub(crate) fn remove(a: &mut Tree, shape_ids: &[u32]) {
+    let Some(t) = a.root.child("cSld").and_then(|c| c.child("spTree")) else { return };
+    let q = ids_of(t, shape_ids);
+    prune(&mut a.root, &q);
 }
 
 /// `cNvPr` ids of some shapes, including what they contain.
-pub(crate) fn ids_de(t: &Elem, formas: &[u32]) -> BTreeSet<String> {
+pub(crate) fn ids_of(t: &Elem, shapes: &[u32]) -> BTreeSet<String> {
     let mut s = BTreeSet::new();
-    for f in t.elems().filter(|f| formas.contains(&f.id)) {
-        f.recorrer(&mut |e| {
-            if e.es("cNvPr") {
-                s.extend(e.atr("id"));
+    for f in t.elems().filter(|f| shapes.contains(&f.id)) {
+        f.walk(&mut |e| {
+            if e.is("cNvPr") {
+                s.extend(e.attr("id"));
             }
         });
     }
@@ -559,179 +559,179 @@ pub(crate) fn ids_de(t: &Elem, formas: &[u32]) -> BTreeSet<String> {
 }
 
 /// Removes effects and build entries of shapes that are gone, and whatever is left empty.
-pub(crate) fn podar(raiz: &mut Elem, quitadas: &BTreeSet<String>) {
-    quitar_clase(raiz, quitadas, None);
+pub(crate) fn prune(root: &mut Elem, removed: &BTreeSet<String>) {
+    remove_class(root, removed, None);
 }
 
 /// Removes the effects of some shapes (`cNvPr` ids), only those of a preset class if given.
-fn quitar_clase(raiz: &mut Elem, quitadas: &BTreeSet<String>, clase: Option<&str>) {
-    if quitadas.is_empty() {
+fn remove_class(root: &mut Elem, removed: &BTreeSet<String>, class: Option<&str>) {
+    if removed.is_empty() {
         return;
     }
-    let Some(t) = raiz.hijo_mut("timing") else { return };
-    if spids(t).iter().all(|s| !quitadas.contains(s)) {
+    let Some(t) = root.child_mut("timing") else { return };
+    if spids(t).iter().all(|s| !removed.contains(s)) {
         return;
     }
-    poda(t, quitadas, clase, 0);
+    prune_empty(t, removed, class, 0);
     // Build entries go with the last effect of their shape.
-    let quedan: BTreeSet<String> = t.hijo("tnLst").map(spids).unwrap_or_default().into_iter().collect();
-    let fuera: BTreeSet<String> = quitadas.iter().filter(|s| !quedan.contains(*s)).cloned().collect();
-    if let Some(l) = t.hijo_mut("bldLst") {
-        l.hijos.retain(|h| !matches!(h, Hijo::E(b) if b.atr("spid").is_some_and(|s| fuera.contains(&s))));
+    let remaining: BTreeSet<String> = t.child("tnLst").map(spids).unwrap_or_default().into_iter().collect();
+    let outside: BTreeSet<String> = removed.iter().filter(|s| !remaining.contains(*s)).cloned().collect();
+    if let Some(l) = t.child_mut("bldLst") {
+        l.children.retain(|h| !matches!(h, Child::E(b) if b.attr("spid").is_some_and(|s| outside.contains(&s))));
         if l.elems().next().is_none() {
-            t.quitar("bldLst");
+            t.remove("bldLst");
         }
     }
-    let vacio = t.hijo("tnLst").is_none_or(|l| l.elems().next().is_none());
-    if vacio {
-        raiz.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("timing")));
+    let empty = t.child("tnLst").is_none_or(|l| l.elems().next().is_none());
+    if empty {
+        root.children.retain(|h| !matches!(h, Child::E(e) if e.is("timing")));
     }
 }
 
 /// Returns whether `e` must be removed.
-fn poda(e: &mut Elem, q: &BTreeSet<String>, clase: Option<&str>, nivel: usize) -> bool {
-    if nivel > 64 {
+fn prune_empty(e: &mut Elem, q: &BTreeSet<String>, class: Option<&str>, level: usize) -> bool {
+    if level > 64 {
         return false;
     }
-    let es_clase = |c: &Elem| c.atr("presetClass").is_some_and(|k| clase.is_none_or(|x| x == k));
-    if e.es("par") && e.hijo("cTn").is_some_and(es_clase) && spids(e).iter().any(|s| q.contains(s)) {
+    let is_class = |c: &Elem| c.attr("presetClass").is_some_and(|k| class.is_none_or(|x| x == k));
+    if e.is("par") && e.child("cTn").is_some_and(is_class) && spids(e).iter().any(|s| q.contains(s)) {
         return true;
     }
-    if e.es("bldLst") {
+    if e.is("bldLst") {
         return false;
     }
-    let tenia: Vec<String> = e.elems().map(|h| h.local().to_string()).collect();
-    e.hijos.retain_mut(|h| match h {
-        Hijo::E(x) => !poda(x, q, clase, nivel + 1),
+    let had: Vec<String> = e.elems().map(|h| h.local().to_string()).collect();
+    e.children.retain_mut(|h| match h {
+        Child::E(x) => !prune_empty(x, q, class, level + 1),
         _ => true,
     });
-    let perdio = |n: &str, e: &Elem| tenia.iter().any(|t| t == n) && e.hijo(n).is_none();
+    let lost = |n: &str, e: &Elem| had.iter().any(|t| t == n) && e.child(n).is_none();
     match e.local() {
         "childTnLst" | "tnLst" => e.elems().next().is_none(),
-        "cTn" => perdio("childTnLst", e),
-        "par" | "seq" | "excl" => perdio("cTn", e),
+        "cTn" => lost("childTnLst", e),
+        "par" | "seq" | "excl" => lost("cTn", e),
         _ => false,
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
-    use ooxml::arbol::Arbol;
+    use ooxml::tree::Tree;
 
-    const DIAPO: &str = r#"<p:sld xmlns:p="p"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="a"/></p:nvSpPr></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="b"/></p:nvSpPr></p:sp></p:spTree></p:cSld><p:timing><p:tnLst><p:par><p:cTn id="1" nodeType="tmRoot"><p:childTnLst><p:seq><p:cTn id="2" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3"><p:childTnLst><p:par><p:cTn id="4" presetID="1" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:set><p:cBhvr><p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cBhvr></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="5"><p:childTnLst><p:par><p:cTn id="6" presetID="10" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:animEffect><p:cBhvr><p:tgtEl><p:spTgt spid="3"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="2" grpId="0"/><p:bldP spid="3" grpId="0"/></p:bldLst></p:timing></p:sld>"#;
+    const SLIDE: &str = r#"<p:sld xmlns:p="p"><p:cSld><p:spTree><p:nvGrpSpPr/><p:grpSpPr/><p:sp><p:nvSpPr><p:cNvPr id="2" name="a"/></p:nvSpPr></p:sp><p:sp><p:nvSpPr><p:cNvPr id="3" name="b"/></p:nvSpPr></p:sp></p:spTree></p:cSld><p:timing><p:tnLst><p:par><p:cTn id="1" nodeType="tmRoot"><p:childTnLst><p:seq><p:cTn id="2" nodeType="mainSeq"><p:childTnLst><p:par><p:cTn id="3"><p:childTnLst><p:par><p:cTn id="4" presetID="1" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:set><p:cBhvr><p:tgtEl><p:spTgt spid="2"/></p:tgtEl></p:cBhvr></p:set></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par><p:par><p:cTn id="5"><p:childTnLst><p:par><p:cTn id="6" presetID="10" presetClass="entr" nodeType="clickEffect"><p:childTnLst><p:animEffect><p:cBhvr><p:tgtEl><p:spTgt spid="3"/></p:tgtEl></p:cBhvr></p:animEffect></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst><p:bldLst><p:bldP spid="2" grpId="0"/><p:bldP spid="3" grpId="0"/></p:bldLst></p:timing></p:sld>"#;
 
     #[test]
-    fn entradas_en_orden_de_clic() {
-        let a = Arbol::leer(DIAPO.as_bytes()).unwrap();
-        let t = a.raiz.hijo("cSld").unwrap().hijo("spTree").unwrap();
-        let ids: Vec<u32> = t.elems().filter(|e| e.es("sp")).map(|e| e.id).collect();
-        let a0 = Animo { id: ids[0], efecto: Efecto::Aparecer, salida: false, inicio: Inicio::Clic, fase: 0 };
-        assert_eq!(efectos(&a.raiz), vec![vec![a0], vec![Animo { id: ids[1], efecto: Efecto::Desvanecer, ..a0 }]]);
+    fn entrances_in_click_order() {
+        let a = Tree::read(SLIDE.as_bytes()).unwrap();
+        let t = a.root.child("cSld").unwrap().child("spTree").unwrap();
+        let ids: Vec<u32> = t.elems().filter(|e| e.is("sp")).map(|e| e.id).collect();
+        let a0 = Animation { id: ids[0], effect: Effect::Appear, output: false, start: Start::Click, phase: 0 };
+        assert_eq!(effects(&a.root), vec![vec![a0], vec![Animation { id: ids[1], effect: Effect::Fade, ..a0 }]]);
     }
 
     #[test]
-    fn al_borrar_se_quita_su_animacion() {
-        let mut a = Arbol::leer(DIAPO.as_bytes()).unwrap();
-        podar(&mut a.raiz, &["3".to_string()].into());
-        let s = String::from_utf8(a.escribir()).unwrap();
+    fn deleting_removes_its_animation() {
+        let mut a = Tree::read(SLIDE.as_bytes()).unwrap();
+        prune(&mut a.root, &["3".to_string()].into());
+        let s = String::from_utf8(a.write()).unwrap();
         assert!(!s.contains("spid=\"3\"") && s.contains("spid=\"2\"") && !s.contains("cTn id=\"5\""), "{s}");
-        assert_eq!(efectos(&a.raiz).len(), 1);
-        podar(&mut a.raiz, &["2".to_string()].into());
-        assert!(!String::from_utf8(a.escribir()).unwrap().contains("timing"));
+        assert_eq!(effects(&a.root).len(), 1);
+        prune(&mut a.root, &["2".to_string()].into());
+        assert!(!String::from_utf8(a.write()).unwrap().contains("timing"));
     }
 
     #[test]
-    fn se_anaden_entradas_y_salidas_que_se_vuelven_a_leer() {
-        let mut a = Arbol::leer(DIAPO.as_bytes()).unwrap();
-        a.raiz.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("timing")));
-        let t = a.raiz.hijo("cSld").unwrap().hijo("spTree").unwrap();
-        let ids: Vec<u32> = t.elems().filter(|e| e.es("sp")).map(|e| e.id).collect();
-        anadir(&mut a, &[ids[0]], Efecto::Volar(Dir::Aba), false).unwrap();
-        anadir(&mut a, &[ids[1]], Efecto::Zoom, false).unwrap();
-        anadir(&mut a, &[ids[0]], Efecto::Barrido(Dir::Izq), true).unwrap();
-        let p = efectos(&a.raiz);
+    fn added_entrances_and_exits_read_back() {
+        let mut a = Tree::read(SLIDE.as_bytes()).unwrap();
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("timing")));
+        let t = a.root.child("cSld").unwrap().child("spTree").unwrap();
+        let ids: Vec<u32> = t.elems().filter(|e| e.is("sp")).map(|e| e.id).collect();
+        add(&mut a, &[ids[0]], Effect::FlyIn(Direction::Down), false).unwrap();
+        add(&mut a, &[ids[1]], Effect::Zoom, false).unwrap();
+        add(&mut a, &[ids[0]], Effect::Wipe(Direction::Left), true).unwrap();
+        let p = effects(&a.root);
         assert_eq!(p.len(), 3, "{p:?}");
-        assert_eq!(p[0], vec![Animo { id: ids[0], efecto: Efecto::Volar(Dir::Aba), salida: false, inicio: Inicio::Clic, fase: 0 }]);
-        assert_eq!(p[1][0].efecto, Efecto::Zoom);
-        assert_eq!(p[2], vec![Animo { id: ids[0], efecto: Efecto::Barrido(Dir::Izq), salida: true, inicio: Inicio::Clic, fase: 0 }]);
+        assert_eq!(p[0], vec![Animation { id: ids[0], effect: Effect::FlyIn(Direction::Down), output: false, start: Start::Click, phase: 0 }]);
+        assert_eq!(p[1][0].effect, Effect::Zoom);
+        assert_eq!(p[2], vec![Animation { id: ids[0], effect: Effect::Wipe(Direction::Left), output: true, start: Start::Click, phase: 0 }]);
         // Visible between its entrance and its exit.
         assert!(!visible(&p, ids[0], 0) && visible(&p, ids[0], 1) && visible(&p, ids[0], 2) && !visible(&p, ids[0], 3));
         // Replacing an entrance keeps the exit; the cTn ids stay unique.
-        anadir(&mut a, &[ids[0]], Efecto::Desvanecer, false).unwrap();
-        let p = efectos(&a.raiz);
+        add(&mut a, &[ids[0]], Effect::Fade, false).unwrap();
+        let p = effects(&a.root);
         assert_eq!(p.len(), 3);
-        assert!(p.iter().flatten().any(|x| x.id == ids[0] && x.salida) && p.iter().flatten().any(|x| x.id == ids[0] && !x.salida && x.efecto == Efecto::Desvanecer));
-        let x = String::from_utf8(a.escribir()).unwrap();
-        let mut vistos = BTreeSet::new();
+        assert!(p.iter().flatten().any(|x| x.id == ids[0] && x.output) && p.iter().flatten().any(|x| x.id == ids[0] && !x.output && x.effect == Effect::Fade));
+        let x = String::from_utf8(a.write()).unwrap();
+        let mut seen = BTreeSet::new();
         for t in x.split("<p:cTn id=\"").skip(1) {
-            assert!(vistos.insert(t.split('"').next().unwrap().to_string()), "repeated cTn id in {x}");
+            assert!(seen.insert(t.split('"').next().unwrap().to_string()), "repeated cTn id in {x}");
         }
         assert!(x.find("</p:cSld>").unwrap() < x.find("<p:timing>").unwrap() && x.contains("<p:bldLst>") == false);
         // Removing everything leaves no timing at all.
-        quitar(&mut a, &ids);
-        assert!(!String::from_utf8(a.escribir()).unwrap().contains("timing"));
+        remove(&mut a, &ids);
+        assert!(!String::from_utf8(a.write()).unwrap().contains("timing"));
     }
 
-    fn sin_timing() -> (Arbol, Vec<u32>) {
-        let mut a = Arbol::leer(DIAPO.as_bytes()).unwrap();
-        a.raiz.hijos.retain(|h| !matches!(h, Hijo::E(e) if e.es("timing")));
-        let t = a.raiz.hijo("cSld").unwrap().hijo("spTree").unwrap();
-        let ids: Vec<u32> = t.elems().filter(|e| e.es("sp")).map(|e| e.id).collect();
+    fn without_timing() -> (Tree, Vec<u32>) {
+        let mut a = Tree::read(SLIDE.as_bytes()).unwrap();
+        a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("timing")));
+        let t = a.root.child("cSld").unwrap().child("spTree").unwrap();
+        let ids: Vec<u32> = t.elems().filter(|e| e.is("sp")).map(|e| e.id).collect();
         (a, ids)
     }
-    fn ctn_unicos(a: &Arbol) {
-        let x = String::from_utf8(a.escribir()).unwrap();
-        let mut vistos = BTreeSet::new();
+    fn unique_ctn(a: &Tree) {
+        let x = String::from_utf8(a.write()).unwrap();
+        let mut seen = BTreeSet::new();
         for t in x.split("<p:cTn id=\"").skip(1) {
-            assert!(vistos.insert(t.split('"').next().unwrap().to_string()), "repeated cTn id in {x}");
+            assert!(seen.insert(t.split('"').next().unwrap().to_string()), "repeated cTn id in {x}");
         }
     }
 
     #[test]
-    fn enfasis_y_trayectorias() {
-        let (mut a, ids) = sin_timing();
-        anadir(&mut a, &[ids[0]], Efecto::Aparecer, false).unwrap();
-        anadir(&mut a, &[ids[0]], Efecto::Pulso, false).unwrap();
-        anadir(&mut a, &[ids[0]], Efecto::Girar, false).unwrap();
-        anadir(&mut a, &[ids[1]], Efecto::Trayecto(250, -100), false).unwrap();
-        let p = efectos(&a.raiz);
-        let e: Vec<Efecto> = p.iter().flatten().map(|x| x.efecto).collect();
-        assert_eq!(e, [Efecto::Aparecer, Efecto::Pulso, Efecto::Girar, Efecto::Trayecto(250, -100)]);
+    fn emphasis_and_motion_paths() {
+        let (mut a, ids) = without_timing();
+        add(&mut a, &[ids[0]], Effect::Appear, false).unwrap();
+        add(&mut a, &[ids[0]], Effect::Pulse, false).unwrap();
+        add(&mut a, &[ids[0]], Effect::Rotate, false).unwrap();
+        add(&mut a, &[ids[1]], Effect::MotionPath(250, -100), false).unwrap();
+        let p = effects(&a.root);
+        let e: Vec<Effect> = p.iter().flatten().map(|x| x.effect).collect();
+        assert_eq!(e, [Effect::Appear, Effect::Pulse, Effect::Rotate, Effect::MotionPath(250, -100)]);
         // Emphasis does not hide or show; the path moves the shape from its click on.
         assert!(visible(&p, ids[0], 1) && visible(&p, ids[0], 3));
         assert!(visible(&p, ids[1], 0));
-        assert_eq!(desplazamiento(&p, ids[1], 3), (0, 0));
-        assert_eq!(desplazamiento(&p, ids[1], 4), (250, -100));
-        let x = String::from_utf8(a.escribir()).unwrap();
+        assert_eq!(offset(&p, ids[1], 3), (0, 0));
+        assert_eq!(offset(&p, ids[1], 4), (250, -100));
+        let x = String::from_utf8(a.write()).unwrap();
         assert!(x.contains("presetClass=\"emph\"") && x.contains("<p:animRot by=\"21600000\"") && x.contains("path=\"M 0 0 L 0.25 -0.1 E\""), "{x}");
-        ctn_unicos(&a);
+        unique_ctn(&a);
     }
 
     #[test]
-    fn con_la_anterior_y_despues_de_la_anterior() {
-        let (mut a, ids) = sin_timing();
-        anadir(&mut a, &[ids[0]], Efecto::Desvanecer, false).unwrap();
-        anadir(&mut a, &[ids[1]], Efecto::Volar(Dir::Izq), false).unwrap();
-        assert!(poner_inicio(&mut a, ids[0], Inicio::ConAnterior).is_err(), "the first has nothing before it");
-        poner_inicio(&mut a, ids[1], Inicio::ConAnterior).unwrap();
-        let p = efectos(&a.raiz);
+    fn with_previous_and_after_previous() {
+        let (mut a, ids) = without_timing();
+        add(&mut a, &[ids[0]], Effect::Fade, false).unwrap();
+        add(&mut a, &[ids[1]], Effect::FlyIn(Direction::Left), false).unwrap();
+        assert!(set_start(&mut a, ids[0], Start::WithPrevious).is_err(), "the first has nothing before it");
+        set_start(&mut a, ids[1], Start::WithPrevious).unwrap();
+        let p = effects(&a.root);
         assert_eq!(p.len(), 1, "{p:?}");
-        assert_eq!((p[0][1].id, p[0][1].inicio, p[0][1].fase), (ids[1], Inicio::ConAnterior, 0));
-        poner_inicio(&mut a, ids[1], Inicio::TrasAnterior).unwrap();
-        let p = efectos(&a.raiz);
+        assert_eq!((p[0][1].id, p[0][1].start, p[0][1].phase), (ids[1], Start::WithPrevious, 0));
+        set_start(&mut a, ids[1], Start::AfterPrevious).unwrap();
+        let p = effects(&a.root);
         assert_eq!(p.len(), 1);
-        assert_eq!((p[0][1].inicio, p[0][1].fase), (Inicio::TrasAnterior, 1));
-        let x = String::from_utf8(a.escribir()).unwrap();
+        assert_eq!((p[0][1].start, p[0][1].phase), (Start::AfterPrevious, 1));
+        let x = String::from_utf8(a.write()).unwrap();
         assert!(x.contains("<p:cond delay=\"500\"/>") && x.contains("nodeType=\"afterEffect\""), "starts when the fade ends: {x}");
         // Back to its own click.
-        poner_inicio(&mut a, ids[1], Inicio::Clic).unwrap();
-        let p = efectos(&a.raiz);
+        set_start(&mut a, ids[1], Start::Click).unwrap();
+        let p = effects(&a.root);
         assert_eq!(p.len(), 2);
-        assert_eq!(p[1][0].inicio, Inicio::Clic);
-        ctn_unicos(&a);
+        assert_eq!(p[1][0].start, Start::Click);
+        unique_ctn(&a);
         // Removing the shape that was alone in its click leaves no empty click.
-        quitar(&mut a, &[ids[1]]);
-        assert_eq!(efectos(&a.raiz).len(), 1);
+        remove(&mut a, &[ids[1]]);
+        assert_eq!(effects(&a.root).len(), 1);
     }
 }

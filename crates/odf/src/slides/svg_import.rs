@@ -1,9 +1,9 @@
 //! SVG import for RustyDraw: the shapes of an SVG file (paths, rectangles, circles, ellipses,
 //! lines, polylines and polygons, in groups with transforms) become editable ODG paths with
-//! their fill and stroke. The result is a one-page ODG that `a_pptx` reads like any other, so
+//! their fill and stroke. The result is a one-page ODG that `to_pptx` reads like any other, so
 //! the editor pastes its shapes. Text, gradients, patterns, CSS classes, `use`, clipping and
 //! filters are left out (`skipped` counts them).
-use super::dom::{self, El, Nodo};
+use super::dom::{self, El, Node};
 use std::fmt::Write;
 use std::io::Write as _;
 
@@ -28,7 +28,7 @@ fn ap(m: &M, p: (f64, f64)) -> (f64, f64) {
 
 /// A path segment, absolute.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Seg {
+enum Sec {
     M(f64, f64),
     L(f64, f64),
     C(f64, f64, f64, f64, f64, f64),
@@ -78,14 +78,14 @@ pub fn import(svg: &[u8]) -> Result<Imported, String> {
         }
         None => s.into_owned(),
     };
-    let raiz = dom::leer(s.as_bytes())?;
-    if local(&raiz.n) != "svg" {
+    let root = dom::read(s.as_bytes())?;
+    if local(&root.n) != "svg" {
         return Err("no es un archivo SVG".into());
     }
     let mut r = Reader { shapes: vec![], skipped: 0, points: 0 };
     // The root's size and viewBox: user units to CSS pixels.
-    let vb: Vec<f64> = raiz.atr("viewBox").unwrap_or("").split(|c: char| c.is_whitespace() || c == ',').filter_map(|x| x.parse().ok()).collect();
-    let (w, h) = (raiz.atr("width").and_then(length), raiz.atr("height").and_then(length));
+    let vb: Vec<f64> = root.attr("viewBox").unwrap_or("").split(|c: char| c.is_whitespace() || c == ',').filter_map(|x| x.parse().ok()).collect();
+    let (w, h) = (root.attr("width").and_then(length), root.attr("height").and_then(length));
     let base = match vb[..] {
         [x, y, vw, vh] if vw > 0. && vh > 0. => {
             let (sx, sy) = (w.map_or(1., |w| w / vw), h.map_or(1., |h| h / vh));
@@ -95,7 +95,7 @@ pub fn import(svg: &[u8]) -> Result<Imported, String> {
         }
         _ => ID,
     };
-    r.element(&raiz, &base, &Style::default(), 0);
+    r.element(&root, &base, &Style::default(), 0);
     if r.shapes.is_empty() {
         return Err("el SVG no tiene formas que se puedan importar".into());
     }
@@ -191,7 +191,7 @@ fn style_of(e: &El, parent: &Style) -> Style {
     for (k, v) in &e.a {
         set(k, v);
     }
-    for d in e.atr("style").unwrap_or("").split(';') {
+    for d in e.attr("style").unwrap_or("").split(';') {
         if let Some((k, v)) = d.split_once(':') {
             set(k, v);
         }
@@ -231,7 +231,7 @@ fn transform(v: &str) -> M {
 }
 
 struct Shape {
-    segs: Vec<Seg>,
+    segs: Vec<Sec>,
     style: Style,
     /// Scale of the stroke width.
     k: f64,
@@ -252,43 +252,43 @@ impl Reader {
         if !st.visible {
             return;
         }
-        let m = match e.atr("transform") {
+        let m = match e.attr("transform") {
             Some(t) => mul(m, &transform(t)),
             None => *m,
         };
-        let n = |k: &str| e.atr(k).and_then(length).unwrap_or(0.);
+        let n = |k: &str| e.attr(k).and_then(length).unwrap_or(0.);
         let segs = match local(&e.n) {
             "svg" | "g" | "a" | "switch" => {
                 for h in &e.h {
-                    if let Nodo::E(c) = h {
+                    if let Node::E(c) = h {
                         self.element(c, &m, &st, depth + 1);
                     }
                 }
                 return;
             }
             "defs" | "title" | "desc" | "metadata" | "style" | "symbol" | "clipPath" | "mask" | "linearGradient" | "radialGradient" | "pattern" | "filter" | "marker" => return,
-            "path" => path(e.atr("d").unwrap_or("")),
+            "path" => path(e.attr("d").unwrap_or("")),
             "rect" => {
                 let (x, y, w, h) = (n("x"), n("y"), n("width"), n("height"));
                 if w <= 0. || h <= 0. {
                     return;
                 }
-                let (rx, ry) = (e.atr("rx").and_then(length), e.atr("ry").and_then(length));
+                let (rx, ry) = (e.attr("rx").and_then(length), e.attr("ry").and_then(length));
                 let (rx, ry) = (rx.or(ry).unwrap_or(0.).min(w / 2.), ry.or(rx).unwrap_or(0.).min(h / 2.));
                 if rx > 0. && ry > 0. {
                     rounded(x, y, w, h, rx, ry)
                 } else {
-                    vec![Seg::M(x, y), Seg::L(x + w, y), Seg::L(x + w, y + h), Seg::L(x, y + h), Seg::Z]
+                    vec![Sec::M(x, y), Sec::L(x + w, y), Sec::L(x + w, y + h), Sec::L(x, y + h), Sec::Z]
                 }
             }
             "circle" => ellipse(n("cx"), n("cy"), n("r"), n("r")),
             "ellipse" => ellipse(n("cx"), n("cy"), n("rx"), n("ry")),
-            "line" => vec![Seg::M(n("x1"), n("y1")), Seg::L(n("x2"), n("y2"))],
+            "line" => vec![Sec::M(n("x1"), n("y1")), Sec::L(n("x2"), n("y2"))],
             "polyline" | "polygon" => {
-                let v: Vec<f64> = e.atr("points").unwrap_or("").split(|c: char| c.is_whitespace() || c == ',').filter_map(|x| x.parse().ok()).filter(|x: &f64| x.is_finite()).take(200_000).collect();
-                let mut s: Vec<Seg> = v.chunks_exact(2).enumerate().map(|(i, p)| if i == 0 { Seg::M(p[0], p[1]) } else { Seg::L(p[0], p[1]) }).collect();
+                let v: Vec<f64> = e.attr("points").unwrap_or("").split(|c: char| c.is_whitespace() || c == ',').filter_map(|x| x.parse().ok()).filter(|x: &f64| x.is_finite()).take(200_000).collect();
+                let mut s: Vec<Sec> = v.chunks_exact(2).enumerate().map(|(i, p)| if i == 0 { Sec::M(p[0], p[1]) } else { Sec::L(p[0], p[1]) }).collect();
                 if local(&e.n) == "polygon" && !s.is_empty() {
-                    s.push(Seg::Z);
+                    s.push(Sec::Z);
                 }
                 s
             }
@@ -307,19 +307,19 @@ impl Reader {
         let segs = segs
             .into_iter()
             .map(|s| match s {
-                Seg::M(x, y) => {
+                Sec::M(x, y) => {
                     let p = ap(&m, (x, y));
-                    Seg::M(p.0, p.1)
+                    Sec::M(p.0, p.1)
                 }
-                Seg::L(x, y) => {
+                Sec::L(x, y) => {
                     let p = ap(&m, (x, y));
-                    Seg::L(p.0, p.1)
+                    Sec::L(p.0, p.1)
                 }
-                Seg::C(a, b, c, d, x, y) => {
+                Sec::C(a, b, c, d, x, y) => {
                     let (p, q, r) = (ap(&m, (a, b)), ap(&m, (c, d)), ap(&m, (x, y)));
-                    Seg::C(p.0, p.1, q.0, q.1, r.0, r.1)
+                    Sec::C(p.0, p.1, q.0, q.1, r.0, r.1)
                 }
-                Seg::Z => Seg::Z,
+                Sec::Z => Sec::Z,
             })
             .collect();
         let k = (m[0] * m[3] - m[1] * m[2]).abs().sqrt();
@@ -327,7 +327,7 @@ impl Reader {
     }
 }
 
-fn ellipse(cx: f64, cy: f64, rx: f64, ry: f64) -> Vec<Seg> {
+fn ellipse(cx: f64, cy: f64, rx: f64, ry: f64) -> Vec<Sec> {
     if rx <= 0. || ry <= 0. {
         return vec![];
     }
@@ -335,33 +335,33 @@ fn ellipse(cx: f64, cy: f64, rx: f64, ry: f64) -> Vec<Seg> {
     let k = 0.552_284_75;
     let (ox, oy) = (rx * k, ry * k);
     vec![
-        Seg::M(cx + rx, cy),
-        Seg::C(cx + rx, cy + oy, cx + ox, cy + ry, cx, cy + ry),
-        Seg::C(cx - ox, cy + ry, cx - rx, cy + oy, cx - rx, cy),
-        Seg::C(cx - rx, cy - oy, cx - ox, cy - ry, cx, cy - ry),
-        Seg::C(cx + ox, cy - ry, cx + rx, cy - oy, cx + rx, cy),
-        Seg::Z,
+        Sec::M(cx + rx, cy),
+        Sec::C(cx + rx, cy + oy, cx + ox, cy + ry, cx, cy + ry),
+        Sec::C(cx - ox, cy + ry, cx - rx, cy + oy, cx - rx, cy),
+        Sec::C(cx - rx, cy - oy, cx - ox, cy - ry, cx, cy - ry),
+        Sec::C(cx + ox, cy - ry, cx + rx, cy - oy, cx + rx, cy),
+        Sec::Z,
     ]
 }
-fn rounded(x: f64, y: f64, w: f64, h: f64, rx: f64, ry: f64) -> Vec<Seg> {
+fn rounded(x: f64, y: f64, w: f64, h: f64, rx: f64, ry: f64) -> Vec<Sec> {
     let k = 0.552_284_75;
     let (ox, oy) = (rx * (1. - k), ry * (1. - k));
     vec![
-        Seg::M(x + rx, y),
-        Seg::L(x + w - rx, y),
-        Seg::C(x + w - ox, y, x + w, y + oy, x + w, y + ry),
-        Seg::L(x + w, y + h - ry),
-        Seg::C(x + w, y + h - oy, x + w - ox, y + h, x + w - rx, y + h),
-        Seg::L(x + rx, y + h),
-        Seg::C(x + ox, y + h, x, y + h - oy, x, y + h - ry),
-        Seg::L(x, y + ry),
-        Seg::C(x, y + oy, x + ox, y, x + rx, y),
-        Seg::Z,
+        Sec::M(x + rx, y),
+        Sec::L(x + w - rx, y),
+        Sec::C(x + w - ox, y, x + w, y + oy, x + w, y + ry),
+        Sec::L(x + w, y + h - ry),
+        Sec::C(x + w, y + h - oy, x + w - ox, y + h, x + w - rx, y + h),
+        Sec::L(x + rx, y + h),
+        Sec::C(x + ox, y + h, x, y + h - oy, x, y + h - ry),
+        Sec::L(x, y + ry),
+        Sec::C(x, y + oy, x + ox, y, x + rx, y),
+        Sec::Z,
     ]
 }
 
 /// SVG path data, every command made absolute; quadratic curves and arcs become cubic ones.
-fn path(d: &str) -> Vec<Seg> {
+fn path(d: &str) -> Vec<Sec> {
     let b = d.as_bytes();
     let mut i = 0;
     let num = |i: &mut usize| -> Option<f64> {
@@ -372,12 +372,12 @@ fn path(d: &str) -> Vec<Seg> {
         if b.get(*i).is_some_and(|c| *c == b'-' || *c == b'+') {
             *i += 1;
         }
-        let mut punto = false;
+        let mut point = false;
         while let Some(c) = b.get(*i) {
             if c.is_ascii_digit() {
                 *i += 1;
-            } else if *c == b'.' && !punto {
-                punto = true;
+            } else if *c == b'.' && !point {
+                point = true;
                 *i += 1;
             } else if (*c == b'e' || *c == b'E') && *i > s {
                 *i += 1;
@@ -404,31 +404,31 @@ fn path(d: &str) -> Vec<Seg> {
         }
     };
     let mut v = vec![];
-    let (mut pos, mut ini) = ((0., 0.), (0., 0.));
+    let (mut pos, mut begin) = ((0., 0.), (0., 0.));
     // Last control point, for S and T.
     let mut ctl: Option<(u8, (f64, f64))> = None;
-    let mut orden = b'M';
-    let mut vueltas = 0;
-    while i < b.len() && vueltas < 2_000_000 {
-        vueltas += 1;
+    let mut order = b'M';
+    let mut turns = 0;
+    while i < b.len() && turns < 2_000_000 {
+        turns += 1;
         while b.get(i).is_some_and(|c| c.is_ascii_whitespace() || *c == b',') {
             i += 1;
         }
         let Some(&c) = b.get(i) else { break };
         if c.is_ascii_alphabetic() {
-            orden = c;
+            order = c;
             i += 1;
             if c.eq_ignore_ascii_case(&b'Z') {
-                v.push(Seg::Z);
-                pos = ini;
+                v.push(Sec::Z);
+                pos = begin;
                 ctl = None;
                 continue;
             }
         }
-        let rel = orden.is_ascii_lowercase();
+        let rel = order.is_ascii_lowercase();
         let o = if rel { pos } else { (0., 0.) };
-        let antes = i;
-        let up = orden.to_ascii_uppercase();
+        let before = i;
+        let up = order.to_ascii_uppercase();
         let reflejo = |kind: u8| match ctl {
             Some((k, p)) if k == kind => (2. * pos.0 - p.0, 2. * pos.1 - p.1),
             _ => pos,
@@ -439,13 +439,13 @@ fn path(d: &str) -> Vec<Seg> {
                 let p = (o.0 + x, o.1 + y);
                 match up {
                     b'M' => {
-                        v.push(Seg::M(p.0, p.1));
-                        ini = p;
-                        orden = if rel { b'l' } else { b'L' };
+                        v.push(Sec::M(p.0, p.1));
+                        begin = p;
+                        order = if rel { b'l' } else { b'L' };
                         ctl = None;
                     }
                     b'L' => {
-                        v.push(Seg::L(p.0, p.1));
+                        v.push(Sec::L(p.0, p.1));
                         ctl = None;
                     }
                     _ => {
@@ -459,13 +459,13 @@ fn path(d: &str) -> Vec<Seg> {
             b'H' => {
                 let Some(x) = num(&mut i) else { break };
                 pos = (o.0 + x, pos.1);
-                v.push(Seg::L(pos.0, pos.1));
+                v.push(Sec::L(pos.0, pos.1));
                 ctl = None;
             }
             b'V' => {
                 let Some(y) = num(&mut i) else { break };
                 pos = (pos.0, o.1 + y);
-                v.push(Seg::L(pos.0, pos.1));
+                v.push(Sec::L(pos.0, pos.1));
                 ctl = None;
             }
             b'C' | b'S' => {
@@ -475,7 +475,7 @@ fn path(d: &str) -> Vec<Seg> {
                     break;
                 }
                 let (c1, c2, p) = if up == b'C' { ((o.0 + a[0], o.1 + a[1]), (o.0 + a[2], o.1 + a[3]), (o.0 + a[4], o.1 + a[5])) } else { (reflejo(b'C'), (o.0 + a[0], o.1 + a[1]), (o.0 + a[2], o.1 + a[3])) };
-                v.push(Seg::C(c1.0, c1.1, c2.0, c2.1, p.0, p.1));
+                v.push(Sec::C(c1.0, c1.1, c2.0, c2.1, p.0, p.1));
                 ctl = Some((b'C', c2));
                 pos = p;
             }
@@ -498,22 +498,22 @@ fn path(d: &str) -> Vec<Seg> {
             }
             _ => i += 1,
         }
-        if i == antes {
+        if i == before {
             i += 1;
         }
     }
     v
 }
-fn quad(p0: (f64, f64), q: (f64, f64), p: (f64, f64)) -> Seg {
+fn quad(p0: (f64, f64), q: (f64, f64), p: (f64, f64)) -> Sec {
     let c1 = (p0.0 + 2. / 3. * (q.0 - p0.0), p0.1 + 2. / 3. * (q.1 - p0.1));
     let c2 = (p.0 + 2. / 3. * (q.0 - p.0), p.1 + 2. / 3. * (q.1 - p.1));
-    Seg::C(c1.0, c1.1, c2.0, c2.1, p.0, p.1)
+    Sec::C(c1.0, c1.1, c2.0, c2.1, p.0, p.1)
 }
 /// An elliptical arc as cubic curves (SVG implementation notes, F.6).
 #[allow(clippy::too_many_arguments)]
-fn arc(v: &mut Vec<Seg>, p0: (f64, f64), p1: (f64, f64), mut rx: f64, mut ry: f64, rot: f64, large: bool, sweep: bool) {
+fn arc(v: &mut Vec<Sec>, p0: (f64, f64), p1: (f64, f64), mut rx: f64, mut ry: f64, rot: f64, large: bool, sweep: bool) {
     if rx == 0. || ry == 0. || p0 == p1 {
-        v.push(Seg::L(p1.0, p1.1));
+        v.push(Sec::L(p1.0, p1.1));
         return;
     }
     let (s, c) = rot.to_radians().sin_cos();
@@ -532,13 +532,13 @@ fn arc(v: &mut Vec<Seg>, p0: (f64, f64), p1: (f64, f64), mut rx: f64, mut ry: f6
     }
     let (cx1, cy1) = (k * rx * y1 / ry, -k * ry * x1 / rx);
     let (cx, cy) = (c * cx1 - s * cy1 + (p0.0 + p1.0) / 2., s * cx1 + c * cy1 + (p0.1 + p1.1) / 2.);
-    let ang = |ux: f64, uy: f64, vx: f64, vy: f64| {
+    let angle = |ux: f64, uy: f64, vx: f64, vy: f64| {
         let a = (ux * vx + uy * vy) / ((ux * ux + uy * uy).sqrt() * (vx * vx + vy * vy).sqrt());
         let a = a.clamp(-1., 1.).acos();
         if ux * vy - uy * vx < 0. { -a } else { a }
     };
-    let t1 = ang(1., 0., (x1 - cx1) / rx, (y1 - cy1) / ry);
-    let mut dt = ang((x1 - cx1) / rx, (y1 - cy1) / ry, (-x1 - cx1) / rx, (-y1 - cy1) / ry);
+    let t1 = angle(1., 0., (x1 - cx1) / rx, (y1 - cy1) / ry);
+    let mut dt = angle((x1 - cx1) / rx, (y1 - cy1) / ry, (-x1 - cx1) / rx, (-y1 - cy1) / ry);
     if !sweep && dt > 0. {
         dt -= std::f64::consts::TAU;
     } else if sweep && dt < 0. {
@@ -559,7 +559,7 @@ fn arc(v: &mut Vec<Seg>, p0: (f64, f64), p1: (f64, f64), mut rx: f64, mut ry: f6
     for _ in 0..n {
         let (a, b) = (pt(t), pt(t + d));
         let (da, db) = (dp(t), dp(t + d));
-        v.push(Seg::C(a.0 + e * da.0, a.1 + e * da.1, b.0 - e * db.0, b.1 - e * db.1, b.0, b.1));
+        v.push(Sec::C(a.0 + e * da.0, a.1 + e * da.1, b.0 - e * db.0, b.1 - e * db.1, b.0, b.1));
         t += d;
     }
 }
@@ -568,19 +568,19 @@ fn arc(v: &mut Vec<Seg>, p0: (f64, f64), p1: (f64, f64), mut rx: f64, mut ry: f6
 fn odg(shapes: &[Shape]) -> Vec<u8> {
     let pts = |s: &Shape| -> Vec<(f64, f64)> {
         s.segs.iter().flat_map(|g| match *g {
-            Seg::M(x, y) | Seg::L(x, y) => vec![(x, y)],
-            Seg::C(a, b, c, d, x, y) => vec![(a, b), (c, d), (x, y)],
-            Seg::Z => vec![],
+            Sec::M(x, y) | Sec::L(x, y) => vec![(x, y)],
+            Sec::C(a, b, c, d, x, y) => vec![(a, b), (c, d), (x, y)],
+            Sec::Z => vec![],
         }).collect()
     };
-    let caja = |v: &[(f64, f64)]| v.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
-    let todo = caja(&shapes.iter().flat_map(pts).collect::<Vec<_>>());
-    let (ox, oy) = (todo[0], todo[1]);
+    let bbox = |v: &[(f64, f64)]| v.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+    let all = bbox(&shapes.iter().flat_map(pts).collect::<Vec<_>>());
+    let (ox, oy) = (all[0], all[1]);
     let cm = |px: f64| format!("{:.4}cm", px * PX_CM);
     let hex = |c: u32| format!("#{:06x}", c & 0xFF_FFFF);
     let (mut auto, mut page) = (String::new(), String::new());
     for (k, s) in shapes.iter().enumerate() {
-        let b = caja(&pts(s));
+        let b = bbox(&pts(s));
         let (w, h) = ((b[2] - b[0]).max(0.01), (b[3] - b[1]).max(0.01));
         let st = &s.style;
         let mut g = String::new();
@@ -608,17 +608,17 @@ fn odg(shapes: &[Shape]) -> Vec<u8> {
         // The path in hundredths of a pixel, from the shape's own corner.
         let u = |x: f64, o: f64| ((x - o) * 100.).round() as i64;
         let mut d = String::new();
-        for seg in &s.segs {
-            let _ = match *seg {
-                Seg::M(x, y) => write!(d, "M{} {}", u(x, b[0]), u(y, b[1])),
-                Seg::L(x, y) => write!(d, "L{} {}", u(x, b[0]), u(y, b[1])),
-                Seg::C(a, bb, c, dd, x, y) => write!(d, "C{} {} {} {} {} {}", u(a, b[0]), u(bb, b[1]), u(c, b[0]), u(dd, b[1]), u(x, b[0]), u(y, b[1])),
-                Seg::Z => write!(d, "Z"),
+        for secs in &s.segs {
+            let _ = match *secs {
+                Sec::M(x, y) => write!(d, "M{} {}", u(x, b[0]), u(y, b[1])),
+                Sec::L(x, y) => write!(d, "L{} {}", u(x, b[0]), u(y, b[1])),
+                Sec::C(a, bb, c, dd, x, y) => write!(d, "C{} {} {} {} {} {}", u(a, b[0]), u(bb, b[1]), u(c, b[0]), u(dd, b[1]), u(x, b[0]), u(y, b[1])),
+                Sec::Z => write!(d, "Z"),
             };
         }
         let _ = write!(page, "<draw:path draw:style-name=\"s{k}\" svg:x=\"{}\" svg:y=\"{}\" svg:width=\"{}\" svg:height=\"{}\" svg:viewBox=\"0 0 {} {}\" svg:d=\"{}\"/>", cm(b[0] - ox), cm(b[1] - oy), cm(w), cm(h), (w * 100.).round().max(1.), (h * 100.).round().max(1.), d);
     }
-    let (pw, ph) = ((todo[2] - todo[0]).max(1.), (todo[3] - todo[1]).max(1.));
+    let (pw, ph) = ((all[2] - all[0]).max(1.), (all[3] - all[1]).max(1.));
     const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3""#;
     let styles = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NS}><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="{}" fo:page-height="{}"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#, cm(pw), cm(ph));
     let content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}><office:automatic-styles>{auto}</office:automatic-styles><office:body><office:drawing><draw:page draw:name="SVG" draw:master-page-name="M">{page}</draw:page></office:drawing></office:body></office:document-content>"#);
@@ -659,8 +659,8 @@ mod tests {
         assert!(c.contains("draw:fill-color=\"#ff0000\"") && c.contains("draw:opacity=\"50%\""), "{c}");
         assert!(c.contains("svg:stroke-color=\"#00ff00\""));
         // It reads as a drawing, without warnings.
-        let p = super::super::a_pptx(&r.odg).unwrap();
-        assert!(p.avisos.is_empty(), "{:?}", p.avisos);
+        let p = super::super::to_pptx(&r.odg).unwrap();
+        assert!(p.warnings.is_empty(), "{:?}", p.warnings);
     }
 
     #[test]
@@ -671,6 +671,6 @@ mod tests {
         assert!(import(b"<svg><path d='M0 0 L 1e400 5 a 1 1 0 0 0'/></svg>").is_err());
         // An arc that is a full half circle ends where it says.
         let v = path("M0 0 A10 10 0 0 1 20 0");
-        assert!(matches!(v.last(), Some(Seg::C(.., x, y)) if (x - 20.).abs() < 1e-6 && y.abs() < 1e-6), "{v:?}");
+        assert!(matches!(v.last(), Some(Sec::C(.., x, y)) if (x - 20.).abs() < 1e-6 && y.abs() < 1e-6), "{v:?}");
     }
 }

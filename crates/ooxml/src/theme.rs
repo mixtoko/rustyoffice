@@ -1,26 +1,26 @@
 //! Theme colours and DrawingML colours.
-use crate::xml::Nodo;
+use crate::xml::Node;
 
 /// 0xRRGGBB
 pub type Color = u32;
 
 #[derive(Clone, Debug)]
-pub struct Tema {
+pub struct Theme {
     /// dk1 lt1 dk2 lt2 accent1..6 hlink folHlink
-    pub colores: [Color; 12],
-    pub mayor: String,
-    pub menor: String,
+    pub colors: [Color; 12],
+    pub major: String,
+    pub minor: String,
 }
 
-impl Default for Tema {
+impl Default for Theme {
     fn default() -> Self {
-        Tema {
-            colores: [
+        Theme {
+            colors: [
                 0, 0xFFFFFF, 0x44546A, 0xE7E6E6, 0x4472C4, 0xED7D31, 0xA5A5A5, 0xFFC000, 0x5B9BD5,
                 0x70AD47, 0x0563C1, 0x954F72,
             ],
-            mayor: "Calibri Light".into(),
-            menor: "Calibri".into(),
+            major: "Calibri Light".into(),
+            minor: "Calibri".into(),
         }
     }
 }
@@ -31,25 +31,25 @@ pub fn hex(s: &str) -> Option<Color> {
     (s.len() == 6).then(|| u32::from_str_radix(s, 16).ok()).flatten()
 }
 
-const NOMBRES: [&str; 12] = [
+const NAMES: [&str; 12] = [
     "dk1", "lt1", "dk2", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5", "accent6",
     "hlink", "folHlink",
 ];
 
-impl Tema {
-    pub fn leer(n: &Nodo) -> Tema {
-        let mut t = Tema::default();
-        if let Some(c) = n.buscar("clrScheme") {
-            for (i, nom) in NOMBRES.iter().enumerate() {
-                if let Some(v) = c.hijo(nom).and_then(|x| x.hijos.first()) {
-                    if let Some(h) = v.atr("lastClr").or(v.atr("val")).and_then(hex) {
-                        t.colores[i] = h;
+impl Theme {
+    pub fn read(n: &Node) -> Theme {
+        let mut t = Theme::default();
+        if let Some(c) = n.find("clrScheme") {
+            for (i, label) in NAMES.iter().enumerate() {
+                if let Some(v) = c.child(label).and_then(|x| x.children.first()) {
+                    if let Some(h) = v.attr("lastClr").or(v.attr("val")).and_then(hex) {
+                        t.colors[i] = h;
                     }
                 }
             }
         }
-        for (nom, d) in [("majorFont", &mut t.mayor), ("minorFont", &mut t.menor)] {
-            if let Some(f) = n.buscar(nom).and_then(|f| f.hijo("latin")).and_then(|l| l.atr("typeface")) {
+        for (label, d) in [("majorFont", &mut t.major), ("minorFont", &mut t.minor)] {
+            if let Some(f) = n.find(label).and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")) {
                 if !f.is_empty() {
                     *d = f.into();
                 }
@@ -59,7 +59,7 @@ impl Tema {
     }
 
     /// DrawingML and Word names.
-    pub fn por_nombre(&self, n: &str) -> Option<Color> {
+    pub fn by_name(&self, n: &str) -> Option<Color> {
         let i = match n {
             "tx1" | "text1" | "dark1" => 0,
             "bg1" | "background1" | "light1" => 1,
@@ -67,13 +67,13 @@ impl Tema {
             "bg2" | "background2" | "light2" => 3,
             "hyperlink" => 10,
             "followedHyperlink" => 11,
-            _ => NOMBRES.iter().position(|x| *x == n)?,
+            _ => NAMES.iter().position(|x| *x == n)?,
         };
-        Some(self.colores[i])
+        Some(self.colors[i])
     }
 
     /// Excel index, where light and dark are swapped.
-    pub fn por_indice(&self, i: usize, tinte: f64) -> Option<Color> {
+    pub fn by_index(&self, i: usize, tint_amount: f64) -> Option<Color> {
         let i = match i {
             0 => 1,
             1 => 0,
@@ -81,67 +81,67 @@ impl Tema {
             3 => 2,
             _ => i,
         };
-        self.colores.get(i).map(|c| tintar(*c, tinte))
+        self.colors.get(i).map(|c| tint(*c, tint_amount))
     }
 
     /// First direct colour inside `n` (for example `solidFill`), blended with white if translucent.
-    pub fn color_dml(&self, n: &Nodo) -> Option<Color> {
-        let (c, a) = self.color_alfa(n, None)?;
-        Some(if a < 1. { mezclar(0xFFFFFF, c, a) } else { c })
+    pub fn color_dml(&self, n: &Node) -> Option<Color> {
+        let (c, a) = self.color_alpha(n, None)?;
+        Some(if a < 1. { mix(0xFFFFFF, c, a) } else { c })
     }
     /// Colour and opacity. `ph` is the colour that replaces `phClr` in the theme styles.
-    pub fn color_alfa(&self, n: &Nodo, ph: Option<Color>) -> Option<(Color, f64)> {
-        let c = n.hijos.iter().find(|h| h.nombre.ends_with("Clr"))?;
+    pub fn color_alpha(&self, n: &Node, ph: Option<Color>) -> Option<(Color, f64)> {
+        let c = n.children.iter().find(|h| h.name.ends_with("Clr"))?;
         let pct = |k: &str| c.num::<f64>(k).unwrap_or(0.) / 100_000.;
-        let mut v = match &*c.nombre {
-            "srgbClr" => hex(c.atr("val")?)?,
-            "sysClr" => c.atr("lastClr").and_then(hex).unwrap_or(if c.atr("val") == Some("window") { 0xFFFFFF } else { 0 }),
-            "schemeClr" if c.atr("val") == Some("phClr") => ph?,
-            "schemeClr" => self.por_nombre(c.atr("val")?)?,
-            "prstClr" => prefijado(c.atr("val")?),
+        let mut v = match &*c.name {
+            "srgbClr" => hex(c.attr("val")?)?,
+            "sysClr" => c.attr("lastClr").and_then(hex).unwrap_or(if c.attr("val") == Some("window") { 0xFFFFFF } else { 0 }),
+            "schemeClr" if c.attr("val") == Some("phClr") => ph?,
+            "schemeClr" => self.by_name(c.attr("val")?)?,
+            "prstClr" => preset(c.attr("val")?),
             "scrgbClr" => {
                 let f = |x: f64| ((if x <= 0.0031308 { x * 12.92 } else { 1.055 * x.powf(1. / 2.4) - 0.055 }).clamp(0., 1.) * 255.).round() as u32;
                 f(pct("r")) << 16 | f(pct("g")) << 8 | f(pct("b"))
             }
-            "hslClr" => de_hsl(c.num::<f64>("hue").unwrap_or(0.) / 21_600_000., pct("sat"), pct("lum")),
+            "hslClr" => from_hsl(c.num::<f64>("hue").unwrap_or(0.) / 21_600_000., pct("sat"), pct("lum")),
             _ => return None,
         };
-        let mut alfa = 1.;
-        for m in &c.hijos {
+        let mut alpha = 1.;
+        for m in &c.children {
             let k = m.num::<f64>("val").unwrap_or(100000.) / 100000.;
-            let (h, s, l) = a_hsl(v);
-            v = match &*m.nombre {
-                "lumMod" => de_hsl(h, s, l * k),
-                "lumOff" => de_hsl(h, s, l + k),
-                "lum" => de_hsl(h, s, k),
-                "satMod" => de_hsl(h, (s * k).clamp(0., 1.), l),
-                "satOff" => de_hsl(h, (s + k).clamp(0., 1.), l),
-                "hueOff" => de_hsl(h + k / 216., s, l),
-                "tint" => mezclar(0xFFFFFF, v, k),
-                "shade" => mezclar(0, v, k),
-                "gray" => de_hsl(h, 0., l),
+            let (h, s, l) = to_hsl(v);
+            v = match &*m.name {
+                "lumMod" => from_hsl(h, s, l * k),
+                "lumOff" => from_hsl(h, s, l + k),
+                "lum" => from_hsl(h, s, k),
+                "satMod" => from_hsl(h, (s * k).clamp(0., 1.), l),
+                "satOff" => from_hsl(h, (s + k).clamp(0., 1.), l),
+                "hueOff" => from_hsl(h + k / 216., s, l),
+                "tint" => mix(0xFFFFFF, v, k),
+                "shade" => mix(0, v, k),
+                "gray" => from_hsl(h, 0., l),
                 "inv" => !v & 0xFFFFFF,
                 "alpha" => {
-                    alfa = k.clamp(0., 1.);
+                    alpha = k.clamp(0., 1.);
                     v
                 }
                 "alphaMod" => {
-                    alfa = (alfa * k).clamp(0., 1.);
+                    alpha = (alpha * k).clamp(0., 1.);
                     v
                 }
                 "alphaOff" => {
-                    alfa = (alfa + k).clamp(0., 1.);
+                    alpha = (alpha + k).clamp(0., 1.);
                     v
                 }
                 _ => v,
             };
         }
-        Some((v, alfa))
+        Some((v, alpha))
     }
 }
 
 /// The colour names actually in use.
-fn prefijado(n: &str) -> Color {
+fn preset(n: &str) -> Color {
     const T: [(&str, Color); 46] = [
         ("white", 0xFFFFFF), ("red", 0xFF0000), ("green", 0x008000), ("blue", 0x0000FF), ("yellow", 0xFFFF00), ("gray", 0x808080), ("grey", 0x808080), ("orange", 0xFFA500),
         ("purple", 0x800080), ("cyan", 0x00FFFF), ("aqua", 0x00FFFF), ("magenta", 0xFF00FF), ("fuchsia", 0xFF00FF), ("lime", 0x00FF00), ("navy", 0x000080), ("teal", 0x008080),
@@ -154,7 +154,7 @@ fn prefijado(n: &str) -> Color {
 }
 
 /// `k` = 1 devuelve `b`; 0 devuelve `a`.
-pub fn mezclar(a: Color, b: Color, k: f64) -> Color {
+pub fn mix(a: Color, b: Color, k: f64) -> Color {
     let k = k.clamp(0., 1.);
     let f = |d: u32| {
         let (x, y) = ((a >> d & 255) as f64, (b >> d & 255) as f64);
@@ -163,15 +163,15 @@ pub fn mezclar(a: Color, b: Color, k: f64) -> Color {
     f(16) | f(8) | f(0)
 }
 
-pub fn tintar(c: Color, t: f64) -> Color {
+pub fn tint(c: Color, t: f64) -> Color {
     if t == 0. {
         return c;
     }
-    let (h, s, l) = a_hsl(c);
-    de_hsl(h, s, if t < 0. { l * (1. + t) } else { l * (1. - t) + t })
+    let (h, s, l) = to_hsl(c);
+    from_hsl(h, s, if t < 0. { l * (1. + t) } else { l * (1. - t) + t })
 }
 
-fn a_hsl(c: Color) -> (f64, f64, f64) {
+fn to_hsl(c: Color) -> (f64, f64, f64) {
     let [r, g, b] = [16, 8, 0].map(|d| (c >> d & 255) as f64 / 255.);
     let (mx, mn) = (r.max(g).max(b), r.min(g).min(b));
     let (l, d) = ((mx + mn) / 2., mx - mn);
@@ -189,7 +189,7 @@ fn a_hsl(c: Color) -> (f64, f64, f64) {
     (h / 6., s, l)
 }
 
-fn de_hsl(h: f64, s: f64, l: f64) -> Color {
+fn from_hsl(h: f64, s: f64, l: f64) -> Color {
     let l = l.clamp(0., 1.);
     let q = if l < 0.5 { l * (1. + s) } else { l + s - l * s };
     let p = 2. * l - q;
@@ -210,13 +210,13 @@ fn de_hsl(h: f64, s: f64, l: f64) -> Color {
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     #[test]
-    fn tintes() {
-        assert_eq!(tintar(0, 0.5), 0x808080);
-        assert_eq!(tintar(0x4472C4, 0.), 0x4472C4);
-        assert_eq!(tintar(0xFFFFFF, -0.5), 0x808080);
+    fn tints() {
+        assert_eq!(tint(0, 0.5), 0x808080);
+        assert_eq!(tint(0x4472C4, 0.), 0x4472C4);
+        assert_eq!(tint(0xFFFFFF, -0.5), 0x808080);
         assert_eq!(hex("FF112233"), Some(0x112233));
         assert_eq!(hex("auto"), None);
     }

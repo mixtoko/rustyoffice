@@ -1,52 +1,52 @@
-use crate::estilos::{alin, lado, sombra, twips, Estilos};
-use crate::numeracion::{numero, simbolo, Numeracion};
+use crate::styles::{align, side, shadow, twips, Styles};
+use crate::numbering::{number, symbol, Numbering};
 use crate::*;
-use ooxml::xml::Nodo;
-use ooxml::{Paquete, Relaciones};
+use ooxml::xml::Node;
+use ooxml::{Package, Relationships};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
 
 const EMU: f32 = 12700.;
 /// Images already read, per part.
-pub type Imagenes = HashMap<String, Option<Arc<Vec<u8>>>>;
+pub type Images = HashMap<String, Option<Arc<Vec<u8>>>>;
 /// Parts already parsed, with the identifiers of their elements so they can be edited.
-pub type Partes = HashMap<String, Nodo>;
-const MAX_ANIDADO: usize = 40;
+pub type Parts = HashMap<String, Node>;
+const MAX_NESTING: usize = 40;
 
 #[derive(PartialEq)]
-enum TipoCampo {
-    Pagina,
-    Paginas,
-    Otro,
+enum FieldKind {
+    Page,
+    Pages,
+    Other,
 }
-struct Campo {
+struct Field {
     instr: String,
     /// Already past the separator: what follows is the result.
-    resultado: bool,
-    tipo: TipoCampo,
-    enlace: Option<Arc<str>>,
+    result: bool,
+    kind: FieldKind,
+    link: Option<Arc<str>>,
     /// What a form checkbox or drop-down shows.
     control: Option<String>,
 }
 
 /// Style of a VML shape: `width:10pt;height:5pt`.
-struct EstiloVml<'a>(HashMap<&'a str, &'a str>);
-impl<'a> EstiloVml<'a> {
-    fn de(n: &'a Nodo) -> Self {
-        EstiloVml(n.atr("style").unwrap_or("").split(';').filter_map(|p| p.split_once(':')).map(|(a, b)| (a.trim(), b.trim())).collect())
+struct VmlStyle<'a>(HashMap<&'a str, &'a str>);
+impl<'a> VmlStyle<'a> {
+    fn from_node(n: &'a Node) -> Self {
+        VmlStyle(n.attr("style").unwrap_or("").split(';').filter_map(|p| p.split_once(':')).map(|(a, b)| (a.trim(), b.trim())).collect())
     }
-    fn es(&self, k: &str, v: &str) -> bool {
+    fn has(&self, k: &str, v: &str) -> bool {
         self.0.get(k) == Some(&v)
     }
     /// Number and unit.
-    fn partes(&self, k: &str) -> Option<(f32, &'a str)> {
+    fn parts(&self, k: &str) -> Option<(f32, &'a str)> {
         let v = self.0.get(k)?;
         let i = v.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(v.len());
         Some((v[..i].trim().parse().ok().filter(|x: &f32| x.is_finite())?, &v[i..]))
     }
     /// In points.
-    fn medida(&self, k: &str) -> Option<f32> {
-        let (x, u) = self.partes(k)?;
+    fn length(&self, k: &str) -> Option<f32> {
+        let (x, u) = self.parts(k)?;
         let k = match u {
             "in" => 72.,
             "cm" => 28.3465,
@@ -58,44 +58,44 @@ impl<'a> EstiloVml<'a> {
     }
 }
 /// Pair of numbers `a,b`.
-fn pareja(n: &Nodo, k: &str) -> Option<(f32, f32)> {
-    let (a, b) = n.atr(k)?.split_once(',')?;
+fn pair(n: &Node, k: &str) -> Option<(f32, f32)> {
+    let (a, b) = n.attr(k)?.split_once(',')?;
     let f = |s: &str| s.trim().trim_end_matches(|c: char| c.is_ascii_alphabetic()).parse::<f32>().ok().filter(|x| x.is_finite());
     Some((f(a)?, f(b)?))
 }
 
-struct Lec<'a> {
-    q: &'a mut Paquete,
-    extra: &'a Partes,
+struct DocReader<'a> {
+    q: &'a mut Package,
+    extra: &'a Parts,
     /// Tracked change containing what is being read.
     revision: Option<Arc<Revision>>,
-    hay_cambios: bool,
-    e: Estilos,
-    n: Numeracion,
-    rels: Relaciones,
-    campos: Vec<Campo>,
-    notas: Vec<Nota>,
+    has_changes: bool,
+    e: Styles,
+    n: Numbering,
+    rels: Relationships,
+    fields: Vec<Field>,
+    notes: Vec<Note>,
     /// Note content by (endnote, id), and their relationships.
-    origen: HashMap<(bool, String), Nodo>,
-    rels_notas: [Relaciones; 2],
-    cuenta_notas: [i64; 2],
-    formato_notas: [String; 2],
-    marca_nota: Option<String>,
+    origin: HashMap<(bool, String), Node>,
+    notes_rels: [Relationships; 2],
+    note_count: [i64; 2],
+    notes_format: [String; 2],
+    note_mark: Option<String>,
     /// Identifier of each comment and its position in the list.
-    comentarios: HashMap<String, usize>,
+    comments: HashMap<String, usize>,
     /// Those that span what is being read.
-    abiertos: Vec<String>,
-    imagenes: Imagenes,
-    avisos: BTreeSet<String>,
-    prof: usize,
-    en_nota: bool,
+    open: Vec<String>,
+    images: Images,
+    warnings: BTreeSet<String>,
+    depth: usize,
+    in_note: bool,
     /// Inside deleted text: only field boundaries count.
-    borrado: bool,
+    deleted: bool,
     /// Of the paragraph being read.
-    fuentes: Vec<Fuente>,
+    fonts: Vec<Font>,
 }
 
-fn emu(n: &Nodo, k: &str) -> f32 {
+fn emu(n: &Node, k: &str) -> f32 {
     n.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / EMU
 }
 
@@ -109,260 +109,260 @@ fn compatible(b: &[u8]) -> bool {
         || b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP")
 }
 
-impl Lec<'_> {
-    fn avisar(&mut self, s: &str) {
-        if self.avisos.len() < 100 {
-            self.avisos.insert(s.into());
+impl DocReader<'_> {
+    fn warn(&mut self, s: &str) {
+        if self.warnings.len() < 100 {
+            self.warnings.insert(s.into());
         }
     }
 
-    fn bloques(&mut self, n: &Nodo, est: &[&Nodo]) -> Vec<Bloque> {
+    fn blocks(&mut self, n: &Node, est: &[&Node]) -> Vec<Block> {
         let mut v = vec![];
-        self.prof += 1;
-        if self.prof > MAX_ANIDADO {
-            self.avisar("contenido demasiado anidado, no visible");
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            self.warn("contenido demasiado anidado, no visible");
         } else {
-            self.bloques_en(n, est, &mut v);
+            self.blocks_in(n, est, &mut v);
         }
-        self.prof -= 1;
+        self.depth -= 1;
         v
     }
-    fn bloques_en(&mut self, n: &Nodo, est: &[&Nodo], v: &mut Vec<Bloque>) {
-        for x in &n.hijos {
-            self.bloque(x, est, v);
+    fn blocks_in(&mut self, n: &Node, est: &[&Node], v: &mut Vec<Block>) {
+        for x in &n.children {
+            self.block(x, est, v);
         }
     }
-    fn bloque(&mut self, x: &Nodo, est: &[&Nodo], v: &mut Vec<Bloque>) {
-        match &*x.nombre {
+    fn block(&mut self, x: &Node, est: &[&Node], v: &mut Vec<Block>) {
+        match &*x.name {
             "p" => {
-                let p = self.parrafo(x, est);
-                v.push(Bloque::Parrafo(p));
+                let p = self.paragraph(x, est);
+                v.push(Block::Paragraph(p));
             }
             "tbl" => {
-                if let Some(t) = self.tabla(x) {
-                    v.push(Bloque::Tabla(t));
+                if let Some(t) = self.table(x) {
+                    v.push(Block::Table(t));
                 }
             }
             "sdt" => {
-                if let Some(c) = x.hijo("sdtContent") {
-                    self.bloques_en(c, est, v);
+                if let Some(c) = x.child("sdtContent") {
+                    self.blocks_in(c, est, v);
                 }
             }
-            "ins" | "moveTo" | "customXml" | "smartTag" => self.bloques_en(x, est, v),
-            "altChunk" => self.avisar("contenido incrustado no visible"),
+            "ins" | "moveTo" | "customXml" | "smartTag" => self.blocks_in(x, est, v),
+            "altChunk" => self.warn("contenido incrustado no visible"),
             "oMathPara" => {
-                let mut p = Parrafo::default();
-                let prop = Arc::new(self.e.parrafo(None, est).1);
-                p.fin = prop.clone();
-                p.prop.alin = Alin::Centro;
-                self.ecuacion(x, &prop, &mut p.trozos);
-                v.push(Bloque::Parrafo(p));
+                let mut p = Paragraph::default();
+                let prop = Arc::new(self.e.paragraph(None, est).1);
+                p.end = prop.clone();
+                p.prop.align = Align::Center;
+                self.equation(x, &prop, &mut p.chunks);
+                v.push(Block::Paragraph(p));
             }
             _ => {}
         }
     }
 
-    fn ecuacion(&mut self, n: &Nodo, prop: &Arc<PropC>, v: &mut Vec<Trozo>) {
-        for (i, (e, id)) in crate::formulas::leer(n).into_iter().enumerate() {
+    fn equation(&mut self, n: &Node, prop: &Arc<PropC>, v: &mut Vec<Run>) {
+        for (i, (e, id)) in crate::formulas::read(n).into_iter().enumerate() {
             if i > 0 {
-                self.pon(v, prop, Cont::SaltoLinea, 0, false);
+                self.put(v, prop, RunContent::LineBreak, 0, false);
             }
-            self.pon(v, prop, Cont::Ecuacion(Arc::new(e)), id, false);
+            self.put(v, prop, RunContent::Equation(Arc::new(e)), id, false);
         }
     }
 
     /// Adds content and records which element it comes from.
-    fn pon(&mut self, v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont, id: u32, texto: bool) {
-        let largo = c.largo() as u32;
-        if largo > 0 {
-            self.fuentes.push(Fuente { id, largo, texto, borrado: self.borrado });
+    fn put(&mut self, v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent, id: u32, text: bool) {
+        let len = c.len() as u32;
+        if len > 0 {
+            self.fonts.push(Font { id, len, text, deleted: self.deleted });
         }
-        poner(v, p, c);
+        set(v, p, c);
     }
-    fn parrafo(&mut self, n: &Nodo, est: &[&Nodo]) -> Parrafo {
-        let antes = std::mem::take(&mut self.fuentes);
-        let vacio = Nodo::default();
-        let pp = n.hijo("pPr").unwrap_or(&vacio);
-        let id = pp.hijo("pStyle").and_then(|s| s.atr("val"));
-        let (mut p, base) = self.e.parrafo(id, est);
-        let num_estilo = p.num;
+    fn paragraph(&mut self, n: &Node, est: &[&Node]) -> Paragraph {
+        let before = std::mem::take(&mut self.fonts);
+        let empty = Node::default();
+        let pp = n.child("pPr").unwrap_or(&empty);
+        let id = pp.child("pStyle").and_then(|s| s.attr("val"));
+        let (mut p, base) = self.e.paragraph(id, est);
+        let style_num = p.num;
         // The numbering one first, which yields to the paragraph's own indent.
-        let mut directa = p.clone();
-        self.e.aplicar_p(&mut directa, pp);
-        p.num = directa.num;
+        let mut direct = p.clone();
+        self.e.apply_para(&mut direct, pp);
+        p.num = direct.num;
         if let Some((id, l)) = p.num {
-            let l = if p.num == num_estilo && pp.hijo("numPr").is_none() {
-                self.n.nivel_de_estilo(id, &p.estilo).unwrap_or(l)
+            let l = if p.num == style_num && pp.child("numPr").is_none() {
+                self.n.level_for_style(id, &p.style).unwrap_or(l)
             } else {
                 l
             };
             p.num = Some((id, l));
-            if let Some(x) = self.n.nivel(id, l).and_then(|n| n.ppr.clone()) {
-                let fijo = p.num;
-                self.e.aplicar_p(&mut p, &x);
-                p.num = fijo;
+            if let Some(x) = self.n.level(id, l).and_then(|n| n.ppr.clone()) {
+                let fixed = p.num;
+                self.e.apply_para(&mut p, &x);
+                p.num = fixed;
             }
         }
         let num = p.num;
-        self.e.aplicar_p(&mut p, pp);
+        self.e.apply_para(&mut p, pp);
         p.num = num;
-        let mut fin = base.clone();
-        let cambio_marca = pp.hijo("rPr").and_then(|r| r.hijo("ins").or(r.hijo("del"))).map(|x| {
-            self.hay_cambios = true;
-            Arc::new(revision(x, if x.es("ins") { TipoRev::Insertado } else { TipoRev::Borrado }))
+        let mut end = base.clone();
+        let mark_revision = pp.child("rPr").and_then(|r| r.child("ins").or(r.child("del"))).map(|x| {
+            self.has_changes = true;
+            Arc::new(revision(x, if x.is("ins") { RevisionKind::Inserted } else { RevisionKind::Deleted }))
         });
-        if let Some(r) = pp.hijo("rPr") {
-            if let Some(s) = r.hijo("rStyle").and_then(|s| s.atr("val")) {
-                self.e.caracter(&mut fin, s);
+        if let Some(r) = pp.child("rPr") {
+            if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
+                self.e.character(&mut end, s);
             }
-            self.e.aplicar_c(&mut fin, r);
+            self.e.apply_char(&mut end, r);
         }
-        let marca = p.num.and_then(|(id, l)| {
-            let texto = self.n.siguiente(id, l)?;
-            let nv = self.n.nivel(id, l)?.clone();
-            let mut c = fin.clone();
-            c.subrayado = None;
+        let mark = p.num.and_then(|(id, l)| {
+            let text = self.n.next(id, l)?;
+            let nv = self.n.level(id, l)?.clone();
+            let mut c = end.clone();
+            c.underline = None;
             if let Some(r) = &nv.rpr {
-                self.e.aplicar_c(&mut c, r);
+                self.e.apply_char(&mut c, r);
             }
-            c.oculto = false;
-            if matches!(&*c.fuente, "Symbol" | "Wingdings" | "Wingdings 2" | "Wingdings 3" | "Webdings") {
-                c.fuente = base.fuente.clone();
+            c.hidden = false;
+            if matches!(&*c.font, "Symbol" | "Wingdings" | "Wingdings 2" | "Wingdings 3" | "Webdings") {
+                c.font = base.font.clone();
             }
-            Some(Marca { texto, prop: c.into(), alin: nv.alin, tab: nv.tab, espacio: nv.espacio })
+            Some(Mark { text, prop: c.into(), align: nv.align, tab: nv.tab, space: nv.space })
         });
-        let mut trozos = vec![];
-        self.contenido(n, &base, None, &mut trozos);
-        crate::formulas::ajustar(n, &mut p, &trozos);
+        let mut chunks = vec![];
+        self.content(n, &base, None, &mut chunks);
+        crate::formulas::fit(n, &mut p, &chunks);
         // A field that is never closed would hide the rest of the document.
-        if let Some(i) = self.campos.iter().position(|k| !k.resultado || k.tipo != TipoCampo::Otro) {
-            let k = self.campos.drain(i..).next();
-            self.avisar("campo sin cerrar: puede faltar o sobrar texto");
+        if let Some(i) = self.fields.iter().position(|k| !k.result || k.kind != FieldKind::Other) {
+            let k = self.fields.drain(i..).next();
+            self.warn("campo sin cerrar: puede faltar o sobrar texto");
             let c = Arc::new(base.clone());
-            match k.map_or(TipoCampo::Otro, |k| tipo_campo(&k.instr)) {
-                TipoCampo::Pagina => self.pon(&mut trozos, &c, Cont::NumPagina, 0, false),
-                TipoCampo::Paginas => self.pon(&mut trozos, &c, Cont::NumPaginas, 0, false),
-                TipoCampo::Otro => {}
+            match k.map_or(FieldKind::Other, |k| field_kind(&k.instr)) {
+                FieldKind::Page => self.put(&mut chunks, &c, RunContent::PageNum, 0, false),
+                FieldKind::Pages => self.put(&mut chunks, &c, RunContent::PageCount, 0, false),
+                FieldKind::Other => {}
             }
         }
-        let fuentes = std::mem::replace(&mut self.fuentes, antes);
+        let fonts = std::mem::replace(&mut self.fonts, before);
         // Only needed for editing.
-        let fuentes = if n.id == 0 { vec![] } else { fuentes };
-        Parrafo { prop: p, trozos, fin: fin.into(), marca, id: n.id, fuentes, cambio_marca }
+        let fonts = if n.id == 0 { vec![] } else { fonts };
+        Paragraph { prop: p, chunks, end: end.into(), mark, id: n.id, fonts, mark_revision }
     }
 
-    fn contenido(&mut self, n: &Nodo, base: &PropC, enlace: Option<&Arc<str>>, v: &mut Vec<Trozo>) {
-        self.prof += 1;
-        if self.prof > MAX_ANIDADO {
-            self.avisar("contenido demasiado anidado, no visible");
-            self.prof -= 1;
+    fn content(&mut self, n: &Node, base: &PropC, link: Option<&Arc<str>>, v: &mut Vec<Run>) {
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            self.warn("contenido demasiado anidado, no visible");
+            self.depth -= 1;
             return;
         }
-        for x in &n.hijos {
-            match &*x.nombre {
-                "r" => self.tirada(x, base, enlace, v),
+        for x in &n.children {
+            match &*x.name {
+                "r" => self.run(x, base, link, v),
                 "commentRangeStart" => {
-                    if let Some(i) = x.atr("id").and_then(|i| self.comentarios.get(i)).filter(|i| !self.abiertos.contains(&i.to_string())) {
-                        self.abiertos.push(i.to_string());
+                    if let Some(i) = x.attr("id").and_then(|i| self.comments.get(i)).filter(|i| !self.open.contains(&i.to_string())) {
+                        self.open.push(i.to_string());
                     }
                 }
                 "commentRangeEnd" => {
-                    let k = x.atr("id").and_then(|i| self.comentarios.get(i)).map(|i| i.to_string());
-                    self.abiertos.retain(|i| Some(i) != k.as_ref());
+                    let k = x.attr("id").and_then(|i| self.comments.get(i)).map(|i| i.to_string());
+                    self.open.retain(|i| Some(i) != k.as_ref());
                 }
                 "hyperlink" => {
                     let d: Option<Arc<str>> = x
                         .rel("id")
                         .and_then(|i| self.rels.get(i))
-                        .map(|r| r.destino.clone())
-                        .or_else(|| x.atr("anchor").map(|a| format!("#{a}")))
+                        .map(|r| r.target.clone())
+                        .or_else(|| x.attr("anchor").map(|a| format!("#{a}")))
                         .map(Into::into);
-                    self.contenido(x, base, d.as_ref().or(enlace), v);
+                    self.content(x, base, d.as_ref().or(link), v);
                 }
                 "ins" | "moveTo" | "del" | "moveFrom" => {
-                    self.hay_cambios = true;
-                    let borra = x.es("del") || x.es("moveFrom");
-                    let r = Arc::new(revision(x, if borra { TipoRev::Borrado } else { TipoRev::Insertado }));
+                    self.has_changes = true;
+                    let deletes = x.is("del") || x.is("moveFrom");
+                    let r = Arc::new(revision(x, if deletes { RevisionKind::Deleted } else { RevisionKind::Inserted }));
                     // What is deleted inside something inserted is still deleted.
-                    let antes = (self.revision.clone(), self.borrado);
-                    if borra || !self.borrado {
+                    let before = (self.revision.clone(), self.deleted);
+                    if deletes || !self.deleted {
                         self.revision = Some(r);
                     }
-                    self.borrado |= borra;
-                    self.contenido(x, base, enlace, v);
-                    (self.revision, self.borrado) = antes;
+                    self.deleted |= deletes;
+                    self.content(x, base, link, v);
+                    (self.revision, self.deleted) = before;
                 }
                 "sdt" => {
-                    if let Some(c) = x.hijo("sdtContent") {
-                        self.contenido(c, base, enlace, v);
+                    if let Some(c) = x.child("sdtContent") {
+                        self.content(c, base, link, v);
                     }
                 }
-                "smartTag" | "customXml" | "dir" | "bdo" => self.contenido(x, base, enlace, v),
+                "smartTag" | "customXml" | "dir" | "bdo" => self.content(x, base, link, v),
                 "fldSimple" => {
-                    let i = x.atr("instr").unwrap_or("").to_string();
-                    match tipo_campo(&i) {
-                        TipoCampo::Otro => self.contenido(x, base, enlace_campo(&i).as_ref().or(enlace), v),
+                    let i = x.attr("instr").unwrap_or("").to_string();
+                    match field_kind(&i) {
+                        FieldKind::Other => self.content(x, base, field_link(&i).as_ref().or(link), v),
                         t => {
                             let mut c = base.clone();
-                            if let Some(r) = x.buscar("rPr") {
-                                self.e.aplicar_c(&mut c, r);
+                            if let Some(r) = x.find("rPr") {
+                                self.e.apply_char(&mut c, r);
                             }
-                            self.pon(v, &c.into(), if t == TipoCampo::Pagina { Cont::NumPagina } else { Cont::NumPaginas }, 0, false);
+                            self.put(v, &c.into(), if t == FieldKind::Page { RunContent::PageNum } else { RunContent::PageCount }, 0, false);
                         }
                     }
                 }
-                "oMath" | "oMathPara" => self.ecuacion(x, &Arc::new(base.clone()), v),
+                "oMath" | "oMathPara" => self.equation(x, &Arc::new(base.clone()), v),
                 _ => {}
             }
         }
-        self.prof -= 1;
+        self.depth -= 1;
     }
 
-    fn tirada(&mut self, n: &Nodo, base: &PropC, enlace: Option<&Arc<str>>, v: &mut Vec<Trozo>) {
+    fn run(&mut self, n: &Node, base: &PropC, link: Option<&Arc<str>>, v: &mut Vec<Run>) {
         let mut c = base.clone();
-        if let Some(r) = n.hijo("rPr") {
-            if let Some(s) = r.hijo("rStyle").and_then(|s| s.atr("val")) {
-                self.e.caracter(&mut c, s);
+        if let Some(r) = n.child("rPr") {
+            if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
+                self.e.character(&mut c, s);
             }
-            self.e.aplicar_c(&mut c, r);
+            self.e.apply_char(&mut c, r);
         }
-        if !self.abiertos.is_empty() {
-            c.comentario = Some(self.abiertos.join(" ").into());
+        if !self.open.is_empty() {
+            c.comment = Some(self.open.join(" ").into());
         }
-        c.cambio = self.revision.clone().or_else(|| {
-            let x = n.hijo("rPr")?.hijo("rPrChange")?;
-            self.hay_cambios = true;
-            Some(Arc::new(revision(x, TipoRev::Formato)))
+        c.change = self.revision.clone().or_else(|| {
+            let x = n.child("rPr")?.child("rPrChange")?;
+            self.has_changes = true;
+            Some(Arc::new(revision(x, RevisionKind::Format)))
         });
-        c.enlace = enlace.cloned().or_else(|| self.campos.iter().rev().find_map(|k| k.enlace.clone()));
+        c.link = link.cloned().or_else(|| self.fields.iter().rev().find_map(|k| k.link.clone()));
         let c = Arc::new(c);
-        self.piezas(n, &c, v);
+        self.pieces(n, &c, v);
     }
 
-    fn piezas(&mut self, n: &Nodo, c: &Arc<PropC>, v: &mut Vec<Trozo>) {
-        for x in &n.hijos {
-            match &*x.nombre {
-                "fldChar" => match x.atr("fldCharType") {
-                    Some("begin") if self.campos.len() < 100 => {
-                        self.campos.push(Campo { instr: String::new(), resultado: false, tipo: TipoCampo::Otro, enlace: None, control: x.hijo("ffData").and_then(control) })
+    fn pieces(&mut self, n: &Node, c: &Arc<PropC>, v: &mut Vec<Run>) {
+        for x in &n.children {
+            match &*x.name {
+                "fldChar" => match x.attr("fldCharType") {
+                    Some("begin") if self.fields.len() < 100 => {
+                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control) })
                     }
                     Some("separate") => {
-                        if let Some(k) = self.campos.last_mut() {
-                            k.resultado = true;
-                            k.tipo = tipo_campo(&k.instr);
-                            k.enlace = enlace_campo(&k.instr);
+                        if let Some(k) = self.fields.last_mut() {
+                            k.result = true;
+                            k.kind = field_kind(&k.instr);
+                            k.link = field_link(&k.instr);
                         }
                     }
                     Some("end") => {
-                        if let Some(k) = self.campos.pop() {
-                            let dentro = self.campos.iter().all(|k| k.resultado && k.tipo == TipoCampo::Otro);
-                            match tipo_campo(&k.instr) {
-                                _ if self.borrado || c.oculto => {}
-                                TipoCampo::Pagina if dentro => self.pon(v, c, Cont::NumPagina, 0, false),
-                                TipoCampo::Paginas if dentro => self.pon(v, c, Cont::NumPaginas, 0, false),
-                                TipoCampo::Otro if dentro => {
+                        if let Some(k) = self.fields.pop() {
+                            let inside = self.fields.iter().all(|k| k.result && k.kind == FieldKind::Other);
+                            match field_kind(&k.instr) {
+                                _ if self.deleted || c.hidden => {}
+                                FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, 0, false),
+                                FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, 0, false),
+                                FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
-                                        self.pon(v, c, Cont::Texto(t), 0, false);
+                                        self.put(v, c, RunContent::Text(t), 0, false);
                                     }
                                 }
                                 _ => {}
@@ -372,66 +372,66 @@ impl Lec<'_> {
                     _ => {}
                 },
                 "instrText" | "delInstrText" => {
-                    if let Some(k) = self.campos.last_mut().filter(|k| !k.resultado && k.instr.len() < 10_000) {
-                        k.instr.push_str(&x.texto);
+                    if let Some(k) = self.fields.last_mut().filter(|k| !k.result && k.instr.len() < 10_000) {
+                        k.instr.push_str(&x.text);
                     }
                 }
                 // Inside the instructions of a field, or the result of one that is recalculated.
-                _ if self.campos.iter().any(|k| !k.resultado || k.tipo != TipoCampo::Otro) => {}
-                "delText" if self.borrado && !c.oculto => self.pon(v, c, Cont::Texto(x.texto.clone()), x.id, true),
-                "tab" if self.borrado && !c.oculto => self.pon(v, c, Cont::Tab, x.id, false),
-                _ if c.oculto || self.borrado => {}
-                "t" => self.pon(v, c, Cont::Texto(x.texto.clone()), x.id, true),
-                "tab" | "ptab" => self.pon(v, c, Cont::Tab, x.id, false),
+                _ if self.fields.iter().any(|k| !k.result || k.kind != FieldKind::Other) => {}
+                "delText" if self.deleted && !c.hidden => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
+                "tab" if self.deleted && !c.hidden => self.put(v, c, RunContent::Tab, x.id, false),
+                _ if c.hidden || self.deleted => {}
+                "t" => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
+                "tab" | "ptab" => self.put(v, c, RunContent::Tab, x.id, false),
                 "br" => {
-                    let k = match x.atr("type") {
-                        Some("page") => Cont::SaltoPagina,
-                        Some("column") => Cont::SaltoColumna,
-                        _ => Cont::SaltoLinea,
+                    let k = match x.attr("type") {
+                        Some("page") => RunContent::PageBreak,
+                        Some("column") => RunContent::ColumnBreak,
+                        _ => RunContent::LineBreak,
                     };
-                    self.pon(v, c, k, x.id, false)
+                    self.put(v, c, k, x.id, false)
                 }
-                "cr" => self.pon(v, c, Cont::SaltoLinea, x.id, false),
-                "noBreakHyphen" => self.pon(v, c, Cont::Texto("\u{2011}".into()), x.id, false),
+                "cr" => self.put(v, c, RunContent::LineBreak, x.id, false),
+                "noBreakHyphen" => self.put(v, c, RunContent::Text("\u{2011}".into()), x.id, false),
                 "softHyphen" => {}
                 "sym" => {
-                    let k = x.atr("char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32);
+                    let k = x.attr("char").and_then(|h| u32::from_str_radix(h, 16).ok()).and_then(char::from_u32);
                     if let Some(k) = k {
                         let k = if (k as u32) < 0x100 { char::from_u32(0xF000 + k as u32).unwrap_or(k) } else { k };
-                        self.pon(v, c, Cont::Texto(simbolo(k).into()), x.id, false);
+                        self.put(v, c, RunContent::Text(symbol(k).into()), x.id, false);
                     }
                 }
                 "footnoteReference" | "endnoteReference" => {
-                    if let Some(i) = x.atr("id") {
-                        self.nota(x.es("endnoteReference"), i.to_string(), c, v, matches!(x.atr("customMarkFollows"), Some("1" | "true" | "on")), x.id);
+                    if let Some(i) = x.attr("id") {
+                        self.note(x.is("endnoteReference"), i.to_string(), c, v, matches!(x.attr("customMarkFollows"), Some("1" | "true" | "on")), x.id);
                     }
                 }
                 "footnoteRef" | "endnoteRef" => {
-                    if let Some(m) = self.marca_nota.clone() {
-                        self.pon(v, c, Cont::Texto(m), 0, false);
+                    if let Some(m) = self.note_mark.clone() {
+                        self.put(v, c, RunContent::Text(m), 0, false);
                     }
                 }
                 "drawing" => {
-                    for a in &x.hijos {
-                        if let Some(o) = self.dibujo(a) {
-                            self.pon(v, c, Cont::Objeto(o.into()), x.id, false);
+                    for a in &x.children {
+                        if let Some(o) = self.drawing(a) {
+                            self.put(v, c, RunContent::Object(o.into()), x.id, false);
                         }
                     }
                 }
                 "AlternateContent" => {
-                    let o = x.hijo("Choice").filter(|o| o.buscar("drawing").is_some()).or(x.hijo("Fallback")).or(x.hijo("Choice"));
+                    let o = x.child("Choice").filter(|o| o.find("drawing").is_some()).or(x.child("Fallback")).or(x.child("Choice"));
                     if let Some(o) = o {
-                        self.piezas(o, c, v);
+                        self.pieces(o, c, v);
                     }
                 }
                 "pict" | "object" => {
                     if let Some(o) = self.vml(x) {
-                        self.pon(v, c, Cont::Objeto(o.into()), x.id, false);
+                        self.put(v, c, RunContent::Object(o.into()), x.id, false);
                     }
                 }
                 "ruby" => {
-                    if let Some(b) = x.hijo("rubyBase") {
-                        b.todos("r").for_each(|r| self.piezas(r, c, v));
+                    if let Some(b) = x.child("rubyBase") {
+                        b.all_items("r").for_each(|r| self.pieces(r, c, v));
                     }
                 }
                 _ => {}
@@ -439,108 +439,108 @@ impl Lec<'_> {
         }
     }
 
-    fn nota(&mut self, fin: bool, id: String, c: &Arc<PropC>, v: &mut Vec<Trozo>, marca_propia: bool, nodo: u32) {
-        if self.en_nota {
+    fn note(&mut self, end: bool, id: String, c: &Arc<PropC>, v: &mut Vec<Run>, own_marker: bool, node: u32) {
+        if self.in_note {
             return;
         }
-        let Some(n) = self.origen.remove(&(fin, id)) else { return };
-        let k = fin as usize;
-        let marca = if marca_propia {
+        let Some(n) = self.origin.remove(&(end, id)) else { return };
+        let k = end as usize;
+        let mark = if own_marker {
             String::new()
         } else {
-            self.cuenta_notas[k] += 1;
-            numero(self.cuenta_notas[k], &self.formato_notas[k])
+            self.note_count[k] += 1;
+            number(self.note_count[k], &self.notes_format[k])
         };
-        let rels = std::mem::replace(&mut self.rels, self.rels_notas[k].clone());
-        let campos = std::mem::take(&mut self.campos);
-        self.marca_nota = Some(marca.clone());
-        self.en_nota = true;
+        let rels = std::mem::replace(&mut self.rels, self.notes_rels[k].clone());
+        let fields = std::mem::take(&mut self.fields);
+        self.note_mark = Some(mark.clone());
+        self.in_note = true;
         // The note is another text: it is not inside the comments or changes of its reference.
-        let abiertos = std::mem::take(&mut self.abiertos);
+        let open = std::mem::take(&mut self.open);
         let revision = self.revision.take();
-        let bloques = self.bloques(&n, &[]);
-        (self.abiertos, self.revision) = (abiertos, revision);
-        self.en_nota = false;
-        self.marca_nota = None;
-        self.campos = campos;
+        let blocks = self.blocks(&n, &[]);
+        (self.open, self.revision) = (open, revision);
+        self.in_note = false;
+        self.note_mark = None;
+        self.fields = fields;
         self.rels = rels;
-        self.notas.push(Nota { marca, bloques, final_: fin, id: n.atr("id").unwrap_or("").to_string() });
-        self.pon(v, c, Cont::Nota(self.notas.len() - 1), nodo, false);
+        self.notes.push(Note { mark, blocks, final_: end, id: n.attr("id").unwrap_or("").to_string() });
+        self.put(v, c, RunContent::Note(self.notes.len() - 1), node, false);
     }
 
-    fn imagen(&mut self, id: &str) -> Dibujo {
-        let Some(r) = self.rels.get(id).cloned() else { return Dibujo::Hueco("Imagen no encontrada".into()) };
-        if r.externa {
-            self.avisar("imagen externa no descargada");
-            return Dibujo::Hueco("Imagen externa".into());
+    fn image(&mut self, id: &str) -> Drawing {
+        let Some(r) = self.rels.get(id).cloned() else { return Drawing::Stub("Imagen no encontrada".into()) };
+        if r.external {
+            self.warn("imagen externa no descargada");
+            return Drawing::Stub("Imagen externa".into());
         }
-        if !self.imagenes.contains_key(&r.destino) {
-            let b = self.q.parte(&r.destino).ok().filter(|b| compatible(b)).map(Arc::new);
-            self.imagenes.insert(r.destino.clone(), b);
+        if !self.images.contains_key(&r.target) {
+            let b = self.q.part(&r.target).ok().filter(|b| compatible(b)).map(Arc::new);
+            self.images.insert(r.target.clone(), b);
         }
-        match &self.imagenes[&r.destino] {
-            Some(d) => Dibujo::Imagen { datos: d.clone(), recorte: [0.; 4] },
+        match &self.images[&r.target] {
+            Some(d) => Drawing::Image { data: d.clone(), clip: [0.; 4] },
             None => {
-                let ext = r.destino.rsplit('.').next().unwrap_or("").to_uppercase();
-                self.avisar(&format!("imagen {ext} no compatible"));
-                Dibujo::Hueco(format!("Imagen {ext} no compatible"))
+                let ext = r.target.rsplit('.').next().unwrap_or("").to_uppercase();
+                self.warn(&format!("imagen {ext} no compatible"));
+                Drawing::Stub(format!("Imagen {ext} no compatible"))
             }
         }
     }
 
-    fn pic(&mut self, n: &Nodo) -> Dibujo {
-        let f = n.hijo("blipFill");
-        let Some(id) = f.and_then(|f| f.hijo("blip")).and_then(|b| b.rel("embed").or(b.rel("link"))) else {
-            return Dibujo::Hueco("Imagen".into());
+    fn pic(&mut self, n: &Node) -> Drawing {
+        let f = n.child("blipFill");
+        let Some(id) = f.and_then(|f| f.child("blip")).and_then(|b| b.rel("embed").or(b.rel("link"))) else {
+            return Drawing::Stub("Imagen".into());
         };
-        let mut d = self.imagen(id);
-        if let (Dibujo::Imagen { recorte, .. }, Some(s)) = (&mut d, f.and_then(|f| f.hijo("srcRect"))) {
+        let mut d = self.image(id);
+        if let (Drawing::Image { clip, .. }, Some(s)) = (&mut d, f.and_then(|f| f.child("srcRect"))) {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
-                recorte[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
+                clip[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
             }
         }
         // With a border, it goes inside a frame.
-        let ln = n.ruta(&["spPr", "ln"]);
-        let color = ln.and_then(|l| l.hijo("solidFill")).and_then(|f| self.e.tema.color_dml(f));
-        if let (Some(c), false) = (color, matches!(d, Dibujo::Hueco(_))) {
+        let ln = n.path(&["spPr", "ln"]);
+        let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| self.e.theme.color_dml(f));
+        if let (Some(c), false) = (color, matches!(d, Drawing::Stub(_))) {
             let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
-            return Dibujo::Figura { geometria: "rect".into(), fondo: None, borde: Some((g, c)), dentro: Some(Box::new(d)) };
+            return Drawing::Figure { geometry: "rect".into(), background: None, border: Some((g, c)), inside: Some(Box::new(d)) };
         }
         d
     }
 
-    fn forma(&mut self, n: &Nodo) -> Dibujo {
-        let sp = n.hijo("spPr");
-        let t = self.e.tema.clone();
-        let sin = |p: Option<&Nodo>| p.is_some_and(|s| s.hijo("noFill").is_some());
-        let estilo = |k: &str| n.ruta(&["style", k]).filter(|x| x.atr("idx") != Some("0")).and_then(|f| t.color_dml(f));
-        let ln = sp.and_then(|s| s.hijo("ln"));
-        let fondo = sp
-            .and_then(|s| s.hijo("solidFill"))
+    fn shape(&mut self, n: &Node) -> Drawing {
+        let sp = n.child("spPr");
+        let t = self.e.theme.clone();
+        let sin = |p: Option<&Node>| p.is_some_and(|s| s.child("noFill").is_some());
+        let style = |k: &str| n.path(&["style", k]).filter(|x| x.attr("idx") != Some("0")).and_then(|f| t.color_dml(f));
+        let ln = sp.and_then(|s| s.child("ln"));
+        let background = sp
+            .and_then(|s| s.child("solidFill"))
             .and_then(|f| t.color_dml(f))
-            .or_else(|| sp.and_then(|s| s.ruta(&["gradFill", "gsLst", "gs"])).and_then(|f| t.color_dml(f)))
-            .or_else(|| if sin(sp) { None } else { estilo("fillRef") });
-        let color = ln.and_then(|l| l.hijo("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { estilo("lnRef") });
-        let grosor = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
-        let geo = sp.and_then(|s| s.hijo("prstGeom")).and_then(|g| g.atr("prst")).unwrap_or("rect");
+            .or_else(|| sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| t.color_dml(f)))
+            .or_else(|| if sin(sp) { None } else { style("fillRef") });
+        let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
+        let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
+        let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
         if matches!(geo, "line" | "straightConnector1") || geo.contains("Connector") {
-            let sube = sp.and_then(|s| s.hijo("xfrm")).is_some_and(|x| {
-                let si = |k: &str| matches!(x.atr(k), Some("1" | "true"));
-                si("flipV") != si("flipH")
+            let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
+                let on = |k: &str| matches!(x.attr(k), Some("1" | "true"));
+                on("flipV") != on("flipH")
             });
-            return Dibujo::Linea { grosor, color: color.unwrap_or(0), sube };
+            return Drawing::Line { thickness, color: color.unwrap_or(0), rise };
         }
-        let cuerpo = n.hijo("bodyPr");
-        let m = |k: &str, d: f32| cuerpo.filter(|c| c.atr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
-        let margen = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
-        let bloques = match n.ruta(&["txbx", "txbxContent"]) {
+        let body = n.child("bodyPr");
+        let m = |k: &str, d: f32| body.filter(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
+        let margin = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
+        let blocks = match n.path(&["txbx", "txbxContent"]) {
             Some(x) => {
-                let campos = std::mem::take(&mut self.campos);
-                let color = n.ruta(&["style", "fontRef"]).and_then(|f| t.color_dml(f));
-                let mut b = self.bloques(x, &[]);
-                self.campos = campos;
+                let fields = std::mem::take(&mut self.fields);
+                let color = n.path(&["style", "fontRef"]).and_then(|f| t.color_dml(f));
+                let mut b = self.blocks(x, &[]);
+                self.fields = fields;
                 if let Some(c) = color {
-                    colorear(&mut b, c);
+                    colorize(&mut b, c);
                 }
                 b
             }
@@ -548,234 +548,234 @@ impl Lec<'_> {
         };
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
-            let caja = Dibujo::Caja { bloques, fondo: None, borde: None, margen, vertical: vertical_caja(cuerpo), elipse: false };
-            return Dibujo::Figura { geometria: geo.into(), fondo, borde: color.map(|c| (grosor, c)), dentro: Some(Box::new(caja)) };
+            let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
+            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(bbox)) };
         }
-        Dibujo::Caja {
-            bloques,
-            fondo,
-            borde: color.map(|c| (grosor, c)),
-            margen,
-            vertical: vertical_caja(cuerpo),
-            elipse: geo == "ellipse",
+        Drawing::Rect {
+            blocks,
+            background,
+            border: color.map(|c| (thickness, c)),
+            margin,
+            vertical: box_vertical(body),
+            ellipse: geo == "ellipse",
         }
     }
 
-    fn grupo(&mut self, n: &Nodo, w: f32, h: f32) -> Dibujo {
-        self.prof += 1;
+    fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {
+        self.depth += 1;
         let mut v = vec![];
-        let x = n.hijo("grpSpPr").and_then(|g| g.hijo("xfrm"));
-        let par = |x: Option<&Nodo>, k: &str, a: &str, b: &str| {
-            x.and_then(|x| x.hijo(k)).map_or((0., 0.), |q| (emu(q, a), emu(q, b)))
+        let x = n.child("grpSpPr").and_then(|g| g.child("xfrm"));
+        let para = |x: Option<&Node>, k: &str, a: &str, b: &str| {
+            x.and_then(|x| x.child(k)).map_or((0., 0.), |q| (emu(q, a), emu(q, b)))
         };
-        let (ox, oy) = par(x, "chOff", "x", "y");
-        let (cw, ch) = par(x, "chExt", "cx", "cy");
+        let (ox, oy) = para(x, "chOff", "x", "y");
+        let (cw, ch) = para(x, "chExt", "cx", "cy");
         let (ex, ey) = (if cw > 0. { w / cw } else { 1. }, if ch > 0. { h / ch } else { 1. });
-        if self.prof > MAX_ANIDADO {
-            self.avisar("contenido demasiado anidado, no visible");
+        if self.depth > MAX_NESTING {
+            self.warn("contenido demasiado anidado, no visible");
         } else {
-            for s in &n.hijos {
-                let xf = match &*s.nombre {
-                    "wsp" | "pic" | "sp" => s.ruta(&["spPr", "xfrm"]),
-                    "grpSp" | "wgp" => s.ruta(&["grpSpPr", "xfrm"]),
-                    "graphicFrame" => s.hijo("xfrm"),
+            for s in &n.children {
+                let xf = match &*s.name {
+                    "wsp" | "pic" | "sp" => s.path(&["spPr", "xfrm"]),
+                    "grpSp" | "wgp" => s.path(&["grpSpPr", "xfrm"]),
+                    "graphicFrame" => s.child("xfrm"),
                     _ => continue,
                 };
-                let (a, b) = par(xf, "off", "x", "y");
-                let (pw, ph) = par(xf, "ext", "cx", "cy");
-                let caja = [(a - ox) * ex, (b - oy) * ey, pw * ex, ph * ey];
-                let d = match &*s.nombre {
-                    "wsp" | "sp" => self.forma(s),
+                let (a, b) = para(xf, "off", "x", "y");
+                let (pw, ph) = para(xf, "ext", "cx", "cy");
+                let bbox = [(a - ox) * ex, (b - oy) * ey, pw * ex, ph * ey];
+                let d = match &*s.name {
+                    "wsp" | "sp" => self.shape(s),
                     "pic" => self.pic(s),
-                    "graphicFrame" => self.grafico(s),
-                    _ => self.grupo(s, caja[2], caja[3]),
+                    "graphicFrame" => self.chart(s),
+                    _ => self.group(s, bbox[2], bbox[3]),
                 };
-                v.push((caja, d));
+                v.push((bbox, d));
             }
         }
-        self.prof -= 1;
-        Dibujo::Grupo(v)
+        self.depth -= 1;
+        Drawing::Group(v)
     }
 
-    fn grafico(&mut self, n: &Nodo) -> Dibujo {
-        let r = n.buscar("chart").and_then(|c| c.rel("id")).and_then(|i| self.rels.get(i)).map(|r| r.destino.clone());
+    fn chart(&mut self, n: &Node) -> Drawing {
+        let r = n.find("chart").and_then(|c| c.rel("id")).and_then(|i| self.rels.get(i)).map(|r| r.target.clone());
         match r.and_then(|r| self.q.xml(&r).ok()) {
             Some(x) => {
-                let g = ooxml::grafico::leer(&x, &self.e.tema);
-                g.avisos.iter().for_each(|a| self.avisar(a));
-                Dibujo::Grafico(g.into())
+                let g = ooxml::chart::read(&x, &self.e.theme);
+                g.warnings.iter().for_each(|a| self.warn(a));
+                Drawing::Chart(g.into())
             }
             None => {
-                let s = if n.buscar("relIds").is_some() { "SmartArt" } else { "Objeto no compatible" };
-                self.avisar(&format!("{s}: no visible"));
-                Dibujo::Hueco(s.into())
+                let s = if n.find("relIds").is_some() { "SmartArt" } else { "Objeto no compatible" };
+                self.warn(&format!("{s}: no visible"));
+                Drawing::Stub(s.into())
             }
         }
     }
 
-    fn dibujo(&mut self, a: &Nodo) -> Option<Objeto> {
-        let anclado = match &*a.nombre {
+    fn drawing(&mut self, a: &Node) -> Option<Object> {
+        let anchored = match &*a.name {
             "inline" => false,
             "anchor" => true,
             _ => return None,
         };
-        let ext = a.hijo("extent")?;
+        let ext = a.child("extent")?;
         let (w, h) = (emu(ext, "cx").clamp(0., 4000.), emu(ext, "cy").clamp(0., 4000.));
-        let g = a.ruta(&["graphic", "graphicData"])?;
-        let dibujo = if let Some(p) = g.hijo("pic") {
+        let g = a.path(&["graphic", "graphicData"])?;
+        let drawing = if let Some(p) = g.child("pic") {
             self.pic(p)
-        } else if let Some(s) = g.hijo("wsp") {
-            self.forma(s)
-        } else if let Some(s) = g.hijo("wgp") {
-            self.grupo(s, w, h)
+        } else if let Some(s) = g.child("wsp") {
+            self.shape(s)
+        } else if let Some(s) = g.child("wgp") {
+            self.group(s, w, h)
         } else {
-            self.grafico(g)
+            self.chart(g)
         };
-        let ancla = anclado.then(|| {
-            let pos = |k: &str, d: Respecto| {
-                let Some(p) = a.hijo(k) else { return (d, Donde::Desplazado(0.)) };
-                let r = match p.atr("relativeFrom").unwrap_or("") {
-                    "page" => Respecto::Pagina,
-                    "margin" => Respecto::Margen,
-                    x if x.ends_with("Margin") => Respecto::Pagina,
-                    _ => Respecto::Texto,
+        let anchor = anchored.then(|| {
+            let pos = |k: &str, d: RelativeTo| {
+                let Some(p) = a.child(k) else { return (d, Place::Offset(0.)) };
+                let r = match p.attr("relativeFrom").unwrap_or("") {
+                    "page" => RelativeTo::Page,
+                    "margin" => RelativeTo::Margin,
+                    x if x.ends_with("Margin") => RelativeTo::Page,
+                    _ => RelativeTo::Text,
                 };
-                let x = if let Some(al) = p.hijo("align") {
-                    Donde::Alineado(match al.texto.trim() {
+                let x = if let Some(al) = p.child("align") {
+                    Place::Aligned(match al.text.trim() {
                         "center" => 0.5,
                         "right" | "bottom" | "outside" => 1.,
                         _ => 0.,
                     })
                 } else {
-                    let v = p.hijo("posOffset").and_then(|o| o.texto.trim().parse::<f32>().ok()).filter(|x| x.is_finite());
-                    Donde::Desplazado((v.unwrap_or(0.) / EMU).clamp(-4000., 4000.))
+                    let v = p.child("posOffset").and_then(|o| o.text.trim().parse::<f32>().ok()).filter(|x| x.is_finite());
+                    Place::Offset((v.unwrap_or(0.) / EMU).clamp(-4000., 4000.))
                 };
                 (r, x)
             };
-            let aj = if a.hijo("wrapTopAndBottom").is_some() {
-                Ajuste::ArribaAbajo
-            } else if ["wrapSquare", "wrapTight", "wrapThrough"].iter().any(|k| a.hijo(k).is_some()) {
-                Ajuste::Cuadrado
+            let aj = if a.child("wrapTopAndBottom").is_some() {
+                Wrap::TopAndBottom
+            } else if ["wrapSquare", "wrapTight", "wrapThrough"].iter().any(|k| a.child(k).is_some()) {
+                Wrap::Square
             } else {
-                Ajuste::Ninguno
+                Wrap::Nothing
             };
             let d = |k: &str| emu(a, k).clamp(0., 500.);
-            Ancla {
-                h: pos("positionH", Respecto::Texto),
-                v: pos("positionV", Respecto::Texto),
-                ajuste: aj,
-                detras: matches!(a.atr("behindDoc"), Some("1" | "true")),
-                distancia: [d("distT"), d("distR"), d("distB"), d("distL")],
+            Anchor {
+                h: pos("positionH", RelativeTo::Text),
+                v: pos("positionV", RelativeTo::Text),
+                fitting: aj,
+                behind: matches!(a.attr("behindDoc"), Some("1" | "true")),
+                distance: [d("distT"), d("distR"), d("distB"), d("distL")],
             }
         });
-        Some(Objeto { ancho: w, alto: h, ancla, dibujo })
+        Some(Object { width: w, height: h, anchor, drawing })
     }
 
     /// Old drawings (VML).
-    fn vml(&mut self, n: &Nodo) -> Option<Objeto> {
-        let es = |x: &Nodo| matches!(&*x.nombre, "shape" | "rect" | "roundrect" | "oval" | "line" | "group");
-        let s = n.hijos.iter().find(|x| es(x)).or_else(|| {
+    fn vml(&mut self, n: &Node) -> Option<Object> {
+        let es = |x: &Node| matches!(&*x.name, "shape" | "rect" | "roundrect" | "oval" | "line" | "group");
+        let s = n.children.iter().find(|x| es(x)).or_else(|| {
             let mut r = None;
-            n.recorrer(&mut |x| {
+            n.walk(&mut |x| {
                 if r.is_none() && es(x) {
                     r = Some(x);
                 }
             });
             r
         })?;
-        let estilo = EstiloVml::de(s);
-        if estilo.es("visibility", "hidden") {
+        let style = VmlStyle::from_node(s);
+        if style.has("visibility", "hidden") {
             return None;
         }
-        if s.atr("hr").is_some() {
-            return Some(Objeto { ancho: 450., alto: 2., ancla: None, dibujo: Dibujo::Linea { grosor: 1., color: 0xA0A0A0, sube: false } });
+        if s.attr("hr").is_some() {
+            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false } });
         }
-        let (w, h) = (estilo.medida("width").unwrap_or(0.).max(0.), estilo.medida("height").unwrap_or(0.).max(0.));
-        let dibujo = if s.es("group") { self.grupo_vml(s, w, h) } else { self.forma_vml(s, n.es("object"))? };
+        let (w, h) = (style.length("width").unwrap_or(0.).max(0.), style.length("height").unwrap_or(0.).max(0.));
+        let drawing = if s.is("group") { self.vml_group(s, w, h) } else { self.vml_shape(s, n.is("object"))? };
         if w <= 0. || h <= 0. {
             return None;
         }
-        let ancla = estilo.es("position", "absolute").then(|| {
-            let eje = |p: &str, rel: &str, d: &str| {
-                let r = match estilo.0.get(rel).copied() {
-                    Some("page") => Respecto::Pagina,
-                    Some("margin") => Respecto::Margen,
-                    _ => Respecto::Texto,
+        let anchor = style.has("position", "absolute").then(|| {
+            let axis = |p: &str, rel: &str, d: &str| {
+                let r = match style.0.get(rel).copied() {
+                    Some("page") => RelativeTo::Page,
+                    Some("margin") => RelativeTo::Margin,
+                    _ => RelativeTo::Text,
                 };
-                let x = match estilo.0.get(p).copied() {
-                    Some("center") => Donde::Alineado(0.5),
-                    Some("right" | "bottom") => Donde::Alineado(1.),
-                    Some("left" | "top") => Donde::Alineado(0.),
-                    _ => Donde::Desplazado(estilo.medida(d).unwrap_or(0.)),
+                let x = match style.0.get(p).copied() {
+                    Some("center") => Place::Aligned(0.5),
+                    Some("right" | "bottom") => Place::Aligned(1.),
+                    Some("left" | "top") => Place::Aligned(0.),
+                    _ => Place::Offset(style.length(d).unwrap_or(0.)),
                 };
                 (r, x)
             };
-            Ancla {
-                h: eje("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left"),
-                v: eje("mso-position-vertical", "mso-position-vertical-relative", "margin-top"),
-                ajuste: match s.hijo("wrap").and_then(|w| w.atr("type")) {
-                    Some("square" | "tight" | "through") => Ajuste::Cuadrado,
-                    Some("topAndBottom") => Ajuste::ArribaAbajo,
-                    _ => Ajuste::Ninguno,
+            Anchor {
+                h: axis("mso-position-horizontal", "mso-position-horizontal-relative", "margin-left"),
+                v: axis("mso-position-vertical", "mso-position-vertical-relative", "margin-top"),
+                fitting: match s.child("wrap").and_then(|w| w.attr("type")) {
+                    Some("square" | "tight" | "through") => Wrap::Square,
+                    Some("topAndBottom") => Wrap::TopAndBottom,
+                    _ => Wrap::Nothing,
                 },
-                detras: estilo.0.get("z-index").is_some_and(|z| z.starts_with('-')),
-                distancia: [0., 9., 0., 9.],
+                behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
+                distance: [0., 9., 0., 9.],
             }
         });
-        Some(Objeto { ancho: w, alto: h, ancla, dibujo })
+        Some(Object { width: w, height: h, anchor, drawing })
     }
 
     /// Content of a VML shape, without its size.
-    fn forma_vml(&mut self, s: &Nodo, incrustado: bool) -> Option<Dibujo> {
-        let no = |k: &str| matches!(s.atr(k), Some("f" | "false"));
-        let col = |k: &str, d| s.atr(k).and_then(|c| ooxml::tema::hex(c.split(' ').next()?)).unwrap_or(d);
-        if let Some(id) = s.hijo("imagedata").and_then(|i| i.rel("id")) {
-            return Some(self.imagen(id));
+    fn vml_shape(&mut self, s: &Node, embedded: bool) -> Option<Drawing> {
+        let no = |k: &str| matches!(s.attr(k), Some("f" | "false"));
+        let col = |k: &str, d| s.attr(k).and_then(|c| ooxml::theme::hex(c.split(' ').next()?)).unwrap_or(d);
+        if let Some(id) = s.child("imagedata").and_then(|i| i.rel("id")) {
+            return Some(self.image(id));
         }
-        if let Some(t) = s.buscar("txbxContent") {
-            let campos = std::mem::take(&mut self.campos);
-            let bloques = self.bloques(t, &[]);
-            self.campos = campos;
-            return Some(Dibujo::Caja {
-                bloques,
-                fondo: (!no("filled")).then(|| col("fillcolor", 0xFFFFFF)),
-                borde: (!no("stroked")).then(|| (0.75, col("strokecolor", 0))),
-                margen: [3.6, 7.2, 3.6, 7.2],
-                vertical: Vertical::Arriba,
-                elipse: s.es("oval"),
+        if let Some(t) = s.find("txbxContent") {
+            let fields = std::mem::take(&mut self.fields);
+            let blocks = self.blocks(t, &[]);
+            self.fields = fields;
+            return Some(Drawing::Rect {
+                blocks,
+                background: (!no("filled")).then(|| col("fillcolor", 0xFFFFFF)),
+                border: (!no("stroked")).then(|| (0.75, col("strokecolor", 0))),
+                margin: [3.6, 7.2, 3.6, 7.2],
+                vertical: Vertical::Top,
+                ellipse: s.is("oval"),
             });
         }
-        if let Some(t) = s.hijo("textpath").filter(|t| t.atr("string").is_some()) {
-            return Some(Dibujo::Rotulo(Arc::new(rotulo_vml(s, t))));
+        if let Some(t) = s.child("textpath").filter(|t| t.attr("string").is_some()) {
+            return Some(Drawing::Label(Arc::new(vml_label(s, t))));
         }
-        if incrustado {
-            self.avisar("objeto incrustado no visible");
-            return Some(Dibujo::Hueco("Objeto incrustado".into()));
+        if embedded {
+            self.warn("objeto incrustado no visible");
+            return Some(Drawing::Stub("Objeto incrustado".into()));
         }
-        self.avisar("forma antigua no visible");
+        self.warn("forma antigua no visible");
         None
     }
 
     /// The shapes of a group are in `coordsize` units, not in points.
-    fn grupo_vml(&mut self, g: &Nodo, w: f32, h: f32) -> Dibujo {
+    fn vml_group(&mut self, g: &Node, w: f32, h: f32) -> Drawing {
         let mut v = vec![];
-        self.prof += 1;
-        if self.prof > MAX_ANIDADO {
-            self.avisar("contenido demasiado anidado, no visible");
+        self.depth += 1;
+        if self.depth > MAX_NESTING {
+            self.warn("contenido demasiado anidado, no visible");
         } else {
-            let (cw, ch) = pareja(g, "coordsize").filter(|c| c.0 > 0. && c.1 > 0.).unwrap_or((1000., 1000.));
-            let (ox, oy) = pareja(g, "coordorigin").unwrap_or((0., 0.));
+            let (cw, ch) = pair(g, "coordsize").filter(|c| c.0 > 0. && c.1 > 0.).unwrap_or((1000., 1000.));
+            let (ox, oy) = pair(g, "coordorigin").unwrap_or((0., 0.));
             let (ex, ey) = (w / cw, h / ch);
-            for s in &g.hijos {
-                let e = EstiloVml::de(s);
-                let m = |k: &str| e.partes(k).map_or(0., |p| p.0);
+            for s in &g.children {
+                let e = VmlStyle::from_node(s);
+                let m = |k: &str| e.parts(k).map_or(0., |p| p.0);
                 let l = |x: f32| if x.is_finite() { x.clamp(-4000., 4000.) } else { 0. };
                 let c = [l((m("left") - ox) * ex), l((m("top") - oy) * ey), l(m("width") * ex), l(m("height") * ey)];
-                let d = match &*s.nombre {
-                    "group" => Some(self.grupo_vml(s, c[2], c[3])),
-                    "shape" | "rect" | "roundrect" | "oval" => self.forma_vml(s, false),
+                let d = match &*s.name {
+                    "group" => Some(self.vml_group(s, c[2], c[3])),
+                    "shape" | "rect" | "roundrect" | "oval" => self.vml_shape(s, false),
                     "line" => {
-                        self.avisar("forma antigua no visible");
+                        self.warn("forma antigua no visible");
                         None
                     }
                     _ => None,
@@ -785,107 +785,107 @@ impl Lec<'_> {
                 }
             }
         }
-        self.prof -= 1;
-        Dibujo::Grupo(v)
+        self.depth -= 1;
+        Drawing::Group(v)
     }
 
-    fn tabla(&mut self, n: &Nodo) -> Option<Tabla> {
-        self.prof += 1;
-        let t = if self.prof > MAX_ANIDADO { None } else { self.tabla_en(n) };
-        self.prof -= 1;
+    fn table(&mut self, n: &Node) -> Option<Table> {
+        self.depth += 1;
+        let t = if self.depth > MAX_NESTING { None } else { self.table_at(n) };
+        self.depth -= 1;
         t
     }
 
-    fn tabla_en(&mut self, n: &Nodo) -> Option<Tabla> {
-        let vacio = Nodo::default();
-        let tp = n.hijo("tblPr").unwrap_or(&vacio);
-        let id = tp.hijo("tblStyle").and_then(|s| s.atr("val")).map(String::from).or(self.e.def_tabla.clone());
-        let cadena: Vec<Nodo> = id.map(|i| self.e.cadena(&i).into_iter().cloned().collect()).unwrap_or_default();
-        let tema = self.e.tema.clone();
+    fn table_at(&mut self, n: &Node) -> Option<Table> {
+        let empty = Node::default();
+        let tp = n.child("tblPr").unwrap_or(&empty);
+        let id = tp.child("tblStyle").and_then(|s| s.attr("val")).map(String::from).or(self.e.default_table.clone());
+        let string: Vec<Node> = id.map(|i| self.e.string(&i).into_iter().cloned().collect()).unwrap_or_default();
+        let theme = self.e.theme.clone();
         // Borders: top, right, bottom, left, inside horizontal, inside vertical.
-        const LADOS: [&str; 6] = ["top", "right", "bottom", "left", "insideH", "insideV"];
-        let leer_bordes = |b: Option<&Nodo>, d: &mut [Option<Lado>; 6]| {
+        const SIDES: [&str; 6] = ["top", "right", "bottom", "left", "insideH", "insideV"];
+        let read_borders = |b: Option<&Node>, d: &mut [Option<Side>; 6]| {
             let Some(b) = b else { return };
-            for (i, k) in LADOS.iter().enumerate() {
+            for (i, k) in SIDES.iter().enumerate() {
                 let alt = match i {
                     1 => "end",
                     3 => "start",
                     _ => k,
                 };
-                if let Some(l) = lado(b.hijo(k).or(b.hijo(alt)), &tema) {
+                if let Some(l) = side(b.child(k).or(b.child(alt)), &theme) {
                     d[i] = l;
                 }
             }
         };
-        let leer_margen = |m: Option<&Nodo>, d: &mut [f32; 4]| {
+        let read_margin = |m: Option<&Node>, d: &mut [f32; 4]| {
             let Some(m) = m else { return };
             for (i, (k, alt)) in [("top", "top"), ("right", "end"), ("bottom", "bottom"), ("left", "start")].iter().enumerate() {
-                if let Some(w) = m.hijo(k).or(m.hijo(alt)).and_then(|x| twips(x, "w")) {
+                if let Some(w) = m.child(k).or(m.child(alt)).and_then(|x| twips(x, "w")) {
                     d[i] = w.clamp(0., 200.);
                 }
             }
         };
         let mut bt = [None; 6];
-        let mut margen = [0., 5.4, 0., 5.4];
-        let (mut filas_banda, mut cols_banda) = (1usize, 1usize);
-        for s in &cadena {
-            if let Some(p) = s.hijo("tblPr") {
-                leer_bordes(p.hijo("tblBorders"), &mut bt);
-                leer_margen(p.hijo("tblCellMar"), &mut margen);
-                let b = |k: &str| p.hijo(k).and_then(|x| x.num::<usize>("val"));
-                filas_banda = b("tblStyleRowBandSize").unwrap_or(filas_banda);
-                cols_banda = b("tblStyleColBandSize").unwrap_or(cols_banda);
+        let mut margin = [0., 5.4, 0., 5.4];
+        let (mut row_bands, mut col_bands) = (1usize, 1usize);
+        for s in &string {
+            if let Some(p) = s.child("tblPr") {
+                read_borders(p.child("tblBorders"), &mut bt);
+                read_margin(p.child("tblCellMar"), &mut margin);
+                let b = |k: &str| p.child(k).and_then(|x| x.num::<usize>("val"));
+                row_bands = b("tblStyleRowBandSize").unwrap_or(row_bands);
+                col_bands = b("tblStyleColBandSize").unwrap_or(col_bands);
             }
         }
-        leer_bordes(tp.hijo("tblBorders"), &mut bt);
-        leer_margen(tp.hijo("tblCellMar"), &mut margen);
-        let look = tp.hijo("tblLook");
-        let bits = look.and_then(|l| l.atr("val")).and_then(|v| u32::from_str_radix(v, 16).ok()).unwrap_or(0x04A0);
-        let mira = |k: &str, bit: u32| look.and_then(|l| l.atr(k)).map_or(bits & bit != 0, |v| v == "1" || v == "true");
-        let (pf, uf, pc, uc) = (mira("firstRow", 0x20), mira("lastRow", 0x40), mira("firstColumn", 0x80), mira("lastColumn", 0x100));
-        let (bh, bv) = (!mira("noHBand", 0x200), !mira("noVBand", 0x400));
-        let rejilla: Vec<f32> = n
-            .hijo("tblGrid")
-            .map(|g| g.todos("gridCol").take(500).map(|c| twips(c, "w").unwrap_or(0.).max(0.)).collect())
+        read_borders(tp.child("tblBorders"), &mut bt);
+        read_margin(tp.child("tblCellMar"), &mut margin);
+        let look = tp.child("tblLook");
+        let bits = look.and_then(|l| l.attr("val")).and_then(|v| u32::from_str_radix(v, 16).ok()).unwrap_or(0x04A0);
+        let scan = |k: &str, bit: u32| look.and_then(|l| l.attr(k)).map_or(bits & bit != 0, |v| v == "1" || v == "true");
+        let (pf, uf, pc, uc) = (scan("firstRow", 0x20), scan("lastRow", 0x40), scan("firstColumn", 0x80), scan("lastColumn", 0x100));
+        let (bh, bv) = (!scan("noHBand", 0x200), !scan("noVBand", 0x400));
+        let grid: Vec<f32> = n
+            .child("tblGrid")
+            .map(|g| g.all_items("gridCol").take(500).map(|c| twips(c, "w").unwrap_or(0.).max(0.)).collect())
             .unwrap_or_default();
-        let mut trs: Vec<&Nodo> = vec![];
-        fn juntar<'a>(n: &'a Nodo, k: &str, v: &mut Vec<&'a Nodo>) {
-            for x in &n.hijos {
-                if x.es(k) {
+        let mut trs: Vec<&Node> = vec![];
+        fn join<'a>(n: &'a Node, k: &str, v: &mut Vec<&'a Node>) {
+            for x in &n.children {
+                if x.is(k) {
                     v.push(x);
-                } else if matches!(&*x.nombre, "sdt" | "sdtContent" | "ins" | "customXml") {
-                    juntar(x, k, v);
+                } else if matches!(&*x.name, "sdt" | "sdtContent" | "ins" | "customXml") {
+                    join(x, k, v);
                 }
             }
         }
-        juntar(n, "tr", &mut trs);
-        let mut filas: Vec<Fila> = vec![];
+        join(n, "tr", &mut trs);
+        let mut rows: Vec<Row> = vec![];
         let nf = trs.len();
         for (fi, tr) in trs.into_iter().enumerate() {
-            let trp = tr.hijo("trPr").unwrap_or(&vacio);
-            let v = |k: &str| trp.hijo(k).and_then(|x| x.num::<usize>("val")).unwrap_or(0).min(500);
-            if trp.hijo("del").is_some() {
-                self.avisar("control de cambios mostrado como aceptado");
+            let trp = tr.child("trPr").unwrap_or(&empty);
+            let v = |k: &str| trp.child(k).and_then(|x| x.num::<usize>("val")).unwrap_or(0).min(500);
+            if trp.child("del").is_some() {
+                self.warn("control de cambios mostrado como aceptado");
                 continue;
             }
-            let mut f = Fila {
-                antes: v("gridBefore"),
-                alto: trp.hijo("trHeight").and_then(|h| twips(h, "val")).unwrap_or(0.).max(0.),
-                exacto: trp.hijo("trHeight").and_then(|h| h.atr("hRule")) == Some("exact"),
-                cabecera: trp.hijo("tblHeader").is_some_and(|x| x.activo()),
-                no_partir: trp.hijo("cantSplit").is_some_and(|x| x.activo()),
-                celdas: vec![],
+            let mut f = Row {
+                before: v("gridBefore"),
+                height: trp.child("trHeight").and_then(|h| twips(h, "val")).unwrap_or(0.).max(0.),
+                exact: trp.child("trHeight").and_then(|h| h.attr("hRule")) == Some("exact"),
+                header: trp.child("tblHeader").is_some_and(|x| x.active()),
+                cant_split: trp.child("cantSplit").is_some_and(|x| x.active()),
+                cells: vec![],
             };
             let mut tcs = vec![];
-            juntar(tr, "tc", &mut tcs);
+            join(tr, "tc", &mut tcs);
             let nc = tcs.len();
-            let mut col = f.antes;
+            let mut col = f.before;
             for (ci, tc) in tcs.into_iter().enumerate() {
-                let tcp = tc.hijo("tcPr").unwrap_or(&vacio);
-                let columnas = tcp.hijo("gridSpan").and_then(|x| x.num::<usize>("val")).unwrap_or(1).clamp(1, 500);
+                let tcp = tc.child("tcPr").unwrap_or(&empty);
+                let columns = tcp.child("gridSpan").and_then(|x| x.num::<usize>("val")).unwrap_or(1).clamp(1, 500);
                 let mut cond: Vec<&str> = vec!["wholeTable"];
-                let fb = fi.saturating_sub(pf as usize) / filas_banda.max(1);
-                let cb = col.saturating_sub(pc as usize) / cols_banda.max(1);
+                let fb = fi.saturating_sub(pf as usize) / row_bands.max(1);
+                let cb = col.saturating_sub(pc as usize) / col_bands.max(1);
                 if bv {
                     cond.push(if cb % 2 == 0 { "band1Vert" } else { "band2Vert" });
                 }
@@ -905,207 +905,207 @@ impl Lec<'_> {
                 if uf && fi + 1 == nf {
                     cond.push("lastRow");
                 }
-                let mut capas: Vec<&Nodo> = cadena.iter().collect();
+                let mut layers: Vec<&Node> = string.iter().collect();
                 for k in &cond {
-                    for s in &cadena {
-                        capas.extend(s.todos("tblStylePr").filter(|x| x.atr("type") == Some(k)));
+                    for s in &string {
+                        layers.extend(s.all_items("tblStylePr").filter(|x| x.attr("type") == Some(k)));
                     }
                 }
-                let (arriba, abajo, izda, dcha) = (fi == 0, fi + 1 == nf, ci == 0, ci + 1 == nc);
-                let mut b: Bordes = [
-                    if arriba { bt[0] } else { bt[4] },
-                    if dcha { bt[1] } else { bt[5] },
-                    if abajo { bt[2] } else { bt[4] },
-                    if izda { bt[3] } else { bt[5] },
+                let (top, bottom, left_edge, right) = (fi == 0, fi + 1 == nf, ci == 0, ci + 1 == nc);
+                let mut b: Borders = [
+                    if top { bt[0] } else { bt[4] },
+                    if right { bt[1] } else { bt[5] },
+                    if bottom { bt[2] } else { bt[4] },
+                    if left_edge { bt[3] } else { bt[5] },
                 ];
-                let mut fondo = None;
-                let mut mc = margen;
-                let mut vertical = Vertical::Arriba;
-                let mut aplicar = |p: &Nodo| {
-                    if let Some(x) = p.hijo("tcBorders") {
+                let mut background = None;
+                let mut mc = margin;
+                let mut vertical = Vertical::Top;
+                let mut apply = |p: &Node| {
+                    if let Some(x) = p.child("tcBorders") {
                         for (i, (k, alt)) in [("top", "top"), ("right", "end"), ("bottom", "bottom"), ("left", "start")].iter().enumerate() {
-                            if let Some(l) = lado(x.hijo(k).or(x.hijo(alt)), &tema) {
+                            if let Some(l) = side(x.child(k).or(x.child(alt)), &theme) {
                                 b[i] = l;
                             }
                         }
                     }
-                    if let Some(s) = p.hijo("shd") {
-                        fondo = sombra(s, &tema);
+                    if let Some(s) = p.child("shd") {
+                        background = shadow(s, &theme);
                     }
-                    leer_margen(p.hijo("tcMar"), &mut mc);
-                    match p.hijo("vAlign").and_then(|v| v.atr("val")) {
-                        Some("center") => vertical = Vertical::Centro,
-                        Some("bottom") => vertical = Vertical::Abajo,
-                        Some("top") => vertical = Vertical::Arriba,
+                    read_margin(p.child("tcMar"), &mut mc);
+                    match p.child("vAlign").and_then(|v| v.attr("val")) {
+                        Some("center") => vertical = Vertical::Center,
+                        Some("bottom") => vertical = Vertical::Bottom,
+                        Some("top") => vertical = Vertical::Top,
                         _ => {}
                     }
                 };
-                capas.iter().filter_map(|c| c.hijo("tcPr")).for_each(&mut aplicar);
-                aplicar(tcp);
-                let union = match tcp.hijo("vMerge") {
+                layers.iter().filter_map(|c| c.child("tcPr")).for_each(&mut apply);
+                apply(tcp);
+                let union = match tcp.child("vMerge") {
                     None => UnionV::No,
-                    Some(m) if m.atr("val") == Some("restart") => UnionV::Inicio,
-                    Some(_) => UnionV::Sigue,
+                    Some(m) if m.attr("val") == Some("restart") => UnionV::Start,
+                    Some(_) => UnionV::Continue,
                 };
-                let bloques = self.bloques(tc, &capas);
-                if tcp.hijo("textDirection").and_then(|t| t.atr("val")).is_some_and(|t| t != "lrTb") {
-                    self.avisar("texto vertical de tabla mostrado en horizontal");
+                let blocks = self.blocks(tc, &layers);
+                if tcp.child("textDirection").and_then(|t| t.attr("val")).is_some_and(|t| t != "lrTb") {
+                    self.warn("texto vertical de tabla mostrado en horizontal");
                 }
-                f.celdas.push(Celda {
-                    columnas,
+                f.cells.push(Cell {
+                    columns,
                     union,
-                    bloques,
-                    fondo,
-                    bordes: b,
-                    margen: mc,
+                    blocks,
+                    background,
+                    borders: b,
+                    margin: mc,
                     vertical,
-                    ancho: tcp.hijo("tcW").filter(|w| w.atr("type") == Some("dxa")).and_then(|w| twips(w, "w")).filter(|w| *w > 0.),
+                    width: tcp.child("tcW").filter(|w| w.attr("type") == Some("dxa")).and_then(|w| twips(w, "w")).filter(|w| *w > 0.),
                 });
-                col += columnas;
+                col += columns;
             }
-            filas.push(f);
+            rows.push(f);
         }
-        if filas.iter().all(|f| f.celdas.is_empty()) {
+        if rows.iter().all(|f| f.cells.is_empty()) {
             return None;
         }
-        if tp.hijo("tblpPr").is_some() {
-            self.avisar("tabla flotante colocada en el texto");
+        if tp.child("tblpPr").is_some() {
+            self.warn("tabla flotante colocada en el texto");
         }
-        let w = tp.hijo("tblW");
-        let ancho = match w.and_then(|w| w.atr("type")) {
-            Some("dxa") => w.and_then(|w| twips(w, "w")).filter(|w| *w > 0.).map_or(AnchoT::Auto, AnchoT::Puntos),
+        let w = tp.child("tblW");
+        let width = match w.and_then(|w| w.attr("type")) {
+            Some("dxa") => w.and_then(|w| twips(w, "w")).filter(|w| *w > 0.).map_or(TableWidth::Auto, TableWidth::Points),
             Some("pct") => {
-                let v = w.and_then(|w| w.atr("w")).unwrap_or("");
+                let v = w.and_then(|w| w.attr("w")).unwrap_or("");
                 let k = match v.strip_suffix('%') {
                     Some(p) => p.parse::<f32>().map(|p| p / 100.),
                     None => v.parse::<f32>().map(|p| p / 5000.),
                 };
-                k.ok().filter(|k| *k > 0. && k.is_finite()).map_or(AnchoT::Auto, |k| AnchoT::Fraccion(k.min(3.)))
+                k.ok().filter(|k| *k > 0. && k.is_finite()).map_or(TableWidth::Auto, |k| TableWidth::Fraction(k.min(3.)))
             }
-            _ => AnchoT::Auto,
+            _ => TableWidth::Auto,
         };
-        Some(Tabla {
-            rejilla,
-            filas,
-            alin: tp.hijo("jc").and_then(|j| j.atr("val")).map(alin).unwrap_or_default(),
-            sangria: tp.hijo("tblInd").and_then(|i| twips(i, "w")).unwrap_or(0.),
-            ancho,
-            fija: tp.hijo("tblLayout").and_then(|l| l.atr("type")) == Some("fixed"),
+        Some(Table {
+            grid,
+            rows,
+            align: tp.child("jc").and_then(|j| j.attr("val")).map(align).unwrap_or_default(),
+            indent: tp.child("tblInd").and_then(|i| twips(i, "w")).unwrap_or(0.),
+            width,
+            fixed_layout: tp.child("tblLayout").and_then(|l| l.attr("type")) == Some("fixed"),
         })
     }
 
-    fn seccion(&mut self, n: &Nodo, ant: Option<&Seccion>, zonas: &mut HashMap<String, Arc<Vec<Bloque>>>) -> Seccion {
-        let mut s = Seccion::default();
+    fn section(&mut self, n: &Node, ant: Option<&Section>, areas: &mut HashMap<String, Arc<Vec<Block>>>) -> Section {
+        let mut s = Section::default();
         if let Some(a) = ant {
-            s.cabeceras = a.cabeceras.clone();
-            s.pies = a.pies.clone();
+            s.headers = a.headers.clone();
+            s.footers = a.footers.clone();
         }
-        s.inicio = match n.hijo("type").and_then(|t| t.atr("val")) {
-            Some("continuous") => Inicio::Continua,
-            Some("evenPage") => Inicio::Par,
-            Some("oddPage") => Inicio::Impar,
-            _ => Inicio::Pagina,
+        s.start = match n.child("type").and_then(|t| t.attr("val")) {
+            Some("continuous") => Start::Continuous,
+            Some("evenPage") => Start::ParaProps,
+            Some("oddPage") => Start::OddPage,
+            _ => Start::Page,
         };
-        if let Some(p) = n.hijo("pgSz") {
-            s.ancho = twips(p, "w").unwrap_or(s.ancho).clamp(36., 3000.);
-            s.alto = twips(p, "h").unwrap_or(s.alto).clamp(36., 3000.);
+        if let Some(p) = n.child("pgSz") {
+            s.width = twips(p, "w").unwrap_or(s.width).clamp(36., 3000.);
+            s.height = twips(p, "h").unwrap_or(s.height).clamp(36., 3000.);
         }
-        if let Some(m) = n.hijo("pgMar") {
+        if let Some(m) = n.child("pgMar") {
             let g = twips(m, "gutter").unwrap_or(0.).max(0.);
             for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
-                s.margen[i] = twips(m, k).unwrap_or(72.).abs();
+                s.margin[i] = twips(m, k).unwrap_or(72.).abs();
             }
-            s.margen[3] += g;
-            s.dist_cabecera = twips(m, "header").unwrap_or(36.).max(0.);
-            s.dist_pie = twips(m, "footer").unwrap_or(36.).max(0.);
+            s.margin[3] += g;
+            s.header_dist = twips(m, "header").unwrap_or(36.).max(0.);
+            s.footer_dist = twips(m, "footer").unwrap_or(36.).max(0.);
         }
         // Impossible margins: there is always room left for the text.
-        if s.margen[1] + s.margen[3] > s.ancho - 20. {
-            s.margen[1] = 10f32.min(s.ancho / 10.);
-            s.margen[3] = s.margen[1];
+        if s.margin[1] + s.margin[3] > s.width - 20. {
+            s.margin[1] = 10f32.min(s.width / 10.);
+            s.margin[3] = s.margin[1];
         }
-        if s.margen[0] + s.margen[2] > s.alto - 20. {
-            s.margen[0] = 10f32.min(s.alto / 10.);
-            s.margen[2] = s.margen[0];
+        if s.margin[0] + s.margin[2] > s.height - 20. {
+            s.margin[0] = 10f32.min(s.height / 10.);
+            s.margin[2] = s.margin[0];
         }
-        if let Some(c) = n.hijo("cols") {
-            s.columnas = c.num::<usize>("num").unwrap_or(1).clamp(1, 12);
-            s.entre_columnas = twips(c, "space").unwrap_or(36.).clamp(0., 200.);
-            s.linea_columnas = matches!(c.atr("sep"), Some("1" | "true" | "on"));
-            if c.hijo("col").is_some() && matches!(c.atr("equalWidth"), Some("0" | "false")) {
-                self.avisar("columnas de distinto ancho mostradas iguales");
+        if let Some(c) = n.child("cols") {
+            s.columns = c.num::<usize>("num").unwrap_or(1).clamp(1, 12);
+            s.column_gap = twips(c, "space").unwrap_or(36.).clamp(0., 200.);
+            s.column_line = matches!(c.attr("sep"), Some("1" | "true" | "on"));
+            if c.child("col").is_some() && matches!(c.attr("equalWidth"), Some("0" | "false")) {
+                self.warn("columnas de distinto ancho mostradas iguales");
             }
         }
-        if let Some(b) = n.hijo("pgBorders") {
+        if let Some(b) = n.child("pgBorders") {
             for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
-                s.bordes[i] = crate::estilos::lado(b.hijo(k), &self.e.tema).flatten();
+                s.borders[i] = crate::styles::side(b.child(k), &self.e.theme).flatten();
             }
-            s.bordes_texto = b.atr("offsetFrom") != Some("page");
+            s.text_borders = b.attr("offsetFrom") != Some("page");
         }
-        s.primera_distinta = n.hijo("titlePg").is_some_and(|t| t.activo());
-        if let Some(p) = n.hijo("pgNumType") {
-            s.num_inicial = p.num("start");
-            if let Some(f) = p.atr("fmt") {
-                s.num_formato = f.into();
+        s.title_page = n.child("titlePg").is_some_and(|t| t.active());
+        if let Some(p) = n.child("pgNumType") {
+            s.page_num_start = p.num("start");
+            if let Some(f) = p.attr("fmt") {
+                s.page_num_format = f.into();
             }
         }
-        s.vertical = match n.hijo("vAlign").and_then(|v| v.atr("val")) {
-            Some("center") => Vertical::Centro,
-            Some("bottom") => Vertical::Abajo,
-            _ => Vertical::Arriba,
+        s.vertical = match n.child("vAlign").and_then(|v| v.attr("val")) {
+            Some("center") => Vertical::Center,
+            Some("bottom") => Vertical::Bottom,
+            _ => Vertical::Top,
         };
-        for x in &n.hijos {
-            let pie = match &*x.nombre {
+        for x in &n.children {
+            let footer = match &*x.name {
                 "headerReference" => false,
                 "footerReference" => true,
                 _ => continue,
             };
-            let i = match x.atr("type") {
+            let i = match x.attr("type") {
                 Some("first") => 1,
                 Some("even") => 2,
                 _ => 0,
             };
-            let Some(r) = x.rel("id").and_then(|i| self.rels.get(i)).map(|r| r.destino.clone()) else { continue };
-            let z = match zonas.get(&r) {
+            let Some(r) = x.rel("id").and_then(|i| self.rels.get(i)).map(|r| r.target.clone()) else { continue };
+            let z = match areas.get(&r) {
                 Some(z) => z.clone(),
                 None => {
                     let b = match self.extra.get(&r).cloned().map(Ok).unwrap_or_else(|| self.q.xml(&r)) {
                         Ok(h) => {
-                            let nuevas = self.q.relaciones(&r);
-                            let ant = std::mem::replace(&mut self.rels, nuevas);
-                            let campos = std::mem::take(&mut self.campos);
-                            let b = self.bloques(&h, &[]);
-                            self.campos = campos;
+                            let new_items = self.q.relationships(&r);
+                            let ant = std::mem::replace(&mut self.rels, new_items);
+                            let fields = std::mem::take(&mut self.fields);
+                            let b = self.blocks(&h, &[]);
+                            self.fields = fields;
                             self.rels = ant;
                             b
                         }
                         Err(_) => {
-                            self.avisar("no se pudo leer una cabecera o un pie");
+                            self.warn("no se pudo leer una cabecera o un pie");
                             vec![]
                         }
                     };
                     let z = Arc::new(b);
-                    zonas.insert(r, z.clone());
+                    areas.insert(r, z.clone());
                     z
                 }
             };
-            let lista = if pie { &mut s.pies } else { &mut s.cabeceras };
-            lista[i] = Some(z);
+            let list = if footer { &mut s.footers } else { &mut s.headers };
+            list[i] = Some(z);
         }
         s
     }
 }
 
 /// A VML text path (`v:textpath`): Word's watermarks and old WordArt.
-fn rotulo_vml(s: &Nodo, t: &Nodo) -> Rotulo {
-    let estilo = EstiloVml::de(s);
-    let texto: String = t.atr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
-    let fuente = EstiloVml::de(t).0.get("font-family").map(|f| f.trim_matches(['"', '\'', ' '])).filter(|f| !f.is_empty()).unwrap_or("Calibri").to_string();
-    let color = s.atr("fillcolor").and_then(color_vml).unwrap_or(0xC0C0C0);
-    let opacidad = s.hijo("fill").and_then(|f| f.atr("opacity")).and_then(fraccion_vml).unwrap_or(1.).clamp(0., 1.);
-    let giro = estilo.0.get("rotation").and_then(|r| r.trim_end_matches("fd").parse::<f32>().ok()).filter(|g| g.is_finite()).unwrap_or(0.);
-    let marca_agua = s.atr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject")) || estilo.es("mso-position-horizontal", "center") && estilo.es("mso-position-vertical", "center");
-    Rotulo { texto, fuente: fuente.into(), color, opacidad, giro: { let g = (-giro).rem_euclid(360.); if g > 180. { g - 360. } else { g } }, marca_agua }
+fn vml_label(s: &Node, t: &Node) -> Label {
+    let style = VmlStyle::from_node(s);
+    let text: String = t.attr("string").unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect();
+    let font = VmlStyle::from_node(t).0.get("font-family").map(|f| f.trim_matches(['"', '\'', ' '])).filter(|f| !f.is_empty()).unwrap_or("Calibri").to_string();
+    let color = s.attr("fillcolor").and_then(color_vml).unwrap_or(0xC0C0C0);
+    let opacity = s.child("fill").and_then(|f| f.attr("opacity")).and_then(vml_fraction).unwrap_or(1.).clamp(0., 1.);
+    let rotation = style.0.get("rotation").and_then(|r| r.trim_end_matches("fd").parse::<f32>().ok()).filter(|g| g.is_finite()).unwrap_or(0.);
+    let watermark = s.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject")) || style.has("mso-position-horizontal", "center") && style.has("mso-position-vertical", "center");
+    Label { text, font: font.into(), color, opacity, rotation: { let g = (-rotation).rem_euclid(360.); if g > 180. { g - 360. } else { g } }, watermark }
 }
 /// VML colour: `#RGB`, `#RRGGBB` or one of the names Word writes.
 fn color_vml(c: &str) -> Option<Color> {
@@ -1113,7 +1113,7 @@ fn color_vml(c: &str) -> Option<Color> {
     if let Some(h) = c.strip_prefix('#') {
         return match h.len() {
             3 => u32::from_str_radix(&h.chars().flat_map(|c| [c, c]).collect::<String>(), 16).ok(),
-            _ => ooxml::tema::hex(h),
+            _ => ooxml::theme::hex(h),
         };
     }
     Some(match c.to_ascii_lowercase().as_str() {
@@ -1131,7 +1131,7 @@ fn color_vml(c: &str) -> Option<Color> {
     })
 }
 /// VML fraction: `.5`, `50%` or `32768f` (in 65536ths).
-fn fraccion_vml(v: &str) -> Option<f32> {
+fn vml_fraction(v: &str) -> Option<f32> {
     let v = v.trim();
     let x = if let Some(p) = v.strip_suffix('%') {
         p.parse::<f32>().ok()? / 100.
@@ -1143,10 +1143,10 @@ fn fraccion_vml(v: &str) -> Option<f32> {
     x.is_finite().then_some(x)
 }
 
-fn colorear(b: &mut [Bloque], c: Color) {
+fn colorize(b: &mut [Block], c: Color) {
     for x in b {
-        if let Bloque::Parrafo(p) = x {
-            for t in &mut p.trozos {
+        if let Block::Paragraph(p) = x {
+            for t in &mut p.chunks {
                 if t.prop.color.is_none() {
                     Arc::make_mut(&mut t.prop).color = Some(c);
                 }
@@ -1156,361 +1156,361 @@ fn colorear(b: &mut [Bloque], c: Color) {
 }
 
 /// Value of a checkbox or a drop-down; text fields already bring their own.
-fn control(f: &Nodo) -> Option<String> {
-    let num = |n: &Nodo, k: &str| n.hijo(k).and_then(|x| x.num::<usize>("val"));
-    if let Some(k) = f.hijo("checkBox") {
-        let si = k.hijo("checked").or(k.hijo("default")).is_some_and(|x| x.activo());
-        return Some(if si { "☒" } else { "☐" }.into());
+fn control(f: &Node) -> Option<String> {
+    let num = |n: &Node, k: &str| n.child(k).and_then(|x| x.num::<usize>("val"));
+    if let Some(k) = f.child("checkBox") {
+        let on = k.child("checked").or(k.child("default")).is_some_and(|x| x.active());
+        return Some(if on { "☒" } else { "☐" }.into());
     }
-    let d = f.hijo("ddList")?;
+    let d = f.child("ddList")?;
     let i = num(d, "result").or(num(d, "default")).unwrap_or(0);
-    let t = d.todos("listEntry").nth(i)?.atr("val")?.to_string();
+    let t = d.all_items("listEntry").nth(i)?.attr("val")?.to_string();
     Some(t)
 }
 
-fn poner(v: &mut Vec<Trozo>, p: &Arc<PropC>, c: Cont) {
-    if let Cont::Texto(s) = &c {
+fn set(v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent) {
+    if let RunContent::Text(s) = &c {
         if s.is_empty() {
             return;
         }
         // Word splits the text into identical runs: they are joined.
-        if let Some(Trozo { prop, cont: Cont::Texto(u) }) = v.last_mut() {
+        if let Some(Run { prop, content: RunContent::Text(u) }) = v.last_mut() {
             if Arc::ptr_eq(prop, p) || prop == p {
                 u.push_str(s);
                 return;
             }
         }
     }
-    v.push(Trozo { prop: p.clone(), cont: c });
+    v.push(Run { prop: p.clone(), content: c });
 }
 
-fn revision(x: &Nodo, tipo: TipoRev) -> Revision {
-    let t = |k: &str| -> Arc<str> { x.atr(k).unwrap_or("").chars().take(200).collect::<String>().into() };
-    Revision { tipo, autor: t("author"), fecha: t("date") }
+fn revision(x: &Node, kind: RevisionKind) -> Revision {
+    let t = |k: &str| -> Arc<str> { x.attr(k).unwrap_or("").chars().take(200).collect::<String>().into() };
+    Revision { kind, author: t("author"), date: t("date") }
 }
 
 /// Comments by identifier, and their list with replies and whether they are resolved.
-fn leer_comentarios(c: Option<Nodo>, ext: Option<Nodo>) -> (HashMap<String, usize>, Vec<Comentario>) {
-    let (mut ids, mut v, mut por_parrafo) = (HashMap::new(), vec![], HashMap::new());
-    for c in c.iter().flat_map(|c| c.todos("comment")) {
-        let Some(id) = c.atr("id").filter(|i| v.len() < 20_000 && !ids.contains_key(*i)) else { continue };
+fn read_comments(c: Option<Node>, ext: Option<Node>) -> (HashMap<String, usize>, Vec<Comment>) {
+    let (mut ids, mut v, mut per_paragraph) = (HashMap::new(), vec![], HashMap::new());
+    for c in c.iter().flat_map(|c| c.all_items("comment")) {
+        let Some(id) = c.attr("id").filter(|i| v.len() < 20_000 && !ids.contains_key(*i)) else { continue };
         let mut t = String::new();
-        c.recorrer(&mut |n| match &*n.nombre {
+        c.walk(&mut |n| match &*n.name {
             "p" => t.push('\n'),
-            "t" => t.push_str(&n.texto),
+            "t" => t.push_str(&n.text),
             "tab" | "br" => t.push(' '),
             _ => {}
         });
-        let x = |k: &str| c.atr(k).unwrap_or("").trim().chars().take(200).collect::<String>();
-        if let Some(p) = c.todos("p").last().and_then(|p| p.atr("w14:paraId").or(p.atr("paraId"))) {
-            por_parrafo.insert(p.to_string(), v.len());
+        let x = |k: &str| c.attr(k).unwrap_or("").trim().chars().take(200).collect::<String>();
+        if let Some(p) = c.all_items("p").last().and_then(|p| p.attr("w14:paraId").or(p.attr("paraId"))) {
+            per_paragraph.insert(p.to_string(), v.len());
         }
         ids.insert(id.to_string(), v.len());
-        v.push(Comentario { id: id.into(), autor: x("author"), iniciales: x("initials"), fecha: x("date"), texto: t.trim().chars().take(4000).collect(), padre: None, resuelto: false });
+        v.push(Comment { id: id.into(), author: x("author"), initials: x("initials"), date: x("date"), text: t.trim().chars().take(4000).collect(), parent: None, resolved: false });
     }
-    for e in ext.iter().flat_map(|e| e.todos("commentEx")) {
-        let Some(&i) = e.atr("paraId").and_then(|p| por_parrafo.get(p)) else { continue };
-        v[i].resuelto = matches!(e.atr("done"), Some("1" | "true"));
-        v[i].padre = e.atr("paraIdParent").and_then(|p| por_parrafo.get(p)).copied().filter(|p| *p != i);
+    for e in ext.iter().flat_map(|e| e.all_items("commentEx")) {
+        let Some(&i) = e.attr("paraId").and_then(|p| per_paragraph.get(p)) else { continue };
+        v[i].resolved = matches!(e.attr("done"), Some("1" | "true"));
+        v[i].parent = e.attr("paraIdParent").and_then(|p| per_paragraph.get(p)).copied().filter(|p| *p != i);
     }
     (ids, v)
 }
 
-fn tipo_campo(i: &str) -> TipoCampo {
+fn field_kind(i: &str) -> FieldKind {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
-        "PAGE" => TipoCampo::Pagina,
-        "NUMPAGES" | "SECTIONPAGES" => TipoCampo::Paginas,
-        _ => TipoCampo::Otro,
+        "PAGE" => FieldKind::Page,
+        "NUMPAGES" | "SECTIONPAGES" => FieldKind::Pages,
+        _ => FieldKind::Other,
     }
 }
-fn enlace_campo(i: &str) -> Option<Arc<str>> {
+fn field_link(i: &str) -> Option<Arc<str>> {
     let r = i.trim().strip_prefix("HYPERLINK")?.trim();
     let local = r.starts_with("\\l");
     let d = r.split('"').nth(1)?;
     Some(if local { format!("#{d}") } else { d.to_string() }.into())
 }
 
-impl Documento {
-    pub fn abrir(p: &Path) -> Result<Documento, Error> {
-        Self::de_paquete(&mut Paquete::abrir(p)?)
+impl Document {
+    pub fn open(p: &Path) -> Result<Document, Error> {
+        Self::from_package(&mut Package::open(p)?)
     }
     /// Reads the document from an already opened package (for example, one translated in memory).
-    pub fn de_paquete(q: &mut Paquete) -> Result<Documento, Error> {
-        let parte = q.principal()?;
-        let n = q.xml(&parte)?;
-        Self::leer(q, &parte, &n, &mut HashMap::new())
+    pub fn from_package(q: &mut Package) -> Result<Document, Error> {
+        let part = q.primary()?;
+        let n = q.xml(&part)?;
+        Self::read(q, &part, &n, &mut HashMap::new())
     }
     /// Reads the document from its already parsed content. Images are reused.
-    pub fn leer(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes) -> Result<Documento, Error> {
-        Self::leer_con(q, parte, n, imagenes, &HashMap::new())
+    pub fn read(q: &mut Package, part: &str, n: &Node, images: &mut Images) -> Result<Document, Error> {
+        Self::read_with(q, part, n, images, &HashMap::new())
     }
     /// Only the comments, for when they change without touching the text.
-    pub fn comentarios_con(q: &mut Paquete, parte: &str, extra: &Partes) -> Vec<Comentario> {
-        let rels = q.relaciones(parte);
-        let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
-        let xml_de = |q: &mut Paquete, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
-        leer_comentarios(xml_de(q, "comments"), xml_de(q, "commentsExtended")).1
+    pub fn comments_with(q: &mut Package, part: &str, extra: &Parts) -> Vec<Comment> {
+        let rels = q.relationships(part);
+        let de = |t: &str| rels.values().find(|r| r.kind == t).map(|r| r.target.clone());
+        let xml_of = |q: &mut Package, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
+        read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended")).1
     }
-    /// Like `leer`, with other already parsed parts (notes, comments, headers) that take precedence over those of the package.
-    pub fn leer_con(q: &mut Paquete, parte: &str, n: &Nodo, imagenes: &mut Imagenes, extra: &Partes) -> Result<Documento, Error> {
-        let cuerpo = n.hijo("body").filter(|_| n.es("document")).ok_or_else(|| Error::Danado("no es un documento de Word".into()))?;
-        let rels = q.relaciones(parte);
-        let tema = q.tema(&rels);
-        let de = |t: &str| rels.values().find(|r| r.tipo == t).map(|r| r.destino.clone());
-        let mut avisos = BTreeSet::new();
-        let mut leer = |q: &mut Paquete, t: &str, que: &str| {
+    /// Like `read`, with other already parsed parts (notes, comments, headers) that take precedence over those of the package.
+    pub fn read_with(q: &mut Package, part: &str, n: &Node, images: &mut Images, extra: &Parts) -> Result<Document, Error> {
+        let body = n.child("body").filter(|_| n.is("document")).ok_or_else(|| Error::Corrupt("no es un documento de Word".into()))?;
+        let rels = q.relationships(part);
+        let theme = q.theme(&rels);
+        let de = |t: &str| rels.values().find(|r| r.kind == t).map(|r| r.target.clone());
+        let mut warnings = BTreeSet::new();
+        let mut read = |q: &mut Package, t: &str, what: &str| {
             let p = de(t)?;
             let x = extra.get(&p).cloned().map(Ok).unwrap_or_else(|| q.xml(&p));
             if x.is_err() {
-                avisos.insert(format!("no se pudieron leer {que}"));
+                warnings.insert(format!("no se pudieron leer {what}"));
             }
             x.ok()
         };
-        let est = leer(q, "styles", "los estilos");
-        let num = leer(q, "numbering", "las listas");
-        let aj = leer(q, "settings", "los ajustes");
-        let mut origen = HashMap::new();
-        let mut rels_notas = [HashMap::new(), HashMap::new()];
+        let est = read(q, "styles", "los estilos");
+        let num = read(q, "numbering", "las listas");
+        let aj = read(q, "settings", "los ajustes");
+        let mut origin = HashMap::new();
+        let mut notes_rels = [HashMap::new(), HashMap::new()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
-            let Some(x) = leer(q, t, "las notas") else { continue };
-            rels_notas[i] = de(t).map(|p| q.relaciones(&p)).unwrap_or_default();
-            for k in x.hijos {
-                if let Some(id) = k.atr("id").filter(|_| k.atr("type").is_none_or(|t| t == "normal")) {
-                    origen.insert((i == 1, id.to_string()), k);
+            let Some(x) = read(q, t, "las notas") else { continue };
+            notes_rels[i] = de(t).map(|p| q.relationships(&p)).unwrap_or_default();
+            for k in x.children {
+                if let Some(id) = k.attr("id").filter(|_| k.attr("type").is_none_or(|t| t == "normal")) {
+                    origin.insert((i == 1, id.to_string()), k);
                 }
             }
         }
-        let xml_de = |q: &mut Paquete, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
-        let (comentarios, lista) = leer_comentarios(xml_de(q, "comments"), xml_de(q, "commentsExtended"));
-        if q.nombres().any(|n| n.ends_with("vbaproject.bin")) {
-            avisos.insert("las macros no se ejecutan".into());
+        let xml_of = |q: &mut Package, t: &str| de(t).and_then(|p| extra.get(&p).cloned().or_else(|| q.xml(&p).ok()));
+        let (comments, list) = read_comments(xml_of(q, "comments"), xml_of(q, "commentsExtended"));
+        if q.names().any(|n| n.ends_with("vbaproject.bin")) {
+            warnings.insert("las macros no se ejecutan".into());
         }
-        let e = Estilos::leer(est.as_ref(), tema);
-        let mut num = num.map(|n| Numeracion::leer(&n)).unwrap_or_default();
-        num.enlazar(&|s| e.num_de(s));
+        let e = Styles::read(est.as_ref(), theme);
+        let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
+        num.link(&|s| e.num_of(s));
         let fmt = |k: &str, d: &str| {
             aj.as_ref()
-                .and_then(|a| a.ruta(&[k, "numFmt"]))
-                .and_then(|f| f.atr("val"))
+                .and_then(|a| a.path(&[k, "numFmt"]))
+                .and_then(|f| f.attr("val"))
                 .unwrap_or(d)
                 .to_string()
         };
-        let mut l = Lec {
+        let mut l = DocReader {
             q,
             e,
             n: num,
             rels,
-            campos: vec![],
-            notas: vec![],
-            origen,
-            rels_notas,
-            cuenta_notas: [0; 2],
-            formato_notas: [fmt("footnotePr", "decimal"), fmt("endnotePr", "lowerRoman")],
-            marca_nota: None,
-            comentarios,
+            fields: vec![],
+            notes: vec![],
+            origin,
+            notes_rels,
+            note_count: [0; 2],
+            notes_format: [fmt("footnotePr", "decimal"), fmt("endnotePr", "lowerRoman")],
+            note_mark: None,
+            comments,
             extra,
             revision: None,
-            hay_cambios: false,
-            abiertos: vec![],
-            imagenes: std::mem::take(imagenes),
-            avisos,
-            prof: 0,
-            en_nota: false,
-            borrado: false,
-            fuentes: vec![],
+            has_changes: false,
+            open: vec![],
+            images: std::mem::take(images),
+            warnings,
+            depth: 0,
+            in_note: false,
+            deleted: false,
+            fonts: vec![],
         };
-        let mut d = Documento {
-            fondo: n.hijo("background").and_then(|b| b.atr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
-            comentarios: lista,
-            ver_cambios: true,
-            registrar: aj.as_ref().and_then(|a| a.hijo("trackRevisions")).is_some_and(|x| x.activo()),
-            pares_impares: aj.as_ref().and_then(|a| a.hijo("evenAndOddHeaders")).is_some_and(|x| x.activo()),
-            tab_defecto: aj
+        let mut d = Document {
+            background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
+            comments: list,
+            show_changes: true,
+            track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
+            even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
+            default_tab: aj
                 .as_ref()
-                .and_then(|a| a.hijo("defaultTabStop"))
+                .and_then(|a| a.child("defaultTabStop"))
                 .and_then(|t| twips(t, "val"))
                 .filter(|t| *t >= 1.)
                 .unwrap_or(35.4),
             ..Default::default()
         };
-        let mut zonas = HashMap::new();
-        let mut bloques: Vec<Bloque> = vec![];
+        let mut areas = HashMap::new();
+        let mut blocks: Vec<Block> = vec![];
         // Sections end at the paragraph that carries their properties.
-        for x in &cuerpo.hijos {
-            if x.es("sectPr") {
-                let mut s = l.seccion(x, d.secciones.last(), &mut zonas);
-                s.bloques = std::mem::take(&mut bloques);
-                d.secciones.push(s);
+        for x in &body.children {
+            if x.is("sectPr") {
+                let mut s = l.section(x, d.sections.last(), &mut areas);
+                s.blocks = std::mem::take(&mut blocks);
+                d.sections.push(s);
                 continue;
             }
-            l.bloque(x, &[], &mut bloques);
-            if let Some(sp) = x.hijo("pPr").and_then(|p| p.hijo("sectPr")).filter(|_| x.es("p")) {
-                let mut s = l.seccion(sp, d.secciones.last(), &mut zonas);
-                s.bloques = std::mem::take(&mut bloques);
-                d.secciones.push(s);
+            l.block(x, &[], &mut blocks);
+            if let Some(sp) = x.child("pPr").and_then(|p| p.child("sectPr")).filter(|_| x.is("p")) {
+                let mut s = l.section(sp, d.sections.last(), &mut areas);
+                s.blocks = std::mem::take(&mut blocks);
+                d.sections.push(s);
             }
         }
-        if !bloques.is_empty() || d.secciones.is_empty() {
-            let mut s = d.secciones.last().cloned().unwrap_or_default();
-            s.bloques = bloques;
-            d.secciones.push(s);
+        if !blocks.is_empty() || d.sections.is_empty() {
+            let mut s = d.sections.last().cloned().unwrap_or_default();
+            s.blocks = blocks;
+            d.sections.push(s);
         }
-        *imagenes = l.imagenes;
-        d.notas = l.notas;
-        d.hay_cambios = l.hay_cambios;
-        d.avisos = l.avisos.into_iter().collect();
+        *images = l.images;
+        d.notes = l.notes;
+        d.has_changes = l.has_changes;
+        d.warnings = l.warnings.into_iter().collect();
         Ok(d)
     }
 }
 
 
 /// Vertical alignment of the text inside a shape.
-fn vertical_caja(cuerpo: Option<&Nodo>) -> Vertical {
-    match cuerpo.and_then(|c| c.atr("anchor")) {
-        Some("ctr") => Vertical::Centro,
-        Some("b") => Vertical::Abajo,
-        _ => Vertical::Arriba,
+fn box_vertical(body: Option<&Node>) -> Vertical {
+    match body.and_then(|c| c.attr("anchor")) {
+        Some("ctr") => Vertical::Center,
+        Some("b") => Vertical::Bottom,
+        _ => Vertical::Top,
     }
 }
 
 #[cfg(test)]
-mod pruebas {
+mod tests {
     use super::*;
     use std::io::Write;
 
-    fn doc(cuerpo: &str, partes: &[(&str, &str, &str)]) -> Documento {
+    fn doc(body: &str, parts: &[(&str, &str, &str)]) -> Document {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
         let p = std::env::temp_dir().join(format!("oficina-doc-{}-{}.docx", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
-        let mut pon = |n: &str, s: &str| {
+        let mut put = |n: &str, s: &str| {
             z.start_file(n, zip::write::SimpleFileOptions::default()).unwrap();
             z.write_all(s.as_bytes()).unwrap();
         };
-        pon("_rels/.rels", "<R><Relationship Id='a' Type='x/officeDocument' Target='word/document.xml'/></R>");
-        pon("word/document.xml", &format!("<w:document><w:body>{cuerpo}</w:body></w:document>"));
+        put("_rels/.rels", "<R><Relationship Id='a' Type='x/officeDocument' Target='word/document.xml'/></R>");
+        put("word/document.xml", &format!("<w:document><w:body>{body}</w:body></w:document>"));
         let mut r = String::new();
-        for (t, n, s) in partes {
-            pon(&format!("word/{n}"), s);
+        for (t, n, s) in parts {
+            put(&format!("word/{n}"), s);
             r += &format!("<Relationship Id='{t}' Type='x/{t}' Target='{n}'/>");
         }
-        pon("word/_rels/document.xml.rels", &format!("<R>{r}</R>"));
+        put("word/_rels/document.xml.rels", &format!("<R>{r}</R>"));
         z.finish().unwrap();
-        let d = Documento::abrir(&p).unwrap();
+        let d = Document::open(&p).unwrap();
         std::fs::remove_file(p).unwrap();
         d
     }
-    fn par(d: &Documento, i: usize) -> &Parrafo {
-        match &d.secciones[0].bloques[i] {
-            Bloque::Parrafo(p) => p,
+    fn para(d: &Document, i: usize) -> &Paragraph {
+        match &d.sections[0].blocks[i] {
+            Block::Paragraph(p) => p,
             _ => panic!(),
         }
     }
-    const ESTILOS: &str = "<s><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val='24'/></w:rPr></w:rPrDefault></w:docDefaults>\
+    const STYLES: &str = "<s><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val='24'/></w:rPr></w:rPrDefault></w:docDefaults>\
       <w:style w:type='paragraph' w:default='1' w:styleId='N'><w:rPr><w:rFonts w:ascii='Arial'/></w:rPr></w:style>\
       <w:style w:type='paragraph' w:styleId='T'><w:basedOn w:val='N'/><w:pPr><w:jc w:val='center'/></w:pPr><w:rPr><w:b/><w:sz w:val='40'/></w:rPr></w:style>\
       <w:style w:type='paragraph' w:styleId='U'><w:basedOn w:val='T'/><w:rPr><w:b w:val='0'/></w:rPr></w:style>\
       <w:style w:type='paragraph' w:styleId='C1'><w:basedOn w:val='C2'/></w:style><w:style w:type='paragraph' w:styleId='C2'><w:basedOn w:val='C1'/><w:rPr><w:i/></w:rPr></w:style></s>";
 
     #[test]
-    fn comentarios_con_autor() {
+    fn comments_with_author() {
         let c = "<w:p><w:r><w:t>a</w:t></w:r><w:commentRangeStart w:id='3'/><w:r><w:t>b</w:t></w:r></w:p><w:p><w:r><w:t>c</w:t></w:r><w:commentRangeEnd w:id='3'/><w:r><w:t>d</w:t></w:r></w:p>";
         let d = doc(c, &[("comments", "c.xml", "<w:comments><w:comment w:id='3' w:author='Ana'><w:p><w:r><w:t>Ojo</w:t></w:r></w:p></w:comment></w:comments>")]);
-        let v: Vec<Option<&str>> = (0..2).flat_map(|i| &par(&d, i).trozos).map(|t| t.prop.comentario.as_deref()).collect();
+        let v: Vec<Option<&str>> = (0..2).flat_map(|i| &para(&d, i).chunks).map(|t| t.prop.comment.as_deref()).collect();
         assert_eq!(v, [None, Some("0"), Some("0"), None]);
-        assert_eq!(d.texto_comentarios("0"), "Ana: Ojo");
+        assert_eq!(d.comments_text("0"), "Ana: Ojo");
     }
     #[test]
-    fn herencia_y_ciclos() {
+    fn inheritance_and_cycles() {
         let d = doc(
             "<w:p><w:pPr><w:pStyle w:val='U'/></w:pPr><w:r><w:rPr><w:i/></w:rPr><w:t>a</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val='C1'/></w:pPr><w:r><w:t>b</w:t></w:r></w:p>",
-            &[("styles", "styles.xml", ESTILOS)],
+            &[("styles", "styles.xml", STYLES)],
         );
-        let p = par(&d, 0);
-        let c = &p.trozos[0].prop;
-        assert_eq!((&*c.fuente, c.tam, c.negrita, c.cursiva, p.prop.alin), ("Arial", 20., false, true, Alin::Centro));
-        assert!(par(&d, 1).trozos[0].prop.cursiva);
+        let p = para(&d, 0);
+        let c = &p.chunks[0].prop;
+        assert_eq!((&*c.font, c.size, c.bold, c.italic, p.prop.align), ("Arial", 20., false, true, Align::Center));
+        assert!(para(&d, 1).chunks[0].prop.italic);
     }
     #[test]
-    fn cambios_y_campos() {
+    fn changes_and_fields() {
         let d = doc(
             "<w:p><w:r><w:t>a</w:t></w:r><w:ins><w:r><w:t>b</w:t></w:r></w:ins><w:del><w:r><w:delText>x</w:delText></w:r></w:del>\
              <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>\
              <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p>",
             &[],
         );
-        let p = par(&d, 0);
+        let p = para(&d, 0);
         // Deleted text is read, marked, to show it struck through.
-        assert_eq!(p.texto(), "abxhoy");
-        let t: Vec<_> = p.trozos.iter().take(3).map(|t| t.prop.cambio.as_ref().map(|c| c.tipo)).collect();
-        assert_eq!(t, [None, Some(TipoRev::Insertado), Some(TipoRev::Borrado)]);
-        assert!(d.hay_cambios);
-        assert!(matches!(p.trozos.last().unwrap().cont, Cont::NumPagina));
-        assert!(d.avisos.is_empty());
+        assert_eq!(p.text(), "abxhoy");
+        let t: Vec<_> = p.chunks.iter().take(3).map(|t| t.prop.change.as_ref().map(|c| c.kind)).collect();
+        assert_eq!(t, [None, Some(RevisionKind::Inserted), Some(RevisionKind::Deleted)]);
+        assert!(d.has_changes);
+        assert!(matches!(p.chunks.last().unwrap().content, RunContent::PageNum));
+        assert!(d.warnings.is_empty());
     }
     #[test]
-    fn campo_sin_cerrar_no_oculta() {
+    fn unclosed_field_does_not_hide() {
         let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType='{t}'/></w:r>");
-        let pag = format!("{}<w:r><w:instrText>PAGE</w:instrText></w:r>{}<w:r><w:t>7</w:t></w:r>", fc("begin"), fc("separate"));
-        let d = doc(&format!("<w:p>{pag}<w:del>{}</w:del></w:p><w:p><w:r><w:t>sigue</w:t></w:r></w:p>", fc("end")), &[]);
-        assert_eq!(par(&d, 1).texto(), "sigue");
-        let d = doc(&format!("<w:p>{pag}</w:p><w:p><w:r><w:t>sigue</w:t></w:r></w:p>"), &[]);
-        assert!(matches!(par(&d, 0).trozos[0].cont, Cont::NumPagina));
-        assert_eq!((par(&d, 1).texto(), d.avisos.len()), ("sigue".into(), 1));
+        let page_idx = format!("{}<w:r><w:instrText>PAGE</w:instrText></w:r>{}<w:r><w:t>7</w:t></w:r>", fc("begin"), fc("separate"));
+        let d = doc(&format!("<w:p>{page_idx}<w:del>{}</w:del></w:p><w:p><w:r><w:t>sigue</w:t></w:r></w:p>", fc("end")), &[]);
+        assert_eq!(para(&d, 1).text(), "sigue");
+        let d = doc(&format!("<w:p>{page_idx}</w:p><w:p><w:r><w:t>sigue</w:t></w:r></w:p>"), &[]);
+        assert!(matches!(para(&d, 0).chunks[0].content, RunContent::PageNum));
+        assert_eq!((para(&d, 1).text(), d.warnings.len()), ("sigue".into(), 1));
         // A normal field can span several paragraphs, like a table of contents.
         let d = doc(&format!("<w:p>{}<w:r><w:instrText>TOC</w:instrText></w:r>{}<w:r><w:t>uno</w:t></w:r></w:p><w:p><w:r><w:t>dos</w:t></w:r>{}</w:p>", fc("begin"), fc("separate"), fc("end")), &[]);
-        assert_eq!((par(&d, 0).texto(), par(&d, 1).texto(), d.avisos.len()), ("uno".into(), "dos".into(), 0));
+        assert_eq!((para(&d, 0).text(), para(&d, 1).text(), d.warnings.len()), ("uno".into(), "dos".into(), 0));
     }
     #[test]
-    fn formularios() {
-        let campo = |ff: &str, i: &str| format!("<w:r><w:fldChar w:fldCharType='begin'><w:ffData>{ff}</w:ffData></w:fldChar></w:r><w:r><w:instrText>{i}</w:instrText></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>");
+    fn forms() {
+        let field = |ff: &str, i: &str| format!("<w:r><w:fldChar w:fldCharType='begin'><w:ffData>{ff}</w:ffData></w:fldChar></w:r><w:r><w:instrText>{i}</w:instrText></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>");
         let d = doc(
             &format!(
                 "<w:p>{}{}{}</w:p>",
-                campo("<w:checkBox><w:default w:val='0'/><w:checked/></w:checkBox>", "FORMCHECKBOX"),
-                campo("<w:checkBox><w:default w:val='0'/></w:checkBox>", "FORMCHECKBOX"),
-                campo("<w:ddList><w:result w:val='1'/><w:listEntry w:val='A'/><w:listEntry w:val='B'/></w:ddList>", "FORMDROPDOWN")
+                field("<w:checkBox><w:default w:val='0'/><w:checked/></w:checkBox>", "FORMCHECKBOX"),
+                field("<w:checkBox><w:default w:val='0'/></w:checkBox>", "FORMCHECKBOX"),
+                field("<w:ddList><w:result w:val='1'/><w:listEntry w:val='A'/><w:listEntry w:val='B'/></w:ddList>", "FORMDROPDOWN")
             ),
             &[],
         );
-        assert_eq!(par(&d, 0).texto(), "☒☐B");
+        assert_eq!(para(&d, 0).text(), "☒☐B");
     }
     #[test]
-    fn grupo_antiguo() {
-        let caja = |l: u32, t: &str| format!("<v:shape style='position:absolute;left:{l};top:0;width:2880;height:720'><v:textbox><w:txbxContent><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape>");
-        let d = doc(&format!("<w:p><w:r><w:pict><v:group style='width:288pt;height:36pt' coordsize='5760,720'>{}{}</v:group></w:pict></w:r></w:p>", caja(0, "uno"), caja(2880, "dos")), &[]);
-        let Cont::Objeto(o) = &par(&d, 0).trozos[0].cont else { panic!() };
-        let Dibujo::Grupo(v) = &o.dibujo else { panic!() };
-        assert_eq!((o.ancho, o.alto, v[0].0, v[1].0), (288., 36., [0., 0., 144., 36.], [144., 0., 144., 36.]));
+    fn legacy_group() {
+        let bbox = |l: u32, t: &str| format!("<v:shape style='position:absolute;left:{l};top:0;width:2880;height:720'><v:textbox><w:txbxContent><w:p><w:r><w:t>{t}</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape>");
+        let d = doc(&format!("<w:p><w:r><w:pict><v:group style='width:288pt;height:36pt' coordsize='5760,720'>{}{}</v:group></w:pict></w:r></w:p>", bbox(0, "uno"), bbox(2880, "dos")), &[]);
+        let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
+        let Drawing::Group(v) = &o.drawing else { panic!() };
+        assert_eq!((o.width, o.height, v[0].0, v[1].0), (288., 36., [0., 0., 144., 36.], [144., 0., 144., 36.]));
     }
     #[test]
-    fn alternativa_no_duplica() {
-        let caja = "<w:txbxContent><w:p><w:r><w:t>caja</w:t></w:r></w:p></w:txbxContent>";
+    fn alternate_not_duplicated() {
+        let bbox = "<w:txbxContent><w:p><w:r><w:t>caja</w:t></w:r></w:p></w:txbxContent>";
         let d = doc(
-            &format!("<w:p><w:r><mc:AlternateContent><mc:Choice><w:drawing><wp:anchor><wp:extent cx='1270000' cy='635000'/><a:graphic><a:graphicData><wps:wsp><wps:txbx>{caja}</wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape style='width:100pt;height:50pt'><v:textbox>{caja}</v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"),
+            &format!("<w:p><w:r><mc:AlternateContent><mc:Choice><w:drawing><wp:anchor><wp:extent cx='1270000' cy='635000'/><a:graphic><a:graphicData><wps:wsp><wps:txbx>{bbox}</wps:txbx></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice><mc:Fallback><w:pict><v:shape style='width:100pt;height:50pt'><v:textbox>{bbox}</v:textbox></v:shape></w:pict></mc:Fallback></mc:AlternateContent></w:r></w:p>"),
             &[],
         );
         let mut t = vec![];
-        parrafos(&d.secciones[0].bloques, &mut |p| t.push(p.texto()));
+        paragraphs(&d.sections[0].blocks, &mut |p| t.push(p.text()));
         assert_eq!(t, ["", "caja"]);
-        let Cont::Objeto(o) = &par(&d, 0).trozos[0].cont else { panic!() };
-        assert_eq!((o.ancho, o.alto, o.ancla.is_some()), (100., 50., true));
+        let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
+        assert_eq!((o.width, o.height, o.anchor.is_some()), (100., 50., true));
     }
     #[test]
-    fn notas_secciones_tablas() {
+    fn notes_sections_tables() {
         let d = doc(
             "<w:p><w:pPr><w:sectPr><w:pgSz w:w='10000' w:h='8000'/></w:sectPr></w:pPr><w:r><w:t>a</w:t></w:r><w:r><w:footnoteReference w:customMarkFollows='0' w:id='3'/></w:r></w:p>\
              <w:tbl><w:tblPr><w:tblBorders><w:top w:val='single' w:sz='8'/><w:insideV w:val='single'/></w:tblBorders></w:tblPr><w:tblGrid><w:gridCol w:w='1000'/><w:gridCol w:w='2000'/></w:tblGrid>\
              <w:tr><w:tc><w:tcPr><w:vMerge w:val='restart'/><w:shd w:val='clear' w:fill='FF0000'/></w:tcPr><w:p/></w:tc><w:tc><w:p/></w:tc></w:tr></w:tbl><w:sectPr/>",
             &[("footnotes", "f.xml", "<f><w:footnote w:id='-1' w:type='separator'/><w:footnote w:id='3'><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t> nota</w:t></w:r></w:p></w:footnote></f>")],
         );
-        assert_eq!((d.secciones.len(), d.secciones[0].ancho, d.notas.len()), (2, 500., 1));
-        let Bloque::Parrafo(n) = &d.notas[0].bloques[0] else { panic!() };
-        assert_eq!(n.texto(), "1 nota");
-        let Bloque::Tabla(t) = &d.secciones[1].bloques[0] else { panic!() };
-        assert_eq!(t.rejilla, [50., 100.]);
-        let c = &t.filas[0].celdas;
-        assert_eq!((c[0].union, c[0].fondo, c[0].bordes[0].unwrap().grosor), (UnionV::Inicio, Some(0xFF0000), 1.));
-        assert!(c[0].bordes[1].is_some() && c[1].bordes[1].is_none());
+        assert_eq!((d.sections.len(), d.sections[0].width, d.notes.len()), (2, 500., 1));
+        let Block::Paragraph(n) = &d.notes[0].blocks[0] else { panic!() };
+        assert_eq!(n.text(), "1 nota");
+        let Block::Table(t) = &d.sections[1].blocks[0] else { panic!() };
+        assert_eq!(t.grid, [50., 100.]);
+        let c = &t.rows[0].cells;
+        assert_eq!((c[0].union, c[0].background, c[0].borders[0].unwrap().thickness), (UnionV::Start, Some(0xFF0000), 1.));
+        assert!(c[0].borders[1].is_some() && c[1].borders[1].is_none());
     }
 }
