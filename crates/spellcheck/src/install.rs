@@ -91,7 +91,12 @@ fn hex32(s: &str) -> Option<[u8; 32]> {
 }
 /// A name that stays in its folder: letters, digits, `_`, `-` and `.`, not hidden.
 fn plain_file(n: &str) -> bool {
-    !n.is_empty() && n.len() <= 100 && !n.starts_with('.') && !n.contains("..") && n.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+    !n.is_empty()
+        && n.len() <= 100
+        && !n.starts_with('.')
+        && !n.contains("..")
+        && n.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
+        && !dictionaries::windows_device(n)
 }
 /// A path inside the repository folder: plain names separated by `/`.
 fn plain_path(n: &str) -> bool {

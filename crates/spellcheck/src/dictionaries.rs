@@ -51,7 +51,14 @@ pub fn user_root_for(s: System, env: &dyn Fn(&str) -> Option<OsString>) -> Optio
 /// A folder name that can be a language code (`es_ES`, `ca-valencia`): nothing that walks
 /// out of the folder or hides.
 pub(crate) fn plain_code(n: &str) -> bool {
-    !n.is_empty() && n.len() <= 32 && n.as_bytes()[0].is_ascii_alphabetic() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    !n.is_empty() && n.len() <= 32 && n.as_bytes()[0].is_ascii_alphabetic() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') && !windows_device(n)
+}
+/// A name Windows takes for a device whatever the folder or extension (`COM1.dic`, `nul.aff`):
+/// opening it would write to a port or wait forever.
+pub(crate) fn windows_device(n: &str) -> bool {
+    let stem = n.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let numbered = |p: &str| stem.strip_prefix(p).is_some_and(|d| matches!(d, "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"));
+    matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
 }
 /// The language subfolders of the user's dictionaries folder, sorted.
 pub fn user_dirs_in(root: &Path) -> Vec<PathBuf> {

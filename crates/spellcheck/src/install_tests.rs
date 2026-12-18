@@ -250,3 +250,22 @@ fn user_folder_here_and_its_languages() {
     assert_eq!(user_dirs_in(&root), ["ca-valencia", "en_US", "es_ES"].map(|n| root.join(n)));
     std::fs::remove_dir_all(&root).unwrap();
 }
+
+#[test]
+fn windows_device_names_are_never_written() {
+    for n in ["COM1.dic", "lpt1.aff", "AUX.dic", "nul.aff", "con", "Prn.txt", "COM0.dic", "com9"] {
+        assert!(!plain_file(n) && classify(n).is_none(), "{n}");
+    }
+    for n in ["com1", "LPT9", "aux", "NUL"] {
+        assert!(!plain_code(n), "{n}");
+    }
+    // Names that only start like a device are fine.
+    assert!(plain_file("COM10.dic") && plain_file("console.dic") && plain_code("comX") && plain_code("es_ES"));
+    let d = folder("dispositivos");
+    let root = d.join("dictionaries");
+    oxt(&d.join("d.oxt"), &[("COM1.aff", AFF.as_bytes()), ("COM1.dic", DIC.as_bytes()), ("dictionaries/nul.dic", DIC.as_bytes()), ("hyph_com1.dic", HYPH.as_bytes())]);
+    // The device pair is skipped; the language cannot be named after one either.
+    assert!(install_oxt(&d.join("d.oxt"), &root).is_err());
+    assert!(remove(&root, "com1").is_err());
+    std::fs::remove_dir_all(&d).unwrap();
+}
