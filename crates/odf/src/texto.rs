@@ -10,6 +10,8 @@ mod odt_escribir;
 mod odt_leer;
 #[cfg(test)]
 mod pruebas;
+#[cfg(test)]
+mod pruebas_pagina;
 use crate::{Convertido, Resultado};
 pub(crate) use odt_leer::{base64, extension};
 
