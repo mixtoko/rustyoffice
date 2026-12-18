@@ -1074,6 +1074,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "fuzz"
+version = "0.1.0"
+dependencies = [
+ "binary",
+ "document",
+ "encryption",
+ "layout",
+ "odf",
+ "ooxml",
+ "presentation",
+ "render",
+ "spreadsheet",
+ "zip",
+]
+
+[[package]]
 name = "gethostname"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"

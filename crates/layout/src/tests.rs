@@ -50,6 +50,21 @@ fn long_word_is_split() {
     assert_eq!(p.iter().map(|p| p.text()).collect::<String>().trim(), t);
     assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.x + t.w <= 281.));
 }
+/// Found by the fuzzer: every line split off a long word shaped the rest of its 4000-byte
+/// piece again; in a narrow column a 13 KB DOCX with a megabyte-long word took 8 s.
+#[test]
+fn megabyte_word_in_a_narrow_column() {
+    let t: String = (0..60_000).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
+    let mut d = doc(vec![Block::Paragraph(para(&t))]);
+    d.sections[0].margin = [20., 20., 20., 240.];
+    let time = std::time::Instant::now();
+    let p = build(&d);
+    let took = time.elapsed();
+    assert_eq!(p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<String>(), t);
+    assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.x + t.w <= 281.));
+    // 0.05 s now, 2.8 s before.
+    assert!(took.as_secs_f64() < 1., "{took:?}");
+}
 #[test]
 fn justified_reaches_margin() {
     let mut q = para(&"una frase cualquiera ".repeat(20));
@@ -81,6 +96,46 @@ fn total_in_body() {
     push_run(&mut a, RunContent::PageBreak);
     push_run(&mut a, RunContent::Text("b".into()));
     assert!(build(&doc(vec![Block::Paragraph(a)]))[0].text().contains("total 2"));
+}
+/// Found by the fuzzer: headers and footers were laid out whole on every page (twice), also
+/// what falls far beyond the paper; a small file with a header of many paragraphs or a
+/// huge word took minutes. Only what can reach the page is laid out now.
+#[test]
+fn header_beyond_the_page_is_not_laid_out() {
+    let many: Vec<Block> = (0..5000).map(|i| Block::Paragraph(para(&format!("cabecera {i}")))).collect();
+    let word = vec![Block::Paragraph(para(&"x".repeat(100_000)))];
+    let words: String = (0..20_000).map(|i| format!("w{i} ")).collect();
+    let words = vec![Block::Paragraph(para(&words))];
+    for story in [many, word, words] {
+        let mut d = doc((0..3).map(|i| Block::Paragraph(para(&format!("cuerpo {i}")))).collect());
+        let mut b = Paragraph { prop: PropP { page_break_before: true, ..Default::default() }, ..para("otra") };
+        push_run(&mut b, RunContent::Text(" página".into()));
+        d.sections[0].blocks.push(Block::Paragraph(b));
+        d.sections[0].headers[0] = Some(Arc::new(story.clone()));
+        d.sections[0].footers[0] = Some(Arc::new(story));
+        let p = build(&d);
+        assert_eq!(p.len(), 2);
+        assert!(together(&p).contains("cuerpo 2") && together(&p).contains("otra página"));
+        for q in &p {
+            assert!(q.texts.len() < 1000, "{}", q.texts.len());
+            // What is shown of a long paragraph is its beginning, whole.
+            let mut n: Vec<u32> = q.text().split_whitespace().filter_map(|w| w.strip_prefix('w')?.parse().ok()).collect();
+            n.sort();
+            n.dedup();
+            assert!(n.iter().enumerate().all(|(i, k)| i as u32 == *k), "{n:?}");
+        }
+    }
+}
+/// Found by the fuzzer: a row with more cells than the 1000 columns laid out, without a grid
+/// and with cell widths, indexed past the column widths.
+#[test]
+fn more_cells_than_columns() {
+    let c = Cell { width: Some(30.), ..cell(vec![Block::Paragraph(para("x"))]) };
+    for before in [0, 500] {
+        let row = Row { cells: vec![c.clone(); 1001], before, ..Default::default() };
+        let p = build(&doc(vec![Block::Table(table(vec![row]))]));
+        assert!(!p.is_empty());
+    }
 }
 #[test]
 fn row_taller_than_page() {

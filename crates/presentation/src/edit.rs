@@ -40,6 +40,8 @@ const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const EMU: f32 = 12_700.;
 const MAX_SLIDES: usize = 5000;
+/// Slide and relationship identifiers left free for what an editing session adds.
+const ID_ROOM: u32 = 1 << 20;
 const SPPR_ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
 const LN_ORDER: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
 const SP_ORDER: &[&str] = &["nvSpPr", "nvCxnSpPr", "nvPicPr", "spPr", "style", "txBody", "extLst"];
@@ -259,7 +261,12 @@ impl Editor {
         if slides.len() > MAX_SLIDES {
             return Err("tiene demasiadas diapositivas para editarla".into());
         }
-        let next_rid = pres_rels.root.elems().filter_map(|e| e.attr("Id")?.strip_prefix("rId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
+        let next_rid = pres_rels.root.elems().filter_map(|e| e.attr("Id")?.strip_prefix("rId")?.parse::<u32>().ok()).max().unwrap_or(0);
+        // Identifiers at the top of the range leave none for new slides (only in damaged files).
+        if next_sid > u32::MAX - ID_ROOM || next_rid > u32::MAX - ID_ROOM {
+            return Err("la lista de diapositivas está dañada".into());
+        }
+        let next_rid = next_rid + 1;
         let used = q.names().map(key).collect();
         let originals = slides.iter().map(|d| d.part.clone()).collect();
         let n = slides.len() as u64;

@@ -261,10 +261,19 @@ impl<'a> Doc<'a> {
             if total > MAX_TEXT {
                 return Err("El documento de Word es demasiado grande para abrirlo con seguridad.".into());
             }
+            // Every character takes at least a byte of WordDocument (pieces may share a few).
+            if total > self.w.len().saturating_mul(2).saturating_add(1 << 16) {
+                return Err(bad());
+            }
             self.pieces.push(Piece { cp, end, fc, width, prm: u16_(x, 6) });
         }
         self.pieces.sort_by_key(|p| p.cp);
         let end = self.pieces.last().map_or(0, |p| p.end) as usize;
+        // The pieces cover the text from the start; gaps (only in damaged files) cannot make it
+        // much longer than the pieces themselves.
+        if end > total.saturating_mul(2).saturating_add(1 << 16) {
+            return Err(bad());
+        }
         self.text = vec![0; end];
         for p in &self.pieces {
             let n = (p.end - p.cp) as usize;
@@ -527,5 +536,36 @@ mod tests {
         w[2] = 0x65;
         let f = crate::cfb::tests::create(&[("WordDocument", &w)]);
         assert!(to_docx(&f).unwrap_err().contains("Word 95"));
+    }
+
+    /// Found by the fuzzer: the text was allocated up to the last piece's end, which a damaged
+    /// piece table puts anywhere (256 MB for a 36 KB file); and the pieces may claim far more
+    /// characters than WordDocument holds.
+    #[test]
+    fn piece_table_cannot_ask_for_memory() {
+        let read = |pieces: &[(u32, u32)]| {
+            // Clx: one Pcdt (2, size, PlcPcd) with the CPs and 8-byte Pcds (compressed text at 0).
+            let mut plc = vec![];
+            for (cp, _) in pieces {
+                plc.extend_from_slice(&cp.to_le_bytes());
+            }
+            plc.extend_from_slice(&pieces.last().unwrap().1.to_le_bytes());
+            for _ in pieces {
+                plc.extend_from_slice(&[0, 0, 0, 0, 0, 0x40, 0, 0]);
+            }
+            let mut t = vec![2];
+            t.extend_from_slice(&(plc.len() as u32).to_le_bytes());
+            t.extend_from_slice(&plc);
+            let mut fclcb = vec![(0, 0); 34];
+            fclcb[33] = (0, t.len() as u32);
+            let fib = Fib { table1: true, ccp: [0; 6], fclcb };
+            let w = vec![b'a'; 4096];
+            Doc::read(&w, &t, &[], fib).map(|d| d.text.len())
+        };
+        assert_eq!(read(&[(0, 100)]), Ok(100));
+        // A piece far away from the others.
+        assert!(read(&[(0, 100), (100_000_000, 100_000_100)]).is_err());
+        // Pieces that claim more characters than WordDocument has.
+        assert!(read(&[(0, 100_000_000)]).is_err());
     }
 }

@@ -69,6 +69,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Fixed
 - `rustyoffice --help | head` no longer panics on a closed pipe.
+- 23 damaged-file cases found by fuzzing no longer crash, hang or take gigabytes: huge list texts, font names, number formats and header paragraphs, absurd coordinates, ids and dates, ZIP and .doc sizes that ask for memory the file does not have.
 
 ## [0.2.0-alpha] - 2026-12-18
 
