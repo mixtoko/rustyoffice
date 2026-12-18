@@ -932,7 +932,8 @@ mod tests {
     fn workbook(sheet: &str, extra: &[(&str, &str)], wb: &str) -> Workbook {
         use std::sync::atomic::{AtomicU32, Ordering};
         static N: AtomicU32 = AtomicU32::new(0);
-        let p = std::env::temp_dir().join(format!("oficina-hoja-{}-{}.xlsx", std::process::id(), N.fetch_add(1, Ordering::Relaxed)));
+        let tmp = testdir::TempDir::new("xlsx-reader");
+        let p = tmp.join(format!("{}.xlsx", N.fetch_add(1, Ordering::Relaxed)));
         let mut z = zip::ZipWriter::new(std::fs::File::create(&p).unwrap());
         let t = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         let mut put = |n: &str, s: &str| {

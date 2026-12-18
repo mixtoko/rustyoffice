@@ -109,6 +109,7 @@ dependencies = [
  "spellcheck",
  "spreadsheet",
  "sys-locale",
+ "testdir",
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
@@ -544,6 +545,7 @@ dependencies = [
  "equations",
  "ooxml",
  "search",
+ "testdir",
  "zip",
 ]
 
@@ -621,6 +623,7 @@ dependencies = [
  "pbkdf2",
  "sha1",
  "sha2",
+ "testdir",
  "zeroize",
  "zip",
 ]
@@ -1459,6 +1462,7 @@ dependencies = [
  "presentation",
  "render",
  "spreadsheet",
+ "testdir",
  "zip",
 ]
 
@@ -1475,6 +1479,7 @@ dependencies = [
  "image",
  "libc",
  "memchr",
+ "testdir",
  "zip",
 ]
 
@@ -1518,6 +1523,7 @@ dependencies = [
  "ooxml",
  "render",
  "swash",
+ "testdir",
 ]
 
 [[package]]
@@ -1740,6 +1746,7 @@ dependencies = [
  "memmap2",
  "ooxml",
  "swash",
+ "testdir",
 ]
 
 [[package]]
@@ -2046,6 +2053,7 @@ name = "spellcheck"
 version = "0.1.0"
 dependencies = [
  "spellbook",
+ "testdir",
 ]
 
 [[package]]
@@ -2054,6 +2062,7 @@ version = "0.1.0"
 dependencies = [
  "ooxml",
  "search",
+ "testdir",
  "zip",
 ]
 
