@@ -97,3 +97,76 @@ impl App {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::pruebas::Banco;
+    use super::*;
+
+    fn png() -> Vec<u8> {
+        let mut v = vec![];
+        image::RgbImage::from_pixel(8, 4, image::Rgb([9, 9, 9])).write_to(&mut std::io::Cursor::new(&mut v), image::ImageFormat::Png).unwrap();
+        v
+    }
+    fn writer() -> Banco {
+        let mut b = Banco::nuevo();
+        b.app.hacer(Accion::NuevoWord);
+        for c in "hola mundo".chars() {
+            b.app.tecla(Tecla::Letra(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.pintar();
+        b
+    }
+    fn images_in_writer(b: &mut Banco) -> usize {
+        let bytes = b.app.pestanas[b.app.actual].bytes().unwrap();
+        let p = std::env::temp_dir().join(format!("rustyoffice-clip-{}.docx", std::process::id()));
+        std::fs::write(&p, bytes).unwrap();
+        let d = documento::Documento::abrir(&p).unwrap();
+        std::fs::remove_file(p).unwrap();
+        let mut n = 0;
+        documento::parrafos(&d.secciones[0].bloques, &mut |p| n += p.trozos.iter().filter(|t| matches!(t.cont, documento::Cont::Objeto(_))).count());
+        n
+    }
+
+    #[test]
+    fn primary_follows_the_writer_selection() {
+        let mut b = writer();
+        assert!(!b.app.has_text_selection());
+        assert_eq!(b.app.primary_text(), None);
+        b.app.hacer(Accion::Todo);
+        assert!(b.app.has_text_selection());
+        assert_eq!(b.app.primary_text().as_deref(), Some("hola mundo"));
+        // A field with the focus wins over the document behind it.
+        b.app.tecla(Tecla::Letra('f'), Mods { ctrl: true, ..Default::default() }, None);
+        assert!(!b.app.has_text_selection(), "the empty find field has no selection");
+    }
+
+    #[test]
+    fn middle_click_only_pastes_on_the_document() {
+        let mut b = writer();
+        let [x, y, w, h] = b.app.contenido;
+        assert!(!b.app.place_for_primary_paste(5., 5.), "the tab bar is not a place to paste");
+        assert!(b.app.place_for_primary_paste(x + w / 2., y + h / 2.));
+        b.app.pegar("!");
+        assert!(b.app.writer().unwrap().copiar().is_empty() && b.app.primary_text().is_none());
+        b.app.hacer(Accion::Todo);
+        assert_eq!(b.app.primary_text().as_deref(), Some("hola mundo!"));
+    }
+
+    #[test]
+    fn pasted_images_go_into_the_document() {
+        let mut b = writer();
+        b.app.paste_image(b"not an image".to_vec());
+        assert!(b.app.pestanas[b.app.actual].nota.is_some(), "says why");
+        assert_eq!(images_in_writer(&mut b), 0);
+        b.app.paste_image(png());
+        assert_eq!(images_in_writer(&mut b), 1);
+
+        let mut c = Banco::nuevo();
+        c.accion(Accion::Nuevo);
+        c.pintar();
+        c.app.paste_image(png());
+        let Some(Vista::Hoja(v)) = c.app.vista() else { panic!("not a sheet") };
+        assert_eq!(v.libro.hojas[v.idx].objetos.len(), 1);
+    }
+}
