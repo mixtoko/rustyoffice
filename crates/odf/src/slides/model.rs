@@ -209,10 +209,12 @@ pub struct Shape {
     pub link: Option<Link>,
     /// ODF-only attributes carried through PPTX (`extras::KEYS`).
     pub extras: Vec<(String, String)>,
+    /// A picture that is the poster frame of a video or sound.
+    pub clip: Option<super::media::Clip>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![] }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], clip: None }
     }
 }
 
@@ -395,6 +397,8 @@ pub struct Slide {
     /// Whether the master's shapes are shown.
     pub show_master_shapes: bool,
     pub transition: Option<Transition>,
+    /// Object animations of the main sequence, in order.
+    pub animations: Vec<super::animations::Anim>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -417,6 +421,8 @@ pub struct Pres {
     pub warnings: std::collections::BTreeSet<String>,
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
+    /// Slide show settings and custom shows.
+    pub show: super::show::Show,
 }
 
 /// A drawing layer: whether its shapes are shown, printed and can be changed.

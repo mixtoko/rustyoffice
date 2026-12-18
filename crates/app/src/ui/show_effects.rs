@@ -52,13 +52,17 @@ pub(super) fn translate(cmds: &[Command], dx: f32, dy: f32) -> Vec<Command> {
     transform(cmds, &|(x, y)| (x + dx, y + dy), 0.)
 }
 
-/// How many phases a click has (one plus each "after previous" wait).
-pub(super) fn phases(effects: &[Animation]) -> u32 {
-    effects.iter().map(|a| a.phase as u32 + 1).max().unwrap_or(1)
+/// How long a click lasts: until its last effect is over, in milliseconds.
+pub(super) fn len(effects: &[Animation]) -> u32 {
+    effects.iter().map(|a| a.ini_ms.saturating_add(a.dur_ms)).max().unwrap_or(0)
 }
-/// Progress of one effect, from 0 to 1, when the whole click is at `k` (0 to 1).
-pub(super) fn progress(a: &Animation, k: f32, n: u32) -> f32 {
-    (k * n as f32 - a.phase as f32).clamp(0., 1.)
+/// Progress of one effect, from 0 to 1, when the whole click (`total` ms) is at `k` (0 to 1).
+pub(super) fn progress(a: &Animation, k: f32, total: u32) -> f32 {
+    let t = k * total as f32 - a.ini_ms as f32;
+    if a.dur_ms <= 1 {
+        return if t >= 0. { 1. } else { 0. };
+    }
+    (t / a.dur_ms as f32).clamp(0., 1.)
 }
 
 /// The orders of a shape as an emphasis or motion path draws them at progress `q`, around
@@ -103,9 +107,12 @@ mod tests {
         assert!((points[0].0 - 10.).abs() < 1e-3 && (points[0].1 - 0.).abs() < 1e-3, "{points:?}");
         let t = emphasis(&o, Effect::MotionPath(500, 0), 1., (5., 5.), 100., 100.);
         assert!(matches!(t[0], Command::Rect { x, .. } if x == 50.));
-        let a = Animation { id: 1, effect: Effect::Pulse, output: false, start: Default::default(), phase: 1 };
-        assert_eq!(phases(&[a]), 2);
-        assert_eq!(progress(&a, 0.25, 2), 0.);
-        assert_eq!(progress(&a, 0.75, 2), 0.5);
+        let a = Animation { id: 1, effect: Effect::Pulse, output: false, start: Default::default(), phase: 1, ini_ms: 500, dur_ms: 500 };
+        let b = Animation { ini_ms: 0, dur_ms: 1, ..a };
+        assert_eq!(len(&[a, b]), 1000);
+        assert_eq!(progress(&a, 0.25, 1000), 0.);
+        assert_eq!(progress(&a, 0.75, 1000), 0.5);
+        // An appearance is all or nothing.
+        assert_eq!(progress(&b, 0., 1000), 1.);
     }
 }

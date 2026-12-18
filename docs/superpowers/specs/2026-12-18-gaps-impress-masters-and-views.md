@@ -29,3 +29,37 @@ Items 8 and 9 are the least used and the largest; they go last.
 - 4 partly: advance after N seconds (one slide or all), in PPTX and ODP, played in the show. Not yet: rehearse timings, loop, custom shows.
 - 7 done: File > Export All Slides as PNG.
 - 5, 6, 8 and 9: not started.
+
+## Wave 5 (branch `feature/impress-animation-pane`)
+
+What is still missing after wave 4, in the order it is tackled:
+1. **Animation pane** (Animation > Animation Pane…): the slide's effects in order, move up or
+   down, remove, change the effect, start (on click, with previous, after previous), delay,
+   duration and direction where it applies, and a preview that plays the slide's effects.
+   The show honours delay and duration. Object animations survive ODP both ways (written and
+   read as SMIL `anim:` nodes) instead of being dropped with a warning.
+2. **Slide show settings**: loop until Esc, start from slide N, custom shows (named subsets of
+   slides; PPTX `custShowLst` + `showPr`, ODP `presentation:settings` / `presentation:show`),
+   rehearse timings (a show that records the time spent on each slide into its advance-after).
+3. **Outline view** (titles and bullet text of every slide, editable, Tab and Shift+Tab change
+   the level) and **Notes Page view** (the slide over its notes on a page, notes editable).
+4. **Audio and video**: kept on save in both formats, drawn as their poster frame or a
+   placeholder with a play mark, and played in the show by handing the file to the system player.
+5. **More transitions**: split, uncover, dissolve, zoom and shape (circle), read, written and
+   played.
+
+Done in wave 5: all five items above. Still missing after it:
+- Animation pane: no trigger animations (on click of another shape), no text-by-paragraph
+  builds, no sound on effects; effects with structures it does not understand are listed as
+  "Other effect" and kept as they are but cannot be edited. Motion paths are offered only as
+  the four straight ones.
+- Outline view: long lines are not wrapped; formatting (bold, size) is not shown; Enter in a
+  title always starts a slide with the "Title and content" layout; no drag to reorder.
+- Notes Page view: the notes are one plain text block without wrapping, as in the normal view's
+  notes pane; the page has no header or footer.
+- Media: clips cannot be inserted yet, only kept and played; playback hands the file to the
+  system player (no built-in decoder, no start/end trimming, no auto-play on slide entry). An
+  ODP `draw:plugin` without a poster image is still dropped with a warning. The play mark in the
+  normal view appears once the presentation is open for editing.
+- Transitions: split keeps in/out and orientation; zoom and shape have no direction or variant
+  (diamond, plus and wedge are shown as a circle but kept as they are unless changed).

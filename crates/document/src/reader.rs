@@ -17,6 +17,8 @@ const MAX_NESTING: usize = 40;
 enum FieldKind {
     Page,
     Pages,
+    /// Shown with its value of now (`fields`).
+    Live,
     Other,
 }
 struct Field {
@@ -27,6 +29,8 @@ struct Field {
     link: Option<Arc<str>>,
     /// What a form checkbox or drop-down shows.
     control: Option<String>,
+    /// The result saved in the file, for a live field.
+    cache: String,
 }
 
 /// Style of a VML shape: `width:10pt;height:5pt`.
@@ -239,9 +243,14 @@ impl DocReader<'_> {
             let k = self.fields.drain(i..).next();
             self.warn("campo sin cerrar: puede faltar o sobrar texto");
             let c = Arc::new(base.clone());
-            match k.map_or(FieldKind::Other, |k| field_kind(&k.instr)) {
+            match k.as_ref().map_or(FieldKind::Other, |k| field_kind(&k.instr)) {
                 FieldKind::Page => self.put(&mut chunks, &c, RunContent::PageNum, 0, false),
                 FieldKind::Pages => self.put(&mut chunks, &c, RunContent::PageCount, 0, false),
+                FieldKind::Live => {
+                    if let Some(k) = k {
+                        self.put(&mut chunks, &c, live_field(&k.instr, k.cache), 0, false)
+                    }
+                }
                 FieldKind::Other => {}
             }
         }
@@ -307,7 +316,12 @@ impl DocReader<'_> {
                             if let Some(r) = x.find("rPr") {
                                 self.e.apply_char(&mut c, r);
                             }
-                            self.put(v, &c.into(), if t == FieldKind::Page { RunContent::PageNum } else { RunContent::PageCount }, 0, false);
+                            let k = match t {
+                                FieldKind::Page => RunContent::PageNum,
+                                FieldKind::Live => live_field(&i, x.all_items("r").flat_map(|r| r.all_items("t")).map(|t| t.text.as_str()).collect()),
+                                _ => RunContent::PageCount,
+                            };
+                            self.put(v, &c.into(), k, 0, false);
                         }
                     }
                 }
@@ -344,7 +358,7 @@ impl DocReader<'_> {
             match &*x.name {
                 "fldChar" => match x.attr("fldCharType") {
                     Some("begin") if self.fields.len() < 100 => {
-                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control) })
+                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), cache: String::new() })
                     }
                     Some("separate") => {
                         if let Some(k) = self.fields.last_mut() {
@@ -360,6 +374,7 @@ impl DocReader<'_> {
                                 _ if self.deleted || c.hidden => {}
                                 FieldKind::Page if inside => self.put(v, c, RunContent::PageNum, 0, false),
                                 FieldKind::Pages if inside => self.put(v, c, RunContent::PageCount, 0, false),
+                                FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), 0, false),
                                 FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
                                         self.put(v, c, RunContent::Text(t), 0, false);
@@ -374,6 +389,11 @@ impl DocReader<'_> {
                 "instrText" | "delInstrText" => {
                     if let Some(k) = self.fields.last_mut().filter(|k| !k.result && k.instr.len() < 10_000) {
                         k.instr.push_str(&x.text);
+                    }
+                }
+                "t" if matches!(self.fields.last(), Some(k) if k.result && k.kind == FieldKind::Live) => {
+                    if let Some(k) = self.fields.last_mut().filter(|k| k.cache.len() < 2000) {
+                        k.cache.push_str(&x.text);
                     }
                 }
                 // Inside the instructions of a field, or the result of one that is recalculated.
@@ -494,6 +514,7 @@ impl DocReader<'_> {
             return Drawing::Stub("Imagen".into());
         };
         let mut d = self.image(id);
+        let washout = f.and_then(|f| f.child("blip")).is_some_and(crate::watermark::washed_dml);
         if let (Drawing::Image { clip, .. }, Some(s)) = (&mut d, f.and_then(|f| f.child("srcRect"))) {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
                 clip[i] = (s.num::<f32>(k).filter(|x| x.is_finite()).unwrap_or(0.) / 100_000.).clamp(0., 0.95);
@@ -505,6 +526,9 @@ impl DocReader<'_> {
         if let (Some(c), false) = (color, matches!(d, Drawing::Stub(_))) {
             let g = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
             return Drawing::Figure { geometry: "rect".into(), background: None, border: Some((g, c)), inside: Some(Box::new(d)) };
+        }
+        if washout {
+            return Drawing::Washout(Box::new(d));
         }
         d
     }
@@ -729,8 +753,10 @@ impl DocReader<'_> {
     fn vml_shape(&mut self, s: &Node, embedded: bool) -> Option<Drawing> {
         let no = |k: &str| matches!(s.attr(k), Some("f" | "false"));
         let col = |k: &str, d| s.attr(k).and_then(|c| ooxml::theme::hex(c.split(' ').next()?)).unwrap_or(d);
-        if let Some(id) = s.child("imagedata").and_then(|i| i.rel("id")) {
-            return Some(self.image(id));
+        if let Some(i) = s.child("imagedata") {
+            if let Some(id) = i.rel("id") {
+                return Some(crate::watermark::washed_vml(s, i, self.image(id)));
+            }
         }
         if let Some(t) = s.find("txbxContent") {
             let fields = std::mem::take(&mut self.fields);
@@ -1032,9 +1058,7 @@ impl DocReader<'_> {
             s.columns = c.num::<usize>("num").unwrap_or(1).clamp(1, 12);
             s.column_gap = twips(c, "space").unwrap_or(36.).clamp(0., 200.);
             s.column_line = matches!(c.attr("sep"), Some("1" | "true" | "on"));
-            if c.child("col").is_some() && matches!(c.attr("equalWidth"), Some("0" | "false")) {
-                self.warn("columnas de distinto ancho mostradas iguales");
-            }
+            s.column_widths = crate::typography::column_widths(c);
         }
         if let Some(b) = n.child("pgBorders") {
             for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
@@ -1043,6 +1067,7 @@ impl DocReader<'_> {
             s.text_borders = b.attr("offsetFrom") != Some("page");
         }
         s.title_page = n.child("titlePg").is_some_and(|t| t.active());
+        s.line_numbers = n.child("lnNumType").and_then(crate::typography::line_numbers);
         if let Some(p) = n.child("pgNumType") {
             s.page_num_start = p.num("start");
             if let Some(f) = p.attr("fmt") {
@@ -1220,7 +1245,15 @@ fn field_kind(i: &str) -> FieldKind {
     match i.split_whitespace().next().unwrap_or("").to_ascii_uppercase().as_str() {
         "PAGE" => FieldKind::Page,
         "NUMPAGES" | "SECTIONPAGES" => FieldKind::Pages,
+        _ if crate::fields::parse(i).is_some() => FieldKind::Live,
         _ => FieldKind::Other,
+    }
+}
+/// A field that shows its value of now, with the result the file had.
+fn live_field(instr: &str, cache: String) -> RunContent {
+    match crate::fields::parse(instr) {
+        Some(kind) => RunContent::Field(Arc::new(crate::fields::Field { kind, cached: cache, case: crate::fields::case_of(instr) })),
+        None => RunContent::Text(cache),
     }
 }
 fn field_link(i: &str) -> Option<Arc<str>> {
@@ -1325,6 +1358,7 @@ impl Document {
             show_changes: true,
             track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
             even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
+            hyphenation: aj.as_ref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
             default_tab: aj
                 .as_ref()
                 .and_then(|a| a.child("defaultTabStop"))
@@ -1358,6 +1392,13 @@ impl Document {
         *images = l.images;
         d.notes = l.notes;
         d.has_changes = l.has_changes;
+        // Title, subject and author only matter to the fields that show them.
+        let mut alive = false;
+        all_paragraphs(&d, &mut |p| alive |= p.chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))));
+        if alive {
+            let p = ooxml::properties::read(l.q);
+            d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
+        }
         d.warnings = l.warnings.into_iter().collect();
         Ok(d)
     }
@@ -1435,7 +1476,7 @@ mod tests {
     fn changes_and_fields() {
         let d = doc(
             "<w:p><w:r><w:t>a</w:t></w:r><w:ins><w:r><w:t>b</w:t></w:r></w:ins><w:del><w:r><w:delText>x</w:delText></w:r></w:del>\
-             <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>\
+             <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText> SAVEDATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>\
              <w:r><w:fldChar w:fldCharType='begin'/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>7</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r></w:p>",
             &[],
         );

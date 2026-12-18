@@ -46,6 +46,8 @@ Left for later: 9 (drop caps need the line breaker to indent the first lines aro
 unequal columns (not edited or drawn with their own widths yet), 11,
 image watermarks, and updating `SEQ` numbers written as complex fields by Word (they are counted
 but only simple fields are renumbered).
+Second pass: 9, unequal columns, 11 (line numbering) and image watermarks are done; see
+`2026-12-18-gaps-writer-typography-and-tools.md`.
 
 ## Performance rule
 None of this may add work per keystroke proportional to the document: page decorations

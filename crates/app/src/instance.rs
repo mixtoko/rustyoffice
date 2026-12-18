@@ -31,7 +31,10 @@ pub fn send(s: &Path, files: &[PathBuf]) -> std::io::Result<()> {
         v.extend(platform::path_to_bytes(a).ok_or(std::io::ErrorKind::InvalidInput)?.iter());
     }
     // With the token of whoever asked for it, the window can come to the front.
-    if let Some(t) = std::env::var_os("XDG_ACTIVATION_TOKEN").filter(|t| !t.is_empty() && !t.as_encoded_bytes().contains(&0)) {
+    let token = |v| std::env::var_os(v).filter(|t| !t.is_empty() && !t.as_encoded_bytes().contains(&0));
+    // On X11 it is the startup notification id, which carries the time of the click.
+    let x11 = || token("WAYLAND_DISPLAY").is_none().then(|| token("DESKTOP_STARTUP_ID")).flatten();
+    if let Some(t) = token("XDG_ACTIVATION_TOKEN").or_else(x11) {
         v.push(0);
         v.extend(crate::activation::PREFIX.as_bytes());
         v.extend(t.as_encoded_bytes());
@@ -104,7 +107,8 @@ mod tests {
         serve(l, move |v| tx.send(v).unwrap());
         let v = vec![PathBuf::from("/a b/ñ.docx"), PathBuf::from("/c.xlsx")];
         assert!(matches!(paper(&s, &v), Paper::Client));
-        assert_eq!(rx.recv_timeout(WAIT).unwrap(), v);
+        // A launch token inherited from the environment travels too; it is not a path.
+        assert_eq!(crate::activation::split_apart(rx.recv_timeout(WAIT).unwrap()).1, v);
         std::fs::remove_file(&s).unwrap();
     }
     #[cfg(unix)]

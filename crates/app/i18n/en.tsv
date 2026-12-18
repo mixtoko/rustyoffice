@@ -1886,3 +1886,110 @@ Ajustar a las formas	Snap to shapes
 Reglas	Rulers
 Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserted; {} SVG elements (texts, images…) could not be imported
 el SVG es demasiado grande	the SVG is too large
+Al hacer clic	On click
+Con la anterior	With previous
+Desde abajo	From bottom
+Desde arriba	From top
+Desde la derecha	From right
+Desde la izquierda	From left
+Después de la anterior	After previous
+Duración (s)	Duration (s)
+Efecto	Effect
+Entrada: Aparecer	Entrance: Appear
+Entrada: Barrido	Entrance: Wipe
+Entrada: Desvanecer	Entrance: Fade
+Entrada: Volar	Entrance: Fly in
+Entrada: Zoom	Entrance: Zoom
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	This slide has no animations. Pick a shape and use the Animation menu.
+Forma	Shape
+Otro efecto	Other effect
+Otro efecto (se conserva tal cual)	Other effect (kept as it is)
+Panel de animación	Animation pane
+Quitar	Remove
+Retraso (s)	Delay (s)
+Salida: Barrido	Exit: Wipe
+Salida: Desaparecer	Exit: Disappear
+Salida: Desvanecer	Exit: Fade
+Salida: Volar	Exit: Fly out
+Salida: Zoom	Exit: Zoom
+el retraso tiene que ser un número de segundos	the delay must be a number of seconds
+esta diapositiva tiene animaciones que aquí no se saben cambiar	this slide has animations that cannot be changed here
+la duración tiene que ser un número de segundos	the duration must be a number of seconds
+Énfasis: Girar	Emphasis: Spin
+Énfasis: Pulso	Emphasis: Pulse
+Efectos de la diapositiva en orden	The slide's effects in order
+Presentar, ensayar los tiempos y configurar la presentación	Present, rehearse timings and set up the show
+Esquema	Outline
+Panel de animación…	Animation pane…
+Página de notas	Notes page
+esta diapositiva no tiene sitio para este texto	this slide has no placeholder for this text
+solo un título sin texto puede pasar a la diapositiva anterior	only a title without text can move into the previous slide
+Presentación	Slide Show
+Configuración de la presentación	Slide show settings
+Configuración de la presentación…	Slide show settings…
+Desde el principio	From beginning
+Desde la diapositiva	From slide
+Desde la diapositiva actual	From current slide
+Ensayar los tiempos	Rehearse timings
+Guardar cambios	Save changes
+Números del 1 al {}, por ejemplo 1, 3, 5-7	Numbers from 1 to {}, for example 1, 3, 5-7
+Pasar las diapositivas con sus tiempos	Advance slides using timings
+Personalizada: {}	Custom: {}
+Presentaciones personalizadas	Custom shows
+Presentaciones personalizadas…	Custom shows…
+Presentar «{}»	Present “{}”
+Repetir hasta pulsar Esc	Loop until Esc
+Todas las diapositivas	All slides
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	There are none yet. Type a name and its slides and press “New”.
+demasiadas diapositivas	too many slides
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	type which slides, for example 1, 3, 5-7
+escribe un nombre	type a name
+escribe un número de diapositiva entre 1 y {}	type a slide number from 1 to {}
+«{}» no es una diapositiva entre 1 y {}	“{}” is not a slide from 1 to {}
+Tiempos guardados en {} diapositivas	Timings saved on {} slides
+no se puede leer el vídeo o sonido	the video or sound cannot be read
+Descubrir	Uncover
+Disolver	Dissolve
+Total	Total
+Cubrir	Cover
+Este vídeo o sonido no se puede reproducir por seguridad	This video or sound cannot be played, for safety
+no hay dónde dejar el vídeo o sonido	there is nowhere to put the video or sound
+Letra capital…	Drop Cap…
+Cada página	Every page
+Cada sección	Every section
+Continua	Continuous
+Distancia al texto (cm)	Distance from text (cm)
+Distancia al texto (cm, 0: automática)	Distance from text (cm, 0: automatic)
+Empezar en	Start at
+Escribe un número de 1 a 100 y un comienzo de 1 a 100000	Type a number from 1 to 100 and a start from 1 to 100000
+La letra capital ocupa de 2 a 10 líneas	A drop cap spans 2 to 10 lines
+La letra capital tiene de 1 a 20 letras	A drop cap has 1 to 20 letters
+Letra capital	Drop cap
+Letras	Letters
+Mostrar cada	Show every
+Mostrar cada (líneas)	Show every (lines)
+No hay diccionario de sinónimos para {}	No thesaurus installed for {}
+No hay sinónimos de «{}»	No synonyms for “{}”
+No se pudo cambiar la numeración	Could not change the line numbering
+Nombre del archivo	File name
+Numeración de líneas	Line Numbering
+Numeración de líneas…	Line Numbering…
+Numerar las líneas	Number the lines
+Numerar las líneas de este párrafo	Number the lines of this paragraph
+Palabra	Word
+Pon el cursor en una palabra	Put the cursor on a word
+Separación silábica automática	Automatic hyphenation
+Separar sílabas en este párrafo	Hyphenate this paragraph
+Sinónimos	Thesaurus
+Sinónimos…	Thesaurus…
+Volver a empezar	Restart
+Marca de agua con imagen…	Picture Watermark…
+Marca de agua con imagen	Picture Watermark
+Archivo de la imagen	Image file
+Desvaída	Washout
+Quitar la marca de agua	Remove the watermark
+Escribe dónde está la imagen	Type where the image is
+La imagen es demasiado grande	The image is too large
+Ese archivo no es una imagen PNG, JPEG, GIF o BMP	That file is not a PNG, JPEG, GIF or BMP image
+No se pudo poner la marca de agua	Could not set the watermark
+     Marca de agua con imagen…	     Picture Watermark…

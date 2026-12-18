@@ -1,0 +1,244 @@
+//! Drop caps, automatic hyphenation, line numbering and the thesaurus (Ctrl+F7) in RustyWriter.
+use super::dialog::{Dialog, Target, Value};
+use super::*;
+use document::edit::{DropCapSettings, FieldKind};
+use document::typography::{LineNumbers, LineRestart};
+
+const RESTARTS: [&str; 3] = ["Cada página", "Cada sección", "Continua"];
+/// Fields of Insert > Field, after the three that were there (page, pages, date).
+pub(in crate::ui) const MORE_FIELDS: [(&str, FieldKind); 5] =
+    [("Hora", FieldKind::Time), ("Autor", FieldKind::Author), ("Título", FieldKind::Title), ("Asunto", FieldKind::Subject), ("Nombre del archivo", FieldKind::FileName)];
+/// Synonyms shown at most.
+const MAX_SYNONYMS: usize = 40;
+
+fn text(s: String) -> Value {
+    Value::Text(TextField::new(&s))
+}
+
+impl App {
+    /// Tools menu entries of a text document.
+    pub(in crate::ui) fn typography_tools(&self, mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
+        let Some(View::Word(v)) = self.view() else { return vec![] };
+        if v.slides.is_some() {
+            return vec![];
+        }
+        let on = v.document().is_some_and(|d| d.hyphenation);
+        let here = v.with_editor(|e| e.paragraph(e.start().p).is_some()).unwrap_or(false);
+        let mut o = vec![
+            rule(),
+            bar::op(mark(false, "Sinónimos…"), "Ctrl+F7", Action::WriterLayout(Am::Thesaurus)),
+            bar::op(mark(on, "Separación silábica automática"), "", Action::WriterLayout(Am::Hyphenation)),
+        ];
+        if here {
+            let p = v.current_selection().and_then(|s| v.with_editor(|e| e.paragraph(s.1.p).map(|p| (p.prop.no_hyphenation, p.prop.no_line_numbers))).flatten());
+            let (no_h, no_l) = p.unwrap_or((false, false));
+            if on {
+                o.push(bar::op(mark(!no_h, "Separar sílabas en este párrafo"), "", Action::WriterLayout(Am::ParagraphHyphenation)));
+            }
+            let numbered = v.section().is_some_and(|s| s.line_numbers.is_some());
+            o.push(bar::op(mark(numbered, "Numeración de líneas…"), "", Action::WriterLayout(Am::LineNumbering)));
+            if numbered {
+                o.push(bar::op(mark(!no_l, "Numerar las líneas de este párrafo"), "", Action::WriterLayout(Am::ParagraphLineNumbers)));
+            }
+        }
+        o
+    }
+
+    pub(super) fn typography_order(&mut self, a: Am) {
+        match a {
+            Am::DropCap => self.drop_cap_dialog(),
+            Am::Hyphenation => {
+                let on = matches!(self.view(), Some(View::Word(v)) if v.document().is_some_and(|d| d.hyphenation));
+                self.edit_in_background(|e, s| e.set_hyphenation(s, !on));
+            }
+            Am::ParagraphHyphenation => {
+                let no = self.paragraph_flags().0;
+                self.edit_word(|e, s| e.set_paragraph_hyphenation(s, no));
+            }
+            Am::ParagraphLineNumbers => {
+                let no = self.paragraph_flags().1;
+                self.edit_word(|e, s| e.set_paragraph_line_numbers(s, no));
+            }
+            Am::LineNumbering => self.line_numbering_dialog(),
+            Am::Thesaurus => self.thesaurus_dialog(),
+            Am::PictureWatermark => self.picture_watermark_dialog(),
+            _ => {}
+        }
+    }
+    fn paragraph_flags(&self) -> (bool, bool) {
+        let Some(View::Word(v)) = self.view() else { return (false, false) };
+        let Some(s) = v.current_selection() else { return (false, false) };
+        v.with_editor(|e| e.paragraph(s.1.p).map(|p| (p.prop.no_hyphenation, p.prop.no_line_numbers))).flatten().unwrap_or((false, false))
+    }
+
+    fn drop_cap_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(View::Word(v)) = self.view() else { return };
+        let Some(s) = v.current_selection() else { return };
+        let now = v.with_editor(|e| e.drop_cap_at(s.1.p)).flatten();
+        let d = now.unwrap_or(DropCapSettings { lines: 3, letters: 1, distance: 0. });
+        let fields = vec![
+            ("Letra capital", Value::Check(true)),
+            ("Líneas", text(d.lines.to_string())),
+            ("Letras", text(d.letters.to_string())),
+            ("Distancia al texto (cm)", text(cm(d.distance))),
+        ];
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Letra capital", Target::DropCap, fields, tab));
+    }
+
+    fn line_numbering_dialog(&mut self) {
+        let Some(s) = self.current_section() else { return };
+        let l = s.line_numbers.unwrap_or(LineNumbers { count_by: 1, ..Default::default() });
+        let restart = match l.restart {
+            LineRestart::Page => 0,
+            LineRestart::Section => 1,
+            LineRestart::Continuous => 2,
+        };
+        let fields = vec![
+            ("Numerar las líneas", Value::Check(true)),
+            ("Mostrar cada (líneas)", text(l.count_by.to_string())),
+            ("Empezar en", text(l.start.to_string())),
+            ("Distancia al texto (cm, 0: automática)", text(cm(l.distance))),
+            ("Volver a empezar", Value::Choose(restart, RESTARTS.iter().map(|s| s.to_string()).collect())),
+        ];
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Numeración de líneas", Target::LineNumbering, fields, tab));
+    }
+
+    fn picture_watermark_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(View::Word(v)) = self.view() else { return };
+        let now = v.with_editor(|e| e.picture_watermark()).flatten();
+        let fields = vec![
+            ("Archivo de la imagen", text(String::new())),
+            ("Desvaída", Value::Check(now.unwrap_or(true))),
+            ("Quitar la marca de agua", Value::Check(false)),
+        ];
+        let tab = self.layout_tab();
+        self.open_layout_dialog(Dialog::new("Marca de agua con imagen", Target::PictureWatermark, fields, tab));
+    }
+
+    fn thesaurus_dialog(&mut self) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let Some(View::Word(v)) = self.view() else { return };
+        let Some(s) = v.current_selection() else { return };
+        let found = v.with_editor(|e| {
+            let lang = e.paragraph(s.1.p).and_then(|p| p.chunks.iter().find(|t| t.prop.lang != 0)).map(|t| t.prop.lang).and_then(document::lang::name);
+            e.word_at(s.1).map(|w| (w, lang.map(|l| l.to_string())))
+        });
+        let Some(Some(((sel, word), lang))) = found else {
+            return self.notify("Pon el cursor en una palabra");
+        };
+        let lang = lang.unwrap_or_else(|| ::spellcheck::hyphen::default_language().to_string());
+        let mut list = ::spellcheck::thesaurus::synonyms(&lang, &word, MAX_SYNONYMS);
+        if list.is_empty() {
+            list = ::spellcheck::thesaurus::synonyms(&lang, &word.to_lowercase(), MAX_SYNONYMS);
+        }
+        if list.is_empty() {
+            let msg = if ::spellcheck::thesaurus::for_language(&lang).is_none() { trf!("No hay diccionario de sinónimos para {}", lang) } else { trf!("No hay sinónimos de «{}»", word) };
+            return self.notify(msg);
+        }
+        // The synonym is written with the word's capital letter.
+        let capital = word.chars().next().is_some_and(char::is_uppercase);
+        let list: Vec<String> = list
+            .into_iter()
+            .map(|w| {
+                if !capital {
+                    return w;
+                }
+                let mut c = w.chars();
+                c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+            })
+            .collect();
+        let fields = vec![("Palabra", text(word)), ("Sinónimos", Value::Choose(0, list.clone()))];
+        let tab = self.layout_tab();
+        let mut d = Dialog::new("Sinónimos", Target::Thesaurus(sel, list), fields, tab);
+        d.focus = 1;
+        self.open_layout_dialog(d);
+    }
+
+    pub(super) fn accept_typography(&mut self, d: &Dialog) -> Result<(), String> {
+        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(trf!("{}: escribe un número", crate::lang::tr(what)));
+        match &d.para {
+            Target::DropCap => {
+                let s = if d.is_checked(0) {
+                    let lines = num(1, "Líneas")?;
+                    let letters = num(2, "Letras")?;
+                    if !(2. ..=10.).contains(&lines) {
+                        return Err("La letra capital ocupa de 2 a 10 líneas".into());
+                    }
+                    if !(1. ..=20.).contains(&letters) {
+                        return Err("La letra capital tiene de 1 a 20 letras".into());
+                    }
+                    let distance = (num(3, "Distancia")? * CM).clamp(0., 200.);
+                    Some(DropCapSettings { lines: lines as u8, letters: letters as u8, distance })
+                } else {
+                    None
+                };
+                self.edit_word(|e, sel| e.set_drop_cap(sel, s));
+            }
+            Target::LineNumbering => {
+                let l = if d.is_checked(0) {
+                    let count_by = num(1, "Mostrar cada")?;
+                    let start = num(2, "Empezar en")?;
+                    if !(1. ..=100.).contains(&count_by) || !(1. ..=100_000.).contains(&start) {
+                        return Err("Escribe un número de 1 a 100 y un comienzo de 1 a 100000".into());
+                    }
+                    let restart = [LineRestart::Page, LineRestart::Section, LineRestart::Continuous][d.selected(4).min(2)];
+                    Some(LineNumbers { count_by: count_by as u32, start: start as u32, distance: (num(3, "Distancia")? * CM).clamp(0., 200.), restart })
+                } else {
+                    None
+                };
+                if !self.edit_in_background(|e, s| e.set_line_numbers(s, l)) {
+                    let note = self.tabs.get(self.current).and_then(|p| p.note.clone());
+                    return Err(note.unwrap_or_else(|| "No se pudo cambiar la numeración".into()));
+                }
+            }
+            Target::PictureWatermark => {
+                let pic = if d.is_checked(2) {
+                    None
+                } else {
+                    let path = d.text(0);
+                    let path = path.trim();
+                    if path.is_empty() {
+                        return Err("Escribe dónde está la imagen".into());
+                    }
+                    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+                    if m.len() > 50 << 20 {
+                        return Err("La imagen es demasiado grande".into());
+                    }
+                    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+                    let (width, height, ext) = render::image_size(&bytes).ok_or("Ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+                    Some(document::edit::PictureWatermark { bytes, ext, width, height, washout: d.is_checked(1) })
+                };
+                if !self.edit_in_background(|e, s| e.set_picture_watermark(s, pic)) {
+                    let note = self.tabs.get(self.current).and_then(|p| p.note.clone());
+                    return Err(note.unwrap_or_else(|| "No se pudo poner la marca de agua".into()));
+                }
+            }
+            Target::Thesaurus(sel, list) => {
+                let Some(w) = list.get(d.selected(1)).cloned() else { return Ok(()) };
+                let sel = *sel;
+                self.edit_word(|e, _| e.write(sel, &w, &[]));
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// Insert > Field: the fields after page, pages and date.
+    pub(in crate::ui) fn insert_more_field(&mut self, k: FieldKind) {
+        let (page, pages) = match self.view() {
+            Some(View::Word(v)) => (v.cursor_page(), v.pages.len()),
+            _ => (1, 1),
+        };
+        self.edit_word(|e, s| e.insert_field_of_kind(s, k, page, pages));
+    }
+}
