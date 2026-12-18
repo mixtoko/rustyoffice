@@ -7,6 +7,7 @@ pub mod validacion;
 pub mod editar_grafico;
 pub mod notas;
 pub mod enlaces;
+pub mod pegado;
 pub mod csv;
 pub mod entrada;
 pub mod estilos;

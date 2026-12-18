@@ -115,6 +115,8 @@ presentaciones de PowerPoint (.pptx).
 fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
+    // Un portapapeles de mentira, para probar copiar y pegar.
+    let mut pp = String::new();
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
@@ -152,7 +154,11 @@ fn guion(app: &mut App, g: &str, pintar: &mut dyn FnMut(&mut App)) {
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
                 };
-                app.tecla(t, Mods { ctrl, mayus, ..n }, None);
+                match app.tecla(t, Mods { ctrl, mayus, ..n }, None) {
+                    Some(interfaz::Orden2::Copiar(s)) => pp = s,
+                    Some(interfaz::Orden2::Pegar) => app.pegar(&pp),
+                    _ => {}
+                }
             }
             _ => {}
         }

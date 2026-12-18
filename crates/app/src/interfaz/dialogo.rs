@@ -8,6 +8,7 @@ mod celda;
 mod condicional;
 mod formato;
 mod grafico;
+mod pegado;
 mod validacion;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
