@@ -176,9 +176,13 @@ impl App {
         self.poner_ortografia(p.revisar, p.autocorreccion);
         if idioma_antes != p.idioma && !cfg!(test) {
             // Texts without a language of their own are checked again with the new one.
+            crate::vista_word::ortografia::refrescar_idioma_defecto();
             for t in &mut self.pestanas {
-                if let Vista::Word(v) = &mut t.vista {
-                    v.erratas.olvidar();
+                match &mut t.vista {
+                    Vista::Word(v) => v.erratas.olvidar(),
+                    Vista::Hoja(v) => v.orto.olvidar(),
+                    Vista::Laminas(v) => v.erratas.olvidar(),
+                    _ => {}
                 }
             }
         }
