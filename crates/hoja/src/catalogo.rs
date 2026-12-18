@@ -1,6 +1,10 @@
 //! Todas las funciones que conoce Ábaco: nombre en el archivo y en español, argumentos y ayuda.
+//! What is shown (name, arguments, help) follows the locale: [`Funcion::nombre`] and company.
 use std::collections::HashMap;
 use std::sync::OnceLock;
+
+/// English arguments and help, one line per line of `TABLA`: `NAME|syntax|help`.
+const TABLA_EN: &str = include_str!("catalogo_en.txt");
 
 /// Una línea por función: inglés|español|prefijo|mín|máx|tipo|categoría|sintaxis|ayuda.
 /// Prefijo con que se guarda: `-` ninguno, `f` `_xlfn.`, `w` `_xlfn._xlws.`.
@@ -341,15 +345,29 @@ pub struct Funcion {
     /// Argumentos separados por `;`; los opcionales, entre corchetes.
     pub sintaxis: &'static str,
     pub ayuda: &'static str,
+    pub sintaxis_en: &'static str,
+    pub ayuda_en: &'static str,
 }
 impl Funcion {
     /// Se puede calcular.
     pub fn calculable(&self) -> bool {
         self.tipo != 'x'
     }
+    /// Name as the locale writes it: `SUMA` or `SUM`.
+    pub fn nombre(&self) -> &'static str {
+        if ooxml::regional::actual().ingles { self.ingles } else { self.espanol }
+    }
+    /// Arguments separated by `;`, in the locale's language.
+    pub fn sintaxis_local(&self) -> &'static str {
+        if ooxml::regional::actual().ingles { self.sintaxis_en } else { self.sintaxis }
+    }
+    pub fn ayuda_local(&self) -> &'static str {
+        if ooxml::regional::actual().ingles { self.ayuda_en } else { self.ayuda }
+    }
     /// Argumentos sueltos, para enseñar cuál se está escribiendo.
     pub fn argumentos(&self) -> Vec<&'static str> {
-        if self.sintaxis.is_empty() { vec![] } else { self.sintaxis.split(';').collect() }
+        let s = self.sintaxis_local();
+        if s.is_empty() { vec![] } else { s.split(';').collect() }
     }
     /// Cuál de los argumentos es el número `i` (desde cero): los que se repiten (`…`) se alargan.
     pub fn argumento_actual(&self, i: usize) -> Option<usize> {
@@ -382,11 +400,19 @@ struct Indice {
 fn indice() -> &'static Indice {
     static I: OnceLock<Indice> = OnceLock::new();
     I.get_or_init(|| {
+        let en: HashMap<&'static str, (&'static str, &'static str)> = TABLA_EN
+            .lines()
+            .filter_map(|l| {
+                let mut p = l.splitn(3, '|');
+                Some((p.next()?, (p.next()?, p.next()?)))
+            })
+            .collect();
         let todas: Vec<Funcion> = TABLA
             .lines()
             .filter_map(|l| {
                 let p: Vec<&'static str> = l.split('|').collect();
                 let [ingles, espanol, prefijo, min, max, tipo, categoria, sintaxis, ayuda] = p[..] else { return None };
+                let (sintaxis_en, ayuda_en) = en.get(ingles).copied().unwrap_or((sintaxis, ayuda));
                 Some(Funcion {
                     ingles,
                     espanol,
@@ -401,6 +427,8 @@ fn indice() -> &'static Indice {
                     categoria: categoria.chars().next()?,
                     sintaxis,
                     ayuda,
+                    sintaxis_en,
+                    ayuda_en,
                 })
             })
             .collect();
@@ -433,6 +461,16 @@ pub fn por_espanol(n: &str) -> Option<&'static Funcion> {
     let i = indice();
     i.espanol.get(&sin_tildes(n)).map(|k| &i.todas[*k])
 }
+/// By the name the locale uses: Spanish (with or without accents) or the file's English
+/// name in es-ES, which also takes English; only English in the English locales.
+pub fn por_local(n: &str) -> Option<&'static Funcion> {
+    let u = n.to_uppercase();
+    let mut u = u.as_str();
+    while let Some(r) = u.strip_prefix("_XLFN.").or(u.strip_prefix("_XLWS.")) {
+        u = r;
+    }
+    if ooxml::regional::actual().ingles { por_ingles(u) } else { por_espanol(u).or_else(|| por_ingles(u)) }
+}
 /// Todas, en el orden de la tabla.
 pub fn todas() -> &'static [Funcion] {
     &indice().todas
@@ -446,16 +484,18 @@ const POPULARES: &[&str] = &[
     "HLOOKUP", "OFFSET", "INDIRECT", "ROW", "COLUMN", "ISBLANK", "ISERROR", "ISNUMBER", "NOT", "IFS", "SWITCH", "FILTER", "SORT", "UNIQUE", "TEXTJOIN", "CONCAT", "RAND", "RANDBETWEEN",
 ];
 
-/// Funciones que empiezan por `p` (con o sin tildes): las más usadas primero.
+/// Funciones que empiezan por `p` (con o sin tildes) en la lengua de la configuración regional:
+/// las más usadas primero.
 pub fn sugerencias(p: &str, max: usize) -> Vec<&'static Funcion> {
     let p = sin_tildes(p);
     if p.is_empty() {
         return vec![];
     }
+    let ingles = ooxml::regional::actual().ingles;
     let mut v: Vec<(usize, usize, &'static Funcion)> = todas()
         .iter()
         .enumerate()
-        .filter(|(_, f)| f.calculable() && sin_tildes(f.espanol).starts_with(&p))
+        .filter(|(_, f)| f.calculable() && if ingles { f.ingles.starts_with(&p) } else { sin_tildes(f.espanol).starts_with(&p) })
         .map(|(i, f)| (POPULARES.iter().position(|x| *x == f.ingles).unwrap_or(usize::MAX), i, f))
         .collect();
     v.sort_by_key(|x| (x.0, x.1));
@@ -465,6 +505,7 @@ pub fn sugerencias(p: &str, max: usize) -> Vec<&'static Funcion> {
 /// Función dentro de cuyos paréntesis está el final de `t` (lo escrito hasta el cursor),
 /// y en qué argumento, desde cero.
 pub fn abierta(t: &str) -> Option<(&'static Funcion, usize)> {
+    let sep = ooxml::regional::actual().separador;
     let mut pila: Vec<(Option<&'static Funcion>, usize)> = vec![];
     let (mut comillas, mut hoja, mut llaves) = (false, false, 0);
     let mut nombre = String::new();
@@ -483,7 +524,7 @@ pub fn abierta(t: &str) -> Option<(&'static Funcion, usize)> {
             '{' => llaves += 1,
             '}' => llaves -= 1,
             '(' => {
-                let f = por_espanol(&nombre).or_else(|| por_ingles(&nombre.to_ascii_uppercase()));
+                let f = por_local(&nombre);
                 pila.push((f, 0));
                 if pila.len() > 200 {
                     return None;
@@ -492,7 +533,8 @@ pub fn abierta(t: &str) -> Option<(&'static Funcion, usize)> {
             ')' => {
                 pila.pop();
             }
-            ';' if llaves <= 0 => {
+            // `;` always separates arguments too, as in LibreOffice.
+            c if (c == sep || c == ';') && llaves <= 0 => {
                 if let Some(p) = pila.last_mut() {
                     p.1 += 1;
                 }
