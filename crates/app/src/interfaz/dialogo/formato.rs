@@ -307,6 +307,8 @@ impl App {
         let fu = l.estilos.fuente(&est).clone();
         let b = l.estilos.borde(&est).clone();
         let codigo0 = l.estilos.formato(h.estilo(f, c)).codigo().to_string();
+        // A file without a styles part has no code at all: that is General.
+        let codigo0 = if codigo0.trim().is_empty() { "General".to_string() } else { codigo0 };
         let (valor, texto) = match h.celda(f, c) {
             Some(x) if x.tipo == ::hoja::Tipo::Num => (l.numero(x), String::new()),
             Some(x) if matches!(x.tipo, ::hoja::Tipo::Compartido | ::hoja::Tipo::Propio) => (None, l.crudo(&h, x).chars().take(60).collect()),
