@@ -138,58 +138,63 @@ pub fn ctrl(m: ModifiersState) -> bool {
 /// Files opened from outside arrive as arguments here.
 pub fn documentos_de_fuera(_: Emisor) {}
 
-/// Wayland clipboard; on X11, copying goes through `xclip`.
+/// Wayland clipboard (smithay-clipboard and `portapapeles`); on X11, `x11_clipboard`.
 #[derive(Default)]
-pub struct Portapapeles(Option<smithay_clipboard::Clipboard>);
+pub struct Portapapeles(Option<smithay_clipboard::Clipboard>, crate::x11_clipboard::Lazy);
 impl Portapapeles {
     /// Once the window exists. Also listens for files dropped on it, which winit does not do on Wayland.
     pub fn conectar(&mut self, e: &ActiveEventLoop, _: &Window, emisor: Emisor) {
-        if let Ok(RawDisplayHandle::Wayland(d)) = e.display_handle().map(|d| d.as_raw()) {
-            // SAFETY: the connection lives until `exiting`, which ends the process.
-            unsafe {
-                self.0 = Some(smithay_clipboard::Clipboard::new(d.display.as_ptr()));
-                crate::arrastre::escuchar(d.display.as_ptr(), emisor);
-                crate::portapapeles::escuchar(d.display.as_ptr());
+        match e.display_handle().map(|d| d.as_raw()) {
+            Ok(RawDisplayHandle::Wayland(d)) => {
+                // SAFETY: the connection lives until `exiting`, which ends the process.
+                unsafe {
+                    self.0 = Some(smithay_clipboard::Clipboard::new(d.display.as_ptr()));
+                    crate::arrastre::escuchar(d.display.as_ptr(), emisor);
+                    crate::portapapeles::escuchar(d.display.as_ptr());
+                }
             }
+            // Nothing is opened yet: the first copy, paste or selection does it.
+            Ok(RawDisplayHandle::Xlib(_) | RawDisplayHandle::Xcb(_)) => self.1.enable(emisor),
+            _ => {}
         }
     }
-    /// Can carry HTML as well as text (Wayland only).
+    /// Can carry HTML as well as text.
     pub fn con_formato(&self) -> bool {
-        self.0.is_some()
+        self.0.is_some() || self.1.on()
     }
     /// Copies the text, and the HTML with it when there is some.
     pub fn copiar(&mut self, s: String, html: Option<String>) {
+        if self.1.on() {
+            return self.1.copy(s, html);
+        }
         if html.is_some_and(|h| crate::portapapeles::copiar(s.clone(), h)) {
             return;
         }
-        match &self.0 {
-            Some(p) => p.store(s),
-            None => copiar_x11(s),
+        if let Some(p) = &self.0 {
+            p.store(s);
         }
     }
     pub fn pegar(&mut self) -> Option<String> {
+        if self.1.on() {
+            return self.1.paste_text();
+        }
         self.0.as_ref().and_then(|p| p.load().ok())
     }
     /// The HTML another program left on the clipboard, if any.
     pub fn html(&mut self) -> Option<String> {
+        if self.1.on() {
+            return self.1.paste_html();
+        }
         crate::portapapeles::html()
     }
-    /// Before the connection the other threads use is closed.
+    /// Before the connection the other threads use is closed. On X11 the clipboard manager,
+    /// if there is one, takes a copy of what was copied here.
     pub fn soltar(&mut self) {
         self.0 = None;
+        self.1.hand_over();
     }
-}
-
-/// On X11, `xclip`, if it is there.
-fn copiar_x11(s: String) {
-    use std::io::Write;
-    std::thread::spawn(move || {
-        let h = Command::new("xclip").args(["-selection", "clipboard"]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
-        if let Ok(mut h) = h {
-            if let Some(mut i) = h.stdin.take() {
-                let _ = i.write_all(s.as_bytes());
-            }
-            let _ = h.wait();
-        }
-    });
+    /// The X11 clipboard, for what only X11 has: PRIMARY, images and activation.
+    pub fn x11(&mut self) -> Option<&mut crate::x11_clipboard::Lazy> {
+        self.1.on().then_some(&mut self.1)
+    }
 }

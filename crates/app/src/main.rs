@@ -28,6 +28,8 @@ mod reparto;
 mod simbolos_interfaz;
 mod texto;
 mod ventana;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod x11_clipboard;
 mod vista_hoja;
 mod vista_word;
 
