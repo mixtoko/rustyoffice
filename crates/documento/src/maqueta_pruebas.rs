@@ -225,3 +225,42 @@ fn esquema_y_capitulos() {
     let (r, _) = releido(&mut e, "word/document.xml");
     assert_eq!(textos(&r), textos(&e));
 }
+
+#[test]
+fn objetos_borrar_mover_y_texto() {
+    let mut e = con(&format!("<w:p><w:r><w:t xml:space=\"preserve\">uno </w:t></w:r>{}<w:r><w:t>dos</w:t></w:r></w:p>{}", imagen("Foto"), p("tres")));
+    let s = (en(&e, 0, 0), en(&e, 0, 0));
+    let id = e.objeto_en(en(&e, 0, 4)).unwrap();
+    // To the end of its own paragraph, and then to the other one.
+    let s2 = e.mover_en_linea(s, id, en(&e, 0, 8)).unwrap();
+    assert_eq!(s2.0.i, 8);
+    assert_eq!((e.objeto_en(en(&e, 0, 7)).is_some(), textos(&e)[0].as_str()), (true, "uno dos\u{1}"));
+    e.mover_en_linea(s, id, en(&e, 1, 2)).unwrap();
+    let id = e.objeto_en(en(&e, 1, 2)).unwrap();
+    assert!(e.datos_imagen(id).is_none(), "the test image has no data");
+    e.borrar_objeto(s, id).unwrap();
+    assert!(objetos(&e).is_empty());
+    e.deshacer(false).unwrap();
+    assert_eq!(objetos(&e).len(), 1);
+    let f = FormaNueva { tipo: TipoForma::Cuadro, relleno: None, contorno: None, texto: "a\nb".into(), ancho: 50., alto: 50. };
+    e.insertar_forma(s, &f).unwrap();
+    let c = e.objeto_en(en(&e, 0, 0)).unwrap();
+    assert_eq!(e.texto_forma(c).as_deref(), Some("a\nb"));
+    e.poner_texto_forma(s, c, "hola\nmundo\n!").unwrap();
+    assert_eq!(e.texto_forma(c).as_deref(), Some("hola\nmundo\n!"));
+    let (r, _) = releido(&mut e, "word/document.xml");
+    assert_eq!(textos(&r), textos(&e));
+}
+fn objetos(e: &Editor) -> Vec<Arc<Objeto>> {
+    let mut v = vec![];
+    for s in &e.doc.secciones {
+        parrafos(&s.bloques, &mut |p| {
+            for t in &p.trozos {
+                if let Cont::Objeto(o) = &t.cont {
+                    v.push(o.clone());
+                }
+            }
+        });
+    }
+    v
+}

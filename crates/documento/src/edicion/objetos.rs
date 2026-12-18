@@ -494,4 +494,148 @@ impl Editor {
             Ok((s, s))
         })
     }
+
+    /// What will have to be laid out again, without taking it.
+    pub fn cambio_pendiente(&self) -> Cambio {
+        self.cambio
+    }
+    /// Párrafo (del árbol) que contiene un elemento.
+    fn parrafo_de(&self, id: u32) -> Option<u32> {
+        let raiz = self.raiz(id);
+        let c = raiz.camino(id)?;
+        let k = (0..c.len()).rev().find(|k| raiz.en(&c[..*k]).is_some_and(|x| x.es("p")))?;
+        raiz.en(&c[..k]).map(|p| p.id)
+    }
+    /// Quita el dibujo, y su tirada si se queda vacía.
+    fn sacar_dibujo(x: &mut Elem, id: u32) -> Option<Elem> {
+        let c = camino(x, id)?;
+        let (k, padre) = c.split_last()?;
+        let r = x.en_mut(padre)?;
+        let d = match r.hijos.remove(*k) {
+            Hijo::E(d) => d,
+            _ => return None,
+        };
+        if x.en(padre).is_some_and(hueco) {
+            if let Some((j, abuelo)) = padre.split_last() {
+                if let Some(a) = x.en_mut(abuelo) {
+                    a.hijos.remove(*j);
+                }
+            }
+        }
+        Some(d)
+    }
+    pub fn borrar_objeto(&mut self, sel: Seleccion, id: u32) -> R<Seleccion> {
+        if self.dibujo(id).is_none() {
+            return Err("ese objeto no se puede borrar aquí".into());
+        }
+        let p = self.parrafo_de(id).ok_or("no se encuentra el párrafo del objeto")?;
+        self.paso(sel, false, |e| {
+            let (pp, i, mut x) = e.donde(p)?;
+            abrir_alternativa(&mut x, id);
+            Self::sacar_dibujo(&mut x, id).ok_or("no se encuentra el objeto")?;
+            e.poner_parrafo(pp, i, x);
+            e.cerca(sel.1, None)
+        })
+    }
+    /// Lleva un objeto en línea a otro sitio del texto.
+    pub fn mover_en_linea(&mut self, sel: Seleccion, id: u32, destino: Sitio) -> R<Seleccion> {
+        if self.info_objeto(id).is_none_or(|i| i.envoltura != Envoltura::EnLinea) {
+            return Err("solo se llevan así los objetos en línea".into());
+        }
+        let p = self.parrafo_de(id).ok_or("no se encuentra el párrafo del objeto")?;
+        let f = self.fuentes(p);
+        let viejo = tramos(&f).find(|(_, y)| y.id == id).map(|x| x.0);
+        self.paso(sel, false, |e| {
+            let (pp, i, mut x) = e.donde(p)?;
+            abrir_alternativa(&mut x, id);
+            let d = Self::sacar_dibujo(&mut x, id).ok_or("no se encuentra el objeto")?;
+            e.poner_parrafo(pp, i, x);
+            e.releer()?;
+            // Lo de detrás del sitio viejo, en el mismo párrafo, se ha corrido uno.
+            let a = match viejo {
+                Some(v) if destino.p == p && destino.i > v => Sitio { p, i: destino.i - 1 },
+                _ => destino,
+            };
+            let f = e.fuentes(a.p);
+            let (pp, i, mut x) = e.donde(a.p)?;
+            e.insertar_en(&mut x, &f, a.i, "\t");
+            let viejos: HashSet<u32> = f.iter().map(|y| y.id).collect();
+            let mut tab = None;
+            x.recorrer(&mut |y| {
+                if y.es("tab") && !viejos.contains(&y.id) && y.id != 0 && tab.is_none_or(|t| y.id > t) {
+                    tab = Some(y.id)
+                }
+            });
+            let t = tab.and_then(|t| x.buscar_mut(t)).ok_or("no se puede poner aquí")?;
+            *t = d;
+            e.poner_parrafo(pp, i, x);
+            let s = Sitio { p: a.p, i: a.i + 1 };
+            Ok((s, s))
+        })
+    }
+    /// Bytes de una imagen y su extensión.
+    pub fn datos_imagen(&mut self, id: u32) -> Option<(Vec<u8>, String)> {
+        let m = marco(self.dibujo(id)?)?;
+        let b = figura(m)?.hijo("blipFill")?.hijo("blip")?;
+        let rel = b.atr("embed")?;
+        let parte = match self.parte_de_id(id) {
+            Some(i) => self.otras[i].nombre.clone(),
+            None => self.parte.clone(),
+        };
+        let r = self.q.relaciones(&parte).remove(&rel).filter(|r| !r.externa)?;
+        let ext = r.destino.rsplit('.').next().unwrap_or("png").to_lowercase();
+        Some((self.q.parte(&r.destino).ok()?, ext))
+    }
+    /// Texto de una forma o un cuadro de texto, con un párrafo por línea.
+    pub fn texto_forma(&self, id: u32) -> Option<String> {
+        let f = figura(marco(self.dibujo(id)?)?)?;
+        let c = f.hijo("txbx")?.hijo("txbxContent")?;
+        let mut v = vec![];
+        for p in c.elems().filter(|x| x.es("p")) {
+            let mut s = String::new();
+            p.recorrer(&mut |x| {
+                if x.es("t") {
+                    s.push_str(&x.texto());
+                }
+            });
+            v.push(s);
+        }
+        Some(v.join("\n"))
+    }
+    /// Cambia el texto de una forma conservando el formato del primer párrafo y de su primera tirada.
+    pub fn poner_texto_forma(&mut self, sel: Seleccion, id: u32, texto: &str) -> R<Seleccion> {
+        let t: String = texto.chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
+        self.con_dibujo(sel, id, |e, d| {
+            let f = marco_mut(d).and_then(figura_mut).filter(|f| f.es("wsp")).ok_or("solo las formas llevan texto")?;
+            if f.hijo("txbx").is_none() {
+                let pre = f.prefijo().to_string();
+                let x = e.arbol.de_texto(&format!("<{pre}:txbx><w:txbxContent/></{pre}:txbx>"));
+                let k = f.hijos.iter().position(|h| matches!(h, Hijo::E(y) if y.es("bodyPr"))).unwrap_or(f.hijos.len());
+                f.hijos.insert(k, Hijo::E(x));
+            }
+            let c = f.hijo_mut("txbx").and_then(|x| x.hijo_mut("txbxContent")).ok_or("forma no válida")?;
+            let ppr = c.elems().find(|x| x.es("p")).and_then(|p| p.hijo("pPr")).cloned();
+            let rpr = c.elems().find(|x| x.es("p")).and_then(|p| p.elems().find(|r| r.es("r"))).and_then(|r| r.hijo("rPr")).cloned();
+            c.hijos.retain(|h| !matches!(h, Hijo::E(y) if y.es("p")));
+            for l in t.split('\n') {
+                let mut p = e.e("p", &[]);
+                if let Some(x) = &ppr {
+                    p.hijos.push(Hijo::E(e.arbol.copia(x)));
+                }
+                if !l.is_empty() {
+                    let mut r = e.e("r", &[]);
+                    if let Some(x) = &rpr {
+                        r.hijos.push(Hijo::E(e.arbol.copia(x)));
+                    }
+                    let mut w = e.e("t", &[]);
+                    w.poner_atr("xml:space", "preserve");
+                    w.hijos.push(Hijo::T(l.into()));
+                    r.hijos.push(Hijo::E(w));
+                    p.hijos.push(Hijo::E(r));
+                }
+                c.hijos.push(Hijo::E(p));
+            }
+            Ok(())
+        })
+    }
 }

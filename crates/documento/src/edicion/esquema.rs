@@ -27,60 +27,98 @@ fn corto(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// What is only in the XML: alternative texts of drawings and bookmarks of each paragraph.
+#[derive(Default)]
+struct Extra {
+    alts: HashMap<u32, String>,
+    marcas: HashMap<u32, Vec<String>>,
+}
+impl Extra {
+    fn leer(&mut self, e: &Elem, p: u32) {
+        let p = if e.es("p") { e.id } else { p };
+        if e.es("bookmarkStart") {
+            // Word's own (hidden) ones start with _.
+            if let Some(n) = e.atr("name").filter(|n| !n.starts_with('_')) {
+                self.marcas.entry(p).or_default().push(n);
+            }
+        } else if e.es("drawing") {
+            if let Some(d) = e.elems().find(|m| m.es("inline") || m.es("anchor")).and_then(|m| m.hijo("docPr")).and_then(|d| d.atr("descr")) {
+                self.alts.insert(e.id, d);
+            }
+        }
+        for h in e.elems() {
+            self.leer(h, p);
+        }
+    }
+}
+
 impl Editor {
     /// Posición de un párrafo editable en el orden del documento.
     pub fn orden_de(&self, p: u32) -> Option<usize> {
         self.orden.get(&p).copied()
     }
-    /// Todo lo del cuerpo, en orden. Se calcula una vez y luego se cambia por párrafos.
+    /// Todo lo del cuerpo, en orden. Se calcula una vez y luego se cambia por bloques.
     pub fn esquema(&self) -> Vec<Entrada> {
+        let mut x = Extra::default();
+        x.leer(&self.arbol.raiz, 0);
         let mut v = vec![];
         let (mut tablas, mut imagenes) = (0, 0);
-        let mut vistos = HashSet::new();
         for s in &self.doc.secciones {
             for b in &s.bloques {
-                match b {
-                    Bloque::Parrafo(p) => self.entradas(p, &mut imagenes, &mut vistos, &mut v),
-                    Bloque::Tabla(t) => {
-                        tablas += 1;
-                        let mut primero = None;
-                        let mut texto = String::new();
-                        parrafos(std::slice::from_ref(b), &mut |p| {
-                            if p.id != 0 && primero.is_none() {
-                                primero = Some(p.id);
-                            }
-                            if texto.len() < MAX_TEXTO {
-                                texto.push_str(&p.texto());
-                                texto.push(' ');
-                            }
-                        });
-                        if let Some(p) = primero {
-                            let f = t.filas.len();
-                            let c = t.rejilla.len().max(t.filas.first().map_or(0, |x| x.celdas.len()));
-                            v.push(Entrada { tipo: TipoEntrada::Tabla, texto: format!("Tabla {tablas} ({f}×{c}): {}", corto(&texto)), sitio: Sitio { p, i: 0 }, orden: self.orden_de(p).unwrap_or(0) });
-                        }
-                        // Lo de dentro de las celdas también cuenta.
-                        let mut dentro = vec![];
-                        parrafos(std::slice::from_ref(b), &mut |p| dentro.push(p));
-                        for p in dentro {
-                            self.entradas(p, &mut imagenes, &mut vistos, &mut v);
-                        }
-                    }
-                }
+                self.entradas_bloque(b, &mut tablas, &mut imagenes, &x, &mut v);
             }
         }
         v
     }
-    /// Lo de un párrafo, para ponerlo al día tras escribir en él.
-    pub fn esquema_de(&self, id: u32, imagenes_antes: usize) -> Vec<Entrada> {
-        let mut v = vec![];
-        let mut n = imagenes_antes;
-        if let Some(p) = self.parrafo(id) {
-            self.entradas(p, &mut n, &mut HashSet::new(), &mut v);
+    /// Lo de un bloque del cuerpo tras cambiarlo: los párrafos que tiene y sus entradas.
+    pub fn esquema_bloque(&self, sec: usize, b: usize, tablas_antes: usize, imagenes_antes: usize) -> Option<(Vec<u32>, Vec<Entrada>)> {
+        let x = self.doc.secciones.get(sec)?.bloques.get(b)?;
+        let mut ids = vec![];
+        parrafos(std::slice::from_ref(x), &mut |p| ids.push(p.id));
+        // One search for the whole block: its element under the body.
+        let mut extra = Extra::default();
+        if let Some(c) = ids.iter().find(|i| **i != 0).and_then(|i| self.arbol.raiz.camino(*i)) {
+            if let Some(e) = self.arbol.raiz.en(&c[..c.len().min(2)]) {
+                extra.leer(e, 0);
+            }
         }
-        v
+        let mut v = vec![];
+        let (mut t, mut i) = (tablas_antes, imagenes_antes);
+        self.entradas_bloque(x, &mut t, &mut i, &extra, &mut v);
+        Some((ids, v))
     }
-    fn entradas(&self, p: &Parrafo, imagenes: &mut usize, vistos: &mut HashSet<String>, v: &mut Vec<Entrada>) {
+    fn entradas_bloque(&self, b: &Bloque, tablas: &mut usize, imagenes: &mut usize, x: &Extra, v: &mut Vec<Entrada>) {
+        let mut vistos = HashSet::new();
+        match b {
+            Bloque::Parrafo(p) => self.entradas(p, imagenes, &mut vistos, x, v),
+            Bloque::Tabla(t) => {
+                *tablas += 1;
+                let mut primero = None;
+                let mut texto = String::new();
+                let mut dentro = vec![];
+                parrafos(std::slice::from_ref(b), &mut |p| {
+                    if p.id != 0 && primero.is_none() {
+                        primero = Some(p.id);
+                    }
+                    if texto.len() < MAX_TEXTO {
+                        texto.push_str(&p.texto());
+                        texto.push(' ');
+                    }
+                    dentro.push(p);
+                });
+                if let Some(p) = primero {
+                    let f = t.filas.len();
+                    let c = t.rejilla.len().max(t.filas.first().map_or(0, |x| x.celdas.len()));
+                    v.push(Entrada { tipo: TipoEntrada::Tabla, texto: format!("Tabla {tablas} ({f}×{c}): {}", corto(&texto)), sitio: Sitio { p, i: 0 }, orden: self.orden_de(p).unwrap_or(0) });
+                }
+                // Lo de dentro de las celdas también cuenta.
+                for p in dentro {
+                    self.entradas(p, imagenes, &mut vistos, x, v);
+                }
+            }
+        }
+    }
+    fn entradas(&self, p: &Parrafo, imagenes: &mut usize, vistos: &mut HashSet<String>, x: &Extra, v: &mut Vec<Entrada>) {
         if p.id == 0 {
             return;
         }
@@ -95,15 +133,18 @@ impl Editor {
         let mut i = 0u32;
         for t in &p.trozos {
             if let Cont::Objeto(o) = &t.cont {
-                if matches!(o.dibujo, Dibujo::Imagen { .. } | Dibujo::Grafico(_) | Dibujo::Caja { .. } | Dibujo::Grupo(_)) {
+                if matches!(o.dibujo, Dibujo::Imagen { .. } | Dibujo::Grafico(_) | Dibujo::Caja { .. } | Dibujo::Grupo(_) | Dibujo::Figura { .. }) {
                     *imagenes += 1;
                     let que = match o.dibujo {
                         Dibujo::Imagen { .. } => "Imagen",
                         Dibujo::Grafico(_) => "Gráfico",
                         Dibujo::Caja { .. } => "Cuadro",
+                        Dibujo::Figura { .. } => "Forma",
                         _ => "Dibujo",
                     };
-                    let alt = self.objeto_en(Sitio { p: p.id, i }).and_then(|x| self.texto_alternativo(x)).unwrap_or_default();
+                    // The drawing comes from the sources of the paragraph, without searching the tree.
+                    let id = tramos(&p.fuentes).find(|(a, y)| *a == i && !y.texto && y.largo == 1).map(|x| x.1.id);
+                    let alt = id.and_then(|i| x.alts.get(&i).cloned()).unwrap_or_default();
                     let texto = if alt.is_empty() { format!("{que} {imagenes}") } else { format!("{que} {imagenes}: {}", corto(&alt)) };
                     v.push(Entrada { tipo: TipoEntrada::Imagen, texto, sitio: Sitio { p: p.id, i }, orden });
                 }
@@ -120,13 +161,8 @@ impl Editor {
             }
             i += t.cont.largo() as u32;
         }
-        // Marcadores que no son de Word (los suyos empiezan por _).
-        if let Some(e) = self.arbol.raiz.buscar(p.id) {
-            for m in e.elems().filter(|x| x.es("bookmarkStart")) {
-                if let Some(n) = m.atr("name").filter(|n| !n.starts_with('_')) {
-                    v.push(Entrada { tipo: TipoEntrada::Marcador, texto: corto(&n), sitio: Sitio { p: p.id, i: 0 }, orden });
-                }
-            }
+        for n in x.marcas.get(&p.id).into_iter().flatten() {
+            v.push(Entrada { tipo: TipoEntrada::Marcador, texto: corto(n), sitio: Sitio { p: p.id, i: 0 }, orden });
         }
     }
 
