@@ -448,7 +448,7 @@ impl App {
             std::thread::spawn(move || e(Evento::Imprenta(Aviso::Impresoras(sello, prog.impresoras()))));
             d.trabajador = trabajador(em.clone(), d.vigente.clone());
             self.pedir_paginas(&mut d);
-        } else if clase == Clase::Texto && !editado && d.marcadores {
+        } else if clase == Clase::Texto && !editado && (d.marcadores || d.enlaces) {
             // Headings are found while the user picks options.
             std::thread::spawn(move || {
                 let r = catch_unwind(AssertUnwindSafe(|| std::fs::read(&ruta).map_err(|e| e.to_string()).and_then(super::esquema::de_archivo)));
@@ -670,10 +670,8 @@ impl App {
         };
         let pdf_ = d.modo == Modo::Pdf;
         let marcas = match d.clase {
-            _ if !pdf_ || !d.marcadores => Marcas::Ninguna,
-            Clase::Hoja => Marcas::Hojas,
-            Clase::Laminas => Marcas::Laminas,
-            Clase::Texto => {
+            // Headings also give the targets of the index links.
+            Clase::Texto if pdf_ && (d.marcadores || d.enlaces) => {
                 let editado: Vec<(u32, String)> = match &p.vista {
                     Vista::Word(v) => v.documento().map(|doc| {
                         let mut t = vec![];
@@ -692,6 +690,10 @@ impl App {
                 let listo = if editado.is_empty() { d.esquema.clone() } else { None };
                 Marcas::Texto(listo, Some(p.ruta.clone()), editado)
             }
+            _ if !pdf_ || !d.marcadores => Marcas::Ninguna,
+            Clase::Hoja => Marcas::Hojas,
+            Clase::Laminas => Marcas::Laminas,
+            Clase::Texto => Marcas::Ninguna,
         };
         let mut op = pdf::Opciones::con_titulo(d.titulo.texto.trim());
         if pdf_ {
@@ -700,7 +702,7 @@ impl App {
             op.enlaces = d.enlaces;
             op.imagenes = pdf::Imagenes { calidad: CALIDADES[d.calidad].map_or(pdf::Calidad::SinPerdidas, pdf::Calidad::Jpeg), ppp: d.ppp };
         }
-        Some(Trabajo { origen, eleccion, contenido: d.contenido, notas: d.notas.clone(), marcas, comentarios: pdf_ && d.comentarios, op, destino })
+        Some(Trabajo { origen, eleccion, contenido: d.contenido, notas: d.notas.clone(), marcas, comentarios: pdf_ && d.comentarios, marcadores: pdf_ && d.marcadores, op, destino })
     }
 
     pub(super) fn tecla_imprimir(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {

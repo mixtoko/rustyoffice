@@ -41,6 +41,8 @@ pub(super) struct Trabajo {
     pub notas: Arc<Vec<String>>,
     pub marcas: Marcas,
     pub comentarios: bool,
+    /// Outline in the PDF; `marcas` may still be read for the internal link targets.
+    pub marcadores: bool,
     pub op: pdf::Opciones,
     pub destino: Destino,
 }
@@ -79,7 +81,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Trabajo { origen, eleccion: Eleccion::Todas, contenido: Contenido::Paginas, notas, marcas: Marcas::Ninguna, comentarios: false, op: pdf::Opciones::con_titulo(base), destino })
+        Some(Trabajo { origen, eleccion: Eleccion::Todas, contenido: Contenido::Paginas, notas, marcas: Marcas::Ninguna, comentarios: false, marcadores: false, op: pdf::Opciones::con_titulo(base), destino })
     }
     /// Runs the job in another thread.
     pub(super) fn hacer_trabajo(&mut self, t: Trabajo) {
@@ -209,7 +211,9 @@ pub(super) fn componer(t: Trabajo, archivo: &str, c: &AtomicBool) -> Result<Hech
                 _ => Esquema::default(),
             };
             let poner = |p: usize, y: f32| if directas { sale.get(&p).map(|q| (*q, y)) } else { sale.get(&p).map(|q| (*q, 0.)) };
-            op.marcadores = e.titulos.iter().filter_map(|a| poner(a.pagina, a.y).map(|(pagina, y)| pdf::Marcador { titulo: a.titulo.clone(), nivel: a.nivel, pagina, y })).collect();
+            if t.marcadores {
+                op.marcadores = e.titulos.iter().filter_map(|a| poner(a.pagina, a.y).map(|(pagina, y)| pdf::Marcador { titulo: a.titulo.clone(), nivel: a.nivel, pagina, y })).collect();
+            }
             op.destinos = e.destinos.into_iter().filter_map(|(k, (p, y))| Some((k, poner(p, y)?))).collect();
         }
         Marcas::Hojas => {
