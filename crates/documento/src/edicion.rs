@@ -4,6 +4,8 @@ use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
 use ooxml::Paquete;
 use std::collections::{HashMap, HashSet};
 
+mod formulas;
+
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
     e.to_string()

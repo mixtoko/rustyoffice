@@ -511,3 +511,37 @@ mod pruebas {
         let _ = de("<m:nary><m:naryPr><m:chr/></m:naryPr></m:nary><m:d/><m:m><m:mr/></m:m><m:sSub/>");
     }
 }
+
+/// Which old pieces (from `piezas`) can be kept exactly as written: for each element of
+/// `nueva`, the index of an old piece that says the same, in order, or `None` to write it anew.
+pub fn conservar(viejas: &[Fila], nueva: &Fila) -> Vec<Option<usize>> {
+    let norm = |f: &Fila| {
+        let mut f = f.clone();
+        crate::sintaxis::normalizar(&mut f);
+        f
+    };
+    let viejas: Vec<Fila> = viejas.iter().map(norm).collect();
+    let mut desde = 0;
+    nueva
+        .iter()
+        .map(|e| {
+            let e = norm(&vec![e.clone()]);
+            let k = (desde..viejas.len()).find(|k| !viejas[*k].is_empty() && viejas[*k] == e)?;
+            desde = k + 1;
+            Some(k)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod conservar_pruebas {
+    use super::*;
+    #[test]
+    fn se_queda_lo_que_no_cambia() {
+        let x = format!("<m:oMath xmlns:m=\"{ESPACIO_M}\"><m:f><m:num><m:r><m:t>a</m:t></m:r></m:num><m:den><m:r><m:t>b</m:t></m:r></m:den></m:f><m:r><m:t>+</m:t></m:r><m:rad><m:radPr><m:degHide m:val=\"1\"/></m:radPr><m:deg/><m:e><m:r><m:t>x</m:t></m:r></m:e></m:rad></m:oMath>");
+        let n = Nodo::leer(x.as_bytes()).unwrap();
+        let v = piezas(&n);
+        let nueva = crate::sintaxis::leer("{a} over {b} - sqrt{x}");
+        assert_eq!(conservar(&v, &nueva), vec![Some(0), None, Some(2)]);
+    }
+}
