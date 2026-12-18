@@ -181,7 +181,7 @@ impl App {
             }
             Oc::Insertar(i) => {
                 let n = self.combinar.as_ref()?.datos.as_ref()?.campos.get(i as usize)?.clone();
-                self.editar_word(|e, s| e.insertar_campo(s, &n));
+                self.editar_word(|e, s| e.insertar_campo_combinar(s, &n));
             }
             Oc::MenuFiltro | Oc::MenuNombre => {
                 let d = self.combinar.as_ref()?.datos.clone()?;

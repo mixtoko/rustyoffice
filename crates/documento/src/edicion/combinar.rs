@@ -4,7 +4,7 @@ use crate::combinar::{campos_xml, instruccion, rotulo, CampoVisto, Origen, Plant
 
 impl Editor {
     /// Mete un campo de combinación en el cursor. Se ve como «Nombre» hasta que se combina.
-    pub fn insertar_campo(&mut self, sel: Seleccion, nombre: &str) -> R<Seleccion> {
+    pub fn insertar_campo_combinar(&mut self, sel: Seleccion, nombre: &str) -> R<Seleccion> {
         let nombre: String = nombre.chars().filter(|c| !c.is_control()).take(100).collect();
         let nombre = nombre.trim().to_string();
         if nombre.is_empty() {

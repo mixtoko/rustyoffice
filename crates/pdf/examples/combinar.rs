@@ -12,7 +12,7 @@ fn carta(dir: &std::path::Path) -> Plantilla {
     for (t, c) in [("", Some("Nombre")), (" ", Some("Apellidos")), ("\n", Some("Dirección")), ("\n", Some("Ciudad")), ("\nEstimado/a ", Some("Nombre")), (":", None)] {
         s = e.escribir(s, t, &[]).unwrap();
         if let Some(c) = c {
-            s = e.insertar_campo(s, c).unwrap();
+            s = e.insertar_campo_combinar(s, c).unwrap();
         }
     }
     for _ in 0..4 {

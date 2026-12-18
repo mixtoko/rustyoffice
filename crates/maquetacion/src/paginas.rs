@@ -989,7 +989,11 @@ impl<'a> Motor<'a> {
         d.meter(p.delante, 0., 0.);
         d.ord.shrink_to_fit();
         d.textos.shrink_to_fit();
-        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios }
+        // Un globo por comentario, en el orden en que aparecen.
+        let mut vistos = std::collections::HashSet::new();
+        d.globos.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
+        d.globos.retain(|g| vistos.insert(g.comentario));
+        Pagina { ancho: s.ancho, alto: s.alto, ordenes: d.ord, textos: d.textos, enlaces: d.enlaces, comentarios: d.comentarios, globos: d.globos }
     }
 
     /// Cabecera o pie. Sus objetos flotantes se colocan respecto a la hoja, en `fondo`.
