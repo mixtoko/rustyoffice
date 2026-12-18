@@ -18,6 +18,8 @@ pub(in crate::interfaz) enum OpP {
     Tema(u8),
     /// The last `n` menus of the toolbar, which did not fit.
     Mas(u8),
+    /// Header and footer dialog.
+    Pie,
 }
 /// The menus at the end of the toolbar, in order, which go into "»" when the window is narrow.
 pub(super) const MENUS_FIN: [(&str, Op); 5] = [("Organizar", Op::MenuOrden), ("Diseño", Op::MenuDiseno), ("Animación", Op::MenuAnimacion), ("Transición", Op::MenuTransicion), ("Ver", Op::MenuVer)];
@@ -231,6 +233,7 @@ impl App {
             "menu-fondo" => Op::Patron(OpP::MenuFondo),
             "menu-tema" => Op::Patron(OpP::MenuTema),
             "menu-diseno" => Op::MenuDiseno,
+            "pie" => Op::Patron(OpP::Pie),
             _ => return self.orden_vistas(k, arg),
         };
         self.laminas()?;
@@ -286,6 +289,7 @@ impl App {
                 let v = TEMAS.iter().enumerate().map(|(k, t)| op(format!("{} · {} / {}", crate::idioma::tr(t.0), t.2, t.3), "", Accion::Proyector(Op::Patron(OpP::Tema(k as u8))))).collect();
                 self.menu_op(Op::Patron(OpP::MenuTema), v);
             }
+            OpP::Pie => self.abrir_pie(),
             OpP::Mas(n) => {
                 let v = MENUS_FIN[MENUS_FIN.len().saturating_sub(n as usize)..].iter().map(|(s, o)| op(*s, "", Accion::Proyector(*o))).collect();
                 self.menu_op(Op::Patron(o), v);
@@ -319,7 +323,7 @@ impl App {
         if !self.laminas().is_some_and(|v| v.en_patron()) {
             return false;
         }
-        let de_diapositiva = matches!(o, Op::MenuNueva | Op::Nueva(_) | Op::Duplicar | Op::Eliminar | Op::Ocultar | Op::MenuTransicion | Op::Transicion(_) | Op::TransicionTodas | Op::Notas | Op::MenuDiseno | Op::Diseno(_) | Op::MenuAnimacion | Op::Efecto(..));
+        let de_diapositiva = matches!(o, Op::Patron(OpP::Pie) | Op::MenuNueva | Op::Nueva(_) | Op::Duplicar | Op::Eliminar | Op::Ocultar | Op::MenuTransicion | Op::Transicion(_) | Op::TransicionTodas | Op::Notas | Op::MenuDiseno | Op::Diseno(_) | Op::MenuAnimacion | Op::Efecto(..));
         if de_diapositiva {
             self.anotar("Esto se hace en las diapositivas: cierra antes la vista de patrón");
         }

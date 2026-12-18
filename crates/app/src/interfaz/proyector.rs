@@ -11,6 +11,7 @@ mod ortografia;
 mod clasificador;
 mod mas;
 mod patron;
+mod pie;
 mod pintar;
 mod raton;
 mod svg;
@@ -714,11 +715,11 @@ impl App {
             return self.op_pase(o);
         }
         self.laminas()?;
-        if let Op::Patron(p) = o {
-            return self.op_patron(p);
-        }
         if self.fuera_del_patron(o) {
             return None;
+        }
+        if let Op::Patron(p) = o {
+            return self.op_patron(p);
         }
         if o == Op::ExportarPng {
             return self.pedir_imagen(false);
@@ -737,7 +738,7 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::MenuInsertar => {
-                let mut v = vec![op("Cuadro de texto", "", Accion::Proyector(Op::Cuadro)), op("Imagen…", "", Accion::Imagen), op("Tabla…", "", Accion::MenuTabla), raya()];
+                let mut v = vec![op("Cuadro de texto", "", Accion::Proyector(Op::Cuadro)), op("Imagen…", "", Accion::Imagen), op("Tabla…", "", Accion::MenuTabla), op("Encabezado y pie de página…", "", Accion::Proyector(Op::Patron(OpP::Pie))), raya()];
                 v.extend(FORMAS.iter().enumerate().map(|(k, f)| op(f.0, "", Accion::Proyector(Op::Forma(k as u8)))));
                 self.menu_op(o, v);
             }

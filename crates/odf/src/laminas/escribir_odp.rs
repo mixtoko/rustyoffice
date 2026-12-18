@@ -229,6 +229,17 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
                 pie = format!(" presentation:use-footer-name=\"{n}\"");
             }
         }
+        // A fixed date (text with no date field) is declared like the footer.
+        if let Some(t) = l.formas.iter().find(|f| f.marcador.is_some_and(|m| m.clase == Clase::Fecha)).and_then(|f| f.texto.as_ref()).filter(|_| !dibujo) {
+            let campo = t.parrafos.iter().flat_map(|p| &p.tramos).any(|t| matches!(t, Tramo::Campo(..)));
+            let s: Vec<String> = t.parrafos.iter().map(|p| p.texto()).collect();
+            let s = s.join(" ");
+            if !campo && !s.trim().is_empty() {
+                let n = format!("fecha{}", i + 1);
+                let _ = write!(pies, "<presentation:date-time-decl presentation:name=\"{n}\" presentation:source=\"fixed\">{}</presentation:date-time-decl>", esc(&s));
+                pie += &format!(" presentation:use-date-time-name=\"{n}\"");
+            }
+        }
         let nombre = l.nombre.clone().unwrap_or_else(|| format!("page{}", i + 1));
         let _ = write!(cuerpo, "<draw:page draw:name=\"{}\" draw:style-name=\"{estilo}\" draw:master-page-name=\"{}\" xml:id=\"{id}\" draw:id=\"{id}\"{pie}>", esc(&nombre), nombre_patron(ctx.patron));
         let pat = p.patrones.get(ctx.patron);
