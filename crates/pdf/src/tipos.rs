@@ -24,6 +24,21 @@ pub struct Fuente {
     pub objetos: Vec<usize>,
 }
 
+/// Código de glifo en hexadecimal, sin reservar memoria: se pide una vez por letra.
+pub struct Hex([u8; 4], usize);
+impl Hex {
+    fn de(v: u32, cifras: usize) -> Hex {
+        let mut b = [0u8; 4];
+        for (i, c) in b[..cifras].iter_mut().enumerate() {
+            *c = b"0123456789ABCDEF"[(v >> (4 * (cifras - 1 - i)) & 15) as usize];
+        }
+        Hex(b, cifras)
+    }
+    pub fn como_str(&self) -> &str {
+        std::str::from_utf8(&self.0[..self.1]).unwrap_or("")
+    }
+}
+
 fn tabla<'a>(f: &FontRef<'a>, t: &[u8; 4]) -> Option<&'a [u8]> {
     f.table(tag_from_bytes(t)).filter(|t| !t.is_empty())
 }
@@ -44,13 +59,13 @@ impl Fuente {
         &self.cara
     }
     /// Apunta que se usa un glifo. Devuelve su grupo y su código en hexadecimal.
-    pub fn usar(&mut self, g: u16, texto: &str, w: &mut Escritor) -> (usize, String) {
+    pub fn usar(&mut self, g: u16, texto: &str, w: &mut Escritor) -> (usize, Hex) {
         let t = self.usados.entry(g).or_default();
         if t.is_empty() {
             t.push_str(texto);
         }
         match &mut self.clase {
-            Clase::TrueType => (0, format!("{g:04X}")),
+            Clase::TrueType => (0, Hex::de(g as u32, 4)),
             Clase::Dibujada { orden, codigos } => {
                 let (k, c) = *codigos.entry(g).or_insert_with(|| {
                     orden.push(g);
@@ -59,7 +74,7 @@ impl Fuente {
                 while self.objetos.len() <= k {
                     self.objetos.push(w.reservar());
                 }
-                (k, format!("{c:02X}"))
+                (k, Hex::de(c as u32, 2))
             }
         }
     }
