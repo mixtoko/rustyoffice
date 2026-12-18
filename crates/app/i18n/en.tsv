@@ -1776,3 +1776,4 @@ Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .o
 Ese formato no se puede cifrar: cualquiera podrá leer la copia.	That format cannot be encrypted: anyone will be able to read the copy.
 Guardar sin contraseña	Save Without Password
 «{}» se guardará sin contraseña	«{}» will be saved without a password
+Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	A password-protected document cannot be saved as a template: templates are not encrypted. Remove the password first.

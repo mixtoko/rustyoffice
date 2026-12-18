@@ -129,6 +129,9 @@ impl App {
     // ---------- Save as template ----------
 
     pub(super) fn ask_template_name(&mut self) {
+        if self.password_refuses_template() {
+            return;
+        }
         let Some(p) = self.tabs.get(self.current) else { return };
         if !matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_)) || p.is_loading {
             return;
@@ -158,6 +161,9 @@ impl App {
             self.choose(i);
         }
         let p = &self.tabs[i];
+        if p.password.is_some() {
+            return Err(crate::encrypted::NO_TEMPLATE.into());
+        }
         let custom = p.path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let (b, ext) = match &p.view {
             View::Slides(_) => {

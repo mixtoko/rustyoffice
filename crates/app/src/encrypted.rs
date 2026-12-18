@@ -21,6 +21,7 @@ pub const WRONG: char = '\u{3}';
 pub const NEEDS_TEXT: &str = "Este archivo está protegido con contraseña.";
 pub const WRONG_TEXT: &str = "La contraseña no es correcta.";
 pub const NO_INTEGRITY: &str = "El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.";
+pub const NO_TEMPLATE: &str = "Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.";
 pub const NO_ENCRYPTION: &str = "Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.";
 
 /// The password of a protected document and how its file was encrypted.

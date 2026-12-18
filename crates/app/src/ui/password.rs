@@ -296,6 +296,15 @@ impl App {
         });
         Some(None)
     }
+    /// «Guardar como plantilla» writes to the template folder in the clear: refused for a
+    /// protected document (templates carry no password, and the gallery shows them).
+    pub(super) fn password_refuses_template(&mut self) -> bool {
+        if self.tabs.get(self.current).is_none_or(|p| p.password.is_none()) {
+            return false;
+        }
+        self.notify(crate::encrypted::NO_TEMPLATE);
+        true
+    }
     /// The Save As dialog was cancelled.
     pub(super) fn password_cancelled(&mut self, id: u64) {
         self.password.ask.retain(|x| *x != id);
@@ -622,6 +631,10 @@ mod tests {
         // The document itself is still the protected one.
         assert_eq!(b.app.tabs[0].path, p);
         assert!(b.app.tabs[0].password.is_some());
+        // Nor as a template, which would go to the gallery in the clear.
+        b.app.make(Action::Common(super::common::Op::SaveTemplate));
+        assert!(b.app.common.dialog.is_none());
+        assert_eq!(b.app.tabs[0].note.as_deref(), Some(crate::encrypted::NO_TEMPLATE));
         // The PDF for the viewer goes with the tab, folder and all.
         let copy = d.join("copy-1");
         std::fs::create_dir_all(&copy).unwrap();
