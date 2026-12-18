@@ -704,7 +704,11 @@ impl App {
         }
         // Whatever is being converted belongs to the previous version.
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
-        (p.cell, self.internal, p.props) = (None, None, None);
+        (p.cell, self.internal) = (None, None);
+        // Those of a protected file come with its decryption (`password_read`): kept until then.
+        if p.password.is_none() {
+            p.props = None;
+        }
         p.closed = Arc::new(AtomicBool::new(false));
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (self.next, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));

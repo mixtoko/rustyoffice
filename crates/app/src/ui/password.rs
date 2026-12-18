@@ -217,7 +217,8 @@ impl App {
         let Some(p) = self.tabs.get_mut(i) else { return };
         let Some((k, props)) = crate::encrypted::opened(&p.path) else { return };
         p.password = Some(k);
-        if let (Some(x), None) = (props, &p.props) {
+        // Unless edited and not yet saved, they are those of the file just read.
+        if let Some(x) = props.filter(|_| p.props.as_ref().is_none_or(|x| !x.1)) {
             p.props = Some(Box::new((x, false)));
         }
     }
@@ -614,6 +615,8 @@ mod tests {
         b.app.check();
         b.wait();
         assert!(b.app.tabs[0].password.is_some());
+        // Its properties too: saving does not take them from the encrypted file (empty).
+        assert!(b.app.tabs[0].props.is_some());
         assert!(matches!(b.app.view(), Some(View::Word(_))));
         assert!(b.app.password_menu().iter().any(|o| o.order == Some(Action::Password(Op::Remove))));
         b.app.make(Action::Save);
