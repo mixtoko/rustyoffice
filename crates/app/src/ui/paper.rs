@@ -265,6 +265,8 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             let r = prog.send(e, &path);
             // CUPS already has its own copy.
             let _ = std::fs::remove_file(&path);
+            // And its folder, which only held it (fails harmlessly if anything else is there).
+            let _ = path.parent().map(std::fs::remove_dir);
             Some((e.printer.clone(), r?))
         }
         _ => None,
