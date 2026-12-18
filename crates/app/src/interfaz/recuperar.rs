@@ -30,6 +30,8 @@ fn version(p: &Pestana) -> Option<u64> {
     match &p.vista {
         Vista::Word(v) => v.version(),
         Vista::Hoja(_) => p.editor.as_ref().map(|e| e.version()),
+        // Not while a text box or the notes are being typed: copying would close them.
+        Vista::Laminas(v) if v.texto.is_none() && v.notas_campo.is_none() => v.editor.as_ref().map(|e| e.version_actual()),
         _ => None,
     }
 }
@@ -41,6 +43,8 @@ fn ext_copia(p: &Pestana) -> String {
         Vista::Word(_) => "docx",
         Vista::Hoja(_) if p.editor.as_ref().is_some_and(|e| e.es_csv()) => "csv",
         Vista::Hoja(_) if matches!(e.as_str(), "xlsm" | "xltx" | "xltm") => &e,
+        Vista::Laminas(_) if matches!(e.as_str(), "pptm" | "potx" | "potm" | "ppsx" | "ppsm") => &e,
+        Vista::Laminas(_) => "pptx",
         _ => "xlsx",
     };
     e.to_string()
@@ -145,7 +149,7 @@ impl App {
         if !p.cambiado() {
             return self.olvidar_copia(id);
         }
-        let con_nombre = !p.ruta.as_os_str().is_empty() && p.celda.is_none() && matches!(p.vista, Vista::Hoja(_) | Vista::Word(_));
+        let con_nombre = !p.ruta.as_os_str().is_empty() && p.celda.is_none() && matches!(p.vista, Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_));
         if con_nombre && crate::ajustes::guardar_automatico() && sello(&p.ruta) == p.sello {
             let (antes, ruta) = (self.actual, p.ruta.clone());
             self.actual = i;
@@ -264,6 +268,11 @@ impl App {
         }
         match &mut p.vista {
             Vista::Word(v) => v.sin_guardar(),
+            Vista::Laminas(v) => {
+                if let Some(e) = &mut v.editor {
+                    e.sin_guardar()
+                }
+            }
             _ => {
                 if let Some(e) = &mut p.editor {
                     e.sin_guardar()

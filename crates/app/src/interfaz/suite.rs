@@ -48,19 +48,10 @@ impl App {
             Componente::Oficina => {}
         }
     }
-    fn nueva_presentacion(&mut self) {
-        // Cuando el crate presentacion sepa crear una en blanco, aquí (y `crea` en la ficha).
-        self.pregunta = Some(archivo::Pregunta {
-            de: None,
-            texto: "Todavía no se pueden crear presentaciones".into(),
-            detalle: format!("{}, por ahora, abre, enseña y presenta las que ya existen.", Componente::Proyector.nombre()),
-            botones: vec![("Aceptar", Accion::Cancelado)],
-        });
-    }
     /// Lo primero del menú de archivo.
     pub(super) fn opciones_nuevo(&self) -> Vec<barra::Opcion> {
         match self.suite.componente {
-            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Abrir…", "Ctrl+O", Accion::Abrir)],
+            Componente::Oficina => vec![op("Nuevo libro", "", Accion::Nuevo), op("Nuevo documento", "", Accion::NuevoWord), op("Nueva presentación", "", Accion::Proyector(super::proyector::Op::NuevaPresentacion)), op("Abrir…", "Ctrl+O", Accion::Abrir)],
             c => vec![op(c.ficha().nuevo, "Ctrl+Mayús+N", Accion::NuevoPropio), op("Abrir…", "Ctrl+O", Accion::Abrir), op("Recientes", "›", Accion::MenuRecientes(false))],
         }
     }
@@ -69,7 +60,7 @@ impl App {
         let c = self.suite.componente;
         let que = match c {
             Componente::Oficina => {
-                let v = vec![("Abrir archivo", Accion::Abrir), ("Nuevo libro", Accion::Nuevo), ("Nuevo documento", Accion::NuevoWord)];
+                let v = vec![("Abrir archivo", Accion::Abrir), ("Nuevo libro", Accion::Nuevo), ("Nuevo documento", Accion::NuevoWord), ("Nueva presentación", Accion::Proyector(super::proyector::Op::NuevaPresentacion))];
                 return ("Abre un Word, un Excel o un PowerPoint".into(), "Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo".into(), v);
             }
             Componente::Folio => "un texto",
@@ -154,12 +145,11 @@ mod pruebas {
         // Ctrl+N sigue siendo negrita.
         b.tecla(Tecla::Letra('n'), true);
         assert_eq!(b.app.pestanas.len(), 1);
-        // Las presentaciones todavía no: lo dice y no abre nada.
+        // Presentations too, from the editable blank template.
         let mut b = banco(Componente::Proyector);
         b.app.abrir(reparto::NUEVO.into());
-        assert!(b.app.pestanas.is_empty() && b.app.pregunta.is_some());
-        b.tecla(Tecla::Intro, false);
-        assert!(b.app.pregunta.is_none());
+        assert!(matches!(b.app.vista(), Some(Vista::Laminas(_))));
+        assert_eq!(b.app.titulo(), "Presentación 1 — RustyImpress");
     }
     #[test]
     fn lo_ajeno_va_a_su_componente() {
@@ -192,7 +182,7 @@ mod pruebas {
         assert_eq!(t, "Abre una hoja de cálculo");
         assert_eq!(botones.len(), 3);
         let (_, _, botones) = banco(Componente::Proyector).app.bienvenida();
-        assert!(!botones.iter().any(|b| b.1 == Accion::NuevoPropio));
+        assert!(botones.iter().any(|b| b.1 == Accion::NuevoPropio));
         assert_eq!(banco(Componente::Proyector).app.titulo(), "RustyImpress");
     }
     #[test]

@@ -47,6 +47,7 @@ impl App {
         let actual = match self.vista() {
             Some(Vista::Hoja(_)) => Tipo::Abaco,
             Some(Vista::Word(v)) if v.laminas.is_some() => Tipo::Proyector,
+            Some(Vista::Laminas(_)) => Tipo::Proyector,
             _ => Tipo::Folio,
         };
         let grupo = propio.or(tipo).unwrap_or(actual);
@@ -64,20 +65,17 @@ impl App {
             }
             Op::Integrada(i) => {
                 let p = INTEGRADAS.get(i as usize)?;
-                self.cerrar_dialogo();
+                self.cerrar_comun();
                 let b = plantillas::integrada(p.boceto, &crate::ajustes::actuales());
                 let titulo = self.titulo_libre(p.nombre);
-                let r = match p.tipo {
-                    Tipo::Proyector => self.abrir_presentacion_nueva(&titulo, "pptx", b),
-                    t => self.pestana_de_bytes(titulo, t.ext(), b).map(|_| ()),
-                };
+                let r = self.pestana_de_bytes(titulo, p.tipo.ext(), b);
                 if let Err(e) = r {
                     self.anotar(format!("No se ha creado el documento: {e}"));
                 }
             }
             Op::Propia(i) => {
                 let r = g.propias.get(i as usize)?.ruta.clone();
-                self.cerrar_dialogo();
+                self.cerrar_comun();
                 self.desde_plantilla(&r);
             }
             _ => {}
@@ -97,7 +95,7 @@ impl App {
 
     pub(super) fn pedir_nombre_plantilla(&mut self) {
         let Some(p) = self.pestanas.get(self.actual) else { return };
-        if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) || p.leyendo {
+        if !matches!(p.vista, Vista::Hoja(_) | Vista::Word(_) | Vista::Laminas(_)) || p.leyendo {
             return;
         }
         let base = p.titulo.rsplit_once('.').map_or(p.titulo.as_str(), |x| x.0);
@@ -127,7 +125,13 @@ impl App {
         let p = &self.pestanas[i];
         let propia = p.ruta.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let (b, ext) = match &p.vista {
-            // Presentations are not edited yet: the template is the file as it is.
+            Vista::Laminas(_) => {
+                self.preparar_laminas()?;
+                let p = &mut self.pestanas[i];
+                let Vista::Laminas(v) = &mut p.vista else { unreachable!() };
+                (v.bytes()?, if matches!(propia.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" })
+            }
+            // Presentations shown read-only: the template is the file as it is.
             Vista::Word(v) if v.laminas.is_some() => {
                 let ext = if matches!(propia.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" };
                 (std::fs::read(&p.ruta).map_err(|e| e.to_string())?, ext)
@@ -472,6 +476,36 @@ mod pruebas {
         assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Comun(Op::Integrada(carta))));
         b.tecla(Tecla::Esc, false);
         assert!(b.app.comun.dialogo.is_none());
+    }
+
+    #[test]
+    fn presentaciones_desde_plantilla_y_su_copia() {
+        let d = std::env::temp_dir().join(format!("oficina-ui-recup-laminas-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let mut b = Banco::nuevo();
+        b.app.iniciar_recuperacion_con(crate::recuperacion::Almacen::nuevo(d.clone()));
+        b.app.abrir_plantillas(Some(Tipo::Proyector));
+        let oscura = INTEGRADAS.iter().position(|p| p.boceto == Boceto::Oscura).unwrap() as u8;
+        b.accion(Accion::Comun(Op::Integrada(oscura)));
+        let p = &b.app.pestanas[0];
+        assert_eq!(p.titulo, "Presentación oscura 1");
+        assert!(p.ruta.as_os_str().is_empty() && !p.cambiado());
+        let Vista::Laminas(v) = &p.vista else { panic!("no es una presentación editable") };
+        assert_eq!(v.num(), 1);
+        // A new slide is a change: it gets its recovery copy.
+        b.app.tecla(Tecla::Letra('m'), Mods { ctrl: true, ..Default::default() }, None);
+        assert!(b.app.pestanas[0].cambiado());
+        b.pintar();
+        b.app.comun.recup.actividad = None;
+        b.app.recuperacion_tick();
+        b.app.comun.recup.almacen.as_mut().unwrap().esperar(std::time::Duration::from_secs(5));
+        let id = b.app.pestanas[0].id;
+        assert!(d.join(format!("{}-{id}.pptx", std::process::id())).exists());
+        // Saving asks where, as a .pptx.
+        let o = b.app.guardar(Tras::Nada);
+        assert!(matches!(&o, Some(Orden2::GuardarComo { nombre, .. }) if nombre == "Presentación oscura 1.pptx"), "{o:?}");
+        b.app.terminar_recuperacion();
+        std::fs::remove_dir_all(&d).ok();
     }
 
     #[test]

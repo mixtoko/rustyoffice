@@ -69,7 +69,7 @@ impl App {
                 if matches!(self.comun.dialogo, Some(Dialogo::Recuperar(_))) {
                     return self.hacer_comun(Op::MasTarde);
                 }
-                self.cerrar_dialogo();
+                self.cerrar_comun();
             }
             Op::Preferencias => self.abrir_preferencias(),
             Op::PrefAceptar | Op::PrefAuto | Op::PrefRevisar | Op::PrefAutocorreccion | Op::PrefTema(_) | Op::PrefPulgadas(_) | Op::Minutos(_) | Op::Idioma(_) | Op::Fuente(_) | Op::Tam(_) => self.cambiar_preferencia(o),
@@ -83,7 +83,7 @@ impl App {
         }
         None
     }
-    pub(super) fn cerrar_dialogo(&mut self) {
+    pub(super) fn cerrar_comun(&mut self) {
         self.comun.dialogo = None;
         if self.foco == Some(Cual::Comun) {
             self.foco = None;
@@ -259,10 +259,14 @@ impl App {
                     let e = ::hoja::edicion::Editor::nuevo(b, false).map_err(|e| e.to_string())?;
                     Ok((Vista::Hoja(Box::new(VistaHoja::nueva(l))), Some(e)))
                 }
-                _ => Err("este tipo de documento todavía no se puede crear aquí".into()),
+                Some(Tipo::Proyector) => {
+                    let e = presentacion::edicion::Editor::nuevo(b).map_err(|e| format!("no se puede editar: {e}"))?;
+                    Ok((Vista::Laminas(Box::new(super::proyector::VistaLaminas::nueva(e))), None))
+                }
+                None => Err("este tipo de documento no se puede crear aquí".into()),
             }
         }))
-        .unwrap_or_else(|_| Err("tiene algo que Oficina no sabe leer".into()))?;
+        .unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe leer".into()))?;
         let id = self.sig;
         self.anadir_nueva(titulo, r.0);
         if let Some(p) = self.pestanas.last_mut() {
@@ -289,21 +293,10 @@ impl App {
                 return Err("La plantilla es demasiado grande.".to_string());
             }
             let (b, ext) = plantillas::a_documento(b, &ext)?;
-            if Tipo::de_ext(ext) == Some(Tipo::Proyector) {
-                return self.abrir_presentacion_nueva(&titulo, ext, b);
-            }
             self.pestana_de_bytes(titulo.clone(), ext, b).map(|_| ())
         })();
         if let Err(e) = r {
             self.anadir_nueva(titulo, Vista::Error(e));
         }
-    }
-    /// Las presentaciones aún no se crean en memoria: se ven desde una copia temporal.
-    pub(super) fn abrir_presentacion_nueva(&mut self, titulo: &str, ext: &str, b: Vec<u8>) -> Result<(), String> {
-        let d = libreoffice::carpeta_nueva().map_err(|e| e.to_string())?;
-        let r = d.join(format!("{}.{ext}", titulo.replace('/', "-")));
-        std::fs::write(&r, b).map_err(|e| e.to_string())?;
-        self.abrir(r);
-        Ok(())
     }
 }

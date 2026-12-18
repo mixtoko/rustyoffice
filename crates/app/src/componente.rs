@@ -108,10 +108,9 @@ const FICHAS: [Ficha; 4] = [
         nombre: "RustyImpress",
         generico: "Presentaciones",
         tipos: "Presentaciones",
-        comentario: "Ver y presentar diapositivas",
+        comentario: "Crear, editar y presentar diapositivas",
         nuevo: "Nueva presentación",
-        // Cuando el crate presentacion sepa crear una en blanco: `true` y `App::nueva_presentacion`.
-        crea: false,
+        crea: true,
         color: 0xD9622B,
         categorias: "Office;Presentation;",
         palabras: "powerpoint;pptx;odp;presentación;diapositivas;",
@@ -321,8 +320,8 @@ mod pruebas {
         // Sin enlace con su nombre, se pide el componente.
         assert!(escritorio(Componente::Abaco, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --componente rustycalc %F\n"));
         assert!(!l.contains("MimeType"), "el lanzador no se ofrece en «Abrir con»");
-        assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;\n"));
-        assert!(!escritorio(Componente::Proyector, "/p").contains("Actions"));
+        assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;nuevo-rustyimpress;\n"));
+        assert!(escritorio(Componente::Proyector, "/p").contains("Actions=nuevo-rustyimpress;\n"));
         assert_eq!(comillas("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");
     }
 }

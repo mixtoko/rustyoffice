@@ -518,10 +518,10 @@ mod pruebas {
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
         assert_eq!(l.con_testigo(), Some(Orden2::Salir));
         assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![PathBuf::from(reparto::NUEVO)])));
-        // Proyector todavía no crea: lo dice y no se cierra.
         let (x, y) = centro(&l, Boton::Nuevo(Componente::Proyector));
-        assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
-        assert!(l.nota.as_deref().unwrap().contains(Componente::Proyector.nombre()));
+        assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Testigo));
+        assert_eq!(l.con_testigo(), Some(Orden2::Salir));
+        assert!(reparto::PASADOS.lock().unwrap().contains(&(Componente::Proyector, vec![PathBuf::from(reparto::NUEVO)])));
         let (x, y) = centro(&l, Boton::Abrir);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Dialogo));
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));
