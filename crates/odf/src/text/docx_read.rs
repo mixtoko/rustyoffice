@@ -53,6 +53,8 @@ struct L {
     default_style: Option<String>,
     text_width: f32,
     even_pages: bool,
+    /// The alphabetical index being read: whether it has letter headings, and its blocks.
+    index: Option<Index>,
 }
 
 pub fn read(b: &[u8]) -> Result<Doc, String> {
@@ -87,6 +89,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         default_style: None,
         text_width: 451.,
         even_pages: false,
+        index: None,
     };
     l.prepare();
     if let Some(s) = body.child("w:sectPr") {
@@ -98,6 +101,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     for c in body.elems() {
         l.in_body(c, &mut blocks, &mut headers);
     }
+    blocks.extend(l.index.take().map(Block::Index));
     let end = body.child("w:sectPr");
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
     l.doc.sections.push(s);
@@ -475,8 +479,24 @@ impl L {
     fn in_body(&mut self, c: &E, blocks: &mut Vec<Block>, headers: &mut [Option<String>; 6]) {
         match c.n.as_str() {
             "w:p" => {
+                let was = self.index.is_some();
                 let p = self.paragraph(c);
                 let s = c.path(&["w:pPr", "w:sectPr"]);
+                // The paragraphs of an `INDEX` field, from the one that opens it to the one that closes it.
+                let open = self.fields.iter().find(|f| f.instr.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("INDEX")));
+                if was || open.is_some() {
+                    let letters = open.is_some_and(|f| f.instr.contains("\\h"));
+                    let closes = open.is_none() || s.is_some();
+                    self.index.get_or_insert(Index { letters, blocks: vec![] }).blocks.push(Block::P(p));
+                    if closes {
+                        blocks.extend(self.index.take().map(Block::Index));
+                    }
+                    if let Some(s) = s {
+                        let s = self.section(Some(s), std::mem::take(blocks), headers);
+                        self.doc.sections.push(s);
+                    }
+                    return;
+                }
                 // Word needs a paragraph to close the section after a table; that one is not visible.
                 let only_closer = s.is_some() && p.ins.is_empty() && matches!(blocks.last(), Some(Block::T(_)));
                 if !only_closer {
@@ -494,7 +514,13 @@ impl L {
                     }
                 }
             }
-            _ => blocks.extend(self.block(c)),
+            _ => {
+                let b = self.block(c);
+                match &mut self.index {
+                    Some(x) => x.blocks.extend(b),
+                    None => blocks.extend(b),
+                }
+            }
         }
     }
 
@@ -1138,6 +1164,10 @@ fn field_kind(instr: &str) -> Option<Field> {
         "FILENAME" => Field::File,
         "NUMWORDS" => Field::Words,
         "SEQ" => Field::Sequence(sequence_name(instr.split_whitespace().nth(1)?)?),
+        "XE" => {
+            let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
+            Field::IndexEntry { main, sub }
+        }
         _ => return None,
     })
 }

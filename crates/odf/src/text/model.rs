@@ -226,6 +226,8 @@ pub enum Field {
     Words,
     /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
     Sequence(String),
+    /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`.
+    IndexEntry { main: String, sub: String },
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelH {
@@ -447,6 +449,14 @@ pub struct Table {
 pub enum Block {
     P(Paragraph),
     T(Table),
+    /// An alphabetical index (Word's `INDEX` field, `text:alphabetical-index`) with its last result.
+    Index(Index),
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Index {
+    /// Groups the entries under their initial letter.
+    pub letters: bool,
+    pub blocks: Vec<Block>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -565,6 +575,7 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
             }
             // The contents of a cell merged with the one above are not visible.
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).filter(|c| c.vmerge != VMerge::Continue).for_each(|c| texts(&c.blocks, v)),
+            Block::Index(x) => texts(&x.blocks, v),
         }
     }
 }
