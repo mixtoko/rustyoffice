@@ -258,8 +258,10 @@ impl<P: Pantalla> Marco<P> {
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter("PDF", &["pdf"]),
-                        "docx" => d.add_filter("Documento de Word", &["docx"]),
-                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
+                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Documento de texto ODF", &["odt"]),
+                        "odt" => d.add_filter("Documento de texto ODF", &["odt"]).add_filter("Documento de Word", &["docx"]),
+                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("CSV (solo esta hoja)", &["csv"]),
+                        "ods" => d.add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
                         "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
                         e => d.add_filter("Mismo formato", &[e]),
                     };
@@ -340,7 +342,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         match s {
             Ok(v) => self.ventana = Some(v),
             Err(m) => {
-                eprintln!("oficina: no se puede crear la ventana: {m}");
+                eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
                 std::process::exit(1);
             }
         }
@@ -487,6 +489,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                         NamedKey::F4 => Tecla::F4,
                         NamedKey::F3 => Tecla::F3,
                         NamedKey::F5 => Tecla::F5,
+                        NamedKey::F7 => Tecla::F7,
                         NamedKey::Space => Tecla::Letra(' '),
                         _ => return,
                     },

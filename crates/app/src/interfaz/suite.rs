@@ -31,7 +31,7 @@ impl App {
                 // Puede tardar si la otra ventana no responde.
                 std::thread::spawn(move || {
                     if let Err(e) = reparto::pasar(c, v) {
-                        eprintln!("oficina: {e}");
+                        eprintln!("{}: {e}", propio.id());
                     }
                 });
                 true
@@ -53,7 +53,7 @@ impl App {
         self.pregunta = Some(archivo::Pregunta {
             de: None,
             texto: "Todavía no se pueden crear presentaciones".into(),
-            detalle: "Proyector, por ahora, abre, enseña y presenta las que ya existen.".into(),
+            detalle: format!("{}, por ahora, abre, enseña y presenta las que ya existen.", Componente::Proyector.nombre()),
             botones: vec![("Aceptar", Accion::Cancelado)],
         });
     }
@@ -150,11 +150,11 @@ mod pruebas {
         let mut b = banco(Componente::Abaco);
         b.app.tecla(Tecla::Letra('n'), Mods { ctrl: true, mayus: true, alt: false }, None);
         assert!(matches!(b.app.vista(), Some(Vista::Hoja(_))));
-        assert_eq!(b.app.titulo(), "Libro 1 — Ábaco");
+        assert_eq!(b.app.titulo(), "Libro 1 — RustyCalc");
         // Ctrl+N sigue siendo negrita.
         b.tecla(Tecla::Letra('n'), true);
         assert_eq!(b.app.pestanas.len(), 1);
-        // Proyector todavía no sabe: lo dice y no abre nada.
+        // Las presentaciones todavía no: lo dice y no abre nada.
         let mut b = banco(Componente::Proyector);
         b.app.abrir(reparto::NUEVO.into());
         assert!(b.app.pestanas.is_empty() && b.app.pregunta.is_some());
@@ -166,9 +166,9 @@ mod pruebas {
         let mut b = banco(Componente::Folio);
         b.app.abrir("/no/existe/cuentas-ajenas.xlsx".into());
         b.app.abrir("/no/existe/carta.odt".into());
-        assert_eq!(b.app.pestanas.len(), 1, "el .odt es de Folio");
+        assert_eq!(b.app.pestanas.len(), 1, "el .odt es de los textos");
         b.esperar();
-        assert_eq!(b.app.titulo(), "carta.odt — Folio");
+        assert_eq!(b.app.titulo(), "carta.odt — RustyWriter");
         // El reparto va en otro hilo.
         let pasado = || reparto::PASADOS.lock().unwrap().contains(&(Componente::Abaco, vec![PathBuf::from("/no/existe/cuentas-ajenas.xlsx")]));
         let t = std::time::Instant::now();
@@ -193,7 +193,7 @@ mod pruebas {
         assert_eq!(botones.len(), 3);
         let (_, _, botones) = banco(Componente::Proyector).app.bienvenida();
         assert!(!botones.iter().any(|b| b.1 == Accion::NuevoPropio));
-        assert_eq!(banco(Componente::Proyector).app.titulo(), "Proyector");
+        assert_eq!(banco(Componente::Proyector).app.titulo(), "RustyImpress");
     }
     #[test]
     fn recortes() {
