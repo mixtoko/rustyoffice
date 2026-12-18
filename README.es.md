@@ -150,6 +150,10 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 - Formas: elegir, mover, cambiar el tamaño, girar con el tirador o de 90 en 90°, agrupar y desagrupar, copiar y pegar entre diapositivas, traer al frente y enviar al fondo, relleno y contorno.
 - Texto en su sitio con formato, viñetas y niveles; cuadros de texto, imágenes, formas básicas.
 - Tablas: escribir en las celdas, Tab a la siguiente, insertar y borrar filas y columnas.
+- Panel de animación: reordenar, quitar y cambiar tiempos de los efectos, cambiar efecto, inicio y dirección, con vista previa; las animaciones de objeto se conservan en PPTX y ODP.
+- Configuración de la presentación: repetir hasta Esc, empezar en cualquier diapositiva, usar o no los tiempos; presentaciones personalizadas; ensayar intervalos.
+- Vista Esquema (editar títulos y viñetas de todas las diapositivas, niveles con Tab y Mayús+Tab) y vista Página de notas.
+- Vídeo y sonido conservados en PPTX y ODP y reproducidos en el pase con el reproductor del sistema; transiciones descubrir, dividir, disolver, zoom y forma.
 - Buscar y reemplazar en todas las diapositivas, zoom, notas del orador, deshacer y rehacer, exportar a PNG la diapositiva a la vista o todas y presentaciones nuevas desde una plantilla 16:9 incluida.
 - Presentación a pantalla completa con transiciones de desvanecer, empujar, barrido y cubrir (elegidas por diapositiva) y animaciones de entrada, énfasis (pulso, giro) y salida (aparecer, desvanecer, volar, barrido, zoom) y trayectorias rectas, que empiezan al hacer clic, con la anterior o después de ella. Las diapositivas pasan al hacer clic o solas a los 2 a 60 segundos.
 - Durante la presentación: un número e Intro salta a esa diapositiva, Inicio/Fin, la rueda del ratón, B o W para pantalla negra o blanca, L para el puntero láser, menú del botón derecho (siguiente, anterior, ir a la diapositiva, terminar); el cursor se esconde a los 3 s; Esc termina.
