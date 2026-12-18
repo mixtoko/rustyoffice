@@ -169,7 +169,8 @@ def medir(bins, carpeta, veces, rapido):
         if not rapido:
             rutas = [os.path.join(carpeta, a) for a in archivos]
             v = [{} for _ in bins]
-            for _ in range(max(1, min(veces, 3))):
+            # As many rounds as runs: one window start in a busy second is easily twice as slow.
+            for _ in range(max(1, veces)):
                 for i, b in enumerate(bins):
                     os.environ["VECES"] = "1"
                     for a, d in ventana(b, rutas).items():
