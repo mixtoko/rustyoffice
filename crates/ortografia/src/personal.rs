@@ -1,4 +1,4 @@
-//! Diccionario personal: una palabra por línea, válida en todos los idiomas.
+//! Personal dictionary: one word per line, valid in every language.
 use std::collections::HashSet;
 use std::io::Write;
 use std::path::PathBuf;
@@ -12,7 +12,7 @@ pub struct Personal {
 }
 
 impl Personal {
-    /// `$XDG_CONFIG_HOME/rustyoffice/diccionario.txt` o `~/.config/rustyoffice/diccionario.txt`.
+    /// `$XDG_CONFIG_HOME/rustyoffice/diccionario.txt` or `~/.config/rustyoffice/diccionario.txt`.
     /// On Windows, `%APPDATA%\rustyoffice\diccionario.txt`.
     pub fn ruta_por_defecto() -> Option<PathBuf> {
         if cfg!(windows) {
@@ -34,7 +34,7 @@ impl Personal {
     pub fn is_empty(&self) -> bool {
         self.palabras.is_empty()
     }
-    /// Añade y guarda de una vez: o queda el archivo nuevo entero o el de antes.
+    /// Adds and saves in one go: either the whole new file is there or the old one stays.
     pub fn anadir(&mut self, w: &str) -> Result<(), String> {
         let w = w.trim();
         if w.is_empty() || w.contains(['\n', '\r']) || w.len() > crate::MAX_PALABRA {
@@ -42,7 +42,7 @@ impl Personal {
         }
         self.palabras.insert(w.to_string());
         let Some(ruta) = self.ruta.clone() else { return Ok(()) };
-        // Por si otra ventana añadió algo mientras tanto.
+        // In case another window added something in the meantime.
         let mut todas: Vec<String> = leer(&ruta).into_iter().chain(self.palabras.iter().cloned()).collect();
         todas.sort();
         todas.dedup();

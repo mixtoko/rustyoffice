@@ -1,15 +1,15 @@
-//! Corte de un texto en palabras que revisar, con las reglas de LibreOffice por defecto:
-//! no se miran direcciones web, correos, números, palabras con cifras ni siglas.
+//! Splits a text into words to check, with LibreOffice's default rules:
+//! web addresses, e-mails, numbers, words with digits and acronyms are not checked.
 
-/// Parte de una palabra (las cifras también, para luego descartarla entera).
+/// Part of a word (digits too, so the whole word can be discarded later).
 fn letra(c: char) -> bool {
     c.is_alphanumeric() || ('\u{300}'..='\u{36f}').contains(&c)
 }
-/// No cambia la palabra: guion blando y uniones invisibles.
+/// Does not change the word: soft hyphen and invisible joiners.
 fn invisible(c: char) -> bool {
     matches!(c, '\u{ad}' | '\u{200d}' | '\u{2060}')
 }
-/// Une dos trozos de una misma palabra si hay letras a los dos lados.
+/// Joins two pieces of the same word if there are letters on both sides.
 fn union(c: char) -> bool {
     matches!(c, '\'' | '’' | '-' | '\u{2011}')
 }
@@ -27,7 +27,7 @@ fn es_direccion(t: &str) -> bool {
     t.starts_with('/') && t.matches('/').count() >= 2
 }
 
-/// Se debe mirar: sin cifras, con dos letras o más, no todo en mayúsculas y no demasiado larga.
+/// Worth checking: no digits, two letters or more, not all in capitals and not too long.
 pub fn revisable(w: &str) -> bool {
     if w.len() > crate::MAX_PALABRA || w.chars().any(|c| c.is_numeric() || c >= '\u{2e80}') {
         return false;
@@ -36,7 +36,7 @@ pub fn revisable(w: &str) -> bool {
     letras >= 2 && !w.chars().filter(|c| c.is_alphabetic()).all(char::is_uppercase)
 }
 
-/// Palabras que revisar en un texto, como rangos de bytes.
+/// Words to check in a text, as byte ranges.
 pub fn palabras(s: &str) -> Vec<(usize, usize)> {
     let mut v = vec![];
     let mut ini = 0;
@@ -46,7 +46,7 @@ pub fn palabras(s: &str) -> Vec<(usize, usize)> {
         if t.is_empty() || es_direccion(t) {
             continue;
         }
-        // Sin copiar: se recorre con dos pasos de anticipación.
+        // Without copying: it is walked with two characters of lookahead.
         let mut it = t.char_indices().peekable();
         while let Some((i, c)) = it.next() {
             if !letra(c) {
@@ -58,7 +58,7 @@ pub fn palabras(s: &str) -> Vec<(usize, usize)> {
                     fin = j + d.len_utf8();
                     it.next();
                 }
-                // Un apóstrofo o guion con letra detrás sigue la palabra.
+                // An apostrophe or hyphen followed by a letter continues the word.
                 let mut otra = it.clone();
                 match (otra.next(), otra.next()) {
                     (Some((_, u)), Some((j, d))) if union(u) && letra(d) => {

@@ -1,6 +1,6 @@
-//! Corrector ortográfico con los diccionarios de Hunspell instalados en el sistema.
-//! El motor es `spellbook`; aquí se buscan los diccionarios, se pasan a UTF-8,
-//! se cortan los textos en palabras y se guarda el diccionario personal.
+//! Spell checker with the Hunspell dictionaries installed on the system.
+//! The engine is `spellbook`; this crate finds the dictionaries, converts them to UTF-8,
+//! splits texts into words and stores the personal dictionary.
 pub mod autocorreccion;
 mod palabras;
 mod personal;
@@ -10,14 +10,14 @@ pub use personal::Personal;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-/// Lo más grande que se acepta leer de un diccionario.
+/// The largest size accepted when reading a dictionary.
 const MAX_ARCHIVO: u64 = 64 << 20;
-/// Palabras más largas no se miran: suelen ser basura y las sugerencias serían lentas.
+/// Longer words are not checked: they are usually garbage and suggestions would be slow.
 pub const MAX_PALABRA: usize = 80;
 
-/// Carpetas donde buscar diccionarios, por orden de preferencia.
+/// Folders to look for dictionaries in, in order of preference.
 pub fn carpetas() -> Vec<PathBuf> {
-    // Para pruebas: solo las carpetas indicadas.
+    // For tests: only the given folders.
     if let Some(v) = std::env::var_os("OFICINA_DICCIONARIOS") {
         return std::env::split_paths(&v).collect();
     }
@@ -58,7 +58,7 @@ fn de_libreoffice() -> Vec<PathBuf> {
     v
 }
 
-/// `es-ES`, `es_es` o `ES-es` pasan a `es_ES`.
+/// `es-ES`, `es_es` or `ES-es` become `es_ES`.
 pub fn normalizar(idioma: &str) -> String {
     let mut p = idioma.trim().split(['-', '_']);
     let a = p.next().unwrap_or("").to_ascii_lowercase();
@@ -68,7 +68,7 @@ pub fn normalizar(idioma: &str) -> String {
     }
 }
 
-/// Diccionarios instalados (`es_ES`, `en_US`…), sin repetir y en orden.
+/// Installed dictionaries (`es_ES`, `en_US`…), without duplicates and sorted.
 pub fn disponibles() -> Vec<String> {
     let mut v: Vec<String> = carpetas()
         .iter()
@@ -78,7 +78,7 @@ pub fn disponibles() -> Vec<String> {
         .filter_map(|e| {
             let p = e.path();
             let n = p.file_name()?.to_str()?.strip_suffix(".dic")?.to_string();
-            // Los de separación silábica (hyph_*) y los de sinónimos no son de ortografía.
+            // Hyphenation dictionaries (hyph_*) and thesauri are not for spelling.
             (p.with_extension("aff").is_file() && !n.starts_with("hyph") && !n.starts_with("th_")).then_some(n)
         })
         .collect();
@@ -87,8 +87,8 @@ pub fn disponibles() -> Vec<String> {
     v
 }
 
-/// Archivos `.aff` y `.dic` para un idioma: el exacto o, si no, otro de la misma lengua
-/// (para `es_MX` sirve `es_ES`).
+/// `.aff` and `.dic` files for a language: the exact one or, failing that, another variant of
+/// the same language (`es_ES` works for `es_MX`).
 pub fn buscar(idioma: &str) -> Option<(PathBuf, PathBuf)> {
     let n = normalizar(idioma);
     let lengua = n.split('_').next().unwrap_or("").to_string();
@@ -104,7 +104,7 @@ pub fn buscar(idioma: &str) -> Option<(PathBuf, PathBuf)> {
     if let Some(r) = cs.iter().find_map(|c| par(c, &n)) {
         return Some(r);
     }
-    // La variante «principal» primero: es_ES, ca_ES, de_DE, fr_FR; luego cualquiera.
+    // The "main" variant first: es_ES, ca_ES, de_DE, fr_FR; then any.
     let todos = disponibles();
     let principal = format!("{lengua}_{}", lengua.to_ascii_uppercase());
     let candidatos = std::iter::once(principal.clone()).chain(todos.into_iter().filter(|x| x.split('_').next() == Some(&lengua) && *x != principal));
@@ -116,7 +116,7 @@ pub fn buscar(idioma: &str) -> Option<(PathBuf, PathBuf)> {
     None
 }
 
-/// Pasa a UTF-8 según la línea `SET` del `.aff`.
+/// Converts to UTF-8 according to the `SET` line of the `.aff`.
 fn texto(b: Vec<u8>, codificacion: &str) -> Result<String, String> {
     let c = codificacion.to_ascii_uppercase().replace('_', "-");
     match c.as_str() {
@@ -157,12 +157,12 @@ fn leer(p: &Path) -> Result<Vec<u8>, String> {
 
 pub struct Diccionario {
     dic: spellbook::Dictionary,
-    /// Nombre del archivo, como `es_ES`.
+    /// File name, such as `es_ES`.
     pub nombre: String,
 }
 
 impl Diccionario {
-    /// Lee el diccionario de un idioma. Tarda unos milisegundos: mejor en otro hilo.
+    /// Reads the dictionary of a language. It takes a few milliseconds: better on another thread.
     pub fn cargar(idioma: &str) -> Result<Diccionario, String> {
         let (a, d) = buscar(idioma).ok_or_else(|| format!("no hay diccionario para {idioma}"))?;
         Self::de_archivos(&a, &d)
@@ -184,7 +184,7 @@ impl Diccionario {
         let dic = spellbook::Dictionary::new(aff, dic).map_err(|e| format!("diccionario dañado: {e}"))?;
         Ok(Diccionario { dic, nombre: String::new() })
     }
-    /// La palabra está bien escrita. Prueba también con el apóstrofo recto.
+    /// The word is spelled correctly. Also tries with the straight apostrophe.
     pub fn correcta(&self, w: &str) -> bool {
         let limpia = limpiar(w);
         let w = limpia.as_str();
@@ -193,7 +193,7 @@ impl Diccionario {
         }
         w.contains('’') && self.dic.check(&w.replace('’', "'"))
     }
-    /// Hasta `max` sugerencias. Primero las rápidas; las de parecido (lentas) solo si no hay.
+    /// Up to `max` suggestions. The fast ones first; the similarity ones (slow) only if there are none.
     pub fn sugerencias(&self, w: &str, max: usize) -> Vec<String> {
         let limpia = limpiar(w);
         let w = limpia.as_str();
@@ -219,13 +219,13 @@ fn dic_nombre(aff: &Path) -> String {
     aff.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
-/// Quita los guiones blandos y las uniones invisibles, que no cambian la palabra.
+/// Removes soft hyphens and invisible joiners, which do not change the word.
 fn limpiar(w: &str) -> String {
     w.chars().filter(|c| !matches!(c, '\u{ad}' | '\u{200d}' | '\u{2060}')).map(|c| if c == '\u{2011}' { '-' } else { c }).collect()
 }
 
-/// Mezcla rápida para claves cortas (la de FxHash): la memoria se consulta por cada
-/// palabra que se dibuja y SipHash costaría más que el resto.
+/// Fast hash for short keys (FxHash's): the cache is queried for every word that is drawn
+/// and SipHash would cost more than everything else.
 #[derive(Default, Clone, Copy)]
 pub struct Rapido(u64);
 impl std::hash::Hasher for Rapido {
@@ -250,7 +250,7 @@ impl std::hash::Hasher for Rapido {
 }
 type Mezcla = std::hash::BuildHasherDefault<Rapido>;
 
-/// Diccionario con lo ya comprobado: cada palabra se mira una sola vez.
+/// Dictionary with a cache of what was already checked: each word is looked up only once.
 pub struct Corrector {
     pub dic: std::sync::Arc<Diccionario>,
     vistas: HashMap<Box<str>, bool, Mezcla>,
@@ -263,7 +263,7 @@ impl Corrector {
         if let Some(b) = self.vistas.get(w) {
             return *b;
         }
-        // Que no crezca sin fin con documentos enormes.
+        // So that it does not grow without end with huge documents.
         if self.vistas.len() > 200_000 {
             self.vistas.clear();
         }
