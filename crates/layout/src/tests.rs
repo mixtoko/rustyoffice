@@ -82,6 +82,17 @@ fn total_in_body() {
     push_run(&mut a, RunContent::Text("b".into()));
     assert!(build(&doc(vec![Block::Paragraph(a)]))[0].text().contains("total 2"));
 }
+/// Found by the fuzzer: a row with more cells than the 1000 columns laid out, without a grid
+/// and with cell widths, indexed past the column widths.
+#[test]
+fn more_cells_than_columns() {
+    let c = Cell { width: Some(30.), ..cell(vec![Block::Paragraph(para("x"))]) };
+    for before in [0, 500] {
+        let row = Row { cells: vec![c.clone(); 1001], before, ..Default::default() };
+        let p = build(&doc(vec![Block::Table(table(vec![row]))]));
+        assert!(!p.is_empty());
+    }
+}
 #[test]
 fn row_taller_than_page() {
     let t: String = (0..400).map(|i| format!("w{i} ")).collect();
