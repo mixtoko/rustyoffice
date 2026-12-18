@@ -1,0 +1,8 @@
+[package]
+name="ecuaciones"
+version.workspace=true
+edition.workspace=true
+[dependencies]
+ooxml.workspace=true
+dibujo.workspace=true
+swash="0.2.11"
