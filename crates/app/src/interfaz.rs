@@ -3,6 +3,7 @@ mod archivo;
 mod barra;
 mod filtro;
 mod zona;
+mod ecuacion;
 mod hoja;
 mod laminas;
 mod papel;
@@ -250,10 +251,15 @@ enum Accion {
     QuitarTabla,
     Imagen,
     SaltoPagina,
+    /// Equation panel: open it, close it (accepting or not), palette button.
+    Ecuacion,
+    CerrarEcuacion(bool),
+    TrozoEcuacion(u8),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
     Zona,
+    Ecuacion,
     Celda,
     Formula,
     Busca,
@@ -299,6 +305,7 @@ pub struct App {
     menu: Option<barra::Menu>,
     filtro: Option<filtro::Panel>,
     zona_papel: Option<zona::PanelZona>,
+    ecuacion: Option<ecuacion::PanelEcuacion>,
     pregunta: Option<archivo::Pregunta>,
     tras: Tras,
     ayuda: Option<(&'static str, f32, f32)>,
@@ -458,6 +465,7 @@ impl App {
             menu: None,
             filtro: None,
             zona_papel: None,
+            ecuacion: None,
             pregunta: None,
             tras: Tras::Nada,
             ayuda: None,
@@ -776,6 +784,7 @@ impl App {
         self.pintar_ayuda(&mut o, aw, t);
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
+        self.pintar_ecuacion(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -1338,6 +1347,11 @@ impl App {
             Accion::AbrirZona(pie) => self.abrir_zona(pie),
             Accion::ZonaNumero => self.marcar_numero(),
             Accion::Zona(si) => self.cerrar_zona(si),
+            Accion::Ecuacion => {
+                self.abrir_ecuacion(false);
+            }
+            Accion::CerrarEcuacion(si) => self.cerrar_ecuacion(si),
+            Accion::TrozoEcuacion(i) => self.trozo_ecuacion(i),
             Accion::MenuFiltro(c) => {
                 if self.confirmar_celda(0, 0) {
                     self.abrir_filtro(c)
@@ -1464,6 +1478,7 @@ impl App {
             Cual::Reemplazo => self.reemplazo.as_mut(),
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
+            Cual::Ecuacion => self.ecuacion.as_mut().map(|p| &mut p.campo),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
         }
     }
@@ -1671,6 +1686,9 @@ impl App {
             }
             if matches!(self.vista(), Some(Vista::Word(_))) {
                 let _ = self.preparar_word();
+                if veces == 2 && self.abrir_ecuacion(true) {
+                    return None;
+                }
             }
             self.arrastre = Arrastre::Seleccion;
         }
@@ -1763,7 +1781,7 @@ impl App {
             }
             return;
         }
-        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() {
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.ecuacion.is_some() {
             return;
         }
         if let Some(p) = &mut self.filtro {
@@ -1794,7 +1812,9 @@ impl App {
         if self.menu.is_some() || self.pregunta.is_some() {
             return;
         }
-        if let Some(p) = &mut self.zona_papel {
+        if let Some(p) = &mut self.ecuacion {
+            p.campo.insertar(&linea());
+        } else if let Some(p) = &mut self.zona_papel {
             p.campo.insertar(&linea());
         } else if let Some(p) = &mut self.filtro {
             p.campo.insertar(&linea());
@@ -1841,6 +1861,9 @@ impl App {
         }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);
+        }
+        if self.ecuacion.is_some() {
+            return self.tecla_ecuacion(k, m, texto);
         }
         if self.filtro.is_some() {
             return self.tecla_filtro(k, m, texto);
@@ -2056,6 +2079,8 @@ impl App {
 mod pruebas_hoja;
 #[cfg(test)]
 mod pruebas_word;
+#[cfg(test)]
+mod pruebas_ecuacion;
 
 #[cfg(test)]
 mod pruebas {
