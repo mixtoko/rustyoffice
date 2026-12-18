@@ -1,6 +1,10 @@
 //! Estado de la aplicación y su interfaz, sin depender de la ventana.
 mod archivo;
 mod barra;
+mod comun;
+mod galeria;
+mod preferencias;
+mod recuperar;
 mod filtro;
 mod zona;
 mod hoja;
@@ -48,6 +52,8 @@ pub enum Evento {
     Activar(String),
     /// Diccionario cargado o sugerencias listas.
     Ortografia,
+    /// Time for the recovery copy (or autosave).
+    Recuperar,
 }
 pub type Emisor = Arc<dyn Fn(Evento) + Send + Sync>;
 
@@ -267,6 +273,8 @@ enum Accion {
     MenuRecientes(bool),
     Reciente(u8),
     Orto(ortografia::Oo),
+    /// Preferences, recovery and templates.
+    Comun(comun::Op),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -277,6 +285,7 @@ enum Cual {
     Reemplazo,
     NombreHoja,
     Filtro,
+    Comun,
 }
 #[derive(Clone, Copy, PartialEq)]
 enum Arrastre {
@@ -344,6 +353,7 @@ pub struct App {
     e: f32,
     pub suite: suite::Suite,
     orto: ortografia::Ortografia,
+    comun: comun::Comun,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -512,6 +522,7 @@ impl App {
             e: 1.,
             suite: Default::default(),
             orto,
+            comun: Default::default(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -532,6 +543,9 @@ impl App {
     pub fn abrir(&mut self, ruta: PathBuf) {
         if self.desviar(&ruta) {
             return;
+        }
+        if crate::plantillas::es_plantilla(&ruta) {
+            return self.desde_plantilla(&ruta);
         }
         let ruta = std::path::absolute(&ruta).unwrap_or(ruta);
         let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
@@ -635,6 +649,7 @@ impl App {
             return;
         }
         let p = self.pestanas.remove(i);
+        self.olvidar_copia(p.id);
         p.cerrada.store(true, Relaxed);
         if let Some(c) = &p.conversion {
             c.store(true, Relaxed);
@@ -745,6 +760,7 @@ impl App {
             Evento::Arrastrando(b) => self.soltando = b,
             Evento::Existen(_) | Evento::Activar(_) => {}
             Evento::Ortografia => self.ortografia_lista(),
+            Evento::Recuperar => self.recuperacion_tick(),
         }
         None
     }
@@ -829,6 +845,7 @@ impl App {
         self.pintar_filtro(&mut o, aw, ah, t);
         self.pintar_zona(&mut o, aw, ah, t);
         self.pintar_orto(&mut o, t);
+        self.pintar_comun(&mut o, aw, ah, t);
         self.pintar_menu(&mut o, aw, ah, t);
         self.pintar_pregunta(&mut o, aw, ah, t);
         self.pintor.pintar(&mut l, &o, e, 0., 0.);
@@ -917,15 +934,13 @@ impl App {
         let mut x = 6.;
         x += self.boton(o, "Archivo ▾", x, y, h, Accion::MenuArchivo, t) + 2.;
         x += self.boton(o, "Abrir", x, y, h, Accion::Abrir, t) + 2.;
+        x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
         if let Some(p) = self.pestanas.get(self.actual) {
             let (conv, nota, pdf) = (p.conversion.is_some(), p.nota.clone(), p.pdf);
             let laminas = matches!(&p.vista, Vista::Word(v) if v.laminas.is_some());
             if matches!(p.vista, Vista::Hoja(_) | Vista::Word(_)) {
                 x += if laminas { self.boton(o, "Presentar", x, y, h, Accion::Presentar, t) } else { self.boton(o, "Guardar", x, y, h, Accion::Guardar, t) } + 2.;
                 x += self.boton(o, "Buscar", x, y, h, Accion::Buscar, t) + 2.;
-                if !laminas && !matches!(self.vista(), Some(Vista::Hoja(_))) {
-                    x += self.boton(o, "Herramientas ▾", x, y, h, Accion::Orto(ortografia::Oo::Herramientas), t) + 2.;
-                }
             }
             if conv {
                 x += self.boton(o, "Cancelar", x, y, h, Accion::Cancelar, t) + 8.;
@@ -1446,6 +1461,7 @@ impl App {
             Accion::CerrarBusqueda => self.cerrar_busqueda(),
             Accion::Barra(_) | Accion::Campo(_) => {}
             Accion::Orto(o) => return self.orden_orto(o),
+            Accion::Comun(o) => return self.hacer_comun(o),
             Accion::Completar(i) => {
                 if let Some(f) = self.sugeridas().get(i as usize).cloned() {
                     self.completar(&f);
@@ -1524,6 +1540,7 @@ impl App {
             Cual::Filtro => self.filtro.as_mut().map(|p| &mut p.campo),
             Cual::Zona => self.zona_papel.as_mut().map(|p| &mut p.campo),
             Cual::NombreHoja => self.nombre_hoja.as_mut().map(|n| &mut n.1),
+            Cual::Comun => self.campo_comun(),
         }
     }
     /// Pone el cursor de un campo donde está el ratón.
@@ -1826,7 +1843,7 @@ impl App {
             }
             return;
         }
-        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() {
+        if self.pregunta.is_some() || self.menu.is_some() || self.zona_papel.is_some() || self.rueda_comun(dy) {
             return;
         }
         if let Some(p) = &mut self.filtro {
@@ -1857,7 +1874,9 @@ impl App {
         if self.menu.is_some() || self.pregunta.is_some() {
             return;
         }
-        if let Some(p) = &mut self.zona_papel {
+        if let Some(c) = self.campo_comun() {
+            c.insertar(&linea());
+        } else if let Some(p) = &mut self.zona_papel {
             p.campo.insertar(&linea());
         } else if let Some(p) = &mut self.filtro {
             p.campo.insertar(&linea());
@@ -1901,6 +1920,9 @@ impl App {
         if self.menu.is_some() {
             let a = self.tecla_menu(k)?;
             return self.hacer(a);
+        }
+        if let Some(r) = self.tecla_comun(k, m, texto) {
+            return r;
         }
         if self.zona_papel.is_some() {
             return self.tecla_zona(k, m, texto);

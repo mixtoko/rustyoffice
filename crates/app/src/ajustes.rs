@@ -1,10 +1,12 @@
-//! Preferencias comunes a Folio, Ábaco y Proyector.
+//! Preferences shared by RustyWriter, RustyCalc and RustyImpress.
 //!
-//! Se guardan como `clave=valor` en `$XDG_CONFIG_HOME/oficina/ajustes` (o `~/.config/oficina/ajustes`).
-//! Se leen la primera vez que alguien pregunta, no al arrancar. El tema sigue en su archivo de siempre
-//! (`oficina/tema`): así no cambia nada para quien ya lo tenía.
+//! Stored as `key=value` lines in `$XDG_CONFIG_HOME/rustyoffice/ajustes` (or `~/.config/…`), read
+//! lazily the first time something asks (not at startup) and written atomically. The theme keeps its
+//! own file (`rustyoffice/tema`) and the spell checker its switches (`rustyoffice/ortografia`), so
+//! nothing changes for existing users.
 //!
-//! Para leer un ajuste desde cualquier módulo: `crate::ajustes::nombre_usuario()`, `idioma()`, `unidades()`…
+//! To read a setting from any module: `crate::ajustes::nombre_usuario()`, `idioma()`, `unidades()`,
+//! `fuente()`, `tam()`, `minutos_recuperacion()`, `guardar_automatico()`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
@@ -15,18 +17,18 @@ pub const MINUTOS_DEFECTO: u32 = 10;
 pub const FUENTE_DEFECTO: &str = "Calibri";
 pub const TAM_DEFECTO: f32 = 11.;
 
-fn xdg(var: &str, resto: &str) -> Option<PathBuf> {
-    // La norma pide rutas absolutas: una relativa se ignora.
+pub(crate) fn xdg(var: &str, resto: &str) -> Option<PathBuf> {
+    // The spec asks for absolute paths: a relative one is ignored.
     let d = std::env::var_os(var).map(PathBuf::from).filter(|p| p.is_absolute());
     d.or_else(|| std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|h| PathBuf::from(h).join(resto)))
 }
-/// Carpeta de configuración de la suite.
+/// The suite's configuration folder (migrated from the old name by `componente::carpeta`).
 pub fn dir_config() -> Option<PathBuf> {
-    xdg("XDG_CONFIG_HOME", ".config").map(|d| d.join("oficina"))
+    xdg("XDG_CONFIG_HOME", ".config").map(|d| crate::componente::carpeta(&d))
 }
-/// Carpeta para el estado que sobrevive a un cierre (copias de recuperación).
+/// State that must survive a crash (recovery copies).
 pub fn dir_estado() -> Option<PathBuf> {
-    xdg("XDG_STATE_HOME", ".local/state").map(|d| d.join("oficina"))
+    xdg("XDG_STATE_HOME", ".local/state").map(|d| crate::componente::carpeta(&d))
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -34,6 +36,7 @@ pub enum Unidades {
     Cm,
     Pulgadas,
 }
+#[allow(dead_code)] // API for rulers and page setup.
 impl Unidades {
     /// Puntos tipográficos por unidad.
     pub fn puntos(self) -> f32 {
@@ -153,6 +156,10 @@ pub fn escribir_atomico(ruta: &Path, b: &[u8]) -> std::io::Result<()> {
 }
 
 fn ruta() -> Option<PathBuf> {
+    // Tests never read or write the user's settings.
+    if cfg!(test) {
+        return None;
+    }
     dir_config().map(|d| d.join("ajustes"))
 }
 fn global() -> &'static RwLock<Ajustes> {
@@ -173,6 +180,10 @@ pub fn releer() -> Ajustes {
 pub fn cambiar(f: impl FnOnce(&mut Ajustes)) -> Result<(), String> {
     let mut a = releer();
     f(&mut a);
+    if cfg!(test) {
+        // Parallel tests share this process: they must not see each other's settings.
+        return Ok(());
+    }
     let r = ruta().ok_or("no se sabe dónde guardar las preferencias")?;
     a.guardar(&r).map_err(|e| format!("no se han guardado las preferencias: {e}"))?;
     *global().write().unwrap_or_else(|e| e.into_inner()) = a;
@@ -180,9 +191,11 @@ pub fn cambiar(f: impl FnOnce(&mut Ajustes)) -> Result<(), String> {
 }
 
 /// Nombre para comentarios y control de cambios.
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn nombre_usuario() -> String {
     actuales().nombre()
 }
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn minutos_recuperacion() -> u32 {
     actuales().minutos()
 }
@@ -193,13 +206,16 @@ pub fn guardar_automatico() -> bool {
 pub fn idioma() -> String {
     actuales().idioma()
 }
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn unidades() -> Unidades {
     actuales().unidades()
 }
 /// Fuente y tamaño (en puntos) de los documentos nuevos.
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn fuente() -> String {
     actuales().fuente()
 }
+#[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn tam() -> f32 {
     actuales().tam()
 }
@@ -208,6 +224,9 @@ pub fn tema() -> Option<bool> {
     crate::tema_guardado()
 }
 pub fn poner_tema(t: Option<bool>) {
+    if cfg!(test) {
+        return;
+    }
     match t {
         Some(o) => crate::guardar_tema(o),
         None => {
@@ -235,10 +254,13 @@ pub fn nombre_del_sistema() -> String {
     };
     de_passwd.filter(|s| !s.is_empty()).or_else(|| std::env::var("USER").ok()).unwrap_or_default()
 }
-/// `es_ES.UTF-8` → `es-ES`. Sin idioma claro, castellano.
+/// `es_ES.UTF-8` → `es-ES`. Without a clear locale (and in tests), Spanish.
 pub fn idioma_del_sistema() -> String {
+    if cfg!(test) {
+        return crate::vista_word::ortografia::IDIOMA_DEFECTO.into();
+    }
     let l = ["LC_ALL", "LC_MESSAGES", "LANG"].iter().filter_map(|v| std::env::var(v).ok()).find(|v| !v.is_empty()).unwrap_or_default();
-    codigo(&l).unwrap_or_else(|| "es-ES".into())
+    codigo(&l).unwrap_or_else(|| crate::vista_word::ortografia::IDIOMA_DEFECTO.into())
 }
 fn codigo(l: &str) -> Option<String> {
     let l = l.split(['.', '@']).next()?;
@@ -248,25 +270,6 @@ fn codigo(l: &str) -> Option<String> {
     }
     Some(if b.is_empty() { a.to_lowercase() } else { format!("{}-{}", a.to_lowercase(), b.to_uppercase()) })
 }
-/// Idiomas con diccionario instalado (hunspell), para elegir el del corrector.
-pub fn idiomas_instalados() -> Vec<String> {
-    let mut v: Vec<String> = ["/usr/share/hunspell", "/usr/share/myspell/dicts", "/usr/share/myspell"]
-        .iter()
-        .filter_map(|d| std::fs::read_dir(d).ok())
-        .flatten()
-        .flatten()
-        .filter_map(|e| {
-            let n = e.file_name().to_string_lossy().into_owned();
-            codigo(n.strip_suffix(".dic")?)
-        })
-        .filter(|c| c.contains('-'))
-        .collect();
-    v.sort();
-    v.dedup();
-    v.truncate(60);
-    v
-}
-
 #[cfg(test)]
 mod pruebas {
     use super::*;

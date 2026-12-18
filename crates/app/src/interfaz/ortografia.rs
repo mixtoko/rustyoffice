@@ -89,7 +89,7 @@ fn guardar_ajustes(revisar: bool, auto: bool) {
 }
 
 /// `es_ES` → «Español (España)».
-fn nombre_idioma(c: &str) -> String {
+pub(super) fn nombre_idioma(c: &str) -> String {
     let n = ::ortografia::normalizar(c);
     let mut p = n.split('_');
     let lengua = match p.next().unwrap_or("") {
@@ -212,13 +212,35 @@ impl App {
     fn opciones_herramientas(&self) -> Vec<barra::Opcion> {
         let (activa, auto) = (self.rev().activa, self.orto.autocorreccion);
         let marca = |si: bool, s: &str| format!("{}{s}", if si { "✓ " } else { "     " });
-        vec![
-            op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
-            op(marca(activa, "Revisar al escribir"), "", Accion::Orto(Oo::Activar)),
-            op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
-            raya(),
-            op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
-        ]
+        let mut v = vec![];
+        // Spell checking is for texts only; preferences are for everything.
+        if matches!(self.vista(), Some(Vista::Word(w)) if w.laminas.is_none()) {
+            v = vec![
+                op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
+                op(marca(activa, "Revisar al escribir"), "", Accion::Orto(Oo::Activar)),
+                op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
+                raya(),
+                op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
+                raya(),
+            ];
+        }
+        v.extend(self.opciones_comunes());
+        v
+    }
+    /// Spell checker switches, for the Preferences dialog.
+    pub(super) fn ortografia_activa(&self) -> (bool, bool) {
+        (self.rev().activa, self.orto.autocorreccion)
+    }
+    pub(super) fn poner_ortografia(&mut self, revisar: bool, auto: bool) {
+        {
+            let mut r = self.rev();
+            if r.activa != revisar {
+                r.activa = revisar;
+                r.version += 1;
+            }
+        }
+        self.orto.autocorreccion = auto;
+        guardar_ajustes(revisar, auto);
     }
     pub(super) fn orden_orto(&mut self, o: Oo) -> Option<Orden2> {
         match o {

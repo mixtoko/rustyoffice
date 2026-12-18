@@ -35,7 +35,7 @@ fn sugerencia(p: &Pestana) -> (String, Option<PathBuf>) {
 impl App {
     pub fn nuevo_libro(&mut self) {
         let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Libro {n}"))).unwrap_or(1);
-        let mut q = ::hoja::nuevo::plantilla("Hoja1");
+        let mut q = crate::plantillas::libro_en_blanco(&crate::ajustes::actuales());
         let l = Libro::de_paquete(&mut q, &mut |_| {});
         let (Ok(l), Ok(e)) = (l, Editor::de_paquete(q)) else { return };
         self.anadir_nueva(format!("Libro {n}"), Vista::Hoja(Box::new(VistaHoja::nueva(l))));
@@ -175,7 +175,7 @@ impl App {
         }
         self.escribir_en(ruta)
     }
-    fn escribir_en(&mut self, ruta: PathBuf) -> Option<Orden2> {
+    pub(super) fn escribir_en(&mut self, ruta: PathBuf) -> Option<Orden2> {
         let ext = ruta.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let tras = std::mem::replace(&mut self.tras, Tras::Nada);
         if !self.poder_editar() {
@@ -220,6 +220,8 @@ impl App {
                 p.ruta = ruta;
                 p.titulo = nombre;
                 p.marcar_guardado();
+                let id = p.id;
+                self.olvidar_copia(id);
                 self.resumen = None;
                 self.tras = tras;
                 self.despues()
@@ -275,7 +277,10 @@ impl App {
             }
         }
         match self.pestanas.iter().position(|p| p.cambiado()) {
-            None => Some(Orden2::Salir),
+            None => {
+                self.terminar_recuperacion();
+                Some(Orden2::Salir)
+            }
             Some(i) => {
                 self.elegir(i);
                 self.preguntar_guardar(Accion::NoGuardar(Tras::Salir), Accion::GuardarY(Tras::Salir));
