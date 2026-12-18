@@ -74,7 +74,7 @@ fn los_conectores_siguen_a_sus_formas() {
     let [p, q] = extremos(&mut e, 0, c);
     assert!(cerca(p, (150., 150.)) && cerca(q, (150., 400.)), "{p:?} {q:?}");
     // Rotating a shape moves its sites too.
-    e.girar(0, &[a], 90., false).unwrap();
+    e.girar_formas(0, &[(a, [0.; 4], 90.)]).unwrap();
     let [p, _] = extremos(&mut e, 0, c);
     assert!(cerca(p, (150., 175.)), "{p:?}");
     // Without B, that end stays where it was and is free.
@@ -108,11 +108,11 @@ fn girar_y_voltear() {
     let mut e = Editor::dibujo_en_blanco();
     let mut f = Fuentes::default();
     let a = e.insertar_geometria(0, "Estrella", "star5", [100., 100., 80., 80.]).unwrap();
-    e.girar(0, &[a], 30., false).unwrap();
-    e.girar(0, &[a], 45., true).unwrap();
+    e.girar_formas(0, &[(a, [0.; 4], 75.)]).unwrap();
     let (_, v) = e.dibujar(0, &mut f).unwrap();
     assert_eq!(v[0].giro, 75.);
-    e.girar(0, &[a], -75., true).unwrap();
+    e.girar_formas(0, &[(a, [0.; 4], 360.)]).unwrap();
+    assert!(e.girar_formas(0, &[(a, [0.; 4], f32::NAN)]).is_err());
     assert!(!xml(&mut e, 0).contains("rot="));
     e.voltear(0, &[a], true).unwrap();
     assert!(xml(&mut e, 0).contains("flipH=\"1\""));
@@ -147,7 +147,7 @@ fn agrupar_mover_y_desagrupar() {
     assert!(e.agrupar_formas(0, &[(a, [0.; 4])]).is_err());
     // A rotated group gives its turn to its shapes.
     let g = e.agrupar_formas(0, &[(a, [0.; 4]), (b, [0.; 4])]).unwrap();
-    e.girar(0, &[g], 180., false).unwrap();
+    e.girar_formas(0, &[(g, [0.; 4], 180.)]).unwrap();
     e.desagrupar(0, g).unwrap();
     let (_, v) = e.dibujar(0, &mut f).unwrap();
     let fa = v.iter().find(|x| x.id == a).unwrap();

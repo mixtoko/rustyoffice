@@ -405,30 +405,6 @@ impl Editor {
             |_| {},
         )
     }
-    /// Rotation of shapes in degrees, clockwise: absolute, or added to what they have.
-    pub fn girar(&mut self, i: usize, ids: &[u32], grados: f32, sumar: bool) -> R<()> {
-        if !grados.is_finite() {
-            return Err("ese giro no vale".into());
-        }
-        self.hacer(None, |e| {
-            let x = e.tocar(i)?;
-            let pa = prefijo(&mut x.0.raiz, A, "a");
-            for id in ids {
-                let mut f = Self::forma_mut(&mut x.0, *id)?.clone();
-                for s in sitios_mut(&mut f) {
-                    if !matches!(s.local(), "sp" | "cxnSp" | "pic" | "grpSp") {
-                        continue;
-                    }
-                    let Some(g) = xf_de(s) else { continue };
-                    let rot = if sumar { g.rot + grados } else { grados };
-                    poner_xf(&mut x.0, s, Xf { rot: rot.rem_euclid(360.), ..g }, &pa);
-                }
-                *Self::forma_mut(&mut x.0, *id)? = f;
-            }
-            reconectar(&mut x.0);
-            Ok(())
-        })
-    }
     /// Flips shapes horizontally or vertically.
     pub fn voltear(&mut self, i: usize, ids: &[u32], horizontal: bool) -> R<()> {
         self.hacer(None, |e| {
@@ -524,6 +500,11 @@ impl Editor {
             let n = siguiente_cnv(&x.0.raiz);
             let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
             let ids: Vec<u32> = formas.iter().map(|f| f.0).collect();
+            if t.elems().filter(|f| ids.contains(&f.id)).any(|f| marcador_de(f).is_some()) {
+                return Err("los marcadores de posición no se pueden agrupar".into());
+            }
+            // Effects of shapes inside a group cannot be played.
+            let quitadas = crate::animacion::ids_de(t, &ids);
             // In their stacking order, at the place of the topmost one.
             let pos: Vec<usize> = t.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(f) if ids.contains(&f.id) && matches!(f.local(), "sp" | "cxnSp" | "pic" | "grpSp" | "graphicFrame"))).map(|(k, _)| k).collect();
             if pos.len() < 2 {
@@ -549,12 +530,6 @@ impl Editor {
                         Xf { x: c[0], y: c[1], w: c[2], h: c[3], ..Default::default() }
                     }
                 };
-                // A placeholder inside a group would lose its link: it becomes a plain shape.
-                f.recorrer_mut(&mut |el| {
-                    if el.es("nvPr") {
-                        el.quitar("ph");
-                    }
-                });
                 cajas.push(g.envolvente());
             }
             let x0 = cajas.iter().map(|c| c[0]).fold(f32::MAX, f32::min);
@@ -568,6 +543,7 @@ impl Editor {
             let id = grupo.id;
             let t = arbol_mut(&mut x.0.raiz).ok_or("diapositiva sin formas")?;
             t.hijos.insert(sitio.min(t.hijos.len()), Hijo::E(grupo));
+            crate::animacion::podar(&mut x.0.raiz, &quitadas);
             Ok(id)
         })
     }

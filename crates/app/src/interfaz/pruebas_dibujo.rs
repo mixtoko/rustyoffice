@@ -29,7 +29,7 @@ fn arrastrar(b: &mut Banco, a: (f32, f32), z: (f32, f32), pasos: usize) {
     b.pintar();
 }
 fn herramienta(b: &mut Banco, k: u8) {
-    b.accion(Accion::Proyector(Op::Dibujo(OpD::Herr(k))));
+    b.app.hacer(Accion::Proyector(Op::Dibujo(OpD::Herr(k))));
 }
 /// Draws with tool `k` from one page point to another; the new shape.
 fn trazar(b: &mut Banco, k: u8, a: (f32, f32), z: (f32, f32)) -> u32 {
@@ -196,7 +196,7 @@ fn girar_voltear_y_rejilla() {
     let d = pant(&mut b, (cx + 300., cy + 3.));
     arrastrar(&mut b, asa, d, 6);
     assert!((forma(&mut b, r).giro - 90.).abs() < 0.01, "{}", forma(&mut b, r).giro);
-    b.app.op_dibujo(OpD::Girar(90));
+    b.app.hacer(Accion::Proyector(Op::Girar(90)));
     assert!((forma(&mut b, r).giro - 180.).abs() < 0.01);
     b.app.op_dibujo(OpD::Voltear(true));
     assert!(diapositiva(&mut b).contains("flipH=\"1\""));
@@ -218,7 +218,7 @@ fn agrupar_alinear_y_distribuir() {
     let c: Vec<[f32; 4]> = ids.iter().map(|id| forma(&mut b, *id).caja).collect();
     let (h1, h2) = (c[1][0] - (c[0][0] + c[0][2]), c[2][0] - (c[1][0] + c[1][2]));
     assert!((h1 - h2).abs() < 0.5 && (c[0][0] - 50.).abs() < 0.5 && (c[2][0] - 500.).abs() < 0.5, "{c:?}");
-    b.app.op_dibujo(OpD::Agrupar);
+    b.app.hacer(Accion::Proyector(Op::Agrupar));
     assert_eq!(cuantas(&mut b), 1);
     let g = vd(&mut b).sel[0];
     assert!(diapositiva(&mut b).contains("<p:grpSp>"));
@@ -227,7 +227,7 @@ fn agrupar_alinear_y_distribuir() {
     let (p, q) = (pant(&mut b, (60., 60.)), pant(&mut b, (60., 260.)));
     arrastrar(&mut b, p, q, 3);
     assert!((forma(&mut b, g).caja[1] - f.caja[1] - 200.).abs() < 1.);
-    b.app.op_dibujo(OpD::Desagrupar);
+    b.app.hacer(Accion::Proyector(Op::Desagrupar));
     assert_eq!(cuantas(&mut b), 3);
     assert_eq!(vd(&mut b).sel.len(), 3);
     b.pintar();
@@ -244,14 +244,24 @@ fn zoom_rueda_y_paginas() {
     let mut b = dibujo();
     let k0 = vd(&mut b).sitio.k;
     let s = vd(&mut b).sitio.lienzo;
-    b.app.mover(s[0] + s[2] / 2., s[1] + s[3] / 2.);
+    // The same zoom as RustyImpress, keeping the point under the mouse where it is.
+    // (Near an edge the scroll stops at the margin, so not every point can stay.)
+    let m = (s[0] + s[2] * 0.5, s[1] + s[3] * 0.4);
+    let bajo = |b: &mut Banco| {
+        let s = vd(b).sitio;
+        ((m.0 - s.ox) / s.k, (m.1 - s.oy) / s.k)
+    };
+    let p0 = bajo(&mut b);
+    b.app.mover(m.0, m.1);
     let ctrl = Mods { ctrl: true, ..Default::default() };
     for _ in 0..3 {
         b.app.rueda(0., -1., ctrl);
     }
     b.pintar();
     let k1 = vd(&mut b).sitio.k;
-    assert!(k1 > k0 * 1.5 && k1 == 1.25, "{k0} → {k1}");
+    assert!((k1 / k0 - 1.5).abs() < 1e-3 && (vd(&mut b).zoom() - 1.5).abs() < 1e-4, "{k0} → {k1}");
+    let p1 = bajo(&mut b);
+    assert!((p1.0 - p0.0).abs() < 2. && (p1.1 - p0.1).abs() < 2., "{p0:?} {p1:?}");
     // The wheel scrolls a zoomed drawing instead of changing page.
     let oy = vd(&mut b).sitio.oy;
     b.app.rueda(0., 40., Mods::default());
@@ -273,12 +283,15 @@ fn exportar_la_pagina_a_png_y_svg() {
     std::fs::create_dir_all(&d).unwrap();
     let id = b.app.pestanas[0].id;
     let Some(Orden2::GuardarComo { nombre, .. }) = b.app.op_dibujo(OpD::Exportar(false)) else { panic!("pide dónde") };
-    assert_eq!(nombre, "Dibujo 1.png");
+    assert_eq!(nombre, "Dibujo 1-1.png");
     b.app.guardar_en(id, d.join("a.png"));
     let png = std::fs::read(d.join("a.png")).unwrap();
     assert!(png.starts_with(b"\x89PNG"));
     let im = image::load_from_memory(&png).unwrap();
-    assert_eq!((im.width(), im.height()), (1754, 1240), "A4 a 150 ppp");
+    // The same export as RustyImpress: 1920 pixels wide.
+    let (w, h) = vd(&mut b).medidas();
+    assert_eq!((im.width(), im.height()), (1920, (1920. * h / w).round() as u32));
+    assert!(w > h, "A4 apaisado");
     b.app.guardar_en(id, d.join("a.svg"));
     let svg = std::fs::read_to_string(d.join("a.svg")).unwrap();
     assert!(svg.starts_with("<?xml") && svg.contains("<path d=\"M"), "{}", &svg[..svg.len().min(400)]);
@@ -339,7 +352,7 @@ fn guardar_odg_y_volver_a_abrirlo() {
     }
     b.tecla(Tecla::Esc, false);
     vd(&mut b).sel = vec![r];
-    b.app.op_dibujo(OpD::Girar(30));
+    b.app.hacer(Accion::Proyector(Op::Girar(30)));
     b.app.op_dibujo(OpD::PaginaNueva);
     b.app.op_dibujo(OpD::Forma(11));
     let (p, q) = (pant(&mut b, (300., 200.)), pant(&mut b, (400., 300.)));
