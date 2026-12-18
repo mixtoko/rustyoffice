@@ -166,10 +166,12 @@ impl App {
     // ---------- Text fields: RustyCalc cells and RustyImpress notes ----------
 
     /// After typing in the cell being edited.
+    /// `escrito` is `\n` when Enter or Tab is about to confirm the cell.
     pub(super) fn autocorregir_celda(&mut self, escrito: &str) {
         if !dispara(escrito) {
             return;
         }
+        let fin = escrito == "\n";
         let Some(r) = self.reglas_auto(false) else { return };
         let idioma = self.idioma_auto();
         let tabla = self.tabla_auto(&idioma);
@@ -179,8 +181,9 @@ impl App {
             return;
         }
         let base = c.campo.texto[..c.campo.cur].rfind('\n').map_or(0, |i| i + 1);
-        let linea = &c.campo.texto[base..c.campo.cur];
-        if let Some(x) = ac::al_escribir(linea, &r, &tabla, &idioma, Donde::Celda, true) {
+        let n = c.campo.cur - base;
+        let linea = format!("{}{}", &c.campo.texto[base..c.campo.cur], if fin { "\n" } else { "" });
+        if let Some(x) = ac::al_escribir(&linea, &r, &tabla, &idioma, Donde::Celda, true).filter(|x| x.hasta <= n) {
             self.orto.auto.deshacer = en_campo(&mut c.campo, &x, base);
         }
     }
@@ -318,7 +321,7 @@ impl Contenido for DialogoAuto {
             for (i, (k, texto)) in ac::CLAVES.iter().enumerate() {
                 f.push(vec![Control::Casilla { id: CASILLAS + i as u8, texto: format!("     {texto}"), si: self.reglas.valor(k) }]);
             }
-            f.push(vec![Control::Tenue("La negrita, el subrayado, las direcciones y el completado son solo de RustyWriter.".into())]);
+            f.push(vec![Control::Tenue("Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.".into())]);
             return f;
         }
         let nombres = LENGUAS.iter().map(|x| x.1.to_string()).collect();
@@ -473,6 +476,13 @@ mod pruebas {
         b.tecla(Tecla::Letra('z'), true);
         assert_eq!(texto(&b), "Hola que (c) ");
         b.tecla(Tecla::Esc, false);
+        // Enter corrects the last word before confirming the cell.
+        b.app.empezar_celda(Some("b"));
+        teclea(&mut b, "ien qeu");
+        b.tecla(Tecla::Intro, false);
+        let v = b.app.vista_hoja().unwrap();
+        let h = v.hoja().unwrap();
+        assert_eq!(v.libro.crudo(&h, h.celda(0, 0).unwrap()), "Bien que");
         b.app.empezar_celda(Some("="));
         teclea(&mut b, "si(a1=\"qeu\";1;2) ");
         assert_eq!(texto(&b), "=si(a1=\"qeu\";1;2) ");
