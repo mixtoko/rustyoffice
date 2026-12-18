@@ -1,0 +1,92 @@
+//! Personal dictionary: one word per line, valid in every language.
+use std::collections::HashSet;
+use std::io::Write;
+use std::path::PathBuf;
+
+const MAX_BYTES: u64 = 4 << 20;
+
+#[derive(Default)]
+pub struct Personal {
+    path: Option<PathBuf>,
+    words: HashSet<String>,
+}
+
+impl Personal {
+    /// `$XDG_CONFIG_HOME/rustyoffice/dictionary.txt` or `~/.config/rustyoffice/dictionary.txt`.
+    /// On Windows, `%APPDATA%\rustyoffice\dictionary.txt`. The first time, the file with the
+    /// old name (`diccionario.txt`) is renamed.
+    pub fn default_path() -> Option<PathBuf> {
+        let d = if cfg!(windows) {
+            std::env::var_os("APPDATA").map(PathBuf::from).filter(|p| p.is_absolute())
+        } else {
+            let d = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
+            d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+        }?
+        .join("rustyoffice");
+        let p = d.join("dictionary.txt");
+        if std::fs::symlink_metadata(&p).is_err() {
+            let old = d.join("diccionario.txt");
+            if std::fs::symlink_metadata(&old).is_ok() {
+                let _ = std::fs::rename(&old, &p);
+            }
+        }
+        Some(p)
+    }
+    pub fn load(path: Option<PathBuf>) -> Personal {
+        let words = path.as_ref().map(|r| read(r)).unwrap_or_default();
+        Personal { path, words }
+    }
+    pub fn contains(&self, w: &str) -> bool {
+        !self.words.is_empty() && (self.words.contains(w) || w.contains('’') && self.words.contains(&w.replace('’', "'")))
+    }
+    pub fn len(&self) -> usize {
+        self.words.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.words.is_empty()
+    }
+    /// Adds and saves in one go: either the whole new file is there or the old one stays.
+    pub fn add(&mut self, w: &str) -> Result<(), String> {
+        let w = w.trim();
+        if w.is_empty() || w.contains(['\n', '\r']) || w.len() > crate::MAX_WORD {
+            return Err("esa palabra no se puede añadir".into());
+        }
+        self.words.insert(w.to_string());
+        let Some(path) = self.path.clone() else { return Ok(()) };
+        // In case another window added something in the meantime.
+        let mut every: Vec<String> = read(&path).into_iter().chain(self.words.iter().cloned()).collect();
+        every.sort();
+        every.dedup();
+        let mut text = every.join("\n");
+        text.push('\n');
+        write(&path, text.as_bytes()).map_err(|e| format!("no se ha podido guardar el diccionario personal: {e}"))?;
+        self.words = every.into_iter().collect();
+        Ok(())
+    }
+}
+
+fn read(r: &PathBuf) -> HashSet<String> {
+    let Ok(m) = std::fs::metadata(r) else { return HashSet::new() };
+    if m.len() > MAX_BYTES {
+        return HashSet::new();
+    }
+    let b = std::fs::read(r).unwrap_or_default();
+    String::from_utf8_lossy(&b).lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#') && l.len() <= crate::MAX_WORD).map(String::from).collect()
+}
+
+fn write(path: &PathBuf, b: &[u8]) -> std::io::Result<()> {
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let tmp = path.with_file_name(format!(".diccionario.txt.{}", std::process::id()));
+    let r = (|| {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(b)?;
+        f.sync_all()?;
+        std::fs::rename(&tmp, path)
+    })();
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r
+}

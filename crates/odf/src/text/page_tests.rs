@@ -1,0 +1,162 @@
+//! Page setup, page borders, column line and watermarks through ODT and back.
+use super::tests::{well_formed, odt};
+use super::*;
+use document::edit::{PageSetup, Editor, Watermark};
+use document::{RunContent, Drawing, Document, Side, Label, BorderStyle};
+
+fn open(b: &[u8]) -> Document {
+    Document::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap()).unwrap()
+}
+fn labels(d: &Document) -> Vec<Label> {
+    let mut v = vec![];
+    for s in &d.sections {
+        for z in s.headers.iter().flatten() {
+            document::paragraphs(z, &mut |p| {
+                for t in &p.chunks {
+                    if let RunContent::Object(o) = &t.content {
+                        if let Drawing::Label(r) = &o.drawing {
+                            v.push((**r).clone());
+                        }
+                    }
+                }
+            });
+        }
+    }
+    v
+}
+fn part(b: &[u8], n: &str) -> String {
+    String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap()
+}
+
+#[test]
+fn page_borders_columns_and_watermark_round_trip() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "Texto", &[]).unwrap();
+    let mut d = PageSetup::from_section(&e.doc.sections[0]);
+    d.page_num_format = "lowerRoman".into();
+    d.page_num_start = Some(3);
+    d.margin = [60., 50., 70., 80.];
+    e.page_format(s, &d).unwrap();
+    e.page_borders(s, Some(Side { thickness: 1., color: 0x1F4E79, style: BorderStyle::Simple, space: 12. })).unwrap();
+    e.columns(s, 2).unwrap();
+    e.column_line(s, true).unwrap();
+    e.even_and_odd_headers(s, true).unwrap();
+    e.watermark(s, Some(&Watermark { text: "BORRADOR".into(), font: "Carlito".into(), color: 0xC0C0C0, opacity: 0.5, diagonal: true })).unwrap();
+    let docx = e.bytes().unwrap();
+    let before = open(&docx);
+    let o = from_docx(&docx).unwrap();
+    well_formed(&o.bytes);
+    let st = part(&o.bytes, "styles.xml");
+    assert!(st.contains("style:num-format=\"i\"") && st.contains("fo:border-top=\"1pt solid #1F4E79\"") && st.contains("<style:column-sep") && st.contains("draw:name=\"PowerPlusWaterMarkObject"), "{st}");
+    assert!(st.contains("draw:type=\"fontwork-plain-text\"") && st.contains("draw:transform=\"rotate (0.785"), "{st}");
+    let roundtrip = open(&to_docx(&o.bytes).unwrap().bytes);
+    let (a, b) = (&before.sections[0], &roundtrip.sections[0]);
+    assert_eq!((b.page_num_format.as_str(), b.page_num_start), ("lowerRoman", Some(3)));
+    for i in 0..4 {
+        assert!((a.margin[i] - b.margin[i]).abs() < 0.2, "margen {i}: {:?} {:?}", a.margin, b.margin);
+        let (x, y) = (a.borders[i].unwrap(), b.borders[i].expect("borde"));
+        assert!((x.space - y.space).abs() < 0.2 && x.color == y.color && (x.thickness - y.thickness).abs() < 0.1, "{x:?} {y:?}");
+    }
+    assert!(b.text_borders && b.column_line && b.columns == 2);
+    assert!(roundtrip.even_and_odd_headers);
+    let r = labels(&roundtrip);
+    assert!(!r.is_empty() && r.iter().all(|r| r.watermark && r.text == "BORRADOR" && (r.rotation - 45.).abs() < 0.1 && (r.opacity - 0.5).abs() < 0.01 && r.color == 0xC0C0C0 && &*r.font == "Carlito"), "{r:?}");
+}
+
+#[test]
+fn libreoffice_watermark() {
+    // As LibreOffice writes it (Format > Watermark).
+    let autos = r##"<style:style style:name="Mgr1" style:family="graphic"><style:graphic-properties draw:stroke="none" draw:fill="solid" draw:fill-color="#c9211e" draw:opacity="30%" style:run-through="background" style:wrap="run-through" style:vertical-pos="middle" style:vertical-rel="page-content" style:horizontal-pos="center" style:horizontal-rel="page-content"/></style:style><style:style style:name="MP2" style:family="paragraph"><style:text-properties fo:font-family="Liberation Sans" fo:font-size="1pt"/></style:style>"##;
+    let master_pages = r##"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p><draw:custom-shape text:anchor-type="char" draw:z-index="1" draw:name="PowerPlusWaterMarkObject1" draw:style-name="Mgr1" draw:text-style-name="MP2" svg:width="15.876cm" svg:height="3.977cm" draw:transform="rotate (0.785398163397448) translate (0.98cm 16.56cm)"><text:p text:style-name="MP2">SECRETO</text:p><draw:enhanced-geometry draw:text-path="true" draw:type="fontwork-plain-text"/></draw:custom-shape>Cabecera</text:p></style:header></style:master-page>"##;
+    let b = odt(autos, "", "<text:p>Hola</text:p>", master_pages);
+    // The automatic styles of the header live in styles.xml: put them there too.
+    let b = {
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap().replacen("<office:automatic-styles>", &format!("<office:automatic-styles>{autos}"), 1);
+        q.set("styles.xml", s.into_bytes());
+        q.write().unwrap()
+    };
+    let c = to_docx(&b).unwrap();
+    assert!(!c.warnings.iter().any(|a| a.contains("formas")), "{:?}", c.warnings);
+    let d = open(&c.bytes);
+    let r = labels(&d);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert!(r[0].watermark && r[0].text == "SECRETO" && (r[0].rotation - 45.).abs() < 0.1 && r[0].color == 0xC9211E && (r[0].opacity - 0.3).abs() < 0.01 && &*r[0].font == "Liberation Sans", "{r:?}");
+    // The header text is still there.
+    let mut t = String::new();
+    document::paragraphs(d.sections[0].headers[0].as_ref().unwrap(), &mut |p| t.push_str(&p.text()));
+    assert_eq!(t, "Cabecera");
+}
+
+/// Writes the ODT of the round trip into `$PAGINA_ODT`, to look at it in LibreOffice.
+#[test]
+#[ignore]
+fn write_for_libreoffice() {
+    let Ok(path) = std::env::var("PAGINA_ODT") else { return };
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, &"Texto de prueba para ver la página. ".repeat(60), &[]).unwrap();
+    e.page_borders(s, Some(Side { thickness: 1.5, color: 0x1F4E79, style: BorderStyle::Double, space: 12. })).unwrap();
+    e.columns(s, 2).unwrap();
+    e.column_line(s, true).unwrap();
+    e.watermark(s, Some(&Watermark { text: "BORRADOR".into(), font: "Carlito".into(), color: 0xC00000, opacity: 0.5, diagonal: true })).unwrap();
+    std::fs::write(&path, from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap();
+}
+
+#[test]
+fn restarted_and_continued_lists_via_odt() {
+    use document::edit::{ParaFormat, TextPos};
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for (i, t) in ["a", "b", "medio", "c", "d", "e"].iter().enumerate() {
+        if i > 0 {
+            s = e.split(s).unwrap();
+        }
+        s = e.write(s, t, &[]).unwrap();
+    }
+    let mut ps = vec![];
+    let mut q = Some(e.start().p);
+    while let Some(x) = q {
+        ps.push(x);
+        q = e.neighbor(x, 1);
+    }
+    let s = |p: u32| (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    e.paragraphs_with((s(ps[0]).0, s(ps[1]).1), &ParaFormat::List(Some(true))).unwrap();
+    e.paragraphs_with((s(ps[3]).0, s(ps[5]).1), &ParaFormat::List(Some(true))).unwrap();
+    e.restart_list(s(ps[3]), None).unwrap();
+    e.restart_list(s(ps[5]), Some(9)).unwrap();
+    let marks = |d: &Document| {
+        let mut v = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| v.push(p.mark.as_ref().map(|m| m.text.clone()).unwrap_or_default()));
+        v
+    };
+    let docx = e.bytes().unwrap();
+    let before = marks(&open(&docx));
+    assert_eq!(before[..6], ["1.", "2.", "", "3.", "4.", "9."]);
+    let roundtrip = open(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes);
+    assert_eq!(marks(&roundtrip)[..6], before[..6]);
+}
+
+#[test]
+fn captions_via_odt() {
+    use document::edit::TextPos;
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "imagen", &[]).unwrap();
+    e.insert_caption(s, "Tabla", "Ventas").unwrap();
+    let begin = e.start().p;
+    e.insert_table_of_figures((TextPos { p: begin, i: 0 }, TextPos { p: begin, i: 0 }), "Tabla", "Índice de tablas", &|_| Some(1)).unwrap();
+    let docx = e.bytes().unwrap();
+    let o = from_docx(&docx).unwrap();
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert!(c.contains("<text:sequence-decl text:display-outline-level=\"0\" text:name=\"Tabla\"/>") && c.contains("text:name=\"Tabla\" text:formula=\"ooow:Tabla+1\" style:num-format=\"1\">1</text:sequence>"), "{c}");
+    let v = to_docx(&o.bytes).unwrap().bytes;
+    let x = part(&v, "word/document.xml");
+    assert!(x.contains("SEQ Tabla \\* ARABIC"), "{x}");
+    let mut t = vec![];
+    document::paragraphs(&open(&v).sections[0].blocks, &mut |p| t.push(p.text()));
+    assert!(t.iter().any(|t| t == "Tabla 1: Ventas"), "{t:?}");
+    assert!(t.iter().any(|t| t == "Tabla 1: Ventas\t1"), "{t:?}");
+}

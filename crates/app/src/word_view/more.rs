@@ -1,0 +1,391 @@
+//! What RustyWriter's interface needs from the view: comments in the margin, word count,
+//! headers editable in place, and access to the editor.
+use super::*;
+use render::Fonts;
+use document::edit::{Change, Editor, Selection, TextPos};
+use document::{Block, RunContent, Document, Paragraph, RevisionKind};
+use std::collections::HashMap;
+
+/// Width of the comments column to the right of the pages, in points.
+pub const BALLOON_WIDTH: f32 = 190.;
+
+/// Visible comment and where its anchor is on the screen.
+pub struct BalloonView {
+    pub comment: usize,
+    pub data: std::sync::Arc<document::Comment>,
+    /// Anchor in the text, in the window's logical pixels.
+    pub x: f32,
+    pub y: f32,
+    pub height: f32,
+    /// Right edge of the page.
+    pub right_side: f32,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Count {
+    pub words: u32,
+    pub letters: u32,
+}
+impl std::ops::AddAssign for Count {
+    fn add_assign(&mut self, o: Count) {
+        self.words += o.words;
+        self.letters += o.letters;
+    }
+}
+impl std::ops::SubAssign for Count {
+    fn sub_assign(&mut self, o: Count) {
+        self.words = self.words.saturating_sub(o.words);
+        self.letters = self.letters.saturating_sub(o.letters);
+    }
+}
+/// Words and characters of a text.
+pub fn tally(t: &str) -> Count {
+    Count { words: t.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| w.chars().any(char::is_alphanumeric)).count() as u32, letters: t.chars().filter(|c| !c.is_control()).count() as u32 }
+}
+/// Text of a paragraph that counts between two positions: without what was deleted.
+fn live_text(p: &Paragraph, from: u32, until: u32) -> String {
+    let mut s = String::new();
+    let mut q = 0u32;
+    for t in &p.chunks {
+        let end = q + t.content.len() as u32;
+        let (a, b) = (from.max(q), until.min(end));
+        if a < b && !t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted) {
+            match &t.content {
+                RunContent::Text(x) => s.push_str(x.get((a - q) as usize..(b - q) as usize).unwrap_or("")),
+                RunContent::Note(_) | RunContent::Object(_) => {}
+                _ => s.push(' '),
+            }
+        }
+        q = end;
+    }
+    s
+}
+fn count_paragraph(p: &Paragraph) -> Count {
+    tally(&live_text(p, 0, u32::MAX))
+}
+
+/// Count of the document body: per paragraph, so only the one that changes is redone.
+#[derive(Default)]
+pub struct WordCounts {
+    by: HashMap<u32, Count>,
+    total: Option<Count>,
+    sel: Option<((TextPos, TextPos), Count)>,
+}
+impl WordCounts {
+    /// Records what changed; whatever is unknown is counted again when asked for.
+    pub fn change(&mut self, c: Change, d: &Document) {
+        self.sel = None;
+        match c {
+            Change::Nothing | Change::Comments => {}
+            Change::Paragraph(s, b) => {
+                let Some(Block::Paragraph(p)) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
+                    self.total = None;
+                    return;
+                };
+                let fresh = count_paragraph(p);
+                if let (Some(t), Some(former)) = (&mut self.total, self.by.insert(p.id, fresh)) {
+                    *t -= former;
+                    *t += fresh;
+                } else {
+                    self.total = None;
+                }
+            }
+            // The first half keeps the paragraph's id; the second is new.
+            Change::Split(s, b) => {
+                let bl = d.sections.get(s).map(|x| &x.blocks[..]).unwrap_or_default();
+                let (Some(Block::Paragraph(p)), Some(Block::Paragraph(q))) = (bl.get(b), bl.get(b + 1)) else {
+                    self.total = None;
+                    return;
+                };
+                let (a, n) = (count_paragraph(p), count_paragraph(q));
+                match (&mut self.total, self.by.insert(p.id, a)) {
+                    (Some(t), Some(former)) if self.by.insert(q.id, n).is_none() => {
+                        *t -= former;
+                        *t += a;
+                        *t += n;
+                    }
+                    _ => self.total = None,
+                }
+            }
+            Change::All => self.total = None,
+        }
+    }
+    fn total(&mut self, d: &Document) -> Count {
+        if let Some(t) = self.total {
+            return t;
+        }
+        self.by.clear();
+        let mut t = Count::default();
+        for s in &d.sections {
+            document::paragraphs(&s.blocks, &mut |p| {
+                let c = count_paragraph(p);
+                t += c;
+                self.by.insert(p.id, c);
+            });
+        }
+        self.total = Some(t);
+        t
+    }
+}
+fn thousands(n: u32) -> String {
+    let s = n.to_string();
+    let mut o = String::new();
+    // English groups thousands with a comma, Spanish with a dot.
+    let sep = if crate::lang::english() { ',' } else { '.' };
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            o.push(sep);
+        }
+        o.push(c);
+    }
+    o
+}
+fn words(n: u32) -> String {
+    format!("{} {}", thousands(n), crate::lang::tr(if n == 1 { "palabra" } else { "palabras" }))
+}
+
+impl WordView {
+    pub fn editor(&self) -> Option<&Editor> {
+        self.editing.as_ref().map(|e| &e.ed)
+    }
+    pub fn editor_mut(&mut self) -> Option<&mut Editor> {
+        self.editing.as_mut().map(|e| &mut e.ed)
+    }
+    pub fn current_selection(&self) -> Option<Selection> {
+        self.selection().ok()
+    }
+    /// Lays out everything again, because of a change in what is shown.
+    pub fn relayout(&mut self, f: &mut Fonts) {
+        let Some(e) = &mut self.editing else { return };
+        e.ed.force_full();
+        let s = self.selection().ok();
+        let (x, y) = (self.x, self.y);
+        let s = s.unwrap_or_else(|| {
+            let i = self.editing.as_ref().map(|e| e.ed.start()).unwrap_or_default();
+            (i, i)
+        });
+        let before = self.sel;
+        self.redo(f, s);
+        if before.is_none() {
+            self.sel = None;
+        }
+        self.scroll_to(false, x);
+        self.scroll_to(true, y);
+    }
+    /// Puts the cursor at a position in the document and shows it.
+    pub fn go_to_pos(&mut self, s: Selection) {
+        self.cursor_moved();
+        self.set_sel(s);
+    }
+
+    /// The selection as HTML, to copy it with formatting.
+    pub fn selection_html(&self) -> Option<String> {
+        let s = self.selection().ok().filter(|s| s.0 != s.1)?;
+        Some(self.editor()?.html_of(s))
+    }
+    /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
+    pub fn export(&self, ext: &str, title: &str) -> Option<Result<Vec<u8>, String>> {
+        if !matches!(ext, "txt" | "html" | "htm" | "rtf") {
+            return None;
+        }
+        let Some(e) = self.editor() else { return Some(Err("el documento no se puede leer para exportarlo".into())) };
+        let t = title.rsplit_once('.').map_or(title, |x| x.0);
+        Some(Ok(match ext {
+            "txt" => document::export::plain_text(&e.doc),
+            "rtf" => document::rtf::rtf(&e.doc),
+            _ => document::export::html(&e.doc, t),
+        }
+        .into_bytes()))
+    }
+
+    // ---------- Word count ----------
+
+    /// Words and characters of the document and of the selection, for the bottom bar.
+    pub fn word_count(&mut self) -> Option<String> {
+        let sel = self.selection().ok();
+        let e = self.editing.as_ref()?;
+        let total = self.count.total(&e.ed.doc);
+        let selected = match sel.filter(|s| s.0 != s.1) {
+            Some(s) => {
+                let s = e.ed.normalized(s);
+                match self.count.sel {
+                    Some((k, c)) if k == s => Some(c),
+                    _ => {
+                        let mut c = Count::default();
+                        let mut p = Some(s.0.p);
+                        let mut n = 0;
+                        while let Some(q) = p {
+                            if let Some(para) = e.ed.paragraph(q) {
+                                let (d, h) = (if q == s.0.p { s.0.i } else { 0 }, if q == s.1.p { s.1.i } else { u32::MAX });
+                                c += tally(&live_text(para, d, h));
+                            }
+                            n += 1;
+                            if q == s.1.p || n > 200_000 {
+                                break;
+                            }
+                            p = e.ed.neighbor(q, 1);
+                        }
+                        self.count.sel = Some((s, c));
+                        Some(c)
+                    }
+                }
+            }
+            None => None,
+        };
+        Some(match selected {
+            Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
+            None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
+        })
+    }
+
+    // ---------- Comments in the margin ----------
+
+    /// Comments column on the right, if any page has them.
+    pub(super) fn measure_balloons(&mut self) {
+        self.extra = if self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
+    }
+    /// Comments of the visible pages, with their anchor on the screen.
+    pub fn balloons(&self) -> Vec<BalloonView> {
+        let mut v = vec![];
+        if self.extra == 0. || self.pages.is_empty() {
+            return v;
+        }
+        let k = self.k();
+        let [_, ay, _, ah] = self.area;
+        let mut i = self.page_at(self.y);
+        while i < self.pages.len() {
+            let (x, y) = self.origin(i);
+            if y > ay + ah {
+                break;
+            }
+            let g = &self.pages[i];
+            for b in &g.balloons {
+                v.push(BalloonView { comment: b.comment, data: b.data.clone(), x: x + b.x * k, y: y + b.y * k, height: b.h * k, right_side: x + g.width * k });
+            }
+            i += 1;
+        }
+        v
+    }
+    pub fn zoom_real(&self) -> f32 {
+        self.k()
+    }
+
+    // ---------- Headers and footers in place ----------
+
+    /// Whether a text on the page can be touched now: headers and footers only while editing them.
+    pub(super) fn accepts(&self, p: u32) -> bool {
+        match &self.editing {
+            Some(e) if p != 0 => e.ed.in_story(p) == self.in_story,
+            _ => true,
+        }
+    }
+    /// Double click on a header or footer edits it; a click on the text goes back to the body.
+    pub(super) fn touch_story(&mut self, x: f32, y: f32, times: u32) {
+        let Some(e) = &self.editing else { return };
+        let Some((page_idx, px, py)) = self.in_page(x, y) else { return };
+        let far = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
+        let near = self.pages[page_idx].texts.iter().filter(|t| t.source.p != 0).min_by(|a, b| {
+            let d = |t: &PageText| far(py, t.y, t.h) * 100. + far(px, t.x, t.w);
+            d(a).total_cmp(&d(b))
+        });
+        let Some(t) = near else { return };
+        let area = e.ed.in_story(t.source.p);
+        let inside = far(py, t.y, t.h) < 4.;
+        if area && times >= 2 && inside {
+            self.in_story = true;
+        } else if !area && self.in_story && inside {
+            self.in_story = false;
+        }
+    }
+    /// Double click in the gap above or below a page: header (`false`) or footer (`true`).
+    pub fn story_gap(&self, x: f32, y: f32) -> Option<bool> {
+        let e = self.editing.as_ref()?;
+        let (page_idx, px, py) = self.in_page(x, y)?;
+        let g = &self.pages[page_idx];
+        if px < 0. || px > g.width || py < 0. || py > g.height {
+            return None;
+        }
+        // The page's section: that of the first body text it has.
+        let p = g.texts.iter().find(|t| t.source.p != 0 && e.ed.in_body(t.source.p))?.source.p;
+        let s = e.ed.doc.sections.get(e.ed.section_of(p))?;
+        if py < s.margin[0] {
+            Some(false)
+        } else if py > s.height - s.margin[2] {
+            Some(true)
+        } else {
+            None
+        }
+    }
+    pub fn editing_story(&self) -> bool {
+        self.in_story
+    }
+    pub fn leave_story(&mut self) {
+        self.in_story = false;
+    }
+    pub fn enter_story(&mut self) {
+        self.in_story = true;
+    }
+    /// On-screen box of the headers and footers of the visible pages, to outline them.
+    pub fn story_boxes(&self) -> Vec<(Rect, bool)> {
+        let mut v = vec![];
+        let Some(e) = self.editing.as_ref().filter(|_| self.in_story) else { return v };
+        let k = self.k();
+        let [_, ay, _, ah] = self.area;
+        let mut i = self.page_at(self.y);
+        while i < self.pages.len() {
+            let (x, y) = self.origin(i);
+            if y > ay + ah {
+                break;
+            }
+            let g = &self.pages[i];
+            let middle = g.height / 2.;
+            for footer in [false, true] {
+                let ts: Vec<&PageText> = g.texts.iter().filter(|t| t.source.p != 0 && e.ed.in_story(t.source.p) && (t.y > middle) == footer).collect();
+                if ts.is_empty() {
+                    continue;
+                }
+                let y0 = ts.iter().map(|t| t.y).fold(f32::MAX, f32::min);
+                let y1 = ts.iter().map(|t| t.y + t.h).fold(0., f32::max);
+                v.push(([x, y + y0 * k - 3., g.width * k, (y1 - y0) * k + 6.], footer));
+            }
+            i += 1;
+        }
+        v
+    }
+    /// Page of each body paragraph (the first one it appears on), counting from 1.
+    pub fn paragraph_pages(&self) -> HashMap<u32, usize> {
+        let mut m = HashMap::new();
+        for (i, g) in self.pages.iter().enumerate() {
+            for t in &g.texts {
+                if t.source.p != 0 {
+                    m.entry(t.source.p).or_insert(i + 1);
+                }
+            }
+        }
+        m
+    }
+    /// Page of the cursor, counting from 1.
+    pub fn cursor_page(&self) -> usize {
+        self.sel.map_or(self.current_page(), |s| s.1.page_idx) + 1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn counts_words_and_chars() {
+        assert_eq!(tally("Hola, mundo  bonito"), Count { words: 3, letters: 19 });
+        assert_eq!(tally(" — ¿y? "), Count { words: 1, letters: 7 });
+        assert_eq!(tally(""), Count::default());
+        assert_eq!(thousands(1234567), "1.234.567");
+    }
+    #[test]
+    fn thousands_in_english() {
+        crate::lang::set_global(crate::lang::Lang::En);
+        assert_eq!(thousands(1695), "1,695");
+        assert_eq!(thousands(999), "999");
+        crate::lang::set_global(crate::lang::Lang::Es);
+        assert_eq!(thousands(1695), "1.695");
+    }
+}

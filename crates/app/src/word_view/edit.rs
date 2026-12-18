@@ -1,0 +1,480 @@
+//! Cursor, movements and changes on the open document.
+use super::*;
+use crate::ui::{Appearance, Key};
+use render::Fonts;
+use document::edit::{Change, Editor, CharFormat, Clip, Selection, TextPos};
+use document::{Align, RunContent, PropC};
+mod writer_layout;
+pub use writer_layout::{ColumnBorder, NavChanges, ObjectView};
+pub(super) mod merge;
+
+mod equation;
+
+/// What is needed to edit. It exists once the cursor is placed.
+pub(super) struct EditState {
+    pub(super) ed: Editor,
+    styles: Vec<(String, String)>,
+    /// Formatting chosen for the next thing typed.
+    pending: Vec<CharFormat>,
+    /// Column kept when moving up and down.
+    column: Option<f32>,
+    checkpoints: layout::Checkpoints,
+    /// Layout in another thread and changes for the navigator.
+    background: writer_layout::Background,
+}
+
+/// Distance from the start of the text to a byte.
+pub(super) fn x_of(t: &PageText, b: usize) -> f32 {
+    if b == 0 {
+        0.
+    } else if b >= t.shape.text.len() {
+        t.w.max(t.shape.width * t.size)
+    } else {
+        t.shape.x_of(b) * t.size
+    }
+}
+
+impl WordView {
+    /// It can be edited. The pages are the same, and now each text knows where it comes from.
+    pub fn set_editor(&mut self, mut ed: Editor, f: &mut Fonts) {
+        let (p, checkpoints) = layout::layout_editable(&ed.doc, f);
+        ed.take_change();
+        let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());
+        let sel = self.sel.filter(|_| equal);
+        let matches = std::mem::take(&mut self.matches);
+        self.set_pages(p);
+        if equal {
+            self.matches = matches;
+        }
+        let styles = ed.styles();
+        self.sel = sel;
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default() }));
+    }
+    pub fn is_editing(&self) -> bool {
+        self.editing.is_some()
+    }
+    /// The document being edited, whose paragraphs carry ids.
+    pub fn document(&self) -> Option<&document::Document> {
+        self.editing.as_ref().map(|e| &e.ed.doc)
+    }
+    pub fn is_modified(&self) -> bool {
+        self.editing.as_ref().is_some_and(|e| e.ed.is_modified())
+    }
+    pub fn mark_saved(&mut self) {
+        if let Some(e) = &mut self.editing {
+            e.ed.mark_saved()
+        }
+    }
+    /// State of the document, to know whether it has changed since the last copy.
+    pub fn version(&self) -> Option<u64> {
+        self.editing.as_ref().map(|e| e.ed.version())
+    }
+    pub fn unsaved(&mut self) {
+        if let Some(e) = &mut self.editing {
+            e.ed.unsaved()
+        }
+    }
+    pub fn bytes(&mut self) -> Result<Vec<u8>, String> {
+        self.editing.as_mut().ok_or("sin cambios")?.ed.bytes()
+    }
+    pub fn styles(&self) -> Vec<String> {
+        self.editing.iter().flat_map(|e| &e.styles).map(|e| e.1.clone()).collect()
+    }
+    pub fn style(&self, i: usize) -> Option<String> {
+        Some(self.editing.as_ref()?.styles.get(i)?.0.clone())
+    }
+    pub fn to_start(&mut self) {
+        if let Some(s) = self.editing.as_ref().map(|e| e.ed.start()) {
+            self.set_sel((s, s));
+        }
+    }
+
+    // ---------- Between what is shown and the document ----------
+
+    /// Document position of a point on the page. There is none in what is not edited.
+    pub(super) fn position(&self, p: Pos) -> Option<TextPos> {
+        let v = &self.pages.get(p.page_idx)?.texts;
+        let t = v.get(p.txt)?;
+        if t.source.p != 0 {
+            return Some(TextPos { p: t.source.p, i: t.position(p.byte) });
+        }
+        // A list's marker counts as the start of its text.
+        v[p.txt..].iter().take_while(|x| (x.y - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
+    }
+    /// The nearest editable text forwards or backwards.
+    fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {
+        if let Some(s) = self.position(p) {
+            return Some(s);
+        }
+        let mut v = self.pages.iter().enumerate().flat_map(|(i, g)| g.texts.iter().enumerate().map(move |(q, t)| ((i, q), t))).filter(|x| x.1.source.p != 0);
+        if back {
+            v.take_while(|x| x.0 <= (p.page_idx, p.txt)).last().map(|x| TextPos { p: x.1.source.p, i: x.1.until() })
+        } else {
+            v.find(|x| x.0 >= (p.page_idx, p.txt)).map(|x| TextPos { p: x.1.source.p, i: x.1.source.begin })
+        }
+    }
+    fn pos_of(&self, s: TextPos) -> Option<Pos> {
+        let mut best: Option<(u32, Pos)> = None;
+        // A header appears on many pages: look first on the cursor's page.
+        let n = self.pages.len();
+        let from = match &self.editing {
+            Some(e) if e.ed.in_story(s.p) => self.sel.map_or(0, |x| x.1.page_idx.min(n.saturating_sub(1))),
+            _ => 0,
+        };
+        for page_idx in (from..n).chain(0..from) {
+            let g = &self.pages[page_idx];
+            for (txt, t) in g.texts.iter().enumerate().filter(|x| x.1.source.p == s.p) {
+                let (a, b) = (t.source.begin, t.until());
+                let byte = |i: u32| if t.source.fixed { (i > a) as usize } else { (i - a) as usize };
+                if a <= s.i && (s.i < b || a == b && a == s.i) {
+                    return Some(Pos { page_idx, txt, byte: byte(s.i) });
+                }
+                // Otherwise, the end of the last thing before it.
+                if b <= s.i && best.is_none_or(|m| m.0 <= b) {
+                    best = Some((b, Pos { page_idx, txt, byte: byte(b) }));
+                }
+                if best.is_none() {
+                    best = Some((0, Pos { page_idx, txt, byte: 0 }));
+                }
+            }
+        }
+        best.map(|m| m.1)
+    }
+    pub(super) fn selection(&self) -> Result<Selection, String> {
+        const M: &str = "Pon el cursor en el texto del documento";
+        let (a, b) = self.sel.ok_or(M)?;
+        if a == b {
+            let s = self.position(a).ok_or(M)?;
+            return Ok((s, s));
+        }
+        let (x, y) = (self.pos_near(a, a > b).ok_or(M)?, self.pos_near(b, b > a).ok_or(M)?);
+        Ok((x, y))
+    }
+    pub(super) fn set_sel(&mut self, s: Selection) {
+        self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        self.reveal_cursor();
+    }
+    /// Box of the cursor on the page.
+    pub(super) fn cursor(&self) -> Option<(usize, Rect)> {
+        let (a, b) = self.sel?;
+        let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
+        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| (b.page_idx, [t.x + x_of(t, b.byte), t.y, 0., t.h]))
+    }
+    /// Scrolls just enough for the cursor to be visible.
+    pub(super) fn reveal_cursor(&mut self) {
+        let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
+        let Some(t) = self.pages.get(b.page_idx).and_then(|g| g.texts.get(b.txt)) else { return };
+        let k = self.k();
+        let (y, h) = (self.top(b.page_idx) + (t.y * k) as f64, (t.h * k) as f64);
+        let x = self.origin(b.page_idx).0 + (t.x + x_of(t, b.byte)) * k;
+        let height = self.area[3] as f64;
+        if y < self.y + 8. {
+            self.scroll_to(true, y - 30.);
+        } else if y + h > self.y + height - 8. {
+            self.scroll_to(true, y + h - height + 30.);
+        }
+        let [ax, _, aw, _] = self.area;
+        if x < ax + 8. {
+            self.shift((x - ax - 40.) as f64, 0.);
+        } else if x > ax + aw - 8. {
+            self.shift((x - ax - aw + 40.) as f64, 0.);
+        }
+    }
+
+    // ---------- Changes ----------
+
+    /// Makes a change and lays out the pages again.
+    pub fn edit(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> Result<(), String> {
+        let s = self.selection()?;
+        let e = self.editing.as_mut().ok_or("sin editor")?;
+        (e.column, e.pending) = (None, vec![]);
+        let r = op(&mut e.ed, s)?;
+        self.redo(f, r);
+        Ok(())
+    }
+    pub(super) fn redo(&mut self, f: &mut Fonts, s: Selection) {
+        let Some(e) = &mut self.editing else { return };
+        let mut p = std::mem::take(&mut self.pages);
+        let c = e.ed.take_change();
+        e.background.change(c);
+        self.count.change(c, &e.ed.doc);
+        let done = match c {
+            Change::Nothing => true,
+            Change::Paragraph(i, b) => layout::relayout(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
+            Change::Split(i, b) => layout::relayout_split(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
+            Change::Comments => {
+                layout::refresh_balloons(&e.ed.doc, &mut p);
+                true
+            }
+            Change::All => false,
+        };
+        if !done {
+            (p, e.checkpoints) = layout::layout_editable(&e.ed.doc, f);
+        }
+        self.set_pages(p);
+        self.set_sel(s);
+    }
+    pub fn write(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
+        let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
+        self.edit(f, |e, sel| e.write(sel, s, &v))
+    }
+    /// Formats the selection, or whatever is typed next.
+    pub fn format_value(&mut self, f: &mut Fonts, v: CharFormat) -> Result<(), String> {
+        let s = self.selection()?;
+        if s.0 != s.1 {
+            return self.edit(f, |e, s| e.format_value(s, &[v]));
+        }
+        let Some(e) = &mut self.editing else { return Ok(()) };
+        if e.ed.len(s.0.p) == 0 {
+            return self.edit(f, |e, s| e.format_value(s, &[v]));
+        }
+        e.pending.retain(|x| std::mem::discriminant(x) != std::mem::discriminant(&v));
+        e.pending.push(v);
+        Ok(())
+    }
+    pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
+        let Some(s) = self.editing.as_mut().and_then(|e| e.ed.undo(redo)) else { return false };
+        self.redo(f, s);
+        true
+    }
+    pub fn refresh_styles(&mut self) {
+        if let Some(e) = &mut self.editing {
+            e.styles = e.ed.styles();
+        }
+    }
+    pub fn crop(&self) -> Option<Clip> {
+        self.editing.as_ref()?.ed.copy(self.selection().ok()?)
+    }
+    /// Replaces the current match or all of them. Returns how many.
+    pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, all: bool) -> Result<usize, String> {
+        let only = if all {
+            None
+        } else {
+            let Some((i, v)) = self.matches.get(self.which) else { return Ok(0) };
+            let q = v.first().ok_or("sin resultados")?;
+            Some(self.position(Pos { page_idx: *i, txt: q.0, byte: q.1 }).ok_or("los encabezados, pies y notas no se editan aquí")?)
+        };
+        let e = self.editing.as_mut().ok_or("sin editor")?;
+        e.ed.search = self.search;
+        let s = only.unwrap_or(e.ed.start());
+        let (n, s) = e.ed.replace(de, a, only, (s, s))?;
+        let (x, y, sel) = (self.x, self.y, self.sel);
+        self.redo(f, s);
+        if all {
+            self.sel = sel.filter(|s| s.0 == s.1).and_then(|_| None);
+        }
+        self.scroll_to(false, x);
+        self.scroll_to(true, y);
+        Ok(n)
+    }
+    /// Results that start at the cursor or after it, to keep replacing.
+    pub fn next_after_cursor(&mut self) {
+        let Some((_, p)) = self.sel else { return };
+        self.which = self.matches.iter().position(|h| h.1.first().is_some_and(|q| (h.0, q.0, q.1) >= (p.page_idx, p.txt, p.byte))).unwrap_or(0);
+        self.next(0);
+    }
+    pub fn in_table(&self) -> bool {
+        let Ok(s) = self.selection() else { return false };
+        self.editing.as_ref().is_some_and(|e| e.ed.in_table(s.1.p))
+    }
+    pub fn in_list(&self) -> bool {
+        self.prop(|p, _| p.prop.num.is_some() && p.mark.is_some()).unwrap_or(false)
+    }
+    /// At the start of a paragraph, with nothing selected.
+    pub fn at_line_start(&self) -> bool {
+        self.selection().is_ok_and(|s| s.0 == s.1 && s.0.i == 0)
+    }
+
+    // ---------- Formatting of the selection ----------
+
+    pub(crate) fn area(&self, footer: bool) -> Option<(String, bool, bool)> {
+        let e = self.editing.as_ref()?;
+        Some(e.ed.area(self.selection().ok()?.1.p, footer))
+    }
+    /// Section the cursor is in.
+    pub(crate) fn section(&self) -> Option<&document::Section> {
+        let e = self.editing.as_ref()?;
+        let p = self.selection().ok()?.1.p;
+        e.ed.doc.sections.get(e.ed.section_of(p))
+    }
+    fn prop<T>(&self, f: impl FnOnce(&document::Paragraph, &PropC) -> T) -> Option<T> {
+        let e = self.editing.as_ref()?;
+        let (a, b) = e.ed.normalized(self.selection().ok()?);
+        let p = e.ed.paragraph(a.p)?;
+        // With something selected, its start decides; otherwise, the character to the left.
+        let i = if a != b { a.i + 1 } else { a.i.max(1) };
+        let mut q = 0;
+        let mut c = None;
+        for t in &p.chunks {
+            q += t.content.len() as u32;
+            if matches!(t.content, RunContent::Text(_)) {
+                c = Some(&t.prop);
+            }
+            if q >= i {
+                break;
+            }
+        }
+        Some(f(p, c.unwrap_or(&p.end)))
+    }
+    pub(crate) fn appearance(&self) -> Appearance {
+        let mut a = self
+            .prop(|p, c| Appearance {
+                font: c.font.to_string(),
+                size: c.size,
+                bold: c.bold,
+                italic: c.italic,
+                underline: c.underline.is_some(),
+                strike: c.strike,
+                color: c.color,
+                fill: c.background,
+                align: match p.prop.align {
+                    Align::Left => 0,
+                    Align::Center => 1,
+                    Align::Right => 2,
+                    Align::Justified => 3,
+                },
+                list: p.mark.as_ref().filter(|_| p.prop.num.is_some()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
+                paragraph: Some(p.prop.style.clone()),
+                ..Default::default()
+            })
+            .unwrap_or_default();
+        a.paragraph.get_or_insert_default();
+        if let Some(e) = &self.editing {
+            a.can = e.ed.can();
+            let k = a.paragraph.take().unwrap_or_default();
+            let name = e.styles.iter().find(|x| x.0 == k).map(|x| x.1.clone());
+            a.paragraph = Some(name.unwrap_or(if k.is_empty() { "Normal".into() } else { k }));
+            for f in &e.pending {
+                match f {
+                    CharFormat::Bold(b) => a.bold = *b,
+                    CharFormat::Italic(b) => a.italic = *b,
+                    CharFormat::Underline(b) => a.underline = *b,
+                    CharFormat::Strike(b) => a.strike = *b,
+                    CharFormat::Size(t) => a.size = *t,
+                    CharFormat::Font(s) => a.font = s.clone(),
+                    CharFormat::Color(c) => a.color = *c,
+                    CharFormat::Background(c) => a.fill = *c,
+                    CharFormat::Clear => {}
+                }
+            }
+        }
+        a
+    }
+
+    // ---------- Movements ----------
+
+    /// Editable texts on the same line as a position.
+    fn line(&self, p: Pos) -> Vec<usize> {
+        let v = &self.pages[p.page_idx].texts;
+        let t = &v[p.txt];
+        let m = t.y + t.h / 2.;
+        (0..v.len()).filter(|i| v[*i].source.p == t.source.p && t.source.p != 0 && (v[*i].y + v[*i].h / 2. - m).abs() < t.h.min(v[*i].h) / 2.).collect()
+    }
+    /// Position closest to a column, on the line above or below.
+    fn vertical(&self, p: Pos, x: f32, d: i32) -> Option<Pos> {
+        let t = self.pages.get(p.page_idx)?.texts.get(p.txt)?;
+        let m = t.y + t.h / 2.;
+        let best = |page_idx: usize, from: Option<f32>, same: Option<u32>| {
+            let v = &self.pages[page_idx].texts;
+            let c = || v.iter().enumerate().filter(|(_, o)| o.source.p != 0 && same.is_none_or(|q| q == o.source.p)).map(|(i, o)| (i, o, (o.y + o.h / 2.) * d as f32)).filter(|o| from.is_none_or(|m| o.2 > m * d as f32 + t.h.min(o.1.h) / 2.));
+            let near = c().map(|o| o.2).min_by(f32::total_cmp)?;
+            let far = |o: &PageText| if x < o.x { o.x - x } else { (x - o.x - o.w).max(0.) };
+            c().filter(|o| o.2 < near + 2.).min_by(|a, b| far(a.1).total_cmp(&far(b.1))).map(|o| o.0)
+        };
+        let (page_idx, txt) = best(p.page_idx, Some(m), Some(t.source.p))
+            .or_else(|| best(p.page_idx, Some(m), None))
+            .map(|i| (p.page_idx, i))
+            .or_else(|| {
+                let mut g = p.page_idx as i32 + d;
+                while let Some(q) = usize::try_from(g).ok().filter(|q| *q < self.pages.len()) {
+                    if let Some(i) = best(q, None, None) {
+                        return Some((q, i));
+                    }
+                    g += d;
+                }
+                None
+            })?;
+        Some(Pos { page_idx, txt, byte: self.byte_at(&self.pages[page_idx].texts[txt], x) })
+    }
+    /// Moves the cursor. Returns whether the key was a movement key.
+    pub fn move_cursor(&mut self, k: Key, extend: bool, ctrl: bool) -> bool {
+        let Ok(sel) = self.selection() else { return false };
+        let Some((a, b)) = self.sel else { return false };
+        let Some(e) = &self.editing else { return false };
+        let col = e.column;
+        let falls = |s: TextPos, d: i32| -> TextPos {
+            let t = e.ed.logical(s.p);
+            if d < 0 && s.i == 0 {
+                return e.ed.neighbor(s.p, -1).map_or(s, |p| TextPos { p, i: e.ed.len(p) });
+            }
+            if d > 0 && s.i as usize >= t.len() {
+                return e.ed.neighbor(s.p, 1).map_or(s, |p| TextPos { p, i: 0 });
+            }
+            TextPos { p: s.p, i: document::edit::skip(&t, s.i as usize, d, ctrl) as u32 }
+        };
+        let mut new_col = None;
+        let pos = match k {
+            Key::Left | Key::Right => {
+                let d = if k == Key::Left { -1 } else { 1 };
+                // With something selected, it goes to its edge.
+                let s = if sel.0 != sel.1 && !extend {
+                    let o = e.ed.normalized(sel);
+                    if d < 0 { o.0 } else { o.1 }
+                } else {
+                    falls(sel.1, d)
+                };
+                self.pos_of(s)
+            }
+            Key::Up | Key::Down if ctrl => {
+                let d = if k == Key::Up { -1 } else { 1 };
+                let s = if d < 0 && sel.1.i > 0 { TextPos { i: 0, ..sel.1 } } else { e.ed.neighbor(sel.1.p, d).map_or(sel.1, |p| TextPos { p, i: 0 }) };
+                self.pos_of(s)
+            }
+            Key::Up | Key::Down | Key::PageUp | Key::PageDown => {
+                let t = &self.pages[b.page_idx].texts[b.txt];
+                let x = col.unwrap_or(t.x + x_of(t, b.byte));
+                new_col = Some(x);
+                let d = if matches!(k, Key::Up | Key::PageUp) { -1 } else { 1 };
+                if matches!(k, Key::PageUp | Key::PageDown) {
+                    let (_, oy) = self.origin(b.page_idx);
+                    let (ox, _) = self.origin(b.page_idx);
+                    let y = oy + (t.y + t.h / 2.) * self.k() + d as f32 * self.area[3] * 0.9;
+                    self.editable_pos(ox + x * self.k(), y)
+                } else {
+                    self.vertical(b, x, d)
+                }
+                .or(Some(b))
+            }
+            Key::Home | Key::End if ctrl => {
+                let s = if k == Key::Home { e.ed.start() } else { e.ed.final_() };
+                self.pos_of(s)
+            }
+            Key::Home => self.line(b).first().map(|i| Pos { txt: *i, byte: 0, ..b }),
+            Key::End => {
+                let v = &self.pages[b.page_idx].texts;
+                let l = self.line(b);
+                // Without the space or the break the line ends with.
+                let useful = l.iter().rev().find(|i| !(v[**i].shape.text.chars().all(char::is_whitespace) && v[**i].following != After::Tab));
+                let last = l.last().copied();
+                let para_end = last.is_some_and(|i| v[i].following == After::Paragraph && !(v[i].source.fixed && v[i].shape.text.is_empty()));
+                (if para_end { last } else { useful.copied().or(last.filter(|i| !v[*i].source.fixed)).or(Some(b.txt)) }).map(|i| Pos { txt: i, byte: if v[i].source.fixed { 1 } else { v[i].shape.text.len() }, ..b })
+            }
+            _ => return false,
+        };
+        let Some(p) = pos else { return true };
+        self.sel = Some((if extend { a } else { p }, p));
+        if let Some(e) = &mut self.editing {
+            (e.column, e.pending) = (new_col, vec![]);
+            e.ed.close_group();
+        }
+        self.reveal_cursor();
+        true
+    }
+    /// Forgets what depended on where the cursor was.
+    pub(super) fn cursor_moved(&mut self) {
+        if let Some(e) = &mut self.editing {
+            (e.column, e.pending) = (None, vec![]);
+            e.ed.close_group();
+        }
+    }
+}

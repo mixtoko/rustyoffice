@@ -1,0 +1,432 @@
+//! What is done with a whole sheet: hide it, move it, copy it, its tab color,
+//! its print area and its protection.
+use crate::edit::{err, Editor, R};
+use crate::functions::quote_sheet;
+use crate::dump::{around, insert, ORDER};
+use crate::{Workbook, Name, Range};
+use ooxml::tree::{Tree, Elem, Child};
+use ooxml::parts::{add_part, edit};
+use std::sync::Arc;
+
+pub(crate) const WORKBOOK: &[&str] = &[
+    "fileVersion", "fileSharing", "workbookPr", "workbookProtection", "bookViews", "sheets", "functionGroups", "externalReferences", "definedNames", "calcPr",
+    "oleSize", "customWorkbookViews", "pivotCaches",
+];
+/// What a sheet copy does not take along: it points to parts that cannot be shared.
+const NOT_COPIED: &[&str] = &["drawing", "legacyDrawing", "legacyDrawingHF", "picture", "oleObjects", "controls", "tableParts", "webPublishItems"];
+const AREA: &str = "_xlnm.Print_Area";
+
+impl Editor {
+    pub(crate) fn workbook_xml<T>(&mut self, f: impl FnOnce(&mut Tree) -> T) -> R<T> {
+        let p = self.workbook_part.clone();
+        edit(&mut self.package, &p, |a| Ok(f(a))).map_err(err)
+    }
+    /// The sheet positions stored by the workbook, with a different order.
+    fn permute(&mut self, fresh: &dyn Fn(usize) -> usize) -> R<()> {
+        self.workbook_xml(|a| {
+            let move_to = |e: &mut Elem, k: &str| {
+                if let Some(i) = e.attr(k).and_then(|i| i.parse::<usize>().ok()) {
+                    e.set_attr(k, &fresh(i).to_string());
+                }
+            };
+            if let Some(n) = a.root.child_mut("definedNames") {
+                n.elems_mut().for_each(|e| move_to(e, "localSheetId"));
+            }
+            if let Some(v) = a.root.child_mut("bookViews") {
+                for e in v.elems_mut() {
+                    move_to(e, "activeTab");
+                    move_to(e, "firstSheet");
+                }
+            }
+        })
+    }
+
+    pub fn hide_sheet(&mut self, l: &mut Workbook, i: usize, hide: bool) -> R<()> {
+        if self.is_csv() {
+            return Err("Un CSV solo tiene una hoja".into());
+        }
+        self.structure_unlocked(l)?;
+        let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
+        if h.hidden == hide {
+            return Ok(());
+        }
+        if hide && l.sheets.iter().enumerate().filter(|(j, h)| *j != i && !h.hidden).count() == 0 {
+            return Err("El libro necesita al menos una hoja a la vista".into());
+        }
+        let visible = l.sheets.iter().enumerate().find(|(j, h)| *j != i && !h.hidden).map_or(0, |x| x.0);
+        self.whole(l, (if hide { visible } else { i }, Range::single(0, 0)), |s, l| {
+            s.sheet_xml(|v, _| {
+                if let Some(e) = v.get_mut(i) {
+                    if hide {
+                        e.set_attr("state", "hidden");
+                    } else {
+                        e.remove_attr("state");
+                    }
+                }
+            })?;
+            // The tab active on opening cannot be a hidden one.
+            s.workbook_xml(|a| {
+                if let Some(v) = a.root.child_mut("bookViews") {
+                    for e in v.elems_mut() {
+                        if hide && e.attr("activeTab").and_then(|x| x.parse::<usize>().ok()).unwrap_or(0) == i {
+                            e.set_attr("activeTab", &visible.to_string());
+                        }
+                        if e.attr("firstSheet").and_then(|x| x.parse::<usize>().ok()).is_some_and(|x| x >= i) {
+                            e.remove_attr("firstSheet");
+                        }
+                    }
+                }
+            })?;
+            Arc::make_mut(&mut l.sheets[i]).hidden = hide;
+            if hide && l.active == i {
+                l.active = visible;
+            }
+            Ok(())
+        })
+    }
+
+    /// Moves sheet `i` to position `a`.
+    pub fn move_sheet(&mut self, l: &mut Workbook, i: usize, a: usize) -> R<()> {
+        let n = l.sheets.len();
+        if i >= n || a >= n {
+            return Err("No existe esa hoja".into());
+        }
+        if i == a {
+            return Ok(());
+        }
+        self.structure_unlocked(l)?;
+        if l.sheets.iter().any(|h| !h.pivots.is_empty()) {
+            return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
+        }
+        let fresh = move |k: usize| match k {
+            k if k == i => a,
+            k if i < a && k > i && k <= a => k - 1,
+            k if a < i && k >= a && k < i => k + 1,
+            k => k,
+        };
+        self.whole(l, (a, Range::single(0, 0)), |s, l| {
+            s.dump(l)?;
+            s.sheet_xml(|v, _| {
+                let e = v.remove(i);
+                v.insert(a, e);
+            })?;
+            s.permute(&fresh)?;
+            let active = fresh(l.active);
+            s.reread(l)?;
+            l.active = active;
+            Ok(())
+        })
+    }
+
+    /// Copies sheet `i` right after it, with another name. Returns its position.
+    /// Charts, images, comments and tables do not go into the copy: a warning is given.
+    pub fn copy_sheet(&mut self, l: &mut Workbook, i: usize) -> R<(usize, bool)> {
+        if self.is_csv() {
+            return Err("Un CSV solo tiene una hoja: guárdalo como Excel para añadir más".into());
+        }
+        self.structure_unlocked(l)?;
+        if l.sheets.iter().any(|h| !h.pivots.is_empty()) {
+            return Err("El libro tiene tablas dinámicas: esta operación no se puede hacer aquí".into());
+        }
+        let base = l.sheets.get(i).ok_or("No existe esa hoja")?.name.clone();
+        let short: String = base.chars().take(25).collect();
+        let name = (2..).map(|k| format!("{short} ({k})")).find(|n| self.is_valid_name(l, None, n).is_ok()).unwrap_or_default();
+        let following = i + 1;
+        self.whole(l, (following, Range::single(0, 0)), |s, l| {
+            s.dump(l)?;
+            let origin = s.parts[i].clone();
+            let x = crate::chunks::text(&s.package.part(&origin).map_err(err)?).map_err(err)?;
+            // External links need their relationship in the copy.
+            let rels = s.package.relationships(&origin);
+            let mut outside = vec![];
+            let mut lost = false;
+            let (copy, ()) = around(
+                &x,
+                |a, _| {
+                    for k in NOT_COPIED {
+                        lost |= a.root.remove(k);
+                    }
+                    // The extLst entries that point to other parts (slicers, timelines).
+                    if let Some(ext) = a.root.child_mut("extLst") {
+                        let before = ext.children.len();
+                        ext.children.retain(|h| {
+                            let mut r = false;
+                            if let Child::E(e) = h {
+                                e.walk(&mut |x| r |= x.attr("r:id").is_some());
+                            }
+                            !r
+                        });
+                        lost |= before != ext.children.len();
+                    }
+                    if let Some(hl) = a.root.child_mut("hyperlinks") {
+                        for e in hl.elems_mut() {
+                            if let Some(id) = e.attr("r:id").or_else(|| e.attr("id")) {
+                                match rels.get(&id).filter(|r| r.external) {
+                                    Some(r) => outside.push((id, r.target.clone())),
+                                    None => {
+                                        e.remove_attr("r:id");
+                                        lost = true;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // A single selected sheet in the workbook: not the copy.
+                    if let Some(v) = a.root.child_mut("sheetViews") {
+                        v.elems_mut().for_each(|e| e.remove_attr("tabSelected"));
+                    }
+                    Ok(())
+                },
+                |f, _| Ok(f.to_string()),
+            )
+            .map_err(err)?;
+            let part = (1..).map(|k| format!("xl/worksheets/sheet{k}.xml")).find(|p| !s.package.exists(p)).unwrap_or_default();
+            let workbook = s.workbook_part.clone();
+            let id = add_part(&mut s.package, &workbook, &part, copy.into_bytes(), "worksheet", "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml").map_err(err)?;
+            if !outside.is_empty() {
+                let r = ooxml::parts::rels_path(&part);
+                let mut t = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+                for (id, d) in &outside {
+                    t += &format!("<Relationship Id=\"{}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"{}\" TargetMode=\"External\"/>", ooxml::tree::escape(id), ooxml::tree::escape(d));
+                }
+                s.package.set(&r, (t + "</Relationships>").into_bytes());
+            }
+            s.sheet_xml(|v, a| {
+                let num = v.iter().filter_map(|e| e.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0) + 1;
+                let mut e = a.copy(&v[i]);
+                e.set_attr("name", &name);
+                e.set_attr("sheetId", &num.to_string());
+                e.remove_attr("state");
+                match a.root.namespace("http://schemas.openxmlformats.org/officeDocument/2006/relationships") {
+                    Some(r) => e.set_attr(&format!("{r}:id"), &id),
+                    None => {
+                        e.set_attr("xmlns:r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships");
+                        e.set_attr("r:id", &id);
+                    }
+                }
+                v.insert(following, e);
+            })?;
+            s.permute(&|k| if k >= following { k + 1 } else { k })?;
+            // Print area and titles, with the new name.
+            let (old, new) = (quote_sheet(&base), quote_sheet(&name));
+            s.workbook_xml(|a| {
+                let Some(n) = a.root.child("definedNames") else { return };
+                let own: Vec<Elem> = n.elems().filter(|e| e.attr("localSheetId").as_deref() == Some(&i.to_string()) && e.attr("name").is_some_and(|x| x.starts_with("_xlnm."))).cloned().collect();
+                let new_items: Vec<Elem> = own
+                    .iter()
+                    .map(|e| {
+                        let mut c = a.copy(e);
+                        c.set_attr("localSheetId", &following.to_string());
+                        let t = c.text().replace(&format!("{old}!"), &format!("{new}!"));
+                        c.set_text(&t);
+                        c
+                    })
+                    .collect();
+                if let Some(n) = a.root.child_mut("definedNames") {
+                    n.children.extend(new_items.into_iter().map(Child::E));
+                }
+            })?;
+            let active = following;
+            s.reread(l)?;
+            l.active = active;
+            Ok((following, lost))
+        })
+    }
+
+    /// Tab color; `None` removes it.
+    pub fn tab_color(&mut self, l: &mut Workbook, i: usize, color: Option<u32>) -> R<()> {
+        if self.is_csv() {
+            return Err("Un CSV no guarda colores".into());
+        }
+        self.structure_unlocked(l)?;
+        if l.sheets.get(i).ok_or("No existe esa hoja")?.tab_color == color {
+            return Ok(());
+        }
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            s.dump(l)?;
+            let part = s.parts[i].clone();
+            let x = crate::chunks::text(&s.package.part(&part).map_err(err)?).map_err(err)?;
+            let (n, ()) = around(
+                &x,
+                |a, pre| {
+                    let tab = color.map(|c| {
+                        let mut t = a.new(&format!("{pre}tabColor"));
+                        t.set_attr("rgb", &format!("FF{:06X}", c & 0xFFFFFF));
+                        t
+                    });
+                    if a.root.child("sheetPr").is_none() {
+                        if tab.is_none() {
+                            return Ok(());
+                        }
+                        let p = a.new(&format!("{pre}sheetPr"));
+                        insert(&mut a.root, p, ORDER);
+                    }
+                    let Some(p) = a.root.child_mut("sheetPr") else { return Ok(()) };
+                    p.remove("tabColor");
+                    if let Some(t) = tab {
+                        p.children.insert(0, Child::E(t));
+                    }
+                    Ok(())
+                },
+                |f, _| Ok(f.to_string()),
+            )
+            .map_err(err)?;
+            s.package.set(&part, n.into_bytes());
+            Arc::make_mut(&mut l.sheets[i]).tab_color = color;
+            Ok(())
+        })
+    }
+
+    /// Protects the sheet without a password, or unprotects it if it has none.
+    pub fn protect(&mut self, l: &mut Workbook, i: usize, on: bool) -> R<()> {
+        if l.sheets.get(i).ok_or("No existe esa hoja")?.protected == on {
+            return Ok(());
+        }
+        if on {
+            self.protect_sheet(l, i, "", crate::protection::Permissions::default())
+        } else if l.sheets[i].keys.any() {
+            Err("Esta hoja tiene contraseña".into())
+        } else {
+            self.unprotect_sheet(l, i, "")
+        }
+    }
+
+    /// Print area of the sheet; `None` removes it.
+    pub fn set_print_area(&mut self, l: &mut Workbook, i: usize, r: Option<Range>) -> R<()> {
+        if self.is_csv() {
+            return Err("Un CSV no guarda el área de impresión".into());
+        }
+        let h = l.sheets.get(i).ok_or("No existe esa hoja")?;
+        let formula = r.map(|r| {
+            let a = |f: u32, c: u32| format!("${}${}", crate::letters(c), f + 1);
+            format!("{}!{}:{}", quote_sheet(&h.name), a(r.f0, r.c0), a(r.f1, r.c1))
+        });
+        self.whole(l, (i, r.unwrap_or(Range::single(0, 0))), |s, l| {
+            s.workbook_xml(|a| {
+                let es = |e: &Elem| e.attr("name").is_some_and(|n| n.eq_ignore_ascii_case(AREA)) && e.attr("localSheetId").as_deref() == Some(&i.to_string());
+                let pre = match a.root.prefix() {
+                    "" => String::new(),
+                    p => format!("{p}:"),
+                };
+                let new = formula.as_ref().map(|t| {
+                    let mut e = a.new(&format!("{pre}definedName"));
+                    e.set_attr("name", AREA);
+                    e.set_attr("localSheetId", &i.to_string());
+                    e.set_text(t);
+                    e
+                });
+                if a.root.child("definedNames").is_none() {
+                    if new.is_none() {
+                        return;
+                    }
+                    let d = a.new(&format!("{pre}definedNames"));
+                    insert(&mut a.root, d, WORKBOOK);
+                }
+                let Some(n) = a.root.child_mut("definedNames") else { return };
+                n.children.retain(|h| !matches!(h, Child::E(e) if es(e)));
+                if let Some(e) = new {
+                    n.children.push(Child::E(e));
+                }
+                if n.elems().next().is_none() {
+                    a.root.remove("definedNames");
+                }
+            })?;
+            let v = Arc::make_mut(&mut l.names);
+            v.retain(|x| !(x.sheet == Some(i) && x.name.eq_ignore_ascii_case(AREA)));
+            if let Some(t) = formula {
+                v.push(Name { name: AREA.into(), sheet: Some(i), formula: t });
+            }
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit::Editor;
+
+    fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        Workbook::from_package(&mut q, &mut |_| {}).unwrap()
+    }
+    fn three() -> (Workbook, Editor) {
+        let mut q = crate::blank::template("A");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.add_sheet(&mut l, 0).unwrap();
+        e.add_sheet(&mut l, 1).unwrap();
+        for (i, n) in ["A", "B", "C"].iter().enumerate() {
+            e.rename(&mut l, i, n).unwrap();
+            e.write(&mut l, i, vec![(0, 0, format!("soy {n}"))]).unwrap();
+        }
+        (l, e)
+    }
+    fn names(l: &Workbook) -> Vec<String> {
+        l.sheets.iter().map(|h| h.name.clone()).collect()
+    }
+
+    #[test]
+    fn hide_move_and_copy() {
+        let (mut l, mut e) = three();
+        e.set_print_area(&mut l, 0, Range::read("A1:C9")).unwrap();
+        e.hide_sheet(&mut l, 1, true).unwrap();
+        assert!(reread(&mut e, &l).sheets[1].hidden);
+        e.hide_sheet(&mut l, 0, true).unwrap();
+        assert!(e.hide_sheet(&mut l, 2, true).is_err());
+        e.hide_sheet(&mut l, 0, false).unwrap();
+        e.hide_sheet(&mut l, 1, false).unwrap();
+        // Move A to the end: its print area follows it.
+        e.move_sheet(&mut l, 0, 2).unwrap();
+        assert_eq!(names(&l), ["B", "C", "A"]);
+        let r = reread(&mut e, &l);
+        assert_eq!(names(&r), ["B", "C", "A"]);
+        assert_eq!(r.print_area(2).0, vec![Range::read("A1:C9").unwrap()]);
+        assert!(r.print_area(0).0.is_empty());
+        assert_eq!(r.visible(&r.sheets[2], 0, 0), "soy A");
+        // Copy A, with its area.
+        let (k, _) = e.copy_sheet(&mut l, 2).unwrap();
+        assert_eq!(names(&l), ["B", "C", "A", "A (2)"]);
+        let r = reread(&mut e, &l);
+        assert_eq!(r.visible(&r.sheets[k], 0, 0), "soy A");
+        assert_eq!(r.print_area(k).0, vec![Range::read("A1:C9").unwrap()]);
+        let n = r.names.iter().find(|x| x.sheet == Some(k)).unwrap();
+        assert!(n.formula.starts_with("'A (2)'!"));
+        // Each step is undone.
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(names(&l), ["A", "B", "C"]);
+    }
+
+    #[test]
+    fn color_protection_and_area() {
+        let (mut l, mut e) = three();
+        e.tab_color(&mut l, 1, Some(0xFF0000)).unwrap();
+        e.protect(&mut l, 2, true).unwrap();
+        assert!(e.write(&mut l, 2, vec![(1, 1, "x".into())]).is_err());
+        let r = reread(&mut e, &l);
+        assert_eq!(r.sheets[1].tab_color, Some(0xFF0000));
+        assert!(r.sheets[2].protected);
+        e.protect(&mut l, 2, false).unwrap();
+        e.tab_color(&mut l, 1, None).unwrap();
+        e.set_print_area(&mut l, 1, Range::read("B2:D4")).unwrap();
+        let r = reread(&mut e, &l);
+        assert_eq!((r.sheets[1].tab_color, r.sheets[2].protected), (None, false));
+        assert_eq!(r.print_area(1).0, vec![Range::read("B2:D4").unwrap()]);
+        e.set_print_area(&mut l, 1, None).unwrap();
+        assert!(reread(&mut e, &l).print_area(1).0.is_empty());
+    }
+
+    #[test]
+    fn password_blocks_unprotect() {
+        let mut q = crate::blank::template("H");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", "<sheetData/><sheetProtection password=\"CC3D\" sheet=\"1\"/>").into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        assert!(l.sheets[0].protected);
+        assert!(e.protect(&mut l, 0, false).unwrap_err().contains("contraseña"));
+        e.unprotect_sheet(&mut l, 0, "abc").unwrap_err();
+        assert!(l.sheets[0].protected);
+    }
+}

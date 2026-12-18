@@ -1,0 +1,790 @@
+//! Connects the application with the window, the keyboard and the clipboard.
+use crate::ui::{App, Cursor, EventSender, Event, Mods, WindowCommand, Key};
+use crate::launcher::Launcher;
+use std::num::NonZeroU32;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use winit::application::ApplicationHandler;
+use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+use winit::keyboard::{Key as WinitKey, NamedKey};
+use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
+use crate::component::Component;
+
+type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
+mod x11;
+
+/// What the window shows: a component with its tabs, or the launcher.
+pub trait Screen {
+    /// Wayland app_id and WM_CLASS: the desktop groups windows by it.
+    fn id(&self) -> &'static str;
+    /// Initial and minimum size, in logical pixels.
+    fn size(&self) -> ((f64, f64), (f64, f64));
+    fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32);
+    fn partial(&self) -> bool;
+    fn title(&self) -> String;
+    /// For `RUSTYOFFICE_MEASURE`: `None` while there is nothing to see; then, whether everything is ready.
+    fn length(&self) -> Option<bool>;
+    fn handle_event(&mut self, e: Event) -> Option<WindowCommand>;
+    fn check(&mut self);
+    fn move_to(&mut self, x: f32, y: f32) -> (bool, Cursor);
+    fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand>;
+    fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand>;
+    fn press_middle(&mut self, x: f32, y: f32);
+    fn right_click(&mut self, x: f32, y: f32);
+    fn wheel(&mut self, dx: f64, dy: f64, m: Mods);
+    fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
+    fn paste(&mut self, s: &str);
+    fn decimal_comma(&self) -> bool;
+    fn quit(&mut self) -> Option<WindowCommand>;
+    /// On exit: drops the documents before closing the connection.
+    fn flush(&mut self);
+    /// The token requested with `WindowCommand::ActivationToken` is here (or cannot be had).
+    fn with_token(&mut self) -> Option<WindowCommand> {
+        None
+    }
+    /// A named command from `--script` (`o:templates`…).
+    fn order(&mut self, _: &str) -> Option<WindowCommand> {
+        None
+    }
+    /// Whether pasting here would use the clipboard's HTML.
+    fn wants_html(&self) -> bool {
+        false
+    }
+    /// Whether Insert > Image may offer SVG files for tab `id` (only slides and drawings take them).
+    fn inserts_svg(&self, _id: u64) -> bool {
+        false
+    }
+    /// Pastes with the clipboard's HTML, when there is any.
+    fn paste_with(&mut self, s: &str, _html: Option<String>) {
+        self.paste(s)
+    }
+    /// HTML of what was just copied, to offer it next to the text.
+    fn take_html(&mut self) -> Option<String> {
+        None
+    }
+    /// The slide show got (or lost) its own window on another screen.
+    fn separate_show(&mut self, _si: bool) {}
+    fn paint_separate(&mut self, _px: &mut [u32], _w: usize, _h: usize, _e: f32) {}
+    fn separate_incomplete(&self) -> bool {
+        false
+    }
+    fn move_separate(&mut self, _x: f32, _y: f32) -> bool {
+        false
+    }
+    fn click_separate(&mut self, _x: f32, _y: f32, _right: bool) -> Option<WindowCommand> {
+        None
+    }
+    fn wheel_separate(&mut self, _dy: f64) {}
+    fn finish_show(&mut self) -> Option<WindowCommand> {
+        None
+    }
+    /// Hide the pointer over the slide show.
+    fn cursor_hidden(&self) -> bool {
+        false
+    }
+    /// When to wake up by itself (the presenter clock, hiding the pointer); `None` is never.
+    fn next_tick(&self) -> Option<Instant> {
+        None
+    }
+    /// The show and the console are to swap screens.
+    fn take_change(&mut self) -> bool {
+        false
+    }
+    /// A window order the show decided by itself (a preview starting or ending).
+    fn show_command(&mut self) -> Option<WindowCommand> {
+        None
+    }
+    /// PRIMARY selection and pasted images (X11), see `ui/clipboard.rs`.
+    fn has_text_selection(&mut self) -> bool {
+        false
+    }
+    fn primary_text(&mut self) -> Option<String> {
+        None
+    }
+    fn place_for_primary_paste(&mut self, _x: f32, _y: f32) -> bool {
+        false
+    }
+    fn paste_image(&mut self, _png: Vec<u8>) {}
+}
+
+impl Screen for App {
+    fn id(&self) -> &'static str {
+        self.suite.component.id()
+    }
+    fn size(&self) -> ((f64, f64), (f64, f64)) {
+        ((1180., 800.), (420., 300.))
+    }
+    fn order(&mut self, s: &str) -> Option<WindowCommand> {
+        if let Some(r) = self.impress_cmd(s) {
+            return r;
+        }
+        self.common_cmd(s).or_else(|| self.calc_cmd(s))
+    }
+    fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        App::paint(self, px, w, h, e)
+    }
+    fn partial(&self) -> bool {
+        App::partial(self)
+    }
+    fn title(&self) -> String {
+        App::title(self)
+    }
+    fn length(&self) -> Option<bool> {
+        let loading = matches!(self.tabs.first().map(|p| &p.view), Some(crate::ui::View::Loading));
+        (!loading).then(|| !self.is_loading())
+    }
+    fn handle_event(&mut self, e: Event) -> Option<WindowCommand> {
+        App::handle_event(self, e)
+    }
+    fn check(&mut self) {
+        App::check(self)
+    }
+    fn move_to(&mut self, x: f32, y: f32) -> (bool, Cursor) {
+        App::move_to(self, x, y)
+    }
+    fn press(&mut self, x: f32, y: f32, m: Mods, times: u32) -> Option<WindowCommand> {
+        App::press(self, x, y, m, times)
+    }
+    fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
+        App::release(self, x, y)
+    }
+    fn press_middle(&mut self, x: f32, y: f32) {
+        App::press_middle(self, x, y)
+    }
+    fn right_click(&mut self, x: f32, y: f32) {
+        App::right_click(self, x, y)
+    }
+    fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
+        App::wheel(self, dx, dy, m)
+    }
+    fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        App::key(self, k, m, text)
+    }
+    fn paste(&mut self, s: &str) {
+        App::paste(self, s)
+    }
+    fn wants_html(&self) -> bool {
+        App::wants_html(self)
+    }
+    fn inserts_svg(&self, id: u64) -> bool {
+        App::inserts_svg(self, id)
+    }
+    fn paste_with(&mut self, s: &str, html: Option<String>) {
+        App::paste_with(self, s, html)
+    }
+    fn take_html(&mut self) -> Option<String> {
+        App::take_html(self)
+    }
+    fn decimal_comma(&self) -> bool {
+        App::decimal_comma(self)
+    }
+    fn quit(&mut self) -> Option<WindowCommand> {
+        App::quit(self)
+    }
+    fn flush(&mut self) {
+        self.password_exit();
+        self.tabs.clear()
+    }
+    fn has_text_selection(&mut self) -> bool {
+        App::has_text_selection(self)
+    }
+    fn primary_text(&mut self) -> Option<String> {
+        App::primary_text(self)
+    }
+    fn place_for_primary_paste(&mut self, x: f32, y: f32) -> bool {
+        App::place_for_primary_paste(self, x, y)
+    }
+    fn paste_image(&mut self, b: Vec<u8>) {
+        App::paste_image(self, b)
+    }
+    fn separate_show(&mut self, on: bool) {
+        App::separate_show(self, on)
+    }
+    fn paint_separate(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        App::paint_separate(self, px, w, h, e)
+    }
+    fn separate_incomplete(&self) -> bool {
+        App::separate_incomplete(self)
+    }
+    fn move_separate(&mut self, x: f32, y: f32) -> bool {
+        App::move_separate(self, x, y)
+    }
+    fn click_separate(&mut self, x: f32, y: f32, right_click: bool) -> Option<WindowCommand> {
+        App::click_separate(self, x, y, right_click)
+    }
+    fn wheel_separate(&mut self, dy: f64) {
+        App::wheel_separate(self, dy)
+    }
+    fn finish_show(&mut self) -> Option<WindowCommand> {
+        App::finish_show(self)
+    }
+    fn cursor_hidden(&self) -> bool {
+        App::cursor_hidden(self)
+    }
+    fn next_tick(&self) -> Option<Instant> {
+        App::next_tick(self)
+    }
+    fn take_change(&mut self) -> bool {
+        App::take_change(self)
+    }
+    fn show_command(&mut self) -> Option<WindowCommand> {
+        App::show_command(self)
+    }
+}
+
+struct Frame<P: Screen> {
+    app: P,
+    sender: EventSender,
+    window: Option<(Rc<Window>, Surface)>,
+    clipboard: crate::platform::Clipboard,
+    mods: Mods,
+    mouse: (f32, f32),
+    click: (Instant, (f32, f32), u32),
+    button: bool,
+    cursor: CursorIcon,
+    title: String,
+    measure: Option<Instant>,
+    /// Single-instance socket, removed on exit.
+    socket: Option<PathBuf>,
+    /// The slide show's own window on a second screen; the main one shows the presenter console.
+    separate: Option<(Rc<Window>, Surface)>,
+    presenter_mouse: (f32, f32),
+    /// The pointer is hidden over the show.
+    hidden: bool,
+}
+
+/// Opens a component's window with its files.
+pub fn component(c: Component, files: Vec<PathBuf>, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
+    run(
+        |em, dark| {
+            let mut app = App::fresh(em, dark);
+            app.suite.component = c;
+            app.start_recovery();
+            // Reading starts before the window exists.
+            files.into_iter().for_each(|a| app.open(a));
+            app
+        },
+        dark,
+        start,
+        socket,
+        listen,
+    )
+}
+/// Opens the launcher.
+pub fn launcher(dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
+    run(Launcher::new, dark, start, socket, listen)
+}
+
+fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
+    let mut b = EventLoop::<Event>::with_user_event();
+    let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
+    event_loop.set_control_flow(ControlFlow::Wait);
+    let p = std::sync::Mutex::new(event_loop.create_proxy());
+    let sender: EventSender = Arc::new(move |e| {
+        let _ = p.lock().unwrap_or_else(|e| e.into_inner()).send_event(e);
+    });
+    let app = create(sender.clone(), dark.unwrap_or(false));
+    listen(sender.clone());
+    crate::platform::external_documents(sender.clone());
+    if dark.is_none() {
+        let em = sender.clone();
+        std::thread::spawn(move || {
+            if let Some(o) = crate::system_theme() {
+                em(Event::Dark(o))
+            }
+        });
+    }
+    let mut m = Frame {
+        app,
+        sender,
+        window: None,
+        clipboard: Default::default(),
+        mods: Mods::default(),
+        mouse: (-1., -1.),
+        click: (start, (-9., -9.), 0),
+        button: false,
+        cursor: CursorIcon::Default,
+        title: String::new(),
+        measure: std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start),
+        socket,
+        separate: None,
+        presenter_mouse: (-1., -1.),
+        hidden: false,
+    };
+    event_loop.run_app(&mut m).map_err(|e| e.to_string())
+}
+
+impl<P: Screen> Frame<P> {
+    fn draw(&mut self) {
+        let Some((w, s)) = &mut self.window else { return };
+        let z = w.inner_size();
+        let (Some(an), Some(al)) = (NonZeroU32::new(z.width), NonZeroU32::new(z.height)) else { return };
+        if s.resize(an, al).is_err() {
+            return;
+        }
+        let Ok(mut b) = s.buffer_mut() else { return };
+        self.app.paint(&mut b, z.width as usize, z.height as usize, w.scale_factor() as f32);
+        w.pre_present_notify();
+        let _ = b.present();
+        if self.app.partial() {
+            w.request_redraw();
+        }
+        let t = self.app.title();
+        if t != self.title {
+            w.set_title(&t);
+            self.title = t;
+        }
+        if let (Some(t), Some(full)) = (self.measure, self.app.length()) {
+            eprintln!("{} ms{}", t.elapsed().as_millis(), if full { " (completo)" } else { " (primer contenido)" });
+            if full {
+                self.measure = None;
+            }
+        }
+    }
+    fn activation(&mut self, e: &ActiveEventLoop, t: String) {
+        if self.activate_x11(&t) {
+            return;
+        }
+        let Some((w, _)) = &self.window else { return };
+        if crate::platform::activation(e, w, t) {
+            return;
+        }
+        w.request_user_attention(Some(UserAttentionType::Informational));
+    }
+    fn redraw(&self) {
+        if let Some((w, _)) = &self.window {
+            w.request_redraw();
+        }
+        if let Some((w, _)) = &self.separate {
+            w.request_redraw();
+        }
+    }
+    fn draw_presenter(&mut self) {
+        let Some((w, s)) = &mut self.separate else { return };
+        let z = w.inner_size();
+        let (Some(an), Some(al)) = (NonZeroU32::new(z.width), NonZeroU32::new(z.height)) else { return };
+        if s.resize(an, al).is_err() {
+            return;
+        }
+        let Ok(mut b) = s.buffer_mut() else { return };
+        self.app.paint_separate(&mut b, z.width as usize, z.height as usize, w.scale_factor() as f32);
+        w.pre_present_notify();
+        let _ = b.present();
+        if self.app.separate_incomplete() {
+            w.request_redraw();
+        }
+    }
+    /// With a second screen the show opens its own full-screen window there, and the main
+    /// window, full screen where it is, becomes the presenter console.
+    fn open_presenter(&mut self, e: &ActiveEventLoop) {
+        use winit::window::Fullscreen;
+        let Some((w, _)) = &self.window else { return };
+        let screens: Vec<_> = e.available_monitors().collect();
+        if screens.len() < 2 {
+            return;
+        }
+        let here = w.current_monitor().unwrap_or_else(|| screens[0].clone());
+        let Some(another) = screens.iter().find(|m| **m != here).cloned() else { return };
+        let a = Window::default_attributes().with_title(self.app.title()).with_fullscreen(Some(Fullscreen::Borderless(Some(another))));
+        let v = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
+            let w = Rc::new(w);
+            let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
+            let s = softbuffer::Surface::new(&c, w.clone()).map_err(|e| e.to_string())?;
+            Ok((w, s))
+        });
+        if let Ok(v) = v {
+            self.separate = Some(v);
+            self.app.separate_show(true);
+        }
+    }
+    /// Swaps the screens of the show and of the console.
+    fn swap_screens(&mut self) {
+        use winit::window::Fullscreen;
+        let (Some((w, _)), Some((a, _))) = (&self.window, &self.separate) else { return };
+        let (m1, m2) = (w.current_monitor(), a.current_monitor());
+        if let (Some(m1), Some(m2)) = (m1, m2) {
+            w.set_fullscreen(Some(Fullscreen::Borderless(Some(m2))));
+            a.set_fullscreen(Some(Fullscreen::Borderless(Some(m1))));
+        }
+    }
+    /// Shows or hides the pointer over the show as the app asks.
+    fn set_cursor(&mut self) {
+        let o = self.app.cursor_hidden();
+        if o != self.hidden {
+            self.hidden = o;
+            if let Some((w, _)) = self.separate.as_ref().or(self.window.as_ref()) {
+                w.set_cursor_visible(!o);
+            }
+        }
+    }
+    fn run_request(&mut self, e: &ActiveEventLoop, o: Option<WindowCommand>) {
+        match o {
+            Some(WindowCommand::Dialog) => {
+                let em = self.sender.clone();
+                let c = Component::from_id(self.app.id()).unwrap_or_default();
+                std::thread::spawn(move || {
+                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr("Abrir"));
+                    // Its own formats first; the rest can be chosen too and go to their component.
+                    if c != Component::Office {
+                        d = d.add_filter(crate::lang::tr(c.token().kinds), c.token().extensions);
+                    }
+                    let d = d.add_filter(crate::lang::tr("Todos los documentos"), &crate::component::all_extensions()).add_filter(crate::lang::tr("Todos los archivos"), &["*"]).pick_files();
+                    if let Some(v) = d {
+                        em(Event::Open(v))
+                    }
+                });
+            }
+            Some(WindowCommand::Copy(s)) => {
+                // From a document, the formatting is copied too.
+                let html = self.app.take_html().filter(|_| self.clipboard.with_format());
+                self.clipboard.copy(s, html);
+            }
+            Some(WindowCommand::Paste) => {
+                if let Some(s) = self.clipboard.paste() {
+                    let h = if self.app.wants_html() { self.clipboard.html() } else { None };
+                    self.app.paste_with(&s, h);
+                } else {
+                    self.paste_image();
+                }
+            }
+            Some(WindowCommand::OpenExternal(d)) => {
+                let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
+            }
+            Some(WindowCommand::SaveAs { id, name, folder, pdf }) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(&name);
+                    let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
+                    d = match ext.as_str() {
+                        "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
+                        "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "pptx" => d.add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]).add_filter(crate::lang::tr("Presentación ODF"), &["odp"]),
+                        "odp" => d.add_filter(crate::lang::tr("Presentación ODF"), &["odp"]).add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]),
+                        "xlsx" => d.add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "csv" => d.add_filter(crate::lang::tr("CSV"), &["csv"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]),
+                        "odg" => d.add_filter(crate::lang::tr("Dibujo ODF"), &["odg"]).add_filter(crate::lang::tr("PDF"), &["pdf"]).add_filter(crate::lang::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::lang::tr("Imagen SVG (esta página)"), &["svg"]),
+                        "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
+                        "svg" => d.add_filter(crate::lang::tr("Imagen SVG"), &["svg"]).add_filter(crate::lang::tr("Imagen PNG"), &["png"]),
+                        e => d.add_filter(crate::lang::tr("Mismo formato"), &[e]),
+                    };
+                    if let Some(c) = folder {
+                        d = d.set_directory(c);
+                    }
+                    em(Event::Save(id, d.save_file()));
+                });
+            }
+            Some(WindowCommand::Image(id)) => {
+                let em = self.sender.clone();
+                let types: &[&str] = if self.app.inserts_svg(id) { &["png", "jpg", "jpeg", "gif", "bmp", "svg"] } else { &["png", "jpg", "jpeg", "gif", "bmp"] };
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), types).pick_file() {
+                        em(Event::Image(id, r))
+                    }
+                });
+            }
+            Some(WindowCommand::Fullscreen(b)) => {
+                if b && self.separate.is_none() {
+                    self.open_presenter(e);
+                } else if !b && self.separate.take().is_some() {
+                    self.hidden = false;
+                }
+                if let Some((w, _)) = &self.window {
+                    w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
+                    if !b {
+                        w.set_cursor_visible(true);
+                    }
+                }
+            }
+            Some(WindowCommand::Merge(p)) => crate::ui::merge_dialog(p, self.sender.clone()),
+            Some(WindowCommand::Quit) => e.exit(),
+            Some(WindowCommand::ActivationToken) => {
+                // The answer arrives in `ActivationTokenDone`.
+                if self.window.as_ref().is_none_or(|(w, _)| !crate::platform::request_token(w)) {
+                    let o = self.app.with_token();
+                    return self.run_request(e, o);
+                }
+            }
+            None => {}
+        }
+        if self.app.take_change() {
+            self.swap_screens();
+        }
+        self.set_cursor();
+        self.redraw();
+    }
+}
+
+impl<P: Screen> Frame<P> {
+    /// Pointer and window events of the show's own window. False for the keyboard, which goes
+    /// through the main path.
+    fn presenter_event(&mut self, e: &ActiveEventLoop, ev: &WindowEvent) -> bool {
+        let scale = self.separate.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
+        match ev {
+            WindowEvent::RedrawRequested => self.draw_presenter(),
+            WindowEvent::CloseRequested => {
+                let o = self.app.finish_show();
+                self.run_request(e, o);
+            }
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.redraw(),
+            WindowEvent::CursorMoved { position: p, .. } => {
+                if self.app.move_separate(p.x as f32 / scale, p.y as f32 / scale) {
+                    self.redraw();
+                }
+                self.set_cursor();
+                self.presenter_mouse = (p.x as f32 / scale, p.y as f32 / scale);
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
+                let (x, y) = self.presenter_mouse;
+                let o = match button {
+                    MouseButton::Left => self.app.click_separate(x, y, false),
+                    MouseButton::Right => self.app.click_separate(x, y, true),
+                    _ => None,
+                };
+                self.run_request(e, o);
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let dy = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => -*y as f64 * 60.,
+                    MouseScrollDelta::PixelDelta(p) => -p.y / scale as f64,
+                };
+                self.app.wheel_separate(dy);
+                self.run_request(e, None);
+            }
+            WindowEvent::KeyboardInput { .. } | WindowEvent::ModifiersChanged(_) => return false,
+            _ => {}
+        }
+        true
+    }
+}
+
+
+impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
+    fn resumed(&mut self, e: &ActiveEventLoop) {
+        if self.window.is_some() {
+            return;
+        }
+        let ((w, h), (mw, mh)) = self.app.size();
+        let id = self.app.id();
+        let a = Window::default_attributes()
+            .with_title(self.app.title())
+            .with_inner_size(winit::dpi::LogicalSize::new(w, h))
+            .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
+        // Window name and the launcher's token, depending on the system.
+        let a = crate::platform::attributes(a, e, id);
+        let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
+            let w = Rc::new(w);
+            let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
+            let s = softbuffer::Surface::new(&c, w.clone()).map_err(|e| e.to_string())?;
+            Ok((w, s))
+        });
+        match s {
+            Ok(v) => self.window = Some(v),
+            Err(m) => {
+                eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
+                std::process::exit(1);
+            }
+        }
+        if let Some((w, _)) = &self.window {
+            self.clipboard.connect(e, w, self.sender.clone());
+        }
+        self.redraw();
+    }
+    fn user_event(&mut self, e: &ActiveEventLoop, ev: Event) {
+        if let Event::Activate(t) = ev {
+            self.activation(e, t);
+            return;
+        }
+        if let Event::PrimaryRequested = ev {
+            return self.answer_primary();
+        }
+        if matches!(&ev, Event::Open(_)) {
+            if let Some((w, _)) = &self.window {
+                w.focus_window();
+                if !w.has_focus() {
+                    w.request_user_attention(Some(UserAttentionType::Informational));
+                }
+            }
+        }
+        let o = self.app.handle_event(ev);
+        self.run_request(e, o);
+    }
+    fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+        if let Some(o) = self.app.show_command() {
+            self.run_request(e, Some(o));
+        }
+        // Idle means no timer at all; the presenter console asks for one tick a second.
+        e.set_control_flow(match self.app.next_tick() {
+            Some(t) => ControlFlow::WaitUntil(t),
+            None => ControlFlow::Wait,
+        });
+    }
+    fn new_events(&mut self, _: &ActiveEventLoop, c: winit::event::StartCause) {
+        if let winit::event::StartCause::ResumeTimeReached { .. } = c {
+            self.set_cursor();
+            if let Some((w, _)) = &self.window {
+                w.request_redraw();
+            }
+        }
+    }
+    fn exiting(&mut self, _: &ActiveEventLoop) {
+        self.app.flush();
+        if let Some(r) = &self.socket {
+            let _ = std::fs::remove_file(r);
+        }
+        // Ends before the connection the other threads use is closed.
+        self.clipboard.release();
+        crate::platform::at_exit();
+        std::process::exit(0);
+    }
+    fn window_event(&mut self, e: &ActiveEventLoop, id: WindowId, ev: WindowEvent) {
+        if self.separate.as_ref().is_some_and(|a| a.0.id() == id) && self.presenter_event(e, &ev) {
+            return;
+        }
+        let scale = self.window.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
+        match ev {
+            WindowEvent::CloseRequested => {
+                let o = self.app.quit();
+                self.run_request(e, o);
+            }
+            WindowEvent::Focused(true) => {
+                self.app.check();
+                self.redraw();
+            }
+            WindowEvent::RedrawRequested => self.draw(),
+            WindowEvent::ActivationTokenDone { token, .. } => {
+                // The window that opens, or the one that receives the files, will use it to come to the front.
+                crate::platform::token_received(token);
+                let o = self.app.with_token();
+                self.run_request(e, o);
+            }
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.redraw(),
+            WindowEvent::DroppedFile(p) => {
+                self.app.handle_event(Event::Dragging(false));
+                self.app.handle_event(Event::Open(vec![p]));
+                self.redraw();
+            }
+            // Windows, macOS and X11 say when files are dragged over; Wayland goes through `dnd`.
+            WindowEvent::HoveredFile(_) | WindowEvent::HoveredFileCancelled => {
+                self.app.handle_event(Event::Dragging(matches!(ev, WindowEvent::HoveredFile(_))));
+                self.redraw();
+            }
+            WindowEvent::ModifiersChanged(m) => {
+                let s = m.state();
+                self.mods = Mods { ctrl: crate::platform::ctrl(s), shift: s.shift_key(), alt: s.alt_key() };
+            }
+            WindowEvent::CursorMoved { position: p, .. } => {
+                self.mouse = (p.x as f32 / scale, p.y as f32 / scale);
+                let (paints, c) = self.app.move_to(self.mouse.0, self.mouse.1);
+                let c = match c {
+                    Cursor::Arrow => CursorIcon::Default,
+                    Cursor::Hand => CursorIcon::Pointer,
+                    Cursor::Text => CursorIcon::Text,
+                    Cursor::Cell => CursorIcon::Cell,
+                    Cursor::ColResize => CursorIcon::ColResize,
+                    Cursor::RowResize => CursorIcon::RowResize,
+                    Cursor::Crosshair => CursorIcon::Crosshair,
+                };
+                if c != self.cursor {
+                    self.cursor = c;
+                    if let Some((w, _)) = &self.window {
+                        w.set_cursor(c);
+                    }
+                }
+                if paints {
+                    self.redraw();
+                }
+                self.set_cursor();
+            }
+            WindowEvent::CursorLeft { .. } => {
+                if !self.button && self.app.move_to(-1., -1.).0 {
+                    self.redraw();
+                }
+            }
+            WindowEvent::MouseInput { state, button, .. } => {
+                let (x, y) = self.mouse;
+                match (button, state) {
+                    (MouseButton::Left, ElementState::Pressed) => {
+                        let (t, p, n) = self.click;
+                        let double_click = t.elapsed() < Duration::from_millis(400) && (p.0 - x).abs() < 4. && (p.1 - y).abs() < 4.;
+                        self.click = (Instant::now(), (x, y), if double_click { n % 3 + 1 } else { 1 });
+                        self.button = true;
+                        let o = self.app.press(x, y, self.mods, self.click.2);
+                        self.run_request(e, o);
+                    }
+                    (MouseButton::Left, ElementState::Released) => {
+                        self.button = false;
+                        let o = self.app.release(x, y);
+                        self.run_request(e, o);
+                        self.selection_changed();
+                    }
+                    (MouseButton::Middle, ElementState::Pressed) => {
+                        if !self.paste_primary(x, y) {
+                            self.app.press_middle(x, y);
+                        }
+                        self.redraw();
+                    }
+                    (MouseButton::Right, ElementState::Pressed) => {
+                        self.app.right_click(x, y);
+                        self.redraw();
+                    }
+                    _ => {}
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let (dx, dy) = match delta {
+                    MouseScrollDelta::LineDelta(x, y) => (-x as f64 * 60., -y as f64 * 60.),
+                    MouseScrollDelta::PixelDelta(p) => (-p.x / scale as f64, -p.y / scale as f64),
+                };
+                self.app.wheel(dx, dy, self.mods);
+                self.redraw();
+            }
+            WindowEvent::KeyboardInput { event, .. } if event.state == ElementState::Pressed => {
+                let k = match &event.logical_key {
+                    WinitKey::Named(n) => match n {
+                        NamedKey::ArrowLeft => Key::Left,
+                        NamedKey::ArrowRight => Key::Right,
+                        NamedKey::ArrowUp => Key::Up,
+                        NamedKey::ArrowDown => Key::Down,
+                        NamedKey::PageUp => Key::PageUp,
+                        NamedKey::PageDown => Key::PageDown,
+                        NamedKey::Home => Key::Home,
+                        NamedKey::End => Key::End,
+                        NamedKey::Enter => Key::Enter,
+                        NamedKey::Escape => Key::Esc,
+                        NamedKey::Backspace => Key::Backspace,
+                        NamedKey::Delete => Key::Delete,
+                        NamedKey::Tab => Key::Tab,
+                        NamedKey::F2 => Key::F2,
+                        NamedKey::F4 => Key::F4,
+                        NamedKey::F3 => Key::F3,
+                        NamedKey::F5 => Key::F5,
+                        NamedKey::F7 => Key::F7,
+                        NamedKey::F10 => Key::F10,
+                        NamedKey::F11 => Key::F11,
+                        NamedKey::Space => Key::Char(' '),
+                        _ => return,
+                    },
+                    WinitKey::Character(s) => match s.chars().next() {
+                        Some(c) => Key::Char(c.to_lowercase().next().unwrap_or(c)),
+                        None => return,
+                    },
+                    _ => return,
+                };
+                let numpad = event.physical_key == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::NumpadDecimal);
+                let text = match event.text.as_deref() {
+                    Some(".") if numpad && self.app.decimal_comma() => Some(","),
+                    t => t,
+                };
+                let o = self.app.key(k, self.mods, text);
+                self.run_request(e, o);
+                self.selection_changed();
+            }
+            _ => {}
+        }
+    }
+}

@@ -1,0 +1,44 @@
+//! Lists the records of a legacy file: the BIFF records of the `Workbook` stream of a .xls
+//! (type, length and first bytes) or the record tree of a .ppt.
+fn main() {
+    let a: Vec<String> = std::env::args().collect();
+    let b = std::fs::read(&a[1]).expect("no se pudo leer");
+    let c = binary::cfb::Cfb::open(&b).expect("no es CFB");
+    for e in &c.entries {
+        eprintln!("entrada {:?} tipo {} tam {}", e.name, e.kind, e.size);
+    }
+    if c.stream("PowerPoint Document").is_some() && a.get(2).is_none() {
+        let w = c.stream("PowerPoint Document").unwrap();
+        tree(&w, 0, 0);
+        return;
+    }
+    let w = c.stream(a.get(2).map_or("Workbook", |s| s.as_str())).expect("sin flujo");
+    let mut p = 0;
+    while p + 4 <= w.len() {
+        let t = u16::from_le_bytes([w[p], w[p + 1]]);
+        let n = u16::from_le_bytes([w[p + 2], w[p + 3]]) as usize;
+        let d = &w[p + 4..(p + 4 + n).min(w.len())];
+        let h: Vec<String> = d.iter().take(24).map(|x| format!("{x:02x}")).collect();
+        println!("{p:8} {t:04x} {n:5} {}", h.join(" "));
+        p += 4 + n;
+    }
+}
+
+/// PowerPoint and OfficeArt records: 8-byte header; version 0xF = container.
+fn tree(w: &[u8], base: usize, level: usize) {
+    let mut p = 0;
+    while p + 8 <= w.len() && level < 12 {
+        let vi = u16::from_le_bytes([w[p], w[p + 1]]);
+        let t = u16::from_le_bytes([w[p + 2], w[p + 3]]);
+        let n = u32::from_le_bytes([w[p + 4], w[p + 5], w[p + 6], w[p + 7]]) as usize;
+        let d = &w[p + 8..(p + 8 + n).min(w.len())];
+        if vi & 0xF == 0xF {
+            println!("{:8} {}{t:04x} inst {} [{n}]", base + p, "  ".repeat(level), vi >> 4);
+            tree(d, base + p + 8, level + 1);
+        } else {
+            let h: Vec<String> = d.iter().take(32).map(|x| format!("{x:02x}")).collect();
+            println!("{:8} {}{t:04x} inst {} [{n}] {}", base + p, "  ".repeat(level), vi >> 4, h.join(" "));
+        }
+        p += 8 + n;
+    }
+}

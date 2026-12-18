@@ -1,0 +1,177 @@
+//! Tables: more options in their menu, cell properties, sorting, converting, and column widths
+//! by dragging their edges.
+use super::dialog::{Dialog, Target, Value, COLORS};
+use super::*;
+use crate::word_view::ColumnBorder;
+use document::edit::{CellBorders, CellProps};
+use document::Vertical;
+
+/// A column edge being dragged.
+pub(super) struct Column {
+    tab: u64,
+    b: ColumnBorder,
+    x: f32,
+}
+/// Narrowest column a drag leaves, in points.
+const MINIMA: f32 = 14.;
+
+/// New widths after moving edge `k` by `dx` points: the columns on both sides share the change,
+/// the last edge makes the table wider or narrower.
+pub(super) fn new_widths(borders: &[f32], k: usize, dx: f32) -> Vec<f32> {
+    let mut w: Vec<f32> = borders.windows(2).map(|p| p[1] - p[0]).collect();
+    if k == 0 || k > w.len() {
+        return w;
+    }
+    if k == w.len() {
+        w[k - 1] = (w[k - 1] + dx).max(MINIMA);
+    } else {
+        let d = dx.clamp(MINIMA - w[k - 1], w[k] - MINIMA);
+        w[k - 1] += d;
+        w[k] -= d;
+    }
+    w
+}
+
+impl App {
+    pub(in crate::ui) fn layout_table_options() -> Vec<bar::Choice> {
+        vec![
+            rule(),
+            op("Insertar fila encima", "", Action::WriterLayout(Am::TableBefore(false))),
+            op("Insertar columna a la izquierda", "", Action::WriterLayout(Am::TableBefore(true))),
+            op("Combinar celdas", "", Action::WriterLayout(Am::Merge)),
+            op("Dividir celda", "", Action::WriterLayout(Am::Divide)),
+            op("Propiedades de celda ▸", "", Action::WriterLayout(Am::CellsMenu)),
+            op("Ordenar filas…", "", Action::WriterLayout(Am::Sort)),
+            op("Convertir tabla en texto", "", Action::WriterLayout(Am::TableToText)),
+        ]
+    }
+    pub(super) fn layout_table_cmd(&mut self, a: Am) {
+        match a {
+            Am::TableBefore(column) => self.edit_word(|e, s| e.table_before(s.1, column)),
+            Am::Merge => self.edit_word(|e, s| e.merge_cells(s)),
+            Am::Divide => self.edit_word(|e, s| e.split_cell(s.1)),
+            Am::TableToText => self.edit_word(|e, s| e.table_to_text(s.1)),
+            Am::TextToTable => self.edit_word(|e, s| e.text_to_table(s)),
+            Am::CellsMenu => {
+                let row = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.table_row(s.p))).flatten());
+                let (header, whole) = row.unwrap_or_default();
+                let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
+                let mut v = vec![
+                    op("Bordes: todos", "", Action::WriterLayout(Am::Cells(0, 0))),
+                    op("Bordes: solo el contorno", "", Action::WriterLayout(Am::Cells(0, 1))),
+                    op("Bordes: ninguno", "", Action::WriterLayout(Am::Cells(0, 2))),
+                    rule(),
+                    op("Alinear arriba", "", Action::WriterLayout(Am::Cells(1, 0))),
+                    op("Alinear al centro", "", Action::WriterLayout(Am::Cells(1, 1))),
+                    op("Alinear abajo", "", Action::WriterLayout(Am::Cells(1, 2))),
+                    rule(),
+                ];
+                v.extend(COLORS.iter().enumerate().map(|(i, c)| op(trf!("Sombreado: {}", c.0.to_lowercase()), "", Action::WriterLayout(Am::Cells(2, i as u8)))));
+                v.extend([rule(), op(mark(header, "Repetir como cabecera en cada página"), "", Action::WriterLayout(Am::Cells(3, !header as u8))), op(mark(whole, "No partir la fila entre páginas"), "", Action::WriterLayout(Am::Cells(4, !whole as u8)))]);
+                self.open_menu(self.mouse.0, self.mouse.1, v);
+            }
+            Am::Cells(what, v) => {
+                let mut p = CellProps::default();
+                match what {
+                    0 => p.borders = Some([CellBorders::All, CellBorders::Exterior, CellBorders::Nothing][v.min(2) as usize]),
+                    1 => p.vertical = Some([Vertical::Top, Vertical::Center, Vertical::Bottom][v.min(2) as usize]),
+                    2 => p.shading = COLORS.get(v as usize).map(|c| c.1),
+                    3 => p.header = Some(v != 0),
+                    _ => p.cant_split = Some(v != 0),
+                }
+                self.edit_word(|e, s| e.cell_props(s, &p));
+            }
+            Am::Sort => {
+                let tab = self.layout_tab();
+                let cols = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().map(|s| (e.table_columns(s.p), s)))).flatten();
+                let Some((cols, s)) = cols.filter(|c| !c.0.is_empty()) else { return self.notify("El cursor no está en una tabla".to_string()) };
+                let col = self.vw_layout().and_then(|v| v.with_editor(|e| e.column_of(s.p))).flatten().unwrap_or(0);
+                let names = cols.iter().enumerate().map(|(i, c)| if c.trim().is_empty() { format!("Columna {}", i + 1) } else { format!("{} ({})", c.trim(), i + 1) }).collect();
+                let d = Dialog::new(
+                    "Ordenar filas",
+                    Target::Sort,
+                    vec![
+                        ("Por la columna", Value::Choose(col.min(cols.len() - 1), names)),
+                        ("Orden", Value::Choose(0, vec!["De menor a mayor".into(), "De mayor a menor".into()])),
+                        ("La primera fila es la cabecera", Value::Check(true)),
+                    ],
+                    tab,
+                );
+                self.writer_layout.dialog = Some(d);
+            }
+            _ => {}
+        }
+    }
+    pub(super) fn accept_table(&mut self, d: &Dialog) -> Result<(), String> {
+        let choose = |i: usize| match d.fields.get(i).map(|c| &c.1) {
+            Some(Value::Choose(k, _)) => *k,
+            _ => 0,
+        };
+        let header = matches!(d.fields.get(2).map(|c| &c.1), Some(Value::Check(true)));
+        let (col, desc) = (choose(0), choose(1) == 1);
+        self.edit_word(|e, s| e.sort_table(s.1, col, desc, header));
+        Ok(())
+    }
+
+    /// A press on a column edge starts dragging it. `true` if it was one.
+    pub(super) fn column_click(&mut self, x: f32, y: f32) -> bool {
+        let tab = self.layout_tab();
+        let Some(b) = self.vw_layout().and_then(|v| v.column_border(x, y)) else { return false };
+        if self.prepare_word().is_err() {
+            return false;
+        }
+        self.writer_layout.column = Some(Column { tab, b, x });
+        self.dnd = Drag::WriterLayout;
+        true
+    }
+    pub(in crate::ui) fn cursor_layout(&self) -> Cursor {
+        if self.writer_layout.column.is_some() { Cursor::ColResize } else { Cursor::Hand }
+    }
+    pub(super) fn column_drag(&mut self, x: f32) -> bool {
+        let Some(c) = &mut self.writer_layout.column else { return false };
+        c.x = x;
+        true
+    }
+    pub(super) fn column_release(&mut self, x: f32) -> bool {
+        let Some(c) = self.writer_layout.column.take() else { return false };
+        if c.tab != self.layout_tab() {
+            return true;
+        }
+        let x0 = c.b.bbox[0] + c.b.borders[c.b.k] * c.b.scale;
+        let dx = (x - x0) / c.b.scale;
+        if dx.abs() * c.b.scale < 2. {
+            return true;
+        }
+        let w = new_widths(&c.b.borders, c.b.k, dx);
+        let p = c.b.p;
+        self.edit_word(|e, s| {
+            e.column_widths(document::edit::TextPos { p, i: 0 }, &w)?;
+            Ok(s)
+        });
+        true
+    }
+    pub(super) fn paint_column(&self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(c) = &self.writer_layout.column else { return };
+        let b = &c.b;
+        let x0 = b.bbox[0] + b.borders[b.k] * b.scale;
+        let w = new_widths(&b.borders, b.k, (c.x - x0) / b.scale);
+        let x = b.bbox[0] + w[..b.k].iter().sum::<f32>() * b.scale;
+        let (y0, y1) = (b.bbox[1].max(self.content[1]), (b.bbox[1] + b.bbox[3]).min(self.content[1] + self.content[3]));
+        if y1 > y0 {
+            o.push(Command::Line { x0: x, y0, x1: x, y1, thickness: 1., color: t.accent, dash: render::Dash::Dashed });
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn widths_when_moving_a_border() {
+        let b = [0., 100., 200., 300.];
+        assert_eq!(new_widths(&b, 1, 30.), [130., 70., 100.]);
+        assert_eq!(new_widths(&b, 1, 500.), [186., 14., 100.]);
+        assert_eq!(new_widths(&b, 3, -50.), [100., 100., 50.]);
+        assert_eq!(new_widths(&b, 3, -500.), [100., 100., 14.]);
+    }
+}

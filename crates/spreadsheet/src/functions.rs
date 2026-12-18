@@ -1,0 +1,481 @@
+//! Formulas as the locale shows and types them (`=SUMA(A1;1,5)` or `=SUM(A1,1.5)`),
+//! to and from the file's canonical form, and moving references.
+use crate::{letters, MAX_COLS, MAX_ROWS};
+
+use crate::catalog::{by_en_name, by_name, strip_accents};
+use ooxml::regional::{current, Conventions};
+
+/// Name of a function of the file as the locale writes it.
+fn name(n: &str, cv: &Conventions) -> String {
+    let mut n = n;
+    while let Some(r) = n.strip_prefix("_xlfn.").or(n.strip_prefix("_xlws.")) {
+        n = r;
+    }
+    let u = n.to_ascii_uppercase();
+    match by_en_name(&u) {
+        Some(f) if !cv.english => f.es_name.to_string(),
+        _ => u,
+    }
+}
+/// The message in the locale's language: the app shows it as it comes.
+fn message(cv: &Conventions, es: String, en: String) -> String {
+    if cv.english { en } else { es }
+}
+/// Error name as the locale writes it (`#N/D` or `#N/A`), from its index.
+pub fn error_local(i: usize) -> &'static str {
+    crate::ERRORS.get(i).map_or("#¿?", |e| if current().english { e.0 } else { e.1 })
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Token {
+    /// Text between double quotes, quotes included.
+    Str(String),
+    /// Identifier, reference or quoted sheet (includes `!`).
+    Ident(String),
+    Num(String),
+    Error(String),
+    Op(String),
+}
+
+pub(crate) fn tokens(f: &str) -> Vec<Token> {
+    let c: Vec<char> = f.chars().collect();
+    let mut v = vec![];
+    let mut i = 0;
+    while i < c.len() {
+        let begin = i;
+        let until = |i: usize| c[begin..i.min(c.len())].iter().collect::<String>();
+        match c[i] {
+            q @ ('"' | '\'') => {
+                i += 1;
+                while i < c.len() {
+                    if c[i] == q {
+                        if c.get(i + 1) == Some(&q) {
+                            i += 1;
+                        } else {
+                            break;
+                        }
+                    }
+                    i += 1;
+                }
+                i = (i + 1).min(c.len());
+                if q == '\'' && c.get(i) == Some(&'!') {
+                    i += 1;
+                }
+                let t = until(i);
+                v.push(if q == '"' { Token::Str(t) } else { Token::Ident(t) });
+            }
+            '#' => {
+                while i < c.len() && (c[i].is_ascii_alphanumeric() || matches!(c[i], '#' | '/')) {
+                    i += 1;
+                }
+                if matches!(c.get(i), Some('!' | '?')) {
+                    i += 1;
+                }
+                v.push(Token::Error(until(i)));
+            }
+            x if x.is_ascii_digit() || x == '.' && c.get(i + 1).is_some_and(|d| d.is_ascii_digit()) => {
+                while i < c.len() && (c[i].is_ascii_digit() || c[i] == '.') {
+                    i += 1;
+                }
+                if matches!(c.get(i), Some('E' | 'e')) {
+                    let s = matches!(c.get(i + 1), Some('+' | '-')) as usize;
+                    if c.get(i + 1 + s).is_some_and(|d| d.is_ascii_digit()) {
+                        i += 1 + s;
+                        while i < c.len() && c[i].is_ascii_digit() {
+                            i += 1;
+                        }
+                    }
+                }
+                v.push(Token::Num(until(i)));
+            }
+            x if x.is_alphabetic() || matches!(x, '_' | '$' | '\\' | '[') => {
+                while i < c.len() {
+                    if c[i] == '[' {
+                        let mut p = 0;
+                        while i < c.len() {
+                            p += (c[i] == '[') as i32 - (c[i] == ']') as i32;
+                            i += 1;
+                            if p == 0 {
+                                break;
+                            }
+                        }
+                    } else if c[i].is_alphanumeric() || matches!(c[i], '_' | '$' | '.' | '\\') {
+                        i += 1;
+                    } else if c[i] == '!' {
+                        i += 1;
+                        break;
+                    } else {
+                        break;
+                    }
+                }
+                v.push(Token::Ident(until(i)));
+            }
+            x => {
+                i += 1;
+                if matches!((x, c.get(i)), ('<', Some('=' | '>')) | ('>', Some('='))) {
+                    i += 1;
+                }
+                v.push(Token::Op(until(i)));
+            }
+        }
+    }
+    v
+}
+
+/// Old name of [`to_local`]: it follows the locale too.
+pub fn to_spanish(f: &str) -> String {
+    to_local(f)
+}
+/// A formula of the file (without `=`) as the locale shows it.
+pub fn to_local(f: &str) -> String {
+    to_regional(f, current())
+}
+/// A formula of the file as those conventions show it.
+pub fn to_regional(f: &str, cv: &Conventions) -> String {
+    let v = tokens(f);
+    let mut o = String::with_capacity(f.len() + 8);
+    let mut braces = 0;
+    for (i, x) in v.iter().enumerate() {
+        match x {
+            Token::Str(t) => o.push_str(t),
+            Token::Num(n) if cv.decimal != '.' => o.push_str(&n.replace('.', cv.decimal.encode_utf8(&mut [0; 4]))),
+            Token::Num(n) => o.push_str(n),
+            Token::Error(e) => {
+                let u = e.to_ascii_uppercase();
+                o.push_str(crate::ERRORS.iter().find(|x| x.0 == u).map_or(e, |x| if cv.english { x.0 } else { x.1 }))
+            }
+            Token::Ident(t) => {
+                let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+                let u = t.to_ascii_uppercase();
+                if let Some(x) = t.get(6..).filter(|_| u.starts_with("_XLPM.")) {
+                    o.push_str(x);
+                } else if func {
+                    o.push_str(&name(t, cv));
+                } else if u == "TRUE" || u == "FALSE" {
+                    o.push_str(if u == "TRUE" { cv.true_word } else { cv.fake });
+                } else {
+                    o.push_str(t);
+                }
+            }
+            Token::Op(p) => match p.as_str() {
+                "{" => {
+                    braces += 1;
+                    o.push('{');
+                }
+                "}" => {
+                    braces -= 1;
+                    o.push('}');
+                }
+                "," => o.push(if braces > 0 { cv.column } else { cv.separator }),
+                p => o.push_str(p),
+            },
+        }
+    }
+    o
+}
+
+/// Old name of [`from_local`]: it follows the locale too.
+pub fn to_english(f: &str) -> Result<String, String> {
+    from_local(f)
+}
+/// What the user types, in the locale's conventions, as the file writes it.
+pub fn from_local(f: &str) -> Result<String, String> {
+    from_regional(f, current())
+}
+/// What the user types with those conventions, as the file writes it.
+pub fn from_regional(f: &str, cv: &Conventions) -> Result<String, String> {
+    let decimal_comma = cv.decimal == ',';
+    let mut t = String::with_capacity(f.len());
+    let c: Vec<char> = f.trim().trim_start_matches('=').chars().collect();
+    let (mut q, mut braces, mut brackets) = (None, 0, 0);
+    let mut i = 0;
+    // Punctuation first; names afterwards.
+    while i < c.len() {
+        let x = c[i];
+        if let Some(y) = q {
+            if x == y {
+                q = None;
+            }
+            t.push(x);
+            i += 1;
+            continue;
+        }
+        if brackets > 0 {
+            brackets += (x == '[') as i32 - (x == ']') as i32;
+            t.push(x);
+            i += 1;
+            continue;
+        }
+        if x == '#' {
+            let rest: String = c[i..].iter().take(20).collect::<String>().to_uppercase();
+            if let Some(e) = crate::ERRORS.iter().find(|e| rest.starts_with(e.1) || rest.starts_with(e.0)) {
+                t.push_str(e.0);
+                i += if rest.starts_with(e.1) { e.1 } else { e.0 }.chars().count();
+                continue;
+            }
+        }
+        match x {
+            '"' | '\'' => {
+                q = Some(x);
+                t.push(x);
+            }
+            '{' => {
+                braces += 1;
+                t.push(x);
+            }
+            '}' => {
+                braces -= 1;
+                t.push(x);
+            }
+            '[' => {
+                brackets = 1;
+                t.push(x);
+            }
+            '\\' if braces > 0 => t.push(','),
+            ';' => t.push(if braces > 0 { ';' } else { ',' }),
+            ',' if decimal_comma => {
+                // Decimal only if what comes before is a lone number: «SUMA(A1,5)» is not.
+                let digits = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
+                let previous = t[..t.len() - digits].chars().next_back();
+                let loose = !previous.is_some_and(|p| p.is_alphanumeric() || matches!(p, '$' | '_' | '.' | ':'));
+                let continues = c.get(i + 1).is_some_and(|d| d.is_ascii_digit());
+                t.push(if loose && continues { '.' } else { ',' });
+            }
+            '“' | '”' => t.push('"'),
+            '\n' | '\t' | '\r' => t.push(' '),
+            x => t.push(x),
+        }
+        i += 1;
+    }
+    if q.is_some() {
+        return Err(message(cv, "falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
+    }
+    let v = tokens(&t);
+    let params = let_params(&v);
+    let mut o = String::new();
+    for (i, x) in v.iter().enumerate() {
+        match x {
+            Token::Ident(n) => {
+                let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+                let u = n.to_uppercase();
+                if func {
+                    // With or without accent: ÍNDICE is valid too; and so is the English name.
+                    let Some(f) = by_name(&u, cv) else {
+                        if u.starts_with("_XLFN.") {
+                            o.push_str(n);
+                            continue;
+                        }
+                        return Err(message(cv, format!("no existe la función {u}"), format!("there is no function called {u}")));
+                    };
+                    if !f.calculable() && f.english == "LAMBDA" {
+                        return Err(message(cv, format!("{u} todavía no se puede escribir en RustyOffice"), format!("{u} cannot be typed in RustyOffice yet")));
+                    }
+                    o.push_str(f.prefix);
+                    o.push_str(f.english);
+                } else if params.contains(&u) {
+                    o.push_str("_xlpm.");
+                    o.push_str(n);
+                } else if u == cv.true_word || u == cv.fake || u == "TRUE" || u == "FALSE" {
+                    o.push_str(if u == cv.fake || u == "FALSE" { "FALSE" } else { "TRUE" });
+                } else if crate::parse::read_ref(&v, i).is_some() || ref_a1(n).is_some() {
+                    o.push_str(&u);
+                } else if i > 0 && crate::parse::read_ref(&v, i.saturating_sub(2)).is_some_and(|r| r.2 == 3) {
+                    o.push_str(&u);
+                } else {
+                    o.push_str(n);
+                }
+            }
+            Token::Str(t) | Token::Num(t) | Token::Error(t) | Token::Op(t) => o.push_str(t),
+        }
+    }
+    // Missing parentheses at the end are closed automatically, as in Excel.
+    let open = tokens(&o).iter().fold(0i32, |n, x| match x {
+        Token::Op(p) if p == "(" => n + 1,
+        Token::Op(p) if p == ")" => n - 1,
+        _ => n,
+    });
+    if (1..60).contains(&open) {
+        o.push_str(&")".repeat(open as usize));
+    }
+    let e = crate::parse::parse(&o).ok_or_else(|| message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()))?;
+    arguments(&e, cv)?;
+    Ok(o)
+}
+/// Names given by LET, which in the file have `_xlpm.` in front.
+fn let_params(v: &[Token]) -> Vec<String> {
+    let mut r = vec![];
+    // For each open LET: depth of its parentheses and current argument.
+    let mut stack: Vec<(usize, usize)> = vec![];
+    let mut depth = 0;
+    for (i, x) in v.iter().enumerate() {
+        match x {
+            Token::Op(o) if o == "(" => {
+                depth += 1;
+                if let Some(Token::Ident(t)) = i.checked_sub(1).and_then(|k| v.get(k)) {
+                    let u = t.to_ascii_uppercase();
+                    if u == "LET" || u.ends_with(".LET") {
+                        stack.push((depth, 0));
+                    }
+                }
+            }
+            Token::Op(o) if o == ")" => {
+                if stack.last().is_some_and(|p| p.0 == depth) {
+                    stack.pop();
+                }
+                depth = depth.saturating_sub(1);
+            }
+            Token::Op(o) if o == "," || o == ";" => {
+                if let Some(p) = stack.last_mut().filter(|p| p.0 == depth) {
+                    p.1 += 1;
+                }
+            }
+            Token::Ident(t) if stack.last().is_some_and(|p| p.0 == depth && p.1 % 2 == 0) && matches!(v.get(i + 1), Some(Token::Op(o)) if o == "," || o == ";") => {
+                r.push(t.to_uppercase().trim_start_matches("_XLPM.").to_string());
+            }
+            _ => {}
+        }
+    }
+    r
+}
+/// Excel considers a file with an impossible number of arguments damaged.
+fn arguments(e: &crate::parse::Expr, cv: &Conventions) -> Result<(), String> {
+    use crate::parse::Expr::*;
+    match e {
+        Neg(a) | Pct(a) => arguments(a, cv),
+        Bin(_, a, b) => arguments(a, cv).and(arguments(b, cv)),
+        F(n, a) => {
+            if let Some((min, max, _)) = crate::parse::signature(n) {
+                if !(min..=max).contains(&a.len()) {
+                    let (n, few) = (name(n, cv), a.len() < min);
+                    return Err(message(cv, format!("{n} tiene {} argumentos", if few { "pocos" } else { "demasiados" }), format!("{n} has too {} arguments", if few { "few" } else { "many" })));
+                }
+            }
+            a.iter().try_for_each(|x| arguments(x, cv))
+        }
+        _ => Ok(()),
+    }
+}
+/// Names (as the locale writes them) of the functions that start like this, to complete while typing.
+pub fn starting_with(p: &str) -> Vec<String> {
+    let p = strip_accents(p);
+    let mut v: Vec<String> = crate::catalog::every().iter().filter(|f| f.calculable() && strip_accents(f.name()).starts_with(&p)).map(|f| f.name().to_string()).collect();
+    v.sort_by_key(|x| (x.len(), x.clone()));
+    v.truncate(8);
+    v
+}
+/// Format that suits the result of a formula, if it is a date or a time.
+pub(crate) fn returns_date(f: &str) -> Option<&'static str> {
+    let n = f.split('(').next().unwrap_or("").to_ascii_uppercase();
+    match n.as_str() {
+        "TODAY" | "DATE" | "EDATE" | "EOMONTH" | "WORKDAY" | "DATEVALUE" => Some("dd/mm/yyyy"),
+        "NOW" => Some("dd/mm/yyyy h:mm"),
+        "TIME" | "TIMEVALUE" => Some("h:mm"),
+        _ => None,
+    }
+}
+/// Sheet name ready for a formula, with quotes if it needs them.
+pub fn quote_sheet(n: &str) -> String {
+    let simple = n.chars().all(|c| c.is_alphanumeric() || c == '_') && n.chars().next().is_some_and(|c| c.is_alphabetic()) && ref_a1(n).is_none() && crate::parse::col_a1(n).is_none();
+    if simple { n.into() } else { format!("'{}'", n.replace('\'', "''")) }
+}
+
+/// A1 reference with its `$` marks: (column, absolute, row, absolute), from zero.
+pub(crate) fn ref_a1(t: &str) -> Option<(u32, bool, u32, bool)> {
+    let cf = t.starts_with('$');
+    let r = &t[cf as usize..];
+    let n = r.bytes().take_while(|b| b.is_ascii_alphabetic()).count();
+    if n == 0 || n > 3 {
+        return None;
+    }
+    let ff = r[n..].starts_with('$');
+    let d = &r[n + ff as usize..];
+    if d.is_empty() || !d.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    // `cell_ref` skips the `$` itself.
+    let (f, c) = crate::cell_ref(r)?;
+    Some((c, cf, f, ff))
+}
+
+/// Moves relative references, as when copying the formula to another cell.
+pub fn shift(f: &str, df: i64, dc: i64) -> String {
+    let v = tokens(f);
+    let mut o = String::with_capacity(f.len() + 8);
+    let move_to = |x: u32, d: i64, fixed: bool, max: u32| {
+        let y = if fixed { x as i64 } else { x as i64 + d };
+        (0..max as i64).contains(&y).then_some(y as u32)
+    };
+    let mut skip = 0;
+    for (i, x) in v.iter().enumerate() {
+        if i < skip {
+            continue;
+        }
+        // Whole columns or rows: `A:B` and `1:3`.
+        let loose = |x: &Token| matches!(x, Token::Ident(t) if ref_a1(t).is_none()) || matches!(x, Token::Num(_));
+        if let Some((a, b, 3)) = crate::parse::read_ref(&v, i).filter(|r| r.2 == 3 && loose(x) && loose(&v[i + 2])) {
+            let d = |b: bool| if b { "$" } else { "" };
+            let cols = matches!(x, Token::Ident(t) if t.trim_start_matches('$').starts_with(|c: char| c.is_ascii_alphabetic()));
+            let para = if cols { (move_to(a.0, dc, a.1, MAX_COLS), move_to(b.0, dc, b.1, MAX_COLS)) } else { (move_to(a.2, df, a.3, MAX_ROWS), move_to(b.2, df, b.3, MAX_ROWS)) };
+            o.push_str(&match para {
+                (Some(x), Some(y)) if cols => format!("{}{}:{}{}", d(a.1), letters(x), d(b.1), letters(y)),
+                (Some(x), Some(y)) => format!("{}{}:{}{}", d(a.3), x + 1, d(b.3), y + 1),
+                _ => "#REF!".into(),
+            });
+            skip = i + 3;
+            continue;
+        }
+        match x {
+            Token::Ident(t) => {
+                let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+                match ref_a1(t).filter(|_| !func) {
+                    Some((c, cf, fi, ff)) => {
+                        match (move_to(c, dc, cf, MAX_COLS), move_to(fi, df, ff, MAX_ROWS)) {
+                            (Some(c), Some(fi)) => {
+                                if cf {
+                                    o.push('$');
+                                }
+                                o.push_str(&letters(c));
+                                if ff {
+                                    o.push('$');
+                                }
+                                o.push_str(&(fi + 1).to_string());
+                            }
+                            _ => o.push_str("#REF!"),
+                        }
+                    }
+                    None => o.push_str(t),
+                }
+            }
+            Token::Str(t) | Token::Num(t) | Token::Error(t) | Token::Op(t) => o.push_str(t),
+        }
+    }
+    o
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn translates() {
+        assert_eq!(to_spanish("SUM(A1,B2)"), "SUMA(A1;B2)");
+        assert_eq!(to_spanish("IF(A1>=1.5,\"a,b\",#N/A)"), "SI(A1>=1,5;\"a,b\";#N/D)");
+        assert_eq!(to_spanish("_xlfn.XLOOKUP(1,'Hoja, 1'!A:A,{1,2;3,4})"), "BUSCARX(1;'Hoja, 1'!A:A;{1\\2;3\\4})");
+        assert_eq!(to_spanish("Tabla1[[#This Row],[Coste, €]]*TRUE"), "Tabla1[[#This Row],[Coste, €]]*VERDADERO");
+        assert_eq!(to_spanish("LOG10(A1)+1E+05"), "LOG10(A1)+1E+05");
+    }
+    #[test]
+    fn moves() {
+        assert_eq!(shift("SUM(A:$B)+SUM(1:$2)+SUM(Otra!C:C)+LOG10(A1)", 1, 1), "SUM(B:$B)+SUM(2:$2)+SUM(Otra!D:D)+LOG10(B2)");
+        assert_eq!(shift("SUM(A:A)", 0, -1), "SUM(#REF!)");
+        assert_eq!(shift("A1+$B$2+C$3*LOG10(D4)", 1, 2), "C2+$B$2+E$3*LOG10(F5)");
+        assert_eq!(shift("A1&\"A1\"&'A1'!B1", -1, 0), "#REF!&\"A1\"&'A1'!#REF!");
+        assert_eq!(shift("SUM(A1:A3)", 1, 0), "SUM(A2:A4)");
+    }
+    #[test]
+    fn does_not_fail_on_garbage() {
+        for s in ["", "\"", "'", "[", "#", "ñ(", "{", "1E", "$", "A$", "$$1", "'a''"] {
+            to_spanish(s);
+            shift(s, 1, 1);
+        }
+    }
+}

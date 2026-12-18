@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="instalacion/rustyoffice.svg" width="96" alt="Logotipo de RustyOffice">
+  <img src="install/rustyoffice.svg" width="96" alt="Logotipo de RustyOffice">
 </p>
 
 <h1 align="center">RustyOffice</h1>
@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
 
-> **Estado: alfa.** La v0.1.0-alpha es la primera versión pública. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
+> **Estado: alfa.** La v0.2.0-alpha es la última versión. RustyOffice sirve para los documentos de cada día, pero es joven y cambia deprisa: guarda copia de lo importante y, por favor, [avisa de lo que falle](https://github.com/mixtoko/rustyoffice/issues).
 
 Las capturas están en inglés; la interfaz sale en español si el sistema está en español.
 
@@ -72,7 +72,7 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) se abr
 
 El 18 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice compilado en modo release. La máquina estaba haciendo otras cosas a la vez (carga media entre 1 y 6), así que las cifras son orientativas.
 
-[`herramientas/comparar_libreoffice.py`](herramientas/comparar_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 5. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `herramientas/banco.sh`; los otros salen de `herramientas/muestras.py`.
+[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 5. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
 </details>
 
 ## Qué hace
@@ -90,12 +90,18 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Tablas: filas y columnas, combinar y dividir, bordes, sombreado, filas de cabecera, ordenar, anchos arrastrando, texto en tabla y al revés.
 - Imágenes y formas: elegir, mover, cambiar el tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto.
 - Saltos de página, de columna y de sección; configurar página, columnas y color de página incluidos.
+- Diálogo Formato de página por sección: papel (o a medida), orientación, márgenes, distancia de encabezado y pie, formato y número inicial de página, alineación vertical; una página apaisada en medio del documento es un salto de sección y este diálogo.
+- Encabezados y pies distintos en pares e impares, «Página X de Y» de una vez, bordes de página, línea entre columnas y marca de agua de texto (guardada como lo hacen Word y LibreOffice).
+- Interlineado (múltiple, exacto, mínimo), no dividir el párrafo y salto de página antes, diálogo de Tabulaciones con relleno, y reiniciar, seguir o empezar la numeración en N.
+- Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
 - Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, que también mueve capítulos enteros.
 - Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
 - Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos) y comentarios en el margen (añadir, responder, editar, resolver, borrar).
 - Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.
 - Pegar con formato desde otros programas (HTML) y copiar como HTML; Guardar como texto sin formato o HTML.
+- Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.
+- Campos: fecha, hora, autor, título, asunto, nombre de archivo, página y total de páginas, al día al abrir, imprimir y exportar a PDF.
 - Combinar correspondencia con datos de Excel, ODS o CSV, con vista previa, en un documento nuevo, un PDF o un PDF por registro.
 - Ecuaciones de Word (OMML) y de OpenDocument (MathML), en línea o en su propio párrafo, en pantalla, en PDF y al imprimir. Insertar > Ecuación y el doble clic abren un editor con la sintaxis de LibreOffice Math, vista previa al momento y una paleta.
 </details>
@@ -118,9 +124,13 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Validación de datos con listas desplegables.
 - Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño.
 - Comentarios, hipervínculos y pegado especial.
-- Filtros, ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
-- Combinar celdas, inmovilizar paneles; insertar, ocultar, mover y copiar filas, columnas y hojas, color de pestaña, proteger la hoja.
-- Área de impresión y configurar página.
+- Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
+- Dividir la ventana en dos o cuatro paneles con barras que se arrastran; estilos de celda con nombre (Bueno, Malo, Título, Énfasis, Nota…) para aplicar, crear, actualizar y borrar; ambos se guardan en XLSX y ODS.
+- El controlador de relleno continúa días de la semana y meses (Ctrl al arrastrar alterna entre serie y copia); opciones de ordenar por mayúsculas, orden natural, orden de días o meses y de izquierda a derecha.
+- Filtros (autofiltro, filtro estándar con una o dos condiciones unidas por Y u O, los N mayores o menores o el N %), ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
+- Cuadro de nombres y Gestionar nombres (Ctrl+F3) para rangos con nombre de ámbito de libro o de hoja.
+- Combinar celdas, inmovilizar paneles; insertar, ocultar, mover y copiar filas, columnas y hojas, color de pestaña. Proteger la hoja o la estructura del libro con contraseña opcional y eligiendo qué se sigue permitiendo; se entienden y conservan las contraseñas de Excel y LibreOffice, nunca guardadas en claro.
+- Área de impresión, configurar página, tamaño real, escala o ajustar a N × M páginas, filas y columnas que se repiten, saltos de página manuales. Insertar imagen anclada a una celda.
 - Menú Datos: tablas dinámicas (crear, cambiar campos, actualizar, plegar), agrupar con botones de esquema y subtotales, importar CSV con vista previa y opciones al guardar CSV, buscar objetivo y estadística descriptiva.
 </details>
 
@@ -137,12 +147,18 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 <summary>Todo lo que hace hoy RustyImpress</summary>
 
 - Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes.
-- Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar) y vista del patrón de solo lectura.
+- Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar).
+- Ver > Patrón edita los patrones y sus diseños en el lienzo, con deshacer. Diseño > Fondo (color, imagen o ninguno, para una diapositiva o todas) y Diseño > Colores y fuentes (ocho diseños de serie que se escriben en el tema).
+- Insertar > Encabezado y pie: fecha automática o fija, número de diapositiva y texto del pie, si se quiere sin la portada.
 - Formas: elegir, mover, cambiar el tamaño, girar con el tirador o de 90 en 90°, agrupar y desagrupar, copiar y pegar entre diapositivas, traer al frente y enviar al fondo, relleno y contorno.
 - Texto en su sitio con formato, viñetas y niveles; cuadros de texto, imágenes, formas básicas.
 - Tablas: escribir en las celdas, Tab a la siguiente, insertar y borrar filas y columnas.
-- Buscar y reemplazar en todas las diapositivas, zoom, notas del orador, deshacer y rehacer, exportar a PNG la diapositiva a la vista y presentaciones nuevas desde una plantilla 16:9 incluida.
-- Presentación a pantalla completa con transiciones de desvanecer, empujar, barrido y cubrir (elegidas por diapositiva) y animaciones de entrada y salida (aparecer, desvanecer, volar, barrido, zoom) en el orden de los clics.
+- Panel de animación: reordenar, quitar y cambiar tiempos de los efectos, cambiar efecto, inicio y dirección, con vista previa; las animaciones de objeto se conservan en PPTX y ODP.
+- Configuración de la presentación: repetir hasta Esc, empezar en cualquier diapositiva, usar o no los tiempos; presentaciones personalizadas; ensayar intervalos.
+- Vista Esquema (editar títulos y viñetas de todas las diapositivas, niveles con Tab y Mayús+Tab) y vista Página de notas.
+- Vídeo y sonido conservados en PPTX y ODP y reproducidos en el pase con el reproductor del sistema; transiciones descubrir, dividir, disolver, zoom y forma.
+- Buscar y reemplazar en todas las diapositivas, zoom, notas del orador, deshacer y rehacer, exportar a PNG la diapositiva a la vista o todas y presentaciones nuevas desde una plantilla 16:9 incluida.
+- Presentación a pantalla completa con transiciones de desvanecer, empujar, barrido y cubrir (elegidas por diapositiva) y animaciones de entrada, énfasis (pulso, giro) y salida (aparecer, desvanecer, volar, barrido, zoom) y trayectorias rectas, que empiezan al hacer clic, con la anterior o después de ella. Las diapositivas pasan al hacer clic o solas a los 2 a 60 segundos.
 - Durante la presentación: un número e Intro salta a esa diapositiva, Inicio/Fin, la rueda del ratón, B o W para pantalla negra o blanca, L para el puntero láser, menú del botón derecho (siguiente, anterior, ir a la diapositiva, terminar); el cursor se esconde a los 3 s; Esc termina.
 - Consola del presentador con la diapositiva actual y la siguiente, notas de tamaño ajustable, cronómetro con pausa y puesta a cero, reloj, contador de diapositivas y una tira de miniaturas para saltar. Con dos monitores, la presentación va a pantalla completa en uno y la consola en el otro (se pueden intercambiar); con uno, la C cambia entre las dos.
 - Atajos: Ctrl+M diapositiva nueva, Ctrl+D duplicar, flechas para mover (con Ctrl, en pasos finos), Tab y Mayús+Tab cambian el nivel de la lista, F2 o Intro editan el texto de la forma elegida, Ctrl+rueda o Ctrl+más/menos para el zoom (Ctrl+0 ajusta), F5 presenta.
@@ -158,11 +174,15 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 <details>
 <summary>Todo lo que hace hoy RustyDraw</summary>
 
-- Páginas A4 apaisadas con panel de miniaturas (añadir, duplicar, borrar, reordenar).
-- Herramientas de líneas, flechas, conectores que siguen pegados a sus formas cuando se mueven, mano alzada (que se cierra si termina donde empezó), rectángulos, elipses y 20 formas básicas, cuadros de texto e imágenes.
+- Páginas con panel de miniaturas (añadir, duplicar, borrar, reordenar); Archivo > Página para nombre, tamaño (A3, A4, A5, Carta, Legal, 16:9 o a medida) y orientación.
+- Herramientas de líneas, flechas, conectores (estándar en codo, rectos y curvos) que siguen pegados a sus formas cuando se mueven, mano alzada (que se cierra si termina donde empezó), líneas de cota, cuadros de texto e imágenes.
+- Una galería con unas 100 formas: básicas, símbolos, flechas, diagrama de flujo, llamadas y estrellas.
+- Rellenos: color liso, degradados lineales y radiales, tramas y transparencia.
+- Capas: mostrar u ocultar, bloquear, añadir y mover formas entre ellas (se guardan en ODG).
+- Reglas en centímetros, ajuste a otras formas y a la página con líneas guía.
 - Grosor, trazo y puntas de línea, color de relleno y de contorno, giro con el tirador o de 90 en 90°, volteos, agrupar, alinear y distribuir, ajustar a la rejilla (también el giro, de 15 en 15°).
 - Zoom con Ctrl+rueda y desplazamiento, deshacer y rehacer para todo.
-- Guarda ODG; exporta a PDF (todas las páginas) y la página actual a PNG o SVG.
+- Guarda ODG; exporta a PDF (todas las páginas) y la página actual o la selección a PNG o SVG; Insertar > Imagen también acepta SVG como formas editables.
 </details>
 
 ### En todos los programas
@@ -170,6 +190,12 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Exportar a PDF:** texto buscable, con opciones de intervalo de páginas, imágenes sin pérdidas o en JPEG a 300 o 150 ppp, marcadores a partir de títulos, hojas o diapositivas, enlaces activos (web y saltos del índice), comentarios como notas del PDF, y título, autor y asunto.
 - **Imprimir (Ctrl+P):** un diálogo propio con la impresora de CUPS y su estado, copias y intercalar, intervalo de páginas (todas, la actual, la selección o "1-3, 5"), doble cara por el borde largo o el corto, orientación, tamaño de papel, 1, 2 o 4 páginas por hoja y vista previa al momento. RustyCalc imprime la selección, la hoja activa o el libro entero, respetando el área de impresión y las filas de títulos repetidas; RustyImpress imprime diapositivas, páginas de notas o documentos con 3 o 6 diapositivas por página. Sin CUPS o sin impresoras, abre el PDF en tu visor.
 - **Recuperación y plantillas:** copias de recuperación de lo no guardado (se ofrecen tras un cierre inesperado) y guardado automático opcional; Archivo > Nuevo desde plantilla, con carta, currículum, informe, fax, factura, presupuesto, presupuesto mensual, horario semanal y presentaciones en blanco incluidos, más las tuyas de la carpeta de plantillas XDG; Archivo > Guardar como plantilla.
+- **Buscar y reemplazar** distinguiendo mayúsculas, palabras completas y con expresiones regulares (Alt+C, Alt+W, Alt+R), y **Buscar todo** con la lista de coincidencias y dónde están.
+- **Contraseñas:** abre docx, xlsx y pptx con contraseña (cifrado Agile y Standard) y odt, ods, odp y odg (AES con PBKDF2 o Argon2id, y el antiguo Blowfish), los mantiene cifrados con la misma contraseña al guardar, y ofrece Archivo > Guardar con contraseña… y Archivo > Quitar la contraseña. Las contraseñas nunca se guardan y los documentos protegidos nunca dejan copias en claro (copias de recuperación, vistas previas de impresión y copias a formatos sin cifrado se rechazan o se preguntan antes).
+- **Archivo > Propiedades:** título, asunto, autor, palabras clave, comentarios, categoría, fechas y estadísticas, guardados en los metadatos del archivo.
+- **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
+- **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, texto y CSV.
+- **Teclado y accesibilidad:** F10 y Alt+letra abren los menús, las flechas pasan de uno a otro, la opción elegida con el teclado se recuadra, y hay temas de alto contraste (claro y oscuro).
 - **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto.
 - **Temas claro y oscuro**, e **interfaz en español o en inglés:** sigue el idioma del sistema (español si es español, inglés si no). Para elegir, `RUSTYOFFICE_LANG=es` o `en`, o añade `idioma_interfaz=es` o `en` a `~/.config/rustyoffice/ajustes` (el archivo de preferencias). El texto de los documentos nunca se traduce.
 
@@ -192,7 +218,7 @@ Los paquetes preliminares están en la [página de versiones](https://github.com
 ### Instalar
 #### Windows (10 y 11, x64 o Arm64)
 - **Instalador:** ejecuta `rustyoffice-VERSIÓN-windows-x64-setup.exe` (o `-arm64-`). Se instala solo para tu usuario, sin permisos de administrador, y añade RustyOffice, RustyWriter, RustyCalc y RustyImpress al menú Inicio. El instalador todavía no está firmado, así que SmartScreen puede decir que el editor es desconocido: pulsa *Más información* y luego *Ejecutar de todas formas*. Se desinstala desde *Configuración > Aplicaciones*.
-- **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --componente rustywriter` (o `rustycalc`, `rustyimpress`) abre directamente un programa.
+- **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (o `rustycalc`, `rustyimpress`) abre directamente un programa.
 
 #### macOS (11 Big Sur o posterior, Apple silicon e Intel)
 Abre `rustyoffice-VERSIÓN-macos-universal.dmg` y arrastra **RustyOffice** a *Aplicaciones*. Una sola app lleva toda la suite: abre el lanzador, y los documentos se abren en ventanas de RustyWriter, RustyCalc o RustyImpress.
@@ -212,7 +238,7 @@ Solo hace falta la primera vez.
 | Cualquier distribución | `RustyOffice-VERSIÓN-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage` y ejecútalo |
 | Cualquier distribución, sin root | `rustyoffice-VERSIÓN-linux-x86_64.tar.gz` (`-aarch64`) | descomprímelo y ejecuta `./install.sh` (en `~/.local`; `./install.sh --uninstall` lo quita) |
 
-Está pensada para Wayland; en X11, copiar necesita `xclip` y todavía no se puede pegar. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
+Funciona en Wayland y en X11. En X11 el portapapeles es nativo (sin `xclip`): copiar y pegar texto, formato e imágenes, pegar la selección con el botón central, y lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
 
 ## Compilar
 Hace falta una versión estable reciente de Rust.
@@ -220,29 +246,28 @@ Hace falta una versión estable reciente de Rust.
 ```sh
 git clone https://github.com/mixtoko/rustyoffice
 cd rustyoffice
-./instalar.sh            # Linux: compila e instala en ~/.local, sin root
-./instalar.sh --quitar   # desinstala
+./install.sh            # Linux: compila e instala en ~/.local, sin root
+./install.sh --uninstall   # desinstala
 ```
 
-En Windows y macOS, `cargo build --release -p app` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `herramientas/paquetes/` (ver `.github/workflows/release.yml`).
+En Windows y macOS, `cargo build --release -p app` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `tools/packaging/` (ver `.github/workflows/release.yml`).
 
 ## Estado y planes
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
-- Los archivos con contraseña no se abren. Las macros se conservan al guardar, pero nunca se ejecutan.
+- Las macros se conservan al guardar, pero nunca se ejecutan. Los `.doc`, `.xls` y `.ppt` antiguos con contraseña aún no se abren, y la «contraseña para modificar» no se respeta.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
-- RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US. Aún no hay Asistente de funciones: las funciones se escriben con autocompletado y ayuda.
-- En X11 todavía no se puede pegar (Wayland es el objetivo principal).
+- RustyCalc conoce por ahora tres configuraciones regionales (en-US, en-GB y es-ES); las demás usan en-US.
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
 
 ## Contribuir
-Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. Los identificadores y los comentarios antiguos siguen en español mientras se traducen al inglés.
+Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.md](CONTRIBUTING.md). El desarrollo sigue git flow: **las pull requests van a `develop`**. El código y los comentarios están en inglés; los textos de la interfaz se escriben en español y se traducen en `crates/app/i18n/en.tsv`.
 
 - `cargo test --workspace`
-- `rustyoffice --captura ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--guion`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana.
+- `rustyoffice --screenshot ARCHIVO salida.png` dibuja la ventana en una imagen sin abrirla y puede simular clics y teclas (`--script`); `rustyoffice --pdf ARCHIVO salida.pdf` exporta sin ventana.
 - `cargo test -p odf -- --ignored libreoffice` comprueba que LibreOffice abre los ODS que escribe RustyCalc (sin ventana y con un perfil de usar y tirar); `ODF_COMPARAR=a.ods:b.ods cargo test -p odf -- --ignored comparar_con_libreoffice --nocapture` compara la traducción de ODS reales con la de LibreOffice.
-- `herramientas/medir.sh` mide arranque, memoria y CPU en reposo en un compositor invisible. El rendimiento es una función más: cada cambio se mide antes y después.
-- **Antes de cada fusión**, `herramientas/banco.sh --compare`: compila, crea en `target/banco` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, latencia de pulsaciones en RustyWriter y RustyCalc (primer clic, letras e Intro por separado), PDF, memoria, CPU en reposo y tamaño del binario. Lo que empeore más de un 10 % respecto a `herramientas/linea_base.txt` sale en rojo y el script termina con 1. Con la máquina cargada, mejor `--against BINARIO_ANTERIOR`, que mide los dos por turnos. `--save` rehace la línea base; `--quick` mide solo lo pequeño y sin ventana.
-- `herramientas/comparar_libreoffice.py` hace la comparación de arriba; `herramientas/capturas.sh` hace las capturas de `docs/images` con los documentos de ejemplo que escribe `herramientas/muestras.py`.
+- `tools/measure.sh` mide arranque, memoria y CPU en reposo en un compositor invisible. El rendimiento es una función más: cada cambio se mide antes y después.
+- **Antes de cada fusión**, `tools/bench.sh --compare`: compila, crea en `target/bench` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, latencia de pulsaciones en RustyWriter y RustyCalc (primer clic, letras e Intro por separado), PDF, memoria, CPU en reposo y tamaño del binario. Lo que empeore más de un 10 % respecto a `tools/baseline.txt` sale en rojo y el script termina con 1. Con la máquina cargada, mejor `--against BINARIO_ANTERIOR`, que mide los dos por turnos. `--save` rehace la línea base; `--quick` mide solo lo pequeño y sin ventana.
+- `tools/compare_libreoffice.py` hace la comparación de arriba; `tools/screenshots.sh` hace las capturas de `docs/images` con los documentos de ejemplo que escribe `tools/samples.py`.
 
 ## Arquitectura
 Un espacio de trabajo de Cargo con crates pequeños: `ooxml` (ZIP, XML, temas, formatos) → `hoja` (hojas de cálculo), `documento` (textos) y `presentacion` (diapositivas) → `maquetacion` (páginas) → `dibujo` (dibujo por CPU, sin GPU) y `pdf` → `app` (ventanas, entrada y los cuatro programas). `odf` y `binario` traducen en memoria OpenDocument y los formatos antiguos a OOXML; `ecuaciones` compone las ecuaciones y `ortografia` revisa la ortografía.
@@ -253,4 +278,4 @@ Si RustyOffice te ahorra tiempo, puedes apoyarlo en Ko-fi.
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-support-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/mixtoko)
 
 ## Licencia
-[Mozilla Public License 2.0](LICENSE), la misma licencia que LibreOffice. Las fuentes Carlito y Caladea incluidas conservan sus propias licencias (en `crates/dibujo/fuentes`).
+[Mozilla Public License 2.0](LICENSE), la misma licencia que LibreOffice. Las fuentes Carlito y Caladea incluidas conservan sus propias licencias (en `crates/render/fuentes`).

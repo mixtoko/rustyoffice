@@ -1,4 +1,4 @@
-//! LibreOffice abre lo que se escribe y ve el mismo texto. Se salta si no está instalado.
+//! LibreOffice opens what we write and sees the same text. Skipped if it is not installed.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -18,37 +18,37 @@ fn soffice() -> Option<PathBuf> {
     p.exists().then(|| p.to_path_buf())
 }
 
-/// Convierte con un perfil propio y devuelve las rutas de salida.
-fn convertir(dir: &Path, filtro: &str, archivos: &[&Path]) -> Vec<PathBuf> {
-    let html = archivos.iter().all(|a| a.extension().is_some_and(|e| e == "html"));
-    let perfil = dir.join("perfil");
-    let salida = dir.join(format!("salida-{}", filtro.split(':').next().unwrap()));
-    std::fs::create_dir_all(&salida).unwrap();
+/// Converts with its own profile and returns the output paths.
+fn convert(dir: &Path, filter: &str, files: &[&Path]) -> Vec<PathBuf> {
+    let html = files.iter().all(|a| a.extension().is_some_and(|e| e == "html"));
+    let profile = dir.join("perfil");
+    let output = dir.join(format!("salida-{}", filter.split(':').next().unwrap()));
+    std::fs::create_dir_all(&output).unwrap();
     let st = Command::new("timeout")
         .arg("120")
         .arg(soffice().unwrap())
-        .arg(format!("-env:UserInstallation=file://{}", perfil.display()))
+        .arg(format!("-env:UserInstallation=file://{}", profile.display()))
         .args(["--headless", "--norestore"])
         .args(if html { &["--infilter=HTML (StarWriter)"][..] } else { &[] })
-        .args(["--convert-to", filtro, "--outdir"])
-        .arg(&salida)
-        .args(archivos)
+        .args(["--convert-to", filter, "--outdir"])
+        .arg(&output)
+        .args(files)
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .status()
         .unwrap();
-    assert!(st.success(), "soffice falló con {filtro}: {st:?}");
-    let ext = filtro.split(':').next().unwrap();
-    archivos.iter().map(|a| salida.join(a.with_extension(ext).file_name().unwrap())).collect()
+    assert!(st.success(), "soffice falló con {filter}: {st:?}");
+    let ext = filter.split(':').next().unwrap();
+    files.iter().map(|a| output.join(a.with_extension(ext).file_name().unwrap())).collect()
 }
 
-fn lineas(p: &Path) -> Vec<String> {
+fn lines(p: &Path) -> Vec<String> {
     let t = std::fs::read_to_string(p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
     t.trim_start_matches('\u{feff}').lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect()
 }
 
 #[test]
-fn libreoffice_lee_lo_que_se_escribe() {
+fn libreoffice_reads_what_we_write() {
     if soffice().is_none() {
         eprintln!("sin LibreOffice: se salta");
         return;
@@ -58,39 +58,39 @@ fn libreoffice_lee_lo_que_se_escribe() {
     std::fs::create_dir_all(&dir).unwrap();
     let html = dir.join("origen.html");
     std::fs::write(&html, HTML).unwrap();
-    // LibreOffice hace un ODT y un DOCX de verdad a partir del HTML.
+    // LibreOffice makes a real ODT and DOCX from the HTML.
     let odt = dir.join("lo.odt");
-    std::fs::rename(convertir(&dir, "odt:writer8", &[&html]).remove(0), &odt).unwrap();
+    std::fs::rename(convert(&dir, "odt:writer8", &[&html]).remove(0), &odt).unwrap();
     let docx = dir.join("lo_word.docx");
-    std::fs::rename(convertir(&dir, "docx:MS Word 2007 XML", &[&html]).remove(0), &docx).unwrap();
+    std::fs::rename(convert(&dir, "docx:MS Word 2007 XML", &[&html]).remove(0), &docx).unwrap();
 
-    // ODT de LibreOffice → DOCX propio, y DOCX de LibreOffice → ODT propio.
-    let propio_docx = dir.join("propio_docx.docx");
-    std::fs::write(&propio_docx, odf::texto::a_docx(&std::fs::read(&odt).unwrap()).unwrap().bytes).unwrap();
-    let propio_odt = dir.join("propio_odt.odt");
-    std::fs::write(&propio_odt, odf::texto::de_docx(&std::fs::read(&docx).unwrap()).unwrap().bytes).unwrap();
-    // Y la vuelta completa: ODT → DOCX → ODT.
-    let vuelta = dir.join("vuelta.odt");
-    let d = odf::texto::a_docx(&std::fs::read(&odt).unwrap()).unwrap().bytes;
-    std::fs::write(&vuelta, odf::texto::de_docx(&d).unwrap().bytes).unwrap();
+    // LibreOffice's ODT → our DOCX, and LibreOffice's DOCX → our ODT.
+    let own_docx = dir.join("propio_docx.docx");
+    std::fs::write(&own_docx, odf::text::to_docx(&std::fs::read(&odt).unwrap()).unwrap().bytes).unwrap();
+    let own_odt = dir.join("propio_odt.odt");
+    std::fs::write(&own_odt, odf::text::from_docx(&std::fs::read(&docx).unwrap()).unwrap().bytes).unwrap();
+    // And the full round trip: ODT → DOCX → ODT.
+    let roundtrip = dir.join("vuelta.odt");
+    let d = odf::text::to_docx(&std::fs::read(&odt).unwrap()).unwrap().bytes;
+    std::fs::write(&roundtrip, odf::text::from_docx(&d).unwrap().bytes).unwrap();
 
-    let txt = convertir(&dir, "txt:Text (encoded):UTF8", &[&odt, &docx, &propio_docx, &propio_odt, &vuelta]);
-    let (a, b) = (lineas(&txt[0]), lineas(&txt[1]));
+    let txt = convert(&dir, "txt:Text (encoded):UTF8", &[&odt, &docx, &own_docx, &own_odt, &roundtrip]);
+    let (a, b) = (lines(&txt[0]), lines(&txt[1]));
     assert!(a.iter().any(|l| l.contains("Título del documento")), "{a:?}");
-    assert_eq!(lineas(&txt[2]), a, "DOCX propio frente al ODT de LibreOffice");
-    assert_eq!(lineas(&txt[3]), b, "ODT propio frente al DOCX de LibreOffice");
-    assert_eq!(lineas(&txt[4]), a, "ida y vuelta");
+    assert_eq!(lines(&txt[2]), a, "DOCX propio frente al ODT de LibreOffice");
+    assert_eq!(lines(&txt[3]), b, "ODT propio frente al DOCX de LibreOffice");
+    assert_eq!(lines(&txt[4]), a, "ida y vuelta");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Un ODG de dos páginas con texto, formas, una línea con flecha y un conector pegado a dos formas.
-fn dibujo_de_prueba() -> Vec<u8> {
+/// A two-page ODG with text, shapes, a line with an arrow and a connector glued to two shapes.
+fn sample_drawing() -> Vec<u8> {
     use std::io::Write;
     let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3""#;
-    let estilos = format!(
+    let styles = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {ns}><office:styles><draw:marker draw:name="Arrow" svg:viewBox="0 0 20 30" svg:d="M10 0l-10 30h20z"/></office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0cm" fo:margin-bottom="0cm" fo:margin-left="0cm" fo:margin-right="0cm" fo:page-width="29.7cm" fo:page-height="21cm" style:print-orientation="landscape"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="Maestra" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#
     );
-    let contenido = format!(
+    let content = format!(
         r##"<?xml version="1.0" encoding="UTF-8"?><office:document-content {ns}><office:automatic-styles>
 <style:style style:name="gr1" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#ffcc00" draw:stroke="solid" svg:stroke-color="#000000"/></style:style>
 <style:style style:name="gr2" style:family="graphic"><style:graphic-properties draw:stroke="solid" svg:stroke-color="#cc0000" svg:stroke-width="0.1cm" draw:marker-end="Arrow" draw:marker-end-width="0.4cm"/></style:style>
@@ -106,21 +106,21 @@ fn dibujo_de_prueba() -> Vec<u8> {
 </draw:page>
 </office:drawing></office:body></office:document-content>"##
     );
-    let manifiesto = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.graphics"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
+    let manifest = r#"<?xml version="1.0" encoding="UTF-8"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3"><manifest:file-entry manifest:full-path="/" manifest:version="1.3" manifest:media-type="application/vnd.oasis.opendocument.graphics"/><manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/><manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/></manifest:manifest>"#;
     let mut w = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
     let o = zip::write::SimpleFileOptions::default();
-    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.graphics"[..]), ("content.xml", contenido.as_bytes()), ("styles.xml", estilos.as_bytes()), ("META-INF/manifest.xml", manifiesto.as_bytes())] {
+    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.graphics"[..]), ("content.xml", content.as_bytes()), ("styles.xml", styles.as_bytes()), ("META-INF/manifest.xml", manifest.as_bytes())] {
         w.start_file(n, o).unwrap();
         w.write_all(b).unwrap();
     }
     w.finish().unwrap().into_inner()
 }
 
-/// LibreOffice Draw abre el ODG que se escribe (el de partida y el que sale de ida y vuelta por
-/// PPTX), con las dos páginas y su texto. Hay que pedirlo: `cargo test -p odf -- --ignored libreoffice`.
+/// LibreOffice Draw opens the ODG we write (the original one and the one that makes the round trip
+/// through PPTX), with both pages and their text. It must be asked for: `cargo test -p odf -- --ignored libreoffice`.
 #[test]
 #[ignore]
-fn libreoffice_abre_el_dibujo() {
+fn libreoffice_opens_drawing() {
     if soffice().is_none() {
         eprintln!("sin LibreOffice: se salta");
         return;
@@ -128,34 +128,34 @@ fn libreoffice_abre_el_dibujo() {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lo-dibujo-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let origen = dibujo_de_prueba();
-    // El de LibreOffice como referencia y el que escribe `de_pptx_dibujo` tras pasar por PPTX.
-    let pptx = odf::laminas::a_pptx(&origen).unwrap();
-    let propio = odf::laminas::de_pptx_dibujo(&pptx.bytes).unwrap();
-    assert!(propio.avisos.is_empty(), "{:?}", propio.avisos);
+    let origin = sample_drawing();
+    // LibreOffice's one as the reference and the one `from_pptx_drawing` writes after going through PPTX.
+    let pptx = odf::slides::to_pptx(&origin).unwrap();
+    let own = odf::slides::from_pptx_drawing(&pptx.bytes).unwrap();
+    assert!(own.warnings.is_empty(), "{:?}", own.warnings);
     let (a, b) = (dir.join("origen.odg"), dir.join("propio.odg"));
-    std::fs::write(&a, &origen).unwrap();
-    std::fs::write(&b, &propio.bytes).unwrap();
-    let pdfs = convertir(&dir, "pdf", &[&a, &b]);
-    let hay_pdftotext = Command::new("pdftotext").arg("-v").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok();
-    if !hay_pdftotext {
+    std::fs::write(&a, &origin).unwrap();
+    std::fs::write(&b, &own.bytes).unwrap();
+    let pdfs = convert(&dir, "pdf", &[&a, &b]);
+    let has_pdftotext = Command::new("pdftotext").arg("-v").stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok();
+    if !has_pdftotext {
         eprintln!("sin pdftotext: solo se comprueba que el PDF existe");
     }
     for (pdf, n) in pdfs.iter().zip(["origen", "propio"]) {
         assert!(pdf.exists(), "{n}: LibreOffice no ha hecho el PDF");
-        if !hay_pdftotext {
+        if !has_pdftotext {
             continue;
         }
         let t = Command::new("pdftotext").arg(pdf).arg("-").output().unwrap();
         let t = String::from_utf8_lossy(&t.stdout).to_string();
-        // El texto se parte en líneas según el ancho de la forma: se compara sin saltos.
-        let mut paginas: Vec<String> = t.split('\u{c}').map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
-        if paginas.last().is_some_and(|p| p.is_empty()) {
-            paginas.pop();
+        // The text is broken into lines according to the shape's width: compared without line breaks.
+        let mut pages: Vec<String> = t.split('\u{c}').map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
+        if pages.last().is_some_and(|p| p.is_empty()) {
+            pages.pop();
         }
-        assert_eq!(paginas.len(), 2, "{n}: {t:?}");
-        assert!(paginas[0].contains("Primera pagina rectangulo") && paginas[0].contains("Elipse giratoria"), "{n}: {t:?}");
-        assert!(paginas[1].contains("Segunda pagina triangulo"), "{n}: {t:?}");
+        assert_eq!(pages.len(), 2, "{n}: {t:?}");
+        assert!(pages[0].contains("Primera pagina rectangulo") && pages[0].contains("Elipse giratoria"), "{n}: {t:?}");
+        assert!(pages[1].contains("Segunda pagina triangulo"), "{n}: {t:?}");
     }
     let _ = std::fs::remove_dir_all(&dir);
 }

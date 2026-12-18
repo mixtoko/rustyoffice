@@ -6,15 +6,18 @@ license.workspace=true
 repository.workspace=true
 [dependencies]
 ooxml.workspace=true
-dibujo.workspace=true
-documento.workspace=true
-hoja.workspace=true
-maquetacion.workspace=true
+render.workspace=true
+document.workspace=true
+spreadsheet.workspace=true
+layout.workspace=true
 pdf.workspace=true
-presentacion.workspace=true
+presentation.workspace=true
 odf.workspace=true
-binario.workspace=true
-ortografia.workspace=true
+binary.workspace=true
+spellcheck.workspace=true
+search.workspace=true
+# Password-protected files (RustCrypto, pure Rust).
+encryption.workspace=true
 winit={version="0.30",default-features=false,features=["rwh_06"]}
 softbuffer="0.4"
 rfd={version="0.18",default-features=false}
@@ -29,6 +32,9 @@ wayland-client="0.31"
 wayland-backend={version="0.3",features=["client_system"]}
 # Ya la compila winit; aquí solo para xdg-activation.
 wayland-protocols={version="0.32",default-features=false,features=["client","staging"]}
+# The X11 clipboard (CLIPBOARD, PRIMARY, INCR). winit and softbuffer already build it with these
+# features: nothing new is compiled, and libxcb is the one winit loads.
+x11rb={version="0.13",default-features=false,features=["allow-unsafe-code","dl-libxcb"]}
 # Language of the interface where there is no LANG (MIT/Apache-2.0, no dependencies there).
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 sys-locale={version="0.3",default-features=false}

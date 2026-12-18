@@ -1,0 +1,890 @@
+//! Spelling in the three applications: menu of an underlined word, Tools menu and
+//! checking with F7. What is specific to RustyCalc and RustyImpress is in `others`.
+use super::*;
+use crate::sheet_view::spelling::SheetMisspellings;
+use crate::word_view::spelling::{SharedStr, Misspelling, SpellService};
+use std::time::Duration;
+
+mod others;
+
+const MAX_SUGG: usize = 5;
+/// Longest wait for the suggestions before opening the menu without them.
+const WAIT: Duration = Duration::from_millis(30);
+const WIDTH: f32 = 300.;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Oo {
+    /// Replace with the suggestion at that index.
+    Change(u8),
+    IgnoreAll,
+    Add,
+    Tools,
+    Activate,
+    LangMenu,
+    /// 0: each text's own; otherwise, one of the installed dictionaries.
+    Lang(u8),
+    /// Opens the F7 panel.
+    Check,
+    /// This time, in the panel.
+    Ignore,
+    Choose(u8),
+    Close,
+    Autocorrect,
+    /// The AutoCorrect options dialog.
+    AutocorrectOptions,
+    Nothing,
+}
+
+/// Where a misspelled word is, in each kind of document.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) enum Place {
+    Word { page_idx: usize, misspelling: Misspelling },
+    /// Bytes of a cell's text.
+    Cell { sheet: usize, f: u32, c: u32, a: usize, b: usize },
+    /// The cell being edited, or the notes being written.
+    TextField { a: usize, b: usize },
+    /// Text of a slide (positions in its page), and once known, its shape and paragraph.
+    Slide { i: usize, misspelling: Misspelling, pos: Option<(u32, u32, presentation::edit::BodyPos, presentation::edit::BodyPos)> },
+    Notes { i: usize, a: usize, b: usize },
+}
+
+/// Word of the menu or the panel.
+pub(super) struct Word {
+    tab: u64,
+    place: Place,
+    word: String,
+    /// Code of the dictionary it was checked with.
+    lang: String,
+    /// Not computed yet.
+    sugg: Option<Vec<String>>,
+}
+struct Panel {
+    /// Where it is, where it started, and whether it has already wrapped around the document.
+    from: (usize, usize, usize),
+    start: (usize, usize, usize),
+    roundtrip: bool,
+    selected: usize,
+    message: Option<&'static str>,
+}
+
+pub(super) struct Spelling {
+    pub rev: SharedStr,
+    word: Option<Word>,
+    /// Position of the word's menu.
+    in_menu: Option<(f32, f32)>,
+    panel: Option<Panel>,
+    pub autocorrect: bool,
+    pub auto: super::autocorrect::Auto,
+    langs: Vec<String>,
+    /// Checks the text fields: the cell being edited and the speaker notes.
+    fields: SheetMisspellings,
+    /// Underlined words of those fields in the last frame, for the right click.
+    seen: Vec<(Rect, Place, String)>,
+}
+
+impl Spelling {
+    pub fn fresh(sender: EventSender) -> Spelling {
+        let (check, auto, rules) = read_settings();
+        let rev = SpellService::shared(Some(sender));
+        if let Ok(mut r) = rev.lock() {
+            r.active = check;
+        }
+        let mut fields = SheetMisspellings::default();
+        fields.rev = Some(rev.clone());
+        let mut auto_ = super::autocorrect::Auto::default();
+        auto_.rules = rules;
+        Spelling { rev, word: None, in_menu: None, panel: None, autocorrect: auto, auto: auto_, langs: vec![], fields, seen: vec![] }
+    }
+}
+
+/// `$XDG_CONFIG_HOME/rustyoffice/ortografia`, next to the theme. In tests, none.
+fn settings() -> Option<PathBuf> {
+    if cfg!(test) {
+        return None;
+    }
+    ::spellcheck::Personal::default_path().map(|p| p.with_file_name("ortografia"))
+}
+/// Check while typing, autocorrection and its rules; all on unless they were turned off.
+/// In tests of other parts autocorrection is absent, so what is typed stays as it is.
+fn read_settings() -> (bool, bool, ::spellcheck::autocorrect::Options) {
+    let t = settings().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    let mut rules = ::spellcheck::autocorrect::Options::default();
+    rules.read(&t);
+    (!t.lines().any(|l| l.trim() == "revisar=no"), !cfg!(test) && !t.lines().any(|l| l.trim() == "autocorreccion=no"), rules)
+}
+
+/// `es_ES` → «Español (España)».
+pub(super) fn lang_name(c: &str) -> String {
+    let n = ::spellcheck::normalize(c);
+    let mut p = n.split('_');
+    let language = match p.next().unwrap_or("") {
+        "es" => "Español",
+        "ca" => "Catalán",
+        "en" => "Inglés",
+        "fr" => "Francés",
+        "de" => "Alemán",
+        "it" => "Italiano",
+        "pt" => "Portugués",
+        "gl" => "Gallego",
+        "eu" => "Euskera",
+        "nl" => "Neerlandés",
+        "ast" => "Asturiano",
+        "an" => "Aragonés",
+        _ => return n,
+    };
+    let country = match p.next() {
+        Some("ES") => "España",
+        Some("US") => "Estados Unidos",
+        Some("GB") => "Reino Unido",
+        Some("MX") => "México",
+        Some("AR") => "Argentina",
+        Some("FR") => "Francia",
+        Some("DE") => "Alemania",
+        Some("IT") => "Italia",
+        Some("PT") => "Portugal",
+        Some("BR") => "Brasil",
+        Some(o) => return format!("{} ({o})", crate::lang::tr(language)),
+        None => return crate::lang::tr(language).into(),
+    };
+    format!("{} ({})", crate::lang::tr(language), crate::lang::tr(country))
+}
+
+impl App {
+    fn rev(&self) -> std::sync::MutexGuard<'_, SpellService> {
+        // A panic while the checker is taken must not leave it unusable.
+        self.spell.rev.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    pub(super) fn save_spell_settings(&self) {
+        if let Some(p) = settings() {
+            let _ = p.parent().map(std::fs::create_dir_all);
+            let on = |b: bool| if b { "si" } else { "no" };
+            let t = format!("revisar={}\nautocorreccion={}\n{}", on(self.rev().active), on(self.spell.autocorrect), self.spell.auto.rules.write());
+            let _ = std::fs::write(p, t);
+        }
+    }
+    fn word_view(&mut self) -> Option<&mut WordView> {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => Some(v),
+            _ => None,
+        }
+    }
+    /// The tab can be spell checked: a text document, a workbook or a presentation.
+    fn spell_checkable(&self) -> bool {
+        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()) || matches!(self.view(), Some(View::Sheet(_) | View::Slides(_)))
+    }
+    /// Before drawing: the document in view uses the application's checker.
+    pub(super) fn hook_spelling(&mut self) {
+        self.spell.seen.clear();
+        let r = self.spell.rev.clone();
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => {
+                v.misspellings.rev.get_or_insert(r);
+            }
+            Some(View::Sheet(v)) => {
+                v.spell.rev.get_or_insert(r);
+            }
+            Some(View::Slides(v)) => {
+                v.misspellings.rev.get_or_insert(r);
+            }
+            _ => {}
+        }
+    }
+    /// Something finished in another thread: dictionaries or suggestions.
+    pub(super) fn spelling_ready(&mut self) {
+        self.rev().collect();
+        // The panel was waiting for a dictionary (and so has no word yet).
+        if self.spell.panel.as_ref().is_some_and(|p| p.message == Some(LOADING_MSG)) {
+            self.find_in_panel();
+            return;
+        }
+        let Some(p) = &self.spell.word else { return };
+        if p.sugg.is_some() {
+            return;
+        }
+        let s = self.rev().cached_suggestions(&p.lang, &p.word);
+        if let Some(p) = &mut self.spell.word {
+            p.sugg = s;
+        }
+        if self.spell.word.as_ref().is_some_and(|p| p.sugg.is_some()) {
+            if let (Some((x, y)), Some(m)) = (self.spell.in_menu, &self.menu) {
+                if (m.x, m.y) == (x, y) {
+                    self.open_menu(x, y, self.word_options());
+                }
+            }
+        }
+    }
+    /// Suggestions right away if they come quickly; otherwise they arrive later through `spelling_ready`.
+    fn suggest(&mut self) {
+        let Some(p) = &self.spell.word else { return };
+        let (lang, w) = (p.lang.clone(), p.word.clone());
+        let already = self.rev().cached_suggestions(&lang, &w);
+        let s = already.or_else(|| {
+            let rx = self.rev().request_suggestions(&lang, &w, MAX_SUGG)?;
+            rx.recv_timeout(WAIT).ok()
+        });
+        if let Some(p) = &mut self.spell.word {
+            p.sugg = s;
+        }
+    }
+    /// Right click on an underlined word: its menu. Returns whether it was one.
+    pub(super) fn word_menu(&mut self, x: f32, y: f32) -> bool {
+        let id = self.tabs.get(self.current).map_or(0, |p| p.id);
+        let found = match self.view() {
+            Some(View::Word(_)) => self.word_doc_word_at(x, y),
+            Some(View::Sheet(_) | View::Slides(_)) => self.other_word_at(x, y),
+            _ => None,
+        };
+        let Some((place, word, lang)) = found else { return false };
+        self.spell.word = Some(Word { tab: id, place, word, lang, sugg: None });
+        self.suggest();
+        self.spell.in_menu = Some((x, y));
+        self.open_menu(x, y, self.word_options());
+        true
+    }
+    fn word_doc_word_at(&mut self, x: f32, y: f32) -> Option<(Place, String, String)> {
+        let v = self.word_view()?;
+        v.misspelling_at(x, y)?;
+        v.press(x, y, false, 1);
+        // May re-lay out the pages: the word is looked up again.
+        let _ = self.prepare_word();
+        let (page_idx, misspelling) = self.word_view().and_then(|v| v.misspelling_at(x, y))?;
+        let (w, i) = (misspelling.word.clone(), misspelling.lang.clone());
+        Some((Place::Word { page_idx, misspelling }, w, i))
+    }
+    fn word_options(&self) -> Vec<bar::Choice> {
+        let Some(p) = &self.spell.word else { return vec![] };
+        let mut v = match &p.sugg {
+            None => vec![op("Buscando sugerencias…", "", Action::Spell(Oo::Nothing))],
+            Some(s) if s.is_empty() => vec![op("(Sin sugerencias)", "", Action::Spell(Oo::Nothing))],
+            Some(s) => s.iter().enumerate().map(|(i, s)| op(s.clone(), "", Action::Spell(Oo::Change(i as u8)))).collect(),
+        };
+        v.extend([rule(), op("Ignorar todo", "", Action::Spell(Oo::IgnoreAll)), op("Añadir al diccionario", "", Action::Spell(Oo::Add)), rule(), op("Ortografía…", "F7", Action::Spell(Oo::Check))]);
+        v
+    }
+    /// The chosen word, if it still belongs to the tab in view.
+    fn word_here(&self) -> Option<&Word> {
+        let id = self.tabs.get(self.current)?.id;
+        self.spell.word.as_ref().filter(|p| p.tab == id)
+    }
+    fn tools_options(&self) -> Vec<bar::Choice> {
+        let (active, auto) = (self.rev().active, self.spell.autocorrect);
+        let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
+        let mut v = vec![];
+        // Spell checking in texts, workbooks and presentations; mail merge in texts;
+        // preferences are for everything.
+        if self.spell_checkable() {
+            v = vec![
+                op(mark(false, "Ortografía…"), "F7", Action::Spell(Oo::Check)),
+                op(mark(active, "Revisar al escribir"), "", Action::Spell(Oo::Activate)),
+                op(mark(false, "Idioma del documento…"), "", Action::Spell(Oo::LangMenu)),
+                rule(),
+                op(mark(auto, "Autocorrección al escribir"), "", Action::Spell(Oo::Autocorrect)),
+                op(mark(false, "Opciones de autocorrección…"), "", Action::Spell(Oo::AutocorrectOptions)),
+            ];
+        }
+        v.extend(self.mail_merge_options(&mark));
+        v.extend(self.calc_tools_entries(&mark));
+        v.extend(self.tools_menu(&mark));
+        if !v.is_empty() {
+            v.push(rule());
+        }
+        v.extend(self.common_options());
+        v
+    }
+    /// Spell checker switches, for the Preferences dialog.
+    pub(super) fn spelling_active(&self) -> (bool, bool) {
+        (self.rev().active, self.spell.autocorrect)
+    }
+    pub(super) fn set_spelling(&mut self, check: bool, auto: bool) {
+        {
+            let mut r = self.rev();
+            if r.active != check {
+                r.active = check;
+                r.version += 1;
+            }
+        }
+        self.spell.autocorrect = auto;
+        self.save_spell_settings();
+    }
+    /// Language chosen for the whole document, if any.
+    fn chosen_lang(&mut self) -> Option<Option<String>> {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => Some(v.misspellings.lang.clone()),
+            Some(View::Sheet(v)) => Some(v.spell.lang.clone()),
+            Some(View::Slides(v)) => Some(v.misspellings.lang.clone()),
+            _ => None,
+        }
+    }
+    fn choose_lang(&mut self, selected: Option<String>) {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => {
+                v.misspellings.lang = selected;
+                v.misspellings.forget();
+            }
+            Some(View::Sheet(v)) => {
+                v.spell.lang = selected;
+                v.spell.forget();
+            }
+            Some(View::Slides(v)) => {
+                v.misspellings.lang = selected;
+                v.misspellings.forget();
+            }
+            _ => {}
+        }
+        self.spell.fields.forget();
+    }
+    pub(super) fn spell_cmd(&mut self, o: Oo) -> Option<WindowCommand> {
+        match o {
+            Oo::Nothing => {}
+            Oo::Tools => {
+                let c = self.areas.iter().find(|z| z.1 == Action::Spell(Oo::Tools)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
+                self.menu_pos = (c[0], c[1] + c[3] + 1.);
+                self.open_menu(self.menu_pos.0, self.menu_pos.1, self.tools_options());
+            }
+            Oo::Activate | Oo::Autocorrect => {
+                if o == Oo::Activate {
+                    let mut r = self.rev();
+                    r.active = !r.active;
+                    r.version += 1;
+                } else {
+                    self.spell.autocorrect = !self.spell.autocorrect;
+                    self.spell.auto.suggested = None;
+                }
+                self.save_spell_settings();
+            }
+            Oo::AutocorrectOptions => self.open_autocorrect_options(),
+            Oo::LangMenu => {
+                self.spell.langs = ::spellcheck::available();
+                let current = self.chosen_lang().unwrap_or_default();
+                let mark = |on: bool, s: String| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(&s));
+                let first = if matches!(self.view(), Some(View::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", lang_name(&crate::word_view::spelling::default_lang())) };
+                let mut v = vec![op(mark(current.is_none(), first), "", Action::Spell(Oo::Lang(0)))];
+                if !self.spell.langs.is_empty() {
+                    v.push(rule());
+                }
+                for (i, c) in self.spell.langs.iter().enumerate().take(200) {
+                    let on = current.as_deref().is_some_and(|a| ::spellcheck::normalize(a) == *c);
+                    v.push(op(mark(on, lang_name(c)), "", Action::Spell(Oo::Lang(i as u8 + 1))));
+                }
+                if self.spell.langs.is_empty() {
+                    v.push(op("No hay diccionarios instalados", "", Action::Spell(Oo::Nothing)));
+                }
+                self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
+            }
+            Oo::Lang(i) => {
+                let selected = (i as usize).checked_sub(1).and_then(|i| self.spell.langs.get(i)).map(|c| c.replace('_', "-"));
+                self.choose_lang(selected);
+            }
+            Oo::Change(i) => {
+                let Some(p) = self.word_here() else { return None };
+                let Some(fresh) = p.sugg.as_ref().and_then(|s| s.get(i as usize)).cloned() else { return None };
+                let (place, w) = (p.place.clone(), p.word.clone());
+                self.spell.word = None;
+                if let Err(e) = self.change_word(&place, &w, &fresh) {
+                    self.notify(e);
+                }
+                if self.spell.panel.is_some() {
+                    if let Some(c) = self.position_after(&place, fresh.len() as isize - w.len() as isize) {
+                        self.move_panel(c);
+                    }
+                }
+            }
+            Oo::IgnoreAll | Oo::Add | Oo::Ignore => {
+                let Some(p) = self.word_here() else { return None };
+                let (w, place) = (p.word.clone(), p.place.clone());
+                match o {
+                    Oo::IgnoreAll => self.rev().ignore(&w),
+                    Oo::Add => {
+                        let r = self.rev().add(&w);
+                        if let Err(x) = r {
+                            self.notify(x);
+                        }
+                    }
+                    _ => {}
+                }
+                self.spell.word = None;
+                if self.spell.panel.is_some() {
+                    // Ignore once moves on past the word; the rest removes it everywhere.
+                    let c = match &place {
+                        Place::Word { page_idx, misspelling } if o == Oo::Ignore => Some((*page_idx, misspelling.b.0, misspelling.b.1)),
+                        _ if o == Oo::Ignore => self.position_after(&place, 0),
+                        _ => Some(key(&place)),
+                    };
+                    if let Some(c) = c {
+                        self.move_panel(c);
+                    }
+                }
+            }
+            Oo::Check => self.open_panel(),
+            Oo::Choose(i) => {
+                if let Some(p) = &mut self.spell.panel {
+                    p.selected = i as usize;
+                }
+            }
+            Oo::Close => {
+                self.spell.panel = None;
+                self.spell.word = None;
+            }
+        }
+        None
+    }
+    /// Changes a misspelled word, as an edit that can be undone.
+    fn change_word(&mut self, place: &Place, w: &str, fresh: &str) -> Result<(), String> {
+        match place {
+            Place::Word { page_idx, misspelling } => {
+                self.prepare_word()?;
+                let f = &mut self.fonts;
+                match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+                    Some(View::Word(v)) => v.change_misspelling(f, *page_idx, misspelling, fresh),
+                    _ => Ok(()),
+                }
+            }
+            _ => self.change_other(place, w, fresh),
+        }
+    }
+    /// Where the panel goes on from, after a word (and `d` more bytes if it changed).
+    fn position_after(&mut self, place: &Place, d: isize) -> Option<(usize, usize, usize)> {
+        match place {
+            Place::Word { .. } => self.word_view().and_then(|v| v.cursor_spot()),
+            _ => {
+                let (a, b, c) = key(place);
+                let end = match place {
+                    Place::Cell { a, b, .. } | Place::Notes { a, b, .. } => c + (b - a),
+                    Place::Slide { misspelling, .. } if misspelling.a.0 == misspelling.b.0 => c + (misspelling.b.1 - misspelling.a.1),
+                    _ => c + 1,
+                };
+                Some((a, b, (end as isize + d).max(0) as usize))
+            }
+        }
+    }
+
+    // ---------- F7 panel ----------
+
+    fn open_panel(&mut self) {
+        if !self.spell_checkable() {
+            return;
+        }
+        if self.is_editing() && !self.confirm_cell(0, 0) {
+            return;
+        }
+        let _ = self.prepare_word();
+        self.hook_spelling();
+        // Asking for the check turns it on.
+        {
+            let mut r = self.rev();
+            if !r.active {
+                r.active = true;
+                r.version += 1;
+            }
+        }
+        let start = match self.view() {
+            Some(View::Word(_)) => self.word_view().and_then(|v| v.cursor_spot()).unwrap_or_default(),
+            _ => self.other_start(),
+        };
+        self.spell.panel = Some(Panel { from: start, start, roundtrip: start == (0, 0, 0), selected: 0, message: None });
+        self.find_in_panel();
+    }
+    fn move_panel(&mut self, from: (usize, usize, usize)) {
+        if let Some(p) = &mut self.spell.panel {
+            p.from = from;
+            p.selected = 0;
+        }
+        self.find_in_panel();
+    }
+    /// Next misspelled word from a point up to another (or the end). `Err` while a
+    /// dictionary is loading.
+    fn next_for_panel(&mut self, from: (usize, usize, usize), until: Option<(usize, usize, usize)>) -> Result<Option<(Place, String, String)>, ()> {
+        match self.view() {
+            Some(View::Word(_)) => {
+                let Some(v) = self.word_view() else { return Ok(None) };
+                Ok(v.next_misspelling(from, until)?.map(|(page_idx, e)| {
+                    let (w, i) = (e.word.clone(), e.lang.clone());
+                    (Place::Word { page_idx, misspelling: e }, w, i)
+                }))
+            }
+            _ => self.next_other(from, until),
+        }
+    }
+    /// Looks for the next unknown word and selects it in the document.
+    fn find_in_panel(&mut self) {
+        let id = self.tabs.get(self.current).map_or(0, |p| p.id);
+        let Some(p) = &self.spell.panel else { return };
+        let (from, start, roundtrip) = (p.from, p.start, p.roundtrip);
+        if !self.spell_checkable() {
+            self.spell.panel = None;
+            return;
+        }
+        // First up to the end; then from the beginning up to where it started.
+        let cap = |roundtrip: bool| (roundtrip && start != (0, 0, 0)).then_some(start);
+        let mut r = self.next_for_panel(from, cap(roundtrip));
+        let mut wrapped = false;
+        if matches!(r, Ok(None)) && !roundtrip && start != (0, 0, 0) {
+            wrapped = true;
+            r = self.next_for_panel((0, 0, 0), cap(true));
+        }
+        let (word, message) = match r {
+            Ok(Some((place, w, lang))) => {
+                let place = self.select_word(place);
+                (Some(Word { tab: id, place, word: w, lang, sugg: None }), None)
+            }
+            Ok(None) => (None, Some(FINISHED)),
+            Err(()) => (None, Some(LOADING_MSG)),
+        };
+        if let Some(p) = &mut self.spell.panel {
+            p.message = message;
+            p.roundtrip |= wrapped;
+            if wrapped {
+                p.from = (0, 0, 0);
+            }
+        }
+        self.spell.word = word;
+        self.spell.in_menu = None;
+        self.suggest();
+    }
+    /// Shows the word in the document, chosen; returns it with what was learnt on the way.
+    fn select_word(&mut self, place: Place) -> Place {
+        if let Place::Word { page_idx, misspelling } = &place {
+            if let Some(v) = self.word_view() {
+                v.select_misspelling(*page_idx, misspelling);
+            }
+            return place;
+        }
+        self.select_other(place)
+    }
+    /// The word of the panel is still what is chosen in the document.
+    fn word_selected(&mut self) -> bool {
+        let Some(p) = &self.spell.word else { return false };
+        let place = p.place.clone();
+        match (&place, self.tabs.get(self.current).map(|p| &p.view)) {
+            (Place::Word { page_idx, misspelling }, Some(View::Word(v))) => v.misspelling_selected(*page_idx, misspelling),
+            _ => self.other_selected(&place),
+        }
+    }
+    /// After typing a space or a punctuation mark: autocorrection (see `autocorrect`).
+    pub(super) fn autocorrect(&mut self, written: &str) {
+        self.autocorrect_word(written, false);
+        self.word_completion(written);
+    }
+    pub(super) fn spell_panel_closed(&self) -> bool {
+        self.spell.panel.is_none()
+    }
+    /// Keys while the panel is open. Returns whether they were its own.
+    pub(super) fn spell_key(&mut self, k: Key) -> bool {
+        if self.spell.panel.is_none() {
+            return false;
+        }
+        // If focus went back to the document (another cursor), the keys are its own; Esc still closes.
+        let in_panel = self.word_selected();
+        if k == Key::F7 && !in_panel {
+            // Starts again from wherever the cursor is now.
+            self.open_panel();
+            return true;
+        }
+        if !in_panel && k != Key::Esc {
+            return false;
+        }
+        let Some(p) = &mut self.spell.panel else { return false };
+        let n = self.spell.word.as_ref().and_then(|p| p.sugg.as_ref()).map_or(0, Vec::len);
+        match k {
+            Key::Esc => self.spell.panel = None,
+            Key::Down if n > 0 => p.selected = (p.selected + 1) % n,
+            Key::Up if n > 0 => p.selected = (p.selected + n - 1) % n,
+            Key::Enter => {
+                let i = p.selected as u8;
+                if n > 0 {
+                    self.spell_cmd(Oo::Change(i));
+                } else {
+                    self.spell_cmd(Oo::Ignore);
+                }
+            }
+            Key::F7 => {
+                self.spell_cmd(Oo::Ignore);
+            }
+            _ => return false,
+        }
+        true
+    }
+    pub(super) fn paint_spell(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        if !self.spell_checkable() {
+            return;
+        }
+        let Some(p) = &self.spell.panel else { return };
+        let (selected, message) = (p.selected, p.message);
+        let word = self.spell.word.as_ref().map(|p| (p.word.clone(), p.lang.clone(), p.sugg.clone()));
+        let c = self.content;
+        let n = word.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
+        let height = if word.is_some() { 170. + n as f32 * 24. } else { 96. };
+        let (x, y) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10.);
+        // What lands on the panel does not reach the document.
+        self.areas.push(([x, y, WIDTH, height], Action::Spell(Oo::Nothing)));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w: WIDTH, h: height, color: t.bar });
+        o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
+        let title = match &word {
+            Some((_, i, _)) => trf!("Ortografía: {}", lang_name(i)),
+            None => "Ortografía".into(),
+        };
+        self.clipped(o, &title, x + 12., y + 18., WIDTH - 50., SIZE, t.text);
+        let q = [x + WIDTH - 28., y + 6., 22., 22.];
+        if inside(q, self.mouse.0, self.mouse.1) {
+            o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
+        }
+        Self::cross(o, q[0] + 11., q[1] + 11., 4., t.muted);
+        self.areas.push((q, Action::Spell(Oo::Close)));
+        let Some((w, _, sugg)) = word else {
+            self.label(o, message.unwrap_or(FINISHED), x + 12., y + 50., SIZE, t.muted, false);
+            self.button(o, "Cerrar", x + WIDTH - 80., y + 62., 28., Action::Spell(Oo::Close), t);
+            return;
+        };
+        self.label(o, "No está en el diccionario:", x + 12., y + 44., 13., t.muted, false);
+        self.clipped(o, &format!("«{w}»"), x + 12., y + 64., WIDTH - 24., SIZE + 1., TEXT_RED);
+        self.label(o, "Sugerencias:", x + 12., y + 88., 13., t.muted, false);
+        let mut yy = y + 98.;
+        match &sugg {
+            None => {
+                self.label(o, "Buscando…", x + 18., yy + 12., SIZE, t.muted, false);
+                yy += 24.;
+            }
+            Some(s) if s.is_empty() => {
+                self.label(o, "(Sin sugerencias)", x + 18., yy + 12., SIZE, t.muted, false);
+                yy += 24.;
+            }
+            Some(s) => {
+                for (i, s) in s.iter().enumerate() {
+                    let f = [x + 8., yy, WIDTH - 16., 24.];
+                    if i == selected {
+                        o.push(Command::Rect { x: f[0], y: f[1], w: f[2], h: f[3], color: t.active_header });
+                    } else if inside(f, self.mouse.0, self.mouse.1) {
+                        o.push(Command::Rect { x: f[0], y: f[1], w: f[2], h: f[3], color: t.over });
+                    }
+                    self.raw_clipped(o, s, x + 18., yy + 12., WIDTH - 36., SIZE, t.text);
+                    self.areas.push((f, Action::Spell(Oo::Choose(i as u8))));
+                    yy += 24.;
+                }
+            }
+        }
+        let yb = yy + 6.;
+        let any = sugg.as_ref().is_some_and(|s| !s.is_empty());
+        let mut bx = x + 8.;
+        if any {
+            bx += self.button(o, "Cambiar", bx, yb, 28., Action::Spell(Oo::Change(selected as u8)), t) + 2.;
+        }
+        bx += self.button(o, "Ignorar", bx, yb, 28., Action::Spell(Oo::Ignore), t) + 2.;
+        self.button(o, "Ignorar todo", bx, yb, 28., Action::Spell(Oo::IgnoreAll), t);
+        self.button(o, "Añadir al diccionario", x + 8., yb + 30., 28., Action::Spell(Oo::Add), t);
+        let w = self.width("Cerrar", SIZE, false) + 20.;
+        self.button(o, "Cerrar", x + WIDTH - w - 8., yb + 30., 28., Action::Spell(Oo::Close), t);
+    }
+    /// For screenshots: dictionaries or suggestions are on their way.
+    pub fn checking(&self) -> bool {
+        self.rev().loading()
+    }
+    /// For measuring: how long each dictionary took.
+    pub fn spelling_report(&self) -> Option<String> {
+        use crate::word_view::spelling::SPENT;
+        use std::sync::atomic::Ordering::Relaxed;
+        let r = self.rev();
+        let mut v: Vec<String> = r.loads.iter().map(|(c, t)| format!("{c} cargado en {t:.1?}")).collect();
+        let (ns, n) = (SPENT[0].load(Relaxed), SPENT[1].load(Relaxed));
+        if n > 0 {
+            v.push(format!("{n} páginas mostradas, {:.1?} mirándolas en total", Duration::from_nanos(ns)));
+        }
+        (!v.is_empty()).then(|| v.join(", "))
+    }
+}
+
+/// Order of a place in the document, for the F7 panel: page, text and byte in Writer;
+/// sheet, cell and byte in Calc; slide, text (or the notes, after it) and byte in Impress.
+fn key(d: &Place) -> (usize, usize, usize) {
+    match d {
+        Place::Word { page_idx, misspelling } | Place::Slide { i: page_idx, misspelling, .. } => (*page_idx, misspelling.a.0, misspelling.a.1),
+        Place::Cell { sheet, f, c, a, .. } => (*sheet, (*f as usize) << 16 | *c as usize, *a),
+        Place::Notes { i, a, .. } => (*i, NOTES, *a),
+        Place::TextField { a, .. } => (0, 0, *a),
+    }
+}
+/// The notes come after every text of their slide.
+const NOTES: usize = 1 << 40;
+
+const LOADING_MSG: &str = "Cargando el diccionario…";
+const FINISHED: &str = "No quedan palabras por revisar.";
+const TEXT_RED: u32 = 0xC42B1C;
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Bench;
+    use super::*;
+
+    fn bench() -> Bench {
+        let mut b = Bench::new();
+        b.app.spell.rev.lock().unwrap().with_dictionary("es-ES", crate::word_view::spelling::tests::dictionary());
+        b.app.make(Action::NewDocument);
+        b
+    }
+    fn vw(b: &mut Bench) -> &mut WordView {
+        match b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) => v,
+            _ => panic!("no es un documento"),
+        }
+    }
+    fn typed(b: &mut Bench, s: &str) {
+        for c in s.chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+    }
+    /// Right click and, if the suggestions did not arrive in time (busy machine), wait for them.
+    fn right_click(b: &mut Bench, x: f32, y: f32) {
+        b.app.right_click(x, y);
+        wait_sugg(b);
+    }
+    fn wait_sugg(b: &mut Bench) {
+        while b.app.spell.word.as_ref().is_some_and(|p| p.sugg.is_none()) {
+            b.wait_event();
+        }
+    }
+    fn text(b: &mut Bench) -> String {
+        b.app.make(Action::All);
+        let s = vw(b).copy();
+        vw(b).to_start();
+        s
+    }
+
+    #[test]
+    fn word_menu_replaces_and_undoes() {
+        let mut b = bench();
+        typed(&mut b, "hola camion mundo casaa");
+        // The last one is still being typed, but it already counts as unknown.
+        assert_eq!(vw(&mut b).marked(), ["camion", "casaa"]);
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("sin menú") };
+        assert_eq!(v[0].text, "camión");
+        assert!(v.iter().any(|o| o.text == "Ignorar todo") && v.iter().any(|o| o.text == "Añadir al diccionario"));
+        b.action(Action::Spell(Oo::Change(0)));
+        assert_eq!(text(&mut b), "hola camión mundo casaa");
+        assert_eq!(vw(&mut b).marked(), ["casaa"]);
+        b.key(Key::Char('z'), true);
+        assert_eq!(text(&mut b), "hola camion mundo casaa");
+        // Outside a marked word the usual menu appears.
+        b.paint();
+        let c = b.app.content;
+        b.app.right_click(c[0] + 5., c[1] + c[3] - 5.);
+        let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("sin menú") };
+        assert_eq!(v[0].text, "Cortar");
+    }
+
+    #[test]
+    fn late_suggestions() {
+        let mut b = bench();
+        typed(&mut b, "hola camion ");
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        // As if they had not arrived in time: the menu says so and is rebuilt when they arrive.
+        b.app.spell.word.as_mut().unwrap().sugg = None;
+        let (mx, my) = b.app.spell.in_menu.unwrap();
+        b.app.open_menu(mx, my, b.app.word_options());
+        let first_line = |b: &Bench| match &b.app.menu {
+            Some(bar::Menu { what: bar::List::Options(v), .. }) => v[0].text.clone(),
+            _ => String::new(),
+        };
+        assert_eq!(first_line(&b), "Buscando sugerencias…");
+        // They are already in the checker's memory: they arrive with the notification.
+        b.app.spelling_ready();
+        assert_eq!(first_line(&b), "camión");
+        // If the menu was already closed, it does not open again.
+        b.app.menu = None;
+        b.app.spell.word.as_mut().unwrap().sugg = None;
+        b.app.spelling_ready();
+        assert!(b.app.menu.is_none());
+    }
+
+    #[test]
+    fn ignore_add_and_turn_off() {
+        let mut b = bench();
+        typed(&mut b, "xyzzy qwerty hola ");
+        assert_eq!(vw(&mut b).marked(), ["xyzzy", "qwerty"]);
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        b.action(Action::Spell(Oo::IgnoreAll));
+        assert_eq!(vw(&mut b).marked(), ["qwerty"]);
+        let (x, y) = vw(&mut b).misspelling_point(0).unwrap();
+        right_click(&mut b, x, y);
+        b.action(Action::Spell(Oo::Add));
+        assert!(vw(&mut b).marked().is_empty());
+        let r = crate::word_view::spelling::tests::test_dict_path();
+        assert!(std::fs::read_to_string(&r).unwrap().lines().any(|l| l == "qwerty"));
+        let _ = std::fs::remove_dir_all(r.parent().unwrap());
+        // Turning checking off removes the marks; the Tools menu says so.
+        typed(&mut b, "zzzq ");
+        assert_eq!(vw(&mut b).marked(), ["zzzq"]);
+        b.action(Action::Spell(Oo::Tools));
+        b.action(Action::Spell(Oo::Activate));
+        assert!(vw(&mut b).marked().is_empty());
+        b.action(Action::Spell(Oo::Tools));
+        let Some(bar::Menu { what: bar::List::Options(v), .. }) = &b.app.menu else { panic!("sin menú") };
+        assert!(v.iter().any(|o| o.text.ends_with("Revisar al escribir") && !o.text.starts_with('✓')));
+    }
+
+    #[test]
+    fn document_lang() {
+        let mut b = bench();
+        typed(&mut b, "camion ");
+        assert_eq!(vw(&mut b).marked(), ["camion"]);
+        // With a language that has no dictionary nothing is marked.
+        vw(&mut b).misspellings.lang = Some("qq-QQ".into());
+        vw(&mut b).misspellings.forget();
+        assert!(vw(&mut b).marked().is_empty());
+        b.app.spell_cmd(Oo::Lang(0));
+        assert_eq!(vw(&mut b).marked(), ["camion"]);
+        assert_eq!(lang_name("es_ES"), "Español (España)");
+        assert_eq!(lang_name("ca-ES-valencia"), "Catalán (España)");
+        assert_eq!(lang_name("xx_YY"), "xx_YY");
+    }
+
+    #[test]
+    fn minimal_autocorrect() {
+        let mut b = bench();
+        b.app.spell_cmd(Oo::Autocorrect);
+        typed(&mut b, "HOla mundo. que tal etc. y PCs ¿qué? ve a www.ejemplo.com. vale ");
+        assert_eq!(text(&mut b), "Hola mundo. Que tal etc. y PCs ¿qué? Ve a www.ejemplo.com. Vale ");
+        // Undone separately from what was typed.
+        let mut b = bench();
+        b.app.spell_cmd(Oo::Autocorrect);
+        typed(&mut b, "HOla ");
+        b.key(Key::Char('z'), true);
+        assert_eq!(text(&mut b), "HOla ");
+        let mut b = bench();
+        typed(&mut b, "HOla. que ");
+        assert_eq!(text(&mut b), "HOla. que ");
+    }
+
+    #[test]
+    fn f7_panel() {
+        let mut b = bench();
+        typed(&mut b, "uno camion dos casaa uno");
+        vw(&mut b).to_start();
+        b.key(Key::F7, false);
+        wait_sugg(&mut b);
+        assert_eq!(b.app.spell.word.as_ref().map(|p| p.word.as_str()), Some("camion"));
+        // The selection in the document is the word.
+        assert_eq!(vw(&mut b).copy(), "camion");
+        b.key(Key::Enter, false);
+        wait_sugg(&mut b);
+        assert_eq!(b.app.spell.word.as_ref().map(|p| p.word.as_str()), Some("casaa"));
+        b.action(Action::Spell(Oo::Ignore));
+        assert_eq!(b.app.spell.panel.as_ref().and_then(|p| p.message), Some(FINISHED));
+        assert_eq!(text(&mut b), "uno camión dos casaa uno");
+        // Ignore once does not remove it from the document.
+        assert_eq!(vw(&mut b).marked(), ["casaa"]);
+        // With the cursor somewhere else, Enter belongs to the document.
+        b.key(Key::F7, false);
+        wait_sugg(&mut b);
+        assert_eq!(b.app.spell.word.as_ref().map(|p| p.word.as_str()), Some("casaa"));
+        vw(&mut b).to_start();
+        b.key(Key::Enter, false);
+        assert_eq!(text(&mut b), "\nuno camión dos casaa uno");
+        b.key(Key::Esc, false);
+        assert!(b.app.spell.panel.is_none());
+    }
+}

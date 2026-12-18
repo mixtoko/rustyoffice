@@ -1,0 +1,866 @@
+//! Pivot tables inside the workbook: create, refresh, change, collapse and remove.
+//! They are saved like Excel's, with their cache marked to be recalculated on opening.
+use crate::pivot::{compute, fields, Calc, Definition, Function, Item, Mark};
+use crate::edit::{err, Content, Editor, R};
+use crate::structure::{remove_part, WORKBOOK};
+use crate::dump::insert;
+use crate::{Restyle, Workbook, Range, Kind, MAX_COLS, MAX_ROWS};
+use ooxml::tree::{escape, Child};
+use ooxml::parts::{add_part, edit};
+use ooxml::xml::Node;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::fmt::Write;
+use std::sync::Arc;
+
+const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const RNS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const KIND: &str = "application/vnd.openxmlformats-officedocument.spreadsheetml";
+const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Target {
+    NewSheet,
+    /// Sheet, row and column of the corner.
+    Cell(usize, u32, u32),
+}
+
+/// What is known about a table already saved.
+struct Saved {
+    part: String,
+    cache: String,
+    /// Rows of filters above the table.
+    page_idx: u32,
+    location: Range,
+    /// It can be rebuilt here.
+    def: Result<Definition, String>,
+}
+
+/// Value of a cache item.
+fn item_cache(n: &Node) -> Item {
+    match &*n.name {
+        "n" => n.num::<f64>("v").map_or(Item::Empty, Item::Num),
+        "s" => Item::Txt(n.attr("v").unwrap_or("").into()),
+        "b" => Item::Log(matches!(n.attr("v"), Some("1" | "true"))),
+        "e" => Item::Error(crate::ERRORS.iter().position(|e| Some(e.0) == n.attr("v")).unwrap_or(2) as u8),
+        "d" => Item::Txt(n.attr("v").unwrap_or("").into()),
+        _ => Item::Empty,
+    }
+}
+
+impl Editor {
+    /// Pivot table that holds that cell, by its number in the sheet.
+    pub fn pivot_at(l: &Workbook, sheet: usize, f: u32, c: u32) -> Option<usize> {
+        l.sheets.get(sheet)?.pivots.iter().position(|r| r.contains(f, c))
+    }
+    fn saved(&mut self, l: &Workbook, sheet: usize, k: usize) -> R<Saved> {
+        let h = &l.sheets[sheet];
+        let part = h.pivot_parts.get(k).cloned().ok_or("No se encuentra la tabla dinámica")?;
+        self.package.refresh();
+        let t = self.package.xml(&part).map_err(err)?;
+        let cache = self.package.relationships(&part).values().find(|r| r.kind == "pivotCacheDefinition").map(|r| r.target.clone()).ok_or("La tabla dinámica no tiene caché")?;
+        let loc = t.child("location");
+        let location = loc.and_then(|x| Range::read(x.attr("ref")?)).ok_or("La tabla dinámica no dice dónde está")?;
+        let page_idx = loc.and_then(|x| x.num::<u32>("rowPageCount")).unwrap_or(0);
+        let page_idx = if page_idx > 0 { page_idx + 1 } else { 0 };
+        let c = self.package.xml(&cache).map_err(err)?;
+        let def = definition(l, &t, &c);
+        Ok(Saved { part, cache, page_idx, location, def })
+    }
+    /// What a table already in place summarizes, to change it.
+    pub fn read_pivot(&mut self, l: &Workbook, sheet: usize, k: usize) -> R<Definition> {
+        self.saved(l, sheet, k)?.def
+    }
+
+    /// Writes the cells of the table at `anchor`, clearing whatever was in `before`. Returns its location without the filters.
+    fn set_cells(&mut self, l: &mut Workbook, i: usize, anchor: (u32, u32), before: Option<(usize, Range)>, calc: &Calc, d: &Definition) -> R<Range> {
+        let (custom, before) = (before.map(|a| a.0), before.map(|a| a.1));
+        let height = calc.page_idx + calc.height.max(1);
+        let width = calc.width.max(1);
+        if anchor.0 as u64 + height as u64 > MAX_ROWS as u64 || anchor.1 as u64 + width as u64 > MAX_COLS as u64 {
+            return Err("La tabla dinámica no cabe ahí".into());
+        }
+        let all = Range { f0: anchor.0, c0: anchor.1, f1: anchor.0 + height - 1, c1: anchor.1 + width - 1 };
+        let h = &l.sheets[i];
+        let intersects = |a: &Range, b: &Range| a.f0 <= b.f1 && a.f1 >= b.f0 && a.c0 <= b.c1 && a.c1 >= b.c0;
+        if i == d.sheet && intersects(&all, &d.origin) {
+            return Err("La tabla dinámica no puede pisar sus datos de origen".into());
+        }
+        if h.pivots.iter().enumerate().any(|(j, r)| Some(j) != custom && intersects(r, &all)) {
+            return Err("Ahí ya hay otra tabla dinámica".into());
+        }
+        if h.tables.iter().any(|t| intersects(&t.range, &all)) || h.merged.iter().any(|m| intersects(m, &all)) || h.matrices.iter().any(|m| intersects(m, &all)) {
+            return Err("Ahí hay una tabla o celdas combinadas: elige otro sitio".into());
+        }
+        let old = |f: u32, c: u32| before.is_some_and(|a| a.contains(f, c));
+        if h.in_range(all).any(|(f, c)| c.kind != Kind::Blank && !old(f, c.col as u32)) {
+            return Err("El sitio de la tabla dinámica no está vacío: elige otra celda".into());
+        }
+        // Styles: bold and the number format of each source field.
+        let font = l.sheets[d.sheet].clone();
+        let formats: HashMap<usize, String> = calc
+            .cells
+            .iter()
+            .filter_map(|x| x.3.format)
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .filter_map(|field| {
+                let c = d.origin.c0 + field as u32;
+                let x = (d.origin.f0 + 1..=d.origin.f1.min(d.origin.f0 + 200)).find_map(|f| font.cell(f, c).filter(|x| x.kind == Kind::Num))?;
+                let k = l.styles.format(x.style).code().to_string();
+                (!k.eq_ignore_ascii_case("general") && !k.is_empty()).then_some((field, k))
+            })
+            .collect();
+        let mut styles: HashMap<Mark, u16> = HashMap::new();
+        let mut v: BTreeMap<(u32, u32), (Content, u16)> = BTreeMap::new();
+        if let Some(a) = before {
+            for (f, c) in l.sheets[i].in_range(a).map(|(f, c)| (f, c.col as u32)).collect::<Vec<_>>() {
+                v.insert((f, c), (Content::empty(), 0));
+            }
+        }
+        for (f, c, x, m) in &calc.cells {
+            let e = match styles.get(m) {
+                Some(e) => *e,
+                None => {
+                    let mut e = 0;
+                    if let Some(k) = m.format.and_then(|c| formats.get(&c)) {
+                        e = self.derive(l, e, &Restyle::Format(k.clone()))?;
+                    }
+                    if m.bold {
+                        e = self.derive(l, e, &Restyle::Bold(true))?;
+                    }
+                    styles.insert(*m, e);
+                    e
+                }
+            };
+            v.insert((anchor.0 + f, anchor.1 + c), (Content::from_value(x.clone()), e));
+        }
+        // The table's cells cannot be changed by hand: they are unlocked while being written.
+        let h = Arc::make_mut(&mut l.sheets[i]);
+        let saved_ones = std::mem::take(&mut h.pivots);
+        let r = self.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]);
+        Arc::make_mut(&mut l.sheets[i]).pivots = saved_ones;
+        r?;
+        Ok(Range { f0: all.f0 + calc.page_idx, ..all })
+    }
+
+    /// Creates a pivot table. Returns the sheet and the cell where it ends up.
+    pub fn create_pivot(&mut self, l: &mut Workbook, d: &Definition, target: Target) -> R<(usize, Range)> {
+        if self.is_csv() {
+            return Err("Guarda antes el CSV como Excel para hacer tablas dinámicas".into());
+        }
+        check(l, d)?;
+        let calc = compute(l, d)?;
+        let focus = match target {
+            Target::NewSheet => (d.sheet + 1, Range::single(0, 0)),
+            Target::Cell(h, f, c) => (h, Range::single(f, c)),
+        };
+        self.whole(l, focus, |s, l| {
+            let (i, anchor) = match target {
+                Target::NewSheet => (s.unrecorded(|s| s.add_sheet(l, d.sheet))?, (0, 0)),
+                Target::Cell(h, f, c) => (h, (f, c)),
+            };
+            let location = s.set_cells(l, i, anchor, None, &calc, d)?;
+            if target == Target::NewSheet {
+                // A new sheet gets columns wide enough for the labels, like Calc does.
+                let mut widths: BTreeMap<u32, usize> = BTreeMap::new();
+                for (_, c, x, _) in &calc.cells {
+                    if let crate::eval::Value::Txt(t) = x {
+                        let n = widths.entry(*c).or_default();
+                        *n = (*n).max(t.chars().count());
+                    }
+                }
+                for (c, n) in widths {
+                    let w = (n as f32 * 7. + 14.).min(320.);
+                    if w > l.sheets[i].width.size(c) as f32 {
+                        s.unrecorded(|s| s.width(l, i, c, c, w))?;
+                    }
+                }
+            }
+            let base = crate::labels::label("TablaDinámica");
+            let name = (1..).map(|n| format!("{base}{n}")).find(|n| !s.pivot_names().contains(n)).unwrap_or_default();
+            let (cache, id) = s.new_cache(l, d, &calc)?;
+            let part = free(&s.package, "xl/pivotTables/pivotTable");
+            let x = table_xml(&name, id, d, &fields(l, d), &calc, location);
+            let sheet = s.parts[i].clone();
+            add_part(&mut s.package, &sheet, &part, x.into_bytes(), "pivotTable", &format!("{KIND}.pivotTable+xml")).map_err(err)?;
+            relate(&mut s.package, &part, &cache, "pivotCacheDefinition")?;
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            h.pivots.push(location);
+            h.pivot_parts.push(part);
+            Ok((i, location))
+        })
+    }
+    /// Names of all the pivot tables of the workbook.
+    fn pivot_names(&mut self) -> BTreeSet<String> {
+        let parts: Vec<String> = self.package.names().filter(|n| n.starts_with("xl/pivottables/") && n.ends_with(".xml")).map(String::from).collect();
+        parts.iter().filter_map(|p| self.package.xml(p).ok()?.attr("name").map(String::from)).collect()
+    }
+    /// New cache with its entry in the workbook. Returns its part and its number.
+    fn new_cache(&mut self, l: &Workbook, d: &Definition, calc: &Calc) -> R<(String, u32)> {
+        let workbook = self.workbook_part.clone();
+        let part = free(&self.package, "xl/pivotCache/pivotCacheDefinition");
+        let records = free(&self.package, "xl/pivotCache/pivotCacheRecords");
+        let w = self.package.xml(&workbook).map_err(err)?;
+        let id = w.child("pivotCaches").map_or(0, |p| p.all_items("pivotCache").filter_map(|c| c.num::<u32>("cacheId")).max().map_or(0, |m| m + 1)).max(1);
+        add_part(&mut self.package, &workbook, &part, Vec::new(), "pivotCacheDefinition", &format!("{KIND}.pivotCacheDefinition+xml")).map_err(err)?;
+        let rid = self.package.relationships(&workbook).iter().find(|(_, r)| r.target.eq_ignore_ascii_case(&part)).map(|(k, _)| k.clone()).unwrap_or_default();
+        let rr = add_part(&mut self.package, &part, &records, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?;
+        self.package.set(&part, xml_cache(l, d, calc, &rr).into_bytes());
+        edit(&mut self.package, &workbook, |a| {
+            let pre = a.root.prefix().to_string();
+            let n = |x: &str| if pre.is_empty() { x.to_string() } else { format!("{pre}:{x}") };
+            if a.root.child("pivotCaches").is_none() {
+                let e = a.new(&n("pivotCaches"));
+                insert(&mut a.root, e, WORKBOOK);
+            }
+            let r = a.root.namespace(RNS);
+            let mut e = a.new(&n("pivotCache"));
+            e.set_attr("cacheId", &id.to_string());
+            match r {
+                Some(r) => e.set_attr(&format!("{r}:id"), &rid),
+                None => {
+                    e.set_attr("xmlns:r", RNS);
+                    e.set_attr("r:id", &rid);
+                }
+            }
+            if let Some(p) = a.root.child_mut("pivotCaches") {
+                p.children.push(Child::E(e));
+            }
+            Ok(())
+        })
+        .map_err(err)?;
+        Ok((part, id))
+    }
+
+    /// Computes the table again from its source.
+    pub fn refresh_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize) -> R<()> {
+        let g = self.saved(l, sheet, k)?;
+        let d = g.def.clone()?;
+        check(l, &d)?;
+        let calc = compute(l, &d)?;
+        let before = Range { f0: g.location.f0.saturating_sub(g.page_idx), ..g.location };
+        self.whole(l, (sheet, g.location), |s, l| {
+            let location = s.set_cells(l, sheet, (before.f0, before.c0), Some((k, before)), &calc, &d)?;
+            edit(&mut s.package, &g.part, |a| {
+                for n in ["rowItems", "colItems"] {
+                    a.root.remove(n);
+                }
+                if let Some(x) = a.root.child_mut("location") {
+                    locate(x, location, &calc);
+                }
+                Ok(())
+            })
+            .map_err(err)?;
+            edit(&mut s.package, &g.cache, |a| {
+                a.root.set_attr("refreshOnLoad", "1");
+                Ok(())
+            })
+            .map_err(err)?;
+            Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
+            Ok(())
+        })
+    }
+    /// Changes the fields of a table already in place.
+    pub fn change_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize, d: &Definition) -> R<()> {
+        let g = self.saved(l, sheet, k)?;
+        check(l, d)?;
+        let calc = compute(l, d)?;
+        let before = Range { f0: g.location.f0.saturating_sub(g.page_idx), ..g.location };
+        // Another table with the same cache needs it as it is.
+        let shared = l.sheets.iter().flat_map(|h| h.pivot_parts.clone()).filter(|p| *p != g.part).any(|p| self.package.relationships(&p).values().any(|r| r.target.eq_ignore_ascii_case(&g.cache)));
+        self.whole(l, (sheet, g.location), |s, l| {
+            let location = s.set_cells(l, sheet, (before.f0, before.c0), Some((k, before)), &calc, d)?;
+            let names = fields(l, d);
+            let cache = if shared {
+                let (c, id) = s.new_cache(l, d, &calc)?;
+                edit(&mut s.package, &g.part, |a| {
+                    a.root.set_attr("cacheId", &id.to_string());
+                    Ok(())
+                })
+                .map_err(err)?;
+                edit(&mut s.package, &ooxml::parts::rels_path(&g.part), |a| {
+                    for e in a.root.elems_mut() {
+                        if e.attr("Type").is_some_and(|t| t.ends_with("/pivotCacheDefinition")) {
+                            e.set_attr("Target", &format!("/{c}"));
+                        }
+                    }
+                    Ok(())
+                })
+                .map_err(err)?;
+                c
+            } else {
+                // The previous one is rebuilt, and its records are left empty.
+                let old = s.package.relationships(&g.cache).into_iter().find(|r| r.1.kind == "pivotCacheRecords");
+                let rid = match old {
+                    Some((id, r)) => {
+                        s.package.set(&r.target, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes());
+                        id
+                    }
+                    None => {
+                        let p = free(&s.package, "xl/pivotCache/pivotCacheRecords");
+                        add_part(&mut s.package, &g.cache, &p, format!("{HEADER}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{RNS}\" count=\"0\"/>").into_bytes(), "pivotCacheRecords", &format!("{KIND}.pivotCacheRecords+xml")).map_err(err)?
+                    }
+                };
+                s.package.set(&g.cache, xml_cache(l, d, &calc, &rid).into_bytes());
+                g.cache.clone()
+            };
+            let _ = cache;
+            edit(&mut s.package, &g.part, |a| {
+                let pre = a.root.prefix().to_string();
+                for n in ["pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "pivotHierarchies", "filters", "rowHierarchiesUsage", "colHierarchiesUsage"] {
+                    while a.root.remove(n) {}
+                }
+                let x = xml_fields(d, &names, &calc);
+                let x = if pre.is_empty() { x } else { with_prefix(&x, &pre) };
+                let e = a.from_text(&format!("<r xmlns=\"{M}\">{x}</r>"));
+                let order = ["location", "pivotFields", "rowFields", "rowItems", "colFields", "colItems", "pageFields", "dataFields", "formats", "conditionalFormats", "chartFormats", "pivotHierarchies", "pivotTableStyleInfo", "filters", "rowHierarchiesUsage", "colHierarchiesUsage", "extLst"];
+                for h in e.children {
+                    if let Child::E(h) = h {
+                        insert(&mut a.root, h, &order);
+                    }
+                }
+                table_root(&mut a.root, d);
+                if let Some(x) = a.root.child_mut("location") {
+                    locate(x, location, &calc);
+                }
+                Ok(())
+            })
+            .map_err(err)?;
+            Arc::make_mut(&mut l.sheets[sheet]).pivots[k] = location;
+            Ok(())
+        })
+    }
+    /// Collapses or expands the item in that cell.
+    pub fn toggle_pivot_item(&mut self, l: &mut Workbook, sheet: usize, f: u32, c: u32) -> R<()> {
+        let k = Self::pivot_at(l, sheet, f, c).ok_or("Ahí no hay ninguna tabla dinámica")?;
+        let g = self.saved(l, sheet, k)?;
+        let mut d = g.def.clone()?;
+        let calc = compute(l, &d)?;
+        let corner = (g.location.f0 - g.page_idx, g.location.c0);
+        let (field, key) = calc.labels.get(&(f - corner.0, c - corner.1)).cloned().ok_or("Elige un elemento de las filas o de las columnas")?;
+        let last = d.rows.last() == Some(&field) || d.columns.last() == Some(&field);
+        if last && !d.collapsed.get(&field).is_some_and(|s| s.contains(&key)) {
+            return Err("Ese elemento no tiene más detalle".into());
+        }
+        let s = d.collapsed.entry(field).or_default();
+        if !s.remove(&key) {
+            s.insert(key);
+        }
+        self.change_pivot(l, sheet, k, &d)
+    }
+    /// Removes the table and what it wrote.
+    pub fn remove_pivot(&mut self, l: &mut Workbook, sheet: usize, k: usize) -> R<()> {
+        let g = self.saved(l, sheet, k)?;
+        let all = Range { f0: g.location.f0.saturating_sub(g.page_idx), ..g.location };
+        let shared = l.sheets.iter().flat_map(|h| h.pivot_parts.clone()).filter(|p| *p != g.part).any(|p| self.package.relationships(&p).values().any(|r| r.target.eq_ignore_ascii_case(&g.cache)));
+        self.whole(l, (sheet, Range::single(all.f0, all.c0)), |s, l| {
+            let h = Arc::make_mut(&mut l.sheets[sheet]);
+            h.pivots.remove(k);
+            h.pivot_parts.remove(k);
+            let v: Vec<(u32, u32, Option<Content>, Option<u16>)> = l.sheets[sheet].in_range(all).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
+            s.change_unrecorded(l, vec![(sheet, v)])?;
+            let sheet_part = s.parts[sheet].clone();
+            remove_part(&mut s.package, &sheet_part, &g.part).map_err(err)?;
+            let rels = ooxml::parts::rels_path(&g.part);
+            if s.package.exists(&rels) {
+                s.package.delete(&rels);
+            }
+            if !shared {
+                if let Some((_, r)) = s.package.relationships(&g.cache).into_iter().find(|r| r.1.kind == "pivotCacheRecords") {
+                    remove_part(&mut s.package, &g.cache, &r.target).map_err(err)?;
+                }
+                let workbook = s.workbook_part.clone();
+                let rid = s.package.relationships(&workbook).into_iter().find(|r| r.1.target.eq_ignore_ascii_case(&g.cache)).map(|r| r.0);
+                remove_part(&mut s.package, &workbook, &g.cache).map_err(err)?;
+                let rels = ooxml::parts::rels_path(&g.cache);
+                if s.package.exists(&rels) {
+                    s.package.delete(&rels);
+                }
+                edit(&mut s.package, &workbook, |a| {
+                    if let Some(p) = a.root.child_mut("pivotCaches") {
+                        p.children.retain(|h| !matches!(h, Child::E(e) if rid.is_some() && e.attr("id") == rid));
+                    }
+                    if a.root.child("pivotCaches").is_some_and(|p| p.elems().next().is_none()) {
+                        a.root.remove("pivotCaches");
+                    }
+                    Ok(())
+                })
+                .map_err(err)?;
+            }
+            Ok(())
+        })
+    }
+}
+
+/// That the source has headers and data.
+fn check(l: &Workbook, d: &Definition) -> R<()> {
+    if d.sheet >= l.sheets.len() {
+        return Err("La hoja de origen ya no existe".into());
+    }
+    let o = d.origin;
+    if o.f1 <= o.f0 {
+        return Err("El origen necesita una fila de títulos y al menos una de datos".into());
+    }
+    if o.c1 - o.c0 + 1 > crate::pivot::MAX_FIELDS {
+        return Err("El origen tiene demasiadas columnas".into());
+    }
+    let n = fields(l, d);
+    let mut seen = BTreeSet::new();
+    for t in &n {
+        if t.is_empty() || !seen.insert(t.to_lowercase()) {
+            return Err("Cada columna del origen necesita un título distinto en su primera fila".into());
+        }
+    }
+    if d.rows.is_empty() && d.columns.is_empty() && d.values.is_empty() {
+        return Err("Pon al menos un campo en filas, columnas o valores".into());
+    }
+    Ok(())
+}
+
+/// First free part with that prefix.
+fn free(q: &ooxml::Package, base: &str) -> String {
+    (1..).map(|i| format!("{base}{i}.xml")).find(|p| !q.exists(p)).unwrap_or_default()
+}
+/// Relationship from one part to another that already exists.
+fn relate(q: &mut ooxml::Package, from: &str, a: &str, kind: &str) -> R<String> {
+    let r = ooxml::parts::rels_path(from);
+    if !q.exists(&r) {
+        q.set(&r, format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>").into_bytes());
+    }
+    edit(q, &r, |x| {
+        let used: BTreeSet<String> = x.root.elems().filter_map(|e| e.attr("Id")).collect();
+        let id = (1..).map(|i| format!("rId{i}")).find(|i| !used.contains(i)).unwrap_or_default();
+        let pre = x.root.prefix().to_string();
+        let mut e = x.new(&if pre.is_empty() { "Relationship".into() } else { format!("{pre}:Relationship") });
+        e.set_attr("Id", &id);
+        e.set_attr("Type", &format!("{RNS}/{kind}"));
+        e.set_attr("Target", &format!("/{a}"));
+        x.root.children.push(Child::E(e));
+        Ok(id)
+    })
+    .map_err(err)
+}
+
+fn locate(x: &mut ooxml::tree::Elem, u: Range, calc: &Calc) {
+    x.set_attr("ref", &u.a1());
+    x.set_attr("firstHeaderRow", &calc.header.0.to_string());
+    x.set_attr("firstDataRow", &calc.header.1.to_string());
+    x.set_attr("firstDataCol", &calc.header.2.to_string());
+    x.remove_attr("rowPageCount");
+    x.remove_attr("colPageCount");
+    if calc.page_idx > 0 {
+        x.set_attr("rowPageCount", &(calc.page_idx - 1).to_string());
+        x.set_attr("colPageCount", "1");
+    }
+}
+/// Table attributes that depend on the definition.
+fn table_root(e: &mut ooxml::tree::Elem, d: &Definition) {
+    for (k, on) in [("rowGrandTotals", d.total_rows), ("colGrandTotals", d.total_columns)] {
+        if on {
+            e.remove_attr(k);
+        } else {
+            e.set_attr(k, "0");
+        }
+    }
+    // Tabular form, the one drawn here.
+    e.set_attr("compact", "0");
+    e.set_attr("compactData", "0");
+    e.remove_attr("dataOnRows");
+    e.set_attr("dataCaption", &e.attr("dataCaption").unwrap_or_else(|| crate::labels::label("Valores").into()));
+}
+/// Puts a prefix on the tags of a piece of XML made here.
+fn with_prefix(x: &str, pre: &str) -> String {
+    x.replace("</", "\u{1}").replace('<', &format!("<{pre}:")).replace('\u{1}', &format!("</{pre}:"))
+}
+
+/// Fields, axes and values of the table, in XML.
+fn xml_fields(d: &Definition, names: &[String], calc: &Calc) -> String {
+    let mut o = String::new();
+    let _ = write!(o, "<pivotFields count=\"{}\">", names.len());
+    for (i, _) in names.iter().enumerate() {
+        let axis = if d.rows.contains(&i) {
+            Some("axisRow")
+        } else if d.columns.contains(&i) {
+            Some("axisCol")
+        } else if d.filters.contains(&i) {
+            Some("axisPage")
+        } else {
+            None
+        };
+        o.push_str("<pivotField");
+        if let Some(e) = axis {
+            let _ = write!(o, " axis=\"{e}\"");
+        }
+        if d.values.iter().any(|v| v.0 == i) {
+            o.push_str(" dataField=\"1\"");
+        }
+        o.push_str(" compact=\"0\" outline=\"0\" showAll=\"0\"");
+        if axis == Some("axisPage") {
+            o.push_str(" multipleItemSelectionAllowed=\"1\"");
+        }
+        let items = calc.items.get(&i).filter(|_| axis.is_some());
+        let sub = d.subtotals && axis != Some("axisPage");
+        if items.is_some() && !sub {
+            o.push_str(" defaultSubtotal=\"0\"");
+        }
+        match items {
+            Some(v) => {
+                let _ = write!(o, "><items count=\"{}\">", v.len() + sub as usize);
+                for (k, it) in v.iter().enumerate() {
+                    let _ = write!(o, "<item x=\"{k}\"");
+                    let c = it.key();
+                    if d.hidden.get(&i).is_some_and(|s| s.contains(&c)) {
+                        o.push_str(" h=\"1\"");
+                    }
+                    if d.collapsed.get(&i).is_some_and(|s| s.contains(&c)) {
+                        o.push_str(" sd=\"0\"");
+                    }
+                    o.push_str("/>");
+                }
+                if sub {
+                    o.push_str("<item t=\"default\"/>");
+                }
+                o.push_str("</items></pivotField>");
+            }
+            None => o.push_str("/>"),
+        }
+    }
+    o.push_str("</pivotFields>");
+    let list = |o: &mut String, n: &str, v: &[i64]| {
+        if !v.is_empty() {
+            let _ = write!(o, "<{n} count=\"{}\">", v.len());
+            v.iter().for_each(|x| {
+                let _ = write!(o, "<field x=\"{x}\"/>");
+            });
+            let _ = write!(o, "</{n}>");
+        }
+    };
+    list(&mut o, "rowFields", &d.rows.iter().map(|x| *x as i64).collect::<Vec<_>>());
+    let mut cols: Vec<i64> = d.columns.iter().map(|x| *x as i64).collect();
+    if d.values.len() > 1 {
+        cols.push(-2);
+    }
+    list(&mut o, "colFields", &cols);
+    if !d.filters.is_empty() {
+        let _ = write!(o, "<pageFields count=\"{}\">", d.filters.len());
+        for f in &d.filters {
+            let _ = write!(o, "<pageField fld=\"{f}\" hier=\"-1\"/>");
+        }
+        o.push_str("</pageFields>");
+    }
+    if !d.values.is_empty() {
+        let _ = write!(o, "<dataFields count=\"{}\">", d.values.len());
+        for (c, f) in &d.values {
+            let name = crate::labels::label_for(f.name(), &names[*c]);
+            let _ = write!(o, "<dataField name=\"{}\" fld=\"{c}\"", escape(&name));
+            if *f != Function::Sum {
+                let _ = write!(o, " subtotal=\"{}\"", f.xml());
+            }
+            o.push_str(" baseField=\"0\" baseItem=\"0\"/>");
+        }
+        o.push_str("</dataFields>");
+    }
+    o
+}
+
+fn table_xml(name: &str, cache: u32, d: &Definition, names: &[String], calc: &Calc, u: Range) -> String {
+    let mut o = String::from(HEADER);
+    let _ = write!(
+        o,
+        "<pivotTableDefinition xmlns=\"{M}\" name=\"{}\" cacheId=\"{cache}\" applyNumberFormats=\"0\" applyBorderFormats=\"0\" applyFontFormats=\"0\" applyPatternFormats=\"0\" applyAlignmentFormats=\"0\" applyWidthHeightFormats=\"1\" dataCaption=\"{}\" updatedVersion=\"6\" minRefreshableVersion=\"3\" useAutoFormatting=\"1\" itemPrintTitles=\"1\" createdVersion=\"6\" indent=\"0\" compact=\"0\" compactData=\"0\" outline=\"1\" outlineData=\"1\" multipleFieldFilters=\"0\"",
+        escape(name),
+        crate::labels::label("Valores")
+    );
+    if !d.total_rows {
+        o.push_str(" rowGrandTotals=\"0\"");
+    }
+    if !d.total_columns {
+        o.push_str(" colGrandTotals=\"0\"");
+    }
+    let _ = write!(o, "><location ref=\"{}\" firstHeaderRow=\"{}\" firstDataRow=\"{}\" firstDataCol=\"{}\"", u.a1(), calc.header.0, calc.header.1, calc.header.2);
+    if calc.page_idx > 0 {
+        let _ = write!(o, " rowPageCount=\"{}\" colPageCount=\"1\"", calc.page_idx - 1);
+    }
+    o.push_str("/>");
+    o.push_str(&xml_fields(d, names, calc));
+    o.push_str("<pivotTableStyleInfo name=\"PivotStyleLight16\" showRowHeaders=\"1\" showColHeaders=\"1\" showRowStripes=\"0\" showColStripes=\"0\" showLastColumn=\"1\"/></pivotTableDefinition>");
+    o
+}
+
+/// Cache without records: Excel rebuilds it on opening, and LibreOffice reads the source.
+fn xml_cache(l: &Workbook, d: &Definition, calc: &Calc, records: &str) -> String {
+    let names = fields(l, d);
+    let sheet = &l.sheets[d.sheet].name;
+    let mut o = String::from(HEADER);
+    let _ = write!(o, "<pivotCacheDefinition xmlns=\"{M}\" xmlns:r=\"{RNS}\" r:id=\"{records}\" refreshOnLoad=\"1\" createdVersion=\"6\" refreshedVersion=\"6\" minRefreshableVersion=\"3\" recordCount=\"0\">");
+    let _ = write!(o, "<cacheSource type=\"worksheet\"><worksheetSource ref=\"{}\" sheet=\"{}\"/></cacheSource>", d.origin.a1(), escape(sheet));
+    let _ = write!(o, "<cacheFields count=\"{}\">", names.len());
+    for (i, n) in names.iter().enumerate() {
+        let _ = write!(o, "<cacheField name=\"{}\" numFmtId=\"0\">", escape(n));
+        match calc.items.get(&i) {
+            Some(v) => {
+                let nums: Vec<f64> = v.iter().filter_map(|x| if let Item::Num(n) = x { Some(*n) } else { None }).collect();
+                let texts = v.iter().any(|x| matches!(x, Item::Txt(_) | Item::Log(_) | Item::Error(_)));
+                let empty = v.iter().any(|x| matches!(x, Item::Empty));
+                o.push_str("<sharedItems");
+                if !nums.is_empty() {
+                    if !texts {
+                        if !empty {
+                            o.push_str(" containsSemiMixedTypes=\"0\"");
+                        }
+                        o.push_str(" containsString=\"0\"");
+                    } else {
+                        o.push_str(" containsMixedTypes=\"1\"");
+                    }
+                    o.push_str(" containsNumber=\"1\"");
+                    if nums.iter().all(|x| x.fract() == 0.) {
+                        o.push_str(" containsInteger=\"1\"");
+                    }
+                    let (a, b) = nums.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |m, x| (m.0.min(*x), m.1.max(*x)));
+                    let _ = write!(o, " minValue=\"{a}\" maxValue=\"{b}\"");
+                }
+                if empty {
+                    o.push_str(" containsBlank=\"1\"");
+                }
+                let _ = write!(o, " count=\"{}\">", v.len());
+                for x in v {
+                    let _ = match x {
+                        Item::Num(n) => write!(o, "<n v=\"{n}\"/>"),
+                        Item::Txt(t) => write!(o, "<s v=\"{}\"/>", escape(t)),
+                        Item::Log(b) => write!(o, "<s v=\"{}\"/>", if *b { "VERDADERO" } else { "FALSO" }),
+                        Item::Error(e) => write!(o, "<s v=\"{}\"/>", crate::ERRORS.get(*e as usize).map_or("#N/A", |x| x.0)),
+                        Item::Empty => write!(o, "<m/>"),
+                    };
+                }
+                o.push_str("</sharedItems>");
+            }
+            None => o.push_str("<sharedItems/>"),
+        }
+        o.push_str("</cacheField>");
+    }
+    o.push_str("</cacheFields></pivotCacheDefinition>");
+    o
+}
+
+/// Understands a saved table, if it is one of those that can be rebuilt.
+fn definition(l: &Workbook, t: &Node, c: &Node) -> Result<Definition, String> {
+    let no = |m: &str| Err(format!("Esta tabla dinámica {m}: no se puede rehacer aquí"));
+    let font = c.child("cacheSource").ok_or("La tabla dinámica no dice de dónde salen sus datos")?;
+    if font.attr("type").is_some_and(|x| x != "worksheet") {
+        return no("toma sus datos de fuera del libro");
+    }
+    let ws = font.child("worksheetSource").ok_or("La tabla dinámica no dice de dónde salen sus datos")?;
+    let (sheet, origin) = match (ws.attr("ref").and_then(Range::read), ws.attr("name")) {
+        (Some(r), _) => (ws.attr("sheet").and_then(|s| l.sheet_index(s)).ok_or("La hoja de origen ya no existe")?, r),
+        (None, Some(n)) => {
+            if let Some((i, t)) = l.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().find(|t| t.name.eq_ignore_ascii_case(n)).map(|t| (i, t))) {
+                (i, t.range)
+            } else {
+                let nm = l.names.iter().find(|x| x.name.eq_ignore_ascii_case(n)).ok_or("El origen de la tabla dinámica ya no existe")?;
+                let (h, r) = nm.formula.rsplit_once('!').ok_or("El origen de la tabla dinámica no es un rango")?;
+                let h = crate::parse::sheet_name(&format!("{h}!"));
+                (l.sheet_index(&h).ok_or("La hoja de origen ya no existe")?, Range::read(r).ok_or("El origen de la tabla dinámica no es un rango")?)
+            }
+        }
+        _ => return Err("La tabla dinámica no dice de dónde salen sus datos".into()),
+    };
+    let cfs: Vec<&Node> = c.child("cacheFields").map(|x| x.all_items("cacheField").collect()).unwrap_or_default();
+    if cfs.iter().any(|f| f.attr("formula").is_some() || f.child("fieldGroup").is_some() || f.attr("databaseField") == Some("0")) {
+        return no("tiene campos calculados o agrupados");
+    }
+    let mut d = Definition::fresh(sheet, origin);
+    // The fields of the cache have to be the columns of the source, by their header.
+    let names = fields(l, &d);
+    if cfs.len() != names.len() || cfs.iter().zip(&names).any(|(f, n)| !f.attr("name").unwrap_or("").trim().eq_ignore_ascii_case(n)) {
+        return no("no coincide con los títulos de su origen");
+    }
+    let items: Vec<Vec<Item>> = cfs.iter().map(|f| f.child("sharedItems").map(|s| s.children.iter().map(item_cache).collect()).unwrap_or_default()).collect();
+    let table_fields: Vec<&Node> = t.child("pivotFields").map(|x| x.all_items("pivotField").collect()).unwrap_or_default();
+    let axis = |n: &str| -> Vec<usize> { t.child(n).map(|x| x.all_items("field").filter_map(|f| f.num::<i64>("x")).filter(|x| *x >= 0).map(|x| x as usize).filter(|x| *x < names.len()).collect()).unwrap_or_default() };
+    d.rows = axis("rowFields");
+    d.columns = axis("colFields");
+    let pages: Vec<(usize, Option<usize>)> = t.child("pageFields").map(|x| x.all_items("pageField").filter_map(|p| Some((p.num::<usize>("fld").filter(|f| *f < names.len())?, p.num::<usize>("item")))).collect()).unwrap_or_default();
+    d.filters = pages.iter().map(|p| p.0).collect();
+    for x in t.child("dataFields").map(|x| x.all_items("dataField").collect::<Vec<_>>()).unwrap_or_default() {
+        if x.attr("showDataAs").is_some_and(|s| s != "normal") {
+            return no("enseña los valores como porcentajes o diferencias");
+        }
+        let f = x.num::<usize>("fld").filter(|f| *f < names.len()).ok_or("Un valor de la tabla dinámica usa un campo que no existe")?;
+        let fun = x.attr("subtotal").map_or(Some(Function::Sum), Function::from_xml).ok_or_else(|| "Esta tabla dinámica usa una función que no se conoce aquí".to_string())?;
+        d.values.push((f, fun));
+    }
+    d.total_rows = !matches!(t.attr("rowGrandTotals"), Some("0" | "false"));
+    d.total_columns = !matches!(t.attr("colGrandTotals"), Some("0" | "false"));
+    let mut sub = true;
+    for (i, p) in table_fields.iter().enumerate() {
+        let on_axis = d.rows.contains(&i) || d.columns.contains(&i);
+        if on_axis && matches!(p.attr("defaultSubtotal"), Some("0" | "false")) {
+            sub = false;
+        }
+        let Some(list) = p.child("items") else { continue };
+        for it in list.all_items("item") {
+            if it.attr("t").is_some_and(|t| t != "data") {
+                continue;
+            }
+            let Some(x) = it.num::<usize>("x").and_then(|x| items.get(i)?.get(x)) else { continue };
+            if matches!(it.attr("h"), Some("1" | "true")) {
+                d.hidden.entry(i).or_default().insert(x.key());
+            }
+            if matches!(it.attr("sd"), Some("0" | "false")) && on_axis {
+                d.collapsed.entry(i).or_default().insert(x.key());
+            }
+        }
+    }
+    d.subtotals = sub;
+    // A filter with one item chosen leaves the others out.
+    for (f, it) in pages {
+        let (Some(it), Some(field)) = (it, table_fields.get(f)) else { continue };
+        let list: Vec<usize> = field.child("items").map(|x| x.all_items("item").filter_map(|i| i.num::<usize>("x")).collect()).unwrap_or_default();
+        let Some(selected) = list.get(it).and_then(|x| items.get(f)?.get(*x)).map(|x| x.key()) else { continue };
+        let s = d.hidden.entry(f).or_default();
+        for x in &items[f] {
+            if x.key() != selected {
+                s.insert(x.key());
+            }
+        }
+    }
+    d.hidden.retain(|_, s| !s.is_empty());
+    if d.rows.is_empty() && d.columns.is_empty() && d.values.is_empty() {
+        return no("está vacía");
+    }
+    Ok(d)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pivot::tests::{workbook, SALES};
+    use ooxml::Package;
+
+    fn reread(e: &mut Editor, l: &Workbook) -> (Workbook, Editor) {
+        let b = e.bytes(l).unwrap();
+        let l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        (l, Editor::new(b, false).unwrap())
+    }
+    fn ve(l: &Workbook, i: usize, c: &str) -> String {
+        let p = crate::cell_ref(c).unwrap();
+        l.visible(&l.sheets[i], p.0, p.1)
+    }
+    fn def() -> Definition {
+        let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
+        d.rows = vec![0];
+        d.values = vec![(2, Function::Sum)];
+        d
+    }
+    #[test]
+    fn create_save_and_refresh() {
+        let (mut l, mut e) = workbook(SALES);
+        let (i, r) = e.create_pivot(&mut l, &def(), Target::NewSheet).unwrap();
+        assert_eq!((i, r.a1()), (1, "A1:B5".to_string()));
+        assert_eq!((ve(&l, 1, "A2"), ve(&l, 1, "B3"), ve(&l, 1, "B5")), ("Este".into(), "16".into(), "46".into()));
+        assert!(e.write(&mut l, 1, vec![(1, 1, "3".into())]).is_err());
+        let (mut l, mut e) = reread(&mut e, &l);
+        assert_eq!(l.sheets[1].pivots, vec![r]);
+        assert_eq!(e.read_pivot(&l, 1, 0).unwrap(), def());
+        // Changes the source and refreshes.
+        e.write(&mut l, 0, vec![(1, 2, "100".into())]).unwrap();
+        e.refresh_pivot(&mut l, 1, 0).unwrap();
+        assert_eq!(ve(&l, 1, "B3"), "106");
+        // With another field in columns it grows; undo goes back.
+        let mut d = def();
+        d.columns = vec![1];
+        e.change_pivot(&mut l, 1, 0, &d).unwrap();
+        assert_eq!((ve(&l, 1, "A2"), ve(&l, 1, "B2"), ve(&l, 1, "E2")), ("Región".into(), "Kiwis".into(), "Total general".into()));
+        let (l2, mut e2) = reread(&mut e, &l);
+        assert_eq!(e2.read_pivot(&l2, 1, 0).unwrap(), d);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(ve(&l, 1, "B3"), "106");
+        assert_eq!(l.sheets[1].pivots, vec![r]);
+        // Collapsing without detail is not possible; removing it cleans up.
+        assert!(e.toggle_pivot_item(&mut l, 1, 1, 0).is_err());
+        e.remove_pivot(&mut l, 1, 0).unwrap();
+        assert_eq!(ve(&l, 1, "A2"), "");
+        let (l3, _) = reread(&mut e, &l);
+        assert!(l3.sheets[1].pivots.is_empty());
+    }
+    #[test]
+    fn in_one_cell_and_collapse() {
+        let (mut l, mut e) = workbook(SALES);
+        let mut d = def();
+        d.rows = vec![0, 1];
+        d.filters = vec![3];
+        assert!(e.create_pivot(&mut l, &d, Target::Cell(0, 3, 2)).is_err());
+        let (_, r) = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 6)).unwrap();
+        assert_eq!(r.a1(), "G3:I12");
+        assert_eq!((ve(&l, 0, "G1"), ve(&l, 0, "H1")), ("Unidades".into(), "(Todo)".into()));
+        e.toggle_pivot_item(&mut l, 0, 5, 6).unwrap();
+        assert_eq!((ve(&l, 0, "G6"), ve(&l, 0, "H6"), ve(&l, 0, "I6")), ("Norte".into(), "".into(), "16".into()));
+        let (l2, mut e2) = reread(&mut e, &l);
+        assert_eq!(e2.read_pivot(&l2, 0, 0).unwrap().collapsed.get(&0).unwrap().len(), 1);
+    }
+}
+
+/// Leaves a workbook with pivot tables to open it with other programs:
+/// `DINAMICA=ruta.xlsx cargo test -p spreadsheet for_other_apps -- --ignored`.
+#[cfg(test)]
+#[test]
+#[ignore]
+fn for_other_apps() {
+    use crate::pivot::tests::{workbook, SALES};
+    let (mut l, mut e) = workbook(SALES);
+    let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
+    d.rows = vec![0, 1];
+    d.values = vec![(2, Function::Sum), (3, Function::Count)];
+    d.filters = vec![3];
+    d.hidden.insert(3, ["4".to_string()].into());
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
+    d.rows = vec![1];
+    d.columns = vec![0];
+    d.values = vec![(2, Function::Average)];
+    e.create_pivot(&mut l, &d, Target::Cell(0, 9, 0)).unwrap();
+    std::fs::write(std::env::var("DINAMICA").unwrap(), e.bytes(&l).unwrap()).unwrap();
+}
+
+/// `cargo test --release -p spreadsheet time_pivot -- --ignored --nocapture`
+#[cfg(test)]
+#[test]
+#[ignore]
+fn time_pivot() {
+    let reg = ["Norte", "Sur", "Este", "Oeste"];
+    let prod = ["Peras", "Manzanas", "Uvas", "Kiwis", "Higos"];
+    let mut rows = vec!["Región;Producto;Mes;Ventas;Unidades".to_string()];
+    for i in 0..100_000u64 {
+        let x = i.wrapping_mul(2654435761) % 1_000_003;
+        rows.push(format!("{};{};{};{};{}", reg[(x % 4) as usize], prod[(x / 4 % 5) as usize], x % 12 + 1, x % 990 + 10, x % 50 + 1));
+    }
+    let v: Vec<&str> = rows.iter().map(|s| s.as_str()).collect();
+    let (l, mut e) = crate::pivot::tests::workbook(&v);
+    // As when opening it from disk: no pending changes.
+    let b = e.bytes(&l).unwrap();
+    let mut l = Workbook::from_package(&mut ooxml::Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = Editor::new(b, false).unwrap();
+    let mut d = Definition::fresh(0, Range { f0: 0, c0: 0, f1: 100_000, c1: 4 });
+    d.rows = vec![0, 1];
+    d.columns = vec![2];
+    d.values = vec![(3, Function::Sum), (4, Function::Average)];
+    let t = std::time::Instant::now();
+    let c = compute(&l, &d).unwrap();
+    println!("calcular: {:?} ({} celdas)", t.elapsed(), c.cells.len());
+    let t = std::time::Instant::now();
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    println!("crear en hoja nueva: {:?}", t.elapsed());
+    let t = std::time::Instant::now();
+    e.refresh_pivot(&mut l, 1, 0).unwrap();
+    println!("actualizar: {:?}", t.elapsed());
+    let t = std::time::Instant::now();
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 8)).unwrap();
+    println!("crear en la misma hoja: {:?}", t.elapsed());
+}
+
+impl crate::Sheet {
+    /// Where each pivot table of the sheet sits, without its filters.
+    pub fn pivots(&self) -> &[Range] {
+        &self.pivots
+    }
+}

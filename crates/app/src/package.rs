@@ -1,0 +1,227 @@
+//! Package metadata generated from `component::COMPONENT_INFO`, so the packages never drift from
+//! what the program opens: macOS's Info.plist, the Windows installer's registry entries and
+//! shortcuts, and the AppStream file Linux software centres read. Used by `tools/packaging`.
+use crate::component::{Component, EDITORS, ALL};
+
+/// Bundle and application id, reverse-DNS from the project's home.
+pub const ID: &str = "io.github.mixtoko.rustyoffice";
+
+/// English text for the packages.
+fn english(c: Component) -> (&'static str, &'static str) {
+    match c {
+        Component::Office => ("Office suite launcher", "Create documents and open recent ones"),
+        Component::Writer => ("Word processor", "Text document"),
+        Component::Calc => ("Spreadsheet", "Spreadsheet"),
+        Component::Impress => ("Presentations", "Presentation"),
+        Component::Draw => ("Drawing", "Drawing"),
+    }
+}
+
+/// System type identifiers that macOS already knows, by extension.
+fn uti(ext: &str) -> Option<&'static str> {
+    Some(match ext {
+        "docx" => "org.openxmlformats.wordprocessingml.document",
+        "docm" => "org.openxmlformats.wordprocessingml.document.macroenabled",
+        "dotx" => "org.openxmlformats.wordprocessingml.template",
+        "dotm" => "org.openxmlformats.wordprocessingml.template.macroenabled",
+        "odt" => "org.oasis-open.opendocument.text",
+        "ott" => "org.oasis-open.opendocument.text-template",
+        "doc" => "com.microsoft.word.doc",
+        "dot" => "com.microsoft.word.dot",
+        "rtf" => "public.rtf",
+        "xlsx" => "org.openxmlformats.spreadsheetml.sheet",
+        "xlsm" => "org.openxmlformats.spreadsheetml.sheet.macroenabled",
+        "xltx" => "org.openxmlformats.spreadsheetml.template",
+        "xltm" => "org.openxmlformats.spreadsheetml.template.macroenabled",
+        "ods" => "org.oasis-open.opendocument.spreadsheet",
+        "ots" => "org.oasis-open.opendocument.spreadsheet-template",
+        "csv" => "public.comma-separated-values-text",
+        "tsv" => "public.tab-separated-values-text",
+        "xls" => "com.microsoft.excel.xls",
+        "pptx" => "org.openxmlformats.presentationml.presentation",
+        "pptm" => "org.openxmlformats.presentationml.presentation.macroenabled",
+        "ppsx" => "org.openxmlformats.presentationml.slideshow",
+        "ppsm" => "org.openxmlformats.presentationml.slideshow.macroenabled",
+        "potx" => "org.openxmlformats.presentationml.template",
+        "potm" => "org.openxmlformats.presentationml.template.macroenabled",
+        "odp" => "org.oasis-open.opendocument.presentation",
+        "otp" => "org.oasis-open.opendocument.presentation-template",
+        "ppt" => "com.microsoft.powerpoint.ppt",
+        "pps" => "com.microsoft.powerpoint.pps",
+        "pot" => "com.microsoft.powerpoint.pot",
+        "odg" => "org.oasis-open.opendocument.graphics",
+        "otg" => "org.oasis-open.opendocument.graphics-template",
+        _ => return None,
+    })
+}
+
+fn xml(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+/// `1.2.3-beta.1` → `1.2.3`: Apple only accepts numbers there.
+fn numeric(v: &str) -> String {
+    let n: Vec<&str> = v.split(['-', '+']).next().unwrap_or("").split('.').filter(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit())).take(3).collect();
+    if n.is_empty() { "0.0.0".into() } else { n.join(".") }
+}
+
+/// Info.plist of RustyOffice.app. One bundle holds the four components: macOS seals each
+/// bundle's executable with its own Info.plist, so separate apps would need four copies of
+/// the binary. Every document type is offered in "Open With" without becoming the default.
+pub fn info_plist(version: &str) -> String {
+    let c = Component::Office;
+    let mut s = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n");
+    let key = |s: &mut String, k: &str, v: &str| *s += &format!("\t<key>{k}</key>\n\t<string>{}</string>\n", xml(v));
+    key(&mut s, "CFBundleDevelopmentRegion", "en");
+    key(&mut s, "CFBundleExecutable", c.id());
+    key(&mut s, "CFBundleIdentifier", ID);
+    key(&mut s, "CFBundleInfoDictionaryVersion", "6.0");
+    key(&mut s, "CFBundleName", c.name());
+    key(&mut s, "CFBundleDisplayName", c.name());
+    key(&mut s, "CFBundleIconFile", c.id());
+    key(&mut s, "CFBundlePackageType", "APPL");
+    key(&mut s, "CFBundleShortVersionString", &numeric(version));
+    key(&mut s, "CFBundleVersion", &numeric(version));
+    key(&mut s, "LSApplicationCategoryType", "public.app-category.productivity");
+    key(&mut s, "LSMinimumSystemVersion", "11.0");
+    key(&mut s, "NSHumanReadableCopyright", "Mozilla Public License 2.0");
+    s += "\t<key>NSHighResolutionCapable</key>\n\t<true/>\n\t<key>NSSupportsAutomaticGraphicsSwitching</key>\n\t<true/>\n";
+    s += "\t<key>CFBundleDocumentTypes</key>\n\t<array>\n";
+    for e in EDITORS {
+        let f = e.token();
+        let role = if f.creates { "Editor" } else { "Viewer" };
+        let utis: Vec<&str> = f.extensions.iter().filter_map(|x| uti(x)).collect();
+        // Known types by identifier; the rest by extension, in an entry of their own
+        // (an entry with identifiers ignores its extensions).
+        let loose: Vec<&str> = f.extensions.iter().copied().filter(|x| uti(x).is_none()).collect();
+        for (k, v) in [("LSItemContentTypes", utis), ("CFBundleTypeExtensions", loose)] {
+            if v.is_empty() {
+                continue;
+            }
+            s += "\t\t<dict>\n";
+            s += &format!("\t\t\t<key>CFBundleTypeName</key>\n\t\t\t<string>{} ({})</string>\n", english(e).1, xml(f.name));
+            s += &format!("\t\t\t<key>CFBundleTypeRole</key>\n\t\t\t<string>{role}</string>\n");
+            s += "\t\t\t<key>LSHandlerRank</key>\n\t\t\t<string>Alternate</string>\n";
+            s += &format!("\t\t\t<key>CFBundleTypeIconFile</key>\n\t\t\t<string>{}</string>\n", f.id);
+            s += &format!("\t\t\t<key>{k}</key>\n\t\t\t<array>\n");
+            for x in v {
+                s += &format!("\t\t\t\t<string>{x}</string>\n");
+            }
+            s += "\t\t\t</array>\n\t\t</dict>\n";
+        }
+    }
+    s += "\t</array>\n</dict>\n</plist>\n";
+    s
+}
+
+/// Inno Setup lines: a Start menu shortcut per component and "Open with" for every
+/// extension (OpenWithProgids), which never takes the default from another program.
+pub fn inno() -> String {
+    let exe = format!("{}.exe", Component::Office.id());
+    let mut s = String::from("; Generated by `rustyoffice --package inno`.\n[Icons]\n");
+    for c in ALL {
+        let f = c.token();
+        s += &format!(
+            "Name: \"{{autoprograms}}\\{}\"; Filename: \"{{app}}\\{exe}\"; Parameters: \"--component {}\"; IconFilename: \"{{app}}\\icons\\{}.ico\"; AppUserModelID: \"RustyOffice.{}\"; Comment: \"{}\"\n",
+            f.name,
+            f.id,
+            f.id,
+            f.id,
+            english(c).0
+        );
+    }
+    s += "\n[Registry]\n";
+    let r = |s: &mut String, key: &str, name: &str, value: &str, flags: &str| {
+        let n = if name.is_empty() { String::new() } else { format!("ValueName: \"{name}\"; ") };
+        *s += &format!("Root: HKA; Subkey: \"Software\\Classes\\{key}\"; ValueType: string; {n}ValueData: \"{value}\"{flags}\n");
+    };
+    r(&mut s, &format!("Applications\\{exe}"), "FriendlyAppName", "RustyOffice", "; Flags: uninsdeletekey");
+    for c in EDITORS {
+        let f = c.token();
+        let prog = format!("RustyOffice.{}", f.id);
+        r(&mut s, &prog, "", &format!("{} ({})", english(c).1, f.name), "; Flags: uninsdeletekey");
+        r(&mut s, &prog, "AppUserModelID", &prog, "");
+        r(&mut s, &format!("{prog}\\DefaultIcon"), "", &format!("{{app}}\\icons\\{}.ico,0", f.id), "");
+        r(&mut s, &format!("{prog}\\shell\\open\\command"), "", &format!("\"\"{{app}}\\{exe}\"\" --component {} \"\"%1\"\"", f.id), "");
+        for x in f.extensions {
+            r(&mut s, &format!(".{x}\\OpenWithProgids"), &prog, "", "; Flags: uninsdeletevalue");
+            r(&mut s, &format!("Applications\\{exe}\\SupportedTypes"), &format!(".{x}"), "", "");
+        }
+    }
+    s
+}
+
+/// AppStream metadata, for software centres and Flatpak.
+pub fn metainfo(version: &str) -> String {
+    let mimes: Vec<&str> = EDITORS.iter().flat_map(|c| c.token().mime.iter().copied()).collect();
+    let mut s = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<component type=\"desktop-application\">\n  <id>{ID}</id>\n  <name>RustyOffice</name>\n  <summary>Fast, lightweight office suite for Word, Excel and PowerPoint files</summary>\n  <metadata_license>CC0-1.0</metadata_license>\n  <project_license>MPL-2.0</project_license>\n  <developer id=\"io.github.mixtoko\">\n    <name>mixtoko</name>\n  </developer>\n  <description>\n    <p>RustyOffice opens and edits Word, Excel and PowerPoint files, starts in a few dozen milliseconds and uses no CPU while idle.</p>\n    <p>It comes as RustyWriter (text documents), RustyCalc (spreadsheets), RustyImpress (presentations) and a launcher. It is pre-alpha: keep backups of anything important.</p>\n  </description>\n  <launchable type=\"desktop-id\">{}.desktop</launchable>\n  <url type=\"homepage\">https://github.com/mixtoko/rustyoffice</url>\n  <url type=\"bugtracker\">https://github.com/mixtoko/rustyoffice/issues</url>\n  <categories>\n    <category>Office</category>\n  </categories>\n  <provides>\n",
+        Component::Office.id()
+    );
+    for c in ALL {
+        s += &format!("    <binary>{}</binary>\n", c.id());
+    }
+    for m in mimes {
+        s += &format!("    <mediatype>{}</mediatype>\n", xml(m));
+    }
+    s += &format!("  </provides>\n  <content_rating type=\"oars-1.1\"/>\n  <releases>\n    <release version=\"{}\" type=\"development\"/>\n  </releases>\n</component>\n", xml(version));
+    s
+}
+
+/// `--package plist|inno|metainfo [VERSION]`.
+pub fn generate(a: &[String]) -> Result<(), String> {
+    let version = a.get(1).map_or(env!("CARGO_PKG_VERSION"), String::as_str);
+    print!(
+        "{}",
+        match a.first().map(String::as_str) {
+            Some("plist") => info_plist(version),
+            Some("inno") => inno(),
+            Some("metainfo") => metainfo(version),
+            _ => return Err("--package plist|inno|metainfo [VERSION]".into()),
+        }
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn apple_version() {
+        assert_eq!(numeric("0.1.0-alpha.2"), "0.1.0");
+        assert_eq!(numeric("1.2"), "1.2");
+        assert_eq!(numeric("x"), "0.0.0");
+    }
+    #[test]
+    fn plist_with_all_types() {
+        let p = info_plist("0.2.0-beta.1");
+        assert!(p.contains("<key>CFBundleExecutable</key>\n\t<string>rustyoffice</string>"));
+        assert!(p.contains("<string>0.2.0</string>"));
+        for c in EDITORS {
+            for x in c.token().extensions {
+                let inside = match uti(x) {
+                    Some(u) => p.contains(&format!("<string>{u}</string>")),
+                    None => p.contains(&format!("<string>{x}</string>")),
+                };
+                assert!(inside, "{x}");
+            }
+        }
+        assert!(!p.contains("<string>Owner</string>") && !p.contains("Default"), "never the default");
+        assert_eq!(p.matches("<dict>").count(), p.matches("</dict>").count());
+    }
+    #[test]
+    fn windows_installer() {
+        let s = inno();
+        assert!(s.contains("Name: \"{autoprograms}\\RustyWriter\"; Filename: \"{app}\\rustyoffice.exe\"; Parameters: \"--component rustywriter\""));
+        assert!(s.contains("Subkey: \"Software\\Classes\\.xlsx\\OpenWithProgids\"; ValueType: string; ValueName: \"RustyOffice.rustycalc\"; ValueData: \"\"; Flags: uninsdeletevalue"));
+        assert!(s.contains("ValueData: \"\"\"{app}\\rustyoffice.exe\"\" --component rustyimpress \"\"%1\"\"\""));
+        // Nothing writes the extension's own default value.
+        assert!(!s.lines().any(|l| l.contains("Classes\\.") && !l.contains("OpenWithProgids")));
+    }
+    #[test]
+    fn appstream() {
+        let m = metainfo("0.1.0");
+        assert!(m.contains("<id>io.github.mixtoko.rustyoffice</id>"));
+        assert!(m.contains("<binary>rustycalc</binary>"));
+        assert!(m.contains("<mediatype>text/csv</mediatype>"));
+    }
+}

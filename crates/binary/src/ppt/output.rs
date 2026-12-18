@@ -1,0 +1,451 @@
+//! Writes the presentation read from a .ppt as PPTX: one master with its layout for each
+//! legacy master, slides with explicit shapes (not inheriting from placeholders) and notes.
+use super::{rgb, Cf, Doc, Styles, Shape, Pf, Fill, Text};
+use crate::doc::image::blip_;
+use crate::write::{xml_escape, Zip};
+use crate::reading::u32_;
+use crate::{Converted, ConvResult};
+use std::collections::HashMap;
+use std::fmt::Write as _;
+
+const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+const NS: &str = r#"xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main""#;
+const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+const GROUP: &str = r#"<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>"#;
+const CLR_MAP: &str = r#"<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>"#;
+
+type Rels = Vec<(&'static str, String)>;
+
+struct Writer<'d, 'a> {
+    d: &'d Doc<'a>,
+    /// Image from the store already written: its name in `media`, or `None` if it cannot be shown.
+    media: HashMap<u32, Option<String>>,
+    z: Zip,
+    warnings: Vec<String>,
+    fields: usize,
+}
+
+pub fn pptx(d: &Doc) -> ConvResult {
+    let mut e = Writer { d, media: HashMap::new(), z: Zip::new(), warnings: d.warnings.clone(), fields: 0 };
+    let mut kinds = String::from(HEADER);
+    kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
+    let kind = |t: &mut String, p: &str, c: &str| {
+        let _ = write!(t, "<Override PartName=\"/ppt/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.{c}+xml\"/>");
+    };
+    kind(&mut kinds, "presentation.xml", "presentationml.presentation.main");
+    kind(&mut kinds, "theme/theme1.xml", "theme");
+    e.z.set("ppt/theme/theme1.xml", theme(&d.masters[0].outline).as_bytes())?;
+    let mut prels: Rels = vec![];
+    let mut master_ids = String::new();
+    for (k, p) in d.masters.iter().enumerate() {
+        let n = k + 1;
+        kind(&mut kinds, &format!("slideMasters/slideMaster{n}.xml"), "presentationml.slideMaster");
+        kind(&mut kinds, &format!("slideLayouts/slideLayout{n}.xml"), "presentationml.slideLayout");
+        let mut r: Rels = vec![("slideLayout", format!("../slideLayouts/slideLayout{n}.xml")), ("theme", "../theme/theme1.xml".into())];
+        let mut o = format!("{HEADER}<p:sldMaster {NS}><p:cSld>");
+        e.background(&mut o, &mut r, Some(p.background), &p.outline);
+        let _ = write!(o, "<p:spTree>{GROUP}");
+        let mut id = 2;
+        for f in p.shapes.iter().filter(|f| f.placeholder.is_none()) {
+            e.shape(&mut o, &mut r, f, &p.styles, &p.outline, &mut id);
+        }
+        let _ = write!(o, "</p:spTree></p:cSld>{CLR_MAP}<p:sldLayoutIdLst><p:sldLayoutId id=\"{}\" r:id=\"rId1\"/></p:sldLayoutIdLst></p:sldMaster>", 2147483649u64 + 2 * k as u64);
+        e.z.set(&format!("ppt/slideMasters/slideMaster{n}.xml"), o.as_bytes())?;
+        put_rels(&mut e.z, &format!("ppt/slideMasters/_rels/slideMaster{n}.xml.rels"), &r)?;
+        e.z.set(&format!("ppt/slideLayouts/slideLayout{n}.xml"), format!("{HEADER}<p:sldLayout {NS} type=\"blank\"><p:cSld name=\"En blanco\"><p:spTree>{GROUP}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>").as_bytes())?;
+        put_rels(&mut e.z, &format!("ppt/slideLayouts/_rels/slideLayout{n}.xml.rels"), &vec![("slideMaster", format!("../slideMasters/slideMaster{n}.xml"))])?;
+        prels.push(("slideMaster", format!("slideMasters/slideMaster{n}.xml")));
+        let _ = write!(master_ids, "<p:sldMasterId id=\"{}\" r:id=\"rId{}\"/>", 2147483648u64 + 2 * k as u64, prels.len());
+    }
+    let mut ids = String::new();
+    for (k, s) in d.slides.iter().enumerate() {
+        let n = k + 1;
+        kind(&mut kinds, &format!("slides/slide{n}.xml"), "presentationml.slide");
+        let p = &d.masters[s.master];
+        let mut r: Rels = vec![("slideLayout", format!("../slideLayouts/slideLayout{}.xml", s.master + 1))];
+        let mut o = format!("{HEADER}<p:sld {NS}{}{}><p:cSld>", if s.hidden { " show=\"0\"" } else { "" }, if s.show_master { "" } else { " showMasterSp=\"0\"" });
+        e.background(&mut o, &mut r, s.background, &s.outline);
+        let _ = write!(o, "<p:spTree>{GROUP}");
+        let mut id = 2;
+        for f in &s.shapes {
+            e.shape(&mut o, &mut r, f, &p.styles, &s.outline, &mut id);
+        }
+        o.push_str("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+        if !s.notes.is_empty() {
+            kind(&mut kinds, &format!("notesSlides/notesSlide{n}.xml"), "presentationml.notesSlide");
+            r.push(("notesSlide", format!("../notesSlides/notesSlide{n}.xml")));
+            let mut x = format!("{HEADER}<p:notes {NS}><p:cSld><p:spTree>{GROUP}<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Notas\"/><p:cNvSpPr/><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>");
+            for l in s.notes.lines() {
+                x.push_str("<a:p><a:r><a:rPr lang=\"es-ES\"/><a:t>");
+                xml_escape(&mut x, l);
+                x.push_str("</a:t></a:r></a:p>");
+            }
+            x.push_str("</p:txBody></p:sp></p:spTree></p:cSld></p:notes>");
+            e.z.set(&format!("ppt/notesSlides/notesSlide{n}.xml"), x.as_bytes())?;
+            put_rels(&mut e.z, &format!("ppt/notesSlides/_rels/notesSlide{n}.xml.rels"), &vec![("slide", format!("../slides/slide{n}.xml"))])?;
+        }
+        e.z.set(&format!("ppt/slides/slide{n}.xml"), o.as_bytes())?;
+        put_rels(&mut e.z, &format!("ppt/slides/_rels/slide{n}.xml.rels"), &r)?;
+        prels.push(("slide", format!("slides/slide{n}.xml")));
+        let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"rId{}\"/>", 256 + k, prels.len());
+    }
+    prels.push(("theme", "theme/theme1.xml".into()));
+    let list = if ids.is_empty() { String::new() } else { format!("<p:sldIdLst>{ids}</p:sldIdLst>") };
+    let x = format!("{HEADER}<p:presentation {NS}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{list}<p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/></p:presentation>", d.width, d.height);
+    e.z.set("ppt/presentation.xml", x.as_bytes())?;
+    put_rels(&mut e.z, "ppt/_rels/presentation.xml.rels", &prels)?;
+    kinds.push_str("</Types>");
+    e.z.set("[Content_Types].xml", kinds.as_bytes())?;
+    e.z.set("_rels/.rels", format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}officeDocument\" Target=\"ppt/presentation.xml\"/></Relationships>").as_bytes())?;
+    let Writer { z, warnings, .. } = e;
+    Ok(Converted { bytes: z.end()?, warnings })
+}
+
+fn put_rels(z: &mut Zip, n: &str, r: &Rels) -> Result<(), String> {
+    let mut o = format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+    for (k, (t, d)) in r.iter().enumerate() {
+        let _ = write!(o, "<Relationship Id=\"rId{}\" Type=\"{REL}{t}\" Target=\"", k + 1);
+        xml_escape(&mut o, d);
+        o.push_str("\"/>");
+    }
+    o.push_str("</Relationships>");
+    z.set(n, o.as_bytes())
+}
+
+fn warning(v: &mut Vec<String>, a: &str) {
+    if !v.iter().any(|x| x == a) {
+        v.push(a.into());
+    }
+}
+
+fn theme(e: &[u32; 8]) -> String {
+    let c = |n: &str, v: u32| format!("<a:{n}><a:srgbClr val=\"{v:06X}\"/></a:{n}>");
+    let outline = [c("dk1", e[1]), c("lt1", e[0]), c("dk2", e[3]), c("lt2", e[2]), c("accent1", e[4]), c("accent2", e[5]), c("accent3", e[6]), c("accent4", e[7]), c("accent5", 0x4BACC6), c("accent6", 0xF79646), c("hlink", e[6]), c("folHlink", e[7])].concat();
+    let plain = "<a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill>";
+    let line = "<a:ln w=\"9525\"><a:solidFill><a:schemeClr val=\"phClr\"/></a:solidFill></a:ln>";
+    let effect = "<a:effectStyle><a:effectLst/></a:effectStyle>";
+    format!("{HEADER}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" name=\"Office\"><a:themeElements><a:clrScheme name=\"PowerPoint 97\">{outline}</a:clrScheme><a:fontScheme name=\"Office\"><a:majorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:majorFont><a:minorFont><a:latin typeface=\"Arial\"/><a:ea typeface=\"\"/><a:cs typeface=\"\"/></a:minorFont></a:fontScheme><a:fmtScheme name=\"Office\"><a:fillStyleLst>{0}{0}{0}</a:fillStyleLst><a:lnStyleLst>{1}{1}{1}</a:lnStyleLst><a:effectStyleLst>{2}{2}{2}</a:effectStyleLst><a:bgFillStyleLst>{0}{0}{0}</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>", plain, line, effect)
+}
+
+/// Master paragraph and character properties for a text type and level.
+fn from_master(e: &Styles, kind: u32, level: u16) -> (Pf, Cf) {
+    let title = matches!(kind, 0 | 6);
+    let body = matches!(kind, 1 | 5 | 7 | 8);
+    let size = if title { 44 } else if body { [32, 28, 24, 20, 20][level as usize % 5] } else { 18 };
+    let mut pf = Pf { align: Some(if title { 1 } else { 0 }), ..Default::default() };
+    let mut cf = Cf { size: Some(size), font: Some(0), color: Some(0x0800_0000 | if title { 3 } else { 1 }), ..Default::default() };
+    let parent = match kind {
+        6 => Some(0),
+        5 | 7 | 8 => Some(1),
+        _ => None,
+    };
+    for t in parent.into_iter().chain([kind]) {
+        if let Some(Some((p, c))) = e.get(t as usize).and_then(|n| n.get(level as usize)) {
+            pf.overlay(p);
+            cf.overlay(c);
+        }
+    }
+    (pf, cf)
+}
+
+fn fill_color(o: &mut String, c: Option<u32>) {
+    if let Some(c) = c {
+        let _ = write!(o, "<a:solidFill><a:srgbClr val=\"{c:06X}\"/></a:solidFill>");
+    }
+}
+
+/// PowerPoint spacing: positive, percentage; negative, master units (8 per point).
+fn space(o: &mut String, et: &str, v: Option<i16>) {
+    match v {
+        Some(v) if v > 0 => {
+            let _ = write!(o, "<a:{et}><a:spcPct val=\"{}\"/></a:{et}>", v as i32 * 1000);
+        }
+        Some(v) if v < 0 => {
+            let _ = write!(o, "<a:{et}><a:spcPts val=\"{}\"/></a:{et}>", -(v as i32) * 100 / 8);
+        }
+        _ => {}
+    }
+}
+
+impl Writer<'_, '_> {
+    /// Name in `media` of an image from the store (1 = the first), writing it the first time.
+    fn middle(&mut self, pib: u32) -> Option<String> {
+        if let Some(m) = self.media.get(&pib) {
+            return m.clone();
+        }
+        let d = self.d;
+        let r = d.blips.get((pib as usize).wrapping_sub(1)).ok_or("una imagen no se encontró").and_then(|&(pos, fbse)| {
+            let p = pos as usize;
+            if pos != u32::MAX && p + 8 <= d.photos.len() {
+                let end = p.saturating_add(8 + u32_(d.photos, p + 4) as usize).min(d.photos.len());
+                blip_(&d.photos[p..end])
+            } else {
+                blip_(fbse.get(36 + *fbse.get(33).unwrap_or(&0) as usize..).unwrap_or(&[]))
+            }
+        });
+        let n = match r {
+            Ok((b, ext)) => {
+                let n = format!("imagen{}.{ext}", self.media.len() + 1);
+                self.z.set(&format!("ppt/media/{n}"), &b).ok().map(|_| n)
+            }
+            Err(a) => {
+                warning(&mut self.warnings, a);
+                None
+            }
+        };
+        self.media.insert(pib, n.clone());
+        n
+    }
+
+    fn blip(&mut self, o: &mut String, r: &mut Rels, pib: u32, et: &str) -> bool {
+        let Some(n) = self.middle(pib) else { return false };
+        r.push(("image", format!("../media/{n}")));
+        let _ = write!(o, "<{et}><a:blip r:embed=\"rId{}\"/><a:stretch><a:fillRect/></a:stretch></{et}>", r.len());
+        true
+    }
+
+    fn background(&mut self, o: &mut String, r: &mut Rels, f: Option<Fill>, scheme: &[u32; 8]) {
+        let mut x = String::new();
+        match f {
+            Some(Fill::Color(c)) => fill_color(&mut x, rgb(c, scheme).or(Some(scheme[0]))),
+            Some(Fill::Image(p)) => {
+                self.blip(&mut x, r, p, "a:blipFill");
+            }
+            _ => {}
+        }
+        if !x.is_empty() {
+            let _ = write!(o, "<p:bg><p:bgPr>{x}<a:effectLst/></p:bgPr></p:bg>");
+        }
+    }
+
+    fn shape(&mut self, o: &mut String, r: &mut Rels, f: &Shape, styles: &Styles, scheme: &[u32; 8], id: &mut usize) {
+        let n = *id;
+        *id += 1;
+        let mut xfrm = String::from("<a:xfrm");
+        if f.rotation != 0 {
+            let _ = write!(xfrm, " rot=\"{}\"", f.rotation);
+        }
+        if f.flips.0 {
+            xfrm.push_str(" flipH=\"1\"");
+        }
+        if f.flips.1 {
+            xfrm.push_str(" flipV=\"1\"");
+        }
+        let _ = write!(xfrm, "><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>", f.x, f.y, f.w.max(0), f.h.max(0));
+        if let Some(pib) = f.image {
+            let mut b = String::new();
+            if self.blip(&mut b, r, pib, "p:blipFill") {
+                let _ = write!(o, "<p:pic><p:nvPicPr><p:cNvPr id=\"{n}\" name=\"Imagen {n}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>{b}<p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
+                self.line(o, f, scheme);
+                o.push_str("</p:spPr></p:pic>");
+            }
+            return;
+        }
+        let geom = geometry(f.kind);
+        let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\" name=\"Forma {n}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}<a:prstGeom prst=\"{geom}\"><a:avLst/></a:prstGeom>");
+        match f.fill {
+            Fill::Nothing => o.push_str("<a:noFill/>"),
+            Fill::Color(c) => fill_color(o, rgb(c, scheme).or(Some(scheme[4]))),
+            Fill::Image(p) => {
+                if !self.blip(o, r, p, "a:blipFill") {
+                    o.push_str("<a:noFill/>");
+                }
+            }
+        }
+        self.line(o, f, scheme);
+        o.push_str("</p:spPr>");
+        if let Some(t) = f.text.as_ref().filter(|t| !t.chars.is_empty()) {
+            let (anchor, center) = match f.anchor {
+                1 | 4 | 7 => ("ctr", f.anchor == 4),
+                2 | 5 | 8 => ("b", f.anchor == 5),
+                a => ("t", a == 3),
+            };
+            let m = f.margins;
+            let _ = write!(o, "<p:txBody><a:bodyPr wrap=\"{}\" lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\" anchor=\"{anchor}\"{} rtlCol=\"0\"><a:noAutofit/></a:bodyPr><a:lstStyle/>", if f.no_wrap { "none" } else { "square" }, m[0], m[1], m[2], m[3], if center { " anchorCtr=\"1\"" } else { "" });
+            self.text(o, t, styles, scheme);
+            o.push_str("</p:txBody>");
+        }
+        o.push_str("</p:sp>");
+    }
+
+    fn line(&self, o: &mut String, f: &Shape, scheme: &[u32; 8]) {
+        match f.line {
+            Some((c, w)) => {
+                let _ = write!(o, "<a:ln w=\"{}\">", w.clamp(0, 20_116_800));
+                fill_color(o, rgb(c, scheme).or(Some(scheme[1])));
+                o.push_str("</a:ln>");
+            }
+            None => o.push_str("<a:ln><a:noFill/></a:ln>"),
+        }
+    }
+
+    fn text(&mut self, o: &mut String, t: &Text, styles: &Styles, scheme: &[u32; 8]) {
+        let d = self.d;
+        let font = |i: Option<u16>| i.and_then(|i| d.fonts.get(i as usize)).filter(|f| !f.is_empty());
+        let n = t.chars.len();
+        // Paragraph and character span of each position, advancing both together.
+        let (mut ip, mut fp) = (0usize, t.pf.first().map_or(u32::MAX, |p| p.0));
+        let (mut ic, mut fc) = (0usize, t.cf.first().map_or(u32::MAX, |c| c.0));
+        let mut i = 0;
+        while i <= n {
+            // A paragraph: from `i` to the next mark (or to the end).
+            let end = t.chars[i..].iter().position(|&c| c == 13).map_or(n, |k| i + k);
+            while i as u32 >= fp && ip + 1 < t.pf.len() {
+                ip += 1;
+                fp = fp.saturating_add(t.pf[ip].0);
+            }
+            let (level, own) = t.pf.get(ip).map_or((0, Pf::default()), |p| (p.1, p.2.clone()));
+            let (mut pf, base) = from_master(styles, t.kind, level);
+            pf.overlay(&own);
+            o.push_str("<a:p><a:pPr");
+            if level > 0 {
+                let _ = write!(o, " lvl=\"{level}\"");
+            }
+            let emu = |v: i16| (v as f64 * super::EMU) as i64;
+            if let Some(m) = pf.margin {
+                let _ = write!(o, " marL=\"{}\"", emu(m));
+            }
+            if let Some(s) = pf.indent {
+                let _ = write!(o, " indent=\"{}\"", emu(s) - pf.margin.map_or(0, emu));
+            }
+            let align = ["l", "ctr", "r", "just", "dist", "thaiDist", "justLow"].get(pf.align.unwrap_or(0) as usize).copied().unwrap_or("l");
+            let _ = write!(o, " algn=\"{align}\">");
+            space(o, "lnSpc", pf.line_spacing);
+            space(o, "spcBef", pf.before);
+            space(o, "spcAft", pf.after);
+            if pf.bullet == Some(true) && end > i {
+                if pf.own_bullet_color == Some(true) {
+                    if let Some(c) = pf.color.and_then(|c| rgb(c, scheme)) {
+                        let _ = write!(o, "<a:buClr><a:srgbClr val=\"{c:06X}\"/></a:buClr>");
+                    }
+                }
+                if let Some(s) = pf.size.filter(|s| *s > 0 && pf.own_bullet_size == Some(true)) {
+                    let _ = write!(o, "<a:buSzPct val=\"{}\"/>", (s as i32 * 1000).clamp(25000, 400000));
+                }
+                if let Some(f) = font(pf.font).filter(|_| pf.bullet_font == Some(true)) {
+                    o.push_str("<a:buFont typeface=\"");
+                    xml_escape(o, f);
+                    o.push_str("\"/>");
+                }
+                let c = char::from_u32(pf.character.unwrap_or(0x2022) as u32).filter(|c| *c >= ' ').unwrap_or('•');
+                o.push_str("<a:buChar char=\"");
+                xml_escape(o, c.encode_utf8(&mut [0; 4]));
+                o.push_str("\"/>");
+            } else {
+                o.push_str("<a:buNone/>");
+            }
+            o.push_str("</a:pPr>");
+            let mut last = base.clone();
+            let mut k = i;
+            while k < end {
+                while k as u32 >= fc && ic + 1 < t.cf.len() {
+                    ic += 1;
+                    fc = fc.saturating_add(t.cf[ic].0);
+                }
+                let mut cf = base.clone();
+                if let Some(c) = t.cf.get(ic) {
+                    cf.overlay(&c.1);
+                }
+                let until = (fc as usize).min(end).max(k + 1);
+                let mut rpr = String::from("<a:rPr lang=\"es-ES\"");
+                if let Some(s) = cf.size.filter(|s| (1..=4000).contains(s)) {
+                    let _ = write!(rpr, " sz=\"{}\"", s as u32 * 100);
+                }
+                for (v, a) in [(cf.bold, "b"), (cf.italic, "i")] {
+                    if let Some(v) = v {
+                        let _ = write!(rpr, " {a}=\"{}\"", v as u8);
+                    }
+                }
+                if cf.underline == Some(true) {
+                    rpr.push_str(" u=\"sng\"");
+                }
+                if let Some(p) = cf.pos.filter(|p| *p != 0) {
+                    let _ = write!(rpr, " baseline=\"{}\"", (p as i32 * 1000).clamp(-100_000, 100_000));
+                }
+                rpr.push('>');
+                fill_color(&mut rpr, cf.color.and_then(|c| rgb(c, scheme)));
+                if let Some(f) = font(cf.font) {
+                    rpr.push_str("<a:latin typeface=\"");
+                    xml_escape(&mut rpr, f);
+                    rpr.push_str("\"/>");
+                }
+                rpr.push_str("</a:rPr>");
+                // Inside the span: line breaks and fields go separately.
+                let mut s = String::new();
+                let loose = |o: &mut String, s: &mut String| {
+                    if !s.is_empty() {
+                        let _ = write!(o, "<a:r>{rpr}<a:t>{s}</a:t></a:r>");
+                        s.clear();
+                    }
+                };
+                let mut j = k;
+                while j < until {
+                    let c = t.chars[j];
+                    if let Some(&(_, field)) = t.fields.iter().find(|x| x.0 as usize == j) {
+                        loose(o, &mut s);
+                        self.fields += 1;
+                        let _ = write!(o, "<a:fld id=\"{{00000000-0000-4000-8000-{:012X}}}\" type=\"{field}\">{rpr}<a:t>{}</a:t></a:fld>", self.fields, if field == "slidenum" { "‹#›" } else { "" });
+                    } else if c == 11 {
+                        loose(o, &mut s);
+                        let _ = write!(o, "<a:br>{rpr}</a:br>");
+                    } else if (0xD800..0xDC00).contains(&c) {
+                        if let Some(ch) = t.chars.get(j + 1).and_then(|&b| char::decode_utf16([c, b]).next()).and_then(|r| r.ok()) {
+                            xml_escape(&mut s, ch.encode_utf8(&mut [0; 4]));
+                            j += 1;
+                        }
+                    } else if c == 9 || c >= 0x20 {
+                        if let Some(ch) = char::from_u32(c as u32).filter(|_| !(0xDC00..0xE000).contains(&c)) {
+                            xml_escape(&mut s, ch.encode_utf8(&mut [0; 4]));
+                        }
+                    }
+                    j += 1;
+                }
+                loose(o, &mut s);
+                last = cf;
+                k = j;
+            }
+            let _ = write!(o, "<a:endParaRPr lang=\"es-ES\"{}/></a:p>", last.size.filter(|s| (1..=4000).contains(s)).map_or(String::new(), |s| format!(" sz=\"{}\"", s as u32 * 100)));
+            i = end + 1;
+            if end == n {
+                break;
+            }
+        }
+    }
+}
+
+/// DrawingML geometry for the OfficeArt shape type.
+fn geometry(t: u16) -> &'static str {
+    match t {
+        2 => "roundRect",
+        3 => "ellipse",
+        4 => "diamond",
+        5 => "triangle",
+        6 => "rtTriangle",
+        7 => "parallelogram",
+        8 => "trapezoid",
+        9 => "hexagon",
+        10 => "octagon",
+        11 => "plus",
+        12 => "star5",
+        13 => "rightArrow",
+        15 => "homePlate",
+        16 => "cube",
+        20 | 32 => "line",
+        21 => "plaque",
+        22 => "can",
+        23 => "donut",
+        55 => "chevron",
+        56 => "pentagon",
+        66 => "leftArrow",
+        67 => "downArrow",
+        68 => "upArrow",
+        69 => "leftRightArrow",
+        70 => "upDownArrow",
+        74 => "heart",
+        92 => "star24",
+        96 => "smileyFace",
+        183 => "sun",
+        184 => "moon",
+        _ => "rect",
+    }
+}
