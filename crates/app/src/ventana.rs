@@ -113,13 +113,20 @@ impl Marco {
                     }
                 });
             }
-            Some(Orden2::Copiar(s)) => match &self.portapapeles {
-                Some(p) => p.store(s),
-                None => copiar_x11(s),
-            },
+            Some(Orden2::Copiar(s)) => {
+                // De un documento se copia también con formato.
+                let html = self.app.tomar_html().filter(|_| self.portapapeles.is_some());
+                if !html.is_some_and(|h| crate::portapapeles::copiar(s.clone(), h)) {
+                    match &self.portapapeles {
+                        Some(p) => p.store(s),
+                        None => copiar_x11(s),
+                    }
+                }
+            }
             Some(Orden2::Pegar) => {
                 if let Some(s) = self.portapapeles.as_ref().and_then(|p| p.load().ok()) {
-                    self.app.pegar(&s);
+                    let h = if self.app.quiere_html() { crate::portapapeles::html() } else { None };
+                    self.app.pegar_con(&s, h);
                 }
             }
             Some(Orden2::Fuera(d)) => {
@@ -132,7 +139,7 @@ impl Marco {
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter("PDF", &["pdf"]),
-                        "docx" => d.add_filter("Documento de Word", &["docx"]),
+                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Texto sin formato", &["txt"]).add_filter("Página web", &["html"]),
                         "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
                         "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
                         e => d.add_filter("Mismo formato", &[e]),
@@ -207,6 +214,7 @@ impl ApplicationHandler<Evento> for Marco {
             unsafe {
                 self.portapapeles = Some(smithay_clipboard::Clipboard::new(d.display.as_ptr()));
                 crate::arrastre::escuchar(d.display.as_ptr(), self.emisor.clone());
+                crate::portapapeles::escuchar(d.display.as_ptr());
             }
         }
         self.repintar();

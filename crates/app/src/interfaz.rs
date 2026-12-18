@@ -2089,6 +2089,8 @@ impl App {
 mod pruebas_hoja;
 #[cfg(test)]
 mod pruebas_word;
+#[cfg(test)]
+mod pruebas_folio;
 
 #[cfg(test)]
 mod pruebas {

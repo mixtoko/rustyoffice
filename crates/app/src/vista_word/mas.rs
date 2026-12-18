@@ -159,6 +159,23 @@ impl VistaWord {
         self.poner_sel(s);
     }
 
+    /// Lo elegido en HTML, para copiarlo con formato.
+    pub fn html_de_seleccion(&self) -> Option<String> {
+        let s = self.seleccion().ok().filter(|s| s.0 != s.1)?;
+        Some(self.editor()?.html_de(s))
+    }
+    /// El documento como texto (`txt`) o como página web (`html`); `None` con otra extensión.
+    pub fn exportar(&self, ext: &str, titulo: &str) -> Option<Result<Vec<u8>, String>> {
+        let html = match ext {
+            "txt" => false,
+            "html" | "htm" => true,
+            _ => return None,
+        };
+        let Some(e) = self.editor() else { return Some(Err("el documento no se puede leer para exportarlo".into())) };
+        let t = titulo.rsplit_once('.').map_or(titulo, |x| x.0);
+        Some(Ok(if html { documento::exportar::html(&e.doc, t) } else { documento::exportar::texto_plano(&e.doc) }.into_bytes()))
+    }
+
     // ---------- Recuento ----------
 
     /// Palabras y caracteres del documento y de lo elegido, para la barra de abajo.

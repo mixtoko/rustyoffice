@@ -151,7 +151,7 @@ impl App {
             // Un libro con macros solo puede guardarse como tal.
             (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
             (true, _) => &["xlsx", "csv"],
-            (false, _) => &["docx"],
+            (false, _) => &["docx", "txt", "html", "htm"],
         };
         let mut ruta = ruta;
         if ext.is_empty() || ext != propia && !validas.contains(&ext.as_str()) {
@@ -197,7 +197,14 @@ impl App {
                     }
                     e.bytes(&v.libro)?
                 }
-                Vista::Word(v) => v.bytes()?,
+                Vista::Word(v) => {
+                    // Texto o página web: una copia, y el documento sigue siendo el que era.
+                    if let Some(b) = v.exportar(&ext, &p.titulo) {
+                        ooxml::guardar_atomico(&ruta, &b?).map_err(|e| e.to_string())?;
+                        return Ok(false);
+                    }
+                    v.bytes()?
+                }
                 _ => return Err("no hay nada que guardar".into()),
             };
             ooxml::guardar_atomico(&ruta, &b).map_err(|e| e.to_string())?;
@@ -216,7 +223,8 @@ impl App {
                 self.despues()
             }
             Ok(false) => {
-                p.nota = Some(format!("Copia de esta hoja guardada en {nombre}"));
+                let que = if matches!(p.vista, Vista::Word(_)) { "del documento" } else { "de esta hoja" };
+                p.nota = Some(format!("Copia {que} guardada en {nombre}"));
                 None
             }
             Err(e) => {

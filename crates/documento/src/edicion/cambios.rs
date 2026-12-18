@@ -479,6 +479,8 @@ impl Editor {
     pub fn decidir_todos(&mut self, sel: Seleccion, acepta: bool) -> R<Seleccion> {
         let ids = self.ids.clone();
         let r = self.paso(sel, false, |e| {
+            // Se lee todo otra vez, para saber que ya no queda ningún cambio.
+            e.pend.todo = true;
             // De atrás adelante: juntar párrafos no mueve los anteriores.
             for p in ids.iter().rev() {
                 if !e.existe(Sitio { p: *p, i: 0 }) {
