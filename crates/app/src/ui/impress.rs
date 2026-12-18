@@ -8,7 +8,14 @@ use presentation::ShapeView;
 use std::collections::HashMap;
 
 mod spelling;
+mod animation_pane;
 mod sorter;
+mod extra;
+mod show_settings;
+mod outline;
+mod notes_page;
+pub(super) mod media_view;
+pub(super) mod media_file;
 mod more;
 mod master;
 mod footer;
@@ -19,6 +26,7 @@ mod stroke;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
 pub(super) use master::OpP;
+pub(super) use extra::OpX;
 
 /// Commands specific to presentations.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -65,6 +73,8 @@ pub(super) enum Op {
     Drawing(OpD),
     /// Master view, backgrounds and designs.
     Master(OpP),
+    /// Animation pane, show settings, outline and notes page views, media.
+    Extra(OpX),
 }
 pub(super) fn op_help(o: Op) -> &'static str {
     match o {
@@ -78,6 +88,7 @@ pub(super) fn op_help(o: Op) -> &'static str {
         Op::ViewMenu => "Normal, clasificador de diapositivas, patrón y zoom",
         Op::Drawing(d) => stroke::help(d),
         Op::Master(p) => master::help(p),
+        Op::Extra(x) => extra::help(x),
         _ => "",
     }
 }
@@ -722,6 +733,9 @@ impl App {
         if let Op::Master(p) = o {
             return self.master_op(p);
         }
+        if let Op::Extra(x) = o {
+            return self.op_extra(x);
+        }
         if o == Op::ExportPng {
             return self.request_image(false);
         }
@@ -1050,7 +1064,7 @@ impl App {
     pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
-        if self.background_image_from(&path) {
+        if self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
         let read_back = (|| {
@@ -1155,7 +1169,7 @@ impl App {
 }
 
 fn kind_of(k: u8) -> Kind {
-    [Kind::Nothing, Kind::Fade, Kind::Push, Kind::Wipe, Kind::Cover][k as usize % 5]
+    KINDS[k as usize % KINDS.len()].0
 }
 
 #[cfg(test)]
@@ -1164,6 +1178,9 @@ mod tests;
 #[cfg(test)]
 #[path = "drawing_tests.rs"]
 mod drawing_tests;
+#[cfg(test)]
+#[path = "draw_tests.rs"]
+mod draw_tests;
 #[cfg(test)]
 #[path = "master_tests.rs"]
 mod master_tests;

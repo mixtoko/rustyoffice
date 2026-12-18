@@ -113,6 +113,7 @@ dependencies = [
  "wayland-client",
  "wayland-protocols",
  "winit",
+ "x11rb",
 ]
 
 [[package]]
@@ -981,6 +982,7 @@ dependencies = [
  "document",
  "image",
  "render",
+ "spellcheck",
 ]
 
 [[package]]

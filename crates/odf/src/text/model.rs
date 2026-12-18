@@ -3,6 +3,7 @@
 //! Each format is read into this model and written from it: that way each format's rules live in
 //! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
 //! Tab positions count from the page margin, as in Word.
+pub use super::typography::{DropCap, LineNumbering};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sub {
@@ -126,6 +127,9 @@ pub struct PropP {
     /// Outline level, 1 to 9.
     pub outline: Option<u8>,
     pub rtl: Option<bool>,
+    pub drop_cap: Option<DropCap>,
+    pub hyphenate: Option<bool>,
+    pub line_numbers: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -277,6 +281,8 @@ pub struct Image {
     /// `None` sits inline with the text.
     pub anchor: Option<Anchor>,
     pub description: String,
+    /// Washed out, as a picture watermark.
+    pub washout: bool,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextBox {
@@ -472,6 +478,8 @@ pub struct Page {
     pub page_num_format: Option<String>,
     /// Page borders, top, bottom, left, right; `space` is the gap to the text.
     pub borders: [Option<Border>; 4],
+    /// Width of each column and the gap after it, when they differ.
+    pub col_widths: Vec<(f32, f32)>,
 }
 impl Default for Page {
     fn default() -> Page {
@@ -492,6 +500,7 @@ impl Default for Page {
             background: None,
             page_num_format: None,
             borders: Default::default(),
+            col_widths: vec![],
         }
     }
 }
@@ -525,6 +534,8 @@ pub struct Doc {
     pub author: Option<String>,
     pub default_tab: Option<f32>,
     pub warnings: Vec<String>,
+    pub hyphenation: bool,
+    pub line_numbering: Option<LineNumbering>,
 }
 impl Doc {
     pub fn warn(&mut self, s: &str) {

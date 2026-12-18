@@ -104,6 +104,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         notes_ids = format!("<p:notesMasterIdLst><p:notesMasterId r:id=\"{r}\"/></p:notesMasterIdLst>");
     }
     let mut ids = String::new();
+    let mut rids = vec![];
     for (i, l) in p.slides.iter().enumerate() {
         let k = i + 1;
         let master_def = l.master.min(n_master - 1);
@@ -123,18 +124,20 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         s.part(&format!("ppt/slides/_rels/slide{k}.xml.rels"), None, &ctx.rels.xml())?;
         let r = pres_rels.set("slide", &format!("slides/slide{k}.xml"), false);
         let _ = write!(ids, "<p:sldId id=\"{}\" r:id=\"{r}\"/>", 256 + i);
+        rids.push(r);
     }
     pres_rels.set("presProps", "presProps.xml", false);
     pres_rels.set("tableStyles", "tableStyles.xml", false);
-    s.part("ppt/presProps.xml", Some(&format!("{CT}.presProps+xml")), &format!("{HEADER}<p:presentationPr {NS}/>"))?;
+    let show_pr = super::show::pptx_show_pr(&p.show, p.slides.len());
+    s.part("ppt/presProps.xml", Some(&format!("{CT}.presProps+xml")), &if show_pr.is_empty() { format!("{HEADER}<p:presentationPr {NS}/>") } else { format!("{HEADER}<p:presentationPr {NS}>{show_pr}</p:presentationPr>") })?;
     s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>"))?;
     let mut default = Xml::default();
     if let Some(master_def) = p.masters.first() {
         level_style(&mut default, "a:lvl1pPr", &master_def.other);
     }
     let x = format!(
-        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/><p:defaultTextStyle>{}</p:defaultTextStyle></p:presentation>",
-        p.width, p.height, default.0
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
+        p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::extras::layers_ext(&p.layers)
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -174,7 +177,7 @@ pub fn image_kind(e: &str) -> &'static str {
         "wmf" => "image/x-wmf",
         "emf" => "image/x-emf",
         "webp" => "image/webp",
-        _ => "application/octet-stream",
+        _ => super::media::mime(e).unwrap_or("application/octet-stream"),
     }
 }
 
@@ -394,6 +397,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
             let _ = write!(x.0, "<p:transition{speed}{adv}><p:{}{attrs}/></p:transition>", t.name);
         }
     }
+    x.0 += &super::animations::to_pptx(&l.animations, &ctx.ids);
     x.raw("</p:sld>");
     x.0
 }
@@ -506,6 +510,13 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             }
             x.raw("</a:gradFill>");
         }
+        Fill::Trama(h) => {
+            let _ = write!(x.0, "<a:pattFill prst=\"{}\"><a:fgClr>", super::hatch::preset(h));
+            srgb(x, &h.color);
+            x.raw("</a:fgClr><a:bgClr>");
+            srgb(x, &h.background.unwrap_or(Color { rgb: 0xFFFFFF, alpha: 0. }));
+            x.raw("</a:bgClr></a:pattFill>");
+        }
         Fill::Image { middle, tile } => {
             let r = ctx.image(*middle);
             let _ = write!(x.0, "<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{r}\"/>{}</a:blipFill>", if *tile { "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/>" } else { "<a:stretch><a:fillRect/></a:stretch>" });
@@ -600,10 +611,22 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let name = if f.name.is_empty() { format!("Forma {id}") } else { f.name.clone() };
     let description = f.description.as_ref().map(|d| format!(" descr=\"{}\"", super::dom::xml_escape(d))).unwrap_or_default();
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}/>", super::dom::xml_escape(&name));
-    let nvpr = match f.placeholder {
-        Some(m) => format!("<p:nvPr>{}</p:nvPr>", ph(m.class, m.idx)),
-        None => "<p:nvPr/>".into(),
+    let ext = super::extras::shape_ext(&f.extras);
+    let mut nvpr = match f.placeholder {
+        Some(m) => format!("<p:nvPr>{}{ext}</p:nvPr>", ph(m.class, m.idx)),
+        None if ext.is_empty() => "<p:nvPr/>".into(),
+        None => format!("<p:nvPr>{ext}</p:nvPr>"),
     };
+    let mut cnv = cnv;
+    if let (Some(c), Kind::Image { .. }) = (&f.clip, &f.kind) {
+        let d = ctx.media.get(c.middle).cloned().unwrap_or_default();
+        let link = ctx.rels.set(if c.video { "video" } else { "audio" }, &d, false);
+        let media = ctx.rels.set(super::media::REL_MEDIA, &d, false);
+        // One extLst: the carried ODF attributes go next to the media's own extension.
+        let carried = ext.strip_prefix("<p:extLst>").and_then(|e| e.strip_suffix("</p:extLst>")).unwrap_or("");
+        nvpr = format!("<p:nvPr>{}</p:nvPr>", super::media::pptx_nvpr(c, &link, &media).replacen("</p:extLst>", &format!("{carried}</p:extLst>"), 1));
+        cnv = cnv.replacen("/>", &format!(">{}</p:cNvPr>", super::media::PPTX_CLICK), 1);
+    }
     let position = |x: &mut Xml| {
         if role != Role::Layout || f.bbox.w > 0 {
             xfrm(x, &f.bbox, "a:xfrm");

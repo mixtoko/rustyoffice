@@ -150,7 +150,9 @@ impl App {
         if !matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) {
             return vec![];
         }
-        vec![bar::op(mark(false, "Caracteres especiales…"), "", Action::Herr(Hr::SpecialChars))]
+        let mut v = vec![bar::op(mark(false, "Caracteres especiales…"), "", Action::Herr(Hr::SpecialChars))];
+        v.extend(self.typography_tools(mark));
+        v
     }
     /// Panels of this module that take every key, before anything else.
     pub(super) fn tools_panel_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {

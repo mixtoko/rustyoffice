@@ -93,7 +93,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             dates.insert(n, d.text());
         }
     }
-    let mut p = Pres::default();
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
@@ -198,8 +198,10 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 l.transition = Some(t);
             }
         }
-        if pg.all_items("anim:par").any(|a| a.find("anim:animate").is_some() || a.find("anim:set").is_some() || a.find("anim:transitionFilter").is_some_and(|_| a.elems().count() > 1)) {
-            p.warnings.insert("las animaciones de los objetos no se conservan".into());
+        let (animaciones, approx) = super::animations::from_odp(pg, &|s| o.id(s));
+        l.animations = animaciones;
+        if approx {
+            p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
         }
         let master_def = p.masters.get(master).cloned().unwrap_or_default();
         let mut shapes = vec![];
@@ -222,6 +224,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     if p.slides.is_empty() {
         p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
     }
+    let names: Vec<Option<&str>> = pres_el.all_items("draw:page").map(|pg| pg.attr("draw:name")).collect();
+    p.show = super::show::from_odp(pres_el, &names);
     Ok(p)
 }
 
@@ -259,6 +263,7 @@ fn resolve_links(shapes: &mut [Shape]) {
             };
             let new = Link { begin: fix_end(en.begin, a), end: fix_end(en.end, b) };
             f.link = (new.begin.is_some() || new.end.is_some()).then_some(new);
+            super::connectors::orient(f);
         }
     }
     if !shapes.iter().any(|f| f.link.is_some() || matches!(f.kind, Kind::Group(_))) {
@@ -412,9 +417,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                 }
             }
             "hatch" => {
-                p.warnings.insert("las tramas de relleno se ven como color liso".into());
-                let h = prop(c, kind, "draw:fill-hatch-name").and_then(|n| self.objects.get(&("draw:hatch", n))).and_then(|h| h.attr("draw:color")).and_then(color);
-                Fill::Solid(Color { rgb: h.unwrap_or(0x808080), alpha })
+                let background = (prop(c, kind, "draw:fill-hatch-solid") == Some("true")).then(|| Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha });
+                match prop(c, kind, "draw:fill-hatch-name").and_then(|n| self.objects.get(&("draw:hatch", n))) {
+                    Some(h) => Fill::Trama(super::hatch::from_odf(h, background)),
+                    None => Fill::Solid(Color { rgb: 0x808080, alpha }),
+                }
             }
             _ => return None,
         })
@@ -566,8 +573,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 "dr3d:scene" => {
                     p.warnings.insert("los objetos 3D no se convierten".into());
                 }
-                "draw:control" | "draw:measure" => {
-                    p.warnings.insert("los controles y las cotas no se convierten".into());
+                "draw:control" => {
+                    p.warnings.insert("los controles no se convierten".into());
                 }
                 n if n.starts_with("draw:") && !matches!(n, "draw:page-thumbnail" | "draw:layer-set") => {
                     if let Some(f) = self.shape(e, style_scope, p) {
@@ -597,10 +604,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         let custom: Vec<&El> = if placeholder.is_some() && style_scope == Scope::Content { est.and_then(|n| auto.get(&(family, n)).copied()).into_iter().collect() } else { string.clone() };
         let mut f = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
         f.name = e.attr("draw:name").unwrap_or("").into();
+        if let Some(l) = e.attr("draw:layer").filter(|l| style_scope == Scope::Content && !l.is_empty() && *l != "layout") {
+            f.extras.push(("layer".into(), l.chars().take(200).collect()));
+        }
         f.id = id_odf(e).map(|i| self.id(i));
         f.placeholder = placeholder;
         f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
         f.fill = self.fill(&custom, "style:graphic-properties", p);
+        if let Some(Fill::Trama(h)) = &f.fill {
+            f.extras.push(("hatch".into(), super::hatch::spec(h)));
+        }
         f.line = self.line(&custom);
         f.bbox = odf_box(e);
         let shape_list = e
@@ -635,6 +648,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                         p.warnings.insert("los gráficos y objetos incrustados se convierten en imágenes".into());
                     }
                     let m = p.middle(&h);
+                    // A video or sound: LibreOffice's plugin next to its poster frame.
+                    if let Some(c) = e.child("draw:plugin").and_then(|x| x.attr("xlink:href")).and_then(|h| internal_part(h, &self.zip.borrow().names)) {
+                        let middle = p.middle(&c);
+                        f.clip = Some(super::media::Clip { middle, video: super::media::is_video(&p.media[middle].ext) });
+                    }
                     let clip = prop(&string, "style:graphic-properties", "fo:clip").and_then(|c| self.clip(c, &h)).unwrap_or([0.; 4]);
                     f.kind = Kind::Image { middle: m, clip };
                     if placeholder.is_none() {
@@ -678,8 +696,13 @@ impl<'a, 'b> Odp<'a, 'b> {
                     _ => Kind::Geom { prst: "ellipse".into(), aj: vec![] },
                 };
             }
-            "draw:line" | "draw:connector" => {
-                with_text(&mut f, e);
+            "draw:line" | "draw:connector" | "draw:measure" => {
+                if e.is("draw:measure") {
+                    // Its text is the measured length, drawn by the slide engine.
+                    f.extras.push(("measure".into(), "1".into()));
+                } else {
+                    with_text(&mut f, e);
+                }
                 let v = |k: &str| e.attr(k).and_then(length).unwrap_or(0);
                 let (x1, y1, x2, y2) = (v("svg:x1"), v("svg:y1"), v("svg:x2"), v("svg:y2"));
                 f.bbox = Rect { x: x1.min(x2), y: y1.min(y2), w: (x2 - x1).abs(), h: (y2 - y1).abs(), rot: 0., fh: x2 < x1, fv: y2 < y1 };

@@ -1,4 +1,4 @@
-name: Seguridad
+name: Security
 on:
   push:
     branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']

@@ -22,6 +22,10 @@ mod legends;
 pub use legends::sequence_name;
 pub use page_setup::{PageSetup, Watermark, NUMBER_FORMATS};
 mod table_layout;
+mod typography_edit;
+mod watermark_edit;
+pub use typography_edit::{DropCapSettings, FieldKind};
+pub use watermark_edit::PictureWatermark;
 pub use outline::{Entry, EntryKind};
 pub use doc_styles::{display_name, StyleProps, StyleInfo};
 pub use objects::{Wrapper, NewShape, ObjectInfo, ShapeKind};
@@ -819,7 +823,9 @@ impl Editor {
         let x = self.parsed_parts();
         let (show, track_changes) = (self.doc.show_changes, self.doc.track_changes);
         let first_line = self.doc.sections.is_empty();
+        let path = self.doc.field_data.path.take();
         self.doc = Document::read_with(&mut self.q, &self.part, &n, &mut self.images, &x).map_err(err)?;
+        self.doc.field_data.path = path;
         if !first_line {
             (self.doc.show_changes, self.doc.track_changes) = (show, track_changes);
         }

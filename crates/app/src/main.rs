@@ -29,6 +29,8 @@ mod dispatch;
 mod ui_symbols;
 mod text;
 mod window;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod x11_clipboard;
 mod sheet_view;
 mod word_view;
 

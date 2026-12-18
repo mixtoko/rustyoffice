@@ -33,7 +33,7 @@ pub(in crate::ui) enum OpP {
     Start(u8),
 }
 /// The menus at the end of the toolbar, in order, which go into "»" when the window is narrow.
-pub(super) const TAIL_MENUS: [(&str, Op); 5] = [("Organizar", Op::ArrangeMenu), ("Diseño", Op::LayoutMenu), ("Animación", Op::AnimationMenu), ("Transición", Op::TransitionMenu), ("Ver", Op::ViewMenu)];
+pub(super) const TAIL_MENUS: [(&str, Op); 6] = [("Organizar", Op::ArrangeMenu), ("Diseño", Op::LayoutMenu), ("Animación", Op::AnimationMenu), ("Transición", Op::TransitionMenu), ("Presentación", Op::Extra(super::OpX::MenuShow)), ("Ver", Op::ViewMenu)];
 pub(super) fn help(o: OpP) -> &'static str {
     match o {
         OpP::BackgroundMenu => "Fondo de la diapositiva",
@@ -316,8 +316,8 @@ impl App {
         self.slides()?;
         Some(self.impress_op(o))
     }
-    fn views_cmd(&mut self, _k: &str, _a: &str) -> Option<Option<WindowCommand>> {
-        None
+    fn views_cmd(&mut self, k: &str, a: &str) -> Option<Option<WindowCommand>> {
+        self.orden_extra(k, a)
     }
     /// Orders of the master view, background and designs.
     pub(super) fn master_op(&mut self, o: OpP) -> Option<WindowCommand> {

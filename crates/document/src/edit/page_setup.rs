@@ -416,7 +416,7 @@ impl Editor {
     }
 
     /// Header parts that some section uses, loaded for editing.
-    fn header_parts(&mut self) -> Vec<usize> {
+    pub(super) fn header_parts(&mut self) -> Vec<usize> {
         let rels = self.q.relationships(&self.part);
         let mut names = vec![];
         self.tree.root.walk(&mut |x| {
@@ -432,12 +432,12 @@ impl Editor {
     }
 
     /// The cursor at the start of the first section, to change it.
-    fn first_section(&self) -> TextPos {
+    pub(super) fn first_section(&self) -> TextPos {
         self.start()
     }
 
     /// A new, empty header or footer part; returns its relation.
-    fn empty_story(&mut self, footer: bool) -> R<String> {
+    pub(super) fn empty_story(&mut self, footer: bool) -> R<String> {
         let (root, name, kind) = if footer { ("ftr", "pie", "footer") } else { ("hdr", "encabezado", "header") };
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/{name}{n}.xml"))).unwrap_or(1);
@@ -469,7 +469,7 @@ impl Editor {
 fn is_watermark(r: &Elem) -> bool {
     let mut on = false;
     r.walk(&mut |x| {
-        if x.local() == "shape" && x.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject")) {
+        if x.local() == "shape" && x.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject") || i.starts_with("WordPictureWatermark")) {
             on = true;
         }
     });

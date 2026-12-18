@@ -1,0 +1,48 @@
+//! Drawing layers on the page: shapes of hidden layers are not drawn, and those of locked layers
+//! are drawn but not offered for editing. The layer of a shape is in its ODF extension
+//! (`urn:rustyoffice:odf`, see `odf::slides::extras`); without one it is on the default layer.
+use ooxml::xml::Node;
+
+/// The `ro:odf` element a shape carries in `p:nvPr`, if any.
+pub(crate) fn odf_ext(shape: &Node) -> Option<&Node> {
+    shape.children.first()?.child("nvPr")?.child("extLst")?.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))?.child("odf")
+}
+pub(crate) fn layer_of(shape: &Node) -> Option<&str> {
+    odf_ext(shape)?.attr("layer")
+}
+
+/// Layers that change how shapes are shown.
+#[derive(Clone, Debug, Default)]
+pub struct LayerState {
+    pub hidden: Vec<String>,
+    pub locked: Vec<String>,
+}
+impl LayerState {
+    /// Whether the shape is drawn, and whether it can be edited.
+    pub(crate) fn of(&self, shape: &Node) -> (bool, bool) {
+        if self.hidden.is_empty() && self.locked.is_empty() {
+            return (true, true);
+        }
+        match layer_of(shape) {
+            Some(l) => (!self.hidden.iter().any(|h| h == l), !self.locked.iter().any(|h| h == l)),
+            None => (true, true),
+        }
+    }
+}
+impl LayerState {
+    /// From the layer set `p:presentation` carries.
+    pub(crate) fn of_presentation(pres: &Node) -> LayerState {
+        let mut s = LayerState::default();
+        let Some(l) = pres.child("extLst").and_then(|l| l.all_items("ext").find(|e| e.attr("uri") == Some("urn:rustyoffice:odf"))).and_then(|e| e.child("layers")) else { return s };
+        for c in l.all_items("layer").take(256) {
+            let Some(n) = c.attr("name").filter(|n| !n.is_empty()) else { continue };
+            if c.attr("visible") == Some("0") {
+                s.hidden.push(n.to_string());
+            }
+            if c.attr("locked") == Some("1") {
+                s.locked.push(n.to_string());
+            }
+        }
+        s
+    }
+}

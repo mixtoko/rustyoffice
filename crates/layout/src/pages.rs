@@ -7,6 +7,9 @@ use document::*;
 use std::collections::HashMap;
 use std::sync::Arc;
 
+mod drop_cap;
+mod line_numbers;
+
 /// Indivisible piece of a content stack.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Piece {
@@ -30,6 +33,9 @@ struct PageState {
     notes: Vec<Piece>,
     notes_height: f32,
     exclusions: Vec<Excluded>,
+    /// Body lines to number, and the number of the first one.
+    lines: Vec<line_numbers::Numbered>,
+    first_number: u32,
 }
 
 /// State when starting the first block of a page: layout can continue from here.
@@ -98,6 +104,8 @@ pub(crate) struct Engine<'a> {
     found: Option<usize>,
     /// Stops the body once this many pages are open (a quick look at a few pages).
     until: usize,
+    /// A drop cap waiting for its paragraph.
+    drop: Option<drop_cap::Pending>,
 }
 
 /// Boxes relative to which floating objects are placed.
@@ -153,6 +161,7 @@ impl<'a> Engine<'a> {
             query: None,
             found: None,
             until: MAX_PAGES,
+            drop: None,
         }
     }
 
@@ -161,11 +170,11 @@ impl<'a> Engine<'a> {
     }
     fn col_width(&self) -> f32 {
         let s = self.s();
-        let w = s.width - s.margin[1] - s.margin[3];
-        ((w - s.column_gap * (s.columns - 1) as f32) / s.columns as f32).max(10.)
+        document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).1
     }
     fn x_col(&self) -> f32 {
-        self.s().margin[3] + self.col as f32 * (self.col_width() + self.s().column_gap)
+        let s = self.s();
+        s.margin[3] + document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], self.col).0
     }
     fn page_idx(&mut self) -> &mut PageState {
         self.page_list.last_mut().expect("siempre hay una página abierta")
@@ -208,7 +217,8 @@ impl<'a> Engine<'a> {
             Some(p) if p.sec != self.sec => (self.s().page_num_start.unwrap_or(p.num + 1), true),
             Some(p) => (p.num + 1, false),
         };
-        self.page_list.push(PageState { sec: self.sec, num, first_line, ..Default::default() });
+        let first_number = self.first_line_number();
+        self.page_list.push(PageState { sec: self.sec, num, first_line, first_number, ..Default::default() });
         self.page_num = number(num, &self.s().page_num_format);
         let en = std::mem::replace(&mut self.in_body, false);
         let (hc, hp) = (self.story_height(false), self.story_height(true));
@@ -357,6 +367,7 @@ impl<'a> Engine<'a> {
         let height = self.empty_height(p);
         let mut l = Line { height, ..Default::default() };
         let c = self.face_of(&p.end);
+        l.base = (height - c.descent * p.end.size).max(0.);
         let shape = self.f.shape_text(&c, "");
         let begin = p.prop.left + p.prop.first_line;
         let free = (w - p.prop.right - begin).max(0.);
@@ -381,6 +392,10 @@ impl<'a> Engine<'a> {
             }
             Drawing::Chart(g) => r.cmds = render::charts::draw(g, 0., 0., w, h, self.f),
             Drawing::Stub(s) => render::stub(&mut r.cmds, self.f, 0., 0., w, h, s),
+            Drawing::Washout(d) => {
+                r = self.object(d, w, h);
+                r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
+            }
             Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
             Drawing::Line { thickness, color, rise } => {
                 let (y0, y1) = if *rise { (h, 0.) } else { (0., h) };
@@ -532,6 +547,11 @@ impl<'a> Engine<'a> {
 
     fn paragraph(&mut self, p: &'a Paragraph, ant: Option<&'a Paragraph>, rest: &'a [Block]) {
         let next = rest.first();
+        if let Some(Block::Paragraph(q)) = next.filter(|_| p.prop.drop_cap.is_some()) {
+            if self.prepare_drop_cap(p, q) {
+                return;
+            }
+        }
         if p.prop.page_break_before && !self.is_blank {
             self.new_page();
         }
@@ -556,11 +576,13 @@ impl<'a> Engine<'a> {
             self.floats(&at, self.y + before);
         }
         let (su, sd) = visible_borders(p, ant, next);
-        let w = self.col_width();
+        let mut w;
         let mut i = 0;
         let mut beginning = true;
         let mut y = self.y + before;
         loop {
+            // Unequal columns: each one has its width.
+            w = self.col_width();
             // With objects around, line by line; without them, the whole paragraph at once.
             let free = !self.page_idx().exclusions.iter().any(|e| e.bbox[1] + e.bbox[3] > y);
             let mut ls: Vec<(Line, f32, usize)> = vec![];
@@ -573,7 +595,8 @@ impl<'a> Engine<'a> {
                 let mut yy = y;
                 let cap = self.s().height;
                 loop {
-                    let (l, j) = self.line(p, &mut at, k, 0., w, w);
+                    let x0 = self.drop_cap_left(p, ls.len());
+                    let (l, j) = self.line(p, &mut at, k, x0, w, w);
                     let h = l.height;
                     let short = l.brk.is_some();
                     ls.push((l, yy, j));
@@ -590,6 +613,7 @@ impl<'a> Engine<'a> {
                 let guide = self.empty_height(p);
                 loop {
                     let (y2, a, b) = self.band(yy, guide);
+                    let a = a.max(self.drop_cap_left(p, ls.len()));
                     let (l, j) = self.line(p, &mut at, k, a, b, w);
                     let h = l.height;
                     let short = l.brk.is_some();
@@ -645,13 +669,23 @@ impl<'a> Engine<'a> {
                 let x = self.x_col();
                 let mut cmds = vec![];
                 decorations(p, &mut cmds, x, y0, w, y1 - y0, beginning && su, para_end && sd);
+                self.page_idx().body.cmds.append(&mut cmds);
+                let letter_bottom = if self.drop.is_some() {
+                    let v: Vec<(f32, f32)> = ls.iter().map(|(l, yy, _)| (*yy, yy + l.base)).collect();
+                    self.place_drop_cap(p, x, &v)
+                } else {
+                    None
+                };
+                let bases: Vec<f32> = ls[..n].iter().map(|(l, yy, _)| yy + l.base).collect();
+                self.number_lines(p, x, &bases);
                 let g = self.page_idx();
-                g.body.cmds.append(&mut cmds);
                 i = ls[n - 1].2;
                 let brk = ls[n - 1].0.brk;
                 for (l, yy, _) in ls.into_iter().take(n) {
                     g.body.put(l.d, x, yy);
                 }
+                // A paragraph shorter than its drop cap does not let the next one under the letter.
+                let y1 = if i >= at.len() { letter_bottom.map_or(y1, |f| y1.max(f)) } else { y1 };
                 self.set_notes(notes);
                 self.y = y1;
                 self.is_blank = false;
@@ -795,7 +829,7 @@ impl<'a> Engine<'a> {
     fn record(&mut self, block: usize) -> bool {
         let Some(v) = &self.checkpoints else { return false };
         let n = self.page_list.len();
-        if v.last().is_some_and(|h| h.page_list == n) || !self.remaining_notes.is_empty() || self.limit.is_some() {
+        if v.last().is_some_and(|h| h.page_list == n) || !self.remaining_notes.is_empty() || self.limit.is_some() || self.drop.is_some() {
             return false;
         }
         let Some(p) = self.page_list.last().filter(|p| p.notes.is_empty() && p.exclusions.is_empty() && p.behind.cmds.is_empty() && p.in_front.cmds.is_empty()) else { return false };
@@ -1053,6 +1087,9 @@ impl<'a> Engine<'a> {
             let free = (s.height - s.margin[2] - end).max(0.);
             down = if s.vertical == Vertical::Center { free / 2. } else { free };
         }
+        let mut numbers = DrawList::default();
+        self.line_number_marks(p.sec, p.first_number, &p.lines, &mut numbers.cmds);
+        d.put(numbers, 0., down);
         d.put(p.body, 0., down);
         if !p.notes.is_empty() {
             let hp = self.area(true, &PageState { sec: p.sec, num: p.num, first_line: p.first_line, ..Default::default() })
@@ -1143,9 +1180,10 @@ fn page_borders(o: &mut Vec<Command>, s: &Section, [header, footer]: [bool; 2]) 
 
 /// The line between columns, as tall as the text of the columns after the first one.
 fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
-    let n = s.columns as f32;
-    let w = ((s.width - s.margin[1] - s.margin[3] - s.column_gap * (n - 1.)) / n).max(10.);
-    let second = s.margin[3] + w + s.column_gap / 2.;
+    let bbox = |k: usize| document::typography::column_box(&s.column_widths, s.columns, s.column_gap, s.width - s.margin[1] - s.margin[3], k);
+    // Halfway between the end of a column and the start of the next.
+    let between = |k: usize| s.margin[3] + (bbox(k - 1).0 + bbox(k - 1).1 + bbox(k).0) / 2.;
+    let second = between(1);
     let (mut y0, mut y1) = (f32::MAX, f32::MIN);
     for t in texts.iter().filter(|t| t.x >= second) {
         y0 = y0.min(t.y);
@@ -1155,7 +1193,7 @@ fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
         return;
     }
     for k in 1..s.columns {
-        let x = s.margin[3] + k as f32 * (w + s.column_gap) - s.column_gap / 2.;
+        let x = between(k);
         o.push(Command::Line { x0: x, y0, x1: x, y1, thickness: 0.5, color: 0, dash: Dash::Solid });
     }
 }

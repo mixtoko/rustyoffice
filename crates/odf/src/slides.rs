@@ -2,17 +2,26 @@
 //!
 //! Each format is read into a common model (`model`) and written from it. Images are not
 //! decompressed: they are copied as they are from one ZIP to the other.
+mod animations;
+mod connectors;
 mod dom;
+pub mod extras;
+pub mod svg_import;
 mod write_odp;
 mod write_pptx;
 mod geometry;
+mod hatch;
 mod read_odp;
 mod read_pptx;
 mod model;
+mod show;
+mod media;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod drawing_tests;
+#[cfg(test)]
+mod draw_tests;
 
 use crate::{Converted, ConvResult};
 use model::Transition;
@@ -283,10 +292,11 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("cover", "dir", "ru", "slideWipe", "fromBottomLeft", false),
     ("cover", "dir", "ld", "slideWipe", "fromTopRight", false),
     ("cover", "dir", "rd", "slideWipe", "fromTopLeft", false),
-    ("pull", "dir", "l", "slideWipe", "fromRight", true),
-    ("pull", "dir", "r", "slideWipe", "fromLeft", true),
-    ("pull", "dir", "u", "slideWipe", "fromBottom", true),
-    ("pull", "dir", "d", "slideWipe", "fromTop", true),
+    // Uncover: the old slide leaves towards that side (as LibreOffice writes it).
+    ("pull", "dir", "l", "slideWipe", "fromLeft", true),
+    ("pull", "dir", "r", "slideWipe", "fromRight", true),
+    ("pull", "dir", "u", "slideWipe", "fromTop", true),
+    ("pull", "dir", "d", "slideWipe", "fromBottom", true),
     ("split", "orient", "horz", "barnDoorWipe", "horizontal", false),
     ("split", "orient", "vert", "barnDoorWipe", "vertical", false),
     ("dissolve", "", "", "dissolve", "default", false),
@@ -304,6 +314,7 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("randomBar", "dir", "vert", "randomBarWipe", "vertical", false),
     ("randomBar", "dir", "horz", "randomBarWipe", "horizontal", false),
     ("random", "", "", "random", "random", false),
+    ("zoom", "", "", "zoom", "", false),
 ];
 
 /// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`) to the model.
@@ -313,9 +324,14 @@ pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: O
     let row = TRANSITIONS
         .iter()
         .find(|t| t.3 == kind && sub.is_none_or(|s| s == t.4) && t.5 == reverse)
+        .or_else(|| TRANSITIONS.iter().find(|t| t.3 == kind && sub.is_none_or(|s| s == t.4)))
         .or_else(|| TRANSITIONS.iter().find(|t| t.3 == kind))
         .unwrap_or(&TRANSITIONS[0]);
-    let attrs = if row.1.is_empty() { vec![] } else { vec![(row.1.to_string(), row.2.to_string())] };
+    let mut attrs = if row.1.is_empty() { vec![] } else { vec![(row.1.to_string(), row.2.to_string())] };
+    // Split closes in when reversed.
+    if row.0 == "split" {
+        attrs.push(("dir".into(), if reverse { "in" } else { "out" }.into()));
+    }
     Some(Transition { name: row.0.into(), attrs, dur_ms: None, auto_ms: None })
 }
 
@@ -328,5 +344,8 @@ pub(crate) fn smil_from_transition(t: &Transition) -> (&'static str, &'static st
         .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name && (f.1.is_empty() || attr(f.1).is_none())))
         .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name))
         .unwrap_or(&TRANSITIONS[0]);
+    if t.name == "split" {
+        return (f.3, f.4, attr("dir") == Some("in"));
+    }
     (f.3, f.4, f.5)
 }
